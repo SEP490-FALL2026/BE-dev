@@ -18,7 +18,6 @@ import {
   DocumentUploadPendingError,
 } from './contract.errors';
 import {
-  LINK_TTL_SECONDS,
   assertAttachable,
   assertFileAllowed,
   assertMayChoosePurpose,
@@ -34,6 +33,7 @@ import {
 } from './contract.policy';
 import { ContractRepo } from './contract.repo';
 import { DocumentRepo, type DocumentRecord } from './document.repo';
+import { attachDocumentsInOrder, requireDocumentOrganization, signDocumentLink } from './document-attach-link.service';
 
 /** The upload link lives two minutes (`SEC-01`): long enough to put a file, too short to be kept for later. */
 const UPLOAD_LINK_SECONDS = 120;
@@ -85,7 +85,7 @@ export class DocumentService {
     assertPurposeAvailable(input.purpose);
     const maxBytes = Number(await this.parameters.getValue('DOCUMENT_MAX_SIZE_MB')) * MB;
     assertFileAllowed({ ...input, maxBytes });
-    const organization = await this.requireOrganization();
+    const organization = await requireDocumentOrganization(this.organizationReads);
     const objectKey = this.keys.create('pending-documents');
 
     const document = await this.runner.run(async (tx) => {
@@ -135,7 +135,7 @@ export class DocumentService {
    * DocumentNotAwaitingUploadError, DocumentUploadPendingError, DocumentUploadExpiredError and DocumentUploadMismatchError.
    */
   async complete(actor: AuthenticatedPrincipal, id: string): Promise<DocumentRecord> {
-    const organization = await this.requireOrganization();
+    const organization = await requireDocumentOrganization(this.organizationReads);
     const current = await this.ownedBy(actor, id);
     if (current.status !== 'AWAITING_UPLOAD') throw new DocumentNotAwaitingUploadError();
     if (Date.now() - current.createdAt.getTime() > UPLOAD_ABANDONED_AFTER_MS) {
@@ -229,7 +229,7 @@ export class DocumentService {
 
   /** One file given up, if it is still awaiting its upload when the row is locked; the object goes after the commit. */
   private async expire(id: string, objectKey: string, actor?: AuthenticatedPrincipal): Promise<boolean> {
-    const organization = await this.requireOrganization();
+    const organization = await requireDocumentOrganization(this.organizationReads);
     const done = await this.runner.run(async (tx) => {
       const locked = await this.documents.lock(tx, id);
       if (!locked || locked.status !== 'AWAITING_UPLOAD') return false;
@@ -264,7 +264,7 @@ export class DocumentService {
    * DocumentAlreadyAttachedError, DocumentNotReadyToAttachError and DocumentPurposeMismatchError.
    */
   async attach(actor: AuthenticatedPrincipal, id: string, input: { contractId: string }): Promise<DocumentRecord> {
-    const organization = await this.requireOrganization();
+    const organization = await requireDocumentOrganization(this.organizationReads);
     const current = await this.ownedBy(actor, id);
     assertMayChoosePurpose(current.purpose, actor.roles);
     assertPurposeAttachesTo(current.purpose, 'CONTRACT');
@@ -303,7 +303,7 @@ export class DocumentService {
     actor: AuthenticatedPrincipal,
     input: { documentId: string; signerEmployeeId: string },
   ): Promise<void> {
-    const organization = await this.requireOrganization();
+    const organization = await requireDocumentOrganization(this.organizationReads);
     const locked = await this.documents.lock(tx, input.documentId);
     if (!locked || locked.uploadedByAppUserId !== actor.appUserId) throw new DocumentNotFoundError();
     assertPurposeAttachesTo(locked.purpose, 'SIGNER');
@@ -333,27 +333,15 @@ export class DocumentService {
     actor: AuthenticatedPrincipal,
     input: { documentIds: readonly string[]; purchaseInvoiceId: string },
   ): Promise<void> {
-    const organization = await this.requireOrganization();
+    const organization = await requireDocumentOrganization(this.organizationReads);
     const now = new Date();
-    for (const documentId of [...input.documentIds].sort()) {
-      const locked = await this.documents.lock(tx, documentId);
-      if (!locked || locked.uploadedByAppUserId !== actor.appUserId) throw new DocumentNotFoundError();
-      assertPurposeAttachesTo(locked.purpose, 'PURCHASE_INVOICE');
-      assertAttachable(locked.status);
-      await this.documents.markAttachedToPurchaseInvoice(tx, locked.id, input.purchaseInvoiceId, now);
-      await this.audit.record(
-        tx,
-        catalogAuditEvent(
-          actor,
-          organization.id,
-          'DOCUMENT.ATTACHED',
-          'DocumentAttachment',
-          locked.id,
-          { status: locked.status },
-          { status: 'READY', purchaseInvoiceId: input.purchaseInvoiceId },
-        ),
-      );
-    }
+    await attachDocumentsInOrder(tx, actor, this.documents, this.audit, {
+      organizationId: organization.id,
+      documentIds: [...input.documentIds].sort(),
+      assertPurpose: (purpose) => assertPurposeAttachesTo(purpose, 'PURCHASE_INVOICE'),
+      attach: (document) => this.documents.markAttachedToPurchaseInvoice(tx, document.id, input.purchaseInvoiceId, now),
+      after: { purchaseInvoiceId: input.purchaseInvoiceId },
+    });
   }
 
   /**
@@ -366,27 +354,16 @@ export class DocumentService {
     actor: AuthenticatedPrincipal,
     input: { documentIds: readonly string[]; outOfProcessCaseId: string },
   ): Promise<void> {
-    const organization = await this.requireOrganization();
+    const organization = await requireDocumentOrganization(this.organizationReads);
     const now = new Date();
-    for (const documentId of [...input.documentIds].sort()) {
-      const locked = await this.documents.lock(tx, documentId);
-      if (!locked || locked.uploadedByAppUserId !== actor.appUserId) throw new DocumentNotFoundError();
-      assertPurposeAttachesTo(locked.purpose, 'OUT_OF_PROCESS_CASE');
-      assertAttachable(locked.status);
-      await this.documents.markAttachedToOutOfProcessCase(tx, locked.id, input.outOfProcessCaseId, now);
-      await this.audit.record(
-        tx,
-        catalogAuditEvent(
-          actor,
-          organization.id,
-          'DOCUMENT.ATTACHED',
-          'DocumentAttachment',
-          locked.id,
-          { status: locked.status },
-          { status: 'READY', outOfProcessCaseId: input.outOfProcessCaseId },
-        ),
-      );
-    }
+    await attachDocumentsInOrder(tx, actor, this.documents, this.audit, {
+      organizationId: organization.id,
+      documentIds: [...input.documentIds].sort(),
+      assertPurpose: (purpose) => assertPurposeAttachesTo(purpose, 'OUT_OF_PROCESS_CASE'),
+      attach: (document) =>
+        this.documents.markAttachedToOutOfProcessCase(tx, document.id, input.outOfProcessCaseId, now),
+      after: { outOfProcessCaseId: input.outOfProcessCaseId },
+    });
   }
 
   /** A file as the person may see it; one they may not see is as if it did not exist. Throws DocumentNotFoundError. */
@@ -399,16 +376,9 @@ export class DocumentService {
    * event of the audit trail. Throws DocumentNotFoundError and DocumentAccessForbiddenError.
    */
   async link(actor: AuthenticatedPrincipal, id: string): Promise<{ url: string; expiresAt: Date }> {
-    const organization = await this.requireOrganization();
+    const organization = await requireDocumentOrganization(this.organizationReads);
     const document = await this.visibleTo(actor, id);
-    const expiresAt = new Date(Date.now() + LINK_TTL_SECONDS * 1000);
-    const url = await this.storage.createDownloadUrl({
-      // A file that was kept opens from the copy that was looked at, never from the key an upload link can still write to.
-      key: document.finalObjectKey ?? document.objectKey,
-      fileName: document.fileName,
-      contentType: document.contentType,
-      expiresInSeconds: LINK_TTL_SECONDS,
-    });
+    const { expiresAt, url } = await signDocumentLink(this.storage, document);
     await this.runner.run((tx) =>
       this.audit.record(
         tx,
@@ -487,12 +457,5 @@ export class DocumentService {
     } catch (error) {
       if (!(error instanceof ObjectStorageUnavailableError) && !isNotFound(error)) throw error;
     }
-  }
-
-  private async requireOrganization() {
-    const organization = await this.organizationReads.getOrganization();
-    if (!organization) throw new Error('A document was kept before installation');
-
-    return organization;
   }
 }

@@ -1,5 +1,30 @@
 # PROGRESS — Provisioning evidence files
 
+## Review vòng 1 — tiếp tục từ SPEC 1.4
+
+- Skill đã đọc lại: `ponytail` full, `using-superpowers`, `receiving-code-review`, `executing-plans`, `test-driven-development`, `verification-before-completion`, repo `be-quick-check`, `create-migration`; không mapping tên skill. Giữ ledger hiện có, không tạo workspace/brief trùng.
+- Pull fast-forward đúng nhánh: HEAD `715d7447df3a330647a99256273704325b66096d`, worktree sạch. SPEC 1.4 sửa validation UUID thành 422; user xác nhận CI `46164800057` có 637 đỏ trùng nền và thông điệp lỗi giống hệt. Giữ run này làm nền review, đồng thời lưu lịch sử nền dev cũ.
+- Thực thi tuần tự, mỗi mục/bullet một commit; không full test/HTTP/integration/DB/Docker local. Mỗi commit Q theo PLAN §4 + unit liên quan; cuối push/CI tay/phân loại từng test và ghi `logsCodex.txt`.
+
+| Mục | Việc | Trạng thái | SHA | Kiểm thật | CI |
+| --- | --- | --- | --- | --- | --- |
+| R1 | Helper chung attach/link/organization, giữ hành vi | xong local | commit R1 | Q exit 0; gates 346/0; contract unit 141/0 | chờ |
+| R2 | Đồng thời một IT, hai task, cùng file | chờ | — | chưa chạy | chờ |
+| R3 | Đặt repo/audit test đúng file | chờ | — | chưa chạy | chờ |
+| R4 | D-n cho hai refactor và nợ CatalogApi spec | chờ | — | chưa chạy | chờ |
+| N1 | Task id chuẩn hóa và now của frame | chờ | — | chưa chạy | chờ |
+| N2 | Hằng purposes và các trần | chờ | — | chưa chạy | chờ |
+| N3 | Repo ném lỗi khi bất biến sai | chờ | — | chưa chạy | chờ |
+| N4 | Xóa target chết PROVISIONING_TASK | chờ | — | chưa chạy | chờ |
+| N5 | Import trùng/thứ tự | chờ | — | chưa chạy | chờ |
+| N6 | Mock attach không tự sort | chờ | — | chưa chạy | chờ |
+| N7 | Rollback dùng upload thật | chờ | — | chưa chạy | chờ |
+| N8 | Dòng khóa 3c tiếng Việt | chờ | — | chưa chạy | chờ |
+
+- Ruling R1: helper có hậu tố `.service.ts` theo từ vựng file của repo (thay ví dụ `.ts` thuần của review), là các hàm dùng chung trong `catalog/contract`, không provider/constructor mới. Helper + spec đưa thư mục từ 23 lên đúng 25 file. Caller giữ cách sắp ID cũ; evidence vẫn canonical lowercase, bulk cũ giữ sort cũ. Giá phải trả nếu sai là thứ tự kiểm/khóa hoặc thông điệp lỗi thay đổi; sẽ kiểm bằng unit helper và CI catalog/licensing.
+- R1 RED: 12 fail/0 pass ở helper mới với skeleton chưa triển khai; GREEN và kiểm cuối `CI=true pnpm test --maxWorkers=2 src/modules/catalog/contract`: **141 pass/0 fail**, 6 suites. Typecheck/eslint 4 file/arch/rules/format/OpenAPI export exit 0; gates **346 pass/0 fail**, 17 suites; OpenAPI không drift. Không chạy integration/HTTP local.
+- `Kiểm giữ R1:` create vẫn role → purpose → size/type; upload giữ ownership/status/expiry/ETag/signature/quarantine/copy cleanup; contract attach giữ ownedBy → role → purpose → contract lookup → lock/reread → trạng thái. Signer và bulk giữ lock/reread → uploader → purpose → trạng thái → ghi → audit cùng tx; organization đọc ở đúng điểm/tx cũ. Link giữ visibility trước ký, key final ?? pending, 300 giây, audit chỉ expiresAt; mọi lỗi/lời nhắn cũ giữ nguyên.
+
 Skill đã đọc: `ponytail` (full), `using-superpowers`, `using-agent-skills`, `executing-plans`, `test-driven-development` (+ `writing-good-tests.md`), `verification-before-completion`, `git-workflow-and-versioning`, `using-git-worktrees`, repo `be-quick-check`, repo `create-migration`. Không cần mapping tên skill.
 
 ## Nền và phạm vi

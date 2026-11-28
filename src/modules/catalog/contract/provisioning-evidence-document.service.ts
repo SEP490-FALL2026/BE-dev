@@ -6,8 +6,8 @@ import { AuditApi } from '../../audit/public/audit.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { catalogAuditEvent } from '../catalog-audit-event.mapper';
 import type { ProvisioningEvidenceFile, ProvisioningEvidencePurpose } from '../public/catalog.types';
-import { DocumentNotFoundError, DocumentPurposeMismatchError } from './contract.errors';
-import { assertAttachable, LINK_TTL_SECONDS } from './contract.policy';
+import { DocumentPurposeMismatchError } from './contract.errors';
+import { attachDocumentsInOrder, requireDocumentOrganization, signDocumentLink } from './document-attach-link.service';
 import { DocumentRepo } from './document.repo';
 
 /** Evidence belongs to a task in its caller's transaction, after its task lock and before lower-tier locks. */
@@ -30,27 +30,18 @@ export class ProvisioningEvidenceDocumentService {
       purpose: ProvisioningEvidencePurpose;
     },
   ): Promise<void> {
-    const organization = await this.requireOrganization(tx);
+    const organization = await requireDocumentOrganization(this.organizationReads, tx);
     const now = new Date();
-    for (const id of input.documentIds.map((id) => id.toLowerCase()).sort()) {
-      const document = await this.documents.lock(tx, id);
-      if (!document || document.uploadedByAppUserId !== actor.appUserId) throw new DocumentNotFoundError();
-      if (document.purpose !== input.purpose) throw new DocumentPurposeMismatchError();
-      assertAttachable(document.status);
-      await this.documents.markAttachedToProvisioningTask(tx, id, input.provisioningTaskId, now);
-      await this.audit.record(
-        tx,
-        catalogAuditEvent(
-          actor,
-          organization.id,
-          'DOCUMENT.ATTACHED',
-          'DocumentAttachment',
-          id,
-          { status: document.status },
-          { status: 'READY', provisioningTaskId: input.provisioningTaskId },
-        ),
-      );
-    }
+    await attachDocumentsInOrder(tx, actor, this.documents, this.audit, {
+      organizationId: organization.id,
+      documentIds: input.documentIds.map((id) => id.toLowerCase()).sort(),
+      assertPurpose: (purpose) => {
+        if (purpose !== input.purpose) throw new DocumentPurposeMismatchError();
+      },
+      attach: (document) =>
+        this.documents.markAttachedToProvisioningTask(tx, document.id, input.provisioningTaskId, now),
+      after: { provisioningTaskId: input.provisioningTaskId },
+    });
   }
 
   list(taskId: string, tx?: DbTx): Promise<ProvisioningEvidenceFile[]> {
@@ -63,14 +54,8 @@ export class ProvisioningEvidenceDocumentService {
   ): Promise<{ url: string; expiresAt: Date } | null> {
     const document = await this.documents.findReadyOfProvisioningTask(input.provisioningTaskId, input.documentId);
     if (!document) return null;
-    const organization = await this.requireOrganization();
-    const expiresAt = new Date(Date.now() + LINK_TTL_SECONDS * 1000);
-    const url = await this.storage.createDownloadUrl({
-      key: document.finalObjectKey ?? document.objectKey,
-      fileName: document.fileName,
-      contentType: document.contentType,
-      expiresInSeconds: LINK_TTL_SECONDS,
-    });
+    const organization = await requireDocumentOrganization(this.organizationReads);
+    const { expiresAt, url } = await signDocumentLink(this.storage, document);
     await this.runner.run((tx) =>
       this.audit.record(
         tx,
@@ -80,11 +65,5 @@ export class ProvisioningEvidenceDocumentService {
       ),
     );
     return { url, expiresAt };
-  }
-
-  private async requireOrganization(tx?: DbTx) {
-    const organization = await this.organizationReads.getOrganization(tx);
-    if (!organization) throw new Error('A document was kept before installation');
-    return organization;
   }
 }
