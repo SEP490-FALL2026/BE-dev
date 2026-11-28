@@ -9,8 +9,8 @@
 | Mục | Việc | Trạng thái | SHA | Kiểm thật | CI |
 | --- | --- | --- | --- | --- | --- |
 | R1 | Helper chung attach/link/organization, giữ hành vi | xong local | 6d803534 | Q exit 0; gates 346/0; contract unit 141/0 | chờ |
-| R2 | Đồng thời một IT, hai task, cùng file | xong local | commit R2 | Q exit 0; gates 346/0; evidence unit 23/0 | chờ |
-| R3 | Đặt repo/audit test đúng file | chờ | — | chưa chạy | chờ |
+| R2 | Đồng thời một IT, hai task, cùng file | xong local | ec50bd82 | Q exit 0; gates 346/0; evidence unit 23/0 | chờ |
+| R3 | Đặt repo/audit test đúng file | xong local | commit R3 | Q exit 0; gates 346/0; provisioning+expiry 440/0 | chờ |
 | R4 | D-n cho hai refactor và nợ CatalogApi spec | chờ | — | chưa chạy | chờ |
 | N1 | Task id chuẩn hóa và now của frame | chờ | — | chưa chạy | chờ |
 | N2 | Hằng purposes và các trần | chờ | — | chưa chạy | chờ |
@@ -26,6 +26,13 @@
 - `Kiểm giữ R1:` create vẫn role → purpose → size/type; upload giữ ownership/status/expiry/ETag/signature/quarantine/copy cleanup; contract attach giữ ownedBy → role → purpose → contract lookup → lock/reread → trạng thái. Signer và bulk giữ lock/reread → uploader → purpose → trạng thái → ghi → audit cùng tx; organization đọc ở đúng điểm/tx cũ. Link giữ visibility trước ký, key final ?? pending, 300 giây, audit chỉ expiresAt; mọi lỗi/lời nhắn cũ giữ nguyên.
 - R2: thêm một IT phụ trách hai task cùng gửi file của chính mình; barrier giữ hàng document bằng connection thứ ba, đợi hai backend chờ khóa rồi thả. Assert đúng 200/422, code `PROVISIONING_TASK.EVIDENCE_FILE_INVALID`, problem **ALREADY_ATTACHED**, file thuộc winner, loser còn IN_PROGRESS, chỉ một audit COMPLETED/ATTACHED. TransactionRunner không retry 40P01 nên lỗi deadlock sẽ làm cặp status này đỏ. Ca hai IT giữ nguyên toàn bộ assertion, chỉ dùng chung helper barrier.
 - Kiểm R2: typecheck/eslint/arch/rules/format/OpenAPI exit 0, không drift; gates **346 pass/0 fail**, 17 suites; `CI=true pnpm test --maxWorkers=2 src/modules/licensing/provisioning/evidence-files` **23 pass/0 fail**, 2 suites. Test integration mới chỉ chạy CI theo luật; chưa tuyên bố nó PASS trước CI.
+- D-3 — quyết định kỹ thuật R3: root `provisioning/` đã 25 file, cần repo spec đúng vị trí. Chuyển nguyên `RevocationTaskFactory` vào entry `revocation-open/revocation-open.service.ts` của nhóm **đã có**, giữ `RevocationService` ở gốc để expiry vẫn gọi capability entry như cũ. Không đổi class/provider/constructor/thân hàm; đổi import factory trong service/module, unit factory cạnh entry; root đúng 25 file sau khi thêm repo spec. Không wrapper/barrel/cạnh mới. Giá nếu sai là import/wiring/graph thay đổi; kiểm bằng typecheck, unit, gates và generators, không nới trần.
+- R3 vòng sửa 1: bản di chuyển cả hai class làm arch đỏ `group-is-private` ở hai caller expiry; chưa commit. Thu hẹp như D-3, khôi phục nguyên import expiry/public và vị trí RevocationService từ HEAD; không sửa rule. Unit trước sửa 440/0, kết quả cuối ghi sau kiểm lại.
+- R3 vòng sửa 2: sau thu hẹp, arch chỉ còn tên entry thiếu tiền tố trước `-revocation-open`, không khớp regex của rule. Đổi đúng tên chuẩn `provisioning-revocation-open.service.ts` và spec/import tương ứng; không thay class/hành vi. Nếu kiểm lại còn hỏng sẽ lưu WIP/khôi phục gói và dừng theo luật hai vòng.
+- R3 chuyển riêng ca repo `findInOrganization` từ frame spec sang `provisioning-task.repo.spec.ts`; chuyển ca audit mảng rỗng từ grant-completion spec sang `provisioning.service.spec.ts`. Giữ cùng assertions và tên ca; các test frame/grant cũ còn nguyên. CatalogApi spec giữ chỗ cũ theo chỉ đạo, nợ kỹ thuật sẽ ghi ở R4.
+- Ruling về kiểm: các commit review chạy đúng Q của PLAN §4 (typecheck, eslint file sửa, arch/rules/format/gates/unit). OpenAPI/arch generators chạy khi metadata hoặc vị trí service thay đổi và ở mốc cuối; không lặp export cho commit chỉ đổi test/mock/tài liệu. Không đổi bất cứ gate hay CI drift check nào.
+- R3 cuối: typecheck/eslint/arch/rules/format/generators/arch:docs:check exit 0; gates **346 pass/0 fail**, 17 suites; provisioning + expiry **440 pass/0 fail**, 32 suites. Body factory đối chiếu byte sau imports với HEAD không đổi; không drift OpenAPI. Root provisioning 25 file, unit repo cạnh repo, audit cạnh service.
+- `Kiểm giữ R3:` factory vẫn businessToday → workDepartments → notStarted → acting IT → retry parameter → insertRevocation → notify unplaced; không đổi class/provider, lời nhắn, constructor hoặc query. RevocationService giữ toàn bộ kiểm/khóa/re-read/reason/hook cũ. Hai ca test di chuyển giữ assertion, mọi unit cũ vẫn chạy đủ 440 ca trong phạm vi.
 
 Skill đã đọc: `ponytail` (full), `using-superpowers`, `using-agent-skills`, `executing-plans`, `test-driven-development` (+ `writing-good-tests.md`), `verification-before-completion`, `git-workflow-and-versioning`, `using-git-worktrees`, repo `be-quick-check`, repo `create-migration`. Không cần mapping tên skill.
 

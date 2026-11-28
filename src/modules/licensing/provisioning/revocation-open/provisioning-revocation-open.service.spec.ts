@@ -1,3 +1,4 @@
+import { RevocationTaskFactory } from './provisioning-revocation-open.service';
 import { RevocationService } from '../revocation.service';
 import type { ProvisioningTaskRepo } from '../provisioning-task.repo';
 import type { ProvisioningTaskReasonRepo } from '../provisioning-task-reason.repo';
@@ -8,7 +9,6 @@ import type { NotificationsApi } from '../../../notifications/public/notificatio
 import type { OperatingParametersApi } from '../../../operating-parameters/public/operating-parameters.api';
 import type { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import type { ProvisioningTaskFrame } from '../provisioning-task-frame.service';
-import { RevocationTaskFactory } from '../revocation-task-factory.service';
 import type { RevocationRecorder } from '../revocation-recorder.service';
 import type { RevocationReadRepo } from '../revocation-read.repo';
 import type { SystemActor } from '../../public/licensing.types';

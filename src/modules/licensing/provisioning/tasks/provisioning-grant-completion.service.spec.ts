@@ -2,7 +2,6 @@ import type { AuthenticatedPrincipal } from '../../../../infrastructure/security
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { ProvisioningTaskRecord } from '../provisioning-task.types';
 import { ProvisioningGrantCompletion } from './provisioning-grant-completion.service';
-import { ProvisioningService } from './provisioning.service';
 
 const actor: AuthenticatedPrincipal = {
   subject: 'u',
@@ -69,30 +68,5 @@ describe('grant completion evidence order', () => {
     ).rejects.toThrow('refused');
     expect(h.markCompleted).not.toHaveBeenCalled();
     expect(h.provisioningTypeOf).not.toHaveBeenCalled();
-  });
-  it('adds an empty evidenceDocumentIds array to the completion audit without files', async () => {
-    let after: unknown;
-    const h = setup();
-    const service = new ProvisioningService(
-      {} as never,
-      {
-        work: async (
-          _actor: unknown,
-          _id: string,
-          action: { write: (ctx: unknown) => Promise<{ after: unknown }> },
-        ) => {
-          after = (await action.write({ tx, task: h.task, now: new Date(), organizationId: 'org' })).after;
-          return h.task;
-        },
-      } as never,
-      { views: () => Promise.resolve([{}]) } as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      { write: () => Promise.resolve([]) } as never,
-      {} as never,
-    );
-    await service.complete(actor, 'task', { evidence: 'done' });
-    expect(after).toMatchObject({ status: 'COMPLETED', evidenceDocumentIds: [] });
   });
 });
