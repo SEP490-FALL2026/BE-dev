@@ -133,9 +133,9 @@ function evidenceCompletion() {
     keepChecklist: jest.fn().mockResolvedValue(null),
     follow: jest.fn().mockResolvedValue({ licenseKeyId: null }),
   };
-  const attach = jest.fn((_tx: unknown, _actor: unknown, _task: string, ids: readonly string[] | undefined) =>
-    Promise.resolve([...(ids ?? [])].sort()),
-  );
+  const attach = jest
+    .fn<Promise<string[]>, [unknown, unknown, string, readonly string[] | undefined]>()
+    .mockResolvedValue([]);
   const task = {
     id: 'task',
     kind: 'REVOKE',
@@ -173,6 +173,7 @@ describe('revocation completion evidence files', () => {
     'attaches before locks on %s and includes the sorted ids in audit',
     async (route) => {
       const h = evidenceCompletion();
+      h.attach.mockResolvedValue(['a', 'b']);
       if (route === 'complete')
         await h.service.complete(ACTOR, 'task', {
           completion: 'ACCOUNT_REMOVED',
@@ -232,6 +233,7 @@ describe('revocation completion evidence files', () => {
   });
   it('still accepts an ALREADY_GONE note beside files without text evidence', async () => {
     const h = evidenceCompletion();
+    h.attach.mockResolvedValue(['a']);
     await h.service.complete(ACTOR, 'task', {
       completion: 'ALREADY_GONE',
       evidence: '',

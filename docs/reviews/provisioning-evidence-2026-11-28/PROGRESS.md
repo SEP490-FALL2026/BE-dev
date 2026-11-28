@@ -16,8 +16,8 @@
 | N2 | Hằng purposes và các trần | xong local | 71268d1b | Q exit 0; gates 346/0; unit 167/0; generators 0 | chờ |
 | N3 | Repo ném lỗi khi bất biến sai | xong local | cd49ba22 | Q exit 0; gates 346/0; repo unit 5/0 | chờ |
 | N4 | Xóa target chết PROVISIONING_TASK | xong local | 35ccba66 | Q exit 0; gates 346/0; contract unit 144/0 | chờ |
-| N5 | Import trùng/thứ tự | xong local | commit N5 | Q exit 0; gates 346/0; unit 423/0 | chờ |
-| N6 | Mock attach không tự sort | chờ | — | chưa chạy | chờ |
+| N5 | Import trùng/thứ tự | xong local | 5f876021 | Q exit 0; gates 346/0; unit 423/0 | chờ |
+| N6 | Mock attach không tự sort | xong local | commit N6 | Q exit 0; gates 346/0; revocation unit 9/0 | chờ |
 | N7 | Rollback dùng upload thật | chờ | — | chưa chạy | chờ |
 | N8 | Dòng khóa 3c tiếng Việt | chờ | — | chưa chạy | chờ |
 
@@ -52,6 +52,8 @@
 - N4 kiểm cuối: Q exit 0; gates **346 pass/0 fail**, 17 suites; contract unit **144 pass/0 fail**, 6 suites. Không còn generic target chết, số ca giữ nguyên. Guard stage giữ exact purpose equality và lớp lỗi như trước.
 - N5 gộp import trùng catalog.types/provisioning.errors/licensing.types và sắp external trước relative trong 8 file review; giữ import type/value tương ứng. Script dùng parser TypeScript so các statement ngoài import trước/sau bằng nhau. Không đổi code body, test body, constructor hoặc provider. Không thêm tool/dependency vào repo.
 - N5 kiểm cuối: Q exit 0; gates **346 pass/0 fail**, 17 suites; CatalogApi + provisioning unit **423 pass/0 fail**, 29 suites. Không đổi một assertion hay thân hàm nào.
+- N6 mock `attach` không còn lặp implementation sắp ID. Default trả `[]`; hai ca completion/cut có file khai literal `['a','b']`, ca ALREADY_GONE khai `['a']`; giữ mọi expected ID/purpose/error/audit và call order. Sort thật vẫn được kiểm bằng policy/service unit và integration, không do mock giả lập.
+- N6 Q cuối exit 0; gates **346 pass/0 fail**, 17 suites; revocation unit **9 pass/0 fail**, 1 suite. Vòng chỉnh 1 bỏ callback tham số không dùng thành `jest.fn` có tuple type, không eslint suppression. Không đổi assertion nào.
 
 Skill đã đọc: `ponytail` (full), `using-superpowers`, `using-agent-skills`, `executing-plans`, `test-driven-development` (+ `writing-good-tests.md`), `verification-before-completion`, `git-workflow-and-versioning`, `using-git-worktrees`, repo `be-quick-check`, repo `create-migration`. Không cần mapping tên skill.
 
