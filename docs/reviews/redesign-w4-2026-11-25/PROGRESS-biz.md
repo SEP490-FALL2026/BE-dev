@@ -119,7 +119,7 @@
 
 ## Gói sửa sau gộp (`FIX-W4-JOIN` · `feat/redesign-w4-fix`)
 
-Tách từ `origin/feat/redesign-w4` (`5b32f455`) sang worktree `w4-fix`, nhánh `feat/redesign-w4-fix`, hoàn tất đúng thứ tự **F-1 → F-12** (không đụng mục nợ `N-1…N-6` và chưa làm gói nối `C-SUBMIT`/`C-NEED`/`C-SPEND`):
+Tách từ `origin/feat/redesign-w4` (`5b32f455`) sang worktree `w4-fix`, nhánh `feat/redesign-w4-fix`, hoàn tất đúng thứ tự **F-1 → F-12** (không đụng mục nợ `N-1…N-7` và chưa làm gói nối `C-SUBMIT`/`C-NEED`/`C-SPEND`):
 
 | Mục  | Commit SHA             | Nội dung tóm tắt                                                                                                                                                                                                   |
 | ---- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -138,4 +138,4 @@ Tách từ `origin/feat/redesign-w4` (`5b32f455`) sang worktree `w4-fix`, nhánh
 
 ## Dừng ở đâu (khi compact / hết context)
 
-- Nhánh: `feat/redesign-w4-fix` (xuất phát từ `origin/feat/redesign-w4` ở `5b32f455`) · trạng thái: hoàn tất `F-1` → `F-12` + vá CI `bc669e87`, CI vòng 2 (`46175124071`) cho `select`/`quality`/`http-contract`/`integration-inband`/`e2e-smoke` xanh 100%, `integration (1/2/3)` đỏ = nền (`108` files / `637` tests khớp `46116992628`, `0` mới đỏ). Chưa gộp vào `feat/redesign-w4` hay `dev`, chưa mở PR, không làm `N-1…N-6`, chưa làm gói nối `C-SUBMIT`/`C-NEED`/`C-SPEND`.
+- Nhánh: `feat/redesign-w4-fix` (xuất phát từ `origin/feat/redesign-w4` ở `5b32f455`) · trạng thái: hoàn tất `F-1` → `F-12` + vá CI `bc669e87`, CI vòng 2 (`46175124071`) cho `select`/`quality`/`http-contract`/`integration-inband`/`e2e-smoke` xanh 100%, `integration (1/2/3)` đỏ = nền (`108` files / `637` tests khớp `46116992628`, `0` mới đỏ). Chưa gộp vào `feat/redesign-w4` hay `dev`, chưa mở PR, không làm `N-1…N-7` (`N-7` ghi nợ 8 select/include & bộ lọc cũ trong gate F-1), chưa làm gói nối `C-SUBMIT`/`C-NEED`/`C-SPEND`.

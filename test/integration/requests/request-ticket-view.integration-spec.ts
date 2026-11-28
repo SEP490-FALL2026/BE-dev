@@ -8,12 +8,16 @@ import type {
 } from '../../../src/modules/requests/access-request/access-request.types';
 import { RequestReplyRepo } from '../../../src/modules/requests/request-reply/request-reply.repo';
 import { RequestTicketRepo } from '../../../src/modules/requests/request-ticket/request-ticket.repo';
+import { PgRelay } from '../../support/pg-relay';
+import { QueryCounter, dataStatements } from '../../support/query-count';
 import { RequestHarness } from '../../support/request-harness';
 import { buildTicketWorld, type TicketWorld } from '../../support/request-ticket-harness';
 
 const h = new RequestHarness();
 
 describe('GET /request-tickets/:id and GET /access-requests/:id ticketRef/latestReply integration', () => {
+  let relay: PgRelay;
+  let counter: QueryCounter;
   let world: TicketWorld;
   let runner: TransactionRunner;
   let ticketRepo: RequestTicketRepo;
@@ -21,7 +25,15 @@ describe('GET /request-tickets/:id and GET /access-requests/:id ticketRef/latest
   let replyRepo: RequestReplyRepo;
 
   beforeAll(async () => {
-    await h.start();
+    await h.start({
+      appDatabaseUrl: async (directUrl) => {
+        const url = new URL(directUrl);
+        relay = await PgRelay.start(url.hostname, Number(url.port || 5432));
+        url.port = String(relay.port);
+        return url.toString();
+      },
+    });
+    counter = QueryCounter.on(relay);
     world = await buildTicketWorld(h);
     runner = h.ctx.app.get(TransactionRunner);
     ticketRepo = h.ctx.app.get(RequestTicketRepo);
@@ -31,6 +43,7 @@ describe('GET /request-tickets/:id and GET /access-requests/:id ticketRef/latest
 
   afterAll(async () => {
     await h.stop();
+    await relay?.stop();
   });
 
   const baseNewRequest = (
@@ -252,5 +265,87 @@ describe('GET /request-tickets/:id and GET /access-requests/:id ticketRef/latest
       .set(h.as(world.h1.account))
       .expect(200);
     expect(h.dataOf<{ ticket: { status: string } }>(doneView).ticket.status).toBe('DONE');
+  }, 180000);
+
+  it('GET /request-tickets/:id runs a constant number of SQL statements regardless of item and reply count', async () => {
+    const submittedAt = new Date('2026-06-01T08:00:00.000Z');
+    const oneItemId = await runner.run(async (tx) => {
+      const ticket = await ticketRepo.insert(tx, {
+        organizationId: h.seed.organizationId,
+        requesterEmployeeId: world.e1.employeeId,
+        departmentId: world.pDes.id,
+        submittedAt,
+      });
+      const r1 = await requestRepo.insert(
+        tx,
+        baseNewRequest(world.plans.figmaFull, 'PENDING', 600_000n, { id: ticket.id, position: 1 }),
+      );
+      await replyRepo.insert(tx, {
+        organizationId: h.seed.organizationId,
+        requestId: r1.id,
+        kind: 'REQUESTER_RESUBMISSION',
+        returnedStepId: null,
+        note: 'reply 1',
+        authorEmployeeId: world.e1.employeeId,
+      });
+      return ticket.id;
+    });
+
+    const threeItemsId = await runner.run(async (tx) => {
+      const ticket = await ticketRepo.insert(tx, {
+        organizationId: h.seed.organizationId,
+        requesterEmployeeId: world.e1.employeeId,
+        departmentId: world.pDes.id,
+        submittedAt,
+      });
+      const r1 = await requestRepo.insert(
+        tx,
+        baseNewRequest(world.plans.figmaFull, 'PENDING', 600_000n, { id: ticket.id, position: 1 }),
+      );
+      const r2 = await requestRepo.insert(
+        tx,
+        baseNewRequest(world.plans.miro, 'PENDING', 500_000n, { id: ticket.id, position: 2 }),
+      );
+      const r3 = await requestRepo.insert(
+        tx,
+        baseNewRequest(world.plans.notion, 'PENDING', 300_000n, { id: ticket.id, position: 3 }),
+      );
+      await replyRepo.insert(tx, {
+        organizationId: h.seed.organizationId,
+        requestId: r1.id,
+        kind: 'REQUESTER_RESUBMISSION',
+        returnedStepId: null,
+        note: 'reply 1',
+        authorEmployeeId: world.e1.employeeId,
+      });
+      await replyRepo.insert(tx, {
+        organizationId: h.seed.organizationId,
+        requestId: r2.id,
+        kind: 'HEAD_RESUBMISSION',
+        returnedStepId: null,
+        note: 'reply 2',
+        authorEmployeeId: world.h1.employeeId,
+      });
+      await replyRepo.insert(tx, {
+        organizationId: h.seed.organizationId,
+        requestId: r3.id,
+        kind: 'REQUESTER_RESUBMISSION',
+        returnedStepId: null,
+        note: 'reply 3',
+        authorEmployeeId: world.e1.employeeId,
+      });
+      return ticket.id;
+    });
+
+    for (const account of [world.e1.account, world.h1.account]) {
+      const one = await counter.run(() =>
+        request(h.server()).get(`/api/v1/request-tickets/${oneItemId}`).set(h.as(account)).expect(200),
+      );
+      const three = await counter.run(() =>
+        request(h.server()).get(`/api/v1/request-tickets/${threeItemsId}`).set(h.as(account)).expect(200),
+      );
+      expect(dataStatements(three.statements).length).toBe(dataStatements(one.statements).length);
+      expect(h.dataOf<{ ticket: { items: unknown[] } }>(three.result).ticket.items).toHaveLength(3);
+    }
   }, 180000);
 });

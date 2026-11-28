@@ -279,20 +279,34 @@ function listPrismaRelations(): Map<string, Map<string, string>> {
   return relations;
 }
 
-const LEGACY_CROSS_MODULE_RELATION_SELECTS = new Set([
-  'identity-access/accounts/app-user.repo.ts:AppUser.employee',
-  'identity-access/accounts/super-admin-holder.repo.ts:AppUser.employee',
-  'identity-access/auth/session.repo.ts:AppUser.employee',
-  'licensing/assignment/rule-seats.repo.ts:LicenseAssignment.plan',
-  'licensing/assignment/usage-facts.repo.ts:LicenseAssignment.plan',
-  'licensing/device-activation/device-activation.repo.ts:LicenseKey.subscription',
-  'licensing/device-activation/device-activation.repo.ts:LicenseKey.licenseLot',
-  'licensing/shared-pool/shared-pool-avoided-cost.repo.ts:LicenseAssignment.plan',
-]);
+const LEGACY_CROSS_MODULE_RELATION_SELECTS: Readonly<Record<string, number>> = {
+  'identity-access/accounts/app-user.repo.ts:select:AppUser.employee': 1,
+  'identity-access/accounts/super-admin-holder.repo.ts:select:AppUser.employee': 1,
+  'identity-access/auth/session.repo.ts:select:AppUser.employee': 1,
+  'licensing/assignment/rule-seats.repo.ts:select:LicenseAssignment.plan': 1,
+  'licensing/assignment/usage-facts.repo.ts:select:LicenseAssignment.plan': 1,
+  'licensing/device-activation/device-activation.repo.ts:select:LicenseKey.subscription': 1,
+  'licensing/device-activation/device-activation.repo.ts:select:LicenseKey.licenseLot': 1,
+  'licensing/shared-pool/shared-pool-avoided-cost.repo.ts:select:LicenseAssignment.plan': 1,
+};
+
+const LEGACY_CROSS_MODULE_RELATION_FILTERS: Readonly<Record<string, number>> = {
+  'catalog/subscription-line/purchase/seat-purchase.repo.ts:where:SeatPurchase.purchaseInvoices': 1,
+  'identity-access/accounts/app-user.repo.ts:orderBy:AppUser.employee': 4,
+  'identity-access/accounts/app-user.repo.ts:where:AppUser.employee': 8,
+  'licensing/assignment/rule-seats.repo.ts:where:LicenseAssignment.plan': 1,
+  'licensing/assignment/usage-facts.repo.ts:where:LicenseAssignment.plan': 3,
+  'licensing/dashboard-facts/dashboard-facts.repo.ts:where:LicenseAssignment.plan': 1,
+  'licensing/provisioning/revocation-read.repo.ts:where:LicenseAssignment.plan': 1,
+};
+
+type RelationClause = 'select' | 'include' | 'where' | 'orderBy';
 
 interface CrossModuleRelationAccess {
   key: string;
   file: string;
+  line: number;
+  clause: RelationClause;
   model: string;
   field: string;
   targetModel: string;
@@ -300,20 +314,96 @@ interface CrossModuleRelationAccess {
   owner: string;
 }
 
-function findCrossModuleRelationSelects(
-  modulesRoot: string,
+const LOGICAL_WHERE_KEYS = new Set(['AND', 'OR', 'NOT']);
+const RELATION_FILTER_WRAPPERS = new Set(['is', 'isNot', 'some', 'every', 'none']);
+
+function findCrossModuleRelationAccessesInSource(
+  relPath: string,
+  source: string,
   relations: Map<string, Map<string, string>>,
 ): CrossModuleRelationAccess[] {
+  const owner = relPath.split('/')[0];
+  const sf = ts.createSourceFile(relPath, source, ts.ScriptTarget.Latest, true);
   const delegateToModel = new Map(Object.keys(PRISMA_MODEL_OWNER).map((model) => [prismaDelegateName(model), model]));
   const findings: CrossModuleRelationAccess[] = [];
+  const seen = new Set<string>();
+  const scopes: Map<string, ts.Expression>[] = [new Map<string, ts.Expression>()];
 
-  const unwrapObject = (expr: ts.Expression | undefined): ts.ObjectLiteralExpression | null => {
-    if (!expr) return null;
-    if (ts.isObjectLiteralExpression(expr)) return expr;
-    if (ts.isParenthesizedExpression(expr) || ts.isAsExpression(expr) || ts.isSatisfiesExpression(expr)) {
-      return unwrapObject(expr.expression);
+  const lookupConst = (name: string): ts.Expression | undefined => {
+    for (let i = scopes.length - 1; i >= 0; i -= 1) {
+      const hit = scopes[i].get(name);
+      if (hit !== undefined) return hit;
     }
-    return null;
+    return undefined;
+  };
+
+  const collectBlockConsts = (node: ts.Node): Map<string, ts.Expression> => {
+    const map = new Map<string, ts.Expression>();
+    const statements = ts.isSourceFile(node) || ts.isBlock(node) || ts.isModuleBlock(node) ? node.statements : [];
+    for (const stmt of statements) {
+      if (!ts.isVariableStatement(stmt)) continue;
+      if ((stmt.declarationList.flags & ts.NodeFlags.Const) === 0) continue;
+      for (const decl of stmt.declarationList.declarations) {
+        if (ts.isIdentifier(decl.name) && decl.initializer) {
+          map.set(decl.name.text, decl.initializer);
+        }
+      }
+    }
+    return map;
+  };
+
+  const unwrapExpr = (expr: ts.Expression | undefined): ts.Expression | undefined => {
+    let cur = expr;
+    while (cur) {
+      if (ts.isParenthesizedExpression(cur) || ts.isAsExpression(cur) || ts.isSatisfiesExpression(cur)) {
+        cur = cur.expression;
+      } else {
+        break;
+      }
+    }
+    return cur;
+  };
+
+  const resolveExpr = (expr: ts.Expression | undefined, seenIds = new Set<string>()): ts.Expression | undefined => {
+    const cur = unwrapExpr(expr);
+    if (!cur) return undefined;
+    if (ts.isIdentifier(cur)) {
+      if (seenIds.has(cur.text)) return undefined;
+      const resolved = lookupConst(cur.text);
+      if (!resolved) return undefined;
+      return resolveExpr(resolved, new Set([...seenIds, cur.text]));
+    }
+    return cur;
+  };
+
+  const expandObjects = (
+    expr: ts.Expression | undefined,
+    seenIds = new Set<string>(),
+  ): ts.ObjectLiteralExpression[] => {
+    const cur = resolveExpr(expr, seenIds);
+    if (!cur) return [];
+    if (ts.isObjectLiteralExpression(cur)) return [cur];
+    if (ts.isConditionalExpression(cur)) {
+      return [...expandObjects(cur.whenTrue, seenIds), ...expandObjects(cur.whenFalse, seenIds)];
+    }
+    if (ts.isBinaryExpression(cur)) {
+      return [...expandObjects(cur.left, seenIds), ...expandObjects(cur.right, seenIds)];
+    }
+    return [];
+  };
+
+  const expandArraysOrObjects = (
+    expr: ts.Expression | undefined,
+    seenIds = new Set<string>(),
+  ): ts.ObjectLiteralExpression[] => {
+    const cur = resolveExpr(expr, seenIds);
+    if (!cur) return [];
+    if (ts.isArrayLiteralExpression(cur)) {
+      return cur.elements.flatMap((el) =>
+        ts.isSpreadElement(el) ? expandArraysOrObjects(el.expression, seenIds) : expandArraysOrObjects(el, seenIds),
+      );
+    }
+    return expandObjects(cur, seenIds);
   };
 
   const propNameText = (name: ts.PropertyName): string | null => {
@@ -321,91 +411,208 @@ function findCrossModuleRelationSelects(
     return null;
   };
 
-  for (const file of listTypeScriptFiles(modulesRoot)) {
-    const source = readFileSync(file, 'utf8');
-    if (!file.endsWith('.repo.ts') && !source.includes('Prisma.')) continue;
+  interface ExpandedProp {
+    field: string;
+    value: ts.Expression;
+    node: ts.ObjectLiteralElementLike;
+  }
 
-    const owner = relative(modulesRoot, file).split(sep)[0];
-    const relPath = relative(modulesRoot, file).split(sep).join('/');
-    const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
-    const seen = new Set<string>();
-
-    const walkSelectOrInclude = (obj: ts.ObjectLiteralExpression, model: string): void => {
-      const modelRels = relations.get(model);
-      if (!modelRels) return;
-      for (const prop of obj.properties) {
-        if (!ts.isPropertyAssignment(prop)) continue;
+  const expandProperties = (
+    obj: ts.ObjectLiteralExpression,
+    seenObjs = new Set<ts.ObjectLiteralExpression>(),
+  ): ExpandedProp[] => {
+    if (seenObjs.has(obj)) return [];
+    seenObjs.add(obj);
+    const out: ExpandedProp[] = [];
+    for (const prop of obj.properties) {
+      if (ts.isPropertyAssignment(prop)) {
         const field = propNameText(prop.name);
-        if (!field) continue;
-        const targetModel = modelRels.get(field);
-        if (!targetModel) continue;
+        if (field) out.push({ field, value: prop.initializer, node: prop });
+      } else if (ts.isShorthandPropertyAssignment(prop)) {
+        out.push({ field: prop.name.text, value: prop.name, node: prop });
+      } else if (ts.isSpreadAssignment(prop)) {
+        for (const spreadObj of expandObjects(prop.expression)) {
+          out.push(...expandProperties(spreadObj, seenObjs));
+        }
+      }
+    }
+    return out;
+  };
 
-        const targetOwner = PRISMA_MODEL_OWNER[targetModel];
-        if (targetOwner !== undefined && targetOwner !== owner) {
-          const line = sf.getLineAndCharacterOfPosition(prop.getStart(sf)).line + 1;
-          const dedupeKey = `${relPath}:${line}:${model}.${field}`;
-          if (!seen.has(dedupeKey)) {
-            seen.add(dedupeKey);
-            findings.push({
-              key: `${relPath}:${model}.${field}`,
-              file: relPath,
-              model,
-              field,
-              targetModel,
-              targetOwner,
-              owner,
-            });
+  const recordFinding = (
+    clause: RelationClause,
+    model: string,
+    field: string,
+    targetModel: string,
+    targetOwner: string,
+    node: ts.Node,
+  ): void => {
+    const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+    const dedupeKey = `${relPath}:${line}:${clause}:${model}.${field}`;
+    if (seen.has(dedupeKey)) return;
+    seen.add(dedupeKey);
+    findings.push({
+      key: `${relPath}:${clause}:${model}.${field}`,
+      file: relPath,
+      line,
+      clause,
+      model,
+      field,
+      targetModel,
+      targetOwner,
+      owner,
+    });
+  };
+
+  const walkSelectOrInclude = (expr: ts.Expression | undefined, model: string, clause: 'select' | 'include'): void => {
+    const modelRels = relations.get(model);
+    if (!modelRels) return;
+    for (const obj of expandObjects(expr)) {
+      for (const { field, value, node } of expandProperties(obj)) {
+        if (field === '_count') {
+          for (const countObj of expandObjects(value)) {
+            for (const sub of expandProperties(countObj)) {
+              if (sub.field === 'select') walkSelectOrInclude(sub.value, model, 'select');
+            }
           }
           continue;
         }
-
-        const nested = unwrapObject(prop.initializer);
-        if (nested) walkOptionsObject(nested, targetModel);
-      }
-    };
-
-    const walkOptionsObject = (obj: ts.ObjectLiteralExpression, model: string): void => {
-      for (const prop of obj.properties) {
-        if (!ts.isPropertyAssignment(prop)) continue;
-        const key = propNameText(prop.name);
-        if (key !== 'select' && key !== 'include') continue;
-        const inner = unwrapObject(prop.initializer);
-        if (inner) walkSelectOrInclude(inner, model);
-      }
-    };
-
-    const prismaSelectModelOfType = (typeNode: ts.TypeNode | undefined): string | null => {
-      if (!typeNode || !ts.isTypeReferenceNode(typeNode)) return null;
-      const text = typeNode.typeName.getText(sf);
-      const match = /^Prisma\.([A-Z][A-Za-z0-9_]*)(?:Select|Include)$/.exec(text);
-      return match && PRISMA_MODEL_OWNER[match[1]] ? match[1] : null;
-    };
-
-    const visit = (node: ts.Node): void => {
-      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
-        const receiver = node.expression.expression;
-        if (ts.isPropertyAccessExpression(receiver)) {
-          const model = delegateToModel.get(receiver.name.text);
-          if (model) {
-            const arg0 = unwrapObject(node.arguments[0]);
-            if (arg0) walkOptionsObject(arg0, model);
-          }
+        const targetModel = modelRels.get(field);
+        if (!targetModel) continue;
+        const targetOwner = PRISMA_MODEL_OWNER[targetModel];
+        if (targetOwner !== undefined && targetOwner !== owner) {
+          recordFinding(clause, model, field, targetModel, targetOwner, node);
+          continue;
         }
-      } else if (ts.isSatisfiesExpression(node) || ts.isAsExpression(node)) {
-        const model = prismaSelectModelOfType(node.type);
-        const obj = unwrapObject(node.expression);
-        if (model && obj) walkSelectOrInclude(obj, model);
-      } else if (ts.isVariableDeclaration(node) && node.type && node.initializer) {
-        const model = prismaSelectModelOfType(node.type);
-        const obj = unwrapObject(node.initializer);
-        if (model && obj) walkSelectOrInclude(obj, model);
+        walkOptionsObject(value, targetModel);
       }
-      ts.forEachChild(node, visit);
-    };
-    visit(sf);
-  }
+    }
+  };
 
+  const walkWhere = (expr: ts.Expression | undefined, model: string): void => {
+    const modelRels = relations.get(model);
+    if (!modelRels) return;
+    for (const obj of expandArraysOrObjects(expr)) {
+      for (const { field, value, node } of expandProperties(obj)) {
+        if (LOGICAL_WHERE_KEYS.has(field)) {
+          walkWhere(value, model);
+          continue;
+        }
+        const targetModel = modelRels.get(field);
+        if (!targetModel) continue;
+        const targetOwner = PRISMA_MODEL_OWNER[targetModel];
+        if (targetOwner !== undefined && targetOwner !== owner) {
+          recordFinding('where', model, field, targetModel, targetOwner, node);
+          continue;
+        }
+        for (const nested of expandObjects(value)) {
+          for (const sub of expandProperties(nested)) {
+            if (RELATION_FILTER_WRAPPERS.has(sub.field)) {
+              walkWhere(sub.value, targetModel);
+            }
+          }
+          walkWhere(nested, targetModel);
+        }
+      }
+    }
+  };
+
+  const walkOrderBy = (expr: ts.Expression | undefined, model: string): void => {
+    const modelRels = relations.get(model);
+    if (!modelRels) return;
+    for (const obj of expandArraysOrObjects(expr)) {
+      for (const { field, value, node } of expandProperties(obj)) {
+        const targetModel = modelRels.get(field);
+        if (!targetModel) continue;
+        const targetOwner = PRISMA_MODEL_OWNER[targetModel];
+        if (targetOwner !== undefined && targetOwner !== owner) {
+          recordFinding('orderBy', model, field, targetModel, targetOwner, node);
+          continue;
+        }
+        walkOrderBy(value, targetModel);
+      }
+    }
+  };
+
+  const walkOptionsObject = (expr: ts.Expression | undefined, model: string): void => {
+    for (const obj of expandObjects(expr)) {
+      for (const { field, value } of expandProperties(obj)) {
+        if (field === 'select' || field === 'include') {
+          walkSelectOrInclude(value, model, field);
+        } else if (field === 'where') {
+          walkWhere(value, model);
+        } else if (field === 'orderBy') {
+          walkOrderBy(value, model);
+        }
+      }
+    }
+  };
+
+  const prismaTypeSpec = (typeNode: ts.TypeNode | undefined): { model: string; clause: RelationClause } | null => {
+    if (!typeNode || !ts.isTypeReferenceNode(typeNode)) return null;
+    const text = typeNode.typeName.getText(sf);
+    const match = /^Prisma\.([A-Z][A-Za-z0-9_]*)(Select|Include|WhereInput|OrderByWithRelationInput)$/.exec(text);
+    if (!match || !PRISMA_MODEL_OWNER[match[1]]) return null;
+    const suffix = match[2];
+    const clause: RelationClause =
+      suffix === 'Select' ? 'select' : suffix === 'Include' ? 'include' : suffix === 'WhereInput' ? 'where' : 'orderBy';
+    return { model: match[1], clause };
+  };
+
+  const walkByClause = (expr: ts.Expression, model: string, clause: RelationClause): void => {
+    if (clause === 'select' || clause === 'include') walkSelectOrInclude(expr, model, clause);
+    else if (clause === 'where') walkWhere(expr, model);
+    else walkOrderBy(expr, model);
+  };
+
+  const visit = (node: ts.Node): void => {
+    const pushedScope = ts.isSourceFile(node) || ts.isBlock(node) || ts.isModuleBlock(node);
+    if (pushedScope) scopes.push(collectBlockConsts(node));
+
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const receiver = node.expression.expression;
+      if (ts.isPropertyAccessExpression(receiver)) {
+        const model = delegateToModel.get(receiver.name.text);
+        if (model && node.arguments[0]) {
+          walkOptionsObject(node.arguments[0], model);
+        }
+      }
+    } else if (ts.isSatisfiesExpression(node) || ts.isAsExpression(node)) {
+      const spec = prismaTypeSpec(node.type);
+      if (spec) walkByClause(node.expression, spec.model, spec.clause);
+    } else if (ts.isVariableDeclaration(node) && node.type && node.initializer) {
+      const spec = prismaTypeSpec(node.type);
+      if (spec) walkByClause(node.initializer, spec.model, spec.clause);
+    }
+
+    ts.forEachChild(node, visit);
+    if (pushedScope) scopes.pop();
+  };
+
+  visit(sf);
   return findings;
+}
+
+function findCrossModuleRelationAccesses(
+  modulesRoot: string,
+  relations: Map<string, Map<string, string>>,
+): CrossModuleRelationAccess[] {
+  const findings: CrossModuleRelationAccess[] = [];
+  for (const file of listTypeScriptFiles(modulesRoot)) {
+    const source = readFileSync(file, 'utf8');
+    if (!file.endsWith('.repo.ts') && !source.includes('Prisma.')) continue;
+    const relPath = relative(modulesRoot, file).split(sep).join('/');
+    findings.push(...findCrossModuleRelationAccessesInSource(relPath, source, relations));
+  }
+  return findings;
+}
+
+function countByKey(findings: readonly CrossModuleRelationAccess[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const item of findings) {
+    counts[item.key] = (counts[item.key] ?? 0) + 1;
+  }
+  return counts;
 }
 
 describe('architecture boundaries', () => {
@@ -469,17 +676,66 @@ describe('architecture boundaries', () => {
     }
   });
 
-  it('forbids Prisma relation selects/includes targeting models owned by another module', () => {
+  it('forbids Prisma relation selects/includes/where/orderBy targeting models owned by another module', () => {
     const modulesRoot = join(sourceRoot, 'modules');
     const relations = listPrismaRelations();
-    const findings = findCrossModuleRelationSelects(modulesRoot, relations);
+    const findings = findCrossModuleRelationAccesses(modulesRoot, relations);
 
-    const violations = findings.filter((item) => !LEGACY_CROSS_MODULE_RELATION_SELECTS.has(item.key));
-    expect(violations).toEqual([]);
+    const selectIncludeCounts = countByKey(
+      findings.filter((item) => item.clause === 'select' || item.clause === 'include'),
+    );
+    expect(selectIncludeCounts).toEqual(LEGACY_CROSS_MODULE_RELATION_SELECTS);
 
-    const activeKeys = new Set(findings.map((item) => item.key));
-    const staleLegacy = [...LEGACY_CROSS_MODULE_RELATION_SELECTS].filter((key) => !activeKeys.has(key));
-    expect(staleLegacy).toEqual([]);
+    const filterCounts = countByKey(findings.filter((item) => item.clause === 'where' || item.clause === 'orderBy'));
+    expect(filterCounts).toEqual(LEGACY_CROSS_MODULE_RELATION_FILTERS);
+  });
+
+  describe('cross-module relation gate self-test', () => {
+    it('detects same-file as const identifiers, spreads, where/orderBy relation filters, and counts each occurrence', () => {
+      const relations = listPrismaRelations();
+      const source = `
+        const BASE_SELECT = { id: true, employee: { select: { fullName: true } } } as const;
+        const EXTRA_WHERE = { employee: { status: 'ACTIVE' } } as const;
+        export class SampleRepo {
+          find(prisma: any, cond: boolean) {
+            const where = { AND: [{ ...EXTRA_WHERE }] } as const;
+            return prisma.appUser.findMany({
+              select: { ...BASE_SELECT },
+              where: {
+                ...where,
+                ...(cond ? { employee: { workState: 'ON' } } : {}),
+              },
+              orderBy: [{ employee: { employeeCode: 'asc' } }],
+            });
+          }
+        }
+      `;
+      const findings = findCrossModuleRelationAccessesInSource('requests/sample.repo.ts', source, relations);
+      expect(countByKey(findings)).toEqual({
+        'requests/sample.repo.ts:select:AppUser.employee': 1,
+        'requests/sample.repo.ts:where:AppUser.employee': 2,
+        'requests/sample.repo.ts:orderBy:AppUser.employee': 1,
+      });
+    });
+
+    it('follows same-module relation chains in where/orderBy before flagging cross-module access', () => {
+      const relations = listPrismaRelations();
+      const source = `
+        export class ChainRepo {
+          count(tx: any) {
+            return tx.provisioningTask.count({
+              where: { assignment: { is: { plan: { provisioningType: 'K2' } } } },
+              orderBy: { assignment: { plan: { name: 'asc' } } },
+            });
+          }
+        }
+      `;
+      const findings = findCrossModuleRelationAccessesInSource('licensing/chain.repo.ts', source, relations);
+      expect(countByKey(findings)).toEqual({
+        'licensing/chain.repo.ts:where:LicenseAssignment.plan': 1,
+        'licensing/chain.repo.ts:orderBy:LicenseAssignment.plan': 1,
+      });
+    });
   });
 
   it('confines PrismaService to repository files inside business modules', () => {
