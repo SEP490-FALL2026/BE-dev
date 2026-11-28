@@ -31,6 +31,7 @@ export class MyRequestsFactsRepo {
         overBaseByMinor: true,
         overByMinor: true,
         currency: true,
+        ranAt: true,
       },
     });
 

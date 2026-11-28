@@ -35,6 +35,7 @@ const lookups = (): MyRequestLookups => ({
   softwareNames: new Map(),
   facts: {
     checks: new Map(),
+    latestSpendReturns: new Map(),
     openSpendApproval: new Set(),
     spendRefusals: new Map(),
     needRefusals: new Map(),

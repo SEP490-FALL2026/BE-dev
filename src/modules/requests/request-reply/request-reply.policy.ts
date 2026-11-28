@@ -90,13 +90,13 @@ export function pendingSpendReturn(facts: ReturnFacts): HumanReturn | null {
   return pending?.kind === 'SPEND' ? pending : null;
 }
 
-/** Latest SPEND_APPROVAL human return timestamp regardless of reply/reopen state, for QĐ-117k(2) check comparison. */
+/** Latest SPEND_APPROVAL RETURNED approval record timestamp, matching `SPEND_APPROVER_RETURN_WHERE` (`QĐ-117k`(2)). */
 export function latestSpendReturnAt(facts: ReturnFacts): Date | null {
   let latest: Date | null = null;
   for (const step of facts.steps) {
-    if (step.kind !== 'SPEND_APPROVAL' || step.state !== 'CLOSED') continue;
-    const closedAt = spendReturnAt(step);
-    if (closedAt && (latest === null || closedAt.getTime() > latest.getTime())) latest = closedAt;
+    if (step.kind !== 'SPEND_APPROVAL' || step.approvalRecord?.decision !== 'RETURNED') continue;
+    const { decidedAt } = step.approvalRecord;
+    if (latest === null || decidedAt.getTime() > latest.getTime()) latest = decidedAt;
   }
   return latest;
 }

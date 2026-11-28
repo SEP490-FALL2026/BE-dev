@@ -577,6 +577,15 @@ describe('the confirmation of the reserve and the check at the decision (integra
         requestId: id,
         stage: 'NOT_SUBMITTED',
       });
+
+      const myItems = h.dataOf<{ items: { id: string; state: string; spend: { stage: string } | null }[] }>(
+        await request(h.server()).get('/api/v1/me/access-requests').set(h.as(u.member.account)).expect(200),
+      ).items;
+      expect(myItems.find((item) => item.id === id)).toMatchObject({
+        id,
+        state: 'AWAITING_SPEND_SUBMISSION',
+        spend: { stage: 'NOT_SUBMITTED' },
+      });
     });
   });
 });

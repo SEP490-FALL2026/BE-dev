@@ -14,6 +14,7 @@ import type { MyRequestRow, OutcomeFacts, SpendStageFacts } from './my-requests.
 
 const NO_FACTS: SpendStageFacts & OutcomeFacts = {
   checks: new Map(),
+  latestSpendReturns: new Map(),
   openSpendApproval: new Set(),
   spendRefusals: new Map(),
   needRefusals: new Map(),
@@ -112,6 +113,7 @@ describe('where a request that costs money stands', () => {
   });
 
   it('BR-MF1-06g/06h: reads the queue of the head from the newest check: blocked, waiting for the reserve to be confirmed, or not sent', () => {
+    const checkRanAt = new Date('2026-06-01T09:00:00.000Z');
     const queued = {
       route: 'SPEND_APPROVAL' as const,
       staleCostEvidence: false,
@@ -119,6 +121,7 @@ describe('where a request that costs money stands', () => {
       overBaseByMinor: null,
       overByMinor: null,
       currency: 'VND',
+      ranAt: checkRanAt,
     };
     const blocked = {
       ...queued,
@@ -128,15 +131,22 @@ describe('where a request that costs money stands', () => {
       overByMinor: 3n,
     };
     const usesReserve = { ...queued, outcome: 'USES_RESERVE' as const, overBaseByMinor: 2n };
-    const stageOf = (check?: typeof blocked | typeof usesReserve) =>
+    const stageOf = (check?: typeof blocked | typeof usesReserve, returnedAt?: Date) =>
       spendStageOf(
         row('AWAITING_SPEND_SUBMISSION'),
-        check ? withFacts({ checks: new Map([['r1', check]]) }) : NO_FACTS,
+        check
+          ? withFacts({
+              checks: new Map([['r1', check]]),
+              latestSpendReturns: returnedAt ? new Map([['r1', returnedAt]]) : new Map(),
+            })
+          : NO_FACTS,
       );
 
     expect(stageOf()).toBe('NOT_SUBMITTED');
     expect(stageOf(blocked)).toBe('BLOCKED');
     expect(stageOf(usesReserve)).toBe('RESERVE_CONFIRMATION');
+    expect(stageOf(usesReserve, new Date('2026-06-01T08:00:00.000Z'))).toBe('RESERVE_CONFIRMATION');
+    expect(stageOf(usesReserve, new Date('2026-06-01T10:00:00.000Z'))).toBe('NOT_SUBMITTED');
   });
 
   it('reads a check made before the three outcomes that blocked the request as blocked', () => {
@@ -148,6 +158,7 @@ describe('where a request that costs money stands', () => {
       overBaseByMinor: null,
       overByMinor: null,
       currency: 'VND',
+      ranAt: new Date('2026-06-01T09:00:00.000Z'),
     };
 
     expect(spendStageOf(row('AWAITING_SPEND_SUBMISSION'), withFacts({ checks: new Map([['r1', legacy]]) }))).toBe(

@@ -6,7 +6,6 @@ import type {
   ReadableNeedWaitingReason,
 } from '../access-request/access-request.types';
 import type { AccessRequestBranchCode } from '../access-request/access-request.policy';
-import type { CheckRecord } from '../spend/budget-check.repo';
 
 /** The state of a request that was sent: every state but `DRAFT`, which is not a request until it is sent. */
 export type SentState = Exclude<AccessRequestState, 'DRAFT'>;
@@ -92,15 +91,15 @@ export interface MyRequestRow {
   withdrawal: { withdrawnAt: Date | null } | null;
 }
 
-/** The newest budget check of a request, as far as the stage of a request in the queue of its head needs it: no figure of what is left. */
-export type QueuedCheck = Pick<
-  CheckRecord,
-  'outcome' | 'route' | 'blockReasons' | 'staleCostEvidence' | 'overBaseByMinor' | 'overByMinor' | 'currency'
->;
+import type { QueuedCheck } from '../spend/spend-status.service';
+
+export type { QueuedCheck };
 
 /** What decides the stage of the requests of one page, read once for the page. */
 export interface SpendStageFacts {
   checks: ReadonlyMap<string, QueuedCheck>;
+  /** Latest SPEND_APPROVAL RETURNED timestamp per queued request, for QĐ-117k(2). */
+  latestSpendReturns: ReadonlyMap<string, Date>;
   /** The requests that hold an open spend step. */
   openSpendApproval: ReadonlySet<string>;
   /** The requests whose newest spend decision refused them, with what the approver wrote. */

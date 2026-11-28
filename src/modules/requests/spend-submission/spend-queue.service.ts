@@ -9,7 +9,7 @@ import { SlaQueueAgeService } from '../sla/sla-queue-age.service';
 import { SpendHeadService } from './spend-head.service';
 import { SpendWireViewService } from '../spend/spend-wire-view.service';
 import { SpendRequestRepo } from '../spend/spend-request.repo';
-import { isSpendReturnedAfterCheck, queuedStatus } from '../spend/spend-status.service';
+import { queuedStatusFor, type QueuedCheck } from '../spend/spend-status.service';
 import type { QueueItemWire } from '../spend/spend-submission.dto';
 import type { TicketRef } from '../access-request/access-request.types';
 import { SpendReplyFactsService } from './spend-reply-facts.service';
@@ -100,14 +100,8 @@ export class SpendQueueService {
   }
 }
 
-function queueSpendStatus(
-  check: (Parameters<typeof queuedStatus>[0] & { ranAt?: Date }) | null,
-  requestId: string,
-  latestSpendReturns: ReadonlyMap<string, Date>,
-) {
-  const returnedAt = latestSpendReturns.get(requestId) ?? null;
-  const returnedAfterCheck = check?.ranAt ? isSpendReturnedAfterCheck(check.ranAt, returnedAt) : false;
-  return queuedStatus(check, returnedAfterCheck);
+function queueSpendStatus(check: QueuedCheck | null, requestId: string, latestSpendReturns: ReadonlyMap<string, Date>) {
+  return queuedStatusFor(check, latestSpendReturns.get(requestId) ?? null);
 }
 
 /** Kept outside `page` so existing complexity metrics on `page` remain unchanged. */

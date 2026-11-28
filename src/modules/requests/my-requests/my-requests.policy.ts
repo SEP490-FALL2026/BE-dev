@@ -1,6 +1,6 @@
 import { ENDED_STATES, type SpendStage } from '../access-request/access-request.types';
 import { checkWithdrawal } from '../access-request/withdrawal.policy';
-import { queuedStatus } from '../spend/spend-status.service';
+import { queuedStatusFor } from '../spend/spend-status.service';
 import type {
   MyRequestNeedStep,
   MyRequestRow,
@@ -103,7 +103,7 @@ export function spendStageOf(
 
 /** A request in the queue of its head: blocked, waiting for the head to confirm the reserve, or not yet sent on. */
 function queuedStageOf(id: string, facts: SpendStageFacts): SpendStage {
-  return queuedStatus(facts.checks.get(id) ?? null).stage;
+  return queuedStatusFor(facts.checks.get(id) ?? null, facts.latestSpendReturns.get(id) ?? null).stage;
 }
 
 /** A request that waits under control is read by the spend step that is open. */

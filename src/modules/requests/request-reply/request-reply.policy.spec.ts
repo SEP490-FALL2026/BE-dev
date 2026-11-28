@@ -1,4 +1,4 @@
-import { pendingHumanReturn, pendingSpendReturn } from './request-reply.policy';
+import { latestSpendReturnAt, pendingHumanReturn, pendingSpendReturn } from './request-reply.policy';
 import type { HumanReturn, ReturnStepFact } from './request-reply.types';
 
 function makeReturnStep(
@@ -163,6 +163,24 @@ describe('request-reply.policy', () => {
 
       expect(pendingHumanReturn({ steps: [completedAssessment], repliedStepIds: new Set() })).toBeNull();
       expect(pendingSpendReturn({ steps: [returnedNeed], repliedStepIds: new Set() })).toBeNull();
+    });
+  });
+
+  describe('latestSpendReturnAt', () => {
+    it('returns the newest SPEND_APPROVAL RETURNED approval record timestamp regardless of reply state', () => {
+      const olderAt = new Date('2026-06-01T09:00:00.000Z');
+      const newerAt = new Date('2026-06-02T09:00:00.000Z');
+      const older = makeReturnStep('SPEND', 'step-s1', 2, olderAt);
+      const newer = makeReturnStep('SPEND', 'step-s2', 3, newerAt);
+      const needRet = makeReturnStep('NEED', 'step-n1', 1, new Date('2026-06-03T09:00:00.000Z'));
+
+      expect(
+        latestSpendReturnAt({
+          steps: [older, newer, needRet],
+          repliedStepIds: new Set(['step-s2']),
+        }),
+      ).toEqual(newerAt);
+      expect(latestSpendReturnAt({ steps: [needRet], repliedStepIds: new Set() })).toBeNull();
     });
   });
 });

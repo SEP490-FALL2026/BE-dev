@@ -4,6 +4,7 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { RequestTicketRepo } from '../request-ticket/request-ticket.repo';
+import { SpendDecisionRepo } from '../spend/spend-decision.repo';
 import type { MyRequestSummaryWire } from './my-requests.dto';
 import { MyRequestsFactsRepo } from './my-requests-facts.repo';
 import { toMyRequestSummary, type MyRequestLookups } from './my-requests.mapper';
@@ -52,6 +53,7 @@ export class MyRequestsService {
     private readonly organizationReads: OrganizationReadApi,
     private readonly catalog: CatalogApi,
     private readonly tickets: RequestTicketRepo,
+    private readonly spendDecisions: SpendDecisionRepo,
   ) {}
 
   async list(actor: AuthenticatedPrincipal, query: MyRequestsQuery): Promise<Page<MyRequestSummaryWire>> {
@@ -115,14 +117,16 @@ export class MyRequestsService {
       idsOf(rows, (row) => (row.needStep.state === 'PENDING' ? row.needStep.assigneeEmployeeId : null)),
     );
     const planIds = idsOf(rows, (row) => row.planId);
-    const [people, plans, softwareNames, checks, openSpendApproval, spendRefusals] = await Promise.all([
-      personIds.length === 0 ? Promise.resolve([]) : this.organizationReads.getEmployees([...new Set(personIds)]),
-      planIds.length === 0 ? Promise.resolve([]) : this.catalog.getPlanSummaries(planIds),
-      this.requests.proposalNames(idsOf(rows, (row) => (row.branch === 'NEW_SOFTWARE' ? row.id : null))),
-      this.facts.latestChecks(queued),
-      this.facts.withOpenSpendStep(controlled),
-      this.facts.spendRefusals(rejected),
-    ]);
+    const [people, plans, softwareNames, checks, latestSpendReturns, openSpendApproval, spendRefusals] =
+      await Promise.all([
+        personIds.length === 0 ? Promise.resolve([]) : this.organizationReads.getEmployees([...new Set(personIds)]),
+        planIds.length === 0 ? Promise.resolve([]) : this.catalog.getPlanSummaries(planIds),
+        this.requests.proposalNames(idsOf(rows, (row) => (row.branch === 'NEW_SOFTWARE' ? row.id : null))),
+        this.facts.latestChecks(queued),
+        this.spendDecisions.latestSpendReturnAtOf(queued),
+        this.facts.withOpenSpendStep(controlled),
+        this.facts.spendRefusals(rejected),
+      ]);
     const needRefused = rows.filter((row) => row.state === 'REJECTED' && row.type !== 'GROUP_GRANT');
     const [needRefusals, assessmentRefusals] = await Promise.all([
       this.facts.needRefusals(needRefused.map((row) => row.needStepId)),
@@ -137,6 +141,7 @@ export class MyRequestsService {
       softwareNames,
       facts: {
         checks,
+        latestSpendReturns,
         openSpendApproval,
         spendRefusals,
         needRefusals,

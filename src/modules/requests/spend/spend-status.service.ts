@@ -23,9 +23,9 @@ export interface SpendStatusView {
   refusalReason: string | null;
 }
 
-type QueuedCheck = Pick<
+export type QueuedCheck = Pick<
   CheckRecord,
-  'outcome' | 'route' | 'blockReasons' | 'staleCostEvidence' | 'overBaseByMinor' | 'overByMinor' | 'currency'
+  'outcome' | 'route' | 'blockReasons' | 'staleCostEvidence' | 'overBaseByMinor' | 'overByMinor' | 'currency' | 'ranAt'
 >;
 
 const status = (stage: SpendStage, rest: Partial<SpendStatusView> = {}): SpendStatusView => ({
@@ -39,6 +39,7 @@ const status = (stage: SpendStage, rest: Partial<SpendStatusView> = {}): SpendSt
 const minorAmount = (minor: bigint | null, currency: string): { minor: bigint; currency: string } | null =>
   minor === null ? null : { minor, currency };
 
+/** Single predicate for whether a Spending Approver return occurred strictly after the latest budget check (`QĐ-117k`(2)). */
 export function isSpendReturnedAfterCheck(ranAt: Date, returnedAt: Date | null): boolean {
   return returnedAt !== null && returnedAt.getTime() > ranAt.getTime();
 }
@@ -48,7 +49,7 @@ export function isSpendReturnedAfterCheck(ranAt: Date, returnedAt: Date | null):
  * or not yet sent on. A request returned by a spending approver after its newest check shows `NOT_SUBMITTED` (`QĐ-117k`(2)).
  * A check made before the three outcomes that blocked the request is read with the reasons it gave then.
  */
-export function queuedStatus(check: QueuedCheck | null, returnedAfterCheck = false): SpendStatusView {
+export function queuedStatus(check: QueuedCheck | null, returnedAfterCheck: boolean): SpendStatusView {
   if (!check) return status('NOT_SUBMITTED');
   if (check.outcome === 'USES_RESERVE' && !returnedAfterCheck) {
     return status('RESERVE_CONFIRMATION', { overBy: minorAmount(check.overBaseByMinor, check.currency) });
@@ -62,6 +63,12 @@ export function queuedStatus(check: QueuedCheck | null, returnedAfterCheck = fal
   }
 
   return status('NOT_SUBMITTED');
+}
+
+/** Resolves `queuedStatus` from the latest check and the latest `SPEND_APPROVAL` return timestamp (`QĐ-117k`(2)). */
+export function queuedStatusFor(check: QueuedCheck | null, latestSpendReturnAt: Date | null): SpendStatusView {
+  const returnedAfterCheck = check !== null && isSpendReturnedAfterCheck(check.ranAt, latestSpendReturnAt);
+  return queuedStatus(check, returnedAfterCheck);
 }
 
 @Injectable()
@@ -90,11 +97,9 @@ export class SpendStatusService {
         return this.returnedToRequester(request);
       case 'AWAITING_SPEND_SUBMISSION': {
         const check = await this.checks.latest(request.id);
-        const returnedAfterCheck =
-          check?.outcome === 'USES_RESERVE'
-            ? isSpendReturnedAfterCheck(check.ranAt, await this.decisions.latestSpendReturnAt(request.id))
-            : false;
-        return queuedStatus(check, returnedAfterCheck);
+        const returnedAt =
+          check?.outcome === 'USES_RESERVE' ? await this.decisions.latestSpendReturnAt(request.id) : null;
+        return queuedStatusFor(check, returnedAt);
       }
       case 'AWAITING_SPEND_DECISION':
         return status('WAITING_SPEND_DECISION');

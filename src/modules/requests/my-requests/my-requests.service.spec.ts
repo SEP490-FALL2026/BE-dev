@@ -3,6 +3,7 @@ import type { CatalogApi } from '../../catalog/public/catalog.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { RequestTicketRepo } from '../request-ticket/request-ticket.repo';
 import type { TicketRef } from '../access-request/access-request.types';
+import type { SpendDecisionRepo } from '../spend/spend-decision.repo';
 import type { MyRequestsFactsRepo } from './my-requests-facts.repo';
 import type { MyRequestsRepo } from './my-requests.repo';
 import { MyRequestsService } from './my-requests.service';
@@ -69,6 +70,9 @@ function createHarness() {
   const tickets = {
     refsOf: jest.fn<Promise<Map<string, TicketRef>>, [readonly string[]]>().mockResolvedValue(new Map()),
   };
+  const spendDecisions = {
+    latestSpendReturnAtOf: jest.fn<Promise<Map<string, Date>>, [readonly string[]]>().mockResolvedValue(new Map()),
+  };
 
   const service = new MyRequestsService(
     requests as unknown as MyRequestsRepo,
@@ -76,9 +80,10 @@ function createHarness() {
     organizationReads as unknown as OrganizationReadApi,
     catalog as unknown as CatalogApi,
     tickets as unknown as RequestTicketRepo,
+    spendDecisions as unknown as SpendDecisionRepo,
   );
 
-  return { service, requests, tickets };
+  return { service, requests, facts, tickets, spendDecisions };
 }
 
 describe('MyRequestsService', () => {
@@ -95,6 +100,39 @@ describe('MyRequestsService', () => {
       { id: 'req-1', ticketRef: null },
       { id: 'req-2', ticketRef: { id: 'ticket-1', position: 2, itemCount: 3 } },
     ]);
+  });
+
+  it('loads latestSpendReturnAtOf in batch for queued requests and marks returned USES_RESERVE as NOT_SUBMITTED', async () => {
+    const { service, requests, facts, spendDecisions } = createHarness();
+    const ranAt = new Date('2026-06-01T09:00:00.000Z');
+    const returnedAt = new Date('2026-06-01T10:00:00.000Z');
+    requests.pageOf.mockResolvedValue({
+      rows: [{ ...makeRow('req-1'), state: 'AWAITING_SPEND_SUBMISSION' }],
+      total: 1,
+    });
+    facts.latestChecks.mockResolvedValue(
+      new Map([
+        [
+          'req-1',
+          {
+            outcome: 'USES_RESERVE',
+            route: 'SPEND_APPROVAL',
+            blockReasons: [],
+            staleCostEvidence: false,
+            overBaseByMinor: 100n,
+            overByMinor: null,
+            currency: 'VND',
+            ranAt,
+          },
+        ],
+      ]),
+    );
+    spendDecisions.latestSpendReturnAtOf.mockResolvedValue(new Map([['req-1', returnedAt]]));
+
+    const page = await service.list(actor, { page: 1, pageSize: 20 });
+
+    expect(spendDecisions.latestSpendReturnAtOf).toHaveBeenCalledWith(['req-1']);
+    expect(page.items[0].spend).toEqual({ stage: 'NOT_SUBMITTED' });
   });
 
   it('handles an empty page safely without failing on refsOf', async () => {
