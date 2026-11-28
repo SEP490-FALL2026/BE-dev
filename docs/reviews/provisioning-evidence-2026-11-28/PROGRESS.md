@@ -14,8 +14,8 @@
 | R4 | D-n cho hai refactor và nợ CatalogApi spec | xong local | f438d82a | Q exit 0; gates 346/0; unit bảo toàn 20/0 | chờ |
 | N1 | Task id chuẩn hóa và now của frame | xong local | 79ada603 | Q exit 0; gates 346/0; unit 565/0 | chờ |
 | N2 | Hằng purposes và các trần | xong local | 71268d1b | Q exit 0; gates 346/0; unit 167/0; generators 0 | chờ |
-| N3 | Repo ném lỗi khi bất biến sai | xong local | commit N3 | Q exit 0; gates 346/0; repo unit 5/0 | chờ |
-| N4 | Xóa target chết PROVISIONING_TASK | chờ | — | chưa chạy | chờ |
+| N3 | Repo ném lỗi khi bất biến sai | xong local | cd49ba22 | Q exit 0; gates 346/0; repo unit 5/0 | chờ |
+| N4 | Xóa target chết PROVISIONING_TASK | xong local | commit N4 | Q exit 0; gates 346/0; contract unit 144/0 | chờ |
 | N5 | Import trùng/thứ tự | chờ | — | chưa chạy | chờ |
 | N6 | Mock attach không tự sort | chờ | — | chưa chạy | chờ |
 | N7 | Rollback dùng upload thật | chờ | — | chưa chạy | chờ |
@@ -48,6 +48,8 @@
 - N2 kiểm cuối: Q exit 0; gates **346 pass/0 fail**, 17 suites; contract + evidence unit **167 pass/0 fail**, 8 suites; generators/arch:docs:check exit 0. OpenAPI diff đúng một dòng description list, 474 operations giữ nguyên. Không đổi expected test cũ hay registry.
 - N3 RED **2 fail/3 pass**: purpose sai và attachedAt null đều bị flatMap bỏ âm thầm. Đổi sang map và ném lỗi bất biến rõ ràng khi projection READY vi phạm; giữ nguyên filter/order/select/take/tx và mapping dòng hợp lệ. Không tạo mã nghiệp vụ mới cho dữ liệu mà CHECK DB không cho tồn tại.
 - N3 GREEN **5 pass/0 fail**, 1 suite; Q exit 0; gates **346 pass/0 fail**, 17 suites. Không đổi expected query của test cũ. Module graph sinh từ N2 có tăng số import constants licensing→catalog (112→115), sẽ commit tại mốc generated cuối; không sửa tay.
+- N4 bỏ target không có caller production khỏi generic `assertPurposeAttachesTo`. Tách nguyên phép so purpose route của evidence service thành `assertProvisioningEvidencePurpose` trong policy và gọi thật ở helper callback. Ba assertion trước đây chỉ kiểm target chết nay gọi guard stage đang dùng, giữ nguyên không ném/lớp lỗi kỳ vọng và hai purposes; không xóa/bớt ca test hoặc đổi guard chủ cũ. Đây là chuyển consumer của cùng kiểm theo yêu cầu xóa target chết, không nới expectation.
+- N4 kiểm cuối: Q exit 0; gates **346 pass/0 fail**, 17 suites; contract unit **144 pass/0 fail**, 6 suites. Không còn generic target chết, số ca giữ nguyên. Guard stage giữ exact purpose equality và lớp lỗi như trước.
 
 Skill đã đọc: `ponytail` (full), `using-superpowers`, `using-agent-skills`, `executing-plans`, `test-driven-development` (+ `writing-good-tests.md`), `verification-before-completion`, `git-workflow-and-versioning`, `using-git-worktrees`, repo `be-quick-check`, repo `create-migration`. Không cần mapping tên skill.
 

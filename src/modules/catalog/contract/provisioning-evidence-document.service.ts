@@ -6,7 +6,7 @@ import { AuditApi } from '../../audit/public/audit.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { catalogAuditEvent } from '../catalog-audit-event.mapper';
 import type { ProvisioningEvidenceFile, ProvisioningEvidencePurpose } from '../public/catalog.types';
-import { DocumentPurposeMismatchError } from './contract.errors';
+import { assertProvisioningEvidencePurpose } from './contract.policy';
 import { attachDocumentsInOrder, requireDocumentOrganization, signDocumentLink } from './document-attach-link.service';
 import { DocumentRepo } from './document.repo';
 
@@ -36,9 +36,7 @@ export class ProvisioningEvidenceDocumentService {
     await attachDocumentsInOrder(tx, actor, this.documents, this.audit, {
       organizationId: organization.id,
       documentIds: input.documentIds.map((id) => id.toLowerCase()).sort(),
-      assertPurpose: (purpose) => {
-        if (purpose !== input.purpose) throw new DocumentPurposeMismatchError();
-      },
+      assertPurpose: (purpose) => assertProvisioningEvidencePurpose(purpose, input.purpose),
       attach: (document) =>
         this.documents.markAttachedToProvisioningTask(tx, document.id, input.provisioningTaskId, now),
       after: { provisioningTaskId: input.provisioningTaskId },

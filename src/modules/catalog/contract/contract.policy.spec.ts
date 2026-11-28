@@ -18,6 +18,7 @@ import {
   assertFileAllowed,
   assertMayChoosePurpose,
   assertPurposeAttachesTo,
+  assertProvisioningEvidencePurpose,
   assertPurposeAvailable,
   assertUploadMatches,
   cleanContractName,
@@ -308,7 +309,7 @@ describe('who opens a signed record', () => {
 describe('provisioning evidence files', () => {
   it.each(['PROVISIONING_EVIDENCE', 'ACCESS_CUT_EVIDENCE'] as const)('accepts %s only on a task', (purpose) => {
     expect(() => assertPurposeAvailable(purpose)).not.toThrow();
-    expect(() => assertPurposeAttachesTo(purpose, 'PROVISIONING_TASK')).not.toThrow();
+    expect(() => assertProvisioningEvidencePurpose(purpose, purpose)).not.toThrow();
     expect(() => assertPurposeAttachesTo(purpose, 'CONTRACT')).toThrow(DocumentPurposeMismatchError);
     expect(() => assertFileAllowed({ ...pdf, purpose, fileName: 'a.webp', contentType: 'image/webp' })).not.toThrow();
     expect(() => assertFileAllowed({ ...pdf, purpose, fileName: 'a.png', contentType: 'image/webp' })).toThrow(
@@ -323,7 +324,7 @@ describe('provisioning evidence files', () => {
     expect(() => assertFileAllowed({ ...pdf, fileName: 'a.webp', contentType: 'image/webp' })).toThrow(
       DocumentTypeNotAllowedError,
     );
-    expect(() => assertPurposeAttachesTo('CONTRACT_ATTACHMENT', 'PROVISIONING_TASK')).toThrow(
+    expect(() => assertProvisioningEvidencePurpose('CONTRACT_ATTACHMENT', 'PROVISIONING_EVIDENCE')).toThrow(
       DocumentPurposeMismatchError,
     );
   });

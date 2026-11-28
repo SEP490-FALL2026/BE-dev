@@ -1,5 +1,5 @@
 import { pictureKindOf } from '../../../infrastructure/object-storage/picture-image';
-import { PROVISIONING_EVIDENCE_PURPOSES } from '../public/catalog.types';
+import { PROVISIONING_EVIDENCE_PURPOSES, type ProvisioningEvidencePurpose } from '../public/catalog.types';
 import {
   ContractNameRequiredError,
   DocumentAlreadyAttachedError,
@@ -54,7 +54,7 @@ const ATTACHES_TO_SIGNER: ReadonlySet<DocumentPurpose> = new Set(['SIGNATURE_REC
 /** A purchase document may also belong to the purchase invoice it came with (`PI-1`). */
 const ATTACHES_TO_PURCHASE_INVOICE: ReadonlySet<DocumentPurpose> = new Set(['PURCHASE_DOCUMENT']);
 
-const ATTACHES_TO_PROVISIONING_TASK: ReadonlySet<DocumentPurpose> = new Set(PROVISIONING_EVIDENCE_PURPOSES);
+const EVIDENCE_PURPOSES: ReadonlySet<DocumentPurpose> = new Set(PROVISIONING_EVIDENCE_PURPOSES);
 
 /** What is kept: each type with the extensions that go with it. A name that says otherwise is refused. */
 const ALLOWED_TYPES: Record<string, readonly string[]> = {
@@ -70,11 +70,7 @@ export function assertMayChoosePurpose(purpose: DocumentPurpose, roles: readonly
 
 /** The purposes with nowhere to be attached yet are refused, after the role is checked. Throws DocumentPurposeNotAvailableError. */
 export function assertPurposeAvailable(purpose: DocumentPurpose): void {
-  if (
-    !ATTACHES_TO_CONTRACT.has(purpose) &&
-    !ATTACHES_TO_SIGNER.has(purpose) &&
-    !ATTACHES_TO_PROVISIONING_TASK.has(purpose)
-  ) {
+  if (!ATTACHES_TO_CONTRACT.has(purpose) && !ATTACHES_TO_SIGNER.has(purpose) && !EVIDENCE_PURPOSES.has(purpose)) {
     throw new DocumentPurposeNotAvailableError(purpose);
   }
 }
@@ -82,10 +78,9 @@ export function assertPurposeAvailable(purpose: DocumentPurpose): void {
 /** A file is attached to what its purpose names and to nothing else. Throws DocumentPurposeMismatchError. */
 export function assertPurposeAttachesTo(
   purpose: DocumentPurpose,
-  target: 'CONTRACT' | 'SIGNER' | 'PURCHASE_INVOICE' | 'OUT_OF_PROCESS_CASE' | 'PROVISIONING_TASK',
+  target: 'CONTRACT' | 'SIGNER' | 'PURCHASE_INVOICE' | 'OUT_OF_PROCESS_CASE',
 ): void {
   const targets = {
-    PROVISIONING_TASK: ATTACHES_TO_PROVISIONING_TASK,
     CONTRACT: ATTACHES_TO_CONTRACT,
     SIGNER: ATTACHES_TO_SIGNER,
     PURCHASE_INVOICE: ATTACHES_TO_PURCHASE_INVOICE,
@@ -94,6 +89,14 @@ export function assertPurposeAttachesTo(
   } as const;
   const fits = targets[target].has(purpose);
   if (!fits) throw new DocumentPurposeMismatchError();
+}
+
+/** The evidence stage must match the completion route that attaches it. */
+export function assertProvisioningEvidencePurpose(
+  purpose: DocumentPurpose,
+  expected: ProvisioningEvidencePurpose,
+): void {
+  if (purpose !== expected) throw new DocumentPurposeMismatchError();
 }
 
 /**
@@ -118,9 +121,7 @@ export function assertFileAllowed(input: {
 
   const extension = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : '';
   const extensions =
-    input.purpose !== undefined &&
-    ATTACHES_TO_PROVISIONING_TASK.has(input.purpose) &&
-    input.contentType === 'image/webp'
+    input.purpose !== undefined && EVIDENCE_PURPOSES.has(input.purpose) && input.contentType === 'image/webp'
       ? ['webp']
       : ALLOWED_TYPES[input.contentType];
   if (!extensions?.includes(extension)) throw new DocumentTypeNotAllowedError();
@@ -178,7 +179,7 @@ export function mayOpen(input: {
   if (!input.roles.some((role) => role === 'IT_ADMIN' || role === 'FINANCE')) return 'FORBIDDEN';
   // A signed record of a person is the IT Admin's to open; Finance has no business with it.
   if (input.purpose === 'SIGNATURE_RECORD' && !input.roles.includes('IT_ADMIN')) return 'FORBIDDEN';
-  if (input.status === 'READY') return ATTACHES_TO_PROVISIONING_TASK.has(input.purpose) ? 'HIDDEN' : 'OPEN';
+  if (input.status === 'READY') return EVIDENCE_PURPOSES.has(input.purpose) ? 'HIDDEN' : 'OPEN';
   if (input.status === 'PENDING_ATTACH') return input.uploaderAppUserId === input.actorAppUserId ? 'OPEN' : 'HIDDEN';
 
   return 'HIDDEN';
