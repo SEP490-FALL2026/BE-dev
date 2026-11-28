@@ -3,6 +3,24 @@ import type { BusinessDate } from '../../../core/business-date';
 import { searchKey } from '../../../core/search-key';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { ApplicationFactsService } from '../catalog-entry/application-facts.service';
+import {
+  DocumentAlreadyAttachedError,
+  DocumentNotFoundError,
+  DocumentNotReadyToAttachError,
+  DocumentPurposeMismatchError,
+} from '../contract/contract.errors';
+import { DocumentService } from '../contract/document.service';
+import { ProvisioningEvidenceDocumentService } from '../contract/provisioning-evidence-document.service';
+import {
+  InternalSoftwareRegistrationService,
+  type InternalRegistration,
+} from '../internal-software-registration/internal-software-registration.service';
+import { PlanFactsService } from '../plan/plan-facts.service';
+import { SeatTargetService } from '../subscription/seat-target.service';
+import { SubscriptionFactsService } from '../subscription/subscription-facts.service';
+import { VendorFactsService } from '../vendor/vendor-facts.service';
+import { DocumentAttachRefusedError } from './catalog.errors';
 import type {
   BaselineSubscription,
   CatalogEntry,
@@ -20,26 +38,8 @@ import type {
   WorkspaceDuty,
   SeatTarget,
   SeatTargetRef,
+  ProvisioningEvidencePurpose,
 } from './catalog.types';
-import { ProvisioningEvidenceDocumentService } from '../contract/provisioning-evidence-document.service';
-import type { ProvisioningEvidencePurpose } from './catalog.types';
-import { DocumentService } from '../contract/document.service';
-import {
-  DocumentAlreadyAttachedError,
-  DocumentNotFoundError,
-  DocumentNotReadyToAttachError,
-  DocumentPurposeMismatchError,
-} from '../contract/contract.errors';
-import { DocumentAttachRefusedError } from './catalog.errors';
-import { ApplicationFactsService } from '../catalog-entry/application-facts.service';
-import { PlanFactsService } from '../plan/plan-facts.service';
-import { SubscriptionFactsService } from '../subscription/subscription-facts.service';
-import { SeatTargetService } from '../subscription/seat-target.service';
-import { VendorFactsService } from '../vendor/vendor-facts.service';
-import {
-  InternalSoftwareRegistrationService,
-  type InternalRegistration,
-} from '../internal-software-registration/internal-software-registration.service';
 
 /**
  * The catalog facade other modules call (ADR-0013: `licensing → catalog`). It exposes what the assignments of seats
