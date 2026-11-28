@@ -26,6 +26,7 @@ describe('ticket items keep ticket position order on one-step conversion (integr
   }, 240000);
 
   afterAll(async () => {
+    jest.restoreAllMocks();
     await h.stop();
   });
 
@@ -265,6 +266,7 @@ describe('ticket items keep ticket position order on one-step conversion (integr
         return { r11: r11Row, r12: r12Row };
       });
 
+      let tomorrowSpy: ReturnType<typeof pretendBusinessToday> | undefined;
       try {
         await h.decide(r12.id, { decision: 'APPROVE' }, world.h1.account).expect(200);
         await changeRoleTo(h.ctx, h.admin, e5.employeeId, 'MANAGER');
@@ -277,7 +279,7 @@ describe('ticket items keep ticket position order on one-step conversion (integr
         expect(await h.state(r12.id)).toBe('AWAITING_SPEND_SUBMISSION');
         expect(await h.state(r11.id)).toBe('PENDING');
 
-        pretendBusinessToday(h.ctx.app, h.tomorrow());
+        tomorrowSpy = pretendBusinessToday(h.ctx.app, h.tomorrow());
         await h.sweep();
 
         expect(await requestMeta(r12.id)).toEqual({
@@ -291,6 +293,7 @@ describe('ticket items keep ticket position order on one-step conversion (integr
           state: 'AWAITING_REQUESTER_REVISION',
         });
       } finally {
+        tomorrowSpy?.mockRestore();
         pretendBusinessToday(h.ctx.app, world.today);
         await h.decideSpend(r12.id, { decision: 'REJECT', reason: 'Cleanup daily sweep test' }, world.c1.account);
         await h.withdrawRequest(r11.id, {}, e5.account);
