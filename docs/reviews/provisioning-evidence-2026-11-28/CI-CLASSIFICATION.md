@@ -1,4 +1,16 @@
-﻿# Phân loại CI P5 — kết quả cuối
+# CI review vòng 1 - kết quả mới nhất
+
+[Run 46187518231](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46187518231), code head `fc013ada`: **637 nợ cũ / 0 lỗi mới** so với baseline review `46164800057`. Quality, HTTP, smoke, inband xanh; toàn run failure do nợ cũ, deploy skipped. Không cần vòng sửa CI.
+
+[Đủ từng test và so thông điệp lỗi](CI-CLASSIFICATION-46187518231.md): 636 trùng sau bỏ timestamp/ANSI/UUID; một ca D-7 chỉ đảo thứ tự hai admin do query cũ sắp UUID. Không tuyên bố 637 message thô giống hệt.
+
+Quality unit 10284/0, gates 346/0; HTTP 2869/0; smoke 48/0; timing 31/0, serial 100/0; integration **5612 pass/637 fail/5 skipped**. Hai file integration tính năng, ca same-uploader và rollback upload thật PASS. Migration thành công, không schema drift. Chi tiết các mục review: [REVIEW-ROUND1-FIXES.md](REVIEW-ROUND1-FIXES.md).
+
+Full test chỉ chạy trên CI GitHub.
+
+---
+
+# Phân loại CI P5 — kết quả cuối
 
 Skill: `verification-before-completion`, `systematic-debugging`.
 

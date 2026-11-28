@@ -6,20 +6,36 @@
 - Pull fast-forward đúng nhánh: HEAD `715d7447df3a330647a99256273704325b66096d`, worktree sạch. SPEC 1.4 sửa validation UUID thành 422; user xác nhận CI `46164800057` có 637 đỏ trùng nền và thông điệp lỗi giống hệt. Giữ run này làm nền review, đồng thời lưu lịch sử nền dev cũ.
 - Thực thi tuần tự, mỗi mục/bullet một commit; không full test/HTTP/integration/DB/Docker local. Mỗi commit Q theo PLAN §4 + unit liên quan; cuối push/CI tay/phân loại từng test và ghi `logsCodex.txt`.
 
-| Mục | Việc                                               | Trạng thái | SHA       | Kiểm thật                                                | CI  |
-| --- | -------------------------------------------------- | ---------- | --------- | -------------------------------------------------------- | --- |
-| R1  | Helper chung attach/link/organization, giữ hành vi | xong local | 6d803534  | Q exit 0; gates 346/0; contract unit 141/0               | chờ |
-| R2  | Đồng thời một IT, hai task, cùng file              | xong local | ec50bd82  | Q exit 0; gates 346/0; evidence unit 23/0                | chờ |
-| R3  | Đặt repo/audit test đúng file                      | xong local | 04f124d8  | Q exit 0; gates 346/0; provisioning+expiry 440/0         | chờ |
-| R4  | D-n cho hai refactor và nợ CatalogApi spec         | xong local | f438d82a  | Q exit 0; gates 346/0; unit bảo toàn 20/0                | chờ |
-| N1  | Task id chuẩn hóa và now của frame                 | xong local | 79ada603  | Q exit 0; gates 346/0; unit 565/0                        | chờ |
-| N2  | Hằng purposes và các trần                          | xong local | 71268d1b  | Q exit 0; gates 346/0; unit 167/0; generators 0          | chờ |
-| N3  | Repo ném lỗi khi bất biến sai                      | xong local | cd49ba22  | Q exit 0; gates 346/0; repo unit 5/0                     | chờ |
-| N4  | Xóa target chết PROVISIONING_TASK                  | xong local | 35ccba66  | Q exit 0; gates 346/0; contract unit 144/0               | chờ |
-| N5  | Import trùng/thứ tự                                | xong local | 5f876021  | Q exit 0; gates 346/0; unit 423/0                        | chờ |
-| N6  | Mock attach không tự sort                          | xong local | 1fbffd23  | Q exit 0; gates 346/0; revocation unit 9/0               | chờ |
-| N7  | Rollback dùng upload thật                          | xong local | 023c0a92  | Q exit 0; gates 346/0; helper/catalog unit 23/0          | chờ |
-| N8  | Dòng khóa 3c tiếng Việt                            | xong local | commit N8 | Q 0; gates 346/0; catalog+licensing 2212/0; generators 0 | chờ |
+| Mục | Việc                                               | Trạng thái | SHA      | Kiểm thật                                                | CI                     |
+| --- | -------------------------------------------------- | ---------- | -------- | -------------------------------------------------------- | ---------------------- |
+| R1  | Helper chung attach/link/organization, giữ hành vi | hoàn thành | 6d803534 | Q exit 0; gates 346/0; contract unit 141/0               | 46187518231; 0 lỗi mới |
+| R2  | Đồng thời một IT, hai task, cùng file              | hoàn thành | ec50bd82 | Q exit 0; gates 346/0; evidence unit 23/0                | 46187518231; 0 lỗi mới |
+| R3  | Đặt repo/audit test đúng file                      | hoàn thành | 04f124d8 | Q exit 0; gates 346/0; provisioning+expiry 440/0         | 46187518231; 0 lỗi mới |
+| R4  | D-n cho hai refactor và nợ CatalogApi spec         | hoàn thành | f438d82a | Q exit 0; gates 346/0; unit bảo toàn 20/0                | 46187518231; 0 lỗi mới |
+| N1  | Task id chuẩn hóa và now của frame                 | hoàn thành | 79ada603 | Q exit 0; gates 346/0; unit 565/0                        | 46187518231; 0 lỗi mới |
+| N2  | Hằng purposes và các trần                          | hoàn thành | 71268d1b | Q exit 0; gates 346/0; unit 167/0; generators 0          | 46187518231; 0 lỗi mới |
+| N3  | Repo ném lỗi khi bất biến sai                      | hoàn thành | cd49ba22 | Q exit 0; gates 346/0; repo unit 5/0                     | 46187518231; 0 lỗi mới |
+| N4  | Xóa target chết PROVISIONING_TASK                  | hoàn thành | 35ccba66 | Q exit 0; gates 346/0; contract unit 144/0               | 46187518231; 0 lỗi mới |
+| N5  | Import trùng/thứ tự                                | hoàn thành | 5f876021 | Q exit 0; gates 346/0; unit 423/0                        | 46187518231; 0 lỗi mới |
+| N6  | Mock attach không tự sort                          | hoàn thành | 1fbffd23 | Q exit 0; gates 346/0; revocation unit 9/0               | 46187518231; 0 lỗi mới |
+| N7  | Rollback dùng upload thật                          | hoàn thành | 023c0a92 | Q exit 0; gates 346/0; helper/catalog unit 23/0          | 46187518231; 0 lỗi mới |
+| N8  | Dòng khóa 3c tiếng Việt                            | hoàn thành | fc013ada | Q 0; gates 346/0; catalog+licensing 2212/0; generators 0 | 46187518231; 0 lỗi mới |
+
+- Đã push 12 commit và dispatch [CI review 46187518231](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46187518231), head `fc013adab9a07bab995a8e317b07b77270523008`. Chưa kết luận integration/HTTP mới trước khi CI xong. Baseline review cố định `46164800057`, đủ 637 cặp file/full title từ ba log shard.
+- CI review: smoke đã success **48 pass/0 fail**, 10 suites; inband đã success (số timing/serial lấy từ log run này). Chưa kết luận các shard integration hoặc toàn CI.
+
+### Kết quả review vòng 1 — đã hoàn tất, chờ điều phối review
+
+- Run [46187518231](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46187518231) đã **completed/failure**, head `fc013adab9a07bab995a8e317b07b77270523008`. Quality/HTTP/smoke/inband đều **success**; deploy skipped. Failure toàn run do nợ integration cũ; không gọi toàn CI xanh.
+- Quality: unit **10284 pass/0 fail**, 913 suites; gates **346 pass/0 fail**, 17 suites; migrations áp dụng thành công, schema drift **No difference detected**, OpenAPI khớp export. So nền unit tăng đúng 18 ca/2 file, không mất ca cũ.
+- HTTP **2869 pass/0 fail**, 124 suites; smoke **48 pass/0 fail**, 10 suites; timing **31 pass/0 fail**, 8 suites; serial **100 pass/0 fail**, 14 suites.
+- Shard (1) **1902 pass/256 fail/1 skipped**; (2) **1908 pass/180 fail**; (3) **1802 pass/201 fail/4 skipped**. Tổng **5612 pass/637 fail/5 skipped**, 510 suites pass/108 fail/1 skipped. Cả hai file integration feature **PASS**; ca same-uploader và rollback dùng upload thật nằm trong file chính đã PASS. Không chạy vòng sửa CI.
+- Phân loại **từng** test: tập 637 cặp file/full title khớp hoàn toàn nền review `46164800057`; **637 nợ cũ/0 mới/0 thiếu**. So thông điệp trước code frame/stack sau bỏ log timestamp/ANSI/UUID: 636 trùng, 1 chỉ đảo thứ tự hai admin (D-7). Bảng đủ 637 test và từng kết quả so thông điệp ở `CI-CLASSIFICATION-46187518231.md`, không chỉ so số fail.
+- **D-7 — quan sát nợ kiểm thử cũ, không chặn review evidence:** `subscription-vendor-admins-http.integration-spec.ts:230` vẫn expected admins rỗng nhưng nhận E-IT1 OWNER + E-IT2 ADMIN, flag false. Thứ tự hai hàng đảo so nền do `workspace.repo.ts` sắp `employeeId.localeCompare` và UUID fixture khác nhau; `subscription-view.service.ts` giữ thứ tự. Query/service/test liên quan không đổi từ `715d7447`. Giữ nguyên ngoài SPEC, không sửa test hay thứ tự nghiệp vụ cũ; không tuyên bố mọi message thô giống hệt.
+- Trước commit báo cáo: typecheck, lint **31 file sửa**, arch/rules/rules:format/format exit 0; gates **346 pass/0 fail**; unit catalog+licensing **2212 pass/0 fail**, 211 suites. Sau code head CI chỉ có tài liệu báo cáo; không thay source/test/migration/generated để khỏi lệch code đã xác minh.
+- Tất cả R1–R4/N1–N8 xong theo 12 commit riêng. D-4 là nợ đặt CatalogApi spec giữ lại theo chỉ đạo; D-5/D-6 ghi rõ hai refactor trước PLAN; D-3 giải phóng vị trí repo spec bằng factory nội bộ, không đổi body; D-7 chỉ là nợ nền quan sát. Không có D-n cần Owner đang chặn.
+- Các giới hạn gần trần giữ nguyên: contract/public/provisioning 25 file; provisioning-task.repo 483 dòng code/500; manifest 398/400, coverage 399/400, registry events 391/400, revocation policy spec 389/400 không thêm ca. DocumentService giảm 498→461 dòng vật lý; helper/spec 70/143, integration 394/800, audit spec 214/400.
+- Báo cáo tổng review được ghi vào `D:/FPT/FALL2026/NOTE MD/logsCodex.txt`, giữ lịch sử báo cáo trước. Không PR/merge/rebase/stash/deploy, không sửa requests/migration cũ/merged-migrations/dependency/gate/registry/suppression. **Full test chỉ chạy trên CI GitHub.** Dừng chờ điều phối review, không tự ghi accepted/Owner đã duyệt.
 
 - Ruling R1: helper có hậu tố `.service.ts` theo từ vựng file của repo (thay ví dụ `.ts` thuần của review), là các hàm dùng chung trong `catalog/contract`, không provider/constructor mới. Helper + spec đưa thư mục từ 23 lên đúng 25 file. Caller giữ cách sắp ID cũ; evidence vẫn canonical lowercase, bulk cũ giữ sort cũ. Giá phải trả nếu sai là thứ tự kiểm/khóa hoặc thông điệp lỗi thay đổi; sẽ kiểm bằng unit helper và CI catalog/licensing.
 - R1 RED: 12 fail/0 pass ở helper mới với skeleton chưa triển khai; GREEN và kiểm cuối `CI=true pnpm test --maxWorkers=2 src/modules/catalog/contract`: **141 pass/0 fail**, 6 suites. Typecheck/eslint 4 file/arch/rules/format/OpenAPI export exit 0; gates **346 pass/0 fail**, 17 suites; OpenAPI không drift. Không chạy integration/HTTP local.
