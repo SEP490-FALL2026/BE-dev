@@ -4,6 +4,7 @@ import type { RequestReplyRepo } from '../request-reply/request-reply.repo';
 import type { RequestTicketRepo } from '../request-ticket/request-ticket.repo';
 import type { SlaQueueAgeService } from '../sla/sla-queue-age.service';
 import type { BudgetCheckRepo } from '../spend/budget-check.repo';
+import type { SpendDecisionRepo } from '../spend/spend-decision.repo';
 import type { SpendRequestRepo } from '../spend/spend-request.repo';
 import type { SpendWireViewService } from '../spend/spend-wire-view.service';
 import type { SpendHeadService } from './spend-head.service';
@@ -91,9 +92,11 @@ describe('SpendQueueService.page (§7.4 ticketRef & §7.10 replyNoteRequired)', 
         ],
       ]),
     );
+    const latestSpendReturnAtOf = jest.fn().mockResolvedValue(new Map([[REQ_1, closedAt]]));
     const replyFacts = new SpendReplyFactsService(
       { refsOf } as unknown as RequestTicketRepo,
       { returnFactsOf } as unknown as RequestReplyRepo,
+      { latestSpendReturnAtOf } as unknown as SpendDecisionRepo,
     );
     const checkRanAt = new Date('2026-05-31T23:00:00.000Z');
     const latestChecks = new Map([
@@ -147,6 +150,8 @@ describe('SpendQueueService.page (§7.4 ticketRef & §7.10 replyNoteRequired)', 
     expect(refsOf).toHaveBeenCalledWith([REQ_1, REQ_2]);
     expect(returnFactsOf).toHaveBeenCalledTimes(1);
     expect(returnFactsOf).toHaveBeenCalledWith([REQ_1, REQ_2]);
+    expect(latestSpendReturnAtOf).toHaveBeenCalledTimes(1);
+    expect(latestSpendReturnAtOf).toHaveBeenCalledWith([REQ_1, REQ_2]);
     expect(result.items[0]).toMatchObject({
       requestId: REQ_1,
       stage: 'NOT_SUBMITTED',
