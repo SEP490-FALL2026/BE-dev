@@ -10,8 +10,8 @@
 | --- | --- | --- | --- | --- | --- |
 | R1 | Helper chung attach/link/organization, giữ hành vi | xong local | 6d803534 | Q exit 0; gates 346/0; contract unit 141/0 | chờ |
 | R2 | Đồng thời một IT, hai task, cùng file | xong local | ec50bd82 | Q exit 0; gates 346/0; evidence unit 23/0 | chờ |
-| R3 | Đặt repo/audit test đúng file | xong local | commit R3 | Q exit 0; gates 346/0; provisioning+expiry 440/0 | chờ |
-| R4 | D-n cho hai refactor và nợ CatalogApi spec | chờ | — | chưa chạy | chờ |
+| R3 | Đặt repo/audit test đúng file | xong local | 04f124d8 | Q exit 0; gates 346/0; provisioning+expiry 440/0 | chờ |
+| R4 | D-n cho hai refactor và nợ CatalogApi spec | xong local | commit R4 | Q exit 0; gates 346/0; unit bảo toàn 20/0 | chờ |
 | N1 | Task id chuẩn hóa và now của frame | chờ | — | chưa chạy | chờ |
 | N2 | Hằng purposes và các trần | chờ | — | chưa chạy | chờ |
 | N3 | Repo ném lỗi khi bất biến sai | chờ | — | chưa chạy | chờ |
@@ -33,6 +33,14 @@
 - Ruling về kiểm: các commit review chạy đúng Q của PLAN §4 (typecheck, eslint file sửa, arch/rules/format/gates/unit). OpenAPI/arch generators chạy khi metadata hoặc vị trí service thay đổi và ở mốc cuối; không lặp export cho commit chỉ đổi test/mock/tài liệu. Không đổi bất cứ gate hay CI drift check nào.
 - R3 cuối: typecheck/eslint/arch/rules/format/generators/arch:docs:check exit 0; gates **346 pass/0 fail**, 17 suites; provisioning + expiry **440 pass/0 fail**, 32 suites. Body factory đối chiếu byte sau imports với HEAD không đổi; không drift OpenAPI. Root provisioning 25 file, unit repo cạnh repo, audit cạnh service.
 - `Kiểm giữ R3:` factory vẫn businessToday → workDepartments → notStarted → acting IT → retry parameter → insertRevocation → notify unplaced; không đổi class/provider, lời nhắn, constructor hoặc query. RevocationService giữ toàn bộ kiểm/khóa/re-read/reason/hook cũ. Hai ca test di chuyển giữ assertion, mọi unit cũ vẫn chạy đủ 440 ca trong phạm vi.
+
+### Nợ kỹ thuật theo review vòng 1
+
+- **D-4 — nợ đặt test CatalogApi:** giữ các ca facade/onboarding trong `catalog/public/catalog-duplicate.policy.spec.ts` vì `public/` đã đủ 25 file. Điều phối yêu cầu giữ chỗ này; không coi là unit của duplicate policy. Mở `catalog.api.spec.ts` khi có tái tổ chức public hợp lệ giải phóng một file, rồi chuyển nguyên ca/assertion; không tăng trần hoặc thêm allowlist để dời ngay. Hiện vẫn chạy cả ca policy lẫn facade, không bỏ coverage.
+- **D-5 — refactor kỹ thuật ngoài PLAN: OnboardingFactsService**, commit `96d829a6`. `CatalogApi` đã có 8 constructor dependency; thêm evidence service cần một vị trí. Bỏ service trung gian chỉ forward plan summaries và ba phép đếm, gọi trực tiếp các service cũ từ facade; giữ thứ tự application → plan → subscription, dữ liệu trả và lỗi truyền ra. Không đổi quyền hay transaction. Unit bảo toàn tại `catalog-duplicate.policy.spec.ts`; điều phối đã chấp nhận sau đối chiếu lời nhắn lỗi của CI `46164800057`. Đây là quyết định kỹ thuật của review, không gán Owner acceptance.
+- **D-6 — refactor kỹ thuật ngoài PLAN: RevocationCompletedFactsReader**, commit `6a3f48bd`. Completion đã có 8 dependency, nên chuyển nguyên `planOf`/`completedOf` và query/guard vào `RevocationAftermath` cùng nhóm, bỏ lớp reader và provider không còn caller. Aftermath 7 dependency, completion 8 gồm evidence files; giữ message, thứ tự lấy plan/chain/reasons và completed facts cho hooks. Unit và CI bảo toàn; điều phối chấp nhận sau đối chiếu lời nhắn lỗi, không mở luật nghiệp vụ. Nợ tổ chức: khi thiết kế lại use case thu hồi, tách lại theo trách nhiệm có đủ chỗ dependency, không thêm lớp forward chỉ để né trần.
+- D-3 là quyết định đặt factory để thực hiện R3, không thay hai refactor D-5/D-6. Không có D-n cần Owner đang chặn; D-4 là nợ giữ lại có điều kiện dỡ, D-5/D-6 là quyết định kỹ thuật đã được điều phối chấp nhận theo chỉ đạo review.
+- R4 kiểm: Q typecheck/eslint/arch/rules/format exit 0; gates **346 pass/0 fail**, 17 suites; unit `catalog-duplicate.policy.spec.ts` + `revocation-completion.service.spec.ts` **20 pass/0 fail**, 2 suites. Commit chỉ có tài liệu, không đổi behavior/test.
 
 Skill đã đọc: `ponytail` (full), `using-superpowers`, `using-agent-skills`, `executing-plans`, `test-driven-development` (+ `writing-good-tests.md`), `verification-before-completion`, `git-workflow-and-versioning`, `using-git-worktrees`, repo `be-quick-check`, repo `create-migration`. Không cần mapping tên skill.
 
