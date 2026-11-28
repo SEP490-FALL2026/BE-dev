@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { createZodDto } from '../../../../infrastructure/http/dto/zod-dto';
 import { successEnvelopeSchema } from '../../../../infrastructure/http/dto/success-envelope.dto';
+import { PROVISIONING_EVIDENCE_LIST_MAX } from '../../../catalog/public/catalog.types';
 
 const evidenceFileSchema = z.strictObject({
   id: z.uuid(),
@@ -12,7 +13,7 @@ const evidenceFileSchema = z.strictObject({
 });
 export class EvidenceFileParamDto extends createZodDto(z.strictObject({ id: z.uuid(), fileId: z.uuid() })) {}
 export class EvidenceFileListResponseDto extends createZodDto(
-  successEnvelopeSchema(z.strictObject({ items: z.array(evidenceFileSchema).max(6) })),
+  successEnvelopeSchema(z.strictObject({ items: z.array(evidenceFileSchema).max(PROVISIONING_EVIDENCE_LIST_MAX) })),
 ) {}
 export class EvidenceFileLinkResponseDto extends createZodDto(
   successEnvelopeSchema(z.strictObject({ url: z.string(), expiresAt: z.iso.datetime() })),

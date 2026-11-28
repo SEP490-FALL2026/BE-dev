@@ -19,6 +19,7 @@ import {
   EvidenceFileLinkResponseDto,
 } from './provisioning-evidence-files.dto';
 import { ProvisioningEvidenceFilesService } from './provisioning-evidence-files.service';
+import { PROVISIONING_EVIDENCE_LIST_MAX } from '../../../catalog/public/catalog.types';
 
 const ERRORS = [
   UNAUTHENTICATED_RESPONSE,
@@ -53,8 +54,7 @@ export class ProvisioningEvidenceFilesController {
   })
   @ApiSuccessResponse(EvidenceFileListResponseDto, {
     message: 'PROVISIONING_TASK.EVIDENCE_FILES_LISTED',
-    description:
-      'At most six attached evidence files, ordered by attachment time and id. Only the current responsible IT Admin or Super Admin may read them.',
+    description: `At most ${PROVISIONING_EVIDENCE_LIST_MAX} attached evidence files, ordered by attachment time and id. Only the current responsible IT Admin or Super Admin may read them.`,
   })
   @ApiErrorResponses(...ERRORS)
   async list(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: TaskIdParamDto) {

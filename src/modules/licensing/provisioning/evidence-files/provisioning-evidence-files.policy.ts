@@ -1,5 +1,6 @@
 import { ProvisioningEvidenceFileInvalidError } from '../provisioning.errors';
-export const EVIDENCE_FILES_MAX = 3;
+import { PROVISIONING_EVIDENCE_FILES_MAX as EVIDENCE_FILES_MAX } from '../../../catalog/public/catalog.types';
+export { EVIDENCE_FILES_MAX };
 export function assertEvidenceFileList(ids: readonly string[] | undefined): string[] {
   if (!ids) return [];
   if (ids.length > EVIDENCE_FILES_MAX) throw new ProvisioningEvidenceFileInvalidError('TOO_MANY');

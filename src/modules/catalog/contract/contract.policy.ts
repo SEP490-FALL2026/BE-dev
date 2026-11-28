@@ -1,4 +1,5 @@
 import { pictureKindOf } from '../../../infrastructure/object-storage/picture-image';
+import { PROVISIONING_EVIDENCE_PURPOSES } from '../public/catalog.types';
 import {
   ContractNameRequiredError,
   DocumentAlreadyAttachedError,
@@ -19,8 +20,7 @@ export const NEW_DOCUMENT_PURPOSES = [
   'TAX_PAYMENT_PROOF',
   'SIGNATURE_RECORD',
   'IMPORT_SOURCE',
-  'PROVISIONING_EVIDENCE',
-  'ACCESS_CUT_EVIDENCE',
+  ...PROVISIONING_EVIDENCE_PURPOSES,
 ] as const;
 export type NewDocumentPurpose = (typeof NEW_DOCUMENT_PURPOSES)[number];
 /** The purposes a stored file has: `COST_STATEMENT` stays only so that a file kept before is still read; the database keeps the value. */
@@ -54,10 +54,7 @@ const ATTACHES_TO_SIGNER: ReadonlySet<DocumentPurpose> = new Set(['SIGNATURE_REC
 /** A purchase document may also belong to the purchase invoice it came with (`PI-1`). */
 const ATTACHES_TO_PURCHASE_INVOICE: ReadonlySet<DocumentPurpose> = new Set(['PURCHASE_DOCUMENT']);
 
-const ATTACHES_TO_PROVISIONING_TASK: ReadonlySet<DocumentPurpose> = new Set([
-  'PROVISIONING_EVIDENCE',
-  'ACCESS_CUT_EVIDENCE',
-]);
+const ATTACHES_TO_PROVISIONING_TASK: ReadonlySet<DocumentPurpose> = new Set(PROVISIONING_EVIDENCE_PURPOSES);
 
 /** What is kept: each type with the extensions that go with it. A name that says otherwise is refused. */
 const ALLOWED_TYPES: Record<string, readonly string[]> = {

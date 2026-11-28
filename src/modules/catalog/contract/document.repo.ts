@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { ProvisioningEvidenceFile } from '../public/catalog.types';
+import {
+  PROVISIONING_EVIDENCE_PURPOSES,
+  PROVISIONING_EVIDENCE_LIST_MAX,
+  type ProvisioningEvidenceFile,
+} from '../public/catalog.types';
 import type { DocumentPurpose, DocumentStatus } from './contract.policy';
 
 export interface DocumentRecord {
@@ -152,10 +156,10 @@ export class DocumentRepo {
 
   async listReadyOfProvisioningTask(provisioningTaskId: string, tx?: DbTx): Promise<ProvisioningEvidenceFile[]> {
     const rows = await (tx ?? this.prisma).documentAttachment.findMany({
-      where: { provisioningTaskId, status: 'READY', purpose: { in: ['PROVISIONING_EVIDENCE', 'ACCESS_CUT_EVIDENCE'] } },
+      where: { provisioningTaskId, status: 'READY', purpose: { in: [...PROVISIONING_EVIDENCE_PURPOSES] } },
       select: { id: true, purpose: true, fileName: true, contentType: true, sizeBytes: true, attachedAt: true },
       orderBy: [{ attachedAt: 'asc' }, { id: 'asc' }],
-      take: 6,
+      take: PROVISIONING_EVIDENCE_LIST_MAX,
     });
     return rows.flatMap(({ purpose, attachedAt, ...row }) =>
       (purpose === 'PROVISIONING_EVIDENCE' || purpose === 'ACCESS_CUT_EVIDENCE') && attachedAt !== null
@@ -170,7 +174,7 @@ export class DocumentRepo {
         id,
         provisioningTaskId,
         status: 'READY',
-        purpose: { in: ['PROVISIONING_EVIDENCE', 'ACCESS_CUT_EVIDENCE'] },
+        purpose: { in: [...PROVISIONING_EVIDENCE_PURPOSES] },
       },
     });
   }

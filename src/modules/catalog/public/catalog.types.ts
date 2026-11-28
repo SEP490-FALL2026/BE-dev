@@ -245,7 +245,10 @@ export interface BaselineSubscription {
   hasSuccessor: boolean;
 }
 
-export type ProvisioningEvidencePurpose = 'PROVISIONING_EVIDENCE' | 'ACCESS_CUT_EVIDENCE';
+export const PROVISIONING_EVIDENCE_PURPOSES = ['PROVISIONING_EVIDENCE', 'ACCESS_CUT_EVIDENCE'] as const;
+export type ProvisioningEvidencePurpose = (typeof PROVISIONING_EVIDENCE_PURPOSES)[number];
+export const PROVISIONING_EVIDENCE_FILES_MAX = 3;
+export const PROVISIONING_EVIDENCE_LIST_MAX = PROVISIONING_EVIDENCE_FILES_MAX * PROVISIONING_EVIDENCE_PURPOSES.length;
 export interface ProvisioningEvidenceFile {
   id: string;
   purpose: ProvisioningEvidencePurpose;

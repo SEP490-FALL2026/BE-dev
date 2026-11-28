@@ -37167,7 +37167,7 @@
         ],
         "responses": {
           "200": {
-            "description": "At most six attached evidence files, ordered by attachment time and id. Only the current responsible IT Admin or Super Admin may read them.",
+            "description": "At most 6 attached evidence files, ordered by attachment time and id. Only the current responsible IT Admin or Super Admin may read them.",
             "content": {
               "application/json": {
                 "schema": {

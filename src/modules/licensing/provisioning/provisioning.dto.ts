@@ -6,6 +6,7 @@ import { ACTING_IT_ADMINS_MAX, EVIDENCE_MAX_LENGTH, FAILURE_REASON_MAX_LENGTH } 
 import { REVOCATION_NOTE_MAX_LENGTH } from './revocation.policy';
 import { WITHDRAWAL_REASON_MAX_LENGTH } from '../license-key/license-key.policy';
 import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
+import { EVIDENCE_FILES_MAX } from './evidence-files/provisioning-evidence-files.policy';
 
 /**
  * Only the shape and a generous bound are checked here, and no field can carry a secret: a grant names the request, the
@@ -54,10 +55,13 @@ const k1ChecklistBodySchema = z.strictObject({
 });
 
 export const completeBodySchema = z.strictObject({
-  evidenceDocumentIds: z.array(z.uuid()).max(20).optional().meta({
-    description:
-      'At most 3 uploaded evidence files with purpose PROVISIONING_EVIDENCE. Optional; the evidence note remains required.',
-  }),
+  evidenceDocumentIds: z
+    .array(z.uuid())
+    .max(20)
+    .optional()
+    .meta({
+      description: `At most ${EVIDENCE_FILES_MAX} uploaded evidence files with purpose PROVISIONING_EVIDENCE. Optional; the evidence note remains required.`,
+    }),
   evidence: z.string().max(EVIDENCE_MAX_LENGTH).default(''),
   /** K4 only, and then required: the free key of the store the seat is given (`QĐ-103d`); a purchased key is imported first. */
   licenseKeyId: z.uuid().optional(),
@@ -82,10 +86,13 @@ const COMPLETIONS = [
  * policy and answer with their own codes; a note of evidence is never a password or a key.
  */
 export const revocationCompletionBodySchema = z.strictObject({
-  evidenceDocumentIds: z.array(z.uuid()).max(20).optional().meta({
-    description:
-      'At most 3 uploaded evidence files with purpose PROVISIONING_EVIDENCE. Optional; text evidence rules are unchanged.',
-  }),
+  evidenceDocumentIds: z
+    .array(z.uuid())
+    .max(20)
+    .optional()
+    .meta({
+      description: `At most ${EVIDENCE_FILES_MAX} uploaded evidence files with purpose PROVISIONING_EVIDENCE. Optional; text evidence rules are unchanged.`,
+    }),
   completion: z.enum(COMPLETIONS),
   evidence: z.string().max(EVIDENCE_MAX_LENGTH).default(''),
   note: z.string().max(REVOCATION_NOTE_MAX_LENGTH).optional(),
@@ -100,10 +107,13 @@ export const revocationCompletionBodySchema = z.strictObject({
   k1Checklist: k1ChecklistBodySchema.optional(),
 });
 export const accessCutBodySchema = z.strictObject({
-  evidenceDocumentIds: z.array(z.uuid()).max(20).optional().meta({
-    description:
-      'At most 3 uploaded evidence files with purpose ACCESS_CUT_EVIDENCE. Optional; the evidence note remains required.',
-  }),
+  evidenceDocumentIds: z
+    .array(z.uuid())
+    .max(20)
+    .optional()
+    .meta({
+      description: `At most ${EVIDENCE_FILES_MAX} uploaded evidence files with purpose ACCESS_CUT_EVIDENCE. Optional; the evidence note remains required.`,
+    }),
   accessCutOn: businessDate,
   evidence: z.string().max(EVIDENCE_MAX_LENGTH).default(''),
 });

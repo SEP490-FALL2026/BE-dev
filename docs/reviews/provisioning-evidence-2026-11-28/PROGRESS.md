@@ -12,8 +12,8 @@
 | R2 | Đồng thời một IT, hai task, cùng file | xong local | ec50bd82 | Q exit 0; gates 346/0; evidence unit 23/0 | chờ |
 | R3 | Đặt repo/audit test đúng file | xong local | 04f124d8 | Q exit 0; gates 346/0; provisioning+expiry 440/0 | chờ |
 | R4 | D-n cho hai refactor và nợ CatalogApi spec | xong local | f438d82a | Q exit 0; gates 346/0; unit bảo toàn 20/0 | chờ |
-| N1 | Task id chuẩn hóa và now của frame | xong local | commit N1 | Q exit 0; gates 346/0; unit 565/0 | chờ |
-| N2 | Hằng purposes và các trần | chờ | — | chưa chạy | chờ |
+| N1 | Task id chuẩn hóa và now của frame | xong local | 79ada603 | Q exit 0; gates 346/0; unit 565/0 | chờ |
+| N2 | Hằng purposes và các trần | xong local | commit N2 | Q exit 0; gates 346/0; unit 167/0; generators 0 | chờ |
 | N3 | Repo ném lỗi khi bất biến sai | chờ | — | chưa chạy | chờ |
 | N4 | Xóa target chết PROVISIONING_TASK | chờ | — | chưa chạy | chờ |
 | N5 | Import trùng/thứ tự | chờ | — | chưa chạy | chờ |
@@ -44,6 +44,8 @@
 - N1: read scope/list/link dùng `task.id` repository trả về; không đổi role/organization/acting/error mapping. Ba write path chuyển nguyên Date `now` từ frame tới catalog; public input `now?` giữ tương thích các caller/test cũ không truyền, default vẫn là Date hiện tại như trước. Unit xác nhận timestamp cho mọi file, grant/extend và hai route thu hồi.
 - N1 RED **3 fail/26 pass**, 2 suites; GREEN **565 pass/0 fail**, 35 suites. Assertion cũ về IDs/purpose/tx giữ nguyên, chỉ bổ sung tham số timestamp và ca ID hoa/thường; không đổi expected error/status cũ. Q cuối ghi sau.
 - N1 kiểm cuối: typecheck/eslint/arch/rules/format exit 0; gates **346 pass/0 fail**, 17 suites; unit **565 pass/0 fail**, 35 suites. Hai vòng chỉnh kiểm nhanh chỉ sửa matcher Date `any` thành Date cố định rồi format chain, không sửa logic/rule. `Kiểm giữ:` role → organization → task → acting, 404 hiding; attachment đầu write, cùng tx, lỗi uploader/purpose/state; các kiểm/khóa/hook cũ sau đó không đổi.
+- N2 chỉ gom hằng số: `PROVISIONING_EVIDENCE_PURPOSES`, `PROVISIONING_EVIDENCE_FILES_MAX=3`, `PROVISIONING_EVIDENCE_LIST_MAX=3×2` ở catalog public types; licensing re-export alias `EVIDENCE_FILES_MAX`. Repo/schema/description dùng cùng nguồn, input body thô vẫn 20. Không sửa expected literal cũ của unit; chúng bảo toàn thứ tự purposes, query take=6, max=3 và lỗi cũ. Description list đổi chữ `six` thành số `6` qua generator, không đổi schema/route/message.
+- N2 kiểm cuối: Q exit 0; gates **346 pass/0 fail**, 17 suites; contract + evidence unit **167 pass/0 fail**, 8 suites; generators/arch:docs:check exit 0. OpenAPI diff đúng một dòng description list, 474 operations giữ nguyên. Không đổi expected test cũ hay registry.
 
 Skill đã đọc: `ponytail` (full), `using-superpowers`, `using-agent-skills`, `executing-plans`, `test-driven-development` (+ `writing-good-tests.md`), `verification-before-completion`, `git-workflow-and-versioning`, `using-git-worktrees`, repo `be-quick-check`, repo `create-migration`. Không cần mapping tên skill.
 
