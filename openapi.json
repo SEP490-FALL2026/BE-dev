@@ -92707,7 +92707,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR), the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE), or an answer is No, which locks the confirmation (POLICY.CHECKLIST_HAS_NO).",
+            "description": "The request is invalid (VALIDATION_ERROR), an un-replied spending approver return must be resubmitted through a batch with a reply note (ACCESS_REQUEST.REPLY_NOTE_REQUIRED), the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE), or an answer is No, which locks the confirmation (POLICY.CHECKLIST_HAS_NO).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -92720,6 +92720,18 @@
                         "code": "VALIDATION_ERROR",
                         "message": "Request validation failed.",
                         "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ACCESS_REQUEST.REPLY_NOTE_REQUIRED": {
+                    "summary": "A reply note is required when resubmitting after a human return.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.REPLY_NOTE_REQUIRED",
+                        "message": "A reply note is required when resubmitting after a human return.",
+                        "details": { "returnedStepId": "<returned-step-id>" },
                         "requestId": "req_example"
                       }
                     }

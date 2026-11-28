@@ -183,8 +183,13 @@ export class SpendSubmissionController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The request is invalid (VALIDATION_ERROR), the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE), or an answer is No, which locks the confirmation (POLICY.CHECKLIST_HAS_NO).',
-      examples: [VALIDATION_EXAMPLE, CHECKLIST_ERROR_EXAMPLES.INCOMPLETE, CHECKLIST_ERROR_EXAMPLES.HAS_NO],
+        'The request is invalid (VALIDATION_ERROR), an un-replied spending approver return must be resubmitted through a batch with a reply note (ACCESS_REQUEST.REPLY_NOTE_REQUIRED), the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE), or an answer is No, which locks the confirmation (POLICY.CHECKLIST_HAS_NO).',
+      examples: [
+        VALIDATION_EXAMPLE,
+        ACCESS_REQUEST_ERROR_EXAMPLES.REPLY_NOTE_REQUIRED,
+        CHECKLIST_ERROR_EXAMPLES.INCOMPLETE,
+        CHECKLIST_ERROR_EXAMPLES.HAS_NO,
+      ],
     },
   )
   async confirmReserve(

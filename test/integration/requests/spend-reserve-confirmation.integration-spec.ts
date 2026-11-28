@@ -587,5 +587,30 @@ describe('the confirmation of the reserve and the check at the decision (integra
         spend: { stage: 'NOT_SUBMITTED' },
       });
     });
+
+    it('§7.10: rejects individual reserve-confirmation with 422 ACCESS_REQUEST.REPLY_NOTE_REQUIRED when C1 return awaits a reply', async () => {
+      const { u } = await unit();
+      const id = await usingReserve(u, 45 * M);
+      await h.confirmReserve(id, { reason: 'Cần dùng dự phòng' }, u.head.account).expect(200);
+      await h.decideSpend(id, { decision: 'RETURN', reason: 'Bổ sung căn cứ chi' }, approver()).expect(200);
+
+      const { rows: stepRows } = await h.ctx.sql.query<{ id: string }>(
+        `SELECT id FROM access_request_steps WHERE request_id = $1 AND kind = 'SPEND_APPROVAL' ORDER BY sequence DESC LIMIT 1`,
+        [id],
+      );
+      const returnedStepId = stepRows[0].id;
+
+      const rejected = await h.confirmReserve(id, { reason: 'Xác nhận lại trực tiếp' }, u.head.account).expect(422);
+      expect(h.codeOf(rejected)).toBe('ACCESS_REQUEST.REPLY_NOTE_REQUIRED');
+      expect((rejected.body as { error: { details?: { returnedStepId?: string } } }).error.details).toEqual({
+        returnedStepId,
+      });
+      expect(await h.state(id)).toBe('AWAITING_SPEND_SUBMISSION');
+      const { rows: openSpendSteps } = await h.ctx.sql.query<{ id: string }>(
+        `SELECT id FROM access_request_steps WHERE request_id = $1 AND kind = 'SPEND_APPROVAL' AND state IN ('PENDING', 'WAITING')`,
+        [id],
+      );
+      expect(openSpendSteps).toEqual([]);
+    });
   });
 });

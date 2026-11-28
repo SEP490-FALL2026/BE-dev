@@ -4,14 +4,19 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { AuditApi } from '../../audit/public/audit.api';
 import type { ChecklistBody, ChecklistVerdict } from '../../policies/public/policy-checklist.types';
 import { accessRequestAuditEvent } from '../access-request/access-request-audit-event.mapper';
-import { AccessRequestNotFoundError } from '../access-request/access-request.errors';
+import {
+  AccessRequestNotFoundError,
+  AccessRequestReplyNoteRequiredError,
+} from '../access-request/access-request.errors';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
+import { pendingSpendReturn } from '../request-reply/request-reply.policy';
+import { RequestReplyRepo } from '../request-reply/request-reply.repo';
 import type { BlockReason, BudgetOutcome } from '../spend/budget-check.policy';
 import { BudgetCheckRepo, type CheckRecord } from '../spend/budget-check.repo';
 import { SpendNotHeadError, SpendReserveRefusedError } from '../spend/spend.errors';
 import { SpendRoutingService, type RoutingOutcome } from '../spend/spend-routing.service';
-import { SpendStepRepo, type SpendStepRecord } from '../spend/spend-step.repo';
+import type { SpendStepRecord } from '../spend/spend-step.repo';
 import { ReserveConfirmationChecklist } from './reserve-confirmation-checklist.service';
 import { ReserveConfirmationRepo } from './reserve-confirmation.repo';
 import { awaitsReserveConfirmation, checkConfirmer } from './reserve-confirmation.policy';
@@ -41,7 +46,7 @@ export class ReserveConfirmationService {
     private readonly runner: TransactionRunner,
     private readonly requests: AccessRequestRepo,
     private readonly checks: BudgetCheckRepo,
-    private readonly steps: SpendStepRepo,
+    private readonly replies: RequestReplyRepo,
     private readonly confirmations: ReserveConfirmationRepo,
     private readonly routing: SpendRoutingService,
     private readonly audit: AuditApi,
@@ -49,9 +54,10 @@ export class ReserveConfirmationService {
   ) {}
 
   /**
-   * Throws AccessRequestNotFoundError, SpendNotHeadError (the caller does not head the department of the request) and
-   * SpendReserveRefusedError (the request does not wait for the confirmation, or the head is a party to it), and what the checklist of the step
-   * refuses (`QĐ-111ap`, `QĐ-111be`): a No locks the confirmation, so the request stays in the queue of the head.
+   * Throws AccessRequestNotFoundError, SpendNotHeadError (the caller does not head the department of the request),
+   * SpendReserveRefusedError (the request does not wait for the confirmation, or the head is a party to it),
+   * AccessRequestReplyNoteRequiredError (a spending approver return awaits a reply note via batch resubmission),
+   * and what the checklist of the step refuses (`QĐ-111ap`, `QĐ-111be`): a No locks the confirmation, so the request stays in the queue of the head.
    */
   async confirm(
     actor: AuthenticatedPrincipal,
@@ -75,12 +81,21 @@ export class ReserveConfirmationService {
       if (refusal) throw new SpendReserveRefusedError('RESERVE_CONFIRMER_IS_BENEFICIARY');
 
       const newest = await this.checks.latest(request.id, tx);
+      const facts = (await this.replies.returnFactsOf([request.id], tx)).get(request.id) ?? {
+        steps: [],
+        repliedStepIds: new Set<string>(),
+      };
+      const hasOpenSpendStep = facts.steps.some(
+        (step) => step.kind === 'SPEND_APPROVAL' && (step.state === 'PENDING' || step.state === 'WAITING'),
+      );
       const waiting = awaitsReserveConfirmation({
         state: request.state,
         newestCheckOutcome: newest?.outcome ?? null,
-        hasOpenSpendStep: (await this.steps.findOpen(request.id, 'SPEND_APPROVAL', tx)) !== null,
+        hasOpenSpendStep,
       });
       if (!waiting) throw new SpendReserveRefusedError('RESERVE_NOT_PENDING');
+      const pendingReturn = pendingSpendReturn(facts);
+      if (pendingReturn) throw new AccessRequestReplyNoteRequiredError(pendingReturn.stepId);
       const verdict = await this.checklist.judge(tx, request, given.checklist);
 
       const now = new Date();
