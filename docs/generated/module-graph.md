@@ -145,7 +145,7 @@ flowchart BT
   requests -->|15| notifications
   requests -->|13| operating_parameters
   requests -->|111| organization
-  requests -->|35| policies
+  requests -->|37| policies
   usage -->|10| audit
   usage -->|3| budgets
   usage -->|16| catalog

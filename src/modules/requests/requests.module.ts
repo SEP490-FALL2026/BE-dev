@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { TicketNeedDecisionService } from './need-decision/ticket-need-decision.service';
 import { DatabaseModule } from '../../infrastructure/database/database.module';
 import { AuditModule } from '../audit/audit.module';
 import { BudgetsModule } from '../budgets/budgets.module';
@@ -216,6 +217,7 @@ import { PurchaseInvoiceSubmissionService } from './purchase-invoice/purchase-in
  */
 // Internal services exported solely for `RequestsHttpModule` within `src/modules/requests/` (enforced by R10).
 const HTTP_FACING_SERVICES = [
+  TicketNeedDecisionService,
   AccessRequestQueryService,
   AccessRequestService,
   AssessmentCompletionService,

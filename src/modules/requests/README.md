@@ -81,7 +81,7 @@ operating-parameters, audit, notifications. Được dùng bởi: personnel, das
 ## Tầng trong module
 
 Đồ thị capability → capability của `requests` **không có vòng** (R6; `pnpm arch:capabilities --module requests`, gate
-`capability-graph`): 49 capability, 159 cạnh. Cạnh đi từ tầng cao xuống tầng thấp hoặc ngang tầng, không vòng. **Cột tầng do lệnh tính** từ
+`capability-graph`): 49 capability, 160 cạnh. Cạnh đi từ tầng cao xuống tầng thấp hoặc ngang tầng, không vòng. **Cột tầng do lệnh tính** từ
 cùng đồ thị gate dùng, không viết tay, và `scripts/verify/capability-graph.test.mjs` đọc bảng này so với lệnh (lệch thì test đỏ): có
 controller thì L3; còn lại, không import capability nào thì L0, chỉ import L0 thì L1, import ít nhất một L1 hoặc L2 thì L2.
 
@@ -159,7 +159,8 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
 - **Request cá nhân**
   - `request-submission/` — controller `access-requests.controller.ts` (gửi, xem, đọc: US-05-01 → US-05-03) và xem trước
     (`RequestPreviewService`). Hai route của bước nhu cầu nằm ở `need-decision/` (`need-decision.controller.ts`,
-    `similar-seats.controller.ts`, US-05-04; `NeedDecisionService` quyết định, `NeedDecisionEffects` làm những gì theo sau trong
+    `similar-seats.controller.ts`, US-05-04; `TicketNeedDecisionsController` quyết các mục đã chọn của phiếu qua
+    `TicketNeedDecisionService`, một checklist và mỗi mục một transaction theo vị trí; `NeedDecisionService` quyết định, `NeedDecisionEffects` làm những gì theo sau trong
     cùng transaction) và route rút ở `withdraw/` (`withdrawal.controller.ts`, US-05-08; `WithdrawalPreconditions` đọc, khóa và kiểm
     lại, `WithdrawalWriter` ghi, `withdrawal.policy.ts` ở L0); ba controller khai báo
     ngay sau hub trong `requests.module.ts` để thứ tự path của API không đổi. **Luật rút (`QĐ-113d`)**: người yêu cầu chỉ rút khi

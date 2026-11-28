@@ -62,3 +62,51 @@ Nền là commit `86562437` của `feat/redesign-w4`. Worktree `D:/Đồ án/w4-
 - Đề xuất C-SPEND chặn mục hai bước trước khi quyết bằng `USE_BATCH` theo §7.6. Nếu luồng một bước vẫn phát sinh
   `BOUNCED_TO_HEAD` hoặc `GROUP_USES_LINES`, đề xuất coi đó là vi phạm điều kiện đầu vào của luồng và xử lý ở service.
   Cả hai kết cục hiện chỉ có trong policy nội bộ.
+
+## Gói nối giai đoạn 1 — Codex
+
+Skill đã đọc: `ponytail` full; `superpowers:using-superpowers`, `executing-plans`, `test-driven-development`,
+`verification-before-completion`, `using-git-worktrees`; repo `be-quick-check`; `api-and-interface-design`,
+`git-workflow-and-versioning`; `openai-docs` cho CLI ping. Prompt/SPLIT-JOIN/SPEC/PLAN thắng hướng dẫn skill khi khác.
+
+- Nền live sau `git fetch origin`: `4b5bc133d`, chứa `3c75d63f` và `SPLIT-JOIN.md`.
+- Worktree `D:/FPT/FALL2026/Code/w4-join-b`, nhánh `feat/redesign-w4-join-b`; đã push upstream riêng.
+- `pnpm.cmd install --frozen-lockfile --prefer-offline`: exit 0; `pnpm.cmd prisma:generate`: exit 0 (Prisma 7.9.1).
+- Chỉ sửa file cột Bảo, dòng wiring/registry và generated được cho phép. Không đổi `PROGRESS-biz.md`, harness hoặc các service chỉ đọc.
+- Pre-flight: C-NEED/C-SPEND dùng chung DTO đã có; lấy mục qua `visibleTicket`, không dùng `itemsOf` đã xóa.
+- D-2 đã được chốt ở SPLIT-JOIN §4; dùng `SpendDecisionRepo.decisionOfLatestStep`, không tự đổi luật lô.
+- Owner yêu cầu ping 4 giờ: Windows task `Codex-W4-Join-B-Ping-4h`, `PT4H`, first `2026-11-29T08:48:21+07:00`;
+  `codex queue --resume` tới đúng thread, chưa có lượt định kỳ thật. Script ở `NOTE MD/CodexCron/` ngoài repo.
+
+| Gói     | sha                   | Ca SPEC                      | Lệnh kiểm + số thật                   | CI        |
+| ------- | --------------------- | ---------------------------- | ------------------------------------- | --------- |
+| C-NEED  | commit C-NEED kế tiếp | §7.5 A–H, §7.9 C, §11.3 #2   | Unit 23/23 (2 file); bộ kiểm bên dưới | Chưa chạy |
+| C-SPEND | —                     | §7.6 A–G, §7.14 IT, §11.3 #3 | Chưa bắt đầu                          | Chưa chạy |
+
+### Bàn giao
+
+- `openapi-example-manifest.ts` sau C-NEED: 399 dòng theo gate (400 nếu đếm phần rỗng sau newline cuối).
+  Thêm import + spread message riêng C-SPEND sẽ vượt trần 400. Không tự tách file gộp ngoài quyền chỉ thêm dòng; cần điều phối nếu không có cách trong phạm vi.
+- Prettier kiểm trực tiếp `docs/generated/routes.md` đỏ; kiểm bản HEAD bằng stdin cũng exit 1. Generator hiện cố ý ghi bảng Markdown chưa căn cột,
+  còn `arch:docs:check` so byte với chính generator: không format tay hay sửa generator ngoài phạm vi. Giữ kết quả thất bại này; chưa gọi bộ kiểm toàn bộ xanh.
+
+### C-NEED — bằng chứng local
+
+- RED: spec mới fail `Cannot find module './ticket-need-decision.service'`, 0 test chạy.
+- GREEN sau `git restore`: `CI=true pnpm.cmd test -- src/modules/requests/need-decision/ticket-need-decision.service.spec.ts src/modules/requests/need-decision/need-decision.service.spec.ts` = 23 passed / 0 failed (16 mới, 7 lẻ).
+- Đột biến bỏ `orderByPosition`: `pnpm.cmd exec jest --runTestsByPath src/modules/requests/need-decision/ticket-need-decision.service.spec.ts --runInBand -t 'case H'` = 1 failed (H), 15 không chọn;
+  bắt buộc `git restore -- src/modules/requests/need-decision/ticket-need-decision.service.ts`, rồi chạy lại 23/23 như trên.
+- Lượt đầu thêm flags sau `pnpm test --` khiến Jest chọn rộng ngoài spec; đã hủy ngay, không dùng kết quả đó làm bằng chứng. Lượt đột biến dùng `exec jest --runTestsByPath` đúng 1 file.
+- `pnpm typecheck`: exit 0 sau sửa kiểu fixture; ESLint mọi TS thêm/sửa: exit 0; `arch:check`: 0 vi phạm; `arch:capabilities --module requests`: 49 capability, 160 cạnh, 0 vòng.
+- `rules:check`: 565 file / 4243 link / 0 lỗi; `rules:format`: exit 0. `test:gates`: 348 pass / 1 fail do manifest 401 dòng;
+  chuyển đúng import/spread mã lỗi sang aggregator requests, chạy lại `test-support-structure`: 20 pass / 0 fail. Không nới gate.
+- `openapi:export`: exit 0, đúng 1 operation mới (475 tổng); `arch:graph`, `arch:routes`, `arch:docs:check`: exit 0.
+- Integration 14 ca đã viết, chưa chạy trên máy; ca đồng thời có 20 barrier mới, hai bên gọi HTTP thật.
+
+| Ca SPEC  | Test                                                  | Vị trí                                                                                                                                                         |
+| -------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| §7.5 A–H | `it.each` A–H, chấm trước/đúng lựa chọn/replay/thứ tự | `src/modules/requests/need-decision/ticket-need-decision.service.spec.ts:56`; `test/integration/requests/request-ticket-need-decision.integration-spec.ts:120` |
+| §7.9 C   | Hai mục RETURN rồi mỗi mục gửi lại ghi chú riêng      | `test/integration/requests/request-ticket-need-decision.integration-spec.ts:194`                                                                               |
+| §11.3 #2 | Need quyết ‖ rút mục, 20 lần, không ghi nửa           | `test/integration/requests/request-ticket-need-decision.integration-spec.ts:254`                                                                               |
+
+Full test chỉ chạy trên CI GitHub.

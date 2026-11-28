@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { TicketNeedDecisionsController } from './need-decision/ticket-need-decisions.controller';
 import { AssessmentQueueController } from './assessment-queue/assessment-queue.controller';
 import { BudgetCheckController } from './budget-check/budget-check.controller';
 import { CancellationController } from './cancellation/cancellation.controller';
@@ -39,6 +40,7 @@ import { TicketWithdrawalsController } from './withdraw/ticket-withdrawals.contr
 @Module({
   imports: [RequestsModule, RequestsWorkFacadeModule],
   controllers: [
+    TicketNeedDecisionsController,
     // The path `access-requests/drafts` is declared before `access-requests/:id`, so that it is a route of its own and never an id.
     RequestDraftsController,
     AccessRequestsController,
