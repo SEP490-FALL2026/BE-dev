@@ -17,6 +17,8 @@ import { RequestsRoutingFacadeModule } from './requests-routing-facade.module';
 import { RequestsDashboardApi } from './public/requests-dashboard.api';
 import { RequestResubmissionService } from './request-intake/request-resubmission.service';
 import { RequestTicketRepo } from './request-ticket/request-ticket.repo';
+import { RequestTicketPrecheckService } from './request-ticket-submission/request-ticket-precheck.service';
+import { RequestTicketSubmissionService } from './request-ticket-submission/request-ticket-submission.service';
 import { RequestTicketViewService } from './request-ticket-view/request-ticket-view.service';
 import { RequestReplyRepo } from './request-reply/request-reply.repo';
 import { AccessRequestGrantGate } from './grant/access-request-grant.listener';
@@ -257,6 +259,7 @@ const HTTP_FACING_SERVICES = [
   RequestHistoryService,
   RequestPreviewService,
   RequestResubmissionService,
+  RequestTicketSubmissionService,
   RequestTicketViewService,
   RequestTimingService,
   ReserveConfirmationService,
@@ -308,6 +311,7 @@ const HTTP_FACING_SERVICES = [
     TransferGraceHoldContributions,
     RequestReplyRepo,
     RequestTicketRepo,
+    RequestTicketPrecheckService,
     RequestSenderService,
     // The listeners of the outcome of a request, the extension point this module opens, and the service that tells them.
     RequestOutcomeListeners,

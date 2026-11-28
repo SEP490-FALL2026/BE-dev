@@ -87434,6 +87434,318 @@
         "tags": ["access-requests"]
       }
     },
+    "/api/v1/request-tickets": {
+      "post": {
+        "operationId": "requestTicketSubmit",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TicketSubmitBodyDto" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Validates party eligibility and every item before writing anything. When all 1 to 6 paid catalog items pass, inserts the ticket and every access request in position order, then routes immediate head requests in position order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/TicketResponseDto" },
+                    { "properties": { "message": { "example": "REQUEST_TICKET.SUBMITTED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Super Admin sends no request ticket (ACCESS_REQUEST.SUPER_ADMIN_CANNOT_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "ACCESS_REQUEST.SUPER_ADMIN_CANNOT_REQUEST": {
+                    "summary": "The Super Admin does not send requests for access.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.SUPER_ADMIN_CANNOT_REQUEST",
+                        "message": "The Super Admin does not send requests for access.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The sender has not started working in a department yet (EMPLOYEE.NOT_STARTED), belongs to no department (ACCESS_REQUEST.NO_DEPARTMENT), or the department has no Cost Center in use yet (FINANCE.SETUP_INCOMPLETE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "EMPLOYEE.NOT_STARTED": {
+                    "summary": "The employee has not started working in a department yet.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EMPLOYEE.NOT_STARTED",
+                        "message": "The employee has not started working in a department yet.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ACCESS_REQUEST.NO_DEPARTMENT": {
+                    "summary": "The person sending the request belongs to no department.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.NO_DEPARTMENT",
+                        "message": "The person sending the request belongs to no department.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "FINANCE.SETUP_INCOMPLETE": {
+                    "summary": "The department has no Cost Center in use yet: Finance has to create one for it first.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "FINANCE.SETUP_INCOMPLETE",
+                        "message": "The department has no Cost Center in use yet: Finance has to create one for it first.",
+                        "details": { "departmentId": "<department-id>" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input shape (VALIDATION_ERROR), more than 6 items (REQUEST_TICKET.TOO_MANY_ITEMS), an ineligible party such as a spending approver (REQUEST_PARTY.INELIGIBLE), or at least one refused item (REQUEST_TICKET.ITEMS_REFUSED). Nothing is written.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "REQUEST_TICKET.TOO_MANY_ITEMS": {
+                    "summary": "A request ticket may contain at most 6 items (received 7).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "REQUEST_TICKET.TOO_MANY_ITEMS",
+                        "message": "A request ticket may contain at most 6 items (received 7).",
+                        "details": { "max": 6, "count": 7 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "REQUEST_TICKET.ITEMS_REFUSED": {
+                    "summary": "One or more items in the request ticket were refused.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "REQUEST_TICKET.ITEMS_REFUSED",
+                        "message": "One or more items in the request ticket were refused.",
+                        "details": {
+                          "items": [
+                            {
+                              "position": 2,
+                              "planId": "<plan-id>",
+                              "reason": "DUPLICATE_IN_TICKET",
+                              "duplicateOfPosition": 1
+                            }
+                          ]
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "REQUEST_PARTY.INELIGIBLE": {
+                    "summary": "The spending approver and an employee who is not placed in a department cannot ask for or be given access through a request.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "REQUEST_PARTY.INELIGIBLE",
+                        "message": "The spending approver and an employee who is not placed in a department cannot ask for or be given access through a request.",
+                        "details": {
+                          "reason": "SPENDING_APPROVER",
+                          "party": "REQUESTER",
+                          "employeeIds": ["<employee-id>"]
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Submit a request ticket of up to six software items",
+        "tags": ["request-tickets"]
+      }
+    },
     "/api/v1/request-tickets/{id}": {
       "get": {
         "operationId": "requestTicketGet",
@@ -144247,6 +144559,35 @@
           }
         },
         "required": ["success", "message", "data"],
+        "additionalProperties": false
+      },
+      "TicketSubmitBodyDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "planId": { "type": "string", "format": "uuid" },
+                "businessReason": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                "termMonths": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+                  "nullable": true
+                }
+              },
+              "required": ["planId", "businessReason"],
+              "additionalProperties": false
+            },
+            "description": "Items to request in one ticket (at most 6 items; 7 to 20 items return an item-limit error, more than 20 is rejected as invalid input)."
+          }
+        },
+        "required": ["items"],
         "additionalProperties": false
       },
       "TicketResponseDto": {

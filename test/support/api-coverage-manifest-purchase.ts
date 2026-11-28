@@ -1,5 +1,6 @@
 import { API_COVERAGE_WAVE2 } from './api-coverage-manifest-wave2';
 import { API_COVERAGE_WAVE3_TECH } from './api-coverage-manifest-wave3-tech';
+import { API_COVERAGE_W4_C_SUBMIT } from './api-coverage-manifest-w4-c-submit';
 import { API_COVERAGE_W4_C_WITHDRAW } from './api-coverage-manifest-w4-c-withdraw';
 
 /**
@@ -9,6 +10,7 @@ import { API_COVERAGE_W4_C_WITHDRAW } from './api-coverage-manifest-w4-c-withdra
 export const API_COVERAGE_PURCHASE: readonly string[] = [
   ...API_COVERAGE_WAVE2,
   ...API_COVERAGE_WAVE3_TECH,
+  ...API_COVERAGE_W4_C_SUBMIT,
   ...API_COVERAGE_W4_C_WITHDRAW,
   'POST /api/v1/purchase-invoices/preview',
   'POST /api/v1/purchase-invoices',

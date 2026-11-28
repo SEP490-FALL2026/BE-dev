@@ -61,7 +61,7 @@ export interface SenderLock {
   now: Date;
 }
 
-type TicketPartyCheck = SenderLock & { settings: RequestSettings; mode: 'TICKET'; facts: PartyFacts };
+export type TicketPartyCheck = SenderLock & { settings: RequestSettings; mode: 'TICKET'; facts: PartyFacts };
 
 export type PartyCheck = (SenderLock & { settings: RequestSettings; mode: 'SINGLE' }) | TicketPartyCheck;
 
@@ -71,7 +71,7 @@ export interface ItemFacts {
   draftId?: string;
 }
 
-type ItemRefusalError =
+export type ItemRefusalError =
   | AccessRequestAlreadyHoldsAccessError
   | AccessRequestApplicationRetiredError
   | AccessRequestNotPriceableError
@@ -115,6 +115,12 @@ export class AccessRequestService {
     const limitSettings = options.limitSettings ?? (await this.limits.settings());
 
     return this.runner.run((tx) => this.submitWithin(tx, actor, body, settings, { ...options, limitSettings }));
+  }
+
+  /** Reads request and limit settings once before opening a ticket-submission transaction. */
+  async submitSettings(): Promise<{ request: RequestSettings; limit: LimitSettings }> {
+    const [request, limit] = await Promise.all([this.assessment.settings(), this.limits.settings()]);
+    return { request, limit };
   }
 
   /**
@@ -212,6 +218,8 @@ export class AccessRequestService {
       settings: party.settings,
       lockDepartment: party.mode === 'SINGLE',
     });
+    // Ticket precheck refuses non-paid plans (`NOT_PAID_IN_CATALOG`) before `HAS_ACCESS` or term checks.
+    if (party.mode === 'TICKET' && assessed.policy.branch !== 'PAID_IN_CATALOG') return assessed;
     this.requireNotHeld(assessed, options.toleratedSeatId);
     if (assessed.termRefusal !== null) {
       throw new AccessRequestTermRefusedError(
@@ -228,6 +236,7 @@ export class AccessRequestService {
     actor: AuthenticatedPrincipal,
     party: PartyCheck,
     item: ItemFacts,
+    ticket?: { id: string; position: number },
   ): Promise<{ id: string }> {
     const sent: SubmittedRequest = {
       actor,
@@ -237,6 +246,7 @@ export class AccessRequestService {
       now: party.now,
       draftId: item.draftId,
       graceHold: item.assessed.graceHold,
+      ...(ticket ? { ticket } : {}),
     };
     const created = await this.repo.insert(tx, newRequestOf(sent));
     await this.auditSubmitted(tx, actor, sent, created);

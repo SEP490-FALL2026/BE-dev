@@ -209,4 +209,21 @@ describe('AccessRequestService ticket item check', () => {
       expect(f.limits.requireForOne).not.toHaveBeenCalled();
     },
   );
+
+  it('forwards ticket envelope to AccessRequestRepo.insert via writeWithin and exposes submitSettings', async () => {
+    const f = await buildTicket();
+    const checked = await f.service.checkItemWithin(tx, actor, f.party, body, {});
+    if (!checked.ok) throw new Error('expected ok item');
+
+    await f.service.writeWithin(tx, actor, f.party, checked.facts, { id: 'ticket-1', position: 3 });
+
+    expect(f.repo.insert).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({ ticket: { id: 'ticket-1', position: 3 } }),
+    );
+    await expect(f.service.submitSettings()).resolves.toEqual({
+      request: { slaWorkingDays: 2 },
+      limit: {},
+    });
+  });
 });
