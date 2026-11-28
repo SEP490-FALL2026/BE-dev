@@ -67,6 +67,31 @@ describe('provisioning evidence files (integration, real PostgreSQL, fake storag
     expect(h.detailsOf(response)).toEqual({ problem });
     await inProgress(taskId);
   };
+  const completeTogether = async (
+    taskIds: readonly [string, string],
+    documentId: string,
+    accounts: readonly [ApiAccount, ApiAccount],
+  ) => {
+    const barrier = new Client({ connectionString: h.ctx.database.url });
+    await barrier.connect();
+    const requests: Promise<request.Response>[] = [];
+    try {
+      await barrier.query('BEGIN');
+      await barrier.query(`SELECT id FROM document_attachments WHERE id = $1 FOR UPDATE`, [documentId]);
+      for (const [index, id] of taskIds.entries()) {
+        requests.push(
+          h.complete(id, { evidence: 'Done', evidenceDocumentIds: [documentId] }, accounts[index]).then((r) => r),
+        );
+      }
+      await waitForLockWaiters(h.ctx.sql, 2);
+      await barrier.query('COMMIT');
+      return await Promise.all(requests);
+    } finally {
+      await barrier.query('ROLLBACK');
+      await Promise.allSettled(requests);
+      await barrier.end();
+    }
+  };
 
   beforeAll(async () => {
     await h.start({
@@ -301,32 +326,40 @@ describe('provisioning evidence files (integration, real PostgreSQL, fake storag
     const first = await grant();
     const second = await grant(it2);
     const file = await uploaded();
-    const barrier = new Client({ connectionString: h.ctx.database.url });
-    await barrier.connect();
-    const requests: Promise<request.Response>[] = [];
-    try {
-      await barrier.query('BEGIN');
-      await barrier.query(`SELECT id FROM document_attachments WHERE id = $1 FOR UPDATE`, [file.id]);
-      requests.push(h.complete(first.id, { evidence: 'Done', evidenceDocumentIds: [file.id] }).then((r) => r));
-      requests.push(h.complete(second.id, { evidence: 'Done', evidenceDocumentIds: [file.id] }, it2).then((r) => r));
-      await waitForLockWaiters(h.ctx.sql, 2);
-      await barrier.query('COMMIT');
-      const responses = await Promise.all(requests);
-      expect(responses.map((r) => r.status).sort()).toEqual([200, 422]);
-      const refused = responses.find((r) => r.status === 422);
-      if (!refused) throw new Error('No refused completion');
-      expect(h.codeOf(refused)).toBe('PROVISIONING_TASK.EVIDENCE_FILE_INVALID');
-      expect(['NOT_FOUND', 'ALREADY_ATTACHED']).toContain(h.detailsOf(refused).problem);
-      expect(await stateOf(file.id)).toEqual({ status: 'READY', provisioning_task_id: first.id });
-      await inProgress(second.id, it2);
-      expect(
-        (await h.auditEvents('ProvisioningTask', first.id)).filter((e) => e.action === 'PROVISIONING_TASK.COMPLETED'),
-      ).toHaveLength(1);
-    } finally {
-      await barrier.query('ROLLBACK');
-      await Promise.allSettled(requests);
-      await barrier.end();
-    }
+    const responses = await completeTogether([first.id, second.id], file.id, [h.it1, it2]);
+    expect(responses.map((r) => r.status).sort()).toEqual([200, 422]);
+    const refused = responses.find((r) => r.status === 422);
+    if (!refused) throw new Error('No refused completion');
+    expect(h.codeOf(refused)).toBe('PROVISIONING_TASK.EVIDENCE_FILE_INVALID');
+    expect(['NOT_FOUND', 'ALREADY_ATTACHED']).toContain(h.detailsOf(refused).problem);
+    expect(await stateOf(file.id)).toEqual({ status: 'READY', provisioning_task_id: first.id });
+    await inProgress(second.id, it2);
+    expect(
+      (await h.auditEvents('ProvisioningTask', first.id)).filter((e) => e.action === 'PROVISIONING_TASK.COMPLETED'),
+    ).toHaveLength(1);
+  });
+
+  it('case 11 same uploader: one IT completes two tasks with one file without 40P01', async () => {
+    const first = await grant();
+    const second = await grant();
+    const file = await uploaded();
+    const responses = await completeTogether([first.id, second.id], file.id, [h.it1, h.it1]);
+    // TransactionRunner never retries a deadlock; a database failure would make this pair fail.
+    expect(responses.map((r) => r.status).sort()).toEqual([200, 422]);
+    const winner = responses[0].status === 200 ? first : second;
+    const loser = responses[0].status === 422 ? first : second;
+    const refused = responses.find((r) => r.status === 422);
+    if (!refused) throw new Error('No refused completion');
+    expect(h.codeOf(refused)).toBe('PROVISIONING_TASK.EVIDENCE_FILE_INVALID');
+    expect(h.detailsOf(refused)).toEqual({ problem: 'ALREADY_ATTACHED' });
+    expect(await stateOf(file.id)).toEqual({ status: 'READY', provisioning_task_id: winner.id });
+    await inProgress(loser.id);
+    expect(
+      (await h.auditEvents('ProvisioningTask', winner.id)).filter((e) => e.action === 'PROVISIONING_TASK.COMPLETED'),
+    ).toHaveLength(1);
+    expect(
+      (await h.auditEvents('DocumentAttachment', file.id)).filter((e) => e.action === 'DOCUMENT.ATTACHED'),
+    ).toHaveLength(1);
   });
 
   it('EV-16: maps storage unavailability to the existing 503 without issuing a link audit', async () => {
