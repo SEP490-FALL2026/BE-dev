@@ -161,11 +161,13 @@ export class DocumentRepo {
       orderBy: [{ attachedAt: 'asc' }, { id: 'asc' }],
       take: PROVISIONING_EVIDENCE_LIST_MAX,
     });
-    return rows.flatMap(({ purpose, attachedAt, ...row }) =>
-      (purpose === 'PROVISIONING_EVIDENCE' || purpose === 'ACCESS_CUT_EVIDENCE') && attachedAt !== null
-        ? [{ ...row, purpose, attachedAt }]
-        : [],
-    );
+    return rows.map(({ purpose, attachedAt, ...row }) => {
+      const evidencePurpose = PROVISIONING_EVIDENCE_PURPOSES.find((value) => value === purpose);
+      if (!evidencePurpose || attachedAt === null) {
+        throw new Error('A READY provisioning evidence document has an invalid purpose or attachment time.');
+      }
+      return { ...row, purpose: evidencePurpose, attachedAt };
+    });
   }
 
   findReadyOfProvisioningTask(provisioningTaskId: string, id: string): Promise<DocumentRecord | null> {

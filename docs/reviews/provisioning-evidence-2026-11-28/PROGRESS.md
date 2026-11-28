@@ -13,8 +13,8 @@
 | R3 | Đặt repo/audit test đúng file | xong local | 04f124d8 | Q exit 0; gates 346/0; provisioning+expiry 440/0 | chờ |
 | R4 | D-n cho hai refactor và nợ CatalogApi spec | xong local | f438d82a | Q exit 0; gates 346/0; unit bảo toàn 20/0 | chờ |
 | N1 | Task id chuẩn hóa và now của frame | xong local | 79ada603 | Q exit 0; gates 346/0; unit 565/0 | chờ |
-| N2 | Hằng purposes và các trần | xong local | commit N2 | Q exit 0; gates 346/0; unit 167/0; generators 0 | chờ |
-| N3 | Repo ném lỗi khi bất biến sai | chờ | — | chưa chạy | chờ |
+| N2 | Hằng purposes và các trần | xong local | 71268d1b | Q exit 0; gates 346/0; unit 167/0; generators 0 | chờ |
+| N3 | Repo ném lỗi khi bất biến sai | xong local | commit N3 | Q exit 0; gates 346/0; repo unit 5/0 | chờ |
 | N4 | Xóa target chết PROVISIONING_TASK | chờ | — | chưa chạy | chờ |
 | N5 | Import trùng/thứ tự | chờ | — | chưa chạy | chờ |
 | N6 | Mock attach không tự sort | chờ | — | chưa chạy | chờ |
@@ -46,6 +46,8 @@
 - N1 kiểm cuối: typecheck/eslint/arch/rules/format exit 0; gates **346 pass/0 fail**, 17 suites; unit **565 pass/0 fail**, 35 suites. Hai vòng chỉnh kiểm nhanh chỉ sửa matcher Date `any` thành Date cố định rồi format chain, không sửa logic/rule. `Kiểm giữ:` role → organization → task → acting, 404 hiding; attachment đầu write, cùng tx, lỗi uploader/purpose/state; các kiểm/khóa/hook cũ sau đó không đổi.
 - N2 chỉ gom hằng số: `PROVISIONING_EVIDENCE_PURPOSES`, `PROVISIONING_EVIDENCE_FILES_MAX=3`, `PROVISIONING_EVIDENCE_LIST_MAX=3×2` ở catalog public types; licensing re-export alias `EVIDENCE_FILES_MAX`. Repo/schema/description dùng cùng nguồn, input body thô vẫn 20. Không sửa expected literal cũ của unit; chúng bảo toàn thứ tự purposes, query take=6, max=3 và lỗi cũ. Description list đổi chữ `six` thành số `6` qua generator, không đổi schema/route/message.
 - N2 kiểm cuối: Q exit 0; gates **346 pass/0 fail**, 17 suites; contract + evidence unit **167 pass/0 fail**, 8 suites; generators/arch:docs:check exit 0. OpenAPI diff đúng một dòng description list, 474 operations giữ nguyên. Không đổi expected test cũ hay registry.
+- N3 RED **2 fail/3 pass**: purpose sai và attachedAt null đều bị flatMap bỏ âm thầm. Đổi sang map và ném lỗi bất biến rõ ràng khi projection READY vi phạm; giữ nguyên filter/order/select/take/tx và mapping dòng hợp lệ. Không tạo mã nghiệp vụ mới cho dữ liệu mà CHECK DB không cho tồn tại.
+- N3 GREEN **5 pass/0 fail**, 1 suite; Q exit 0; gates **346 pass/0 fail**, 17 suites. Không đổi expected query của test cũ. Module graph sinh từ N2 có tăng số import constants licensing→catalog (112→115), sẽ commit tại mốc generated cuối; không sửa tay.
 
 Skill đã đọc: `ponytail` (full), `using-superpowers`, `using-agent-skills`, `executing-plans`, `test-driven-development` (+ `writing-good-tests.md`), `verification-before-completion`, `git-workflow-and-versioning`, `using-git-worktrees`, repo `be-quick-check`, repo `create-migration`. Không cần mapping tên skill.
 
