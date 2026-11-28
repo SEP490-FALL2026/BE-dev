@@ -6,6 +6,7 @@ import type {
   ReadableNeedWaitingReason,
 } from '../access-request/access-request.types';
 import type { AccessRequestBranchCode } from '../access-request/access-request.policy';
+import type { QueuedCheck } from '../spend/spend-status.service';
 
 /** The state of a request that was sent: every state but `DRAFT`, which is not a request until it is sent. */
 export type SentState = Exclude<AccessRequestState, 'DRAFT'>;
@@ -90,10 +91,6 @@ export interface MyRequestRow {
   needStep: MyRequestNeedStep;
   withdrawal: { withdrawnAt: Date | null } | null;
 }
-
-import type { QueuedCheck } from '../spend/spend-status.service';
-
-export type { QueuedCheck };
 
 /** What decides the stage of the requests of one page, read once for the page. */
 export interface SpendStageFacts {
