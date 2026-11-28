@@ -151,10 +151,10 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
     const { rows: auditRows } = await h.ctx.sql.query<{
       action: string;
       resource_type: string;
-      after_state: { requestIds: string[]; planIds: string[] };
+      after: { requestIds: string[]; planIds: string[] };
     }>(
-      `SELECT action, resource_type, after_state
-         FROM audit_logs
+      `SELECT action, resource_type, after
+         FROM audit_events
         WHERE resource_id = $1 AND action = 'REQUEST_TICKET.SUBMITTED'`,
       [ticket.id],
     );
@@ -162,7 +162,7 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
       {
         action: 'REQUEST_TICKET.SUBMITTED',
         resource_type: 'REQUEST_TICKET',
-        after_state: {
+        after: {
           requestIds: ticket.items.map((item) => item.requestId),
           planIds: [world.plans.figmaFull, world.plans.miro, world.plans.notion],
         },
@@ -289,7 +289,13 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
     try {
       // Case G: sent 8 + holds Figma -> #3 HAS_ACCESS; dropping Figma reaches 10; next 1-item ticket hits OPEN_LIMIT_REACHED.
       const empG = await h.staff(world.pDes, 'W4-SUB-G');
-      await h.hold('W4-SUB-G', world.plans.figmaFull);
+      const { rows: figmaSubs } = await h.ctx.sql.query<{ id: string }>(
+        `SELECT id FROM subscriptions WHERE plan_id = $1 LIMIT 1`,
+        [world.plans.figmaFull],
+      );
+      await h.written({ subscriptionId: figmaSubs[0].id }, [
+        { employee_code: 'W4-SUB-G', account_identifier: 'w4-sub-g@acme.vn' },
+      ]);
       for (let i = 0; i < 8; i += 1) {
         const single = await h.sent(empG, world.plans.slack, { termMonths: 1 });
         await withdrawSingle(single.id, empG.account).expect(200);
@@ -471,10 +477,12 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
         expect([resA.status, resB.status].sort((a, b) => a - b)).toEqual([201, 422]);
         const loser = resA.status === 422 ? resA : resB;
         expect(h.codeOf(loser)).toBe('REQUEST_TICKET.ITEMS_REFUSED');
-        expect((h.detailsOf(loser) as { items: Array<{ reason: string }> }).items.map((item) => item.reason)).toEqual([
-          'OPEN_LIMIT_REACHED',
-          'OPEN_LIMIT_REACHED',
-        ]);
+        expect(
+          (h.detailsOf(loser) as { items: Array<{ position: number; reason: string }> }).items.map((item) => [
+            item.position,
+            item.reason,
+          ]),
+        ).toEqual([[2, 'OPEN_LIMIT_REACHED']]);
         expect(await countRequestsFor(emp.employeeId)).toBe(2);
       }
     } finally {
