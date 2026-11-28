@@ -37,6 +37,34 @@ export class WithdrawalPreconditions {
     requestId: string,
     reason: string | null,
   ): Promise<{ request: AccessRequestRecord; now: Date }> {
+    const { request, now, refusal } = await this.evaluate(tx, actor, requestId, reason);
+    if (refusal) await this.throwRefusal(tx, request, refusal);
+    return { request, now };
+  }
+
+  /**
+   * Ticket-item variant of {@link require}: detects `ALREADY_WITHDRAWN` inside the item's locked transaction
+   * when the locked row is already `WITHDRAWN` by the same requester, without relying on post-tx reads.
+   */
+  async requireForTicketItem(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    requestId: string,
+    reason: string | null,
+  ): Promise<{ status: 'ALREADY_WITHDRAWN' } | { status: 'PROCEED'; request: AccessRequestRecord; now: Date }> {
+    const { request, now, refusal } = await this.evaluate(tx, actor, requestId, reason);
+    if (
+      refusal === 'ALREADY_ENDED' &&
+      request.state === 'WITHDRAWN' &&
+      request.withdrawal?.requestedByEmployeeId === actor.employeeId
+    ) {
+      return { status: 'ALREADY_WITHDRAWN' };
+    }
+    if (refusal) await this.throwRefusal(tx, request, refusal);
+    return { status: 'PROCEED', request, now };
+  }
+
+  private async evaluate(tx: DbTx, actor: AuthenticatedPrincipal, requestId: string, reason: string | null) {
     // The task of the grant is locked before the request, as the IT Admin who works the task locks them.
     await this.licensing.lockGrantOfRequest(tx, requestId);
     const request = await this.repo.lockById(tx, requestId);
@@ -57,6 +85,14 @@ export class WithdrawalPreconditions {
       spendStage: (await this.spendStatus.of(request))?.stage ?? null,
       reason,
     });
+    return { request, now, refusal };
+  }
+
+  private async throwRefusal(
+    tx: DbTx,
+    request: AccessRequestRecord,
+    refusal: NonNullable<ReturnType<typeof checkWithdrawal>>,
+  ): Promise<never> {
     if (refusal === 'GRANT_COMPLETED') {
       // The seat is real: the way on is the return of the seat the grant made, which the person names by this id (`US-05-13`).
       const assignmentId = await this.licensing.completedGrantOfRequest(tx, request.id);
@@ -65,8 +101,6 @@ export class WithdrawalPreconditions {
     if (refusal === 'WITHDRAWAL_AFTER_DECISION') {
       throw new AccessRequestWithdrawalRefusedError(refusal, { scope: 'REQUEST', state: request.state });
     }
-    if (refusal) throw new AccessRequestWithdrawalRefusedError(refusal);
-
-    return { request, now };
+    throw new AccessRequestWithdrawalRefusedError(refusal);
   }
 }

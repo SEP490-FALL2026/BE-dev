@@ -246,4 +246,39 @@ describe('StepReassignmentService: the request in the queue of the head', () => 
   ])('orderByTicketPosition: $name', ({ items, expected }) => {
     expect(orderByTicketPosition(items).map((item) => item.id)).toEqual(expected);
   });
+
+  describe('dailyPassRequestIds', () => {
+    it('paginates held need slots across two pages, deduplicates ids, and sorts split-ticket items by position', async () => {
+      const pendingNeedTicketSlots = jest
+        .fn()
+        .mockResolvedValueOnce([
+          { id: 'req-a', ticket: { id: 't-1', position: 2 } },
+          { id: 'req-b', ticket: null },
+        ])
+        .mockResolvedValueOnce([{ id: 'req-dup', ticket: { id: 't-2', position: 2 } }])
+        .mockResolvedValueOnce([]);
+      const spendQueueRequestIds = jest.fn().mockResolvedValue([
+        { id: 'req-dup', ticket: { id: 't-2', position: 2 } },
+        { id: 'req-c', ticket: { id: 't-1', position: 1 } },
+      ]);
+
+      const service = new StepReassignmentService(
+        {} as never,
+        { pendingNeedTicketSlots, spendQueueRequestIds } as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+      );
+
+      const ids = await service.dailyPassRequestIds(2);
+
+      expect(pendingNeedTicketSlots).toHaveBeenNthCalledWith(1, null, 2);
+      expect(pendingNeedTicketSlots).toHaveBeenNthCalledWith(2, 'req-b', 2);
+      expect(pendingNeedTicketSlots).toHaveBeenNthCalledWith(3, 'req-dup', 2);
+      expect(ids).toEqual(['req-c', 'req-b', 'req-dup', 'req-a']);
+    });
+  });
 });

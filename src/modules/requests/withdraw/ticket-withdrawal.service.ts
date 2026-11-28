@@ -5,7 +5,6 @@ import {
   AccessRequestNotFoundError,
   AccessRequestWithdrawalRefusedError,
 } from '../access-request/access-request.errors';
-import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { WithdrawalRefusal } from '../access-request/withdrawal.policy';
 import type { TicketWithdrawResultWire } from '../request-ticket/request-ticket.dto';
 import { RequestTicketNotRequesterError } from '../request-ticket/request-ticket.errors';
@@ -39,14 +38,13 @@ function toSkippableReason(reason: WithdrawalRefusal): SkippableReason {
  * Withdraws a whole request ticket on behalf of its requester.
  *
  * Lock order: reads ticket membership and visibility in one read transaction via `readAccess.visibleTicket`, then
- * withdraws each item sequentially in ascending `position` order, one transaction per item via
- * `WithdrawalService.withdraw` (grant task at level 3a -> access request at level 4; no ticket lock).
+ * withdraws each item sequentially in the ascending `position` order returned by `visibleTicket`, one transaction per
+ * item via `WithdrawalService.withdrawTicketItem` (grant task at level 3a -> access request at level 4; no ticket lock).
  */
 @Injectable()
 export class TicketWithdrawalService {
   constructor(
     private readonly readAccess: RequestReadAccessService,
-    private readonly requests: AccessRequestRepo,
     private readonly withdrawals: WithdrawalService,
   ) {}
 
@@ -74,8 +72,12 @@ export class TicketWithdrawalService {
     input: { reason?: string },
   ): Promise<TicketWithdrawResultWire> {
     try {
-      await this.withdrawals.withdraw(actor, requestId, input);
-      return { requestId, outcome: 'WITHDRAWN', reason: null };
+      const outcome = await this.withdrawals.withdrawTicketItem(actor, requestId, input);
+      return {
+        requestId,
+        outcome: 'WITHDRAWN',
+        reason: outcome === 'ALREADY_WITHDRAWN' ? 'ALREADY_WITHDRAWN' : null,
+      };
     } catch (error) {
       if (error instanceof TransientDatabaseError) {
         return { requestId, outcome: 'RETRYABLE', reason: 'TRANSIENT_FAILURE' };
@@ -84,23 +86,9 @@ export class TicketWithdrawalService {
         return { requestId, outcome: 'SKIPPED', reason: 'NOT_IN_TICKET' };
       }
       if (error instanceof AccessRequestWithdrawalRefusedError) {
-        return this.mapRefusal(actor, requestId, error.reason);
+        return { requestId, outcome: 'SKIPPED', reason: toSkippableReason(error.reason) };
       }
       throw error;
     }
-  }
-
-  private async mapRefusal(
-    actor: AuthenticatedPrincipal,
-    requestId: string,
-    reason: WithdrawalRefusal,
-  ): Promise<TicketWithdrawResultWire> {
-    if (reason === 'ALREADY_ENDED') {
-      const latest = await this.requests.findById(requestId);
-      if (latest?.state === 'WITHDRAWN' && latest.withdrawal?.requestedByEmployeeId === actor.employeeId) {
-        return { requestId, outcome: 'WITHDRAWN', reason: 'ALREADY_WITHDRAWN' };
-      }
-    }
-    return { requestId, outcome: 'SKIPPED', reason: toSkippableReason(reason) };
   }
 }

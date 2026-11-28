@@ -42,18 +42,41 @@ export class WithdrawalService {
 
     return this.runner.run(async (tx) => {
       const { request, now } = await this.preconditions.require(tx, actor, requestId, reason);
-      const why = { reason, now };
-      // A renewal approved and waiting for the IT Admin to extend the right (`AWAITING_EXECUTION`) has its task open already: it is
-      // cancelled like the grant of a request being carried out (`BR-MF1-08d`).
-      const taskOpen =
-        request.state === 'EXECUTING' || (request.type === 'RENEWAL' && request.state === 'AWAITING_EXECUTION');
-      if (taskOpen && (await this.writer.cancelGrant(tx, actor, request, why)) === 'WAITING_FOR_IT') {
-        return this.reread(tx, request.id);
-      }
-      await this.writer.finish(tx, actor, request, why);
+      await this.executeWithdrawal(tx, actor, request, { reason, now });
 
       return this.reread(tx, request.id);
     });
+  }
+
+  /** Ticket-item withdrawal: checks idempotency (`ALREADY_WITHDRAWN`) inside the item's locked transaction. */
+  async withdrawTicketItem(
+    actor: AuthenticatedPrincipal,
+    requestId: string,
+    input: { reason?: string },
+  ): Promise<'WITHDRAWN' | 'ALREADY_WITHDRAWN'> {
+    const reason = input.reason?.trim() || null;
+    return this.runner.run(async (tx) => {
+      const check = await this.preconditions.requireForTicketItem(tx, actor, requestId, reason);
+      if (check.status === 'ALREADY_WITHDRAWN') return 'ALREADY_WITHDRAWN';
+      await this.executeWithdrawal(tx, actor, check.request, { reason, now: check.now });
+      return 'WITHDRAWN';
+    });
+  }
+
+  private async executeWithdrawal(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    request: AccessRequestRecord,
+    why: { reason: string | null; now: Date },
+  ): Promise<void> {
+    // A renewal approved and waiting for the IT Admin to extend the right (`AWAITING_EXECUTION`) has its task open already: it is
+    // cancelled like the grant of a request being carried out (`BR-MF1-08d`).
+    const taskOpen =
+      request.state === 'EXECUTING' || (request.type === 'RENEWAL' && request.state === 'AWAITING_EXECUTION');
+    if (taskOpen && (await this.writer.cancelGrant(tx, actor, request, why)) === 'WAITING_FOR_IT') {
+      return;
+    }
+    await this.writer.finish(tx, actor, request, why);
   }
 
   private async reread(tx: DbTx, id: string): Promise<AccessRequestRecord> {
