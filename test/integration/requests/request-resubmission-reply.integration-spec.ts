@@ -257,7 +257,7 @@ describe('reply note on requester resubmission (integration, real PostgreSQL)', 
     });
   });
 
-  it('nit: COMPLETED IT_ASSESSMENT step is not treated as pending human return when proposal blocks on budget', async () => {
+  it('COMPLETED IT_ASSESSMENT step is not treated as pending human return when proposal blocks on budget', async () => {
     const u = await unit(); // 0 budget -> blocks after completed IT assessment
     const oneStepProposal = await h.proposed(u.head);
     await h.saveAssessment(oneStepProposal.id, h.assessmentBody(), h.it1).expect(200);
@@ -274,7 +274,7 @@ describe('reply note on requester resubmission (integration, real PostgreSQL)', 
     expect(await repliesOf(oneStepProposal.id)).toEqual([]);
   });
 
-  it('nit: group request returned at NEED requires replyNote on resubmission (422 -> 200)', async () => {
+  it('group request returned at NEED requires replyNote on resubmission (422 -> 200)', async () => {
     const u = await unit({ total: 100 * M });
     const [e1, e2] = await h.colleagues(u, 2);
     const group = h.dataOf<{ request: AccessRequestWire }>(

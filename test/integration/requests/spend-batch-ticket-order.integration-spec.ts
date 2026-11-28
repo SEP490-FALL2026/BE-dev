@@ -57,7 +57,7 @@ describe('ticket order in spend batches (integration, real PostgreSQL)', () => {
         status: 'PRICED',
         missingReason: null,
         kind: 'RECURRING',
-        budgetYear: 2026,
+        budgetYear: h.year,
         expectedEndDate: null,
         amountMonths: input.termMonths,
         amount: { amountMinor, currency: 'VND' },
@@ -73,7 +73,7 @@ describe('ticket order in spend batches (integration, real PostgreSQL)', () => {
         slaWorkingDays: 3,
       },
       createdByAppUserId: input.requesterAppUserId,
-      now: new Date('2026-06-01T08:00:00.000Z'),
+      now: new Date(`${w.today}T08:00:00.000Z`),
       needStep: {
         state: 'PENDING',
         assigneeEmployeeId: input.headEmployeeId,
@@ -87,7 +87,7 @@ describe('ticket order in spend batches (integration, real PostgreSQL)', () => {
 
   it('§7.7 (a): processes same-ticket items in ticket position order while keeping body order in results, batch items, and audit', async () => {
     const summary = h.dataOf<{ totals: Record<string, { runningUncommitted: { amount: string; currency: string } }> }>(
-      await h.summary(h.finance, { year: 2026 }).expect(200),
+      await h.summary(h.finance, { year: h.year }).expect(200),
     );
     expect(summary.totals[h.reporting].runningUncommitted).toEqual({ amount: '0', currency: h.reporting });
 
@@ -96,7 +96,7 @@ describe('ticket order in spend batches (integration, real PostgreSQL)', () => {
         organizationId: h.seed.organizationId,
         requesterEmployeeId: w.e1.employeeId,
         departmentId: w.pDes.id,
-        submittedAt: new Date('2026-06-01T08:00:00.000Z'),
+        submittedAt: new Date(`${w.today}T08:00:00.000Z`),
       });
       const miro = await requestRepo.insert(
         tx,
@@ -187,7 +187,7 @@ describe('ticket order in spend batches (integration, real PostgreSQL)', () => {
       headToken: headB.account.accessToken,
       financeToken: h.finance.accessToken,
       deciderToken: w.c1.account.accessToken,
-      proposal: { year: 2026, requestedAmount: { amount: '3000000' } },
+      proposal: { year: h.year, requestedAmount: { amount: '3000000' } },
       version: {
         base: { amount: '2000000' },
         reserve: { amount: '1000000' },
@@ -196,7 +196,7 @@ describe('ticket order in spend batches (integration, real PostgreSQL)', () => {
     });
 
     const summary = h.dataOf<{ totals: Record<string, { runningUncommitted: { amount: string; currency: string } }> }>(
-      await h.summary(h.finance, { year: 2026 }).expect(200),
+      await h.summary(h.finance, { year: h.year }).expect(200),
     );
     expect(summary.totals[h.reporting].runningUncommitted).toEqual({ amount: '0', currency: h.reporting });
 
@@ -205,7 +205,7 @@ describe('ticket order in spend batches (integration, real PostgreSQL)', () => {
         organizationId: h.seed.organizationId,
         requesterEmployeeId: reqB.employeeId,
         departmentId: unitB.id,
-        submittedAt: new Date('2026-06-01T08:30:00.000Z'),
+        submittedAt: new Date(`${w.today}T08:30:00.000Z`),
       });
       const miro = await requestRepo.insert(
         tx,
@@ -262,25 +262,25 @@ describe('ticket order in spend batches (integration, real PostgreSQL)', () => {
     // Scope matrix on pendingForItem (Miro #1 2.5M is still AWAITING_RESERVE_CONFIRMATION; exclude Notion #2):
     const checkRepo = h.ctx.app.get(BudgetCheckRepo, { strict: false });
     expect(
-      await checkRepo.pendingForItem(unitB.unitId, 2026, {
+      await checkRepo.pendingForItem(unitB.unitId, h.year, {
         id: notionId,
         ticket: { id: ticketId, position: 2 },
       }),
     ).toBe(0n);
     expect(
-      await checkRepo.pendingForItem(unitB.unitId, 2026, {
+      await checkRepo.pendingForItem(unitB.unitId, h.year, {
         id: notionId,
         ticket: { id: ticketId, position: 1 },
       }),
     ).toBe(2_500_000n);
     expect(
-      await checkRepo.pendingForItem(unitB.unitId, 2026, {
+      await checkRepo.pendingForItem(unitB.unitId, h.year, {
         id: notionId,
         ticket: { id: '00000000-0000-4000-8000-0000000000dd', position: 2 },
       }),
     ).toBe(2_500_000n);
     expect(
-      await checkRepo.pendingForItem(unitB.unitId, 2026, {
+      await checkRepo.pendingForItem(unitB.unitId, h.year, {
         id: notionId,
         ticket: null,
       }),

@@ -5,6 +5,7 @@ import type { NewAccessRequest } from '../../../src/modules/requests/access-requ
 import { RequestTicketRepo } from '../../../src/modules/requests/request-ticket/request-ticket.repo';
 import { ReassignmentHarness } from '../../support/reassignment-harness';
 import { changeRoleTo } from '../../support/builders/account.builder';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { buildTicketWorld, type TicketWorld } from '../../support/request-ticket-harness';
 
 const h = new ReassignmentHarness();
@@ -45,14 +46,14 @@ describe('ticket items keep ticket position order on one-step conversion (integr
     async ({ insertR12First, suffix }) => {
       const summary = h.dataOf<{
         totals: Record<string, { runningUncommitted: { amount: string; currency: string } }>;
-      }>(await h.summary(h.finance, { year: 2026 }).expect(200));
+      }>(await h.summary(h.finance, { year: h.year }).expect(200));
       expect(summary.totals[h.reporting].runningUncommitted).toEqual({ amount: '0', currency: h.reporting });
 
       const e5 = await h.staff(world.pDes, `W4-E5-${suffix}`);
       const runner = h.ctx.app.get(TransactionRunner, { strict: false });
       const ticketRepo = h.ctx.app.get(RequestTicketRepo, { strict: false });
       const requestRepo = h.ctx.app.get(AccessRequestRepo, { strict: false });
-      const now = new Date('2026-06-01T08:00:00.000Z');
+      const now = new Date(`${world.today}T08:00:00.000Z`);
 
       const itemBase = (
         planId: string,
@@ -75,7 +76,7 @@ describe('ticket items keep ticket position order on one-step conversion (integr
           status: 'PRICED',
           missingReason: null,
           kind: 'RECURRING',
-          budgetYear: 2026,
+          budgetYear: h.year,
           expectedEndDate: null,
           amountMonths: termMonths,
           amount: { amountMinor: monthlyPriceMinor * BigInt(termMonths), currency: 'VND' },
@@ -185,7 +186,7 @@ describe('ticket items keep ticket position order on one-step conversion (integr
       const runner = h.ctx.app.get(TransactionRunner, { strict: false });
       const ticketRepo = h.ctx.app.get(RequestTicketRepo, { strict: false });
       const requestRepo = h.ctx.app.get(AccessRequestRepo, { strict: false });
-      const now = new Date('2026-06-01T08:00:00.000Z');
+      const now = new Date(`${world.today}T08:00:00.000Z`);
 
       const make = (
         planId: string,
@@ -208,7 +209,7 @@ describe('ticket items keep ticket position order on one-step conversion (integr
           status: 'PRICED',
           missingReason: null,
           kind: 'RECURRING',
-          budgetYear: 2026,
+          budgetYear: h.year,
           expectedEndDate: null,
           amountMonths: termMonths,
           amount: { amountMinor: monthlyPriceMinor * BigInt(termMonths), currency: 'VND' },
@@ -276,17 +277,7 @@ describe('ticket items keep ticket position order on one-step conversion (integr
         expect(await h.state(r12.id)).toBe('AWAITING_SPEND_SUBMISSION');
         expect(await h.state(r11.id)).toBe('PENDING');
 
-        await h.ctx.sql.query(
-          `DELETE FROM department_head_periods
-            WHERE department_id = $1 AND employee_id = $2 AND valid_to = $3::date`,
-          [world.pDes.id, world.h1.employeeId, h.tomorrow()],
-        );
-        await h.ctx.sql.query(
-          `UPDATE department_head_periods
-              SET valid_from = $2::date
-            WHERE department_id = $1 AND employee_id = $3 AND valid_to IS NULL`,
-          [world.pDes.id, h.today(), e5.employeeId],
-        );
+        pretendBusinessToday(h.ctx.app, h.tomorrow());
         await h.sweep();
 
         expect(await requestMeta(r12.id)).toEqual({
@@ -300,6 +291,7 @@ describe('ticket items keep ticket position order on one-step conversion (integr
           state: 'AWAITING_REQUESTER_REVISION',
         });
       } finally {
+        pretendBusinessToday(h.ctx.app, world.today);
         await h.decideSpend(r12.id, { decision: 'REJECT', reason: 'Cleanup daily sweep test' }, world.c1.account);
         await h.withdrawRequest(r11.id, {}, e5.account);
         await h.makeHead(world.pDes, world.h1);
@@ -312,7 +304,7 @@ describe('ticket items keep ticket position order on one-step conversion (integr
     const runner = h.ctx.app.get(TransactionRunner, { strict: false });
     const ticketRepo = h.ctx.app.get(RequestTicketRepo, { strict: false });
     const requestRepo = h.ctx.app.get(AccessRequestRepo, { strict: false });
-    const now = new Date('2026-06-01T08:00:00.000Z');
+    const now = new Date(`${world.today}T08:00:00.000Z`);
 
     const make = (
       planId: string,
@@ -335,7 +327,7 @@ describe('ticket items keep ticket position order on one-step conversion (integr
         status: 'PRICED',
         missingReason: null,
         kind: 'RECURRING',
-        budgetYear: 2026,
+        budgetYear: h.year,
         expectedEndDate: null,
         amountMonths: termMonths,
         amount: { amountMinor: monthlyPriceMinor * BigInt(termMonths), currency: 'VND' },

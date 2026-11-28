@@ -67,7 +67,7 @@ describe('GET /request-tickets/:id and GET /access-requests/:id ticketRef/latest
       status: 'PRICED',
       missingReason: null,
       kind: 'RECURRING',
-      budgetYear: 2026,
+      budgetYear: world.year,
       expectedEndDate: null,
       amountMonths: 3,
       amount: { amountMinor: monthlyPriceMinor * 3n, currency: 'VND' },
@@ -83,7 +83,7 @@ describe('GET /request-tickets/:id and GET /access-requests/:id ticketRef/latest
       slaWorkingDays: 3,
     },
     createdByAppUserId: world.e1.account.appUserId,
-    now: new Date('2026-06-01T08:00:00.000Z'),
+    now: new Date(`${world.today}T08:00:00.000Z`),
     needStep: {
       state: 'PENDING',
       assigneeEmployeeId: world.h1.employeeId,
@@ -96,7 +96,7 @@ describe('GET /request-tickets/:id and GET /access-requests/:id ticketRef/latest
 
   it('returns visible ticket items, ticket-wide IN_PROGRESS/DONE status, latestReply, and ticketRef on accessRequestGet', async () => {
     const outsider = await h.staff(world.other, 'OUT-1');
-    const submittedAt = new Date('2026-06-01T08:00:00.000Z');
+    const submittedAt = new Date(`${world.today}T08:00:00.000Z`);
 
     const standalone = await runner.run((tx) =>
       requestRepo.insert(tx, baseNewRequest(world.plans.figmaFull, 'PENDING', 600_000n)),
@@ -268,7 +268,7 @@ describe('GET /request-tickets/:id and GET /access-requests/:id ticketRef/latest
   }, 180000);
 
   it('GET /request-tickets/:id runs a constant number of SQL statements regardless of item and reply count', async () => {
-    const submittedAt = new Date('2026-06-01T08:00:00.000Z');
+    const submittedAt = new Date(`${world.today}T08:00:00.000Z`);
     const oneItemId = await runner.run(async (tx) => {
       const ticket = await ticketRepo.insert(tx, {
         organizationId: h.seed.organizationId,

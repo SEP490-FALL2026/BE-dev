@@ -11,7 +11,7 @@ import { buildTicketWorld, type TicketWorld } from '../../support/request-ticket
 import { SpendHarness } from '../../support/spend-harness';
 
 const h = new SpendHarness();
-const SUBMITTED_AT = new Date('2026-06-01T08:00:00.000Z');
+const submittedAtOf = () => new Date(`${h.year}-06-01T08:00:00.000Z`);
 
 // W4-08
 describe('withdraw a whole request ticket (integration, real PostgreSQL)', () => {
@@ -30,7 +30,7 @@ describe('withdraw a whole request ticket (integration, real PostgreSQL)', () =>
     requestRepo = h.ctx.app.get(AccessRequestRepo);
 
     const summary = h.dataOf<{ totals: Record<string, { runningUncommitted: { amount: string; currency: string } }> }>(
-      await request(h.server()).get('/api/v1/budgets/summary').query({ year: 2026 }).set(h.as(h.finance)).expect(200),
+      await request(h.server()).get('/api/v1/budgets/summary').query({ year: h.year }).set(h.as(h.finance)).expect(200),
     );
     expect(summary.totals[h.reporting].runningUncommitted).toEqual({ amount: '0', currency: h.reporting });
   }, 240000);
@@ -61,7 +61,7 @@ describe('withdraw a whole request ticket (integration, real PostgreSQL)', () =>
       status: 'PRICED',
       missingReason: null,
       kind: 'RECURRING',
-      budgetYear: 2026,
+      budgetYear: h.year,
       expectedEndDate: null,
       amountMonths: 6,
       amount: { amountMinor: 3_000_000n, currency: 'VND' },
@@ -77,7 +77,7 @@ describe('withdraw a whole request ticket (integration, real PostgreSQL)', () =>
       slaWorkingDays: 3,
     },
     createdByAppUserId: requester.account.appUserId,
-    now: SUBMITTED_AT,
+    now: submittedAtOf(),
     needStep: {
       state: 'PENDING',
       assigneeEmployeeId: world.h1.employeeId,
@@ -93,7 +93,7 @@ describe('withdraw a whole request ticket (integration, real PostgreSQL)', () =>
     requester: Person,
     department: { id: string; unitId: string },
     specs: { planId: string; position: number; over?: Partial<NewAccessRequest> }[],
-    submittedAt: Date = SUBMITTED_AT,
+    submittedAt: Date = submittedAtOf(),
   ) =>
     runner.run(async (tx) => {
       const ticket = await ticketRepo.insert(tx, {

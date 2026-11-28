@@ -103,7 +103,6 @@ function queueSpendStatus(check: QueuedCheck | null, requestId: string, latestSp
   return queuedStatusFor(check, latestSpendReturns.get(requestId) ?? null);
 }
 
-/** Kept outside `page` so existing complexity metrics on `page` remain unchanged. */
 function queueTicketAndReplyFields(
   requestId: string,
   ticketRefs: ReadonlyMap<string, TicketRef>,

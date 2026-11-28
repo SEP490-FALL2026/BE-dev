@@ -61,7 +61,7 @@ describe('head resubmission reply notes in spend batches and queue/batch item fi
       headToken: head.account.accessToken,
       financeToken: h.finance.accessToken,
       deciderToken: w.c1.account.accessToken,
-      proposal: { year: 2026, requestedAmount: { amount: baseMinor.toString() } },
+      proposal: { year: h.year, requestedAmount: { amount: baseMinor.toString() } },
       version: {
         base: { amount: baseMinor.toString() },
         reserve: { amount: '0' },
@@ -97,7 +97,7 @@ describe('head resubmission reply notes in spend batches and queue/batch item fi
       status: 'PRICED',
       missingReason: null,
       kind: 'RECURRING',
-      budgetYear: 2026,
+      budgetYear: h.year,
       expectedEndDate: null,
       amountMonths: input.termMonths,
       amount: { amountMinor: input.monthlyPriceMinor * BigInt(input.termMonths), currency: 'VND' },
@@ -113,7 +113,7 @@ describe('head resubmission reply notes in spend batches and queue/batch item fi
       slaWorkingDays: 3,
     },
     createdByAppUserId: input.requesterAppUserId,
-    now: new Date('2026-06-01T08:00:00.000Z'),
+    now: new Date(`${w.today}T08:00:00.000Z`),
     needStep: {
       state: 'PENDING',
       assigneeEmployeeId: input.headEmployeeId,
@@ -158,7 +158,7 @@ describe('head resubmission reply notes in spend batches and queue/batch item fi
         organizationId: h.seed.organizationId,
         requesterEmployeeId: member.employeeId,
         departmentId: unit.id,
-        submittedAt: new Date('2026-06-01T08:00:00.000Z'),
+        submittedAt: new Date(`${w.today}T08:00:00.000Z`),
       });
       const first = await requestRepo.insert(
         tx,
@@ -297,7 +297,7 @@ describe('head resubmission reply notes in spend batches and queue/batch item fi
     await submitWithNotes([rRecheck], head.account).expect(201);
 
     // Hold 1.2M leaving 0.8M (< 1.5M) -> approving rRecheck triggers RECHECKED_RETURNED_TO_HEAD.
-    await h.commit({ department: unit, head, member }, versionId, 2026, 1_200_000, 'HELD');
+    await h.commit({ department: unit, head, member }, versionId, h.year, 1_200_000, 'HELD');
     const bounced = await h.decideSpend(rRecheck, { decision: 'APPROVE' }, w.c1.account).expect(409);
     expect(h.codeOf(bounced)).toBe('SPEND.RECHECKED_RETURNED_TO_HEAD');
 

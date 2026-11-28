@@ -8,9 +8,6 @@ import type { Department, Person, RequestHarness } from './request-harness';
 import { handOthersToSecondItAdmin } from './second-it-admin';
 import { NO } from './subscription-http-harness';
 
-const TODAY = '2026-06-01';
-const YEAR = 2026;
-
 interface TicketBudget {
   baseMinor: bigint;
   reserveMinor: bigint;
@@ -35,7 +32,8 @@ export interface TicketWorld {
     k1Annual: string;
     k5Internal: string;
   };
-  today: typeof TODAY;
+  today: string;
+  year: number;
 }
 
 /** Creates a ticket fixture through the real catalog, organization and budget services on a started harness. */
@@ -43,8 +41,10 @@ export async function buildTicketWorld(
   h: RequestHarness,
   opts: { withoutHead?: boolean; withoutCostCenter?: boolean; budget?: TicketBudget } = {},
 ): Promise<TicketWorld> {
-  pretendBusinessToday(h.ctx.app, TODAY);
-  jest.spyOn(h, 'today').mockReturnValue(TODAY);
+  const year = Number(h.today().slice(0, 4));
+  const today = `${year}-06-01`;
+  pretendBusinessToday(h.ctx.app, today);
+  jest.spyOn(h, 'today').mockReturnValue(today);
 
   const department = await createDepartment(h.ctx, h.admin, {
     code: 'P-DES',
@@ -70,23 +70,29 @@ export async function buildTicketWorld(
   const it2 = await handOthersToSecondItAdmin(h);
 
   if (ccDes && !opts.withoutHead) {
-    await fundDesign(h, h1, c1, opts.budget ?? { baseMinor: 5_000_000n, reserveMinor: 0n });
+    await fundDesign(h, h1, c1, year, opts.budget ?? { baseMinor: 5_000_000n, reserveMinor: 0n });
   }
 
-  return { pDes, other, e1, h1, c1, it1: h.it1, it2, ccDes, plans: await ticketPlans(h), today: TODAY };
+  return { pDes, other, e1, h1, c1, it1: h.it1, it2, ccDes, plans: await ticketPlans(h, year, today), today, year };
 }
 
-async function fundDesign(h: RequestHarness, head: Person, approver: Person, budget: TicketBudget): Promise<void> {
+async function fundDesign(
+  h: RequestHarness,
+  head: Person,
+  approver: Person,
+  year: number,
+  budget: TicketBudget,
+): Promise<void> {
   const finance = h.as(h.finance);
-  const cycle = await request(h.server()).get(`/api/v1/budget-cycles/${YEAR}`).set(finance);
+  const cycle = await request(h.server()).get(`/api/v1/budget-cycles/${year}`).set(finance);
   if (cycle.status === 404) {
     await request(h.server())
       .post('/api/v1/budget-cycles')
       .set(finance)
       .send({
-        year: YEAR,
-        submissionDeadline: `${YEAR}-12-15`,
-        decisionDeadline: `${YEAR}-12-31`,
+        year,
+        submissionDeadline: `${year}-12-15`,
+        decisionDeadline: `${year}-12-31`,
         annualCeiling: { amount: '100000000000' },
         sharedPoolReserve: { amount: '0' },
       })
@@ -95,13 +101,13 @@ async function fundDesign(h: RequestHarness, head: Person, approver: Person, bud
     throw new Error(`Cannot read fixture budget cycle (${cycle.status})`);
   }
   if (cycle.status === 404 || h.dataOf<{ status: string }>(cycle).status === 'DRAFT') {
-    await request(h.server()).post(`/api/v1/budget-cycles/${YEAR}/opening`).set(finance).expect(201);
+    await request(h.server()).post(`/api/v1/budget-cycles/${year}/opening`).set(finance).expect(201);
   }
   await approvedBudget(h.ctx, {
     headToken: head.account.accessToken,
     financeToken: h.finance.accessToken,
     deciderToken: approver.account.accessToken,
-    proposal: { year: YEAR, requestedAmount: { amount: (budget.baseMinor + budget.reserveMinor).toString() } },
+    proposal: { year, requestedAmount: { amount: (budget.baseMinor + budget.reserveMinor).toString() } },
     version: {
       base: { amount: budget.baseMinor.toString() },
       reserve: { amount: budget.reserveMinor.toString() },
@@ -110,7 +116,7 @@ async function fundDesign(h: RequestHarness, head: Person, approver: Person, bud
   });
 }
 
-async function ticketPlans(h: RequestHarness): Promise<TicketWorld['plans']> {
+async function ticketPlans(h: RequestHarness, year: number, today: string): Promise<TicketWorld['plans']> {
   const token = h.it1.accessToken;
   const application = (name: string, kind: 'SAAS' | 'LICENSED' | 'INTERNAL' = 'SAAS') =>
     declareApplication(h.ctx, token, {
@@ -154,8 +160,8 @@ async function ticketPlans(h: RequestHarness): Promise<TicketWorld['plans']> {
       billingCycle: 'MONTHLY',
       purchasedQuantity: 20,
       unitPrice: { amount, currency: 'VND' },
-      startDate: '2026-01-01',
-      endDate: '2026-12-31',
+      startDate: `${year}-01-01`,
+      endDate: `${year}-12-31`,
     });
 
     return { planId, workspace };
@@ -183,7 +189,7 @@ async function ticketPlans(h: RequestHarness): Promise<TicketWorld['plans']> {
         purpose: 'STOCK',
         licenseCount: 1,
         unitPrice: { amount: '1500000', currency: 'VND' },
-        purchasedOn: TODAY,
+        purchasedOn: today,
       })
       .expect(201),
   );

@@ -8,6 +8,7 @@ import { QueryCounter, dataStatements } from '../../support/query-count';
 import { type Department, type Person, RequestHarness } from '../../support/request-harness';
 
 const h = new RequestHarness();
+const year = Number(h.today().slice(0, 4));
 
 describe('RequestTicketRepo and AccessRequestRepo ticket integration (PostgreSQL)', () => {
   let relay: PgRelay;
@@ -67,7 +68,7 @@ describe('RequestTicketRepo and AccessRequestRepo ticket integration (PostgreSQL
       status: 'PRICED',
       missingReason: null,
       kind: 'RECURRING',
-      budgetYear: 2026,
+      budgetYear: year,
       expectedEndDate: null,
       amountMonths: 6,
       amount: { amountMinor: 3_000_000n, currency: 'VND' },
@@ -83,7 +84,7 @@ describe('RequestTicketRepo and AccessRequestRepo ticket integration (PostgreSQL
       slaWorkingDays: 3,
     },
     createdByAppUserId: randomUUID(),
-    now: new Date('2026-06-01T08:00:00.000Z'),
+    now: new Date(`${year}-06-01T08:00:00.000Z`),
     needStep: {
       state: 'PENDING',
       assigneeEmployeeId: head.employeeId,
@@ -99,7 +100,7 @@ describe('RequestTicketRepo and AccessRequestRepo ticket integration (PostgreSQL
     const standaloneRecord = await requestRepo.findById(standalone.id);
     expect(standaloneRecord?.ticket).toBeNull();
 
-    const submittedAt = new Date('2026-06-01T08:00:00.000Z');
+    const submittedAt = new Date(`${year}-06-01T08:00:00.000Z`);
     const singleTicket = await runner.run(async (tx) => {
       const ticket = await ticketRepo.insert(tx, {
         organizationId: h.seed.organizationId,
@@ -127,9 +128,17 @@ describe('RequestTicketRepo and AccessRequestRepo ticket integration (PostgreSQL
     await h.ctx.sql.query(
       `INSERT INTO access_request_replies (id, organization_id, request_id, kind, note, author_employee_id, created_at)
        VALUES
-         ($1, $2, $3, 'REQUESTER_RESUBMISSION', 'Older reply', $4, '2026-06-02T08:00:00.000Z'),
-         ($5, $2, $3, 'REQUESTER_RESUBMISSION', 'Latest reply', $4, '2026-06-02T09:00:00.000Z')`,
-      [randomUUID(), h.seed.organizationId, createdTicket.r2, requester.employeeId, randomUUID()],
+         ($1, $2, $3, 'REQUESTER_RESUBMISSION', 'Older reply', $4, $6),
+         ($5, $2, $3, 'REQUESTER_RESUBMISSION', 'Latest reply', $4, $7)`,
+      [
+        randomUUID(),
+        h.seed.organizationId,
+        createdTicket.r2,
+        requester.employeeId,
+        randomUUID(),
+        new Date(`${year}-06-02T08:00:00.000Z`),
+        new Date(`${year}-06-02T09:00:00.000Z`),
+      ],
     );
 
     const view1Counted = await counter.run(() => runner.run((tx) => ticketRepo.view(tx, singleTicket)));
