@@ -1,3 +1,4 @@
+import { isOpenStepState } from './access-request.policy';
 import type { AccessRequestState, NeedStepState, SpendStage } from './access-request.types';
 
 /**
@@ -53,7 +54,7 @@ export function undecidedForRequester(
   facts: Pick<WithdrawalFacts, 'state' | 'needStep' | 'hasSpendStep' | 'hasAssessmentStep'>,
 ): boolean {
   if (facts.state === 'AWAITING_REQUESTER_REVISION') return true;
-  if (facts.needStep === 'PENDING' || facts.needStep === 'WAITING') {
+  if (isOpenStepState(facts.needStep)) {
     return facts.state === 'PENDING' || facts.state === 'WAITING_CONTROLLED';
   }
   return facts.needStep === 'NOT_REQUIRED' && undecidedWithoutNeedStep(facts);
