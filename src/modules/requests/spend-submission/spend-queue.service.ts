@@ -41,7 +41,7 @@ export class SpendQueueService {
     const { rows, total } = await this.found.queuePage(departmentId, (query.page - 1) * query.pageSize, query.pageSize);
     const ids = rows.map((row) => row.id);
     const planIds = [...new Set(rows.map((row) => row.planId).filter((id): id is string => id !== null))];
-    const [checks, plans, people, units, ages, expected, ticketRefs, replyAndReturnFacts] = await Promise.all([
+    const [checks, plans, people, units, ages, expected, replyAndReturnFacts] = await Promise.all([
       this.checks.latestOf(ids),
       planIds.length === 0 ? Promise.resolve([]) : this.catalog.getPlanSummaries(planIds),
       this.wireView.people(
@@ -53,7 +53,6 @@ export class SpendQueueService {
       this.wireView.units(rows.map((row) => row.amountCurrency)),
       this.age.ageOf(rows.map((row) => ({ requestId: row.id, queuedAt: row.spendQueuedAt }))),
       this.outcomes.expectedFor(rows.filter((row) => row.pricingStatus === 'PRICED').map((row) => row.id)),
-      this.replyFacts.refsOf(ids),
       this.replyFacts.queueReplyAndReturnFacts(ids),
     ]);
     const items = rows.map((row): QueueItemWire => {
@@ -92,7 +91,7 @@ export class SpendQueueService {
         waitedWorkingDays: ages.get(row.id)?.waitedWorkingDays ?? 0,
         overdue: ages.get(row.id)?.overdue ?? false,
         reminders: ages.get(row.id)?.reminders ?? 0,
-        ...queueTicketAndReplyFields(row.id, ticketRefs, replyAndReturnFacts.awaitingReplies),
+        ...queueTicketAndReplyFields(row.id, replyAndReturnFacts.ticketRefs, replyAndReturnFacts.awaitingReplies),
       };
     });
 

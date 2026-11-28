@@ -244,11 +244,6 @@ export class StepReassignmentRepo {
     return rows.map((row) => row.assignee_employee_id);
   }
 
-  /** The next requests, by id after `after`, whose need step is held: the pass of the day over every held need step. */
-  async pendingNeedRequestIds(after: string | null, limit: number): Promise<string[]> {
-    return (await this.pendingNeedTicketSlots(after, limit)).map((row) => row.id);
-  }
-
   /** Held-need requests after `after` with ticket membership for ticket-order sorting across the daily pass. */
   async pendingNeedTicketSlots(
     after: string | null,

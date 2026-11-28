@@ -89,11 +89,6 @@ export class StepReassignmentService {
     return this.repo.requestIdsHeldBy(left);
   }
 
-  /** The next requests, by id after `after`, whose need step is held: the pass of the day over every held need step. */
-  heldNeedRequestIds(after: string | null, limit: number): Promise<string[]> {
-    return this.repo.pendingNeedRequestIds(after, limit);
-  }
-
   /** Individual requests awaiting spend submission that still hold VIA_HEAD routing, checked once per daily pass. */
   async spendQueueRequestIds(): Promise<string[]> {
     return orderByTicketPosition(await this.repo.spendQueueRequestIds()).map((row) => row.id);

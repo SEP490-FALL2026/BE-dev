@@ -27,7 +27,7 @@ const actor: AuthenticatedPrincipal = {
 };
 
 describe('SpendQueueService.page (§7.4 ticketRef & §7.10 replyNoteRequired)', () => {
-  it('loads ticketRef via refsOf and replyNoteRequired via spendReturnsAwaitingReply in one batch each', async () => {
+  it('loads ticketRef and replyNoteRequired via queueReplyAndReturnFacts in one batch each', async () => {
     const rows = [
       {
         id: REQ_1,

@@ -14,10 +14,6 @@ export class SpendReplyFactsService {
     private readonly replies: RequestReplyRepo,
   ) {}
 
-  refsOf(requestIds: readonly string[], tx?: DbTx): Promise<Map<string, TicketRef>> {
-    return tx ? this.tickets.refsOf(requestIds, tx) : this.tickets.refsOf(requestIds);
-  }
-
   async pendingSpendReturnsOf(requestIds: readonly string[], tx?: DbTx): Promise<Map<string, HumanReturn>> {
     const factsByRequest = tx
       ? await this.replies.returnFactsOf(requestIds, tx)
@@ -33,10 +29,14 @@ export class SpendReplyFactsService {
   async queueReplyAndReturnFacts(
     requestIds: readonly string[],
     tx?: DbTx,
-  ): Promise<{ awaitingReplies: Set<string>; latestSpendReturns: Map<string, Date> }> {
-    const factsByRequest = tx
-      ? await this.replies.returnFactsOf(requestIds, tx)
-      : await this.replies.returnFactsOf(requestIds);
+  ): Promise<{
+    awaitingReplies: Set<string>;
+    latestSpendReturns: Map<string, Date>;
+    ticketRefs: Map<string, TicketRef>;
+  }> {
+    const [factsByRequest, ticketRefs] = tx
+      ? [await this.replies.returnFactsOf(requestIds, tx), await this.tickets.refsOf(requestIds, tx)]
+      : await Promise.all([this.replies.returnFactsOf(requestIds), this.tickets.refsOf(requestIds)]);
     const awaitingReplies = new Set<string>();
     const latestSpendReturns = new Map<string, Date>();
     for (const [requestId, facts] of factsByRequest) {
@@ -44,10 +44,6 @@ export class SpendReplyFactsService {
       const returnedAt = latestSpendReturnAt(facts);
       if (returnedAt) latestSpendReturns.set(requestId, returnedAt);
     }
-    return { awaitingReplies, latestSpendReturns };
-  }
-
-  async spendReturnsAwaitingReply(requestIds: readonly string[], tx?: DbTx): Promise<Set<string>> {
-    return (await this.queueReplyAndReturnFacts(requestIds, tx)).awaitingReplies;
+    return { awaitingReplies, latestSpendReturns, ticketRefs };
   }
 }

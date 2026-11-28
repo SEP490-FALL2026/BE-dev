@@ -125,21 +125,6 @@ export class RequestTicketRepo {
     };
   }
 
-  async itemsOf(tx: DbTx, ticketId: string): Promise<{ requestId: string; position: number }[]> {
-    const rows = await tx.accessRequest.findMany({
-      where: { ticketId },
-      select: { id: true, ticketPosition: true },
-      orderBy: { ticketPosition: 'asc' },
-    });
-
-    return rows.map((row) => {
-      if (row.ticketPosition === null) {
-        throw new Error(`Ticket item ${row.id} is missing ticketPosition.`);
-      }
-      return { requestId: row.id, position: row.ticketPosition };
-    });
-  }
-
   /** Reads a ticket with raw IDs and each item's latest reply without cross-module joins or N+1 fan-out. */
   async view(tx: DbTx, ticketId: string): Promise<RequestTicketRawView | null> {
     const row = await tx.requestTicket.findUnique({

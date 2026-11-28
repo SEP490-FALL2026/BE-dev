@@ -224,7 +224,7 @@ describe('reply note on requester resubmission (integration, real PostgreSQL)', 
     }
   }, 120000);
 
-  it('RequestReplyRepo.latestOfMany & spendReturnsAwaitingReply batch queries return exact map and awaiting set', async () => {
+  it('RequestReplyRepo.latestOfMany & returnFactsOf/pendingSpendReturn batch queries return exact map and awaiting set', async () => {
     const u = await unit({ total: 100 * M });
     const reqReturned = await h.sent(u.member, paid, { termMonths: 1 });
     const reqReplied = await h.sent(u.member, paid, { termMonths: 1 });

@@ -173,8 +173,8 @@ describe('RequestTicketRepo and AccessRequestRepo ticket integration (PostgreSQL
     const itemRecord = await requestRepo.findById(createdTicket.r2);
     expect(itemRecord?.ticket).toEqual({ id: createdTicket.ticketId, position: 2, itemCount: 3 });
 
-    const orderedIds = await runner.run((tx) => ticketRepo.itemsOf(tx, createdTicket.ticketId));
-    expect(orderedIds).toEqual([
+    const summary = await runner.run((tx) => ticketRepo.summaryWithItems(tx, createdTicket.ticketId));
+    expect(summary?.items).toEqual([
       { requestId: createdTicket.r1, position: 1 },
       { requestId: createdTicket.r2, position: 2 },
       { requestId: createdTicket.r3, position: 3 },
