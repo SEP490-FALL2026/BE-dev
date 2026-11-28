@@ -188,6 +188,14 @@ describe('revocation completion evidence files', () => {
         });
       expect(h.after()).toMatchObject({ evidenceDocumentIds: ['a', 'b'] });
       expect(h.attach.mock.calls[0][3]).toEqual(['b', 'a']);
+      expect(h.attach).toHaveBeenCalledWith(
+        expect.anything(),
+        ACTOR,
+        'task',
+        ['b', 'a'],
+        route === 'complete' ? 'PROVISIONING_EVIDENCE' : 'ACCESS_CUT_EVIDENCE',
+        new Date('2026-11-28T00:00:00Z'),
+      );
       expect(h.attach.mock.invocationCallOrder[0]).toBeLessThan(h.ending.lock.mock.invocationCallOrder[0]);
       if (route === 'complete')
         expect(h.attach.mock.invocationCallOrder[0]).toBeLessThan(h.aftermath.lockLine.mock.invocationCallOrder[0]);

@@ -71,6 +71,7 @@ export class ProvisioningGrantCompletion {
       context.task.id,
       input.evidenceDocumentIds,
       'PROVISIONING_EVIDENCE',
+      context.now,
     );
     const { task, now, organizationId } = context;
     if (task.kind === 'EXTEND' && task.requestId !== null) {

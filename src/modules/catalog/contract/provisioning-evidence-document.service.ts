@@ -28,10 +28,11 @@ export class ProvisioningEvidenceDocumentService {
       documentIds: readonly string[];
       provisioningTaskId: string;
       purpose: ProvisioningEvidencePurpose;
+      now?: Date;
     },
   ): Promise<void> {
     const organization = await requireDocumentOrganization(this.organizationReads, tx);
-    const now = new Date();
+    const now = input.now ?? new Date();
     await attachDocumentsInOrder(tx, actor, this.documents, this.audit, {
       organizationId: organization.id,
       documentIds: input.documentIds.map((id) => id.toLowerCase()).sort(),

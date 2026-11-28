@@ -29,11 +29,17 @@ export class ProvisioningEvidenceFilesService {
     taskId: string,
     ids: readonly string[] | undefined,
     purpose: ProvisioningEvidencePurpose,
+    now: Date = new Date(),
   ): Promise<string[]> {
     const documentIds = assertEvidenceFileList(ids);
     if (documentIds.length === 0) return [];
     try {
-      await this.catalog.attachProvisioningEvidence(tx, actor, { documentIds, provisioningTaskId: taskId, purpose });
+      await this.catalog.attachProvisioningEvidence(tx, actor, {
+        documentIds,
+        provisioningTaskId: taskId,
+        purpose,
+        now,
+      });
     } catch (error) {
       if (error instanceof DocumentAttachRefusedError) throw new ProvisioningEvidenceFileInvalidError(error.problem);
       throw error;
@@ -42,8 +48,8 @@ export class ProvisioningEvidenceFilesService {
   }
 
   async list(actor: AuthenticatedPrincipal, taskId: string): Promise<EvidenceFileView[]> {
-    await this.requireReadable(actor, taskId);
-    const files = await this.catalog.listProvisioningEvidence(taskId);
+    const id = await this.requireReadable(actor, taskId);
+    const files = await this.catalog.listProvisioningEvidence(id);
     return files.map<EvidenceFileView>(({ purpose, ...file }) => ({
       ...file,
       stage: purpose === 'PROVISIONING_EVIDENCE' ? 'COMPLETION' : 'ACCESS_CUT',
@@ -51,33 +57,34 @@ export class ProvisioningEvidenceFilesService {
   }
 
   async link(actor: AuthenticatedPrincipal, taskId: string, fileId: string): Promise<{ url: string; expiresAt: Date }> {
-    await this.requireReadable(actor, taskId);
+    const id = await this.requireReadable(actor, taskId);
     const link = await this.catalog.issueProvisioningEvidenceLink(actor, {
-      provisioningTaskId: taskId,
+      provisioningTaskId: id,
       documentId: fileId,
     });
     if (!link) throw new ProvisioningEvidenceFileNotFoundError();
     return link;
   }
 
-  private async requireReadable(actor: AuthenticatedPrincipal, taskId: string): Promise<void> {
+  private async requireReadable(actor: AuthenticatedPrincipal, taskId: string): Promise<string> {
     const superAdmin = actor.roles.includes('SUPER_ADMIN');
     if (!superAdmin) assertItAdmin(actor);
     const organization = await this.organizationReads.getOrganization();
     if (!organization) throw new ProvisioningTaskNotFoundError();
     const task = await this.tasks.findInOrganization(taskId, organization.id);
     if (!task) throw new ProvisioningTaskNotFoundError();
-    if (superAdmin) return;
+    if (superAdmin) return task.id;
     try {
       await this.frame.requireActingItAdmin(undefined, actor, {
         beneficiaryEmployeeId: task.assignment.employeeId,
-        taskId,
+        taskId: task.id,
       });
     } catch (error) {
       if (error instanceof ProvisioningNotInChargeError || error instanceof EmployeeNotStartedError)
         throw new ProvisioningTaskNotFoundError();
       throw error;
     }
+    return task.id;
   }
 }
 

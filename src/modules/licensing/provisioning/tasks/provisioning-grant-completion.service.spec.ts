@@ -39,6 +39,19 @@ function setup(kind = 'GRANT') {
 }
 
 describe('grant completion evidence order', () => {
+  it('passes the frame time through to attachment for both grant and extension', async () => {
+    const frameNow = new Date('2026-11-28T12:34:56Z');
+    for (const kind of ['GRANT', 'EXTEND']) {
+      const h = setup(kind);
+      await h.service.write(
+        tx,
+        actor,
+        { task: h.task, now: frameNow, organizationId: 'org' },
+        { evidence: 'done', evidenceDocumentIds: ['a'] },
+      );
+      expect(h.attach).toHaveBeenCalledWith(tx, actor, 'task', ['a'], 'PROVISIONING_EVIDENCE', frameNow);
+    }
+  });
   it.each(['GRANT', 'EXTEND'])('attaches once before any completion write of %s', async (kind) => {
     const h = setup(kind);
     await expect(
@@ -50,7 +63,7 @@ describe('grant completion evidence order', () => {
       ),
     ).resolves.toEqual(['a', 'b']);
     expect(h.attach).toHaveBeenCalledTimes(1);
-    expect(h.attach).toHaveBeenCalledWith(tx, actor, 'task', ['b', 'a'], 'PROVISIONING_EVIDENCE');
+    expect(h.attach).toHaveBeenCalledWith(tx, actor, 'task', ['b', 'a'], 'PROVISIONING_EVIDENCE', expect.any(Date));
     expect(h.attach.mock.invocationCallOrder[0]).toBeLessThan(h.markCompleted.mock.invocationCallOrder[0]);
     if (kind === 'GRANT')
       expect(h.attach.mock.invocationCallOrder[0]).toBeLessThan(h.provisioningTypeOf.mock.invocationCallOrder[0]);

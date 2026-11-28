@@ -57,6 +57,18 @@ function setup() {
 }
 
 describe('provisioning evidence documents in catalog', () => {
+  it('uses the supplied frame timestamp for every attached document', async () => {
+    const { service, repo } = setup();
+    const frameNow = new Date('2026-11-28T12:34:56Z');
+    await service.attach(tx, actor, {
+      documentIds: ['b', 'a'],
+      provisioningTaskId: 'task',
+      purpose: 'PROVISIONING_EVIDENCE',
+      now: frameNow,
+    });
+    expect(repo.markAttachedToProvisioningTask).toHaveBeenNthCalledWith(1, tx, 'a', 'task', frameNow);
+    expect(repo.markAttachedToProvisioningTask).toHaveBeenNthCalledWith(2, tx, 'b', 'task', frameNow);
+  });
   it('takes document locks in canonical UUID order for mixed-case facade callers', async () => {
     const { service, repo } = setup();
     const first = 'a0000000-0000-4000-8000-000000000001';

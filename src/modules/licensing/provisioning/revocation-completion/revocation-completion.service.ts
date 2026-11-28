@@ -66,6 +66,7 @@ export class RevocationCompletionService {
           locked.id,
           input.evidenceDocumentIds,
           'PROVISIONING_EVIDENCE',
+          now,
         );
         const facts = toRevocationFacts(locked);
         const today = await this.organizationReads.businessToday(now, tx);
@@ -136,7 +137,14 @@ export class RevocationCompletionService {
         }
       },
       write: async ({ tx, task: locked, organizationId, now }) => {
-        const fileIds = await this.files.attach(tx, actor, locked.id, input.evidenceDocumentIds, 'ACCESS_CUT_EVIDENCE');
+        const fileIds = await this.files.attach(
+          tx,
+          actor,
+          locked.id,
+          input.evidenceDocumentIds,
+          'ACCESS_CUT_EVIDENCE',
+          now,
+        );
         const assignment = await this.ending.lock(tx, locked.assignmentId);
         if (assignment.validUntil === null) throw new AssignmentNotOpenError();
         const today = await this.organizationReads.businessToday(now, tx);

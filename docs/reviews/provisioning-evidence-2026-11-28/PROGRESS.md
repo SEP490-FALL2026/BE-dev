@@ -11,8 +11,8 @@
 | R1 | Helper chung attach/link/organization, giữ hành vi | xong local | 6d803534 | Q exit 0; gates 346/0; contract unit 141/0 | chờ |
 | R2 | Đồng thời một IT, hai task, cùng file | xong local | ec50bd82 | Q exit 0; gates 346/0; evidence unit 23/0 | chờ |
 | R3 | Đặt repo/audit test đúng file | xong local | 04f124d8 | Q exit 0; gates 346/0; provisioning+expiry 440/0 | chờ |
-| R4 | D-n cho hai refactor và nợ CatalogApi spec | xong local | commit R4 | Q exit 0; gates 346/0; unit bảo toàn 20/0 | chờ |
-| N1 | Task id chuẩn hóa và now của frame | chờ | — | chưa chạy | chờ |
+| R4 | D-n cho hai refactor và nợ CatalogApi spec | xong local | f438d82a | Q exit 0; gates 346/0; unit bảo toàn 20/0 | chờ |
+| N1 | Task id chuẩn hóa và now của frame | xong local | commit N1 | Q exit 0; gates 346/0; unit 565/0 | chờ |
 | N2 | Hằng purposes và các trần | chờ | — | chưa chạy | chờ |
 | N3 | Repo ném lỗi khi bất biến sai | chờ | — | chưa chạy | chờ |
 | N4 | Xóa target chết PROVISIONING_TASK | chờ | — | chưa chạy | chờ |
@@ -41,6 +41,9 @@
 - **D-6 — refactor kỹ thuật ngoài PLAN: RevocationCompletedFactsReader**, commit `6a3f48bd`. Completion đã có 8 dependency, nên chuyển nguyên `planOf`/`completedOf` và query/guard vào `RevocationAftermath` cùng nhóm, bỏ lớp reader và provider không còn caller. Aftermath 7 dependency, completion 8 gồm evidence files; giữ message, thứ tự lấy plan/chain/reasons và completed facts cho hooks. Unit và CI bảo toàn; điều phối chấp nhận sau đối chiếu lời nhắn lỗi, không mở luật nghiệp vụ. Nợ tổ chức: khi thiết kế lại use case thu hồi, tách lại theo trách nhiệm có đủ chỗ dependency, không thêm lớp forward chỉ để né trần.
 - D-3 là quyết định đặt factory để thực hiện R3, không thay hai refactor D-5/D-6. Không có D-n cần Owner đang chặn; D-4 là nợ giữ lại có điều kiện dỡ, D-5/D-6 là quyết định kỹ thuật đã được điều phối chấp nhận theo chỉ đạo review.
 - R4 kiểm: Q typecheck/eslint/arch/rules/format exit 0; gates **346 pass/0 fail**, 17 suites; unit `catalog-duplicate.policy.spec.ts` + `revocation-completion.service.spec.ts` **20 pass/0 fail**, 2 suites. Commit chỉ có tài liệu, không đổi behavior/test.
+- N1: read scope/list/link dùng `task.id` repository trả về; không đổi role/organization/acting/error mapping. Ba write path chuyển nguyên Date `now` từ frame tới catalog; public input `now?` giữ tương thích các caller/test cũ không truyền, default vẫn là Date hiện tại như trước. Unit xác nhận timestamp cho mọi file, grant/extend và hai route thu hồi.
+- N1 RED **3 fail/26 pass**, 2 suites; GREEN **565 pass/0 fail**, 35 suites. Assertion cũ về IDs/purpose/tx giữ nguyên, chỉ bổ sung tham số timestamp và ca ID hoa/thường; không đổi expected error/status cũ. Q cuối ghi sau.
+- N1 kiểm cuối: typecheck/eslint/arch/rules/format exit 0; gates **346 pass/0 fail**, 17 suites; unit **565 pass/0 fail**, 35 suites. Hai vòng chỉnh kiểm nhanh chỉ sửa matcher Date `any` thành Date cố định rồi format chain, không sửa logic/rule. `Kiểm giữ:` role → organization → task → acting, 404 hiding; attachment đầu write, cùng tx, lỗi uploader/purpose/state; các kiểm/khóa/hook cũ sau đó không đổi.
 
 Skill đã đọc: `ponytail` (full), `using-superpowers`, `using-agent-skills`, `executing-plans`, `test-driven-development` (+ `writing-good-tests.md`), `verification-before-completion`, `git-workflow-and-versioning`, `using-git-worktrees`, repo `be-quick-check`, repo `create-migration`. Không cần mapping tên skill.
 

@@ -383,6 +383,7 @@ export class CatalogApi {
       documentIds: readonly string[];
       provisioningTaskId: string;
       purpose: ProvisioningEvidencePurpose;
+      now?: Date;
     },
   ): Promise<void> {
     try {

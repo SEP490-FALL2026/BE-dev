@@ -19,11 +19,16 @@ describe('attach evidence through the public catalog facade', () => {
   it('sorts ids and forwards the same transaction, actor, task and purpose', async () => {
     const attachProvisioningEvidence = jest.fn();
     const service = attaching({ attachProvisioningEvidence });
-    await expect(service.attach(tx, actor, 'task', ['b', 'a'], 'ACCESS_CUT_EVIDENCE')).resolves.toEqual(['a', 'b']);
+    const now = new Date('2026-11-28T12:34:56Z');
+    await expect(service.attach(tx, actor, 'task', ['b', 'a'], 'ACCESS_CUT_EVIDENCE', now)).resolves.toEqual([
+      'a',
+      'b',
+    ]);
     expect(attachProvisioningEvidence).toHaveBeenCalledWith(tx, actor, {
       documentIds: ['a', 'b'],
       provisioningTaskId: 'task',
       purpose: 'ACCESS_CUT_EVIDENCE',
+      now,
     });
   });
   it.each(['NOT_FOUND', 'ALREADY_ATTACHED', 'NOT_READY_TO_ATTACH', 'PURPOSE_MISMATCH'] as const)(
@@ -75,6 +80,31 @@ function reading() {
 }
 
 describe('reading task evidence with current acting responsibility', () => {
+  it('uses the stored canonical task id for scope, listing and link creation', async () => {
+    const h = reading();
+    const stored = 'a0000000-0000-4000-8000-000000000001';
+    h.repo.findInOrganization.mockResolvedValue({
+      id: stored,
+      status: 'COMPLETED',
+      completedByAppUserId: 'u',
+      assignment: { employeeId: 'emp' },
+    });
+    h.catalog.issueProvisioningEvidenceLink.mockResolvedValue({
+      url: 'https://storage.example/file',
+      expiresAt: new Date(),
+    });
+    await h.service.list(reader, stored.toUpperCase());
+    await h.service.link(reader, stored.toUpperCase(), 'file');
+    expect(h.frame.requireActingItAdmin).toHaveBeenCalledWith(undefined, reader, {
+      beneficiaryEmployeeId: 'emp',
+      taskId: stored,
+    });
+    expect(h.catalog.listProvisioningEvidence).toHaveBeenCalledWith(stored);
+    expect(h.catalog.issueProvisioningEvidenceLink).toHaveBeenCalledWith(reader, {
+      provisioningTaskId: stored,
+      documentId: 'file',
+    });
+  });
   it('lets Super Admin read and maps both stages without asking for IT responsibility', async () => {
     const h = reading();
     const attachedAt = new Date('2026-11-28T00:00:00Z');
@@ -159,6 +189,19 @@ describe('reading task evidence with current acting responsibility', () => {
     expect(h.frame.requireActingItAdmin.mock.invocationCallOrder[0]).toBeLessThan(
       h.catalog.issueProvisioningEvidenceLink.mock.invocationCallOrder[0],
     );
+  });
+});
+
+it('forwards the frame timestamp unchanged to the catalog attachment', async () => {
+  const attachProvisioningEvidence = jest.fn();
+  const service = attaching({ attachProvisioningEvidence });
+  const frameNow = new Date('2026-11-28T12:34:56Z');
+  await service.attach(tx, actor, 'task', ['a'], 'PROVISIONING_EVIDENCE', frameNow);
+  expect(attachProvisioningEvidence).toHaveBeenCalledWith(tx, actor, {
+    documentIds: ['a'],
+    provisioningTaskId: 'task',
+    purpose: 'PROVISIONING_EVIDENCE',
+    now: frameNow,
   });
 });
 
