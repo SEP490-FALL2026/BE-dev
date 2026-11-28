@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
+import {
+  PROVISIONING_EVIDENCE_PURPOSES,
+  PROVISIONING_EVIDENCE_LIST_MAX,
+  type ProvisioningEvidenceFile,
+} from '../public/catalog.types';
 import type { DocumentPurpose, DocumentStatus } from './contract.policy';
 
 export interface DocumentRecord {
@@ -139,6 +144,40 @@ export class DocumentRepo {
     await tx.documentAttachment.update({
       where: { id },
       data: { status: 'READY', signerEmployeeId, attachedAt: now },
+    });
+  }
+
+  async markAttachedToProvisioningTask(tx: DbTx, id: string, provisioningTaskId: string, now: Date): Promise<void> {
+    await tx.documentAttachment.update({
+      where: { id },
+      data: { status: 'READY', provisioningTaskId, attachedAt: now },
+    });
+  }
+
+  async listReadyOfProvisioningTask(provisioningTaskId: string, tx?: DbTx): Promise<ProvisioningEvidenceFile[]> {
+    const rows = await (tx ?? this.prisma).documentAttachment.findMany({
+      where: { provisioningTaskId, status: 'READY', purpose: { in: [...PROVISIONING_EVIDENCE_PURPOSES] } },
+      select: { id: true, purpose: true, fileName: true, contentType: true, sizeBytes: true, attachedAt: true },
+      orderBy: [{ attachedAt: 'asc' }, { id: 'asc' }],
+      take: PROVISIONING_EVIDENCE_LIST_MAX,
+    });
+    return rows.map(({ purpose, attachedAt, ...row }) => {
+      const evidencePurpose = PROVISIONING_EVIDENCE_PURPOSES.find((value) => value === purpose);
+      if (!evidencePurpose || attachedAt === null) {
+        throw new Error('A READY provisioning evidence document has an invalid purpose or attachment time.');
+      }
+      return { ...row, purpose: evidencePurpose, attachedAt };
+    });
+  }
+
+  findReadyOfProvisioningTask(provisioningTaskId: string, id: string): Promise<DocumentRecord | null> {
+    return this.prisma.documentAttachment.findFirst({
+      where: {
+        id,
+        provisioningTaskId,
+        status: 'READY',
+        purpose: { in: [...PROVISIONING_EVIDENCE_PURPOSES] },
+      },
     });
   }
 }
