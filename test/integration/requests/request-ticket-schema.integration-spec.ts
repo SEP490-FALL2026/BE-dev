@@ -83,7 +83,7 @@ describe('request_tickets and access_requests ticket columns (integration, Postg
       amount_currency: 'VND',
       unit_price_minor: 1000,
       monthly_price_minor: 1000,
-      budget_year: 2026,
+      budget_year: Number(h.today().slice(0, 4)),
       policy: JSON.stringify({ version: 1 }),
       created_by_app_user_id: randomUUID(),
       ...over,
