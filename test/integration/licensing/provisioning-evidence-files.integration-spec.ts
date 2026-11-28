@@ -187,14 +187,12 @@ describe('provisioning evidence files (integration, real PostgreSQL, fake storag
 
   it('case 4 rollback: undoes the first attachment and its audit when the second id is missing', async () => {
     const task = await grant();
-    const firstId = '10000000-0000-4000-8000-000000000001';
-    await h.ctx.sql.query(
-      `INSERT INTO document_attachments (id, organization_id, purpose, status, file_name, content_type, size_bytes, object_key, final_object_key, uploaded_by_app_user_id) VALUES ($1, $2, 'PROVISIONING_EVIDENCE', 'PENDING_ATTACH', 'rollback.png', 'image/png', 2048, $3, $4, $5)`,
-      [firstId, h.seed.organizationId, `pending/${firstId}`, `final/${firstId}`, h.it1.appUserId],
-    );
-    await invalid(task.id, [MISSING, firstId], 'NOT_FOUND');
-    expect(await stateOf(firstId)).toEqual({ status: 'PENDING_ATTACH', provisioning_task_id: null });
-    expect(await h.auditEvents('DocumentAttachment', firstId)).toEqual([]);
+    const file = await uploaded();
+    const before = await h.auditEvents('DocumentAttachment', file.id);
+    expect(file.id < MISSING).toBe(true);
+    await invalid(task.id, [MISSING, file.id], 'NOT_FOUND');
+    expect(await stateOf(file.id)).toEqual({ status: 'PENDING_ATTACH', provisioning_task_id: null });
+    expect(await h.auditEvents('DocumentAttachment', file.id)).toEqual(before);
   });
 
   it('case 5: the acting IT guard wins over a bad file id', async () => {

@@ -17,8 +17,8 @@
 | N3 | Repo ném lỗi khi bất biến sai | xong local | cd49ba22 | Q exit 0; gates 346/0; repo unit 5/0 | chờ |
 | N4 | Xóa target chết PROVISIONING_TASK | xong local | 35ccba66 | Q exit 0; gates 346/0; contract unit 144/0 | chờ |
 | N5 | Import trùng/thứ tự | xong local | 5f876021 | Q exit 0; gates 346/0; unit 423/0 | chờ |
-| N6 | Mock attach không tự sort | xong local | commit N6 | Q exit 0; gates 346/0; revocation unit 9/0 | chờ |
-| N7 | Rollback dùng upload thật | chờ | — | chưa chạy | chờ |
+| N6 | Mock attach không tự sort | xong local | 1fbffd23 | Q exit 0; gates 346/0; revocation unit 9/0 | chờ |
+| N7 | Rollback dùng upload thật | xong local | commit N7 | Q exit 0; gates 346/0; helper/catalog unit 23/0 | chờ |
 | N8 | Dòng khóa 3c tiếng Việt | chờ | — | chưa chạy | chờ |
 
 - Ruling R1: helper có hậu tố `.service.ts` theo từ vựng file của repo (thay ví dụ `.ts` thuần của review), là các hàm dùng chung trong `catalog/contract`, không provider/constructor mới. Helper + spec đưa thư mục từ 23 lên đúng 25 file. Caller giữ cách sắp ID cũ; evidence vẫn canonical lowercase, bulk cũ giữ sort cũ. Giá phải trả nếu sai là thứ tự kiểm/khóa hoặc thông điệp lỗi thay đổi; sẽ kiểm bằng unit helper và CI catalog/licensing.
@@ -54,6 +54,8 @@
 - N5 kiểm cuối: Q exit 0; gates **346 pass/0 fail**, 17 suites; CatalogApi + provisioning unit **423 pass/0 fail**, 29 suites. Không đổi một assertion hay thân hàm nào.
 - N6 mock `attach` không còn lặp implementation sắp ID. Default trả `[]`; hai ca completion/cut có file khai literal `['a','b']`, ca ALREADY_GONE khai `['a']`; giữ mọi expected ID/purpose/error/audit và call order. Sort thật vẫn được kiểm bằng policy/service unit và integration, không do mock giả lập.
 - N6 Q cuối exit 0; gates **346 pass/0 fail**, 17 suites; revocation unit **9 pass/0 fail**, 1 suite. Vòng chỉnh 1 bỏ callback tham số không dùng thành `jest.fn` có tuple type, không eslint suppression. Không đổi assertion nào.
+- N7 ca rollback dùng `uploaded()` thật qua declare → FakeObjectStorage bytes → complete, không INSERT row. Khẳng định UUID file đứng trước id thiếu để file hợp lệ được gắn trước khi lỗi; sau rollback file vẫn PENDING_ATTACH/chưa có chủ và audit bằng đúng ảnh trước (chỉ có các audit upload hợp lệ), task vẫn IN_PROGRESS/không completion audit qua helper cũ. Thay expected `[]` của fixture SQL bằng baseline audit của upload thật, giữ nguyên yêu cầu không có audit mới, không nới kiểm rollback.
+- N7 kiểm: Q exit 0; gates **346 pass/0 fail**, 17 suites; helper/catalog attachment unit **23 pass/0 fail**, 2 suites. Không chạy integration local; ca mới chờ CI tay. Không đổi source nghiệp vụ hoặc test ngoài ca được review yêu cầu.
 
 Skill đã đọc: `ponytail` (full), `using-superpowers`, `using-agent-skills`, `executing-plans`, `test-driven-development` (+ `writing-good-tests.md`), `verification-before-completion`, `git-workflow-and-versioning`, `using-git-worktrees`, repo `be-quick-check`, repo `create-migration`. Không cần mapping tên skill.
 
