@@ -139,4 +139,12 @@ describe('the row, and the audit entries, of a request that is sent (US-05-02, U
       waitingReason: 'NO_VALID_APPROVER',
     });
   });
+
+  it('forwards ticket envelope and position on newRequestOf only when provided', () => {
+    expect(newRequestOf(base(assigned)).ticket).toBeUndefined();
+    expect(newRequestOf(base(assigned, { ticket: { id: 'ticket-1', position: 2 } })).ticket).toEqual({
+      id: 'ticket-1',
+      position: 2,
+    });
+  });
 });

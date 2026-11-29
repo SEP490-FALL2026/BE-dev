@@ -64,7 +64,11 @@ function build() {
     assessParty: jest.fn().mockResolvedValue({ today: '2026-06-01', unit: assessed.unit }),
   };
   const audit = { record: jest.fn() };
-  const limits = { settings: jest.fn().mockResolvedValue({}), lock: jest.fn(), requireForOne: jest.fn() };
+  const limits = {
+    settings: jest.fn().mockResolvedValue({ weeklyLimit: 10 }),
+    lock: jest.fn(),
+    requireForOne: jest.fn(),
+  };
   const service = new AccessRequestService(
     routing as never,
     runner as never,
@@ -207,6 +211,58 @@ describe('AccessRequestService ticket item check', () => {
 
       await expect(f.service.checkItemWithin(tx, actor, f.party, body, {})).rejects.toBe(error);
       expect(f.limits.requireForOne).not.toHaveBeenCalled();
+    },
+  );
+
+  it('forwards ticket envelope to AccessRequestRepo.insert via writeWithin', async () => {
+    const f = await buildTicket();
+    const checked = await f.service.checkItemWithin(tx, actor, f.party, body, {});
+    if (!checked.ok) throw new Error('expected ok item');
+
+    await f.service.writeWithin(tx, actor, f.party, checked.facts, { id: 'ticket-1', position: 3 });
+
+    expect(f.repo.insert).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({ ticket: { id: 'ticket-1', position: 3 } }),
+    );
+  });
+
+  it('submitSettings reads and returns both request and limit configurations once', async () => {
+    const f = build();
+    f.assessment.settings.mockResolvedValue({ slaWorkingDays: 5 });
+    f.limits.settings.mockResolvedValue({ weeklyLimit: 7 });
+
+    await expect(f.service.submitSettings()).resolves.toEqual({
+      request: { slaWorkingDays: 5 },
+      limit: { weeklyLimit: 7 },
+    });
+    expect(f.assessment.settings).toHaveBeenCalledTimes(1);
+    expect(f.limits.settings).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['INTERNAL_FREE', 'NEW_SOFTWARE'] as const)(
+    'returns %s ticket item as ok despite held access and term refusal, while SINGLE submission still rejects held access',
+    async (branch) => {
+      const f = await buildTicket();
+      const nonPaidHeld = {
+        ...f.assessed,
+        policy: { ...f.assessed.policy, branch },
+        heldAccess: { assignmentId: 'seat-1', effectiveFrom: '2026-06-01', validUntil: null },
+        termRefusal: 'TERM_NOT_ASKED',
+      };
+      f.assessment.assess.mockResolvedValue(nonPaidHeld);
+
+      await expect(f.service.checkItemWithin(tx, actor, f.party, body, {})).resolves.toEqual({
+        ok: true,
+        facts: { body, assessed: nonPaidHeld, draftId: undefined },
+      });
+
+      const singleErr = await f.service.submit(actor, body).catch((error: unknown) => error);
+      expect(singleErr).toBeInstanceOf(AccessRequestAlreadyHoldsAccessError);
+      expect(singleErr).toMatchObject({
+        name: 'AccessRequestAlreadyHoldsAccessError',
+        held: { assignmentId: 'seat-1', effectiveFrom: '2026-06-01', validUntil: null },
+      });
     },
   );
 });

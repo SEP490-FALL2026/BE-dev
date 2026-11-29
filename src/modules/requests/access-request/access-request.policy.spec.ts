@@ -6,10 +6,12 @@ import {
   canViewRequest,
   chargedCostCenterId,
   currentMissingReasonOf,
+  isOpenStepState,
   k1TransferReplacementPeriod,
   mayRequest,
   policyFor,
   proposalPolicy,
+  type AccessRequestStepState,
   type RequestPolicy,
 } from './access-request.policy';
 
@@ -260,5 +262,19 @@ describe('W3-17 Case 6 (QĐ-117c): K1 annual transfer-grace replacement period',
         today: '2027-03-20',
       }),
     ).toBeNull();
+  });
+});
+
+describe('isOpenStepState', () => {
+  it.each<[AccessRequestStepState, boolean]>([
+    ['PENDING', true],
+    ['WAITING', true],
+    ['APPROVED', false],
+    ['REJECTED', false],
+    ['CLOSED', false],
+    ['COMPLETED', false],
+    ['NOT_REQUIRED', false],
+  ])('treats %s as open=%s', (state, expected) => {
+    expect(isOpenStepState(state)).toBe(expected);
   });
 });

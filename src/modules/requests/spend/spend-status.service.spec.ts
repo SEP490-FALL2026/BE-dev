@@ -1,4 +1,4 @@
-import { queuedStatus, SpendStatusService } from './spend-status.service';
+import { isSpendReturnedAfterCheck, queuedStatus, queuedStatusFor, SpendStatusService } from './spend-status.service';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 describe('BR-MF1-02: a revision uses current missing-data reasons', () => {
   const checks = {
@@ -68,6 +68,25 @@ describe('QĐ-117k(2): queuedStatus & SpendStatusService after approver RETURN',
     await expect(service.of(queuedReq)).resolves.toMatchObject({ stage: 'RESERVE_CONFIRMATION' });
 
     decisions.latestSpendReturnAt.mockResolvedValueOnce(null);
+    await expect(service.of(queuedReq)).resolves.toMatchObject({ stage: 'RESERVE_CONFIRMATION' });
+  });
+
+  it('treats returnedAt == ranAt as not returned after check (strict > boundary)', async () => {
+    expect(isSpendReturnedAfterCheck(checkAt, checkAt)).toBe(false);
+    expect(queuedStatusFor(reserveCheck, checkAt)).toMatchObject({
+      stage: 'RESERVE_CONFIRMATION',
+      overBy: { minor: 5_000_000n, currency: 'VND' },
+    });
+
+    const checks = { latest: jest.fn().mockResolvedValue(reserveCheck) };
+    const decisions = { latestSpendReturnAt: jest.fn().mockResolvedValueOnce(checkAt) };
+    const service = new SpendStatusService(checks as never, {} as never, decisions as never);
+    const queuedReq = {
+      id: 'req-1',
+      state: 'AWAITING_SPEND_SUBMISSION',
+      policy: { chain: ['NEED', 'SPEND_APPROVAL'] },
+    } as unknown as AccessRequestRecord;
+
     await expect(service.of(queuedReq)).resolves.toMatchObject({ stage: 'RESERVE_CONFIRMATION' });
   });
 });

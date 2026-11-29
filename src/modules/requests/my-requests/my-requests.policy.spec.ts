@@ -1,4 +1,5 @@
 import { requestStateSchema } from '../access-request/access-request.dto';
+import type { AccessRequestStepState } from '../access-request/access-request.policy';
 import {
   canWithdrawOwn,
   isStateList,
@@ -80,7 +81,11 @@ describe('the states a row of the list may have', () => {
 });
 
 describe('where the request waits at the need step', () => {
-  const step = (id: string, state: string, assignee: string | null = null) => ({ id, state, assignee });
+  const step = (id: string, state: AccessRequestStepState, assignee: string | null = null) => ({
+    id,
+    state,
+    assignee,
+  });
 
   it('is the first step that is held or waiting, else the first step', () => {
     expect(needStepOf([step('a', 'APPROVED'), step('b', 'PENDING'), step('c', 'WAITING')]).id).toBe('b');

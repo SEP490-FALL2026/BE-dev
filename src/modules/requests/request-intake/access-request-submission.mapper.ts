@@ -16,6 +16,8 @@ export interface SubmittedRequest {
   draftId?: string;
   /** The grace of a transfer in which the person asks again for a right they hold from before it: left out of GH-1/GH-2, and the old right it replaces (`QĐ-110q`, R-49). */
   graceHold?: TransferGraceHolding | null;
+  /** Ticket envelope and 1-based position when submitted as part of a multi-item ticket. */
+  ticket?: { id: string; position: number };
 }
 
 /** The state the request starts in: pending with the person the table named, or waiting under control when nobody valid exists. */
@@ -54,6 +56,7 @@ export function newRequestOf(facts: SubmittedRequest): NewAccessRequest {
       slaWorkingDays: policy.slaWorkingDays,
     },
     draftId: facts.draftId ?? null,
+    ...(facts.ticket ? { ticket: facts.ticket } : {}),
     ...(facts.graceHold
       ? { limitExemption: 'TRANSFER_GRACE' as const, replacesAssignmentId: facts.graceHold.assignmentId }
       : {}),

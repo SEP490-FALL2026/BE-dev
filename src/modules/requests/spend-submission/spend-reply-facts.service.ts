@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { latestSpendReturnAt, pendingSpendReturn } from '../request-reply/request-reply.policy';
+import { pendingSpendReturn } from '../request-reply/request-reply.policy';
 import { RequestReplyRepo } from '../request-reply/request-reply.repo';
 import type { HumanReturn } from '../request-reply/request-reply.types';
 import { RequestTicketRepo } from '../request-ticket/request-ticket.repo';
+import { SpendDecisionRepo } from '../spend/spend-decision.repo';
 import type { TicketRef } from '../access-request/access-request.types';
 
 /** Shared batch reader for ticket references and pending spend human returns across spend queue, batch, and view. */
@@ -12,6 +13,7 @@ export class SpendReplyFactsService {
   constructor(
     private readonly tickets: RequestTicketRepo,
     private readonly replies: RequestReplyRepo,
+    private readonly spendDecisions: SpendDecisionRepo,
   ) {}
 
   async pendingSpendReturnsOf(requestIds: readonly string[], tx?: DbTx): Promise<Map<string, HumanReturn>> {
@@ -34,15 +36,20 @@ export class SpendReplyFactsService {
     latestSpendReturns: Map<string, Date>;
     ticketRefs: Map<string, TicketRef>;
   }> {
-    const [factsByRequest, ticketRefs] = tx
-      ? [await this.replies.returnFactsOf(requestIds, tx), await this.tickets.refsOf(requestIds, tx)]
-      : await Promise.all([this.replies.returnFactsOf(requestIds), this.tickets.refsOf(requestIds)]);
+    const [factsByRequest, ticketRefs, latestSpendReturns] = tx
+      ? [
+          await this.replies.returnFactsOf(requestIds, tx),
+          await this.tickets.refsOf(requestIds, tx),
+          await this.spendDecisions.latestSpendReturnAtOf(requestIds, tx),
+        ]
+      : await Promise.all([
+          this.replies.returnFactsOf(requestIds),
+          this.tickets.refsOf(requestIds),
+          this.spendDecisions.latestSpendReturnAtOf(requestIds),
+        ]);
     const awaitingReplies = new Set<string>();
-    const latestSpendReturns = new Map<string, Date>();
     for (const [requestId, facts] of factsByRequest) {
       if (pendingSpendReturn(facts)) awaitingReplies.add(requestId);
-      const returnedAt = latestSpendReturnAt(facts);
-      if (returnedAt) latestSpendReturns.set(requestId, returnedAt);
     }
     return { awaitingReplies, latestSpendReturns, ticketRefs };
   }

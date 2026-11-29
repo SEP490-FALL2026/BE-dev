@@ -39,7 +39,7 @@ export interface NewSpendReturn {
   requestState: AccessRequestState;
 }
 
-/** Shared Prisma filter for a Spending Approver return (`QĐ-117k`(2)); mirrors `SPEND_RETURNED_AFTER_CHECK_SQL`. */
+/** Shared Prisma filter for a Spending Approver return (`QĐ-117k`(2)); mirrors `notReturnedAfterCheck` in `budget-check.repo.ts`. */
 export const SPEND_APPROVER_RETURN_WHERE = {
   decision: 'RETURNED',
   step: { kind: 'SPEND_APPROVAL' },

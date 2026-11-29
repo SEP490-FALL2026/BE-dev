@@ -247,3 +247,9 @@ export const isK1AnnualPlan = (plan: {
   provisioningType: TermKind;
   referenceCommitmentMonths?: number | null;
 }): boolean => plan.provisioningType === 'K1' && plan.referenceCommitmentMonths === K1_ANNUAL_COMMITMENT_MONTHS;
+
+/** Whether an approval or assessment step is still open (`PENDING` or waiting under control). */
+export type AccessRequestStepState =
+  'PENDING' | 'WAITING' | 'APPROVED' | 'REJECTED' | 'CLOSED' | 'COMPLETED' | 'NOT_REQUIRED';
+
+export const isOpenStepState = (state: AccessRequestStepState): boolean => state === 'PENDING' || state === 'WAITING';

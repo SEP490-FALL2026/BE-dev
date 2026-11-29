@@ -8,6 +8,7 @@ import type { AccessRequestRecord } from '../access-request/access-request.types
 import type { RequestReplyRepo } from '../request-reply/request-reply.repo';
 import type { HumanReturn, ReturnFacts, ReturnStepFact } from '../request-reply/request-reply.types';
 import type { RequestTicketRepo } from '../request-ticket/request-ticket.repo';
+import type { SpendDecisionRepo } from '../spend/spend-decision.repo';
 import type { ReserveConfirmationService } from '../reserve-confirmation/reserve-confirmation.service';
 import type { SpendBatchRepo } from '../spend/spend-batch.repo';
 import type { RoutingOutcome, SpendRoutingService } from '../spend/spend-routing.service';
@@ -146,7 +147,9 @@ function buildHarness(options: {
   const insertReply = jest.fn().mockResolvedValue({ id: 'reply-1' });
 
   const replies = { returnFactsOf, insert: insertReply } as unknown as RequestReplyRepo;
-  const replyFacts = new SpendReplyFactsService({ refsOf: jest.fn() } as unknown as RequestTicketRepo, replies);
+  const replyFacts = new SpendReplyFactsService({ refsOf: jest.fn() } as unknown as RequestTicketRepo, replies, {
+    latestSpendReturnAtOf: jest.fn().mockResolvedValue(new Map()),
+  } as unknown as SpendDecisionRepo);
   const writer = new SpendBatchWriterService(
     { create: createBatch } as unknown as SpendBatchRepo,
     { submitted: recorderSubmitted } as unknown as SpendBatchRecorder,
