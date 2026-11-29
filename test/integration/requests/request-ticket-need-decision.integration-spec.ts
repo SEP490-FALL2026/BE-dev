@@ -8,7 +8,7 @@ import type { TicketNeedResultWire } from '../../../src/modules/requests/request
 import { RequestTicketRepo } from '../../../src/modules/requests/request-ticket/request-ticket.repo';
 import { bodyOf } from '../../support/api-body';
 import { Barrier } from '../../support/concurrency-harness';
-import { buildTicketWorld, type TicketWorld } from '../../support/request-ticket-harness';
+import { buildTicketWorld, submitTicket, type TicketWorld } from '../../support/request-ticket-harness';
 import { SpendHarness } from '../../support/spend-harness';
 
 const h = new SpendHarness();
@@ -34,14 +34,14 @@ describe('ticket need decisions (integration, real PostgreSQL)', () => {
         .set(h.as(world.h1.account))
         .expect(200),
     );
-    expect(summary.budget.costCenter.id).toBe(world.pDes.unitId);
+    expect(summary.budget.costCenter.id).toBe(world.ccDes?.id);
     expect(summary.budget.runningUncommitted.amount).toBe('0');
   }, 240000);
 
   afterAll(() => h.stop());
 
-  // The submit route belongs to the other lane; use the approved repository fixture until the lanes are joined.
-  const fixture = (assigneeEmployeeId = world.h1.employeeId) =>
+  // Temporary fixture for case G until the head-change scenario is covered by the next task.
+  const legacyNonAssignee = (assigneeEmployeeId = world.h1.employeeId) =>
     runner.run(async (tx) => {
       const now = new Date(`${world.today}T08:00:00.000Z`);
       const ticket = await tickets.insert(tx, {
@@ -101,8 +101,29 @@ describe('ticket need decisions (integration, real PostgreSQL)', () => {
         };
         records.push(await requests.insert(tx, input));
       }
-      return { id: ticket.id, records };
+      return { id: ticket.id, records, requester: world.e1 };
     });
+
+  let requesterNumber = 0;
+  const fixture = async () => {
+    const requester = await h.staff(world.pDes, 'NEED-E-' + ++requesterNumber);
+    const ticket = await submitTicket(
+      h,
+      requester,
+      [world.plans.figmaFull, world.plans.figmaDev, world.plans.miro].map((planId) =>
+        h.form(planId, { termMonths: 6 }),
+      ),
+    );
+    const records = await Promise.all(
+      ticket.items.map(async ({ requestId: id }) => ({
+        id,
+        needStepId: (
+          await db.accessRequestStep.findFirstOrThrow({ where: { requestId: id, kind: 'NEED' }, select: { id: true } })
+        ).id,
+      })),
+    );
+    return { id: ticket.id, records, requester };
+  };
 
   const decide = (id: string, requestIds: string[], extra: object = {}, account = world.h1.account) =>
     request(h.server())
@@ -119,7 +140,7 @@ describe('ticket need decisions (integration, real PostgreSQL)', () => {
 
   // SPEC §7.5 A–H. The fixture is fresh for every row; nothing depends on Jest's test order.
   it.each(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const)('case %s', async (caseId) => {
-    const ticket = await fixture(caseId === 'G' ? world.c1.employeeId : world.h1.employeeId);
+    const ticket = caseId === 'G' ? await legacyNonAssignee(world.c1.employeeId) : await fixture();
     const [r1, r2, r3] = ticket.records.map((r) => r.id);
     if (caseId === 'B' || caseId === 'C') {
       await decide(ticket.id, [r1, r2]).expect(200);
@@ -144,7 +165,7 @@ describe('ticket need decisions (integration, real PostgreSQL)', () => {
     if (caseId === 'E')
       await request(h.server())
         .post(`/api/v1/access-requests/${r2}/withdraw`)
-        .set(h.as(world.e1.account))
+        .set(h.as(ticket.requester.account))
         .send({})
         .expect(200);
     const outside = caseId === 'F' ? (await fixture()).records[0].id : null;
@@ -197,13 +218,13 @@ describe('ticket need decisions (integration, real PostgreSQL)', () => {
     ]) {
       const missing = await request(h.server())
         .post(`/api/v1/access-requests/${id}/resubmission`)
-        .set(h.as(world.e1.account))
+        .set(h.as(ticket.requester.account))
         .send({})
         .expect(422);
       expect(bodyOf(missing).error?.code).toBe('ACCESS_REQUEST.REPLY_NOTE_REQUIRED');
       await request(h.server())
         .post(`/api/v1/access-requests/${id}/resubmission`)
-        .set(h.as(world.e1.account))
+        .set(h.as(ticket.requester.account))
         .send({ replyNote: note })
         .expect(200);
       expect(await h.state(id)).toBe('PENDING');
@@ -264,7 +285,7 @@ describe('ticket need decisions (integration, real PostgreSQL)', () => {
           (async () => {
             return request(h.server())
               .post(`/api/v1/access-requests/${r2}/withdraw`)
-              .set(h.as(world.e1.account))
+              .set(h.as(ticket.requester.account))
               .send({});
           })(),
         ]);

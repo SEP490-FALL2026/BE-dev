@@ -1,4 +1,6 @@
 import request from 'supertest';
+import { PrismaService } from '../../src/infrastructure/database/prisma.service';
+import type { TicketSubmitBody, TicketWire } from '../../src/modules/requests/request-ticket/request-ticket.dto';
 import type { ApiAccount } from './api-accounts';
 import { approvedBudget } from './builders/budget.builder';
 import { declareApplication, declarePlan, declareSubscription } from './builders/catalog.builder';
@@ -214,4 +216,31 @@ async function ticketPlans(h: RequestHarness, year: number, today: string): Prom
     k1Annual,
     k5Internal,
   };
+}
+
+/** Submit through the endpoint that checks eligibility, prices items and starts routing. */
+export async function submitTicket(
+  h: RequestHarness,
+  requester: Person,
+  items: TicketSubmitBody['items'],
+): Promise<TicketWire> {
+  const response = await request(h.server())
+    .post('/api/v1/request-tickets')
+    .set(h.as(requester.account))
+    .send({ items });
+  if (response.status !== 201)
+    throw new Error('Ticket submission: ' + response.status + ' ' + JSON.stringify(response.body));
+  return h.dataOf<{ ticket: TicketWire }>(response).ticket;
+}
+
+export async function setTicketLinePrice(h: RequestHarness, planId: string, amount: string): Promise<void> {
+  const line = await h.ctx.app.get(PrismaService).subscriptionLine.findFirstOrThrow({
+    where: { planId },
+    select: { id: true, updatedAt: true },
+  });
+  await request(h.server())
+    .patch('/api/v1/subscription-lines/' + line.id)
+    .set(h.as(h.it1))
+    .send({ monthlyUnitPrice: { amount, currency: 'VND' }, expectedUpdatedAt: line.updatedAt.toISOString() })
+    .expect(200);
 }

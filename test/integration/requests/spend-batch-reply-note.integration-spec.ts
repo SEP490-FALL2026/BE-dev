@@ -1,12 +1,13 @@
 import request from 'supertest';
-import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
-import { AccessRequestRepo } from '../../../src/modules/requests/access-request/access-request.repo';
-import type { NewAccessRequest } from '../../../src/modules/requests/access-request/access-request.types';
-import { RequestTicketRepo } from '../../../src/modules/requests/request-ticket/request-ticket.repo';
 import { bodyOf } from '../../support/api-body';
 import { approvedBudget } from '../../support/builders/budget.builder';
 import { createCostCenter, createDepartment } from '../../support/builders/organization.builder';
-import { buildTicketWorld, type TicketWorld } from '../../support/request-ticket-harness';
+import {
+  buildTicketWorld,
+  setTicketLinePrice,
+  submitTicket,
+  type TicketWorld,
+} from '../../support/request-ticket-harness';
 import { SpendHarness } from '../../support/spend-harness';
 
 const h = new SpendHarness();
@@ -22,17 +23,11 @@ interface ReplyRow {
 // W4-10 & W4-04
 describe('head resubmission reply notes in spend batches and queue/batch item fields (integration, real PostgreSQL)', () => {
   let w: TicketWorld;
-  let runner: TransactionRunner;
-  let ticketRepo: RequestTicketRepo;
-  let requestRepo: AccessRequestRepo;
   let deptCounter = 0;
 
   beforeAll(async () => {
     await h.start();
     w = await buildTicketWorld(h, { budget: { baseMinor: 50_000_000n, reserveMinor: 0n } });
-    runner = h.ctx.app.get(TransactionRunner);
-    ticketRepo = h.ctx.app.get(RequestTicketRepo);
-    requestRepo = h.ctx.app.get(AccessRequestRepo);
   }, 240000);
 
   afterAll(async () => {
@@ -57,7 +52,7 @@ describe('head resubmission reply notes in spend batches and queue/batch item fi
     const head = await h.staff(unit, `BRH-${deptCounter}`);
     await h.makeHead(unit, head);
     await h.setItAdminInCharge(unit, { employeeId: h.it1.employeeId, account: h.it1 });
-    const version = await approvedBudget<{ id: string }>(h.ctx, {
+    await approvedBudget(h.ctx, {
       headToken: head.account.accessToken,
       financeToken: h.finance.accessToken,
       deciderToken: w.c1.account.accessToken,
@@ -68,61 +63,8 @@ describe('head resubmission reply notes in spend batches and queue/batch item fi
         reserveReason: 'Fixture budget for reply-note batch test',
       },
     });
-    return { unit, member, head, versionId: version.id };
+    return { member, head };
   };
-
-  const ticketRequest = (input: {
-    departmentId: string;
-    costCenterId: string;
-    requesterEmployeeId: string;
-    requesterAppUserId: string;
-    headEmployeeId: string;
-    planId: string;
-    termMonths: number;
-    monthlyPriceMinor: bigint;
-    ticket?: { id: string; position: number };
-  }): NewAccessRequest => ({
-    organizationId: h.seed.organizationId,
-    type: 'GRANT',
-    branch: 'PAID_IN_CATALOG',
-    state: 'PENDING',
-    planId: input.planId,
-    requesterEmployeeId: input.requesterEmployeeId,
-    beneficiaryEmployeeIds: [input.requesterEmployeeId],
-    departmentId: input.departmentId,
-    costCenterId: input.costCenterId,
-    businessReason: 'Need license for project',
-    termMonths: input.termMonths,
-    pricing: {
-      status: 'PRICED',
-      missingReason: null,
-      kind: 'RECURRING',
-      budgetYear: h.year,
-      expectedEndDate: null,
-      amountMonths: input.termMonths,
-      amount: { amountMinor: input.monthlyPriceMinor * BigInt(input.termMonths), currency: 'VND' },
-      unitPrice: { amountMinor: input.monthlyPriceMinor, currency: 'VND' },
-      monthlyPriceMinor: input.monthlyPriceMinor,
-      billingCycle: 'MONTHLY',
-      nextYearAmount: null,
-    },
-    policy: {
-      version: 2,
-      branch: 'PAID_IN_CATALOG',
-      chain: ['NEED', 'SPEND_APPROVAL', 'IT_EXECUTION'],
-      slaWorkingDays: 3,
-    },
-    createdByAppUserId: input.requesterAppUserId,
-    now: new Date(`${w.today}T08:00:00.000Z`),
-    needStep: {
-      state: 'PENDING',
-      assigneeEmployeeId: input.headEmployeeId,
-      routingRow: 1,
-      waitingReason: null,
-      slaWorkingDays: 3,
-    },
-    ...(input.ticket ? { ticket: input.ticket } : {}),
-  });
 
   const submitWithNotes = (
     requestIds: string[],
@@ -152,43 +94,12 @@ describe('head resubmission reply notes in spend batches and queue/batch item fi
       .then((res) => res.rows.map((row) => row.id));
 
   it('§7.10 A, B, C & §7.4: enforces reply note on C1 return, exposes replyNoteRequired & ticketRef in queue/batch items, and rejects outside replyNote', async () => {
-    const { unit, member, head } = await makeUnitWithBudget(20_000_000n);
-    const { ticketId, r1, r4 } = await runner.run(async (tx) => {
-      const ticket = await ticketRepo.insert(tx, {
-        organizationId: h.seed.organizationId,
-        requesterEmployeeId: member.employeeId,
-        departmentId: unit.id,
-        submittedAt: new Date(`${w.today}T08:00:00.000Z`),
-      });
-      const first = await requestRepo.insert(
-        tx,
-        ticketRequest({
-          departmentId: unit.id,
-          costCenterId: unit.unitId,
-          requesterEmployeeId: member.employeeId,
-          requesterAppUserId: member.account.appUserId,
-          headEmployeeId: head.employeeId,
-          planId: w.plans.miro,
-          termMonths: 2,
-          monthlyPriceMinor: 500_000n,
-          ticket: { id: ticket.id, position: 1 },
-        }),
-      );
-      const other = await requestRepo.insert(
-        tx,
-        ticketRequest({
-          departmentId: unit.id,
-          costCenterId: unit.unitId,
-          requesterEmployeeId: member.employeeId,
-          requesterAppUserId: member.account.appUserId,
-          headEmployeeId: head.employeeId,
-          planId: w.plans.notion,
-          termMonths: 2,
-          monthlyPriceMinor: 300_000n,
-        }),
-      );
-      return { ticketId: ticket.id, r1: first.id, r4: other.id };
-    });
+    const { member, head } = await makeUnitWithBudget(20_000_000n);
+    const {
+      id: ticketId,
+      items: [{ requestId: r1 }],
+    } = await submitTicket(h, member, [h.form(w.plans.miro, { termMonths: 2 })]);
+    const { id: r4 } = await h.sent(member, w.plans.notion, { termMonths: 2 });
 
     await h.decide(r1, { decision: 'APPROVE' }, head.account).expect(200);
     await h.decide(r4, { decision: 'APPROVE' }, head.account).expect(200);
@@ -275,77 +186,39 @@ describe('head resubmission reply notes in spend batches and queue/batch item fi
   });
 
   it('§7.10 D: system rechecked return (RECHECKED_RETURNED_TO_HEAD) does not require replyNote', async () => {
-    const { unit, member, head, versionId } = await makeUnitWithBudget(2_000_000n);
-    const rRecheck = await runner.run(async (tx) => {
-      const first = await requestRepo.insert(
-        tx,
-        ticketRequest({
-          departmentId: unit.id,
-          costCenterId: unit.unitId,
-          requesterEmployeeId: member.employeeId,
-          requesterAppUserId: member.account.appUserId,
-          headEmployeeId: head.employeeId,
-          planId: w.plans.miro,
-          termMonths: 3, // 1.5M
-          monthlyPriceMinor: 500_000n,
-        }),
-      );
-      return first.id;
-    });
+    const { member, head } = await makeUnitWithBudget(2_000_000n);
+    const { id: rRecheck } = await h.sent(member, w.plans.miro, { termMonths: 3 });
 
     await h.decide(rRecheck, { decision: 'APPROVE' }, head.account).expect(200);
     await submitWithNotes([rRecheck], head.account).expect(201);
 
-    // Hold 1.2M leaving 0.8M (< 1.5M) -> approving rRecheck triggers RECHECKED_RETURNED_TO_HEAD.
-    await h.commit({ department: unit, head, member }, versionId, h.year, 1_200_000, 'HELD');
-    const bounced = await h.decideSpend(rRecheck, { decision: 'APPROVE' }, w.c1.account).expect(409);
-    expect(h.codeOf(bounced)).toBe('SPEND.RECHECKED_RETURNED_TO_HEAD');
+    // Raise Miro from 500k to 750k: three months exceed 2M, one month still fits.
+    await setTicketLinePrice(h, w.plans.miro, '750000');
+    try {
+      const bounced = await h.decideSpend(rRecheck, { decision: 'APPROVE' }, w.c1.account).expect(409);
+      expect(h.codeOf(bounced)).toBe('SPEND.RECHECKED_RETURNED_TO_HEAD');
 
-    const queue = h.dataOf<{ items: Array<{ requestId: string; replyNoteRequired: boolean }> }>(
-      await h.spendQueue(head.account, { pageSize: 100 }).expect(200),
-    ).items;
-    expect(queue.find((item) => item.requestId === rRecheck)).toMatchObject({ replyNoteRequired: false });
+      const queue = h.dataOf<{ items: Array<{ requestId: string; replyNoteRequired: boolean }> }>(
+        await h.spendQueue(head.account, { pageSize: 100 }).expect(200),
+      ).items;
+      expect(queue.find((item) => item.requestId === rRecheck)).toMatchObject({ replyNoteRequired: false });
 
-    // Shorten rRecheck to 1 month (0.5M <= 0.8M) and resubmit WITHOUT replyNotes -> 201 SENT_TO_APPROVER.
-    await h.addSupplement(rRecheck, { termMonths: 1, reason: 'Fit remaining budget' }, head.account).expect(201);
-    const res = h.dataOf<{ results: Array<{ requestId: string; outcome: string }> }>(
-      await submitWithNotes([rRecheck], head.account).expect(201),
-    );
-    expect(res.results).toEqual([expect.objectContaining({ requestId: rRecheck, outcome: 'SENT_TO_APPROVER' })]);
-    expect(await repliesOf(rRecheck)).toEqual([]);
+      // Shorten to one month and resubmit without reply notes.
+      await h.addSupplement(rRecheck, { termMonths: 1, reason: 'Fit remaining budget' }, head.account).expect(201);
+      const res = h.dataOf<{ results: Array<{ requestId: string; outcome: string }> }>(
+        await submitWithNotes([rRecheck], head.account).expect(201),
+      );
+      expect(res.results).toEqual([expect.objectContaining({ requestId: rRecheck, outcome: 'SENT_TO_APPROVER' })]);
+      expect(await repliesOf(rRecheck)).toEqual([]);
+    } finally {
+      await setTicketLinePrice(h, w.plans.miro, '500000');
+    }
   });
 
   it('§7.10 E: does not insert reply when item is STOPPED by budget, then succeeds with one reply when budget fits', async () => {
-    const { unit, member, head } = await makeUnitWithBudget(2_500_000n);
-    const { r1, rConsume } = await runner.run(async (tx) => {
-      const first = await requestRepo.insert(
-        tx,
-        ticketRequest({
-          departmentId: unit.id,
-          costCenterId: unit.unitId,
-          requesterEmployeeId: member.employeeId,
-          requesterAppUserId: member.account.appUserId,
-          headEmployeeId: head.employeeId,
-          planId: w.plans.miro,
-          termMonths: 4, // 2.0M
-          monthlyPriceMinor: 500_000n,
-        }),
-      );
-      const second = await requestRepo.insert(
-        tx,
-        ticketRequest({
-          departmentId: unit.id,
-          costCenterId: unit.unitId,
-          requesterEmployeeId: member.employeeId,
-          requesterAppUserId: member.account.appUserId,
-          headEmployeeId: head.employeeId,
-          planId: w.plans.notion,
-          termMonths: 6, // 1.8M
-          monthlyPriceMinor: 300_000n,
-        }),
-      );
-      return { r1: first.id, rConsume: second.id };
-    });
+    const { member, head } = await makeUnitWithBudget(2_500_000n);
+    const { id: r1 } = await h.sent(member, w.plans.miro, { termMonths: 4 });
+    const { id: rConsume } = await h.sent(member, w.plans.notion, { termMonths: 6 });
 
     await h.decide(r1, { decision: 'APPROVE' }, head.account).expect(200);
     await h.decide(rConsume, { decision: 'APPROVE' }, head.account).expect(200);
@@ -392,22 +265,7 @@ describe('head resubmission reply notes in spend batches and queue/batch item fi
 
   // D-10
   it('POST /spend-batches returns STOPPED/REPLY_NOTE_REQUIRED, persists the spend_batch_items row, and GET /spend-batches/{id}/items matches', async () => {
-    const r1 = await runner.run(async (tx) => {
-      const created = await requestRepo.insert(
-        tx,
-        ticketRequest({
-          departmentId: w.pDes.id,
-          costCenterId: w.pDes.unitId,
-          requesterEmployeeId: w.e1.employeeId,
-          requesterAppUserId: w.e1.account.appUserId,
-          headEmployeeId: w.h1.employeeId,
-          planId: w.plans.miro,
-          termMonths: 2,
-          monthlyPriceMinor: 500_000n,
-        }),
-      );
-      return created.id;
-    });
+    const { id: r1 } = await h.sent(w.e1, w.plans.miro, { termMonths: 2 });
 
     await h.decide(r1, { decision: 'APPROVE' }, w.h1.account).expect(200);
     await submitWithNotes([r1], w.h1.account).expect(201);
