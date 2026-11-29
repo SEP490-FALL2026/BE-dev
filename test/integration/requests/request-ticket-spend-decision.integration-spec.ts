@@ -6,10 +6,10 @@ import { AccessRequestRepo } from '../../../src/modules/requests/access-request/
 import type { TicketSpendResultWire } from '../../../src/modules/requests/request-ticket/request-ticket.dto';
 import { BudgetCheckRepo } from '../../../src/modules/requests/spend/budget-check.repo';
 import { bodyOf } from '../../support/api-body';
-import { approvedBudget } from '../../support/builders/budget.builder';
 import { Barrier } from '../../support/concurrency-harness';
 import type { Person } from '../../support/request-harness';
 import {
+  buildFundedTicketHead,
   buildTicketWorld,
   setTicketLinePrice,
   submitTicket,
@@ -26,6 +26,7 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
 
   beforeAll(async () => {
     await h.start();
+    await h.enforceRequestLimits();
     world = await buildTicketWorld(h, { budget: { baseMinor: 100_000_000n, reserveMinor: 0n } });
     requests = h.ctx.app.get(AccessRequestRepo);
     db = h.ctx.app.get(PrismaService);
@@ -45,8 +46,9 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
   const fixture = async (oneStep = true, scope?: { head: Person }) => {
     const code = 'SPEND-E-' + ++requesterNumber;
     const requester = oneStep
-      ? (scope ?? (await moneyFixture(code, '100000000'))).head
+      ? (scope ?? (await buildFundedTicketHead(h, world, code, 100_000_000n))).head
       : await h.staff(world.pDes, code);
+    if (oneStep) expect((await budgetOf(requester)).runningUncommitted.amount).toBe('0');
     const plans = [world.plans.figmaFull, world.plans.figmaDev, world.plans.miro];
     const ticket = await submitTicket(
       h,
@@ -82,25 +84,9 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
   const linePrice = (planId: string, amount: string) => setTicketLinePrice(h, planId, amount);
   const devPrice = (amount: string) => linePrice(world.plans.figmaDev, amount);
 
-  const moneyFixture = async (code: string, budget: string) => {
-    const department = await h.departmentWithUnit(code);
-    const head = await h.staff(department, `${code}-H`);
-    await h.makeHead(department, head);
-    await h.setItAdminInCharge(department, { employeeId: h.it1.employeeId, account: h.it1 });
-    await approvedBudget(h.ctx, {
-      headToken: head.account.accessToken,
-      financeToken: h.finance.accessToken,
-      deciderToken: world.c1.account.accessToken,
-      proposal: { year: world.year, requestedAmount: { amount: budget } },
-      version: { base: { amount: budget }, reserve: { amount: '0' }, reserveReason: 'Ticket decision budget' },
-    });
-    const budgetView = await budgetOf(head);
-    return { head, costCenterId: budgetView.costCenter.id };
-  };
   const budgetOf = async (head: Person) =>
     h.dataOf<{
       budget: {
-        costCenter: { id: string };
         committed: { amount: string };
         pendingSpend: { amount: string };
         runningUncommitted: { amount: string };
@@ -114,7 +100,7 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
     ).budget;
 
   it('approves only the earlier ticket position when repriced items compete for one commitment', async () => {
-    const scope = await moneyFixture('P-TICKET-ORDER', '1000000');
+    const scope = await buildFundedTicketHead(h, world, 'P-TICKET-ORDER', 1_000_000n);
     expect((await budgetOf(scope.head)).runningUncommitted.amount).toBe('0');
     const pending = h.ctx.app.get(BudgetCheckRepo);
     try {
@@ -148,7 +134,7 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
 
   // QĐ-117k(2): a human return stops counting the old check immediately.
   it('frees pending spend on a ticket return so the next item fits its exact budget', async () => {
-    const scope = await moneyFixture('P-TICKET-RETURN', '600000');
+    const scope = await buildFundedTicketHead(h, world, 'P-TICKET-RETURN', 600_000n);
     expect((await budgetOf(scope.head)).runningUncommitted.amount).toBe('0');
     const pending = h.ctx.app.get(BudgetCheckRepo);
     try {

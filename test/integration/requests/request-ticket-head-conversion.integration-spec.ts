@@ -1,11 +1,11 @@
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
-import { AccessRequestRepo } from '../../../src/modules/requests/access-request/access-request.repo';
-import type { NewAccessRequest } from '../../../src/modules/requests/access-request/access-request.types';
+import { AccessRequestService } from '../../../src/modules/requests/request-intake/access-request.service';
+import { RequestTicketPrecheckService } from '../../../src/modules/requests/request-ticket-submission/request-ticket-precheck.service';
 import { RequestTicketRepo } from '../../../src/modules/requests/request-ticket/request-ticket.repo';
 import type { Person } from '../../support/request-harness';
 import { ReassignmentHarness } from '../../support/reassignment-harness';
-import { changeRoleTo } from '../../support/builders/account.builder';
+import { changeRoleTo, principalOf } from '../../support/builders/account.builder';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { buildTicketWorld, submitTicket, type TicketWorld } from '../../support/request-ticket-harness';
 
@@ -50,77 +50,39 @@ describe('ticket items keep ticket position order on one-step conversion (integr
       return { r11: { id: r11 }, r12: { id: r12 } };
     }
 
-    // The two reverse-insertion cases test conversion when storage insertion order differs from ticket position.
-    // POST /request-tickets always inserts in position order, so only this branch uses the repositories.
-    const runner = h.ctx.app.get(TransactionRunner, { strict: false });
-    const ticketRepo = h.ctx.app.get(RequestTicketRepo, { strict: false });
-    const requestRepo = h.ctx.app.get(AccessRequestRepo, { strict: false });
-    const now = new Date(`${world.today}T08:00:00.000Z`);
-
-    const itemBase = (
-      planId: string,
-      termMonths: number,
-      monthlyPriceMinor: bigint,
-      ticket: { id: string; position: number },
-    ): NewAccessRequest => ({
-      organizationId: h.seed.organizationId,
-      type: 'GRANT',
-      branch: 'PAID_IN_CATALOG',
-      state: 'PENDING',
-      planId,
-      requesterEmployeeId: e5.employeeId,
-      beneficiaryEmployeeIds: [e5.employeeId],
-      departmentId: world.pDes.id,
-      costCenterId: world.ccDes!.id,
-      businessReason: 'Need license for design project',
-      termMonths,
-      pricing: {
-        status: 'PRICED',
-        missingReason: null,
-        kind: 'RECURRING',
-        budgetYear: h.year,
-        expectedEndDate: null,
-        amountMonths: termMonths,
-        amount: { amountMinor: monthlyPriceMinor * BigInt(termMonths), currency: 'VND' },
-        unitPrice: { amountMinor: monthlyPriceMinor, currency: 'VND' },
-        monthlyPriceMinor,
-        billingCycle: 'MONTHLY',
-        nextYearAmount: null,
-      },
-      policy: {
-        version: 2,
-        branch: 'PAID_IN_CATALOG',
-        chain: ['NEED', 'SPEND_APPROVAL', 'IT_EXECUTION'],
-        slaWorkingDays: 3,
-      },
-      createdByAppUserId: e5.account.appUserId,
-      now,
-      needStep: {
-        state: 'PENDING',
-        assigneeEmployeeId: world.h1.employeeId,
-        routingRow: 1,
-        waitingReason: null,
-        slaWorkingDays: 3,
-      },
-      ticket,
-    });
+    // POST /request-tickets always inserts in position order. Use the real precheck and
+    // write service to price and create these two items, controlling only their insertion order.
+    const runner = h.ctx.app.get(TransactionRunner);
+    const ticketRepo = h.ctx.app.get(RequestTicketRepo);
+    const accessRequests = h.ctx.app.get(AccessRequestService);
+    const precheck = h.ctx.app.get(RequestTicketPrecheckService);
+    const actor = await principalOf(h.ctx, e5.account.accessToken);
+    const settings = await accessRequests.submitSettings();
+    const items = [h.form(world.plans.miro, { termMonths: 4 }), h.form(world.plans.notion, { termMonths: 5 })];
 
     return runner.run(async (tx) => {
+      const party = await accessRequests.checkPartyWithin(tx, actor, settings.request, {});
+      const { accepted, refusals } = await precheck.precheck(tx, actor, party, items, settings.limit);
+      if (refusals.length > 0 || accepted.length !== items.length) {
+        throw new Error('Reverse-order ticket fixture rejected: ' + JSON.stringify(refusals));
+      }
       const ticket = await ticketRepo.insert(tx, {
-        organizationId: h.seed.organizationId,
-        requesterEmployeeId: e5.employeeId,
-        departmentId: world.pDes.id,
-        submittedAt: now,
+        organizationId: party.organizationId,
+        requesterEmployeeId: actor.employeeId,
+        departmentId: party.facts.unit.departmentId,
+        submittedAt: party.now,
       });
-      const r11Inserted = await requestRepo.insert(
-        tx,
-        itemBase(world.plans.notion, 5, 300_000n, { id: ticket.id, position: 2 }),
-      );
-      const r12Inserted = await requestRepo.insert(
-        tx,
-        itemBase(world.plans.miro, 4, 500_000n, { id: ticket.id, position: 1 }),
-      );
-      return { r11: r11Inserted, r12: r12Inserted };
+      const [miro, notion] = accepted;
+      const r11 = await accessRequests.writeWithin(tx, actor, party, notion.facts, {
+        id: ticket.id,
+        position: notion.position,
+      });
+      const r12 = await accessRequests.writeWithin(tx, actor, party, miro.facts, {
+        id: ticket.id,
+        position: miro.position,
+      });
+      for (const item of [r12, r11]) await accessRequests.routeWithin(tx, actor, item.id, party.now);
+      return { r11, r12 };
     });
   };
 

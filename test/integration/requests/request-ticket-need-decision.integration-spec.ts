@@ -22,6 +22,7 @@ describe('ticket need decisions (integration, real PostgreSQL)', () => {
 
   beforeAll(async () => {
     await h.start();
+    await h.enforceRequestLimits();
     world = await buildTicketWorld(h);
     runner = h.ctx.app.get(TransactionRunner);
     tickets = h.ctx.app.get(RequestTicketRepo);
