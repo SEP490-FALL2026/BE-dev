@@ -17,7 +17,7 @@ import { ProvisioningTaskReasonRepo } from './provisioning-task-reason.repo';
 import { ProvisioningTaskRepo } from './provisioning-task.repo';
 import { RevocationReadRepo } from './revocation-read.repo';
 import { RevocationRecorder } from './revocation-recorder.service';
-import { RevocationTaskFactory } from './revocation-task-factory.service';
+import { RevocationTaskFactory } from './revocation-open/provisioning-revocation-open.service';
 
 /**
  * The one gate that opens the revocation of a seat (`US-07-05` AC-3, AC-11, AC-12): every source (a return, a departure, a

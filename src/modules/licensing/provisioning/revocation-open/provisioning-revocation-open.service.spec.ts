@@ -1,18 +1,18 @@
-import { RevocationService } from '../revocation.service';
-import type { ProvisioningTaskRepo } from '../provisioning-task.repo';
-import type { ProvisioningTaskReasonRepo } from '../provisioning-task-reason.repo';
-import type { AssignmentEndService } from '../../assignment/assignment-end.service';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { CatalogApi } from '../../../catalog/public/catalog.api';
 import type { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
 import type { NotificationsApi } from '../../../notifications/public/notifications.api';
 import type { OperatingParametersApi } from '../../../operating-parameters/public/operating-parameters.api';
 import type { OrganizationReadApi } from '../../../organization/public/organization-read.api';
-import type { ProvisioningTaskFrame } from '../provisioning-task-frame.service';
-import { RevocationTaskFactory } from '../revocation-task-factory.service';
-import type { RevocationRecorder } from '../revocation-recorder.service';
-import type { RevocationReadRepo } from '../revocation-read.repo';
+import type { AssignmentEndService } from '../../assignment/assignment-end.service';
 import type { SystemActor } from '../../public/licensing.types';
-import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import type { ProvisioningTaskFrame } from '../provisioning-task-frame.service';
+import type { ProvisioningTaskReasonRepo } from '../provisioning-task-reason.repo';
+import type { ProvisioningTaskRepo } from '../provisioning-task.repo';
+import type { RevocationReadRepo } from '../revocation-read.repo';
+import type { RevocationRecorder } from '../revocation-recorder.service';
+import { RevocationService } from '../revocation.service';
+import { RevocationTaskFactory } from './provisioning-revocation-open.service';
 
 describe('RevocationService.open (noReopenAfterFailure)', () => {
   const tx = {} as DbTx;

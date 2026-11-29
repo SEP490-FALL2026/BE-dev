@@ -244,3 +244,16 @@ export interface BaselineSubscription {
   /** A later period of this purchase was recorded (`renewedFromId` points here): the year to come is that period's. */
   hasSuccessor: boolean;
 }
+
+export const PROVISIONING_EVIDENCE_PURPOSES = ['PROVISIONING_EVIDENCE', 'ACCESS_CUT_EVIDENCE'] as const;
+export type ProvisioningEvidencePurpose = (typeof PROVISIONING_EVIDENCE_PURPOSES)[number];
+export const PROVISIONING_EVIDENCE_FILES_MAX = 3;
+export const PROVISIONING_EVIDENCE_LIST_MAX = PROVISIONING_EVIDENCE_FILES_MAX * PROVISIONING_EVIDENCE_PURPOSES.length;
+export interface ProvisioningEvidenceFile {
+  id: string;
+  purpose: ProvisioningEvidencePurpose;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  attachedAt: Date;
+}
