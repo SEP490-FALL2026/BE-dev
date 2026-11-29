@@ -158,7 +158,9 @@ export class RequestTicketPrecheckService {
     if (!organization) throw new Error('The limits of a request ticket were judged before the organization exists.');
     const week = weekWindowOf(party.now, organization.timeZone);
     const openNew = (await this.limitsRepo.openNewRequestsOf(tx, [actor.employeeId])).get(actor.employeeId) ?? [];
-    const hasGrace = entries.some((entry) => !refusals.has(entry.position) && entry.facts?.assessed.graceHold !== null);
+    const hasGrace = entries.some(
+      (entry) => !refusals.has(entry.position) && entry.facts !== null && entry.facts.assessed.graceHold !== null,
+    );
     const openAll = hasGrace
       ? ((await this.limitsRepo.openNewRequestsOf(tx, [actor.employeeId], { includeExempt: true })).get(
           actor.employeeId,

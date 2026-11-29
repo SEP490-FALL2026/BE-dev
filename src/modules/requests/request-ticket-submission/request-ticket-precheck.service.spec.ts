@@ -323,4 +323,27 @@ describe('RequestTicketPrecheckService (§7.2 cases & refusal priority)', () => 
       [4, 'OPEN_LIMIT_REACHED'],
     ]);
   });
+
+  it('does not load exempt open requests when an item fails checkItemWithin (facts === null) and no item has graceHold', async () => {
+    const { service, openNewRequestsOf } = build({
+      checkMap: {
+        [DEVICE_PLAN]: { ok: false, error: new AccessRequestPlanBoundToDeviceError() },
+      },
+    });
+
+    const result = await service.precheck(
+      tx,
+      actor,
+      party,
+      [
+        { planId: DEVICE_PLAN, businessReason: 'Device' },
+        { planId: FIGMA, businessReason: 'Design' },
+      ],
+      { weeklyLimit: 10 },
+    );
+
+    expect(result.refusals).toEqual([{ position: 1, planId: DEVICE_PLAN, reason: 'PLAN_BOUND_TO_DEVICE' }]);
+    expect(openNewRequestsOf).toHaveBeenCalledTimes(1);
+    expect(openNewRequestsOf).toHaveBeenCalledWith(tx, [EMP]);
+  });
 });
