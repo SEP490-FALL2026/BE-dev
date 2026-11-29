@@ -3,7 +3,6 @@
 > Chat "SEP-Start 122" kết thúc prompt 3. Bản 3 (14/11) giữ nguyên bên dưới làm lịch sử.
 
 ## Trạng thái
-
 - **Một thư mục BE duy nhất:** `D:\FPT\FALL2026\Code\BE-dev-software-license-management`, nhánh `feat/fe-feedback` (đã push lên GitHub
   để chạy CI; chưa merge `dev`, chưa deploy). Các worktree `be-fe-feedback`, `be-fe-lane-b`, `be-verify`, `be-z2`, `be-flows` đã gỡ;
   nhánh `feat/fe-feedback-lane-b`, `feat/z2-seed` đã merge, còn giữ ở local.
@@ -56,16 +55,16 @@
 
 ## 2. Đường dẫn và trạng thái nhánh
 
-| Thứ                  | Nơi / trạng thái                                                                                                                                                                                                                                                                                                                     |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| BE cây chính         | `D:\FPT\FALL2026\Code\BE-dev-software-license-management`, nhánh `feat/mf2-mf3` = `origin` @ `736d0ae8` (Owner đã push; CI đỏ đã sửa bởi chat Sonnet 80: seed spec R28, e2e block pass, test chập chờn). `docs/README.md`, `docs/workspace/README.md` có thay đổi lạ (đề xuất AI MongoDB) — không phải của mình, để nguyên           |
-| BE worktree prompt 3 | `D:\FPT\FALL2026\Code\be-fe-feedback`, nhánh `feat/fe-feedback` (tách từ `dc879586`), chat Sonnet **"SEP-Start 81: coder mainflow"** (Sonnet xhigh) đang code. Không sửa song song trong worktree này                                                                                                                                |
-| Worktree rác         | `D:\FPT\FALL2026\Code\be-audit-base` (xóa không được do khóa file): xóa thư mục rồi `git worktree prune` khi rảnh                                                                                                                                                                                                                    |
-| Docs                 | `D:\FPT\FALL2026\Docs`, `main @ 4fbaf06` (tài liệu API FE theo BE `67a1abeb` + demo theo seed mới), **chưa push**                                                                                                                                                                                                                    |
-| Tài liệu API FE      | `D:\FPT\FALL2026\Docs\Figma UI-UX\API-Integration\` (generator `tools/build-api-docs.mjs`, `API_DOCS_BE=<clone sạch>`, `--check`, `--compare coverage-manifest.json`, test `node --test tools/test/*.test.mjs` 45/45)                                                                                                                |
-| Công cụ audit        | `D:\FPT\FALL2026\Code\audit-tools\`: `fulltest.sh <repo> <log-dir>` (đủ job CI + e2e, ghi `summary.txt`), `mutate.py <file> <old> <new> <cmd…>` (KILLED/SURVIVED, tự khôi phục), `review-brief.md` (mẫu brief agent review, thay `{FROM} {TO} {PACKAGES} {AREA} {OUTFILE}`)                                                          |
-| DB test              | container `slm-test-db` `127.0.0.1:35432` (`TEST_DATABASE_ADMIN_URL=postgresql://ci_integration:ci-integration-only@127.0.0.1:35432/postgres`); cổng 55432 bị Windows chặn; `seed:local`: tạo DB `slm_smoke`, tạm đổi cổng trong `.env.seed.local` (sao lưu/khôi phục). Dùng chung với chat 81 ⟹ `--maxWorkers ≤ 2` khi nó đang chạy |
-| Memory               | `C:\Users\Asus\.claude\projects\d--FPT-FALL2026\memory\project_fe_feedback_2026_11_11.md`, `feedback_full_ci_before_done.md`                                                                                                                                                                                                         |
+| Thứ | Nơi / trạng thái |
+| --- | --- |
+| BE cây chính | `D:\FPT\FALL2026\Code\BE-dev-software-license-management`, nhánh `feat/mf2-mf3` = `origin` @ `736d0ae8` (Owner đã push; CI đỏ đã sửa bởi chat Sonnet 80: seed spec R28, e2e block pass, test chập chờn). `docs/README.md`, `docs/workspace/README.md` có thay đổi lạ (đề xuất AI MongoDB) — không phải của mình, để nguyên |
+| BE worktree prompt 3 | `D:\FPT\FALL2026\Code\be-fe-feedback`, nhánh `feat/fe-feedback` (tách từ `dc879586`), chat Sonnet **"SEP-Start 81: coder mainflow"** (Sonnet xhigh) đang code. Không sửa song song trong worktree này |
+| Worktree rác | `D:\FPT\FALL2026\Code\be-audit-base` (xóa không được do khóa file): xóa thư mục rồi `git worktree prune` khi rảnh |
+| Docs | `D:\FPT\FALL2026\Docs`, `main @ 4fbaf06` (tài liệu API FE theo BE `67a1abeb` + demo theo seed mới), **chưa push** |
+| Tài liệu API FE | `D:\FPT\FALL2026\Docs\Figma UI-UX\API-Integration\` (generator `tools/build-api-docs.mjs`, `API_DOCS_BE=<clone sạch>`, `--check`, `--compare coverage-manifest.json`, test `node --test tools/test/*.test.mjs` 45/45) |
+| Công cụ audit | `D:\FPT\FALL2026\Code\audit-tools\`: `fulltest.sh <repo> <log-dir>` (đủ job CI + e2e, ghi `summary.txt`), `mutate.py <file> <old> <new> <cmd…>` (KILLED/SURVIVED, tự khôi phục), `review-brief.md` (mẫu brief agent review, thay `{FROM} {TO} {PACKAGES} {AREA} {OUTFILE}`) |
+| DB test | container `slm-test-db` `127.0.0.1:35432` (`TEST_DATABASE_ADMIN_URL=postgresql://ci_integration:ci-integration-only@127.0.0.1:35432/postgres`); cổng 55432 bị Windows chặn; `seed:local`: tạo DB `slm_smoke`, tạm đổi cổng trong `.env.seed.local` (sao lưu/khôi phục). Dùng chung với chat 81 ⟹ `--maxWorkers ≤ 2` khi nó đang chạy |
+| Memory | `C:\Users\Asus\.claude\projects\d--FPT-FALL2026\memory\project_fe_feedback_2026_11_11.md`, `feedback_full_ci_before_done.md` |
 
 Thư mục kế hoạch BE `docs/reviews/…`: `mf2-mf3-2026-11-10/` (SPEC v2.3, PLAN v2.4, **AUDIT.md** + AUDIT-A/B/C, AUDIT-DN-1/2,
 **OVERNIGHT-DECISIONS.md** có "Bảng review cho Owner"), `fe-feedback-2026-11-11/` (SPEC/PLAN v2.1, OWNER-REVIEW, QD-111-DRAFT,
@@ -104,9 +103,9 @@ POLICY-SEED-DRAFT, **PROMPT-3-NIGHT.md**, SONNET-PROMPTS, file này), `be-bugfix
   4. Khi "PROMPT 3 XONG": rà D-n còn lại + file OVERNIGHT, full CI (§1) trên `feat/fe-feedback`, viết `fe-feedback-2026-11-11/AUDIT.md`, sinh
      lại tài liệu API FE (Docs, commit), cập nhật memory.
 - **Prompt 4 chạy ở phiên MỚI** (Owner 15/11; prompt 3 dự kiến xong đêm 15–16/11): **4a audit** do một chat Opus mới (bàn giao từ chat 121)
-  - agent Opus chỉ đọc theo §7, cả 3 SPEC, full CI ⟹ danh sách FIX; **4b** một chat Sonnet MỚI (context sạch) làm FIX + Z2 + test đỏ + API thật
-  - full CI; Opus đọc lại commit FIX. Chat 81 dừng ở prompt 3 (không tự audit code của mình). Chat 121 khi prompt 3 xong: viết bàn giao cho chat
-    Opus mới (theo mẫu file này), không tự chạy prompt 4.
+  + agent Opus chỉ đọc theo §7, cả 3 SPEC, full CI ⟹ danh sách FIX; **4b** một chat Sonnet MỚI (context sạch) làm FIX + Z2 + test đỏ + API thật
+  + full CI; Opus đọc lại commit FIX. Chat 81 dừng ở prompt 3 (không tự audit code của mình). Chat 121 khi prompt 3 xong: viết bàn giao cho chat
+  Opus mới (theo mẫu file này), không tự chạy prompt 4.
 - **Prompt 4 = audit TOÀN BỘ code + chức năng đã làm theo cả ba SPEC (bug-fix, MF-2/MF-3, feedback FE): logic, nghiệp vụ, luồng/BR theo QĐ
   mới nhất, kiến trúc** — rồi các việc pha cuối. Soạn khi prompt 3 xong, Owner duyệt: Z2 seed (ngân sách mới, chính sách, hóa đơn, logo; sửa seed đỏ do bỏ tỷ giá),
   sửa test đỏ, gọi API thật theo DEMO-1…15 + kịch bản MF-2/MF-3, full CI một lần, `HANDOFF-REVIEW.md`. Phần MF-2/MF-3 và seed Z đã xong.

@@ -8,16 +8,16 @@ Skill đã đọc/dùng: `agent-skills:code-review-and-quality` (khung review 5 
 
 ## Tóm tắt
 
-| Mã    | Mức                        | Lane gây ra                   | Một dòng                                                                                                                                                                                     |
-| ----- | -------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| MG-01 | **Required**               | B (ảnh hưởng cả suite lane A) | Harness mở kỳ ngân sách năm hiện tại với hạn nộp 01/12 ⟹ từ 02/12/2026 mọi `budgetFor` năm hiện tại bị 409 `BUDGET_CYCLE.LOCKED`; 8 suite PI-1/PI-2 của lane A + serial runtime-role đỏ theo |
-| MG-02 | **Required**               | A (chỗ nối), B (mở điểm)      | `CarriedOverContributions` không ai bind trên b5d041c6 ⟹ `carriedOverNextYear` = 0, cơ sở điền sẵn = 0, `belowCarriedOver` không bao giờ bật                                                 |
-| MG-03 | Optional (cần Owner quyết) | A ↔ B                         | Hóa đơn mua gắn **thuê bao** (`booking SUBSCRIPTION`) không vào `spent` của Cost Center nào và không có chỗ đọc "đã chi" của Dự phòng kho (lane B)                                           |
-| MG-04 | Optional                   | B (việc hoãn tới merge)       | `COST_STATEMENT` vẫn nhận mới (D-B6 / LB3-07 hẹn làm sau khi PI-1 vào)                                                                                                                       |
-| MG-05 | Optional                   | A (khi bind MG-02)            | Nguồn giả `'test'` ở `budget-baseline-version` sẽ cộng dồn với nguồn thật `requests`                                                                                                         |
-| MG-06 | Optional                   | —                             | Thứ tự timestamp migration A (`20261113004400`, `004500`) < B (`2026111310xxxx`): an toàn vì không bảng chung; lưu ý DB nào đã chạy riêng lane B                                             |
-| MG-07 | Nit                        | B                             | `version.repo.ts:483` doc comment mồ côi                                                                                                                                                     |
-| MG-08 | Nit                        | B                             | `budgets/README.md` còn mô tả publish/chia Trần/dòng                                                                                                                                         |
+| Mã | Mức | Lane gây ra | Một dòng |
+| --- | --- | --- | --- |
+| MG-01 | **Required** | B (ảnh hưởng cả suite lane A) | Harness mở kỳ ngân sách năm hiện tại với hạn nộp 01/12 ⟹ từ 02/12/2026 mọi `budgetFor` năm hiện tại bị 409 `BUDGET_CYCLE.LOCKED`; 8 suite PI-1/PI-2 của lane A + serial runtime-role đỏ theo |
+| MG-02 | **Required** | A (chỗ nối), B (mở điểm) | `CarriedOverContributions` không ai bind trên b5d041c6 ⟹ `carriedOverNextYear` = 0, cơ sở điền sẵn = 0, `belowCarriedOver` không bao giờ bật |
+| MG-03 | Optional (cần Owner quyết) | A ↔ B | Hóa đơn mua gắn **thuê bao** (`booking SUBSCRIPTION`) không vào `spent` của Cost Center nào và không có chỗ đọc "đã chi" của Dự phòng kho (lane B) |
+| MG-04 | Optional | B (việc hoãn tới merge) | `COST_STATEMENT` vẫn nhận mới (D-B6 / LB3-07 hẹn làm sau khi PI-1 vào) |
+| MG-05 | Optional | A (khi bind MG-02) | Nguồn giả `'test'` ở `budget-baseline-version` sẽ cộng dồn với nguồn thật `requests` |
+| MG-06 | Optional | — | Thứ tự timestamp migration A (`20261113004400`, `004500`) < B (`2026111310xxxx`): an toàn vì không bảng chung; lưu ý DB nào đã chạy riêng lane B |
+| MG-07 | Nit | B | `version.repo.ts:483` doc comment mồ côi |
+| MG-08 | Nit | B | `budgets/README.md` còn mô tả publish/chia Trần/dòng |
 
 Không có Critical. 20 file hai lane cùng sửa: hợp nhất **giữ đủ ý cả hai** (chi tiết ở "Đã kiểm, không lỗi").
 
@@ -44,7 +44,8 @@ Không có Critical. 20 file hai lane cùng sửa: hợp nhất **giữ đủ ý
   `decision_deadline = make_date($1, 12, 31)` (CHECK `budget_cycles_deadlines_check` chỉ đòi `decision >= submission`). Rà các suite của lane B
   cố ý kiểm khóa sau hạn (`budget-cycle-lifecycle`, `budget-cycle-deadline`, `budget-baseline-version` dùng `setDeadline`) — chúng tự đặt hạn
   nên không phụ thuộc giá trị mặc định. Không đổi code sản phẩm.
-- **Test/mutation nên thêm:** một ca integration trong suite harness: `pretendBusinessToday(app, \`${h.year}-12-20\`)`rồi`h.budgetFor(unit, { total })`phải xanh; mutation trả hạn về`12, 1` ⟹ ca này đỏ.
+- **Test/mutation nên thêm:** một ca integration trong suite harness: `pretendBusinessToday(app, \`${h.year}-12-20\`)` rồi `h.budgetFor(unit, { total })`
+  phải xanh; mutation trả hạn về `12, 1` ⟹ ca này đỏ.
 
 ## MG-02 — Required — `CarriedOverContributions` chưa có nguồn: số chạy sang luôn 0
 

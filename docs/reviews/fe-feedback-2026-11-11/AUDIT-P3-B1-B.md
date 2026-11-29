@@ -11,12 +11,12 @@ Reviewer chỉ đọc (qua `git show/diff`), 14/11/2026. Không chạy pnpm/jest
 
 ## Tóm tắt
 
-| Mức      | Số  | Mã                                                 |
-| -------- | --- | -------------------------------------------------- |
-| Critical | 1   | B-C1                                               |
-| Required | 2   | B-R1, B-R2                                         |
-| Optional | 9   | B-O1 … B-O9 (gồm đánh giá các D-n chỉ là thiết kế) |
-| Nit      | 3   | B-N1 … B-N3                                        |
+| Mức      | Số | Mã                                                    |
+| -------- | -- | ----------------------------------------------------- |
+| Critical | 1  | B-C1                                                  |
+| Required | 2  | B-R1, B-R2                                            |
+| Optional | 9  | B-O1 … B-O9 (gồm đánh giá các D-n chỉ là thiết kế)    |
+| Nit      | 3  | B-N1 … B-N3                                           |
 
 Phần đúng (đã kiểm, không có finding): tuần lịch GH-2 theo múi giờ tổ chức (`weekWindowOf` + `weekBoundsOf`), đếm theo `submitted_at`
 của lần gửi (bản nháp được cập nhật `submittedAt` lúc gửi, `access-request.repo.ts:77`), khóa advisory theo người trước khi đếm, miễn trừ
@@ -59,7 +59,7 @@ không drop, chạy lại an toàn; `openapi.json` không chứa `QĐ-*`. Trần
      `new_expected_end_date` và `expected_end_date` đều NULL **và** `term_months IS NOT NULL` thì `endDate = grantedEnds.get(requestId)`.
      `SeatReleaseService.afterRevocation/afterTransferEffective/afterRightReplaced/afterGrant` truyền giá trị đó.
   3. Ca _Dùng lâu dài_ (`term_months IS NULL`) giữ nguyên (`endDate = null` ⟹ 12).
-     (B: thêm cột `access_requests.granted_end_date` ghi lúc cấp — trái "không cột mới" của SPEC §6, chỉ chọn nếu Owner đồng ý.)
+  (B: thêm cột `access_requests.granted_end_date` ghi lúc cấp — trái "không cột mới" của SPEC §6, chỉ chọn nếu Owner đồng ý.)
 - **Test/mutation:** integration mới ở `test/integration/budgets/commitment-release-by-day.integration-spec.ts`: (a) `K1` 3 tháng duyệt + cấp
   15/03/2026, thu hồi hoàn tất 15/06 ⟹ trả lại `0`; (b) cùng Request, thu hồi hoàn tất 20/04 ⟹ trả lại phần từ 20/04 tới 14/06 (đúng
   `releaseOnRevocation`), không phải 1.800.000; (c) `K2` 3 tháng duyệt 15/03 cấp 01/04 ⟹ `LATE_GRANT` trả lại phần tháng 3. Mutation: bỏ nhánh
@@ -90,8 +90,8 @@ không drop, chạy lại an toàn; `openapi.json` không chứa `QĐ-*`. Trần
   3. `provisioning-grant-writer.service.ts endOfSeat`: `hasTerm && contractEnd !== null && contractEnd < today` ⟹ ném lỗi nghiệp vụ
      `PROVISIONING.CONTRACT_ENDED` (409), không ghi seat.
   4. OpenAPI: thêm ví dụ vào `TERM_ERROR_EXAMPLES`; Docs API FE ghi mã mới. Ghi D-n mới ở OVERNIGHT-DECISIONS (sửa D-17(2), D-28(2)).
-     Nếu Owner muốn giữ "không từ chối", phương án B: từ chối riêng Request tiếp tục (không có kỳ mới nào nằm trong hợp đồng) và với Request mới
-     cắt tại `contractEnd` (kể cả trước `start`) rồi để grant từ chối — vẫn không được cấp seat quá hợp đồng.
+  Nếu Owner muốn giữ "không từ chối", phương án B: từ chối riêng Request tiếp tục (không có kỳ mới nào nằm trong hợp đồng) và với Request mới
+  cắt tại `contractEnd` (kể cả trước `start`) rồi để grant từ chối — vẫn không được cấp seat quá hợp đồng.
 - **Test/mutation:** `test/integration/licensing/renewal-term-end.integration-spec.ts`: thực tập sinh hợp đồng 31/12/2026, seat hết 31/12/2026,
   gửi Request tiếp tục 3 tháng ngày 20/12 ⟹ 422 `TERM_CONTRACT_ENDED`; `request-amount-term.integration-spec.ts`: hợp đồng 01/11/2026, gửi 10/11
   ⟹ 422; unit `term-limit.spec.ts` biên `contractEnd = start` (được, 1 tháng) và `contractEnd = start − 1` (từ chối). Mutation: đổi `<` thành
@@ -170,21 +170,21 @@ không drop, chạy lại an toàn; `openapi.json` không chứa `QĐ-*`. Trần
 
 ### B-O8 — Đánh giá các D-n thuần thiết kế trong vùng (không trái QĐ/BRD)
 
-| D-n                                                                          | Kết luận | Ghi chú                                                                                                                                                               |
-| ---------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D-13 (409 → 422, `{ limit, resetsOn }`)                                      | A — giữ  | khớp T-RQ1; Docs API FE đang ghi 409 ⟹ phải sửa ở lượt tài liệu                                                                                                       |
-| D-14 (bỏ `flags`, thêm `limits.resetsOn`)                                    | A — giữ  | `strictObject` từ chối `manyPaidSoftwareReason` (test http 5 form)                                                                                                    |
-| D-16/D-21 (cột `contract_end_date`, CHECK STAFF ⟹ NULL)                      | A — giữ  | hở import `BM-09` đã ghi; import chỉ tạo mới nên CHECK không làm hỏng import                                                                                          |
-| D-17(1)(3)(4)(5)(6)                                                          | A — giữ  | D-17(2) xem B-R1 (Required)                                                                                                                                           |
-| D-18(b) cột `held`                                                           | A — giữ  | hàng `held=false` chiếm khóa `(request, employee, year+1)`; hiện không có writer nào cần hàng `held=true` của năm sau (khoản 01/01 theo seat) — ghi chú cho SM-1/AD-1 |
-| D-19(1)(2)(4)(5)                                                             | A — giữ  | D-19(3) xem B-R2 (Required)                                                                                                                                           |
-| D-20 (`K4` + người có thời hạn chỉ khi biết hợp đồng)                        | A — giữ  | khớp `INV-07`                                                                                                                                                         |
-| D-22 (guard giữ `held`)                                                      | A — giữ  | migration mới, `CREATE OR REPLACE`, an toàn                                                                                                                           |
-| D-23 (cam kết theo từng người)                                               | A — giữ  | fallback chia đều khi tổng không khớp là an toàn                                                                                                                      |
-| D-25 (`/supplements` theo kiểu cấp)                                          | A — giữ  | xem B-N2 về status                                                                                                                                                    |
-| D-26                                                                         | A — giữ  | xem B-O1, B-O2                                                                                                                                                        |
-| D-27 (`WINDOW_NOT_OPEN` 409 → 422)                                           | A — giữ  | khớp T-RQ3; Docs API FE phải sửa                                                                                                                                      |
-| D-28 (`extensionMonths` \| `longTerm`, cột `new_expected_end_date` nullable) | A — giữ  | D-28(2) xem B-R1; thông báo `REQUEST_RENEWAL_APPLIED` nhận `newExpectedEndDate: null` hợp lệ (`inbox.policy.ts` cho phép `null`)                                      |
+| D-n | Kết luận | Ghi chú |
+| --- | --- | --- |
+| D-13 (409 → 422, `{ limit, resetsOn }`) | A — giữ | khớp T-RQ1; Docs API FE đang ghi 409 ⟹ phải sửa ở lượt tài liệu |
+| D-14 (bỏ `flags`, thêm `limits.resetsOn`) | A — giữ | `strictObject` từ chối `manyPaidSoftwareReason` (test http 5 form) |
+| D-16/D-21 (cột `contract_end_date`, CHECK STAFF ⟹ NULL) | A — giữ | hở import `BM-09` đã ghi; import chỉ tạo mới nên CHECK không làm hỏng import |
+| D-17(1)(3)(4)(5)(6) | A — giữ | D-17(2) xem B-R1 (Required) |
+| D-18(b) cột `held` | A — giữ | hàng `held=false` chiếm khóa `(request, employee, year+1)`; hiện không có writer nào cần hàng `held=true` của năm sau (khoản 01/01 theo seat) — ghi chú cho SM-1/AD-1 |
+| D-19(1)(2)(4)(5) | A — giữ | D-19(3) xem B-R2 (Required) |
+| D-20 (`K4` + người có thời hạn chỉ khi biết hợp đồng) | A — giữ | khớp `INV-07` |
+| D-22 (guard giữ `held`) | A — giữ | migration mới, `CREATE OR REPLACE`, an toàn |
+| D-23 (cam kết theo từng người) | A — giữ | fallback chia đều khi tổng không khớp là an toàn |
+| D-25 (`/supplements` theo kiểu cấp) | A — giữ | xem B-N2 về status |
+| D-26 | A — giữ | xem B-O1, B-O2 |
+| D-27 (`WINDOW_NOT_OPEN` 409 → 422) | A — giữ | khớp T-RQ3; Docs API FE phải sửa |
+| D-28 (`extensionMonths` \| `longTerm`, cột `new_expected_end_date` nullable) | A — giữ | D-28(2) xem B-R1; thông báo `REQUEST_RENEWAL_APPLIED` nhận `newExpectedEndDate: null` hợp lệ (`inbox.policy.ts` cho phép `null`) |
 
 ### B-O9 — Test chưa phủ đường tiền của RQ-2/RQ-3 và rủi ro CI
 

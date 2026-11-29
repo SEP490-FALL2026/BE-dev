@@ -30,7 +30,7 @@ chỗ hoàn tất cấp `K1` mà tôi tìm được. Còn **2 Required** (cả h
   Grammarly Pro của dataset demo) đứng ở FE cho tới khi FE gửi `k1Checklist`.
 - **Căn cứ:** D-61 (6) tự ghi "đổi hợp đồng cho FE"; quy trình bàn giao FE dùng `Docs/Figma UI-UX/API-Integration/`.
 - **Cách sửa:** ở lượt tài liệu API FE: body `POST /provisioning-tasks/{id}/complete` thêm `k1Checklist { items[{ code, done, doneAt }],
-evidence? }`; ba mã 422 `PROVISIONING.K1_CHECKLIST_INCOMPLETE|OUT_OF_ORDER|NOT_ALLOWED` (với tác vụ `K1` cả ba có thể mang
+  evidence? }`; ba mã 422 `PROVISIONING.K1_CHECKLIST_INCOMPLETE|OUT_OF_ORDER|NOT_ALLOWED` (với tác vụ `K1` cả ba có thể mang
   `details { variant: GRANT, codes }` — xem B2C-N1); thẻ `k1Checklist.variant = GRANT` ở `POST /provisioning-tasks`,
   `GET /provisioning-tasks/{id}` và route ghi trả `task`; glossary `COMPANY_EMAIL_REGISTERED`, `NO_PERSONAL_DEVICE_MFA`; ghi rõ "chỉ
   `evidence` cho `K1` nay 422". Báo FE trước deploy.
@@ -86,7 +86,7 @@ evidence? }`; ba mã 422 `PROVISIONING.K1_CHECKLIST_INCOMPLETE|OUT_OF_ORDER|NOT_
 ### B2C-O3 — Luật thứ tự cho checklist cấp không có trong QĐ-111az
 
 - **Chỗ:** `provisioning-k1-checklist.policy.ts:178-190` (`judgeChecklist` dùng chung), `:249`.
-- **Nhận xét:** QĐ-111az chỉ dùng "⟹" cho chuỗi thu hồi; vế cấp liệt kê hai điều kiện (mục 2 là điều _không_ làm). SPEC §K1-GR lại ghi
+- **Nhận xét:** QĐ-111az chỉ dùng "⟹" cho chuỗi thu hồi; vế cấp liệt kê hai điều kiện (mục 2 là điều *không* làm). SPEC §K1-GR lại ghi
   "`doneAt` đúng thứ tự" nên code khớp SPEC, không trái QĐ. Rủi ro UX: FE tick "không bật MFA" trước ⟹ 422 `OUT_OF_ORDER` cho một mục phủ định.
 - **Phương án:** A — giữ (khớp SPEC, một hàm xét chung); B — với `GRANT` bỏ kiểm thứ tự (truyền cờ `ordered: false` vào `judgeChecklist`),
   bỏ mã `OUT_OF_ORDER` khỏi route cấp. Hỏi Owner; nếu giữ A, FE phải tick theo `order`.

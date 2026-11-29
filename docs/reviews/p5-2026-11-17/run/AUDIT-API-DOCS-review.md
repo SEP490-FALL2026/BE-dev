@@ -23,14 +23,14 @@ Skill đã đọc/dùng: `superpowers:verification-before-completion` (mỗi k�
 
 Kết quả 5 điểm "tự nhận chưa chắc":
 
-| Điểm                                                                       | Kết luận                                                                                                                                                  |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `notifications.md` ~2038 `SUBSCRIPTION_RENEWAL_KEPT`                       | Gần đúng; ghi chú "không xét `autoRenew`" **đúng** (`alerts/renewal-adjustment-alerts.policy.ts:38`). Thiếu: so với `target` chứ không phải số cần (T-3). |
-| `notifications.md` ~2149 `SUBSCRIPTION_AUTO_RENEWAL_INCIDENT`              | Người nhận **đúng** (IT Admin + Finance + Người duyệt chi, cả hai nhánh). Thiếu điều kiện "còn ghế đang giữ" và cửa sổ 60 ngày ở nhánh (1) (T-1).         |
-| `annotations/subscription-renewals.md:48` (`suggestedChoice`, `canCancel`) | **Đúng** từng nhánh (`seats-needed/renewal-seats-needed.policy.ts` `suggestedChoiceOf`, `cancelProblem`).                                                 |
-| `annotations/subscription-renewals.md:69` (`nextPeriod`, `closure`)        | **Đúng** (`record/renewal-record.policy.ts` `nextPeriodProblem`, `nextStartProblem`; `subscription-renewal.dto.ts:89-103`).                               |
-| `changes/2026-11-17-prompt5.md:297` (seed lại)                             | Sự kiện đúng (migration `20261117110100` dòng 45 đổi `PROPOSED`⟹`STALE`) nhưng **thiếu lý do thật** phải seed lại (T-4).                                  |
-| `VENDOR_ACCOUNT_DISCREPANCY_OPENED`, `OUT_OF_PROCESS_CASE_REPORTED`        | Cơ bản đúng; thiếu tần suất của collector, người nhận khi `applicationId = null`, và giữ thông báo khi phòng chưa có trưởng phòng (T-5, T-6).             |
+| Điểm | Kết luận |
+| --- | --- |
+| `notifications.md` ~2038 `SUBSCRIPTION_RENEWAL_KEPT` | Gần đúng; ghi chú "không xét `autoRenew`" **đúng** (`alerts/renewal-adjustment-alerts.policy.ts:38`). Thiếu: so với `target` chứ không phải số cần (T-3). |
+| `notifications.md` ~2149 `SUBSCRIPTION_AUTO_RENEWAL_INCIDENT` | Người nhận **đúng** (IT Admin + Finance + Người duyệt chi, cả hai nhánh). Thiếu điều kiện "còn ghế đang giữ" và cửa sổ 60 ngày ở nhánh (1) (T-1). |
+| `annotations/subscription-renewals.md:48` (`suggestedChoice`, `canCancel`) | **Đúng** từng nhánh (`seats-needed/renewal-seats-needed.policy.ts` `suggestedChoiceOf`, `cancelProblem`). |
+| `annotations/subscription-renewals.md:69` (`nextPeriod`, `closure`) | **Đúng** (`record/renewal-record.policy.ts` `nextPeriodProblem`, `nextStartProblem`; `subscription-renewal.dto.ts:89-103`). |
+| `changes/2026-11-17-prompt5.md:297` (seed lại) | Sự kiện đúng (migration `20261117110100` dòng 45 đổi `PROPOSED`⟹`STALE`) nhưng **thiếu lý do thật** phải seed lại (T-4). |
+| `VENDOR_ACCOUNT_DISCREPANCY_OPENED`, `OUT_OF_PROCESS_CASE_REPORTED` | Cơ bản đúng; thiếu tần suất của collector, người nhận khi `applicationId = null`, và giữ thông báo khi phòng chưa có trưởng phòng (T-5, T-6). |
 
 ## Sai (FE code sai nếu làm theo tài liệu)
 

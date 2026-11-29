@@ -8,15 +8,15 @@
 
 ## Tóm tắt
 
-| Mục                                    | Kết luận                                                                                                                                                                                                                                                                                                         |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| (a) merge `0f3d07d8`                   | **Không mất gì**. Chỉ một file xung đột (`catalog.steps.ts`), giữ đúng cả hai phía. Migration: nhánh `feat/mf2-mf3` không thêm migration nào sau base `dc879586` ⟹ không trùng/lẫn số. Fixture R28 + bảng trạng thái vào đủ. 1 Nit (FY1-07).                                                                     |
-| (b) `3ce3328b` B1A-02                  | **SỬA CHƯA ĐỦ**: seed hết gọi route tỷ giá, hết USD, hết `expectedEndDate`, hết `pricingModel`/`LICENSED` (grep sạch). Nhưng thêm `contractEndInDays: 20` cho NV-CTR1 làm **flow nightly `mf1-group-request` đỏ** (FY1-01, Required).                                                                            |
-| (c) `21914df6` B1A-03                  | **ĐÃ SỬA ĐÚNG** phần chính (nguồn giá gói chỉ đọc VND; PATCH không hạ `ACTIVE`→`DRAFT`, 422 `STILL_DRAFT`). Còn một đường đọc giá theo thuê bao đi vòng (FY1-03, Optional) và câu "mọi đường đọc giá đi qua đây" của D-46 sai.                                                                                   |
+| Mục | Kết luận |
+| --- | --- |
+| (a) merge `0f3d07d8` | **Không mất gì**. Chỉ một file xung đột (`catalog.steps.ts`), giữ đúng cả hai phía. Migration: nhánh `feat/mf2-mf3` không thêm migration nào sau base `dc879586` ⟹ không trùng/lẫn số. Fixture R28 + bảng trạng thái vào đủ. 1 Nit (FY1-07). |
+| (b) `3ce3328b` B1A-02 | **SỬA CHƯA ĐỦ**: seed hết gọi route tỷ giá, hết USD, hết `expectedEndDate`, hết `pricingModel`/`LICENSED` (grep sạch). Nhưng thêm `contractEndInDays: 20` cho NV-CTR1 làm **flow nightly `mf1-group-request` đỏ** (FY1-01, Required). |
+| (c) `21914df6` B1A-03 | **ĐÃ SỬA ĐÚNG** phần chính (nguồn giá gói chỉ đọc VND; PATCH không hạ `ACTIVE`→`DRAFT`, 422 `STILL_DRAFT`). Còn một đường đọc giá theo thuê bao đi vòng (FY1-03, Optional) và câu "mọi đường đọc giá đi qua đây" của D-46 sai. |
 | (d) `fc272d94` C-R1 + `20261113004000` | **ĐÃ SỬA ĐÚNG**. Trigger giữ nguyên 4 nhánh cũ (so từng dòng với `…003800`), thêm nhánh vào K4; không quét dữ liệu nên deploy không fail; race an toàn (ghi thuê bao khóa plan `FOR UPDATE`/`FOR SHARE`); số migration tăng dần sau mọi migration của cả hai nhánh. 2 Optional test/dữ liệu cũ (FY1-04, FY1-05). |
-| (e) `af7d45e9` C-R2                    | **ĐÃ SỬA ĐÚNG**: D-32/D-33/D-36 khớp code (đã đối chiếu `assertPricingModelDerived`, `assertTermOfKind`, `lockDuplicateCheck` trước `duplicateCandidates`, `pricingModelOf`).                                                                                                                                    |
-| (e) `63e1365d` C-R3                    | **ĐÃ SỬA ĐÚNG**: module card catalog/installation khớp code (`CatalogBootstrapApi.seedStandardFunctionalGroups`, `duplicateOf` dùng `searchKey`, `collectorApplications` suy cờ liên lạc từ `systemKey === 'COMMUNICATION'`, CHECK logo ≤ 500 https).                                                            |
-| (e) `61e910fc` phần catalog            | **Không nới assertion**: 3 expect của `missingDataOf` dời nguyên sang `price/subscription-price.policy.spec.ts` (tách 2 `it`); `subscription.policy.spec.ts` còn đúng 400 dòng; `subscription/` đúng 25 file.                                                                                                    |
+| (e) `af7d45e9` C-R2 | **ĐÃ SỬA ĐÚNG**: D-32/D-33/D-36 khớp code (đã đối chiếu `assertPricingModelDerived`, `assertTermOfKind`, `lockDuplicateCheck` trước `duplicateCandidates`, `pricingModelOf`). |
+| (e) `63e1365d` C-R3 | **ĐÃ SỬA ĐÚNG**: module card catalog/installation khớp code (`CatalogBootstrapApi.seedStandardFunctionalGroups`, `duplicateOf` dùng `searchKey`, `collectorApplications` suy cờ liên lạc từ `systemKey === 'COMMUNICATION'`, CHECK logo ≤ 500 https). |
+| (e) `61e910fc` phần catalog | **Không nới assertion**: 3 expect của `missingDataOf` dời nguyên sang `price/subscription-price.policy.spec.ts` (tách 2 `it`); `subscription.policy.spec.ts` còn đúng 400 dòng; `subscription/` đúng 25 file. |
 
 Số finding mới: **Required 2** (FY1-01, FY1-02), **Optional 4** (FY1-03…FY1-06), **Nit 2** (FY1-07, FY1-08). Không Critical.
 
@@ -25,7 +25,6 @@ Số finding mới: **Required 2** (FY1-01, FY1-02), **Optional 4** (FY1-03…FY
 ## (a) Merge FIX-B1.0 `0f3d07d8` (`Merge branch 'feat/mf2-mf3' into feat/fe-feedback`)
 
 Bằng chứng:
-
 - `git show 0f3d07d8 --cc` chỉ có hunk `src/cli/seed/steps/catalog.steps.ts` (`planDifferences`). Kết quả: bỏ `pricingModel` (phía fe-feedback, CT-1/B-5) **và** giữ `hasAdminConsole` (phía mf2) — đúng. `planBody` (dòng 75-86 ở `47fb5097`) giữ `hasAdminConsole` của mf2, bỏ `pricingModel`; `oneApplication` (dòng 52-60) dùng lệnh một của CT-1 (`plan: firstPlanBody(first)`, không `kind`, không `communication`) — body này khớp `createApplicationBodySchema` strict (`application-intake.dto.ts:19-35`, `firstPlanSchema` = `declarePlanBodySchema` bỏ `applicationId`/`pricingModel`, vẫn có `hasAdminConsole`).
 - File cả hai phía cùng sửa (`comm` của hai `git diff --name-only` từ base `dc879586`): `docs/generated/module-graph.md`, `catalog.steps.ts`, `test/support/ghost-seat-row.ts`, `ghost-seat-world.ts`. Hai file ghost-seat giống hệt nhau ở hai phía (cherry-pick `a3dd4e67` ↔ `2ec03e4f`; `git diff ^2 0f3d07d8` rỗng).
 - `git diff --stat dc879586 ^2` (37 file) so với `git diff --stat ^1 0f3d07d8` (34 file): mọi file mf2 đều vào merge, trừ 3 file kể trên (đã có sẵn ở ^1 hoặc là file sinh). Không có file `src/modules/**` hay `prisma/**` nào ở phía mf2 ⟹ không mất logic nghiệp vụ MF-2/MF-3, không có thay đổi FX/RQ/CT nào bị phía mf2 ghi đè.
@@ -37,7 +36,6 @@ Kết luận: **merge không mất gì**. Một Nit về commit message (FY1-07)
 ## (b) `3ce3328b` B1A-02 — SỬA CHƯA ĐỦ
 
 Phần đã đúng (grep `expectedEndDate|exchange|'USD'|LICENSED|pricingModel|communication|endDateOf|DemoRequestEnd` trong `src/cli/seed` và `test/**` dùng seed: chỉ còn `originalPrice … 'USD'` hợp lệ và các assertion phủ định):
-
 - Bước `finance.exchange-rates` xóa khỏi `finance.steps.ts`, `seed-steps.ts`, `needs` của `catalog.subscriptions`; `DemoFixture.exchangeRates` bỏ.
 - Cursor `508000 VND` + `originalPrice 20 USD` truyền ở `subscriptionTerms` (`catalog.steps.ts:211-217`) cho cả `POST` và `PATCH` bản nháp (dòng 285).
 - `termBody` thay `withEnd` ở 3 đường gửi (`request.steps.ts:73,80,86`) và bản nháp (`extras.steps.ts`); `termRunOf` (`core/term-limit.ts:150-164`) neo theo ngày bắt đầu nên `termMonths: 1` = đúng 1 tháng giá ⟹ các ca ngân sách R10/R21/R11 giữ nghĩa.
@@ -130,14 +128,14 @@ Phần chưa đủ: thay đổi dữ liệu của NV-CTR1 không được đối
 
 ## Rà D-n
 
-| D-n  | Kết luận                                                                                                             |
-| ---- | -------------------------------------------------------------------------------------------------------------------- |
-| D-32 | Khớp code sau `af7d45e9`.                                                                                            |
-| D-33 | Khớp code (khóa advisory trước kiểm trùng).                                                                          |
-| D-36 | Khớp code; FE cần biết đầy đủ.                                                                                       |
+| D-n | Kết luận |
+| --- | --- |
+| D-32 | Khớp code sau `af7d45e9`. |
+| D-33 | Khớp code (khóa advisory trước kiểm trùng). |
+| D-36 | Khớp code; FE cần biết đầy đủ. |
 | D-45 | Đúng phần seed; thiếu rà flows dùng seed (FY1-01, FY1-02); câu "4 suite seed integration xanh" chưa kiểm được ở đây. |
-| D-46 | Đúng hướng; câu "mọi đường đọc giá" sai (FY1-03).                                                                    |
-| D-48 | Khớp code và migration; quyết định chặn cả TERM đã hết cần Owner thấy (FY1-06).                                      |
+| D-46 | Đúng hướng; câu "mọi đường đọc giá" sai (FY1-03). |
+| D-48 | Khớp code và migration; quyết định chặn cả TERM đã hết cần Owner thấy (FY1-06). |
 
 ## Test cũ bị nới / dự đoán CI
 
@@ -146,11 +144,11 @@ Phần chưa đủ: thay đổi dữ liệu của NV-CTR1 không được đối
 
 ## Mutation đề xuất
 
-| File                                                                                 | Chuỗi cũ                                                   | Chuỗi mới                           | Lệnh test                                                                                                              |
-| ------------------------------------------------------------------------------------ | ---------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `src/modules/catalog/subscription/subscription-priced.repo.ts:18`                    | `unitPriceCurrency: DONG,`                                 | `unitPriceCurrency: { not: null },` | `pnpm test:integration -- test/integration/catalog/subscription-foreign-price.integration-spec.ts`                     |
-| `src/modules/catalog/subscription/subscription-priced.repo.ts:38`                    | `unitPriceCurrency: DONG,`                                 | `unitPriceCurrency: { not: null },` | như trên (ca `priceOf(planId, '2026-06-01')` phải đỏ)                                                                  |
-| `src/modules/catalog/subscription/subscription-change.service.ts:158`                | `if (current.status === 'ACTIVE' && status === 'DRAFT') {` | `if (false) {`                      | như trên (ca 422 `STILL_DRAFT` phải đỏ)                                                                                |
-| `prisma/migrations/20261113004000_ct1_plan_enters_k4_without_terms/migration.sql:42` | `s."kind" = 'TERM'`                                        | `s."kind" = 'PERPETUAL'`            | `pnpm test:integration -- test/integration/catalog/catalog-licensing-write-integrity.integration-spec.ts` (DB tạo lại) |
-| `src/modules/catalog/plan/plan.service.ts:283`                                       | `'TERM_SUBSCRIPTIONS',`                                    | (xóa dòng)                          | như trên (409 thành 422 `PROVISIONING_TYPE_MISMATCH`)                                                                  |
-| `src/cli/seed/fixture/shared-demo-v4/organization.ts:107`                            | `contractEndInDays: 20`                                    | `contractEndInDays: 400`            | `pnpm test -- src/cli/seed/fixture/shared-demo-v4.spec.ts` (và sau FY1-01: `pnpm test:flows`)                          |
+| File | Chuỗi cũ | Chuỗi mới | Lệnh test |
+| --- | --- | --- | --- |
+| `src/modules/catalog/subscription/subscription-priced.repo.ts:18` | `unitPriceCurrency: DONG,` | `unitPriceCurrency: { not: null },` | `pnpm test:integration -- test/integration/catalog/subscription-foreign-price.integration-spec.ts` |
+| `src/modules/catalog/subscription/subscription-priced.repo.ts:38` | `unitPriceCurrency: DONG,` | `unitPriceCurrency: { not: null },` | như trên (ca `priceOf(planId, '2026-06-01')` phải đỏ) |
+| `src/modules/catalog/subscription/subscription-change.service.ts:158` | `if (current.status === 'ACTIVE' && status === 'DRAFT') {` | `if (false) {` | như trên (ca 422 `STILL_DRAFT` phải đỏ) |
+| `prisma/migrations/20261113004000_ct1_plan_enters_k4_without_terms/migration.sql:42` | `s."kind" = 'TERM'` | `s."kind" = 'PERPETUAL'` | `pnpm test:integration -- test/integration/catalog/catalog-licensing-write-integrity.integration-spec.ts` (DB tạo lại) |
+| `src/modules/catalog/plan/plan.service.ts:283` | `'TERM_SUBSCRIPTIONS',` | (xóa dòng) | như trên (409 thành 422 `PROVISIONING_TYPE_MISMATCH`) |
+| `src/cli/seed/fixture/shared-demo-v4/organization.ts:107` | `contractEndInDays: 20` | `contractEndInDays: 400` | `pnpm test -- src/cli/seed/fixture/shared-demo-v4.spec.ts` (và sau FY1-01: `pnpm test:flows`) |

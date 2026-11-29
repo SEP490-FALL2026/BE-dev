@@ -1,7 +1,6 @@
 # Đêm 17/11 — kế hoạch của chat điều phối 123 (Owner chốt qua chat 122)
 
 ## Quyết định Owner
-
 1. R2-8 = làm `S20-T4c` (A1).
 2. A2-12 = không làm, để 4b.
 3. Đưa prompt 5 sang WDP **ngay trong đêm** khi `feat/p5` xanh.
@@ -11,7 +10,6 @@
    - được push nhánh tính năng và chạy CI ở cả hai repo BE.
 
 ## Trình tự
-
 1. **SEP:**
    - merge vào `feat/p5` theo thứ tự A2 (lõi) → A1 → C → B, kiểm sau mỗi lần merge (theo `feedback_batch_review_depth`);
    - full CI GitHub, `test:flows`, `seed:local` trên DB trống;
@@ -37,7 +35,6 @@
    - Báo cáo sáng `MORNING-REPORT.md`: đã làm, `D-n` tự chốt, việc Owner.
 
 ## Việc Owner sáng mai
-
 1. Merge, deploy WDP (VPS deploy từ WDP `main`).
 2. Modal AI.
 3. Seed lại.
@@ -45,7 +42,6 @@
 5. Giao FE.
 
 ## Audit bắt buộc trước khi báo xong (Owner 17/11 đêm, qua chat 122)
-
 Mỗi nhánh A2, A1, C, B và bản WDP (patch + adapter MongoDB) phải được kiểm theo các mục dưới, biên bản ghi vào `p5/AUDIT-<nhánh>.md`,
 tóm tắt ở `MORNING-REPORT.md`.
 
@@ -62,15 +58,13 @@ tóm tắt ở `MORNING-REPORT.md`.
 6. **Chỉ báo xong** khi CI GitHub đầy đủ xanh trên cả hai repo.
 
 ## Sau prompt 5 (Owner 17/11 chiều)
-
 Thứ tự:
-
 1. Xong WDP-2.
 2. Gom về 2 thư mục BE. Owner push và merge `dev`, sau đó xóa các nhánh chỉ dùng để chạy CI.
 3. Lượt kiểm nhỏ trước khi giao FE:
    - smoke API thật theo vai (local đã seed);
    - mutation ở 3–4 chỗ chính: số seat cần, điểm điều chỉnh, thông báo lô, render biến vắng.
-     Đối chiếu nghiệp vụ từng dòng để prompt 4a.
+   Đối chiếu nghiệp vụ từng dòng để prompt 4a.
 4. Dọn `verify-logs`.
 5. Hướng dẫn deploy AI: `AI-DEPLOY-GUIDE.md`.
 6. Seed mở rộng: `SEED-AUDIT.md` → spec → chat Sonnet → audit.

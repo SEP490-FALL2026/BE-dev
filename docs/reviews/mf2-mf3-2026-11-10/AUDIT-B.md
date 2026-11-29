@@ -58,11 +58,11 @@ chỉ là của route/tính năng đã bỏ (P12, P15, handover), test routing M
 - **Sửa:** trong vòng `FOR rec` của phần 2, sau mỗi `INSERT budget_commitment_releases` thêm `INSERT INTO audit_events` actor `SYSTEM`, action
   `BUDGET_COMMITMENT.RELEASED`, `after = {requestId, year, amountMinor, heldMinor: '0', reason: 'REQUEST_CANCELLED', reasonText: null}`; sau
   `UPDATE access_requests` thêm `ACCESS_REQUEST.CANCELLED` với `{requestId, from: rec.state, to: 'CANCELLED', reasonKind: 'SYSTEM_SCOPE_REMOVED',
-cancelledByEmployeeId: null, commitmentsReleased, releasedMinor}` (đúng hình `beneficiary-gone-closing.service.ts:115-126`), `correlation_id` =
+  cancelledByEmployeeId: null, commitmentsReleased, releasedMinor}` (đúng hình `beneficiary-gone-closing.service.ts:115-126`), `correlation_id` =
   tên migration. Migration chưa triển khai nên sửa tại chỗ được (cùng phép đã dùng ở D-98). Thông báo cho người gửi: thêm dòng `notifications`
   hoặc ghi rõ ở HANDOFF là không báo (CẦN-OWNER nhỏ, khuyến nghị báo).
 - **Mutation:** integration migration X-SA.1b: sau khi chạy, `SELECT count(*) FROM audit_events WHERE action IN ('ACCESS_REQUEST.CANCELLED',
-'BUDGET_COMMITMENT.RELEASED') AND correlation_id = '<migration>'` = số Request hủy + số cam kết trả. Xóa một `INSERT` ⟹ đỏ.
+  'BUDGET_COMMITMENT.RELEASED') AND correlation_id = '<migration>'` = số Request hủy + số cam kết trả. Xóa một `INSERT` ⟹ đỏ.
 
 ### B-3 · Required · CẦN-OWNER · Cấp lại đúng thuê bao sau khi hết ân hạn bị chặn `OVERLAP` dù tác vụ thu hồi chưa ai làm
 
@@ -196,7 +196,7 @@ cancelledByEmployeeId: null, commitmentsReleased, releasedMinor}` (đúng hình 
 ## Nit
 
 - **B-13 · Nit:** `afterRightReplaced` ghi lý do `TRANSFER_EFFECTIVE` với reference `transfer:regrant:assignment:<id>` (`seat-release.service.ts:24,
-124`): sổ cam kết của Finance hiện "điều chuyển regrant" như một mã điều chuyển; FE nào tách `transferId` từ reference sẽ được `regrant`. Đặt
+  124`): sổ cam kết của Finance hiện "điều chuyển regrant" như một mã điều chuyển; FE nào tách `transferId` từ reference sẽ được `regrant`. Đặt
   reference riêng `regrant:assignment:<id>` và cho `assignmentOfTransferReference` nhận cả hai mẫu.
 - **B-14 · Nit:** `ProvisioningTaskRepo.hasLiveRevocation` (`provisioning-task.repo.ts:349-355`) đếm cả `COMPLETED`; tên và JSDoc ("working the
   assignment") nói khác. Đúng kết quả (quyền đã thu hồi thì không còn mở) nhưng dễ dùng sai ở nơi khác: đổi tên `hasRevocationNotDropped` hoặc lọc
@@ -207,7 +207,7 @@ cancelledByEmployeeId: null, commitmentsReleased, releasedMinor}` (đúng hình 
 ## Ghi chú ngoài phạm vi / cho người đang sửa working tree
 
 - Bản sửa **chưa commit** của `provisioning-k1-checklist.service.ts` (`k1StillToDoOf`) dùng `Promise.all([...liveRevocationsOf(…, tx),
-…openPersonalSeatsOf(…, tx)])` trên cùng `tx` — trái `docs/rules/database-business.md:88-91` (gate `module-layout` R2 sẽ đỏ) — và
+  …openPersonalSeatsOf(…, tx)])` trên cùng `tx` — trái `docs/rules/database-business.md:88-91` (gate `module-layout` R2 sẽ đỏ) — và
   `getOrganization()` không truyền `tx`. Đổi thành hai `await` tuần tự.
 - `QĐ-111h` (đã có ở mốc `373bb6b`) bỏ GH-3 và đổi GH-2 thành "10 Request cấp mới đã gửi mỗi tuần"; `request-limits.policy.ts` vẫn đếm Request mở và
   giữ GH-3. Thuộc MF-1/SPEC FE, không thuộc SPEC này; ghi để vùng phụ trách MF-1 đối chiếu.

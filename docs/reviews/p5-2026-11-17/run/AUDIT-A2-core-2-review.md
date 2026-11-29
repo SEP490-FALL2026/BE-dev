@@ -1,14 +1,12 @@
 # AUDIT-A2-core-2 — review chỉ đọc vùng FX-T8, FX-T9a, FX-T9b, FX-T10 (17/11/2026)
 
 **Skill đã đọc/dùng (Skill Preflight theo `D:\FPT\FALL2026\CLAUDE.md`):**
-
 - `agent-skills:code-review-and-quality`: dùng làm process + domain. Review theo 5 trục, gắn mức Critical/Required/Optional/Nit.
 - `superpowers:verification-before-completion`: dùng làm verification. Mọi kết luận đều trích `file:dòng` đã đọc bằng `git show 7d8586d5:<path>`.
   Không chạy test/pnpm/docker vì đề bài cấm. Vì vậy mọi nhận định "test bắt được / CI đỏ" ở đây đều là **lập luận tĩnh**, chưa có kết quả chạy.
 - Mapping: không có skill "review backend NestJS" riêng; `code-review-and-quality` là skill gần nhất.
 
 **Phạm vi:**
-
 - Repo `D:\FPT\FALL2026\Code\be-p5-a2`, nhánh `feat/p5-a2-fixes`, lõi `94a8ee84..7d8586d5`. Chỉ đọc qua git.
 - Commit thuộc vùng này:
   - `8a3e32e3` FX-T8;
@@ -38,7 +36,6 @@
 Những điểm đã kiểm và khớp (tóm tắt):
 
 **FX-T9a, FX-T9b (dừng thu thập):**
-
 - **Khóa và đua:**
   - `lockRegistrationChain` khóa máy rồi khóa đăng ký bằng `FOR UPDATE` (`registry.repo.ts:134-141`). Hai lời tạo cùng lúc vì vậy chạy
     nối tiếp; lần sau đọc lại thấy `OPEN` và ghi `INVALID DUPLICATE`.
@@ -69,7 +66,6 @@ Những điểm đã kiểm và khớp (tóm tắt):
   - Body `{}` strict (có test 422).
 
 **FX-T8 (allowlist theo ngày):**
-
 - `evaluateDays` chỉ bỏ riêng công cụ không có trong allowlist của ngày đó. Coverage được xét trên phần còn lại. Ngày bị bỏ hết thì
   `REJECTED NOT_IN_ALLOWLIST` (`ai-usage-day.policy.ts:73-84`).
 - `COLLECTOR_UNLISTED` so với bản allowlist hiện hành (`ai-usage-batch.service.ts:92-99`).
@@ -78,7 +74,6 @@ Những điểm đã kiểm và khớp (tóm tắt):
 - Tool chỉ gửi công cụ có trong allowlist của session (`Tool-wdp/ai_collector/be_batch.py:61-79`). Contract upload không đổi.
 
 **FX-T10 (gỡ tham số ZBB):**
-
 - Migration chỉ đổi dữ liệu và chạy lại được (`valid_to IS NULL`).
 - Đóng giá trị bằng `GREATEST(CURRENT_TIMESTAMP, valid_from)`, theo đúng tiền lệ `20261108500000`.
 - Có `RAISE NOTICE` khi giá trị khác mặc định. VPS có giá trị do Finance sửa vẫn an toàn: không xóa dòng, chỉ đóng.
@@ -236,23 +231,22 @@ Những điểm đã kiểm và khớp (tóm tắt):
 
 ## Lập luận mutation (tĩnh, chưa chạy)
 
-| Mutation ở chỗ chính                                       | Test bắt                                                                            |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Bỏ `acknowledged_from = NULL` trong `setCollectionStopped` | CHECK `23514` ⟹ 500. Các ca `:81`, `:243` dùng `h.collected` (đã xác nhận) đỏ       |
-| Bỏ `hasOpen`                                               | Lần 2 vướng unique ⟹ retry ⟹ lại `23505` ⟹ 500. Ca `:135` và `:157` đỏ              |
-| Bỏ kiểm `collectionStoppedAt`                              | Ca `:135` (mong `ALREADY_STOPPED`) đỏ                                               |
-| Bỏ kiểm người giữ                                          | Ca `:172` (404 cho người khác và IT) đỏ                                             |
-| Bỏ `RequireRoles('IT_ADMIN')`                              | `:131`, `:240` (403) đỏ                                                             |
-| `selfHandled` luôn `false`                                 | `:189` đỏ                                                                           |
-| Bỏ `invalidateOpenStopRequests`                            | `:293` (DB còn `OPEN`) đỏ                                                           |
-| `dueAt` theo ngày lịch                                     | Unit `stop-request.policy.spec.ts` (ca thứ Sáu ⟹ thứ Ba) đỏ                         |
-| FX-T8: xét coverage trên `day.tools`                       | Unit `ai-usage-day.policy.spec.ts` ("judges the coverage on what is left") đỏ       |
-| FX-T8: `unlisted` so với allowlist của ngày                | Unit "does not tell the review…" và integration `:410` (`unlistedClaude() == 0`) đỏ |
-| FX-T10: bỏ `UPDATE` trong migration                        | Integration `operating-parameters-http:412` (`valid_to` khác null) đỏ               |
-| Retry race bị bỏ                                           | **Không test nào bắt** (nhánh không chạy tới được, N2)                              |
+| Mutation ở chỗ chính | Test bắt |
+| -- | -- |
+| Bỏ `acknowledged_from = NULL` trong `setCollectionStopped` | CHECK `23514` ⟹ 500. Các ca `:81`, `:243` dùng `h.collected` (đã xác nhận) đỏ |
+| Bỏ `hasOpen` | Lần 2 vướng unique ⟹ retry ⟹ lại `23505` ⟹ 500. Ca `:135` và `:157` đỏ |
+| Bỏ kiểm `collectionStoppedAt` | Ca `:135` (mong `ALREADY_STOPPED`) đỏ |
+| Bỏ kiểm người giữ | Ca `:172` (404 cho người khác và IT) đỏ |
+| Bỏ `RequireRoles('IT_ADMIN')` | `:131`, `:240` (403) đỏ |
+| `selfHandled` luôn `false` | `:189` đỏ |
+| Bỏ `invalidateOpenStopRequests` | `:293` (DB còn `OPEN`) đỏ |
+| `dueAt` theo ngày lịch | Unit `stop-request.policy.spec.ts` (ca thứ Sáu ⟹ thứ Ba) đỏ |
+| FX-T8: xét coverage trên `day.tools` | Unit `ai-usage-day.policy.spec.ts` ("judges the coverage on what is left") đỏ |
+| FX-T8: `unlisted` so với allowlist của ngày | Unit "does not tell the review…" và integration `:410` (`unlistedClaude() == 0`) đỏ |
+| FX-T10: bỏ `UPDATE` trong migration | Integration `operating-parameters-http:412` (`valid_to` khác null) đỏ |
+| Retry race bị bỏ | **Không test nào bắt** (nhánh không chạy tới được, N2) |
 
 **CI có thể đỏ:** đọc tĩnh không thấy test nào sẽ đỏ trong vùng này. Các chỗ đã kiểm:
-
 - shape strict của `/me/devices`: cả hai nơi map đã thêm field;
 - registry ví dụ OpenAPI;
 - số đếm tham số;
