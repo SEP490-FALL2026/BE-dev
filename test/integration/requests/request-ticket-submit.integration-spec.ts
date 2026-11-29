@@ -114,6 +114,14 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
     return Number(rows[0].count);
   };
 
+  const countTicketsFor = async (employeeId: string): Promise<number> => {
+    const { rows } = await h.ctx.sql.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM request_tickets WHERE requester_employee_id = $1`,
+      [employeeId],
+    );
+    return Number(rows[0].count);
+  };
+
   it('§7.2 A: submits 3 paid items with positions 1..3, monthly_price_minor saved, and audit REQUEST_TICKET.SUBMITTED', async () => {
     const emp = await h.staff(world.pDes, 'W4-SUB-A');
     const res = await postTicket(emp.account, [
@@ -235,6 +243,19 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
     expect(h.detailsOf(resD)).toEqual({
       items: [{ position: 2, planId: world.plans.k5Internal, reason: 'NOT_PAID_IN_CATALOG' }],
     });
+
+    const empHeldK5 = await h.staff(world.pDes, 'W4-SUB-D2');
+    await h.hold('W4-SUB-D2', world.plans.k5Internal);
+    const resHeldK5 = await postTicket(empHeldK5.account, [
+      { planId: world.plans.figmaFull, businessReason: 'Paid', termMonths: 3 },
+      { planId: world.plans.k5Internal, businessReason: 'Held internal free' },
+    ]).expect(422);
+    expect(h.codeOf(resHeldK5)).toBe('REQUEST_TICKET.ITEMS_REFUSED');
+    expect(h.detailsOf(resHeldK5)).toEqual({
+      items: [{ position: 2, planId: world.plans.k5Internal, reason: 'NOT_PAID_IN_CATALOG' }],
+    });
+    expect(await countTicketsFor(empHeldK5.employeeId)).toBe(0);
+    expect(await countRequestsFor(empHeldK5.employeeId)).toBe(0);
 
     const resE = await postTicket(emp.account, [
       { planId: world.plans.figmaFull, businessReason: 'One', termMonths: 3 },
