@@ -127,16 +127,19 @@ describe('KPI-2 GET /api/v1/access-request-timing-summary (integration, real Pos
   it('computes A median (100/200/400 -> 200), excludes E incomplete, enforces F 367-day 422 & G 403', async () => {
     const u = await makeUnit();
     const today = h.today();
+    const m2 = await h.staff(u.department, `K2-A2-${counter}`);
+    const m3 = await h.staff(u.department, `K2-A3-${counter}`);
+    const m4 = await h.staff(u.department, `K2-A4-${counter}`);
 
     const r1 = await completePaidRequest(u);
-    const r2 = await completePaidRequest(u);
-    const r3 = await completePaidRequest(u);
+    const r2 = await completePaidRequest({ ...u, member: m2 });
+    const r3 = await completePaidRequest({ ...u, member: m3 });
     await setDuration(r1, 100);
     await setDuration(r2, 400);
     await setDuration(r3, 200);
 
     // Incomplete grant (E): claimed but not completed
-    const openId = await h.waitingForApprover(u, plan, { amount: 5 * M });
+    const openId = await h.waitingForApprover({ ...u, member: m4 }, plan, { amount: 5 * M });
     await h.decideSpend(openId, { decision: 'APPROVE' }, h.boss.account).expect(200);
     const openTaskId = h.dataOf<{ task: { id: string } }>(
       await h.grant({ requestId: openId, subscriptionId }).expect(201),

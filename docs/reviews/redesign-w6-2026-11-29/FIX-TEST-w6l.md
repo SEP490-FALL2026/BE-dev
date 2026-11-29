@@ -13,13 +13,18 @@
 | 4–7 | `(a)` Test mới C-KPI2 | `test/integration/requests/access-request-timing-summary.integration-spec.ts` (4 ca: `A/E/F/G`, `C/C2`, `C4/C5`, `D/D2/D3`) | `makeUnit()` gọi `h.departmentWithHead(...)` nhưng chưa gán `h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 })`, nên `h.grant`/`h.claim` bị 403 `PROVISIONING.NOT_IN_CHARGE` | Gọi `h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 })` trong `makeUnit()` |
 | 8 | `(a)` Test mới C-PAR | `test/integration/operating-parameters/parameter-reason-schema.integration-spec.ts:43` (`F: rejects invalid reason (tabs and newlines only)`) | PostgreSQL `btrim(text)` 1 tham số chỉ cắt dấu cách ASCII `' '` (`0x20`), không cắt `\t`/`\n`/`\r` | Sửa `prisma/migrations/20261213000000_w6_parameter_change_reason/migration.sql` dùng `regexp_replace("reason", '^[[:space:]]+|[[:space:]]+$', '', 'g')` |
 
-## 2. Spec mới / sửa của đợt đã XANH trên lượt 1 (`46315045462`)
+## 2. Kết quả kiểm lại trên CI #1b (`46317867374`)
+
+- `http-contract` (`131/131` suites), `quality`, `integration-inband`, `e2e-smoke`, `integration (1)` (`36` file nền), `integration (3)` (`41` file nền): **PASS / 0 đỏ mới** (các mục #1, #2, #3, #8 và 3/4 test #4–7 của `access-request-timing-summary.integration-spec.ts` đều xanh).
+- Còn đúng **1** ca đỏ mới tại `access-request-timing-summary.integration-spec.ts` (`computes A median...`): test dùng cùng 1 nhân viên (`u.member`) xin cùng `plan` 4 lần sau khi đã được cấp seat → lần 2 gặp `409 ACCESS_REQUEST.ALREADY_HOLDS_ACCESS`. Đã sửa fixture tạo 3 nhân viên khác trong cùng phòng ban (`m2`, `m3`, `m4`), kiểm chứng cùng CI #2 sau M-MSG.
+
+## 3. Spec mới / sửa của đợt đã XANH trên lượt 1 (`46315045462`) & lượt 1b (`46317867374`)
 
 - `quality` (`11m0s`), `integration-inband` (`5m59s`), `e2e-smoke` (`1m33s`): **PASS 100%**.
 - `http-contract` mới/sửa của đợt: `audit-actions.http-spec.ts`, `audit-events.http-spec.ts`, `policies-document.http-spec.ts`, `plan-declaration.http-spec.ts`, `openapi-input-enums.http-spec.ts`, `openapi-response-examples.http-spec.ts` **PASS**.
 - `integration` mới/sửa của đợt: `policy-document-published-only.integration-spec.ts`, `plan-http.integration-spec.ts`, `application-intake-http.integration-spec.ts` **PASS** (`contract-link-integrity.integration-spec.ts` giữ nguyên 4 đỏ có sẵn từ nền `46116992628`).
 
-## 3. Nợ cũ trên `dev` (`46116992628` — giữ nguyên **0** thay đổi ở lượt 1)
+## 4. Nợ cũ trên `dev` (`46116992628` — giữ nguyên **0** thay đổi ở lượt 1)
 
 Ghi nhận đủ **108 file / 638 mục** đều đã đỏ cùng test & nguyên nhân trên run nền `46116992628` (`0` test nền nào bị tăng số test đỏ; riêng `seat-guards-http.integration-spec.ts` ca `US-04-03 AC-5` dao động lock timing giữa 409 trên nền và lock timeout trên lượt 1):
 
