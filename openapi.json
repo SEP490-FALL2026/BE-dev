@@ -85001,7 +85001,7 @@
             }
           },
           "409": {
-            "description": "The checklist policy changed (POLICY.VERSION_CHANGED) or none is in force (POLICY.NOT_IN_FORCE). No item is decided.",
+            "description": "The checklist policy changed (POLICY.VERSION_CHANGED) or none is in force (POLICY.NOT_IN_FORCE). No item is decided for these checklist failures. An item that cannot be priced stops the call; items already decided stay saved, resending is safe.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -85283,7 +85283,7 @@
             }
           },
           "409": {
-            "description": "The checklist policy changed (POLICY.VERSION_CHANGED) or none is in force (POLICY.NOT_IN_FORCE). No item is decided.",
+            "description": "The checklist policy changed (POLICY.VERSION_CHANGED) or none is in force (POLICY.NOT_IN_FORCE). No item is decided for these checklist failures. An item that cannot be priced stops the call; items already decided stay saved, resending is safe.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },

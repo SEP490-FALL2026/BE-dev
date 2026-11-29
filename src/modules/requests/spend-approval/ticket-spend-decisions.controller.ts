@@ -49,7 +49,7 @@ export class TicketSpendDecisionsController {
     {
       status: HttpStatus.CONFLICT,
       description:
-        'The checklist policy changed (POLICY.VERSION_CHANGED) or none is in force (POLICY.NOT_IN_FORCE). No item is decided.',
+        'The checklist policy changed (POLICY.VERSION_CHANGED) or none is in force (POLICY.NOT_IN_FORCE). No item is decided for these checklist failures. An item that cannot be priced stops the call; items already decided stay saved, resending is safe.',
       examples: [CHECKLIST_ERROR_EXAMPLES.VERSION_CHANGED, CHECKLIST_ERROR_EXAMPLES.NOT_IN_FORCE],
     },
     {
