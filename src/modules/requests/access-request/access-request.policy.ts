@@ -254,9 +254,6 @@ export const isK1AnnualPlan = (plan: {
 export type RequestStepState =
   'PENDING' | 'WAITING' | 'APPROVED' | 'REJECTED' | 'CLOSED' | 'COMPLETED' | 'NOT_REQUIRED';
 
-/** Compatibility alias for consumers outside this refactor wave's file ownership. */
-export type AccessRequestStepState = RequestStepState;
-
 export const isOpenStepState = (state: RequestStepState): boolean => state === 'PENDING' || state === 'WAITING';
 
 export type TermRefusalDetails =

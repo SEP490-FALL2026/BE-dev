@@ -1,5 +1,5 @@
 import { requestStateSchema } from '../access-request/access-request.dto';
-import type { AccessRequestStepState } from '../access-request/access-request.policy';
+import type { RequestStepState } from '../access-request/access-request.policy';
 import {
   canWithdrawOwn,
   isStateList,
@@ -81,7 +81,7 @@ describe('the states a row of the list may have', () => {
 });
 
 describe('where the request waits at the need step', () => {
-  const step = (id: string, state: AccessRequestStepState, assignee: string | null = null) => ({
+  const step = (id: string, state: RequestStepState, assignee: string | null = null) => ({
     id,
     state,
     assignee,
