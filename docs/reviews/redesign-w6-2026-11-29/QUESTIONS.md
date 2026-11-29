@@ -3,7 +3,7 @@
 > **Bản 2.1 (29/11 đêm, kiểm cuối 2.0):** `OQ-W6-20` thêm câu con về ngôn ngữ mặc định khi thiếu `Accept-Language` (tác động của bảng tra theo `code`); `W6A-18` ghi rõ phần `KIND_MISMATCH` không áp; "Câu còn mở" trỏ §7.6. Không có trả lời Owner mới.
 >
 > **Bản 2.0 (29/11 tối):** Owner đổi hướng — **đợt 6 rút gọn**, không tách route nào (SPEC 2.0, PLAN 2.0). Bảng _Đợt 6 rút gọn_ dưới đây ghi từng trả lời/câu cũ **còn áp** hay **không áp**; phần sau (bản 1.1–1.3) giữ nguyên làm lịch sử,
-> mỗi dòng đọc kèm cột trạng thái. Còn mở: **OQ-W6-20** (shape thông điệp vi/en; mặc định A, ghi `D-n` _cần Owner_).
+> mỗi dòng đọc kèm cột trạng thái. Không còn câu mở: **OQ-W6-20** Owner trả lời 29/11 đêm — thiếu `Accept-Language` ⟹ **tiếng Việt** (mặc định A).
 
 ## Đợt 6 rút gọn — trạng thái từng trả lời (Owner 29/11 tối)
 
@@ -27,7 +27,7 @@
 | OQ-W6-1 … OQ-W6-10, OQ-W6-15, OQ-W6-19     | câu tách route / chữ QĐ / thay `planWorkspaceProfileSet`                | **không áp — đợt 6 rút gọn**                                                                                                  | —          |
 | OQ-W6-11, 13, 14 (tự chốt T-W6-17, 18, 19) | danh mục kèm nhãn; HTML không thư viện; PR hóa đơn sớm                  | T-W6-17, T-W6-18 **áp**; T-W6-19 không áp (không có PR hóa đơn sớm)                                                           | SPEC §14   |
 | OQ-W6-12, 16, 17, 18                       | `KPI-2`; seed; action động; `K3`                                        | **áp** theo các dòng W6A-12/16/17/18 ở trên                                                                                   | —          |
-| OQ-W6-20                                   | shape thông điệp vi/en                                                  | **còn mở** (mặc định A)                                                                                                       | SPEC §7.6  |
+| OQ-W6-20                                   | shape thông điệp vi/en                                                  | **Owner 29/11: A — thiếu header ⟹ `vi`**                                                                                      | SPEC §7.6  |
 
 ## Owner trả lời 29/11 (bản 1.2–1.3, lịch sử — xem cột trạng thái ở bảng trên)
 
