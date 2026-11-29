@@ -234,7 +234,7 @@ describe('ticket need decisions (integration, real PostgreSQL)', () => {
     expect(await checklistRows(ticket.records.map((r) => r.id))).toEqual([]);
   });
 
-  it('conceals a nonexistent ticket before checklist validation', async () => {
+  it('conceals a nonexistent ticket when the checklist is valid', async () => {
     const response = await decide(randomUUID(), [randomUUID()]).expect(404);
     expect(bodyOf(response).error?.code).toBe('REQUEST_TICKET.NOT_FOUND');
   });
