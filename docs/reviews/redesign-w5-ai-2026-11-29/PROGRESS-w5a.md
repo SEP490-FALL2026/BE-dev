@@ -10,21 +10,45 @@ SPEC/PLAN/QUESTIONS bản 2.0; làm một mình, tuần tự, một nhánh. SPEC
 - Worktree `D:/FPT/FALL2026/Code/w5a`, nhánh `feat/redesign-w5a`, đã push upstream. Identity `baophi852 <baophi852@gmail.com>`.
 - Checkout gốc có hai file archive đợt 6 bị xóa chưa commit; giữ nguyên, không thao tác các file đó.
 - `pnpm.cmd install --frozen-lockfile --prefer-offline`: exit 0, 1070 packages; `pnpm.cmd prisma:generate`: exit 0, Prisma 7.9.1. Sandbox chặn network ban đầu; lệnh chạy lại với quyền network thành công.
-- Baseline được Owner chỉ định: CI `46116992628` (637 test đỏ/108 file theo prompt; chưa tải kết quả để xác minh độc lập).
+- Baseline được Owner chỉ định: CI `46116992628` (đã xác minh 637 test đỏ/108 file; từng tên test và thông điệp ở JSON bằng chứng).
 - Task Scheduler `Codex-W5a-Ping-2h`: đã đăng ký `Ready`, chu kỳ 2 giờ, thời hạn 24 giờ, gửi `codex queue --resume` vào thread `01a22846-ef7c-7373-81ae-64fa01b7e505`. Script/log: `D:/FPT/FALL2026/NOTE MD/CodexCron/w5a-ping.ps1`, `w5a-ping.log`. Chưa có lượt chạy tự động; file `w5a-stop` chặn ping khi kết thúc.
 
 ## Gói
 
-| Gói                           | Trạng thái             | SHA       | Ca SPEC             | Lệnh kiểm / số thật                                                                                                 | CI                                |
-| ----------------------------- | ---------------------- | --------- | ------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| C0                            | xong BE; D-1 chờ duyệt | be9cc527  | §5.6, S7            | 15 JSON; clone mới autocrlf=true 30/30 SHA-256; typecheck/arch/rules/OpenAPI exit 0; 349 gates pass                 | chưa chạy; pydantic ngoài phạm vi |
-| T1                            | xong-unit, chờ CI      | 29fc188e  | §5.1–5.5, §8.1      | 80 pass/0 fail; 349 gates; typecheck/lint/arch/rules/export/capabilities exit 0; 2 đột biến bị diệt và restore xanh | chưa chạy                         |
-| T2                            | xong-unit, chờ CI      | 9927fead  | §6.6, S5            | 4 test mới + fallback: 9 pass/0 fail; 349 gates; typecheck/lint/arch/rules/export exit 0; 2 integration chỉ viết    | chưa chạy                         |
-| T4                            | xong-unit, chờ CI      | 547c52de  | §6.4.2, §6.7, §6.12 | 206 pass/0 fail; 349 gates; typecheck/lint/arch/rules/export/prisma validate+generate exit 0; integration chỉ viết  | chưa chạy                         |
-| T3                            | xong-unit, chờ CI      | commit T3 | §10 T10             | tier assertion đỏ→xanh; typecheck/arch/graph/rules/export exit 0; 349 gates pass                                    | chưa chạy                         |
-| B1 → B2 → B3 → B4 → B12 → B5  | chưa làm               | —         | §6.2                | —                                                                                                                   | CI lần 1 chưa chạy                |
-| B6 → B7 → B9 → B11 → B8 → B13 | chưa làm               | —         | §6.3–6.10           | —                                                                                                                   | CI lần 2 chưa chạy                |
-| T6 → B10                      | chưa làm               | —         | §6.11               | —                                                                                                                   | CI lần 3 chưa chạy                |
+| Gói | Trạng thái                      | SHA      | Ca SPEC             | Lệnh kiểm / số thật                                                         | CI                                                           |
+| --- | ------------------------------- | -------- | ------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| C0  | artifacts xong; D-1 chờ duyệt   | be9cc527 | §5.6, S7            | 15 JSON; clone autocrlf=true 30/30 SHA-256; quick checks exit 0; 349 gates  | HTTP có 1 test cũ lỗi thời; FIX-TEST                         |
+| T1  | xong-unit                       | 29fc188e | §5.1–5.5, §8.1      | 80 pass/0 fail; 349 gates; quick checks exit 0; 2 đột biến restore xanh     | quality/unit và HTTP ai-assist xanh; kiểm gói đạt            |
+| T2  | xong-unit; xem CI               | 9927fead | §6.6, S5            | 9 pass/0 fail; 349 gates; quick checks exit 0; 2 integration đã viết        | 2/2 Redis integration xanh; kiểm gói đạt                     |
+| T4  | xong-unit; xem CI               | 547c52de | §6.4.2, §6.7, §6.12 | 206 pass/0 fail; 349 gates; quick checks + Prisma validate/generate exit 0  | 14/14 integration mới + schema drift xanh; 1 test enum cũ đỏ |
+| T3  | xong-unit                       | 61fe8b16 | §10 T10             | tier assertion đỏ→xanh; typecheck/arch/graph/rules/export exit 0; 349 gates | quality/unit và HTTP ai-assist xanh; kiểm gói đạt            |
+| B1  | dừng — cần mở phạm vi + fixture | —        | §6.2.1(1),(9),(11)  | 6 test mới đỏ/30 pass; lưu patch; restore hai spec; chưa production code    | chưa commit; D-9/D-10                                        |
+| B2  | chưa làm — phụ thuộc B1         | —        | §6.2.1(2)           | —                                                                           | chưa chạy                                                    |
+| B3  | chưa làm — phụ thuộc B1/B2      | —        | §6.2.1, S4          | —                                                                           | chưa chạy                                                    |
+| B4  | chưa làm — phụ thuộc B3/B2      | —        | §6.2.1, S4          | —                                                                           | chưa chạy                                                    |
+| B12 | chưa làm — phụ thuộc B1/B2/B4   | —        | §6.2.2              | —                                                                           | chưa chạy                                                    |
+| B5  | chưa làm — phụ thuộc B1/B4/B12  | —        | §6.2.1(11), W5A-9   | —                                                                           | CI lần 1 nghiệp vụ chưa tới                                  |
+| B6  | chưa làm — phụ thuộc B2         | —        | §6.3, §6.4          | —                                                                           | chưa chạy                                                    |
+| B7  | chưa làm — phụ thuộc B6         | —        | §6.3.2, §6.5        | —                                                                           | chưa chạy                                                    |
+| B9  | chưa làm — phụ thuộc B6/B7      | —        | §6.4.2              | —                                                                           | chưa chạy                                                    |
+| B11 | chưa làm — phụ thuộc B9         | —        | §6.10, S5           | —                                                                           | chưa chạy                                                    |
+| B8  | chưa làm — bản đủ cần B11       | —        | §6.9, W5A-9/10      | —                                                                           | chưa chạy                                                    |
+| B13 | chưa làm — phụ thuộc B9         | —        | §6.2.2, W5A-6       | —                                                                           | CI lần 2 chưa tới                                            |
+| T6  | chưa làm — cần B7 xanh trên CI  | —        | §6.11               | —                                                                           | chưa chạy                                                    |
+| B10 | chưa làm — phụ thuộc T6         | —        | §6.11               | —                                                                           | CI lần 3 chưa tới                                            |
+
+## CI kỹ thuật bổ sung — failure, chưa đạt cổng
+
+[46294459075](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46294459075), head `61fe8b16833fa53eab9239e10e07507f10ff68bf`. Chạy sớm vì B1 dừng, không thay thế cổng nghiệp vụ sau B5. Trước dispatch: export/graph/routes/capabilities requests + ai-assist exit 0, 479 operations, không API drift.
+
+- `quality`: success; 957 suites / 10691 unit pass; 17 suites / 349 gates pass; schema drift và OpenAPI export xanh. Cả 9 unit spec mới xuất hiện PASS trong log.
+- T4: `ai-analysis-schema.integration-spec.ts` 14 pass / 0 fail; T2: `account-rate-limit.integration-spec.ts` 2 pass / 0 fail. Artifact shard 2 xác minh số thật, PostgreSQL và Redis thật; không gọi Modal.
+- Tổng đỏ: 639 test / 110 file. Đủ 637 tên nền (108 file); thêm hai test cũ lỗi thời C0/T4, ghi FIX-TEST, không nới assertion. Cổng 0 đỏ mới **chưa đạt**.
+- Trong 637 tên nền: 494 cùng khối lỗi sau cắt code frame; 142 chỉ khác UUID; một ca vendor admin đảo thứ tự hai object, đã assert cùng tập object và phần lỗi còn lại giống. Raw primary message: 495 giống / 142 khác UUID. Giữ raw + khối lỗi đầy đủ trong JSON bằng chứng.
+- HTTP: 1 fail / 2895 pass. Shard 1: 257 fail / 1929 pass / 1 skipped; shard 2: 180 fail / 1961 pass; shard 3: 201 fail / 1839 pass / 4 skipped. Không thêm skip.
+- Inband: 31 timing + 100 serial pass. Smoke: 48 pass. Không deploy.
+- Phân loại **từng tên test + thông điệp**: [CI-CLASSIFICATION-46294459075.md](CI-CLASSIFICATION-46294459075.md); dữ liệu/raw/artifact ở `D:/FPT/FALL2026/NOTE MD/CodexCron/w5a-ci-46294459075-*`.
+- CI lần 1 nghiệp vụ, lần 2/3 chưa tới điều kiện; không chạy lại cùng code để che lỗi. Chưa có quyền mở phạm vi/fixture B1 từ người dùng.
 
 ## Pre-flight giao diện
 
@@ -51,6 +75,10 @@ Chi tiết lệnh `git restore` và giới hạn bằng chứng trong `pkg/T1.md
 ## Mã lỗi/thông điệp mới
 
 `AI.QUEUE_EXPIRED` (T4, nội bộ; không thêm thông điệp HTTP). Các lỗi client T1 không tạo mã HTTP mới; mapper v1 giữ nguyên.
+
+- T1 thêm `AiServiceDocumentUnreadableError`: `The document has no readable PDF text.`; `AiServiceContextRejectedError` giữ thông điệp an toàn của `AiServiceUnavailableError` (chỉ status/code, không body/token/URL).
+- Mã contract v2 (không phải mã endpoint BE mới): `CONTEXT_INVALID`, `UNAUTHORIZED`, `CONTRACT_VERSION_MISMATCH`, `CONTEXT_TOO_LARGE`, `DOCUMENT_UNREADABLE`, `BUSY`, `MODEL_ERROR`, `MODEL_LOADING`, `MODEL_TIMEOUT`.
+- Chưa có mã thành công HTTP BE mới hoặc action audit mới. `POLICY_LIBRARY.CROSS_CHECK_TEXT_FIXED` chỉ nằm trong patch đề xuất B1, chưa triển khai/đăng ký vào source; B3/B4/B9/B11 chưa làm.
 
 Full test chỉ chạy trên CI GitHub.
 
