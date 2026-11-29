@@ -2,6 +2,7 @@ import { JsonColumnShapeError } from '../../../infrastructure/database/json-colu
 import { requestPolicyJson } from './access-request.json';
 import {
   CURRENT_POLICY_VERSION,
+  RECORDED_AS,
   canReadRequest,
   canViewRequest,
   chargedCostCenterId,
@@ -11,6 +12,7 @@ import {
   mayRequest,
   policyFor,
   proposalPolicy,
+  replayOutcome,
   termDetailsOf,
   type AccessRequestStepState,
   type RequestPolicy,
@@ -292,5 +294,27 @@ describe('termDetailsOf', () => {
     ['K1_ANNUAL_TERM_FIXED' as const, null, 'K1' as const, null],
   ])('maps %s with contractEndDate=%s and kind=%s', (reason, contractEndDate, kind, expected) => {
     expect(termDetailsOf({ reason, contractEndDate, kind })).toEqual(expected);
+  });
+});
+
+describe('RECORDED_AS & replayOutcome', () => {
+  it('maps each decision verb to its recorded approval record value', () => {
+    expect(RECORDED_AS).toEqual({
+      APPROVE: 'APPROVED',
+      REJECT: 'REJECTED',
+      RETURN: 'RETURNED',
+    });
+  });
+
+  it.each([
+    ['APPROVED' as const, 'APPROVE' as const, { outcome: 'APPROVED', reason: 'ALREADY_DECIDED' }],
+    ['REJECTED' as const, 'REJECT' as const, { outcome: 'REJECTED', reason: 'ALREADY_DECIDED' }],
+    ['RETURNED' as const, 'RETURN' as const, { outcome: 'RETURNED', reason: 'ALREADY_DECIDED' }],
+    ['APPROVED' as const, 'REJECT' as const, null],
+    ['RETURNED' as const, 'APPROVE' as const, null],
+    [null, 'APPROVE' as const, null],
+    [undefined, 'RETURN' as const, null],
+  ])('replays recorded=%s for asked=%s as %s', (recorded, asked, expected) => {
+    expect(replayOutcome(recorded, asked)).toEqual(expected);
   });
 });

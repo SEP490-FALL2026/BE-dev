@@ -6,14 +6,13 @@ import {
 } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
+import { replayOutcome } from '../access-request/access-request.policy';
 import type { TicketDecideBody, TicketSpendResultWire } from '../request-ticket/request-ticket.dto';
 import { ticketSelection } from '../request-ticket/request-ticket.policy';
 import { RequestReadAccessService } from '../request-view/request-read-access.service';
 import { SpendDecisionRepo } from '../spend/spend-decision.repo';
 import { SpendDecisionService, type JudgedSpendChecklist } from './spend-decision.service';
 import { spendItemOutcome } from './spend-item-outcome.policy';
-
-const RECORDED_AS = { APPROVE: 'APPROVED', REJECT: 'REJECTED', RETURN: 'RETURNED' } as const;
 
 /**
  * Decides selected one-step ticket items on one checklist judgement.
@@ -96,9 +95,8 @@ export class TicketSpendDecisionService {
     fallback: 'NO_SPEND_STEP' | 'NOT_CHECKABLE',
   ): Promise<TicketSpendResultWire> {
     try {
-      const decision = await this.recorded.decisionOfLatestStep(requestId, actor.employeeId);
-      if (decision === RECORDED_AS[asked]) return { requestId, outcome: decision, reason: 'ALREADY_DECIDED' };
-      return { requestId, outcome: 'SKIPPED', reason: fallback };
+      const replayed = replayOutcome(await this.recorded.decisionOfLatestStep(requestId, actor.employeeId), asked);
+      return replayed ? { requestId, ...replayed } : { requestId, outcome: 'SKIPPED', reason: fallback };
     } catch (error) {
       if (error instanceof TransientDatabaseError || toTransientError(error))
         return { requestId, outcome: 'RETRYABLE', reason: 'TRANSIENT_FAILURE' };

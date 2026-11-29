@@ -273,3 +273,17 @@ export function termDetailsOf(error: {
 
   return { maxMonths, ...(error.kind === null ? {} : { provisioningType: error.kind }) };
 }
+
+export const RECORDED_AS = { APPROVE: 'APPROVED', REJECT: 'REJECTED', RETURN: 'RETURNED' } as const;
+export type AskedDecision = keyof typeof RECORDED_AS;
+export type RecordedDecision = (typeof RECORDED_AS)[AskedDecision];
+
+/** Maps a recorded decision on the latest closed step back to `ALREADY_DECIDED` when it matches `asked`. */
+export function replayOutcome(
+  recorded: RecordedDecision | null | undefined,
+  asked: AskedDecision,
+): { outcome: RecordedDecision; reason: 'ALREADY_DECIDED' } | null {
+  if (recorded !== RECORDED_AS[asked]) return null;
+
+  return { outcome: recorded, reason: 'ALREADY_DECIDED' };
+}

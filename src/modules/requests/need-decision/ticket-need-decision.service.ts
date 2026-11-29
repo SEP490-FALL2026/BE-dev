@@ -7,6 +7,7 @@ import {
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
 import { AccessRequestDecisionRefusedError, AccessRequestNotFoundError } from '../access-request/access-request.errors';
+import { RECORDED_AS, replayOutcome } from '../access-request/access-request.policy';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import { checkNeedDecision } from '../access-request/need-decision.policy';
@@ -14,8 +15,6 @@ import type { TicketDecideBody, TicketNeedResultWire } from '../request-ticket/r
 import { ticketSelection } from '../request-ticket/request-ticket.policy';
 import { RequestReadAccessService } from '../request-view/request-read-access.service';
 import { NeedDecisionService, type JudgedNeedChecklist } from './need-decision.service';
-
-const RECORDED_AS = { APPROVE: 'APPROVED', REJECT: 'REJECTED', RETURN: 'RETURNED' } as const;
 
 /**
  * Judges the ticket checklist once, then decides only selected items.
@@ -103,10 +102,9 @@ export class TicketNeedDecisionService {
     try {
       const request = await this.requests.findById(requestId);
       const recorded = request?.needSteps.at(-1)?.decision;
-      if (recorded?.decidedByEmployeeId === actor.employeeId && recorded.decision === RECORDED_AS[decision]) {
-        return { requestId, outcome: recorded.decision, reason: 'ALREADY_DECIDED' };
-      }
-      return { requestId, outcome: 'SKIPPED', reason: 'STEP_NOT_PENDING' };
+      const replayed =
+        recorded?.decidedByEmployeeId === actor.employeeId ? replayOutcome(recorded.decision, decision) : null;
+      return replayed ? { requestId, ...replayed } : { requestId, outcome: 'SKIPPED', reason: 'STEP_NOT_PENDING' };
     } catch (error) {
       if (error instanceof TransientDatabaseError || toTransientError(error))
         return { requestId, outcome: 'RETRYABLE', reason: 'TRANSIENT_FAILURE' };
