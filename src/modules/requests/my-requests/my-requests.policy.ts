@@ -1,4 +1,4 @@
-import { isOpenStepState } from '../access-request/access-request.policy';
+import { isOpenStepState, type AccessRequestStepState } from '../access-request/access-request.policy';
 import { ENDED_STATES, type SpendStage } from '../access-request/access-request.types';
 import { checkWithdrawal } from '../access-request/withdrawal.policy';
 import { queuedStatusFor } from '../spend/spend-status.service';
@@ -60,7 +60,7 @@ export function statesOf(view: MyRequestView | undefined, named: readonly SentSt
  * Where the request waits for the person who decides its need: the first need step still held or waiting, else the first. A request
  * for one person has one; a request for a group has more, and the first open one is the one that waits now.
  */
-export function needStepOf<T extends { state: string }>(steps: readonly T[]): T {
+export function needStepOf<T extends { state: AccessRequestStepState }>(steps: readonly T[]): T {
   const open = steps.find((step) => isOpenStepState(step.state));
   const [first] = steps;
   const chosen = open ?? first;

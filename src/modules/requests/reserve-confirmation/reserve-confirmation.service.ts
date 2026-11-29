@@ -8,7 +8,7 @@ import {
   AccessRequestNotFoundError,
   AccessRequestReplyNoteRequiredError,
 } from '../access-request/access-request.errors';
-import { isOpenStepState } from '../access-request/access-request.policy';
+import { isOpenStepState, type AccessRequestStepState } from '../access-request/access-request.policy';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import { pendingSpendReturn } from '../request-reply/request-reply.policy';
@@ -87,7 +87,7 @@ export class ReserveConfirmationService {
         repliedStepIds: new Set<string>(),
       };
       const hasOpenSpendStep = facts.steps.some(
-        (step) => step.kind === 'SPEND_APPROVAL' && isOpenStepState(step.state),
+        (step) => step.kind === 'SPEND_APPROVAL' && isOpenStepState(step.state as AccessRequestStepState),
       );
       const waiting = awaitsReserveConfirmation({
         state: request.state,

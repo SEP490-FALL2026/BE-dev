@@ -11,6 +11,7 @@ import {
   mayRequest,
   policyFor,
   proposalPolicy,
+  type AccessRequestStepState,
   type RequestPolicy,
 } from './access-request.policy';
 
@@ -265,7 +266,7 @@ describe('W3-17 Case 6 (QĐ-117c): K1 annual transfer-grace replacement period',
 });
 
 describe('isOpenStepState', () => {
-  it.each([
+  it.each<[AccessRequestStepState, boolean]>([
     ['PENDING', true],
     ['WAITING', true],
     ['APPROVED', false],
