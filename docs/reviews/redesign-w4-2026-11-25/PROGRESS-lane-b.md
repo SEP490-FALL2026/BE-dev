@@ -163,45 +163,6 @@ Full test chỉ chạy trên CI GitHub.
   ngẫu nhiên bằng `<request-id>` khi so. Giữ nguyên lỗi gốc trong artifact đối chiếu; không bỏ mã lỗi, status, expected/received hoặc nội dung lỗi nghiệp vụ.
 - Bản thân parser có self-check code-frame/mã màu, và đếm lại nền đúng 637/108; chưa kết luận 0 đỏ mới khi run chưa xong.
 
-### Kết quả cổng cuối — 29/11
-
-Skill đã đọc: `ponytail` full; `superpowers:executing-plans`, `superpowers:test-driven-development`,
-`.claude/skills/be-quick-check/SKILL.md`, `superpowers:verification-before-completion`; danh sách skill bổ sung ở đầu mục gói nối.
-
-- **C-NEED xong**: commit `afdcf396` + sửa review trong `baef9d30`; 26/26 unit chọn lọc local; integration mới 14/14 trên CI.
-- **C-SPEND xong**: commit `baef9d30`; 66/66 unit chọn lọc local; integration quyết chi 12/12 + IT theo phạm vi 1/1 trên CI.
-- [Run 46224039363](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46224039363), source head `baef9d30224713a829387ad6e4c47aca1c2a1994`: overall **failure**.
-  `quality`, `http-contract`, `integration-inband`, `e2e-smoke` xanh; ba shard integration đỏ; deployment bị skip.
-- Quality: **10469 unit passed / 0 failed, 937 suite**; gates **349 passed / 0 failed, 17 suite**. Hai spec unit service mới đều PASS trong log quality.
-- HTTP: **2872 passed / 0 failed, 125 file**. In-band: serial **100 passed / 0 failed, 14 file**; timing **31 passed / 0 failed, 8 file**.
-- Integration song song: **5678 passed / 637 failed, 631 file**. Shard 1: 1921/256; shard 2: 1913/180; shard 3: 1844/201 (pass/fail).
-- Artifact từng spec mới: `request-ticket-need-decision` **14/0** (shard 3), `request-ticket-spend-decision` **12/0** (shard 2),
-  `request-ticket-grant-in-charge` **1/0** (shard 1). Tổng **27/27**; hai ca race chạy đủ vòng lặp 20 theo spec.
-- Đối chiếu **từng cặp (file, full test name)** với [nền 46116992628](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46116992628):
-  cùng **637 test / 108 file**, **0 test đỏ mới**, **0 test nền hết đỏ**. Không phân loại theo tên file đơn thuần.
-- So thông điệp sau bỏ màu và riêng UUID `error.requestId`: **628 khớp**, **8 chỉ khác UUID fixture**, **1 khác UUID và thứ tự hai vendor admin**.
-  Tám trường hợp UUID đã kiểm cả quan hệ lặp của ID, giữ nguyên mọi chữ/kỳ vọng/mã lỗi/giá trị khác.
-  Trường hợp vendor admin vẫn cùng `E-IT1 OWNER` và `E-IT2 ADMIN`, `working=true`, `vendorAdminsBelowMinimum=false`;
-  nền và nhánh đều kỳ vọng danh sách rỗng, cờ true. Không coi thông điệp khác là khớp nguyên văn.
-- Bằng chứng chi tiết 637 test và thông điệp chỉ giữ ngoài repo, không dán vào tracker. Bằng chứng máy: `NOTE MD/CodexCron/ci-test-classification.json` giữ cả hai lỗi gốc,
-  `ci-summary.json`, log nền/run mới, artifact `ci-46224039363/`, script `compare-ci.py` + `review-ci.py` có self-check và assert số đếm.
-  Kiểm tra số fail trong artifact = số test parser phân loại = 637; không bỏ sót test đỏ vì parser.
-- Registry theo quyết định chính thức 29/11: file gộp `api-coverage-manifest.ts` đúng 400 dòng, không đổi so với sau C-NEED,
-  không xóa comment/dòng trống; C-SPEND nối qua fragment C-NEED của làn B. Không nới gate.
-- OpenAPI/generated qua generator: **476 operation**, requests **49 capability / 162 cạnh / 0 vòng**; `arch:docs:check` exit 0.
-- **D-n:** không có quyết định nghiệp vụ mới cần Owner; D-2 thực hiện nguyên SPLIT-JOIN §4.
-- **Bàn giao:** giữ nguyên nợ N-1…N-7; fixture tạo ticket bằng repo vì C-SUBMIT chưa gộp. Điều phối gộp nhánh B và xử lý va chạm registry/generated với làn N;
-  không merge/rebase, không mở PR. 637 lỗi nền chưa sửa. Prettier trực tiếp `docs/generated/routes.md` vẫn đỏ như HEAD nền, đã ghi nguyên kết quả;
-  không sửa tay generated hoặc generator ngoài phạm vi.
-- Windows task `Codex-W4-Join-B-Ping-4h` giữ chu kỳ PT4H; ping không tự mở lại việc sau trạng thái hoàn tất/dừng.
-- Full test chỉ chạy trên CI GitHub.
-- **Dừng sau báo cáo**, chờ điều phối gộp và review; không tự bắt đầu giai đoạn 2.
-
-- Kiểm lại trước commit tracker: `typecheck`, ESLint mọi TS của nhánh, `arch:check`, `rules:check` đều exit 0; gates **349/349**; 6 unit spec **92/92**; OpenAPI export không drift, `arch:docs:check` exit 0.
-- Đã đọc thêm `superpowers:systematic-debugging`: lượt gọi kiểm đầu dùng PowerShell `ErrorActionPreference=Stop` nên banner `$ tsc --noEmit` trên stderr bị coi là `NativeCommandError`;
-  chưa có lỗi TypeScript hay gate đỏ. Gọi lại qua `cmd /c` để giữ nguyên output/exit code: typecheck exit 0. Không đổi code, assertion hoặc cấu hình gate.
-- Sửa bản ghi tracker bị mất dấu do pipe ASCII của PowerShell; tái sinh nguyên bảng đối chiếu với pipe UTF-8, giữ nguyên mọi tên test và lỗi từ JSON gốc.
-
 ### Tóm tắt đối chiếu CI giai đoạn 1
 
 - Run 46224039363 / nền 46116992628: 637/108 trùng tên đầy đủ, 0 đỏ mới, 0 nền hết đỏ.
@@ -230,3 +191,33 @@ Skill đã đọc: `ponytail` full; `superpowers:receiving-code-review`, `superp
 - B1-10: khôi phục nguyên dòng lịch sử 474 từ nền; thêm dòng 476 cho ticket need/spend, không đổi assertion operation 476. B1-9 JSON diff đã xác nhận chỉ đúng hai description 409 thay đổi.
 - B1-11: hai unit mới RED 2 / 45 pass vì body còn requestIds; đổi hai chỗ gọi single-item service sang object tường minh { decision, reason, checklist }, giữ judged và mọi xử lý lỗi. Log b1-11-red.log; bộ kiểm xanh sẽ ghi sau khi chạy.
 - B1-11 GREEN: quick-b1.py b1-11 exit 0 mọi bước, unit 97/97, gates 349/349. Generator cuối arch:graph/routes/capabilities + arch:docs:check exit 0; 476 operation, 49 capability/162 cạnh/0 vòng; generated graph/routes không đổi. B1-6 sẽ chốt báo cáo đầy đủ sau khi phân loại CI, không thay bằng tóm tắt chat.
+- Cổng B1: đã push code head `86ff3c011df039729cf1804181e2b7399739f0d3`; dispatch CI [46230834101](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46230834101). Run xác nhận đúng head; đang chờ kết quả, chưa kết luận hai ca tiền mới hoặc toàn bộ integration xanh.
+- CI lượt 1: 638 đỏ/109 file; ngoài 637 nền có 1 NEW_FAILURE ở licensing/grant-block-lock-order: “never deadlocks … across 20 …” timeout 30000 ms. Spec/harness/code licensing+personnel không đổi trong B1; run trước 46224039363 suite 2/2, 33,32 s gồm beforeAll 6,65 s. Đã rerun riêng shard 1 cùng SHA để kiểm biến động thời gian; chưa gọi 0 đỏ mới. Giữ classification-attempt1.json và toàn bộ log/artifact lượt 1 ngoài repo.
+- B1-6: bản báo cáo cũ đọc thực tế 7 dòng đã lưu logsCodex-before-b1.txt; báo cáo cuối của vòng này phải có bảng 11 mục/sha/kiểm, bảng đột biến và status sau restore, từng job CI, cả lượt timeout mới và kết quả rerun, lệch và Bàn giao. Đã đọc thêm superpowers:systematic-debugging để phân tích timeout; chưa kết luận nguyên nhân do tải.
+
+| Mục   | sha                 | Việc                                     | Kiểm local: unit pass/fail; gates pass/fail |
+| ----- | ------------------- | ---------------------------------------- | ------------------------------------------- |
+| B1-1  | 2dcf4bc9            | Siết cặp race/replay                     | 92/0; 349/0                                 |
+| B1-2  | f87ef212            | Hai ca tiền và unit thứ tự               | 93/0; 349/0                                 |
+| B1-3  | c6534cac            | Manifest 399 dòng, nối fragment          | 93/0; 349/0                                 |
+| B1-4  | fce3c1c7            | Tên/comment theo hành vi                 | 93/0; 349/0                                 |
+| B1-5  | 6e497421            | Bỏ bảng 637 test, tóm tắt ngoài repo     | 93/0; 349/0                                 |
+| B1-6  | Commit báo cáo cuối | Báo cáo đủ mục 5; đã chốt cả hai attempt | 97/0; 349/0                                 |
+| B1-7  | 500f342b            | Mock đúng hợp đồng, ca phòng thủ         | 95/0; 349/0                                 |
+| B1-8  | 715e1e91            | Tên đúng checklist hợp lệ                | 95/0; 349/0                                 |
+| B1-9  | 87bdd2fe            | Chỉ hai description 409 OpenAPI          | 95/0; 349/0                                 |
+| B1-10 | dfca6c1f            | Giữ lịch sử 474, thêm 476                | 95/0; 349/0                                 |
+| B1-11 | 86ff3c01            | Chỉ truyền decision/reason/checklist     | 97/0; 349/0                                 |
+
+- Gộp cả phần tóm tắt cổng cũ trùng lặp vào đúng 4 dòng ở trên; chi tiết lượt cũ giữ trong artifact ngoài repo. Không xóa bằng chứng thất bại.
+- Lệch quy trình: arch:capabilities cho B1-1 chạy bổ sung ở lượt B1-2 (log b1-1-2-capabilities.log, 49/162/0); các lượt sau có trong quick-b1.py. B1-4 dùng comment nghĩa hành vi thay mã D-2 để thỏa điều kiện không còn mã nội bộ.
+
+### Chốt cổng FIX-B1
+
+- CI [46230834101 attempt 2](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46230834101/attempts/2), code head 86ff3c01: overall failure; quality/HTTP/smoke/inband xanh, ba shard integration đỏ nền, deploy skip.
+- Lượt 1: 638/109, 1 đỏ mới timeout 30000 ms ở grant-block-lock-order, 0 nền hết đỏ. Rerun riêng shard 1 cùng SHA: suite đó 2/2; lượt hiện tại 637/108 trùng tên đầy đủ với nền 46116992628, 0 đỏ mới, 0 nền hết đỏ.
+- Thông điệp hiện tại: 628 khớp sau bỏ màu/requestId; 8 chỉ đổi UUID fixture; 1 đổi UUID và thứ tự hai vendor admin, giữ nguyên nội dung lỗi. Đã so từng tên + lỗi, không phân loại theo file.
+- Hai ca tiền B1-2 và race #3 đạt trong spec spend 14/14 không skip; need 14/14, IT 1/1 = 29/29. CI unit 10474/10474, gates 349/349, HTTP 2872/2872, serial 100/100, timing 31/31, smoke 48/48.
+- Đối chiếu: `NOTE MD/CodexCron/B1/compare-ci.py` + `review-attempt1.py`; lượt cuối `B1/attempt2/compare-ci.py` + `review-ci.py`. Giữ cả hai bộ log/artifact/ci-test-classification.json ngoài repo; không dán danh sách test vào tracker.
+- B1-6 kiểm local: mọi bước quick-b1.py b1-6 exit 0; unit 97/97, gates 349/349. Bàn giao giữ nợ N-1, gom selection/replay, predicate need và wiring ở FIX §3; timeout lượt 1 chưa có kết luận nguyên nhân, không sửa/nới test ngoài phạm vi.
+- Full test chỉ chạy trên CI GitHub. Chưa chạy integration/http/e2e, đột biến integration, pnpm check/full test, Docker, seed hoặc migration trên máy. Dừng sau báo cáo, chờ điều phối gộp/review.
