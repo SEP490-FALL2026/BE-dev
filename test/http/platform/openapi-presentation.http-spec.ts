@@ -286,7 +286,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 459 with the six workspace routes of redesign wave 3.
       // 465 with the six routes of the lots of licenses.
       // 471 with the six routes of subscription-lines (W3 multi-line & seat ledger); 472 with F-16 missed-adjustment KPI.
-      // 476 operations including ticket withdrawal, ticket detail, ticket need and spend decisions.
+      // 474 operations including ticket withdrawal and ticket detail routes.
+      // 476 operations with ticket need and spend decisions.
       expect(operations).toHaveLength(476);
       expect(missing).toEqual([]);
     });

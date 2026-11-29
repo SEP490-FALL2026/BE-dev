@@ -227,3 +227,4 @@ Skill đã đọc: `ponytail` full; `superpowers:receiving-code-review`, `superp
 - Kiểm đột biến bỏ orderByPosition với mock mới: chỉ ca phòng thủ unit đỏ (1 fail / 19 pass, H xanh); git restore service, status chỉ hai unit spec sửa. Log b1-7-mutation.log. Đây là phòng thủ, không tuyên bố integration H diệt đột biến đó.
 - B1-8: chọn phương án đổi tên thành “conceals a nonexistent ticket when the checklist is valid”, khớp thân gửi checklist hợp lệ; giữ 404 REQUEST_TICKET.NOT_FOUND. Không tuyên bố ca này kiểm ưu tiên so với lỗi checklist.
 - B1-9: hai mô tả 409 phân biệt lỗi checklist (chưa quyết mục nào) với lỗi không định giá giữa vòng: dừng call, giữ mục đã quyết, gửi lại an toàn. Chỉ đổi description qua decorator và generator OpenAPI.
+- B1-10: khôi phục nguyên dòng lịch sử 474 từ nền; thêm dòng 476 cho ticket need/spend, không đổi assertion operation 476. B1-9 JSON diff đã xác nhận chỉ đúng hai description 409 thay đổi.
