@@ -55,13 +55,13 @@ export class TicketWithdrawalService {
     ticketId: string,
     input: { reason?: string },
   ): Promise<TicketWithdrawResultWire[]> {
-    const { ticket, items, visibleIds } = await this.readAccess.visibleTicket(actor, ticketId);
+    const { ticket, items, records, visibleIds } = await this.readAccess.visibleTicket(actor, ticketId);
     if (ticket.requesterEmployeeId !== actor.employeeId) {
       throw new RequestTicketNotRequesterError();
     }
 
     const results: TicketWithdrawResultWire[] = [];
-    for (const entry of ticketSelection({ items, visibleIds })) {
+    for (const entry of ticketSelection({ items, visibleIds, records })) {
       results.push(
         entry.kind === 'NOT_IN_TICKET'
           ? { requestId: entry.requestId, outcome: 'SKIPPED', reason: 'NOT_IN_TICKET' }

@@ -90,7 +90,7 @@ function buildService(options: {
       : jest.fn().mockResolvedValue({
           ticket: { id: TICKET_ID, requesterEmployeeId: options.ticketRequesterId ?? REQUESTER_ID },
           items: options.items ?? [],
-          records: options.records ?? [],
+          records: options.records ?? (options.items ?? []).map((item) => recordOf(item.requestId)),
           visibleIds: options.visibleIds ?? new Set((options.items ?? []).map((i) => i.requestId)),
         }),
   };
@@ -244,6 +244,28 @@ describe('TicketWithdrawalService', () => {
         { requestId: REQ_1, position: 1 },
       ],
       visibleIds: new Set([REQ_1]),
+      withdrawTicketItem,
+    });
+
+    const results = await service.withdraw(actorOf(REQUESTER_ID), TICKET_ID, {});
+
+    expect(withdrawTicketItem).toHaveBeenCalledTimes(1);
+    expect(withdrawTicketItem).toHaveBeenCalledWith(actorOf(REQUESTER_ID), REQ_1, {});
+    expect(results).toEqual([
+      { requestId: REQ_1, outcome: 'WITHDRAWN', reason: null },
+      { requestId: REQ_2, outcome: 'SKIPPED', reason: 'NOT_IN_TICKET' },
+    ]);
+  });
+
+  it('skips missing-record members via ticketSelection with NOT_IN_TICKET without calling withdrawTicketItem', async () => {
+    const withdrawTicketItem = jest.fn().mockResolvedValue('WITHDRAWN');
+    const { service } = buildService({
+      items: [
+        { requestId: REQ_1, position: 1 },
+        { requestId: REQ_2, position: 2 },
+      ],
+      records: [recordOf(REQ_1)],
+      visibleIds: new Set([REQ_1, REQ_2]),
       withdrawTicketItem,
     });
 

@@ -186,16 +186,29 @@ describe('request-ticket.policy', () => {
       ]);
     });
 
-    it('treats invisible members as NOT_IN_TICKET at their ticket position even without requestIds or records', () => {
+    it('treats invisible or missing-record members as NOT_IN_TICKET at their ticket position even without requestIds', () => {
       const selected = ticketSelection({
         items,
         visibleIds: new Set(['r1', 'r3']),
+        records: [{ id: 'r1' }, { id: 'r2' }, { id: 'r3' }],
       });
 
       expect(selected).toEqual([
-        { kind: 'SELECTED', requestId: 'r1', position: 1 },
+        { kind: 'SELECTED', requestId: 'r1', position: 1, record: { id: 'r1' } },
         { kind: 'NOT_IN_TICKET', requestId: 'r2' },
-        { kind: 'SELECTED', requestId: 'r3', position: 3 },
+        { kind: 'SELECTED', requestId: 'r3', position: 3, record: { id: 'r3' } },
+      ]);
+
+      expect(
+        ticketSelection({
+          items,
+          visibleIds: new Set(['r1', 'r2', 'r3']),
+          records,
+        }),
+      ).toEqual([
+        { kind: 'SELECTED', requestId: 'r1', position: 1, record: { id: 'r1' } },
+        { kind: 'SELECTED', requestId: 'r2', position: 2, record: { id: 'r2' } },
+        { kind: 'NOT_IN_TICKET', requestId: 'r3' },
       ]);
     });
   });

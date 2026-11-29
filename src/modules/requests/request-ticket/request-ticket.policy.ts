@@ -54,25 +54,9 @@ export function ticketStatusOf(states: readonly AccessRequestState[]): 'IN_PROGR
   return states.every((state) => ENDED_STATE_SET.has(state)) ? 'DONE' : 'IN_PROGRESS';
 }
 
-export type TicketSelectedMember = { kind: 'SELECTED'; requestId: string; position: number };
-export type TicketSelectedRecord<TRecord> = { kind: 'SELECTED'; requestId: string; position: number; record: TRecord };
-export type TicketSelectionEntry<TRecord = never> =
-  | ([TRecord] extends [never] ? TicketSelectedMember : TicketSelectedRecord<TRecord>)
+export type TicketSelectionEntry<TRecord> =
+  | { kind: 'SELECTED'; requestId: string; position: number; record: TRecord }
   | { kind: 'NOT_IN_TICKET'; requestId: string };
-
-function selectMember<TRecord>(
-  item: { requestId: string; position: number },
-  visibleIds: ReadonlySet<string>,
-  recordById: ReadonlyMap<string, TRecord> | null,
-): TicketSelectedMember | TicketSelectedRecord<TRecord> | { kind: 'NOT_IN_TICKET'; requestId: string } {
-  if (!visibleIds.has(item.requestId)) return { kind: 'NOT_IN_TICKET', requestId: item.requestId };
-  if (!recordById) return { kind: 'SELECTED', requestId: item.requestId, position: item.position };
-  const record = recordById.get(item.requestId);
-
-  return record
-    ? { kind: 'SELECTED', requestId: item.requestId, position: item.position, record }
-    : { kind: 'NOT_IN_TICKET', requestId: item.requestId };
-}
 
 /**
  * Selects ticket members in ascending `position` order, marks hidden/missing-record members as `NOT_IN_TICKET`,
@@ -83,28 +67,20 @@ export function ticketSelection<TRecord extends { id: string }>(input: {
   visibleIds: ReadonlySet<string>;
   requestIds?: readonly string[];
   records: readonly TRecord[];
-}): TicketSelectionEntry<TRecord>[];
-export function ticketSelection(input: {
-  items: readonly { requestId: string; position: number }[];
-  visibleIds: ReadonlySet<string>;
-  requestIds?: readonly string[];
-}): TicketSelectionEntry[];
-export function ticketSelection<TRecord extends { id: string }>(input: {
-  items: readonly { requestId: string; position: number }[];
-  visibleIds: ReadonlySet<string>;
-  requestIds?: readonly string[];
-  records?: readonly TRecord[];
-}): Array<TicketSelectedMember | TicketSelectedRecord<TRecord> | { kind: 'NOT_IN_TICKET'; requestId: string }> {
+}): TicketSelectionEntry<TRecord>[] {
   const selected = input.requestIds ? new Set(input.requestIds) : null;
   const members = new Set(input.items.map((item) => item.requestId));
-  const recordById = input.records ? new Map(input.records.map((record) => [record.id, record])) : null;
-  const entries: Array<
-    TicketSelectedMember | TicketSelectedRecord<TRecord> | { kind: 'NOT_IN_TICKET'; requestId: string }
-  > = [];
+  const recordById = new Map(input.records.map((record) => [record.id, record]));
+  const entries: TicketSelectionEntry<TRecord>[] = [];
 
   for (const item of orderByPosition(input.items)) {
     if (selected && !selected.has(item.requestId)) continue;
-    entries.push(selectMember(item, input.visibleIds, recordById));
+    const record = input.visibleIds.has(item.requestId) ? recordById.get(item.requestId) : undefined;
+    entries.push(
+      record
+        ? { kind: 'SELECTED', requestId: item.requestId, position: item.position, record }
+        : { kind: 'NOT_IN_TICKET', requestId: item.requestId },
+    );
   }
 
   for (const requestId of input.requestIds ?? []) {
