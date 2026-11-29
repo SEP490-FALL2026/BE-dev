@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import type { ApiAccount } from '../../support/api-accounts';
 import type { AccessRequestWire } from '../../support/request-harness';
 import type { Unit } from '../../support/spend-harness';
@@ -69,6 +70,88 @@ describe('the head decides the need step on the phone (US-16-02, integration)', 
 
   afterAll(async () => {
     await h.stop();
+  });
+
+  describe('single items of a request ticket on the phone', () => {
+    it('approves the need of one ticket item on the phone and leaves the other need step pending', async () => {
+      // The shared approver is hired by October; December still allows a one-month request.
+      const today = `${h.year}-12-01`;
+      const clock = pretendBusinessToday(h.ctx.app, today);
+      const harnessDay = jest.spyOn(h, 'today').mockReturnValue(today);
+      try {
+        const scope = await h.departmentWithHead('P-MOBILE-NEED');
+        await h.setItAdminInCharge(scope.department, { employeeId: h.it1.employeeId, account: h.it1 });
+        await h.budgetFor(scope, { total: 10_000_000 });
+        const budget = h.dataOf<{ budget: { costCenter: { id: string }; runningUncommitted: { amount: string } } }>(
+          await request(h.server())
+            .get('/api/v1/budgets/mine')
+            .query({ year: h.year })
+            .set(h.as(scope.head.account))
+            .expect(200),
+        ).budget;
+        expect(budget.costCenter.id).toEqual(expect.any(String));
+        expect(budget.runningUncommitted.amount).toBe('0');
+        const plans = [
+          await h.planOf(
+            await h.subscription(10, 'K2', {
+              startDate: `${h.year}-01-01`,
+              endDate: `${h.year}-12-31`,
+              monthlyPrice: '200000',
+            }),
+          ),
+          await h.planOf(
+            await h.subscription(10, 'K2', {
+              startDate: `${h.year}-01-01`,
+              endDate: `${h.year}-12-31`,
+              monthlyPrice: '200000',
+            }),
+          ),
+        ];
+        const ticket = h.dataOf<{
+          ticket: {
+            id: string;
+            items: Array<{ requestId: string; position: number; state: string; routingMode: string }>;
+          };
+        }>(
+          await request(h.server())
+            .post('/api/v1/request-tickets')
+            .set({ ...h.as(scope.member.account), ...WEB })
+            .send({
+              items: plans.map((planId) => ({
+                planId,
+                termMonths: 1,
+                businessReason: 'Use both tools for the new project',
+              })),
+            })
+            .expect(201),
+        ).ticket;
+        const [first, second] = ticket.items;
+        expect(ticket.items.map((item) => [item.position, item.state, item.routingMode])).toEqual([
+          [1, 'PENDING', 'VIA_HEAD'],
+          [2, 'PENDING', 'VIA_HEAD'],
+        ]);
+        await decide(first.requestId, { decision: 'APPROVE' }, scope.head.account, MOBILE).expect(200);
+
+        expect(await wire(first.requestId, scope.head.account)).toMatchObject({
+          state: 'AWAITING_SPEND_SUBMISSION',
+          ticketRef: { id: ticket.id, position: 1, itemCount: 2 },
+          needDecision: { decision: 'APPROVED', decidedBy: { employeeId: scope.head.employeeId } },
+        });
+        expect(await wire(second.requestId, scope.head.account)).toMatchObject({
+          state: 'PENDING',
+          ticketRef: { id: ticket.id, position: 2, itemCount: 2 },
+          needStep: { state: 'PENDING', assignee: { employeeId: scope.head.employeeId } },
+          needDecision: null,
+        });
+        expect(await records(first.requestId)).toEqual([
+          expect.objectContaining({ decision: 'APPROVED', decided_by_employee_id: scope.head.employeeId }),
+        ]);
+        expect(await records(second.requestId)).toEqual([]);
+      } finally {
+        harnessDay.mockRestore();
+        clock.mockRestore();
+      }
+    });
   });
 
   describe('reading and approving (AC-1, AC-4, AC-8, AC-9)', () => {

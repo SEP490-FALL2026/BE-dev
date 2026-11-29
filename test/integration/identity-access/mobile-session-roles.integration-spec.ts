@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { ACCOUNT_PASSWORD, activateInvitedAccount, type ApiAccount } from '../../support/api-accounts';
-import { StatusHarness } from '../../support/status-harness';
+import { pretendBusinessToday } from '../../support/pretend-today';
+import { StatusHarness, type NoticeWire } from '../../support/status-harness';
 
 const h = new StatusHarness();
 
@@ -65,6 +66,97 @@ describe('the mobile channel signs in, keeps its session and reads its roles exa
 
   afterEach(async () => {
     await h.ctx.sql.query('DELETE FROM login_throttles');
+  });
+
+  describe('single items of a request ticket on the phone', () => {
+    it('receives separate mobile inbox notifications targeting each ticket item for the requester and the head', async () => {
+      // The shared approver is hired by October; December still allows a one-month request.
+      const today = `${h.year}-12-01`;
+      const clock = pretendBusinessToday(h.ctx.app, today);
+      const harnessDay = jest.spyOn(h, 'today').mockReturnValue(today);
+      try {
+        const scope = await h.departmentWithHead('P-MOBILE-INBOX');
+        await h.setItAdminInCharge(scope.department, { employeeId: h.it1.employeeId, account: h.it1 });
+        await h.budgetFor(scope, { total: 10_000_000 });
+        const budget = h.dataOf<{ budget: { costCenter: { id: string }; runningUncommitted: { amount: string } } }>(
+          await request(h.server())
+            .get('/api/v1/budgets/mine')
+            .query({ year: h.year })
+            .set(h.as(scope.head.account))
+            .expect(200),
+        ).budget;
+        expect(budget.costCenter.id).toEqual(expect.any(String));
+        expect(budget.runningUncommitted.amount).toBe('0');
+        const plans = [
+          await h.planOf(
+            await h.subscription(10, 'K2', {
+              startDate: `${h.year}-01-01`,
+              endDate: `${h.year}-12-31`,
+              monthlyPrice: '200000',
+            }),
+          ),
+          await h.planOf(
+            await h.subscription(10, 'K2', {
+              startDate: `${h.year}-01-01`,
+              endDate: `${h.year}-12-31`,
+              monthlyPrice: '200000',
+            }),
+          ),
+        ];
+        const ticket = h.dataOf<{
+          ticket: {
+            id: string;
+            items: Array<{ requestId: string; position: number; state: string; routingMode: string }>;
+          };
+        }>(
+          await request(h.server())
+            .post('/api/v1/request-tickets')
+            .set({ ...h.as(scope.member.account), ...WEB })
+            .send({
+              items: plans.map((planId) => ({
+                planId,
+                termMonths: 1,
+                businessReason: 'Use both tools for the new project',
+              })),
+            })
+            .expect(201),
+        ).ticket;
+        const [first, second] = ticket.items;
+        expect(ticket.items.map((item) => [item.position, item.state, item.routingMode])).toEqual([
+          [1, 'PENDING', 'VIA_HEAD'],
+          [2, 'PENDING', 'VIA_HEAD'],
+        ]);
+        await h.project();
+        const inbox = async (account: ApiAccount) =>
+          h.dataOf<{ items: NoticeWire[] }>(await get('/api/v1/notifications', account.accessToken, MOBILE).expect(200))
+            .items;
+        const headNotices = (await inbox(scope.head.account)).filter((item) => item.code === 'STEP_ASSIGNED');
+        const memberNotices = (await inbox(scope.member.account)).filter((item) => item.code === 'REQUEST_SUBMITTED');
+        for (const notices of [headNotices, memberNotices]) {
+          expect(notices).toHaveLength(2);
+          expect(new Set(notices.map((item) => item.id)).size).toBe(2);
+          expect(
+            notices
+              .map(({ subject, target }) => ({ subject, target }))
+              .sort((a, b) => a.subject!.id.localeCompare(b.subject!.id)),
+          ).toEqual(
+            [
+              {
+                subject: { type: 'ACCESS_REQUEST', id: first.requestId },
+                target: { operationId: 'accessRequestGet', pathParams: { id: first.requestId } },
+              },
+              {
+                subject: { type: 'ACCESS_REQUEST', id: second.requestId },
+                target: { operationId: 'accessRequestGet', pathParams: { id: second.requestId } },
+              },
+            ].sort((a, b) => a.subject.id.localeCompare(b.subject.id)),
+          );
+        }
+      } finally {
+        harnessDay.mockRestore();
+        clock.mockRestore();
+      }
+    });
   });
 
   describe('one login, one refresh, one logout (US-16-04 AC-1)', () => {
