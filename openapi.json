@@ -139134,8 +139134,16 @@
       },
       "SetParameterBodyDto": {
         "type": "object",
-        "properties": { "value": {} },
-        "required": ["value"],
+        "properties": {
+          "value": {},
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Why the parameter is changed; leading and trailing whitespace is trimmed before checking 1-500 characters."
+          }
+        },
+        "required": ["value", "reason"],
         "additionalProperties": false
       },
       "ParameterResponseDto": {
@@ -139272,10 +139280,12 @@
                         { "type": "array", "items": { "type": "number" } }
                       ]
                     },
+                    "changedByAppUserId": { "type": "string", "format": "uuid", "nullable": true },
+                    "reason": { "type": "string", "nullable": true },
                     "from": { "type": "string", "format": "date-time" },
                     "until": { "type": "string", "format": "date-time", "nullable": true }
                   },
-                  "required": ["value", "from", "until"],
+                  "required": ["value", "changedByAppUserId", "reason", "from", "until"],
                   "additionalProperties": false
                 }
               },

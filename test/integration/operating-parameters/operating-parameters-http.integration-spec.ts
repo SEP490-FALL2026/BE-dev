@@ -6,6 +6,7 @@ import { ANNUAL_WINDOW_DAYS_MAX } from '../../../src/modules/catalog/subscriptio
 import { OperatingParametersApi } from '../../../src/modules/operating-parameters/public/operating-parameters.api';
 import { ApiAccount, adminToken, createActivatedAccount } from '../../support/api-accounts';
 import { HttpTestApp, SeededInstallation, createHttpTestApp, seedInstallation } from '../../support/http-test-app';
+import { putOperatingParameter } from '../../support/operating-parameter-http';
 import { changeRoleTo } from '../../support/builders/account.builder';
 
 interface ParameterWire {
@@ -81,8 +82,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         }
       ).data.items.map((item) => [item.key, item]),
     );
-  const setParameter = (key: string, value: unknown, headers = asAdmin()) =>
-    request(server()).put(`/api/v1/operating-parameters/${key}`).set(headers).send({ value });
+  const setParameter = (key: string, value: unknown, headers = asAdmin(), reason = 'test change') =>
+    putOperatingParameter(server(), headers, key, value, reason);
   const errorOf = (response: request.Response) =>
     (response.body as { error: { code: string; details?: Record<string, unknown> } }).error;
   const auditFor = async (resourceId: string) =>
@@ -252,7 +253,7 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       expect((response.body as { message: string }).message).toBe('PARAMETER.SET');
       expect((response.body as { data: ParameterWire }).data).toMatchObject({ value: 3, default: 5, isDefault: false });
       expect(await auditFor('SAAS_ISSUE_REOPEN_WORKING_DAYS')).toEqual([
-        { action: 'PARAMETER.CHANGED', before: { value: 5 }, after: { value: 3 } },
+        { action: 'PARAMETER.CHANGED', before: { value: 5 }, after: { value: 3, reason: 'test change' } },
       ]);
       // What is created after the change reads the new value; the service other modules call is the same one.
       await expect(ctx.app.get(OperatingParametersApi).getValue('SAAS_ISSUE_REOPEN_WORKING_DAYS')).resolves.toBe(3);
@@ -277,6 +278,27 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         [2, false],
       ]);
       expect((await rows('TRANSFER_GRACE_WORKING_DAYS')).filter((row) => row.valid_to === null)).toHaveLength(1);
+    });
+
+    it('W6-10 A/B/C/D: requires non-blank reason, writes DB/audit, returns history actor and reason', async () => {
+      const k = 'PROVISIONING_RETRY_COUNT';
+      await ctx.sql.query(
+        `INSERT INTO parameter_values (id, organization_id, key, value, valid_from, valid_to) VALUES (gen_random_uuid(), $1, $2, '1'::jsonb, '2025-01-01T00:00:00.000Z', '2025-01-02T00:00:00.000Z')`,
+        [seed.organizationId, k],
+      );
+      for (const bad of [{ value: 4 }, { value: 4, reason: '   ' }]) {
+        expect(
+          errorOf(await request(server()).put(`/api/v1/operating-parameters/${k}`).set(asAdmin()).send(bad).expect(422))
+            .code,
+        ).toBe('VALIDATION_ERROR');
+      }
+      expect(await rows(k)).toHaveLength(1);
+      await setParameter(k, 4, asAdmin(), 'Retry policy update').expect(200);
+      const res = await request(server()).get(`/api/v1/operating-parameters/${k}/history`).set(asAdmin()).expect(200);
+      expect((res.body as { data: { items: unknown[] } }).data.items).toMatchObject([
+        { value: 4, changedByAppUserId: seed.superAdmin.appUserId, reason: 'Retry policy update' },
+        { value: 1, changedByAppUserId: null, reason: null },
+      ]);
     });
 
     it('answers the same value with the parameter and records nothing', async () => {
@@ -386,8 +408,16 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       await setParameter('BACKLOG_ALERT_THRESHOLD', 20).expect(200);
 
       expect(await auditFor('BACKLOG_ALERT_THRESHOLD')).toEqual([
-        expect.objectContaining({ action: 'PARAMETER.CHANGED', before: { value: 10 }, after: { value: 12 } }),
-        expect.objectContaining({ action: 'PARAMETER.CHANGED', before: { value: 12 }, after: { value: 20 } }),
+        expect.objectContaining({
+          action: 'PARAMETER.CHANGED',
+          before: { value: 10 },
+          after: { value: 12, reason: 'test change' },
+        }),
+        expect.objectContaining({
+          action: 'PARAMETER.CHANGED',
+          before: { value: 12 },
+          after: { value: 20, reason: 'test change' },
+        }),
       ]);
       await expect(service.getValueAt('BACKLOG_ALERT_THRESHOLD', beforeAny)).resolves.toBe(10);
       await expect(service.getValueAt('BACKLOG_ALERT_THRESHOLD', changedAt)).resolves.toBe(12);
@@ -513,7 +543,11 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       await setParameter(key, 'MODEL').expect(200);
       expect((await list()).get(key)).toMatchObject({ value: 'MODEL', isDefault: false });
       expect(await auditFor(key)).toEqual([
-        { action: 'PARAMETER.CHANGED', before: { value: 'SIMULATED' }, after: { value: 'MODEL' } },
+        {
+          action: 'PARAMETER.CHANGED',
+          before: { value: 'SIMULATED' },
+          after: { value: 'MODEL', reason: 'test change' },
+        },
       ]);
       await expect(ctx.app.get(OperatingParametersApi).getValue(key)).resolves.toBe('MODEL');
       for (const refused of ['OPENAI', 'model', 'ON']) {
@@ -528,8 +562,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       await setParameter(key, 'SIMULATED').expect(200);
       expect((await list()).get(key)).toMatchObject({ value: 'SIMULATED' });
       expect((await auditFor(key)).map((event) => [event.before, event.after])).toEqual([
-        [{ value: 'SIMULATED' }, { value: 'MODEL' }],
-        [{ value: 'MODEL' }, { value: 'SIMULATED' }],
+        [{ value: 'SIMULATED' }, { value: 'MODEL', reason: 'test change' }],
+        [{ value: 'MODEL' }, { value: 'SIMULATED', reason: 'test change' }],
       ]);
     });
 

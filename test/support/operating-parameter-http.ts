@@ -7,6 +7,7 @@ export function putOperatingParameter(
   headers: Record<string, string>,
   key: string,
   value: unknown,
+  reason = 'test change',
 ): request.Test {
-  return request(server).put(`/api/v1/operating-parameters/${key}`).set(headers).send({ value });
+  return request(server).put(`/api/v1/operating-parameters/${key}`).set(headers).send({ value, reason });
 }
