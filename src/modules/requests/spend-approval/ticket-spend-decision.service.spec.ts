@@ -60,6 +60,18 @@ function build() {
 }
 
 describe('TicketSpendDecisionService', () => {
+  it('gives the earlier position the available approval before a later item is returned on recheck', async () => {
+    const f = build();
+    f.decisions.decide
+      .mockResolvedValueOnce({ status: 'DECIDED', decision: 'APPROVED' })
+      .mockResolvedValueOnce({ status: 'BOUNCED', to: 'REQUESTER' });
+    expect(await f.service.decide(actor, 'ticket', { ...body, requestIds: ['r2', 'r1'] })).toEqual([
+      { requestId: 'r1', outcome: 'APPROVED', reason: null },
+      { requestId: 'r2', outcome: 'SKIPPED', reason: 'RECHECKED_RETURNED_TO_REQUESTER' },
+    ]);
+    expect(f.decisions.decide.mock.calls.map((call: unknown[]) => call[1])).toEqual(['r1', 'r2']);
+  });
+
   it.each([new Error('Connection terminated unexpectedly'), new TransientDatabaseError('40P01', null)])(
     'continues after a transient replay lookup failure %s',
     async (error) => {
