@@ -1,3 +1,4 @@
+import { fold, stripMarks } from '../invocation/text-fold.policy';
 import type { QueueContext, QueueRequestItem, QueueSummaryParsed, SummaryItem } from '../ai-service/ai-service.types';
 
 /**
@@ -186,32 +187,7 @@ const UNITS = new RegExp(
  */
 const NUMERAL =
   /[\p{N}\u{3405}\u{3483}\u{382A}\u{3B4D}\u{4E00}\u{4E03}\u{4E07}\u{4E09}\u{4E5D}\u{4E8C}\u{4E94}\u{4E96}\u{4EBF}-\u{4EC0}\u{4EDF}\u{4EE8}\u{4F0D}\u{4F70}\u{5104}\u{5146}\u{5169}\u{516B}\u{516D}\u{5341}\u{5343}-\u{5345}\u{534C}\u{53C1}-\u{53C4}\u{56DB}\u{58F1}\u{58F9}\u{5E7A}\u{5EFE}-\u{5EFF}\u{5F0C}-\u{5F0E}\u{5F10}\u{62FE}\u{634C}\u{67D2}\u{6F06}\u{7396}\u{767E}\u{8086}\u{842C}\u{8CAE}\u{8CB3}\u{8D30}\u{9621}\u{9646}\u{964C}\u{9678}\u{96F6}\u{F96B}\u{F973}\u{F978}\u{F9B2}\u{F9D1}\u{F9D3}\u{F9FD}\u{20001}\u{20064}\u{200E2}\u{20121}\u{2092A}\u{20983}\u{2098C}\u{2099C}\u{20AEA}\u{20AFD}\u{20B19}\u{22390}\u{22998}\u{23B1B}\u{2626D}\u{2F890}]/u;
-/** Lower-case Cyrillic letters that look like Latin ones, read as the Latin letter. */
-const CONFUSABLES: Readonly<Record<string, string>> = {
-  о: 'o',
-  е: 'e',
-  а: 'a',
-  р: 'p',
-  с: 'c',
-  х: 'x',
-  у: 'y',
-  і: 'i',
-  ѕ: 's',
-  ј: 'j',
-};
-const CONFUSABLE = new RegExp(`[${Object.keys(CONFUSABLES).join('')}]`, 'gu');
-
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** NFKC, invisible format characters removed (or read as a space), white space collapsed, lower case, look-alikes read as Latin. */
-function fold(text: string, separators: boolean): string {
-  return text
-    .normalize('NFKC')
-    .replace(/\p{Cf}/gu, separators ? ' ' : '')
-    .replace(/\s+/gu, ' ')
-    .toLowerCase()
-    .replace(CONFUSABLE, (letter) => CONFUSABLES[letter] ?? letter);
-}
 
 function phraseRegex(phrases: readonly string[]): RegExp {
   const parts = phrases.map((phrase) => {
@@ -223,13 +199,6 @@ function phraseRegex(phrases: readonly string[]): RegExp {
 
   return new RegExp(parts.join('|'), 'u');
 }
-
-/** A folded text without its combining marks, đ read as d: "nên được duyệt" reads "nen duoc duyet". */
-const stripMarks = (folded: string) =>
-  folded
-    .normalize('NFD')
-    .replace(/\p{Mn}/gu, '')
-    .replace(/đ/gu, 'd');
 
 function terms(words: readonly string[]): string {
   const alternatives = words.map((word) => {

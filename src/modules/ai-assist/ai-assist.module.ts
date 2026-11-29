@@ -14,6 +14,9 @@ import { InvocationContentQueryService } from './invocation-content/invocation-c
 import { AiInvocationContentRepo } from './invocation/invocation-content.repo';
 import { AiInvocationHistoryStore } from './invocation/invocation-history-store.types';
 import { AiInvocationRepo } from './invocation/invocation.repo';
+import { ProviderModeService } from './invocation/provider-mode.service';
+import { RequestAnalysisRepo } from './invocation/request-analysis.repo';
+import { InvoiceReadingRepo } from './invocation/invoice-reading.repo';
 import { QueueSummaryRunService } from './queue-summary/queue-summary-run.service';
 import { QueueSummaryService } from './queue-summary/queue-summary.service';
 
@@ -29,6 +32,9 @@ import { QueueSummaryService } from './queue-summary/queue-summary.service';
   imports: [DatabaseModule, AuditModule, OperatingParametersModule, OrganizationModule, RequestsModule],
   providers: [
     AiInvocationRepo,
+    ProviderModeService,
+    RequestAnalysisRepo,
+    InvoiceReadingRepo,
     AiInvocationContentRepo,
     { provide: AiInvocationHistoryStore, useExisting: AiInvocationContentRepo },
     InvocationContentQueryService,

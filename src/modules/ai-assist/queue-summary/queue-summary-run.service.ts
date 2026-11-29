@@ -15,11 +15,13 @@ import {
   AI_CONTRACT_VERSION,
   type AiProviderMode,
   type QueueContext,
+  type QueueSummaryParsed,
   type QueueSummaryServiceResponse,
 } from '../ai-service/ai-service.types';
 import { AiInvocationHistoryStore } from '../invocation/invocation-history-store.types';
 import { AiInvocationRepo } from '../invocation/invocation.repo';
 import type { InvocationMetadata, InvocationOutcome } from '../invocation/invocation.types';
+import type { InvocationResult } from '../invocation/invocation-content.json';
 import { type SummaryActor, summaryEndedEvent } from './queue-summary-audit-event.mapper';
 import type { ContextLine } from './queue-summary-context.policy';
 import { OUTPUT_CHECK_VERSION, renderCost, validateQueueSummary } from './queue-summary-output.policy';
@@ -77,7 +79,7 @@ function failureCodeOf(error: unknown): string | null {
   return null;
 }
 
-const failed = (errorCode: string, metadata: InvocationMetadata | null = null): InvocationOutcome => ({
+const failed = (errorCode: string, metadata: InvocationMetadata | null = null): SummaryInvocationOutcome => ({
   status: 'FAILED',
   errorCode,
   metadata,
@@ -88,7 +90,15 @@ const failed = (errorCode: string, metadata: InvocationMetadata | null = null): 
  * How a run ended, and, when the AI service refused the call or could not be reached, its HTTP status and the code of the contract
  * it answered with (never its body): for the operator log, to tell a token refused (401) from a model that failed (500).
  */
-type RunOutcome = InvocationOutcome & { refusal?: { httpStatus: number | null; serviceCode: string | null } };
+type SummaryInvocationOutcome = Omit<InvocationOutcome, 'content'> & {
+  content: {
+    promptText: string;
+    rawResponse: string;
+    parsed: QueueSummaryParsed | null;
+    result: InvocationResult | null;
+  } | null;
+};
+type RunOutcome = SummaryInvocationOutcome & { refusal?: { httpStatus: number | null; serviceCode: string | null } };
 
 /**
  * Runs a recorded call in the background of the API: RUNNING, the AI service, the checks of the answer, the source read again,
@@ -184,8 +194,8 @@ export class QueueSummaryRunService implements OnModuleDestroy {
     job: QueueSummaryJob,
     parsed: NonNullable<QueueSummaryServiceResponse['parsed']>,
     metadata: InvocationMetadata,
-    content: NonNullable<InvocationOutcome['content']>,
-  ): Promise<InvocationOutcome> {
+    content: NonNullable<SummaryInvocationOutcome['content']>,
+  ): Promise<SummaryInvocationOutcome> {
     const validation = validateQueueSummary(job.context, parsed);
     const lines = new Map(job.lines.map((line) => [line.sourceRef, line]));
     const accepted = validation.accepted.map((item) => {

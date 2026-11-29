@@ -14,6 +14,10 @@ import type {
 } from '../../src/modules/ai-assist/ai-service/ai-service.types';
 import type { AiInvocationHistoryStore } from '../../src/modules/ai-assist/invocation/invocation-history-store.types';
 import type { AiInvocationRepo } from '../../src/modules/ai-assist/invocation/invocation.repo';
+import {
+  legacyInvocationResultSchema,
+  legacyQueueContextSchema,
+} from '../../src/modules/ai-assist/invocation/invocation-legacy-v1.types';
 import type {
   InvocationKey,
   InvocationOutcome,
@@ -113,16 +117,22 @@ export class FakeInvocationRepo
     this.steps.push({ step: 'recordAdmitted', tx });
     const row = this.rows.get(call.invocationId);
     if (!row) return Promise.reject(new Error('recordAdmitted: the call was never inserted'));
-    row.context = call.context;
+    row.context = legacyQueueContextSchema.parse(call.context);
 
     return Promise.resolve();
+  }
+
+  async insertRunning(tx: DbTx, input: Parameters<AiInvocationRepo['insertRunning']>[1]): Promise<{ id: string }> {
+    const inserted = await this.insert(tx, { ...input, status: 'PENDING', errorCode: null });
+    await this.markRunning(inserted.id, input.startedAt);
+    return inserted;
   }
 
   recordAnswered(tx: DbTx, call: Parameters<AiInvocationHistoryStore['recordAnswered']>[1]): Promise<void> {
     this.steps.push({ step: 'recordAnswered', tx });
     const row = this.rows.get(call.invocationId);
     if (!row) return Promise.reject(new Error('recordAnswered: the call was never inserted'));
-    row.result = call.answer.result;
+    row.result = call.answer.result === null ? null : legacyInvocationResultSchema.parse(call.answer.result);
 
     return Promise.resolve();
   }

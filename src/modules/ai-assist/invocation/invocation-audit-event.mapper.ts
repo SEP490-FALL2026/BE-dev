@@ -1,4 +1,27 @@
 import type { AuditEventInput } from '../../audit/public/audit.types';
+import type { AiFeature } from './invocation.types';
+
+/** Shared invocation metadata only; the content remains in its protected history record. */
+export function aiInvocationEvent(
+  kind: 'REQUESTED' | 'COMPLETED' | 'FAILED',
+  actor: ContentReader,
+  organizationId: string,
+  invocationId: string,
+  feature: AiFeature,
+  after: NonNullable<AuditEventInput['after']>,
+): AuditEventInput {
+  return {
+    organizationId,
+    actorKind: 'USER',
+    actorAppUserId: actor.appUserId,
+    actorRoles: actor.roles,
+    action: `AI_INVOCATION.${kind}`,
+    resourceType: 'AiInvocation',
+    resourceId: invocationId,
+    after: { feature, contentRecordId: invocationId, ...after },
+    correlationId: actor.sessionId,
+  };
+}
 
 /*
  * The audit events of the content of the calls of the AI: who read it, and what an operator purged. Neither carries content: the read

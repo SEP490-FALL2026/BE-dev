@@ -3,7 +3,7 @@ import { principal, queueSummaryWorld, serviceAnswer, sourceStep } from '../../.
 import { AiServiceUnavailableError } from '../ai-service/ai-service.errors';
 import type { QueueSummaryServiceResponse } from '../ai-service/ai-service.types';
 import { queueRevisionOf } from './queue-summary-context.policy';
-import { AiDisabledError, AiProviderUnavailableError } from './queue-summary.errors';
+import { AiDisabledError, AiProviderUnavailableError } from '../invocation/invocation.errors';
 
 const EMPLOYEE = 'e0000000-0000-4000-8000-000000000003';
 const MODES = ['MODEL', 'SIMULATED'] as const;

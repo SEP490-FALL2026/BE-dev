@@ -1,6 +1,6 @@
 import { principal, queueSummaryWorld, sourceStep } from '../../../../test/support/ai-assist-fakes';
 import { queueRevisionOf } from './queue-summary-context.policy';
-import { AiDisabledError } from './queue-summary.errors';
+import { AiDisabledError } from '../invocation/invocation.errors';
 
 const EMPLOYEE = 'e0000000-0000-4000-8000-000000000001';
 

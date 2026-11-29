@@ -1,10 +1,12 @@
+import {
+  AiDisabledError,
+  AiProviderUnavailableError,
+} from '../../../src/modules/ai-assist/invocation/invocation.errors';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { TransientDatabaseError } from '../../../src/infrastructure/database/transaction-runner';
 import {
-  AiDisabledError,
-  AiProviderUnavailableError,
   NoAssignedStepsError,
   SummaryNotFoundError,
   SummarySourceStaleError,

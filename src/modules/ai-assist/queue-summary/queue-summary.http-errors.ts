@@ -2,13 +2,9 @@ import { HttpStatus } from '@nestjs/common';
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import { toUnavailableApiException } from '../../../infrastructure/http/errors/service-unavailable';
 import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examples';
-import {
-  AiDisabledError,
-  AiProviderUnavailableError,
-  NoAssignedStepsError,
-  SummaryNotFoundError,
-  SummarySourceStaleError,
-} from './queue-summary.errors';
+import { AiDisabledError, AiProviderUnavailableError } from '../invocation/invocation.errors';
+import { toAiInvocationApiException } from '../invocation/invocation.http-errors';
+import { NoAssignedStepsError, SummaryNotFoundError, SummarySourceStaleError } from './queue-summary.errors';
 
 function refuse(status: HttpStatus, code: string, message: string): ApiException {
   return new ApiException(status, { code, message });
@@ -21,9 +17,8 @@ function refuse(status: HttpStatus, code: string, message: string): ApiException
  */
 export function toQueueSummaryApiException(error: unknown): unknown {
   if (error instanceof ApiException) return error;
-  if (error instanceof AiDisabledError) {
-    return refuse(HttpStatus.FORBIDDEN, 'AI.DISABLED', 'The AI summary of the queue is switched off.');
-  }
+  const invocationError = toAiInvocationApiException(error, 'The AI summary of the queue is switched off.');
+  if (invocationError) return invocationError;
   if (error instanceof NoAssignedStepsError) {
     return refuse(HttpStatus.FORBIDDEN, 'AI.NO_ASSIGNED_STEPS', 'No approval step waits for this person.');
   }
@@ -32,9 +27,6 @@ export function toQueueSummaryApiException(error: unknown): unknown {
   }
   if (error instanceof SummaryNotFoundError) {
     return refuse(HttpStatus.NOT_FOUND, 'AI.NOT_FOUND', 'There is no such summary.');
-  }
-  if (error instanceof AiProviderUnavailableError) {
-    return refuse(HttpStatus.SERVICE_UNAVAILABLE, 'AI.PROVIDER_UNAVAILABLE', 'No AI service is available.');
   }
 
   return toUnavailableApiException(error) ?? error;

@@ -1,5 +1,7 @@
 enum AiFeature {
   ACCESS_REQUEST_QUEUE_SUMMARY
+  ACCESS_REQUEST_ANALYSIS
+  PURCHASE_INVOICE_READING
 }
 
 // PENDING and RUNNING are live; COMPLETED, NO_VALID_OUTPUT, STALE and FAILED are final and carry `finished_at`.
@@ -49,7 +51,9 @@ model AiInvocation {
   startedAt        DateTime?          @map("started_at") @db.Timestamptz(3)
   finishedAt       DateTime?          @map("finished_at") @db.Timestamptz(3)
 
-  content AiInvocationContent?
+  content         AiInvocationContent?
+  requestAnalyses RequestAnalysis[]
+  invoiceReadings PurchaseInvoiceReading[]
 
   @@map("ai_invocations")
 }
@@ -70,4 +74,70 @@ model AiInvocationContent {
   invocation AiInvocation @relation(fields: [invocationId], references: [id], onDelete: Restrict)
 
   @@map("ai_invocation_contents")
+}
+
+// Work is durable in PostgreSQL; cross-module identifiers are values, never foreign keys.
+model RequestAnalysis {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  subjectKind    String         @map("subject_kind")
+  subjectId      String         @map("subject_id") @db.Uuid
+  stepId         String         @map("step_id") @db.Uuid
+  stepKind       String         @map("step_kind")
+  fingerprint    String
+  providerMode   AiProviderMode @map("provider_mode")
+  attempt        Int            @default(1) @db.SmallInt
+  notBefore      DateTime       @default(now()) @map("not_before") @db.Timestamptz(3)
+  invocationId   String?        @map("invocation_id") @db.Uuid
+  status         String         @default("PENDING")
+  errorCode      String?        @map("error_code")
+  readings       Json?
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  startedAt      DateTime?      @map("started_at") @db.Timestamptz(3)
+  finishedAt     DateTime?      @map("finished_at") @db.Timestamptz(3)
+  invocation     AiInvocation?  @relation(fields: [invocationId], references: [id], onDelete: Restrict)
+
+  @@index([status, notBefore, createdAt, id], map: "request_analyses_claim")
+  @@index([startedAt], map: "request_analyses_progress")
+  @@index([subjectKind, subjectId], map: "request_analyses_subject_lookup")
+  @@index([organizationId, subjectKind, subjectId, fingerprint, providerMode, createdAt], map: "request_analyses_subject_history")
+  @@map("request_analyses")
+}
+
+model PurchaseInvoiceReading {
+  id                   String         @id @default(uuid()) @db.Uuid
+  organizationId       String         @map("organization_id") @db.Uuid
+  documentId           String         @map("document_id") @db.Uuid
+  requestedByAppUserId String         @map("requested_by_app_user_id") @db.Uuid
+  kind                 String
+  providerMode         AiProviderMode @map("provider_mode")
+  invocationId         String?        @map("invocation_id") @db.Uuid
+  status               String         @default("PENDING")
+  fields               Json?
+  attempt              Int            @default(1) @db.SmallInt
+  notBefore            DateTime       @default(now()) @map("not_before") @db.Timestamptz(3)
+  errorCode            String?        @map("error_code")
+  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  startedAt            DateTime?      @map("started_at") @db.Timestamptz(3)
+  finishedAt           DateTime?      @map("finished_at") @db.Timestamptz(3)
+  invocation           AiInvocation?  @relation(fields: [invocationId], references: [id], onDelete: Restrict)
+
+  @@index([status, notBefore, createdAt, id], map: "purchase_invoice_readings_claim")
+  @@index([startedAt], map: "purchase_invoice_readings_progress")
+  @@map("purchase_invoice_readings")
+}
+
+model DecisionAnalysisFeedback {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  requestId      String   @map("request_id") @db.Uuid
+  actorAppUserId String   @map("actor_app_user_id") @db.Uuid
+  findingCode    String?  @map("finding_code")
+  factCode       String?  @map("fact_code")
+  verdict        String
+  note           String?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([organizationId, requestId, createdAt, id], map: "decision_analysis_feedback_request")
+  @@map("decision_analysis_feedback")
 }

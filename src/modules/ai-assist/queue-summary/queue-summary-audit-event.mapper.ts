@@ -2,6 +2,7 @@ import type { AuditEventInput } from '../../audit/public/audit.types';
 import type { AiProviderMode } from '../ai-service/ai-service.types';
 import type { InvocationMetadata } from '../invocation/invocation.types';
 import { QUEUE_SUMMARY_FEATURE } from './queue-summary.types';
+import { aiInvocationEvent } from '../invocation/invocation-audit-event.mapper';
 
 /** The person a call is made for, as the audit trail names them. */
 export interface SummaryActor {
@@ -46,26 +47,6 @@ function modelFacts(metadata: InvocationMetadata | null) {
   return { ...facts, promptSize: promptTokens, completionSize: completionTokens };
 }
 
-function event(
-  actor: SummaryActor,
-  organizationId: string,
-  invocationId: string,
-  action: string,
-  after: NonNullable<AuditEventInput['after']>,
-): AuditEventInput {
-  return {
-    organizationId,
-    actorKind: 'USER',
-    actorAppUserId: actor.appUserId,
-    actorRoles: actor.roles,
-    action,
-    resourceType: 'AiInvocation',
-    resourceId: invocationId,
-    after: { feature: QUEUE_SUMMARY_FEATURE, contentRecordId: invocationId, ...after },
-    correlationId: actor.sessionId,
-  };
-}
-
 /**
  * `AI_INVOCATION.REQUESTED`: a call was recorded for the queue revision in a mode, with how many steps it sends and leaves out.
  */
@@ -75,7 +56,10 @@ export function summaryRequestedEvent(
   invocationId: string,
   facts: { queueRevision: string; providerMode: AiProviderMode; stepCount: number; omittedCount: number },
 ): AuditEventInput {
-  return event(actor, organizationId, invocationId, 'AI_INVOCATION.REQUESTED', { status: 'PENDING', ...facts });
+  return aiInvocationEvent('REQUESTED', actor, organizationId, invocationId, QUEUE_SUMMARY_FEATURE, {
+    status: 'PENDING',
+    ...facts,
+  });
 }
 
 /** `AI_INVOCATION.COMPLETED` (lines kept, or none valid) or `AI_INVOCATION.FAILED`, with what the AI service said of itself. */
@@ -85,11 +69,12 @@ export function summaryEndedEvent(
   invocationId: string,
   ending: SummaryEnding,
 ): AuditEventInput {
-  return event(
+  return aiInvocationEvent(
+    ending.status === 'FAILED' ? 'FAILED' : 'COMPLETED',
     actor,
     organizationId,
     invocationId,
-    ending.status === 'FAILED' ? 'AI_INVOCATION.FAILED' : 'AI_INVOCATION.COMPLETED',
+    QUEUE_SUMMARY_FEATURE,
     {
       status: ending.status,
       providerMode: ending.providerMode,

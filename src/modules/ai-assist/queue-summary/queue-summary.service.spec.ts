@@ -1,3 +1,4 @@
+import { AiDisabledError, AiProviderUnavailableError } from '../invocation/invocation.errors';
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import {
@@ -8,13 +9,7 @@ import {
   sourceStep,
 } from '../../../../test/support/ai-assist-fakes';
 import { queueRevisionOf } from './queue-summary-context.policy';
-import {
-  AiDisabledError,
-  AiProviderUnavailableError,
-  NoAssignedStepsError,
-  SummaryNotFoundError,
-  SummarySourceStaleError,
-} from './queue-summary.errors';
+import { NoAssignedStepsError, SummaryNotFoundError, SummarySourceStaleError } from './queue-summary.errors';
 
 const EMPLOYEE = 'e0000000-0000-4000-8000-000000000001';
 const ADMITTED = ['insert', 'recordAdmitted', 'audit:AI_INVOCATION.REQUESTED'];
