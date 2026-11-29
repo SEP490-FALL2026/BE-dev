@@ -42,8 +42,8 @@ CI lần 2 → **T6 → B10** → CI lần 3 (W5A-9 thu hồi: B5 cờ Finance, 
 chạy thêm một lần CI — PLAN §1.2). Không làm T5 (tùy chọn), Cổng 3 / AI-5, repo AI. C0 (bộ vàng) làm ngay trên nhánh này, ghi
 `D-n` "chờ điều phối duyệt".
 
-- Mỗi gói theo khuôn PLAN §5 (bước 0 → 8): đọc gói trong PLAN + ca SPEC, test đỏ trước (unit; integration/http **chỉ viết**, không chạy ở máy),
-  code, bộ kiểm nhanh (PLAN §4: `typecheck`, `lint` file sửa, `arch:check`, `rules:check`, `test:gates`, `openapi:export` không drift ngoài việc gói,
+- Mỗi gói theo khuôn bước PLAN §4 (bước 0 → 8; chi tiết gói ở PLAN §5): đọc gói trong PLAN + ca SPEC, test đỏ trước (unit; integration/http **chỉ viết**, không chạy ở máy),
+  code, bộ kiểm nhanh (PLAN §2: `typecheck`, `lint` file sửa, `arch:check`, `rules:check`, `test:gates`, `openapi:export` không drift ngoài việc gói,
   `CI=true pnpm test -- <spec unit của file sửa>`), tự review diff với SPEC, commit (`feat(…): … (redesign W5 <gói>)`), ghi PROGRESS.
 - Đột biến bắt buộc ở các luật chính (PLAN "Trọng tâm review"; B9 `analysis-postcheck`): chạy tay, ghi PROGRESS, **`git restore`** rồi chạy lại xanh,
   `git status -s` rỗng trước commit — ghi lệnh + kết quả thật.
@@ -61,7 +61,8 @@ PROGRESS "dừng — lý do", chuyển gói kế **nếu không phụ thuộc** 
 ## 4. File chung với đợt 5 ⟷ đợt 6 (Neon làm song song nhánh `feat/redesign-w6l`)
 
 SPEC §9: `src/modules/operating-parameters/**` (đợt 5 thêm khóa công tắc; đợt 6 thêm `reason`), danh mục audit / gate `audit-action-catalog`,
-`test/http/platform/openapi-presentation.http-spec.ts` (số operation), `test/support/api-coverage-manifest*.ts`, `openapi-example-*`, khung thông điệp
+`test/http/platform/openapi-presentation.http-spec.ts` (số operation — **mỗi gói tự đặt** `:293` = số hiện tại + route thêm − gỡ: B7 +3, B9 +1,
+B11 +2, B8 +1, T6 −3 ⟹ 479 → 482 → 483 → 485 → 486 → 483; gộp đợt 6 rút gọn +3 ⟹ 486), `test/support/api-coverage-manifest*.ts`, `openapi-example-*`, khung thông điệp
 vi/en, `scripts/arch/tiers.cjs`, `src/modules/requests/README.md`, `docs/generated/*`, `openapi.json` ⟹ **chỉ thêm dòng của mình**, không sửa/xóa
 dòng có sẵn, không "dọn" file. Mã lỗi/thông điệp mới của đợt 5: khai bằng tiếng Anh như hiện tại + ghi danh sách mã mới vào PROGRESS (điều phối gắn vào
 khung vi/en khi gộp). Điều phối gộp và xử lý xung đột sáng mai.

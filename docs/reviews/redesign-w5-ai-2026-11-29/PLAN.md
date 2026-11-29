@@ -1,5 +1,8 @@
-# PLAN — Đợt 5 phần 2: AI hỗ trợ duyệt (29/11/2026, bản 1.9)
+# PLAN — Đợt 5 phần 2: AI hỗ trợ duyệt (29/11/2026, bản 2.0)
 
+> **Bản 2.0:** soát cuối 1.9 + W5A-10/11 (SPEC §22): `spendApprovalLineDecide`; mỗi gói tự đặt số operation; gate `AUDIT_ACTION_CALLEES`/`user-messages`;
+> B5 thêm file cam kết đầu năm; ca F5 sang B8.
+>
 > **Bản 1.9:** Owner thu hồi W5A-9 — **B5** (cờ Finance) và **B8** (F5) trở lại §5; khôi phục B1 `hasConfirmedCrossCheck`, B4 recorder mang cờ, B6 ba khóa, B11
 > cột F4 của F5; §1.2: B5 sau B12 (trước CI lần 1), B8 sau B11; số operation 486. §5b bỏ.
 >
@@ -42,7 +45,7 @@ span qua `/v2/*`; BE chạy được bằng luật + giả lập.
 **Tech Stack:** NestJS 11, Prisma 7, PostgreSQL, Redis (`@nest-lab/throttler-storage-redis`), zod; repo AI: FastAPI, pydantic 2, Modal, llama.cpp, Qwen3.5-4B
 Q4_K_M, pypdf.
 
-**Spec:** [SPEC.md](SPEC.md) bản 1.9 · trả lời Owner [QUESTIONS.md](QUESTIONS.md) (`W5A-1…9`, không còn câu mở).
+**Spec:** [SPEC.md](SPEC.md) bản 2.0 · trả lời Owner [QUESTIONS.md](QUESTIONS.md) (`W5A-1…11`, không còn câu mở).
 
 ## Ràng buộc chung (mọi gói ngầm gồm mục này — giá trị chép từ SPEC)
 
@@ -62,7 +65,7 @@ Q4_K_M, pypdf.
   trước (gate `audit-action-catalog`).
 - Contract: `softwareName`/`planName` ≤ 200, `label` ≤ 500, `replyNote ≤ 1000 | null`; cắt theo code point. Đang giữ = `PERSONAL` + phần mềm gắn máy trên máy đang giữ
   (W5A-8). `source_revision = <subject_kind>:<subject_id>:<fingerprint>:<attempt>`. `flags[]` ở `budgetCommitmentList` chỉ cho FINANCE (B5).
-- Migration dải `20261215…` (`DB-15`; đợt 6 vào trước ⟹ đổi timestamp lên sau `20261220…`); enum `ADD VALUE` migration riêng (không hoàn tác — `DB-05`); không FK chéo module. Không thêm dependency BE. Repo AI thêm `pypdf` (ghim) chỉ ở AI-4.
+- Migration dải `20261215…` (`DB-15`; đợt 6 vào trước ⟹ đợt 6 dùng `20261213…` (thấp hơn) — đợt 5 không phải đổi; ngược lại theo `DB-15`); enum `ADD VALUE` migration riêng (không hoàn tác — `DB-05`); không FK chéo module. Không thêm dependency BE. Repo AI thêm `pypdf` (ghim) chỉ ở AI-4.
 - Mô tả OpenAPI không mã nội bộ (LUẬT 8). Route mới phẳng; `NESTED_ARRAYS` chỉ 3 mục `results.mismatches` (Tự chốt T21 — Owner duyệt ở Cổng 1).
 - Mã lỗi/thông điệp mới theo khung vi/en `Accept-Language` của đợt 6 (giả định — SPEC §9); không còn OQ mở.
 
@@ -97,10 +100,10 @@ lại `int`, làn kỹ thuật merge `origin/int/redesign-w5a` rồi làm T6. **
 
 Hai người không làm cùng một làn cùng lúc (làn tuần tự). Nếu Owner chia làn biz cho hai người, tách **hai nhánh con không chung file**:
 
-| Nhánh con                   | Gói                           | Thư mục chính (không trùng nhánh kia)                                                                                                                                                                                                                                                                                                                                                                                                          |
-| --------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `feat/redesign-w5a-biz-req` | B1, B2, B3, B4, B12, B5       | `policies/**`, `requests/policy-cross-check/`, `requests/need-decision/`, `requests/spend-approval/`, `requests/spend-effects/`, `requests/group-line-decisions/`, `requests/group-request/group-decision.dto.ts`, `requests/request-ticket/request-ticket.dto.ts`, `budgets/**`, `catalog/plan/plan.repo.ts`, `licensing/assignment/assignment.repo.ts`, `licensing/device-activation/*` (đọc lô), `devices/public/devices.api.ts` + repo đọc |
-| `feat/redesign-w5a-biz-ai`  | B6, B7, B9, B11, B8, B13, B10 | `ai-assist/decision-analysis*/`, `ai-assist/invoice-*/`, `requests/public/requests-decision-facts.api.ts`, `requests/public/requests-purchase-invoice-read.api.ts`, `operating-parameters/parameter-definitions.policy.ts`, seed, README                                                                                                                                                                                                       |
+| Nhánh con                   | Gói                           | Thư mục chính (không trùng nhánh kia)                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `feat/redesign-w5a-biz-req` | B1, B2, B3, B4, B12, B5       | `policies/**`, `requests/policy-cross-check/`, `requests/need-decision/`, `requests/spend-approval/`, `requests/spend-effects/`, `requests/year-start-commitments/`, `requests/group-line-decisions/`, `requests/group-request/group-decision.dto.ts`, `requests/request-ticket/request-ticket.dto.ts`, `budgets/**`, `catalog/plan/plan.repo.ts`, `licensing/assignment/assignment.repo.ts`, `licensing/device-activation/*` (đọc lô), `devices/public/devices.api.ts` + repo đọc |
+| `feat/redesign-w5a-biz-ai`  | B6, B7, B9, B11, B8, B13, B10 | `ai-assist/decision-analysis*/`, `ai-assist/invoice-*/`, `requests/public/requests-decision-facts.api.ts`, `requests/public/requests-purchase-invoice-read.api.ts`, `operating-parameters/parameter-definitions.policy.ts`, seed, README                                                                                                                                                                                                                                           |
 
 **Lịch:** `-ai` có thể bắt đầu bằng **B8 bản hai cột** (F5 không cần gói nào khác; cột F4 thêm khi B11 xong). B6 trở đi cần B2 (`PolicyCrossCheckService`), T3 (tầng), T4 (bảng) ⟹ chỉ làm **sau Cổng 1**, khi
 Owner đã gộp `-req` + làn kỹ thuật vào `int/redesign-w5a` và `-ai` `git merge origin/int/redesign-w5a`. Chung hai nhánh con: `catalog/public/catalog.api.ts`,
@@ -125,15 +128,15 @@ Khi một người làm cả đợt (thay cho §1 hai làn và §1.1):
 
 ### Cổng
 
-| Cổng       | Khi                                                | Điều kiện qua                                                                                                                                                                       |
-| ---------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **0**      | trước mọi gói                                      | `origin/dev` sạch; run CI nền `gh workflow run ci.yml --ref dev`, ghi id + **test đỏ theo từng tên test** vào `PROGRESS-biz.md`; Owner đã trả lời W5A-1…9; xác nhận Tự chốt T10–T24 |
-| **C0**     | bộ vàng xong                                       | Owner/điều phối duyệt `contract-v2/`; repo AI chép nguyên byte; test manifest xanh **cả hai** repo (sau `git clone` mới, `autocrlf=true`) ⟹ mở song song                            |
-| **1**      | B1–B4 + T1–T4                                      | gộp `int/redesign-w5a`; CI đầy đủ tay; test mới xanh; test đỏ khác đỏ cả nền (theo tên test); `FIX-TEST-w5a.md`                                                                     |
-| **2**      | B5, B6, B7, B8, B9, B11, B10, B12, B13 + T6 (+ T5) | như 1 + S1–S7, S9, S10 có test xanh; gate `audit-action-catalog` (nếu đợt 6 đã vào) xanh; đột biến B9 đã chạy                                                                       |
-| **AI**     | AI-1…AI-4                                          | `uv run pytest -q` xanh; smoke SPEC §7.4 trên app **dev** đạt, báo cáo + GPU-giây                                                                                                   |
-| **1b**     | B12 (sau B4)                                       | CI tay: `cross-check-group` xanh; spec nhóm cũ xanh không đổi kỳ vọng                                                                                                               |
-| **3 (F4)** | sau Cổng 2 và AI-4 trên app dev                    | B11 xanh trên CI; smoke tay BE (dev) ↔ AI app dev một PDF mẫu; Owner duyệt rồi mới AI-5                                                                                             |
+| Cổng       | Khi                                                | Điều kiện qua                                                                                                                                                                        |
+| ---------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **0**      | trước mọi gói                                      | `origin/dev` sạch; run CI nền `gh workflow run ci.yml --ref dev`, ghi id + **test đỏ theo từng tên test** vào `PROGRESS-biz.md`; Owner đã trả lời W5A-1…11; xác nhận Tự chốt T10–T24 |
+| **C0**     | bộ vàng xong                                       | Owner/điều phối duyệt `contract-v2/`; repo AI chép nguyên byte; test manifest xanh **cả hai** repo (sau `git clone` mới, `autocrlf=true`) ⟹ mở song song                             |
+| **1**      | B1–B4 + T1–T4                                      | gộp `int/redesign-w5a`; CI đầy đủ tay; test mới xanh; test đỏ khác đỏ cả nền (theo tên test); `FIX-TEST-w5a.md`                                                                      |
+| **2**      | B5, B6, B7, B8, B9, B11, B10, B12, B13 + T6 (+ T5) | như 1 + S1–S7, S9, S10 có test xanh; gate `audit-action-catalog` (nếu đợt 6 đã vào) xanh; đột biến B9 đã chạy                                                                        |
+| **AI**     | AI-1…AI-4                                          | `uv run pytest -q` xanh; smoke SPEC §7.4 trên app **dev** đạt, báo cáo + GPU-giây                                                                                                    |
+| **1b**     | B12 (sau B4)                                       | CI tay: `cross-check-group` xanh; spec nhóm cũ xanh không đổi kỳ vọng                                                                                                                |
+| **3 (F4)** | sau Cổng 2 và AI-4 trên app dev                    | B11 xanh trên CI; smoke tay BE (dev) ↔ AI app dev một PDF mẫu; Owner duyệt rồi mới AI-5                                                                                              |
 
 ### Đồ thị
 
@@ -184,7 +187,7 @@ Không chạy ở máy: `pnpm check`, `test:http`, `test:integration`, `test:e2e
 | B2  | biz   | C `requests/policy-cross-check/` (`policy-cross-check.policy.ts` + spec, `policy-cross-check.service.ts` + spec, `.types.ts`, `.errors.ts`, `.http-errors.ts`); S `catalog/public/catalog.api.ts` + `catalog/plan/plan.repo.ts` (`similarPlanIdsOf`), `licensing/public/licensing.api.ts` + `licensing/assignment/assignment.repo.ts` (`personalHoldingsIn`) — thêm method, không thêm file vào `public/`; S `devices/public/devices.api.ts` (`devicesHeldBy`) + repo đọc của `devices`, `licensing/public/licensing-device-activation.api.ts` (`openPlansOfDevices`) + repo đọc của `licensing/device-activation/` (W5A-8; đợt 6 không chạm — SPEC §9); S `scripts/arch/tiers.cjs` (`SAME_TIER` `:16-21`: `requests: ['budgets', 'devices']` — file gộp §3.2), `docs/rules/module-structure.md` (dòng cạnh cùng tầng), `docs/decisions/0019-module-tiers-and-public-api.md` (ghi chú), `docs/generated/module-graph.md` (`pnpm arch:graph`), `requests/requests.module.ts` (import `DevicesModule`), `devices/registry/registry.repo.ts` (đọc lô, dùng qua `RegistryRepo` đã tiêm — `devices.api.ts:34-43`); C `test/integration/requests/cross-check-device-bound.integration-spec.ts` |
 | B3  | biz   | **Bước 1.2:** S `requests/need-decision/need-decision.service.ts` (+ spec), `need-decision.controller.ts`, `ticket-need-decision.service.ts` (+ spec; ánh xạ `:91-100`), `ticket-need-decisions.controller.ts`, `access-request/access-request.dto.ts`, `request-ticket/request-ticket.dto.ts` (thân + `results[].mismatches?` của need); C `requests/policy-cross-check/cross-check-audit-event.mapper.ts`; C `test/integration/requests/cross-check-confirmation.integration-spec.ts` (phần 1.2), `cross-check-multi.integration-spec.ts` (phần phiếu need); S `test/http/requests/*need-decision*.http-spec.ts`; C `test/support/api-collection-registry-nested-w5a-b3.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | B4  | biz   | **Bước 1.7:** S `requests/spend-approval/spend-decision.service.ts` (+ spec), `spend-approvals.controller.ts`, `ticket-spend-decision.service.ts` (+ spec), `ticket-spend-decisions.controller.ts`, `spend-batch-decision.service.ts` (+ spec; `:92-95`), `spend-item-outcome.policy.ts` (+ spec), `spend-approval-view/spend-approval.dto.ts`; S `request-ticket/request-ticket.dto.ts` (chỉ phần spend — sau B3); S hai file integration của B3 (thêm phần 1.7 + lô); S `test/http/requests/*spend*.http-spec.ts`; C `test/support/api-collection-registry-nested-w5a-b4.ts`; S `spend-approval/spend-decision-recorder.service.ts`, `spend/spend-decision.policy.ts` (`analysisId`; chuyển `crossCheck` cho B5)                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| B5  | biz   | S `prisma/models/budgets.prisma`; C `prisma/migrations/20261215000200_w5a_commitment_flags/`; S `budgets/public/budgets.api.ts`, `budgets.types.ts`, `budgets/commitment/*` (repo, dto, mapper); S `requests/spend-effects/spend-effects.service.ts` (+ spec), `spend-approval/spend-decision-recorder.service.ts` (cờ trong bộ nhớ `:70`); S `policies/public/policy-checklist.api.ts` (`hasConfirmedCrossCheck`); C `test/integration/budgets/commitment-flags.integration-spec.ts`; S `requests/group-line-decisions/group-spend-hold.service.ts` (`:41`, cờ Request nhóm); S `budgets/budget/commitment.repo.ts` (`holdYearStart` `:234-253` mang cờ), `budgets/commitment/budget-commitments.controller.ts` + mapper (`flags` chỉ FINANCE, `:53`)                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| B5  | biz   | S `prisma/models/budgets.prisma`; C `prisma/migrations/20261215000200_w5a_commitment_flags/`; S `budgets/public/budgets.api.ts`, `budgets.types.ts`, `budgets/commitment/*` (repo, dto, mapper); S `requests/spend-effects/spend-effects.service.ts` (+ spec), `spend-approval/spend-decision-recorder.service.ts` (cờ trong bộ nhớ `:70`); S `policies/public/policy-checklist.api.ts` (`hasConfirmedCrossCheck`); C `test/integration/budgets/commitment-flags.integration-spec.ts`; S `requests/group-line-decisions/group-spend-hold.service.ts` (`:41`, cờ Request nhóm); S `budgets/budget/commitment.repo.ts` (`holdYearStart` `:234-253` mang cờ), `budgets/commitment/budget-commitments.controller.ts` + mapper (`flags` chỉ FINANCE, `:53`); S `requests/year-start-commitments/year-start-commitments-batch.service.ts` (`:135`, truyền cờ), `budgets/commitment/commitment.service.ts` (`:317`, `YearStartHoldInput` thêm `flags?`)                                                                                                                                                                                                                                         |
 | B6  | biz   | C `requests/public/requests-decision-facts.api.ts` (+ spec; gồm `openStepsAfter`); C `ai-assist/decision-analysis/facts/` (`analysis-facts.service.ts`, `analysis-visibility.policy.ts` + spec, `analysis-facts.types.ts`); S `licensing/public/licensing.api.ts` (`departmentEquivalentsOf`, `freeSeatsOfPlans`), `optimization/public/*` (1 method đọc, sau T3); S `operating-parameters/parameter-definitions.policy.ts` (+ spec) — **thêm** 3 khóa (`AI_APPROVER_ASSIST_ENABLED`, `AI_INVOICE_READING_ENABLED`, `AI_FINANCE_RECONCILIATION_ENABLED`); `RequestsDecisionFactsApi.openStepsAfter(cursor, limit)` (cho vòng quét B9)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | B7  | biz   | C `ai-assist/decision-analysis/rules/` (`analysis-level.policy.ts`, `analysis-findings.policy.ts`, `analysis-sentences.policy.ts` + spec); C `ai-assist/decision-analysis/decision-analysis.service.ts` (+ spec), `.controller.ts`, `.dto.ts`, `.errors.ts`, `.http-errors.ts`, `.types.ts`; C `test/integration/ai-assist/decision-analysis-roles.integration-spec.ts`, `decision-analysis-rules.integration-spec.ts`, `test/http/ai-assist/decision-analysis.http-spec.ts`; C `test/support/ai-analysis-harness.ts` (helper **duy nhất** `setAiSwitch(key, value)` — gọi `test/support/operating-parameter-http.ts` của đợt 6 G0 nếu đã có; chỗ thêm `reason` khi C-PAR vào)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | B8  | biz   | C `requests/public/requests-purchase-invoice-read.api.ts` (+ spec); C `ai-assist/invoice-reconciliation/*`; C `test/http/ai-assist/invoice-reconciliation.http-spec.ts`, `test/integration/ai-assist/invoice-reconciliation.integration-spec.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -199,7 +202,7 @@ Không chạy ở máy: `pnpm check`, `test:http`, `test:integration`, `test:e2e
 `ai-assist/ai-assist.module.ts`, `ai-assist-http.module.ts`, `requests/requests.module.ts`, `requests-http.module.ts`, `policies/policies.module.ts`, `budgets/*.module.ts`,
 `scripts/arch/tiers.cjs` (B2 thêm `SAME_TIER`, T3 chuyển tầng `ai-assist`), `openapi.json`, `docs/generated/{module-graph,routes}.md`, `test/support/api-coverage-manifest*.ts`, `openapi-example-*.ts`, `test/gates/module-graph.gate-spec.ts` `PUBLIC_CONTRACT_EXPORTS`
 (`:60` — **B6** thêm `RequestsModule: RequestsDecisionFactsApi`, B8 `RequestsPurchaseInvoiceReadApi`; T6 chỉ xóa `RequestsAiSourceApi` `:232`),
-`src/cli/seed/seed-steps.ts` (T6 xóa `aiSteps` `:89`, B10 thêm bước), `src/modules/requests/README.md` (B10; đợt 6 cũng sửa — `W6:PLAN.md:142`), `api-collection-registry-nested.ts` (spread
+`src/cli/seed/seed-steps.ts` (T6 xóa `aiSteps` `:89`, B10 thêm bước), `src/modules/requests/README.md` (B10; đợt 6 cũng sửa — PLAN đợt 6 rút gọn), `api-collection-registry-nested.ts` (spread
 file mảnh `*-w5a-<gói>.ts`), danh mục audit đợt 6 (nếu đã vào), `PROGRESS-*.md`, `FIX-TEST-w5a.md` (chỉ người gộp ghi).
 
 ## 4. Khuôn bước một gói (BE)
@@ -243,7 +246,7 @@ file mảnh `*-w5a-<gói>.ts`), danh mục audit đợt 6 (nếu đã vào), `PR
 - **Migration:** `20261215000000_w5a_ai_feature_enum_values` (chỉ `ALTER TYPE "AiFeature" ADD VALUE IF NOT EXISTS` ×2 — không hoàn tác, `DB-05`);
   `20261215000100_w5a_ai_analysis_tables` (`request_analyses` gồm `step_id`, `attempt`, `not_before`; `purchase_invoice_readings` gồm `started_at`, `finished_at`,
   `error_code`, `attempt`, `not_before`; `decision_analysis_feedback`; unique có điều kiện SPEC §6.4.2/§6.10; CHECK; FK `invocation_id` nullable `RESTRICT`; **không**
-  FK sang bảng module khác). Đợt 6 vào `dev` trước ⟹ đổi timestamp lên sau `20261220…` (`DB-15`). Khai chủ bảng ở `PRISMA_MODEL_OWNER`.
+  FK sang bảng module khác). Đợt 6 vào `dev` trước ⟹ đợt 6 dùng `20261213…` (thấp hơn) — đợt 5 không phải đổi; ngược lại theo `DB-15` (`DB-15`). Khai chủ bảng ở `PRISMA_MODEL_OWNER`.
 - **Produces:** `AiFeature` +2; `InvocationContentRecord.context/parsed` union theo `feature` + `invocation-legacy-v1.types.ts`; `aiInvocationEvent(kind, …)` ở
   `invocation-audit-event.mapper.ts` (thay `queue-summary-audit-event.mapper.ts:70-81`); `RUN_STUCK_AFTER_MS` ở `invocation/`; **dời thêm** `SUMMARY_ERROR_CODES` (`queue-summary.types.ts:14-27`, + `AI.QUEUE_EXPIRED`) ⟹
   `invocation/invocation-error-codes.ts`, ánh xạ `AI.DISABLED`/`AI.PROVIDER_UNAVAILABLE` (`queue-summary.http-errors.ts:24-37`) ⟹ `invocation/invocation.http-errors.ts`, hàm gập
@@ -266,8 +269,10 @@ UPDATE SKIP LOCKED … AND status='PENDING'` lọc `not_before <= now()`, `attac
 
 - Theo bảng 3.1 và SPEC §6.11. Lần gọi `ACCESS_REQUEST_QUEUE_SUMMARY` cũ vẫn đọc qua `aiInvocationContentGet` (schema đọc v1 của T4).
 - Bước cuối T6: `git grep -n "queue-summary" src test` **rỗng** (mọi thứ còn dùng đã dời sang `invocation/` ở T4).
-- `test/http/platform/openapi-presentation.http-spec.ts:291-293` (số operation đợt 5 +4; cuối 482 + 4 = 486) **không** sửa ở gói — người gộp đặt ở cổng (đợt 6 cũng đặt — SPEC §9).
-- **Test trước:** http 404 cho 3 route; integration đọc nội dung lần gọi cũ 200; gate `audit-action-catalog` (nếu có) xanh. Ghi đếm `it` trước–sau.
+- `test/http/platform/openapi-presentation.http-spec.ts:293`: **mỗi gói thêm/gỡ route tự đặt** = số hiện tại + route thêm − gỡ (B7 +3, B9 +1, B11 +2, B8 +1, T6 −3 ⟹ 479
+  → 482 → 483 → 485 → 486 → 483); gói dừng không kéo dây chuyền; gộp đợt 6 rút gọn (+3) ⟹ 486.
+- **Test trước:** http 404 cho 3 route; integration đọc nội dung lần gọi cũ 200; gate `audit-action-catalog` (nếu có) xanh **và** bảng `AUDIT_ACTION_CALLEES`
+  không còn trỏ `queue-summary/` (SPEC §9). Ghi đếm `it` trước–sau.
 
 ### T5 — M (tech, tùy chọn, Tự chốt T12) — BullMQ qua outbox
 
@@ -277,7 +282,7 @@ UPDATE SKIP LOCKED … AND status='PENDING'` lọc `not_before <= now()`, `attac
 
 - **Produces:** `CROSS_CHECK_ITEMS: Readonly<Record<string, 'SAME_GROUP_HELD'>>` + chữ chuẩn từng câu (Bộ chính sách dòng 102/128); `ChecklistVerdict.answers[].crossCheck?`;
   `PolicyChecklistApi.record(…, crossCheckResults?: { subjectId: string; lineEmployeeId: string | null; questionCode: string; systemResult: 'PASS' | 'FAIL' |
-'NOT_CHECKED'; confirmedNote: string | null }[])`; `PolicyChecklistApi.hasConfirmedCrossCheck(requestId, { lineEmployeeIds? }, tx?)` (lần 1.2 `APPROVE` mới nhất — B5 dùng);
+'NOT_CHECKED'; confirmedNote: string | null }[])`; `PolicyChecklistApi.hasConfirmedCrossCheck(requestId, { lineEmployeeIds? }, tx?)` (lần 1.2 `APPROVE` mới nhất — **B1 làm**, B5 dùng; B5 chỉ thêm nếu B1 đã chạy theo bản 1.8);
   luật thư viện (`library-content.policy.ts:22-33`): mã câu đối chiếu **có mặt** ở phiên bản mới (kể cả thêm lần đầu, bỏ rồi thêm lại) ⟹ chữ phải đúng chữ chuẩn và
   `check:'PERSON'`, khác ⟹ `POLICY_LIBRARY.CROSS_CHECK_TEXT_FIXED` (mã đặt theo `library.errors.ts`; W5A-5); bỏ câu vẫn được.
 - **Test trước:** `1.2-08`/`1.7-08` đúng chữ chuẩn, `PERSON`; chỉ đánh dấu khi câu có trong phiên bản đang áp; codec ghi/đọc (cả `lineEmployeeId`) + bản ghi cũ; đổi chữ ⟹
@@ -317,6 +322,7 @@ groupName}`, 0 dòng `decision_checklists`; (B) gửi lại kèm xác nhận ⟹
 - **Test trước:** như B3 cho 1.7 lẻ + phiếu; lô 2 Request (1 lệch) ⟹ không ghi, `results` giữ thứ tự cũ; lô `RETURN` ⟹ không chấm; spec lô cũ xanh không đổi kỳ vọng.
 - `analysisId` (T20) vào audit quyết định 1.7: sửa recorder **chỉ** để truyền `analysisId` (`spend-decision-recorder.service.ts:71-81`,
   `spend/spend-decision.policy.ts:66`); recorder cũng chuyển `crossCheck` xuống cho B5 mang cờ.
+- Audit `CROSS_CHECK_OVERRIDDEN` + cờ chỉ khi kết quả `DECIDED` + `APPROVED` (ca `RECHECKED_RETURNED_TO_*` — `spend-item-outcome.policy.ts:53-55` — không ghi).
 - Lô/phiếu chi chỉ chấm mục **đã qua guard** (`spend-batch-decision.service.ts:51-54,82`); `GROUP_NEEDS_LINES` và lý do cũ ưu tiên hơn `CROSS_CHECK_PENDING`.
 - **Kiểm giữ:** guard của `spend-decision.service.ts:55-190`, `spend-batch-decision.service.ts:55-125`.
 
@@ -351,7 +357,9 @@ null; isGroup: boolean }[]; next: { createdAt; stepId } | null }>` (chỉ bướ
 ### B8 — S (biz) — F5 (Tự chốt T14, T15)
 
 - **Produces:** `RequestsPurchaseInvoiceReadApi.reconciliationSource(id)`; `reconciliationOf(source, fileReading | null): ReconciliationRow[]`; route #5.
-- **Test trước:** `it.each` từng trường; không F4 ⟹ `file = null`; công tắc tắt ⟹ vẫn hai cột; không phải Finance ⟹ 403.
+- **Test trước:** `it.each` từng trường; không F4 ⟹ `file = null`; công tắc tắt (hoặc `AI_ENABLED=OFF`) ⟹ vẫn hai cột; không phải Finance ⟹ 403; integration
+  `invoice-reconciliation.integration-spec.ts`: F4 `COMPLETED` + công tắc bật ⟹ ba cột + tô `fileMismatch` khi `VERIFIED` khác IT nhập (W5A-10), `NEEDS_CHECK` không tô; nhiều
+  tệp ⟹ tệp `position` nhỏ nhất có bản đọc; `SUBSCRIPTION`/`LICENSE_LOT` ⟹ ô cam kết `null`; F5 qua `documentId`.
 
 ### B9 — M (biz) — phần model của thẻ
 
@@ -382,11 +390,11 @@ null; isGroup: boolean }[]; next: { createdAt; stepId } | null }>` (chỉ bướ
 ### B11 — M (biz) — F4 (route hóa đơn hiện có; sau B9)
 
 - **Consumes:** T1 `readInvoice`, T2, T4 `InvoiceReadingRepo`, vòng chạy B9 (F4 ưu tiên). Ánh xạ trường theo route hiện có (`purchase-invoice.dto.ts:28-99`, SPEC
-  §6.10); không sửa `requests/purchase-invoice/**`.
+  §6.10); chỉ điền sẵn hóa đơn **một dòng**, nhiều dòng ⟹ danh sách để IT nhập, không ô _Đơn vị xuất hóa đơn_ (W5A-11); không sửa `requests/purchase-invoice/**`.
 - **Produces:** `spanToValue(span, kind, locale)`; `InvoiceReadingService.create|get` (POST lần hai cùng tệp ⟹ bản cũ); routes #6, #7; cột F4 của F5 (`invoice-reconciliation/reconciliation.policy.ts`, sau B8); chạy trong API qua
   hàng tuần tự của B9.
 - **Test trước:** span (số/ngày mơ hồ, span ngoài `sourceText`, bốn đối chiếu); integration (client mock): 404 tệp người khác, 422 > 5 MiB, 403 công tắc, 429, 422 dịch
-  vụ ⟹ `NOT_READABLE`, POST lần hai (trả bản cũ, **không trừ lượt**), quyền kiểm trước hạn mức, F5 qua `documentId` (nếu B8 đã có); **S5** — C
+  vụ ⟹ `NOT_READABLE`, POST lần hai (trả bản cũ, **không trừ lượt**), quyền kiểm trước hạn mức; **S5** — C
   `test/integration/ai-assist/ai-account-rate-limit.integration-spec.ts` (Redis thật: lần 21 trong giờ ⟹ 429 `AI.RATE_LIMITED`; Redis không tới ⟹ dự phòng, không 5xx).
 
 ### B12 — M (biz) — Request nhóm: đối chiếu + xác nhận lần hai theo dòng (W5A-1; sau B4)
