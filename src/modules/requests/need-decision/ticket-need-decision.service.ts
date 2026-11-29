@@ -81,7 +81,12 @@ export class TicketNeedDecisionService {
     });
     if (refusal === 'NOT_THE_ASSIGNEE') return { requestId, outcome: 'SKIPPED', reason: refusal };
     try {
-      await this.decisions.decide(actor, requestId, body, judged);
+      await this.decisions.decide(
+        actor,
+        requestId,
+        { decision: body.decision, reason: body.reason, checklist: body.checklist },
+        judged,
+      );
       return { requestId, outcome: RECORDED_AS[body.decision], reason: null };
     } catch (error) {
       if (error instanceof AccessRequestNotFoundError)

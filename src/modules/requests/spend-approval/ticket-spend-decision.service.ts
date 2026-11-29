@@ -72,7 +72,12 @@ export class TicketSpendDecisionService {
   ): Promise<TicketSpendResultWire> {
     let outcome: ReturnType<typeof spendItemOutcome>;
     try {
-      const result = await this.decisions.decide(actor, requestId, body, judged);
+      const result = await this.decisions.decide(
+        actor,
+        requestId,
+        { decision: body.decision, reason: body.reason, checklist: body.checklist },
+        judged,
+      );
       outcome = spendItemOutcome({ context: 'TICKET', result });
     } catch (error) {
       outcome = spendItemOutcome({ context: 'TICKET', error });

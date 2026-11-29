@@ -62,6 +62,19 @@ function build() {
 }
 
 describe('TicketNeedDecisionService', () => {
+  it('passes only decision fields to the single-item service', async () => {
+    const f = build();
+    expect(await f.service.decide(actor, 'ticket', { ...body, requestIds: ['r1'] })).toEqual([
+      { requestId: 'r1', outcome: 'APPROVED', reason: null },
+    ]);
+    expect(f.decisions.decide).toHaveBeenCalledWith(
+      actor,
+      'r1',
+      { decision: 'APPROVE', reason: undefined, checklist: body.checklist },
+      judged,
+    );
+  });
+
   it('defensively sorts an out-of-contract unsorted ticket read', async () => {
     const f = build();
     const visible = (await f.readAccess.visibleTicket()) as VisibleTicket;
