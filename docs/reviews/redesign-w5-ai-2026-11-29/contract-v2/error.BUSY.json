@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "BUSY",
+    "message": "Synthetic service refusal."
+  }
+}

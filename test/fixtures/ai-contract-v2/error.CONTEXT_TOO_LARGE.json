@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "CONTEXT_TOO_LARGE",
+    "message": "Synthetic service refusal."
+  }
+}
