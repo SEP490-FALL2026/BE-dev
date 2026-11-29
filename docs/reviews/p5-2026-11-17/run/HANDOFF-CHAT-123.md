@@ -1,15 +1,17 @@
 # Bàn giao chat điều phối "SEP-Start 123" → chat điều phối mới (17/11/2026 tối)
 
 Đọc trước:
+
 - `D:\FPT\FALL2026\CLAUDE.md`: trả lời tiếng Việt, Skill Preflight.
 - Memory `project_prompt3_finish_decisions_2026_11_16.md` (các mục 17/11).
 - Các `feedback_*` trong MEMORY.md, nhất là: code do Sonnet viết trong chat Owner mở; Opus chỉ điều phối và review; audit kỹ trước khi báo xong; suite đầy đủ chạy trên GitHub CI.
 
 ## 1. Prompt 5 — code XONG
-| Repo | Nhánh @ commit | Tình trạng |
-| ---- | -------------- | ---------- |
-| BE đồ án `SEP490-FALL2026/BE-dev` | `feat/p5` @ `a3ad3039` | Gồm A2 + A1 + C + B, bản sửa lượt smoke (F1–F5, T1) và tài liệu review. CI đầy đủ xanh (run 44088867187 trên `fe91beb4`; `a3ad3039` chỉ thêm docs). Seed trên DB trống exit 0, 64 bước; `test:flows` 70 test qua, 0 lỗi. **Chưa merge `dev`.** |
-| BE WDP `WDP301-FA26-GR8/BE` | `feat/wdp-p5` @ `1cb2d9ba` | Prompt 5 + MongoDB lịch sử AI (adapter cài port `AiInvocationHistoryStore`) + cùng bản sửa smoke (20 file giống hệt SEP). CI xanh tới `44fc9395`; `1cb2d9ba` mới qua kiểm nhanh ở local. Owner đang merge `dev` → `main` để deploy. |
+
+| Repo                              | Nhánh @ commit             | Tình trạng                                                                                                                                                                                                                                     |
+| --------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BE đồ án `SEP490-FALL2026/BE-dev` | `feat/p5` @ `a3ad3039`     | Gồm A2 + A1 + C + B, bản sửa lượt smoke (F1–F5, T1) và tài liệu review. CI đầy đủ xanh (run 44088867187 trên `fe91beb4`; `a3ad3039` chỉ thêm docs). Seed trên DB trống exit 0, 64 bước; `test:flows` 70 test qua, 0 lỗi. **Chưa merge `dev`.** |
+| BE WDP `WDP301-FA26-GR8/BE`       | `feat/wdp-p5` @ `1cb2d9ba` | Prompt 5 + MongoDB lịch sử AI (adapter cài port `AiInvocationHistoryStore`) + cùng bản sửa smoke (20 file giống hệt SEP). CI xanh tới `44fc9395`; `1cb2d9ba` mới qua kiểm nhanh ở local. Owner đang merge `dev` → `main` để deploy.            |
 
 - **Audit:** mỗi nhánh 1–3 vòng, biên bản `docs/reviews/p5-2026-11-17/run/AUDIT-*.md`. WDP ở `BE-WDP/docs/reviews/wdp-ai-history-2026-11-17/`.
 - **Smoke và mutation:** `run/SMOKE-MUTATION.md`.
@@ -22,12 +24,14 @@
 - **Hướng dẫn deploy AI (Modal):** `docs/reviews/p5-2026-11-17/AI-DEPLOY-GUIDE.md`; bản sao ở BE-WDP.
 
 ## 2. Việc còn mở
+
 1. **Deploy WDP (Owner):** merge `main`, deploy Modal, seed lại VPS (reset). Sau deploy cần theo dõi và hỗ trợ.
 2. **Repo đồ án:** Owner merge `feat/p5` → `dev`. Sau đó xóa các nhánh chỉ dùng để chạy CI:
    - đồ án: `feat/p5-a1-sbf20`, `feat/p5-a2-fixes`, `feat/p5-b-messages`, `feat/p5-c-ai`;
    - WDP: `feat/wdp-ai-history`.
 
    Không đụng `Bao_dev_be`, `review-2`, `test`, `feat/AI-services` khi chưa hỏi Owner.
+
 3. **Seed mở rộng — mới có SPEC/PLAN, CHƯA CODE.**
    - Thư mục: `docs/reviews/seed-expansion-2026-11-17/` gồm `SPEC.md`, `PLAN.md`, `SEED-AUDIT.md`, `REVIEW-SPEC.md`, `REVIEW-SPEC-2.md`, `SEED-PROMPT.md`. Thư mục này **chưa commit**.
    - Spec đã qua 2 vòng review; Owner đã chốt Q1–Q7, Q-A…Q-E (ghi ở cuối `SPEC.md`).
@@ -39,6 +43,7 @@
 6. **Thư mục rỗng bị khóa** `Code/be-p5-a2` và `Code/verify-logs/p5`: xóa sau khi khởi động lại máy.
 
 ## 3. Môi trường
+
 - Hai thư mục BE: `Code/BE-dev-software-license-management` (`feat/p5`) và `Code/BE-WDP` (`feat/wdp-p5`). Không còn worktree phụ.
 - Docker:
   - `slm-p5-seed` 55432: DB `slm_smoke` đã seed bản `d3757876`;
@@ -52,6 +57,7 @@
   - Docs: commit `main`, không push.
 
 ## 4. Cập nhật lúc 20:55
+
 - **Repo đồ án:** Owner đã merge `feat/p5` vào `dev` (PR 55, `dev` @ `32cf808b`).
   - Thư mục chính `Code/BE-dev-software-license-management` đang ở `dev`.
   - Có thể xóa các nhánh chỉ dùng để chạy CI (mục 2.2).
@@ -59,7 +65,7 @@
   - Docs `main` @ `aa09f0b`, Owner tự push.
   - `--check` OK theo `dev` `32cf808b`, revision README đã sửa.
 - **Repo WDP:**
-  - PR #54 `dev` → `main` báo *conflicting*. Lý do: `main` có commit merge PR #52 mà `dev` không có; nội dung giống hệt, merge thử ở local thì sạch.
+  - PR #54 `dev` → `main` báo _conflicting_. Lý do: `main` có commit merge PR #52 mà `dev` không có; nội dung giống hệt, merge thử ở local thì sạch.
   - Điều phối đã push nhánh `chore/sync-main-into-dev` (merge `main` vào `dev`, 0 file đổi; worktree tạm `Code/wdp-sync`).
   - Owner merge nhánh đó vào `dev`, rồi merge #54 để deploy.
   - Sau đó: seed lại VPS (`seed.sh`, `SEED_ALLOW_RESET=true`, gõ tên DB), bật AI.

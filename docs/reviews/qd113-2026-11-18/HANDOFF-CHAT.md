@@ -2,16 +2,16 @@
 
 ## 1. Trạng thái
 
-| Hạng mục | Ở đâu | Trạng thái |
-| --- | --- | --- |
-| Quyết định | Docs `Decisions/project-decisions.md` `QĐ-113a` → `QĐ-113g`, BRD 4.14 | Docs `main` commit `65fccd1`, `cc7e3fe`, `bfe96ac`, `86bc4f6`, `cdc2d2f` — **chưa push** |
-| Code BE-WDP | `Code/BE-WDP` nhánh `feat/qd113` @`96595331` (đã push origin WDP301-FA26-GR8/BE) | **CI run 44335381755 xanh toàn bộ** (8 lượt) |
-| Code BE đồ án | `Code/BE-dev-software-license-management` nhánh `feat/qd113` @`3cbb2673` | Chép từ WDP (diff + sửa tay 2 file gate/doc); kiểm nhanh local xanh (typecheck, arch, gates 335, rules, http platform 190). **Không chạy CI theo Owner. Chưa push.** Stash cũ "qd113 P1 WIP moved to BE-WDP" có thể bỏ |
-| Tài liệu API FE | Docs `Figma UI-UX/API-Integration` commit `987f90a`, `8865881`; `changes/2026-11-18-qd113.md#fe-man-can-sua` | Chưa push |
-| Sổ tay | `NOTE MD/mainflows.md` (đồng bộ tới QĐ-113, bảng hóa đơn ở SBF-19) | Không trong git |
-| File duyệt QĐ | `NOTE MD/QD-cho-duyet-truoc-prompt4.md` | Phần 1 = QĐ-113 (xong). Phần 2 = ~90 mục chờ Owner của Prompt 1/2/3/5 + seed, 12 mục "Owner đã chọn chưa ghi QĐ" |
-| Deploy WDP | Owner đang làm | Bước 1 (drop DB + migrate + reconcile bằng image cũ) đã chạy; chờ kiểm `200`/`0` rồi merge `feat/qd113` → `dev` → `main` (CI tự deploy) → `seed.sh` → `--continue` ra exit 2 |
-| Worktree tạm | `Code/BE-WDP-wt/p2`, `p34`, `p6`, `p7`, `p8` | Đã gộp vào `feat/qd113` — xóa được (`git worktree remove`) |
+| Hạng mục        | Ở đâu                                                                                                        | Trạng thái                                                                                                                                                                                                             |
+| --------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Quyết định      | Docs `Decisions/project-decisions.md` `QĐ-113a` → `QĐ-113g`, BRD 4.14                                        | Docs `main` commit `65fccd1`, `cc7e3fe`, `bfe96ac`, `86bc4f6`, `cdc2d2f` — **chưa push**                                                                                                                               |
+| Code BE-WDP     | `Code/BE-WDP` nhánh `feat/qd113` @`96595331` (đã push origin WDP301-FA26-GR8/BE)                             | **CI run 44335381755 xanh toàn bộ** (8 lượt)                                                                                                                                                                           |
+| Code BE đồ án   | `Code/BE-dev-software-license-management` nhánh `feat/qd113` @`3cbb2673`                                     | Chép từ WDP (diff + sửa tay 2 file gate/doc); kiểm nhanh local xanh (typecheck, arch, gates 335, rules, http platform 190). **Không chạy CI theo Owner. Chưa push.** Stash cũ "qd113 P1 WIP moved to BE-WDP" có thể bỏ |
+| Tài liệu API FE | Docs `Figma UI-UX/API-Integration` commit `987f90a`, `8865881`; `changes/2026-11-18-qd113.md#fe-man-can-sua` | Chưa push                                                                                                                                                                                                              |
+| Sổ tay          | `NOTE MD/mainflows.md` (đồng bộ tới QĐ-113, bảng hóa đơn ở SBF-19)                                           | Không trong git                                                                                                                                                                                                        |
+| File duyệt QĐ   | `NOTE MD/QD-cho-duyet-truoc-prompt4.md`                                                                      | Phần 1 = QĐ-113 (xong). Phần 2 = ~90 mục chờ Owner của Prompt 1/2/3/5 + seed, 12 mục "Owner đã chọn chưa ghi QĐ"                                                                                                       |
+| Deploy WDP      | Owner đang làm                                                                                               | Bước 1 (drop DB + migrate + reconcile bằng image cũ) đã chạy; chờ kiểm `200`/`0` rồi merge `feat/qd113` → `dev` → `main` (CI tự deploy) → `seed.sh` → `--continue` ra exit 2                                           |
+| Worktree tạm    | `Code/BE-WDP-wt/p2`, `p34`, `p6`, `p7`, `p8`                                                                 | Đã gộp vào `feat/qd113` — xóa được (`git worktree remove`)                                                                                                                                                             |
 
 ## 2. Nội dung QĐ-113 (đã code)
 

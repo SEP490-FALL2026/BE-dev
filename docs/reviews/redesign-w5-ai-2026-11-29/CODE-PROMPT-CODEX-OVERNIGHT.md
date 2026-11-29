@@ -25,9 +25,9 @@ chế độ tự quyết**. Repo `D:/FPT/FALL2026/Code/BE-dev-software-license-m
 ```bash
 R=D:/FPT/FALL2026/Code/BE-dev-software-license-management
 git -C $R fetch origin
-git -C $R --no-pager log -1 --format=%h origin/docs/redesign-w5-ai-spec   # phải có docs/reviews/redesign-w5-ai-2026-11-29/SPEC.md — không ⟹ DỪNG
+git -C $R --no-pager show origin/dev:docs/reviews/redesign-w5-ai-2026-11-29/SPEC.md > /dev/null   # SPEC phải có trên origin/dev — không ⟹ DỪNG
 git -C $R worktree add -b feat/redesign-w5a D:/FPT/FALL2026/Code/w5a origin/dev
-cd D:/FPT/FALL2026/Code/w5a && git merge --no-ff origin/docs/redesign-w5-ai-spec -m "docs: bring wave-5 spec into the code branch"
+cd D:/FPT/FALL2026/Code/w5a
 pnpm install --frozen-lockfile --prefer-offline && pnpm prisma:generate
 git push -u origin feat/redesign-w5a
 ```

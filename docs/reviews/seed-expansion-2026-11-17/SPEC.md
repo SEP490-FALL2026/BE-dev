@@ -11,12 +11,12 @@ không có điểm điều chỉnh. CP1 kiểm lại cảnh báo của `claude-t
 
 ## 0. Skill preflight (người viết spec)
 
-| Skill | Vai trò | Dùng để |
-| --- | --- | --- |
-| `agent-skills:spec-driven-development` | process | Khung spec: mục tiêu, lệnh, cấu trúc, test, ranh giới, tiêu chí xong |
-| `superpowers:writing-plans` | process (PLAN) | Chia task nhỏ, mỗi task có tệp, test, lệnh kiểm, commit |
-| `superpowers:verification-before-completion` | verification | Mọi luật ghi ở đây có nguồn `file:dòng`; chỗ chỉ suy luận được ghi rõ "kiểm trước" |
-| (domain) | — | Không có skill riêng cho seed nghiệp vụ; thay bằng đọc trực tiếp code, OpenAPI, flows test, tài liệu FE |
+| Skill                                        | Vai trò        | Dùng để                                                                                                 |
+| -------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------- |
+| `agent-skills:spec-driven-development`       | process        | Khung spec: mục tiêu, lệnh, cấu trúc, test, ranh giới, tiêu chí xong                                    |
+| `superpowers:writing-plans`                  | process (PLAN) | Chia task nhỏ, mỗi task có tệp, test, lệnh kiểm, commit                                                 |
+| `superpowers:verification-before-completion` | verification   | Mọi luật ghi ở đây có nguồn `file:dòng`; chỗ chỉ suy luận được ghi rõ "kiểm trước"                      |
+| (domain)                                     | —              | Không có skill riêng cho seed nghiệp vụ; thay bằng đọc trực tiếp code, OpenAPI, flows test, tài liệu FE |
 
 ## 1. Mục tiêu
 
@@ -41,21 +41,21 @@ không đỏ thêm, `pnpm exec jest src/cli/seed` xanh, CI GitHub xanh, và các
 
 ## 2. Quyết định đã chốt (không mở lại)
 
-| Mã | Nội dung | Hệ quả cho spec |
-| --- | --- | --- |
-| Q1 = A | Giữ Super Admin ở phòng `ADMIN` (`FR-8.7`, `QĐ-87f(1)`, `QĐ-67a`) | Không đổi code cài đặt; chỉ sửa chữ "phòng gốc" trong README fixture và tài liệu FE (§9) |
-| Q2 | Reset DB demo khi deploy; giữ tên fixture `shared-demo-v4` | Được thêm ghế nền mới (bước nạp ghế đóng sau `catalog.baseline-close`) và thêm phần tử vào mảng cũ. Không tạo `shared-demo-v5` |
-| Q3 | Tên SaaS thật, giá mô phỏng VND, ghi rõ trong tài liệu | §4.4 |
-| Q4 | AI bật sẵn `SIMULATED`, vài lần gọi mẫu; Owner tự đổi `MODEL` | Seed **không bao giờ** ghi `AI_PROVIDER_MODE` |
-| Q5 | Ngày gia hạn neo theo ngày seed | Thêm `renewalInDays` cho gói tháng; neo lại cả 7 gói tháng K2 cũ (§4.5) |
-| Q6 | Collector làm trọn như tool thật | §5 S16–S18; giới hạn "nhiều ngày" ở §10 Q-A |
-| Q7 | Khối lỗi 500 trong log là lượt cũ | Không cần điều tra |
-| Q-A | Usage AI 1–2 ngày (seed `D0`, `--continue` `D0+1`) | §5 S17; không đổi luật server |
-| Q-B | Ghế K2 mới của Adobe/Zoom ở **BOD**; R10 của MKT giữ nguyên | Review 2: NV-MKT3/4/5 đổi thành NV-BOD4/5/6 (S01); MKT không giữ ghế K2 mới (S08, S12, S14, S16, S18) |
-| Q-C | Ngân sách ENG/FIN/BOD/ITO tính theo ngày seed, rải ngày cấp ghế, hóa đơn tháng trước; đủ 4 đèn, có xu hướng | Review 2: §5b S24 (đèn đích, công thức, giới hạn ngày) |
-| Q-C (FR-5.10) | Chỉ số "tỷ lệ chi phí seat Trống" chưa có route ⟹ **nợ prompt 4b** | Seed không làm, không nghiệm thu |
-| Q-D | `pdf-lib` (dependency thường) + font Noto Sans (OFL) trong repo | Review 2: §5b S23 mục 4a |
-| Q-E | BM-10 ghi số đề nghị, dòng nhu cầu, cơ sở + dự phòng **đề xuất**; XLSX Finance ghi cơ sở + dự phòng **đã chốt** và chênh lệch | Review 2: §5b S23 mục 2–3 |
+| Mã            | Nội dung                                                                                                                      | Hệ quả cho spec                                                                                                                |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Q1 = A        | Giữ Super Admin ở phòng `ADMIN` (`FR-8.7`, `QĐ-87f(1)`, `QĐ-67a`)                                                             | Không đổi code cài đặt; chỉ sửa chữ "phòng gốc" trong README fixture và tài liệu FE (§9)                                       |
+| Q2            | Reset DB demo khi deploy; giữ tên fixture `shared-demo-v4`                                                                    | Được thêm ghế nền mới (bước nạp ghế đóng sau `catalog.baseline-close`) và thêm phần tử vào mảng cũ. Không tạo `shared-demo-v5` |
+| Q3            | Tên SaaS thật, giá mô phỏng VND, ghi rõ trong tài liệu                                                                        | §4.4                                                                                                                           |
+| Q4            | AI bật sẵn `SIMULATED`, vài lần gọi mẫu; Owner tự đổi `MODEL`                                                                 | Seed **không bao giờ** ghi `AI_PROVIDER_MODE`                                                                                  |
+| Q5            | Ngày gia hạn neo theo ngày seed                                                                                               | Thêm `renewalInDays` cho gói tháng; neo lại cả 7 gói tháng K2 cũ (§4.5)                                                        |
+| Q6            | Collector làm trọn như tool thật                                                                                              | §5 S16–S18; giới hạn "nhiều ngày" ở §10 Q-A                                                                                    |
+| Q7            | Khối lỗi 500 trong log là lượt cũ                                                                                             | Không cần điều tra                                                                                                             |
+| Q-A           | Usage AI 1–2 ngày (seed `D0`, `--continue` `D0+1`)                                                                            | §5 S17; không đổi luật server                                                                                                  |
+| Q-B           | Ghế K2 mới của Adobe/Zoom ở **BOD**; R10 của MKT giữ nguyên                                                                   | Review 2: NV-MKT3/4/5 đổi thành NV-BOD4/5/6 (S01); MKT không giữ ghế K2 mới (S08, S12, S14, S16, S18)                          |
+| Q-C           | Ngân sách ENG/FIN/BOD/ITO tính theo ngày seed, rải ngày cấp ghế, hóa đơn tháng trước; đủ 4 đèn, có xu hướng                   | Review 2: §5b S24 (đèn đích, công thức, giới hạn ngày)                                                                         |
+| Q-C (FR-5.10) | Chỉ số "tỷ lệ chi phí seat Trống" chưa có route ⟹ **nợ prompt 4b**                                                            | Seed không làm, không nghiệm thu                                                                                               |
+| Q-D           | `pdf-lib` (dependency thường) + font Noto Sans (OFL) trong repo                                                               | Review 2: §5b S23 mục 4a                                                                                                       |
+| Q-E           | BM-10 ghi số đề nghị, dòng nhu cầu, cơ sở + dự phòng **đề xuất**; XLSX Finance ghi cơ sở + dự phòng **đã chốt** và chênh lệch | Review 2: §5b S23 mục 2–3                                                                                                      |
 
 ## 3. Lệnh
 
@@ -96,6 +96,7 @@ gh workflow run ci.yml --ref feat/seed-v4-expand     # suite đầy đủ
    - `OFFBOARDING`: đạt khi `department.code` đúng fixture, hoặc `status = TERMINATED`, hoặc `workState ∈ {HANDING_OVER, LEFT}`.
    - Họ tên vẫn phải khớp. Có test unit. Checkpoint phải chạy thử `D0+1` (PLAN §0.6).
    - Review 2: ở `D0+1` các trạng thái do job đẩy đi tiếp được coi là đã tới đích (ISSUE3 `RESOLVED → CLOSED`, R57 `CANCELLED`).
+
 4. **Không "bom ngày":** mọi ngày là `dayOffset(ctx.today, n)` (`demo-dates.ts`); không ngày tuyệt đối. Ca chỉ có sau một job hoặc sau
    một mốc được ghi là giới hạn (§8), không giả bằng dữ liệu.
 5. Thời gian thật: chỉ `Date.now()` cho `occurredAt`/`generatedAt`/`observedAt` như code hiện có (`extras.steps.ts:51`). Không đặt
@@ -103,21 +104,21 @@ gh workflow run ci.yml --ref feat/seed-v4-expand     # suite đầy đủ
 
 ### 4.2 Bất biến của dataset hiện có (không được phá)
 
-| Bất biến | Nguồn | Hệ quả |
-| --- | --- | --- |
-| MKT, DES, SAL không có Request nào khác giữ hoặc chờ ngân sách | README fixture §Ngân sách; R10, R21, R11 | **Không** Request mới ở MKT, DES, SAL. Review 1: ghế nền K2 không tạo cam kết nhưng **là thực chi** (ghế-tháng tính cho phòng người giữ, `invoice.repo.ts:180-209`; chốt tháng trong seed tính luôn) và duyệt chi kiểm lại ngân sách (`spend-decision.service.ts:101`). Review 2 (Q-B): **không người MKT nào có ghế K2 mới**; ghế Adobe/Zoom chuyển sang BOD. Ghế-tháng tính từ `granted_on` của dòng baseline (`assignment.policy.ts:40`, `core/seat-month-cost.ts:61-72`). SAL đã bị chặn nên ghế SAL không đổi kịch bản |
-| 1Password 0 ghế Trống, DataGrip 0 khóa, GitHub còn Trống | R15, R20, R22 | Không thêm ghế/khóa cho 3 thuê bao này |
-| LGL không trưởng phòng; OPS không Cost Center | R13, R30, nháp NV-OPS1 | Không gán trưởng phòng LGL, không tạo CC-OPS |
-| Không thêm usage cho ghế bẫy DES; không ghost-seat mới ở DES | README §MF-5 | Nguồn usage mới không có dòng của người DES |
-| Miro, Whimsical, Canva Enterprise **không** vào danh mục | R08, R25, R29 | Danh sách §4.4 không có ba tên này |
-| ITA1, ITA2 mỗi người đúng 4 phòng | `QĐ-110l` | Không đổi IT Admin phụ trách phòng |
-| Figma Professional: 18 mua, 0 Request mở, không lượt SBF-20, đúng 2 tác vụ thu hồi | `test/flows/mf5-rightsizing.flow-spec.ts:72-79,133-138` | Không đụng Figma (thuê bao, ghế, Request, usage) |
-| NV-DEV1 giữ đúng 5 quyền; NV-MKT2 không giữ quyền nào; NV-DEV2 không giữ Jira | `mf2-offboarding.flow-spec.ts:11`, `mf2-abrupt-departure.flow-spec.ts:10`, `mf5-ghost-seat.flow-spec.ts:96` | **Không** cấp ghế/Request mới cho người cũ, trừ trưởng phòng FINH, DEP, ITOH, SALH (chỉ ghế nền; Review 2: bỏ MKTH theo Q-B) |
-| NV-NEW1, NV-INT1 không có tài khoản | `f0-auth-roles.flow-spec.ts:106-118` | Lời mời chưa kích hoạt dùng người **mới** |
-| Không có `subscription_renewals` ở trạng thái `PROPOSED` | `mf5-rightsizing-no-head.flow-spec.ts:110` | SBF-20 chỉ ghi bằng `POST /subscription-renewals` (một lần ghi ⟹ `OUTCOME_RECORDED`) |
-| Không thêm điều chuyển phòng | `mf3-transfer.flow-spec.ts:57` đọc một dòng `transfer_reviews` | Không có bước điều chuyển mới |
-| Mỗi người ≤ 3 Request đang mở (quy ước fixture, README) | `requests.ts:9`; luật thật GH-2 là 10 Request **gửi trong tuần** mỗi người, kể cả đã rút/từ chối (`REQUEST_OPEN_NEW_LIMIT`, `request-limits.service.ts:20`) — Review 1 | Request mới dùng người mới, mỗi người ≤ 3 đang mở; trưởng phòng cũ chỉ được **gửi** (R42 NV-FINH, R49 NV-DEP), không nhận ghế mới qua Request |
-| Một người không xin gói đã giữ | `shared-demo-v4.spec.ts:107` | Bảng §5 S10 đã tránh; test fixture giữ nguyên |
+| Bất biến                                                                           | Nguồn                                                                                                                                                                  | Hệ quả                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MKT, DES, SAL không có Request nào khác giữ hoặc chờ ngân sách                     | README fixture §Ngân sách; R10, R21, R11                                                                                                                               | **Không** Request mới ở MKT, DES, SAL. Review 1: ghế nền K2 không tạo cam kết nhưng **là thực chi** (ghế-tháng tính cho phòng người giữ, `invoice.repo.ts:180-209`; chốt tháng trong seed tính luôn) và duyệt chi kiểm lại ngân sách (`spend-decision.service.ts:101`). Review 2 (Q-B): **không người MKT nào có ghế K2 mới**; ghế Adobe/Zoom chuyển sang BOD. Ghế-tháng tính từ `granted_on` của dòng baseline (`assignment.policy.ts:40`, `core/seat-month-cost.ts:61-72`). SAL đã bị chặn nên ghế SAL không đổi kịch bản |
+| 1Password 0 ghế Trống, DataGrip 0 khóa, GitHub còn Trống                           | R15, R20, R22                                                                                                                                                          | Không thêm ghế/khóa cho 3 thuê bao này                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| LGL không trưởng phòng; OPS không Cost Center                                      | R13, R30, nháp NV-OPS1                                                                                                                                                 | Không gán trưởng phòng LGL, không tạo CC-OPS                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Không thêm usage cho ghế bẫy DES; không ghost-seat mới ở DES                       | README §MF-5                                                                                                                                                           | Nguồn usage mới không có dòng của người DES                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Miro, Whimsical, Canva Enterprise **không** vào danh mục                           | R08, R25, R29                                                                                                                                                          | Danh sách §4.4 không có ba tên này                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ITA1, ITA2 mỗi người đúng 4 phòng                                                  | `QĐ-110l`                                                                                                                                                              | Không đổi IT Admin phụ trách phòng                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Figma Professional: 18 mua, 0 Request mở, không lượt SBF-20, đúng 2 tác vụ thu hồi | `test/flows/mf5-rightsizing.flow-spec.ts:72-79,133-138`                                                                                                                | Không đụng Figma (thuê bao, ghế, Request, usage)                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| NV-DEV1 giữ đúng 5 quyền; NV-MKT2 không giữ quyền nào; NV-DEV2 không giữ Jira      | `mf2-offboarding.flow-spec.ts:11`, `mf2-abrupt-departure.flow-spec.ts:10`, `mf5-ghost-seat.flow-spec.ts:96`                                                            | **Không** cấp ghế/Request mới cho người cũ, trừ trưởng phòng FINH, DEP, ITOH, SALH (chỉ ghế nền; Review 2: bỏ MKTH theo Q-B)                                                                                                                                                                                                                                                                                                                                                                                                |
+| NV-NEW1, NV-INT1 không có tài khoản                                                | `f0-auth-roles.flow-spec.ts:106-118`                                                                                                                                   | Lời mời chưa kích hoạt dùng người **mới**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Không có `subscription_renewals` ở trạng thái `PROPOSED`                           | `mf5-rightsizing-no-head.flow-spec.ts:110`                                                                                                                             | SBF-20 chỉ ghi bằng `POST /subscription-renewals` (một lần ghi ⟹ `OUTCOME_RECORDED`)                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Không thêm điều chuyển phòng                                                       | `mf3-transfer.flow-spec.ts:57` đọc một dòng `transfer_reviews`                                                                                                         | Không có bước điều chuyển mới                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Mỗi người ≤ 3 Request đang mở (quy ước fixture, README)                            | `requests.ts:9`; luật thật GH-2 là 10 Request **gửi trong tuần** mỗi người, kể cả đã rút/từ chối (`REQUEST_OPEN_NEW_LIMIT`, `request-limits.service.ts:20`) — Review 1 | Request mới dùng người mới, mỗi người ≤ 3 đang mở; trưởng phòng cũ chỉ được **gửi** (R42 NV-FINH, R49 NV-DEP), không nhận ghế mới qua Request                                                                                                                                                                                                                                                                                                                                                                               |
+| Một người không xin gói đã giữ                                                     | `shared-demo-v4.spec.ts:107`                                                                                                                                           | Bảng §5 S10 đã tránh; test fixture giữ nguyên                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 Quy tắc rút gọn: **dữ liệu mới gắn với người mới, ứng dụng mới và thuê bao mới**; người cũ chỉ được thêm ghế nền nếu là trưởng phòng
 FINH, DEP, ITOH, SALH (Review 2: Q-B).
@@ -138,26 +139,26 @@ FINH, DEP, ITOH, SALH (Review 2: Q-B).
 Giá là **giá mô phỏng** gần giá niêm yết, quy ra đồng; gói báo giá USD giữ `originalPrice` (FX-1). Cột "IT" là IT Admin phụ trách thuê
 bao (người ghi danh mục vẫn là `catalogAdmin` = NV-ITA1, `catalog.steps.ts:15-19`).
 
-| Ứng dụng (vendor) · nhóm | Gói (key) | Kiểu | Chu kỳ · giá/ghế | IT | `renewalInDays` | Ghi chú demo |
-| --- | --- | --- | --- | --- | --- | --- |
-| Microsoft 365 (Microsoft) · Văn phòng & cộng tác | Business Basic (`m365-basic`) | K2 | tháng · 150.000 | ITA1 | 20 | ngoài cửa sổ tháng |
-| | Business Standard (`m365-standard`) | K2 | năm · 3.800.000 | ITA1 | 120 | năm ngoài cửa sổ; điều khoản đã rà |
-| Zoom Workplace (Zoom) · Liên lạc | Pro (`zoom-pro`) | K2 | tháng · 360.000 | ITA1 | 3 | trong cửa sổ; ITA2 ghi SBF-20 (S15) |
-| | Business (`zoom-business`) | K2 | năm · 5.200.000 | ITA1 | −3 | ngày gia hạn đã qua, `autoRenew` ⟹ job ghi `AUTO_RENEWAL_INCIDENT` (§8) |
-| Notion (Notion Labs) · Văn phòng & cộng tác | Business (`notion-business`) | K2 | tháng · 500.000 | ITA2 | 10 | điểm mở từ `D0+3` |
-| | Plus (`notion-plus`) | K2 | năm · 2.900.000 | ITA2 | 45 | trong cửa sổ, chưa đỏ (đỏ từ `D0+8`); điều khoản rà từ lâu ⟹ `plan-warnings` |
-| Confluence (Atlassian, cùng vendor Jira) · Lập trình & kỹ thuật | Standard (`confluence-standard`) | K2 | tháng · 160.000 | ITA1 | 5 | trong cửa sổ |
-| | Premium (`confluence-premium`) | K2 | năm · 3.700.000 | ITA1 | 70, `noticeDeadlineInDays` 25 | hạn hủy **khai báo** ⟹ trong cửa sổ; chưa có điều khoản ⟹ `plan-warnings` |
-| Adobe Creative Cloud (Adobe) · Thiết kế & sáng tạo | Teams All Apps (`adobe-cc-teams`) | K2 `dataLossOnRemoval` | năm · 22.000.000 | ITA2 | 35 | **báo động đỏ** (hạn `D0+5`); seed ghi SBF-20 (S15) |
-| | Photoshop (`adobe-photoshop`) | K2 | tháng · 560.000 | ITA2 | 25 | ngoài cửa sổ |
-| Claude (Anthropic) · Trợ lý AI | Claude Pro (`claude-pro`) | K1 `PARTIAL` | tháng · 508.000 (20 USD) | ITA1 | — | allowlist `CLAUDE_CODE` trỏ ứng dụng này |
-| | Claude Team (`claude-team`) | K2 | năm · 7.500.000 | ITA1 | **không ngày** | `withoutDates`: không ngày kết thúc/gia hạn/hạn hủy ⟹ cảnh báo `NO_ALERT_ANCHOR`, SBF-20 `CONTRACT_DATA_INCOMPLETE` |
-| GitHub Copilot (GitHub) · Trợ lý AI | Pro (`copilot-pro`) | K1 `UNCONTROLLABLE` | tháng · 254.000 (10 USD) | ITA1 | — | mức kiểm soát thứ ba (nếu API từ chối tổ hợp K1 + `UNCONTROLLABLE` thì dùng `PARTIAL`, ghi `D-n`) |
-| Microsoft Visio (Microsoft) · Văn phòng & cộng tác | Visio Professional (`visio-pro`) | K4 `hasAdminConsole`, `sharingPolicy: ALLOWED` | mua một lần · 13.000.000/khóa | ITA1 | — | hồ sơ workspace 2 IT Admin; kho 3 khóa; điều khoản `installLimit.maxDevicesPerKey: 2` |
-| Sublime Text (Sublime HQ) · Lập trình & kỹ thuật | License (`sublime-license`) | K4 | mua một lần · 2.500.000/khóa | ITA1 | — | không trang quản trị; kho 2 khóa |
-| HubSpot Sales Hub (HubSpot) · Chuyên ngành | Starter (`hubspot-starter`) | K2 | tháng · 450.000 | ITA1 | 1 | ngày trả `D0+1`: lượt job ngày demo gửi `SUBSCRIPTION_RENEWAL_KEPT` |
-| Hệ thống Chấm công (nội bộ) · Khác | Truy cập Chấm công (`attendance-access`) | K5 | không phí | — | — | Request K5 ở ITO/OPS |
-| Skype for Business (Microsoft) · Liên lạc | Online Plan 2 (`skype-online`) | K2 | **không thuê bao** | — | — | bị **ngừng** ở S21 |
+| Ứng dụng (vendor) · nhóm                                        | Gói (key)                                | Kiểu                                           | Chu kỳ · giá/ghế              | IT   | `renewalInDays`               | Ghi chú demo                                                                                                        |
+| --------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------------- | ----------------------------- | ---- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Microsoft 365 (Microsoft) · Văn phòng & cộng tác                | Business Basic (`m365-basic`)            | K2                                             | tháng · 150.000               | ITA1 | 20                            | ngoài cửa sổ tháng                                                                                                  |
+|                                                                 | Business Standard (`m365-standard`)      | K2                                             | năm · 3.800.000               | ITA1 | 120                           | năm ngoài cửa sổ; điều khoản đã rà                                                                                  |
+| Zoom Workplace (Zoom) · Liên lạc                                | Pro (`zoom-pro`)                         | K2                                             | tháng · 360.000               | ITA1 | 3                             | trong cửa sổ; ITA2 ghi SBF-20 (S15)                                                                                 |
+|                                                                 | Business (`zoom-business`)               | K2                                             | năm · 5.200.000               | ITA1 | −3                            | ngày gia hạn đã qua, `autoRenew` ⟹ job ghi `AUTO_RENEWAL_INCIDENT` (§8)                                             |
+| Notion (Notion Labs) · Văn phòng & cộng tác                     | Business (`notion-business`)             | K2                                             | tháng · 500.000               | ITA2 | 10                            | điểm mở từ `D0+3`                                                                                                   |
+|                                                                 | Plus (`notion-plus`)                     | K2                                             | năm · 2.900.000               | ITA2 | 45                            | trong cửa sổ, chưa đỏ (đỏ từ `D0+8`); điều khoản rà từ lâu ⟹ `plan-warnings`                                        |
+| Confluence (Atlassian, cùng vendor Jira) · Lập trình & kỹ thuật | Standard (`confluence-standard`)         | K2                                             | tháng · 160.000               | ITA1 | 5                             | trong cửa sổ                                                                                                        |
+|                                                                 | Premium (`confluence-premium`)           | K2                                             | năm · 3.700.000               | ITA1 | 70, `noticeDeadlineInDays` 25 | hạn hủy **khai báo** ⟹ trong cửa sổ; chưa có điều khoản ⟹ `plan-warnings`                                           |
+| Adobe Creative Cloud (Adobe) · Thiết kế & sáng tạo              | Teams All Apps (`adobe-cc-teams`)        | K2 `dataLossOnRemoval`                         | năm · 22.000.000              | ITA2 | 35                            | **báo động đỏ** (hạn `D0+5`); seed ghi SBF-20 (S15)                                                                 |
+|                                                                 | Photoshop (`adobe-photoshop`)            | K2                                             | tháng · 560.000               | ITA2 | 25                            | ngoài cửa sổ                                                                                                        |
+| Claude (Anthropic) · Trợ lý AI                                  | Claude Pro (`claude-pro`)                | K1 `PARTIAL`                                   | tháng · 508.000 (20 USD)      | ITA1 | —                             | allowlist `CLAUDE_CODE` trỏ ứng dụng này                                                                            |
+|                                                                 | Claude Team (`claude-team`)              | K2                                             | năm · 7.500.000               | ITA1 | **không ngày**                | `withoutDates`: không ngày kết thúc/gia hạn/hạn hủy ⟹ cảnh báo `NO_ALERT_ANCHOR`, SBF-20 `CONTRACT_DATA_INCOMPLETE` |
+| GitHub Copilot (GitHub) · Trợ lý AI                             | Pro (`copilot-pro`)                      | K1 `UNCONTROLLABLE`                            | tháng · 254.000 (10 USD)      | ITA1 | —                             | mức kiểm soát thứ ba (nếu API từ chối tổ hợp K1 + `UNCONTROLLABLE` thì dùng `PARTIAL`, ghi `D-n`)                   |
+| Microsoft Visio (Microsoft) · Văn phòng & cộng tác              | Visio Professional (`visio-pro`)         | K4 `hasAdminConsole`, `sharingPolicy: ALLOWED` | mua một lần · 13.000.000/khóa | ITA1 | —                             | hồ sơ workspace 2 IT Admin; kho 3 khóa; điều khoản `installLimit.maxDevicesPerKey: 2`                               |
+| Sublime Text (Sublime HQ) · Lập trình & kỹ thuật                | License (`sublime-license`)              | K4                                             | mua một lần · 2.500.000/khóa  | ITA1 | —                             | không trang quản trị; kho 2 khóa                                                                                    |
+| HubSpot Sales Hub (HubSpot) · Chuyên ngành                      | Starter (`hubspot-starter`)              | K2                                             | tháng · 450.000               | ITA1 | 1                             | ngày trả `D0+1`: lượt job ngày demo gửi `SUBSCRIPTION_RENEWAL_KEPT`                                                 |
+| Hệ thống Chấm công (nội bộ) · Khác                              | Truy cập Chấm công (`attendance-access`) | K5                                             | không phí                     | —    | —                             | Request K5 ở ITO/OPS                                                                                                |
+| Skype for Business (Microsoft) · Liên lạc                       | Online Plan 2 (`skype-online`)           | K2                                             | **không thuê bao**            | —    | —                             | bị **ngừng** ở S21                                                                                                  |
 
 Review 1:
 
@@ -178,12 +179,12 @@ trước hạn hủy (khai báo, hoặc `renewalDate − noticePeriodDays`), bá
 
 Đổi `subscriptionTerms()` (`catalog.steps.ts:216-241`):
 
-| Trường fixture | Gói tháng | Gói năm |
-| --- | --- | --- |
-| `renewalInDays = n` | `renewalDate = D0+n`; `startDate = Y-01-01`; `endDate = Y-12-31`, trừ khi `D0+n > Y+1-01-01` thì `endDate = D0+n−1` | như hiện nay (`startDate = renewal − 12 tháng`, `endDate = renewal − 1`) |
-| `noticeDeadlineInDays = k` (mới) | — | `noticeDeadline = D0+k` |
-| `withoutDates: true` (mới) | — | chỉ `startDate = D0−200`, `billingCycle`, `commitmentTermMonths`; không `endDate`/`renewalDate`/`noticePeriodDays`; `autoRenew: false` |
-| `autoRenew` (mới, mặc định `true`) | | |
+| Trường fixture                     | Gói tháng                                                                                                           | Gói năm                                                                                                                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `renewalInDays = n`                | `renewalDate = D0+n`; `startDate = Y-01-01`; `endDate = Y-12-31`, trừ khi `D0+n > Y+1-01-01` thì `endDate = D0+n−1` | như hiện nay (`startDate = renewal − 12 tháng`, `endDate = renewal − 1`)                                                               |
+| `noticeDeadlineInDays = k` (mới)   | —                                                                                                                   | `noticeDeadline = D0+k`                                                                                                                |
+| `withoutDates: true` (mới)         | —                                                                                                                   | chỉ `startDate = D0−200`, `billingCycle`, `commitmentTermMonths`; không `endDate`/`renewalDate`/`noticePeriodDays`; `autoRenew: false` |
+| `autoRenew` (mới, mặc định `true`) |                                                                                                                     |                                                                                                                                        |
 
 7 thuê bao tháng K2 cũ (Jira, Slack, GitHub, 1Password, Postman, Mailchimp, Canva) nhận `renewalInDays: 20` ⟹ ngoài cửa sổ từ `D0` tới
 `D0+12`, hết cảnh "ngày 23–31 cả 7 gói cùng vào cửa sổ". K1 (`chatgpt`, `cursor`, `grammarly`) không có điểm SBF-20 (`NOT_POOL_TERM`)
@@ -204,19 +205,19 @@ Ký hiệu: **[sửa]** thêm phần tử/đổi bước cũ, **[mới]** bướ
 
 - **Dữ liệu:** 17 người mới, mọi người vào làm 400 ngày trước như cũ:
 
-  | Mã | Phòng | Tài khoản | Dùng ở |
-  | --- | --- | --- | --- |
-  | NV-DEV5, NV-DEV6, NV-DEV7 | ENG | EMPLOYEE | Request mới, thiết bị, hoàn trả, nghỉ đột ngột (DEV7) |
-  | NV-ITO1, NV-ITO2 | ITO | EMPLOYEE | Request qua NV-ITOH, thiết bị, BM-09 ghi nghỉ dài (ITO2) |
-  | NV-FIN2 | FIN | EMPLOYEE | Request, máy chưa xác nhận |
-  | NV-BOD1, NV-BOD2 | BOD | EMPLOYEE | Request, Request nhóm, thiết bị, báo lỗi |
-  | NV-BOD3 | BOD | EMPLOYEE | **tài khoản bị khóa** (S03); ghế Notion không dùng 95 ngày (G4) |
-  | NV-BOD4 | BOD | EMPLOYEE | ghế Adobe, Zoom; ISSUE5; máy SV-LT-004 có yêu cầu dừng chờ (Review 2, Q-B: thay NV-MKT3) |
-  | NV-BOD5, NV-BOD6 | BOD | không | ghế Adobe: G4 (BOD5), G3 (BOD6); BM-09 bị từ chối (BOD5) (Review 2, Q-B: thay NV-MKT4, NV-MKT5) |
-  | NV-SAL3, NV-SAL4 | SAL | không | ghế HubSpot, Zoom; SAL4 G3 và ghế Zoom hết hạn |
-  | NV-OPS2 | OPS | EMPLOYEE | Request K5 chờ NV-OPSH |
-  | NV-NEW2 | **chưa xếp phòng** | EMPLOYEE (Review 1: `DemoAccountsApi` không kiểm phòng, `local-demo-account.api.ts`) | lọc `unplaced`, nút "Xếp phòng" (`QĐ-93g`) |
-  | NV-NEW3 | BOD | không (S03 tạo lời mời) | lời mời chưa kích hoạt |
+  | Mã                        | Phòng              | Tài khoản                                                                            | Dùng ở                                                                                          |
+  | ------------------------- | ------------------ | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+  | NV-DEV5, NV-DEV6, NV-DEV7 | ENG                | EMPLOYEE                                                                             | Request mới, thiết bị, hoàn trả, nghỉ đột ngột (DEV7)                                           |
+  | NV-ITO1, NV-ITO2          | ITO                | EMPLOYEE                                                                             | Request qua NV-ITOH, thiết bị, BM-09 ghi nghỉ dài (ITO2)                                        |
+  | NV-FIN2                   | FIN                | EMPLOYEE                                                                             | Request, máy chưa xác nhận                                                                      |
+  | NV-BOD1, NV-BOD2          | BOD                | EMPLOYEE                                                                             | Request, Request nhóm, thiết bị, báo lỗi                                                        |
+  | NV-BOD3                   | BOD                | EMPLOYEE                                                                             | **tài khoản bị khóa** (S03); ghế Notion không dùng 95 ngày (G4)                                 |
+  | NV-BOD4                   | BOD                | EMPLOYEE                                                                             | ghế Adobe, Zoom; ISSUE5; máy SV-LT-004 có yêu cầu dừng chờ (Review 2, Q-B: thay NV-MKT3)        |
+  | NV-BOD5, NV-BOD6          | BOD                | không                                                                                | ghế Adobe: G4 (BOD5), G3 (BOD6); BM-09 bị từ chối (BOD5) (Review 2, Q-B: thay NV-MKT4, NV-MKT5) |
+  | NV-SAL3, NV-SAL4          | SAL                | không                                                                                | ghế HubSpot, Zoom; SAL4 G3 và ghế Zoom hết hạn                                                  |
+  | NV-OPS2                   | OPS                | EMPLOYEE                                                                             | Request K5 chờ NV-OPSH                                                                          |
+  | NV-NEW2                   | **chưa xếp phòng** | EMPLOYEE (Review 1: `DemoAccountsApi` không kiểm phòng, `local-demo-account.api.ts`) | lọc `unplaced`, nút "Xếp phòng" (`QĐ-93g`)                                                      |
+  | NV-NEW3                   | BOD                | không (S03 tạo lời mời)                                                              | lời mời chưa kích hoạt                                                                          |
 
 - **Code:** `DemoPerson.department: string | null`; `employeeBodyOf` bỏ `departmentCode` khi `null`; `placedAsWanted` với người chưa xếp
   phòng kiểm hồ sơ không có phòng (đọc `GET /employees/{id}` hoặc lọc `unplaced` của `GET /employees`, kiểm route thật) thay vì danh
@@ -291,7 +292,7 @@ Ký hiệu: **[sửa]** thêm phần tử/đổi bước cũ, **[mới]** bướ
   confluence-premium 2, adobe-cc-teams 3, adobe-photoshop 2, claude-team 3, hubspot-starter 2. K1 `quantity: 0`, `ownerDepartment: 'ENG'`;
   K4 `PERPETUAL`, `quantity` 3 (Visio), 2 (Sublime).
 - **Dữ liệu điều khoản** (`DemoFixture.planTerms`, mới): `notion-plus` `lastReviewedOn = D0−400`; `m365-standard` `lastReviewedOn =
-  D0−10`, `aiTraining`, `dataLocation`; `visio-pro` `installLimit: { maxDevicesPerKey: 2 }`; `claude-team` `aiTraining` "Không dùng dữ liệu
+D0−10`, `aiTraining`, `dataLocation`; `visio-pro` `installLimit: { maxDevicesPerKey: 2 }`; `claude-team` `aiTraining` "Không dùng dữ liệu
   khách hàng để huấn luyện" (văn bản mô phỏng). `confluence-premium` cố ý không có điều khoản.
 - **Route · vai:** `POST /subscriptions`, `POST /subscriptions/{id}/completions` (bản nháp sót) · NV-ITA1; `PUT /plans/{id}/terms` ·
   NV-ITA1. `GET /plans/{id}/terms` có điều khoản ⟹ `present`. Review 2: "có" là `data.terms` khác `null`. **Không** so từng trường,
@@ -313,24 +314,25 @@ Ký hiệu: **[sửa]** thêm phần tử/đổi bước cũ, **[mới]** bướ
 
 - **Dữ liệu** (mặc định cấp 130 ngày trước; Review 2: ngày cấp rải theo S24 mục 2):
 
-  | Thuê bao | Người giữ |
-  | --- | --- |
-  | m365-basic | DEV5, DEV6, DEV7, ITO1, ITO2, FIN2, BOD1, BOD2, BOD3, OPS2, FINH, DEP, ITOH (13) |
-  | m365-standard | FINH, DEP |
-  | zoom-pro | SAL3, BOD4, BOD1; SAL4 `endInDays: −5` (hết hạn, vẫn giữ) |
-  | zoom-business | DEP |
-  | notion-business | DEV5, DEV6, BOD1, BOD3 |
-  | notion-plus | ITOH, ITO1 |
-  | confluence-standard | DEV5, ITO1; ITO2 `endInDays: −10` |
-  | confluence-premium | ITOH |
-  | adobe-cc-teams | DEP, BOD4, BOD5, BOD6 (Review 2, Q-B: thay MKTH, MKT3, MKT4, MKT5) |
-  | adobe-photoshop | BOD2 |
-  | claude-team | DEV5, DEV6, ITO1 |
-  | hubspot-starter | SALH, SAL3, SAL4 |
+  | Thuê bao            | Người giữ                                                                        |
+  | ------------------- | -------------------------------------------------------------------------------- |
+  | m365-basic          | DEV5, DEV6, DEV7, ITO1, ITO2, FIN2, BOD1, BOD2, BOD3, OPS2, FINH, DEP, ITOH (13) |
+  | m365-standard       | FINH, DEP                                                                        |
+  | zoom-pro            | SAL3, BOD4, BOD1; SAL4 `endInDays: −5` (hết hạn, vẫn giữ)                        |
+  | zoom-business       | DEP                                                                              |
+  | notion-business     | DEV5, DEV6, BOD1, BOD3                                                           |
+  | notion-plus         | ITOH, ITO1                                                                       |
+  | confluence-standard | DEV5, ITO1; ITO2 `endInDays: −10`                                                |
+  | confluence-premium  | ITOH                                                                             |
+  | adobe-cc-teams      | DEP, BOD4, BOD5, BOD6 (Review 2, Q-B: thay MKTH, MKT3, MKT4, MKT5)               |
+  | adobe-photoshop     | BOD2                                                                             |
+  | claude-team         | DEV5, DEV6, ITO1                                                                 |
+  | hubspot-starter     | SALH, SAL3, SAL4                                                                 |
 
   Review 2: số mua không đổi (Adobe 4 + 3 = 7, Zoom Pro 4 + 3 = 7). MKT không giữ ghế K2 mới nào.
 
   Luật nạp cho phép ngày kết thúc trước hôm nay miễn không trước ngày cấp (`seat-baseline-rows.policy.ts:181-195`).
+
 - **Route · vai:** CSV `POST /seat-baseline-imports` + `…/confirm` · NV-ITA1 (bước có sẵn), rồi `catalog.baseline-close`.
 - **Phụ thuộc:** `catalog.subscriptions`, `org.accounts`.
 - **Màn:** thuê bao có Trống/Đã gán; `assignment-expiry-queue`; usage nhiều ứng dụng.
@@ -361,17 +363,17 @@ Ký hiệu: **[sửa]** thêm phần tử/đổi bước cũ, **[mới]** bướ
 `returnByApprover`: một bước ⟹ `AWAITING_REQUESTER_REVISION`, qua trưởng phòng ⟹ `AWAITING_SPEND_SUBMISSION`;
 `access-request-grant.listener.ts`: mở tác vụ cấp ⟹ `EXECUTING`; rút khi đang cấp ⟹ `AWAITING_IT_CLOSE`).
 
-| Target mới (`DemoRequestTarget`) / trường mới | Đạt khi (`reachedTarget`) | Hành động (`ScenarioAction`) |
-| --- | --- | --- |
-| `REJECTED` + `rejectAt: 'SPEND'` | `state = REJECTED` và `stage = REFUSED` | `…AWAITING_SPEND_DECISION → REJECT_SPEND` (NV-CEO, `decision: REJECT`, `reason`, checklist 1.7) |
-| `AWAITING_REQUESTER_REVISION` + `returnAt: 'NEED'` | `state = AWAITING_REQUESTER_REVISION` | `PENDING → NEED_RETURN` (`need-decision` `decision: RETURN`, `reason`, checklist 1.2) |
-| `AWAITING_REQUESTER_REVISION` + `returnAt: 'ASSESSMENT'` | như trên | `PENDING → NEED_APPROVE`, `AWAITING_IT_ASSESSMENT → ASSESSMENT_RETURN` (IT Admin của phòng, `assessment/rejection` `decision: RETURN`, checklist 1.3) |
-| `AWAITING_REQUESTER_REVISION` + `returnAt: 'SPEND'` (chỉ Request một bước) | như trên, `stage = RETURNED_TO_REQUESTER` | `AWAITING_SPEND_DECISION → RETURN_SPEND` (NV-CEO `decision: RETURN`) |
-| `IT_REJECTED` | `state = IT_REJECTED` | `PENDING → NEED_APPROVE`, `AWAITING_IT_ASSESSMENT → ASSESSMENT_REJECT` (`decision: REJECT`, `kind: NOT_ELIGIBLE`, `alternativePlanId` = Jira Standard, checklist 1.3) |
-| `EXECUTING` | `state = EXECUTING` | `AWAITING_EXECUTION → GRANT` (mở tác vụ `QUEUED`, không nhận, không hoàn tất) |
-| `FAILED` | `state = FAILED` | `… → GRANT`, `EXECUTING → FAIL_TASK_OPEN` (claim, `report-failure` `{ reason }`: task `FAILED`, Request vẫn `EXECUTING`), rồi `FAIL_TASK_CLOSE` (`close-failed` `{ reason }`: Request `FAILED`) |
-| `AWAITING_IT_CLOSE` | `state = AWAITING_IT_CLOSE` | Review 1 (C-3): `… → GRANT → FAIL_TASK_OPEN`, rồi `EXECUTING` + task `FAILED` → `WITHDRAW` (người yêu cầu rút, `reason`). Rút khi task `QUEUED` ra `WITHDRAWN`, khi `IN_PROGRESS` ra 409 (`grant-cancellation.policy.ts:52-60`) |
-| `rejectedLines?: string[]` (Request nhóm) | target như cũ | `APPROVE_SPEND` dùng `line-spend-decisions`: người trong `rejectedLines` `REJECT` + `reason`, còn lại `APPROVE`. Review 1 (C-12): `GRANT`/`COMPLETE_TASK` **bỏ qua** người trong `rejectedLines` (`request.steps.ts:240-246` đang lặp mọi người) |
+| Target mới (`DemoRequestTarget`) / trường mới                              | Đạt khi (`reachedTarget`)                 | Hành động (`ScenarioAction`)                                                                                                                                                                                                                     |
+| -------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `REJECTED` + `rejectAt: 'SPEND'`                                           | `state = REJECTED` và `stage = REFUSED`   | `…AWAITING_SPEND_DECISION → REJECT_SPEND` (NV-CEO, `decision: REJECT`, `reason`, checklist 1.7)                                                                                                                                                  |
+| `AWAITING_REQUESTER_REVISION` + `returnAt: 'NEED'`                         | `state = AWAITING_REQUESTER_REVISION`     | `PENDING → NEED_RETURN` (`need-decision` `decision: RETURN`, `reason`, checklist 1.2)                                                                                                                                                            |
+| `AWAITING_REQUESTER_REVISION` + `returnAt: 'ASSESSMENT'`                   | như trên                                  | `PENDING → NEED_APPROVE`, `AWAITING_IT_ASSESSMENT → ASSESSMENT_RETURN` (IT Admin của phòng, `assessment/rejection` `decision: RETURN`, checklist 1.3)                                                                                            |
+| `AWAITING_REQUESTER_REVISION` + `returnAt: 'SPEND'` (chỉ Request một bước) | như trên, `stage = RETURNED_TO_REQUESTER` | `AWAITING_SPEND_DECISION → RETURN_SPEND` (NV-CEO `decision: RETURN`)                                                                                                                                                                             |
+| `IT_REJECTED`                                                              | `state = IT_REJECTED`                     | `PENDING → NEED_APPROVE`, `AWAITING_IT_ASSESSMENT → ASSESSMENT_REJECT` (`decision: REJECT`, `kind: NOT_ELIGIBLE`, `alternativePlanId` = Jira Standard, checklist 1.3)                                                                            |
+| `EXECUTING`                                                                | `state = EXECUTING`                       | `AWAITING_EXECUTION → GRANT` (mở tác vụ `QUEUED`, không nhận, không hoàn tất)                                                                                                                                                                    |
+| `FAILED`                                                                   | `state = FAILED`                          | `… → GRANT`, `EXECUTING → FAIL_TASK_OPEN` (claim, `report-failure` `{ reason }`: task `FAILED`, Request vẫn `EXECUTING`), rồi `FAIL_TASK_CLOSE` (`close-failed` `{ reason }`: Request `FAILED`)                                                  |
+| `AWAITING_IT_CLOSE`                                                        | `state = AWAITING_IT_CLOSE`               | Review 1 (C-3): `… → GRANT → FAIL_TASK_OPEN`, rồi `EXECUTING` + task `FAILED` → `WITHDRAW` (người yêu cầu rút, `reason`). Rút khi task `QUEUED` ra `WITHDRAWN`, khi `IN_PROGRESS` ra 409 (`grant-cancellation.policy.ts:52-60`)                  |
+| `rejectedLines?: string[]` (Request nhóm)                                  | target như cũ                             | `APPROVE_SPEND` dùng `line-spend-decisions`: người trong `rejectedLines` `REJECT` + `reason`, còn lại `APPROVE`. Review 1 (C-12): `GRANT`/`COMPLETE_TASK` **bỏ qua** người trong `rejectedLines` (`request.steps.ts:240-246` đang lặp mọi người) |
 
 Review 1:
 
@@ -390,26 +392,26 @@ của `close-failed` đọc trong module provisioning trước khi viết `FAIL_
 
 **S10b — dữ liệu** (tệp mới `fixture/shared-demo-v4/requests-extra.ts`, nối sau `REQUESTS.requests`):
 
-| Mã | Người gửi | Gói / đề xuất | Target | Người làm các bước | Hàng chờ có thêm |
-| --- | --- | --- | --- | --- | --- |
-| R40 | NV-DEV5 | confluence-premium | `AWAITING_SPEND_DECISION` | ENGH nhu cầu, ENGH trình lô | NV-CEO |
-| R41 | NV-DEV5 | claude-pro (3 tháng) | `REJECTED`, `rejectAt: SPEND` | ENGH, NV-CEO từ chối | — |
-| R42 | NV-FINH (một bước, thẳng `AWAITING_SPEND_DECISION`) | notion-plus | `AWAITING_REQUESTER_REVISION`, `returnAt: SPEND` | NV-CEO trả về (`reason`) | — |
-| R43 | NV-DEV6 | đề xuất **Linear** (`https://linear.app`) | `IT_REJECTED` (gợi ý Jira Standard) | ENGH, NV-ITA1 | — |
-| R44 | NV-BOD1 | đề xuất **Loom** (`https://www.loom.com`) | `AWAITING_REQUESTER_REVISION`, `returnAt: ASSESSMENT` | NV-DEP, NV-ITA2 | — |
-| R45 | NV-ITO1 | zoom-pro | `AWAITING_REQUESTER_REVISION`, `returnAt: NEED` | NV-ITOH trả lại | — |
-| R46 | NV-DEV6 | notion-plus | `EXECUTING` | ENGH, NV-CEO, NV-ITA1 mở tác vụ | hàng cấp IT (tác vụ đã mở, chờ nhận — Review 1) |
-| R47 | NV-BOD1 | adobe-photoshop | `FAILED` | NV-DEP, NV-CEO, NV-ITA2 (claim, `report-failure`, `close-failed`) | — |
-| R48 | NV-ITO2 | zoom-pro | `AWAITING_IT_CLOSE` | NV-ITOH, NV-CEO, NV-ITA1 (claim, `report-failure`), ITO2 rút | hàng IT chờ đóng |
-| R49 | NV-DEP → NV-BOD1, NV-BOD2 (nhóm) | m365-standard | `AWAITING_EXECUTION`, `rejectedLines: ['NV-BOD2']` | NV-DEP gửi (một bước, không trình lô — Review 1), NV-CEO quyết từng dòng | hàng cấp IT |
-| R50 | NV-ITO1 | attendance-access (K5) | `COMPLETED` | NV-ITOH, NV-ITA1 | — |
-| R51 | NV-OPS2 | attendance-access (K5) | `PENDING` | — | NV-OPSH |
-| R52 | NV-FIN2 | confluence-standard | `PENDING` | — | NV-FINH |
-| R53 | NV-BOD2 | notion-business | `PENDING` | — | NV-DEP |
-| R54 | NV-ITO2 | adobe-photoshop | `AWAITING_SPEND_DECISION` | NV-ITOH, NV-ITOH trình lô | NV-CEO |
-| R55 | NV-FIN2 | zoom-pro | `AWAITING_SPEND_DECISION` | NV-FINH | NV-CEO |
-| R56 | NV-DEV6 | copilot-pro (2 tháng) | `COMPLETED`, `grant: PURCHASE` | ENGH, NV-CEO, NV-ITA1 | — |
-| R57 | NV-DEV7 | notion-business | `PENDING_OR_CANCELLED`, `readAs: 'NV-ENGH'` (Review 1, C-2) | — | NV-ENGH (bị hủy sau S13d) |
+| Mã  | Người gửi                                           | Gói / đề xuất                             | Target                                                      | Người làm các bước                                                       | Hàng chờ có thêm                                |
+| --- | --------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------- |
+| R40 | NV-DEV5                                             | confluence-premium                        | `AWAITING_SPEND_DECISION`                                   | ENGH nhu cầu, ENGH trình lô                                              | NV-CEO                                          |
+| R41 | NV-DEV5                                             | claude-pro (3 tháng)                      | `REJECTED`, `rejectAt: SPEND`                               | ENGH, NV-CEO từ chối                                                     | —                                               |
+| R42 | NV-FINH (một bước, thẳng `AWAITING_SPEND_DECISION`) | notion-plus                               | `AWAITING_REQUESTER_REVISION`, `returnAt: SPEND`            | NV-CEO trả về (`reason`)                                                 | —                                               |
+| R43 | NV-DEV6                                             | đề xuất **Linear** (`https://linear.app`) | `IT_REJECTED` (gợi ý Jira Standard)                         | ENGH, NV-ITA1                                                            | —                                               |
+| R44 | NV-BOD1                                             | đề xuất **Loom** (`https://www.loom.com`) | `AWAITING_REQUESTER_REVISION`, `returnAt: ASSESSMENT`       | NV-DEP, NV-ITA2                                                          | —                                               |
+| R45 | NV-ITO1                                             | zoom-pro                                  | `AWAITING_REQUESTER_REVISION`, `returnAt: NEED`             | NV-ITOH trả lại                                                          | —                                               |
+| R46 | NV-DEV6                                             | notion-plus                               | `EXECUTING`                                                 | ENGH, NV-CEO, NV-ITA1 mở tác vụ                                          | hàng cấp IT (tác vụ đã mở, chờ nhận — Review 1) |
+| R47 | NV-BOD1                                             | adobe-photoshop                           | `FAILED`                                                    | NV-DEP, NV-CEO, NV-ITA2 (claim, `report-failure`, `close-failed`)        | —                                               |
+| R48 | NV-ITO2                                             | zoom-pro                                  | `AWAITING_IT_CLOSE`                                         | NV-ITOH, NV-CEO, NV-ITA1 (claim, `report-failure`), ITO2 rút             | hàng IT chờ đóng                                |
+| R49 | NV-DEP → NV-BOD1, NV-BOD2 (nhóm)                    | m365-standard                             | `AWAITING_EXECUTION`, `rejectedLines: ['NV-BOD2']`          | NV-DEP gửi (một bước, không trình lô — Review 1), NV-CEO quyết từng dòng | hàng cấp IT                                     |
+| R50 | NV-ITO1                                             | attendance-access (K5)                    | `COMPLETED`                                                 | NV-ITOH, NV-ITA1                                                         | —                                               |
+| R51 | NV-OPS2                                             | attendance-access (K5)                    | `PENDING`                                                   | —                                                                        | NV-OPSH                                         |
+| R52 | NV-FIN2                                             | confluence-standard                       | `PENDING`                                                   | —                                                                        | NV-FINH                                         |
+| R53 | NV-BOD2                                             | notion-business                           | `PENDING`                                                   | —                                                                        | NV-DEP                                          |
+| R54 | NV-ITO2                                             | adobe-photoshop                           | `AWAITING_SPEND_DECISION`                                   | NV-ITOH, NV-ITOH trình lô                                                | NV-CEO                                          |
+| R55 | NV-FIN2                                             | zoom-pro                                  | `AWAITING_SPEND_DECISION`                                   | NV-FINH                                                                  | NV-CEO                                          |
+| R56 | NV-DEV6                                             | copilot-pro (2 tháng)                     | `COMPLETED`, `grant: PURCHASE`                              | ENGH, NV-CEO, NV-ITA1                                                    | —                                               |
+| R57 | NV-DEV7                                             | notion-business                           | `PENDING_OR_CANCELLED`, `readAs: 'NV-ENGH'` (Review 1, C-2) | —                                                                        | NV-ENGH (bị hủy sau S13d)                       |
 
 Thứ tự gửi: Request `COMPLETED` trước (R50, R56), như quy ước `requests.ts:5-10`. Mỗi người ≤ 3 Request mở tại mọi thời điểm (test
 fixture có sẵn kiểm). Không người nào ở MKT/DES/SAL. Review 2: ngân sách ENG/BOD/FIN/ITO tính theo S24 và phải có **trước** các
@@ -447,12 +449,12 @@ hai trường hợp.
 
 - **Dữ liệu** (giữ báo lỗi R01 cũ "vừa gửi"; thêm 4, mỗi mô tả có thẻ riêng `[SV-ISSUE2…5]`):
 
-  | Thẻ | Người báo · ghế | Trạng thái cuối | Chuỗi thao tác |
-  | --- | --- | --- | --- |
-  | ISSUE2 | NV-DEV5 · confluence-standard | `IN_PROGRESS` | IT `transitions {to: IN_PROGRESS, message}`; người báo `messages` trả lời |
-  | ISSUE3 | NV-ITO1 · m365-basic | `RESOLVED` | IT `IN_PROGRESS` → `RESOLVED` `{ resolution }` |
-  | ISSUE4 | NV-BOD1 · zoom-pro | `IN_PROGRESS`, `reopenCount = 1` | IT `IN_PROGRESS` → `RESOLVED {resolution}` → người báo `reopening {reason}` |
-  | ISSUE5 | NV-BOD4 · adobe-cc-teams | `WAITING_PROVIDER` + bản trùng | IT `IN_PROGRESS` → `WAITING_PROVIDER {vendorTicketRef}` (Review 1, C-4: `NEW` chỉ sang `IN_PROGRESS`/`DUPLICATE`, `saas-issue.policy.ts:81-85`); BOD4 báo lần hai với thẻ riêng `[SV-ISSUE5B]`, IT `POST /saas-issues/{idBảnTrùng}/duplicate {ofIssueId: <id ISSUE5>, reason}` |
+  | Thẻ    | Người báo · ghế               | Trạng thái cuối                  | Chuỗi thao tác                                                                                                                                                                                                                                                                 |
+  | ------ | ----------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | ISSUE2 | NV-DEV5 · confluence-standard | `IN_PROGRESS`                    | IT `transitions {to: IN_PROGRESS, message}`; người báo `messages` trả lời                                                                                                                                                                                                      |
+  | ISSUE3 | NV-ITO1 · m365-basic          | `RESOLVED`                       | IT `IN_PROGRESS` → `RESOLVED` `{ resolution }`                                                                                                                                                                                                                                 |
+  | ISSUE4 | NV-BOD1 · zoom-pro            | `IN_PROGRESS`, `reopenCount = 1` | IT `IN_PROGRESS` → `RESOLVED {resolution}` → người báo `reopening {reason}`                                                                                                                                                                                                    |
+  | ISSUE5 | NV-BOD4 · adobe-cc-teams      | `WAITING_PROVIDER` + bản trùng   | IT `IN_PROGRESS` → `WAITING_PROVIDER {vendorTicketRef}` (Review 1, C-4: `NEW` chỉ sang `IN_PROGRESS`/`DUPLICATE`, `saas-issue.policy.ts:81-85`); BOD4 báo lần hai với thẻ riêng `[SV-ISSUE5B]`, IT `POST /saas-issues/{idBảnTrùng}/duplicate {ofIssueId: <id ISSUE5>, reason}` |
 
   Review 1: người xử lý là IT Admin phụ trách **phòng người báo** (ENG/ITO ⟹ ITA1, BOD ⟹ ITA2). Báo lỗi tự giao cho người này; dùng
   người khác thì sự kiện mang nhãn `onBehalfOf`. Review 2 (Q-B): ISSUE5 do NV-BOD4 báo.
@@ -473,15 +475,16 @@ hai trường hợp.
 
 - **S13a–c BM-09** (giữ ENGH → DEV3 đang chờ):
 
-  | Thẻ | Người gửi → về ai | Loại | Super Admin xử lý |
-  | --- | --- | --- | --- |
-  | NOTICE2 | NV-DESH → NV-DES7 | `LONG_LEAVE` | `POST /personnel-notices/{id}/linking` `{ eventId: <nghỉ dài DES7>, verification: { method: DIRECT_CONTACT, reference } }` |
-  | NOTICE3 | NV-DEP → NV-BOD5 (Review 2, Q-B: thay NV-MKTH → NV-MKT4) | `DEPARTURE`, `proposedOn D0+30` | `POST …/rejection` `{ reason }` |
-  | NOTICE4 | NV-ITOH → NV-ITO2 | `LONG_LEAVE` | `POST …/recording` `{ verification, grounds: { type: HR_DECISION, reference, issuer, issuedOn: D0 }, event: { startedOn: D0, approvedReturnOn: D0+5 } }` ⟹ nghỉ dài quay lại sau 5 ngày |
+  | Thẻ     | Người gửi → về ai                                        | Loại                            | Super Admin xử lý                                                                                                                                                                       |
+  | ------- | -------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | NOTICE2 | NV-DESH → NV-DES7                                        | `LONG_LEAVE`                    | `POST /personnel-notices/{id}/linking` `{ eventId: <nghỉ dài DES7>, verification: { method: DIRECT_CONTACT, reference } }`                                                              |
+  | NOTICE3 | NV-DEP → NV-BOD5 (Review 2, Q-B: thay NV-MKTH → NV-MKT4) | `DEPARTURE`, `proposedOn D0+30` | `POST …/rejection` `{ reason }`                                                                                                                                                         |
+  | NOTICE4 | NV-ITOH → NV-ITO2                                        | `LONG_LEAVE`                    | `POST …/recording` `{ verification, grounds: { type: HR_DECISION, reference, issuer, issuedOn: D0 }, event: { startedOn: D0, approvedReturnOn: D0+5 } }` ⟹ nghỉ dài quay lại sau 5 ngày |
 
   `eventId` của DES7 đọc từ `GET /long-leaves?employeeId=`. NOTICE2 cần `personnel.events` xong. Review 1: API nhận BM-09 `LONG_LEAVE`
   về người đang nghỉ dài, và `linking` nhận nghỉ dài `ACTIVE` đúng người (`leave-notice.listener.ts:59-64`), nên bỏ phương án dự phòng.
   NOTICE4 `needs` thêm `requests.R48`, `requests.R54` để ITO2 gửi xong trước khi nghỉ.
+
 - **Thứ tự:** S13d `needs: ['personnel.events', 'requests.R57']` và đứng trước `rules.first-run` (Review 1, O-1), nên ghế M365 của NV-DEV7
   ra G2 ở hàng IT.
 - **Review 1 — Critical C-2:** sau `BLOCK_NOW`, NV-DEV7 không đăng nhập được (`account.policy.ts:15-21`). `findScenarioRequest`
@@ -510,13 +513,14 @@ hai trường hợp.
 
 - **Dữ liệu** (tệp mới `fixture/shared-demo-v4/usage-extra.ts`, cửa sổ 120 ngày kết thúc hôm qua, `notice: CONFIRMED_DELIVERED`):
 
-  | Nguồn | IT nhập | Dòng (`lastActivityDaysAgo`) | Kết quả luật |
-  | --- | --- | --- | --- |
-  | `[SV] Adobe — Admin Console` | NV-ITA2 | DEP 5, BOD4 2, BOD5 76, BOD2 8; BOD6 **không dòng** (Review 2, Q-B) | G4 `REVIEW` BOD5 (75 ngày), G3 BOD6 ⟹ hàng chờ NV-DEP |
-  | `[SV] HubSpot — Users export` | NV-ITA1 | SALH 1, SAL3 3; SAL4 **không dòng** | G3 SAL4 ⟹ hàng chờ NV-SALH |
-  | `[SV] Notion — Members CSV` | NV-ITA2 | DEV5 1, BOD1 4, ITOH 3, ITO1 6, BOD3 96 (Review 1: bỏ DEV6, ghế đã trả ở S11) | G4 `ACTION` BOD3 ⟹ hàng chờ NV-DEP |
+  | Nguồn                         | IT nhập | Dòng (`lastActivityDaysAgo`)                                                  | Kết quả luật                                          |
+  | ----------------------------- | ------- | ----------------------------------------------------------------------------- | ----------------------------------------------------- |
+  | `[SV] Adobe — Admin Console`  | NV-ITA2 | DEP 5, BOD4 2, BOD5 76, BOD2 8; BOD6 **không dòng** (Review 2, Q-B)           | G4 `REVIEW` BOD5 (75 ngày), G3 BOD6 ⟹ hàng chờ NV-DEP |
+  | `[SV] HubSpot — Users export` | NV-ITA1 | SALH 1, SAL3 3; SAL4 **không dòng**                                           | G3 SAL4 ⟹ hàng chờ NV-SALH                            |
+  | `[SV] Notion — Members CSV`   | NV-ITA2 | DEV5 1, BOD1 4, ITOH 3, ITO1 6, BOD3 96 (Review 1: bỏ DEV6, ghế đã trả ở S11) | G4 `ACTION` BOD3 ⟹ hàng chờ NV-DEP                    |
 
   Không nguồn cho Zoom/Skype (nhóm _Liên lạc_, `COMMUNICATION_APP`), không thêm dòng cho người DES/ENG cũ.
+
 - **Route · vai:** `POST /usage-sources`, `POST /usage-imports` + `…/confirm` · IT Admin nhập (bước có sẵn, chỉ thêm phần tử).
 - **Phụ thuộc:** `catalog.baseline-close`; `rules.first-run` vẫn sau `usage.imports` nên luật chạy một lần trên đủ dữ liệu.
 - **Không** thêm `ghostDecisions` mới (tránh chờ job hàng chờ ở bước quyết định; ba trưởng phòng mới quyết khi demo).
@@ -568,15 +572,15 @@ trách phòng người giữ cho dễ đọc.
     `includesToolStatus: true`, `requiresReacknowledgement: true`.
   - 7 máy (`assetCode` duy nhất, `os: 'Windows 11'`):
 
-    | `assetCode` | Người giữ | Bản ký `BM-06` | Xác nhận | Ghi chú |
-    | --- | --- | --- | --- | --- |
-    | `SV-LT-001` | NV-DEV5 | có | có | collector (S17) |
-    | `SV-LT-002` | NV-ITO1 | có | có | collector |
-    | `SV-LT-003` | NV-BOD1 | có | có | collector, rồi dừng xong (S18) |
-    | `SV-LT-004` | NV-BOD4 (Review 2, Q-B) | có | có | yêu cầu dừng chờ (S18) |
-    | `SV-LT-005` | NV-FIN2 | có | **không** | "chờ xác nhận" |
-    | `SV-LT-006` | NV-ITO2 → NV-ITOH | — | — | đổi người giữ `holder-changes` |
-    | `SV-LT-007` | NV-DEV6 | — | — | ngừng dùng `retirements` `{ reason }` |
+    | `assetCode` | Người giữ               | Bản ký `BM-06` | Xác nhận  | Ghi chú                               |
+    | ----------- | ----------------------- | -------------- | --------- | ------------------------------------- |
+    | `SV-LT-001` | NV-DEV5                 | có             | có        | collector (S17)                       |
+    | `SV-LT-002` | NV-ITO1                 | có             | có        | collector                             |
+    | `SV-LT-003` | NV-BOD1                 | có             | có        | collector, rồi dừng xong (S18)        |
+    | `SV-LT-004` | NV-BOD4 (Review 2, Q-B) | có             | có        | yêu cầu dừng chờ (S18)                |
+    | `SV-LT-005` | NV-FIN2                 | có             | **không** | "chờ xác nhận"                        |
+    | `SV-LT-006` | NV-ITO2 → NV-ITOH       | —              | —         | đổi người giữ `holder-changes`        |
+    | `SV-LT-007` | NV-DEV6                 | —              | —         | ngừng dùng `retirements` `{ reason }` |
 
 - **Route · vai:** `POST /monitoring-notice-versions` · Super Admin.
   - `POST /devices` `{ assetCode, hostname, os, holderEmployeeId: <uuid>, handedOverOn? }`. Review 1 (C-9): `hostname` bắt buộc (dùng
@@ -602,7 +606,7 @@ trách phòng người giữ cho dễ đọc.
 #### S17 [mới] `devices.allowlist` + `devices.collector` (SBF-05a)
 
 - **S17a allowlist** (chạy **trước** bước xác nhận của S16): `POST /collector-allowlist-versions` `{ reason, aiTools: [{ tool:
-  'CLAUDE_CODE', applicationId: <Claude> }, { tool: 'CODEX', applicationId: <ChatGPT> }] }` · NV-ITA1. `ANTIGRAVITY_CLI` không đưa vào
+'CLAUDE_CODE', applicationId: <Claude> }, { tool: 'CODEX', applicationId: <ChatGPT> }] }` · NV-ITA1. `ANTIGRAVITY_CLI` không đưa vào
   (thử nghiệm, không lưu: `allowlist.policy.ts:4-5`). `present` khi `GET /collector-allowlist-entries` đã có đúng hai cặp.
 - **S17b collector** cho 3 máy SV-LT-001…003:
   1. IT Admin `POST /device-registrations/{id}/enrollment-codes` `{ collectorKind: 'AI_COLLECTOR' }` ⟹ `code` (một lần, có hạn).
@@ -610,11 +614,11 @@ trách phòng người giữ cho dễ đọc.
      `be_credential.new_install_key`) ⟹ `{ token, expiresAt }`. Token chỉ giữ trong bộ nhớ, không in, không ghi tệp.
   3. `GET /device-session` bằng token ⟹ `state: ACTIVE`, `timezone`, `acceptFromAt`.
   4. `POST /ai-usage-batches` `{ generatedAt: now, days: [{ date: D0, tools: [{ tool: CLAUDE_CODE, coverage: PARTIAL, responses,
-     totalTokens }, { tool: CODEX, coverage: PARTIAL, … }] }] }`; số liệu mô phỏng khác nhau mỗi máy (SV-LT-002 chỉ CLAUDE_CODE; một máy có
+totalTokens }, { tool: CODEX, coverage: PARTIAL, … }] }] }`; số liệu mô phỏng khác nhau mỗi máy (SV-LT-002 chỉ CLAUDE_CODE; một máy có
      `NOT_OBSERVABLE` 0/0). Kết quả phải `ACCEPTED`. Số liệu cố định theo `assetCode` + ngày, để lượt sau gửi lại ngày cũ ra
      `UNCHANGED`.
   5. `POST /ai-tool-status-snapshots` `{ snapshots: [{ tool, observedAt: now, auth: { status: LOGGED_IN }, quota: { status: OK,
-     windows: [...] } }] }`.
+windows: [...] } }] }`.
      - Review 1 (C-5): mã cửa sổ theo tool (`tool-status.policy.ts:11-15`). `CLAUDE_CODE` dùng `SESSION` + `WEEKLY_ALL`; `CODEX` dùng
        `PRIMARY` + `SECONDARY`. `FIVE_HOUR`/`WEEKLY` chỉ thuộc `ANTIGRAVITY_CLI`, gửi cho tool khác thì bị `REJECTED`.
      - Tối đa 3 cửa sổ; `usedPercent` là số nguyên 0–100; `resetsAt` có thể `null`.
@@ -673,14 +677,14 @@ trách phòng người giữ cho dễ đọc.
   `CONTRACT_DATA_INCOMPLETE` của SBF-20 là ở **thuê bao** `claude-team` (S06), không phải hợp đồng.
 - **Hóa đơn thêm** (`servicePeriodMonth` = tháng của `D0`):
 
-  | Số | Thuê bao | SL | Đích |
-  | --- | --- | --- | --- |
-  | SV-INV-005 | m365-basic | 18 | `CONFIRMED` |
-  | SV-INV-006 | zoom-pro | 7 | `SUBMITTED` |
-  | SV-INV-007 | notion-business | 8 | đích mới `RESUBMITTED`: `RETURNED` rồi `resubmission` với số `SV-INV-007R` ⟹ bản mới `SUBMITTED` |
-  | SV-INV-008 | adobe-cc-teams | 7 | `CONFIRMED` (Review 1: không có luật kỳ chặn; `oneSubscription` trả kỳ gốc nên gắn kỳ gốc 7 ghế) |
-  | SV-INV-009 | hubspot-starter | 5 | `SUBMITTED` |
-  | SV-INV-010 | confluence-standard | 7 (Review 2: số mua = 3 ghế nền + 4 Trống) | `RETURNED` |
+  | Số         | Thuê bao            | SL                                         | Đích                                                                                             |
+  | ---------- | ------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+  | SV-INV-005 | m365-basic          | 18                                         | `CONFIRMED`                                                                                      |
+  | SV-INV-006 | zoom-pro            | 7                                          | `SUBMITTED`                                                                                      |
+  | SV-INV-007 | notion-business     | 8                                          | đích mới `RESUBMITTED`: `RETURNED` rồi `resubmission` với số `SV-INV-007R` ⟹ bản mới `SUBMITTED` |
+  | SV-INV-008 | adobe-cc-teams      | 7                                          | `CONFIRMED` (Review 1: không có luật kỳ chặn; `oneSubscription` trả kỳ gốc nên gắn kỳ gốc 7 ghế) |
+  | SV-INV-009 | hubspot-starter     | 5                                          | `SUBMITTED`                                                                                      |
+  | SV-INV-010 | confluence-standard | 7 (Review 2: số mua = 3 ghế nền + 4 Trống) | `RETURNED`                                                                                       |
 
 - **Review 1 (C-10):** `demo.steps.ts:96-99` đang coi hóa đơn "đã có, khác đích, khác `SUBMITTED`" là `conflict`. `resubmission` tạo hóa
   đơn **mới**, bản gốc giữ `RETURNED`, gọi lần hai ra `ALREADY_RESUBMITTED`.
@@ -730,13 +734,13 @@ lượt đầu, chạy lại ở `D0+1` ghi thêm ngày usage AI; seed ngày 31/
 - Mẫu: `GET /import-templates/:kind?format=xlsx|csv`, vai `SUPER_ADMIN, IT_ADMIN, MANAGER, FINANCE`
   (`policies/import-template/import-template.controller.ts:28-72`). Các loại:
 
-  | Loại | Vai | Định dạng |
-  | --- | --- | --- |
-  | `employees` | SUPER_ADMIN | xlsx, csv |
-  | `seat-baseline` | IT_ADMIN | csv |
-  | `license-keys` | IT_ADMIN | csv |
-  | `usage-csv` | IT_ADMIN | csv |
-  | `budget-proposal` (BM-10) | MANAGER, FINANCE | chỉ xlsx |
+  | Loại                      | Vai              | Định dạng |
+  | ------------------------- | ---------------- | --------- |
+  | `employees`               | SUPER_ADMIN      | xlsx, csv |
+  | `seat-baseline`           | IT_ADMIN         | csv       |
+  | `license-keys`            | IT_ADMIN         | csv       |
+  | `usage-csv`               | IT_ADMIN         | csv       |
+  | `budget-proposal` (BM-10) | MANAGER, FINANCE | chỉ xlsx  |
 
 - BM-10 có sheet `BM-10` và sheet `Hướng dẫn`.
   - Ô đầu: Phòng ban/Cost Center, Năm ngân sách, Người lập, Ngày lập.
@@ -764,8 +768,8 @@ lượt đầu, chạy lại ở `D0+1` ghi thêm ngày usage AI; seed ngày 31/
      - "Ngân sách cơ sở đề xuất" = `requestedAmount` (= ô tổng; công thức trỏ ô tổng);
      - "Dự phòng đề xuất (p %)" = `round(requestedAmount × p / 100)`;
      - "Tổng cơ sở + dự phòng đề xuất" = hai dòng trên cộng lại.
-     `p` là giá trị `BUDGET_RESERVE_DEFAULT_PERCENT` hiện hành (`budget-facts.service.ts:117-119`), Super Admin đọc qua
-     `GET /operating-parameters` một lần mỗi lượt. Không đoán 10.
+       `p` là giá trị `BUDGET_RESERVE_DEFAULT_PERCENT` hiện hành (`budget-facts.service.ts:117-119`), Super Admin đọc qua
+       `GET /operating-parameters` một lần mỗi lượt. Không đoán 10.
    - `requestedAmount` của phòng có đèn đích (S24) = `baseFor` làm tròn **lên** bội 1.000.000 (trưởng phòng xin số tròn). Phòng khác giữ
      `requestedAmount = base` như fixture.
    - Tải lên `.xlsx` với mime `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`.
@@ -798,6 +802,7 @@ lượt đầu, chạy lại ở `D0+1` ghi thêm ngày usage AI; seed ngày 31/
    - Mỗi builder trả thêm `lines: string[]` (chữ đã vẽ) để test nội dung. Chữ của font nhúng nằm trong PDF dưới dạng mã glyph, nên
      **không** tìm số hóa đơn trong bytes. Test: bytes bắt đầu `%PDF-`; `PDFDocument.load(bytes)` mở được, `getPageCount() = 1`,
      `getTitle()` = số chứng từ; `lines` chứa số chứng từ, số tiền và một chuỗi có dấu (ví dụ "Hóa đơn").
+
 5. **CSV nhập liệu** (nhân sự S02, ghế nền, usage): header lấy từ `GET /import-templates/<kind>?format=csv`. Test unit so header seed với
    header tĩnh của policy mẫu (`*-template.policy.ts`), để lệch thì đỏ ngay.
 6. **Test unit:**
@@ -812,18 +817,18 @@ lượt đầu, chạy lại ở `D0+1` ghi thêm ngày usage AI; seed ngày 31/
 
 **Công thức thật** (Review 1, R-22; đối chiếu BRD FR-5.1, FR-5.10, FR-5.17):
 
-| Báo cáo | Route · vai | Công thức | Nguồn |
-| --- | --- | --- | --- |
-| Ngân sách của tôi | `GET /budgets/mine` · MANAGER | `used = committed + spent + pendingSpend`; `remaining = total + adjustment − used` | `budgets/budget-view/budget-view.mapper.ts:31-55` |
-| Budget vs Actual | `GET /budgets`, `GET /budgets/summary` · FINANCE, SPENDING_APPROVER | như trên theo phòng; summary cộng theo tiền tệ, `overBudgetCount` | `budget-view/budget-table-view.service.ts:45-110` |
-| Thực chi phòng | (trong route trên) | hóa đơn có Cost Center/cam kết **+ ghế-tháng K2** của người giữ. Hóa đơn gắn thuê bao K2 **không** tính cho phòng | `budget/invoice.repo.ts:180-209`; `budget/invoice.policy.ts:95-102` |
-| Chưa phân bổ — kho chung | `summary.sharedPoolUnallocated` | Σ tháng đã hết (ghế mua × giá tháng − ghế-tháng đã tính cho phòng); **không** phụ thuộc hóa đơn | `seat-month/seat-month-pool.policy.ts:33-37` |
-| Chốt tháng | `POST /budget-review-periods {year, month}` · FINANCE | tháng đã hết, chưa chốt; tính lại ghế-tháng | `review/budget-review-snapshot.service.ts:40-77` |
-| Đèn | dòng kỳ chốt | RED: forecast > base + reserve; YELLOW: forecast > base hoặc pace > 110 %; UNDER: tháng ≥ 6 và forecast < 70 % base; còn lại GREEN | `review/budget-review.policy.ts:95-112` |
-| Dự kiến cuối năm | dòng kỳ chốt | `spentThrough + spentAfterMonth + (committed + pending)×(1+k) + tăng giá`. **Không** chiếu ghế-tháng của các tháng còn lại. Review 2: chốt tháng `m` chỉ tính lại ghế-tháng của tháng `m` (`budget-review-snapshot.service.ts:56,80`); job `seat-month` (wrapper bật worker) tính mọi tháng đã hết. Vì vậy dự kiến giữa các kỳ chốt cùng ngày gần như không đổi nếu job đã chạy trước, tăng dần nếu chưa (flows tắt job) | `budget-review.policy.ts:24-77`; `budget-review-figures.service.ts:104-147` |
-| Rà soát quý, giải trình | tháng 3/6/9 là `QUARTER`; `PUT …/lines/{costCenterId}/explanation` · MANAGER (chỉ dòng khác GREEN) | | `budget-review-explanation.policy.ts:15-34` |
-| Tỷ lệ seat Trống | không có route tỷ lệ; `GET /subscriptions/{id}/seat-usage` (IT) | tự tính `trống / mua` | BRD FR-5.10: **chưa hiện thực**. Review 2 (Q-C): **nợ prompt 4b**; seed không làm, không nghiệm thu |
-| Dashboard theo vai | `/dashboards/{employee,manager,it-admin,super-admin}`. Finance/Người duyệt chi dùng `/budgets*` và `/budget-review-periods` | dashboard manager trả thực chi/cam kết `NOT_AVAILABLE` | `src/modules/dashboards/README.md` |
+| Báo cáo                  | Route · vai                                                                                                                 | Công thức                                                                                                                                                                                                                                                                                                                                                                                                                | Nguồn                                                                                               |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| Ngân sách của tôi        | `GET /budgets/mine` · MANAGER                                                                                               | `used = committed + spent + pendingSpend`; `remaining = total + adjustment − used`                                                                                                                                                                                                                                                                                                                                       | `budgets/budget-view/budget-view.mapper.ts:31-55`                                                   |
+| Budget vs Actual         | `GET /budgets`, `GET /budgets/summary` · FINANCE, SPENDING_APPROVER                                                         | như trên theo phòng; summary cộng theo tiền tệ, `overBudgetCount`                                                                                                                                                                                                                                                                                                                                                        | `budget-view/budget-table-view.service.ts:45-110`                                                   |
+| Thực chi phòng           | (trong route trên)                                                                                                          | hóa đơn có Cost Center/cam kết **+ ghế-tháng K2** của người giữ. Hóa đơn gắn thuê bao K2 **không** tính cho phòng                                                                                                                                                                                                                                                                                                        | `budget/invoice.repo.ts:180-209`; `budget/invoice.policy.ts:95-102`                                 |
+| Chưa phân bổ — kho chung | `summary.sharedPoolUnallocated`                                                                                             | Σ tháng đã hết (ghế mua × giá tháng − ghế-tháng đã tính cho phòng); **không** phụ thuộc hóa đơn                                                                                                                                                                                                                                                                                                                          | `seat-month/seat-month-pool.policy.ts:33-37`                                                        |
+| Chốt tháng               | `POST /budget-review-periods {year, month}` · FINANCE                                                                       | tháng đã hết, chưa chốt; tính lại ghế-tháng                                                                                                                                                                                                                                                                                                                                                                              | `review/budget-review-snapshot.service.ts:40-77`                                                    |
+| Đèn                      | dòng kỳ chốt                                                                                                                | RED: forecast > base + reserve; YELLOW: forecast > base hoặc pace > 110 %; UNDER: tháng ≥ 6 và forecast < 70 % base; còn lại GREEN                                                                                                                                                                                                                                                                                       | `review/budget-review.policy.ts:95-112`                                                             |
+| Dự kiến cuối năm         | dòng kỳ chốt                                                                                                                | `spentThrough + spentAfterMonth + (committed + pending)×(1+k) + tăng giá`. **Không** chiếu ghế-tháng của các tháng còn lại. Review 2: chốt tháng `m` chỉ tính lại ghế-tháng của tháng `m` (`budget-review-snapshot.service.ts:56,80`); job `seat-month` (wrapper bật worker) tính mọi tháng đã hết. Vì vậy dự kiến giữa các kỳ chốt cùng ngày gần như không đổi nếu job đã chạy trước, tăng dần nếu chưa (flows tắt job) | `budget-review.policy.ts:24-77`; `budget-review-figures.service.ts:104-147`                         |
+| Rà soát quý, giải trình  | tháng 3/6/9 là `QUARTER`; `PUT …/lines/{costCenterId}/explanation` · MANAGER (chỉ dòng khác GREEN)                          |                                                                                                                                                                                                                                                                                                                                                                                                                          | `budget-review-explanation.policy.ts:15-34`                                                         |
+| Tỷ lệ seat Trống         | không có route tỷ lệ; `GET /subscriptions/{id}/seat-usage` (IT)                                                             | tự tính `trống / mua`                                                                                                                                                                                                                                                                                                                                                                                                    | BRD FR-5.10: **chưa hiện thực**. Review 2 (Q-C): **nợ prompt 4b**; seed không làm, không nghiệm thu |
+| Dashboard theo vai       | `/dashboards/{employee,manager,it-admin,super-admin}`. Finance/Người duyệt chi dùng `/budgets*` và `/budget-review-periods` | dashboard manager trả thực chi/cam kết `NOT_AVAILABLE`                                                                                                                                                                                                                                                                                                                                                                   | `src/modules/dashboards/README.md`                                                                  |
 
 **Hiện trạng seed** (suy từ code, CP6 phải đo thật):
 
@@ -838,21 +843,21 @@ lượt đầu, chạy lại ở `D0+1` ghi thêm ngày usage AI; seed ngày 31/
 
 1. **Đích ở kỳ chốt mới nhất** (`M = min(10, tháng(D0) − 1)`, `demo.steps.ts:153`):
 
-   | Phòng | Đèn | Cơ sở (`base`) | Dự phòng | Vì sao |
-   | --- | --- | --- | --- | --- |
-   | ENG | `UNDER` | `max(600.000.000, ⌈F/0,5⌉)` | mặc định | Phải còn rộng. DEMO-14 ở `D0+1` chuyển 5 tr từ ENG; nếu sau chuyển cơ sở < dự kiến thì API trả 422 `BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR` (`budget-adjustment.controller.ts:88`, `R-40`), bước ra `conflict`, exit 4. `mf4-budget` cần `BUDGET_OK` |
-   | ITO | `UNDER` | `⌈F/0,5⌉` | mặc định | DEMO-14 chỉ bổ sung chờ duyệt cho ITO, không đổi cơ sở |
-   | BOD | `GREEN` | `g(M) × F` | mặc định | F chủ yếu là ghế-tháng (Adobe, Zoom sau Q-B), cam kết nhỏ (R49) nên dự báo sát |
-   | FIN | `YELLOW` | `F / 1,25` | `reservePercent: 60` + `reserveReason` mang thẻ | `F > base` và `F ≤ 1,6 × base`; dung sai F từ −20 % tới +28 % |
-   | DES, SAL | `RED` | giữ 280.000, 290.000 | mặc định | Sẵn có; SAL có thêm ghế HubSpot/Zoom |
-   | MKT | (không ép) | giữ 240.000 | mặc định | R10 giữ nguyên (Q-B) |
-
+   | Phòng    | Đèn        | Cơ sở (`base`)              | Dự phòng                                        | Vì sao                                                                                                                                                                                                                                               |
+   | -------- | ---------- | --------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | ENG      | `UNDER`    | `max(600.000.000, ⌈F/0,5⌉)` | mặc định                                        | Phải còn rộng. DEMO-14 ở `D0+1` chuyển 5 tr từ ENG; nếu sau chuyển cơ sở < dự kiến thì API trả 422 `BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR` (`budget-adjustment.controller.ts:88`, `R-40`), bước ra `conflict`, exit 4. `mf4-budget` cần `BUDGET_OK` |
+   | ITO      | `UNDER`    | `⌈F/0,5⌉`                   | mặc định                                        | DEMO-14 chỉ bổ sung chờ duyệt cho ITO, không đổi cơ sở                                                                                                                                                                                               |
+   | BOD      | `GREEN`    | `g(M) × F`                  | mặc định                                        | F chủ yếu là ghế-tháng (Adobe, Zoom sau Q-B), cam kết nhỏ (R49) nên dự báo sát                                                                                                                                                                       |
+   | FIN      | `YELLOW`   | `F / 1,25`                  | `reservePercent: 60` + `reserveReason` mang thẻ | `F > base` và `F ≤ 1,6 × base`; dung sai F từ −20 % tới +28 %                                                                                                                                                                                        |
+   | DES, SAL | `RED`      | giữ 280.000, 290.000        | mặc định                                        | Sẵn có; SAL có thêm ghế HubSpot/Zoom                                                                                                                                                                                                                 |
+   | MKT      | (không ép) | giữ 240.000                 | mặc định                                        | R10 giữ nguyên (Q-B)                                                                                                                                                                                                                                 |
    - `F` là dự kiến cuối năm của phòng ở tháng `M`, `S` là phần thực chi tới hết tháng `M`.
    - `g(M) = max(1,2; 12/(1,1·M) + 0,1)`: tháng 10 ⟹ 1,2; tháng 9 ⟹ 1,31. Ràng buộc `GREEN`: `F ≤ base`, nhịp
      `S·12/(base·M) ≤ 110 %` (`budget-review.policy.ts:83-89`) và `F ≥ 0,7·base` khi `M ≥ 6` (`:109`).
    - Bằng chứng "đèn không phụ thuộc ngày seed" ở bản trước là sai: nhịp chi chia cho `M`, đèn `UNDER` chỉ có từ tháng 6.
    - **Giới hạn ngày:** đủ bốn đèn chỉ bảo đảm khi `D0` từ 01/10 tới 31/12 (`M` = 9 hoặc 10). Ngoài khoảng đó (`g(M) > 1/0,7`, hoặc
      `M < 6`), bước ghi trong `detail` đèn nào không đạt được; **không** ra `conflict`. Ghi vào README và §8.
+
 2. **Xu hướng:** ghế nền **của người mới** (S08) rải `grantedDaysAgo` theo bảng trong fixture, ví dụ 300, 240, 180, 120, 60, để
    `spent` của phòng tăng dần qua các kỳ chốt. Ngày cấp kẹp theo S08 (Review 2). Không đổi ghế của người cũ (§4.2).
 3. **Hóa đơn tháng đã qua (Q-C iii):** Review 2: chỉ ENG có Request K1/K4 nhận được hóa đơn. Phòng BOD/FIN không có Request K1/K4
@@ -884,7 +889,7 @@ lượt đầu, chạy lại ở `D0+1` ghi thêm ngày usage AI; seed ngày 31/
 6. **Script kiểm tổng** `D:\FPT\FALL2026\Code\verify-logs\seed-v4-expand\check-finance.mjs`, chỉ đọc. Mật khẩu lấy từ biến môi trường;
    không in. Script kiểm:
    - **A** (FINANCE `GET /budgets?year=Y&pageSize=100`, `/budgets/summary`): mỗi phòng `remainingWithReserve =
-     effectiveBudget.total − (committed + spent + pendingSpend)`, `overBudget ⇔ remainingWithReserve < 0`; tổng của summary bằng Σ các
+effectiveBudget.total − (committed + spent + pendingSpend)`, `overBudget ⇔ remainingWithReserve < 0`; tổng của summary bằng Σ các
      dòng. Review 2: dùng `effectiveBudget` (cơ sở + điều chỉnh đã duyệt, `budget-view.mapper.ts:27-55`). Dùng `total` của phiên bản thì
      đẳng thức sai từ `D0+1`, khi DEMO-14 chuyển 5 tr từ ENG sang BOD.
    - **B** (`GET /seat-month-charges`): Σ `spent` phòng = Σ hóa đơn có Cost Center/cam kết + Σ ghế-tháng có Cost Center.
@@ -907,20 +912,20 @@ lượt đầu, chạy lại ở `D0+1` ghi thêm ngày usage AI; seed ngày 31/
 
 ## 6. Số đếm nghiệm thu cuối (DB trống, ngày `D0`)
 
-| Thứ | Số |
-| --- | --- |
-| Ứng dụng / gói / thuê bao | 25 / 32 / 29 (cộng 1 kỳ nối tiếp Adobe ⟹ 30 dòng thuê bao) |
-| Nhân viên / tài khoản demo | 58 + NV-SA + 3 `NV-IMP*` / 42 (+ Super Admin, + 1 `INVITED`), 1 khóa |
-| Request kịch bản | 29 trong `requests.ts` + R33 + 18 mới (R40–R57) |
-| Hàng duyệt chi NV-CEO | ≥ 7 |
-| Thiết bị / máy `ACTIVE` / đăng ký có usage / yêu cầu dừng | 7 / 3 (Review 1) / 3 / 2 (1 `OPEN`, 1 hoàn tất, 0 `INVALID`) |
-| Lượt SBF-20 | 2 `OUTCOME_RECORDED`, 0 `PROPOSED` |
-| Lần gọi AI | 3 |
-| Hợp đồng / hóa đơn mua | 5 / 13 dòng (10 số + `SV-INV-007R` + `SV-INV-011`, `SV-INV-012`; Review 2) |
-| Hàng chờ ghost seat (sau job ~6 phút) | NV-DEP ≥ 3, NV-SALH ≥ 1, NV-MKTH 0 (Review 2, Q-B) |
-| Hoàn trả / báo lỗi SaaS / BM-09 | 2 / 7 dòng (6 + bản trùng) / 4 (1 `PENDING_VERIFICATION`, 2 `RECORDED`, 1 `REJECTED`) |
-| Tệp upload (S23) | 0 chỗ dùng `SAMPLE_PDF`; mọi BM-10 là XLSX từ mẫu, tổng = `requestedAmount` |
-| Báo cáo (S24) | script `check-finance.mjs` A–D, F, G đều đạt (E chỉ in); đủ 4 đèn ở kỳ chốt mới nhất theo bảng S24 mục 1 |
+| Thứ                                                             | Số                                                                                                                                      |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Ứng dụng / gói / thuê bao                                       | 25 / 32 / 29 (cộng 1 kỳ nối tiếp Adobe ⟹ 30 dòng thuê bao)                                                                              |
+| Nhân viên / tài khoản demo                                      | 58 + NV-SA + 3 `NV-IMP*` / 42 (+ Super Admin, + 1 `INVITED`), 1 khóa                                                                    |
+| Request kịch bản                                                | 29 trong `requests.ts` + R33 + 18 mới (R40–R57)                                                                                         |
+| Hàng duyệt chi NV-CEO                                           | ≥ 7                                                                                                                                     |
+| Thiết bị / máy `ACTIVE` / đăng ký có usage / yêu cầu dừng       | 7 / 3 (Review 1) / 3 / 2 (1 `OPEN`, 1 hoàn tất, 0 `INVALID`)                                                                            |
+| Lượt SBF-20                                                     | 2 `OUTCOME_RECORDED`, 0 `PROPOSED`                                                                                                      |
+| Lần gọi AI                                                      | 3                                                                                                                                       |
+| Hợp đồng / hóa đơn mua                                          | 5 / 13 dòng (10 số + `SV-INV-007R` + `SV-INV-011`, `SV-INV-012`; Review 2)                                                              |
+| Hàng chờ ghost seat (sau job ~6 phút)                           | NV-DEP ≥ 3, NV-SALH ≥ 1, NV-MKTH 0 (Review 2, Q-B)                                                                                      |
+| Hoàn trả / báo lỗi SaaS / BM-09                                 | 2 / 7 dòng (6 + bản trùng) / 4 (1 `PENDING_VERIFICATION`, 2 `RECORDED`, 1 `REJECTED`)                                                   |
+| Tệp upload (S23)                                                | 0 chỗ dùng `SAMPLE_PDF`; mọi BM-10 là XLSX từ mẫu, tổng = `requestedAmount`                                                             |
+| Báo cáo (S24)                                                   | script `check-finance.mjs` A–D, F, G đều đạt (E chỉ in); đủ 4 đèn ở kỳ chốt mới nhất theo bảng S24 mục 1                                |
 | Exit seed DB trống / chạy lại cùng ngày / `--continue` ngày sau | 0 / 2 / 0 (chỉ DEMO-14, usage AI, chốt tháng nếu `tháng(D0+1) − 1 ≤ 10` và khác `tháng(D0) − 1`). Review 2: `D0+1` cần sửa N-1 (§4.1.3) |
 
 ## 7. Chiến lược test
@@ -1046,12 +1051,12 @@ server, không lùi ngày nhận usage.
 
 ## Owner chốt Q-B…Q-E (17/11 ~19:30)
 
-| Câu | Chốt |
-| --- | ---- |
-| Q-B | Chuyển ghế K2 mới của Adobe/Zoom sang phòng **BOD**; kịch bản R10 của MKT giữ nguyên. |
-| Q-C | **Đồng ý.** Ngân sách ENG/FIN/BOD/ITO tính theo ngày seed, rải ngày cấp ghế, thêm hóa đơn các tháng trước, để đủ 4 đèn và có xu hướng qua các tháng. Chỉ số "tỷ lệ chi phí seat Trống" (FR-5.10) chưa có route ⟹ ghi **nợ prompt 4b**, seed không làm. |
-| Q-D | **PDF tiếng Việt có dấu:** thêm `pdf-lib` (dependency thường, vì seed chạy cả trên VPS) và một font Unicode (Noto Sans, giấy phép OFL) vào repo. |
-| Q-E | **Cả hai tệp.** BM-10 của trưởng phòng ghi số tiền đề nghị, các dòng nhu cầu và số cơ sở + dự phòng *đề xuất*. Tệp XLSX giải thích của Finance ghi số cơ sở + dự phòng *đã chốt*, cùng chênh lệch so với đề xuất. Mọi số khớp với số đã nhập trong hệ thống. |
+| Câu | Chốt                                                                                                                                                                                                                                                         |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Q-B | Chuyển ghế K2 mới của Adobe/Zoom sang phòng **BOD**; kịch bản R10 của MKT giữ nguyên.                                                                                                                                                                        |
+| Q-C | **Đồng ý.** Ngân sách ENG/FIN/BOD/ITO tính theo ngày seed, rải ngày cấp ghế, thêm hóa đơn các tháng trước, để đủ 4 đèn và có xu hướng qua các tháng. Chỉ số "tỷ lệ chi phí seat Trống" (FR-5.10) chưa có route ⟹ ghi **nợ prompt 4b**, seed không làm.       |
+| Q-D | **PDF tiếng Việt có dấu:** thêm `pdf-lib` (dependency thường, vì seed chạy cả trên VPS) và một font Unicode (Noto Sans, giấy phép OFL) vào repo.                                                                                                             |
+| Q-E | **Cả hai tệp.** BM-10 của trưởng phòng ghi số tiền đề nghị, các dòng nhu cầu và số cơ sở + dự phòng _đề xuất_. Tệp XLSX giải thích của Finance ghi số cơ sở + dự phòng _đã chốt_, cùng chênh lệch so với đề xuất. Mọi số khớp với số đã nhập trong hệ thống. |
 
 ## Audit điều phối và Owner chốt (18/11/2026)
 

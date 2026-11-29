@@ -13,12 +13,12 @@
 
 ## Tóm tắt
 
-| Mức      | Số | Mã                                                         |
-| -------- | -- | ---------------------------------------------------------- |
-| Critical | 0  | —                                                          |
-| Required | 6  | LB1-01 … LB1-06                                            |
-| Optional | 8  | LB1-07 … LB1-14                                            |
-| Nit      | 6  | LB1-15 … LB1-20                                            |
+| Mức      | Số  | Mã              |
+| -------- | --- | --------------- |
+| Critical | 0   | —               |
+| Required | 6   | LB1-01 … LB1-06 |
+| Optional | 8   | LB1-07 … LB1-14 |
+| Nit      | 6   | LB1-15 … LB1-20 |
 
 Không thấy lỗi làm sai dữ liệu hiện có hay lộ dữ liệu; nghiệp vụ lõi (bất biến bản xuất bản, một nháp, căn cứ bắt buộc, cờ xác nhận lại,
 luật R-34, BE không chặn API) đúng. Các điểm Required tập trung ở: cài đặt đang chạy không có chính sách, Super Admin lọt vào vai áp dụng,
@@ -191,13 +191,13 @@ constraint/trigger.
 
 ## Rà từng D-Bn
 
-| D-Bn | Kết luận | Mức |
-| ---- | -------- | --- |
-| D-B1 `GET /policies/{code}/draft` (SUPER_ADMIN) | Đúng, không đổi route của SPEC, không lộ nháp; `hasDraft` chỉ cho Super Admin | đồng ý |
-| D-B2 vai được cấp | Nhất quán và khớp `US-01-14` AC-5 | đồng ý (LB1-11) |
-| D-B3 owner sổ collection | Chấp nhận tạm | Nit (LB1-19) |
-| D-B4 báo cáo không lọc | Đúng chữ SPEC, không lách luật module | Optional (LB1-12) |
-| D-B5 nơi nạp + căn cứ | Nạp qua lệnh cài đặt đúng; căn cứ "v1.9" trái Phụ lục chính thức; lý do bỏ backfill sai với cài đặt đang chạy | Required (LB1-01, LB1-02) |
+| D-Bn                                            | Kết luận                                                                                                      | Mức                       |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| D-B1 `GET /policies/{code}/draft` (SUPER_ADMIN) | Đúng, không đổi route của SPEC, không lộ nháp; `hasDraft` chỉ cho Super Admin                                 | đồng ý                    |
+| D-B2 vai được cấp                               | Nhất quán và khớp `US-01-14` AC-5                                                                             | đồng ý (LB1-11)           |
+| D-B3 owner sổ collection                        | Chấp nhận tạm                                                                                                 | Nit (LB1-19)              |
+| D-B4 báo cáo không lọc                          | Đúng chữ SPEC, không lách luật module                                                                         | Optional (LB1-12)         |
+| D-B5 nơi nạp + căn cứ                           | Nạp qua lệnh cài đặt đúng; căn cứ "v1.9" trái Phụ lục chính thức; lý do bỏ backfill sai với cài đặt đang chạy | Required (LB1-01, LB1-02) |
 
 ## Phần đúng đã kiểm
 
@@ -232,11 +232,11 @@ constraint/trigger.
 
 ## Mutation đề xuất
 
-| File | Chuỗi cũ (duy nhất) | Chuỗi mới | Lệnh | Kỳ vọng |
-| ---- | ------------------- | --------- | ---- | ------- |
-| `src/modules/policies/acknowledgement/acknowledgement.policy.ts` | `.some((number) => number >= latestThatAsks)` | `.some((number) => number > latestThatAsks)` | `pnpm jest src/modules/policies/acknowledgement/acknowledgement.policy.spec.ts` | chết |
-| `src/modules/policies/library/library.policy.ts` | `requiresReacknowledgement: versionNumber === 1 ? true : input.requiresReacknowledgement,` | `requiresReacknowledgement: input.requiresReacknowledgement,` | `pnpm jest src/modules/policies/library/library.policy.spec.ts` | chết |
-| `src/modules/policies/library/library.dto.ts` | `requiresReacknowledgement: z.boolean().default(true)` | `requiresReacknowledgement: z.boolean().default(false)` | `pnpm test:http -- test/http/policies/policies-draft-routes.http-spec.ts` | chết |
-| `src/modules/policies/initial/initial-policies.service.ts` | `if (await this.repo.current(policy.id, tx)) continue;` | `if (false) continue;` | `pnpm jest src/modules/policies/initial` rồi `pnpm test:integration -- test/integration/installation/installation.integration-spec.ts` | **sống** cả hai (lỗ LB1-06) |
-| `src/modules/policies/reading/policy-reading.mapper.ts` | `hasDraft: showDraft ? policy.hasDraft : null,` | `hasDraft: policy.hasDraft,` | `pnpm test:http -- test/http/policies/policies-reading-routes.http-spec.ts` | **sống** (HTTP spec mock `PolicyReadingQueryService`, mapper không có unit) |
-| `src/modules/policies/acknowledgement/acknowledgement.repo.ts` | `data: [input], skipDuplicates: true` | `data: [input]` | `pnpm test:integration -- test/integration/installation` | **sống** (không ca DB xác nhận hai lần — LB1-06) |
+| File                                                             | Chuỗi cũ (duy nhất)                                                                        | Chuỗi mới                                                     | Lệnh                                                                                                                                   | Kỳ vọng                                                                     |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `src/modules/policies/acknowledgement/acknowledgement.policy.ts` | `.some((number) => number >= latestThatAsks)`                                              | `.some((number) => number > latestThatAsks)`                  | `pnpm jest src/modules/policies/acknowledgement/acknowledgement.policy.spec.ts`                                                        | chết                                                                        |
+| `src/modules/policies/library/library.policy.ts`                 | `requiresReacknowledgement: versionNumber === 1 ? true : input.requiresReacknowledgement,` | `requiresReacknowledgement: input.requiresReacknowledgement,` | `pnpm jest src/modules/policies/library/library.policy.spec.ts`                                                                        | chết                                                                        |
+| `src/modules/policies/library/library.dto.ts`                    | `requiresReacknowledgement: z.boolean().default(true)`                                     | `requiresReacknowledgement: z.boolean().default(false)`       | `pnpm test:http -- test/http/policies/policies-draft-routes.http-spec.ts`                                                              | chết                                                                        |
+| `src/modules/policies/initial/initial-policies.service.ts`       | `if (await this.repo.current(policy.id, tx)) continue;`                                    | `if (false) continue;`                                        | `pnpm jest src/modules/policies/initial` rồi `pnpm test:integration -- test/integration/installation/installation.integration-spec.ts` | **sống** cả hai (lỗ LB1-06)                                                 |
+| `src/modules/policies/reading/policy-reading.mapper.ts`          | `hasDraft: showDraft ? policy.hasDraft : null,`                                            | `hasDraft: policy.hasDraft,`                                  | `pnpm test:http -- test/http/policies/policies-reading-routes.http-spec.ts`                                                            | **sống** (HTTP spec mock `PolicyReadingQueryService`, mapper không có unit) |
+| `src/modules/policies/acknowledgement/acknowledgement.repo.ts`   | `data: [input], skipDuplicates: true`                                                      | `data: [input]`                                               | `pnpm test:integration -- test/integration/installation`                                                                               | **sống** (không ca DB xác nhận hai lần — LB1-06)                            |

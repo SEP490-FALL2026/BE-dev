@@ -13,12 +13,12 @@
 
 ## Tóm tắt
 
-| Mức | Số | Mã |
-| --- | --- | --- |
-| Critical | 0 | — |
-| Required | 3 | B2B-01, B2B-02, B2B-03 |
-| Optional | 7 | B2B-04 → B2B-10 |
-| Nit | 2 | B2B-11, B2B-12 |
+| Mức      | Số  | Mã                     |
+| -------- | --- | ---------------------- |
+| Critical | 0   | —                      |
+| Required | 3   | B2B-01, B2B-02, B2B-03 |
+| Optional | 7   | B2B-04 → B2B-10        |
+| Nit      | 2   | B2B-11, B2B-12         |
 
 ---
 
@@ -101,7 +101,7 @@
 
 - `grant-queue.mapper.ts:24`. Lý do D-59/`IA-1-Q3` là "IT khác thấy việc đã của ai", nhưng không route IT Admin nào đổi `appUserId` ⟹ tên.
   Đề xuất `claimedBy: { appUserId, employeeId, fullName } | null` (đọc một lần cho trang qua `IdentityAccessApi` + `getEmployees`). Test: mapper
-  + đếm câu lệnh không tăng.
+  - đếm câu lệnh không tăng.
 
 ### B2B-07 — `revocation.claimableNow = true` cho tác vụ `FAILED`/`IN_PROGRESS`/`RETRY_SCHEDULED`
 

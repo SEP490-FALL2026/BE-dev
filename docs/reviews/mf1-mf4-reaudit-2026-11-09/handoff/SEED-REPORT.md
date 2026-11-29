@@ -22,18 +22,18 @@ Lượt đầu kéo dài hơn vài phút vì bước cuối chờ job theo dõi 
 
 ## Lệnh và kết quả thật
 
-| Lệnh | Kết quả |
-| ---- | ------- |
-| `pnpm typecheck` | exit 0 |
-| `pnpm lint` | exit 0 |
-| `pnpm format:check` | exit 0 |
-| `pnpm arch:check` | exit 0 |
-| `pnpm rules:check` | exit 0 (606 file, 0 lỗi) |
-| `pnpm test:gates` | 331/331 xanh |
-| `jest src/cli/seed` (+ `demo-accounts.api.spec`, `session-advisory-lock.spec`) | xanh (fixture, bước, ngày, đường kịch bản, runner, đối số, bí mật) |
-| `node --test scripts/verify/seed-local.test.mjs scripts/verify/seed.test.mjs` | 38/38 xanh |
-| `pnpm seed:local --confirm-reset slm_smoke` | **bị Prisma chặn** (xem trên) |
-| `pnpm seed:local` / `--continue` trên DB đã có (10 lượt, sửa dần) | lượt cuối: toàn bộ bước `ĐÃ CÓ`/`ĐÃ GHI`, trừ R13 (do DB cũ, cần reset) |
+| Lệnh                                                                           | Kết quả                                                                 |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `pnpm typecheck`                                                               | exit 0                                                                  |
+| `pnpm lint`                                                                    | exit 0                                                                  |
+| `pnpm format:check`                                                            | exit 0                                                                  |
+| `pnpm arch:check`                                                              | exit 0                                                                  |
+| `pnpm rules:check`                                                             | exit 0 (606 file, 0 lỗi)                                                |
+| `pnpm test:gates`                                                              | 331/331 xanh                                                            |
+| `jest src/cli/seed` (+ `demo-accounts.api.spec`, `session-advisory-lock.spec`) | xanh (fixture, bước, ngày, đường kịch bản, runner, đối số, bí mật)      |
+| `node --test scripts/verify/seed-local.test.mjs scripts/verify/seed.test.mjs`  | 38/38 xanh                                                              |
+| `pnpm seed:local --confirm-reset slm_smoke`                                    | **bị Prisma chặn** (xem trên)                                           |
+| `pnpm seed:local` / `--continue` trên DB đã có (10 lượt, sửa dần)              | lượt cuối: toàn bộ bước `ĐÃ CÓ`/`ĐÃ GHI`, trừ R13 (do DB cũ, cần reset) |
 
 Chưa chạy: `pnpm check` và toàn bộ suite (đúng yêu cầu: Owner chạy khi audit); integration `seed*.integration-spec` và flow (cần Docker/Postgres test, ngoài phạm vi lượt này).
 
@@ -48,57 +48,57 @@ Chưa chạy: `pnpm check` và toàn bộ suite (đúng yêu cầu: Owner chạy
 
 Mật khẩu: Super Admin `SEED_SUPER_ADMIN_PASSWORD`, mọi tài khoản demo `SEED_DEMO_ACCOUNT_PASSWORD` (đọc từ `.env.seed.local`, không ghi vào repo).
 
-| Mã | Họ tên | Email đăng nhập | Vai | Phòng | Trưởng phòng của |
-| -- | ------ | --------------- | --- | ----- | ---------------- |
-| NV-CEO | Nguyễn Văn An | an.nguyen@saoviet.example | SPENDING_APPROVER | BOD | - |
-| NV-DEP | Trần Thị Bích | bich.tran@saoviet.example | MANAGER | BOD | BOD |
-| NV-ENGH | Lê Minh Cường | cuong.le@saoviet.example | MANAGER | ENG | ENG |
-| NV-DEV1 | Phạm Thu Dung | dung.pham@saoviet.example | EMPLOYEE | ENG | - |
-| NV-DEV2 | Hoàng Văn Em | em.hoang@saoviet.example | EMPLOYEE | ENG | - |
-| NV-DEV3 | Vũ Thị Giang | giang.vu@saoviet.example | EMPLOYEE | ENG | - |
-| NV-DEV4 | Lương Hoàng Phi | phi.luong@saoviet.example | EMPLOYEE | ENG | - |
-| NV-OFF1 | Hà Văn Nam | nam.ha@saoviet.example | EMPLOYEE | ENG | - |
-| NV-CTR1 | Vũ Quốc Phong | phong.vu@saoviet.example | EMPLOYEE | ENG | - |
-| NV-INT1 | Đặng Quốc Huy | không tài khoản | - | ENG | - |
-| NV-DESH | Bùi Ngọc Khánh | khanh.bui@saoviet.example | MANAGER | DES | DES |
-| NV-DES1 | Đỗ Thị Lan | lan.do@saoviet.example | EMPLOYEE | DES | - |
-| NV-DES2 | Ngô Văn Mạnh | manh.ngo@saoviet.example | EMPLOYEE | DES | - |
-| NV-DES3 | Trương Thị Hoa | hoa.truong@saoviet.example | EMPLOYEE | DES | - |
-| NV-DES4 | Nguyễn Anh Khôi | không tài khoản | - | DES | - |
-| NV-DES5 | Phan Thị Linh | không tài khoản | - | DES | - |
-| NV-DES6 | Lê Thanh Mai | không tài khoản | - | DES | - |
-| NV-DES7 | Trần Quang Nhật | không tài khoản | - | DES | - |
-| NV-DES8 | Võ Thị Hà | không tài khoản | - | DES | - |
-| NV-DES9 | Đinh Văn Oanh | không tài khoản | - | DES | - |
-| NV-DES10 | Mai Thị Phượng | không tài khoản | - | DES | - |
-| NV-DES11 | Hồ Văn Quý | không tài khoản | - | DES | - |
-| NV-DES12 | Cao Thị Sương | không tài khoản | - | DES | - |
-| NV-FINH | Phan Thị Ngọc | ngoc.phan@saoviet.example | MANAGER | FIN | FIN |
-| NV-FIN1 | Trịnh Văn Phúc | phuc.trinh@saoviet.example | FINANCE | FIN | - |
-| NV-ITOH | Trần Minh Thanh | thanh.tran@saoviet.example | MANAGER | ITO | ITO |
-| NV-ITA1 | Lý Minh Quân | quan.ly@saoviet.example | IT_ADMIN | ITO | - |
-| NV-ITA2 | Mai Thị Rạng | rang.mai@saoviet.example | IT_ADMIN | ITO | - |
-| NV-MKTH | Đinh Thị Uyên | uyen.dinh@saoviet.example | MANAGER | MKT | MKT |
-| NV-MKT1 | Lâm Văn Vinh | vinh.lam@saoviet.example | EMPLOYEE | MKT | - |
-| NV-MKT2 | Châu Thị Xuân | xuan.chau@saoviet.example | EMPLOYEE | MKT | - |
-| NV-SALH | Trương Văn Yên | yen.truong@saoviet.example | MANAGER | SAL | SAL |
-| NV-SAL1 | Kiều Thị Ánh | anh.kieu@saoviet.example | EMPLOYEE | SAL | - |
-| NV-SAL2 | Quách Văn Bảo | bao.quach@saoviet.example | EMPLOYEE | SAL | - |
-| NV-LGL1 | Lý Thu Thủy | thu.ly@saoviet.example | EMPLOYEE | LGL | - |
-| NV-OPSH | Quan Thị Trang | trang.quan@saoviet.example | MANAGER | OPS | OPS |
-| NV-OPS1 | Tạ Văn Sơn | son.ta@saoviet.example | EMPLOYEE | OPS | - |
-| NV-NEW1 | Hồ Thị Tâm | không tài khoản | - | OPS | - |
-| NV-SA | Quản trị hệ thống | system.admin@saoviet.example (hoặc SEED_SUPER_ADMIN_EMAIL) | SUPER_ADMIN | ADMIN | - |
+| Mã       | Họ tên            | Email đăng nhập                                            | Vai               | Phòng | Trưởng phòng của |
+| -------- | ----------------- | ---------------------------------------------------------- | ----------------- | ----- | ---------------- |
+| NV-CEO   | Nguyễn Văn An     | an.nguyen@saoviet.example                                  | SPENDING_APPROVER | BOD   | -                |
+| NV-DEP   | Trần Thị Bích     | bich.tran@saoviet.example                                  | MANAGER           | BOD   | BOD              |
+| NV-ENGH  | Lê Minh Cường     | cuong.le@saoviet.example                                   | MANAGER           | ENG   | ENG              |
+| NV-DEV1  | Phạm Thu Dung     | dung.pham@saoviet.example                                  | EMPLOYEE          | ENG   | -                |
+| NV-DEV2  | Hoàng Văn Em      | em.hoang@saoviet.example                                   | EMPLOYEE          | ENG   | -                |
+| NV-DEV3  | Vũ Thị Giang      | giang.vu@saoviet.example                                   | EMPLOYEE          | ENG   | -                |
+| NV-DEV4  | Lương Hoàng Phi   | phi.luong@saoviet.example                                  | EMPLOYEE          | ENG   | -                |
+| NV-OFF1  | Hà Văn Nam        | nam.ha@saoviet.example                                     | EMPLOYEE          | ENG   | -                |
+| NV-CTR1  | Vũ Quốc Phong     | phong.vu@saoviet.example                                   | EMPLOYEE          | ENG   | -                |
+| NV-INT1  | Đặng Quốc Huy     | không tài khoản                                            | -                 | ENG   | -                |
+| NV-DESH  | Bùi Ngọc Khánh    | khanh.bui@saoviet.example                                  | MANAGER           | DES   | DES              |
+| NV-DES1  | Đỗ Thị Lan        | lan.do@saoviet.example                                     | EMPLOYEE          | DES   | -                |
+| NV-DES2  | Ngô Văn Mạnh      | manh.ngo@saoviet.example                                   | EMPLOYEE          | DES   | -                |
+| NV-DES3  | Trương Thị Hoa    | hoa.truong@saoviet.example                                 | EMPLOYEE          | DES   | -                |
+| NV-DES4  | Nguyễn Anh Khôi   | không tài khoản                                            | -                 | DES   | -                |
+| NV-DES5  | Phan Thị Linh     | không tài khoản                                            | -                 | DES   | -                |
+| NV-DES6  | Lê Thanh Mai      | không tài khoản                                            | -                 | DES   | -                |
+| NV-DES7  | Trần Quang Nhật   | không tài khoản                                            | -                 | DES   | -                |
+| NV-DES8  | Võ Thị Hà         | không tài khoản                                            | -                 | DES   | -                |
+| NV-DES9  | Đinh Văn Oanh     | không tài khoản                                            | -                 | DES   | -                |
+| NV-DES10 | Mai Thị Phượng    | không tài khoản                                            | -                 | DES   | -                |
+| NV-DES11 | Hồ Văn Quý        | không tài khoản                                            | -                 | DES   | -                |
+| NV-DES12 | Cao Thị Sương     | không tài khoản                                            | -                 | DES   | -                |
+| NV-FINH  | Phan Thị Ngọc     | ngoc.phan@saoviet.example                                  | MANAGER           | FIN   | FIN              |
+| NV-FIN1  | Trịnh Văn Phúc    | phuc.trinh@saoviet.example                                 | FINANCE           | FIN   | -                |
+| NV-ITOH  | Trần Minh Thanh   | thanh.tran@saoviet.example                                 | MANAGER           | ITO   | ITO              |
+| NV-ITA1  | Lý Minh Quân      | quan.ly@saoviet.example                                    | IT_ADMIN          | ITO   | -                |
+| NV-ITA2  | Mai Thị Rạng      | rang.mai@saoviet.example                                   | IT_ADMIN          | ITO   | -                |
+| NV-MKTH  | Đinh Thị Uyên     | uyen.dinh@saoviet.example                                  | MANAGER           | MKT   | MKT              |
+| NV-MKT1  | Lâm Văn Vinh      | vinh.lam@saoviet.example                                   | EMPLOYEE          | MKT   | -                |
+| NV-MKT2  | Châu Thị Xuân     | xuan.chau@saoviet.example                                  | EMPLOYEE          | MKT   | -                |
+| NV-SALH  | Trương Văn Yên    | yen.truong@saoviet.example                                 | MANAGER           | SAL   | SAL              |
+| NV-SAL1  | Kiều Thị Ánh      | anh.kieu@saoviet.example                                   | EMPLOYEE          | SAL   | -                |
+| NV-SAL2  | Quách Văn Bảo     | bao.quach@saoviet.example                                  | EMPLOYEE          | SAL   | -                |
+| NV-LGL1  | Lý Thu Thủy       | thu.ly@saoviet.example                                     | EMPLOYEE          | LGL   | -                |
+| NV-OPSH  | Quan Thị Trang    | trang.quan@saoviet.example                                 | MANAGER           | OPS   | OPS              |
+| NV-OPS1  | Tạ Văn Sơn        | son.ta@saoviet.example                                     | EMPLOYEE          | OPS   | -                |
+| NV-NEW1  | Hồ Thị Tâm        | không tài khoản                                            | -                 | OPS   | -                |
+| NV-SA    | Quản trị hệ thống | system.admin@saoviet.example (hoặc SEED_SUPER_ADMIN_EMAIL) | SUPER_ADMIN       | ADMIN | -                |
 
 ## Mục dữ liệu chưa tạo được và vì sao
 
-| Mục | Lý do | Cách xử lý |
-| --- | ----- | ---------- |
-| Điều chuyển hiệu lực hôm nay (ghế "tạm dừng" của MF-5) | Nhân viên tạo hôm nay được xếp phòng từ hôm nay; API chặn điều chuyển cùng ngày (`DEPARTMENT_TRANSFER.EFFECTIVE_DATE_NOT_AFTER_CURRENT_PERIOD`) | Bỏ NV-MOV1 khỏi fixture; ghi trong README. Demo điều chuyển với ngày hiệu lực ngày mai |
-| Request nhóm chờ duyệt nhu cầu | Nhóm chỉ do trưởng phòng gửi nên không có bước nhu cầu | R14 (đã cấp) và R26 (chờ trình lô) |
-| Hóa đơn mua hàng, điểm điều chỉnh/cảnh báo đỏ/đóng thuê bao, quyền theo vai, thiết bị đăng ký cho khóa K4, `KPI-4` | Code hiện hành chưa có API tương ứng (`openapi.json` 381 operation không có); K4 gán khóa không nhận thiết bị | Bỏ các dòng DM1/DS20 phụ thuộc; không lách bằng SQL |
-| Khuyến nghị G4 mức theo dõi (NV-DES4, 40 ngày) | Luật không sinh khuyến nghị dưới ngưỡng xem xét | Giữ làm ca "chỉ ghi nhận" |
-| Quyết định của trưởng phòng ngay trong lượt seed đầu | Khuyến nghị vào hàng chờ trưởng phòng chỉ khi job theo dõi chạy (6 phút sau khi API khởi động), không có route chạy tay | Bước `ghost.decisions` tự chờ tới 9 phút |
+| Mục                                                                                                                | Lý do                                                                                                                                           | Cách xử lý                                                                             |
+| ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Điều chuyển hiệu lực hôm nay (ghế "tạm dừng" của MF-5)                                                             | Nhân viên tạo hôm nay được xếp phòng từ hôm nay; API chặn điều chuyển cùng ngày (`DEPARTMENT_TRANSFER.EFFECTIVE_DATE_NOT_AFTER_CURRENT_PERIOD`) | Bỏ NV-MOV1 khỏi fixture; ghi trong README. Demo điều chuyển với ngày hiệu lực ngày mai |
+| Request nhóm chờ duyệt nhu cầu                                                                                     | Nhóm chỉ do trưởng phòng gửi nên không có bước nhu cầu                                                                                          | R14 (đã cấp) và R26 (chờ trình lô)                                                     |
+| Hóa đơn mua hàng, điểm điều chỉnh/cảnh báo đỏ/đóng thuê bao, quyền theo vai, thiết bị đăng ký cho khóa K4, `KPI-4` | Code hiện hành chưa có API tương ứng (`openapi.json` 381 operation không có); K4 gán khóa không nhận thiết bị                                   | Bỏ các dòng DM1/DS20 phụ thuộc; không lách bằng SQL                                    |
+| Khuyến nghị G4 mức theo dõi (NV-DES4, 40 ngày)                                                                     | Luật không sinh khuyến nghị dưới ngưỡng xem xét                                                                                                 | Giữ làm ca "chỉ ghi nhận"                                                              |
+| Quyết định của trưởng phòng ngay trong lượt seed đầu                                                               | Khuyến nghị vào hàng chờ trưởng phòng chỉ khi job theo dõi chạy (6 phút sau khi API khởi động), không có route chạy tay                         | Bước `ghost.decisions` tự chờ tới 9 phút                                               |
 
 ## TẠM CHỌN
 

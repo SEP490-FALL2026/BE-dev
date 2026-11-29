@@ -62,10 +62,10 @@ Tổng: **Critical 0 · Required 4 · Optional 3 · Nit 3.**
 
 - **File:** `src/modules/requests/assessment/assessment-completion.service.ts:52`, `src/modules/requests/assessment/assessment.policy.ts:35-44`
   (`missingPlanFields` nhận mọi `provisioningType`, kể cả `K5`) và `:149` (`internalRegistrationBasis` chặn `PLAN_ONLY`).
-- **Kịch bản:** đề xuất gói mới của một ứng dụng nội bộ (vd. *Cổng báo cáo nội bộ* thêm gói *Admin*). IT kết luận `provisioningType: K5` ⟹ hoàn tất ghi
+- **Kịch bản:** đề xuất gói mới của một ứng dụng nội bộ (vd. _Cổng báo cáo nội bộ_ thêm gói _Admin_). IT kết luận `provisioningType: K5` ⟹ hoàn tất ghi
   `classification = PAID_LICENSED`, buộc có `quote`, Request sang `AWAITING_SPEND_SUBMISSION` ⟹ kiểm ngân sách + Người duyệt chi cho phần mềm
   nội bộ không phí; đường đăng ký nội bộ bị D-38(4) chặn, nên không có lối đúng.
-- **Căn cứ:** `QĐ-111d` (*nội bộ* suy từ kiểu cấp `K5`), `QĐ-103p`/`QĐ-50a` (phần mềm nội bộ không phí không qua Người duyệt chi, không cam kết).
+- **Căn cứ:** `QĐ-111d` (_nội bộ_ suy từ kiểu cấp `K5`), `QĐ-103p`/`QĐ-50a` (phần mềm nội bộ không phí không qua Người duyệt chi, không cam kết).
   D-38(3) "đề xuất rút gọn luôn là gói trả phí" trái hai QĐ này cho ca `K5`.
 - **Cách sửa (tối thiểu):** `judgeCompletion(…, 'PLAN_ONLY')`: `provisioningType === 'K5'` ⟹ verdict mới `{ kind: 'FREE_PLAN' }` ⟹
   `AssessmentCompletionService` ném lỗi mới ánh xạ 409 `ASSESSMENT.SHORT_PROPOSAL_FREE_PLAN` ("gói không phí: IT thêm gói vào danh mục rồi từ chối
@@ -97,7 +97,7 @@ Tổng: **Critical 0 · Required 4 · Optional 3 · Nit 3.**
 ### B2A-O1 — Khuyến nghị B của IN-1-O3 (kiểm phạm vi mọi lần `catalog-link`) trái `US-01-11`; giữ A
 
 - **File:** `catalog-link.service.ts:74-78`; test `proposal-case-b.integration-spec.ts:449`.
-- `US-01-11` (Phạm vi quyền, AC-2, AC-11): thao tác ghi kỹ thuật **không** chặn theo phòng, IT Admin khác xử lý thay có Audit Trail; chỉ *đọc* usage chặn
+- `US-01-11` (Phạm vi quyền, AC-2, AC-11): thao tác ghi kỹ thuật **không** chặn theo phòng, IT Admin khác xử lý thay có Audit Trail; chỉ _đọc_ usage chặn
   cứng. Gắn danh mục là thao tác ghi kỹ thuật ⟹ hành vi hiện tại (không tick: mọi IT Admin) đúng; tick thì ghi **danh sách phòng**, việc riêng của IT
   Admin phụ trách phòng (`QĐ-110s`, `QĐ-111c`) ⟹ 403 `DEPARTMENT.OUT_OF_SCOPE` đúng. Đề nghị Owner đóng IN-1-O3 bằng A, giữ test `:449`.
 
@@ -151,11 +151,11 @@ Tổng: **Critical 0 · Required 4 · Optional 3 · Nit 3.**
 
 ## Mutation đề xuất
 
-| File | Chuỗi cũ | Chuỗi mới | Lệnh test (kỳ vọng) |
-| ---- | -------- | --------- | ------------------- |
-| `src/modules/requests/assessment/assessment-completion.service.ts` | `scope === 'PLAN_ONLY' ? { ...assessment, classification: 'PAID_LICENSED' } : assessment` | `assessment` | `pnpm test:integration -- test/integration/requests/proposal-case-b.integration-spec.ts` (đỏ: CHECK classification) |
-| `src/modules/requests/step-routing/reassignment.policy.ts` | `if ('notRequired' in target) return endNotRequired(target);` | *(xóa dòng)* | `pnpm test:integration -- test/integration/requests/department-head-loss.integration-spec.ts` (đỏ ca "also puts right…") |
-| `src/modules/requests/assessment/proposal-declaration.service.ts` | `if (entry.planNamed) throw new ProposalSoftwareInCatalogError(entry, 'PLAN');` | *(xóa dòng)* | `pnpm jest src/modules/requests/assessment/proposal-declaration.service.spec.ts` + integration `:252` (đỏ) |
-| `src/modules/requests/assessment-queue/assessment-queue-reach.service.ts` | `scope.filter((departmentId) => departmentId === asked)` | `[asked]` | `pnpm test:integration -- test/integration/requests/assessment-decisions.integration-spec.ts` (đỏ: phòng ngoài phạm vi phải rỗng) |
-| `src/modules/catalog/catalog-entry/application-facts.service.ts` | `if (!(error instanceof ApplicationDomainInvalidError)) throw error;` | `throw error;` | `pnpm test:integration -- test/integration/requests/proposal-case-b.integration-spec.ts` (dự kiến **sống** ⟹ thiếu test, B2A-O3) |
-| `src/modules/licensing/department-tools/department-software.policy.ts` | `decider.employeeId === proposal.proposedByEmployeeId ? 'OWN_PROPOSAL' : null` | `null` | `pnpm jest src/modules/licensing/department-tools` (đỏ 3 ca, như D-54 ghi) |
+| File                                                                      | Chuỗi cũ                                                                                  | Chuỗi mới      | Lệnh test (kỳ vọng)                                                                                                               |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `src/modules/requests/assessment/assessment-completion.service.ts`        | `scope === 'PLAN_ONLY' ? { ...assessment, classification: 'PAID_LICENSED' } : assessment` | `assessment`   | `pnpm test:integration -- test/integration/requests/proposal-case-b.integration-spec.ts` (đỏ: CHECK classification)               |
+| `src/modules/requests/step-routing/reassignment.policy.ts`                | `if ('notRequired' in target) return endNotRequired(target);`                             | _(xóa dòng)_   | `pnpm test:integration -- test/integration/requests/department-head-loss.integration-spec.ts` (đỏ ca "also puts right…")          |
+| `src/modules/requests/assessment/proposal-declaration.service.ts`         | `if (entry.planNamed) throw new ProposalSoftwareInCatalogError(entry, 'PLAN');`           | _(xóa dòng)_   | `pnpm jest src/modules/requests/assessment/proposal-declaration.service.spec.ts` + integration `:252` (đỏ)                        |
+| `src/modules/requests/assessment-queue/assessment-queue-reach.service.ts` | `scope.filter((departmentId) => departmentId === asked)`                                  | `[asked]`      | `pnpm test:integration -- test/integration/requests/assessment-decisions.integration-spec.ts` (đỏ: phòng ngoài phạm vi phải rỗng) |
+| `src/modules/catalog/catalog-entry/application-facts.service.ts`          | `if (!(error instanceof ApplicationDomainInvalidError)) throw error;`                     | `throw error;` | `pnpm test:integration -- test/integration/requests/proposal-case-b.integration-spec.ts` (dự kiến **sống** ⟹ thiếu test, B2A-O3)  |
+| `src/modules/licensing/department-tools/department-software.policy.ts`    | `decider.employeeId === proposal.proposedByEmployeeId ? 'OWN_PROPOSAL' : null`            | `null`         | `pnpm jest src/modules/licensing/department-tools` (đỏ 3 ca, như D-54 ghi)                                                        |
