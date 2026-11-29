@@ -122,6 +122,14 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
     return Number(rows[0].count);
   };
 
+  const nextMonday = async (): Promise<string> =>
+    (
+      await h.ctx.sql.query<{ monday: string }>(
+        `SELECT (date_trunc('week', now() AT TIME ZONE o.time_zone) + interval '7 days')::date::text AS monday
+           FROM organizations o`,
+      )
+    ).rows[0].monday;
+
   it('§7.2 A: submits 3 paid items with positions 1..3, monthly_price_minor saved, and audit REQUEST_TICKET.SUBMITTED', async () => {
     const emp = await h.staff(world.pDes, 'W4-SUB-A');
     const res = await postTicket(emp.account, [
@@ -228,7 +236,7 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
     ]).expect(422);
 
     expect(h.codeOf(res)).toBe('VALIDATION_ERROR');
-    expect(JSON.stringify(h.detailsOf(res))).toContain('items.1.businessReason');
+    expect(h.detailsOf(res)).toEqual({ issues: [{ code: 'too_small', path: 'items.1.businessReason' }] });
     expect(await countRequestsFor(emp.employeeId)).toBe(0);
   });
 
@@ -311,7 +319,7 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
       // Case G: sent 8 + holds Figma -> #3 HAS_ACCESS; dropping Figma reaches 10; next 1-item ticket hits OPEN_LIMIT_REACHED.
       const empG = await h.staff(world.pDes, 'W4-SUB-G');
       const { rows: figmaSubs } = await h.ctx.sql.query<{ id: string }>(
-        `SELECT id FROM subscriptions WHERE plan_id = $1 LIMIT 1`,
+        `SELECT id FROM subscriptions WHERE plan_id = $1 ORDER BY created_at ASC, id ASC LIMIT 1`,
         [world.plans.figmaFull],
       );
       await h.written({ subscriptionId: figmaSubs[0].id }, [
@@ -340,8 +348,9 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
       const resGOver = await postTicket(empG.account, [
         { planId: world.plans.slack, businessReason: '11th', termMonths: 2 },
       ]).expect(422);
-      expect(h.detailsOf(resGOver)).toMatchObject({
-        items: [{ position: 1, planId: world.plans.slack, reason: 'OPEN_LIMIT_REACHED' }],
+      const expectedReset = await nextMonday();
+      expect(h.detailsOf(resGOver)).toEqual({
+        items: [{ position: 1, planId: world.plans.slack, reason: 'OPEN_LIMIT_REACHED', resetsOn: expectedReset }],
       });
 
       // Case H: sent 9 + 2 items -> #2 OPEN_LIMIT_REACHED with resetsOn.
@@ -354,16 +363,9 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
         { planId: world.plans.miro, businessReason: 'Miro 10th', termMonths: 2 },
         { planId: world.plans.notion, businessReason: 'Notion 11th', termMonths: 2 },
       ]).expect(422);
-      const itemsH = (
-        h.detailsOf(resH) as { items: Array<{ position: number; planId: string; reason: string; resetsOn?: string }> }
-      ).items;
-      expect(itemsH).toHaveLength(1);
-      expect(itemsH[0]).toMatchObject({
-        position: 2,
-        planId: world.plans.notion,
-        reason: 'OPEN_LIMIT_REACHED',
+      expect(h.detailsOf(resH)).toEqual({
+        items: [{ position: 2, planId: world.plans.notion, reason: 'OPEN_LIMIT_REACHED', resetsOn: expectedReset }],
       });
-      expect(itemsH[0].resetsOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
       // Case I: existing open Miro request -> #1 HAS_OPEN_REQUEST with openRequestId.
       const empI = await h.staff(world.pDes, 'W4-SUB-I');
@@ -467,11 +469,20 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
         const statuses = [resA.status, resB.status].sort((a, b) => a - b);
         expect(statuses).toEqual([201, 422]);
 
-        const loser = resA.status === 422 ? resA : resB;
+        const [winner, loser, expectedPosition, winnerMiroItemIndex] =
+          resA.status === 422 ? [resB, resA, 2, 0] : [resA, resB, 1, 1];
+        const winnerMiroId = h.dataOf<{ ticket: TicketWire }>(winner).ticket.items[winnerMiroItemIndex].requestId;
         expect(h.codeOf(loser)).toBe('REQUEST_TICKET.ITEMS_REFUSED');
-        const reasons = (h.detailsOf(loser) as { items: Array<{ reason: string }> }).items.map((item) => item.reason);
-        expect(reasons).toContain('HAS_OPEN_REQUEST');
-        expect(await countRequestsFor(emp.employeeId)).toBeLessThanOrEqual(3);
+        expect(h.detailsOf(loser)).toEqual({
+          items: [
+            {
+              position: expectedPosition,
+              planId: world.plans.miro,
+              reason: 'HAS_OPEN_REQUEST',
+              openRequestId: winnerMiroId,
+            },
+          ],
+        });
         expect(await countRequestsFor(emp.employeeId)).toBe(2);
       }
 

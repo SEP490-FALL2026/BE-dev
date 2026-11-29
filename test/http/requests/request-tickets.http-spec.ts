@@ -116,7 +116,9 @@ describe('requestTicketSubmit HTTP contract', () => {
       })
       .expect(422);
     expect(bodyOf(blankReasonRes).error.code).toBe('VALIDATION_ERROR');
-    expect(JSON.stringify(blankReasonRes.body)).toContain('items.1.businessReason');
+    expect((blankReasonRes.body as { error: { details: unknown } }).error.details).toEqual({
+      issues: [{ code: 'too_small', path: 'items.1.businessReason' }],
+    });
 
     const extraFieldRes = await request(app.getHttpServer())
       .post('/api/v1/request-tickets')
