@@ -15,16 +15,16 @@ SPEC/PLAN/QUESTIONS bản 2.0; làm một mình, tuần tự, một nhánh. SPEC
 
 ## Gói
 
-| Gói                           | Trạng thái             | SHA      | Ca SPEC             | Lệnh kiểm / số thật                                                                                 | CI                                |
-| ----------------------------- | ---------------------- | -------- | ------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------- |
-| C0                            | xong BE; D-1 chờ duyệt | be9cc527 | §5.6, S7            | 15 JSON; clone mới autocrlf=true 30/30 SHA-256; typecheck/arch/rules/OpenAPI exit 0; 349 gates pass | chưa chạy; pydantic ngoài phạm vi |
-| T1                            | đang kiểm nhanh        | —        | §5.1–5.5, §8.1      | client RED 13 fail/33 pass; GREEN 80 pass/0 fail trong 5 file; lint/typecheck đang chạy             | chưa chạy                         |
-| T2                            | chưa làm               | —        | §6.6, S5            | —                                                                                                   | chưa chạy                         |
-| T4                            | chưa làm               | —        | §6.4.2, §6.7, §6.12 | —                                                                                                   | chưa chạy                         |
-| T3                            | chưa làm               | —        | §10 T10             | —                                                                                                   | chưa chạy                         |
-| B1 → B2 → B3 → B4 → B12 → B5  | chưa làm               | —        | §6.2                | —                                                                                                   | CI lần 1 chưa chạy                |
-| B6 → B7 → B9 → B11 → B8 → B13 | chưa làm               | —        | §6.3–6.10           | —                                                                                                   | CI lần 2 chưa chạy                |
-| T6 → B10                      | chưa làm               | —        | §6.11               | —                                                                                                   | CI lần 3 chưa chạy                |
+| Gói                           | Trạng thái             | SHA       | Ca SPEC             | Lệnh kiểm / số thật                                                                                                 | CI                                |
+| ----------------------------- | ---------------------- | --------- | ------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| C0                            | xong BE; D-1 chờ duyệt | be9cc527  | §5.6, S7            | 15 JSON; clone mới autocrlf=true 30/30 SHA-256; typecheck/arch/rules/OpenAPI exit 0; 349 gates pass                 | chưa chạy; pydantic ngoài phạm vi |
+| T1                            | xong-unit, chờ CI      | 29fc188e  | §5.1–5.5, §8.1      | 80 pass/0 fail; 349 gates; typecheck/lint/arch/rules/export/capabilities exit 0; 2 đột biến bị diệt và restore xanh | chưa chạy                         |
+| T2                            | xong-unit, chờ CI      | commit T2 | §6.6, S5            | 4 test mới + fallback: 9 pass/0 fail; 349 gates; typecheck/lint/arch/rules/export exit 0; 2 integration chỉ viết    | chưa chạy                         |
+| T4                            | chưa làm               | —         | §6.4.2, §6.7, §6.12 | —                                                                                                                   | chưa chạy                         |
+| T3                            | chưa làm               | —         | §10 T10             | —                                                                                                                   | chưa chạy                         |
+| B1 → B2 → B3 → B4 → B12 → B5  | chưa làm               | —         | §6.2                | —                                                                                                                   | CI lần 1 chưa chạy                |
+| B6 → B7 → B9 → B11 → B8 → B13 | chưa làm               | —         | §6.3–6.10           | —                                                                                                                   | CI lần 2 chưa chạy                |
+| T6 → B10                      | chưa làm               | —         | §6.11               | —                                                                                                                   | CI lần 3 chưa chạy                |
 
 ## Pre-flight giao diện
 
