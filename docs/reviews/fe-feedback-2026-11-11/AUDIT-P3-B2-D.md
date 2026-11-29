@@ -11,17 +11,17 @@
 
 ## Tóm tắt
 
-| Mức      | Số | Mã                                       |
-| -------- | -- | ---------------------------------------- |
-| Critical | 0  | —                                        |
-| Required | 1  | B2D-01                                   |
-| Optional | 3  | B2D-02, B2D-03, B2D-04                   |
-| Nit      | 5  | B2D-05, B2D-06, B2D-07, B2D-08, B2D-09   |
+| Mức      | Số  | Mã                                     |
+| -------- | --- | -------------------------------------- |
+| Critical | 0   | —                                      |
+| Required | 1   | B2D-01                                 |
+| Optional | 3   | B2D-02, B2D-03, B2D-04                 |
+| Nit      | 5   | B2D-05, B2D-06, B2D-07, B2D-08, B2D-09 |
 
 **Đánh giá D-62 / Chờ Owner:**
 
-- **CO-1-Q1 (POST bắt buộc `vendorId` + `effectiveFrom`)** — **đúng tài liệu, giữ A.** `QĐ-101k` chỉ cho *hiệu lực đến* "có thể trống"
-  và nhà cung cấp "bắt buộc với hợp đồng mới"; trạng thái *chưa đủ thông tin* được tài liệu gắn riêng cho "hợp đồng cũ" (US-04-13 Dữ liệu
+- **CO-1-Q1 (POST bắt buộc `vendorId` + `effectiveFrom`)** — **đúng tài liệu, giữ A.** `QĐ-101k` chỉ cho _hiệu lực đến_ "có thể trống"
+  và nhà cung cấp "bắt buộc với hợp đồng mới"; trạng thái _chưa đủ thông tin_ được tài liệu gắn riêng cho "hợp đồng cũ" (US-04-13 Dữ liệu
   nghiệp vụ, AC-5). Cho trống ngày bắt đầu (B) sẽ tạo hợp đồng mới `INCOMPLETE`, trái nghĩa đó. Không nhận `kind`: đúng `QĐ-111t`.
 - **CO-1-Q2 (PATCH sửa được `name`)** — **đúng tài liệu, giữ A.** `QĐ-101k`: IT Admin "sửa (bất kỳ lúc nào, bắt buộc lý do, Audit
   Trail trước/sau)", ràng buộc duy nhất là không đổi nhà cung cấp khi đã có thuê bao liên kết; tên là trường của hợp đồng (US-04-13).
@@ -40,13 +40,13 @@
 - **Căn cứ:** US-04-13 AC-15: "**When** IT Admin **hoặc Finance** mở chi tiết `HD-2026-07`, **Then** thấy nguồn usage của ứng dụng Jira
   Cloud (tên nguồn, trạng thái) đọc qua thuê bao liên kết"; Persona "Finance (chỉ xem)… danh sách, chi tiết, thuê bao của hợp đồng";
   `QĐ-111t` "chi tiết hợp đồng hiện nguồn usage của ứng dụng". Lỗ này có từ SPEC (dòng `GET /contracts/{id}`), Sonnet làm đúng SPEC nhưng
-  SPEC trái AC-15 cho Finance. Thêm: wire của nguồn usage (`vendor-source.controller.ts:56-73`) không có trường *trạng thái* AC-15 nêu.
+  SPEC trái AC-15 cho Finance. Thêm: wire của nguồn usage (`vendor-source.controller.ts:56-73`) không có trường _trạng thái_ AC-15 nêu.
 - **Cách sửa (Owner chọn):**
   - **A (gọn nhất):** chuyển `@RequireRoles` của `UsageSourceController` từ class xuống method: `GET` list và `GET :id` nhận
     `IT_ADMIN`, `FINANCE`; `POST`/`PATCH` giữ `IT_ADMIN`. Wire hiện không có bí mật (chỉ cấu hình mẫu báo cáo), nhưng Finance sẽ thấy
     **mọi** nguồn, không chỉ của hợp đồng; mô tả OpenAPI dòng 77-78 ("Only the IT Admin") phải sửa.
   - **B (hẹp, đúng chữ "đọc qua thuê bao liên kết"):** route mới ở module `usage` (T6 được đọc catalog qua facade) `GET
-    /contracts/{id}/usage-sources` cho `IT_ADMIN`, `FINANCE`, lấy `applicationIds` của hợp đồng qua `CatalogApi`, trả dòng tóm tắt
+/contracts/{id}/usage-sources` cho `IT_ADMIN`, `FINANCE`, lấy `applicationIds` của hợp đồng qua `CatalogApi`, trả dòng tóm tắt
     `{ id, name, application { id, name }, status }` (≤ 100, `truncated`). Không cần đổi quyền route cũ.
   - Đề xuất **B** nếu Owner muốn Finance chỉ thấy phần của hợp đồng; **A** nếu Finance được xem nguồn usage nói chung. Cả hai cần
     quyết định "trạng thái" của nguồn là gì (lần nhập gần nhất / kết nối) — hiện không có trường đó.
@@ -64,9 +64,9 @@
 - **Căn cứ:** không trái tài liệu — AC-2 mô tả IT "liên kết thuê bao kỳ 2027" vào hợp đồng mới (tay). Nhưng Business value US-04-13 và
   BRD dòng 405 ("một hợp đồng khung nhiều năm chứa được nhiều kỳ gia hạn", "kéo nhiều năm") gợi ý kỳ kế tiếp nên giữ hợp đồng khi hợp
   đồng còn hiệu lực vào ngày bắt đầu kỳ mới.
-- **A:** giữ liên kết tay (như hiện tại); thêm cờ *kỳ chưa có hợp đồng* ở danh sách thuê bao (CO-1-O4). **B:** `recordNext` gọi
+- **A:** giữ liên kết tay (như hiện tại); thêm cờ _kỳ chưa có hợp đồng_ ở danh sách thuê bao (CO-1-O4). **B:** `recordNext` gọi
   `ContractSubscriptionService` (qua một hàm `carryTo(tx, previousId, nextId)`) mang liên kết khi `contractStatusOf(contract, startDate)
-  === 'ACTIVE'`, có audit `CONTRACT.SUBSCRIPTION_LINKED` actor là người ghi gia hạn. Đề xuất hỏi Owner; B tốn ít (một hàm, một test).
+=== 'ACTIVE'`, có audit `CONTRACT.SUBSCRIPTION_LINKED` actor là người ghi gia hạn. Đề xuất hỏi Owner; B tốn ít (một hàm, một test).
 - **Test (nếu B):** integration gia hạn kỳ trong hiệu lực hợp đồng ⟹ kỳ mới có trong `subscriptions[]`; ngày bắt đầu sau `effectiveTo`
   ⟹ không mang.
 
@@ -83,12 +83,12 @@
 ### B2D-04 · Optional — Bỏ liên kết không cần lý do, và mở đường đổi nhà cung cấp
 
 - **Ở đâu:** `src/modules/catalog/contract/contract-subscription.service.ts:81-108` (`unlink` không nhận `reason`, audit `before:
-  { subscriptionId }`), `contract.dto.ts:88` (param, không body).
+{ subscriptionId }`), `contract.dto.ts:88` (param, không body).
 - **Kịch bản:** IT gỡ hết thuê bao (không lý do) rồi `PATCH vendorId` (có lý do) — khóa nhà cung cấp AC-8 bị đi vòng; Audit Trail không
   có vì sao thuê bao rời hợp đồng. Test `contracts.integration-spec.ts:284-297` ghim đúng đường vòng này là hợp lệ.
 - **Căn cứ:** route gỡ chỉ có ở SPEC, không có ở US/QĐ; AC-8 "sửa không có lý do ⟹ từ chối" áp cho sửa hợp đồng. Gỡ liên kết là thay đổi
   dữ liệu hợp đồng nên đòi lý do là nhất quán. **Sửa:** body `{ reason }` bắt buộc cho `DELETE` (hoặc đổi thành `POST
-  /contracts/{id}/subscriptions/{sid}/unlink` nếu quy ước không cho body ở DELETE), `cleanChangeReason`, audit `after: { reason }`.
+/contracts/{id}/subscriptions/{sid}/unlink` nếu quy ước không cho body ở DELETE), `cleanChangeReason`, audit `after: { reason }`.
 - **Test:** gỡ không lý do ⟹ 422 `CONTRACT.REASON_REQUIRED`; có lý do ⟹ audit có `reason`.
 
 ### B2D-05 · Nit — Số hợp đồng chỉ gồm dấu kết hợp ⟹ 500
@@ -105,7 +105,7 @@
   ("this is the last word when two requests meet").
 - **Kịch bản:** `UPDATE contract_subscriptions SET contract_id = <hợp đồng khác nhà cung cấp>` không bị kiểm. Về đua: FK
   `contract_subscriptions → contracts` chỉ lấy `FOR KEY SHARE`, không xung đột với `UPDATE contracts SET vendor_id` (khóa `FOR NO KEY
-  UPDATE`), nên nếu không có `ContractRepo.lock` của tầng app thì guard và trigger đọc ảnh chụp cũ của nhau và cả hai cùng qua. Hôm nay
+UPDATE`), nên nếu không có `ContractRepo.lock` của tầng app thì guard và trigger đọc ảnh chụp cũ của nhau và cả hai cùng qua. Hôm nay
   an toàn vì cả `link`, `unlink`, `update` đều khóa dòng hợp đồng (`contract.repo.ts:181-186`).
 - **Sửa:** migration sau đổi trigger thành `BEFORE INSERT OR UPDATE`, sửa chú thích dòng 11-12 thành "cùng với khóa dòng hợp đồng của
   app". Không gấp.

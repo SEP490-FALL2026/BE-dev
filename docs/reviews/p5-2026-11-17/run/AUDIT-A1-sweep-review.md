@@ -4,6 +4,7 @@ Nhánh `feat/p5-a1-sbf20`, phạm vi `94a8ee84..41c34c05`, worktree `Code/be-p5-
 `gh run view`; không sửa code, không checkout/stash/reset, không chạy pnpm/jest/docker.
 
 **Skill đã đọc/dùng**
+
 - `agent-skills:code-review-and-quality` (process + review): khung 5 trục, phân mức Critical/Required/Optional/Nit, mỗi phát hiện kèm cách sửa.
 - `superpowers:verification-before-completion` (verification): mọi kết luận dưới đây dựa trên dòng code đã đọc ở `41c34c05`; trạng thái CI
   lấy từ `gh run view 44004119740` (xanh 8/8 job, Deploy bị skip). Không tự chạy test.
@@ -15,12 +16,12 @@ Nhánh `feat/p5-a1-sbf20`, phạm vi `94a8ee84..41c34c05`, worktree `Code/be-p5-
 
 ## Tóm tắt
 
-| Mức | Số | Mã |
-| --- | --- | --- |
-| Critical | 0 | — |
-| Required | 2 | R-1, R-2 |
-| Optional | 8 | O-1 … O-8 |
-| Nit | 3 | N-1 … N-3 |
+| Mức      | Số  | Mã        |
+| -------- | --- | --------- |
+| Critical | 0   | —         |
+| Required | 2   | R-1, R-2  |
+| Optional | 8   | O-1 … O-8 |
+| Nit      | 3   | N-1 … N-3 |
 
 **Số đếm tham số:** trên nhánh A1 là **31** (29 − 1 + 3), khớp ở cả 3 chỗ (`parameter-definitions.policy.spec.ts:190` "thirty-one" + danh
 sách, `operating-parameters-http.integration-spec.ts:471` `toBe(31)`, `api-collection-registry-exceptions.ts:81` `maxItems: 31`). Trên
@@ -30,6 +31,7 @@ Cả 3 file, `parameter-definitions.policy.ts`, `notifications.types.ts`, `inbox
 < A1 `20261117110000…110200` ⟹ thứ tự đúng.
 
 **Đã khớp, không cần sửa:**
+
 - Điểm điều chỉnh: tháng = hạn − `SUBSCRIPTION_ADJUSTMENT_DAYS_MONTHLY`, năm = hạn chót báo hủy − `…_ANNUAL`, thiếu hạn chót ⟹ ngày gia hạn khi tự gia
   hạn (`subscription-obligation.policy.ts:140-170`).
 - Cảnh báo đỏ năm `deadline − SUBSCRIPTION_RED_ALERT_DAYS_ANNUAL` cho IT phụ trách + Finance, không Người duyệt chi
@@ -58,6 +60,7 @@ Cả 3 file, `parameter-definitions.policy.ts`, `notifications.types.ts`, `inbox
 ## Required
 
 ### R-1 — Gói tháng có `endDate` xa mà không có `renewalDate`: "ngày thanh toán kế tiếp" = `endDate`, điểm điều chỉnh chỉ mở 1 lần/năm
+
 - **Mức:** Required (nghiệp vụ; cần điều phối chốt vì spec §4.2 ghi "`adjustmentPointOf` — không viết lại").
 - **Chỗ:**
   - `src/modules/catalog/subscription/obligation/subscription-obligation.policy.ts:194-213` (`monthly`, `nextPayment`);
@@ -76,7 +79,7 @@ Cả 3 file, `parameter-definitions.policy.ts`, `notifications.types.ts`, `inbox
   - `QĐ-106i`(2) "gói tháng: ngày gia hạn = ngày thanh toán kế tiếp";
   - spec §4.2 "tháng = ngày thanh toán kế tiếp (cuộn theo tháng từ `renewalDate ?? endDate`)";
   - `SBF-20` bước 2 "gói tháng 7 ngày trước ngày thanh toán" và §5.1.
-- **Mâu thuẫn trong cùng hệ thống:** cờ *kỳ chưa có hóa đơn* (`requests/purchase-invoice/purchase-invoice-missing-periods.policy.ts:105-109`)
+- **Mâu thuẫn trong cùng hệ thống:** cờ _kỳ chưa có hóa đơn_ (`requests/purchase-invoice/purchase-invoice-missing-periods.policy.ts:105-109`)
   dựng lưới thanh toán từ cùng neo `renewalDate ?? endDate ?? startDate` nhưng cuộn **cả hai chiều** ⟹ ngày thanh toán = 30/11. Hai chỗ đọc
   "ngày thanh toán" của cùng một thuê bao ra hai ngày khác nhau.
 - **Cách sửa:**
@@ -90,6 +93,7 @@ Cả 3 file, `parameter-definitions.policy.ts`, `notifications.types.ts`, `inbox
     "Breaking FE"/nợ 4b.
 
 ### R-2 — Flow `mf5-rightsizing-edges` phụ thuộc lịch thật: đỏ từ 24/12 tới 31/12 (và đỏ hằng tháng nếu sửa R-1)
+
 - **Mức:** Required (test sẽ đỏ theo ngày).
 - **Chỗ:** `test/flows/mf5-rightsizing-edges.flow-spec.ts:22-23` (giả định "Jira … before its point today"), `:152-154`
   (`expect(seen.adjustmentPointOn > call().today()).toBe(true)`).
@@ -111,6 +115,7 @@ Cả 3 file, `parameter-definitions.policy.ts`, `notifications.types.ts`, `inbox
 ## Optional
 
 ### O-1 — Sweep dùng hai "hôm nay": `sweep(now)` và `businessToday(new Date())` trong catalog
+
 - **Chỗ:** `subscription-renewal-sweep.service.ts:62-63`; `catalog/subscription/period/subscription-period.service.ts:298` (`withSuccessors`).
 - **Kịch bản:**
   - `period.adjustment` (hạn gói tháng cuộn theo ngày) tính theo ngày thật, còn `candidateNotices` so với `today` của `now`.
@@ -121,6 +126,7 @@ Cả 3 file, `parameter-definitions.policy.ts`, `notifications.types.ts`, `inbox
   - Test: unit sweep với `now` = ngày thanh toán + 1 của một gói tháng ⟹ kỳ kế (không còn `KEPT`).
 
 ### O-2 — Một thuê bao lỗi làm dừng cả lượt quét, mỗi giờ
+
 - **Chỗ:** `subscription-renewal-sweep.service.ts:73-77`.
 - **Kịch bản:**
   - `countFor` (hook requests), `notifyInApp` (validate params) hay `insertDeadlineEvent` ném lỗi với thuê bao thứ k ⟹ thuê bao k+1…500 không
@@ -131,6 +137,7 @@ Cả 3 file, `parameter-definitions.policy.ts`, `notifications.types.ts`, `inbox
   - Test: unit sweep với `countFor` ném ở thuê bao 1 ⟹ thuê bao 2 vẫn được báo.
 
 ### O-3 — R2-12 chưa đạt: `countFor` (2 SQL + 2 hook) chạy mỗi giờ suốt cửa sổ, kể cả khi thông báo đã gửi
+
 - **Chỗ:** `subscription-renewal-sweep.service.ts:88-115`; `renewal-adjustment-alerts.policy.ts:35-40`.
 - **Kịch bản:**
   - Gói năm có cửa sổ từ `point` tới `end` (≥ 30 ngày) ⟹ `candidateNotices` luôn có `ADJUSTMENT_POINT` ⟹ tính số seat mỗi giờ.
@@ -141,6 +148,7 @@ Cả 3 file, `parameter-definitions.policy.ts`, `notifications.types.ts`, `inbox
   - Test: unit "kỳ đã báo điểm, chưa tới đỏ ⟹ `countFor` không gọi".
 
 ### O-4 — Không ràng buộc `SUBSCRIPTION_RED_ALERT_DAYS_ANNUAL` ≤ `SUBSCRIPTION_ADJUSTMENT_DAYS_ANNUAL`
+
 - **Chỗ:**
   - `parameter-definitions.policy.ts:315-336` (đỏ 1–90, cửa sổ 1–180, không kiểm chéo);
   - `renewal-adjustment-alerts.policy.ts:35-37` (đỏ chỉ xét sau `point`);
@@ -152,6 +160,7 @@ Cả 3 file, `parameter-definitions.policy.ts`, `notifications.types.ts`, `inbox
   - Test: unit + integration đặt đỏ > cửa sổ ⟹ 422.
 
 ### O-5 — `KEPT` cho gói tháng không tự gia hạn đúng ngày kết thúc (đã ghi ở `A1-DONE` §8.1)
+
 - **Chỗ:** `renewal-adjustment-alerts.policy.ts:38`.
 - **Kịch bản:**
   - Gói tháng `autoRenew = false`, `endDate = D`, dư seat ⟹ ngày D nhận "giữ nguyên N seat" dù kỳ thật sự kết thúc; ngày D+1 nhận
@@ -161,6 +170,7 @@ Cả 3 file, `parameter-definitions.policy.ts`, `notifications.types.ts`, `inbox
   - Test: policy `due(monthly, deadline, { autoRenew: false })` không chứa `KEPT`.
 
 ### O-6 — Ca `DECIDED` cũ chặn mọi cảnh báo/sự kiện của thuê bao vô thời hạn, và cờ trễ đã bị gỡ
+
 - **Chỗ:** `record/renewal-record.policy.ts:133-139` (`existingCaseOf` lấy **mọi** ca `DECIDED`), `subscription-renewal-sweep.service.ts:88-91`.
   `flagLateIfDue` + `repo.flagLate` đã bị xóa ở `fd6127c9`.
 - **Kịch bản:**
@@ -174,6 +184,7 @@ Cả 3 file, `parameter-definitions.policy.ts`, `notifications.types.ts`, `inbox
   - Test: integration ca `DECIDED` cũ + qua `end` ⟹ có nhắc.
 
 ### O-7 — Mất test integration của định tuyến IT phụ trách trong sweep (QĐ-111g, BB-9) và ca hạn chót suy ra
+
 - **Chỗ:**
   - test cũ `subscription-renewal-sweep.integration-spec.ts` @94a8ee84 dòng 268 (IT phụ trách thuê bao thay IT phụ trách phòng; rơi về phòng
     khi null/khóa) và dòng 78 (đếm từ hạn chót suy ra `INFERRED_UNCONFIRMED`);
@@ -184,6 +195,7 @@ Cả 3 file, `parameter-definitions.policy.ts`, `notifications.types.ts`, `inbox
   tới `it2`; khóa `it2` ⟹ tới `it1`. Thêm 1 ca `noticePeriodDays` (không khai hạn chót) ⟹ `baseDate = renewal − N`.
 
 ### O-8 — Giới hạn 500 theo `id` không cursor ⟹ thuê bao K2 thứ 501 trở đi không bao giờ được quét (R2-12, đã biết)
+
 - **Chỗ:** `catalog/subscription/period/subscription-period.repo.ts:13-21`.
 - **Cách sửa:**
   - Ưu tiên (rẻ): lọc ở SQL những dòng có ngày trong cửa sổ `[today − 60, today + 180]` (`renewal_date`/`end_date`/`notice_deadline`)
@@ -217,6 +229,7 @@ Cả 3 file, `parameter-definitions.policy.ts`, `notifications.types.ts`, `inbox
 ## Kết luận vùng này
 
 **Chưa merge được.** Không có Critical. Cần hai việc:
+
 - **R-1:** sửa `nextPayment` (hoặc điều phối chốt cách tạm: seed `renewalDate` + ghi Breaking FE);
 - **R-2:** flow không phụ thuộc lịch.
 

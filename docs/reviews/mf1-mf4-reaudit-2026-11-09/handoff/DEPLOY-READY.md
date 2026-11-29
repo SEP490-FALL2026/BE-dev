@@ -13,14 +13,14 @@
 
 ## Đã kiểm (máy local, sau khi gộp seed)
 
-| Kiểm | Kết quả |
-| --- | --- |
-| `typecheck`, `format:check`, `arch:check`, `rules:check` | xanh |
-| `test:gates` + unit fixture seed | 151/151 xanh |
-| `seed*.integration-spec` (seed, calendar, bootstrap, rerun) | 4 file xanh |
-| `pnpm check` (unit 5414, gates 331, lint…) | xanh ở `92f7caad` (trước khi gộp seed); chỉ `test:scripts` đỏ do CRLF trên Windows |
-| `test:http` | xanh ở lượt tích hợp |
-| Full integration / e2e | không chạy lại theo Owner — **để CI GitHub chạy** |
+| Kiểm                                                        | Kết quả                                                                            |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `typecheck`, `format:check`, `arch:check`, `rules:check`    | xanh                                                                               |
+| `test:gates` + unit fixture seed                            | 151/151 xanh                                                                       |
+| `seed*.integration-spec` (seed, calendar, bootstrap, rerun) | 4 file xanh                                                                        |
+| `pnpm check` (unit 5414, gates 331, lint…)                  | xanh ở `92f7caad` (trước khi gộp seed); chỉ `test:scripts` đỏ do CRLF trên Windows |
+| `test:http`                                                 | xanh ở lượt tích hợp                                                               |
+| Full integration / e2e                                      | không chạy lại theo Owner — **để CI GitHub chạy**                                  |
 
 ## Owner làm
 

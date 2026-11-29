@@ -4,6 +4,7 @@ Chat code Sonnet, effort high. Trả lời tiếng Việt; giữ tiếng Anh cho
 **Subagent code: model sonnet** — mỗi gói một subagent, chạy tuần tự.
 
 ## 0. Đọc trước
+
 1. Skill Preflight theo `D:\FPT\FALL2026\CLAUDE.md`: process + test/debug + verification-before-completion. Đọc `SKILL.md` của từng skill và liệt kê ở đầu báo cáo.
 2. `AGENTS.md` của BE và `docs/rules/operational-commands.md`. Đọc thêm `docs/guides/seed.md`, `test/README.md`.
 3. Thư mục `docs/reviews/seed-expansion-2026-11-17/`:
@@ -15,6 +16,7 @@ Chat code Sonnet, effort high. Trả lời tiếng Việt; giữ tiếng Anh cho
    **Spec thắng** khi lệch với review hay audit. Không sửa các file trong thư mục này; chỗ nào lệch thì ghi `D-n`.
 
 ## 1. Nơi làm
+
 - **Repo và nhánh:**
   - Repo `D:\FPT\FALL2026\Code\BE-dev-software-license-management`.
   - Tạo nhánh `feat/seed-v4-expand` từ `feat/p5` mới nhất (đã có các FIX smoke tới `0f086c61` hoặc mới hơn). Dùng worktree riêng `Code/be-seed` để không đụng thư mục chính.
@@ -30,6 +32,7 @@ Chat code Sonnet, effort high. Trả lời tiếng Việt; giữ tiếng Anh cho
 - **Font (T1b):** cần mạng để tải Noto Sans + `OFL.txt`. Không có mạng thì dừng và báo điều phối.
 
 ## 2. Cách chạy test (đẩy nhanh)
+
 - **Mỗi task:** typecheck, lint, test seed liên quan (unit/integration của `src/cli/seed`), `test:gates`, `arch:check`.
 - **Mỗi checkpoint CP:**
   - seed trên DB trống (`pnpm seed:local -- --confirm-reset slm_seed` hoặc DB vừa tạo);
@@ -40,12 +43,15 @@ Chat code Sonnet, effort high. Trả lời tiếng Việt; giữ tiếng Anh cho
 - Không bỏ T9b, T16b, T29/CP6 (script kiểm tổng tài chính).
 
 ## 3. Quyết định mở
+
 - Chỉ ghi `D-n` khi spec không trả lời: nêu phương án, khuyến nghị, căn cứ QĐ.
 - Chọn phương án an toàn, không trái QĐ, rồi làm tiếp.
 - Chỉ dừng khi bị chặn thật.
 
 ## 4. Báo cáo
+
 Ghi `docs/reviews/seed-expansion-2026-11-17/SEED-DONE.md`, gồm:
+
 - skill đã dùng;
 - bảng task → commit → lệnh → kết quả thật;
 - kết quả từng CP: số bước ĐÃ GHI/ĐÃ CÓ, exit code, `test:flows`, script kiểm tài chính;

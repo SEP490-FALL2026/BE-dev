@@ -4,6 +4,7 @@ Reviewer chỉ đọc, 17/11/2026. Repo `Code/be-p5-a2`, nhánh `feat/p5-a2-fixe
 Không sửa file repo, không checkout, không chạy pnpm/jest/docker. Mọi kết luận "CI đỏ" là suy ra từ đọc code test, chưa chạy.
 
 **Skill đã đọc/dùng (Skill Preflight theo `D:\FPT\FALL2026\CLAUDE.md`):**
+
 - `agent-skills:code-review-and-quality`: process + review, soi 5 trục, gắn mức Critical/Required/Optional/Nit.
 - `superpowers:verification-before-completion`: verification. Mọi file:dòng bên dưới đều đã đọc lại ở `7d8586d5`. Không có kết luận "test xanh" nào vì không được chạy test.
 
@@ -15,13 +16,13 @@ Không sửa file repo, không checkout, không chạy pnpm/jest/docker. Mọi k
 
 ## 0. Kết luận
 
-| Commit | Kết luận |
-| -- | -- |
-| `8eda00c2` FX-T1 | Logic đúng spec. 2 lớp lỗi đã chuyển sang `budgets/public/budgets.errors.ts`, sửa import ở 3 file, không re-export. Mapper trả đúng status/code/details như `budget.http-errors.ts:93-103`. Batch bỏ qua `COMMITMENT_NOT_HOLDABLE`. Lỗi ném trước mọi lần ghi (`commitment.service.ts:207-216`) và nằm trong `runner.run`, nên không có quyết định nào bị lưu dở. **Còn lỗi CI ở R-1.** |
-| `bb664564` FX-T2 | Đúng. Chỉ đổi sang 503 khi `toUnavailableApiException` khớp (`TransientDatabaseError`, SQLSTATE/Prisma code tạm thời, object storage). Body là hằng `SERVICE_UNAVAILABLE_ERROR` nên không lộ chi tiết DB. Có log warn kèm `requestId` + `describeForOperator`. Lỗi lập trình (`new Error`) vẫn là 500 và vẫn log error. |
-| `3ad9439f` FX-T7 | Đúng thứ tự kiểm REQUIRED → INVALID → NOT_WORK_EMAIL. Luôn lưu `workEmail.trim()`, không bao giờ lưu chuỗi FE gửi. **Còn lỗi CI ở R-1.** |
-| `ee3cee73` FX-T3a | Đúng người nhận và `cause`. Không trùng với `NEED_APPROVED`. Có 1 Optional (O-1). |
-| `a304b0ce` FX-T3b | Đúng Q-5A-1 = B. Mỗi lô một thông báo cho mỗi Người duyệt chi, ghi trong transaction của lô, khóa idempotent `(recipient, SPEND_BATCH_SUBMITTED:{batchId})`. `results` giữ nguyên shape. `via` phân biệt đúng hai đường. Nhánh `BUDGET_CHECKED` `RESERVE_CONFIRMATION` đã có. |
+| Commit            | Kết luận                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `8eda00c2` FX-T1  | Logic đúng spec. 2 lớp lỗi đã chuyển sang `budgets/public/budgets.errors.ts`, sửa import ở 3 file, không re-export. Mapper trả đúng status/code/details như `budget.http-errors.ts:93-103`. Batch bỏ qua `COMMITMENT_NOT_HOLDABLE`. Lỗi ném trước mọi lần ghi (`commitment.service.ts:207-216`) và nằm trong `runner.run`, nên không có quyết định nào bị lưu dở. **Còn lỗi CI ở R-1.** |
+| `bb664564` FX-T2  | Đúng. Chỉ đổi sang 503 khi `toUnavailableApiException` khớp (`TransientDatabaseError`, SQLSTATE/Prisma code tạm thời, object storage). Body là hằng `SERVICE_UNAVAILABLE_ERROR` nên không lộ chi tiết DB. Có log warn kèm `requestId` + `describeForOperator`. Lỗi lập trình (`new Error`) vẫn là 500 và vẫn log error.                                                                 |
+| `3ad9439f` FX-T7  | Đúng thứ tự kiểm REQUIRED → INVALID → NOT_WORK_EMAIL. Luôn lưu `workEmail.trim()`, không bao giờ lưu chuỗi FE gửi. **Còn lỗi CI ở R-1.**                                                                                                                                                                                                                                                |
+| `ee3cee73` FX-T3a | Đúng người nhận và `cause`. Không trùng với `NEED_APPROVED`. Có 1 Optional (O-1).                                                                                                                                                                                                                                                                                                       |
+| `a304b0ce` FX-T3b | Đúng Q-5A-1 = B. Mỗi lô một thông báo cho mỗi Người duyệt chi, ghi trong transaction của lô, khóa idempotent `(recipient, SPEND_BATCH_SUBMITTED:{batchId})`. `results` giữ nguyên shape. `via` phân biệt đúng hai đường. Nhánh `BUDGET_CHECKED` `RESERVE_CONFIRMATION` đã có.                                                                                                           |
 
 **Vùng này merge được chưa:** **Chưa**, vì R-1 làm `pnpm test:http` đỏ. Sửa R-1 thì merge được; R-1 chỉ cần thêm 3 dòng manifest, không phải sửa logic. Optional/Nit không chặn merge.
 
@@ -131,6 +132,7 @@ Không sửa file repo, không checkout, không chạy pnpm/jest/docker. Mọi k
 ## 2. Rà theo 5 trục (bằng chứng)
 
 **Trục 1 — Đúng spec/QĐ/BR-MF1**
+
 - B2 (`QĐ-99h` "chỉ nhận thông báo ngay khi cần quyết (lô duyệt chi…)", BRD dòng 1078):
   - `spend-batch.service.ts:100-137` gom `openedFor` từ `sendOn` (`routed.step?.assigneeEmployeeId` cho `WITHIN_BASE`, `step.assigneeEmployeeId` từ `confirmOnCheck`), rồi `SpendBatchRecorder` ghi trong cùng transaction.
   - Người duyệt chi không bao giờ là người xin/thụ hưởng: `step-routing/spend-routing.policy.ts:30-35` trả `WAITING`, `assignee` null ⟹ không đếm.
@@ -149,6 +151,7 @@ Không sửa file repo, không checkout, không chạy pnpm/jest/docker. Mọi k
   - `successor-enrolment.service.ts:46-58` vốn đã dùng `workEmail`.
 
 **Trục 2 — Đúng đắn**
+
 - Transaction:
   - thông báo lô ghi bằng `notifyInApp(tx, …)` trong `runner.run` của `submit`;
   - thông báo Request đi qua audit + projector có cursor (`request-status-projector.service.ts:94`, không backfill sự kiện cũ khi deploy luật mới).
@@ -160,12 +163,14 @@ Không sửa file repo, không checkout, không chạy pnpm/jest/docker. Mọi k
 - 503 không lộ chi tiết: body là hằng (`service-unavailable.ts:7-10`); chi tiết chỉ nằm trong log warn.
 
 **Trục 3 — Kiến trúc**
+
 - Import liên module đều qua `public/`: `budgets/public/budgets.errors`, `notifications/public/notifications.api`. Không re-export (đúng A2-5).
 - Không query bảng module khác.
 - Trần 25 file: `requests/spend/` = 25 (không tăng); `spend-submission/` = 16; spec unit lớn nhất `request-status-rules-budget-check.policy.spec.ts` = 302 dòng (< 400); integration lớn nhất 559 (< 800).
 - `requests → notifications` đã có `NotificationsModule` trong imports (`requests.module.ts:235`). Graph ở HEAD đúng (xem N-1 về commit trung gian).
 
 **Trục 4 — Phân quyền/SoD (FX-T7)**
+
 - Không còn đường đặt `loginEmail` tùy ý qua `appUserCreate`:
   - lưu luôn là `workEmail.trim()` (`account-invitation.service.ts:150`);
   - gửi khác ⟹ 422 `LOGIN_EMAIL_NOT_WORK_EMAIL` `{field:'loginEmail'}` trước mọi lần ghi.
@@ -174,25 +179,26 @@ Không sửa file repo, không checkout, không chạy pnpm/jest/docker. Mọi k
 - Bootstrap/demo/successor không đổi, đúng §1.D.
 
 **Trục 5 — Test**
+
 - Assertion không bị nới:
   - ca cũ "accepts a separate login email" được thay bằng 3 ca chặt hơn: lưu đúng `workEmail` thay vì chuỗi gửi; 422 + đếm `app_users` không đổi; unique qua SQL.
   - message `LOGIN_EMAIL_REQUIRED` đổi theo spec.
 - Test CI sẽ đỏ: **R-1** (`openapi-response-examples.http-spec.ts`). Đã rà các file test chạm `STEP_ASSIGNED`, `REQUEST_BUDGET_BLOCKED`, `app-users`, audit `RESERVE_CONFIRMED`/`RESUBMITTED`/`SPEND_BATCH.SUBMITTED`: không thấy ca nào khác vỡ do thay đổi trong vùng này. Chưa chạy để xác nhận.
 - Mutation đã lập luận:
 
-  | Mutation | Bị bắt bởi |
-  | -- | -- |
-  | Bỏ nhánh `BudgetCommitmentExistsError` trong `decideOne` | `spend-batch-decision.service.spec.ts` (`it.each`) |
-  | `toSpendApiException` trả 500 / sai `details` | `spend-commitment-errors.spec.ts` |
-  | Bỏ `?? unavailableOrSelf` hoặc bỏ log warn | `http-exception.filter.spec.ts` (3 ca FX-T2) |
+  | Mutation                                                       | Bị bắt bởi                                                                                         |
+  | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+  | Bỏ nhánh `BudgetCommitmentExistsError` trong `decideOne`       | `spend-batch-decision.service.spec.ts` (`it.each`)                                                 |
+  | `toSpendApiException` trả 500 / sai `details`                  | `spend-commitment-errors.spec.ts`                                                                  |
+  | Bỏ `?? unavailableOrSelf` hoặc bỏ log warn                     | `http-exception.filter.spec.ts` (3 ca FX-T2)                                                       |
   | Lưu `sent` thay `workEmail` / bỏ so sánh / đảo thứ tự REQUIRED | unit `account-invitation.service.spec.ts` + integration "stores the work email, not the sent text" |
-  | Bỏ `routingMode:'ONE_STEP'` khỏi payload `start` | integration "tells the IT Admin once that a head proposed…" |
-  | Bỏ `holders.push` | integration "tells the head the need step is theirs again…" |
-  | `via:'BATCH'` → `'CONFIRMATION'` trong `sendOn` | integration lô 3 mục (`codesFor(boss, uses)` phải `[]`) |
-  | Bỏ `openedFor` của `confirmOnCheck` | integration (`sentCount: 2`) |
-  | Bỏ audit `SPEND_NOT_CHECKABLE` | integration B3 |
-  | Bỏ điều kiện `holder === actor` của recorder | **không bắt** (N-4, chỉ là phòng hờ) |
-  | Controller đổi mapper | **không bắt** (O-2) |
+  | Bỏ `routingMode:'ONE_STEP'` khỏi payload `start`               | integration "tells the IT Admin once that a head proposed…"                                        |
+  | Bỏ `holders.push`                                              | integration "tells the head the need step is theirs again…"                                        |
+  | `via:'BATCH'` → `'CONFIRMATION'` trong `sendOn`                | integration lô 3 mục (`codesFor(boss, uses)` phải `[]`)                                            |
+  | Bỏ `openedFor` của `confirmOnCheck`                            | integration (`sentCount: 2`)                                                                       |
+  | Bỏ audit `SPEND_NOT_CHECKABLE`                                 | integration B3                                                                                     |
+  | Bỏ điều kiện `holder === actor` của recorder                   | **không bắt** (N-4, chỉ là phòng hờ)                                                               |
+  | Controller đổi mapper                                          | **không bắt** (O-2)                                                                                |
 
 ## 3. Việc cần làm trước merge
 

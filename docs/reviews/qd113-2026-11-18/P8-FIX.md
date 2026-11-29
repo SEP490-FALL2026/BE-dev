@@ -21,5 +21,6 @@ The column `subscriptions.owner_department_id`, its trigger `subscriptions_owner
 - D-6 Preflight. The subscription-owner gate (`SUBSCRIPTION_OWNER_*` blockers) is removed; the Cost Center and other gates are unchanged.
 
 ## Wire changes
+
 See the report of the task: removed `ownerDepartmentId` from the subscription create body (a strict body now refuses it), subscription list/detail, renewal
 case `subscription`, deadline event `subscription`; added `subscription.provisioningType` and `subscription.responsibleItAdmin` to the renewal and deadline-event objects.

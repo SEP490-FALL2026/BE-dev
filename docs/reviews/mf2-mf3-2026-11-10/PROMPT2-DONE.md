@@ -1,4 +1,5 @@
 PROMPT 2 XONG
+
 1. Commit cuối: `9580e179` (nhánh `feat/mf2-mf3`, chưa push); commit code cuối `fa1d3c2f`, HANDOFF cuối `670a48cb` (AL-G).
 2. Gói xong (mỗi gói: 1 subagent code + 1 review chỉ đọc + sửa Critical/Required): X0, X-H, X-SA, MF2-A…G, K1-CL, MF1-X (+MF1-X-R seed), MF3-A (+A-R), MF3-B (+B-R1..R3), MF3-C (+C-R1..R6), X-IT (+R3..R5, O1..O4, G2/G3), DS (+R1..R3), RD, AUDIT-LEFT (AL.1–AL.5, RD-R1, RD-R2; AL.6 không có registry audit ⟹ không làm, D-126). Bỏ Z theo lệnh. Bị chặn: không còn (hai mục "Bị chặn" của X-IT đã giải quyết ở X-IT-G2).
 3. Gate cuối (AL-G, chạy thật): typecheck, lint, arch:check, prisma:validate sạch; test:gates 16 suite/331 ca; rules:check 561 file/0 lỗi; openapi:export + arch:routes + arch:graph không đổi (379 operation).

@@ -10,14 +10,14 @@ Merge-base của merge = `f55af71b`.
 
 ## Tóm tắt
 
-| Mã | Mức | Lane | Nội dung |
-| ---- | ----- | ------ | -------- |
-| MG2-01 | Medium (Owner xác nhận lại phạm vi MG-03 A) | A | Hóa đơn thuê bao, cả thuê bao **có phòng sở hữu**, vẫn `cost_center_id = NULL` ⟹ không vào `spent` của ai |
-| MG2-02 | Medium | A (chi không cam kết) ↔ view ngân sách | `GET /budgets` và `/budgets/summary` chỉ có dòng cho (CC, năm) có phiên bản tham chiếu hoặc commitment ⟹ thực chi ngoài quy trình (RC-2) và hóa đơn `COST_CENTER` (PI-1) của CC chưa có ngân sách năm đó **không hiện** |
-| MG2-03 | Medium (cần Owner) | A ↔ B | Thực chi `UNALLOCATED` (RC-2) và hóa đơn thuê bao kho: không chỗ nào đọc "đã chi"; Dự phòng kho (B) không có số đã dùng; `lastInvoiceRecordedAt` vẫn nhảy |
-| MG2-04 | Nit | A | `budgets/README.md:159-160` định nghĩa `spent` cũ (chỉ hóa đơn theo commitment) |
-| MG2-05 | Low (nợ test, có từ trước) | A | `contract-fields-migration` đỏ: kiểm drift sau khi chỉ deploy tới `004200` |
-| MG2-06 | Optional | B | Lần chạy thử 01/01 (`CarriedOverListener`) quét mọi request mỗi lần đọc/ghi phiên bản |
+| Mã     | Mức                                         | Lane                                   | Nội dung                                                                                                                                                                                                                |
+| ------ | ------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MG2-01 | Medium (Owner xác nhận lại phạm vi MG-03 A) | A                                      | Hóa đơn thuê bao, cả thuê bao **có phòng sở hữu**, vẫn `cost_center_id = NULL` ⟹ không vào `spent` của ai                                                                                                               |
+| MG2-02 | Medium                                      | A (chi không cam kết) ↔ view ngân sách | `GET /budgets` và `/budgets/summary` chỉ có dòng cho (CC, năm) có phiên bản tham chiếu hoặc commitment ⟹ thực chi ngoài quy trình (RC-2) và hóa đơn `COST_CENTER` (PI-1) của CC chưa có ngân sách năm đó **không hiện** |
+| MG2-03 | Medium (cần Owner)                          | A ↔ B                                  | Thực chi `UNALLOCATED` (RC-2) và hóa đơn thuê bao kho: không chỗ nào đọc "đã chi"; Dự phòng kho (B) không có số đã dùng; `lastInvoiceRecordedAt` vẫn nhảy                                                               |
+| MG2-04 | Nit                                         | A                                      | `budgets/README.md:159-160` định nghĩa `spent` cũ (chỉ hóa đơn theo commitment)                                                                                                                                         |
+| MG2-05 | Low (nợ test, có từ trước)                  | A                                      | `contract-fields-migration` đỏ: kiểm drift sau khi chỉ deploy tới `004200`                                                                                                                                              |
+| MG2-06 | Optional                                    | B                                      | Lần chạy thử 01/01 (`CarriedOverListener`) quét mọi request mỗi lần đọc/ghi phiên bản                                                                                                                                   |
 
 Không có Critical/Required do tương tác hai lane trên 134a713d.
 
@@ -35,7 +35,7 @@ Không có Critical/Required do tương tác hai lane trên 134a713d.
   phương án A của Owner. Với thuê bao **có phòng sở hữu**, AUDIT-MERGE1 MG-03 phương án A đề xuất ghi thêm `cost_center_id`; code chưa làm
   (comment `invoice.policy.ts:96` "to be shared among departments later, QĐ-104c" cho thấy đang cố ý hoãn).
 - **Sửa (lane A, nếu Owner xác nhận A gồm thuê bao có phòng sở hữu):** `bookPurchaseInvoice` trả `{ kind: 'SUBSCRIPTION', subscriptionId,
-  costCenterId }` với Cost Center Unit của phòng sở hữu (null cho kho); `place()` khóa năm như nhánh `COST_CENTER`, ghi `cost_center_id`.
+costCenterId }` với Cost Center Unit của phòng sở hữu (null cho kho); `place()` khóa năm như nhánh `COST_CENTER`, ghi `cost_center_id`.
   Không cần migration: `invoices.cost_center_id` đã có và `invoices_place_check`
   (`prisma/migrations/20261113004500_pi1_purchase_invoices/migration.sql:188-189`, chỉ yêu cầu ít nhất một nơi) cho phép cả hai cột.
 - **Test nên thêm:** integration ký hóa đơn Gia hạn thuê bao phòng sở hữu ⟹ `GET /budgets?year=` dòng của phòng có `spent` tăng; thuê bao kho ⟹
@@ -54,7 +54,7 @@ Không có Critical/Required do tương tác hai lane trên 134a713d.
   `overBudgetCount` không tính. Khi sau đó phiên bản được duyệt thì khoản chi mới xuất hiện — số liệu "nhảy".
 - **Sửa (lane A):** thêm vào `pairs` một nhánh
   `SELECT i.cost_center_id, EXTRACT(YEAR FROM i.service_month)::int, i.currency FROM invoices i WHERE i.commitment_id IS NULL AND
-  i.cost_center_id IS NOT NULL AND NOT EXISTS (… reference/commitment cùng cặp)` (giống nhánh commitment-only), để dòng "chỉ có chi" hiện với
+i.cost_center_id IS NOT NULL AND NOT EXISTS (… reference/commitment cùng cặp)` (giống nhánh commitment-only), để dòng "chỉ có chi" hiện với
   `base/reserve/total` null như dòng commitment-only.
 - **Test nên thêm:** integration RC-2: đóng `RECORD_SPENT` cho CC không có ngân sách năm ⟹ `GET /budgets?year=` có dòng CC đó, `spent` =
   750.000, `versionId` null; summary `spent` cộng đúng. Cùng ca cho hóa đơn PI-1 booking `COST_CENTER`.

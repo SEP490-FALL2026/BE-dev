@@ -78,8 +78,8 @@ chiếu code, **tự commit Docs `main`** (Owner push). Đợt 6 phải ghi: th�
 > Bạn là chat điều phối mới của đồ án SaaS-Sentry (SEP), kế thừa chat 29–30/11. Trả lời tiếng Việt, làm Skill Preflight trước khi hành động (bảng skill ở
 > `D:/FPT/FALL2026/CLAUDE.md` và Docs `rules/skill-workflow.md`). Đọc trước: BE `docs/reviews/coordinator-2026-11-30/HANDOFF-CHAT.md` trên `origin/dev`
 > (nếu chưa merge thì nhánh `origin/docs/coordinator-handoff-2026-11-30`), rồi memory `MEMORY.md` (mọi `feedback_*`, `project_coordinator_2026_11_29`),
-> rồi SPEC/PLAN đợt 5 (`origin/docs/redesign-w5-ai-spec`, `docs/reviews/redesign-w5-ai-2026-11-29/`) và đợt 6 rút gọn (`origin/docs/redesign-w6-spec`,
-> `docs/reviews/redesign-w6-2026-11-29/`). Kiểm lại bằng git: `origin/dev`, `origin/main`, `feat/redesign-w5a` (Codex, đợt 5 BE), `feat/redesign-w6l`
+> rồi SPEC/PLAN đợt 5 (`docs/reviews/redesign-w5-ai-2026-11-29/`) và đợt 6 rút gọn (`docs/reviews/redesign-w6-2026-11-29/`) trên
+> `origin/dev`. Kiểm lại bằng git: `origin/dev`, `origin/main`, `feat/redesign-w5a` (Codex, đợt 5 BE), `feat/redesign-w6l`
 > (Neon, đợt 6 rút gọn), PR đang mở. Báo cáo của Codex ở `D:/FPT/FALL2026/NOTE MD/logsCodex.txt`, của Neon ở `NOTE MD/logs.txt`. Việc đầu tiên: review,
 > audit, verify thật kỹ code qua đêm của hai nhánh (kiến trúc, codebase, flow và nghiệp vụ thực tế, không fake/hard-code; CI so từng test + thông điệp với
 > nền — handoff 29/11 §5), lập danh sách sửa, rồi giao Bảo (handoff mục 3.2) và gộp (mục 3.3). Mở đầu bằng việc xác nhận đã đọc xong và tóm tắt trạng thái

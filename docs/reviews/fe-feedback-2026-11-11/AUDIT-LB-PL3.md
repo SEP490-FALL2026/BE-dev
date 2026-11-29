@@ -14,12 +14,12 @@
 
 ## Tóm tắt
 
-| Mức      | Số | Mã                                                |
-| -------- | -- | ------------------------------------------------- |
-| Critical | 0  | —                                                 |
-| Required | 6  | LB3-01 · LB3-02 · LB3-03 · LB3-04 · LB3-05 · LB3-06 |
-| Optional | 6  | LB3-07 → LB3-12                                   |
-| Nit      | 4  | LB3-13 → LB3-16                                   |
+| Mức      | Số  | Mã                                                  |
+| -------- | --- | --------------------------------------------------- |
+| Critical | 0   | —                                                   |
+| Required | 6   | LB3-01 · LB3-02 · LB3-03 · LB3-04 · LB3-05 · LB3-06 |
+| Optional | 6   | LB3-07 → LB3-12                                     |
+| Nit      | 4   | LB3-13 → LB3-16                                     |
 
 Kết luận: kiến trúc đúng (điểm mở ở `policies` T3, module đọc file ở T4–T6 góp định nghĩa qua `*.listener.ts`), cột mẫu khớp tên cột parser,
 không có mẫu sao kê. Nhưng **định dạng mặc định `xlsx` không đọc được** ở 3/5 loại, mẫu khóa bản quyền có **dòng tiêu đề lọt qua bộ kiểm
@@ -83,7 +83,7 @@ chưa đạt chuẩn "thực tế doanh nghiệp". Chưa nên coi PL-3 là xong.
 - **Căn cứ:** SPEC S16/PL-3 Test ("đọc lại bằng chính parser ⟹ 0 lỗi"); `FR-4.3`/`INV-10` (cửa sổ phải khai khi báo cáo chỉ có lần hoạt động
   cuối — chú thích `resolveWindow`).
 - **Cách sửa:** spec gọi `parseReport({ format: 'CSV', text, source, declared: { from: '2026-09-01', to: '2026-11-14' }, today: '2026-11-15',
-  organizationTimeZone: 'Asia/Ho_Chi_Minh' })` và kỳ vọng mọi `row.errors` rỗng, `warnings` rỗng; thêm ca không khai cửa sổ ⟹
+organizationTimeZone: 'Asia/Ho_Chi_Minh' })` và kỳ vọng mọi `row.errors` rỗng, `warnings` rỗng; thêm ca không khai cửa sổ ⟹
   `WINDOW_REQUIRED` để khóa đúng ghi chú. Thêm ghi chú mẫu: "Báo cáo chỉ có ngày hoạt động gần nhất ⟹ khi tải lên phải nhập khoảng thời gian
   báo cáo (từ ngày – đến ngày, tối đa 366 ngày, không sau ngày mai)"; sửa ràng buộc dòng 33 thành "Không sau ngày cuối của khoảng báo cáo; ngày
   trước khoảng vẫn hợp lệ (là lần thấy cuối)" — khớp `judgeDayInWindow`.
@@ -231,7 +231,7 @@ chưa đạt chuẩn "thực tế doanh nghiệp". Chưa nên coi PL-3 là xong.
   Bước 2–3 khởi tạo (danh mục, hợp đồng/thuê bao) chưa có import ⟹ chưa có mẫu, đúng `FR-9.3` "lát sau".
 - **Không mẫu sao kê:** `IMPORT_TEMPLATE_KINDS` không có `bank-statement`; HTTP spec ⟹ 422; spec `BM-10` cấm "sao kê"/"usd".
 - **Cột khớp parser:** nhân sự 7 cột = `EMPLOYEE_COLUMNS`, bắt buộc 4 = `REQUIRED_COLUMNS` (`employee_code, full_name, employment_type,
-  hire_date`); seat = `SEAT_COLUMNS`, bắt buộc = `REQUIRED_SEAT_COLUMNS`; enum `STAFF|CONTRACTOR|FREELANCER|INTERN` và `PERSONAL` đúng; trần
+hire_date`); seat = `SEAT_COLUMNS`, bắt buộc = `REQUIRED_SEAT_COLUMNS`; enum `STAFF|CONTRACTOR|FREELANCER|INTERN` và `PERSONAL` đúng; trần
   1.000 dòng = `MAX_DATA_ROWS`/`MAX_KEYS_PER_BATCH`; dạng khóa "8–128 ký tự chữ, số, `- _ . = + /`" = `SHAPE`; ngày `YYYY-MM-DD` = `isBusinessDate`;
   usage mô tả `DD/MM/YYYY`/`MM/DD/YYYY` khớp `dayOf`; alias tiêu đề tiếng Việt (`ma_nhan_vien`, `ho_ten`, `email`) có thật trong `COLUMN_ALIASES`.
 - **Tiền và thuế:** VND chỉ chữ số, chưa thuế — khớp `QĐ-97d`/`QĐ-112e`; ví dụ `6 × 375.000 × 12 = 27.000.000`, `20 × 180.000 × 12 = 43.200.000`

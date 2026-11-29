@@ -2,27 +2,27 @@
 
 - **Phạm vi:** BE `BE-dev-software-license-management`, commit PL-2 trong `1e134330..a393f174`: `65ec0a05` (PL-2.0), `64fab11a` (PL-2.1), `81bf59f6` (PL-2.2), `9df2baad` (PL-2.3), `3fe7e3ac` (PL-2.5), `f080f3c4` (PL-2.4), `aecf2d04` + `fecc4515` (PL-2.6), `ec2b60d0` (file sinh), `ff95fb29` (test PL-2-G), docs. Bỏ qua FIX-RV23.
 - **Cách đọc:** chỉ đọc (`git show`, `git archive a393f174` ra scratchpad). Không chạy pnpm/jest/docker, không sửa code. Mọi dòng `file:dòng` dưới đây là ở `a393f174`.
-- **Nguồn đối chiếu (QĐ mới nhất thắng):** `Decisions/project-decisions.md` (`QĐ-111ap`, `QĐ-111aq`, `QĐ-111be`, `QĐ-111bi`, `QĐ-112a…e`, `QĐ-103b`; làm rõ R-6, R-24, R-34, R-42) → BRD `FR-8.13`, `FR-11.2`, `BR-MF1-03` → *Quy trình và chính sách theo main flow* A.7 → *Bộ chính sách khởi tạo* 1.0 (bảng checklist từng bước, "Đã chốt" mục 8, Phụ lục) → `OVERNIGHT-DECISIONS.md` D-103…D-109, PL-2-Q1, PL-2-O1…O13.
+- **Nguồn đối chiếu (QĐ mới nhất thắng):** `Decisions/project-decisions.md` (`QĐ-111ap`, `QĐ-111aq`, `QĐ-111be`, `QĐ-111bi`, `QĐ-112a…e`, `QĐ-103b`; làm rõ R-6, R-24, R-34, R-42) → BRD `FR-8.13`, `FR-11.2`, `BR-MF1-03` → _Quy trình và chính sách theo main flow_ A.7 → _Bộ chính sách khởi tạo_ 1.0 (bảng checklist từng bước, "Đã chốt" mục 8, Phụ lục) → `OVERNIGHT-DECISIONS.md` D-103…D-109, PL-2-Q1, PL-2-O1…O13.
 - **Skill đã đọc/dùng:** `agent-skills:code-review-and-quality` (quy trình review 5 trục, phân mức), `superpowers:verification-before-completion` (mỗi kết luận dưới đây đều có dòng code đã đọc làm bằng chứng; không tuyên bố test xanh vì không chạy test).
 
 ## Kết luận ngắn
 
 Lõi checklist (`policies/checklist/*`, `PolicyChecklistApi`) đúng `QĐ-111ap`: kiểm phiên bản trước, đủ câu, mục `SYSTEM` tự _Có_, _Không_ khóa quyết định đi tiếp, lý do tự điền từ câu _Không_, lưu cùng transaction, DB chặn thêm (`decision_checklists_no_check`, append-only). Mười một route quyết định có `checklist` trong body. **Không đạt "đủ bảy bước, không phá luồng"** vì: (1) bước `1.6` bị vượt qua ở đường chính `POST /spend-batches` (`reserveConfirmations`); (2) seed demo và `test/flows` (nightly) gọi các route quyết định không có `checklist` ⟹ hỏng ở nhánh này cho tới Z2. Thêm 4 điểm Medium cần sửa hoặc Owner chốt (lô có Request nhóm, lô có _Không_ vẫn _Từ chối_ một phần, lô quyết dở khi đổi phiên bản, đăng ký phần mềm nội bộ kết thúc bước `1.3` không checklist) và mục `SYSTEM` ghi _Có_ không có kiểm thật.
 
-| Mã | Mức | Tóm tắt |
-| --- | --- | --- |
-| PL2-01 | **High** | Xác nhận dùng dự phòng trong `POST /spend-batches` không có checklist `1.6` |
-| PL2-02 | **High** (đã biết, chặn merge/deploy) | Seed demo + `test/flows` gọi route quyết định không `checklist` |
-| PL2-03 | Medium | Lô có _Không_ ⟹ `RETURN` bỏ sót Request nhóm trong lô |
-| PL2-04 | Medium (Owner) | Lô có _Không_ vẫn `REJECT` được một phần, trái `QĐ-111aq` |
-| PL2-05 | Medium | Lô chấm lại checklist từng Request: đổi phiên bản giữa chừng ⟹ 409 nhưng lô đã quyết dở |
-| PL2-06 | Medium (Owner) | `internal-registration` kết thúc bước `1.3` không checklist |
-| PL2-07 | Medium | Mục `SYSTEM` luôn lưu _Có_ kể cả khi hệ thống không kiểm (CS-8, PL-2-O3) |
-| PL2-08 | Medium (Owner) | _Trả về_ ở `1.2`/`1.3`: người yêu cầu không lập được hồ sơ bổ sung (`FR-11.2`) |
-| PL2-09 | Low | Không có chính sách hiện hành ⟹ `Error` thường ⟹ 500 |
-| PL2-10 | Low | Phát lại đẩy sớm cùng `Idempotency-Key` bị chấm checklist lại |
-| PL2-11 | Nit | `decidedAt` của checklist lệch giờ quyết định |
-| PL2-12 | Low | Thiếu test: `1.6` _Không_ trên PG thật, lô có Request nhóm, đổi phiên bản giữa lô |
+| Mã     | Mức                                   | Tóm tắt                                                                                 |
+| ------ | ------------------------------------- | --------------------------------------------------------------------------------------- |
+| PL2-01 | **High**                              | Xác nhận dùng dự phòng trong `POST /spend-batches` không có checklist `1.6`             |
+| PL2-02 | **High** (đã biết, chặn merge/deploy) | Seed demo + `test/flows` gọi route quyết định không `checklist`                         |
+| PL2-03 | Medium                                | Lô có _Không_ ⟹ `RETURN` bỏ sót Request nhóm trong lô                                   |
+| PL2-04 | Medium (Owner)                        | Lô có _Không_ vẫn `REJECT` được một phần, trái `QĐ-111aq`                               |
+| PL2-05 | Medium                                | Lô chấm lại checklist từng Request: đổi phiên bản giữa chừng ⟹ 409 nhưng lô đã quyết dở |
+| PL2-06 | Medium (Owner)                        | `internal-registration` kết thúc bước `1.3` không checklist                             |
+| PL2-07 | Medium                                | Mục `SYSTEM` luôn lưu _Có_ kể cả khi hệ thống không kiểm (CS-8, PL-2-O3)                |
+| PL2-08 | Medium (Owner)                        | _Trả về_ ở `1.2`/`1.3`: người yêu cầu không lập được hồ sơ bổ sung (`FR-11.2`)          |
+| PL2-09 | Low                                   | Không có chính sách hiện hành ⟹ `Error` thường ⟹ 500                                    |
+| PL2-10 | Low                                   | Phát lại đẩy sớm cùng `Idempotency-Key` bị chấm checklist lại                           |
+| PL2-11 | Nit                                   | `decidedAt` của checklist lệch giờ quyết định                                           |
+| PL2-12 | Low                                   | Thiếu test: `1.6` _Không_ trên PG thật, lô có Request nhóm, đổi phiên bản giữa lô       |
 
 ---
 
@@ -48,7 +48,7 @@ Lõi checklist (`policies/checklist/*`, `PolicyChecklistApi`) đúng `QĐ-111ap`
 
 - **Chỗ:** `src/modules/requests/spend-approval/spend-batch-decision.service.ts:51` (`RETURN` lấy mọi `held`), `:86` (`AccessRequestGroupUsesLinesError` ⟹ `SKIPPED 'GROUP_NEEDS_LINES'`); `spend-decision.service.ts:134` ném lỗi đó cho `GROUP_GRANT`. Request nhóm có trong lô thật (`test/integration/requests/group-request-spend.integration-spec.ts:408-421`).
 - **Kịch bản:** lô gồm R1 (một người) + G1 (nhóm). Người duyệt chi trả lời _Không_ một mục, chọn `RETURN` ⟹ R1 trả về, G1 `SKIPPED` và vẫn nằm ở hàng Người duyệt chi; người duyệt có thể duyệt G1 qua `line-spend-decisions` với một bộ _Có_ mới.
-- **Căn cứ:** `QĐ-111aq` "có _Không_ ⟹ **mọi** Request của lô bị trả về"; QT A.7 *Duyệt lô*; Bộ chính sách `1.7` "lô có _Không_ ⟹ mọi Request của lô bị trả về".
+- **Căn cứ:** `QĐ-111aq` "có _Không_ ⟹ **mọi** Request của lô bị trả về"; QT A.7 _Duyệt lô_; Bộ chính sách `1.7` "lô có _Không_ ⟹ mọi Request của lô bị trả về".
 - **Cách sửa:** nhánh `RETURN` của lô: Request nhóm đi qua `GroupSpendDecisionService` với mọi dòng `RETURN` (cùng `checklist`, lý do) hoặc gọi thẳng `SpendEffectsService.returnByApprover` + ghi checklist từng dòng; kết quả `RETURNED`. Hoặc chặn nhóm vào lô (đổi `FR-3.21`, cần Owner).
 - **Test/mutation:** lô 1 đơn + 1 nhóm, _Không_ + `RETURN` ⟹ cả hai `RETURNED`, nhóm có một dòng `decision_checklists` mỗi người, dòng giữ `NEED_CONFIRMED`.
 
@@ -78,7 +78,7 @@ Lõi checklist (`policies/checklist/*`, `PolicyChecklistApi`) đúng `QĐ-111ap`
 
 - **Chỗ:** `src/modules/policies/checklist/checklist.policy.ts:58-62` (`SYSTEM` ⟹ `'YES'` vô điều kiện); seed `src/modules/policies/initial/pol-*.types.ts` (16 mục `SYSTEM`).
 - **Ví dụ đã đọc:** `1.7-03` "Kiểm lại lúc duyệt…" — `RETURN` không chạy kiểm lại (`spend-decision.service.ts:86-93`) mà dòng checklist vẫn ghi `1.7-03 = YES`; `REJECT` khi kiểm lại `BLOCKED` cũng ghi `YES`. `1.3-01` "Trưởng phòng đã duyệt nhu cầu trước bước đánh giá" — đề xuất một bước của trưởng phòng (`QĐ-103b`, không có bước nhu cầu; ca test `assessment-checklist.integration-spec.ts:271`) vẫn ghi `YES`. `4.7-02` (tổng ≤ Trần năm − dự phòng kho) chỉ kiểm lúc gửi (`OVER_CEILING`, `budget-versions.controller.ts:246`), `VersionDecisionJudge.judge` (`version-decision-judge.service.ts:44-71`) không kiểm lại.
-- **Căn cứ:** *Bộ chính sách khởi tạo* "Đã chốt" mục 8: mục ✅ chỉ gắn khi hệ thống chặn thật; không có kiểm tra thì chuyển sang _Người quyết_ để giao diện không tick sẵn điều hệ thống không kiểm. `FR-11.2`: câu trả lời lưu là bằng chứng.
+- **Căn cứ:** _Bộ chính sách khởi tạo_ "Đã chốt" mục 8: mục ✅ chỉ gắn khi hệ thống chặn thật; không có kiểm tra thì chuyển sang _Người quyết_ để giao diện không tick sẵn điều hệ thống không kiểm. `FR-11.2`: câu trả lời lưu là bằng chứng.
 - **Cách sửa:** đóng PL-2-O3 trước merge: bảng đối chiếu 16 mục ↔ guard; mục nào không có guard ở mọi quyết định của bước thì đổi `PERSON` (bản 2 do Super Admin hoặc sửa seed + backfill trước go-live); hoặc lưu `SYSTEM` là `NOT_CHECKED` cho quyết định không đi qua guard (`RETURN`/`REJECT`).
 - **Test:** unit cho bảng đối chiếu (mỗi mã `SYSTEM` có một guard được gọi trên đường `APPROVE`).
 

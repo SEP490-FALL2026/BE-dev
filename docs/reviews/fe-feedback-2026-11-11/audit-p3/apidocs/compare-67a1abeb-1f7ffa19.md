@@ -5,6 +5,7 @@
 - Không chứng minh được bằng so sánh này: phân quyền theo dữ liệu và luật nghiệp vụ trong handler, header không khai trong OpenAPI (`Retry-After`, `x-request-id`), giới hạn ngoài schema (thân 100 KiB, giới hạn tần suất). Contract tương đương không có nghĩa hành vi giống hệt.
 
 ## Operation thêm (56)
+
 - GET `/api/v1/contracts` — [contractList](../reference/catalog-plans-subscriptions.md#contractlist)
 - PATCH `/api/v1/contracts/{id}` — [contractUpdate](../reference/catalog-plans-subscriptions.md#contractupdate)
 - POST `/api/v1/contracts/{id}/subscriptions` — [contractSubscriptionLink](../reference/catalog-plans-subscriptions.md#contractsubscriptionlink)
@@ -63,6 +64,7 @@
 - POST `/api/v1/ghost-seat-recommendations/escalations` — [ghostSeatEscalationCreate](../reference/usage-ghost-seats.md#ghostseatescalationcreate)
 
 ## Operation bỏ (12) — breaking
+
 - GET `/api/v1/budget-proposals/{id}/lines` — budgetProposalLineList
 - GET `/api/v1/budget-versions/{id}/lines` — budgetVersionLineList
 - POST `/api/v1/budget-versions/{id}/lines` — budgetVersionLineAdd
@@ -79,20 +81,25 @@
 ## Operation đổi
 
 ### [employeeFirstPlacement](../reference/organization.md#employeefirstplacement)
+
 - qua schema dùng chung `EmployeeResponseDto` (xem mục Schema dùng chung)
 
 ### [employeeCreate](../reference/organization.md#employeecreate)
+
 - qua schema dùng chung `CreateEmployeeBodyDto` (xem mục Schema dùng chung)
 - qua schema dùng chung `EmployeeResponseDto` (xem mục Schema dùng chung)
 
 ### [employeeUpdateOfficialFields](../reference/organization.md#employeeupdateofficialfields)
+
 - qua schema dùng chung `MaintainedEmployeeResponseDto` (xem mục Schema dùng chung)
 - qua schema dùng chung `UpdateEmployeeBodyDto` (xem mục Schema dùng chung)
 
 ### [applicationList](../reference/catalog-vendors-applications.md#applicationlist)
+
 - qua schema dùng chung `ApplicationPageResponseDto` (xem mục Schema dùng chung)
 
 ### [applicationCreate](../reference/catalog-vendors-applications.md#applicationcreate)
+
 - contract `requestBody.content."application/json".schema."$ref"`: `"#/components/schemas/DeclareApplicationBodyDto"` → `"#/components/schemas/CreateApplicationBodyDto"`
 - mô tả `responses.201.description`: `"The application is in the catalog; proposedToDictionary says it was outside …` → `"The application and its first plan are in the catalog. The application is IN…`
 - mô tả `responses.409.content."application/json".examples."APPLICATION.DUPLICATE".summary`: — → `"The catalog already has this software."`
@@ -127,9 +134,11 @@
 - qua schema dùng chung `DeclareApplicationBodyDto` (xem mục Schema dùng chung)
 
 ### [applicationGet](../reference/catalog-vendors-applications.md#applicationget)
+
 - qua schema dùng chung `ApplicationDetailResponseDto` (xem mục Schema dùng chung)
 
 ### [applicationUpdate](../reference/catalog-vendors-applications.md#applicationupdate)
+
 - mô tả `responses.422.content."application/json".examples."APPLICATION.INTERNAL_HAS_NO_VENDOR".summary`: `"An internal application has no vendor and no dictionary line."` → —
 - contract `responses.422.content."application/json".examples."APPLICATION.INTERNAL_HAS_NO_VENDOR".value.error.code`: `"APPLICATION.INTERNAL_HAS_NO_VENDOR"` → —
 - contract `responses.422.content."application/json".examples."APPLICATION.INTERNAL_HAS_NO_VENDOR".value.error.message`: `"An internal application has no vendor and no dictionary line."` → —
@@ -145,12 +154,15 @@
 - qua schema dùng chung `UpdateApplicationBodyDto` (xem mục Schema dùng chung)
 
 ### [functionalGroupList](../reference/catalog-vendors-applications.md#functionalgrouplist)
+
 - qua schema dùng chung `FunctionalGroupPageResponseDto` (xem mục Schema dùng chung)
 
 ### [functionalGroupCreate](../reference/catalog-vendors-applications.md#functionalgroupcreate)
+
 - qua schema dùng chung `FunctionalGroupResponseDto` (xem mục Schema dùng chung)
 
 ### [functionalGroupUpdate](../reference/catalog-vendors-applications.md#functionalgroupupdate)
+
 - mô tả `responses.200.description`: `"The group as it is after the change; a change of nothing is answered the sam…` → `"The group as it is after the change; a change of nothing is answered the sam…`
 - mô tả `responses.409.content."application/json".examples."FUNCTIONAL_GROUP.FIXED".summary`: — → `"The groups Liên lạc and Khác are fixed: they are not renamed or switched off."`
 - contract `responses.409.content."application/json".examples."FUNCTIONAL_GROUP.FIXED".value.error.code`: — → `"FUNCTIONAL_GROUP.FIXED"`
@@ -161,6 +173,7 @@
 - qua schema dùng chung `FunctionalGroupResponseDto` (xem mục Schema dùng chung)
 
 ### [planList](../reference/catalog-plans-subscriptions.md#planlist)
+
 - contract `declared.parameters`: `["query:applicationId","query:page","query:pageSize","query:provisioningType"]` → `["query:applicationId","query:functionalGroupId","query:page","query:pageSize…`
 - mô tả `parameters."query:functionalGroupId".description`: — → `"Only the plans of the applications in this functional group."`
 - contract `parameters."query:functionalGroupId".in`: — → `"query"`
@@ -184,6 +197,7 @@
 - qua schema dùng chung `PlanPageResponseDto` (xem mục Schema dùng chung)
 
 ### [planCreate](../reference/catalog-plans-subscriptions.md#plancreate)
+
 - contract `responses.409.content."application/json".examples."PLAN.NAME_TAKEN".value.error.details.existing.id`: — → `"<plan-id>"`
 - contract `responses.409.content."application/json".examples."PLAN.NAME_TAKEN".value.error.details.existing.name`: — → `"Team"`
 - contract `responses.409.content."application/json".examples."PLAN.NAME_TAKEN".value.error.details.existing.provisioningType`: — → `"K2"`
@@ -198,9 +212,11 @@
 - qua schema dùng chung `PlanResponseDto` (xem mục Schema dùng chung)
 
 ### [planGet](../reference/catalog-plans-subscriptions.md#planget)
+
 - qua schema dùng chung `PlanDetailResponseDto` (xem mục Schema dùng chung)
 
 ### [planUpdate](../reference/catalog-plans-subscriptions.md#planupdate)
+
 - contract `responses.409.content."application/json".examples."PLAN.NAME_TAKEN".value.error.details.existing.id`: — → `"<plan-id>"`
 - contract `responses.409.content."application/json".examples."PLAN.NAME_TAKEN".value.error.details.existing.name`: — → `"Team"`
 - contract `responses.409.content."application/json".examples."PLAN.NAME_TAKEN".value.error.details.existing.provisioningType`: — → `"K2"`
@@ -215,6 +231,7 @@
 - qua schema dùng chung `PlanResponseDto` (xem mục Schema dùng chung)
 
 ### [subscriptionList](../reference/catalog-plans-subscriptions.md#subscriptionlist)
+
 - contract `declared.parameters`: `["query:applicationId","query:kind","query:page","query:pageSize","query:plan…` → `["query:applicationId","query:expiry","query:kind","query:mine","query:page",…`
 - mô tả `parameters."query:expiry".description`: — → `"SOON lists the subscriptions from the point of adjustment to the last day of…`
 - contract `parameters."query:expiry".in`: — → `"query"`
@@ -232,6 +249,7 @@
 - qua schema dùng chung `SubscriptionPageResponseDto` (xem mục Schema dùng chung)
 
 ### [subscriptionCreate](../reference/catalog-plans-subscriptions.md#subscriptioncreate)
+
 - mô tả `responses.201.description`: `"The subscription is stored: a draft while its data is incomplete, with what …` → `"The subscription is stored: a draft while its data is incomplete, with what …`
 - mô tả `responses.409.content."application/json".examples.REPORTING_CURRENCY_NOT_SUPPORTED.summary`: `"The reporting currency XYZ is not in the currency table."` → —
 - contract `responses.409.content."application/json".examples.REPORTING_CURRENCY_NOT_SUPPORTED.value.error.code`: `"REPORTING_CURRENCY_NOT_SUPPORTED"` → —
@@ -256,9 +274,11 @@
 - qua schema dùng chung `SubscriptionResponseDto` (xem mục Schema dùng chung)
 
 ### [subscriptionGet](../reference/catalog-plans-subscriptions.md#subscriptionget)
+
 - qua schema dùng chung `SubscriptionResponseDto` (xem mục Schema dùng chung)
 
 ### [subscriptionUpdate](../reference/catalog-plans-subscriptions.md#subscriptionupdate)
+
 - mô tả `responses.200.description`: `"The subscription as it is after the change; a new unit price is converted ag…` → `"The subscription as it is after the change; a new unit price is in dong and …`
 - mô tả `responses.409.content."application/json".examples.REPORTING_CURRENCY_NOT_SUPPORTED.summary`: `"The reporting currency XYZ is not in the currency table."` → —
 - contract `responses.409.content."application/json".examples.REPORTING_CURRENCY_NOT_SUPPORTED.value.error.code`: `"REPORTING_CURRENCY_NOT_SUPPORTED"` → —
@@ -284,6 +304,7 @@
 - qua schema dùng chung `UpdateSubscriptionBodyDto` (xem mục Schema dùng chung)
 
 ### [subscriptionComplete](../reference/catalog-plans-subscriptions.md#subscriptioncomplete)
+
 - mô tả `responses.200.description`: `"The draft becomes active once its data is whole; a price with no rate for it…` → `"The draft becomes active once its data is whole; its unit price is in dong a…`
 - mô tả `responses.409.content."application/json".examples.REPORTING_CURRENCY_NOT_SUPPORTED.summary`: `"The reporting currency XYZ is not in the currency table."` → —
 - contract `responses.409.content."application/json".examples.REPORTING_CURRENCY_NOT_SUPPORTED.value.error.code`: `"REPORTING_CURRENCY_NOT_SUPPORTED"` → —
@@ -297,6 +318,7 @@
 - qua schema dùng chung `SubscriptionResponseDto` (xem mục Schema dùng chung)
 
 ### [contractCreate](../reference/catalog-plans-subscriptions.md#contractcreate)
+
 - contract `declared.responseContent.409`: — → `["application/json"]`
 - contract `declared.responseHeaders.409`: — → `[]`
 - contract `declared.statuses`: `["201","400","401","403","413","415","422","429","503"]` → `["201","400","401","403","409","413","415","422","429","503"]`
@@ -335,26 +357,33 @@
 - qua schema dùng chung `CreateContractBodyDto` (xem mục Schema dùng chung)
 
 ### [contractGet](../reference/catalog-plans-subscriptions.md#contractget)
+
 - mô tả `responses.200.description`: `"The contract."` → `"The contract with its note, its status as of today, and a slice of its subsc…`
 - mô tả `responses.422.description`: `"The id is invalid (VALIDATION_ERROR)."` → `"The request is invalid (VALIDATION_ERROR)."`
 - qua schema dùng chung `ContractResponseDto` (xem mục Schema dùng chung)
 
 ### [documentCreate](../reference/catalog-plans-subscriptions.md#documentcreate)
+
 - qua schema dùng chung `CreateDocumentBodyDto` (xem mục Schema dùng chung)
 
 ### [requestableApplicationList](../reference/access-requests.md#requestableapplicationlist)
+
 - qua schema dùng chung `RequestableApplicationPageResponseDto` (xem mục Schema dùng chung)
 
 ### [requestableApplicationGet](../reference/access-requests.md#requestableapplicationget)
+
 - qua schema dùng chung `RequestableApplicationResponseDto` (xem mục Schema dùng chung)
 
 ### [requestablePlanList](../reference/access-requests.md#requestableplanlist)
+
 - qua schema dùng chung `RequestablePlanPageResponseDto` (xem mục Schema dùng chung)
 
 ### [requestablePlanGet](../reference/access-requests.md#requestableplanget)
+
 - qua schema dùng chung `RequestablePlanResponseDto` (xem mục Schema dùng chung)
 
 ### [licenseAssignmentList](../reference/licensing-seats.md#licenseassignmentlist)
+
 - contract `declared.parameters`: `["query:employeeId","query:kind","query:page","query:pageSize","query:planId"…` → `["query:activeOnly","query:employeeId","query:kind","query:page","query:pageS…`
 - mô tả `parameters."query:activeOnly".description`: — → `"true lists only the rights in force today: not ended, not failed and not can…`
 - contract `parameters."query:activeOnly".in`: — → `"query"`
@@ -366,21 +395,27 @@
 - qua schema dùng chung `AssignmentPageResponseDto` (xem mục Schema dùng chung)
 
 ### [departmentSoftwareList](../reference/licensing-seats.md#departmentsoftwarelist)
+
 - qua schema dùng chung `DepartmentSoftwareListResponseDto` (xem mục Schema dùng chung)
 
 ### [departmentSoftwareListChange](../reference/licensing-seats.md#departmentsoftwarelistchange)
+
 - qua schema dùng chung `DepartmentSoftwareChangesResponseDto` (xem mục Schema dùng chung)
 
 ### [meDepartmentSoftwareList](../reference/licensing-seats.md#medepartmentsoftwarelist)
+
 - qua schema dùng chung `MyDepartmentSoftwareListResponseDto` (xem mục Schema dùng chung)
 
 ### [departmentSoftwareProposalList](../reference/licensing-seats.md#departmentsoftwareproposallist)
+
 - qua schema dùng chung `DepartmentSoftwareProposalListResponseDto` (xem mục Schema dùng chung)
 
 ### [departmentSoftwareProposalCreate](../reference/licensing-seats.md#departmentsoftwareproposalcreate)
+
 - qua schema dùng chung `DepartmentSoftwareProposalResponseDto` (xem mục Schema dùng chung)
 
 ### [departmentSoftwareProposalAccept](../reference/licensing-seats.md#departmentsoftwareproposalaccept)
+
 - mô tả `responses.200.description`: `"Only an IT Admin in charge of the proposal’s department accepts. The place i…` → `"Only an IT Admin in charge of the proposal’s department accepts. The place i…`
 - mô tả `responses.403.content."application/json".examples."DEPARTMENT_SOFTWARE.OWN_PROPOSAL".summary`: — → `"A proposal is not decided by the person who made it."`
 - contract `responses.403.content."application/json".examples."DEPARTMENT_SOFTWARE.OWN_PROPOSAL".value.error.code`: — → `"DEPARTMENT_SOFTWARE.OWN_PROPOSAL"`
@@ -391,6 +426,7 @@
 - qua schema dùng chung `DepartmentSoftwareAcceptanceResponseDto` (xem mục Schema dùng chung)
 
 ### [departmentSoftwareProposalReject](../reference/licensing-seats.md#departmentsoftwareproposalreject)
+
 - mô tả `responses.200.description`: `"Only an IT Admin in charge of the proposal’s department rejects, and the rea…` → `"Only an IT Admin in charge of the proposal’s department rejects, and the rea…`
 - mô tả `responses.403.content."application/json".examples."DEPARTMENT_SOFTWARE.OWN_PROPOSAL".summary`: — → `"A proposal is not decided by the person who made it."`
 - contract `responses.403.content."application/json".examples."DEPARTMENT_SOFTWARE.OWN_PROPOSAL".value.error.code`: — → `"DEPARTMENT_SOFTWARE.OWN_PROPOSAL"`
@@ -401,9 +437,11 @@
 - qua schema dùng chung `DepartmentSoftwareProposalResponseDto` (xem mục Schema dùng chung)
 
 ### [provisioningTaskList](../reference/provisioning-and-saas-issues.md#provisioningtasklist)
+
 - qua schema dùng chung `TaskPageResponseDto` (xem mục Schema dùng chung)
 
 ### [provisioningTaskGrant](../reference/provisioning-and-saas-issues.md#provisioningtaskgrant)
+
 - mô tả `responses.201.description`: `"The seat is taken from today by an assignment of source REQUEST, and a manua…` → `"The seat is taken from today by an assignment of source REQUEST, and a manua…`
 - mô tả `responses.409.content."application/json".examples."PROVISIONING.CONTRACT_ENDED".summary`: — → `"The contract of the beneficiary ended: no seat is granted beyond it."`
 - contract `responses.409.content."application/json".examples."PROVISIONING.CONTRACT_ENDED".value.error.code`: — → `"PROVISIONING.CONTRACT_ENDED"`
@@ -422,13 +460,16 @@
 - qua schema dùng chung `GrantResponseDto` (xem mục Schema dùng chung)
 
 ### [provisioningTaskGet](../reference/provisioning-and-saas-issues.md#provisioningtaskget)
+
 - mô tả `responses.200.description`: `"The task with the steps of its kind of provisioning and what ends it. A K1 r…` → `"The task with the steps of its kind of provisioning and what ends it. A K1 t…`
 - qua schema dùng chung `TaskResponseDto` (xem mục Schema dùng chung)
 
 ### [provisioningTaskClaim](../reference/provisioning-and-saas-issues.md#provisioningtaskclaim)
+
 - qua schema dùng chung `TaskResponseDto` (xem mục Schema dùng chung)
 
 ### [provisioningTaskComplete](../reference/provisioning-and-saas-issues.md#provisioningtaskcomplete)
+
 - mô tả `responses.200.description`: `"The task is completed under the name of this IT Admin, whoever is in charge …` → `"The task is completed under the name of this IT Admin, whoever is in charge …`
 - mô tả `responses.422.content."application/json".examples."PROVISIONING.K1_CHECKLIST_INCOMPLETE".summary`: — → `"The checklist of the grant is not valid: K1_CHECKLIST_INCOMPLETE."`
 - contract `responses.422.content."application/json".examples."PROVISIONING.K1_CHECKLIST_INCOMPLETE".value.error.code`: — → `"PROVISIONING.K1_CHECKLIST_INCOMPLETE"`
@@ -454,31 +495,40 @@
 - qua schema dùng chung `TaskResponseDto` (xem mục Schema dùng chung)
 
 ### [provisioningTaskReportFailure](../reference/provisioning-and-saas-issues.md#provisioningtaskreportfailure)
+
 - qua schema dùng chung `TaskResponseDto` (xem mục Schema dùng chung)
 
 ### [provisioningTaskRetry](../reference/provisioning-and-saas-issues.md#provisioningtaskretry)
+
 - qua schema dùng chung `TaskResponseDto` (xem mục Schema dùng chung)
 
 ### [provisioningTaskHandOff](../reference/provisioning-and-saas-issues.md#provisioningtaskhandoff)
+
 - qua schema dùng chung `TaskResponseDto` (xem mục Schema dùng chung)
 
 ### [provisioningTaskCloseFailed](../reference/provisioning-and-saas-issues.md#provisioningtaskclosefailed)
+
 - qua schema dùng chung `TaskResponseDto` (xem mục Schema dùng chung)
 
 ### [provisioningTaskCancel](../reference/provisioning-and-saas-issues.md#provisioningtaskcancel)
+
 - qua schema dùng chung `TaskResponseDto` (xem mục Schema dùng chung)
 
 ### [provisioningTaskCompleteRevocation](../reference/provisioning-and-saas-issues.md#provisioningtaskcompleterevocation)
+
 - qua schema dùng chung `RevocationCompletionBodyDto` (xem mục Schema dùng chung)
 - qua schema dùng chung `TaskResponseDto` (xem mục Schema dùng chung)
 
 ### [provisioningTaskRecordAccessCut](../reference/provisioning-and-saas-issues.md#provisioningtaskrecordaccesscut)
+
 - qua schema dùng chung `TaskResponseDto` (xem mục Schema dùng chung)
 
 ### [saasIssueFormOptions](../reference/provisioning-and-saas-issues.md#saasissueformoptions)
+
 - qua schema dùng chung `SaasIssueOptionsResponseDto` (xem mục Schema dùng chung)
 
 ### [saasIssueList](../reference/provisioning-and-saas-issues.md#saasissuelist)
+
 - contract `declared.parameters`: `["query:overdue","query:page","query:pageSize","query:reporterEmployeeId","qu…` → `["query:departmentId","query:overdue","query:page","query:pageSize","query:re…`
 - mô tả `parameters."query:departmentId".description`: — → `"Only the reports of the people placed in this department today. Only an IT A…`
 - contract `parameters."query:departmentId".in`: — → `"query"`
@@ -489,33 +539,43 @@
 - qua schema dùng chung `SaasIssuePageResponseDto` (xem mục Schema dùng chung)
 
 ### [saasIssueSubmit](../reference/provisioning-and-saas-issues.md#saasissuesubmit)
+
 - qua schema dùng chung `SaasIssueResponseDto` (xem mục Schema dùng chung)
 
 ### [saasIssueGet](../reference/provisioning-and-saas-issues.md#saasissueget)
+
 - qua schema dùng chung `SaasIssueResponseDto` (xem mục Schema dùng chung)
 
 ### [saasIssueAddMessage](../reference/provisioning-and-saas-issues.md#saasissueaddmessage)
+
 - qua schema dùng chung `SaasIssueResponseDto` (xem mục Schema dùng chung)
 
 ### [saasIssueReopen](../reference/provisioning-and-saas-issues.md#saasissuereopen)
+
 - qua schema dùng chung `SaasIssueResponseDto` (xem mục Schema dùng chung)
 
 ### [saasIssueTransition](../reference/provisioning-and-saas-issues.md#saasissuetransition)
+
 - qua schema dùng chung `SaasIssueResponseDto` (xem mục Schema dùng chung)
 
 ### [saasIssueMarkDuplicate](../reference/provisioning-and-saas-issues.md#saasissuemarkduplicate)
+
 - qua schema dùng chung `SaasIssueResponseDto` (xem mục Schema dùng chung)
 
 ### [meSoftwareRightList](../reference/licensing-seats.md#mesoftwarerightlist)
+
 - qua schema dùng chung `MySoftwarePageResponseDto` (xem mục Schema dùng chung)
 
 ### [subscriptionRenewalRecordOutcome](../reference/subscription-renewals.md#subscriptionrenewalrecordoutcome)
+
 - mô tả `responses.409.description`: `"The case is not waiting for its outcome (SUBSCRIPTION_RENEWAL.NOT_AWAITING_O…` → `"The case is not waiting for its outcome (SUBSCRIPTION_RENEWAL.NOT_AWAITING_O…`
 
 ### [accessRequestDraftSave](../reference/access-requests.md#accessrequestdraftsave)
+
 - qua schema dùng chung `AugmentedZodDto` (xem mục Schema dùng chung)
 
 ### [accessRequestDraftSubmit](../reference/access-requests.md#accessrequestdraftsubmit)
+
 - mô tả `responses.409.content."application/json".examples."ACCESS_REQUEST.OPEN_LIMIT_REACHED".summary`: `"The person already has as many requests for new access open as they may."` → —
 - contract `responses.409.content."application/json".examples."ACCESS_REQUEST.OPEN_LIMIT_REACHED".value.error.code`: `"ACCESS_REQUEST.OPEN_LIMIT_REACHED"` → —
 - contract `responses.409.content."application/json".examples."ACCESS_REQUEST.OPEN_LIMIT_REACHED".value.error.details.limit`: `3` → —
@@ -577,9 +637,11 @@
 - qua schema dùng chung `DraftSubmitResponseDto` (xem mục Schema dùng chung)
 
 ### [accessRequestList](../reference/access-requests.md#accessrequestlist)
+
 - qua schema dùng chung `AccessRequestHistoryPageResponseDto` (xem mục Schema dùng chung)
 
 ### [accessRequestSubmit](../reference/access-requests.md#accessrequestsubmit)
+
 - mô tả `responses.409.content."application/json".examples."ACCESS_REQUEST.OPEN_LIMIT_REACHED".summary`: `"The person already has as many requests for new access open as they may."` → —
 - contract `responses.409.content."application/json".examples."ACCESS_REQUEST.OPEN_LIMIT_REACHED".value.error.code`: `"ACCESS_REQUEST.OPEN_LIMIT_REACHED"` → —
 - contract `responses.409.content."application/json".examples."ACCESS_REQUEST.OPEN_LIMIT_REACHED".value.error.details.limit`: `3` → —
@@ -633,16 +695,20 @@
 - qua schema dùng chung `SubmitBodyDto` (xem mục Schema dùng chung)
 
 ### [accessRequestPreview](../reference/access-requests.md#accessrequestpreview)
+
 - qua schema dùng chung `PreviewBodyDto` (xem mục Schema dùng chung)
 - qua schema dùng chung `PreviewResponseDto` (xem mục Schema dùng chung)
 
 ### [accessRequestResubmit](../reference/access-requests.md#accessrequestresubmit)
+
 - qua schema dùng chung `AccessRequestResponseDto` (xem mục Schema dùng chung)
 
 ### [accessRequestGet](../reference/access-requests.md#accessrequestget)
+
 - qua schema dùng chung `AccessRequestOrDraftResponseDto` (xem mục Schema dùng chung)
 
 ### [accessRequestNeedDecide](../reference/access-requests.md#accessrequestneeddecide)
+
 - mô tả `responses.200.description`: `"The person who holds the need step approves or refuses it. A refusal gives i…` → `"The person who holds the need step answers the checklist of the policy in fo…`
 - mô tả `responses.409.content."application/json".examples."POLICY.NOT_IN_FORCE".summary`: — → `"The policy of the step has no version in force."`
 - contract `responses.409.content."application/json".examples."POLICY.NOT_IN_FORCE".value.error.code`: — → `"POLICY.NOT_IN_FORCE"`
@@ -680,12 +746,15 @@
 - qua schema dùng chung `NeedDecisionBodyDto` (xem mục Schema dùng chung)
 
 ### [accessRequestWithdraw](../reference/access-requests.md#accessrequestwithdraw)
+
 - qua schema dùng chung `AccessRequestResponseDto` (xem mục Schema dùng chung)
 
 ### [accessRequestCancelForDeparture](../reference/access-requests.md#accessrequestcancelfordeparture)
+
 - qua schema dùng chung `AccessRequestResponseDto` (xem mục Schema dùng chung)
 
 ### [accessRequestPropose](../reference/requests-new-software-and-service-accounts.md#accessrequestpropose)
+
 - mô tả `responses.409.content."application/json".examples."ACCESS_REQUEST.APPLICATION_RETIRED".summary`: — → `"The application of the plan is retired: no access is asked for it."`
 - contract `responses.409.content."application/json".examples."ACCESS_REQUEST.APPLICATION_RETIRED".value.error.code`: — → `"ACCESS_REQUEST.APPLICATION_RETIRED"`
 - contract `responses.409.content."application/json".examples."ACCESS_REQUEST.APPLICATION_RETIRED".value.error.message`: — → `"The application of the plan is retired: no access is asked for it."`
@@ -757,9 +826,11 @@
 - qua schema dùng chung `ProposalBodyDto` (xem mục Schema dùng chung)
 
 ### [accessRequestAssessmentGet](../reference/requests-new-software-and-service-accounts.md#accessrequestassessmentget)
+
 - qua schema dùng chung `AssessmentResponseDto` (xem mục Schema dùng chung)
 
 ### [accessRequestAssessmentSave](../reference/requests-new-software-and-service-accounts.md#accessrequestassessmentsave)
+
 - mô tả `responses.422.content."application/json".examples."ASSESSMENT.QUOTE_PRICE_NOT_VND".summary`: — → `"The quote cannot price the request: QUOTE_PRICE_NOT_VND."`
 - contract `responses.422.content."application/json".examples."ASSESSMENT.QUOTE_PRICE_NOT_VND".value.error.code`: — → `"ASSESSMENT.QUOTE_PRICE_NOT_VND"`
 - contract `responses.422.content."application/json".examples."ASSESSMENT.QUOTE_PRICE_NOT_VND".value.error.message`: — → `"The quote cannot price the request: QUOTE_PRICE_NOT_VND."`
@@ -770,6 +841,7 @@
 - qua schema dùng chung `AssessmentResponseDto` (xem mục Schema dùng chung)
 
 ### [accessRequestAssessmentComplete](../reference/requests-new-software-and-service-accounts.md#accessrequestassessmentcomplete)
+
 - contract `declared.requestContent`: `[]` → `["application/json"]`
 - contract `declared.responseContent.400`: — → `["application/json"]`
 - contract `declared.responseContent.413`: — → `["application/json"]`
@@ -857,6 +929,7 @@
 - qua schema dùng chung `AssessmentCompletionBodyDto` (xem mục Schema dùng chung)
 
 ### [accessRequestAssessmentReject](../reference/requests-new-software-and-service-accounts.md#accessrequestassessmentreject)
+
 - mô tả `responses.200.description`: `"The IT Admin concludes that a tool cannot be controlled, or that the softwar…` → `"With decision REJECT the IT Admin concludes that a tool cannot be controlled…`
 - mô tả `responses.409.content."application/json".examples."POLICY.NOT_IN_FORCE".summary`: — → `"The policy of the step has no version in force."`
 - contract `responses.409.content."application/json".examples."POLICY.NOT_IN_FORCE".value.error.code`: — → `"POLICY.NOT_IN_FORCE"`
@@ -886,6 +959,7 @@
 - qua schema dùng chung `AssessmentRejectionBodyDto` (xem mục Schema dùng chung)
 
 ### [accessRequestInternalRegister](../reference/requests-new-software-and-service-accounts.md#accessrequestinternalregister)
+
 - mô tả `responses.422.content."application/json".examples."ASSESSMENT.QUOTE_PRICE_NOT_VND".summary`: — → `"The quote cannot price the request: QUOTE_PRICE_NOT_VND."`
 - contract `responses.422.content."application/json".examples."ASSESSMENT.QUOTE_PRICE_NOT_VND".value.error.code`: — → `"ASSESSMENT.QUOTE_PRICE_NOT_VND"`
 - contract `responses.422.content."application/json".examples."ASSESSMENT.QUOTE_PRICE_NOT_VND".value.error.message`: — → `"The quote cannot price the request: QUOTE_PRICE_NOT_VND."`
@@ -896,6 +970,7 @@
 - qua schema dùng chung `InternalRegistrationBodyDto` (xem mục Schema dùng chung)
 
 ### [accessRequestCatalogLink](../reference/requests-new-software-and-service-accounts.md#accessrequestcataloglink)
+
 - contract `responses.200.content."application/json".schema.allOf.0."$ref"`: `"#/components/schemas/AccessRequestResponseDto"` → `"#/components/schemas/CatalogLinkResponseDto"`
 - mô tả `responses.200.description`: `"After the spending approver has decided the request, the IT Admin links it t…` → `"After the spending approver has decided the request, the IT Admin links it t…`
 - mô tả `responses.403.content."application/json".examples."DEPARTMENT.OUT_OF_SCOPE".summary`: — → `"The request cannot be linked to the plan: DEPARTMENT_OUT_OF_SCOPE."`
@@ -938,12 +1013,15 @@
 - qua schema dùng chung `CatalogLinkResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetCheckGet](../reference/spend-and-finance-review.md#budgetcheckget)
+
 - qua schema dùng chung `BudgetCheckResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetCheckYearList](../reference/spend-and-finance-review.md#budgetcheckyearlist)
+
 - qua schema dùng chung `YearListResponseDto` (xem mục Schema dùng chung)
 
 ### [spendBatchSubmit](../reference/spend-and-finance-review.md#spendbatchsubmit)
+
 - mô tả `responses.201.description`: `"Sends the requests chosen, one or more, on in one batch. The amount of each …` → `"Sends the requests chosen, one or more, on in one batch. The amount of each …`
 - mô tả `responses.409.content."application/json".examples."POLICY.NOT_IN_FORCE".summary`: — → `"The policy of the step has no version in force."`
 - contract `responses.409.content."application/json".examples."POLICY.NOT_IN_FORCE".value.error.code`: — → `"POLICY.NOT_IN_FORCE"`
@@ -981,6 +1059,7 @@
 - qua schema dùng chung `SubmitBatchResponseDto` (xem mục Schema dùng chung)
 
 ### [spendReserveConfirm](../reference/spend-and-finance-review.md#spendreserveconfirm)
+
 - mô tả `responses.409.content."application/json".examples."POLICY.NOT_IN_FORCE".summary`: — → `"The policy of the step has no version in force."`
 - contract `responses.409.content."application/json".examples."POLICY.NOT_IN_FORCE".value.error.code`: — → `"POLICY.NOT_IN_FORCE"`
 - contract `responses.409.content."application/json".examples."POLICY.NOT_IN_FORCE".value.error.details.stepCode`: — → `"1.2"`
@@ -1016,9 +1095,11 @@
 - qua schema dùng chung `ReserveConfirmationBodyDto` (xem mục Schema dùng chung)
 
 ### [spendBatchItemList](../reference/spend-and-finance-review.md#spendbatchitemlist)
+
 - qua schema dùng chung `BatchItemListResponseDto` (xem mục Schema dùng chung)
 
 ### [accessRequestSupplementAdd](../reference/spend-and-finance-review.md#accessrequestsupplementadd)
+
 - mô tả `responses.409.content."application/json".examples."SPEND.SUPPLEMENT_END_DATE_OUT_OF_RANGE".summary`: `"The supplementary file cannot be made: END_DATE_OUT_OF_RANGE."` → —
 - contract `responses.409.content."application/json".examples."SPEND.SUPPLEMENT_END_DATE_OUT_OF_RANGE".value.error.code`: `"SPEND.SUPPLEMENT_END_DATE_OUT_OF_RANGE"` → —
 - contract `responses.409.content."application/json".examples."SPEND.SUPPLEMENT_END_DATE_OUT_OF_RANGE".value.error.message`: `"The supplementary file cannot be made: END_DATE_OUT_OF_RANGE."` → —
@@ -1038,12 +1119,15 @@
 - qua schema dùng chung `SupplementBodyDto` (xem mục Schema dùng chung)
 
 ### [spendApprovalList](../reference/spend-and-finance-review.md#spendapprovallist)
+
 - qua schema dùng chung `ApprovalListResponseDto` (xem mục Schema dùng chung)
 
 ### [spendApprovalGet](../reference/spend-and-finance-review.md#spendapprovalget)
+
 - qua schema dùng chung `ApprovalDetailResponseDto` (xem mục Schema dùng chung)
 
 ### [spendApprovalDecide](../reference/spend-and-finance-review.md#spendapprovaldecide)
+
 - mô tả `responses.200.description`: `"The person the step is given to approves it or refuses it with a reason. The…` → `"The person the step is given to answers the checklist of the policy in force…`
 - mô tả `responses.409.content."application/json".examples."POLICY.NOT_IN_FORCE".summary`: — → `"The policy of the step has no version in force."`
 - contract `responses.409.content."application/json".examples."POLICY.NOT_IN_FORCE".value.error.code`: — → `"POLICY.NOT_IN_FORCE"`
@@ -1080,6 +1164,7 @@
 - qua schema dùng chung `SpendDecisionBodyDto` (xem mục Schema dùng chung)
 
 ### [spendBatchDecide](../reference/spend-and-finance-review.md#spendbatchdecide)
+
 - contract `declared.responseContent.409`: — → `["application/json"]`
 - contract `declared.responseHeaders.409`: — → `[]`
 - contract `declared.statuses`: `["200","400","401","404","413","415","422","429","503"]` → `["200","400","401","404","409","413","415","422","429","503"]`
@@ -1121,6 +1206,7 @@
 - qua schema dùng chung `BatchDecisionResponseDto` (xem mục Schema dùng chung)
 
 ### [grantQueueList](../reference/access-requests.md#grantqueuelist)
+
 - contract `declared.parameters`: `["query:beneficiaryEmployeeId","query:page","query:pageSize"]` → `["query:beneficiaryEmployeeId","query:page","query:pageSize","query:planId","…`
 - mô tả `parameters."query:planId".description`: — → `"Only the people waiting for this plan: what the stock of the plan lists to g…`
 - contract `parameters."query:planId".in`: — → `"query"`
@@ -1138,6 +1224,7 @@
 - qua schema dùng chung `GrantQueueResponseDto` (xem mục Schema dùng chung)
 
 ### [assessmentQueueList](../reference/requests-new-software-and-service-accounts.md#assessmentqueuelist)
+
 - contract `declared.parameters`: `["query:page","query:pageSize"]` → `["query:departmentId","query:page","query:pageSize"]`
 - mô tả `parameters."query:departmentId".description`: — → `"Only the proposals of this department; a department outside the departments …`
 - contract `parameters."query:departmentId".in`: — → `"query"`
@@ -1148,6 +1235,7 @@
 - qua schema dùng chung `AssessmentQueueResponseDto` (xem mục Schema dùng chung)
 
 ### [accessRequestRenewalSubmit](../reference/access-requests.md#accessrequestrenewalsubmit)
+
 - mô tả `responses.201.description`: `"The holder of a right that has an end date, or the head of their department,…` → `"The holder of a right that has an end date asks to go on using it, for a num…`
 - mô tả `responses.409.content."application/json".examples."ACCESS_REQUEST.OPEN_LIMIT_REACHED".summary`: `"The person already has as many requests for new access open as they may."` → —
 - contract `responses.409.content."application/json".examples."ACCESS_REQUEST.OPEN_LIMIT_REACHED".value.error.code`: `"ACCESS_REQUEST.OPEN_LIMIT_REACHED"` → —
@@ -1223,10 +1311,12 @@
 - qua schema dùng chung `RenewalResponseDto` (xem mục Schema dùng chung)
 
 ### [groupRequestCheck](../reference/group-requests.md#grouprequestcheck)
+
 - qua schema dùng chung `GroupBodyDto` (xem mục Schema dùng chung)
 - qua schema dùng chung `GroupCheckResponseDto` (xem mục Schema dùng chung)
 
 ### [groupRequestSubmit](../reference/group-requests.md#grouprequestsubmit)
+
 - mô tả `responses.422.content."application/json".examples."ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE".summary`: — → `"The time of use is a whole number of months: from 1 to 9 for a plan bought b…`
 - contract `responses.422.content."application/json".examples."ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE".value.error.code`: — → `"ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE"`
 - contract `responses.422.content."application/json".examples."ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE".value.error.message`: — → `"The time of use is a whole number of months: from 1 to 9 for a plan bought b…`
@@ -1253,6 +1343,7 @@
 - qua schema dùng chung `GroupResponseDto` (xem mục Schema dùng chung)
 
 ### [accessRequestLineNeedDecide](../reference/group-requests.md#accessrequestlineneeddecide)
+
 - mô tả `responses.200.description`: `"The person who holds a need step decides all the people of that step at once…` → `"The person who holds a need step answers one checklist of the policy in forc…`
 - mô tả `responses.409.content."application/json".examples."POLICY.NOT_IN_FORCE".summary`: — → `"The policy of the step has no version in force."`
 - contract `responses.409.content."application/json".examples."POLICY.NOT_IN_FORCE".value.error.code`: — → `"POLICY.NOT_IN_FORCE"`
@@ -1290,6 +1381,7 @@
 - qua schema dùng chung `LineNeedDecisionBodyDto` (xem mục Schema dùng chung)
 
 ### [spendApprovalLineDecide](../reference/group-requests.md#spendapprovallinedecide)
+
 - mô tả `responses.200.description`: `"The person the spend step is given to decides all the people whose need is c…` → `"The person the spend step is given to answers one checklist for the group an…`
 - mô tả `responses.409.content."application/json".examples."POLICY.NOT_IN_FORCE".summary`: — → `"The policy of the step has no version in force."`
 - contract `responses.409.content."application/json".examples."POLICY.NOT_IN_FORCE".value.error.code`: — → `"POLICY.NOT_IN_FORCE"`
@@ -1326,15 +1418,19 @@
 - qua schema dùng chung `LineSpendDecisionBodyDto` (xem mục Schema dùng chung)
 
 ### [accessRequestLineWithdraw](../reference/group-requests.md#accessrequestlinewithdraw)
+
 - qua schema dùng chung `GroupResponseDto` (xem mục Schema dùng chung)
 
 ### [accessRequestLineCloseForDeparture](../reference/group-requests.md#accessrequestlineclosefordeparture)
+
 - qua schema dùng chung `GroupResponseDto` (xem mục Schema dùng chung)
 
 ### [departmentAccessRequestList](../reference/access-requests.md#departmentaccessrequestlist)
+
 - qua schema dùng chung `DepartmentAccessRequestPageResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetProposalSubmit](../reference/budgets.md#budgetproposalsubmit)
+
 - mô tả `responses.201.description`: `"The proposal of the department for a Cost Center and a year that is running …` → `"The proposal of the department for a Cost Center and a year that is running …`
 - mô tả `responses.409.content."application/json".examples."BUDGET_CYCLE.LOCKED".summary`: — → `"The budget cycle of 2027 is locked: its submission deadline has passed."`
 - contract `responses.409.content."application/json".examples."BUDGET_CYCLE.LOCKED".value.error.code`: — → `"BUDGET_CYCLE.LOCKED"`
@@ -1384,9 +1480,11 @@
 - qua schema dùng chung `ProposalResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetProposalGet](../reference/budgets.md#budgetproposalget)
+
 - qua schema dùng chung `ProposalResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetProposalWithdraw](../reference/budgets.md#budgetproposalwithdraw)
+
 - mô tả `responses.409.content."application/json".examples."BUDGET_CYCLE.LOCKED".summary`: — → `"The budget cycle of 2027 is locked: its submission deadline has passed."`
 - contract `responses.409.content."application/json".examples."BUDGET_CYCLE.LOCKED".value.error.code`: — → `"BUDGET_CYCLE.LOCKED"`
 - contract `responses.409.content."application/json".examples."BUDGET_CYCLE.LOCKED".value.error.details.year`: — → `2027`
@@ -1403,6 +1501,7 @@
 - qua schema dùng chung `ProposalResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetProposalReturn](../reference/budgets.md#budgetproposalreturn)
+
 - mô tả `responses.200.description`: `"Finance gives the proposal back with the reason that must go with it; the he…` → `"Finance gives the proposal back with the reason that must go with it, before…`
 - mô tả `responses.409.content."application/json".examples."BUDGET_CYCLE.LOCKED".summary`: — → `"The budget cycle of 2027 is locked: its submission deadline has passed."`
 - contract `responses.409.content."application/json".examples."BUDGET_CYCLE.LOCKED".value.error.code`: — → `"BUDGET_CYCLE.LOCKED"`
@@ -1420,6 +1519,7 @@
 - qua schema dùng chung `ProposalResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetProposalResubmit](../reference/budgets.md#budgetproposalresubmit)
+
 - mô tả `responses.201.description`: `"A new proposal with the corrected lines, pointing at the one given back, whi…` → `"A new proposal with the corrected files, amount and note, pointing at the on…`
 - mô tả `responses.409.content."application/json".examples."BUDGET_CYCLE.LOCKED".summary`: — → `"The budget cycle of 2027 is locked: its submission deadline has passed."`
 - contract `responses.409.content."application/json".examples."BUDGET_CYCLE.LOCKED".value.error.code`: — → `"BUDGET_CYCLE.LOCKED"`
@@ -1468,6 +1568,7 @@
 - qua schema dùng chung `ResubmissionBodyDto` (xem mục Schema dùng chung)
 
 ### [budgetVersionCreate](../reference/budgets.md#budgetversioncreate)
+
 - mô tả `responses.201.description`: `"A draft with the base and the reserve (the default share of the base unless …` → `"A draft with one figure for the year and no line: the base Finance gives, or…`
 - contract `responses.409.content."application/json".examples."BUDGET.BASELINE_VERSION_NOT_ALLOWED".value.error.details.reason`: `"HAS_HEAD"` → `"HAS_PROPOSAL"`
 - mô tả `responses.409.description`: `"The proposal is neither waiting nor reviewed with its latest version refused…` → `"The proposal is neither waiting nor reviewed with its latest version refused…`
@@ -1481,11 +1582,13 @@
 - qua schema dùng chung `VersionResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetVersionGet](../reference/budgets.md#budgetversionget)
+
 - mô tả `responses.200.description`: `"The version without its lines, which are a paged list of their own."` → `"One figure for the year: the base, the reserve and their total, what the Cos…`
 - mô tả `responses.404.description`: `"The version or the line does not exist (BUDGET.VERSION_NOT_FOUND, BUDGET.LIN…` → `"The version does not exist (BUDGET.VERSION_NOT_FOUND)."`
 - qua schema dùng chung `VersionResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetVersionUpdate](../reference/budgets.md#budgetversionupdate)
+
 - mô tả `responses.200.description`: `"The base, the reserve with its reason, and the forecast by quarter; the tota…` → `"The base, and the reserve as a share (reservePercent) or as an amount with i…`
 - mô tả `responses.404.description`: `"The version or the line does not exist (BUDGET.VERSION_NOT_FOUND, BUDGET.LIN…` → `"The version does not exist (BUDGET.VERSION_NOT_FOUND)."`
 - mô tả `responses.422.content."application/json".examples."BUDGET.QUARTERS_MISMATCH".summary`: `"The four quarters do not add up to the total of the version."` → —
@@ -1498,6 +1601,7 @@
 - qua schema dùng chung `VersionResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetVersionSend](../reference/budgets.md#budgetversionsend)
+
 - mô tả `responses.200.description`: `"The version waits for the spending approver. A reserve that is not the defau…` → `"The version waits for the spending approver. It is sent with one file at lea…`
 - mô tả `responses.404.description`: `"The version or the line does not exist (BUDGET.VERSION_NOT_FOUND, BUDGET.LIN…` → `"The version does not exist (BUDGET.VERSION_NOT_FOUND)."`
 - mô tả `responses.409.content."application/json".examples."BUDGET_CYCLE.NOT_OPEN".summary`: — → `"The budget cycle of 2027 is not open yet."`
@@ -1535,6 +1639,7 @@
 - qua schema dùng chung `VersionResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetVersionDecide](../reference/budgets.md#budgetversiondecide)
+
 - mô tả `responses.200.description`: `"The spending approver approves a version that was sent (it becomes the curre…` → `"The spending approver approves a version that was sent (it becomes the curre…`
 - mô tả `responses.404.description`: `"The version or the line does not exist (BUDGET.VERSION_NOT_FOUND, BUDGET.LIN…` → `"The version does not exist (BUDGET.VERSION_NOT_FOUND)."`
 - mô tả `responses.409.content."application/json".examples."BUDGET_VERSION.OVER_CEILING".summary`: — → `"The versions of the year add up to more than the annual ceiling less the sha…`
@@ -1587,15 +1692,19 @@
 - qua schema dùng chung `VersionResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetMine](../reference/budgets.md#budgetmine)
+
 - qua schema dùng chung `MineResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetSummary](../reference/budgets.md#budgetsummary)
+
 - qua schema dùng chung `BudgetSummaryResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetTable](../reference/budgets.md#budgettable)
+
 - qua schema dùng chung `BudgetTablePageResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetCommitmentList](../reference/budgets.md#budgetcommitmentlist)
+
 - quyền khai ở controller roles:FINANCE → roles:FINANCE,MANAGER
 - contract `declared.parameters`: `["query:attached","query:costCenterId","query:page","query:pageSize","query:r…` → `["query:attached","query:costCenterId","query:longTerm","query:page","query:p…`
 - mô tả `parameters."query:longTerm".description`: — → `"true lists the long-term commitments of the quarterly review: every commitme…`
@@ -1607,20 +1716,25 @@
 - mô tả `responses.403.description`: `"Only Finance reads the commitments."` → `"Only Finance, and the head of a department for the Cost Centers they head, r…`
 
 ### [budgetCommitmentReleases](../reference/budgets.md#budgetcommitmentreleases)
+
 - mô tả `responses.403.description`: `"Only Finance reads the commitments."` → `"Only Finance, and the head of a department for the Cost Centers they head, r…`
 
 ### [budgetCommitmentInvoiceList](../reference/budgets.md#budgetcommitmentinvoicelist)
+
 - qua schema dùng chung `InvoiceListResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetCycleList](../reference/budgets.md#budgetcyclelist)
+
 - mô tả `responses.200.description`: `"A page of the budget cycles of the organization, the latest year first, each…` → `"A page of the budget cycles of the organization, the latest year first, each…`
 - qua schema dùng chung `CycleListResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetCycleGet](../reference/budgets.md#budgetcycleget)
+
 - mô tả `responses.200.description`: `"The cycle of the year: deadlines, annual ceiling, shared-pool reserve, ceili…` → `"The cycle of the year: deadlines, annual ceiling, shared-pool reserve, what …`
 - qua schema dùng chung `CycleResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetCycleUpdate](../reference/budgets.md#budgetcycleupdate)
+
 - contract `declared.responseContent.409`: — → `["application/json"]`
 - contract `declared.responseHeaders.409`: — → `[]`
 - contract `declared.statuses`: `["200","400","401","403","404","413","415","422","429","503"]` → `["200","400","401","403","404","409","413","415","422","429","503"]`
@@ -1645,6 +1759,7 @@
 - qua schema dùng chung `UpdateCycleBodyDto` (xem mục Schema dùng chung)
 
 ### [budgetCycleOpen](../reference/budgets.md#budgetcycleopen)
+
 - contract `declared.parameters`: `[]` → `["path:year"]`
 - contract `declared.requestContent`: `["application/json"]` → `[]`
 - contract `declared.responseContent.400`: `["application/json"]` → —
@@ -1740,49 +1855,63 @@
 - qua schema dùng chung `OpenCycleBodyDto` (xem mục Schema dùng chung)
 
 ### [budgetCycleBaseline](../reference/budgets.md#budgetcyclebaseline)
+
 - qua schema dùng chung `BaselineResponseDto` (xem mục Schema dùng chung)
 
 ### [budgetCyclePackage](../reference/budgets.md#budgetcyclepackage)
+
 - mô tả `responses.200.description`: `"The year against its annual ceiling: the annual ceiling, the shared-pool res…` → `"The year against its annual ceiling: the annual ceiling, the shared-pool res…`
 - qua schema dùng chung `PackageResponseDto` (xem mục Schema dùng chung)
 
 ### [deviceList](../reference/devices-and-ai-usage.md#devicelist)
+
 - mô tả `responses.200.description`: `"A page of machines ordered by asset code, each with its holder and the state…` → `"A page of machines ordered by asset code, each with its holder, the state of…`
 - qua schema dùng chung `DevicePageResponseDto` (xem mục Schema dùng chung)
 
 ### [deviceCreate](../reference/devices-and-ai-usage.md#devicecreate)
+
 - qua schema dùng chung `DeviceDetailResponseDto` (xem mục Schema dùng chung)
 
 ### [deviceGet](../reference/devices-and-ai-usage.md#deviceget)
+
 - qua schema dùng chung `DeviceDetailResponseDto` (xem mục Schema dùng chung)
 
 ### [deviceHolderChange](../reference/devices-and-ai-usage.md#deviceholderchange)
+
 - qua schema dùng chung `DeviceDetailResponseDto` (xem mục Schema dùng chung)
 
 ### [deviceRetire](../reference/devices-and-ai-usage.md#deviceretire)
+
 - qua schema dùng chung `DeviceDetailResponseDto` (xem mục Schema dùng chung)
 
 ### [reportingCurrencyGet](../reference/settings-and-money.md#reportingcurrencyget)
+
 - mô tả `responses.200.description`: `"The currency every converted value is kept in."` → `"The reporting currency: the one currency every amount is entered and kept in."`
 - mô tả `responses.403.description`: `"Only the Super Admin reads or sets the reporting currency."` → `"Only the Super Admin reads the reporting currency."`
 
 ### [usageImportUpload](../reference/usage-ghost-seats.md#usageimportupload)
+
 - mô tả `responses.201.description`: `"The report was read and every row judged against the people and the seats as…` → `"The report was read and every row judged against the people and the seats as…`
 - qua schema dùng chung `UsageImportResponseDto` (xem mục Schema dùng chung)
 
 ### [usageImportGet](../reference/usage-ghost-seats.md#usageimportget)
+
 - qua schema dùng chung `UsageImportResponseDto` (xem mục Schema dùng chung)
 
 ### [usageImportRowList](../reference/usage-ghost-seats.md#usageimportrowlist)
+
 - mô tả `responses.200.description`: `"A page of the rows in the order of the file, each with its days, who it was …` → `"A page of the rows in the order of the file, each with its days, how it was …`
 
 ### [usageImportConfirm](../reference/usage-ghost-seats.md#usageimportconfirm)
+
 - qua schema dùng chung `UsageImportConfirmationResponseDto` (xem mục Schema dùng chung)
 
 ### [usageImportCancel](../reference/usage-ghost-seats.md#usageimportcancel)
+
 - qua schema dùng chung `UsageImportResponseDto` (xem mục Schema dùng chung)
 
 ### [usageUnmatchedIdentityList](../reference/usage-ghost-seats.md#usageunmatchedidentitylist)
+
 - contract `declared.parameters`: `["query:applicationId","query:page","query:pageSize","query:status"]` → `["query:applicationId","query:importId","query:page","query:pageSize","query:…`
 - contract `parameters."query:importId".in`: — → `"query"`
 - contract `parameters."query:importId".name`: — → `"importId"`
@@ -1792,9 +1921,11 @@
 - mô tả `responses.200.description`: `"The queue: the open identifiers and the dismissed ones (dismissing keeps the…` → `"The queue: the open identifiers and the dismissed ones (dismissing keeps the…`
 
 ### [meGet](../reference/auth-session.md#meget)
+
 - qua schema dùng chung `MeResponseDto` (xem mục Schema dùng chung)
 
 ### [ghostSeatDecisionCreate](../reference/usage-ghost-seats.md#ghostseatdecisioncreate)
+
 - mô tả `responses.201.description`: `"The choice was saved for every recommendation of the batch: kept or exempted…` → `"The choice was saved for every recommendation of the batch: kept or exempted…`
 - mô tả `responses.409.content."application/json".examples."POLICY.NOT_IN_FORCE".summary`: — → `"The policy of the step has no version in force."`
 - contract `responses.409.content."application/json".examples."POLICY.NOT_IN_FORCE".value.error.code`: — → `"POLICY.NOT_IN_FORCE"`
@@ -1831,36 +1962,43 @@
 - qua schema dùng chung `GhostSeatDecisionBodyDto` (xem mục Schema dùng chung)
 
 ### [managerDashboardGet](../reference/dashboards.md#managerdashboardget)
+
 - qua schema dùng chung `ManagerDashboardResponseDto` (xem mục Schema dùng chung)
 
 ### [itAdminDashboardGet](../reference/dashboards.md#itadmindashboardget)
+
 - qua schema dùng chung `ItAdminDashboardResponseDto` (xem mục Schema dùng chung)
 
 ## Schema dùng chung đổi
 
 ### `EmployeeResponseDto`
+
 - contract `properties.data.properties.contractEndDate.nullable`: — → `true`
 - contract `properties.data.properties.contractEndDate.type`: — → `"string"`
 - contract `properties.data.required`: `["department","employeeCode","employmentType","fullName","hireDate","id","job…` → `["contractEndDate","department","employeeCode","employmentType","fullName","h…`
 
 ### `CreateEmployeeBodyDto`
+
 - mô tả `properties.contractEndDate.description`: — → `"A date that must exist, as YYYY-MM-DD: the last day of the contract of a con…`
 - contract `properties.contractEndDate.format`: — → `"date"`
 - contract `properties.contractEndDate.nullable`: — → `true`
 - contract `properties.contractEndDate.type`: — → `"string"`
 
 ### `UpdateEmployeeBodyDto`
+
 - mô tả `properties.contractEndDate.description`: — → `"A date that must exist, as YYYY-MM-DD: the last day of the contract of a con…`
 - contract `properties.contractEndDate.format`: — → `"date"`
 - contract `properties.contractEndDate.nullable`: — → `true`
 - contract `properties.contractEndDate.type`: — → `"string"`
 
 ### `MaintainedEmployeeResponseDto`
+
 - contract `properties.data.properties.contractEndDate.nullable`: — → `true`
 - contract `properties.data.properties.contractEndDate.type`: — → `"string"`
 - contract `properties.data.required`: `["employeeCode","employmentType","fullName","hireDate","id","jobTitle","statu…` → `["contractEndDate","employeeCode","employmentType","fullName","hireDate","id"…`
 
 ### `ApplicationPageResponseDto`
+
 - contract `properties.data.properties.items.items.properties.dataSensitivity.enum`: `["HIGH","LOW","MEDIUM"]` → `["HIGH","LOW","MEDIUM",null]`
 - contract `properties.data.properties.items.items.properties.dataSensitivity.nullable`: — → `true`
 - contract `properties.data.properties.items.items.properties.functionalGroup.nullable`: `true` → —
@@ -1871,6 +2009,7 @@
 - contract `properties.data.properties.items.items.required`: `["dataSensitivity","functionalGroup","id","isCommunicationService","kind","na…` → `["dataSensitivity","functionalGroup","id","isCommunicationService","kind","lo…`
 
 ### `DeclareApplicationBodyDto`
+
 - contract ``: — → `{}`
 - contract `additionalProperties`: `false` → —
 - contract `properties.communication.additionalProperties`: `false` → —
@@ -1901,6 +2040,7 @@
 - contract `type`: `"object"` → —
 
 ### `CreatedApplicationResponseDto`
+
 - contract `properties.data.properties.communication.additionalProperties`: `false` → —
 - contract `properties.data.properties.communication.properties.callsOrMeetings.type`: `"boolean"` → —
 - contract `properties.data.properties.communication.properties.isCommunicationService.type`: `"boolean"` → —
@@ -1953,6 +2093,7 @@
 - contract `properties.data.required`: `["communication","createdAt","dataSensitivity","dictionaryServiceLineId","dom…` → `["createdAt","dataSensitivity","dictionaryServiceLineId","domains","functiona…`
 
 ### `ApplicationDetailResponseDto`
+
 - contract `properties.data.properties.communication.additionalProperties`: `false` → —
 - contract `properties.data.properties.communication.properties.callsOrMeetings.type`: `"boolean"` → —
 - contract `properties.data.properties.communication.properties.isCommunicationService.type`: `"boolean"` → —
@@ -1972,6 +2113,7 @@
 - contract `properties.data.required`: `["communication","createdAt","dataSensitivity","dictionaryServiceLineId","dom…` → `["createdAt","dataSensitivity","dictionaryServiceLineId","domains","functiona…`
 
 ### `UpdateApplicationBodyDto`
+
 - contract `properties.communication.additionalProperties`: `false` → —
 - contract `properties.communication.properties.callsOrMeetings.type`: `"boolean"` → —
 - contract `properties.communication.properties.mailbox.type`: `"boolean"` → —
@@ -1990,6 +2132,7 @@
 - contract `properties.logoUrl.type`: — → `"string"`
 
 ### `ApplicationResponseDto`
+
 - contract `properties.data.properties.communication.additionalProperties`: `false` → —
 - contract `properties.data.properties.communication.properties.callsOrMeetings.type`: `"boolean"` → —
 - contract `properties.data.properties.communication.properties.isCommunicationService.type`: `"boolean"` → —
@@ -2009,6 +2152,7 @@
 - contract `properties.data.required`: `["communication","createdAt","dataSensitivity","dictionaryServiceLineId","dom…` → `["createdAt","dataSensitivity","dictionaryServiceLineId","domains","functiona…`
 
 ### `FunctionalGroupPageResponseDto`
+
 - mô tả `properties.data.properties.items.items.properties.systemKey.description`: — → `"COMMUNICATION (Liên lạc) or OTHER (Khác) for the two fixed groups, which are…`
 - contract `properties.data.properties.items.items.properties.systemKey.enum`: — → `["COMMUNICATION","OTHER",null]`
 - contract `properties.data.properties.items.items.properties.systemKey.nullable`: — → `true`
@@ -2016,6 +2160,7 @@
 - contract `properties.data.properties.items.items.required`: `["createdAt","id","name","status","updatedAt"]` → `["createdAt","id","name","status","systemKey","updatedAt"]`
 
 ### `FunctionalGroupResponseDto`
+
 - mô tả `properties.data.properties.systemKey.description`: — → `"COMMUNICATION (Liên lạc) or OTHER (Khác) for the two fixed groups, which are…`
 - contract `properties.data.properties.systemKey.enum`: — → `["COMMUNICATION","OTHER",null]`
 - contract `properties.data.properties.systemKey.nullable`: — → `true`
@@ -2023,24 +2168,28 @@
 - contract `properties.data.required`: `["createdAt","id","name","status","updatedAt"]` → `["createdAt","id","name","status","systemKey","updatedAt"]`
 
 ### `PlanPageResponseDto`
+
 - mô tả `properties.data.properties.items.items.properties.applicationLogoUrl.description`: — → `"The https link to the logo image of the application, or null. It may be brok…`
 - contract `properties.data.properties.items.items.properties.applicationLogoUrl.nullable`: — → `true`
 - contract `properties.data.properties.items.items.properties.applicationLogoUrl.type`: — → `"string"`
 - contract `properties.data.properties.items.items.required`: `["applicationId","applicationName","controlLevel","createdAt","dataLossOnRemo…` → `["applicationId","applicationLogoUrl","applicationName","controlLevel","creat…`
 
 ### `PlanResponseDto`
+
 - mô tả `properties.data.properties.applicationLogoUrl.description`: — → `"The https link to the logo image of the application, or null. It may be brok…`
 - contract `properties.data.properties.applicationLogoUrl.nullable`: — → `true`
 - contract `properties.data.properties.applicationLogoUrl.type`: — → `"string"`
 - contract `properties.data.required`: `["applicationId","applicationName","controlLevel","createdAt","dataLossOnRemo…` → `["applicationId","applicationLogoUrl","applicationName","controlLevel","creat…`
 
 ### `PlanDetailResponseDto`
+
 - mô tả `properties.data.properties.applicationLogoUrl.description`: — → `"The https link to the logo image of the application, or null. It may be brok…`
 - contract `properties.data.properties.applicationLogoUrl.nullable`: — → `true`
 - contract `properties.data.properties.applicationLogoUrl.type`: — → `"string"`
 - contract `properties.data.required`: `["applicationId","applicationName","controlLevel","createdAt","dataLossOnRemo…` → `["applicationId","applicationLogoUrl","applicationName","controlLevel","creat…`
 
 ### `SubscriptionPageResponseDto`
+
 - mô tả `properties.data.properties.items.items.properties.daysLeft.description`: — → `"The days from today to the deadline the point counts to; negative once it is…`
 - contract `properties.data.properties.items.items.properties.daysLeft.maximum`: — → `9007199254740991`
 - contract `properties.data.properties.items.items.properties.daysLeft.minimum`: — → `-9007199254740991`
@@ -2109,6 +2258,7 @@
 - contract `properties.data.properties.items.items.required`: `["adminNote","alerts","allowsMidTermReduction","applicationId","applicationNa…` → `["adminNote","alerts","allowsMidTermReduction","applicationId","applicationNa…`
 
 ### `DeclareSubscriptionBodyDto`
+
 - contract `properties.originalPrice.additionalProperties`: — → `false`
 - mô tả `properties.originalPrice.description`: — → `"The price the vendor quoted in another currency, kept beside the price in do…`
 - contract `properties.originalPrice.properties.amount.maxLength`: — → `40`
@@ -2120,6 +2270,7 @@
 - mô tả `properties.unitPrice.description`: — → `"The unit price in dong: a decimal string in major units, currency VND. Anoth…`
 
 ### `SubscriptionResponseDto`
+
 - mô tả `properties.data.properties.daysLeft.description`: — → `"The days from today to the deadline the point counts to; negative once it is…`
 - contract `properties.data.properties.daysLeft.maximum`: — → `9007199254740991`
 - contract `properties.data.properties.daysLeft.minimum`: — → `-9007199254740991`
@@ -2188,6 +2339,7 @@
 - contract `properties.data.required`: `["adminNote","alerts","allowsMidTermReduction","applicationId","applicationNa…` → `["adminNote","alerts","allowsMidTermReduction","applicationId","applicationNa…`
 
 ### `UpdateSubscriptionBodyDto`
+
 - contract `properties.originalPrice.additionalProperties`: — → `false`
 - mô tả `properties.originalPrice.description`: — → `"The original price the vendor quoted; null takes the recorded one away."`
 - contract `properties.originalPrice.nullable`: — → `true`
@@ -2200,6 +2352,7 @@
 - mô tả `properties.unitPrice.description`: — → `"The unit price in dong: a decimal string in major units, currency VND. Anoth…`
 
 ### `CreateContractBodyDto`
+
 - mô tả `properties.effectiveFrom.description`: — → `"The day the contract begins. Needed to make one. A calendar date as YYYY-MM-…`
 - contract `properties.effectiveFrom.format`: — → `"date"`
 - contract `properties.effectiveFrom.type`: — → `"string"`
@@ -2219,6 +2372,7 @@
 - contract `properties.vendorId.type`: — → `"string"`
 
 ### `ContractResponseDto`
+
 - mô tả `properties.data.properties.contract.properties.applicationIds.description`: — → `"The applications of the linked subscriptions, each once. Read their usage so…`
 - contract `properties.data.properties.contract.properties.applicationIds.items.format`: — → `"uuid"`
 - contract `properties.data.properties.contract.properties.applicationIds.items.type`: — → `"string"`
@@ -2312,9 +2466,11 @@
 - contract `properties.data.properties.contract.required`: `["createdAt","createdBy","id","name"]` → `["applicationIds","createdAt","createdBy","documents","effectiveFrom","effect…`
 
 ### `CreateDocumentBodyDto`
+
 - contract `properties.purpose.enum`: `["CONTRACT_ATTACHMENT","COST_STATEMENT","IMPORT_SOURCE","PURCHASE_DOCUMENT","…` → `["CONTRACT_ATTACHMENT","IMPORT_SOURCE","PURCHASE_DOCUMENT","SIGNATURE_RECORD"…`
 
 ### `RequestableApplicationPageResponseDto`
+
 - contract `properties.data.properties.items.items.properties.functionalGroup.nullable`: `true` → —
 - mô tả `properties.data.properties.items.items.properties.logoUrl.description`: — → `"The https link to the logo image, or null. It may be broken: show the first …`
 - contract `properties.data.properties.items.items.properties.logoUrl.nullable`: — → `true`
@@ -2322,6 +2478,7 @@
 - contract `properties.data.properties.items.items.required`: `["canSubmit","costsMoney","functionalGroup","id","kind","name","planCount","s…` → `["canSubmit","costsMoney","functionalGroup","id","kind","logoUrl","name","pla…`
 
 ### `RequestableApplicationResponseDto`
+
 - contract `properties.data.properties.dataSensitivity.enum`: `["HIGH","LOW","MEDIUM"]` → `["HIGH","LOW","MEDIUM",null]`
 - contract `properties.data.properties.dataSensitivity.nullable`: — → `true`
 - contract `properties.data.properties.functionalGroup.nullable`: `true` → —
@@ -2331,18 +2488,21 @@
 - contract `properties.data.required`: `["canSubmit","costsMoney","dataSensitivity","functionalGroup","id","kind","na…` → `["canSubmit","costsMoney","dataSensitivity","functionalGroup","id","kind","lo…`
 
 ### `RequestablePlanPageResponseDto`
+
 - mô tả `properties.data.properties.items.items.properties.application.properties.logoUrl.description`: — → `"The https link to the logo image that the IT Admin pasted, or null. The serv…`
 - contract `properties.data.properties.items.items.properties.application.properties.logoUrl.nullable`: — → `true`
 - contract `properties.data.properties.items.items.properties.application.properties.logoUrl.type`: — → `"string"`
 - contract `properties.data.properties.items.items.properties.application.required`: `["id","kind","name"]` → `["id","kind","logoUrl","name"]`
 
 ### `RequestablePlanResponseDto`
+
 - mô tả `properties.data.properties.application.properties.logoUrl.description`: — → `"The https link to the logo image that the IT Admin pasted, or null. The serv…`
 - contract `properties.data.properties.application.properties.logoUrl.nullable`: — → `true`
 - contract `properties.data.properties.application.properties.logoUrl.type`: — → `"string"`
 - contract `properties.data.properties.application.required`: `["id","kind","name"]` → `["id","kind","logoUrl","name"]`
 
 ### `AssignmentPageResponseDto`
+
 - mô tả `properties.data.properties.items.items.properties.plan.properties.logoUrl.description`: — → `"The https link to the logo image of the application that the IT Admin pasted…`
 - contract `properties.data.properties.items.items.properties.plan.properties.logoUrl.nullable`: — → `true`
 - contract `properties.data.properties.items.items.properties.plan.properties.logoUrl.type`: — → `"string"`
@@ -2361,42 +2521,49 @@
 - contract `properties.data.properties.items.items.required`: `["accountIdentifier","cancelledAt","costCenter","costCenterId","createdAt","e…` → `["accountIdentifier","cancelledAt","costCenter","costCenterId","createdAt","e…`
 
 ### `DepartmentSoftwareListResponseDto`
+
 - mô tả `properties.data.properties.items.items.properties.applicationLogoUrl.description`: — → `"The https link to the logo image that the IT Admin pasted, or null. The serv…`
 - contract `properties.data.properties.items.items.properties.applicationLogoUrl.nullable`: — → `true`
 - contract `properties.data.properties.items.items.properties.applicationLogoUrl.type`: — → `"string"`
 - contract `properties.data.properties.items.items.required`: `["addedAt","applicationId","applicationName","entryId","note","planId","planN…` → `["addedAt","applicationId","applicationLogoUrl","applicationName","entryId","…`
 
 ### `DepartmentSoftwareChangesResponseDto`
+
 - mô tả `properties.data.properties.added.items.properties.applicationLogoUrl.description`: — → `"The https link to the logo image that the IT Admin pasted, or null. The serv…`
 - contract `properties.data.properties.added.items.properties.applicationLogoUrl.nullable`: — → `true`
 - contract `properties.data.properties.added.items.properties.applicationLogoUrl.type`: — → `"string"`
 - contract `properties.data.properties.added.items.required`: `["addedAt","applicationId","applicationName","entryId","note","planId","planN…` → `["addedAt","applicationId","applicationLogoUrl","applicationName","entryId","…`
 
 ### `MyDepartmentSoftwareListResponseDto`
+
 - mô tả `properties.data.properties.items.items.properties.applicationLogoUrl.description`: — → `"The https link to the logo image that the IT Admin pasted, or null. The serv…`
 - contract `properties.data.properties.items.items.properties.applicationLogoUrl.nullable`: — → `true`
 - contract `properties.data.properties.items.items.properties.applicationLogoUrl.type`: — → `"string"`
 - contract `properties.data.properties.items.items.required`: `["addedAt","applicationId","applicationName","entryId","note","planId","planN…` → `["addedAt","applicationId","applicationLogoUrl","applicationName","entryId","…`
 
 ### `DepartmentSoftwareProposalResponseDto`
+
 - mô tả `properties.data.properties.proposal.properties.applicationLogoUrl.description`: — → `"The https link to the logo image that the IT Admin pasted, or null. The serv…`
 - contract `properties.data.properties.proposal.properties.applicationLogoUrl.nullable`: — → `true`
 - contract `properties.data.properties.proposal.properties.applicationLogoUrl.type`: — → `"string"`
 - contract `properties.data.properties.proposal.required`: `["applicationId","applicationName","decidedAt","decisionReason","department",…` → `["applicationId","applicationLogoUrl","applicationName","decidedAt","decision…`
 
 ### `DepartmentSoftwareProposalListResponseDto`
+
 - mô tả `properties.data.properties.items.items.properties.applicationLogoUrl.description`: — → `"The https link to the logo image that the IT Admin pasted, or null. The serv…`
 - contract `properties.data.properties.items.items.properties.applicationLogoUrl.nullable`: — → `true`
 - contract `properties.data.properties.items.items.properties.applicationLogoUrl.type`: — → `"string"`
 - contract `properties.data.properties.items.items.required`: `["applicationId","applicationName","decidedAt","decisionReason","department",…` → `["applicationId","applicationLogoUrl","applicationName","decidedAt","decision…`
 
 ### `DepartmentSoftwareAcceptanceResponseDto`
+
 - mô tả `properties.data.properties.proposal.properties.applicationLogoUrl.description`: — → `"The https link to the logo image that the IT Admin pasted, or null. The serv…`
 - contract `properties.data.properties.proposal.properties.applicationLogoUrl.nullable`: — → `true`
 - contract `properties.data.properties.proposal.properties.applicationLogoUrl.type`: — → `"string"`
 - contract `properties.data.properties.proposal.required`: `["applicationId","applicationName","decidedAt","decisionReason","department",…` → `["applicationId","applicationLogoUrl","applicationName","decidedAt","decision…`
 
 ### `GrantResponseDto`
+
 - mô tả `properties.data.properties.task.properties.k1Checklist.description`: `"Present on a K1 revocation that can still be completed (the steps to tick) a…` → `"Present on a K1 task that can still be completed (the steps to tick) and on …`
 - contract `properties.data.properties.task.properties.k1Checklist.properties.items.items.properties.code.enum`: `["EVIDENCE_RECORDED","MAILBOX_LOCKED","MAILBOX_PASSWORD_RESET","RENEWAL_DISAB…` → `["COMPANY_EMAIL_REGISTERED","EVIDENCE_RECORDED","MAILBOX_LOCKED","MAILBOX_PAS…`
 - contract `properties.data.properties.task.properties.k1Checklist.properties.variant.enum`: `["DEPARTURE","STILL_EMPLOYED"]` → `["DEPARTURE","GRANT","STILL_EMPLOYED"]`
@@ -2407,6 +2574,7 @@
 - contract `properties.data.properties.task.required`: `["accountIdentifier","assignmentId","attempts","availableDecisions","benefici…` → `["accountIdentifier","assignmentId","attempts","availableDecisions","benefici…`
 
 ### `TaskPageResponseDto`
+
 - mô tả `properties.data.properties.items.items.properties.termCutAt.description`: — → `"A calendar date as YYYY-MM-DD."`
 - contract `properties.data.properties.items.items.properties.termCutAt.format`: — → `"date"`
 - contract `properties.data.properties.items.items.properties.termCutAt.nullable`: — → `true`
@@ -2414,6 +2582,7 @@
 - contract `properties.data.properties.items.items.required`: `["accountIdentifier","assignmentId","attempts","availableDecisions","benefici…` → `["accountIdentifier","assignmentId","attempts","availableDecisions","benefici…`
 
 ### `TaskResponseDto`
+
 - mô tả `properties.data.properties.task.properties.k1Checklist.description`: `"Present on a K1 revocation that can still be completed (the steps to tick) a…` → `"Present on a K1 task that can still be completed (the steps to tick) and on …`
 - contract `properties.data.properties.task.properties.k1Checklist.properties.items.items.properties.code.enum`: `["EVIDENCE_RECORDED","MAILBOX_LOCKED","MAILBOX_PASSWORD_RESET","RENEWAL_DISAB…` → `["COMPANY_EMAIL_REGISTERED","EVIDENCE_RECORDED","MAILBOX_LOCKED","MAILBOX_PAS…`
 - contract `properties.data.properties.task.properties.k1Checklist.properties.variant.enum`: `["DEPARTURE","STILL_EMPLOYED"]` → `["DEPARTURE","GRANT","STILL_EMPLOYED"]`
@@ -2424,6 +2593,7 @@
 - contract `properties.data.properties.task.required`: `["accountIdentifier","assignmentId","attempts","availableDecisions","benefici…` → `["accountIdentifier","assignmentId","attempts","availableDecisions","benefici…`
 
 ### `CompleteBodyDto`
+
 - contract `properties.k1Checklist.additionalProperties`: — → `false`
 - contract `properties.k1Checklist.properties.evidence.maxLength`: — → `2000`
 - contract `properties.k1Checklist.properties.evidence.type`: — → `"string"`
@@ -2441,15 +2611,18 @@
 - contract `properties.k1Checklist.type`: — → `"object"`
 
 ### `RevocationCompletionBodyDto`
+
 - contract `properties.k1Checklist.properties.items.items.properties.code.enum`: `["EVIDENCE_RECORDED","MAILBOX_LOCKED","MAILBOX_PASSWORD_RESET","RENEWAL_DISAB…` → `["COMPANY_EMAIL_REGISTERED","EVIDENCE_RECORDED","MAILBOX_LOCKED","MAILBOX_PAS…`
 
 ### `SaasIssueOptionsResponseDto`
+
 - mô tả `properties.data.properties.items.items.properties.plan.properties.logoUrl.description`: — → `"The https link to the logo image of the application that the IT Admin pasted…`
 - contract `properties.data.properties.items.items.properties.plan.properties.logoUrl.nullable`: — → `true`
 - contract `properties.data.properties.items.items.properties.plan.properties.logoUrl.type`: — → `"string"`
 - contract `properties.data.properties.items.items.properties.plan.required`: `["applicationName","planId","planName"]` → `["applicationName","logoUrl","planId","planName"]`
 
 ### `SaasIssueResponseDto`
+
 - contract `properties.data.properties.department.additionalProperties`: — → `false`
 - contract `properties.data.properties.department.nullable`: — → `true`
 - contract `properties.data.properties.department.properties.id.format`: — → `"uuid"`
@@ -2466,6 +2639,7 @@
 - contract `properties.data.required`: `["assignedByFallback","assignedItAdmin","assignmentId","category","closedAt",…` → `["assignedByFallback","assignedItAdmin","assignmentId","category","closedAt",…`
 
 ### `SaasIssuePageResponseDto`
+
 - contract `properties.data.properties.items.items.properties.department.additionalProperties`: — → `false`
 - contract `properties.data.properties.items.items.properties.department.nullable`: — → `true`
 - contract `properties.data.properties.items.items.properties.department.properties.id.format`: — → `"uuid"`
@@ -2482,12 +2656,14 @@
 - contract `properties.data.properties.items.items.required`: `["assignedItAdmin","assignmentId","category","code","createdAt","id","impact"…` → `["assignedItAdmin","assignmentId","category","code","createdAt","department",…`
 
 ### `MySoftwarePageResponseDto`
+
 - mô tả `properties.data.properties.items.items.properties.application.properties.logoUrl.description`: — → `"The https link to the logo image that the IT Admin pasted, or null. The serv…`
 - contract `properties.data.properties.items.items.properties.application.properties.logoUrl.nullable`: — → `true`
 - contract `properties.data.properties.items.items.properties.application.properties.logoUrl.type`: — → `"string"`
 - contract `properties.data.properties.items.items.properties.application.required`: `["id","name"]` → `["id","logoUrl","name"]`
 
 ### `AugmentedZodDto`
+
 - mô tả `oneOf.0.properties.expectedEndDate.description`: `"A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."` → —
 - contract `oneOf.0.properties.expectedEndDate.format`: `"date"` → —
 - contract `oneOf.0.properties.expectedEndDate.type`: `"string"` → —
@@ -2512,6 +2688,7 @@
 - contract `oneOf.1.properties.termMonths.type`: — → `"integer"`
 
 ### `DraftSubmitResponseDto`
+
 - contract `properties.data.properties.request.properties.cost.additionalProperties`: — → `false`
 - contract `properties.data.properties.request.properties.cost.nullable`: — → `true`
 - contract `properties.data.properties.request.properties.cost.properties.currentYear.additionalProperties`: — → `false`
@@ -2577,6 +2754,7 @@
 - contract `properties.data.properties.request.required`: `["beneficiary","branch","budgetYear","businessReason","cancellation","costCen…` → `["beneficiary","branch","budgetYear","businessReason","cancellation","cost","…`
 
 ### `SubmitBodyDto`
+
 - mô tả `properties.expectedEndDate.description`: `"A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."` → —
 - contract `properties.expectedEndDate.format`: `"date"` → —
 - contract `properties.expectedEndDate.type`: `"string"` → —
@@ -2590,6 +2768,7 @@
 - contract `properties.termMonths.type`: — → `"integer"`
 
 ### `AccessRequestResponseDto`
+
 - contract `properties.data.properties.request.properties.cost.additionalProperties`: — → `false`
 - contract `properties.data.properties.request.properties.cost.nullable`: — → `true`
 - contract `properties.data.properties.request.properties.cost.properties.currentYear.additionalProperties`: — → `false`
@@ -2655,6 +2834,7 @@
 - contract `properties.data.properties.request.required`: `["beneficiary","branch","budgetYear","businessReason","cancellation","costCen…` → `["beneficiary","branch","budgetYear","businessReason","cancellation","cost","…`
 
 ### `PreviewBodyDto`
+
 - mô tả `properties.expectedEndDate.description`: `"A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."` → —
 - contract `properties.expectedEndDate.format`: `"date"` → —
 - contract `properties.expectedEndDate.type`: `"string"` → —
@@ -2665,6 +2845,7 @@
 - contract `properties.termMonths.type`: — → `"integer"`
 
 ### `PreviewResponseDto`
+
 - contract `properties.data.properties.preview.properties.cost.additionalProperties`: — → `false`
 - contract `properties.data.properties.preview.properties.cost.nullable`: — → `true`
 - contract `properties.data.properties.preview.properties.cost.properties.currentYear.additionalProperties`: — → `false`
@@ -2733,6 +2914,7 @@
 - contract `properties.data.properties.preview.required`: `["annualVendorAmount","blockedBy","branch","budgetYear","canSubmit","chain","…` → `["annualVendorAmount","blockedBy","branch","budgetYear","canSubmit","chain","…`
 
 ### `AccessRequestOrDraftResponseDto`
+
 - contract `properties.data.anyOf.1.properties.request.properties.cost.additionalProperties`: — → `false`
 - contract `properties.data.anyOf.1.properties.request.properties.cost.nullable`: — → `true`
 - contract `properties.data.anyOf.1.properties.request.properties.cost.properties.currentYear.additionalProperties`: — → `false`
@@ -2798,6 +2980,7 @@
 - contract `properties.data.anyOf.1.properties.request.required`: `["beneficiary","branch","budgetYear","businessReason","cancellation","costCen…` → `["beneficiary","branch","budgetYear","businessReason","cancellation","cost","…`
 
 ### `NeedDecisionBodyDto`
+
 - mô tả `description`: `"A refusal (REJECT) gives its reason. An approval (APPROVE) gives none."` → `"The checklist of the policy in force at this step, and the decision: approve…`
 - contract `properties.checklist.additionalProperties`: — → `false`
 - mô tả `properties.checklist.description`: — → `"The answers to the questions of the policy in force at this step. Every ques…`
@@ -2820,6 +3003,7 @@
 - contract `required`: `["decision"]` → `["checklist","decision"]`
 
 ### `ProposalBodyDto`
+
 - mô tả `properties.existingApplicationId.description`: — → `"Case B, short: the application of the catalog the software is already in, wh…`
 - contract `properties.existingApplicationId.format`: — → `"uuid"`
 - contract `properties.existingApplicationId.type`: — → `"string"`
@@ -2840,6 +3024,7 @@
 - contract `properties.termMonths.type`: — → `"integer"`
 
 ### `AssessmentResponseDto`
+
 - contract `properties.data.properties.assessment.properties.proposal.properties.existingApplication.additionalProperties`: — → `false`
 - contract `properties.data.properties.assessment.properties.proposal.properties.existingApplication.nullable`: — → `true`
 - contract `properties.data.properties.assessment.properties.proposal.properties.existingApplication.properties.id.format`: — → `"uuid"`
@@ -2863,6 +3048,7 @@
 - contract `properties.data.properties.assessment.required`: `["adminConsole","classification","complete","completedAt","completedBy","cont…` → `["adminConsole","classification","complete","completedAt","completedBy","cont…`
 
 ### `AssessmentPatchDto`
+
 - contract `properties.quote.properties.originalPrice.additionalProperties`: — → `false`
 - mô tả `properties.quote.properties.originalPrice.description`: — → `"The price the vendor quoted in another currency, kept beside the quote in do…`
 - contract `properties.quote.properties.originalPrice.properties.amount.maxLength`: — → `40`
@@ -2874,6 +3060,7 @@
 - mô tả `properties.quote.properties.unitPrice.description`: — → `"What one person costs for one billing cycle, in dong: a decimal string in ma…`
 
 ### `AssessmentRejectionBodyDto`
+
 - contract `additionalProperties`: `false` → —
 - mô tả `description`: `"UNCONTROLLABLE requires alternativePlanId or alternativeNote."` → `"REJECT ends the request as refused by IT and needs the kind of the refusal; …`
 - contract `oneOf.0.additionalProperties`: — → `false`
@@ -2948,6 +3135,7 @@
 - contract `type`: `"object"` → —
 
 ### `InternalRegistrationBodyDto`
+
 - contract `properties.spend.properties.quote.properties.originalPrice.additionalProperties`: — → `false`
 - mô tả `properties.spend.properties.quote.properties.originalPrice.description`: — → `"The price the vendor quoted in another currency, kept beside the quote in do…`
 - contract `properties.spend.properties.quote.properties.originalPrice.properties.amount.maxLength`: — → `40`
@@ -2959,10 +3147,12 @@
 - mô tả `properties.spend.properties.quote.properties.unitPrice.description`: — → `"What one person costs for one billing cycle, in dong: a decimal string in ma…`
 
 ### `CatalogLinkBodyDto`
+
 - mô tả `properties.addToDepartmentList.description`: — → `"True puts the application and the plan in the list of software of the depart…`
 - contract `properties.addToDepartmentList.type`: — → `"boolean"`
 
 ### `BudgetCheckResponseDto`
+
 - contract `properties.data.properties.budgetCheck.properties.nextYearBudget.additionalProperties`: — → `false`
 - contract `properties.data.properties.budgetCheck.properties.nextYearBudget.nullable`: — → `true`
 - contract `properties.data.properties.budgetCheck.properties.nextYearBudget.properties.approved.additionalProperties`: — → `false`
@@ -2992,6 +3182,7 @@
 - contract `properties.data.properties.budgetCheck.required`: `["bindingTotal","blockedReasons","id","number","outcome","overBaseBy","overBy…` → `["bindingTotal","blockedReasons","id","nextYearBudget","number","outcome","ov…`
 
 ### `YearListResponseDto`
+
 - contract `properties.data.properties.items.items.properties.effectiveBudget.additionalProperties`: — → `false`
 - contract `properties.data.properties.items.items.properties.effectiveBudget.nullable`: — → `true`
 - contract `properties.data.properties.items.items.properties.effectiveBudget.properties.base.additionalProperties`: — → `false`
@@ -3014,6 +3205,7 @@
 - contract `properties.data.properties.items.items.required`: `["base","budget","code","cost","held","pending","remaining","remainingBase","…` → `["base","budget","code","cost","effectiveBudget","held","pending","remaining"…`
 
 ### `SubmitBatchBodyDto`
+
 - contract `properties.checklist.additionalProperties`: — → `false`
 - mô tả `properties.checklist.description`: — → `"The answers to the questions of the policy in force at this step. Every ques…`
 - contract `properties.checklist.properties.answers.items.additionalProperties`: — → `false`
@@ -3033,9 +3225,11 @@
 - contract `properties.checklist.type`: — → `"object"`
 
 ### `SubmitBatchResponseDto`
+
 - contract `properties.data.properties.results.items.properties.stopReason.enum`: `["NO_APPROVED_BUDGET","OVER_RESERVE","PRICE_EXPIRED","PRICE_MISSING","RATE_MI…` → `["NO_APPROVED_BUDGET","OVER_RESERVE","PRICE_EXPIRED","PRICE_MISSING",null]`
 
 ### `ReserveConfirmationBodyDto`
+
 - contract `properties.checklist.additionalProperties`: — → `false`
 - mô tả `properties.checklist.description`: — → `"The answers to the questions of the policy in force at this step. Every ques…`
 - contract `properties.checklist.properties.answers.items.additionalProperties`: — → `false`
@@ -3056,9 +3250,11 @@
 - contract `required`: `["reason"]` → `["checklist","reason"]`
 
 ### `BatchItemListResponseDto`
+
 - contract `properties.data.properties.items.items.properties.stopReason.enum`: `["CLOSED_OR_EXPIRED_BUDGET_PERIOD","NO_APPROVED_BUDGET","OVER_RESERVE","PRICE…` → `["CLOSED_OR_EXPIRED_BUDGET_PERIOD","NO_APPROVED_BUDGET","OVER_RESERVE","PRICE…`
 
 ### `SupplementBodyDto`
+
 - mô tả `description`: `"The people of the group the head leaves out and/or an earlier end date, and …` → `"The people of the group the head leaves out and/or a shorter time of use in …`
 - mô tả `properties.expectedEndDate.description`: `"A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."` → —
 - contract `properties.expectedEndDate.format`: `"date"` → —
@@ -3068,6 +3264,7 @@
 - contract `properties.termMonths.type`: — → `"integer"`
 
 ### `ApprovalListResponseDto`
+
 - contract `properties.data.properties.items.items.properties.nextYearBudget.additionalProperties`: — → `false`
 - contract `properties.data.properties.items.items.properties.nextYearBudget.nullable`: — → `true`
 - contract `properties.data.properties.items.items.properties.nextYearBudget.properties.approved.additionalProperties`: — → `false`
@@ -3097,6 +3294,7 @@
 - contract `properties.data.properties.items.items.required`: `["amount","batchId","beneficiary","costCenter","dueOn","lineCount","openedAt"…` → `["amount","batchId","beneficiary","costCenter","dueOn","lineCount","nextYearB…`
 
 ### `ApprovalDetailResponseDto`
+
 - contract `properties.data.properties.spendApproval.properties.nextYearBudget.additionalProperties`: — → `false`
 - contract `properties.data.properties.spendApproval.properties.nextYearBudget.nullable`: — → `true`
 - contract `properties.data.properties.spendApproval.properties.nextYearBudget.properties.approved.additionalProperties`: — → `false`
@@ -3170,6 +3368,7 @@
 - contract `properties.data.properties.spendApproval.required`: `["annualVendorAmount","assessment","budgetSnapshot","cost","decision","need",…` → `["annualVendorAmount","assessment","budgetSnapshot","cost","decision","need",…`
 
 ### `SpendDecisionBodyDto`
+
 - mô tả `description`: `"A refusal (REJECT) gives its reason. An approval (APPROVE) gives no reason."` → `"The checklist of the policy in force at this step, and the decision. A refus…`
 - contract `properties.checklist.additionalProperties`: — → `false`
 - mô tả `properties.checklist.description`: — → `"The answers to the questions of the policy in force at this step. Every ques…`
@@ -3192,6 +3391,7 @@
 - contract `required`: `["decision"]` → `["checklist","decision"]`
 
 ### `BatchDecisionBodyDto`
+
 - mô tả `description`: `"A refusal (REJECT) gives its reason; an approval (APPROVE) gives none. A req…` → `"One checklist for the whole batch, written for each request decided. A refus…`
 - contract `properties.checklist.additionalProperties`: — → `false`
 - mô tả `properties.checklist.description`: — → `"The answers to the questions of the policy in force at this step. Every ques…`
@@ -3214,9 +3414,11 @@
 - contract `required`: `["decision","requestIds"]` → `["checklist","decision"]`
 
 ### `BatchDecisionResponseDto`
+
 - contract `properties.data.properties.results.items.properties.outcome.enum`: `["APPROVED","REJECTED","SKIPPED"]` → `["APPROVED","REJECTED","RETURNED","SKIPPED"]`
 
 ### `GrantQueueResponseDto`
+
 - contract `properties.data.properties.items.items.properties.department.additionalProperties`: — → `false`
 - mô tả `properties.data.properties.items.items.properties.department.description`: — → `"The department the request was sent for: the IT Admin works the departments …`
 - contract `properties.data.properties.items.items.properties.department.properties.id.format`: — → `"uuid"`
@@ -3252,12 +3454,14 @@
 - contract `properties.data.properties.items.items.required`: `["beneficiary","boundaryState","expectedEndDate","lineCount","plan","requeste…` → `["beneficiary","boundaryState","department","execution","expectedEndDate","li…`
 
 ### `AssessmentQueueResponseDto`
+
 - contract `properties.data.properties.items.items.properties.readiness.enum`: `["COMPLETABLE","INCOMPLETE","INTERNAL_BY_REGISTRATION","UNCONTROLLABLE"]` → `["COMPLETABLE","FREE_PLAN","INCOMPLETE","INTERNAL_BY_REGISTRATION","UNCONTROL…`
 - contract `properties.data.properties.items.items.properties.scope.enum`: — → `["FULL","PLAN_ONLY"]`
 - contract `properties.data.properties.items.items.properties.scope.type`: — → `"string"`
 - contract `properties.data.properties.items.items.required`: `["assignee","canAct","classification","department","holder","missingCount","q…` → `["assignee","canAct","classification","department","holder","missingCount","q…`
 
 ### `RenewalBodyDto`
+
 - contract `properties.extensionMonths.maximum`: `12` → `9007199254740991`
 - contract `properties.extensionMonths.minimum`: `1` → `-9007199254740991`
 - contract `properties.longTerm.enum`: — → `[true]`
@@ -3270,6 +3474,7 @@
 - contract `properties.newEndDate.type`: `"string"` → —
 
 ### `RenewalResponseDto`
+
 - contract `properties.data.properties.request.properties.cost.additionalProperties`: — → `false`
 - contract `properties.data.properties.request.properties.cost.nullable`: — → `true`
 - contract `properties.data.properties.request.properties.cost.properties.currentYear.additionalProperties`: — → `false`
@@ -3335,6 +3540,7 @@
 - contract `properties.data.properties.request.required`: `["beneficiary","branch","budgetYear","businessReason","cancellation","costCen…` → `["beneficiary","branch","budgetYear","businessReason","cancellation","cost","…`
 
 ### `GroupBodyDto`
+
 - mô tả `properties.expectedEndDate.description`: `"A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."` → —
 - contract `properties.expectedEndDate.format`: `"date"` → —
 - contract `properties.expectedEndDate.type`: `"string"` → —
@@ -3348,6 +3554,7 @@
 - contract `properties.termMonths.type`: — → `"integer"`
 
 ### `GroupCheckResponseDto`
+
 - contract `properties.data.properties.endDateOutOfRange.type`: `"boolean"` → —
 - contract `properties.data.properties.lines.items.properties.manyPaidSoftware.additionalProperties`: `false` → —
 - contract `properties.data.properties.lines.items.properties.manyPaidSoftware.nullable`: `true` → —
@@ -3368,6 +3575,7 @@
 - contract `properties.data.required`: `["amountPerPerson","endDateOutOfRange","hasSpendStep","lineCount","lines","ma…` → `["amountPerPerson","hasSpendStep","lineCount","lines","plan","pricing","termR…`
 
 ### `GroupResponseDto`
+
 - contract `properties.data.properties.request.properties.cost.additionalProperties`: — → `false`
 - contract `properties.data.properties.request.properties.cost.nullable`: — → `true`
 - contract `properties.data.properties.request.properties.cost.properties.currentYear.additionalProperties`: — → `false`
@@ -3433,6 +3641,7 @@
 - contract `properties.data.properties.request.required`: `["beneficiary","branch","budgetYear","businessReason","cancellation","costCen…` → `["beneficiary","branch","budgetYear","businessReason","cancellation","cost","…`
 
 ### `LineNeedDecisionBodyDto`
+
 - mô tả `description`: `"Each person of the step is decided once. A choice of line of the plan (spend…` → `"Each person of the step is decided once, with one checklist for the group. A…`
 - contract `properties.checklist.additionalProperties`: — → `false`
 - mô tả `properties.checklist.description`: — → `"The answers to the questions of the policy in force at this step. Every ques…`
@@ -3456,6 +3665,7 @@
 - contract `required`: `["lines"]` → `["checklist","lines"]`
 
 ### `LineSpendDecisionBodyDto`
+
 - mô tả `description`: `"Each person is decided once."` → `"Each person is decided once, with one checklist for the group. A group is se…`
 - contract `properties.checklist.additionalProperties`: — → `false`
 - mô tả `properties.checklist.description`: — → `"The answers to the questions of the policy in force at this step. Every ques…`
@@ -3479,6 +3689,7 @@
 - contract `required`: `["lines"]` → `["checklist","lines"]`
 
 ### `DepartmentAccessRequestPageResponseDto`
+
 - contract `properties.data.properties.items.items.properties.flags.additionalProperties`: `false` → —
 - contract `properties.data.properties.items.items.properties.flags.properties.manyPaidSoftware.additionalProperties`: `false` → —
 - contract `properties.data.properties.items.items.properties.flags.properties.manyPaidSoftware.nullable`: `true` → —
@@ -3493,6 +3704,7 @@
 - contract `properties.data.properties.items.items.required`: `["awaitingMe","beneficiary","branch","department","expectedEndDate","flags","…` → `["awaitingMe","beneficiary","branch","department","expectedEndDate","id","lin…`
 
 ### `AccessRequestHistoryPageResponseDto`
+
 - contract `properties.data.properties.items.items.properties.flags.additionalProperties`: `false` → —
 - contract `properties.data.properties.items.items.properties.flags.properties.manyPaidSoftware.additionalProperties`: `false` → —
 - contract `properties.data.properties.items.items.properties.flags.properties.manyPaidSoftware.nullable`: `true` → —
@@ -3507,6 +3719,7 @@
 - contract `properties.data.properties.items.items.required`: `["beneficiary","branch","department","expectedEndDate","flags","id","lineCoun…` → `["beneficiary","branch","department","expectedEndDate","id","lineCount","need…`
 
 ### `BudgetProposalBodyDto`
+
 - mô tả `properties.attachmentIds.description`: — → `"The files of the proposal (the template of BM-10 filled in, and anything tha…`
 - contract `properties.attachmentIds.maxItems`: `20` → `10`
 - contract `properties.attachmentIds.minItems`: — → `1`
@@ -3567,6 +3780,7 @@
 - contract `required`: `["lines","year"]` → `["attachmentIds","requestedAmount","year"]`
 
 ### `ProposalResponseDto`
+
 - mô tả `properties.data.properties.proposal.properties.note.description`: — → `"What the head wrote beside the amount; null when nothing."`
 - contract `properties.data.properties.proposal.properties.note.nullable`: — → `true`
 - contract `properties.data.properties.proposal.properties.note.type`: — → `"string"`
@@ -3580,6 +3794,7 @@
 - contract `properties.data.properties.proposal.required`: `["closedAt","costCenter","id","previousProposalId","returned","state","submit…` → `["closedAt","costCenter","id","note","previousProposalId","requestedAmount","…`
 
 ### `ProposalLinePageResponseDto`
+
 - contract ``: — → `{}`
 - contract `additionalProperties`: `false` → —
 - contract `properties.data.additionalProperties`: `false` → —
@@ -3655,6 +3870,7 @@
 - contract `type`: `"object"` → —
 
 ### `ResubmissionBodyDto`
+
 - mô tả `properties.attachmentIds.description`: — → `"The files of the proposal (the template of BM-10 filled in, and anything tha…`
 - contract `properties.attachmentIds.maxItems`: `20` → `10`
 - contract `properties.attachmentIds.minItems`: — → `1`
@@ -3715,6 +3931,7 @@
 - contract `required`: `["lines"]` → `["attachmentIds","requestedAmount"]`
 
 ### `VersionBodyDto`
+
 - mô tả `oneOf.0.properties.base.description`: — → `"The base of the year. Left out, it is filled in with what the Cost Center ca…`
 - contract `oneOf.0.properties.costCenterId.format`: — → `"uuid"`
 - contract `oneOf.0.properties.costCenterId.type`: — → `"string"`
@@ -3784,6 +4001,7 @@
 - contract `oneOf.1.required`: `["costCenterId","source","year"]` → `["proposalId"]`
 
 ### `VersionResponseDto`
+
 - mô tả `properties.data.properties.version.properties.belowCarriedOver.description`: — → `"The red flag: the budget of the department, the base and the reserve togethe…`
 - contract `properties.data.properties.version.properties.belowCarriedOver.type`: — → `"boolean"`
 - contract `properties.data.properties.version.properties.carriedOverNextYear.additionalProperties`: — → `false`
@@ -3828,6 +4046,7 @@
 - contract `properties.data.properties.version.required`: `["base","baseReason","costCenter","createdAt","createdBy","decision","default…` → `["base","baseReason","belowCarriedOver","carriedOverNextYear","carriedOverSho…`
 
 ### `VersionPatchDto`
+
 - mô tả `properties.base.description`: — → `"The base of the year. Left out, it is filled in with what the Cost Center ca…`
 - contract `properties.quarters.additionalProperties`: `false` → —
 - contract `properties.quarters.nullable`: `true` → —
@@ -3860,6 +4079,7 @@
 - contract `properties.reservePercent.type`: — → `"integer"`
 
 ### `DecisionBodyDto`
+
 - mô tả `description`: `"A refusal (REJECT) or a request to look again (REQUEST_CHANGES) gives its re…` → `"The checklist of the policy in force at this step, and the decision: APPROVE…`
 - contract `properties.checklist.additionalProperties`: — → `false`
 - mô tả `properties.checklist.description`: — → `"The answers to the questions of the policy in force at this step. Every ques…`
@@ -3882,6 +4102,7 @@
 - contract `required`: `["decision"]` → `["checklist","decision"]`
 
 ### `VersionLinePageResponseDto`
+
 - contract ``: — → `{}`
 - contract `additionalProperties`: `false` → —
 - contract `properties.data.additionalProperties`: `false` → —
@@ -3965,6 +4186,7 @@
 - contract `type`: `"object"` → —
 
 ### `LinePatchDto`
+
 - contract ``: — → `{}`
 - contract `additionalProperties`: `false` → —
 - mô tả `description`: `"Give at least one field."` → —
@@ -4018,6 +4240,7 @@
 - contract `type`: `"object"` → —
 
 ### `LineResponseDto`
+
 - contract ``: — → `{}`
 - contract `additionalProperties`: `false` → —
 - contract `properties.data.additionalProperties`: `false` → —
@@ -4083,6 +4306,7 @@
 - contract `type`: `"object"` → —
 
 ### `AddLinesBodyDto`
+
 - contract ``: — → `{}`
 - contract `additionalProperties`: `false` → —
 - contract `properties.lines.items.additionalProperties`: `false` → —
@@ -4133,6 +4357,7 @@
 - contract `type`: `"object"` → —
 
 ### `BudgetLineImportResponseDto`
+
 - contract ``: — → `{}`
 - contract `additionalProperties`: `false` → —
 - contract `properties.data.additionalProperties`: `false` → —
@@ -4165,6 +4390,7 @@
 - contract `type`: `"object"` → —
 
 ### `MineResponseDto`
+
 - mô tả `properties.data.properties.budget.properties.base.description`: — → `"The base of the approved version, before the adjustments (the base with them…`
 - contract `properties.data.properties.budget.properties.cycle.properties.published.type`: `"boolean"` → —
 - contract `properties.data.properties.budget.properties.cycle.properties.status.enum`: — → `["DRAFT","LOCKED","OPEN"]`
@@ -4227,6 +4453,7 @@
 - contract `properties.data.properties.budget.required`: `["base","committed","costCenter","cycle","departmentCeiling","latestRefusal",…` → `["base","committed","costCenter","cycle","effectiveBudget","latestRefusal","o…`
 
 ### `MineLinePageResponseDto`
+
 - contract ``: — → `{}`
 - contract `additionalProperties`: `false` → —
 - contract `properties.data.additionalProperties`: `false` → —
@@ -4310,6 +4537,7 @@
 - contract `type`: `"object"` → —
 
 ### `BudgetSummaryResponseDto`
+
 - contract `properties.data.properties.companySpent.additionalProperties`: — → `false`
 - contract `properties.data.properties.companySpent.nullable`: — → `true`
 - contract `properties.data.properties.companySpent.properties.amount.type`: — → `"string"`
@@ -4361,6 +4589,7 @@
 - contract `properties.data.required`: `["annualCeiling","lastInvoiceRecordedAt","sharedPoolReserve","totals","year"]` → `["annualCeiling","companySpent","lastInvoiceRecordedAt","seatMonthsWithoutCos…`
 
 ### `BudgetTablePageResponseDto`
+
 - mô tả `properties.data.properties.items.items.properties.base.description`: — → `"The base of the approved version, before the adjustments (the base with them…`
 - contract `properties.data.properties.items.items.properties.effectiveBudget.additionalProperties`: — → `false`
 - mô tả `properties.data.properties.items.items.properties.effectiveBudget.description`: — → `"Null when the Cost Center has no budget of the year. What is left below is w…`
@@ -4395,6 +4624,7 @@
 - contract `properties.data.properties.items.items.required`: `["base","committed","costCenter","number","overBudget","overCommitted","pendi…` → `["base","committed","costCenter","effectiveBudget","number","overBudget","ove…`
 
 ### `InvoiceBodyDto`
+
 - contract ``: — → `{}`
 - contract `additionalProperties`: `false` → —
 - contract `properties.deductibleTax.additionalProperties`: `false` → —
@@ -4429,6 +4659,7 @@
 - contract `type`: `"object"` → —
 
 ### `InvoiceRecordedResponseDto`
+
 - contract ``: — → `{}`
 - contract `additionalProperties`: `false` → —
 - contract `properties.data.additionalProperties`: `false` → —
@@ -4564,6 +4795,7 @@
 - contract `type`: `"object"` → —
 
 ### `InvoiceListResponseDto`
+
 - mô tả `properties.data.properties.items.items.properties.label.description`: — → `"What the purchase was: a new purchase, a later period of one, or a renewal; …`
 - contract `properties.data.properties.items.items.properties.label.enum`: — → `["NEW_PURCHASE","PERIOD","RENEWAL",null]`
 - contract `properties.data.properties.items.items.properties.label.nullable`: — → `true`
@@ -4578,6 +4810,7 @@
 - contract `properties.data.properties.items.items.required`: `["actualCost","deductibleTax","id","issuedOn","matchResult","netAmount","nonD…` → `["actualCost","deductibleTax","id","issuedOn","label","matchResult","netAmoun…`
 
 ### `OpenCycleBodyDto`
+
 - contract ``: — → `{}`
 - contract `additionalProperties`: `false` → —
 - contract `properties.annualCeiling.additionalProperties`: `false` → —
@@ -4602,6 +4835,7 @@
 - contract `type`: `"object"` → —
 
 ### `CycleResponseDto`
+
 - contract `properties.data.properties.allocated.additionalProperties`: `false` → —
 - mô tả `properties.data.properties.allocated.description`: `"The ceilings of the departments and the reserve, added."` → —
 - contract `properties.data.properties.allocated.properties.amount.type`: `"string"` → —
@@ -4659,6 +4893,7 @@
 - contract `properties.data.required`: `["allocated","annualCeiling","ceilings","decisionDeadline","firstPublishedAt"…` → `["annualCeiling","available","decisionDeadline","openedAt","priorities","shar…`
 
 ### `CycleListResponseDto`
+
 - contract `properties.data.properties.items.items.properties.allocated.additionalProperties`: `false` → —
 - mô tả `properties.data.properties.items.items.properties.allocated.description`: `"The ceilings of the departments and the reserve, added."` → —
 - contract `properties.data.properties.items.items.properties.allocated.properties.amount.type`: `"string"` → —
@@ -4691,6 +4926,7 @@
 - contract `properties.data.properties.items.items.required`: `["allocated","annualCeiling","decisionDeadline","firstPublishedAt","openedAt"…` → `["annualCeiling","available","decisionDeadline","openedAt","sharedPoolReserve…`
 
 ### `UpdateCycleBodyDto`
+
 - mô tả `properties.reason.description`: `"Needed when the annual ceiling changes."` → `"Needed once the cycle is open, when the submission deadline moves or the ann…`
 - contract `properties.sharedPoolReserve.additionalProperties`: — → `false`
 - contract `properties.sharedPoolReserve.properties.amount.maxLength`: — → `40`
@@ -4699,6 +4935,7 @@
 - contract `properties.sharedPoolReserve.type`: — → `"object"`
 
 ### `SetCeilingsBodyDto`
+
 - contract ``: — → `{}`
 - contract `additionalProperties`: `false` → —
 - contract `properties.departments.items.additionalProperties`: `false` → —
@@ -4736,6 +4973,7 @@
 - contract `type`: `"object"` → —
 
 ### `BaselineResponseDto`
+
 - mô tả `properties.data.properties.departments.items.properties.belowCarriedOver.description`: — → `"The red flag: the newest version of the Cost Center for the year has a base …`
 - contract `properties.data.properties.departments.items.properties.belowCarriedOver.type`: — → `"boolean"`
 - contract `properties.data.properties.departments.items.properties.carriedOverNextYear.additionalProperties`: — → `false`
@@ -4755,6 +4993,7 @@
 - contract `properties.data.properties.departments.items.required`: `["costCenterId","departmentCode","departmentId","departmentName","estimatedAn…` → `["belowCarriedOver","carriedOverNextYear","carriedOverShortfall","costCenterI…`
 
 ### `PackageResponseDto`
+
 - contract `properties.data.properties.departments.items.properties.baselineRefusal.enum`: `["BEFORE_DEADLINE","CYCLE_NOT_PUBLISHED","DEPARTMENT_NOT_IN_CYCLE","HAS_HEAD"…` → `["BEFORE_DEADLINE","CYCLE_NOT_OPEN","DEPARTMENT_NOT_IN_CYCLE","HAS_PROPOSAL",…`
 - contract `properties.data.properties.departments.items.properties.ceiling.additionalProperties`: `false` → —
 - mô tả `properties.data.properties.departments.items.properties.ceiling.description`: `"The ceiling as it stands now, which Finance may still be editing."` → —
@@ -4818,6 +5057,7 @@
 - contract `properties.data.required`: `["annualCeiling","available","departments","departmentsTotal","overBy","propo…` → `["annualCeiling","available","departments","departmentsTotal","overBy","propo…`
 
 ### `DeviceDetailResponseDto`
+
 - contract `properties.data.properties.collection.additionalProperties`: — → `false`
 - mô tả `properties.data.properties.collection.properties.lastAcceptedAt.description`: — → `"The latest instant any credential of the open registration was accepted (usa…`
 - contract `properties.data.properties.collection.properties.lastAcceptedAt.format`: — → `"date-time"`
@@ -4830,6 +5070,7 @@
 - contract `properties.data.required`: `["acknowledgedFrom","assetCode","holder","hostname","id","lastEnd","latestAck…` → `["acknowledgedFrom","assetCode","collection","holder","hostname","id","lastEn…`
 
 ### `DevicePageResponseDto`
+
 - contract `properties.data.properties.items.items.properties.collection.additionalProperties`: — → `false`
 - mô tả `properties.data.properties.items.items.properties.collection.properties.lastAcceptedAt.description`: — → `"The latest instant any credential of the open registration was accepted (usa…`
 - contract `properties.data.properties.items.items.properties.collection.properties.lastAcceptedAt.format`: — → `"date-time"`
@@ -4842,6 +5083,7 @@
 - contract `properties.data.properties.items.items.required`: `["assetCode","holder","hostname","id","os","registeredFrom","registrationId",…` → `["assetCode","collection","holder","hostname","id","os","registeredFrom","reg…`
 
 ### `SetReportingCurrencyBodyDto`
+
 - contract ``: — → `{}`
 - contract `additionalProperties`: `false` → —
 - contract `properties.currency.pattern`: `"^[A-Z]{3}$"` → —
@@ -4850,6 +5092,7 @@
 - contract `type`: `"object"` → —
 
 ### `ReportingCurrencySetResponseDto`
+
 - contract ``: — → `{}`
 - contract `additionalProperties`: `false` → —
 - contract `properties.data.additionalProperties`: `false` → —
@@ -4866,6 +5109,7 @@
 - contract `type`: `"object"` → —
 
 ### `ExchangeRatePageResponseDto`
+
 - contract ``: — → `{}`
 - contract `additionalProperties`: `false` → —
 - contract `properties.data.additionalProperties`: `false` → —
@@ -4912,6 +5156,7 @@
 - contract `type`: `"object"` → —
 
 ### `RecordExchangeRateBodyDto`
+
 - contract ``: — → `{}`
 - contract `additionalProperties`: `false` → —
 - contract `properties.currency.pattern`: `"^[A-Z]{3}$"` → —
@@ -4925,6 +5170,7 @@
 - contract `type`: `"object"` → —
 
 ### `ExchangeRateResponseDto`
+
 - contract ``: — → `{}`
 - contract `additionalProperties`: `false` → —
 - contract `properties.data.additionalProperties`: `false` → —
@@ -4950,14 +5196,17 @@
 - contract `type`: `"object"` → —
 
 ### `UsageImportResponseDto`
+
 - contract `properties.data.properties.summary.properties.duplicateOfImportId.format`: — → `"uuid"`
 - contract `properties.data.properties.summary.properties.duplicateOfImportId.type`: — → `"string"`
 
 ### `UsageImportConfirmationResponseDto`
+
 - contract `properties.data.properties.import.properties.summary.properties.duplicateOfImportId.format`: — → `"uuid"`
 - contract `properties.data.properties.import.properties.summary.properties.duplicateOfImportId.type`: — → `"string"`
 
 ### `MeResponseDto`
+
 - contract `properties.data.properties.avatar.additionalProperties`: — → `false`
 - contract `properties.data.properties.avatar.nullable`: — → `true`
 - contract `properties.data.properties.avatar.properties.expiresAt.format`: — → `"date-time"`
@@ -4983,6 +5232,7 @@
 - contract `properties.data.required`: `["appUserId","employee","loginEmail","managerScope","roles","upcomingUnits"]` → `["appUserId","avatar","employee","loginEmail","managerScope","pendingPolicyAc…`
 
 ### `GhostSeatDecisionBodyDto`
+
 - contract `properties.checklist.additionalProperties`: — → `false`
 - mô tả `properties.checklist.description`: — → `"The answers to the questions of the policy in force at this step. Every ques…`
 - contract `properties.checklist.properties.answers.items.additionalProperties`: — → `false`
@@ -5003,9 +5253,11 @@
 - contract `required`: `["choice","items","reason"]` → `["checklist","choice","items","reason"]`
 
 ### `ManagerDashboardResponseDto`
+
 - mô tả `properties.data.properties.sections.properties.approvedBudgetLines.description`: `"The lines of the approved budget version of the department."` → `"The approved budget of the department: one figure for the year, read at its …`
 
 ### `ItAdminDashboardResponseDto`
+
 - contract `properties.data.properties.sections.properties.missingInvoicePeriods.additionalProperties`: — → `false`
 - mô tả `properties.data.properties.sections.properties.missingInvoicePeriods.description`: — → `"The periods of a right paid by the month or the year whose invoice has not b…`
 - mô tả `properties.data.properties.sections.properties.missingInvoicePeriods.properties.count.description`: — → `"Set only when state is COUNTED."`
@@ -5047,6 +5299,7 @@
 - contract `properties.data.properties.sections.required`: `["cancellationDeadlines","departures","discrepancies","ghostSeats","grantTask…` → `["cancellationDeadlines","departures","discrepancies","ghostSeats","grantTask…`
 
 ### `CreateApplicationBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.dataSensitivity.enum`: — → `["HIGH","LOW","MEDIUM",null]`
@@ -5092,6 +5345,7 @@
 - contract `type`: — → `"object"`
 
 ### `ContractPageResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -5157,6 +5411,7 @@
 - contract `type`: — → `"object"`
 
 ### `UpdateContractBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - mô tả `properties.effectiveFrom.description`: — → `"The day the contract begins. A calendar date as YYYY-MM-DD; it must exist (2…`
@@ -5186,6 +5441,7 @@
 - contract `type`: — → `"object"`
 
 ### `LinkSubscriptionBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.subscriptionId.format`: — → `"uuid"`
@@ -5194,6 +5450,7 @@
 - contract `type`: — → `"object"`
 
 ### `ContractSubscriptionResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -5238,6 +5495,7 @@
 - contract `type`: — → `"object"`
 
 ### `StockSummaryResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -5336,6 +5594,7 @@
 - contract `type`: — → `"object"`
 
 ### `AssessmentCompletionBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - mô tả `description`: — → `"The checklist of the policy in force at the step of the assessment. The asse…`
@@ -5360,6 +5619,7 @@
 - contract `type`: — → `"object"`
 
 ### `CatalogLinkResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -5733,6 +5993,7 @@
 - contract `type`: — → `"object"`
 
 ### `AssessmentQueueDepartmentsResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -5778,6 +6039,7 @@
 - contract `type`: — → `"object"`
 
 ### `AssessmentDecisionsResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -5850,6 +6112,7 @@
 - contract `type`: — → `"object"`
 
 ### `PurchaseInvoicePreviewBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.deductibleTax.additionalProperties`: — → `false`
@@ -5909,6 +6172,7 @@
 - contract `type`: — → `"object"`
 
 ### `PurchaseInvoicePreviewResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -5960,6 +6224,7 @@
 - contract `type`: — → `"object"`
 
 ### `PurchaseInvoiceSubmitBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.deductibleTax.additionalProperties`: — → `false`
@@ -6024,6 +6289,7 @@
 - contract `type`: — → `"object"`
 
 ### `PurchaseInvoiceResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -6147,6 +6413,7 @@
 - contract `type`: — → `"object"`
 
 ### `PurchaseInvoiceResubmitBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.deductibleTax.additionalProperties`: — → `false`
@@ -6200,6 +6467,7 @@
 - contract `type`: — → `"object"`
 
 ### `PurchaseInvoiceListResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -6294,6 +6562,7 @@
 - contract `type`: — → `"object"`
 
 ### `PurchaseInvoiceMissingPeriodListResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -6375,6 +6644,7 @@
 - contract `type`: — → `"object"`
 
 ### `PurchaseInvoiceReturnBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - mô tả `properties.reason.description`: — → `"Why the invoice is returned. Required; the IT Admin reads it."`
@@ -6385,6 +6655,7 @@
 - contract `type`: — → `"object"`
 
 ### `InvoiceDiscrepancyListResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -6484,6 +6755,7 @@
 - contract `type`: — → `"object"`
 
 ### `InvoiceDiscrepancyResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -6582,6 +6854,7 @@
 - contract `type`: — → `"object"`
 
 ### `InvoiceDiscrepancyClosureBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.differenceAmount.additionalProperties`: — → `false`
@@ -6601,6 +6874,7 @@
 - contract `type`: — → `"object"`
 
 ### `CreateCycleBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.annualCeiling.additionalProperties`: — → `false`
@@ -6631,6 +6905,7 @@
 - contract `type`: — → `"object"`
 
 ### `CycleDeletedResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -6648,6 +6923,7 @@
 - contract `type`: — → `"object"`
 
 ### `SeatMonthChargesResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -6780,6 +7056,7 @@
 - contract `type`: — → `"object"`
 
 ### `CreateReviewPeriodBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - mô tả `properties.month.description`: — → `"The month to close, 1 to 12. It must have ended: a month is closed from the …`
@@ -6794,6 +7071,7 @@
 - contract `type`: — → `"object"`
 
 ### `ReviewPeriodResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -6899,6 +7177,7 @@
 - contract `type`: — → `"object"`
 
 ### `ReviewPeriodListResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -7025,6 +7304,7 @@
 - contract `type`: — → `"object"`
 
 ### `ReviewPeriodDetailResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -7271,6 +7551,7 @@
 - contract `type`: — → `"object"`
 
 ### `SignReviewPeriodBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - mô tả `properties.note.description`: — → `"What Finance writes on the minutes when it signs; optional."`
@@ -7280,6 +7561,7 @@
 - contract `type`: — → `"object"`
 
 ### `ExplainLineBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - mô tả `properties.action.description`: — → `"What the department does about it."`
@@ -7311,6 +7593,7 @@
 - contract `type`: — → `"object"`
 
 ### `ExplainedLineResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -7363,6 +7646,7 @@
 - contract `type`: — → `"object"`
 
 ### `CreateAdjustmentBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.amount.additionalProperties`: — → `false`
@@ -7394,6 +7678,7 @@
 - contract `type`: — → `"object"`
 
 ### `AdjustmentResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -7472,6 +7757,7 @@
 - contract `type`: — → `"object"`
 
 ### `AdjustmentListResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -7571,6 +7857,7 @@
 - contract `type`: — → `"object"`
 
 ### `DecideAdjustmentBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.decision.enum`: — → `["APPROVE","REJECT"]`
@@ -7583,6 +7870,7 @@
 - contract `type`: — → `"object"`
 
 ### `DeviceRegistrationPageResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -7653,6 +7941,7 @@
 - contract `type`: — → `"object"`
 
 ### `UsageSourceContractPageResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -7699,6 +7988,7 @@
 - contract `type`: — → `"object"`
 
 ### `UsageImportListResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -7781,6 +8071,7 @@
 - contract `type`: — → `"object"`
 
 ### `UsageOverviewPageResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -7875,6 +8166,7 @@
 - contract `type`: — → `"object"`
 
 ### `UsageSoftwareListResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -7948,6 +8240,7 @@
 - contract `type`: — → `"object"`
 
 ### `UsageSoftwareDetailResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -8058,6 +8351,7 @@
 - contract `type`: — → `"object"`
 
 ### `VendorAccountListResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -8150,6 +8444,7 @@
 - contract `type`: — → `"object"`
 
 ### `VendorAccountDecisionBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - mô tả `properties.companyAsset.description`: — → `"Required with OUT_OF_PROCESS: true when the account is on a company asset (r…`
@@ -8165,6 +8460,7 @@
 - contract `type`: — → `"object"`
 
 ### `VendorAccountResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -8236,6 +8532,7 @@
 - contract `type`: — → `"object"`
 
 ### `OutOfProcessListResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -8343,6 +8640,7 @@
 - contract `type`: — → `"object"`
 
 ### `OutOfProcessClosureBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.amount.additionalProperties`: — → `false`
@@ -8375,6 +8673,7 @@
 - contract `type`: — → `"object"`
 
 ### `OutOfProcessResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -8461,6 +8760,7 @@
 - contract `type`: — → `"object"`
 
 ### `PolicyPageResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -8514,6 +8814,7 @@
 - contract `type`: — → `"object"`
 
 ### `PolicyDetailResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -8592,6 +8893,7 @@
 - contract `type`: — → `"object"`
 
 ### `PolicyVersionPageResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -8643,6 +8945,7 @@
 - contract `type`: — → `"object"`
 
 ### `PolicyStepResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -8687,6 +8990,7 @@
 - contract `type`: — → `"object"`
 
 ### `PolicyDraftResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -8748,6 +9052,7 @@
 - contract `type`: — → `"object"`
 
 ### `DraftWriteBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.content.additionalProperties`: — → `false`
@@ -8795,6 +9100,7 @@
 - contract `type`: — → `"object"`
 
 ### `PolicyDraftDiscardedResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -8812,6 +9118,7 @@
 - contract `type`: — → `"object"`
 
 ### `PublishBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - mô tả `properties.applicableRoles.description`: — → `"The roles that must acknowledge the version; a person of none of them is nev…`
@@ -8831,6 +9138,7 @@
 - contract `type`: — → `"object"`
 
 ### `PolicyPublishedResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -8860,6 +9168,7 @@
 - contract `type`: — → `"object"`
 
 ### `PolicyAcknowledgementResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -8884,6 +9193,7 @@
 - contract `type`: — → `"object"`
 
 ### `AcknowledgementReportResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -8939,6 +9249,7 @@
 - contract `type`: — → `"object"`
 
 ### `AvatarResultResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -8962,6 +9273,7 @@
 - contract `type`: — → `"object"`
 
 ### `WorkPhoneBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - mô tả `properties.workPhone.description`: — → `"8 to 15 digits with an optional leading +; spaces, dots and dashes are ignor…`
@@ -8972,6 +9284,7 @@
 - contract `type`: — → `"object"`
 
 ### `WorkPhoneResultResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -8988,6 +9301,7 @@
 - contract `type`: — → `"object"`
 
 ### `EmployeeProfileLookupBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.employeeIds.items.format`: — → `"uuid"`
@@ -8999,6 +9313,7 @@
 - contract `type`: — → `"object"`
 
 ### `EmployeeProfileLookupResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
@@ -9031,6 +9346,7 @@
 - contract `type`: — → `"object"`
 
 ### `RemoveAvatarBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - mô tả `properties.reason.description`: — → `"Why the Super Admin removes the picture; kept in the audit trail."`
@@ -9041,6 +9357,7 @@
 - contract `type`: — → `"object"`
 
 ### `EscalationBodyDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.checklist.additionalProperties`: — → `false`
@@ -9074,6 +9391,7 @@
 - contract `type`: — → `"object"`
 
 ### `EscalationResponseDto`
+
 - contract ``: `{}` → —
 - contract `additionalProperties`: — → `false`
 - contract `properties.data.additionalProperties`: — → `false`
