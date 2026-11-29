@@ -146,7 +146,7 @@ function build() {
   };
 }
 
-describe('RequestTicketSubmissionService (C-SUBMIT)', () => {
+describe('RequestTicketSubmissionService', () => {
   it.each([7, 20])('rejects %i items with REQUEST_TICKET.TOO_MANY_ITEMS before any DB work', async (count) => {
     const f = build();
     const items = Array.from({ length: count }, (_, idx) => ({
@@ -160,7 +160,7 @@ describe('RequestTicketSubmissionService (C-SUBMIT)', () => {
     expect(f.runnerRun).not.toHaveBeenCalled();
   });
 
-  // Review M-3, T-W4-17: 7+ items fail item-cap before requester role check.
+  // Item cap is checked before requester role so oversized tickets return TOO_MANY_ITEMS regardless of caller role.
   it('checks TOO_MANY_ITEMS before Super Admin', async () => {
     const f = build();
     const superAdmin: AuthenticatedPrincipal = { ...actor, roles: ['SUPER_ADMIN'] };
@@ -279,7 +279,7 @@ describe('RequestTicketSubmissionService (C-SUBMIT)', () => {
     expect(f.events.slice(-2)).toEqual([`route:${REQ_1}`, `route:${REQ_2}`]);
   });
 
-  it('§7.3 B: routes phase 2 by ascending ticket position even when planId sorts in reverse (kills planId-order mutation)', async () => {
+  it('routes phase 2 by ascending ticket position even when planId sorts in reverse', async () => {
     const f = build();
     let remainingBudget = 3_000_000;
     const routedState = new Map<string, string>();

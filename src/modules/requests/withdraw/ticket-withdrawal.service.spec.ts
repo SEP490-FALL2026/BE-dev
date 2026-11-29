@@ -101,7 +101,6 @@ function buildService(options: {
   return { service, readAccess, withdrawals };
 }
 
-// W4-08
 describe('TicketWithdrawalService', () => {
   it('throws RequestTicketNotFoundError when ticket has no items or caller cannot view any item', async () => {
     const { service, withdrawals } = buildService({ visibleError: new RequestTicketNotFoundError() });
@@ -158,7 +157,7 @@ describe('TicketWithdrawalService', () => {
     ]);
   });
 
-  it('maps ALREADY_WITHDRAWN from withdrawTicketItem inside tx to WITHDRAWN ALREADY_WITHDRAWN (§7.8 G)', async () => {
+  it('maps ALREADY_WITHDRAWN from withdrawTicketItem inside tx to WITHDRAWN ALREADY_WITHDRAWN on retry', async () => {
     const withdrawTicketItem = jest.fn().mockResolvedValueOnce('ALREADY_WITHDRAWN').mockResolvedValueOnce('WITHDRAWN');
     const { service } = buildService({
       items: [

@@ -105,7 +105,7 @@ function build(overrides: {
   return { service, checkItemWithin, openNewRequestsOf, sentNewRequestsOf };
 }
 
-describe('RequestTicketPrecheckService (§7.2 cases & refusal priority)', () => {
+describe('RequestTicketPrecheckService (item refusals and priority)', () => {
   it.each<{
     caseId: string;
     items: TicketSubmitBody['items'];
@@ -219,7 +219,7 @@ describe('RequestTicketPrecheckService (§7.2 cases & refusal priority)', () => 
     }
   });
 
-  // Review M-4: term details forwarded cleanly on precheck refusal.
+  // Term refusal metadata (contract end date and max months) is forwarded cleanly on precheck refusal.
   it('preserves term details for TERM_CONTRACT_ENDED, K1_ANNUAL_CONTRACT_TOO_SHORT, and TERM_MONTHS_OUT_OF_RANGE', async () => {
     const { service } = build({
       checkMap: {
