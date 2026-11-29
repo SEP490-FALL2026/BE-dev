@@ -40,3 +40,21 @@ export class AiServiceAnswerInvalidError extends Error {
     this.name = 'AiServiceAnswerInvalidError';
   }
 }
+
+/** A context rejected by the service is a backend programming error, not invalid model output. */
+export class AiServiceContextRejectedError extends AiServiceUnavailableError {
+  constructor(status: number, serviceCode: string | null) {
+    super(status, serviceCode);
+    this.name = 'AiServiceContextRejectedError';
+  }
+}
+
+export class AiServiceDocumentUnreadableError extends Error {
+  readonly status = 422;
+  readonly serviceCode = 'DOCUMENT_UNREADABLE';
+
+  constructor() {
+    super('The document has no readable PDF text.');
+    this.name = 'AiServiceDocumentUnreadableError';
+  }
+}

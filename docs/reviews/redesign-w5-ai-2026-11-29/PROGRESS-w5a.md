@@ -15,16 +15,16 @@ SPEC/PLAN/QUESTIONS bản 2.0; làm một mình, tuần tự, một nhánh. SPEC
 
 ## Gói
 
-| Gói                           | Trạng thái | SHA | Ca SPEC             | Lệnh kiểm / số thật | CI                 |
-| ----------------------------- | ---------- | --- | ------------------- | ------------------- | ------------------ |
-| C0                            | đang làm   | —   | §5.6, S7            | —                   | chưa chạy          |
-| T1                            | chờ C0     | —   | §5.1–5.5, §8.1      | —                   | chưa chạy          |
-| T2                            | chưa làm   | —   | §6.6, S5            | —                   | chưa chạy          |
-| T4                            | chưa làm   | —   | §6.4.2, §6.7, §6.12 | —                   | chưa chạy          |
-| T3                            | chưa làm   | —   | §10 T10             | —                   | chưa chạy          |
-| B1 → B2 → B3 → B4 → B12 → B5  | chưa làm   | —   | §6.2                | —                   | CI lần 1 chưa chạy |
-| B6 → B7 → B9 → B11 → B8 → B13 | chưa làm   | —   | §6.3–6.10           | —                   | CI lần 2 chưa chạy |
-| T6 → B10                      | chưa làm   | —   | §6.11               | —                   | CI lần 3 chưa chạy |
+| Gói                           | Trạng thái             | SHA      | Ca SPEC             | Lệnh kiểm / số thật                                                                                 | CI                                |
+| ----------------------------- | ---------------------- | -------- | ------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------- |
+| C0                            | xong BE; D-1 chờ duyệt | be9cc527 | §5.6, S7            | 15 JSON; clone mới autocrlf=true 30/30 SHA-256; typecheck/arch/rules/OpenAPI exit 0; 349 gates pass | chưa chạy; pydantic ngoài phạm vi |
+| T1                            | đang kiểm nhanh        | —        | §5.1–5.5, §8.1      | client RED 13 fail/33 pass; GREEN 80 pass/0 fail trong 5 file; lint/typecheck đang chạy             | chưa chạy                         |
+| T2                            | chưa làm               | —        | §6.6, S5            | —                                                                                                   | chưa chạy                         |
+| T4                            | chưa làm               | —        | §6.4.2, §6.7, §6.12 | —                                                                                                   | chưa chạy                         |
+| T3                            | chưa làm               | —        | §10 T10             | —                                                                                                   | chưa chạy                         |
+| B1 → B2 → B3 → B4 → B12 → B5  | chưa làm               | —        | §6.2                | —                                                                                                   | CI lần 1 chưa chạy                |
+| B6 → B7 → B9 → B11 → B8 → B13 | chưa làm               | —        | §6.3–6.10           | —                                                                                                   | CI lần 2 chưa chạy                |
+| T6 → B10                      | chưa làm               | —        | §6.11               | —                                                                                                   | CI lần 3 chưa chạy                |
 
 ## Pre-flight giao diện
 
@@ -47,3 +47,11 @@ Chưa chạy; chưa có luật mới được triển khai.
 Chưa có.
 
 Full test chỉ chạy trên CI GitHub.
+
+## Bằng chứng bổ sung
+
+- Baseline đã tải artifact và `--log-failed`, xác minh bằng lệnh: 637 test đỏ / 108 file. Parser giữ tên từng test, thông điệp và failure block ở `D:/FPT/FALL2026/NOTE MD/CodexCron/w5a-baseline-46116992628-tests.json` (637 khóa duy nhất). Run: https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46116992628; head `595cdc4872de98495cd6657da5a2ebdd0f7839c1`.
+- Cron xác minh lại: `PT2H`, `P1D`, lần kế `2026-11-30T02:11:41+07:00`.
+- C0: clone cục bộ mới ở `D:/FPT/FALL2026/NOTE MD/CodexCron/w5a-c0-clone`, `core.autocrlf=true`, 30/30 SHA-256 đúng. Không kiểm bản repo AI.
+- T1: thêm hai method bắt buộc vào fake `UnconfiguredModel` trong `ai-service-clients.service.spec.ts` để consumer hiện có biên dịch; không đổi assertion/kỳ vọng. File thuộc capability `ai-service/**` của làn kỹ thuật (PLAN §3.1).
+- T1: schema red ban đầu do thiếu module (0 test chạy); sau triển khai, ca base64 5 MiB đỏ thật (`RangeError` ở regex), sửa round-trip Buffer và 20/20 schema test xanh. Không gọi đây là red của toàn bộ 20 assertion.

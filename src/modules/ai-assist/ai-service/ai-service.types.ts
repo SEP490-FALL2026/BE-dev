@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import type {
+  AccessRequestAnalysisRequestV2,
+  AccessRequestAnalysisResponseV2,
+  InvoiceExtractionRequestV2,
+  InvoiceExtractionResponseV2,
+} from './ai-contract-v2.types';
 
 /**
  * Version 1 of the contract between the backend and the AI service (`AI-SERVICE/src/ai_service/contract.py`, design section 4): what
@@ -131,6 +137,13 @@ export type AiProviderMode = (typeof AI_PROVIDER_MODES)[number];
 export abstract class AiServiceClient {
   /** False when no AI service is configured: the feature answers that it is unavailable and sends nothing. */
   abstract configured(): boolean;
+
+  abstract analyzeAccessRequest(
+    request: AccessRequestAnalysisRequestV2,
+    signal: AbortSignal,
+  ): Promise<AccessRequestAnalysisResponseV2>;
+
+  abstract readInvoice(request: InvoiceExtractionRequestV2, signal: AbortSignal): Promise<InvoiceExtractionResponseV2>;
 
   /** One summary of a queue; `signal` stops it early (the process stopping). */
   abstract summarizeQueue(

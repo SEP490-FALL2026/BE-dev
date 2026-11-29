@@ -1,0 +1,129 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  accessRequestAnalysisRequestV2Schema,
+  accessRequestAnalysisResponseV2Schema,
+  invoiceExtractionRequestV2Schema,
+  invoiceExtractionResponseV2Schema,
+  aiServiceErrorV2Schema,
+} from './ai-contract-v2.types';
+
+const fixtures = join(process.cwd(), 'test/fixtures/ai-contract-v2');
+const read = (name: string): unknown => JSON.parse(readFileSync(join(fixtures, name), 'utf8'));
+const analysis = () => accessRequestAnalysisRequestV2Schema.parse(read('analysis.request.json'));
+
+describe('AI contract v2', () => {
+  it.each([
+    ['analysis.request.json', accessRequestAnalysisRequestV2Schema],
+    ['analysis.request.non-bmp.json', accessRequestAnalysisRequestV2Schema],
+    ['analysis.response.ok.json', accessRequestAnalysisResponseV2Schema],
+    ['analysis.response.invalid-json.json', accessRequestAnalysisResponseV2Schema],
+    ['invoice.request.json', invoiceExtractionRequestV2Schema],
+    ['invoice.response.ok.json', invoiceExtractionResponseV2Schema],
+  ])('reads the golden %s without discarding fields', (name, schema) => {
+    expect(schema.parse(read(name))).toEqual(read(name));
+  });
+
+  it('keeps every golden byte at the published SHA-256, including service refusals', () => {
+    const entries = readFileSync(join(fixtures, 'MANIFEST.sha256'), 'utf8').trim().split('\n');
+    expect(entries).toHaveLength(15);
+    for (const entry of entries) {
+      const [digest, name] = entry.split('  ');
+      expect(
+        createHash('sha256')
+          .update(readFileSync(join(fixtures, name)))
+          .digest('hex'),
+      ).toBe(digest);
+      if (name.startsWith('error.')) expect(aiServiceErrorV2Schema.parse(read(name))).toEqual(read(name));
+    }
+  });
+
+  it('counts non-BMP characters as code points and refuses one character over the limit', () => {
+    const input = analysis();
+    input.context.requests[0].reason = '😀'.repeat(1000);
+    expect(accessRequestAnalysisRequestV2Schema.safeParse(input).success).toBe(true);
+    input.context.requests[0].reason += '😀';
+    expect(accessRequestAnalysisRequestV2Schema.safeParse(input).success).toBe(false);
+  });
+
+  it.each([
+    ['unknown field', (input: ReturnType<typeof analysis>) => Object.assign(input.context.requests[0], { email: 'x' })],
+    [
+      'duplicate request reference',
+      (input: ReturnType<typeof analysis>) => {
+        input.context.requests[1].ref = 'R001';
+      },
+    ],
+    [
+      'unknown fact request',
+      (input: ReturnType<typeof analysis>) => {
+        input.context.facts[0].requestRef = 'R999';
+      },
+    ],
+    [
+      'unknown relation fact',
+      (input: ReturnType<typeof analysis>) => {
+        input.context.relationTasks[0].factId = 'F99';
+      },
+    ],
+    [
+      'wrong relation key',
+      (input: ReturnType<typeof analysis>) => {
+        input.context.relationTasks[0].key = 'R002_F01';
+      },
+    ],
+    [
+      'self pair',
+      (input: ReturnType<typeof analysis>) => {
+        input.context.pairTasks[0].b = 'R001';
+      },
+    ],
+    [
+      'unknown pair request',
+      (input: ReturnType<typeof analysis>) => {
+        input.context.pairTasks[0].b = 'R999';
+      },
+    ],
+    [
+      'unknown question request',
+      (input: ReturnType<typeof analysis>) => {
+        input.context.questionSlots[0].requestRef = 'R999';
+      },
+    ],
+    [
+      'too many requests',
+      (input: ReturnType<typeof analysis>) => {
+        input.context.requests = Array.from({ length: 7 }, () => input.context.requests[0]);
+      },
+    ],
+  ])('refuses %s at the transport boundary', (_name, mutate) => {
+    const input = analysis();
+    mutate(input);
+    expect(accessRequestAnalysisRequestV2Schema.safeParse(input).success).toBe(false);
+  });
+
+  it('requires parsed output exactly when parseStatus is OK', () => {
+    const valid = accessRequestAnalysisResponseV2Schema.parse(read('analysis.response.ok.json'));
+    expect(accessRequestAnalysisResponseV2Schema.safeParse({ ...valid, parsed: null }).success).toBe(false);
+    expect(accessRequestAnalysisResponseV2Schema.safeParse({ ...valid, parseStatus: 'INVALID_JSON' }).success).toBe(
+      false,
+    );
+  });
+
+  it('refuses malformed record keys and out-of-enum labels', () => {
+    const valid = accessRequestAnalysisResponseV2Schema.parse(read('analysis.response.ok.json'));
+    const parsed = { ...valid.parsed, readings: { X001: { purpose: 'APPROVE', quote: null } } };
+    expect(accessRequestAnalysisResponseV2Schema.safeParse({ ...valid, parsed }).success).toBe(false);
+  });
+
+  it('accepts 5 MiB of PDF bytes and refuses a larger or malformed base64 document', () => {
+    const input = invoiceExtractionRequestV2Schema.parse(read('invoice.request.json'));
+    input.document.contentBase64 = Buffer.alloc(5 * 1024 * 1024).toString('base64');
+    expect(invoiceExtractionRequestV2Schema.safeParse(input).success).toBe(true);
+    input.document.contentBase64 = Buffer.alloc(5 * 1024 * 1024 + 1).toString('base64');
+    expect(invoiceExtractionRequestV2Schema.safeParse(input).success).toBe(false);
+    input.document.contentBase64 = '%%%';
+    expect(invoiceExtractionRequestV2Schema.safeParse(input).success).toBe(false);
+  });
+});

@@ -235,6 +235,12 @@ export class FakeStepSource {
 /** The AI service: answers with what `reply` builds from the request, or fails with it. */
 export class FakeAiService extends AiServiceClient {
   isConfigured = true;
+  readonly analyzeAccessRequest: AiServiceClient['analyzeAccessRequest'] = jest.fn(() =>
+    Promise.reject(new Error('no v2 analysis reply set')),
+  );
+  readonly readInvoice: AiServiceClient['readInvoice'] = jest.fn(() =>
+    Promise.reject(new Error('no v2 invoice reply set')),
+  );
   reply: (request: QueueSummaryServiceRequest) => Promise<QueueSummaryServiceResponse> = () =>
     Promise.reject(new Error('no reply set'));
   readonly summarizeQueue = jest.fn<

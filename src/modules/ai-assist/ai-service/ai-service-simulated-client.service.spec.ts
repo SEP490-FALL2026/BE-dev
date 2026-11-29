@@ -1,4 +1,12 @@
 import { validateQueueSummary } from '../queue-summary/queue-summary-output.policy';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  accessRequestAnalysisRequestV2Schema,
+  accessRequestAnalysisResponseV2Schema,
+  invoiceExtractionRequestV2Schema,
+  invoiceExtractionResponseV2Schema,
+} from './ai-contract-v2.types';
 import { AiServiceUnavailableError } from './ai-service.errors';
 import { SIMULATED_DELAY_MS, SimulatedAiServiceClient } from './ai-service-simulated-client.service';
 import {
@@ -180,5 +188,64 @@ describe('SimulatedAiServiceClient (the simulated source of answers)', () => {
     expect(Number.isInteger(answer.latencyMs)).toBe(true);
     expect(answer.latencyMs).toBeGreaterThanOrEqual(SIMULATED_DELAY_MS - 10);
     expect(answer.latencyMs).toBeLessThan(SIMULATED_DELAY_MS + 1000);
+  });
+});
+
+describe('SimulatedAiServiceClient v2', () => {
+  const fixture = (name: string): unknown =>
+    JSON.parse(readFileSync(join(process.cwd(), 'test/fixtures/ai-contract-v2', name), 'utf8'));
+
+  it('returns schema-valid labels, recognizes held software and compares normalized reasons without network', async () => {
+    const fetch = jest.spyOn(globalThis, 'fetch');
+    try {
+      const input = accessRequestAnalysisRequestV2Schema.parse(fixture('analysis.request.json'));
+      input.context.requests[1].reason = '  THIẾT KẾ tài liệu đào tạo với Sketch Demo.  ';
+      const { client } = instantClient(0, 2);
+      const answer = accessRequestAnalysisResponseV2Schema.parse(
+        await client.analyzeAccessRequest(input, new AbortController().signal),
+      );
+      expect(answer.modelId).toBe('simulated');
+      expect(answer.parsed?.readings.R001).toEqual({
+        purpose: 'STATES_TASK',
+        quote: 'Thiết kế tài liệu đào tạo với Sketch Demo.',
+      });
+      expect(answer.parsed?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote: 'Sketch Demo' });
+      expect(answer.parsed?.pairs.P01).toEqual({ relation: 'SAME', quoteA: null, quoteB: null });
+      expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
+  it('marks short reasons as NO_TASK and leaves invoice fields empty in the same contract', async () => {
+    const { client } = instantClient(0, 1, 2, 3);
+    const input = accessRequestAnalysisRequestV2Schema.parse(fixture('analysis.request.json'));
+    input.context.requests[0].reason = '😀'.repeat(19);
+    const answer = await client.analyzeAccessRequest(input, new AbortController().signal);
+    expect(answer.parsed?.readings.R001).toEqual({ purpose: 'NO_TASK', quote: null });
+    input.context.requests[0].reason = '😀'.repeat(20);
+    const atThreshold = await client.analyzeAccessRequest(input, new AbortController().signal);
+    expect(atThreshold.parsed?.readings.R001).toEqual({ purpose: 'STATES_TASK', quote: '😀'.repeat(20) });
+    const invoice = invoiceExtractionResponseV2Schema.parse(
+      await client.readInvoice(
+        invoiceExtractionRequestV2Schema.parse(fixture('invoice.request.json')),
+        new AbortController().signal,
+      ),
+    );
+    expect(invoice.parsed).toEqual({
+      sourceText: '',
+      textTruncated: false,
+      pageCount: 1,
+      header: {
+        vendorInvoiceNumber: null,
+        issuedOn: null,
+        sellerName: null,
+        currency: null,
+        subtotal: null,
+        taxTotal: null,
+        total: null,
+      },
+      lines: [],
+    });
   });
 });

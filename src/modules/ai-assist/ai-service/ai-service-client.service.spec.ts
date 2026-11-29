@@ -6,6 +6,9 @@ import {
 } from './ai-service.errors';
 import { HttpAiServiceClient } from './ai-service-client.service';
 import type { FetchLike, QueueSummaryServiceRequest } from './ai-service.types';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { accessRequestAnalysisRequestV2Schema, invoiceExtractionRequestV2Schema } from './ai-contract-v2.types';
 
 const INVOCATION = '7d1c3f0e-5b8a-4c1e-9a7b-2f4d6e8a0b1c';
 const TOKEN = 'the-service-token-0123456789abcdef';
@@ -45,6 +48,71 @@ const answer = (overrides: Record<string, unknown> = {}) => ({
   usage: { promptTokens: 120, completionTokens: 30 },
   latencyMs: 900,
   ...overrides,
+});
+
+describe('HttpAiServiceClient contract v2', () => {
+  const fixtureText = (name: string) => readFileSync(join(process.cwd(), 'test/fixtures/ai-contract-v2', name), 'utf8');
+  const analysisRequest = () =>
+    accessRequestAnalysisRequestV2Schema.parse(JSON.parse(fixtureText('analysis.request.json')));
+  const invoiceRequest = () => invoiceExtractionRequestV2Schema.parse(JSON.parse(fixtureText('invoice.request.json')));
+  const golden = () => JSON.parse(fixtureText('analysis.response.ok.json')) as Record<string, unknown>;
+
+  it('reads the exact golden bytes and posts the v2 path with the invocation header', async () => {
+    const input = analysisRequest();
+    const { client, calls } = clientWith(new Response(fixtureText('analysis.response.ok.json'), { status: 200 }));
+    expect(await client.analyzeAccessRequest(input, never)).toEqual(golden());
+    expect(calls[0].url).toBe('http://ai.internal:8000/v2/analyses/access-request');
+    expect(calls[0].init.headers).toEqual({
+      Accept: 'application/json',
+      Authorization: `Bearer ${TOKEN}`,
+      'Content-Type': 'application/json',
+      'X-Request-Id': input.invocationId,
+    });
+    expect(JSON.parse(calls[0].init.body as string)).toEqual(input);
+  });
+
+  it('reads the invoice golden bytes through the extraction endpoint', async () => {
+    const { client, calls } = clientWith(new Response(fixtureText('invoice.response.ok.json'), { status: 200 }));
+    expect(await client.readInvoice(invoiceRequest(), never)).toEqual(
+      JSON.parse(fixtureText('invoice.response.ok.json')),
+    );
+    expect(calls[0].url).toBe('http://ai.internal:8000/v2/extractions/invoice');
+  });
+
+  it.each([
+    [429, 'BUSY'],
+    [500, 'MODEL_ERROR'],
+    [503, 'MODEL_LOADING'],
+  ] as const)('retries v2 %i once within the same call', async (status, code) => {
+    const { client, calls, sleep } = clientWith(refusal(status, code), json(200, golden()));
+    expect(await client.analyzeAccessRequest(analysisRequest(), never)).toEqual(golden());
+    expect(calls).toHaveLength(2);
+    expect(sleep).toHaveBeenCalledWith(2000, calls[0].init.signal);
+    expect(calls[1].init.signal).toBe(calls[0].init.signal);
+  });
+
+  it.each([
+    [400, 'CONTEXT_INVALID'],
+    [413, 'CONTEXT_TOO_LARGE'],
+    [422, 'DOCUMENT_UNREADABLE'],
+  ] as const)('classifies v2 %i without retry or leaking the body', async (status, code) => {
+    const { client, calls } = clientWith(refusal(status, code));
+    const failure = await failureOf(client.readInvoice(invoiceRequest(), never));
+    expect(failure.name).toBe(status === 422 ? 'AiServiceDocumentUnreadableError' : 'AiServiceContextRejectedError');
+    expect(failure).toMatchObject({ status, serviceCode: code });
+    expect(failure.message).not.toContain(TOKEN);
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each([
+    ['other invocation', { invocationId: INVOCATION }, AiServiceAnswerInvalidError],
+    ['stub model', { modelId: 'stub' }, AiServiceUnavailableError],
+    ['unknown field', { advice: 'approve' }, AiServiceAnswerInvalidError],
+  ])('refuses a v2 %s', async (_name, overrides, error) => {
+    const { client, calls } = clientWith(json(200, { ...golden(), ...overrides }));
+    await expect(client.analyzeAccessRequest(analysisRequest(), never)).rejects.toBeInstanceOf(error);
+    expect(calls).toHaveLength(1);
+  });
 });
 
 const json = (status: number, body: unknown) =>
