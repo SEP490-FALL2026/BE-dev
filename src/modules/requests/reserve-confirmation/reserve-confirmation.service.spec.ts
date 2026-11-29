@@ -84,7 +84,7 @@ function buildService(facts: ReturnFacts) {
   return { service, checklist, routing };
 }
 
-describe('ReserveConfirmationService (§7.10 pending return guard)', () => {
+describe('ReserveConfirmationService (pending return guard)', () => {
   it('rejects with AccessRequestReplyNoteRequiredError before checklist or routing when a spend return awaits a reply', async () => {
     const { service, checklist, routing } = buildService({
       steps: [closedSpendReturnStep(RET_STEP_ID)],

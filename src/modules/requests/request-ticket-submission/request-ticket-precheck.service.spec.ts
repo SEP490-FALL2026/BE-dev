@@ -1,6 +1,7 @@
 import type { TermKind } from '../../../core/term-limit';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import {
   AccessRequestAlreadyHoldsAccessError,
@@ -15,6 +16,7 @@ import type { Assessment } from '../access-request/request-facts.service';
 import { AccessRequestService, type ItemCheck, type TicketPartyCheck } from '../request-intake/access-request.service';
 import type { RequestLimitsRepo } from '../request-limits/request-limits.repo';
 import type { OpenNewRequest } from '../request-limits/request-limits.policy';
+import { RequestLimitsService } from '../request-limits/request-limits.service';
 import type { TicketSubmitBody } from '../request-ticket/request-ticket.dto';
 import type { TicketItemRefusal } from '../request-ticket/request-ticket.types';
 import { RequestTicketPrecheckService } from './request-ticket-precheck.service';
@@ -76,7 +78,7 @@ function okCheck(
 function build(overrides: {
   checkMap?: Record<string, ItemCheck | Error>;
   openNew?: OpenNewRequest[];
-  openAll?: OpenNewRequest[];
+  openIncludingExempt?: OpenNewRequest[];
   sentThisWeek?: number;
   weeklyLimit?: number;
 }) {
@@ -88,21 +90,24 @@ function build(overrides: {
     },
   );
   const openNewRequestsOf = jest.fn((_tx: DbTx, _ids: readonly string[], opts?: { includeExempt?: boolean }) => {
-    const list = opts?.includeExempt ? (overrides.openAll ?? overrides.openNew ?? []) : (overrides.openNew ?? []);
+    const list = opts?.includeExempt
+      ? (overrides.openIncludingExempt ?? overrides.openNew ?? [])
+      : (overrides.openNew ?? []);
     return Promise.resolve(new Map([[EMP, list]]));
   });
   const sentNewRequestsOf = jest.fn().mockResolvedValue(new Map([[EMP, overrides.sentThisWeek ?? 0]]));
   const getOrganization = jest.fn().mockResolvedValue({ id: ORG, timeZone: 'Asia/Ho_Chi_Minh' });
 
-  const service = new RequestTicketPrecheckService(
-    { checkItemWithin } as unknown as AccessRequestService,
+  const limits = new RequestLimitsService(
     { openNewRequestsOf, sentNewRequestsOf } as unknown as RequestLimitsRepo,
+    {} as unknown as OperatingParametersApi,
     { getOrganization } as unknown as OrganizationReadApi,
   );
+  const service = new RequestTicketPrecheckService({ checkItemWithin } as unknown as AccessRequestService, limits);
   return { service, checkItemWithin, openNewRequestsOf, sentNewRequestsOf };
 }
 
-describe('RequestTicketPrecheckService (§7.2 cases & refusal priority)', () => {
+describe('RequestTicketPrecheckService (item refusals and priority)', () => {
   it.each<{
     caseId: string;
     items: TicketSubmitBody['items'];
@@ -216,7 +221,7 @@ describe('RequestTicketPrecheckService (§7.2 cases & refusal priority)', () => 
     }
   });
 
-  // Review M-4: term details forwarded cleanly on precheck refusal.
+  // Term refusal metadata (contract end date and max months) is forwarded cleanly on precheck refusal.
   it('preserves term details for TERM_CONTRACT_ENDED, K1_ANNUAL_CONTRACT_TOO_SHORT, and TERM_MONTHS_OUT_OF_RANGE', async () => {
     const { service } = build({
       checkMap: {
@@ -268,7 +273,7 @@ describe('RequestTicketPrecheckService (§7.2 cases & refusal priority)', () => 
         [FIGMA]: okCheck(FIGMA, { grace: true }),
         [MIRO]: okCheck(MIRO),
       },
-      openAll: [{ requestId: OPEN_REQ, planId: FIGMA }],
+      openIncludingExempt: [{ requestId: OPEN_REQ, planId: FIGMA }],
       sentThisWeek: 10,
       weeklyLimit: 10,
     });

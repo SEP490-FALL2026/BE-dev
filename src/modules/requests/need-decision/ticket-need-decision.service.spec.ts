@@ -97,7 +97,7 @@ describe('TicketNeedDecisionService', () => {
       ]);
     },
   );
-  // SPEC §7.5: removing selection, checklist preflight, replay recognition or position ordering breaks these cases.
+  // Removing selection, checklist preflight, replay recognition or position ordering breaks these cases.
   it.each([
     [
       'A',

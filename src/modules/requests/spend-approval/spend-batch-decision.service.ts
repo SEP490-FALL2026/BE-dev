@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
+import { replayOutcome } from '../access-request/access-request.policy';
 import { SpendBatchRepo } from '../spend/spend-batch.repo';
 import { SpendDecisionRepo } from '../spend/spend-decision.repo';
 import { SpendBatchGroupReturnService } from './spend-batch-group-return.service';
@@ -9,9 +10,6 @@ import { SpendDecisionService, type JudgedSpendChecklist, type SpendDecisionInpu
 import { spendItemOutcome, type BatchReason, type SpendItemOutcome } from './spend-item-outcome.policy';
 import { SpendBatchNotFoundError } from '../spend/spend.errors';
 import type { BatchDecisionResultWire } from '../spend-approval-view/spend-approval.dto';
-
-/** The decision of the record of approval each decision of the body writes. */
-const RECORDED_AS = { APPROVE: 'APPROVED', REJECT: 'REJECTED', RETURN: 'RETURNED' } as const;
 
 /**
  * The spending approver decides the requests they hold in a batch together, approving or refusing them one by one, in the
@@ -131,11 +129,10 @@ export class SpendBatchDecisionService {
     requestId: string,
     decision: SpendDecisionInput['decision'],
   ): Promise<BatchDecisionResultWire> {
-    const recorded = await this.spendDecisions.decisionOfLatestStep(requestId, actor.employeeId);
-    if (recorded !== null && recorded === RECORDED_AS[decision]) {
-      return { requestId, outcome: recorded, reason: 'ALREADY_DECIDED' };
-    }
-
-    return { requestId, outcome: 'SKIPPED', reason: 'NO_SPEND_STEP' };
+    const replayed = replayOutcome(
+      await this.spendDecisions.decisionOfLatestStep(requestId, actor.employeeId),
+      decision,
+    );
+    return replayed ? { requestId, ...replayed } : { requestId, outcome: 'SKIPPED', reason: 'NO_SPEND_STEP' };
   }
 }

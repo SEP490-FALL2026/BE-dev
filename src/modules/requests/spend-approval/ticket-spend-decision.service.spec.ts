@@ -106,7 +106,7 @@ describe('TicketSpendDecisionService', () => {
       ]);
     },
   );
-  // SPEC §7.6 A–G: removing selected-only handling or the two-step guard, or changing the bounce destination, breaks these cases.
+  // Removing selected-only handling or the two-step guard, or changing the bounce destination, breaks these cases.
   it.each([
     [
       'A',

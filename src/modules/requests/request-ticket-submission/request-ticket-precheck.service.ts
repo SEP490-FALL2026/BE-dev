@@ -1,8 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { termRuleOf } from '../../../core/term-limit';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { SubmitBodyDto } from '../access-request/access-request.dto';
 import {
   AccessRequestAlreadyHoldsAccessError,
@@ -12,15 +10,15 @@ import {
   AccessRequestPlanNotFoundError,
   AccessRequestTermRefusedError,
 } from '../access-request/access-request.errors';
+import { termDetailsOf } from '../access-request/access-request.policy';
 import {
   AccessRequestService,
   type ItemFacts,
   type ItemRefusalError,
   type TicketPartyCheck,
 } from '../request-intake/access-request.service';
-import { weekWindowOf } from '../request-limits/request-limits.policy';
-import { RequestLimitsRepo } from '../request-limits/request-limits.repo';
-import type { LimitSettings } from '../request-limits/request-limits.service';
+import { openRequestOfPlan } from '../request-limits/request-limits.policy';
+import { RequestLimitsService, type LimitSettings } from '../request-limits/request-limits.service';
 import { findDuplicates, openLimitRefusals, orderByPosition } from '../request-ticket/request-ticket.policy';
 import type { TicketItemRefusal } from '../request-ticket/request-ticket.types';
 
@@ -36,19 +34,9 @@ interface CheckedEntry {
 }
 
 function mapTermRefusal(position: number, planId: string, error: AccessRequestTermRefusedError): TicketItemRefusal {
-  if (error.reason === 'TERM_CONTRACT_ENDED' || error.reason === 'K1_ANNUAL_CONTRACT_TOO_SHORT') {
-    return { position, planId, reason: error.reason, contractEndDate: error.contractEndDate };
-  }
-  if (error.reason === 'TERM_MONTHS_OUT_OF_RANGE') {
-    return {
-      position,
-      planId,
-      reason: error.reason,
-      maxMonths: termRuleOf(error.kind ?? 'K2').maxMonths,
-      ...(error.kind === null ? {} : { provisioningType: error.kind }),
-    };
-  }
-  return { position, planId, reason: error.reason };
+  const details = termDetailsOf(error);
+
+  return { position, planId, reason: error.reason, ...(details ?? {}) };
 }
 
 function mapItemError(position: number, planId: string, error: ItemRefusalError): TicketItemRefusal {
@@ -105,8 +93,7 @@ function applyWeeklyLimitRefusals(
 export class RequestTicketPrecheckService {
   constructor(
     private readonly accessRequests: AccessRequestService,
-    private readonly limitsRepo: RequestLimitsRepo,
-    private readonly organizationReads: OrganizationReadApi,
+    private readonly limits: RequestLimitsService,
   ) {}
 
   async precheck(
@@ -154,25 +141,19 @@ export class RequestTicketPrecheckService {
     limitSettings: LimitSettings,
     refusals: Map<number, TicketItemRefusal>,
   ): Promise<void> {
-    const organization = await this.organizationReads.getOrganization(tx);
-    if (!organization) throw new Error('The limits of a request ticket were judged before the organization exists.');
-    const week = weekWindowOf(party.now, organization.timeZone);
-    const openNew = (await this.limitsRepo.openNewRequestsOf(tx, [actor.employeeId])).get(actor.employeeId) ?? [];
     const hasGrace = entries.some(
       (entry) => !refusals.has(entry.position) && entry.facts !== null && entry.facts.assessed.graceHold !== null,
     );
-    const openAll = hasGrace
-      ? ((await this.limitsRepo.openNewRequestsOf(tx, [actor.employeeId], { includeExempt: true })).get(
-          actor.employeeId,
-        ) ?? [])
-      : openNew;
-    const sentThisWeek =
-      (await this.limitsRepo.sentNewRequestsOf(tx, [actor.employeeId], week)).get(actor.employeeId) ?? 0;
+    const limits = await this.limits.factsOf(tx, actor.employeeId, party.now, { includeExempt: hasGrace });
 
     for (const entry of entries) {
       if (refusals.has(entry.position)) continue;
-      const pool = entry.facts?.assessed.graceHold ? openAll : openNew;
-      const existing = pool.find((open) => open.planId === entry.body.planId);
+      const existing = openRequestOfPlan({
+        planId: entry.body.planId,
+        exemption: entry.facts?.assessed.graceHold ? 'TRANSFER_GRACE' : null,
+        openNew: limits.openNew,
+        ...(limits.openIncludingExempt !== null ? { openIncludingExempt: limits.openIncludingExempt } : {}),
+      });
       if (existing) {
         refusals.set(entry.position, {
           position: entry.position,
@@ -184,6 +165,6 @@ export class RequestTicketPrecheckService {
     }
 
     applyDuplicateRefusals(entries, refusals);
-    applyWeeklyLimitRefusals(entries, sentThisWeek, limitSettings.weeklyLimit, week.resetsOn, refusals);
+    applyWeeklyLimitRefusals(entries, limits.sentThisWeek, limitSettings.weeklyLimit, limits.resetsOn, refusals);
   }
 }

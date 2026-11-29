@@ -53,3 +53,39 @@ export function openLimitRefusals(input: {
 export function ticketStatusOf(states: readonly AccessRequestState[]): 'IN_PROGRESS' | 'DONE' {
   return states.every((state) => ENDED_STATE_SET.has(state)) ? 'DONE' : 'IN_PROGRESS';
 }
+
+export type TicketSelectionEntry<TRecord> =
+  | { kind: 'SELECTED'; requestId: string; position: number; record: TRecord }
+  | { kind: 'NOT_IN_TICKET'; requestId: string };
+
+/**
+ * Selects ticket members in ascending `position` order, marks hidden/missing-record members as `NOT_IN_TICKET`,
+ * and appends foreign `requestIds` at the end in caller body order.
+ */
+export function ticketSelection<TRecord extends { id: string }>(input: {
+  items: readonly { requestId: string; position: number }[];
+  visibleIds: ReadonlySet<string>;
+  requestIds?: readonly string[];
+  records: readonly TRecord[];
+}): TicketSelectionEntry<TRecord>[] {
+  const selected = input.requestIds ? new Set(input.requestIds) : null;
+  const members = new Set(input.items.map((item) => item.requestId));
+  const recordById = new Map(input.records.map((record) => [record.id, record]));
+  const entries: TicketSelectionEntry<TRecord>[] = [];
+
+  for (const item of orderByPosition(input.items)) {
+    if (selected && !selected.has(item.requestId)) continue;
+    const record = input.visibleIds.has(item.requestId) ? recordById.get(item.requestId) : undefined;
+    entries.push(
+      record
+        ? { kind: 'SELECTED', requestId: item.requestId, position: item.position, record }
+        : { kind: 'NOT_IN_TICKET', requestId: item.requestId },
+    );
+  }
+
+  for (const requestId of input.requestIds ?? []) {
+    if (!members.has(requestId)) entries.push({ kind: 'NOT_IN_TICKET', requestId });
+  }
+
+  return entries;
+}

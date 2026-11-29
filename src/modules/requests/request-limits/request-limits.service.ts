@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
@@ -31,6 +32,14 @@ export interface LimitInput {
   exemptions?: ReadonlyMap<string, LimitExemption>;
 }
 
+export interface EmployeeLimitFacts {
+  openNew: OpenNewRequest[];
+  /** Present only when exempt open requests were requested for this person; otherwise `null`. */
+  openIncludingExempt: OpenNewRequest[] | null;
+  sentThisWeek: number;
+  resetsOn: BusinessDate;
+}
+
 /**
  * The limits of a request for new access (`BR-MF1-01` GH-1/GH-2), for each person it is for: one read of the open requests and one of
  * the requests sent this calendar week, however many people. Sending takes `lock` first, under the lock of the sender and before a
@@ -52,33 +61,80 @@ export class RequestLimitsService {
     return this.repo.lockBeneficiaries(tx, employeeIds);
   }
 
-  async judge(tx: DbTx, input: LimitInput): Promise<Map<string, LimitVerdict>> {
-    const organization = await this.organizationReads.getOrganization(tx);
-    if (!organization) throw new Error('The limits of a request were judged before the organization exists.');
-    const week = weekWindowOf(input.now, organization.timeZone);
-    const open = await this.repo.openNewRequestsOf(tx, input.employeeIds);
-    const sent = await this.repo.sentNewRequestsOf(tx, input.employeeIds, week);
+  /** Reads open requests and weekly sent count for one employee inside `tx`. */
+  async factsOf(
+    tx: DbTx,
+    employeeId: string,
+    now: Date,
+    options?: { includeExempt?: boolean },
+  ): Promise<EmployeeLimitFacts> {
+    const includeExemptFor = new Set(options?.includeExempt ? [employeeId] : []);
+    const facts = (await this.factsOfMany(tx, [employeeId], now, includeExemptFor)).get(employeeId);
+    if (!facts) throw new Error(`The limits of ${employeeId} were not judged.`);
+
+    return facts;
+  }
+
+  /** Batch-loads GH-1/GH-2 facts in the multi-person read order: week window -> open -> sent -> optional exempt open. */
+  private async factsOfMany(
+    tx: DbTx,
+    employeeIds: readonly string[],
+    now: Date,
+    includeExemptFor: ReadonlySet<string>,
+  ): Promise<Map<string, EmployeeLimitFacts>> {
+    const week = await this.weekWindow(tx, now);
+    const open = await this.repo.openNewRequestsOf(tx, employeeIds);
+    const sent = await this.repo.sentNewRequestsOf(tx, employeeIds, week);
     // Only a person in the grace of a transfer is judged against the exempt requests too, for the duplicate of a plan.
-    const inGrace = input.employeeIds.filter((employeeId) => input.exemptions?.get(employeeId) === 'TRANSFER_GRACE');
-    const openAll =
-      inGrace.length === 0
-        ? new Map<string, OpenNewRequest[]>()
-        : await this.repo.openNewRequestsOf(tx, inGrace, { includeExempt: true });
+    const exemptIds = employeeIds.filter((employeeId) => includeExemptFor.has(employeeId));
+    const exemptOpen =
+      exemptIds.length === 0 ? null : await this.repo.openNewRequestsOf(tx, exemptIds, { includeExempt: true });
 
     return new Map(
-      input.employeeIds.map((employeeId) => [
+      employeeIds.map((employeeId) => [
         employeeId,
-        judgeNewRequestLimits({
-          planId: input.planId,
+        {
           openNew: open.get(employeeId) ?? [],
-          ...(openAll.has(employeeId) ? { openIncludingExempt: openAll.get(employeeId) } : {}),
+          openIncludingExempt: includeExemptFor.has(employeeId) ? (exemptOpen?.get(employeeId) ?? []) : null,
           sentThisWeek: sent.get(employeeId) ?? 0,
-          weeklyLimit: input.settings.weeklyLimit,
           resetsOn: week.resetsOn,
-          exemption: input.exemptions?.get(employeeId) ?? null,
-        }),
+        },
       ]),
     );
+  }
+
+  async judge(tx: DbTx, input: LimitInput): Promise<Map<string, LimitVerdict>> {
+    const inGrace = new Set(
+      input.employeeIds.filter((employeeId) => input.exemptions?.get(employeeId) === 'TRANSFER_GRACE'),
+    );
+    const factsByEmployee = await this.factsOfMany(tx, input.employeeIds, input.now, inGrace);
+
+    return new Map(
+      input.employeeIds.map((employeeId) => {
+        const facts = factsByEmployee.get(employeeId);
+        if (!facts) throw new Error(`The limits of ${employeeId} were not judged.`);
+
+        return [
+          employeeId,
+          judgeNewRequestLimits({
+            planId: input.planId,
+            openNew: facts.openNew,
+            ...(facts.openIncludingExempt !== null ? { openIncludingExempt: facts.openIncludingExempt } : {}),
+            sentThisWeek: facts.sentThisWeek,
+            weeklyLimit: input.settings.weeklyLimit,
+            resetsOn: facts.resetsOn,
+            exemption: input.exemptions?.get(employeeId) ?? null,
+          }),
+        ];
+      }),
+    );
+  }
+
+  private async weekWindow(tx: DbTx, now: Date) {
+    const organization = await this.organizationReads.getOrganization(tx);
+    if (!organization) throw new Error('The limits of a request were judged before the organization exists.');
+
+    return weekWindowOf(now, organization.timeZone);
   }
 
   /**

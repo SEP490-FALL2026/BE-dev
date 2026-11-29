@@ -2,6 +2,7 @@ import { JsonColumnShapeError } from '../../../infrastructure/database/json-colu
 import { requestPolicyJson } from './access-request.json';
 import {
   CURRENT_POLICY_VERSION,
+  RECORDED_AS,
   canReadRequest,
   canViewRequest,
   chargedCostCenterId,
@@ -11,8 +12,10 @@ import {
   mayRequest,
   policyFor,
   proposalPolicy,
-  type AccessRequestStepState,
+  replayOutcome,
+  termDetailsOf,
   type RequestPolicy,
+  type RequestStepState,
 } from './access-request.policy';
 
 describe('who may see a request (BM-01: the requester, the people who decide, the IT Admin)', () => {
@@ -266,7 +269,7 @@ describe('W3-17 Case 6 (QĐ-117c): K1 annual transfer-grace replacement period',
 });
 
 describe('isOpenStepState', () => {
-  it.each<[AccessRequestStepState, boolean]>([
+  it.each<[RequestStepState, boolean]>([
     ['PENDING', true],
     ['WAITING', true],
     ['APPROVED', false],
@@ -276,5 +279,42 @@ describe('isOpenStepState', () => {
     ['NOT_REQUIRED', false],
   ])('treats %s as open=%s', (state, expected) => {
     expect(isOpenStepState(state)).toBe(expected);
+  });
+});
+
+describe('termDetailsOf', () => {
+  it.each([
+    ['TERM_CONTRACT_ENDED' as const, '2026-10-31' as const, 'K2' as const, { contractEndDate: '2026-10-31' }],
+    ['K1_ANNUAL_CONTRACT_TOO_SHORT' as const, '2027-03-31' as const, 'K1' as const, { contractEndDate: '2027-03-31' }],
+    ['TERM_MONTHS_OUT_OF_RANGE' as const, null, 'K1' as const, { maxMonths: 9, provisioningType: 'K1' }],
+    ['TERM_MONTHS_OUT_OF_RANGE' as const, null, null, { maxMonths: 12 }],
+    ['TERM_REQUIRED' as const, null, null, null],
+    ['TERM_NOT_ASKED' as const, null, 'K2' as const, null],
+    ['TERM_LONG_TERM_NOT_ALLOWED' as const, null, 'K1' as const, null],
+    ['K1_ANNUAL_TERM_FIXED' as const, null, 'K1' as const, null],
+  ])('maps %s with contractEndDate=%s and kind=%s', (reason, contractEndDate, kind, expected) => {
+    expect(termDetailsOf({ reason, contractEndDate, kind })).toEqual(expected);
+  });
+});
+
+describe('RECORDED_AS & replayOutcome', () => {
+  it('maps each decision verb to its recorded approval record value', () => {
+    expect(RECORDED_AS).toEqual({
+      APPROVE: 'APPROVED',
+      REJECT: 'REJECTED',
+      RETURN: 'RETURNED',
+    });
+  });
+
+  it.each([
+    ['APPROVED' as const, 'APPROVE' as const, { outcome: 'APPROVED', reason: 'ALREADY_DECIDED' }],
+    ['REJECTED' as const, 'REJECT' as const, { outcome: 'REJECTED', reason: 'ALREADY_DECIDED' }],
+    ['RETURNED' as const, 'RETURN' as const, { outcome: 'RETURNED', reason: 'ALREADY_DECIDED' }],
+    ['APPROVED' as const, 'REJECT' as const, null],
+    ['RETURNED' as const, 'APPROVE' as const, null],
+    [null, 'APPROVE' as const, null],
+    [undefined, 'RETURN' as const, null],
+  ])('replays recorded=%s for asked=%s as %s', (recorded, asked, expected) => {
+    expect(replayOutcome(recorded, asked)).toEqual(expected);
   });
 });
