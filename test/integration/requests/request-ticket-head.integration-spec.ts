@@ -96,7 +96,7 @@ describe('POST /api/v1/request-tickets head one-step routing (§7.3 & §11.3 #4,
     await h.decideSpend(r2, { decision: 'REJECT', reason: 'Cleanup case G' }, world.c1.account).expect(200);
   });
 
-  it('§7.3 B: reversed order (#1 Notion 1.5M, #2 Miro 2M) passes #1 and blocks #2 (kills drop-position-sort mutation)', async () => {
+  it('§7.3 B: reversed order (#1 Notion 1.5M, #2 Miro 2M) passes #1 and blocks #2', async () => {
     const { head } = await fundedHeadUnit(3_000_000n, 0n);
 
     const resB = await postTicket(head.account, [

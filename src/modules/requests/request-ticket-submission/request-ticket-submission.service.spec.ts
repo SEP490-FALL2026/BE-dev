@@ -238,7 +238,7 @@ describe('RequestTicketSubmissionService (C-SUBMIT)', () => {
     });
   });
 
-  it('§7.3 B mutation killer: routes phase 2 in ascending ticket position order even when precheck accepted array is out of order', async () => {
+  it('defensive orderByPosition: routes phase 2 in ascending position order even when precheck accepted array is out of order', async () => {
     const f = build();
     let remainingBudget = 3_000_000;
     const routedState = new Map<string, string>();
@@ -270,6 +270,41 @@ describe('RequestTicketSubmissionService (C-SUBMIT)', () => {
       items: [
         { planId: PLAN_1, businessReason: 'Notion 1.5M', termMonths: 5 },
         { planId: PLAN_2, businessReason: 'Miro 2M', termMonths: 4 },
+      ],
+    });
+
+    expect(routedState.get(REQ_1)).toBe('AWAITING_SPEND_DECISION');
+    expect(routedState.get(REQ_2)).toBe('AWAITING_REQUESTER_REVISION');
+    expect(f.events.slice(-2)).toEqual([`route:${REQ_1}`, `route:${REQ_2}`]);
+  });
+
+  it('§7.3 B: routes phase 2 by ascending ticket position even when planId sorts in reverse (kills planId-order mutation)', async () => {
+    const f = build();
+    let remainingBudget = 3_000_000;
+    const routedState = new Map<string, string>();
+    f.precheck.mockResolvedValue({
+      refusals: [],
+      accepted: [
+        { position: 1, facts: itemFacts(PLAN_2) },
+        { position: 2, facts: itemFacts(PLAN_1) },
+      ],
+    });
+    f.routeWithin.mockImplementation((_tx, _actor, requestId) => {
+      f.events.push(`route:${requestId}`);
+      const cost = requestId === REQ_1 ? 1_500_000 : 2_000_000;
+      if (cost <= remainingBudget) {
+        remainingBudget -= cost;
+        routedState.set(requestId, 'AWAITING_SPEND_DECISION');
+      } else {
+        routedState.set(requestId, 'AWAITING_REQUESTER_REVISION');
+      }
+      return Promise.resolve();
+    });
+
+    await f.service.submit(actor, {
+      items: [
+        { planId: PLAN_2, businessReason: 'Notion 1.5M first', termMonths: 5 },
+        { planId: PLAN_1, businessReason: 'Miro 2M second', termMonths: 4 },
       ],
     });
 
