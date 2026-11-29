@@ -1,0 +1,135 @@
+# FIX-TEST — Phân loại CI Đợt 6 rút gọn (`feat/redesign-w6l`)
+
+> Mốc nền: `dev` run [`46116992628`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46116992628) (**637** test đỏ / **638** mục trong summary trên **108** file).
+> Lượt 1 (Kiểm gộp): run [`46315045462`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46315045462) (**646** mục đỏ: **638** trùng nền + **8** đỏ mới).
+
+## 1. Tám (8) đỏ mới ở lượt 1 (`46315045462`) — đã xác định nguyên nhân & sửa
+
+| # | Phân loại (PLAN §6) | File / Test | Nguyên nhân thật | Sửa ở nhánh `feat/redesign-w6l` |
+| --- | --- | --- | --- | --- |
+| 1 | `(b)` Hồi quy C-AUD | `test/http/platform/openapi-presentation.http-spec.ts:136` (`uses OpenAPI 3.0 keywords only...`) | `audit-event.dto.ts` thêm regex `^[A-Z][A-Z0-9_]*\.$` cho `actionPrefix` (SPEC §7.1), chưa đăng ký vào `BUSINESS_PATTERNS` | Thêm `String.raw\`^[A-Z][A-Z0-9_]*\.$\`` kèm chú thích nghiệp vụ vào `test/support/openapi-inventory.ts` |
+| 2 | `(a)` Test mới C-KPI2 | `test/http/requests/access-request-timing-summary.http-spec.ts:116` (`maps database outage to 503 SERVICE_UNAVAILABLE`) | Mock ném `new Error('ETIMEDOUT')` nên `toTransientError` không nhận dạng làm 503 (`TransactionRunner` khớp `'Query read timeout'` hoặc `error.code = 'ETIMEDOUT'`) | Đổi thành `new Error('Query read timeout')` (như `audit-events.http-spec.ts:171`) |
+| 3 | `(b)` Hồi quy C-PAR | `test/integration/operating-parameters/operating-parameters-http.integration-spec.ts:354` (`sets the retry count... AC-13`) | Test `W6-10 A/B/C/D` (dòng 284) dùng chung `PROVISIONING_RETRY_COUNT` trước AC-13 làm `auditFor('PROVISIONING_RETRY_COUNT')[0]` đổi sang `{ value: 4 }` | Đổi key của test `W6-10` sang `SAAS_ISSUE_RESPONSE_WORKING_DAYS` (không bị test sau đọc/ghi lại) |
+| 4–7 | `(a)` Test mới C-KPI2 | `test/integration/requests/access-request-timing-summary.integration-spec.ts` (4 ca: `A/E/F/G`, `C/C2`, `C4/C5`, `D/D2/D3`) | `makeUnit()` gọi `h.departmentWithHead(...)` nhưng chưa gán `h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 })`, nên `h.grant`/`h.claim` bị 403 `PROVISIONING.NOT_IN_CHARGE` | Gọi `h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 })` trong `makeUnit()` |
+| 8 | `(a)` Test mới C-PAR | `test/integration/operating-parameters/parameter-reason-schema.integration-spec.ts:43` (`F: rejects invalid reason (tabs and newlines only)`) | PostgreSQL `btrim(text)` 1 tham số chỉ cắt dấu cách ASCII `' '` (`0x20`), không cắt `\t`/`\n`/`\r` | Sửa `prisma/migrations/20261213000000_w6_parameter_change_reason/migration.sql` dùng `regexp_replace("reason", '^[[:space:]]+|[[:space:]]+$', '', 'g')` |
+
+## 2. Spec mới / sửa của đợt đã XANH trên lượt 1 (`46315045462`)
+
+- `quality` (`11m0s`), `integration-inband` (`5m59s`), `e2e-smoke` (`1m33s`): **PASS 100%**.
+- `http-contract` mới/sửa của đợt: `audit-actions.http-spec.ts`, `audit-events.http-spec.ts`, `policies-document.http-spec.ts`, `plan-declaration.http-spec.ts`, `openapi-input-enums.http-spec.ts`, `openapi-response-examples.http-spec.ts` **PASS**.
+- `integration` mới/sửa của đợt: `policy-document-published-only.integration-spec.ts`, `plan-http.integration-spec.ts`, `application-intake-http.integration-spec.ts` **PASS** (`contract-link-integrity.integration-spec.ts` giữ nguyên 4 đỏ có sẵn từ nền `46116992628`).
+
+## 3. Nợ cũ trên `dev` (`46116992628` — giữ nguyên **0** thay đổi ở lượt 1)
+
+Ghi nhận đủ **108 file / 638 mục** đều đã đỏ cùng test & nguyên nhân trên run nền `46116992628` (`0` test nền nào bị tăng số test đỏ; riêng `seat-guards-http.integration-spec.ts` ca `US-04-03 AC-5` dao động lock timing giữa 409 trên nền và lock timeout trên lượt 1):
+
+| File | Job | Số mục | Thông điệp đầu tiên trên `46116992628` |
+| --- | --- | ---: | --- |
+| `test/integration/budgets/commitment-release-by-day.integration-spec.ts` | integration (3) | 9 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/budgets/commitment-release-ledger-rule.integration-spec.ts` | integration (3) | 6 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/budgets/commitment-release-on-transfer.integration-spec.ts` | integration (2) | 6 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/budgets/spend-commitment-lifecycle.integration-spec.ts` | integration (3) | 1 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/budgets/spend-commitments.integration-spec.ts` | integration (3) | 1 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/budgets/transfer-grace-sweep-ledger.integration-spec.ts` | integration (3) | 5 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/catalog/application-responsibility-http.integration-spec.ts` | integration (1) | 6 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/catalog/application-retirement-http.integration-spec.ts` | integration (1) | 4 | `expected 201 "Created", got 409 "Conflict"` |
+| `test/integration/catalog/contract-link-integrity.integration-spec.ts` | integration (3) | 4 | `expect(received).toEqual(expected) // deep equality` |
+| `test/integration/catalog/plan-constraints.integration-spec.ts` | integration (3) | 2 | `expect(received).toBeNull()` |
+| `test/integration/catalog/plan-key-binding.integration-spec.ts` | integration (2) | 2 | `expected 201 "Created", got 422 "Unprocessable Entity"` |
+| `test/integration/catalog/plan-terms-constraints.integration-spec.ts` | integration (3) | 2 | `error: new row for relation "plans" violates check constraint "plans_key_binding_k4"` |
+| `test/integration/catalog/seat-baseline-contracts.integration-spec.ts` | integration (3) | 5 | `expect(received).toEqual(expected) // deep equality` |
+| `test/integration/catalog/seat-guards-http.integration-spec.ts` | integration (1) | 11 | `grant: 403 PROVISIONING.NOT_IN_CHARGE` (và lock timeout ở `US-04-03 AC-5`) |
+| `test/integration/catalog/shared-pool-subscription-http.integration-spec.ts` | integration (2) | 10 | `expected 201 "Created", got 409 "Conflict"` |
+| `test/integration/catalog/subscription-constraints.integration-spec.ts` | integration (1) | 13 | `error: new row for relation "plans" violates check constraint "plans_key_binding_k4"` |
+| `test/integration/catalog/subscription-expiry-http.integration-spec.ts` | integration (3) | 17 | `grant: 403 PROVISIONING.NOT_IN_CHARGE` |
+| `test/integration/catalog/subscription-owner-and-milestone-http.integration-spec.ts` | integration (2) | 3 | `expected 201 "Created", got 422 "Unprocessable Entity"` |
+| `test/integration/catalog/subscription-vendor-admins-http.integration-spec.ts` | integration (3) | 7 | `expected 422 "Unprocessable Entity", got 201 "Created"` |
+| `test/integration/dashboards/revocation-sla.integration-spec.ts` | integration (1) | 11 | `expected 200 "OK", got 404 "Not Found"` |
+| `test/integration/devices/devices-acknowledgement.integration-spec.ts` | integration (1) | 1 | `violates check constraint "employees_work_state_matches_status"` |
+| `test/integration/devices/devices-register.integration-spec.ts` | integration (3) | 1 | `violates exclusion constraint "employee_placements_no_overlap"` |
+| `test/integration/devices/devices-stop-request.integration-spec.ts` | integration (3) | 4 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/licensing/department-software-list-http.integration-spec.ts` | integration (1) | 3 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/licensing/department-software-proposals-http.integration-spec.ts` | integration (2) | 2 | `expect(received).toEqual(expected) // deep equality` |
+| `test/integration/licensing/department-tools-http.integration-spec.ts` | integration (2) | 9 | `TypeError: Cannot read properties of undefined (reading 'id')` |
+| `test/integration/licensing/handover-removed.integration-spec.ts` | integration (3) | 7 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/licensing/k4-key-pool-grant.integration-spec.ts` | integration (1) | 8 | `grant: 403 PROVISIONING.NOT_IN_CHARGE` |
+| `test/integration/licensing/license-assignment-revocation.integration-spec.ts` | integration (1) | 19 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/licensing/licensing-provisioning-task-read-contracts.integration-spec.ts` | integration (2) | 3 | `grant: 403 PROVISIONING.NOT_IN_CHARGE` |
+| `test/integration/licensing/my-software-http.integration-spec.ts` | integration (2) | 11 | `no seat of MS-E1` |
+| `test/integration/licensing/pool-grant-avoided-cost.integration-spec.ts` | integration (3) | 5 | `grant: 403 PROVISIONING.NOT_IN_CHARGE` |
+| `test/integration/licensing/provisioning-decision-http.integration-spec.ts` | integration (3) | 15 | `grant: 403 PROVISIONING.NOT_IN_CHARGE` |
+| `test/integration/licensing/provisioning-department-and-role.integration-spec.ts` | integration (2) | 10 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/licensing/provisioning-failure-http.integration-spec.ts` | integration (3) | 11 | `grant: 403 PROVISIONING.NOT_IN_CHARGE` |
+| `test/integration/licensing/provisioning-grant-cancellation-transfer.integration-spec.ts` | integration (1) | 7 | `grant: 403 PROVISIONING.NOT_IN_CHARGE` |
+| `test/integration/licensing/provisioning-grant-http.integration-spec.ts` | integration (2) | 26 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/licensing/provisioning-k1-checklist.integration-spec.ts` | integration (1) | 31 | `no seat of E-K1CL-1` |
+| `test/integration/licensing/provisioning-k1-grant-checklist.integration-spec.ts` | integration (1) | 20 | `grant: 403 PROVISIONING.NOT_IN_CHARGE` |
+| `test/integration/licensing/provisioning-lock-order.integration-spec.ts` | integration (1) | 1 | `grant: 403 PROVISIONING.NOT_IN_CHARGE` |
+| `test/integration/licensing/provisioning-pool-purchase.integration-spec.ts` | integration (1) | 14 | `SubscriptionDuplicatePlanError` |
+| `test/integration/licensing/provisioning-queue-http.integration-spec.ts` | integration (2) | 15 | `grant: 403 PROVISIONING.NOT_IN_CHARGE` |
+| `test/integration/licensing/provisioning-revocation-complete.integration-spec.ts` | integration (1) | 18 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/licensing/provisioning-revocation-open.integration-spec.ts` | integration (2) | 13 | `expected 200 "OK", got 404 "Not Found"` |
+| `test/integration/licensing/provisioning-revocation-read-contracts.integration-spec.ts` | integration (1) | 10 | `TypeError: Cannot read properties of undefined (reading 'id')` |
+| `test/integration/licensing/provisioning-revocation-withdraw.integration-spec.ts` | integration (1) | 4 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/licensing/renewal-request.integration-spec.ts` | integration (1) | 6 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/licensing/renewal-window-extension.integration-spec.ts` | integration (2) | 3 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/licensing/return-request-conditions.integration-spec.ts` | integration (3) | 4 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/licensing/rule-seats.integration-spec.ts` | integration (1) | 1 | `no seat of E-RS-2` |
+| `test/integration/licensing/saas-issue-department.integration-spec.ts` | integration (3) | 1 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/licensing/saas-issue-integrity.integration-spec.ts` | integration (1) | 1 | `expect(received).toEqual(expected)` |
+| `test/integration/licensing/saas-issue-notifications.integration-spec.ts` | integration (2) | 3 | `null value in column "organization_id" of relation "department_it_substitutes"` |
+| `test/integration/licensing/shared-pool-next-period.integration-spec.ts` | integration (2) | 17 | `expected 409 "Conflict", got 403 "Forbidden"` |
+| `test/integration/licensing/stock-summary.integration-spec.ts` | integration (3) | 13 | `expected 200 "OK", got 422 "Unprocessable Entity"` |
+| `test/integration/optimization/ghost-seat-g2-reclaim.integration-spec.ts` | integration (1) | 4 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/optimization/ghost-seat-g2.integration-spec.ts` | integration (2) | 6 | `expect(received).toHaveLength(expected)` |
+| `test/integration/optimization/ghost-seat-return.integration-spec.ts` | integration (1) | 6 | `expected 200 "OK", got 404 "Not Found"` |
+| `test/integration/organization/department-contract-http.integration-spec.ts` | integration (2) | 2 | `expect(received).toEqual(expected)` |
+| `test/integration/organization/department-use-open-work.integration-spec.ts` | integration (1) | 6 | `grant: 403 PROVISIONING.NOT_IN_CHARGE` |
+| `test/integration/personnel/departure-block-moment.integration-spec.ts` | integration (3) | 2 | `device: 422 VALIDATION_ERROR` |
+| `test/integration/personnel/departure-impact.integration-spec.ts` | integration (3) | 6 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/personnel/departure-vendor-admins.integration-spec.ts` | integration (3) | 3 | `violates foreign key constraint "plan_workspace_admin..."` |
+| `test/integration/personnel/it-handover-http.integration-spec.ts` | integration (1) | 11 | `expect(received).toBe(expected)` |
+| `test/integration/personnel/offboarding-access-block.integration-spec.ts` | integration (1) | 2 | `expect(received).toEqual(expected)` |
+| `test/integration/personnel/offboarding-block-lifecycle.integration-spec.ts` | integration (3) | 5 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/personnel/offboarding-cancel-after-last-day.integration-spec.ts` | integration (1) | 9 | `device: 422 VALIDATION_ERROR` |
+| `test/integration/personnel/offboarding-departure.integration-spec.ts` | integration (2) | 4 | `expect(received).toEqual(expected)` |
+| `test/integration/personnel/offboarding-grounds-and-reasons.integration-spec.ts` | integration (2) | 1 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/personnel/offboarding-revocation-existing-task.integration-spec.ts` | integration (2) | 2 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/personnel/offboarding-unplaced.integration-spec.ts` | integration (3) | 2 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/personnel/role-duties.integration-spec.ts` | integration (1) | 2 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/personnel/transfer-effective-grace.integration-spec.ts` | integration (1) | 2 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/personnel/transfer-grace-closure.integration-spec.ts` | integration (1) | 1 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/personnel/transfer-grace-regrant.integration-spec.ts` | integration (3) | 12 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/personnel/transfer-impact.integration-spec.ts` | integration (3) | 7 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/personnel/transfer-read-grace.integration-spec.ts` | integration (2) | 4 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/access-request-internal-path.integration-spec.ts` | integration (3) | 5 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/access-request-new-software.integration-spec.ts` | integration (1) | 1 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/requests/access-request-withdrawal.integration-spec.ts` | integration (3) | 8 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/assessment-queue.integration-spec.ts` | integration (2) | 2 | `expect(received).toMatchObject(expected)` |
+| `test/integration/requests/beneficiary-transferred-closure.integration-spec.ts` | integration (2) | 4 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/grant-self-claim.integration-spec.ts` | integration (1) | 8 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/group-line-closure.integration-spec.ts` | integration (1) | 6 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/group-request-edge.integration-spec.ts` | integration (1) | 2 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/group-request-grant.integration-spec.ts` | integration (1) | 6 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/group-request-notifications.integration-spec.ts` | integration (3) | 1 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/group-request-withdrawal.integration-spec.ts` | integration (3) | 5 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/leaver-request-closure.integration-spec.ts` | integration (3) | 9 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/mobile-employee-requests.integration-spec.ts` | integration (3) | 4 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/my-requests.integration-spec.ts` | integration (3) | 1 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/offboarding-integrity.integration-spec.ts` | integration (1) | 1 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/requests/offboarding-self.integration-spec.ts` | integration (3) | 1 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/requests/request-outcome-listeners.integration-spec.ts` | integration (3) | 2 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/request-timings.integration-spec.ts` | integration (2) | 4 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/requests-dashboard-facts.integration-spec.ts` | integration (2) | 1 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/return-renewal-constraints.integration-spec.ts` | integration (2) | 2 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/requests/return-request.integration-spec.ts` | integration (3) | 3 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/requests/saas-issue-handling.integration-spec.ts` | integration (2) | 1 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/requests/saas-issue-submit.integration-spec.ts` | integration (3) | 1 | `null value in column "organization_id" of relation "department_it_substitutes"` |
+| `test/integration/requests/self-service-every-role.integration-spec.ts` | integration (3) | 1 | `expect(received).toBeGreaterThan(expected)` |
+| `test/integration/requests/step-reassignment.integration-spec.ts` | integration (3) | 1 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/withdrawal-before-first-decision.integration-spec.ts` | integration (1) | 1 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/requests/year-start-commitments-renewal.integration-spec.ts` | integration (2) | 1 | `expected 200 "OK", got 403 "Forbidden"` |
+| `test/integration/requests/year-start-commitments.integration-spec.ts` | integration (2) | 5 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/usage/contract-usage-sources.integration-spec.ts` | integration (3) | 2 | `expected 201 "Created", got 422 "Unprocessable Entity"` |
+| `test/integration/usage/usage-device-scope.integration-spec.ts` | integration (2) | 5 | `expected 201 "Created", got 403 "Forbidden"` |
+| `test/integration/usage/vendor-account-review-notices.integration-spec.ts` | integration (2) | 3 | `expect(received).toEqual(expected)` |

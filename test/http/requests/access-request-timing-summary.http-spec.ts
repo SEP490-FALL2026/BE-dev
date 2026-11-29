@@ -108,7 +108,7 @@ describe('GET /api/v1/access-request-timing-summary (W6-13)', () => {
   });
 
   it('maps database outage to 503 SERVICE_UNAVAILABLE', async () => {
-    timingService.summary.mockRejectedValueOnce(new Error('ETIMEDOUT'));
+    timingService.summary.mockRejectedValueOnce(new Error('Query read timeout'));
 
     const response = await request(app.getHttpServer())
       .get(`${SUMMARY}?from=2026-10-01&to=2026-10-31`)

@@ -8,5 +8,5 @@ ALTER TABLE "parameter_values" ADD COLUMN "reason" TEXT;
 
 ALTER TABLE "parameter_values"
   ADD CONSTRAINT "parameter_values_reason_check" CHECK (
-    "reason" IS NULL OR char_length(btrim("reason")) BETWEEN 1 AND 500
+    "reason" IS NULL OR char_length(regexp_replace("reason", '^[[:space:]]+|[[:space:]]+$', '', 'g')) BETWEEN 1 AND 500
   );

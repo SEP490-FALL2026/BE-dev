@@ -281,7 +281,7 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
     });
 
     it('W6-10 A/B/C/D: requires non-blank reason, writes DB/audit, returns history actor and reason', async () => {
-      const k = 'PROVISIONING_RETRY_COUNT';
+      const k = 'SAAS_ISSUE_RESPONSE_WORKING_DAYS';
       await ctx.sql.query(
         `INSERT INTO parameter_values (id, organization_id, key, value, valid_from, valid_to) VALUES (gen_random_uuid(), $1, $2, '1'::jsonb, '2025-01-01T00:00:00.000Z', '2025-01-02T00:00:00.000Z')`,
         [seed.organizationId, k],
@@ -293,10 +293,10 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         ).toBe('VALIDATION_ERROR');
       }
       expect(await rows(k)).toHaveLength(1);
-      await setParameter(k, 4, asAdmin(), 'Retry policy update').expect(200);
+      await setParameter(k, 4, asAdmin(), 'Response policy update').expect(200);
       const res = await request(server()).get(`/api/v1/operating-parameters/${k}/history`).set(asAdmin()).expect(200);
       expect((res.body as { data: { items: unknown[] } }).data.items).toMatchObject([
-        { value: 4, changedByAppUserId: seed.superAdmin.appUserId, reason: 'Retry policy update' },
+        { value: 4, changedByAppUserId: seed.superAdmin.appUserId, reason: 'Response policy update' },
         { value: 1, changedByAppUserId: null, reason: null },
       ]);
     });

@@ -51,6 +51,7 @@ describe('KPI-2 GET /api/v1/access-request-timing-summary (integration, real Pos
   const makeUnit = async (): Promise<Unit> => {
     counter += 1;
     const u = await h.departmentWithHead(`P-K2-${counter}`);
+    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(u, { total: 200 * M, held: 0, spent: 0 });
     return u;
   };
