@@ -2,13 +2,13 @@
 
 > Owner 29/11: **D-SEED dời sang đợt 8** (seed làm một lần cùng lượt seed lớn); giai đoạn 2 chia **ba** người chạy song song, không sửa trùng file,
 > không chờ nhau: **Neon** gom code trùng (R-1, R-2, khung chung) ‖ **Bảo** nợ N-1 (fixture phiếu qua API thật) ‖ **Codex** D-MOBILE. Sau đó điều phối
-> gộp ⟹ D-DOCS ⟹ cổng D ⟹ PR `feat/redesign-w4` → `dev`. Mọi thứ khác giữ: [SPEC.md](SPEC.md), [PLAN.md](PLAN.md), LUẬT CỨNG 1–22 ở
+> review từng làn ⟹ PR từng làn vào `dev` ⟹ D-DOCS. **Owner 29/11: giai đoạn 1 vào `dev` trước** (PR `feat/redesign-w4` → `dev`, squash); giai đoạn 2 tách từ `dev`. Mọi thứ khác giữ: [SPEC.md](SPEC.md), [PLAN.md](PLAN.md), LUẬT CỨNG 1–22 ở
 > [CODE-PROMPT.md](CODE-PROMPT.md), bộ kiểm nhanh PLAN §4. Nguồn việc: [FIX-W4-JOIN-N1.md](FIX-W4-JOIN-N1.md) §1 N1-4 + §3,
 > [FIX-W4-JOIN-B1.md](FIX-W4-JOIN-B1.md) §3, review sau gộp giai đoạn 1 (mục 6 dưới đây).
 
 ## 1. Nền
 
-`feat/redesign-w4` tại commit chứa file này (con của `86c3ab50` = gộp `--no-ff` làn N `c8e609d8` + làn B `bf81519a`). CI gộp `46236215859`; nền so test
+**`origin/dev` sau khi Owner squash PR giai đoạn 1** (`feat/redesign-w4` `86c3ab50` = gộp `--no-ff` làn N `c8e609d8` + làn B `bf81519a`, cộng commit chứa file này). CI gộp `46236215859`; nền so test
 vẫn là `dev` [`46116992628`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46116992628) (637 đỏ / 108 file — so **từng tên test + thông điệp**).
 Giai đoạn 2 **không thêm operation nào**: `openapi.json` chỉ được đổi nếu một mô tả đổi theo đúng việc được giao; đổi số operation ⟹ dừng.
 
@@ -72,7 +72,7 @@ Cần sửa file ngoài cột mình ⟹ **không** sửa, ghi _Bàn giao_ trong 
 Bộ kiểm nhanh PLAN §4 + unit file sửa mỗi commit (Bảo: + integration file sửa). Cuối: `pnpm openapi:export && pnpm arch:graph && pnpm arch:routes &&
 pnpm arch:capabilities --module requests` (không drift ngoài việc được giao), push, `gh workflow run ci.yml --ref <nhánh mình>`, so **từng tên test +
 thông điệp** với nền `46116992628` (0 đỏ mới, mọi spec sửa/mới xanh), ghi PROGRESS, báo cáo đầy đủ rồi **dừng**. Không merge/rebase nhánh người khác, không
-vào `dev`/`main`/`feat/redesign-w4`, không PR, không `git stash`, không nới test/gate/manifest, không viết câu chưa kiểm bằng lệnh.
+vào `dev`/`main`, không tự mở PR (điều phối review rồi mở PR từng làn vào `dev`), không `git stash`, không nới test/gate/manifest, không viết câu chưa kiểm bằng lệnh.
 
 ## 5. Chuyển sang đợt 8 (ghi để không quên)
 
@@ -99,7 +99,7 @@ P2N-6, P2B-2, P2B-4) và mục 5.
 Bạn là Neon, làn N giai đoạn 2 gói nối đợt 4 của SaaS-Sentry BE. Trả lời tiếng Việt. Skill Preflight (superpowers:executing-plans,
 superpowers:test-driven-development, agent-skills:code-simplification, be-quick-check, superpowers:verification-before-completion), liệt kê skill ở đầu báo cáo.
 Repo D:/FPT/FALL2026/Code/BE-dev-software-license-management: git fetch origin; git worktree add -b feat/redesign-w4-p2-n D:/FPT/FALL2026/Code/w4-p2-n
-origin/feat/redesign-w4 (HEAD phải có docs/reviews/redesign-w4-2026-11-25/SPLIT-JOIN-2.md — không có ⟹ DỪNG); pnpm install --frozen-lockfile; pnpm prisma:generate;
+origin/dev (HEAD phải có docs/reviews/redesign-w4-2026-11-25/SPLIT-JOIN-2.md — không có ⟹ DỪNG); pnpm install --frozen-lockfile; pnpm prisma:generate;
 git push -u origin feat/redesign-w4-p2-n. Đọc trọn SPLIT-JOIN-2.md (mục 1, 2.1, 3, 4) và LUẬT CỨNG 1–22 ở CODE-PROMPT.md; làm P2N-1 → P2N-6, mỗi mục một
 commit `refactor(requests): … (W4 P2N-n)` có dòng `Kiểm giữ:`. Đây là refactor KHÔNG đổi hành vi: mã lỗi, thứ tự khóa, kết quả API giữ nguyên; openapi.json
 không đổi. Chỉ sửa file cột Neon ở SPLIT-JOIN-2 §3; cần file khác ⟹ ghi Bàn giao. Không chạy integration/Docker/seed trên máy. Xong: cổng §4, push,
@@ -113,7 +113,7 @@ phần chưa chạy) rồi DỪNG. Không viết câu nào chưa kiểm bằng l
 ```text
 Bạn code làn B giai đoạn 2 gói nối đợt 4 của SaaS-Sentry BE (NestJS 11 + Prisma 7 + PostgreSQL) — CHỈ TEST. Trả lời tiếng Việt. Skill Preflight
 (superpowers:executing-plans, superpowers:test-driven-development, be-quick-check, superpowers:verification-before-completion), liệt kê skill ở đầu báo cáo.
-Repo <R> (đường dẫn trên máy bạn): git -C <R> fetch origin; git -C <R> worktree add -b feat/redesign-w4-p2-b <thư mục worktree> origin/feat/redesign-w4
+Repo <R> (đường dẫn trên máy bạn): git -C <R> fetch origin; git -C <R> worktree add -b feat/redesign-w4-p2-b <thư mục worktree> origin/dev
 (HEAD phải có docs/reviews/redesign-w4-2026-11-25/SPLIT-JOIN-2.md — không có ⟹ DỪNG); pnpm install --frozen-lockfile; pnpm prisma:generate;
 git push -u origin feat/redesign-w4-p2-b. Đọc trọn SPLIT-JOIN-2.md (mục 1, 2.2, 3, 4), SPEC.md §7.2, §7.3, §7.5, §7.6, §11.2, §11.3, test/README.md và
 LUẬT CỨNG 1–22 ở CODE-PROMPT.md. Làm P2B-1 → P2B-5, mỗi mục một commit `test(requests): … (W4 P2B-n)`. Không sửa src (cần ⟹ Bàn giao); không nới assert
@@ -129,7 +129,7 @@ số thật; ca giữ dựng bằng repo + lý do; CI từng job + phân loại;
 QUYẾT ĐỊNH OWNER (29/11): làm D-MOBILE giai đoạn 2 gói nối đợt 4. Trả lời tiếng Việt. Skill Preflight (superpowers:executing-plans,
 superpowers:test-driven-development, be-quick-check, superpowers:verification-before-completion), liệt kê skill ở đầu báo cáo.
 Repo D:/FPT/FALL2026/Code/BE-dev-software-license-management: git fetch origin; git worktree add -b feat/redesign-w4-p2-c D:/FPT/FALL2026/Code/w4-p2-c
-origin/feat/redesign-w4 (HEAD phải có docs/reviews/redesign-w4-2026-11-25/SPLIT-JOIN-2.md — không có ⟹ DỪNG); pnpm install --frozen-lockfile;
+origin/dev (HEAD phải có docs/reviews/redesign-w4-2026-11-25/SPLIT-JOIN-2.md — không có ⟹ DỪNG); pnpm install --frozen-lockfile;
 pnpm prisma:generate; git push -u origin feat/redesign-w4-p2-c. Đọc trọn SPLIT-JOIN-2.md (mục 1, 2.3, 3, 4), SPEC.md §7.14, PLAN.md §7 D-MOBILE và LUẬT
 CỨNG 1–22 ở CODE-PROMPT.md. Làm P2C-1 (chỉ 4 spec mobile-*), commit `test(requests): mobile acts on single ticket items (redesign W4 D-MOBILE)`. Phiếu
 dựng qua POST /request-tickets thật, người xin mới mỗi ca. Không sửa src, harness, manifest (cần ⟹ Bàn giao); kỳ vọng lệch ⟹ D-n cần Owner, không nới
