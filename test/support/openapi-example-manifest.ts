@@ -14,6 +14,7 @@
  */
 import { SUCCESS_MESSAGES_ORGANIZATION } from './openapi-example-messages-organization';
 import { SUCCESS_MESSAGES_W4_C_NEED } from './openapi-example-messages-w4-c-need';
+import { SUCCESS_MESSAGES_W4_C_SPEND } from './openapi-example-messages-w4-c-spend';
 import { SUCCESS_MESSAGES_POLICIES } from './openapi-example-messages-policies';
 import { ROUTE_ERROR_CODES_AI_ASSIST } from './openapi-example-route-codes-ai-assist';
 import { ROUTE_ERROR_CODES_BUDGETS } from './openapi-example-route-codes-budgets';
@@ -38,8 +39,8 @@ import { ROUTE_ERROR_CODES_REQUESTS_SPEND } from './openapi-example-route-codes-
 import { ROUTE_ERROR_CODES_USAGE } from './openapi-example-route-codes-usage';
 
 export type RouteErrorStatus = '400' | '401' | '403' | '404' | '409' | '413' | '415' | '422' | '429' | '500' | '503';
-
 export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
+  ...SUCCESS_MESSAGES_W4_C_SPEND,
   ...SUCCESS_MESSAGES_W4_C_NEED,
   ...SUCCESS_MESSAGES_DEVICES,
   ...SUCCESS_MESSAGES_OPTIMIZATION,

@@ -24,7 +24,15 @@ const body: TicketDecideBody = {
   checklist: { policyVersionId: 'policy', answers: [] },
 };
 const judged = { verdict: { policyVersionId: 'policy', answers: [] }, reason: null };
-const record = (id: string) => ({ id, organizationId: 'org', needSteps: [] }) as unknown as AccessRequestRecord;
+const record = (id: string) =>
+  ({
+    id,
+    organizationId: 'org',
+    requesterEmployeeId: 'staff',
+    beneficiaryEmployeeIds: ['staff'],
+    needStep: { assigneeEmployeeId: 'head', state: 'PENDING' },
+    needSteps: [],
+  }) as unknown as AccessRequestRecord;
 
 function build() {
   const readAccess = {
@@ -54,6 +62,18 @@ function build() {
 }
 
 describe('TicketNeedDecisionService', () => {
+  it.each([new Error('Connection terminated unexpectedly'), new TransientDatabaseError('40P01', null)])(
+    'continues after a transient replay lookup failure %s',
+    async (error) => {
+      const f = build();
+      f.decisions.decide.mockRejectedValueOnce(new AccessRequestDecisionRefusedError('STEP_NOT_PENDING'));
+      f.requests.findById.mockRejectedValueOnce(error);
+      expect(await f.service.decide(actor, 'ticket', body)).toEqual([
+        { requestId: 'r1', outcome: 'RETRYABLE', reason: 'TRANSIENT_FAILURE' },
+        { requestId: 'r2', outcome: 'APPROVED', reason: null },
+      ]);
+    },
+  );
   // SPEC §7.5: removing selection, checklist preflight, replay recognition or position ordering breaks these cases.
   it.each([
     [
@@ -168,6 +188,22 @@ describe('TicketNeedDecisionService', () => {
       { requestId: 'r2', outcome: 'SKIPPED', reason: 'NOT_IN_TICKET' },
     ]);
     expect(f.decisions.decide).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports NOT_THE_ASSIGNEE for a visible current head absent from legacy decision visibility', async () => {
+    const f = build();
+    const visible = (await f.readAccess.visibleTicket()) as VisibleTicket;
+    visible.records[0] = {
+      ...record('r1'),
+      requesterEmployeeId: 'staff',
+      beneficiaryEmployeeIds: ['staff'],
+      needStep: { assigneeEmployeeId: 'prior-head', state: 'PENDING' },
+    } as AccessRequestRecord;
+    f.decisions.decide.mockRejectedValue(new AccessRequestNotFoundError());
+    expect(await f.service.decide(actor, 'ticket', { ...body, requestIds: ['r1'] })).toEqual([
+      { requestId: 'r1', outcome: 'SKIPPED', reason: 'NOT_THE_ASSIGNEE' },
+    ]);
+    expect(f.decisions.decide).not.toHaveBeenCalled();
   });
 
   it.each(['other actor', 'other decision', 'new pending step'])('does not replay %s', async (kind) => {

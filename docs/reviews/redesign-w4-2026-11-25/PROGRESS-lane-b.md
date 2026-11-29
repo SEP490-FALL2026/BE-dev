@@ -78,10 +78,10 @@ Skill đã đọc: `ponytail` full; `superpowers:using-superpowers`, `executing-
 - Owner yêu cầu ping 4 giờ: Windows task `Codex-W4-Join-B-Ping-4h`, `PT4H`, first `2026-11-29T08:48:21+07:00`;
   `codex queue --resume` tới đúng thread, chưa có lượt định kỳ thật. Script ở `NOTE MD/CodexCron/` ngoài repo.
 
-| Gói     | sha                   | Ca SPEC                      | Lệnh kiểm + số thật                   | CI        |
-| ------- | --------------------- | ---------------------------- | ------------------------------------- | --------- |
-| C-NEED  | commit C-NEED kế tiếp | §7.5 A–H, §7.9 C, §11.3 #2   | Unit 23/23 (2 file); bộ kiểm bên dưới | Chưa chạy |
-| C-SPEND | —                     | §7.6 A–G, §7.14 IT, §11.3 #3 | Chưa bắt đầu                          | Chưa chạy |
+| Gói     | sha                                 | Ca SPEC                      | Lệnh kiểm + số thật                   | CI        |
+| ------- | ----------------------------------- | ---------------------------- | ------------------------------------- | --------- |
+| C-NEED  | `afdcf396` + sửa review chưa commit | §7.5 A–H, §7.9 C, §11.3 #2   | 26 unit pass / 0 fail, chưa xong CI   | Chưa chạy |
+| C-SPEND | WIP chưa commit                     | §7.6 A–G, §7.14 IT, §11.3 #3 | 66 unit pass / 0 fail, chưa xong gate | Chưa chạy |
 
 ### Bàn giao
 
@@ -110,3 +110,47 @@ Skill đã đọc: `ponytail` full; `superpowers:using-superpowers`, `executing-
 | §11.3 #2 | Need quyết ‖ rút mục, 20 lần, không ghi nửa           | `test/integration/requests/request-ticket-need-decision.integration-spec.ts:254`                                                                               |
 
 Full test chỉ chạy trên CI GitHub.
+
+### Review cuối làn B và C-SPEND (đang kiểm cổng)
+
+- Đã đọc thêm `superpowers:requesting-code-review` và `superpowers:receiving-code-review`.
+- Một reviewer độc lập chỉ đọc cả nhánh + file C-SPEND đang viết; không sửa file, không chạy test, không giao tiếp bên ngoài.
+- Sửa Important G: unit tái hiện current head thấy mục nhưng không giữ bước, trả nhầm `NOT_IN_TICKET` (RED 1), rồi dùng `checkNeedDecision` trong service mới
+  để trả `NOT_THE_ASSIGNEE` cho mục đã visible; không sửa service lẻ. Integration G dùng current head thật, bước giao người khác.
+- Sửa Important replay lookup: 4 unit (raw pg connection error và `TransientDatabaseError`, cả hai gói) RED 4, rồi GREEN 42/42 unit mới;
+  lỗi đọc replay trả `RETRYABLE TRANSIENT_FAILURE`, mục sau vẫn quyết. Lỗi lạ vẫn ném.
+- Integration dùng `PrismaService` để đọc xác nhận (không SQL thô trong spec nghiệp vụ); precondition lấy `/budgets/mine`, khẳng định đúng Cost Center của `P-DES` và `runningUncommitted.amount = 0`.
+- Hai race đặt barrier ngay trước hàm khóa thật `AccessRequestRepo.lockById`, chuyển tiếp nguyên hàm thật; 2 `DbTx` khác nhau tới barrier trước khi tranh khóa, lặp 20 lần.
+- PATCH giá dùng `expectedUpdatedAt` mới mỗi lần (kể cả khôi phục); task cấp tạo bằng API cũ 201 và hoàn tất 200, không đổi contract cũ.
+- Chỉnh mô tả OpenAPI cho đúng thứ tự: mục invisible vẫn ở position của nó, chỉ id ngoài phiếu đứng cuối.
+- C-SPEND RED: thiếu service; GREEN ban đầu 21/21. Đột biến RETURN lấy mọi mục: ca D RED 1, 20 không chọn; đã `git restore` rồi GREEN 64/64 trong 4 spec.
+- Sau sửa review, 6 spec liên quan GREEN 92/92 (19 unit C-NEED + 7 core; 23 unit C-SPEND + 43 core/policy/batch).
+- Lint phát hiện complexity 14/12 ở `decideOne` sau bổ sung bắt lỗi lookup; tách đúng việc đọc replay thành `afterClosedStep`, không nới trần. Lint 2 service exit 0; 42 unit mới vẫn xanh.
+- Kiểm support cuối: 348 pass / 1 fail do `api-coverage-manifest.ts` 402 dòng. Chưa nới gate.
+- Sau câu hỏi xin ngoại lệ 1 dòng trống của `openapi-example-manifest.ts`, user trả lời `continue`; đã xóa đúng 1 dòng trống, file đúng 400 dòng theo gate.
+- Đã hỏi tiếp ngoại lệ **2 dòng trống** của `api-coverage-manifest.ts` (398 nền + 4 import/spread = 402), đang chờ; chưa xóa hai dòng này.
+- Run nền live `46116992628` đã tải và parser kiểm số đúng 637 test đỏ / 108 file theo cặp `(file, tên test đầy đủ)`.
+- Chưa dispatch CI; integration/http chưa được tuyên bố xanh.
+
+### Điểm dừng phạm vi — chờ trả lời câu hỏi registry
+
+- Đính chính câu hỏi trước: `api-coverage-manifest.ts` chỉ có **1 dòng trống**. Đề xuất cụ thể là bỏ dòng trống và comment một dòng
+  `/** Inventory of exported HTTP operations. Add entries and HTTP tests together. */`, giữ nguyên mọi operation/import/spread và trần gate 400.
+- Đã hỏi riêng ngoại lệ đúng 2 dòng này; **chưa có trả lời**, chưa xóa. PLAN §3.2/CODE-PROMPT luật 22 chỉ cho thêm dòng ở file gộp;
+  prompt người giao việc giới hạn registry về file mảnh + dòng import/spread, nên dừng phần registry/commit C-SPEND/push/CI.
+- Code C-SPEND và sửa review C-NEED còn nguyên trong worktree để xem; không rollback hay commit code khi gate còn đỏ.
+- Kiểm mới nhất: 92/92 unit trong 6 spec; typecheck exit 0; ESLint mọi TS thay đổi exit 0; Prettier mọi TS thay đổi + OpenAPI + README module + tracker exit 0.
+- Generator cuối: 476 operation, 49 capability / 162 cạnh / 0 vòng; `arch:docs:check` exit 0. Giữ failure Prettier trực tiếp generated như phần trên.
+- Khi có trả lời: xử lý đúng 2 dòng được hỏi → test-support-structure (20 test) → ghi kết quả/commit theo gói → push nhánh B → dispatch CI →
+  so từng cặp `(file, full test name)` với nền 637/108 → sửa đỏ mới tối đa 2 vòng → cập nhật tracker và ghi đè `NOTE MD/logsCodex.txt` ≤ 40 dòng.
+- Cron vẫn bật mỗi 4 giờ, nhưng ping không thay thế câu trả lời đang thiếu và không được vượt điểm dừng này.
+
+### Tiếp tục theo quyết định registry ngày 29/11
+
+- User đã trả lời chính thức: giữ nguyên mọi dòng trống/comment trong `api-coverage-manifest.ts`; bỏ đúng 2 dòng C-SPEND mới thêm ở file gộp,
+  nối `API_COVERAGE_W4_C_SPEND` qua file mảnh của làn B `api-coverage-manifest-w4-c-need.ts`. Quyết định này thay đề xuất xóa 2 dòng ở điểm dừng trước.
+- Đã áp đúng cách nối này, không nới gate, không sửa manifest của Neon. Đang chạy `pnpm test:gates`; nếu có gate khác đỏ sẽ dừng và báo.
+- `pnpm test:gates` sau nối: **349 passed / 0 failed, 17 suite**. `api-coverage-manifest.ts` không còn diff so với commit sau C-NEED, giữ nguyên comment và dòng trống.
+- Kiểm lại trước commit: 6 unit spec **92 passed / 0 failed**; `typecheck`, ESLint mọi TS thay đổi, Prettier TS/OpenAPI/README: exit 0;
+  `arch:check`: 3268 module, 17711 cạnh, 0 vi phạm; `rules:check`: 565 file / 4243 link / 0 lỗi.
+- Commit C-SPEND sẽ mang cả các sửa review của C-NEED đã ghi ở trên, đều nằm trong file sở hữu làn B; chưa coi integration/http xong cho đến CI.

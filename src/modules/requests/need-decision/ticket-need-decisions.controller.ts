@@ -33,7 +33,7 @@ export class TicketNeedDecisionsController {
   @ApiSuccessResponse(TicketNeedDecisionResponseDto, {
     message: 'REQUEST_TICKET.NEED_DECIDED',
     description:
-      'Judges one checklist before deciding selected items in position order, each in its own transaction. Only the assignee of each need step may decide it. Refusals and returns affect selected items only. Nonmembers and invisible items report NOT_IN_TICKET after ticket members. A repeated matching decision by the same caller reports ALREADY_DECIDED without another write; temporary item failures report RETRYABLE. Prior item decisions remain saved if a later item fails.',
+      'Judges one checklist before deciding selected items in position order, each in its own transaction. Only the assignee of each need step may decide it. Refusals and returns affect selected items only. Invisible members report NOT_IN_TICKET at their position; selected IDs outside the ticket report NOT_IN_TICKET after members in input order. A repeated matching decision by the same caller reports ALREADY_DECIDED without another write; temporary item failures report RETRYABLE. Prior item decisions remain saved if a later item fails.',
   })
   @ApiErrorResponses(
     UNAUTHENTICATED_RESPONSE,

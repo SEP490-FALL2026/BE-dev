@@ -1,9 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { TransactionRunner, TransientDatabaseError } from '../../../infrastructure/database/transaction-runner';
+import {
+  TransactionRunner,
+  TransientDatabaseError,
+  toTransientError,
+} from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
 import { AccessRequestDecisionRefusedError, AccessRequestNotFoundError } from '../access-request/access-request.errors';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
+import type { AccessRequestRecord } from '../access-request/access-request.types';
+import { checkNeedDecision } from '../access-request/need-decision.policy';
 import type { TicketDecideBody, TicketNeedResultWire } from '../request-ticket/request-ticket.dto';
 import { orderByPosition } from '../request-ticket/request-ticket.policy';
 import { RequestReadAccessService } from '../request-view/request-read-access.service';
@@ -45,9 +51,10 @@ export class TicketNeedDecisionService {
     const members = new Set(items.map((item) => item.requestId));
     const results: TicketNeedResultWire[] = [];
     for (const item of orderByPosition(items.filter((item) => selected.has(item.requestId)))) {
+      const record = records.find((record) => record.id === item.requestId);
       results.push(
-        visibleIds.has(item.requestId)
-          ? await this.decideOne(actor, item.requestId, body, judged)
+        record && visibleIds.has(item.requestId)
+          ? await this.decideOne(actor, item.requestId, body, judged, record)
           : { requestId: item.requestId, outcome: 'SKIPPED', reason: 'NOT_IN_TICKET' },
       );
     }
@@ -62,7 +69,17 @@ export class TicketNeedDecisionService {
     requestId: string,
     body: TicketDecideBody,
     judged: JudgedNeedChecklist,
+    request: AccessRequestRecord,
   ): Promise<TicketNeedResultWire> {
+    // Ticket readers include the head today, even when the older single-decision visibility predicate excludes them.
+    const refusal = checkNeedDecision({
+      actorEmployeeId: actor.employeeId,
+      requesterEmployeeId: request.requesterEmployeeId,
+      beneficiaryEmployeeIds: request.beneficiaryEmployeeIds,
+      assigneeEmployeeId: request.needStep.assigneeEmployeeId,
+      stepState: request.needStep.state,
+    });
+    if (refusal === 'NOT_THE_ASSIGNEE') return { requestId, outcome: 'SKIPPED', reason: refusal };
     try {
       await this.decisions.decide(actor, requestId, body, judged);
       return { requestId, outcome: RECORDED_AS[body.decision], reason: null };
@@ -84,11 +101,17 @@ export class TicketNeedDecisionService {
     requestId: string,
     decision: TicketDecideBody['decision'],
   ): Promise<TicketNeedResultWire> {
-    const request = await this.requests.findById(requestId);
-    const recorded = request?.needSteps.at(-1)?.decision;
-    if (recorded?.decidedByEmployeeId === actor.employeeId && recorded.decision === RECORDED_AS[decision]) {
-      return { requestId, outcome: recorded.decision, reason: 'ALREADY_DECIDED' };
+    try {
+      const request = await this.requests.findById(requestId);
+      const recorded = request?.needSteps.at(-1)?.decision;
+      if (recorded?.decidedByEmployeeId === actor.employeeId && recorded.decision === RECORDED_AS[decision]) {
+        return { requestId, outcome: recorded.decision, reason: 'ALREADY_DECIDED' };
+      }
+      return { requestId, outcome: 'SKIPPED', reason: 'STEP_NOT_PENDING' };
+    } catch (error) {
+      if (error instanceof TransientDatabaseError || toTransientError(error))
+        return { requestId, outcome: 'RETRYABLE', reason: 'TRANSIENT_FAILURE' };
+      throw error;
     }
-    return { requestId, outcome: 'SKIPPED', reason: 'STEP_NOT_PENDING' };
   }
 }

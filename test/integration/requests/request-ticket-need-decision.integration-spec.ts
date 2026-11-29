@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
+import { PrismaService } from '../../../src/infrastructure/database/prisma.service';
+import { TransactionRunner, type DbTx } from '../../../src/infrastructure/database/transaction-runner';
 import { AccessRequestRepo } from '../../../src/modules/requests/access-request/access-request.repo';
 import type { NewAccessRequest } from '../../../src/modules/requests/access-request/access-request.types';
 import type { TicketNeedResultWire } from '../../../src/modules/requests/request-ticket/request-ticket.dto';
@@ -17,6 +18,7 @@ describe('ticket need decisions (integration, real PostgreSQL)', () => {
   let runner: TransactionRunner;
   let tickets: RequestTicketRepo;
   let requests: AccessRequestRepo;
+  let db: PrismaService;
 
   beforeAll(async () => {
     await h.start();
@@ -24,20 +26,22 @@ describe('ticket need decisions (integration, real PostgreSQL)', () => {
     runner = h.ctx.app.get(TransactionRunner);
     tickets = h.ctx.app.get(RequestTicketRepo);
     requests = h.ctx.app.get(AccessRequestRepo);
-    const summary = h.dataOf<{ totals: Record<string, { runningUncommitted: { amount: string; currency: string } }> }>(
+    db = h.ctx.app.get(PrismaService);
+    const summary = h.dataOf<{ budget: { costCenter: { id: string }; runningUncommitted: { amount: string } } }>(
       await request(h.server())
-        .get('/api/v1/budgets/summary')
+        .get('/api/v1/budgets/mine')
         .query({ year: world.year })
-        .set(h.as(h.finance))
+        .set(h.as(world.h1.account))
         .expect(200),
     );
-    expect(summary.totals[h.reporting].runningUncommitted).toEqual({ amount: '0', currency: h.reporting });
+    expect(summary.budget.costCenter.id).toBe(world.pDes.unitId);
+    expect(summary.budget.runningUncommitted.amount).toBe('0');
   }, 240000);
 
   afterAll(() => h.stop());
 
   // The submit route belongs to the other lane; use the approved repository fixture until the lanes are joined.
-  const fixture = () =>
+  const fixture = (assigneeEmployeeId = world.h1.employeeId) =>
     runner.run(async (tx) => {
       const now = new Date(`${world.today}T08:00:00.000Z`);
       const ticket = await tickets.insert(tx, {
@@ -88,8 +92,8 @@ describe('ticket need decisions (integration, real PostgreSQL)', () => {
           now,
           needStep: {
             state: 'PENDING',
-            assigneeEmployeeId: world.h1.employeeId,
-            routingRow: 1,
+            assigneeEmployeeId,
+            routingRow: assigneeEmployeeId === world.c1.employeeId ? 2 : 1,
             waitingReason: null,
             slaWorkingDays: 3,
           },
@@ -106,17 +110,16 @@ describe('ticket need decisions (integration, real PostgreSQL)', () => {
       .set(h.as(account))
       .send({ requestIds, decision: 'APPROVE', checklist: h.checklists.yes('1.2'), ...extra });
   const resultsOf = (response: request.Response) => h.dataOf<{ results: TicketNeedResultWire[] }>(response).results;
-  const checklistRows = async (ids: string[]) =>
-    (
-      await h.ctx.sql.query<{ subject_id: string; answers: unknown }>(
-        'SELECT subject_id, answers FROM decision_checklists WHERE subject_id = ANY($1::uuid[]) ORDER BY subject_id',
-        [ids],
-      )
-    ).rows;
+  const checklistRows = (ids: string[]) =>
+    db.decisionChecklist.findMany({
+      where: { subjectId: { in: ids } },
+      orderBy: { subjectId: 'asc' },
+      select: { subjectId: true, answers: true },
+    });
 
   // SPEC §7.5 A–H. The fixture is fresh for every row; nothing depends on Jest's test order.
   it.each(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const)('case %s', async (caseId) => {
-    const ticket = await fixture();
+    const ticket = await fixture(caseId === 'G' ? world.c1.employeeId : world.h1.employeeId);
     const [r1, r2, r3] = ticket.records.map((r) => r.id);
     if (caseId === 'B' || caseId === 'C') {
       await decide(ticket.id, [r1, r2]).expect(200);
@@ -146,7 +149,7 @@ describe('ticket need decisions (integration, real PostgreSQL)', () => {
         .expect(200);
     const outside = caseId === 'F' ? (await fixture()).records[0].id : null;
     const ids = caseId === 'F' ? [outside!, r1] : caseId === 'H' ? [r2, r1] : caseId === 'G' ? [r1] : [r1, r2];
-    const response = await decide(ticket.id, ids, {}, caseId === 'G' ? world.it1 : world.h1.account).expect(200);
+    const response = await decide(ticket.id, ids).expect(200);
     const expected: TicketNeedResultWire[] =
       caseId === 'G'
         ? [{ requestId: r1, outcome: 'SKIPPED', reason: 'NOT_THE_ASSIGNEE' }]
@@ -171,14 +174,7 @@ describe('ticket need decisions (integration, real PostgreSQL)', () => {
       const saved = await checklistRows([r1, r2]);
       expect(saved).toHaveLength(2);
       expect(saved[0].answers).toEqual(saved[1].answers);
-      expect(
-        (
-          await h.ctx.sql.query<{ request_id: string }>(
-            'SELECT request_id FROM approval_records WHERE request_id = ANY($1::uuid[])',
-            [[r1, r2]],
-          )
-        ).rows,
-      ).toHaveLength(2);
+      expect(await db.approvalRecord.count({ where: { requestId: { in: [r1, r2] } } })).toBe(2);
     }
     if (caseId === 'G') expect(await checklistRows([r1])).toEqual([]);
     if (caseId === 'E') expect(await h.state(r2)).toBe('WITHDRAWN');
@@ -212,16 +208,14 @@ describe('ticket need decisions (integration, real PostgreSQL)', () => {
         .expect(200);
       expect(await h.state(id)).toBe('PENDING');
     }
-    const saved = (
-      await h.ctx.sql.query<{ request_id: string; returned_step_id: string; note: string }>(
-        'SELECT request_id, returned_step_id, note FROM access_request_replies WHERE request_id = ANY($1::uuid[])',
-        [[r1, r2]],
-      )
-    ).rows;
+    const saved = await db.accessRequestReply.findMany({
+      where: { requestId: { in: [r1, r2] } },
+      select: { requestId: true, returnedStepId: true, note: true },
+    });
     expect(saved).toEqual(
       expect.arrayContaining([
-        { request_id: r1, returned_step_id: ticket.records[0].needStepId, note: 'Project A needs design' },
-        { request_id: r2, returned_step_id: ticket.records[1].needStepId, note: 'Project B needs review' },
+        { requestId: r1, returnedStepId: ticket.records[0].needStepId, note: 'Project A needs design' },
+        { requestId: r2, returnedStepId: ticket.records[1].needStepId, note: 'Project B needs review' },
       ]),
     );
     expect(saved).toHaveLength(2);
@@ -251,19 +245,33 @@ describe('ticket need decisions (integration, real PostgreSQL)', () => {
       const ticket = await fixture();
       const [r1, r2] = ticket.records.map((r) => r.id);
       const barrier = new Barrier(2);
-      const [decision, withdrawal] = await Promise.all([
-        (async () => {
+      const participants = new Set<DbTx>();
+      const realLock = requests.lockById.bind(requests);
+      const lock = jest.spyOn(requests, 'lockById').mockImplementation(async (tx, id) => {
+        if (id === r2) {
+          participants.add(tx);
           await barrier.wait();
-          return decide(ticket.id, [r1, r2]).expect(200);
-        })(),
-        (async () => {
-          await barrier.wait();
-          return request(h.server())
-            .post(`/api/v1/access-requests/${r2}/withdraw`)
-            .set(h.as(world.e1.account))
-            .send({});
-        })(),
-      ]);
+        }
+        return realLock(tx, id);
+      });
+      let decision: request.Response;
+      let withdrawal: request.Response;
+      try {
+        [decision, withdrawal] = await Promise.all([
+          (async () => {
+            return decide(ticket.id, [r1, r2]).expect(200);
+          })(),
+          (async () => {
+            return request(h.server())
+              .post(`/api/v1/access-requests/${r2}/withdraw`)
+              .set(h.as(world.e1.account))
+              .send({});
+          })(),
+        ]);
+      } finally {
+        lock.mockRestore();
+      }
+      expect(participants.size).toBe(2);
       const results = resultsOf(decision);
       expect(results[0]).toEqual({ requestId: r1, outcome: 'APPROVED', reason: null });
       const state = await h.state(r2);
@@ -278,12 +286,7 @@ describe('ticket need decisions (integration, real PostgreSQL)', () => {
         expect(results[1]).toEqual({ requestId: r2, outcome: 'APPROVED', reason: null });
         expect(await checklistRows([r2])).toHaveLength(1);
       }
-      const decisions = (
-        await h.ctx.sql.query<{ count: number }>(
-          'SELECT count(*)::int AS count FROM approval_records WHERE request_id = $1',
-          [r2],
-        )
-      ).rows[0].count;
+      const decisions = await db.approvalRecord.count({ where: { requestId: r2 } });
       expect(decisions).toBe(state === 'WITHDRAWN' ? 0 : 1);
     }
   }, 240000);

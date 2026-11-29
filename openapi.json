@@ -84902,6 +84902,288 @@
         "tags": ["ai-assist"]
       }
     },
+    "/api/v1/request-tickets/{id}/spend-decisions": {
+      "post": {
+        "operationId": "requestTicketSpendDecide",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TicketDecideBodyDto" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Judges one checklist before processing selected items in position order, each in its own transaction. Only the spending approver holding each step may decide it. Two-step requests report USE_BATCH before any decision. Returns affect selected items only and send one-step requests back to their requester. A failed budget recheck reports RECHECKED_RETURNED_TO_REQUESTER. Invisible members report NOT_IN_TICKET at their position; selected IDs outside the ticket report NOT_IN_TICKET after members in input order. Matching retries by the same caller report ALREADY_DECIDED without another write; temporary failures report RETRYABLE. Previously decided items remain saved if a later item fails.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/TicketSpendDecisionResponseDto" },
+                    { "properties": { "message": { "example": "REQUEST_TICKET.SPEND_DECIDED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The ticket does not exist or none of its items is visible (REQUEST_TICKET.NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "REQUEST_TICKET.NOT_FOUND": {
+                    "summary": "The request ticket does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "REQUEST_TICKET.NOT_FOUND",
+                        "message": "The request ticket does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The checklist policy changed (POLICY.VERSION_CHANGED) or none is in force (POLICY.NOT_IN_FORCE). No item is decided.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "POLICY.VERSION_CHANGED": {
+                    "summary": "The policy of the step has a new version in force since the checklist was shown.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY.VERSION_CHANGED",
+                        "message": "The policy of the step has a new version in force since the checklist was shown.",
+                        "details": { "stepCode": "1.2", "policyVersionId": "v3", "versionNumber": 3 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "POLICY.NOT_IN_FORCE": {
+                    "summary": "The policy of the step has no version in force.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY.NOT_IN_FORCE",
+                        "message": "The policy of the step has no version in force.",
+                        "details": { "stepCode": "1.2" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid id, duplicate or invalid requestIds, or missing decision reason (VALIDATION_ERROR); incomplete checklist (POLICY.CHECKLIST_INCOMPLETE); an approval has an answer No (POLICY.CHECKLIST_HAS_NO). No item is decided.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "POLICY.CHECKLIST_INCOMPLETE": {
+                    "summary": "The checklist of the step is not answered in full.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY.CHECKLIST_INCOMPLETE",
+                        "message": "The checklist of the step is not answered in full.",
+                        "details": { "stepCode": "1.2", "missing": ["1.2-05"], "unexpected": [] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "POLICY.CHECKLIST_HAS_NO": {
+                    "summary": "An answer of the checklist is No, so the decision cannot go on.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY.CHECKLIST_HAS_NO",
+                        "message": "An answer of the checklist is No, so the decision cannot go on.",
+                        "details": {
+                          "stepCode": "1.2",
+                          "items": [{ "code": "1.2-05", "text": "The tools they have do not meet the need" }]
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Decide selected one-step spend items of a ticket",
+        "tags": ["request-tickets"]
+      }
+    },
     "/api/v1/request-tickets/{id}/need-decisions": {
       "post": {
         "operationId": "requestTicketNeedDecide",
@@ -84914,7 +85196,7 @@
         },
         "responses": {
           "200": {
-            "description": "Judges one checklist before deciding selected items in position order, each in its own transaction. Only the assignee of each need step may decide it. Refusals and returns affect selected items only. Nonmembers and invisible items report NOT_IN_TICKET after ticket members. A repeated matching decision by the same caller reports ALREADY_DECIDED without another write; temporary item failures report RETRYABLE. Prior item decisions remain saved if a later item fails.",
+            "description": "Judges one checklist before deciding selected items in position order, each in its own transaction. Only the assignee of each need step may decide it. Refusals and returns affect selected items only. Invisible members report NOT_IN_TICKET at their position; selected IDs outside the ticket report NOT_IN_TICKET after members in input order. A repeated matching decision by the same caller reports ALREADY_DECIDED without another write; temporary item failures report RETRYABLE. Prior item decisions remain saved if a later item fails.",
             "content": {
               "application/json": {
                 "schema": {
@@ -142076,6 +142358,56 @@
           }
         },
         "required": ["requestIds", "decision", "checklist"],
+        "additionalProperties": false
+      },
+      "TicketSpendDecisionResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "data": {
+            "type": "object",
+            "properties": {
+              "results": {
+                "maxItems": 6,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": { "type": "string", "format": "uuid" },
+                    "outcome": {
+                      "type": "string",
+                      "enum": ["APPROVED", "REJECTED", "RETURNED", "SKIPPED", "RETRYABLE"]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "NOT_IN_TICKET",
+                        "USE_BATCH",
+                        "NO_SPEND_STEP",
+                        "NOT_THE_ASSIGNEE",
+                        "OWN_REQUEST",
+                        "NOT_CHECKABLE",
+                        "RECHECKED_RETURNED_TO_REQUESTER",
+                        "COMMITMENT_NOT_HOLDABLE",
+                        "ALREADY_DECIDED",
+                        "TRANSIENT_FAILURE",
+                        null
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "required": ["requestId", "outcome", "reason"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["results"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "data"],
         "additionalProperties": false
       },
       "TicketNeedDecisionResponseDto": {
