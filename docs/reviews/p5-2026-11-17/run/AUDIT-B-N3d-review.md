@@ -5,18 +5,17 @@
 - Nguồn đối chiếu: `SPEC-5B-MESSAGES.md` (A4, A6, A10, A11, D1 N3d, D4), `SPEC-5A-SBF20.md` §4.5, §4.6, §13, `verify-logs/p5/A1-DONE.md` §4, `A2-DONE.md` §5, `SPEC-5A-FIXES.md` §1.B, `catalog/notifications.md`.
 
 ## Skill đã dùng
-
 - `agent-skills:code-review-and-quality`: process review 5 trục, phân mức Critical / Required / Optional / Nit.
 - `superpowers:verification-before-completion`: mọi kết luận dưới đây có lệnh git và dòng code làm bằng chứng. Không có kết luận nào về test xanh vì không chạy test.
 
 ## Tóm tắt
 
-| Mức      | Số  | Mã                                                                                                        |
-| -------- | --- | --------------------------------------------------------------------------------------------------------- |
-| Critical | 0   | —                                                                                                         |
-| Required | 2   | R-1 (target của sự cố tự gia hạn trả 403 cho Người duyệt chi), R-2 (câu "on your behalf" gửi cho Finance) |
-| Optional | 3   | O-1, O-2, O-3                                                                                             |
-| Nit      | 3   | N-1, N-2, N-3                                                                                             |
+| Mức | Số | Mã |
+| --- | --- | --- |
+| Critical | 0 | — |
+| Required | 2 | R-1 (target của sự cố tự gia hạn trả 403 cho Người duyệt chi), R-2 (câu "on your behalf" gửi cho Finance) |
+| Optional | 3 | O-1, O-2, O-3 |
+| Nit | 3 | N-1, N-2, N-3 |
 
 **Kết luận:** chưa merge B vào `feat/p5` ngay. Sửa R-1 và R-2 trước, khoảng 15–20 phút gồm cả spec. Sau đó merge khi CI 44047564993, hoặc run CI sau khi sửa, xanh. Phần merge `59f44b61` và R-2 đúng. Bảng câu đủ mã. Biến khớp params.
 
@@ -25,7 +24,6 @@
 ## Kết quả theo 6 câu hỏi
 
 ### 1. Đủ câu — ĐẠT
-
 - `IN_APP_NOTIFICATION_CODES` ở `f2839e55` có 129 mã, trùng tập mã của `feat/p5` `6bb2f3a2`. So `comm` hai chiều cho kết quả rỗng: không mất mã, không thừa mã.
 - `NOTIFICATION_TEXTS ... satisfies Record<InAppNotificationCode, NotificationTexts>` ở `inbox-notification-text.policy.ts:284`, nên thiếu mã thì đỏ typecheck.
 - Mỗi file nhóm, gồm cả `notification-texts-subscription.types.ts:189`, có `satisfies Partial<Record<…>>` trên object literal. Kiểm excess-property chặn mã không còn trong danh sách.
@@ -33,28 +31,26 @@
 - Mã của luồng CONFIRM: A1 **không gỡ** `SUBSCRIPTION_RENEWAL_PROPOSED/_DECIDED/_LATE` khỏi danh sách. `SPEC-5A-SBF20` §4.6 ghi rõ "mã giữ trong danh sách để dòng cũ đọc được"; A1-DONE §4 ghi "không còn phát". Vì vậy câu cũ ("chờ bạn xác nhận") được giữ là đúng A7/D4: chỉ dòng cũ đọc. Không có câu cho mã nào ngoài danh sách.
 
 ### 2. Biến khớp params — ĐẠT
-
 Đối chiếu từng nơi phát ở `f2839e55`:
 
-| Mã                                   | Nơi phát                                                                                     | Params ghi                                                                             | Câu dùng                                                                                                                                                                 | Ghi chú                                                                                                                                                                                                                                       |
-| ------------------------------------ | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SUBSCRIPTION_RENEWAL_ALERT`         | `renewal-alerts.service.ts:86-90`                                                            | `subscriptionId, renewalOn, seatsNeeded, renewalId=null, baseDate, commitment`         | case `MONTHLY`/`ANNUAL`: `subscriptionId:name, commitment:enum, seatsNeeded, renewalOn:date, baseDate:date`. `otherwise` (dòng cũ): `baseDate:date`, `[ milestoneDays ]` | `commitment` chỉ là `MONTHLY`\|`ANNUAL` (`subscription-period.types.ts:18`).                                                                                                                                                                  |
-| `_RED_ALERT`                         | `:91`                                                                                        | `subscriptionId, renewalOn, seatsNeeded, baseDate`                                     | đủ                                                                                                                                                                       | —                                                                                                                                                                                                                                             |
-| `_KEPT`                              | `:93`                                                                                        | `subscriptionId, renewalOn, seatsNeeded, purchasedQuantity`                            | đủ                                                                                                                                                                       | Gói tháng: `deadline = end = payment` (`subscription-obligation.policy.ts:206-208`), nên "ngày thanh toán {renewalOn}" đúng.                                                                                                                  |
-| `_DATA_QUALITY`                      | `renewal-alerts.service.ts:126-128`                                                          | `subscriptionId, problem ∈ {NO_ALERT_ANCHOR, NO_NOTICE_DEADLINE}`                      | `by: problem`, case `NO_NOTICE_DEADLINE` dùng `{problem:enum}`                                                                                                           | Nhãn có cả 2 giá trị (`notification-labels.types.ts`, `CODE_LABELS.SUBSCRIPTION_RENEWAL_DATA_QUALITY.problem`).                                                                                                                               |
-| `_OUTCOME_RECORDED`                  | `renewal-record-trail.service.ts:83-94`                                                      | `renewalId, subscriptionId, choice, quantity, outcome, nextSubscriptionId, substitute` | `choice:enum`, `[ {quantity} ]`, `outcome:enum`, `by: substitute`                                                                                                        | `quantity` null khi `CANCEL` (`renewal-record.policy.ts:43`), nằm trong `[ ]`. Nhãn `choice` có 4 giá trị = `RENEWAL_CHOICES`; nhãn `outcome` có 4 giá trị = `RENEWAL_OUTCOMES` (`subscription-renewal.types.ts:19-20`), kể cả `UNCONFIRMED`. |
-| `SUBSCRIPTION_AUTO_RENEWAL_INCIDENT` | sweep `renewal-deadline.service.ts:70-74`, lúc ghi `renewal-record-trail.service.ts:104-109` | `subscriptionId, baseDate (= end), renewalId`                                          | `subscriptionId:name, baseDate:date`                                                                                                                                     | `renewalId` không in.                                                                                                                                                                                                                         |
-| `SUBSCRIPTION_EXPIRY_MARKED`         | `renewal-deadline.service.ts:73-74`                                                          | `subscriptionId, baseDate, endDate`                                                    | `subscriptionId:name, baseDate:date`                                                                                                                                     | —                                                                                                                                                                                                                                             |
-| `SAAS_ISSUE_*`                       | `saas-issue-notifier.service.ts:36-108`                                                      | đúng `SPEC-5A-FIXES` §1.B                                                              | nhãn `category`/`impact`/`fromState`/`toState` phủ đủ `SAAS_ISSUE_CATEGORIES`/`_IMPACTS`/`_STATES` (`saas-issue.policy.ts:5-25`)                                         | Biến thể `trigger` phủ 4 giá trị, `IT_ACTION` qua `otherwise`.                                                                                                                                                                                |
-| `OUT_OF_PROCESS_CASE_REPORTED`       | `vendor-account-review-notifier.service.ts:88-95`                                            | `caseId, applicationId (null được), vendorId, employeeId`                              | `[ {applicationId:name} ]`                                                                                                                                               | B bọc `applicationId` trong `[ ]`, hợp lý hơn câu của spec.                                                                                                                                                                                   |
-| `VENDOR_ACCOUNT_DISCREPANCY_OPENED`  | `:56-62`                                                                                     | `applicationId, vendorId (null), source, newCount`                                     | `newCount, source:enum`                                                                                                                                                  | Nhãn `source` = `DiscrepancyBatchSource` (3 giá trị, `:12`).                                                                                                                                                                                  |
-| `DEVICE_STOP_*`                      | `stop-request-notifier.service.ts:61-68`                                                     | `…, holderEmployeeId, dueAt, dueOn`                                                    | `holderEmployeeId:name, dueOn:date`                                                                                                                                      | —                                                                                                                                                                                                                                             |
+| Mã | Nơi phát | Params ghi | Câu dùng | Ghi chú |
+| --- | --- | --- | --- | --- |
+| `SUBSCRIPTION_RENEWAL_ALERT` | `renewal-alerts.service.ts:86-90` | `subscriptionId, renewalOn, seatsNeeded, renewalId=null, baseDate, commitment` | case `MONTHLY`/`ANNUAL`: `subscriptionId:name, commitment:enum, seatsNeeded, renewalOn:date, baseDate:date`. `otherwise` (dòng cũ): `baseDate:date`, `[ milestoneDays ]` | `commitment` chỉ là `MONTHLY`\|`ANNUAL` (`subscription-period.types.ts:18`). |
+| `_RED_ALERT` | `:91` | `subscriptionId, renewalOn, seatsNeeded, baseDate` | đủ | — |
+| `_KEPT` | `:93` | `subscriptionId, renewalOn, seatsNeeded, purchasedQuantity` | đủ | Gói tháng: `deadline = end = payment` (`subscription-obligation.policy.ts:206-208`), nên "ngày thanh toán {renewalOn}" đúng. |
+| `_DATA_QUALITY` | `renewal-alerts.service.ts:126-128` | `subscriptionId, problem ∈ {NO_ALERT_ANCHOR, NO_NOTICE_DEADLINE}` | `by: problem`, case `NO_NOTICE_DEADLINE` dùng `{problem:enum}` | Nhãn có cả 2 giá trị (`notification-labels.types.ts`, `CODE_LABELS.SUBSCRIPTION_RENEWAL_DATA_QUALITY.problem`). |
+| `_OUTCOME_RECORDED` | `renewal-record-trail.service.ts:83-94` | `renewalId, subscriptionId, choice, quantity, outcome, nextSubscriptionId, substitute` | `choice:enum`, `[ {quantity} ]`, `outcome:enum`, `by: substitute` | `quantity` null khi `CANCEL` (`renewal-record.policy.ts:43`), nằm trong `[ ]`. Nhãn `choice` có 4 giá trị = `RENEWAL_CHOICES`; nhãn `outcome` có 4 giá trị = `RENEWAL_OUTCOMES` (`subscription-renewal.types.ts:19-20`), kể cả `UNCONFIRMED`. |
+| `SUBSCRIPTION_AUTO_RENEWAL_INCIDENT` | sweep `renewal-deadline.service.ts:70-74`, lúc ghi `renewal-record-trail.service.ts:104-109` | `subscriptionId, baseDate (= end), renewalId` | `subscriptionId:name, baseDate:date` | `renewalId` không in. |
+| `SUBSCRIPTION_EXPIRY_MARKED` | `renewal-deadline.service.ts:73-74` | `subscriptionId, baseDate, endDate` | `subscriptionId:name, baseDate:date` | — |
+| `SAAS_ISSUE_*` | `saas-issue-notifier.service.ts:36-108` | đúng `SPEC-5A-FIXES` §1.B | nhãn `category`/`impact`/`fromState`/`toState` phủ đủ `SAAS_ISSUE_CATEGORIES`/`_IMPACTS`/`_STATES` (`saas-issue.policy.ts:5-25`) | Biến thể `trigger` phủ 4 giá trị, `IT_ACTION` qua `otherwise`. |
+| `OUT_OF_PROCESS_CASE_REPORTED` | `vendor-account-review-notifier.service.ts:88-95` | `caseId, applicationId (null được), vendorId, employeeId` | `[ {applicationId:name} ]` | B bọc `applicationId` trong `[ ]`, hợp lý hơn câu của spec. |
+| `VENDOR_ACCOUNT_DISCREPANCY_OPENED` | `:56-62` | `applicationId, vendorId (null), source, newCount` | `newCount, source:enum` | Nhãn `source` = `DiscrepancyBatchSource` (3 giá trị, `:12`). |
+| `DEVICE_STOP_*` | `stop-request-notifier.service.ts:61-68` | `…, holderEmployeeId, dueAt, dueOn` | `holderEmployeeId:name, dueOn:date` | — |
 
 - Biến có thể vắng: `MAY_BE_ABSENT` ở `notification-text.absent.spec.ts:57-68` đã thêm `renewalId/commitment/milestoneDays` (ALERT), `quantity/nextSubscriptionId` (OUTCOME), `renewalId` (INCIDENT), `applicationId/vendorId` (OUT_OF_PROCESS, DISCREPANCY). Spec kiểm biến vắng phải nằm trong `[ ]` hoặc là `by`.
 - Miền của biến thể: `notification-text.domains.spec.ts:60-73` có `commitment`, `problem`, `substitute`, `trigger`.
 
 ### 3. Câu đúng nghiệp vụ SBF-20 — 1 lỗi (R-2)
-
 - Câu mới không còn nhắc "trưởng phòng xác nhận". Chỉ 3 mã cũ chỉ đọc còn nhắc, và như vậy là đúng.
 - Người nhận theo code:
   - `noticeRecipients` (`renewal-adjustment-alerts.policy.ts:75-84`): điểm điều chỉnh, KEPT và DATA_QUALITY chỉ báo IT; đỏ và hết hạn báo IT + Finance; sự cố báo IT + Finance + Người duyệt chi.
@@ -65,17 +61,16 @@
 - Lỗi R-2: câu biến thể `substitute = true` nói "on your behalf" với cả Finance.
 
 ### 4. `target` mã mới — 1 lỗi (R-1)
-
 - `operationId` có thật, method GET, path param khớp (đọc `openapi.json` ở `f2839e55`):
 
-  | operationId                     | Path                                     | Path param         |
-  | ------------------------------- | ---------------------------------------- | ------------------ |
-  | `subscriptionRenewalGet`        | `GET /api/v1/subscription-renewals/{id}` | `id` ← `renewalId` |
-  | `saasIssueGet`                  | `GET /saas-issues/{id}`                  | `id` ← subject     |
-  | `subscriptionGet`               | `GET /subscriptions/{id}`                | `id` ← subject     |
-  | `vendorAccountDiscrepancyList`  | `GET`                                    | không có           |
-  | `deviceStopRequestList`         | `GET`                                    | không có           |
-  | `subscriptionDeadlineEventList` | `GET`                                    | không có           |
+  | operationId | Path | Path param |
+  | --- | --- | --- |
+  | `subscriptionRenewalGet` | `GET /api/v1/subscription-renewals/{id}` | `id` ← `renewalId` |
+  | `saasIssueGet` | `GET /saas-issues/{id}` | `id` ← subject |
+  | `subscriptionGet` | `GET /subscriptions/{id}` | `id` ← subject |
+  | `vendorAccountDiscrepancyList` | `GET` | không có |
+  | `deviceStopRequestList` | `GET` | không có |
+  | `subscriptionDeadlineEventList` | `GET` | không có |
 
 - `OUT_OF_PROCESS_CASE_REPORTED: null` đúng §1.B.
 - Quyền của người nhận:
@@ -85,7 +80,6 @@
   - Lỗi R-1: `subscriptionGet` không cho Người duyệt chi đọc.
 
 ### 5. R-2 — ĐẠT (kèm O-1, N-1, N-2)
-
 - Hai body đều có `nextPeriod.unitPrice`, và cả hai `nextPeriodSchema` là `strictObject`:
   - route ghi một lần `proposeRenewalBodySchema`, `subscription-renewal.dto.ts:56-66`;
   - route cũ `/outcome` `recordOutcomeBodySchema`, `:47-52`.
@@ -97,7 +91,6 @@
 - Integration của cả hai route assert `details.path = 'nextPeriod.unitPrice'` cho `MONEY_SCALE_EXCEEDED` (VND 0 chữ số lẻ). Route mới assert thêm số âm.
 
 ### 6. Merge `59f44b61` — ĐẠT
-
 - Dựng lại merge bằng `git merge-tree --write-tree 69b3bb8e 6bb2f3a2` cho tree `f2360faf`. `git diff f2360faf 59f44b61` chỉ khác ở **2 file conflict**. Mọi file auto-merge, gồm 15 file hai phía cùng đổi, giữ nguyên kết quả của git, tức là có thay đổi của cả hai phía:
   - `notifications.types.ts`, `inbox.policy.ts`, `inbox.policy.spec.ts`, `notifications/README.md`;
   - `openapi.json`, `licensing.errors.ts`, `catalog.module.ts`…
@@ -112,7 +105,6 @@
 ## Findings
 
 ### R-1 — Required — Bấm vào sự cố tự gia hạn trả 403 cho Người duyệt chi
-
 - **File:dòng (`f2839e55`):**
   - `src/modules/notifications/inbox/notification-target.policy.ts:93-94`: `TARGET_BY_CODE` không có mục cho `SUBSCRIPTION_AUTO_RENEWAL_INCIDENT`, nên rơi xuống `:127` `SUBSCRIPTION: route('subscriptionGet', …)`.
   - `src/modules/catalog/subscription/subscriptions.controller.ts:182-184`: `subscriptionGet` có `@RequireRoles('IT_ADMIN', 'FINANCE')`.
@@ -126,7 +118,6 @@
 - **Cách sửa:** thêm vào `TARGET_BY_CODE`: `SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: route('subscriptionDeadlineEventList'),`. Route này đọc được với cả 3 người nhận. Ca (b) lúc ghi kết quả không có dòng sự kiện, nhưng danh sách vẫn là màn gần nhất mà cả ba đọc được. Sửa vòng lặp ở spec target `:190` để bỏ mã này khỏi nhóm `subscriptionGet`, rồi assert riêng. Điều phối ghi vào catalog FE.
 
 ### R-2 — Required — Finance đọc "Another IT Admin recorded it on your behalf"
-
 - **File:dòng:**
   - `src/modules/notifications/inbox/notification-text/notification-texts-subscription.types.ts:71` (vi) và `:82` (en).
   - Người nhận ở `src/modules/licensing/subscription-renewal/record/renewal-record-trail.service.ts:80-82`: `recipients: [finance, responsible]`, trong đó `responsible` chỉ có khi `who.substitute`.
@@ -144,7 +135,6 @@
   - Phương án lớn hơn, không cần cho merge: thêm khóa `recipientRole` (`FINANCE` | `IT_ADMIN`), như `STEP_SLA_REMINDER`.
 
 ### O-1 — Optional — Mã lỗi tiền khai ở OpenAPI của 2 route ghi kết quả không khớp mã thật
-
 - **File:dòng:**
   - `src/modules/licensing/subscription-renewal/subscription-renewal.http-errors.ts:136-137`;
   - `subscription-renewals.controller.ts:208,215-216` và `:264,268-269`;
@@ -159,7 +149,6 @@
 - **Cách sửa:** thay ví dụ `CURRENCY_NOT_SUPPORTED` bằng `MONEY_OUT_OF_RANGE: example(new MoneyOutOfRangeError('nextPeriod.unitPrice'))` và dùng `MoneyScaleExceededError(0, …)`. Sửa mô tả 422 ở 2 route và danh sách mã trong `openapi-example-route-codes-licensing.ts`. Sau đó chạy `pnpm openapi:export`. Có thể để 4b nếu gấp.
 
 ### O-2 — Optional — Dòng `SUBSCRIPTION_RENEWAL_ALERT` cũ có tiêu đề mới không hợp
-
 - **File:dòng:** `notification-texts-subscription.types.ts:15,28`.
 - **Kịch bản:**
   - Dòng ghi trước A1 (mốc 60/30/… ngày, gửi cả trưởng phòng/Super Admin theo `audience`) đọc tiêu đề "Thuê bao tới điểm điều chỉnh", trong khi thân là `otherwise` "… sắp đến hạn …".
@@ -172,27 +161,22 @@
   - Với INCIDENT/EXPIRY: chấp nhận và ghi FYI vào catalog, vì không có khóa để phân biệt dòng cũ.
 
 ### O-3 — Optional — Dòng ALERT cũ gửi trưởng phòng/Super Admin mở `subscriptionGet` thì nhận 403
-
 - **File:dòng:** `notification-target.policy.ts:127`, có từ N4, trước `1801bb04`.
 - **Kịch bản:** dòng cũ có `audience = HEAD`/`SUPER_ADMIN`. Khi bấm thì mở `subscriptionGet`, mà route này chỉ cho IT/Finance, nên trả 403.
 - **Cách sửa:** thêm mục `SUBSCRIPTION_RENEWAL_ALERT` vào `TARGET_BY_CODE` với `by: 'audience'`: `IT_ADMIN` → `subscriptionGet`, `otherwise: null`. Có thể để 4b.
 
 ### N-1 — Nit — `readOriginal(…, path)` chưa có nơi gọi truyền path
-
 - `src/modules/catalog/subscription/subscription-pricing.service.ts:36-44`. `nextPeriod` không có `originalPrice`, nên tham số mới chỉ được test (`subscription-pricing.service.spec.ts`) dùng.
 - Có thể giữ cho đối xứng hoặc bỏ cho gọn (YAGNI).
 
 ### N-2 — Nit — `unitPricePath?` tùy chọn trên kiểu public của catalog
-
 - `src/modules/catalog/public/subscription-period.types.ts:68`. Nơi gọi `recordNextPeriod` sau này quên truyền thì lỗi lặng lẽ quay về `unitPrice`. Khái niệm "path trong body HTTP" cũng lọt vào hợp đồng public của catalog.
 - Cách sửa: bắt buộc trường này, hoặc để licensing bắt lỗi tiền rồi gán lại `path`. Chấp nhận được như hiện tại vì có đúng một nơi gọi và đã có test integration.
 
 ### N-3 — Nit — Hai case `MONTHLY`/`ANNUAL` của ALERT trùng nguyên câu
-
 - `notification-texts-subscription.types.ts:19-22,32-35`. Việc trùng là bắt buộc vì `otherwise` dành cho dòng cũ. Có thể gom vào một hằng để không lệch khi sửa một bên.
 
 ## FYI (không tính)
-
 - `SUBSCRIPTION_AUTO_RENEWAL_INCIDENT` ca (b), phát lúc ghi kết quả (`renewal-record-trail.service.ts:96-110`): IT đã ghi là nhà cung cấp gia hạn số cũ, nhưng câu §13 vẫn nói "có thể đã … tự gia hạn". Câu đúng nguyên văn spec, và không có khóa nào phân biệt hai ca để chọn biến thể (`renewalId` là id, không phải enum).
 - `OUT_OF_PROCESS_CASE_REPORTED` gửi cả chính người đó với câu ngôi thứ ba "{employeeId:name} …". Câu khớp §1.B.
 - Chưa kiểm được bằng chạy: `docs/generated/*`, `openapi.json` có tươi không, và gate `module-graph`. Các mục này để CI 44047564993 xác nhận.

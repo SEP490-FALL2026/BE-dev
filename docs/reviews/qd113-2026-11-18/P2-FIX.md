@@ -6,15 +6,15 @@ invoice matching or avoided/potential savings.
 
 ## Callers of the plan price
 
-| Caller                                                 | Use                                                                                                      | Reads                                                       |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `request-facts.service` `priceFor`                     | price of a request (preview, submit)                                                                     | `getPlanPrice` (reference allowed)                          |
-| `repricing.service`                                    | reprice of a request                                                                                     | `getPlanPrice` (reference allowed)                          |
-| `year-start-commitments-batch.service` `pricesOf`      | amount of a request commitment at 01/01                                                                  | `getPlanPrice` (reference allowed)                          |
-| `budget-review-price.service` `monthlyPrices`          | comparison of the price a request commitment was made at (itself from `getPlanPrice`) with the price now | `getPlanPrice` (reference allowed; compares like with like) |
-| `requestable-software.service` (`pricedCyclesOfPlans`) | whether a plan can be priced for a request                                                               | subscription, then reference                                |
-| `usage-rules-context.service` `priceOf`                | potential saving of a ghost seat                                                                         | `getSubscriptionPlanPrice` (subscription only)              |
-| `originalPriceOfPlan`                                  | invoice matching                                                                                         | subscription only (unchanged)                               |
+| Caller | Use | Reads |
+| --- | --- | --- |
+| `request-facts.service` `priceFor` | price of a request (preview, submit) | `getPlanPrice` (reference allowed) |
+| `repricing.service` | reprice of a request | `getPlanPrice` (reference allowed) |
+| `year-start-commitments-batch.service` `pricesOf` | amount of a request commitment at 01/01 | `getPlanPrice` (reference allowed) |
+| `budget-review-price.service` `monthlyPrices` | comparison of the price a request commitment was made at (itself from `getPlanPrice`) with the price now | `getPlanPrice` (reference allowed; compares like with like) |
+| `requestable-software.service` (`pricedCyclesOfPlans`) | whether a plan can be priced for a request | subscription, then reference |
+| `usage-rules-context.service` `priceOf` | potential saving of a ghost seat | `getSubscriptionPlanPrice` (subscription only) |
+| `originalPriceOfPlan` | invoice matching | subscription only (unchanged) |
 
 ## Decisions
 

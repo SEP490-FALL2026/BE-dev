@@ -16,12 +16,12 @@
 
 ## Tổng
 
-| Mức      | Số  | Mã            |
-| -------- | --- | ------------- |
-| Critical | 0   | —             |
-| Required | 2   | A-1, A-2      |
-| Optional | 3   | A-3, A-4, A-5 |
-| Nit      | 1   | A-6           |
+| Mức      | Số | Mã             |
+| -------- | -- | -------------- |
+| Critical | 0  | —              |
+| Required | 2  | A-1, A-2       |
+| Optional | 3  | A-3, A-4, A-5  |
+| Nit      | 1  | A-6            |
 
 Đã rà mà **không** thấy lỗi: chặn ngay ⟹ ngày cuối = hôm nay, `LEFT` ngay, kế nhiệm hiệu lực hôm sau (`offboarding.policy.ts:18-29`, `:78-89`,
 `:247-253`); hạn thu hồi trên hồ sơ và bộ số T-MF2 (`departure-deadline.policy.ts:13-56` + spec); nhắc quá hạn mỗi ngày làm việc

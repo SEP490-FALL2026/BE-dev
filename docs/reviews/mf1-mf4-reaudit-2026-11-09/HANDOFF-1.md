@@ -7,14 +7,12 @@
 ## Tiến độ
 
 ### Task 1, 3, 4 của hạng mục (từ chat A)
-
 - [x] Migration `budget_versions.origin`, `base_reason` (12 file chưa commit)
 - [x] Kiểm B4 khi gửi, `baseReason` bắt buộc
 - [x] Phiên bản từ số liệu nền (baseline, số liệu nền, gói)
 - [x] Job nhắc hạn, báo trưởng phòng mới
 
 ### Delta SPEC §4 MF4-A (chat B)
-
 - [x] C4-03: Sửa test `budget-cycle-deadline.integration-spec.ts:79-124` — `departmentCount` → `departmentId` (test logic đúng; chưa verify integration — Docker chưa chạy)
 - [ ] C4-04: Thêm test unit `subscriptionCost` 3 ca, `willRenew` hết hôm nay; integration `VENDOR_REFUSED`
 - [x] C4-07: Thêm field `hasSuccessor` ở interface `RenewalFacts` (field đã thêm; test logic trong baseline.policy.spec.ts xanh)
@@ -54,5 +52,4 @@ Delta C4-03 chưa hoàn tất: test logic đúng (kiểm `departmentId` per depa
 2. **C4-04, C4-09, F-115**: Chưa làm (cần ưu tiên gói 5 và 6 theo PLAN)
 
 **TẠM CHỌN ghi lại:**
-
 - Test C4-03 logic: Kiểm `params.departmentId` của phòm không trưởng phòng thay vì đếm `departmentCount` tổng. Mỗi phòm được ghi thông báo với `departmentId` riêng.

@@ -2,15 +2,14 @@
 
 Đọc và làm theo `D:\FPT\FALL2026\Code\verify-logs\p5\P5-COMMON.md` trước. Tên báo cáo: `B-DONE.md`, mã chat `B`.
 
-| Mục              | Giá trị                                                                                                                  |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Worktree / nhánh | `D:\FPT\FALL2026\Code\be-p5-b` / `feat/p5-b-messages`                                                                    |
-| Spec             | `D:\FPT\FALL2026\Code\BE-dev-software-license-management\docs\reviews\p5-2026-11-17\SPEC-5B-MESSAGES.md` (Phần D: D0–D4) |
-| Migration        | `20261117130000`+ chỉ nếu cần (dự kiến không)                                                                            |
-| DB test          | `make-test-db.sh slm-p5-b 35443`                                                                                         |
+| Mục | Giá trị |
+| --- | ------- |
+| Worktree / nhánh | `D:\FPT\FALL2026\Code\be-p5-b` / `feat/p5-b-messages` |
+| Spec | `D:\FPT\FALL2026\Code\BE-dev-software-license-management\docs\reviews\p5-2026-11-17\SPEC-5B-MESSAGES.md` (Phần D: D0–D4) |
+| Migration | `20261117130000`+ chỉ nếu cần (dự kiến không) |
+| DB test | `make-test-db.sh slm-p5-b 35443` |
 
 Ba mốc:
-
 1. **Phase N** (N1–N7) làm ngay. Xong ⟹ `SendMessage` `B TỚI MỐC N`.
 2. **Phase E** chỉ bắt đầu khi điều phối nhắn `A2 ĐÃ MERGE`: khi đó `git rebase feat/p5` (nhánh tích hợp, đã có lõi A2) rồi làm E*.
    Chưa có tin mà Phase N đã xong ⟹ làm các phần Phase E không chạm file của A2 (xem D3), rồi chờ.

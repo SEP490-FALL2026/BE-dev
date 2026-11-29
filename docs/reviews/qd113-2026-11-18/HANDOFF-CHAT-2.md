@@ -4,14 +4,14 @@ Bổ sung cho [HANDOFF-CHAT.md](HANDOFF-CHAT.md) (đọc trước file đó). Ch
 
 ## 1. Trạng thái đã kiểm (bằng `git`/`gh`)
 
-| Hạng mục          | Trạng thái                                                                                                                                                                                                                                    |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BE-WDP            | `feat/qd113` đã merge `dev` (PR #59) → `main` (PR #60). CI `main` run `44342661915` xanh toàn bộ, **Build & Push image + Deploy to VPS over SSH = success** (~23:05 18/11). `main` có seed v4 (PR #57) + seed QĐ-113 (`8de4918c`, `dca70ba3`) |
-| Deploy VPS        | Đã deploy code. **Chưa biết** Owner đã chạy `seed.sh` chưa, và kết quả kiểm bước 1 (health 200 / organizations 0) — phải hỏi Owner                                                                                                            |
-| BE đồ án          | `feat/qd113` @`3cbb2673` local, chưa push, không chạy CI (theo Owner). Nhánh `feat/seed-v4-expand` (seed v4 + audit 18/11) — kiểm Owner đã merge `dev` chưa                                                                                   |
-| Docs `main`       | Có các commit QĐ-113 + `9094f8a` (tài liệu FE seed v4) **chưa push**; working tree có `M Diagrams/main-workflows-activity-diagram/MF-2-offboarding-access-reclaim.drawio` không rõ của ai — hỏi Owner, không đụng                             |
-| Worktree prunable | `Code/BE-WDP-wt/p2`, `p34`, `p6`, `p7`, `p8`, `Code/wdp-seed` (nhánh `feat/wdp-seed-v4` đã merge PR #57) — xóa khi Owner đồng ý                                                                                                               |
-| Docker local      | `slm-seed` (55433, DB `slm_seed` đã seed seed-v4), `slm-seed-minio` (59000), `redis-server` — dùng cho audit seed, xóa được                                                                                                                   |
+| Hạng mục | Trạng thái |
+| --- | --- |
+| BE-WDP | `feat/qd113` đã merge `dev` (PR #59) → `main` (PR #60). CI `main` run `44342661915` xanh toàn bộ, **Build & Push image + Deploy to VPS over SSH = success** (~23:05 18/11). `main` có seed v4 (PR #57) + seed QĐ-113 (`8de4918c`, `dca70ba3`) |
+| Deploy VPS | Đã deploy code. **Chưa biết** Owner đã chạy `seed.sh` chưa, và kết quả kiểm bước 1 (health 200 / organizations 0) — phải hỏi Owner |
+| BE đồ án | `feat/qd113` @`3cbb2673` local, chưa push, không chạy CI (theo Owner). Nhánh `feat/seed-v4-expand` (seed v4 + audit 18/11) — kiểm Owner đã merge `dev` chưa |
+| Docs `main` | Có các commit QĐ-113 + `9094f8a` (tài liệu FE seed v4) **chưa push**; working tree có `M Diagrams/main-workflows-activity-diagram/MF-2-offboarding-access-reclaim.drawio` không rõ của ai — hỏi Owner, không đụng |
+| Worktree prunable | `Code/BE-WDP-wt/p2`, `p34`, `p6`, `p7`, `p8`, `Code/wdp-seed` (nhánh `feat/wdp-seed-v4` đã merge PR #57) — xóa khi Owner đồng ý |
+| Docker local | `slm-seed` (55433, DB `slm_seed` đã seed seed-v4), `slm-seed-minio` (59000), `redis-server` — dùng cho audit seed, xóa được |
 
 ## 2. Việc còn lại (theo thứ tự)
 

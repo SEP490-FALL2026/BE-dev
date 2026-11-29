@@ -15,10 +15,9 @@ Hiện: `checkWithdrawal` (src/modules/requests/access-request/withdrawal.policy
 (group-request/group-withdrawal.policy.ts) chỉ chặn dòng đã kết thúc.
 
 Luật mới cho **người yêu cầu** (trưởng phòng giữ nguyên `HEAD_MAY_WITHDRAW_AT`: BLOCKED, RESERVE_CONFIRMATION, có lý do):
-
 1. Rút được khi Request **chưa có quyết định nào**:
    - bước nhu cầu đang chờ (`PENDING` giao trưởng phòng) hoặc đang đứng chờ vì phòng chưa có trưởng phòng (`WAITING_CONTROLLED`/`WAITING`);
-   - Request đang `AWAITING_REQUESTER_REVISION` (bị _Trả về bổ sung_ ở bất kỳ bước nào).
+   - Request đang `AWAITING_REQUESTER_REVISION` (bị *Trả về bổ sung* ở bất kỳ bước nào).
 2. Request **không có bước nhu cầu** (`needStep = NOT_REQUIRED`: trưởng phòng tự xin — ONE_STEP; `K5` ở phòng chưa có trưởng phòng):
    rút được khi **người quyết đầu tiên chưa quyết** — Request một bước: chưa có quyết định của Người duyệt chi (đang ở kiểm tra ngân sách /
    chờ Người duyệt chi); `K5` cấp thẳng: tác vụ cấp chưa bắt đầu (AWAITING_EXECUTION, chưa EXECUTING).
@@ -41,7 +40,6 @@ placement duy nhất.
 
 Thêm `PATCH /employees/:id/first-placement` — SUPER_ADMIN; body strict `{ departmentId?: uuid, effectiveFrom?: business date, reason: string 1..500 }`,
 phải có ít nhất một trong hai trường đổi.
-
 1. Từ chối khi: người gọi sửa hồ sơ của chính mình (`QĐ-87c`); nhân viên không ACTIVE; nhân viên không có đúng **một** placement; placement
    đó có `validFrom ≤ hôm nay` (theo ngày nghiệp vụ của tổ chức); placement đã bị tham chiếu — có Request (người yêu cầu hoặc thụ hưởng),
    điều chuyển, giai đoạn trưởng phòng/kế nhiệm, hồ sơ nghỉ việc. Mỗi ca một mã lỗi 409/422 rõ nghĩa
@@ -51,7 +49,7 @@ phải có ít nhất một trong hai trường đổi.
 3. Đổi phòng: migration mới cho phép trigger keep_history/keep_one **thay** placement đầu tiên chưa hiệu lực, chưa có thông báo (đổi
    department_id tại chỗ, hoặc xóa + chèn trong cùng giao dịch — chọn cách gọn nhất, ghi lý do trong migration). Không nới luật cho
    placement khác.
-4. Audit `EMPLOYEE.FIRST_PLACEMENT_CORRECTED` (trước/sau, lý do). Thông báo: đổi phòng ⟹ gửi tin _có người mới_ như xếp phòng lần đầu cho
+4. Audit `EMPLOYEE.FIRST_PLACEMENT_CORRECTED` (trước/sau, lý do). Thông báo: đổi phòng ⟹ gửi tin *có người mới* như xếp phòng lần đầu cho
    trưởng phòng và IT Admin phụ trách phòng mới (dùng lại đường thông báo của `place`); đổi ngày không gửi.
 5. DB role grants (H7) cho thao tác mới nếu cần; `docs/generated/routes.md` qua `arch:docs:check`.
 
@@ -91,7 +89,7 @@ Hiện: gói không có giá; giá chỉ ở thuê bao. Điểm chung: `Subscrip
 5. Case B: khi IT tạo/gắn gói từ Request case B (catalog-link.service.ts hoặc luồng tạo mục sau duyệt chi), báo giá đã duyệt của đánh giá
    (assessment quote) chép vào giá tham chiếu của gói nếu gói chưa có: báo giá MONTHLY ⟹ giữ; QUARTERLY ⟹ ÷3; ANNUAL ⟹ ÷12, **làm tròn
    lên tới đồng**; chỉ khi gói là `K1`/`K2`; `K4` thì không chép (IT nhập tay).
-6. Không đổi: chi phí theo seat, điểm điều chỉnh, đối chiếu hóa đơn, _tránh được_ — vẫn theo thuê bao/hóa đơn.
+6. Không đổi: chi phí theo seat, điểm điều chỉnh, đối chiếu hóa đơn, *tránh được* — vẫn theo thuê bao/hóa đơn.
 7. `MissingPriceReason` giữ `NO_PRICED_SUBSCRIPTION` cho trường hợp thiếu cả hai (mô tả đổi thành "không có thuê bao có giá và gói chưa có
    giá tham chiếu").
 
@@ -101,10 +99,10 @@ Seed chạy qua **API thật** (`src/cli/seed/steps/*`, `demo-api-client.ts`), n
 `src/cli/seed/fixture/shared-demo-v4/*` và `README.md` của fixture:
 
 1. **Rút Request (P1):** kịch bản rút phải hợp luật mới. R05 (`requests.ts`, "tự rút khi còn chờ") phải rút lúc còn chờ trưởng phòng.
-   Kịch bản _"withdrawn while the task waits to be closed"_ trong `requests-extra.ts` (rút khi tác vụ cấp lỗi/chờ chấp nhận — `QĐ-77g` đã
+   Kịch bản *"withdrawn while the task waits to be closed"* trong `requests-extra.ts` (rút khi tác vụ cấp lỗi/chờ chấp nhận — `QĐ-77g` đã
    bị thay) **không còn hợp lệ**: đổi thành một kịch bản hợp lệ cùng mục đích demo (vd. Request bị **từ chối**/**thất bại** hoặc
-   Request có tác vụ cấp lỗi được IT đóng _thất bại_ theo `SBF-17`), giữ bất biến dataset (SPEC 4.2 của seed). Thêm 1 Request bị
-   _Trả về bổ sung_ rồi người yêu cầu rút (nếu chưa có) để demo luật mới.
+   Request có tác vụ cấp lỗi được IT đóng *thất bại* theo `SBF-17`), giữ bất biến dataset (SPEC 4.2 của seed). Thêm 1 Request bị
+   *Trả về bổ sung* rồi người yêu cầu rút (nếu chưa có) để demo luật mới.
 2. **Giá tham chiếu (P2):** mọi gói trả phí có `referencePrice` VND chưa thuế — `K2`: bằng giá tháng quy đổi của thuê bao đang có;
    `K1`: giá gói tháng; `K4`: giá một khóa. Thêm **một gói `K1` chưa có thuê bao**, chỉ có giá tham chiếu, và một Request của gói đó ở
    trạng thái chờ duyệt chi (demo Request tính tiền từ gói).

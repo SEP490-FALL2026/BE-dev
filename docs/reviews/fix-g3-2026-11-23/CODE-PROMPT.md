@@ -12,7 +12,7 @@ Dùng Skill tool đọc đầy đủ rồi ghi ở đầu báo cáo (tên skill 
 
 ## 1. Bối cảnh
 
-Repo: **worktree riêng** `D:\FPT\FALL2026\Code\BE-fix-g3` (KHÔNG dùng thư mục BE chính — đang có người làm đợt 2 ở đó), nhánh `fix/usage-listed-empty-date-g3` đã tạo sẵn từ `origin/dev`; lần đầu chạy `pnpm install --frozen-lockfile` rồi `pnpm prisma:generate` trong worktree. SPEC ở `docs/reviews/fix-g3-2026-11-23/SPEC.md` (có mục _Owner đã chốt_ cuối file). Đọc kỹ `SPEC.md` đi kèm (nằm cạnh file này; trong repo là `docs/reviews/<wave>/fix-g3/SPEC.md` nếu đã được đưa vào) — đó là nguồn sự thật. Tóm tắt: với nguồn `AGGREGATE` có capability `lastActivity`, dòng có tên mà ô ngày trống không còn được giữ thành một lần xuất hiện `AUTH_ONLY` vào ngày cuối cửa sổ ⟹ người đó ra `NEVER_ACTIVE` (G3) thay vì `INACTIVE` (G4). Nguồn chỉ danh sách thành viên và nguồn `EVENT` giữ nguyên hành vi cũ.
+Repo: **worktree riêng** `D:\FPT\FALL2026\Code\BE-fix-g3` (KHÔNG dùng thư mục BE chính — đang có người làm đợt 2 ở đó), nhánh `fix/usage-listed-empty-date-g3` đã tạo sẵn từ `origin/dev`; lần đầu chạy `pnpm install --frozen-lockfile` rồi `pnpm prisma:generate` trong worktree. SPEC ở `docs/reviews/fix-g3-2026-11-23/SPEC.md` (có mục *Owner đã chốt* cuối file). Đọc kỹ `SPEC.md` đi kèm (nằm cạnh file này; trong repo là `docs/reviews/<wave>/fix-g3/SPEC.md` nếu đã được đưa vào) — đó là nguồn sự thật. Tóm tắt: với nguồn `AGGREGATE` có capability `lastActivity`, dòng có tên mà ô ngày trống không còn được giữ thành một lần xuất hiện `AUTH_ONLY` vào ngày cuối cửa sổ ⟹ người đó ra `NEVER_ACTIVE` (G3) thay vì `INACTIVE` (G4). Nguồn chỉ danh sách thành viên và nguồn `EVENT` giữ nguyên hành vi cũ.
 
 ## 2. Nhánh
 

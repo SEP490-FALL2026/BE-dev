@@ -4,7 +4,6 @@
 > `41c34c05` (đọc bằng `git show 41c34c05:<path>` / `git diff`). Không sửa file, không checkout, không chạy pnpm/jest/docker.
 
 **Skill đã đọc/dùng:**
-
 - `agent-skills:code-review-and-quality` — process + review: khung 5 trục, phân mức Critical/Required/Optional/Nit, đề xuất sửa cụ thể.
 - `superpowers:verification-before-completion` — verification: mỗi kết luận Critical/Required dưới đây có dòng code đã đọc trong lượt này; không
   khẳng định test xanh/đỏ (không chạy test theo brief).
@@ -23,32 +22,30 @@ integration, record integration, outcome integration (race), shared-pool-next-pe
 Phần còn lại đúng spec và chắc: một transaction dưới khóa dòng thuê bao, R2-1/R2-2/R2-3/R2-4/R2-5/R2-6/R2-7 đã áp và có test bắt mutation,
 migration an toàn với dữ liệu cũ, phân quyền route đúng §4.6, kiến trúc qua `public/`/hook đúng chiều.
 
-| Mã     | Mức      | Tóm tắt                                                                                                                        | File:dòng (`41c34c05`)                                                                  |
-| ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| A1C-01 | Required | `approvedAwaitingGrant` luôn = 0 với kho `K2`: Request đã duyệt chờ cấp (`AWAITING_EXECUTION`) không được đếm                  | `subscription-renewal-seat.repo.ts:120-131`                                             |
-| A1C-02 | Required | Ghi `CANCEL` xong thuê bao vẫn sống: gói tháng bị nhắc/ghi lại mỗi tháng, vẫn cấp seat được từ thuê bao đã hủy                 | `record/renewal-record.policy.ts:24-31,133-139`; `subscription-renewal.repo.ts:172-185` |
-| A1C-03 | Required | Gói năm ghi `UNCONFIRMED`/`VENDOR_REFUSED`/`DIFFERENT` không `nextPeriod` ⟹ không bao giờ ghi được kỳ mới, sweep im lặng       | `subscription-renewal.dto.ts:63-98`; `record/renewal-record.policy.ts:133-139`          |
-| A1C-04 | Required | `nextPeriod.startDate` không bị ràng với ngày gia hạn ⟹ gói năm giảm giữa kỳ được; số đếm và số mang sang lệch ngày            | `record/renewal-record.service.ts:83-98`; `outcome/renewal-outcome.service.ts:231-235`  |
-| A1C-05 | Optional | `RENEW`/`INCREASE` + `DIFFERENT`/`VENDOR_REFUSED` với kỳ mới nhiều seat hơn số cần không bị báo (lối vòng `QĐ-103q`/`QĐ-104d`) | `record/renewal-record.policy.ts:154-165`                                               |
-| A1C-06 | Optional | T4c mang (và mua thêm) seat kết thúc đúng ngày gia hạn — lệch luật R2-2 của đường ghi                                          | `assignment/assignment.service.ts:410-414,440-446`                                      |
-| A1C-07 | Optional | `seats_needed` không nằm trong trigger "proposal is final" (R2-11 còn mở)                                                      | migration `20261117110100` (không có `CREATE OR REPLACE FUNCTION`)                      |
-| A1C-08 | Optional | `openRequests` đọc không khóa ⟹ cửa sổ race `CANCEL` với Request mới gửi                                                       | `seats-needed/renewal-seats-needed.service.ts:58`                                       |
-| A1C-09 | Optional | Test sự cố `QĐ-106i`(4) assert yếu (`>= 2`), không ghim người nhận                                                             | `test/integration/licensing/subscription-renewal-record.integration-spec.ts:186`        |
-| A1C-10 | Optional | `lateRenewal` của ca legacy tính theo luật mới + ngày hiện tại của dòng thuê bao                                               | `subscription-renewal-view.service.ts:134-136`                                          |
-| A1C-11 | Nit      | `ALREADY_PROPOSED` kiểm sau số đếm: kỳ đã ghi có thể trả `QUANTITY_NOT_SEATS_NEEDED` trước                                     | `record/renewal-record.service.ts:131-135`                                              |
-| A1C-12 | Nit      | Comment cũ "the one who confirms must be able to read"                                                                         | `subscription-renewal-parties.service.ts:93`                                            |
+| Mã | Mức | Tóm tắt | File:dòng (`41c34c05`) |
+| --- | --- | --- | --- |
+| A1C-01 | Required | `approvedAwaitingGrant` luôn = 0 với kho `K2`: Request đã duyệt chờ cấp (`AWAITING_EXECUTION`) không được đếm | `subscription-renewal-seat.repo.ts:120-131` |
+| A1C-02 | Required | Ghi `CANCEL` xong thuê bao vẫn sống: gói tháng bị nhắc/ghi lại mỗi tháng, vẫn cấp seat được từ thuê bao đã hủy | `record/renewal-record.policy.ts:24-31,133-139`; `subscription-renewal.repo.ts:172-185` |
+| A1C-03 | Required | Gói năm ghi `UNCONFIRMED`/`VENDOR_REFUSED`/`DIFFERENT` không `nextPeriod` ⟹ không bao giờ ghi được kỳ mới, sweep im lặng | `subscription-renewal.dto.ts:63-98`; `record/renewal-record.policy.ts:133-139` |
+| A1C-04 | Required | `nextPeriod.startDate` không bị ràng với ngày gia hạn ⟹ gói năm giảm giữa kỳ được; số đếm và số mang sang lệch ngày | `record/renewal-record.service.ts:83-98`; `outcome/renewal-outcome.service.ts:231-235` |
+| A1C-05 | Optional | `RENEW`/`INCREASE` + `DIFFERENT`/`VENDOR_REFUSED` với kỳ mới nhiều seat hơn số cần không bị báo (lối vòng `QĐ-103q`/`QĐ-104d`) | `record/renewal-record.policy.ts:154-165` |
+| A1C-06 | Optional | T4c mang (và mua thêm) seat kết thúc đúng ngày gia hạn — lệch luật R2-2 của đường ghi | `assignment/assignment.service.ts:410-414,440-446` |
+| A1C-07 | Optional | `seats_needed` không nằm trong trigger "proposal is final" (R2-11 còn mở) | migration `20261117110100` (không có `CREATE OR REPLACE FUNCTION`) |
+| A1C-08 | Optional | `openRequests` đọc không khóa ⟹ cửa sổ race `CANCEL` với Request mới gửi | `seats-needed/renewal-seats-needed.service.ts:58` |
+| A1C-09 | Optional | Test sự cố `QĐ-106i`(4) assert yếu (`>= 2`), không ghim người nhận | `test/integration/licensing/subscription-renewal-record.integration-spec.ts:186` |
+| A1C-10 | Optional | `lateRenewal` của ca legacy tính theo luật mới + ngày hiện tại của dòng thuê bao | `subscription-renewal-view.service.ts:134-136` |
+| A1C-11 | Nit | `ALREADY_PROPOSED` kiểm sau số đếm: kỳ đã ghi có thể trả `QUANTITY_NOT_SEATS_NEEDED` trước | `record/renewal-record.service.ts:131-135` |
+| A1C-12 | Nit | Comment cũ "the one who confirms must be able to read" | `subscription-renewal-parties.service.ts:93` |
 
 ## 1. Findings Required
 
 ### A1C-01 — Required — `approvedAwaitingGrant` không bao giờ đếm được Request đã duyệt của kho `K2`
 
 **Chỗ code.** `subscription-renewal-seat.repo.ts:120-131`:
-
 ```sql
 WHERE a.plan_id = $planId AND a.subscription_id IS NULL AND a.failed_at IS NULL AND a.cancelled_at IS NULL
   AND EXISTS (SELECT 1 FROM provisioning_tasks t WHERE t.assignment_id = a.id AND t.kind = 'GRANT' AND t.status IN OPEN_GRANT_TASK_STATUSES)
 ```
-
 **Vì sao luôn 0.** Với `K2`, assignment và tác vụ `GRANT` được tạo **cùng lúc** khi IT bấm cấp (`provisioning-grant-writer.service.ts:61-95`),
 và assignment lấy `subscriptionId: input.target.subscriptionId` (`assignment/assignment.service.ts:226`) — `subscriptionOf` luôn chọn một thuê bao
 cho K2 (`provisioning-grant-writer.service.ts:257-271`, chỉ `K5` trả `undefined`). Vậy không có assignment K2 nào "`subscription_id IS NULL` + tác
@@ -64,7 +61,6 @@ cho gói K2 — trạng thái luồng thật không sinh ra, nên test xanh mà 
 ghi là sai, và nếu IT cấp sau khi kỳ mới đã chạy thì gặp `SEAT_CAPACITY` (phải `purchase`). `CANCEL` vẫn bị chặn đúng nhờ `openRequests`.
 
 **Cách sửa.** Đếm theo Request, không theo assignment:
-
 - Thêm vào `RenewalHold` (`licensing/public/licensing.extension-points.ts`) `approvedAwaitingGrantOfPlan(planId, tx)`; cài ở
   `renewal-hold.listener.ts` gọi repo `requests/access-request` đếm **số người hưởng** (dòng của Request nhóm) của Request `plan_id = planId`,
   `state = 'AWAITING_EXECUTION'`, **không** phải Request tiếp tục sử dụng (Request tiếp tục đã duyệt nằm ở `pendingRenewalsOf` qua
@@ -83,7 +79,6 @@ Mutation cần bắt: bỏ hạng tử này khỏi `seatsNeededOf` ⟹ ca trên 
 catalog không đổi (`4b-4` để sau). Spec §9 nói "hiện dùng `endingAmong` + audit `closure`", nhưng `endingAmong`
 (`subscription-renewal.repo.ts:172-185`) chỉ được dùng ở `budgets/cycle/baseline.service.ts:254` (`git grep getSubscriptionIdsToEnd`). Không chỗ
 nào của licensing đọc nó:
-
 - `notRenewableReason` (`record/renewal-record.policy.ts:24-31`) không có lý do "đã hủy";
 - `existingCaseOf` (`record/renewal-record.policy.ts:133-139`) chỉ khớp cùng `deadline` hoặc ca `DECIDED`;
 - sweep dùng đúng `existingCaseOf` theo `adjustment.deadline` (`subscription-renewal-sweep.service.ts:88-89`);
@@ -96,7 +91,6 @@ tháng. (b) Sau `CANCEL`, Request mới của gói được duyệt: `chooseSubs
 thuê bao đã hủy với nhà cung cấp. Trái `QĐ-99i`/`QĐ-104d`(2) và `SBF-20` bước 5.
 
 **Cách sửa (tối thiểu trong licensing, không đợi 4b-4).**
-
 1. `notRenewableReason` thêm lý do `CANCELLED` khi thuê bao có ca `CANCEL` + `AS_DECIDED` (đọc `endingAmong` trong `lockPeriod`/`adjustmentOf`, hoặc
    cho `existingCaseOf` trả ca đó bất kể `deadline`) ⟹ `POST`/`GET adjustment` 409 `NOT_RENEWABLE` `reason = CANCELLED`, sweep bỏ qua (dòng
    `hasCase`).
@@ -122,13 +116,12 @@ thấy `hasCase = true` ⟹ không `EXPIRY_MARKED`/sự cố, không cảnh báo
 `UNCONFIRMED` ngay tại điểm (7–30 ngày trước hạn) nên khả năng xảy ra cao hơn nhiều. Gói tháng không bị (kỳ sau đổi `deadline`, spec §8.9).
 
 **Cách sửa (Owner chọn).**
-
 - **A (khuyến nghị, ít code):** ở route mới, `choice ≠ CANCEL` ⟹ bắt buộc `nextPeriod` trừ `outcome = VENDOR_REFUSED` của gói tháng; `UNCONFIRMED`
   không nhận ở route một lần ghi (IT ghi khi NCC đã xác nhận — đúng nghĩa node `a_exec` "Record Outcome"). 422 `VALIDATION_ERROR` hoặc mã mới
   `NEXT_PERIOD_REQUIRED`.
 - **B:** cho ca `OUTCOME_RECORDED` có `vendorFollowUpOpen = true` và `next_subscription_id IS NULL` nhận một lần "ghi kỳ mới" (route
   `POST /{id}/next-period`, sửa trigger cho phép đặt `next_subscription_id` từ NULL một lần).
-  **Test.** http-spec 422 cho body `REDUCE` + `UNCONFIRMED` không `nextPeriod` (A); integration ca năm `UNCONFIRMED` rồi ghi lại (B).
+**Test.** http-spec 422 cho body `REDUCE` + `UNCONFIRMED` không `nextPeriod` (A); integration ca năm `UNCONFIRMED` rồi ghi lại (B).
 
 ### A1C-04 — Required — Ngày bắt đầu kỳ mới không bị ràng với ngày gia hạn (gói năm giảm giữa kỳ được)
 
@@ -179,7 +172,6 @@ integration: `REDUCE` gói năm `startDate = ngày mai` ⟹ 409, không dòng `s
 ## 4. Kiểm theo 5 trục (phần đúng, có bằng chứng)
 
 **Nghiệp vụ.**
-
 - Công thức `heldPastRenewal`: `LEAST(valid_until - 1, expected_end_date) > renewalOn`, loại ghế có thu hồi đang chạy
   (`subscription-renewal-seat.repo.ts:96-110`) — ghế kết thúc **đúng** ngày gia hạn không tính (R2-2 phía đếm); `carriedPast` cùng luật
   (`outcome/renewal-outcome.policy.ts:74-93`, `renewal-outcome.service.ts:235`). Không seat đệm (`targetOf` chỉ nâng lên `vendorMinimumSeats`,
@@ -193,7 +185,6 @@ integration: `REDUCE` gói năm `startDate = ngày mai` ⟹ 409, không dòng `s
   ghi thay (`QĐ-58b`).
 
 **Đúng đắn.**
-
 - Một transaction: `lockPeriod` (FOR UPDATE dòng thuê bao) → đếm → insert → decision → lõi kết quả → audit → thông báo
   (`renewal-record.service.ts:75-106`). Hai IT ghi cùng lúc tuần tự hóa qua khóa; người sau nhận `NOT_RENEWABLE/ALREADY_CONTINUED` hoặc
   `ALREADY_PROPOSED`, index là chốt cuối (`:166`); integration race ghim `[201, 409]` + 1 dòng kỳ mới + 1 ca.
@@ -208,7 +199,6 @@ nằm ở repo `requests/access-request` (listener không SQL); SQL của seat r
 `seats-needed/` đúng `ARCHITECTURE.md`.
 
 **Migration và quyền.**
-
 - `110000` chỉ `ADD VALUE` (DB-05); `110100` CHECK so `::text`, dữ liệu cũ (RENEW null, REDUCE có số, CANCEL null) thỏa CHECK mới; index cũ ≤ 1 ca
   sống/thuê bao nên index mới chắc chắn tạo được; `PROPOSED → STALE` được trigger cho phép và thỏa `decision_whole`; `110200` theo tiền lệ
   `20261108500000`, `GREATEST(now, valid_from)` thỏa `parameter_values_period_check (>=)`, chạy lại vô hại. Thứ tự `110000 < 110100 < 110200`,
@@ -218,7 +208,6 @@ nằm ở repo `requests/access-request` (listener không SQL); SQL của seat r
   `substitute`).
 
 **Test.**
-
 - Không thấy nới assertion ở vùng này ngoài A1C-09; race đổi kỳ vọng từ `NOT_AWAITING_OUTCOME` sang `ALREADY_PROPOSED|NOT_RENEWABLE` là đúng luồng mới.
 - Test bị xóa (`subscription-renewal-decision`, `-owner-confirmation`, spec policy `proposal`/`decision`) chỉ phủ luồng CONFIRM đã gỡ — hợp lý (D-20).
 - Mutation bị bắt: bỏ `openRequests`/`activeSeatsToday` khỏi `cancelProblem` (unit `:56,:62`); đổi `>` thành `>=` ở `heldPastRenewal` hoặc bỏ
