@@ -32,7 +32,6 @@ flowchart BT
     personnel["personnel"]
     onboarding["onboarding"]
     installation["installation"]
-    ai_assist["ai-assist"]
     usage["usage"]
   end
   subgraph T7["T7"]
@@ -40,9 +39,10 @@ flowchart BT
   end
   subgraph T8["T8"]
     dashboards["dashboards"]
+    ai_assist["ai-assist"]
   end
   ai_assist -->|8| audit
-  ai_assist -->|2| operating_parameters
+  ai_assist -->|3| operating_parameters
   ai_assist -->|4| organization
   ai_assist -->|4| requests
   budgets -->|28| audit

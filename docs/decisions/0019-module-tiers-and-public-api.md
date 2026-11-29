@@ -20,6 +20,9 @@ review nay đã được chấp nhận. Thay một phần
 
 ## Bối cảnh
 
+Bổ sung đợt W5A (Tự chốt T10 trong [SPEC W5A](../reviews/redesign-w5-ai-2026-11-29/SPEC.md)): `ai-assist` ở T8 cùng
+`dashboards`, để đọc căn cứ ghế chưa dùng qua facade `optimization` ở T7. Không thêm cạnh ngược hay extension point.
+
 Audit 28/10/2026 (BE `c49a7dd`): 1 028 file production trong 9 ngày, 54 loại hậu tố file, thư mục 91 file một cấp, một
 cặp module import hai chiều (`organization` ↔ `identity-access`), ~20 lớp `Registered*`/`Refusing*` gắn bằng
 `register*()` lúc chạy, và bộ gate tự viết 7 371 dòng cùng các ledger ngoại lệ. Gate "độ sâu ≤ 2" và "> 400 dòng" ép
