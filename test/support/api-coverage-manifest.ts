@@ -1,11 +1,14 @@
 import { API_COVERAGE_PROVISIONING_EVIDENCE } from './api-coverage-manifest-provisioning-evidence';
 import { API_COVERAGE_ORGANIZATION } from './api-coverage-manifest-organization';
+import { API_COVERAGE_W4_C_NEED } from './api-coverage-manifest-w4-c-need';
 import { API_COVERAGE_PURCHASE } from './api-coverage-manifest-purchase';
 import { API_COVERAGE_REVIEW } from './api-coverage-manifest-review';
+import { API_COVERAGE_W4_C_VIEW } from './api-coverage-manifest-w4-c-view';
 import { POLICY_AND_PROFILE_OPERATIONS } from './api-coverage-manifest-policies';
 
 /** Inventory of exported HTTP operations. Add entries and HTTP tests together. */
 export const API_COVERAGE_MANIFEST: readonly string[] = [
+  ...API_COVERAGE_W4_C_NEED,
   ...API_COVERAGE_PROVISIONING_EVIDENCE,
   'GET /api/v1/cost-centers',
   'GET /api/v1/currencies',
@@ -135,10 +138,7 @@ export const API_COVERAGE_MANIFEST: readonly string[] = [
   'GET /api/v1/budgets/mine/versions',
   'GET /api/v1/budgets',
   'GET /api/v1/budgets/summary',
-  'GET /api/v1/access-requests/{id}',
-  'POST /api/v1/access-requests/{id}/need-decision',
-  'POST /api/v1/access-requests/{id}/withdraw',
-  'POST /api/v1/access-requests/renewals',
+  ...API_COVERAGE_W4_C_VIEW,
   'POST /api/v1/return-requests',
   'GET /api/v1/return-requests',
   'GET /api/v1/return-requests/{id}',

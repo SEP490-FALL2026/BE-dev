@@ -1,11 +1,14 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { AccessRequestReplyNoteRequiredError } from '../../../src/modules/requests/access-request/access-request.errors';
 import { ReserveConfirmationService } from '../../../src/modules/requests/reserve-confirmation/reserve-confirmation.service';
 import { SpendBatchService } from '../../../src/modules/requests/spend-submission/spend-batch.service';
 import { SpendBatchViewService } from '../../../src/modules/requests/spend-submission/spend-batch-view.service';
-import { SpendConfirmationNotInBatchError } from '../../../src/modules/requests/spend/spend.errors';
-import { SpendReserveRefusedError } from '../../../src/modules/requests/spend/spend.errors';
+import {
+  SpendConfirmationNotInBatchError,
+  SpendReserveRefusedError,
+} from '../../../src/modules/requests/spend/spend.errors';
 import {
   PolicyChecklistHasNoError,
   PolicyChecklistIncompleteError,
@@ -109,21 +112,34 @@ describe('the confirmation of the reserve (http contract, no database)', () => {
   });
 
   it.each([
-    ['SPEND.RESERVE_NOT_PENDING', new SpendReserveRefusedError('RESERVE_NOT_PENDING'), 409],
-    ['SPEND.RESERVE_CONFIRMER_IS_BENEFICIARY', new SpendReserveRefusedError('RESERVE_CONFIRMER_IS_BENEFICIARY'), 403],
-    ['POLICY.VERSION_CHANGED', new PolicyVersionChangedError('1.6', ID, 3), 409],
-    ['POLICY.CHECKLIST_INCOMPLETE', new PolicyChecklistIncompleteError('1.6', ['1.6-03'], []), 422],
+    ['SPEND.RESERVE_NOT_PENDING', new SpendReserveRefusedError('RESERVE_NOT_PENDING'), 409, undefined],
+    [
+      'SPEND.RESERVE_CONFIRMER_IS_BENEFICIARY',
+      new SpendReserveRefusedError('RESERVE_CONFIRMER_IS_BENEFICIARY'),
+      403,
+      undefined,
+    ],
+    [
+      'ACCESS_REQUEST.REPLY_NOTE_REQUIRED',
+      new AccessRequestReplyNoteRequiredError(OTHER),
+      422,
+      { returnedStepId: OTHER },
+    ],
+    ['POLICY.VERSION_CHANGED', new PolicyVersionChangedError('1.6', ID, 3), 409, undefined],
+    ['POLICY.CHECKLIST_INCOMPLETE', new PolicyChecklistIncompleteError('1.6', ['1.6-03'], []), 422, undefined],
     [
       'POLICY.CHECKLIST_HAS_NO',
       new PolicyChecklistHasNoError('1.6', [{ code: '1.6-03', text: 'Seen the part over the base' }]),
       422,
+      undefined,
     ],
-  ])('answers %s as the refusal it is (%s)', async (code, error, status) => {
+  ])('answers %s as the refusal it is (%s)', async (code, error, status, details) => {
     confirm.mockRejectedValue(error);
 
     const response = await post(PATH, ['MANAGER'], { reason: 'Gấp', checklist: CHECKLIST }).expect(status);
 
     expect(bodyOf(response).error.code).toBe(code);
+    if (details) expect(bodyOf(response).error.details).toEqual(details);
   });
 
   describe('RV-11: reserveConfirmations in the body of spendBatchSubmit', () => {

@@ -1,3 +1,4 @@
+import request from 'supertest';
 import { BudgetCheckRepo } from '../../../src/modules/requests/spend/budget-check.repo';
 import { PendingSpendContributions } from '../../../src/modules/budgets/public/budgets.extension-points';
 import { StatusHarness } from '../../support/status-harness';
@@ -541,6 +542,137 @@ describe('the confirmation of the reserve and the check at the decision (integra
       // Another year, and another Cost Center, wait for nothing.
       expect(await repo.pendingFor(costCenter, h.year + 1, null)).toBe(0n);
       expect(await repo.pendingFor((await unit()).u.department.unitId, h.year, null)).toBe(0n);
+    });
+
+    it('QĐ-117k(2): stops counting pending spend and shows queue stage NOT_SUBMITTED as soon as C1 returns a reserve-confirmed request', async () => {
+      const { u } = await unit();
+      const id = await usingReserve(u, 45 * M);
+      await h.confirmReserve(id, { reason: 'Cần dùng dự phòng' }, u.head.account).expect(200);
+
+      const repo = h.ctx.app.get(BudgetCheckRepo, { strict: false });
+      const contributions = h.ctx.app.get(PendingSpendContributions, { strict: false });
+      const costCenter = u.department.unitId;
+      const minePending = async () =>
+        h.dataOf<{ budget: { pendingSpend: { amount: string } } }>(
+          await request(h.server())
+            .get('/api/v1/budgets/mine')
+            .query({ year: h.year })
+            .set(h.as(u.head.account))
+            .expect(200),
+        ).budget.pendingSpend.amount;
+
+      expect(await repo.pendingFor(costCenter, h.year, null)).toBe(BigInt(45 * M));
+      expect(await contributions.total(costCenter, h.year)).toBe(BigInt(45 * M));
+      expect(await minePending()).toBe(String(45 * M));
+
+      await h.decideSpend(id, { decision: 'RETURN', reason: 'Làm rõ phạm vi dùng' }, approver()).expect(200);
+
+      expect(await h.state(id)).toBe('AWAITING_SPEND_SUBMISSION');
+      expect(await repo.pendingFor(costCenter, h.year, null)).toBe(0n);
+      expect(await contributions.total(costCenter, h.year)).toBe(0n);
+      expect(await minePending()).toBe('0');
+
+      const queueItems = h.dataOf<{ items: QueueItemWire[] }>(await h.spendQueue(u.head.account).expect(200)).items;
+      expect(queueItems.find((item) => item.requestId === id)).toMatchObject({
+        requestId: id,
+        stage: 'NOT_SUBMITTED',
+      });
+
+      const myItems = h.dataOf<{ items: { id: string; state: string; spend: { stage: string } | null }[] }>(
+        await request(h.server()).get('/api/v1/me/access-requests').set(h.as(u.member.account)).expect(200),
+      ).items;
+      expect(myItems.find((item) => item.id === id)).toMatchObject({
+        id,
+        state: 'AWAITING_SPEND_SUBMISSION',
+        spend: { stage: 'NOT_SUBMITTED' },
+      });
+    });
+
+    it('§7.10: rejects individual reserve-confirmation with 422 ACCESS_REQUEST.REPLY_NOTE_REQUIRED when C1 return awaits a reply', async () => {
+      const { u } = await unit();
+      const id = await usingReserve(u, 45 * M);
+      await h.confirmReserve(id, { reason: 'Cần dùng dự phòng' }, u.head.account).expect(200);
+      await h.decideSpend(id, { decision: 'RETURN', reason: 'Bổ sung căn cứ chi' }, approver()).expect(200);
+
+      const { rows: stepRows } = await h.ctx.sql.query<{ id: string }>(
+        `SELECT id FROM access_request_steps WHERE request_id = $1 AND kind = 'SPEND_APPROVAL' ORDER BY sequence DESC LIMIT 1`,
+        [id],
+      );
+      const returnedStepId = stepRows[0].id;
+
+      const rejected = await h.confirmReserve(id, { reason: 'Xác nhận lại trực tiếp' }, u.head.account).expect(422);
+      expect(h.codeOf(rejected)).toBe('ACCESS_REQUEST.REPLY_NOTE_REQUIRED');
+      expect((rejected.body as { error: { details?: { returnedStepId?: string } } }).error.details).toEqual({
+        returnedStepId,
+      });
+      expect(await h.state(id)).toBe('AWAITING_SPEND_SUBMISSION');
+      const { rows: openSpendSteps } = await h.ctx.sql.query<{ id: string }>(
+        `SELECT id FROM access_request_steps WHERE request_id = $1 AND kind = 'SPEND_APPROVAL' AND state IN ('PENDING', 'WAITING')`,
+        [id],
+      );
+      expect(openSpendSteps).toEqual([]);
+    });
+
+    it('QĐ-117k(2): recalculates pending spend and shows RESERVE_CONFIRMATION after batch resubmission with replyNote yields USES_RESERVE', async () => {
+      const { u } = await unit();
+      const id = await usingReserve(u, 45 * M);
+      await h.confirmReserve(id, { reason: 'Cần dùng dự phòng' }, u.head.account).expect(200);
+
+      const repo = h.ctx.app.get(BudgetCheckRepo, { strict: false });
+      const contributions = h.ctx.app.get(PendingSpendContributions, { strict: false });
+      const costCenter = u.department.unitId;
+      const minePending = async () =>
+        h.dataOf<{ budget: { pendingSpend: { amount: string } } }>(
+          await request(h.server())
+            .get('/api/v1/budgets/mine')
+            .query({ year: h.year })
+            .set(h.as(u.head.account))
+            .expect(200),
+        ).budget.pendingSpend.amount;
+
+      await h.decideSpend(id, { decision: 'RETURN', reason: 'Làm rõ phạm vi dùng' }, approver()).expect(200);
+      expect(await repo.pendingFor(costCenter, h.year, null)).toBe(0n);
+
+      const resubmitted = results(
+        await request(h.server())
+          .post('/api/v1/spend-batches')
+          .set(h.as(u.head.account))
+          .send({ requestIds: [id], replyNotes: [{ requestId: id, note: 'Đã làm rõ phạm vi dùng' }] })
+          .expect(201),
+      );
+      expect(resubmitted).toEqual([
+        {
+          requestId: id,
+          outcome: 'AWAITING_RESERVE_CONFIRMATION',
+          stopReason: null,
+          reserveConfirmation: 'NOT_GIVEN',
+        },
+      ]);
+
+      expect(await h.state(id)).toBe('AWAITING_SPEND_SUBMISSION');
+      expect(await repo.pendingFor(costCenter, h.year, null)).toBe(BigInt(45 * M));
+      expect(await contributions.total(costCenter, h.year)).toBe(BigInt(45 * M));
+      expect(await minePending()).toBe(String(45 * M));
+
+      const queueItems = h.dataOf<{ items: (QueueItemWire & { replyNoteRequired?: boolean })[] }>(
+        await h.spendQueue(u.head.account).expect(200),
+      ).items;
+      expect(queueItems.find((item) => item.requestId === id)).toMatchObject({
+        requestId: id,
+        stage: 'RESERVE_CONFIRMATION',
+        replyNoteRequired: false,
+      });
+
+      const myItems = h.dataOf<{ items: { id: string; state: string; spend: { stage: string } | null }[] }>(
+        await request(h.server()).get('/api/v1/me/access-requests').set(h.as(u.member.account)).expect(200),
+      ).items;
+      expect(myItems.find((item) => item.id === id)).toMatchObject({
+        id,
+        state: 'AWAITING_SPEND_SUBMISSION',
+        spend: { stage: 'RESERVE_CONFIRMATION' },
+      });
+
+      await h.confirmReserve(id, { reason: 'Xác nhận lại dự phòng' }, u.head.account).expect(200);
     });
   });
 });

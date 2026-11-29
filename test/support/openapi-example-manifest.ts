@@ -14,6 +14,7 @@ import { SUCCESS_MESSAGES_PROVISIONING_EVIDENCE } from './openapi-example-messag
  *   says why in `noExampleBecause`). The list only shrinks: the slice that makes one reachable adds its examples and removes the entry.
  */
 import { SUCCESS_MESSAGES_ORGANIZATION } from './openapi-example-messages-organization';
+import { SUCCESS_MESSAGES_W4_C_NEED } from './openapi-example-messages-w4-c-need';
 import { SUCCESS_MESSAGES_POLICIES } from './openapi-example-messages-policies';
 import { ROUTE_ERROR_CODES_AI_ASSIST } from './openapi-example-route-codes-ai-assist';
 import { ROUTE_ERROR_CODES_BUDGETS } from './openapi-example-route-codes-budgets';
@@ -23,6 +24,7 @@ import { SUCCESS_MESSAGES_DEVICES } from './openapi-example-messages-devices';
 import { SUCCESS_MESSAGES_OPTIMIZATION } from './openapi-example-messages-optimization';
 import { SUCCESS_MESSAGES_PURCHASE_INVOICE } from './openapi-example-messages-purchase-invoice';
 import { SUCCESS_MESSAGES_USAGE } from './openapi-example-messages-usage';
+import { SUCCESS_MESSAGES_W4_C_VIEW } from './openapi-example-messages-w4-c-view';
 import { SUCCESS_MESSAGES_WAVE3_TECH } from './openapi-example-route-codes-wave3-tech';
 import { ROUTE_ERROR_CODES_DEVICES } from './openapi-example-route-codes-devices';
 import { ROUTE_ERROR_CODES_HEALTH } from './openapi-example-route-codes-health';
@@ -39,6 +41,7 @@ import { ROUTE_ERROR_CODES_USAGE } from './openapi-example-route-codes-usage';
 export type RouteErrorStatus = '400' | '401' | '403' | '404' | '409' | '413' | '415' | '422' | '429' | '500' | '503';
 
 export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
+  ...SUCCESS_MESSAGES_W4_C_NEED,
   ...SUCCESS_MESSAGES_PROVISIONING_EVIDENCE,
   ...SUCCESS_MESSAGES_DEVICES,
   ...SUCCESS_MESSAGES_OPTIMIZATION,
@@ -46,6 +49,7 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   ...SUCCESS_MESSAGES_POLICIES,
   ...SUCCESS_MESSAGES_PURCHASE_INVOICE,
   ...SUCCESS_MESSAGES_USAGE,
+  ...SUCCESS_MESSAGES_W4_C_VIEW,
   ...SUCCESS_MESSAGES_WAVE3_TECH,
   accessRequestAssessmentComplete: 'ACCESS_REQUEST.ASSESSMENT_COMPLETED',
   accessRequestAssessmentGet: 'ACCESS_REQUEST.ASSESSMENT_FETCHED',
@@ -57,10 +61,6 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   accessRequestDraftList: 'ACCESS_REQUEST.DRAFTS_LISTED',
   accessRequestDraftSave: 'ACCESS_REQUEST.DRAFT_SAVED',
   accessRequestDraftSubmit: 'ACCESS_REQUEST.SUBMITTED',
-  accessRequestGet: 'ACCESS_REQUEST.FETCHED',
-  accessRequestInternalRegister: 'ACCESS_REQUEST.INTERNAL_SOFTWARE_REGISTERED',
-  accessRequestLineCloseForDeparture: 'ACCESS_REQUEST.LINE_CANCELLED',
-  accessRequestLineList: 'GROUP_REQUEST.LINES_LISTED',
   accessRequestLineNeedDecide: 'GROUP_REQUEST.NEED_DECIDED',
   accessRequestLineWithdraw: 'GROUP_REQUEST.LINE_WITHDRAWN',
   accessRequestNeedDecide: 'ACCESS_REQUEST.NEED_DECIDED',

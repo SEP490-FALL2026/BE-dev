@@ -6,8 +6,7 @@ chuyển bước khi tổ chức đổi (ADR-0015). Story chính: US-05-01 → U
 US-05-18, US-05-20, US-05-21, US-06-01 → US-06-03, US-06-12 → US-06-14; US-03-02 (gửi thay), US-03-04 (nghỉ việc).
 Tầng: T5 (`scripts/arch/tiers.cjs`). Phụ thuộc: budgets, licensing, catalog, organization, identity-access, finance,
 operating-parameters, audit, notifications. Được dùng bởi: personnel, dashboards; gốc `src/app/app.module.ts`,
-`src/worker/worker.module.ts`, `src/worker/request-work.job.ts`. Nest module: `requests.module.ts` (API, mọi
-controller) và `requests-work-facade.module.ts` (phần worker chạy, API dùng chung: chuyển bước, SLA, trạng thái).
+`src/worker/worker.module.ts`, `src/worker/request-work.job.ts`. Nest module: `requests.module.ts` (service/provider nội bộ, không controller), `requests-http.module.ts` (`RequestsHttpModule`, mọi controller cho API) và `requests-work-facade.module.ts` (phần worker chạy, API dùng chung: chuyển bước, SLA, trạng thái).
 
 ## Public API (`public/`)
 
@@ -36,8 +35,8 @@ controller) và `requests-work-facade.module.ts` (phần worker chạy, API dùn
 
 ## Bảng sở hữu
 
-- Request: `access_requests`, `access_request_beneficiaries`, `access_request_steps`, `approval_records`,
-  `access_request_proposals`, `access_request_assessments`, `access_request_service_accounts` (không còn ghi từ `QĐ-110m`; bảng giữ tới đợt dọn),
+- Request: `request_tickets`, `access_requests`, `access_request_beneficiaries`, `access_request_steps`, `approval_records`,
+  `access_request_proposals`, `access_request_assessments`, `access_request_replies`, `access_request_service_accounts` (không còn ghi từ `QĐ-110m`; bảng giữ tới đợt dọn),
   `access_request_renewals`, `return_requests`. Nhóm: `access_request_lines`, `access_request_line_decisions`,
   `access_request_line_amounts`.
 - Chi tiêu: `request_budget_checks`, `request_budget_check_years`, `request_finance_reviews`, `spend_batches`,
@@ -82,7 +81,7 @@ controller) và `requests-work-facade.module.ts` (phần worker chạy, API dùn
 ## Tầng trong module
 
 Đồ thị capability → capability của `requests` **không có vòng** (R6; `pnpm arch:capabilities --module requests`, gate
-`capability-graph`): 46 capability, 141 cạnh. Cạnh đi từ tầng cao xuống tầng thấp hoặc ngang tầng, không vòng. **Cột tầng do lệnh tính** từ
+`capability-graph`): 50 capability, 166 cạnh. Cạnh đi từ tầng cao xuống tầng thấp hoặc ngang tầng, không vòng. **Cột tầng do lệnh tính** từ
 cùng đồ thị gate dùng, không viết tay, và `scripts/verify/capability-graph.test.mjs` đọc bảng này so với lệnh (lệch thì test đỏ): có
 controller thì L3; còn lại, không import capability nào thì L0, chỉ import L0 thì L1, import ít nhất một L1 hoặc L2 thì L2.
 
@@ -90,12 +89,12 @@ controller thì L3; còn lại, không import capability nào thì L0, chỉ imp
 `plan-line` vào L1 "lõi nhánh" và `status` riêng một dòng chú thích; đồ thị cho thấy `spend` import `step-routing` và `plan-line`
 import `spend`, nên theo luật tầng chúng là L2, và `status` (không controller, không cạnh) là L0. Sửa bảng, không sửa lệnh. Owner xác nhận bảng này 31/10/2026.
 
-| Tầng | Capability                                                                                                                                                                                                                                                                                                                                                                                                                                              | Quy tắc                                               |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| L0   | `access-request` (lõi: bản ghi, repo, policy, types, errors, định tuyến, giá, `assessment-read.repo`, `withdrawal.policy`), `outcome`, `invoice-discrepancy` (hồ sơ hóa đơn lệch, RC-1); `status` (cô lập: không import, không ai import, không controller; lệnh in `L0 (cô lập)`)                                                                                                                                                                      | không import capability nào của `requests` (gate)     |
-| L1   | lõi nhánh, không controller: `step-routing`, `request-draft`, `renewal-apply`, `repricing`, `request-limits`, `year-start-commitments`                                                                                                                                                                                                                                                                                                                  | chỉ import L0                                         |
-| L2   | dịch vụ dùng chung, không controller: `spend`, `request-intake`, `request-view`, `assessment`, `assessment-decision`, `catalog-link`, `reserve-confirmation`, `spend-effects`, `group-request`, `grant`, `request-end`, `spend-approval-view`, `my-requests`                                                                                                                                                                                            | import ít nhất một L1 hoặc L2, không vòng             |
-| L3   | use case lá, có controller: `proposal-review`, `budget-check`, `group-line-decisions`, `need-decision`, `need-decision-queue`, `request-history`, `assessment-queue`, `withdraw`, `spend-submission`, `spend-approval`, `request-submission`, `cancellation`, `reassignment`, `return-request`, `timing`, `grant-queue`, `renewal-request`, `group-request-submission`, `line-closure`, `draft`, `sla`, `purchase-invoice`, `invoice-discrepancy-queue` | không ai import lên, trừ bốn ngoại lệ dưới đây (gate) |
+| Tầng | Capability                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Quy tắc                                               |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| L0   | `access-request` (lõi: bản ghi, repo, policy, types, errors, định tuyến, giá, `assessment-read.repo`, `withdrawal.policy`), `outcome`, `invoice-discrepancy` (hồ sơ hóa đơn lệch, RC-1), `request-reply`; `status` (cô lập: không import, không ai import, không controller; lệnh in `L0 (cô lập)`)                                                                                                                                                                                                         | không import capability nào của `requests` (gate)     |
+| L1   | lõi nhánh, không controller: `step-routing`, `request-draft`, `renewal-apply`, `repricing`, `request-limits`, `year-start-commitments`, `request-ticket`                                                                                                                                                                                                                                                                                                                                                    | chỉ import L0                                         |
+| L2   | dịch vụ dùng chung, không controller: `spend`, `request-intake`, `request-view`, `assessment`, `assessment-decision`, `catalog-link`, `reserve-confirmation`, `spend-effects`, `group-request`, `grant`, `request-end`, `spend-approval-view`, `my-requests`                                                                                                                                                                                                                                                | import ít nhất một L1 hoặc L2, không vòng             |
+| L3   | use case lá, có controller: `proposal-review`, `budget-check`, `group-line-decisions`, `need-decision`, `need-decision-queue`, `request-history`, `assessment-queue`, `withdraw`, `spend-submission`, `spend-approval`, `request-submission`, `request-ticket-submission`, `request-ticket-view`, `cancellation`, `reassignment`, `return-request`, `timing`, `grant-queue`, `renewal-request`, `group-request-submission`, `line-closure`, `draft`, `sla`, `purchase-invoice`, `invoice-discrepancy-queue` | không ai import lên, trừ bốn ngoại lệ dưới đây (gate) |
 
 **Số đo (30/10/2026).** Từ 24 capability, 82 cạnh, một vòng 19 capability → 36 capability, 111 cạnh, không vòng (sau khi tích hợp code dev A ngày 31/10/2026: 39 capability, 118 cạnh, thêm `need-decision-queue`, `my-requests`, `assessment-queue`, cả ba là L3 chỉ đọc, không ai import lên). Cạnh không tính cạnh
 vào `access-request` (29): 82; không tính thêm cạnh vào `outcome` (10): 72; không tính thêm cạnh vào `spend` (15): 57. **Mục tiêu "cạnh ≤ 50"
@@ -115,7 +114,7 @@ file; capability có controller không bị import trừ danh sách ngoại lệ
 `DelegationRefusal`, `ENDED_STATES`, `SpendStage`, `AskRefusal`/`AnswerRefusal`/`ReviewRefusal` ở `spend.errors.ts`, kiểu bản ghi thẩm định
 `assessment-record.types.ts`); chuyển file về capability sở hữu; tách controller ra capability lá đặt tên theo use case; đưa dịch vụ điều
 phối lên tầng trên. `*.errors.ts` không import policy của capability khác (gate). Không đổi hành vi, route, mã lỗi, thứ tự khóa và
-transaction; thứ tự controller trong `requests.module.ts` giữ để `openapi.json` đúng byte.
+transaction; thứ tự controller trong `requests-http.module.ts` giữ để `openapi.json` đúng byte.
 
 **`AccessRequestView` ở `request-view/` (L2).** View ghép trạng thái chi (`spend-status.service`) nên không ở L0 được; mười
 controller dùng nó import `request-view/`. `assessment-read.repo.ts` ở L0 là phần đọc bản ghi thẩm định mà lõi, `spend` và `request-view`
@@ -123,7 +122,7 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
 
 ## Capability → file chính
 
-39 capability ngang hàng (ADR-0019, `OD-A5`), tầng ở bảng trên. **`access-request/` là lõi chung** (`docs/rules/module-structure.md`).
+50 capability ngang hàng (ADR-0019, `OD-A5`), tầng ở bảng trên. **`access-request/` là lõi chung** (`docs/rules/module-structure.md`).
 
 - **Lõi và dùng chung (không controller)**
   - `access-request/` — `access-request.repo.ts` (writer duy nhất của `access_requests`, `access_request_beneficiaries`,
@@ -133,6 +132,10 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
   - `request-view/` — `AccessRequestView`: `access-request-query.service.ts`, `access-request.mapper.ts`, `pricing-view.service.ts` (`vendorChargeUntilRenewal` từ `vendor-charge.policy.ts`, trả ở `accessRequestGet` và `spendApprovalGet` khi kho hết `free === 0` và dòng cấp có kỳ cam kết 12 tháng; vắng khi còn Trống).
   - `request-intake/` — `AccessRequestService`: gửi một request cá nhân (draft, gia hạn và controller cùng gọi).
   - Lỗi của checklist khi quyết định (`QĐ-111ap`; `PolicyChecklistApi` của `policies`, ánh xạ ở `policies/public/policy-checklist.http-errors.ts`) thành câu trả lời HTTP: 409 `POLICY.VERSION_CHANGED`, 422 `POLICY.CHECKLIST_INCOMPLETE`, `POLICY.CHECKLIST_HAS_NO`, và lý do thiếu thành `VALIDATION_ERROR`. Bước nhu cầu (`need-decision/`, `group-line-decisions/`) và xác nhận dùng dự phòng (`reserve-confirmation/`) nhận `checklist` trong body; `RETURN` đưa Request về người gửi (`AWAITING_REQUESTER_REVISION`, bản ghi phê duyệt `RETURNED`) và `request-intake/request-resubmission.service.ts` mở lại bước nhu cầu cho trưởng phòng (nhóm: các dòng chuyển sang bước mới) hoặc, cho đề xuất IT Admin trả về ở đánh giá (kể cả Request một bước), một bước đánh giá mới (`AccessRequestRepo.assessmentSentBack`, `reopenAssessmentStep`). Duyệt chi (`spend-approval/`, `group-line-decisions/`, lô), đánh giá (`assessment/`) cũng nhận `checklist`; phiên bản ngân sách (`budgets`), ghost seat và đẩy sớm (`optimization`) có checklist ở README của module đó.
+  - `request-reply/` (L0) — `request-reply.repo.ts` (writer duy nhất của `access_request_replies`, `returnFactsOf`), `request-reply.policy.ts` (`pendingHumanReturn`, `pendingSpendReturn` theo SPEC §7.9).
+  - `request-ticket/` (L1) — `request-ticket.repo.ts` (writer duy nhất của `request_tickets`, `refsOf` theo lô), `request-ticket.policy.ts` (`MAX_TICKET_ITEMS`, `findDuplicates`, `openLimitRefusals`, `ticketStatusOf`, `orderByPosition`), `request-ticket-order.policy.ts` (`orderByTicketPosition`, `processingOrder`, `restoreBodyOrder`), `request-ticket.dto.ts`.
+  - `request-ticket-submission/` (L3) — `request-tickets.controller.ts` (`POST /request-tickets`), `request-ticket-submission.service.ts`, `request-ticket-precheck.service.ts` (kiểm cấp phiếu + mọi mục trước khi ghi hai pha theo `position`).
+  - `request-ticket-view/` (L3) — `request-ticket-view.controller.ts` (`GET /request-tickets/{id}`), `request-ticket-view.service.ts` (ghép tên người/phòng/gói theo lô và lọc mục người gọi được xem).
   - `request-draft/` — kho bản nháp: `request-draft.repo.ts`, `request-draft.policy.ts`.
   - `request-end/` — `RequestEndService`: kết thúc request, trả cam kết ngân sách (cancellation, withdraw dùng).
   - `grant/` — `access-request-grant.listener.ts`, `grant-settlement.service.ts`, `grant.policy.ts`, `pool-grant-release.policy.ts`, `seat-release.service.ts`: cổng grant của licensing (`licensing.grant-request-gate`). Xử lý tiết kiệm tránh chi (`avoidedCostForPoolGrant` gọi `LicensingApi.recordAvoidedCost`), cấp khóa từ lô `K4` (`F10` giải phóng cam kết cho chính Request của lô, ngược lại ghi nhận `BudgetsApi.recordExcessLotLicenseGrant`), giải phóng cam kết theo ngày cho `K2` (rải ngược theo tháng lịch) và thu hồi/điều chuyển `K1` năm (`paidThroughOn` giữ phần đã trả khi thu hồi thường; điều chuyển tách tháng cuốn còn lại sang phòng mới qua `BudgetsApi.transferK1AnnualAllocations`, tôn trọng giới hạn `D-16`), cùng bù trừ rút thành viên nhóm sau hóa đơn lô `K4` (`F13c` qua `BudgetsApi.recordLotWithdrawalAfterInvoice`).
@@ -147,7 +150,9 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
     `supplement-pricing`, `supplement-recorder`, `supplement-query`; **Finance chỉ đọc**: `GET /spend-batches` do `spend-batch-list.service.ts` — mỗi lô kèm
     `approvedCount`, `pendingCount`, `approvedAmounts` theo đồng tiền, tiền lấy từ `BudgetsApi.committedByRequests` một lần cho cả trang —
     và Finance đọc chi tiết/items mọi lô ở `spend-batch-view.service.ts`), `spend-approval/` (spending approver quyết định; US-06-01;
-    `spend-approvals.controller.ts`, `spend-decision.service.ts` điều phối `spend-decision-recorder.service.ts`),
+    `spend-approvals.controller.ts`, `spend-decision.service.ts` điều phối `spend-decision-recorder.service.ts`;
+    `TicketSpendDecisionsController` quyết các mục một bước đã chọn qua `TicketSpendDecisionService`: một checklist,
+    mỗi mục một transaction theo vị trí; mục hai bước dùng lô hiện có),
     `spend-approval-view/` (thẻ của approver: `spend-approval-queue.service.ts` hàng đợi, `spend-approval-view.service.ts` chi tiết,
     `spend-approval.mapper.ts` dựng wire, `spend-approval.dto.ts`, dùng cả cho request nhóm; `next-year-budget.service.ts` + `.policy.ts` + `.repo.ts`: `nextYearBudget`
     của chi tiết và hàng đợi — ngân sách năm sau đã duyệt trừ số năm sau đã lưu của Request đã duyệt chi, cảnh báo mềm `QĐ-111al`, chỉ người giữ bước duyệt chi đọc, S-3).
@@ -157,7 +162,8 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
 - **Request cá nhân**
   - `request-submission/` — controller `access-requests.controller.ts` (gửi, xem, đọc: US-05-01 → US-05-03) và xem trước
     (`RequestPreviewService`). Hai route của bước nhu cầu nằm ở `need-decision/` (`need-decision.controller.ts`,
-    `similar-seats.controller.ts`, US-05-04; `NeedDecisionService` quyết định, `NeedDecisionEffects` làm những gì theo sau trong
+    `similar-seats.controller.ts`, US-05-04; `TicketNeedDecisionsController` quyết các mục đã chọn của phiếu qua
+    `TicketNeedDecisionService`, một checklist và mỗi mục một transaction theo vị trí; `NeedDecisionService` quyết định, `NeedDecisionEffects` làm những gì theo sau trong
     cùng transaction) và route rút ở `withdraw/` (`withdrawal.controller.ts`, US-05-08; `WithdrawalPreconditions` đọc, khóa và kiểm
     lại, `WithdrawalWriter` ghi, `withdrawal.policy.ts` ở L0); ba controller khai báo
     ngay sau hub trong `requests.module.ts` để thứ tự path của API không đổi. **Luật rút (`QĐ-113d`)**: người yêu cầu chỉ rút khi

@@ -15,6 +15,7 @@ import {
 } from '../step-routing/reassignment.policy';
 import { stepWaitingAuditEvent } from './reassignment-audit.mapper';
 import { reassignmentAuditEvent } from '../step-routing/step-audit-event.mapper';
+import { orderByTicketPosition } from '../request-ticket/request-ticket-order.policy';
 import { RequesterHeadConversionService } from '../step-routing/requester-head-conversion.service';
 import {
   StepReassignmentRepo,
@@ -88,14 +89,31 @@ export class StepReassignmentService {
     return this.repo.requestIdsHeldBy(left);
   }
 
-  /** The next requests, by id after `after`, whose need step is held: the pass of the day over every held need step. */
-  heldNeedRequestIds(after: string | null, limit: number): Promise<string[]> {
-    return this.repo.pendingNeedRequestIds(after, limit);
+  /** Individual requests awaiting spend submission that still hold VIA_HEAD routing, checked once per daily pass. */
+  async spendQueueRequestIds(): Promise<string[]> {
+    return orderByTicketPosition(await this.repo.spendQueueRequestIds()).map((row) => row.id);
   }
 
-  /** Individual requests awaiting spend submission that still hold VIA_HEAD routing, checked once per daily pass. */
-  spendQueueRequestIds(): Promise<string[]> {
-    return this.repo.spendQueueRequestIds();
+  /**
+   * Collects all held-need requests and queued spend requests across pages, deduplicates, and sorts by
+   * ascending ticket position so same-ticket items run budget checks in order during the daily pass.
+   */
+  async dailyPassRequestIds(pageSize: number): Promise<string[]> {
+    const byId = new Map<string, { id: string; ticket: { id: string; position: number } | null }>();
+    let after: string | null = null;
+
+    for (;;) {
+      const page = await this.repo.pendingNeedTicketSlots(after, pageSize);
+      if (page.length === 0) break;
+      for (const slot of page) byId.set(slot.id, slot);
+      after = page[page.length - 1].id;
+    }
+
+    for (const slot of await this.repo.spendQueueRequestIds()) {
+      if (!byId.has(slot.id)) byId.set(slot.id, slot);
+    }
+
+    return orderByTicketPosition([...byId.values()]).map((slot) => slot.id);
   }
 
   /** Looks again at one request in a transaction of its own, so that one that fails does not hold back the others. */
@@ -129,8 +147,10 @@ export class StepReassignmentService {
       endedNotRequired: 0,
       alerted: 0,
     };
-    const requests = await this.repo.lockWithOpenSteps(tx, requestIds);
-    if (requests.length === 0) return result;
+    const locked = await this.repo.lockWithOpenSteps(tx, requestIds);
+    if (locked.length === 0) return result;
+    // Locks stay ordered by id inside lockWithOpenSteps; same-ticket items check budget in ascending ticket position.
+    const requests = orderByTicketPosition(locked);
 
     const facts = await this.targets.gatherToday(tx, now);
     const gone = await this.holdersWhoLeft(tx, requests);
