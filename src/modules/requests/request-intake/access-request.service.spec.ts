@@ -64,7 +64,11 @@ function build() {
     assessParty: jest.fn().mockResolvedValue({ today: '2026-06-01', unit: assessed.unit }),
   };
   const audit = { record: jest.fn() };
-  const limits = { settings: jest.fn().mockResolvedValue({}), lock: jest.fn(), requireForOne: jest.fn() };
+  const limits = {
+    settings: jest.fn().mockResolvedValue({ weeklyLimit: 10 }),
+    lock: jest.fn(),
+    requireForOne: jest.fn(),
+  };
   const service = new AccessRequestService(
     routing as never,
     runner as never,
@@ -210,7 +214,7 @@ describe('AccessRequestService ticket item check', () => {
     },
   );
 
-  it('forwards ticket envelope to AccessRequestRepo.insert via writeWithin and exposes submitSettings', async () => {
+  it('forwards ticket envelope to AccessRequestRepo.insert via writeWithin', async () => {
     const f = await buildTicket();
     const checked = await f.service.checkItemWithin(tx, actor, f.party, body, {});
     if (!checked.ok) throw new Error('expected ok item');
@@ -221,10 +225,19 @@ describe('AccessRequestService ticket item check', () => {
       tx,
       expect.objectContaining({ ticket: { id: 'ticket-1', position: 3 } }),
     );
+  });
+
+  it('submitSettings reads and returns both request and limit configurations once', async () => {
+    const f = build();
+    f.assessment.settings.mockResolvedValue({ slaWorkingDays: 5 });
+    f.limits.settings.mockResolvedValue({ weeklyLimit: 7 });
+
     await expect(f.service.submitSettings()).resolves.toEqual({
-      request: { slaWorkingDays: 2 },
-      limit: {},
+      request: { slaWorkingDays: 5 },
+      limit: { weeklyLimit: 7 },
     });
+    expect(f.assessment.settings).toHaveBeenCalledTimes(1);
+    expect(f.limits.settings).toHaveBeenCalledTimes(1);
   });
 
   it.each(['INTERNAL_FREE', 'NEW_SOFTWARE'] as const)(
