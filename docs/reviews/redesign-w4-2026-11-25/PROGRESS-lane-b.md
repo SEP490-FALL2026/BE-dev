@@ -221,3 +221,45 @@ Skill đã đọc: `ponytail` full; `superpowers:receiving-code-review`, `superp
 - Đối chiếu: `NOTE MD/CodexCron/B1/compare-ci.py` + `review-attempt1.py`; lượt cuối `B1/attempt2/compare-ci.py` + `review-ci.py`. Giữ cả hai bộ log/artifact/ci-test-classification.json ngoài repo; không dán danh sách test vào tracker.
 - B1-6 kiểm local: mọi bước quick-b1.py b1-6 exit 0; unit 97/97, gates 349/349. Bàn giao giữ nợ N-1, gom selection/replay, predicate need và wiring ở FIX §3; timeout lượt 1 chưa có kết luận nguyên nhân, không sửa/nới test ngoài phạm vi.
 - Full test chỉ chạy trên CI GitHub. Chưa chạy integration/http/e2e, đột biến integration, pnpm check/full test, Docker, seed hoặc migration trên máy. Dừng sau báo cáo, chờ điều phối gộp/review.
+
+## Giai đoạn 2 — Bảo
+
+Nhánh `feat/redesign-w4-p2-b` bắt đầu từ `origin/dev` `d05895bd`. Worktree `D:/Đồ án/w4-p2-b`. Bộ kiểm dùng executing-plans, test-driven-development,
+be-quick-check và verification-before-completion. Review độc lập đã kiểm tra diff rồi rà lại hai fixture chỉnh sau review.
+
+| Mục   | Commit     | Tệp kiểm                                                                                                                                                                                                                                                                                      | Integration local đạt/trượt |
+| ----- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| P2B-1 | `5e8890de` | `request-ticket-view` (2), `request-ticket-withdrawal` (6), `spend-batch-ticket-order` (2), `spend-batch-reply-note` (4), `request-ticket-head-conversion` (5), `request-ticket-need-decision` (14), `request-ticket-spend-decision` (14), `request-ticket-grant-in-charge` (1), cùng harness | 48/0                        |
+| P2B-2 | `57824e88` | `request-ticket-need-decision`, `request-ticket-spend-decision`, `request-ticket-head-conversion`, cùng harness                                                                                                                                                                               | 33/0                        |
+| P2B-3 | `89843e6b` | `request-ticket-need-decision`                                                                                                                                                                                                                                                                | 14/0                        |
+| P2B-4 | `470bb60a` | `request-ticket-decision-boundaries`                                                                                                                                                                                                                                                          | 3/0                         |
+| P2B-5 | `faba403b` | `request-ticket-submit`                                                                                                                                                                                                                                                                       | 8/0                         |
+
+- Dựng bằng `pnpm install --frozen-lockfile --prefer-offline` và `pnpm prisma:generate`. Mỗi mục chạy `pnpm typecheck`, `pnpm exec eslint <tệp TS sửa>`,
+  `pnpm arch:check`, `pnpm rules:check`, `pnpm test:gates` (349/0) và `pnpm test:integration --runTestsByPath <tệp integration của mục>` bằng PostgreSQL
+  17 riêng. Hai vòng đua quyết nhu cầu và quyết chi giữ 20 lượt mỗi ca, khi GH-1 và GH-2 đang bật.
+- Lượt cuối `pnpm test:integration --maxWorkers=3 --runTestsByPath <10 spec đã đổi hoặc thêm>` đạt 59/0. Typecheck, ESLint và Prettier đạt.
+- `pnpm openapi:export`, `pnpm arch:graph`, `pnpm arch:routes` và `pnpm arch:capabilities --module requests` đều exit 0 trên Node 22. OpenAPI và tài
+  liệu sinh lại cho diff rỗng. Có 479 operation, 50 capability của requests, 166 cạnh, 0 vòng.
+- Hai ca thứ tự chèn ngược trong `request-ticket-head-conversion` (đổi trưởng phòng ngay và sweep ngày hiệu lực) dùng `RequestTicketRepo.insert` và
+  `AccessRequestService.writeWithin`. API chèn theo vị trí, trong khi hai ca này cần lưu mục 2 trước mục 1. Precheck, giá dòng, Cost Center và định
+  tuyến vẫn đi qua service thật.
+- Ca G dùng lịch bổ nhiệm thật. Vào ngày có hiệu lực, người giữ chức trưởng phòng mới đọc được phiếu trong khi bước nhu cầu vẫn do trưởng phòng cũ
+  giữ trước lượt quét phân công lại. Ba ca P2B-4 trả đúng `NO_SPEND_STEP`, `NOT_THE_ASSIGNEE` và `OWN_REQUEST`.
+
+### CI và đối chiếu
+
+- Workflow dispatch chạy trên `faba403b`. [Run nhánh](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46243810387)
+- Nền có 637 test đỏ trong 108 spec, theo tên đầy đủ và thông điệp lỗi. [Run nền](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46116992628)
+- `select`, `quality`, `http-contract`, `integration-inband` và `e2e-smoke` đều success. Quality có 10.595 unit test và 349 gate đạt. HTTP có 2.896 test
+  đạt. Integration-inband có 31 timing và 100 serial test đạt. E2E có 48 test đạt. `Deploy to VPS` skipped.
+- `integration (1)`: 1.927 đạt, 256 đỏ, 1 skipped. `integration (2)`: 1.945 đạt, 180 đỏ. `integration (3)`: 1.838 đạt, 201 đỏ, 4 skipped.
+  Cả 10 spec sửa hoặc thêm đều xanh trên CI.
+- So theo `(đường dẫn spec, tên test đầy đủ)` và thông điệp lỗi, bỏ mã màu, khung mã và stack trace. 637 test đỏ trong 108 spec đều trùng tên nền,
+  với 0 test đỏ mới và 0 test hết đỏ. Có 485 thông điệp trùng, 143 chỉ khác UUID `requestId`, 8 chỉ khác UUID fixture và 1 khác thêm thứ tự
+  hiển thị E-IT1 OWNER/E-IT2 ADMIN nhưng cùng nội dung lỗi. Cả hai danh sách tên và thông điệp gốc lưu ngoài repo trong `comparison.json`.
+- Run đúng commit dev gốc cũng có cùng 637 tên test đỏ. [Run dev d05895bd](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46240660766)
+
+### Bàn giao
+
+Ba ca P2B-4 đúng kỳ vọng, không phát sinh D-n cần Owner. 637 test đỏ thuộc nền đã có.
