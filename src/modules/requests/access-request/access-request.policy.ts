@@ -3,7 +3,9 @@ import {
   K1_ANNUAL_COMMITMENT_MONTHS,
   k1PaidThroughOn,
   k1RemainingBillingStart,
+  termRuleOf,
   type TermKind,
+  type TermRefusal,
 } from '../../../core/term-limit';
 import type { RequestRouting } from './routing.policy';
 /**
@@ -253,3 +255,21 @@ export type AccessRequestStepState =
   'PENDING' | 'WAITING' | 'APPROVED' | 'REJECTED' | 'CLOSED' | 'COMPLETED' | 'NOT_REQUIRED';
 
 export const isOpenStepState = (state: AccessRequestStepState): boolean => state === 'PENDING' || state === 'WAITING';
+
+export type TermRefusalDetails =
+  { contractEndDate: BusinessDate | null } | { maxMonths: number; provisioningType?: TermKind };
+
+/** Extra details returned to callers when a requested term is refused. */
+export function termDetailsOf(error: {
+  reason: TermRefusal;
+  contractEndDate: BusinessDate | null;
+  kind: TermKind | null;
+}): TermRefusalDetails | null {
+  if (error.reason === 'TERM_CONTRACT_ENDED' || error.reason === 'K1_ANNUAL_CONTRACT_TOO_SHORT') {
+    return { contractEndDate: error.contractEndDate };
+  }
+  if (error.reason !== 'TERM_MONTHS_OUT_OF_RANGE') return null;
+  const { maxMonths } = termRuleOf(error.kind ?? 'K2');
+
+  return { maxMonths, ...(error.kind === null ? {} : { provisioningType: error.kind }) };
+}

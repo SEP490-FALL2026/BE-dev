@@ -6,8 +6,8 @@ import {
   requestPartyRefusalBody,
 } from '../../identity-access/public/request-party.errors';
 import { EmployeeNotStartedError, FinanceSetupIncompleteError } from '../../organization/public/organization.errors';
-import { termRuleOf } from '../../../core/term-limit';
 import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examples';
+import { termDetailsOf } from './access-request.policy';
 import {
   AccessRequestAlreadyHoldsAccessError,
   AccessRequestOpenLimitReachedError,
@@ -35,17 +35,6 @@ import {
 
 const refuse = (status: HttpStatus, code: string, message: string): ApiException =>
   new ApiException(status, { code, message });
-
-/** What the client needs to act on a refused time of use: the contract end, or the most months the kind of plan takes. */
-function termDetailsOf(error: AccessRequestTermRefusedError): { details?: Record<string, unknown> } {
-  if (error.reason === 'TERM_CONTRACT_ENDED' || error.reason === 'K1_ANNUAL_CONTRACT_TOO_SHORT') {
-    return { details: { contractEndDate: error.contractEndDate } };
-  }
-  if (error.reason !== 'TERM_MONTHS_OUT_OF_RANGE') return {};
-  const { maxMonths } = termRuleOf(error.kind ?? 'K2');
-
-  return { details: { maxMonths, ...(error.kind === null ? {} : { provisioningType: error.kind }) } };
-}
 
 /** Maps the errors of the request routes to their HTTP answers; a database that cannot answer is a 503. */
 export function toAccessRequestApiException(error: unknown): unknown {
@@ -112,10 +101,11 @@ export function toAccessRequestApiException(error: unknown): unknown {
   }
 
   if (error instanceof AccessRequestTermRefusedError) {
+    const details = termDetailsOf(error);
     return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, {
       code: `ACCESS_REQUEST.${error.reason}`,
       message: error.message,
-      ...termDetailsOf(error),
+      ...(details ? { details } : {}),
     });
   }
   if (error instanceof AccessRequestAlreadyHoldsAccessError) {

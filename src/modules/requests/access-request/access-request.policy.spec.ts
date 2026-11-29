@@ -11,6 +11,7 @@ import {
   mayRequest,
   policyFor,
   proposalPolicy,
+  termDetailsOf,
   type AccessRequestStepState,
   type RequestPolicy,
 } from './access-request.policy';
@@ -276,5 +277,20 @@ describe('isOpenStepState', () => {
     ['NOT_REQUIRED', false],
   ])('treats %s as open=%s', (state, expected) => {
     expect(isOpenStepState(state)).toBe(expected);
+  });
+});
+
+describe('termDetailsOf', () => {
+  it.each([
+    ['TERM_CONTRACT_ENDED' as const, '2026-10-31' as const, 'K2' as const, { contractEndDate: '2026-10-31' }],
+    ['K1_ANNUAL_CONTRACT_TOO_SHORT' as const, '2027-03-31' as const, 'K1' as const, { contractEndDate: '2027-03-31' }],
+    ['TERM_MONTHS_OUT_OF_RANGE' as const, null, 'K1' as const, { maxMonths: 9, provisioningType: 'K1' }],
+    ['TERM_MONTHS_OUT_OF_RANGE' as const, null, null, { maxMonths: 12 }],
+    ['TERM_REQUIRED' as const, null, null, null],
+    ['TERM_NOT_ASKED' as const, null, 'K2' as const, null],
+    ['TERM_LONG_TERM_NOT_ALLOWED' as const, null, 'K1' as const, null],
+    ['K1_ANNUAL_TERM_FIXED' as const, null, 'K1' as const, null],
+  ])('maps %s with contractEndDate=%s and kind=%s', (reason, contractEndDate, kind, expected) => {
+    expect(termDetailsOf({ reason, contractEndDate, kind })).toEqual(expected);
   });
 });
