@@ -521,4 +521,19 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
       await h.setParameter('REQUEST_OPEN_NEW_LIMIT', 20).expect(200);
     }
   }, 180000);
+
+  it('refuses a spending approver (C1) submitting a ticket with 422 REQUEST_PARTY.INELIGIBLE and writes 0 rows', async () => {
+    const res = await postTicket(world.c1.account, [
+      { planId: world.plans.figmaFull, businessReason: 'Approver ask', termMonths: 2 },
+    ]).expect(422);
+
+    expect(h.codeOf(res)).toBe('REQUEST_PARTY.INELIGIBLE');
+    expect(h.detailsOf(res)).toEqual({
+      reason: 'SPENDING_APPROVER',
+      party: 'REQUESTER',
+      employeeIds: [world.c1.employeeId],
+    });
+    expect(await countTicketsFor(world.c1.employeeId)).toBe(0);
+    expect(await countRequestsFor(world.c1.employeeId)).toBe(0);
+  });
 });
