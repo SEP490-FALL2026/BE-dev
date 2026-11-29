@@ -3644,3 +3644,11 @@ Các thông điệp dưới đây bỏ mã màu, code-frame/stack và thay riên
   ```
 
 </details>
+
+## FIX-W4-JOIN-B1 — Codex
+
+Skill đã đọc: `ponytail` full; `superpowers:receiving-code-review`, `superpowers:test-driven-development`, `.claude/skills/be-quick-check/SKILL.md`, `superpowers:verification-before-completion`.
+
+- B1-1: race chỉ chấp nhận hai cặp loại trừ nhau: single 200 → ticket APPROVED/ALREADY_DECIDED; single 409 SPEND.NO_SPEND_STEP → ticket APPROVED/null. Giữ đủ bất biến DB và 20 vòng.
+- Đột biến replay luôn fallback: unit 5 fail / 18 pass; `git restore -- src/modules/requests/spend-approval/ticket-spend-decision.service.ts`; `git status -s` sau restore chỉ còn spec integration sửa. Log `NOTE MD/CodexCron/b1-1-mutation.log`. Chưa chạy integration trên máy; CI chứng minh ca sạch.
+- B1-1 kiểm sạch: typecheck, ESLint TS nhánh, arch:check, rules:check, OpenAPI export, Prettier exit 0; gates 349/349; 6 unit spec 92/92. Lệnh `python NOTE MD/CodexCron/quick-b1.py b1-1`, log từng lệnh ngoài repo.

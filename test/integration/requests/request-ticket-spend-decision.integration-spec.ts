@@ -275,14 +275,12 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
       expect(participants.size).toBe(2);
       const result = resultsOf(many)[0];
       expect(result.requestId).toBe(id);
-      expect([
-        { outcome: 'APPROVED', reason: null },
-        { outcome: 'APPROVED', reason: 'ALREADY_DECIDED' },
-        { outcome: 'SKIPPED', reason: 'NO_SPEND_STEP' },
-      ]).toContainEqual({ outcome: result.outcome, reason: result.reason });
-      if (single.status !== 200) {
+      if (single.status === 200) {
+        expect(result).toEqual({ requestId: id, outcome: 'APPROVED', reason: 'ALREADY_DECIDED' });
+      } else {
         expect(single.status).toBe(409);
         expect(bodyOf(single).error?.code).toBe('SPEND.NO_SPEND_STEP');
+        expect(result).toEqual({ requestId: id, outcome: 'APPROVED', reason: null });
       }
       expect(await checksOf([id])).toHaveLength(1);
       expect(await committed([id])).toEqual([{ requestId: id, amountMinor: 600_000n }]);
