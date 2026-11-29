@@ -39,9 +39,9 @@ function build() {
     visibleTicket: jest.fn().mockResolvedValue({
       ticket: { id: 'ticket', requesterEmployeeId: 'staff' },
       items: [
-        { requestId: 'r3', position: 3 },
-        { requestId: 'r2', position: 2 },
         { requestId: 'r1', position: 1 },
+        { requestId: 'r2', position: 2 },
+        { requestId: 'r3', position: 3 },
       ],
       records: [record('r1'), record('r2'), record('r3')],
       visibleIds: new Set(['r1', 'r2', 'r3']),
@@ -62,6 +62,16 @@ function build() {
 }
 
 describe('TicketNeedDecisionService', () => {
+  it('defensively sorts an out-of-contract unsorted ticket read', async () => {
+    const f = build();
+    const visible = (await f.readAccess.visibleTicket()) as VisibleTicket;
+    visible.items.reverse();
+    expect(await f.service.decide(actor, 'ticket', body)).toEqual([
+      { requestId: 'r1', outcome: 'APPROVED', reason: null },
+      { requestId: 'r2', outcome: 'APPROVED', reason: null },
+    ]);
+  });
+
   it.each([new Error('Connection terminated unexpectedly'), new TransientDatabaseError('40P01', null)])(
     'continues after a transient replay lookup failure %s',
     async (error) => {

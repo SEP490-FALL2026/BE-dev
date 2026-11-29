@@ -33,9 +33,9 @@ function build() {
   const visible: VisibleTicket = {
     ticket: { id: 'ticket', requesterEmployeeId: 'head' },
     items: [
-      { requestId: 'r3', position: 3 },
-      { requestId: 'r2', position: 2 },
       { requestId: 'r1', position: 1 },
+      { requestId: 'r2', position: 2 },
+      { requestId: 'r3', position: 3 },
     ],
     records: [record('r1'), record('r2'), record('r3')],
     visibleIds: new Set(['r1', 'r2', 'r3']),
@@ -60,6 +60,15 @@ function build() {
 }
 
 describe('TicketSpendDecisionService', () => {
+  it('defensively sorts an out-of-contract unsorted ticket read', async () => {
+    const f = build();
+    f.visible.items.reverse();
+    expect(await f.service.decide(actor, 'ticket', body)).toEqual([
+      { requestId: 'r1', outcome: 'APPROVED', reason: null },
+      { requestId: 'r2', outcome: 'APPROVED', reason: null },
+    ]);
+  });
+
   it('gives the earlier position the available approval before a later item is returned on recheck', async () => {
     const f = build();
     f.decisions.decide

@@ -223,3 +223,5 @@ Skill đã đọc: `ponytail` full; `superpowers:receiving-code-review`, `superp
 - B1-4: tên test mô tả replay và comment giải thích closed-step, không giữ mã nội bộ trong tên/comment mới; comment coverage đổi sang hành vi. rg trên mọi TS mới của nhánh không có D-n/C-NEED/C-SPEND/RB-n (exit 1 = không khớp). Comment lịch sử ngoài dòng sửa được giữ nguyên.
 
 - B1-5: bỏ toàn bộ bảng 637 test/cặp lỗi; giữ tóm tắt 4 dòng và artifact ngoài repo. Bản trước gỡ lưu `NOTE MD/CodexCron/PROGRESS-before-b1-5.md`.
+- B1-7: hai mock mặc định trả items tăng position đúng hợp đồng visibleTicket; mỗi spec có một ca riêng “defensively sorts an out-of-contract unsorted ticket read”. Đính chính đột biến cũ: H chỉ đỏ do mock đảo, integration H không bắt bỏ sort vì nguồn đã sắp.
+- Kiểm đột biến bỏ orderByPosition với mock mới: chỉ ca phòng thủ unit đỏ (1 fail / 19 pass, H xanh); git restore service, status chỉ hai unit spec sửa. Log b1-7-mutation.log. Đây là phòng thủ, không tuyên bố integration H diệt đột biến đó.
