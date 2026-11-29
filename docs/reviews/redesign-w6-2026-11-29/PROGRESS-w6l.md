@@ -18,8 +18,8 @@
 | Gói | W6-xx | Trạng thái | SHA | Ca SPEC | Lệnh kiểm + số thật | Ghi chú |
 | --- | --- | --- | --- | --- | --- | --- |
 | G0 | Khung đợt | xong-unit | `f47d0592` | PLAN §7 G0 | `typecheck`, `eslint`, `prettier`, `arch:check`, `rules:check`, `test:gates` 17/17 (349/349), `openapi:export` 0 drift; `covLines` 399→397, `exLines` 398→398, `479/479` ops | `D-1`; HTTP spec chờ CI |
-| C-PAR | W6-10 | xong-unit | `HEAD (C-PAR)` | §7.2 (A–G), §10.3 | `prisma:validate/generate`, `typecheck`, `eslint`, `prettier`, `arch:check`, `rules:check`, `test:gates` 17/17 (349/349), unit `7/7` (`60/60`) | M `20261213000000`; LUẬT 4(a) `itemProperties`; http/integration chờ CI |
-| C-AUD | W6-11 | chưa | — | §7.1 (A–M) | — | — |
+| C-PAR | W6-10 | xong-unit | `21d83e5a` | §7.2 (A–G), §10.3 | `prisma:validate/generate`, `typecheck`, `eslint`, `prettier`, `arch:check`, `rules:check`, `test:gates` 17/17 (349/349), unit `7/7` (`60/60`) | M `20261213000000`; LUẬT 4(a) `itemProperties`; http/integration chờ CI |
+| C-AUD | W6-11 | đang làm (filter xong) | `HEAD (filter)` | §7.1 (A–M) | `filter` unit `6/6` (`49/49`), `typecheck`, `eslint`, `prettier`, `arch:check`, `test:gates` 17/17 | Commit 1 (filter) + đang làm Commit 2 (catalog + gate) |
 | C-POL | W6-12 | chưa | — | §7.3 (A–H) | — | — |
 | C-KPI2 | W6-13 | chưa | — | §7.4 (A–H, C2–C7, D2, D3) | — | — |
 | C-K3 | W6-15 | chưa | — | §7.5 (A–H) | — | — |
@@ -31,6 +31,7 @@
 | Gói | Mục | Đột biến | Kết quả đỏ đúng ca | Sau `git restore` |
 | --- | --- | --- | --- | --- |
 | C-PAR | W6-10 | Bỏ `reason` khỏi `after` audit (`parameter-change.service.ts`) | ĐỎ 2/10 (Ca A, Ca E) | Khôi phục `after.reason`, 10/10 PASS |
+| C-AUD | W6-11 | Bỏ `\.` khỏi `actionPrefix` regex (`audit-event.dto.ts`) | ĐỎ 1/8 (`actionPrefix without trailing dot`) | Khôi phục `\.`, 8/8 PASS (`6/6` suites `49/49`) |
 
 ## CI GitHub
 

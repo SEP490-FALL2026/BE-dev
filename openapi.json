@@ -197,7 +197,20 @@
             "name": "action",
             "required": false,
             "in": "query",
-            "schema": { "minLength": 1, "maxLength": 100, "type": "string" }
+            "description": "Comma-separated list of 1 to 20 exact actions (a single value works as before). Cannot be combined with actionPrefix.",
+            "schema": {
+              "minItems": 1,
+              "maxItems": 20,
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 100 }
+            }
+          },
+          {
+            "name": "actionPrefix",
+            "required": false,
+            "in": "query",
+            "description": "Action prefix ending with a dot (e.g. ACCESS_REQUEST.) to match that action family. Cannot be combined with action.",
+            "schema": { "maxLength": 100, "pattern": "^[A-Z][A-Z0-9_]*\\.$", "type": "string" }
           },
           {
             "name": "occurredFrom",

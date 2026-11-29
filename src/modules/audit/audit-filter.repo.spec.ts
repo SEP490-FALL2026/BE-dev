@@ -21,9 +21,15 @@ describe('buildAuditEventWhere', () => {
     expect(buildAuditEventWhere({ resourceId: 'b1' })).toEqual({});
   });
 
-  it('filters by the actor and by the exact action', () => {
+  it('filters by the actor, single action, action list (in), or action prefix (startsWith)', () => {
     expect(buildAuditEventWhere({ actorAppUserId: ACTOR })).toEqual({ actorAppUserId: ACTOR });
     expect(buildAuditEventWhere({ action: 'APP_USER.LOCKED' })).toEqual({ action: 'APP_USER.LOCKED' });
+    expect(buildAuditEventWhere({ actions: ['APP_USER.LOCKED', 'APP_USER.UNLOCKED'] })).toEqual({
+      action: { in: ['APP_USER.LOCKED', 'APP_USER.UNLOCKED'] },
+    });
+    expect(buildAuditEventWhere({ actionPrefix: 'ACCESS_REQUEST.' })).toEqual({
+      action: { startsWith: 'ACCESS_REQUEST.' },
+    });
   });
 
   it('reads the time window as half-open: the start is in, the end is out', () => {

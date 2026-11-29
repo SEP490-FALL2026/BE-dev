@@ -83,6 +83,9 @@ describe('GET /api/v1/audit-events (e2e)', () => {
       ['a time without an offset', '?occurredFrom=2026-10-16T08:00:00'],
       ['an empty resource type', '?resourceType='],
       ['an unknown parameter', '?organizationId=3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11'],
+      ['21 actions in a list (C)', `?action=${Array.from({ length: 21 }, (_, i) => `A.ACT_${i}`).join(',')}`],
+      ['an actionPrefix without a trailing dot', '?actionPrefix=ACCESS_REQUEST'],
+      ['both action and actionPrefix', '?action=APP_USER.LOCKED&actionPrefix=ACCESS_REQUEST.'],
     ])('answers %s with 422 VALIDATION_ERROR and reads nothing', async (_name, query) => {
       const response = await get(query).expect(422);
 
@@ -134,6 +137,22 @@ describe('GET /api/v1/audit-events (e2e)', () => {
         occurredTo: new Date('2026-10-16T17:00:00Z'),
         skip: 20,
         take: 10,
+      });
+    });
+
+    it('A/B: forwards comma-separated actions or actionPrefix to the repository', async () => {
+      await get('?action=APP_USER.LOCKED,APP_USER.UNLOCKED').expect(200);
+      expect(findPage).toHaveBeenLastCalledWith({
+        actions: ['APP_USER.LOCKED', 'APP_USER.UNLOCKED'],
+        skip: 0,
+        take: 20,
+      });
+
+      await get('?actionPrefix=ACCESS_REQUEST.').expect(200);
+      expect(findPage).toHaveBeenLastCalledWith({
+        actionPrefix: 'ACCESS_REQUEST.',
+        skip: 0,
+        take: 20,
       });
     });
 
