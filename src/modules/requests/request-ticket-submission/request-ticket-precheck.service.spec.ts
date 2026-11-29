@@ -78,7 +78,7 @@ function okCheck(
 function build(overrides: {
   checkMap?: Record<string, ItemCheck | Error>;
   openNew?: OpenNewRequest[];
-  openAll?: OpenNewRequest[];
+  openIncludingExempt?: OpenNewRequest[];
   sentThisWeek?: number;
   weeklyLimit?: number;
 }) {
@@ -90,7 +90,9 @@ function build(overrides: {
     },
   );
   const openNewRequestsOf = jest.fn((_tx: DbTx, _ids: readonly string[], opts?: { includeExempt?: boolean }) => {
-    const list = opts?.includeExempt ? (overrides.openAll ?? overrides.openNew ?? []) : (overrides.openNew ?? []);
+    const list = opts?.includeExempt
+      ? (overrides.openIncludingExempt ?? overrides.openNew ?? [])
+      : (overrides.openNew ?? []);
     return Promise.resolve(new Map([[EMP, list]]));
   });
   const sentNewRequestsOf = jest.fn().mockResolvedValue(new Map([[EMP, overrides.sentThisWeek ?? 0]]));
@@ -271,7 +273,7 @@ describe('RequestTicketPrecheckService (item refusals and priority)', () => {
         [FIGMA]: okCheck(FIGMA, { grace: true }),
         [MIRO]: okCheck(MIRO),
       },
-      openAll: [{ requestId: OPEN_REQ, planId: FIGMA }],
+      openIncludingExempt: [{ requestId: OPEN_REQ, planId: FIGMA }],
       sentThisWeek: 10,
       weeklyLimit: 10,
     });

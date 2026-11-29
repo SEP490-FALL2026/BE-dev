@@ -152,7 +152,7 @@ export class RequestTicketPrecheckService {
         planId: entry.body.planId,
         exemption: entry.facts?.assessed.graceHold ? 'TRANSFER_GRACE' : null,
         openNew: limits.openNew,
-        openIncludingExempt: limits.openAll,
+        ...(limits.openIncludingExempt !== null ? { openIncludingExempt: limits.openIncludingExempt } : {}),
       });
       if (existing) {
         refusals.set(entry.position, {

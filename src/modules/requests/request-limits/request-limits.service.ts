@@ -34,7 +34,8 @@ export interface LimitInput {
 
 export interface EmployeeLimitFacts {
   openNew: OpenNewRequest[];
-  openAll: OpenNewRequest[];
+  /** Present only when exempt open requests were requested for this person; otherwise `null`. */
+  openIncludingExempt: OpenNewRequest[] | null;
   sentThisWeek: number;
   resetsOn: BusinessDate;
 }
@@ -67,63 +68,65 @@ export class RequestLimitsService {
     now: Date,
     options?: { includeExempt?: boolean },
   ): Promise<EmployeeLimitFacts> {
-    const week = await this.weekWindow(tx, now);
-    const openNew = (await this.repo.openNewRequestsOf(tx, [employeeId])).get(employeeId) ?? [];
-    const openAll = options?.includeExempt
-      ? ((await this.repo.openNewRequestsOf(tx, [employeeId], { includeExempt: true })).get(employeeId) ?? [])
-      : openNew;
-    const sentThisWeek = (await this.repo.sentNewRequestsOf(tx, [employeeId], week)).get(employeeId) ?? 0;
+    const includeExemptFor = new Set(options?.includeExempt ? [employeeId] : []);
+    const facts = (await this.factsOfMany(tx, [employeeId], now, includeExemptFor)).get(employeeId);
+    if (!facts) throw new Error(`The limits of ${employeeId} were not judged.`);
 
-    return { openNew, openAll, sentThisWeek, resetsOn: week.resetsOn };
+    return facts;
+  }
+
+  /** Batch-loads GH-1/GH-2 facts in the multi-person read order: week window -> open -> sent -> optional exempt open. */
+  private async factsOfMany(
+    tx: DbTx,
+    employeeIds: readonly string[],
+    now: Date,
+    includeExemptFor: ReadonlySet<string>,
+  ): Promise<Map<string, EmployeeLimitFacts>> {
+    const week = await this.weekWindow(tx, now);
+    const open = await this.repo.openNewRequestsOf(tx, employeeIds);
+    const sent = await this.repo.sentNewRequestsOf(tx, employeeIds, week);
+    // Only a person in the grace of a transfer is judged against the exempt requests too, for the duplicate of a plan.
+    const exemptIds = employeeIds.filter((employeeId) => includeExemptFor.has(employeeId));
+    const exemptOpen =
+      exemptIds.length === 0 ? null : await this.repo.openNewRequestsOf(tx, exemptIds, { includeExempt: true });
+
+    return new Map(
+      employeeIds.map((employeeId) => [
+        employeeId,
+        {
+          openNew: open.get(employeeId) ?? [],
+          openIncludingExempt: includeExemptFor.has(employeeId) ? (exemptOpen?.get(employeeId) ?? []) : null,
+          sentThisWeek: sent.get(employeeId) ?? 0,
+          resetsOn: week.resetsOn,
+        },
+      ]),
+    );
   }
 
   async judge(tx: DbTx, input: LimitInput): Promise<Map<string, LimitVerdict>> {
-    if (input.employeeIds.length === 1) {
-      const [employeeId] = input.employeeIds;
-      const exemption = input.exemptions?.get(employeeId) ?? null;
-      const facts = await this.factsOf(tx, employeeId, input.now, {
-        includeExempt: exemption === 'TRANSFER_GRACE',
-      });
+    const inGrace = new Set(
+      input.employeeIds.filter((employeeId) => input.exemptions?.get(employeeId) === 'TRANSFER_GRACE'),
+    );
+    const factsByEmployee = await this.factsOfMany(tx, input.employeeIds, input.now, inGrace);
 
-      return new Map([
-        [
+    return new Map(
+      input.employeeIds.map((employeeId) => {
+        const facts = factsByEmployee.get(employeeId);
+        if (!facts) throw new Error(`The limits of ${employeeId} were not judged.`);
+
+        return [
           employeeId,
           judgeNewRequestLimits({
             planId: input.planId,
             openNew: facts.openNew,
-            ...(exemption === 'TRANSFER_GRACE' ? { openIncludingExempt: facts.openAll } : {}),
+            ...(facts.openIncludingExempt !== null ? { openIncludingExempt: facts.openIncludingExempt } : {}),
             sentThisWeek: facts.sentThisWeek,
             weeklyLimit: input.settings.weeklyLimit,
             resetsOn: facts.resetsOn,
-            exemption,
+            exemption: input.exemptions?.get(employeeId) ?? null,
           }),
-        ],
-      ]);
-    }
-
-    const week = await this.weekWindow(tx, input.now);
-    const open = await this.repo.openNewRequestsOf(tx, input.employeeIds);
-    const sent = await this.repo.sentNewRequestsOf(tx, input.employeeIds, week);
-    // Only a person in the grace of a transfer is judged against the exempt requests too, for the duplicate of a plan.
-    const inGrace = input.employeeIds.filter((employeeId) => input.exemptions?.get(employeeId) === 'TRANSFER_GRACE');
-    const openAll =
-      inGrace.length === 0
-        ? new Map<string, OpenNewRequest[]>()
-        : await this.repo.openNewRequestsOf(tx, inGrace, { includeExempt: true });
-
-    return new Map(
-      input.employeeIds.map((employeeId) => [
-        employeeId,
-        judgeNewRequestLimits({
-          planId: input.planId,
-          openNew: open.get(employeeId) ?? [],
-          ...(openAll.has(employeeId) ? { openIncludingExempt: openAll.get(employeeId) } : {}),
-          sentThisWeek: sent.get(employeeId) ?? 0,
-          weeklyLimit: input.settings.weeklyLimit,
-          resetsOn: week.resetsOn,
-          exemption: input.exemptions?.get(employeeId) ?? null,
-        }),
-      ]),
+        ];
+      }),
     );
   }
 
