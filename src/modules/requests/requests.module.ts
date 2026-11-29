@@ -220,8 +220,6 @@ import { PurchaseInvoiceSubmissionService } from './purchase-invoice/purchase-in
  */
 // Internal services exported solely for `RequestsHttpModule` within `src/modules/requests/` (enforced by R10).
 const HTTP_FACING_SERVICES = [
-  TicketSpendDecisionService,
-  TicketNeedDecisionService,
   AccessRequestQueryService,
   AccessRequestService,
   AssessmentCompletionService,
@@ -280,6 +278,8 @@ const HTTP_FACING_SERVICES = [
   SpendQueueService,
   SupplementQueryService,
   SupplementService,
+  TicketNeedDecisionService,
+  TicketSpendDecisionService,
   TicketWithdrawalService,
   WithdrawalService,
 ] as const;
