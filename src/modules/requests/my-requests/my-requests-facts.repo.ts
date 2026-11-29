@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { BlockReason } from '../spend/budget-check.policy';
-import type { MyLine, OutcomeFacts, QueuedCheck } from './my-requests.types';
+import type { QueuedCheck } from '../spend/spend-status.service';
+import type { MyLine, OutcomeFacts } from './my-requests.types';
 
 const unique = (ids: readonly string[]): string[] => [...new Set(ids)];
 
@@ -31,6 +32,7 @@ export class MyRequestsFactsRepo {
         overBaseByMinor: true,
         overByMinor: true,
         currency: true,
+        ranAt: true,
       },
     });
 

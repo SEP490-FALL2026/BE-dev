@@ -34,7 +34,7 @@ describe('who may decide the need step, and when (US-05-04)', () => {
     expect(checkNeedDecision(facts({ assigneeEmployeeId: null }))).toBe('NOT_THE_ASSIGNEE');
   });
 
-  it.each(['WAITING', 'APPROVED', 'REJECTED'] as const)(
+  it.each(['WAITING', 'APPROVED', 'REJECTED', 'CLOSED', 'NOT_REQUIRED'] as const)(
     'refuses a step that is %s: only a pending step is decided',
     (stepState) => {
       expect(checkNeedDecision(facts({ stepState }))).toBe('STEP_NOT_PENDING');

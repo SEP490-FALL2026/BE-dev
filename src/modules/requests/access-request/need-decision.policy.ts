@@ -1,4 +1,5 @@
 import type { AccessRequestBranchCode } from './access-request.policy';
+import type { NeedStepState } from './access-request.types';
 
 /**
  * The rules of deciding the need step (`US-05-04`), as pure decisions: who may decide it and when, what a long term
@@ -12,7 +13,7 @@ export interface DecisionFacts {
   beneficiaryEmployeeIds: readonly string[];
   /** Who holds the need step; null while it waits for somebody. */
   assigneeEmployeeId: string | null;
-  stepState: 'PENDING' | 'WAITING' | 'APPROVED' | 'REJECTED' | 'CLOSED' | 'NOT_REQUIRED';
+  stepState: NeedStepState;
 }
 
 export interface DecisionInput {

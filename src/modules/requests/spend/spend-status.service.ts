@@ -23,9 +23,9 @@ export interface SpendStatusView {
   refusalReason: string | null;
 }
 
-type QueuedCheck = Pick<
+export type QueuedCheck = Pick<
   CheckRecord,
-  'outcome' | 'route' | 'blockReasons' | 'staleCostEvidence' | 'overBaseByMinor' | 'overByMinor' | 'currency'
+  'outcome' | 'route' | 'blockReasons' | 'staleCostEvidence' | 'overBaseByMinor' | 'overByMinor' | 'currency' | 'ranAt'
 >;
 
 const status = (stage: SpendStage, rest: Partial<SpendStatusView> = {}): SpendStatusView => ({
@@ -36,25 +36,39 @@ const status = (stage: SpendStage, rest: Partial<SpendStatusView> = {}): SpendSt
   ...rest,
 });
 
+const minorAmount = (minor: bigint | null, currency: string): { minor: bigint; currency: string } | null =>
+  minor === null ? null : { minor, currency };
+
+/** Single predicate for whether a Spending Approver return occurred strictly after the latest budget check (`QĐ-117k`(2)). */
+export function isSpendReturnedAfterCheck(ranAt: Date, returnedAt: Date | null): boolean {
+  return returnedAt !== null && returnedAt.getTime() > ranAt.getTime();
+}
+
 /**
  * Where a request in the queue of the head stands, from its newest check: blocked (and why), waiting for the head to confirm the reserve,
- * or not yet sent on. A check made before the three outcomes that blocked the request is read with the reasons it gave then.
+ * or not yet sent on. A request returned by a spending approver after its newest check shows `NOT_SUBMITTED` (`QĐ-117k`(2)).
+ * A check made before the three outcomes that blocked the request is read with the reasons it gave then.
  */
-export function queuedStatus(check: QueuedCheck | null): SpendStatusView {
-  if (check?.outcome === 'USES_RESERVE') {
-    return status('RESERVE_CONFIRMATION', {
-      overBy: check.overBaseByMinor === null ? null : { minor: check.overBaseByMinor, currency: check.currency },
-    });
+export function queuedStatus(check: QueuedCheck | null, returnedAfterCheck: boolean): SpendStatusView {
+  if (!check) return status('NOT_SUBMITTED');
+  if (check.outcome === 'USES_RESERVE' && !returnedAfterCheck) {
+    return status('RESERVE_CONFIRMATION', { overBy: minorAmount(check.overBaseByMinor, check.currency) });
   }
-  const blocked = check?.outcome === 'BLOCKED' || (check?.outcome === null && check.route === 'BLOCKED');
-  if (check && blocked) {
+  const blocked = check.outcome === 'BLOCKED' || (check.outcome === null && check.route === 'BLOCKED');
+  if (blocked) {
     return status('BLOCKED', {
       blockedReasons: check.outcome === null ? LEGACY_REASONS(check) : check.blockReasons,
-      overBy: check.overByMinor === null ? null : { minor: check.overByMinor, currency: check.currency },
+      overBy: minorAmount(check.overByMinor, check.currency),
     });
   }
 
   return status('NOT_SUBMITTED');
+}
+
+/** Resolves `queuedStatus` from the latest check and the latest `SPEND_APPROVAL` return timestamp (`QĐ-117k`(2)). */
+export function queuedStatusFor(check: QueuedCheck | null, latestSpendReturnAt: Date | null): SpendStatusView {
+  const returnedAfterCheck = check !== null && isSpendReturnedAfterCheck(check.ranAt, latestSpendReturnAt);
+  return queuedStatus(check, returnedAfterCheck);
 }
 
 @Injectable()
@@ -81,8 +95,12 @@ export class SpendStatusService {
     switch (request.state) {
       case 'AWAITING_REQUESTER_REVISION':
         return this.returnedToRequester(request);
-      case 'AWAITING_SPEND_SUBMISSION':
-        return queuedStatus(await this.checks.latest(request.id));
+      case 'AWAITING_SPEND_SUBMISSION': {
+        const check = await this.checks.latest(request.id);
+        const returnedAt =
+          check?.outcome === 'USES_RESERVE' ? await this.decisions.latestSpendReturnAt(request.id) : null;
+        return queuedStatusFor(check, returnedAt);
+      }
       case 'AWAITING_SPEND_DECISION':
         return status('WAITING_SPEND_DECISION');
       case 'WAITING_CONTROLLED':

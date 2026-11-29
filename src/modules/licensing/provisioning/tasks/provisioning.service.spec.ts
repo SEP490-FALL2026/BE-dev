@@ -177,3 +177,38 @@ describe('ProvisioningService.list & get (acting scope vs read scope)', () => {
     expect(view).toEqual({ id: 'task-1' });
   });
 });
+
+describe('ProvisioningService.complete evidence audit', () => {
+  it('adds an empty evidenceDocumentIds array to the completion audit without files', async () => {
+    let after: unknown;
+    const task = {
+      id: 'task',
+      kind: 'GRANT',
+      requestId: null,
+      assignmentId: 'asg',
+      assignment: { planId: 'plan', employeeId: 'emp' },
+      purchase: null,
+    } as ProvisioningTaskRecord;
+    const service = new ProvisioningService(
+      {} as never,
+      {
+        work: async (
+          _actor: unknown,
+          _id: string,
+          action: { write: (ctx: unknown) => Promise<{ after: unknown }> },
+        ) => {
+          after = (await action.write({ tx, task: task, now: new Date(), organizationId: 'org' })).after;
+          return task;
+        },
+      } as never,
+      { views: () => Promise.resolve([{}]) } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { write: () => Promise.resolve([]) } as never,
+      {} as never,
+    );
+    await service.complete(ACTOR, 'task', { evidence: 'done' });
+    expect(after).toMatchObject({ status: 'COMPLETED', evidenceDocumentIds: [] });
+  });
+});

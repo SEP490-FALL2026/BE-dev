@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import type { ApiAccount } from '../../support/api-accounts';
 import type { AccessRequestWire } from '../../support/request-harness';
 import type { Unit } from '../../support/spend-harness';
@@ -90,6 +91,94 @@ describe('the spending approver decides on the phone (US-16-03, integration)', (
 
   afterAll(async () => {
     await h.stop();
+  });
+
+  describe('single items of a request ticket on the phone', () => {
+    it("approves one item of a head's one-step ticket on the phone and holds money only for that item", async () => {
+      // The shared approver is hired by October; December still allows a one-month request.
+      const today = `${h.year}-12-01`;
+      const clock = pretendBusinessToday(h.ctx.app, today);
+      const harnessDay = jest.spyOn(h, 'today').mockReturnValue(today);
+      try {
+        const scope = await h.departmentWithHead('P-MOBILE-SPEND');
+        await h.setItAdminInCharge(scope.department, { employeeId: h.it1.employeeId, account: h.it1 });
+        await h.budgetFor(scope, { total: 10_000_000 });
+        const budget = h.dataOf<{ budget: { costCenter: { id: string }; runningUncommitted: { amount: string } } }>(
+          await request(h.server())
+            .get('/api/v1/budgets/mine')
+            .query({ year: h.year })
+            .set(h.as(scope.head.account))
+            .expect(200),
+        ).budget;
+        expect(budget.costCenter.id).toEqual(expect.any(String));
+        expect(budget.runningUncommitted.amount).toBe('0');
+        const plans = [
+          await h.planOf(
+            await h.subscription(10, 'K2', {
+              startDate: `${h.year}-01-01`,
+              endDate: `${h.year}-12-31`,
+              monthlyPrice: '200000',
+            }),
+          ),
+          await h.planOf(
+            await h.subscription(10, 'K2', {
+              startDate: `${h.year}-01-01`,
+              endDate: `${h.year}-12-31`,
+              monthlyPrice: '200000',
+            }),
+          ),
+        ];
+        const ticket = h.dataOf<{
+          ticket: {
+            id: string;
+            items: Array<{ requestId: string; position: number; state: string; routingMode: string }>;
+          };
+        }>(
+          await request(h.server())
+            .post('/api/v1/request-tickets')
+            .set({ ...h.as(scope.head.account), ...WEB })
+            .send({
+              items: plans.map((planId) => ({
+                planId,
+                termMonths: 1,
+                businessReason: 'Use both tools for the new project',
+              })),
+            })
+            .expect(201),
+        ).ticket;
+        const [first, second] = ticket.items;
+        expect(ticket.items.map((item) => [item.position, item.state, item.routingMode])).toEqual([
+          [1, 'AWAITING_SPEND_DECISION', 'ONE_STEP'],
+          [2, 'AWAITING_SPEND_DECISION', 'ONE_STEP'],
+        ]);
+        await spend(first.requestId, { decision: 'APPROVE' }, h.boss.account, MOBILE).expect(200);
+
+        const detail = async (id: string) =>
+          h.dataOf<{ request: AccessRequestWire }>(await get(`/access-requests/${id}`, h.boss.account).expect(200))
+            .request;
+        expect(await detail(first.requestId)).toMatchObject({
+          state: 'AWAITING_EXECUTION',
+          ticketRef: { id: ticket.id, position: 1, itemCount: 2 },
+        });
+        expect(await detail(second.requestId)).toMatchObject({
+          state: 'AWAITING_SPEND_DECISION',
+          ticketRef: { id: ticket.id, position: 2, itemCount: 2 },
+        });
+        expect(await records(first.requestId)).toEqual([
+          expect.objectContaining({
+            kind: 'SPEND_APPROVAL',
+            decision: 'APPROVED',
+            decided_by_employee_id: h.boss.employeeId,
+          }),
+        ]);
+        expect(await records(second.requestId)).toEqual([]);
+        expect(await commitments(first.requestId)).toEqual([{ state: 'HELD' }]);
+        expect(await commitments(second.requestId)).toEqual([]);
+      } finally {
+        harnessDay.mockRestore();
+        clock.mockRestore();
+      }
+    });
   });
 
   describe('the spend step on a snapshot that is only read (AC-1, AC-2, AC-9)', () => {

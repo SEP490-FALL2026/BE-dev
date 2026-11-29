@@ -1,3 +1,4 @@
+import { isOpenStepState } from './access-request.policy';
 import type { AccessRequestState, NeedStepState, SpendStage } from './access-request.types';
 
 /**
@@ -20,7 +21,7 @@ export type WithdrawalRefusal =
   | 'WITHDRAWAL_AFTER_DECISION';
 
 /** The stages of a request that costs money in which its head may withdraw it (`FR-3.20`, `FR-3.21`, `QĐ-82n` B). */
-const HEAD_MAY_WITHDRAW_AT: readonly SpendStage[] = ['BLOCKED', 'RESERVE_CONFIRMATION'];
+const HEAD_MAY_WITHDRAW_AT: readonly SpendStage[] = ['NOT_SUBMITTED', 'BLOCKED', 'RESERVE_CONFIRMATION'];
 
 export interface WithdrawalFacts {
   actorEmployeeId: string;
@@ -53,7 +54,7 @@ export function undecidedForRequester(
   facts: Pick<WithdrawalFacts, 'state' | 'needStep' | 'hasSpendStep' | 'hasAssessmentStep'>,
 ): boolean {
   if (facts.state === 'AWAITING_REQUESTER_REVISION') return true;
-  if (facts.needStep === 'PENDING' || facts.needStep === 'WAITING') {
+  if (isOpenStepState(facts.needStep)) {
     return facts.state === 'PENDING' || facts.state === 'WAITING_CONTROLLED';
   }
   return facts.needStep === 'NOT_REQUIRED' && undecidedWithoutNeedStep(facts);

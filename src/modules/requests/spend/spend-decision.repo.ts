@@ -39,6 +39,12 @@ export interface NewSpendReturn {
   requestState: AccessRequestState;
 }
 
+/** Shared Prisma filter for a Spending Approver return (`QĐ-117k`(2)); mirrors `notReturnedAfterCheck` in `budget-check.repo.ts`. */
+export const SPEND_APPROVER_RETURN_WHERE = {
+  decision: 'RETURNED',
+  step: { kind: 'SPEND_APPROVAL' },
+} as const;
+
 /**
  * The one writer of what the spending approver decided: the step, the request, the electronic approval record and the
  * snapshot, written together. The record and the snapshot are never changed (`INV-05`).
@@ -117,6 +123,25 @@ export class SpendDecisionRepo {
     const record = step?.approvalRecord;
 
     return record && record.decidedByEmployeeId === employeeId ? record.decision : null;
+  }
+
+  /** Timestamp of the newest SPEND_APPROVAL RETURNED approval record for the request, or null if none. */
+  async latestSpendReturnAt(requestId: string, tx?: DbTx): Promise<Date | null> {
+    return (await this.latestSpendReturnAtOf([requestId], tx)).get(requestId) ?? null;
+  }
+
+  /** Batch variant of {@link latestSpendReturnAt}: newest SPEND_APPROVAL RETURNED timestamp per requestId. */
+  async latestSpendReturnAtOf(requestIds: readonly string[], tx?: DbTx): Promise<Map<string, Date>> {
+    const uniqueIds = [...new Set(requestIds)];
+    if (uniqueIds.length === 0) return new Map();
+    const rows = await (tx ?? this.prisma).approvalRecord.findMany({
+      where: { requestId: { in: uniqueIds }, ...SPEND_APPROVER_RETURN_WHERE },
+      orderBy: [{ requestId: 'asc' }, { decidedAt: 'desc' }],
+      distinct: ['requestId'],
+      select: { requestId: true, decidedAt: true },
+    });
+
+    return new Map(rows.map((row) => [row.requestId, row.decidedAt]));
   }
 
   /** What the approver decided, the newest if the request was decided more than once. */

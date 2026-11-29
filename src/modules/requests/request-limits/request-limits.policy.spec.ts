@@ -1,4 +1,4 @@
-import { judgeNewRequestLimits, weekWindowOf, type LimitFacts } from './request-limits.policy';
+import { judgeNewRequestLimits, openRequestOfPlan, weekWindowOf, type LimitFacts } from './request-limits.policy';
 
 const HCM = 'Asia/Ho_Chi_Minh';
 
@@ -152,5 +152,39 @@ describe('weekWindowOf (QĐ-111h, T-RQ1: the calendar week of the organization, 
 
     expect(weekWindowOf(instant, 'UTC').resetsOn).toBe('2026-11-16');
     expect(weekWindowOf(instant, HCM).resetsOn).toBe('2026-11-23');
+  });
+});
+
+describe('openRequestOfPlan', () => {
+  const openNew = [{ requestId: 'r-open', planId: 'plan-a' }];
+  const openIncludingExempt = [
+    { requestId: 'r-open', planId: 'plan-a' },
+    { requestId: 'r-grace', planId: 'plan-b' },
+  ];
+
+  it('returns undefined for null planId or ROLE_ENDED exemption', () => {
+    expect(openRequestOfPlan({ planId: null, exemption: null, openNew })).toBeUndefined();
+    expect(
+      openRequestOfPlan({ planId: 'plan-a', exemption: 'ROLE_ENDED', openNew, openIncludingExempt }),
+    ).toBeUndefined();
+  });
+
+  it('checks openIncludingExempt for TRANSFER_GRACE and falls back to openNew when absent', () => {
+    expect(openRequestOfPlan({ planId: 'plan-b', exemption: 'TRANSFER_GRACE', openNew, openIncludingExempt })).toEqual({
+      requestId: 'r-grace',
+      planId: 'plan-b',
+    });
+    expect(openRequestOfPlan({ planId: 'plan-a', exemption: 'TRANSFER_GRACE', openNew })).toEqual({
+      requestId: 'r-open',
+      planId: 'plan-a',
+    });
+  });
+
+  it('ignores exempt-only requests when there is no exemption', () => {
+    expect(openRequestOfPlan({ planId: 'plan-b', exemption: null, openNew, openIncludingExempt })).toBeUndefined();
+    expect(openRequestOfPlan({ planId: 'plan-a', exemption: null, openNew, openIncludingExempt })).toEqual({
+      requestId: 'r-open',
+      planId: 'plan-a',
+    });
   });
 });

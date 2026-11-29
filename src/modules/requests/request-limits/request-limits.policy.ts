@@ -84,15 +84,28 @@ export interface LimitVerdict {
   resetsOn: BusinessDate;
 }
 
+/** Finds an open request for `planId` under GH-1, reading exempt requests too when `exemption` is `TRANSFER_GRACE`. */
+export function openRequestOfPlan(input: {
+  planId: string | null;
+  exemption: LimitExemption | null;
+  openNew: readonly OpenNewRequest[];
+  openIncludingExempt?: readonly OpenNewRequest[];
+}): OpenNewRequest | undefined {
+  if (input.planId === null) return undefined;
+  if (input.exemption === 'TRANSFER_GRACE') {
+    return (input.openIncludingExempt ?? input.openNew).find((open) => open.planId === input.planId);
+  }
+  if (input.exemption !== null) return undefined;
+
+  return input.openNew.find((open) => open.planId === input.planId);
+}
+
 export function judgeNewRequestLimits(facts: LimitFacts): LimitVerdict {
   const base = { openRequestId: null, resetsOn: facts.resetsOn };
   // A request in the grace of a transfer is left out of the count (GH-2), not out of the duplicate: a second open request of the same plan, an exempt one
   // included, is refused (`QĐ-110q` frees the count of the limit, it does not let the same software be asked for twice).
   if (facts.exemption === 'TRANSFER_GRACE') {
-    const duplicate =
-      facts.planId === null
-        ? undefined
-        : (facts.openIncludingExempt ?? facts.openNew).find((open) => open.planId === facts.planId);
+    const duplicate = openRequestOfPlan(facts);
 
     return duplicate
       ? { ...base, refusal: 'HAS_OPEN_REQUEST', openRequestId: duplicate.requestId, sentThisWeek: 0 }
@@ -101,7 +114,7 @@ export function judgeNewRequestLimits(facts: LimitFacts): LimitVerdict {
   if (facts.exemption !== null) return { ...base, refusal: null, sentThisWeek: 0 };
 
   const counted = { ...base, sentThisWeek: facts.sentThisWeek };
-  const samePlan = facts.planId === null ? undefined : facts.openNew.find((open) => open.planId === facts.planId);
+  const samePlan = openRequestOfPlan(facts);
   if (samePlan) return { ...counted, refusal: 'HAS_OPEN_REQUEST', openRequestId: samePlan.requestId };
   if (facts.sentThisWeek >= facts.weeklyLimit) return { ...counted, refusal: 'OPEN_LIMIT_REACHED' };
 

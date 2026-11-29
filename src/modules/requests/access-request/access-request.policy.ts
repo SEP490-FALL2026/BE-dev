@@ -3,7 +3,9 @@ import {
   K1_ANNUAL_COMMITMENT_MONTHS,
   k1PaidThroughOn,
   k1RemainingBillingStart,
+  termRuleOf,
   type TermKind,
+  type TermRefusal,
 } from '../../../core/term-limit';
 import type { RequestRouting } from './routing.policy';
 /**
@@ -247,3 +249,41 @@ export const isK1AnnualPlan = (plan: {
   provisioningType: TermKind;
   referenceCommitmentMonths?: number | null;
 }): boolean => plan.provisioningType === 'K1' && plan.referenceCommitmentMonths === K1_ANNUAL_COMMITMENT_MONTHS;
+
+/** Whether an approval or assessment step is still open (`PENDING` or waiting under control). */
+export type RequestStepState =
+  'PENDING' | 'WAITING' | 'APPROVED' | 'REJECTED' | 'CLOSED' | 'COMPLETED' | 'NOT_REQUIRED';
+
+export const isOpenStepState = (state: RequestStepState): boolean => state === 'PENDING' || state === 'WAITING';
+
+export type TermRefusalDetails =
+  { contractEndDate: BusinessDate | null } | { maxMonths: number; provisioningType?: TermKind };
+
+/** Extra details returned to callers when a requested term is refused. */
+export function termDetailsOf(error: {
+  reason: TermRefusal;
+  contractEndDate: BusinessDate | null;
+  kind: TermKind | null;
+}): TermRefusalDetails | null {
+  if (error.reason === 'TERM_CONTRACT_ENDED' || error.reason === 'K1_ANNUAL_CONTRACT_TOO_SHORT') {
+    return { contractEndDate: error.contractEndDate };
+  }
+  if (error.reason !== 'TERM_MONTHS_OUT_OF_RANGE') return null;
+  const { maxMonths } = termRuleOf(error.kind ?? 'K2');
+
+  return { maxMonths, ...(error.kind === null ? {} : { provisioningType: error.kind }) };
+}
+
+export const RECORDED_AS = { APPROVE: 'APPROVED', REJECT: 'REJECTED', RETURN: 'RETURNED' } as const;
+export type AskedDecision = keyof typeof RECORDED_AS;
+export type RecordedDecision = (typeof RECORDED_AS)[AskedDecision];
+
+/** Maps a recorded decision on the latest closed step back to `ALREADY_DECIDED` when it matches `asked`. */
+export function replayOutcome(
+  recorded: RecordedDecision | null | undefined,
+  asked: AskedDecision,
+): { outcome: RecordedDecision; reason: 'ALREADY_DECIDED' } | null {
+  if (recorded !== RECORDED_AS[asked]) return null;
+
+  return { outcome: recorded, reason: 'ALREADY_DECIDED' };
+}

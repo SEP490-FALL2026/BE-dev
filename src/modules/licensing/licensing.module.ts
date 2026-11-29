@@ -1,3 +1,5 @@
+import { ProvisioningEvidenceFilesController } from './provisioning/evidence-files/provisioning-evidence-files.controller';
+import { ProvisioningEvidenceFilesService } from './provisioning/evidence-files/provisioning-evidence-files.service';
 import { Module } from '@nestjs/common';
 import { LicensingSeatMonthFacadeModule } from './licensing-seat-month-facade.module';
 import { ConfigService } from '@nestjs/config';
@@ -15,7 +17,6 @@ import { AssignmentCarryRepo } from './assignment/assignment-carry.repo';
 import { AssignmentFactsRepo } from './assignment/renewal/assignment-facts.repo';
 import { AssignmentRenewalService } from './assignment/renewal/assignment-renewal.service';
 import { AssignmentDepartmentRepo } from './assignment/assignment-department.repo';
-import { RevocationCompletedFactsReader } from './provisioning/revocation-completion/revocation-completed-facts.service';
 import { AssignmentRepo } from './assignment/assignment.repo';
 import { AssignmentRevocationRepo } from './assignment/assignment-revocation.repo';
 import { UsageFactsRepo } from './assignment/usage-facts.repo';
@@ -124,7 +125,7 @@ import { OpenGrantTaskService } from './provisioning/open-grants/open-grant-task
 import { RevocationReadRepo } from './provisioning/revocation-read.repo';
 import { RevocationViewService } from './provisioning/revocation-view.service';
 import { RevocationRecorder } from './provisioning/revocation-recorder.service';
-import { RevocationTaskFactory } from './provisioning/revocation-task-factory.service';
+import { RevocationTaskFactory } from './provisioning/revocation-open/provisioning-revocation-open.service';
 import { RevocationService } from './provisioning/revocation.service';
 import { RevocationWithdrawalService } from './provisioning/revocation-withdrawal/revocation-withdrawal.service';
 import { ForRevocationWithdrawalService } from './provisioning/revocation-withdrawal/for-revocation-withdrawal.service';
@@ -198,6 +199,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     OperatingParametersModule,
   ],
   controllers: [
+    ProvisioningEvidenceFilesController,
     AssignmentsController,
     MachineAccountController,
     SubscriptionSeatsController,
@@ -222,7 +224,6 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     LicensingAlerts,
     AssignmentRepo,
     AssignmentRevocationRepo,
-    RevocationCompletedFactsReader,
     AssignmentDepartmentRepo,
     AssignmentSeatOccupancy,
     AssignmentServiceAccountReader,
@@ -267,6 +268,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     ProvisioningGrantService,
     ProvisioningService,
     ProvisioningGrantCompletion,
+    ProvisioningEvidenceFilesService,
     ProvisioningDecisionService,
     ProvisioningCancellationService,
     ProvisioningFailureService,
