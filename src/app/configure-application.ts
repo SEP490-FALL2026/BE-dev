@@ -63,7 +63,9 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
     .setTitle('Software License Management API')
     .setDescription(
       'Internal software license and technology cost API. A text field whose description says it is trimmed has its leading and ' +
-        'trailing whitespace removed before it is checked; for the other text fields the description makes no such promise.',
+        'trailing whitespace removed before it is checked; for the other text fields the description makes no such promise. ' +
+        'Localized user-facing text follows the Accept-Language header (vi or en; defaults to vi) and sets Content-Language; ' +
+        'success envelopes preserve the machine key in message and include the localized text (or null when untranslated) in messageText.',
     )
     .setVersion('1.0')
     .setOpenAPIVersion('3.0.0')

@@ -59,6 +59,7 @@ describe('password self-service over HTTP (integration, real PostgreSQL): reset 
       expect(bodyOf(response)).toEqual({
         success: true,
         message: 'AUTH.PASSWORD_RESET',
+        messageText: null,
         data: { passwordReset: true },
       });
       // No session is issued: the owner signs in afterwards.

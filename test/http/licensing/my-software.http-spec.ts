@@ -74,6 +74,7 @@ describe('my software rights route (e2e, no database)', () => {
     expect(response.body).toEqual({
       success: true,
       message: 'ME.SOFTWARE_RIGHTS_LISTED',
+      messageText: null,
       data: {
         asOf: '2026-10-23',
         view: 'current',

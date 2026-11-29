@@ -577,7 +577,7 @@ describe('SEC-UPGRADE-RV-01: the security upgrades through the modules Nest load
     ] as const)(
       'refuses %s with %i, recognizing the error the installed parser really raises',
       async (_name, headers, body, status, type, code = undefined) => {
-        let call = request(server()).post('/api/v1/upgrade-probe/subscription-update');
+        let call = request(server()).post('/api/v1/upgrade-probe/subscription-update').set('Accept-Language', 'en');
         for (const [name, value] of Object.entries(headers)) call = call.set(name, value);
 
         const response = await call.send(body);
@@ -601,7 +601,12 @@ describe('SEC-UPGRADE-RV-01: the security upgrades through the modules Nest load
     const employees = () => request(server()).post('/api/v1/employee-imports').set(asAdmin);
     const seats = () => request(server()).post('/api/v1/seat-baseline-imports').set(asAdmin);
     const raw = (path: string, contentType: string, body: string) =>
-      request(server()).post(path).set(asAdmin).set('content-type', contentType).send(body);
+      request(server())
+        .post(path)
+        .set(asAdmin)
+        .set('Accept-Language', 'en')
+        .set('content-type', contentType)
+        .send(body);
 
     it('hands the file bytes, and the form fields, to the service of each route', async () => {
       await employees().attach('file', csv, 'people.csv').expect(422);

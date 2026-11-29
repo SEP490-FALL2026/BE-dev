@@ -223,6 +223,7 @@ describe('account management over HTTP (integration, real PostgreSQL): role gran
       expect(response.body).toEqual({
         success: true,
         message: 'HEALTH.READINESS_CHECKED',
+        messageText: null,
         data: { status: 'ready', checks: [{ name: 'database', status: 'up' }] },
       });
     });

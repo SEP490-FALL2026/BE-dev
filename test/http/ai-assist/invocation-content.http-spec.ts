@@ -86,7 +86,7 @@ describe('the content of a call of the AI (e2e, no database)', () => {
         .set('Authorization', as(['SUPER_ADMIN'], 'root-account'))
         .expect(200);
 
-      expect(bodyOf(response)).toEqual({ success: true, message: 'AI.CONTENT_READ', data: CONTENT });
+      expect(bodyOf(response)).toEqual({ success: true, message: 'AI.CONTENT_READ', messageText: null, data: CONTENT });
       expect(read).toHaveBeenCalledWith(expect.objectContaining({ appUserId: 'root-account' }), INVOCATION_ID);
     });
 

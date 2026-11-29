@@ -84,6 +84,7 @@ describe('GET /api/v1/access-request-timing-summary (W6-13)', () => {
     expect(response.body).toEqual({
       success: true,
       message: 'ACCESS_REQUEST.TIMING_SUMMARY_FETCHED',
+      messageText: 'Đã lấy thống kê thời gian xử lý yêu cầu.',
       data: SAMPLE_SUMMARY,
     });
   });

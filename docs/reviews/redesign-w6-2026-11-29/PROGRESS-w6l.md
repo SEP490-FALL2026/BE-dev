@@ -21,10 +21,10 @@
 | C-PAR | W6-10 | xong | `21d83e5a` (+ fix `e72adbd2`) | §7.2 (A–G), §10.3 | CI #1b PASS `parameter-reason-schema`, `operating-parameters-http`; `unit` `7/7` (`60/60`) | M `20261213000000` (`regexp_replace`); LUẬT 4(a) |
 | C-AUD | W6-11 | xong | `2f88a6ea` + `cc2e4b63` (+ fix `e72adbd2`) | §7.1 (A–M) | CI #1b PASS `http-contract` `131/131`; Filter `6/6` (`49/49`); Catalog `7/7` (`58/58`); `test:gates` `18/18` (`361/361`) | `D-2`, `D-3`; 378 actions, 5 họ động, 5 non-writers |
 | C-POL | W6-12 | xong | `74c7432e` | §7.3 (A–H) | CI #1 & #1b PASS `policies-document.http-spec.ts` + `policy-document-published-only.integration-spec.ts`; `unit` `12/12` (`107/107`) | `BODYLESS_RESPONSES` + `409` |
-| C-KPI2 | W6-13 | xong (1 fixture Ca A chờ CI #2) | `39836d58` (+ fix `e72adbd2`) | §7.4 (A–H, C2–C7, D2, D3) | CI #1b PASS `access-request-timing-summary.http-spec.ts` + C, C2, C4, C5, D, D2, D3; đã sửa Ca A tách 4 nhân viên riêng trong phòng (chờ CI #2) | Khóa `(requestId, stepCreatedAt)`, `medianOfSeconds`, loại `SERVICE_ACCOUNT` |
+| C-KPI2 | W6-13 | xong-fix chờ CI #2 | `39836d58` (+ `e72adbd2`, `cbf7fd4e`) | §7.4 (A–H, C2–C7, D2, D3) | CI #1b PASS `access-request-timing-summary.http-spec.ts` + C, C2, C4, C5, D, D2, D3; đã sửa Ca A tách 4 nhân viên riêng (`cbf7fd4e`) | Khóa `(requestId, stepCreatedAt)`, `medianOfSeconds`, loại `SERVICE_ACCOUNT` |
 | C-K3 | W6-15 | xong | `eccc4c3a` | §7.5 (A–H) | CI #1 & #1b PASS `plan-declaration`, `openapi-input-enums`, `plan-http`, `application-intake-http`; `contract-link-integrity` giữ đúng 4 đỏ nền | LUẬT 4(b) xóa `:25`,`:140` & giữ `:182` |
-| Kiểm gộp | — | xong | `24aecf41` + `e72adbd2` | PLAN §7 | `482` ops (+3/-0, `k3In=0`, `0` mã nội bộ mới); `typecheck`, `lint`, `arch:check`, `rules:check`, `test:gates` `18/18`, `seed` `51/51`; CI #1b `7/8` đỏ mới đã xanh, `1` fixture Ca A sửa trước M-MSG | Chuyển sang M-MSG |
-| M-MSG | W6-16 | đang làm | — | §7.6 (A–G) | — | TDD RED → GREEN → CI #2 |
+| Kiểm gộp | — | xong | `24aecf41` + `e72adbd2` + `cbf7fd4e` | PLAN §7 | `482` ops (+3/-0, `k3In=0`, `0` mã nội bộ mới); `typecheck`, `lint`, `arch:check`, `rules:check`, `test:gates`, `seed` `51/51` | Sẵn sàng CI #2 cùng M-MSG |
+| M-MSG | W6-16 | xong-unit | (vừa commit M-MSG) | §7.6 (A–G), §10.1 | `typecheck`, `eslint`, `prettier`, `arch:check` (`3320`/`17982`), `rules:check` (`565`/`4243`), `openapi:export && arch:docs:check` (`482` ops, `0` mã nội bộ mới), `test:gates` `19/19` (`363/363`), unit `20/20` (`288/288`) | 155 mã lỗi + 63 khóa thành công (`65` ops); 776 lỗi & 410 khóa nợ đợt 8 ở `pkg/m-msg.md`; chờ CI #2 |
 
 ## Đột biến (chạy tay, `git restore`, chạy lại xanh)
 
@@ -36,6 +36,7 @@
 | C-POL | W6-12 | Sửa tạm `HTML_ESCAPES['<']` thành `'<'` (`policy-document.policy.ts`) | ĐỎ 1/9 (Ca E `escapes HTML special characters`) | Khôi phục `'&lt;'`, 9/9 PASS (`12/12` suites `107/107`) |
 | C-KPI2 | W6-13 | Bỏ trừ `requestExcluded` (`request-timing-summary.policy.ts:174-176`) | ĐỎ C7 (`11400`→`15000`) & Service test (`3600`→`7200`) | Khôi phục `- requestExcluded`, `3/3` suites `26/26` PASS |
 | C-K3 | W6-15 | Thêm lại `'K3'` vào `provisioningTypeInput` (`plan.dto.ts`) | ĐỎ 1/10 (`plan.dto.spec.ts`: `refuses K3 on declare, update, and list query inputs`) | Khôi phục `'K1','K2','K4','K5'`, `plan.dto.spec.ts` 10/10 PASS |
+| M-MSG | W6-16 (Ca F) | Đặt `POLICY.NOT_FOUND.en = ''` (`w6-core.messages.ts`) | ĐỎ `user-messages.gate-spec.ts` (`policyDocumentGet 404 POLICY.NOT_FOUND: empty en translation`) | Khôi phục, `test:gates` `19/19` (`363/363`) PASS |
 
 ## CI GitHub
 
@@ -43,4 +44,4 @@
 | --- | --- | --- | --- | --- | --- |
 | 0 | Nền `dev` | `dev` | [`46116992628`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46116992628) | `select`, `quality`, `http-contract`, `integration-inband` PASS; `integration (1/2/3)` 637 đỏ / 108 file (638 mục summary) | Mốc gốc |
 | 1 | Kiểm gộp #1 | `feat/redesign-w6l` | [`46315045462`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46315045462) | `select`, `quality`, `integration-inband`, `e2e-smoke` PASS; `http-contract` 2938/2940 PASS (2 đỏ); `integration (1/2/3)` 644 đỏ | +8 đỏ mới — đã sửa & ghi `FIX-TEST-w6l.md` |
-| 1b | Xác nhận fix #1 | `feat/redesign-w6l` | [`46317867374`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46317867374) | `select`, `quality`, `http-contract` (`131/131`), `integration-inband`, `e2e-smoke` PASS; `integration (1)` & `(3)` trùng khít nền; `integration (2)` +1 | Chỉ còn 1 ca mới (`access-request-timing-summary` Ca A trùng nhân viên xin cùng plan → 409 `ALREADY_HOLDS_ACCESS`); đã sửa fixture tách nhân viên để kiểm ở CI #2 |
+| 1b | Xác nhận fix #1 | `feat/redesign-w6l` | [`46317867374`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46317867374) | `select`, `quality`, `http-contract` (`131/131`), `integration-inband`, `e2e-smoke` PASS; `integration (1)` & `(3)` trùng khít nền; `integration (2)` +1 | Chỉ còn 1 ca mới (`access-request-timing-summary` Ca A → 409 `ALREADY_HOLDS_ACCESS`); đã sửa fixture (`cbf7fd4e`) chờ CI #2 |

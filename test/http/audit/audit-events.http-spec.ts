@@ -101,6 +101,7 @@ describe('GET /api/v1/audit-events (e2e)', () => {
       expect(response.body).toEqual({
         success: true,
         message: 'AUDIT.EVENTS_LISTED',
+        messageText: 'Đã lấy danh sách sự kiện nhật ký hệ thống.',
         data: {
           items: [
             {

@@ -152,6 +152,7 @@ describe('Application foundation (e2e)', () => {
       .expect({
         success: true,
         message: 'HEALTH.LIVENESS_CHECKED',
+        messageText: null,
         data: { status: 'ok' },
       });
   });
@@ -232,6 +233,7 @@ describe('Application foundation (e2e)', () => {
         expect(bodyOf(response)).toEqual({
           success: true,
           message: 'HEALTH.LIVENESS_CHECKED',
+          messageText: null,
           data: { status: 'ok' },
         });
       });
@@ -253,6 +255,7 @@ describe('Application foundation (e2e)', () => {
       .expect({
         success: true,
         message: 'COMMON.SUCCESS',
+        messageText: null,
         data: { accepted: true },
       });
 
@@ -284,7 +287,11 @@ describe('Application foundation (e2e)', () => {
       return head + MARKER + 'x'.repeat(bytes - head.length - tail.length - MARKER.length) + tail;
     };
     const post = (path: string, body: string) =>
-      request(app!.getHttpServer()).post(path).set('content-type', 'application/json').send(body);
+      request(app!.getHttpServer())
+        .post(path)
+        .set('Accept-Language', 'en')
+        .set('content-type', 'application/json')
+        .send(body);
 
     it('reads a body of exactly the limit', async () => {
       expect(Buffer.byteLength(probeBody(LIMIT))).toBe(LIMIT);
@@ -319,7 +326,7 @@ describe('Application foundation (e2e)', () => {
     const SECRET = 'SECRET-FIELD-VALUE';
     const LOGIN = '/api/v1/auth/login';
     const post = (headers: Record<string, string>, body: string | Buffer) => {
-      let call = request(app!.getHttpServer()).post(LOGIN);
+      let call = request(app!.getHttpServer()).post(LOGIN).set('Accept-Language', 'en');
       for (const [name, value] of Object.entries(headers)) call = call.set(name, value);
 
       return call.send(body);
