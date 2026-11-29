@@ -4,13 +4,13 @@ Ngày 10/11/2026. Docs commit `9800c31` trên `main` (**chưa push**). Phạm vi
 
 ## 1. Revision được mô tả
 
-| Mục                   | Giá trị                                                                                                                                 |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| BE                    | nhánh `fix/review-mf145`, commit `379dc01138c5840631b312e04d8f9775c3030e4a`, sinh từ `git clone` sạch (workspace BE nằm trong worktree) |
-| `openapi.json` sha256 | `3081ec40cde7585c3541f2b804bbe24b2ee96da9477769b81c345ba01060ae3d`                                                                      |
-| Nghiệp vụ             | Docs `5bb2e6a` (`QĐ-109`)                                                                                                               |
-| Số operation          | 341 → **381**                                                                                                                           |
-| Trạng thái            | **CHƯA deploy** (VPS còn WDP `main` `bd6cbb9a`, contract `8bc889bc…`). README, vai, luồng, demo và `ai-integration-guide.md` đều ghi rõ |
+| Mục | Giá trị |
+| --- | --- |
+| BE | nhánh `fix/review-mf145`, commit `379dc01138c5840631b312e04d8f9775c3030e4a`, sinh từ `git clone` sạch (workspace BE nằm trong worktree) |
+| `openapi.json` sha256 | `3081ec40cde7585c3541f2b804bbe24b2ee96da9477769b81c345ba01060ae3d` |
+| Nghiệp vụ | Docs `5bb2e6a` (`QĐ-109`) |
+| Số operation | 341 → **381** |
+| Trạng thái | **CHƯA deploy** (VPS còn WDP `main` `bd6cbb9a`, contract `8bc889bc…`). README, vai, luồng, demo và `ai-integration-guide.md` đều ghi rõ |
 
 ## 2. Operation thêm / đổi / bỏ (kết quả `--compare` với manifest `01757398`)
 
@@ -46,12 +46,12 @@ và mục **Mobile**; bỏ hàng Finance rà soát và hỏi Finance; thêm 8 th
 
 ## 4. Bảng mobile tóm tắt (chi tiết: `mobile-api-map.md`)
 
-| Vai                            | Dùng được trên mobile (`QĐ-61b`)                                                                                                                                                                                                                                                                                                   | Chỉ web                                                                                                                                                     | Ngoài phạm vi / thiếu API                                                                                                                                                                                                                                                           |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Employee                       | `meSoftwareRightList`; `requestableApplication*`, `requestablePlan*`, `accessRequestPreview`, `accessRequestSubmit` (phần mềm đã có trong danh mục); `meAccessRequestList`, `accessRequestGet`, `accessRequestEventList`, `accessRequestTimingsGet`, `accessRequestWithdraw`; `notification*`; `authLogin/Refresh/Logout`, `meGet` | nháp, `accessRequestResubmit`, Request tiếp tục, hoàn trả, đề xuất phần mềm ngoài danh mục, yêu cầu nhóm, báo lỗi SaaS                                      | kho key + biometric (`QĐ-61c/61d`; Employee không có route xem key — **thiếu API**), push FCM, "bộ công cụ chuẩn", thời hạn 3/6/12 tháng, dự án, tài khoản dùng chung, "Instant Seat" (**thiếu API**: `stock` chỉ ở `grantQueueList`), thông tin tài khoản được cấp (**thiếu API**) |
-| Trưởng phòng                   | `needDecisionList`, `accessRequestGet`, `accessRequestSimilarSeatList`, `accessRequestNeedDecide`                                                                                                                                                                                                                                  | yêu cầu nhóm theo dòng, trình lô + `spendReserveConfirm`, ghost seat, ngân sách, điều chuyển, nghỉ việc, điều chỉnh thuê bao, `departmentAccessRequestList` | badge "ngoài bộ chuẩn", "thời hạn dài"                                                                                                                                                                                                                                              |
-| Người duyệt chi                | `spendApprovalList`, `spendApprovalGet` (snapshot chỉ đọc), `spendApprovalDecide`                                                                                                                                                                                                                                                  | lô (`spendBatch*`), từng dòng nhóm, phiên bản ngân sách, `budgetTable`/`budgetSummary`                                                                      | "ý kiến Finance" (đã bỏ); kế hoạch nói Người duyệt chi duyệt cả bước nhu cầu của yêu cầu trưởng phòng — code mới là **một bước** gộp                                                                                                                                                |
-| IT Admin, Finance, Super Admin | —                                                                                                                                                                                                                                                                                                                                  | tất cả                                                                                                                                                      | ngoài phạm vi `QĐ-61b`                                                                                                                                                                                                                                                              |
+| Vai | Dùng được trên mobile (`QĐ-61b`) | Chỉ web | Ngoài phạm vi / thiếu API |
+| --- | --- | --- | --- |
+| Employee | `meSoftwareRightList`; `requestableApplication*`, `requestablePlan*`, `accessRequestPreview`, `accessRequestSubmit` (phần mềm đã có trong danh mục); `meAccessRequestList`, `accessRequestGet`, `accessRequestEventList`, `accessRequestTimingsGet`, `accessRequestWithdraw`; `notification*`; `authLogin/Refresh/Logout`, `meGet` | nháp, `accessRequestResubmit`, Request tiếp tục, hoàn trả, đề xuất phần mềm ngoài danh mục, yêu cầu nhóm, báo lỗi SaaS | kho key + biometric (`QĐ-61c/61d`; Employee không có route xem key — **thiếu API**), push FCM, "bộ công cụ chuẩn", thời hạn 3/6/12 tháng, dự án, tài khoản dùng chung, "Instant Seat" (**thiếu API**: `stock` chỉ ở `grantQueueList`), thông tin tài khoản được cấp (**thiếu API**) |
+| Trưởng phòng | `needDecisionList`, `accessRequestGet`, `accessRequestSimilarSeatList`, `accessRequestNeedDecide` | yêu cầu nhóm theo dòng, trình lô + `spendReserveConfirm`, ghost seat, ngân sách, điều chuyển, nghỉ việc, điều chỉnh thuê bao, `departmentAccessRequestList` | badge "ngoài bộ chuẩn", "thời hạn dài" |
+| Người duyệt chi | `spendApprovalList`, `spendApprovalGet` (snapshot chỉ đọc), `spendApprovalDecide` | lô (`spendBatch*`), từng dòng nhóm, phiên bản ngân sách, `budgetTable`/`budgetSummary` | "ý kiến Finance" (đã bỏ); kế hoạch nói Người duyệt chi duyệt cả bước nhu cầu của yêu cầu trưởng phòng — code mới là **một bước** gộp |
+| IT Admin, Finance, Super Admin | — | tất cả | ngoài phạm vi `QĐ-61b` |
 
 ## 5. Lệch nghiệp vụ (code ≠ BRD/QĐ/kế hoạch) — tài liệu mô tả đúng code
 
@@ -85,14 +85,14 @@ và mục **Mobile**; bỏ hàng Finance rà soát và hỏi Finance; thêm 8 th
 
 Chạy từ `Docs/Figma UI-UX/API-Integration` (BE = bản clone sạch `fix/review-mf145` `379dc011`):
 
-| Lệnh                                                                                              | Kết quả                                                                                |
-| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `node tools/build-api-docs.mjs --be <clone>` (sinh)                                               | exit 0; 381 operation · 381 annotated · field rows explained 5015/5015 (+5 union rows) |
-| `node tools/build-api-docs.mjs --be <clone> --check`                                              | exit 0: `OK: 381 operations · 381 annotated · field rows explained 5015/5015`          |
-| `API_DOCS_BE=<clone> node --test "tools/test/*.test.mjs"`                                         | 45 test, 45 pass, 0 fail                                                               |
-| `python Diagrams/tools/check_links.py` (từ `Docs`)                                                | `ok links checked=712 anchors checked=155 broken=0`                                    |
-| `node ../Code/BE-dev-software-license-management/scripts/check-rules.mjs --workspace` (từ `Docs`) | `BE: 606 files, 4197 links, 0 errors`                                                  |
-| `--compare` với manifest `01757398` + OpenAPI cũ khớp sha256                                      | contract đổi: 47 thêm, 7 bỏ, 109 đổi, 134 schema dùng chung                            |
+| Lệnh | Kết quả |
+| --- | --- |
+| `node tools/build-api-docs.mjs --be <clone>` (sinh) | exit 0; 381 operation · 381 annotated · field rows explained 5015/5015 (+5 union rows) |
+| `node tools/build-api-docs.mjs --be <clone> --check` | exit 0: `OK: 381 operations · 381 annotated · field rows explained 5015/5015` |
+| `API_DOCS_BE=<clone> node --test "tools/test/*.test.mjs"` | 45 test, 45 pass, 0 fail |
+| `python Diagrams/tools/check_links.py` (từ `Docs`) | `ok links checked=712 anchors checked=155 broken=0` |
+| `node ../Code/BE-dev-software-license-management/scripts/check-rules.mjs --workspace` (từ `Docs`) | `BE: 606 files, 4197 links, 0 errors` |
+| `--compare` với manifest `01757398` + OpenAPI cũ khớp sha256 | contract đổi: 47 thêm, 7 bỏ, 109 đổi, 134 schema dùng chung |
 
 **Giới hạn của kiểm tra:** `--check` chứng minh mọi operation có mục, mọi dòng field có nghĩa, mọi link/anchor đúng và ví dụ request hợp schema; **không** chứng minh nghĩa nghiệp vụ đúng và **không** gọi API thật.
 Nghĩa nghiệp vụ trong annotation, glossary và flow do đọc controller/DTO/`*.http-errors.ts`/service của BE; chưa chạy BE để xác nhận hành vi. Một ca ban đầu test generator đỏ (2 test) và `--check` còn 830 vấn đề — đều hết sau khi viết annotation và glossary.

@@ -6,11 +6,11 @@
 
 ## Tình trạng
 
-| Gói       | Status      | Commit     | Ghi chú                                                                                                     |
-| --------- | ----------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
-| 1 (MF4-A) | **DONE**    | `3e45d2d5` | ✓ 12 file commit; test C4-03 logic OK (Docker chưa chạy integration); C4-07, C4-08(a) field/logic thêm xong |
-| 5 (MF4-B) | **BLOCKED** | —          | Phụ thuộc gói 3 (chat A): chờ gói 3 xong merge `feat/qd103-108-mf145`                                       |
-| 6 (MF4-C) | **BLOCKED** | —          | Phụ thuộc gói 3, gói 5: chờ cả hai                                                                          |
+| Gói | Status | Commit | Ghi chú |
+|-----|--------|--------|---------|
+| 1 (MF4-A) | **DONE** | `3e45d2d5` | ✓ 12 file commit; test C4-03 logic OK (Docker chưa chạy integration); C4-07, C4-08(a) field/logic thêm xong |
+| 5 (MF4-B) | **BLOCKED** | — | Phụ thuộc gói 3 (chat A): chờ gói 3 xong merge `feat/qd103-108-mf145` |
+| 6 (MF4-C) | **BLOCKED** | — | Phụ thuộc gói 3, gói 5: chờ cả hai |
 
 ## Blocker
 
@@ -19,7 +19,6 @@
 > Gói 6 cần định nghĩa Request đang chờ duyệt chi của gói 3: làm gói 5 trước, gói 6 sau khi chat A báo gói 3 xong (merge feat/qd103-108-mf145).
 
 **Tác vụ tiếp theo:**
-
 1. Chờ chat A commit gói 3 (MF1-B)
 2. Merge gói 3 vào nhánh hiện tại
 3. Làm gói 5 (MF4-B — dòng `BM-10` và dọn phiên bản cũ)

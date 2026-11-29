@@ -11,12 +11,12 @@
 
 ## Tổng kết
 
-| Mức      | Số  | Mã              |
-| -------- | --- | --------------- |
-| Critical | 0   | —               |
-| Required | 2   | B3A-01, B3A-02  |
-| Optional | 8   | B3A-03 … B3A-10 |
-| Nit      | 4   | B3A-11 … B3A-14 |
+| Mức | Số | Mã |
+| --- | --- | --- |
+| Critical | 0 | — |
+| Required | 2 | B3A-01, B3A-02 |
+| Optional | 8 | B3A-03 … B3A-10 |
+| Nit | 4 | B3A-11 … B3A-14 |
 
 ---
 
@@ -59,7 +59,7 @@
   days again").
 - **Kịch bản:** Lượt tuần thứ Hai tạo `G4 MONITOR` cho Bình; thứ Tư Bình bắt đầu nghỉ dài hoặc hồ sơ nghỉ việc vào `HANDING_OVER`; thứ Năm IT đẩy
   sớm ⟹ `ESCALATED`, trưởng phòng nhận `GHOST_SEAT_NEW` về một người đang nghỉ dài/bàn giao — đúng loại "báo động giả" mà cổng 3 sinh ra để chặn.
-  Lượt tuần sau mới đóng (`closeLeftOut`, `usage-rules-seat.service.ts:181-193`), sau khi trưởng phòng đã bị báo. Code lại kiểm _mới_ vế ân hạn
+  Lượt tuần sau mới đóng (`closeLeftOut`, `usage-rules-seat.service.ts:181-193`), sau khi trưởng phòng đã bị báo. Code lại kiểm *mới* vế ân hạn
   điều chuyển của cùng cổng 3 (`getTransfersInOverlap`), nên hai vế còn lại của cổng 3 bị bỏ không nhất quán.
 - **Căn cứ:** BRD `FR-4.12` hàng _Theo dõi_: "đẩy sớm … **vẫn qua đủ 8 cổng lọc của `FR-4.9`**"; `QĐ-111ay` "giữ 8 cổng lọc"; `FR-4.9` điều kiện 3
   (nghỉ dài, _đang bàn giao_, ân hạn điều chuyển là một cổng).
@@ -112,7 +112,7 @@
   `totalItems: 0, totalPages: 0`; FE tưởng danh sách rỗng và mất nút quay lại. Mọi collection khác của repo đếm bằng câu riêng trong snapshot
   (`registry-query.repo.ts`, `identity.repo.ts:385-395`) nên chỉ hai chỗ mới này lệch.
 - **Cách sửa:** đổi câu cuối thành `WITH … , numbered AS (SELECT …, count(*) OVER() AS total FROM cells) SELECT … FROM (SELECT 1) one LEFT JOIN LATERAL
-(SELECT * FROM numbered ORDER BY … LIMIT … OFFSET …) n ON true` rồi lấy `total` từ một CTE `SELECT count(*) FROM cells` riêng (`CROSS JOIN (SELECT count(*) AS total FROM cells) t`);
+  (SELECT * FROM numbered ORDER BY … LIMIT … OFFSET …) n ON true` rồi lấy `total` từ một CTE `SELECT count(*) FROM cells` riêng (`CROSS JOIN (SELECT count(*) AS total FROM cells) t`);
   bỏ dòng có cột null khi trang rỗng. Hoặc đơn giản: câu `count` thứ hai trong cùng `RepeatableRead` như `identity.repo.ts`.
 - **Test:** `usage-overview.integration-spec.ts` "the page and the range": trang vượt cuối ⟹ `items: []`, `totalItems` bằng tổng thật; tương tự `usage-import-history`.
 
@@ -198,7 +198,7 @@
 - **US-1.4:** `DUPLICATE_FILE` cảnh báo không chặn, cùng nguồn + hash + `COMPLETED`, ≤ 3 cảnh báo < trần 10 của codec; `importId` = dòng không khớp của
   chính import ∪ lần đầu/cuối, snapshot `RepeatableRead`.
 - **US-2.1:** `collection { state, lastAcceptedAt }` trong cùng câu (sub-select), `lastAcceptedAt` của đăng ký đang mở, lịch sử `valid_from DESC, created_at DESC,
-id DESC` + đếm cùng snapshot, máy ngoài tổ chức ⟹ 404, người giữ đọc một lần cho cả trang, `pageSize ≤ 100`.
+  id DESC` + đếm cùng snapshot, máy ngoài tổ chức ⟹ 404, người giữ đọc một lần cho cả trang, `pageSize ≤ 100`.
 - **US-2.2 idempotent:** khóa lấy trước bằng `INSERT … ON CONFLICT DO NOTHING RETURNING` trong transaction Read Committed (`transaction-runner.ts`), lệnh
   song song chờ rồi `replay`; khác danh sách/khác note ⟹ 409 `GHOST_SEAT.ESCALATION_KEY_REUSED`; khóa theo (tổ chức, người, băm khóa), không lưu khóa thô;
   trùng id đếm một lần; khóa dòng `lockMany` trước khi đọc licensing/personnel; lô ≤ 100 ở DTO và codec; loại tài khoản máy (`QĐ-110m`) và người có điều chuyển
@@ -210,13 +210,13 @@ id DESC` + đếm cùng snapshot, máy ngoài tổ chức ⟹ 404, người gi�
 
 ## Mutation đề xuất
 
-| File                                                               | Chuỗi cũ (duy nhất)                                                                         | Chuỗi mới                         | Lệnh                                                                                                                        |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `src/modules/optimization/escalation/escalation.policy.ts`         | `if (facts.inTransfer \|\| record.state === 'PAUSED')`                                      | `if (record.state === 'PAUSED')`  | `pnpm jest src/modules/optimization/escalation/escalation.policy.spec.ts && pnpm test:integration -- ghost-seat-escalation` |
-| `src/modules/optimization/escalation/escalation-facts.service.ts`  | `{ isMachineAccount: seat.isMachineAccount }`                                               | `{ isMachineAccount: false }`     | `pnpm test:integration -- ghost-seat-escalation`                                                                            |
-| `src/modules/optimization/escalation/escalation.service.ts`        | `if (!recorded \|\| recorded.requestHash !== requestHash)`                                  | `if (!recorded)`                  | `pnpm test:integration -- ghost-seat-escalation`                                                                            |
-| `src/modules/usage/usage-overview/usage-overview-scope.service.ts` | `if (filter.departmentId !== undefined && !scope.includes(filter.departmentId)) return [];` | `if (false) return [];`           | `pnpm test:integration -- usage-overview.integration`                                                                       |
-| `src/modules/usage/usage-overview/usage-overview.repo.ts`          | `count(DISTINCT c.day)::int AS n`                                                           | `count(c.day)::int AS n`          | `pnpm test:integration -- usage-overview.integration usage-employee-software`                                               |
-| `src/modules/usage/vendor-import/vendor-import.repo.ts`            | `{ employeeId: { in: [...filter.visibleEmployeeIds] } }`                                    | `{ outcome: 'MATCHED' as const }` | `pnpm test:integration -- usage-employee-software`                                                                          |
+| File | Chuỗi cũ (duy nhất) | Chuỗi mới | Lệnh |
+| --- | --- | --- | --- |
+| `src/modules/optimization/escalation/escalation.policy.ts` | `if (facts.inTransfer \|\| record.state === 'PAUSED')` | `if (record.state === 'PAUSED')` | `pnpm jest src/modules/optimization/escalation/escalation.policy.spec.ts && pnpm test:integration -- ghost-seat-escalation` |
+| `src/modules/optimization/escalation/escalation-facts.service.ts` | `{ isMachineAccount: seat.isMachineAccount }` | `{ isMachineAccount: false }` | `pnpm test:integration -- ghost-seat-escalation` |
+| `src/modules/optimization/escalation/escalation.service.ts` | `if (!recorded \|\| recorded.requestHash !== requestHash)` | `if (!recorded)` | `pnpm test:integration -- ghost-seat-escalation` |
+| `src/modules/usage/usage-overview/usage-overview-scope.service.ts` | `if (filter.departmentId !== undefined && !scope.includes(filter.departmentId)) return [];` | `if (false) return [];` | `pnpm test:integration -- usage-overview.integration` |
+| `src/modules/usage/usage-overview/usage-overview.repo.ts` | `count(DISTINCT c.day)::int AS n` | `count(c.day)::int AS n` | `pnpm test:integration -- usage-overview.integration usage-employee-software` |
+| `src/modules/usage/vendor-import/vendor-import.repo.ts` | `{ employeeId: { in: [...filter.visibleEmployeeIds] } }` | `{ outcome: 'MATCHED' as const }` | `pnpm test:integration -- usage-employee-software` |
 
 Mong đợi: mỗi dòng ⟹ ít nhất một ca đỏ; nếu dòng 5 không đỏ thì thiếu ca "hai nguồn phủ cùng ngày" ở cấp `coveredDays` (thêm vào B3A-08).
