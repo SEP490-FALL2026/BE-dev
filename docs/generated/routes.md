@@ -431,6 +431,7 @@ Find a route, open its controller, then the service it calls. Module of a file =
 | GET | `/onboarding-checklist` | [onboarding/onboarding.controller.ts](../../src/modules/onboarding/onboarding.controller.ts) → `get` | [OnboardingService](../../src/modules/onboarding/onboarding.service.ts) |
 | GET | `/policies` | [policies/reading/policy-reading.controller.ts](../../src/modules/policies/reading/policy-reading.controller.ts) → `list` | [PolicyReadingQueryService](../../src/modules/policies/reading/policy-reading-query.service.ts) |
 | GET | `/policies/{code}` | [policies/reading/policy-reading.controller.ts](../../src/modules/policies/reading/policy-reading.controller.ts) → `get` | [PolicyReadingQueryService](../../src/modules/policies/reading/policy-reading-query.service.ts) |
+| GET | `/policies/{code}/document` | [policies/reading/policy-reading.controller.ts](../../src/modules/policies/reading/policy-reading.controller.ts) → `document` | [PolicyReadingQueryService](../../src/modules/policies/reading/policy-reading-query.service.ts) |
 | GET | `/policies/{code}/versions` | [policies/reading/policy-reading.controller.ts](../../src/modules/policies/reading/policy-reading.controller.ts) → `versions` | [PolicyReadingQueryService](../../src/modules/policies/reading/policy-reading-query.service.ts) |
 | GET | `/policies/{code}/steps/{stepCode}` | [policies/reading/policy-reading.controller.ts](../../src/modules/policies/reading/policy-reading.controller.ts) → `step` | [PolicyReadingQueryService](../../src/modules/policies/reading/policy-reading-query.service.ts) |
 | GET | `/policies/{code}/draft` | [policies/library/library-draft.controller.ts](../../src/modules/policies/library/library-draft.controller.ts) → `read` | [LibraryDraftService](../../src/modules/policies/library/library-draft.service.ts) |
@@ -486,4 +487,4 @@ Find a route, open its controller, then the service it calls. Module of a file =
 | GET | `/dashboards/super-admin` | [dashboards/super-admin/super-admin-dashboard.controller.ts](../../src/modules/dashboards/super-admin/super-admin-dashboard.controller.ts) → `get` | [SuperAdminDashboardService](../../src/modules/dashboards/super-admin/super-admin-dashboard.service.ts) |
 | GET | `/reports/revocation-sla` | [dashboards/revocation-sla/revocation-sla.controller.ts](../../src/modules/dashboards/revocation-sla/revocation-sla.controller.ts) → `get` | [RevocationSlaQueryService](../../src/modules/dashboards/revocation-sla/revocation-sla-query.service.ts) |
 
-480 operations.
+481 operations.

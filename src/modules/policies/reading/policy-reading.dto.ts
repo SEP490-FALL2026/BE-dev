@@ -27,6 +27,19 @@ export const policyDetailQuerySchema = z.strictObject({
     .meta({ description: 'A published version number; the version in force when omitted.' }),
 });
 
+export const policyDocumentFormatSchema = z.enum(['markdown', 'html']);
+
+export const policyDocumentQuerySchema = z.strictObject({
+  version: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .meta({ description: 'A published version number; the version in force when omitted.' }),
+  format: policyDocumentFormatSchema
+    .default('markdown')
+    .meta({ description: 'Document format: markdown (default) or self-contained html.' }),
+});
 export const policyStepParamSchema = z.strictObject({
   code: z
     .string()
@@ -92,6 +105,7 @@ export const policyStepSchema = z.strictObject({
 
 export class PolicyPageQueryDto extends createZodDto(policyPageQuerySchema) {}
 export class PolicyDetailQueryDto extends createZodDto(policyDetailQuerySchema) {}
+export class PolicyDocumentQueryDto extends createZodDto(policyDocumentQuerySchema) {}
 export class PolicyStepParamDto extends createZodDto(policyStepParamSchema) {}
 export class PolicyPageResponseDto extends createZodDto(
   successEnvelopeSchema(z.strictObject({ items: z.array(policySummarySchema), pagination })),

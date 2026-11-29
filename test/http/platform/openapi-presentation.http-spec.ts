@@ -291,7 +291,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 477 with ticket need and spend decisions.
       // 479 with the two evidence-file routes of provisioning (PR #105).
       // 480 with auditActionList (audit action catalog).
-      expect(operations).toHaveLength(480);
+      // 481 with policyDocumentGet (download published policy).
+      expect(operations).toHaveLength(481);
       expect(missing).toEqual([]);
     });
 
