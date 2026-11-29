@@ -6,7 +6,7 @@ import { OrganizationReadApi } from '../../organization/public/organization-read
 import type { TicketWire } from '../request-ticket/request-ticket.dto';
 import { RequestTicketNotFoundError } from '../request-ticket/request-ticket.errors';
 import { toTicketWire } from '../request-ticket/request-ticket.mapper';
-import { assembleTicketView } from '../request-ticket/request-ticket-view.service';
+import { assembleTicketView } from '../request-ticket/request-ticket-detail-view.service';
 import { RequestTicketRepo } from '../request-ticket/request-ticket.repo';
 import { RequestReadAccessService } from '../request-view/request-read-access.service';
 

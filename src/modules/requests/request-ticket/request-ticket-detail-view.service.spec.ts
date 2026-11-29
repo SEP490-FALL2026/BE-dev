@@ -1,4 +1,4 @@
-import { assembleTicketView, type TicketViewReaders } from './request-ticket-view.service';
+import { assembleTicketView, type TicketViewReaders } from './request-ticket-detail-view.service';
 import type { RequestTicketRawView } from './request-ticket.types';
 
 const TS = new Date('2026-06-01T08:00:00.000Z');

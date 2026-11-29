@@ -14,7 +14,7 @@ import {
   RequestTicketTooManyItemsError,
 } from '../request-ticket/request-ticket.errors';
 import { toTicketWire } from '../request-ticket/request-ticket.mapper';
-import { assembleTicketView } from '../request-ticket/request-ticket-view.service';
+import { assembleTicketView } from '../request-ticket/request-ticket-detail-view.service';
 import { MAX_TICKET_ITEMS, orderByPosition } from '../request-ticket/request-ticket.policy';
 import { RequestTicketRepo } from '../request-ticket/request-ticket.repo';
 import { RequestTicketPrecheckService } from './request-ticket-precheck.service';
