@@ -1,37 +1,34 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { PrismaService } from '../../../src/infrastructure/database/prisma.service';
-import { TransactionRunner, type DbTx } from '../../../src/infrastructure/database/transaction-runner';
+import type { DbTx } from '../../../src/infrastructure/database/transaction-runner';
 import { AccessRequestRepo } from '../../../src/modules/requests/access-request/access-request.repo';
-import type { NewAccessRequest } from '../../../src/modules/requests/access-request/access-request.types';
 import type { TicketSpendResultWire } from '../../../src/modules/requests/request-ticket/request-ticket.dto';
-import { RequestTicketRepo } from '../../../src/modules/requests/request-ticket/request-ticket.repo';
-import { SpendRoutingService } from '../../../src/modules/requests/spend/spend-routing.service';
 import { BudgetCheckRepo } from '../../../src/modules/requests/spend/budget-check.repo';
 import { bodyOf } from '../../support/api-body';
-import { approvedBudget } from '../../support/builders/budget.builder';
 import { Barrier } from '../../support/concurrency-harness';
-import type { Department, Person } from '../../support/request-harness';
-import { buildTicketWorld, type TicketWorld } from '../../support/request-ticket-harness';
+import type { Person } from '../../support/request-harness';
+import {
+  buildFundedTicketHead,
+  buildTicketWorld,
+  setTicketLinePrice,
+  submitTicket,
+  type TicketWorld,
+} from '../../support/request-ticket-harness';
 import { SpendHarness } from '../../support/spend-harness';
 
 const h = new SpendHarness();
 
 describe('ticket spend decisions (integration, real PostgreSQL)', () => {
   let world: TicketWorld;
-  let runner: TransactionRunner;
-  let tickets: RequestTicketRepo;
   let requests: AccessRequestRepo;
-  let routing: SpendRoutingService;
   let db: PrismaService;
 
   beforeAll(async () => {
     await h.start();
+    await h.enforceRequestLimits();
     world = await buildTicketWorld(h, { budget: { baseMinor: 100_000_000n, reserveMinor: 0n } });
-    runner = h.ctx.app.get(TransactionRunner);
-    tickets = h.ctx.app.get(RequestTicketRepo);
     requests = h.ctx.app.get(AccessRequestRepo);
-    routing = h.ctx.app.get(SpendRoutingService);
     db = h.ctx.app.get(PrismaService);
     const summary = h.dataOf<{ budget: { costCenter: { id: string }; runningUncommitted: { amount: string } } }>(
       await request(h.server())
@@ -40,85 +37,31 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
         .set(h.as(world.h1.account))
         .expect(200),
     );
-    expect(summary.budget.costCenter.id).toBe(world.pDes.unitId);
+    expect(summary.budget.costCenter.id).toBe(world.ccDes?.id);
     expect(summary.budget.runningUncommitted.amount).toBe('0');
   }, 240000);
   afterAll(() => h.stop());
 
-  // Until the submit lane is joined, create membership with the repositories, then use the real routing/decision services.
-  const fixture = async (oneStep = true, scope?: { department: Department; head: Person }) => {
-    const requester = scope?.head ?? (oneStep ? world.h1 : world.e1);
-    const department = scope?.department ?? world.pDes;
-    const made = await runner.run(async (tx) => {
-      const now = new Date(`${world.today}T08:00:00.000Z`);
-      const ticket = await tickets.insert(tx, {
-        organizationId: h.seed.organizationId,
-        requesterEmployeeId: requester.employeeId,
-        departmentId: department.id,
-        submittedAt: now,
-      });
-      const records = [];
-      const prices = [
-        { planId: world.plans.figmaFull, monthly: 600_000n },
-        { planId: world.plans.figmaDev, monthly: 400_000n },
-        { planId: world.plans.miro, monthly: 500_000n },
-      ];
-      for (const [index, price] of (scope ? prices.slice(0, 2) : prices).entries()) {
-        const input: NewAccessRequest = {
-          organizationId: h.seed.organizationId,
-          type: 'GRANT',
-          branch: 'PAID_IN_CATALOG',
-          state: 'PENDING',
-          planId: price.planId,
-          requesterEmployeeId: requester.employeeId,
-          beneficiaryEmployeeIds: [requester.employeeId],
-          departmentId: department.id,
-          costCenterId: department.unitId,
-          businessReason: 'Design project spend',
-          termMonths: 1,
-          pricing: {
-            status: 'PRICED',
-            missingReason: null,
-            kind: 'RECURRING',
-            budgetYear: world.year,
-            expectedEndDate: null,
-            amountMonths: 1,
-            amount: { amountMinor: price.monthly, currency: 'VND' },
-            unitPrice: { amountMinor: price.monthly, currency: 'VND' },
-            monthlyPriceMinor: price.monthly,
-            billingCycle: 'MONTHLY',
-            nextYearAmount: null,
-          },
-          policy: {
-            version: 2,
-            branch: 'PAID_IN_CATALOG',
-            chain: oneStep ? ['SPEND_APPROVAL', 'IT_EXECUTION'] : ['NEED', 'SPEND_APPROVAL', 'IT_EXECUTION'],
-            slaWorkingDays: 3,
-          },
-          createdByAppUserId: requester.account.appUserId,
-          now,
-          needStep: {
-            state: oneStep ? 'NOT_REQUIRED' : 'PENDING',
-            assigneeEmployeeId: oneStep ? null : world.h1.employeeId,
-            routingRow: oneStep ? 2 : 1,
-            waitingReason: null,
-            slaWorkingDays: 3,
-          },
-          ticket: { id: ticket.id, position: index + 1 },
-        };
-        records.push(await requests.insert(tx, input));
-      }
-      for (const item of records)
-        await routing.start(tx, h.principal(requester.account, oneStep ? ['MANAGER'] : ['EMPLOYEE']), item.id, now);
-      return { id: ticket.id, ids: records.map((r) => r.id), batchId: null as string | null };
-    });
+  let requesterNumber = 0;
+  const fixture = async (oneStep = true, scope?: { head: Person }) => {
+    const code = 'SPEND-E-' + ++requesterNumber;
+    const requester = oneStep
+      ? (scope ?? (await buildFundedTicketHead(h, world, code, 100_000_000n))).head
+      : await h.staff(world.pDes, code);
+    if (oneStep) expect((await budgetOf(requester)).runningUncommitted.amount).toBe('0');
+    const plans = [world.plans.figmaFull, world.plans.figmaDev, world.plans.miro];
+    const ticket = await submitTicket(
+      h,
+      requester,
+      (scope ? plans.slice(0, 2) : plans).map((planId) => h.form(planId, { termMonths: 1 })),
+    );
+    const ids = ticket.items.map((item) => item.requestId);
+    let batchId: string | null = null;
     if (!oneStep) {
-      for (const id of made.ids) await h.decide(id, { decision: 'APPROVE' }, world.h1.account).expect(200);
-      made.batchId = h.dataOf<{ batch: { id: string } }>(
-        await h.sendOn(made.ids, world.h1.account).expect(201),
-      ).batch.id;
+      for (const id of ids) await h.decide(id, { decision: 'APPROVE' }, world.h1.account).expect(200);
+      batchId = h.dataOf<{ batch: { id: string } }>(await h.sendOn(ids, world.h1.account).expect(201)).batch.id;
     }
-    return made;
+    return { id: ticket.id, ids, batchId };
   };
   const decide = (ticketId: string, requestIds: string[], extra: object = {}) =>
     request(h.server())
@@ -138,33 +81,9 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
       orderBy: { requestId: 'asc' },
       select: { requestId: true, amountMinor: true },
     });
-  const linePrice = async (planId: string, amount: string) => {
-    const line = await db.subscriptionLine.findFirstOrThrow({
-      where: { planId },
-      select: { id: true, updatedAt: true },
-    });
-    return request(h.server())
-      .patch(`/api/v1/subscription-lines/${line.id}`)
-      .set(h.as(world.it1))
-      .send({ monthlyUnitPrice: { amount, currency: 'VND' }, expectedUpdatedAt: line.updatedAt.toISOString() })
-      .expect(200);
-  };
+  const linePrice = (planId: string, amount: string) => setTicketLinePrice(h, planId, amount);
   const devPrice = (amount: string) => linePrice(world.plans.figmaDev, amount);
 
-  const moneyFixture = async (code: string, budget: string) => {
-    const department = await h.departmentWithUnit(code);
-    const head = await h.staff(department, `${code}-H`);
-    await h.makeHead(department, head);
-    await h.setItAdminInCharge(department, { employeeId: h.it1.employeeId, account: h.it1 });
-    await approvedBudget(h.ctx, {
-      headToken: head.account.accessToken,
-      financeToken: h.finance.accessToken,
-      deciderToken: world.c1.account.accessToken,
-      proposal: { year: world.year, requestedAmount: { amount: budget } },
-      version: { base: { amount: budget }, reserve: { amount: '0' }, reserveReason: 'Ticket decision budget' },
-    });
-    return { department, head };
-  };
   const budgetOf = async (head: Person) =>
     h.dataOf<{
       budget: {
@@ -181,7 +100,7 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
     ).budget;
 
   it('approves only the earlier ticket position when repriced items compete for one commitment', async () => {
-    const scope = await moneyFixture('P-TICKET-ORDER', '1000000');
+    const scope = await buildFundedTicketHead(h, world, 'P-TICKET-ORDER', 1_000_000n);
     expect((await budgetOf(scope.head)).runningUncommitted.amount).toBe('0');
     const pending = h.ctx.app.get(BudgetCheckRepo);
     try {
@@ -191,7 +110,7 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
       const [r1, r2] = ticket.ids;
       expect(await h.state(r1)).toBe('AWAITING_SPEND_DECISION');
       expect(await h.state(r2)).toBe('AWAITING_SPEND_DECISION');
-      expect(await pending.pendingFor(scope.department.unitId, world.year, null)).toBe(400_000n);
+      expect(await pending.pendingFor(scope.costCenterId, world.year, null)).toBe(400_000n);
       await linePrice(world.plans.figmaFull, '600000');
       await devPrice('600000');
       expect(resultsOf(await decide(ticket.id, [r2, r1]).expect(200))).toEqual([
@@ -201,7 +120,7 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
       expect(await committed(ticket.ids)).toEqual([{ requestId: r1, amountMinor: 600_000n }]);
       expect(await h.state(r1)).toBe('AWAITING_EXECUTION');
       expect(await h.state(r2)).toBe('AWAITING_REQUESTER_REVISION');
-      expect(await pending.pendingFor(scope.department.unitId, world.year, null)).toBe(0n);
+      expect(await pending.pendingFor(scope.costCenterId, world.year, null)).toBe(0n);
       expect(await budgetOf(scope.head)).toMatchObject({
         committed: { amount: '600000' },
         pendingSpend: { amount: '0' },
@@ -215,7 +134,7 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
 
   // QĐ-117k(2): a human return stops counting the old check immediately.
   it('frees pending spend on a ticket return so the next item fits its exact budget', async () => {
-    const scope = await moneyFixture('P-TICKET-RETURN', '600000');
+    const scope = await buildFundedTicketHead(h, world, 'P-TICKET-RETURN', 600_000n);
     expect((await budgetOf(scope.head)).runningUncommitted.amount).toBe('0');
     const pending = h.ctx.app.get(BudgetCheckRepo);
     try {
@@ -223,13 +142,13 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
       await devPrice('200000');
       const ticket = await fixture(true, scope);
       const [r1, r2] = ticket.ids;
-      expect(await pending.pendingFor(scope.department.unitId, world.year, r2)).toBe(200_000n);
+      expect(await pending.pendingFor(scope.costCenterId, world.year, r2)).toBe(200_000n);
       await devPrice('600000');
       expect(
         resultsOf(await decide(ticket.id, [r1], { decision: 'RETURN', reason: 'Clarify this item' }).expect(200)),
       ).toEqual([{ requestId: r1, outcome: 'RETURNED', reason: null }]);
-      expect(await pending.pendingFor(scope.department.unitId, world.year, r2)).toBe(0n);
-      expect(await pending.pendingFor(scope.department.unitId, world.year, null)).toBe(200_000n);
+      expect(await pending.pendingFor(scope.costCenterId, world.year, r2)).toBe(0n);
+      expect(await pending.pendingFor(scope.costCenterId, world.year, null)).toBe(200_000n);
       expect((await budgetOf(scope.head)).pendingSpend.amount).toBe('200000');
       expect(resultsOf(await decide(ticket.id, [r2]).expect(200))).toEqual([
         { requestId: r2, outcome: 'APPROVED', reason: null },
@@ -237,7 +156,7 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
       expect(await committed(ticket.ids)).toEqual([{ requestId: r2, amountMinor: 600_000n }]);
       expect(await h.state(r1)).toBe('AWAITING_REQUESTER_REVISION');
       expect(await h.state(r2)).toBe('AWAITING_EXECUTION');
-      expect(await pending.pendingFor(scope.department.unitId, world.year, null)).toBe(0n);
+      expect(await pending.pendingFor(scope.costCenterId, world.year, null)).toBe(0n);
       expect(await budgetOf(scope.head)).toMatchObject({
         committed: { amount: '600000' },
         pendingSpend: { amount: '0' },

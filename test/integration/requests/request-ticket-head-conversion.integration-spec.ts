@@ -1,12 +1,13 @@
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
-import { AccessRequestRepo } from '../../../src/modules/requests/access-request/access-request.repo';
-import type { NewAccessRequest } from '../../../src/modules/requests/access-request/access-request.types';
+import { AccessRequestService } from '../../../src/modules/requests/request-intake/access-request.service';
+import { RequestTicketPrecheckService } from '../../../src/modules/requests/request-ticket-submission/request-ticket-precheck.service';
 import { RequestTicketRepo } from '../../../src/modules/requests/request-ticket/request-ticket.repo';
+import type { Person } from '../../support/request-harness';
 import { ReassignmentHarness } from '../../support/reassignment-harness';
-import { changeRoleTo } from '../../support/builders/account.builder';
+import { changeRoleTo, principalOf } from '../../support/builders/account.builder';
 import { pretendBusinessToday } from '../../support/pretend-today';
-import { buildTicketWorld, type TicketWorld } from '../../support/request-ticket-harness';
+import { buildTicketWorld, submitTicket, type TicketWorld } from '../../support/request-ticket-harness';
 
 const h = new ReassignmentHarness();
 
@@ -38,6 +39,53 @@ describe('ticket items keep ticket position order on one-step conversion (integr
       )
     ).rows[0];
 
+  const conversionTicket = async (e5: Person, insertR12First: boolean) => {
+    if (insertR12First) {
+      const {
+        items: [{ requestId: r12 }, { requestId: r11 }],
+      } = await submitTicket(h, e5, [
+        h.form(world.plans.miro, { termMonths: 4 }),
+        h.form(world.plans.notion, { termMonths: 5 }),
+      ]);
+      return { r11: { id: r11 }, r12: { id: r12 } };
+    }
+
+    // POST /request-tickets always inserts in position order. Use the real precheck and
+    // write service to price and create these two items, controlling only their insertion order.
+    const runner = h.ctx.app.get(TransactionRunner);
+    const ticketRepo = h.ctx.app.get(RequestTicketRepo);
+    const accessRequests = h.ctx.app.get(AccessRequestService);
+    const precheck = h.ctx.app.get(RequestTicketPrecheckService);
+    const actor = await principalOf(h.ctx, e5.account.accessToken);
+    const settings = await accessRequests.submitSettings();
+    const items = [h.form(world.plans.miro, { termMonths: 4 }), h.form(world.plans.notion, { termMonths: 5 })];
+
+    return runner.run(async (tx) => {
+      const party = await accessRequests.checkPartyWithin(tx, actor, settings.request, {});
+      const { accepted, refusals } = await precheck.precheck(tx, actor, party, items, settings.limit);
+      if (refusals.length > 0 || accepted.length !== items.length) {
+        throw new Error('Reverse-order ticket fixture rejected: ' + JSON.stringify(refusals));
+      }
+      const ticket = await ticketRepo.insert(tx, {
+        organizationId: party.organizationId,
+        requesterEmployeeId: actor.employeeId,
+        departmentId: party.facts.unit.departmentId,
+        submittedAt: party.now,
+      });
+      const [miro, notion] = accepted;
+      const r11 = await accessRequests.writeWithin(tx, actor, party, notion.facts, {
+        id: ticket.id,
+        position: notion.position,
+      });
+      const r12 = await accessRequests.writeWithin(tx, actor, party, miro.facts, {
+        id: ticket.id,
+        position: miro.position,
+      });
+      for (const item of [r12, r11]) await accessRequests.routeWithin(tx, actor, item.id, party.now);
+      return { r11, r12 };
+    });
+  };
+
   it.each([
     { label: 'R11 (#2) inserted before R12 (#1)', insertR12First: false, suffix: 'A' },
     { label: 'R12 (#1) inserted before R11 (#2)', insertR12First: true, suffix: 'B' },
@@ -51,89 +99,9 @@ describe('ticket items keep ticket position order on one-step conversion (integr
       expect(summary.totals[h.reporting].runningUncommitted).toEqual({ amount: '0', currency: h.reporting });
 
       const e5 = await h.staff(world.pDes, `W4-E5-${suffix}`);
-      const runner = h.ctx.app.get(TransactionRunner, { strict: false });
-      const ticketRepo = h.ctx.app.get(RequestTicketRepo, { strict: false });
-      const requestRepo = h.ctx.app.get(AccessRequestRepo, { strict: false });
-      const now = new Date(`${world.today}T08:00:00.000Z`);
+      const { r11, r12 } = await conversionTicket(e5, insertR12First);
 
-      const itemBase = (
-        planId: string,
-        termMonths: number,
-        monthlyPriceMinor: bigint,
-        ticket: { id: string; position: number },
-      ): NewAccessRequest => ({
-        organizationId: h.seed.organizationId,
-        type: 'GRANT',
-        branch: 'PAID_IN_CATALOG',
-        state: 'PENDING',
-        planId,
-        requesterEmployeeId: e5.employeeId,
-        beneficiaryEmployeeIds: [e5.employeeId],
-        departmentId: world.pDes.id,
-        costCenterId: world.ccDes!.id,
-        businessReason: 'Need license for design project',
-        termMonths,
-        pricing: {
-          status: 'PRICED',
-          missingReason: null,
-          kind: 'RECURRING',
-          budgetYear: h.year,
-          expectedEndDate: null,
-          amountMonths: termMonths,
-          amount: { amountMinor: monthlyPriceMinor * BigInt(termMonths), currency: 'VND' },
-          unitPrice: { amountMinor: monthlyPriceMinor, currency: 'VND' },
-          monthlyPriceMinor,
-          billingCycle: 'MONTHLY',
-          nextYearAmount: null,
-        },
-        policy: {
-          version: 2,
-          branch: 'PAID_IN_CATALOG',
-          chain: ['NEED', 'SPEND_APPROVAL', 'IT_EXECUTION'],
-          slaWorkingDays: 3,
-        },
-        createdByAppUserId: e5.account.appUserId,
-        now,
-        needStep: {
-          state: 'PENDING',
-          assigneeEmployeeId: world.h1.employeeId,
-          routingRow: 1,
-          waitingReason: null,
-          slaWorkingDays: 3,
-        },
-        ticket,
-      });
-
-      // R11 (#2 Notion 5m x 300k = 1.5M) stays PENDING; R12 (#1 Miro 4m x 500k = 2.0M) advances to AWAITING_SPEND_SUBMISSION.
-      const { r11, r12 } = await runner.run(async (tx) => {
-        const ticket = await ticketRepo.insert(tx, {
-          organizationId: h.seed.organizationId,
-          requesterEmployeeId: e5.employeeId,
-          departmentId: world.pDes.id,
-          submittedAt: now,
-        });
-        if (insertR12First) {
-          const r12Inserted = await requestRepo.insert(
-            tx,
-            itemBase(world.plans.miro, 4, 500_000n, { id: ticket.id, position: 1 }),
-          );
-          const r11Inserted = await requestRepo.insert(
-            tx,
-            itemBase(world.plans.notion, 5, 300_000n, { id: ticket.id, position: 2 }),
-          );
-          return { r11: r11Inserted, r12: r12Inserted };
-        }
-        const r11Inserted = await requestRepo.insert(
-          tx,
-          itemBase(world.plans.notion, 5, 300_000n, { id: ticket.id, position: 2 }),
-        );
-        const r12Inserted = await requestRepo.insert(
-          tx,
-          itemBase(world.plans.miro, 4, 500_000n, { id: ticket.id, position: 1 }),
-        );
-        return { r11: r11Inserted, r12: r12Inserted };
-      });
-
+      const needStepId = (await h.stepOf(r11.id, 'NEED')).id;
       try {
         await h.decide(r12.id, { decision: 'APPROVE' }, world.h1.account).expect(200);
         expect(await h.state(r12.id)).toBe('AWAITING_SPEND_SUBMISSION');
@@ -155,7 +123,7 @@ describe('ticket items keep ticket position order on one-step conversion (integr
           one_step_reason: 'REQUESTER_IS_HEAD',
           state: 'AWAITING_REQUESTER_REVISION',
         });
-        expect(await h.stepOf(r11.id, 'NEED')).toMatchObject({ id: r11.needStepId, state: 'NOT_REQUIRED' });
+        expect(await h.stepOf(r11.id, 'NEED')).toMatchObject({ id: needStepId, state: 'NOT_REQUIRED' });
         expect(await h.steps(r11.id, 'SPEND_APPROVAL')).toEqual([]);
 
         const { rows: checksR12 } = await h.ctx.sql.query<{ outcome: string }>(
@@ -184,87 +152,7 @@ describe('ticket items keep ticket position order on one-step conversion (integr
     'EFFECTIVE_DATE_REACHED sweep ($label): future-dated head checked in ticket position order (#1 before #2)',
     async ({ insertR12First, suffix }) => {
       const e5 = await h.staff(world.pDes, `W4-E5-${suffix}`);
-      const runner = h.ctx.app.get(TransactionRunner, { strict: false });
-      const ticketRepo = h.ctx.app.get(RequestTicketRepo, { strict: false });
-      const requestRepo = h.ctx.app.get(AccessRequestRepo, { strict: false });
-      const now = new Date(`${world.today}T08:00:00.000Z`);
-
-      const make = (
-        planId: string,
-        termMonths: number,
-        monthlyPriceMinor: bigint,
-        ticket: { id: string; position: number },
-      ): NewAccessRequest => ({
-        organizationId: h.seed.organizationId,
-        type: 'GRANT',
-        branch: 'PAID_IN_CATALOG',
-        state: 'PENDING',
-        planId,
-        requesterEmployeeId: e5.employeeId,
-        beneficiaryEmployeeIds: [e5.employeeId],
-        departmentId: world.pDes.id,
-        costCenterId: world.ccDes!.id,
-        businessReason: 'Need license for design project',
-        termMonths,
-        pricing: {
-          status: 'PRICED',
-          missingReason: null,
-          kind: 'RECURRING',
-          budgetYear: h.year,
-          expectedEndDate: null,
-          amountMonths: termMonths,
-          amount: { amountMinor: monthlyPriceMinor * BigInt(termMonths), currency: 'VND' },
-          unitPrice: { amountMinor: monthlyPriceMinor, currency: 'VND' },
-          monthlyPriceMinor,
-          billingCycle: 'MONTHLY',
-          nextYearAmount: null,
-        },
-        policy: {
-          version: 2,
-          branch: 'PAID_IN_CATALOG',
-          chain: ['NEED', 'SPEND_APPROVAL', 'IT_EXECUTION'],
-          slaWorkingDays: 3,
-        },
-        createdByAppUserId: e5.account.appUserId,
-        now,
-        needStep: {
-          state: 'PENDING',
-          assigneeEmployeeId: world.h1.employeeId,
-          routingRow: 1,
-          waitingReason: null,
-          slaWorkingDays: 3,
-        },
-        ticket,
-      });
-
-      const { r11, r12 } = await runner.run(async (tx) => {
-        const ticket = await ticketRepo.insert(tx, {
-          organizationId: h.seed.organizationId,
-          requesterEmployeeId: e5.employeeId,
-          departmentId: world.pDes.id,
-          submittedAt: now,
-        });
-        if (insertR12First) {
-          const r12Row = await requestRepo.insert(
-            tx,
-            make(world.plans.miro, 4, 500_000n, { id: ticket.id, position: 1 }),
-          );
-          const r11Row = await requestRepo.insert(
-            tx,
-            make(world.plans.notion, 5, 300_000n, { id: ticket.id, position: 2 }),
-          );
-          return { r11: r11Row, r12: r12Row };
-        }
-        const r11Row = await requestRepo.insert(
-          tx,
-          make(world.plans.notion, 5, 300_000n, { id: ticket.id, position: 2 }),
-        );
-        const r12Row = await requestRepo.insert(
-          tx,
-          make(world.plans.miro, 4, 500_000n, { id: ticket.id, position: 1 }),
-        );
-        return { r11: r11Row, r12: r12Row };
-      });
+      const { r11, r12 } = await conversionTicket(e5, insertR12First);
 
       let tomorrowSpy: ReturnType<typeof pretendBusinessToday> | undefined;
       try {
@@ -304,74 +192,9 @@ describe('ticket items keep ticket position order on one-step conversion (integr
 
   it('HEAD_PERIOD_END without successor: queued spend item is untouched while pending need item waits for head', async () => {
     const e5 = await h.staff(world.pDes, 'W4-E5-END');
-    const runner = h.ctx.app.get(TransactionRunner, { strict: false });
-    const ticketRepo = h.ctx.app.get(RequestTicketRepo, { strict: false });
-    const requestRepo = h.ctx.app.get(AccessRequestRepo, { strict: false });
-    const now = new Date(`${world.today}T08:00:00.000Z`);
+    const { r11, r12 } = await conversionTicket(e5, true);
 
-    const make = (
-      planId: string,
-      termMonths: number,
-      monthlyPriceMinor: bigint,
-      ticket: { id: string; position: number },
-    ): NewAccessRequest => ({
-      organizationId: h.seed.organizationId,
-      type: 'GRANT',
-      branch: 'PAID_IN_CATALOG',
-      state: 'PENDING',
-      planId,
-      requesterEmployeeId: e5.employeeId,
-      beneficiaryEmployeeIds: [e5.employeeId],
-      departmentId: world.pDes.id,
-      costCenterId: world.ccDes!.id,
-      businessReason: 'Need license during head vacancy',
-      termMonths,
-      pricing: {
-        status: 'PRICED',
-        missingReason: null,
-        kind: 'RECURRING',
-        budgetYear: h.year,
-        expectedEndDate: null,
-        amountMonths: termMonths,
-        amount: { amountMinor: monthlyPriceMinor * BigInt(termMonths), currency: 'VND' },
-        unitPrice: { amountMinor: monthlyPriceMinor, currency: 'VND' },
-        monthlyPriceMinor,
-        billingCycle: 'MONTHLY',
-        nextYearAmount: null,
-      },
-      policy: {
-        version: 2,
-        branch: 'PAID_IN_CATALOG',
-        chain: ['NEED', 'SPEND_APPROVAL', 'IT_EXECUTION'],
-        slaWorkingDays: 3,
-      },
-      createdByAppUserId: e5.account.appUserId,
-      now,
-      needStep: {
-        state: 'PENDING',
-        assigneeEmployeeId: world.h1.employeeId,
-        routingRow: 1,
-        waitingReason: null,
-        slaWorkingDays: 3,
-      },
-      ticket,
-    });
-
-    const { r11, r12 } = await runner.run(async (tx) => {
-      const ticket = await ticketRepo.insert(tx, {
-        organizationId: h.seed.organizationId,
-        requesterEmployeeId: e5.employeeId,
-        departmentId: world.pDes.id,
-        submittedAt: now,
-      });
-      const r12Row = await requestRepo.insert(tx, make(world.plans.miro, 4, 500_000n, { id: ticket.id, position: 1 }));
-      const r11Row = await requestRepo.insert(
-        tx,
-        make(world.plans.notion, 5, 300_000n, { id: ticket.id, position: 2 }),
-      );
-      return { r11: r11Row, r12: r12Row };
-    });
-
+    const needStepId = (await h.stepOf(r12.id, 'NEED')).id;
     try {
       await h.decide(r12.id, { decision: 'APPROVE' }, world.h1.account).expect(200);
       expect(await h.state(r12.id)).toBe('AWAITING_SPEND_SUBMISSION');
@@ -390,7 +213,7 @@ describe('ticket items keep ticket position order on one-step conversion (integr
         [r12.id],
       );
       expect(checksR12[0]?.count).toBe('0');
-      expect(await h.audit('ACCESS_REQUEST.STEP_NOT_REQUIRED', r12.needStepId)).toEqual([]);
+      expect(await h.audit('ACCESS_REQUEST.STEP_NOT_REQUIRED', needStepId)).toEqual([]);
 
       expect(await requestMeta(r11.id)).toEqual({
         routing_mode: 'VIA_HEAD',

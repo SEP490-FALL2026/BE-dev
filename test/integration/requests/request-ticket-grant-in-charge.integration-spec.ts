@@ -1,10 +1,7 @@
 import request from 'supertest';
 import { PrismaService } from '../../../src/infrastructure/database/prisma.service';
-import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
-import { AccessRequestRepo } from '../../../src/modules/requests/access-request/access-request.repo';
-import { RequestTicketRepo } from '../../../src/modules/requests/request-ticket/request-ticket.repo';
 import { bodyOf } from '../../support/api-body';
-import { buildTicketWorld, type TicketWorld } from '../../support/request-ticket-harness';
+import { buildTicketWorld, submitTicket, type TicketWorld } from '../../support/request-ticket-harness';
 import { SpendHarness } from '../../support/spend-harness';
 
 const h = new SpendHarness();
@@ -24,76 +21,18 @@ describe('ticket items keep the acting IT Admin grant boundary (integration, rea
         .set(h.as(world.h1.account))
         .expect(200),
     );
-    expect(summary.budget.costCenter.id).toBe(world.pDes.unitId);
+    expect(summary.budget.costCenter.id).toBe(world.ccDes?.id);
     expect(summary.budget.runningUncommitted.amount).toBe('0');
   }, 240000);
   afterAll(() => h.stop());
 
   // SPEC §7.14 IT: ticket membership gives neither a new grant route nor permission to an IT Admin of another department.
   it('refuses IT2 with NOT_IN_CHARGE and lets IT1 complete just the approved item', async () => {
-    const runner = h.ctx.app.get(TransactionRunner);
-    const tickets = h.ctx.app.get(RequestTicketRepo);
-    const requests = h.ctx.app.get(AccessRequestRepo);
-    const ids = await runner.run(async (tx) => {
-      const now = new Date(`${world.today}T08:00:00.000Z`);
-      const ticket = await tickets.insert(tx, {
-        organizationId: h.seed.organizationId,
-        requesterEmployeeId: world.e1.employeeId,
-        departmentId: world.pDes.id,
-        submittedAt: now,
-      });
-      const made: string[] = [];
-      for (const [index, planId] of [world.plans.figmaFull, world.plans.figmaDev].entries()) {
-        const monthly = index === 0 ? 600_000n : 400_000n;
-        made.push(
-          (
-            await requests.insert(tx, {
-              organizationId: h.seed.organizationId,
-              type: 'GRANT',
-              branch: 'PAID_IN_CATALOG',
-              state: 'PENDING',
-              planId,
-              requesterEmployeeId: world.e1.employeeId,
-              beneficiaryEmployeeIds: [world.e1.employeeId],
-              departmentId: world.pDes.id,
-              costCenterId: world.pDes.unitId,
-              businessReason: 'Design access',
-              termMonths: 1,
-              pricing: {
-                status: 'PRICED',
-                missingReason: null,
-                kind: 'RECURRING',
-                budgetYear: world.year,
-                expectedEndDate: null,
-                amountMonths: 1,
-                amount: { amountMinor: monthly, currency: 'VND' },
-                unitPrice: { amountMinor: monthly, currency: 'VND' },
-                monthlyPriceMinor: monthly,
-                billingCycle: 'MONTHLY',
-                nextYearAmount: null,
-              },
-              policy: {
-                version: 2,
-                branch: 'PAID_IN_CATALOG',
-                chain: ['NEED', 'SPEND_APPROVAL', 'IT_EXECUTION'],
-                slaWorkingDays: 3,
-              },
-              createdByAppUserId: world.e1.account.appUserId,
-              now,
-              needStep: {
-                state: 'PENDING',
-                assigneeEmployeeId: world.h1.employeeId,
-                routingRow: 1,
-                waitingReason: null,
-                slaWorkingDays: 3,
-              },
-              ticket: { id: ticket.id, position: index + 1 },
-            })
-          ).id,
-        );
-      }
-      return made;
-    });
+    const { items } = await submitTicket(h, world.e1, [
+      h.form(world.plans.figmaFull, { termMonths: 1 }),
+      h.form(world.plans.figmaDev, { termMonths: 1 }),
+    ]);
+    const ids = items.map((item) => item.requestId);
     await h.decide(ids[0], { decision: 'APPROVE' }, world.h1.account).expect(200);
     await h.sendOn([ids[0]], world.h1.account).expect(201);
     await h.decideSpend(ids[0], { decision: 'APPROVE' }, world.c1.account).expect(200);
