@@ -166,13 +166,14 @@ describe('TicketSpendDecisionService', () => {
     });
   });
 
+  // A closed step reports a matching replay; otherwise keep the refusal of that step.
   it.each([
     ['NO_SPEND_STEP', null, 'SKIPPED', 'NO_SPEND_STEP'],
     ['NO_SPEND_STEP', 'RETURNED', 'SKIPPED', 'NO_SPEND_STEP'],
     ['STEP_NOT_PENDING', null, 'SKIPPED', 'NOT_CHECKABLE'],
     ['STEP_NOT_PENDING', 'APPROVED', 'APPROVED', 'ALREADY_DECIDED'],
     ['NO_SPEND_STEP', 'APPROVED', 'APPROVED', 'ALREADY_DECIDED'],
-  ] as const)('applies D-2 to %s and latest %s', async (failure, latest, outcome, reason) => {
+  ] as const)('reports the replay of %s with latest decision %s', async (failure, latest, outcome, reason) => {
     const f = build();
     f.decisions.decide.mockRejectedValue(new SpendDecisionRefusedError(failure));
     f.recorded.decisionOfLatestStep.mockResolvedValue(latest);
