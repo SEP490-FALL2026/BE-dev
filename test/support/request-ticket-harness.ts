@@ -1,4 +1,6 @@
 import request from 'supertest';
+import { PrismaService } from '../../src/infrastructure/database/prisma.service';
+import type { TicketSubmitBody, TicketWire } from '../../src/modules/requests/request-ticket/request-ticket.dto';
 import type { ApiAccount } from './api-accounts';
 import { approvedBudget } from './builders/budget.builder';
 import { declareApplication, declarePlan, declareSubscription } from './builders/catalog.builder';
@@ -70,13 +72,13 @@ export async function buildTicketWorld(
   const it2 = await handOthersToSecondItAdmin(h);
 
   if (ccDes && !opts.withoutHead) {
-    await fundDesign(h, h1, c1, year, opts.budget ?? { baseMinor: 5_000_000n, reserveMinor: 0n });
+    await fundTicketDepartment(h, h1, c1, year, opts.budget ?? { baseMinor: 5_000_000n, reserveMinor: 0n });
   }
 
   return { pDes, other, e1, h1, c1, it1: h.it1, it2, ccDes, plans: await ticketPlans(h, year, today), today, year };
 }
 
-async function fundDesign(
+async function fundTicketDepartment(
   h: RequestHarness,
   head: Person,
   approver: Person,
@@ -111,7 +113,7 @@ async function fundDesign(
     version: {
       base: { amount: budget.baseMinor.toString() },
       reserve: { amount: budget.reserveMinor.toString() },
-      reserveReason: 'Fixture reserve for Design',
+      reserveReason: 'Fixture reserve for the ticket department',
     },
   });
 }
@@ -214,4 +216,53 @@ async function ticketPlans(h: RequestHarness, year: number, today: string): Prom
     k1Annual,
     k5Internal,
   };
+}
+
+/** Submit through the endpoint that checks eligibility, prices items and starts routing. */
+export async function submitTicket(
+  h: RequestHarness,
+  requester: Person,
+  items: TicketSubmitBody['items'],
+): Promise<TicketWire> {
+  const response = await request(h.server())
+    .post('/api/v1/request-tickets')
+    .set(h.as(requester.account))
+    .send({ items });
+  if (response.status !== 201)
+    throw new Error('Ticket submission: ' + response.status + ' ' + JSON.stringify(response.body));
+  return h.dataOf<{ ticket: TicketWire }>(response).ticket;
+}
+
+export async function setTicketLinePrice(h: RequestHarness, planId: string, amount: string): Promise<void> {
+  const line = await h.ctx.app.get(PrismaService).subscriptionLine.findFirstOrThrow({
+    where: { planId },
+    select: { id: true, updatedAt: true },
+  });
+  await request(h.server())
+    .patch('/api/v1/subscription-lines/' + line.id)
+    .set(h.as(h.it1))
+    .send({ monthlyUnitPrice: { amount, currency: 'VND' }, expectedUpdatedAt: line.updatedAt.toISOString() })
+    .expect(200);
+}
+
+/** Give each one-step fixture its own requester, Cost Center and approved budget. */
+export async function buildFundedTicketHead(
+  h: RequestHarness,
+  world: TicketWorld,
+  code: string,
+  baseMinor: bigint,
+): Promise<{ head: Person; costCenterId: string }> {
+  const department = await h.departmentWithUnit(code);
+  const head = await h.staff(department, code + '-H');
+  await h.makeHead(department, head);
+  await h.setItAdminInCharge(department, { employeeId: world.it1.employeeId, account: world.it1 });
+  await fundTicketDepartment(h, head, world.c1, world.year, { baseMinor, reserveMinor: 0n });
+  const { budget } = h.dataOf<{ budget: { costCenter: { id: string } } }>(
+    await request(h.server())
+      .get('/api/v1/budgets/mine')
+      .query({ year: world.year })
+      .set(h.as(head.account))
+      .expect(200),
+  );
+  return { head, costCenterId: budget.costCenter.id };
 }

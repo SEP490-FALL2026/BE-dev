@@ -126,7 +126,8 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
     (
       await h.ctx.sql.query<{ monday: string }>(
         `SELECT (date_trunc('week', now() AT TIME ZONE o.time_zone) + interval '7 days')::date::text AS monday
-           FROM organizations o`,
+           FROM organizations o WHERE o.id = $1`,
+        [h.seed.organizationId],
       )
     ).rows[0].monday;
 
@@ -254,6 +255,11 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
 
     const empHeldK5 = await h.staff(world.pDes, 'W4-SUB-D2');
     await h.hold('W4-SUB-D2', world.plans.k5Internal);
+    const { rows: heldK5 } = await h.ctx.sql.query<{ source: string }>(
+      'SELECT source FROM license_assignments WHERE employee_id = $1 AND plan_id = $2 AND organization_id = $3 AND valid_until IS NULL',
+      [empHeldK5.employeeId, world.plans.k5Internal, h.seed.organizationId],
+    );
+    expect(heldK5).toEqual([{ source: 'BASELINE' }]);
     const resHeldK5 = await postTicket(empHeldK5.account, [
       { planId: world.plans.figmaFull, businessReason: 'Paid', termMonths: 3 },
       { planId: world.plans.k5Internal, businessReason: 'Held internal free' },
