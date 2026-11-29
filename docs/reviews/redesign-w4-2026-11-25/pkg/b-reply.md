@@ -22,21 +22,21 @@
 
 ## Đối chiếu tiêu chí
 
-| Ca SPEC (§ / ca) | Test (file · tên) | file:line code | Unit | CI | Ghi chú |
-| --- | --- | --- | --- | --- | --- |
-| §7.9 (2)–(3) đòi ghi chú cho 3 loại trả về | `request-resubmission.service.spec.ts:226-240` · `throws AccessRequestReplyNoteRequiredError...` | `request-resubmission.service.ts:67-90`, `request-reply.repo.ts:103-130` | PASS | — | |
-| §7.9 B lưu reply + `replyId` audit (NEED/IT) | `request-resubmission.service.spec.ts:242-260` · `inserts reply linked to %s returnedStepId...` | `request-resubmission.service.ts:81-89,113-126,162-177` | PASS | — | |
-| §7.9 D/E không chờ + không ghi chú; ghi chú tự nguyện | `request-resubmission.service.spec.ts:262-278` · `proceeds without...` & `stores voluntary...` | `request-resubmission.service.ts:75-89` | PASS | — | |
-| Trọng tâm 5 + DTO rỗng / `{}` / `"   "` / 1000 / 1001 | `access-requests.controller.spec.ts:84-143` · `AccessRequestsController.resubmit` | `request-resubmission.dto.ts:4-8`, `access-requests.controller.ts:178-190` | PASS | — | |
-| HTTP contract + 422 `ACCESS_REQUEST.REPLY_NOTE_REQUIRED` | `one-step-resubmission.http-spec.ts:106-129` | `access-request.errors.ts:217-222`, `access-request.http-errors.ts:56-62,199` | — | viết, chưa chạy | |
-| §7.9 A, B, D, E, F, G (20 vòng Barrier) | `request-resubmission-reply.integration-spec.ts:65-209` | `request-resubmission.service.ts:45-90`, `request-reply.repo.ts:35-159` | — | viết, chưa chạy | |
-| §9 Test cũ gửi lại sau _Trả về của người_ | `need-checklist:182,361`, `assessment-checklist:252,290`, `request-status-notifications:386,410`, `requester-became-head:301` | — | — | viết, chưa chạy | Chỉ thêm `replyNote` ở ca trả về của người |
+| Ca SPEC (§ / ca)                                         | Test (file · tên)                                                                                                             | file:line code                                                                | Unit | CI              | Ghi chú                                    |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---- | --------------- | ------------------------------------------ |
+| §7.9 (2)–(3) đòi ghi chú cho 3 loại trả về               | `request-resubmission.service.spec.ts:226-240` · `throws AccessRequestReplyNoteRequiredError...`                              | `request-resubmission.service.ts:67-90`, `request-reply.repo.ts:103-130`      | PASS | —               |                                            |
+| §7.9 B lưu reply + `replyId` audit (NEED/IT)             | `request-resubmission.service.spec.ts:242-260` · `inserts reply linked to %s returnedStepId...`                               | `request-resubmission.service.ts:81-89,113-126,162-177`                       | PASS | —               |                                            |
+| §7.9 D/E không chờ + không ghi chú; ghi chú tự nguyện    | `request-resubmission.service.spec.ts:262-278` · `proceeds without...` & `stores voluntary...`                                | `request-resubmission.service.ts:75-89`                                       | PASS | —               |                                            |
+| Trọng tâm 5 + DTO rỗng / `{}` / `"   "` / 1000 / 1001    | `access-requests.controller.spec.ts:84-143` · `AccessRequestsController.resubmit`                                             | `request-resubmission.dto.ts:4-8`, `access-requests.controller.ts:178-190`    | PASS | —               |                                            |
+| HTTP contract + 422 `ACCESS_REQUEST.REPLY_NOTE_REQUIRED` | `one-step-resubmission.http-spec.ts:106-129`                                                                                  | `access-request.errors.ts:217-222`, `access-request.http-errors.ts:56-62,199` | —    | viết, chưa chạy |                                            |
+| §7.9 A, B, D, E, F, G (20 vòng Barrier)                  | `request-resubmission-reply.integration-spec.ts:65-209`                                                                       | `request-resubmission.service.ts:45-90`, `request-reply.repo.ts:35-159`       | —    | viết, chưa chạy |                                            |
+| §9 Test cũ gửi lại sau _Trả về của người_                | `need-checklist:182,361`, `assessment-checklist:252,290`, `request-status-notifications:386,410`, `requester-became-head:301` | —                                                                             | —    | viết, chưa chạy | Chỉ thêm `replyNote` ở ca trả về của người |
 
 ## Đột biến (SPEC §11.1 — chạy tay)
 
-| Đột biến | Ca phải đỏ | Kết quả (lệnh · đỏ?) | Khôi phục + spec xanh lại |
-| --- | --- | --- | --- |
-| Đòi `replyNote` cả khi không có lần _Trả về của người_ (`request-resubmission.service.ts:79`) | §7.9 D, E | `$env:CI='true'; pnpm test -- src/modules/requests/request-intake/request-resubmission.service.spec.ts` → **ĐỎ** (`11 failed, 10 passed`: ca `proceeds without inserting a reply... (§7.9 D/E)` + 10 ca cũ `BR-MF1-02`/`PL-2.2`/`PL-2.4` đều nhận `AccessRequestReplyNoteRequiredError`) | đã khôi phục, PASS `21/21` (`232/232` cả 17 spec) |
+| Đột biến                                                                                      | Ca phải đỏ | Kết quả (lệnh · đỏ?)                                                                                                                                                                                                                                                                     | Khôi phục + spec xanh lại                         |
+| --------------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Đòi `replyNote` cả khi không có lần _Trả về của người_ (`request-resubmission.service.ts:79`) | §7.9 D, E  | `$env:CI='true'; pnpm test -- src/modules/requests/request-intake/request-resubmission.service.spec.ts` → **ĐỎ** (`11 failed, 10 passed`: ca `proceeds without inserting a reply... (§7.9 D/E)` + 10 ca cũ `BR-MF1-02`/`PL-2.2`/`PL-2.4` đều nhận `AccessRequestReplyNoteRequiredError`) | đã khôi phục, PASS `21/21` (`232/232` cả 17 spec) |
 
 ## D-n & Bàn giao
 

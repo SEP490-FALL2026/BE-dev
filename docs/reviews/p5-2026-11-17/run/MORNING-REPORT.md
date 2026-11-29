@@ -5,15 +5,16 @@ cho WDP là **WDP-1** (bản dự phòng).
 
 ## 1. Tình trạng (cập nhật 16:35)
 
-| Luồng | Nhánh @ commit | CI GitHub | Audit | Còn lại |
-| ----- | -------------- | --------- | ----- | ------- |
-| **WDP-1** (MongoDB lịch sử AI) | WDP `feat/wdp-ai-history` @ `1e760cbc` | xanh | **ĐẠT** | sẵn sàng merge `dev` → `main` (bản dự phòng) |
-| **A2** | đã merge vào `feat/p5` | xanh | **ĐẠT** (3 lượt) | — |
-| **A1** (SBF-20) | đã merge vào `feat/p5` @ `5aeab3dd` (nhánh `bc6d8da6`) | xanh | **ĐẠT** sau 2 đợt FIX (10 + 3 Required) | — |
-| **C** (AI phía BE) | đã merge vào `feat/p5` @ `6bb2f3a2` | xanh | **ĐẠT** | — |
-| **B** (thông báo có chữ + lỗi) | đã merge vào `feat/p5` @ `d3757876` (nhánh `05e1e434`) | xanh (run 44051996589) | Phase N, E, N3d **ĐẠT** sau FIX | — |
+| Luồng                          | Nhánh @ commit                                         | CI GitHub              | Audit                                   | Còn lại                                      |
+| ------------------------------ | ------------------------------------------------------ | ---------------------- | --------------------------------------- | -------------------------------------------- |
+| **WDP-1** (MongoDB lịch sử AI) | WDP `feat/wdp-ai-history` @ `1e760cbc`                 | xanh                   | **ĐẠT**                                 | sẵn sàng merge `dev` → `main` (bản dự phòng) |
+| **A2**                         | đã merge vào `feat/p5`                                 | xanh                   | **ĐẠT** (3 lượt)                        | —                                            |
+| **A1** (SBF-20)                | đã merge vào `feat/p5` @ `5aeab3dd` (nhánh `bc6d8da6`) | xanh                   | **ĐẠT** sau 2 đợt FIX (10 + 3 Required) | —                                            |
+| **C** (AI phía BE)             | đã merge vào `feat/p5` @ `6bb2f3a2`                    | xanh                   | **ĐẠT**                                 | —                                            |
+| **B** (thông báo có chữ + lỗi) | đã merge vào `feat/p5` @ `d3757876` (nhánh `05e1e434`) | xanh (run 44051996589) | Phase N, E, N3d **ĐẠT** sau FIX         | —                                            |
 
 `feat/p5` @ `6bb2f3a2` (A2 + A1 + C):
+
 - **CI đầy đủ:** xanh (run 44043694338).
 - **Seed trên DB trống:** exit 0, ĐÃ GHI 64, ĐÃ CÓ 1. DEMO-14 vẫn cần `--continue` sau ngày khóa kỳ.
 - **`test:flows`:** 11 suite pass, 1 skip; 70 test pass, 9 skip, 0 fail.
@@ -24,6 +25,7 @@ cho WDP là **WDP-1** (bản dự phòng).
 ## 2. Việc Owner sáng nay
 
 ### 2.1 Deploy WDP bằng WDP-1 (nếu cần bản ngay cho hội đồng)
+
 1. **Trên VPS, trước khi merge `main`:**
    - `.env`: thêm `MONGODB_ROOT_USER=<user>`, `MONGODB_ROOT_PASSWORD=<mật khẩu mạnh>`.
    - `.env.app`: thêm `MONGODB_URI=mongodb://<user>:<mật khẩu>@mongodb:27017/?authSource=admin` (cùng user và mật khẩu).
@@ -43,6 +45,7 @@ cho WDP là **WDP-1** (bản dự phòng).
    Khi đó deploy lại bản đã sửa bằng `--attempt` mới (runbook).
 
 ### 2.2 Tool collector
+
 - Repo `Tool-wdp` có commit local `5fe91b7` (chưa push): sửa bước 7 kịch bản demo `be-integration/plan.md` — route
   `…/completion` và id ở `data.stopRequest.id`, khớp BE mới.
 - Owner quyết có push không.
@@ -71,11 +74,12 @@ cho WDP là **WDP-1** (bản dự phòng).
 - **A2** (xong toàn bộ, đã merge `feat/p5` @ `49f095a6`, CI xanh; `A2-DONE.md` có 22 D-n). Owner chọn:
   - O-06: có lọc theo phòng cho `vendorAccountDiscrepancyList` và `outOfProcessCaseList` không? Spec §C không liệt kê hai route này.
   - D-12 thành O-01, đang sửa: mapping của người đã nghỉ bị ẩn với IT.
-  - Ngoài ra:  Từ audit:
+  - Ngoài ra: Từ audit:
   - O1: `handled_at` của yêu cầu dừng bị đóng vì đăng ký kết thúc lấy mốc kết thúc;
   - 3 lệch tên/chỗ file do `requests/spend` đủ 25 file.
 
 ## 4. Việc còn lại để xong prompt 5
+
 1. A1 xong + audit ⟹ merge `feat/p5`.
 2. B: R-3, push, Phase E, N3d ⟹ audit ⟹ merge cuối.
 3. Merge C.

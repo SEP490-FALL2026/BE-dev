@@ -5,6 +5,7 @@
 chế độ đêm (tự merge/verify, không push `dev`/`main`, không deploy).
 
 ## 1. Đã xong (16–17/11)
+
 - **Prompt 3 xong, đã deploy:** BE `dev` @ `94a8ee84` (PR 54), VPS đã dọn DB + seed lại (exit 0, 64 bước; DEMO-14 cần `seed.sh --continue`
   ngày demo). Biên bản: BE `docs/reviews/fe-feedback-2026-11-11/AUDIT.md`, phần đầu `OVERNIGHT-DECISIONS.md` (59 Chờ Owner, 20 lệch BRD).
 - **Tài liệu API FE + Mobile:** Docs `main` tới `dbced76` (đã có các commit 94f8b68…dbced76; Owner push dần). `--check` 0 vấn đề, revision =
@@ -19,22 +20,26 @@ chế độ đêm (tự merge/verify, không push `dev`/`main`, không deploy).
   sau prompt 5 thêm `AI_PROVIDER_MODE = MODEL`). Review AI: `Code/verify-logs/ai-review/{SEP,WDP,TOOL}.md`.
 
 ## 2. Prompt 5 — spec/plan xong, CHƯA code
+
 Thư mục BE `docs/reviews/p5-2026-11-17/` (chưa commit): `SPEC-BRIEF.md`, `PLAN.md` (tổng, đã ghi mọi quyết định Owner), `SPEC-5A-SBF20.md`,
 `SPEC-5A-FIXES.md`, `SPEC-5B-MESSAGES.md`, `SPEC-5C-AI.md`, `REVIEW-SPECS.md` (review 1, đã áp).
+
 - Owner chốt **theo khuyến nghị toàn bộ** (S20-Q4 = 3 tham số 7/30/7; Q-5A-1 = một thông báo mỗi lô; còn lại A); lỗi theo thông lệ (giữ
   `VALIDATION_ERROR {code,path}`, `MONEY_*` có `details.path`, details cho 15 mã, khai mã thật trong OpenAPI, **không** đổi status/mã);
   chat C **chỉ BE** (C1–C5), bỏ S1–S6.
 - **Review 2 cho SPEC-5A-FIXES/5B/5C: XONG** (`REVIEW-SPECS-2.md`, đã sửa 3 Critical thẳng vào spec, PLAN đã cập nhật giờ). Còn hỏi Owner **A2-12** (chặn 2 route ghost seat theo phòng? khuyến nghị: không, 4b). **Đang chạy lúc bàn giao:** review 2 SPEC-5A-SBF20 ⟹ `REVIEW-SPECS-2-SBF20.md` (agent sửa thẳng spec).
 - **Việc kế tiếp 1:** review lần 2 **SPEC-5A-SBF20** (Owner đã đọc giải thích SBF-20 và đồng ý review). Nguồn: Docs `Diagrams/supporting-business-flows/
-  SBF-20-software-stock-subscription-management.md`, QĐ-103e/q/v, 104d/k, 106i, 111o, BRD FR-1.12, FR-8.2. Lưu ý Q1 = A (nối dòng kỳ mới,
+SBF-20-software-stock-subscription-management.md`, QĐ-103e/q/v, 104d/k, 106i, 111o, BRD FR-1.12, FR-8.2. Lưu ý Q1 = A (nối dòng kỳ mới,
   lệch chữ QĐ-106i(3) "cùng dòng" vì INV-01 — đã giải thích Owner).
 - **Việc kế tiếp 2:** tạo worktree/nhánh theo PLAN §2 (`feat/p5-a1-sbf20`, `feat/p5-a2-fixes`, `feat/p5-b-messages`, `feat/p5-c-ai` từ `dev`;
   dải migration A2 `20261117100000+`, A1 `…110000+`, C `…120000_ai_provider_mode`), viết prompt cho từng chat (mẫu: `FIX-TEST-PROMPT.md`,
   `Z2-PROMPT.md` trong `Code/verify-logs`), gửi, ping 90 phút, merge A2 → A1 → C → B vào `feat/p5`, CI GitHub (`gh workflow run ci.yml --ref
-  feat/p5`, push nhánh tính năng được phép) + `test:flows` + seed DB trống, verify, viết changelog FE, sinh lại tài liệu API.
+feat/p5`, push nhánh tính năng được phép) + `test:flows` + seed DB trống, verify, viết changelog FE, sinh lại tài liệu API.
 
 ## 3. WDP — ƯU TIÊN (hội đồng WDP sau 2 ngày)
+
 Owner muốn **xong WDP trước**: BE WDP = BE đồ án + **adapter MongoDB** cho lịch sử AI.
+
 - Repo `D:\FPT\FALL2026\Code\BE-WDP` (`WDP301-FA26-GR8/BE`, `dev` @ `f2131ec2`); nhánh AI của bạn WDP `origin/feat/AI-services` (MongoDB lưu
   lịch sử AI qua outbox `ai_history_deliveries` + worker; review `ai-review/WDP.md`: chất lượng tốt, **2 lỗi chặn**: CI không có MongoDB
   (harness bắt `TEST_MONGODB_URI`), `docker-compose.prod.yml` không có MongoDB/`MONGODB_*` trong khi API/worker không khởi động thiếu
@@ -47,17 +52,19 @@ Owner muốn **xong WDP trước**: BE WDP = BE đồ án + **adapter MongoDB** 
 - Hội đồng WDP có thể cần seed demo + tool (Tool-service đã ở org WDP).
 
 ## 4. Chat nên mở (đề xuất cho Owner)
-| Chat | Model | Việc |
-| ---- | ----- | ---- |
-| Điều phối mới | Opus | tiếp quản file này |
-| WDP-1 (ưu tiên) | Sonnet | đồng bộ BE-WDP + merge feat/AI-services + sửa CI/compose MongoDB |
-| P5-A1 SBF-20 | Sonnet | SPEC-5A-SBF20 |
-| P5-A2 fixes | Sonnet | SPEC-5A-FIXES (lõi trước) |
-| P5-B messages | Sonnet | SPEC-5B-MESSAGES (Phase N ngay; Phase E sau khi A2 merge) |
-| P5-C AI-BE | Sonnet | SPEC-5C-AI C1–C5 |
-Owner thích chat riêng hơn subagent cho việc code dài (memory). Nếu máy yếu: chạy WDP-1 + A2 + A1 trước, B và C sau.
+
+| Chat                                                                                                                 | Model  | Việc                                                             |
+| -------------------------------------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------- |
+| Điều phối mới                                                                                                        | Opus   | tiếp quản file này                                               |
+| WDP-1 (ưu tiên)                                                                                                      | Sonnet | đồng bộ BE-WDP + merge feat/AI-services + sửa CI/compose MongoDB |
+| P5-A1 SBF-20                                                                                                         | Sonnet | SPEC-5A-SBF20                                                    |
+| P5-A2 fixes                                                                                                          | Sonnet | SPEC-5A-FIXES (lõi trước)                                        |
+| P5-B messages                                                                                                        | Sonnet | SPEC-5B-MESSAGES (Phase N ngay; Phase E sau khi A2 merge)        |
+| P5-C AI-BE                                                                                                           | Sonnet | SPEC-5C-AI C1–C5                                                 |
+| Owner thích chat riêng hơn subagent cho việc code dài (memory). Nếu máy yếu: chạy WDP-1 + A2 + A1 trước, B và C sau. |
 
 ## 5. Môi trường và quy ước
+
 - BE một thư mục: `Code/BE-dev-software-license-management` (đang ở `dev`); worktree cũ đã gỡ. Docker: `slm-test-db` 35432, `-b` 35433
   (DB demo `slm_z2_local`), `-c` 35434 (tmpfs), `redis-server`, `slm-z2-s3` (SeaweedFS). Dựng DB test: script `make-test-db.sh` ở scratchpad
   chat 122 (`C:\Users\Asus\AppData\Local\Temp\claude\cb9d99d994b36370\c27266ac-740e-4502-b0ab-d8e5058375d3\scratchpad\`) — chép sang scratchpad mới.
@@ -68,6 +75,7 @@ Owner thích chat riêng hơn subagent cho việc code dài (memory). Nếu máy
 - Bỏ qua: Owner không làm BullMQ; US-15-06 ngoài prompt 5.
 
 ## 6. Bổ sung 17/11 (sau khi chat 123 nhận)
+
 - **Quyền Owner cấp thêm:** chat điều phối và các chat code được **push nhánh tính năng và chạy/sửa CI trên GitHub cho CẢ HAI repo BE**
   (`SEP490-FALL2026/BE-dev` và `WDP301-FA26-GR8/BE`), commit đứng tên git Owner (Chill), không dòng đồng tác giả AI; được chạy Docker tùy ý
   để test. Vẫn **không** merge/push `dev`/`main`, không deploy khi Owner chưa bảo.

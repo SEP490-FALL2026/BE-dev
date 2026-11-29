@@ -27,7 +27,7 @@ Tổng: **0 Critical · 3 Required · 11 Optional · 7 Nit.**
   ("a K4 plan is bought once, so only a perpetual purchase is written for it"); (2) kỳ gia hạn kế tiếp bị `assertNextPeriod` →
   `assertPoolTerms` → `SubscriptionK4PerpetualOnlyError` → `SubscriptionPeriodRefusedError('INVALID_TERMS')`: thuê bao **không gia hạn được**;
   mọi `PATCH /subscriptions/{id}` chạm điều khoản cũng 422 `SUBSCRIPTION.K4_PERPETUAL_ONLY`; (3) `seatTracking` đổi `APPLICABLE →
-  NOT_APPLICABLE`, `missingData` thôi đòi số lượng — màn hình mất phần seat trong khi seat vẫn đang được giữ. Trước CT-1 cùng thao tác giữ
+NOT_APPLICABLE`, `missingData` thôi đòi số lượng — màn hình mất phần seat trong khi seat vẫn đang được giữ. Trước CT-1 cùng thao tác giữ
   nguyên `PER_SEAT` và `K4 TERM` còn hợp lệ, nên đây là hồi quy do kết hợp `c2b15c32` (suy lại mô hình giá) + `203cbbb3` (K4 chỉ PERPETUAL).
   `K1 → K4` cũng vậy.
 - **Căn cứ:** B-5 / `QĐ-111f` (`K4` mua một lần), D-36 (chính Sonnet chốt K4 chỉ PERPETUAL), `database-business.md` (luật ở DB, không chỉ
@@ -93,8 +93,8 @@ Tổng: **0 Critical · 3 Required · 11 Optional · 7 Nit.**
   (khác vendor nên chỉ mục DB không chặn). Hoặc IT đổi tên ứng dụng khác thành "figma". Cả hai không lấy advisory lock, không gọi `duplicateOf`.
 - **Căn cứ:** `QĐ-111b` ("IT tạo ứng dụng/gói trùng ⟹ từ chối thao tác tạo kèm mục đã có"); SPEC map vế IT của `b` cho CT-1 + IN-1.
 - **Đề xuất:** A (khuyến nghị) — làm ở IN-1: trước `declareRecord` trong `register` gọi `facts.lockDuplicateCheck` + `duplicateCandidates`
-  + `duplicateOf`, trả `{ status: 'REFUSED', reason: 'DUPLICATE', existing }` để cửa đánh giá chuyển sang `catalog-link`; PATCH đổi tên chạy cùng
-  luật (loại trừ chính nó). B — giữ, ghi hở ở HANDOFF. Test: integration đăng ký nội bộ trùng tên ⟹ REFUSED, không ứng dụng mới.
+  - `duplicateOf`, trả `{ status: 'REFUSED', reason: 'DUPLICATE', existing }` để cửa đánh giá chuyển sang `catalog-link`; PATCH đổi tên chạy cùng
+    luật (loại trừ chính nó). B — giữ, ghi hở ở HANDOFF. Test: integration đăng ký nội bộ trùng tên ⟹ REFUSED, không ứng dụng mới.
 
 ### C-O2 · Optional · `PATCH /plans` gửi lại đúng mô hình giá cũ của gói cũng bị 422
 
@@ -102,7 +102,7 @@ Tổng: **0 Critical · 3 Required · 11 Optional · 7 Nit.**
 - **Kịch bản:** gói `K2` cũ có `FLAT_RATE`. Form sửa gói của FE gửi lại toàn bộ trường, kể cả `pricingModel: 'FLAT_RATE'`, chỉ để đổi tên ⟹
   422 `PLAN.PRICING_MODEL_NOT_DERIVED` dù không đổi gì về giá. Không gửi thì giữ (D-36) — hai hành vi khác nhau cho cùng ý định.
 - **Đề xuất:** A — trong `update` bỏ qua kiểm khi `input.pricingModel === current.pricingModel && next.provisioningType ===
-  current.provisioningType`; B — giữ và ghi rõ ở "FE cần biết" của D-36 rằng form sửa không được gửi `pricingModel`. Test unit cho nhánh bằng nhau.
+current.provisioningType`; B — giữ và ghi rõ ở "FE cần biết" của D-36 rằng form sửa không được gửi `pricingModel`. Test unit cho nhánh bằng nhau.
 
 ### C-O3 · Optional · Gói `K4` cũ (`PER_SEAT`) và gói `K4` mới (`NULL`) trả `seatTracking` khác nhau
 
@@ -129,14 +129,14 @@ Tổng: **0 Critical · 3 Required · 11 Optional · 7 Nit.**
 
 ### Điểm Sonnet tự chốt trong vùng (D-n)
 
-| D-n  | Nội dung                                                                                         | Đối chiếu                                   | Mức · đề xuất                                                         |
-| ---- | ------------------------------------------------------------------------------------------------ | ------------------------------------------- | --------------------------------------------------------------------- |
-| D-12 | Cài đặt chỉ nhận `VND` (refine `=== DONG`), giữ kiểm bảng tiền tệ                                 | Khớp `QĐ-111an`, R-4                        | Optional · **A** giữ; mã `REPORTING_CURRENCY_NOT_SUPPORTED` chết dọn sau |
-| D-32 | Một lệnh ứng dụng + gói; ứng dụng `SAAS`/`INTERNAL` suy từ gói; `pricingModel` tùy chọn ở `/plans` | Khớp `QĐ-111d/f`; phần "không ép K4" lỗi thời | Optional · **A** giữ thiết kế; sửa chữ theo C-R2                      |
-| D-33 | Trùng = cả danh mục `APPROVED`, tên chuẩn hóa hoặc host; 7 nhóm trong audit cài đặt; cờ liên lạc ⟹ _Liên lạc_ | Khớp `QĐ-111b/e/bf`; câu "không khóa" lỗi thời | Optional · **A** giữ; sửa chữ theo C-R2                               |
-| D-34 | Hàm `ensure_other_functional_group` + trigger `BEFORE INSERT` rồi `SET NOT NULL`                  | Khớp `QĐ-111d`, MAJ-7, `database-business.md` | Optional · **A** giữ (đã kiểm race: UPDATE chờ khóa dòng, INSERT `ON CONFLICT` rồi đọc lại) |
-| D-35 | Logo: `https://` không khoảng trắng, ≤ 500, rỗng ⟹ 422, `null` xóa, CHECK DB; danh sách nơi đọc   | Owner miệng 14/11; schema chặt hơn CHECK (`\S` JS ⊇ `[:space:]` PG) nên không lọt 500 | Optional · **A** giữ                                          |
-| D-36 | `K4` chỉ PERPETUAL; mô hình giá gửi lên phải đúng mô hình suy; gói cũ giữ mô hình                  | Khớp B-5/`QĐ-111f`; **chưa ghi sổ** (C-R2); hở chiều vào K4 (C-R1) | Optional · **A** giữ thiết kế sau khi sửa C-R1, C-R2           |
+| D-n  | Nội dung                                                                                                      | Đối chiếu                                                                             | Mức · đề xuất                                                                               |
+| ---- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| D-12 | Cài đặt chỉ nhận `VND` (refine `=== DONG`), giữ kiểm bảng tiền tệ                                             | Khớp `QĐ-111an`, R-4                                                                  | Optional · **A** giữ; mã `REPORTING_CURRENCY_NOT_SUPPORTED` chết dọn sau                    |
+| D-32 | Một lệnh ứng dụng + gói; ứng dụng `SAAS`/`INTERNAL` suy từ gói; `pricingModel` tùy chọn ở `/plans`            | Khớp `QĐ-111d/f`; phần "không ép K4" lỗi thời                                         | Optional · **A** giữ thiết kế; sửa chữ theo C-R2                                            |
+| D-33 | Trùng = cả danh mục `APPROVED`, tên chuẩn hóa hoặc host; 7 nhóm trong audit cài đặt; cờ liên lạc ⟹ _Liên lạc_ | Khớp `QĐ-111b/e/bf`; câu "không khóa" lỗi thời                                        | Optional · **A** giữ; sửa chữ theo C-R2                                                     |
+| D-34 | Hàm `ensure_other_functional_group` + trigger `BEFORE INSERT` rồi `SET NOT NULL`                              | Khớp `QĐ-111d`, MAJ-7, `database-business.md`                                         | Optional · **A** giữ (đã kiểm race: UPDATE chờ khóa dòng, INSERT `ON CONFLICT` rồi đọc lại) |
+| D-35 | Logo: `https://` không khoảng trắng, ≤ 500, rỗng ⟹ 422, `null` xóa, CHECK DB; danh sách nơi đọc               | Owner miệng 14/11; schema chặt hơn CHECK (`\S` JS ⊇ `[:space:]` PG) nên không lọt 500 | Optional · **A** giữ                                                                        |
+| D-36 | `K4` chỉ PERPETUAL; mô hình giá gửi lên phải đúng mô hình suy; gói cũ giữ mô hình                             | Khớp B-5/`QĐ-111f`; **chưa ghi sổ** (C-R2); hở chiều vào K4 (C-R1)                    | Optional · **A** giữ thiết kế sau khi sửa C-R1, C-R2                                        |
 
 ---
 

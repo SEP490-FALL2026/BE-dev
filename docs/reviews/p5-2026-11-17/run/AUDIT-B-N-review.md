@@ -21,12 +21,12 @@ Chưa có N3d và Phase E, nên review không tính hai phần này là thiếu.
 
 ## Tóm tắt
 
-| Mức | Số | Mã |
-| --- | --- | --- |
-| Critical | 0 | — |
-| Required | 4 | R-1 CI `quality` đỏ · R-2 `SPEND_QUEUE_REMINDER` không bao giờ ra câu của trưởng phòng · R-3 thiếu câu "người nhận là chính đương sự" của catalog · R-4 test A11 không ép biến có thể vắng phải nằm trong `[ ]` (A10), dẫn tới câu hỏng thật |
-| Optional | 8 | O-1…O-8 |
-| Nit | 5 | N-1…N-5 |
+| Mức      | Số  | Mã                                                                                                                                                                                                                                           |
+| -------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Critical | 0   | —                                                                                                                                                                                                                                            |
+| Required | 4   | R-1 CI `quality` đỏ · R-2 `SPEND_QUEUE_REMINDER` không bao giờ ra câu của trưởng phòng · R-3 thiếu câu "người nhận là chính đương sự" của catalog · R-4 test A11 không ép biến có thể vắng phải nằm trong `[ ]` (A10), dẫn tới câu hỏng thật |
+| Optional | 8   | O-1…O-8                                                                                                                                                                                                                                      |
+| Nit      | 5   | N-1…N-5                                                                                                                                                                                                                                      |
 
 So catalog:
 
@@ -52,8 +52,8 @@ khoảng 1–1,5 giờ Sonnet.
 
 - **Ở đâu:** `docs/generated/module-graph.md` không có trong diff. Script kiểm là `scripts/arch/graph.mjs --check`.
 - **Bằng chứng:** log job `quality` (id 133634424269) của run 43962777729:
-  `docs/generated/module-graph.md is out of date: run \`pnpm arch:graph\` and commit it.` ⟹ `ELIFECYCLE exit code 1`. Trước bước này,
-  unit 544/544 và gates 337/337 xanh, depcruise sạch. Lệnh `routes.mjs --check` đứng sau nên chưa chạy.
+  `docs/generated/module-graph.md is out of date: run \`pnpm arch:graph\` and commit it.`⟹`ELIFECYCLE exit code 1`. Trước bước này,
+unit 544/544 và gates 337/337 xanh, depcruise sạch. Lệnh `routes.mjs --check` đứng sau nên chưa chạy.
 - **Kịch bản:** N5a/N5b thêm điểm mở `notifications.name-sources` và 5 bên đăng ký, nên graph sinh ra đổi. B-DONE ghi "`arch:check` sạch"
   nhưng không chạy `arch:graph --check` hoặc chạy trước N5b.
 - **Sửa:**
@@ -130,12 +130,12 @@ khoảng 1–1,5 giờ Sonnet.
   Biến vắng ngoài `[ ]` thành chuỗi rỗng, sau đó `replace(/ {2,}/g,' ')` che khoảng trống, nên test xanh dù câu hỏng.
 - **Kịch bản** (giá trị `null` hợp lệ theo cột `params` của catalog):
 
-  | Mã | Biến vắng | Câu ra |
-  | --- | --- | --- |
-  | `STEP_SLA_ESCALATION` | `holderEmployeeId` (`uuid \| null`) | "Bước duyệt chi của yêu cầu X **do phụ trách** đã quá hạn…" |
-  | `STEP_ASSIGNED` | `stepKind` (`string \| null`) | "Bạn được giao **bước của** yêu cầu X (…)" |
-  | `REQUEST_BUDGET_VERSION_ENDED` | `year`, `costCenterId`, `decision` (đều `\| null`) | "Phiên bản ngân sách **năm của mà** yêu cầu X đang chờ đã kết thúc **()**." |
-  | `RETURN_REQUESTED` (nhánh `otherwise`) | `planId` (`\| null`) | "IT Admin sẽ thu hồi quyền của bạn." (đọc được) |
+  | Mã                                     | Biến vắng                                          | Câu ra                                                                      |
+  | -------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------- |
+  | `STEP_SLA_ESCALATION`                  | `holderEmployeeId` (`uuid \| null`)                | "Bước duyệt chi của yêu cầu X **do phụ trách** đã quá hạn…"                 |
+  | `STEP_ASSIGNED`                        | `stepKind` (`string \| null`)                      | "Bạn được giao **bước của** yêu cầu X (…)"                                  |
+  | `REQUEST_BUDGET_VERSION_ENDED`         | `year`, `costCenterId`, `decision` (đều `\| null`) | "Phiên bản ngân sách **năm của mà** yêu cầu X đang chờ đã kết thúc **()**." |
+  | `RETURN_REQUESTED` (nhánh `otherwise`) | `planId` (`\| null`)                               | "IT Admin sẽ thu hồi quyền của bạn." (đọc được)                             |
 
 - **Sửa:**
   1. Trong test, thêm bảng `MAY_BE_ABSENT: Record<code, key[]>` chép từ các khóa `(… | null)` của cột `params` trong catalog. Giới hạn là
@@ -277,7 +277,7 @@ Nếu cần bisect sạch, gộp `c1b682bc` + `8e0e9d3d` trước khi merge `fea
      `subscription` đã có sẵn ở `94a8ee84`.
    - Tên `inbox-notification-text.policy.ts` đúng `docs/rules/module-structure.md:58` (`<capability>-<group>.policy.ts`) và rule
      depcruise `group-entry-from-capability`. D-N13 đúng.
-3b. **Phân quyền.**
+     3b. **Phân quyền.**
    - Không thấy lộ dữ liệu. Tên chỉ tra cho id có sẵn trong `params` mà luật nghiệp vụ đã chọn gửi cho đúng người nhận đó.
    - Mỗi nguồn chỉ trả tên hiển thị:
      - EMPLOYEE: `fullName`;
@@ -296,20 +296,20 @@ Nếu cần bisect sạch, gộp `c1b682bc` + `8e0e9d3d` trước khi merge `fea
    - CI: đỏ ở `quality` (R-1); `integration (2)/(3)` chưa có kết quả lúc review.
 5. **D-N1…D-N13.**
 
-| D-N | Đánh giá |
-| --- | --- |
-| D-N1 | Hợp lý, khớp A3. Thiết kế, không cần làm gì. |
-| D-N2 | Số 0 trong `[ ]` coi là vắng. Lệch chữ của A4 (`[ ]` chỉ ẩn khi null/vắng/rỗng), nhưng khớp ghi chú catalog "chỉ hiện khi `overdueWorkingDays` > 0". Không có nhóm `[ ]` nào mà số 0 có nghĩa (đã liệt kê toàn bảng). Optional: Owner duyệt. |
-| D-N3 | Đúng A8 #17. |
-| D-N4 | Không ảnh hưởng: catalog không dùng `{returnRequestId:name}`, mẫu `RETURN_*` không in id này. Có thể đóng. |
-| D-N5 | Đúng catalog. `STEP_ASSIGNED` chưa tách màn theo `stepKind` (dời 4b): Optional. |
-| D-N6 | Đúng catalog (catalog thắng A7). |
-| D-N7 | **Sai phần "Request nhóm thiếu cả hai"**: nhóm có `planId`. Xem O-1. |
-| D-N8 | Đúng, không đổi hành vi mặc định. |
-| D-N9 | Spec A8 #3 yêu cầu biến thể; câu tự viết, cần ghi Docs (O-7). |
-| D-N10 | Hợp lý (CHECK DB). Unit đã đủ. |
-| D-N11 | Đúng A6 (5B-2). |
-| D-N12 | Xem O-6. |
-| D-N13 | Đúng rule. N3d phải import tên mới. |
+| D-N   | Đánh giá                                                                                                                                                                                                                                     |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-N1  | Hợp lý, khớp A3. Thiết kế, không cần làm gì.                                                                                                                                                                                                 |
+| D-N2  | Số 0 trong `[ ]` coi là vắng. Lệch chữ của A4 (`[ ]` chỉ ẩn khi null/vắng/rỗng), nhưng khớp ghi chú catalog "chỉ hiện khi `overdueWorkingDays` > 0". Không có nhóm `[ ]` nào mà số 0 có nghĩa (đã liệt kê toàn bảng). Optional: Owner duyệt. |
+| D-N3  | Đúng A8 #17.                                                                                                                                                                                                                                 |
+| D-N4  | Không ảnh hưởng: catalog không dùng `{returnRequestId:name}`, mẫu `RETURN_*` không in id này. Có thể đóng.                                                                                                                                   |
+| D-N5  | Đúng catalog. `STEP_ASSIGNED` chưa tách màn theo `stepKind` (dời 4b): Optional.                                                                                                                                                              |
+| D-N6  | Đúng catalog (catalog thắng A7).                                                                                                                                                                                                             |
+| D-N7  | **Sai phần "Request nhóm thiếu cả hai"**: nhóm có `planId`. Xem O-1.                                                                                                                                                                         |
+| D-N8  | Đúng, không đổi hành vi mặc định.                                                                                                                                                                                                            |
+| D-N9  | Spec A8 #3 yêu cầu biến thể; câu tự viết, cần ghi Docs (O-7).                                                                                                                                                                                |
+| D-N10 | Hợp lý (CHECK DB). Unit đã đủ.                                                                                                                                                                                                               |
+| D-N11 | Đúng A6 (5B-2).                                                                                                                                                                                                                              |
+| D-N12 | Xem O-6.                                                                                                                                                                                                                                     |
+| D-N13 | Đúng rule. N3d phải import tên mới.                                                                                                                                                                                                          |
 
 Thiếu so với QĐ/spec, không có trong D-N: R-3 (câu theo người nhận), R-4 (A10). Hai mục này đã tính là Required ở trên.

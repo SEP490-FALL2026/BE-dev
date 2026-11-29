@@ -1,4 +1,5 @@
 LANE B XONG
+
 - Commit cuối: `6be811e9` trên `feat/fe-feedback-lane-b` (96 commit từ `fa87ca41`; đã merge lane A ở `b5d041c6`). Cây sạch (chỉ còn AUDIT-*.md, PROMPT-3-LANE-B.md, file này untracked).
 - Gói xong: PL-1, PL-3, PF-1, BG-1, BG-2 + FIX-LB1 (12 mục), FIX-LB2, FIX-LB3 (4 Required), FIX-LB4 (MG-01, MG-02/05, budget-attachment-access, MG-04, README). PL-2 KHÔNG thuộc lane B (về lane A, làm cuối).
 - Gate cuối (FIX-LB4, DB riêng 35433, `--maxWorkers=2`): typecheck, eslint thư mục chạm, `test:gates` 16 suite/335 test, `rules:check` 0 lỗi, `arch:check` sạch, `prisma:validate` xanh; `test:http` TOÀN BỘ 105/105 suite, 2480/2480 test xanh; integration 49 file (19 chạm + 30 harness lane A/B) xanh, riêng `budget-baseline-version` một lần `TransientDatabaseError` ở `start` rồi xanh 19/19 khi chạy lại.

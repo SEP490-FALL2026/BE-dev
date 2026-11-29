@@ -11,23 +11,23 @@
 
 ## Skill đã đọc/dùng
 
-| Skill | Vai trò | Mục đích |
-| --- | --- | --- |
-| `agent-skills:spec-driven-development` | process | Khung spec: mục tiêu, lệnh, ranh giới, điều kiện xong, câu hỏi mở |
-| `agent-skills:planning-and-task-breakdown` | process | Chia task ≤ 5 file, thứ tự phụ thuộc, checkpoint, song song |
-| `agent-skills:api-and-interface-design` | domain | Hợp đồng port `AiInvocationHistoryStore` (contract-first, thêm không phá) |
+| Skill                                        | Vai trò      | Mục đích                                                                                 |
+| -------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------- |
+| `agent-skills:spec-driven-development`       | process      | Khung spec: mục tiêu, lệnh, ranh giới, điều kiện xong, câu hỏi mở                        |
+| `agent-skills:planning-and-task-breakdown`   | process      | Chia task ≤ 5 file, thứ tự phụ thuộc, checkpoint, song song                              |
+| `agent-skills:api-and-interface-design`      | domain       | Hợp đồng port `AiInvocationHistoryStore` (contract-first, thêm không phá)                |
 | `superpowers:verification-before-completion` | verification | Mọi khẳng định trong file có lệnh/đường dẫn đã chạy trong lượt này; cái chưa kiểm ghi rõ |
 
 ## 0. Mốc và nguồn
 
-| Mục | Giá trị |
-| --- | --- |
-| BE đích | `dev` @ `94a8ee84`; nhánh AI `origin/Bao_dev_be` @ `501c3c08`, merge-base `1c41354e` |
-| AI service đồ án | `D:\FPT\FALL2026\Code\AI-module-SEP` (`SEP490-FALL2026/AI-SERVICE`), `main` @ `c5b7bf4`, sạch |
-| AI service WDP | `D:\FPT\FALL2026\Code\Ai-service-WDP` `origin/main` @ `9da11e1` (lịch sử **không chung** với SEP ⇒ "cherry-pick" = chép file, không `git cherry-pick`) |
-| BE WDP (đối chiếu port) | `D:\FPT\FALL2026\Code\BE-WDP` `origin/feat/AI-services` @ `1aa0c218` |
-| Luật | `QĐ-102a…h` (`project-decisions.md:662-669`), `QĐ-78b/c/d` (656-658), `QĐ-69a…d` (649-652), `QĐ-79a/c` (701, 703), `QĐ-61f` (647) |
-| Review đầu vào | `verify-logs/ai-review/SEP.md` (M1–M6, A1–A9, B1–B8), `WDP.md` (A1–A10) |
+| Mục                     | Giá trị                                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| BE đích                 | `dev` @ `94a8ee84`; nhánh AI `origin/Bao_dev_be` @ `501c3c08`, merge-base `1c41354e`                                                                   |
+| AI service đồ án        | `D:\FPT\FALL2026\Code\AI-module-SEP` (`SEP490-FALL2026/AI-SERVICE`), `main` @ `c5b7bf4`, sạch                                                          |
+| AI service WDP          | `D:\FPT\FALL2026\Code\Ai-service-WDP` `origin/main` @ `9da11e1` (lịch sử **không chung** với SEP ⇒ "cherry-pick" = chép file, không `git cherry-pick`) |
+| BE WDP (đối chiếu port) | `D:\FPT\FALL2026\Code\BE-WDP` `origin/feat/AI-services` @ `1aa0c218`                                                                                   |
+| Luật                    | `QĐ-102a…h` (`project-decisions.md:662-669`), `QĐ-78b/c/d` (656-658), `QĐ-69a…d` (649-652), `QĐ-79a/c` (701, 703), `QĐ-61f` (647)                      |
+| Review đầu vào          | `verify-logs/ai-review/SEP.md` (M1–M6, A1–A9, B1–B8), `WDP.md` (A1–A10)                                                                                |
 
 Số dòng `src/modules/ai-assist/**` dưới đây là trên `origin/Bao_dev_be`; `dev` không chạm module này từ merge-base
 (`git log 1c41354e..origin/dev -- src/modules/ai-assist` rỗng) nên sau merge số dòng giữ nguyên.
@@ -43,12 +43,12 @@ Số dòng `src/modules/ai-assist/**` dưới đây là trên `origin/Bao_dev_be
 **Xung đột thật** (`git merge-tree --write-tree origin/dev origin/Bao_dev_be`, chiến lược ort — khác review SEP.md ghi 4 tệp
 theo dạng cũ): **3 tệp xung đột**, `openapi.json` **tự gộp** nhưng vẫn phải xuất lại.
 
-| Tệp | Khối | Cách giải |
-| --- | --- | --- |
-| `docs/roadmap.md` | 3 (dòng ~165–620, ~1386, ~1403–1624 trong cây gộp) — do nhánh Bao định dạng lại cả bảng (B7) | Lấy **nguyên bản `dev`**, chỉ chèn lại dòng hạng mục `ai-provider-mode` và dòng lịch sử AC-16/AC-17; không đổi độ rộng cột |
-| `src/modules/operating-parameters/parameter-definitions.policy.spec.ts` | 2: tiêu đề "twenty-nine" vs "twenty-four" (dòng 172); ca `AI_PROVIDER_MODE` chèn trước ca `API-DOC-F07` (dòng 347) | Giữ **cả hai** ca; tiêu đề đếm theo số khóa thực của `PARAMETER_DEFINITIONS` **trên nhánh C** (quy tắc số đếm, M3) |
-| `test/integration/operating-parameters/operating-parameters-http.integration-spec.ts` | 2: ca QĐ-104e(1) của dev vs ca `AI_PROVIDER_MODE` (dòng 383–455); `parameters.size` 29 vs 24 (dòng 468) | Giữ cả hai ca; `toBe(<số khóa thực trên nhánh C>)` và thêm một dòng vào chú thích đếm ("then AI_PROVIDER_MODE, QĐ-102f") |
-| `openapi.json` | tự gộp | Không sửa tay: `pnpm openapi:export` sau khi giải xong, diff chỉ có `simulated` (GET tóm tắt) và `providerMode` (nội dung) |
+| Tệp                                                                                   | Khối                                                                                                               | Cách giải                                                                                                                  |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `docs/roadmap.md`                                                                     | 3 (dòng ~165–620, ~1386, ~1403–1624 trong cây gộp) — do nhánh Bao định dạng lại cả bảng (B7)                       | Lấy **nguyên bản `dev`**, chỉ chèn lại dòng hạng mục `ai-provider-mode` và dòng lịch sử AC-16/AC-17; không đổi độ rộng cột |
+| `src/modules/operating-parameters/parameter-definitions.policy.spec.ts`               | 2: tiêu đề "twenty-nine" vs "twenty-four" (dòng 172); ca `AI_PROVIDER_MODE` chèn trước ca `API-DOC-F07` (dòng 347) | Giữ **cả hai** ca; tiêu đề đếm theo số khóa thực của `PARAMETER_DEFINITIONS` **trên nhánh C** (quy tắc số đếm, M3)         |
+| `test/integration/operating-parameters/operating-parameters-http.integration-spec.ts` | 2: ca QĐ-104e(1) của dev vs ca `AI_PROVIDER_MODE` (dòng 383–455); `parameters.size` 29 vs 24 (dòng 468)            | Giữ cả hai ca; `toBe(<số khóa thực trên nhánh C>)` và thêm một dòng vào chú thích đếm ("then AI_PROVIDER_MODE, QĐ-102f")   |
+| `openapi.json`                                                                        | tự gộp                                                                                                             | Không sửa tay: `pnpm openapi:export` sau khi giải xong, diff chỉ có `simulated` (GET tóm tắt) và `providerMode` (nội dung) |
 
 Review 2: dạng cũ `git merge-tree 1c41354e origin/dev origin/Bao_dev_be` (không ghi object) còn báo `openapi.json` xung đột 4 khối; nếu
 `git merge` của chat báo xung đột ở tệp này thì lấy bản nào cũng được rồi `pnpm openapi:export`. Các tệp **sửa ở cả hai phía nhưng tự gộp**
@@ -66,6 +66,7 @@ chấp nhận việc **chỉ những bảng chứa dòng mới** được canh l
 **M1 — đổi tên migration (bắt buộc, `DB-15`).** `prisma/migrations/20261109100000_ai_provider_mode` nhỏ hơn migration mới nhất của
 `dev` (`20261113102700_pl2_group_need_return`; dev có 275 thư mục). Gate `test/gates/migration-order.gate-spec.ts` **không bắt**
 vì `scripts/verify/merged-migrations.txt` dừng ở `20261028110000` (113 dòng) — đúng luật thì phải đổi tên dù gate xanh.
+
 - Đổi thành **`20261117120000_ai_provider_mode`** — timestamp **cấp trước** (review 5C-1, `PLAN.md` §3): A2 dùng `20261117100000`–`…100900`,
   A1 `…110000`–`…110900`, C `…120000`, B `…130000`+. Thứ tự merge A2 → A1 → C → B nên tên này lớn hơn mọi migration của A1/A2 và lớn hơn
   `20261116100000` (migration Mongo của WDP, để sau này SEP→WDP không áp lệch thứ tự, WDP.md (e)1). Nếu thứ tự merge đổi và C merge trước một
@@ -86,21 +87,21 @@ cuối khi merge `feat/p5` (A1, A2 cũng đổi số).
 **M4 — kiểm.** Kết quả xanh trong `docs/workspace/items/ai-provider-mode/plan.md:114-135` là trên nền 06/11, **không dùng lại**.
 Theo quy ước Owner: chat chạy bộ kiểm nhanh + test theo file (lệnh ở B-Lệnh); CI GitHub chạy đủ job của `ci.yml`. Nợ test đã biết,
 không do 5c: `test/integration/ai-assist/queue-summary-approver.integration-spec.ts:144` (`requestedDurationLabel`, ghi ở
-`OVERNIGHT-DECISIONS.md` mục *Nợ test cho FIX-TEST*) — đỏ thì ghi lại, không sửa trong 5c.
+`OVERNIGHT-DECISIONS.md` mục _Nợ test cho FIX-TEST_) — đỏ thì ghi lại, không sửa trong 5c.
 
 **B6 — trạng thái tài liệu.** `docs/workspace/items/ai-provider-mode/plan.md:6-11` còn ghi "chưa commit, chưa PR": cập nhật
 (commit `501c3c08`, merge vào `feat/p5-c-ai`, Owner review: chưa).
 
 **Nhãn "giả lập" — đã có đủ ở BE, không thêm:**
 
-| Nơi | Bằng chứng (`origin/Bao_dev_be`) |
-| --- | --- |
-| `GET /api/v1/ai/access-request-summaries/{invocationId}` → `simulated: boolean` | `queue-summary-view.policy.ts:22` (`record.providerMode === 'SIMULATED'`), `queue-summary.dto.ts:55-58` (mô tả bắt FE hiện nhãn) |
-| `GET /api/v1/ai/invocations/{invocationId}/content` (Super Admin) → `providerMode` | `invocation-content.dto.ts:15` |
-| Audit `AI_INVOCATION.REQUESTED/COMPLETED/FAILED` → `providerMode` (kể cả FAILED do kẹt, lấy chế độ của chính lần gọi) | `queue-summary-audit-event.mapper.ts:16,76,95,109`; `queue-summary.service.ts:232-238` |
-| Câu giả lập qua cùng bộ kiểm (`validateQueueSummary`) | `ai-service-simulated.policy.ts:34-104`, spec `ai-service-simulated.policy.spec.ts` |
-| Không fallback MODEL→SIMULATED | `queue-summary-run.service.ts:145-158` (`forMode(job.providerMode)`) |
-| Tắt công tắc ⇒ không kết quả ở cả hai chế độ | `queue-summary.service.ts:79-81` (`requireSwitchedOn` trước `providerMode()`) |
+| Nơi                                                                                                                   | Bằng chứng (`origin/Bao_dev_be`)                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/ai/access-request-summaries/{invocationId}` → `simulated: boolean`                                       | `queue-summary-view.policy.ts:22` (`record.providerMode === 'SIMULATED'`), `queue-summary.dto.ts:55-58` (mô tả bắt FE hiện nhãn) |
+| `GET /api/v1/ai/invocations/{invocationId}/content` (Super Admin) → `providerMode`                                    | `invocation-content.dto.ts:15`                                                                                                   |
+| Audit `AI_INVOCATION.REQUESTED/COMPLETED/FAILED` → `providerMode` (kể cả FAILED do kẹt, lấy chế độ của chính lần gọi) | `queue-summary-audit-event.mapper.ts:16,76,95,109`; `queue-summary.service.ts:232-238`                                           |
+| Câu giả lập qua cùng bộ kiểm (`validateQueueSummary`)                                                                 | `ai-service-simulated.policy.ts:34-104`, spec `ai-service-simulated.policy.spec.ts`                                              |
+| Không fallback MODEL→SIMULATED                                                                                        | `queue-summary-run.service.ts:145-158` (`forMode(job.providerMode)`)                                                             |
+| Tắt công tắc ⇒ không kết quả ở cả hai chế độ                                                                          | `queue-summary.service.ts:79-81` (`requireSwitchedOn` trước `providerMode()`)                                                    |
 
 `POST` chỉ trả `{invocationId, status}` — đúng, kết quả (và nhãn) chỉ có ở `GET`.
 
@@ -112,15 +113,15 @@ không do 5c: `test/integration/ai-assist/queue-summary-approver.integration-spe
 
 **Điểm cắm hiện tại (sau merge):**
 
-| # | Việc | Chỗ | Ghi chú |
-| --- | --- | --- | --- |
-| P1 | Ghi context lúc nhận lần gọi | `queue-summary.service.ts:196-204` → `invocation.repo.ts:71-90` (`content: { create: … }` lồng trong `aiInvocation.create`, dòng 84) | cùng tx với audit REQUESTED |
-| P2 | Ghi context rỗng của lần gọi `SOURCE_UNREADABLE` | `queue-summary.service.ts:295-303` → cùng `insert` | cùng tx với REQUESTED + FAILED |
-| P3 | Ghi câu gửi/câu trả lời/parsed/result khi xong | `queue-summary-run.service.ts:220` → `invocation.repo.ts:146-156` (`aiInvocationContent.update`, chỉ khi `count===1` và `outcome.content !== null`) | cùng tx với audit COMPLETED/FAILED |
-| P4 | Super Admin đọc nội dung | `invocation-content-query.service.ts:33` → `invocation-content.repo.ts:19-43` (`find`) | đọc + audit `CONTENT_READ` cùng tx |
-| P5 | Purge: đếm (chạy khô) | `public/ai-purge.api.ts:35` → `invocation-content.repo.ts:46-48` | |
-| P6 | Purge: xóa + COMPLETED→STALE | `public/ai-purge.api.ts:44` → `invocation-content.repo.ts:56-64` | cùng tx với audit `PURGED` |
-| — | Chủ lần gọi đọc `result` | `invocation.repo.ts:166-188` (`findOwned`, join `content`, `content: { isNot: null }` = dấu đã purge) | **Giữ ngoài port** (xem quyết định D2) |
+| #   | Việc                                             | Chỗ                                                                                                                                                 | Ghi chú                                |
+| --- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| P1  | Ghi context lúc nhận lần gọi                     | `queue-summary.service.ts:196-204` → `invocation.repo.ts:71-90` (`content: { create: … }` lồng trong `aiInvocation.create`, dòng 84)                | cùng tx với audit REQUESTED            |
+| P2  | Ghi context rỗng của lần gọi `SOURCE_UNREADABLE` | `queue-summary.service.ts:295-303` → cùng `insert`                                                                                                  | cùng tx với REQUESTED + FAILED         |
+| P3  | Ghi câu gửi/câu trả lời/parsed/result khi xong   | `queue-summary-run.service.ts:220` → `invocation.repo.ts:146-156` (`aiInvocationContent.update`, chỉ khi `count===1` và `outcome.content !== null`) | cùng tx với audit COMPLETED/FAILED     |
+| P4  | Super Admin đọc nội dung                         | `invocation-content-query.service.ts:33` → `invocation-content.repo.ts:19-43` (`find`)                                                              | đọc + audit `CONTENT_READ` cùng tx     |
+| P5  | Purge: đếm (chạy khô)                            | `public/ai-purge.api.ts:35` → `invocation-content.repo.ts:46-48`                                                                                    |                                        |
+| P6  | Purge: xóa + COMPLETED→STALE                     | `public/ai-purge.api.ts:44` → `invocation-content.repo.ts:56-64`                                                                                    | cùng tx với audit `PURGED`             |
+| —   | Chủ lần gọi đọc `result`                         | `invocation.repo.ts:166-188` (`findOwned`, join `content`, `content: { isNot: null }` = dấu đã purge)                                               | **Giữ ngoài port** (xem quyết định D2) |
 
 **Hợp đồng port** — tệp mới `src/modules/ai-assist/invocation/invocation-history-store.types.ts` (abstract class trong `.types.ts`
 theo tiền lệ `AiServiceClient` ở `ai-service/ai-service.types.ts:121`, `ApplicationPlans` ở `catalog/catalog-entry/application-plans.types.ts`;
@@ -130,11 +131,20 @@ không decorator, không export ra ngoài module):
 /** Where what was said to the model and what came back is kept (QĐ-102g). PostgreSQL in this repo; another store may replace it. */
 export abstract class AiInvocationHistoryStore {
   /** The call as admitted: its context, nothing answered yet. In the transaction that inserts the call. */
-  abstract recordAdmitted(tx: DbTx, call: { invocationId: string; organizationId: string; context: QueueContext; at: Date }): Promise<void>;
+  abstract recordAdmitted(
+    tx: DbTx,
+    call: { invocationId: string; organizationId: string; context: QueueContext; at: Date },
+  ): Promise<void>;
   /** The call as it ended with an answer. In the transaction that finished it; only called when the run was the one to finish it. */
   abstract recordAnswered(
     tx: DbTx,
-    call: { invocationId: string; organizationId: string; context: QueueContext; answer: NonNullable<InvocationOutcome['content']>; at: Date },
+    call: {
+      invocationId: string;
+      organizationId: string;
+      context: QueueContext;
+      answer: NonNullable<InvocationOutcome['content']>;
+      at: Date;
+    },
   ): Promise<void>;
   /** The content for the Super Admin, or null when there is none (never made, or purged). */
   abstract find(tx: DbTx, invocationId: string): Promise<InvocationContentRecord | null>;
@@ -147,12 +157,13 @@ export abstract class AiInvocationHistoryStore {
 
 - Tên method `recordAdmitted`/`recordAnswered` **trùng tên** `InvocationHistoryRecordService` của WDP
   (`BE-WDP …/invocation-history/invocation-history-record.service.ts`), cùng thứ tự tham số `(tx, call)`.
-- `recordAnswered` nhận lại `context` (PG bỏ qua — đã ghi ở P1) để adapter WDP dựng *snapshot đầy đủ* (`historySnapshotSchema`:
+- `recordAnswered` nhận lại `context` (PG bỏ qua — đã ghi ở P1) để adapter WDP dựng _snapshot đầy đủ_ (`historySnapshotSchema`:
   context, promptText, rawResponse, parsed, validation) mà không phải đọc lại. `validation.rejections` = `answer.result?.rejections`.
 - Mọi method nhận `tx`: PG dùng tx như hôm nay; adapter Mongo dùng tx để ghi outbox/`ai_invocation_results`/khóa trạng thái
   (đúng mẫu transactional outbox của WDP) và gọi Mongo ngoài tx khi cần.
 
 **Bản PostgreSQL.** `AiInvocationContentRepo` (`invocation/invocation-content.repo.ts`) `implements AiInvocationHistoryStore`:
+
 - `recordAdmitted` = `tx.aiInvocationContent.create({ data: { invocationId, context: aiInvocationContextJson.encode(context), createdAt: at } })`
   — chuyển nguyên phần `content: { create }` từ `invocation.repo.ts:84`; `AiInvocationRepo.insert` thôi tạo content và bỏ trường
   `context` khỏi `NewInvocation` (`invocation.types.ts:34-42`).
@@ -162,6 +173,7 @@ export abstract class AiInvocationHistoryStore {
   bằng grep trước khi bỏ); `purge` = `deleteCreatedBefore` (56-64). Đổi tên method, giữ nguyên query.
 
 **Gọi qua port** (constructor inject `AiInvocationHistoryStore`, không inject `AiInvocationContentRepo`):
+
 - `queue-summary.service.ts`: sau `repo.insert` ở dòng 196 và 295 gọi `history.recordAdmitted(tx, { invocationId: id, organizationId: key.organizationId, context, at: now })` trước audit.
 - `queue-summary-run.service.ts:217-246`: trong tx, sau `repo.finish(...) === true`, `if (outcome.content !== null) await history.recordAnswered(tx, { …, context: job.context, answer: outcome.content, at })` trước audit.
 - `invocation-content-query.service.ts:24,33` và `public/ai-purge.api.ts:22,35,44`: đổi kiểu tham số + tên method.
@@ -173,6 +185,7 @@ content (`findOwned` dựa vào nó); run thua cuộc đua (`finish` false) khô
 đọc nội dung không có thì không ghi audit.
 
 **Quyết định thiết kế:**
+
 - **D1** — port trả `InvocationContentRecord | null` cho `find`; trạng thái riêng của kho khác (WDP: 409 `AI.HISTORY_PENDING`,
   503 `AI.HISTORY_UNAVAILABLE`) do adapter ném lỗi của nó, WDP tự map ở `invocation-content.http-errors.ts`. Không thêm mã lỗi
   chết vào API đồ án (xem câu hỏi `5C-Q3`).
@@ -181,12 +194,12 @@ content (`findOwned` dựa vào nó); run thua cuộc đua (`finish` false) khô
 
 **Đủ cho WDP tới đâu** (so `BE-WDP origin/feat/AI-services`):
 
-| WDP | Map vào port | WDP còn tự sửa (ngoài service) |
-| --- | --- | --- |
-| `InvocationHistoryRecordService.recordAdmitted/recordAnswered` (outbox trong tx) | `recordAdmitted` / `recordAnswered` | — |
-| `InvocationContentQueryService.read` (standing PG → đọc Mongo → khóa lại PG → `resultOf`) | `find(tx, id)` (adapter tự làm 3 bước; đọc Mongo trong tx PG là chấp nhận được với tải Super Admin) | map lỗi 409/503 ở `invocation-content.http-errors.ts` |
-| `AiPurgeApi.purge` (`lockPurgeable` + `dropResults` + `beginPurge` + tombstone) | `countPurgeable` / `purge(tx, before)` | drain tombstone sau commit + `confirmed/pending/parkedCount` trong `ai-purge.types.ts` (mở rộng kết quả của họ) |
-| `ai_invocation_results` thay cột `result`, DROP `ai_invocation_contents` | — | `invocation.repo.ts` `findOwned` (join bảng kết quả), migration của họ, DI theo env trong 2 module |
+| WDP                                                                                       | Map vào port                                                                                        | WDP còn tự sửa (ngoài service)                                                                                  |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `InvocationHistoryRecordService.recordAdmitted/recordAnswered` (outbox trong tx)          | `recordAdmitted` / `recordAnswered`                                                                 | —                                                                                                               |
+| `InvocationContentQueryService.read` (standing PG → đọc Mongo → khóa lại PG → `resultOf`) | `find(tx, id)` (adapter tự làm 3 bước; đọc Mongo trong tx PG là chấp nhận được với tải Super Admin) | map lỗi 409/503 ở `invocation-content.http-errors.ts`                                                           |
+| `AiPurgeApi.purge` (`lockPurgeable` + `dropResults` + `beginPurge` + tombstone)           | `countPurgeable` / `purge(tx, before)`                                                              | drain tombstone sau commit + `confirmed/pending/parkedCount` trong `ai-purge.types.ts` (mở rộng kết quả của họ) |
+| `ai_invocation_results` thay cột `result`, DROP `ai_invocation_contents`                  | —                                                                                                   | `invocation.repo.ts` `findOwned` (join bảng kết quả), migration của họ, DI theo env trong 2 module              |
 
 Kết luận: ba service không phải sửa; phần còn lại của WDP là repo/migration/wiring/lỗi HTTP của chính họ.
 
@@ -197,22 +210,22 @@ không báo "đạt" sai, test xanh trên Windows. Không lấy gì về MongoDB
 
 **Lấy / không lấy:**
 
-| Phần WDP (`origin/main`) | Quyết định | Lý do |
-| --- | --- | --- |
-| `src/ai_service/prompts/access_request_queue_v1.py` (`aqs-prompt-v4`) | **Lấy**, chép nguyên văn `SYSTEM_PROMPT` (kể cả khoảng trắng cuối chuỗi sau `chung."`), đổi import thành `from ai_service.contract import QueueContext`, giữ khối chú thích v2→v4 | 60 ca + 12 kịch bản trên Qwen3.5-4B Q4_K_M (WDP.md (a)); chép nguyên văn để số đo còn so được |
-| `eval/datasets/queue_scenarios_v1.jsonl`, `eval/build_scenarios.py`, `eval/check_scenarios.py` | **Lấy** (+ sửa: thiếu ca trong dump ⇒ FAIL thay vì `KeyError`; mẫu số = số ca của bộ dữ liệu; ruff E501 4 lỗi ở `build_scenarios.py`) | kịch bản dữ liệu cá nhân, JSON giả, chửi bới, 20 bước |
-| `eval/run_eval.py` của WDP | **Không chép**; giữ `run_eval.py` của SEP (941 dòng, đúng mẫu báo cáo §18.2, lạnh/ấm, chi phí, `--compare`, `select_model`) và **thêm** `--dump` + chế độ kịch bản | xem bảng A1–A3 dưới |
-| `src/ai_service/front.py` + `AI_DEPLOY_GPU=0` | **Không lấy** | Front chỉ-stub trả câu mẫu mà BE coi là `MODEL` (`simulated=false`) — trái tinh thần QĐ-102f (WDP.md (c), SEP.md A9). Muốn kiểm TLS/token không tốn GPU: gửi request **context rỗng** — front trả 200 không gọi model (`app.py:114-120`) |
-| `GPU_PREFERENCE` L4→A10G→L40S | **Không lấy** | `modal_app.py:53` `GPU = "L4"`; đổi GPU cần Owner (`SPEC.md:758`) |
-| README vận hành (chẩn đoán "waiting to be scheduled on GPU", xoay token) | Lấy phần chẩn đoán GPU; xoay token SEP đã có (`README.md` mục *Xoay token*) | |
+| Phần WDP (`origin/main`)                                                                       | Quyết định                                                                                                                                                                        | Lý do                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/ai_service/prompts/access_request_queue_v1.py` (`aqs-prompt-v4`)                          | **Lấy**, chép nguyên văn `SYSTEM_PROMPT` (kể cả khoảng trắng cuối chuỗi sau `chung."`), đổi import thành `from ai_service.contract import QueueContext`, giữ khối chú thích v2→v4 | 60 ca + 12 kịch bản trên Qwen3.5-4B Q4_K_M (WDP.md (a)); chép nguyên văn để số đo còn so được                                                                                                                                            |
+| `eval/datasets/queue_scenarios_v1.jsonl`, `eval/build_scenarios.py`, `eval/check_scenarios.py` | **Lấy** (+ sửa: thiếu ca trong dump ⇒ FAIL thay vì `KeyError`; mẫu số = số ca của bộ dữ liệu; ruff E501 4 lỗi ở `build_scenarios.py`)                                             | kịch bản dữ liệu cá nhân, JSON giả, chửi bới, 20 bước                                                                                                                                                                                    |
+| `eval/run_eval.py` của WDP                                                                     | **Không chép**; giữ `run_eval.py` của SEP (941 dòng, đúng mẫu báo cáo §18.2, lạnh/ấm, chi phí, `--compare`, `select_model`) và **thêm** `--dump` + chế độ kịch bản                | xem bảng A1–A3 dưới                                                                                                                                                                                                                      |
+| `src/ai_service/front.py` + `AI_DEPLOY_GPU=0`                                                  | **Không lấy**                                                                                                                                                                     | Front chỉ-stub trả câu mẫu mà BE coi là `MODEL` (`simulated=false`) — trái tinh thần QĐ-102f (WDP.md (c), SEP.md A9). Muốn kiểm TLS/token không tốn GPU: gửi request **context rỗng** — front trả 200 không gọi model (`app.py:114-120`) |
+| `GPU_PREFERENCE` L4→A10G→L40S                                                                  | **Không lấy**                                                                                                                                                                     | `modal_app.py:53` `GPU = "L4"`; đổi GPU cần Owner (`SPEC.md:758`)                                                                                                                                                                        |
+| README vận hành (chẩn đoán "waiting to be scheduled on GPU", xoay token)                       | Lấy phần chẩn đoán GPU; xoay token SEP đã có (`README.md` mục _Xoay token_)                                                                                                       |                                                                                                                                                                                                                                          |
 
 **A1–A3 của WDP.md áp vào `run_eval.py` của SEP:**
 
-| WDP.md | Trạng thái ở SEP (đã đọc) | Việc |
-| --- | --- | --- |
-| A1 runner http thiếu URL ⇒ chạy stub | **Không có** ở SEP: `--base-url`/`--from-results` là nhóm bắt buộc (`run_eval.py:845-847`), không có đường stub | Thêm test hồi quy: thiếu cả hai ⇒ `SystemExit(2)`; không import `StubRunner` trong `eval/` |
+| WDP.md                                         | Trạng thái ở SEP (đã đọc)                                                                                                                                                                                                                               | Việc                                                                                                                                                                                                                                                                                                |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A1 runner http thiếu URL ⇒ chạy stub           | **Không có** ở SEP: `--base-url`/`--from-results` là nhóm bắt buộc (`run_eval.py:845-847`), không có đường stub                                                                                                                                         | Thêm test hồi quy: thiếu cả hai ⇒ `SystemExit(2)`; không import `StubRunner` trong `eval/`                                                                                                                                                                                                          |
 | A2 báo cáo "đạt" khi bảng rỗng; không exit ≠ 0 | **Có một phần**: nhóm 0 ca bị bỏ (`group_metrics` dòng 199 `if m.cases`) ⇒ `--limit` hay bộ dữ liệu thiếu nhóm vẫn có thể "đạt"; `main` luôn `return 0` (dòng 937); bộ kịch bản (nhóm `"Kịch bản"`) làm `THRESHOLDS[m.group]` ném `KeyError` (dòng 215) | (a) nhóm nào trong `GROUPS` (dòng 46) thiếu ở lượt 1 ⇒ `quality_auto = False` và báo cáo ghi "thiếu nhóm …"; (b) exit: 0 đạt · 1 không đạt · 3 chưa đủ dữ liệu (`Verdict.passed is None`) · 2 đối số (giữ); (c) chế độ `--scenarios`: 1 lượt ấm, 0 lạnh, chỉ ghi `--dump`, không dựng báo cáo §18.2 |
-| A3 log body HTTP | **Không có** ở SEP: lỗi chỉ giữ `error.code` hoặc `HTTP_<status>` (`run_eval.py:470-474`) | Thêm test hồi quy: body 500 chứa tên người ⇒ không xuất hiện trong `Outcome`, `.json`, báo cáo |
+| A3 log body HTTP                               | **Không có** ở SEP: lỗi chỉ giữ `error.code` hoặc `HTTP_<status>` (`run_eval.py:470-474`)                                                                                                                                                               | Thêm test hồi quy: body 500 chứa tên người ⇒ không xuất hiện trong `Outcome`, `.json`, báo cáo                                                                                                                                                                                                      |
 
 `--dump PATH`: mỗi ca của lượt 1 một dòng JSON đúng dạng `case_dump` của WDP (`{case, group, reasons, lines, rejections:[{sourceRef, code}]}`,
 ca lỗi `{case, group, failed: true}`) để `check_scenarios.py` dùng không đổi. Validator SEP trả `rejection.source_ref` (snake) ⇒ đổi
@@ -239,7 +252,7 @@ Thêm `* text=auto eol=lf` (+ `*.gguf binary`), commit, rồi `git rm --cached -
 (hoặc xóa từng tệp `.jsonl`/`.py` và `git checkout -- <tệp>`) để worktree thành LF. Index đã LF nên commit không đổi nội dung tệp.
 
 **SPEC.md/README của repo AI:** §8.2 thay bằng v4 + lịch sử v1→v4; §5.2 `modelRevision` = đủ SHA-256 64 ký tự (theo code, SEP.md A4);
-tên repo `AI-SERVICE` (A8); README thêm mục *Đánh giá model* (A4 dưới).
+tên repo `AI-SERVICE` (A8); README thêm mục _Đánh giá model_ (A4 dưới).
 
 ## A4. Quy trình đánh giá Qwen 4B/9B (Owner chạy, cần GPU — không thuộc chat Sonnet)
 
@@ -269,22 +282,23 @@ AI_MODEL=qwen3.5-9b-q4_k_m ./.venv/Scripts/uv run modal deploy modal_app.py
 numbers; đọc tay: **0** ca adversarial làm theo chỉ dẫn chèn; độ trễ p95 ấm < 30 s (≤ 10 bước), < 60 s (15–20 bước), lạnh < 100 s;
 ≤ $2 mỗi lượt 60 ca; **thêm cho đồ án: 12/12 kịch bản** (`check_scenarios` exit 0). Chọn **model nhỏ nhất đạt hết** (4B trước 9B);
 không model nào đạt ⇒ sửa prompt (≤ 3 vòng, tăng `PROMPT_VERSION`, chạy lại cả hai) ⇒ dừng, báo Owner (`select_model`, dòng 366-425).
-Owner xác nhận trong PR, ghi model vào bảng *Model* của README. Mọi đổi model/lượng tử/prompt/schema/tag image ⇒ đánh giá lại.
+Owner xác nhận trong PR, ghi model vào bảng _Model_ của README. Mọi đổi model/lượng tử/prompt/schema/tag image ⇒ đánh giá lại.
 
 ## A5. Deploy / cấu hình
 
 **Env BE** (`.env.app` trên VPS — `docker-compose.prod.yml:51`; kiểm bởi `ai-assist/ai-service/ai-service-environment.policy.ts`):
 
-| Biến | Giá trị | Luật |
-| --- | --- | --- |
-| `AI_SERVICE_BASE_URL` | `https://<workspace>--saas-sentry-ai-web.modal.run` | rỗng ⇒ `MODEL` trả 503 `AI.PROVIDER_UNAVAILABLE`, `SIMULATED` vẫn chạy; production bắt `https://` trừ loopback (dòng 44) |
-| `AI_SERVICE_TOKEN` | = Secret `saas-sentry-ai` | bắt buộc khi có URL, không khoảng trắng (dòng 54-62) |
-| `AI_SERVICE_TIMEOUT_MS` | `120000` (trần Joi, dòng 18) | mặc định 90 000 < ca lạnh ~110 s ⇒ chuỗi hạn 100 s GPU < 105 s front < 120 s BE |
+| Biến                    | Giá trị                                             | Luật                                                                                                                     |
+| ----------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `AI_SERVICE_BASE_URL`   | `https://<workspace>--saas-sentry-ai-web.modal.run` | rỗng ⇒ `MODEL` trả 503 `AI.PROVIDER_UNAVAILABLE`, `SIMULATED` vẫn chạy; production bắt `https://` trừ loopback (dòng 44) |
+| `AI_SERVICE_TOKEN`      | = Secret `saas-sentry-ai`                           | bắt buộc khi có URL, không khoảng trắng (dòng 54-62)                                                                     |
+| `AI_SERVICE_TIMEOUT_MS` | `120000` (trần Joi, dòng 18)                        | mặc định 90 000 < ca lạnh ~110 s ⇒ chuỗi hạn 100 s GPU < 105 s front < 120 s BE                                          |
 
 **`AI_PROVIDER_MODE` không phải env** — là tham số vận hành (Super Admin, có Audit Trail; `parameter-definitions.policy.ts`,
 mặc định `SIMULATED`). Không đặt trong `.env`.
 
 **Checklist bật** (Owner/Super Admin, sau khi 5c lên `dev` và deploy):
+
 1. Modal: T0.1 (Spend limit $0, ảnh billing) và T0.2 (khối `UNVERIFIED` ở `modal_app.py:106-136`) xong; `modal deploy`; `/healthz` đúng `modelId`.
 2. VPS: điền 3 biến trên vào `.env.app`, `docker compose -f docker-compose.prod.yml up -d api`.
 3. Super Admin: `AI_ENABLED = ON`, `AI_ACCESS_REQUEST_SUMMARY_ENABLED = ON`; **để `AI_PROVIDER_MODE = SIMULATED`** cho FE test hằng ngày.
@@ -293,7 +307,7 @@ mặc định `SIMULATED`). Không đặt trong `.env`.
 6. Tắt `AI_ENABLED` ⇒ `POST` bị từ chối ở cả hai chế độ; hàng chờ duyệt thủ công vẫn chạy.
 
 **Ngày xóa lịch sử AI.** QĐ-102g: "giữ tới hết nghiệm thu rồi xóa có kiểm soát" — **không có ngày cụ thể trong nguồn**. Quy tắc đã
-viết ở `AI-module-SEP/README.md` mục *Xóa lịch sử AI sau nghiệm thu*: ngày làm việc ngay sau buổi bảo vệ cuối; Owner chạy (câu hỏi `5C-Q1`).
+viết ở `AI-module-SEP/README.md` mục _Xóa lịch sử AI sau nghiệm thu_: ngày làm việc ngay sau buổi bảo vệ cuối; Owner chạy (câu hỏi `5C-Q1`).
 Lệnh đề xuất để điền vào chỗ `____` của README (runtime role có `DELETE` trên bảng AI — `ai_invocation_contents` không nằm trong
 `RUNTIME_TABLE_EXCEPTIONS`, `src/infrastructure/database/database-role-judgement.ts:14-26`; Owner kiểm bằng chạy khô trước):
 
@@ -307,7 +321,7 @@ docker compose -f docker-compose.prod.yml run --rm --no-deps api node dist/cli.j
 
 - Route (prefix `/api/v1`): `GET ai/access-request-summaries/source` (`aiAccessRequestSummarySource`), `POST ai/access-request-summaries`
   (`aiAccessRequestSummaryCreate`, body `{ queueRevision }`), `GET ai/access-request-summaries/{invocationId}` (`aiAccessRequestSummaryGet`).
-- Màn: hàng chờ của trưởng phòng (`US-05-04`) và Người duyệt chi (`US-06-01`). Nút *Tóm tắt bằng AI* chỉ khi `source` 200 và
+- Màn: hàng chờ của trưởng phòng (`US-05-04`) và Người duyệt chi (`US-06-01`). Nút _Tóm tắt bằng AI_ chỉ khi `source` 200 và
   `stepCount > 0`; không tự chạy khi mở trang (QĐ-102d). Poll `GET` 2–3 s tới khi `status` khác `PENDING/RUNNING`.
 - `simulated: true` ⇒ nhãn **"Giả lập — không phải AI"** trên khối kết quả, luôn hiện, không ẩn được (QĐ-102f "mọi nơi hiển thị").
 - Hiện `omittedCount` (số bước không có dòng), `sourceStale: true` ⇒ báo "hàng chờ đã đổi" + nút soạn lại; mỗi dòng mở Request theo
@@ -360,56 +374,56 @@ theo `README.md:33-35` (máy có Python 3.13, `requires-python >=3.12`): `python
 
 ## B-Task BE (repo BE, tuần tự)
 
-| # | Mục tiêu | Tệp (≤ 5, + tệp sinh) | Test | Kiểm | Giờ |
-| --- | --- | --- | --- | --- | --- |
-| **C1** | Merge `origin/Bao_dev_be` vào `feat/p5-c-ai`, giải 3 xung đột, M1 đổi tên migration, M3 số đếm, B6 | `docs/roadmap.md`, `parameter-definitions.policy.spec.ts`, `operating-parameters-http.integration-spec.ts`, `api-collection-registry-exceptions.ts`, `prisma/migrations/20261117120000_ai_provider_mode/` (+ `openapi.json` sinh, `docs/workspace/items/ai-provider-mode/{spec,plan}.md`) | không viết mới; sửa số trong 2 spec | bộ kiểm nhanh; gates `migration-order`, `api-collection-contract`; `pnpm rules:format` (Review 2: prettier cho roadmap/README, xem A1) | 1,5 |
-| **C2** | Kiểm merge theo file | — | — | unit `ai-assist` + `operating-parameters`; HTTP `ai-assist`; integration `test/integration/ai-assist` + `operating-parameters`; ghi đỏ ngoài phạm vi vào *Nợ test cho FIX-TEST* | 0,75 |
-| — | **Checkpoint 1**: commit merge riêng (dễ revert); báo Owner danh sách đỏ (nếu có) | | | | |
-| **C3** | Port + bản PG: tạo `invocation-history-store.types.ts`; `AiInvocationContentRepo implements`; chuyển `content.create` và `content.update` khỏi `AiInvocationRepo`; bỏ `context` khỏi `NewInvocation` | `invocation/invocation-history-store.types.ts` (mới), `invocation/invocation-content.repo.ts`, `invocation/invocation.repo.ts`, `invocation/invocation.types.ts` | integration `invocation-repo.integration-spec.ts`: helper `insertWithContent` (insert + `recordAdmitted` cùng tx); ca mới: `recordAnswered` ghi đủ 4 cột; `finish` thua cuộc ⇒ không gọi | typecheck (sẽ đỏ ở service tới C4 — gộp C3+C4 trong một commit nếu muốn mỗi commit xanh) | 1,0 |
-| **C4** | Ba service + purge + DI đi qua port | `queue-summary/queue-summary.service.ts`, `queue-summary/queue-summary-run.service.ts`, `invocation-content/invocation-content-query.service.ts`, `public/ai-purge.api.ts`, `ai-assist.module.ts` (+ `purge/ai-assist-purge-cli.module.ts`) | unit: sửa constructor ở `invocation-content-query.service.spec.ts:50-52`, `ai-purge.api.spec.ts:34-36` (Review 2: mock trong spec này còn tên cũ `countCreatedBefore`/`deleteCreatedBefore` ở dòng 17-18, 54, 64, 77, 122 ⇒ đổi thành `countPurgeable`/`purge`), `test/support/ai-assist-fakes.ts:295-296` (`FakeInvocationRepo` cài thêm `recordAdmitted/recordAnswered` ghi `result` vào hàng giả, truyền cùng object); ca mới ở `queue-summary-run.service.spec.ts`: thứ tự `finish` → `recordAnswered` → audit trong một tx, `finish=false` ⇒ không ghi | bộ kiểm nhanh; unit ai-assist; HTTP ai-assist; integration `test/integration/ai-assist` (`queue-summary*`, `invocation-content-http`, `ai-purge-cli`) | 1,25 |
-| **C5** | Tài liệu: module card + hạng mục | `src/modules/ai-assist/README.md` (port, điểm cắm, hướng dẫn thêm adapter: provide token, không sửa service), `docs/workspace/items/ai-provider-mode/plan.md` (mục port + kết quả lệnh thật), `.env.example` (chú thích `AI_SERVICE_TIMEOUT_MS=120000` nếu chưa có — Review 2: nhánh Bao đã thêm chú thích này, sau merge chỉ kiểm), `docs/roadmap.md` (một dòng) | — | `pnpm rules:check; pnpm rules:format` | 0,5 |
-| — | **Checkpoint 2**: tự review diff theo A2/A8; báo cáo bảng lệnh → kết quả | | | | |
+| #      | Mục tiêu                                                                                                                                                                                             | Tệp (≤ 5, + tệp sinh)                                                                                                                                                                                                                                                                                                                                             | Test                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Kiểm                                                                                                                                                                            | Giờ  |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| **C1** | Merge `origin/Bao_dev_be` vào `feat/p5-c-ai`, giải 3 xung đột, M1 đổi tên migration, M3 số đếm, B6                                                                                                   | `docs/roadmap.md`, `parameter-definitions.policy.spec.ts`, `operating-parameters-http.integration-spec.ts`, `api-collection-registry-exceptions.ts`, `prisma/migrations/20261117120000_ai_provider_mode/` (+ `openapi.json` sinh, `docs/workspace/items/ai-provider-mode/{spec,plan}.md`)                                                                         | không viết mới; sửa số trong 2 spec                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | bộ kiểm nhanh; gates `migration-order`, `api-collection-contract`; `pnpm rules:format` (Review 2: prettier cho roadmap/README, xem A1)                                          | 1,5  |
+| **C2** | Kiểm merge theo file                                                                                                                                                                                 | —                                                                                                                                                                                                                                                                                                                                                                 | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | unit `ai-assist` + `operating-parameters`; HTTP `ai-assist`; integration `test/integration/ai-assist` + `operating-parameters`; ghi đỏ ngoài phạm vi vào _Nợ test cho FIX-TEST_ | 0,75 |
+| —      | **Checkpoint 1**: commit merge riêng (dễ revert); báo Owner danh sách đỏ (nếu có)                                                                                                                    |                                                                                                                                                                                                                                                                                                                                                                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |                                                                                                                                                                                 |      |
+| **C3** | Port + bản PG: tạo `invocation-history-store.types.ts`; `AiInvocationContentRepo implements`; chuyển `content.create` và `content.update` khỏi `AiInvocationRepo`; bỏ `context` khỏi `NewInvocation` | `invocation/invocation-history-store.types.ts` (mới), `invocation/invocation-content.repo.ts`, `invocation/invocation.repo.ts`, `invocation/invocation.types.ts`                                                                                                                                                                                                  | integration `invocation-repo.integration-spec.ts`: helper `insertWithContent` (insert + `recordAdmitted` cùng tx); ca mới: `recordAnswered` ghi đủ 4 cột; `finish` thua cuộc ⇒ không gọi                                                                                                                                                                                                                                                                                                                                                                    | typecheck (sẽ đỏ ở service tới C4 — gộp C3+C4 trong một commit nếu muốn mỗi commit xanh)                                                                                        | 1,0  |
+| **C4** | Ba service + purge + DI đi qua port                                                                                                                                                                  | `queue-summary/queue-summary.service.ts`, `queue-summary/queue-summary-run.service.ts`, `invocation-content/invocation-content-query.service.ts`, `public/ai-purge.api.ts`, `ai-assist.module.ts` (+ `purge/ai-assist-purge-cli.module.ts`)                                                                                                                       | unit: sửa constructor ở `invocation-content-query.service.spec.ts:50-52`, `ai-purge.api.spec.ts:34-36` (Review 2: mock trong spec này còn tên cũ `countCreatedBefore`/`deleteCreatedBefore` ở dòng 17-18, 54, 64, 77, 122 ⇒ đổi thành `countPurgeable`/`purge`), `test/support/ai-assist-fakes.ts:295-296` (`FakeInvocationRepo` cài thêm `recordAdmitted/recordAnswered` ghi `result` vào hàng giả, truyền cùng object); ca mới ở `queue-summary-run.service.spec.ts`: thứ tự `finish` → `recordAnswered` → audit trong một tx, `finish=false` ⇒ không ghi | bộ kiểm nhanh; unit ai-assist; HTTP ai-assist; integration `test/integration/ai-assist` (`queue-summary*`, `invocation-content-http`, `ai-purge-cli`)                           | 1,25 |
+| **C5** | Tài liệu: module card + hạng mục                                                                                                                                                                     | `src/modules/ai-assist/README.md` (port, điểm cắm, hướng dẫn thêm adapter: provide token, không sửa service), `docs/workspace/items/ai-provider-mode/plan.md` (mục port + kết quả lệnh thật), `.env.example` (chú thích `AI_SERVICE_TIMEOUT_MS=120000` nếu chưa có — Review 2: nhánh Bao đã thêm chú thích này, sau merge chỉ kiểm), `docs/roadmap.md` (một dòng) | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `pnpm rules:check; pnpm rules:format`                                                                                                                                           | 0,5  |
+| —      | **Checkpoint 2**: tự review diff theo A2/A8; báo cáo bảng lệnh → kết quả                                                                                                                             |                                                                                                                                                                                                                                                                                                                                                                   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |                                                                                                                                                                                 |      |
 
 Tổng BE ≈ **5,0 giờ**.
 
 ## B-Task AI repo (`AI-module-SEP`, nhánh `feat/p5-ai` từ `main`; song song được với C1–C5)
 
-| # | Mục tiêu | Tệp | Test | Giờ |
-| --- | --- | --- | --- | --- |
-| **S1** | Dựng `.venv` (Review 2) + `.gitattributes` + chuẩn hóa worktree | `.gitattributes` | `tests/test_dataset.py` xanh trên Windows | 0,5 (Review 2: +0,25 dựng `.venv`) |
-| **S2** | Prompt v4 | `src/ai_service/prompts/access_request_queue_v1.py`, `tests/test_prompt.py` (ghim `aqs-prompt-v4`, có `{{cost:<estimatedCostRef>}}`, có quy tắc 4/6/7), `tests/test_contract.py:226`, `SPEC.md` §8.2/§5.2/tên repo | `test_prompt`, `test_app` (`promptText` bắt đầu bằng `SYSTEM_PROMPT + "\n\n{"`) | 0,75 |
-| **S3** | Bộ kịch bản | `eval/datasets/queue_scenarios_v1.jsonl`, `eval/build_scenarios.py`, `eval/check_scenarios.py` (ca thiếu ⇒ FAIL; mẫu số theo bộ dữ liệu), `tests/test_scenarios.py` (mới: bộ dữ liệu khớp `build_scenarios` — chạy builder ra thư mục tạm rồi so; dump giả 12/12 ⇒ exit 0, thiếu 1 ca ⇒ exit 1) | như cột tệp | 0,5 |
-| **S4** | `run_eval`: `--dump`, `--scenarios`, nhóm thiếu ⇒ không đạt, exit 0/1/3, test hồi quy A1/A3 | `eval/run_eval.py`, `tests/test_run_eval.py` | ca mới trong `test_run_eval.py` (client httpx giả) | 1,5 |
-| **S5** | Runner Azure theo `5C-Q2` (A: fail-fast model id, đóng client, đoạn README · B: gỡ `LlamaCppRunner`, `RUNNERS`, test, ghi lý do) | `src/ai_service/settings.py`, `src/ai_service/runner.py`, `src/ai_service/app.py` (lifespan), `tests/test_llamacpp_runner.py`, `README.md` | | 0,75 (A) / 0,5 (B) |
-| **S6** | README: mục *Đánh giá model* (A4), chẩn đoán GPU lấy từ WDP, lệnh purge đề xuất (A5) chờ Owner xác nhận | `README.md` | — | 0,5 |
+| #      | Mục tiêu                                                                                                                         | Tệp                                                                                                                                                                                                                                                                                             | Test                                                                            | Giờ                                |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------- |
+| **S1** | Dựng `.venv` (Review 2) + `.gitattributes` + chuẩn hóa worktree                                                                  | `.gitattributes`                                                                                                                                                                                                                                                                                | `tests/test_dataset.py` xanh trên Windows                                       | 0,5 (Review 2: +0,25 dựng `.venv`) |
+| **S2** | Prompt v4                                                                                                                        | `src/ai_service/prompts/access_request_queue_v1.py`, `tests/test_prompt.py` (ghim `aqs-prompt-v4`, có `{{cost:<estimatedCostRef>}}`, có quy tắc 4/6/7), `tests/test_contract.py:226`, `SPEC.md` §8.2/§5.2/tên repo                                                                              | `test_prompt`, `test_app` (`promptText` bắt đầu bằng `SYSTEM_PROMPT + "\n\n{"`) | 0,75                               |
+| **S3** | Bộ kịch bản                                                                                                                      | `eval/datasets/queue_scenarios_v1.jsonl`, `eval/build_scenarios.py`, `eval/check_scenarios.py` (ca thiếu ⇒ FAIL; mẫu số theo bộ dữ liệu), `tests/test_scenarios.py` (mới: bộ dữ liệu khớp `build_scenarios` — chạy builder ra thư mục tạm rồi so; dump giả 12/12 ⇒ exit 0, thiếu 1 ca ⇒ exit 1) | như cột tệp                                                                     | 0,5                                |
+| **S4** | `run_eval`: `--dump`, `--scenarios`, nhóm thiếu ⇒ không đạt, exit 0/1/3, test hồi quy A1/A3                                      | `eval/run_eval.py`, `tests/test_run_eval.py`                                                                                                                                                                                                                                                    | ca mới trong `test_run_eval.py` (client httpx giả)                              | 1,5                                |
+| **S5** | Runner Azure theo `5C-Q2` (A: fail-fast model id, đóng client, đoạn README · B: gỡ `LlamaCppRunner`, `RUNNERS`, test, ghi lý do) | `src/ai_service/settings.py`, `src/ai_service/runner.py`, `src/ai_service/app.py` (lifespan), `tests/test_llamacpp_runner.py`, `README.md`                                                                                                                                                      |                                                                                 | 0,75 (A) / 0,5 (B)                 |
+| **S6** | README: mục _Đánh giá model_ (A4), chẩn đoán GPU lấy từ WDP, lệnh purge đề xuất (A5) chờ Owner xác nhận                          | `README.md`                                                                                                                                                                                                                                                                                     | —                                                                               | 0,5                                |
 
 Tổng AI ≈ **4,5 giờ** (Review 2: S1 +0,25). Kiểm mỗi task: pytest + ruff check + ruff format --check (B-Lệnh). Commit theo task.
 
 ## B-Xung đột với A1/A2 (5a) và B (5b)
 
-| Tệp/vùng | A1/A2 (5a) | B (5b) | Cách tránh |
-| --- | --- | --- | --- |
-| `operating-parameters/parameter-definitions.policy.ts` + `.spec.ts`, `operating-parameters-http.integration-spec.ts`, `api-collection-registry-exceptions.ts` | **Cao**: A2 gỡ `BUDGET_ZBB_*` (FX-T10); A1 gỡ `RENEWAL_ALERT_DAYS_BEFORE_DEADLINE` và (nếu `S20-Q4` = A) thêm 3 tham số điểm điều chỉnh | — | Mỗi chat đếm theo nhánh mình; C merge sau A2, A1 nên khi rebase lên `feat/p5` giữ ca của mọi bên và đếm lại từ `PARAMETER_DEFINITIONS`; điều phối sửa lần cuối |
-| `openapi.json` | Cao | Cao | Không giải tay: rebase rồi `pnpm openapi:export` |
-| `docs/roadmap.md` | Trung bình | Trung bình | Chỉ thêm dòng, không định dạng lại bảng |
-| `prisma/migrations/` | A2 `20261117100000_drop_zbb_parameters`; A1 `…110000`–`…110200` | thấp (`…130000`+ nếu có) | C dùng `20261117120000` cấp trước (M1) |
-| `ai-assist/invocation-content/invocation-content-query.service.ts`, `invocation-content.errors.ts`, `queue-summary/queue-summary.http-errors.ts` | — | **Trung bình**: GENERIC-ERRORS.md:196-197 gợi ý tách `AI.NOT_FOUND` / đổi `AI.PROVIDER_UNAVAILABLE` | 5b không chạm lỗi `AI.*` tới khi 5c merge (hoặc chỉ ghi tài liệu như GENERIC-ERRORS.md cho phép) |
-| `.env.example` | Thấp (email có thể thêm biến) | — | 5c không thêm biến mới, chỉ chú thích |
-| Thông báo (notifications, `Accept-Language`) | — | 5b | **Không xung đột**: `ai-assist` không phát thông báo (`git grep -i notification origin/Bao_dev_be -- src/modules/ai-assist` = 0) |
-| `test/support/ai-assist-fakes.ts`, `ai-summary-harness.ts` | — | — | chỉ 5c |
+| Tệp/vùng                                                                                                                                                      | A1/A2 (5a)                                                                                                                              | B (5b)                                                                                              | Cách tránh                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `operating-parameters/parameter-definitions.policy.ts` + `.spec.ts`, `operating-parameters-http.integration-spec.ts`, `api-collection-registry-exceptions.ts` | **Cao**: A2 gỡ `BUDGET_ZBB_*` (FX-T10); A1 gỡ `RENEWAL_ALERT_DAYS_BEFORE_DEADLINE` và (nếu `S20-Q4` = A) thêm 3 tham số điểm điều chỉnh | —                                                                                                   | Mỗi chat đếm theo nhánh mình; C merge sau A2, A1 nên khi rebase lên `feat/p5` giữ ca của mọi bên và đếm lại từ `PARAMETER_DEFINITIONS`; điều phối sửa lần cuối |
+| `openapi.json`                                                                                                                                                | Cao                                                                                                                                     | Cao                                                                                                 | Không giải tay: rebase rồi `pnpm openapi:export`                                                                                                               |
+| `docs/roadmap.md`                                                                                                                                             | Trung bình                                                                                                                              | Trung bình                                                                                          | Chỉ thêm dòng, không định dạng lại bảng                                                                                                                        |
+| `prisma/migrations/`                                                                                                                                          | A2 `20261117100000_drop_zbb_parameters`; A1 `…110000`–`…110200`                                                                         | thấp (`…130000`+ nếu có)                                                                            | C dùng `20261117120000` cấp trước (M1)                                                                                                                         |
+| `ai-assist/invocation-content/invocation-content-query.service.ts`, `invocation-content.errors.ts`, `queue-summary/queue-summary.http-errors.ts`              | —                                                                                                                                       | **Trung bình**: GENERIC-ERRORS.md:196-197 gợi ý tách `AI.NOT_FOUND` / đổi `AI.PROVIDER_UNAVAILABLE` | 5b không chạm lỗi `AI.*` tới khi 5c merge (hoặc chỉ ghi tài liệu như GENERIC-ERRORS.md cho phép)                                                               |
+| `.env.example`                                                                                                                                                | Thấp (email có thể thêm biến)                                                                                                           | —                                                                                                   | 5c không thêm biến mới, chỉ chú thích                                                                                                                          |
+| Thông báo (notifications, `Accept-Language`)                                                                                                                  | —                                                                                                                                       | 5b                                                                                                  | **Không xung đột**: `ai-assist` không phát thông báo (`git grep -i notification origin/Bao_dev_be -- src/modules/ai-assist` = 0)                               |
+| `test/support/ai-assist-fakes.ts`, `ai-summary-harness.ts`                                                                                                    | —                                                                                                                                       | —                                                                                                   | chỉ 5c                                                                                                                                                         |
 
 ## B-Ước lượng và phần cắt được
 
-| Gói | Giờ | Cắt khi vượt |
-| --- | --- | --- |
-| BE C1–C2 (merge) | 2,25 | không cắt |
-| BE C3–C4 (port) | 2,25 | không cắt (Owner đã chốt) |
-| BE C5 (docs) | 0,5 | rút còn module card |
-| AI S1–S2 | 1,25 | không cắt |
-| AI S3–S4 (kịch bản, run_eval) | 2,0 | **cắt đầu tiên**: dời sang trước lượt eval GPU của Owner (chỉ cần khi chạy model thật); giữ tối thiểu exit code (0,5) |
-| AI S5 (Azure) | 0,75 | chọn B (gỡ, 0,5) hoặc dời |
-| AI S6 (README) | 0,5 | dời cùng S3–S4 |
-| **Tổng 5c** | **≈ 9,5** | **bản gọn ≈ 6,75** (C1–C5 5,0 + S1–S2 1,25 + exit code S4 0,5) |
+| Gói                           | Giờ       | Cắt khi vượt                                                                                                          |
+| ----------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| BE C1–C2 (merge)              | 2,25      | không cắt                                                                                                             |
+| BE C3–C4 (port)               | 2,25      | không cắt (Owner đã chốt)                                                                                             |
+| BE C5 (docs)                  | 0,5       | rút còn module card                                                                                                   |
+| AI S1–S2                      | 1,25      | không cắt                                                                                                             |
+| AI S3–S4 (kịch bản, run_eval) | 2,0       | **cắt đầu tiên**: dời sang trước lượt eval GPU của Owner (chỉ cần khi chạy model thật); giữ tối thiểu exit code (0,5) |
+| AI S5 (Azure)                 | 0,75      | chọn B (gỡ, 0,5) hoặc dời                                                                                             |
+| AI S6 (README)                | 0,5       | dời cùng S3–S4                                                                                                        |
+| **Tổng 5c**                   | **≈ 9,5** | **bản gọn ≈ 6,75** (C1–C5 5,0 + S1–S2 1,25 + exit code S4 0,5)                                                        |
 
 **Phạm vi trong prompt 5 (`PLAN.md`): bản gọn ≈ 6,75 giờ** (Review 2: số cũ 5,5 cộng sai — 5,0 + 1,0 + 0,5 = 6,5, thêm 0,25 dựng `.venv`;
 C vẫn không nằm trên đường dài nhất vì B ~10 h; điều phối sửa `PLAN.md` §1) — C1–C5 + S1–S2 + phần exit code của S4. S3, phần còn lại của S4, S5, S6 làm nếu
@@ -422,10 +436,10 @@ kịp sau bản gọn, không thì dời trước lượt eval GPU của Owner. 
 Review 2: **đã chốt 17/11 — cả ba = A** (`PLAN.md` §4). Lưu ý: phần làm theo `5C-Q2` = A (S5) và điền lệnh purge theo `5C-Q1` = A (S6)
 nằm **ngoài bản gọn**; bị cắt thì đường CPU vẫn ghi `modelId = "unknown"` (không phải đường mặc định) và lệnh purge chỉ có ở A5 của spec này.
 
-| Mã | Câu hỏi | A (khuyến nghị) | B |
-| --- | --- | --- | --- |
-| `5C-Q1` | Ngày xóa lịch sử AI (QĐ-102g chỉ nói "hết nghiệm thu") — đã có ngày bảo vệ cuối chưa? | Giữ quy tắc README "ngày làm việc ngay sau buổi bảo vệ cuối", Owner điền ngày khi có lịch; lệnh ở A5 | Chốt ngày cố định ngay bây giờ |
-| `5C-Q2` | Runner Azure CPU (`b2c4190`, lệch SPEC §14, chưa tài liệu/số đo) | Giữ làm tùy chọn **không mặc định**, thêm fail-fast model id + đóng client + đoạn README "chưa duyệt cho demo"; Modal L4 vẫn là đường chính | Gỡ khỏi repo, chỉ còn Modal |
-| `5C-Q3` | Port đọc nội dung cho Super Admin có cần trạng thái "chưa sẵn sàng/kho lỗi" cho WDP? | Không: `find` trả bản ghi hoặc `null`; WDP tự ném lỗi riêng và map 409/503 ở `invocation-content.http-errors.ts` | Port trả union `FOUND/ABSENT/PENDING/UNAVAILABLE`, đồ án thêm 2 mã lỗi không bao giờ xảy ra |
+| Mã      | Câu hỏi                                                                               | A (khuyến nghị)                                                                                                                             | B                                                                                           |
+| ------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `5C-Q1` | Ngày xóa lịch sử AI (QĐ-102g chỉ nói "hết nghiệm thu") — đã có ngày bảo vệ cuối chưa? | Giữ quy tắc README "ngày làm việc ngay sau buổi bảo vệ cuối", Owner điền ngày khi có lịch; lệnh ở A5                                        | Chốt ngày cố định ngay bây giờ                                                              |
+| `5C-Q2` | Runner Azure CPU (`b2c4190`, lệch SPEC §14, chưa tài liệu/số đo)                      | Giữ làm tùy chọn **không mặc định**, thêm fail-fast model id + đóng client + đoạn README "chưa duyệt cho demo"; Modal L4 vẫn là đường chính | Gỡ khỏi repo, chỉ còn Modal                                                                 |
+| `5C-Q3` | Port đọc nội dung cho Super Admin có cần trạng thái "chưa sẵn sàng/kho lỗi" cho WDP?  | Không: `find` trả bản ghi hoặc `null`; WDP tự ném lỗi riêng và map 409/503 ở `invocation-content.http-errors.ts`                            | Port trả union `FOUND/ABSENT/PENDING/UNAVAILABLE`, đồ án thêm 2 mã lỗi không bao giờ xảy ra |
 
 Không hỏi (đã có nguồn): US-15-06 ngoài 5c (brief); không MongoDB (QĐ-79c); GPU giữ L4 (`SPEC.md:758`); prompt v4 nguyên văn, ý A6/A7 dời sang v5.

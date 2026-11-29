@@ -25,9 +25,9 @@ Thư mục việc `docs/reviews/redesign-w6-2026-11-29/`: đọc trọn **`SPEC.
 ```bash
 R=D:/FPT/FALL2026/Code/BE-dev-software-license-management
 git -C $R fetch origin
-git -C $R --no-pager log -1 --format=%h origin/docs/redesign-w6-spec    # nhánh tài liệu; SPEC KHÔNG nằm trên origin/dev (không đòi) — nhánh này phải có SPEC bản 2.2, không ⟹ DỪNG
+git -C $R --no-pager show origin/dev:docs/reviews/redesign-w6-2026-11-29/SPEC.md > /dev/null   # SPEC phải có trên origin/dev — không ⟹ DỪNG
 git -C $R worktree add -b feat/redesign-w6l D:/FPT/FALL2026/Code/w6l origin/dev
-cd D:/FPT/FALL2026/Code/w6l && git merge --no-ff origin/docs/redesign-w6-spec -m "docs: bring wave-6 lite spec into the code branch"
+cd D:/FPT/FALL2026/Code/w6l
 grep -n "bản 2.2" docs/reviews/redesign-w6-2026-11-29/SPEC.md | head -2    # phải có ⟹ không có thì DỪNG
 pnpm install --frozen-lockfile --prefer-offline && pnpm prisma:generate
 git push -u origin feat/redesign-w6l
