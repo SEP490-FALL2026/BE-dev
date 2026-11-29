@@ -57,12 +57,12 @@ function toItemView(
 /**
  * Multi-item request ticket submission (up to 6 paid catalog items).
  *
- * Lock order (SPEC §6.2 + exception E5):
+ * Lock order (see docs/rules/database-business.md, "Thứ tự khóa chuẩn"):
  * 1. Sender employee FOR SHARE (tier 1) -> advisory requests.limits:<emp> (tier 2)
  *    -> started owning unit, Cost Center, department FOR SHARE (tier 2)
  * 2. Read-only item prechecks across all items
  * 3. Phase 1: insert request_tickets + all access_requests & need steps in position order (FK FOR KEY SHARE)
- * 4. Phase 2 (E5): SpendRoutingService.start per newly inserted item in position order
+ * 4. Phase 2: SpendRoutingService.start per item in position order — safe only because every Request being routed was just inserted by this transaction in phase 1
  *    (Request (4) -> reprice -> CC-year (10) -> approver grant FOR SHARE)
  */
 @Injectable()

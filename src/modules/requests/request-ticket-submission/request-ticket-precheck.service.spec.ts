@@ -216,7 +216,8 @@ describe('RequestTicketPrecheckService (§7.2 cases & refusal priority)', () => 
     }
   });
 
-  it('preserves M-4 term details for TERM_CONTRACT_ENDED, K1_ANNUAL_CONTRACT_TOO_SHORT, and TERM_MONTHS_OUT_OF_RANGE', async () => {
+  // Review M-4: term details forwarded cleanly on precheck refusal.
+  it('preserves term details for TERM_CONTRACT_ENDED, K1_ANNUAL_CONTRACT_TOO_SHORT, and TERM_MONTHS_OUT_OF_RANGE', async () => {
     const { service } = build({
       checkMap: {
         [FIGMA]: { ok: false, error: new AccessRequestTermRefusedError('TERM_CONTRACT_ENDED', '2026-05-31', 'K2') },

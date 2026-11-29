@@ -160,7 +160,8 @@ describe('RequestTicketSubmissionService (C-SUBMIT)', () => {
     expect(f.runnerRun).not.toHaveBeenCalled();
   });
 
-  it('checks TOO_MANY_ITEMS before Super Admin (M-3, T-W4-17)', async () => {
+  // Review M-3, T-W4-17: 7+ items fail item-cap before requester role check.
+  it('checks TOO_MANY_ITEMS before Super Admin', async () => {
     const f = build();
     const superAdmin: AuthenticatedPrincipal = { ...actor, roles: ['SUPER_ADMIN'] };
     const sevenItems = Array.from({ length: 7 }, () => ({ planId: PLAN_1, businessReason: 'Need' }));
