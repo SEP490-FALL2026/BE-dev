@@ -251,10 +251,13 @@ export const isK1AnnualPlan = (plan: {
 }): boolean => plan.provisioningType === 'K1' && plan.referenceCommitmentMonths === K1_ANNUAL_COMMITMENT_MONTHS;
 
 /** Whether an approval or assessment step is still open (`PENDING` or waiting under control). */
-export type AccessRequestStepState =
+export type RequestStepState =
   'PENDING' | 'WAITING' | 'APPROVED' | 'REJECTED' | 'CLOSED' | 'COMPLETED' | 'NOT_REQUIRED';
 
-export const isOpenStepState = (state: AccessRequestStepState): boolean => state === 'PENDING' || state === 'WAITING';
+/** Compatibility alias for consumers outside this refactor wave's file ownership. */
+export type AccessRequestStepState = RequestStepState;
+
+export const isOpenStepState = (state: RequestStepState): boolean => state === 'PENDING' || state === 'WAITING';
 
 export type TermRefusalDetails =
   { contractEndDate: BusinessDate | null } | { maxMonths: number; provisioningType?: TermKind };

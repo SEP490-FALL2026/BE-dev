@@ -14,8 +14,8 @@ import {
   proposalPolicy,
   replayOutcome,
   termDetailsOf,
-  type AccessRequestStepState,
   type RequestPolicy,
+  type RequestStepState,
 } from './access-request.policy';
 
 describe('who may see a request (BM-01: the requester, the people who decide, the IT Admin)', () => {
@@ -269,7 +269,7 @@ describe('W3-17 Case 6 (QĐ-117c): K1 annual transfer-grace replacement period',
 });
 
 describe('isOpenStepState', () => {
-  it.each<[AccessRequestStepState, boolean]>([
+  it.each<[RequestStepState, boolean]>([
     ['PENDING', true],
     ['WAITING', true],
     ['APPROVED', false],

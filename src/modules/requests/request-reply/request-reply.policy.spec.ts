@@ -49,7 +49,7 @@ function makeOpenStep(
   stepId: string,
   sequence: number,
   createdAt: Date,
-  state = 'PENDING',
+  state: ReturnStepFact['state'] = 'PENDING',
 ): ReturnStepFact {
   return {
     id: stepId,
