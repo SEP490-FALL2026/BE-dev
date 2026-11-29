@@ -292,7 +292,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 479 with the two evidence-file routes of provisioning (PR #105).
       // 480 with auditActionList (audit action catalog).
       // 481 with policyDocumentGet (download published policy).
-      expect(operations).toHaveLength(481);
+      // 482 with accessRequestTimingSummaryGet (KPI-2 median summary).
+      expect(operations).toHaveLength(482);
       expect(missing).toEqual([]);
     });
 

@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
+import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import type { SummaryRequestSample } from './request-timing-summary.policy';
 import type { TimingFacts } from './request-timing.policy';
 
 /** What the time of a request is measured from, with who may see the request. */
@@ -71,5 +73,67 @@ export class RequestTimingRepo {
         queueSentAt: sentAt.length === 0 ? null : new Date(Math.max(...sentAt)),
       },
     };
+  }
+
+  async factsInWindow(
+    tx: DbTx,
+    query: { readonly windowStart: Date; readonly windowEndExclusive: Date; readonly departmentId?: string },
+  ): Promise<SummaryRequestSample[]> {
+    const departmentFilter = query.departmentId ? { departmentId: query.departmentId } : {};
+    const rows = await tx.accessRequest.findMany({
+      where: {
+        ...departmentFilter,
+        OR: [
+          {
+            type: { in: ['GRANT', 'GROUP_GRANT'] },
+            state: { not: 'DRAFT' },
+            grantCompletedAt: { gte: query.windowStart, lt: query.windowEndExclusive },
+          },
+          {
+            type: 'RENEWAL',
+            state: 'COMPLETED',
+            steps: { some: { decidedAt: { gte: query.windowStart, lt: query.windowEndExclusive } } },
+          },
+        ],
+      },
+      select: {
+        id: true,
+        type: true,
+        state: true,
+        submittedAt: true,
+        grantCompletedAt: true,
+        steps: {
+          orderBy: { sequence: 'asc' },
+          select: { id: true, kind: true, state: true, createdAt: true, decidedAt: true },
+        },
+        batchItems: { where: { outcome: { not: 'STOPPED' } }, select: { batch: { select: { submittedAt: true } } } },
+      },
+    });
+
+    return rows.map((row) => {
+      if (row.submittedAt === null) {
+        throw new Error(`The request ${row.id} is read for its summary but has not been sent.`);
+      }
+      const sentAt = row.batchItems.map((item) => item.batch.submittedAt.getTime());
+      return {
+        id: row.id,
+        type: row.type,
+        needSteps: row.steps
+          .filter((step) => step.kind === 'NEED')
+          .map((step) => ({ id: step.id, createdAt: step.createdAt, decidedAt: step.decidedAt })),
+        facts: {
+          requestState: row.state,
+          submittedAt: row.submittedAt,
+          grantCompletedAt: row.grantCompletedAt,
+          steps: row.steps.map((step) => ({
+            kind: step.kind,
+            state: step.state,
+            createdAt: step.createdAt,
+            decidedAt: step.decidedAt,
+          })),
+          queueSentAt: sentAt.length === 0 ? null : new Date(Math.max(...sentAt)),
+        },
+      };
+    });
   }
 }

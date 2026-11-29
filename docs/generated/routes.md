@@ -412,6 +412,7 @@ Find a route, open its controller, then the service it calls. Module of a file =
 | POST | `/invoice-discrepancies/{id}/closure` | [requests/invoice-discrepancy-queue/invoice-discrepancies.controller.ts](../../src/modules/requests/invoice-discrepancy-queue/invoice-discrepancies.controller.ts) → `close` | [InvoiceDiscrepancyClosureService](../../src/modules/requests/invoice-discrepancy/invoice-discrepancy-closure.service.ts), [InvoiceDiscrepancyQueryService](../../src/modules/requests/invoice-discrepancy-queue/invoice-discrepancy-query.service.ts) |
 | GET | `/controlled-waits` | [requests/reassignment/controlled-wait.controller.ts](../../src/modules/requests/reassignment/controlled-wait.controller.ts) → `list` | [ControlledWaitQueryService](../../src/modules/requests/reassignment/controlled-wait-query.service.ts) |
 | GET | `/access-requests/{id}/timings` | [requests/timing/request-timings.controller.ts](../../src/modules/requests/timing/request-timings.controller.ts) → `get` | [RequestTimingService](../../src/modules/requests/timing/request-timing.service.ts) |
+| GET | `/access-request-timing-summary` | [requests/timing/request-timings.controller.ts](../../src/modules/requests/timing/request-timings.controller.ts) → `summary` | [RequestTimingService](../../src/modules/requests/timing/request-timing.service.ts) |
 | GET | `/step-congestion` | [requests/sla/congestion.controller.ts](../../src/modules/requests/sla/congestion.controller.ts) → `list` | [CongestionService](../../src/modules/requests/sla/congestion.service.ts) |
 | GET | `/step-congestion/steps` | [requests/sla/congestion.controller.ts](../../src/modules/requests/sla/congestion.controller.ts) → `steps` | [CongestionService](../../src/modules/requests/sla/congestion.service.ts) |
 | POST | `/step-congestion/incidents` | [requests/sla/congestion.controller.ts](../../src/modules/requests/sla/congestion.controller.ts) → `record` | [CongestionService](../../src/modules/requests/sla/congestion.service.ts) |
@@ -487,4 +488,4 @@ Find a route, open its controller, then the service it calls. Module of a file =
 | GET | `/dashboards/super-admin` | [dashboards/super-admin/super-admin-dashboard.controller.ts](../../src/modules/dashboards/super-admin/super-admin-dashboard.controller.ts) → `get` | [SuperAdminDashboardService](../../src/modules/dashboards/super-admin/super-admin-dashboard.service.ts) |
 | GET | `/reports/revocation-sla` | [dashboards/revocation-sla/revocation-sla.controller.ts](../../src/modules/dashboards/revocation-sla/revocation-sla.controller.ts) → `get` | [RevocationSlaQueryService](../../src/modules/dashboards/revocation-sla/revocation-sla-query.service.ts) |
 
-481 operations.
+482 operations.
