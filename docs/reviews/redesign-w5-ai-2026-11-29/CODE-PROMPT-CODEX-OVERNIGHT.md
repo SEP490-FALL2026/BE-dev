@@ -37,8 +37,9 @@ Ghi `docs/reviews/redesign-w5-ai-2026-11-29/PROGRESS-w5a.md` (bảng gói → sh
 
 ## 2. Thứ tự gói (một nhánh, gộp hai làn của PLAN)
 
-Theo **PLAN §1.2 "Một người, một nhánh"**: **C0 → T1 → T2 → T4 → T3 → B1 → B2 → B3 → B4 → B12** → CI lần 1 → **B6 → B7 → B9 → B11 → B13** →
-CI lần 2 → **T6 → B10** → CI lần 3. Không làm B5, B8 (hoãn — W5A-9), T5 (tùy chọn), Cổng 3 / AI-5, repo AI. C0 (bộ vàng) làm ngay trên nhánh này, ghi
+Theo **PLAN §1.2 "Một người, một nhánh"**: **C0 → T1 → T2 → T4 → T3 → B1 → B2 → B3 → B4 → B12 → B5** → CI lần 1 → **B6 → B7 → B9 → B11 → B8 → B13** →
+CI lần 2 → **T6 → B10** → CI lần 3 (W5A-9 thu hồi: B5 cờ Finance, B8 F5 làm trong đợt; nếu đã chạy theo thứ tự cũ, B5, B8 làm thành gói bổ sung cuối nhánh rồi
+chạy thêm một lần CI — PLAN §1.2). Không làm T5 (tùy chọn), Cổng 3 / AI-5, repo AI. C0 (bộ vàng) làm ngay trên nhánh này, ghi
 `D-n` "chờ điều phối duyệt".
 
 - Mỗi gói theo khuôn PLAN §5 (bước 0 → 8): đọc gói trong PLAN + ca SPEC, test đỏ trước (unit; integration/http **chỉ viết**, không chạy ở máy),
