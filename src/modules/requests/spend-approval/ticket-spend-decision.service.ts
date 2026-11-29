@@ -7,7 +7,7 @@ import {
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
 import type { TicketDecideBody, TicketSpendResultWire } from '../request-ticket/request-ticket.dto';
-import { orderByPosition } from '../request-ticket/request-ticket.policy';
+import { ticketSelection } from '../request-ticket/request-ticket.policy';
 import { RequestReadAccessService } from '../request-view/request-read-access.service';
 import { SpendDecisionRepo } from '../spend/spend-decision.repo';
 import { SpendDecisionService, type JudgedSpendChecklist } from './spend-decision.service';
@@ -45,21 +45,15 @@ export class TicketSpendDecisionService {
         reason: body.reason,
       }),
     );
-    const selected = new Set(body.requestIds);
-    const members = new Set(items.map((item) => item.requestId));
     const results: TicketSpendResultWire[] = [];
-    for (const item of orderByPosition(items.filter((item) => selected.has(item.requestId)))) {
-      const record = records.find((record) => record.id === item.requestId);
-      if (!record || !visibleIds.has(item.requestId)) {
-        results.push({ requestId: item.requestId, outcome: 'SKIPPED', reason: 'NOT_IN_TICKET' });
-      } else if (record.routing?.mode !== 'ONE_STEP') {
-        results.push({ requestId: item.requestId, outcome: 'SKIPPED', reason: 'USE_BATCH' });
+    for (const entry of ticketSelection({ items, visibleIds, requestIds: body.requestIds, records })) {
+      if (entry.kind === 'NOT_IN_TICKET') {
+        results.push({ requestId: entry.requestId, outcome: 'SKIPPED', reason: 'NOT_IN_TICKET' });
+      } else if (entry.record.routing?.mode !== 'ONE_STEP') {
+        results.push({ requestId: entry.requestId, outcome: 'SKIPPED', reason: 'USE_BATCH' });
       } else {
-        results.push(await this.decideOne(actor, item.requestId, body, judged));
+        results.push(await this.decideOne(actor, entry.requestId, body, judged));
       }
-    }
-    for (const requestId of body.requestIds) {
-      if (!members.has(requestId)) results.push({ requestId, outcome: 'SKIPPED', reason: 'NOT_IN_TICKET' });
     }
     return results;
   }

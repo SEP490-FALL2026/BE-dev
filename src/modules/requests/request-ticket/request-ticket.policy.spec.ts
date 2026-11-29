@@ -4,6 +4,7 @@ import {
   findDuplicates,
   openLimitRefusals,
   orderByPosition,
+  ticketSelection,
   ticketStatusOf,
 } from './request-ticket.policy';
 
@@ -157,6 +158,45 @@ describe('request-ticket.policy', () => {
       ]);
       expect(original).toEqual(snapshot);
       expect(ordered).not.toBe(original);
+    });
+  });
+
+  describe('ticketSelection', () => {
+    const items = [
+      { requestId: 'r3', position: 3 },
+      { requestId: 'r1', position: 1 },
+      { requestId: 'r2', position: 2 },
+    ];
+    const records = [{ id: 'r1' }, { id: 'r2' }];
+
+    it('orders selected members by ascending position and appends foreign requestIds at the end in body order', () => {
+      const selected = ticketSelection({
+        items,
+        visibleIds: new Set(['r1', 'r2', 'r3']),
+        requestIds: ['foreign-a', 'r3', 'foreign-b', 'r1', 'r2'],
+        records,
+      });
+
+      expect(selected).toEqual([
+        { kind: 'SELECTED', requestId: 'r1', position: 1, record: { id: 'r1' } },
+        { kind: 'SELECTED', requestId: 'r2', position: 2, record: { id: 'r2' } },
+        { kind: 'NOT_IN_TICKET', requestId: 'r3' },
+        { kind: 'NOT_IN_TICKET', requestId: 'foreign-a' },
+        { kind: 'NOT_IN_TICKET', requestId: 'foreign-b' },
+      ]);
+    });
+
+    it('treats invisible members as NOT_IN_TICKET at their ticket position even without requestIds or records', () => {
+      const selected = ticketSelection({
+        items,
+        visibleIds: new Set(['r1', 'r3']),
+      });
+
+      expect(selected).toEqual([
+        { kind: 'SELECTED', requestId: 'r1', position: 1 },
+        { kind: 'NOT_IN_TICKET', requestId: 'r2' },
+        { kind: 'SELECTED', requestId: 'r3', position: 3 },
+      ]);
     });
   });
 });

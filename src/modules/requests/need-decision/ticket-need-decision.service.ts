@@ -11,7 +11,7 @@ import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import { checkNeedDecision } from '../access-request/need-decision.policy';
 import type { TicketDecideBody, TicketNeedResultWire } from '../request-ticket/request-ticket.dto';
-import { orderByPosition } from '../request-ticket/request-ticket.policy';
+import { ticketSelection } from '../request-ticket/request-ticket.policy';
 import { RequestReadAccessService } from '../request-view/request-read-access.service';
 import { NeedDecisionService, type JudgedNeedChecklist } from './need-decision.service';
 
@@ -47,19 +47,13 @@ export class TicketNeedDecisionService {
         reason: body.reason,
       }),
     );
-    const selected = new Set(body.requestIds);
-    const members = new Set(items.map((item) => item.requestId));
     const results: TicketNeedResultWire[] = [];
-    for (const item of orderByPosition(items.filter((item) => selected.has(item.requestId)))) {
-      const record = records.find((record) => record.id === item.requestId);
+    for (const entry of ticketSelection({ items, visibleIds, requestIds: body.requestIds, records })) {
       results.push(
-        record && visibleIds.has(item.requestId)
-          ? await this.decideOne(actor, item.requestId, body, judged, record)
-          : { requestId: item.requestId, outcome: 'SKIPPED', reason: 'NOT_IN_TICKET' },
+        entry.kind === 'NOT_IN_TICKET'
+          ? { requestId: entry.requestId, outcome: 'SKIPPED', reason: 'NOT_IN_TICKET' }
+          : await this.decideOne(actor, entry.requestId, body, judged, entry.record),
       );
-    }
-    for (const requestId of body.requestIds) {
-      if (!members.has(requestId)) results.push({ requestId, outcome: 'SKIPPED', reason: 'NOT_IN_TICKET' });
     }
     return results;
   }

@@ -8,6 +8,7 @@ import {
 import type { WithdrawalRefusal } from '../access-request/withdrawal.policy';
 import type { TicketWithdrawResultWire } from '../request-ticket/request-ticket.dto';
 import { RequestTicketNotRequesterError } from '../request-ticket/request-ticket.errors';
+import { ticketSelection } from '../request-ticket/request-ticket.policy';
 import { RequestReadAccessService } from '../request-view/request-read-access.service';
 import { WithdrawalService } from './withdrawal.service';
 
@@ -54,14 +55,18 @@ export class TicketWithdrawalService {
     ticketId: string,
     input: { reason?: string },
   ): Promise<TicketWithdrawResultWire[]> {
-    const { ticket, items } = await this.readAccess.visibleTicket(actor, ticketId);
+    const { ticket, items, visibleIds } = await this.readAccess.visibleTicket(actor, ticketId);
     if (ticket.requesterEmployeeId !== actor.employeeId) {
       throw new RequestTicketNotRequesterError();
     }
 
     const results: TicketWithdrawResultWire[] = [];
-    for (const item of items) {
-      results.push(await this.withdrawOne(actor, item.requestId, input));
+    for (const entry of ticketSelection({ items, visibleIds })) {
+      results.push(
+        entry.kind === 'NOT_IN_TICKET'
+          ? { requestId: entry.requestId, outcome: 'SKIPPED', reason: 'NOT_IN_TICKET' }
+          : await this.withdrawOne(actor, entry.requestId, input),
+      );
     }
     return results;
   }
