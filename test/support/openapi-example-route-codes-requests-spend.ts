@@ -1,4 +1,5 @@
 import type { RouteErrorStatus } from './openapi-example-manifest';
+import { ROUTE_ERROR_CODES_W4_C_SPEND } from './openapi-example-route-codes-w4-c-spend';
 import { ROUTE_ERROR_CODES_W4_C_WITHDRAW } from './openapi-example-route-codes-w4-c-withdraw';
 
 /**
@@ -8,6 +9,7 @@ import { ROUTE_ERROR_CODES_W4_C_WITHDRAW } from './openapi-example-route-codes-w
 export const ROUTE_ERROR_CODES_REQUESTS_SPEND: Readonly<
   Record<string, Partial<Record<RouteErrorStatus, readonly string[]>>>
 > = {
+  ...ROUTE_ERROR_CODES_W4_C_SPEND,
   accessRequestLineCloseForDeparture: {
     '404': ['ACCESS_REQUEST.NOT_FOUND'],
     '409': [

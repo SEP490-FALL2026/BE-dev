@@ -1,5 +1,6 @@
 import type { RouteErrorStatus } from './openapi-example-manifest';
 import { ROUTE_ERROR_CODES_W4_C_SUBMIT } from './openapi-example-route-codes-w4-c-submit';
+import { ROUTE_ERROR_CODES_W4_C_NEED } from './openapi-example-route-codes-w4-c-need';
 import { ROUTE_ERROR_CODES_W4_C_VIEW } from './openapi-example-route-codes-w4-c-view';
 
 /**
@@ -10,6 +11,7 @@ export const ROUTE_ERROR_CODES_REQUESTS: Readonly<
   Record<string, Partial<Record<RouteErrorStatus, readonly string[]>>>
 > = {
   ...ROUTE_ERROR_CODES_W4_C_SUBMIT,
+  ...ROUTE_ERROR_CODES_W4_C_NEED,
   ...ROUTE_ERROR_CODES_W4_C_VIEW,
   accessRequestResubmit: {
     403: ['ACCESS_REQUEST.NOT_REQUESTER'],

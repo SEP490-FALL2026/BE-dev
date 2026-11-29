@@ -287,7 +287,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 465 with the six routes of the lots of licenses.
       // 471 with the six routes of subscription-lines (W3 multi-line & seat ledger); 472 with F-16 missed-adjustment KPI.
       // 475 operations including ticket submission, ticket withdrawal, and ticket detail routes.
-      expect(operations).toHaveLength(475);
+      // 477 operations with ticket submission, need and spend decisions.
+      expect(operations).toHaveLength(477);
       expect(missing).toEqual([]);
     });
 

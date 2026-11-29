@@ -75,6 +75,8 @@ import { NeedDecisionService } from './need-decision/need-decision.service';
 import { WithdrawalPreconditions } from './withdraw/withdrawal-preconditions.service';
 import { WithdrawalWriter } from './withdraw/withdrawal-writer.service';
 import { WithdrawalService } from './withdraw/withdrawal.service';
+import { TicketNeedDecisionService } from './need-decision/ticket-need-decision.service';
+import { TicketSpendDecisionService } from './spend-approval/ticket-spend-decision.service';
 import { TicketWithdrawalService } from './withdraw/ticket-withdrawal.service';
 import { DepartureCancellationService } from './cancellation/departure-cancellation.service';
 import { BeneficiaryGoneCancellation } from './cancellation/beneficiary-gone-cancellation.service';
@@ -218,6 +220,8 @@ import { PurchaseInvoiceSubmissionService } from './purchase-invoice/purchase-in
  */
 // Internal services exported solely for `RequestsHttpModule` within `src/modules/requests/` (enforced by R10).
 const HTTP_FACING_SERVICES = [
+  TicketSpendDecisionService,
+  TicketNeedDecisionService,
   AccessRequestQueryService,
   AccessRequestService,
   AssessmentCompletionService,

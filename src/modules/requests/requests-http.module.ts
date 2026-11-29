@@ -9,6 +9,7 @@ import { GroupRequestsController } from './group-request-submission/group-reques
 import { InvoiceDiscrepanciesController } from './invoice-discrepancy-queue/invoice-discrepancies.controller';
 import { GroupLineClosureController } from './line-closure/group-line-closure.controller';
 import { NeedDecisionQueueController } from './need-decision-queue/need-decision-queue.controller';
+import { TicketNeedDecisionsController } from './need-decision/ticket-need-decisions.controller';
 import { NeedDecisionController } from './need-decision/need-decision.controller';
 import { SimilarSeatsController } from './need-decision/similar-seats.controller';
 import { ProposalsController } from './proposal-review/proposals.controller';
@@ -28,6 +29,7 @@ import { RequestsModule } from './requests.module';
 import { ReturnRequestsController } from './return-request/return-requests.controller';
 import { CongestionController } from './sla/congestion.controller';
 import { SpendApprovalsController } from './spend-approval/spend-approvals.controller';
+import { TicketSpendDecisionsController } from './spend-approval/ticket-spend-decisions.controller';
 import { SpendSubmissionController } from './spend-submission/spend-submission.controller';
 import { RequestTimingsController } from './timing/request-timings.controller';
 import { WithdrawalController } from './withdraw/withdrawal.controller';
@@ -48,6 +50,8 @@ import { TicketWithdrawalsController } from './withdraw/ticket-withdrawals.contr
     NeedDecisionController,
     WithdrawalController,
     TicketWithdrawalsController,
+    TicketNeedDecisionsController,
+    TicketSpendDecisionsController,
     SimilarSeatsController,
     CancellationController,
     ProposalsController,

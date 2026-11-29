@@ -1,4 +1,5 @@
 import { API_COVERAGE_ORGANIZATION } from './api-coverage-manifest-organization';
+import { API_COVERAGE_W4_C_NEED } from './api-coverage-manifest-w4-c-need';
 import { API_COVERAGE_PURCHASE } from './api-coverage-manifest-purchase';
 import { API_COVERAGE_REVIEW } from './api-coverage-manifest-review';
 import { API_COVERAGE_W4_C_VIEW } from './api-coverage-manifest-w4-c-view';
@@ -6,6 +7,7 @@ import { POLICY_AND_PROFILE_OPERATIONS } from './api-coverage-manifest-policies'
 
 /** Inventory of exported HTTP operations. Add entries and HTTP tests together. */
 export const API_COVERAGE_MANIFEST: readonly string[] = [
+  ...API_COVERAGE_W4_C_NEED,
   'GET /api/v1/cost-centers',
   'GET /api/v1/currencies',
   'GET /api/v1/subscriptions',
