@@ -102,7 +102,7 @@ export const assessmentPatchSchema = z
     vendorId: z.uuid().nullable(),
     vendorName: text(200),
     plannedPlanName: text(200),
-    provisioningType: z.enum(['K1', 'K2', 'K3', 'K4']),
+    provisioningType: z.enum(['K1', 'K2', 'K4']),
     adminConsole: z.boolean(),
     memberExport: z.boolean(),
     sso: z.boolean(),
@@ -236,7 +236,10 @@ const assessmentSchema = z.strictObject({
   classification: z.enum(['INTERNAL', 'PAID_LICENSED']).nullable(),
   vendor: z.strictObject({ vendorId: z.uuid().nullable(), name: z.string().nullable() }),
   plannedPlanName: z.string().nullable(),
-  provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']).nullable(),
+  provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']).nullable().meta({
+    description:
+      'K3 only appears on data created before it was retired: no assessment can choose it, and older records that still have it can only be read.',
+  }),
   adminConsole: z.boolean().nullable(),
   memberExport: z.boolean().nullable(),
   sso: z.boolean().nullable(),

@@ -23179,7 +23179,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR) or a rule of the application or of its plan refuses it: APPLICATION.NAME_INVALID, VENDOR_NAME_INVALID, DOMAIN_INVALID, TOO_MANY_DOMAINS, VENDOR_REQUIRED, VENDOR_SOURCE_AMBIGUOUS, INTERNAL_HAS_NO_VENDOR, FUNCTIONAL_GROUP_INVALID, DICTIONARY_LINE_NOT_FOUND, DICTIONARY_LINE_MISMATCH, or a PLAN.* rule (kind not supported, control level required, data-loss note required, name invalid). Nothing is kept when any of them refuses.",
+            "description": "The request is invalid (VALIDATION_ERROR) or a rule of the application or of its plan refuses it: APPLICATION.NAME_INVALID, VENDOR_NAME_INVALID, DOMAIN_INVALID, TOO_MANY_DOMAINS, VENDOR_REQUIRED, VENDOR_SOURCE_AMBIGUOUS, INTERNAL_HAS_NO_VENDOR, FUNCTIONAL_GROUP_INVALID, DICTIONARY_LINE_NOT_FOUND, DICTIONARY_LINE_MISMATCH, or a PLAN.* rule (control level required, data-loss note required, name invalid). Nothing is kept when any of them refuses.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -23303,17 +23303,6 @@
                       "error": {
                         "code": "APPLICATION.DICTIONARY_LINE_MISMATCH",
                         "message": "The dictionary service line is not in the dictionary group of the vendor of this application.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "PLAN.PROVISIONING_TYPE_NOT_SUPPORTED": {
-                    "summary": "The kind K3 (SSO/SCIM) is specified only and cannot be declared yet.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "PLAN.PROVISIONING_TYPE_NOT_SUPPORTED",
-                        "message": "The kind K3 (SSO/SCIM) is specified only and cannot be declared yet.",
                         "requestId": "req_example"
                       }
                     }
@@ -24679,7 +24668,7 @@
             "name": "provisioningType",
             "required": false,
             "in": "query",
-            "schema": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] }
+            "schema": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] }
           },
           {
             "name": "keyBinding",
@@ -25035,7 +25024,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.APPLICATION_NOT_FOUND, APPLICATION_RETIRED, NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_NOT_SUPPORTED, PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, DATA_LOSS_NOTE_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED or MONEY_OUT_OF_RANGE (a too large amount) or UPDATE_EMPTY.",
+            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.APPLICATION_NOT_FOUND, APPLICATION_RETIRED, NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, DATA_LOSS_NOTE_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED or MONEY_OUT_OF_RANGE (a too large amount).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -25092,17 +25081,6 @@
                       "error": {
                         "code": "PLAN.NOTE_INVALID",
                         "message": "The revocation note is at most 2000 characters.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "PLAN.PROVISIONING_TYPE_NOT_SUPPORTED": {
-                    "summary": "The kind K3 (SSO/SCIM) is specified only and cannot be declared yet.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "PLAN.PROVISIONING_TYPE_NOT_SUPPORTED",
-                        "message": "The kind K3 (SSO/SCIM) is specified only and cannot be declared yet.",
                         "requestId": "req_example"
                       }
                     }
@@ -25695,7 +25673,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.APPLICATION_NOT_FOUND, APPLICATION_RETIRED, NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_NOT_SUPPORTED, PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, DATA_LOSS_NOTE_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED or MONEY_OUT_OF_RANGE (a too large amount) or UPDATE_EMPTY.",
+            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_NOT_SUPPORTED (for existing legacy K3 plans), PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, DATA_LOSS_NOTE_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE (a too large amount) or UPDATE_EMPTY.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -25730,17 +25708,6 @@
                       "error": {
                         "code": "PLAN.NOTE_INVALID",
                         "message": "The revocation note is at most 2000 characters.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "PLAN.PROVISIONING_TYPE_NOT_SUPPORTED": {
-                    "summary": "The kind K3 (SSO/SCIM) is specified only and cannot be declared yet.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "PLAN.PROVISIONING_TYPE_NOT_SUPPORTED",
-                        "message": "The kind K3 (SSO/SCIM) is specified only and cannot be declared yet.",
                         "requestId": "req_example"
                       }
                     }
@@ -25875,6 +25842,17 @@
                       "error": {
                         "code": "PLAN.REFERENCE_PRICE_NOT_POSITIVE",
                         "message": "The reference price of a plan must be above zero.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PLAN.PROVISIONING_TYPE_NOT_SUPPORTED": {
+                    "summary": "The kind K3 (SSO/SCIM) is specified only and cannot be declared yet.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PLAN.PROVISIONING_TYPE_NOT_SUPPORTED",
+                        "message": "The kind K3 (SSO/SCIM) is specified only and cannot be declared yet.",
                         "requestId": "req_example"
                       }
                     }
@@ -120757,7 +120735,11 @@
                       "required": ["id", "name"],
                       "additionalProperties": false
                     },
-                    "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                    "provisioningType": {
+                      "type": "string",
+                      "enum": ["K1", "K2", "K3", "K4", "K5"],
+                      "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
+                    },
                     "revocationNote": { "type": "string", "nullable": true },
                     "dataLossOnRemoval": { "type": "boolean" },
                     "grantReason": { "type": "string", "nullable": true },
@@ -123598,7 +123580,7 @@
             "type": "object",
             "properties": {
               "name": { "type": "string", "maxLength": 1000 },
-              "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+              "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
               "keyBinding": {
                 "type": "string",
                 "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED"],
@@ -123703,7 +123685,11 @@
                     "nullable": true
                   },
                   "name": { "type": "string" },
-                  "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                  "provisioningType": {
+                    "type": "string",
+                    "enum": ["K1", "K2", "K3", "K4", "K5"],
+                    "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
+                  },
                   "keyBinding": {
                     "type": "string",
                     "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED", null],
@@ -123911,7 +123897,11 @@
                       "nullable": true
                     },
                     "name": { "type": "string" },
-                    "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                    "provisioningType": {
+                      "type": "string",
+                      "enum": ["K1", "K2", "K3", "K4", "K5"],
+                      "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
+                    },
                     "keyBinding": {
                       "type": "string",
                       "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED", null],
@@ -124002,7 +123992,7 @@
         "properties": {
           "applicationId": { "type": "string", "format": "uuid" },
           "name": { "type": "string", "maxLength": 1000 },
-          "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+          "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
           "keyBinding": {
             "type": "string",
             "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED"],
@@ -124055,7 +124045,11 @@
                 "nullable": true
               },
               "name": { "type": "string" },
-              "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+              "provisioningType": {
+                "type": "string",
+                "enum": ["K1", "K2", "K3", "K4", "K5"],
+                "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
+              },
               "keyBinding": {
                 "type": "string",
                 "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED", null],
@@ -124139,7 +124133,11 @@
                 "nullable": true
               },
               "name": { "type": "string" },
-              "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+              "provisioningType": {
+                "type": "string",
+                "enum": ["K1", "K2", "K3", "K4", "K5"],
+                "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
+              },
               "keyBinding": {
                 "type": "string",
                 "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED", null],
@@ -124290,7 +124288,7 @@
         "type": "object",
         "properties": {
           "name": { "type": "string", "maxLength": 1000 },
-          "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+          "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
           "keyBinding": {
             "type": "string",
             "enum": ["ACCOUNT", "DEVICE_KEY", "DEVICE_BUNDLED"],
@@ -127384,7 +127382,11 @@
                         },
                         "planId": { "type": "string", "format": "uuid" },
                         "planName": { "type": "string" },
-                        "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                        "provisioningType": {
+                          "type": "string",
+                          "enum": ["K1", "K2", "K3", "K4", "K5"],
+                          "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
+                        },
                         "applicationId": { "type": "string", "format": "uuid" },
                         "applicationName": { "type": "string" },
                         "logoUrl": {
@@ -127564,7 +127566,11 @@
                   },
                   "planId": { "type": "string", "format": "uuid" },
                   "planName": { "type": "string" },
-                  "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                  "provisioningType": {
+                    "type": "string",
+                    "enum": ["K1", "K2", "K3", "K4", "K5"],
+                    "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
+                  },
                   "applicationId": { "type": "string", "format": "uuid" },
                   "applicationName": { "type": "string" },
                   "logoUrl": {
@@ -127948,7 +127954,11 @@
                   "properties": {
                     "id": { "type": "string", "format": "uuid" },
                     "name": { "type": "string" },
-                    "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                    "provisioningType": {
+                      "type": "string",
+                      "enum": ["K1", "K2", "K3", "K4", "K5"],
+                      "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
+                    },
                     "application": {
                       "type": "object",
                       "properties": {
@@ -128041,7 +128051,11 @@
             "properties": {
               "id": { "type": "string", "format": "uuid" },
               "name": { "type": "string" },
-              "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+              "provisioningType": {
+                "type": "string",
+                "enum": ["K1", "K2", "K3", "K4", "K5"],
+                "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
+              },
               "application": {
                 "type": "object",
                 "properties": {
@@ -129086,7 +129100,11 @@
                       "planName": { "type": "string" },
                       "applicationId": { "type": "string", "format": "uuid" },
                       "applicationName": { "type": "string" },
-                      "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                      "provisioningType": {
+                        "type": "string",
+                        "enum": ["K1", "K2", "K3", "K4", "K5"],
+                        "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
+                      },
                       "preRevocationNote": {
                         "description": "The note the plan carries now about what to do before the seat is taken away, read when the card is read, not a copy kept when the task was opened. Read only: nobody confirms it. Null on a grant and when the plan has no note.",
                         "type": "string",
@@ -129481,7 +129499,11 @@
                         "planName": { "type": "string" },
                         "applicationId": { "type": "string", "format": "uuid" },
                         "applicationName": { "type": "string" },
-                        "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                        "provisioningType": {
+                          "type": "string",
+                          "enum": ["K1", "K2", "K3", "K4", "K5"],
+                          "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
+                        },
                         "preRevocationNote": {
                           "description": "The note the plan carries now about what to do before the seat is taken away, read when the card is read, not a copy kept when the task was opened. Read only: nobody confirms it. Null on a grant and when the plan has no note.",
                           "type": "string",
@@ -129746,7 +129768,11 @@
                       "planName": { "type": "string" },
                       "applicationId": { "type": "string", "format": "uuid" },
                       "applicationName": { "type": "string" },
-                      "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                      "provisioningType": {
+                        "type": "string",
+                        "enum": ["K1", "K2", "K3", "K4", "K5"],
+                        "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
+                      },
                       "preRevocationNote": {
                         "description": "The note the plan carries now about what to do before the seat is taken away, read when the card is read, not a copy kept when the task was opened. Read only: nobody confirms it. Null on a grant and when the plan has no note.",
                         "type": "string",
@@ -130705,7 +130731,11 @@
                         "planName": { "type": "string" },
                         "applicationId": { "type": "string", "format": "uuid" },
                         "applicationName": { "type": "string" },
-                        "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                        "provisioningType": {
+                          "type": "string",
+                          "enum": ["K1", "K2", "K3", "K4", "K5"],
+                          "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
+                        },
                         "dataLossOnRemoval": { "type": "boolean" }
                       },
                       "required": [
@@ -131483,7 +131513,11 @@
                       "required": ["id", "name"],
                       "additionalProperties": false
                     },
-                    "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                    "provisioningType": {
+                      "type": "string",
+                      "enum": ["K1", "K2", "K3", "K4", "K5"],
+                      "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
+                    },
                     "status": {
                       "type": "string",
                       "enum": ["UPCOMING", "PROVISIONING", "ACTIVE", "EXPIRED", "REVOKING", "ENDING", "ENDED"]
@@ -131583,7 +131617,7 @@
                         "provisioningType": {
                           "type": "string",
                           "enum": ["K1", "K2", "K3", "K4", "K5"],
-                          "description": "K1 is a plan of personal seats; K2 and K4 are shared pools (a workspace, a key pool)."
+                          "description": "K1 is a plan of personal seats; K2 and K4 are shared pools (a workspace, a key pool). K3 only appears on legacy records created before it was retired."
                         },
                         "responsibleItAdmin": {
                           "type": "object",
@@ -131841,7 +131875,7 @@
                       "provisioningType": {
                         "type": "string",
                         "enum": ["K1", "K2", "K3", "K4", "K5"],
-                        "description": "K1 is a plan of personal seats; K2 and K4 are shared pools (a workspace, a key pool)."
+                        "description": "K1 is a plan of personal seats; K2 and K4 are shared pools (a workspace, a key pool). K3 only appears on legacy records created before it was retired."
                       },
                       "responsibleItAdmin": {
                         "type": "object",
@@ -132489,7 +132523,7 @@
                         "provisioningType": {
                           "type": "string",
                           "enum": ["K1", "K2", "K3", "K4", "K5"],
-                          "description": "K1 is a plan of personal seats; K2 and K4 are shared pools (a workspace, a key pool)."
+                          "description": "K1 is a plan of personal seats; K2 and K4 are shared pools (a workspace, a key pool). K3 only appears on legacy records created before it was retired."
                         },
                         "responsibleItAdmin": {
                           "type": "object",
@@ -146794,6 +146828,7 @@
                   "provisioningType": {
                     "type": "string",
                     "enum": ["K1", "K2", "K3", "K4", "K5", null],
+                    "description": "K3 only appears on data created before it was retired: no assessment can choose it, and older records that still have it can only be read.",
                     "nullable": true
                   },
                   "adminConsole": { "type": "boolean", "nullable": true },
@@ -147070,7 +147105,7 @@
           "vendorId": { "type": "string", "format": "uuid", "nullable": true },
           "vendorName": { "type": "string", "minLength": 1, "maxLength": 200 },
           "plannedPlanName": { "type": "string", "minLength": 1, "maxLength": 200 },
-          "provisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4"] },
+          "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4"] },
           "adminConsole": { "type": "boolean" },
           "memberExport": { "type": "boolean" },
           "sso": { "type": "boolean" },

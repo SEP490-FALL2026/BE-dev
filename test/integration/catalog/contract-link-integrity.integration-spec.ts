@@ -77,9 +77,8 @@ describe('a contract link keeps the rule after it is made (integration, real Pos
       await h.linkSubscription(contract, k4.subscriptionId).expect(201);
       await withoutProfile(k2.planId);
 
-      expect(h.codeOf(await patchPlan(k2.planId, { provisioningType: 'K3' }).expect(422))).toBe(
-        'PLAN.PROVISIONING_TYPE_NOT_SUPPORTED',
-      );
+      // W6A-20: K3 is rejected at the DTO input layer (422 VALIDATION_ERROR); legacy K3 rows still hit PLAN.PROVISIONING_TYPE_NOT_SUPPORTED.
+      expect(h.codeOf(await patchPlan(k2.planId, { provisioningType: 'K3' }).expect(422))).toBe('VALIDATION_ERROR');
       for (const [plan, kind] of [
         [k2.planId, 'K3'],
         [k4.planId, 'K3'],

@@ -25,7 +25,10 @@ export const mySoftwareRightSummarySchema = z.strictObject({
     }),
   }),
   plan: z.strictObject({ id: z.uuid(), name: z.string() }),
-  provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']),
+  provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']).meta({
+    description:
+      'K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read.',
+  }),
   status: z.enum(MY_SOFTWARE_STATUSES),
   effectiveFrom: responseBusinessDate,
   grantedOn: responseBusinessDate.nullable(),
