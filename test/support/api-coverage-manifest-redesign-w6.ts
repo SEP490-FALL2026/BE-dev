@@ -1,2 +1,2 @@
 /** HTTP operations added in redesign wave 6L. */
-export const API_COVERAGE_REDESIGN_W6: readonly string[] = [];
+export const API_COVERAGE_REDESIGN_W6: readonly string[] = ['GET /api/v1/audit-actions'];

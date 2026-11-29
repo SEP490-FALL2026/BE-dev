@@ -18,7 +18,7 @@ export interface QueueEntry {
   departmentId: string;
   returned: boolean;
   /** The audit code when it is not the plain routing (`GHOST_SEAT.RESUMED` after a transfer). */
-  action?: string;
+  action?: 'GHOST_SEAT.RESUMED';
   facts?: { [key: string]: string | null };
 }
 

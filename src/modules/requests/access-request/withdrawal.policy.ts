@@ -133,7 +133,10 @@ export function withdrawalAuditOf(
   request: { id: string; requesterEmployeeId: string },
   by: { from: string; actorEmployeeId: string; reason: string | null },
   waiting: { taskId: string } | null,
-): { action: string; detail: { [key: string]: string | boolean | null } } {
+): {
+  action: 'ACCESS_REQUEST.WITHDRAWAL_REQUESTED' | 'ACCESS_REQUEST.WITHDRAWN';
+  detail: { [key: string]: string | boolean | null };
+} {
   if (waiting) {
     return {
       action: 'ACCESS_REQUEST.WITHDRAWAL_REQUESTED',

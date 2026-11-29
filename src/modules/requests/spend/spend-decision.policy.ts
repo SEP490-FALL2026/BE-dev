@@ -78,7 +78,7 @@ export function spendDecisionRecordOf(
 ): {
   deciderRole: 'SPENDING_APPROVER';
   requestState: 'AWAITING_EXECUTION' | 'REJECTED';
-  action: string;
+  action: 'ACCESS_REQUEST.SPEND_APPROVED' | 'ACCESS_REQUEST.SPEND_REJECTED';
   detail: { [key: string]: string | boolean | null };
 } {
   const deciderRole = 'SPENDING_APPROVER';
