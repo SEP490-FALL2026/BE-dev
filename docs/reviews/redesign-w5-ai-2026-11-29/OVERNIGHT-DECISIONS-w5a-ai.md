@@ -111,3 +111,5 @@ Vòng quét và thẻ dùng bước có ticketPosition nhỏ nhất trong phạm
 F4 dùng locale vi ở lần đọc đầu để biết tiền tệ từ span đã xác minh. Tiền tệ khác VND được xác minh thì đọc lại bằng en và ánh xạ kết quả đó với en, cùng ID lần gọi và cùng hạn chót 120 giây. Số token và độ trễ của cả hai lượt được cộng khi có cả hai phản hồi. Ngày nghiệp vụ lấy theo múi giờ tổ chức qua OperatingParametersApi.today.
 
 POST sau lỗi vĩnh viễn tạo dòng mới và giữ kết quả lịch sử của bản cũ. F5 chỉ lấy bản đọc MODEL đã hoàn tất. Công tắc Finance tắt thì trả đối chiếu hai cột theo SPEC §6.9. Ca 403 kiểm POST F4 khi tắt công tắc đọc và ca 429 kiểm qua POST với tệp thứ 21 trong một giờ.
+
+CI run 46383812543 đã xác nhận toàn bộ 14 suite PostgreSQL của ai-assist. Đối chiếu CI toàn kho với run nền 46367134708 cho cùng 109 suite đỏ và cùng 638 tên báo lỗi trong log. PROGRESS ghi kết quả và link CI.

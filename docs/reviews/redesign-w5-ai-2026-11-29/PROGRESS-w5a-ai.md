@@ -28,3 +28,11 @@ Sửa thẻ phiếu, hàng chờ phân tích, locale và ngày nghiệp vụ F4,
 OpenAPI vẫn có 483 operation. FIX-TEST và xác nhận lại D-12/D-13/D-14 được ghi trong D-18.
 
 Bộ kiểm §2 qua typecheck, ESLint/Prettier, kiến trúc module và capability ai-assist/requests, rules, 349 gate, OpenAPI/routes và 32 unit test trong 10 suite. Ca integration chạy trên CI. Kiểm thêm 203 unit test của ai-assist và facade đọc hóa đơn. Ca quyền SPEND kiểm riêng VIA_HEAD và ONE_STEP, ca đầu ra sai kiểm cả trạng thái của invocation.
+
+### CI trên commit 47e63e05
+
+Backend CI run 46383812543 qua quality với 10.652 unit test và 349 gate, 2.870 HTTP test, E2E smoke, integration in-band và cả 14 suite PostgreSQL của ai-assist. Đã xác nhận thẻ phiếu dùng cùng bản phân tích với vòng quét, danh sách #3 dùng chủ thể TICKET, cả hai luồng SPEND, S1, NO_VALID_OUTPUT, dừng sau attempt 2, và đối chiếu F4/F5 qua route. Hai lượt đầu phát hiện mã nhân viên trong fixture attempt 2 dài hơn giới hạn, đã sửa ở 47e63e05.
+
+CI toàn kho báo lỗi ở ba shard tích hợp. Đối chiếu với run 46367134708 cho cùng 109 suite đỏ và cùng 638 tên báo lỗi trong log.
+
+[Backend CI của FIX-W5A-AI-R1](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46383812543)
