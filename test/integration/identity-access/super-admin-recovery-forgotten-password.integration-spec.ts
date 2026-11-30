@@ -23,7 +23,12 @@ describe('recovering the Super Admin role outside the application (integration, 
   });
 
   describe('a forgotten-password request while a credential reset is waiting (US-01-10 AC-10)', () => {
-    const GENERIC_ANSWER = { success: true, message: 'AUTH.PASSWORD_RESET_REQUESTED', data: { requested: true } };
+    const GENERIC_ANSWER = {
+      success: true,
+      message: 'AUTH.PASSWORD_RESET_REQUESTED',
+      messageText: null,
+      data: { requested: true },
+    };
     const forgot = (email: string) =>
       request(server())
         .post('/api/v1/auth/password-reset-requests')

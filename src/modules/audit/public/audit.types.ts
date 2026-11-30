@@ -41,14 +41,14 @@ export interface AuditEventSlice {
   after: { [key: string]: AuditValue } | null;
 }
 
-export interface AuditEventInput {
+export interface AuditEventInput<Action extends string = string> {
   organizationId: string;
   actorKind: AuditActorKind;
   /** Null for system and operator actors. A value, not a foreign key: the log outlives accounts. */
   actorAppUserId?: string | null;
   /** Roles the actor held at the time of the action, snapshotted. */
   actorRoles?: readonly string[];
-  action: string;
+  action: Action;
   resourceType: string;
   resourceId: string;
   /** Allow-listed snapshot chosen by the module that owns the data; never a whole record. */
@@ -73,6 +73,7 @@ export interface AuditResourceRef {
  */
 export interface ResourceEventSlice {
   id: string;
+  resourceId: string;
   occurredAt: Date;
   action: string;
   actorKind: AuditActorKind;

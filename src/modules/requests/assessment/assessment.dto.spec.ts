@@ -1,4 +1,4 @@
-import { catalogLinkBodySchema, proposalBodySchema } from './assessment.dto';
+import { assessmentPatchSchema, catalogLinkBodySchema, proposalBodySchema } from './assessment.dto';
 
 const body = {
   softwareName: 'ChatGPT Business',
@@ -62,5 +62,15 @@ describe('the catalog link body: the plan, and whether the software also goes in
   it('refuses a tick that is not a boolean and a field it does not know', () => {
     expect(catalogLinkBodySchema.safeParse({ planId: PLAN, addToDepartmentList: 'yes' }).success).toBe(false);
     expect(catalogLinkBodySchema.safeParse({ planId: PLAN, departmentId: APPLICATION }).success).toBe(false);
+  });
+});
+
+describe('assessmentPatchSchema provisioningType input (W6-15)', () => {
+  it('refuses retired provisioningType K3 in assessment input', () => {
+    expect(assessmentPatchSchema.safeParse({ provisioningType: 'K3' }).success).toBe(false);
+  });
+
+  it.each(['K1', 'K2', 'K4'] as const)('accepts %s in assessment input', (kind) => {
+    expect(assessmentPatchSchema.safeParse({ provisioningType: kind }).success).toBe(true);
   });
 });

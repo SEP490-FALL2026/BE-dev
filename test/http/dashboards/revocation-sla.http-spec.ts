@@ -80,7 +80,12 @@ describe('report of the SLA of the revocations (e2e, no database)', () => {
       const caller = principal([role], { employeeId: 'e-77' });
       const response = await request(app.getHttpServer()).get(PATH).set('Authorization', bearer(caller)).expect(200);
 
-      expect(response.body).toEqual({ success: true, message: 'REPORT.REVOCATION_SLA_RETRIEVED', data: ANSWER });
+      expect(response.body).toEqual({
+        success: true,
+        message: 'REPORT.REVOCATION_SLA_RETRIEVED',
+        messageText: null,
+        data: ANSWER,
+      });
       expect(report).toHaveBeenCalledWith(expect.objectContaining({ employeeId: 'e-77' }), {
         groupBy: 'department',
         page: 1,

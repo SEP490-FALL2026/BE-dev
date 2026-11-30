@@ -6,14 +6,14 @@ import type { ImportResult, ImportSummary } from './employee-import.types';
  * The Audit Trail records of a people import, one builder per action (`US-02-01`). Each names the import and what
  * changed in counts only: never the cells, the names or the emails of the file (only its file name and SHA-256).
  */
-function importEvent(
+function importEvent<Action extends string>(
   organizationId: string,
   actor: AuthenticatedPrincipal,
-  action: string,
+  action: Action,
   importId: string,
   before: AuditEventInput['before'],
   after: AuditEventInput['after'],
-): AuditEventInput {
+): AuditEventInput<Action> {
   return {
     organizationId,
     actorKind: 'USER',
@@ -33,7 +33,7 @@ export function importUploadedEvent(
   actor: AuthenticatedPrincipal,
   importId: string,
   file: { fileName: string; contentHash: string; summary: ImportSummary },
-): AuditEventInput {
+): AuditEventInput<'EMPLOYEE_IMPORT.UPLOADED'> {
   return importEvent(organizationId, actor, 'EMPLOYEE_IMPORT.UPLOADED', importId, null, {
     fileName: file.fileName,
     fileDigest: file.contentHash,
@@ -47,7 +47,7 @@ export function importCancelledEvent(
   organizationId: string,
   actor: AuthenticatedPrincipal,
   importId: string,
-): AuditEventInput {
+): AuditEventInput<'EMPLOYEE_IMPORT.CANCELLED'> {
   return importEvent(
     organizationId,
     actor,
@@ -63,7 +63,7 @@ export function importConfirmedEvent(
   actor: AuthenticatedPrincipal,
   importId: string,
   confirmed: { previewVersion: number; result: ImportResult; repeatedFile: boolean },
-): AuditEventInput {
+): AuditEventInput<'EMPLOYEE_IMPORT.CONFIRMED'> {
   return importEvent(
     organizationId,
     actor,
@@ -90,7 +90,7 @@ export function importEmployeeCreatedEvent(
   actor: AuthenticatedPrincipal,
   employeeId: string,
   created: { importId: string; employeeCode: string; department: string; jobTitle: string | null },
-): AuditEventInput {
+): AuditEventInput<'EMPLOYEE.CREATED'> {
   return {
     organizationId,
     actorKind: 'USER',

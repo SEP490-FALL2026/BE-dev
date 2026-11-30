@@ -127,6 +127,7 @@ describe('seat baseline routes (e2e, no database)', () => {
       const response = await request(app.getHttpServer())
         .post('/api/v1/seat-baseline-imports')
         .set(asIt())
+        .set('Accept-Language', 'en')
         .field('subscriptionId', ID)
         .attach('document', Buffer.from('a'), 'seats-secret.csv');
 

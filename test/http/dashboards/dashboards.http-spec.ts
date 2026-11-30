@@ -192,7 +192,12 @@ describe('role overview routes (e2e, no database)', () => {
         .set('Authorization', bearer(caller))
         .expect(200);
 
-      expect(response.body).toEqual({ success: true, message: route.message, data: route.answer });
+      expect(response.body).toEqual({
+        success: true,
+        message: route.message,
+        messageText: null,
+        data: route.answer,
+      });
       expect(called()).toHaveBeenCalledWith(expect.objectContaining({ employeeId: 'e-77' }));
     });
 

@@ -198,7 +198,7 @@ export class ProvisioningDecisionService {
     await this.repo.markCancelled(tx, locked.id, actor.appUserId, NO_LONGER_APPLIES, now);
 
     return {
-      action: 'CANCELLED',
+      action: 'CANCELLED' as const,
       after: {
         status: 'CANCELLED' as const,
         taskKind: locked.kind,

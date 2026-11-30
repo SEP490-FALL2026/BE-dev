@@ -1,0 +1,10 @@
+# OVERNIGHT-DECISIONS — Đợt 6 rút gọn (`feat/redesign-w6l`)
+
+> Ghi mọi tự chốt (`D-n`) không trái sổ QĐ hay `W6A-*`. `OQ-W6-20` đã đóng (Owner: shape A, thiếu `Accept-Language` ⟹ `vi`), không ghi `D-n`.
+
+| D-n | Gói | file:line | Câu hỏi | Phương án A/B/C | Chọn + căn cứ | Cách đảo lại | Mức |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| D-1 | G0 | `test/support/openapi-example-manifest.ts:1-2` | Khi thêm `BODYLESS_RESPONSES_REDESIGN_W6` + `ROUTE_ERROR_CODES_REDESIGN_PARTS` vào `openapi-example-manifest.ts` (398 dòng), tổng dòng tăng lên 399 (> 398, trái điều kiện G0 "sau ≤ trước") | A: giữ 399 (≤ 400); B: gộp dòng 1–2 JSDoc (`/**` + `The literal...`) để giữ nguyên **398 dòng** không xóa chữ; C: gộp thêm file manifest khác | **Chọn B** — giữ đúng tên export PLAN G0 (`BODYLESS_RESPONSES_REDESIGN_W6`, `SUCCESS_MESSAGES_REDESIGN`, `ROUTE_ERROR_CODES_REDESIGN_PARTS`) và giữ đúng 398 dòng (≤ 398) mà không đổi nội dung | Tách lại dòng `/**` nếu cần | tự chốt |
+| D-2 | C-AUD | `src/modules/audit/audit-filter.repo.ts:39-50` | Khi thêm bộ lọc nhiều `action` (`actions?: readonly string[]`) cho `GET /audit-events`, có nên thay thế trường đơn `action?: string` trong `AuditEventFilter` hay không | A: xóa `action?`, đổi mọi test cũ sang `actions?`; B: giữ `AuditEventFilter.action?: string` song song `actions?: readonly string[]` (hành vi giống nhau khi độ dài = 1) | **Chọn B** — giữ nguyên hợp đồng type cho các bài test hiện có mà vẫn hợp nhất truy vấn `IN (...)` một chỗ trong repo | Gộp lại khi đợt 8 dọn type | tự chốt |
+| D-3 | C-AUD | `src/modules/licensing/machine-account/machine-account.service.ts:20` + 7 file khác (`pkg/c-aud.md`) | Gate TypeChecker chặn tham số `action: string` chuyển tiếp vào hàm dựng audit ở các nguồn gọi chưa có literal union | A: thêm mọi tham số `action: string` trung gian vào danh sách miễn hoặc callee; B: thu hẹp 8 kiểu tham số `action` tại nguồn gọi/policy sang literal union cụ thể | **Chọn B** — gate siết chặt thật qua kiểu dữ liệu TypeScript, tránh lọt action tự do; `76/76` unit suites xanh không đổi runtime | Mở rộng kiểu `string` nếu bất đắc dĩ (không nên) | tự chốt |
+

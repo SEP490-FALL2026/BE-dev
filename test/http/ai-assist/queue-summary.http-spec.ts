@@ -115,6 +115,7 @@ describe('the AI summary of the approval queue (e2e, no database)', () => {
       expect(bodyOf(response)).toEqual({
         success: true,
         message: 'AI.SUMMARY_ACCEPTED',
+        messageText: null,
         data: { invocationId: INVOCATION_ID, status: 'PENDING' },
       });
       expect(create).toHaveBeenCalledWith(
@@ -212,7 +213,12 @@ describe('the AI summary of the approval queue (e2e, no database)', () => {
 
       const { items, ...rest } = VIEW;
       // The service says `items`; on the wire the lines are `lines` (a GET with `items` is a collection to the contract gate).
-      expect(bodyOf(response)).toEqual({ success: true, message: 'AI.SUMMARY_READ', data: { ...rest, lines: items } });
+      expect(bodyOf(response)).toEqual({
+        success: true,
+        message: 'AI.SUMMARY_READ',
+        messageText: null,
+        data: { ...rest, lines: items },
+      });
       expect(get).toHaveBeenCalledWith(expect.objectContaining({ appUserId: 'caller-account' }), INVOCATION_ID);
     });
 
@@ -306,6 +312,7 @@ describe('the AI summary of the approval queue (e2e, no database)', () => {
       expect(bodyOf(response)).toEqual({
         success: true,
         message: 'AI.SUMMARY_SOURCE_READ',
+        messageText: null,
         data: { queueRevision: REVISION, stepCount: 2, omittedCount: 0 },
       });
       expect(readSource).toHaveBeenCalledWith(expect.objectContaining({ employeeId: 'caller-employee' }));

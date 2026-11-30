@@ -89,6 +89,7 @@ describe('the content of a call of the AI over HTTP (integration, real PostgreSQ
     expect(bodyOf(response)).toEqual({
       success: true,
       message: 'AI.CONTENT_READ',
+      messageText: null,
       data: {
         invocationId: id,
         providerMode: 'MODEL',

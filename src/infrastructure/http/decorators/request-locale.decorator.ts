@@ -1,5 +1,5 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 
 export type RequestLocaleValue = 'vi' | 'en';
 
@@ -66,3 +66,24 @@ export const RequestLocale = createParamDecorator((_data: unknown, context: Exec
 
   return localeFromAcceptLanguage(typeof header === 'string' ? header : undefined);
 });
+
+/** Appends a header token to `Vary` without discarding earlier tokens such as CORS `Origin`. */
+export function appendVaryHeader(
+  response: Pick<Response, 'vary' | 'getHeader' | 'setHeader'> | undefined,
+  value: string,
+): void {
+  if (!response) return;
+  if (typeof response.vary === 'function') {
+    response.vary(value);
+    return;
+  }
+  const existing = response.getHeader?.('Vary');
+  const current = Array.isArray(existing) ? existing.join(', ') : typeof existing === 'string' ? existing : '';
+  const tokens = current
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (!tokens.some((item) => item.toLowerCase() === value.toLowerCase())) {
+    response.setHeader?.('Vary', [...tokens, value].join(', '));
+  }
+}

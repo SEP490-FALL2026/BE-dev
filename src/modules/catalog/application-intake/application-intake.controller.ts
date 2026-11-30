@@ -24,7 +24,7 @@ import { ApplicationIntakeService } from './application-intake.service';
 const INVALID = {
   status: HttpStatus.UNPROCESSABLE_ENTITY,
   description:
-    'The request is invalid (VALIDATION_ERROR) or a rule of the application or of its plan refuses it: APPLICATION.NAME_INVALID, VENDOR_NAME_INVALID, DOMAIN_INVALID, TOO_MANY_DOMAINS, VENDOR_REQUIRED, VENDOR_SOURCE_AMBIGUOUS, INTERNAL_HAS_NO_VENDOR, FUNCTIONAL_GROUP_INVALID, DICTIONARY_LINE_NOT_FOUND, DICTIONARY_LINE_MISMATCH, or a PLAN.* rule (kind not supported, control level required, data-loss note required, name invalid). Nothing is kept when any of them refuses.',
+    'The request is invalid (VALIDATION_ERROR) or a rule of the application or of its plan refuses it: APPLICATION.NAME_INVALID, VENDOR_NAME_INVALID, DOMAIN_INVALID, TOO_MANY_DOMAINS, VENDOR_REQUIRED, VENDOR_SOURCE_AMBIGUOUS, INTERNAL_HAS_NO_VENDOR, FUNCTIONAL_GROUP_INVALID, DICTIONARY_LINE_NOT_FOUND, DICTIONARY_LINE_MISMATCH, or a PLAN.* rule (control level required, data-loss note required, name invalid). Nothing is kept when any of them refuses.',
   examples: [
     VALIDATION_EXAMPLE,
     EXAMPLES.NAME_INVALID,
@@ -37,7 +37,6 @@ const INVALID = {
     EXAMPLES.FUNCTIONAL_GROUP_INVALID,
     EXAMPLES.DICTIONARY_LINE_NOT_FOUND,
     EXAMPLES.DICTIONARY_LINE_MISMATCH,
-    PLAN_ERROR_EXAMPLES.PROVISIONING_TYPE_NOT_SUPPORTED,
     PLAN_ERROR_EXAMPLES.CONTROL_LEVEL_REQUIRED,
   ],
 } as const;

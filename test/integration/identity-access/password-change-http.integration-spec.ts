@@ -123,6 +123,7 @@ describe('password self-service over HTTP (integration, real PostgreSQL): the ap
       expect(bodyOf(response)).toEqual({
         success: true,
         message: 'AUTH.PASSWORD_CHANGED',
+        messageText: null,
         data: { passwordChanged: true },
       });
       expect(response.headers['set-cookie']).toBeUndefined();

@@ -14,7 +14,11 @@ export interface ContentReader {
 }
 
 /** `AI_INVOCATION.CONTENT_READ`: one read of the content of a call, by the Super Admin. The payload is the id of the call only. */
-export function contentReadEvent(reader: ContentReader, organizationId: string, invocationId: string): AuditEventInput {
+export function contentReadEvent(
+  reader: ContentReader,
+  organizationId: string,
+  invocationId: string,
+): AuditEventInput<'AI_INVOCATION.CONTENT_READ'> {
   return {
     organizationId,
     actorKind: 'USER',
@@ -34,7 +38,7 @@ export function contentsPurgedEvent(
   facts: { deletedCount: number; through: string },
   operatorReference: string,
   correlationId: string,
-): AuditEventInput {
+): AuditEventInput<'AI_INVOCATION.PURGED'> {
   return {
     organizationId,
     actorKind: 'OPERATOR',

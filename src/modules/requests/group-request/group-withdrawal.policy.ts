@@ -88,7 +88,10 @@ export function withdrawalAuditOf(
   line: { employeeId: string; state: LineState },
   done: Withdrawn,
   by: { actorEmployeeId: string; reason: string | null },
-): { action: string; detail: { [key: string]: string | boolean | null } } {
+): {
+  action: 'ACCESS_REQUEST.LINE_WITHDRAWN' | 'ACCESS_REQUEST.LINE_WITHDRAWAL_REQUESTED';
+  detail: { [key: string]: string | boolean | null };
+} {
   const ended = done.kind === 'ENDED';
 
   return {

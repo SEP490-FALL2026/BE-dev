@@ -26,7 +26,10 @@ describe('simulated AI summaries', () => {
     } as unknown as DemoRunContext;
     await expect(AI_STEPS[0].run(ctx)).resolves.toMatchObject({ status: 'done' });
     expect(call.mock.calls.filter((args) => args[1] === 'PUT')).toHaveLength(1);
-    expect(call).toHaveBeenCalledWith('sa@example.test', 'PUT', '/operating-parameters/AI_ENABLED', { value: 'ON' });
+    expect(call).toHaveBeenCalledWith('sa@example.test', 'PUT', '/operating-parameters/AI_ENABLED', {
+      value: 'ON',
+      reason: 'Seed AI switches in simulated mode',
+    });
   });
   it('uses three non-SA callers and runs after every request', () => {
     expect(fixture.aiSummaries).toEqual(['NV-ENGH', 'NV-CEO', 'NV-ITOH']);
