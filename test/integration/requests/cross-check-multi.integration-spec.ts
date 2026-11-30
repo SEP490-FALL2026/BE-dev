@@ -10,15 +10,16 @@ import {
 } from '../../support/request-ticket-harness';
 import { SpendHarness } from '../../support/spend-harness';
 
+const h = new SpendHarness();
+let world: TicketWorld;
+beforeAll(async () => {
+  await h.start();
+  world = await buildTicketWorld(h, { budget: { baseMinor: 100_000_000n, reserveMinor: 0n } });
+}, 300_000);
+afterAll(() => h.stop());
+
 describe('W5a need ticket confirmation (integration, real PostgreSQL; no AI)', () => {
-  const h = new SpendHarness();
-  let world: TicketWorld;
   const db = () => h.ctx.app.get(PrismaService);
-  beforeAll(async () => {
-    await h.start();
-    world = await buildTicketWorld(h);
-  }, 300_000);
-  afterAll(() => h.stop());
 
   it('writes no item when one of three mismatches, then approves all three with one confirmed override', async () => {
     const plans = [world.plans.figmaFull, world.plans.miro, world.plans.notion];
@@ -32,6 +33,7 @@ describe('W5a need ticket confirmation (integration, real PostgreSQL; no AI)', (
     const held = await db().plan.create({
       data: { ...base, id: randomUUID(), name: 'W5a ticket held', normalizedName: 'w5a ticket held' },
     });
+    await h.groupTogether([world.plans.miro, held.id]);
     await h.ctx.sql.query(
       `INSERT INTO license_assignments
       (id,organization_id,kind,source,plan_id,employee_id,account_identifier,normalized_account_identifier,valid_from,valid_from_basis,created_by_app_user_id)
@@ -82,22 +84,18 @@ describe('W5a need ticket confirmation (integration, real PostgreSQL; no AI)', (
 });
 
 describe('W5a spend ticket and batch confirmation (integration, real PostgreSQL; no AI)', () => {
-  const h = new SpendHarness();
-  let world: TicketWorld;
   let heldPlan: string;
   let sequence = 0;
   const db = () => h.ctx.app.get(PrismaService);
   beforeAll(async () => {
-    await h.start();
-    world = await buildTicketWorld(h, { budget: { baseMinor: 100_000_000n, reserveMinor: 0n } });
     const base = await db().plan.findUniqueOrThrow({ where: { id: world.plans.miro } });
     heldPlan = (
       await db().plan.create({
         data: { ...base, id: randomUUID(), name: 'W5a multi held editor', normalizedName: 'w5a multi held editor' },
       })
     ).id;
+    await h.groupTogether([world.plans.miro, heldPlan]);
   }, 300_000);
-  afterAll(() => h.stop());
   const fixture = async (oneStep: boolean) => {
     sequence += 1;
     const requester = oneStep

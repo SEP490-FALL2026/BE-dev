@@ -25,6 +25,7 @@ describe('W5a cross-check-group: one transaction for approved people (PostgreSQL
         data: { ...plan, id: randomUUID(), name: 'W5a group held editor', normalizedName: 'w5a group held editor' },
       })
     ).id;
+    await h.groupTogether([planId, heldPlanId]);
   }, 300_000);
   afterAll(() => h.stop());
 

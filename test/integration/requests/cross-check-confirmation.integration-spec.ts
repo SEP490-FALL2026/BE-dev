@@ -12,23 +12,27 @@ import {
 import { SpendHarness } from '../../support/spend-harness';
 import { SpendEffectsService } from '../../../src/modules/requests/spend-effects/spend-effects.service';
 
+const h = new SpendHarness();
+let world: TicketWorld;
+beforeAll(async () => {
+  await h.start();
+  world = await buildTicketWorld(h, { budget: { baseMinor: 100_000_000n, reserveMinor: 0n } });
+}, 300_000);
+afterAll(() => h.stop());
+
 describe('W5a need confirmation (integration, real PostgreSQL; no AI)', () => {
-  const h = new SpendHarness();
-  let world: TicketWorld;
   let heldPlan: string;
   let sequence = 0;
   const db = () => h.ctx.app.get(PrismaService);
   beforeAll(async () => {
-    await h.start();
-    world = await buildTicketWorld(h);
     const base = await db().plan.findUniqueOrThrow({ where: { id: world.plans.miro } });
     heldPlan = (
       await db().plan.create({
         data: { ...base, id: randomUUID(), name: 'W5a held editor', normalizedName: 'w5a held editor' },
       })
     ).id;
+    await h.groupTogether([world.plans.miro, heldPlan]);
   }, 300_000);
-  afterAll(() => h.stop());
 
   const fixture = async (holding = true) => {
     const person = await h.staff(world.pDes, `W5A-CFM-${++sequence}`);
@@ -155,22 +159,18 @@ describe('W5a need confirmation (integration, real PostgreSQL; no AI)', () => {
 });
 
 describe('W5a spend confirmation (integration, real PostgreSQL; no AI)', () => {
-  const h = new SpendHarness();
-  let world: TicketWorld;
   let heldPlan: string;
   let sequence = 0;
   const db = () => h.ctx.app.get(PrismaService);
   beforeAll(async () => {
-    await h.start();
-    world = await buildTicketWorld(h, { budget: { baseMinor: 100_000_000n, reserveMinor: 0n } });
     const base = await db().plan.findUniqueOrThrow({ where: { id: world.plans.miro } });
     heldPlan = (
       await db().plan.create({
         data: { ...base, id: randomUUID(), name: 'W5a held spend editor', normalizedName: 'w5a held spend editor' },
       })
     ).id;
+    await h.groupTogether([world.plans.miro, heldPlan]);
   }, 300_000);
-  afterAll(() => h.stop());
   const fixture = async () => {
     const { head } = await buildFundedTicketHead(h, world, `W5A-SPEND-${++sequence}`, 100_000_000n);
     const sent = await h.sent(head, world.plans.miro, { termMonths: 1 });

@@ -103,3 +103,16 @@ describe('spend confirmation wire bounds', () => {
     ).toBe(false);
   });
 });
+
+it('publishes short placeholders in the single spend error example', () => {
+  const responses = Reflect.getMetadata(
+    'swagger/apiResponse',
+    Object.getOwnPropertyDescriptor(SpendApprovalsController.prototype, 'decide')?.value as object,
+  ) as {
+    422: { examples: Record<string, { value: unknown }> };
+  };
+  const example = responses[422].examples['POLICY.CROSS_CHECK_UNCONFIRMED'].value;
+  const text = JSON.stringify(example).replace(/\b[A-Z][A-Z0-9_]*(?:\.[A-Z0-9_]+)*\b/g, '');
+  expect(text).not.toMatch(/[A-Za-z0-9_-]{32,}/);
+  expect(example).toHaveProperty('error.details.mismatches');
+});

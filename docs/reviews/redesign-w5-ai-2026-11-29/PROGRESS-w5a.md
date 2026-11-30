@@ -6,7 +6,7 @@ SPEC/PLAN/QUESTIONS bản 2.0; làm một mình, tuần tự, một nhánh. SPEC
 
 **Phạm vi mới nhất — Owner 30/11 sáng:** Codex chỉ B2 → B3 → B4 → B12 → B5 → CI lần 1 rồi báo cáo/dừng (D-18). B6/B7/B8/B9/B10/B11/B13/T6 đã giao Bảo ở `feat/redesign-w5a-ai`, không tự lấy lại hoặc nhập nhánh. Không sửa ai-assist/decision-analysis*, invoice-*, operating-parameters, seed, README. Hai facade catalog/licensing chỉ thêm method cuối lớp. B2 phải push ngay và ghi `B2 pushed <sha>`. Cron đã Disabled, không bật lại.
 
-**Checkpoint mới nhất — B5 đang kiểm sau duyệt D-31/D-32:** Đã áp đúng hai proposal; dùng quyền chung D-33 cho fake trung tính (D-34), D-26 cho optional crossCheck relay (D-35). Hai nhóm TDD: RED 12 fail/18 pass → GREEN 30; RED 8 fail/20 pass → GREEN 28. Prisma validate/generate/diff exit 0, M2 mới giữ NOT NULL theo SPEC (D-36), chưa áp SQL local. Đã dùng đủ hai vòng sửa (lint rồi query tx tuần tự); quick exit 0, 91 unit/352 gates/10 đột biến restore xanh, 479 operations. B5 source a37bfe39c594423f0353ac65e118ab33949957ae đã commit/push, git status -s rỗng sau refresh index của routes (không content diff). Tiếp CI1, chưa kết luận hoàn tất nghiệp vụ. B12 đã push 0b53a92d; cron giữ tắt.
+**Checkpoint mới nhất — B5 đang kiểm sau duyệt D-31/D-32:** Đã áp đúng hai proposal; dùng quyền chung D-33 cho fake trung tính (D-34), D-26 cho optional crossCheck relay (D-35). Hai nhóm TDD: RED 12 fail/18 pass → GREEN 30; RED 8 fail/20 pass → GREEN 28. Prisma validate/generate/diff exit 0, M2 mới giữ NOT NULL theo SPEC (D-36), chưa áp SQL local. Đã dùng đủ hai vòng sửa (lint rồi query tx tuần tự); quick exit 0, 91 unit/352 gates/10 đột biến restore xanh, 479 operations. B5 source a37bfe39c594423f0353ac65e118ab33949957ae đã commit/push; CI1 lượt đầu chưa đạt, đang sửa vòng 1 (chi tiết mục CI1). Không gọi integration mới đã xanh. B12 đã push 0b53a92d; cron giữ tắt.
 
 ## Nền và phạm vi
 
@@ -63,6 +63,12 @@ B2 pushed c80eeaabbdb750cd6d6d9ffa848c54555fd4da47
 - Các gói phụ thuộc giữ nguyên theo D-12; không mở CI nghiệp vụ khi chưa có B1–B5, không nhảy gói hoặc coi ping là quyền mở phạm vi. Chưa kết thúc nhiệm vụ; báo cáo này là checkpoint chờ D-14.
 - Owner mục 3–4 giữ nguyên hai test C0/T4 và cho phép chúng ngoài 637 tên + thông điệp nền; mọi spec mới phải xanh, không đỏ mới khác. Không coi đây là phê duyệt C0 hay toàn nhánh.
 
+## CI lần 1 sau B5 — lượt đầu chưa đạt, đang sửa vòng 1
+
+[46358981786](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46358981786), head `06443d7c3f1f322fdc6f0759b20f62026677df57`, source B5 `a37bfe39c594423f0353ac65e118ab33949957ae`, kết luận failure. 678 đỏ = đủ 637 nền theo tên + message + hai ngoại lệ C0/T4 + **39 đỏ mới khác**. M2 migrate/drift skipped do quality unit đỏ. Có đủ 39 spec mới trong artifact: 306 test, 281 pass/25 fail. Chi tiết mọi tên/message và job ở [CI-CLASSIFICATION-46358981786.md](CI-CLASSIFICATION-46358981786.md).
+
+Vòng sửa 1: fixture monthly thêm flags: []; bốn example đổi placeholder ngắn (4 unit mới RED→GREEN); D-37 được Owner duyệt đúng một dòng chẩn đoán seed; D-39 sửa nhóm OTHER/lifecycle của bốn spec integration mới, giữ mọi assertion. Quick cuối 148 unit/17 spec, 352 gates/17 suites, 12 TS lint và các bước exit 0; integration chỉ viết, chưa GREEN lại trên CI. Chờ commit/push và lượt kiểm lại CI1. Source seed và ba test cũ ngoài scope giữ nguyên, không coi là nợ nền hoặc ngoại lệ thêm. Cron đã đọc lại Disabled, stop marker True.
+
 ## CI kỹ thuật bổ sung — failure, chưa thay thế cổng nghiệp vụ
 
 [46294459075](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46294459075), head `61fe8b16833fa53eab9239e10e07507f10ff68bf`. Chạy sớm vì B1 dừng, không thay thế cổng nghiệp vụ sau B5. Trước dispatch: export/graph/routes/capabilities requests + ai-assist exit 0, 479 operations, không API drift.
@@ -109,6 +115,8 @@ Chi tiết lệnh `git restore` và giới hạn bằng chứng trong `pkg/T1.md
 
 ## Mã lỗi/thông điệp mới
 
+- B12/B5 không thêm mã lỗi hoặc message mới; B5 chỉ thêm metadata `APPROVED_DESPITE_CROSS_CHECK`.
+
 - B4 dùng lại `POLICY.CROSS_CHECK_UNCONFIRMED`/message B2, audit `ACCESS_REQUEST.CROSS_CHECK_OVERRIDDEN` và hai reason B3 trong wire spend; không khai mã/message mới.
 
 - B3 đã triển khai và kiểm local: audit `ACCESS_REQUEST.CROSS_CHECK_OVERRIDDEN`; result reason `CROSS_CHECK_UNCONFIRMED`, `CROSS_CHECK_PENDING`. Dùng lại HTTP 422/message của B2; source B3 `730d92e2` qua bộ kiểm đầy đủ. Điều phối gắn các mã/thông điệp khi gộp sau khi gói qua gate.
@@ -117,15 +125,15 @@ Chi tiết lệnh `git restore` và giới hạn bằng chứng trong `pkg/T1.md
 
 - T1 thêm `AiServiceDocumentUnreadableError`: `The document has no readable PDF text.`; `AiServiceContextRejectedError` giữ thông điệp an toàn của `AiServiceUnavailableError` (chỉ status/code, không body/token/URL).
 - Mã contract v2 (không phải mã endpoint BE mới): `CONTEXT_INVALID`, `UNAUTHORIZED`, `CONTRACT_VERSION_MISMATCH`, `CONTEXT_TOO_LARGE`, `DOCUMENT_UNREADABLE`, `BUSY`, `MODEL_ERROR`, `MODEL_LOADING`, `MODEL_TIMEOUT`.
-- B2 khôi phục sau duyệt D-19 (đang kiểm trước commit): HTTP 422 `POLICY.CROSS_CHECK_UNCONFIRMED`, message `Cross-check mismatches must be confirmed before approval.`; lỗi lập trình nội bộ `Approval cross-checks cannot be skipped.` không ánh xạ mã HTTP riêng.
-- B1 thêm mã HTTP 422 `POLICY_LIBRARY.CROSS_CHECK_TEXT_FIXED`, message `Cross-check questions must keep their canonical text and PERSON check.`, details `{ items: string[] }`. Đã triển khai trong source và ví dụ hai route draft, thêm dòng manifest dùng chung; chưa có mã thành công HTTP BE hay audit action mới. B3/B4/B9/B11 chưa làm. Điều phối gắn mã/message mới vào khung vi/en khi gộp.
+- B2 đã push sau duyệt D-19: HTTP 422 `POLICY.CROSS_CHECK_UNCONFIRMED`, message `Cross-check mismatches must be confirmed before approval.`; lỗi lập trình nội bộ `Approval cross-checks cannot be skipped.` không ánh xạ mã HTTP riêng.
+- B1 thêm mã HTTP 422 `POLICY_LIBRARY.CROSS_CHECK_TEXT_FIXED`, message `Cross-check questions must keep their canonical text and PERSON check.`, details `{ items: string[] }`. Đã triển khai trong source và ví dụ hai route draft, thêm dòng manifest dùng chung; chưa có mã thành công HTTP BE hay audit action mới. B3/B4 đã push; B9/B11 thuộc làn Bảo. Điều phối gắn mã/message mới vào khung vi/en khi gộp.
 
 Full test chỉ chạy trên CI GitHub.
 
 ## Bằng chứng bổ sung
 
 - Baseline đã tải artifact và `--log-failed`, xác minh bằng lệnh: 637 test đỏ / 108 file. Parser giữ tên từng test, thông điệp và failure block ở `D:/FPT/FALL2026/NOTE MD/CodexCron/w5a-baseline-46116992628-tests.json` (637 khóa duy nhất). Run: https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46116992628; head `595cdc4872de98495cd6657da5a2ebdd0f7839c1`.
-- Cron xác minh lại: `PT2H`, `P1D`, lần kế `2026-11-30T02:11:41+07:00`.
+- Cron lịch sử lúc tạo: `PT2H`, `P1D`, lần kế khi đó `2026-11-30T02:11:41+07:00`; đã tắt theo D-16. Kiểm lại sau B5 ngày 30/11: `Disabled`, stop marker `True`.
 - C0: clone cục bộ mới ở `D:/FPT/FALL2026/NOTE MD/CodexCron/w5a-c0-clone`, `core.autocrlf=true`, 30/30 SHA-256 đúng. Không kiểm bản repo AI.
 - T1: thêm hai method bắt buộc vào fake `UnconfiguredModel` trong `ai-service-clients.service.spec.ts` để consumer hiện có biên dịch; không đổi assertion/kỳ vọng. File thuộc capability `ai-service/**` của làn kỹ thuật (PLAN §3.1).
 - T1: schema red ban đầu do thiếu module (0 test chạy); sau triển khai, ca base64 5 MiB đỏ thật (`RangeError` ở regex), sửa round-trip Buffer và 20/20 schema test xanh. Không gọi đây là red của toàn bộ 20 assertion.

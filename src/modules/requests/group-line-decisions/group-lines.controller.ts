@@ -40,8 +40,8 @@ function groupCrossCheckExample(stepCode: '1.2' | '1.7') {
     toPolicyCrossCheckApiException(
       new PolicyCrossCheckUnconfirmedError([
         {
-          requestId: '019a0000-0000-7000-8000-000000000001',
-          lineEmployeeId: '019a0000-0000-7000-8000-000000000002',
+          requestId: 'request_example',
+          lineEmployeeId: 'employee_example',
           questionCode: `${stepCode}-08`,
           systemResult: 'FAIL',
           factCode: 'SAME_GROUP_HELD',

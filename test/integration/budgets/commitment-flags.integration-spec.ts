@@ -25,6 +25,7 @@ describe('W5a M2 commitment flags (PostgreSQL; no AI)', () => {
         data: { ...plan, id: randomUUID(), name: 'W5a flagged editor', normalizedName: 'w5a flagged editor' },
       })
     ).id;
+    await h.groupTogether([planId, heldPlanId]);
   }, 300_000);
   afterAll(() => h.stop());
   const unit = async (): Promise<Unit> => {

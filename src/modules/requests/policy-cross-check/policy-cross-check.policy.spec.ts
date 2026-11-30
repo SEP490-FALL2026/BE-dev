@@ -1,6 +1,6 @@
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import { PolicyCrossCheckUnconfirmedError } from './policy-cross-check.errors';
-import { toPolicyCrossCheckApiException } from './policy-cross-check.http-errors';
+import { CROSS_CHECK_UNCONFIRMED_EXAMPLE, toPolicyCrossCheckApiException } from './policy-cross-check.http-errors';
 import { crossCheckKey, evaluateCrossChecks, findMismatches } from './policy-cross-check.policy';
 import type { CrossCheckSource } from './policy-cross-check.types';
 
@@ -140,4 +140,10 @@ describe('SAME_GROUP_HELD', () => {
       },
     });
   });
+});
+
+it('publishes short placeholders in the single cross-check error example', () => {
+  const text = JSON.stringify(CROSS_CHECK_UNCONFIRMED_EXAMPLE).replace(/\b[A-Z][A-Z0-9_]*(?:\.[A-Z0-9_]+)*\b/g, '');
+  expect(text).not.toMatch(/[A-Za-z0-9_-]{32,}/);
+  expect(CROSS_CHECK_UNCONFIRMED_EXAMPLE.details).toHaveProperty('mismatches');
 });
