@@ -70,3 +70,12 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
   lệnh nặng; chưa chọn/sửa fixture T1 trước byCode, chưa công bố T0 hoàn tất trước số đo.
 - Nguồn: Owner yêu cầu xem khả năng song song; PLAN T1 bước 0; `pkg/t1.md`.
 - Hoàn tác: revert riêng commit diagnostic nếu T0 chạm stop condition; CI T0 không bị đổi SHA.
+
+## D-8 — CHỜ OWNER DUYỆT — quality đỏ vì unit clock fixture ngoài làn
+
+- Câu hỏi: 4 unit test dưới src kỳ vọng tháng 11, service dùng tháng 12 hiện tại; quality bắt buộc xanh.
+- Phương án: sửa assertion; sửa clock fixture spec ngoài làn; ghi bằng chứng, để làn sở hữu xử lý và tiếp tục phần TEST.
+- Chọn phương án cuối: giữ cả lệnh cấm src và assertion, không công bố quality xanh hoặc Owner chấp nhận đỏ.
+  Đây không phải lỗi nghiệp vụ source đã xác nhận, và source/spec này không đổi từ nền nhánh TEST.
+- Nguồn: CI quality job `142103350192`, `pkg/t0-src-bugs.md`, `FIX-TEST-w8-tests.md`.
+- Hoàn tác: làn sở hữu cố định đồng hồ fixture rồi Owner gộp; chạy lại quality trên nhánh gộp.

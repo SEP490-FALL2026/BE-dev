@@ -37,16 +37,16 @@ Skill đã đọc: `superpowers:using-superpowers`, `agent-skills:using-agent-sk
 
 ## Gói
 
-| Gói | SHA                       | Trạng thái                                                                     | Kiểm tra / CI                                                                                    | Hết đỏ / còn đỏ / đỏ mới |
-| --- | ------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ------------------------ |
-| TX  | `9e2c330ae`               | đã push; 16 ca/4 file chờ Owner; không xóa                                     | rules:check 565 files/4240 links/0 errors; diff --check exit 0                                   | chưa áp dụng             |
-| T0  | `649549951`               | đã push; chờ CI                                                                | typecheck/lint 3 file/arch/rules/OpenAPI exit 0; gates 19/371 passed; CI `46490975786` đang chạy | chưa đo                  |
-| T1  | diagnostic pending commit | bước 0: chỉ log preview.target/byCode tại written + importSeats; chưa chọn fix | typecheck + lint 2 file exit 0; cần CI log                                                       | chưa đo                  |
-| T2  | —                         | chưa bắt đầu                                                                   | —                                                                                                | chưa đo                  |
-| T3  | —                         | chưa bắt đầu                                                                   | —                                                                                                | chưa đo                  |
-| T4  | —                         | chưa bắt đầu                                                                   | —                                                                                                | chưa đo                  |
-| T5  | —                         | chưa bắt đầu                                                                   | —                                                                                                | chưa đo                  |
-| T6  | —                         | chưa bắt đầu                                                                   | —                                                                                                | chưa đo                  |
+| Gói | SHA                    | Trạng thái                                  | Kiểm tra / CI                                                                                       | Hết đỏ / còn đỏ / đỏ mới |
+| --- | ---------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------ |
+| TX  | `9e2c330ae`            | đã push; 16 ca/4 file chờ Owner; không xóa  | rules:check 565 files/4240 links/0 errors; diff --check exit 0                                      | chưa áp dụng             |
+| T0  | `649549951`            | đã push; CI chưa xong; quality đỏ ngoài làn | local quick green; CI 46490975786: HTTP/inband/E2E green; quality 4 unit clock failures/10923 tests | chờ 3 shard              |
+| T1  | `116e98f62` diagnostic | đã push log byCode; chưa chọn fix           | typecheck/lint 2 file/rules exit 0; CI diagnostic `46492722350`                                     | chờ log                  |
+| T2  | —                      | chưa bắt đầu                                | —                                                                                                   | chưa đo                  |
+| T3  | —                      | chưa bắt đầu                                | —                                                                                                   | chưa đo                  |
+| T4  | —                      | chưa bắt đầu                                | —                                                                                                   | chưa đo                  |
+| T5  | —                      | chưa bắt đầu                                | —                                                                                                   | chưa đo                  |
+| T6  | —                      | chưa bắt đầu                                | —                                                                                                   | chưa đo                  |
 
 ## Quyết định và nợ
 
