@@ -83,7 +83,7 @@ describe('the backlog alert and the board of the Super Admin, over PostgreSQL (U
     await request(h.server())
       .put('/api/v1/operating-parameters/BACKLOG_ALERT_THRESHOLD')
       .set({ Authorization: `Bearer ${h.admin}` })
-      .send({ value: THRESHOLD })
+      .send({ value: THRESHOLD, reason: 'test change' })
       .expect(200);
     superAdmin = (
       await h.ctx.sql.query<{ employee_id: string }>(

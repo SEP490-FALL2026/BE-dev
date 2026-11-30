@@ -13,6 +13,7 @@ export interface ParameterRow {
   validFrom: Date;
   validTo: Date | null;
   changedBy: string | null;
+  reason: string | null;
 }
 
 export interface NonWorkingDateRow {
@@ -33,7 +34,7 @@ export class OperatingParametersRepo {
   async currentRows(client?: DbTx): Promise<ParameterRow[]> {
     const rows = await (client ?? this.prisma).parameterValue.findMany({
       where: { validTo: null },
-      select: { key: true, value: true, validFrom: true, validTo: true, changedBy: true },
+      select: { key: true, value: true, validFrom: true, validTo: true, changedBy: true, reason: true },
     });
 
     return rows.map((row) => ({ ...row, value: operatingParameterValueJson.decode(row.value) }));
@@ -43,7 +44,7 @@ export class OperatingParametersRepo {
   async rowAt(key: string, instant: Date, client?: DbTx): Promise<ParameterRow | null> {
     const row = await (client ?? this.prisma).parameterValue.findFirst({
       where: { key, validFrom: { lte: instant }, OR: [{ validTo: null }, { validTo: { gt: instant } }] },
-      select: { key: true, value: true, validFrom: true, validTo: true, changedBy: true },
+      select: { key: true, value: true, validFrom: true, validTo: true, changedBy: true, reason: true },
       orderBy: { validFrom: 'desc' },
     });
 
@@ -54,7 +55,7 @@ export class OperatingParametersRepo {
   async rowsCovering(key: string, from: Date, to: Date, client?: DbTx): Promise<ParameterRow[]> {
     const rows = await (client ?? this.prisma).parameterValue.findMany({
       where: { key, validFrom: { lte: to }, OR: [{ validTo: null }, { validTo: { gt: from } }] },
-      select: { key: true, value: true, validFrom: true, validTo: true, changedBy: true },
+      select: { key: true, value: true, validFrom: true, validTo: true, changedBy: true, reason: true },
       orderBy: [{ validFrom: 'asc' }, { id: 'asc' }],
     });
 
@@ -64,7 +65,7 @@ export class OperatingParametersRepo {
   async history(key: string, limit: number): Promise<ParameterRow[]> {
     const rows = await this.prisma.parameterValue.findMany({
       where: { key },
-      select: { key: true, value: true, validFrom: true, validTo: true, changedBy: true },
+      select: { key: true, value: true, validFrom: true, validTo: true, changedBy: true, reason: true },
       orderBy: [{ validFrom: 'desc' }, { id: 'asc' }],
       take: limit,
     });
@@ -74,7 +75,14 @@ export class OperatingParametersRepo {
 
   async replaceCurrent(
     tx: DbTx,
-    input: { organizationId: string; key: string; value: ParameterValue; changedBy: string | null; now: Date },
+    input: {
+      organizationId: string;
+      key: string;
+      value: ParameterValue;
+      changedBy: string | null;
+      reason: string;
+      now: Date;
+    },
   ): Promise<void> {
     await tx.parameterValue.updateMany({ where: { key: input.key, validTo: null }, data: { validTo: input.now } });
     await tx.parameterValue.create({
@@ -84,6 +92,7 @@ export class OperatingParametersRepo {
         value: operatingParameterValueJson.encode(input.value),
         validFrom: input.now,
         changedBy: input.changedBy,
+        reason: input.reason,
       },
     });
   }

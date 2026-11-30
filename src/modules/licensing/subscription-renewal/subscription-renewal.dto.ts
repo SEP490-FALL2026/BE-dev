@@ -188,7 +188,8 @@ const subscriptionBrief = z.strictObject({
   applicationId: z.uuid(),
   applicationName: z.string(),
   provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']).meta({
-    description: 'K1 is a plan of personal seats; K2 and K4 are shared pools (a workspace, a key pool).',
+    description:
+      'K1 is a plan of personal seats; K2 and K4 are shared pools (a workspace, a key pool). K3 only appears on legacy records created before it was retired.',
   }),
   responsibleItAdmin: z
     .strictObject({ employeeId: z.uuid(), employeeCode: z.string(), fullName: z.string() })

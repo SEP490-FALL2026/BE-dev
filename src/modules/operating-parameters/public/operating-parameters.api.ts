@@ -120,13 +120,29 @@ export class OperatingParametersApi {
   }
 
   /** The newest {@link HISTORY_LIMIT} values of a parameter, and whether there are older ones. */
-  async history(
-    key: string,
-  ): Promise<{ items: { value: ParameterValue; from: Date; until: Date | null }[]; hasMore: boolean }> {
+  async history(key: string): Promise<{
+    items: {
+      value: ParameterValue;
+      changedByAppUserId: string | null;
+      reason: string | null;
+      from: Date;
+      until: Date | null;
+    }[];
+    hasMore: boolean;
+  }> {
     if (!definitionOf(key)) throw new ParameterNotFoundError(key);
     const { items, hasMore } = cutHistory(await this.repo.history(key, HISTORY_LIMIT + 1), HISTORY_LIMIT);
 
-    return { items: items.map((row) => ({ value: row.value, from: row.validFrom, until: row.validTo })), hasMore };
+    return {
+      items: items.map((row) => ({
+        value: row.value,
+        changedByAppUserId: row.changedBy,
+        reason: row.reason,
+        from: row.validFrom,
+        until: row.validTo,
+      })),
+      hasMore,
+    };
   }
 
   /** The business date the organization is on now, for the non-working-date rules. */

@@ -48,6 +48,8 @@ export const BUSINESS_PATTERNS = [
   '^[A-Z][A-Z0-9_]{0,99}$',
   String.raw`^[A-Z][A-Z0-9_]*(\.[A-Z0-9_]+)+$`,
   String.raw`^[A-Z][A-Z0-9_]*(\.[A-Z0-9_]+)*$`,
+  // An audit action family prefix ending with a dot (e.g. 'ACCESS_REQUEST.').
+  String.raw`^[A-Z][A-Z0-9_]*\.$`,
   '^[A-Za-z0-9][A-Za-z0-9._-]*$',
   // An ISO 4217 currency code (finance).
   '^[A-Z]{3}$',

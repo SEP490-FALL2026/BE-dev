@@ -181,7 +181,8 @@ describe('POST /applications: the application and its first plan in one command 
       plan: { name: 'Plan', provisioningType: 'K1' },
     }).expect(422);
 
-    expect(errorOf(notSupported).code).toBe('PLAN.PROVISIONING_TYPE_NOT_SUPPORTED');
+    // W6A-20: K3 is rejected at the Zod input boundary before application-intake rules run.
+    expect(errorOf(notSupported).code).toBe('VALIDATION_ERROR');
     expect(errorOf(noControl).code).toBe('PLAN.CONTROL_LEVEL_REQUIRED');
     expect({
       applications: await n('applications'),

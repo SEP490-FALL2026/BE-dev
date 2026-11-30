@@ -1,0 +1,148 @@
+import type { AuditActionEntry } from './audit-action-catalog.types';
+
+export const DEVICES_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
+  {
+    action: 'DEVICE.CONDITION_CHANGED',
+    label: 'Thay đổi tình trạng vật lý thiết bị',
+    module: 'devices',
+    resourceTypes: ['ManagedDevice'],
+  },
+  {
+    action: 'DEVICE.HOLDER_CHANGED',
+    label: 'Chuyển người giữ thiết bị',
+    module: 'devices',
+    resourceTypes: ['ManagedDevice'],
+  },
+  {
+    action: 'DEVICE.INITIAL_RECORDED',
+    label: 'Ghi nhận lần đầu thông tin thiết bị hiện có',
+    module: 'devices',
+    resourceTypes: ['ManagedDevice'],
+  },
+  {
+    action: 'DEVICE.REGISTERED',
+    label: 'Đăng ký thiết bị mới vào hệ thống',
+    module: 'devices',
+    resourceTypes: ['ManagedDevice'],
+  },
+  {
+    action: 'DEVICE.REPLACED',
+    label: 'Thay thế thiết bị cũ bằng thiết bị mới',
+    module: 'devices',
+    resourceTypes: ['ManagedDevice'],
+  },
+  {
+    action: 'DEVICE.RETIRED',
+    label: 'Ngừng sử dụng (retire) thiết bị',
+    module: 'devices',
+    resourceTypes: ['ManagedDevice'],
+  },
+  {
+    action: 'DEVICE.RETURNED',
+    label: 'Ghi nhận đã thu hồi thiết bị về kho',
+    module: 'devices',
+    resourceTypes: ['ManagedDevice'],
+  },
+  {
+    action: 'DEVICE.UPDATED',
+    label: 'Cập nhật thuộc tính thiết bị',
+    module: 'devices',
+    resourceTypes: ['ManagedDevice'],
+  },
+  {
+    action: 'DEVICE.VOIDED',
+    label: 'Hủy bỏ bản ghi thiết bị nhập sai',
+    module: 'devices',
+    resourceTypes: ['ManagedDevice'],
+  },
+  {
+    action: 'DEVICE_ACKNOWLEDGEMENT.RECORDED',
+    label: 'Nhân viên xác nhận thông báo giám sát thiết bị',
+    module: 'devices',
+    resourceTypes: ['DeviceRegistration'],
+  },
+  {
+    action: 'DEVICE_CREDENTIAL.ISSUED',
+    label: 'Cấp credential mới cho collector trên thiết bị',
+    module: 'devices',
+    resourceTypes: ['DeviceCredential'],
+  },
+  {
+    action: 'DEVICE_CREDENTIAL.REVOKED',
+    label: 'Thu hồi credential của collector trên thiết bị',
+    module: 'devices',
+    resourceTypes: ['DeviceCredential'],
+  },
+  {
+    action: 'DEVICE_CREDENTIAL.ROTATED',
+    label: 'Xoay vòng credential collector trên thiết bị',
+    module: 'devices',
+    resourceTypes: ['DeviceCredential'],
+  },
+  {
+    action: 'DEVICE_ENROLLMENT_CODE.CREATED',
+    label: 'Tạo mã ghi danh thiết bị cho collector',
+    module: 'devices',
+    resourceTypes: ['DeviceRegistration'],
+  },
+  {
+    action: 'DEVICE_REGISTRATION.COLLECTOR_ENABLED',
+    label: 'Bật trạng thái cài đặt collector trên lượt đăng ký thiết bị',
+    module: 'devices',
+    resourceTypes: ['DeviceRegistration'],
+  },
+  {
+    action: 'DEVICE_REGISTRATION.ENDED',
+    label: 'Kết thúc lượt giao giữ thiết bị hiện tại',
+    module: 'devices',
+    resourceTypes: ['DeviceRegistration'],
+  },
+  {
+    action: 'DEVICE_RETURN_TASK.CANCELLED',
+    label: 'Hủy tác vụ thu hồi thiết bị',
+    module: 'devices',
+    resourceTypes: ['DeviceReturnTask'],
+  },
+  {
+    action: 'DEVICE_RETURN_TASK.COMPLETED',
+    label: 'Hoàn tất tác vụ thu hồi thiết bị',
+    module: 'devices',
+    resourceTypes: ['DeviceReturnTask'],
+  },
+  {
+    action: 'DEVICE_RETURN_TASK.DUE_CHANGED',
+    label: 'Thay đổi hạn thu hồi thiết bị',
+    module: 'devices',
+    resourceTypes: ['DeviceReturnTask'],
+  },
+  {
+    action: 'DEVICE_RETURN_TASK.OPENED',
+    label: 'Mở tác vụ thu hồi thiết bị',
+    module: 'devices',
+    resourceTypes: ['DeviceReturnTask'],
+  },
+  {
+    action: 'DEVICE_SIGNATURE_RECORD.RECORDED',
+    label: 'Ghi nhận biên bản ký nhận thiết bị',
+    module: 'devices',
+    resourceTypes: ['DeviceRegistration'],
+  },
+  {
+    action: 'DEVICE_STOP_REQUEST.COMPLETED',
+    label: 'Hoàn tất yêu cầu ngừng sử dụng phần mềm trên thiết bị',
+    module: 'devices',
+    resourceTypes: ['DeviceStopRequest'],
+  },
+  {
+    action: 'DEVICE_STOP_REQUEST.CREATED',
+    label: 'Mở yêu cầu ngừng sử dụng phần mềm trên thiết bị',
+    module: 'devices',
+    resourceTypes: ['DeviceStopRequest'],
+  },
+  {
+    action: 'MONITORING_NOTICE.PUBLISHED',
+    label: 'Xuất bản phiên bản thông báo giám sát thiết bị',
+    module: 'devices',
+    resourceTypes: ['MonitoringNoticeVersion'],
+  },
+];

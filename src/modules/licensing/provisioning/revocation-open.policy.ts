@@ -81,7 +81,7 @@ export function revocationOpenedAudit(opened: {
   };
   selfExecuted: boolean;
 }): {
-  action: string;
+  action: 'PROVISIONING_TASK.REVOCATION_REASON_ADDED' | 'PROVISIONING_TASK.REVOCATION_OPENED';
   before: { status: string } | null;
   after: { [key: string]: string | boolean | null };
 } {

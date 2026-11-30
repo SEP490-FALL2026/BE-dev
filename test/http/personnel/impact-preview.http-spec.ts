@@ -127,7 +127,12 @@ describe('previews of a departure and of a transfer (e2e, no database)', () => {
         .send(route.body)
         .expect(200);
 
-      expect(response.body).toEqual({ success: true, message: route.message, data: route.answer });
+      expect(response.body).toEqual({
+        success: true,
+        message: route.message,
+        messageText: null,
+        data: route.answer,
+      });
       const asked = service(route).mock.calls[0] as [
         { kind: string; principal: { employeeId: string; roles: string[] } },
         unknown,

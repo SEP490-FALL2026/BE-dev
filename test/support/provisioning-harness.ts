@@ -328,5 +328,5 @@ export class ProvisioningHarness extends SeatHarness {
     request(this.server())
       .put(`/api/v1/operating-parameters/${key}`)
       .set({ Authorization: `Bearer ${this.admin}` })
-      .send({ value });
+      .send({ value, reason: 'test change' });
 }

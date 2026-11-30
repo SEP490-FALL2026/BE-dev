@@ -70,9 +70,9 @@ describe('the spending approver is no party of a Request, on every way to make o
     const before = await written();
     const sentAs = h.boss;
     const calls = [
-      await h.submit(h.form(paidPlan), sentAs.account),
-      await h.submit(h.form(internalPlan), sentAs.account),
-      await h.propose(h.proposeBody(), sentAs.account),
+      await h.submit(h.form(paidPlan), sentAs.account).set('Accept-Language', 'en'),
+      await h.submit(h.form(internalPlan), sentAs.account).set('Accept-Language', 'en'),
+      await h.propose(h.proposeBody(), sentAs.account).set('Accept-Language', 'en'),
     ];
 
     for (const refused of calls) {

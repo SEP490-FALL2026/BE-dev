@@ -46,13 +46,13 @@ function modelFacts(metadata: InvocationMetadata | null) {
   return { ...facts, promptSize: promptTokens, completionSize: completionTokens };
 }
 
-function event(
+function event<Action extends string>(
   actor: SummaryActor,
   organizationId: string,
   invocationId: string,
-  action: string,
+  action: Action,
   after: NonNullable<AuditEventInput['after']>,
-): AuditEventInput {
+): AuditEventInput<Action> {
   return {
     organizationId,
     actorKind: 'USER',
@@ -74,7 +74,7 @@ export function summaryRequestedEvent(
   organizationId: string,
   invocationId: string,
   facts: { queueRevision: string; providerMode: AiProviderMode; stepCount: number; omittedCount: number },
-): AuditEventInput {
+): AuditEventInput<'AI_INVOCATION.REQUESTED'> {
   return event(actor, organizationId, invocationId, 'AI_INVOCATION.REQUESTED', { status: 'PENDING', ...facts });
 }
 
@@ -84,7 +84,7 @@ export function summaryEndedEvent(
   organizationId: string,
   invocationId: string,
   ending: SummaryEnding,
-): AuditEventInput {
+): AuditEventInput<'AI_INVOCATION.FAILED' | 'AI_INVOCATION.COMPLETED'> {
   return event(
     actor,
     organizationId,
@@ -107,12 +107,12 @@ export function summaryFailedEvent(
   organizationId: string,
   invocationId: string,
   failure: { errorCode: string; providerMode: AiProviderMode },
-): AuditEventInput {
-  return summaryEndedEvent(actor, organizationId, invocationId, {
+): AuditEventInput<'AI_INVOCATION.FAILED'> {
+  return event(actor, organizationId, invocationId, 'AI_INVOCATION.FAILED', {
     status: 'FAILED',
     ...failure,
-    metadata: null,
     acceptedCount: 0,
     rejectedCount: 0,
+    ...NO_MODEL,
   });
 }

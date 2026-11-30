@@ -44,7 +44,13 @@ export const expiredRightSchema = z.strictObject({
   assignmentId: z.uuid(),
   employee: employeeBrief,
   department: z.strictObject({ id: z.uuid(), code: z.string(), name: z.string() }).nullable(),
-  plan: planBrief.extend({ provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']), dataLossOnRemoval: z.boolean() }),
+  plan: planBrief.extend({
+    provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']).meta({
+      description:
+        'K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read.',
+    }),
+    dataLossOnRemoval: z.boolean(),
+  }),
   expectedEndDate: z.string(),
   daysOverdue: z.number().int().positive(),
   /** More than seven days without being handled. Only a flag: the dashboard that shows it is another item. */

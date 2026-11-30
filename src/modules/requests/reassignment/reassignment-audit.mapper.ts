@@ -14,7 +14,7 @@ export function stepWaitingAuditEvent(input: {
   correlationId: string;
   requestState?: string;
   operator?: OperatorAuditActor;
-}): AuditEventInput {
+}): AuditEventInput<'ACCESS_REQUEST.STEP_WAITING_REASON_CHANGED' | 'ACCESS_REQUEST.STEP_WAITING'> {
   const {
     organizationId,
     action,

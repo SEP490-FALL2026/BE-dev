@@ -149,14 +149,14 @@ export class AiSummaryHarness extends GroupHarness {
     request(this.server())
       .put(`/api/v1/operating-parameters/${key}`)
       .set({ Authorization: `Bearer ${this.admin}` })
-      .send({ value });
+      .send({ value, reason: 'test change' });
 
   /** The Super Admin sets where the answers of the next calls come from. */
   setMode = (mode: 'MODEL' | 'SIMULATED') =>
     request(this.server())
       .put('/api/v1/operating-parameters/AI_PROVIDER_MODE')
       .set({ Authorization: `Bearer ${this.admin}` })
-      .send({ value: mode });
+      .send({ value: mode, reason: 'test change' });
 
   async switchAll(value: 'ON' | 'OFF'): Promise<void> {
     for (const key of AI_SWITCHES) await this.setSwitch(key, value).expect(200);

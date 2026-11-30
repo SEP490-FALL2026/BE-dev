@@ -49,7 +49,10 @@ export const ticketItemRefusalSchema = z.strictObject({
   resetsOn: z.string().optional(),
   contractEndDate: z.string().nullable().optional(),
   maxMonths: z.number().int().positive().optional(),
-  provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']).optional(),
+  provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']).optional().meta({
+    description:
+      'Plan provisioning type on a refusal; K3 only appears for existing legacy records created before it was retired.',
+  }),
 });
 
 export const ticketRefSchema = z.strictObject({

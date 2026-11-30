@@ -4,23 +4,47 @@ import { brotliDecompressSync, gunzipSync, gzipSync } from 'node:zlib';
 import { TransientDatabaseError } from '../../database/transaction-runner';
 import { ApiException } from '../errors/api.exception';
 import { RequestContextService } from '../../observability/request-context.service';
+import { createUserMessages } from '../user-messages';
 import { HttpExceptionFilter } from './http-exception.filter';
 import { MulterError } from './request-parser-errors';
 
 interface CapturedResponse {
   status: number;
+  headers: Record<string, string>;
   body: { success: false; error: { code: string; message: string; details?: unknown; requestId: string } };
 }
+
+const TEST_USER_MESSAGES = createUserMessages(
+  {
+    VALIDATION_ERROR: { vi: 'Dữ liệu đầu vào không hợp lệ.', en: 'Request validation failed.' },
+    HTTP_BAD_REQUEST: { vi: 'Không thể xử lý yêu cầu.', en: 'The request could not be processed.' },
+    HTTP_PAYLOAD_TOO_LARGE: { vi: 'Không thể xử lý yêu cầu.', en: 'The request could not be processed.' },
+    HTTP_UNSUPPORTED_MEDIA_TYPE: { vi: 'Không thể xử lý yêu cầu.', en: 'The request could not be processed.' },
+    'REQUEST_TICKET.TOO_MANY_ITEMS': {
+      vi: 'Phiếu yêu cầu chỉ được chứa tối đa {max} mục (đã nhận {count}).',
+      en: 'A request ticket may contain at most {max} items (received {count}).',
+    },
+  },
+  {},
+);
 
 function captureResponse(
   filter: HttpExceptionFilter,
   exception: unknown,
   state: Record<string, unknown> = {},
+  acceptLanguage: string | null = 'en',
 ): CapturedResponse {
-  const captured: Partial<CapturedResponse> = {};
+  const headers: Record<string, string> = {
+    ...((state.initialHeaders as Record<string, string> | undefined) ?? {}),
+  };
+  const captured: Partial<CapturedResponse> = { headers };
   const response = {
     ...state,
-    setHeader: () => response,
+    setHeader: (name: string, value: string) => {
+      headers[name] = value;
+      return response;
+    },
+    getHeader: (name: string) => headers[name],
     status: (value: number) => {
       captured.status = value;
       return response;
@@ -32,7 +56,10 @@ function captureResponse(
   };
   const host = {
     switchToHttp: () => ({
-      getRequest: () => ({ header: () => undefined }),
+      getRequest: () => ({
+        headers: acceptLanguage === null ? {} : { 'accept-language': acceptLanguage },
+        header: () => undefined,
+      }),
       getResponse: () => response,
     }),
   } as unknown as ArgumentsHost;
@@ -46,8 +73,44 @@ describe('HttpExceptionFilter', () => {
   let filter: HttpExceptionFilter;
 
   beforeEach(() => {
-    filter = new HttpExceptionFilter(new RequestContextService());
+    filter = new HttpExceptionFilter(new RequestContextService(), TEST_USER_MESSAGES);
     jest.spyOn(filter['logger'], 'error').mockImplementation(() => undefined);
+  });
+
+  it('always translates catalog codes in vi (even custom messages), translates only defaults in en, and sets Content-Language + Vary', () => {
+    const ticketError = new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, {
+      code: 'REQUEST_TICKET.TOO_MANY_ITEMS',
+      message: 'A request ticket may contain at most 6 items (received 7).',
+      details: { max: 6, count: 7 },
+    });
+    const customValidationError = new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, {
+      code: 'VALIDATION_ERROR',
+      message: 'An amount is a plain decimal string such as "1200.00".',
+    });
+    const viDefault = captureResponse(filter, ticketError, {}, null);
+    const enRequested = captureResponse(filter, ticketError, {}, 'en-US,en;q=0.9');
+    const customEn = captureResponse(filter, customValidationError, {}, 'en');
+    const customVi = captureResponse(filter, customValidationError, {}, 'vi');
+    const withExistingVary = captureResponse(filter, ticketError, { initialHeaders: { Vary: 'Origin' } }, 'en');
+    const untranslated = captureResponse(
+      filter,
+      new ApiException(HttpStatus.CONFLICT, { code: 'OUT_OF_SCOPE.CODE', message: 'Legacy message.' }),
+      {},
+      null,
+    );
+
+    expect(viDefault.headers['Content-Language']).toBe('vi');
+    expect(viDefault.headers['Vary']).toBe('Accept-Language');
+    expect(viDefault.body.error.message).toBe('Phiếu yêu cầu chỉ được chứa tối đa 6 mục (đã nhận 7).');
+    expect(enRequested.headers['Content-Language']).toBe('en');
+    expect(enRequested.headers['Vary']).toBe('Accept-Language');
+    expect(enRequested.body.error.message).toBe('A request ticket may contain at most 6 items (received 7).');
+    expect(customEn.body.error.message).toBe('An amount is a plain decimal string such as "1200.00".');
+    expect(customVi.body.error.message).toBe('Dữ liệu đầu vào không hợp lệ.');
+    expect(withExistingVary.headers['Vary']).toBe('Origin, Accept-Language');
+    expect(untranslated.headers['Content-Language']).toBe('vi');
+    expect(untranslated.headers['Vary']).toBe('Accept-Language');
+    expect(untranslated.body.error.message).toBe('Legacy message.');
   });
 
   it('uses one code for a thrown non-HttpException', () => {
@@ -477,7 +540,7 @@ describe('HttpExceptionFilter', () => {
     ])('writes nothing to a response when %s', (_name, state) => {
       const captured = captureResponse(filter, valid('request.aborted'), state);
 
-      expect(captured).toEqual({});
+      expect(captured).toEqual({ headers: {} });
     });
 
     it('still answers a response whose socket is open', () => {

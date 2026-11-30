@@ -437,7 +437,7 @@ describe('the budget cycle: draft, open, locked (integration, real PostgreSQL)',
       request(h.server())
         .put(`/api/v1/operating-parameters/${key}`)
         .set(typeof account === 'string' ? asToken(account) : h.as(account))
-        .send({ value });
+        .send({ value, reason: 'test change' });
 
     it('lets Finance set the default reserve and the Super Admin set the others, and neither the other way round', async () => {
       await set('BUDGET_RESERVE_DEFAULT_PERCENT', 12, h.finance).expect(200);

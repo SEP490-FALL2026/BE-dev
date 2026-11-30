@@ -1,5 +1,6 @@
-import { Controller, Get, HttpStatus, Param, Query } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, HttpStatus, Param, Query, Res, StreamableFile } from '@nestjs/common';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import {
   ApiErrorResponses,
   GUARDED_SERVICE_UNAVAILABLE_RESPONSE,
@@ -7,14 +8,18 @@ import {
   VALIDATION_EXAMPLE,
 } from '../../../infrastructure/http/decorators/api-error-responses.decorator';
 import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-success-response.decorator';
+import { RawResponse } from '../../../infrastructure/http/decorators/raw-response.decorator';
+import { attachmentDisposition } from '../../../infrastructure/object-storage/content-disposition';
 import { AuthenticatedOnly } from '../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { PolicyCodeParamDto } from '../library/library.dto';
 import { LIBRARY_ERROR_EXAMPLES as EXAMPLES, toLibraryApiException } from '../library/library.http-errors';
+import { renderPolicyHtml, renderPolicyMarkdown } from './policy-document.policy';
 import {
   PolicyDetailQueryDto,
   PolicyDetailResponseDto,
+  PolicyDocumentQueryDto,
   PolicyPageQueryDto,
   PolicyPageResponseDto,
   PolicyStepParamDto,
@@ -89,6 +94,55 @@ export class PolicyReadingController {
   ) {
     try {
       return await this.reading.detail(caller, params.code, query.version);
+    } catch (error) {
+      throw toLibraryApiException(error);
+    }
+  }
+
+  @Get(':code/document')
+  @AuthenticatedOnly()
+  @RawResponse()
+  @ApiOperation({
+    operationId: 'policyDocumentGet',
+    summary: 'Download a published policy as Markdown or HTML',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description:
+      'The published policy document rendered as UTF-8 Markdown or self-contained HTML (POLICY.DOCUMENT_DOWNLOADED). Draft versions are never returned.',
+    content: {
+      'text/markdown': { schema: { type: 'string' } },
+      'text/html': { schema: { type: 'string' } },
+    },
+  })
+  @ApiErrorResponses(
+    ...AUTH_ERRORS,
+    VALIDATION_422,
+    {
+      status: HttpStatus.NOT_FOUND,
+      description:
+        'No such policy (POLICY.NOT_FOUND), or it has no published version of the number asked for (POLICY.VERSION_NOT_FOUND).',
+      examples: [EXAMPLES.NOT_FOUND, EXAMPLES.VERSION_NOT_FOUND],
+    },
+    NOT_PUBLISHED,
+  )
+  async document(
+    @CurrentPrincipal() caller: AuthenticatedPrincipal,
+    @Param() params: PolicyCodeParamDto,
+    @Query() query: PolicyDocumentQueryDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    try {
+      const detail = await this.reading.detail(caller, params.code, query.version);
+      const isHtml = query.format === 'html';
+      const content = isHtml ? renderPolicyHtml(detail) : renderPolicyMarkdown(detail);
+      const extension = isHtml ? 'html' : 'md';
+      response.setHeader('Content-Type', isHtml ? 'text/html; charset=utf-8' : 'text/markdown; charset=utf-8');
+      response.setHeader(
+        'Content-Disposition',
+        attachmentDisposition(`${detail.code}-v${detail.versionNumber}.${extension}`),
+      );
+      return new StreamableFile(Buffer.from(content, 'utf8'));
     } catch (error) {
       throw toLibraryApiException(error);
     }

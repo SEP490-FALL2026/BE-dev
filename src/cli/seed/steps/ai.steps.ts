@@ -18,7 +18,10 @@ async function switches(ctx: DemoRunContext): Promise<StepOutcome> {
     return { status: 'conflict', detail: 'S19 requires SIMULATED; the provider mode is left to the operator' };
   if (ctx.mode === 'plan') return { status: 'planned' };
   for (const key of missing)
-    await ctx.api.call(ctx.superAdminEmail, 'PUT', `/operating-parameters/${key}`, { value: 'ON' });
+    await ctx.api.call(ctx.superAdminEmail, 'PUT', `/operating-parameters/${key}`, {
+      value: 'ON',
+      reason: 'Seed AI switches in simulated mode',
+    });
   return { status: 'done', detail: missing.join(', ') };
 }
 

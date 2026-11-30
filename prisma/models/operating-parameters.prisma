@@ -8,6 +8,7 @@ model ParameterValue {
   validFrom      DateTime  @default(now()) @map("valid_from") @db.Timestamptz(3)
   validTo        DateTime? @map("valid_to") @db.Timestamptz(3)
   changedBy      String?   @map("changed_by") @db.Uuid
+  reason         String?
 
   @@index([organizationId, key])
   @@map("parameter_values")

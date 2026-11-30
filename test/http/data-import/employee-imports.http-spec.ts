@@ -129,6 +129,7 @@ describe('people import routes (e2e, no database)', () => {
       const response = await request(app.getHttpServer())
         .post('/api/v1/employee-imports')
         .set(asIt())
+        .set('Accept-Language', 'en')
         .attach('document', Buffer.from('a,b\n1,2'), 'people-secret.csv');
 
       expect(response.status).toBe(400);
