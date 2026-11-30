@@ -65,3 +65,7 @@ Chỉ đọc kết quả COMPLETED theo vị trí tệp thấp nhất khi cả h
 Trang theo bước và vị trí người ở repository đọc của Requests để phân trang và đếm tập dòng trước khi dựng thẻ. B2 nhận lineEmployeeId nên giữ đối chiếu trong một lô. Dùng chung query employeeId cho feedback #4 vì quyền và lỗi của route theo #1. Không thêm route, OpenAPI vẫn 486 operation.
 
 T6 chờ CI lần 2 theo PLAN §5 và SPEC §6.11. Backend CI có workflow_dispatch; nhánh tính năng không tự chạy khi push.
+
+## D-11 — Kiểm bổ sung B9 trong lúc chờ CI lần 2
+
+Giả lập 20 việc với lần gọi lạnh timeout ở giây 105, cập nhật mốc hoạt động khi lời gọi kết thúc để việc đang chạy lâu không được tính là thời gian rảnh. Unit N3 lấy mức tối thiểu từ các phát hiện luật để phép đột biến levelOf không thể làm đổi cả hai vế. Các phép đột biến H2 và N3 cho một test đỏ đúng ca, sau khi phục hồi 17 unit qua. Ca PostgreSQL 20 việc và đột biến DB chưa chạy cục bộ theo PLAN.

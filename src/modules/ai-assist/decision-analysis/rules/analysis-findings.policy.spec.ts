@@ -99,7 +99,7 @@ describe('decision-analysis rules', () => {
     );
     for (const selected of subsets) {
       const source = { ...request, facts: selected.map((code) => fact(code)) };
-      const minimum = levels.indexOf(levelOf(findingsOf(source, null)));
+      const minimum = Math.max(0, ...findingsOf(source, null).map(({ level }) => levels.indexOf(level)));
       for (const relation of ['SILENT', 'CONTRADICTS', 'CONSISTENT'] as const) {
         for (const reason of ['STATES_TASK', 'NO_TASK'] as const) {
           const facts = selected.map((factCode) => ({ factCode, relation }));

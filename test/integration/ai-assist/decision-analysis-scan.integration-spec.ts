@@ -1,3 +1,6 @@
+import request from 'supertest';
+import { AiServiceTimeoutError } from '../../../src/modules/ai-assist/ai-service/ai-service.errors';
+import { SimulatedAiServiceClient } from '../../../src/modules/ai-assist/ai-service/ai-service-simulated-client.service';
 import { ConfigService } from '@nestjs/config';
 import { AiServiceClients } from '../../../src/modules/ai-assist/ai-service/ai-service-clients.service';
 import { AnalysisInvocationService } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-invocation.service';
@@ -75,4 +78,78 @@ describe('durable decision-analysis scan', () => {
       await Promise.all([one.onModuleDestroy(), two.onModuleDestroy()]);
     }
   });
+
+  it('cold-queue-20: retries a cold timeout without aging out the other waiting rows', async () => {
+    const unit = await h.departmentWithHead('W5A-B9-Cold');
+    const plan = await h.plan('K5');
+    const people = await h.colleagues(unit, 20);
+    const ids: string[] = [];
+    const app = h.ctx.app;
+    const now = jest.spyOn(app.get(AnalysisClock), 'now');
+    let time = Date.now();
+    now.mockImplementation(() => new Date(time));
+    const simulated = new SimulatedAiServiceClient({ sleep: () => Promise.resolve() });
+    const reply = simulated.analyzeAccessRequest.bind(simulated);
+    const calls = jest.spyOn(simulated, 'analyzeAccessRequest').mockImplementation(async (body, signal) => {
+      if (calls.mock.calls.length === 1) {
+        time += 105_000;
+        throw new AiServiceTimeoutError();
+      }
+      time += 10_000;
+      return reply(body, signal);
+    });
+    const warmup = jest.spyOn(simulated, 'warmup');
+    const client = jest.spyOn(app.get(AiServiceClients), 'forMode').mockReturnValue(simulated);
+    const setMode = (value: string) =>
+      request(h.server())
+        .put('/api/v1/operating-parameters/AI_PROVIDER_MODE')
+        .set('Authorization', 'Bearer ' + h.admin)
+        .send({ value });
+
+    try {
+      await setMode('MODEL').expect(200);
+      for (const person of people) {
+        const { id } = await h.sent(person, plan, { businessReason: 'Gather input for the quarterly report' });
+        ids.push(id);
+        await h.analysis(id, unit.head.account).expect(200);
+      }
+      await h.ctx.sql.query(
+        "UPDATE access_request_steps SET assigned_at=now()-interval '17 minutes' WHERE request_id=ANY($1::uuid[])",
+        [ids],
+      );
+      await h.ctx.sql.query(
+        "UPDATE request_analyses SET created_at=now()-interval '16 minutes' WHERE subject_id=ANY($1::uuid[])",
+        [ids],
+      );
+      const run = app.get(AnalysisRunService);
+      const rowWork = app.get(AnalysisInvocationService);
+      await expect(run.runOnce()).resolves.toBe(true);
+      await rowWork.expire(new Date(time));
+      for (let count = 0; count < 19; count += 1) await expect(run.runOnce()).resolves.toBe(true);
+      const retry = await h.ctx.sql.query<{ id: string; delayed: boolean }>(
+        'SELECT id, not_before > created_at AS delayed FROM request_analyses WHERE subject_id=ANY($1::uuid[]) AND attempt=2',
+        [ids],
+      );
+      expect(retry.rows).toHaveLength(1);
+      expect(retry.rows[0].delayed).toBe(true);
+      await h.ctx.sql.query('UPDATE request_analyses SET not_before=now() WHERE id=$1::uuid', [retry.rows[0].id]);
+      await expect(run.runOnce()).resolves.toBe(true);
+      const result = await h.ctx.sql.query<{ status: string; count: number }>(
+        'SELECT status, count(*)::int AS count FROM request_analyses WHERE subject_id=ANY($1::uuid[]) GROUP BY status ORDER BY status',
+        [ids],
+      );
+      expect(result.rows).toEqual([
+        { status: 'DONE', count: 20 },
+        { status: 'FAILED', count: 1 },
+      ]);
+      expect(calls).toHaveBeenCalledTimes(21);
+      expect(warmup).toHaveBeenCalledTimes(1);
+    } finally {
+      await setMode('SIMULATED').expect(200);
+      client.mockRestore();
+      warmup.mockRestore();
+      calls.mockRestore();
+      now.mockRestore();
+    }
+  }, 90_000);
 });

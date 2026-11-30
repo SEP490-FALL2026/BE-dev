@@ -144,6 +144,7 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
     const client = this.clients.forMode(row.providerMode);
     this.warmup(client, row.providerMode);
     const result = await this.call(client, id, source);
+    this.lastCallAt = this.clock.now().getTime();
     const stopped = this.stop.signal.aborted;
     const outcome = stopped ? failure('AI.PROVIDER_UNAVAILABLE') : result.outcome;
     await this.invocation.finish({
