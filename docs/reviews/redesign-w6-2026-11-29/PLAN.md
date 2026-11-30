@@ -25,7 +25,7 @@
   `subscriptionRenewalPropose`; không bỏ `licenseKeyImport`, `planWorkspaceProfileSet`.
 - Mã lỗi mới: **không có**. Message thành công mới: `AUDIT.ACTIONS_LISTED`, `ACCESS_REQUEST.TIMING_SUMMARY_FETCHED`; `POLICY.DOCUMENT_DOWNLOADED` chỉ trong mô tả (raw, không envelope). `POLICY.NOT_PUBLISHED` là **409**.
 - `K3` bỏ **chỉ ở enum đầu vào** (`plan.dto.ts` tách const, `assessment.dto.ts:105`); response giữ `K3` kèm mô tả; giữ enum DB và nhánh code đọc `K3`; không migration (W6A-18, W6A-20).
-- Migration duy nhất `20261213000000_w6_parameter_change_reason` (gói C-PAR): `parameter_values.reason text NULL` + CHECK `btrim` 1…500. Đợt 5 dùng `20261215…`; cả hai sau migration cuối hiện có `20261211000100`.
+- Migration duy nhất `20261213000000_w6_parameter_change_reason` (gói C-PAR): `parameter_values.reason text NULL` + CHECK `regexp_replace` 1…500. Đợt 5 dùng `20261215…`; cả hai sau migration cuối hiện có `20261211000100`.
 - Registry: C-PAR được **đúng một sửa** `itemProperties` ở `test/support/api-collection-registry-exceptions.ts:54` thành `['changedByAppUserId','from','reason','until','value']` (**sắp xếp** — gate `api-collection-contract.gate-spec.ts:504-505`); không thêm mục nào khác. C-K3 được xóa đúng hai dòng
   `'PLAN.PROVISIONING_TYPE_NOT_SUPPORTED'` ở `test/support/openapi-example-route-codes-catalog.ts:25` (`applicationCreate`) và `:140` (`planCreate`); **không** xóa `:182` (`planUpdate`).
 - Thông điệp vi/en (M-MSG): `code` lỗi **không đổi**; lỗi `error.message` theo `Accept-Language` (`vi` mặc định — `request-locale.decorator.ts:6`); thành công `message` vẫn là khóa, **thêm** `messageText`; header `Content-Language`; mã chung có bản dịch ra tiếng Việt trên **mọi** route; mã riêng ngoài phạm vi giữ câu cũ.

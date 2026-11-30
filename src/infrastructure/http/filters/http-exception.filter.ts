@@ -85,11 +85,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     const controlled = this.extractControlledError(exception, status);
-    const useLocalized = this.userMessages.isDefaultErrorMessage(
-      controlled.code,
-      controlled.message,
-      controlled.details,
-    );
+    const useLocalized =
+      locale === 'vi' ||
+      this.userMessages.isDefaultErrorMessage(controlled.code, controlled.message, controlled.details);
     const localized = useLocalized ? this.userMessages.error(controlled.code, locale, controlled.details) : null;
 
     return {

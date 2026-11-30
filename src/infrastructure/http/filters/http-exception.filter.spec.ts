@@ -77,7 +77,7 @@ describe('HttpExceptionFilter', () => {
     jest.spyOn(filter['logger'], 'error').mockImplementation(() => undefined);
   });
 
-  it('localizes default error.message by Accept-Language, keeps custom messages intact (vi/en), and sets Content-Language + Vary', () => {
+  it('always translates catalog codes in vi (even custom messages), translates only defaults in en, and sets Content-Language + Vary', () => {
     const ticketError = new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, {
       code: 'REQUEST_TICKET.TOO_MANY_ITEMS',
       message: 'A request ticket may contain at most 6 items (received 7).',
@@ -106,7 +106,7 @@ describe('HttpExceptionFilter', () => {
     expect(enRequested.headers['Vary']).toBe('Accept-Language');
     expect(enRequested.body.error.message).toBe('A request ticket may contain at most 6 items (received 7).');
     expect(customEn.body.error.message).toBe('An amount is a plain decimal string such as "1200.00".');
-    expect(customVi.body.error.message).toBe('An amount is a plain decimal string such as "1200.00".');
+    expect(customVi.body.error.message).toBe('Dữ liệu đầu vào không hợp lệ.');
     expect(withExistingVary.headers['Vary']).toBe('Origin, Accept-Language');
     expect(untranslated.headers['Content-Language']).toBe('vi');
     expect(untranslated.headers['Vary']).toBe('Accept-Language');

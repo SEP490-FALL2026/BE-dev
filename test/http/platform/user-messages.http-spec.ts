@@ -5,6 +5,8 @@ import { createOpenApiDocument } from '../../../src/app/configure-application';
 import { APP_ERROR_MESSAGES, APP_SUCCESS_MESSAGES } from '../../../src/app/messages/app-user-messages';
 import { MoneyMalformedError } from '../../../src/core/money/money.errors';
 import { TransientDatabaseError } from '../../../src/infrastructure/database/transaction-runner';
+import { BudgetNotAReaderError } from '../../../src/modules/budgets/budget/budget.errors';
+import { VersionViewService } from '../../../src/modules/budgets/budget/version-view.service';
 import { PlanNameTakenError } from '../../../src/modules/catalog/plan/plan.errors';
 import { PlanService } from '../../../src/modules/catalog/plan/plan.service';
 import { ParameterValueInvalidError } from '../../../src/modules/operating-parameters/operating-parameters.errors';
@@ -32,6 +34,9 @@ const policyQueryService = {
 const spendBatchService = {
   submit: jest.fn(),
 };
+const versionViewService = {
+  list: jest.fn(),
+};
 
 describe('API localized messages by Accept-Language (W6-16)', () => {
   let app: INestApplication<App>;
@@ -43,6 +48,7 @@ describe('API localized messages by Accept-Language (W6-16)', () => {
         { token: PlanService, useValue: planService },
         { token: PolicyReadingQueryService, useValue: policyQueryService },
         { token: SpendBatchService, useValue: spendBatchService },
+        { token: VersionViewService, useValue: versionViewService },
       ],
     });
   }, OPENAPI_DOCUMENT_BUDGET_MS);
@@ -136,9 +142,8 @@ describe('API localized messages by Accept-Language (W6-16)', () => {
 
     expect(interpolated.headers['content-language']).toBe('vi');
     expect(interpolated.headers['vary']).toContain('Accept-Language');
-    expect(bodyOf(interpolated).error.message).toBe(
-      'Giá trị không hợp lệ cho tham số APPROVAL_SLA_WORKING_DAYS: ngoài phạm vi cho phép.',
-    );
+    expect(bodyOf(interpolated).error.message).toBe('Giá trị tham số không hợp lệ: ngoài phạm vi cho phép.');
+    expect(bodyOf(interpolated).error.message).not.toContain('APPROVAL_SLA_WORKING_DAYS');
 
     planService.declare.mockRejectedValueOnce(new PlanNameTakenError());
     const outOfScopeErr = await request(app.getHttpServer())
@@ -272,6 +277,33 @@ describe('API localized messages by Accept-Language (W6-16)', () => {
     expect(spendEn.headers['vary']).toContain('Accept-Language');
     expect(bodyOf(spendEn).error.code).toBe('SPEND.NOT_IN_QUEUE');
     expect(bodyOf(spendEn).error.message).toBe(`The request ${UUID_1} is not waiting to be sent on.`);
+  });
+
+  it('Ca I: translates catalog codes with custom messages (AUTHORIZATION.FORBIDDEN on budget versions) in vi/default while keeping custom wording in en', async () => {
+    versionViewService.list.mockRejectedValueOnce(new BudgetNotAReaderError());
+    const viForbidden = await request(app.getHttpServer())
+      .get('/api/v1/budget-versions')
+      .set('Authorization', bearer(principal(['EMPLOYEE'])))
+      .expect(403);
+
+    expect(viForbidden.headers['content-language']).toBe('vi');
+    expect(viForbidden.headers['vary']).toContain('Accept-Language');
+    expect(bodyOf(viForbidden).error.code).toBe('AUTHORIZATION.FORBIDDEN');
+    expect(bodyOf(viForbidden).error.message).toBe(APP_ERROR_MESSAGES['AUTHORIZATION.FORBIDDEN'].vi);
+
+    versionViewService.list.mockRejectedValueOnce(new BudgetNotAReaderError());
+    const enForbidden = await request(app.getHttpServer())
+      .get('/api/v1/budget-versions')
+      .set('Authorization', bearer(principal(['EMPLOYEE'])))
+      .set('Accept-Language', 'en')
+      .expect(403);
+
+    expect(enForbidden.headers['content-language']).toBe('en');
+    expect(enForbidden.headers['vary']).toContain('Accept-Language');
+    expect(bodyOf(enForbidden).error.code).toBe('AUTHORIZATION.FORBIDDEN');
+    expect(bodyOf(enForbidden).error.message).toBe(
+      'Only Finance and the spending approver read the versions of a budget.',
+    );
   });
 
   it('Ca G: OpenAPI info.description documents Accept-Language, Content-Language, and messageText while OpenAPI examples stay English', () => {

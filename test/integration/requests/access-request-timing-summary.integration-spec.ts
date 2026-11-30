@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { assignmentIdOf, importSeats } from '../../support/builders/seat.builder';
 import { GroupHarness } from '../../support/group-harness';
@@ -71,6 +70,14 @@ describe('KPI-2 GET /api/v1/access-request-timing-summary (integration, real Pos
     return id;
   };
 
+  const completeFromNeedHead = async (requestId: string, headAccount: Person['account']): Promise<void> => {
+    await h.decide(requestId, { decision: 'APPROVE' }, headAccount).expect(200);
+    await h.setPayments(requestId, { amount: 5 * M });
+    await h.sendOn([requestId], headAccount).expect(201);
+    await h.decideSpend(requestId, { decision: 'APPROVE' }, h.boss.account).expect(200);
+    await completeGrantFromApproved(requestId);
+  };
+
   const getSummary = async (query: string, bearerToken = h.admin): Promise<SummaryData> =>
     h.dataOf<SummaryData>(
       await request(h.server())
@@ -104,18 +111,12 @@ describe('KPI-2 GET /api/v1/access-request-timing-summary (integration, real Pos
     );
   };
 
-  const writeStepAuditAt = async (
-    action: string,
-    stepId: string,
-    occurredAt: Date,
-    after: Record<string, unknown>,
-  ): Promise<void> => {
-    const id = randomUUID();
-    await h.ctx.sql.query(
-      `INSERT INTO audit_events (id, organization_id, occurred_at, actor_kind, actor_roles, action, resource_type, resource_id, after, correlation_id)
-       VALUES ($1, $2, $3, 'SYSTEM'::"AuditActorKind", '{}', $4, 'ACCESS_REQUEST_STEP', $5, $6::jsonb, $7)`,
-      [id, h.seed.organizationId, occurredAt, action, stepId, JSON.stringify(after), id],
+  const setAuditOccurredAt = async (action: string, stepId: string, occurredAt: Date): Promise<void> => {
+    const { rowCount } = await h.ctx.sql.query(
+      `UPDATE audit_events SET occurred_at = $3 WHERE resource_id = $1 AND action = $2`,
+      [stepId, action, occurredAt],
     );
+    expect(rowCount).toBe(1);
   };
 
   const setExactGrantTimings = async (
@@ -242,16 +243,17 @@ describe('KPI-2 GET /api/v1/access-request-timing-summary (integration, real Pos
   it('excludes born-waiting NO_DEPARTMENT_HEAD wait (C) and mid-step head loss wait (C2) for exact 3600s', async () => {
     const today = h.today();
 
-    // C: deterministic SQL born-waiting event (occurred_at = step.created_at + 3600s)
+    // C: real born-waiting flow (vacateHead -> sent -> makeHead writes STEP_ASSIGNED_FROM_WAIT), then deterministic timestamps
     const uC = await makeUnit();
-    const bornId = await completePaidRequest(uC);
-    const { t0: t0C, needStepId: needC } = await setExactGrantTimings(bornId);
-    await writeStepAuditAt('ACCESS_REQUEST.STEP_ASSIGNED_FROM_WAIT', needC, plusSeconds(t0C, 3600), {
-      requestId: bornId,
-      stepKind: 'NEED',
-    });
+    const nextHeadC = await h.staff(uC.department, `K2-C-H-${counter}`);
+    await h.vacateHead(uC.department.id).expect(200);
+    const reqC = await h.sent(uC.member, plan, { termMonths: 1 });
+    await h.makeHead(uC.department, nextHeadC);
+    await completeFromNeedHead(reqC.id, nextHeadC.account);
+    const { t0: t0C, needStepId: needC } = await setExactGrantTimings(reqC.id);
+    await setAuditOccurredAt('ACCESS_REQUEST.STEP_ASSIGNED_FROM_WAIT', needC, plusSeconds(t0C, 3600));
 
-    const rawC = await timingsOf(bornId);
+    const rawC = await timingsOf(reqC.id);
     expect(rawC.approvalSeconds).toBe(7200);
     expect(rawC.totalSeconds).toBe(10_800);
     const sumC = await getSummary(`from=${today}&to=${today}&departmentId=${uC.department.id}`);
@@ -261,19 +263,16 @@ describe('KPI-2 GET /api/v1/access-request-timing-summary (integration, real Pos
     expect(sumC.medianTotalSeconds).toBe(7200);
     expect(sumC.unclosedWaits).toBe(0);
 
-    // C2: deterministic SQL STEP_WAITING(NO_DEPARTMENT_HEAD) -> STEP_ASSIGNED_FROM_WAIT = exact 3600s
+    // C2: real mid-step head loss (sent -> vacateHead writes STEP_WAITING -> makeHead writes STEP_ASSIGNED_FROM_WAIT)
     const uC2 = await makeUnit();
-    const midId = await completePaidRequest(uC2);
-    const { t0: t0C2, needStepId: needC2 } = await setExactGrantTimings(midId);
-    await writeStepAuditAt('ACCESS_REQUEST.STEP_WAITING', needC2, plusSeconds(t0C2, 600), {
-      requestId: midId,
-      waitingReason: 'NO_DEPARTMENT_HEAD',
-      stepKind: 'NEED',
-    });
-    await writeStepAuditAt('ACCESS_REQUEST.STEP_ASSIGNED_FROM_WAIT', needC2, plusSeconds(t0C2, 4200), {
-      requestId: midId,
-      stepKind: 'NEED',
-    });
+    const nextHeadC2 = await h.staff(uC2.department, `K2-C2-H-${counter}`);
+    const reqC2 = await h.sent(uC2.member, plan, { termMonths: 1 });
+    await h.vacateHead(uC2.department.id).expect(200);
+    await h.makeHead(uC2.department, nextHeadC2);
+    await completeFromNeedHead(reqC2.id, nextHeadC2.account);
+    const { t0: t0C2, needStepId: needC2 } = await setExactGrantTimings(reqC2.id);
+    await setAuditOccurredAt('ACCESS_REQUEST.STEP_WAITING', needC2, plusSeconds(t0C2, 600));
+    await setAuditOccurredAt('ACCESS_REQUEST.STEP_ASSIGNED_FROM_WAIT', needC2, plusSeconds(t0C2, 4200));
 
     const sumC2 = await getSummary(`from=${today}&to=${today}&departmentId=${uC2.department.id}`);
     expect(sumC2.counted).toBe(1);
@@ -324,8 +323,54 @@ describe('KPI-2 GET /api/v1/access-request-timing-summary (integration, real Pos
     await h.roomFor(uG);
     const today = h.today();
     const [col1, col2, mSvc] = await h.colleagues(uG, 3);
+    const headG2 = await h.staff(uG.department, `K2-G-H2-${counter}`);
+    const headG3 = await h.staff(uG.department, `K2-G-H3-${counter}`);
 
-    const groupId = await h.groupApproved(uG, plan, [col1, col2]);
+    // Step 1 (NEED): real head loss wait -> reassigned -> RETURN to requester
+    const groupId = h.dataOf<{ request: { id: string } }>(
+      await h.submitGroup(h.groupBody(plan, [col1, col2]), col1.account).expect(201),
+    ).request.id;
+    await h.vacateHead(uG.department.id).expect(200);
+    await h.makeHead(uG.department, headG2);
+    const no = h.checklists.questionsOf('1.2')[0];
+    await h
+      .decideLines(
+        groupId,
+        {
+          lines: [col1, col2].map((person) => ({
+            employeeId: person.employeeId,
+            decision: 'RETURN',
+            reason: 'Clarify group scope',
+          })),
+          checklist: h.checklists.answer('1.2', [no]),
+        },
+        headG2.account,
+      )
+      .expect(200);
+
+    // Step 2 (NEED): resubmit -> real head loss wait -> reassigned -> APPROVE -> spend -> grant
+    await request(h.server())
+      .post(`/api/v1/access-requests/${groupId}/resubmission`)
+      .set(h.as(col1.account))
+      .send({ replyNote: 'Both lines confirmed' })
+      .expect(200);
+    await h.vacateHead(uG.department.id).expect(200);
+    await h.makeHead(uG.department, headG3);
+    await h
+      .decideLines(
+        groupId,
+        { lines: [col1, col2].map((person) => ({ employeeId: person.employeeId, decision: 'APPROVE' })) },
+        headG3.account,
+      )
+      .expect(200);
+    await h.sendOn([groupId], headG3.account).expect(201);
+    await h
+      .decideSpendLines(
+        groupId,
+        { lines: [col1, col2].map((person) => ({ employeeId: person.employeeId, decision: 'APPROVE' })) },
+        h.boss.account,
+      )
+      .expect(200);
     for (const person of [col1, col2]) {
       const taskId = h.dataOf<{ task: { id: string } }>(
         await h
@@ -336,27 +381,23 @@ describe('KPI-2 GET /api/v1/access-request-timing-summary (integration, real Pos
       await h.complete(taskId, { evidence: 'Granted line for KPI-2 union check' }).expect(200);
     }
 
-    const { t0, needStepId: step1Id } = await setExactGrantTimings(groupId);
-    const step2Id = randomUUID();
-    await h.ctx.sql.query(
-      `INSERT INTO access_request_steps
-         (id, request_id, kind, sequence, state, assignee_employee_id, routing_row, sla_working_days, created_at, assigned_at, decided_at)
-       VALUES ($1, $2, 'NEED'::"AccessRequestStepKind", 99, 'APPROVED'::"AccessRequestStepState", $3, 5, 1, $4, $4, $5)`,
-      [step2Id, groupId, uG.head.employeeId, t0, plusSeconds(t0, 5400)],
-    );
+    const needStepIds = (
+      await h.ctx.sql.query<{ id: string }>(
+        `SELECT id FROM access_request_steps WHERE request_id = $1 AND kind = 'NEED' ORDER BY sequence`,
+        [groupId],
+      )
+    ).rows.map((row) => row.id);
+    expect(needStepIds).toHaveLength(2);
+    const [step1Id, step2Id] = needStepIds;
 
-    const waitedUntil = plusSeconds(t0, 3600);
-    await writeStepAuditAt('ACCESS_REQUEST.STEP_ASSIGNED_FROM_WAIT', step1Id, waitedUntil, {
-      requestId: groupId,
-      stepKind: 'NEED',
-    });
-    await writeStepAuditAt('ACCESS_REQUEST.STEP_ASSIGNED_FROM_WAIT', step2Id, waitedUntil, {
-      requestId: groupId,
-      stepKind: 'NEED',
-    });
+    const { t0 } = await setExactGrantTimings(groupId);
+    await setAuditOccurredAt('ACCESS_REQUEST.STEP_WAITING', step1Id, plusSeconds(t0, 600));
+    await setAuditOccurredAt('ACCESS_REQUEST.STEP_ASSIGNED_FROM_WAIT', step1Id, plusSeconds(t0, 4200));
+    await setAuditOccurredAt('ACCESS_REQUEST.STEP_WAITING', step2Id, plusSeconds(t0, 600));
+    await setAuditOccurredAt('ACCESS_REQUEST.STEP_ASSIGNED_FROM_WAIT', step2Id, plusSeconds(t0, 4200));
 
     // Completed SERVICE_ACCOUNT request in the same department/window must be excluded
-    const svcId = await completePaidRequest({ ...uG, member: mSvc });
+    const svcId = await completePaidRequest({ ...uG, head: headG3, member: mSvc });
     await asServiceAccount(svcId, mSvc.employeeId);
 
     const summary = await getSummary(`from=${today}&to=${today}&departmentId=${uG.department.id}`);

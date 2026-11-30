@@ -173,5 +173,44 @@ describe('user message catalog completeness gate (W6-16)', () => {
     );
     expect(APP_USER_MESSAGES.error('ACCESS_REQUEST.K1_ANNUAL_TERM_FIXED', 'vi')).toMatch(/gói cam kết năm/i);
     expect(APP_USER_MESSAGES.error('ACCESS_REQUEST.K1_ANNUAL_CONTRACT_TOO_SHORT', 'vi')).toMatch(/gói cam kết năm/i);
+    expect(
+      APP_USER_MESSAGES.error('PARAMETER.VALUE_INVALID', 'vi', {
+        key: 'APPROVAL_SLA_WORKING_DAYS',
+        problem: 'OUT_OF_RANGE',
+      }),
+    ).toBe('Giá trị tham số không hợp lệ: ngoài phạm vi cho phép.');
+    expect(
+      APP_USER_MESSAGES.isDefaultErrorMessage(
+        'PARAMETER.VALUE_INVALID',
+        'The value is not allowed for APPROVAL_SLA_WORKING_DAYS: OUT_OF_RANGE.',
+        { key: 'APPROVAL_SLA_WORKING_DAYS', problem: 'OUT_OF_RANGE' },
+      ),
+    ).toBe(true);
+    expect(APP_USER_MESSAGES.error('ACCESS_REQUEST.BENEFICIARY_NOT_LEFT', 'en')).toBe(
+      'The request cannot be closed because its beneficiary has not left.',
+    );
+    expect(
+      APP_USER_MESSAGES.isDefaultErrorMessage(
+        'ACCESS_REQUEST.BENEFICIARY_NOT_LEFT',
+        'The request cannot be closed because its beneficiary left: BENEFICIARY_NOT_LEFT.',
+      ),
+    ).toBe(true);
+    expect(APP_USER_MESSAGES.error('PURCHASE_INVOICE.NOT_FOUND', 'en')).toBe('The purchase invoice was not found.');
+    expect(
+      APP_USER_MESSAGES.isDefaultErrorMessage(
+        'PURCHASE_INVOICE.NOT_FOUND',
+        'The purchase invoice was refused: NOT_FOUND.',
+      ),
+    ).toBe(true);
+    expect(APP_USER_MESSAGES.error('SPEND.STEP_NOT_PENDING', 'en')).toBe('The spend step is not pending decision.');
+    expect(
+      APP_USER_MESSAGES.isDefaultErrorMessage(
+        'SPEND.STEP_NOT_PENDING',
+        'The spend step cannot be decided: STEP_NOT_PENDING.',
+      ),
+    ).toBe(true);
+    for (const [code, entry] of Object.entries(APP_ERROR_MESSAGES)) {
+      expect({ code, hasRawEnumInEn: INTERNAL_OR_RAW_VI.test(entry.en) }).toEqual({ code, hasRawEnumInEn: false });
+    }
   });
 });

@@ -6,8 +6,8 @@ import { routeNeedStep, type RoutingFacts } from '../access-request/routing.poli
 /**
  * The need step the people of a request for a group go to (`US-05-03` AC-8, AC-14, `US-05-17` AC-3, AC-11, AC-16), as a pure
  * decision. Under the current routing policy, a head is never a beneficiary of a group request, so planning always produces
- * a single `NEED` step with one holder (either sent by the department head and confirmed on submission, or sent by an employee
- * for the department head to decide).
+ * a single `NEED` step: held by one assignee (`PENDING`, sent by the head and confirmed on submission, or sent by an employee
+ * for the head to decide) or unheld (`assigneeEmployeeId: null`) when the outcome is `WAITING` or `NOT_REQUIRED`.
  */
 
 /** The row of the routing table for a head who sends for others: the same as for a request sent for the people of a department. */

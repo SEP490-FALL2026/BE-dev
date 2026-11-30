@@ -8,8 +8,9 @@ export const W6_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
     rawEnDefaults: [/^There is no operating parameter [A-Za-z0-9_]+\.$/],
   },
   'PARAMETER.VALUE_INVALID': {
-    vi: 'Giá trị không hợp lệ cho tham số {key}: {problem}.',
+    vi: 'Giá trị tham số không hợp lệ: {problem}.',
     en: 'The value is not allowed for {key}: {problem}.',
+    rawEnDefaults: ['The value is not allowed for {key}: {problem}.'],
     detailTranslations: {
       problem: {
         WRONG_TYPE: { vi: 'sai kiểu dữ liệu', en: 'wrong type' },
