@@ -41,3 +41,23 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
 - Nguồn: `ERRATA-2026-12-01.md:36` (mục TEST, helper SQL); `PLAN.md:148` (T0);
   `src/modules/organization/department/department.policy.ts:20`.
 - Hoàn tác: revert thay đổi T0 riêng; không có migration/dữ liệu dùng chung.
+
+## D-5 — CHỜ OWNER DUYỆT — đo T0 trên nền nhánh đã giao
+
+- Câu hỏi: PLAN muốn A0 vào int trước T0; nhánh đã giao chưa có A0 và Owner cấm merge/rebase.
+- Phương án: chờ vô hạn; nhập code làn AI trái lệnh; sửa fixture và đo trên nền đã pin.
+- Chọn sửa fixture/CI trên nền đã pin: `analysis-run.service.ts:58–61` đang tắt loop mặc định
+  khi NODE_ENV=test, nên chưa có nhiễu do A0 bật mặc định. Không sửa env và không nhập nhánh khác.
+  CI là bằng chứng riêng của nhánh TEST; CI nhánh gộp sau A0 vẫn thuộc Owner.
+- Nguồn: ERRATA mục chung, prompt chuẩn bị từ origin/int/redesign-w8; PLAN §5.1.3;
+  `src/modules/ai-assist/decision-analysis-model/analysis-run.service.ts:58`.
+- Hoàn tác: khi Owner gộp A0 và TEST, đo lại CI nhánh gộp; không cần hạ gate/đổi logic fixture.
+
+## D-6 — CHỜ OWNER DUYỆT — TX ghi riêng, không sửa bảng quyết định dùng chung
+
+- Câu hỏi: PLAN TX gợi ý điền QUESTIONS trong khi làn TEST được giao pkg/tx.md và tracker riêng.
+- Phương án: sửa QUESTIONS chung; ghi đề nghị đã xác minh trong pkg/tx.md kèm nguyên trạng duyệt.
+- Chọn file riêng để tránh ghi đè tài liệu điều phối/Đã quyết. 16 ca chỉ là đề nghị xem,
+  không ca nào được tự xác nhận Owner duyệt và không xóa test.
+- Nguồn: ERRATA mục 9; `QUESTIONS.md:54–69`; `pkg/tx.md`.
+- Hoàn tác: Owner sao ma trận xác minh vào bảng điều phối nếu muốn; không ảnh hưởng code.

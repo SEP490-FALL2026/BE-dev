@@ -114,6 +114,10 @@ export class SeatHarness {
       email: 'it1@acme.vn',
       role: 'IT_ADMIN',
     });
+    await this.ctx.sql.query(`UPDATE departments SET it_admin_employee_id = $2 WHERE id = $1`, [
+      this.seed.departmentId,
+      this.it1.employeeId,
+    ]);
     this.finance = await buildActivatedAccount(this.ctx, this.seed, {
       code: 'E-FIN',
       email: 'fin@acme.vn',
