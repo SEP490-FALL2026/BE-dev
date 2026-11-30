@@ -18,7 +18,18 @@
 - `http-contract` (`131/131` suites), `quality`, `integration-inband`, `e2e-smoke`, `integration (1)` (`36` file nền), `integration (3)` (`41` file nền): **PASS / 0 đỏ mới** (các mục #1, #2, #3, #8 và 3/4 test #4–7 của `access-request-timing-summary.integration-spec.ts` đều xanh).
 - Còn đúng **1** ca đỏ mới tại `access-request-timing-summary.integration-spec.ts` (`computes A median...`): test dùng cùng 1 nhân viên (`u.member`) xin cùng `plan` 4 lần sau khi đã được cấp seat → lần 2 gặp `409 ACCESS_REQUEST.ALREADY_HOLDS_ACCESS`. Đã sửa fixture tạo 3 nhân viên khác trong cùng phòng ban (`m2`, `m3`, `m4`), kiểm chứng cùng CI #2 sau M-MSG.
 
-## 3. Spec mới / sửa của đợt đã XANH trên lượt 1 (`46315045462`) & lượt 1b (`46317867374`)
+## 2b. Kết quả CI #2 (`46321838578` — M-MSG `21786943` + fix C-KPI2 `cbf7fd4e`)
+
+- `select`, `quality`, `integration-inband`, `e2e-smoke`: **PASS**; `integration (2)`: **180/180 trùng nền** (**0** đỏ mới — xác nhận `access-request-timing-summary.integration-spec.ts` trọn bộ **XANH**).
+- Các file sửa cho M-MSG (`employee-imports.http-spec.ts`, `seat-baseline.http-spec.ts`, `employee-import-wire-http.integration-spec.ts`, `account-roles-http.integration-spec.ts`, `password-*.integration-spec.ts`, `super-admin-recovery-*.integration-spec.ts`, `invocation-content-http.integration-spec.ts`, ...): **XANH**.
+- **10 mục đỏ mới trên summary CI #2** (so với nền `46116992628`, phân loại xong toàn bộ):
+  1–6. `(b)` `test/http/platform/security-upgrade-regression.http-spec.ts:427` (6 ca `expectRefusedEncoding`): helper `send()` trong khối `body-parser 2.4.0` chưa gửi `'accept-language': 'en'` nên `HTTP_UNSUPPORTED_MEDIA_TYPE` trả tiếng Việt `'Định dạng nội dung không được hỗ trợ.'` → đã thêm `'accept-language': 'en'` trong `send()`.
+  7. `(b)` `test/http/platform/app.http-spec.ts:622`: `schemas.HealthResponseDto` kiểm `required: ['success', 'message', 'data']`, thiếu `'messageText'` vừa thêm ở `SuccessEnvelopeDto` → đã cập nhật `required` + `properties.messageText`.
+  8. `(a)` `test/http/platform/user-messages.http-spec.ts:193`: Ca E gọi `/api/v1/contract-probe/raw` (controller cục bộ của `app.http-spec.ts`, không có trong `createHttpContractApp`) → đã đổi sang route `@RawResponse()` thật `GET /api/v1/policies/POL-MF1/document` dùng mock `policyQueryService.detail`.
+  9. `(b)` `test/integration/requests/spending-approver-party.integration-spec.ts:81`: `REQUEST_PARTY.INELIGIBLE.en` rút gọn câu khác với `RequestPartyIneligibleError` gốc (`"...an unplaced employee..."` vs `"...an employee who is not placed in a department cannot ask for or be given access through a request."`) → đã sửa `src/app/messages/requests-need.messages.ts:275` khớp đúng câu tiếng Anh gốc của domain.
+  10. `(c)` Ngoài phạm vi / flake có sẵn từ nền `dev`: `test/integration/requests/beneficiary-gone-cancellation.integration-spec.ts:383` (`MF-3: ... touches nothing sent from another department...`) đảo đúng thứ tự 2 UUID (`a1e9854c-...` vs `97ffb21b-...`) cùng `REQUEST_CANCELLED_BENEFICIARY_GONE` do `test/support/status-harness.ts:100` (`noticesAbout`) `ORDER BY created_at, code, recipient_employee_id` khi hai thông báo tạo cùng thời điểm nên sắp theo UUID ngẫu nhiên của từng lượt chạy. M-MSG không đụng tới thông báo/requests; xác nhận lại trên CI #3.
+
+## 3. Spec mới / sửa của đợt đã XANH trên lượt 1 (`46315045462`) & lượt 1b (`46317867374`) & CI #2 (`46321838578`)
 
 - `quality` (`11m0s`), `integration-inband` (`5m59s`), `e2e-smoke` (`1m33s`): **PASS 100%**.
 - `http-contract` mới/sửa của đợt: `audit-actions.http-spec.ts`, `audit-events.http-spec.ts`, `policies-document.http-spec.ts`, `plan-declaration.http-spec.ts`, `openapi-input-enums.http-spec.ts`, `openapi-response-examples.http-spec.ts` **PASS**.

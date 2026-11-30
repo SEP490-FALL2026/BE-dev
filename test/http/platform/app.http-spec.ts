@@ -620,10 +620,11 @@ describe('Application foundation (e2e)', () => {
         },
       });
       expect(schemas.HealthResponseDto).toMatchObject({
-        required: ['success', 'message', 'data'],
+        required: ['success', 'message', 'messageText', 'data'],
         properties: {
           success: { enum: [true] },
           message: { type: 'string' },
+          messageText: { type: 'string', nullable: true },
           data: {
             type: 'object',
             nullable: true,

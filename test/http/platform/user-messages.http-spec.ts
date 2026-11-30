@@ -190,8 +190,37 @@ describe('API localized messages by Accept-Language (W6-16)', () => {
     expect(bodyOf(rawErr).error.code).toBe('POLICY.NOT_FOUND');
     expect(bodyOf(rawErr).error.message).toBe(APP_ERROR_MESSAGES['POLICY.NOT_FOUND'].vi);
 
-    const rawOk = await request(app.getHttpServer()).get('/api/v1/contract-probe/raw').expect(200);
-    expect(rawOk.body).toEqual({ plain: true });
+    policyQueryService.detail.mockResolvedValueOnce({
+      id: UUID_1,
+      code: 'POL-MF1',
+      title: 'Chính sách cấp phát',
+      versionNumber: 1,
+      isCurrent: true,
+      publishedAt: '2026-11-20T09:30:00.000Z',
+      changeNote: 'Quyết định số 01',
+      publishedByAppUserId: null,
+      requiresReacknowledgement: false,
+      applicableRoles: ['EMPLOYEE'],
+      content: {
+        sections: [{ heading: 'Mục 1', body: 'Nội dung quy định.' }],
+        steps: [],
+      },
+      myAcknowledgement: 'PENDING',
+    });
+    const rawOk = await request(app.getHttpServer())
+      .get('/api/v1/policies/POL-MF1/document')
+      .set('Authorization', bearer(principal(['EMPLOYEE'])))
+      .buffer(true)
+      .parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+    const rawText = (rawOk.body as Buffer).toString('utf8');
+    expect(rawText).toContain('# Chính sách cấp phát');
+    expect(rawText).not.toContain('"success"');
+    expect(rawOk.headers['content-type']).toBe('text/markdown; charset=utf-8');
     expect(rawOk.headers['content-language']).toBeUndefined();
   });
 

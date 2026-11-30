@@ -272,7 +272,7 @@ export const REQUESTS_NEED_ERROR_MESSAGES: Readonly<Record<string, UserMessageEn
   },
   'REQUEST_PARTY.INELIGIBLE': {
     vi: 'Người duyệt chi và nhân sự chưa được xếp vào phòng ban không thể tự gửi hoặc nhận quyền qua yêu cầu.',
-    en: 'The spending approver and an unplaced employee cannot request or be granted access.',
+    en: 'The spending approver and an employee who is not placed in a department cannot ask for or be given access through a request.',
   },
   'REQUEST_TICKET.ITEMS_REFUSED': {
     vi: 'Một hoặc nhiều mục trong phiếu yêu cầu không hợp lệ hoặc bị từ chối.',

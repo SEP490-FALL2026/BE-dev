@@ -381,6 +381,7 @@ describe('SEC-UPGRADE-RV-01: the security upgrades through the modules Nest load
         {
           'content-type': 'application/json',
           'content-encoding': encoding,
+          'accept-language': 'en',
         },
         body,
       );
