@@ -41,6 +41,7 @@
    migration dải `20261213…` (đợt 6) / `20261215…` (đợt 5)). Bên vào sau xử lý. PR từng đợt vào `dev` (Owner squash) ⟹ API description (khuôn handoff
    29/11 §4) ⟹ deploy (Owner).
 4. **Đợt 8** (handoff 28/11 §6 + mục 5 dưới) ⟹ **đợt 7** ⟹ **Prompt 4+6** ⟹ lượt tài liệu cuối.
+   Bản việc chi tiết Prompt 4+6: [`PROMPT-4-6-TASKS.md`](PROMPT-4-6-TASKS.md) (luật đường kích hoạt + nhãn, săn luồng ma).
 
 ## 4. API description cho FE
 
@@ -71,6 +72,9 @@ chiếu code, **tự commit Docs `main`** (Owner push). Đợt 6 phải ghi: th�
 - **Giới hạn 5 giờ** của tài khoản làm dừng agent giữa chừng — nhắn `SendMessage` cho agent cũ khi mở lại để làm tiếp, không tạo agent mới.
 - SPEC qua nhiều vòng soát mới sạch (đợt 5: 6 vòng). Mỗi vòng soát đọc code thật bắt được lỗi thật (listener trong tx giao bước làm hỏng gửi Request;
   hàng việc cold start; lộ dữ liệu khi chấm trước guard; gate audit không làm được với mapper). Đừng bỏ vòng kiểm sau sửa.
+- **Reviewer dựng lỗi trên luồng không còn tồn tại** (30/11, review đợt 6 — KPI-2 "Request nhóm nhiều bước NEED" trong khi `planNeedSteps` chỉ
+  tạo một bước; comment và vòng lặp cũ đánh lừa). Mỗi phát hiện nặng phải lần tới code sinh điều kiện và gắn nhãn hiện tại / dữ liệu cũ / lý thuyết trước
+  khi đưa Owner.
 - Ghép hai đợt song song: mỗi SPEC có bảng "file đụng đợt kia" + luật "chỉ thêm dòng, bên vào sau xử lý".
 
 ## 7. Prompt mở chat điều phối mới (Owner dán)
