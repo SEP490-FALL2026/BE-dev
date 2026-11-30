@@ -5,6 +5,7 @@ import { addMonths } from '../../../src/core/fiscal-year';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import type { ApiAccount } from '../../support/api-accounts';
 import { GhostSeatWorld } from '../../support/ghost-seat-world';
+import type { RevocationTaskWire } from '../../support/revocation-harness';
 
 const w = new GhostSeatWorld();
 
@@ -12,6 +13,8 @@ interface Wire {
   data: { items?: Record<string, unknown>[]; recommendation?: Record<string, unknown>; taskId?: string };
 }
 const dataOf = (response: request.Response) => (response.body as Wire).data;
+const revocationOf = async (id: string) =>
+  w.dataOf<{ task: RevocationTaskWire }>(await w.getTask(id, w.worldItAdmin.account).expect(200)).task;
 
 const decide = (
   account: ApiAccount,
@@ -74,7 +77,7 @@ describe('the return of the IT Admin and the end of a reclaim the head decided (
       returnCount: 1,
       decisionDueOn: decisionDueOn(today, 5, new Set()),
     });
-    expect((await w.revocationOf(taskId)).status).toBe('CANCELLED');
+    expect((await revocationOf(taskId)).status).toBe('CANCELLED');
     expect((await w.ghostRows('id = $1', [rec]))[0]).toMatchObject({
       state: 'RETURNED_TO_HEAD',
       return_count: 1,
@@ -103,7 +106,7 @@ describe('the return of the IT Admin and the end of a reclaim the head decided (
     // Another reason for the same seat keeps the task alive when the head's reason is taken back.
     await w.open(seat.assignmentId, 'TIME_LIMITED_EXPIRY', { decision: { decidedRole: 'IT_ADMIN' } });
     expect((await giveBack(w.worldItAdmin.account, rec).expect(200)).status).toBe(200);
-    expect((await w.revocationOf(taskId)).status).not.toBe('CANCELLED');
+    expect((await revocationOf(taskId)).status).not.toBe('CANCELLED');
 
     const pretend = pretendBusinessToday(w.ctx.app, addDays(w.today(), 3));
     const again = dataOf(await decide(dept.head, rec, 'RECLAIM', 'Vẫn không dùng').expect(201)).items?.[0];
@@ -149,7 +152,7 @@ describe('the return of the IT Admin and the end of a reclaim the head decided (
     expect(w.codeOf(await giveBack(it2, theirs.rec).expect(409))).toBe('GHOST_SEAT.TASK_IN_PROGRESS');
     pretend.mockRestore();
 
-    expect((await w.revocationOf(mine.taskId)).status).toBe('CANCELLED');
+    expect((await revocationOf(mine.taskId)).status).toBe('CANCELLED');
     expect((await w.ghostRows('id = $1', [theirs.rec]))[0]).toMatchObject({
       state: 'RECLAIM_DECIDED',
       return_count: 0,
@@ -175,7 +178,7 @@ describe('the return of the IT Admin and the end of a reclaim the head decided (
     expect(newTask).not.toBe(taskId);
     expect((await w.timingOf(newTask)).not_before).toBe(notBefore);
     expect(await w.noticesOf('REVOCATION_UPCOMING', seat.employeeId)).toHaveLength(1);
-    const first = (await w.revocationOf(newTask)).revocation?.firstReason;
+    const first = (await revocationOf(newTask)).revocation?.firstReason;
     expect(first).toMatchObject({
       decidedRole: 'DEPARTMENT_HEAD',
       decidedByEmployeeId: dept.headEmployeeId,

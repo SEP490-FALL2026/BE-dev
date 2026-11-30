@@ -83,12 +83,12 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
   };
 
   /** A departure blocked now whose person holds a K2 seat, the account locked and the rights opened for the IT Admin: the tasks exist and wait. */
-  const departure = async (department: Department, pool: string) => {
+  const departure = async (department: Department, pool: string, by: ApiAccount) => {
     const leaver = await person(department);
     await h.rightOf(leaver, leaver.code, { subscriptionId: pool });
     const wire = await h.recordedCase(leaver, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: today() });
-    await h.lockAccount(wire.id, LOCK).expect(200);
-    await h.revokeRights(wire.id, {}).expect(200);
+    await h.lockAccount(wire.id, LOCK, by).expect(200);
+    await h.revokeRights(wire.id, {}, by).expect(200);
 
     return { leaver, id: wire.id, tasks: await taskIdsOf(wire.id) };
   };
@@ -155,15 +155,15 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
     engPool = await h.subscription(40, 'K2');
 
     // Departures: U1 late (done after the deadline), U2 on time, U3 open past the deadline, U4 on time in the other department.
-    const u1 = await departure(des.department, desPool);
+    const u1 = await departure(des.department, desPool, it1);
     await age(u1.id, 8);
     for (const task of u1.tasks) await finish(task, it1);
-    const u2 = await departure(des.department, desPool);
+    const u2 = await departure(des.department, desPool, it1);
     for (const task of u2.tasks) await finish(task, it1);
-    const u3 = await departure(des.department, desPool);
+    const u3 = await departure(des.department, desPool, it1);
     await age(u3.id, 8);
     openDeparture = u3.id;
-    const u4 = await departure(eng.department, engPool);
+    const u4 = await departure(eng.department, engPool, it2.account);
     for (const task of u4.tasks) await finish(task, it2.account);
 
     // Transfers: T1 into ENG, the grace ended long ago and done late; T2 into DES, ended yesterday and done at once; T3 into DES, ended long ago and still open.
@@ -326,7 +326,7 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
 
   it('RD-R1: a departure of a person with no department is in the report of the Super Admin, grouped under the key with no id, and in the report of no IT Admin', async () => {
     const before = { all: await report(h.sa), asIt1: await report(it1), asIt2: await report(it2.account) };
-    const unplaced = await departure(des.department, desPool);
+    const unplaced = await departure(des.department, desPool, it1);
     for (const task of unplaced.tasks) await finish(task, it1);
     await h.ctx.sql.query('BEGIN');
     try {

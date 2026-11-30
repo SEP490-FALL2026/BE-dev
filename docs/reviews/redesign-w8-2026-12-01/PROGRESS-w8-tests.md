@@ -45,8 +45,8 @@ Skill đã đọc: `superpowers:using-superpowers`, `agent-skills:using-agent-sk
 | T2  | `b99bf992`                             | đã push; CI 46500977383 đang chạy                               | typecheck/lint4/arch/rules/gates xanh                                             | chưa đo                                                  |
 | T3  | `20930e32`                             | sửa fixture/ledger; chờ CI T4                                   | typecheck/lint14/arch/rules exit0; gates 19 suites/371 tests; OpenAPI không drift | chưa đo                                                  |
 | T4  | `ec5f3194`                             | đã push; CI46502873751 đang chạy                                | typecheck/lint10/arch/rules/OpenAPI exit0; gates19/371                            | chưa đo                                                  |
-| T5  | commit kế tiếp                         | sửa6spec; chờ CI T6                                             | typecheck/lint6/arch/rules/OpenAPI exit0; gates19/371                             | chưa đo                                                  |
-| T6  | —                                      | chưa bắt đầu                                                    | —                                                                                 | chưa đo                                                  |
+| T5  | `fe4e0dc4`                             | sửa6spec; chờ CI T6                                             | typecheck/lint6/arch/rules/OpenAPI exit0; gates19/371                             | chưa đo                                                  |
+| T6  | commit kế tiếp                         | sửa8spec; kiểm nhanh                                            | typecheck/lint8/arch/rules/OpenAPI exit0; gates19/371                             | chưa đo                                                  |
 
 ## Quyết định và nợ
 

@@ -52,6 +52,18 @@ describe('the vendor admins of a subscription: the gate and the read (integratio
     purchasedQuantity: 10,
     ...extra,
   });
+  const unprofiledPlan = async () =>
+    planOf(
+      'K2',
+      {},
+      await declareApplication(h.ctx, h.it1.accessToken, {
+        name: h.unique('Unprofiled application'),
+        kind: 'SAAS',
+        vendorName: h.unique('Unprofiled vendor'),
+        dataSensitivity: 'LOW',
+        communication: NO,
+      }),
+    );
   const declare = (body: object) => request(h.server()).post('/api/v1/subscriptions').set(h.as(h.it1)).send(body);
   const read = async (id: string) =>
     h.dataOf<SubscriptionWire>(
@@ -116,7 +128,7 @@ describe('the vendor admins of a subscription: the gate and the read (integratio
     });
 
     it('refuses a K2 plan with no profile: 422 SUBSCRIPTION.VENDOR_ADMINS_REQUIRED, nothing is written', async () => {
-      const planId = await planOf('K2');
+      const planId = await unprofiledPlan();
       const before = await h.count('subscriptions');
 
       const refused = await declare(complete(planId)).expect(422);
@@ -127,7 +139,7 @@ describe('the vendor admins of a subscription: the gate and the read (integratio
     });
 
     it('lets the draft be saved, refuses to make it active while the profile is short, and activates it once the profile names two IT Admins', async () => {
-      const planId = await planOf('K2');
+      const planId = await unprofiledPlan();
       const draft = h.dataOf<SubscriptionWire>(
         await declare({ planId, kind: 'TERM', purchasedQuantity: 10 }).expect(201),
       );
@@ -231,7 +243,14 @@ describe('the vendor admins of a subscription: the gate and the read (integratio
       const planId = await planOf('K2');
       await putProfile(planId).expect(200);
       const created = h.dataOf<SubscriptionWire>(await declare(complete(planId)).expect(201));
-      await h.ctx.sql.query('DELETE FROM plan_workspace_profiles WHERE plan_id = $1', [planId]);
+      await h.ctx.sql.query(
+        'DELETE FROM workspace_admins WHERE workspace_id = (SELECT workspace_id FROM subscriptions WHERE id = $1)',
+        [created.id],
+      );
+      await h.ctx.sql.query(
+        'UPDATE workspaces SET owner_account_email = NULL WHERE id = (SELECT workspace_id FROM subscriptions WHERE id = $1)',
+        [created.id],
+      );
 
       const view = await read(created.id);
 

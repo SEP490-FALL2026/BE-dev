@@ -60,8 +60,12 @@ describe('the shared-pool fields of a subscription over HTTP (integration, real 
       const yearByMonth = dataOf<PoolWire>(
         await create({ ...BASE, planId, billingCycle: 'MONTHLY', commitmentTermMonths: 12 }).expect(201),
       );
-      const yearByYear = dataOf<PoolWire>(await create({ ...BASE, planId, billingCycle: 'ANNUAL' }).expect(201));
-      const monthByMonth = dataOf<PoolWire>(await create({ ...BASE, planId, billingCycle: 'MONTHLY' }).expect(201));
+      const yearByYear = dataOf<PoolWire>(
+        await create({ ...BASE, planId: (await plan()).planId, billingCycle: 'ANNUAL' }).expect(201),
+      );
+      const monthByMonth = dataOf<PoolWire>(
+        await create({ ...BASE, planId: (await plan()).planId, billingCycle: 'MONTHLY' }).expect(201),
+      );
 
       expect(yearByMonth).toMatchObject({ status: 'ACTIVE', billingCycle: 'MONTHLY', commitmentTermMonths: 12 });
       expect(yearByYear).toMatchObject({ status: 'ACTIVE', billingCycle: 'ANNUAL', commitmentTermMonths: 12 });

@@ -129,7 +129,7 @@ describe('what licensing reads of catalog and organization (integration, real Po
         billingCycle: 'MONTHLY',
         unitPrice: { amount: '1000000', currency: 'VND' },
       });
-      const noPrice = await subscription(p.id, {
+      const noPrice = await subscription((await plan(app.id, 'K2', 'PER_SEAT')).id, {
         purchasedQuantity: 10,
         startDate: '2026-01-05',
         billingCycle: 'MONTHLY',

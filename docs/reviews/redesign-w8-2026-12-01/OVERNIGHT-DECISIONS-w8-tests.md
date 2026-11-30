@@ -161,3 +161,27 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
   `src/modules/requests/purchase-invoice/purchase-invoice-plan.service.ts:209`.
 - Hoàn tác: bỏ hai spy và finally trong đúng ca; không đổi fixture tiền hoặc source.
   Code NO_PLACE hiện là trace source, chưa có body runtime để xác nhận.
+
+## D-16 — CHỜ OWNER DUYỆT — cô lập workspace trong fixture T6
+
+- Câu hỏi: fixture cũ dùng một plan/vendor nhiều declaration độc lập; luật mới cấm
+  trùng live plan/workspace và profile nay thuộc workspace.
+- Phương án: bỏ guard; thay assertion; cô lập đúng fixture theo premise của từng test.
+- Chọn cuối: billing-only dùng plan riêng; retirement dùng plan mới cùng application;
+  milestone giữ plan chung và workspace riêng vì query/assert theo planId. Negative
+  vendor-admin dùng vendor riêng; legacy read chỉ xóa admins/email workspace đúng ID.
+- Nguồn: `pkg/t6.md`; `test/integration/catalog/subscription-duplicate-workspace.integration-spec.ts:29`.
+- Hoàn tác: revert fixture riêng T6; dữ liệu chỉ trong disposable DB ở CI, không seed/DB thật.
+
+## D-17 — CHỜ OWNER DUYỆT — placement lịch sử không phụ thuộc ngày chạy
+
+- Câu hỏi: fixture đóng placement ngày thực+1 khiến ngày giả01/12 còn thành viên.
+- Chọn khoảng05/01→06/01/2026 trước ngày giả, sau hireDate và department effective;
+  giữ totalMembers0/serviceAccounts1 và guard announcement hiện hành.
+- Phương án khác: đổi expected1 làm mất premise chỉ service giữ phòng; tắt trigger/xóa
+  announcement là lách guard, không làm. Nếu CI chứng minh có announcement thì phải
+  sửa cách dựng fixture qua service clock, không tháo guard.
+- Nguồn: `test/integration/organization/unit-only-cost-attribution.integration-spec.ts:238`;
+  `src/modules/organization/employee/employee-manual.service.ts:133`;
+  `prisma/migrations/20261118120000_first_placement_correction/migration.sql:66`.
+- Hoàn tác: revert UPDATE fixture riêng, không có dữ liệu production bị thay đổi.

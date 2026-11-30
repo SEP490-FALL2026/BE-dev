@@ -4,7 +4,7 @@ import request from 'supertest';
 import { PlanRepo } from '../../../src/modules/catalog/plan/plan.repo';
 import { AssignmentRepo } from '../../../src/modules/licensing/assignment/assignment.repo';
 import { waitForLockWaiters } from '../../support/lock-wait';
-import { ensureVendorAdmins } from '../../support/builders/catalog.builder';
+import { declarePlan, ensureVendorAdmins } from '../../support/builders/catalog.builder';
 import { ProvisioningHarness } from '../../support/provisioning-harness';
 import { intakeBodyOf } from '../../support/application-body';
 
@@ -35,6 +35,14 @@ describe('the retirement of an application over HTTP (integration, real PostgreS
     ).rows[0].catalog_status;
   const taskCount = async (): Promise<number> =>
     Number((await h.ctx.sql.query<{ n: string }>(`SELECT count(*) AS n FROM provisioning_tasks`)).rows[0].n);
+  const planIn = (applicationId: string) =>
+    declarePlan(h.ctx, h.it1.accessToken, {
+      applicationId,
+      name: h.unique('Retirement plan'),
+      provisioningType: 'K2',
+      pricingModel: 'PER_SEAT',
+      controlLevel: 'FULL',
+    });
   const subscribe = async (planId: string, extra: object) => {
     // A plan that needs admins at the vendor gets the two-person profile an active subscription asks for (X-IT.5).
     await ensureVendorAdmins(h.ctx, planId, h.it1.employeeId);
@@ -193,7 +201,8 @@ describe('the retirement of an application over HTTP (integration, real PostgreS
   });
 
   it('US-04-01 AC-9: is refused while assignments and a running subscription hold it, lists exactly them, and revokes nothing', async () => {
-    const { applicationId, planId } = await cleanApplication();
+    const { applicationId } = await cleanApplication();
+    const planId = await planIn(applicationId);
     const running = await subscribe(planId, { endDate: '2027-12-31' });
     const first = await insertAssignment(people[0], planId, running);
     const second = await insertAssignment(people[1], planId, running);
@@ -257,19 +266,20 @@ describe('the retirement of an application over HTTP (integration, real PostgreS
           applicationId,
           name: h.unique('Office 2021'),
           provisioningType: 'K4',
+          keyBinding: 'ACCOUNT',
           controlLevel: 'FULL',
         })
         .expect(201),
     ).id;
     await request(h.server())
-      .post('/api/v1/subscriptions')
+      .post('/api/v1/license-lots')
       .set(h.as(h.it1))
       .send({
         planId,
-        kind: 'PERPETUAL',
-        purchasedQuantity: 50,
+        licenseCount: 50,
         unitPrice: { amount: '500000', currency: 'VND' },
-        startDate: '2026-03-15',
+        purchasedOn: '2026-03-15',
+        purpose: 'STOCK',
       })
       .expect(201);
     const assignmentId = await insertAssignment(people[3], planId, null, { from: '2026-04-01' });
@@ -301,8 +311,8 @@ describe('the retirement of an application over HTTP (integration, real PostgreS
       subscriptionTotal: 0,
     });
 
-    const today = await subscribe(planId, { endDate: h.today() });
-    const openEnded = await subscribe(planId, {});
+    const today = await subscribe(await planIn(applicationId), { endDate: h.today() });
+    const openEnded = await subscribe(await planIn(applicationId), {});
 
     const refused = await retire(applicationId).expect(409);
 

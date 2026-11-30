@@ -234,8 +234,11 @@ describe('cost attribution to Units only (integration, BBI-D04 → BBI-D08, BBI-
         departmentId: ops.id,
       });
       const service = { id: serviceId };
-      // The placement began on the day the person was entered; nobody is a member any more: only the service account keeps the department in use.
-      await h.ctx.sql.query(`UPDATE employee_placements SET valid_to = valid_from + 1 WHERE employee_id = $1`, [owner]);
+      // This historical placement has ended before the fixed business day; only the service account keeps the department in use.
+      await h.ctx.sql.query(
+        `UPDATE employee_placements SET valid_from = DATE '2026-01-05', valid_to = DATE '2026-01-06' WHERE employee_id = $1`,
+        [owner],
+      );
 
       const refused = await deactivate(ops.id).expect(409);
 

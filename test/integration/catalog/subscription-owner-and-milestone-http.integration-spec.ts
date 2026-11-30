@@ -176,7 +176,7 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
     });
 
     it('lists exactly the subscriptions that warn about having no anchor, whichever way the data is combined', async () => {
-      const { planId } = await plan();
+      const { planId, vendorId } = await plan();
       const combos: Array<[string, object]> = [
         ['declared', { noticeDeadline: '2026-12-01', renewalDate: '2026-12-31' }],
         ['inferred from renewal', { noticePeriodDays: 30, renewalDate: '2026-12-31' }],
@@ -189,7 +189,16 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
         ['auto renew only', { autoRenew: true }],
       ];
       const made = new Map<string, SubscriptionWire>();
-      for (const [name, extra] of combos) made.set(name, await subscription(planId, extra));
+      for (const [name, extra] of combos) {
+        const workspace = dataOf<{ id: string }>(
+          await request(server())
+            .post('/api/v1/workspaces')
+            .set(as(h.it1))
+            .send({ vendorId, name: h.unique('Milestone workspace') })
+            .expect(201),
+        );
+        made.set(name, await subscription(planId, { ...extra, workspaceId: workspace.id }));
+      }
 
       const listed = dataOf<{ items: SubscriptionWire[] }>(
         await request(server())
