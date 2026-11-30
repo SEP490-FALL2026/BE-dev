@@ -13,7 +13,14 @@ import { GroupSpendChecklist, type GroupSpendAnswered } from './group-spend-chec
 import { GroupSpendPreconditions, type GroupSpendDecidable } from './group-spend-preconditions.service';
 import { GroupSpendRecordService } from './group-spend-record.service';
 
-export interface LineSpendDecisionInput {
+import type { GroupDecisionMetadata } from '../group-request/group-decision.dto';
+
+const metadataOf = (answered: GroupSpendAnswered): Pick<GroupSpendAnswered, 'analysisId' | 'crossCheck'> => ({
+  ...(answered.analysisId === undefined ? {} : { analysisId: answered.analysisId }),
+  ...(answered.crossCheck === undefined ? {} : { crossCheck: answered.crossCheck }),
+});
+
+export interface LineSpendDecisionInput extends GroupDecisionMetadata {
   lines: readonly NeedLineVerdict[];
   /** One checklist for the whole group (`QĐ-111ap`, R-6). */
   checklist: ChecklistBody;
@@ -57,7 +64,11 @@ export class GroupSpendDecisionService {
       const now = new Date();
       if (answered.decision === 'RETURN') {
         const reason = returnReasonOf(answered.verdicts);
-        const { requestState } = await this.effects.returnByApprover(tx, actor, request, step, { now, reason });
+        const { requestState } = await this.effects.returnByApprover(tx, actor, request, step, {
+          now,
+          reason,
+          ...metadataOf(answered),
+        });
         await this.checklist.record(tx, actor, request, { answered, decidedAt: now });
 
         return { status: 'DECIDED', requestState };
@@ -98,6 +109,7 @@ export class GroupSpendDecisionService {
           usesReserve: false,
           reserveReason: null,
           now,
+          ...metadataOf(given.answered),
         })),
       };
     }
@@ -129,6 +141,7 @@ export class GroupSpendDecisionService {
         usesReserve: verdict.usesReserve,
         reserveReason: verdict.usesReserve ? (confirmation?.reason ?? null) : null,
         now,
+        ...metadataOf(given.answered),
       })),
     };
   }

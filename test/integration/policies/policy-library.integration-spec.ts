@@ -94,7 +94,18 @@ describe('policy library (integration, real PostgreSQL)', () => {
         const row = rows.find((candidate) => candidate.code === initial.code)!;
         expect(row.title).toBe(initial.title);
         expect([...row.roles].sort()).toEqual([...initial.applicableRoles].sort());
-        expect(policyContentJson.decode(row.content)).toEqual(initial.content);
+        // This runs the immutable pre-W5 backfill alone; later template additions are not part of version one.
+        const historicalContent = {
+          ...initial.content,
+          steps: initial.content.steps.map((step) => ({
+            ...step,
+            checklist:
+              initial.code === 'POL-MF1'
+                ? step.checklist.filter((item) => !['1.2-08', '1.7-08'].includes(item.code))
+                : step.checklist,
+          })),
+        };
+        expect(policyContentJson.decode(row.content)).toEqual(historicalContent);
         expect([row.change_note, row.again, row.n]).toEqual([INITIAL_CHANGE_NOTE, true, 1]);
       }
 

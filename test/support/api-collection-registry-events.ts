@@ -5,6 +5,9 @@ import { QD111_REGISTRY_EVENTS } from './api-collection-registry-events-qd111';
 import { REDESIGN_W3_TECH_REGISTRY_EVENTS } from './api-collection-registry-events-redesign-w3-tech';
 import { W3_REGISTRY_EVENTS } from './api-collection-registry-events-w3';
 import { W4_C_VIEW_REGISTRY_EVENTS } from './api-collection-registry-events-w4-c-view';
+import { W5A_B3_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b3';
+import { W5A_B4_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b4';
+import { W5A_B5_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b5';
 import { W5A_B7_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b7';
 import { W5A_B8_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b8';
 
@@ -81,6 +84,9 @@ export const REGISTRY_EVENTS_SINCE_INITIAL: readonly RegistryEvent[] = [
   ...REDESIGN_W3_TECH_REGISTRY_EVENTS,
   ...QD111_REGISTRY_EVENTS,
   ...W4_C_VIEW_REGISTRY_EVENTS,
+  ...W5A_B3_REGISTRY_EVENTS,
+  ...W5A_B4_REGISTRY_EVENTS,
+  ...W5A_B5_REGISTRY_EVENTS,
   ...W5A_B7_REGISTRY_EVENTS,
   ...W5A_B8_REGISTRY_EVENTS,
   ...W5A_B11_REGISTRY_EVENTS,

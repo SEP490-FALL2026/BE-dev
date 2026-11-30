@@ -25,19 +25,25 @@ describe('AI contract v2', () => {
     expect(schema.parse(read(name))).toEqual(read(name));
   });
 
-  it('keeps every golden byte at the published SHA-256, including service refusals', () => {
-    const entries = readFileSync(join(fixtures, 'MANIFEST.sha256'), 'utf8').trim().split('\n');
-    expect(entries).toHaveLength(15);
-    for (const entry of entries) {
-      const [digest, name] = entry.split('  ');
-      expect(
-        createHash('sha256')
-          .update(readFileSync(join(fixtures, name)))
-          .digest('hex'),
-      ).toBe(digest);
-      if (name.startsWith('error.')) expect(aiServiceErrorV2Schema.parse(read(name))).toEqual(read(name));
-    }
-  });
+  it.each([fixtures, join(process.cwd(), 'docs/reviews/redesign-w5-ai-2026-11-29/contract-v2')])(
+    'keeps every golden byte at the published SHA-256, including service refusals: %s',
+    (root) => {
+      const entries = readFileSync(join(root, 'MANIFEST.sha256'), 'utf8').trim().split('\n');
+      expect(entries).toHaveLength(15);
+      for (const entry of entries) {
+        const [digest, name] = entry.split('  ');
+        expect(
+          createHash('sha256')
+            .update(readFileSync(join(root, name)))
+            .digest('hex'),
+        ).toBe(digest);
+        if (name.startsWith('error.')) {
+          const body: unknown = JSON.parse(readFileSync(join(root, name), 'utf8'));
+          expect(aiServiceErrorV2Schema.parse(body)).toEqual(body);
+        }
+      }
+    },
+  );
 
   it('counts non-BMP characters as code points and refuses one character over the limit', () => {
     const input = analysis();

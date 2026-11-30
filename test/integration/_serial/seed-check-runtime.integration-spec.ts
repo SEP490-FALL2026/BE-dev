@@ -227,6 +227,7 @@ if (process.argv[2] === '--runtime-seed-driver') {
           timeoutMs: 600000,
         });
       const first = await invoke();
+      if (first.code !== 0) process.stderr.write(first.stdout + first.stderr);
       expect(first.code).toBe(0);
       expect(first.stderr).not.toContain('permission denied');
       expect(

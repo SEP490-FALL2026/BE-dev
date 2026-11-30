@@ -25,7 +25,7 @@ export const CROSS_CHECK_UNCONFIRMED_EXAMPLE = errorExampleOf(
   toPolicyCrossCheckApiException(
     new PolicyCrossCheckUnconfirmedError([
       {
-        requestId: '019a0000-0000-7000-8000-000000000001',
+        requestId: 'request_example',
         lineEmployeeId: null,
         questionCode: '1.2-08',
         systemResult: 'FAIL',

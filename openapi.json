@@ -55514,7 +55514,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The commitments, the newest first, each with its request (the software and plan, who sent it, how many people it is for, when the spend was approved), Cost Center, year and amount, what is still held, what invoices have turned into an expense, and whether it is attached to the budget of its year or waits for one (no budget yet). Narrowed by `state`, `attached`, the year, the Cost Center or the request. Finance reads every commitment; the head of a department reads those of the Cost Centers they head.",
+            "description": "The commitments, the newest first, each with its request (the software and plan, who sent it, how many people it is for, when the spend was approved), Cost Center, year and amount, what is still held, what invoices have turned into an expense, and whether it is attached to the budget of its year or waits for one (no budget yet). Narrowed by `state`, `attached`, the year, the Cost Center or the request. Finance reads every commitment; the head of a department reads those of the Cost Centers they head. Each item includes flags: Finance sees APPROVED_DESPITE_CROSS_CHECK when an approved person had a confirmed cross-check mismatch; Manager receives an empty array. A zero current-year cost creates no commitment, so the confirmation is recorded only in the CROSS_CHECK_OVERRIDDEN audit.",
             "content": {
               "application/json": {
                 "schema": {
@@ -89378,7 +89378,7 @@
             }
           },
           "422": {
-            "description": "The decision is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), or a field the decision does not take), the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE), or an answer is No and the decision approves (POLICY.CHECKLIST_HAS_NO).",
+            "description": "The decision is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), or a field the decision does not take), the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE), an answer is No and the decision approves (POLICY.CHECKLIST_HAS_NO), or an approval needs confirmation of conflicting holdings (POLICY.CROSS_CHECK_UNCONFIRMED; details.mismatches). No decision is saved until every conflicting pair is confirmed.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -89417,6 +89417,28 @@
                         "details": {
                           "stepCode": "1.2",
                           "items": [{ "code": "1.2-05", "text": "The tools they have do not meet the need" }]
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "POLICY.CROSS_CHECK_UNCONFIRMED": {
+                    "summary": "Cross-check mismatches must be confirmed before approval.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY.CROSS_CHECK_UNCONFIRMED",
+                        "message": "Cross-check mismatches must be confirmed before approval.",
+                        "details": {
+                          "mismatches": [
+                            {
+                              "requestId": "request_example",
+                              "questionCode": "1.2-08",
+                              "factCode": "SAME_GROUP_HELD",
+                              "heldPlanName": "Design Pro",
+                              "groupName": "Design"
+                            }
+                          ]
                         },
                         "requestId": "req_example"
                       }
@@ -90059,7 +90081,7 @@
         },
         "responses": {
           "200": {
-            "description": "Judges one checklist before deciding selected items in position order, each in its own transaction. Only the assignee of each need step may decide it. Refusals and returns affect selected items only. Invisible members report NOT_IN_TICKET at their position; selected IDs outside the ticket report NOT_IN_TICKET after members in input order. A repeated matching decision by the same caller reports ALREADY_DECIDED without another write; temporary item failures report RETRYABLE. Prior item decisions remain saved if a later item fails.",
+            "description": "Judges one checklist before deciding selected items in position order, each in its own transaction. Only the assignee of each need step may decide it. Before an approval, unconfirmed conflicting holdings prevent every item write: conflicting eligible items report CROSS_CHECK_UNCONFIRMED with mismatches; other eligible items report CROSS_CHECK_PENDING. Resend with confirmations for those pairs. Items blocked by existing guards keep their reason and expose no holdings. Refusals and returns affect selected items only. Invisible members report NOT_IN_TICKET at their position; selected IDs outside the ticket report NOT_IN_TICKET after members in input order. A repeated matching decision by the same caller reports ALREADY_DECIDED without another write; temporary item failures report RETRYABLE. Each item rechecks holdings under its request lock; a new conflict skips that item, and prior item decisions remain saved if a later item fails.",
             "content": {
               "application/json": {
                 "schema": {
@@ -90341,7 +90363,7 @@
         },
         "responses": {
           "200": {
-            "description": "Judges one checklist before processing selected items in position order, each in its own transaction. Only the spending approver holding each step may decide it. Two-step requests report USE_BATCH before any decision. Returns affect selected items only and send one-step requests back to their requester. A failed budget recheck reports RECHECKED_RETURNED_TO_REQUESTER. Invisible members report NOT_IN_TICKET at their position; selected IDs outside the ticket report NOT_IN_TICKET after members in input order. Matching retries by the same caller report ALREADY_DECIDED without another write; temporary failures report RETRYABLE. Previously decided items remain saved if a later item fails.",
+            "description": "Judges one checklist before processing selected items in position order, each in its own transaction. Before approval, an unconfirmed holdings conflict prevents every item write: affected eligible items report CROSS_CHECK_UNCONFIRMED with mismatches, other eligible items report CROSS_CHECK_PENDING. Blocked items keep their existing reason and expose no holdings. Resend with confirmations for the conflicting pairs; each item checks holdings again under its request lock, so a newly found conflict skips that item. Only the spending approver holding each step may decide it. Two-step requests report USE_BATCH before any decision. Returns affect selected items only and send one-step requests back to their requester. A failed budget recheck reports RECHECKED_RETURNED_TO_REQUESTER. Invisible members report NOT_IN_TICKET at their position; selected IDs outside the ticket report NOT_IN_TICKET after members in input order. Matching retries by the same caller report ALREADY_DECIDED without another write; temporary failures report RETRYABLE. Previously decided items remain saved if a later item fails.",
             "content": {
               "application/json": {
                 "schema": {
@@ -96422,7 +96444,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), or a field that is not of the body, such as the override that no longer exists), the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE), or an answer is No and the decision approves (POLICY.CHECKLIST_HAS_NO).",
+            "description": "The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), or an unexpected field), the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE), an answer is No and the decision approves (POLICY.CHECKLIST_HAS_NO), or conflicting holdings need confirmation (POLICY.CROSS_CHECK_UNCONFIRMED; details.mismatches). No decision or commitment is saved until the conflicting pair is confirmed. A budget recheck that fails still prevents approval. A zero current-year cost creates no commitment; a confirmed cross-check is recorded in the audit only.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -96461,6 +96483,28 @@
                         "details": {
                           "stepCode": "1.2",
                           "items": [{ "code": "1.2-05", "text": "The tools they have do not meet the need" }]
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "POLICY.CROSS_CHECK_UNCONFIRMED": {
+                    "summary": "Cross-check mismatches must be confirmed before approval.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY.CROSS_CHECK_UNCONFIRMED",
+                        "message": "Cross-check mismatches must be confirmed before approval.",
+                        "details": {
+                          "mismatches": [
+                            {
+                              "requestId": "request_example",
+                              "questionCode": "1.7-08",
+                              "factCode": "SAME_GROUP_HELD",
+                              "heldPlanName": "Design Pro",
+                              "groupName": "Design"
+                            }
+                          ]
                         },
                         "requestId": "req_example"
                       }
@@ -96541,7 +96585,7 @@
         },
         "responses": {
           "200": {
-            "description": "Answers one checklist for the whole batch and approves or refuses the requests chosen of a batch the caller holds, one by one in the order given, or sends the whole batch back to the head (RETURN: every request the caller holds of it, with the reason of the answers No; the head drops the request at fault and sends a new batch). Each is checked and decided on its own, with its own record and the same answers. One that is not in the batch or is not the caller one, has no spend step, went back to its head when checked again (the requester and the head are told), or could not hold its commitment (COMMITMENT_NOT_HOLDABLE) is skipped with its reason and the others go on. A request the database could not complete for a moment answers RETRYABLE (TRANSIENT_FAILURE): it may not have been written (a connection lost while the change was being saved leaves that open), so send the batch again; the others of the batch were decided. When a batch is sent again, a request the caller already decided with the same decision answers the outcome it was given with the reason ALREADY_DECIDED and nothing more is written; one decided otherwise stays skipped (NO_SPEND_STEP). A refusal gives one reason for all.",
+            "description": "Before approval, unconfirmed holdings conflicts prevent every item write: affected eligible members report CROSS_CHECK_UNCONFIRMED with mismatches, other eligible members report CROSS_CHECK_PENDING. Existing guard reasons take priority and expose no holdings. Resend with confirmations; each request checks holdings again under its own lock and a new conflict skips that request. Answers one checklist for the whole batch and approves or refuses the requests chosen of a batch the caller holds, one by one in the order given, or sends the whole batch back to the head (RETURN: every request the caller holds of it, with the reason of the answers No; the head drops the request at fault and sends a new batch). Each is checked and decided on its own, with its own record and the same answers. One that is not in the batch or is not the caller one, has no spend step, went back to its head when checked again (the requester and the head are told), or could not hold its commitment (COMMITMENT_NOT_HOLDABLE) is skipped with its reason and the others go on. A request the database could not complete for a moment answers RETRYABLE (TRANSIENT_FAILURE): it may not have been written (a connection lost while the change was being saved leaves that open), so send the batch again; the others of the batch were decided. When a batch is sent again, a request the caller already decided with the same decision answers the outcome it was given with the reason ALREADY_DECIDED and nothing more is written; one decided otherwise stays skipped (NO_SPEND_STEP). A refusal gives one reason for all.",
             "content": {
               "application/json": {
                 "schema": {
@@ -104196,7 +104240,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), a person twice, a group sent back in part); the decision leaves out people of the step or names others (GROUP_REQUEST.LINES_MISMATCH, with who); the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE) or an answer is No and somebody is approved (POLICY.CHECKLIST_HAS_NO). Nothing is saved.",
+            "description": "The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), a person twice, a group sent back in part); the decision leaves out people of the step or names others (GROUP_REQUEST.LINES_MISMATCH, with who); the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE) or an answer is No and somebody is approved (POLICY.CHECKLIST_HAS_NO). Nothing is saved. Conflicting holdings of an approved person require confirmations for that employee and question (POLICY.CROSS_CHECK_UNCONFIRMED; details.mismatches[].employeeId). Nothing is saved until all approved conflicting people are confirmed. Refused or returned people are not cross-checked; budget and reserve rules still apply.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -104247,6 +104291,29 @@
                         "details": {
                           "stepCode": "1.2",
                           "items": [{ "code": "1.2-05", "text": "The tools they have do not meet the need" }]
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "POLICY.CROSS_CHECK_UNCONFIRMED": {
+                    "summary": "Cross-check mismatches must be confirmed before approval.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY.CROSS_CHECK_UNCONFIRMED",
+                        "message": "Cross-check mismatches must be confirmed before approval.",
+                        "details": {
+                          "mismatches": [
+                            {
+                              "requestId": "request_example",
+                              "questionCode": "1.2-08",
+                              "factCode": "SAME_GROUP_HELD",
+                              "heldPlanName": "Design Pro",
+                              "groupName": "Design",
+                              "employeeId": "employee_example"
+                            }
+                          ]
                         },
                         "requestId": "req_example"
                       }
@@ -104592,7 +104659,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), a group sent back in part); the decision leaves out people whose need is confirmed or names others (GROUP_REQUEST.LINES_MISMATCH, with who); the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE) or an answer is No and somebody is approved (POLICY.CHECKLIST_HAS_NO).",
+            "description": "The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), a group sent back in part); the decision leaves out people whose need is confirmed or names others (GROUP_REQUEST.LINES_MISMATCH, with who); the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE) or an answer is No and somebody is approved (POLICY.CHECKLIST_HAS_NO). Conflicting holdings of an approved person require confirmations for that employee and question (POLICY.CROSS_CHECK_UNCONFIRMED; details.mismatches[].employeeId). Nothing is saved until all approved conflicting people are confirmed. Refused or returned people are not cross-checked; budget and reserve rules still apply.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -104643,6 +104710,29 @@
                         "details": {
                           "stepCode": "1.2",
                           "items": [{ "code": "1.2-05", "text": "The tools they have do not meet the need" }]
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "POLICY.CROSS_CHECK_UNCONFIRMED": {
+                    "summary": "Cross-check mismatches must be confirmed before approval.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY.CROSS_CHECK_UNCONFIRMED",
+                        "message": "Cross-check mismatches must be confirmed before approval.",
+                        "details": {
+                          "mismatches": [
+                            {
+                              "requestId": "request_example",
+                              "questionCode": "1.7-08",
+                              "factCode": "SAME_GROUP_HELD",
+                              "heldPlanName": "Design Pro",
+                              "groupName": "Design",
+                              "employeeId": "employee_example"
+                            }
+                          ]
                         },
                         "requestId": "req_example"
                       }
@@ -134735,6 +134825,11 @@
                       "additionalProperties": false
                     },
                     "state": { "type": "string", "enum": ["HELD", "RELEASED", "EXPENSED"] },
+                    "flags": {
+                      "maxItems": 1,
+                      "type": "array",
+                      "items": { "type": "string", "enum": ["APPROVED_DESPITE_CROSS_CHECK"] }
+                    },
                     "request": {
                       "type": "object",
                       "properties": {
@@ -134787,6 +134882,7 @@
                     "released",
                     "held",
                     "state",
+                    "flags",
                     "request",
                     "invoiced",
                     "invoiceCount",
@@ -134952,6 +135048,11 @@
                     "additionalProperties": false
                   },
                   "state": { "type": "string", "enum": ["HELD", "RELEASED", "EXPENSED"] },
+                  "flags": {
+                    "maxItems": 1,
+                    "type": "array",
+                    "items": { "type": "string", "enum": ["APPROVED_DESPITE_CROSS_CHECK"] }
+                  },
                   "request": {
                     "type": "object",
                     "properties": {
@@ -135004,6 +135105,7 @@
                   "released",
                   "held",
                   "state",
+                  "flags",
                   "request",
                   "invoiced",
                   "invoiceCount",
@@ -147365,7 +147467,22 @@
             "required": ["policyVersionId", "answers"],
             "additionalProperties": false,
             "description": "The answers to the questions of the policy in force at this step. Every question the person answers needs an answer; a question the system answers is Yes by itself."
-          }
+          },
+          "confirmations": {
+            "maxItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string", "format": "uuid" },
+                "questionCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+                "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+              },
+              "required": ["requestId", "questionCode"],
+              "additionalProperties": false
+            }
+          },
+          "analysisId": { "type": "string", "format": "uuid" }
         },
         "required": ["decision", "checklist"],
         "description": "The checklist of the policy in force at this step, and the decision: approve, refuse (REJECT) or send back to the person who asked (RETURN). A refusal and a return give their reason, or leave it to be filled in from the questions answered No. An approval is locked while an answer is No.",
@@ -147463,7 +147580,22 @@
             "required": ["policyVersionId", "answers"],
             "additionalProperties": false,
             "description": "The answers to the questions of the policy in force at this step. Every question the person answers needs an answer; a question the system answers is Yes by itself."
-          }
+          },
+          "confirmations": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string", "format": "uuid" },
+                "questionCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+                "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+              },
+              "required": ["requestId", "questionCode"],
+              "additionalProperties": false
+            }
+          },
+          "analysisId": { "type": "string", "format": "uuid" }
         },
         "required": ["requestIds", "decision", "checklist"],
         "additionalProperties": false
@@ -147496,9 +147628,27 @@
                         "STEP_NOT_PENDING",
                         "ALREADY_DECIDED",
                         "TRANSIENT_FAILURE",
+                        "CROSS_CHECK_UNCONFIRMED",
+                        "CROSS_CHECK_PENDING",
                         null
                       ],
                       "nullable": true
+                    },
+                    "mismatches": {
+                      "maxItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "questionCode": { "type": "string" },
+                          "factCode": { "type": "string", "enum": ["SAME_GROUP_HELD"] },
+                          "heldPlanName": { "type": "string" },
+                          "groupName": { "type": "string" },
+                          "employeeId": { "type": "string", "format": "uuid" }
+                        },
+                        "required": ["questionCode", "factCode"],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": ["requestId", "outcome", "reason"],
@@ -147546,9 +147696,27 @@
                         "COMMITMENT_NOT_HOLDABLE",
                         "ALREADY_DECIDED",
                         "TRANSIENT_FAILURE",
+                        "CROSS_CHECK_UNCONFIRMED",
+                        "CROSS_CHECK_PENDING",
                         null
                       ],
                       "nullable": true
+                    },
+                    "mismatches": {
+                      "maxItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "questionCode": { "type": "string" },
+                          "factCode": { "type": "string", "enum": ["SAME_GROUP_HELD"] },
+                          "heldPlanName": { "type": "string" },
+                          "groupName": { "type": "string" },
+                          "employeeId": { "type": "string", "format": "uuid" }
+                        },
+                        "required": ["questionCode", "factCode"],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": ["requestId", "outcome", "reason"],
@@ -150788,7 +150956,22 @@
             "required": ["policyVersionId", "answers"],
             "additionalProperties": false,
             "description": "The answers to the questions of the policy in force at this step. Every question the person answers needs an answer; a question the system answers is Yes by itself."
-          }
+          },
+          "confirmations": {
+            "maxItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string", "format": "uuid" },
+                "questionCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+                "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+              },
+              "required": ["requestId", "questionCode"],
+              "additionalProperties": false
+            }
+          },
+          "analysisId": { "type": "string", "format": "uuid" }
         },
         "required": ["decision", "checklist"],
         "description": "The checklist of the policy in force at this step, and the decision. A refusal (REJECT) and a return to the head (RETURN) give their reason, or leave it to be filled in from the questions answered No. An approval (APPROVE) gives no reason and is locked while an answer is No.",
@@ -150831,7 +151014,22 @@
             "required": ["policyVersionId", "answers"],
             "additionalProperties": false,
             "description": "The answers to the questions of the policy in force at this step. Every question the person answers needs an answer; a question the system answers is Yes by itself."
-          }
+          },
+          "confirmations": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string", "format": "uuid" },
+                "questionCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+                "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+              },
+              "required": ["requestId", "questionCode"],
+              "additionalProperties": false
+            }
+          },
+          "analysisId": { "type": "string", "format": "uuid" }
         },
         "required": ["decision", "checklist"],
         "description": "One checklist for the whole batch, written for each request decided. A refusal (REJECT) names the requests; a return (RETURN) takes every request of the batch the caller holds and names none; each gives its reason or leaves it to the answers No. An approval gives none and is locked while an answer is No. A request is decided once.",
@@ -150869,9 +151067,27 @@
                         "COMMITMENT_NOT_HOLDABLE",
                         "TRANSIENT_FAILURE",
                         "ALREADY_DECIDED",
+                        "CROSS_CHECK_UNCONFIRMED",
+                        "CROSS_CHECK_PENDING",
                         null
                       ],
                       "nullable": true
+                    },
+                    "mismatches": {
+                      "maxItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "questionCode": { "type": "string" },
+                          "factCode": { "type": "string", "enum": ["SAME_GROUP_HELD"] },
+                          "heldPlanName": { "type": "string" },
+                          "groupName": { "type": "string" },
+                          "employeeId": { "type": "string", "format": "uuid" }
+                        },
+                        "required": ["questionCode", "factCode"],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": ["requestId", "outcome", "reason"],
@@ -154992,7 +155208,22 @@
             "required": ["policyVersionId", "answers"],
             "additionalProperties": false,
             "description": "The answers to the questions of the policy in force at this step. Every question the person answers needs an answer; a question the system answers is Yes by itself."
-          }
+          },
+          "confirmations": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "employeeId": { "type": "string", "format": "uuid" },
+                "questionCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+                "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+              },
+              "required": ["employeeId", "questionCode"],
+              "additionalProperties": false
+            }
+          },
+          "analysisId": { "type": "string", "format": "uuid" }
         },
         "required": ["lines", "checklist"],
         "description": "Each person of the step is decided once, with one checklist for the group. A group is sent back (RETURN) as a whole: every person or none. A choice of line of the plan (spend) is accepted only when at least one person is approved.",
@@ -155042,7 +155273,22 @@
             "required": ["policyVersionId", "answers"],
             "additionalProperties": false,
             "description": "The answers to the questions of the policy in force at this step. Every question the person answers needs an answer; a question the system answers is Yes by itself."
-          }
+          },
+          "confirmations": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "employeeId": { "type": "string", "format": "uuid" },
+                "questionCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+                "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+              },
+              "required": ["employeeId", "questionCode"],
+              "additionalProperties": false
+            }
+          },
+          "analysisId": { "type": "string", "format": "uuid" }
         },
         "required": ["lines", "checklist"],
         "description": "Each person is decided once, with one checklist for the group. A group is sent back to its head (RETURN) as a whole: every person or none.",

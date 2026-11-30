@@ -72,6 +72,7 @@ describe('HttpAiServiceClient contract v2', () => {
     const failure = await failureOf(client.readInvoice(invoiceRequest(), never));
     expect(failure.name).toBe(status === 422 ? 'AiServiceDocumentUnreadableError' : 'AiServiceContextRejectedError');
     expect(failure).toMatchObject({ status, serviceCode: code });
+    expect(failure).not.toBeInstanceOf(AiServiceUnavailableError);
     expect(failure.message).not.toContain(TOKEN);
     expect(calls).toHaveLength(1);
   });

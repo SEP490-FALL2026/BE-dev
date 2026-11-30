@@ -10,6 +10,7 @@ import { SpendDecisionRepo } from '../spend/spend-decision.repo';
 import type { SpendStepRecord } from '../spend/spend-step.repo';
 import { GroupSpendHold } from './group-spend-hold.service';
 import { GroupSpendReport } from './group-spend-report.service';
+import type { GroupSpendAnswered } from './group-spend-checklist.service';
 
 export interface SpendRecordInput {
   step: SpendStepRecord;
@@ -18,6 +19,8 @@ export interface SpendRecordInput {
   /** The check the approval is on needs the reserve, and the line of reason the head gave when they confirmed it. */
   usesReserve: boolean;
   reserveReason: string | null;
+  analysisId?: string;
+  crossCheck?: GroupSpendAnswered['crossCheck'];
   now: Date;
 }
 
@@ -86,7 +89,12 @@ export class GroupSpendRecordService {
           : {}),
       });
     }
-    if (outcome === 'APPROVED') await this.holds.hold(tx, actor, request, approved, { checkId: input.checkId, now });
+    if (outcome === 'APPROVED')
+      await this.holds.hold(tx, actor, request, approved, {
+        checkId: input.checkId,
+        now,
+        ...(input.crossCheck === undefined ? {} : { crossCheck: input.crossCheck }),
+      });
     await this.reports.report(tx, actor, request, { ...input, deciderRole, outcome });
 
     const { request: after } = await this.resolution.resolve(tx, actor, request.id, now);

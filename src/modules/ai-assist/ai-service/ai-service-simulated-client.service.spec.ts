@@ -34,6 +34,19 @@ describe('SimulatedAiServiceClient v2', () => {
       AiServiceUnavailableError,
     );
   });
+  it.each(['Tôi dùng sketch   DEMO để thiết kế báo cáo.', 'Tôi dùng ＳＫＥＴＣＨ Demo để thiết kế báo cáo.'])(
+    'quotes the original reason when a normalized held label matches: %s',
+    async (reason) => {
+      const input = accessRequestAnalysisRequestV2Schema.parse(fixture('analysis.request.json'));
+      input.context.requests[0].reason = reason;
+      const { client } = instantClient(0, 1);
+      const answer = await client.analyzeAccessRequest(input, new AbortController().signal);
+      const relation = answer.parsed?.relations.R001_F01;
+      expect(relation?.relation).toBe('CONSISTENT');
+      const quote = relation?.quote;
+      expect(typeof quote === 'string' && quote.length > 0 && reason.includes(quote)).toBe(true);
+    },
+  );
 
   it('returns schema-valid labels, recognizes held software and compares normalized reasons without network', async () => {
     const fetch = jest.spyOn(globalThis, 'fetch');
@@ -49,7 +62,12 @@ describe('SimulatedAiServiceClient v2', () => {
         purpose: 'STATES_TASK',
         quote: 'Thiết kế tài liệu đào tạo với Sketch Demo.',
       });
-      expect(answer.parsed?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote: 'Sketch Demo' });
+      const relation = answer.parsed?.relations.R001_F01;
+      expect(relation?.relation).toBe('CONSISTENT');
+      const quote = relation?.quote;
+      expect(typeof quote === 'string' && quote.length > 0 && input.context.requests[0].reason.includes(quote)).toBe(
+        true,
+      );
       expect(answer.parsed?.pairs.P01).toEqual({ relation: 'SAME', quoteA: null, quoteB: null });
       expect(fetch).not.toHaveBeenCalled();
     } finally {

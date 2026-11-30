@@ -1,6 +1,9 @@
 import { ROLE_GRANTS, type NestedArrayEntry } from './api-collection-registry';
 import { NESTED_ARRAYS_FIRST_HALF } from './api-collection-registry-nested-first-half';
 import { NESTED_ARRAYS_W4_C_VIEW } from './api-collection-registry-nested-w4-c-view';
+import { NESTED_ARRAYS_W5A_B3 } from './api-collection-registry-nested-w5a-b3';
+import { NESTED_ARRAYS_W5A_B4 } from './api-collection-registry-nested-w5a-b4';
+import { NESTED_ARRAYS_W5A_B5 } from './api-collection-registry-nested-w5a-b5';
 import { NESTED_ARRAYS_W5A_B7 } from './api-collection-registry-nested-w5a-b7';
 import { NESTED_ARRAYS_W5A_B8 } from './api-collection-registry-nested-w5a-b8';
 
@@ -359,6 +362,9 @@ export const NESTED_ARRAYS: readonly NestedArrayEntry[] = [
   ...NESTED_ARRAYS_FIRST_HALF,
   ...NESTED_ARRAYS_SECOND_HALF,
   ...NESTED_ARRAYS_W4_C_VIEW,
+  ...NESTED_ARRAYS_W5A_B3,
+  ...NESTED_ARRAYS_W5A_B4,
+  ...NESTED_ARRAYS_W5A_B5,
   ...NESTED_ARRAYS_W5A_B7,
   ...NESTED_ARRAYS_W5A_B8,
   ...NESTED_ARRAYS_W5A_B11,

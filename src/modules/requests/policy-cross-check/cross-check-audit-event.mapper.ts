@@ -1,0 +1,66 @@
+import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import type { ChecklistCrossCheckResult, ChecklistDecision } from '../../policies/public/policy-checklist.types';
+import { accessRequestAuditEvent } from '../access-request/access-request-audit-event.mapper';
+import type { CrossCheckConfirmation, CrossCheckResult } from './policy-cross-check.types';
+
+const confirmationFor = (row: CrossCheckResult, confirmations: readonly CrossCheckConfirmation[]) =>
+  confirmations.find(
+    (item) =>
+      item.requestId === row.requestId &&
+      (item.lineEmployeeId ?? null) === row.lineEmployeeId &&
+      item.questionCode === row.questionCode,
+  );
+
+export function recordedCrossChecks(
+  results: readonly CrossCheckResult[],
+  confirmations: readonly CrossCheckConfirmation[],
+): ChecklistCrossCheckResult[] {
+  return results.map((row) => ({
+    subjectId: row.requestId,
+    lineEmployeeId: row.lineEmployeeId,
+    questionCode: row.questionCode,
+    systemResult: row.systemResult,
+    confirmedNote:
+      row.systemResult === 'FAIL' && row.answer === 'YES' ? (confirmationFor(row, confirmations)?.note ?? null) : null,
+  }));
+}
+
+/** Called only after the decision and its checklist have been written in the same transaction. */
+export function crossCheckAuditEvent(
+  actor: AuthenticatedPrincipal,
+  organizationId: string,
+  input: {
+    requestId: string;
+    stepCode: '1.2' | '1.7';
+    decision: ChecklistDecision;
+    results: readonly CrossCheckResult[];
+    confirmations: readonly CrossCheckConfirmation[];
+    analysisId?: string;
+    employeeIds?: readonly string[];
+  },
+) {
+  if (input.decision !== 'APPROVE') return null;
+  const confirmed = input.results.filter(
+    (row) =>
+      row.requestId === input.requestId &&
+      row.systemResult === 'FAIL' &&
+      row.answer === 'YES' &&
+      confirmationFor(row, input.confirmations),
+  );
+  if (confirmed.length === 0) return null;
+  return accessRequestAuditEvent(
+    actor,
+    organizationId,
+    'ACCESS_REQUEST.CROSS_CHECK_OVERRIDDEN',
+    'ACCESS_REQUEST',
+    input.requestId,
+    {
+      stepCode: input.stepCode,
+      questionCodes: [...new Set(confirmed.map((row) => row.questionCode))],
+      decision: input.decision,
+      notes: confirmed.map((row) => confirmationFor(row, input.confirmations)?.note ?? null),
+      ...(input.analysisId === undefined ? {} : { analysisId: input.analysisId }),
+      ...(input.employeeIds === undefined ? {} : { employeeIds: [...input.employeeIds] }),
+    },
+  );
+}

@@ -76,6 +76,7 @@ describe('GroupSpendHold (FIX-B1 F1)', () => {
       { businessToday: jest.fn().mockResolvedValue('2027-11-15') } as unknown as OrganizationReadApi,
       { endsOfPeople: jest.fn().mockResolvedValue(['2028-02-10']) } as unknown as RequestTermEndsService,
       { getPlanPrice } as unknown as CatalogApi,
+      { hasConfirmedCrossCheck: jest.fn().mockResolvedValue(false) } as never,
     );
 
     // Scenario 1: K2 2027-11-15 -> 2028-02-10 at 500,000/month => next-year line amount must be 1,000,000 (Jan+Feb 2028).
@@ -186,6 +187,7 @@ describe('GroupSpendHold (FIX-B1 F1)', () => {
           billingCycle: 'MONTHLY',
         }),
       } as unknown as CatalogApi,
+      { hasConfirmedCrossCheck: jest.fn().mockResolvedValue(false) } as never,
     );
 
     const noMonthlyReq = groupRequestOf({
@@ -202,5 +204,66 @@ describe('GroupSpendHold (FIX-B1 F1)', () => {
       }),
     ).rejects.toBeInstanceOf(AccessRequestNotPriceableError);
     expect(insertMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('group commitment flags use only approved people', () => {
+  it.each([
+    ['current approved', 'emp-1', false, true],
+    ['prior approved', null, true, true],
+    ['prior rejected', null, false, false],
+    ['current rejected', 'emp-2', false, false],
+    ['neither step', null, false, false],
+  ] as const)('%s', async (_name, conflictingEmployeeId, prior, flagged) => {
+    const actor = {
+      ...ACTOR,
+      appUserId: 'account',
+      subject: 'account',
+      sessionId: 'session',
+      roles: ['SPENDING_APPROVER'],
+      directRoles: ['SPENDING_APPROVER'],
+    };
+    const hold = jest.fn().mockRejectedValue(new Error('stop after flag forwarding'));
+    const hasConfirmedCrossCheck = jest
+      .fn()
+      .mockImplementation((_id: string, options: { lineEmployeeIds?: readonly string[] }) =>
+        Promise.resolve(prior || options.lineEmployeeIds?.includes('emp-2') === true),
+      );
+    const service = new GroupSpendHold(
+      {} as never,
+      {} as never,
+      { hold } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { hasConfirmedCrossCheck } as never,
+    );
+    const request = groupRequestOf();
+    const approved = [{ employeeId: 'emp-1', decision: 'APPROVE' as const }];
+    const crossCheck = {
+      results: conflictingEmployeeId
+        ? [
+            {
+              requestId: request.id,
+              lineEmployeeId: conflictingEmployeeId,
+              questionCode: '1.7-08',
+              systemResult: 'FAIL' as const,
+              answer: 'YES' as const,
+              factCode: 'SAME_GROUP_HELD' as const,
+            },
+          ]
+        : [],
+      confirmations: conflictingEmployeeId
+        ? [{ requestId: request.id, lineEmployeeId: conflictingEmployeeId, questionCode: '1.7-08' }]
+        : [],
+    };
+    await expect(
+      service.hold(TX, actor, request, approved, { checkId: 'check', now: NOW, crossCheck }),
+    ).rejects.toThrow('stop after flag forwarding');
+    if (flagged)
+      expect(hold).toHaveBeenCalledWith(TX, actor, request, 'check', NOW, 1, ['APPROVED_DESPITE_CROSS_CHECK']);
+    else expect(hold).toHaveBeenCalledWith(TX, actor, request, 'check', NOW, 1);
+    if (!conflictingEmployeeId || conflictingEmployeeId === 'emp-2')
+      expect(hasConfirmedCrossCheck).toHaveBeenCalledWith(request.id, { lineEmployeeIds: ['emp-1'] }, TX);
   });
 });

@@ -66,4 +66,9 @@ export class PolicyChecklistApi {
   analysisItemsInForce(tx: DbTx, organizationId: string) {
     return this.judging.analysisItemsInForce(tx, organizationId);
   }
+
+  /** Either step, only for beneficiaries whose latest spend decision approved them. */
+  confirmedCrossCheckRequests(requestIds: readonly string[], tx?: DbTx): Promise<Set<string>> {
+    return this.recording.confirmedCrossCheckRequests(requestIds, tx);
+  }
 }

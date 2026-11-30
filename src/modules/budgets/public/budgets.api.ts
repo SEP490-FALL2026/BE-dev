@@ -10,6 +10,7 @@ import { RunningUncommittedFactsService } from '../running-uncommitted/running-u
 import { LicenseLotCostService } from '../shared-pool-line/license-lot-cost.service';
 import type {
   CommittedAmount,
+  CommitmentFlag,
   CommitmentHoldInput,
   CommitmentReleaseInput,
   ExcessLicenseGrantInput,
@@ -104,6 +105,15 @@ export class BudgetsApi {
   /** The requests, among these, that hold a commitment for the year already, whatever its state and origin, in one read. */
   listRequestsHoldingYear(tx: DbTx, requestIds: readonly string[], year: number): Promise<Set<string>> {
     return this.commitments.requestsHoldingYear(tx, requestIds, year);
+  }
+
+  /** Prior-year flags; an empty entry still means this request already has commitment history. */
+  yearStartFlagsOf(
+    tx: DbTx,
+    requestIds: readonly string[],
+    previousYear: number,
+  ): Promise<Map<string, CommitmentFlag[]>> {
+    return this.commitments.yearStartFlagsOf(tx, requestIds, previousYear);
   }
 
   /** What each of the requests was committed for, one entry for each commitment, in one read (in the caller's transaction when it has one): for a list that counts and adds them. */

@@ -1,10 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { AuditApi } from '../../audit/public/audit.api';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
 import { PolicyDecisionReasonRequiredError } from '../../policies/public/policy-checklist.errors';
 import type { ChecklistBody, ChecklistVerdict } from '../../policies/public/policy-checklist.types';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
+import type { GroupDecisionMetadata } from '../group-request/group-decision.dto';
+import { PolicyCrossCheckService } from '../policy-cross-check/policy-cross-check.service';
+import type { CrossCheckConfirmation, CrossCheckResult } from '../policy-cross-check/policy-cross-check.types';
+import { crossCheckAuditEvent, recordedCrossChecks } from '../policy-cross-check/cross-check-audit-event.mapper';
 import {
   needChecklistDecisionOf,
   peopleWithoutReason,
@@ -21,6 +26,8 @@ export interface GroupSpendAnswered {
   /** One for each person whose need is confirmed, with the reason of a refusal. */
   verdicts: LineVerdict[];
   verdict: ChecklistVerdict;
+  analysisId?: string;
+  crossCheck?: { results: readonly CrossCheckResult[]; confirmations: readonly CrossCheckConfirmation[] };
 }
 
 /**
@@ -30,14 +37,18 @@ export interface GroupSpendAnswered {
  */
 @Injectable()
 export class GroupSpendChecklist {
-  constructor(private readonly checklists: PolicyChecklistApi) {}
+  constructor(
+    private readonly checklists: PolicyChecklistApi,
+    private readonly crossChecks: PolicyCrossCheckService,
+    private readonly audit: AuditApi,
+  ) {}
 
   /** Throws the errors of the checklist; writes nothing. */
   async judge(
     tx: DbTx,
     request: AccessRequestRecord,
     confirmed: readonly { employeeId: string }[],
-    input: { lines: readonly NeedLineVerdict[]; checklist: ChecklistBody },
+    input: GroupDecisionMetadata & { lines: readonly NeedLineVerdict[]; checklist: ChecklistBody },
   ): Promise<GroupSpendAnswered> {
     const decision = needChecklistDecisionOf(input.lines);
     const judged = await this.checklists.judge(tx, {
@@ -50,11 +61,44 @@ export class GroupSpendChecklist {
     const reasoned = withReasons(input.lines, judged.autoReason);
     if (peopleWithoutReason(reasoned).length > 0) throw new PolicyDecisionReasonRequiredError();
 
-    return { decision, verdicts: verdictsOf(confirmed, reasoned as LineVerdict[]), verdict: judged.verdict };
+    const verdicts = verdictsOf(confirmed, reasoned as LineVerdict[]);
+    const crossCheck = await this.checkApproved(tx, request.id, verdicts, judged.verdict, input);
+    return {
+      decision,
+      verdicts,
+      verdict: judged.verdict,
+      ...(input.analysisId === undefined ? {} : { analysisId: input.analysisId }),
+      ...(crossCheck ? { crossCheck } : {}),
+    };
+  }
+
+  private async checkApproved(
+    tx: DbTx,
+    requestId: string,
+    verdicts: readonly NeedLineVerdict[],
+    verdict: ChecklistVerdict,
+    input: GroupDecisionMetadata,
+  ): Promise<GroupSpendAnswered['crossCheck']> {
+    const approved = verdicts.filter((line) => line.decision === 'APPROVE');
+    if (approved.length === 0) return undefined;
+    const confirmations = (input.confirmations ?? []).map(({ employeeId, ...item }) => ({
+      requestId,
+      lineEmployeeId: employeeId,
+      ...item,
+    }));
+    const results = await this.crossChecks.check(tx, {
+      stepCode: '1.7',
+      decision: 'APPROVE',
+      mode: 'ENFORCE',
+      items: approved.map((line) => ({ requestId, lineEmployeeId: line.employeeId })),
+      answers: verdict.answers,
+      confirmations,
+    });
+    return results.length ? { results, confirmations } : undefined;
   }
 
   /** Keeps the answers once for each person, with what was decided of each; called once the group was decided or sent back. */
-  record(
+  async record(
     tx: DbTx,
     actor: AuthenticatedPrincipal,
     request: AccessRequestRecord,
@@ -62,7 +106,7 @@ export class GroupSpendChecklist {
   ): Promise<void> {
     const { answered } = kept;
 
-    return this.checklists.record(tx, {
+    const recording = {
       organizationId: request.organizationId,
       verdict: answered.verdict,
       decision: answered.decision,
@@ -74,6 +118,27 @@ export class GroupSpendChecklist {
         lineEmployeeId: verdict.employeeId,
         decision: verdict.decision,
       })),
+    };
+    if (!answered.crossCheck) return this.checklists.record(tx, recording);
+    const { results, confirmations } = answered.crossCheck;
+    await this.checklists.record(tx, recording, recordedCrossChecks(results, confirmations));
+    const overridden = crossCheckAuditEvent(actor, request.organizationId, {
+      requestId: request.id,
+      stepCode: '1.7',
+      decision: answered.decision,
+      results,
+      confirmations,
+      analysisId: answered.analysisId,
+      employeeIds: [
+        ...new Set(
+          results.flatMap((row) =>
+            row.systemResult === 'FAIL' && row.answer === 'YES' && row.lineEmployeeId !== null
+              ? [row.lineEmployeeId]
+              : [],
+          ),
+        ),
+      ],
     });
+    if (overridden) await this.audit.record(tx, overridden);
   }
 }

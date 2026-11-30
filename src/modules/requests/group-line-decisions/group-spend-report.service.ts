@@ -33,6 +33,7 @@ export class GroupSpendReport {
       checkId: string | null;
       usesReserve: boolean;
       reserveReason: string | null;
+      analysisId?: string;
       now: Date;
       deciderRole: string;
       outcome: 'APPROVED' | 'REJECTED';
@@ -62,14 +63,17 @@ export class GroupSpendReport {
         decided.outcome === 'APPROVED' ? 'ACCESS_REQUEST.SPEND_APPROVED' : 'ACCESS_REQUEST.SPEND_REJECTED',
         'ACCESS_REQUEST_STEP',
         step.id,
-        groupSpendDecidedDetail(request, {
-          verdicts,
-          checkId: decided.checkId,
-          usesReserve: decided.usesReserve,
-          reserveReason: decided.reserveReason,
-          decision: decided.outcome,
-          deciderRole,
-        }),
+        {
+          ...groupSpendDecidedDetail(request, {
+            verdicts,
+            checkId: decided.checkId,
+            usesReserve: decided.usesReserve,
+            reserveReason: decided.reserveReason,
+            decision: decided.outcome,
+            deciderRole,
+          }),
+          ...(decided.analysisId === undefined ? {} : { analysisId: decided.analysisId }),
+        },
       ),
     );
   }
