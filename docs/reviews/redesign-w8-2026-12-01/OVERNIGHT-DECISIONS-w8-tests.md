@@ -104,3 +104,14 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
   `test/integration/dashboards/dashboards-http.integration-spec.ts:108`.
 - Hoàn tác: không có code factory đã đổi; Owner muốn factory mới thì thêm helper opt-in ở file mới,
   không đổi ca cố không có IT hoặc file làn khác.
+
+## D-11 — CHỜ OWNER DUYỆT — T2 giữ đúng cửa kiểm luật
+
+- Câu hỏi: fixture PERPETUAL cũ bị chặn trước luật key binding; làm sao giữ nguyên assertion?
+- Phương án: đổi expected error; tạo lot thật cho ca đã mua và TERM cho ca bundled;
+  chèn dữ liệu để lách guard. Chọn phương án thứ hai qua API đang hỗ trợ.
+- Lý do: lot là hành vi mua perpetual hiện hành; TERM đi tới assertShape bundled trước
+  poolRules, vẫn kiểm đúng 422/PLAN_HAS_NO_SUBSCRIPTION. Không đổi ý nghĩa test.
+- Nguồn: `pkg/t2.md`; `src/modules/catalog/subscription/subscription.service.ts:242`;
+  `src/modules/catalog/subscription/subscription.policy.ts:140`.
+- Hoàn tác: revert riêng fixture T2, giữ assertions và yêu cầu Owner chọn route thay thế.
