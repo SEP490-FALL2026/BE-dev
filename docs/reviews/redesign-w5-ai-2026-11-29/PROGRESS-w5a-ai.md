@@ -12,3 +12,11 @@
 | B13        | nền 847d66cb                          | Hoàn tất bộ kiểm cục bộ §2 | 39 unit, 349 gate qua. OpenAPI 486. Integration dòng nhóm chờ CI lần 2.                                                  | D-10              |
 | T6         | nền 0a62e268                          | Hoàn tất bộ kiểm cục bộ §2 | 170 unit, 349 gate qua. OpenAPI 483 (−3). Hợp đồng HTTP cũ và lịch sử V1/V2 chờ CI.                                      | D-15              |
 | B10        | nền 6098d4b0                          | Hoàn tất bộ kiểm cục bộ §2 | 46 unit, 349 gate qua. OpenAPI 483. Seed có báo cáo ASK_MORE, số đo demo thật còn chờ.                                   | D-16              |
+
+## CI lần 3 trên commit 6fc3851b
+
+Backend CI run 46367134708 qua quality, 10.642 unit, 349 gate, 2.870 HTTP test, E2E smoke và integration in-band. HTTP kiểm đủ ba route trả 404. Các test tích hợp W5a về quyền thẻ, dữ liệu nhóm, hàng chờ và GPU lạnh, PDF, Redis, lịch sử V1/V2 và khóa vận hành đều qua.
+
+CI toàn kho vẫn đỏ ở các shard tích hợp do các ca ngoài làn W5a-ai. Tỷ lệ ASK_MORE từ seed thực trên demo vẫn chờ đo.
+
+[Backend CI lần 3](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46367134708)

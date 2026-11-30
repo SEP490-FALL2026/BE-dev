@@ -95,3 +95,9 @@ D-1 áp dụng 486 − 3 = 483 operation. Bỏ riêng provider RequestsAiSourceA
 Inventory giảm 36 → 35 vì gỡ đúng khóa AI_ACCESS_REQUEST_SUMMARY_ENABLED. Các ca kiểm công tắc tiếp tục trên AI_APPROVER_ASSIST_ENABLED. Ca mới xác minh giá trị cũ còn lưu không hiện và không cập nhật được. Mã và schema HTTP giữ 483 operation.
 
 POL-MF1 xuất bản qua API chuẩn khi thiếu 1.2-08 hoặc 1.7-08. Không ghi đè bản nháp đang khác nội dung seed. Lấy mẫu ASK_MORE từ hàng chờ ba tài khoản giả lập, chỉ tính Request demo. Giữ ngưỡng 20 theo W5A-3 cho tới khi có số đo từ seed thật.
+
+## D-17 — Kết quả cuối theo phạm vi W5a-ai
+
+CI lần 3 trên 6fc3851b qua các ca W5a được chạm/thêm. B9 qua decision-analysis-scan, gồm ca 20 việc và warm-up, B11 qua Redis với dự phòng bộ nhớ, T6 qua 404 cũ và đọc lịch sử, B10 qua inventory cùng ca giá trị cũ còn lưu.
+
+Ba shard tích hợp toàn kho báo các lỗi ngoài phạm vi. Đã ghi kết quả này ở progress để phân biệt với bằng chứng phần W5a-ai. Số đo seed demo thật chưa có.
