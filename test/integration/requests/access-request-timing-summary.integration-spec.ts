@@ -318,7 +318,9 @@ describe('KPI-2 GET /api/v1/access-request-timing-summary (integration, real Pos
   });
 
   it('unions overlapping waits on a 2-NEED GROUP_GRANT (3600s, not 7200s) and excludes SERVICE_ACCOUNT', async () => {
-    const uG = await makeUnit();
+    counter += 1;
+    const uG = await h.departmentWithHead(`P-K2-${counter}`);
+    await h.setItAdminInCharge(uG.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.roomFor(uG);
     const today = h.today();
     const [col1, col2, mSvc] = await h.colleagues(uG, 3);

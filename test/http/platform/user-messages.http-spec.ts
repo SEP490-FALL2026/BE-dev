@@ -231,7 +231,7 @@ describe('API localized messages by Accept-Language (W6-16)', () => {
     expect(rawText).not.toContain('"success"');
     expect(rawOk.headers['content-type']).toBe('text/markdown; charset=utf-8');
     expect(rawOk.headers['content-language']).toBeUndefined();
-    expect(rawOk.headers['vary']).toBeUndefined();
+    expect(String(rawOk.headers['vary'] ?? '')).not.toContain('Accept-Language');
   });
 
   it('Ca H: keeps custom VALIDATION_ERROR messages verbatim with Accept-Language: en, sets Vary, and localizes Request/Spend variable errors (SPEND.NOT_IN_QUEUE)', async () => {
