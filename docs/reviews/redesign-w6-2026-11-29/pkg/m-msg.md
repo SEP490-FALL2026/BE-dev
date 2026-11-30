@@ -15,13 +15,13 @@
 
 | Ca SPEC | Mô tả | Test (`file:line`) | Code (`file:line`) | Trạng thái |
 | --- | --- | --- | --- | --- |
-| A | `Accept-Language: vi` hoặc thiếu header → `vi`, `Content-Language: vi`, giữ `code` & `message` key, thêm `messageText` | `user-messages.spec.ts:28-40`, `http-exception.filter.spec.ts:71-98`, `success-envelope.interceptor.spec.ts:57-83`, `user-messages.http-spec.ts:47-72` | `http-exception.filter.ts:25-39,71-80`, `success-envelope.interceptor.ts:26-52`, `request-locale.decorator.ts:47-58` | PASS unit (HTTP chờ CI #2) |
-| B | `Accept-Language: en` → `en`, `Content-Language: en`, giữ `code` & `message` key | `user-messages.spec.ts:32`, `http-exception.filter.spec.ts:94-95`, `success-envelope.interceptor.spec.ts:68-82`, `user-messages.http-spec.ts:74-100` | `http-exception.filter.ts`, `success-envelope.interceptor.ts` | PASS unit (HTTP chờ CI #2) |
-| C | Header `fr`, `q=0`, `> 256` ký tự → lùi về `vi` + `Content-Language: vi` | `user-messages.spec.ts:33-35`, `user-messages.http-spec.ts:102-116` | `request-locale.decorator.ts:47-58` | PASS unit (HTTP chờ CI #2) |
-| D | Thay biến `{name}` từ `details`; mã ngoài phạm vi giữ câu tiếng Anh cũ & `messageText: null` | `user-messages.spec.ts:42-60`, `http-exception.filter.spec.ts:81-97`, `user-messages.http-spec.ts:118-152` | `user-messages.ts:13-25,41-50` | PASS unit (HTTP chờ CI #2) |
-| E | `COMMON_ERROR_CODES` ra tiếng Việt trên mọi route khi thiếu header/`vi`; `@RawResponse()` không gói | `success-envelope.interceptor.spec.ts:110-118`, `user-messages.http-spec.ts:154-198` | `http-exception.filter.ts`, `success-envelope.interceptor.ts:16-24`, `common-errors.messages.ts` | PASS unit (HTTP chờ CI #2) |
+| A | `Accept-Language: vi` hoặc thiếu header → `vi`, `Content-Language: vi`, giữ `code` & `message` key, thêm `messageText` | `user-messages.spec.ts:28-40`, `http-exception.filter.spec.ts:71-98`, `success-envelope.interceptor.spec.ts:57-83`, `user-messages.http-spec.ts:47-72` | `http-exception.filter.ts:25-39,71-80`, `success-envelope.interceptor.ts:26-52`, `request-locale.decorator.ts:47-58` | PASS (unit + CI #4) |
+| B | `Accept-Language: en` → `en`, `Content-Language: en`, giữ `code` & `message` key | `user-messages.spec.ts:32`, `http-exception.filter.spec.ts:94-95`, `success-envelope.interceptor.spec.ts:68-82`, `user-messages.http-spec.ts:74-100` | `http-exception.filter.ts`, `success-envelope.interceptor.ts` | PASS (unit + CI #4) |
+| C | Header `fr`, `q=0`, `> 256` ký tự → lùi về `vi` + `Content-Language: vi` | `user-messages.spec.ts:33-35`, `user-messages.http-spec.ts:102-116` | `request-locale.decorator.ts:47-58` | PASS (unit + CI #4) |
+| D | Thay biến `{name}` từ `details`; mã ngoài phạm vi giữ câu tiếng Anh cũ & `messageText: null` | `user-messages.spec.ts:42-60`, `http-exception.filter.spec.ts:81-97`, `user-messages.http-spec.ts:118-152` | `user-messages.ts:13-25,41-50` | PASS (unit + CI #4) |
+| E | `COMMON_ERROR_CODES` ra tiếng Việt trên mọi route khi thiếu header/`vi`; `@RawResponse()` không gói | `success-envelope.interceptor.spec.ts:110-118`, `user-messages.http-spec.ts:154-224` | `http-exception.filter.ts`, `success-envelope.interceptor.ts:16-24`, `common-errors.messages.ts` | PASS (unit + CI #4) |
 | F | Gate kiểm đủ `vi`/`en` và `{var} ⊆ details`; xóa/rỗng `en` → gate ĐỎ | `test/gates/user-messages.gate-spec.ts:119-135` | `test/support/user-messages-scope.ts`, `src/app/messages/*.ts` | PASS (`test:gates` 19/19) |
-| G | `info.description` OpenAPI nêu `Accept-Language`/`Content-Language`/`messageText` (không có từ `trim` mới); ví dụ OpenAPI giữ tiếng Anh | `user-messages.http-spec.ts:200-213` | `src/app/configure-application.ts:64-69`, `src/infrastructure/http/dto/success-envelope.dto.ts:3-16` | PASS `openapi:export` (HTTP chờ CI #2) |
+| G | `info.description` OpenAPI nêu `Accept-Language`/`Content-Language`/`messageText` (không có từ `trim` mới); ví dụ OpenAPI giữ tiếng Anh | `user-messages.http-spec.ts:227-242` | `src/app/configure-application.ts:64-69`, `src/infrastructure/http/dto/success-envelope.dto.ts:3-16` | PASS `openapi:export` + CI #4 |
 
 ## Đột biến Ca F (chạy tay)
 
@@ -36,7 +36,7 @@
 - `pnpm openapi:export && pnpm arch:graph && pnpm arch:routes && pnpm arch:docs:check`: PASS (`482` ops, `0` mã nội bộ mới, `hasMessageTextProp=true`)
 - `CI=true pnpm test:gates`: PASS (`19/19` suites, `363/363` tests)
 - `CI=true pnpm jest src/infrastructure/http src/app src/cli/seed/demo-api-client.spec.ts`: PASS (`20/20` suites, `288/288` tests)
-- HTTP + Integration (gồm `user-messages.http-spec.ts` và các file test cũ đã thêm `Accept-Language: en` / `messageText` theo SPEC §10.1): chạy trên CI GitHub #2.
+- HTTP + Integration (gồm `user-messages.http-spec.ts` và các file test cũ đã thêm `Accept-Language: en` / `messageText` theo SPEC §10.1): đã xác nhận trên CI GitHub #4 [`46340005291`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46340005291) (`http-contract` `132/132` `2948/2948` PASS; toàn bộ test sửa cho M-MSG trên `http-contract` và `integration (1/2/3)` đều XANH).
 
 ## Nợ chuyển đợt 8 (mã ngoài phạm vi M-MSG giữ nguyên câu tiếng Anh cũ / `messageText: null`)
 
