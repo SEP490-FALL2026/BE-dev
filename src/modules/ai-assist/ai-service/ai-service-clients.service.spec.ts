@@ -15,10 +15,6 @@ class UnconfiguredModel extends AiServiceClient {
   configured(): boolean {
     return false;
   }
-
-  summarizeQueue(): never {
-    throw new Error('the model is never called here');
-  }
 }
 
 describe('AiServiceClients', () => {

@@ -85,3 +85,7 @@ Job quality run 46344932662 qua unit và gate, đỏ hai subtest của scripts/v
 Run 46345932239 qua integration decision-analysis-rules, decision-analysis-roles, decision-analysis-group, decision-analysis-model, invoice-reading và invoice-reconciliation. Điều kiện thay thế ba route theo SPEC §6.11 đã có kết quả CI thực tế trên các route và ca mới. Báo cáo CI tổng vẫn đỏ ở những bộ test ngoài làn như provisioning, Policies và các luồng giao việc.
 
 Sửa các lỗi của làn trong run này: loại các mã lỗi toàn cục còn lặp trong registry OpenAPI, tiêm mốc GPU lạnh sau thời gian rảnh thử nghiệm, chạy bootstrap của bộ đếm khi dùng Redis thật, và cập nhật kỳ vọng enum đúng migration T4 đã có. Không sửa nghiệp vụ hoặc bỏ ca kiểm. Kiểm lại từ nhánh sau khi hoàn tất T6/B10.
+
+## D-15 — Gỡ tóm tắt T6 và giữ lịch sử
+
+D-1 áp dụng 486 − 3 = 483 operation. Bỏ riêng provider RequestsAiSourceApi, contract gửi V1, mã ví dụ và bound của route đã gỡ. Hai README cập nhật đường đọc đang dùng. Database và codec giữ khả năng đọc lần gọi V1.

@@ -41,15 +41,15 @@ flowchart BT
     dashboards["dashboards"]
     ai_assist["ai-assist"]
   end
-  ai_assist -->|11| audit
+  ai_assist -->|8| audit
   ai_assist -->|2| budgets
   ai_assist -->|4| catalog
   ai_assist -->|2| identity_access
   ai_assist -->|2| licensing
-  ai_assist -->|7| operating_parameters
+  ai_assist -->|6| operating_parameters
   ai_assist -->|2| optimization
-  ai_assist -->|5| organization
-  ai_assist -->|11| requests
+  ai_assist -->|4| organization
+  ai_assist -->|8| requests
   budgets -->|28| audit
   budgets -->|22| catalog
   budgets -->|2| finance
@@ -143,7 +143,7 @@ flowchart BT
   policies -->|7| organization
   requests -->|68| audit
   requests -->|38| budgets
-  requests -->|63| catalog
+  requests -->|62| catalog
   requests -->|2| devices
   requests -->|12| finance
   requests -->|43| identity_access

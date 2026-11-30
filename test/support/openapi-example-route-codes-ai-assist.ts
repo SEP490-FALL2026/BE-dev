@@ -12,17 +12,6 @@ export const ROUTE_ERROR_CODES_AI_ASSIST: Readonly<
     '503': ['AI.PROVIDER_UNAVAILABLE'],
   },
   purchaseInvoiceReadingGet: { '404': ['INVOICE_READING.NOT_FOUND'] },
-  aiAccessRequestSummaryCreate: {
-    '403': ['AI.DISABLED', 'AI.NO_ASSIGNED_STEPS'],
-    '409': ['AI.SOURCE_STALE'],
-    '503': ['AI.PROVIDER_UNAVAILABLE'],
-  },
-  aiAccessRequestSummaryGet: {
-    '404': ['AI.NOT_FOUND'],
-  },
-  aiAccessRequestSummarySource: {
-    '403': ['AI.DISABLED'],
-  },
   accessRequestDecisionAnalysisGet: {
     '403': ['DECISION_ANALYSIS.NOT_STEP_HOLDER'],
     '404': ['DECISION_ANALYSIS.NOT_FOUND'],

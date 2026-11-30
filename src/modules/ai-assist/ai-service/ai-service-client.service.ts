@@ -16,25 +16,15 @@ import {
   type InvoiceExtractionRequestV2,
   type InvoiceExtractionResponseV2,
 } from './ai-contract-v2.types';
-import {
-  AiServiceClient,
-  type AiServiceSettings,
-  type FetchLike,
-  type QueueSummaryServiceRequest,
-  type QueueSummaryServiceResponse,
-  SERVICE_ERROR_CODES,
-  STUB_MODEL_ID,
-  queueSummaryServiceResponseSchema,
-} from './ai-service.types';
+import { AiServiceClient, type AiServiceSettings, type FetchLike, STUB_MODEL_ID } from './ai-service.types';
 
-const QUEUE_SUMMARY_PATH = '/v1/summaries/access-request-queue';
 /** How long the client waits before the one retry of a busy, loading or failing service (design 4.4). */
 const RETRY_BACKOFF_MS = 2_000;
 /** Busy (429), loading (503) and a model error (500) are tried once more; another refusal is final. */
 const RETRIED_STATUSES: ReadonlySet<number> = new Set([429, 500, 503]);
-const KNOWN_CODES: ReadonlySet<string> = new Set(SERVICE_ERROR_CODES);
 const KNOWN_CODES_V2: ReadonlySet<string> = new Set(AI_SERVICE_ERROR_CODES_V2);
-type ServiceRequest = QueueSummaryServiceRequest | AccessRequestAnalysisRequestV2 | InvoiceExtractionRequestV2;
+
+type ServiceRequest = AccessRequestAnalysisRequestV2 | InvoiceExtractionRequestV2;
 
 export interface HttpAiServiceClientOptions {
   fetch?: FetchLike;
@@ -107,11 +97,6 @@ export class HttpAiServiceClient extends AiServiceClient {
 
   configured(): boolean {
     return this.settings !== null;
-  }
-
-  async summarizeQueue(request: QueueSummaryServiceRequest, signal: AbortSignal): Promise<QueueSummaryServiceResponse> {
-    const body = await this.send(request, signal, QUEUE_SUMMARY_PATH);
-    return this.answerOf(body, request.invocationId, queueSummaryServiceResponseSchema);
   }
 
   override async warmup(signal: AbortSignal): Promise<void> {
@@ -198,8 +183,8 @@ export class HttpAiServiceClient extends AiServiceClient {
   private classify(status: number, body: string, path: string): Attempt {
     if (status === 200) return { kind: 'answer', body };
     if (status === 504) return { kind: 'failed', error: new AiServiceTimeoutError(), retry: false };
-    const code = serviceCodeOf(body, path === QUEUE_SUMMARY_PATH ? KNOWN_CODES : KNOWN_CODES_V2);
-    if (path !== QUEUE_SUMMARY_PATH && (status === 400 || status === 413)) {
+    const code = serviceCodeOf(body, KNOWN_CODES_V2);
+    if (status === 400 || status === 413) {
       return { kind: 'failed', error: new AiServiceContextRejectedError(status, code), retry: false };
     }
     if (path === '/v2/extractions/invoice' && status === 422 && code === 'DOCUMENT_UNREADABLE') {

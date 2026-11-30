@@ -23,14 +23,13 @@ operating-parameters, audit, notifications. Được dùng bởi: personnel, das
   `previewBeneficiaryGone(tx, { employeeId, scope })` (MF2-B.3, `P23`): cùng phép xét (`verdictOf`) nhưng **chỉ đọc** — không khóa, không ghi, không báo ai — trả
   `wouldCancel`, `needsItCheck` và `heldToRelease` (cam kết còn giữ chưa chi của các Request sẽ bị hủy, qua `BudgetsApi.heldByRequests`; phần của một dòng nhóm không
   tính). Dùng cho xem trước và cho ghi nghỉ việc (`personnel/departure-deadline`).
-- `RequestsAiSourceApi` ([public/requests-ai-source.api.ts](public/requests-ai-source.api.ts)) — `openStepsHeldBy`: bước nhu
-  cầu và bước duyệt chi đang chờ một người (cùng bộ lọc với hai hàng đợi `need-decision-queue` và hàng đợi của người duyệt chi),
-  sớm giao trước, lý do đầy đủ cắt 1000 ký tự; `stillHeldBy`: bước nào còn mở và còn giao người đó. Nguồn của tóm tắt AI (US-15-05).
+- `RequestsDecisionFactsApi` ([public/requests-decision-facts.api.ts](public/requests-decision-facts.api.ts)) đọc các bước đang mở và căn cứ theo người giữ bước. Request nhóm đọc theo từng người của dòng.
+- `RequestsPurchaseInvoiceReadApi` ([public/requests-purchase-invoice-read.api.ts](public/requests-purchase-invoice-read.api.ts)) trả dữ kiện hóa đơn, lượng và giá được duyệt, cam kết cùng thứ tự tệp kèm cho phiếu Finance.
 - Worker gọi (`src/worker/request-work.job.ts`): `StepRedeterminationSweepApi.sweep` — lưới an toàn chuyển bước
   (US-05-11, US-05-12); `StepSlaSweepApi.sweep` — nhắc bước trễ, báo tồn đọng (US-05-09, US-05-10);
   `RequestStatusProjectorApi.project` — chiếu audit event của request thành thông báo inbox (US-05-15). File:
   `public/step-redetermination-sweep.api.ts`, `public/step-sla-sweep.api.ts`, `public/request-status-projector.api.ts`.
-- `public/requests.types.ts` — `OpenRequestOfBeneficiary`, `AiSourceStep`; `public/requests.extension-points.ts` —
+- `public/requests.types.ts` — `OpenRequestOfBeneficiary`; `public/requests.extension-points.ts` —
   `RequestOutcomeListeners`, `RequestOutcomeEvent`, `TransferGraceHoldContributions`, `TransferGraceHoldContribution`, `TransferGraceHolding`.
 
 ## Bảng sở hữu

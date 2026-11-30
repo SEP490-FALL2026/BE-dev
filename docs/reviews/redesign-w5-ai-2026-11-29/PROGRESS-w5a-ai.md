@@ -10,3 +10,4 @@
 | B11        | nền 63fa7c29                          | Hoàn tất bộ kiểm cục bộ §2 | 14 unit, 349 gate qua. OpenAPI 486 (+2). HTTP, PostgreSQL và Redis chờ CI.                                               | D-8               |
 | B8 cột F4  | nền 6bcb27f6                          | Hoàn tất bộ kiểm cục bộ §2 | 21 unit, 349 gate qua. OpenAPI 486. Chọn tệp theo vị trí, đối chiếu VERIFIED.                                            | D-9               |
 | B13        | nền 847d66cb                          | Hoàn tất bộ kiểm cục bộ §2 | 39 unit, 349 gate qua. OpenAPI 486. Integration dòng nhóm chờ CI lần 2.                                                  | D-10              |
+| T6         | nền 0a62e268                          | Hoàn tất bộ kiểm cục bộ §2 | 170 unit, 349 gate qua. OpenAPI 483 (−3). Hợp đồng HTTP cũ và lịch sử V1/V2 chờ CI.                                      | D-15              |

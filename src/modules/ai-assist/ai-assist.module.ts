@@ -39,17 +39,8 @@ import { AiInvocationRepo } from './invocation/invocation.repo';
 import { ProviderModeService } from './invocation/provider-mode.service';
 import { RequestAnalysisRepo } from './invocation/request-analysis.repo';
 import { InvoiceReadingRepo } from './invocation/invoice-reading.repo';
-import { QueueSummaryRunService } from './queue-summary/queue-summary-run.service';
-import { QueueSummaryService } from './queue-summary/queue-summary.service';
 
-/**
- * The AI summary of the approval queue of a person (`US-15-05`): the client of the AI service, the record of each call and what was
- * said in it (`ai_invocations`, `ai_invocation_contents`), and the use case. It reads the steps through the facade of `requests`, the
- * two switches and the mode (`AI_PROVIDER_MODE`) through the operating parameters, and writes the audit trail. Each call is answered
- * by the source of its mode (`AiServiceClients`): the AI service, or the simulation that calls no model. The settings of the AI
- * service are checked when the module is mounted: none means the feature answers that it is unavailable in the mode MODEL, an
- * address without its token stops the start.
- */
+/** AI decision analysis, invoice reading, Finance reconciliation and protected invocation history. */
 @Module({
   imports: [
     DatabaseModule,
@@ -76,8 +67,6 @@ import { QueueSummaryService } from './queue-summary/queue-summary.service';
     AiInvocationContentRepo,
     { provide: AiInvocationHistoryStore, useExisting: AiInvocationContentRepo },
     InvocationContentQueryService,
-    QueueSummaryRunService,
-    QueueSummaryService,
     InvoiceReconciliationService,
     AnalysisClock,
     AnalysisInvocationService,
@@ -101,7 +90,6 @@ import { QueueSummaryService } from './queue-summary/queue-summary.service';
   ],
   exports: [
     InvoiceReadingService,
-    QueueSummaryService,
     InvocationContentQueryService,
     InvoiceReconciliationService,
     DecisionAnalysisService,
