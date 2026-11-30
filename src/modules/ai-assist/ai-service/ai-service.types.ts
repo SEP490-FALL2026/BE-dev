@@ -138,6 +138,10 @@ export abstract class AiServiceClient {
   /** False when no AI service is configured: the feature answers that it is unavailable and sends nothing. */
   abstract configured(): boolean;
 
+  warmup(signal: AbortSignal): Promise<void> {
+    return signal.aborted ? Promise.reject(new Error('Warm-up was cancelled.')) : Promise.resolve();
+  }
+
   abstract analyzeAccessRequest(
     request: AccessRequestAnalysisRequestV2,
     signal: AbortSignal,

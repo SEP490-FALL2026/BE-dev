@@ -16,6 +16,7 @@ const stepSelect = {
   kind: true,
   assigneeEmployeeId: true,
   createdAt: true,
+  assignedAt: true,
   request: { select: { organizationId: true, ticketId: true, type: true } },
 } satisfies Prisma.AccessRequestStepSelect;
 
@@ -125,6 +126,13 @@ export class DecisionFactsRepo {
       { isolationLevel: 'RepeatableRead' },
     );
     return { items, total };
+  }
+
+  openStep(id: string) {
+    return this.prisma.accessRequestStep.findFirst({
+      where: { ...active, id, assigneeEmployeeId: { not: null } },
+      select: stepSelect,
+    });
   }
 
   scan(cursor: DecisionStepCursor | null, limit: number) {

@@ -41,3 +41,9 @@ Tự chốt các file nối facade Requests cho 404/403, repo chỉ đọc dòng
 Owner giao làm luôn phần tích hợp. B7 thêm `PolicyChecklistApi.analysisItemsInForce` và triển khai dùng lại truy vấn phiên bản đã phát hành hiện có trong `ChecklistJudgeService`. Facade chỉ trả code câu đối chiếu và câu SYSTEM của 1.2/1.7. Giới hạn phản hồi policyChecks là 4 trên Request và 24 trên phiếu sáu mục (mỗi bước tối đa ba câu SYSTEM và một đối chiếu). Không sửa luồng ghi hoặc quyết định của Policies.
 
 Ghi nhận khi đối chiếu lại SPEC §6.5: route F5 của B8 hiện dùng `PURCHASE_INVOICE.RECONCILIATION_READ`, SPEC ghi `PURCHASE_INVOICE.RECONCILIATION_FOUND`. Cần sửa message ở lượt bổ sung F4 của B8 hoặc trong bản sửa B8 riêng.
+
+## D-7 — Dấu vân tay và vùng file B9
+
+Wire V2 hiện là schema strict, không có trường stepKind. B9 giữ nguyên contract V2 và bộ vàng, đặt thứ tự stepKind cùng context/version/provider ở đầu vào hash để thay bước đổi dấu vân tay. Thêm chỉ đọc bước hiện tại vào facade Requests, hàm warm-up vào client AI và port đọc trạng thái cho thẻ. D-1 áp dụng cho 483 + 1 = 484 operation.
+
+Phạm vi nối thêm gồm repo hàng chờ của T4 để trả kết quả theo lô và loại dòng hết hiệu lực, repo đọc của Requests để kiểm người giữ bước hiện tại, registry và tài liệu sinh tự động do route feedback. Giữ dữ liệu ngữ cảnh V2 và hậu kiểm riêng; ghi retry trong giao dịch kết thúc để lần khởi động sau lấy được việc.

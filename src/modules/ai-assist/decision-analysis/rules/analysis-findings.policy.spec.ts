@@ -1,5 +1,6 @@
-import type { AnalysisFact, AnalysisFacts } from '../facts/analysis-facts.types';
-import { findingsOf, type AnalysisReadings } from './analysis-findings.policy';
+import type { AnalysisReadings } from '../decision-analysis.types';
+import type { AnalysisFact, AnalysisFacts } from '../analysis-facts.types';
+import { findingsOf } from './analysis-findings.policy';
 import { levelOf } from './analysis-level.policy';
 
 const request: AnalysisFacts = {
@@ -88,6 +89,24 @@ describe('decision-analysis rules', () => {
     const facts = [fact('SAME_GROUP_OPEN')];
     const findings = findingsOf({ ...request, facts }, { duplicate: 'DISTINCT', reason: 'STATES_TASK' });
     expect(levelOf(findings)).toBe('CONSIDER');
+  });
+
+  it('never lowers the minimum risk from deterministic findings', () => {
+    const levels = ['NO_ISSUE_FOUND', 'CONSIDER', 'ASK_MORE'];
+    const codes = ['SAME_GROUP_HELD', 'DEPT_HAS_EQUIVALENT', 'EQUIVALENT_ASSESSED', 'TERM'] as const;
+    const subsets = Array.from({ length: 2 ** codes.length }, (_, mask) =>
+      codes.filter((_, index) => (mask & (1 << index)) !== 0),
+    );
+    for (const selected of subsets) {
+      const source = { ...request, facts: selected.map((code) => fact(code)) };
+      const minimum = levels.indexOf(levelOf(findingsOf(source, null)));
+      for (const relation of ['SILENT', 'CONTRADICTS', 'CONSISTENT'] as const) {
+        for (const reason of ['STATES_TASK', 'NO_TASK'] as const) {
+          const facts = selected.map((factCode) => ({ factCode, relation }));
+          expect(levels.indexOf(levelOf(findingsOf(source, { reason, facts })))).toBeGreaterThanOrEqual(minimum);
+        }
+      }
+    }
   });
 
   it('has no issue on a complete reason with no findings', () => {

@@ -1,4 +1,4 @@
-import { Controller, Get, HttpStatus, Param, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ApiErrorResponses,
@@ -11,6 +11,8 @@ import { AuthenticatedOnly } from '../../../infrastructure/security/decorators/a
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import {
+  DecisionAnalysisFeedbackBodyDto,
+  DecisionAnalysisFeedbackResponseDto,
   DecisionAnalysisIdDto,
   DecisionAnalysisListResponseDto,
   DecisionAnalysisQueryDto,
@@ -18,6 +20,7 @@ import {
   TicketDecisionAnalysisResponseDto,
 } from './decision-analysis.dto';
 import { decisionAnalysisErrorExample, toDecisionAnalysisApiException } from './decision-analysis.http-errors';
+import { DecisionAnalysisFeedbackService } from './decision-analysis-feedback.service';
 import { DecisionAnalysisService } from './decision-analysis.service';
 
 const auth = [UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE] as const;
@@ -40,7 +43,10 @@ const invalid = {
 @ApiTags('ai-assist')
 @Controller({ version: '1' })
 export class DecisionAnalysisController {
-  constructor(private readonly analyses: DecisionAnalysisService) {}
+  constructor(
+    private readonly analyses: DecisionAnalysisService,
+    private readonly feedback: DecisionAnalysisFeedbackService,
+  ) {}
 
   @Get('access-requests/:id/decision-analysis')
   @AuthenticatedOnly()
@@ -90,5 +96,32 @@ export class DecisionAnalysisController {
   @ApiErrorResponses(...auth, invalid)
   list(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Query() query: DecisionAnalysisQueryDto) {
     return this.analyses.list(actor, { page: query.page, pageSize: query.pageSize, levels: query.level });
+  }
+
+  @Post('access-requests/:id/decision-analysis/feedback')
+  @AuthenticatedOnly()
+  @ApiOperation({
+    operationId: 'accessRequestDecisionAnalysisFeedback',
+    summary: 'Record feedback on a decision analysis',
+  })
+  @ApiSuccessResponse(DecisionAnalysisFeedbackResponseDto, {
+    status: HttpStatus.CREATED,
+    message: 'DECISION_ANALYSIS.FEEDBACK_RECORDED',
+    description: 'Feedback from the caller who holds the current decision step.',
+  })
+  @ApiErrorResponses(...auth, missing, forbidden, {
+    ...invalid,
+    examples: [VALIDATION_EXAMPLE, decisionAnalysisErrorExample('EMPLOYEE_REQUIRED')],
+  })
+  async recordFeedback(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: DecisionAnalysisIdDto,
+    @Body() input: DecisionAnalysisFeedbackBodyDto,
+  ) {
+    try {
+      return await this.feedback.record(actor, params.id, input);
+    } catch (error) {
+      throw toDecisionAnalysisApiException(error);
+    }
   }
 }

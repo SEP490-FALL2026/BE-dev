@@ -5,6 +5,7 @@
 export const API_COVERAGE_REVIEW: readonly string[] = [
   'GET /api/v1/access-requests/{id}/decision-analysis',
   'GET /api/v1/request-tickets/{id}/decision-analysis',
+  'POST /api/v1/access-requests/{id}/decision-analysis/feedback',
   'GET /api/v1/decision-analyses',
   'GET /api/v1/vendor-account-discrepancies',
   'POST /api/v1/vendor-account-discrepancies/{id}/decision',

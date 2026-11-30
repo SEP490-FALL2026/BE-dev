@@ -1,19 +1,14 @@
-import type { AnalysisFact, AnalysisFactCode, AnalysisFacts } from '../facts/analysis-facts.types';
-import { ANALYSIS_LEVELS, FINDING_CODES, type AnalysisLevel, type FindingCode } from '../decision-analysis.types';
+import type { AnalysisFact, AnalysisFactCode, AnalysisFacts } from '../analysis-facts.types';
+import {
+  ANALYSIS_LEVELS,
+  FINDING_CODES,
+  type AnalysisLevel,
+  type FindingCode,
+  type AnalysisReadings,
+  type FactReading,
+} from '../decision-analysis.types';
 
 export const REASON_MIN_CHARS = 20;
-type ReadingRelation = 'SILENT' | 'CONTRADICTS' | 'CONSISTENT';
-interface FactReading {
-  factCode: AnalysisFactCode;
-  relation: ReadingRelation;
-  quote?: string;
-}
-export interface AnalysisReadings {
-  facts?: readonly FactReading[];
-  duplicate?: 'SAME' | 'ONE_MISSING' | 'DISTINCT';
-  reason?: 'NO_TASK' | 'STATES_TASK';
-}
-
 export interface AnalysisFinding {
   code: FindingCode;
   level: AnalysisLevel;

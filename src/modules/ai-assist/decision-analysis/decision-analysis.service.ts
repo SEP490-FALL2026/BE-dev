@@ -1,12 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { pageOf } from '../../../core/application/pagination';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { RequestsDecisionFactsApi } from '../../requests/public/requests-decision-facts.api';
 import { DecisionAnalysisReadRepo } from './decision-analysis-read.repo';
+import { DecisionAnalysisModelPort, type AnalysisModelView } from './decision-analysis-model.types';
 import { DecisionAnalysisError } from './decision-analysis.errors';
 import { AnalysisFactsService } from './facts/analysis-facts.service';
-import type { AnalysisFacts } from './facts/analysis-facts.types';
+import type { AnalysisFacts } from './analysis-facts.types';
 import { levelOfItems, ruleAnalysisOf } from './rules/analysis-rules.policy';
 import type { AnalysisLevel } from './decision-analysis.types';
 
@@ -38,9 +39,10 @@ function policyOf(row: AnalysisFacts) {
   };
 }
 
-function analysisOf(row: AnalysisFacts, model: ModelState) {
+function analysisOf(row: AnalysisFacts, model: ModelState | AnalysisModelView) {
   const policy = policyOf(row);
-  const { level, findings: found } = ruleAnalysisOf(row, null);
+  const readings = 'readings' in model ? (model.readings.get(row.requestId) ?? null) : null;
+  const { level, findings: found, questions } = ruleAnalysisOf(row, readings);
   const facts = row.facts.slice(0, FACT_LIMIT).map((entry) => ({
     code: entry.code,
     label: entry.label,
@@ -49,31 +51,33 @@ function analysisOf(row: AnalysisFacts, model: ModelState) {
     computedAt: entry.observedAt,
   }));
   return {
-    ...model,
+    analysisId: model.analysisId,
+    invocationId: model.invocationId,
+    modelStatus: model.modelStatus,
+    simulated: model.simulated,
     requestId: row.requestId,
     stepId: row.stepId,
     stepKind: stepKindOf(row),
     level,
-    provisional: true,
+    provisional: model.modelStatus !== 'DONE',
     sourcesChecked: { done: facts.filter((entry) => entry.code !== 'DATA_MISSING').length, total: facts.length },
     policyChecks: policy.checks,
     policyPassed: { passed: policy.passed, total: policy.total },
     findings: found,
     facts,
-    questions: found
-      .filter((entry) => entry.level === 'ASK_MORE')
-      .slice(0, 2)
-      .map((entry) => ({
-        findingCode: entry.code,
-        text: entry.sentence,
-        byModel: false,
-      })),
+    questions: questions.map((entry) => {
+      const suggestion =
+        'questions' in model
+          ? model.questions.find((item) => item.requestId === row.requestId && item.findingCode === entry.findingCode)
+          : undefined;
+      return { findingCode: entry.findingCode, text: suggestion?.text ?? entry.text, byModel: Boolean(suggestion) };
+    }),
   };
 }
 
-function listItemOf(row: AnalysisFacts) {
+function listItemOf(row: AnalysisFacts, model?: AnalysisModelView) {
   const policy = policyOf(row);
-  const { level, findings: found } = ruleAnalysisOf(row, null);
+  const { level, findings: found } = ruleAnalysisOf(row, model?.readings.get(row.requestId) ?? null);
   const main = found[0];
   return {
     requestId: row.requestId,
@@ -81,7 +85,7 @@ function listItemOf(row: AnalysisFacts) {
     stepKind: stepKindOf(row),
     ticketRef: row.ticketId,
     level,
-    provisional: true,
+    provisional: model?.modelStatus !== 'DONE',
     mainFinding: main ? { code: main.code, label: main.sentence } : null,
     policyPassed: { passed: policy.passed, total: policy.total },
   };
@@ -94,6 +98,7 @@ export class DecisionAnalysisService {
     private readonly requests: RequestsDecisionFactsApi,
     private readonly parameters: OperatingParametersApi,
     private readonly analyses: DecisionAnalysisReadRepo,
+    @Optional() private readonly model?: DecisionAnalysisModelPort,
   ) {}
 
   async forRequest(actor: AuthenticatedPrincipal, id: string) {
@@ -101,7 +106,7 @@ export class DecisionAnalysisService {
     if (!row)
       throw new DecisionAnalysisError((await this.requests.requestExists(id)) ? 'NOT_STEP_HOLDER' : 'NOT_FOUND');
     if (row.subjectKind === 'GROUP') throw new DecisionAnalysisError('EMPLOYEE_REQUIRED');
-    return { analysis: analysisOf(row, await this.modelOf('REQUEST', id, [row.stepId])) };
+    return { analysis: analysisOf(row, await this.resolveModel('REQUEST', id, [row])) };
   }
 
   async forTicket(actor: AuthenticatedPrincipal, id: string) {
@@ -109,18 +114,17 @@ export class DecisionAnalysisService {
     if (requestIds === null) throw new DecisionAnalysisError('NOT_FOUND');
     const rows = await this.facts.collect(actor, requestIds);
     if (rows.length === 0) throw new DecisionAnalysisError('NOT_STEP_HOLDER');
-    const model = await this.modelOf(
-      'TICKET',
-      id,
-      rows.map((row) => row.stepId),
-    );
+    const model = await this.resolveModel('TICKET', id, rows);
     const sections = rows.map((row) => analysisOf(row, model));
     return {
       analysis: {
-        ...model,
+        analysisId: model.analysisId,
+        invocationId: model.invocationId,
+        modelStatus: model.modelStatus,
+        simulated: model.simulated,
         ticketId: id,
         level: levelOfItems(sections),
-        provisional: true,
+        provisional: model.modelStatus !== 'DONE',
         sourcesChecked: {
           done: sections.reduce((sum, entry) => sum + entry.sourcesChecked.done, 0),
           total: sections.reduce((sum, entry) => sum + entry.sourcesChecked.total, 0),
@@ -141,7 +145,7 @@ export class DecisionAnalysisService {
         questions: sections
           .flatMap((row) => row.questions.map((entry) => ({ ...entry, requestId: row.requestId })))
           .slice(0, 2),
-        pairs: [],
+        pairs: 'pairs' in model ? model.pairs : [],
       },
     };
   }
@@ -158,13 +162,25 @@ export class DecisionAnalysisService {
       actor,
       source.items.map((item) => item.requestId),
     );
-    const items = rows.map(listItemOf);
+    const models = await this.model?.resolveRequests(rows);
+    const items = rows.map((row) => listItemOf(row, models?.get(row.requestId)));
     if (!filtering) return { ...pageOf(items, source.total, query.page, query.pageSize), truncated: false };
     const filtered = items.filter((item) => query.levels?.includes(item.level));
     return {
       ...pageOf(filtered.slice(skip, skip + query.pageSize), filtered.length, query.page, query.pageSize),
       truncated: source.total > ANALYSIS_LIST_LIMIT,
     };
+  }
+
+  private resolveModel(kind: 'REQUEST' | 'TICKET', id: string, rows: AnalysisFacts[]) {
+    return (
+      this.model?.resolve(kind, id, rows) ??
+      this.modelOf(
+        kind,
+        id,
+        rows.map((row) => row.stepId),
+      )
+    );
   }
 
   private async modelOf(

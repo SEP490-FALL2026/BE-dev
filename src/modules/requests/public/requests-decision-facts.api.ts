@@ -143,6 +143,26 @@ export class RequestsDecisionFactsApi {
     return this.facts.page(employeeId, skip, take);
   }
 
+  async openAnalysisStep(id: string) {
+    const row = await this.facts.openStep(id);
+    if (!row?.assigneeEmployeeId) return null;
+    const account = (await this.identityAccess.accountIdsOfEmployees([row.assigneeEmployeeId])).get(
+      row.assigneeEmployeeId,
+    );
+    if (!account) return null;
+    return {
+      stepId: row.id,
+      requestId: row.requestId,
+      organizationId: row.request.organizationId,
+      stepKind: row.kind === 'NEED' ? ('NEED' as const) : ('SPEND' as const),
+      assigneeEmployeeId: row.assigneeEmployeeId,
+      assigneeAppUserId: account,
+      ticketId: row.request.ticketId,
+      isGroup: row.request.type === 'GROUP_GRANT',
+      assignedAt: row.assignedAt,
+    };
+  }
+
   async openStepsAfter(cursor: DecisionStepCursor | null, limit: number) {
     const rows = await this.facts.scan(cursor, limit);
     const accounts = await this.identityAccess.accountIdsOfEmployees([

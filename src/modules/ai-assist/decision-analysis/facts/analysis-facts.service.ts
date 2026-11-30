@@ -5,7 +5,7 @@ import { LicensingApi } from '../../../licensing/public/licensing.api';
 import { OptimizationDecisionFactsApi } from '../../../optimization/public/optimization-decision-facts.api';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import { RequestsDecisionFactsApi } from '../../../requests/public/requests-decision-facts.api';
-import type { AnalysisFact, AnalysisFactCode, AnalysisFacts } from './analysis-facts.types';
+import type { AnalysisFact, AnalysisFactCode, AnalysisFacts } from '../analysis-facts.types';
 import { filterByRole } from './analysis-visibility.policy';
 
 type RequestSource = Awaited<ReturnType<RequestsDecisionFactsApi['factsOf']>>[number];
@@ -181,6 +181,7 @@ export class AnalysisFactsService {
     const check = row.sameGroupHeld;
     return {
       requestId: row.requestId,
+      organizationId: row.organizationId,
       stepId: row.stepId,
       ticketId: row.ticketId,
       subjectKind: row.subjectKind,

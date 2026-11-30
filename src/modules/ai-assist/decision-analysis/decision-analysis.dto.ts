@@ -112,3 +112,18 @@ export class TicketDecisionAnalysisResponseDto extends createZodDto(
   successEnvelopeSchema(z.strictObject({ analysis: ticket })),
 ) {}
 export class DecisionAnalysisListResponseDto extends createZodDto(successEnvelopeSchema(list)) {}
+
+export class DecisionAnalysisFeedbackBodyDto extends createZodDto(
+  z
+    .strictObject({
+      findingCode: findingCode.optional(),
+      factCode: z.string().trim().min(1).max(40).optional(),
+      verdict: z.enum(['USEFUL', 'WRONG']),
+      note: z.string().trim().min(1).max(500).optional(),
+    })
+    .refine((body) => (body.findingCode === undefined) !== (body.factCode === undefined)),
+) {}
+
+export class DecisionAnalysisFeedbackResponseDto extends createZodDto(
+  successEnvelopeSchema(z.strictObject({ feedbackId: z.uuid() })),
+) {}

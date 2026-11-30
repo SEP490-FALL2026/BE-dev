@@ -25,6 +25,11 @@ export const ROUTE_ERROR_CODES_AI_ASSIST: Readonly<
     '404': ['DECISION_ANALYSIS.NOT_FOUND'],
     '422': ['VALIDATION_ERROR'],
   },
+  accessRequestDecisionAnalysisFeedback: {
+    '403': ['DECISION_ANALYSIS.NOT_STEP_HOLDER'],
+    '404': ['DECISION_ANALYSIS.NOT_FOUND'],
+    '422': ['DECISION_ANALYSIS.EMPLOYEE_REQUIRED', 'VALIDATION_ERROR'],
+  },
   decisionAnalysisList: { '422': ['VALIDATION_ERROR'] },
   aiInvocationContentGet: {
     '404': ['AI.NOT_FOUND'],

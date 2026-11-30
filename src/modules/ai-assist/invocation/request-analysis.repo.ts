@@ -44,6 +44,14 @@ export class RequestAnalysisRepo {
     return row ? decode(row) : null;
   }
 
+  async findLiveFor(inputs: readonly NewRequestAnalysis[], tx?: DbTx): Promise<RequestAnalysisRecord[]> {
+    if (inputs.length === 0) return [];
+    const rows = await (tx ?? this.prisma).requestAnalysis.findMany({
+      where: { OR: inputs.map((input) => ({ ...keyOf(input), stepId: input.stepId })), status: { in: liveStatuses } },
+    });
+    return rows.map(decode);
+  }
+
   async insertPending(input: NewRequestAnalysis, tx?: DbTx): Promise<RequestAnalysisRecord | null> {
     const db = tx ?? this.prisma;
     await db.$executeRaw`INSERT INTO request_analyses (id, organization_id, subject_kind, subject_id, step_id, step_kind, fingerprint, provider_mode, attempt, not_before, status)
@@ -79,6 +87,17 @@ export class RequestAnalysisRepo {
       WHERE id=(SELECT id FROM request_analyses WHERE status='PENDING' AND not_before<=now() ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
       AND status='PENDING' RETURNING ${columns}`);
     return rows[0] ? decode(rows[0]) : null;
+  }
+
+  async retireStale(id: string): Promise<boolean> {
+    return (
+      (
+        await this.prisma.requestAnalysis.updateMany({
+          where: { id, status: 'DONE' },
+          data: { status: 'FAILED', errorCode: 'AI.SOURCE_STALE', readings: Prisma.DbNull },
+        })
+      ).count === 1
+    );
   }
 
   async attachInvocation(tx: DbTx, id: string, invocationId: string): Promise<boolean> {

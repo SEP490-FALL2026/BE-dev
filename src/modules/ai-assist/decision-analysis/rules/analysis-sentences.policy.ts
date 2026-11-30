@@ -1,4 +1,4 @@
-import type { AnalysisFacts } from '../facts/analysis-facts.types';
+import type { AnalysisFacts } from '../analysis-facts.types';
 import type { FindingCode } from '../decision-analysis.types';
 import type { AnalysisFinding } from './analysis-findings.policy';
 
@@ -18,4 +18,17 @@ export function sentenceOf(finding: AnalysisFinding, facts: AnalysisFacts): stri
   return finding.code === 'DEPT_HAS_EQUIVALENT' && label
     ? `Công cụ tương đương đã ghi nhận là ${label}.`
     : sentences[finding.code];
+}
+
+const questions: Partial<Record<FindingCode, string>> = {
+  DUP_HELD_UNUSED: 'Vì sao quyền đang giữ chưa dùng được cho công việc này?',
+  DUP_HELD: 'Gói đang giữ chưa đáp ứng phần nào của công việc?',
+  DUP_OPEN: 'Hai Request này phục vụ những công việc nào khác nhau?',
+  DEPT_HAS_EQUIVALENT: 'Công cụ tương đương còn thiếu chức năng nào?',
+  REASON_NO_TASK: 'Bạn sẽ dùng phần mềm để thực hiện công việc cụ thể nào?',
+  REASON_CONTRADICTS_DATA: 'Bạn cần dùng phần mềm trong thời hạn nào?',
+};
+
+export function questionOf(finding: AnalysisFinding): string {
+  return questions[finding.code] ?? 'Bạn có thể bổ sung căn cứ cho Request này không?';
 }

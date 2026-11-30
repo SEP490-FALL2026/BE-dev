@@ -1,4 +1,4 @@
-import type { AnalysisRole } from './analysis-visibility.policy';
+export type AnalysisRole = 'NEED' | 'SPEND' | 'SPEND_ONE_STEP';
 
 export type AnalysisFactCode =
   | 'SAME_GROUP_HELD'
@@ -27,6 +27,7 @@ export interface AnalysisFact {
 
 export interface AnalysisFacts {
   requestId: string;
+  organizationId?: string;
   stepId: string;
   ticketId: string | null;
   subjectKind: 'REQUEST' | 'GROUP';

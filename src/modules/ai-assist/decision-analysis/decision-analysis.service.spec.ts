@@ -3,7 +3,7 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import type { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import type { RequestsDecisionFactsApi } from '../../requests/public/requests-decision-facts.api';
 import type { AnalysisFactsService } from './facts/analysis-facts.service';
-import type { AnalysisFacts } from './facts/analysis-facts.types';
+import type { AnalysisFacts } from './analysis-facts.types';
 import { DecisionAnalysisService } from './decision-analysis.service';
 import { DecisionAnalysisError } from './decision-analysis.errors';
 

@@ -1,4 +1,4 @@
-export type AnalysisRole = 'NEED' | 'SPEND' | 'SPEND_ONE_STEP';
+import type { AnalysisRole } from '../analysis-facts.types';
 
 const common = ['SAME_GROUP_HELD', 'BUDGET_AFTER', 'STOCK_FREE', 'TERM', 'DATA_MISSING'];
 const spend = ['EQUIVALENT_ASSESSED', 'RESERVE_USED', 'TERM_CROSS_YEAR'];

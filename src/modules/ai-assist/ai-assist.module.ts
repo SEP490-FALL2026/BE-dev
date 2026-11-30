@@ -13,6 +13,15 @@ import { AiServiceClients } from './ai-service/ai-service-clients.service';
 import { aiServiceSettingsFrom } from './ai-service/ai-service-environment.policy';
 import { SimulatedAiServiceClient } from './ai-service/ai-service-simulated-client.service';
 import { AiServiceClient } from './ai-service/ai-service.types';
+import { AnalysisInvocationService } from './decision-analysis-model/analysis-invocation.service';
+import { AnalysisModelViewService } from './decision-analysis-model/analysis-model-view.service';
+import { AnalysisClock } from './decision-analysis-model/analysis-clock.service';
+import { AnalysisRunService } from './decision-analysis-model/analysis-run.service';
+import { AnalysisWorkService } from './decision-analysis-model/analysis-work.service';
+import { DecisionAnalysisFeedbackRepo } from './decision-analysis/decision-analysis-feedback.repo';
+import { DecisionAnalysisFeedbackService } from './decision-analysis/decision-analysis-feedback.service';
+import { DecisionAnalysisInputsService } from './decision-analysis/decision-analysis-inputs.service';
+import { DecisionAnalysisModelPort } from './decision-analysis/decision-analysis-model.types';
 import { DecisionAnalysisReadRepo } from './decision-analysis/decision-analysis-read.repo';
 import { DecisionAnalysisService } from './decision-analysis/decision-analysis.service';
 import { AnalysisFactsService } from './decision-analysis/facts/analysis-facts.service';
@@ -57,6 +66,15 @@ import { QueueSummaryService } from './queue-summary/queue-summary.service';
     QueueSummaryRunService,
     QueueSummaryService,
     InvoiceReconciliationService,
+    AnalysisClock,
+    AnalysisInvocationService,
+    AnalysisRunService,
+    AnalysisWorkService,
+    DecisionAnalysisInputsService,
+    AnalysisModelViewService,
+    { provide: DecisionAnalysisModelPort, useExisting: AnalysisModelViewService },
+    DecisionAnalysisFeedbackRepo,
+    DecisionAnalysisFeedbackService,
     DecisionAnalysisReadRepo,
     DecisionAnalysisService,
     AnalysisFactsService,
@@ -68,6 +86,12 @@ import { QueueSummaryService } from './queue-summary/queue-summary.service';
     { provide: SimulatedAiServiceClient, useFactory: () => new SimulatedAiServiceClient() },
     AiServiceClients,
   ],
-  exports: [QueueSummaryService, InvocationContentQueryService, InvoiceReconciliationService, DecisionAnalysisService],
+  exports: [
+    QueueSummaryService,
+    InvocationContentQueryService,
+    InvoiceReconciliationService,
+    DecisionAnalysisService,
+    DecisionAnalysisFeedbackService,
+  ],
 })
 export class AiAssistModule {}

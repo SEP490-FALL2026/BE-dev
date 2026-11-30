@@ -114,6 +114,16 @@ export class HttpAiServiceClient extends AiServiceClient {
     return this.answerOf(body, request.invocationId, queueSummaryServiceResponseSchema);
   }
 
+  override async warmup(signal: AbortSignal): Promise<void> {
+    if (!this.settings) return;
+    const response = await this.fetchImpl(`${this.settings.baseUrl.replace(/\/+$/, '')}/v1/warmup`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${this.settings.token}` },
+      signal,
+    });
+    await response.body?.cancel();
+  }
+
   async analyzeAccessRequest(
     request: AccessRequestAnalysisRequestV2,
     signal: AbortSignal,
