@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { emptyInvoice } from '../../../src/modules/ai-assist/invoice-reading/invoice-span.policy';
 import { InvoiceHarness } from '../../support/invoice-harness';
 
 const h = new InvoiceHarness();
@@ -75,5 +76,64 @@ describe('purchase invoice reconciliation over PostgreSQL', () => {
     const response = await get(await insertInvoice(null)).expect(200);
     const { reconciliation } = h.dataOf<{ reconciliation: { rows: unknown[] } }>(response);
     expect(reconciliation.rows).toContainEqual(expect.objectContaining({ field: 'net', approved: null, file: null }));
+  });
+
+  it('uses a completed model extraction for the third column even when a newer simulated reading exists', async () => {
+    const id = await insertInvoice(null);
+    const documentId = randomUUID();
+    await h.ctx.sql.query(
+      `INSERT INTO document_attachments (id, organization_id, purpose, status, file_name, content_type, size_bytes,
+                                         object_key, final_object_key, uploaded_by_app_user_id, purchase_invoice_id, attached_at)
+       VALUES ($1, $2, 'PURCHASE_DOCUMENT', 'READY', 'invoice.pdf', 'application/pdf', 2048, $3, $4, $5, $6, now())`,
+      [documentId, h.seed.organizationId, 'upload/' + documentId, 'kept/' + documentId, h.it1.appUserId, id],
+    );
+    await h.ctx.sql.query('INSERT INTO purchase_invoice_documents VALUES ($1, $2, 1)', [id, documentId]);
+    const insertReading = (mode: 'MODEL' | 'SIMULATED', quantity: string, createdAt: string) => {
+      const result = emptyInvoice();
+      result.fields.quantity = { status: 'VERIFIED', value: quantity };
+      return h.ctx.sql.query(
+        `INSERT INTO purchase_invoice_readings (id, organization_id, document_id, requested_by_app_user_id,
+                                                kind, provider_mode, status, fields, created_at, finished_at)
+         VALUES ($1, $2, $3, $4, 'SUBSCRIPTION', $5, 'COMPLETED', $6, $7, $7)`,
+        [randomUUID(), h.seed.organizationId, documentId, h.it1.appUserId, mode, result, createdAt],
+      );
+    };
+    const set = (key: string, value: string) =>
+      request(h.server())
+        .put('/api/v1/operating-parameters/' + key)
+        .set('Authorization', 'Bearer ' + h.admin)
+        .send({ value });
+    const quantityWithFile = async () => {
+      const { reconciliation } = h.dataOf<{ reconciliation: { rows: { field: string }[] } }>(await get(id).expect(200));
+      return reconciliation.rows.find((row) => row.field === 'quantity');
+    };
+
+    await set('AI_ENABLED', 'ON').expect(200);
+    await set('AI_FINANCE_RECONCILIATION_ENABLED', 'ON').expect(200);
+    await insertReading('SIMULATED', '90', '2026-11-30T10:01:00Z');
+    expect(await quantityWithFile()).toMatchObject({
+      field: 'quantity',
+      entered: 3,
+      approved: 2,
+      file: null,
+      fileMismatch: false,
+    });
+    await insertReading('MODEL', '4', '2026-11-30T10:00:00Z');
+    expect(await quantityWithFile()).toMatchObject({
+      field: 'quantity',
+      entered: 3,
+      approved: 2,
+      file: 4,
+      mismatch: true,
+      fileMismatch: true,
+    });
+    await set('AI_FINANCE_RECONCILIATION_ENABLED', 'OFF').expect(200);
+    expect(await quantityWithFile()).toMatchObject({
+      field: 'quantity',
+      entered: 3,
+      approved: 2,
+      file: null,
+      fileMismatch: false,
+    });
   });
 });

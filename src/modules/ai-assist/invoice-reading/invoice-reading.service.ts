@@ -14,6 +14,11 @@ import {
 import { InvoiceReadingRunService } from './invoice-reading-run.service';
 import { InvoiceReadingError } from './invoice-reading.errors';
 import { invoiceFieldsSchema } from './invoice-span.policy';
+import {
+  INVOICE_READING_HOURLY_LIMIT,
+  INVOICE_READING_RATE_WINDOW_MS,
+  isTransientInvoiceReadingError,
+} from './invoice-reading.types';
 
 @Injectable()
 export class InvoiceReadingService {
@@ -50,14 +55,16 @@ export class InvoiceReadingService {
   private enqueue(input: NewInvoiceReading) {
     return this.transactions.run(async (tx) => {
       await this.readings.lockDocument(tx, input.documentId);
-      const existing = (await this.readings.findLive(input, tx)) ?? (await this.readings.latestFailed(input, tx));
+      const existing = await this.readings.findLive(input, tx);
       if (existing) return existing;
+      const failed = await this.readings.latestFailed(input, tx);
+      if (failed && isTransientInvoiceReadingError(failed.errorCode)) return failed;
       if (!this.clients.forMode(input.providerMode).configured()) throw new AiProviderUnavailableError();
       const quota = await this.rateLimiter.consume({
         bucket: 'ai-invoice-reading',
         appUserId: input.requestedByAppUserId,
-        limit: 20,
-        windowMs: 60 * 60 * 1000,
+        limit: INVOICE_READING_HOURLY_LIMIT,
+        windowMs: INVOICE_READING_RATE_WINDOW_MS,
       });
       if (!quota.allowed) throw new InvoiceReadingError('RATE_LIMITED');
       const row = await this.readings.insertPending(input, tx);
@@ -84,13 +91,8 @@ export class InvoiceReadingService {
   }
 
   private async currentReading(original: InvoiceReadingRecord) {
-    if (original.status !== 'FAILED' || original.attempt !== 1) return original;
-    const key: NewInvoiceReading = {
-      ...original,
-      kind: original.kind as NewInvoiceReading['kind'],
-      attempt: 1,
-    };
-    const row = (await this.readings.findLive(key)) ?? (await this.readings.latestFailed(key));
-    return row?.requestedByAppUserId === original.requestedByAppUserId ? row : original;
+    if (original.status !== 'FAILED' || original.attempt !== 1 || !isTransientInvoiceReadingError(original.errorCode))
+      return original;
+    return (await this.readings.findRetry(original)) ?? original;
   }
 }

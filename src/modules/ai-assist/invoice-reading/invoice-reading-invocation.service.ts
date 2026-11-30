@@ -11,9 +11,12 @@ import {
 } from '../invocation/invoice-reading.repo';
 import { InvoiceReadingClaimLost } from './invoice-reading.errors';
 import { subscriptionOf } from './invoice-reading.types';
-import { INVOICE_READING_FEATURE, type InvoiceCallResult, type InvoiceCallSource } from './invoice-reading.types';
-
-const transient = new Set(['AI.PROVIDER_TIMEOUT', 'AI.PROVIDER_UNAVAILABLE', 'AI.QUEUE_EXPIRED']);
+import {
+  INVOICE_READING_FEATURE,
+  isTransientInvoiceReadingError,
+  type InvoiceCallResult,
+  type InvoiceCallSource,
+} from './invoice-reading.types';
 
 @Injectable()
 export class InvoiceReadingInvocationService {
@@ -118,7 +121,7 @@ export class InvoiceReadingInvocationService {
   }
 
   private async retry(row: InvoiceReadingRecord, code: string, tx: DbTx) {
-    if (row.attempt === 1 && transient.has(code)) {
+    if (row.attempt === 1 && isTransientInvoiceReadingError(code)) {
       await this.readings.insertPending(
         { ...row, kind: row.kind as NewInvoiceReading['kind'], attempt: 2, subscriptionId: subscriptionOf(row) },
         tx,

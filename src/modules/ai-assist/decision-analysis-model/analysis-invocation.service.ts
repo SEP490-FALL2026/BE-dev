@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '../../../generated/prisma/client';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { aiInvocationEvent } from '../invocation/invocation-audit-event.mapper';
@@ -15,6 +16,8 @@ type Prepared = NonNullable<Awaited<ReturnType<AnalysisWorkService['prepare']>>>
 
 @Injectable()
 export class AnalysisInvocationService {
+  private readonly logger = new Logger(AnalysisInvocationService.name);
+
   constructor(
     private readonly transactions: TransactionRunner,
     private readonly invocations: AiInvocationRepo,
@@ -27,7 +30,7 @@ export class AnalysisInvocationService {
   async admit(row: RequestAnalysisRecord, source: Prepared, at: Date): Promise<string | null> {
     return this.transactions
       .run(async (tx) => {
-        const revision = sourceRevisionOf(row.subjectKind, row.subjectId, row.fingerprint, row.attempt);
+        const revision = sourceRevisionOf(row.subjectKind, row.subjectId, row.fingerprint, row.id);
         const { id } = await this.invocations.insertRunning(tx, {
           organizationId: row.organizationId,
           feature: ANALYSIS_FEATURE,
@@ -53,9 +56,12 @@ export class AnalysisInvocationService {
         );
         return id;
       })
-      .catch((error: unknown) => {
+      .catch(async (error: unknown) => {
         if (error instanceof AnalysisClaimLost) return null;
-        throw error;
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
+        this.logger.error('Could not admit the decision-analysis invocation.', error);
+        await this.work.finish(row.id, { status: 'FAILED', readings: null, errorCode: 'AI.INTERNAL_ERROR' });
+        return null;
       });
   }
 

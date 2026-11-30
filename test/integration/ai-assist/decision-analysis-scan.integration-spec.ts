@@ -1,5 +1,8 @@
 import request from 'supertest';
-import { AiServiceTimeoutError } from '../../../src/modules/ai-assist/ai-service/ai-service.errors';
+import {
+  AiServiceAnswerInvalidError,
+  AiServiceTimeoutError,
+} from '../../../src/modules/ai-assist/ai-service/ai-service.errors';
 import { SimulatedAiServiceClient } from '../../../src/modules/ai-assist/ai-service/ai-service-simulated-client.service';
 import { ConfigService } from '@nestjs/config';
 import { AiServiceClients } from '../../../src/modules/ai-assist/ai-service/ai-service-clients.service';
@@ -152,4 +155,70 @@ describe('durable decision-analysis scan', () => {
       now.mockRestore();
     }
   }, 90_000);
+
+  it('persists an invalid model answer as DONE without readings or another attempt', async () => {
+    const unit = await h.departmentWithHead('W5A-R1-Invalid');
+    const plan = await h.plan('K5');
+    const { id } = await h.sent(unit.member, plan, { businessReason: 'Prepare the departmental report' });
+    const client = h.ctx.app.get(SimulatedAiServiceClient);
+    const analyze = jest
+      .spyOn(client, 'analyzeAccessRequest')
+      .mockRejectedValueOnce(new AiServiceAnswerInvalidError('SHAPE'));
+    try {
+      await h.analysis(id, unit.head.account).expect(200);
+      const run = h.ctx.app.get(AnalysisRunService);
+      await expect(run.runOnce()).resolves.toBe(true);
+      const { analysis } = h.dataOf<{ analysis: object }>(await h.analysis(id, unit.head.account).expect(200));
+      expect(analysis).toMatchObject({ modelStatus: 'FAILED', provisional: true });
+      await h.ctx.app.get(AnalysisWorkService).scan();
+      await expect(run.runOnce()).resolves.toBe(false);
+      const { rows } = await h.ctx.sql.query(
+        'SELECT status, readings, error_code FROM request_analyses WHERE subject_id=$1',
+        [id],
+      );
+      expect(rows).toEqual([{ status: 'DONE', readings: null, error_code: 'AI.OUTPUT_INVALID' }]);
+      expect(analyze).toHaveBeenCalledTimes(1);
+    } finally {
+      analyze.mockRestore();
+    }
+  });
+
+  it('stops after a second transient failure until the source changes', async () => {
+    const unit = await h.departmentWithHead('W5A-R1-Two-Attempts');
+    const plan = await h.plan('K5');
+    const { id } = await h.sent(unit.member, plan, { businessReason: 'Prepare the quarterly report' });
+    const client = h.ctx.app.get(SimulatedAiServiceClient);
+    const analyze = jest.spyOn(client, 'analyzeAccessRequest').mockRejectedValue(new AiServiceTimeoutError());
+    try {
+      await h.analysis(id, unit.head.account).expect(200);
+      const run = h.ctx.app.get(AnalysisRunService);
+      await expect(run.runOnce()).resolves.toBe(true);
+      await h.ctx.sql.query('UPDATE request_analyses SET not_before=now() WHERE subject_id=$1 AND attempt=2', [id]);
+      await expect(run.runOnce()).resolves.toBe(true);
+      await h.analysis(id, unit.head.account).expect(200);
+      await h.ctx.app.get(AnalysisWorkService).scan();
+      await expect(run.runOnce()).resolves.toBe(false);
+      const { rows } = await h.ctx.sql.query(
+        'SELECT attempt, status, error_code FROM request_analyses WHERE subject_id=$1 ORDER BY attempt',
+        [id],
+      );
+      expect(rows).toEqual([
+        { attempt: 1, status: 'FAILED', error_code: 'AI.PROVIDER_TIMEOUT' },
+        { attempt: 2, status: 'FAILED', error_code: 'AI.PROVIDER_TIMEOUT' },
+      ]);
+      expect(analyze).toHaveBeenCalledTimes(2);
+      await h.ctx.sql.query('UPDATE access_requests SET business_reason=$2 WHERE id=$1', [
+        id,
+        'Prepare a revised report for management',
+      ]);
+      await h.analysis(id, unit.head.account).expect(200);
+      const updated = await h.ctx.sql.query(
+        `SELECT attempt, status FROM request_analyses WHERE subject_id=$1 AND status='PENDING'`,
+        [id],
+      );
+      expect(updated.rows).toEqual([{ attempt: 1, status: 'PENDING' }]);
+    } finally {
+      analyze.mockRestore();
+    }
+  });
 });

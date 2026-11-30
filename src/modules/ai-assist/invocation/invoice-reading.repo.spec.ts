@@ -13,4 +13,15 @@ describe('InvoiceReadingRepo claim', () => {
     expect(sql).toContain('ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED');
     expect(sql).toContain("AND status='PENDING' RETURNING");
   });
+
+  it('only selects completed MODEL readings for reconciliation', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const repo = new InvoiceReadingRepo({ purchaseInvoiceReading: { findMany } } as unknown as PrismaService);
+    await repo.completedByDocumentIds(['document']);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { documentId: { in: ['document'] }, providerMode: 'MODEL', status: 'COMPLETED' },
+      }),
+    );
+  });
 });

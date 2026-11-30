@@ -80,7 +80,8 @@ export class RequestsPurchaseInvoiceReadApi {
 
   private async originalPrice(amountMinor: bigint, currency: string): Promise<Amount> {
     const definition = await this.finance.findCurrency(currency);
-    return { amount: formatAmount(amountMinor, definition?.minorUnit ?? 2), currency };
+    if (definition?.minorUnit == null) throw new Error(`Missing minor unit for invoice currency ${currency}.`);
+    return { amount: formatAmount(amountMinor, definition.minorUnit), currency };
   }
 
   private async commitmentOf(requestId: string, year: number): Promise<Amount | null> {

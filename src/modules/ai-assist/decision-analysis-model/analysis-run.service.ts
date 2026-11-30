@@ -92,8 +92,8 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
         this.lastScanAt = now;
       }
       didWork = await this.runOnce();
-    } catch {
-      this.logger.error('The decision-analysis loop will retry after a backend error.');
+    } catch (error) {
+      this.logger.error('The decision-analysis loop will retry after a backend error.', error);
     } finally {
       this.schedule(didWork ? 0 : ANALYSIS_POLL_MS);
     }
@@ -131,7 +131,7 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
 
   private async run(row: RequestAnalysisRecord) {
     const source = await this.currentSource(row);
-    if (!source || source.work.fingerprint !== row.fingerprint) {
+    if (!source || source.work.stepId !== row.stepId || source.work.fingerprint !== row.fingerprint) {
       await this.work.finish(row.id, { status: 'DONE', readings: null, errorCode: 'AI.SOURCE_STALE' });
       return;
     }
@@ -183,7 +183,7 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
       const readings = usable ? toStoredReadings(source.context, checked) : null;
       const outcome: InvocationOutcome = {
         status: usable ? 'COMPLETED' : 'NO_VALID_OUTPUT',
-        errorCode: usable ? null : 'AI.NO_VALID_OUTPUT',
+        errorCode: usable ? null : 'AI.OUTPUT_INVALID',
         metadata: {
           modelId: response.modelId,
           modelRevision: response.modelRevision,
@@ -209,7 +209,7 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
 
   private callFailure(error: unknown): InvocationOutcome {
     if (error instanceof AiServiceAnswerInvalidError) {
-      return { status: 'NO_VALID_OUTPUT', errorCode: 'AI.NO_VALID_OUTPUT', metadata: null, content: null };
+      return { status: 'NO_VALID_OUTPUT', errorCode: 'AI.OUTPUT_INVALID', metadata: null, content: null };
     }
     if (error instanceof AiServiceContextRejectedError) return failure('AI.INTERNAL_ERROR');
     if (error instanceof AiServiceNotConfiguredError) return failure('AI.PROVIDER_UNAVAILABLE');

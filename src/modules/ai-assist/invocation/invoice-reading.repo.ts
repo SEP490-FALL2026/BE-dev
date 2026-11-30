@@ -22,7 +22,7 @@ const decode = (row: PurchaseInvoiceReading): InvoiceReadingRecord => ({
   ...row,
   fields: invoiceReadingFieldsJson.decode(row.fields),
 });
-const keyOf = (input: NewInvoiceReading) => ({
+const keyOf = (input: Pick<InvoiceReadingRecord, 'organizationId' | 'documentId' | 'providerMode'>) => ({
   organizationId: input.organizationId,
   documentId: input.documentId,
   providerMode: input.providerMode,
@@ -60,6 +60,19 @@ export class InvoiceReadingRepo {
     return row ? decode(row) : null;
   }
 
+  async findRetry(original: InvoiceReadingRecord): Promise<InvoiceReadingRecord | null> {
+    const row = await this.prisma.purchaseInvoiceReading.findFirst({
+      where: {
+        ...keyOf(original),
+        requestedByAppUserId: original.requestedByAppUserId,
+        createdAt: { gte: original.createdAt },
+        attempt: 2,
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return row ? decode(row) : null;
+  }
+
   async findOwned(id: string, requestedByAppUserId: string, tx?: DbTx): Promise<InvoiceReadingRecord | null> {
     const row = await (tx ?? this.prisma).purchaseInvoiceReading.findFirst({ where: { id, requestedByAppUserId } });
     return row ? decode(row) : null;
@@ -68,7 +81,7 @@ export class InvoiceReadingRepo {
   async completedByDocumentIds(documentIds: string[], tx?: DbTx): Promise<InvoiceReadingRecord[]> {
     if (documentIds.length === 0) return [];
     const rows = await (tx ?? this.prisma).purchaseInvoiceReading.findMany({
-      where: { documentId: { in: documentIds }, status: 'COMPLETED' },
+      where: { documentId: { in: documentIds }, status: 'COMPLETED', providerMode: 'MODEL' },
       orderBy: [{ documentId: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
     });
     return rows.map(decode);

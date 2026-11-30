@@ -120,25 +120,41 @@ export class AnalysisModelViewService implements DecisionAnalysisModelPort {
   ) {}
 
   async resolve(kind: 'REQUEST' | 'TICKET' | 'GROUP', id: string, facts: readonly AnalysisFacts[]) {
+    return this.resolveSelection(kind, id, facts, true);
+  }
+
+  private async resolveSelection(
+    kind: 'REQUEST' | 'TICKET' | 'GROUP',
+    id: string,
+    facts: readonly AnalysisFacts[],
+    isComplete: boolean,
+  ) {
     const mode = await this.queue.mode();
     if (!mode) return empty('OFF');
     const first = facts[0];
     if (!first) return empty('PENDING');
-    const step = await this.requests.openAnalysisStep(first.stepId);
-    if (!step) return empty('PENDING');
-    const source = await this.queue.prepare(step, mode, { kind, id }, [...facts]);
+    const trigger = await this.requests.openAnalysisStep(first.stepId);
+    if (!trigger) return empty('PENDING');
+    const source = await this.queue.prepare(trigger, mode, { kind, id }, isComplete ? [...facts] : undefined);
     if (!source) return empty('PENDING');
+    const step =
+      source.work.stepId === trigger.stepId ? trigger : await this.requests.openAnalysisStep(source.work.stepId);
+    if (!step || step.assigneeEmployeeId !== trigger.assigneeEmployeeId) return empty('PENDING');
+    const record = await this.loadRecord(source.work, step);
+    return record && !this.isStale(record, step) ? storedView(record, source.facts) : empty('PENDING');
+  }
 
-    let record = await this.repository.findLive(source.work);
+  private async loadRecord(work: NewRequestAnalysis, step: { stepId: string; assignedAt: Date | null }) {
+    let record = await this.repository.findLive(work);
     if (record?.status === 'DONE' && this.isStale(record, step)) {
       await this.repository.retireStale(record.id);
       record = null;
     }
     if (!record) {
-      record = await this.queue.admit(source.work);
+      record = await this.queue.admit(work);
       this.loop.wake();
     }
-    return record && !this.isStale(record, step) ? storedView(record, facts) : empty('PENDING');
+    return record;
   }
 
   private isStale(record: RequestAnalysisRecord, step: { stepId: string; assignedAt: Date | null }) {
@@ -153,7 +169,7 @@ export class AnalysisModelViewService implements DecisionAnalysisModelPort {
     const mode = await this.queue.mode();
     if (!mode || facts.length === 0) return new Map();
     const inputs: NewRequestAnalysis[] = facts.flatMap((row) => {
-      if (!row.organizationId || row.subjectKind === 'GROUP') return [];
+      if (!row.organizationId || row.subjectKind === 'GROUP' || row.ticketId) return [];
       const context = composeAnalysisContext([row]);
       return [
         {
@@ -183,9 +199,26 @@ export class AnalysisModelViewService implements DecisionAnalysisModelPort {
           : empty('PENDING'),
       );
     }
+    await this.resolveTickets(facts, views);
     await this.resolveGroups(facts, views);
     if (records.length !== inputs.length) this.loop.wake();
     return views;
+  }
+
+  private async resolveTickets(facts: readonly AnalysisFacts[], views: Map<string, AnalysisModelView>) {
+    const tickets = new Map<string, AnalysisFacts[]>();
+    for (const row of facts) {
+      if (!row.ticketId || row.subjectKind === 'GROUP') continue;
+      const items = tickets.get(row.ticketId) ?? [];
+      items.push(row);
+      tickets.set(row.ticketId, items);
+    }
+    await Promise.all(
+      [...tickets].map(async ([id, items]) => {
+        const model = await this.resolveSelection('TICKET', id, items, false);
+        for (const row of items) views.set(analysisModelKey(row), model);
+      }),
+    );
   }
 
   private async resolveGroups(facts: readonly AnalysisFacts[], views: Map<string, AnalysisModelView>) {

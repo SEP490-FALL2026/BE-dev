@@ -1,3 +1,4 @@
+import type { BusinessDate } from '../../../core/business-date';
 import { Prisma } from '../../../generated/prisma/client';
 import { invoiceParsedV2Schema } from '../ai-service/ai-contract-v2.types';
 import { z } from 'zod';
@@ -166,7 +167,7 @@ function netAmountOf(currency: Field, subtotal: Field, checks: Check[]): Field {
   return subtotal;
 }
 
-export function mapInvoice(parsed: Parsed, locale: InvoiceLocale, now: Date): Fields {
+export function mapInvoice(parsed: Parsed, locale: InvoiceLocale, businessDate: BusinessDate): Fields {
   const read = (span: { text: string } | null, kind: Kind) => spanToValue(span, kind, locale, parsed.sourceText);
   const { header } = parsed;
   const amounts = {
@@ -184,7 +185,7 @@ export function mapInvoice(parsed: Parsed, locale: InvoiceLocale, now: Date): Fi
   const single = lines.length === 1 ? lines[0] : null;
   const currency = read(header.currency, 'currency');
   const date = read(header.issuedOn, 'date');
-  const checks = checksOf(lines, amounts, date, now.toISOString().slice(0, 10));
+  const checks = checksOf(lines, amounts, date, businessDate);
   return {
     fields: {
       ...emptyInvoice().fields,

@@ -32,10 +32,11 @@ describe('RequestsPurchaseInvoiceReadApi', () => {
       { requestId: 'request', amountMinor: 4000n, currency: 'VND', year: 2025 },
       { requestId: 'request', amountMinor: 3000n, currency: 'VND', year: 2026 },
     ]);
+    const findCurrency = jest.fn().mockResolvedValue({ minorUnit: 2 });
     const api = new RequestsPurchaseInvoiceReadApi(
       { find, documentsOf: jest.fn().mockResolvedValue(new Map()) } as unknown as PurchaseInvoiceRepo,
       { committedByRequests } as unknown as BudgetsApi,
-      { findCurrency: jest.fn().mockResolvedValue({ minorUnit: 2 }) } as unknown as FinanceApi,
+      { findCurrency } as unknown as FinanceApi,
       {
         poolExpectationFactsOf: jest.fn().mockResolvedValue({
           isK2: true,
@@ -44,7 +45,7 @@ describe('RequestsPurchaseInvoiceReadApi', () => {
       } as unknown as PurchaseInvoicePlanService,
       { getValue: jest.fn().mockResolvedValue(5) } as unknown as OperatingParametersApi,
     );
-    return { api, find, committedByRequests };
+    return { api, find, findCurrency, committedByRequests };
   }
 
   it('returns null for an unknown invoice before looking up commitments', async () => {
@@ -78,5 +79,11 @@ describe('RequestsPurchaseInvoiceReadApi', () => {
       committed: null,
     });
     expect(committedByRequests).not.toHaveBeenCalled();
+  });
+
+  it('fails if the original currency has no minor unit definition', async () => {
+    const { api, findCurrency } = setup();
+    findCurrency.mockResolvedValue(null);
+    await expect(api.reconciliationSource('invoice')).rejects.toThrow('USD');
   });
 });

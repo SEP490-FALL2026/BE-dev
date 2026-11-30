@@ -20,3 +20,11 @@ Backend CI run 46367134708 qua quality, 10.642 unit, 349 gate, 2.870 HTTP test, 
 CI toàn kho vẫn đỏ ở các shard tích hợp do các ca ngoài làn W5a-ai. Tỷ lệ ASK_MORE từ seed thực trên demo vẫn chờ đo.
 
 [Backend CI lần 3](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46367134708)
+
+## FIX-W5A-AI-R1 ? 30/11/2026
+
+S?a th? phi?u, h?ng ch? ph?n t?ch, locale v? ng?y nghi?p v? F4, ??ng k? l?i t?p sau l?i v?nh vi?n v? c?t ??c MODEL c?a F5. TDD ?? tr??c s?a cho ch?n b??c, chia s? subject phi?u, P2002, locale/ng?y F4, ??ng k? l?i, truy v?n MODEL v? minorUnit. Ca gi? k?t qu? retry c?a b?n c? ?? ri?ng tr??c khi s?a. B? sung ki?m thu?c t?nh m?c ph?n t?ch v? ca PostgreSQL qua route.
+
+OpenAPI v?n c? 483 operation. FIX-TEST v? x?c nh?n l?i D-12/D-13/D-14 ???c ghi trong D-18.
+
+B? ki?m ?2 qua typecheck, ESLint/Prettier, ki?n tr?c module v? capability ai-assist/requests, rules, 349 gate, OpenAPI/routes v? 32 unit test trong 10 suite. Ca integration ch?y tr?n CI.

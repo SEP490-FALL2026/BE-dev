@@ -69,20 +69,23 @@ export class AnalysisWorkService {
     };
     const rows = supplied ?? (await this.facts.collect(holder, ids));
     const facts = subject.kind === 'GROUP' ? rows.filter((row) => row.stepId === step.stepId) : rows;
-    if (!facts.some((row) => row.stepId === step.stepId)) return null;
+    const trigger = facts.find((row) => row.stepId === step.stepId);
+    if (!trigger) return null;
+    // Ticket facts are returned in ticketPosition order and include only steps held by this actor.
+    const anchor = subject.kind === 'TICKET' ? facts[0] : trigger;
     const context = composeAnalysisContext(facts);
     const fingerprint = fingerprintOf(context, ANALYSIS_CONTEXT_VERSION, providerMode);
     const work: NewRequestAnalysis = {
       organizationId: step.organizationId,
       subjectKind: subject.kind,
       subjectId: subject.id,
-      stepId: step.stepId,
-      stepKind: step.stepKind,
+      stepId: anchor.stepId,
+      stepKind: anchor.role === 'NEED' ? 'NEED' : 'SPEND',
       providerMode,
       fingerprint,
       attempt: 1,
     };
-    return { context, work, holder };
+    return { context, work, holder, facts };
   }
 
   async currentStep(row: RequestAnalysisRecord) {

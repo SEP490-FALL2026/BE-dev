@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AnalysisRunService } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-run.service';
 import { SimulatedAiServiceClient } from '../../../src/modules/ai-assist/ai-service/ai-service-simulated-client.service';
-import { AiServiceDocumentUnreadableError } from '../../../src/modules/ai-assist/ai-service/ai-service.errors';
+import {
+  AiServiceContextRejectedError,
+  AiServiceDocumentUnreadableError,
+} from '../../../src/modules/ai-assist/ai-service/ai-service.errors';
+import { createActivatedAccount } from '../../support/api-accounts';
+import { bodyOf } from '../../support/api-body';
 import { DocumentHarness } from '../../support/document-harness';
 
 const h = new DocumentHarness();
@@ -36,8 +41,8 @@ describe('invoice reading with an uploaded PDF and a simulated client', () => {
   }, 240000);
   afterAll(async () => h.stop());
 
-  const post = (documentId: string) =>
-    request(h.server()).post(endpoint).set(h.as(h.it1)).send({ documentId, kind: 'REQUEST' });
+  const post = (documentId: string, account = h.it1) =>
+    request(h.server()).post(endpoint).set(h.as(account)).send({ documentId, kind: 'REQUEST' });
 
   it('rejects a foreign file and an oversized file before starting a reading', async () => {
     await post(await document(1000, h.finance.appUserId)).expect(404);
@@ -71,5 +76,54 @@ describe('invoice reading with an uploaded PDF and a simulated client', () => {
     } finally {
       unreadable.mockRestore();
     }
+  });
+
+  it('accepts a new POST after a permanent failure and preserves the original failed reading', async () => {
+    const client = h.ctx.app.get(SimulatedAiServiceClient);
+    const reject = jest
+      .spyOn(client, 'readInvoice')
+      .mockRejectedValueOnce(new AiServiceContextRejectedError(400, 'CONTEXT_INVALID'));
+    try {
+      const file = await document(2048);
+      const original = h.dataOf<{ readingId: string }>(await post(file).expect(202));
+      await expect(h.ctx.app.get(AnalysisRunService).runOnce()).resolves.toBe(true);
+      const next = h.dataOf<{ readingId: string }>(await post(file).expect(202));
+      expect(next.readingId).not.toBe(original.readingId);
+      const failed = await request(h.server())
+        .get(endpoint + '/' + original.readingId)
+        .set(h.as(h.it1))
+        .expect(200);
+      expect(h.dataOf<{ reading: object }>(failed).reading).toMatchObject({
+        id: original.readingId,
+        status: 'FAILED',
+        errorCode: 'AI.INTERNAL_ERROR',
+      });
+      await expect(h.ctx.app.get(AnalysisRunService).runOnce()).resolves.toBe(true);
+    } finally {
+      reject.mockRestore();
+    }
+  });
+
+  it('returns 403 on POST when the invoice reading switch is off', async () => {
+    await setting('AI_INVOICE_READING_ENABLED', 'OFF').expect(200);
+    try {
+      expect(bodyOf(await post(await document(1000)).expect(403)).error.code).toBe('AI.DISABLED');
+    } finally {
+      await setting('AI_INVOICE_READING_ENABLED', 'ON').expect(200);
+    }
+  });
+
+  it('accepts twenty distinct documents per account and returns 429 for the next POST', async () => {
+    const account = await createActivatedAccount(h.ctx, h.seed, {
+      code: 'W5A-RATE-IT',
+      email: 'w5a-rate-it@acme.vn',
+      role: 'IT_ADMIN',
+      admin: h.admin,
+    });
+    for (let submitted = 0; submitted < 20; submitted += 1) {
+      await post(await document(1000, account.appUserId), account).expect(202);
+    }
+    const limited = await post(await document(1000, account.appUserId), account).expect(429);
+    expect(bodyOf(limited).error.code).toBe('AI.RATE_LIMITED');
   });
 });

@@ -4,6 +4,14 @@ import type { InvocationOutcome } from '../invocation/invocation.types';
 import type { emptyInvoice } from './invoice-span.policy';
 
 export const INVOICE_READING_FEATURE = 'PURCHASE_INVOICE_READING';
+export const INVOICE_READING_HOURLY_LIMIT = 20;
+export const INVOICE_READING_RATE_WINDOW_MS = 60 * 60 * 1000;
+const transientErrors = new Set(['AI.PROVIDER_TIMEOUT', 'AI.PROVIDER_UNAVAILABLE', 'AI.QUEUE_EXPIRED']);
+
+export function isTransientInvoiceReadingError(code: string | null): boolean {
+  return code !== null && transientErrors.has(code);
+}
+
 export type InvoiceCallResult = {
   state: 'COMPLETED' | 'NOT_READABLE' | 'FAILED';
   fields: ReturnType<typeof emptyInvoice> | null;

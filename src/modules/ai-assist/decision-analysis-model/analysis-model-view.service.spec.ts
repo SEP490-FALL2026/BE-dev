@@ -29,7 +29,7 @@ describe('the model result of a group', () => {
       { openAnalysisStep: jest.fn().mockResolvedValue(step) } as unknown as RequestsDecisionFactsApi,
       {
         mode: jest.fn().mockResolvedValue('MODEL'),
-        prepare: jest.fn().mockResolvedValue({ work: {} }),
+        prepare: jest.fn().mockResolvedValue({ work: { stepId: first.stepId }, facts: [first, second] }),
       } as unknown as AnalysisWorkService,
       { findLive: jest.fn().mockResolvedValue(record) } as unknown as RequestAnalysisRepo,
       {} as AnalysisRunService,
@@ -39,5 +39,41 @@ describe('the model result of a group', () => {
     expect(model.readings.get('group:b')).toMatchObject({
       facts: [{ factCode: 'SAME_GROUP_HELD', relation: 'SILENT' }],
     });
+  });
+
+  it('resolves paged ticket items through a single ticket view', async () => {
+    const first = {
+      subjectKind: 'REQUEST',
+      requestId: 'first',
+      stepId: 'first-step',
+      ticketId: 'ticket',
+    } as AnalysisFacts;
+    const second = { ...first, requestId: 'second', stepId: 'second-step' };
+    const prepare = jest
+      .fn()
+      .mockResolvedValue({ work: { subjectKind: 'TICKET', stepId: first.stepId }, facts: [first, second] });
+    const findLiveFor = jest.fn().mockResolvedValue([]);
+    const findLive = jest.fn().mockResolvedValue({ id: 'ticket-analysis', stepId: first.stepId, status: 'PENDING' });
+    const view = new AnalysisModelViewService(
+      {
+        openAnalysisStep: jest.fn().mockResolvedValue({ stepId: first.stepId, assignedAt: null }),
+      } as unknown as RequestsDecisionFactsApi,
+      { mode: jest.fn().mockResolvedValue('MODEL'), prepare } as unknown as AnalysisWorkService,
+      { findLiveFor, findLive } as unknown as RequestAnalysisRepo,
+      { wake: jest.fn() } as unknown as AnalysisRunService,
+    );
+    const models = await view.resolveRequests([first, second]);
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(prepare).toHaveBeenCalledWith(
+      expect.objectContaining({ stepId: first.stepId }),
+      'MODEL',
+      { kind: 'TICKET', id: 'ticket' },
+      undefined,
+    );
+    expect(findLiveFor).not.toHaveBeenCalledWith(
+      expect.arrayContaining([expect.objectContaining({ subjectKind: 'REQUEST' })]),
+    );
+    expect(models.get(first.requestId)?.analysisId).toBe('ticket-analysis');
+    expect(models.get(second.requestId)?.analysisId).toBe('ticket-analysis');
   });
 });

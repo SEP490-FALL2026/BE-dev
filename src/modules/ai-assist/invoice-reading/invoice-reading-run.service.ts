@@ -5,7 +5,11 @@ import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.
 import { fold } from '../invocation/text-fold.policy';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
-import { INVOICE_MAX_BYTES } from '../ai-service/ai-contract-v2.types';
+import {
+  INVOICE_MAX_BYTES,
+  type InvoiceExtractionRequestV2,
+  type InvoiceParsedV2,
+} from '../ai-service/ai-contract-v2.types';
 import { AiServiceClients } from '../ai-service/ai-service-clients.service';
 import {
   AiServiceAnswerInvalidError,
@@ -20,7 +24,13 @@ import { ProviderModeService } from '../invocation/provider-mode.service';
 import { InvoiceReadingInvocationService } from './invoice-reading-invocation.service';
 import { InvoiceSourceUnavailable } from './invoice-reading.errors';
 import { subscriptionOf } from './invoice-reading.types';
-import { emptyInvoice, mapInvoice } from './invoice-span.policy';
+import { emptyInvoice, mapInvoice, spanToValue } from './invoice-span.policy';
+
+function invoiceLocale(parsed: InvoiceParsedV2 | null): InvoiceExtractionRequestV2['locale'] {
+  if (!parsed) return 'vi';
+  const currency = spanToValue(parsed.header.currency, 'currency', 'vi', parsed.sourceText);
+  return currency.status === 'VERIFIED' && currency.value !== 'VND' ? 'en' : 'vi';
+}
 
 function failure(code: string, state: 'FAILED' | 'NOT_READABLE' = 'FAILED'): InvoiceCallResult {
   return { state, fields: null, outcome: { status: 'FAILED', errorCode: code, metadata: null, content: null } };
@@ -147,33 +157,40 @@ export class InvoiceReadingRunService {
       void client.warmup(signal).catch(() => undefined);
     this.lastCallAt = now;
     try {
-      const response = await client.readInvoice(
-        { contractVersion: '2', invocationId: id, locale: 'vi', document },
-        signal,
-      );
-      const fields = response.parsed ? mapInvoice(response.parsed, 'vi', new Date(now)) : emptyInvoice();
+      const input = { contractVersion: '2', invocationId: id, document } as const;
+      const [first, businessDate] = await Promise.all([
+        client.readInvoice({ ...input, locale: 'vi' }, signal),
+        this.parameters.today(),
+      ]);
+      const locale = invoiceLocale(first.parsed);
+      // The PDF currency is available only after extraction. Confirm foreign invoices with the same grammar as the mapper.
+      const confirmed = locale === 'en' ? await client.readInvoice({ ...input, locale }, signal) : null;
+      const response = confirmed ?? first;
+      const parsed = invoiceLocale(response.parsed) === locale ? response.parsed : null;
+      const fields = parsed ? mapInvoice(parsed, locale, businessDate) : emptyInvoice();
       await this.addSubscriptionSuggestions(row, fields);
-      const result = response.parsed ? 'COMPLETED' : 'NO_VALID_OUTPUT';
+      const result = parsed
+        ? { status: 'COMPLETED' as const, errorCode: null }
+        : { status: 'NO_VALID_OUTPUT' as const, errorCode: 'AI.OUTPUT_INVALID' };
       return {
         state: 'COMPLETED',
         fields,
         outcome: {
-          status: result,
-          errorCode: response.parsed ? null : 'AI.OUTPUT_INVALID',
+          ...result,
           metadata: {
             modelId: response.modelId,
             modelRevision: response.modelRevision,
             promptVersion: response.promptVersion,
             schemaVersion: response.schemaVersion,
             configFingerprint: createHash('sha256').update(document.contentBase64).digest('hex'),
-            latencyMs: response.latencyMs,
-            promptTokens: response.usage.promptTokens,
-            completionTokens: response.usage.completionTokens,
+            latencyMs: response.latencyMs + (confirmed ? first.latencyMs : 0),
+            promptTokens: response.usage.promptTokens + (confirmed ? first.usage.promptTokens : 0),
+            completionTokens: response.usage.completionTokens + (confirmed ? first.usage.completionTokens : 0),
           },
           content: {
             promptText: response.promptText,
             rawResponse: response.rawResponse,
-            parsed: response.parsed,
+            parsed,
             result: { feature: INVOICE_READING_FEATURE, data: fields },
           },
         },

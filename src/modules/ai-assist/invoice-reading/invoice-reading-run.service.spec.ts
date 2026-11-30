@@ -1,0 +1,84 @@
+import { readFileSync } from 'node:fs';
+import { businessDateAt } from '../../../core/business-date';
+import type { CatalogApi } from '../../catalog/public/catalog.api';
+import type { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
+import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
+import type { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
+import { invoiceExtractionResponseV2Schema } from '../ai-service/ai-contract-v2.types';
+import type { AiServiceClients } from '../ai-service/ai-service-clients.service';
+import type { InvoiceReadingRepo } from '../invocation/invoice-reading.repo';
+import type { ProviderModeService } from '../invocation/provider-mode.service';
+import type { InvoiceReadingInvocationService } from './invoice-reading-invocation.service';
+import { InvoiceReadingRunService } from './invoice-reading-run.service';
+
+const fixture = invoiceExtractionResponseV2Schema.parse(
+  JSON.parse(readFileSync('test/fixtures/ai-contract-v2/invoice.response.ok.json', 'utf8')),
+);
+const row = {
+  id: 'row',
+  organizationId: 'org',
+  providerMode: 'MODEL',
+  documentId: 'document',
+  requestedByAppUserId: 'account',
+};
+
+function setup(response = fixture) {
+  const readInvoice = jest.fn().mockResolvedValue(response);
+  const finish = jest.fn<void, Parameters<InvoiceReadingInvocationService['finish']>>();
+  const today = () => Promise.resolve(businessDateAt(new Date(Date.now()), 'Asia/Ho_Chi_Minh'));
+  const service = new InvoiceReadingRunService(
+    {
+      readPurchaseDocument: () =>
+        Promise.resolve({
+          organizationId: 'org',
+          sizeBytes: 5,
+          readBytes: () => Promise.resolve(Buffer.from('%PDF-')),
+        }),
+    } as unknown as CatalogApi,
+    {
+      employeeIdsOfAccounts: () => Promise.resolve(new Map([['account', 'employee']])),
+    } as unknown as IdentityAccessApi,
+    { getValue: () => Promise.resolve('ON'), today } as unknown as OperatingParametersApi,
+    { current: () => Promise.resolve('MODEL') } as unknown as ProviderModeService,
+    { claimNext: () => Promise.resolve(row) } as unknown as InvoiceReadingRepo,
+    { forMode: () => ({ warmup: () => Promise.resolve(), readInvoice }) } as unknown as AiServiceClients,
+    {
+      expire: jest.fn(),
+      admit: () => Promise.resolve('invocation'),
+      finish,
+    } as unknown as InvoiceReadingInvocationService,
+    {} as SubscriptionPeriodApi,
+  );
+  return { service, readInvoice, finish };
+}
+
+describe('invoice reading worker', () => {
+  it('uses English for the verified USD golden extraction and verifies the original unit price', async () => {
+    const { service, readInvoice, finish } = setup();
+    await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
+    expect(readInvoice).toHaveBeenLastCalledWith(expect.objectContaining({ locale: 'en' }), expect.any(AbortSignal));
+    expect(finish.mock.calls[0][3].fields?.fields.unitPriceOriginal).toEqual({ status: 'VERIFIED', value: '12' });
+  });
+
+  it('uses the organization date when UTC is still on the previous day', async () => {
+    const parsed = fixture.parsed!;
+    const { service, finish, readInvoice } = setup({
+      ...fixture,
+      parsed: {
+        ...parsed,
+        sourceText: parsed.sourceText + ' 2026-12-01 VND',
+        header: { ...parsed.header, currency: { text: 'VND' }, issuedOn: { text: '2026-12-01' } },
+      },
+    });
+    const now = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-30T18:00:00Z'));
+    try {
+      await service.runOnce(new AbortController().signal);
+      expect(readInvoice).toHaveBeenCalledTimes(1);
+      expect(readInvoice).toHaveBeenCalledWith(expect.objectContaining({ locale: 'vi' }), expect.any(AbortSignal));
+      expect(finish.mock.calls[0][3].fields?.fields.issuedOn).toEqual({ status: 'VERIFIED', value: '2026-12-01' });
+      expect(finish.mock.calls[0][3].fields?.checks).not.toContain('FUTURE_ISSUE_DATE');
+    } finally {
+      now.mockRestore();
+    }
+  });
+});

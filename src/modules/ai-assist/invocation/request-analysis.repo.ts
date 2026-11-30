@@ -17,8 +17,8 @@ export interface NewRequestAnalysis {
   attempt: 1 | 2;
 }
 export type RequestAnalysisRecord = Omit<RequestAnalysis, 'readings'> & { readings: CheckedAiPayload | null };
-export const sourceRevisionOf = (kind: string, id: string, fingerprint: string, attempt: number): string =>
-  `${kind}:${id}:${fingerprint}:${attempt}`;
+export const sourceRevisionOf = (kind: string, id: string, fingerprint: string, analysisId: string): string =>
+  `${kind}:${id}:${fingerprint}:${analysisId}`;
 const liveStatuses = ['PENDING', 'RUNNING', 'DONE'];
 const columns = Prisma.sql`id, organization_id AS "organizationId", subject_kind AS "subjectKind", subject_id AS "subjectId", step_id AS "stepId", step_kind AS "stepKind", fingerprint, provider_mode AS "providerMode", attempt, not_before AS "notBefore", invocation_id AS "invocationId", status, error_code AS "errorCode", readings, created_at AS "createdAt", started_at AS "startedAt", finished_at AS "finishedAt"`;
 const decode = (row: RequestAnalysis): RequestAnalysisRecord => ({

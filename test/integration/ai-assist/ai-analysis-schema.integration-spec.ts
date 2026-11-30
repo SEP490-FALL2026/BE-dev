@@ -138,8 +138,13 @@ describe('AI analysis schema and atomic admission (real PostgreSQL)', () => {
   });
 
   it('does not collide for different subjects with identical fingerprints', () => {
-    expect(sourceRevisionOf('REQUEST', 'one', 'same', 1)).toBe('REQUEST:one:same:1');
-    expect(sourceRevisionOf('REQUEST', 'one', 'same', 1)).not.toBe(sourceRevisionOf('REQUEST', 'two', 'same', 1));
+    expect(sourceRevisionOf('REQUEST', 'one', 'same', 'analysis-a')).toBe('REQUEST:one:same:analysis-a');
+    expect(sourceRevisionOf('REQUEST', 'one', 'same', 'analysis-a')).not.toBe(
+      sourceRevisionOf('REQUEST', 'two', 'same', 'analysis-b'),
+    );
+    expect(sourceRevisionOf('REQUEST', 'one', 'same', 'analysis-a')).not.toBe(
+      sourceRevisionOf('REQUEST', 'one', 'same', 'analysis-c'),
+    );
   });
 
   it('keeps old pending work while a runner is progressing and expires it only without recent claims', async () => {
@@ -234,7 +239,7 @@ describe('AI analysis schema and atomic admission (real PostgreSQL)', () => {
           actorEmployeeId,
           feature: 'ACCESS_REQUEST_ANALYSIS',
           providerMode: 'SIMULATED',
-          sourceRevision: sourceRevisionOf('REQUEST', subject, 'same-fingerprint', 1),
+          sourceRevision: sourceRevisionOf('REQUEST', subject, 'same-fingerprint', randomUUID()),
           at,
           startedAt: at,
         });

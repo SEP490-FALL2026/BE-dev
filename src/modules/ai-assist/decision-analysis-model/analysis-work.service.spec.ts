@@ -32,18 +32,19 @@ const source = {
   facts: [],
   policyChecks: [],
 };
-function setup() {
+function setup(rows: (Omit<typeof source, 'ticketId'> & { ticketId: string | null })[] = [source]) {
+  const ticketRequestIds = jest.fn();
   const latestFailed = jest.fn().mockResolvedValue(null);
   const insertPending = jest.fn().mockResolvedValue({ id: 'work' });
   const getValue = jest.fn().mockResolvedValue('ON');
   const service = new AnalysisWorkService(
     { getValue } as unknown as OperatingParametersApi,
     { current: jest.fn().mockResolvedValue('MODEL') } as unknown as ProviderModeService,
-    { collect: jest.fn().mockResolvedValue([source]) } as unknown as DecisionAnalysisInputsService,
-    {} as RequestsDecisionFactsApi,
+    { collect: jest.fn().mockResolvedValue(rows) } as unknown as DecisionAnalysisInputsService,
+    { ticketRequestIds } as unknown as RequestsDecisionFactsApi,
     { latestFailed, insertPending } as unknown as RequestAnalysisRepo,
   );
-  return { service, getValue, latestFailed, insertPending };
+  return { service, getValue, latestFailed, insertPending, ticketRequestIds };
 }
 
 describe('analysis work admission', () => {
@@ -69,5 +70,21 @@ describe('analysis work admission', () => {
     latestFailed.mockResolvedValueOnce({ attempt: 2, errorCode: 'AI.PROVIDER_TIMEOUT' });
     await service.enqueueStep(step as Parameters<typeof service.enqueueStep>[0]);
     expect(insertPending).toHaveBeenCalledTimes(1);
+  });
+
+  it('anchors a ticket on the first held position even when a later step triggers admission', async () => {
+    const first = { ...source, ticketId: 'ticket' };
+    const second = { ...first, requestId: 'second', stepId: 'later' };
+    const { service, insertPending, ticketRequestIds } = setup([first, second]);
+    ticketRequestIds.mockResolvedValue(['unheld', first.requestId, second.requestId]);
+    await service.enqueueStep({
+      ...step,
+      requestId: second.requestId,
+      stepId: second.stepId,
+      ticketId: 'ticket',
+    } as Parameters<typeof service.enqueueStep>[0]);
+    expect(insertPending).toHaveBeenCalledWith(
+      expect.objectContaining({ subjectKind: 'TICKET', stepId: first.stepId }),
+    );
   });
 });

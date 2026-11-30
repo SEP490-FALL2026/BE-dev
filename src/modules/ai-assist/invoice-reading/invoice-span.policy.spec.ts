@@ -1,7 +1,7 @@
 import { mapInvoice, spanToValue } from './invoice-span.policy';
 
 const span = (text: string) => ({ text });
-const now = new Date('2026-11-30T00:00:00Z');
+const today = '2026-11-30';
 const parsed = {
   sourceText: 'INV-18 2026-11-20 USD Vendor 20.00 2.00 22.00 Plan 2 10.00 2026-11',
   textTruncated: false,
@@ -39,7 +39,7 @@ describe('invoice PDF spans', () => {
   });
 
   it('prefills one line and leaves foreign VND conversion to IT', () => {
-    const reading = mapInvoice(parsed, 'en', now);
+    const reading = mapInvoice(parsed, 'en', today);
     expect(reading.fields.quantity).toEqual({ status: 'VERIFIED', value: '2' });
     expect(reading.fields.netAmount).toEqual({ status: 'MANUAL_ONLY', value: null });
     expect(reading.checks).toEqual([]);
@@ -54,7 +54,7 @@ describe('invoice PDF spans', () => {
         lines: [parsed.lines[0], { ...parsed.lines[0], amount: span('11.00') }],
       },
       'en',
-      now,
+      today,
     );
     expect(reading.lines).toHaveLength(2);
     expect(reading.fields.quantity.status).toBe('MANUAL_ONLY');
