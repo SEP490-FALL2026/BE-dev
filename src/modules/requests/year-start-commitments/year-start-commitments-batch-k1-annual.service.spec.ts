@@ -100,6 +100,7 @@ function setup(candidates: YearStartCandidate[], seats: GrantedSeatOfRequest[] =
       getUnitCostCenterIds: jest.fn((ids: string[]) => Promise.resolve(new Map(ids.map((id) => [id, `cc-${id}`])))),
     } as never,
     { record: jest.fn().mockResolvedValue(undefined) } as never,
+    { hasConfirmedCrossCheck: jest.fn().mockResolvedValue(false) } as never,
   );
   const held = () => (holdYearStart.mock.calls[0]?.[1] as { items: object[] } | undefined)?.items ?? [];
 

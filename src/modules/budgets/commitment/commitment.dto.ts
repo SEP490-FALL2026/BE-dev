@@ -59,6 +59,8 @@ const commitmentSchema = z.strictObject({
   released: moneyView,
   held: moneyView,
   state: z.enum(['HELD', 'RELEASED', 'EXPENSED']),
+  /** Only Finance sees the cross-check approval flag; Manager receives an empty array. */
+  flags: z.array(z.string()).max(1),
   /** The request it is held for; null when that request cannot be read. */
   request: commitmentRequestSchema.nullable(),
   /** What the invoices recorded against it came to as an expense, and how many there are. */

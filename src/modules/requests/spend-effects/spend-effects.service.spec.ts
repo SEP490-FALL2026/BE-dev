@@ -112,6 +112,23 @@ function baseRequest(over: Partial<AccessRequestRecord> = {}): AccessRequestReco
 }
 
 describe('SpendEffectsService (W3-07 monthly slicing on hold)', () => {
+  it('forwards an optional cross-check flag without changing the amount or monthly slices', async () => {
+    const f = makeService();
+    await f.service.hold(TX, ACTOR, baseRequest(), 'chk-1', NOW, undefined, ['APPROVED_DESPITE_CROSS_CHECK']);
+    const input = f.holdForRequest.mock.calls[0][2];
+    expect(input).toMatchObject({
+      flags: ['APPROVED_DESPITE_CROSS_CHECK'],
+      items: [{ year: 2026, amountMinor: 1_000_000n }],
+    });
+    expect(input.months).toHaveLength(2);
+  });
+  it('does not create a flagged commitment when the current-year amount is zero', async () => {
+    const f = makeService({ yearCostMinor: 0n });
+    await expect(
+      f.service.hold(TX, ACTOR, baseRequest(), 'chk-1', NOW, undefined, ['APPROVED_DESPITE_CROSS_CHECK']),
+    ).resolves.toMatchObject({ id: 'chk-1' });
+    expect(f.holdForRequest).not.toHaveBeenCalled();
+  });
   it('passes monthly seat counts for K2 commitments from approval month through year end (Ca A: Nov, Dec)', async () => {
     const { service, holdForRequest } = makeService({ provisioningType: 'K2', today: '2026-11-15' });
 

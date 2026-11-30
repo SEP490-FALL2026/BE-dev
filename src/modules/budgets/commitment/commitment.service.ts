@@ -347,6 +347,7 @@ export class CommitmentService {
         amountMinor: item.amountMinor,
         currency: item.currency,
         seatMonthlyMinor: item.seatMonthlyMinor,
+        ...(item.flags === undefined ? {} : { flags: item.flags }),
         now: input.now,
       });
       if (held === null) {
@@ -422,11 +423,14 @@ export class CommitmentService {
       ? {}
       : { costCenterIds: await this.facts.headedCostCenters(actor.employeeId, today) };
 
-    return this.page({
+    const listed = await this.page({
       ...rest,
       ...scope,
       ...(longTerm === true ? { heldOnly: true } : {}),
     });
+    return actor.roles.includes('FINANCE')
+      ? listed
+      : { ...listed, items: listed.items.map((item) => ({ ...item, flags: [] })) };
   }
 
   /** What each of the requests was committed for (one entry for each commitment), in one read. */
@@ -494,6 +498,7 @@ export class CommitmentService {
           row.state === 'HELD' ? heldOf(row) : 0n,
         ),
         state: row.state,
+        flags: [...row.flags],
         request: requestWire(requests.get(row.requestId)),
         invoiced: (money.get(row.currency) as (minor: bigint) => { amount: string; currency: string })(
           invoiced.get(row.id)?.costMinor ?? 0n,

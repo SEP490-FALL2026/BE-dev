@@ -136,8 +136,8 @@ flowchart BT
   policies -->|4| identity_access
   policies -->|2| notifications
   policies -->|7| organization
-  requests -->|68| audit
-  requests -->|37| budgets
+  requests -->|69| audit
+  requests -->|38| budgets
   requests -->|62| catalog
   requests -->|2| devices
   requests -->|11| finance
@@ -146,7 +146,7 @@ flowchart BT
   requests -->|15| notifications
   requests -->|13| operating_parameters
   requests -->|114| organization
-  requests -->|41| policies
+  requests -->|45| policies
   usage -->|10| audit
   usage -->|3| budgets
   usage -->|16| catalog

@@ -86,6 +86,7 @@ async function held(
     grants as never,
     organization as never,
     { record: jest.fn().mockResolvedValue(undefined) } as never,
+    { hasConfirmedCrossCheck: jest.fn().mockResolvedValue(false) } as never,
   );
 
   await service.commitBatch(tx as never, options.pass ?? PASS, null);

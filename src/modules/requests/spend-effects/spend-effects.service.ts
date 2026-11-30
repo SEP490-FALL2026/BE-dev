@@ -6,7 +6,7 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import { BudgetsApi } from '../../budgets/public/budgets.api';
-import type { MonthSliceInput } from '../../budgets/public/budgets.types';
+import type { MonthSliceInput, CommitmentFlag } from '../../budgets/public/budgets.types';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { accessRequestAuditEvent } from '../access-request/access-request-audit-event.mapper';
@@ -53,6 +53,7 @@ export class SpendEffectsService {
     checkId: string | null,
     now: Date,
     seats: number = Math.max(1, request.beneficiaryEmployeeIds.length),
+    flags?: readonly CommitmentFlag[],
   ): Promise<CheckRecord> {
     const check = checkId ? await this.checkRepo.findById(checkId, tx) : null;
     if (!check) throw new Error(`The approval of the request ${request.id} has no snapshot to hold a commitment on.`);
@@ -88,6 +89,7 @@ export class SpendEffectsService {
       items: [{ year: year.year, amountMinor: year.costMinor }],
       seatMonthlyMinor,
       ...(months && months.length > 0 ? { months } : {}),
+      ...(flags === undefined ? {} : { flags }),
     });
 
     return check;

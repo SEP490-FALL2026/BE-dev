@@ -6,6 +6,37 @@ import { GroupSpendRecordService } from './group-spend-record.service';
 import type { GroupSpendReport } from './group-spend-report.service';
 
 describe('group spend record optional metadata relay (D-26)', () => {
+  it.each([false, true])('forwards optional cross-check context %s to the existing hold', async (present) => {
+    const tx = {} as DbTx;
+    const actor = { employeeId: 'approver' } as AuthenticatedPrincipal;
+    const request = { id: 'request', organizationId: 'org', departmentId: 'department' } as AccessRequestRecord;
+    const holds = { hold: jest.fn().mockResolvedValue(undefined) };
+    const service = new GroupSpendRecordService(
+      { record: jest.fn() } as never,
+      { insertMany: jest.fn() } as never,
+      { move: jest.fn() } as never,
+      { resolve: jest.fn().mockResolvedValue({ request: { state: 'AWAITING_EXECUTION' } }) } as never,
+      holds as never,
+      { report: jest.fn() } as never,
+    );
+    const now = new Date('2026-11-30');
+    const verdicts = [{ employeeId: 'a', decision: 'APPROVE' as const }];
+    const crossCheck = { results: [], confirmations: [] };
+    await service.record(tx, actor, request, {
+      step: { id: 'step' } as SpendStepRecord,
+      verdicts,
+      checkId: 'check',
+      usesReserve: false,
+      reserveReason: null,
+      now,
+      ...(present ? { crossCheck } : {}),
+    });
+    expect(holds.hold).toHaveBeenCalledWith(tx, actor, request, verdicts, {
+      checkId: 'check',
+      now,
+      ...(present ? { crossCheck } : {}),
+    });
+  });
   it.each([undefined, 'analysis'])('preserves the hold and state while relaying analysisId %s', async (analysisId) => {
     const tx = {} as DbTx;
     const actor = { employeeId: 'approver' } as AuthenticatedPrincipal;

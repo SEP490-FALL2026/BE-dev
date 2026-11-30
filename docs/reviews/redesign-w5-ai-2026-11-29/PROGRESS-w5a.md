@@ -6,7 +6,7 @@ SPEC/PLAN/QUESTIONS bản 2.0; làm một mình, tuần tự, một nhánh. SPEC
 
 **Phạm vi mới nhất — Owner 30/11 sáng:** Codex chỉ B2 → B3 → B4 → B12 → B5 → CI lần 1 rồi báo cáo/dừng (D-18). B6/B7/B8/B9/B10/B11/B13/T6 đã giao Bảo ở `feat/redesign-w5a-ai`, không tự lấy lại hoặc nhập nhánh. Không sửa ai-assist/decision-analysis*, invoice-*, operating-parameters, seed, README. Hai facade catalog/licensing chỉ thêm method cuối lớp. B2 phải push ngay và ghi `B2 pushed <sha>`. Cron đã Disabled, không bật lại.
 
-**Checkpoint mới nhất — B12 đã push, B5 preflight chờ D-31/D-32:** B12 source 0b53a92d, metadata a9117e95; 63 unit/352 gates/10 đột biến. B5 chưa sửa source/model; proposal năm fixture DI bắt buộc SHA 89d4d641… và một registry key flags bound 1 SHA 2228d699… đều apply --check đạt, chưa áp. D-26 không tự mở required DI fixtures hoặc registry key; đã hỏi Owner. CI1 chưa tới, cron Disabled.
+**Checkpoint mới nhất — B5 đang kiểm sau duyệt D-31/D-32:** Đã áp đúng hai proposal; dùng quyền chung D-33 cho fake trung tính (D-34), D-26 cho optional crossCheck relay (D-35). Hai nhóm TDD: RED 12 fail/18 pass → GREEN 30; RED 8 fail/20 pass → GREEN 28. Prisma validate/generate/diff exit 0, M2 mới giữ NOT NULL theo SPEC (D-36), chưa áp SQL local. Đã dùng đủ hai vòng sửa (lint rồi query tx tuần tự); quick exit 0, 91 unit/352 gates/10 đột biến restore xanh, 479 operations. Chờ commit/push rồi CI1. B12 đã push 0b53a92d; cron giữ tắt.
 
 ## Nền và phạm vi
 
@@ -33,7 +33,7 @@ SPEC/PLAN/QUESTIONS bản 2.0; làm một mình, tuần tự, một nhánh. SPEC
 | B3  | xong local; chờ CI1           | 730d92e2 | §6.2.1(3–10), S4, T19/T21    | 82 unit pass; 352 gates; quick exit 0; 7 đột biến restore xanh; 479 operation            | CI1 sau B5; 7 integration + 8 HTTP chỉ viết                  |
 | B4  | xong local; đã commit/push    | a76a882b | §6.2.1(3–10), S4/T19/T20/T21 | 136 unit; 352 gates; quick exit 0; 8 đột biến restore xanh; 479 operations               | CI1 sau B5; 10 integration + 10 HTTP chỉ viết                |
 | B12 | xong local; đã commit/push    | 0b53a92d | §6.2.2, cross-check-group    | 63 unit; 352 gates; quick exit 0; 10 đột biến restore xanh; 479 operation                | 13 integration + 18 HTTP chỉ viết; CI1 sau B5                |
-| B5  | preflight chờ D-31/D-32       | —        | §6.2.1(11), W5A-9            | chưa sửa source/model; hai proposal apply --check 0, chưa áp                             | CI1 chưa tới                                                 |
+| B5  | kiểm local xong; chờ push/CI1 | —        | §6.2.1(11), §8 M2, W5A-9     | 91 unit; 352 gates; quick exit 0; 10 đột biến restore xanh; 479 operation                | 8 integration chỉ viết; CI1 tiếp theo                        |
 | B6  | ngoài làn Codex — giao Bảo    | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
 | B7  | ngoài làn Codex — giao Bảo    | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
 | B9  | ngoài làn Codex — giao Bảo    | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |

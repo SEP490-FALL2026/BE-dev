@@ -71,6 +71,7 @@ function setup(input: {
     grants as never,
     organization as never,
     audit as never,
+    { hasConfirmedCrossCheck: jest.fn().mockResolvedValue(false) } as never,
   );
   const held = () => (budgets.holdYearStart.mock.calls[0]?.[1] as { items: object[] } | undefined)?.items ?? [];
   /** What the audit trail says of the numbers left unread: the request and what is said of it. */

@@ -49,6 +49,7 @@ function build() {
   const decisions = { record: jest.fn().mockResolvedValue(undefined) };
   const effects = { hold: jest.fn().mockResolvedValue(undefined) };
   const audit = { record: jest.fn<Promise<void>, [DbTx, AuditEventInput]>().mockResolvedValue(undefined) };
+  const checklists = { hasConfirmedCrossCheck: jest.fn().mockResolvedValue(false) };
   const service = new SpendDecisionRecorder(
     {} as never,
     decisions as never,
@@ -57,8 +58,9 @@ function build() {
     {} as never,
     { ended: jest.fn() } as never,
     { check: jest.fn() } as never,
+    checklists as never,
   );
-  return { service, decisions, effects, audit };
+  return { service, decisions, effects, audit, checklists };
 }
 
 describe('spend decision audit cross-check metadata', () => {
@@ -98,5 +100,50 @@ describe('spend decision audit cross-check metadata', () => {
         'ACCESS_REQUEST.CROSS_CHECK_OVERRIDDEN',
       );
     }
+  });
+});
+
+describe('commitment flag travels in memory before recording the spend checklist', () => {
+  it.each(['current', 'need'] as const)('flags an approval confirmed at %s', async (source) => {
+    const f = build();
+    f.checklists.hasConfirmedCrossCheck.mockResolvedValue(source === 'need');
+    const input =
+      source === 'current'
+        ? decided
+        : {
+            ...decided,
+            crossCheck: { ...decided.crossCheck, results: [{ ...result, systemResult: 'PASS' as const }] },
+          };
+    await f.service.record(tx, actor, of, input);
+    expect(f.effects.hold).toHaveBeenCalledWith(tx, actor, request, 'check', of.now, undefined, [
+      'APPROVED_DESPITE_CROSS_CHECK',
+    ]);
+    if (source === 'need') expect(f.checklists.hasConfirmedCrossCheck).toHaveBeenCalledWith('request', {}, tx);
+  });
+  it('keeps the old hold call when neither step confirmed a conflict', async () => {
+    const f = build();
+    await f.service.record(tx, actor, of, { ...decided, crossCheck: { results: [], confirmations: [] } });
+    expect(f.effects.hold).toHaveBeenCalledWith(tx, actor, request, 'check', of.now);
+  });
+  it('does not flag unconfirmed or stale evidence', async () => {
+    const f = build();
+    await f.service.record(tx, actor, of, { ...decided, crossCheck: { results: [result], confirmations: [] } });
+    expect(f.effects.hold).toHaveBeenCalledWith(tx, actor, request, 'check', of.now);
+  });
+  it('never queries prior confirmations or holds money for a refusal', async () => {
+    const f = build();
+    f.checklists.hasConfirmedCrossCheck.mockResolvedValue(true);
+    await f.service.record(tx, actor, of, { ...decided, decision: 'REJECTED', reason: 'Not needed' });
+    expect(f.checklists.hasConfirmedCrossCheck).not.toHaveBeenCalled();
+    expect(f.effects.hold).not.toHaveBeenCalled();
+  });
+  it('does not silently remove a flag when the prior-need read fails', async () => {
+    const f = build();
+    f.checklists.hasConfirmedCrossCheck.mockRejectedValue(new Error('need read failed'));
+    await expect(
+      f.service.record(tx, actor, of, { ...decided, crossCheck: { results: [], confirmations: [] } }),
+    ).rejects.toThrow('need read failed');
+    expect(f.effects.hold).not.toHaveBeenCalled();
+    expect(f.audit.record).not.toHaveBeenCalled();
   });
 });

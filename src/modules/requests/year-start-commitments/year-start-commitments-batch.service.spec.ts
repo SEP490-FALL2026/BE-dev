@@ -86,6 +86,7 @@ function setup(input: {
     grants as never,
     organization as never,
     audit as never,
+    { hasConfirmedCrossCheck: jest.fn().mockResolvedValue(false) } as never,
   );
   const held = () => (budgets.holdYearStart.mock.calls[0]?.[1] as { items: object[] } | undefined)?.items ?? [];
   const skipped = () =>

@@ -15,8 +15,10 @@ import { GroupSpendRecordService } from './group-spend-record.service';
 
 import type { GroupDecisionMetadata } from '../group-request/group-decision.dto';
 
-const analysisOf = (answered: GroupSpendAnswered): Record<string, string> =>
-  answered.analysisId === undefined ? {} : { analysisId: answered.analysisId };
+const metadataOf = (answered: GroupSpendAnswered): Pick<GroupSpendAnswered, 'analysisId' | 'crossCheck'> => ({
+  ...(answered.analysisId === undefined ? {} : { analysisId: answered.analysisId }),
+  ...(answered.crossCheck === undefined ? {} : { crossCheck: answered.crossCheck }),
+});
 
 export interface LineSpendDecisionInput extends GroupDecisionMetadata {
   lines: readonly NeedLineVerdict[];
@@ -65,7 +67,7 @@ export class GroupSpendDecisionService {
         const { requestState } = await this.effects.returnByApprover(tx, actor, request, step, {
           now,
           reason,
-          ...analysisOf(answered),
+          ...metadataOf(answered),
         });
         await this.checklist.record(tx, actor, request, { answered, decidedAt: now });
 
@@ -107,7 +109,7 @@ export class GroupSpendDecisionService {
           usesReserve: false,
           reserveReason: null,
           now,
-          ...analysisOf(given.answered),
+          ...metadataOf(given.answered),
         })),
       };
     }
@@ -139,7 +141,7 @@ export class GroupSpendDecisionService {
         usesReserve: verdict.usesReserve,
         reserveReason: verdict.usesReserve ? (confirmation?.reason ?? null) : null,
         now,
-        ...analysisOf(given.answered),
+        ...metadataOf(given.answered),
       })),
     };
   }

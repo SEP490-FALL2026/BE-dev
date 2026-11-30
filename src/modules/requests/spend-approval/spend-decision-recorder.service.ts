@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
+import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
 import { accessRequestAuditEvent } from '../access-request/access-request-audit-event.mapper';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
@@ -54,6 +55,7 @@ export class SpendDecisionRecorder {
     private readonly renewals: RenewalApplyService,
     private readonly outcomes: RequestOutcomeService,
     private readonly crossChecks: PolicyCrossCheckService,
+    private readonly checklists: PolicyChecklistApi,
   ) {}
 
   crossCheck(tx: DbTx, input: CrossCheckInput): Promise<CrossCheckResult[]> {
@@ -81,7 +83,7 @@ export class SpendDecisionRecorder {
       decidedAt: now,
       requestState: recorded.requestState,
     });
-    if (decided.decision === 'APPROVED') await this.effects.hold(tx, actor, request, decided.checkId, now);
+    if (decided.decision === 'APPROVED') await this.hold(tx, actor, request, decided, now);
     await this.recordAudit(tx, actor, request, step, decided, recorded);
 
     // A refusal ends the request for the person it was for, without a grant.
@@ -95,6 +97,27 @@ export class SpendDecisionRecorder {
     }
 
     return { status: 'DECIDED', decision: decided.decision, requestState: recorded.requestState };
+  }
+
+  private async hold(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    request: AccessRequestRecord,
+    decided: SpendDecided,
+    now: Date,
+  ): Promise<void> {
+    const current =
+      decided.crossCheck &&
+      crossCheckAuditEvent(actor, request.organizationId, {
+        requestId: request.id,
+        stepCode: '1.7',
+        decision: 'APPROVE',
+        ...decided.crossCheck,
+      });
+    const confirmed = current || (await this.checklists.hasConfirmedCrossCheck(request.id, {}, tx));
+    if (confirmed)
+      await this.effects.hold(tx, actor, request, decided.checkId, now, undefined, ['APPROVED_DESPITE_CROSS_CHECK']);
+    else await this.effects.hold(tx, actor, request, decided.checkId, now);
   }
 
   private async recordAudit(

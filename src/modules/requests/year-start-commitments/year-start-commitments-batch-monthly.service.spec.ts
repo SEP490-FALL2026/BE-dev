@@ -95,6 +95,7 @@ describe('YearStartCommitmentsBatchService W3-07: monthlyPriceMinor pass-through
       grants as never,
       organization as never,
       audit as never,
+      { hasConfirmedCrossCheck: jest.fn().mockResolvedValue(false) } as never,
     );
 
     await service.commitBatch(tx as never, PASS, null);

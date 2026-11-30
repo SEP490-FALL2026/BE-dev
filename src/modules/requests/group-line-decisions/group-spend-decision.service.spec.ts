@@ -7,6 +7,7 @@ import { PolicyCrossCheckUnconfirmedError } from '../policy-cross-check/policy-c
 import type { CrossCheckInput, CrossCheckResult } from '../policy-cross-check/policy-cross-check.types';
 import { GroupSpendChecklist } from './group-spend-checklist.service';
 import { GroupSpendDecisionService } from './group-spend-decision.service';
+import type { GroupSpendRecordService } from './group-spend-record.service';
 
 const tx = {} as DbTx;
 const actor = {
@@ -72,7 +73,11 @@ function build() {
     returnByApprover: jest.fn().mockResolvedValue({ requestState: 'AWAITING_SPEND_SUBMISSION' }),
     sendBack: jest.fn(),
   };
-  const records = { record: jest.fn().mockResolvedValue({ requestState: 'AWAITING_EXECUTION' }) };
+  const records = {
+    record: jest
+      .fn<ReturnType<GroupSpendRecordService['record']>, Parameters<GroupSpendRecordService['record']>>()
+      .mockResolvedValue({ requestState: 'AWAITING_EXECUTION' }),
+  };
   const service = new GroupSpendDecisionService(
     { run: (fn: (client: DbTx) => unknown) => fn(tx) } as never,
     preconditions as never,
@@ -86,6 +91,18 @@ function build() {
 }
 
 describe('group spend confirmation commits only approved decisions', () => {
+  it.each([false, true])('forwards optional current cross-check context %s for the hold (D-26)', async (present) => {
+    const f = build();
+    f.cross.check.mockResolvedValue(present ? [mismatch] : []);
+    await f.service.decide(actor, 'request', input);
+    const kept = f.records.record.mock.calls[0][3];
+    if (present)
+      expect(kept.crossCheck).toEqual({
+        results: [mismatch],
+        confirmations: [{ requestId: 'request', lineEmployeeId: 'a', questionCode: '1.7-08' }],
+      });
+    else expect(kept).not.toHaveProperty('crossCheck');
+  });
   it.each([undefined, 'analysis'])(
     'forwards optional analysisId %s to the spend record before recording one override',
     async (analysisId) => {
