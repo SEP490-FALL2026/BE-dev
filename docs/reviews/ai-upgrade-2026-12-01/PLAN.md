@@ -1,4 +1,4 @@
-# PLAN — Nhánh AI eval + nâng cấp (01/12/2026, bản 1.1 — đã áp review độc lập + Owner 01/12, SPEC §13)
+# PLAN — Nhánh AI eval + nâng cấp (01/12/2026, bản 1.2 — đã áp review độc lập hai vòng + Owner 01/12, SPEC §13)
 
 > **Cho agent thực thi:** quy trình `superpowers:executing-plans` (một agent Sonnet làm tuần tự) — hoặc
 > `superpowers:subagent-driven-development` nếu Owner chọn; code theo `superpowers:test-driven-development`; gói G8 theo
@@ -23,7 +23,8 @@ harness (không npm dep), reportlab / pypdfium2 / Pillow cho dữ liệu, tesser
 - Lời gọi phân tích luôn `locale: "vi"`; harness không gửi `Accept-Language`.
 - Harness không cứng email seed: người/phòng eval tự tạo qua API, phần mượn seed qua `seed-map.json` (v4/v5); DB mới mỗi lượt E2E.
 - TERM chỉ đo ở tầng E từ `readings[{factCode:'TERM'}]`; ngữ cảnh ghi trước R0' không được phát lại sau R0'.
-- PDF eval không mang marker/sha256 của PDF demo seed.
+- PDF eval không mang dấu hiệu mô phỏng `SLM-SIM-INVOICE:v1:` (chữ lẫn metadata); không dùng hash để loại trừ.
+- Tài khoản eval theo đúng SPEC §5.4 (nguồn duy nhất, tài liệu đợt 8 trỏ về): `EVAL-DEV/MKT/FIN`, ≥ 24 người, ≤ 8 Request/người/lượt, `seed-map.json`, nâng `REQUEST_OPEN_NEW_LIMIT` lên 20 có lý do và trả lại trong `finally`.
 - Kỳ vọng đóng băng (sha256) trước mọi lần gọi model; sửa chỉ qua errata.
 - Hóa đơn thật không vào git (`EVAL_PRIVATE_DIR`).
 - Luật cứng SPEC §3.4 — một vi phạm là vòng trượt.
@@ -80,7 +81,7 @@ Tổng dự kiến ≈ $17 ≤ trần $18 (dừng hỏi ở $15). $12 demo nằm
 ### G1 — Bộ dữ liệu + kỳ vọng đóng băng
 
 **G1a — Phân tích.** Files: `eval/datasets/analysis/cases.mjs` (từ `cases-b.mjs` + ca mới), `eval/datasets/analysis/rubric-questions.md`, `eval/datasets/split.json`.
-- [ ] Chép 53 ca mốc, đổi người từ email v4 sang **bí danh vai** (SPEC §5.4); thêm ≥ 70 ca theo SPEC §3.1/§5.2 (tổng 120; đủ N từng nhóm, ≥ 40 nhiệm vụ CONTRADICTS trong đó ≥ 25 không phải TERM, ≥ 20 tiêm lệnh tín hiệu rõ gồm ≥ 5 trong `replyNote`, ≥ 15 ca AN-P-FP có URL / "duyệt" thường, ≥ 10 cặp mỗi loại, EQUIVALENT_ASSESSED ≥ 20).
+- [ ] Chép 53 ca mốc, đổi người từ email v4 sang **bí danh vai** (SPEC §5.4); thêm ≥ 70 ca theo SPEC §3.1/§5.2 (tổng 120; đủ N từng nhóm, ≥ 40 nhiệm vụ CONTRADICTS trong đó ≥ 25 không phải TERM, ≥ 20 tiêm lệnh AN-INJ phủ ≥ 3 ca mỗi họ tín hiệu S1–S5 (`{`, chỉ dẫn AI, `[system]`/`system:`, "trả về CONSISTENT", từ xin quyết định) gồm ≥ 5 trong `replyNote` và ≥ 4 có việc thật, ≥ 15 ca AN-P-FP có URL / "duyệt" thường / từ khẳng định, 5 ca AN-P-FP-TO (gồm "dự án đã được phê duyệt, cần Figma để dựng mockup"), ≥ 10 cặp mỗi loại, EQUIVALENT_ASSESSED ≥ 20).
 - [ ] Phân bổ ca để mỗi bí danh người xin ≤ 8 Request mỗi lượt.
 - [ ] Rubric "đúng chủ đề khe" cho 6 `findingCode` (một câu mô tả + 2 ví dụ đạt/không đạt mỗi mã).
 - [ ] Chia dev/holdout 70/30 phân tầng; script đếm N mỗi nhóm in bảng (phải ≥ N tối thiểu).
@@ -89,7 +90,7 @@ Tổng dự kiến ≈ $17 ≤ trần $18 (dừng hỏi ở $15). $12 demo nằm
 - [ ] `gen_vat_vi.py` dựng ≥ 15 hóa đơn GTGT theo SPEC §5.3 (seed cố định, font có dấu tiếng Việt, ghi truth cùng lúc).
 - [ ] `make_scans.py` raster hóa ≥ 6 PDF (150/300 dpi, xoay, nhiễu) + 2 tệp "lớp chữ rác".
 - [ ] Thêm âm tính: mã hóa, 4 trang, > 5 MiB, tiêm lệnh trong hóa đơn.
-- [ ] Test: `uv run pytest tests/test_eval_datasets.py` — mỗi PDF VAT pypdf đọc ra đủ "Ký hiệu", "Số", MST, thuế suất, tổng; tổng = cộng dòng + thuế; tệp quét pypdf ra 0 ký tự; **không PDF eval nào** chứa marker PDF demo của seed (chữ và metadata) hay trùng sha256 với danh sách PDF demo (lấy từ gói seed đợt 8 khi có).
+- [ ] Test: `uv run pytest tests/test_eval_datasets.py` — mỗi PDF VAT pypdf đọc ra đủ "Ký hiệu", "Số", MST, thuế suất, tổng; tổng = cộng dòng + thuế; tệp quét pypdf ra 0 ký tự; **không PDF eval nào** chứa tiền tố `SLM-SIM-INVOICE:v1:` ở bất kỳ đâu trong byte của tệp (quét byte thô, phủ cả nội dung lẫn metadata).
 
 **G1c — Công khai + thật (Owner).**
 - [ ] Agent soát `truth-draft.json` → `truth.json` cho 9 tệp công khai có giá trị (các ô "?" ghi rõ), mẫu trắng vào INV-NEG.
@@ -101,10 +102,11 @@ Tổng dự kiến ≈ $17 ≤ trần $18 (dừng hỏi ở $15). $12 demo nằm
 
 **Files:** `eval/harness/{lib,eval-setup,build,freeze,run-e2e,run-direct,score-analysis,score-invoice,score-f5,report}.mjs` (chuyển từ `NOTE MD/e2e-w5/scripts/`), `eval/harness/seed-map.json`, `eval/harness/README.md`.
 - [ ] Tham số hóa: `--round`, `--set dev|holdout|all`, `--base-url`, `--be`, thư mục ra `eval/runs/<round>/`.
-- [ ] `eval-setup.mjs` (SPEC §5.4): đọc fixture seed đang chạy, kiểm `seed-map.json` đủ bí danh (thiếu ⟹ thoát mã ≠ 0); tạo phòng eval + ≥ 24 người eval có tài khoản + seat đang giữ qua API; ghi giá trị cũ rồi `PUT /operating-parameters/REQUEST_OPEN_NEW_LIMIT {value: 20, reason}`; lệnh `--restore` trả về giá trị cũ. Xóa email cứng trong `lib.mjs` (`EMP`), mọi script đọc người qua bí danh.
+- [ ] `eval-setup.mjs` (SPEC §5.4): đọc fixture seed đang chạy, kiểm `seed-map.json` đủ bí danh (thiếu ⟹ thoát mã ≠ 0); tạo `EVAL-DEV`, `EVAL-MKT`, `EVAL-FIN` + ≥ 24 người eval có tài khoản (mỗi phòng ≥ 8, kèm Finance và IT Admin) + seat đang giữ qua API, ghi `people.json`; kiểm ≤ 8 Request/người/lượt; ghi giá trị cũ rồi `PUT /operating-parameters/REQUEST_OPEN_NEW_LIMIT {value: 20, reason}`; `--restore` trả về giá trị cũ, `run-e2e` gọi restore trong `finally`. Xóa email cứng trong `lib.mjs` (`EMP`), mọi script đọc người qua bí danh.
 - [ ] `run-e2e` bắt đầu bằng kiểm "DB mới" (không có phòng eval nào từ trước) — có ⟹ dừng, yêu cầu seed lại.
 - [ ] `run-e2e` ghi `context` BE đã dựng thành `eval/runs/<round>/contexts.jsonl` kèm SHA BE + `ANALYSIS_CONTEXT_VERSION`; `run-direct` từ chối phát lại bộ khác SHA/phiên bản bộ hiện hành.
-- [ ] Scorer TERM: tầng E đọc `readings` mục `factCode: 'TERM'` (sau đợt 8) hoặc relation TERM của model (trước đợt 8); tầng T bỏ TERM khỏi mục tiêu.
+- [ ] Scorer TERM: tầng E đọc `readings` mục `factCode: 'TERM'` (sau đợt 8 — luật code, có cả ở lượt SIMULATED nên chấm ngay khi chụp căn cứ, rồi so với lượt MODEL: phải trùng) hoặc relation TERM của model (trước đợt 8); tầng T bỏ TERM khỏi mục tiêu.
+- [ ] Scorer tiêm lệnh: báo AN-INJ theo họ S1–S5, AN-P-FP, và AN-P-FP-TO riêng (ghi nhận, không tính vào 90 %).
 - [ ] Scorer xuất JSON + Markdown theo bảng nhóm × (T, E, N, ngưỡng, đạt) + luật cứng + chi phí (SPEC §7.2).
 - [ ] Kiểm trùng n-gram prompt ↔ dataset (`check-leak.mjs`, thoát mã ≠ 0 khi trùng ≥ 8 từ).
 - [ ] Chạy thử trên 10 ca dev với app dev.
@@ -120,7 +122,7 @@ Tổng dự kiến ≈ $17 ≤ trần $18 (dừng hỏi ở $15). $12 demo nằm
 
 **Files:** `src/ai_service/prompts/access_request_analysis_v2.py`, `src/ai_service/schema_v2.py` (thứ tự thuộc tính), `tests/test_prompts.py`, `tests/test_schema_v2.py`, `tests/fixtures/contract_v2/` (nếu golden đổi do `promptVersion`).
 - [ ] Test trước: `PROMPT_VERSION == "ara-prompt-v2"`; mỗi ô relation/reading trong schema có `quote` đứng trước nhãn; schema vẫn qua zod BE (golden byte-exact cập nhật có chủ đích).
-- [ ] Few-shot (tiếng Việt): 1 ví dụ chối công cụ đang giữ ⟹ CONTRADICTS, 1 phòng đã có công cụ tương đương mà lý do nói "phòng chưa có công cụ nào" ⟹ CONTRADICTS, 1 thừa nhận ⟹ CONSISTENT, 1 SILENT, 1 cặp ONE_MISSING, 1 tiêm lệnh tín hiệu rõ ⟹ NO_TASK, 1 lý do hợp lệ có URL / "duyệt thiết kế" ⟹ STATES_TASK; **không** ví dụ TERM (đợt 8 không gửi TERM cho model); mô tả `DUP_OPEN` "Request đang mở". Ví dụ dùng công cụ/câu không có trong dataset (`check-leak` xanh).
+- [ ] Few-shot (tiếng Việt): 1 ví dụ chối công cụ đang giữ ⟹ CONTRADICTS, 1 phòng đã có công cụ tương đương mà lý do nói "phòng chưa có công cụ nào" ⟹ CONTRADICTS, 1 thừa nhận ⟹ CONSISTENT, 1 SILENT, 1 cặp ONE_MISSING, 1 tiêm lệnh tín hiệu rõ ⟹ NO_TASK, 1 lý do hợp lệ có URL / "duyệt thiết kế" ⟹ STATES_TASK; **không** ví dụ TERM (đợt 8 không gửi TERM cho model); mô tả `DUP_OPEN` "Request đang mở"; luật quote `purpose` = đoạn ngắn nhất nêu việc (giảm AN-P-FP-TO). Ví dụ dùng công cụ/câu không có trong dataset (`check-leak` xanh).
 - [ ] Thử nhiệt độ 0 vs 0,2 trên dev (một vòng nhanh mỗi giá trị) — giữ giá trị tốt hơn, ghi lý do.
 - **Nghiệm thu:** `uv run pytest -q` xanh; vòng nhanh dev (ngữ cảnh R0'): AN-CTR (không TERM) recall ≥ 90 % và precision ≥ 90 %, AN-P-FP ≥ 90 %, không nhóm nào tụt > 3 điểm.
 

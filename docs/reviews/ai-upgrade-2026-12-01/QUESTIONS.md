@@ -1,4 +1,4 @@
-# QUESTIONS — Nhánh AI eval + nâng cấp (01/12/2026, bản 1.1)
+# QUESTIONS — Nhánh AI eval + nâng cấp (01/12/2026, bản 1.2)
 
 ## Trạng thái — Owner trả lời 01/12
 
