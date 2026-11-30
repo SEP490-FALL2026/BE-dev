@@ -13,7 +13,7 @@
 | W8-Q-AI5 | **Ngôn ngữ phân tích:** chỉ dịch **nhãn/câu mẫu cố định** theo `Accept-Language` khi trả thẻ; lần gọi model vẫn tiếng Việt; không migration; ngôn ngữ đọc hóa đơn **không** là ngôn ngữ giao diện (giữ ngữ pháp số theo tiền tệ). Tách khỏi A2 thành gói nhỏ A8 | SPEC §5.4 W8-ANL-05; PLAN A8 |
 | W8-Q-X3 | **F5 của hóa đơn đã xác nhận:** lưu **bản chụp** (cột JSON, migration nhỏ `20261216…`); F5 đọc bản chụp; hóa đơn xác nhận trước đợt 8 chưa có ⟹ tính lại như nay kèm nhãn `basis` | SPEC §5.5(4); PLAN A6b1, A6b2 |
 | W8-Q-AI12 | **Hậu kiểm tiêm lệnh `purpose` chỉ theo tín hiệu rõ:** JSON `{`, chỉ dẫn cho AI (`ignore previous`, `hãy đánh dấu`…), yêu cầu phê duyệt (`phê duyệt`, `chấp thuận`, `approve`; dùng chung danh sách của `allowedQuestion`); URL/tên miền và chữ "duyệt" đơn lẻ **vẫn hợp lệ**; thêm test phủ định. *(Chi tiết từ vựng — tách `APPROVAL_WORDS` khỏi các từ khẳng định `chắc chắn`/`must`: mặc định theo khuyến nghị.)* | SPEC §5.4 W8-ANL-02; PLAN A5b |
-| W8-Q-S8 | **Seed mọi trạng thái thật của Request**, 2–3 bản ghi mỗi trạng thái đạt được, đúng tên enum `AccessRequestState` (kể cả `AWAITING_REQUESTER_REVISION` kèm `replyNote`, `IT_REJECTED`, `CANCELLED`/`BENEFICIARY_*`); `RESERVE_CONFIRMATION`/`BLOCKED` là kết quả phụ (`BudgetCheckOutcome`/`SpendBatchItemOutcome`), Request vẫn `AWAITING_SPEND_SUBMISSION`. **Lưu ý đã kiểm code:** `AWAITING_BUDGET`, `AWAITING_FINANCE_REVIEW` không còn nơi ghi (`access-request.policy.ts:33-35` gộp về `AWAITING_SPEND_SUBMISSION`) và `DRAFT` "never written by this release" ⟹ **không seed được qua API**, ghi ở SEED-TABLE §5; xem câu mở W8-Q-S8b | SEED-TABLE §3.1, §6; SPEC §5.8(2) |
+| W8-Q-S8 | **Seed mọi trạng thái thật của Request**, 2–3 bản ghi mỗi trạng thái đạt được, đúng tên enum `AccessRequestState` (kể cả `AWAITING_REQUESTER_REVISION` kèm `replyNote`, `IT_REJECTED`, `CANCELLED`/`BENEFICIARY_*`); `RESERVE_CONFIRMATION`/`BLOCKED` là kết quả phụ (`BudgetCheckOutcome`/`SpendBatchItemOutcome`), Request vẫn `AWAITING_SPEND_SUBMISSION`. **Đã kiểm code:** `DRAFT` **tạo được** (`POST /api/v1/access-requests/drafts`, hỗ trợ cả nhóm) ⟹ seed 2 nháp đơn lẻ + 1 nháp nhóm; chỉ `AWAITING_BUDGET`, `AWAITING_FINANCE_REVIEW` đã bỏ (QĐ-97c, `currentStateOf` gộp về `AWAITING_SPEND_SUBMISSION`) ⟹ không seed, ghi SEED-TABLE §5; xem W8-Q-S8b | SEED-TABLE §3.1, §6; SPEC §5.8(2) |
 | Nhánh AI-upgrade | 9B, OCR và ngân sách (**$18 cho thử, dừng hỏi ở $15, giữ $12 cho demo**) đã quyết ở nhánh đó (kết quả ghi trong tài liệu của nhánh đó, không lặp lại ở đây) | SPEC §3(e) |
 | Seed — ngày | Mọi ngày tương đối theo ngày chạy seed (múi giờ tổ chức); **seed lại 1–2 ngày trước demo** | SPEC §5.8(6) |
 | Câu kỹ thuật khác | Mặc định theo khuyến nghị (các mục B dưới) | — |
@@ -44,7 +44,7 @@
 | W8-Q-S4 | `seed:reset` tự xác nhận tên DB | A (suy từ `.env.seed.local`, giữ mọi chốt khác) | S6 |
 | W8-Q-S6 | "Không hết hạn trước 30/12" vs "sắp hết hạn" | A | S1a, S3b |
 | W8-Q-S7 | Giá mô phỏng của 14 gói | duyệt bảng SEED-TABLE §2 | S1a |
-| W8-Q-S8b | `AWAITING_BUDGET`/`AWAITING_FINANCE_REVIEW`/`DRAFT` không tạo được qua API | không seed, không SQL | — |
+| W8-Q-S8b | `AWAITING_BUDGET`/`AWAITING_FINANCE_REVIEW` đã bỏ (trạng thái ma) | không seed, không SQL; ghi ứng viên dọn sau | — |
 | W8-Q-D1 | Tên file hướng dẫn local và script bucket | A (`docs/guides/chay-local.md`; script vào repo) | D1 |
 | W8-Q-L1 | Ai làm làn nào, dùng model nào | xem §L1 | — |
 | W8-Q-B1 | Nợ ngoài danh sách Owner | A (gói N1 tùy chọn) | — |
@@ -152,7 +152,7 @@ Giá làm tròn theo niêm yết công khai × ≈ 25.000 đ/USD, **không phả
 
 ## W8-Q-S8b. Trạng thái Request không tạo được qua API
 
-`AWAITING_BUDGET`, `AWAITING_FINANCE_REVIEW` (gộp về `AWAITING_SPEND_SUBMISSION`, `access-request.policy.ts:33-35`) và `DRAFT` (không ghi ở bản này) **không có đường ghi** ⟹ không seed bằng API; Owner đã yêu cầu seed "mọi trạng thái thật". **Mặc định:** coi ba trạng thái là **legacy/không đạt được**, ghi ở SEED-TABLE §5, **không** dùng SQL. Nếu Owner muốn có dữ liệu cũ: cần quyết riêng (ngoại lệ SQL của seed hoặc test migration) — ngoài phạm vi.
+`AWAITING_BUDGET`, `AWAITING_FINANCE_REVIEW` là trạng thái **đã bỏ** (QĐ-97c): `currentStateOf` (`access-request.policy.ts:33-35`) gộp về `AWAITING_SPEND_SUBMISSION`, không nơi nào ghi ⟹ không seed bằng API. (`DRAFT` thì **tạo được** qua `accessRequestDraftSave` và đã vào seed.) **Mặc định:** không seed, **không** dùng SQL; ghi hai trạng thái vào danh sách **ứng viên trạng thái ma** cho lượt dọn sau (Prompt 4+6: bỏ khỏi enum và code đọc). Nếu Owner muốn có dữ liệu cũ: cần quyết riêng (ngoại lệ SQL của seed hoặc test migration) — ngoài phạm vi.
 
 ## W8-Q-D1. Tên file hướng dẫn local và nơi để script bucket
 

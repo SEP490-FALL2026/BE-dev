@@ -79,7 +79,7 @@ Giá VND/ghế/tháng, **làm tròn từ giá niêm yết công khai theo tỷ g
 
 Cột **N** = số bản ghi. Mã gói P01… ở §2. Tên trạng thái Request là enum `AccessRequestState` (`prisma/models/requests.prisma`); kết quả phụ (`SpendBatchItemOutcome`, `BudgetCheckOutcome`) ghi riêng.
 
-### 3.1. MF-1 — Request xin phần mềm (đơn lẻ): 50 Request, 15 trạng thái
+### 3.1. MF-1 — Request xin phần mềm (đơn lẻ): 50 Request đã gửi (15 trạng thái) + 2 bản nháp `DRAFT`
 
 | Trạng thái (`AccessRequestState`) | N | Bản ghi `[W8-Rnn]` — người · gói | Ai thấy ở màn nào |
 |---|---|---|---|
@@ -97,19 +97,21 @@ Cột **N** = số bản ghi. Mã gói P01… ở §2. Tên trạng thái Reques
 | `WITHDRAWN` | 2 | R42 ENG3·P07 (rút trước quyết định đầu) · R43 DES1·P06 (bị trả về bổ sung rồi tự rút) | chủ Request |
 | `FAILED` (cấp thất bại, tác vụ `CLOSED_FAILED`) | 2 | R44 ENG1·P08 · R45 DES2·P11 | chủ Request; IT; Super Admin (cảnh báo) |
 | `AWAITING_IT_CLOSE` (người gửi rút khi cấp đã thất bại; IT đóng tác vụ) | 2 `(xác minh)` | R46 ENG3·P12 · R47 DES1·P09 | ITA1 / ITA2: đóng tác vụ `CANCELLED`. **Xác minh ở S2**: QĐ-113d có thể đã bỏ đường này (README v4 ghi "R48 nay `FAILED`"); không dựng được ⟹ chuyển §5 |
+| `DRAFT` (bản nháp Request trả phí, **chưa gửi**; lưu bằng `POST /api/v1/access-requests/drafts`, không cần Cost Center, không tính vào giới hạn tuần — `request-limits.repo.ts` loại `DRAFT`) | 2 | D01 ENG1·P12 · D02 DES2·P05 (cộng bản nháp nhóm G04 ở §3.2) | chủ nháp: màn bản nháp (`accessRequestDraftList`) — gửi (`accessRequestDraftSubmit`) hoặc xóa (`accessRequestDraftDelete`); chỉ người đó thấy |
 | `CANCELLED` (người thụ hưởng nghỉ việc, `BENEFICIARY_LEFT`) | 3 `(xác minh)` | R48 ENG4·P08 · R49 ENG4·P12 · R50 ENG4·P14 — gửi **trước** khi ghi nghỉ đột ngột của ENG4 | chủ Request (đã nghỉ); IT (kiểm); Super Admin. **Xác minh ở S3** thời điểm hủy (đồng bộ hay do job); do job ⟹ chỉ có sau `D0+1` |
 
 Đếm theo người (Request đơn lẻ + dòng nhóm §3.2; **tối đa 8**, giới hạn 10/tuần): ENG1 8 · ENG2 7 · ENG3 8 · ENG4 4 · DES1 8 · DES2 6 · DES3 7 · FIN2 3 · ENGH 1 · DESH 1 · ITA1–3 mỗi người 1 (đã gồm các dòng của Request nhóm G01–G03; người gửi nhóm là trưởng phòng không bị tính là "được nêu tên").
 Không người nào có hai Request/ghế cùng gói (spec fixture kiểm). Gửi theo thứ tự `COMPLETED` trước (để ghế trong kho đúng), `CANCELLED` của ENG4 gửi trước khi ghi nghỉ.
-**Chưa có trong seed** (không còn nơi ghi trong code hoặc cần job): `AWAITING_FINANCE_REVIEW`, `AWAITING_BUDGET`, `DRAFT`; `CANCELLED` với `BENEFICIARY_TRANSFERRED` (§5).
+**Chưa có trong seed:** `AWAITING_FINANCE_REVIEW`, `AWAITING_BUDGET` (đã **bỏ**: `currentStateOf` ở `access-request.policy.ts:33-35` gộp về `AWAITING_SPEND_SUBMISSION`, QĐ-97c — ứng viên **trạng thái ma** cho lượt dọn sau); `CANCELLED` với `BENEFICIARY_TRANSFERRED` (cần job, §5). `DRAFT` **có** seed (bản nháp không phải Request đã gửi, không tính vào 50).
 
-### 3.2. Request nhóm (≤ 10 người) — 3 Request
+### 3.2. Request nhóm (≤ 10 người) — 3 Request đã gửi + 1 bản nháp nhóm
 
 | Trạng thái | N | Bản ghi | Ai thấy |
 |---|---|---|---|
 | `COMPLETED` | 1 | G01 ENGH → ENG1, ENG2 · P04 Google Workspace | ENGH; ENG1, ENG2; IT |
 | `AWAITING_SPEND_SUBMISSION` | 1 (1) | G02 ENGH → ENG2, ENG3 · P08 Canva (trưởng phòng gửi nên không có bước nhu cầu) | ENGH (trình lô) |
 | `AWAITING_SPEND_DECISION` | 1 (1) | G03 DESH → DES1, DES2 · P10 Adobe (đối chiếu **theo từng người**: DES1 giữ Figma ⟹ lệch; DES2 không giữ ⟹ qua) | CEO; DESH |
+| `DRAFT` (bản nháp **nhóm**, `kind: GROUP`) | 1 (1) | G04 ENGH → ENG1, ENG3 · P10 Adobe (chưa gửi; không tính giới hạn tuần của ENG1, ENG3) | ENGH: màn bản nháp |
 
 Thành viên không có Request mở/ghế cùng gói: G01 (ENG1, ENG2 không có P04), G02 (ENG2, ENG3 không có P08), G03 (DES1, DES2 không có P10; DES2 có R23 là P12).
 
@@ -278,7 +280,7 @@ Hóa đơn đã `CONFIRMED` trước đợt 8 (chưa có bản chụp) **không 
 
 | Trạng thái | Lý do | Cách demo |
 |---|---|---|
-| Request `AWAITING_FINANCE_REVIEW`, `AWAITING_BUDGET`, `DRAFT` | Không còn nơi ghi trong code: `access-request.policy.ts:33-35` gộp hai trạng thái đầu về `AWAITING_SPEND_SUBMISSION`; `DRAFT` "never written by this release". Seed không dùng SQL | Hỏi Owner (W8-Q-S8b); mặc định không seed |
+| Request `AWAITING_FINANCE_REVIEW`, `AWAITING_BUDGET` | Trạng thái **đã bỏ** (QĐ-97c): `currentStateOf` (`access-request.policy.ts:33-35`) gộp về `AWAITING_SPEND_SUBMISSION`, không nơi nào ghi. Seed không dùng SQL | **Ứng viên trạng thái ma** cho lượt dọn sau (Prompt 4+6); không seed (W8-Q-S8b) |
 | `AWAITING_IT_CLOSE`, `CANCELLED` nếu đường API không dựng được (R46–R50) | xác minh ở S2/S3 (QĐ-113d; hủy do job) | chuyển sang test hoặc sau `D0+1` |
 | `CANCELLED` lý do `BENEFICIARY_TRANSFERRED` | cần điều chuyển đã hiệu lực + job | sau `D0+1` + `--continue` |
 | Điều chuyển hiệu lực **hôm nay**, ân hạn đang chạy | API chặn điều chuyển cùng ngày (`EFFECTIVE_DATE_NOT_AFTER_CURRENT_PERIOD`) | seed ≥ 1 ngày trước demo; job ngày `D0+1` mở ân hạn |
@@ -298,7 +300,8 @@ Hóa đơn đã `CONFIRMED` trước đợt 8 (chưa có bản chụp) **không 
 | Ứng dụng / gói / thuê bao K2 / lô K4 | 11 / 14 / 10 / 2 |
 | Request đơn lẻ **theo `AccessRequestState`** | `AWAITING_REQUESTER_REVISION` 3 · `PENDING` 3 · `WAITING_CONTROLLED` 3 · `AWAITING_IT_ASSESSMENT` 2 · `IT_REJECTED` 2 · `AWAITING_SPEND_SUBMISSION` **7** · `AWAITING_SPEND_DECISION` 3 · `AWAITING_EXECUTION` 5 · `EXECUTING` 2 · `COMPLETED` 9 · `REJECTED` 2 · `WITHDRAWN` 2 · `FAILED` 2 · `AWAITING_IT_CLOSE` 2 `(xác minh)` · `CANCELLED` 3 `(xác minh)` = **50** |
 | Trong 7 Request `AWAITING_SPEND_SUBMISSION`, theo **kết quả phụ** | hàng chờ trình 3 · `AWAITING_RESERVE_CONFIRMATION` 2 · kiểm ngân sách `BLOCKED` 2 |
-| Request nhóm / phiếu | 3 / 3 |
+| Bản nháp `DRAFT` (không tính vào 50 và vào giới hạn tuần) | 3: đơn lẻ 2 (D01, D02) + nhóm 1 (G04) |
+| Request nhóm đã gửi / phiếu | 3 / 3 |
 | Audit `CROSS_CHECK_OVERRIDDEN` | **3** (R22 bước 1.2, R37 bước 1.2, R38 bước 1.7) |
 | Request có `replyNote` | ≥ 1 (R06) |
 | Số Request mới/người trong tuần seed | ≤ 8 mỗi người (đếm cả dòng nhóm) |

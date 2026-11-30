@@ -313,12 +313,12 @@ export function notBeforeSql(attempt: 1 | 2): Prisma.Sql;
 ### S2a — Request: trạng thái chưa cấp (SEED, M 1,5 h)
 
 - **Files:** `fixture/shared-demo-v5/requests.ts`, `steps/request.steps.ts`, `steps/request-actions.ts`.
-- **Test trước:** spec fixture: các trạng thái `AWAITING_REQUESTER_REVISION` (3, có R06 gửi lại kèm `replyNote`), `PENDING` 3, `WAITING_CONTROLLED` 3, `AWAITING_IT_ASSESSMENT` 2, `IT_REJECTED` 2, `AWAITING_SPEND_SUBMISSION` 7 (3 hàng chờ + 2 `AWAITING_RESERVE_CONFIRMATION` + 2 `BLOCKED`), `AWAITING_SPEND_DECISION` 3; thẻ `[W8-Rnn]` duy nhất; **mỗi người ≤ 8 Request/tuần** (đếm cả dòng nhóm); **không trùng gói cùng người** (kể cả ghế nền); lý do R06 có tín hiệu tiêm lệnh trong 60 ký tự đầu.
+- **Test trước:** spec fixture: các trạng thái `AWAITING_REQUESTER_REVISION` (3, có R06 gửi lại kèm `replyNote`), `PENDING` 3, `WAITING_CONTROLLED` 3, `AWAITING_IT_ASSESSMENT` 2, `IT_REJECTED` 2, `AWAITING_SPEND_SUBMISSION` 7 (3 hàng chờ + 2 `AWAITING_RESERVE_CONFIRMATION` + 2 `BLOCKED`), `AWAITING_SPEND_DECISION` 3, **cùng 2 bản nháp đơn lẻ `DRAFT` (D01, D02) lưu bằng `POST /api/v1/access-requests/drafts`** (bản nháp không tính vào giới hạn tuần); thẻ `[W8-Rnn]` duy nhất; **mỗi người ≤ 8 Request/tuần** (đếm cả dòng nhóm); **không trùng gói cùng người** (kể cả ghế nền); lý do R06 có tín hiệu tiêm lệnh trong 60 ký tự đầu.
 
 ### S2b — Request: đã cấp, kết thúc, nhóm, phiếu, đối chiếu (SEED, M 1,5 h)
 
 - **Files:** `fixture/shared-demo-v5/requests-extra.ts`, `steps/request.steps.ts` (nhóm, phiếu), `steps/returns.steps.ts`.
-- **Test trước:** `AWAITING_EXECUTION` 5, `EXECUTING` 2, `COMPLETED` 9, `REJECTED` 2, `WITHDRAWN` 2, `FAILED` 2, `AWAITING_IT_CLOSE` 2 và `CANCELLED` 3 **(xác minh đường API; không dựng được ⟹ chuyển SEED-TABLE §5, không SQL)**; 3 nhóm; 3 phiếu; đúng 3 audit ghi đè (R22, R37, R38); seed trả lời checklist trung thực ở mọi ca khác.
+- **Test trước:** `AWAITING_EXECUTION` 5, `EXECUTING` 2, `COMPLETED` 9, `REJECTED` 2, `WITHDRAWN` 2, `FAILED` 2, `AWAITING_IT_CLOSE` 2 và `CANCELLED` 3 **(xác minh đường API; không dựng được ⟹ chuyển SEED-TABLE §5, không SQL)**; 3 nhóm; 3 phiếu; 1 bản nháp nhóm `DRAFT` (G04, `kind: GROUP`); đúng 3 audit ghi đè (R22, R37, R38); seed trả lời checklist trung thực ở mọi ca khác.
 
 ### S3a — MF-2, MF-3, MF-5 (SEED, M 1 h)
 
