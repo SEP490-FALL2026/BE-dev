@@ -6,7 +6,7 @@ SPEC/PLAN/QUESTIONS bản 2.0; làm một mình, tuần tự, một nhánh. SPEC
 
 **Phạm vi mới nhất — Owner 30/11 sáng:** Codex chỉ B2 → B3 → B4 → B12 → B5 → CI lần 1 rồi báo cáo/dừng (D-18). B6/B7/B8/B9/B10/B11/B13/T6 đã giao Bảo ở `feat/redesign-w5a-ai`, không tự lấy lại hoặc nhập nhánh. Không sửa ai-assist/decision-analysis*, invoice-*, operating-parameters, seed, README. Hai facade catalog/licensing chỉ thêm method cuối lớp. B2 phải push ngay và ghi `B2 pushed <sha>`. Cron đã Disabled, không bật lại.
 
-**Checkpoint mới nhất — B12 đã commit/push:** source `0b53a92dd101447f970acad85b2f69614c8c29ca`; 63 unit / 11 suites, 352 gates / 17 suites; quick exit 0, 10 đột biến restore xanh; 479 operation chỉ hai operation quyết định nhóm đổi. D-29 đã duyệt và áp đúng hai patch; group-request 25 file. Git status -s rỗng sau source commit. B4 đã push a76a882b. Tiếp B5 → CI1 → dừng; cron giữ Disabled.
+**Checkpoint mới nhất — B12 đã push, B5 preflight chờ D-31/D-32:** B12 source 0b53a92d, metadata a9117e95; 63 unit/352 gates/10 đột biến. B5 chưa sửa source/model; proposal năm fixture DI bắt buộc SHA 89d4d641… và một registry key flags bound 1 SHA 2228d699… đều apply --check đạt, chưa áp. D-26 không tự mở required DI fixtures hoặc registry key; đã hỏi Owner. CI1 chưa tới, cron Disabled.
 
 ## Nền và phạm vi
 
@@ -33,7 +33,7 @@ SPEC/PLAN/QUESTIONS bản 2.0; làm một mình, tuần tự, một nhánh. SPEC
 | B3  | xong local; chờ CI1           | 730d92e2 | §6.2.1(3–10), S4, T19/T21    | 82 unit pass; 352 gates; quick exit 0; 7 đột biến restore xanh; 479 operation            | CI1 sau B5; 7 integration + 8 HTTP chỉ viết                  |
 | B4  | xong local; đã commit/push    | a76a882b | §6.2.1(3–10), S4/T19/T20/T21 | 136 unit; 352 gates; quick exit 0; 8 đột biến restore xanh; 479 operations               | CI1 sau B5; 10 integration + 10 HTTP chỉ viết                |
 | B12 | xong local; đã commit/push    | 0b53a92d | §6.2.2, cross-check-group    | 63 unit; 352 gates; quick exit 0; 10 đột biến restore xanh; 479 operation                | 13 integration + 18 HTTP chỉ viết; CI1 sau B5                |
-| B5  | chưa làm — phụ thuộc B12      | —        | §6.2.1(11), W5A-9            | —                                                                                        | CI1 chưa tới                                                 |
+| B5  | preflight chờ D-31/D-32       | —        | §6.2.1(11), W5A-9            | chưa sửa source/model; hai proposal apply --check 0, chưa áp                             | CI1 chưa tới                                                 |
 | B6  | ngoài làn Codex — giao Bảo    | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
 | B7  | ngoài làn Codex — giao Bảo    | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
 | B9  | ngoài làn Codex — giao Bảo    | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
