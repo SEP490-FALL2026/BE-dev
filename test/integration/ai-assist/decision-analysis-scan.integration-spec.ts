@@ -86,7 +86,7 @@ describe('durable decision-analysis scan', () => {
     const ids: string[] = [];
     const app = h.ctx.app;
     const now = jest.spyOn(app.get(AnalysisClock), 'now');
-    let time = Date.now();
+    let time = Date.now() + 60_001;
     now.mockImplementation(() => new Date(time));
     const simulated = new SimulatedAiServiceClient({ sleep: () => Promise.resolve() });
     const reply = simulated.analyzeAccessRequest.bind(simulated);

@@ -11,7 +11,7 @@ export const ROUTE_ERROR_CODES_AI_ASSIST: Readonly<
     '429': ['AI.RATE_LIMITED'],
     '503': ['AI.PROVIDER_UNAVAILABLE'],
   },
-  purchaseInvoiceReadingGet: { '404': ['INVOICE_READING.NOT_FOUND'], '422': ['VALIDATION_ERROR'] },
+  purchaseInvoiceReadingGet: { '404': ['INVOICE_READING.NOT_FOUND'] },
   aiAccessRequestSummaryCreate: {
     '403': ['AI.DISABLED', 'AI.NO_ASSIGNED_STEPS'],
     '409': ['AI.SOURCE_STALE'],
@@ -31,14 +31,12 @@ export const ROUTE_ERROR_CODES_AI_ASSIST: Readonly<
   requestTicketDecisionAnalysisGet: {
     '403': ['DECISION_ANALYSIS.NOT_STEP_HOLDER'],
     '404': ['DECISION_ANALYSIS.NOT_FOUND'],
-    '422': ['VALIDATION_ERROR'],
   },
   accessRequestDecisionAnalysisFeedback: {
     '403': ['DECISION_ANALYSIS.NOT_STEP_HOLDER'],
     '404': ['DECISION_ANALYSIS.NOT_FOUND'],
     '422': ['DECISION_ANALYSIS.EMPLOYEE_REQUIRED'],
   },
-  decisionAnalysisList: { '422': ['VALIDATION_ERROR'] },
   aiInvocationContentGet: {
     '404': ['AI.NOT_FOUND'],
   },

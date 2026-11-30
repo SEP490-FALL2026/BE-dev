@@ -15,7 +15,9 @@ const scoped = (settings: ReturnType<typeof redisTestSettings>) => {
     REDIS_TLS: settings.tls,
     REDIS_KEY_PREFIX: settings.keyPrefix,
   });
-  return createRateLimitStorage(config, new Logger('InvoiceReadingRateLimit'));
+  const store = createRateLimitStorage(config, new Logger('InvoiceReadingRateLimit'));
+  if (!('onApplicationBootstrap' in store)) throw new Error('Expected Redis storage with a memory fallback');
+  return store;
 };
 
 describe('invoice reading account quota in Redis', () => {
@@ -24,6 +26,7 @@ describe('invoice reading account quota in Redis', () => {
     const available = scoped(redisTestSettings(redis.prefix));
     const unavailable = scoped(unreachableRedisSettings(redis.prefix));
     try {
+      await Promise.all([available.onApplicationBootstrap(), unavailable.onApplicationBootstrap()]);
       for (const store of [available, unavailable]) {
         const limiter = new AccountRateLimiter(store);
         const input = {

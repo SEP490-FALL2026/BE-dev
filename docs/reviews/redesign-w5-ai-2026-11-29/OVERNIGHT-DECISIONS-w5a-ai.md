@@ -79,3 +79,9 @@ B9 đã kiểm đủ năm phép đột biến bằng unit: H2, N3, SKIP LOCKED, 
 ## D-13 — Đồng bộ mô tả capability với B2 đã gộp
 
 Job quality run 46344932662 qua unit và gate, đỏ hai subtest của scripts/verify/capability-graph.test.mjs. B2 c80eeaab đã thêm policy-cross-check ở L1, đưa requests lên 51 capability và 168 cạnh. Cập nhật card Requests và đúng hai kiểm đếm từ 50 thành 51, vẫn so khớp chính xác từng tầng và cấm vòng.
+
+## D-14 — Kết quả CI lần 2 trước T6
+
+Run 46345932239 qua integration decision-analysis-rules, decision-analysis-roles, decision-analysis-group, decision-analysis-model, invoice-reading và invoice-reconciliation. Điều kiện thay thế ba route theo SPEC §6.11 đã có kết quả CI thực tế trên các route và ca mới. Báo cáo CI tổng vẫn đỏ ở những bộ test ngoài làn như provisioning, Policies và các luồng giao việc.
+
+Sửa các lỗi của làn trong run này: loại các mã lỗi toàn cục còn lặp trong registry OpenAPI, tiêm mốc GPU lạnh sau thời gian rảnh thử nghiệm, chạy bootstrap của bộ đếm khi dùng Redis thật, và cập nhật kỳ vọng enum đúng migration T4 đã có. Không sửa nghiệp vụ hoặc bỏ ca kiểm. Kiểm lại từ nhánh sau khi hoàn tất T6/B10.
