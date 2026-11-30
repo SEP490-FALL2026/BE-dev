@@ -424,10 +424,11 @@ describe('the layers of requests, as the command prints them and as the module c
   // invoice-discrepancy-queue (RC-1: the case is opened by the signature of purchase-invoice, a capability with a controller, so it has none) made 45;
   // assessment-decision (PL-2.4: the checklist of the assessment of a proposal, an L2 the module card already lists) made 46.
   // Redesign W4 Gate C (C-VIEW): request-ticket-view (L3) made 49; C-SUBMIT request-ticket-submission (L3) made 50.
-  test('prints one line with a layer for each of the 50 capabilities, every one in exactly one layer', () => {
+  // Redesign W5 B2 added policy-cross-check (L1).
+  test('prints one line with a layer for each of the 51 capabilities, every one in exactly one layer', () => {
     assert.equal(printed.status, 0);
-    assert.equal(lines.length, 50);
-    assert.equal(new Set(lines.map(([, , name]) => name)).size, 50);
+    assert.equal(lines.length, 51);
+    assert.equal(new Set(lines.map(([, , name]) => name)).size, 51);
   });
 
   test('marks as isolated, and only as such, the capability that imports nothing and that nothing imports', () => {

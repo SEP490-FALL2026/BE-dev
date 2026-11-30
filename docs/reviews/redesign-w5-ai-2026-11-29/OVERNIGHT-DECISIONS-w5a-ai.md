@@ -75,3 +75,7 @@ Giả lập 20 việc với lần gọi lạnh timeout ở giây 105, cập nh�
 Job API contract run 46344932662 báo hai test đỏ. Ba mục OpenAPI của các route W5a khai báo VALIDATION_ERROR hai lần vì gate đã suy ra từ DTO, nên bỏ bản lặp ở registry. Kiểm .gitattributes đã đỏ từ nền C0 vì vẫn đòi đúng một dòng. Sửa kỳ vọng thành đúng ba mục đích hẹp C0 và OpenAPI đã được giao, giữ nguyên .gitattributes và các fixture vàng. Không nới gate kiểm danh sách chính xác.
 
 B9 đã kiểm đủ năm phép đột biến bằng unit: H2, N3, SKIP LOCKED, ID subject trong source revision và latestFailed. Các ca PostgreSQL tương ứng cần kết quả CI.
+
+## D-13 — Đồng bộ mô tả capability với B2 đã gộp
+
+Job quality run 46344932662 qua unit và gate, đỏ hai subtest của scripts/verify/capability-graph.test.mjs. B2 c80eeaab đã thêm policy-cross-check ở L1, đưa requests lên 51 capability và 168 cạnh. Cập nhật card Requests và đúng hai kiểm đếm từ 50 thành 51, vẫn so khớp chính xác từng tầng và cấm vòng.
