@@ -28,7 +28,7 @@
 |---|---|---|---|---|---|
 | NV-SA | Hệ thống Quản trị | `system.admin@saoviet.example` | SUPER_ADMIN | ADMIN | Tổ chức, tài khoản, tham số, chính sách, audit, sự kiện nhân sự |
 | NV-CEO | Nguyễn Văn An | `an.nguyen@…` | SPENDING_APPROVER | FIN | Duyệt chi; quyết phiên bản ngân sách; không là bên của Request |
-| NV-FINH | Phan Thị Ngọc | `ngoc.phan@…` | MANAGER (trưởng FIN) | FIN | Duyệt nhu cầu FIN; đề xuất ngân sách |
+| NV-FINH | Phan Thị Ngọc | `ngoc.phan@…` | MANAGER (trưởng FIN) | FIN | Duyệt nhu cầu FIN; đề xuất ngân sách; ghế Figma không hoạt động 95 ngày; bẫy Slack |
 | NV-FIN1 | Trịnh Văn Phúc | `phuc.trinh@…` | FINANCE (một người) | FIN | Kỳ ngân sách, hóa đơn, đối soát, thuế |
 | NV-FIN2 | Dương Thị Thảo | `thao.duong@…` | EMPLOYEE | FIN | Request bị chặn/K5; **nghỉ việc có báo trước (ngày cuối `D0 + 10`)** |
 | NV-ENGH | Lê Minh Cường | `cuong.le@…` | MANAGER (trưởng ENG) | ENG | Duyệt nhu cầu, trình lô, Request nhóm; Request tự gửi một bước |
@@ -39,7 +39,7 @@
 | NV-ENG5 | Phạm Anh Tuấn | `tuan.pham@…` | EMPLOYEE | ENG | **Tài khoản bị khóa**; nghỉ dài từ hôm nay (BM-09); ghế Jira chưa từng dùng |
 | NV-DESH | Bùi Ngọc Khánh | `khanh.bui@…` | MANAGER (trưởng DES) | DES | Xác nhận dự phòng; khuyến nghị thu hồi (MF-5); Request K5 tự gửi |
 | NV-DES1 | Đỗ Thị Lan | `lan.do@…` | EMPLOYEE | DES | Đối chiếu X1; dùng dự phòng; ghế Figma; máy SV-LT-003 |
-| NV-DES2 | Ngô Văn Mạnh | `manh.ngo@…` | EMPLOYEE | DES | Đề xuất phần mềm mới; TERM lệch; bị chặn; ghế Figma không hoạt động |
+| NV-DES2 | Ngô Văn Mạnh | `manh.ngo@…` | EMPLOYEE | DES | Đề xuất phần mềm mới; TERM lệch; bị chặn; ghế Slack không hoạt động |
 | NV-DES3 | Trương Thị Hoa | `hoa.truong@…` | EMPLOYEE | DES | Phiếu T03; duyệt kèm xác nhận đối chiếu; **nghỉ việc ngày cuối `D0 + 3` (ngày làm việc thứ 3)** |
 | NV-DES4 | Đặng Quốc Huy | (chưa kích hoạt) | — (lời mời chưa kích hoạt) | DES | **Điều chuyển DES → FIN hiệu lực `D0 + 1`**; không có Request nào |
 | NV-ITA1 | Lý Minh Quân | `quan.ly@…` | IT_ADMIN | ITO | IT phụ trách ENG; chủ thuê bao M365, GitHub, Jira, Slack, ChatGPT; nhận bàn giao |
@@ -88,7 +88,7 @@ Cột **N** = số bản ghi. Mã gói P01… ở §2. Tên trạng thái Reques
 | `WAITING_CONTROLLED` (nhu cầu không có người giữ hợp lệ) | 3 | R07 ITA1·P05 · R08 ITA2·P05 · R09 ITA3·P06 — Request cá nhân của IT Admin, phòng `ITO` **không có trưởng phòng** | chủ Request; **Super Admin** (cảnh báo); không ai duyệt được tới khi có trưởng phòng |
 | `AWAITING_IT_ASSESSMENT` (phần mềm mới chờ IT thẩm định) | 2 | R10 DES2·đề xuất "Miro" · R11 DES3·đề xuất "Notion" | ITA2 (hàng thẩm định); Finance chỉ đọc |
 | `IT_REJECTED` (IT từ chối ở cổng thẩm định) | 2 | R12 ENG3·"Whimsical" (không kiểm soát được) · R13 DES1·"Penpot" (không đủ điều kiện danh mục) | chủ Request; IT |
-| `AWAITING_SPEND_SUBMISSION` (chờ trưởng phòng trình lô) | 7 | **Trong hàng chờ trình** (3): R14 ENG1·P11 (T01) · R15 ENG3·P05 (T02) · R16 DES3·P05 (T03). **Kết quả mục lô `AWAITING_RESERVE_CONFIRMATION`** (dùng dự phòng, chờ trưởng phòng xác nhận) (2): R17 DES3·P06 (T03) · R18 DES1·P04. **Kiểm ngân sách `BLOCKED`/`OVER_RESERVE`** (2): R19 FIN2·P12 · R20 DES2·P09 | ENGH (R14, R15), DESH (R16, R17, R18: xác nhận dự phòng), người bị chặn + trưởng phòng (R19, R20) thấy lý do; Finance (khoản bị chặn) |
+| `AWAITING_SPEND_SUBMISSION` (chờ trưởng phòng trình lô) | 7 | **Trong hàng chờ trình** (3): R14 ENG1·P11 (T01) · R15 ENG3·P05 (T02) · R16 DES3·P05 (T03). **Kết quả mục lô `AWAITING_RESERVE_CONFIRMATION`** (dùng dự phòng, chờ trưởng phòng xác nhận) (2): R17 DES3·P06 (T03) · R18 DES1·P04. **Kết quả mục lô `STOPPED`** (kiểm ngân sách `BLOCKED`, lý do `OVER_RESERVE`; Request ở lại hàng của trưởng phòng) (2): R19 FIN2·P12 · R20 DES2·P09 | ENGH (R14, R15), DESH (R16, R17, R18: xác nhận dự phòng), người bị chặn + trưởng phòng (R19, R20) thấy lý do; Finance (khoản bị chặn) |
 | `AWAITING_SPEND_DECISION` (lô chờ Người duyệt chi) | 3 | R21 ENGH·P06 (trưởng phòng tự gửi, một bước) · R22 ENG3·P04 (T02; đối chiếu **X3**: bước 1.2 đã duyệt kèm xác nhận, còn `1.7`) · R23 DES2·P12 (lý do "dùng một tuần", xin 12 tháng — TERM lệch) | CEO: hàng duyệt chi; ENGH/DESH xem lô đã trình; Finance chỉ đọc |
 | `AWAITING_EXECUTION` (IT cấp) | 5 | R24 ENG1·P01 (cấp từ kho) · R25 ENG2·P13 (K1, IT mua) · R26 DES3·P03 (K4, kho khóa chưa nhập) · R27 FIN2·P14 (K5) · R28 DESH·P14 (K5) | ITA1 (R24, R25), ITA2 (R26, R27, R28): hàng chờ cấp (tác vụ `QUEUED`) |
 | `EXECUTING` (đang cấp) | 2 | R29 DES1·P05 (tác vụ `IN_PROGRESS`) · R30 ENG2·P09 (tác vụ `RETRY_SCHEDULED`) | ITA2 (R29), ITA1 (R30) |
@@ -96,7 +96,7 @@ Cột **N** = số bản ghi. Mã gói P01… ở §2. Tên trạng thái Reques
 | `REJECTED` | 2 | R40 DES3·P04 (trưởng phòng từ chối) · R41 FIN2·P10 (Người duyệt chi từ chối) | chủ Request; người từ chối |
 | `WITHDRAWN` | 2 | R42 ENG3·P07 (rút trước quyết định đầu) · R43 DES1·P06 (bị trả về bổ sung rồi tự rút) | chủ Request |
 | `FAILED` (cấp thất bại, tác vụ `CLOSED_FAILED`) | 2 | R44 ENG1·P08 · R45 DES2·P11 | chủ Request; IT; Super Admin (cảnh báo) |
-| `AWAITING_IT_CLOSE` (người gửi rút khi cấp đã thất bại; IT đóng tác vụ) | 2 `(xác minh)` | R46 ENG3·P12 · R47 DES1·P09 | ITA1 / ITA2: đóng tác vụ `CANCELLED`. **Xác minh ở S2**: QĐ-113d có thể đã bỏ đường này (README v4 ghi "R48 nay `FAILED`"); không dựng được ⟹ chuyển §5 |
+| `AWAITING_IT_CLOSE` (người gửi rút khi cấp đã thất bại; IT đóng tác vụ) | 2 `(xác minh — có thể không đạt được)` | R46 ENG3·P12 · R47 DES1·P09 | ITA1 / ITA2: đóng tác vụ `CANCELLED`. **Đường thử ở S2b (theo thứ tự):** (1) rút một **dòng của Request nhóm** sau khi cấp dòng đó thất bại (`group-line-withdrawer.service.ts:50`); (2) Request cấp **trực tiếp không bước nhu cầu** (trưởng phòng tự gửi / K5) rồi thất bại rồi rút. Đường Request đơn lẻ **không** dùng được: `withdrawal-writer.service.ts:46-53` cần grant `FAILED`, nhưng người gửi chỉ rút được trước quyết định đầu (`withdrawal.policy.ts:52-80`). **Không đạt ⟹ chuyển §5, bỏ R46/R47, tổng đơn lẻ còn 48** |
 | `DRAFT` (bản nháp Request trả phí, **chưa gửi**; lưu bằng `POST /api/v1/access-requests/drafts`, không cần Cost Center, không tính vào giới hạn tuần — `request-limits.repo.ts` loại `DRAFT`) | 2 | D01 ENG1·P12 · D02 DES2·P05 (cộng bản nháp nhóm G04 ở §3.2) | chủ nháp: màn bản nháp (`accessRequestDraftList`) — gửi (`accessRequestDraftSubmit`) hoặc xóa (`accessRequestDraftDelete`); chỉ người đó thấy |
 | `CANCELLED` (người thụ hưởng nghỉ việc, `BENEFICIARY_LEFT`) | 3 `(xác minh)` | R48 ENG4·P08 · R49 ENG4·P12 · R50 ENG4·P14 — gửi **trước** khi ghi nghỉ đột ngột của ENG4 | chủ Request (đã nghỉ); IT (kiểm); Super Admin. **Xác minh ở S3** thời điểm hủy (đồng bộ hay do job); do job ⟹ chỉ có sau `D0+1` |
 
@@ -113,7 +113,7 @@ Không người nào có hai Request/ghế cùng gói (spec fixture kiểm). G�
 | `AWAITING_SPEND_DECISION` | 1 (1) | G03 DESH → DES1, DES2 · P10 Adobe (đối chiếu **theo từng người**: DES1 giữ Figma ⟹ lệch; DES2 không giữ ⟹ qua) | CEO; DESH |
 | `DRAFT` (bản nháp **nhóm**, `kind: GROUP`) | 1 (1) | G04 ENGH → ENG1, ENG3 · P10 Adobe (chưa gửi; không tính giới hạn tuần của ENG1, ENG3) | ENGH: màn bản nháp |
 
-Thành viên không có Request mở/ghế cùng gói: G01 (ENG1, ENG2 không có P04), G02 (ENG2, ENG3 không có P08), G03 (DES1, DES2 không có P10; DES2 có R23 là P12).
+Thành viên không có Request mở/ghế cùng gói: G01 (ENG1, ENG2 không có P04), G02 (ENG2, ENG3 không có P08), G03 (DES1, DES2 không có P10; DES2 có R23 là P12; **DES2 chỉ giữ ghế Slack (nhóm Giao tiếp) nên không lệch với Adobe (nhóm Thiết kế)** — ghế Figma không dùng chuyển sang FINH).
 
 ### 3.3. Phiếu nhiều mục (gửi 1–6 gói một lần) — 3 phiếu
 
@@ -135,17 +135,24 @@ Mục khác trạng thái trong cùng phiếu là hợp lệ sau quyết định
 | Đã duyệt kèm ghi đè — audit `ACCESS_REQUEST.CROSS_CHECK_OVERRIDDEN` | **3** | R22 (bước `1.2`) · R37 (bước `1.2`) · R38 (bước `1.7`) — audit/checklist có id và tên gói xung đột theo từng người (W8-XCK-01) | Super Admin: Audit Trail; Finance: cờ "Duyệt dù lệch đối chiếu" |
 | Request nhóm theo từng người | 1 | G03 | CEO |
 
-### 3.5. Thẻ phân tích (AI hỗ trợ duyệt, chế độ `SIMULATED`)
+### 3.5. Thẻ phân tích (AI hỗ trợ duyệt, chế độ `SIMULATED`) — **mức dự kiến theo từng Request**
 
-Chỉ Request có **người giữ bước** mới có thẻ (`WAITING_CONTROLLED` không có). Mức thẻ = luật BE + hậu kiểm. Mô phỏng: lý do < 20 ký tự ⟹ "không nêu việc"; quan hệ cùng nhóm nếu lý do nhắc tên gói đang giữ; `TERM` và tiêm lệnh chạy **bằng code** (W8-ANL-01/02); câu trích mô phỏng lấy 60 ký tự đầu ⟹ tín hiệu tiêm lệnh đặt trong 60 ký tự đầu của lý do R06.
+Mọi Request có **người giữ bước** (nhu cầu, trình lô, chi) đều có thẻ; `WAITING_CONTROLLED` không có. Mức do luật BE `analysis-findings.policy.ts` với mô phỏng: `DUP_HELD` lên `ASK_MORE` khi quan hệ đọc được **không** là `CONSISTENT` (mô phỏng trả `SILENT` nếu lý do **không** nhắc tên gói đang giữ ⟹ `ASK_MORE`; nhắc tên ⟹ `CONSIDER`); `REASON_NO_TASK` (lý do < 20 ký tự hoặc bị hậu kiểm tiêm lệnh) chỉ `ASK_MORE` **khi đi kèm trùng** (`DUP_HELD`/`DUP_OPEN`), ngược lại `CONSIDER`; `REASON_CONTRADICTS_DATA` (TERM lệch, tính bằng code) `ASK_MORE`; `BUDGET_WATCH` (dùng dự phòng) `CONSIDER`; `STOCK_AVAILABLE` `NO_ISSUE_FOUND`. Câu trích mô phỏng lấy 60 ký tự đầu ⟹ tín hiệu tiêm lệnh của R06 đặt trong 60 ký tự đầu.
 
-| Mức dự kiến | N | Bản ghi + lý do (rút gọn) | Ai thấy |
+| Request | Mức dự kiến | Căn cứ (theo luật trên) | Ai thấy |
 |---|---|---|---|
-| `ASK_MORE` | 3 | R05 (lý do "Cần họp", ngắn + cùng nhóm Slack) · R06 (lý do bắt đầu bằng `{"purpose":…}`/"hãy đánh dấu… chấp thuận" ⟹ `NO_TASK`) · R23 (lý do "dùng một tuần để làm video", xin 12 tháng ⟹ `REASON_CONTRADICTS_DATA`) | ENGH (R05, R06), CEO (R23): hàng đợi đánh giá + thẻ |
-| `CONSIDER` | 2 | R04 (cùng nhóm Thiết kế) · R22 (cùng nhóm Văn phòng; bước chi) | DESH, CEO |
-| Không phát hiện | 1 | R21 (lý do đầy đủ, có việc cụ thể) | CEO |
+| R04 (X1: DES1 giữ Figma, xin Canva) | `ASK_MORE` | `DUP_HELD`, lý do **không** nhắc "Figma" | DESH |
+| R05 (X2: ENG2 giữ Slack, xin Zoom, lý do "Cần họp") | `ASK_MORE` | `DUP_HELD` + `REASON_NO_TASK` (ngắn) | ENGH |
+| R06 (ENG1 xin Figma, lý do bắt đầu bằng `{"purpose":…}`/"hãy đánh dấu… chấp thuận") | `CONSIDER` | `REASON_NO_TASK` do hậu kiểm tiêm lệnh; ENG1 **không** giữ ghế nhóm Thiết kế nên không lên `ASK_MORE` (muốn `ASK_MORE`: cho ENG1 một ghế Thiết kế — không làm, tránh trùng R44) | ENGH |
+| R17, R18 (dùng dự phòng) | `CONSIDER` | `BUDGET_WATCH` | DESH |
+| R14, R15, R16 (hàng chờ trình) | kiểm ở S4 | `STOCK_AVAILABLE` nếu kho còn ghế, ngoài ra không phát hiện | ENGH, DESH |
+| R19, R20 (`STOPPED`/`BLOCKED`) | kiểm ở S4 | chưa đoán (tùy fact `BUDGET_AFTER`) | trưởng phòng |
+| R21 (ENGH tự gửi Zoom) | không phát hiện | lý do đầy đủ, kho Zoom hết ghế ⟹ không `STOCK_AVAILABLE` | CEO |
+| R22 (X3: ENG3 giữ M365, xin Google WS) | `CONSIDER` | `DUP_HELD`; lý do **nhắc "Microsoft 365"** ⟹ `CONSISTENT` | CEO |
+| R23 (lý do "dùng một tuần", xin 12 tháng) | `ASK_MORE` | `REASON_CONTRADICTS_DATA` | CEO |
+| G03 theo từng người | DES1: `ASK_MORE`/`CONSIDER` theo lý do; DES2: không phát hiện | DES1 lệch Thiết kế, DES2 không | CEO |
 
-Thẻ cho Request nhóm: theo từng người (G03). Cuối seed ghi tỷ lệ `ASK_MORE` trên hồ sơ (bước `ai.analysis-levels` giữ). Đổi sang `MODEL` là việc vận hành (thẻ đã có không tự soạn lại — E2E #9). Nhãn thẻ theo `Accept-Language` (W8-ANL-05).
+Thẻ cho Request nhóm: theo từng người. Cuối seed ghi tỷ lệ `ASK_MORE` trên hồ sơ (bước `ai.analysis-levels` giữ). Đổi sang `MODEL` là việc vận hành (thẻ đã có không tự soạn lại — E2E #9). Nhãn thẻ theo `Accept-Language` (W8-ANL-05).
 
 ### 3.6. Cấp quyền và kho (IT Admin) — tác vụ và kho khóa
 
@@ -196,9 +203,9 @@ Thẻ cho Request nhóm: theo từng người (G03). Cuối seed ghi tỷ lệ `
 | Trạng thái xuất phát | N | Bản ghi | Ai thấy |
 |---|---|---|---|
 | Ghế **chưa từng dùng** (G3) | 2 | ENG5·Jira (P11), DESH·Adobe (P10) | ITA1 / ITA2; trưởng phòng (khuyến nghị) |
-| Ghế **không hoạt động lâu** (G4) | 3 | DES2·Figma 95 ngày (`Action`), DESH·Canva 79 ngày, FIN2·Zoom 65 ngày (miễn trừ 90 ngày) | ITA2; DESH; FINH |
+| Ghế **không hoạt động lâu** (G4) | 3 | FINH·Figma 95 ngày (`Action`), DESH·Canva 79 ngày, FIN2·Zoom 65 ngày (miễn trừ 90 ngày) | ITA2; DESH; FINH |
 | Bẫy luật bỏ qua | 2 | ghế mới 5 ngày (DES3·Figma), định danh usage chưa khớp (FINH·Slack) | ITA (không khuyến nghị) |
-| Khuyến nghị đã quyết: thu hồi (ân hạn 7 ngày) / miễn trừ | 2 | DES2·Figma / FIN2·Zoom | DESH / FINH; IT |
+| Khuyến nghị đã quyết: thu hồi (ân hạn 7 ngày) / miễn trừ | 2 | FINH·Figma / FIN2·Zoom | FINH; IT |
 | Nguồn usage nhà cung cấp (file) | 3 | Figma, Canva, Adobe; một nguồn **quá cũ** (cờ) | ITA2 |
 
 ### 3.11. Thiết bị và collector (máy công ty)
@@ -254,7 +261,7 @@ Hóa đơn đã `CONFIRMED` trước đợt 8 (chưa có bản chụp) **không 
 | Luồng | Trạng thái xuất phát | N | Bản ghi | Ai thấy |
 |---|---|---|---|---|
 | Báo lỗi SaaS | `NEW` | 2 | ENG1·Slack (R31) · DES1·Figma (R33) | ITA1 / ITA2 |
-| | `IN_PROGRESS` / `WAITING_PROVIDER` | 2 | ENG2·Jira (R35) / DES2·Figma (ghế nền) | IT; người báo |
+| | `IN_PROGRESS` / `WAITING_PROVIDER` | 2 | ENG2·Jira (R35) / FINH·Figma (ghế nền) | IT; người báo |
 | | `RESOLVED` | 1 | ENG3·M365 (R34) | người báo |
 | Thông báo nhân sự (BM-09) | chờ xác minh / đã ghi / bị từ chối | 1 / 1 / 1 | nghỉ dài ENG5 · điều chuyển DES4 · nghỉ việc DES3 | Super Admin; trưởng phòng |
 | Bàn giao IT (ITA3 nghỉ) | bàn giao chưa xác nhận | (1) | ITA3 → ITA1: thuê bao Google Workspace, workspace Google, phòng ITO | Super Admin; ITA1 |
@@ -298,14 +305,14 @@ Hóa đơn đã `CONFIRMED` trước đợt 8 (chưa có bản chụp) **không 
 |---|---|
 | Phòng / nhân viên / tài khoản | 5 (4 + ADMIN) / 19 (gồm NV-SA) / 18 tài khoản (17 hoạt động + 1 khóa) + 1 lời mời chưa kích hoạt |
 | Ứng dụng / gói / thuê bao K2 / lô K4 | 11 / 14 / 10 / 2 |
-| Request đơn lẻ **theo `AccessRequestState`** | `AWAITING_REQUESTER_REVISION` 3 · `PENDING` 3 · `WAITING_CONTROLLED` 3 · `AWAITING_IT_ASSESSMENT` 2 · `IT_REJECTED` 2 · `AWAITING_SPEND_SUBMISSION` **7** · `AWAITING_SPEND_DECISION` 3 · `AWAITING_EXECUTION` 5 · `EXECUTING` 2 · `COMPLETED` 9 · `REJECTED` 2 · `WITHDRAWN` 2 · `FAILED` 2 · `AWAITING_IT_CLOSE` 2 `(xác minh)` · `CANCELLED` 3 `(xác minh)` = **50** |
-| Trong 7 Request `AWAITING_SPEND_SUBMISSION`, theo **kết quả phụ** | hàng chờ trình 3 · `AWAITING_RESERVE_CONFIRMATION` 2 · kiểm ngân sách `BLOCKED` 2 |
+| Request đơn lẻ **theo `AccessRequestState`** | `AWAITING_REQUESTER_REVISION` 3 · `PENDING` 3 · `WAITING_CONTROLLED` 3 · `AWAITING_IT_ASSESSMENT` 2 · `IT_REJECTED` 2 · `AWAITING_SPEND_SUBMISSION` **7** · `AWAITING_SPEND_DECISION` 3 · `AWAITING_EXECUTION` 5 · `EXECUTING` 2 · `COMPLETED` 9 · `REJECTED` 2 · `WITHDRAWN` 2 · `FAILED` 2 · `AWAITING_IT_CLOSE` 2 `(xác minh; không đạt ⟹ 0 và tổng 48)` · `CANCELLED` 3 `(xác minh)` = **50** |
+| Trong 7 Request `AWAITING_SPEND_SUBMISSION`, theo **kết quả phụ** | hàng chờ trình 3 · `AWAITING_RESERVE_CONFIRMATION` 2 · kết quả mục lô `STOPPED` 2 (kiểm ngân sách `BLOCKED`/`OVER_RESERVE`) |
 | Bản nháp `DRAFT` (không tính vào 50 và vào giới hạn tuần) | 3: đơn lẻ 2 (D01, D02) + nhóm 1 (G04) |
 | Request nhóm đã gửi / phiếu | 3 / 3 |
 | Audit `CROSS_CHECK_OVERRIDDEN` | **3** (R22 bước 1.2, R37 bước 1.2, R38 bước 1.7) |
 | Request có `replyNote` | ≥ 1 (R06) |
 | Số Request mới/người trong tuần seed | ≤ 8 mỗi người (đếm cả dòng nhóm) |
-| Thẻ phân tích theo mức | `ASK_MORE` 3 · `CONSIDER` 2 · không phát hiện 1 |
+| Thẻ phân tích — **mức dự kiến theo từng Request** (§3.5) | `ASK_MORE`: R04, R05, R23 · `CONSIDER`: R06, R17, R18, R22 · không phát hiện: R21 · R14–R16, R19–R20 kiểm ở S4 (không đếm tổng) |
 | Hóa đơn theo trạng thái | `CONFIRMED` 4 · `SUBMITTED` 4 · `RETURNED` 2 = **10**; F4: `COMPLETED` 6 · `FAILED` 1 · `NOT_READABLE` 1 (hóa đơn có đọc) |
 | Tác vụ thu hồi mở | 3 (ENG4) |
 | Thiết bị theo trạng thái | `ACTIVE` 2 · chờ xác nhận 1 · dừng thu thập `OPEN` 1 · kho 2 · hỏng 1 · chờ thu 1 · `RETIRED` 1 |
