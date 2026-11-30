@@ -21,3 +21,7 @@ Mỗi gói có RED→GREEN, quick và mutation thực trong pkg/; B5 cuối 91 u
 Không tìm thấy lỗi hồi quy đã xác nhận trong phần diff/caller/guard đã đọc; đây không phải xác nhận mọi test xanh. CI1 46358981786 đang chạy, mọi spec mới + M2 drift phải qua và chỉ được đúng 637 nền + tối đa hai FIX-TEST C0/T4. Chưa có verdict merge; Owner gộp nhánh và C0 còn chờ điều phối duyệt. Không ghi nhận minor cần sửa thêm trong phạm vi lượt rà này.
 
 Ngoài phạm vi đã cân nhắc: B6–B13 làn -ai và T6 do Bảo làm, không phải phần đã triển khai/kiểm của làn này; worker B9 hai runner/Modal thật không được suy từ unit SQL SKIP LOCKED. Chúng không phải quyền mở thêm code. Full test chỉ chạy trên CI GitHub.
+
+## Bổ sung sau CI1 thật
+
+CI1 46358981786 bác bỏ mức sẵn sàng: 39 đỏ mới ngoài hai ngoại lệ C0/T4, trong đó 25 test mới chưa xanh. Self-review trước CI không phát hiện fixture OTHER và lifecycle hai lần, nên không dùng nhận định đọc code để ghi completed. Các bằng chứng đã phân loại đủ 678 test và 39 spec mới ở CI-CLASSIFICATION-46358981786.md. Bản sửa b271f66e đã push sau 148 unit/352 gates/quick xanh, giữ assertion; CI1 kiểm lại 46363270183 còn đang chạy. M2 drift lượt đầu skipped. D-40/D-41 chờ Owner, không tự sửa seed/expected payload ngoài scope.
