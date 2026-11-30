@@ -2,6 +2,8 @@
 
 **Cập nhật sau duyệt D-42/D-44:** đã áp đúng hai patch sau SHA/apply --check; quyền chờ bên dưới là lịch sử. D-42 đúng ba literal 50→51 + README count/L1; D-44 đúng comment/filter chỉ POL-MF1; không migration mới. Kiểm nhanh cuối dùng w5a-CI1-final-checks.py/results.json riêng, không ghi đè bằng chứng kiểm D-43 trước. Push/dispatch CI vòng 3 theo Owner rồi báo cáo/dừng; không vòng 4.
 
+Source cuối D-42/D-44 đã commit/push `fd8dea8b3959803535a7df5f985b9944a2d496b9`, push exit 0, working tree sạch sau commit. Dispatch CI vòng sửa 3 [46380232238](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46380232238), head xác minh fd8dea8b; đang chạy, chưa có verdict LB1-01/M2 drift. Run này chứa cả D-40/D-41 seed/fixture và D-43 RETURN. Không tự vòng 4.
+
 **Kiểm nhanh sau D-42/D-44:** 15/15 lệnh exit 0, 16 unit/2 suites (initial-policies.policy + cross-check-items.policy), 352 gates/17 suites, 28 Node test/8 suites của capability-graph. RED script trên CI trước có đúng hai ca; sau đúng patch Owner, toàn file 28/28 GREEN. Typecheck, ESLint đúng integration sửa, arch, rules, OpenAPI, graph, routes, capabilities requests/ai-assist, rules:format và Prettier đúng ba file đều exit 0. git diff --numstat openapi.json docs/generated rỗng. Không chạy integration/HTTP local; LB1-01/RETURN/M2 vẫn cần CI chứa các commit sửa. Không thêm mutation nghiệp vụ mới: chỉ metadata card và assertion đã duyệt; các mutant nguồn nghiệp vụ giữ bằng chứng gói trước.
 
 Skill đã đọc: ponytail full, executing-plans, test-driven-development, be-quick-check, verification-before-completion. Đọc lại Skill Preflight sau compact; tiếp tục solo trên feat/redesign-w5a.
