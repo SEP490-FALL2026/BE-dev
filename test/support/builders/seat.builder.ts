@@ -4,6 +4,7 @@ import {
   UploadSeatImportBodyDto,
 } from '../../../src/modules/data-import/seat-baseline-import/seat-baseline-import.dto';
 import { SeatBaselineImportService } from '../../../src/modules/data-import/seat-baseline-import/seat-baseline-import.service';
+import type { SeatImportView } from '../../../src/modules/data-import/seat-baseline-import/seat-baseline-import.types';
 import { ListAssignmentsQueryDto } from '../../../src/modules/licensing/assignment/assignment.dto';
 import { AssignmentListService } from '../../../src/modules/licensing/assignment/assignment-list.service';
 import type { HttpTestApp } from '../http-test-app';
@@ -22,7 +23,7 @@ export async function importSeats(
   itAdminToken: string,
   target: { subscriptionId?: string; planId?: string },
   bytes: Buffer,
-): Promise<void> {
+): Promise<SeatImportView> {
   const actor = await principalOf(ctx, itAdminToken);
   const imports = ctx.app.get(SeatBaselineImportService, { strict: false });
   const fields = UploadSeatImportBodyDto.create(sent(target));
@@ -32,12 +33,16 @@ export async function importSeats(
     ...(fields.subscriptionId ? { subscriptionId: fields.subscriptionId } : {}),
     ...(fields.planId ? { planId: fields.planId } : {}),
   });
-  console.info('seat fixture preview', preview.target, preview.summary.byCode);
+  if (Object.keys(preview.summary.byCode).length > 0) {
+    throw new Error(`seat fixture preview failed: ${JSON.stringify(preview.summary.byCode)}`);
+  }
   await imports.confirm(
     actor,
     preview.id,
     ConfirmSeatImportBodyDto.create({ previewVersion: preview.previewVersion, idempotencyKey: randomUUID() }),
   );
+
+  return preview;
 }
 
 /** The id of the person's assignment in the first page of 100 the list of assignments gives for the filter, if any. */

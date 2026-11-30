@@ -79,3 +79,28 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
   Đây không phải lỗi nghiệp vụ source đã xác nhận, và source/spec này không đổi từ nền nhánh TEST.
 - Nguồn: CI quality job `142103350192`, `pkg/t0-src-bugs.md`, `FIX-TEST-w8-tests.md`.
 - Hoàn tác: làn sở hữu cố định đồng hồ fixture rồi Owner gộp; chạy lại quality trên nhánh gộp.
+
+## D-9 — CHỜ OWNER DUYỆT — T1 dùng target preview và giữ đủ caller
+
+- Câu hỏi: log K1 hợp lệ nhưng lookup dùng subscription cũ; bốn harness không bao phủ các caller inline.
+- Phương án: tăng ghế/đổi luật; cấp qua route thật; dùng đường baseline đang hỗ trợ K1 và target đã resolve.
+- Chọn phương án cuối theo log `byCode: {}` và source `baseline-target.policy.ts:25`:
+  K1 baseline được hỗ trợ. Tái dùng builder qua service, trả preview, lỗi preview ném rõ.
+  Sửa thêm ba fixture inline cùng nguyên nhân trong licensing (vẫn thuộc TEST) để không bỏ sót caller.
+  Thêm expectedEndDate optional cho helper để không mất dữ liệu Return/Dashboard hiện có.
+- Nguồn: CI job `142109534848`; `test/support/seat-fixture.ts:4`;
+  `src/modules/licensing/assignment/baseline-target.policy.ts:25`; `pkg/t1.md:19`.
+- Hoàn tác: revert riêng commit fix T1; giữ commit diagnostic và log CI để Owner chọn cách khác.
+
+## D-10 — CHỜ OWNER DUYỆT — giữ factory department+Unit trung lập
+
+- Câu hỏi: nhiều 403 ở phòng riêng có nên đổi default RequestHarness.departmentWithUnit thành it1?
+- Phương án: đổi chung factory; thêm option opt-out và sửa hàng loạt; giữ trung lập, gán IT rõ ở caller cần.
+- Chọn giữ trung lập: 314 tham chiếu/khai báo trong 162 file, gồm AI/e2e/serial và nhiều ca
+  cố không có IT. Đổi chung có thể che luật no-IT/fallback và sinh hơn 10 hồi quy.
+  Mọi fixture sửa ở gói sau phải chỉ định đúng actor/phòng, không đổi mặc định factory.
+- Nguồn: `test/support/request-harness.ts:162`; `test/integration/requests/assessment-queue.integration-spec.ts:167`;
+  `test/integration/licensing/saas-issue-in-charge.integration-spec.ts:72`;
+  `test/integration/dashboards/dashboards-http.integration-spec.ts:108`.
+- Hoàn tác: không có code factory đã đổi; Owner muốn factory mới thì thêm helper opt-in ở file mới,
+  không đổi ca cố không có IT hoặc file làn khác.

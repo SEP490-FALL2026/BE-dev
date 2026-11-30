@@ -212,7 +212,7 @@ describe('the tools a department uses (US-03-06 AC-13, AC-17, F22, integration, 
     /** A person of the department with a seat from long ago on its K1 subscription; extra columns of the file go with it. */
     const seatOf = async (code: string, extra: Record<string, string> = {}) => {
       const holder = await enter(trm.code, code);
-      await h.written({ subscriptionId: trmSubscription }, [
+      const { preview } = await h.written({ subscriptionId: trmSubscription }, [
         {
           employee_code: code,
           account_identifier: `${code.toLowerCase()}@acme.vn`,
@@ -220,7 +220,7 @@ describe('the tools a department uses (US-03-06 AC-13, AC-17, F22, integration, 
           ...extra,
         },
       ]);
-      const seat = (await h.assignmentsOf({ subscriptionId: trmSubscription })).find(
+      const seat = (await h.assignmentsOf({ planId: preview.target.planId })).find(
         (assignment) => assignment.employeeId === holder,
       );
       if (!seat) throw new Error(`no seat of ${code}`);
