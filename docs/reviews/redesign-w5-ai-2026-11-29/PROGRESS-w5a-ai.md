@@ -40,3 +40,7 @@ CI toàn kho báo lỗi ở ba shard tích hợp. Đối chiếu với run 46367
 ## FIX-W5A-AI-R2
 
 TDD tái hiện lỗi log, P2002 không đúng bảng, chủ thể của route #1, số phiếu xử lý đồng thời và gọi model khi chưa có ngày nghiệp vụ. Thêm kiểm target phải khớp chính xác. Bộ kiểm §2 và OpenAPI 483 operation, quyết định ghi ở D-19.
+
+CI 46394840067 trên 4d4e8ffe qua 10.662 unit test, 349 gate, 2.870 HTTP test, E2E smoke, integration in-band và 14 suite PostgreSQL của ai-assist. Ca thẻ phiếu xác nhận route #1 trả cùng analysisId với route phiếu cho cả VIA_HEAD và ONE_STEP. CI toàn kho có đúng 109 suite đỏ và 638 tên lỗi trùng lượt nền 46367134708.
+
+[Backend CI của FIX-W5A-AI-R2](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46394840067)
