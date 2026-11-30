@@ -4,6 +4,8 @@ Skill đã đọc: ponytail full, executing-plans, test-driven-development, be-q
 
 Baseline: origin/feat/redesign-w5a b897c4c9cbe6e207ff5f7d50d61b46fdf168b5fe; làm solo, tuần tự. Đây là đợt sửa review mới do Owner giao sau khi W5a đã báo cáo/dừng; không tự lấy lại các gói làn -ai, không merge dev hoặc bật cron.
 
+Source đã commit/push: `7cf6787597ec9668e084270ea9c263724435c2e7` trên origin/feat/redesign-w5a; git status sau source commit rỗng. Đã kết thúc gói sửa R1, không tự mở gói hoặc vòng CI mới. Task Scheduler Codex-W5a-Ping-2h đã xác minh Disabled và stop marker hiện diện.
+
 ## Quyết định và phạm vi
 
 - Owner duyệt C0/D-1. Quyết định giữ hai test cũ C0/T4 được thay bằng yêu cầu sửa expected đúng hai rule -text và hai AiFeature mới; không còn dùng chúng làm ngoại lệ cho kiểm R1.
