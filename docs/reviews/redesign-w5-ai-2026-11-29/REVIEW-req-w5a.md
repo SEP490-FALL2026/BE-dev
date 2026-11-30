@@ -1,5 +1,7 @@
 # Tự review làn Codex W5a
 
+**Rà cuối và kết luận CI:** source cuối fd8dea8b3959803535a7df5f985b9944a2d496b9 gồm đúng các sửa Owner đã duyệt; không migration bổ sung LB1, không source/guard/tiền/quyền mới ở D-42/D-44. D-43 chỉ assertion RETURN cùng comparator, giữ các assertion APPROVE. CI 46380232238 xác minh 39/39 spec mới xanh, LB1-01 thuộc policy-library 12/12, multi 4/4, M2 đã áp và migrate/drift success. 639 đỏ = 637 nền đúng tên/error block (142 chỉ UUID) + hai ngoại lệ C0/T4, không lỗi mới khác/runtime suite error/thiếu artifact. Quality/E2E/serial/timing success; workflow failure đúng các test cho phép còn đỏ. Bảng đầy đủ CI-CLASSIFICATION-46380232238.md. Đây là tự review của tác giả theo yêu cầu solo, chưa có reviewer độc lập/Owner nghiệm thu. C0 bộ vàng D-1 còn chờ; nợ đợt 8 heldBy.orderBy giữ nguyên. Báo cáo rồi dừng, không vòng 4.
+
 Skill đã đọc: ponytail full, ponytail-review, code-review-and-quality, executing-plans, test-driven-development, be-quick-check, verification-before-completion; code-reviewer.md dùng làm khung tự review. Làm một mình theo Owner, không có reviewer độc lập.
 
 Ref: f7995cba8d0c82814ae482f58a3a5487796abb20..06443d7c3f1f322fdc6f0759b20f62026677df57; source B5 a37bfe39c594423f0353ac65e118ab33949957ae. git status --porcelain rỗng trước lượt rà riêng này. Phần kỹ thuật C0/T1/T2/T4/T3 đã có REVIEW-tech-w5a.md và CI kỹ thuật lịch sử; không coi bằng chứng đó thay cho CI1 mới.

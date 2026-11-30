@@ -1,5 +1,7 @@
 # CI1 — vòng sửa 3 theo Owner D-43
 
+**Kết luận cuối:** CI 46380232238 trên fd8dea8b workflow failure nhưng đạt tiêu chí Owner: 637 nền + đúng hai ngoại lệ C0/T4, 0 đỏ mới khác. Đủ 39/39 spec mới PASS, policy-library 12/12 có LB1-01, multi 4/4 có RETURN. M2 đã áp và migrate/drift success. Quality 10934 unit/977 suites, 352 gates/17 suites, 311 script test; E2E 48/48, serial 100/100, timing 31/31. Đủ tên/message ở CI-CLASSIFICATION-46380232238.md; không runtime suite error, artifact fail count 639 bằng parser. Báo cáo/dừng, không vòng 4; các đoạn đang chạy/chờ phía dưới là lịch sử. C0 D-1 chưa là Owner nghiệm thu.
+
 **Cập nhật sau duyệt D-42/D-44:** đã áp đúng hai patch sau SHA/apply --check; quyền chờ bên dưới là lịch sử. D-42 đúng ba literal 50→51 + README count/L1; D-44 đúng comment/filter chỉ POL-MF1; không migration mới. Kiểm nhanh cuối dùng w5a-CI1-final-checks.py/results.json riêng, không ghi đè bằng chứng kiểm D-43 trước. Push/dispatch CI vòng 3 theo Owner rồi báo cáo/dừng; không vòng 4.
 
 Source cuối D-42/D-44 đã commit/push `fd8dea8b3959803535a7df5f985b9944a2d496b9`, push exit 0, working tree sạch sau commit. Dispatch CI vòng sửa 3 [46380232238](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46380232238), head xác minh fd8dea8b; đang chạy, chưa có verdict LB1-01/M2 drift. Run này chứa cả D-40/D-41 seed/fixture và D-43 RETURN. Không tự vòng 4.

@@ -1,5 +1,7 @@
 # Test cũ không còn khớp yêu cầu W5a
 
+- **CI cuối 46380232238:** D-42 script/card GREEN (Node toàn suite 311/311); D-43 RETURN trong multi 4/4; D-44/D-41 LB1-01 trong policy-library 12/12; D-41 review-view 7/7, need-checklist 13/13. Chỉ còn đúng hai ngoại lệ C0/T4, tên/error block khớp run trước. Không sửa hai test này hoặc miễn thêm test. Nợ đợt 8 heldBy.orderBy chưa làm trong W5a.
+
 - **D-42/D-44 đã duyệt và áp 30/11:** D-42 đổi đúng ba literal 50→51 trong capability-graph.test.mjs và README cập nhật 51/171/L1 policy-cross-check; giữ matcher/scan/threshold. D-44 áp đúng patch SHA 52454884…: comment lý do historical v1 và chỉ POL-MF1 bỏ hai mã khi dựng expected backfill, giữ toEqual cùng mọi assertion khác; không migration bổ sung. Các mục “chờ” bên dưới là lịch sử. GREEN Node/unit/DB phải ghi theo lệnh và CI mới, không suy từ duyệt Owner.
 
 - **D-44 — LB1-01, bổ sung chứng cứ theo yêu cầu Owner, proposal chưa áp.** SPEC §6.2(1)/T24 chỉ chấm khi câu có trong phiên bản đang áp. Old BACKFILL được test gọi riêng ở :74; nội dung toàn bộ tám policy bằng template trước B1, chỉ POL-MF1 template hiện tại thêm hai câu. D-41 đã duyệt/áp dcc4bd83 nhưng CI đỏ 46363270183 dùng b271f66e nên chưa kiểm thay đổi ấy. Không coi lỗi này là nợ nền/ngoại lệ hoặc tạo migration sửa published policy. Proposal w5a-CI1-LB1-history-scope-proposal.patch SHA 52454884… chỉ giới hạn filter D-41 vào POL-MF1 + comment lịch sử, giữ mọi assertion, chờ Owner. Chứng cứ 8/8 equality offline ở w5a-LB1-history-proof.json; PostgreSQL GREEN chưa kiểm lại.
