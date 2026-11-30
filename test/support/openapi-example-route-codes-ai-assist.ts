@@ -7,7 +7,7 @@ export const ROUTE_ERROR_CODES_AI_ASSIST: Readonly<
   purchaseInvoiceReadingCreate: {
     '403': ['AI.DISABLED'],
     '404': ['INVOICE_READING.DOCUMENT_NOT_FOUND'],
-    '422': ['INVOICE_READING.FILE_TOO_LARGE', 'VALIDATION_ERROR'],
+    '422': ['INVOICE_READING.FILE_TOO_LARGE'],
     '429': ['AI.RATE_LIMITED'],
     '503': ['AI.PROVIDER_UNAVAILABLE'],
   },
@@ -26,7 +26,7 @@ export const ROUTE_ERROR_CODES_AI_ASSIST: Readonly<
   accessRequestDecisionAnalysisGet: {
     '403': ['DECISION_ANALYSIS.NOT_STEP_HOLDER'],
     '404': ['DECISION_ANALYSIS.NOT_FOUND'],
-    '422': ['DECISION_ANALYSIS.EMPLOYEE_REQUIRED', 'VALIDATION_ERROR'],
+    '422': ['DECISION_ANALYSIS.EMPLOYEE_REQUIRED'],
   },
   requestTicketDecisionAnalysisGet: {
     '403': ['DECISION_ANALYSIS.NOT_STEP_HOLDER'],
@@ -36,7 +36,7 @@ export const ROUTE_ERROR_CODES_AI_ASSIST: Readonly<
   accessRequestDecisionAnalysisFeedback: {
     '403': ['DECISION_ANALYSIS.NOT_STEP_HOLDER'],
     '404': ['DECISION_ANALYSIS.NOT_FOUND'],
-    '422': ['DECISION_ANALYSIS.EMPLOYEE_REQUIRED', 'VALIDATION_ERROR'],
+    '422': ['DECISION_ANALYSIS.EMPLOYEE_REQUIRED'],
   },
   decisionAnalysisList: { '422': ['VALIDATION_ERROR'] },
   aiInvocationContentGet: {

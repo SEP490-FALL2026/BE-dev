@@ -69,3 +69,9 @@ T6 chờ CI lần 2 theo PLAN §5 và SPEC §6.11. Backend CI có workflow_dispa
 ## D-11 — Kiểm bổ sung B9 trong lúc chờ CI lần 2
 
 Giả lập 20 việc với lần gọi lạnh timeout ở giây 105, cập nhật mốc hoạt động khi lời gọi kết thúc để việc đang chạy lâu không được tính là thời gian rảnh. Unit N3 lấy mức tối thiểu từ các phát hiện luật để phép đột biến levelOf không thể làm đổi cả hai vế. Các phép đột biến H2 và N3 cho một test đỏ đúng ca, sau khi phục hồi 17 unit qua. Ca PostgreSQL 20 việc và đột biến DB chưa chạy cục bộ theo PLAN.
+
+## D-12 — Sửa hai kiểm HTTP đỏ trên CI lần 2
+
+Job API contract run 46344932662 báo hai test đỏ. Ba mục OpenAPI của các route W5a khai báo VALIDATION_ERROR hai lần vì gate đã suy ra từ DTO, nên bỏ bản lặp ở registry. Kiểm .gitattributes đã đỏ từ nền C0 vì vẫn đòi đúng một dòng. Sửa kỳ vọng thành đúng ba mục đích hẹp C0 và OpenAPI đã được giao, giữ nguyên .gitattributes và các fixture vàng. Không nới gate kiểm danh sách chính xác.
+
+B9 đã kiểm đủ năm phép đột biến bằng unit: H2, N3, SKIP LOCKED, ID subject trong source revision và latestFailed. Các ca PostgreSQL tương ứng cần kết quả CI.
