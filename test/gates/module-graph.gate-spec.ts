@@ -125,6 +125,7 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   // IN-1.2 (QĐ-111c): the list of software of a department, which the link of a request to the catalog writes when the IT Admin ticks it (DS.4).
   'LicensingModule: LicensingDepartmentToolsApi',
   'OptimizationModule: OptimizationApi',
+  'OptimizationDecisionFactsFacadeModule: OptimizationDecisionFactsApi',
   'LicensingModule: LicensingSeatBaselineApi',
   // G8 (US-12-15): the counts of licensing the role overviews read.
   'LicensingModule: LicensingDashboardApi',
@@ -231,6 +232,7 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   // US-15-05: the steps that wait for a person, which the summary of their queue reads and checks again.
   'RequestsModule: RequestsAiSourceApi',
   'RequestsModule: RequestsPurchaseInvoiceReadApi',
+  'RequestsModule: RequestsDecisionFactsApi',
   // F43: the extension point the personnel context adds its listener of the outcome of a request to (public/requests.extension-points.ts).
   'RequestsModule: RequestOutcomeListeners',
   // MF3-C.3 (QĐ-110q, R-49): the extension point the personnel context adds its answer to — a person in the grace of a transfer who holds the software asked for (public/requests.extension-points.ts).

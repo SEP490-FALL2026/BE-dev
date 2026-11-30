@@ -4,12 +4,16 @@ import { DatabaseModule } from '../../infrastructure/database/database.module';
 import { AuditModule } from '../audit/audit.module';
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
 import { OrganizationModule } from '../organization/organization.module';
+import { BudgetsReadFacadeModule } from '../budgets/budgets-read-facade.module';
+import { LicensingModule } from '../licensing/licensing.module';
+import { OptimizationDecisionFactsFacadeModule } from '../optimization/optimization-decision-facts-facade.module';
 import { RequestsModule } from '../requests/requests.module';
 import { HttpAiServiceClient } from './ai-service/ai-service-client.service';
 import { AiServiceClients } from './ai-service/ai-service-clients.service';
 import { aiServiceSettingsFrom } from './ai-service/ai-service-environment.policy';
 import { SimulatedAiServiceClient } from './ai-service/ai-service-simulated-client.service';
 import { AiServiceClient } from './ai-service/ai-service.types';
+import { AnalysisFactsService } from './decision-analysis/facts/analysis-facts.service';
 import { InvoiceReconciliationService } from './invoice-reconciliation/invoice-reconciliation.service';
 import { InvocationContentQueryService } from './invocation-content/invocation-content-query.service';
 import { AiInvocationContentRepo } from './invocation/invocation-content.repo';
@@ -30,7 +34,16 @@ import { QueueSummaryService } from './queue-summary/queue-summary.service';
  * address without its token stops the start.
  */
 @Module({
-  imports: [DatabaseModule, AuditModule, OperatingParametersModule, OrganizationModule, RequestsModule],
+  imports: [
+    DatabaseModule,
+    AuditModule,
+    OperatingParametersModule,
+    OrganizationModule,
+    RequestsModule,
+    BudgetsReadFacadeModule,
+    LicensingModule,
+    OptimizationDecisionFactsFacadeModule,
+  ],
   providers: [
     AiInvocationRepo,
     ProviderModeService,
@@ -42,6 +55,7 @@ import { QueueSummaryService } from './queue-summary/queue-summary.service';
     QueueSummaryRunService,
     QueueSummaryService,
     InvoiceReconciliationService,
+    AnalysisFactsService,
     {
       provide: AiServiceClient,
       inject: [ConfigService],

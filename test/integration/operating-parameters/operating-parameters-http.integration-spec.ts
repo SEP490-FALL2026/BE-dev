@@ -171,6 +171,9 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         'RULE_SCHEDULE_G3_G4',
         'AI_ENABLED',
         'AI_ACCESS_REQUEST_SUMMARY_ENABLED',
+        'AI_APPROVER_ASSIST_ENABLED',
+        'AI_INVOICE_READING_ENABLED',
+        'AI_FINANCE_RECONCILIATION_ENABLED',
         'AI_PROVIDER_MODE',
       ]);
       expect([...new Set(items.map((item) => item.group))]).toEqual([
@@ -551,7 +554,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       // S20-T9a), plus the three of the point of adjustment (S20-T9b),
       // then AI_PROVIDER_MODE (QĐ-102f), then the three of the invoice of a seat purchase of the shared pool (K2_INVOICE_VARIANCE_THRESHOLD_PERCENT,
       // SEAT_PURCHASE_INVOICE_DUE_WORKING_DAYS, SEAT_PURCHASE_LATE_INVOICE_DAYS: the three parameters of SPEC.md for the invoice of the pool).
-      expect(parameters.size).toBe(33);
+      // Wave 5a B6 adds three AI switches.
+      expect(parameters.size).toBe(36);
     });
 
     it('is 404 for a parameter that does not exist, the time zone included (AC-11)', async () => {

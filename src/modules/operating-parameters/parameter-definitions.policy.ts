@@ -1,3 +1,4 @@
+import { AI_SWITCHES } from './parameter-ai-switches.policy';
 export type ParameterValue = number | string | number[];
 export type ParameterValues = Record<string, ParameterValue>;
 
@@ -458,6 +459,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
       'Cho phép người được giao bước duyệt bấm "Tóm tắt bằng AI" trên hàng chờ của mình; chỉ có hiệu lực khi công tắc tổng của AI đang bật.',
     source: 'OQ-G-08, US-15-05',
   },
+  ...AI_SWITCHES,
   {
     key: 'AI_PROVIDER_MODE',
     label: 'Nguồn trả lời của AI',

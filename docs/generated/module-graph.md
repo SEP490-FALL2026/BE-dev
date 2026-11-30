@@ -42,9 +42,12 @@ flowchart BT
     ai_assist["ai-assist"]
   end
   ai_assist -->|8| audit
+  ai_assist -->|2| budgets
+  ai_assist -->|2| licensing
   ai_assist -->|3| operating_parameters
-  ai_assist -->|4| organization
-  ai_assist -->|6| requests
+  ai_assist -->|2| optimization
+  ai_assist -->|5| organization
+  ai_assist -->|7| requests
   budgets -->|28| audit
   budgets -->|22| catalog
   budgets -->|2| finance
@@ -138,10 +141,10 @@ flowchart BT
   policies -->|7| organization
   requests -->|68| audit
   requests -->|38| budgets
-  requests -->|62| catalog
+  requests -->|63| catalog
   requests -->|2| devices
   requests -->|12| finance
-  requests -->|42| identity_access
+  requests -->|43| identity_access
   requests -->|70| licensing
   requests -->|15| notifications
   requests -->|14| operating_parameters
@@ -161,4 +164,4 @@ flowchart BT
   usage -->|4| requests
 ```
 
-118 module edges.
+121 module edges.

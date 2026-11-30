@@ -25,6 +25,20 @@ export class BudgetFactsRepo {
     private readonly commitments: CommitmentRepo,
   ) {}
 
+  async balancesOfYear(costCenterIds: readonly string[], year: number, tx?: DbTx) {
+    const budgets = await this.approvedOfCostCenters(costCenterIds, year, tx);
+    const totals = await this.commitments.totals(
+      [...budgets.keys()].map((costCenterId) => ({ costCenterId, year })),
+      tx,
+    );
+    return new Map(
+      [...budgets].map(([costCenterId, budget]) => {
+        const amounts = totals.get(heldKey(costCenterId, year));
+        return [costCenterId, { ...budget, heldMinor: amounts?.held ?? 0n, spentMinor: amounts?.spent ?? 0n }];
+      }),
+    );
+  }
+
   /** The current budget of each of the years; a year without one is absent from the map, which is not a budget of nothing. */
   async yearFacts(costCenterId: string, years: readonly number[], tx?: DbTx): Promise<Map<number, YearBudgetFacts>> {
     const facts = new Map<number, YearBudgetFacts>();

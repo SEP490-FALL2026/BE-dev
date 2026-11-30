@@ -320,4 +320,16 @@ export class LicensingApi {
   ): Promise<Map<string, string[]>> {
     return this.assignments.personalHoldingsIn(pairs, day, tx);
   }
+
+  departmentEquivalentsOf(
+    pairs: readonly { departmentId: string; planIds: readonly string[] }[],
+    day: BusinessDate,
+    tx?: DbTx,
+  ): Promise<Map<string, string[]>> {
+    return this.assignments.departmentEquivalentsOf(pairs, day, tx);
+  }
+
+  freeSeatsOfPlans(planIds: readonly string[], today: BusinessDate) {
+    return this.sharedPool.stockOfPlans(planIds, today);
+  }
 }

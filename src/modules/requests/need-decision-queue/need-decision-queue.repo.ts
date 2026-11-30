@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { HELD_ROUTING_ROWS } from './need-decision-queue.policy';
+import { HELD_ROUTING_ROWS } from '../access-request/access-request.types';
 
 export type NeedQueueType = 'GRANT' | 'SERVICE_ACCOUNT' | 'RENEWAL' | 'GROUP_GRANT';
 

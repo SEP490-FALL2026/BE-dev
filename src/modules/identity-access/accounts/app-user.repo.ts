@@ -415,6 +415,15 @@ export class AppUserRepo {
     return row?.id ?? null;
   }
 
+  async accountIdsOfEmployees(employeeIds: readonly string[], tx?: DbTx): Promise<Map<string, string>> {
+    if (employeeIds.length === 0) return new Map();
+    const rows = await (tx ?? this.prisma).appUser.findMany({
+      where: { employeeId: { in: [...employeeIds] } },
+      select: { id: true, employeeId: true },
+    });
+    return new Map(rows.map((row) => [row.employeeId, row.id]));
+  }
+
   async findAccountIdByEmployee(tx: DbTx, employeeId: string): Promise<string | null> {
     const row = await tx.appUser.findUnique({ where: { employeeId }, select: { id: true } });
 

@@ -20,6 +20,14 @@ Owner duyệt dùng `arch:docs:check` cho đúng file `docs/generated/routes.md`
 
 Owner giao gộp `origin/feat/redesign-w5a` sau khi B8 được đẩy. Đã xác nhận B2 `c80eeaab` trên đầu nhánh `113d32a9`. Xung đột duy nhất ở `docs/generated/module-graph.md`, giải bằng `arch:graph` từ cây đã gộp. `arch:docs:check`, typecheck và 46 unit B8/B2 qua.
 
-## D-4 — Chờ Owner mở phạm vi truy vấn theo lô của B6
+## D-4 — Owner duyệt phạm vi truy vấn theo lô của B6
 
-PLAN §3.1 chỉ ghi facade cho Requests và Licensing. SPEC §6.3.1 yêu cầu đọc theo lô. Nội dung và vị trí file đề nghị đã ghi ở [pkg/B6.md](pkg/B6.md). Dừng trước khi sửa code của B6.
+PLAN §3.1 chỉ ghi facade cho Requests và Licensing. SPEC §6.3.1 yêu cầu đọc theo lô. Nội dung và vị trí file đề nghị đã ghi ở [pkg/B6.md](pkg/B6.md). Owner duyệt đúng sáu file của D-4.
+
+## D-5 — Điều chỉnh B6 theo ủy quyền tự chốt của Owner
+
+Mở hai file đọc ngân sách `src/modules/budgets/budget/budget-facts.repo.ts` và `src/modules/budgets/public/budgets-read.api.ts` để ước tính cho NEED theo lô, dùng lại ngân sách hiệu lực, cam kết, thực chi và chi phí đang chạy. Cập nhật bảng kỳ vọng tham số để thêm đúng ba công tắc §6.8. Các kiểm tra giá trị hợp lệ và mặc định OFF vẫn áp dụng cho mọi công tắc.
+
+Dùng fragment `parameter-ai-switches.policy.ts` để giữ trần lint. Hai kỳ vọng inventory tương ứng trong integration đổi từ 33 lên 36 khóa. Chuyển nguồn hằng số routing sang kiểu dùng chung trong `access-request`, đổi import của repo và spec hàng chờ duyệt nhu cầu về nguồn chung để bỏ vòng dependency và giữ nguyên quy tắc [1, 5, 9].
+
+Tách `OptimizationDecisionFactsFacadeModule` và public facade chỉ đọc với repo ghost seat chỉ truy vấn tài khoản của trang để giữ mỗi provider ở một module. Import module Optimization đầy đủ làm thay thứ tự đường dẫn của OpenAPI, dù không đổi nội dung contract. Facade chỉ đọc giữ nguyên cây controller và chỉ cấp dữ liệu B6.
