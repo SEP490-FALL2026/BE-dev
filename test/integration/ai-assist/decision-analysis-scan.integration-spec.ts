@@ -193,7 +193,7 @@ describe('durable decision-analysis scan', () => {
   });
 
   it('stops after a second transient failure until the source changes', async () => {
-    const unit = await h.departmentWithHead('W5A-R1-Two-Attempts');
+    const unit = await h.departmentWithHead('W5A-R1-2TRY');
     const plan = await h.plan('K5');
     const { id } = await h.sent(unit.member, plan, { businessReason: 'Prepare the quarterly report' });
     const client = h.ctx.app.get(SimulatedAiServiceClient);
