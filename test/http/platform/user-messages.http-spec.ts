@@ -218,7 +218,7 @@ describe('API localized messages by Accept-Language (W6-16)', () => {
       })
       .expect(200);
     const rawText = (rawOk.body as Buffer).toString('utf8');
-    expect(rawText).toContain('# Chính sách cấp phát');
+    expect(rawText).toContain('# POL-MF1 (v1) — Chính sách cấp phát');
     expect(rawText).not.toContain('"success"');
     expect(rawOk.headers['content-type']).toBe('text/markdown; charset=utf-8');
     expect(rawOk.headers['content-language']).toBeUndefined();

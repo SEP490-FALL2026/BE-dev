@@ -134,4 +134,70 @@ describe('RequestTimingService.summary & timingSummaryQuerySchema', () => {
     expect(out.medianApprovalSeconds).toBe(3600);
     expect(out.medianTotalSeconds).toBe(7200);
   });
+
+  it('guards against empty audit page loops and malformed stepCreatedAt strings', async () => {
+    const t0 = new Date('2026-10-05T02:00:00.000Z');
+    const stepCreated = new Date('2026-10-05T02:00:00.000Z');
+    const sample: SummaryRequestSample = {
+      id: 'req-guard',
+      type: 'GRANT',
+      needSteps: [{ id: 'step-guard', createdAt: stepCreated, decidedAt: new Date('2026-10-05T04:00:00.000Z') }],
+      facts: {
+        requestState: 'COMPLETED',
+        submittedAt: t0,
+        grantCompletedAt: new Date('2026-10-05T05:00:00.000Z'),
+        steps: [
+          { kind: 'NEED', state: 'APPROVED', createdAt: stepCreated, decidedAt: new Date('2026-10-05T04:00:00.000Z') },
+        ],
+        queueSentAt: null,
+      },
+    };
+    const factsInWindow = jest.fn().mockResolvedValue([sample]);
+    let calls = 0;
+    const pageOfResources = jest.fn().mockImplementation(() => {
+      calls += 1;
+      if (calls > 1) return Promise.reject(new Error('Infinite loop on empty audit page'));
+      return Promise.resolve({ total: 5, rows: [] });
+    });
+
+    const service = new RequestTimingService(
+      { factsInWindow } as unknown as RequestTimingRepo,
+      {} as RequestReadAccessService,
+      { pageOfResources } as unknown as AuditApi,
+      { run: <T>(fn: (tx: DbTx) => Promise<T>) => fn({} as DbTx) } as never,
+      {
+        getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }),
+      } as unknown as OrganizationReadApi,
+    );
+
+    const outEmpty = await service.summary(ACTOR, { from: '2026-10-05', to: '2026-10-05' });
+    expect(pageOfResources).toHaveBeenCalledTimes(1);
+    expect(outEmpty.medianApprovalSeconds).toBe(7200);
+
+    const badDateAudit = jest.fn().mockResolvedValue({
+      total: 1,
+      rows: [
+        {
+          id: 'bad-date-row',
+          occurredAt: new Date('2026-10-05T03:00:00.000Z'),
+          action: 'ACCESS_REQUEST.STEP_ASSIGNED_FROM_WAIT',
+          actorKind: 'SYSTEM',
+          actorAppUserId: null,
+          actorRoles: [],
+          after: { requestId: 'req-guard', stepCreatedAt: 'not-a-valid-date', stepKind: 'NEED' },
+        },
+      ],
+    });
+    const serviceBadDate = new RequestTimingService(
+      { factsInWindow } as unknown as RequestTimingRepo,
+      {} as RequestReadAccessService,
+      { pageOfResources: badDateAudit } as unknown as AuditApi,
+      { run: <T>(fn: (tx: DbTx) => Promise<T>) => fn({} as DbTx) } as never,
+      {
+        getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }),
+      } as unknown as OrganizationReadApi,
+    );
+    const outBadDate = await serviceBadDate.summary(ACTOR, { from: '2026-10-05', to: '2026-10-05' });
+    expect(outBadDate.medianApprovalSeconds).toBe(7200);
+  });
 });

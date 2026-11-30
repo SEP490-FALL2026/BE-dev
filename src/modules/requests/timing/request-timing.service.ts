@@ -102,6 +102,7 @@ export class RequestTimingService {
         list.push(parsed.event);
         grouped.set(parsed.key, list);
       }
+      if (page.rows.length === 0) break;
       skip += page.rows.length;
     } while (skip < total);
 
@@ -118,9 +119,11 @@ function toStepWaitEntry(row: {
   const requestId = typeof after?.requestId === 'string' ? after.requestId : null;
   const stepCreatedAtRaw = typeof after?.stepCreatedAt === 'string' ? after.stepCreatedAt : null;
   if (!requestId || !stepCreatedAtRaw) return null;
+  const stepCreatedAt = new Date(stepCreatedAtRaw);
+  if (Number.isNaN(stepCreatedAt.getTime())) return null;
 
   return {
-    key: stepWaitKey(requestId, new Date(stepCreatedAtRaw)),
+    key: stepWaitKey(requestId, stepCreatedAt),
     event: {
       action: row.action,
       occurredAt: row.occurredAt,

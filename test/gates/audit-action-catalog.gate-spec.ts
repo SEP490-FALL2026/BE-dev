@@ -461,7 +461,10 @@ export function scanAuditActionProgram(
                     ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) && p.name.text === 'action',
                 );
                 if (actionProp) {
-                  inspectActionExpr(actionProp.initializer, `${fileRel}:${lineOf(actionProp)}`, false);
+                  const loc = `${fileRel}:${lineOf(actionProp)}`;
+                  if (!inspectActionExpr(actionProp.initializer, loc, false)) {
+                    invalidCallArguments.push(`${loc} -> audit object action '${actionProp.initializer.getText()}'`);
+                  }
                 }
               }
             }
@@ -803,5 +806,27 @@ describe('Audit action catalog gate synthetic cases (F-M & Rule 2)', () => {
     expect(out.unregisteredActions).toEqual(["modules/sample/caller.ts:5 -> 'API.UNREGISTERED'"]);
     expect(out.objectPropertyNonAuditSamples).toEqual(["modules/sample/caller.ts:7 -> 'NOT_AN_AUDIT.EVENT'"]);
     expect(out.unwrittenCatalogEntries).toEqual(['OLD.STALE']);
+  });
+
+  it('K2: flags unannotated variable payload passed to AuditApi.record with dynamic/invalid action', () => {
+    const out = scanSyntheticProgram(
+      {
+        'modules/sample/unannotated.ts': [
+          "import { AuditApi } from '../audit/public/audit.api';",
+          'export async function run(api: AuditApi, dynamicAction: string) {',
+          "  const payload = { action: dynamicAction, resourceType: 'Sample', resourceId: '1' };",
+          '  await api.record(null, payload);',
+          '}',
+        ].join('\n'),
+      },
+      [],
+      [],
+      [],
+      [],
+    );
+
+    expect(out.invalidCallArguments).toEqual([
+      "modules/sample/unannotated.ts:3 -> audit object action 'dynamicAction'",
+    ]);
   });
 });

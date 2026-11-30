@@ -29,7 +29,13 @@
   9. `(b)` `test/integration/requests/spending-approver-party.integration-spec.ts:81`: `REQUEST_PARTY.INELIGIBLE.en` rút gọn câu khác với `RequestPartyIneligibleError` gốc (`"...an unplaced employee..."` vs `"...an employee who is not placed in a department cannot ask for or be given access through a request."`) → đã sửa `src/app/messages/requests-need.messages.ts:275` khớp đúng câu tiếng Anh gốc của domain.
   10. `(c)` Ngoài phạm vi / flake có sẵn từ nền `dev`: `test/integration/requests/beneficiary-gone-cancellation.integration-spec.ts:383` (`MF-3: ... touches nothing sent from another department...`) đảo đúng thứ tự 2 UUID (`a1e9854c-...` vs `97ffb21b-...`) cùng `REQUEST_CANCELLED_BENEFICIARY_GONE` do `test/support/status-harness.ts:100` (`noticesAbout`) `ORDER BY created_at, code, recipient_employee_id` khi hai thông báo tạo cùng thời điểm nên sắp theo UUID ngẫu nhiên của từng lượt chạy. M-MSG không đụng tới thông báo/requests; xác nhận lại trên CI #3.
 
-## 3. Spec mới / sửa của đợt đã XANH trên lượt 1 (`46315045462`) & lượt 1b (`46317867374`) & CI #2 (`46321838578`)
+## 2c. Kết quả CI #3 (`46328871802` — fix M-MSG `f845e13c`)
+
+- `select`, `quality`, `integration-inband`, `e2e-smoke`: **PASS**; toàn bộ 3 shard `integration (1)` (`257`), `integration (2)` (`180`), `integration (3)` (`201`) **trùng khít 638/638 mục nền `46116992628` (0 đỏ mới)** — xác nhận `spending-approver-party` đã xanh và `beneficiary-gone-cancellation` ở CI #2 đúng là flake ngẫu nhiên.
+- `http-contract`: `2947/2948` PASS (`131/132` suites), còn duy nhất:
+  - `(a)` `test/http/platform/user-messages.http-spec.ts:221` (`Ca E`): chuỗi render markdown bắt đầu bằng `# POL-MF1 (v1) — Chính sách cấp phát` thay vì `# Chính sách cấp phát` → đã sửa đúng tiêu đề đầy đủ, đẩy kiểm xác nhận CI #4.
+
+## 3. Spec mới / sửa của đợt đã XANH trên lượt 1 (`46315045462`) & lượt 1b (`46317867374`) & CI #2 (`46321838578`) & CI #3 (`46328871802`)
 
 - `quality` (`11m0s`), `integration-inband` (`5m59s`), `e2e-smoke` (`1m33s`): **PASS 100%**.
 - `http-contract` mới/sửa của đợt: `audit-actions.http-spec.ts`, `audit-events.http-spec.ts`, `policies-document.http-spec.ts`, `plan-declaration.http-spec.ts`, `openapi-input-enums.http-spec.ts`, `openapi-response-examples.http-spec.ts` **PASS**.
