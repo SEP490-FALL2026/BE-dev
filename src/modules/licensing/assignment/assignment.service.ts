@@ -131,6 +131,15 @@ export class AssignmentService {
     return this.repo.openHolders(await this.organizationReads.businessToday());
   }
 
+  /** Effective personal holdings for independent request/beneficiary keys in one repository read. */
+  personalHoldingsIn(
+    pairs: readonly { key: string; employeeId: string; planIds: readonly string[] }[],
+    day: BusinessDate,
+    tx?: DbTx,
+  ) {
+    return this.repo.personalHoldingsIn(pairs, day, tx);
+  }
+
   /** One page of the personal seats a person holds today in these plans, and the total. */
   async pageHeldOfPlans(
     employeeId: string,

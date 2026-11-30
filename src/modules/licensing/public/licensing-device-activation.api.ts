@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { DeviceActivationCloseService } from '../device-activation/device-activation-close.service';
 import { DeviceActivationQueryService } from '../device-activation/device-activation-query.service';
+import { DeviceActivationRepo } from '../device-activation/device-activation.repo';
 import { DeviceActivationService } from '../device-activation/device-activation.service';
 import type {
   ActivationPageFilter,
@@ -25,6 +26,7 @@ export class LicensingDeviceActivationApi {
     private readonly service: DeviceActivationService,
     private readonly closer: DeviceActivationCloseService,
     private readonly queries: DeviceActivationQueryService,
+    private readonly repo: DeviceActivationRepo,
   ) {}
 
   open(tx: DbTx, input: OpenActivationInput): Promise<OpenedActivation> {
@@ -73,5 +75,9 @@ export class LicensingDeviceActivationApi {
     tx?: DbTx,
   ): Promise<ActivationPageResult> {
     return this.queries.page(filter, pagination, tx);
+  }
+
+  openPlansOfDevices(deviceIds: readonly string[], tx?: DbTx): Promise<Map<string, string[]>> {
+    return this.repo.openPlansOfDevices(deviceIds, tx);
   }
 }

@@ -3,6 +3,7 @@ import { Prisma } from '../../../generated/prisma/client';
 import { fromDateColumn } from '../../../core/business-date';
 import type { PlanRevocationInfo, PlanSummary, PlanSummaryWithLogo, WorkspaceDuty } from '../public/catalog.types';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
+import { readSimilarPlanIds } from './plan-cross-check.repo';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { escapeLikePattern } from '../../../core/search-key';
 import { searchKey } from '../vendor-dictionary/vendor-matcher.policy';
@@ -600,5 +601,10 @@ export class PlanRepo {
     });
 
     return new Map(rows.map((row) => [row.id, applicationPlanName(row.application.name, row.name)]));
+  }
+
+  /** Batched candidates for policy cross-checks, without expanding this repository's query body. */
+  findSimilarPlanIdsOf(planIds: readonly string[], options: { includeSameApplication: true }, tx?: DbTx) {
+    return readSimilarPlanIds(tx ?? this.prisma, planIds, options);
   }
 }

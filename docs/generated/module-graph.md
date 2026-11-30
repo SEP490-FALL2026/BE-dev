@@ -138,14 +138,15 @@ flowchart BT
   policies -->|7| organization
   requests -->|68| audit
   requests -->|37| budgets
-  requests -->|61| catalog
+  requests -->|62| catalog
+  requests -->|2| devices
   requests -->|11| finance
   requests -->|42| identity_access
-  requests -->|68| licensing
+  requests -->|70| licensing
   requests -->|15| notifications
   requests -->|13| operating_parameters
-  requests -->|113| organization
-  requests -->|39| policies
+  requests -->|114| organization
+  requests -->|41| policies
   usage -->|10| audit
   usage -->|3| budgets
   usage -->|16| catalog
@@ -160,4 +161,4 @@ flowchart BT
   usage -->|4| requests
 ```
 
-117 module edges.
+118 module edges.
