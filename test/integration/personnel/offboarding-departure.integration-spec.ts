@@ -256,7 +256,7 @@ describe('the departure of a person, the revocations and the closing (integratio
   describe('the kinds of provisioning (AC-16, AC-21)', () => {
     it('refuses a seat that has no revocation as a whole command, skips it by default and keeps a K1 whose access runs on', async () => {
       const k1 = await h.subscription(60, 'K1');
-      const k4 = await h.subscription(60, 'K4');
+      const k4 = await h.subscription(60, 'K2');
       const { person, seats } = await leaver([figma, k1]);
       // A K4 seat has no import path yet: it is written the way a request would write it.
       const k4Seat = randomUUID();

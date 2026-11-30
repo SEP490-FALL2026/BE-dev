@@ -135,3 +135,17 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
   beforeAll vẫn300000 theo file cũ; không tạo trước offboarding để tránh bị beforeEach đánh dấu.
 - Nguồn: `test/integration/licensing/grant-block-lock-order.integration-spec.ts:20`.
 - Hoàn tác: chuyển setup worker/request về từng vòng; không đổi timeout/expectation.
+
+## D-14 — CHỜ OWNER DUYỆT — giữ assertion quyền cũ chưa đồng thời thỏa luật hiện hành
+
+- Câu hỏi: provisioning-grant-http và it-handover đòi actor/default owner hoặc quyền
+  trái với source hiện hành; có nên thay quyền fixture rộng để buộc test xanh?
+- Phương án: đổi assertion/source trái phạm vi; thêm quyền làm mất premise; giữ exact
+  assertions, sửa các root fixture độc lập và ghi các ca chưa thể thỏa vào FIX-TEST.
+- Chọn cuối: không tự xác nhận đây là bug source hay luồng đã được Owner duyệt xóa.
+  Phần TEST khác tiếp tục, không dừng toàn gói và không nhận acceptance xanh.
+- Nguồn: `pkg/t3.md`, `pkg/t4.md`;
+  `src/modules/personnel/it-handover/it-handover.service.ts:55`;
+  `test/integration/licensing/provisioning-grant-http.integration-spec.ts:66`.
+- Hoàn tác: Owner chốt luật/quyền rồi làn sở hữu sửa source hoặc duyệt cập nhật test
+  riêng; assertions hiện chưa bị đổi nên không cần khôi phục expected.

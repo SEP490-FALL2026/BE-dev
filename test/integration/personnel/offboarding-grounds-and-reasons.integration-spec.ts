@@ -18,6 +18,7 @@ describe('the basis and the reasons of a departure (integration, real PostgreSQL
   beforeAll(async () => {
     await h.start();
     des = await h.departmentWithUnit('P-GR');
+    await h.setItAdminInCharge(des, { employeeId: h.it1.employeeId, account: h.it1 });
     const head = await h.worker(des, 'H1-GR');
     await h.makeHead(des, head);
     figma = await h.subscription(60, 'K2');

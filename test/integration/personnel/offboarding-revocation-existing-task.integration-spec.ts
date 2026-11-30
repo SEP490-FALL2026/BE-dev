@@ -15,6 +15,7 @@ describe('offboarding revocations when seats already hold an open task (integrat
   beforeAll(async () => {
     await h.start();
     department = await h.departmentWithUnit('P-ORE');
+    await h.setItAdminInCharge(department, { employeeId: h.it1.employeeId, account: h.it1 });
     k1SubscriptionId = await h.subscription(60, 'K1');
     k2SubscriptionId = await h.subscription(60, 'K2');
   }, 300000);
