@@ -6,6 +6,8 @@ import { PoliciesChecklistFacadeModule } from '../policies/policies-checklist-fa
 import { BudgetsReadFacadeModule } from '../budgets/budgets-read-facade.module';
 import { CatalogModule } from '../catalog/catalog.module';
 import { LicensingModule } from '../licensing/licensing.module';
+import { DevicesModule } from '../devices/devices.module';
+import { PolicyCrossCheckService } from './policy-cross-check/policy-cross-check.service';
 import { FinanceModule } from '../finance/finance.module';
 import { IdentityAccessFacadeModule } from '../identity-access/identity-access-facade.module';
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
@@ -301,10 +303,12 @@ const HTTP_FACING_SERVICES = [
     // What the spending approver reads of the approved budget of the year after (`NextYearBudgetService`).
     BudgetsReadFacadeModule,
     LicensingModule,
+    DevicesModule,
     OperatingParametersModule,
     RequestsWorkFacadeModule,
   ],
   providers: [
+    PolicyCrossCheckService,
     RequestFactsService,
     PendingSpendListener,
     AssessmentRepo,

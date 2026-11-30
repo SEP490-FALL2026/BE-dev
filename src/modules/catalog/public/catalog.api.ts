@@ -407,4 +407,13 @@ export class CatalogApi {
   ) {
     return this.evidence.issueLink(actor, input);
   }
+
+  /** Batched policy cross-check candidates, including other plans of the same application. */
+  similarPlanIdsOf(
+    planIds: readonly string[],
+    options: { includeSameApplication: true },
+    tx?: DbTx,
+  ): Promise<Map<string, { planIds: string[]; truncated: boolean; groupName: string | null }>> {
+    return this.plans.similarPlanIdsOf(planIds, options, tx);
+  }
 }

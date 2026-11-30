@@ -118,3 +118,4 @@ import dùng chung một mô hình nên không thuộc module sẵn có nào; đ
 - `requests` có ~36 capability ngang hàng vì các use case của nó dùng chéo nhau, nay không vòng (R6) và có bảng tầng riêng
   trong [module structure](../rules/module-structure.md); tách module `spend` vẫn để sau (`OD-A5`).
 - Ngưỡng ESLint là `error`; số nợ còn lại và trần của nó ở [module structure](../rules/module-structure.md#kích-thước-và-độ-phức-tạp).
+- W5a B2 thêm cạnh cùng tầng `requests → devices` để đọc lô máy đang giữ qua `DevicesApi` cho luật đối chiếu phần mềm gắn máy (SPEC W5a §6.2.1, W5A-8); giữ nguyên các cạnh đã có.

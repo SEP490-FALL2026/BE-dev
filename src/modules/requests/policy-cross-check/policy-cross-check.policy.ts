@@ -1,0 +1,49 @@
+import type { ChecklistDecision } from '../../policies/public/policy-checklist.types';
+import type { CrossCheckConfirmation, CrossCheckResult, CrossCheckSource } from './policy-cross-check.types';
+
+export function crossCheckKey(requestId: string, lineEmployeeId?: string | null): string {
+  return lineEmployeeId ? `${requestId}:${lineEmployeeId}` : requestId;
+}
+
+export function evaluateCrossChecks(sources: readonly CrossCheckSource[]): CrossCheckResult[] {
+  return sources.map((source): CrossCheckResult => {
+    const base = {
+      requestId: source.requestId,
+      lineEmployeeId: source.lineEmployeeId,
+      questionCode: source.questionCode,
+      answer: source.answer,
+    };
+    if (source.planId === null) return { ...base, systemResult: 'PASS', factCode: 'DATA_MISSING' };
+    if (source.truncated || source.similarPlanIds.length >= 500) {
+      return { ...base, systemResult: 'NOT_CHECKED', factCode: 'DATA_MISSING' };
+    }
+    const similar = new Set(source.similarPlanIds);
+    const held = source.heldPlanIds.find((id) => id !== source.planId && similar.has(id));
+    return held
+      ? {
+          ...base,
+          systemResult: 'FAIL',
+          factCode: 'SAME_GROUP_HELD',
+          heldPlanName: source.heldPlanNames.get(held),
+          groupName: source.groupName ?? undefined,
+        }
+      : { ...base, systemResult: 'PASS', factCode: 'SAME_GROUP_HELD' };
+  });
+}
+
+export function findMismatches(
+  results: readonly CrossCheckResult[],
+  confirmations: readonly CrossCheckConfirmation[],
+  decision: ChecklistDecision,
+): CrossCheckResult[] {
+  if (decision !== 'APPROVE') return [];
+  const confirmed = new Set(
+    confirmations.map((item) => `${crossCheckKey(item.requestId, item.lineEmployeeId)}:${item.questionCode}`),
+  );
+  return results.filter(
+    (item) =>
+      item.systemResult === 'FAIL' &&
+      item.answer === 'YES' &&
+      !confirmed.has(`${crossCheckKey(item.requestId, item.lineEmployeeId)}:${item.questionCode}`),
+  );
+}

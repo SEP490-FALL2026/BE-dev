@@ -135,6 +135,11 @@ export class PlanFactsService implements ApplicationPlans {
     return this.plans.findSummariesWithLogo(ids, tx);
   }
 
+  /** Batched equivalents for request cross-checking; the repository enforces its per-plan bound. */
+  similarPlanIdsOf(planIds: readonly string[], options: { includeSameApplication: true }, tx?: DbTx) {
+    return this.plans.findSimilarPlanIdsOf(planIds, options, tx);
+  }
+
   /** The plans of the other applications of the same functional group (`US-05-04` AC-3): bounded, empty with no group. */
   similarIds(planId: string, limit: number, tx?: DbTx): Promise<string[]> {
     return this.plans.findSimilarIds(planId, limit, tx);

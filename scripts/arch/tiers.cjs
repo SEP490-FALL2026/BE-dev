@@ -21,4 +21,6 @@ const SAME_TIER = {
   requests: ['budgets'],
 };
 
+SAME_TIER.requests.push('devices');
+
 module.exports = { TIERS, SAME_TIER };

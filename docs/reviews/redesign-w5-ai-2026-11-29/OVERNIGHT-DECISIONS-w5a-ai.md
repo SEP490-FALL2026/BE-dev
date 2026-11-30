@@ -16,6 +16,10 @@ Prettier §2 báo lỗi duy nhất ở `docs/generated/routes.md`. Bản nền `
 
 Owner duyệt dùng `arch:docs:check` cho đúng file `docs/generated/routes.md` của B8. Prettier vẫn kiểm các file khác. Trình sinh, cấu hình, gate và assertion giữ nguyên.
 
-## B2 — Điều kiện merge chưa đạt
+## Gộp B2
 
-`origin/feat/redesign-w5a` ở `92c95171` khi fetch. Commit chỉ ghi tài liệu điểm dừng lint B2 (D-19 làn Codex). Code B2 chưa được đẩy, nên chưa merge vào làn -ai.
+Owner giao gộp `origin/feat/redesign-w5a` sau khi B8 được đẩy. Đã xác nhận B2 `c80eeaab` trên đầu nhánh `113d32a9`. Xung đột duy nhất ở `docs/generated/module-graph.md`, giải bằng `arch:graph` từ cây đã gộp. `arch:docs:check`, typecheck và 46 unit B8/B2 qua.
+
+## D-4 — Chờ Owner mở phạm vi truy vấn theo lô của B6
+
+PLAN §3.1 chỉ ghi facade cho Requests và Licensing. SPEC §6.3.1 yêu cầu đọc theo lô. Nội dung và vị trí file đề nghị đã ghi ở [pkg/B6.md](pkg/B6.md). Dừng trước khi sửa code của B6.

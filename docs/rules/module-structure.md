@@ -35,12 +35,15 @@ Module chỉ import module **tầng thấp hơn**, hoặc module cùng tầng c�
 | T3   | `finance`, `operating-parameters`, `policies`      | `operating-parameters → finance` |
 | T4   | `catalog`, `licensing`                             | `licensing → catalog`            |
 | T5   | `budgets`, `requests`, `data-import`, `devices`    | `requests → budgets`             |
+| T5   | `requests`, `devices`                              | `requests → devices`             |
 | T6   | `personnel`, `onboarding`, `installation`, `usage` | —                                |
 | T7   | `optimization`                                     | —                                |
 | T8   | `dashboards`, `ai-assist`                          | —                                |
 
 Cần gọi ngược chiều (module dưới cần biết điều module trên giữ): module dưới **mở một extension point**, module trên
 đăng ký (mục dưới). Không thêm cạnh ngược, không thêm cạnh cùng tầng khi chưa sửa bảng và ADR.
+
+Đợt W5a B2 bổ sung cạnh cùng tầng `requests → devices`: đối chiếu chính sách đọc máy đang giữ theo lô qua `DevicesApi.devicesHeldBy`; không đọc bảng của `devices` trực tiếp.
 
 ## Layout trong một module
 
