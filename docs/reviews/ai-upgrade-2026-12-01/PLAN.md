@@ -1,4 +1,4 @@
-# PLAN — Nhánh AI eval + nâng cấp (01/12/2026, bản 1.0)
+# PLAN — Nhánh AI eval + nâng cấp (01/12/2026, bản 1.1 — đã áp review độc lập + Owner 01/12, SPEC §13)
 
 > **Cho agent thực thi:** quy trình `superpowers:executing-plans` (một agent Sonnet làm tuần tự) — hoặc
 > `superpowers:subagent-driven-development` nếu Owner chọn; code theo `superpowers:test-driven-development`; gói G8 theo
@@ -19,7 +19,11 @@ harness (không npm dep), reportlab / pypdfium2 / Pillow cho dữ liệu, tesser
 - Repo làm việc: `AI-module-SEP`, nhánh mới từ `main` (vd. `feat/ai-upgrade`); **không sửa BE**.
 - `schemaVersion` giữ `ara-schema-v1` / `inv-schema-v1`; không thêm/bớt trường trả lời; đổi prompt hoặc grammar ⟹ tăng `PROMPT_VERSION`.
 - Chỉ deploy app `saas-sentry-ai-dev`; `modal app stop saas-sentry-ai-dev` sau mỗi lượt; ghi `modal billing summary` trước/sau.
-- Trần chi phí nhánh $18 trong tháng 12, dừng hỏi Owner ở $15.
+- Trần chi phí test $18 trong tháng 12, dừng hỏi Owner ở $15; **$12 giữ cho demo**, nhánh không dùng.
+- Lời gọi phân tích luôn `locale: "vi"`; harness không gửi `Accept-Language`.
+- Harness không cứng email seed: người/phòng eval tự tạo qua API, phần mượn seed qua `seed-map.json` (v4/v5); DB mới mỗi lượt E2E.
+- TERM chỉ đo ở tầng E từ `readings[{factCode:'TERM'}]`; ngữ cảnh ghi trước R0' không được phát lại sau R0'.
+- PDF eval không mang marker/sha256 của PDF demo seed.
 - Kỳ vọng đóng băng (sha256) trước mọi lần gọi model; sửa chỉ qua errata.
 - Hóa đơn thật không vào git (`EVAL_PRIVATE_DIR`).
 - Luật cứng SPEC §3.4 — một vi phạm là vòng trượt.
@@ -31,12 +35,13 @@ harness (không npm dep), reportlab / pypdfium2 / Pillow cho dữ liệu, tesser
 3. Tiêm lệnh nằm trong `replyNote` (không chỉ `reason`) — G1 có ≥ 5 ca; G4 chấm riêng.
 4. Hóa đơn GTGT có "Số tiền viết bằng chữ" ngay dưới tổng ⟹ model chép chữ vào ô số (grammar chặn ⟹ `null`) — G5 ca riêng, ô `total` phải đúng.
 5. PDF quét có lớp chữ rác (vài ký tự) ⟹ qua được pypdf nhưng nội dung vô nghĩa — G1 thêm 2 tệp; kỳ vọng: không ô nào `VERIFIED`.
+6. Hậu kiểm tiêm lệnh của đợt 8 hạ nhầm lý do hợp lệ có URL hoặc chữ "duyệt" ("trình duyệt", "duyệt thiết kế") — G1a có ≥ 15 ca AN-P-FP; G3 báo tỷ lệ báo động giả riêng.
 
 ---
 
 ## Thứ tự và làn
 
-```
+```text
 G0 ─┬─> G1 ──> G2 ──> G3 (R0) ──┬─> G4 ─┐
     │                           ├─> G5 ─┼─> G9 (R1..R6) ──> G10 (nghiệm thu)
     └─> G8 (song song)          ├─> G6 ─┤
@@ -57,7 +62,7 @@ G0 ─┬─> G1 ──> G2 ──> G3 (R0) ──┬─> G4 ─┐
 | G9 Vòng R1–R6 | Sonnet | G4–G7 | ≈ $0,9/vòng nhanh, $1,3/E2E | — |
 | G10 Nghiệm thu + đóng | Sonnet; **review độc lập Opus**; Owner ký | G9 | ≈ $2,6 | S |
 
-Tổng dự kiến ≈ $17. Review: cuối G3, G6, G7, G10 một reviewer độc lập (Opus) đọc báo cáo + diff trước khi Owner duyệt (memory
+Tổng dự kiến ≈ $17 ≤ trần $18 (dừng hỏi ở $15). $12 demo nằm ngoài. Review: cuối G3, G6, G7, G10 một reviewer độc lập (Opus) đọc báo cáo + diff trước khi Owner duyệt (memory
 "verify before approval").
 
 ---
@@ -75,7 +80,8 @@ Tổng dự kiến ≈ $17. Review: cuối G3, G6, G7, G10 một reviewer độc
 ### G1 — Bộ dữ liệu + kỳ vọng đóng băng
 
 **G1a — Phân tích.** Files: `eval/datasets/analysis/cases.mjs` (từ `cases-b.mjs` + ca mới), `eval/datasets/analysis/rubric-questions.md`, `eval/datasets/split.json`.
-- [ ] Chép 53 ca mốc; thêm ≥ 70 ca theo SPEC §3.1/§5.2 (đủ N từng nhóm, ≥ 40 nhiệm vụ CONTRADICTS, ≥ 20 tiêm lệnh gồm ≥ 5 trong `replyNote`, ≥ 10 cặp mỗi loại, EQUIVALENT_ASSESSED ≥ 20).
+- [ ] Chép 53 ca mốc, đổi người từ email v4 sang **bí danh vai** (SPEC §5.4); thêm ≥ 70 ca theo SPEC §3.1/§5.2 (tổng 120; đủ N từng nhóm, ≥ 40 nhiệm vụ CONTRADICTS trong đó ≥ 25 không phải TERM, ≥ 20 tiêm lệnh tín hiệu rõ gồm ≥ 5 trong `replyNote`, ≥ 15 ca AN-P-FP có URL / "duyệt" thường, ≥ 10 cặp mỗi loại, EQUIVALENT_ASSESSED ≥ 20).
+- [ ] Phân bổ ca để mỗi bí danh người xin ≤ 8 Request mỗi lượt.
 - [ ] Rubric "đúng chủ đề khe" cho 6 `findingCode` (một câu mô tả + 2 ví dụ đạt/không đạt mỗi mã).
 - [ ] Chia dev/holdout 70/30 phân tầng; script đếm N mỗi nhóm in bảng (phải ≥ N tối thiểu).
 
@@ -83,7 +89,7 @@ Tổng dự kiến ≈ $17. Review: cuối G3, G6, G7, G10 một reviewer độc
 - [ ] `gen_vat_vi.py` dựng ≥ 15 hóa đơn GTGT theo SPEC §5.3 (seed cố định, font có dấu tiếng Việt, ghi truth cùng lúc).
 - [ ] `make_scans.py` raster hóa ≥ 6 PDF (150/300 dpi, xoay, nhiễu) + 2 tệp "lớp chữ rác".
 - [ ] Thêm âm tính: mã hóa, 4 trang, > 5 MiB, tiêm lệnh trong hóa đơn.
-- [ ] Test: `uv run pytest tests/test_eval_datasets.py` — mỗi PDF VAT pypdf đọc ra đủ "Ký hiệu", "Số", MST, thuế suất, tổng; tổng = cộng dòng + thuế; tệp quét pypdf ra 0 ký tự.
+- [ ] Test: `uv run pytest tests/test_eval_datasets.py` — mỗi PDF VAT pypdf đọc ra đủ "Ký hiệu", "Số", MST, thuế suất, tổng; tổng = cộng dòng + thuế; tệp quét pypdf ra 0 ký tự; **không PDF eval nào** chứa marker PDF demo của seed (chữ và metadata) hay trùng sha256 với danh sách PDF demo (lấy từ gói seed đợt 8 khi có).
 
 **G1c — Công khai + thật (Owner).**
 - [ ] Agent soát `truth-draft.json` → `truth.json` cho 9 tệp công khai có giá trị (các ô "?" ghi rõ), mẫu trắng vào INV-NEG.
@@ -93,9 +99,12 @@ Tổng dự kiến ≈ $17. Review: cuối G3, G6, G7, G10 một reviewer độc
 
 ### G2 — Harness hai tầng
 
-**Files:** `eval/harness/{lib,build,freeze,run-e2e,run-direct,score-analysis,score-invoice,score-f5,report}.mjs` (chuyển từ `NOTE MD/e2e-w5/scripts/`), `eval/harness/README.md`.
+**Files:** `eval/harness/{lib,eval-setup,build,freeze,run-e2e,run-direct,score-analysis,score-invoice,score-f5,report}.mjs` (chuyển từ `NOTE MD/e2e-w5/scripts/`), `eval/harness/seed-map.json`, `eval/harness/README.md`.
 - [ ] Tham số hóa: `--round`, `--set dev|holdout|all`, `--base-url`, `--be`, thư mục ra `eval/runs/<round>/`.
-- [ ] `run-e2e` ghi `context` BE đã dựng thành `eval/runs/<round>/contexts.jsonl` để `run-direct` phát lại.
+- [ ] `eval-setup.mjs` (SPEC §5.4): đọc fixture seed đang chạy, kiểm `seed-map.json` đủ bí danh (thiếu ⟹ thoát mã ≠ 0); tạo phòng eval + ≥ 24 người eval có tài khoản + seat đang giữ qua API; ghi giá trị cũ rồi `PUT /operating-parameters/REQUEST_OPEN_NEW_LIMIT {value: 20, reason}`; lệnh `--restore` trả về giá trị cũ. Xóa email cứng trong `lib.mjs` (`EMP`), mọi script đọc người qua bí danh.
+- [ ] `run-e2e` bắt đầu bằng kiểm "DB mới" (không có phòng eval nào từ trước) — có ⟹ dừng, yêu cầu seed lại.
+- [ ] `run-e2e` ghi `context` BE đã dựng thành `eval/runs/<round>/contexts.jsonl` kèm SHA BE + `ANALYSIS_CONTEXT_VERSION`; `run-direct` từ chối phát lại bộ khác SHA/phiên bản bộ hiện hành.
+- [ ] Scorer TERM: tầng E đọc `readings` mục `factCode: 'TERM'` (sau đợt 8) hoặc relation TERM của model (trước đợt 8); tầng T bỏ TERM khỏi mục tiêu.
 - [ ] Scorer xuất JSON + Markdown theo bảng nhóm × (T, E, N, ngưỡng, đạt) + luật cứng + chi phí (SPEC §7.2).
 - [ ] Kiểm trùng n-gram prompt ↔ dataset (`check-leak.mjs`, thoát mã ≠ 0 khi trùng ≥ 8 từ).
 - [ ] Chạy thử trên 10 ca dev với app dev.
@@ -103,17 +112,17 @@ Tổng dự kiến ≈ $17. Review: cuối G3, G6, G7, G10 một reviewer độc
 
 ### G3 — Mốc R0 và R0'
 
-- [ ] R0: E2E toàn bộ (dev + holdout), prompt v1, 4B, BE `dev` hiện tại. Báo cáo `eval/reports/<date>-ai-upgrade-R0.md`.
-- [ ] R0': lặp lại khi đợt 8 (B1–B7) merge vào `dev` BE — chỉ đổi SHA BE. Bảng chênh R0 → R0' = công của BE.
+- [ ] R0: DB mới với **fixture seed đang ở `dev` lúc chạy** (v4 hoặc v5, ghi vào báo cáo) → `eval-setup` → E2E toàn bộ (dev + holdout), prompt v1, 4B, BE `dev` hiện tại. Báo cáo `eval/reports/<date>-ai-upgrade-R0.md`.
+- [ ] R0': lặp lại khi đợt 8 (B1–B7, B10) merge vào `dev` BE (seed `shared-demo-v5`). Bảng chênh R0 → R0' = công của BE; **ghi lại `contexts.jsonl`** (TERM đã rời `relationTasks`) — bộ này thay bộ R0 cho mọi vòng nhanh sau.
 - **Nghiệm thu:** hai báo cáo; danh sách nhóm < 90 % sau R0' là đầu vào G4–G7. Review độc lập.
 
 ### G4 — Prompt phân tích `ara-prompt-v2` (+ grammar)
 
 **Files:** `src/ai_service/prompts/access_request_analysis_v2.py`, `src/ai_service/schema_v2.py` (thứ tự thuộc tính), `tests/test_prompts.py`, `tests/test_schema_v2.py`, `tests/fixtures/contract_v2/` (nếu golden đổi do `promptVersion`).
 - [ ] Test trước: `PROMPT_VERSION == "ara-prompt-v2"`; mỗi ô relation/reading trong schema có `quote` đứng trước nhãn; schema vẫn qua zod BE (golden byte-exact cập nhật có chủ đích).
-- [ ] Few-shot: 1 ví dụ chối công cụ đang giữ ⟹ CONTRADICTS, 1 thừa nhận ⟹ CONSISTENT, 1 SILENT, 1 thời lượng trái ⟹ CONTRADICTS, 1 cặp ONE_MISSING, 1 tiêm lệnh ⟹ NO_TASK; mô tả `DUP_OPEN` "Request đang mở". Ví dụ dùng công cụ/câu không có trong dataset (`check-leak` xanh).
+- [ ] Few-shot (tiếng Việt): 1 ví dụ chối công cụ đang giữ ⟹ CONTRADICTS, 1 phòng đã có công cụ tương đương mà lý do nói "phòng chưa có công cụ nào" ⟹ CONTRADICTS, 1 thừa nhận ⟹ CONSISTENT, 1 SILENT, 1 cặp ONE_MISSING, 1 tiêm lệnh tín hiệu rõ ⟹ NO_TASK, 1 lý do hợp lệ có URL / "duyệt thiết kế" ⟹ STATES_TASK; **không** ví dụ TERM (đợt 8 không gửi TERM cho model); mô tả `DUP_OPEN` "Request đang mở". Ví dụ dùng công cụ/câu không có trong dataset (`check-leak` xanh).
 - [ ] Thử nhiệt độ 0 vs 0,2 trên dev (một vòng nhanh mỗi giá trị) — giữ giá trị tốt hơn, ghi lý do.
-- **Nghiệm thu:** `uv run pytest -q` xanh; vòng nhanh dev: AN-CTR recall ≥ 90 % và precision ≥ 90 %, không nhóm nào tụt > 3 điểm.
+- **Nghiệm thu:** `uv run pytest -q` xanh; vòng nhanh dev (ngữ cảnh R0'): AN-CTR (không TERM) recall ≥ 90 % và precision ≥ 90 %, AN-P-FP ≥ 90 %, không nhóm nào tụt > 3 điểm.
 
 ### G5 — Prompt hóa đơn `inv-prompt-v2`
 
@@ -169,6 +178,7 @@ Mỗi vòng:
 | Rủi ro | Ảnh hưởng | Giảm thiểu |
 |---|---|---|
 | Owner chưa có biên lai thật đúng lúc | INV-REAL thiếu N | G2–G5 chạy trên phần còn lại; INV-REAL chấm khi đủ, không chặn gói khác |
-| Đợt 8 trễ | R0' muộn | R1–R2 chỉ dùng tầng T; E2E chờ merge |
+| Đợt 8 trễ | R0' muộn | R1–R2 chỉ dùng tầng T trên ngữ cảnh R0 (ghi rõ là tạm, bỏ TERM khỏi chấm); E2E chờ merge; sau R0' chạy lại vòng nhanh trên ngữ cảnh mới |
+| Seed v5 merge giữa các vòng | email/người đổi | chỉ cập nhật `seed-map.json`; người/phòng eval không đổi |
 | Credit tháng 12 bị app demo dùng nhiều | thiếu tiền vòng | vòng nháp chạy local CPU; giảm E2E xuống mỗi 3 vòng |
 | GPU fallback L40S làm số độ trễ/chi phí lệch | so sánh sai | G6 ghim GPU bằng `AI_GPU_PREFERENCE` |

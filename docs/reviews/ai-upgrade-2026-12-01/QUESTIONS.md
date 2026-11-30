@@ -1,4 +1,22 @@
-# QUESTIONS — Nhánh AI eval + nâng cấp (01/12/2026)
+# QUESTIONS — Nhánh AI eval + nâng cấp (01/12/2026, bản 1.1)
+
+## Trạng thái — Owner trả lời 01/12
+
+| Câu | Trả lời | Còn mở |
+|---|---|---|
+| Q1 | **A** — 9B chỉ thành mặc định khi đạt đủ mọi tiêu chí | — |
+| Q2 | **A** — spike OCR trước; bật chỉ khi đủ điều kiện + BE nhận cờ (B11 = W8-Q-AI9) | quyết bật/không sau báo cáo G7 |
+| Q3 | **A** — GPU ấm 30 phút trước buổi demo | **ngày/giờ demo** (Owner báo sau); có ghim L4 trong buổi demo không |
+| Q4 | **A** — 120 ca phân tích / 60 hóa đơn | — |
+| Q5 | Hóa đơn thật **ngoài git** — `$EVAL_PRIVATE_DIR` (mặc định `NOTE MD/ai-eval/private/`, thư mục này không thuộc repo git nào) | — |
+| Q6 | **$18** cho test, dừng hỏi ở **$15**, **giữ $12** cho demo | — |
+| Q7 | **A** — khoảng bắt đầu ngày 1 ⟹ tháng đó, còn lại `NEEDS_CHECK`; luật đã ghi ở tài liệu đợt 8 (W8-Q-AI8) | — |
+| Q8 | E2E ≥ 90 % + tầng thô ≥ 85 % | — |
+| — | Lời gọi model phân tích **luôn tiếng Việt**; BE chỉ dịch nhãn cố định hiển thị theo `Accept-Language` | — |
+
+Phần dưới giữ nguyên nội dung câu hỏi bản 1.0 làm lịch sử.
+
+---
 
 Mỗi câu có đề xuất; Owner trả lời theo mã (vd. "Q1 = A"). Câu chưa trả lời ⟹ agent làm theo đề xuất **trừ** các chỗ ghi "chặn".
 
@@ -68,3 +86,7 @@ dùng app demo bao nhiêu trong tháng 12 để chỉnh.
 - Nhiệt độ 0 hay 0,2 chọn theo số đo G4.
 - Harness để trong repo AI `eval/harness/` (Node, không npm dep), chấm một chỗ cho cả hai vòng.
 - Vòng nháp prompt có thể chạy llama-server local CPU (miễn phí); số chính thức chỉ đo trên GPU Modal.
+- (1.1) Người/phòng eval tạo qua API trên **DB local** (không đụng môi trường dùng chung); `REQUEST_OPEN_NEW_LIMIT` nâng lên 20 kèm lý do
+  trong lượt chạy rồi trả về; mỗi lượt E2E seed lại DB.
+- (1.1) Ngữ cảnh ghi trước R0' không phát lại sau R0' (TERM rời `relationTasks` ⟹ dấu vân tay đổi); vòng nhanh dùng bộ ghi ở R0'.
+- (1.1) Few-shot không có ví dụ TERM (đợt 8 không gửi TERM cho model).
