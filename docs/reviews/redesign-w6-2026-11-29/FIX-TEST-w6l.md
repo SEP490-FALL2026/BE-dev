@@ -49,6 +49,12 @@
 - **CI #6 (`46356131725`, `f2035b73f`):** `select` (`16s`), **`http-contract` (`132/132` suites, `2949/2949` tests)**, **`quality` (`957/957` unit `10709/10709`, `19/19` gates `368/368`, `rules:check` `0 errors`, `arch:check` `3320`/`17982`, Prettier/ESLint/Prisma/Compose/OpenAPI)**, **`integration-inband` (`8/8` `31/31` + `14/14` `100/100`)**, **`e2e-smoke` (`10/10` `48/48`)**: **ALL PASS**.
 - Toàn bộ 3 shard `integration (1)` (`256` đỏ), `integration (2)` (`180` đỏ — **`access-request-timing-summary.integration-spec.ts` PASS `19.47s`**), `integration (3)` (`201` đỏ): **trùng khít 637/637 mục nền `46116992628` (`EXTRA=0`, `MISSING=0`) — 0 hồi quy mới trên toàn nhánh**.
 
+## 2f. Kết quả CI #7 (`46363615005` — `FIX-W6L-R2` `74b36b87d`) & CI #8 (`46372327156` — fix trigger TX `85953e4f8`)
+
+- **CI #7 ([`46363615005`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46363615005) trên `74b36b87d`):** `select`, `quality` (`957/957` `10709/10709`, `19/19` `368/368`), `http-contract` (**`132/132` `2950/2950`**), `integration-inband` (`8/8` `31/31` + `14/14` `100/100`), `e2e-smoke` (`10/10` `48/48`) **ALL PASS**; `integration (1)` & `(3)` trùng nền `46116992628`; chỉ phát sinh lỗi trong `access-request-timing-summary.integration-spec.ts` (`C/C2` và `GROUP_GRANT`) tại `setAuditOccurredAt` do trigger `audit_events` từ chối `UPDATE` (`audit_events is append-only (UPDATE rejected)`). Đã sửa ở `85953e4f8` bằng transaction `ALTER TABLE audit_events DISABLE/ENABLE TRIGGER USER`.
+- **CI #8 ([`46372327156`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46372327156) trên `85953e4f8`):** `select` (`17s`), **`http-contract` (`132/132` suites, `2950/2950` tests)**, **`quality` (`957/957` unit `10709/10709`, `19/19` gates `368/368`, `BE: 565 files, 4243 links, 0 errors`, `3320 modules / 17982 deps`, Prettier/ESLint/Prisma/Compose/OpenAPI)**, **`integration-inband` (`8/8` `31/31` + `14/14` `100/100`)**, **`e2e-smoke` (`10/10` `48/48`)**: **ALL PASS**.
+- Toàn bộ 3 shard `integration (1)` (`256` đỏ / `1930` pass), `integration (2)` (`180` đỏ / `1954` pass — **`access-request-timing-summary.integration-spec.ts` PASS `16.139 s`**), `integration (3)` (`201` đỏ / `1845` pass): **trùng khít 637/637 mục nền `46116992628` (`EXTRA=0`, `MISSING=0`) — 0 hồi quy mới trên toàn nhánh**.
+
 ## 3. Spec mới / sửa của đợt đã XANH trên lượt 1 (`46315045462`) & lượt 1b (`46317867374`) & CI #2 (`46321838578`) & CI #3 (`46328871802`) & CI #4 (`46340005291`)
 
 - `quality` (`11m0s`), `integration-inband` (`5m59s`), `e2e-smoke` (`1m33s`): **PASS 100%**.
