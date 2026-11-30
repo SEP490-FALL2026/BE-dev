@@ -413,9 +413,9 @@ export class CommitmentService {
   yearStartFlagsOf(
     tx: DbTx,
     requestIds: readonly string[],
-    previousYear: number,
+    beforeYear: number,
   ): Promise<Map<string, CommitmentFlag[]>> {
-    return readYearStartFlags(tx, requestIds, previousYear);
+    return readYearStartFlags(tx, requestIds, beforeYear);
   }
 
   /**

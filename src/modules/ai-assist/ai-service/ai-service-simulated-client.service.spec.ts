@@ -43,8 +43,9 @@ describe('SimulatedAiServiceClient v2', () => {
       const answer = await client.analyzeAccessRequest(input, new AbortController().signal);
       const relation = answer.parsed?.relations.R001_F01;
       expect(relation?.relation).toBe('CONSISTENT');
-      const quote = relation?.quote;
-      expect(typeof quote === 'string' && quote.length > 0 && reason.includes(quote)).toBe(true);
+      // The reason is shorter than the 60 characters of a quote, so the quote is the whole original reason.
+      expect([...reason].length).toBeLessThan(60);
+      expect(relation?.quote).toEqual(reason);
     },
   );
 

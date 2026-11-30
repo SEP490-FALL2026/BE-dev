@@ -107,13 +107,16 @@ export class BudgetsApi {
     return this.commitments.requestsHoldingYear(tx, requestIds, year);
   }
 
-  /** Prior-year flags; an empty entry still means this request already has commitment history. */
+  /**
+   * The flags of the most recent commitment of each request before `beforeYear`, the year being created; an empty entry still means the
+   * request has earlier commitment history, and a request with none is absent.
+   */
   yearStartFlagsOf(
     tx: DbTx,
     requestIds: readonly string[],
-    previousYear: number,
+    beforeYear: number,
   ): Promise<Map<string, CommitmentFlag[]>> {
-    return this.commitments.yearStartFlagsOf(tx, requestIds, previousYear);
+    return this.commitments.yearStartFlagsOf(tx, requestIds, beforeYear);
   }
 
   /** What each of the requests was committed for, one entry for each commitment, in one read (in the caller's transaction when it has one): for a list that counts and adds them. */

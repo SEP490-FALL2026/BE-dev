@@ -173,7 +173,7 @@ export class YearStartCommitmentsBatchService {
   private async withFlags(tx: DbTx, year: number, items: readonly HoldItem[]): Promise<HoldItem[]> {
     if (items.length === 0) return [];
     const ids = items.map((item) => item.requestId);
-    const previous = await this.budgets.yearStartFlagsOf(tx, ids, year - 1);
+    const previous = await this.budgets.yearStartFlagsOf(tx, ids, year);
     const withoutCommitment = ids.filter((id) => !previous.has(id));
     const confirmed = withoutCommitment.length
       ? await this.checklists.confirmedCrossCheckRequests(withoutCommitment, tx)

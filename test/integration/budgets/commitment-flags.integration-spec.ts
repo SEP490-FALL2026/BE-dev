@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { PrismaService } from '../../../src/infrastructure/database/prisma.service';
+import { readYearStartFlags } from '../../../src/modules/budgets/commitment/commitment-flags.repo';
 import { YearStartCommitmentsService } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.service';
 import { GroupHarness } from '../../support/group-harness';
 import type { Person } from '../../support/request-harness';
@@ -246,6 +247,56 @@ describe('W5a M2 commitment flags (PostgreSQL; no AI)', () => {
     expect((await rows(rejected.id)).map((row) => ({ year: row.year, flags: row.flags }))).toEqual([
       { year: year - 1, flags: [] },
       { year, flags: [] },
+    ]);
+  });
+  it('R1b: copies the flag of the most recent earlier commitment, not only the one of the previous year', async () => {
+    const u = await unit();
+    const { id } = await h.sent(u.member, planId, { termMonths: 1 });
+    const long = h.next + 30;
+    const put = (year: number, flags: string[]) =>
+      h.ctx.sql.query(
+        `INSERT INTO budget_commitments (id, organization_id, request_id, cost_center_id, year, amount_minor, currency, state, flags, origin)
+         VALUES (gen_random_uuid(), $1, $2, $3, $4, 1000000, $5, 'HELD', $6::text[], 'YEAR_START')`,
+        [h.seed.organizationId, id, u.department.unitId, year, h.reporting, flags],
+      );
+    const read = async (beforeYear: number) => (await readYearStartFlags(db(), [id], beforeYear)).get(id);
+    // Y-2 flagged and nothing for Y-1: the year Y is flagged.
+    await put(long - 2, [flag]);
+    expect(await read(long)).toEqual([flag]);
+    // The earlier the commitment is, the later year it does not reach: nothing before Y-2 means the checklist fallback.
+    expect(await read(long - 2)).toBeUndefined();
+    // The most recent earlier commitment decides, even when it carries no flag.
+    await put(long - 1, []);
+    expect(await read(long)).toEqual([]);
+    expect(await read(long - 1)).toEqual([flag]);
+    // A commitment of the year being created or of a later year is not an earlier one.
+    await put(long, [flag]);
+    expect(await read(long)).toEqual([]);
+  });
+  it('R1b: a request with no commitment yet takes the flag from its confirmation through the year-start fallback', async () => {
+    const u = await unit();
+    const { id } = await h.sent(u.member, planId, { termMonths: 12 });
+    await h.decide(id, { decision: 'APPROVE' }, u.head.account).expect(200);
+    await h.setPayments(id, { amount: 0 });
+    await holding(u.member);
+    await h.sendOn([id], u.head.account).expect(201);
+    try {
+      await h
+        .decideSpend(
+          id,
+          { decision: 'APPROVE', confirmations: [{ requestId: id, questionCode: '1.7-08' }] },
+          h.boss.account,
+        )
+        .expect(200);
+    } finally {
+      h.thawAmounts();
+    }
+    expect(await rows(id)).toEqual([]);
+    expect((await readYearStartFlags(db(), [id], h.next)).has(id)).toBe(false);
+    const year = h.next;
+    await h.ctx.app.get(YearStartCommitmentsService).run(new Date(`${year}-01-01T01:00:00.000Z`));
+    expect((await rows(id)).map((row) => ({ year: row.year, origin: row.origin, flags: row.flags }))).toEqual([
+      { year, origin: 'YEAR_START', flags: [flag] },
     ]);
   });
 });

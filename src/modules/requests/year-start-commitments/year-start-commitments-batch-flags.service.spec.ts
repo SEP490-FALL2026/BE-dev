@@ -107,7 +107,7 @@ describe('year-start commitment cross-check flags', () => {
       expect(item).toMatchObject({ amountMinor: 12_000n });
       expect(item.flags ?? []).toEqual(flags);
       expect(f.checklists.confirmedCrossCheckRequests).not.toHaveBeenCalled();
-      expect(f.budgets.yearStartFlagsOf).toHaveBeenCalledWith(tx, ['request'], 2026);
+      expect(f.budgets.yearStartFlagsOf).toHaveBeenCalledWith(tx, ['request'], 2027);
     },
   );
   it('uses the bulk policy read of approved group beneficiaries for the fallback', async () => {
@@ -138,7 +138,7 @@ describe('year-start commitment cross-check flags', () => {
       ]),
     );
     expect(f.budgets.yearStartFlagsOf).toHaveBeenCalledTimes(1);
-    expect(f.budgets.yearStartFlagsOf).toHaveBeenCalledWith(tx, ['request', 'other'], 2026);
+    expect(f.budgets.yearStartFlagsOf).toHaveBeenCalledWith(tx, ['request', 'other'], 2027);
     expect(f.checklists.confirmedCrossCheckRequests).toHaveBeenCalledTimes(1);
     expect(f.checklists.confirmedCrossCheckRequests).toHaveBeenCalledWith(['other'], tx);
   });
