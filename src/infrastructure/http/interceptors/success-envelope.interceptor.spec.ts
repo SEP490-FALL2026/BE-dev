@@ -40,6 +40,7 @@ function contextFor(
     switchToHttp: () => ({
       getRequest: () => ({ headers: acceptLanguage === undefined ? {} : { 'accept-language': acceptLanguage } }),
       getResponse: () => ({
+        getHeader: (name: string) => headersWritten[name],
         setHeader: (name: string, value: string) => {
           headersWritten[name] = value;
         },
@@ -63,6 +64,7 @@ describe('SuccessEnvelopeInterceptor', () => {
 
     expect(result).toEqual({ success: true, message: DEFAULT_SUCCESS_MESSAGE, messageText: null, data: { id: 1 } });
     expect(headers['Content-Language']).toBe('vi');
+    expect(headers['Vary']).toBe('Accept-Language');
   });
 
   it('uses the message a handler declares and renders messageText in vi by default and en when requested', async () => {
@@ -87,6 +89,7 @@ describe('SuccessEnvelopeInterceptor', () => {
       data: { id: 1 },
     });
     expect(headersEn['Content-Language']).toBe('en');
+    expect(headersEn['Vary']).toBe('Accept-Language');
   });
 
   it('answers with the message a handler put on the request for this call, over the one it declares', async () => {
@@ -121,6 +124,7 @@ describe('SuccessEnvelopeInterceptor', () => {
       'id,name\n1,figma',
     );
     expect(headers['Content-Language']).toBeUndefined();
+    expect(headers['Vary']).toBeUndefined();
   });
 
   it('does not turn a raw null into an envelope', async () => {

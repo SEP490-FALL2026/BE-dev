@@ -44,6 +44,34 @@ export function mergeMessageCatalog(
   return combined;
 }
 
+function localizeDetails(
+  entry: UserMessageEntry,
+  locale: RequestLocaleValue,
+  details?: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> | undefined {
+  if (!details || !entry.detailTranslations) return details;
+  const translated: Record<string, unknown> = { ...details };
+  for (const [key, valueMap] of Object.entries(entry.detailTranslations)) {
+    const raw = details[key];
+    if (typeof raw === 'string' && Object.hasOwn(valueMap, raw)) {
+      translated[key] = valueMap[raw][locale];
+    }
+  }
+  return translated;
+}
+
+function matchesRawDefault(
+  entry: UserMessageEntry,
+  rawMessage: string,
+  details?: Readonly<Record<string, unknown>>,
+): boolean {
+  if (interpolateMessage(entry.en, details) === rawMessage) return true;
+  if (!entry.rawEnDefaults) return false;
+  return entry.rawEnDefaults.some((pattern) =>
+    typeof pattern === 'string' ? interpolateMessage(pattern, details) === rawMessage : pattern.test(rawMessage),
+  );
+}
+
 /** Builds a runtime `UserMessages` adapter backed by static Vietnamese/English error and success dictionaries. */
 export function createUserMessages(
   errors: Readonly<Record<string, UserMessageEntry>>,
@@ -52,7 +80,12 @@ export function createUserMessages(
   return {
     error(code: string, locale: RequestLocaleValue, details?: Readonly<Record<string, unknown>>): string | null {
       if (!Object.hasOwn(errors, code)) return null;
-      return interpolateMessage(errors[code][locale], details);
+      const entry = errors[code];
+      return interpolateMessage(entry[locale], localizeDetails(entry, locale, details));
+    },
+    isDefaultErrorMessage(code: string, rawMessage: string, details?: Readonly<Record<string, unknown>>): boolean {
+      if (!Object.hasOwn(errors, code)) return false;
+      return matchesRawDefault(errors[code], rawMessage, details);
     },
     success(key: string, locale: RequestLocaleValue): string | null {
       return Object.hasOwn(successes, key) ? successes[key][locale] : null;

@@ -213,7 +213,7 @@ E `GET /audit-actions` trang 1 ⟹ đủ phần tử, `pagination.totalItems` = 
   `itemProperties` thành `['changedByAppUserId','from','reason','until','value']` — **sắp xếp theo thứ tự chữ cái**, vì gate đòi danh sách đã sắp xếp (`propertyNames` sắp xếp ở `api-collection-contract.gate-spec.ts:129-130`; kiểm
   `entry.itemProperties.join() !== [...entry.itemProperties].sort().join()` ở `:504-505`) và so `join()` với thuộc tính thật của mục (`:479-484`), nên **không** phụ thuộc thứ tự khai của schema; **không thêm mục** vào `COLLECTION_EXCEPTIONS`/`NESTED_ARRAYS`; căn cứ ghi
   trong commit (hai thuộc tính vô hướng thêm vào, trần 20 và phân loại `bounded` không đổi).
-- Migration `20261213000000_w6_parameter_change_reason` (dải `20261213…` của đợt 6; đợt 5 dùng `20261215…`; cả hai sau migration cuối hiện có `20261211000100`): `ALTER TABLE parameter_values ADD COLUMN reason text NULL` + `CHECK (reason IS NULL OR char_length(btrim(reason)) BETWEEN 1 AND 500)`; comment SQL đảo; không tên vai DB;
+- Migration `20261213000000_w6_parameter_change_reason` (dải `20261213…` của đợt 6; đợt 5 dùng `20261215…`; cả hai sau migration cuối hiện có `20261211000100`): `ALTER TABLE parameter_values ADD COLUMN reason text NULL` + `CHECK (reason IS NULL OR char_length(regexp_replace(reason, '^[[:space:]]+|[[:space:]]+$', '', 'g')) BETWEEN 1 AND 500)`; comment SQL đảo; không tên vai DB;
   không down migration.
 - Helper test `test/support/operating-parameter-http.ts` (`putOperatingParameter`; G0 tạo gửi `{ value }`, C-PAR thêm `reason`) — mọi lời gọi `PUT` của test/harness đi qua đây hoặc tự gửi `reason`; seed `src/cli/seed/steps/ai.steps.ts:21`
   (+ `ai.steps.spec.ts:29`) thêm `reason` (chỉ đổi thân, không đổi dữ liệu demo).

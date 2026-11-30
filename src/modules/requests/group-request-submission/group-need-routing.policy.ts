@@ -4,10 +4,10 @@ import type { NewNeedStep } from '../access-request/access-request.types';
 import { routeNeedStep, type RoutingFacts } from '../access-request/routing.policy';
 
 /**
- * The need steps the people of a request for a group go to (`US-05-03` AC-8, AC-14, `US-05-17` AC-3, AC-11, AC-16), as a pure decision.
- * The people other than the head go to a step of the head of the department; the head, when named, goes to a step of their own,
- * routed as a head's own request is, so that nobody decides their own line. A head who sends confirms the first step by sending, since
- * they are the one who would have confirmed it; an Employee who sends leaves it to the head. Each step has exactly one holder.
+ * The need step the people of a request for a group go to (`US-05-03` AC-8, AC-14, `US-05-17` AC-3, AC-11, AC-16), as a pure
+ * decision. Under the current routing policy, a head is never a beneficiary of a group request, so planning always produces
+ * a single `NEED` step with one holder (either sent by the department head and confirmed on submission, or sent by an employee
+ * for the department head to decide).
  */
 
 /** The row of the routing table for a head who sends for others: the same as for a request sent for the people of a department. */

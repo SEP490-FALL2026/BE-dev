@@ -245,6 +245,22 @@ function paramIncludesString(param: ts.ParameterDeclaration, checker: ts.TypeChe
   return false;
 }
 
+function resolveIdentifierSymbol(expr: ts.Expression, checker: ts.TypeChecker): ts.Symbol | undefined {
+  if (!ts.isIdentifier(expr)) return undefined;
+  if (ts.isShorthandPropertyAssignment(expr.parent) && expr.parent.name === expr) {
+    return checker.getShorthandAssignmentValueSymbol(expr.parent);
+  }
+  return checker.getSymbolAtLocation(expr);
+}
+
+function resolveExprType(expr: ts.Expression, checker: ts.TypeChecker): ts.Type {
+  if (ts.isIdentifier(expr) && ts.isShorthandPropertyAssignment(expr.parent) && expr.parent.name === expr) {
+    const sym = checker.getShorthandAssignmentValueSymbol(expr.parent);
+    if (sym) return checker.getTypeOfSymbolAtLocation(sym, expr);
+  }
+  return checker.getTypeAtLocation(expr);
+}
+
 function isForwardingCalleeParam(
   expr: ts.Expression,
   checker: ts.TypeChecker,
@@ -252,7 +268,7 @@ function isForwardingCalleeParam(
   auditAllDecl: ts.Node | undefined,
 ): boolean {
   if (!ts.isIdentifier(expr)) return false;
-  const symbol = checker.getSymbolAtLocation(expr);
+  const symbol = resolveIdentifierSymbol(expr, checker);
   const valueDecl = symbol?.valueDeclaration;
   if (!valueDecl) return false;
 
@@ -271,11 +287,53 @@ function isForwardingCalleeParam(
   return false;
 }
 
+function actionPropertyLiteralsFromType(
+  expr: ts.Expression,
+  checker: ts.TypeChecker,
+): { members: string[] | null; typeText: string } {
+  const eventType = checker.getTypeAtLocation(expr);
+  const actionSym = eventType.getProperty('action');
+  const actionType = actionSym ? checker.getTypeOfSymbolAtLocation(actionSym, expr) : undefined;
+  return {
+    members: actionType ? stringLiteralsFromType(actionType) : null,
+    typeText: actionType ? checker.typeToString(actionType) : 'unknown',
+  };
+}
+
 function isAuditEventObjectLiteral(obj: ts.ObjectLiteralExpression, checker: ts.TypeChecker): boolean {
   const contextual = checker.getContextualType(obj);
   if (!contextual) return false;
   const parts = contextual.isUnion() ? contextual.types : [contextual];
   return parts.some((t) => (t.symbol?.name ?? t.aliasSymbol?.name) === 'AuditEventInput');
+}
+
+function actionPropertyValueExpr(obj: ts.ObjectLiteralExpression): {
+  prop: ts.PropertyAssignment | ts.ShorthandPropertyAssignment;
+  expr: ts.Expression;
+} | null {
+  for (const prop of obj.properties) {
+    if (
+      ts.isPropertyAssignment(prop) &&
+      (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) &&
+      prop.name.text === 'action'
+    ) {
+      return { prop, expr: prop.initializer };
+    }
+    if (ts.isShorthandPropertyAssignment(prop) && prop.name.text === 'action') {
+      return { prop, expr: prop.name };
+    }
+  }
+  return null;
+}
+
+function isInsideDeclaration(node: ts.Node, container: ts.Node | undefined): boolean {
+  if (!container) return false;
+  let cur: ts.Node | undefined = node.parent;
+  while (cur) {
+    if (cur === container) return true;
+    cur = cur.parent;
+  }
+  return false;
 }
 
 export function scanAuditActionProgram(
@@ -297,6 +355,7 @@ export function scanAuditActionProgram(
   const seenCalleeKeys = new Set<string>();
   const unmatchedCalleeLines: string[] = [];
   let auditApiRecordDecl: ts.Node | undefined;
+  let auditRepoInsertDecl: ts.Node | undefined;
   const unlistedActionStringFunctions: string[] = [];
   const sourceFiles = program
     .getSourceFiles()
@@ -316,6 +375,9 @@ export function scanAuditActionProgram(
         const key = name ? declKey(fileRel, name) : undefined;
         if (key === 'modules/audit/public/audit.api.ts#record') {
           auditApiRecordDecl = node;
+        }
+        if (key === 'modules/audit/audit.repo.ts#insert') {
+          auditRepoInsertDecl = node;
         }
         const calleeRow = key ? calleeByKey.get(key) : undefined;
         if (calleeRow) {
@@ -409,7 +471,7 @@ export function scanAuditActionProgram(
       return true;
     }
 
-    const exprType = checker.getTypeAtLocation(node);
+    const exprType = resolveExprType(node, checker);
     const members = stringLiteralsFromType(exprType);
     if (members !== null) {
       for (const value of members) recordValue(value, location);
@@ -421,24 +483,20 @@ export function scanAuditActionProgram(
 
   const visitExpressions = (node: ts.Node, fileRel: string) => {
     if (ts.isObjectLiteralExpression(node)) {
-      const actionProp = node.properties.find(
-        (prop): prop is ts.PropertyAssignment =>
-          ts.isPropertyAssignment(prop) &&
-          (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) &&
-          prop.name.text === 'action',
-      );
-      if (actionProp) {
-        const loc = `${fileRel}:${lineOf(actionProp)}`;
+      const actionMatch = actionPropertyValueExpr(node);
+      if (actionMatch) {
+        const loc = `${fileRel}:${lineOf(actionMatch.prop)}`;
         if (isAuditEventObjectLiteral(node, checker)) {
-          const ok = inspectActionExpr(actionProp.initializer, loc, true);
+          const ok = inspectActionExpr(actionMatch.expr, loc, true);
           if (!ok) {
-            invalidCallArguments.push(`${loc} -> audit object action '${actionProp.initializer.getText()}'`);
+            invalidCallArguments.push(`${loc} -> audit object action '${actionMatch.expr.getText()}'`);
           }
         } else if (
-          ts.isStringLiteral(unwrapExpr(actionProp.initializer)) &&
-          /^[A-Z][A-Z0-9_]*\.[A-Z0-9_]+$/.test((unwrapExpr(actionProp.initializer) as ts.StringLiteral).text)
+          ts.isPropertyAssignment(actionMatch.prop) &&
+          ts.isStringLiteral(unwrapExpr(actionMatch.expr)) &&
+          /^[A-Z][A-Z0-9_]*\.[A-Z0-9_]+$/.test((unwrapExpr(actionMatch.expr) as ts.StringLiteral).text)
         ) {
-          objectPropertyNonAuditSamples.push(`${loc} -> ${actionProp.initializer.getText()}`);
+          objectPropertyNonAuditSamples.push(`${loc} -> ${actionMatch.expr.getText()}`);
         }
       }
     }
@@ -446,35 +504,84 @@ export function scanAuditActionProgram(
     if (ts.isCallExpression(node)) {
       const resolvedDecl = checker.getResolvedSignature(node)?.declaration;
       const callee = resolvedDecl ? matchedCalleeDecls.get(resolvedDecl) : undefined;
-      if (auditApiRecordDecl && resolvedDecl === auditApiRecordDecl && callee === undefined) {
+      const isDirectAuditSinkCall =
+        resolvedDecl !== undefined &&
+        callee === undefined &&
+        (resolvedDecl === auditApiRecordDecl ||
+          (resolvedDecl === auditRepoInsertDecl && !isInsideDeclaration(node, auditApiRecordDecl)));
+      if (isDirectAuditSinkCall) {
+        const callLoc = `${fileRel}:${lineOf(node)}`;
         const eventArg = node.arguments[1];
-        if (eventArg) {
-          const unwrapped = unwrapExpr(eventArg);
-          if (!ts.isObjectLiteralExpression(unwrapped) && !ts.isCallExpression(unwrapped)) {
-            const argSym = checker.getSymbolAtLocation(unwrapped);
-            const valDecl = argSym?.valueDeclaration;
-            if (valDecl && ts.isVariableDeclaration(valDecl) && valDecl.initializer && !valDecl.type) {
-              const init = unwrapExpr(valDecl.initializer);
-              if (ts.isObjectLiteralExpression(init)) {
-                const actionProp = init.properties.find(
-                  (p): p is ts.PropertyAssignment =>
-                    ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) && p.name.text === 'action',
-                );
-                if (actionProp) {
-                  const loc = `${fileRel}:${lineOf(actionProp)}`;
-                  if (!inspectActionExpr(actionProp.initializer, loc, false)) {
-                    invalidCallArguments.push(`${loc} -> audit object action '${actionProp.initializer.getText()}'`);
-                  }
+        const validateEventArg = (expr: ts.Expression, loc: string, seen = new Set<ts.Node>()): void => {
+          const unwrapped = unwrapExpr(expr);
+          if (ts.isConditionalExpression(unwrapped)) {
+            validateEventArg(unwrapped.whenTrue, loc, seen);
+            validateEventArg(unwrapped.whenFalse, loc, seen);
+            return;
+          }
+          if (ts.isObjectLiteralExpression(unwrapped)) {
+            const actionMatch = actionPropertyValueExpr(unwrapped);
+            if (actionMatch) {
+              if (!isAuditEventObjectLiteral(unwrapped, checker)) {
+                const propLoc = `${fileRel}:${lineOf(actionMatch.prop)}`;
+                if (!inspectActionExpr(actionMatch.expr, propLoc, false)) {
+                  invalidCallArguments.push(`${propLoc} -> audit object action '${actionMatch.expr.getText()}'`);
                 }
               }
+              return;
+            }
+            const { members } = actionPropertyLiteralsFromType(expr, checker);
+            if (members !== null) {
+              for (const value of members) recordValue(value, loc);
+              return;
+            }
+            const spreads = unwrapped.properties.filter(
+              (p): p is ts.SpreadAssignment =>
+                ts.isSpreadAssignment(p) && checker.getTypeAtLocation(p.expression).getProperty('action') !== undefined,
+            );
+            if (spreads.length > 0) {
+              for (const spread of spreads) validateEventArg(spread.expression, loc, seen);
+              return;
             }
           }
+          if (ts.isIdentifier(unwrapped)) {
+            const sym = checker.getSymbolAtLocation(unwrapped);
+            const valDecl = sym?.valueDeclaration;
+            if (
+              valDecl &&
+              ts.isVariableDeclaration(valDecl) &&
+              valDecl.initializer &&
+              !valDecl.type &&
+              !seen.has(valDecl)
+            ) {
+              seen.add(valDecl);
+              validateEventArg(valDecl.initializer, loc, seen);
+              return;
+            }
+          }
+          const { members, typeText } = actionPropertyLiteralsFromType(expr, checker);
+          if (members !== null) {
+            for (const value of members) recordValue(value, loc);
+            return;
+          }
+          const argDecl = ts.isCallExpression(unwrapped)
+            ? checker.getResolvedSignature(unwrapped)?.declaration
+            : undefined;
+          const argCallee = argDecl ? matchedCalleeDecls.get(argDecl) : undefined;
+          if (!argCallee) {
+            invalidCallArguments.push(`${loc} -> audit event action has non-literal type '${typeText}'`);
+          }
+        };
+        if (!eventArg) {
+          invalidCallArguments.push(`${callLoc} -> missing audit event arg`);
+        } else {
+          validateEventArg(eventArg, callLoc);
         }
       }
       if (callee) {
-        // Ensure AuditApi.record is never misidentified as `record` in AUDIT_ACTION_CALLEES
-        if (auditApiRecordDecl && resolvedDecl === auditApiRecordDecl) {
-          throw new Error(`AuditApi.record erroneously matched callee table at ${fileRel}:${lineOf(node)}`);
+        // Ensure AuditApi.record / AuditRepo.insert is never misidentified as a helper in AUDIT_ACTION_CALLEES
+        if (resolvedDecl && (resolvedDecl === auditApiRecordDecl || resolvedDecl === auditRepoInsertDecl)) {
+          throw new Error(`Audit sink erroneously matched callee table at ${fileRel}:${lineOf(node)}`);
         }
         if (`modules/${callee.file}` !== fileRel) {
           crossFileMatchedCallees.add(`${callee.name} @ ${fileRel}:${lineOf(node)}`);
@@ -567,8 +674,8 @@ export function scanAuditActionProgram(
   const unwrittenCatalogEntries = catalog
     .filter((entry) => {
       if (entry.exemptFromWriterCheck) return false;
-      const inDynamicFamily = [...familySet].some((prefix) => entry.action.startsWith(prefix));
-      if (inDynamicFamily) return false;
+      const prefix = [...familySet].find((p) => entry.action.startsWith(p));
+      if (prefix && dynamicEnumValuesByPrefix.get(prefix)?.has(entry.action)) return false;
       return !foundActions.has(entry.action);
     })
     .map((entry) => entry.action);
@@ -637,7 +744,6 @@ describe('Audit action catalog gate (TypeChecker)', () => {
 
   it('scans cross-file helper calls (K) and spots AuditApi.record distinctness', () => {
     expect(outcome.crossFileMatchedCallees.size).toBeGreaterThanOrEqual(19);
-    expect(outcome.objectPropertyNonAuditSamples.length).toBeGreaterThanOrEqual(0);
   });
 });
 
@@ -828,5 +934,80 @@ describe('Audit action catalog gate synthetic cases (F-M & Rule 2)', () => {
     expect(out.invalidCallArguments).toEqual([
       "modules/sample/unannotated.ts:3 -> audit object action 'dynamicAction'",
     ]);
+  });
+
+  it('N1: handles { action } ShorthandPropertyAssignment for literal/union and flags dynamic { action }', () => {
+    const out = scanSyntheticProgram(
+      {
+        'modules/sample/shorthand.ts': [
+          "import { AuditApi } from '../audit/public/audit.api';",
+          'export async function runOk(api: AuditApi) {',
+          "  const action = 'API.SHORTHAND_OK';",
+          "  await api.record(null, { action, resourceType: 'Sample', resourceId: '1' });",
+          '}',
+          'export async function runDyn(api: AuditApi, raw: string) {',
+          '  const action = raw;',
+          "  await api.record(null, { action, resourceType: 'Sample', resourceId: '1' });",
+          '}',
+        ].join('\n'),
+      },
+      [entry('API.SHORTHAND_OK')],
+      [],
+      [],
+      [],
+    );
+
+    expect(out.unwrittenCatalogEntries).toEqual([]);
+    expect(out.invalidCallArguments.some((msg) => msg.includes('modules/sample/shorthand.ts:8'))).toBe(true);
+  });
+
+  it('N2: validates AuditApi.record event args from mappers without explicit return types (union literal vs string)', () => {
+    const out = scanSyntheticProgram(
+      {
+        'modules/sample/mappers.ts': [
+          'export function makeUnionEvent(flag: boolean) {',
+          "  return { action: flag ? ('X.OK' as const) : ('X.MISSING' as const), resourceType: 'Sample', resourceId: '1' } as const;",
+          '}',
+          'export function makeWideEvent(raw: string) {',
+          "  return { action: raw, resourceType: 'Sample', resourceId: '1' };",
+          '}',
+          "import { AuditApi } from '../audit/public/audit.api';",
+          'export async function run(api: AuditApi, flag: boolean, raw: string) {',
+          '  await api.record(null, makeUnionEvent(flag));',
+          '  await api.record(null, makeWideEvent(raw));',
+          '}',
+        ].join('\n'),
+      },
+      [entry('X.OK')],
+      [],
+      [],
+      [],
+    );
+
+    expect(out.unregisteredActions).toContain("modules/sample/mappers.ts:9 -> 'X.MISSING'");
+    expect(out.invalidCallArguments.some((msg) => msg.includes('modules/sample/mappers.ts:10'))).toBe(true);
+  });
+
+  it('N3: flags an APP_USER.* catalog entry when its static writer is removed even though APP_USER. is a dynamic family', () => {
+    const out = scanSyntheticProgram(
+      {
+        'modules/sample/auth.ts': [
+          "import type { AuditEventInput } from '../audit/public/audit.types';",
+          "type CredentialOp = 'PASSWORD_CHANGED';",
+          'export function emit(action: string): AuditEventInput {',
+          "  return { action, resourceType: 'AppUser', resourceId: '1' };",
+          '}',
+          'export function run(op: CredentialOp) {',
+          '  emit(`APP_USER.${op}`);',
+          '}',
+        ].join('\n'),
+      },
+      [entry('APP_USER.PASSWORD_CHANGED'), entry('APP_USER.CREATED')],
+      [{ prefix: 'APP_USER.' }],
+      [{ file: 'sample/auth.ts', name: 'emit', line: 3, actionParamIndex: 1 }],
+      [],
+    );
+
+    expect(out.unwrittenCatalogEntries).toEqual(['APP_USER.CREATED']);
   });
 });

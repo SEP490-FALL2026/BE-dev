@@ -4,7 +4,11 @@ import { ZodSerializationException } from 'nestjs-zod';
 import { RequestContextService } from '../../observability/request-context.service';
 import { describeForOperator } from '../../observability/operator-error';
 import { resolveRequestId } from '../../observability/request-id';
-import { localeFromAcceptLanguage, type RequestLocaleValue } from '../decorators/request-locale.decorator';
+import {
+  appendVaryHeader,
+  localeFromAcceptLanguage,
+  type RequestLocaleValue,
+} from '../decorators/request-locale.decorator';
 import { ERROR_CODE_PATTERN, type ErrorEnvelope } from '../dto/error-envelope.dto';
 import { toUnavailableApiException } from '../errors/service-unavailable';
 import { USER_MESSAGES, type UserMessages } from '../user-messages.port';
@@ -38,6 +42,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     // A client that left (request.aborted) has no socket to answer on: classify, but never write to it.
     if (this.clientIsGone(response)) return;
+    appendVaryHeader(response, 'Accept-Language');
     response.setHeader('x-request-id', requestId).setHeader('Content-Language', locale).status(status).json(body);
   }
 
@@ -80,7 +85,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     const controlled = this.extractControlledError(exception, status);
-    const localized = this.userMessages.error(controlled.code, locale, controlled.details);
+    const useLocalized = this.userMessages.isDefaultErrorMessage(
+      controlled.code,
+      controlled.message,
+      controlled.details,
+    );
+    const localized = useLocalized ? this.userMessages.error(controlled.code, locale, controlled.details) : null;
 
     return {
       success: false,

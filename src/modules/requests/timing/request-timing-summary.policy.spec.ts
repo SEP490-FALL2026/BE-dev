@@ -1,7 +1,6 @@
 import {
   headWaitIntervalsOf,
   medianOfSeconds,
-  stepWaitKey,
   summaryOf,
   waitingSecondsOf,
   type SummaryRequestSample,
@@ -209,7 +208,7 @@ describe('request-timing-summary.policy (KPI-2)', () => {
           makeGrantSample('r-open', 300, { grantCompletedAt: null }),
           makeGrantSample('r-svc', 50, { type: 'SERVICE_ACCOUNT' }),
         ],
-        eventsByStepKey: new Map(),
+        eventsByStepId: new Map(),
       });
 
       expect(result.counted).toBe(3);
@@ -266,9 +265,9 @@ describe('request-timing-summary.policy (KPI-2)', () => {
         },
       };
 
-      const eventsByStepKey = new Map([
+      const eventsByStepId = new Map([
         [
-          stepWaitKey('r-multi', step1Created),
+          's1',
           [
             {
               action: 'ACCESS_REQUEST.STEP_ASSIGNED_FROM_WAIT',
@@ -279,7 +278,7 @@ describe('request-timing-summary.policy (KPI-2)', () => {
           ],
         ],
         [
-          stepWaitKey('r-multi', step2Created),
+          's2',
           [
             {
               action: 'ACCESS_REQUEST.STEP_NOT_REQUIRED',
@@ -296,7 +295,7 @@ describe('request-timing-summary.policy (KPI-2)', () => {
         to: '2026-10-10',
         timeZone: 'Asia/Ho_Chi_Minh',
         requests: [multiNeed, renewalInWindow, renewalOutWindow],
-        eventsByStepKey,
+        eventsByStepId,
       });
 
       expect(result.counted).toBe(1);
@@ -306,6 +305,93 @@ describe('request-timing-summary.policy (KPI-2)', () => {
       expect(result.requesterBecameHeadSteps).toBe(1);
       expect(result.unclosedWaits).toBe(0);
       expect(result.renewals).toEqual({ count: 1, medianApprovalSeconds: 600 });
+    });
+
+    it('attributes wait events by step.id so legacy NEED steps sharing createdAt do not double-count', () => {
+      const sameCreated = T0;
+      const groupReq = makeGrantSample('r-same-created', 20_000, {
+        type: 'GROUP_GRANT',
+        approvalSeconds: 15_000,
+        needSteps: [
+          { id: 's-waited', createdAt: sameCreated, decidedAt: plusSeconds(sameCreated, 5000) },
+          { id: 's-other', createdAt: sameCreated, decidedAt: plusSeconds(sameCreated, 5000) },
+        ],
+      });
+
+      const eventsByStepId = new Map([
+        [
+          's-waited',
+          [
+            {
+              action: 'ACCESS_REQUEST.STEP_ASSIGNED_FROM_WAIT',
+              occurredAt: plusSeconds(sameCreated, 3600),
+              waitingReason: null,
+              requesterBecameHead: false,
+            },
+          ],
+        ],
+      ]);
+
+      const result = summaryOf({
+        from: '2026-10-05',
+        to: '2026-10-10',
+        timeZone: 'Asia/Ho_Chi_Minh',
+        requests: [groupReq],
+        eventsByStepId,
+      });
+
+      expect(result.excludedHeadWaitSeconds).toBe(3600);
+      expect(result.medianApprovalSeconds).toBe(15_000 - 3600);
+      expect(result.medianTotalSeconds).toBe(20_000 - 3600);
+    });
+
+    it('unions overlapping wait intervals across multiple NEED steps of one GROUP_GRANT (T-W6-34)', () => {
+      const groupReq = makeGrantSample('r-overlap', 20_000, {
+        type: 'GROUP_GRANT',
+        approvalSeconds: 15_000,
+        needSteps: [
+          { id: 's1', createdAt: T0, decidedAt: plusSeconds(T0, 6000) },
+          { id: 's2', createdAt: plusSeconds(T0, 1800), decidedAt: plusSeconds(T0, 7000) },
+        ],
+      });
+
+      const eventsByStepId = new Map([
+        [
+          's1',
+          [
+            {
+              action: 'ACCESS_REQUEST.STEP_ASSIGNED_FROM_WAIT',
+              occurredAt: plusSeconds(T0, 3600),
+              waitingReason: null,
+              requesterBecameHead: false,
+            },
+          ],
+        ],
+        [
+          's2',
+          [
+            {
+              action: 'ACCESS_REQUEST.STEP_ASSIGNED_FROM_WAIT',
+              occurredAt: plusSeconds(T0, 5400),
+              waitingReason: null,
+              requesterBecameHead: false,
+            },
+          ],
+        ],
+      ]);
+
+      const result = summaryOf({
+        from: '2026-10-05',
+        to: '2026-10-10',
+        timeZone: 'Asia/Ho_Chi_Minh',
+        requests: [groupReq],
+        eventsByStepId,
+      });
+
+      // [0, 3600] union [1800, 5400] = [0, 5400] => 5400s, not 3600 + 3600 = 7200s
+      expect(result.excludedHeadWaitSeconds).toBe(5400);
+      expect(result.medianApprovalSeconds).toBe(15_000 - 5400);
+      expect(result.medianTotalSeconds).toBe(20_000 - 5400);
     });
   });
 });

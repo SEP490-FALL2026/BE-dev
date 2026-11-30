@@ -3,6 +3,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { createOpenApiDocument } from '../../../src/app/configure-application';
 import { APP_ERROR_MESSAGES, APP_SUCCESS_MESSAGES } from '../../../src/app/messages/app-user-messages';
+import { MoneyMalformedError } from '../../../src/core/money/money.errors';
 import { TransientDatabaseError } from '../../../src/infrastructure/database/transaction-runner';
 import { PlanNameTakenError } from '../../../src/modules/catalog/plan/plan.errors';
 import { PlanService } from '../../../src/modules/catalog/plan/plan.service';
@@ -10,6 +11,8 @@ import { ParameterValueInvalidError } from '../../../src/modules/operating-param
 import { ParameterChangeService } from '../../../src/modules/operating-parameters/parameter-change.service';
 import { PolicyNotFoundError } from '../../../src/modules/policies/library/library.errors';
 import { PolicyReadingQueryService } from '../../../src/modules/policies/reading/policy-reading-query.service';
+import { SpendNotInQueueError } from '../../../src/modules/requests/spend/spend.errors';
+import { SpendBatchService } from '../../../src/modules/requests/spend-submission/spend-batch.service';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal, UNAVAILABLE_TOKEN } from '../../support/http-contract-app';
 import { OPENAPI_DOCUMENT_BUDGET_MS } from '../../support/openapi-document-budget';
@@ -26,6 +29,9 @@ const policyQueryService = {
   list: jest.fn(),
   detail: jest.fn(),
 };
+const spendBatchService = {
+  submit: jest.fn(),
+};
 
 describe('API localized messages by Accept-Language (W6-16)', () => {
   let app: INestApplication<App>;
@@ -36,6 +42,7 @@ describe('API localized messages by Accept-Language (W6-16)', () => {
         { token: ParameterChangeService, useValue: setParamService },
         { token: PlanService, useValue: planService },
         { token: PolicyReadingQueryService, useValue: policyQueryService },
+        { token: SpendBatchService, useValue: spendBatchService },
       ],
     });
   }, OPENAPI_DOCUMENT_BUDGET_MS);
@@ -95,8 +102,9 @@ describe('API localized messages by Accept-Language (W6-16)', () => {
       .expect(422);
 
     expect(errRes.headers['content-language']).toBe('en');
+    expect(errRes.headers['vary']).toContain('Accept-Language');
     expect(bodyOf(errRes).error.code).toBe('PARAMETER.VALUE_INVALID');
-    expect(bodyOf(errRes).error.message).toBe('The value is not allowed for APPROVAL_SLA_WORKING_DAYS: OUT_OF_RANGE.');
+    expect(bodyOf(errRes).error.message).toBe('The value is not allowed for APPROVAL_SLA_WORKING_DAYS: out of range.');
   });
 
   it.each([
@@ -127,8 +135,9 @@ describe('API localized messages by Accept-Language (W6-16)', () => {
       .expect(422);
 
     expect(interpolated.headers['content-language']).toBe('vi');
+    expect(interpolated.headers['vary']).toContain('Accept-Language');
     expect(bodyOf(interpolated).error.message).toBe(
-      'Giá trị không hợp lệ cho tham số APPROVAL_SLA_WORKING_DAYS: OUT_OF_RANGE.',
+      'Giá trị không hợp lệ cho tham số APPROVAL_SLA_WORKING_DAYS: ngoài phạm vi cho phép.',
     );
 
     planService.declare.mockRejectedValueOnce(new PlanNameTakenError());
@@ -222,6 +231,47 @@ describe('API localized messages by Accept-Language (W6-16)', () => {
     expect(rawText).not.toContain('"success"');
     expect(rawOk.headers['content-type']).toBe('text/markdown; charset=utf-8');
     expect(rawOk.headers['content-language']).toBeUndefined();
+    expect(rawOk.headers['vary']).toBeUndefined();
+  });
+
+  it('Ca H: keeps custom VALIDATION_ERROR messages verbatim with Accept-Language: en, sets Vary, and localizes Request/Spend variable errors (SPEND.NOT_IN_QUEUE)', async () => {
+    setParamService.set.mockRejectedValueOnce(new MoneyMalformedError('value'));
+    const customValidation = await request(app.getHttpServer())
+      .put('/api/v1/operating-parameters/APPROVAL_SLA_WORKING_DAYS')
+      .set('Authorization', bearer(principal(['SUPER_ADMIN'])))
+      .set('Accept-Language', 'en')
+      .send({ value: 0, reason: 'Bad decimal' })
+      .expect(422);
+
+    expect(customValidation.headers['content-language']).toBe('en');
+    expect(customValidation.headers['vary']).toContain('Accept-Language');
+    expect(bodyOf(customValidation).error.code).toBe('VALIDATION_ERROR');
+    expect(bodyOf(customValidation).error.message).toBe('An amount is a plain decimal string such as "1200.00".');
+
+    spendBatchService.submit.mockRejectedValueOnce(new SpendNotInQueueError(UUID_1));
+    const spendVi = await request(app.getHttpServer())
+      .post('/api/v1/spend-batches')
+      .set('Authorization', bearer(principal(['MANAGER'])))
+      .send({ requestIds: [UUID_1] })
+      .expect(409);
+
+    expect(spendVi.headers['content-language']).toBe('vi');
+    expect(spendVi.headers['vary']).toContain('Accept-Language');
+    expect(bodyOf(spendVi).error.code).toBe('SPEND.NOT_IN_QUEUE');
+    expect(bodyOf(spendVi).error.message).toBe(`Yêu cầu ${UUID_1} không ở hàng chờ chuyển duyệt chi.`);
+
+    spendBatchService.submit.mockRejectedValueOnce(new SpendNotInQueueError(UUID_1));
+    const spendEn = await request(app.getHttpServer())
+      .post('/api/v1/spend-batches')
+      .set('Authorization', bearer(principal(['MANAGER'])))
+      .set('Accept-Language', 'en')
+      .send({ requestIds: [UUID_1] })
+      .expect(409);
+
+    expect(spendEn.headers['content-language']).toBe('en');
+    expect(spendEn.headers['vary']).toContain('Accept-Language');
+    expect(bodyOf(spendEn).error.code).toBe('SPEND.NOT_IN_QUEUE');
+    expect(bodyOf(spendEn).error.message).toBe(`The request ${UUID_1} is not waiting to be sent on.`);
   });
 
   it('Ca G: OpenAPI info.description documents Accept-Language, Content-Language, and messageText while OpenAPI examples stay English', () => {

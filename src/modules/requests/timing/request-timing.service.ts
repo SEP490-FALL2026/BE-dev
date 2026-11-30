@@ -8,7 +8,7 @@ import type { AuditResourceRef } from '../../audit/public/audit.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { AccessRequestNotFoundError } from '../access-request/access-request.errors';
 import { RequestReadAccessService } from '../request-view/request-read-access.service';
-import { stepWaitKey, summaryOf, type StepWaitEvent, type TimingSummaryResult } from './request-timing-summary.policy';
+import { summaryOf, type StepWaitEvent, type TimingSummaryResult } from './request-timing-summary.policy';
 import { timingsOf, type RequestTimings } from './request-timing.policy';
 import { RequestTimingRepo } from './request-timing.repo';
 
@@ -47,7 +47,8 @@ export class RequestTimingService {
   ): Promise<TimingSummaryResult> {
     return this.runner.run(async (tx) => {
       const organization = await this.organizationReads.getOrganization(tx);
-      const timeZone = organization?.timeZone ?? 'Asia/Ho_Chi_Minh';
+      if (!organization) throw new Error('The request timing summary was read before installation');
+      const { timeZone } = organization;
       const windowStart = instantAtWallClock({ date: query.from, msOfDay: 0 }, timeZone);
       const windowEndExclusive = instantAtWallClock({ date: addDays(query.to, 1), msOfDay: 0 }, timeZone);
       const requests = await this.repo.factsInWindow(tx, {
@@ -66,14 +67,14 @@ export class RequestTimingService {
         }
       }
 
-      const eventsByStepKey = await this.loadStepWaitEvents(tx, stepRefs);
+      const eventsByStepId = await this.loadStepWaitEvents(tx, stepRefs);
 
       return summaryOf({
         from: query.from,
         to: query.to,
         timeZone,
         requests,
-        eventsByStepKey,
+        eventsByStepId,
       });
     });
   }
@@ -81,10 +82,11 @@ export class RequestTimingService {
   private async loadStepWaitEvents(
     tx: DbTx,
     stepRefs: readonly AuditResourceRef[],
-  ): Promise<Map<string, Omit<StepWaitEvent, 'stepCreatedAt'>[]>> {
-    const grouped = new Map<string, Omit<StepWaitEvent, 'stepCreatedAt'>[]>();
+  ): Promise<Map<string, StepWaitEvent[]>> {
+    const grouped = new Map<string, StepWaitEvent[]>();
     if (stepRefs.length === 0) return grouped;
 
+    const stepIds = new Set(stepRefs.map((ref) => ref.id));
     let skip = 0;
     let total = 0;
     do {
@@ -96,11 +98,16 @@ export class RequestTimingService {
       });
       total = page.total;
       for (const row of page.rows) {
-        const parsed = toStepWaitEntry(row);
-        if (!parsed) continue;
-        const list = grouped.get(parsed.key) ?? [];
-        list.push(parsed.event);
-        grouped.set(parsed.key, list);
+        if (!stepIds.has(row.resourceId)) continue;
+        const after = row.after;
+        const list = grouped.get(row.resourceId) ?? [];
+        list.push({
+          action: row.action,
+          occurredAt: row.occurredAt,
+          waitingReason: typeof after?.waitingReason === 'string' ? after.waitingReason : null,
+          requesterBecameHead: after?.requesterBecameHead === true,
+        });
+        grouped.set(row.resourceId, list);
       }
       if (page.rows.length === 0) break;
       skip += page.rows.length;
@@ -108,27 +115,4 @@ export class RequestTimingService {
 
     return grouped;
   }
-}
-
-function toStepWaitEntry(row: {
-  action: string;
-  occurredAt: Date;
-  after: Record<string, unknown> | null;
-}): { key: string; event: Omit<StepWaitEvent, 'stepCreatedAt'> } | null {
-  const after = row.after;
-  const requestId = typeof after?.requestId === 'string' ? after.requestId : null;
-  const stepCreatedAtRaw = typeof after?.stepCreatedAt === 'string' ? after.stepCreatedAt : null;
-  if (!requestId || !stepCreatedAtRaw) return null;
-  const stepCreatedAt = new Date(stepCreatedAtRaw);
-  if (Number.isNaN(stepCreatedAt.getTime())) return null;
-
-  return {
-    key: stepWaitKey(requestId, stepCreatedAt),
-    event: {
-      action: row.action,
-      occurredAt: row.occurredAt,
-      waitingReason: typeof after?.waitingReason === 'string' ? after.waitingReason : null,
-      requesterBecameHead: after?.requesterBecameHead === true,
-    },
-  };
 }

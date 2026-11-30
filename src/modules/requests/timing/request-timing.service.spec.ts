@@ -31,7 +31,7 @@ describe('RequestTimingService.summary & timingSummaryQuerySchema', () => {
     );
   });
 
-  it('paginates AuditApi.pageOfResources in 500-item pages, ignores request-level events without stepCreatedAt, and maps (requestId, stepCreatedAt)', async () => {
+  it('paginates AuditApi.pageOfResources in 500-item pages and attributes wait events by resourceId without stepCreatedAt', async () => {
     const t0 = new Date('2026-10-05T02:00:00.000Z');
     const stepCreated = new Date('2026-10-05T02:00:00.000Z');
     const sample: SummaryRequestSample = {
@@ -56,12 +56,12 @@ describe('RequestTimingService.summary & timingSummaryQuerySchema', () => {
         rows: [
           {
             id: 'e1',
+            resourceId: 'req-1',
             occurredAt: new Date('2026-10-05T02:30:00.000Z'),
             action: 'ACCESS_REQUEST.STEP_NOT_REQUIRED',
             actorKind: 'SYSTEM',
             actorAppUserId: null,
             actorRoles: [],
-            // Request-level audit event without stepCreatedAt must be ignored cleanly
             after: { requestId: 'req-1', requesterBecameHead: true },
           },
         ],
@@ -71,12 +71,14 @@ describe('RequestTimingService.summary & timingSummaryQuerySchema', () => {
         rows: [
           {
             id: 'e2',
+            resourceId: 'step-1',
             occurredAt: new Date('2026-10-05T03:00:00.000Z'),
             action: 'ACCESS_REQUEST.STEP_ASSIGNED_FROM_WAIT',
             actorKind: 'SYSTEM',
             actorAppUserId: null,
             actorRoles: [],
-            after: { requestId: 'req-1', stepCreatedAt: stepCreated.toISOString(), stepKind: 'NEED' },
+            // Attribution relies purely on resourceId (step.id); after.stepCreatedAt may be absent
+            after: { requestId: 'req-1', stepKind: 'NEED' },
           },
         ],
       });
@@ -135,7 +137,7 @@ describe('RequestTimingService.summary & timingSummaryQuerySchema', () => {
     expect(out.medianTotalSeconds).toBe(7200);
   });
 
-  it('guards against empty audit page loops and malformed stepCreatedAt strings', async () => {
+  it('guards against empty audit page loops and ignores rows from non-step resourceIds', async () => {
     const t0 = new Date('2026-10-05T02:00:00.000Z');
     const stepCreated = new Date('2026-10-05T02:00:00.000Z');
     const sample: SummaryRequestSample = {
@@ -174,30 +176,47 @@ describe('RequestTimingService.summary & timingSummaryQuerySchema', () => {
     expect(pageOfResources).toHaveBeenCalledTimes(1);
     expect(outEmpty.medianApprovalSeconds).toBe(7200);
 
-    const badDateAudit = jest.fn().mockResolvedValue({
+    const otherResourceAudit = jest.fn().mockResolvedValue({
       total: 1,
       rows: [
         {
-          id: 'bad-date-row',
+          id: 'other-row',
+          resourceId: 'other-step',
           occurredAt: new Date('2026-10-05T03:00:00.000Z'),
           action: 'ACCESS_REQUEST.STEP_ASSIGNED_FROM_WAIT',
           actorKind: 'SYSTEM',
           actorAppUserId: null,
           actorRoles: [],
-          after: { requestId: 'req-guard', stepCreatedAt: 'not-a-valid-date', stepKind: 'NEED' },
+          after: { requestId: 'req-guard', stepKind: 'NEED' },
         },
       ],
     });
-    const serviceBadDate = new RequestTimingService(
+    const serviceOther = new RequestTimingService(
       { factsInWindow } as unknown as RequestTimingRepo,
       {} as RequestReadAccessService,
-      { pageOfResources: badDateAudit } as unknown as AuditApi,
+      { pageOfResources: otherResourceAudit } as unknown as AuditApi,
       { run: <T>(fn: (tx: DbTx) => Promise<T>) => fn({} as DbTx) } as never,
       {
         getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }),
       } as unknown as OrganizationReadApi,
     );
-    const outBadDate = await serviceBadDate.summary(ACTOR, { from: '2026-10-05', to: '2026-10-05' });
-    expect(outBadDate.medianApprovalSeconds).toBe(7200);
+    const outOther = await serviceOther.summary(ACTOR, { from: '2026-10-05', to: '2026-10-05' });
+    expect(outOther.medianApprovalSeconds).toBe(7200);
+  });
+
+  it('throws when organization is missing instead of falling back to Asia/Ho_Chi_Minh', async () => {
+    const service = new RequestTimingService(
+      { factsInWindow: jest.fn() } as unknown as RequestTimingRepo,
+      {} as RequestReadAccessService,
+      { pageOfResources: jest.fn() } as unknown as AuditApi,
+      { run: <T>(fn: (tx: DbTx) => Promise<T>) => fn({} as DbTx) } as never,
+      {
+        getOrganization: jest.fn().mockResolvedValue(null),
+      } as unknown as OrganizationReadApi,
+    );
+
+    await expect(service.summary(ACTOR, { from: '2026-10-05', to: '2026-10-05' })).rejects.toThrow(
+      'before installation',
+    );
   });
 });

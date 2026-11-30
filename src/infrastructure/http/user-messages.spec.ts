@@ -66,4 +66,70 @@ describe('userMessages lookup and interpolation', () => {
       /Duplicate message catalog key: A/,
     );
   });
+
+  it('matches default English error messages only when the raw message aligns with entry.en or rawEnDefaults', () => {
+    const richCatalog = createUserMessages(
+      {
+        VALIDATION_ERROR: { vi: 'Dữ liệu đầu vào không hợp lệ.', en: 'Request validation failed.' },
+        'PARAMETER.NOT_FOUND': {
+          vi: 'Không tìm thấy tham số vận hành tương ứng.',
+          en: 'There is no operating parameter with this key.',
+          rawEnDefaults: [/^There is no operating parameter [A-Za-z0-9_]+\.$/],
+        },
+        'PARAMETER.VALUE_INVALID': {
+          vi: 'Giá trị không hợp lệ cho tham số {key}: {problem}.',
+          en: 'The value is not allowed for {key}: {problem}.',
+          rawEnDefaults: ['The value is not allowed for {key}: {problem}.'],
+          detailTranslations: {
+            problem: {
+              OUT_OF_RANGE: { vi: 'ngoài phạm vi cho phép', en: 'out of range' },
+              WRONG_TYPE: { vi: 'sai kiểu dữ liệu', en: 'wrong type' },
+            },
+          },
+        },
+        'ACCESS_REQUEST.ALREADY_ENDED': {
+          vi: 'Yêu cầu đã kết thúc nên không thể tiếp tục thao tác.',
+          en: 'The request cannot be withdrawn: ALREADY_ENDED.',
+          rawEnDefaults: ['The request cannot be closed because its beneficiary left: ALREADY_ENDED.'],
+        },
+      },
+      {},
+    );
+
+    expect(richCatalog.isDefaultErrorMessage('VALIDATION_ERROR', 'Request validation failed.')).toBe(true);
+    expect(
+      richCatalog.isDefaultErrorMessage('VALIDATION_ERROR', 'An amount is a plain decimal string such as "1200.00".'),
+    ).toBe(false);
+    expect(richCatalog.isDefaultErrorMessage('PARAMETER.NOT_FOUND', 'There is no operating parameter FOO_DAYS.')).toBe(
+      true,
+    );
+    expect(richCatalog.isDefaultErrorMessage('PARAMETER.NOT_FOUND', 'Custom parameter missing message.')).toBe(false);
+    expect(
+      richCatalog.isDefaultErrorMessage(
+        'PARAMETER.VALUE_INVALID',
+        'The value is not allowed for APPROVAL_SLA_WORKING_DAYS: OUT_OF_RANGE.',
+        { key: 'APPROVAL_SLA_WORKING_DAYS', problem: 'OUT_OF_RANGE' },
+      ),
+    ).toBe(true);
+    expect(
+      richCatalog.isDefaultErrorMessage(
+        'ACCESS_REQUEST.ALREADY_ENDED',
+        'The request cannot be closed because its beneficiary left: ALREADY_ENDED.',
+      ),
+    ).toBe(true);
+    expect(richCatalog.isDefaultErrorMessage('UNKNOWN.CODE', 'Anything')).toBe(false);
+
+    expect(
+      richCatalog.error('PARAMETER.VALUE_INVALID', 'vi', {
+        key: 'APPROVAL_SLA_WORKING_DAYS',
+        problem: 'OUT_OF_RANGE',
+      }),
+    ).toBe('Giá trị không hợp lệ cho tham số APPROVAL_SLA_WORKING_DAYS: ngoài phạm vi cho phép.');
+    expect(
+      richCatalog.error('PARAMETER.VALUE_INVALID', 'en', {
+        key: 'APPROVAL_SLA_WORKING_DAYS',
+        problem: 'OUT_OF_RANGE',
+      }),
+    ).toBe('The value is not allowed for APPROVAL_SLA_WORKING_DAYS: out of range.');
+  });
 });

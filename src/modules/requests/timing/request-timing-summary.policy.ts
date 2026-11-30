@@ -6,7 +6,6 @@ export interface StepWaitEvent {
   readonly occurredAt: Date;
   readonly waitingReason: string | null;
   readonly requesterBecameHead: boolean;
-  readonly stepCreatedAt: Date | null;
 }
 
 export interface HeadWaitInterval {
@@ -57,9 +56,6 @@ const STEP_WAITING_ACTION = 'ACCESS_REQUEST.STEP_WAITING';
 const STEP_ASSIGNED_FROM_WAIT_ACTION = 'ACCESS_REQUEST.STEP_ASSIGNED_FROM_WAIT';
 const STEP_NOT_REQUIRED_ACTION = 'ACCESS_REQUEST.STEP_NOT_REQUIRED';
 
-export const stepWaitKey = (requestId: string, stepCreatedAt: Date): string =>
-  `${requestId}#${stepCreatedAt.toISOString()}`;
-
 export function medianOfSeconds(values: readonly number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -70,7 +66,7 @@ export function medianOfSeconds(values: readonly number[]): number | null {
 
 export function headWaitIntervalsOf(
   step: { readonly createdAt: Date; readonly decidedAt: Date | null },
-  events: readonly Omit<StepWaitEvent, 'stepCreatedAt'>[],
+  events: readonly StepWaitEvent[],
 ): HeadWaitResult {
   const intervals: HeadWaitInterval[] = [];
   let openFrom: Date | null = null;
@@ -106,12 +102,25 @@ export function headWaitIntervalsOf(
 }
 
 export function waitingSecondsOf(intervals: readonly HeadWaitInterval[]): number {
-  let total = 0;
-  for (const interval of intervals) {
-    if (interval.to === null) continue;
-    total += Math.max(0, Math.round((interval.to.getTime() - interval.from.getTime()) / 1000));
+  const closed = intervals
+    .filter((interval): interval is { from: Date; to: Date } => interval.to !== null && interval.to > interval.from)
+    .sort((a, b) => a.from.getTime() - b.from.getTime());
+  let totalMs = 0;
+  let currentStart = 0;
+  let currentEnd = -1;
+  for (const { from, to } of closed) {
+    const start = from.getTime();
+    const end = to.getTime();
+    if (start <= currentEnd) {
+      if (end > currentEnd) currentEnd = end;
+    } else {
+      if (currentEnd >= currentStart) totalMs += currentEnd - currentStart;
+      currentStart = start;
+      currentEnd = end;
+    }
   }
-  return total;
+  if (currentEnd >= currentStart) totalMs += currentEnd - currentStart;
+  return Math.round(totalMs / 1000);
 }
 
 function emptySegments(): Record<SegmentKind, number[]> {
@@ -142,17 +151,18 @@ interface SummaryAccumulators {
 
 function accumulateNeedWaits(
   req: SummaryRequestSample,
-  eventsByStepKey: ReadonlyMap<string, readonly Omit<StepWaitEvent, 'stepCreatedAt'>[]>,
+  eventsByStepId: ReadonlyMap<string, readonly StepWaitEvent[]>,
   acc: SummaryAccumulators,
 ): number {
-  let requestExcluded = 0;
+  const allIntervals: HeadWaitInterval[] = [];
   for (const step of req.needSteps) {
-    const events = eventsByStepKey.get(stepWaitKey(req.id, step.createdAt)) ?? [];
+    const events = eventsByStepId.get(step.id) ?? [];
     const wait = headWaitIntervalsOf(step, events);
-    requestExcluded += waitingSecondsOf(wait.intervals);
+    allIntervals.push(...wait.intervals);
     acc.unclosedWaits += wait.intervals.filter((interval) => interval.to === null).length;
     if (wait.requesterBecameHead) acc.requesterBecameHeadSteps += 1;
   }
+  const requestExcluded = waitingSecondsOf(allIntervals);
   acc.excludedHeadWaitSeconds += requestExcluded;
   return requestExcluded;
 }
@@ -163,14 +173,14 @@ function recordGrantSample(
     readonly from: BusinessDate;
     readonly to: BusinessDate;
     readonly timeZone: string;
-    readonly eventsByStepKey: ReadonlyMap<string, readonly Omit<StepWaitEvent, 'stepCreatedAt'>[]>;
+    readonly eventsByStepId: ReadonlyMap<string, readonly StepWaitEvent[]>;
   },
   acc: SummaryAccumulators,
 ): void {
   if (!isInBusinessWindow(req.facts.grantCompletedAt, input.from, input.to, input.timeZone)) return;
   const computed = timingsOf(req.facts);
   acc.counted += 1;
-  const requestExcluded = accumulateNeedWaits(req, input.eventsByStepKey, acc);
+  const requestExcluded = accumulateNeedWaits(req, input.eventsByStepId, acc);
   if (computed.approvalSeconds !== null) acc.approvals.push(Math.max(0, computed.approvalSeconds - requestExcluded));
   if (computed.grantSeconds !== null) acc.grants.push(computed.grantSeconds);
   if (computed.totalSeconds !== null) acc.totals.push(Math.max(0, computed.totalSeconds - requestExcluded));
@@ -184,7 +194,7 @@ export function summaryOf(input: {
   readonly to: BusinessDate;
   readonly timeZone: string;
   readonly requests: readonly SummaryRequestSample[];
-  readonly eventsByStepKey: ReadonlyMap<string, readonly Omit<StepWaitEvent, 'stepCreatedAt'>[]>;
+  readonly eventsByStepId: ReadonlyMap<string, readonly StepWaitEvent[]>;
 }): TimingSummaryResult {
   const acc: SummaryAccumulators = {
     totals: [],

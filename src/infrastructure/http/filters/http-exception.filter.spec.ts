@@ -34,7 +34,9 @@ function captureResponse(
   state: Record<string, unknown> = {},
   acceptLanguage: string | null = 'en',
 ): CapturedResponse {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = {
+    ...((state.initialHeaders as Record<string, string> | undefined) ?? {}),
+  };
   const captured: Partial<CapturedResponse> = { headers };
   const response = {
     ...state,
@@ -42,6 +44,7 @@ function captureResponse(
       headers[name] = value;
       return response;
     },
+    getHeader: (name: string) => headers[name],
     status: (value: number) => {
       captured.status = value;
       return response;
@@ -74,14 +77,21 @@ describe('HttpExceptionFilter', () => {
     jest.spyOn(filter['logger'], 'error').mockImplementation(() => undefined);
   });
 
-  it('localizes error.message by Accept-Language (vi default, en requested, missing code keeps original) and sets Content-Language', () => {
+  it('localizes default error.message by Accept-Language, keeps custom messages intact (vi/en), and sets Content-Language + Vary', () => {
     const ticketError = new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, {
       code: 'REQUEST_TICKET.TOO_MANY_ITEMS',
-      message: 'Original English message.',
+      message: 'A request ticket may contain at most 6 items (received 7).',
       details: { max: 6, count: 7 },
+    });
+    const customValidationError = new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, {
+      code: 'VALIDATION_ERROR',
+      message: 'An amount is a plain decimal string such as "1200.00".',
     });
     const viDefault = captureResponse(filter, ticketError, {}, null);
     const enRequested = captureResponse(filter, ticketError, {}, 'en-US,en;q=0.9');
+    const customEn = captureResponse(filter, customValidationError, {}, 'en');
+    const customVi = captureResponse(filter, customValidationError, {}, 'vi');
+    const withExistingVary = captureResponse(filter, ticketError, { initialHeaders: { Vary: 'Origin' } }, 'en');
     const untranslated = captureResponse(
       filter,
       new ApiException(HttpStatus.CONFLICT, { code: 'OUT_OF_SCOPE.CODE', message: 'Legacy message.' }),
@@ -90,10 +100,16 @@ describe('HttpExceptionFilter', () => {
     );
 
     expect(viDefault.headers['Content-Language']).toBe('vi');
+    expect(viDefault.headers['Vary']).toBe('Accept-Language');
     expect(viDefault.body.error.message).toBe('Phiếu yêu cầu chỉ được chứa tối đa 6 mục (đã nhận 7).');
     expect(enRequested.headers['Content-Language']).toBe('en');
+    expect(enRequested.headers['Vary']).toBe('Accept-Language');
     expect(enRequested.body.error.message).toBe('A request ticket may contain at most 6 items (received 7).');
+    expect(customEn.body.error.message).toBe('An amount is a plain decimal string such as "1200.00".');
+    expect(customVi.body.error.message).toBe('An amount is a plain decimal string such as "1200.00".');
+    expect(withExistingVary.headers['Vary']).toBe('Origin, Accept-Language');
     expect(untranslated.headers['Content-Language']).toBe('vi');
+    expect(untranslated.headers['Vary']).toBe('Accept-Language');
     expect(untranslated.body.error.message).toBe('Legacy message.');
   });
 

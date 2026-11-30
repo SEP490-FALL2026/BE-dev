@@ -3,7 +3,11 @@ import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
 import { map, Observable } from 'rxjs';
 import { RAW_RESPONSE_METADATA } from '../decorators/raw-response.decorator';
-import { localeFromAcceptLanguage, type RequestLocaleValue } from '../decorators/request-locale.decorator';
+import {
+  appendVaryHeader,
+  localeFromAcceptLanguage,
+  type RequestLocaleValue,
+} from '../decorators/request-locale.decorator';
 import {
   DEFAULT_SUCCESS_MESSAGE,
   SUCCESS_MESSAGE_OVERRIDE,
@@ -50,7 +54,9 @@ export class SuccessEnvelopeInterceptor implements NestInterceptor {
     const http = context.switchToHttp?.();
     const rawHeader = http?.getRequest?.<Request | undefined>()?.headers?.['accept-language'];
     const locale = localeFromAcceptLanguage(typeof rawHeader === 'string' ? rawHeader : undefined);
-    http?.getResponse?.<Response | undefined>()?.setHeader?.('Content-Language', locale);
+    const response = http?.getResponse?.<Response | undefined>();
+    response?.setHeader?.('Content-Language', locale);
+    appendVaryHeader(response, 'Accept-Language');
     return locale;
   }
 

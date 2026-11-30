@@ -26,6 +26,8 @@ export const DYNAMIC_ACTION_FAMILIES: readonly DynamicActionFamily[] = [
   { prefix: 'PROVISIONING_TASK.', source: 'modules/licensing/provisioning/provisioning-task-frame.service.ts:117' },
 ];
 
+const compareCodePoints = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
 export const AUDIT_ACTION_CATALOG: readonly AuditActionEntry[] = [
   ...CORE_AUDIT_ACTIONS,
   ...BUDGET_AUDIT_ACTIONS,
@@ -37,7 +39,7 @@ export const AUDIT_ACTION_CATALOG: readonly AuditActionEntry[] = [
   ...PERSONNEL_AUDIT_ACTIONS,
   ...REQUEST_AUDIT_ACTIONS,
   ...REQUEST_STEP_AND_BILLING_AUDIT_ACTIONS,
-].sort((a, b) => a.module.localeCompare(b.module) || a.action.localeCompare(b.action));
+].sort((a, b) => compareCodePoints(a.module, b.module) || compareCodePoints(a.action, b.action));
 
 export function auditActionPage(query: AuditActionPageQuery): AuditActionPage {
   const filtered = query.module

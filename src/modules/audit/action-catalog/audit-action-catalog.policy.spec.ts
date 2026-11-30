@@ -44,10 +44,19 @@ describe('AUDIT_ACTION_CATALOG & auditActionPage', () => {
       totalPages: Math.ceil(AUDIT_ACTION_CATALOG.length / 5),
     });
 
+    const compareCodePoints = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
     const sorted = [...firstPage.items].sort(
-      (a, b) => a.module.localeCompare(b.module) || a.action.localeCompare(b.action),
+      (a, b) => compareCodePoints(a.module, b.module) || compareCodePoints(a.action, b.action),
     );
     expect(firstPage.items).toEqual(sorted);
+
+    // Every pair across the entire catalog must strictly follow Unicode code-point (module, action) order
+    for (let i = 1; i < AUDIT_ACTION_CATALOG.length; i += 1) {
+      const prev = AUDIT_ACTION_CATALOG[i - 1];
+      const curr = AUDIT_ACTION_CATALOG[i];
+      const cmp = compareCodePoints(prev.module, curr.module) || compareCodePoints(prev.action, curr.action);
+      expect(cmp).toBeLessThan(0);
+    }
 
     const reqPage = auditActionPage({ page: 1, pageSize: 500, module: 'requests' });
     expect(reqPage.items.length).toBeGreaterThan(0);

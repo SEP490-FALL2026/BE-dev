@@ -5,10 +5,18 @@ export const W6_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
   'PARAMETER.NOT_FOUND': {
     vi: 'Không tìm thấy tham số vận hành tương ứng.',
     en: 'There is no operating parameter with this key.',
+    rawEnDefaults: [/^There is no operating parameter [A-Za-z0-9_]+\.$/],
   },
   'PARAMETER.VALUE_INVALID': {
     vi: 'Giá trị không hợp lệ cho tham số {key}: {problem}.',
     en: 'The value is not allowed for {key}: {problem}.',
+    detailTranslations: {
+      problem: {
+        WRONG_TYPE: { vi: 'sai kiểu dữ liệu', en: 'wrong type' },
+        OUT_OF_RANGE: { vi: 'ngoài phạm vi cho phép', en: 'out of range' },
+        INCONSISTENT: { vi: 'không nhất quán với tham số liên quan', en: 'inconsistent with related parameters' },
+      },
+    },
   },
   'POLICY.CHECKLIST_HAS_NO': {
     vi: 'Bảng kiểm của bước có câu trả lời Không nên chưa thể chốt quyết định.',

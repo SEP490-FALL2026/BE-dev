@@ -7,16 +7,16 @@ import type { OperatorAuditActor } from '../../licensing/public/licensing.types'
  * `QĐ-93k`) the event is `OPERATOR` instead: no account, the reference of the approval as `operatorReference`, and the context of
  * the command added to what the event says after the change.
  */
-export function reassignmentAuditEvent(
+export function reassignmentAuditEvent<Action extends string = string>(
   organizationId: string,
-  action: string,
+  action: Action,
   resourceType: string,
   resourceId: string,
   after: { [key: string]: AuditValue },
   correlationId: string,
   before: { [key: string]: AuditValue } | null = null,
   operator?: OperatorAuditActor,
-): AuditEventInput {
+): AuditEventInput<Action> {
   if (operator) {
     return {
       organizationId,

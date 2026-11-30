@@ -13,6 +13,7 @@ import {
 
 interface ResourceRow {
   id: string;
+  resource_id: string;
   occurred_at: Date;
   action: string;
   actor_kind: ResourceEventSlice['actorKind'];
@@ -125,7 +126,7 @@ export class AuditRepo {
       { total: number }[]
     >`SELECT count(*)::int AS total FROM audit_events WHERE ${where}`;
     const rows = await tx.$queryRaw<ResourceRow[]>`
-      SELECT id, occurred_at, action, actor_kind, actor_app_user_id, actor_roles, after
+      SELECT id, resource_id, occurred_at, action, actor_kind, actor_app_user_id, actor_roles, after
         FROM audit_events
        WHERE ${where}
        ORDER BY occurred_at, id
@@ -135,6 +136,7 @@ export class AuditRepo {
       total: counted?.total ?? 0,
       rows: rows.map((row) => ({
         id: row.id,
+        resourceId: row.resource_id,
         occurredAt: row.occurred_at,
         action: row.action,
         actorKind: row.actor_kind,

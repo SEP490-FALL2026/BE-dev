@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { APP_ERROR_MESSAGES, APP_SUCCESS_MESSAGES } from '../../src/app/messages/app-user-messages';
+import { APP_ERROR_MESSAGES, APP_SUCCESS_MESSAGES, APP_USER_MESSAGES } from '../../src/app/messages/app-user-messages';
 import { extractMessageVariables } from '../../src/infrastructure/http/user-messages';
 import type { UserMessageEntry } from '../../src/infrastructure/http/user-messages.port';
 import { BODYLESS_RESPONSES, ROUTE_ERROR_CODES, SUCCESS_MESSAGES } from '../support/openapi-example-manifest';
@@ -33,6 +33,7 @@ interface OpenApiDoc {
 }
 
 const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
+const INTERNAL_OR_RAW_VI = /\b(?:QĐ|FR|BR|INV)-|\b[A-Z]{2,}_[A-Z_]+\b/;
 
 function indexExampleDetailKeys(document: OpenApiDoc): Map<string, Set<string>> {
   const keysByOpCode = new Map<string, Set<string>>();
@@ -70,6 +71,10 @@ export function findUserMessageViolations(
     }
     if (entry.vi.trim() === '') problems.push(`${label}: empty vi translation`);
     if (entry.en.trim() === '') problems.push(`${label}: empty en translation`);
+    if (entry.vi.trim() === entry.en.trim()) problems.push(`${label}: vi must differ from en`);
+    if (INTERNAL_OR_RAW_VI.test(entry.vi)) {
+      problems.push(`${label}: vi contains internal code or raw enum identifier`);
+    }
     return entry;
   };
 
@@ -120,11 +125,16 @@ describe('user message catalog completeness gate (W6-16)', () => {
     expect(findUserMessageViolations(APP_ERROR_MESSAGES, APP_SUCCESS_MESSAGES, exampleDetailKeys)).toEqual([]);
   });
 
-  it('rejects a missing or empty en translation and undeclared template placeholders (Ca F mutation check)', () => {
+  it('rejects a missing, empty, identical-to-en, or raw-code-containing vi translation and undeclared template placeholders (Ca F mutation check)', () => {
     const brokenErrors: Record<string, UserMessageEntry> = {
       ...APP_ERROR_MESSAGES,
       'ACCESS_REQUEST.NOT_FOUND': { vi: APP_ERROR_MESSAGES['ACCESS_REQUEST.NOT_FOUND'].vi, en: '   ' },
       'POLICY.NOT_FOUND': { vi: 'Thiếu {nonExistentField}', en: 'Missing.' },
+      'POLICY.NOT_PUBLISHED': {
+        vi: 'The policy has no published version.',
+        en: 'The policy has no published version.',
+      },
+      'POLICY.NOT_IN_FORCE': { vi: 'Chính sách vi phạm QĐ-101 với OUT_OF_RANGE.', en: 'No version in force.' },
     };
     const brokenSuccesses: Record<string, UserMessageEntry> = { ...APP_SUCCESS_MESSAGES };
     delete brokenSuccesses['AUDIT.ACTIONS_LISTED'];
@@ -134,8 +144,34 @@ describe('user message catalog completeness gate (W6-16)', () => {
       expect.arrayContaining([
         expect.stringContaining('ACCESS_REQUEST.NOT_FOUND: empty en translation'),
         expect.stringContaining('POLICY.NOT_FOUND (vi): {nonExistentField} missing from example.details'),
+        expect.stringContaining('POLICY.NOT_PUBLISHED: vi must differ from en'),
+        expect.stringContaining('POLICY.NOT_IN_FORCE: vi contains internal code or raw enum identifier'),
         expect.stringContaining('auditActionList success:AUDIT.ACTIONS_LISTED: missing translation entry'),
       ]),
     );
+  });
+
+  it('translates ASSESSMENT.REFERENCE_NOT_FOUND fields, PARAMETER.VALUE_INVALID problems, and refined Wave-6/common vi phrasings', () => {
+    expect(APP_USER_MESSAGES.error('ASSESSMENT.REFERENCE_NOT_FOUND', 'vi', { field: 'vendorId' })).toBe(
+      'Không tìm thấy nhà cung cấp được tham chiếu trong hồ sơ đánh giá.',
+    );
+    expect(APP_USER_MESSAGES.error('ASSESSMENT.REFERENCE_NOT_FOUND', 'en', { field: 'equivalentPlanId' })).toBe(
+      'The referenced equivalent plan in the assessment does not exist.',
+    );
+    expect(
+      APP_USER_MESSAGES.isDefaultErrorMessage(
+        'ASSESSMENT.REFERENCE_NOT_FOUND',
+        'The vendorId of the assessment does not exist.',
+        { field: 'vendorId' },
+      ),
+    ).toBe(true);
+    expect(APP_USER_MESSAGES.error('AUTHENTICATION_REQUIRED', 'vi')).toBe(
+      'Phiên đăng nhập đã hết hạn hoặc không hợp lệ, vui lòng đăng nhập lại.',
+    );
+    expect(APP_USER_MESSAGES.error('INVALID_ACCESS_TOKEN', 'vi')).toBe(
+      'Phiên đăng nhập đã hết hạn hoặc không hợp lệ, vui lòng đăng nhập lại.',
+    );
+    expect(APP_USER_MESSAGES.error('ACCESS_REQUEST.K1_ANNUAL_TERM_FIXED', 'vi')).toMatch(/gói cam kết năm/i);
+    expect(APP_USER_MESSAGES.error('ACCESS_REQUEST.K1_ANNUAL_CONTRACT_TOO_SHORT', 'vi')).toMatch(/gói cam kết năm/i);
   });
 });

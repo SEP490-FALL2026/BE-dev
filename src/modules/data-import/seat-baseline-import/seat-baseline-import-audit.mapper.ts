@@ -6,14 +6,14 @@ import type { SeatImportResult, SeatImportSummary } from './seat-baseline-import
  * The Audit Trail records of a seat baseline import, one builder per action (`US-02-05`). Each names the import and what
  * changed in counts only: never the cells, the identifiers or the codes of the file (only its file name and SHA-256).
  */
-function importEvent(
+function importEvent<Action extends string>(
   organizationId: string,
   actor: AuthenticatedPrincipal,
-  action: string,
+  action: Action,
   importId: string,
   before: AuditEventInput['before'],
   after: AuditEventInput['after'],
-): AuditEventInput {
+): AuditEventInput<Action> {
   return {
     organizationId,
     actorKind: 'USER',
@@ -33,7 +33,7 @@ export function seatImportUploadedEvent(
   actor: AuthenticatedPrincipal,
   importId: string,
   file: { fileName: string; contentHash: string; summary: SeatImportSummary },
-): AuditEventInput {
+): AuditEventInput<'SEAT_BASELINE_IMPORT.UPLOADED'> {
   return importEvent(organizationId, actor, 'SEAT_BASELINE_IMPORT.UPLOADED', importId, null, {
     fileName: file.fileName,
     fileDigest: file.contentHash,
@@ -49,7 +49,7 @@ export function seatImportCancelledEvent(
   organizationId: string,
   actor: AuthenticatedPrincipal,
   importId: string,
-): AuditEventInput {
+): AuditEventInput<'SEAT_BASELINE_IMPORT.CANCELLED'> {
   return importEvent(
     organizationId,
     actor,
@@ -65,7 +65,7 @@ export function seatImportConfirmedEvent(
   actor: AuthenticatedPrincipal,
   importId: string,
   confirmed: { previewVersion: number; result: SeatImportResult },
-): AuditEventInput {
+): AuditEventInput<'SEAT_BASELINE_IMPORT.CONFIRMED'> {
   return importEvent(
     organizationId,
     actor,
