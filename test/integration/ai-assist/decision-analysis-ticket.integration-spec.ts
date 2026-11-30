@@ -70,16 +70,22 @@ describe('decision analysis for ticket items', () => {
     expect(rows[0].source_revision).toMatch(new RegExp(`^TICKET:${ticket.id}:[a-f0-9]+:${analysis.analysisId}$`));
   });
 
-  it('allows the spend holder to read a ONE_STEP ticket and denies the requester', async () => {
-    const { head } = await buildFundedTicketHead(h, world, 'W5A-ONE-STEP', 100_000_000n);
-    const ticket = await submitTicket(h, head, [h.form(world.plans.miro, { termMonths: 1 })]);
+  it.each(['VIA_HEAD', 'ONE_STEP'] as const)('allows the spend holder to read a %s ticket', async (mode) => {
+    const requester =
+      mode === 'ONE_STEP' ? (await buildFundedTicketHead(h, world, 'W5A-ONE-STEP', 100_000_000n)).head : world.e1;
+    const ticket = await submitTicket(h, requester, [h.form(world.plans.miro, { termMonths: 1 })]);
     const id = ticket.items[0].requestId;
+    if (mode === 'VIA_HEAD') {
+      await h.decide(id, { decision: 'APPROVE' }, world.h1.account).expect(200);
+      await h.sendOn([id], world.h1.account).expect(201);
+      await card(ticket.id, world.h1.account).expect(403);
+    }
     const { rows } = await h.ctx.sql.query<{ routing_mode: string }>(
       'SELECT routing_mode FROM access_requests WHERE id=$1',
       [id],
     );
-    expect(rows).toEqual([{ routing_mode: 'ONE_STEP' }]);
-    await card(ticket.id, head.account).expect(403);
+    expect(rows).toEqual([{ routing_mode: mode }]);
+    await card(ticket.id, requester.account).expect(403);
     await card(ticket.id, world.c1.account).expect(200);
     const { analysis } = h.dataOf<{ analysis: { stepKind: string } }>(
       await h.analysis(id, world.c1.account).expect(200),

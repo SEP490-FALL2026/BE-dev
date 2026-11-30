@@ -173,10 +173,19 @@ describe('durable decision-analysis scan', () => {
       await h.ctx.app.get(AnalysisWorkService).scan();
       await expect(run.runOnce()).resolves.toBe(false);
       const { rows } = await h.ctx.sql.query(
-        'SELECT status, readings, error_code FROM request_analyses WHERE subject_id=$1',
+        `SELECT ra.status, ra.readings, ra.error_code, i.status AS invocation_status, i.error_code AS invocation_error
+         FROM request_analyses ra JOIN ai_invocations i ON i.id=ra.invocation_id WHERE ra.subject_id=$1`,
         [id],
       );
-      expect(rows).toEqual([{ status: 'DONE', readings: null, error_code: 'AI.OUTPUT_INVALID' }]);
+      expect(rows).toEqual([
+        {
+          status: 'DONE',
+          readings: null,
+          error_code: 'AI.OUTPUT_INVALID',
+          invocation_status: 'NO_VALID_OUTPUT',
+          invocation_error: 'AI.OUTPUT_INVALID',
+        },
+      ]);
       expect(analyze).toHaveBeenCalledTimes(1);
     } finally {
       analyze.mockRestore();

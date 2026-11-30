@@ -21,10 +21,10 @@ CI toàn kho vẫn đỏ ở các shard tích hợp do các ca ngoài làn W5a-a
 
 [Backend CI lần 3](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46367134708)
 
-## FIX-W5A-AI-R1 ? 30/11/2026
+## FIX-W5A-AI-R1 — 30/11/2026
 
-S?a th? phi?u, h?ng ch? ph?n t?ch, locale v? ng?y nghi?p v? F4, ??ng k? l?i t?p sau l?i v?nh vi?n v? c?t ??c MODEL c?a F5. TDD ?? tr??c s?a cho ch?n b??c, chia s? subject phi?u, P2002, locale/ng?y F4, ??ng k? l?i, truy v?n MODEL v? minorUnit. Ca gi? k?t qu? retry c?a b?n c? ?? ri?ng tr??c khi s?a. B? sung ki?m thu?c t?nh m?c ph?n t?ch v? ca PostgreSQL qua route.
+Sửa thẻ phiếu, hàng chờ phân tích, locale và ngày nghiệp vụ F4, đăng ký lại tệp sau lỗi vĩnh viễn và cột đọc MODEL của F5. TDD đỏ trước sửa cho chọn bước, chia sẻ subject phiếu, P2002, locale/ngày F4, đăng ký lại, truy vấn MODEL và minorUnit. Ca giữ kết quả retry của bản cũ đỏ riêng trước khi sửa. Bổ sung kiểm thuộc tính mức phân tích và ca PostgreSQL qua route.
 
-OpenAPI v?n c? 483 operation. FIX-TEST v? x?c nh?n l?i D-12/D-13/D-14 ???c ghi trong D-18.
+OpenAPI vẫn có 483 operation. FIX-TEST và xác nhận lại D-12/D-13/D-14 được ghi trong D-18.
 
-B? ki?m ?2 qua typecheck, ESLint/Prettier, ki?n tr?c module v? capability ai-assist/requests, rules, 349 gate, OpenAPI/routes v? 32 unit test trong 10 suite. Ca integration ch?y tr?n CI.
+Bộ kiểm §2 qua typecheck, ESLint/Prettier, kiến trúc module và capability ai-assist/requests, rules, 349 gate, OpenAPI/routes và 32 unit test trong 10 suite. Ca integration chạy trên CI. Kiểm thêm 203 unit test của ai-assist và facade đọc hóa đơn. Ca quyền SPEND kiểm riêng VIA_HEAD và ONE_STEP, ca đầu ra sai kiểm cả trạng thái của invocation.

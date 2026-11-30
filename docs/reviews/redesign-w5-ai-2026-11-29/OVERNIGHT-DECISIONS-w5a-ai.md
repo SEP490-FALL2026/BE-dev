@@ -102,12 +102,12 @@ CI lần 3 trên 6fc3851b qua các ca W5a được chạm/thêm. B9 qua decision
 
 Ba shard tích hợp toàn kho báo các lỗi ngoài phạm vi. Đã ghi kết quả này ở progress để phân biệt với bằng chứng phần W5a-ai. Số đo seed demo thật chưa có.
 
-## D-18 ? FIX-W5A-AI-R1 (review 30/11)
+## D-18 — FIX-W5A-AI-R1 (review 30/11)
 
-Owner x?c nh?n l?i D-12, D-13 v? D-14. C?c k? v?ng v? s? ??m v? enum ? c?c quy?t ??nh ?? ???c gi?. FIX-TEST c?p nh?t k? v?ng source_revision ?? d?ng ID c?a d?ng request_analyses v? ki?m hai d?ng c? c?ng subject v? fingerprint v?n c? revision ri?ng.
+Owner xác nhận lại D-12, D-13 và D-14. Các kỳ vọng về số đếm và enum ở các quyết định đó được giữ. FIX-TEST cập nhật kỳ vọng source_revision để dùng ID của dòng request_analyses và kiểm hai dòng có cùng subject và fingerprint vẫn có revision riêng.
 
-V?ng qu?t v? th? d?ng b??c c? ticketPosition nh? nh?t trong ph?m vi ng??i gi?. Danh s?ch #3 d?ng chung k?t qu? TICKET k? c? khi trang ch? c? m?t m?c c?a phi?u. P2002 khi nh?n vi?c ???c ghi log v? k?t th?c d?ng FAILED v?i AI.INTERNAL_ERROR. L??t c? ??u ra sai d?ng AI.OUTPUT_INVALID. Request kh?ng c? ??u ra h?p l? v?n l? DONE v?i readings=null.
+Vòng quét và thẻ dùng bước có ticketPosition nhỏ nhất trong phạm vi người giữ. Danh sách #3 dùng chung kết quả TICKET kể cả khi trang chỉ có một mục của phiếu. P2002 khi nhận việc được ghi log và kết thúc dòng FAILED với AI.INTERNAL_ERROR. Lượt có đầu ra sai dùng AI.OUTPUT_INVALID. Request không có đầu ra hợp lệ vẫn là DONE với readings=null.
 
-F4 d?ng locale vi ? l?n ??c ??u ?? bi?t ti?n t? t? span ?? x?c minh. Ti?n t? kh?c VND ???c x?c minh th? ??c l?i b?ng en v? ?nh x? k?t qu? ?? v?i en, c?ng ID l?n g?i v? c?ng h?n ch?t 120 gi?y. S? token v? ?? tr? c?a c? hai l??t ???c c?ng khi c? c? hai ph?n h?i. Ng?y nghi?p v? l?y theo m?i gi? t? ch?c qua OperatingParametersApi.today.
+F4 dùng locale vi ở lần đọc đầu để biết tiền tệ từ span đã xác minh. Tiền tệ khác VND được xác minh thì đọc lại bằng en và ánh xạ kết quả đó với en, cùng ID lần gọi và cùng hạn chót 120 giây. Số token và độ trễ của cả hai lượt được cộng khi có cả hai phản hồi. Ngày nghiệp vụ lấy theo múi giờ tổ chức qua OperatingParametersApi.today.
 
-POST sau l?i v?nh vi?n t?o d?ng m?i v? gi? k?t qu? l?ch s? c?a b?n c?. F5 ch? l?y b?n ??c MODEL ?? ho?n t?t. C?ng t?c Finance t?t tr? ??i chi?u hai c?t theo SPEC ?6.9. Ca 403 ki?m POST F4 khi t?t c?ng t?c ??c v? ca 429 ki?m qua POST v?i t?p th? 21 trong m?t gi?.
+POST sau lỗi vĩnh viễn tạo dòng mới và giữ kết quả lịch sử của bản cũ. F5 chỉ lấy bản đọc MODEL đã hoàn tất. Công tắc Finance tắt thì trả đối chiếu hai cột theo SPEC §6.9. Ca 403 kiểm POST F4 khi tắt công tắc đọc và ca 429 kiểm qua POST với tệp thứ 21 trong một giờ.
