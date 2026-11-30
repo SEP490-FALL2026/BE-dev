@@ -18,6 +18,7 @@ export interface SpendRecordInput {
   /** The check the approval is on needs the reserve, and the line of reason the head gave when they confirmed it. */
   usesReserve: boolean;
   reserveReason: string | null;
+  analysisId?: string;
   now: Date;
 }
 

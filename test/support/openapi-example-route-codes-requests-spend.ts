@@ -3,6 +3,14 @@ import type { RouteErrorStatus } from './openapi-example-manifest';
 const W5A_SPEND_CROSS_CHECK_ERRORS: Partial<Record<RouteErrorStatus, readonly string[]>> = {
   '422': ['POLICY.CHECKLIST_HAS_NO', 'POLICY.CHECKLIST_INCOMPLETE', 'POLICY.CROSS_CHECK_UNCONFIRMED'],
 };
+const W5A_GROUP_CROSS_CHECK_ERRORS: Partial<Record<RouteErrorStatus, readonly string[]>> = {
+  '422': [
+    'GROUP_REQUEST.LINES_MISMATCH',
+    'POLICY.CHECKLIST_HAS_NO',
+    'POLICY.CHECKLIST_INCOMPLETE',
+    'POLICY.CROSS_CHECK_UNCONFIRMED',
+  ],
+};
 import { ROUTE_ERROR_CODES_W4_C_SPEND } from './openapi-example-route-codes-w4-c-spend';
 import { ROUTE_ERROR_CODES_W4_C_WITHDRAW } from './openapi-example-route-codes-w4-c-withdraw';
 
@@ -37,6 +45,7 @@ export const ROUTE_ERROR_CODES_REQUESTS_SPEND: Readonly<
       'POLICY.VERSION_CHANGED',
     ],
     '422': ['GROUP_REQUEST.LINES_MISMATCH', 'POLICY.CHECKLIST_HAS_NO', 'POLICY.CHECKLIST_INCOMPLETE'],
+    ...W5A_GROUP_CROSS_CHECK_ERRORS,
   },
   accessRequestLineWithdraw: {
     '403': ['ACCESS_REQUEST.NOT_REQUESTER'],
@@ -145,6 +154,7 @@ export const ROUTE_ERROR_CODES_REQUESTS_SPEND: Readonly<
       'POLICY.VERSION_CHANGED',
     ],
     '422': ['GROUP_REQUEST.LINES_MISMATCH', 'POLICY.CHECKLIST_HAS_NO', 'POLICY.CHECKLIST_INCOMPLETE'],
+    ...W5A_GROUP_CROSS_CHECK_ERRORS,
   },
   spendBatchDecide: {
     '404': ['SPEND.BATCH_NOT_FOUND'],

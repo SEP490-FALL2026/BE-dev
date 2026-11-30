@@ -36,6 +36,7 @@ export function crossCheckAuditEvent(
     results: readonly CrossCheckResult[];
     confirmations: readonly CrossCheckConfirmation[];
     analysisId?: string;
+    employeeIds?: readonly string[];
   },
 ) {
   if (input.decision !== 'APPROVE') return null;
@@ -59,6 +60,7 @@ export function crossCheckAuditEvent(
       decision: input.decision,
       notes: confirmed.map((row) => confirmationFor(row, input.confirmations)?.note ?? null),
       ...(input.analysisId === undefined ? {} : { analysisId: input.analysisId }),
+      ...(input.employeeIds === undefined ? {} : { employeeIds: [...input.employeeIds] }),
     },
   );
 }

@@ -24,6 +24,22 @@ const row: CrossCheckResult = {
 const confirmations = [{ requestId: 'r1', questionCode: '1.2-08', note: 'Both needed' }];
 
 describe('confirmed cross-check audit and checklist metadata', () => {
+  it.each([undefined, ['person']])(
+    'forwards optional group employeeIds %j without changing a single-person event',
+    (employeeIds) => {
+      const input = {
+        requestId: 'r1',
+        stepCode: '1.2' as const,
+        decision: 'APPROVE' as const,
+        results: [row],
+        confirmations,
+        employeeIds,
+      };
+      const event = crossCheckAuditEvent(actor, 'org', input);
+      if (employeeIds) expect(event?.after).toMatchObject({ employeeIds: ['person'] });
+      else expect(event?.after).not.toHaveProperty('employeeIds');
+    },
+  );
   it('writes one request event with unique questions, notes and an optional analysis reference', () => {
     expect(
       crossCheckAuditEvent(actor, 'org', {

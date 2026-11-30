@@ -4,7 +4,7 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { AuditApi } from '../../audit/public/audit.api';
 import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
 import { PolicyDecisionReasonRequiredError } from '../../policies/public/policy-checklist.errors';
-import type { ChecklistBody } from '../../policies/public/policy-checklist.types';
+import type { ChecklistBody, ChecklistVerdict } from '../../policies/public/policy-checklist.types';
 import { accessRequestAuditEvent } from '../access-request/access-request-audit-event.mapper';
 
 import { AccessRequestRepo } from '../access-request/access-request.repo';
@@ -25,8 +25,15 @@ import {
 import { GroupResolutionService } from '../group-request/group-resolution.service';
 import { GroupNeedPreconditions } from './group-need-preconditions.service';
 import { GroupNeedVerdictWriter } from './group-need-verdict-writer.service';
+import type { GroupDecisionMetadata } from '../group-request/group-decision.dto';
+import type { CrossCheckConfirmation, CrossCheckResult } from '../policy-cross-check/policy-cross-check.types';
+import { recordedCrossChecks } from '../policy-cross-check/cross-check-audit-event.mapper';
 
-export interface LineNeedDecisionInput {
+type GroupNeedCrossCheck = { results: readonly CrossCheckResult[]; confirmations: readonly CrossCheckConfirmation[] };
+const analysisOf = (input: GroupDecisionMetadata): Record<string, string> =>
+  input.analysisId === undefined ? {} : { analysisId: input.analysisId };
+
+export interface LineNeedDecisionInput extends GroupDecisionMetadata {
   lines: readonly NeedLineVerdict[];
   checklist: ChecklistBody;
 }
@@ -65,8 +72,9 @@ export class GroupNeedDecisionService {
       const { request, step, open } = await this.preconditions.require(tx, actor, requestId, input);
       const now = new Date();
       const deciderRole = deciderRoleOf(step.routingRow);
-      const { decision, settled } = await this.answer(tx, actor, { request, open, input, now });
-      if (decision === 'RETURN') return this.sendBack(tx, actor, { request, step, settled, deciderRole, now });
+      const { decision, settled, crossCheck } = await this.answer(tx, actor, { request, open, input, now });
+      if (decision === 'RETURN')
+        return this.sendBack(tx, actor, { request, step, settled, deciderRole, now, ...analysisOf(input) });
 
       const verdicts = settled;
       const record = needRecordOf(verdicts);
@@ -78,34 +86,60 @@ export class GroupNeedDecisionService {
         departmentId: request.departmentId,
         record: { ...record, decidedByEmployeeId: actor.employeeId, deciderRole, decidedAt: now },
       });
-      await this.writer.write(tx, actor, { request, step, verdicts, deciderRole, now });
+      await this.writer.write(tx, actor, {
+        request,
+        step,
+        verdicts,
+        deciderRole,
+        now,
+        ...analysisOf(input),
+        ...(crossCheck ? { crossCheck } : {}),
+      });
 
       const { request: after } = await this.resolution.resolve(tx, actor, request.id, now);
-      await this.audit.record(
-        tx,
-        accessRequestAuditEvent(
-          actor,
-          request.organizationId,
-          record.decision === 'APPROVED' ? 'ACCESS_REQUEST.NEED_APPROVED' : 'ACCESS_REQUEST.NEED_REJECTED',
-          'ACCESS_REQUEST_STEP',
-          step.id,
-          {
-            requestId: request.id,
-            decision: record.decision,
-            assigneeEmployeeId: step.assigneeEmployeeId,
-            decidedByEmployeeId: actor.employeeId,
-            deciderRole,
-            departmentId: request.departmentId,
-            requestState: after.state,
-            lineCount: verdicts.length,
-            approvedEmployeeIds: verdicts.filter((v) => v.decision === 'APPROVE').map((v) => v.employeeId),
-            rejectedEmployeeIds: verdicts.filter((v) => v.decision === 'REJECT').map((v) => v.employeeId),
-          },
-        ),
-      );
+      await this.recordStepAudit(tx, actor, request, step, {
+        verdicts,
+        requestState: after.state,
+        ...analysisOf(input),
+      });
 
       return after;
     });
+  }
+
+  private async recordStepAudit(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    request: AccessRequestRecord,
+    step: NeedStepWithDecision,
+    input: GroupDecisionMetadata & { verdicts: readonly LineVerdict[]; requestState: string },
+  ): Promise<void> {
+    const { verdicts } = input;
+    const record = needRecordOf(verdicts);
+    const deciderRole = deciderRoleOf(step.routingRow);
+    await this.audit.record(
+      tx,
+      accessRequestAuditEvent(
+        actor,
+        request.organizationId,
+        record.decision === 'APPROVED' ? 'ACCESS_REQUEST.NEED_APPROVED' : 'ACCESS_REQUEST.NEED_REJECTED',
+        'ACCESS_REQUEST_STEP',
+        step.id,
+        {
+          requestId: request.id,
+          decision: record.decision,
+          assigneeEmployeeId: step.assigneeEmployeeId,
+          decidedByEmployeeId: actor.employeeId,
+          deciderRole,
+          departmentId: request.departmentId,
+          requestState: input.requestState,
+          lineCount: verdicts.length,
+          ...analysisOf(input),
+          approvedEmployeeIds: verdicts.filter((v) => v.decision === 'APPROVE').map((v) => v.employeeId),
+          rejectedEmployeeIds: verdicts.filter((v) => v.decision === 'REJECT').map((v) => v.employeeId),
+        },
+      ),
+    );
   }
 
   /**
@@ -121,7 +155,7 @@ export class GroupNeedDecisionService {
       input: LineNeedDecisionInput;
       now: Date;
     },
-  ): Promise<{ decision: 'APPROVE' | 'REJECT' | 'RETURN'; settled: LineVerdict[] }> {
+  ): Promise<{ decision: 'APPROVE' | 'REJECT' | 'RETURN'; settled: LineVerdict[]; crossCheck?: GroupNeedCrossCheck }> {
     const { request, open, input, now } = asked;
     const decision = needChecklistDecisionOf(input.lines);
     const judged = await this.checklists.judge(tx, {
@@ -134,9 +168,53 @@ export class GroupNeedDecisionService {
     const reasoned = withReasons(input.lines, judged.autoReason);
     if (peopleWithoutReason(reasoned).length > 0) throw new PolicyDecisionReasonRequiredError();
     const settled = verdictsOf(open, reasoned as LineVerdict[]);
-    await this.checklists.record(tx, {
+    const crossCheck = await this.checkApproved(tx, request.id, settled, judged.verdict, input);
+    await this.recordChecklist(tx, actor, { request, decision, settled, now, verdict: judged.verdict, crossCheck });
+
+    return { decision, settled, ...(crossCheck ? { crossCheck } : {}) };
+  }
+
+  private async checkApproved(
+    tx: DbTx,
+    requestId: string,
+    settled: readonly LineVerdict[],
+    verdict: ChecklistVerdict,
+    input: GroupDecisionMetadata,
+  ): Promise<GroupNeedCrossCheck | undefined> {
+    const approved = settled.filter((line) => line.decision === 'APPROVE');
+    if (approved.length === 0) return undefined;
+    const confirmations = (input.confirmations ?? []).map(({ employeeId, ...item }) => ({
+      requestId,
+      lineEmployeeId: employeeId,
+      ...item,
+    }));
+    const results = await this.writer.crossCheck(tx, {
+      stepCode: '1.2',
+      decision: 'APPROVE',
+      mode: 'ENFORCE',
+      items: approved.map((line) => ({ requestId, lineEmployeeId: line.employeeId })),
+      answers: verdict.answers,
+      confirmations,
+    });
+    return results.length ? { results, confirmations } : undefined;
+  }
+
+  private recordChecklist(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    input: {
+      request: AccessRequestRecord;
+      decision: 'APPROVE' | 'REJECT' | 'RETURN';
+      settled: readonly LineVerdict[];
+      now: Date;
+      verdict: ChecklistVerdict;
+      crossCheck?: GroupNeedCrossCheck;
+    },
+  ): Promise<void> {
+    const { request, decision, settled, now } = input;
+    const recording = {
       organizationId: request.organizationId,
-      verdict: judged.verdict,
+      verdict: input.verdict,
       decision,
       decidedByEmployeeId: actor.employeeId,
       decidedAt: now,
@@ -146,9 +224,14 @@ export class GroupNeedDecisionService {
         lineEmployeeId: verdict.employeeId,
         decision: verdict.decision,
       })),
-    });
-
-    return { decision, settled };
+    };
+    return input.crossCheck
+      ? this.checklists.record(
+          tx,
+          recording,
+          recordedCrossChecks(input.crossCheck.results, input.crossCheck.confirmations),
+        )
+      : this.checklists.record(tx, recording);
   }
 
   /**
@@ -164,6 +247,7 @@ export class GroupNeedDecisionService {
       settled: readonly { employeeId: string; reason?: string }[];
       deciderRole: DeciderRole;
       now: Date;
+      analysisId?: string;
     },
   ): Promise<AccessRequestRecord> {
     const { request, step, settled, deciderRole, now } = sent;
@@ -187,6 +271,7 @@ export class GroupNeedDecisionService {
         {
           requestId: request.id,
           decision: 'RETURNED',
+          ...analysisOf(sent),
           assigneeEmployeeId: step.assigneeEmployeeId,
           decidedByEmployeeId: actor.employeeId,
           deciderRole,

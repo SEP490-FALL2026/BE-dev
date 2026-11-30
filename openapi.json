@@ -103389,7 +103389,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), a person twice, a group sent back in part); the decision leaves out people of the step or names others (GROUP_REQUEST.LINES_MISMATCH, with who); the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE) or an answer is No and somebody is approved (POLICY.CHECKLIST_HAS_NO). Nothing is saved.",
+            "description": "The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), a person twice, a group sent back in part); the decision leaves out people of the step or names others (GROUP_REQUEST.LINES_MISMATCH, with who); the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE) or an answer is No and somebody is approved (POLICY.CHECKLIST_HAS_NO). Nothing is saved. Conflicting holdings of an approved person require confirmations for that employee and question (POLICY.CROSS_CHECK_UNCONFIRMED; details.mismatches[].employeeId). Nothing is saved until all approved conflicting people are confirmed. Refused or returned people are not cross-checked; budget and reserve rules still apply.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -103440,6 +103440,29 @@
                         "details": {
                           "stepCode": "1.2",
                           "items": [{ "code": "1.2-05", "text": "The tools they have do not meet the need" }]
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "POLICY.CROSS_CHECK_UNCONFIRMED": {
+                    "summary": "Cross-check mismatches must be confirmed before approval.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY.CROSS_CHECK_UNCONFIRMED",
+                        "message": "Cross-check mismatches must be confirmed before approval.",
+                        "details": {
+                          "mismatches": [
+                            {
+                              "requestId": "019a0000-0000-7000-8000-000000000001",
+                              "questionCode": "1.2-08",
+                              "factCode": "SAME_GROUP_HELD",
+                              "heldPlanName": "Design Pro",
+                              "groupName": "Design",
+                              "employeeId": "019a0000-0000-7000-8000-000000000002"
+                            }
+                          ]
                         },
                         "requestId": "req_example"
                       }
@@ -103785,7 +103808,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), a group sent back in part); the decision leaves out people whose need is confirmed or names others (GROUP_REQUEST.LINES_MISMATCH, with who); the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE) or an answer is No and somebody is approved (POLICY.CHECKLIST_HAS_NO).",
+            "description": "The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), a group sent back in part); the decision leaves out people whose need is confirmed or names others (GROUP_REQUEST.LINES_MISMATCH, with who); the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE) or an answer is No and somebody is approved (POLICY.CHECKLIST_HAS_NO). Conflicting holdings of an approved person require confirmations for that employee and question (POLICY.CROSS_CHECK_UNCONFIRMED; details.mismatches[].employeeId). Nothing is saved until all approved conflicting people are confirmed. Refused or returned people are not cross-checked; budget and reserve rules still apply.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -103836,6 +103859,29 @@
                         "details": {
                           "stepCode": "1.2",
                           "items": [{ "code": "1.2-05", "text": "The tools they have do not meet the need" }]
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "POLICY.CROSS_CHECK_UNCONFIRMED": {
+                    "summary": "Cross-check mismatches must be confirmed before approval.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY.CROSS_CHECK_UNCONFIRMED",
+                        "message": "Cross-check mismatches must be confirmed before approval.",
+                        "details": {
+                          "mismatches": [
+                            {
+                              "requestId": "019a0000-0000-7000-8000-000000000001",
+                              "questionCode": "1.7-08",
+                              "factCode": "SAME_GROUP_HELD",
+                              "heldPlanName": "Design Pro",
+                              "groupName": "Design",
+                              "employeeId": "019a0000-0000-7000-8000-000000000002"
+                            }
+                          ]
                         },
                         "requestId": "req_example"
                       }
@@ -153594,7 +153640,22 @@
             "required": ["policyVersionId", "answers"],
             "additionalProperties": false,
             "description": "The answers to the questions of the policy in force at this step. Every question the person answers needs an answer; a question the system answers is Yes by itself."
-          }
+          },
+          "confirmations": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "employeeId": { "type": "string", "format": "uuid" },
+                "questionCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+                "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+              },
+              "required": ["employeeId", "questionCode"],
+              "additionalProperties": false
+            }
+          },
+          "analysisId": { "type": "string", "format": "uuid" }
         },
         "required": ["lines", "checklist"],
         "description": "Each person of the step is decided once, with one checklist for the group. A group is sent back (RETURN) as a whole: every person or none. A choice of line of the plan (spend) is accepted only when at least one person is approved.",
@@ -153644,7 +153705,22 @@
             "required": ["policyVersionId", "answers"],
             "additionalProperties": false,
             "description": "The answers to the questions of the policy in force at this step. Every question the person answers needs an answer; a question the system answers is Yes by itself."
-          }
+          },
+          "confirmations": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "employeeId": { "type": "string", "format": "uuid" },
+                "questionCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+                "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+              },
+              "required": ["employeeId", "questionCode"],
+              "additionalProperties": false
+            }
+          },
+          "analysisId": { "type": "string", "format": "uuid" }
         },
         "required": ["lines", "checklist"],
         "description": "Each person is decided once, with one checklist for the group. A group is sent back to its head (RETURN) as a whole: every person or none.",
