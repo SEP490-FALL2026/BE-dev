@@ -1,5 +1,6 @@
 import type { PolicyChecklistItem } from '../library/library.json';
 import type { ChecklistDecision, ChecklistVerdict, DecisionStepCode } from '../public/policy-checklist.types';
+import { CROSS_CHECK_ITEMS } from './cross-check-items.policy';
 
 /** The step of a policy as the version in force words it, with the version it is in. */
 export interface StepInForce {
@@ -61,6 +62,7 @@ export function evaluateChecklist(
     itemCode: item.code,
     answer: systemAnswerOf(item, unchecked) ?? given.get(item.code) ?? 'YES',
     check: item.check,
+    ...(Object.hasOwn(CROSS_CHECK_ITEMS, item.code) ? { crossCheck: CROSS_CHECK_ITEMS[item.code] } : {}),
   }));
   const noItems = items
     .filter((item) => given.get(item.code) === 'NO')

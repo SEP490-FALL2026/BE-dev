@@ -88,7 +88,12 @@ export class LibraryDraftController {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
         'The request is invalid (VALIDATION_ERROR): a step or an item code that repeats, an empty checklist; or the draft changes what the company may not change: the set of steps (POLICY.STEP_SET_FIXED, details.added and details.removed) or the code of an item the system checks by itself (POLICY.SYSTEM_ITEM_UNKNOWN, details.items).',
-      examples: [VALIDATION_EXAMPLE, EXAMPLES.STEP_SET_FIXED, EXAMPLES.SYSTEM_ITEM_UNKNOWN],
+      examples: [
+        VALIDATION_EXAMPLE,
+        EXAMPLES.STEP_SET_FIXED,
+        EXAMPLES.SYSTEM_ITEM_UNKNOWN,
+        EXAMPLES.CROSS_CHECK_TEXT_FIXED,
+      ],
     },
   )
   async write(
@@ -150,7 +155,12 @@ export class LibraryDraftController {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
         'The request is invalid (VALIDATION_ERROR): no ground of the issue, no role, a role named twice; or the draft changes the set of steps (POLICY.STEP_SET_FIXED) or the code of an item the system checks by itself (POLICY.SYSTEM_ITEM_UNKNOWN) — a draft written before the rule is refused here too.',
-      examples: [VALIDATION_EXAMPLE, EXAMPLES.STEP_SET_FIXED, EXAMPLES.SYSTEM_ITEM_UNKNOWN],
+      examples: [
+        VALIDATION_EXAMPLE,
+        EXAMPLES.STEP_SET_FIXED,
+        EXAMPLES.SYSTEM_ITEM_UNKNOWN,
+        EXAMPLES.CROSS_CHECK_TEXT_FIXED,
+      ],
     },
   )
   async publish(

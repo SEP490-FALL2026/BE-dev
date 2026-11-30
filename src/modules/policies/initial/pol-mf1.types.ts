@@ -76,6 +76,11 @@ export const POL_MF1: InitialPolicy = {
             text: 'Đã xem lịch sử quyền của người thụ hưởng với phần mềm này (Request tiếp tục: Request cũ được liên kết)',
             check: 'PERSON',
           },
+          {
+            code: '1.2-08',
+            text: 'Người thụ hưởng chưa giữ quyền phần mềm cùng nhóm chức năng với gói đang xin',
+            check: 'PERSON',
+          },
         ],
       },
       {
@@ -146,6 +151,11 @@ export const POL_MF1: InitialPolicy = {
           {
             code: '1.7-07',
             text: 'Kiểu cấp hợp lý về chi phí: `K1` cho nhu cầu cá nhân ngắn hạn; nhu cầu dài hạn hoặc nhiều người đã cân nhắc kho dùng chung `K2`',
+            check: 'PERSON',
+          },
+          {
+            code: '1.7-08',
+            text: 'Người thụ hưởng chưa giữ quyền phần mềm cùng nhóm chức năng với gói đang xin',
             check: 'PERSON',
           },
         ],

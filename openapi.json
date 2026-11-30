@@ -106547,6 +106547,18 @@
                         "requestId": "req_example"
                       }
                     }
+                  },
+                  "POLICY_LIBRARY.CROSS_CHECK_TEXT_FIXED": {
+                    "summary": "Cross-check questions must keep their canonical text and PERSON check.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY_LIBRARY.CROSS_CHECK_TEXT_FIXED",
+                        "message": "Cross-check questions must keep their canonical text and PERSON check.",
+                        "details": { "items": ["1.2-08"] },
+                        "requestId": "req_example"
+                      }
+                    }
                   }
                 }
               }
@@ -107015,6 +107027,18 @@
                         "code": "POLICY.SYSTEM_ITEM_UNKNOWN",
                         "message": "A question the system answers must be one the version in force already had as such; any other question asks the person.",
                         "details": { "items": ["1.2-04"] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "POLICY_LIBRARY.CROSS_CHECK_TEXT_FIXED": {
+                    "summary": "Cross-check questions must keep their canonical text and PERSON check.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY_LIBRARY.CROSS_CHECK_TEXT_FIXED",
+                        "message": "Cross-check questions must keep their canonical text and PERSON check.",
+                        "details": { "items": ["1.2-08"] },
                         "requestId": "req_example"
                       }
                     }

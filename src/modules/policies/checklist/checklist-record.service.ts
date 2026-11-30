@@ -1,9 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { ChecklistDecision, ChecklistSubject, ChecklistVerdict } from '../public/policy-checklist.types';
+import type {
+  ChecklistCrossCheckResult,
+  ChecklistDecision,
+  ChecklistSubject,
+  ChecklistVerdict,
+} from '../public/policy-checklist.types';
 import { ChecklistRepo } from './checklist.repo';
 
-/** Keeps the answers of a decision: one row for each thing decided (each request of a batch, each person of a group), the same answers in each. */
+/** Keeps one row for each subject, with the cross-check result of that request and person. */
 @Injectable()
 export class ChecklistRecordService {
   constructor(private readonly repo: ChecklistRepo) {}
@@ -18,17 +23,43 @@ export class ChecklistRecordService {
       decidedAt: Date;
       subjects: readonly ChecklistSubject[];
     },
+    crossCheckResults: readonly ChecklistCrossCheckResult[] = [],
   ): Promise<void> {
     return this.repo.insertMany(
       tx,
       input.subjects.map((subject) => ({
         organizationId: input.organizationId,
-        verdict: input.verdict,
+        verdict: {
+          ...input.verdict,
+          answers: input.verdict.answers.map((item) => {
+            const answer = { itemCode: item.itemCode, answer: item.answer, check: item.check };
+            const result =
+              (subject.decision ?? input.decision) === 'APPROVE' && item.crossCheck
+                ? crossCheckResults.find(
+                    (entry) =>
+                      entry.subjectId === subject.id &&
+                      entry.lineEmployeeId === (subject.lineEmployeeId ?? null) &&
+                      entry.questionCode === item.itemCode,
+                  )
+                : undefined;
+            return result
+              ? { ...answer, systemResult: result.systemResult, confirmedNote: result.confirmedNote }
+              : answer;
+          }),
+        },
         subject,
         decision: subject.decision ?? input.decision,
         decidedByEmployeeId: input.decidedByEmployeeId,
         decidedAt: input.decidedAt,
       })),
     );
+  }
+
+  hasConfirmedCrossCheck(
+    requestId: string,
+    options: { lineEmployeeIds?: readonly string[] },
+    tx?: DbTx,
+  ): Promise<boolean> {
+    return this.repo.hasConfirmedCrossCheck(requestId, options, tx);
   }
 }

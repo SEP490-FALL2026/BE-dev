@@ -6,6 +6,14 @@ export const ROUTE_ERROR_CODES_IDENTITY_ACCESS: Readonly<
   Record<string, Partial<Record<RouteErrorStatus, readonly string[]>>>
 > = {
   ...ROUTE_ERROR_CODES_POLICIES,
+  policyDraftPut: {
+    ...ROUTE_ERROR_CODES_POLICIES.policyDraftPut,
+    '422': [...(ROUTE_ERROR_CODES_POLICIES.policyDraftPut['422'] ?? []), 'POLICY_LIBRARY.CROSS_CHECK_TEXT_FIXED'],
+  },
+  policyDraftPublish: {
+    ...ROUTE_ERROR_CODES_POLICIES.policyDraftPublish,
+    '422': [...(ROUTE_ERROR_CODES_POLICIES.policyDraftPublish['422'] ?? []), 'POLICY_LIBRARY.CROSS_CHECK_TEXT_FIXED'],
+  },
   appUserCreate: {
     '404': ['ORGANIZATION.EMPLOYEE_NOT_FOUND'],
     '409': [

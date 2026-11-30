@@ -5,6 +5,7 @@ import { ChecklistRecordService } from '../checklist/checklist-record.service';
 import type {
   ChecklistBody,
   ChecklistContext,
+  ChecklistCrossCheckResult,
   ChecklistDecision,
   ChecklistSubject,
   ChecklistVerdict,
@@ -48,7 +49,17 @@ export class PolicyChecklistApi {
       decidedAt: Date;
       subjects: readonly ChecklistSubject[];
     },
+    crossCheckResults: readonly ChecklistCrossCheckResult[] = [],
   ): Promise<void> {
-    return this.recording.record(tx, input);
+    return this.recording.record(tx, input, crossCheckResults);
+  }
+
+  /** Whether the latest need APPROVE confirmed a mismatch for a selected beneficiary. */
+  hasConfirmedCrossCheck(
+    requestId: string,
+    options: { lineEmployeeIds?: readonly string[] } = {},
+    tx?: DbTx,
+  ): Promise<boolean> {
+    return this.recording.hasConfirmedCrossCheck(requestId, options, tx);
   }
 }

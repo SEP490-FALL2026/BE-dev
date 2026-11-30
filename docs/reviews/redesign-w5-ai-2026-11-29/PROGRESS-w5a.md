@@ -15,40 +15,49 @@ SPEC/PLAN/QUESTIONS bản 2.0; làm một mình, tuần tự, một nhánh. SPEC
 
 ## Gói
 
-| Gói | Trạng thái                      | SHA      | Ca SPEC             | Lệnh kiểm / số thật                                                         | CI                                                           |
-| --- | ------------------------------- | -------- | ------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| C0  | artifacts xong; D-1 chờ duyệt   | be9cc527 | §5.6, S7            | 15 JSON; clone autocrlf=true 30/30 SHA-256; quick checks exit 0; 349 gates  | HTTP có 1 test cũ lỗi thời; FIX-TEST                         |
-| T1  | xong-unit                       | 29fc188e | §5.1–5.5, §8.1      | 80 pass/0 fail; 349 gates; quick checks exit 0; 2 đột biến restore xanh     | quality/unit và HTTP ai-assist xanh; kiểm gói đạt            |
-| T2  | xong-unit; xem CI               | 9927fead | §6.6, S5            | 9 pass/0 fail; 349 gates; quick checks exit 0; 2 integration đã viết        | 2/2 Redis integration xanh; kiểm gói đạt                     |
-| T4  | xong-unit; xem CI               | 547c52de | §6.4.2, §6.7, §6.12 | 206 pass/0 fail; 349 gates; quick checks + Prisma validate/generate exit 0  | 14/14 integration mới + schema drift xanh; 1 test enum cũ đỏ |
-| T3  | xong-unit                       | 61fe8b16 | §10 T10             | tier assertion đỏ→xanh; typecheck/arch/graph/rules/export exit 0; 349 gates | quality/unit và HTTP ai-assist xanh; kiểm gói đạt            |
-| B1  | dừng — cần mở phạm vi + fixture | —        | §6.2.1(1),(9),(11)  | 6 test mới đỏ/30 pass; lưu patch; restore hai spec; chưa production code    | chưa commit; D-9/D-10                                        |
-| B2  | chưa làm — phụ thuộc B1         | —        | §6.2.1(2)           | —                                                                           | chưa chạy                                                    |
-| B3  | chưa làm — phụ thuộc B1/B2      | —        | §6.2.1, S4          | —                                                                           | chưa chạy                                                    |
-| B4  | chưa làm — phụ thuộc B3/B2      | —        | §6.2.1, S4          | —                                                                           | chưa chạy                                                    |
-| B12 | chưa làm — phụ thuộc B1/B2/B4   | —        | §6.2.2              | —                                                                           | chưa chạy                                                    |
-| B5  | chưa làm — phụ thuộc B1/B4/B12  | —        | §6.2.1(11), W5A-9   | —                                                                           | CI lần 1 nghiệp vụ chưa tới                                  |
-| B6  | chưa làm — phụ thuộc B2         | —        | §6.3, §6.4          | —                                                                           | chưa chạy                                                    |
-| B7  | chưa làm — phụ thuộc B6         | —        | §6.3.2, §6.5        | —                                                                           | chưa chạy                                                    |
-| B9  | chưa làm — phụ thuộc B6/B7      | —        | §6.4.2              | —                                                                           | chưa chạy                                                    |
-| B11 | chưa làm — phụ thuộc B9         | —        | §6.10, S5           | —                                                                           | chưa chạy                                                    |
-| B8  | chưa làm — bản đủ cần B11       | —        | §6.9, W5A-9/10      | —                                                                           | chưa chạy                                                    |
-| B13 | chưa làm — phụ thuộc B9         | —        | §6.2.2, W5A-6       | —                                                                           | CI lần 2 chưa tới                                            |
-| T6  | chưa làm — cần B7 xanh trên CI  | —        | §6.11               | —                                                                           | chưa chạy                                                    |
-| B10 | chưa làm — phụ thuộc T6         | —        | §6.11               | —                                                                           | CI lần 3 chưa tới                                            |
+| Gói | Trạng thái                     | SHA      | Ca SPEC             | Lệnh kiểm / số thật                                                          | CI                                                           |
+| --- | ------------------------------ | -------- | ------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| C0  | artifacts xong; D-1 chờ duyệt  | be9cc527 | §5.6, S7            | 15 JSON; clone autocrlf=true 30/30 SHA-256; quick checks exit 0; 349 gates   | HTTP có 1 test cũ lỗi thời; FIX-TEST                         |
+| T1  | xong-unit                      | 29fc188e | §5.1–5.5, §8.1      | 80 pass/0 fail; 349 gates; quick checks exit 0; 2 đột biến restore xanh      | quality/unit và HTTP ai-assist xanh; kiểm gói đạt            |
+| T2  | xong-unit; xem CI              | 9927fead | §6.6, S5            | 9 pass/0 fail; 349 gates; quick checks exit 0; 2 integration đã viết         | 2/2 Redis integration xanh; kiểm gói đạt                     |
+| T4  | xong-unit; xem CI              | 547c52de | §6.4.2, §6.7, §6.12 | 206 pass/0 fail; 349 gates; quick checks + Prisma validate/generate exit 0   | 14/14 integration mới + schema drift xanh; 1 test enum cũ đỏ |
+| T3  | xong-unit                      | 61fe8b16 | §10 T10             | tier assertion đỏ→xanh; typecheck/arch/graph/rules/export exit 0; 349 gates  | quality/unit và HTTP ai-assist xanh; kiểm gói đạt            |
+| B1  | local xanh; chờ commit         | —        | §6.2.1(1),(9),(11)  | 93 pass/0 fail; 349 gates; quick exit 0; 3 đột biến restore xanh; 479 routes | CI lần 1 theo PLAN sau B5, chưa chạy cho B1                  |
+| B2  | chưa làm — phụ thuộc B1        | —        | §6.2.1(2)           | —                                                                            | chưa chạy                                                    |
+| B3  | chưa làm — phụ thuộc B1/B2     | —        | §6.2.1, S4          | —                                                                            | chưa chạy                                                    |
+| B4  | chưa làm — phụ thuộc B3/B2     | —        | §6.2.1, S4          | —                                                                            | chưa chạy                                                    |
+| B12 | chưa làm — phụ thuộc B1/B2/B4  | —        | §6.2.2              | —                                                                            | chưa chạy                                                    |
+| B5  | chưa làm — phụ thuộc B1/B4/B12 | —        | §6.2.1(11), W5A-9   | —                                                                            | CI lần 1 nghiệp vụ chưa tới                                  |
+| B6  | chưa làm — phụ thuộc B2        | —        | §6.3, §6.4          | —                                                                            | chưa chạy                                                    |
+| B7  | chưa làm — phụ thuộc B6        | —        | §6.3.2, §6.5        | —                                                                            | chưa chạy                                                    |
+| B9  | chưa làm — phụ thuộc B6/B7     | —        | §6.4.2              | —                                                                            | chưa chạy                                                    |
+| B11 | chưa làm — phụ thuộc B9        | —        | §6.10, S5           | —                                                                            | chưa chạy                                                    |
+| B8  | chưa làm — bản đủ cần B11      | —        | §6.9, W5A-9/10      | —                                                                            | chưa chạy                                                    |
+| B13 | chưa làm — phụ thuộc B9        | —        | §6.2.2, W5A-6       | —                                                                            | CI lần 2 chưa tới                                            |
+| T6  | chưa làm — cần B7 xanh trên CI | —        | §6.11               | —                                                                            | chưa chạy                                                    |
+| B10 | chưa làm — phụ thuộc T6        | —        | §6.11               | —                                                                            | CI lần 3 chưa tới                                            |
 
-## CI kỹ thuật bổ sung — failure, chưa đạt cổng
+## Tiếp tục theo Owner 30/11/2026
+
+- **Cập nhật mới nhất:** Owner trả lời “Duyệt đúng 4 file, tiếp tục B1” cho D-14. Đã áp lại patch kết hợp, triển khai trong phạm vi này. Các ghi chép dừng D-14 ngay dưới là checkpoint lịch sử trước khi nhận trả lời; hiện tiếp tục B1. D-15 xử lý vị trí map chữ chuẩn trong file có sẵn để gỡ vòng capability; không đổi nghiệp vụ.
+
+- D-9/D-10 được duyệt đúng Owner mục 1–2: đã kiểm đủ SHA-256 và áp hai patch cùng test WIP. Lệnh unit hai file trong `pkg/B1.md`: 6 fail / 30 pass / 36 tests, đúng thiếu hành vi mới. Fixture đổi duy nhất mã, giữ assertion; ghi FIX-TEST.
+- D-14: thiếu codec answers và unit spec persistence trong PLAN §3.1. Đã đề nghị đúng bốn file trong `pkg/B1.md`, chưa tạo file ngoài danh sách. Theo Owner mục 5 dừng B1, lưu `D:/FPT/FALL2026/NOTE MD/CodexCron/w5a-B1-owner-resume.patch` (8338 bytes; SHA-256 `3ccdb3611a2de533782c219a562a95120681f1fccb90faa19698ffa960d9a720`), restore đúng năm file; `git status --porcelain` rỗng trước cập nhật tracker; patch `git apply --check` exit 0. Quyền D-9/D-10 không bị thu hồi; khi D-14 được duyệt chỉ áp patch kết hợp một lần.
+- Các gói phụ thuộc giữ nguyên theo D-12; không mở CI nghiệp vụ khi chưa có B1–B5, không nhảy gói hoặc coi ping là quyền mở phạm vi. Chưa kết thúc nhiệm vụ; báo cáo này là checkpoint chờ D-14.
+- Owner mục 3–4 giữ nguyên hai test C0/T4 và cho phép chúng ngoài 637 tên + thông điệp nền; mọi spec mới phải xanh, không đỏ mới khác. Không coi đây là phê duyệt C0 hay toàn nhánh.
+
+## CI kỹ thuật bổ sung — failure, chưa thay thế cổng nghiệp vụ
 
 [46294459075](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46294459075), head `61fe8b16833fa53eab9239e10e07507f10ff68bf`. Chạy sớm vì B1 dừng, không thay thế cổng nghiệp vụ sau B5. Trước dispatch: export/graph/routes/capabilities requests + ai-assist exit 0, 479 operations, không API drift.
 
 - `quality`: success; 957 suites / 10691 unit pass; 17 suites / 349 gates pass; schema drift và OpenAPI export xanh. Cả 9 unit spec mới xuất hiện PASS trong log.
 - T4: `ai-analysis-schema.integration-spec.ts` 14 pass / 0 fail; T2: `account-rate-limit.integration-spec.ts` 2 pass / 0 fail. Artifact shard 2 xác minh số thật, PostgreSQL và Redis thật; không gọi Modal.
-- Tổng đỏ: 639 test / 110 file. Đủ 637 tên nền (108 file); thêm hai test cũ lỗi thời C0/T4, ghi FIX-TEST, không nới assertion. Cổng 0 đỏ mới **chưa đạt**.
+- Tổng đỏ: 639 test / 110 file. Đủ 637 tên nền (108 file); thêm đúng hai test cũ lỗi thời C0/T4, ghi FIX-TEST, không nới assertion. Owner 30/11 mục 3–4 cho phép đúng hai ngoại lệ này; conclusion của run vẫn `failure`. Việc so thông điệp có các khác biệt UUID/thứ tự admin nêu dưới, không giấu chúng thành khớp nguyên byte.
 - Trong 637 tên nền: 494 cùng khối lỗi sau cắt code frame; 142 chỉ khác UUID; một ca vendor admin đảo thứ tự hai object, đã assert cùng tập object và phần lỗi còn lại giống. Raw primary message: 495 giống / 142 khác UUID. Giữ raw + khối lỗi đầy đủ trong JSON bằng chứng.
 - HTTP: 1 fail / 2895 pass. Shard 1: 257 fail / 1929 pass / 1 skipped; shard 2: 180 fail / 1961 pass; shard 3: 201 fail / 1839 pass / 4 skipped. Không thêm skip.
 - Inband: 31 timing + 100 serial pass. Smoke: 48 pass. Không deploy.
 - Phân loại **từng tên test + thông điệp**: [CI-CLASSIFICATION-46294459075.md](CI-CLASSIFICATION-46294459075.md); dữ liệu/raw/artifact ở `D:/FPT/FALL2026/NOTE MD/CodexCron/w5a-ci-46294459075-*`.
-- CI lần 1 nghiệp vụ, lần 2/3 chưa tới điều kiện; không chạy lại cùng code để che lỗi. Chưa có quyền mở phạm vi/fixture B1 từ người dùng.
+- CI lần 1 nghiệp vụ, lần 2/3 chưa tới điều kiện; không chạy lại cùng code để che lỗi. D-9/D-10 đã được duyệt; D-14 mới đang chờ Owner.
 
 ## Pre-flight giao diện
 
@@ -64,11 +73,12 @@ SPEC/PLAN/QUESTIONS bản 2.0; làm một mình, tuần tự, một nhánh. SPEC
 
 ## Đột biến
 
-| Gói | Đột biến                                          | Đỏ → restore xanh                                                      |
-| --- | ------------------------------------------------- | ---------------------------------------------------------------------- |
-| T1  | UTF-16 thay code point; bỏ retry                  | 2 fail/18 pass → 20 pass; 7 fail/30 pass → 37 pass                     |
-| T2  | bỏ `!isBlocked`                                   | 1 fail/3 pass → 4 pass                                                 |
-| T4  | bỏ SKIP LOCKED (SQL unit); bỏ subject id; bỏ NFKC | 1 fail/2 pass → 3 pass; 2 fail/1 pass → 3 pass; 1 fail/4 pass → 5 pass |
+| Gói | Đột biến                                                | Đỏ → restore xanh                                                         |
+| --- | ------------------------------------------------------- | ------------------------------------------------------------------------- |
+| T1  | UTF-16 thay code point; bỏ retry                        | 2 fail/18 pass → 20 pass; 7 fail/30 pass → 37 pass                        |
+| T2  | bỏ `!isBlocked`                                         | 1 fail/3 pass → 4 pass                                                    |
+| T4  | bỏ SKIP LOCKED (SQL unit); bỏ subject id; bỏ NFKC       | 1 fail/2 pass → 3 pass; 2 fail/1 pass → 3 pass; 1 fail/4 pass → 5 pass    |
+| B1  | bỏ khóa chữ; bỏ APPROVE; coi note null là chưa xác nhận | 4 fail/13 pass → 17 pass; 4 fail/2 pass → 6 pass; 2 fail/9 pass → 11 pass |
 
 Chi tiết lệnh `git restore` và giới hạn bằng chứng trong `pkg/T1.md`, `pkg/T2.md`, `pkg/T4.md`. Chưa chạy đột biến DB trên CI.
 
@@ -78,7 +88,7 @@ Chi tiết lệnh `git restore` và giới hạn bằng chứng trong `pkg/T1.md
 
 - T1 thêm `AiServiceDocumentUnreadableError`: `The document has no readable PDF text.`; `AiServiceContextRejectedError` giữ thông điệp an toàn của `AiServiceUnavailableError` (chỉ status/code, không body/token/URL).
 - Mã contract v2 (không phải mã endpoint BE mới): `CONTEXT_INVALID`, `UNAUTHORIZED`, `CONTRACT_VERSION_MISMATCH`, `CONTEXT_TOO_LARGE`, `DOCUMENT_UNREADABLE`, `BUSY`, `MODEL_ERROR`, `MODEL_LOADING`, `MODEL_TIMEOUT`.
-- Chưa có mã thành công HTTP BE mới hoặc action audit mới. `POLICY_LIBRARY.CROSS_CHECK_TEXT_FIXED` chỉ nằm trong patch đề xuất B1, chưa triển khai/đăng ký vào source; B3/B4/B9/B11 chưa làm.
+- B1 thêm mã HTTP 422 `POLICY_LIBRARY.CROSS_CHECK_TEXT_FIXED`, message `Cross-check questions must keep their canonical text and PERSON check.`, details `{ items: string[] }`. Đã triển khai trong source và ví dụ hai route draft, thêm dòng manifest dùng chung; chưa có mã thành công HTTP BE hay audit action mới. B3/B4/B9/B11 chưa làm. Điều phối gắn mã/message mới vào khung vi/en khi gộp.
 
 Full test chỉ chạy trên CI GitHub.
 
