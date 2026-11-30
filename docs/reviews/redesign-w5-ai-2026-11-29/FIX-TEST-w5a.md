@@ -2,6 +2,8 @@
 
 Skill: `executing-plans`, `test-driven-development`, `be-quick-check`, `verification-before-completion`, `ponytail` full. Không sửa/nới hai test CI bên dưới; thay fixture B1 chỉ theo D-10.
 
+- **B3 / D-20, chưa được duyệt:** `src/modules/requests/request-ticket/request-ticket.dto.spec.ts:143`, test `matches closed result outcome and reason enums for #3, #4, #5`: mảng `toEqual` cũ thiếu `CROSS_CHECK_UNCONFIRMED`, `CROSS_CHECK_PENDING` bắt buộc bởi SPEC §6.2.1(8)/T19; unit 81 pass/1 fail, chưa đổi test, đã lưu/restore WIP; đề nghị `w5a-B3-obsolete-fixture.patch` chỉ thêm hai giá trị, không là ngoại lệ CI được phép.
+
 - **B1 / D-10, Owner duyệt 30/11/2026, mục 2:** `src/modules/policies/library/library-content.policy.spec.ts:34` (trước khi thêm test) đổi duy nhất fixture `1.2-08` → `1.2-09`; assertion `expect(refuseContent(current, next)).toBeNull()` giữ nguyên. Test này kiểm thêm câu PERSON thông thường; mã `1.2-08` nay dành riêng cho chữ chuẩn theo SPEC §6.2.1(1). Patch `w5a-B1-obsolete-fixture.patch`, SHA-256 `f745d7b71705e88d18f5c8ec2e72e538ad92462a8c255e6f6b99ac90a4a8340c`, đã áp; chạy hai unit spec B1 được 6 fail / 30 pass, sáu lỗi thuộc hành vi mới chưa triển khai. Sau đó lưu và restore theo D-14, chưa commit thay fixture. Không tính test này vào hai ngoại lệ CI C0/T4.
 
 Owner 30/11/2026, mục 3–4 cho phép tối đa đúng hai test cũ C0/T4 dưới đây ngoài 637 đỏ nền theo tên + thông điệp; giữ nguyên source test. Quyết định này thay tiêu chí cổng cũ, không đổi conclusion `failure` của run đã chạy.
