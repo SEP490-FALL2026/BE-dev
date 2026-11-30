@@ -3,7 +3,7 @@ import type { AuditActionEntry } from './audit-action-catalog.types';
 export const REQUEST_STEP_AND_BILLING_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   {
     action: 'ACCESS_REQUEST.CROSS_CHECK_OVERRIDDEN',
-    label: 'Người duyệt xác nhận tiếp tục duyệt dù đối chiếu lý do với chính sách báo lệch',
+    label: 'Người duyệt xác nhận vẫn duyệt dù hệ thống đối chiếu báo không đạt (đã giữ phần mềm cùng nhóm)',
     module: 'requests',
     resourceTypes: ['ACCESS_REQUEST'],
   },

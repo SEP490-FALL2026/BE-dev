@@ -10,7 +10,7 @@ export const CORE_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'AI_INVOCATION.COMPLETED',
-    label: 'Hoàn tất lượt gọi AI phân tích hoặc đọc hóa đơn',
+    label: 'Hoàn tất lượt gọi AI phân tích yêu cầu hoặc đọc hóa đơn',
     module: 'ai-assist',
     resourceTypes: ['AiInvocation'],
   },
@@ -22,7 +22,7 @@ export const CORE_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'AI_INVOCATION.FAILED',
-    label: 'Lượt gọi AI phân tích hoặc đọc hóa đơn thất bại',
+    label: 'Lượt gọi AI phân tích yêu cầu hoặc đọc hóa đơn thất bại',
     module: 'ai-assist',
     resourceTypes: ['AiInvocation'],
   },
@@ -34,7 +34,7 @@ export const CORE_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'AI_INVOCATION.REQUESTED',
-    label: 'Gửi yêu cầu phân tích hoặc đọc hóa đơn cho AI',
+    label: 'Gửi yêu cầu cho AI phân tích yêu cầu hoặc đọc hóa đơn',
     module: 'ai-assist',
     resourceTypes: ['AiInvocation'],
   },

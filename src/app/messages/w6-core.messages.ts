@@ -28,7 +28,7 @@ export const W6_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
     en: 'The checklist of the step is not answered in full.',
   },
   'POLICY.CROSS_CHECK_UNCONFIRMED': {
-    vi: 'Lý do của yêu cầu lệch với chính sách: cần xác nhận từng điểm lệch trước khi duyệt.',
+    vi: 'Câu trả lời bảng kiểm khác kết quả hệ thống đối chiếu (người thụ hưởng đã giữ phần mềm cùng nhóm): cần xác nhận từng điểm lệch trước khi duyệt.',
     en: 'Cross-check mismatches must be confirmed before approval.',
   },
   'POLICY.NOT_FOUND': {
