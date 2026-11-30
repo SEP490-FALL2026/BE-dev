@@ -195,8 +195,11 @@ describe('W5a spend ticket and batch confirmation (integration, real PostgreSQL;
       .set(h.as(world.c1.account))
       .send({ decision: 'RETURN', reason: 'Please clarify', checklist: h.checklists.yes('1.7'), analysisId })
       .expect(200);
-    expect(h.dataOf<{ results: unknown[] }>(response).results).toEqual(
-      ids.map((requestId) => ({ requestId, outcome: 'RETURNED', reason: null })),
+    const returned = h.dataOf<{ results: { requestId: string }[] }>(response).results;
+    expect(returned.sort((a, b) => a.requestId.localeCompare(b.requestId))).toEqual(
+      [...ids]
+        .sort((a, b) => a.localeCompare(b))
+        .map((requestId) => ({ requestId, outcome: 'RETURNED', reason: null })),
     );
     expect(await overrideRows(ids)).toEqual([]);
     expect(await db().budgetCommitment.count({ where: { requestId: { in: ids } } })).toBe(0);

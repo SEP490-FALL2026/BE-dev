@@ -25,3 +25,9 @@ Ngoài phạm vi đã cân nhắc: B6–B13 làn -ai và T6 do Bảo làm, khôn
 ## Bổ sung sau CI1 thật
 
 CI1 46358981786 bác bỏ mức sẵn sàng: 39 đỏ mới ngoài hai ngoại lệ C0/T4, trong đó 25 test mới chưa xanh. Self-review trước CI không phát hiện fixture OTHER và lifecycle hai lần, nên không dùng nhận định đọc code để ghi completed. Các bằng chứng đã phân loại đủ 678 test và 39 spec mới ở CI-CLASSIFICATION-46358981786.md. Bản sửa b271f66e đã push sau 148 unit/352 gates/quick xanh, giữ assertion; CI1 kiểm lại 46363270183 còn đang chạy. M2 drift lượt đầu skipped. D-40/D-41 chờ Owner, không tự sửa seed/expected payload ngoài scope.
+
+## Bổ sung sau CI1 kiểm lại hoàn tất
+
+Run 46363270183 trên b271f66e đã failure: 652 Jest đỏ và hai script Node đỏ; đủ 637 nền, hai ngoại lệ, 15 đỏ khác. Unit 10917/977 suites và gates 352/17 suites PASS; 38/39 spec mới xanh. Self-review vẫn chưa bắt giả định thứ tự RETURN của một ca multi; không ghi toàn bộ spec mới xanh. M2 drift skipped vì script card/count cũ. Phân loại từng tên/message ở CI-CLASSIFICATION-46363270183.md, tách riêng Node TAP khỏi parser Jest.
+
+D-40/D-41 sau đó được Owner duyệt và đã push dcc4bd83, 34 unit/352 gates/8 mutant restore xanh; integration và seed thật chờ CI chứa commit này. D-43 đã duyệt đúng assertion RETURN dùng localeCompare cả hai vế, source/APPROVE assertion không đổi, cùng một vòng sửa CI thứ ba; không tự vòng 4. Nợ đợt 8 heldBy.orderBy ghi FIX-TEST. D-42 README/script vẫn chờ riêng; không dùng câu trả lời D-43 ở ô D-42 làm quyền sửa hai file đó. Đây là tự review của tác giả; chưa có reviewer độc lập hoặc verdict merge.

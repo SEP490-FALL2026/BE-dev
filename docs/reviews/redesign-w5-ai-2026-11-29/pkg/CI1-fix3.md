@@ -1,0 +1,36 @@
+# CI1 — vòng sửa 3 theo Owner D-43
+
+Skill đã đọc: ponytail full, executing-plans, test-driven-development, be-quick-check, verification-before-completion. Đọc lại Skill Preflight sau compact; tiếp tục solo trên feat/redesign-w5a.
+
+## Phạm vi và chứng cứ
+
+Owner duyệt patch w5a-CI1-return-assertion-proposal.patch SHA-256 e2c7644e0e1e3837df592df56b09927a644594a622d56bb0569e777ff083c0fb và đúng một vòng sửa CI thứ ba. Đã kiểm SHA/apply --check exit 0 rồi áp; theo yêu cầu bổ sung của Owner, hai vế assertion RETURN cùng localeCompare (requestId ở kết quả, ID ở kỳ vọng). Giữ toEqual và đủ requestId/outcome/reason, mọi assertion APPROVE/source không đổi. Nợ đợt 8 heldBy.orderBy ghi FIX-TEST; không tự sửa query hoặc nhận vòng 4.
+
+RED thật trên CI 46363270183: cross-check-multi.integration-spec.ts:198 nhận đủ ba RETURNED/reason null nhưng khác thứ tự ticket. heldBy không orderBy; route RETURN giữ hành vi cũ, test mới đã giả định thứ tự. Integration không chạy local; GREEN của đúng ca này còn chờ CI chứa commit vòng 3. Unit 16/16 không thay thế bằng chứng PostgreSQL đó. Không tạo mutation nghiệp vụ mới vì vòng này chỉ đổi đúng assertion đã được duyệt; các mutation B4 đã ghi ở pkg/B4.md.
+
+## Lệnh kiểm thực
+
+Chạy tuần tự bằng w5a-CI1-fix3-checks.py, kết quả đầy đủ tại NOTE MD/CodexCron/w5a-CI1-fix3-results.json, từng log cùng tiền tố.
+
+| Lệnh                                                                                                          | Kết quả                                      |
+| ------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| pnpm.cmd exec prettier --write test/integration/requests/cross-check-multi.integration-spec.ts                | exit 0                                       |
+| pnpm.cmd typecheck                                                                                            | exit 0                                       |
+| pnpm.cmd exec eslint test/integration/requests/cross-check-multi.integration-spec.ts                          | exit 0                                       |
+| pnpm.cmd arch:check                                                                                           | exit 0                                       |
+| pnpm.cmd rules:check                                                                                          | exit 0                                       |
+| pnpm.cmd test:gates                                                                                           | exit 0; 352 pass / 17 suites                 |
+| CI=true pnpm.cmd test -- src/modules/requests/spend-approval/spend-batch-decision.service.spec.ts --runInBand | exit 0; 16 pass / 1 suite                    |
+| pnpm.cmd openapi:export                                                                                       | exit 0; git diff --numstat openapi.json rỗng |
+| pnpm.cmd arch:graph                                                                                           | exit 0                                       |
+| pnpm.cmd arch:routes                                                                                          | exit 0                                       |
+| pnpm.cmd arch:capabilities --module requests                                                                  | exit 0                                       |
+| pnpm.cmd arch:capabilities --module ai-assist                                                                 | exit 0                                       |
+
+Tự review diff: chỉ block assertion RETURN thay đổi trong source/test; mọi phần còn lại của integration giữ nguyên so dcc4bd83. Báo cáo CI1 kiểm lại có đủ 652 test Jest và hai script Node riêng, 637 nền/tối đa hai ngoại lệ/15 đỏ khác; 38/39 spec mới xanh, M2 drift skipped. D-40/D-41 đã push nhưng chưa nằm trong run 46363270183.
+
+## Điểm chờ
+
+D-42 vẫn chờ đúng README requests + capability-graph.test.mjs, patch 6091 bytes SHA-256 dbe1d8a85cca27939aa2216efbf762927a90752157c99cfa2f519824ed59a995 chưa áp. Hai lỗi script này đã chứng minh chặn quality trước M2 migrate/drift. Chưa dispatch lượt CI vòng 3 khi quyền gỡ chặn còn chờ; không dùng câu trả lời D-43 ở ô D-42 làm phê duyệt hai file. Chưa kết thúc nhiệm vụ hoặc ghi cổng đạt.
+
+Full test chỉ chạy trên CI GitHub.

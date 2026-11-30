@@ -1,5 +1,7 @@
 # Test cũ không còn khớp yêu cầu W5a
 
+- **D-43 đã duyệt 30/11 — test mới RETURN giả định thứ tự chưa được bảo đảm.** `test/integration/requests/cross-check-multi.integration-spec.ts:198` ở CI 46363270183 nhận đủ ba object RETURNED/reason null nhưng khác thứ tự ticket. PLAN B4 / SPEC §6.2.1(8) giữ hành vi hiện có; route RETURN duyệt heldBy, query chưa orderBy. Đã áp patch e2c7644e… và chỉnh đúng yêu cầu Owner: sort cả kết quả theo a.requestId.localeCompare(b.requestId) và ID kỳ vọng theo a.localeCompare(b), giữ toEqual/đủ ID-outcome-reason. Mọi assertion APPROVE về thứ tự và source giữ nguyên. Integration chỉ chạy CI, chưa gọi GREEN trước run mới. **Nợ đợt 8:** thêm orderBy cho SpendBatchRepo.heldBy để thứ tự RETURN cố định; chưa sửa query trong W5a. Owner cho đúng một vòng sửa CI thứ ba, không tự vòng 4.
+
 Skill: `executing-plans`, `test-driven-development`, `be-quick-check`, `verification-before-completion`, `ponytail` full. Không sửa/nới hai test CI bên dưới; thay fixture B1 chỉ theo D-10.
 
 - **B4 / đã dùng quyền nối enum Owner D-22:** `request-ticket.dto.spec.ts`, mảng kỳ vọng `ticketSpendResultSchema.shape.reason.unwrap().options` chỉ nối `CROSS_CHECK_UNCONFIRMED`, `CROSS_CHECK_PENDING` sau `TRANSIENT_FAILURE` theo SPEC §6.2.1(8)/T19. Giữ toàn bộ mười giá trị cũ, thứ tự, `toEqual` và mọi assertion khác; unit wire RED có đúng một lỗi enum cũ trước khi nối. Không thêm ngoại lệ CI.
