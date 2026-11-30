@@ -112,11 +112,20 @@ describe('KPI-2 GET /api/v1/access-request-timing-summary (integration, real Pos
   };
 
   const setAuditOccurredAt = async (action: string, stepId: string, occurredAt: Date): Promise<void> => {
-    const { rowCount } = await h.ctx.sql.query(
-      `UPDATE audit_events SET occurred_at = $3 WHERE resource_id = $1 AND action = $2`,
-      [stepId, action, occurredAt],
-    );
-    expect(rowCount).toBe(1);
+    await h.ctx.sql.query('BEGIN');
+    try {
+      await h.ctx.sql.query('ALTER TABLE audit_events DISABLE TRIGGER USER');
+      const { rowCount } = await h.ctx.sql.query(
+        `UPDATE audit_events SET occurred_at = $3 WHERE resource_id = $1 AND action = $2`,
+        [stepId, action, occurredAt],
+      );
+      expect(rowCount).toBe(1);
+      await h.ctx.sql.query('ALTER TABLE audit_events ENABLE TRIGGER USER');
+      await h.ctx.sql.query('COMMIT');
+    } catch (error) {
+      await h.ctx.sql.query('ROLLBACK');
+      throw error;
+    }
   };
 
   const setExactGrantTimings = async (
