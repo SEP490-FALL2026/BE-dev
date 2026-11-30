@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { DemoApiError } from '../demo-api-client';
 import { as, listAll, tag } from '../demo-step-kit';
 import type { DemoRunContext } from '../demo-run.types';
 import type { DemoRequestScenario } from '../fixture/demo-fixture.types';
@@ -133,10 +135,65 @@ async function checklistOf(ctx: DemoRunContext, code: string | null, step: strin
   return yesChecklist(ctx, await as(ctx, code), step);
 }
 
-async function post(ctx: DemoRunContext, code: string | null, path: string, body?: unknown): Promise<unknown> {
-  if (!code) throw new Error(`No demo person acts at ${path}: the fixture leaves that role empty`);
+interface ConfirmationTarget {
+  requestId: string;
+  questionCode: '1.2-08' | '1.7-08';
+  lineIds?: readonly (string | undefined)[];
+  note: string;
+}
+const mismatchDetails = z.object({
+  mismatches: z
+    .array(
+      z.object({
+        requestId: z.uuid(),
+        questionCode: z.enum(['1.2-08', '1.7-08']),
+        factCode: z.literal('SAME_GROUP_HELD'),
+        employeeId: z.uuid().optional(),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
 
-  return ctx.api.call(await as(ctx, code), 'POST', path, body);
+async function post(
+  ctx: DemoRunContext,
+  code: string | null,
+  path: string,
+  body?: unknown,
+  target?: ConfirmationTarget,
+): Promise<unknown> {
+  if (!code) throw new Error(`No demo person acts at ${path}: the fixture leaves that role empty`);
+  const email = await as(ctx, code);
+  try {
+    return await ctx.api.call(email, 'POST', path, body);
+  } catch (error) {
+    if (
+      !target ||
+      !(error instanceof DemoApiError) ||
+      error.status !== 422 ||
+      error.code !== 'POLICY.CROSS_CHECK_UNCONFIRMED'
+    )
+      throw error;
+    const parsed = mismatchDetails.safeParse(error.details);
+    if (
+      !parsed.success ||
+      !parsed.data.mismatches.every(
+        (row) =>
+          row.requestId === target.requestId &&
+          row.questionCode === target.questionCode &&
+          (target.lineIds === undefined
+            ? row.employeeId === undefined
+            : row.employeeId !== undefined && target.lineIds.includes(row.employeeId)),
+      )
+    )
+      throw error;
+    const confirmations = parsed.data.mismatches.map((row) => ({
+      ...(target.lineIds === undefined ? { requestId: row.requestId } : { employeeId: row.employeeId }),
+      questionCode: row.questionCode,
+      note: target.note,
+    }));
+    return ctx.api.call(email, 'POST', path, { ...z.record(z.string(), z.unknown()).parse(body), confirmations });
+  }
 }
 
 type Handler = (ctx: DemoRunContext, scenario: DemoRequestScenario, request: RequestWire) => Promise<void>;
@@ -159,6 +216,13 @@ async function decideNeed(
     assignee,
     `/access-requests/${request.id}/need-decision`,
     needBody(ctx, scenario, decision, checklist),
+    decision === 'APPROVE'
+      ? {
+          requestId: request.id,
+          questionCode: '1.2-08',
+          note: `${tag(ctx, scenario.key)} Both rights are needed for this demo scenario.`,
+        }
+      : undefined,
   );
 }
 
@@ -172,12 +236,13 @@ async function decideSpend(
   const approver = ctx.fixture.approvalRoles.SPENDING_APPROVER;
   const checklist = await checklistOf(ctx, approver, '1.7');
   if (scenario.beneficiaries && decision === 'APPROVE') {
-    await post(
-      ctx,
-      approver,
-      `/access-requests/${request.id}/line-spend-decisions`,
-      lineSpendBody(ctx, scenario, checklist),
-    );
+    const body = lineSpendBody(ctx, scenario, checklist);
+    await post(ctx, approver, `/access-requests/${request.id}/line-spend-decisions`, body, {
+      requestId: request.id,
+      questionCode: '1.7-08',
+      lineIds: body.lines.filter((line) => line.decision === 'APPROVE').map((line) => line.employeeId),
+      note: `${tag(ctx, scenario.key)} Both rights are needed for this demo scenario.`,
+    });
     return;
   }
   await post(
@@ -185,6 +250,13 @@ async function decideSpend(
     approver,
     `/access-requests/${request.id}/spend-approval`,
     spendBody(ctx, scenario, decision, checklist),
+    decision === 'APPROVE'
+      ? {
+          requestId: request.id,
+          questionCode: '1.7-08',
+          note: `${tag(ctx, scenario.key)} Both rights are needed for this demo scenario.`,
+        }
+      : undefined,
   );
 }
 

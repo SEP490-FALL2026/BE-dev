@@ -69,6 +69,12 @@ B2 pushed c80eeaabbdb750cd6d6d9ffa848c54555fd4da47
 
 Vòng sửa 1: fixture monthly thêm flags: []; bốn example đổi placeholder ngắn (4 unit mới RED→GREEN); D-37 được Owner duyệt đúng một dòng chẩn đoán seed; D-39 sửa nhóm OTHER/lifecycle của bốn spec integration mới, giữ mọi assertion. Quick cuối 148 unit/17 spec, 352 gates/17 suites, 12 TS lint và các bước exit 0; integration chỉ viết, chưa GREEN lại trên CI. Đã commit/push vòng sửa 1 `b271f66e8c53853dcb93fe85e82efa72f790c66b`; lượt kiểm lại [46363270183](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46363270183) đang chạy trên đúng ref. D-40 xin đúng hai file seed; D-41 xin patch ba test cũ; cả hai chưa có quyền và chưa áp. Source seed và ba test cũ ngoài scope giữ nguyên, không coi là nợ nền hoặc ngoại lệ thêm. Cron đã đọc lại Disabled, stop marker True.
 
+## CI1 vòng sửa 2 đang kiểm
+
+Owner đã duyệt D-40 đúng hai file seed và D-41 đúng patch ba test cũ. Đã áp D-41 sau kiểm hash/apply --check; D-40 có RED 4 fail/22 pass → GREEN 26, cuối 29 seed + 5 checklist-kit unit = 34 pass. Quick typecheck/lint 5 TS/arch/rules/export/format exit 0; 352 gates. Tám mutation đang chạy và restore trước commit. Source/rules ngoài đúng hai file seed không đổi, không chạy seed/DB local.
+
+CI1 kiểm lại 46363270183: HTTP 1 fail/2931 pass, chỉ ngoại lệ C0; lỗi ví dụ đã hết. Unit quality 10917 pass/977 suites, gates 352 pass; quality sau đó đỏ hai script test cũ ở capability-graph (50 thay vì 51 và card thiếu L1 policy-cross-check), nên M2 drift vẫn skipped. D-42 xin đúng README requests + script literal/card; proposal chưa áp, chờ Owner. Các shard PostgreSQL còn chạy; không kết luận cổng.
+
 ## CI kỹ thuật bổ sung — failure, chưa thay thế cổng nghiệp vụ
 
 [46294459075](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46294459075), head `61fe8b16833fa53eab9239e10e07507f10ff68bf`. Chạy sớm vì B1 dừng, không thay thế cổng nghiệp vụ sau B5. Trước dispatch: export/graph/routes/capabilities requests + ai-assist exit 0, 479 operations, không API drift.

@@ -251,3 +251,123 @@ describe('finding the request of a scenario whose requester can no longer sign i
     expect(signIn).not.toHaveBeenCalled();
   });
 });
+
+describe('seed approvals confirm only the cross-check pairs the API refused (D-40)', () => {
+  const requestId = '11111111-1111-4111-8111-111111111111';
+  const approvedId = '22222222-2222-4222-8222-222222222222';
+  const rejectedId = '33333333-3333-4333-8333-333333333333';
+  const fixture = (
+    kind: 'need' | 'spend' | 'group',
+    details?: unknown,
+    repeat = false,
+    code = 'POLICY.CROSS_CHECK_UNCONFIRMED',
+    status = 422,
+    clean = false,
+  ) => {
+    const questionCode = kind === 'need' ? '1.2-08' : '1.7-08';
+    const mismatch = {
+      requestId,
+      questionCode,
+      factCode: 'SAME_GROUP_HELD',
+      ...(kind === 'group' ? { employeeId: approvedId } : {}),
+    };
+    const error = new DemoApiError('POST', '/decision', status, code, details ?? { mismatches: [mismatch] });
+    const writes: Record<string, unknown>[] = [];
+    const call = jest.fn((_email: string, method: string, _path: string, body?: unknown) => {
+      if (method === 'GET')
+        return Promise.resolve({
+          policyVersionId: 'v1',
+          step: { checklist: [{ code: questionCode, check: 'PERSON' }] },
+        });
+      writes.push(body as Record<string, unknown>);
+      if (!clean && (writes.length === 1 || repeat)) return Promise.reject(error);
+      return Promise.resolve({});
+    });
+    const ctx = ctxOf({
+      api: { call, signIn: jest.fn() },
+      ids: {
+        employees: new Map([
+          ['NV-BOD1', approvedId],
+          ['NV-BOD2', rejectedId],
+        ]),
+      },
+    });
+    const scenario = scenarioOf(
+      kind === 'group' ? { beneficiaries: ['NV-BOD1', 'NV-BOD2'], rejectedLines: ['NV-BOD2'] } : {},
+    );
+    const req = { id: requestId, needStep: { assignee: { employeeCode: ctx.fixture.people[0].code } } } as RequestWire;
+    const action = kind === 'need' ? 'NEED_APPROVE' : 'APPROVE_SPEND';
+    return {
+      error,
+      writes,
+      mismatch,
+      run: (asked: Parameters<typeof perform>[3] = action) => perform(ctx, scenario, req, asked),
+    };
+  };
+  it.each(['need', 'spend', 'group'] as const)(
+    'confirms %s once with the exact pair and a dataset note',
+    async (kind) => {
+      const f = fixture(kind);
+      await f.run();
+      expect(f.writes).toHaveLength(2);
+      expect(f.writes[0]).not.toHaveProperty('confirmations');
+      const expected =
+        kind === 'group'
+          ? { employeeId: approvedId, questionCode: '1.7-08' }
+          : { requestId, questionCode: f.mismatch.questionCode };
+      expect(f.writes[1].confirmations).toEqual([
+        { ...expected, note: expect.stringContaining('[SV-R99]') as unknown },
+      ]);
+      expect(f.writes[1]).toMatchObject(f.writes[0]);
+    },
+  );
+  it.each([
+    {
+      mismatches: [
+        {
+          requestId: '44444444-4444-4444-8444-444444444444',
+          questionCode: '1.7-08',
+          factCode: 'SAME_GROUP_HELD',
+          employeeId: approvedId,
+        },
+      ],
+    },
+    { mismatches: [{ requestId, questionCode: '1.2-08', factCode: 'SAME_GROUP_HELD', employeeId: approvedId }] },
+    { mismatches: [{ requestId, questionCode: '1.7-08', factCode: 'SAME_GROUP_HELD', employeeId: rejectedId }] },
+    { mismatches: [] },
+    { mismatches: 'invalid' },
+  ])('does not confirm unrelated, rejected or malformed evidence %j', async (details) => {
+    const f = fixture('group', details);
+    await expect(f.run()).rejects.toBe(f.error);
+    expect(f.writes).toHaveLength(1);
+  });
+  it.each(['NEED_REJECT', 'NEED_RETURN', 'REJECT_SPEND', 'RETURN_SPEND'] as const)(
+    'does not retry %s',
+    async (action) => {
+      const f = fixture(action.startsWith('NEED_') ? 'need' : 'spend');
+      await expect(f.run(action)).rejects.toBe(f.error);
+      expect(f.writes).toHaveLength(1);
+    },
+  );
+  it('propagates a second conflict without a third POST', async () => {
+    const f = fixture('need', undefined, true);
+    await expect(f.run()).rejects.toBe(f.error);
+    expect(f.writes).toHaveLength(2);
+  });
+  it('leaves a clean approval at exactly one POST with no confirmation', async () => {
+    const f = fixture('need', undefined, false, 'POLICY.CROSS_CHECK_UNCONFIRMED', 422, true);
+    await f.run();
+    expect(f.writes).toHaveLength(1);
+    expect(f.writes[0]).not.toHaveProperty('confirmations');
+  });
+  it.each([409, 500])('does not retry status %s even with a matching error code', async (status) => {
+    const f = fixture('need', undefined, false, 'POLICY.CROSS_CHECK_UNCONFIRMED', status);
+    await expect(f.run()).rejects.toBe(f.error);
+    expect(f.writes).toHaveLength(1);
+  });
+  it('keeps every other API refusal unchanged', async () => {
+    const f = fixture('need', undefined, false, 'POLICY.CHECKLIST_HAS_NO');
+    await expect(f.run()).rejects.toBe(f.error);
+    expect(f.writes).toHaveLength(1);
+  });
+});
