@@ -21,6 +21,9 @@ type QuestionCode = (typeof questionCodes)[number];
 export interface ComposedAnalysisContext {
   wire: AnalysisContextV2;
   sources: AnalysisFacts[];
+  factPeople: ReadonlyMap<string, string>;
+  questionPeople: ReadonlyMap<string, string>;
+  groupMembers: string[];
   stepKinds: ('NEED' | 'SPEND')[];
 }
 
@@ -46,7 +49,7 @@ function pairsOf(sources: readonly AnalysisFacts[]): AnalysisContextV2['pairTask
   return pairs.slice(0, 6);
 }
 
-export function composeAnalysisContext(rows: readonly AnalysisFacts[]): ComposedAnalysisContext {
+function composeIndividual(rows: readonly AnalysisFacts[]): ComposedAnalysisContext {
   const sources = rows.slice(0, 6);
   const requests = sources.map((row, index) => ({
     ref: requestRef(index),
@@ -81,9 +84,68 @@ export function composeAnalysisContext(rows: readonly AnalysisFacts[]): Composed
     .map((entry, at) => ({ ...entry, slot: ref('Q', at) }));
   return {
     sources,
+    factPeople: new Map(),
+    questionPeople: new Map(),
+    groupMembers: [],
     stepKinds: sources.map((source) => (source.role === 'NEED' ? 'NEED' : 'SPEND')),
     wire: { requests, facts, relationTasks, pairTasks: pairsOf(sources), questionSlots },
   };
+}
+
+function composeGroup(rows: readonly AnalysisFacts[]): ComposedAnalysisContext {
+  const context = composeIndividual(rows.slice(0, 1));
+  const requestRef = context.wire.requests[0].ref;
+  const sorted = [...rows].sort(
+    (a, b) =>
+      Number(b.facts.some((item) => item.code === 'SAME_GROUP_HELD')) -
+      Number(a.facts.some((item) => item.code === 'SAME_GROUP_HELD')),
+  );
+  const eligible = sorted
+    .flatMap((row) =>
+      row.facts.flatMap((entry) =>
+        quoteableFacts.includes(entry.code as FactCode) && row.employeeId
+          ? [{ source: row, code: entry.code as FactCode, label: truncate(entry.label, 500) }]
+          : [],
+      ),
+    )
+    .slice(0, 12);
+  const facts = eligible.map(({ code, label }, index) => ({ id: ref('F', index), code, label, requestRef }));
+  const people = new Set(eligible.flatMap(({ source }) => source.employeeId ?? []));
+  const questions = sorted
+    .filter((source) => source.employeeId && people.has(source.employeeId))
+    .flatMap((source) =>
+      questionCandidatesOf(source).flatMap((code) =>
+        questionCodes.includes(code as QuestionCode) ? [{ source, findingCode: code as QuestionCode }] : [],
+      ),
+    )
+    .slice(0, 8);
+  const questionSlots = questions.map(({ findingCode }, index) => ({ slot: ref('Q', index), findingCode, requestRef }));
+  return {
+    ...context,
+    factPeople: new Map(
+      facts.flatMap((fact, index) => {
+        const employee = eligible[index].source.employeeId;
+        return employee ? [[fact.id, employee] as const] : [];
+      }),
+    ),
+    questionPeople: new Map(
+      questionSlots.flatMap((slot, index) => {
+        const employee = questions[index].source.employeeId;
+        return employee ? [[slot.slot, employee] as const] : [];
+      }),
+    ),
+    groupMembers: [...people],
+    wire: {
+      ...context.wire,
+      facts,
+      questionSlots,
+      relationTasks: facts.map(({ id }) => ({ key: requestRef + '_' + id, requestRef, factId: id })),
+    },
+  };
+}
+
+export function composeAnalysisContext(rows: readonly AnalysisFacts[]): ComposedAnalysisContext {
+  return rows[0]?.subjectKind === 'GROUP' ? composeGroup(rows) : composeIndividual(rows);
 }
 
 export function fingerprintOf(

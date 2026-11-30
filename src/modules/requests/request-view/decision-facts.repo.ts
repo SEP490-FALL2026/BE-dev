@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../../../generated/prisma/client';
+import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { ENDED_STATES, HELD_ROUTING_ROWS } from '../access-request/access-request.types';
@@ -36,7 +36,10 @@ const factsSelect = {
       budgetYear: true,
       amountCurrency: true,
       beneficiaries: { select: { employeeId: true } },
-      lines: { orderBy: { employeeId: 'asc' }, select: { employeeId: true, state: true } },
+      lines: {
+        orderBy: { beneficiary: { position: 'asc' } },
+        select: { employeeId: true, state: true, needStepId: true },
+      },
       assessment: { select: { equivalentPlanId: true } },
       replies: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1, select: { note: true } },
       budgetChecks: {
@@ -111,21 +114,39 @@ export class DecisionFactsRepo {
   }
 
   async page(employeeId: string, skip: number, take: number) {
-    const where = heldBy(employeeId);
-    const [items, total] = await this.prisma.$transaction(
-      [
-        this.prisma.accessRequestStep.findMany({
-          where,
-          skip,
-          take,
-          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-          select: stepSelect,
-        }),
-        this.prisma.accessRequestStep.count({ where }),
-      ],
-      { isolationLevel: 'RepeatableRead' },
-    );
-    return { items, total };
+    const rows = await this.prisma.$queryRaw<
+      { id: string | null; requestId: string | null; employeeId: string | null; total: number }[]
+    >(Prisma.sql`WITH eligible AS (
+        SELECT s.id, s.request_id, s.created_at, l.employee_id, b.position
+        FROM access_request_steps s
+        JOIN access_requests r ON r.id = s.request_id
+        LEFT JOIN access_request_lines l ON r.type = 'GROUP_GRANT' AND l.request_id = r.id
+          AND ((s.kind = 'NEED' AND l.need_step_id = s.id AND l.state = 'AWAITING_NEED')
+            OR (s.kind = 'SPEND_APPROVAL' AND l.state = 'NEED_CONFIRMED'))
+        LEFT JOIN access_request_beneficiaries b ON b.request_id = l.request_id AND b.employee_id = l.employee_id
+        WHERE s.assignee_employee_id = ${employeeId}::uuid AND s.state = 'PENDING'
+          AND (r.type <> 'GROUP_GRANT' OR l.employee_id IS NOT NULL)
+          AND (
+            (s.kind = 'SPEND_APPROVAL' AND r.state = 'AWAITING_SPEND_DECISION')
+            OR (
+              s.kind = 'NEED' AND s.routing_row IN (${Prisma.join(HELD_ROUTING_ROWS)})
+              AND r.state = 'PENDING' AND r.requester_employee_id <> ${employeeId}::uuid
+              AND NOT EXISTS (SELECT 1 FROM access_request_beneficiaries own
+                WHERE own.request_id = r.id AND own.employee_id = ${employeeId}::uuid)
+            )
+          )
+      )
+      SELECT page.id, page.request_id AS "requestId", page.employee_id AS "employeeId", totals.total
+      FROM (SELECT count(*)::int AS total FROM eligible) totals
+      LEFT JOIN LATERAL (
+        SELECT * FROM eligible ORDER BY created_at, id, position OFFSET ${skip} LIMIT ${take}
+      ) page ON true ORDER BY page.created_at, page.id, page.position`);
+    return {
+      items: rows.flatMap(({ id, requestId, employeeId: lineEmployeeId }) =>
+        id && requestId ? [{ id, requestId, employeeId: lineEmployeeId }] : [],
+      ),
+      total: rows[0]?.total ?? 0,
+    };
   }
 
   openStep(id: string) {

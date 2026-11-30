@@ -3,6 +3,7 @@ import { TransactionRunner, type DbTx } from '../../../infrastructure/database/t
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
+import { crossCheckKey } from '../policy-cross-check/policy-cross-check.policy';
 import { PolicyCrossCheckService } from '../policy-cross-check/policy-cross-check.service';
 import type { CrossCheckResult } from '../policy-cross-check/policy-cross-check.types';
 import { DecisionFactsRepo, type DecisionFactsRow, type DecisionStepCursor } from '../request-view/decision-facts.repo';
@@ -20,7 +21,7 @@ function requestEmployee(row: DecisionFactsRow): string | null {
   return row.request.type === 'GROUP_GRANT' ? null : (row.request.beneficiaries[0]?.employeeId ?? null);
 }
 
-function sourceRow(row: DecisionFactsRow) {
+function sourceRow(row: DecisionFactsRow, lineEmployeeId?: string) {
   const { request } = row;
   const isGroup = request.type === 'GROUP_GRANT';
   return {
@@ -31,15 +32,13 @@ function sourceRow(row: DecisionFactsRow) {
     organizationId: request.organizationId,
     departmentId: request.departmentId,
     ticketId: request.ticketId,
-    employeeId: requestEmployee(row),
+    employeeId: lineEmployeeId ?? requestEmployee(row),
     planId: request.planId,
     equivalentPlanId: request.assessment?.equivalentPlanId ?? null,
     businessReason: request.businessReason,
     replyNote: request.replies[0]?.note ?? null,
     termMonths: request.termMonths,
-    quantity: isGroup
-      ? request.lines.filter((line) => line.state === (row.kind === 'NEED' ? 'AWAITING_NEED' : 'NEED_CONFIRMED')).length
-      : 1,
+    quantity: 1,
     budgetCheck: request.budgetChecks[0] ?? null,
     reserveConfirmation: row.reserveConfirmation,
     amountMinor: request.amountMinor,
@@ -48,6 +47,41 @@ function sourceRow(row: DecisionFactsRow) {
     costCenterId: request.costCenterId,
     openedAt: row.createdAt.toISOString(),
   };
+}
+
+function groupedSources(rows: readonly DecisionFactsRow[], requestIds: readonly string[]) {
+  const byRequest = new Map<string, DecisionFactsRow[]>();
+  for (const row of rows) {
+    const saved = byRequest.get(row.requestId) ?? [];
+    saved.push(row);
+    byRequest.set(row.requestId, saved);
+  }
+  return [...new Set(requestIds)].flatMap((id) => {
+    const rows = byRequest.get(id) ?? [];
+    const [first] = rows;
+    if (!first) return [];
+    if (first.request.type !== 'GROUP_GRANT') return [sourceRow(first)];
+    const lines = rows.flatMap(groupLines);
+    return lines.length ? lines : [sourceRow(first)];
+  });
+}
+
+function groupLines(row: DecisionFactsRow) {
+  return row.request.lines
+    .filter((line) =>
+      row.kind === 'NEED'
+        ? line.needStepId === row.id && line.state === 'AWAITING_NEED'
+        : line.state === 'NEED_CONFIRMED',
+    )
+    .map((line) => sourceRow(row, line.employeeId));
+}
+
+function subjectKey(row: ReturnType<typeof sourceRow>) {
+  return crossCheckKey(row.requestId, lineEmployeeOf(row));
+}
+
+function lineEmployeeOf(row: ReturnType<typeof sourceRow>) {
+  return row.subjectKind === 'GROUP' ? row.employeeId : null;
 }
 
 type ActiveAnalysisItems = Awaited<ReturnType<PolicyChecklistApi['analysisItemsInForce']>>;
@@ -73,13 +107,7 @@ export class RequestsDecisionFactsApi {
 
     const rows = await this.facts.held(employeeId, requestIds, tx);
     if (rows.length === 0) return [];
-    const byRequest = new Map<string, DecisionFactsRow>();
-    for (const row of rows) if (!byRequest.has(row.requestId)) byRequest.set(row.requestId, row);
-
-    const sources = [...new Set(requestIds)].flatMap((id) => {
-      const row = byRequest.get(id);
-      return row ? [sourceRow(row)] : [];
-    });
+    const sources = groupedSources(rows, requestIds);
     const planIds = [...new Set(sources.flatMap((row) => (row.planId === null ? [] : [row.planId])))];
     const similar = await this.catalog.similarPlanIdsOf(planIds, { includeSameApplication: true }, tx);
     const peerCandidates = sources.filter((row) => row.role !== 'SPEND' && row.employeeId !== null);
@@ -125,7 +153,7 @@ export class RequestsDecisionFactsApi {
           requestId: peer.id,
           plan: peer.planId === null ? null : (plans.get(peer.planId) ?? null),
         })),
-        sameGroupHeld: checks.results.get(row.requestId) ?? null,
+        sameGroupHeld: checks.results.get(subjectKey(row)) ?? null,
         ...checklistCodes(row, checks.items),
       };
     });
@@ -214,7 +242,9 @@ export class RequestsDecisionFactsApi {
     for (const stepCode of ['1.2', '1.7'] as const) {
       const codes = active.get(stepCode)?.crossCheckCodes ?? [];
       if (codes.length === 0) continue;
-      const items = rows.filter((row) => stepCodeOf(row) === stepCode).map((row) => ({ requestId: row.requestId }));
+      const items = rows
+        .filter((row) => stepCodeOf(row) === stepCode)
+        .map((row) => ({ requestId: row.requestId, lineEmployeeId: lineEmployeeOf(row) }));
       if (items.length === 0) continue;
       const checks = await this.crossCheck.check(tx, {
         stepCode,
@@ -229,7 +259,7 @@ export class RequestsDecisionFactsApi {
         })),
         confirmations: [],
       });
-      for (const result of checks) results.set(result.requestId, result);
+      for (const result of checks) results.set(crossCheckKey(result.requestId, result.lineEmployeeId), result);
     }
   }
 }

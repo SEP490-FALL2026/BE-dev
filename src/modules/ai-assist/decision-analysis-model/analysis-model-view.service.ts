@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { RequestsDecisionFactsApi } from '../../requests/public/requests-decision-facts.api';
-import { DecisionAnalysisModelPort, type AnalysisModelView } from '../decision-analysis/decision-analysis-model.types';
+import {
+  analysisModelKey,
+  analysisReadingKey,
+  DecisionAnalysisModelPort,
+  type AnalysisModelView,
+} from '../decision-analysis/decision-analysis-model.types';
 import type { AnalysisReadings } from '../decision-analysis/decision-analysis.types';
 import type { AnalysisFacts } from '../decision-analysis/analysis-facts.types';
 import {
@@ -14,10 +19,17 @@ import { AnalysisRunService } from './analysis-run.service';
 import { AnalysisWorkService } from './analysis-work.service';
 
 const payload = z.object({
-  tasks: z.array(z.object({ requestId: z.string(), purpose: z.enum(['STATES_TASK', 'NO_TASK']) })),
+  tasks: z.array(
+    z.object({
+      requestId: z.string(),
+      lineEmployeeId: z.string().nullable().optional(),
+      purpose: z.enum(['STATES_TASK', 'NO_TASK']),
+    }),
+  ),
   relations: z.array(
     z.object({
       requestId: z.string(),
+      lineEmployeeId: z.string().nullable().optional(),
       factCode: z.enum(['SAME_GROUP_HELD', 'DEPT_HAS_EQUIVALENT', 'EQUIVALENT_ASSESSED', 'TERM']),
       relation: z.enum(['SILENT', 'CONTRADICTS', 'CONSISTENT']),
       quote: z.string().nullable(),
@@ -32,7 +44,14 @@ const payload = z.object({
       relation: z.enum(['SAME', 'ONE_MISSING', 'DISTINCT']),
     }),
   ),
-  questions: z.array(z.object({ requestId: z.string(), findingCode: z.string(), text: z.string() })),
+  questions: z.array(
+    z.object({
+      requestId: z.string(),
+      lineEmployeeId: z.string().nullable().optional(),
+      findingCode: z.string(),
+      text: z.string(),
+    }),
+  ),
 });
 
 const empty = (modelStatus: AnalysisModelView['modelStatus']): AnalysisModelView => ({
@@ -45,6 +64,33 @@ const empty = (modelStatus: AnalysisModelView['modelStatus']): AnalysisModelView
   pairs: [],
 });
 
+function storedReadings(data: z.output<typeof payload>, rows: readonly AnalysisFacts[]) {
+  const readings = new Map<string, AnalysisReadings>();
+
+  for (const row of rows) {
+    const id = row.requestId;
+    const pair = data.pairs.find(
+      (value) => (value.requestIdA === id || value.requestIdB === id) && value.relation !== 'DISTINCT',
+    );
+    const person = row.subjectKind === 'GROUP' ? row.employeeId : null;
+    const matches = (entry: { requestId: string; lineEmployeeId?: string | null }) =>
+      entry.requestId === id && (entry.lineEmployeeId ?? null) === person;
+    const task = data.tasks.find(matches);
+    const relations = data.relations.filter(matches);
+    if (row.subjectKind === 'GROUP' && !task && relations.length === 0) continue;
+    readings.set(analysisReadingKey(row), {
+      reason: task?.purpose,
+      facts: relations.map((value) => ({
+        factCode: value.factCode,
+        relation: value.relation,
+        ...(value.quote ? { quote: value.quote } : {}),
+      })),
+      duplicate: pair?.relation,
+    });
+  }
+  return readings;
+}
+
 function storedView(record: RequestAnalysisRecord, rows: readonly AnalysisFacts[]): AnalysisModelView {
   const checked = payload.safeParse(record.readings);
   const status =
@@ -53,32 +99,12 @@ function storedView(record: RequestAnalysisRecord, rows: readonly AnalysisFacts[
       : record.status === 'DONE'
         ? 'DONE'
         : 'PENDING';
-  const readings = new Map<string, AnalysisReadings>();
-  if (checked.success) {
-    for (const row of rows) {
-      const id = row.requestId;
-      const pair = checked.data.pairs.find(
-        (value) => (value.requestIdA === id || value.requestIdB === id) && value.relation !== 'DISTINCT',
-      );
-      readings.set(id, {
-        reason: checked.data.tasks.find((value) => value.requestId === id)?.purpose,
-        facts: checked.data.relations
-          .filter((value) => value.requestId === id)
-          .map((value) => ({
-            factCode: value.factCode,
-            relation: value.relation,
-            ...(value.quote ? { quote: value.quote } : {}),
-          })),
-        duplicate: pair?.relation,
-      });
-    }
-  }
   return {
     analysisId: record.id,
     invocationId: record.invocationId,
     modelStatus: status,
     simulated: record.providerMode === 'SIMULATED',
-    readings,
+    readings: checked.success ? storedReadings(checked.data, rows) : new Map(),
     questions: checked.success ? checked.data.questions : [],
     pairs: checked.success ? checked.data.pairs : [],
   };
@@ -127,7 +153,7 @@ export class AnalysisModelViewService implements DecisionAnalysisModelPort {
     const mode = await this.queue.mode();
     if (!mode || facts.length === 0) return new Map();
     const inputs: NewRequestAnalysis[] = facts.flatMap((row) => {
-      if (!row.organizationId) return [];
+      if (!row.organizationId || row.subjectKind === 'GROUP') return [];
       const context = composeAnalysisContext([row]);
       return [
         {
@@ -157,7 +183,23 @@ export class AnalysisModelViewService implements DecisionAnalysisModelPort {
           : empty('PENDING'),
       );
     }
+    await this.resolveGroups(facts, views);
     if (records.length !== inputs.length) this.loop.wake();
     return views;
+  }
+
+  private async resolveGroups(facts: readonly AnalysisFacts[], views: Map<string, AnalysisModelView>) {
+    const groups = new Map<string, AnalysisFacts[]>();
+    for (const row of facts) {
+      if (row.subjectKind !== 'GROUP') continue;
+      const key = analysisModelKey(row);
+      const group = groups.get(key) ?? [];
+      group.push(row);
+      groups.set(key, group);
+    }
+    const models = await Promise.all(
+      [...groups].map(async ([key, rows]) => [key, await this.resolve('GROUP', rows[0].requestId, rows)] as const),
+    );
+    for (const [key, model] of models) views.set(key, model);
   }
 }

@@ -39,4 +39,25 @@ describe('analysis fingerprint', () => {
     expect(context.wire.requests[0].ref).toBe('R001');
     expect(JSON.stringify(context.wire)).not.toContain('request-a');
   });
+
+  it('describes a group reason once and keeps at most twelve prioritized employee-fact pairs', () => {
+    const group = Array.from({ length: 20 }, (_, index) => ({
+      ...source,
+      subjectKind: 'GROUP' as const,
+      employeeId: 'member-' + index,
+      facts: [
+        {
+          code: index === 19 ? ('SAME_GROUP_HELD' as const) : ('TERM' as const),
+          label: 'fact ' + index,
+          observedAt: '2026-11-30',
+          source: 'system' as const,
+        },
+      ],
+    }));
+    const context = composeAnalysisContext(group);
+    expect(context.wire.requests).toHaveLength(1);
+    expect(context.wire.relationTasks).toHaveLength(12);
+    expect(context.wire.facts[0]).toMatchObject({ label: 'fact 19', requestRef: 'R001' });
+    expect(context.factPeople.get('F01')).toBe('member-19');
+  });
 });

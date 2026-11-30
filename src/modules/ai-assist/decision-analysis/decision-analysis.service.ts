@@ -4,7 +4,12 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { RequestsDecisionFactsApi } from '../../requests/public/requests-decision-facts.api';
 import { DecisionAnalysisReadRepo } from './decision-analysis-read.repo';
-import { DecisionAnalysisModelPort, type AnalysisModelView } from './decision-analysis-model.types';
+import {
+  analysisModelKey,
+  analysisReadingKey,
+  DecisionAnalysisModelPort,
+  type AnalysisModelView,
+} from './decision-analysis-model.types';
 import { DecisionAnalysisError } from './decision-analysis.errors';
 import { AnalysisFactsService } from './facts/analysis-facts.service';
 import type { AnalysisFacts } from './analysis-facts.types';
@@ -39,11 +44,46 @@ function policyOf(row: AnalysisFacts) {
   };
 }
 
+function modelForLine(row: AnalysisFacts, model: ModelState | AnalysisModelView) {
+  const readings = 'readings' in model ? (model.readings.get(analysisReadingKey(row)) ?? null) : null;
+  const uncovered = row.subjectKind === 'GROUP' && model.modelStatus === 'DONE' && readings === null;
+  const source = uncovered
+    ? {
+        ...row,
+        facts: [
+          ...row.facts.slice(0, FACT_LIMIT - 1),
+          {
+            code: 'DATA_MISSING' as const,
+            label: 'The model did not read this group line.',
+            source: 'system' as const,
+            observedAt: row.facts[0]?.observedAt ?? new Date().toISOString(),
+          },
+        ],
+      }
+    : row;
+  return { source, readings, provisional: model.modelStatus !== 'DONE' || uncovered };
+}
+
+function selectGroupLine(rows: AnalysisFacts[], employeeId: string | undefined) {
+  if (employeeId === undefined) throw new DecisionAnalysisError('EMPLOYEE_REQUIRED');
+  const line = rows.find((row) => row.employeeId === employeeId);
+  if (!line) throw new DecisionAnalysisError('NOT_FOUND');
+  return line;
+}
+
+function analysisListKey(requestId: string, employeeId?: string | null, stepId?: string) {
+  return employeeId ? [requestId, employeeId, stepId].join(':') : requestId;
+}
+
+function listKeyOf(row: AnalysisFacts) {
+  return row.subjectKind === 'GROUP' ? analysisListKey(row.requestId, row.employeeId, row.stepId) : row.requestId;
+}
+
 function analysisOf(row: AnalysisFacts, model: ModelState | AnalysisModelView) {
   const policy = policyOf(row);
-  const readings = 'readings' in model ? (model.readings.get(row.requestId) ?? null) : null;
-  const { level, findings: found, questions } = ruleAnalysisOf(row, readings);
-  const facts = row.facts.slice(0, FACT_LIMIT).map((entry) => ({
+  const { source, readings, provisional } = modelForLine(row, model);
+  const { level, findings: found, questions } = ruleAnalysisOf(source, readings);
+  const facts = source.facts.slice(0, FACT_LIMIT).map((entry) => ({
     code: entry.code,
     label: entry.label,
     sourceKind: entry.source,
@@ -57,9 +97,10 @@ function analysisOf(row: AnalysisFacts, model: ModelState | AnalysisModelView) {
     simulated: model.simulated,
     requestId: row.requestId,
     stepId: row.stepId,
+    ...(row.subjectKind === 'GROUP' ? { employeeId: row.employeeId ?? undefined } : {}),
     stepKind: stepKindOf(row),
     level,
-    provisional: model.modelStatus !== 'DONE',
+    provisional,
     sourcesChecked: { done: facts.filter((entry) => entry.code !== 'DATA_MISSING').length, total: facts.length },
     policyChecks: policy.checks,
     policyPassed: { passed: policy.passed, total: policy.total },
@@ -68,7 +109,12 @@ function analysisOf(row: AnalysisFacts, model: ModelState | AnalysisModelView) {
     questions: questions.map((entry) => {
       const suggestion =
         'questions' in model
-          ? model.questions.find((item) => item.requestId === row.requestId && item.findingCode === entry.findingCode)
+          ? model.questions.find(
+              (item) =>
+                item.requestId === row.requestId &&
+                item.findingCode === entry.findingCode &&
+                (item.lineEmployeeId ?? null) === (row.subjectKind === 'GROUP' ? row.employeeId : null),
+            )
           : undefined;
       return { findingCode: entry.findingCode, text: suggestion?.text ?? entry.text, byModel: Boolean(suggestion) };
     }),
@@ -77,15 +123,16 @@ function analysisOf(row: AnalysisFacts, model: ModelState | AnalysisModelView) {
 
 function listItemOf(row: AnalysisFacts, model?: AnalysisModelView) {
   const policy = policyOf(row);
-  const { level, findings: found } = ruleAnalysisOf(row, model?.readings.get(row.requestId) ?? null);
+  const { level, findings: found } = ruleAnalysisOf(row, model?.readings.get(analysisReadingKey(row)) ?? null);
   const main = found[0];
   return {
     requestId: row.requestId,
-    employeeId: null,
+    employeeId: row.subjectKind === 'GROUP' ? row.employeeId : null,
     stepKind: stepKindOf(row),
     ticketRef: row.ticketId,
     level,
-    provisional: model?.modelStatus !== 'DONE',
+    provisional:
+      model?.modelStatus !== 'DONE' || (row.subjectKind === 'GROUP' && !model.readings.has(analysisReadingKey(row))),
     mainFinding: main ? { code: main.code, label: main.sentence } : null,
     policyPassed: { passed: policy.passed, total: policy.total },
   };
@@ -101,12 +148,22 @@ export class DecisionAnalysisService {
     @Optional() private readonly model?: DecisionAnalysisModelPort,
   ) {}
 
-  async forRequest(actor: AuthenticatedPrincipal, id: string) {
-    const [row] = await this.facts.collect(actor, [id]);
-    if (!row)
+  async forRequest(actor: AuthenticatedPrincipal, id: string, employeeId?: string) {
+    const rows = await this.facts.collect(actor, [id]);
+    const [first] = rows;
+    if (!first)
       throw new DecisionAnalysisError((await this.requests.requestExists(id)) ? 'NOT_STEP_HOLDER' : 'NOT_FOUND');
-    if (row.subjectKind === 'GROUP') throw new DecisionAnalysisError('EMPLOYEE_REQUIRED');
-    return { analysis: analysisOf(row, await this.resolveModel('REQUEST', id, [row])) };
+    if (first.subjectKind === 'GROUP') {
+      const line = selectGroupLine(rows, employeeId);
+      const model = await this.resolveModel(
+        'GROUP',
+        id,
+        rows.filter((row) => row.stepId === line.stepId),
+      );
+      return { analysis: analysisOf(line, model) };
+    }
+    if (employeeId !== undefined) throw new DecisionAnalysisError('UNEXPECTED_EMPLOYEE');
+    return { analysis: analysisOf(first, await this.resolveModel('REQUEST', id, [first])) };
   }
 
   async forTicket(actor: AuthenticatedPrincipal, id: string) {
@@ -163,7 +220,11 @@ export class DecisionAnalysisService {
       source.items.map((item) => item.requestId),
     );
     const models = await this.model?.resolveRequests(rows);
-    const items = rows.map((row) => listItemOf(row, models?.get(row.requestId)));
+    const byLine = new Map(rows.map((row) => [listKeyOf(row), row]));
+    const items = source.items.flatMap(({ requestId, employeeId, id }) => {
+      const row = byLine.get(analysisListKey(requestId, employeeId, id));
+      return row ? [listItemOf(row, models?.get(analysisModelKey(row)))] : [];
+    });
     if (!filtering) return { ...pageOf(items, source.total, query.page, query.pageSize), truncated: false };
     const filtered = items.filter((item) => query.levels?.includes(item.level));
     return {
@@ -172,7 +233,7 @@ export class DecisionAnalysisService {
     };
   }
 
-  private resolveModel(kind: 'REQUEST' | 'TICKET', id: string, rows: AnalysisFacts[]) {
+  private resolveModel(kind: 'REQUEST' | 'TICKET' | 'GROUP', id: string, rows: AnalysisFacts[]) {
     return (
       this.model?.resolve(kind, id, rows) ??
       this.modelOf(

@@ -26,16 +26,20 @@ export class DecisionAnalysisFeedbackService {
       verdict: 'USEFUL' | 'WRONG';
       note?: string;
     },
+    employeeId?: string,
   ) {
-    const { analysis } = await this.analyses.forRequest(actor, requestId);
+    const { analysis } = await this.analyses.forRequest(actor, requestId, employeeId);
     const target = input.findingCode
       ? analysis.findings.some((item) => item.code === input.findingCode)
       : analysis.facts.some((item) => item.code === input.factCode);
     if (!target) throw new DecisionAnalysisError('NOT_FOUND');
 
     return this.transactions.run(async (tx) => {
-      const [step] = await this.requests.factsOf(actor.employeeId, [requestId], tx);
-      if (!step || step.stepId !== analysis.stepId) throw new DecisionAnalysisError('NOT_STEP_HOLDER');
+      const steps = await this.requests.factsOf(actor.employeeId, [requestId], tx);
+      const step = steps.find(
+        (row) => row.stepId === analysis.stepId && (employeeId === undefined || row.employeeId === employeeId),
+      );
+      if (!step) throw new DecisionAnalysisError('NOT_STEP_HOLDER');
       const saved = await this.feedback.create(tx, {
         organizationId: step.organizationId,
         requestId,
@@ -57,6 +61,7 @@ export class DecisionAnalysisFeedbackService {
         after: {
           requestId,
           verdict: input.verdict,
+          ...(employeeId ? { lineEmployeeId: employeeId } : {}),
           findingCode: input.findingCode ?? null,
           factCode: input.factCode ?? null,
         },

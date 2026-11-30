@@ -122,4 +122,23 @@ describe('DecisionAnalysisService', () => {
     });
     expect(openStepsPage).toHaveBeenCalledWith('employee', 0, 200);
   });
+
+  it('reads the named group line and refuses a different employee', async () => {
+    const { service, collect } = setup();
+    const first = { ...fixture, subjectKind: 'GROUP', employeeId: 'member-a' };
+    const second = { ...first, employeeId: 'member-b', businessReason: 'Short' };
+    collect.mockResolvedValue([first, second]);
+    await expect(service.forRequest(caller, 'request')).rejects.toMatchObject({ reason: 'EMPLOYEE_REQUIRED' });
+    await expect(service.forRequest(caller, 'request', 'stranger')).rejects.toMatchObject({ reason: 'NOT_FOUND' });
+    await expect(service.forRequest(caller, 'request', 'member-b')).resolves.toMatchObject({
+      analysis: { employeeId: 'member-b', level: 'CONSIDER' },
+    });
+  });
+
+  it('rejects an explicit employee on a personal Request', async () => {
+    const { service } = setup();
+    await expect(service.forRequest(caller, 'request', 'beneficiary')).rejects.toMatchObject({
+      reason: 'UNEXPECTED_EMPLOYEE',
+    });
+  });
 });

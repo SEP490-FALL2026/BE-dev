@@ -14,6 +14,7 @@ import {
   DecisionAnalysisFeedbackBodyDto,
   DecisionAnalysisFeedbackResponseDto,
   DecisionAnalysisIdDto,
+  DecisionAnalysisLineQueryDto,
   DecisionAnalysisListResponseDto,
   DecisionAnalysisQueryDto,
   DecisionAnalysisResponseDto,
@@ -59,9 +60,13 @@ export class DecisionAnalysisController {
     ...invalid,
     examples: [VALIDATION_EXAMPLE, decisionAnalysisErrorExample('EMPLOYEE_REQUIRED')],
   })
-  async forRequest(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: DecisionAnalysisIdDto) {
+  async forRequest(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: DecisionAnalysisIdDto,
+    @Query() query: DecisionAnalysisLineQueryDto,
+  ) {
     try {
-      return await this.analyses.forRequest(actor, params.id);
+      return await this.analyses.forRequest(actor, params.id, query.employeeId);
     } catch (error) {
       throw toDecisionAnalysisApiException(error);
     }
@@ -117,9 +122,10 @@ export class DecisionAnalysisController {
     @CurrentPrincipal() actor: AuthenticatedPrincipal,
     @Param() params: DecisionAnalysisIdDto,
     @Body() input: DecisionAnalysisFeedbackBodyDto,
+    @Query() query: DecisionAnalysisLineQueryDto,
   ) {
     try {
-      return await this.feedback.record(actor, params.id, input);
+      return await this.feedback.record(actor, params.id, input, query.employeeId);
     } catch (error) {
       throw toDecisionAnalysisApiException(error);
     }

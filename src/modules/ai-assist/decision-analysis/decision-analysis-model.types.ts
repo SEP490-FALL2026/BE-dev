@@ -7,7 +7,7 @@ export interface AnalysisModelView {
   modelStatus: 'OFF' | 'PENDING' | 'DONE' | 'FAILED';
   simulated: boolean;
   readings: ReadonlyMap<string, AnalysisReadings>;
-  questions: { requestId: string; findingCode: string; text: string }[];
+  questions: { requestId: string; lineEmployeeId?: string | null; findingCode: string; text: string }[];
   pairs: { requestIdA: string; requestIdB: string; relation: string; quoteA: string | null; quoteB: string | null }[];
 }
 
@@ -18,4 +18,12 @@ export abstract class DecisionAnalysisModelPort {
     facts: readonly AnalysisFacts[],
   ): Promise<AnalysisModelView>;
   abstract resolveRequests(facts: readonly AnalysisFacts[]): Promise<ReadonlyMap<string, AnalysisModelView>>;
+}
+
+export function analysisReadingKey(row: AnalysisFacts): string {
+  return row.subjectKind === 'GROUP' ? [row.requestId, row.employeeId].join(':') : row.requestId;
+}
+
+export function analysisModelKey(row: AnalysisFacts): string {
+  return row.subjectKind === 'GROUP' ? [row.requestId, row.stepId].join(':') : row.requestId;
 }

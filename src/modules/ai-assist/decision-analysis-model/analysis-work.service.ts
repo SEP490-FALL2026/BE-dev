@@ -67,7 +67,8 @@ export class AnalysisWorkService {
       directRoles: [],
       roles: [],
     };
-    const facts = supplied ?? (await this.facts.collect(holder, ids));
+    const rows = supplied ?? (await this.facts.collect(holder, ids));
+    const facts = subject.kind === 'GROUP' ? rows.filter((row) => row.stepId === step.stepId) : rows;
     if (!facts.some((row) => row.stepId === step.stepId)) return null;
     const context = composeAnalysisContext(facts);
     const fingerprint = fingerprintOf(context, ANALYSIS_CONTEXT_VERSION, providerMode);

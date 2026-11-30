@@ -85479,7 +85479,8 @@
       "get": {
         "operationId": "accessRequestDecisionAnalysisGet",
         "parameters": [
-          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } },
+          { "name": "employeeId", "required": false, "in": "query", "schema": { "format": "uuid", "type": "string" } }
         ],
         "responses": {
           "200": {
@@ -85985,7 +85986,8 @@
       "post": {
         "operationId": "accessRequestDecisionAnalysisFeedback",
         "parameters": [
-          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } },
+          { "name": "employeeId", "required": false, "in": "query", "schema": { "format": "uuid", "type": "string" } }
         ],
         "requestBody": {
           "required": true,
@@ -144657,6 +144659,7 @@
                   },
                   "invocationId": { "type": "string", "format": "uuid", "nullable": true },
                   "requestId": { "type": "string", "format": "uuid" },
+                  "employeeId": { "type": "string", "format": "uuid" },
                   "stepId": { "type": "string", "format": "uuid" },
                   "stepKind": { "type": "string", "enum": ["NEED", "SPEND"] },
                   "policyChecks": {

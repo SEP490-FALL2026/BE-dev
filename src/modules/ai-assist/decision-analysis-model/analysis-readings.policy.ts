@@ -8,15 +8,9 @@ export function toStoredReadings(context: ComposedAnalysisContext, parsed: Analy
   return {
     tasks: Object.entries(parsed.readings).flatMap(([ref, entry]) => {
       const source = requests.get(ref);
-      return source
-        ? [
-            {
-              ...entry,
-              requestId: source.requestId,
-              lineEmployeeId: source.subjectKind === 'GROUP' ? source.employeeId : null,
-            },
-          ]
-        : [];
+      if (!source) return [];
+      const people = source.subjectKind === 'GROUP' ? context.groupMembers : [null];
+      return people.map((lineEmployeeId) => ({ ...entry, requestId: source.requestId, lineEmployeeId }));
     }),
     relations: context.wire.relationTasks.flatMap((task) => {
       const source = requests.get(task.requestRef);
@@ -28,7 +22,7 @@ export function toStoredReadings(context: ComposedAnalysisContext, parsed: Analy
               ...reading,
               requestId: source.requestId,
               factCode: code,
-              lineEmployeeId: source.subjectKind === 'GROUP' ? source.employeeId : null,
+              lineEmployeeId: context.factPeople.get(task.factId) ?? null,
             },
           ]
         : [];
@@ -42,7 +36,16 @@ export function toStoredReadings(context: ComposedAnalysisContext, parsed: Analy
     questions: context.wire.questionSlots.flatMap((slot) => {
       const source = requests.get(slot.requestRef);
       const text = parsed.questions[slot.slot];
-      return source && text ? [{ requestId: source.requestId, findingCode: slot.findingCode, text }] : [];
+      return source && text
+        ? [
+            {
+              requestId: source.requestId,
+              findingCode: slot.findingCode,
+              text,
+              lineEmployeeId: context.questionPeople.get(slot.slot) ?? null,
+            },
+          ]
+        : [];
     }),
   };
 }

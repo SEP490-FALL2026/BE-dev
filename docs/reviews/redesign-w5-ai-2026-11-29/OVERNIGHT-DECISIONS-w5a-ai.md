@@ -59,3 +59,9 @@ Tách provider hạn mức dùng chung vào module hạ tầng để API và b�
 Tự chốt cập nhật kỳ vọng thông điệp của HTTP spec từ PURCHASE_INVOICE.RECONCILIATION_READ sang PURCHASE_INVOICE.RECONCILIATION_FOUND theo SPEC §6.5 và D-6. OpenAPI vẫn 486 operation.
 
 Chỉ đọc kết quả COMPLETED theo vị trí tệp thấp nhất khi cả hai công tắc bật. Chỉ giá trị VERIFIED có phép so tuyệt đối. Số tiền được so bằng số thập phân và mã tiền tệ. Luật lệch so với cam kết của B8 vẫn theo nguồn Requests.
+
+## D-10 — Đọc và phân trang dòng nhóm của B13
+
+Trang theo bước và vị trí người ở repository đọc của Requests để phân trang và đếm tập dòng trước khi dựng thẻ. B2 nhận lineEmployeeId nên giữ đối chiếu trong một lô. Dùng chung query employeeId cho feedback #4 vì quyền và lỗi của route theo #1. Không thêm route, OpenAPI vẫn 486 operation.
+
+T6 chờ CI lần 2 theo PLAN §5 và SPEC §6.11. Backend CI có workflow_dispatch; nhánh tính năng không tự chạy khi push.
