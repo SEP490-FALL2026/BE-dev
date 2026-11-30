@@ -167,7 +167,7 @@ export class OperatingParametersController {
     @Body() body: SetParameterBodyDto,
   ) {
     try {
-      return toWire(await this.parameterChange.set(actor, params.key, body.value));
+      return toWire(await this.parameterChange.set(actor, params.key, body.value, body.reason));
     } catch (error) {
       throw toOperatingParametersApiException(error);
     }
@@ -189,6 +189,8 @@ export class OperatingParametersController {
       return {
         items: history.items.map((entry) => ({
           value: entry.value,
+          changedByAppUserId: entry.changedByAppUserId,
+          reason: entry.reason,
           from: entry.from.toISOString(),
           until: entry.until ? entry.until.toISOString() : null,
         })),

@@ -1,0 +1,142 @@
+import type { AuditActionEntry } from './audit-action-catalog.types';
+
+export const OPTIMIZATION_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
+  {
+    action: 'GHOST_SEAT.ACTIVITY_AFTER_DECISION',
+    label: 'Ghi nhận hoạt động phát sinh sau quyết định thu hồi ghế nhàn rỗi',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.CLOSED',
+    label: 'Đóng đề xuất thu hồi ghế nhàn rỗi',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.CREATED',
+    label: 'Tạo đề xuất thu hồi ghế phần mềm nhàn rỗi',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.DECIDED',
+    label: 'Quyết định phương án xử lý ghế phần mềm nhàn rỗi',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.ESCALATED',
+    label: 'Leo thang đề xuất ghế nhàn rỗi quá hạn phản hồi',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.EXEMPTION_REMINDED',
+    label: 'Nhắc rà soát lại quyền miễn trừ thu hồi ghế nhàn rỗi',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.G1_UPDATED',
+    label: 'Cập nhật mốc cảnh báo ghế nhàn rỗi sau quy tắc mới',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.HEAD_ASSIGNED',
+    label: 'Gán trưởng bộ phận xử lý đề xuất ghế nhàn rỗi',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.HOLDER_LEFT_MARKED',
+    label: 'Đánh dấu người giữ ghế đã nghỉ hoặc chuyển phòng ban',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.LEFT_TO_EXPIRE',
+    label: 'Chuyển đề xuất ghế nhàn rỗi sang chờ hết hạn tự nhiên',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.OVERDUE_NOTICED',
+    label: 'Gửi cảnh báo quá hạn xử lý ghế phần mềm nhàn rỗi',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.PAUSED',
+    label: 'Tạm dừng xử lý đề xuất thu hồi ghế nhàn rỗi',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.RECLAIM_OPENED',
+    label: 'Mở luồng thu hồi ghế phần mềm nhàn rỗi',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.REOPENED',
+    label: 'Mở lại đề xuất xử lý ghế phần mềm nhàn rỗi',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.RESUMED',
+    label: 'Tiếp tục xử lý đề xuất ghế nhàn rỗi',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.RETURNED',
+    label: 'Trả lại đề xuất ghế nhàn rỗi do sai người quyết định',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.ROUTED',
+    label: 'Điều phối đề xuất ghế nhàn rỗi tới người xử lý',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.RULE_RUN_REQUESTED',
+    label: 'Chạy quy tắc rà soát ghế phần mềm nhàn rỗi',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RULE_RUN'],
+  },
+  {
+    action: 'GHOST_SEAT.SUPERSEDED',
+    label: 'Thay thế đề xuất ghế nhàn rỗi bởi hồ sơ mới hơn',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.TIER_RAISED',
+    label: 'Nâng cấp mức cảnh báo đề xuất ghế nhàn rỗi',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT.WAITING_FOR_HEAD',
+    label: 'Đưa đề xuất ghế nhàn rỗi vào hàng chờ trưởng bộ phận',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_RECOMMENDATION'],
+  },
+  {
+    action: 'GHOST_SEAT_THRESHOLD.DELETED',
+    label: 'Xóa ngưỡng rà soát ghế nhàn rỗi theo gói phần mềm',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_THRESHOLD'],
+  },
+  {
+    action: 'GHOST_SEAT_THRESHOLD.SET',
+    label: 'Thiết lập ngưỡng rà soát ghế nhàn rỗi theo gói phần mềm',
+    module: 'optimization',
+    resourceTypes: ['GHOST_SEAT_THRESHOLD'],
+  },
+];

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../infrastructure/database/database.module';
+import { AuditActionsController } from './action-catalog/audit-actions.controller';
 import { AuditController } from './audit.controller';
 import { AuditQueryRepo } from './audit-query.repo';
 import { AuditQueryService } from './audit-query.service';
@@ -11,7 +12,7 @@ import { AuditQueryService } from './audit-query.service';
  */
 @Module({
   imports: [DatabaseModule],
-  controllers: [AuditController],
+  controllers: [AuditController, AuditActionsController],
   providers: [AuditQueryService, AuditQueryRepo],
 })
 export class AuditHttpModule {}

@@ -29,12 +29,13 @@ import { RequestsHttpModule } from '../modules/requests/requests-http.module';
 import { RequestsModule } from '../modules/requests/requests.module';
 import { ObservabilityModule } from '../infrastructure/observability/observability.module';
 import { HttpInfrastructureModule } from '../infrastructure/http/http-infrastructure.module';
+import { APP_USER_MESSAGES } from './messages/app-user-messages';
 
 @Module({
   imports: [
     ConfigurationModule,
     ObservabilityModule,
-    HttpInfrastructureModule,
+    HttpInfrastructureModule.register({ messages: APP_USER_MESSAGES }),
     HealthModule,
     QueueBoardModule,
     DatabaseModule,

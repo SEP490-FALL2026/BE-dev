@@ -22,7 +22,7 @@ export function submissionEvents(
     planned: readonly PlannedNeedStep<{ employeeId: string }>[];
     stepIds: readonly string[];
   },
-): AuditEventInput[] {
+): AuditEventInput<'ACCESS_REQUEST.SUBMITTED' | 'ACCESS_REQUEST.NEED_STEP_ROUTED' | 'ACCESS_REQUEST.LINES_ROUTED'>[] {
   const { organizationId, requestId, judged, planned, stepIds } = input;
   const { policy, unit, routing } = judged.assessed;
   const { pricing } = judged;

@@ -17,11 +17,11 @@ import {
   type MachineAccountOutcome,
 } from './machine-account.policy';
 
-const AUDIT_ACTION: Record<Exclude<MachineAccountOutcome, 'UNCHANGED'>, string> = {
+const AUDIT_ACTION = {
   FLAG_ON: 'LICENSE_ASSIGNMENT.MACHINE_ACCOUNT_FLAGGED',
   NOTE_CHANGED: 'LICENSE_ASSIGNMENT.MACHINE_ACCOUNT_NOTE_CHANGED',
   FLAG_OFF: 'LICENSE_ASSIGNMENT.MACHINE_ACCOUNT_UNFLAGGED',
-};
+} as const satisfies Record<Exclude<MachineAccountOutcome, 'UNCHANGED'>, string>;
 
 /**
  * Turning the flag "used for a machine account" of a seat on or off (`QĐ-110m`, `R-9`): the IT Admin says a personal seat of an IT Admin

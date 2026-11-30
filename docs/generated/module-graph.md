@@ -141,7 +141,7 @@ flowchart BT
   policies -->|4| identity_access
   policies -->|2| notifications
   policies -->|7| organization
-  requests -->|69| audit
+  requests -->|72| audit
   requests -->|39| budgets
   requests -->|62| catalog
   requests -->|2| devices
@@ -150,7 +150,7 @@ flowchart BT
   requests -->|70| licensing
   requests -->|15| notifications
   requests -->|14| operating_parameters
-  requests -->|114| organization
+  requests -->|115| organization
   requests -->|46| policies
   usage -->|10| audit
   usage -->|3| budgets

@@ -17,8 +17,19 @@ import { ProvisioningNotInChargeError } from './provisioning.errors';
 import type { ProvisioningTaskRecord } from './provisioning-task.types';
 import { ProvisioningTaskRepo } from './provisioning-task.repo';
 
+export type TaskWorkAction =
+  | 'ACCESS_CUT'
+  | 'CANCELLED'
+  | 'CLAIMED'
+  | 'CLOSED_FAILED'
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'HANDED_OFF'
+  | 'RETRY_REQUESTED'
+  | 'REVOCATION_COMPLETED';
+
 /** What a write of one of the actions decided: the audit action and the after-snapshot, or nothing changed. */
-export type TaskWrite = false | { action: string; after: Record<string, AuditValue> };
+export type TaskWrite = false | { action: TaskWorkAction; after: Record<string, AuditValue> };
 
 export interface TaskWorkContext {
   tx: DbTx;

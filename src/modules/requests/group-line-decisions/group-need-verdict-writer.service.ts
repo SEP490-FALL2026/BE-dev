@@ -16,6 +16,7 @@ import type {
   CrossCheckConfirmation,
 } from '../policy-cross-check/policy-cross-check.types';
 import { crossCheckAuditEvent } from '../policy-cross-check/cross-check-audit-event.mapper';
+import type { CrossCheckOverriddenEvent } from '../policy-cross-check/cross-check-audit-event.mapper';
 
 /**
  * Writes what the person decided of each of their people (`US-05-17` AC-3, AC-4): the decisions, the move of each line (a person
@@ -121,7 +122,7 @@ export class GroupNeedVerdictWriter {
   ): Promise<void> {
     if (!decided.crossCheck) return;
     const { results, confirmations } = decided.crossCheck;
-    const event = crossCheckAuditEvent(actor, decided.request.organizationId, {
+    const event: CrossCheckOverriddenEvent | null = crossCheckAuditEvent(actor, decided.request.organizationId, {
       requestId: decided.request.id,
       stepCode: '1.2',
       decision: decided.verdicts.some((line) => line.decision === 'APPROVE') ? 'APPROVE' : 'REJECT',

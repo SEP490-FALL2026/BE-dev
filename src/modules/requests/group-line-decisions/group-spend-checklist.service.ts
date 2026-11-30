@@ -10,6 +10,7 @@ import type { GroupDecisionMetadata } from '../group-request/group-decision.dto'
 import { PolicyCrossCheckService } from '../policy-cross-check/policy-cross-check.service';
 import type { CrossCheckConfirmation, CrossCheckResult } from '../policy-cross-check/policy-cross-check.types';
 import { crossCheckAuditEvent, recordedCrossChecks } from '../policy-cross-check/cross-check-audit-event.mapper';
+import type { CrossCheckOverriddenEvent } from '../policy-cross-check/cross-check-audit-event.mapper';
 import {
   needChecklistDecisionOf,
   peopleWithoutReason,
@@ -122,7 +123,7 @@ export class GroupSpendChecklist {
     if (!answered.crossCheck) return this.checklists.record(tx, recording);
     const { results, confirmations } = answered.crossCheck;
     await this.checklists.record(tx, recording, recordedCrossChecks(results, confirmations));
-    const overridden = crossCheckAuditEvent(actor, request.organizationId, {
+    const overridden: CrossCheckOverriddenEvent | null = crossCheckAuditEvent(actor, request.organizationId, {
       requestId: request.id,
       stepCode: '1.7',
       decision: answered.decision,

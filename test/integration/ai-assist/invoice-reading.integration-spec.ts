@@ -17,7 +17,7 @@ const setting = (key: string, value: string) =>
   request(h.server())
     .put('/api/v1/operating-parameters/' + key)
     .set('Authorization', 'Bearer ' + h.admin)
-    .send({ value });
+    .send({ value, reason: 'test change' });
 
 async function document(sizeBytes: number, owner = h.it1.appUserId) {
   const id = randomUUID();

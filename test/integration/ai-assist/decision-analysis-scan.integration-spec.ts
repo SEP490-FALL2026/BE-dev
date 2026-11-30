@@ -107,7 +107,7 @@ describe('durable decision-analysis scan', () => {
       request(h.server())
         .put('/api/v1/operating-parameters/AI_PROVIDER_MODE')
         .set('Authorization', 'Bearer ' + h.admin)
-        .send({ value });
+        .send({ value, reason: 'test change' });
 
     try {
       await setMode('MODEL').expect(200);

@@ -6,12 +6,16 @@ import { businessDate } from '../../../infrastructure/http/dto/business-date.dto
 /**
  * Only the shape and a generous bound are checked here. Whether a name is empty or too long, the kind fits the
  * application, the pricing model and the control level are present, or the note says what is lost is judged by the policy
- * and answers with its own `PLAN.*` code. The kind `K3` is accepted here on purpose: it is refused as a business rule.
+ * and answers with its own `PLAN.*` code. The retired kind `K3` is refused on inputs; output schemas keep it with a legacy
+ * note so existing `K3` records still validate.
  * A workspace profile has no field for a password: the object is strict.
  */
+const LEGACY_K3_DESCRIPTION =
+  'K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read.';
 const text = z.string().max(1000);
 const note = z.string().max(5000);
-const provisioningType = z.enum(['K1', 'K2', 'K3', 'K4', 'K5']);
+const provisioningTypeInput = z.enum(['K1', 'K2', 'K4', 'K5']);
+const provisioningType = z.enum(['K1', 'K2', 'K3', 'K4', 'K5']).meta({ description: LEGACY_K3_DESCRIPTION });
 const pricingModel = z.enum(['PER_SEAT', 'FLAT_RATE', 'CONCURRENT', 'CONSUMPTION', 'PER_HOST']);
 const controlLevel = z.enum(['FULL', 'PARTIAL', 'UNCONTROLLABLE']);
 const sharingPolicy = z.enum(['ALLOWED', 'NOT_ALLOWED']);
@@ -33,7 +37,7 @@ const referenceCommitmentMonths = z.union([z.literal(1), z.literal(12)]).meta({
 export const declarePlanBodySchema = z.strictObject({
   applicationId: z.uuid(),
   name: text,
-  provisioningType,
+  provisioningType: provisioningTypeInput,
   keyBinding: keyBinding.optional(),
   pricingModel: pricingModel.optional(),
   controlLevel: controlLevel.optional(),
@@ -48,7 +52,7 @@ export const declarePlanBodySchema = z.strictObject({
 /** The application cannot change: it is not a field here, so naming it is a validation error. */
 export const updatePlanBodySchema = z.strictObject({
   name: text.optional(),
-  provisioningType: provisioningType.optional(),
+  provisioningType: provisioningTypeInput.optional(),
   keyBinding: keyBinding.optional(),
   pricingModel: pricingModel.nullable().optional(),
   controlLevel: controlLevel.nullable().optional(),
@@ -89,7 +93,7 @@ export const workspaceProfileBodySchema = z.strictObject({
 
 export const listPlansQuerySchema = z.strictObject({
   applicationId: z.uuid().optional(),
-  provisioningType: provisioningType.optional(),
+  provisioningType: provisioningTypeInput.optional(),
   keyBinding: keyBinding.optional().meta({ description: 'Only the plans bound this way (K4 plans).' }),
   functionalGroupId: z
     .uuid()

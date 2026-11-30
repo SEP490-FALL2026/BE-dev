@@ -19,6 +19,7 @@ import type {
   CrossCheckConfirmation,
 } from '../policy-cross-check/policy-cross-check.types';
 import { crossCheckAuditEvent } from '../policy-cross-check/cross-check-audit-event.mapper';
+import type { CrossCheckOverriddenEvent } from '../policy-cross-check/cross-check-audit-event.mapper';
 
 export type SpendDecisionResult =
   | { status: 'DECIDED'; decision: 'APPROVED' | 'REJECTED' | 'RETURNED'; requestState: string }
@@ -140,7 +141,7 @@ export class SpendDecisionRecorder {
       ),
     );
     if (decided.crossCheck) {
-      const overridden = crossCheckAuditEvent(actor, request.organizationId, {
+      const overridden: CrossCheckOverriddenEvent | null = crossCheckAuditEvent(actor, request.organizationId, {
         requestId: request.id,
         stepCode: '1.7',
         decision: decided.decision === 'APPROVED' ? 'APPROVE' : 'REJECT',

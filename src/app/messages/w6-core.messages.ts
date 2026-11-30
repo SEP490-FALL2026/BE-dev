@@ -1,0 +1,78 @@
+import type { UserMessageEntry } from '../../infrastructure/http/user-messages.port';
+
+/** Localized error messages introduced or exposed by Wave-6 and shared policy/parameter contracts. */
+export const W6_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
+  'PARAMETER.NOT_FOUND': {
+    vi: 'Không tìm thấy tham số vận hành tương ứng.',
+    en: 'There is no operating parameter with this key.',
+    rawEnDefaults: [/^There is no operating parameter [A-Za-z0-9_]+\.$/],
+  },
+  'PARAMETER.VALUE_INVALID': {
+    vi: 'Giá trị tham số không hợp lệ: {problem}.',
+    en: 'The value is not allowed for {key}: {problem}.',
+    rawEnDefaults: ['The value is not allowed for {key}: {problem}.'],
+    detailTranslations: {
+      problem: {
+        WRONG_TYPE: { vi: 'sai kiểu dữ liệu', en: 'wrong type' },
+        OUT_OF_RANGE: { vi: 'ngoài phạm vi cho phép', en: 'out of range' },
+        INCONSISTENT: { vi: 'không nhất quán với tham số liên quan', en: 'inconsistent with related parameters' },
+      },
+    },
+  },
+  'POLICY.CHECKLIST_HAS_NO': {
+    vi: 'Bảng kiểm của bước có câu trả lời Không nên chưa thể chốt quyết định.',
+    en: 'An answer of the checklist is No, so the decision cannot go on.',
+  },
+  'POLICY.CHECKLIST_INCOMPLETE': {
+    vi: 'Bảng kiểm của bước chưa được trả lời đầy đủ.',
+    en: 'The checklist of the step is not answered in full.',
+  },
+  'POLICY.CROSS_CHECK_UNCONFIRMED': {
+    vi: 'Lý do của yêu cầu lệch với chính sách: cần xác nhận từng điểm lệch trước khi duyệt.',
+    en: 'Cross-check mismatches must be confirmed before approval.',
+  },
+  'POLICY.NOT_FOUND': {
+    vi: 'Không tìm thấy chính sách với mã này.',
+    en: 'No policy has this code.',
+  },
+  'POLICY.NOT_IN_FORCE': {
+    vi: 'Chính sách của bước hiện chưa có phiên bản đang hiệu lực.',
+    en: 'The policy of the step has no version in force.',
+  },
+  'POLICY.NOT_PUBLISHED': {
+    vi: 'Chính sách chưa có phiên bản nào được xuất bản.',
+    en: 'The policy has no published version.',
+  },
+  'POLICY.VERSION_CHANGED': {
+    vi: 'Chính sách của bước đã có phiên bản hiệu lực mới kể từ khi hiển thị bảng kiểm.',
+    en: 'The policy of the step has a new version in force since the checklist was shown.',
+  },
+  'POLICY.VERSION_NOT_FOUND': {
+    vi: 'Chính sách không có phiên bản đã xuất bản với số phiên bản này.',
+    en: 'The policy has no published version with this number.',
+  },
+};
+
+/** Localized success texts for Wave-6 added and changed endpoints. */
+export const W6_SUCCESS_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
+  'AUDIT.ACTIONS_LISTED': {
+    vi: 'Đã lấy danh mục hành động nhật ký hệ thống.',
+    en: 'Listed audit action catalog entries.',
+  },
+  'AUDIT.EVENTS_LISTED': {
+    vi: 'Đã lấy danh sách sự kiện nhật ký hệ thống.',
+    en: 'Listed audit trail events.',
+  },
+  'PARAMETER.SET': {
+    vi: 'Đã cập nhật tham số vận hành.',
+    en: 'Operating parameter updated.',
+  },
+  'PARAMETER.HISTORY_LISTED': {
+    vi: 'Đã lấy lịch sử thay đổi tham số vận hành.',
+    en: 'Listed operating parameter history.',
+  },
+  'ACCESS_REQUEST.TIMING_SUMMARY_FETCHED': {
+    vi: 'Đã lấy thống kê thời gian xử lý yêu cầu.',
+    en: 'Fetched access request timing summary.',
+  },
+};

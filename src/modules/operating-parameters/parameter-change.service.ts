@@ -35,7 +35,7 @@ export class ParameterChangeService {
    * Sets a parameter from now on (AC-12, AC-13). A value outside the domain, or one that would put two parameters out of order, is
    * refused and changes nothing (AC-3). The same value as now records nothing. Throws ParameterNotFoundError for an unknown key and ParameterValueInvalidError.
    */
-  async set(actor: AuthenticatedPrincipal, key: string, value: unknown): Promise<ParameterView> {
+  async set(actor: AuthenticatedPrincipal, key: string, value: unknown, reason: string): Promise<ParameterView> {
     if (!definitionOf(key)) throw new ParameterNotFoundError(key);
     if (!rolesMaySet(actor.roles, key)) throw new ParameterNotYoursError(key);
     const organization = await this.organizationReads.getOrganization();
@@ -58,6 +58,7 @@ export class ParameterChangeService {
         key,
         value: next,
         changedBy: actor.appUserId,
+        reason,
         now: new Date(),
       });
       await this.audit.record(tx, {
@@ -69,7 +70,7 @@ export class ParameterChangeService {
         resourceType: 'OperatingParameter',
         resourceId: key,
         before: { value: current[key] },
-        after: { value: next },
+        after: { value: next, reason },
         correlationId: actor.sessionId,
       });
     });

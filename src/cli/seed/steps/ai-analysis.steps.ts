@@ -91,7 +91,10 @@ async function switchesStep(ctx: DemoRunContext): Promise<StepOutcome> {
   if (missing.length === 0) return { status: 'present' };
   if (ctx.mode === 'plan') return { status: 'planned', detail: missing.join(', ') };
   for (const key of missing)
-    await ctx.api.call(ctx.superAdminEmail, 'PUT', '/operating-parameters/' + key, { value: 'ON' });
+    await ctx.api.call(ctx.superAdminEmail, 'PUT', '/operating-parameters/' + key, {
+      value: 'ON',
+      reason: 'Seed AI switches in simulated mode',
+    });
   return { status: 'done', detail: missing.join(', ') };
 }
 

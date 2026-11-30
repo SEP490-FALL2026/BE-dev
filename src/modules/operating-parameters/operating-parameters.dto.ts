@@ -8,7 +8,13 @@ const parameterValue = z.union([z.number(), z.string(), z.array(z.number())]);
 
 export const parameterKeyParamSchema = z.strictObject({ key: z.string().regex(/^[A-Z][A-Z0-9_]{0,99}$/) });
 /** The value is only typed here; whether it is in the parameter's domain is judged by the parameter's own rule. */
-export const setParameterBodySchema = z.strictObject({ value: z.unknown() });
+export const setParameterBodySchema = z.strictObject({
+  value: z.unknown(),
+  reason: z.string().trim().min(1).max(500).meta({
+    description:
+      'Why the parameter is changed; leading and trailing whitespace is trimmed before checking 1-500 characters.',
+  }),
+});
 
 /** The domain a value must stay in, by the shape of the parameter; `kind` tells which one. */
 const constraintsSchema = z.discriminatedUnion('kind', [
@@ -46,7 +52,15 @@ const parameterSchema = z.strictObject({
 
 const parameterListSchema = z.strictObject({ items: z.array(parameterSchema) });
 const parameterHistorySchema = z.strictObject({
-  items: z.array(z.strictObject({ value: parameterValue, from: z.iso.datetime(), until: z.iso.datetime().nullable() })),
+  items: z.array(
+    z.strictObject({
+      value: parameterValue,
+      changedByAppUserId: z.uuid().nullable(),
+      reason: z.string().nullable(),
+      from: z.iso.datetime(),
+      until: z.iso.datetime().nullable(),
+    }),
+  ),
   hasMore: z.boolean(),
 });
 

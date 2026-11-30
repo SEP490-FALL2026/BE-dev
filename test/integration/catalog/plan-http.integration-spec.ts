@@ -275,13 +275,14 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
       expect(codeOf(await createPlan(withoutKind).expect(422))).toBe('VALIDATION_ERROR');
       await createPlan(k2(app, { provisioningType: 'K1' })).expect(201);
       await createPlan(k2(app, { provisioningType: 'K2' })).expect(201);
+      // W6A-20: K3 is refused by the DTO input schema (422 VALIDATION_ERROR) rather than reaching PlanService.
       expect(
         codeOf(
           await createPlan(k2(app, { provisioningType: 'K3', pricingModel: undefined, controlLevel: 'FULL' })).expect(
             422,
           ),
         ),
-      ).toBe('PLAN.PROVISIONING_TYPE_NOT_SUPPORTED');
+      ).toBe('VALIDATION_ERROR');
     });
 
     it('AC-5: ChatGPT Plus K1 with partial control is stored; a control level outside the three is refused; K1 needs one', async () => {
@@ -763,6 +764,18 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
           .expect(200),
       );
       expect(paged.items.map((item) => item.name)).toEqual(['C plan']);
+    });
+
+    it('reads a legacy K3 plan via GET (G) and keeps planUpdate 422 PLAN.PROVISIONING_TYPE_NOT_SUPPORTED for a legacy K3 row', async () => {
+      const app = await application();
+      const legacy = await plan(app);
+      await ctx.sql.query(`UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL WHERE id = $1`, [legacy.id]);
+
+      const fetched = dataOf<PlanWire>(await getPlan(legacy.id, finance).expect(200));
+      expect(fetched.provisioningType).toBe('K3');
+
+      const patched = await patchPlan(legacy.id, { name: 'Renamed legacy' }).expect(422);
+      expect(codeOf(patched)).toBe('PLAN.PROVISIONING_TYPE_NOT_SUPPORTED');
     });
   });
 });

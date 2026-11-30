@@ -90,6 +90,7 @@ describe('spend confirmation wire bounds', () => {
     const response = {
       success: true,
       message: 'SPEND_BATCH.DECIDED',
+      messageText: null,
       data: {
         results: [{ requestId: id, outcome: 'SKIPPED', reason: 'CROSS_CHECK_UNCONFIRMED', mismatches: [evidence] }],
       },

@@ -102,7 +102,7 @@ describe('purchase invoice reconciliation over PostgreSQL', () => {
       request(h.server())
         .put('/api/v1/operating-parameters/' + key)
         .set('Authorization', 'Bearer ' + h.admin)
-        .send({ value });
+        .send({ value, reason: 'test change' });
     const quantityWithFile = async () => {
       const { reconciliation } = h.dataOf<{ reconciliation: { rows: { field: string }[] } }>(await get(id).expect(200));
       return reconciliation.rows.find((row) => row.field === 'quantity');

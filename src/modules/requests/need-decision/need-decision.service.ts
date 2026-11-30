@@ -24,6 +24,7 @@ import { NeedDecisionEffects } from './need-decision-effects.service';
 import { PolicyCrossCheckService } from '../policy-cross-check/policy-cross-check.service';
 import type { CrossCheckOptions } from '../policy-cross-check/policy-cross-check.types';
 import { crossCheckAuditEvent, recordedCrossChecks } from '../policy-cross-check/cross-check-audit-event.mapper';
+import type { CrossCheckOverriddenEvent } from '../policy-cross-check/cross-check-audit-event.mapper';
 
 export interface JudgedNeedChecklist {
   verdict: ChecklistVerdict;
@@ -99,7 +100,7 @@ export class NeedDecisionService {
       if (results.length > 0)
         await this.checklists.record(tx, recording, recordedCrossChecks(results, crossCheck.confirmations));
       else await this.checklists.record(tx, recording);
-      const overridden = crossCheckAuditEvent(actor, request.organizationId, {
+      const overridden: CrossCheckOverriddenEvent | null = crossCheckAuditEvent(actor, request.organizationId, {
         requestId: request.id,
         stepCode: '1.2',
         decision: input.decision,

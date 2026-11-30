@@ -10,7 +10,7 @@ export class AiAnalysisHarness extends GroupHarness {
     return request(this.server())
       .put(`/api/v1/operating-parameters/${key}`)
       .set('Authorization', `Bearer ${this.admin}`)
-      .send({ value });
+      .send({ value, reason: 'test change' });
   }
 
   analysis(id: string, account: ApiAccount) {

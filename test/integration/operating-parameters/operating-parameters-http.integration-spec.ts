@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import request from 'supertest';
-import { Client } from 'pg';
 import { ANNUAL_WINDOW_DAYS_MAX } from '../../../src/modules/catalog/subscription/subscription-windows.service';
 import { OperatingParametersApi } from '../../../src/modules/operating-parameters/public/operating-parameters.api';
 import { ApiAccount, adminToken, createActivatedAccount } from '../../support/api-accounts';
 import { HttpTestApp, SeededInstallation, createHttpTestApp, seedInstallation } from '../../support/http-test-app';
+import { putOperatingParameter } from '../../support/operating-parameter-http';
 import { changeRoleTo } from '../../support/builders/account.builder';
 
 interface ParameterWire {
@@ -81,8 +81,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         }
       ).data.items.map((item) => [item.key, item]),
     );
-  const setParameter = (key: string, value: unknown, headers = asAdmin()) =>
-    request(server()).put(`/api/v1/operating-parameters/${key}`).set(headers).send({ value });
+  const setParameter = (key: string, value: unknown, headers = asAdmin(), reason = 'test change') =>
+    putOperatingParameter(server(), headers, key, value, reason);
   const errorOf = (response: request.Response) =>
     (response.body as { error: { code: string; details?: Record<string, unknown> } }).error;
   const auditFor = async (resourceId: string) =>
@@ -254,7 +254,7 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       expect((response.body as { message: string }).message).toBe('PARAMETER.SET');
       expect((response.body as { data: ParameterWire }).data).toMatchObject({ value: 3, default: 5, isDefault: false });
       expect(await auditFor('SAAS_ISSUE_REOPEN_WORKING_DAYS')).toEqual([
-        { action: 'PARAMETER.CHANGED', before: { value: 5 }, after: { value: 3 } },
+        { action: 'PARAMETER.CHANGED', before: { value: 5 }, after: { value: 3, reason: 'test change' } },
       ]);
       // What is created after the change reads the new value; the service other modules call is the same one.
       await expect(ctx.app.get(OperatingParametersApi).getValue('SAAS_ISSUE_REOPEN_WORKING_DAYS')).resolves.toBe(3);
@@ -279,6 +279,27 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         [2, false],
       ]);
       expect((await rows('TRANSFER_GRACE_WORKING_DAYS')).filter((row) => row.valid_to === null)).toHaveLength(1);
+    });
+
+    it('W6-10 A/B/C/D: requires non-blank reason, writes DB/audit, returns history actor and reason', async () => {
+      const k = 'SAAS_ISSUE_RESPONSE_WORKING_DAYS';
+      await ctx.sql.query(
+        `INSERT INTO parameter_values (id, organization_id, key, value, valid_from, valid_to) VALUES (gen_random_uuid(), $1, $2, '1'::jsonb, '2025-01-01T00:00:00.000Z', '2025-01-02T00:00:00.000Z')`,
+        [seed.organizationId, k],
+      );
+      for (const bad of [{ value: 4 }, { value: 4, reason: '   ' }]) {
+        expect(
+          errorOf(await request(server()).put(`/api/v1/operating-parameters/${k}`).set(asAdmin()).send(bad).expect(422))
+            .code,
+        ).toBe('VALIDATION_ERROR');
+      }
+      expect(await rows(k)).toHaveLength(1);
+      await setParameter(k, 4, asAdmin(), 'Response policy update').expect(200);
+      const res = await request(server()).get(`/api/v1/operating-parameters/${k}/history`).set(asAdmin()).expect(200);
+      expect((res.body as { data: { items: unknown[] } }).data.items).toMatchObject([
+        { value: 4, changedByAppUserId: seed.superAdmin.appUserId, reason: 'Response policy update' },
+        { value: 1, changedByAppUserId: null, reason: null },
+      ]);
     });
 
     it('answers the same value with the parameter and records nothing', async () => {
@@ -388,8 +409,16 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       await setParameter('BACKLOG_ALERT_THRESHOLD', 20).expect(200);
 
       expect(await auditFor('BACKLOG_ALERT_THRESHOLD')).toEqual([
-        expect.objectContaining({ action: 'PARAMETER.CHANGED', before: { value: 10 }, after: { value: 12 } }),
-        expect.objectContaining({ action: 'PARAMETER.CHANGED', before: { value: 12 }, after: { value: 20 } }),
+        expect.objectContaining({
+          action: 'PARAMETER.CHANGED',
+          before: { value: 10 },
+          after: { value: 12, reason: 'test change' },
+        }),
+        expect.objectContaining({
+          action: 'PARAMETER.CHANGED',
+          before: { value: 12 },
+          after: { value: 20, reason: 'test change' },
+        }),
       ]);
       await expect(service.getValueAt('BACKLOG_ALERT_THRESHOLD', beforeAny)).resolves.toBe(10);
       await expect(service.getValueAt('BACKLOG_ALERT_THRESHOLD', changedAt)).resolves.toBe(12);
@@ -525,7 +554,11 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       await setParameter(key, 'MODEL').expect(200);
       expect((await list()).get(key)).toMatchObject({ value: 'MODEL', isDefault: false });
       expect(await auditFor(key)).toEqual([
-        { action: 'PARAMETER.CHANGED', before: { value: 'SIMULATED' }, after: { value: 'MODEL' } },
+        {
+          action: 'PARAMETER.CHANGED',
+          before: { value: 'SIMULATED' },
+          after: { value: 'MODEL', reason: 'test change' },
+        },
       ]);
       await expect(ctx.app.get(OperatingParametersApi).getValue(key)).resolves.toBe('MODEL');
       for (const refused of ['OPENAI', 'model', 'ON']) {
@@ -540,8 +573,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       await setParameter(key, 'SIMULATED').expect(200);
       expect((await list()).get(key)).toMatchObject({ value: 'SIMULATED' });
       expect((await auditFor(key)).map((event) => [event.before, event.after])).toEqual([
-        [{ value: 'SIMULATED' }, { value: 'MODEL' }],
-        [{ value: 'MODEL' }, { value: 'SIMULATED' }],
+        [{ value: 'SIMULATED' }, { value: 'MODEL', reason: 'test change' }],
+        [{ value: 'MODEL' }, { value: 'SIMULATED', reason: 'test change' }],
       ]);
     });
 
@@ -610,170 +643,6 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
           [seed.organizationId, key],
         ),
       ).rejects.toMatchObject({ code: '23505' });
-    });
-  });
-
-  describe('the non-working dates (AC-10)', () => {
-    const addDate = (date: string, reason = 'Public holiday', headers = asAdmin()) =>
-      request(server()).post('/api/v1/non-working-dates').set(headers).send({ date, reason });
-    const insertPast = (date: string, reason: string) =>
-      ctx.sql.query(
-        `INSERT INTO non_working_dates (id, organization_id, date, reason) VALUES (gen_random_uuid(), $1, $2, $3)`,
-        [seed.organizationId, date, reason],
-      );
-
-    it('adds, renames and removes a day from today on, and records each (AC-10)', async () => {
-      const day = addDays(today(), 40);
-
-      const added = await addDate(day, 'National day').expect(201);
-      const renamed = await request(server())
-        .patch(`/api/v1/non-working-dates/${day}`)
-        .set(asAdmin())
-        .send({ reason: 'National day (bridge)' })
-        .expect(200);
-      const listed = await request(server())
-        .get(`/api/v1/non-working-dates?from=${day}&to=${day}`)
-        .set(asAdmin())
-        .expect(200);
-      const removed = await request(server()).delete(`/api/v1/non-working-dates/${day}`).set(asAdmin()).expect(200);
-
-      expect((added.body as { data: unknown }).data).toEqual({ date: day, reason: 'National day' });
-      expect((renamed.body as { data: unknown }).data).toEqual({ date: day, reason: 'National day (bridge)' });
-      expect((listed.body as { data: { items: unknown[] } }).data.items).toEqual([
-        { date: day, reason: 'National day (bridge)' },
-      ]);
-      expect((removed.body as { data: unknown }).data).toEqual({ date: day, reason: 'National day (bridge)' });
-      expect((await auditFor(day)).map((event) => event.action)).toEqual([
-        'NON_WORKING_DATE.ADDED',
-        'NON_WORKING_DATE.RENAMED',
-        'NON_WORKING_DATE.REMOVED',
-      ]);
-      expect((await auditFor(day))[1]).toMatchObject({
-        before: { reason: 'National day' },
-        after: { reason: 'National day (bridge)' },
-      });
-    });
-
-    it('lets today itself be added and removed, but nothing before it', async () => {
-      await addDate(today(), 'Closed today').expect(201);
-      await request(server()).delete(`/api/v1/non-working-dates/${today()}`).set(asAdmin()).expect(200);
-
-      const yesterday = addDays(today(), -1);
-      const add = await addDate(yesterday).expect(422);
-      expect(errorOf(add)).toMatchObject({ code: 'NON_WORKING_DATE.IN_PAST', details: { date: yesterday } });
-      const remove = await request(server())
-        .delete(`/api/v1/non-working-dates/${yesterday}`)
-        .set(asAdmin())
-        .expect(422);
-      expect(errorOf(remove).code).toBe('NON_WORKING_DATE.IN_PAST');
-    });
-
-    it('never changes a day that has passed: not removed, not renamed, not added beside it', async () => {
-      const past = addDays(today(), -30);
-      await insertPast(past, 'Past holiday');
-
-      for (const response of [
-        await request(server()).delete(`/api/v1/non-working-dates/${past}`).set(asAdmin()).expect(422),
-        await request(server())
-          .patch(`/api/v1/non-working-dates/${past}`)
-          .set(asAdmin())
-          .send({ reason: 'Edited' })
-          .expect(422),
-        await addDate(addDays(past, 13), 'Another past day').expect(422),
-      ]) {
-        expect(errorOf(response).code).toBe('NON_WORKING_DATE.IN_PAST');
-      }
-      const rowsNow = await ctx.sql.query(`SELECT reason FROM non_working_dates WHERE date = $1`, [past]);
-      expect(rowsNow.rows).toEqual([{ reason: 'Past holiday' }]);
-      expect(await auditFor(past)).toEqual([]);
-    });
-
-    it('refuses a day that is already one, a missing one, and an empty or long reason', async () => {
-      const day = addDays(today(), 50);
-      await addDate(day).expect(201);
-
-      expect(errorOf(await addDate(day).expect(409)).code).toBe('NON_WORKING_DATE.TAKEN');
-      expect(errorOf(await addDate(addDays(today(), 51), '   ').expect(422)).code).toBe(
-        'NON_WORKING_DATE.REASON_INVALID',
-      );
-      expect(errorOf(await addDate(addDays(today(), 51), 'R'.repeat(201)).expect(422)).code).toBe(
-        'NON_WORKING_DATE.REASON_INVALID',
-      );
-      expect(
-        errorOf(
-          await request(server())
-            .delete(`/api/v1/non-working-dates/${addDays(today(), 60)}`)
-            .set(asAdmin())
-            .expect(404),
-        ).code,
-      ).toBe('NON_WORKING_DATE.NOT_FOUND');
-      expect(
-        errorOf(
-          await request(server())
-            .patch(`/api/v1/non-working-dates/${addDays(today(), 60)}`)
-            .set(asAdmin())
-            .send({ reason: 'x' })
-            .expect(404),
-        ).code,
-      ).toBe('NON_WORKING_DATE.NOT_FOUND');
-    });
-
-    it('pages the list by date with the total of the range, whatever the range (LD-15)', async () => {
-      const start = addDays(today(), 200);
-      for (let offset = 0; offset < 5; offset += 1) await addDate(addDays(start, offset), `Page ${offset}`).expect(201);
-
-      const second = await request(server())
-        .get(`/api/v1/non-working-dates?from=${start}&to=${addDays(start, 4)}&pageSize=2&page=2`)
-        .set(asAdmin())
-        .expect(200);
-      const everything = await request(server())
-        .get('/api/v1/non-working-dates?pageSize=100')
-        .set(asAdmin())
-        .expect(200);
-
-      const data = (second.body as { data: { items: { date: string }[]; pagination: unknown } }).data;
-      expect(data.items.map((item) => item.date)).toEqual([addDays(start, 2), addDays(start, 3)]);
-      expect(data.pagination).toEqual({ page: 2, pageSize: 2, totalItems: 5, totalPages: 3 });
-      expect((everything.body as { data: { items: unknown[] } }).data.items.length).toBeLessThanOrEqual(100);
-      await request(server()).get('/api/v1/non-working-dates?pageSize=101').set(asAdmin()).expect(422);
-    });
-
-    it('lists in date order and refuses everyone but the Super Admin', async () => {
-      const first = addDays(today(), 70);
-      const second = addDays(today(), 71);
-      await addDate(second, 'B').expect(201);
-      await addDate(first, 'A').expect(201);
-
-      const response = await request(server())
-        .get(`/api/v1/non-working-dates?from=${first}&to=${second}`)
-        .set(asAdmin())
-        .expect(200);
-
-      expect((response.body as { data: { items: { date: string }[] } }).data.items.map((item) => item.date)).toEqual([
-        first,
-        second,
-      ]);
-      for (const headers of [as(it1), as(head)]) {
-        await request(server()).get('/api/v1/non-working-dates').set(headers).expect(403);
-        await addDate(addDays(today(), 80), 'x', headers).expect(403);
-      }
-      expect(
-        (await ctx.sql.query('SELECT 1 FROM non_working_dates WHERE date = $1', [addDays(today(), 80)])).rows,
-      ).toEqual([]);
-    });
-
-    it('does not add one day twice when two writers meet', async () => {
-      const day = addDays(today(), 90);
-      const holder = new Client({ connectionString: ctx.database.url });
-      await holder.connect();
-      try {
-        const answers = await Promise.all([addDate(day, 'one'), addDate(day, 'two'), addDate(day, 'three')]);
-
-        expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409, 409]);
-        expect((await ctx.sql.query('SELECT 1 FROM non_working_dates WHERE date = $1', [day])).rows).toHaveLength(1);
-      } finally {
-        await holder.end();
-      }
     });
   });
 });

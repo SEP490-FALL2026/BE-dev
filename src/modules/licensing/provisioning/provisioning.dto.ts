@@ -233,7 +233,10 @@ const taskSummarySchema = z.strictObject({
       planName: z.string(),
       applicationId: z.uuid(),
       applicationName: z.string(),
-      provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']),
+      provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']).meta({
+        description:
+          'K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read.',
+      }),
       /** On the card of a revocation: what the plan says now to do before the seat is taken away, read only; null on a grant and when the plan has none. */
       preRevocationNote: z
         .string()

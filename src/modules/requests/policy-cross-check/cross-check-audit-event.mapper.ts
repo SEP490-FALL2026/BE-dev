@@ -1,3 +1,4 @@
+import type { AuditEventInput } from '../../audit/public/audit.types';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { ChecklistCrossCheckResult, ChecklistDecision } from '../../policies/public/policy-checklist.types';
 import { accessRequestAuditEvent } from '../access-request/access-request-audit-event.mapper';
@@ -25,6 +26,9 @@ export function recordedCrossChecks(
   }));
 }
 
+/** Named so a caller that keeps the event in a variable keeps its action literal for the audit action gate. */
+export type CrossCheckOverriddenEvent = AuditEventInput<'ACCESS_REQUEST.CROSS_CHECK_OVERRIDDEN'>;
+
 /** Called only after the decision and its checklist have been written in the same transaction. */
 export function crossCheckAuditEvent(
   actor: AuthenticatedPrincipal,
@@ -38,7 +42,7 @@ export function crossCheckAuditEvent(
     analysisId?: string;
     employeeIds?: readonly string[];
   },
-) {
+): CrossCheckOverriddenEvent | null {
   if (input.decision !== 'APPROVE') return null;
   const confirmed = input.results.filter(
     (row) =>

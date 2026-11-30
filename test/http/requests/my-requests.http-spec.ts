@@ -76,7 +76,12 @@ describe('my requests route (e2e, no database)', () => {
   it('answers a page for the caller with the defaults, under its own message', async () => {
     const response = await get(PATH).expect(200);
 
-    expect(response.body).toEqual({ success: true, message: 'ME.ACCESS_REQUESTS_LISTED', data: PAGE });
+    expect(response.body).toEqual({
+      success: true,
+      message: 'ME.ACCESS_REQUESTS_LISTED',
+      messageText: null,
+      data: PAGE,
+    });
     expect(list).toHaveBeenCalledWith(expect.objectContaining({ employeeId: 'e-77' }), { page: 1, pageSize: 20 });
   });
 

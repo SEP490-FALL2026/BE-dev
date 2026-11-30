@@ -62,7 +62,7 @@ export class RequesterHeadConversionService {
 function notRequiredEvent(
   request: { id: string; organizationId: string },
   what: { cause: OneStepCause; oneStepReason: NeedNotRequiredReason; needStep?: ConvertedNeedStep | undefined },
-): AuditEventInput {
+): AuditEventInput<'ACCESS_REQUEST.STEP_NOT_REQUIRED'> {
   const { cause, oneStepReason, needStep } = what;
   const after: { [key: string]: AuditValue } = {
     requestId: request.id,

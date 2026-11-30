@@ -51,7 +51,7 @@ export const COLLECTION_EXCEPTIONS: readonly CollectionException[] = [
     },
     rationale: 'The newest versions of one parameter; hasMore says there are older ones (LD-14).',
     removeWhen: 'Review when HISTORY_LIMIT changes.',
-    itemProperties: ['from', 'until', 'value'],
+    itemProperties: ['changedByAppUserId', 'from', 'reason', 'until', 'value'],
   },
   {
     operationId: 'accountCandidatesList',

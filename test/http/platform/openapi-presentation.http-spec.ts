@@ -289,12 +289,13 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 475 with ticket submission.
       // 477 with ticket need and spend decisions.
       // 479 with the two evidence-file routes of provisioning (PR #105).
-      // 480 with the Finance reconciliation route (W5a B8).
-      // 483 with the three decision-analysis routes (W5a B7).
+      // 480 with auditActionList (audit action catalog).
+      // 481 with policyDocumentGet (download published policy).
+      // 482 with accessRequestTimingSummaryGet (KPI-2 median summary).
+      // 483 with the Finance reconciliation route (W5a B8) and the three decision-analysis routes (W5a B7), minus the three legacy summary operations (W5a T6): 482 + 1.
       // 484 with decision-analysis feedback (W5a B9).
-      // 486 with two invoice-reading routes (W5a B11).
-      // 483 after removing the three legacy summary operations (W5a T6).
-      expect(operations).toHaveLength(483);
+      // 486 with two invoice-reading routes (W5a B11): 482 + 4 in all for wave 5.
+      expect(operations).toHaveLength(486);
       expect(missing).toEqual([]);
     });
 

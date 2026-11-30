@@ -1,6 +1,5 @@
 import { SUCCESS_MESSAGES_PROVISIONING_EVIDENCE } from './openapi-example-messages-provisioning-evidence';
-/**
- * The literal expectations of the OpenAPI examples (OPENAPI-EXAMPLE.1), written out so the test never asks the code that builds the
+/** The literal expectations of the OpenAPI examples (OPENAPI-EXAMPLE.1), written out so the test never asks the code that builds the
  * examples what they should be. Traced on BE `ea73c2f` and, for the G5/G6 routes, on `0da8f56`, from each handler through its service,
  * policies and repository to the HTTP mapper — never from a response description; see docs/workspace/items/openapi-response-examples/spec.md.
  *
@@ -13,8 +12,9 @@ import { SUCCESS_MESSAGES_PROVISIONING_EVIDENCE } from './openapi-example-messag
  * - NO_EXAMPLE_RESPONSES: declared error responses the running system cannot answer yet, so they show no example (their declaration
  *   says why in `noExampleBecause`). The list only shrinks: the slice that makes one reachable adds its examples and removes the entry.
  */
+import { BODYLESS_RESPONSES_REDESIGN_W6 } from './openapi-example-bodyless-redesign-w6';
+import { ROUTE_ERROR_CODES_REDESIGN_PARTS, SUCCESS_MESSAGES_REDESIGN } from './openapi-example-manifest-redesign';
 import { SUCCESS_MESSAGES_ORGANIZATION } from './openapi-example-messages-organization';
-import { SUCCESS_MESSAGES_W4_C_NEED } from './openapi-example-messages-w4-c-need';
 import { SUCCESS_MESSAGES_POLICIES } from './openapi-example-messages-policies';
 import { ROUTE_ERROR_CODES_AI_ASSIST } from './openapi-example-route-codes-ai-assist';
 import { ROUTE_ERROR_CODES_BUDGETS } from './openapi-example-route-codes-budgets';
@@ -25,7 +25,6 @@ import { SUCCESS_MESSAGES_DEVICES } from './openapi-example-messages-devices';
 import { SUCCESS_MESSAGES_OPTIMIZATION } from './openapi-example-messages-optimization';
 import { SUCCESS_MESSAGES_PURCHASE_INVOICE } from './openapi-example-messages-purchase-invoice';
 import { SUCCESS_MESSAGES_USAGE } from './openapi-example-messages-usage';
-import { SUCCESS_MESSAGES_W4_C_VIEW } from './openapi-example-messages-w4-c-view';
 import { SUCCESS_MESSAGES_WAVE3_TECH } from './openapi-example-route-codes-wave3-tech';
 import { ROUTE_ERROR_CODES_DEVICES } from './openapi-example-route-codes-devices';
 import { ROUTE_ERROR_CODES_HEALTH } from './openapi-example-route-codes-health';
@@ -42,7 +41,7 @@ import { ROUTE_ERROR_CODES_USAGE } from './openapi-example-route-codes-usage';
 export type RouteErrorStatus = '400' | '401' | '403' | '404' | '409' | '413' | '415' | '422' | '429' | '500' | '503';
 
 export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
-  ...SUCCESS_MESSAGES_W4_C_NEED,
+  ...SUCCESS_MESSAGES_REDESIGN,
   ...SUCCESS_MESSAGES_PROVISIONING_EVIDENCE,
   ...SUCCESS_MESSAGES_DECISION_ANALYSIS,
   ...SUCCESS_MESSAGES_DEVICES,
@@ -51,7 +50,6 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   ...SUCCESS_MESSAGES_POLICIES,
   ...SUCCESS_MESSAGES_PURCHASE_INVOICE,
   ...SUCCESS_MESSAGES_USAGE,
-  ...SUCCESS_MESSAGES_W4_C_VIEW,
   ...SUCCESS_MESSAGES_WAVE3_TECH,
   accessRequestAssessmentComplete: 'ACCESS_REQUEST.ASSESSMENT_COMPLETED',
   accessRequestAssessmentGet: 'ACCESS_REQUEST.ASSESSMENT_FETCHED',
@@ -372,6 +370,7 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
 export const BODYLESS_RESPONSES: Readonly<Record<string, string>> = {
   'authLogout 204': 'Signed out: 204 No Content has no body (@RawResponse).',
   'importTemplateGet 200': 'A file (xlsx or csv) sent as raw bytes with its own content type (@RawResponse).',
+  ...BODYLESS_RESPONSES_REDESIGN_W6,
 };
 export const NO_EXAMPLE_RESPONSES: Readonly<Record<string, string>> = {};
 /** Route-specific error codes per owning module; duplicates are reported by the inventory test. */
@@ -391,6 +390,7 @@ const PARTS = [
   ROUTE_ERROR_CODES_REQUESTS,
   ROUTE_ERROR_CODES_REQUESTS_SPEND,
   ROUTE_ERROR_CODES_USAGE,
+  ...ROUTE_ERROR_CODES_REDESIGN_PARTS,
 ];
 export const ROUTE_ERROR_CODE_PARTS: readonly string[][] = PARTS.map((part) => Object.keys(part));
 export const ROUTE_ERROR_CODES: Readonly<Record<string, Partial<Record<RouteErrorStatus, readonly string[]>>>> =
