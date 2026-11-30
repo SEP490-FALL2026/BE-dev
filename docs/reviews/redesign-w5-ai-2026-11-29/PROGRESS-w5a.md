@@ -6,7 +6,7 @@ SPEC/PLAN/QUESTIONS bản 2.0; làm một mình, tuần tự, một nhánh. SPEC
 
 **Phạm vi mới nhất — Owner 30/11 sáng:** Codex chỉ B2 → B3 → B4 → B12 → B5 → CI lần 1 rồi báo cáo/dừng (D-18). B6/B7/B8/B9/B10/B11/B13/T6 đã giao Bảo ở `feat/redesign-w5a-ai`, không tự lấy lại hoặc nhập nhánh. Không sửa ai-assist/decision-analysis*, invoice-*, operating-parameters, seed, README. Hai facade catalog/licensing chỉ thêm method cuối lớp. B2 phải push ngay và ghi `B2 pushed <sha>`. Cron đã Disabled, không bật lại.
 
-**Checkpoint mới nhất — B3 đã qua kiểm local:** D-20/D-23/T21 đã duyệt/áp; 82/82 unit, 352/352 gates, toàn bộ quick exit 0; 7 đột biến RED → git restore → GREEN. Chỉ ba mục T21, bound 1; event B3 nằm fragment đã trong scope, aggregator chỉ thêm import/spread (D-24). Đang commit B3 trước B4 → B12 → B5 → CI1. Các dòng dừng D-20/D-23 phía dưới là lịch sử; không bật cron.
+**Checkpoint mới nhất — B3 đã qua kiểm local:** D-20/D-23/T21 đã duyệt/áp; 82/82 unit, 352/352 gates, toàn bộ quick exit 0; 7 đột biến RED → git restore → GREEN. Chỉ ba mục T21, bound 1; event B3 nằm fragment đã trong scope, aggregator chỉ thêm import/spread (D-24). Source B3 đã commit `730d92e29062e5181832739b0aebd6e11b77c5fc`; đẩy nhánh trước B4 → B12 → B5 → CI1. Các dòng dừng D-20/D-23 phía dưới là lịch sử; không bật cron.
 
 ## Nền và phạm vi
 
@@ -30,7 +30,7 @@ SPEC/PLAN/QUESTIONS bản 2.0; làm một mình, tuần tự, một nhánh. SPEC
 | T3  | xong-unit                      | 61fe8b16 | §10 T10                   | tier assertion đỏ→xanh; typecheck/arch/graph/rules/export exit 0; 349 gates              | quality/unit và HTTP ai-assist xanh; kiểm gói đạt            |
 | B1  | xong local; đã commit/push     | 22a33e46 | §6.2.1(1),(9),(11)        | 93 pass/0 fail; 349 gates; quick exit 0; 3 đột biến restore xanh; 479 routes             | CI lần 1 theo PLAN sau B5, chưa chạy cho B1                  |
 | B2  | xong local; đã commit/push     | c80eeaab | §6.2.1(2), W5A-7/8        | 37 pass/0 fail; 349 gates; quick exit 0; 6 đột biến restore xanh; 479 routes không drift | CI1 sau B5; 5 integration chỉ viết, chưa chạy local          |
-| B3  | xong local; đang commit/push   | —        | §6.2.1(3–10), S4, T19/T21 | 82 unit pass; 352 gates; quick exit 0; 7 đột biến restore xanh; 479 operation            | CI1 sau B5; 7 integration + 8 HTTP chỉ viết                  |
+| B3  | xong local; chờ CI1            | 730d92e2 | §6.2.1(3–10), S4, T19/T21 | 82 unit pass; 352 gates; quick exit 0; 7 đột biến restore xanh; 479 operation            | CI1 sau B5; 7 integration + 8 HTTP chỉ viết                  |
 | B4  | chưa làm — phụ thuộc B3/B2     | —        | §6.2.1, S4                | —                                                                                        | chưa chạy                                                    |
 | B12 | chưa làm — phụ thuộc B1/B2/B4  | —        | §6.2.2                    | —                                                                                        | chưa chạy                                                    |
 | B5  | chưa làm — phụ thuộc B1/B4/B12 | —        | §6.2.1(11), W5A-9         | —                                                                                        | CI lần 1 nghiệp vụ chưa tới                                  |
@@ -97,19 +97,19 @@ B2 pushed c80eeaabbdb750cd6d6d9ffa848c54555fd4da47
 | T4  | bỏ SKIP LOCKED (SQL unit); bỏ subject id; bỏ NFKC       | 1 fail/2 pass → 3 pass; 2 fail/1 pass → 3 pass; 1 fail/4 pass → 5 pass    |
 | B1  | bỏ khóa chữ; bỏ APPROVE; coi note null là chưa xác nhận | 4 fail/13 pass → 17 pass; 4 fail/2 pass → 6 pass; 2 fail/9 pass → 11 pass |
 
-| B3 | `approve-only` | 4 failed, 9 passed, 13 total → git restore → 13 passed, 13 total |
-| B3 | `ticket-no-writes` | 2 failed, 23 passed, 25 total → git restore → 25 passed, 25 total |
-| B3 | `ticket-guards-first` | 1 failed, 24 passed, 25 total → git restore → 25 passed, 25 total |
-| B3 | `override-audit` | 1 failed, 12 passed, 13 total → git restore → 13 passed, 13 total |
-| B3 | `audit-after-decision` | 2 failed, 11 passed, 13 total → git restore → 13 passed, 13 total |
-| B3 | `confirmation-line-key` | 1 failed, 5 passed, 6 total → git restore → 6 passed, 6 total |
-| B3 | `post-nested-inventory` | 4 failed, 33 passed, 37 total → git restore → 37 passed, 37 total |
+| B3 | `approve-only` | 730d92e2 |
+| B3 | `ticket-no-writes` | 730d92e2 |
+| B3 | `ticket-guards-first` | 730d92e2 |
+| B3 | `override-audit` | 730d92e2 |
+| B3 | `audit-after-decision` | 730d92e2 |
+| B3 | `confirmation-line-key` | 730d92e2 |
+| B3 | `post-nested-inventory` | 730d92e2 |
 
 Chi tiết lệnh `git restore` và giới hạn bằng chứng trong `pkg/T1.md`, `pkg/T2.md`, `pkg/T4.md`. Chưa chạy đột biến DB trên CI.
 
 ## Mã lỗi/thông điệp mới
 
-- B3 đã triển khai và kiểm local: audit `ACCESS_REQUEST.CROSS_CHECK_OVERRIDDEN`; result reason `CROSS_CHECK_UNCONFIRMED`, `CROSS_CHECK_PENDING`. Dùng lại HTTP 422/message của B2; source B3 đang commit sau bộ kiểm đầy đủ. Điều phối gắn các mã/thông điệp khi gộp sau khi gói qua gate.
+- B3 đã triển khai và kiểm local: audit `ACCESS_REQUEST.CROSS_CHECK_OVERRIDDEN`; result reason `CROSS_CHECK_UNCONFIRMED`, `CROSS_CHECK_PENDING`. Dùng lại HTTP 422/message của B2; source B3 `730d92e2` qua bộ kiểm đầy đủ. Điều phối gắn các mã/thông điệp khi gộp sau khi gói qua gate.
 
 `AI.QUEUE_EXPIRED` (T4, nội bộ; không thêm thông điệp HTTP). Các lỗi client T1 không tạo mã HTTP mới; mapper v1 giữ nguyên.
 
