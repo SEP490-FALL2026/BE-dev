@@ -2,6 +2,8 @@
 
 Skill đã đọc: ponytail full, executing-plans, test-driven-development, be-quick-check, verification-before-completion. Đọc lại Skill Preflight sau compact; tiếp tục solo trên feat/redesign-w5a.
 
+Source commit/push: `9851651eeb7df89994be2c3d31c010d66d16bc1e`; push exit 0, dcc4bd83→9851651e. Scope assert đúng bảy file: một integration và sáu tài liệu bằng chứng. git diff --check exit 0, git status -s rỗng sau commit. Task Scheduler xác minh lại Codex-W5a-Ping-2h Disabled, stop marker True.
+
 ## Phạm vi và chứng cứ
 
 Owner duyệt patch w5a-CI1-return-assertion-proposal.patch SHA-256 e2c7644e0e1e3837df592df56b09927a644594a622d56bb0569e777ff083c0fb và đúng một vòng sửa CI thứ ba. Đã kiểm SHA/apply --check exit 0 rồi áp; theo yêu cầu bổ sung của Owner, hai vế assertion RETURN cùng localeCompare (requestId ở kết quả, ID ở kỳ vọng). Giữ toEqual và đủ requestId/outcome/reason, mọi assertion APPROVE/source không đổi. Nợ đợt 8 heldBy.orderBy ghi FIX-TEST; không tự sửa query hoặc nhận vòng 4.
@@ -30,6 +32,8 @@ Chạy tuần tự bằng w5a-CI1-fix3-checks.py, kết quả đầy đủ tại
 Tự review diff: chỉ block assertion RETURN thay đổi trong source/test; mọi phần còn lại của integration giữ nguyên so dcc4bd83. Báo cáo CI1 kiểm lại có đủ 652 test Jest và hai script Node riêng, 637 nền/tối đa hai ngoại lệ/15 đỏ khác; 38/39 spec mới xanh, M2 drift skipped. D-40/D-41 đã push nhưng chưa nằm trong run 46363270183.
 
 ## Điểm chờ
+
+Kiểm tài liệu cuối: pnpm.cmd rules:check, pnpm.cmd rules:format, pnpm.cmd exec prettier --check đúng bảy file thay đổi đều exit 0; w5a-CI1-fix3-doc-checks.json. Không chạy full test hoặc integration local.
 
 D-42 vẫn chờ đúng README requests + capability-graph.test.mjs, patch 6091 bytes SHA-256 dbe1d8a85cca27939aa2216efbf762927a90752157c99cfa2f519824ed59a995 chưa áp. Hai lỗi script này đã chứng minh chặn quality trước M2 migrate/drift. Chưa dispatch lượt CI vòng 3 khi quyền gỡ chặn còn chờ; không dùng câu trả lời D-43 ở ô D-42 làm phê duyệt hai file. Chưa kết thúc nhiệm vụ hoặc ghi cổng đạt.
 
