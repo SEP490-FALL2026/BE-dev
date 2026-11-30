@@ -1,5 +1,9 @@
 # CI1 — vòng sửa 3 theo Owner D-43
 
+**Cập nhật sau duyệt D-42/D-44:** đã áp đúng hai patch sau SHA/apply --check; quyền chờ bên dưới là lịch sử. D-42 đúng ba literal 50→51 + README count/L1; D-44 đúng comment/filter chỉ POL-MF1; không migration mới. Kiểm nhanh cuối dùng w5a-CI1-final-checks.py/results.json riêng, không ghi đè bằng chứng kiểm D-43 trước. Push/dispatch CI vòng 3 theo Owner rồi báo cáo/dừng; không vòng 4.
+
+**Kiểm nhanh sau D-42/D-44:** 15/15 lệnh exit 0, 16 unit/2 suites (initial-policies.policy + cross-check-items.policy), 352 gates/17 suites, 28 Node test/8 suites của capability-graph. RED script trên CI trước có đúng hai ca; sau đúng patch Owner, toàn file 28/28 GREEN. Typecheck, ESLint đúng integration sửa, arch, rules, OpenAPI, graph, routes, capabilities requests/ai-assist, rules:format và Prettier đúng ba file đều exit 0. git diff --numstat openapi.json docs/generated rỗng. Không chạy integration/HTTP local; LB1-01/RETURN/M2 vẫn cần CI chứa các commit sửa. Không thêm mutation nghiệp vụ mới: chỉ metadata card và assertion đã duyệt; các mutant nguồn nghiệp vụ giữ bằng chứng gói trước.
+
 Skill đã đọc: ponytail full, executing-plans, test-driven-development, be-quick-check, verification-before-completion. Đọc lại Skill Preflight sau compact; tiếp tục solo trên feat/redesign-w5a.
 
 Source commit/push: `9851651eeb7df89994be2c3d31c010d66d16bc1e`; push exit 0, dcc4bd83→9851651e. Scope assert đúng bảy file: một integration và sáu tài liệu bằng chứng. git diff --check exit 0, git status -s rỗng sau commit. Task Scheduler xác minh lại Codex-W5a-Ping-2h Disabled, stop marker True.
