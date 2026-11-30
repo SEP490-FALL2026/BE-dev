@@ -165,3 +165,10 @@ Full test chỉ chạy trên CI GitHub.
 - C0: clone cục bộ mới ở `D:/FPT/FALL2026/NOTE MD/CodexCron/w5a-c0-clone`, `core.autocrlf=true`, 30/30 SHA-256 đúng. Không kiểm bản repo AI.
 - T1: thêm hai method bắt buộc vào fake `UnconfiguredModel` trong `ai-service-clients.service.spec.ts` để consumer hiện có biên dịch; không đổi assertion/kỳ vọng. File thuộc capability `ai-service/**` của làn kỹ thuật (PLAN §3.1).
 - T1: schema red ban đầu do thiếu module (0 test chạy); sau triển khai, ca base64 5 MiB đỏ thật (`RangeError` ở regex), sửa round-trip Buffer và 20/20 schema test xanh. Không gọi đây là red của toàn bộ 20 assertion.
+
+## Gộp hai làn W5a và đợt 6 trên `int/redesign-w5a` (30/11)
+
+- Nhánh `int/redesign-w5a`: merge `origin/feat/redesign-w5a` (làn req, `2a0d4348e`), rồi `origin/dev` (đợt 6, `876f72df8`). Giữ T6 xóa module `queue-summary`; đăng ký `AI_FEEDBACK.RECORDED` và `ACCESS_REQUEST.CROSS_CHECK_OVERRIDDEN` vào danh mục audit; thêm vi/en cho `POLICY.CROSS_CHECK_UNCONFIRMED` và `PURCHASE_INVOICE.RECONCILIATION_FOUND`; số operation 486.
+- R1b (`dbaee59ba`): cờ Finance của commitment đầu năm lấy từ commitment gần nhất của cùng request ở năm trước năm đang tạo; không có thì rơi về checklist.
+- CI run 1 [46411676181](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46411676181) (`dbaee59ba`): 639 tên integration đỏ = 637 nền + hai ca R1b mới; quality đỏ hai unit `ai-service-client`; http-contract đỏ tám ca cross-check. Run 2 [46416116655](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46416116655) (`85e42b0c3`) và run 3 [46421011832](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46421011832) (`c56ee62c9`): quality, http-contract, inband, smoke xanh; integration 638 tên = 637 nền + ca fallback đầu-cuối R1b. LB1-01 xanh.
+- Ca fallback đầu-cuối R1b bị gỡ (không dựng được request đã duyệt mà không có commitment: guard lịch sử chặn xóa, user test không phải superuser); nhánh fallback được phủ bằng unit và ca integration mức repo. Chi tiết ở `FIX-TEST-w5a.md`.

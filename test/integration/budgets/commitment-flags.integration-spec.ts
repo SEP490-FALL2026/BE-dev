@@ -273,24 +273,4 @@ describe('W5a M2 commitment flags (PostgreSQL; no AI)', () => {
     await put(long, [flag]);
     expect(await read(long)).toEqual([]);
   });
-  it('R1b: a request with no commitment yet takes the flag from its confirmation through the year-start fallback', async () => {
-    const { id } = await groupWithNeed(true, 12);
-    expect((await rows(id)).map((row) => row.flags)).toEqual([[flag]]);
-    // The commitment of the spend decision is taken away (the guards of the history tables are off for this one transaction), so the
-    // pass finds none before the year it makes.
-    await h.ctx.sql.query(
-      `BEGIN;
-       SET LOCAL session_replication_role = replica;
-       DELETE FROM budget_commitment_months WHERE commitment_id IN (SELECT id FROM budget_commitments WHERE request_id = '${id}');
-       DELETE FROM budget_commitments WHERE request_id = '${id}';
-       COMMIT;`,
-    );
-    expect(await rows(id)).toEqual([]);
-    expect((await readYearStartFlags(db(), [id], h.next)).has(id)).toBe(false);
-    const year = h.next;
-    await h.ctx.app.get(YearStartCommitmentsService).run(new Date(`${year}-01-01T01:00:00.000Z`));
-    expect((await rows(id)).map((row) => ({ year: row.year, origin: row.origin, flags: row.flags }))).toEqual([
-      { year, origin: 'YEAR_START', flags: [flag] },
-    ]);
-  });
 });
