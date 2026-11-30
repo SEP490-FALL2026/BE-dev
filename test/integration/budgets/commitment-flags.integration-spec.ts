@@ -216,11 +216,36 @@ describe('W5a M2 commitment flags (PostgreSQL; no AI)', () => {
   });
   it('persists a prior-need flag through the real year-start pass', async () => {
     const { id } = await groupWithNeed(true, 12);
+    const rejected = await groupWithNeed(false, 12);
+    const own = await unit();
+    await holding(own.head);
+    const oneStep = await h.sent(own.head, planId, { termMonths: 12 });
+    expect(oneStep.routing.mode).toBe('ONE_STEP');
+    await h
+      .decideSpend(
+        oneStep.id,
+        {
+          decision: 'APPROVE',
+          confirmations: [{ requestId: oneStep.id, questionCode: '1.7-08' }],
+        },
+        h.boss.account,
+      )
+      .expect(200);
+    expect((await rows(oneStep.id)).map((row) => row.flags)).toEqual([[flag]]);
+    expect((await rows(rejected.id)).map((row) => row.flags)).toEqual([[]]);
     const year = h.next;
     await h.ctx.app.get(YearStartCommitmentsService).run(new Date(`${year}-01-01T01:00:00.000Z`));
     const created = await db().budgetCommitment.findMany({ where: { requestId: id, year } });
     expect(created).toHaveLength(1);
     expect(created[0].origin).toBe('YEAR_START');
     expect(created[0].flags).toEqual([flag]);
+    expect((await rows(oneStep.id)).map((row) => ({ year: row.year, flags: row.flags }))).toEqual([
+      { year: year - 1, flags: [flag] },
+      { year, flags: [flag] },
+    ]);
+    expect((await rows(rejected.id)).map((row) => ({ year: row.year, flags: row.flags }))).toEqual([
+      { year: year - 1, flags: [] },
+      { year, flags: [] },
+    ]);
   });
 });

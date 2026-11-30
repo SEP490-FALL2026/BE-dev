@@ -133974,7 +133974,11 @@
                       "additionalProperties": false
                     },
                     "state": { "type": "string", "enum": ["HELD", "RELEASED", "EXPENSED"] },
-                    "flags": { "maxItems": 1, "type": "array", "items": { "type": "string" } },
+                    "flags": {
+                      "maxItems": 1,
+                      "type": "array",
+                      "items": { "type": "string", "enum": ["APPROVED_DESPITE_CROSS_CHECK"] }
+                    },
                     "request": {
                       "type": "object",
                       "properties": {
@@ -134193,7 +134197,11 @@
                     "additionalProperties": false
                   },
                   "state": { "type": "string", "enum": ["HELD", "RELEASED", "EXPENSED"] },
-                  "flags": { "maxItems": 1, "type": "array", "items": { "type": "string" } },
+                  "flags": {
+                    "maxItems": 1,
+                    "type": "array",
+                    "items": { "type": "string", "enum": ["APPROVED_DESPITE_CROSS_CHECK"] }
+                  },
                   "request": {
                     "type": "object",
                     "properties": {

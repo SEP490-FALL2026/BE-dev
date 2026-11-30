@@ -13,6 +13,7 @@ import {
 } from '../public/budgets.extension-points';
 import type { ThresholdAlertService } from '../threshold/threshold-alert.service';
 import { CommitmentService } from './commitment.service';
+import { ZodError } from 'zod';
 
 const COST_CENTER = '0a1b2c3d-0000-4000-8000-000000000001';
 
@@ -80,6 +81,10 @@ function build(
 }
 
 describe('CommitmentService.page', () => {
+  it('rejects an unknown stored flag instead of returning it through the closed response enum', async () => {
+    const f = build([{ ...commitmentRow(1), flags: ['UNRECOGNIZED_FLAG'] }]);
+    await expect(f.service.page({ page: 1, pageSize: 20 })).rejects.toThrow(ZodError);
+  });
   it.each([[['FINANCE']], [['MANAGER']], [['MANAGER', 'FINANCE']]])(
     'shows flags only to Finance in roles %j',
     async (roles) => {
@@ -112,6 +117,7 @@ describe('CommitmentService.page', () => {
       flags: ['APPROVED_DESPITE_CROSS_CHECK'],
     };
     expect(commitmentResponseSchema.safeParse(wire).success).toBe(true);
+    expect(commitmentResponseSchema.safeParse({ ...wire, flags: ['UNRECOGNIZED_FLAG'] }).success).toBe(false);
     expect(
       commitmentResponseSchema.safeParse({
         ...wire,

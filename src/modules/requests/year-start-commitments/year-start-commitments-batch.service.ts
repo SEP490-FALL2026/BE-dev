@@ -134,11 +134,7 @@ export class YearStartCommitmentsBatchService {
     if (judged === null) return { lastId, created: 0, skipped: 0 };
 
     const { items, leftOut, ignored } = judged;
-    const flaggedItems: YearStartHoldInput['items'][number][] = [];
-    for (const item of items) {
-      const confirmed = await this.checklists.hasConfirmedCrossCheck(item.requestId, {}, tx);
-      flaggedItems.push(confirmed ? { ...item, flags: ['APPROVED_DESPITE_CROSS_CHECK'] } : item);
-    }
+    const flaggedItems = await this.withFlags(tx, pass.year, items);
     const held = await this.budgets.holdYearStart(tx, {
       organizationId: pass.organizationId,
       year: pass.year,
@@ -172,6 +168,23 @@ export class YearStartCommitmentsBatchService {
     for (const number of ignored) await this.recordIgnored(tx, pass, number);
 
     return { lastId, created: held.created.length, skipped: leftOut.length };
+  }
+
+  private async withFlags(tx: DbTx, year: number, items: readonly HoldItem[]): Promise<HoldItem[]> {
+    if (items.length === 0) return [];
+    const ids = items.map((item) => item.requestId);
+    const previous = await this.budgets.yearStartFlagsOf(tx, ids, year - 1);
+    const withoutCommitment = ids.filter((id) => !previous.has(id));
+    const confirmed = withoutCommitment.length
+      ? await this.checklists.confirmedCrossCheckRequests(withoutCommitment, tx)
+      : new Set<string>();
+
+    return items.map((item) => {
+      const flags =
+        previous.get(item.requestId) ??
+        (confirmed.has(item.requestId) ? (['APPROVED_DESPITE_CROSS_CHECK'] as const) : []);
+      return flags.length ? { ...item, flags: [...flags] } : item;
+    });
   }
 
   /**

@@ -43,6 +43,7 @@ function build(confirmed: boolean, empty = false) {
     confirmedInvoiceIdsByRequests: jest.fn().mockResolvedValue(new Map()),
   };
   const budgets = {
+    yearStartFlagsOf: jest.fn().mockResolvedValue(new Map()),
     listRequestsHoldingYear: jest.fn().mockResolvedValue(new Set()),
     holdYearStart: jest
       .fn<Promise<{ created: []; alreadyHeld: []; refused: [] }>, [DbTx, YearStartHoldInput]>()
@@ -58,7 +59,10 @@ function build(confirmed: boolean, empty = false) {
       billingCycle: 'MONTHLY',
     }),
   };
-  const checklists = { hasConfirmedCrossCheck: jest.fn().mockResolvedValue(confirmed) };
+  const checklists = {
+    hasConfirmedCrossCheck: jest.fn().mockResolvedValue(false),
+    confirmedCrossCheckRequests: jest.fn().mockResolvedValue(new Set(confirmed ? ['request'] : [])),
+  };
   const service = new YearStartCommitmentsBatchService(
     repo as never,
     budgets as never,
@@ -68,7 +72,7 @@ function build(confirmed: boolean, empty = false) {
     { record: jest.fn() } as never,
     checklists as never,
   );
-  return { service, budgets, checklists };
+  return { service, budgets, checklists, repo };
 }
 
 describe('year-start commitment cross-check flags', () => {
@@ -79,11 +83,11 @@ describe('year-start commitment cross-check flags', () => {
     expect(item).toMatchObject({ requestId: 'request', costCenterId: 'center', amountMinor: 12_000n, currency: 'VND' });
     if (confirmed) expect(item).toHaveProperty('flags', ['APPROVED_DESPITE_CROSS_CHECK']);
     else expect(item).not.toHaveProperty('flags');
-    expect(f.checklists.hasConfirmedCrossCheck).toHaveBeenCalledWith('request', {}, tx);
+    expect(f.checklists.confirmedCrossCheckRequests).toHaveBeenCalledWith(['request'], tx);
   });
   it('fails the transaction rather than silently losing the prior-need flag', async () => {
     const f = build(false);
-    f.checklists.hasConfirmedCrossCheck.mockRejectedValue(new Error('need lookup failed'));
+    f.checklists.confirmedCrossCheckRequests.mockRejectedValue(new Error('need lookup failed'));
     await expect(f.service.commitBatch(tx, pass, null)).rejects.toThrow('need lookup failed');
     expect(f.budgets.holdYearStart).not.toHaveBeenCalled();
   });
@@ -91,5 +95,51 @@ describe('year-start commitment cross-check flags', () => {
     const f = build(false, true);
     await f.service.commitBatch(tx, pass, null);
     expect(f.checklists.hasConfirmedCrossCheck).not.toHaveBeenCalled();
+    expect(f.budgets.yearStartFlagsOf).not.toHaveBeenCalled();
+  });
+  it.each([[], ['APPROVED_DESPITE_CROSS_CHECK']].map((flags) => ({ flags })))(
+    'copies prior commitment flags $flags without re-reading checklists',
+    async ({ flags }) => {
+      const f = build(true);
+      f.budgets.yearStartFlagsOf.mockResolvedValue(new Map([['request', flags]]));
+      await f.service.commitBatch(tx, pass, null);
+      const item = f.budgets.holdYearStart.mock.calls[0][1].items[0];
+      expect(item).toMatchObject({ amountMinor: 12_000n });
+      expect(item.flags ?? []).toEqual(flags);
+      expect(f.checklists.confirmedCrossCheckRequests).not.toHaveBeenCalled();
+      expect(f.budgets.yearStartFlagsOf).toHaveBeenCalledWith(tx, ['request'], 2026);
+    },
+  );
+  it('uses the bulk policy read of approved group beneficiaries for the fallback', async () => {
+    const f = build(false);
+    f.repo.lockBatch.mockResolvedValue([{ ...candidate, type: 'GROUP_GRANT' }]);
+    await f.service.commitBatch(tx, pass, null);
+    expect(f.budgets.holdYearStart.mock.calls[0][1].items[0]).not.toHaveProperty('flags');
+    expect(f.checklists.confirmedCrossCheckRequests).toHaveBeenCalledWith(['request'], tx);
+  });
+  it('aborts a hold when reading prior commitment flags fails', async () => {
+    const f = build(false);
+    f.budgets.yearStartFlagsOf.mockRejectedValue(new Error('history read failed'));
+    await expect(f.service.commitBatch(tx, pass, null)).rejects.toThrow('history read failed');
+    expect(f.budgets.holdYearStart).not.toHaveBeenCalled();
+  });
+  it('reads history once and only falls back for the uncommitted subset of a multi-request batch', async () => {
+    const f = build(false);
+    f.repo.lockBatch.mockResolvedValue([candidate, { ...candidate, id: 'other', state: 'AWAITING_EXECUTION' }]);
+    f.repo.unclaimedSeats.mockResolvedValue(new Map([['other', [{ employeeId: null, expectedEndDate: null }]]]));
+    f.budgets.yearStartFlagsOf.mockResolvedValue(new Map([['request', []]]));
+    f.checklists.confirmedCrossCheckRequests.mockResolvedValue(new Set(['other']));
+    await f.service.commitBatch(tx, pass, null);
+    const items = f.budgets.holdYearStart.mock.calls[0][1].items;
+    expect(new Map(items.map((item) => [item.requestId, item.flags ?? []]))).toEqual(
+      new Map([
+        ['request', []],
+        ['other', ['APPROVED_DESPITE_CROSS_CHECK']],
+      ]),
+    );
+    expect(f.budgets.yearStartFlagsOf).toHaveBeenCalledTimes(1);
+    expect(f.budgets.yearStartFlagsOf).toHaveBeenCalledWith(tx, ['request', 'other'], 2026);
+    expect(f.checklists.confirmedCrossCheckRequests).toHaveBeenCalledTimes(1);
+    expect(f.checklists.confirmedCrossCheckRequests).toHaveBeenCalledWith(['other'], tx);
   });
 });

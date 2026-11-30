@@ -27,6 +27,36 @@ export interface NewDecisionChecklist {
 export class ChecklistRepo {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Both steps are read once; a need confirmation of a person refused at spend never flags the request. */
+  async confirmedCrossCheckRequests(requestIds: readonly string[], tx?: DbTx): Promise<Set<string>> {
+    if (requestIds.length === 0) return new Set();
+    const rows = await (tx ?? this.prisma).decisionChecklist.findMany({
+      where: { subjectKind: 'ACCESS_REQUEST', subjectId: { in: [...requestIds] }, stepCode: { in: ['1.2', '1.7'] } },
+      orderBy: [{ decidedAt: 'desc' }, { id: 'desc' }],
+      distinct: ['subjectId', 'lineEmployeeId', 'stepCode'],
+      select: { subjectId: true, lineEmployeeId: true, stepCode: true, decision: true, answers: true },
+    });
+    const key = (row: (typeof rows)[number]) => `${row.subjectId}:${row.lineEmployeeId ?? ''}`;
+    const approved = new Set(rows.filter((row) => row.stepCode === '1.7' && row.decision === 'APPROVE').map(key));
+    const confirmed = rows.filter(
+      (row) =>
+        row.decision === 'APPROVE' &&
+        approved.has(key(row)) &&
+        checklistAnswersJson
+          .decode(row.answers)
+          .some(
+            (item) =>
+              item.itemCode === `${row.stepCode}-08` &&
+              item.check === 'PERSON' &&
+              item.answer === 'YES' &&
+              item.systemResult === 'FAIL' &&
+              item.confirmedNote !== undefined,
+          ),
+    );
+
+    return new Set(confirmed.map((row) => row.subjectId));
+  }
+
   /** Each selected line contributes only its latest successful need approval. Null notes still mean confirmed. */
   async hasConfirmedCrossCheck(
     requestId: string,

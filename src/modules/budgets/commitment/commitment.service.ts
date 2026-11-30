@@ -10,6 +10,7 @@ import {
 } from '../public/budgets.extension-points';
 import type {
   CommitmentHoldInput,
+  CommitmentFlag,
   CommitmentReleaseInput,
   CommitmentReleaseReason,
   HeldCommitment,
@@ -33,7 +34,8 @@ import { budgetAuditEvent, BudgetFactsService } from '../budget/budget-facts.ser
 import { CommitmentRepo, type LockedCommitmentOfRequest } from '../budget/commitment.repo';
 import { ThresholdAlertService } from '../threshold/threshold-alert.service';
 import type { CommittedAmount, HeldAmount, RequestCommitment } from '../public/budgets.types';
-import type { CommitmentWire, ReleaseWire } from './commitment.dto';
+import { commitmentResponseSchema, type CommitmentWire, type ReleaseWire } from './commitment.dto';
+import { readYearStartFlags } from './commitment-flags.repo';
 import {
   monthRowsOf,
   spreadBySeatMonthly,
@@ -408,6 +410,14 @@ export class CommitmentService {
     return this.commitments.requestsHoldingYear(tx, requestIds, year);
   }
 
+  yearStartFlagsOf(
+    tx: DbTx,
+    requestIds: readonly string[],
+    previousYear: number,
+  ): Promise<Map<string, CommitmentFlag[]>> {
+    return readYearStartFlags(tx, requestIds, previousYear);
+  }
+
   /**
    * The commitments Finance reads, or the head of a department reads for the Cost Centers of the departments they head (`RV-3`, `QĐ-111aj`): `longTerm` narrows them to what is still held of the
    * `year` that is asked for, the year of the review (the rights that are running, whenever the commitment was made: the review is not told by the day it is read), which the quarterly review shows
@@ -498,7 +508,7 @@ export class CommitmentService {
           row.state === 'HELD' ? heldOf(row) : 0n,
         ),
         state: row.state,
-        flags: [...row.flags],
+        flags: commitmentResponseSchema.shape.flags.parse(row.flags),
         request: requestWire(requests.get(row.requestId)),
         invoiced: (money.get(row.currency) as (minor: bigint) => { amount: string; currency: string })(
           invoiced.get(row.id)?.costMinor ?? 0n,

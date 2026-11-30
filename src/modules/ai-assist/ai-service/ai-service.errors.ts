@@ -42,9 +42,12 @@ export class AiServiceAnswerInvalidError extends Error {
 }
 
 /** A context rejected by the service is a backend programming error, not invalid model output. */
-export class AiServiceContextRejectedError extends AiServiceUnavailableError {
-  constructor(status: number, serviceCode: string | null) {
-    super(status, serviceCode);
+export class AiServiceContextRejectedError extends Error {
+  constructor(
+    readonly status: number,
+    readonly serviceCode: string | null,
+  ) {
+    super(`The AI service rejected the context (status=${status} code=${serviceCode ?? 'none'}).`);
     this.name = 'AiServiceContextRejectedError';
   }
 }

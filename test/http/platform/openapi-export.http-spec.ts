@@ -65,8 +65,12 @@ describe('OpenAPI export (spawned process)', () => {
       .map((line) => line.trim())
       .filter((line) => line !== '' && !line.startsWith('#'));
 
-    // Exactly one narrow rule: no repository-wide `* text=auto eol=lf`, no renormalization of unrelated files.
-    expect(rules).toEqual(['openapi.json text eol=lf']);
+    // OpenAPI uses LF and goldens keep their bytes; no repository-wide EOL rule or renormalization.
+    expect(rules).toEqual([
+      'openapi.json text eol=lf',
+      'docs/reviews/redesign-w5-ai-2026-11-29/contract-v2/** -text',
+      'test/fixtures/ai-contract-v2/** -text',
+    ]);
   });
 
   it(

@@ -46,6 +46,7 @@ function setup(input: {
   };
   const budgets = {
     listRequestsHoldingYear: jest.fn().mockResolvedValue(new Set()),
+    yearStartFlagsOf: jest.fn().mockResolvedValue(new Map()),
     holdYearStart: jest.fn((_tx: unknown, hold: { items: { requestId: string; costCenterId: string }[] }) =>
       Promise.resolve({
         created: hold.items.map((item) => ({ ...item, commitmentId: `c-${item.requestId}`, attachedVersionId: null })),
@@ -71,7 +72,7 @@ function setup(input: {
     grants as never,
     organization as never,
     audit as never,
-    { hasConfirmedCrossCheck: jest.fn().mockResolvedValue(false) } as never,
+    { confirmedCrossCheckRequests: jest.fn().mockResolvedValue(new Set()) } as never,
   );
   const held = () => (budgets.holdYearStart.mock.calls[0]?.[1] as { items: object[] } | undefined)?.items ?? [];
   /** What the audit trail says of the numbers left unread: the request and what is said of it. */

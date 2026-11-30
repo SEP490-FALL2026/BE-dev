@@ -62,4 +62,8 @@ export class ChecklistRecordService {
   ): Promise<boolean> {
     return this.repo.hasConfirmedCrossCheck(requestId, options, tx);
   }
+
+  confirmedCrossCheckRequests(requestIds: readonly string[], tx?: DbTx): Promise<Set<string>> {
+    return this.repo.confirmedCrossCheckRequests(requestIds, tx);
+  }
 }

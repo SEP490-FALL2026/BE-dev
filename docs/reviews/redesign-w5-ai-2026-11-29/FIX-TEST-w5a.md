@@ -1,5 +1,7 @@
 # Test cũ không còn khớp yêu cầu W5a
 
+- **FIX-W5A-REQ-R1 — Owner đổi quyết định 30/11:** sửa expected openapi-export thêm đúng hai rule -text; ai-invocations-schema thêm ACCESS_REQUEST_ANALYSIS và PURCHASE_INVOICE_READING sau giá trị cũ. Giữ toEqual và mọi assertion khác; comment EOL làm rõ LF của OpenAPI và byte-stable goldens. Không tiếp tục miễn hai ca này khi kiểm R1; HTTP/integration chỉ viết, chưa chạy trên máy. C0/D-1 đã duyệt. Năm fixture year-start chỉ thêm fake neutral cho hai method bulk mới, mọi assertion tiền/trạng thái cũ giữ nguyên; spec flags cũ cập nhật theo review bulk.
+
 - **CI cuối 46380232238:** D-42 script/card GREEN (Node toàn suite 311/311); D-43 RETURN trong multi 4/4; D-44/D-41 LB1-01 trong policy-library 12/12; D-41 review-view 7/7, need-checklist 13/13. Chỉ còn đúng hai ngoại lệ C0/T4, tên/error block khớp run trước. Không sửa hai test này hoặc miễn thêm test. Nợ đợt 8 heldBy.orderBy chưa làm trong W5a.
 
 - **D-42/D-44 đã duyệt và áp 30/11:** D-42 đổi đúng ba literal 50→51 trong capability-graph.test.mjs và README cập nhật 51/171/L1 policy-cross-check; giữ matcher/scan/threshold. D-44 áp đúng patch SHA 52454884…: comment lý do historical v1 và chỉ POL-MF1 bỏ hai mã khi dựng expected backfill, giữ toEqual cùng mọi assertion khác; không migration bổ sung. Các mục “chờ” bên dưới là lịch sử. GREEN Node/unit/DB phải ghi theo lệnh và CI mới, không suy từ duyệt Owner.

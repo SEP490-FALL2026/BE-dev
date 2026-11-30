@@ -62,4 +62,9 @@ export class PolicyChecklistApi {
   ): Promise<boolean> {
     return this.recording.hasConfirmedCrossCheck(requestId, options, tx);
   }
+
+  /** Either step, only for beneficiaries whose latest spend decision approved them. */
+  confirmedCrossCheckRequests(requestIds: readonly string[], tx?: DbTx): Promise<Set<string>> {
+    return this.recording.confirmedCrossCheckRequests(requestIds, tx);
+  }
 }

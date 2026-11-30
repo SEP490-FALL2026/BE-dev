@@ -120,7 +120,10 @@ function relationsV2(request: AccessRequestAnalysisRequestV2): AnalysisParsedV2[
       const reason = request.context.requests.find((entry) => entry.ref === task.requestRef)?.reason ?? '';
       const name = fact?.label.replace(/^(?:Đang giữ|Currently holds)\s+/u, '').replace(/\.$/u, '') ?? '';
       const mentionsHeld = fact?.code === 'SAME_GROUP_HELD' && name !== '' && foldV2(reason).includes(foldV2(name));
-      return [task.key, { relation: mentionsHeld ? 'CONSISTENT' : 'SILENT', quote: mentionsHeld ? name : null }];
+      return [
+        task.key,
+        { relation: mentionsHeld ? 'CONSISTENT' : 'SILENT', quote: mentionsHeld ? quoteV2(reason) : null },
+      ];
     }),
   );
 }

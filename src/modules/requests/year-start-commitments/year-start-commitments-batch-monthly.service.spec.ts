@@ -50,6 +50,7 @@ describe('YearStartCommitmentsBatchService W3-07: monthlyPriceMinor pass-through
     };
     const budgets = {
       listRequestsHoldingYear: jest.fn().mockResolvedValue(new Set()),
+      yearStartFlagsOf: jest.fn().mockResolvedValue(new Map()),
       holdYearStart: jest.fn((_tx: unknown, hold: { items: { requestId: string; costCenterId: string }[] }) =>
         Promise.resolve({
           created: hold.items.map((item) => ({
@@ -95,7 +96,7 @@ describe('YearStartCommitmentsBatchService W3-07: monthlyPriceMinor pass-through
       grants as never,
       organization as never,
       audit as never,
-      { hasConfirmedCrossCheck: jest.fn().mockResolvedValue(false) } as never,
+      { confirmedCrossCheckRequests: jest.fn().mockResolvedValue(new Set()) } as never,
     );
 
     await service.commitBatch(tx as never, PASS, null);
