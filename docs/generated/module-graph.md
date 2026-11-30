@@ -41,10 +41,12 @@ flowchart BT
     dashboards["dashboards"]
     ai_assist["ai-assist"]
   end
-  ai_assist -->|10| audit
+  ai_assist -->|11| audit
   ai_assist -->|2| budgets
+  ai_assist -->|4| catalog
+  ai_assist -->|2| identity_access
   ai_assist -->|2| licensing
-  ai_assist -->|5| operating_parameters
+  ai_assist -->|6| operating_parameters
   ai_assist -->|2| optimization
   ai_assist -->|5| organization
   ai_assist -->|11| requests
@@ -164,4 +166,4 @@ flowchart BT
   usage -->|4| requests
 ```
 
-121 module edges.
+123 module edges.

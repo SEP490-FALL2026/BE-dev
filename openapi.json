@@ -86236,6 +86236,465 @@
         "tags": ["ai-assist"]
       }
     },
+    "/api/v1/purchase-invoice-readings": {
+      "post": {
+        "operationId": "purchaseInvoiceReadingCreate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/InvoiceReadingBodyDto" } } }
+        },
+        "responses": {
+          "202": {
+            "description": "Queues the uploaded PDF for reading. An existing reading of the same file in the selected mode is returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/InvoiceReadingAcceptedDto" },
+                    { "properties": { "message": { "example": "INVOICE_READING.STARTED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only IT administrators may ask for reading and invoice reading must be enabled.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "AI.DISABLED": {
+                    "summary": "Invoice reading is switched off.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AI.DISABLED",
+                        "message": "Invoice reading is switched off.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The uploaded PDF is unavailable to the caller.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "INVOICE_READING.DOCUMENT_NOT_FOUND": {
+                    "summary": "There is no such uploaded PDF.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVOICE_READING.DOCUMENT_NOT_FOUND",
+                        "message": "There is no such uploaded PDF.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The input must match the documented fields.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVOICE_READING.FILE_TOO_LARGE": {
+                    "summary": "The PDF exceeds 5 MiB.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVOICE_READING.FILE_TOO_LARGE",
+                        "message": "The PDF exceeds 5 MiB.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The account hourly reading limit or HTTP_TOO_MANY_REQUESTS.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AI.RATE_LIMITED": {
+                    "summary": "The account has reached its hourly invoice reading limit.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AI.RATE_LIMITED",
+                        "message": "The account has reached its hourly invoice reading limit.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "AI.PROVIDER_UNAVAILABLE": {
+                    "summary": "No AI service is available.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AI.PROVIDER_UNAVAILABLE",
+                        "message": "No AI service is available.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Read a purchase invoice PDF",
+        "tags": ["purchase-invoice-readings"]
+      }
+    },
+    "/api/v1/purchase-invoice-readings/{id}": {
+      "get": {
+        "operationId": "purchaseInvoiceReadingGet",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns the status and checked fields of a reading started by the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/InvoiceReadingResponseDto" },
+                    { "properties": { "message": { "example": "INVOICE_READING.FOUND" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only IT administrators can read invoice PDFs.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no reading accessible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "INVOICE_READING.NOT_FOUND": {
+                    "summary": "There is no such invoice reading.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVOICE_READING.NOT_FOUND",
+                        "message": "There is no such invoice reading.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The input must match the documented fields.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Read the extracted invoice fields",
+        "tags": ["purchase-invoice-readings"]
+      }
+    },
     "/api/v1/access-requests/drafts": {
       "post": {
         "operationId": "accessRequestDraftSave",
@@ -144614,6 +145073,291 @@
             "type": "object",
             "properties": { "feedbackId": { "type": "string", "format": "uuid" } },
             "required": ["feedbackId"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "data"],
+        "additionalProperties": false
+      },
+      "InvoiceReadingBodyDto": {
+        "type": "object",
+        "properties": {
+          "documentId": { "type": "string", "format": "uuid" },
+          "kind": { "type": "string", "enum": ["REQUEST", "SUBSCRIPTION", "LICENSE_LOT"] },
+          "subscriptionId": { "type": "string", "format": "uuid" }
+        },
+        "required": ["documentId", "kind"],
+        "additionalProperties": false
+      },
+      "InvoiceReadingAcceptedDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "data": {
+            "type": "object",
+            "properties": {
+              "readingId": { "type": "string", "format": "uuid" },
+              "status": { "type": "string", "enum": ["PENDING", "RUNNING", "COMPLETED", "NOT_READABLE", "FAILED"] }
+            },
+            "required": ["readingId", "status"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "data"],
+        "additionalProperties": false
+      },
+      "InvoiceReadingResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "data": {
+            "type": "object",
+            "properties": {
+              "reading": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "documentId": { "type": "string", "format": "uuid" },
+                  "status": { "type": "string", "enum": ["PENDING", "RUNNING", "COMPLETED", "NOT_READABLE", "FAILED"] },
+                  "simulated": { "type": "boolean" },
+                  "errorCode": { "type": "string", "nullable": true },
+                  "result": {
+                    "type": "object",
+                    "properties": {
+                      "fields": {
+                        "type": "object",
+                        "properties": {
+                          "vendorInvoiceNumber": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "issuedOn": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "servicePeriodMonth": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "quantity": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "unitPriceOriginal": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "currency": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "netAmount": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "deductibleTax": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "nonDeductibleTax": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "paymentSource": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "vendorInvoiceNumber",
+                          "issuedOn",
+                          "servicePeriodMonth",
+                          "quantity",
+                          "unitPriceOriginal",
+                          "currency",
+                          "netAmount",
+                          "deductibleTax",
+                          "nonDeductibleTax",
+                          "paymentSource"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "lines": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "description": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                                },
+                                "value": { "type": "string", "nullable": true }
+                              },
+                              "required": ["status", "value"],
+                              "additionalProperties": false
+                            },
+                            "quantity": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                                },
+                                "value": { "type": "string", "nullable": true }
+                              },
+                              "required": ["status", "value"],
+                              "additionalProperties": false
+                            },
+                            "unitPrice": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                                },
+                                "value": { "type": "string", "nullable": true }
+                              },
+                              "required": ["status", "value"],
+                              "additionalProperties": false
+                            },
+                            "amount": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                                },
+                                "value": { "type": "string", "nullable": true }
+                              },
+                              "required": ["status", "value"],
+                              "additionalProperties": false
+                            },
+                            "period": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                                },
+                                "value": { "type": "string", "nullable": true }
+                              },
+                              "required": ["status", "value"],
+                              "additionalProperties": false
+                            },
+                            "subscriptionLineId": { "type": "string", "format": "uuid" }
+                          },
+                          "required": ["description", "quantity", "unitPrice", "amount", "period"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "checks": {
+                        "maxItems": 4,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": ["LINE_AMOUNT_MISMATCH", "SUBTOTAL_MISMATCH", "TOTAL_MISMATCH", "FUTURE_ISSUE_DATE"]
+                        }
+                      },
+                      "textTruncated": { "type": "boolean" }
+                    },
+                    "required": ["fields", "lines", "checks", "textTruncated"],
+                    "additionalProperties": false,
+                    "nullable": true
+                  }
+                },
+                "required": ["id", "documentId", "status", "simulated", "errorCode", "result"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["reading"],
             "additionalProperties": false,
             "nullable": true
           }

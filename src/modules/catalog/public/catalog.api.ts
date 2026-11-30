@@ -416,4 +416,8 @@ export class CatalogApi {
   ): Promise<Map<string, { planIds: string[]; truncated: boolean; groupName: string | null }>> {
     return this.plans.similarPlanIdsOf(planIds, options, tx);
   }
+
+  readPurchaseDocument(appUserId: string, documentId: string) {
+    return this.documents.readPurchaseDocument(appUserId, documentId);
+  }
 }

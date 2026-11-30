@@ -13,6 +13,7 @@ export interface NewInvoiceReading {
   kind: 'REQUEST' | 'SUBSCRIPTION' | 'LICENSE_LOT';
   providerMode: AiProviderMode;
   attempt: 1 | 2;
+  subscriptionId?: string;
 }
 export type InvoiceReadingRecord = Omit<PurchaseInvoiceReading, 'fields'> & { fields: CheckedAiPayload | null };
 const liveStatuses = ['PENDING', 'RUNNING', 'COMPLETED', 'NOT_READABLE'];
@@ -31,6 +32,10 @@ const keyOf = (input: NewInvoiceReading) => ({
 export class InvoiceReadingRepo {
   constructor(private readonly prisma: PrismaService) {}
 
+  async lockDocument(tx: DbTx, documentId: string): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`invoice-reading:${documentId}`}, 0))`;
+  }
+
   async findLive(input: NewInvoiceReading, tx?: DbTx): Promise<InvoiceReadingRecord | null> {
     const row = await (tx ?? this.prisma).purchaseInvoiceReading.findFirst({
       where: { ...keyOf(input), status: { in: liveStatuses } },
@@ -39,9 +44,10 @@ export class InvoiceReadingRepo {
   }
 
   async insertPending(input: NewInvoiceReading, tx?: DbTx): Promise<InvoiceReadingRecord | null> {
+    const fields = input.subscriptionId ? JSON.stringify({ subscriptionId: input.subscriptionId }) : null;
     await (tx ?? this.prisma)
-      .$executeRaw`INSERT INTO purchase_invoice_readings (id, organization_id, document_id, requested_by_app_user_id, kind, provider_mode, attempt, not_before, status)
-      VALUES (${randomUUID()}::uuid, ${input.organizationId}::uuid, ${input.documentId}::uuid, ${input.requestedByAppUserId}::uuid, ${input.kind}, ${input.providerMode}::"AiProviderMode", ${input.attempt}::smallint, now() + CASE WHEN ${input.attempt}::int=2 THEN interval '30 seconds' ELSE interval '0 seconds' END, 'PENDING')
+      .$executeRaw`INSERT INTO purchase_invoice_readings (id, organization_id, document_id, requested_by_app_user_id, kind, provider_mode, attempt, not_before, status, fields)
+      VALUES (${randomUUID()}::uuid, ${input.organizationId}::uuid, ${input.documentId}::uuid, ${input.requestedByAppUserId}::uuid, ${input.kind}, ${input.providerMode}::"AiProviderMode", ${input.attempt}::smallint, now() + CASE WHEN ${input.attempt}::int=2 THEN interval '30 seconds' ELSE interval '0 seconds' END, 'PENDING', ${fields}::jsonb)
       ON CONFLICT (organization_id, document_id, provider_mode) WHERE status IN ('PENDING','RUNNING','COMPLETED','NOT_READABLE') DO NOTHING`;
     return this.findLive(input, tx);
   }

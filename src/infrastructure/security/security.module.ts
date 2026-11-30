@@ -10,7 +10,7 @@ import { CredentialThrottlerGuard } from './guards/credential-throttler.guard';
 import { DeviceAuthenticationGuard } from './guards/device-authentication.guard';
 import { createRateLimitOptions, createRateLimitStorage } from './rate-limit.options';
 import { DEVICE_CREDENTIAL_VERIFIER, REJECT_EVERY_DEVICE_CREDENTIAL } from './tokens/device-credential-verifier.port';
-import { AccountRateLimiter } from './account-rate-limit';
+import { AccountRateLimitModule } from './account-rate-limit.module';
 
 export interface SecurityModuleOptions {
   /**
@@ -36,12 +36,13 @@ export class SecurityModule {
           useFactory: (config: ConfigService<EnvironmentVariables, true>) =>
             createRateLimitOptions(config, createRateLimitStorage(config, new Logger('RateLimit'))),
         }),
+        AccountRateLimitModule,
         options.verifierModule,
         ...(options.deviceVerifierModule ? [options.deviceVerifierModule] : []),
       ],
       providers: [
         Logger,
-        AccountRateLimiter,
+
         ...(options.deviceVerifierModule
           ? []
           : [{ provide: DEVICE_CREDENTIAL_VERIFIER, useValue: REJECT_EVERY_DEVICE_CREDENTIAL }]),
@@ -58,7 +59,7 @@ export class SecurityModule {
         { provide: APP_GUARD, useExisting: DeviceAuthenticationGuard },
         { provide: APP_GUARD, useExisting: AuthorizationGuard },
       ],
-      exports: [AuthenticationGuard, AuthorizationGuard, AccountRateLimiter],
+      exports: [AuthenticationGuard, AuthorizationGuard, AccountRateLimitModule],
     };
   }
 }

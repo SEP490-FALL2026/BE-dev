@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AccountRateLimitModule } from '../../infrastructure/security/account-rate-limit.module';
+import { CatalogModule } from '../catalog/catalog.module';
+import { IdentityAccessFacadeModule } from '../identity-access/identity-access-facade.module';
 import { DatabaseModule } from '../../infrastructure/database/database.module';
 import { AuditModule } from '../audit/audit.module';
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
@@ -16,7 +19,7 @@ import { AiServiceClient } from './ai-service/ai-service.types';
 import { AnalysisInvocationService } from './decision-analysis-model/analysis-invocation.service';
 import { AnalysisModelViewService } from './decision-analysis-model/analysis-model-view.service';
 import { AnalysisClock } from './decision-analysis-model/analysis-clock.service';
-import { AnalysisRunService } from './decision-analysis-model/analysis-run.service';
+import { AnalysisRunService, InvoiceWorkConsumer } from './decision-analysis-model/analysis-run.service';
 import { AnalysisWorkService } from './decision-analysis-model/analysis-work.service';
 import { DecisionAnalysisFeedbackRepo } from './decision-analysis/decision-analysis-feedback.repo';
 import { DecisionAnalysisFeedbackService } from './decision-analysis/decision-analysis-feedback.service';
@@ -25,6 +28,9 @@ import { DecisionAnalysisModelPort } from './decision-analysis/decision-analysis
 import { DecisionAnalysisReadRepo } from './decision-analysis/decision-analysis-read.repo';
 import { DecisionAnalysisService } from './decision-analysis/decision-analysis.service';
 import { AnalysisFactsService } from './decision-analysis/facts/analysis-facts.service';
+import { InvoiceReadingInvocationService } from './invoice-reading/invoice-reading-invocation.service';
+import { InvoiceReadingRunService } from './invoice-reading/invoice-reading-run.service';
+import { InvoiceReadingService } from './invoice-reading/invoice-reading.service';
 import { InvoiceReconciliationService } from './invoice-reconciliation/invoice-reconciliation.service';
 import { InvocationContentQueryService } from './invocation-content/invocation-content-query.service';
 import { AiInvocationContentRepo } from './invocation/invocation-content.repo';
@@ -47,6 +53,9 @@ import { QueueSummaryService } from './queue-summary/queue-summary.service';
 @Module({
   imports: [
     DatabaseModule,
+    CatalogModule,
+    IdentityAccessFacadeModule,
+    AccountRateLimitModule,
     AuditModule,
     OperatingParametersModule,
     OrganizationModule,
@@ -60,6 +69,10 @@ import { QueueSummaryService } from './queue-summary/queue-summary.service';
     ProviderModeService,
     RequestAnalysisRepo,
     InvoiceReadingRepo,
+    InvoiceReadingInvocationService,
+    InvoiceReadingRunService,
+    InvoiceReadingService,
+    { provide: InvoiceWorkConsumer, useExisting: InvoiceReadingRunService },
     AiInvocationContentRepo,
     { provide: AiInvocationHistoryStore, useExisting: AiInvocationContentRepo },
     InvocationContentQueryService,
@@ -87,6 +100,7 @@ import { QueueSummaryService } from './queue-summary/queue-summary.service';
     AiServiceClients,
   ],
   exports: [
+    InvoiceReadingService,
     QueueSummaryService,
     InvocationContentQueryService,
     InvoiceReconciliationService,

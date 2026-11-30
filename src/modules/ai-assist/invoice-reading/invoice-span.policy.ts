@@ -1,0 +1,203 @@
+import { Prisma } from '../../../generated/prisma/client';
+import { invoiceParsedV2Schema } from '../ai-service/ai-contract-v2.types';
+import { z } from 'zod';
+import { fold } from '../invocation/text-fold.policy';
+
+type Parsed = z.output<typeof invoiceParsedV2Schema>;
+type Kind = 'text' | 'date' | 'number' | 'currency' | 'period';
+export type InvoiceLocale = 'vi' | 'en';
+
+export const fieldSchema = z.strictObject({
+  status: z.enum(['VERIFIED', 'NEEDS_CHECK', 'NOT_FOUND', 'MANUAL_ONLY']),
+  value: z.string().nullable(),
+});
+type Field = z.output<typeof fieldSchema>;
+const missing: Field = { status: 'NOT_FOUND', value: null };
+const manual: Field = { status: 'MANUAL_ONLY', value: null };
+const needsCheck: Field = { status: 'NEEDS_CHECK', value: null };
+const currencyCodes = new Set(Intl.supportedValuesOf('currency'));
+
+function strictDate(year: string, month: string, day: string): string | null {
+  const value = [year, month.padStart(2, '0'), day.padStart(2, '0')].join('-');
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : null;
+}
+
+function dateOf(value: string): string | null {
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(value);
+  if (iso) return strictDate(iso[1], iso[2], iso[3]);
+  const local = /^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/u.exec(value);
+  if (!local) return null;
+  const left = strictDate(local[3], local[1], local[2]);
+  const right = strictDate(local[3], local[2], local[1]);
+  return left && right && left !== right ? null : (left ?? right);
+}
+
+function periodOf(value: string): string | null {
+  const iso = /^(\d{4})-(\d{2})$/u.exec(value);
+  if (iso) return strictDate(iso[1], iso[2], '1')?.slice(0, 7) ?? null;
+  const local = /^(\d{1,2})\/(\d{4})$/u.exec(value);
+  return local ? (strictDate(local[2], local[1], '1')?.slice(0, 7) ?? null) : null;
+}
+
+function numberOf(value: string, locale: InvoiceLocale): string | null {
+  const compact = value.replace(/[\u00a0\u202f]/gu, ' ');
+  const match = /^(\d{1,3})([., ])(\d{3})$/u.exec(compact);
+  if (match && match[2] !== ' ') return null;
+  const english = /^(?:\d+|\d{1,3}(?:[, ]\d{3})+)(?:\.\d+)?$/u;
+  const vietnamese = /^(?:\d+|\d{1,3}(?:[. ]\d{3})+)(?:,\d+)?$/u;
+  const grammar = locale === 'vi' ? vietnamese : english;
+  if (!grammar.test(compact)) return null;
+  const canonical = locale === 'vi' ? compact.replace(/[. ]/gu, '').replace(',', '.') : compact.replace(/[, ]/gu, '');
+  return new Prisma.Decimal(canonical).toFixed();
+}
+
+const parse = (value: string, kind: Kind, locale: InvoiceLocale): string | null => {
+  switch (kind) {
+    case 'text':
+      return value;
+    case 'date':
+      return dateOf(value);
+    case 'number':
+      return numberOf(value, locale);
+    case 'currency': {
+      const code = value.toUpperCase();
+      return currencyCodes.has(code) ? code : null;
+    }
+    case 'period':
+      return periodOf(value);
+  }
+};
+
+export function spanToValue(
+  span: { text: string } | null,
+  kind: Kind,
+  locale: InvoiceLocale,
+  sourceText: string,
+): Field {
+  if (!span) return missing;
+  const text = span.text.trim();
+  if (text === '' || !fold(sourceText, true).includes(fold(text, true))) return needsCheck;
+  const value = parse(text, kind, locale);
+  return value === null ? needsCheck : { status: 'VERIFIED', value };
+}
+
+const checkSchema = z.enum(['LINE_AMOUNT_MISMATCH', 'SUBTOTAL_MISMATCH', 'TOTAL_MISMATCH', 'FUTURE_ISSUE_DATE']);
+const lineSchema = z.strictObject({
+  description: fieldSchema,
+  quantity: fieldSchema,
+  unitPrice: fieldSchema,
+  amount: fieldSchema,
+  period: fieldSchema,
+  subscriptionLineId: z.uuid().optional(),
+});
+export const invoiceFieldsSchema = z.strictObject({
+  fields: z.strictObject({
+    vendorInvoiceNumber: fieldSchema,
+    issuedOn: fieldSchema,
+    servicePeriodMonth: fieldSchema,
+    quantity: fieldSchema,
+    unitPriceOriginal: fieldSchema,
+    currency: fieldSchema,
+    netAmount: fieldSchema,
+    deductibleTax: fieldSchema,
+    nonDeductibleTax: fieldSchema,
+    paymentSource: fieldSchema,
+  }),
+  lines: z.array(lineSchema).max(10),
+  checks: z.array(checkSchema).max(4),
+  textTruncated: z.boolean(),
+});
+type Line = z.output<typeof lineSchema>;
+type Fields = z.output<typeof invoiceFieldsSchema>;
+type Check = z.output<typeof checkSchema>;
+type Money = { subtotal: Field; tax: Field; total: Field };
+
+function lineMismatch(line: Line): boolean {
+  const { quantity, unitPrice, amount } = line;
+  return (
+    quantity.value !== null &&
+    unitPrice.value !== null &&
+    amount.value !== null &&
+    !new Prisma.Decimal(quantity.value).times(unitPrice.value).equals(amount.value)
+  );
+}
+
+function checksOf(lines: Line[], { subtotal, tax, total }: Money, issuedOn: Field, today: string): Check[] {
+  const result: Check[] = [];
+  if (lines.some(lineMismatch)) result.push('LINE_AMOUNT_MISMATCH');
+  const amounts = lines.flatMap((line) => (line.amount.value === null ? [] : [line.amount.value]));
+  if (subtotal.value !== null && amounts.length > 0 && amounts.length === lines.length) {
+    if (!amounts.reduce((sum, value) => sum.plus(value), new Prisma.Decimal(0)).equals(subtotal.value)) {
+      result.push('SUBTOTAL_MISMATCH');
+    }
+  }
+  if (subtotal.value !== null && tax.value !== null && total.value !== null) {
+    if (!new Prisma.Decimal(subtotal.value).plus(tax.value).equals(total.value)) result.push('TOTAL_MISMATCH');
+  }
+  if (issuedOn.value !== null && issuedOn.value > today) result.push('FUTURE_ISSUE_DATE');
+  return result;
+}
+
+export function emptyInvoice(): Fields {
+  return {
+    fields: {
+      vendorInvoiceNumber: missing,
+      issuedOn: missing,
+      servicePeriodMonth: missing,
+      quantity: missing,
+      unitPriceOriginal: missing,
+      currency: missing,
+      netAmount: missing,
+      deductibleTax: manual,
+      nonDeductibleTax: manual,
+      paymentSource: manual,
+    },
+    lines: [],
+    checks: [],
+    textTruncated: false,
+  };
+}
+
+function netAmountOf(currency: Field, subtotal: Field, checks: Check[]): Field {
+  if (currency.value === null) return currency;
+  if (currency.value !== 'VND') return manual;
+  if (checks.includes('SUBTOTAL_MISMATCH') || checks.includes('LINE_AMOUNT_MISMATCH')) return needsCheck;
+  return subtotal;
+}
+
+export function mapInvoice(parsed: Parsed, locale: InvoiceLocale, now: Date): Fields {
+  const read = (span: { text: string } | null, kind: Kind) => spanToValue(span, kind, locale, parsed.sourceText);
+  const { header } = parsed;
+  const amounts = {
+    subtotal: read(header.subtotal, 'number'),
+    tax: read(header.taxTotal, 'number'),
+    total: read(header.total, 'number'),
+  };
+  const lines = parsed.lines.map((line) => ({
+    description: read(line.description, 'text'),
+    quantity: read(line.quantity, 'number'),
+    unitPrice: read(line.unitPrice, 'number'),
+    amount: read(line.amount, 'number'),
+    period: read(line.period, 'period'),
+  }));
+  const single = lines.length === 1 ? lines[0] : null;
+  const currency = read(header.currency, 'currency');
+  const date = read(header.issuedOn, 'date');
+  const checks = checksOf(lines, amounts, date, now.toISOString().slice(0, 10));
+  return {
+    fields: {
+      ...emptyInvoice().fields,
+      vendorInvoiceNumber: read(header.vendorInvoiceNumber, 'text'),
+      issuedOn: checks.includes('FUTURE_ISSUE_DATE') ? needsCheck : date,
+      servicePeriodMonth: single?.period ?? missing,
+      quantity: single?.quantity ?? (lines.length > 1 ? manual : missing),
+      unitPriceOriginal: single?.unitPrice ?? (lines.length > 1 ? manual : missing),
+      currency,
+      netAmount: netAmountOf(currency, amounts.subtotal, checks),
+    },
+    checks,
+    lines,
+    textTruncated: parsed.textTruncated,
+  };
+}

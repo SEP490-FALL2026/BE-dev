@@ -4,6 +4,8 @@ import { NESTED_ARRAYS_W4_C_VIEW } from './api-collection-registry-nested-w4-c-v
 import { NESTED_ARRAYS_W5A_B7 } from './api-collection-registry-nested-w5a-b7';
 import { NESTED_ARRAYS_W5A_B8 } from './api-collection-registry-nested-w5a-b8';
 
+import { NESTED_ARRAYS_W5A_B11 } from './api-collection-registry-nested-w5a-b11';
+
 /** The second half of NESTED_ARRAYS, in the order of the recursive inventory. */
 const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
   {
@@ -374,4 +376,5 @@ export const NESTED_ARRAYS: readonly NestedArrayEntry[] = [
   ...NESTED_ARRAYS_W4_C_VIEW,
   ...NESTED_ARRAYS_W5A_B7,
   ...NESTED_ARRAYS_W5A_B8,
+  ...NESTED_ARRAYS_W5A_B11,
 ];

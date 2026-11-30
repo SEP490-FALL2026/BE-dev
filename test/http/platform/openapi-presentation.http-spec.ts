@@ -293,7 +293,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 480 with the Finance reconciliation route (W5a B8).
       // 483 with the three decision-analysis routes (W5a B7).
       // 484 with decision-analysis feedback (W5a B9).
-      expect(operations).toHaveLength(484);
+      // 486 with two invoice-reading routes (W5a B11).
+      expect(operations).toHaveLength(486);
       expect(missing).toEqual([]);
     });
 

@@ -1,0 +1,201 @@
+import { Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { CatalogApi } from '../../catalog/public/catalog.api';
+import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
+import { fold } from '../invocation/text-fold.policy';
+import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
+import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
+import { INVOICE_MAX_BYTES } from '../ai-service/ai-contract-v2.types';
+import { AiServiceClients } from '../ai-service/ai-service-clients.service';
+import {
+  AiServiceAnswerInvalidError,
+  AiServiceContextRejectedError,
+  AiServiceDocumentUnreadableError,
+  AiServiceTimeoutError,
+  AiServiceUnavailableError,
+} from '../ai-service/ai-service.errors';
+import { INVOICE_READING_FEATURE, type InvoiceCallResult, type InvoiceCallSource } from './invoice-reading.types';
+import { InvoiceReadingRepo, type InvoiceReadingRecord } from '../invocation/invoice-reading.repo';
+import { ProviderModeService } from '../invocation/provider-mode.service';
+import { InvoiceReadingInvocationService } from './invoice-reading-invocation.service';
+import { InvoiceSourceUnavailable } from './invoice-reading.errors';
+import { subscriptionOf } from './invoice-reading.types';
+import { emptyInvoice, mapInvoice } from './invoice-span.policy';
+
+function failure(code: string, state: 'FAILED' | 'NOT_READABLE' = 'FAILED'): InvoiceCallResult {
+  return { state, fields: null, outcome: { status: 'FAILED', errorCode: code, metadata: null, content: null } };
+}
+
+function invalidAnswer(): InvoiceCallResult {
+  return {
+    state: 'COMPLETED',
+    fields: emptyInvoice(),
+    outcome: { status: 'NO_VALID_OUTPUT', errorCode: 'AI.OUTPUT_INVALID', metadata: null, content: null },
+  };
+}
+
+function classify(error: unknown): InvoiceCallResult {
+  if (error instanceof AiServiceDocumentUnreadableError) return failure('AI.SOURCE_UNREADABLE', 'NOT_READABLE');
+  if (error instanceof AiServiceAnswerInvalidError) return invalidAnswer();
+  if (error instanceof AiServiceTimeoutError) return failure('AI.PROVIDER_TIMEOUT');
+  if (error instanceof AiServiceContextRejectedError) return failure('AI.INTERNAL_ERROR');
+  return failure(error instanceof AiServiceUnavailableError ? 'AI.PROVIDER_UNAVAILABLE' : 'AI.INTERNAL_ERROR');
+}
+
+@Injectable()
+export class InvoiceReadingRunService {
+  private lastSweepAt = Number.NEGATIVE_INFINITY;
+  private lastCallAt = Number.NEGATIVE_INFINITY;
+
+  constructor(
+    private readonly catalog: CatalogApi,
+    private readonly identity: IdentityAccessApi,
+    private readonly parameters: OperatingParametersApi,
+    private readonly providers: ProviderModeService,
+    private readonly readings: InvoiceReadingRepo,
+    private readonly clients: AiServiceClients,
+    private readonly invocation: InvoiceReadingInvocationService,
+    private readonly subscriptionPeriods: SubscriptionPeriodApi,
+  ) {}
+
+  async mode() {
+    const [master, feature] = await Promise.all([
+      this.parameters.getValue('AI_ENABLED'),
+      this.parameters.getValue('AI_INVOICE_READING_ENABLED'),
+    ]);
+    return master === 'ON' && feature === 'ON' ? this.providers.current(INVOICE_READING_FEATURE) : null;
+  }
+
+  async runOnce(signal: AbortSignal): Promise<boolean> {
+    const now = Date.now();
+    if (signal.aborted) return false;
+    if (now - this.lastSweepAt >= 30_000) {
+      await this.invocation.expire(new Date(now));
+      this.lastSweepAt = now;
+    }
+    const row = await this.readings.claimNext();
+    if (!row) return false;
+    await this.run(row, signal);
+    return true;
+  }
+
+  private async run(row: InvoiceReadingRecord, signal: AbortSignal) {
+    if (signal.aborted) {
+      await this.readings.releaseToPending(row.id);
+      return;
+    }
+    try {
+      await this.readSourceAndRun(row, signal);
+    } catch (error) {
+      if (!(error instanceof InvoiceSourceUnavailable)) throw error;
+      await this.invocation.failBeforeCalling(row, 'AI.SOURCE_UNREADABLE');
+    }
+  }
+
+  private async readSourceAndRun(row: InvoiceReadingRecord, signal: AbortSignal) {
+    const mode = await this.mode();
+    if (!mode || mode !== row.providerMode) {
+      await this.invocation.failBeforeCalling(row, 'AI.SOURCE_STALE');
+      return;
+    }
+    const source = await this.source(row);
+    if (signal.aborted) {
+      await this.readings.releaseToPending(row.id);
+      return;
+    }
+    const invocationId = await this.invocation.admit(row, source);
+    if (invocationId === null) return;
+    const result = await this.call(row, invocationId, source.document, signal);
+    await this.invocation.finish(
+      row,
+      source,
+      invocationId,
+      signal.aborted ? failure('AI.PROVIDER_UNAVAILABLE') : result,
+      signal.aborted,
+    );
+  }
+
+  private async source(row: InvoiceReadingRecord): Promise<InvoiceCallSource> {
+    const [file, employees] = await Promise.all([
+      this.catalog.readPurchaseDocument(row.requestedByAppUserId, row.documentId),
+      this.identity.employeeIdsOfAccounts([row.requestedByAppUserId]),
+    ]);
+    const employeeId = employees.get(row.requestedByAppUserId);
+    if (!file || file.organizationId !== row.organizationId || !employeeId || file.sizeBytes > INVOICE_MAX_BYTES) {
+      throw new InvoiceSourceUnavailable();
+    }
+    const bytes = await file.readBytes(INVOICE_MAX_BYTES).catch(() => {
+      throw new InvoiceSourceUnavailable();
+    });
+    if (bytes.length !== file.sizeBytes) throw new InvoiceSourceUnavailable();
+    return {
+      actor: { appUserId: row.requestedByAppUserId, employeeId, roles: ['IT_ADMIN'], sessionId: row.id },
+      document: { mediaType: 'application/pdf', contentBase64: Buffer.from(bytes).toString('base64') },
+    };
+  }
+
+  private async call(
+    row: InvoiceReadingRecord,
+    id: string,
+    document: InvoiceCallSource['document'],
+    stop: AbortSignal,
+  ): Promise<InvoiceCallResult> {
+    const signal = AbortSignal.any([stop, AbortSignal.timeout(120_000)]);
+    const client = this.clients.forMode(row.providerMode);
+    const now = Date.now();
+    if (row.providerMode === 'MODEL' && now - this.lastCallAt >= 60_000)
+      void client.warmup(signal).catch(() => undefined);
+    this.lastCallAt = now;
+    try {
+      const response = await client.readInvoice(
+        { contractVersion: '2', invocationId: id, locale: 'vi', document },
+        signal,
+      );
+      const fields = response.parsed ? mapInvoice(response.parsed, 'vi', new Date(now)) : emptyInvoice();
+      await this.addSubscriptionSuggestions(row, fields);
+      const result = response.parsed ? 'COMPLETED' : 'NO_VALID_OUTPUT';
+      return {
+        state: 'COMPLETED',
+        fields,
+        outcome: {
+          status: result,
+          errorCode: response.parsed ? null : 'AI.OUTPUT_INVALID',
+          metadata: {
+            modelId: response.modelId,
+            modelRevision: response.modelRevision,
+            promptVersion: response.promptVersion,
+            schemaVersion: response.schemaVersion,
+            configFingerprint: createHash('sha256').update(document.contentBase64).digest('hex'),
+            latencyMs: response.latencyMs,
+            promptTokens: response.usage.promptTokens,
+            completionTokens: response.usage.completionTokens,
+          },
+          content: {
+            promptText: response.promptText,
+            rawResponse: response.rawResponse,
+            parsed: response.parsed,
+            result: { feature: INVOICE_READING_FEATURE, data: fields },
+          },
+        },
+      };
+    } catch (error) {
+      return classify(error);
+    }
+  }
+
+  private async addSubscriptionSuggestions(row: InvoiceReadingRecord, fields: ReturnType<typeof emptyInvoice>) {
+    const subscriptionId = subscriptionOf(row);
+    if (!subscriptionId || fields.lines.length === 0) return;
+    const lines = (await this.subscriptionPeriods.linesOfSubscription(subscriptionId)).filter(
+      (line) => line.organizationId === row.organizationId && line.closedOn === null,
+    );
+    const plans = await this.catalog.getPlanSummaries(lines.map((line) => line.planId));
+    const names = new Map(plans.map((plan) => [plan.planId, fold(plan.planName, true).trim()]));
+    for (const line of fields.lines) {
+      if (!line.description.value) continue;
+      const description = fold(line.description.value, true).trim();
+      const matches = lines.filter((item) => names.get(item.planId) === description);
+      if (matches.length === 1) line.subscriptionLineId = matches[0].id;
+    }
+  }
+}
