@@ -212,7 +212,7 @@ export class SpendEffectsService {
     actor: AuthenticatedPrincipal,
     request: AccessRequestRecord,
     step: SpendStepRecord,
-    by: { now: Date; reason: string },
+    by: { now: Date; reason: string; analysisId?: string },
   ): Promise<{ requestState: 'AWAITING_SPEND_SUBMISSION' | 'AWAITING_REQUESTER_REVISION' }> {
     const oneStep = request.routing?.mode === 'ONE_STEP';
     const requestState = oneStep ? ('AWAITING_REQUESTER_REVISION' as const) : ('AWAITING_SPEND_SUBMISSION' as const);
@@ -242,6 +242,7 @@ export class SpendEffectsService {
           reason: by.reason,
           requestState,
           to: oneStep ? 'REQUESTER' : 'HEAD',
+          ...(by.analysisId === undefined ? {} : { analysisId: by.analysisId }),
         },
       ),
     );

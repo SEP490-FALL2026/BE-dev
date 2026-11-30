@@ -74,6 +74,7 @@ export function spendDecisionRecordOf(
     /** The check the approval is on needed the reserve, and the line of reason the head gave when they confirmed it. */
     usesReserve: boolean;
     reserveReason: string | null;
+    analysisId?: string;
   },
 ): {
   deciderRole: 'SPENDING_APPROVER';
@@ -98,6 +99,7 @@ export function spendDecisionRecordOf(
       usesReserve: decided.usesReserve,
       reserveReason: decided.reserveReason,
       requestState,
+      ...(decided.analysisId === undefined ? {} : { analysisId: decided.analysisId }),
     },
   };
 }

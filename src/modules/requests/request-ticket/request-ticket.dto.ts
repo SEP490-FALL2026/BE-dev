@@ -144,8 +144,11 @@ export const ticketSpendResultSchema = z.strictObject({
       'COMMITMENT_NOT_HOLDABLE',
       'ALREADY_DECIDED',
       'TRANSIENT_FAILURE',
+      'CROSS_CHECK_UNCONFIRMED',
+      'CROSS_CHECK_PENDING',
     ])
     .nullable(),
+  mismatches: z.array(crossCheckMismatchSchema).max(1).optional(),
 });
 
 export const ticketWithdrawResultSchema = z.strictObject({

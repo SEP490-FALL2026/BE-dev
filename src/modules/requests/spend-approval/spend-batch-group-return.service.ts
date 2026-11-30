@@ -32,6 +32,7 @@ export class SpendBatchGroupReturnService {
     actor: AuthenticatedPrincipal,
     requestId: string,
     judged: JudgedSpendChecklist,
+    analysisId?: string,
   ): Promise<{ requestState: string }> {
     return this.runner.run(async (tx) => {
       const request = await this.requests.lockById(tx, requestId);
@@ -52,6 +53,7 @@ export class SpendBatchGroupReturnService {
       const { requestState } = await this.effects.returnByApprover(tx, actor, request, step, {
         now,
         reason: judged.reason ?? '',
+        ...(analysisId === undefined ? {} : { analysisId }),
       });
       await this.checklists.record(tx, {
         organizationId: request.organizationId,

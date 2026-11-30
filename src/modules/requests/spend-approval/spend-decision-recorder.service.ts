@@ -11,6 +11,13 @@ import { RenewalApplyService } from '../renewal-apply/renewal-apply.service';
 import { SpendDecisionRepo } from '../spend/spend-decision.repo';
 import { spendDecisionRecordOf, type ReturnReason } from '../spend/spend-decision.policy';
 import type { SpendStepRecord } from '../spend/spend-step.repo';
+import { PolicyCrossCheckService } from '../policy-cross-check/policy-cross-check.service';
+import type {
+  CrossCheckInput,
+  CrossCheckResult,
+  CrossCheckConfirmation,
+} from '../policy-cross-check/policy-cross-check.types';
+import { crossCheckAuditEvent } from '../policy-cross-check/cross-check-audit-event.mapper';
 
 export type SpendDecisionResult =
   | { status: 'DECIDED'; decision: 'APPROVED' | 'REJECTED' | 'RETURNED'; requestState: string }
@@ -28,6 +35,8 @@ export interface SpendDecided {
   /** The check the approval is on needs the reserve, and the line of reason the head gave when they confirmed it. */
   usesReserve: boolean;
   reserveReason: string | null;
+  analysisId?: string;
+  crossCheck?: { results: readonly CrossCheckResult[]; confirmations: readonly CrossCheckConfirmation[] };
 }
 
 /**
@@ -44,7 +53,12 @@ export class SpendDecisionRecorder {
     private readonly audit: AuditApi,
     private readonly renewals: RenewalApplyService,
     private readonly outcomes: RequestOutcomeService,
+    private readonly crossChecks: PolicyCrossCheckService,
   ) {}
+
+  crossCheck(tx: DbTx, input: CrossCheckInput): Promise<CrossCheckResult[]> {
+    return this.crossChecks.check(tx, input);
+  }
 
   async record(
     tx: DbTx,
@@ -68,17 +82,7 @@ export class SpendDecisionRecorder {
       requestState: recorded.requestState,
     });
     if (decided.decision === 'APPROVED') await this.effects.hold(tx, actor, request, decided.checkId, now);
-    await this.audit.record(
-      tx,
-      accessRequestAuditEvent(
-        actor,
-        request.organizationId,
-        recorded.action,
-        'ACCESS_REQUEST_STEP',
-        step.id,
-        recorded.detail,
-      ),
-    );
+    await this.recordAudit(tx, actor, request, step, decided, recorded);
 
     // A refusal ends the request for the person it was for, without a grant.
     if (decided.decision === 'REJECTED') await this.outcomes.ended(tx, request, request.beneficiaryEmployeeIds, now);
@@ -91,6 +95,37 @@ export class SpendDecisionRecorder {
     }
 
     return { status: 'DECIDED', decision: decided.decision, requestState: recorded.requestState };
+  }
+
+  private async recordAudit(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    request: AccessRequestRecord,
+    step: SpendStepRecord,
+    decided: SpendDecided,
+    recorded: ReturnType<typeof spendDecisionRecordOf>,
+  ): Promise<void> {
+    await this.audit.record(
+      tx,
+      accessRequestAuditEvent(
+        actor,
+        request.organizationId,
+        recorded.action,
+        'ACCESS_REQUEST_STEP',
+        step.id,
+        recorded.detail,
+      ),
+    );
+    if (decided.crossCheck) {
+      const overridden = crossCheckAuditEvent(actor, request.organizationId, {
+        requestId: request.id,
+        stepCode: '1.7',
+        decision: decided.decision === 'APPROVED' ? 'APPROVE' : 'REJECT',
+        ...decided.crossCheck,
+        analysisId: decided.analysisId,
+      });
+      if (overridden) await this.audit.record(tx, overridden);
+    }
   }
 
   private async stateOf(tx: DbTx, requestId: string): Promise<string> {

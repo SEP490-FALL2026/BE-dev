@@ -1,14 +1,27 @@
+import type { SpendBatchGroupReturnService } from './spend-batch-group-return.service';
 import { TransientDatabaseError } from '../../../infrastructure/database/transaction-runner';
 import { BudgetCommitmentExistsError, BudgetCommitmentNotHoldableError } from '../../budgets/public/budgets.errors';
 import { AccessRequestGroupUsesLinesError, AccessRequestNotFoundError } from '../access-request/access-request.errors';
 import { SpendDecisionRefusedError } from '../spend/spend.errors';
 import { SpendBatchDecisionService } from './spend-batch-decision.service';
+import { PolicyCrossCheckUnconfirmedError } from '../policy-cross-check/policy-cross-check.errors';
+import type { CrossCheckResult } from '../policy-cross-check/policy-cross-check.types';
 
 const ACTOR = { employeeId: 'actor' } as never;
 const BATCH_ID = 'batch-1';
 const FIRST = '00000000-0000-4000-8000-000000000001';
 const SECOND = '00000000-0000-4000-8000-000000000002';
 const THIRD = '00000000-0000-4000-8000-000000000003';
+const crossAnswers = [{ itemCode: '1.7-08', answer: 'YES', check: 'PERSON', crossCheck: 'SAME_GROUP_HELD' }];
+const mismatch: CrossCheckResult = {
+  requestId: FIRST,
+  lineEmployeeId: null,
+  questionCode: '1.7-08',
+  answer: 'YES',
+  systemResult: 'FAIL',
+  factCode: 'SAME_GROUP_HELD',
+  heldPlanName: 'Editor Pro',
+};
 
 function build(
   decide: jest.Mock,
@@ -16,6 +29,8 @@ function build(
     returnWhole?: jest.Mock;
     recorded?: 'APPROVED' | 'REJECTED' | 'RETURNED' | null;
     batchOf?: string[];
+    preflight?: jest.Mock;
+    answers?: typeof crossAnswers;
   } = {},
 ) {
   const batches = {
@@ -24,11 +39,16 @@ function build(
     requestIdsOf: jest.fn().mockResolvedValue(options.batchOf ?? [FIRST, SECOND]),
   };
   const runner = { run: jest.fn((fn: (tx: unknown) => unknown) => fn({})) };
-  const checklists = { judge: jest.fn().mockResolvedValue({ verdict: 'OK', reason: null }) };
+  const checklists = {
+    judge: jest.fn().mockResolvedValue({ verdict: { answers: options.answers ?? [] }, reason: null }),
+  };
 
   return new SpendBatchDecisionService(
     batches as never,
-    { decide } as never,
+    {
+      decide,
+      preflight: options.preflight ?? jest.fn().mockResolvedValue({ errors: new Map(), mismatches: [] }),
+    } as never,
     runner as never,
     checklists as never,
     { returnWhole: options.returnWhole ?? jest.fn() } as never,
@@ -60,6 +80,103 @@ describe('FX-T1: a commitment that cannot be held skips the request of a batch',
     const decide = jest.fn().mockRejectedValue(new Error('boom'));
 
     await expect(build(decide).decide(ACTOR, BATCH_ID, body)).rejects.toThrow('boom');
+  });
+});
+
+describe('batch spend cross-check preflight', () => {
+  it('preserves input order and membership and writes no request on an unconfirmed mismatch', async () => {
+    const decide = jest.fn().mockResolvedValue({ status: 'DECIDED', decision: 'APPROVED' });
+    const preflight = jest.fn().mockResolvedValue({ errors: new Map(), mismatches: [mismatch] });
+    const foreign = '00000000-0000-4000-8000-000000000099';
+    const result = await build(decide, { preflight, answers: crossAnswers }).decide(ACTOR, BATCH_ID, {
+      decision: 'APPROVE',
+      requestIds: [SECOND, FIRST, foreign],
+    } as never);
+    expect(result).toEqual([
+      { requestId: SECOND, outcome: 'SKIPPED', reason: 'CROSS_CHECK_PENDING' },
+      {
+        requestId: FIRST,
+        outcome: 'SKIPPED',
+        reason: 'CROSS_CHECK_UNCONFIRMED',
+        mismatches: [{ questionCode: '1.7-08', factCode: 'SAME_GROUP_HELD', heldPlanName: 'Editor Pro' }],
+      },
+      { requestId: foreign, outcome: 'SKIPPED', reason: 'NOT_IN_BATCH' },
+    ]);
+    expect(preflight).toHaveBeenCalledWith(
+      expect.anything(),
+      ACTOR,
+      expect.objectContaining({ requestIds: [SECOND, FIRST] }),
+    );
+    expect(decide).not.toHaveBeenCalled();
+  });
+  it('preserves group and assignee refusals without exposing their holdings', async () => {
+    const decide = jest.fn();
+    const preflight = jest.fn().mockResolvedValue({
+      errors: new Map([
+        [THIRD, new AccessRequestGroupUsesLinesError()],
+        [SECOND, new SpendDecisionRefusedError('NOT_THE_ASSIGNEE')],
+      ]),
+      mismatches: [mismatch],
+    });
+    expect(
+      await build(decide, { preflight, answers: crossAnswers, batchOf: [FIRST, SECOND, THIRD] }).decide(
+        ACTOR,
+        BATCH_ID,
+        { decision: 'APPROVE', requestIds: [THIRD, SECOND, FIRST] } as never,
+      ),
+    ).toEqual([
+      { requestId: THIRD, outcome: 'SKIPPED', reason: 'GROUP_NEEDS_LINES' },
+      { requestId: SECOND, outcome: 'SKIPPED', reason: 'NOT_THE_ASSIGNEE' },
+      {
+        requestId: FIRST,
+        outcome: 'SKIPPED',
+        reason: 'CROSS_CHECK_UNCONFIRMED',
+        mismatches: [{ questionCode: '1.7-08', factCode: 'SAME_GROUP_HELD', heldPlanName: 'Editor Pro' }],
+      },
+    ]);
+    expect(decide).not.toHaveBeenCalled();
+  });
+  it.each([undefined, '019a0000-0000-7000-8000-000000000009'])(
+    'skips preflight for a whole-batch RETURN and forwards optional analysisId %s',
+    async (analysisId) => {
+      const decide = jest.fn().mockRejectedValue(new AccessRequestGroupUsesLinesError());
+      const preflight = jest.fn();
+      const returnWhole = jest
+        .fn<
+          ReturnType<SpendBatchGroupReturnService['returnWhole']>,
+          Parameters<SpendBatchGroupReturnService['returnWhole']>
+        >()
+        .mockResolvedValue({ requestState: 'AWAITING_SPEND_SUBMISSION' });
+      expect(
+        await build(decide, { preflight, returnWhole, answers: crossAnswers, batchOf: [FIRST] }).decide(
+          ACTOR,
+          BATCH_ID,
+          { decision: 'RETURN', reason: 'Please clarify', analysisId } as never,
+        ),
+      ).toEqual([{ requestId: FIRST, outcome: 'RETURNED', reason: null }]);
+      expect(preflight).not.toHaveBeenCalled();
+      expect(returnWhole.mock.calls[0][3]).toBe(analysisId);
+    },
+  );
+  it('maps a new mismatch under the item lock without discarding another completed item', async () => {
+    const decide = jest
+      .fn()
+      .mockResolvedValueOnce({ status: 'DECIDED', decision: 'APPROVED' })
+      .mockRejectedValueOnce(new PolicyCrossCheckUnconfirmedError([mismatch]));
+    expect(
+      await build(decide, { answers: crossAnswers }).decide(ACTOR, BATCH_ID, {
+        decision: 'APPROVE',
+        requestIds: [SECOND, FIRST],
+      } as never),
+    ).toEqual([
+      { requestId: SECOND, outcome: 'APPROVED', reason: null },
+      {
+        requestId: FIRST,
+        outcome: 'SKIPPED',
+        reason: 'CROSS_CHECK_UNCONFIRMED',
+        mismatches: [{ questionCode: '1.7-08', factCode: 'SAME_GROUP_HELD', heldPlanName: 'Editor Pro' }],
+      },
+    ]);
   });
 });
 

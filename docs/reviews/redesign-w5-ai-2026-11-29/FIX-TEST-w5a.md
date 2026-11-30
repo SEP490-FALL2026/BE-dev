@@ -2,6 +2,8 @@
 
 Skill: `executing-plans`, `test-driven-development`, `be-quick-check`, `verification-before-completion`, `ponytail` full. Không sửa/nới hai test CI bên dưới; thay fixture B1 chỉ theo D-10.
 
+- **B4 / đã dùng quyền nối enum Owner D-22:** `request-ticket.dto.spec.ts`, mảng kỳ vọng `ticketSpendResultSchema.shape.reason.unwrap().options` chỉ nối `CROSS_CHECK_UNCONFIRMED`, `CROSS_CHECK_PENDING` sau `TRANSIENT_FAILURE` theo SPEC §6.2.1(8)/T19. Giữ toàn bộ mười giá trị cũ, thứ tự, `toEqual` và mọi assertion khác; unit wire RED có đúng một lỗi enum cũ trước khi nối. Không thêm ngoại lệ CI.
+
 - **D-20 đã duyệt/áp 30/11:** `request-ticket.dto.spec.ts:143` chỉ nối `CROSS_CHECK_UNCONFIRMED`, `CROSS_CHECK_PENDING` theo SPEC §6.2.1(8)/T19; giữ `toEqual`, sáu giá trị cũ và mọi assertion khác. Patch `w5a-B3-obsolete-fixture.patch` SHA-256 `05b4252b39be71c9342ab8b1ac2c6556f612e7097fa6ec8420c2286471dd0a03`; bản “chưa được duyệt” bên dưới là lịch sử. D-22 cho phép nối đúng các giá trị SPEC trong B3/B4/B12/B5, không cho nới matcher hoặc miễn lỗi CI.
 
 - **B3 / D-20, chưa được duyệt:** `src/modules/requests/request-ticket/request-ticket.dto.spec.ts:143`, test `matches closed result outcome and reason enums for #3, #4, #5`: mảng `toEqual` cũ thiếu `CROSS_CHECK_UNCONFIRMED`, `CROSS_CHECK_PENDING` bắt buộc bởi SPEC §6.2.1(8)/T19; unit 81 pass/1 fail, chưa đổi test, đã lưu/restore WIP; đề nghị `w5a-B3-obsolete-fixture.patch` chỉ thêm hai giá trị, không là ngoại lệ CI được phép.
