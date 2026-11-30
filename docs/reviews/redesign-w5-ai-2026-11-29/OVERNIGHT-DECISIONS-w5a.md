@@ -6,6 +6,8 @@ Skill: `ponytail` full, `executing-plans`, `test-driven-development`, `be-quick-
 
 ## Cập nhật Owner 30/11/2026 — ưu tiên hơn trạng thái lịch sử bên dưới
 
+- **D-16 — tắt cron theo yêu cầu người dùng 30/11/2026:** yêu cầu mới “Tắt cái cront job ping đi nha” thay việc giữ ping bật của D-3. Đã `Disable-ScheduledTask -TaskName 'Codex-W5a-Ping-2h'`; đọc lại task xác minh `State: Disabled`. Đặt `D:/FPT/FALL2026/NOTE MD/CodexCron/w5a-stop`, xác minh tồn tại, chặn script gửi ping. Nhiệm vụ W5a chưa được đánh dấu hoàn tất; không tự bật lại lịch.
+
 - **D-14 đã được Owner duyệt trong cùng phiên 30/11/2026:** “Duyệt đúng 4 file, tiếp tục B1”. Chỉ bốn file codec/spec nêu dưới. Đã áp lại patch kết hợp một lần và tiếp tục B1; phần mô tả dừng bên dưới là checkpoint lịch sử. Không mở thêm file hay đổi assertion/nghiệp vụ.
 - **D-15 — B1, vị trí chữ chuẩn để tránh vòng capability:** import registry từ `library-content.policy.ts` sang `checklist/` gây vòng `checklist ↔ library` (CLI báo cycle hai capability). Giữ map mã → luật ở `checklist/cross-check-items.policy.ts`, đặt map mã → chữ chuẩn trong chính `library-content.policy.ts` đã thuộc phạm vi, gỡ import ngược. Không đổi câu chữ/luật; CLI kiểm lại `policies: 6 capabilities, 5 capability edges, cycles: none`. Nguồn: `library-content.policy.ts:3`, `cross-check-items.policy.ts:2`; quyết định kỹ thuật trong phạm vi, không phải phê duyệt mới của Owner.
 

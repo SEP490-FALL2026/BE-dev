@@ -22,7 +22,7 @@ SPEC/PLAN/QUESTIONS bản 2.0; làm một mình, tuần tự, một nhánh. SPEC
 | T2  | xong-unit; xem CI              | 9927fead | §6.6, S5            | 9 pass/0 fail; 349 gates; quick checks exit 0; 2 integration đã viết         | 2/2 Redis integration xanh; kiểm gói đạt                     |
 | T4  | xong-unit; xem CI              | 547c52de | §6.4.2, §6.7, §6.12 | 206 pass/0 fail; 349 gates; quick checks + Prisma validate/generate exit 0   | 14/14 integration mới + schema drift xanh; 1 test enum cũ đỏ |
 | T3  | xong-unit                      | 61fe8b16 | §10 T10             | tier assertion đỏ→xanh; typecheck/arch/graph/rules/export exit 0; 349 gates  | quality/unit và HTTP ai-assist xanh; kiểm gói đạt            |
-| B1  | local xanh; chờ commit         | —        | §6.2.1(1),(9),(11)  | 93 pass/0 fail; 349 gates; quick exit 0; 3 đột biến restore xanh; 479 routes | CI lần 1 theo PLAN sau B5, chưa chạy cho B1                  |
+| B1  | xong local; đã commit/push     | 22a33e46 | §6.2.1(1),(9),(11)  | 93 pass/0 fail; 349 gates; quick exit 0; 3 đột biến restore xanh; 479 routes | CI lần 1 theo PLAN sau B5, chưa chạy cho B1                  |
 | B2  | chưa làm — phụ thuộc B1        | —        | §6.2.1(2)           | —                                                                            | chưa chạy                                                    |
 | B3  | chưa làm — phụ thuộc B1/B2     | —        | §6.2.1, S4          | —                                                                            | chưa chạy                                                    |
 | B4  | chưa làm — phụ thuộc B3/B2     | —        | §6.2.1, S4          | —                                                                            | chưa chạy                                                    |
@@ -38,6 +38,9 @@ SPEC/PLAN/QUESTIONS bản 2.0; làm một mình, tuần tự, một nhánh. SPEC
 | B10 | chưa làm — phụ thuộc T6        | —        | §6.11               | —                                                                            | CI lần 3 chưa tới                                            |
 
 ## Tiếp tục theo Owner 30/11/2026
+
+- B1 đã commit/push `22a33e46e8442182451e900056c674fdd86d098b`. Sau commit, `git status -s` rỗng trước cập nhật bằng chứng này. Format cuối exit 0; scope assert đúng 24 file / 19 TS, không ngoài danh sách; OpenAPI + shared manifest chỉ thêm dòng; self-review đã xong. Chưa có CI cho source B1.
+- **Cron hiện tại:** người dùng yêu cầu tắt ping. Đã xác minh `Codex-W5a-Ping-2h` Disabled và stop marker tồn tại (D-16); không tự bật lại. Các mô tả Ready/lần kế bên dưới là lịch sử, không phải trạng thái hiện tại.
 
 - **Cập nhật mới nhất:** Owner trả lời “Duyệt đúng 4 file, tiếp tục B1” cho D-14. Đã áp lại patch kết hợp, triển khai trong phạm vi này. Các ghi chép dừng D-14 ngay dưới là checkpoint lịch sử trước khi nhận trả lời; hiện tiếp tục B1. D-15 xử lý vị trí map chữ chuẩn trong file có sẵn để gỡ vòng capability; không đổi nghiệp vụ.
 
