@@ -41,6 +41,14 @@
 - `integration (1)` (`257` mục) và `integration (2)` (`180` mục): **0 đỏ mới**, trùng khít mốc nền `46116992628`.
 - `integration (3)`: `201` mục trùng khít nền `46116992628` + đúng `1` ca dao động thứ tự UUID ngẫu nhiên sẵn có ở `beneficiary-gone-cancellation.integration-spec.ts:397` (`e06419f9-...` vs `e91ca875-...` do `status-harness.ts:100` `ORDER BY created_at, code, recipient_employee_id`; đã xanh ở CI #1, #1b và #3). **0 hồi quy mới trên toàn nhánh.**
 
+## 2e. Kết quả CI #5 (`46352649513` — `FIX-W6L-R1` `41b96712d`) & CI #6 (`46356131725` — fix 2 fixture `f2035b73f`)
+
+- **CI #5 (`46352649513`):** `select`, `quality`, `integration-inband`, `e2e-smoke` **ALL PASS**; `integration (1)` & `(3)` trùng nền `46116992628`; chỉ có 2 lỗi fixture test mới:
+  1. `(a)` `test/http/platform/user-messages.http-spec.ts:234`: assert `rawOk.headers['vary']` là `undefined`, trong khi `app.enableCors` đặt `Vary: Origin` trên mọi response (route `@RawResponse()` giữ nguyên `Vary: Origin` và không chèn `Accept-Language`) → sửa thành `not.toContain('Accept-Language')`.
+  2. `(a)` `test/integration/requests/access-request-timing-summary.integration-spec.ts:322`: gọi cả `makeUnit()` lẫn `h.roomFor(uG)` tạo 2 proposal ngân sách cùng năm trên cùng Cost Center → sửa khởi tạo trực tiếp `h.departmentWithHead` + `h.setItAdminInCharge` + `h.roomFor(uG)`.
+- **CI #6 (`46356131725`, `f2035b73f`):** `select` (`16s`), **`http-contract` (`132/132` suites, `2949/2949` tests)**, **`quality` (`957/957` unit `10709/10709`, `19/19` gates `368/368`, `rules:check` `0 errors`, `arch:check` `3320`/`17982`, Prettier/ESLint/Prisma/Compose/OpenAPI)**, **`integration-inband` (`8/8` `31/31` + `14/14` `100/100`)**, **`e2e-smoke` (`10/10` `48/48`)**: **ALL PASS**.
+- Toàn bộ 3 shard `integration (1)` (`256` đỏ), `integration (2)` (`180` đỏ — **`access-request-timing-summary.integration-spec.ts` PASS `19.47s`**), `integration (3)` (`201` đỏ): **trùng khít 637/637 mục nền `46116992628` (`EXTRA=0`, `MISSING=0`) — 0 hồi quy mới trên toàn nhánh**.
+
 ## 3. Spec mới / sửa của đợt đã XANH trên lượt 1 (`46315045462`) & lượt 1b (`46317867374`) & CI #2 (`46321838578`) & CI #3 (`46328871802`) & CI #4 (`46340005291`)
 
 - `quality` (`11m0s`), `integration-inband` (`5m59s`), `e2e-smoke` (`1m33s`): **PASS 100%**.
