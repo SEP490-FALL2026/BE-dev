@@ -6,7 +6,7 @@ SPEC/PLAN/QUESTIONS bản 2.0; làm một mình, tuần tự, một nhánh. SPEC
 
 **Phạm vi mới nhất — Owner 30/11 sáng:** Codex chỉ B2 → B3 → B4 → B12 → B5 → CI lần 1 rồi báo cáo/dừng (D-18). B6/B7/B8/B9/B10/B11/B13/T6 đã giao Bảo ở `feat/redesign-w5a-ai`, không tự lấy lại hoặc nhập nhánh. Không sửa ai-assist/decision-analysis*, invoice-*, operating-parameters, seed, README. Hai facade catalog/licensing chỉ thêm method cuối lớp. B2 phải push ngay và ghi `B2 pushed <sha>`. Cron đã Disabled, không bật lại.
 
-**Checkpoint mới nhất — B4 xong local, chuẩn bị commit/push:** D-25/D-26 và D-24 đã ghi nhận. Quick đủ exit 0; 136 unit / 10 suites, 352 gates / 17 suites; 8 đột biến bị bắt, git restore rồi chạy lại xanh; OpenAPI 479 operation, chỉ ba operation spend đổi shape/mô tả. Source SHA cập nhật sau commit. B12 → B5 → CI1 còn lại; integration/HTTP B4 chỉ viết. Cron giữ tắt.
+**Checkpoint mới nhất — B4 đã commit/push:** source `a76a882bd91411c309330f773adf9548cb571781`; 136 unit / 10 suites, 352 gates / 17 suites, quick exit 0; 8 đột biến restore rồi xanh; 479 operation chỉ ba operation spend đổi. Git status -s rỗng sau source commit. B12 → B5 → CI1 còn lại; integration/HTTP B4 chỉ viết. Cron Disabled, stop marker tồn tại, đã đọc lại sau push.
 
 ## Nền và phạm vi
 
@@ -21,27 +21,27 @@ SPEC/PLAN/QUESTIONS bản 2.0; làm một mình, tuần tự, một nhánh. SPEC
 
 ## Gói
 
-| Gói | Trạng thái                       | SHA      | Ca SPEC                      | Lệnh kiểm / số thật                                                                      | CI                                                           |
-| --- | -------------------------------- | -------- | ---------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| C0  | artifacts xong; D-1 chờ duyệt    | be9cc527 | §5.6, S7                     | 15 JSON; clone autocrlf=true 30/30 SHA-256; quick checks exit 0; 349 gates               | HTTP có 1 test cũ lỗi thời; FIX-TEST                         |
-| T1  | xong-unit                        | 29fc188e | §5.1–5.5, §8.1               | 80 pass/0 fail; 349 gates; quick checks exit 0; 2 đột biến restore xanh                  | quality/unit và HTTP ai-assist xanh; kiểm gói đạt            |
-| T2  | xong-unit; xem CI                | 9927fead | §6.6, S5                     | 9 pass/0 fail; 349 gates; quick checks exit 0; 2 integration đã viết                     | 2/2 Redis integration xanh; kiểm gói đạt                     |
-| T4  | xong-unit; xem CI                | 547c52de | §6.4.2, §6.7, §6.12          | 206 pass/0 fail; 349 gates; quick checks + Prisma validate/generate exit 0               | 14/14 integration mới + schema drift xanh; 1 test enum cũ đỏ |
-| T3  | xong-unit                        | 61fe8b16 | §10 T10                      | tier assertion đỏ→xanh; typecheck/arch/graph/rules/export exit 0; 349 gates              | quality/unit và HTTP ai-assist xanh; kiểm gói đạt            |
-| B1  | xong local; đã commit/push       | 22a33e46 | §6.2.1(1),(9),(11)           | 93 pass/0 fail; 349 gates; quick exit 0; 3 đột biến restore xanh; 479 routes             | CI lần 1 theo PLAN sau B5, chưa chạy cho B1                  |
-| B2  | xong local; đã commit/push       | c80eeaab | §6.2.1(2), W5A-7/8           | 37 pass/0 fail; 349 gates; quick exit 0; 6 đột biến restore xanh; 479 routes không drift | CI1 sau B5; 5 integration chỉ viết, chưa chạy local          |
-| B3  | xong local; chờ CI1              | 730d92e2 | §6.2.1(3–10), S4, T19/T21    | 82 unit pass; 352 gates; quick exit 0; 7 đột biến restore xanh; 479 operation            | CI1 sau B5; 7 integration + 8 HTTP chỉ viết                  |
-| B4  | xong local; chuẩn bị commit/push | —        | §6.2.1(3–10), S4/T19/T20/T21 | 136 unit; 352 gates; quick exit 0; 8 đột biến restore xanh; 479 operations               | CI1 sau B5; 10 integration + 10 HTTP chỉ viết                |
-| B12 | chưa làm — phụ thuộc B1/B2/B4    | —        | §6.2.2                       | —                                                                                        | chưa chạy                                                    |
-| B5  | chưa làm — phụ thuộc B1/B4/B12   | —        | §6.2.1(11), W5A-9            | —                                                                                        | CI lần 1 nghiệp vụ chưa tới                                  |
-| B6  | ngoài làn Codex — giao Bảo       | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
-| B7  | ngoài làn Codex — giao Bảo       | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
-| B9  | ngoài làn Codex — giao Bảo       | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
-| B11 | ngoài làn Codex — giao Bảo       | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
-| B8  | ngoài làn Codex — giao Bảo       | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
-| B13 | ngoài làn Codex — giao Bảo       | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
-| T6  | ngoài làn Codex — giao Bảo       | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
-| B10 | ngoài làn Codex — giao Bảo       | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
+| Gói | Trạng thái                     | SHA      | Ca SPEC                      | Lệnh kiểm / số thật                                                                      | CI                                                           |
+| --- | ------------------------------ | -------- | ---------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| C0  | artifacts xong; D-1 chờ duyệt  | be9cc527 | §5.6, S7                     | 15 JSON; clone autocrlf=true 30/30 SHA-256; quick checks exit 0; 349 gates               | HTTP có 1 test cũ lỗi thời; FIX-TEST                         |
+| T1  | xong-unit                      | 29fc188e | §5.1–5.5, §8.1               | 80 pass/0 fail; 349 gates; quick checks exit 0; 2 đột biến restore xanh                  | quality/unit và HTTP ai-assist xanh; kiểm gói đạt            |
+| T2  | xong-unit; xem CI              | 9927fead | §6.6, S5                     | 9 pass/0 fail; 349 gates; quick checks exit 0; 2 integration đã viết                     | 2/2 Redis integration xanh; kiểm gói đạt                     |
+| T4  | xong-unit; xem CI              | 547c52de | §6.4.2, §6.7, §6.12          | 206 pass/0 fail; 349 gates; quick checks + Prisma validate/generate exit 0               | 14/14 integration mới + schema drift xanh; 1 test enum cũ đỏ |
+| T3  | xong-unit                      | 61fe8b16 | §10 T10                      | tier assertion đỏ→xanh; typecheck/arch/graph/rules/export exit 0; 349 gates              | quality/unit và HTTP ai-assist xanh; kiểm gói đạt            |
+| B1  | xong local; đã commit/push     | 22a33e46 | §6.2.1(1),(9),(11)           | 93 pass/0 fail; 349 gates; quick exit 0; 3 đột biến restore xanh; 479 routes             | CI lần 1 theo PLAN sau B5, chưa chạy cho B1                  |
+| B2  | xong local; đã commit/push     | c80eeaab | §6.2.1(2), W5A-7/8           | 37 pass/0 fail; 349 gates; quick exit 0; 6 đột biến restore xanh; 479 routes không drift | CI1 sau B5; 5 integration chỉ viết, chưa chạy local          |
+| B3  | xong local; chờ CI1            | 730d92e2 | §6.2.1(3–10), S4, T19/T21    | 82 unit pass; 352 gates; quick exit 0; 7 đột biến restore xanh; 479 operation            | CI1 sau B5; 7 integration + 8 HTTP chỉ viết                  |
+| B4  | xong local; đã commit/push     | a76a882b | §6.2.1(3–10), S4/T19/T20/T21 | 136 unit; 352 gates; quick exit 0; 8 đột biến restore xanh; 479 operations               | CI1 sau B5; 10 integration + 10 HTTP chỉ viết                |
+| B12 | chưa làm — phụ thuộc B1/B2/B4  | —        | §6.2.2                       | —                                                                                        | chưa chạy                                                    |
+| B5  | chưa làm — phụ thuộc B1/B4/B12 | —        | §6.2.1(11), W5A-9            | —                                                                                        | CI lần 1 nghiệp vụ chưa tới                                  |
+| B6  | ngoài làn Codex — giao Bảo     | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
+| B7  | ngoài làn Codex — giao Bảo     | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
+| B9  | ngoài làn Codex — giao Bảo     | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
+| B11 | ngoài làn Codex — giao Bảo     | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
+| B8  | ngoài làn Codex — giao Bảo     | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
+| B13 | ngoài làn Codex — giao Bảo     | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
+| T6  | ngoài làn Codex — giao Bảo     | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
+| B10 | ngoài làn Codex — giao Bảo     | —        | theo D-18 / PLAN §1.1        | không làm trên nhánh này                                                                 | nhánh feat/redesign-w5a-ai; Owner gộp                        |
 
 ## Tiếp tục theo Owner 30/11/2026
 
