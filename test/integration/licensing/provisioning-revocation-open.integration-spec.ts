@@ -5,7 +5,7 @@ import {
 } from '../../../src/modules/licensing/public/licensing.errors';
 import { REVOCATION_SOURCES } from '../../../src/modules/licensing/public/licensing.types';
 import type { ApiAccount } from '../../support/api-accounts';
-import { RevocationHarness } from '../../support/revocation-harness';
+import { RevocationHarness, type RevocationTaskWire } from '../../support/revocation-harness';
 
 const h = new RevocationHarness();
 
@@ -101,7 +101,7 @@ describe('opening the revocation of a seat, the one gate of every source (integr
   it('opens the task in the queue of the IT Admin in charge of the department of the holder today', async () => {
     const designer = await h.jobTitle('Revocation designer');
     const inCharge = await h.person('E-REV-IT');
-    await h.account('E-REV-IT', inCharge, 'IT_ADMIN');
+    const inChargeAccount = await h.account('E-REV-IT', inCharge, 'IT_ADMIN');
     await h.department('P-REV', inCharge);
     const member = await h.member('P-REV', 'E-REV-M', designer);
     await h.written({ subscriptionId: k2 }, [
@@ -111,7 +111,8 @@ describe('opening the revocation of a seat, the one gate of every source (integr
 
     const { taskId } = await h.open(assignmentId, 'DEPARTURE');
 
-    expect(await h.revocationOf(taskId)).toMatchObject({
+    const task = h.dataOf<{ task: RevocationTaskWire }>(await h.getTask(taskId, inChargeAccount).expect(200)).task;
+    expect(task).toMatchObject({
       defaultResponsibleEmployeeId: inCharge,
       inGeneralQueue: false,
     });
@@ -214,7 +215,7 @@ describe('opening the revocation of a seat, the one gate of every source (integr
   describe('which seat may be revoked', () => {
     // Rewritten for BR-MF1-09 / QĐ-103d: K4 is revocable now (its key goes back to the store); K3 is the kind with no revocation.
     it('refuses a seat of K3, which has no revocation, and writes nothing', async () => {
-      const subscriptionId = await h.subscription(5, 'K4');
+      const subscriptionId = await h.subscription(5, 'K2');
       const planId = await h.planOf(subscriptionId);
       await h.ctx.sql.query(
         `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, key_binding = NULL WHERE id = $1`,

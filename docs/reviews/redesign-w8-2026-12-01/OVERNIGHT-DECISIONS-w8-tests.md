@@ -115,3 +115,23 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
 - Nguồn: `pkg/t2.md`; `src/modules/catalog/subscription/subscription.service.ts:242`;
   `src/modules/catalog/subscription/subscription.policy.ts:140`.
 - Hoàn tác: revert riêng fixture T2, giữ assertions và yêu cầu Owner chọn route thay thế.
+
+## D-12 — CHỜ OWNER DUYỆT — ledger chỉ cho success fixture
+
+- Câu hỏi: changeSeats có cả fixture thành công và test exact lỗi PATCH cũ.
+- Phương án: chuyển mọi caller sang correction và giả response; đổi assertions;
+  chuyển riêng success quantity fixture, giữ request của ca negative/concurrency/null.
+- Chọn phương án cuối: không giả lỗi422/body, không tự kích hoạt draft hoặc chọn line
+  đầu khi nhiều line. Các test legacy chưa đúng contract tiếp tục ghi nợ, không gọi xanh.
+- Nguồn: `test/support/seat-ledger-calls.ts:7`; `pkg/t3.md`;
+  `src/modules/catalog/subscription-line/correction/subscription-line-correction.http-errors.ts:41`.
+- Hoàn tác: revert delegate/helper T3, giữ regression mới để Owner quyết đường thay thế.
+
+## D-13 — CHỜ OWNER DUYỆT — tách chuẩn bị khỏi cuộc đua grant/block
+
+- Câu hỏi: ca 20 race vượt30s, không có bằng chứng40P01; làm sao giữ kiểm đồng thời?
+- Phương án: tăng timeout/giảm vòng; bỏ assertion; chuyển riêng setup request sang beforeAll.
+- Chọn cuối: giữ20 race, barrier, tạo offboarding sau beforeEach và tất cả assertion.
+  beforeAll vẫn300000 theo file cũ; không tạo trước offboarding để tránh bị beforeEach đánh dấu.
+- Nguồn: `test/integration/licensing/grant-block-lock-order.integration-spec.ts:20`.
+- Hoàn tác: chuyển setup worker/request về từng vòng; không đổi timeout/expectation.

@@ -125,9 +125,9 @@ describe('the notices of the reports of SaaS errors, over PostgreSQL (FX-T4a, FX
       expect(superAdminNotices[0].event_key).toBe(`saasIssueAwaitingAssignee:${awaiting.id}`);
 
       await h.ctx.sql.query(
-        `INSERT INTO department_it_substitutes (id, department_id, substitute_employee_id, reason, appointed_by_app_user_id)
-         VALUES (gen_random_uuid(), $1, $2, 'Cover', $3)`,
-        [department.id, it1.employeeId, h.it1.appUserId],
+        `INSERT INTO department_it_substitutes (id, department_id, substitute_employee_id, reason, appointed_by_app_user_id, organization_id)
+         VALUES (gen_random_uuid(), $1, $2, 'Cover', $3, $4)`,
+        [department.id, it1.employeeId, h.it1.appUserId, h.seed.organizationId],
       );
       const assigned = await h.reported(member.account, assignmentId);
       expect(assigned.assignedByFallback).toBe(true);
@@ -277,9 +277,9 @@ describe('the notices of the reports of SaaS errors, over PostgreSQL (FX-T4a, FX
       restoreToday = h.pretendToday(MONDAY);
       const { department, member, assignmentId } = await reporter(null);
       await h.ctx.sql.query(
-        `INSERT INTO department_it_substitutes (id, department_id, substitute_employee_id, reason, appointed_by_app_user_id)
-         VALUES (gen_random_uuid(), $1, $2, 'Cover', $3)`,
-        [department.id, it1.employeeId, h.it1.appUserId],
+        `INSERT INTO department_it_substitutes (id, department_id, substitute_employee_id, reason, appointed_by_app_user_id, organization_id)
+         VALUES (gen_random_uuid(), $1, $2, 'Cover', $3, $4)`,
+        [department.id, it1.employeeId, h.it1.appUserId, h.seed.organizationId],
       );
       const issue = await h.reported(member.account, assignmentId);
       expect(issue.assignedByFallback).toBe(true);

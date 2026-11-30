@@ -1,3 +1,4 @@
+import { departmentInCharge } from '../../support/department-in-charge';
 import type { ApiAccount } from '../../support/api-accounts';
 import { buildActivatedAccount } from '../../support/builders/account.builder';
 import { declareSubscription } from '../../support/builders/catalog.builder';
@@ -210,7 +211,7 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
   });
 
   it('the grant takes the seat of the pool for a person of another department than the department that owns the subscription (QĐ-103d)', async () => {
-    const other = await h.department(`P-PP-${(counter += 1)}`);
+    const other = await departmentInCharge(h, `P-PP-${(counter += 1)}`);
     const pool = await k2(2);
     const outsider = await h.member(other.code, code(), 'Staff');
 

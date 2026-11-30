@@ -38,6 +38,7 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
   ) => {
     counter += 1;
     const unit = await h.departmentWithHead(`P-RN${counter}`);
+    await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(unit, { total: 100 * M, held: 20 * M, spent: 40 * M });
     const end = endsIn === null ? undefined : h.inDays(endsIn);
     const assignmentId = await h.seatOf(unit.member, target, {

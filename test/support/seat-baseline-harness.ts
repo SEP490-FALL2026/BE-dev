@@ -6,6 +6,7 @@ import type { ApiAccount } from './api-accounts';
 import { buildActivatedAccount, signIn } from './builders/account.builder';
 import { declareApplication, declarePlan, declareSubscription } from './builders/catalog.builder';
 import { createCostCenter } from './builders/organization.builder';
+import { changeSeatsFixture } from './seat-ledger-calls';
 import {
   HttpTestApp,
   SeededInstallation,
@@ -89,19 +90,7 @@ export class SeatHarness {
     expected: number | null = 200,
     account: ApiAccount = this.it1,
   ): Promise<request.Response> {
-    const response = await request(this.server())
-      .patch(`/api/v1/subscriptions/${subscriptionId}`)
-      .set(this.as(account))
-      .send({
-        expectedUpdatedAt: await this.subscriptionVersionOf(subscriptionId, account),
-        quantityChangeReason: 'More seats needed',
-        ...body,
-      });
-    if (expected !== null && response.status !== expected) {
-      throw new Error(`changeSeats: expected ${expected}, got ${response.status} ${JSON.stringify(response.body)}`);
-    }
-
-    return response;
+    return changeSeatsFixture(this, subscriptionId, body, expected, account);
   }
 
   async start(options: Parameters<typeof createHttpTestApp>[0] = {}): Promise<void> {

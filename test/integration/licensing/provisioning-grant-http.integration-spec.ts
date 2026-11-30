@@ -246,7 +246,7 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
 
   // Rewritten for BR-MF1-09 / QĐ-103d: K4 is granted from the key pool (k4-key-pool-grant.integration-spec.ts); K3 stays refused.
   it('refuses K3, which is only specified, and keeps no assignment or task', async () => {
-    const subscriptionId = await h.subscription(5, 'K4');
+    const subscriptionId = await h.subscription(5, 'K2');
     const planId = await h.planOf(subscriptionId);
     await h.ctx.sql.query(
       `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, key_binding = NULL WHERE id = $1`,

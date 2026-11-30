@@ -1,5 +1,6 @@
 import { K1_CODES, k1Checklist, type K1ChecklistBody, type K1ChecklistCardWire } from '../../support/k1-checklist';
 import { ProvisioningHarness, type TaskWire } from '../../support/provisioning-harness';
+import { departmentInCharge } from '../../support/department-in-charge';
 
 const h = new ProvisioningHarness();
 
@@ -60,7 +61,7 @@ describe('the checklist of the grant of a K1 seat, over HTTP (integration, real 
     designer = await h.jobTitle('Designer');
     owner = await h.person('E-K1GR-A');
     await h.account('E-K1GR-A', owner, 'IT_ADMIN');
-    await h.department('P-K1GR', owner);
+    await departmentInCharge(h, 'P-K1GR');
   }, 240000);
 
   afterAll(async () => {

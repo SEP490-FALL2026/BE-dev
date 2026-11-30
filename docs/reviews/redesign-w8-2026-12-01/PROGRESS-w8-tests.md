@@ -37,16 +37,16 @@ Skill đã đọc: `superpowers:using-superpowers`, `agent-skills:using-agent-sk
 
 ## Gói
 
-| Gói | SHA                                    | Trạng thái                                                      | Kiểm tra / CI                                                                   | Hết đỏ / còn đỏ / đỏ mới                                 |
-| --- | -------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| TX  | `9e2c330ae`                            | đã push; 16 ca/4 file chờ Owner; không xóa                      | rules:check 565 files/4240 links/0 errors; diff --check exit 0                  | chưa áp dụng                                             |
-| T0  | `649549951` + `cd552651`               | CI đầu failure; 6 regression PASS; đang sửa hồi quy fixture     | CI 46490975786: HTTP/inband/E2E xanh, quality 4 unit đỏ; integration 560 tên đỏ | hết đỏ 81 / còn nền 556 / mới 8 (4 integration + 4 unit) |
-| T1  | diagnostic `116e98f62`; fix `a13142bc` | đủ 55 tên nền/byCode rỗng; helper/callers + 7 regression chờ CI | typecheck/lint/arch/rules/openapi exit 0; gates 19 suites/371 tests; CI sau T2  | chưa đo fix                                              |
-| T2  | commit kế tiếp                         | fixture sửa, chờ CI                                             | typecheck/lint4/arch/rules/gates xanh                                           | chưa đo                                                  |
-| T3  | —                                      | chưa bắt đầu                                                    | —                                                                               | chưa đo                                                  |
-| T4  | —                                      | chưa bắt đầu                                                    | —                                                                               | chưa đo                                                  |
-| T5  | —                                      | chưa bắt đầu                                                    | —                                                                               | chưa đo                                                  |
-| T6  | —                                      | chưa bắt đầu                                                    | —                                                                               | chưa đo                                                  |
+| Gói | SHA                                    | Trạng thái                                                      | Kiểm tra / CI                                                                     | Hết đỏ / còn đỏ / đỏ mới                                 |
+| --- | -------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| TX  | `9e2c330ae`                            | đã push; 16 ca/4 file chờ Owner; không xóa                      | rules:check 565 files/4240 links/0 errors; diff --check exit 0                    | chưa áp dụng                                             |
+| T0  | `649549951` + `cd552651`               | CI đầu failure; 6 regression PASS; đang sửa hồi quy fixture     | CI 46490975786: HTTP/inband/E2E xanh, quality 4 unit đỏ; integration 560 tên đỏ   | hết đỏ 81 / còn nền 556 / mới 8 (4 integration + 4 unit) |
+| T1  | diagnostic `116e98f62`; fix `a13142bc` | đủ 55 tên nền/byCode rỗng; helper/callers + 7 regression chờ CI | typecheck/lint/arch/rules/openapi exit 0; gates 19 suites/371 tests; CI sau T2    | chưa đo fix                                              |
+| T2  | `b99bf992`                             | đã push; CI 46500977383 đang chạy                               | typecheck/lint4/arch/rules/gates xanh                                             | chưa đo                                                  |
+| T3  | commit kế tiếp                         | sửa fixture/ledger; chờ CI T4                                   | typecheck/lint14/arch/rules exit0; gates 19 suites/371 tests; OpenAPI không drift | chưa đo                                                  |
+| T4  | —                                      | chưa bắt đầu                                                    | —                                                                                 | chưa đo                                                  |
+| T5  | —                                      | chưa bắt đầu                                                    | —                                                                                 | chưa đo                                                  |
+| T6  | —                                      | chưa bắt đầu                                                    | —                                                                                 | chưa đo                                                  |
 
 ## Quyết định và nợ
 

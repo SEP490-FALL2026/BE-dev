@@ -119,9 +119,9 @@ describe('the stock of the plans by what they give out, over HTTP (integration, 
     // K2 that the other IT Admin answers for.
     subs.others = await h.subscription(5, 'K2');
     await request(h.server())
-      .patch(`/api/v1/subscriptions/${subs.others}`)
-      .set(h.as(h.it1))
-      .send({ responsibleItAdminEmployeeId: itTwo })
+      .post(`/api/v1/subscriptions/${subs.others}/responsible-it-admin`)
+      .set('Authorization', `Bearer ${h.admin}`)
+      .send({ employeeId: itTwo, reason: 'Stock fixture owner' })
       .expect(200);
     await h.seat({ subscriptionId: subs.others }, code());
     // K4: four keys imported, two given to a seat and one of the others taken out of the store.
