@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { readFileSync } from 'node:fs';
 import { businessDateAt } from '../../../core/business-date';
 import type { CatalogApi } from '../../catalog/public/catalog.api';
@@ -5,6 +6,7 @@ import type { SubscriptionPeriodApi } from '../../catalog/public/subscription-pe
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import type { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { invoiceExtractionResponseV2Schema } from '../ai-service/ai-contract-v2.types';
+import { AiServiceContextRejectedError } from '../ai-service/ai-service.errors';
 import type { AiServiceClients } from '../ai-service/ai-service-clients.service';
 import type { InvoiceReadingRepo } from '../invocation/invoice-reading.repo';
 import type { ProviderModeService } from '../invocation/provider-mode.service';
@@ -79,6 +81,23 @@ describe('invoice reading worker', () => {
       expect(finish.mock.calls[0][3].fields?.checks).not.toContain('FUTURE_ISSUE_DATE');
     } finally {
       now.mockRestore();
+    }
+  });
+
+  it('records AI.INTERNAL_ERROR and logs an operator line, not an Error object, when the service rejects the context', async () => {
+    const { service, readInvoice, finish } = setup();
+    readInvoice.mockRejectedValue(new AiServiceContextRejectedError(400, 'CONTEXT_INVALID'));
+    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    try {
+      await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
+      expect(finish.mock.calls[0][3].outcome).toMatchObject({ status: 'FAILED', errorCode: 'AI.INTERNAL_ERROR' });
+      expect(error).toHaveBeenCalledTimes(1);
+      const [line, trace] = error.mock.calls[0] as [unknown, unknown];
+      expect(line).toEqual(expect.stringContaining('status=400 code=CONTEXT_INVALID'));
+      expect(line).toEqual(expect.stringContaining('AiServiceContextRejectedError'));
+      expect(trace === undefined || typeof trace === 'string').toBe(true);
+    } finally {
+      error.mockRestore();
     }
   });
 

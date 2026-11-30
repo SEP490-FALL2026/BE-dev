@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { describeForOperator, traceForOperator } from '../../../infrastructure/observability/operator-error';
 import { createHash } from 'node:crypto';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
@@ -54,6 +55,7 @@ function classify(error: unknown): InvoiceCallResult {
 
 @Injectable()
 export class InvoiceReadingRunService {
+  private readonly logger = new Logger(InvoiceReadingRunService.name);
   private lastSweepAt = Number.NEGATIVE_INFINITY;
   private lastCallAt = Number.NEGATIVE_INFINITY;
 
@@ -194,8 +196,18 @@ export class InvoiceReadingRunService {
         },
       };
     } catch (error) {
-      return classify(error);
+      return this.classified(error);
     }
+  }
+
+  private classified(error: unknown): InvoiceCallResult {
+    if (error instanceof AiServiceContextRejectedError) {
+      this.logger.error(
+        `The AI service rejected an invoice reading context (status=${error.status} code=${error.serviceCode ?? 'none'}): ${describeForOperator(error)}`,
+        traceForOperator(error),
+      );
+    }
+    return classify(error);
   }
 
   private async addSubscriptionSuggestions(row: InvoiceReadingRecord, fields: ReturnType<typeof emptyInvoice>) {

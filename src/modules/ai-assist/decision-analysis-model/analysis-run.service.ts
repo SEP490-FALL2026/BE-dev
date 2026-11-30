@@ -215,7 +215,13 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
     if (error instanceof AiServiceAnswerInvalidError) {
       return { status: 'NO_VALID_OUTPUT', errorCode: 'AI.OUTPUT_INVALID', metadata: null, content: null };
     }
-    if (error instanceof AiServiceContextRejectedError) return failure('AI.INTERNAL_ERROR');
+    if (error instanceof AiServiceContextRejectedError) {
+      this.logger.error(
+        `The AI service rejected a decision-analysis context (status=${error.status} code=${error.serviceCode ?? 'none'}): ${describeForOperator(error)}`,
+        traceForOperator(error),
+      );
+      return failure('AI.INTERNAL_ERROR');
+    }
     if (error instanceof AiServiceNotConfiguredError) return failure('AI.PROVIDER_UNAVAILABLE');
     return failure(
       error instanceof AiServiceTimeoutError
