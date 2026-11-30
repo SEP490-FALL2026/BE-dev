@@ -57,6 +57,7 @@ describe('W5a need cross-check HTTP contract (no database)', () => {
       .post(`/api/v1/access-requests/${id}/need-decision`)
       .set('Authorization', auth())
       .set('X-Client-Platform', channel)
+      .set('Accept-Language', 'en')
       .send({ ...body, confirmations: [confirmation], analysisId: id })
       .expect(422);
     const { requestId, ...error } = bodyOf(response).error;

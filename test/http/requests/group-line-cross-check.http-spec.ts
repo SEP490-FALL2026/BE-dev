@@ -52,6 +52,7 @@ describe.each(['1.2', '1.7'] as const)('W5a group %s HTTP boundary (no database)
   it.each(['web', 'mobile'])('returns safe 422 person evidence on %s and forwards metadata', async (channel) => {
     const response = await post({ confirmations: [confirmation] })
       .set('X-Client-Platform', channel)
+      .set('Accept-Language', 'en')
       .expect(422);
     const { requestId, ...error } = bodyOf(response).error;
     expect(requestId).toMatch(/\S/);

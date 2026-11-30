@@ -1,5 +1,6 @@
 import {
   AiServiceAnswerInvalidError,
+  AiServiceContextRejectedError,
   AiServiceNotConfiguredError,
   AiServiceTimeoutError,
   AiServiceUnavailableError,
@@ -211,16 +212,29 @@ describe('HttpAiServiceClient', () => {
   });
 
   it.each([
-    [400, 'CONTEXT_INVALID'],
     [401, 'UNAUTHORIZED'],
     [409, 'CONTRACT_VERSION_MISMATCH'],
-    [413, 'CONTEXT_TOO_LARGE'],
   ])('never retries a %i (%s)', async (status, code) => {
     const { client, calls } = clientWith(refusal(status, code));
 
     const error = await failureOf(client.analyzeAccessRequest(REQUEST, never));
 
     expect(error).toBeInstanceOf(AiServiceUnavailableError);
+    expect(error).toMatchObject({ status, serviceCode: code });
+    expect(calls).toHaveLength(1);
+  });
+
+  // A refused context is a programming error of the backend, kept apart from an unavailable service (the class does not extend it).
+  it.each([
+    [400, 'CONTEXT_INVALID'],
+    [413, 'CONTEXT_TOO_LARGE'],
+  ])('never retries a %i (%s) and reports a rejected context', async (status, code) => {
+    const { client, calls } = clientWith(refusal(status, code));
+
+    const error = await failureOf(client.analyzeAccessRequest(REQUEST, never));
+
+    expect(error).toBeInstanceOf(AiServiceContextRejectedError);
+    expect(error).not.toBeInstanceOf(AiServiceUnavailableError);
     expect(error).toMatchObject({ status, serviceCode: code });
     expect(calls).toHaveLength(1);
   });

@@ -255,8 +255,8 @@ describe('W5a M2 commitment flags (PostgreSQL; no AI)', () => {
     const long = h.next + 30;
     const put = (year: number, flags: string[]) =>
       h.ctx.sql.query(
-        `INSERT INTO budget_commitments (id, organization_id, request_id, cost_center_id, year, amount_minor, currency, state, flags, origin)
-         VALUES (gen_random_uuid(), $1, $2, $3, $4, 1000000, $5, 'HELD', $6::text[], 'YEAR_START')`,
+        `INSERT INTO budget_commitments (id, organization_id, request_id, cost_center_id, year, amount_minor, currency, state, flags, origin, unattached_reason)
+         VALUES (gen_random_uuid(), $1, $2, $3, $4, 1000000, $5, 'HELD', $6::text[], 'YEAR_START', 'NO_BUDGET')`,
         [h.seed.organizationId, id, u.department.unitId, year, h.reporting, flags],
       );
     const read = async (beforeYear: number) => (await readYearStartFlags(db(), [id], beforeYear)).get(id);
@@ -274,23 +274,14 @@ describe('W5a M2 commitment flags (PostgreSQL; no AI)', () => {
     expect(await read(long)).toEqual([]);
   });
   it('R1b: a request with no commitment yet takes the flag from its confirmation through the year-start fallback', async () => {
-    const u = await unit();
-    const { id } = await h.sent(u.member, planId, { termMonths: 12 });
-    await h.decide(id, { decision: 'APPROVE' }, u.head.account).expect(200);
-    await h.setPayments(id, { amount: 0 });
-    await holding(u.member);
-    await h.sendOn([id], u.head.account).expect(201);
-    try {
-      await h
-        .decideSpend(
-          id,
-          { decision: 'APPROVE', confirmations: [{ requestId: id, questionCode: '1.7-08' }] },
-          h.boss.account,
-        )
-        .expect(200);
-    } finally {
-      h.thawAmounts();
-    }
+    const { id } = await groupWithNeed(true, 12);
+    expect((await rows(id)).map((row) => row.flags)).toEqual([[flag]]);
+    // The commitment of the spend decision is taken away, so the pass finds none before the year it makes.
+    await h.ctx.sql.query(
+      'DELETE FROM budget_commitment_months WHERE commitment_id IN (SELECT id FROM budget_commitments WHERE request_id = $1)',
+      [id],
+    );
+    await h.ctx.sql.query('DELETE FROM budget_commitments WHERE request_id = $1', [id]);
     expect(await rows(id)).toEqual([]);
     expect((await readYearStartFlags(db(), [id], h.next)).has(id)).toBe(false);
     const year = h.next;

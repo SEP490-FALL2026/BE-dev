@@ -65,6 +65,7 @@ describe('W5a spend cross-check HTTP contracts (no database)', () => {
       .post(singleUrl)
       .set('Authorization', auth())
       .set('X-Client-Platform', channel)
+      .set('Accept-Language', 'en')
       .send({ ...body, confirmations: [confirmation] })
       .expect(422);
     const { requestId, ...error } = bodyOf(response).error;
