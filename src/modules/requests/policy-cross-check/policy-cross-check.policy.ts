@@ -47,3 +47,14 @@ export function findMismatches(
       !confirmed.has(`${crossCheckKey(item.requestId, item.lineEmployeeId)}:${item.questionCode}`),
   );
 }
+
+/** The evidence a guarded decision may show; internal checklist answers never cross this boundary. */
+export function mismatchEvidenceOf(item: CrossCheckResult) {
+  return {
+    questionCode: item.questionCode,
+    factCode: 'SAME_GROUP_HELD' as const,
+    ...(item.heldPlanName === undefined ? {} : { heldPlanName: item.heldPlanName }),
+    ...(item.groupName === undefined ? {} : { groupName: item.groupName }),
+    ...(item.lineEmployeeId === null ? {} : { employeeId: item.lineEmployeeId }),
+  };
+}

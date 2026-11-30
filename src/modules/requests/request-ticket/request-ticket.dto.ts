@@ -3,6 +3,7 @@ import type { TermRefusal } from '../../../core/term-limit';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { checklistBodySchema } from '../../policies/public/policy-checklist.types';
+import { crossCheckConfirmationSchema, crossCheckMismatchSchema } from '../access-request/access-request.dto';
 import {
   REASON_MAX_LENGTH,
   employeeRef,
@@ -104,6 +105,8 @@ export const ticketDecideBodySchema = z.strictObject({
   decision: z.enum(['APPROVE', 'REJECT', 'RETURN']),
   reason: z.string().trim().min(1).max(REASON_MAX_LENGTH).optional(),
   checklist: checklistBodySchema,
+  confirmations: z.array(crossCheckConfirmationSchema).max(MAX_TICKET_ITEMS).optional(),
+  analysisId: z.uuid().optional(),
 });
 
 export const ticketWithdrawBodySchema = withdrawBodySchema;
@@ -119,8 +122,11 @@ export const ticketNeedResultSchema = z.strictObject({
       'STEP_NOT_PENDING',
       'ALREADY_DECIDED',
       'TRANSIENT_FAILURE',
+      'CROSS_CHECK_UNCONFIRMED',
+      'CROSS_CHECK_PENDING',
     ])
     .nullable(),
+  mismatches: z.array(crossCheckMismatchSchema).max(1).optional(),
 });
 
 export const ticketSpendResultSchema = z.strictObject({

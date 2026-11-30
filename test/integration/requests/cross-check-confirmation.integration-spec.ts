@@ -1,0 +1,149 @@
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { PrismaService } from '../../../src/infrastructure/database/prisma.service';
+import { NeedDecisionEffects } from '../../../src/modules/requests/need-decision/need-decision-effects.service';
+import { bodyOf } from '../../support/api-body';
+import { buildTicketWorld, type TicketWorld } from '../../support/request-ticket-harness';
+import { SpendHarness } from '../../support/spend-harness';
+
+describe('W5a need confirmation (integration, real PostgreSQL; no AI)', () => {
+  const h = new SpendHarness();
+  let world: TicketWorld;
+  let heldPlan: string;
+  let sequence = 0;
+  const db = () => h.ctx.app.get(PrismaService);
+  beforeAll(async () => {
+    await h.start();
+    world = await buildTicketWorld(h);
+    const base = await db().plan.findUniqueOrThrow({ where: { id: world.plans.miro } });
+    heldPlan = (
+      await db().plan.create({
+        data: { ...base, id: randomUUID(), name: 'W5a held editor', normalizedName: 'w5a held editor' },
+      })
+    ).id;
+  }, 300_000);
+  afterAll(() => h.stop());
+
+  const fixture = async (holding = true) => {
+    const person = await h.staff(world.pDes, `W5A-CFM-${++sequence}`);
+    const sent = await h.sent(person, world.plans.miro, { termMonths: 6 });
+    const assignmentId = randomUUID();
+    if (holding)
+      await h.ctx.sql.query(
+        `INSERT INTO license_assignments
+      (id,organization_id,kind,source,plan_id,employee_id,account_identifier,normalized_account_identifier,valid_from,valid_from_basis,created_by_app_user_id)
+      VALUES ($1,$2,'PERSONAL','REQUEST',$3,$4,$5,$5,'2020-01-10','ACTUAL',$6)`,
+        [assignmentId, h.seed.organizationId, heldPlan, person.employeeId, `w5a-${sequence}@acme.vn`, h.it1.appUserId],
+      );
+    return { id: sent.id, assignmentId };
+  };
+  const decide = (id: string, extra: object = {}) =>
+    request(h.server())
+      .post(`/api/v1/access-requests/${id}/need-decision`)
+      .set(h.as(world.h1.account))
+      .send({ decision: 'APPROVE', checklist: h.checklists.yes('1.2'), ...extra });
+  const confirmations = (id: string) => [{ requestId: id, questionCode: '1.2-08', note: 'Both editors needed' }];
+  const rows = (id: string) => db().decisionChecklist.findMany({ where: { subjectId: id, stepCode: '1.2' } });
+  const overrides = (id: string) =>
+    db().auditEvent.findMany({ where: { resourceId: id, action: 'ACCESS_REQUEST.CROSS_CHECK_OVERRIDDEN' } });
+
+  it.each(['web', 'mobile'])(
+    'requires confirmation on the same %s route, with no writes on the first call',
+    async (channel) => {
+      const { id } = await fixture();
+      const first = await decide(id).set('X-Client-Platform', channel).expect(422);
+      expect(bodyOf(first).error).toMatchObject({
+        code: 'POLICY.CROSS_CHECK_UNCONFIRMED',
+        details: {
+          mismatches: [
+            expect.objectContaining({
+              requestId: id,
+              questionCode: '1.2-08',
+              factCode: 'SAME_GROUP_HELD',
+              heldPlanName: 'W5a held editor',
+            }),
+          ],
+        },
+      });
+      expect(await rows(id)).toEqual([]);
+      expect(await overrides(id)).toEqual([]);
+      expect(await db().approvalRecord.count({ where: { requestId: id } })).toBe(0);
+      expect(await h.state(id)).toBe('PENDING');
+      const analysisId = randomUUID();
+      await decide(id, { confirmations: confirmations(id), analysisId })
+        .set('X-Client-Platform', channel)
+        .expect(200);
+      expect((await rows(id))[0].answers).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ itemCode: '1.2-08', systemResult: 'FAIL', confirmedNote: 'Both editors needed' }),
+        ]),
+      );
+      expect(await overrides(id)).toEqual([
+        expect.objectContaining({
+          after: {
+            stepCode: '1.2',
+            questionCodes: ['1.2-08'],
+            decision: 'APPROVE',
+            notes: ['Both editors needed'],
+            analysisId,
+          },
+        }),
+      ]);
+      const approvalEvents = await db().auditEvent.findMany({
+        where: {
+          resourceId: (await db().accessRequestStep.findFirstOrThrow({ where: { requestId: id, kind: 'NEED' } })).id,
+          action: 'ACCESS_REQUEST.NEED_APPROVED',
+        },
+      });
+      expect(approvalEvents).toHaveLength(1);
+      expect(approvalEvents[0].after).toMatchObject({ analysisId });
+    },
+  );
+
+  it.each(['RETURN', 'REJECT'] as const)(
+    'does not require confirmation or create an override on %s',
+    async (decision) => {
+      const { id } = await fixture();
+      await decide(id, { decision, reason: 'Please reconsider' }).expect(200);
+      expect(await overrides(id)).toEqual([]);
+      expect((await rows(id))[0].answers).not.toEqual(
+        expect.arrayContaining([expect.objectContaining({ systemResult: 'FAIL' })]),
+      );
+    },
+  );
+
+  it('approves a passing request and discards stale confirmation after holdings change', async () => {
+    const pass = await fixture(false);
+    await decide(pass.id).expect(200);
+    expect(await overrides(pass.id)).toEqual([]);
+    const changed = await fixture();
+    await decide(changed.id).expect(422);
+    await h.ctx.sql.query('UPDATE license_assignments SET valid_until=$2::date WHERE id=$1', [
+      changed.assignmentId,
+      world.today,
+    ]);
+    await decide(changed.id, { confirmations: confirmations(changed.id) }).expect(200);
+    expect(await overrides(changed.id)).toEqual([]);
+    expect((await rows(changed.id))[0].answers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ itemCode: '1.2-08', systemResult: 'PASS', confirmedNote: null }),
+      ]),
+    );
+  });
+
+  it('rolls back decision, checklist and override if effects fail after recording them', async () => {
+    const { id } = await fixture();
+    const follow = jest
+      .spyOn(h.ctx.app.get(NeedDecisionEffects), 'follow')
+      .mockRejectedValueOnce(new Error('W5a simulated effect failure'));
+    try {
+      await decide(id, { confirmations: confirmations(id) }).expect(500);
+    } finally {
+      follow.mockRestore();
+    }
+    expect(await rows(id)).toEqual([]);
+    expect(await overrides(id)).toEqual([]);
+    expect(await db().approvalRecord.count({ where: { requestId: id } })).toBe(0);
+    expect(await h.state(id)).toBe('PENDING');
+  });
+});

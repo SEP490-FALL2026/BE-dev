@@ -1,6 +1,7 @@
 import { ROLE_GRANTS, type NestedArrayEntry } from './api-collection-registry';
 import { NESTED_ARRAYS_FIRST_HALF } from './api-collection-registry-nested-first-half';
 import { NESTED_ARRAYS_W4_C_VIEW } from './api-collection-registry-nested-w4-c-view';
+import { NESTED_ARRAYS_W5A_B3 } from './api-collection-registry-nested-w5a-b3';
 
 /** The second half of NESTED_ARRAYS, in the order of the recursive inventory. */
 const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
@@ -370,4 +371,5 @@ export const NESTED_ARRAYS: readonly NestedArrayEntry[] = [
   ...NESTED_ARRAYS_FIRST_HALF,
   ...NESTED_ARRAYS_SECOND_HALF,
   ...NESTED_ARRAYS_W4_C_VIEW,
+  ...NESTED_ARRAYS_W5A_B3,
 ];

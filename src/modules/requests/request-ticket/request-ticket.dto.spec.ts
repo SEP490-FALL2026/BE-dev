@@ -147,6 +147,8 @@ describe('request-ticket.dto', () => {
         'STEP_NOT_PENDING',
         'ALREADY_DECIDED',
         'TRANSIENT_FAILURE',
+        'CROSS_CHECK_UNCONFIRMED',
+        'CROSS_CHECK_PENDING',
       ]);
       expect(ticketSpendResultSchema.shape.outcome.options).toEqual([
         'APPROVED',
