@@ -230,6 +230,7 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'RequestsModule: RequestsDashboardApi',
   // US-15-05: the steps that wait for a person, which the summary of their queue reads and checks again.
   'RequestsModule: RequestsAiSourceApi',
+  'RequestsModule: RequestsPurchaseInvoiceReadApi',
   // F43: the extension point the personnel context adds its listener of the outcome of a request to (public/requests.extension-points.ts).
   'RequestsModule: RequestOutcomeListeners',
   // MF3-C.3 (QĐ-110q, R-49): the extension point the personnel context adds its answer to — a person in the grace of a transfer who holds the software asked for (public/requests.extension-points.ts).

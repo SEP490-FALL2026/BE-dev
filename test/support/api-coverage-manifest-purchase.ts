@@ -18,6 +18,7 @@ export const API_COVERAGE_PURCHASE: readonly string[] = [
   'GET /api/v1/purchase-invoices',
   'GET /api/v1/purchase-invoices/missing-periods',
   'GET /api/v1/purchase-invoices/{id}',
+  'GET /api/v1/purchase-invoices/{id}/reconciliation',
   'POST /api/v1/purchase-invoices/{id}/confirmation',
   'POST /api/v1/purchase-invoices/{id}/return',
   'GET /api/v1/invoice-discrepancies',

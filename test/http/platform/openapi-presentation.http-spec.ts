@@ -290,7 +290,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 475 with ticket submission.
       // 477 with ticket need and spend decisions.
       // 479 with the two evidence-file routes of provisioning (PR #105).
-      expect(operations).toHaveLength(479);
+      // 480 with the Finance reconciliation route (W5a B8).
+      expect(operations).toHaveLength(480);
       expect(missing).toEqual([]);
     });
 

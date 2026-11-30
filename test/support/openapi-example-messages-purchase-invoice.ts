@@ -17,6 +17,7 @@ export const SUCCESS_MESSAGES_PURCHASE_INVOICE: Readonly<Record<string, string>>
   invoiceDiscrepancyList: 'INVOICE_DISCREPANCY.LISTED',
   purchaseInvoiceConfirm: 'PURCHASE_INVOICE.CONFIRMED',
   purchaseInvoiceGet: 'PURCHASE_INVOICE.READ',
+  purchaseInvoiceReconciliationGet: 'PURCHASE_INVOICE.RECONCILIATION_READ',
   purchaseInvoiceList: 'PURCHASE_INVOICE.LISTED',
   purchaseInvoiceMissingPeriodList: 'PURCHASE_INVOICE.MISSING_PERIODS_LISTED',
   purchaseInvoicePreview: 'PURCHASE_INVOICE.PREVIEWED',

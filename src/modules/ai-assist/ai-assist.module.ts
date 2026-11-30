@@ -10,6 +10,7 @@ import { AiServiceClients } from './ai-service/ai-service-clients.service';
 import { aiServiceSettingsFrom } from './ai-service/ai-service-environment.policy';
 import { SimulatedAiServiceClient } from './ai-service/ai-service-simulated-client.service';
 import { AiServiceClient } from './ai-service/ai-service.types';
+import { InvoiceReconciliationService } from './invoice-reconciliation/invoice-reconciliation.service';
 import { InvocationContentQueryService } from './invocation-content/invocation-content-query.service';
 import { AiInvocationContentRepo } from './invocation/invocation-content.repo';
 import { AiInvocationHistoryStore } from './invocation/invocation-history-store.types';
@@ -40,6 +41,7 @@ import { QueueSummaryService } from './queue-summary/queue-summary.service';
     InvocationContentQueryService,
     QueueSummaryRunService,
     QueueSummaryService,
+    InvoiceReconciliationService,
     {
       provide: AiServiceClient,
       inject: [ConfigService],
@@ -48,6 +50,6 @@ import { QueueSummaryService } from './queue-summary/queue-summary.service';
     { provide: SimulatedAiServiceClient, useFactory: () => new SimulatedAiServiceClient() },
     AiServiceClients,
   ],
-  exports: [QueueSummaryService, InvocationContentQueryService],
+  exports: [QueueSummaryService, InvocationContentQueryService, InvoiceReconciliationService],
 })
 export class AiAssistModule {}

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AiAssistModule } from './ai-assist.module';
+import { InvoiceReconciliationController } from './invoice-reconciliation/invoice-reconciliation.controller';
 import { InvocationContentController } from './invocation-content/invocation-content.controller';
 import { QueueSummaryController } from './queue-summary/queue-summary.controller';
 
@@ -11,6 +12,6 @@ import { QueueSummaryController } from './queue-summary/queue-summary.controller
  */
 @Module({
   imports: [AiAssistModule],
-  controllers: [QueueSummaryController, InvocationContentController],
+  controllers: [QueueSummaryController, InvocationContentController, InvoiceReconciliationController],
 })
 export class AiAssistHttpModule {}

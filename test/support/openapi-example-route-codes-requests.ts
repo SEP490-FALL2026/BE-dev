@@ -341,6 +341,13 @@ export const ROUTE_ERROR_CODES_REQUESTS: Readonly<
       'PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED',
     ],
   },
+  purchaseInvoiceReconciliationGet: {
+    401: ['AUTHENTICATION_REQUIRED'],
+    403: ['AUTHORIZATION.FORBIDDEN'],
+    404: ['PURCHASE_INVOICE.NOT_FOUND'],
+    422: ['VALIDATION_ERROR'],
+    503: ['TOKEN_VERIFICATION_UNAVAILABLE'],
+  },
   purchaseInvoiceGet: {
     '404': ['PURCHASE_INVOICE.NOT_FOUND'],
   },

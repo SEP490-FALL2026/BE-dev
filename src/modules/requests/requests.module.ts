@@ -90,6 +90,7 @@ import { FirstPlacementRequestsReader } from './access-request/open-request/firs
 import { RequestUseRepo } from './access-request/open-request/request-use.repo';
 import { RequestEndService } from './request-end/request-end.service';
 import { RequestsApi } from './public/requests.api';
+import { RequestsPurchaseInvoiceReadApi } from './public/requests-purchase-invoice-read.api';
 import { RequestsAiSourceApi } from './public/requests-ai-source.api';
 import { PricingViewService } from './request-view/pricing-view.service';
 import { RequestCostViewService } from './request-view/request-cost-view.service';
@@ -435,6 +436,7 @@ const HTTP_FACING_SERVICES = [
     RequestReadAccessService,
     RequestsDashboardApi,
     RequestsAiSourceApi,
+    RequestsPurchaseInvoiceReadApi,
     // The pass of 01/01 and the sweeper that runs it every hour in the API process (ADR-0018).
     YearStartCommitmentsRepo,
     YearStartCommitmentsBatchService,
@@ -452,6 +454,7 @@ const HTTP_FACING_SERVICES = [
     InvoiceDiscrepancyReferralListeners,
     RequestsDashboardApi,
     RequestsAiSourceApi,
+    RequestsPurchaseInvoiceReadApi,
     ...HTTP_FACING_SERVICES,
   ],
 })

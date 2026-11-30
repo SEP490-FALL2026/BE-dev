@@ -85300,6 +85300,181 @@
         "tags": ["ai-assist"]
       }
     },
+    "/api/v1/purchase-invoices/{id}/reconciliation": {
+      "get": {
+        "operationId": "purchaseInvoiceReconciliationGet",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "A comparison of the figures entered by IT with approved quantities, prices and commitments.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/InvoiceReconciliationResponseDto" },
+                    { "properties": { "message": { "example": "PURCHASE_INVOICE.RECONCILIATION_READ" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance can read the reconciliation.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The invoice does not exist.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "PURCHASE_INVOICE.NOT_FOUND": {
+                    "summary": "The purchase invoice does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.NOT_FOUND",
+                        "message": "The purchase invoice does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The invoice id must be a UUID.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Read the reconciliation of a purchase invoice",
+        "tags": ["purchase-invoices"]
+      }
+    },
     "/api/v1/access-requests/drafts": {
       "post": {
         "operationId": "accessRequestDraftSave",
@@ -143126,6 +143301,92 @@
               }
             },
             "required": ["invocationId", "providerMode", "context", "promptText", "rawResponse", "parsed", "result"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "data"],
+        "additionalProperties": false
+      },
+      "InvoiceReconciliationResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "data": {
+            "type": "object",
+            "properties": {
+              "reconciliation": {
+                "type": "object",
+                "properties": {
+                  "rows": {
+                    "minItems": 7,
+                    "maxItems": 7,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field": {
+                          "type": "string",
+                          "enum": [
+                            "quantity",
+                            "unitPriceOriginal",
+                            "net",
+                            "deductibleTax",
+                            "nonDeductibleTax",
+                            "issuedOn",
+                            "serviceMonth"
+                          ]
+                        },
+                        "entered": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                            { "type": "string" },
+                            {
+                              "type": "object",
+                              "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                              "required": ["amount", "currency"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "approved": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                            { "type": "string" },
+                            {
+                              "type": "object",
+                              "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                              "required": ["amount", "currency"],
+                              "additionalProperties": false
+                            }
+                          ],
+                          "nullable": true
+                        },
+                        "file": {
+                          "enum": [null],
+                          "description": "No file reading is available in the two-column view.",
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "mismatch": { "type": "boolean" },
+                        "fileMismatch": { "type": "boolean" }
+                      },
+                      "required": ["field", "entered", "approved", "file", "mismatch", "fileMismatch"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "flags": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": { "type": "string", "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT"] }
+                  }
+                },
+                "required": ["rows", "flags"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["reconciliation"],
             "additionalProperties": false,
             "nullable": true
           }

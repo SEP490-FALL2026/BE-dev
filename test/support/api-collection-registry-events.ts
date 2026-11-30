@@ -5,6 +5,7 @@ import { QD111_REGISTRY_EVENTS } from './api-collection-registry-events-qd111';
 import { REDESIGN_W3_TECH_REGISTRY_EVENTS } from './api-collection-registry-events-redesign-w3-tech';
 import { W3_REGISTRY_EVENTS } from './api-collection-registry-events-w3';
 import { W4_C_VIEW_REGISTRY_EVENTS } from './api-collection-registry-events-w4-c-view';
+import { W5A_B8_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b8';
 
 export const closedException = (
   key: string,
@@ -77,6 +78,7 @@ export const REGISTRY_EVENTS_SINCE_INITIAL: readonly RegistryEvent[] = [
   ...REDESIGN_W3_TECH_REGISTRY_EVENTS,
   ...QD111_REGISTRY_EVENTS,
   ...W4_C_VIEW_REGISTRY_EVENTS,
+  ...W5A_B8_REGISTRY_EVENTS,
   // QĐ-93a, D-S19 (Owner 01/11/2026): `GET /me` returns `roles` as one array of the granted roles; the object { direct, derived, effective } goes.
   ...['meGet#roles.direct', 'meGet#roles.derived', 'meGet#roles.effective'].map((key): RegistryEvent => ({
     registry: 'nested',
