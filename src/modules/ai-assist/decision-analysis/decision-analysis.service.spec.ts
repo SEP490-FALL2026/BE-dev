@@ -1,0 +1,125 @@
+import type { DecisionAnalysisReadRepo } from './decision-analysis-read.repo';
+import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import type { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
+import type { RequestsDecisionFactsApi } from '../../requests/public/requests-decision-facts.api';
+import type { AnalysisFactsService } from './facts/analysis-facts.service';
+import type { AnalysisFacts } from './facts/analysis-facts.types';
+import { DecisionAnalysisService } from './decision-analysis.service';
+import { DecisionAnalysisError } from './decision-analysis.errors';
+
+const caller: AuthenticatedPrincipal = {
+  employeeId: 'employee',
+  appUserId: 'user',
+  roles: [],
+  directRoles: [],
+  sessionId: 'session',
+  subject: 'user',
+} as const;
+const fixture: AnalysisFacts = {
+  requestId: 'request',
+  stepId: 'step',
+  role: 'NEED',
+  ticketId: null,
+  employeeId: 'beneficiary',
+  subjectKind: 'REQUEST',
+  planId: 'plan',
+  planName: 'Plan',
+  softwareName: 'Application',
+  businessReason: 'Detailed project reporting work',
+  replyNote: null,
+  quantity: 1,
+  facts: [],
+  policyChecks: [],
+};
+
+function setup() {
+  const collect = jest.fn().mockResolvedValue([fixture]);
+  const requestExists = jest.fn().mockResolvedValue(true);
+  const ticketRequestIds = jest.fn().mockResolvedValue(['request']);
+  const openStepsPage = jest.fn().mockResolvedValue({ items: [{ requestId: 'request' }], total: 1 });
+  const getValue = jest.fn().mockResolvedValue('OFF');
+  const current = jest.fn().mockResolvedValue(null);
+  const service = new DecisionAnalysisService(
+    { collect } as unknown as AnalysisFactsService,
+    { requestExists, ticketRequestIds, openStepsPage } as unknown as RequestsDecisionFactsApi,
+    { getValue } as unknown as OperatingParametersApi,
+    { current } as unknown as DecisionAnalysisReadRepo,
+  );
+  return { service, collect, requestExists, getValue, openStepsPage, current };
+}
+
+describe('DecisionAnalysisService', () => {
+  it('reads rules while the model is off', async () => {
+    const { service } = setup();
+    await expect(service.forRequest(caller, 'request')).resolves.toMatchObject({
+      analysis: { requestId: 'request', modelStatus: 'OFF', provisional: true, level: 'NO_ISSUE_FOUND' },
+    });
+  });
+
+  it('counts only the cross-check result and displays the hard system check separately', async () => {
+    const { service, collect } = setup();
+    collect.mockResolvedValue([
+      {
+        ...fixture,
+        policyChecks: [
+          { questionCode: '1.2-01', systemResult: 'SYSTEM_CHECKED', factCode: null },
+          { questionCode: '1.2-08', systemResult: 'FAIL', factCode: 'SAME_GROUP_HELD' },
+        ],
+      },
+    ]);
+    await expect(service.forRequest(caller, 'request')).resolves.toMatchObject({
+      analysis: {
+        policyPassed: { passed: 0, total: 1 },
+        policyChecks: [
+          { questionCode: '1.2-01', result: 'SYSTEM_CHECKED', factCode: null },
+          { questionCode: '1.2-08', result: 'FAIL', factCode: 'SAME_GROUP_HELD' },
+        ],
+      },
+    });
+  });
+
+  it('shows pending when both switches are on and no analysis is ready', async () => {
+    const { service, getValue } = setup();
+    getValue.mockResolvedValue('ON');
+    await expect(service.forRequest(caller, 'request')).resolves.toMatchObject({
+      analysis: { modelStatus: 'PENDING', provisional: true, analysisId: null },
+    });
+  });
+
+  it('reads the analysis id from a queued row for the current step and provider', async () => {
+    const { service, getValue, current } = setup();
+    getValue.mockResolvedValue('ON');
+    current.mockResolvedValue({ id: 'analysis-id', invocationId: null, status: 'PENDING', providerMode: 'SIMULATED' });
+    await expect(service.forRequest(caller, 'request')).resolves.toMatchObject({
+      analysis: { modelStatus: 'PENDING', provisional: true, analysisId: 'analysis-id', simulated: true },
+    });
+    expect(current).toHaveBeenCalledWith('REQUEST', 'request', ['step'], 'SIMULATED');
+  });
+
+  it.each([
+    [true, 'NOT_STEP_HOLDER'],
+    [false, 'NOT_FOUND'],
+  ])('rejects a request outside the current assignment (exists %s)', async (exists, reason) => {
+    const { service, requestExists, collect } = setup();
+    collect.mockResolvedValue([]);
+    requestExists.mockResolvedValue(exists);
+    const action = service.forRequest(caller, 'request');
+    await expect(action).rejects.toBeInstanceOf(DecisionAnalysisError);
+    await expect(action).rejects.toMatchObject({ reason });
+  });
+
+  it('filters by severity before paging and reports a truncated scan', async () => {
+    const { service, collect, openStepsPage } = setup();
+    openStepsPage.mockResolvedValue({ items: [{ requestId: 'first' }, { requestId: 'next' }], total: 201 });
+    collect.mockResolvedValue([
+      { ...fixture, requestId: 'first' },
+      { ...fixture, requestId: 'next', businessReason: 'Short' },
+    ]);
+    await expect(service.list(caller, { page: 1, pageSize: 1, levels: ['CONSIDER'] })).resolves.toMatchObject({
+      items: [{ requestId: 'next', level: 'CONSIDER' }],
+      pagination: { totalItems: 1 },
+      truncated: true,
+    });
+    expect(openStepsPage).toHaveBeenCalledWith('employee', 0, 200);
+  });
+});

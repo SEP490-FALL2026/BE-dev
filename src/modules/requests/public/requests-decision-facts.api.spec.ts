@@ -1,3 +1,4 @@
+import type { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
@@ -47,14 +48,18 @@ function setup(rows = Array.from({ length: 20 }, (_, index) => fixture(index))) 
   const check = jest.fn().mockResolvedValue([]);
   const accountIdsOfEmployees = jest.fn().mockResolvedValue(new Map([['employee-holder', 'account']]));
   const run = jest.fn((work: (tx: unknown) => unknown) => work({}));
+  const analysisItemsInForce = jest
+    .fn()
+    .mockResolvedValue(new Map([['1.2', { crossCheckCodes: ['1.2-08'], systemCodes: ['1.2-01'] }]]));
   const api = new RequestsDecisionFactsApi(
     { held, peers, scan } as unknown as DecisionFactsRepo,
     { similarPlanIdsOf, getPlanSummaries } as unknown as CatalogApi,
     { check } as unknown as PolicyCrossCheckService,
     { accountIdsOfEmployees } as unknown as IdentityAccessApi,
     { run } as unknown as TransactionRunner,
+    { analysisItemsInForce } as unknown as PolicyChecklistApi,
   );
-  return { api, held, peers, similarPlanIdsOf, getPlanSummaries, check, accountIdsOfEmployees };
+  return { api, held, peers, similarPlanIdsOf, getPlanSummaries, check, accountIdsOfEmployees, analysisItemsInForce };
 }
 
 describe('RequestsDecisionFactsApi', () => {
@@ -69,6 +74,16 @@ describe('RequestsDecisionFactsApi', () => {
     expect(similarPlanIdsOf).toHaveBeenCalledTimes(1);
     expect(getPlanSummaries).toHaveBeenCalledTimes(1);
     expect(check).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps published system codes and never checks a cross-check code absent from the active version', async () => {
+    const { api, check, analysisItemsInForce } = setup([fixture(1)]);
+    analysisItemsInForce.mockResolvedValueOnce(new Map([['1.2', { crossCheckCodes: [], systemCodes: ['1.2-01'] }]]));
+    await expect(api.factsOf('employee-holder', ['request-1'])).resolves.toMatchObject([
+      { systemQuestionCodes: ['1.2-01'], activeCrossCheckCodes: [], sameGroupHeld: null },
+    ]);
+    expect(check).not.toHaveBeenCalled();
+    expect(analysisItemsInForce).toHaveBeenCalledTimes(1);
   });
 
   it('marks a group without choosing a beneficiary on behalf of the reader', async () => {

@@ -39,5 +39,5 @@ export interface AnalysisFacts {
   replyNote: string | null;
   quantity: number;
   facts: AnalysisFact[];
-  policyChecks: { questionCode: string; systemResult: 'PASS' | 'FAIL' | 'NOT_CHECKED'; factCode: string }[];
+  policyChecks: { questionCode: string; systemResult: 'PASS' | 'FAIL' | 'SYSTEM_CHECKED'; factCode: string | null }[];
 }

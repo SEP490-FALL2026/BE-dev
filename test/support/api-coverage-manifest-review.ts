@@ -3,6 +3,9 @@
  * `API_COVERAGE_MANIFEST` kept in a file of its own so the manifest stays under the size of a support file. Add entries and HTTP tests together.
  */
 export const API_COVERAGE_REVIEW: readonly string[] = [
+  'GET /api/v1/access-requests/{id}/decision-analysis',
+  'GET /api/v1/request-tickets/{id}/decision-analysis',
+  'GET /api/v1/decision-analyses',
   'GET /api/v1/vendor-account-discrepancies',
   'POST /api/v1/vendor-account-discrepancies/{id}/decision',
   'GET /api/v1/out-of-process-cases',

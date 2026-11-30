@@ -31,3 +31,13 @@ Mở hai file đọc ngân sách `src/modules/budgets/budget/budget-facts.repo.t
 Dùng fragment `parameter-ai-switches.policy.ts` để giữ trần lint. Hai kỳ vọng inventory tương ứng trong integration đổi từ 33 lên 36 khóa. Chuyển nguồn hằng số routing sang kiểu dùng chung trong `access-request`, đổi import của repo và spec hàng chờ duyệt nhu cầu về nguồn chung để bỏ vòng dependency và giữ nguyên quy tắc [1, 5, 9].
 
 Tách `OptimizationDecisionFactsFacadeModule` và public facade chỉ đọc với repo ghost seat chỉ truy vấn tài khoản của trang để giữ mỗi provider ở một module. Import module Optimization đầy đủ làm thay thứ tự đường dẫn của OpenAPI, dù không đổi nội dung contract. Facade chỉ đọc giữ nguyên cây controller và chỉ cấp dữ liệu B6.
+
+## D-6 — Điểm tích hợp B7 với làn Codex
+
+Tự chốt các file nối facade Requests cho 404/403, repo chỉ đọc dòng phân tích, và registry 9 mảng đã có bound trong SPEC §6.5. D-1 áp dụng cho 480 + 3 = 483 operation. Gate và assertion khác không bị nới.
+
+Để tính `policyChecks` và `policyPassed` theo SPEC §6.3.4 và §6.2, B7 cần đọc code câu đối chiếu và câu hệ thống của checklist đúng phiên bản đang áp dụng. `PolicyChecklistApi` công khai chỉ có `judge`, `record` và `hasConfirmedCrossCheck`. Phiên bản thực được đọc trong `ChecklistJudgeService.stepInForce` và `ChecklistRepo.versionsInForce` thuộc `policies/**`, làn Codex. Không thêm SQL đọc chéo hoặc gọi luồng quyết định để đoán dữ liệu. `3d7b0b74` của nhánh nền chỉ là checkpoint B3, chưa có facade này. B7 giữ thay đổi cục bộ, B9 chờ B7 theo thứ tự đã giao.
+
+Owner giao làm luôn phần tích hợp. B7 thêm `PolicyChecklistApi.analysisItemsInForce` và triển khai dùng lại truy vấn phiên bản đã phát hành hiện có trong `ChecklistJudgeService`. Facade chỉ trả code câu đối chiếu và câu SYSTEM của 1.2/1.7. Giới hạn phản hồi policyChecks là 4 trên Request và 24 trên phiếu sáu mục (mỗi bước tối đa ba câu SYSTEM và một đối chiếu). Không sửa luồng ghi hoặc quyết định của Policies.
+
+Ghi nhận khi đối chiếu lại SPEC §6.5: route F5 của B8 hiện dùng `PURCHASE_INVOICE.RECONCILIATION_READ`, SPEC ghi `PURCHASE_INVOICE.RECONCILIATION_FOUND`. Cần sửa message ở lượt bổ sung F4 của B8 hoặc trong bản sửa B8 riêng.

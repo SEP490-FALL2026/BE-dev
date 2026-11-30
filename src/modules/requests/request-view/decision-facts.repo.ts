@@ -87,6 +87,20 @@ function heldBy(employeeId: string): Prisma.AccessRequestStepWhereInput {
 export class DecisionFactsRepo {
   constructor(private readonly prisma: PrismaService) {}
 
+  async requestExists(id: string): Promise<boolean> {
+    return Boolean(
+      await this.prisma.accessRequest.findFirst({ where: { id, state: { not: 'DRAFT' } }, select: { id: true } }),
+    );
+  }
+
+  async ticketRequestIds(id: string): Promise<string[] | null> {
+    const ticket = await this.prisma.requestTicket.findUnique({
+      where: { id },
+      select: { items: { orderBy: [{ ticketPosition: 'asc' }, { id: 'asc' }], select: { id: true } } },
+    });
+    return ticket?.items.map((item) => item.id) ?? null;
+  }
+
   held(employeeId: string, requestIds: readonly string[], tx?: DbTx) {
     return (tx ?? this.prisma).accessRequestStep.findMany({
       where: { ...heldBy(employeeId), requestId: { in: [...requestIds] } },

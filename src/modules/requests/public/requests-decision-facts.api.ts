@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
+import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
 import { PolicyCrossCheckService } from '../policy-cross-check/policy-cross-check.service';
 import type { CrossCheckResult } from '../policy-cross-check/policy-cross-check.types';
 import { DecisionFactsRepo, type DecisionFactsRow, type DecisionStepCursor } from '../request-view/decision-facts.repo';
@@ -9,6 +10,10 @@ import { DecisionFactsRepo, type DecisionFactsRow, type DecisionStepCursor } fro
 function roleOf(row: DecisionFactsRow): 'NEED' | 'SPEND' | 'SPEND_ONE_STEP' {
   if (row.kind === 'NEED') return 'NEED';
   return row.request.routingMode === 'ONE_STEP' ? 'SPEND_ONE_STEP' : 'SPEND';
+}
+
+function stepCodeOf(row: { role: string }): '1.2' | '1.7' {
+  return row.role === 'NEED' ? '1.2' : '1.7';
 }
 
 function requestEmployee(row: DecisionFactsRow): string | null {
@@ -45,6 +50,13 @@ function sourceRow(row: DecisionFactsRow) {
   };
 }
 
+type ActiveAnalysisItems = Awaited<ReturnType<PolicyChecklistApi['analysisItemsInForce']>>;
+
+function checklistCodes(row: ReturnType<typeof sourceRow>, items: Map<string, ActiveAnalysisItems>) {
+  const step = items.get(row.organizationId)?.get(stepCodeOf(row));
+  return { activeCrossCheckCodes: step?.crossCheckCodes ?? [], systemQuestionCodes: step?.systemCodes ?? [] };
+}
+
 @Injectable()
 export class RequestsDecisionFactsApi {
   constructor(
@@ -53,6 +65,7 @@ export class RequestsDecisionFactsApi {
     private readonly crossCheck: PolicyCrossCheckService,
     private readonly identityAccess: IdentityAccessApi,
     private readonly transactions: TransactionRunner,
+    private readonly checklists: PolicyChecklistApi,
   ) {}
 
   async factsOf(employeeId: string, requestIds: readonly string[], tx?: DbTx) {
@@ -112,9 +125,18 @@ export class RequestsDecisionFactsApi {
           requestId: peer.id,
           plan: peer.planId === null ? null : (plans.get(peer.planId) ?? null),
         })),
-        sameGroupHeld: checks.get(row.requestId) ?? null,
+        sameGroupHeld: checks.results.get(row.requestId) ?? null,
+        ...checklistCodes(row, checks.items),
       };
     });
+  }
+
+  requestExists(id: string): Promise<boolean> {
+    return this.facts.requestExists(id);
+  }
+
+  ticketRequestIds(id: string): Promise<string[] | null> {
+    return this.facts.ticketRequestIds(id);
   }
 
   openStepsPage(employeeId: string, skip: number, take: number) {
@@ -150,26 +172,44 @@ export class RequestsDecisionFactsApi {
 
   private async checksOf(sources: ReturnType<typeof sourceRow>[], tx?: DbTx) {
     const read = async (client: DbTx) => {
-      const checks = new Map<string, CrossCheckResult>();
-      for (const stepCode of ['1.2', '1.7'] as const) {
-        const items = sources
-          .filter((row) => row.employeeId !== null && (row.role === 'NEED') === (stepCode === '1.2'))
-          .map((row) => ({ requestId: row.requestId }));
-        if (items.length === 0) continue;
-        const results = await this.crossCheck.check(client, {
-          stepCode,
-          decision: 'APPROVE',
-          mode: 'COLLECT',
-          items,
-          answers: [
-            { itemCode: `${stepCode}-08`, answer: 'NOT_CHECKED', check: 'SYSTEM', crossCheck: 'SAME_GROUP_HELD' },
-          ],
-          confirmations: [],
-        });
-        for (const result of results) checks.set(result.requestId, result);
+      const items = new Map<string, ActiveAnalysisItems>();
+      const results = new Map<string, CrossCheckResult>();
+      for (const organizationId of new Set(sources.map((row) => row.organizationId))) {
+        const active = await this.checklists.analysisItemsInForce(client, organizationId);
+        items.set(organizationId, active);
+        const rows = sources.filter((row) => row.organizationId === organizationId && row.employeeId !== null);
+        await this.readHeldChecks(rows, active, results, client);
       }
-      return checks;
+      return { items, results };
     };
     return tx ? read(tx) : this.transactions.run(read);
+  }
+
+  private async readHeldChecks(
+    rows: ReturnType<typeof sourceRow>[],
+    active: ActiveAnalysisItems,
+    results: Map<string, CrossCheckResult>,
+    tx: DbTx,
+  ) {
+    for (const stepCode of ['1.2', '1.7'] as const) {
+      const codes = active.get(stepCode)?.crossCheckCodes ?? [];
+      if (codes.length === 0) continue;
+      const items = rows.filter((row) => stepCodeOf(row) === stepCode).map((row) => ({ requestId: row.requestId }));
+      if (items.length === 0) continue;
+      const checks = await this.crossCheck.check(tx, {
+        stepCode,
+        decision: 'APPROVE',
+        mode: 'COLLECT',
+        items,
+        answers: codes.map((itemCode) => ({
+          itemCode,
+          answer: 'NOT_CHECKED',
+          check: 'SYSTEM',
+          crossCheck: 'SAME_GROUP_HELD',
+        })),
+        confirmations: [],
+      });
+      for (const result of checks) results.set(result.requestId, result);
+    }
   }
 }

@@ -173,6 +173,11 @@ export class AnalysisFactsService {
   }
 
   private toFacts(row: RequestSource, inputs: Parameters<typeof buildFacts>[1]): AnalysisFacts {
+    const systemChecks = row.systemQuestionCodes.map((questionCode) => ({
+      questionCode,
+      systemResult: 'SYSTEM_CHECKED' as const,
+      factCode: null,
+    }));
     const check = row.sameGroupHeld;
     return {
       requestId: row.requestId,
@@ -188,9 +193,13 @@ export class AnalysisFactsService {
       replyNote: row.replyNote,
       quantity: row.quantity,
       facts: buildFacts(row, inputs),
-      policyChecks: check
-        ? [{ questionCode: check.questionCode, systemResult: check.systemResult, factCode: check.factCode }]
-        : [],
+      policyChecks:
+        check && check.systemResult !== 'NOT_CHECKED'
+          ? [
+              ...systemChecks,
+              { questionCode: check.questionCode, systemResult: check.systemResult, factCode: check.factCode },
+            ]
+          : systemChecks,
     };
   }
 

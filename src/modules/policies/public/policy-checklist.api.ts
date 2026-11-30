@@ -62,4 +62,8 @@ export class PolicyChecklistApi {
   ): Promise<boolean> {
     return this.recording.hasConfirmedCrossCheck(requestId, options, tx);
   }
+
+  analysisItemsInForce(tx: DbTx, organizationId: string) {
+    return this.judging.analysisItemsInForce(tx, organizationId);
+  }
 }

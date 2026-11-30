@@ -20,6 +20,7 @@ import { ROUTE_ERROR_CODES_AI_ASSIST } from './openapi-example-route-codes-ai-as
 import { ROUTE_ERROR_CODES_BUDGETS } from './openapi-example-route-codes-budgets';
 import { ROUTE_ERROR_CODES_CATALOG } from './openapi-example-route-codes-catalog';
 import { ROUTE_ERROR_CODES_DATA_IMPORT } from './openapi-example-route-codes-data-import';
+import { SUCCESS_MESSAGES_DECISION_ANALYSIS } from './openapi-example-messages-decision-analysis';
 import { SUCCESS_MESSAGES_DEVICES } from './openapi-example-messages-devices';
 import { SUCCESS_MESSAGES_OPTIMIZATION } from './openapi-example-messages-optimization';
 import { SUCCESS_MESSAGES_PURCHASE_INVOICE } from './openapi-example-messages-purchase-invoice';
@@ -43,6 +44,7 @@ export type RouteErrorStatus = '400' | '401' | '403' | '404' | '409' | '413' | '
 export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   ...SUCCESS_MESSAGES_W4_C_NEED,
   ...SUCCESS_MESSAGES_PROVISIONING_EVIDENCE,
+  ...SUCCESS_MESSAGES_DECISION_ANALYSIS,
   ...SUCCESS_MESSAGES_DEVICES,
   ...SUCCESS_MESSAGES_OPTIMIZATION,
   ...SUCCESS_MESSAGES_ORGANIZATION,

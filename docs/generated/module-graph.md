@@ -44,10 +44,10 @@ flowchart BT
   ai_assist -->|8| audit
   ai_assist -->|2| budgets
   ai_assist -->|2| licensing
-  ai_assist -->|3| operating_parameters
+  ai_assist -->|4| operating_parameters
   ai_assist -->|2| optimization
   ai_assist -->|5| organization
-  ai_assist -->|7| requests
+  ai_assist -->|8| requests
   budgets -->|28| audit
   budgets -->|22| catalog
   budgets -->|2| finance
@@ -149,7 +149,7 @@ flowchart BT
   requests -->|15| notifications
   requests -->|14| operating_parameters
   requests -->|114| organization
-  requests -->|41| policies
+  requests -->|42| policies
   usage -->|10| audit
   usage -->|3| budgets
   usage -->|16| catalog

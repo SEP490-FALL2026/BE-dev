@@ -13,6 +13,8 @@ import { AiServiceClients } from './ai-service/ai-service-clients.service';
 import { aiServiceSettingsFrom } from './ai-service/ai-service-environment.policy';
 import { SimulatedAiServiceClient } from './ai-service/ai-service-simulated-client.service';
 import { AiServiceClient } from './ai-service/ai-service.types';
+import { DecisionAnalysisReadRepo } from './decision-analysis/decision-analysis-read.repo';
+import { DecisionAnalysisService } from './decision-analysis/decision-analysis.service';
 import { AnalysisFactsService } from './decision-analysis/facts/analysis-facts.service';
 import { InvoiceReconciliationService } from './invoice-reconciliation/invoice-reconciliation.service';
 import { InvocationContentQueryService } from './invocation-content/invocation-content-query.service';
@@ -55,6 +57,8 @@ import { QueueSummaryService } from './queue-summary/queue-summary.service';
     QueueSummaryRunService,
     QueueSummaryService,
     InvoiceReconciliationService,
+    DecisionAnalysisReadRepo,
+    DecisionAnalysisService,
     AnalysisFactsService,
     {
       provide: AiServiceClient,
@@ -64,6 +68,6 @@ import { QueueSummaryService } from './queue-summary/queue-summary.service';
     { provide: SimulatedAiServiceClient, useFactory: () => new SimulatedAiServiceClient() },
     AiServiceClients,
   ],
-  exports: [QueueSummaryService, InvocationContentQueryService, InvoiceReconciliationService],
+  exports: [QueueSummaryService, InvocationContentQueryService, InvoiceReconciliationService, DecisionAnalysisService],
 })
 export class AiAssistModule {}
