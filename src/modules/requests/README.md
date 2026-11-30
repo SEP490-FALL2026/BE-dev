@@ -32,6 +32,8 @@ operating-parameters, audit, notifications. Được dùng bởi: personnel, das
 - `public/requests.types.ts` — `OpenRequestOfBeneficiary`; `public/requests.extension-points.ts` —
   `RequestOutcomeListeners`, `RequestOutcomeEvent`, `TransferGraceHoldContributions`, `TransferGraceHoldContribution`, `TransferGraceHolding`.
 
+Thẻ AI dùng cùng phạm vi bước mở mà các facade đọc trả về. Với Request nhóm, tham số employeeId chọn đúng người và không mở rộng quyền của người đang giữ bước.
+
 ## Bảng sở hữu
 
 - Request: `request_tickets`, `access_requests`, `access_request_beneficiaries`, `access_request_steps`, `approval_records`,

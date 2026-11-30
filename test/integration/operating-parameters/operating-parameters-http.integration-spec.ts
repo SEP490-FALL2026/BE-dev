@@ -170,7 +170,6 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         'RULE_SCHEDULE_G1_G2',
         'RULE_SCHEDULE_G3_G4',
         'AI_ENABLED',
-        'AI_ACCESS_REQUEST_SUMMARY_ENABLED',
         'AI_APPROVER_ASSIST_ENABLED',
         'AI_INVOICE_READING_ENABLED',
         'AI_FINANCE_RECONCILIATION_ENABLED',
@@ -412,7 +411,7 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
     });
 
     it('starts both AI switches off, turns one on and off by its key with an audit, and takes nothing but ON or OFF', async () => {
-      const key = 'AI_ACCESS_REQUEST_SUMMARY_ENABLED';
+      const key = 'AI_APPROVER_ASSIST_ENABLED';
       const before = await list();
 
       expect(before.get('AI_ENABLED')).toMatchObject({ value: 'OFF', default: 'OFF', group: 'AI', isDefault: true });
@@ -424,6 +423,16 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       expect(errorOf(await setParameter(key, 'MAYBE').expect(422)).details).toMatchObject({ problem: 'OUT_OF_RANGE' });
       await setParameter(key, 'OFF').expect(200);
       expect((await list()).get(key)).toMatchObject({ value: 'OFF' });
+    });
+
+    it('leaves stored values of the retired AI switch out of the active inventory', async () => {
+      const key = 'AI_ACCESS_REQUEST_SUMMARY_ENABLED';
+      await ctx.sql.query(
+        "INSERT INTO parameter_values (id, organization_id, key, value, valid_from) VALUES (gen_random_uuid(), $1, $2, to_jsonb($3::text), now() - interval '1 day')",
+        [seed.organizationId, key, 'ON'],
+      );
+      expect((await list()).has(key)).toBe(false);
+      expect(errorOf(await setParameter(key, 'OFF').expect(404)).code).toBe('PARAMETER.NOT_FOUND');
     });
 
     it('does not return the month the fiscal year began in, and the migration closes a stored value without deleting it (QĐ-104e(1))', async () => {
@@ -555,7 +564,7 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       // then AI_PROVIDER_MODE (QĐ-102f), then the three of the invoice of a seat purchase of the shared pool (K2_INVOICE_VARIANCE_THRESHOLD_PERCENT,
       // SEAT_PURCHASE_INVOICE_DUE_WORKING_DAYS, SEAT_PURCHASE_LATE_INVOICE_DAYS: the three parameters of SPEC.md for the invoice of the pool).
       // Wave 5a B6 adds three AI switches.
-      expect(parameters.size).toBe(36);
+      expect(parameters.size).toBe(35);
     });
 
     it('is 404 for a parameter that does not exist, the time zone included (AC-11)', async () => {

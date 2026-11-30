@@ -18,3 +18,9 @@ Module đọc căn cứ hỗ trợ người duyệt Request, đọc PDF hóa đ�
 ## Lịch sử
 
 `GET /ai/invocations/{invocationId}/content` vẫn cho Super Admin đọc nội dung lần gọi cũ và mới còn được lưu. Dữ liệu V1 được giải mã bằng [invocation-legacy-v1.types.ts](invocation/invocation-legacy-v1.types.ts). Audit chỉ lưu siêu dữ liệu, còn prompt và nội dung trả lời nằm trong `ai_invocation_contents`.
+
+## Công tắc và demo
+
+AI_ENABLED điều khiển việc gọi dịch vụ. AI_APPROVER_ASSIST_ENABLED bật thẻ model, AI_INVOICE_READING_ENABLED bật đọc PDF và AI_FINANCE_RECONCILIATION_ENABLED bật cột đối chiếu PDF khi công tắc tổng bật. Thẻ luật vẫn hiển thị nếu model tắt.
+
+Seed demo chỉ gọi API phân tích ở chế độ SIMULATED. Bước ai.policy dùng API Super Admin để bổ sung 1.2-08 và 1.7-08 vào POL-MF1 nếu phiên bản đang áp chưa có. Bước ai.short-reason tạo một Request mẫu chờ duyệt với lý do ngắn. Bước ai.analysis-levels ghi tỷ lệ ASK_MORE trên các hồ sơ demo, tính mỗi dòng người một lần.

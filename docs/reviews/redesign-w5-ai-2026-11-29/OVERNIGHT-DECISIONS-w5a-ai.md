@@ -89,3 +89,9 @@ Sửa các lỗi của làn trong run này: loại các mã lỗi toàn cục c�
 ## D-15 — Gỡ tóm tắt T6 và giữ lịch sử
 
 D-1 áp dụng 486 − 3 = 483 operation. Bỏ riêng provider RequestsAiSourceApi, contract gửi V1, mã ví dụ và bound của route đã gỡ. Hai README cập nhật đường đọc đang dùng. Database và codec giữ khả năng đọc lần gọi V1.
+
+## D-16 — Khóa cũ, bước demo và ngưỡng lý do B10
+
+Inventory giảm 36 → 35 vì gỡ đúng khóa AI_ACCESS_REQUEST_SUMMARY_ENABLED. Các ca kiểm công tắc tiếp tục trên AI_APPROVER_ASSIST_ENABLED. Ca mới xác minh giá trị cũ còn lưu không hiện và không cập nhật được. Mã và schema HTTP giữ 483 operation.
+
+POL-MF1 xuất bản qua API chuẩn khi thiếu 1.2-08 hoặc 1.7-08. Không ghi đè bản nháp đang khác nội dung seed. Lấy mẫu ASK_MORE từ hàng chờ ba tài khoản giả lập, chỉ tính Request demo. Giữ ngưỡng 20 theo W5A-3 cho tới khi có số đo từ seed thật.
