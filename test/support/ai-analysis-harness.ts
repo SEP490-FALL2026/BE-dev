@@ -1,16 +1,14 @@
 import request from 'supertest';
 import type { ApiAccount } from './api-accounts';
 import { GroupHarness } from './group-harness';
+import { putOperatingParameter } from './operating-parameter-http';
 
 export type AnalysisSwitch =
   'AI_ENABLED' | 'AI_APPROVER_ASSIST_ENABLED' | 'AI_INVOICE_READING_ENABLED' | 'AI_FINANCE_RECONCILIATION_ENABLED';
 
 export class AiAnalysisHarness extends GroupHarness {
   setAiSwitch(key: AnalysisSwitch, value: 'ON' | 'OFF') {
-    return request(this.server())
-      .put(`/api/v1/operating-parameters/${key}`)
-      .set('Authorization', `Bearer ${this.admin}`)
-      .send({ value, reason: 'test change' });
+    return putOperatingParameter(this.server(), { Authorization: `Bearer ${this.admin}` }, key, value);
   }
 
   analysis(id: string, account: ApiAccount) {

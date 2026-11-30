@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { emptyInvoice } from '../../../src/modules/ai-assist/invoice-reading/invoice-span.policy';
 import { InvoiceHarness } from '../../support/invoice-harness';
+import { putOperatingParameter } from '../../support/operating-parameter-http';
 
 const h = new InvoiceHarness();
 const COMMITTED = 20_000_000;
@@ -99,10 +100,7 @@ describe('purchase invoice reconciliation over PostgreSQL', () => {
       );
     };
     const set = (key: string, value: string) =>
-      request(h.server())
-        .put('/api/v1/operating-parameters/' + key)
-        .set('Authorization', 'Bearer ' + h.admin)
-        .send({ value, reason: 'test change' });
+      putOperatingParameter(h.server(), { Authorization: 'Bearer ' + h.admin }, key, value);
     const quantityWithFile = async () => {
       const { reconciliation } = h.dataOf<{ reconciliation: { rows: { field: string }[] } }>(await get(id).expect(200));
       return reconciliation.rows.find((row) => row.field === 'quantity');

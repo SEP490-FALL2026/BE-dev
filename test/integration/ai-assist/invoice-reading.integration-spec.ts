@@ -9,15 +9,13 @@ import {
 import { createActivatedAccount } from '../../support/api-accounts';
 import { bodyOf } from '../../support/api-body';
 import { DocumentHarness } from '../../support/document-harness';
+import { putOperatingParameter } from '../../support/operating-parameter-http';
 
 const h = new DocumentHarness();
 const endpoint = '/api/v1/purchase-invoice-readings';
 
 const setting = (key: string, value: string) =>
-  request(h.server())
-    .put('/api/v1/operating-parameters/' + key)
-    .set('Authorization', 'Bearer ' + h.admin)
-    .send({ value, reason: 'test change' });
+  putOperatingParameter(h.server(), { Authorization: 'Bearer ' + h.admin }, key, value);
 
 async function document(sizeBytes: number, owner = h.it1.appUserId) {
   const id = randomUUID();

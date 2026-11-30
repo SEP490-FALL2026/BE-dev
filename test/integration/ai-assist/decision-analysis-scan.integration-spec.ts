@@ -1,4 +1,3 @@
-import request from 'supertest';
 import {
   AiServiceAnswerInvalidError,
   AiServiceTimeoutError,
@@ -12,6 +11,7 @@ import { AnalysisRunService } from '../../../src/modules/ai-assist/decision-anal
 import { AnalysisWorkService } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-work.service';
 import { RequestAnalysisRepo } from '../../../src/modules/ai-assist/invocation/request-analysis.repo';
 import { AiAnalysisHarness } from '../../support/ai-analysis-harness';
+import { putOperatingParameter } from '../../support/operating-parameter-http';
 
 const h = new AiAnalysisHarness();
 
@@ -104,10 +104,7 @@ describe('durable decision-analysis scan', () => {
     const warmup = jest.spyOn(simulated, 'warmup');
     const client = jest.spyOn(app.get(AiServiceClients), 'forMode').mockReturnValue(simulated);
     const setMode = (value: string) =>
-      request(h.server())
-        .put('/api/v1/operating-parameters/AI_PROVIDER_MODE')
-        .set('Authorization', 'Bearer ' + h.admin)
-        .send({ value, reason: 'test change' });
+      putOperatingParameter(h.server(), { Authorization: 'Bearer ' + h.admin }, 'AI_PROVIDER_MODE', value);
 
     try {
       await setMode('MODEL').expect(200);
