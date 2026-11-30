@@ -152,7 +152,7 @@ export class InvoiceReadingRunService {
     document: InvoiceCallSource['document'],
     stop: AbortSignal,
   ): Promise<InvoiceCallResult> {
-    const signal = AbortSignal.any([stop, AbortSignal.timeout(120_000)]);
+    const signal = AbortSignal.any([stop, AbortSignal.timeout(this.clients.timeoutMs())]);
     const client = this.clients.forMode(row.providerMode);
     const now = Date.now();
     try {

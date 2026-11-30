@@ -7,7 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { AiServiceClients } from '../../../src/modules/ai-assist/ai-service/ai-service-clients.service';
 import { AnalysisInvocationService } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-invocation.service';
 import { AnalysisClock } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-clock.service';
-import { AnalysisRunService } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-run.service';
+import { AnalysisRunService } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-run.job';
 import { AnalysisWorkService } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-work.service';
 import { RequestAnalysisRepo } from '../../../src/modules/ai-assist/invocation/request-analysis.repo';
 import { AiAnalysisHarness } from '../../support/ai-analysis-harness';

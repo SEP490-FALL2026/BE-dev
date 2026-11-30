@@ -21,11 +21,9 @@ import { AnalysisInvocationService } from './analysis-invocation.service';
 import { postCheck } from './analysis-postcheck.policy';
 import { toStoredReadings } from './analysis-readings.policy';
 import { AnalysisWorkService } from './analysis-work.service';
-
 export const ANALYSIS_SCAN_MS = 30_000;
 export const ANALYSIS_POLL_MS = 5_000;
 const COLD_AFTER_MS = 60_000;
-const CALL_TIMEOUT_MS = 120_000;
 
 /** F4 registers a consumer in B11. Each loop tries it before claiming an analysis. */
 export abstract class InvoiceWorkConsumer {
@@ -55,10 +53,10 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
     @Optional() private readonly invoices?: InvoiceWorkConsumer,
   ) {}
 
+  /** On by default in every environment; the tests switch it off with AI_ANALYSIS_LOOP_ENABLED=0 (or false). */
   onModuleInit() {
     const raw = this.config.get<string>('AI_ANALYSIS_LOOP_ENABLED');
-    const test = this.config.get<string>('NODE_ENV') === 'test';
-    if (raw === '1' || raw === 'true' || (!test && raw !== '0' && raw !== 'false')) this.schedule(ANALYSIS_POLL_MS);
+    if (raw !== '0' && raw !== 'false') this.schedule(ANALYSIS_POLL_MS);
   }
 
   async onModuleDestroy() {
@@ -165,7 +163,7 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
   private warmup(client: AiServiceClient, mode: RequestAnalysisRecord['providerMode']) {
     const now = this.clock.now().getTime();
     if (mode === 'MODEL' && now - this.lastCallAt >= COLD_AFTER_MS) {
-      const signal = AbortSignal.any([this.stop.signal, AbortSignal.timeout(CALL_TIMEOUT_MS)]);
+      const signal = AbortSignal.any([this.stop.signal, AbortSignal.timeout(this.clients.timeoutMs())]);
       void client.warmup(signal).catch(() => this.logger.warn('AI warm-up did not complete.'));
     }
     this.lastCallAt = now;
@@ -177,7 +175,7 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
     source: NonNullable<Awaited<ReturnType<AnalysisWorkService['prepare']>>>,
   ) {
     try {
-      const signal = AbortSignal.any([this.stop.signal, AbortSignal.timeout(CALL_TIMEOUT_MS)]);
+      const signal = AbortSignal.any([this.stop.signal, AbortSignal.timeout(this.clients.timeoutMs())]);
       const response = await client.analyzeAccessRequest(
         { contractVersion: '2', invocationId, locale: 'vi', context: source.context.wire },
         signal,

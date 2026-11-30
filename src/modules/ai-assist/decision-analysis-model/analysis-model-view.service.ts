@@ -15,7 +15,7 @@ import {
   type RequestAnalysisRecord,
 } from '../invocation/request-analysis.repo';
 import { ANALYSIS_CONTEXT_VERSION, composeAnalysisContext, fingerprintOf } from './analysis-context.policy';
-import { AnalysisRunService } from './analysis-run.service';
+import { AnalysisRunService } from './analysis-run.job';
 import { AnalysisWorkService } from './analysis-work.service';
 
 const payload = z.object({

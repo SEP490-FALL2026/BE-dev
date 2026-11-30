@@ -80,6 +80,8 @@ export interface HttpContractAppOptions {
 
 /** Builds the real HTTP pipeline (guards, pipes, filters, serializers) once; call from `beforeAll`. */
 export async function createHttpContractApp(options: HttpContractAppOptions = {}): Promise<INestApplication<App>> {
+  // The background loop of the AI work is on by default; a contract app has no database to work on and never runs it.
+  process.env.AI_ANALYSIS_LOOP_ENABLED = '0';
   let builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(ACCESS_TOKEN_VERIFIER)
     .useValue(new TokenAsPrincipalVerifier());

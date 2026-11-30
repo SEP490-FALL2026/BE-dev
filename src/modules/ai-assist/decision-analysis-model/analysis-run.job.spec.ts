@@ -5,7 +5,7 @@ import { AiServiceContextRejectedError } from '../ai-service/ai-service.errors';
 import type { RequestAnalysisRepo } from '../invocation/request-analysis.repo';
 import type { AnalysisInvocationService } from './analysis-invocation.service';
 import type { AnalysisWorkService } from './analysis-work.service';
-import { AnalysisRunService } from './analysis-run.service';
+import { AnalysisRunService } from './analysis-run.job';
 
 const row = {
   id: 'analysis',
@@ -30,10 +30,50 @@ function setup(rejection: unknown) {
     } as unknown as AnalysisWorkService,
     { claimNext: () => Promise.resolve(row) } as unknown as RequestAnalysisRepo,
     { admit: () => Promise.resolve('invocation'), finish } as unknown as AnalysisInvocationService,
-    { forMode: () => ({ warmup: () => Promise.resolve(), analyzeAccessRequest }) } as unknown as AiServiceClients,
+    {
+      forMode: () => ({ warmup: () => Promise.resolve(), analyzeAccessRequest }),
+      timeoutMs: () => 120_000,
+    } as unknown as AiServiceClients,
   );
   return { service, finish };
 }
+
+function loopWith(values: Record<string, string | undefined>) {
+  const service = new AnalysisRunService(
+    { get: (key: string) => values[key] } as unknown as ConfigService,
+    { now: () => new Date('2026-12-01T00:00:00Z') },
+    {} as unknown as AnalysisWorkService,
+    {} as unknown as RequestAnalysisRepo,
+    {} as unknown as AnalysisInvocationService,
+    {} as unknown as AiServiceClients,
+  );
+  const schedule = jest.spyOn(service as unknown as { schedule: (delay: number) => void }, 'schedule');
+  schedule.mockImplementation(() => undefined);
+  return { service, schedule };
+}
+
+describe('the background loop of the decision analysis is on by default', () => {
+  it('schedules the loop in the test environment when AI_ANALYSIS_LOOP_ENABLED is not set', () => {
+    const { service, schedule } = loopWith({ NODE_ENV: 'test' });
+    service.onModuleInit();
+    expect(schedule).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['0', 'the variable is 0'],
+    ['false', 'the variable is false'],
+  ])('does not schedule the loop when %s (%s)', (value) => {
+    const { service, schedule } = loopWith({ NODE_ENV: 'test', AI_ANALYSIS_LOOP_ENABLED: value });
+    service.onModuleInit();
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
+  it('schedules the loop in production when the variable is not set', () => {
+    const { service, schedule } = loopWith({ NODE_ENV: 'production' });
+    service.onModuleInit();
+    expect(schedule).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('decision analysis worker', () => {
   it('ends a call the service refused as a rejected context with AI.INTERNAL_ERROR and logs an operator line, not an Error object', async () => {

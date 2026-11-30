@@ -153,6 +153,11 @@ dòng. `database-url.ts` không import gì để `prisma.config.ts` dùng cùng 
 schema đầy đủ. Secret theo Owner E3 = C: chỉ `NODE_ENV=test` có fallback công khai cho bốn secret; development phải tự
 khai, development và production từ chối mọi giá trị công khai trong repository.
 
+Vòng việc AI nền (`decision-analysis-model/analysis-run.job.ts`, phân tích quyết định và đọc hóa đơn) bật mặc định ở mọi
+`NODE_ENV`. `AI_ANALYSIS_LOOP_ENABLED=0` (hoặc `false`) tắt nó; mọi cửa vào test (`createHttpTestApp`,
+`createHttpContractApp`, `test/config/integration-setup.cjs`) đặt `0` sẵn. Thời hạn một lần gọi dịch vụ AI, kể cả lần thử
+lại, đọc từ `AI_SERVICE_TIMEOUT_MS` (mặc định 120000 ms, tối đa 120000) qua `AiServiceClients.timeoutMs()`.
+
 Compose local mặc định chạy PostgreSQL và Redis. Profile `storage` chạy MinIO. Compose production chạy Redis có mật khẩu
 trên mạng nội bộ. Production tách ba danh tính PostgreSQL (H7): API/worker dùng runtime role chỉ có DML và tự từ chối
 khởi động khi là superuser/owner (`RuntimeDatabaseRoleModule`, chỉ `AppModule`/`WorkerModule` import); backup,

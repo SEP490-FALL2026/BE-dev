@@ -19,7 +19,7 @@ import { AiServiceClient } from './ai-service/ai-service.types';
 import { AnalysisInvocationService } from './decision-analysis-model/analysis-invocation.service';
 import { AnalysisModelViewService } from './decision-analysis-model/analysis-model-view.service';
 import { AnalysisClock } from './decision-analysis-model/analysis-clock.service';
-import { AnalysisRunService, InvoiceWorkConsumer } from './decision-analysis-model/analysis-run.service';
+import { AnalysisRunService, InvoiceWorkConsumer } from './decision-analysis-model/analysis-run.job';
 import { AnalysisWorkService } from './decision-analysis-model/analysis-work.service';
 import { DecisionAnalysisFeedbackRepo } from './decision-analysis/decision-analysis-feedback.repo';
 import { DecisionAnalysisFeedbackService } from './decision-analysis/decision-analysis-feedback.service';
