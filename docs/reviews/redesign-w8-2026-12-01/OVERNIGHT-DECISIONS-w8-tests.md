@@ -61,3 +61,12 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
   không ca nào được tự xác nhận Owner duyệt và không xóa test.
 - Nguồn: ERRATA mục 9; `QUESTIONS.md:54–69`; `pkg/tx.md`.
 - Hoàn tác: Owner sao ma trận xác minh vào bảng điều phối nếu muốn; không ảnh hưởng code.
+
+## D-7 — CHỜ OWNER DUYỆT — log T1 trong lúc chờ CI T0
+
+- Câu hỏi: cần in byCode trên GitHub trước khi chọn fix T1; T0 đang chạy CI trên SHA cố định.
+- Phương án: chờ T0 rồi mới thêm log; thêm log không đổi hành vi, giữ riêng SHA/CI mỗi giai đoạn.
+- Chọn phương án sau để dùng thời gian chờ CI. Code vẫn một người tuần tự; máy chỉ chạy một
+  lệnh nặng; chưa chọn/sửa fixture T1 trước byCode, chưa công bố T0 hoàn tất trước số đo.
+- Nguồn: Owner yêu cầu xem khả năng song song; PLAN T1 bước 0; `pkg/t1.md`.
+- Hoàn tác: revert riêng commit diagnostic nếu T0 chạm stop condition; CI T0 không bị đổi SHA.

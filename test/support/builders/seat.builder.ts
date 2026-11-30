@@ -32,6 +32,7 @@ export async function importSeats(
     ...(fields.subscriptionId ? { subscriptionId: fields.subscriptionId } : {}),
     ...(fields.planId ? { planId: fields.planId } : {}),
   });
+  console.info('seat fixture preview', preview.target, preview.summary.byCode);
   await imports.confirm(
     actor,
     preview.id,

@@ -348,6 +348,7 @@ export class SeatHarness {
 
   async written(target: { subscriptionId?: string; planId?: string }, rows: Array<Record<string, string>>) {
     const preview = await this.preview(target, rows);
+    console.info('seat fixture preview', preview.target, preview.summary.byCode);
     const response = await this.confirm(preview.id, preview.previewVersion).expect(200);
 
     return { preview, import: this.dataOf<{ import: ImportWire }>(response).import };
