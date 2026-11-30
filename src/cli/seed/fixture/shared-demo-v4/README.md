@@ -368,19 +368,19 @@ R59 (gói chỉ có giá tham chiếu) và R60 (trả về rồi rút) nằm ở
 
 ## Bộ mở rộng: thiết bị, collector, SBF-20 và AI
 
-| Mục                | Dữ liệu sau seed DB rỗng                                                                                                                    |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Danh mục           | 25 ứng dụng, 34 gói, 30 thuê bao gốc và một kỳ nối tiếp Adobe: 31 dòng; giá đều mô phỏng; mọi gói trả phí có giá tham chiếu                 |
-| Tài khoản          | 1 bị khóa (BOD3), 1 lời mời chưa kích hoạt (NEW3); nhập nhân sự 3 dòng thành công và bản xem trước 2 dòng lỗi                               |
-| Hoàn trả           | DEV6/Notion hoàn tất, BOD2/Adobe chờ thu hồi                                                                                                |
-| SaaS               | 6 dòng theo từng ca S12, gồm bản trùng; tổng 7 ở bảng SPEC là cộng lệch (D-14)                                                              |
-| BM-09              | 4 thông báo: 1 chờ xác minh, 2 đã ghi, 1 bị từ chối                                                                                         |
-| Usage nhà cung cấp | 6 nguồn: Figma, Jira, Canva, Adobe, HubSpot, Notion; BOD6/SAL4 vào G3, BOD3 không dùng 95 ngày                                              |
-| SBF-20             | Adobe: AS_DECIDED, kỳ năm tiếp theo; Zoom Pro: VENDOR_REFUSED; 2 OUTCOME_RECORDED, 0 PROPOSED                                               |
-| SBF-20 chưa ghi    | Notion Plus và Confluence Premium trong cửa sổ, có cảnh báo điều khoản; hai thuê bao Claude Team thiếu mốc ngày; Microsoft ngoài cửa sổ     |
-| Hợp đồng / hóa đơn | 5 hợp đồng có PDF; Zoom không thời hạn. 13 hóa đơn: 6 CONFIRMED, 4 SUBMITTED, 3 RETURNED, gồm 007R nộp lại và 011/012 gắn R18/R56           |
-| Báo cáo            | Chốt tháng 1…M với M=min(10, tháng seed−1); ký mọi quý cũ; quý mới nhất có hai giải trình FIN/DES và còn dòng chờ                           |
-| AI                 | ENGH, CEO, ITOH gọi tóm tắt; AI_ENABLED và AI_ACCESS_REQUEST_SUMMARY_ENABLED ON, không sửa AI_PROVIDER_MODE; giả lập, không phải model thật |
+| Mục                | Dữ liệu sau seed DB rỗng                                                                                                                |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Danh mục           | 25 ứng dụng, 34 gói, 30 thuê bao gốc và một kỳ nối tiếp Adobe: 31 dòng; giá đều mô phỏng; mọi gói trả phí có giá tham chiếu             |
+| Tài khoản          | 1 bị khóa (BOD3), 1 lời mời chưa kích hoạt (NEW3); nhập nhân sự 3 dòng thành công và bản xem trước 2 dòng lỗi                           |
+| Hoàn trả           | DEV6/Notion hoàn tất, BOD2/Adobe chờ thu hồi                                                                                            |
+| SaaS               | 6 dòng theo từng ca S12, gồm bản trùng; tổng 7 ở bảng SPEC là cộng lệch (D-14)                                                          |
+| BM-09              | 4 thông báo: 1 chờ xác minh, 2 đã ghi, 1 bị từ chối                                                                                     |
+| Usage nhà cung cấp | 6 nguồn: Figma, Jira, Canva, Adobe, HubSpot, Notion; BOD6/SAL4 vào G3, BOD3 không dùng 95 ngày                                          |
+| SBF-20             | Adobe: AS_DECIDED, kỳ năm tiếp theo; Zoom Pro: VENDOR_REFUSED; 2 OUTCOME_RECORDED, 0 PROPOSED                                           |
+| SBF-20 chưa ghi    | Notion Plus và Confluence Premium trong cửa sổ, có cảnh báo điều khoản; hai thuê bao Claude Team thiếu mốc ngày; Microsoft ngoài cửa sổ |
+| Hợp đồng / hóa đơn | 5 hợp đồng có PDF; Zoom không thời hạn. 13 hóa đơn: 6 CONFIRMED, 4 SUBMITTED, 3 RETURNED, gồm 007R nộp lại và 011/012 gắn R18/R56       |
+| Báo cáo            | Chốt tháng 1…M với M=min(10, tháng seed−1); ký mọi quý cũ; quý mới nhất có hai giải trình FIN/DES và còn dòng chờ                       |
+| AI                 | ENGH, CEO và ITOH đọc hàng chờ phân tích giả lập. Demo bật công tắc W5a, bổ sung câu đối chiếu nếu thiếu và ghi tỷ lệ ASK_MORE.         |
 
 | Máy       | Người giữ   | Sau seed                                | Usage mô phỏng                          |
 | --------- | ----------- | --------------------------------------- | --------------------------------------- |

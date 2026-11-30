@@ -89,6 +89,10 @@ export class AccountRecordService {
     return this.accounts.createAppUser(tx, input);
   }
 
+  accountIdsOfEmployees(employeeIds: readonly string[], tx?: DbTx): Promise<Map<string, string>> {
+    return this.accounts.accountIdsOfEmployees(employeeIds, tx);
+  }
+
   findAccountIdByEmployee(tx: DbTx, employeeId: string): Promise<string | null> {
     return this.accounts.findAccountIdByEmployee(tx, employeeId);
   }

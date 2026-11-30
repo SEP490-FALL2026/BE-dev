@@ -27,6 +27,42 @@ const allYes = [
 ];
 
 describe('evaluateChecklist', () => {
+  it('does not treat an inherited object property as a registered cross-check question', () => {
+    const inForce = {
+      ...STEP,
+      step: { ...STEP.step, checklist: [{ code: 'toString', text: 'Ordinary question', check: 'PERSON' as const }] },
+    };
+    const result = evaluateChecklist(inForce, {
+      policyVersionId: VERSION,
+      answers: [{ itemCode: 'toString', answer: 'YES' }],
+    });
+    expect(result.ok && result.verdict.answers).toEqual([{ itemCode: 'toString', answer: 'YES', check: 'PERSON' }]);
+  });
+  it.each(['1.2-08', '1.7-08'])('marks %s only when present in the applied version', (code) => {
+    const inForce = {
+      ...STEP,
+      step: {
+        ...STEP.step,
+        code: code.slice(0, 3),
+        checklist: [{ code, text: 'Cross-check', check: 'PERSON' as const }],
+      },
+    };
+    expect(
+      evaluateChecklist(inForce, { policyVersionId: VERSION, answers: [{ itemCode: code, answer: 'YES' }] }),
+    ).toEqual({
+      ok: true,
+      verdict: {
+        policyVersionId: VERSION,
+        versionNumber: 2,
+        stepCode: code.slice(0, 3),
+        hasNo: false,
+        noItems: [],
+        answers: [{ itemCode: code, answer: 'YES', check: 'PERSON', crossCheck: 'SAME_GROUP_HELD' }],
+      },
+    });
+    const old = evaluateChecklist(STEP, { policyVersionId: VERSION, answers: allYes });
+    expect(old.ok && old.verdict.answers.some((answer) => 'crossCheck' in answer)).toBe(false);
+  });
   it('accepts every question the person answers, and answers the question of the system itself with Yes', () => {
     const result = evaluateChecklist(STEP, { policyVersionId: VERSION, answers: allYes });
 

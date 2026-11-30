@@ -5,6 +5,13 @@ import { QD111_REGISTRY_EVENTS } from './api-collection-registry-events-qd111';
 import { REDESIGN_W3_TECH_REGISTRY_EVENTS } from './api-collection-registry-events-redesign-w3-tech';
 import { W3_REGISTRY_EVENTS } from './api-collection-registry-events-w3';
 import { W4_C_VIEW_REGISTRY_EVENTS } from './api-collection-registry-events-w4-c-view';
+import { W5A_B3_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b3';
+import { W5A_B4_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b4';
+import { W5A_B5_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b5';
+import { W5A_B7_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b7';
+import { W5A_B8_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b8';
+
+import { W5A_B11_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b11';
 
 export const closedException = (
   key: string,
@@ -77,6 +84,12 @@ export const REGISTRY_EVENTS_SINCE_INITIAL: readonly RegistryEvent[] = [
   ...REDESIGN_W3_TECH_REGISTRY_EVENTS,
   ...QD111_REGISTRY_EVENTS,
   ...W4_C_VIEW_REGISTRY_EVENTS,
+  ...W5A_B3_REGISTRY_EVENTS,
+  ...W5A_B4_REGISTRY_EVENTS,
+  ...W5A_B5_REGISTRY_EVENTS,
+  ...W5A_B7_REGISTRY_EVENTS,
+  ...W5A_B8_REGISTRY_EVENTS,
+  ...W5A_B11_REGISTRY_EVENTS,
   // QĐ-93a, D-S19 (Owner 01/11/2026): `GET /me` returns `roles` as one array of the granted roles; the object { direct, derived, effective } goes.
   ...['meGet#roles.direct', 'meGet#roles.derived', 'meGet#roles.effective'].map((key): RegistryEvent => ({
     registry: 'nested',
@@ -371,15 +384,6 @@ export const REGISTRY_EVENTS_SINCE_INITIAL: readonly RegistryEvent[] = [
     'The directly granted roles of an account are at most the values of AppRole (ROLE_GRANTS).',
     'added',
     '2026-11-03',
-  ),
-  boundedNested(
-    'aiAccessRequestSummaryGet#lines',
-    'QUEUE_MAX_REQUESTS',
-    'LD-14',
-    'ai-assist-queue-summary-be',
-    'The AI summary of the approval queue of a person lists the checked lines of one summary, at most QUEUE_MAX_REQUESTS (20); added without an Owner decision, it needs the agreement of the Owner.',
-    'added',
-    '2026-11-04',
   ),
   boundedNested(
     'deviceSessionGet#allowlist.entries',

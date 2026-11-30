@@ -9,6 +9,7 @@ import type { YearStartHoldInput } from '../../budgets/public/budgets.types';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { LicensingOpenGrantsApi } from '../../licensing/public/licensing-open-grants.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
 import { YearStartCommitmentsRepo, type YearStartCandidate } from './year-start-commitments.repo';
 import {
   YEAR_START_PLAN_KINDS,
@@ -122,6 +123,7 @@ export class YearStartCommitmentsBatchService {
     private readonly grants: LicensingOpenGrantsApi,
     private readonly organization: OrganizationReadApi,
     private readonly audit: AuditApi,
+    private readonly checklists: PolicyChecklistApi,
   ) {}
 
   async commitBatch(tx: DbTx, pass: YearStartPassContext, afterId: string | null): Promise<YearStartBatchResult> {
@@ -132,11 +134,12 @@ export class YearStartCommitmentsBatchService {
     if (judged === null) return { lastId, created: 0, skipped: 0 };
 
     const { items, leftOut, ignored } = judged;
+    const flaggedItems = await this.withFlags(tx, pass.year, items);
     const held = await this.budgets.holdYearStart(tx, {
       organizationId: pass.organizationId,
       year: pass.year,
       now: pass.now,
-      items,
+      items: flaggedItems,
     });
     // The approved budget of a year is in dong like every amount, so the facade refuses nothing; a refusal means a budget in another currency.
     if (held.refused.length > 0) {
@@ -165,6 +168,23 @@ export class YearStartCommitmentsBatchService {
     for (const number of ignored) await this.recordIgnored(tx, pass, number);
 
     return { lastId, created: held.created.length, skipped: leftOut.length };
+  }
+
+  private async withFlags(tx: DbTx, year: number, items: readonly HoldItem[]): Promise<HoldItem[]> {
+    if (items.length === 0) return [];
+    const ids = items.map((item) => item.requestId);
+    const previous = await this.budgets.yearStartFlagsOf(tx, ids, year);
+    const withoutCommitment = ids.filter((id) => !previous.has(id));
+    const confirmed = withoutCommitment.length
+      ? await this.checklists.confirmedCrossCheckRequests(withoutCommitment, tx)
+      : new Set<string>();
+
+    return items.map((item) => {
+      const flags =
+        previous.get(item.requestId) ??
+        (confirmed.has(item.requestId) ? (['APPROVED_DESPITE_CROSS_CHECK'] as const) : []);
+      return flags.length ? { ...item, flags: [...flags] } : item;
+    });
   }
 
   /**

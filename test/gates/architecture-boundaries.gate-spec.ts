@@ -31,6 +31,9 @@ function listTypeScriptFiles(directory: string): string[] {
  */
 const PRISMA_MODEL_OWNER: Readonly<Record<string, string>> = {
   AiInvocation: 'ai-assist',
+  RequestAnalysis: 'ai-assist',
+  PurchaseInvoiceReading: 'ai-assist',
+  DecisionAnalysisFeedback: 'ai-assist',
   ManagedDevice: 'devices',
   DeviceRegistration: 'devices',
   DeviceSignatureRecord: 'devices',

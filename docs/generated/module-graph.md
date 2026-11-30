@@ -32,7 +32,6 @@ flowchart BT
     personnel["personnel"]
     onboarding["onboarding"]
     installation["installation"]
-    ai_assist["ai-assist"]
     usage["usage"]
   end
   subgraph T7["T7"]
@@ -40,11 +39,17 @@ flowchart BT
   end
   subgraph T8["T8"]
     dashboards["dashboards"]
+    ai_assist["ai-assist"]
   end
   ai_assist -->|8| audit
-  ai_assist -->|2| operating_parameters
+  ai_assist -->|2| budgets
+  ai_assist -->|4| catalog
+  ai_assist -->|2| identity_access
+  ai_assist -->|2| licensing
+  ai_assist -->|6| operating_parameters
+  ai_assist -->|2| optimization
   ai_assist -->|4| organization
-  ai_assist -->|4| requests
+  ai_assist -->|8| requests
   budgets -->|28| audit
   budgets -->|22| catalog
   budgets -->|2| finance
@@ -136,16 +141,17 @@ flowchart BT
   policies -->|4| identity_access
   policies -->|2| notifications
   policies -->|7| organization
-  requests -->|70| audit
-  requests -->|37| budgets
-  requests -->|61| catalog
-  requests -->|11| finance
-  requests -->|42| identity_access
-  requests -->|68| licensing
+  requests -->|72| audit
+  requests -->|39| budgets
+  requests -->|62| catalog
+  requests -->|2| devices
+  requests -->|12| finance
+  requests -->|43| identity_access
+  requests -->|70| licensing
   requests -->|15| notifications
-  requests -->|13| operating_parameters
-  requests -->|114| organization
-  requests -->|39| policies
+  requests -->|14| operating_parameters
+  requests -->|115| organization
+  requests -->|46| policies
   usage -->|10| audit
   usage -->|3| budgets
   usage -->|16| catalog
@@ -160,4 +166,4 @@ flowchart BT
   usage -->|4| requests
 ```
 
-117 module edges.
+123 module edges.

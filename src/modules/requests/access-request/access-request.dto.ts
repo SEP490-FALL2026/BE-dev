@@ -42,11 +42,26 @@ export const submitBodySchema = z.strictObject({
  * The decision of the need step: a refusal gives its reason (`BR-07.5`), and nothing else is accepted: there is no signature or certificate to attach
  * (`US-01-12` AC-7).
  */
+export const crossCheckConfirmationSchema = z.strictObject({
+  requestId: z.uuid(),
+  questionCode: z.string().trim().min(1).max(30),
+  note: z.string().trim().min(1).max(500).optional(),
+});
+export const crossCheckMismatchSchema = z.strictObject({
+  questionCode: z.string(),
+  factCode: z.literal('SAME_GROUP_HELD'),
+  heldPlanName: z.string().optional(),
+  groupName: z.string().optional(),
+  employeeId: z.uuid().optional(),
+});
+
 export const needDecisionBodySchema = z
   .strictObject({
     decision: z.enum(['APPROVE', 'REJECT', 'RETURN']),
     reason: z.string().trim().min(1).max(REASON_MAX_LENGTH).optional(),
     checklist: checklistBodySchema,
+    confirmations: z.array(crossCheckConfirmationSchema).max(1).optional(),
+    analysisId: z.uuid().optional(),
   })
   .meta({
     description:

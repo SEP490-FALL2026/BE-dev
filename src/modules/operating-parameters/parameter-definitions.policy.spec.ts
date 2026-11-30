@@ -136,7 +136,9 @@ const OPTION_LABELS: Record<string, Record<string, string>> = {
   RULE_SCHEDULE_G1_G2: SCHEDULE_LABELS,
   RULE_SCHEDULE_G3_G4: SCHEDULE_LABELS,
   AI_ENABLED: SWITCH_LABELS,
-  AI_ACCESS_REQUEST_SUMMARY_ENABLED: SWITCH_LABELS,
+  AI_APPROVER_ASSIST_ENABLED: SWITCH_LABELS,
+  AI_INVOICE_READING_ENABLED: SWITCH_LABELS,
+  AI_FINANCE_RECONCILIATION_ENABLED: SWITCH_LABELS,
   AI_PROVIDER_MODE: { SIMULATED: 'Giả lập (không gọi model)', MODEL: 'Model AI' },
 };
 
@@ -172,12 +174,14 @@ const EXPECTED_KEYS = [
   'RULE_SCHEDULE_G1_G2',
   'RULE_SCHEDULE_G3_G4',
   'AI_ENABLED',
-  'AI_ACCESS_REQUEST_SUMMARY_ENABLED',
+  'AI_APPROVER_ASSIST_ENABLED',
+  'AI_INVOICE_READING_ENABLED',
+  'AI_FINANCE_RECONCILIATION_ENABLED',
   'AI_PROVIDER_MODE',
 ];
 
 describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
-  it('pins the thirty-three keys, ordered by group and, inside a group, as the spec table lists them', () => {
+  it('pins the parameter keys, ordered by group and, inside a group, as the spec table lists them', () => {
     expect(PARAMETER_DEFINITIONS.map((definition) => definition.key)).toEqual(EXPECTED_KEYS);
   });
 
@@ -259,7 +263,9 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
       'RULE_SCHEDULE_G1_G2 | Lịch chạy luật lãng phí (dữ liệu nội bộ) | USAGE | schedule | lịch',
       'RULE_SCHEDULE_G3_G4 | Lịch chạy luật lãng phí (dữ liệu usage) | USAGE | schedule | lịch',
       'AI_ENABLED | Công tắc tổng của các tính năng AI | AI | switch | công tắc',
-      'AI_ACCESS_REQUEST_SUMMARY_ENABLED | Tóm tắt hàng chờ duyệt bằng AI | AI | switch | công tắc',
+      'AI_APPROVER_ASSIST_ENABLED | Hỗ trợ duyệt bằng AI | AI | switch | công tắc',
+      'AI_INVOICE_READING_ENABLED | Đọc hóa đơn bằng AI | AI | switch | công tắc',
+      'AI_FINANCE_RECONCILIATION_ENABLED | Hiển thị số đọc từ tệp cho Finance | AI | switch | công tắc',
       'AI_PROVIDER_MODE | Nguồn trả lời của AI | AI | mode | chế độ',
     ]);
   });
@@ -271,7 +277,9 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
       'RULE_SCHEDULE_G1_G2',
       'RULE_SCHEDULE_G3_G4',
       'AI_ENABLED',
-      'AI_ACCESS_REQUEST_SUMMARY_ENABLED',
+      'AI_APPROVER_ASSIST_ENABLED',
+      'AI_INVOICE_READING_ENABLED',
+      'AI_FINANCE_RECONCILIATION_ENABLED',
       'AI_PROVIDER_MODE',
     ]);
     expect(ENUM_OPTIONS_MAX).toBe(10);
@@ -283,8 +291,13 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
     }
   });
 
-  it('keeps the two AI switches off until the Super Admin turns them on, and takes nothing but ON or OFF', () => {
-    const keys = ['AI_ENABLED', 'AI_ACCESS_REQUEST_SUMMARY_ENABLED'];
+  it('keeps the AI switches off until the Super Admin turns them on, and takes nothing but ON or OFF', () => {
+    const keys = [
+      'AI_ENABLED',
+      'AI_APPROVER_ASSIST_ENABLED',
+      'AI_INVOICE_READING_ENABLED',
+      'AI_FINANCE_RECONCILIATION_ENABLED',
+    ];
 
     for (const key of keys) {
       const definition = definitionOf(key);
@@ -342,5 +355,12 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
     expect(definitionOf('DOCUMENT_MAX_SIZE_MB')?.description).toBe(
       'The largest file the system keeps: a contract or purchase document, or a document of an annual budget proposal or version; a larger file is refused.',
     );
+  });
+});
+
+describe('retired AI summary parameter', () => {
+  it('keeps the retained database key out of the active definitions and defaults', () => {
+    expect(definitionOf('AI_ACCESS_REQUEST_SUMMARY_ENABLED')).toBeUndefined();
+    expect(defaultValues()).not.toHaveProperty('AI_ACCESS_REQUEST_SUMMARY_ENABLED');
   });
 });

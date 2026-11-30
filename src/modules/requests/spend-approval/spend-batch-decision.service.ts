@@ -7,9 +7,16 @@ import { SpendBatchRepo } from '../spend/spend-batch.repo';
 import { SpendDecisionRepo } from '../spend/spend-decision.repo';
 import { SpendBatchGroupReturnService } from './spend-batch-group-return.service';
 import { SpendDecisionService, type JudgedSpendChecklist, type SpendDecisionInput } from './spend-decision.service';
-import { spendItemOutcome, type BatchReason, type SpendItemOutcome } from './spend-item-outcome.policy';
+import { spendItemOutcome, spendResultOf, type BatchReason, type SpendItemOutcome } from './spend-item-outcome.policy';
 import { SpendBatchNotFoundError } from '../spend/spend.errors';
 import type { BatchDecisionResultWire } from '../spend-approval-view/spend-approval.dto';
+import type { CrossCheckConfirmation } from '../policy-cross-check/policy-cross-check.types';
+import { mismatchEvidenceOf } from '../policy-cross-check/policy-cross-check.policy';
+
+type BatchDecisionInput = SpendDecisionInput & {
+  requestIds?: readonly string[];
+  confirmations?: readonly CrossCheckConfirmation[];
+};
 
 /**
  * The spending approver decides the requests they hold in a batch together, approving or refusing them one by one, in the
@@ -44,13 +51,14 @@ export class SpendBatchDecisionService {
   async decide(
     actor: AuthenticatedPrincipal,
     batchId: string,
-    body: SpendDecisionInput & { requestIds?: readonly string[] },
+    body: BatchDecisionInput,
   ): Promise<BatchDecisionResultWire[]> {
     const held = await this.batches.heldBy(batchId, actor.employeeId);
     const batch = await this.batches.findById(batchId);
     if (held.length === 0 || !batch) throw new SpendBatchNotFoundError();
     const inBatch = new Set(await this.batches.requestIdsOf(batchId));
-    const judged = await this.runner.run(async (tx) => {
+    const requestIds = body.decision === 'RETURN' ? [...new Set(held)] : (body.requestIds ?? []);
+    const { judged, preflight } = await this.runner.run(async (tx) => {
       const { verdict, reason } = await this.checklists.judge(tx, {
         organizationId: batch.organizationId,
         stepCode: '1.7',
@@ -59,13 +67,27 @@ export class SpendBatchDecisionService {
         reason: body.reason,
       });
 
-      return { verdict, reason };
+      const preflight =
+        body.decision === 'APPROVE' && verdict.answers.some((item) => item.crossCheck === 'SAME_GROUP_HELD')
+          ? await this.decisions.preflight(tx, actor, {
+              requestIds: requestIds.filter((id) => inBatch.has(id)),
+              eligibleRequestIds: new Set(held),
+              answers: verdict.answers,
+              confirmations: body.confirmations ?? [],
+            })
+          : null;
+      return { judged: { verdict, reason }, preflight };
     });
-    const requestIds = body.decision === 'RETURN' ? [...new Set(held)] : (body.requestIds ?? []);
 
     const results: BatchDecisionResultWire[] = [];
     for (const requestId of requestIds) {
-      results.push(await this.decideOne(actor, requestId, body, { inBatch, judged }));
+      results.push(
+        await this.decideOne(actor, requestId, body, {
+          inBatch,
+          judged,
+          preflight: preflight?.mismatches.length ? preflight : undefined,
+        }),
+      );
     }
 
     return results;
@@ -74,35 +96,67 @@ export class SpendBatchDecisionService {
   private async decideOne(
     actor: AuthenticatedPrincipal,
     requestId: string,
-    body: SpendDecisionInput,
-    of: { inBatch: ReadonlySet<string>; judged: JudgedSpendChecklist },
+    body: BatchDecisionInput,
+    of: {
+      inBatch: ReadonlySet<string>;
+      judged: JudgedSpendChecklist;
+      preflight?: Awaited<ReturnType<SpendDecisionService['preflight']>>;
+    },
   ): Promise<BatchDecisionResultWire> {
     if (!of.inBatch.has(requestId)) return { requestId, outcome: 'SKIPPED', reason: 'NOT_IN_BATCH' };
 
     let outcome: SpendItemOutcome<BatchReason> | null;
     try {
-      const result = await this.decisions.decide(
-        actor,
-        requestId,
-        { decision: body.decision, reason: body.reason, checklist: body.checklist },
-        of.judged,
-      );
+      if (of.preflight) return this.preflightResult(requestId, of.preflight);
+      const result = await this.decideRequest(actor, requestId, body, of.judged);
       outcome = spendItemOutcome({ context: 'BATCH', result });
     } catch (error) {
       outcome = spendItemOutcome({ context: 'BATCH', error });
       if (outcome === null) throw error;
     }
-    if (outcome?.kind === 'RESULT') {
-      return { requestId, outcome: outcome.outcome, reason: outcome.reason };
-    }
+    if (outcome?.kind === 'RESULT') return spendResultOf(requestId, outcome);
     if (outcome?.kind === 'NO_OPEN_STEP') return this.withoutOpenStep(actor, requestId, body.decision);
     if (outcome?.kind === 'GROUP_USES_LINES') {
       // Each person in a group is decided separately. Returning a batch sends the whole group back.
-      if (body.decision === 'RETURN') return this.returnGroup(actor, requestId, of.judged);
+      if (body.decision === 'RETURN') return this.returnGroup(actor, requestId, of.judged, body.analysisId);
       return { requestId, outcome: 'SKIPPED', reason: 'GROUP_NEEDS_LINES' };
     }
 
     throw new Error(`No outcome for spend decision ${requestId}`);
+  }
+
+  private preflightResult(
+    requestId: string,
+    preflight: Awaited<ReturnType<SpendDecisionService['preflight']>>,
+  ): BatchDecisionResultWire {
+    if (preflight.errors.has(requestId)) throw preflight.errors.get(requestId);
+    const own = preflight.mismatches.filter((item) => item.requestId === requestId);
+    return {
+      requestId,
+      outcome: 'SKIPPED',
+      reason: own.length ? 'CROSS_CHECK_UNCONFIRMED' : 'CROSS_CHECK_PENDING',
+      ...(own.length ? { mismatches: own.map(mismatchEvidenceOf) } : {}),
+    };
+  }
+
+  private decideRequest(
+    actor: AuthenticatedPrincipal,
+    requestId: string,
+    body: BatchDecisionInput,
+    judged: JudgedSpendChecklist,
+  ) {
+    return this.decisions.decide(
+      actor,
+      requestId,
+      {
+        decision: body.decision,
+        reason: body.reason,
+        checklist: body.checklist,
+        ...(body.analysisId === undefined ? {} : { analysisId: body.analysisId }),
+      },
+      judged,
+      { mode: body.decision === 'APPROVE' ? 'COLLECT' : 'SKIP', confirmations: body.confirmations ?? [] },
+    );
   }
 
   /** The group goes back whole on the judgement of the batch; refused like any request of the batch when the person does not hold its step. */
@@ -110,9 +164,10 @@ export class SpendBatchDecisionService {
     actor: AuthenticatedPrincipal,
     requestId: string,
     judged: JudgedSpendChecklist,
+    analysisId?: string,
   ): Promise<BatchDecisionResultWire> {
     try {
-      await this.groupReturns.returnWhole(actor, requestId, judged);
+      await this.groupReturns.returnWhole(actor, requestId, judged, analysisId);
 
       return { requestId, outcome: 'RETURNED', reason: null };
     } catch (error) {

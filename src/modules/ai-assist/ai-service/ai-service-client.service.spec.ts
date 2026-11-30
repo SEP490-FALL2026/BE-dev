@@ -1,50 +1,92 @@
 import {
   AiServiceAnswerInvalidError,
+  AiServiceContextRejectedError,
   AiServiceNotConfiguredError,
   AiServiceTimeoutError,
   AiServiceUnavailableError,
 } from './ai-service.errors';
 import { HttpAiServiceClient } from './ai-service-client.service';
-import type { FetchLike, QueueSummaryServiceRequest } from './ai-service.types';
+import type { FetchLike } from './ai-service.types';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { accessRequestAnalysisRequestV2Schema, invoiceExtractionRequestV2Schema } from './ai-contract-v2.types';
 
 const INVOCATION = '7d1c3f0e-5b8a-4c1e-9a7b-2f4d6e8a0b1c';
 const TOKEN = 'the-service-token-0123456789abcdef';
 const SETTINGS = { baseUrl: 'http://ai.internal:8000', token: TOKEN, timeoutMs: 5_000 };
 
-const REQUEST: QueueSummaryServiceRequest = {
-  contractVersion: '1',
-  invocationId: INVOCATION,
-  locale: 'vi',
-  context: {
-    generatedAt: '2026-11-04T09:00:00.000Z',
-    requests: [
-      {
-        sourceRef: 'R001',
-        stepKind: 'NEED_APPROVAL',
-        softwareName: 'Figma',
-        beneficiaryDisplayName: 'Nguyễn An',
-        reason: 'Cần cho dự án thiết kế',
-        requestedDurationLabel: '3 tháng',
-        estimatedCostRef: null,
-      },
-    ],
-  },
-};
+const REQUEST = accessRequestAnalysisRequestV2Schema.parse(
+  JSON.parse(readFileSync(join(process.cwd(), 'test/fixtures/ai-contract-v2/analysis.request.json'), 'utf8')),
+);
+const validAnswer = JSON.parse(
+  readFileSync(join(process.cwd(), 'test/fixtures/ai-contract-v2/analysis.response.ok.json'), 'utf8'),
+) as Record<string, unknown>;
+const answer = (overrides: Record<string, unknown> = {}) => ({ ...validAnswer, ...overrides });
 
-const answer = (overrides: Record<string, unknown> = {}) => ({
-  contractVersion: '1',
-  invocationId: INVOCATION,
-  modelId: 'qwen3-4b',
-  modelRevision: 'rev-1',
-  promptVersion: 'access-request-queue-summary-v1',
-  schemaVersion: 'access-request-queue-summary.v1',
-  promptText: 'the prompt the model read',
-  rawResponse: '{"items":[]}',
-  parsed: { items: [{ sourceRef: 'R001', stepKind: 'NEED_APPROVAL', summary: 'Nguyễn An đề nghị Figma.' }] },
-  parseStatus: 'OK',
-  usage: { promptTokens: 120, completionTokens: 30 },
-  latencyMs: 900,
-  ...overrides,
+describe('HttpAiServiceClient contract v2', () => {
+  const fixtureText = (name: string) => readFileSync(join(process.cwd(), 'test/fixtures/ai-contract-v2', name), 'utf8');
+  const analysisRequest = () =>
+    accessRequestAnalysisRequestV2Schema.parse(JSON.parse(fixtureText('analysis.request.json')));
+  const invoiceRequest = () => invoiceExtractionRequestV2Schema.parse(JSON.parse(fixtureText('invoice.request.json')));
+  const golden = () => JSON.parse(fixtureText('analysis.response.ok.json')) as Record<string, unknown>;
+
+  it('reads the exact golden bytes and posts the v2 path with the invocation header', async () => {
+    const input = analysisRequest();
+    const { client, calls } = clientWith(new Response(fixtureText('analysis.response.ok.json'), { status: 200 }));
+    expect(await client.analyzeAccessRequest(input, never)).toEqual(golden());
+    expect(calls[0].url).toBe('http://ai.internal:8000/v2/analyses/access-request');
+    expect(calls[0].init.headers).toEqual({
+      Accept: 'application/json',
+      Authorization: `Bearer ${TOKEN}`,
+      'Content-Type': 'application/json',
+      'X-Request-Id': input.invocationId,
+    });
+    expect(JSON.parse(calls[0].init.body as string)).toEqual(input);
+  });
+
+  it('reads the invoice golden bytes through the extraction endpoint', async () => {
+    const { client, calls } = clientWith(new Response(fixtureText('invoice.response.ok.json'), { status: 200 }));
+    expect(await client.readInvoice(invoiceRequest(), never)).toEqual(
+      JSON.parse(fixtureText('invoice.response.ok.json')),
+    );
+    expect(calls[0].url).toBe('http://ai.internal:8000/v2/extractions/invoice');
+  });
+
+  it.each([
+    [429, 'BUSY'],
+    [500, 'MODEL_ERROR'],
+    [503, 'MODEL_LOADING'],
+  ] as const)('retries v2 %i once within the same call', async (status, code) => {
+    const { client, calls, sleep } = clientWith(refusal(status, code), json(200, golden()));
+    expect(await client.analyzeAccessRequest(analysisRequest(), never)).toEqual(golden());
+    expect(calls).toHaveLength(2);
+    expect(sleep).toHaveBeenCalledWith(2000, calls[0].init.signal);
+    expect(calls[1].init.signal).toBe(calls[0].init.signal);
+  });
+
+  it.each([
+    [400, 'CONTEXT_INVALID'],
+    [413, 'CONTEXT_TOO_LARGE'],
+    [422, 'DOCUMENT_UNREADABLE'],
+  ] as const)('classifies v2 %i without retry or leaking the body', async (status, code) => {
+    const { client, calls } = clientWith(refusal(status, code));
+    const failure = await failureOf(client.readInvoice(invoiceRequest(), never));
+    expect(failure.name).toBe(status === 422 ? 'AiServiceDocumentUnreadableError' : 'AiServiceContextRejectedError');
+    expect(failure).toMatchObject({ status, serviceCode: code });
+    expect(failure).not.toBeInstanceOf(AiServiceUnavailableError);
+    expect(failure.message).not.toContain(TOKEN);
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each([
+    ['other invocation', { invocationId: INVOCATION }, AiServiceAnswerInvalidError],
+    ['stub model', { modelId: 'stub' }, AiServiceUnavailableError],
+    ['unknown field', { advice: 'approve' }, AiServiceAnswerInvalidError],
+  ])('refuses a v2 %s', async (_name, overrides, error) => {
+    const { client, calls } = clientWith(json(200, { ...golden(), ...overrides }));
+    await expect(client.analyzeAccessRequest(analysisRequest(), never)).rejects.toBeInstanceOf(error);
+    expect(calls).toHaveLength(1);
+  });
 });
 
 const json = (status: number, body: unknown) =>
@@ -80,17 +122,17 @@ describe('HttpAiServiceClient', () => {
   it('posts the request with the bearer token and the invocation id, and returns the answer of the service', async () => {
     const { client, calls } = clientWith(json(200, answer()));
 
-    const response = await client.summarizeQueue(REQUEST, never);
+    const response = await client.analyzeAccessRequest(REQUEST, never);
 
     expect(response).toEqual(answer());
     expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe('http://ai.internal:8000/v1/summaries/access-request-queue');
+    expect(calls[0].url).toBe('http://ai.internal:8000/v2/analyses/access-request');
     expect(calls[0].init.method).toBe('POST');
     expect(calls[0].init.headers).toEqual({
       Accept: 'application/json',
       Authorization: `Bearer ${TOKEN}`,
       'Content-Type': 'application/json',
-      'X-Request-Id': INVOCATION,
+      'X-Request-Id': REQUEST.invocationId,
     });
     expect(JSON.parse(calls[0].init.body as string)).toEqual(REQUEST);
     expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);
@@ -99,7 +141,7 @@ describe('HttpAiServiceClient', () => {
   it('refuses the answer of a stub as the service being unavailable, never as an answer of the model (QĐ-102f)', async () => {
     const { client, fetch } = clientWith(json(200, answer({ modelId: 'stub' })));
 
-    const failure = await failureOf(client.summarizeQueue(REQUEST, never));
+    const failure = await failureOf(client.analyzeAccessRequest(REQUEST, never));
 
     expect(failure).toBeInstanceOf(AiServiceUnavailableError);
     expect(failure).toMatchObject({ status: 200, serviceCode: null });
@@ -110,37 +152,37 @@ describe('HttpAiServiceClient', () => {
     const fetch: FetchLike = jest.fn(() => Promise.resolve(json(200, answer())));
     const client = new HttpAiServiceClient({ ...SETTINGS, baseUrl: 'https://ai.internal/base/' }, { fetch });
 
-    await client.summarizeQueue(REQUEST, never);
+    await client.analyzeAccessRequest(REQUEST, never);
 
-    expect(fetch).toHaveBeenCalledWith('https://ai.internal/base/v1/summaries/access-request-queue', expect.anything());
+    expect(fetch).toHaveBeenCalledWith('https://ai.internal/base/v2/analyses/access-request', expect.anything());
   });
 
   it('returns an answer the model could not shape, for the caller to keep and fail', async () => {
     const unparsed = answer({ parseStatus: 'INVALID_JSON', parsed: null, rawResponse: 'not json' });
     const { client } = clientWith(json(200, unparsed));
 
-    await expect(client.summarizeQueue(REQUEST, never)).resolves.toEqual(unparsed);
+    await expect(client.analyzeAccessRequest(REQUEST, never)).resolves.toEqual(unparsed);
   });
 
   it.each([
     ['a body that is not JSON', new Response('<html>oops</html>', { status: 200 })],
     ['a field the contract does not have', json(200, answer({ extra: true }))],
-    ['another contract version', json(200, answer({ contractVersion: '2' }))],
+    ['another contract version', json(200, answer({ contractVersion: '1' }))],
     ['the answer of another invocation', json(200, answer({ invocationId: 'a2c4e6f8-0000-4000-8000-000000000000' }))],
-    ['an OK parse without parsed items', json(200, answer({ parsed: null }))],
-    ['a parsed line of the wrong shape', json(200, answer({ parsed: { items: [{ sourceRef: 'X1', summary: 'x' }] } }))],
+    ['an OK parse without parsed fields', json(200, answer({ parsed: null }))],
     [
-      'a summary over 400 characters',
-      json(
-        200,
-        answer({ parsed: { items: [{ sourceRef: 'R001', stepKind: 'NEED_APPROVAL', summary: 'x'.repeat(401) }] } }),
-      ),
+      'a parsed field of the wrong shape',
+      json(200, answer({ parsed: { items: [{ sourceRef: 'X1', summary: 'x' }] } })),
+    ],
+    [
+      'a question over 200 characters',
+      json(200, answer({ parsed: { readings: {}, relations: {}, pairs: {}, questions: { Q01: 'x'.repeat(201) } } })),
     ],
     ['parsed items while the parse failed', json(200, answer({ parseStatus: 'SCHEMA_MISMATCH' }))],
   ])('refuses %s as an invalid answer, without retrying', async (_label, reply) => {
     const { client, calls } = clientWith(reply);
 
-    await expect(client.summarizeQueue(REQUEST, never)).rejects.toThrow(AiServiceAnswerInvalidError);
+    await expect(client.analyzeAccessRequest(REQUEST, never)).rejects.toThrow(AiServiceAnswerInvalidError);
     expect(calls).toHaveLength(1);
   });
 
@@ -151,7 +193,7 @@ describe('HttpAiServiceClient', () => {
   ])('tries a %i (%s) once more after two seconds', async (status, code) => {
     const { client, calls, sleep } = clientWith(refusal(status, code), json(200, answer()));
 
-    await expect(client.summarizeQueue(REQUEST, never)).resolves.toEqual(answer());
+    await expect(client.analyzeAccessRequest(REQUEST, never)).resolves.toEqual(answer());
     expect(calls).toHaveLength(2);
     expect(sleep).toHaveBeenCalledTimes(1);
     expect(sleep).toHaveBeenCalledWith(2_000, expect.any(AbortSignal));
@@ -160,7 +202,7 @@ describe('HttpAiServiceClient', () => {
   it('reports the service as unavailable when the second try is refused too, with its status and code only', async () => {
     const { client, calls } = clientWith(refusal(503, 'MODEL_LOADING'), refusal(503, 'MODEL_LOADING'));
 
-    const error = await failureOf(client.summarizeQueue(REQUEST, never));
+    const error = await failureOf(client.analyzeAccessRequest(REQUEST, never));
 
     expect(error).toBeInstanceOf(AiServiceUnavailableError);
     expect(error).toMatchObject({ status: 503, serviceCode: 'MODEL_LOADING' });
@@ -170,16 +212,29 @@ describe('HttpAiServiceClient', () => {
   });
 
   it.each([
-    [400, 'CONTEXT_INVALID'],
     [401, 'UNAUTHORIZED'],
     [409, 'CONTRACT_VERSION_MISMATCH'],
-    [413, 'CONTEXT_TOO_LARGE'],
   ])('never retries a %i (%s)', async (status, code) => {
     const { client, calls } = clientWith(refusal(status, code));
 
-    const error = await failureOf(client.summarizeQueue(REQUEST, never));
+    const error = await failureOf(client.analyzeAccessRequest(REQUEST, never));
 
     expect(error).toBeInstanceOf(AiServiceUnavailableError);
+    expect(error).toMatchObject({ status, serviceCode: code });
+    expect(calls).toHaveLength(1);
+  });
+
+  // A refused context is a programming error of the backend, kept apart from an unavailable service (the class does not extend it).
+  it.each([
+    [400, 'CONTEXT_INVALID'],
+    [413, 'CONTEXT_TOO_LARGE'],
+  ])('never retries a %i (%s) and reports a rejected context', async (status, code) => {
+    const { client, calls } = clientWith(refusal(status, code));
+
+    const error = await failureOf(client.analyzeAccessRequest(REQUEST, never));
+
+    expect(error).toBeInstanceOf(AiServiceContextRejectedError);
+    expect(error).not.toBeInstanceOf(AiServiceUnavailableError);
     expect(error).toMatchObject({ status, serviceCode: code });
     expect(calls).toHaveLength(1);
   });
@@ -187,13 +242,13 @@ describe('HttpAiServiceClient', () => {
   it('keeps no code that is not one of the contract', async () => {
     const { client } = clientWith(json(400, { error: { code: 'Nguyễn An', message: 'x' } }));
 
-    await expect(failureOf(client.summarizeQueue(REQUEST, never))).resolves.toMatchObject({ serviceCode: null });
+    await expect(failureOf(client.analyzeAccessRequest(REQUEST, never))).resolves.toMatchObject({ serviceCode: null });
   });
 
   it('takes a 504 as the model running out of time, without retrying', async () => {
     const { client, calls } = clientWith(refusal(504, 'MODEL_TIMEOUT'));
 
-    await expect(client.summarizeQueue(REQUEST, never)).rejects.toThrow(AiServiceTimeoutError);
+    await expect(client.analyzeAccessRequest(REQUEST, never)).rejects.toThrow(AiServiceTimeoutError);
     expect(calls).toHaveLength(1);
   });
 
@@ -202,7 +257,7 @@ describe('HttpAiServiceClient', () => {
       new TypeError('fetch failed', { cause: Object.assign(new Error('x'), { code: 'ECONNREFUSED' }) });
     const { client, calls } = clientWith(refused(), refused());
 
-    const error = await failureOf(client.summarizeQueue(REQUEST, never));
+    const error = await failureOf(client.analyzeAccessRequest(REQUEST, never));
 
     expect(error).toBeInstanceOf(AiServiceUnavailableError);
     expect(error).toMatchObject({ status: null, serviceCode: null });
@@ -218,7 +273,7 @@ describe('HttpAiServiceClient', () => {
     );
     const client = new HttpAiServiceClient({ ...SETTINGS, timeoutMs: 20 }, { fetch });
 
-    await expect(client.summarizeQueue(REQUEST, never)).rejects.toThrow(AiServiceTimeoutError);
+    await expect(client.analyzeAccessRequest(REQUEST, never)).rejects.toThrow(AiServiceTimeoutError);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -228,7 +283,7 @@ describe('HttpAiServiceClient', () => {
     const fetch: FetchLike = jest.fn(() => Promise.reject(new Error('aborted')));
     const client = new HttpAiServiceClient(SETTINGS, { fetch });
 
-    await expect(client.summarizeQueue(REQUEST, caller.signal)).rejects.toThrow(AiServiceUnavailableError);
+    await expect(client.analyzeAccessRequest(REQUEST, caller.signal)).rejects.toThrow(AiServiceUnavailableError);
   });
 
   it('says it is not configured and sends nothing when no service is set', async () => {
@@ -237,7 +292,7 @@ describe('HttpAiServiceClient', () => {
 
     expect(client.configured()).toBe(false);
     expect(new HttpAiServiceClient(SETTINGS, { fetch }).configured()).toBe(true);
-    await expect(client.summarizeQueue(REQUEST, never)).rejects.toThrow(AiServiceNotConfiguredError);
+    await expect(client.analyzeAccessRequest(REQUEST, never)).rejects.toThrow(AiServiceNotConfiguredError);
     expect(fetch).not.toHaveBeenCalled();
   });
 });

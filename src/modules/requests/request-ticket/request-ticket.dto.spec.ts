@@ -147,6 +147,8 @@ describe('request-ticket.dto', () => {
         'STEP_NOT_PENDING',
         'ALREADY_DECIDED',
         'TRANSIENT_FAILURE',
+        'CROSS_CHECK_UNCONFIRMED',
+        'CROSS_CHECK_PENDING',
       ]);
       expect(ticketSpendResultSchema.shape.outcome.options).toEqual([
         'APPROVED',
@@ -166,6 +168,8 @@ describe('request-ticket.dto', () => {
         'COMMITMENT_NOT_HOLDABLE',
         'ALREADY_DECIDED',
         'TRANSIENT_FAILURE',
+        'CROSS_CHECK_UNCONFIRMED',
+        'CROSS_CHECK_PENDING',
       ]);
       expect(ticketWithdrawResultSchema.shape.outcome.options).toEqual(['WITHDRAWN', 'SKIPPED', 'RETRYABLE']);
       expect(ticketWithdrawResultSchema.shape.reason.unwrap().options).toEqual([

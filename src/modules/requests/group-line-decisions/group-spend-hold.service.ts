@@ -4,6 +4,10 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
+import type { CommitmentFlag } from '../../budgets/public/budgets.types';
+import type { GroupSpendAnswered } from './group-spend-checklist.service';
+import { crossCheckAuditEvent } from '../policy-cross-check/cross-check-audit-event.mapper';
 import { AccessRequestNotPriceableError } from '../access-request/access-request.errors';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
@@ -28,6 +32,7 @@ export class GroupSpendHold {
     private readonly organizationReads: OrganizationReadApi,
     private readonly termEnds: RequestTermEndsService,
     private readonly catalog: CatalogApi,
+    private readonly checklists: PolicyChecklistApi,
   ) {}
 
   async hold(
@@ -35,10 +40,13 @@ export class GroupSpendHold {
     actor: AuthenticatedPrincipal,
     request: AccessRequestRecord,
     approved: readonly LineVerdict[],
-    held: { checkId: string | null; now: Date },
+    held: { checkId: string | null; now: Date; crossCheck?: GroupSpendAnswered['crossCheck'] },
   ): Promise<void> {
     // The check was made for the people approved, so one seat is the cost over them.
-    const check = await this.effects.hold(tx, actor, request, held.checkId, held.now, approved.length);
+    const flags = await this.flagsFor(tx, actor, request, approved, held.crossCheck);
+    const check = flags
+      ? await this.effects.hold(tx, actor, request, held.checkId, held.now, approved.length, flags)
+      : await this.effects.hold(tx, actor, request, held.checkId, held.now, approved.length);
     // One commitment for the one year of the check (`BR-MF1-07d`): a cost of nothing holds nothing, so no person stands for a part of it.
     const costs = check.years
       .filter((year) => year.code !== null && year.costMinor > 0n)
@@ -61,6 +69,34 @@ export class GroupSpendHold {
     ) {
       await this.requests.setPricing(tx, request.id, { ...pricing, ...(scaled ?? {}), nextYearAmount });
     }
+  }
+
+  private async flagsFor(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    request: AccessRequestRecord,
+    approved: readonly LineVerdict[],
+    context: GroupSpendAnswered['crossCheck'],
+  ): Promise<readonly CommitmentFlag[] | undefined> {
+    const current =
+      context &&
+      crossCheckAuditEvent(actor, request.organizationId, {
+        requestId: request.id,
+        stepCode: '1.7',
+        decision: 'APPROVE',
+        ...context,
+        results: context.results.filter((row) => approved.some((line) => line.employeeId === row.lineEmployeeId)),
+      });
+    const confirmed =
+      Boolean(current) ||
+      (await this.checklists.hasConfirmedCrossCheck(
+        request.id,
+        {
+          lineEmployeeIds: approved.map((line) => line.employeeId),
+        },
+        tx,
+      ));
+    return confirmed ? ['APPROVED_DESPITE_CROSS_CHECK'] : undefined;
   }
 
   /**

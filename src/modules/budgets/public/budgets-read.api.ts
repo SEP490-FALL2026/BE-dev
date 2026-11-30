@@ -42,6 +42,14 @@ export class BudgetsReadApi {
     return this.facts.approvedOfCostCenters(costCenterIds, year, tx);
   }
 
+  async balancesOfYear(costCenterIds: readonly string[], year: number, tx?: DbTx) {
+    const balances = await this.facts.balancesOfYear(costCenterIds, year, tx);
+    const running = await this.runningUncommittedOfYear(costCenterIds, year, undefined, tx);
+    return new Map(
+      [...balances].map(([id, balance]) => [id, { ...balance, runningUncommittedMinor: running.get(id) ?? 0n }]),
+    );
+  }
+
   /** Running uncommitted minor of `year` per Cost Center id for `costCenterIds`. */
   async runningUncommittedOfYear(
     costCenterIds: readonly string[],

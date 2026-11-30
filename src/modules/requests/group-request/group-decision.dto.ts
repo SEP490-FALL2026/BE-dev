@@ -6,6 +6,20 @@ import { GROUP_HEAD_MAX } from './group-request.policy';
 
 const reason = z.string().trim().min(1).max(REASON_MAX_LENGTH);
 
+const groupConfirmationSchema = z.strictObject({
+  employeeId: z.uuid(),
+  questionCode: z.string().trim().min(1).max(30),
+  note: z.string().trim().min(1).max(500).optional(),
+});
+const groupDecisionMetadata = {
+  confirmations: z.array(groupConfirmationSchema).max(GROUP_HEAD_MAX).optional(),
+  analysisId: z.uuid().optional(),
+};
+export interface GroupDecisionMetadata {
+  confirmations?: readonly z.infer<typeof groupConfirmationSchema>[];
+  analysisId?: string;
+}
+
 /**
  * What the decider says of one person at the need step: approve, refuse, or send back (`QĐ-111ap`, `US-05-04` AC-22). A refusal and a return give
  * their reason, or leave it to be filled in from the questions of the checklist answered No.
@@ -34,6 +48,7 @@ export const lineNeedDecisionBodySchema = z
   .strictObject({
     lines: z.array(needVerdictSchema).min(1).max(GROUP_HEAD_MAX),
     checklist: checklistBodySchema,
+    ...groupDecisionMetadata,
   })
   .superRefine((body, ctx) => {
     if (new Set(body.lines.map((line) => line.employeeId)).size !== body.lines.length) {
@@ -57,6 +72,7 @@ export const lineSpendDecisionBodySchema = z
   .strictObject({
     lines: z.array(needVerdictSchema).min(1).max(GROUP_HEAD_MAX),
     checklist: checklistBodySchema,
+    ...groupDecisionMetadata,
   })
   .superRefine((body, ctx) => {
     if (new Set(body.lines.map((line) => line.employeeId)).size !== body.lines.length) {

@@ -4,6 +4,8 @@ import { AccessRequestGroupUsesLinesError, AccessRequestNotFoundError } from '..
 import type { BatchDecisionResultWire } from '../spend-approval-view/spend-approval.dto';
 import { SpendDecisionRefusedError } from '../spend/spend.errors';
 import type { SpendDecisionResult } from './spend-decision-recorder.service';
+import { PolicyCrossCheckUnconfirmedError } from '../policy-cross-check/policy-cross-check.errors';
+import { mismatchEvidenceOf } from '../policy-cross-check/policy-cross-check.policy';
 
 export type BatchReason = BatchDecisionResultWire['reason'];
 export type TicketSpendReason =
@@ -17,6 +19,8 @@ export type TicketSpendReason =
   | 'COMMITMENT_NOT_HOLDABLE'
   | 'ALREADY_DECIDED'
   | 'TRANSIENT_FAILURE'
+  | 'CROSS_CHECK_UNCONFIRMED'
+  | 'CROSS_CHECK_PENDING'
   | null;
 
 export type SpendItemOutcome<Reason extends BatchReason | TicketSpendReason> =
@@ -24,6 +28,7 @@ export type SpendItemOutcome<Reason extends BatchReason | TicketSpendReason> =
       kind: 'RESULT';
       outcome: 'APPROVED' | 'REJECTED' | 'RETURNED' | 'SKIPPED' | 'RETRYABLE';
       reason: Reason;
+      mismatches?: ReturnType<typeof mismatchEvidenceOf>[];
     }
   | { kind: 'NO_OPEN_STEP' }
   | { kind: 'GROUP_USES_LINES' };
@@ -42,6 +47,18 @@ type ContextualSpendItemOutcome = SpendItemOutcome<BatchReason> | TicketSpendIte
 const skipped = <Reason extends BatchReason | TicketSpendReason>(reason: Reason) =>
   ({ kind: 'RESULT', outcome: 'SKIPPED', reason }) as const;
 
+export function spendResultOf<Reason extends BatchReason | TicketSpendReason>(
+  requestId: string,
+  result: Extract<SpendItemOutcome<Reason>, { kind: 'RESULT' }>,
+) {
+  return {
+    requestId,
+    outcome: result.outcome,
+    reason: result.reason,
+    ...(result.mismatches ? { mismatches: result.mismatches } : {}),
+  };
+}
+
 /** Classifies the result of one spend decision. A null outcome leaves the error for the caller to propagate. */
 export function spendItemOutcome(input: SpendItemInput & { context: 'BATCH' }): SpendItemOutcome<BatchReason> | null;
 export function spendItemOutcome(input: SpendItemInput & { context: 'TICKET' }): TicketSpendItemOutcome | null;
@@ -57,6 +74,13 @@ export function spendItemOutcome(
 }
 
 function outcomeOfError(context: SpendItemContext, error: unknown): ContextualSpendItemOutcome | null {
+  if (error instanceof PolicyCrossCheckUnconfirmedError)
+    return {
+      kind: 'RESULT',
+      outcome: 'SKIPPED',
+      reason: 'CROSS_CHECK_UNCONFIRMED',
+      mismatches: error.mismatches.map(mismatchEvidenceOf),
+    };
   if (error instanceof TransientDatabaseError) {
     return { kind: 'RESULT', outcome: 'RETRYABLE', reason: 'TRANSIENT_FAILURE' };
   }

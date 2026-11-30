@@ -71,7 +71,13 @@ function setup(candidates: YearStartCandidate[], seats: GrantedSeatOfRequest[] =
       refused: [],
     }),
   );
-  const budgets = { listRequestsHoldingYear, lockK1AllocationYears, applyK1YearStartAllocations, holdYearStart };
+  const budgets = {
+    yearStartFlagsOf: jest.fn().mockResolvedValue(new Map()),
+    listRequestsHoldingYear,
+    lockK1AllocationYears,
+    applyK1YearStartAllocations,
+    holdYearStart,
+  };
   const catalog = {
     getPlanRevocationInfo: jest.fn().mockResolvedValue([{ planId: 'plan-k1', provisioningType: 'K1' }]),
     findPlanSeatTargets: jest
@@ -100,6 +106,7 @@ function setup(candidates: YearStartCandidate[], seats: GrantedSeatOfRequest[] =
       getUnitCostCenterIds: jest.fn((ids: string[]) => Promise.resolve(new Map(ids.map((id) => [id, `cc-${id}`])))),
     } as never,
     { record: jest.fn().mockResolvedValue(undefined) } as never,
+    { confirmedCrossCheckRequests: jest.fn().mockResolvedValue(new Set()) } as never,
   );
   const held = () => (holdYearStart.mock.calls[0]?.[1] as { items: object[] } | undefined)?.items ?? [];
 

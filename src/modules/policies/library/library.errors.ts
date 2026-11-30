@@ -61,8 +61,17 @@ export class PolicySystemItemUnknownError extends Error {
   }
 }
 
+/** A reserved cross-check question must keep its canonical text and ask the person. */
+export class PolicyCrossCheckTextFixedError extends Error {
+  constructor(readonly items: readonly string[]) {
+    super('Cross-check questions must keep their canonical text and PERSON check.');
+    this.name = 'PolicyCrossCheckTextFixedError';
+  }
+}
+
 /** The error that says why a new text of a policy was refused (`refuseContent`). */
 export function contentRefusalError(refusal: ContentRefusal): Error {
+  if (refusal.reason === 'CROSS_CHECK_TEXT_FIXED') return new PolicyCrossCheckTextFixedError(refusal.items);
   return refusal.reason === 'STEP_SET_FIXED'
     ? new PolicyStepSetFixedError(refusal.added, refusal.removed)
     : new PolicySystemItemUnknownError(refusal.items);

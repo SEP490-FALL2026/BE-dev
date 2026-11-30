@@ -3,24 +3,28 @@ import {
   AiServiceNotConfiguredError,
   AiServiceTimeoutError,
   AiServiceUnavailableError,
+  AiServiceContextRejectedError,
+  AiServiceDocumentUnreadableError,
 } from './ai-service.errors';
+import { z } from 'zod';
 import {
-  AiServiceClient,
-  type AiServiceSettings,
-  type FetchLike,
-  type QueueSummaryServiceRequest,
-  type QueueSummaryServiceResponse,
-  SERVICE_ERROR_CODES,
-  STUB_MODEL_ID,
-  queueSummaryServiceResponseSchema,
-} from './ai-service.types';
+  AI_SERVICE_ERROR_CODES_V2,
+  accessRequestAnalysisResponseV2Schema,
+  invoiceExtractionResponseV2Schema,
+  type AccessRequestAnalysisRequestV2,
+  type AccessRequestAnalysisResponseV2,
+  type InvoiceExtractionRequestV2,
+  type InvoiceExtractionResponseV2,
+} from './ai-contract-v2.types';
+import { AiServiceClient, type AiServiceSettings, type FetchLike, STUB_MODEL_ID } from './ai-service.types';
 
-const QUEUE_SUMMARY_PATH = '/v1/summaries/access-request-queue';
 /** How long the client waits before the one retry of a busy, loading or failing service (design 4.4). */
 const RETRY_BACKOFF_MS = 2_000;
 /** Busy (429), loading (503) and a model error (500) are tried once more; another refusal is final. */
 const RETRIED_STATUSES: ReadonlySet<number> = new Set([429, 500, 503]);
-const KNOWN_CODES: ReadonlySet<string> = new Set(SERVICE_ERROR_CODES);
+const KNOWN_CODES_V2: ReadonlySet<string> = new Set(AI_SERVICE_ERROR_CODES_V2);
+
+type ServiceRequest = AccessRequestAnalysisRequestV2 | InvoiceExtractionRequestV2;
 
 export interface HttpAiServiceClientOptions {
   fetch?: FetchLike;
@@ -37,7 +41,11 @@ interface Call {
 /** One try: the answer, or how it failed and whether a second try may help. */
 type Attempt =
   | { kind: 'answer'; body: string }
-  | { kind: 'failed'; error: AiServiceUnavailableError | AiServiceTimeoutError; retry: boolean };
+  | {
+      kind: 'failed';
+      error: AiServiceUnavailableError | AiServiceTimeoutError | AiServiceDocumentUnreadableError;
+      retry: boolean;
+    };
 
 function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -58,11 +66,11 @@ function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /** The code of the contract in an error body, or null: a text that is not one of the codes is never kept (it could carry data). */
-function serviceCodeOf(body: string): string | null {
+function serviceCodeOf(body: string, knownCodes: ReadonlySet<string>): string | null {
   try {
     const code: unknown = (JSON.parse(body) as { error?: { code?: unknown } } | null)?.error?.code;
 
-    return typeof code === 'string' && KNOWN_CODES.has(code) ? code : null;
+    return typeof code === 'string' && knownCodes.has(code) ? code : null;
   } catch {
     return null;
   }
@@ -91,28 +99,49 @@ export class HttpAiServiceClient extends AiServiceClient {
     return this.settings !== null;
   }
 
-  async summarizeQueue(request: QueueSummaryServiceRequest, signal: AbortSignal): Promise<QueueSummaryServiceResponse> {
+  override async warmup(signal: AbortSignal): Promise<void> {
+    if (!this.settings) return;
+    const response = await this.fetchImpl(`${this.settings.baseUrl.replace(/\/+$/, '')}/v1/warmup`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${this.settings.token}` },
+      signal,
+    });
+    await response.body?.cancel();
+  }
+
+  async analyzeAccessRequest(
+    request: AccessRequestAnalysisRequestV2,
+    signal: AbortSignal,
+  ): Promise<AccessRequestAnalysisResponseV2> {
+    const body = await this.send(request, signal, '/v2/analyses/access-request');
+    return this.answerOf(body, request.invocationId, accessRequestAnalysisResponseV2Schema);
+  }
+
+  async readInvoice(request: InvoiceExtractionRequestV2, signal: AbortSignal): Promise<InvoiceExtractionResponseV2> {
+    const body = await this.send(request, signal, '/v2/extractions/invoice');
+    return this.answerOf(body, request.invocationId, invoiceExtractionResponseV2Schema);
+  }
+
+  private async send(request: ServiceRequest, signal: AbortSignal, path: string): Promise<string> {
     if (this.settings === null) throw new AiServiceNotConfiguredError();
     const timer = AbortSignal.timeout(this.settings.timeoutMs);
     const call: Call = {
       signal: AbortSignal.any([signal, timer]),
       stopped: () => (timer.aborted ? new AiServiceTimeoutError() : new AiServiceUnavailableError(null, null)),
     };
-    const body = await this.post(this.settings, request, call);
-
-    return this.answerOf(body, request.invocationId);
+    return this.post(this.settings, request, call, path);
   }
 
   /** The body of a 200, after at most one retry. */
-  private async post(settings: AiServiceSettings, request: QueueSummaryServiceRequest, call: Call): Promise<string> {
-    let attempt = await this.attempt(settings, request, call);
+  private async post(settings: AiServiceSettings, request: ServiceRequest, call: Call, path: string): Promise<string> {
+    let attempt = await this.attempt(settings, request, call, path);
     if (attempt.kind === 'failed' && attempt.retry) {
       try {
         await this.sleep(RETRY_BACKOFF_MS, call.signal);
       } catch {
         throw call.stopped();
       }
-      attempt = await this.attempt(settings, request, call);
+      attempt = await this.attempt(settings, request, call, path);
     }
     if (attempt.kind === 'failed') throw attempt.error;
 
@@ -121,13 +150,14 @@ export class HttpAiServiceClient extends AiServiceClient {
 
   private async attempt(
     settings: AiServiceSettings,
-    request: QueueSummaryServiceRequest,
+    request: ServiceRequest,
     call: Call,
+    path: string,
   ): Promise<Attempt> {
     let status: number;
     let body: string;
     try {
-      const response = await this.fetchImpl(`${settings.baseUrl.replace(/\/+$/, '')}${QUEUE_SUMMARY_PATH}`, {
+      const response = await this.fetchImpl(`${settings.baseUrl.replace(/\/+$/, '')}${path}`, {
         method: 'POST',
         headers: {
           Accept: 'application/json',
@@ -147,28 +177,39 @@ export class HttpAiServiceClient extends AiServiceClient {
       return { kind: 'failed', error: new AiServiceUnavailableError(null, null), retry: true };
     }
 
-    return this.classify(status, body);
+    return this.classify(status, body, path);
   }
 
-  private classify(status: number, body: string): Attempt {
+  private classify(status: number, body: string, path: string): Attempt {
     if (status === 200) return { kind: 'answer', body };
     if (status === 504) return { kind: 'failed', error: new AiServiceTimeoutError(), retry: false };
+    const code = serviceCodeOf(body, KNOWN_CODES_V2);
+    if (status === 400 || status === 413) {
+      return { kind: 'failed', error: new AiServiceContextRejectedError(status, code), retry: false };
+    }
+    if (path === '/v2/extractions/invoice' && status === 422 && code === 'DOCUMENT_UNREADABLE') {
+      return { kind: 'failed', error: new AiServiceDocumentUnreadableError(), retry: false };
+    }
 
     return {
       kind: 'failed',
-      error: new AiServiceUnavailableError(status, serviceCodeOf(body)),
+      error: new AiServiceUnavailableError(status, code),
       retry: RETRIED_STATUSES.has(status),
     };
   }
 
-  private answerOf(body: string, invocationId: string): QueueSummaryServiceResponse {
+  private answerOf<T extends { invocationId: string; modelId: string }>(
+    body: string,
+    invocationId: string,
+    schema: z.ZodType<T>,
+  ): T {
     let document: unknown;
     try {
       document = JSON.parse(body);
     } catch {
       throw new AiServiceAnswerInvalidError('NOT_JSON');
     }
-    const answer = queueSummaryServiceResponseSchema.safeParse(document);
+    const answer = schema.safeParse(document);
     if (!answer.success) throw new AiServiceAnswerInvalidError('SHAPE');
     if (answer.data.invocationId.toLowerCase() !== invocationId.toLowerCase()) {
       throw new AiServiceAnswerInvalidError('OTHER_INVOCATION');

@@ -339,6 +339,7 @@ model BudgetCommitment {
   amountMinor       BigInt          @map("amount_minor")
   currency          String          @db.Char(3)
   state             CommitmentState @default(HELD)
+  flags             String[]        @default([])
   unattachedReason  String?         @map("unattached_reason")
   attachedVersionId String?         @map("attached_version_id") @db.Uuid
   attachedAt        DateTime?       @map("attached_at") @db.Timestamptz(3)

@@ -31,6 +31,55 @@ import { GROUP_REQUEST_ERROR_EXAMPLES, toGroupRequestApiException } from '../gro
 import { GroupSpendDecisionService } from './group-spend-decision.service';
 import { GroupWithdrawalService } from '../group-request/group-withdrawal.service';
 
+import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examples';
+import { PolicyCrossCheckUnconfirmedError } from '../policy-cross-check/policy-cross-check.errors';
+import { toPolicyCrossCheckApiException } from '../policy-cross-check/policy-cross-check.http-errors';
+
+function groupCrossCheckExample(stepCode: '1.2' | '1.7') {
+  return errorExampleOf(
+    toPolicyCrossCheckApiException(
+      new PolicyCrossCheckUnconfirmedError([
+        {
+          requestId: 'request_example',
+          lineEmployeeId: 'employee_example',
+          questionCode: `${stepCode}-08`,
+          systemResult: 'FAIL',
+          factCode: 'SAME_GROUP_HELD',
+          answer: 'YES',
+          heldPlanName: 'Design Pro',
+          groupName: 'Design',
+        },
+      ]),
+    ),
+  );
+}
+
+const INVALID_GROUP_NEED = {
+  status: HttpStatus.UNPROCESSABLE_ENTITY,
+  description:
+    'The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), a person twice, a group sent back in part); the decision leaves out people of the step or names others (GROUP_REQUEST.LINES_MISMATCH, with who); the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE) or an answer is No and somebody is approved (POLICY.CHECKLIST_HAS_NO). Nothing is saved. Conflicting holdings of an approved person require confirmations for that employee and question (POLICY.CROSS_CHECK_UNCONFIRMED; details.mismatches[].employeeId). Nothing is saved until all approved conflicting people are confirmed. Refused or returned people are not cross-checked; budget and reserve rules still apply.',
+  examples: [
+    VALIDATION_EXAMPLE,
+    GROUP_REQUEST_ERROR_EXAMPLES.LINES_MISMATCH,
+    CHECKLIST_ERROR_EXAMPLES.INCOMPLETE,
+    CHECKLIST_ERROR_EXAMPLES.HAS_NO,
+    groupCrossCheckExample('1.2'),
+  ],
+} as const;
+
+const INVALID_GROUP_SPEND = {
+  status: HttpStatus.UNPROCESSABLE_ENTITY,
+  description:
+    'The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), a group sent back in part); the decision leaves out people whose need is confirmed or names others (GROUP_REQUEST.LINES_MISMATCH, with who); the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE) or an answer is No and somebody is approved (POLICY.CHECKLIST_HAS_NO). Conflicting holdings of an approved person require confirmations for that employee and question (POLICY.CROSS_CHECK_UNCONFIRMED; details.mismatches[].employeeId). Nothing is saved until all approved conflicting people are confirmed. Refused or returned people are not cross-checked; budget and reserve rules still apply.',
+  examples: [
+    VALIDATION_EXAMPLE,
+    GROUP_REQUEST_ERROR_EXAMPLES.LINES_MISMATCH,
+    CHECKLIST_ERROR_EXAMPLES.INCOMPLETE,
+    CHECKLIST_ERROR_EXAMPLES.HAS_NO,
+    groupCrossCheckExample('1.7'),
+  ],
+} as const;
+
 const AUTH_ERRORS = [UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE] as const;
 const NOT_FOUND = {
   status: HttpStatus.NOT_FOUND,
@@ -109,17 +158,7 @@ export class GroupLinesController {
         CHECKLIST_ERROR_EXAMPLES.NOT_IN_FORCE,
       ],
     },
-    {
-      status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description:
-        'The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), a person twice, a group sent back in part); the decision leaves out people of the step or names others (GROUP_REQUEST.LINES_MISMATCH, with who); the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE) or an answer is No and somebody is approved (POLICY.CHECKLIST_HAS_NO). Nothing is saved.',
-      examples: [
-        VALIDATION_EXAMPLE,
-        GROUP_REQUEST_ERROR_EXAMPLES.LINES_MISMATCH,
-        CHECKLIST_ERROR_EXAMPLES.INCOMPLETE,
-        CHECKLIST_ERROR_EXAMPLES.HAS_NO,
-      ],
-    },
+    INVALID_GROUP_NEED,
   )
   async decideNeed(
     @CurrentPrincipal() actor: AuthenticatedPrincipal,
@@ -127,14 +166,11 @@ export class GroupLinesController {
     @Body() body: LineNeedDecisionBodyDto,
   ) {
     try {
-      const record = await this.needs.decide(actor, params.id, {
-        lines: body.lines,
-        checklist: body.checklist,
-      });
+      const record = await this.needs.decide(actor, params.id, body);
 
       return { request: toWire(await this.queries.view(record)) };
     } catch (error) {
-      throw toGroupRequestApiException(error);
+      throw toPolicyCrossCheckApiException(toGroupRequestApiException(error));
     }
   }
 
@@ -170,17 +206,7 @@ export class GroupLinesController {
         CHECKLIST_ERROR_EXAMPLES.NOT_IN_FORCE,
       ],
     },
-    {
-      status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description:
-        'The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), a group sent back in part); the decision leaves out people whose need is confirmed or names others (GROUP_REQUEST.LINES_MISMATCH, with who); the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE) or an answer is No and somebody is approved (POLICY.CHECKLIST_HAS_NO).',
-      examples: [
-        VALIDATION_EXAMPLE,
-        GROUP_REQUEST_ERROR_EXAMPLES.LINES_MISMATCH,
-        CHECKLIST_ERROR_EXAMPLES.INCOMPLETE,
-        CHECKLIST_ERROR_EXAMPLES.HAS_NO,
-      ],
-    },
+    INVALID_GROUP_SPEND,
   )
   async decideSpend(
     @CurrentPrincipal() actor: AuthenticatedPrincipal,
@@ -193,7 +219,7 @@ export class GroupLinesController {
 
       return { spendApproval: await this.approvals.detail(actor, params.id) };
     } catch (error) {
-      throw toGroupRequestApiException(error);
+      throw toPolicyCrossCheckApiException(toGroupRequestApiException(error));
     }
   }
 

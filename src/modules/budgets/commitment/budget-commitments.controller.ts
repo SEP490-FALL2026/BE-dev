@@ -55,7 +55,7 @@ export class BudgetCommitmentsController {
   @ApiSuccessResponse(CommitmentListResponseDto, {
     message: 'BUDGET_COMMITMENT.LISTED',
     description:
-      'The commitments, the newest first, each with its request (the software and plan, who sent it, how many people it is for, when the spend was approved), Cost Center, year and amount, what is still held, what invoices have turned into an expense, and whether it is attached to the budget of its year or waits for one (no budget yet). Narrowed by `state`, `attached`, the year, the Cost Center or the request. Finance reads every commitment; the head of a department reads those of the Cost Centers they head.',
+      'The commitments, the newest first, each with its request (the software and plan, who sent it, how many people it is for, when the spend was approved), Cost Center, year and amount, what is still held, what invoices have turned into an expense, and whether it is attached to the budget of its year or waits for one (no budget yet). Narrowed by `state`, `attached`, the year, the Cost Center or the request. Finance reads every commitment; the head of a department reads those of the Cost Centers they head. Each item includes flags: Finance sees APPROVED_DESPITE_CROSS_CHECK when an approved person had a confirmed cross-check mismatch; Manager receives an empty array. A zero current-year cost creates no commitment, so the confirmation is recorded only in the CROSS_CHECK_OVERRIDDEN audit.',
   })
   @ApiErrorResponses(UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE, READERS, INVALID_QUERY)
   async list(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Query() query: CommitmentListQueryDto) {

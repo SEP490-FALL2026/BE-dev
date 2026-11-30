@@ -1,6 +1,14 @@
 import { Prisma } from '../../../generated/prisma/client';
 import { JsonColumnShapeError } from '../../../infrastructure/database/json-column.errors';
-import { aiInvocationContextJson, aiInvocationParsedJson, aiInvocationResultJson } from './invocation-content.json';
+import {
+  aiInvocationContextJson,
+  aiInvocationParsedJson,
+  aiInvocationResultJson,
+  requestAnalysisReadingsJson,
+  invoiceReadingFieldsJson,
+} from './invocation-content.json';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const CONTEXT = {
   generatedAt: '2026-11-04T09:00:00.000Z',
@@ -36,6 +44,33 @@ const RESULT = {
 };
 
 describe('the codecs of ai_invocation_contents (context, parsed, result)', () => {
+  it.each([requestAnalysisReadingsJson, invoiceReadingFieldsJson])(
+    'round-trips checked feature objects and database NULL while refusing a scalar payload',
+    (codec) => {
+      const value = { requestId: '00000000-0000-4000-8000-000000000001', cells: [], verified: true };
+      expect(codec.encode(codec.decode(value))).toEqual(value);
+      expect(codec.decode(null)).toBeNull();
+      expect(codec.encode(null)).toBe(Prisma.DbNull);
+      expect(() => codec.decode('not an object')).toThrow(JsonColumnShapeError);
+    },
+  );
+  it.each(['analysis', 'invoice'])('round-trips the %s feature without changing its golden content', (feature) => {
+    const fixture = (name: string): Record<string, unknown> =>
+      JSON.parse(readFileSync(join(process.cwd(), 'test/fixtures/ai-contract-v2', name), 'utf8')) as Record<
+        string,
+        unknown
+      >;
+    const input = fixture(`${feature}.request.json`);
+    const context = feature === 'analysis' ? input.context : { document: input.document };
+    const parsed = fixture(`${feature}.response.ok.json`).parsed;
+    expect(aiInvocationContextJson.encode(aiInvocationContextJson.decode(context))).toEqual(context);
+    expect(aiInvocationParsedJson.encode(aiInvocationParsedJson.decode(parsed))).toEqual(parsed);
+    const result = {
+      feature: feature === 'analysis' ? 'ACCESS_REQUEST_ANALYSIS' : 'PURCHASE_INVOICE_READING',
+      data: { checked: true, rejectedCells: [] },
+    };
+    expect(aiInvocationResultJson.encode(aiInvocationResultJson.decode(result))).toEqual(result);
+  });
   it('reads and writes each column in the shape it has always been written in', () => {
     expect(aiInvocationContextJson.decode(CONTEXT)).toEqual(CONTEXT);
     expect(aiInvocationContextJson.encode(aiInvocationContextJson.decode(CONTEXT))).toEqual(CONTEXT);

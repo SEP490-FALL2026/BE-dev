@@ -1,0 +1,131 @@
+import { Injectable } from '@nestjs/common';
+import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
+import { AuditApi } from '../../audit/public/audit.api';
+import { aiInvocationEvent } from '../invocation/invocation-audit-event.mapper';
+import { AiInvocationHistoryStore } from '../invocation/invocation-history-store.types';
+import { AiInvocationRepo } from '../invocation/invocation.repo';
+import {
+  InvoiceReadingRepo,
+  type InvoiceReadingRecord,
+  type NewInvoiceReading,
+} from '../invocation/invoice-reading.repo';
+import { InvoiceReadingClaimLost } from './invoice-reading.errors';
+import { subscriptionOf } from './invoice-reading.types';
+import {
+  INVOICE_READING_FEATURE,
+  isTransientInvoiceReadingError,
+  type InvoiceCallResult,
+  type InvoiceCallSource,
+} from './invoice-reading.types';
+
+@Injectable()
+export class InvoiceReadingInvocationService {
+  constructor(
+    private readonly transactions: TransactionRunner,
+    private readonly invocations: AiInvocationRepo,
+    private readonly history: AiInvocationHistoryStore,
+    private readonly audit: AuditApi,
+    private readonly readings: InvoiceReadingRepo,
+  ) {}
+
+  admit(row: InvoiceReadingRecord, source: InvoiceCallSource): Promise<string | null> {
+    const at = new Date();
+    return this.transactions
+      .run(async (tx) => {
+        const { id } = await this.invocations.insertRunning(tx, {
+          organizationId: row.organizationId,
+          feature: INVOICE_READING_FEATURE,
+          actorAppUserId: source.actor.appUserId,
+          actorEmployeeId: source.actor.employeeId,
+          providerMode: row.providerMode,
+          sourceRevision: ['DOCUMENT', row.documentId, row.attempt].join(':'),
+          at,
+          startedAt: at,
+        });
+        if (!(await this.readings.attachInvocation(tx, row.id, id))) throw new InvoiceReadingClaimLost();
+        await this.history.recordAdmitted(tx, {
+          invocationId: id,
+          organizationId: row.organizationId,
+          at,
+          context: { document: source.document },
+        });
+        await this.audit.record(
+          tx,
+          aiInvocationEvent('REQUESTED', source.actor, row.organizationId, id, INVOICE_READING_FEATURE, {
+            providerMode: row.providerMode,
+          }),
+        );
+        return id;
+      })
+      .catch((error: unknown) => {
+        if (error instanceof InvoiceReadingClaimLost) return null;
+        throw error;
+      });
+  }
+
+  finish(
+    row: InvoiceReadingRecord,
+    source: InvoiceCallSource,
+    invocationId: string,
+    result: InvoiceCallResult,
+    stopped: boolean,
+  ) {
+    const at = new Date();
+    return this.transactions.run(async (tx) => {
+      const { outcome, fields, state } = result;
+      const updated = stopped
+        ? await this.readings.releaseToPending(row.id, tx)
+        : await this.readings.finish(row.id, { status: state, fields, errorCode: outcome.errorCode }, tx);
+      if (!updated) return;
+      await this.invocations.finish(tx, invocationId, outcome, at);
+      if (outcome.content) {
+        await this.history.recordAnswered(tx, {
+          invocationId,
+          organizationId: row.organizationId,
+          at,
+          context: { document: source.document },
+          answer: outcome.content,
+        });
+      }
+      await this.audit.record(
+        tx,
+        aiInvocationEvent(
+          state === 'FAILED' ? 'FAILED' : 'COMPLETED',
+          source.actor,
+          row.organizationId,
+          invocationId,
+          INVOICE_READING_FEATURE,
+          { providerMode: row.providerMode, status: outcome.status, errorCode: outcome.errorCode },
+        ),
+      );
+      if (!stopped && outcome.errorCode) await this.retry(row, outcome.errorCode, tx);
+    });
+  }
+
+  async failBeforeCalling(row: InvoiceReadingRecord, code: string) {
+    await this.readings.finish(row.id, { status: 'FAILED', fields: null, errorCode: code });
+  }
+
+  expire(at: Date) {
+    return this.transactions.run(async (tx) => {
+      const expired = await this.readings.expireRunning(tx);
+      for (const row of expired) {
+        if (row.invocationId) {
+          await this.invocations.expire(tx, row.invocationId, new Date(at.getTime() - 150_000), at);
+        }
+      }
+      for (const row of [...expired, ...(await this.readings.expirePending(tx))]) {
+        if (row.errorCode) await this.retry(row, row.errorCode, tx);
+      }
+    });
+  }
+
+  private async retry(row: InvoiceReadingRecord, code: string, tx: DbTx) {
+    if (row.attempt === 1 && isTransientInvoiceReadingError(code)) {
+      await this.readings.insertPending(
+        { ...row, kind: row.kind as NewInvoiceReading['kind'], attempt: 2, subscriptionId: subscriptionOf(row) },
+        tx,
+      );
+    }
+  }
+}

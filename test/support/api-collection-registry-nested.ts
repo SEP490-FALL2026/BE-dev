@@ -1,6 +1,13 @@
 import { ROLE_GRANTS, type NestedArrayEntry } from './api-collection-registry';
 import { NESTED_ARRAYS_FIRST_HALF } from './api-collection-registry-nested-first-half';
 import { NESTED_ARRAYS_W4_C_VIEW } from './api-collection-registry-nested-w4-c-view';
+import { NESTED_ARRAYS_W5A_B3 } from './api-collection-registry-nested-w5a-b3';
+import { NESTED_ARRAYS_W5A_B4 } from './api-collection-registry-nested-w5a-b4';
+import { NESTED_ARRAYS_W5A_B5 } from './api-collection-registry-nested-w5a-b5';
+import { NESTED_ARRAYS_W5A_B7 } from './api-collection-registry-nested-w5a-b7';
+import { NESTED_ARRAYS_W5A_B8 } from './api-collection-registry-nested-w5a-b8';
+
+import { NESTED_ARRAYS_W5A_B11 } from './api-collection-registry-nested-w5a-b11';
 
 /** The second half of NESTED_ARRAYS, in the order of the recursive inventory. */
 const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
@@ -331,21 +338,6 @@ const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
     removeWhen: 'Review when AppRole changes.',
   },
   {
-    key: 'aiAccessRequestSummaryGet#lines',
-    classification: 'bounded',
-    findings: ['LD-14'],
-    owner: 'ai-assist-queue-summary-be',
-    businessMaximum: {
-      maxItems: 20,
-      source:
-        'QUEUE_MAX_REQUESTS in ai-service.types.ts, the maxItems of the schema in queue-summary.dto.ts: a summary covers the first 20 steps of the queue',
-    },
-    rationale:
-      'The checked lines of the AI summary of the approval queue of the caller: one summary, never paged; the steps past the first 20 are only counted in omittedCount.',
-    removeWhen:
-      'Review when QUEUE_MAX_REQUESTS changes or the summary covers a longer queue. Added without an Owner decision: it needs the agreement of the Owner, and a refusal moves the lines to a paged subresource.',
-  },
-  {
     key: 'deviceSessionGet#allowlist.entries',
     classification: 'bounded',
     findings: ['LD-14'],
@@ -370,4 +362,10 @@ export const NESTED_ARRAYS: readonly NestedArrayEntry[] = [
   ...NESTED_ARRAYS_FIRST_HALF,
   ...NESTED_ARRAYS_SECOND_HALF,
   ...NESTED_ARRAYS_W4_C_VIEW,
+  ...NESTED_ARRAYS_W5A_B3,
+  ...NESTED_ARRAYS_W5A_B4,
+  ...NESTED_ARRAYS_W5A_B5,
+  ...NESTED_ARRAYS_W5A_B7,
+  ...NESTED_ARRAYS_W5A_B8,
+  ...NESTED_ARRAYS_W5A_B11,
 ];

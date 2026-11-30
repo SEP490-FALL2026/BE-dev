@@ -3,6 +3,10 @@ import { ROUTE_ERROR_CODES_W4_C_SUBMIT } from './openapi-example-route-codes-w4-
 import { ROUTE_ERROR_CODES_W4_C_NEED } from './openapi-example-route-codes-w4-c-need';
 import { ROUTE_ERROR_CODES_W4_C_VIEW } from './openapi-example-route-codes-w4-c-view';
 
+const W5A_NEED_CROSS_CHECK_ERRORS: Partial<Record<RouteErrorStatus, readonly string[]>> = {
+  '422': ['POLICY.CHECKLIST_HAS_NO', 'POLICY.CHECKLIST_INCOMPLETE', 'POLICY.CROSS_CHECK_UNCONFIRMED'],
+};
+
 /**
  * Part of ROUTE_ERROR_CODES (requests (G5)), traced on BE `0da8f56` (Prompt 02, 26/10/2026):
  * see openapi-example-manifest.ts.
@@ -152,6 +156,8 @@ export const ROUTE_ERROR_CODES_REQUESTS: Readonly<
       'POLICY.VERSION_CHANGED',
     ],
     '422': ['POLICY.CHECKLIST_HAS_NO', 'POLICY.CHECKLIST_INCOMPLETE'],
+    // W5a B3: locked need decision -> PolicyCrossCheckUnconfirmedError -> HTTP mapper.
+    ...W5A_NEED_CROSS_CHECK_ERRORS,
   },
   accessRequestPreview: {
     '404': ['ACCESS_REQUEST.PLAN_NOT_FOUND'],
@@ -341,6 +347,7 @@ export const ROUTE_ERROR_CODES_REQUESTS: Readonly<
       'PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED',
     ],
   },
+  purchaseInvoiceReconciliationGet: { '404': ['PURCHASE_INVOICE.NOT_FOUND'] },
   purchaseInvoiceGet: {
     '404': ['PURCHASE_INVOICE.NOT_FOUND'],
   },

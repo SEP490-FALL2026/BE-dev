@@ -21,6 +21,10 @@ import {
 } from '../access-request/need-decision.policy';
 import { RequestFactsService } from '../access-request/request-facts.service';
 import { NeedDecisionEffects } from './need-decision-effects.service';
+import { PolicyCrossCheckService } from '../policy-cross-check/policy-cross-check.service';
+import type { CrossCheckOptions } from '../policy-cross-check/policy-cross-check.types';
+import { crossCheckAuditEvent, recordedCrossChecks } from '../policy-cross-check/cross-check-audit-event.mapper';
+import type { CrossCheckOverriddenEvent } from '../policy-cross-check/cross-check-audit-event.mapper';
 
 export interface JudgedNeedChecklist {
   verdict: ChecklistVerdict;
@@ -47,6 +51,7 @@ export class NeedDecisionService {
     private readonly settings: RequestFactsService,
     private readonly effects: NeedDecisionEffects,
     private readonly checklists: PolicyChecklistApi,
+    private readonly crossChecks: PolicyCrossCheckService,
   ) {}
 
   /**
@@ -56,8 +61,9 @@ export class NeedDecisionService {
   async decide(
     actor: AuthenticatedPrincipal,
     requestId: string,
-    input: DecisionInput & { checklist: ChecklistBody },
-    judged?: JudgedNeedChecklist,
+    input: DecisionInput & { checklist: ChecklistBody; analysisId?: string },
+    judged: JudgedNeedChecklist | undefined,
+    crossCheck: CrossCheckOptions,
   ): Promise<AccessRequestRecord> {
     return this.runner.run(async (tx) => {
       const request = await this.lockDecidable(tx, actor, requestId);
@@ -71,16 +77,38 @@ export class NeedDecisionService {
           decision: input.decision,
           reason: input.reason,
         }));
+      const results =
+        input.decision === 'APPROVE'
+          ? await this.crossChecks.check(tx, {
+              ...crossCheck,
+              decision: input.decision,
+              stepCode: '1.2',
+              items: [{ requestId: request.id }],
+              answers: verdict.answers,
+            })
+          : [];
       const decidedAt = new Date();
-      await this.writeDecision(tx, actor, request, { reason, outcome, decidedAt });
-      await this.checklists.record(tx, {
+      await this.writeDecision(tx, actor, request, { reason, outcome, decidedAt, analysisId: input.analysisId });
+      const recording: Parameters<PolicyChecklistApi['record']>[1] = {
         organizationId: request.organizationId,
         verdict,
         decision: input.decision,
         decidedByEmployeeId: actor.employeeId,
         decidedAt,
         subjects: [{ kind: 'ACCESS_REQUEST', id: request.id }],
+      };
+      if (results.length > 0)
+        await this.checklists.record(tx, recording, recordedCrossChecks(results, crossCheck.confirmations));
+      else await this.checklists.record(tx, recording);
+      const overridden: CrossCheckOverriddenEvent | null = crossCheckAuditEvent(actor, request.organizationId, {
+        requestId: request.id,
+        stepCode: '1.2',
+        decision: input.decision,
+        results,
+        confirmations: crossCheck.confirmations,
+        analysisId: input.analysisId,
       });
+      if (overridden) await this.audit.record(tx, overridden);
 
       return this.effects.follow(tx, actor, request, outcome, decidedAt);
     });
@@ -114,7 +142,7 @@ export class NeedDecisionService {
     tx: DbTx,
     actor: AuthenticatedPrincipal,
     request: AccessRequestRecord,
-    decided: { reason: string | null; outcome: NeedDecisionOutcome; decidedAt: Date },
+    decided: { reason: string | null; outcome: NeedDecisionOutcome; decidedAt: Date; analysisId?: string },
   ): Promise<void> {
     const { reason, outcome, decidedAt } = decided;
     const { needStep } = request;
@@ -155,6 +183,7 @@ export class NeedDecisionService {
           departmentId: request.departmentId,
           requestState: outcome.requestState,
           ...(outcome.returned ? { reason } : {}),
+          ...(decided.analysisId === undefined ? {} : { analysisId: decided.analysisId }),
         },
       ),
     );

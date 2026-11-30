@@ -1,2 +1,4 @@
 # GATE-EOL=A (Owner, Prompt 09): only the generated OpenAPI artifact is pinned to LF; no repository-wide rule.
 openapi.json text eol=lf
+docs/reviews/redesign-w5-ai-2026-11-29/contract-v2/** -text
+test/fixtures/ai-contract-v2/** -text

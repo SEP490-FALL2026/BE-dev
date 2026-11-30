@@ -488,4 +488,36 @@ export class AssignmentRepo {
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
   }
+
+  /** Effective PERSONAL holdings in one read, with a separate result for each request/beneficiary key. */
+  async personalHoldingsIn(
+    pairs: readonly { key: string; employeeId: string; planIds: readonly string[] }[],
+    day: BusinessDate,
+    tx?: DbTx,
+  ): Promise<Map<string, string[]>> {
+    const result = new Map(pairs.map((pair) => [pair.key, [] as string[]]));
+    const eligible = pairs.filter((pair) => pair.planIds.length > 0);
+    if (eligible.length === 0) return result;
+    const rows = await (tx ?? this.prisma).licenseAssignment.findMany({
+      where: {
+        kind: 'PERSONAL',
+        validFrom: { lte: toDateColumn(day) },
+        ...HOLDING(day),
+        AND: [{ OR: eligible.map((pair) => ({ employeeId: pair.employeeId, planId: { in: [...pair.planIds] } })) }],
+      },
+      select: { employeeId: true, planId: true },
+      orderBy: [{ employeeId: 'asc' }, { planId: 'asc' }],
+    });
+    for (const pair of eligible) {
+      const candidates = new Set(pair.planIds);
+      result.set(pair.key, [
+        ...new Set(
+          rows
+            .filter((row) => row.employeeId === pair.employeeId && candidates.has(row.planId))
+            .map((row) => row.planId),
+        ),
+      ]);
+    }
+    return result;
+  }
 }

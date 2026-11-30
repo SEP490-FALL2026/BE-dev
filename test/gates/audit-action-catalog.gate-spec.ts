@@ -82,7 +82,6 @@ export const AUDIT_ACTION_CALLEES: readonly AuditActionCallee[] = [
     line: 9,
     actionParamIndex: 3,
   },
-  { file: 'ai-assist/queue-summary/queue-summary-audit-event.mapper.ts', name: 'event', line: 49, actionParamIndex: 4 },
   {
     file: 'licensing/device-activation/device-activation.service.ts',
     name: 'recordAudit',

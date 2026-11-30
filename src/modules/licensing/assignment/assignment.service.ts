@@ -131,6 +131,40 @@ export class AssignmentService {
     return this.repo.openHolders(await this.organizationReads.businessToday());
   }
 
+  /** Effective personal holdings for independent request/beneficiary keys in one repository read. */
+  personalHoldingsIn(
+    pairs: readonly { key: string; employeeId: string; planIds: readonly string[] }[],
+    day: BusinessDate,
+    tx?: DbTx,
+  ) {
+    return this.repo.personalHoldingsIn(pairs, day, tx);
+  }
+
+  async departmentEquivalentsOf(
+    pairs: readonly { departmentId: string; planIds: readonly string[] }[],
+    day: BusinessDate,
+    tx?: DbTx,
+  ): Promise<Map<string, string[]>> {
+    if (pairs.length === 0) return new Map();
+    const memberIds = await this.organizationReads.getMemberIdsOfDepartments(
+      pairs.map((pair) => pair.departmentId),
+      day,
+      tx,
+    );
+    const workDepartments = await this.organizationReads.workDepartmentsOf(memberIds, day, tx);
+    const members = new Map<string, string[]>();
+    for (const [employeeId, departmentId] of workDepartments) {
+      const ids = members.get(departmentId) ?? [];
+      ids.push(employeeId);
+      members.set(departmentId, ids);
+    }
+    return this.byDepartment.equivalentPlansOf(
+      pairs.map((pair) => ({ ...pair, memberIds: members.get(pair.departmentId) ?? [] })),
+      day,
+      tx,
+    );
+  }
+
   /** One page of the personal seats a person holds today in these plans, and the total. */
   async pageHeldOfPlans(
     employeeId: string,

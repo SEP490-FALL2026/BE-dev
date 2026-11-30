@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { toDateColumn, type BusinessDate } from '../../../core/business-date';
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
+import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AssignmentRecord } from '../public/licensing.types';
 import { toRecord } from './assignment-record.mapper';
 
@@ -65,5 +66,45 @@ export class AssignmentDepartmentRepo {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
+  }
+
+  async equivalentPlansOf(
+    pairs: readonly { departmentId: string; planIds: readonly string[]; memberIds: readonly string[] }[],
+    day: BusinessDate,
+    tx?: DbTx,
+  ): Promise<Map<string, string[]>> {
+    if (pairs.length === 0) return new Map();
+    const date = toDateColumn(day);
+    const rows = await (tx ?? this.prisma).licenseAssignment.findMany({
+      where: {
+        validFrom: { lte: date },
+        AND: [
+          { OR: [{ validUntil: null }, { validUntil: { gt: date } }] },
+          {
+            OR: pairs.map((pair) => ({
+              planId: { in: [...pair.planIds] },
+              OR: [
+                { owningDepartmentId: pair.departmentId },
+                { owningDepartmentId: null, kind: 'PERSONAL', employeeId: { in: [...pair.memberIds] } },
+              ],
+            })),
+          },
+        ],
+      },
+      select: { planId: true, owningDepartmentId: true, employeeId: true },
+      distinct: ['planId', 'owningDepartmentId', 'employeeId'],
+      orderBy: { planId: 'asc' },
+    });
+    const departmentByMember = new Map(pairs.flatMap((pair) => pair.memberIds.map((id) => [id, pair.departmentId])));
+    const plansByDepartment = new Map<string, Set<string>>();
+    for (const row of rows) {
+      const departmentId =
+        row.owningDepartmentId ?? (row.employeeId ? departmentByMember.get(row.employeeId) : undefined);
+      if (departmentId === undefined) continue;
+      const plans = plansByDepartment.get(departmentId) ?? new Set<string>();
+      plans.add(row.planId);
+      plansByDepartment.set(departmentId, plans);
+    }
+    return new Map([...plansByDepartment].map(([departmentId, plans]) => [departmentId, [...plans]]));
   }
 }

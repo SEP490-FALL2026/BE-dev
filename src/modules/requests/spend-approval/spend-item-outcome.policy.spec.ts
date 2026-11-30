@@ -7,6 +7,7 @@ import {
 } from '../access-request/access-request.errors';
 import { SpendDecisionRefusedError } from '../spend/spend.errors';
 import { spendItemOutcome } from './spend-item-outcome.policy';
+import { PolicyCrossCheckUnconfirmedError } from '../policy-cross-check/policy-cross-check.errors';
 
 describe('spendItemOutcome', () => {
   const fromBatch = { context: 'BATCH' } as const;
@@ -90,5 +91,30 @@ describe('spendItemOutcome', () => {
         result: { status: 'DECIDED', decision: recorded, requestState: 'state' },
       }),
     ).toEqual({ kind: 'RESULT', outcome: recorded, reason: null });
+  });
+});
+describe('cross-check evidence of a guarded spend item', () => {
+  const error = new PolicyCrossCheckUnconfirmedError([
+    {
+      requestId: 'request',
+      lineEmployeeId: null,
+      questionCode: '1.7-08',
+      answer: 'YES',
+      systemResult: 'FAIL',
+      factCode: 'SAME_GROUP_HELD',
+      heldPlanName: 'Editor Pro',
+      groupName: 'Design',
+    },
+  ]);
+  it.each(['BATCH', 'TICKET'] as const)('maps %s to the same safe mismatch evidence', (context) => {
+    const outcome = context === 'BATCH' ? spendItemOutcome({ context, error }) : spendItemOutcome({ context, error });
+    expect(outcome).toEqual({
+      kind: 'RESULT',
+      outcome: 'SKIPPED',
+      reason: 'CROSS_CHECK_UNCONFIRMED',
+      mismatches: [
+        { questionCode: '1.7-08', factCode: 'SAME_GROUP_HELD', heldPlanName: 'Editor Pro', groupName: 'Design' },
+      ],
+    });
   });
 });

@@ -67,7 +67,13 @@ describe('requests over HTTP: what the head sees of a request (integration, real
       const sent = await h.sent(designer, figma);
 
       const read = h.dataOf<{ request: AccessRequestWire }>(await h.fetch(sent.id, head.account).expect(200)).request;
-      const approved = await h.decide(sent.id, { decision: 'APPROVE' }, head.account).expect(200);
+      const approved = await h
+        .decide(
+          sent.id,
+          { decision: 'APPROVE', confirmations: [{ requestId: sent.id, questionCode: '1.2-08' }] },
+          head.account,
+        )
+        .expect(200);
 
       expect(Object.keys(read)).not.toContain('outsideStandard');
       expect(Object.keys(read)).not.toContain('outsideStandardReason');

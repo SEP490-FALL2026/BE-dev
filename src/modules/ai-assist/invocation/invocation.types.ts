@@ -1,8 +1,13 @@
-import type { AiProviderMode, QueueContext, QueueSummaryParsed } from '../ai-service/ai-service.types';
-import type { InvocationResult } from './invocation-content.json';
+import type { AiProviderMode } from '../ai-service/ai-service.types';
+import type {
+  InvocationResult,
+  InvocationContext,
+  InvocationParsed,
+  InvocationStoredResult,
+} from './invocation-content.json';
 
 /** The features of the AI that record their calls; the finance narrative (`US-15-06`) is not one yet. */
-export type AiFeature = 'ACCESS_REQUEST_QUEUE_SUMMARY';
+export type AiFeature = 'ACCESS_REQUEST_QUEUE_SUMMARY' | 'ACCESS_REQUEST_ANALYSIS' | 'PURCHASE_INVOICE_READING';
 
 /**
  * PENDING and RUNNING are live; the others are final. STALE is written only by the purge, to a COMPLETED call whose content it
@@ -72,8 +77,8 @@ export interface InvocationOutcome {
   content: {
     promptText: string;
     rawResponse: string;
-    parsed: QueueSummaryParsed | null;
-    result: InvocationResult | null;
+    parsed: InvocationParsed | null;
+    result: InvocationStoredResult | null;
   } | null;
 }
 
@@ -82,9 +87,9 @@ export interface InvocationContentRecord {
   invocationId: string;
   organizationId: string;
   providerMode: AiProviderMode;
-  context: QueueContext;
+  context: InvocationContext;
   promptText: string | null;
   rawResponse: string | null;
-  parsed: QueueSummaryParsed | null;
-  result: InvocationResult | null;
+  parsed: InvocationParsed | null;
+  result: InvocationStoredResult | null;
 }

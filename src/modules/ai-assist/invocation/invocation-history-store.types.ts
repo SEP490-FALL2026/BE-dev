@@ -1,5 +1,5 @@
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { QueueContext } from '../ai-service/ai-service.types';
+import type { InvocationContext } from './invocation-content.json';
 import type { InvocationContentRecord, InvocationOutcome } from './invocation.types';
 
 /**
@@ -20,7 +20,7 @@ export abstract class AiInvocationHistoryStore {
    */
   abstract recordAdmitted(
     tx: DbTx,
-    call: { invocationId: string; organizationId: string; context: QueueContext; at: Date },
+    call: { invocationId: string; organizationId: string; context: InvocationContext; at: Date },
   ): Promise<void>;
 
   /**
@@ -32,7 +32,7 @@ export abstract class AiInvocationHistoryStore {
     call: {
       invocationId: string;
       organizationId: string;
-      context: QueueContext;
+      context: InvocationContext;
       answer: NonNullable<InvocationOutcome['content']>;
       at: Date;
     },

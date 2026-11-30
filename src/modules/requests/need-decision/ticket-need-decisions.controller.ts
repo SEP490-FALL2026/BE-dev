@@ -32,8 +32,9 @@ export class TicketNeedDecisionsController {
   @ApiOperation({ operationId: 'requestTicketNeedDecide', summary: 'Decide selected need steps of a request ticket' })
   @ApiSuccessResponse(TicketNeedDecisionResponseDto, {
     message: 'REQUEST_TICKET.NEED_DECIDED',
+    // An unconfirmed preflight is the one case that prevents every item write before the transaction loop.
     description:
-      'Judges one checklist before deciding selected items in position order, each in its own transaction. Only the assignee of each need step may decide it. Refusals and returns affect selected items only. Invisible members report NOT_IN_TICKET at their position; selected IDs outside the ticket report NOT_IN_TICKET after members in input order. A repeated matching decision by the same caller reports ALREADY_DECIDED without another write; temporary item failures report RETRYABLE. Prior item decisions remain saved if a later item fails.',
+      'Judges one checklist before deciding selected items in position order, each in its own transaction. Only the assignee of each need step may decide it. Before an approval, unconfirmed conflicting holdings prevent every item write: conflicting eligible items report CROSS_CHECK_UNCONFIRMED with mismatches; other eligible items report CROSS_CHECK_PENDING. Resend with confirmations for those pairs. Items blocked by existing guards keep their reason and expose no holdings. Refusals and returns affect selected items only. Invisible members report NOT_IN_TICKET at their position; selected IDs outside the ticket report NOT_IN_TICKET after members in input order. A repeated matching decision by the same caller reports ALREADY_DECIDED without another write; temporary item failures report RETRYABLE. Each item rechecks holdings under its request lock; a new conflict skips that item, and prior item decisions remain saved if a later item fails.',
   })
   @ApiErrorResponses(
     UNAUTHENTICATED_RESPONSE,

@@ -26,6 +26,7 @@ const commitmentRow = (index: number, state: 'HELD' | 'RELEASED' | 'EXPENSED' = 
   attachedAt: new Date('2027-01-02T00:00:00.000Z'),
   unattachedReason: null,
   createdAt: new Date('2027-01-02T00:00:00.000Z'),
+  flags: [],
 });
 
 function makeMonthlyService(overrides: Record<string, unknown> = {}) {
