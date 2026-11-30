@@ -15,6 +15,7 @@ import type {
   DecisionStepCode,
 } from '../public/policy-checklist.types';
 import { autoReasonOf, evaluateChecklist, judgeDecision, type StepInForce } from './checklist.policy';
+import { CROSS_CHECK_ITEMS } from './cross-check-items.policy';
 import { ChecklistRepo } from './checklist.repo';
 import { uncheckedSystemItems } from './system-guards.policy';
 
@@ -63,6 +64,23 @@ export class ChecklistJudgeService {
     const { verdict } = evaluated;
 
     return { verdict, reason: judged.reason, autoReason: verdict.hasNo ? autoReasonOf(verdict.noItems) : null };
+  }
+
+  /** Published checklist codes the analysis can display, read together from the version in force. */
+  async analysisItemsInForce(tx: DbTx, organizationId: string) {
+    const result = new Map<string, { crossCheckCodes: string[]; systemCodes: string[] }>();
+    for (const version of await this.repo.versionsInForce(tx, organizationId)) {
+      for (const step of version.content.steps) {
+        if (step.code !== '1.2' && step.code !== '1.7') continue;
+        result.set(step.code, {
+          crossCheckCodes: step.checklist
+            .filter((item) => Object.hasOwn(CROSS_CHECK_ITEMS, item.code))
+            .map((item) => item.code),
+          systemCodes: step.checklist.filter((item) => item.check === 'SYSTEM').map((item) => item.code),
+        });
+      }
+    }
+    return result;
   }
 
   /** The step in the policy that has it, in the version in force: each of the seven steps belongs to exactly one policy and the library keeps the set fixed. */

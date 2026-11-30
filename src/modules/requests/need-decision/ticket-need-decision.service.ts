@@ -6,7 +6,11 @@ import {
 } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
-import { AccessRequestDecisionRefusedError, AccessRequestNotFoundError } from '../access-request/access-request.errors';
+import {
+  AccessRequestDecisionRefusedError,
+  AccessRequestGroupUsesLinesError,
+  AccessRequestNotFoundError,
+} from '../access-request/access-request.errors';
 import { RECORDED_AS, replayOutcome } from '../access-request/access-request.policy';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
@@ -15,6 +19,10 @@ import type { TicketDecideBody, TicketNeedResultWire } from '../request-ticket/r
 import { ticketSelection } from '../request-ticket/request-ticket.policy';
 import { RequestReadAccessService } from '../request-view/request-read-access.service';
 import { NeedDecisionService, type JudgedNeedChecklist } from './need-decision.service';
+import { PolicyCrossCheckService } from '../policy-cross-check/policy-cross-check.service';
+import { PolicyCrossCheckUnconfirmedError } from '../policy-cross-check/policy-cross-check.errors';
+import { mismatchEvidenceOf } from '../policy-cross-check/policy-cross-check.policy';
+import type { CrossCheckResult } from '../policy-cross-check/policy-cross-check.types';
 
 /**
  * Judges the ticket checklist once, then decides only selected items.
@@ -29,6 +37,7 @@ export class TicketNeedDecisionService {
     private readonly checklists: PolicyChecklistApi,
     private readonly decisions: NeedDecisionService,
     private readonly requests: AccessRequestRepo,
+    private readonly crossChecks: PolicyCrossCheckService,
   ) {}
 
   async decide(
@@ -37,21 +46,49 @@ export class TicketNeedDecisionService {
     body: TicketDecideBody,
   ): Promise<TicketNeedResultWire[]> {
     const { items, records, visibleIds } = await this.readAccess.visibleTicket(actor, ticketId);
-    const judged = await this.runner.run((tx) =>
-      this.checklists.judge(tx, {
+    const selection = ticketSelection({ items, visibleIds, requestIds: body.requestIds, records });
+    const { judged, mismatches } = await this.runner.run(async (tx) => {
+      const judged = await this.checklists.judge(tx, {
         organizationId: records[0].organizationId,
         stepCode: '1.2',
         checklist: body.checklist,
         decision: body.decision,
         reason: body.reason,
-      }),
-    );
+      });
+      const eligible = selection.flatMap((entry) =>
+        entry.kind === 'SELECTED' && entry.record.type !== 'GROUP_GRANT' && !this.refusalOf(actor, entry.record)
+          ? [{ requestId: entry.requestId }]
+          : [],
+      );
+      if (
+        body.decision !== 'APPROVE' ||
+        !judged.verdict.answers.some((item) => item.crossCheck === 'SAME_GROUP_HELD') ||
+        eligible.length === 0
+      )
+        return { judged, mismatches: [] as readonly CrossCheckResult[] };
+      try {
+        await this.crossChecks.check(tx, {
+          stepCode: '1.2',
+          decision: body.decision,
+          items: eligible,
+          answers: judged.verdict.answers,
+          mode: 'COLLECT',
+          confirmations: body.confirmations ?? [],
+        });
+        return { judged, mismatches: [] as readonly CrossCheckResult[] };
+      } catch (error) {
+        if (error instanceof PolicyCrossCheckUnconfirmedError) return { judged, mismatches: error.mismatches };
+        throw error;
+      }
+    });
     const results: TicketNeedResultWire[] = [];
-    for (const entry of ticketSelection({ items, visibleIds, requestIds: body.requestIds, records })) {
+    for (const entry of selection) {
       results.push(
         entry.kind === 'NOT_IN_TICKET'
           ? { requestId: entry.requestId, outcome: 'SKIPPED', reason: 'NOT_IN_TICKET' }
-          : await this.decideOne(actor, entry.requestId, body, judged, entry.record),
+          : mismatches.length > 0
+            ? await this.preflightResult(actor, entry.record, body.decision, mismatches)
+            : await this.decideOne(actor, entry.requestId, body, judged, entry.record),
       );
     }
     return results;
@@ -65,20 +102,20 @@ export class TicketNeedDecisionService {
     request: AccessRequestRecord,
   ): Promise<TicketNeedResultWire> {
     // Ticket readers include the head today, even when the older single-decision visibility predicate excludes them.
-    const refusal = checkNeedDecision({
-      actorEmployeeId: actor.employeeId,
-      requesterEmployeeId: request.requesterEmployeeId,
-      beneficiaryEmployeeIds: request.beneficiaryEmployeeIds,
-      assigneeEmployeeId: request.needStep.assigneeEmployeeId,
-      stepState: request.needStep.state,
-    });
+    const refusal = this.refusalOf(actor, request);
     if (refusal === 'NOT_THE_ASSIGNEE') return { requestId, outcome: 'SKIPPED', reason: refusal };
     try {
       await this.decisions.decide(
         actor,
         requestId,
-        { decision: body.decision, reason: body.reason, checklist: body.checklist },
+        {
+          decision: body.decision,
+          reason: body.reason,
+          checklist: body.checklist,
+          ...(body.analysisId === undefined ? {} : { analysisId: body.analysisId }),
+        },
         judged,
+        { mode: body.decision === 'APPROVE' ? 'COLLECT' : 'SKIP', confirmations: body.confirmations ?? [] },
       );
       return { requestId, outcome: RECORDED_AS[body.decision], reason: null };
     } catch (error) {
@@ -90,6 +127,13 @@ export class TicketNeedDecisionService {
         if (error.reason === 'STEP_NOT_PENDING') return this.afterClosedStep(actor, requestId, body.decision);
         return { requestId, outcome: 'SKIPPED', reason: error.reason };
       }
+      if (error instanceof PolicyCrossCheckUnconfirmedError)
+        return {
+          requestId,
+          outcome: 'SKIPPED',
+          reason: 'CROSS_CHECK_UNCONFIRMED',
+          mismatches: error.mismatches.map(mismatchEvidenceOf),
+        };
       throw error;
     }
   }
@@ -110,5 +154,34 @@ export class TicketNeedDecisionService {
         return { requestId, outcome: 'RETRYABLE', reason: 'TRANSIENT_FAILURE' };
       throw error;
     }
+  }
+
+  private refusalOf(actor: AuthenticatedPrincipal, request: AccessRequestRecord) {
+    return checkNeedDecision({
+      actorEmployeeId: actor.employeeId,
+      requesterEmployeeId: request.requesterEmployeeId,
+      beneficiaryEmployeeIds: request.beneficiaryEmployeeIds,
+      assigneeEmployeeId: request.needStep.assigneeEmployeeId,
+      stepState: request.needStep.state,
+    });
+  }
+
+  private async preflightResult(
+    actor: AuthenticatedPrincipal,
+    request: AccessRequestRecord,
+    decision: TicketDecideBody['decision'],
+    mismatches: readonly CrossCheckResult[],
+  ): Promise<TicketNeedResultWire> {
+    if (request.type === 'GROUP_GRANT') throw new AccessRequestGroupUsesLinesError();
+    const refusal = this.refusalOf(actor, request);
+    if (refusal === 'STEP_NOT_PENDING') return this.afterClosedStep(actor, request.id, decision);
+    if (refusal) return { requestId: request.id, outcome: 'SKIPPED', reason: refusal };
+    const own = mismatches.filter((item) => item.requestId === request.id);
+    return {
+      requestId: request.id,
+      outcome: 'SKIPPED',
+      reason: own.length ? 'CROSS_CHECK_UNCONFIRMED' : 'CROSS_CHECK_PENDING',
+      ...(own.length ? { mismatches: own.map(mismatchEvidenceOf) } : {}),
+    };
   }
 }

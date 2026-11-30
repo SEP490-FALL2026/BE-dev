@@ -14,7 +14,7 @@ import { NEW_DEVICE_STEPS } from './steps/device-new.steps';
 import { DEPARTMENT_SUBSTITUTE_STEPS } from './steps/department-substitutes.steps';
 import { COLLECTOR_STEPS } from './steps/collector.steps';
 import { STOP_REQUEST_STEPS } from './steps/device-stops.steps';
-import { aiSteps } from './steps/ai.steps';
+import { aiAnalysisSteps } from './steps/ai-analysis.steps';
 import { extraSteps } from './steps/extras.steps';
 import { FINANCE_STEPS } from './steps/finance.steps';
 import { ORGANIZATION_STEPS } from './steps/organization.steps';
@@ -86,7 +86,7 @@ export function demoSteps(fixture: DemoFixture): DemoStep[] {
     ...DEVICE_STEPS,
     ...COLLECTOR_STEPS,
     ...STOP_REQUEST_STEPS,
-    ...aiSteps(fixture),
+    ...aiAnalysisSteps(fixture),
     // Last: the invoices, the closes of the months and the adjustments read what the requests and seats above hold; the policy published
     // again changes the version every checklist answers, so it comes after every decision of the dataset.
     ...DEMO_DOCUMENT_STEPS,

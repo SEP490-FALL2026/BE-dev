@@ -6,6 +6,8 @@ import { PoliciesChecklistFacadeModule } from '../policies/policies-checklist-fa
 import { BudgetsReadFacadeModule } from '../budgets/budgets-read-facade.module';
 import { CatalogModule } from '../catalog/catalog.module';
 import { LicensingModule } from '../licensing/licensing.module';
+import { DevicesModule } from '../devices/devices.module';
+import { PolicyCrossCheckService } from './policy-cross-check/policy-cross-check.service';
 import { FinanceModule } from '../finance/finance.module';
 import { IdentityAccessFacadeModule } from '../identity-access/identity-access-facade.module';
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
@@ -90,7 +92,9 @@ import { FirstPlacementRequestsReader } from './access-request/open-request/firs
 import { RequestUseRepo } from './access-request/open-request/request-use.repo';
 import { RequestEndService } from './request-end/request-end.service';
 import { RequestsApi } from './public/requests.api';
-import { RequestsAiSourceApi } from './public/requests-ai-source.api';
+import { RequestsDecisionFactsApi } from './public/requests-decision-facts.api';
+import { DecisionFactsRepo } from './request-view/decision-facts.repo';
+import { RequestsPurchaseInvoiceReadApi } from './public/requests-purchase-invoice-read.api';
 import { PricingViewService } from './request-view/pricing-view.service';
 import { RequestCostViewService } from './request-view/request-cost-view.service';
 import { RequestPreviewService } from './request-submission/request-preview.service';
@@ -213,10 +217,8 @@ import { PurchaseInvoiceSubmissionService } from './purchase-invoice/purchase-in
  * writes nothing of theirs. HTTP controllers live in `RequestsHttpModule` (`requests-http.module.ts`) so the API
  * mounts them without pulling controllers into worker/CLI graphs; the part the worker runs (the reassignment of steps when the
  * organization or a role changes) is `RequestsWorkFacadeModule`, which this module imports for who a step is given to and the
- * queue of the steps that wait.
  * It exports its facade `RequestsApi`, which gives the personnel context the requests of a person who leaves that are still open,
- * and the extension point `RequestOutcomeListeners` the personnel context listens to. `RequestsAiSourceApi` gives the summary of the
- * queue of a person the steps that wait for them (`US-15-05`).
+ * and the extension point `RequestOutcomeListeners` the personnel context listens to.
  */
 // Internal services exported solely for `RequestsHttpModule` within `src/modules/requests/` (enforced by R10).
 const HTTP_FACING_SERVICES = [
@@ -300,10 +302,13 @@ const HTTP_FACING_SERVICES = [
     // What the spending approver reads of the approved budget of the year after (`NextYearBudgetService`).
     BudgetsReadFacadeModule,
     LicensingModule,
+    DevicesModule,
     OperatingParametersModule,
     RequestsWorkFacadeModule,
   ],
   providers: [
+    PolicyCrossCheckService,
+    DecisionFactsRepo,
     RequestFactsService,
     PendingSpendListener,
     AssessmentRepo,
@@ -434,7 +439,8 @@ const HTTP_FACING_SERVICES = [
     RequestReadRepo,
     RequestReadAccessService,
     RequestsDashboardApi,
-    RequestsAiSourceApi,
+    RequestsPurchaseInvoiceReadApi,
+    RequestsDecisionFactsApi,
     // The pass of 01/01 and the sweeper that runs it every hour in the API process (ADR-0018).
     YearStartCommitmentsRepo,
     YearStartCommitmentsBatchService,
@@ -451,7 +457,8 @@ const HTTP_FACING_SERVICES = [
     TransferGraceHoldContributions,
     InvoiceDiscrepancyReferralListeners,
     RequestsDashboardApi,
-    RequestsAiSourceApi,
+    RequestsPurchaseInvoiceReadApi,
+    RequestsDecisionFactsApi,
     ...HTTP_FACING_SERVICES,
   ],
 })

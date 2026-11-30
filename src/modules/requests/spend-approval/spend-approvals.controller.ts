@@ -25,6 +25,38 @@ import { SpendDecisionService } from './spend-decision.service';
 import { IdParamDto } from '../spend/spend-submission.dto';
 import { CHECKLIST_ERROR_EXAMPLES } from '../../policies/public/policy-checklist.http-errors';
 import { SPEND_ERROR_EXAMPLES, toRecheckedApiException, toSpendApiException } from '../spend/spend.http-errors';
+import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examples';
+import { PolicyCrossCheckUnconfirmedError } from '../policy-cross-check/policy-cross-check.errors';
+import { toPolicyCrossCheckApiException } from '../policy-cross-check/policy-cross-check.http-errors';
+
+const SPEND_CROSS_CHECK_UNCONFIRMED_EXAMPLE = errorExampleOf(
+  toPolicyCrossCheckApiException(
+    new PolicyCrossCheckUnconfirmedError([
+      {
+        requestId: 'request_example',
+        lineEmployeeId: null,
+        questionCode: '1.7-08',
+        answer: 'YES',
+        systemResult: 'FAIL',
+        factCode: 'SAME_GROUP_HELD',
+        heldPlanName: 'Design Pro',
+        groupName: 'Design',
+      },
+    ]),
+  ),
+);
+
+const INVALID_SPEND_DECISION = {
+  status: HttpStatus.UNPROCESSABLE_ENTITY,
+  description:
+    'The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), or an unexpected field), the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE), an answer is No and the decision approves (POLICY.CHECKLIST_HAS_NO), or conflicting holdings need confirmation (POLICY.CROSS_CHECK_UNCONFIRMED; details.mismatches). No decision or commitment is saved until the conflicting pair is confirmed. A budget recheck that fails still prevents approval. A zero current-year cost creates no commitment; a confirmed cross-check is recorded in the audit only.',
+  examples: [
+    VALIDATION_EXAMPLE,
+    CHECKLIST_ERROR_EXAMPLES.INCOMPLETE,
+    CHECKLIST_ERROR_EXAMPLES.HAS_NO,
+    SPEND_CROSS_CHECK_UNCONFIRMED_EXAMPLE,
+  ],
+} as const;
 
 const AUTH_ERRORS = [UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE] as const;
 const INVALID = {
@@ -127,12 +159,7 @@ export class SpendApprovalsController {
         CHECKLIST_ERROR_EXAMPLES.NOT_IN_FORCE,
       ],
     },
-    {
-      status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description:
-        'The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), or a field that is not of the body, such as the override that no longer exists), the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE), or an answer is No and the decision approves (POLICY.CHECKLIST_HAS_NO).',
-      examples: [VALIDATION_EXAMPLE, CHECKLIST_ERROR_EXAMPLES.INCOMPLETE, CHECKLIST_ERROR_EXAMPLES.HAS_NO],
-    },
+    INVALID_SPEND_DECISION,
   )
   async decide(
     @CurrentPrincipal() actor: AuthenticatedPrincipal,
@@ -140,12 +167,15 @@ export class SpendApprovalsController {
     @Body() body: SpendDecisionBodyDto,
   ) {
     try {
-      const result = await this.decisions.decide(actor, params.id, body);
+      const result = await this.decisions.decide(actor, params.id, body, undefined, {
+        mode: body.decision === 'APPROVE' ? 'ENFORCE' : 'SKIP',
+        confirmations: body.confirmations ?? [],
+      });
       if (result.status === 'BOUNCED') throw toRecheckedApiException(result.reasons, result.to, result.overBy);
 
       return { spendApproval: await this.views.detail(actor, params.id) };
     } catch (error) {
-      throw toSpendApiException(error);
+      throw toPolicyCrossCheckApiException(toSpendApiException(error));
     }
   }
 
@@ -155,7 +185,7 @@ export class SpendApprovalsController {
   @ApiSuccessResponse(BatchDecisionResponseDto, {
     message: 'SPEND_BATCH.DECIDED',
     description:
-      'Answers one checklist for the whole batch and approves or refuses the requests chosen of a batch the caller holds, one by one in the order given, or sends the whole batch back to the head (RETURN: every request the caller holds of it, with the reason of the answers No; the head drops the request at fault and sends a new batch). Each is checked and decided on its own, with its own record and the same answers. One that is not in the batch or is not the caller one, has no spend step, went back to its head when checked again (the requester and the head are told), or could not hold its commitment (COMMITMENT_NOT_HOLDABLE) is skipped with its reason and the others go on. A request the database could not complete for a moment answers RETRYABLE (TRANSIENT_FAILURE): it may not have been written (a connection lost while the change was being saved leaves that open), so send the batch again; the others of the batch were decided. When a batch is sent again, a request the caller already decided with the same decision answers the outcome it was given with the reason ALREADY_DECIDED and nothing more is written; one decided otherwise stays skipped (NO_SPEND_STEP). A refusal gives one reason for all.',
+      'Before approval, unconfirmed holdings conflicts prevent every item write: affected eligible members report CROSS_CHECK_UNCONFIRMED with mismatches, other eligible members report CROSS_CHECK_PENDING. Existing guard reasons take priority and expose no holdings. Resend with confirmations; each request checks holdings again under its own lock and a new conflict skips that request. Answers one checklist for the whole batch and approves or refuses the requests chosen of a batch the caller holds, one by one in the order given, or sends the whole batch back to the head (RETURN: every request the caller holds of it, with the reason of the answers No; the head drops the request at fault and sends a new batch). Each is checked and decided on its own, with its own record and the same answers. One that is not in the batch or is not the caller one, has no spend step, went back to its head when checked again (the requester and the head are told), or could not hold its commitment (COMMITMENT_NOT_HOLDABLE) is skipped with its reason and the others go on. A request the database could not complete for a moment answers RETRYABLE (TRANSIENT_FAILURE): it may not have been written (a connection lost while the change was being saved leaves that open), so send the batch again; the others of the batch were decided. When a batch is sent again, a request the caller already decided with the same decision answers the outcome it was given with the reason ALREADY_DECIDED and nothing more is written; one decided otherwise stays skipped (NO_SPEND_STEP). A refusal gives one reason for all.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,

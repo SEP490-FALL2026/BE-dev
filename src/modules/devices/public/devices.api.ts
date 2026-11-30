@@ -138,4 +138,8 @@ export class DevicesApi {
   recordAccepted(tx: DbTx, credentialId: string, at: Date): Promise<void> {
     return this.sessions.recordAccepted(tx, credentialId, at);
   }
+
+  devicesHeldBy(employeeIds: readonly string[], day: BusinessDate, tx?: DbTx): Promise<Map<string, string[]>> {
+    return this.repo.devicesHeldBy(employeeIds, day, tx);
+  }
 }

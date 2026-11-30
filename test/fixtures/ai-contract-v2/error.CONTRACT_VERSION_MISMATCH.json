@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "CONTRACT_VERSION_MISMATCH",
+    "message": "Synthetic service refusal."
+  }
+}

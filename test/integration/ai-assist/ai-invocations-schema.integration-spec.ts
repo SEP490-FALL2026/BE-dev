@@ -95,7 +95,10 @@ describe('the tables of the AI summary keep one live call for each person and qu
     );
 
     expect(result.rows).toEqual([
-      { typname: 'AiFeature', labels: ['ACCESS_REQUEST_QUEUE_SUMMARY'] },
+      {
+        typname: 'AiFeature',
+        labels: ['ACCESS_REQUEST_QUEUE_SUMMARY', 'ACCESS_REQUEST_ANALYSIS', 'PURCHASE_INVOICE_READING'],
+      },
       {
         typname: 'AiInvocationStatus',
         labels: ['PENDING', 'RUNNING', 'COMPLETED', 'NO_VALID_OUTPUT', 'STALE', 'FAILED'],

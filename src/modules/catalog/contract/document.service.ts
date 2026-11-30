@@ -391,6 +391,26 @@ export class DocumentService {
     return { url, expiresAt };
   }
 
+  async readPurchaseDocument(appUserId: string, id: string) {
+    const document = await this.documents.find(id);
+    if (
+      !document ||
+      document.uploadedByAppUserId !== appUserId ||
+      document.purpose !== 'PURCHASE_DOCUMENT' ||
+      (document.status !== 'PENDING_ATTACH' && document.status !== 'READY') ||
+      document.contentType !== 'application/pdf' ||
+      document.finalObjectKey === null
+    )
+      return null;
+    const organization = await requireDocumentOrganization(this.organizationReads);
+    const key = document.finalObjectKey;
+    return {
+      organizationId: organization.id,
+      sizeBytes: document.sizeBytes,
+      readBytes: (maxBytes: number) => this.storage.readPrefix(key, Math.min(document.sizeBytes, maxBytes)),
+    };
+  }
+
   /** The file, if the person who uploaded it is the one asking; anyone else is told it does not exist. */
   private async ownedBy(actor: AuthenticatedPrincipal, id: string): Promise<DocumentRecord> {
     const document = await this.documents.find(id);

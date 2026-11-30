@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { aiInvocationResultJson } from './invocation-content.json';
+import { JsonColumnShapeError } from '../../../infrastructure/database/json-column.errors';
 import type {
   InvocationKey,
   InvocationMetadata,
@@ -88,6 +89,27 @@ export class AiInvocationRepo {
     return { id: row.id };
   }
 
+  async insertRunning(
+    tx: DbTx,
+    input: Omit<NewInvocation, 'status' | 'errorCode'> & { startedAt: Date },
+  ): Promise<{ id: string }> {
+    return tx.aiInvocation.create({
+      data: {
+        organizationId: input.organizationId,
+        feature: input.feature,
+        actorAppUserId: input.actorAppUserId,
+        actorEmployeeId: input.actorEmployeeId,
+        status: 'RUNNING',
+        providerMode: input.providerMode,
+        sourceRevision: input.sourceRevision,
+        createdAt: input.at,
+        startedAt: input.startedAt,
+        errorCode: null,
+      },
+      select: { id: true },
+    });
+  }
+
   /** The call kept for this queue revision of the person in the mode of the key, if any. */
   async findLive(key: InvocationKey & { sourceRevision: string }, tx?: DbTx): Promise<LiveInvocation | null> {
     const row = await (tx ?? this.prisma).aiInvocation.findFirst({
@@ -152,7 +174,7 @@ export class AiInvocationRepo {
    */
   async findOwned(id: string, actorAppUserId: string, tx?: DbTx): Promise<InvocationRecord | null> {
     const row = await (tx ?? this.prisma).aiInvocation.findFirst({
-      where: { id, actorAppUserId, content: { isNot: null } },
+      where: { id, actorAppUserId, feature: 'ACCESS_REQUEST_QUEUE_SUMMARY', content: { isNot: null } },
       select: {
         id: true,
         organizationId: true,
@@ -171,6 +193,10 @@ export class AiInvocationRepo {
     if (!row) return null;
     const { content, ...invocation } = row;
 
-    return { ...invocation, result: aiInvocationResultJson.decode(content?.result ?? null) };
+    const result = aiInvocationResultJson.decode(content?.result ?? null);
+    if (result !== null && !('total' in result)) {
+      throw new JsonColumnShapeError('ai_invocation_contents', 'result', [{ code: 'custom', path: [] }]);
+    }
+    return { ...invocation, result };
   }
 }

@@ -8,6 +8,19 @@ import type { TicketDecideBody } from '../request-ticket/request-ticket.dto';
 import { RequestTicketNotFoundError } from '../request-ticket/request-ticket.errors';
 import type { VisibleTicket } from '../request-view/request-read-access.service';
 import { TicketNeedDecisionService } from './ticket-need-decision.service';
+import { PolicyCrossCheckUnconfirmedError } from '../policy-cross-check/policy-cross-check.errors';
+import type { CrossCheckInput, CrossCheckResult } from '../policy-cross-check/policy-cross-check.types';
+
+const mismatch: CrossCheckResult = {
+  requestId: 'r2',
+  lineEmployeeId: null,
+  questionCode: '1.2-08',
+  answer: 'YES',
+  systemResult: 'FAIL',
+  factCode: 'SAME_GROUP_HELD',
+  heldPlanName: 'Editor Pro',
+  groupName: 'Design',
+};
 
 const actor: AuthenticatedPrincipal = {
   employeeId: 'head',
@@ -24,6 +37,13 @@ const body: TicketDecideBody = {
   checklist: { policyVersionId: 'policy', answers: [] },
 };
 const judged = { verdict: { policyVersionId: 'policy', answers: [] }, reason: null };
+const activeJudged = {
+  ...judged,
+  verdict: {
+    ...judged.verdict,
+    answers: [{ itemCode: '1.2-08', answer: 'YES', check: 'PERSON', crossCheck: 'SAME_GROUP_HELD' }],
+  },
+};
 const record = (id: string) =>
   ({
     id,
@@ -51,14 +71,16 @@ function build() {
   const checklists = { judge: jest.fn().mockResolvedValue(judged) };
   const decisions = { decide: jest.fn().mockResolvedValue(record('decided')) };
   const requests = { findById: jest.fn().mockResolvedValue(record('r1')) };
+  const crossCheck = { check: jest.fn<Promise<CrossCheckResult[]>, [DbTx, CrossCheckInput]>().mockResolvedValue([]) };
   const service = new TicketNeedDecisionService(
     readAccess as never,
     runner as never,
     checklists as never,
     decisions as never,
     requests as never,
+    crossCheck as never,
   );
-  return { service, readAccess, runner, checklists, decisions, requests };
+  return { service, readAccess, runner, checklists, decisions, requests, crossCheck };
 }
 
 describe('TicketNeedDecisionService', () => {
@@ -72,6 +94,7 @@ describe('TicketNeedDecisionService', () => {
       'r1',
       { decision: 'APPROVE', reason: undefined, checklist: body.checklist },
       judged,
+      { mode: 'COLLECT', confirmations: [] },
     );
   });
 
@@ -254,5 +277,88 @@ describe('TicketNeedDecisionService', () => {
     const unexpected = new Error('unexpected');
     f.decisions.decide.mockRejectedValueOnce(unexpected);
     await expect(f.service.decide(actor, 'ticket', body)).rejects.toBe(unexpected);
+  });
+});
+
+describe('TicketNeedDecisionService cross-check preflight', () => {
+  it('writes none of three eligible items when one mismatch is unconfirmed', async () => {
+    const f = build();
+    f.checklists.judge.mockResolvedValue(activeJudged);
+    f.crossCheck.check.mockRejectedValue(new PolicyCrossCheckUnconfirmedError([mismatch]));
+    expect(await f.service.decide(actor, 'ticket', { ...body, requestIds: ['r1', 'r2', 'r3'] })).toEqual([
+      { requestId: 'r1', outcome: 'SKIPPED', reason: 'CROSS_CHECK_PENDING' },
+      {
+        requestId: 'r2',
+        outcome: 'SKIPPED',
+        reason: 'CROSS_CHECK_UNCONFIRMED',
+        mismatches: [
+          { questionCode: '1.2-08', factCode: 'SAME_GROUP_HELD', heldPlanName: 'Editor Pro', groupName: 'Design' },
+        ],
+      },
+      { requestId: 'r3', outcome: 'SKIPPED', reason: 'CROSS_CHECK_PENDING' },
+    ]);
+    expect(f.decisions.decide).not.toHaveBeenCalled();
+  });
+
+  it('preserves guard reasons and does not read evidence for invisible, foreign or unassigned items', async () => {
+    const f = build();
+    const visible = (await f.readAccess.visibleTicket()) as VisibleTicket;
+    visible.records[0] = { ...record('r1'), needStep: { ...record('r1').needStep, assigneeEmployeeId: 'other' } };
+    visible.visibleIds.delete('r3');
+    f.checklists.judge.mockResolvedValue(activeJudged);
+    f.crossCheck.check.mockRejectedValue(new PolicyCrossCheckUnconfirmedError([mismatch]));
+    expect(await f.service.decide(actor, 'ticket', { ...body, requestIds: ['r1', 'r2', 'r3', 'foreign'] })).toEqual([
+      { requestId: 'r1', outcome: 'SKIPPED', reason: 'NOT_THE_ASSIGNEE' },
+      {
+        requestId: 'r2',
+        outcome: 'SKIPPED',
+        reason: 'CROSS_CHECK_UNCONFIRMED',
+        mismatches: [
+          { questionCode: '1.2-08', factCode: 'SAME_GROUP_HELD', heldPlanName: 'Editor Pro', groupName: 'Design' },
+        ],
+      },
+      { requestId: 'r3', outcome: 'SKIPPED', reason: 'NOT_IN_TICKET' },
+      { requestId: 'foreign', outcome: 'SKIPPED', reason: 'NOT_IN_TICKET' },
+    ]);
+    expect(f.crossCheck.check).toHaveBeenCalledWith(tx, expect.objectContaining({ items: [{ requestId: 'r2' }] }));
+    expect(f.decisions.decide).not.toHaveBeenCalled();
+  });
+
+  it('rechecks in each item transaction after the confirmed preflight and preserves the shared analysis reference', async () => {
+    const f = build();
+    f.checklists.judge.mockResolvedValue(activeJudged);
+    const analysisId = '019a0000-0000-7000-8000-000000000009';
+    const confirmations = [{ requestId: 'r2', questionCode: '1.2-08' }];
+    expect(await f.service.decide(actor, 'ticket', { ...body, confirmations, analysisId })).toEqual([
+      { requestId: 'r1', outcome: 'APPROVED', reason: null },
+      { requestId: 'r2', outcome: 'APPROVED', reason: null },
+    ]);
+    expect(f.crossCheck.check).toHaveBeenCalledTimes(1);
+    expect(f.decisions.decide).toHaveBeenCalledWith(
+      actor,
+      'r2',
+      expect.objectContaining({ analysisId }),
+      activeJudged,
+      { mode: 'COLLECT', confirmations },
+    );
+  });
+
+  it('maps a new mismatch found inside one item after preflight without changing other results', async () => {
+    const f = build();
+    f.checklists.judge.mockResolvedValue(activeJudged);
+    f.decisions.decide
+      .mockResolvedValueOnce(record('r1'))
+      .mockRejectedValueOnce(new PolicyCrossCheckUnconfirmedError([mismatch]));
+    expect(await f.service.decide(actor, 'ticket', body)).toEqual([
+      { requestId: 'r1', outcome: 'APPROVED', reason: null },
+      {
+        requestId: 'r2',
+        outcome: 'SKIPPED',
+        reason: 'CROSS_CHECK_UNCONFIRMED',
+        mismatches: [
+          { questionCode: '1.2-08', factCode: 'SAME_GROUP_HELD', heldPlanName: 'Editor Pro', groupName: 'Design' },
+        ],
+      },
+    ]);
   });
 });

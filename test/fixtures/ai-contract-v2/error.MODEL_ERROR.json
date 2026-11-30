@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "MODEL_ERROR",
+    "message": "Synthetic service refusal."
+  }
+}

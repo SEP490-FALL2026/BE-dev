@@ -3,6 +3,7 @@ import { ApiException } from '../../../infrastructure/http/errors/api.exception'
 import { toUnavailableApiException } from '../../../infrastructure/http/errors/service-unavailable';
 import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examples';
 import {
+  PolicyCrossCheckTextFixedError,
   PolicyDraftNotFoundError,
   PolicyNotFoundError,
   PolicyNotPublishedError,
@@ -34,6 +35,11 @@ export function toLibraryApiException(error: unknown): unknown {
       removed: error.removed,
     });
   }
+  if (error instanceof PolicyCrossCheckTextFixedError) {
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'POLICY_LIBRARY.CROSS_CHECK_TEXT_FIXED', error.message, {
+      items: error.items,
+    });
+  }
   if (error instanceof PolicySystemItemUnknownError) {
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'POLICY.SYSTEM_ITEM_UNKNOWN', error.message, { items: error.items });
   }
@@ -47,6 +53,7 @@ export function toLibraryApiException(error: unknown): unknown {
 const example = (error: Error) => errorExampleOf(toLibraryApiException(error));
 
 export const LIBRARY_ERROR_EXAMPLES = {
+  CROSS_CHECK_TEXT_FIXED: example(new PolicyCrossCheckTextFixedError(['1.2-08'])),
   NOT_FOUND: example(new PolicyNotFoundError()),
   VERSION_NOT_FOUND: example(new PolicyVersionNotFoundError()),
   STEP_NOT_FOUND: example(new PolicyStepNotFoundError()),

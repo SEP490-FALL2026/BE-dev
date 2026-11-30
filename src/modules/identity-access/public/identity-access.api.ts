@@ -204,6 +204,10 @@ export class IdentityAccessApi {
     return appUserId === null ? null : this.accounts.findLoginEmail(appUserId);
   }
 
+  accountIdsOfEmployees(employeeIds: readonly string[], tx?: DbTx): Promise<Map<string, string>> {
+    return this.accounts.accountIdsOfEmployees(employeeIds, tx);
+  }
+
   /** The employee behind each of these accounts, by account id; for a consumer that reads who acted from an audit event (an unlocked read). */
   employeeIdsOfAccounts(appUserIds: readonly string[], tx?: DbTx): Promise<Map<string, string>> {
     return this.accounts.employeeIdsOfAccounts(appUserIds, tx);

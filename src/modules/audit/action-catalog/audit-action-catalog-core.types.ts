@@ -3,8 +3,14 @@ import type { AuditActionEntry } from './audit-action-catalog.types';
 export const CORE_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   // ai-assist
   {
+    action: 'AI_FEEDBACK.RECORDED',
+    label: 'Ghi nhận phản hồi của người duyệt về kết quả phân tích AI',
+    module: 'ai-assist',
+    resourceTypes: ['DecisionAnalysisFeedback'],
+  },
+  {
     action: 'AI_INVOCATION.COMPLETED',
-    label: 'Hoàn tất lượt gọi AI tóm tắt hàng đợi',
+    label: 'Hoàn tất lượt gọi AI phân tích yêu cầu hoặc đọc hóa đơn',
     module: 'ai-assist',
     resourceTypes: ['AiInvocation'],
   },
@@ -16,7 +22,7 @@ export const CORE_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'AI_INVOCATION.FAILED',
-    label: 'Lượt gọi AI tóm tắt hàng đợi thất bại',
+    label: 'Lượt gọi AI phân tích yêu cầu hoặc đọc hóa đơn thất bại',
     module: 'ai-assist',
     resourceTypes: ['AiInvocation'],
   },
@@ -28,7 +34,7 @@ export const CORE_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'AI_INVOCATION.REQUESTED',
-    label: 'Gửi yêu cầu AI tóm tắt hàng đợi',
+    label: 'Gửi yêu cầu cho AI phân tích yêu cầu hoặc đọc hóa đơn',
     module: 'ai-assist',
     resourceTypes: ['AiInvocation'],
   },

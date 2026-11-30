@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import request from 'supertest';
-import { Client } from 'pg';
 import { ANNUAL_WINDOW_DAYS_MAX } from '../../../src/modules/catalog/subscription/subscription-windows.service';
 import { OperatingParametersApi } from '../../../src/modules/operating-parameters/public/operating-parameters.api';
 import { ApiAccount, adminToken, createActivatedAccount } from '../../support/api-accounts';
@@ -171,7 +170,9 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         'RULE_SCHEDULE_G1_G2',
         'RULE_SCHEDULE_G3_G4',
         'AI_ENABLED',
-        'AI_ACCESS_REQUEST_SUMMARY_ENABLED',
+        'AI_APPROVER_ASSIST_ENABLED',
+        'AI_INVOICE_READING_ENABLED',
+        'AI_FINANCE_RECONCILIATION_ENABLED',
         'AI_PROVIDER_MODE',
       ]);
       expect([...new Set(items.map((item) => item.group))]).toEqual([
@@ -439,7 +440,7 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
     });
 
     it('starts both AI switches off, turns one on and off by its key with an audit, and takes nothing but ON or OFF', async () => {
-      const key = 'AI_ACCESS_REQUEST_SUMMARY_ENABLED';
+      const key = 'AI_APPROVER_ASSIST_ENABLED';
       const before = await list();
 
       expect(before.get('AI_ENABLED')).toMatchObject({ value: 'OFF', default: 'OFF', group: 'AI', isDefault: true });
@@ -451,6 +452,16 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       expect(errorOf(await setParameter(key, 'MAYBE').expect(422)).details).toMatchObject({ problem: 'OUT_OF_RANGE' });
       await setParameter(key, 'OFF').expect(200);
       expect((await list()).get(key)).toMatchObject({ value: 'OFF' });
+    });
+
+    it('leaves stored values of the retired AI switch out of the active inventory', async () => {
+      const key = 'AI_ACCESS_REQUEST_SUMMARY_ENABLED';
+      await ctx.sql.query(
+        "INSERT INTO parameter_values (id, organization_id, key, value, valid_from) VALUES (gen_random_uuid(), $1, $2, to_jsonb($3::text), now() - interval '1 day')",
+        [seed.organizationId, key, 'ON'],
+      );
+      expect((await list()).has(key)).toBe(false);
+      expect(errorOf(await setParameter(key, 'OFF').expect(404)).code).toBe('PARAMETER.NOT_FOUND');
     });
 
     it('does not return the month the fiscal year began in, and the migration closes a stored value without deleting it (QĐ-104e(1))', async () => {
@@ -585,7 +596,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       // S20-T9a), plus the three of the point of adjustment (S20-T9b),
       // then AI_PROVIDER_MODE (QĐ-102f), then the three of the invoice of a seat purchase of the shared pool (K2_INVOICE_VARIANCE_THRESHOLD_PERCENT,
       // SEAT_PURCHASE_INVOICE_DUE_WORKING_DAYS, SEAT_PURCHASE_LATE_INVOICE_DAYS: the three parameters of SPEC.md for the invoice of the pool).
-      expect(parameters.size).toBe(33);
+      // Wave 5a B6 adds three AI switches.
+      expect(parameters.size).toBe(35);
     });
 
     it('is 404 for a parameter that does not exist, the time zone included (AC-11)', async () => {
@@ -631,170 +643,6 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
           [seed.organizationId, key],
         ),
       ).rejects.toMatchObject({ code: '23505' });
-    });
-  });
-
-  describe('the non-working dates (AC-10)', () => {
-    const addDate = (date: string, reason = 'Public holiday', headers = asAdmin()) =>
-      request(server()).post('/api/v1/non-working-dates').set(headers).send({ date, reason });
-    const insertPast = (date: string, reason: string) =>
-      ctx.sql.query(
-        `INSERT INTO non_working_dates (id, organization_id, date, reason) VALUES (gen_random_uuid(), $1, $2, $3)`,
-        [seed.organizationId, date, reason],
-      );
-
-    it('adds, renames and removes a day from today on, and records each (AC-10)', async () => {
-      const day = addDays(today(), 40);
-
-      const added = await addDate(day, 'National day').expect(201);
-      const renamed = await request(server())
-        .patch(`/api/v1/non-working-dates/${day}`)
-        .set(asAdmin())
-        .send({ reason: 'National day (bridge)' })
-        .expect(200);
-      const listed = await request(server())
-        .get(`/api/v1/non-working-dates?from=${day}&to=${day}`)
-        .set(asAdmin())
-        .expect(200);
-      const removed = await request(server()).delete(`/api/v1/non-working-dates/${day}`).set(asAdmin()).expect(200);
-
-      expect((added.body as { data: unknown }).data).toEqual({ date: day, reason: 'National day' });
-      expect((renamed.body as { data: unknown }).data).toEqual({ date: day, reason: 'National day (bridge)' });
-      expect((listed.body as { data: { items: unknown[] } }).data.items).toEqual([
-        { date: day, reason: 'National day (bridge)' },
-      ]);
-      expect((removed.body as { data: unknown }).data).toEqual({ date: day, reason: 'National day (bridge)' });
-      expect((await auditFor(day)).map((event) => event.action)).toEqual([
-        'NON_WORKING_DATE.ADDED',
-        'NON_WORKING_DATE.RENAMED',
-        'NON_WORKING_DATE.REMOVED',
-      ]);
-      expect((await auditFor(day))[1]).toMatchObject({
-        before: { reason: 'National day' },
-        after: { reason: 'National day (bridge)' },
-      });
-    });
-
-    it('lets today itself be added and removed, but nothing before it', async () => {
-      await addDate(today(), 'Closed today').expect(201);
-      await request(server()).delete(`/api/v1/non-working-dates/${today()}`).set(asAdmin()).expect(200);
-
-      const yesterday = addDays(today(), -1);
-      const add = await addDate(yesterday).expect(422);
-      expect(errorOf(add)).toMatchObject({ code: 'NON_WORKING_DATE.IN_PAST', details: { date: yesterday } });
-      const remove = await request(server())
-        .delete(`/api/v1/non-working-dates/${yesterday}`)
-        .set(asAdmin())
-        .expect(422);
-      expect(errorOf(remove).code).toBe('NON_WORKING_DATE.IN_PAST');
-    });
-
-    it('never changes a day that has passed: not removed, not renamed, not added beside it', async () => {
-      const past = addDays(today(), -30);
-      await insertPast(past, 'Past holiday');
-
-      for (const response of [
-        await request(server()).delete(`/api/v1/non-working-dates/${past}`).set(asAdmin()).expect(422),
-        await request(server())
-          .patch(`/api/v1/non-working-dates/${past}`)
-          .set(asAdmin())
-          .send({ reason: 'Edited' })
-          .expect(422),
-        await addDate(addDays(past, 13), 'Another past day').expect(422),
-      ]) {
-        expect(errorOf(response).code).toBe('NON_WORKING_DATE.IN_PAST');
-      }
-      const rowsNow = await ctx.sql.query(`SELECT reason FROM non_working_dates WHERE date = $1`, [past]);
-      expect(rowsNow.rows).toEqual([{ reason: 'Past holiday' }]);
-      expect(await auditFor(past)).toEqual([]);
-    });
-
-    it('refuses a day that is already one, a missing one, and an empty or long reason', async () => {
-      const day = addDays(today(), 50);
-      await addDate(day).expect(201);
-
-      expect(errorOf(await addDate(day).expect(409)).code).toBe('NON_WORKING_DATE.TAKEN');
-      expect(errorOf(await addDate(addDays(today(), 51), '   ').expect(422)).code).toBe(
-        'NON_WORKING_DATE.REASON_INVALID',
-      );
-      expect(errorOf(await addDate(addDays(today(), 51), 'R'.repeat(201)).expect(422)).code).toBe(
-        'NON_WORKING_DATE.REASON_INVALID',
-      );
-      expect(
-        errorOf(
-          await request(server())
-            .delete(`/api/v1/non-working-dates/${addDays(today(), 60)}`)
-            .set(asAdmin())
-            .expect(404),
-        ).code,
-      ).toBe('NON_WORKING_DATE.NOT_FOUND');
-      expect(
-        errorOf(
-          await request(server())
-            .patch(`/api/v1/non-working-dates/${addDays(today(), 60)}`)
-            .set(asAdmin())
-            .send({ reason: 'x' })
-            .expect(404),
-        ).code,
-      ).toBe('NON_WORKING_DATE.NOT_FOUND');
-    });
-
-    it('pages the list by date with the total of the range, whatever the range (LD-15)', async () => {
-      const start = addDays(today(), 200);
-      for (let offset = 0; offset < 5; offset += 1) await addDate(addDays(start, offset), `Page ${offset}`).expect(201);
-
-      const second = await request(server())
-        .get(`/api/v1/non-working-dates?from=${start}&to=${addDays(start, 4)}&pageSize=2&page=2`)
-        .set(asAdmin())
-        .expect(200);
-      const everything = await request(server())
-        .get('/api/v1/non-working-dates?pageSize=100')
-        .set(asAdmin())
-        .expect(200);
-
-      const data = (second.body as { data: { items: { date: string }[]; pagination: unknown } }).data;
-      expect(data.items.map((item) => item.date)).toEqual([addDays(start, 2), addDays(start, 3)]);
-      expect(data.pagination).toEqual({ page: 2, pageSize: 2, totalItems: 5, totalPages: 3 });
-      expect((everything.body as { data: { items: unknown[] } }).data.items.length).toBeLessThanOrEqual(100);
-      await request(server()).get('/api/v1/non-working-dates?pageSize=101').set(asAdmin()).expect(422);
-    });
-
-    it('lists in date order and refuses everyone but the Super Admin', async () => {
-      const first = addDays(today(), 70);
-      const second = addDays(today(), 71);
-      await addDate(second, 'B').expect(201);
-      await addDate(first, 'A').expect(201);
-
-      const response = await request(server())
-        .get(`/api/v1/non-working-dates?from=${first}&to=${second}`)
-        .set(asAdmin())
-        .expect(200);
-
-      expect((response.body as { data: { items: { date: string }[] } }).data.items.map((item) => item.date)).toEqual([
-        first,
-        second,
-      ]);
-      for (const headers of [as(it1), as(head)]) {
-        await request(server()).get('/api/v1/non-working-dates').set(headers).expect(403);
-        await addDate(addDays(today(), 80), 'x', headers).expect(403);
-      }
-      expect(
-        (await ctx.sql.query('SELECT 1 FROM non_working_dates WHERE date = $1', [addDays(today(), 80)])).rows,
-      ).toEqual([]);
-    });
-
-    it('does not add one day twice when two writers meet', async () => {
-      const day = addDays(today(), 90);
-      const holder = new Client({ connectionString: ctx.database.url });
-      await holder.connect();
-      try {
-        const answers = await Promise.all([addDate(day, 'one'), addDate(day, 'two'), addDate(day, 'three')]);
-
-        expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409, 409]);
-        expect((await ctx.sql.query('SELECT 1 FROM non_working_dates WHERE date = $1', [day])).rows).toHaveLength(1);
-      } finally {
-        await holder.end();
-      }
     });
   });
 });

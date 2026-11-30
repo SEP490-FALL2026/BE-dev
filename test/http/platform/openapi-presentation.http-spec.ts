@@ -184,7 +184,6 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       response?.content?.['application/json']?.schema;
     /** Operations that read no path, query or body input, so no request can fail validation. */
     const WITHOUT_VALIDATION = [
-      'aiAccessRequestSummarySource',
       'currencyList',
       'deviceSessionGet',
       'employeeDashboardGet',
@@ -293,7 +292,10 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 480 with auditActionList (audit action catalog).
       // 481 with policyDocumentGet (download published policy).
       // 482 with accessRequestTimingSummaryGet (KPI-2 median summary).
-      expect(operations).toHaveLength(482);
+      // 483 with the Finance reconciliation route (W5a B8) and the three decision-analysis routes (W5a B7), minus the three legacy summary operations (W5a T6): 482 + 1.
+      // 484 with decision-analysis feedback (W5a B9).
+      // 486 with two invoice-reading routes (W5a B11): 482 + 4 in all for wave 5.
+      expect(operations).toHaveLength(486);
       expect(missing).toEqual([]);
     });
 

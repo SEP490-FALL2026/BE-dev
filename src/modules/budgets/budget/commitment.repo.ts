@@ -10,6 +10,7 @@ import type {
   HeldCommitment,
   RequestCommitment,
   SeatCommitment,
+  CommitmentFlag,
 } from '../public/budgets.types';
 import { BudgetCommitmentNotHoldableError } from '../public/budgets.errors';
 import { BudgetYearLockRepo } from './budget-year-lock.repo';
@@ -121,6 +122,7 @@ export class CommitmentRepo {
           unattachedReason: current ? null : 'NO_BUDGET',
           snapshotCheckId: input.snapshotCheckId,
           seatMonthlyMinor: input.seatMonthlyMinor ?? null,
+          ...flagData(input.flags),
         },
         select: { id: true },
       });
@@ -241,6 +243,7 @@ export class CommitmentRepo {
       amountMinor: bigint;
       currency: string;
       seatMonthlyMinor: bigint;
+      flags?: readonly CommitmentFlag[];
       now: Date;
     },
   ): Promise<(HeldCommitment & { costCenterId: string }) | null> {
@@ -260,6 +263,7 @@ export class CommitmentRepo {
         currency: input.currency,
         state: 'HELD',
         origin: 'YEAR_START',
+        ...flagData(input.flags),
         seatMonthlyMinor: input.seatMonthlyMinor,
         attachedVersionId: current?.id ?? null,
         attachedAt: current ? input.now : null,
@@ -623,4 +627,8 @@ export class CommitmentRepo {
   invoiceFiguresOf(commitmentIds: readonly string[]) {
     return this.invoices.figuresOf(commitmentIds);
   }
+}
+
+function flagData(flags?: readonly CommitmentFlag[]) {
+  return flags === undefined ? {} : { flags: [...flags] };
 }

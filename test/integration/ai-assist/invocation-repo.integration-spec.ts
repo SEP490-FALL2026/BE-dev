@@ -3,7 +3,7 @@ import { PrismaService } from '../../../src/infrastructure/database/prisma.servi
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { isUniqueViolation } from '../../../src/infrastructure/database/unique-violation';
 import { AiInvocationContentRepo } from '../../../src/modules/ai-assist/invocation/invocation-content.repo';
-import type { QueueContext } from '../../../src/modules/ai-assist/ai-service/ai-service.types';
+import type { InvocationContext } from '../../../src/modules/ai-assist/invocation/invocation-content.json';
 import { AiInvocationRepo } from '../../../src/modules/ai-assist/invocation/invocation.repo';
 import type { InvocationOutcome, NewInvocation } from '../../../src/modules/ai-assist/invocation/invocation.types';
 import {
@@ -14,7 +14,7 @@ import {
 } from '../../support/disposable-database';
 import { testConfig } from '../../support/test-config';
 
-const CONTEXT: QueueContext = {
+const CONTEXT: InvocationContext = {
   generatedAt: '2026-11-04T09:00:00.000Z',
   requests: [
     {
@@ -35,8 +35,8 @@ const OUTCOME: InvocationOutcome = {
   metadata: {
     modelId: 'qwen3-4b',
     modelRevision: 'rev-1',
-    promptVersion: 'access-request-queue-summary-v1',
-    schemaVersion: 'access-request-queue-summary.v1',
+    promptVersion: 'legacy-aqs-v1',
+    schemaVersion: 'aqs-schema-v1',
     configFingerprint: 'f'.repeat(64),
     latencyMs: 900,
     promptTokens: 120,
@@ -103,7 +103,7 @@ describe('AiInvocationRepo (integration, real PostgreSQL)', () => {
   });
 
   /** What the service does when it admits a call: the call and its content row, in one transaction. */
-  const insertWithContent = (input: NewInvocation, context: QueueContext = CONTEXT): Promise<{ id: string }> =>
+  const insertWithContent = (input: NewInvocation, context: InvocationContext = CONTEXT): Promise<{ id: string }> =>
     runner.run(async (tx) => {
       const inserted = await repo.insert(tx, input);
       await store.recordAdmitted(tx, {
@@ -220,7 +220,6 @@ describe('AiInvocationRepo (integration, real PostgreSQL)', () => {
 
     const row = await prisma.aiInvocation.findUniqueOrThrow({ where: { id }, include: { content: true } });
     expect(row).toMatchObject({ status: 'FAILED', errorCode: 'AI.PROVIDER_TIMEOUT', promptTokens: null });
-    // That a late run then writes no content is pinned over HTTP on PostgreSQL: queue-summary-failures, 'its late COMPLETED end changes nothing'.
     // A failed call no longer holds the revision: the next one may be recorded.
     await expect(repo.findLive(input)).resolves.toBeNull();
     await expect(insertWithContent(call({ actorAppUserId: input.actorAppUserId }))).resolves.toEqual({

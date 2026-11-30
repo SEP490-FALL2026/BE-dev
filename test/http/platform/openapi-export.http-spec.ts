@@ -59,14 +59,18 @@ describe('OpenAPI export (spawned process)', () => {
     expect(findOpenApi30Violations(committed)).toEqual([]);
   });
 
-  it('pins only openapi.json to LF in the repository attributes (GATE-EOL=A)', () => {
+  it('pins the generated OpenAPI line endings and preserves the contract fixtures byte for byte', () => {
     const rules = readFileSync(join(PROJECT_ROOT, '.gitattributes'), 'utf8')
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line !== '' && !line.startsWith('#'));
 
-    // Exactly one narrow rule: no repository-wide `* text=auto eol=lf`, no renormalization of unrelated files.
-    expect(rules).toEqual(['openapi.json text eol=lf']);
+    // Exactly the named artifacts: no repository-wide `* text=auto eol=lf`, no renormalization of unrelated files.
+    expect(rules).toEqual([
+      'openapi.json text eol=lf',
+      'docs/reviews/redesign-w5-ai-2026-11-29/contract-v2/** -text',
+      'test/fixtures/ai-contract-v2/** -text',
+    ]);
   });
 
   it(

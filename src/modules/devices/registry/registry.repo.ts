@@ -401,4 +401,22 @@ export class RegistryRepo {
       validUntil: row.validUntil,
     }));
   }
+
+  /** Current effective custody, batched by the holder rather than by machine. */
+  async devicesHeldBy(employeeIds: readonly string[], day: BusinessDate, tx?: DbTx): Promise<Map<string, string[]>> {
+    const result = new Map(employeeIds.map((id) => [id, [] as string[]]));
+    if (employeeIds.length === 0) return result;
+    const rows = await (tx ?? this.prisma).deviceRegistration.findMany({
+      where: {
+        holderEmployeeId: { in: [...employeeIds] },
+        endedAt: null,
+        validFrom: { lte: toDateColumn(day) },
+        OR: [{ validUntil: null }, { validUntil: { gt: toDateColumn(day) } }],
+      },
+      select: { holderEmployeeId: true, deviceId: true },
+      orderBy: { id: 'asc' },
+    });
+    for (const row of rows) result.get(row.holderEmployeeId)?.push(row.deviceId);
+    return result;
+  }
 }

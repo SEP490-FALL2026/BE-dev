@@ -145,4 +145,19 @@ describe('StructuredJsonLogger', () => {
     expect(entry).toMatchObject({ context: 'LicenseAssignment' });
     expect(entry.stack).toBeUndefined();
   });
+
+  it('handles an Error passed as the trace without throwing or leaking its message', () => {
+    const logger = new StructuredJsonLogger(new RequestContextService());
+    const write = jest.spyOn(process.stderr, 'write').mockReturnValue(true);
+    const error = new Error('private application details');
+    error.stack = error.toString() + '\n    at handler (/app/src/main.ts:10:5)';
+    try {
+      expect(() => logger.error('Failed pass', error)).not.toThrow();
+      const output = String(write.mock.calls[0][0]);
+      expect(output).toContain('at handler');
+      expect(output).not.toContain(error.message);
+    } finally {
+      write.mockRestore();
+    }
+  });
 });

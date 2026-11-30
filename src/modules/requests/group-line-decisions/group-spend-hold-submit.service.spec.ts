@@ -210,6 +210,7 @@ describe('GroupSpendHold (B-5 submit-time price retention)', () => {
       organizationReads as unknown as OrganizationReadApi,
       { endsOfPeople: jest.fn().mockResolvedValue(['2027-02-14', '2027-02-14']) } as unknown as RequestTermEndsService,
       catalog as unknown as CatalogApi,
+      { hasConfirmedCrossCheck: jest.fn().mockResolvedValue(false) } as never,
     );
 
     await holdService.hold(

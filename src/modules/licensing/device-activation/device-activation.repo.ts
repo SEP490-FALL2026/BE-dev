@@ -406,4 +406,16 @@ export class DeviceActivationRepo {
 
     return tx ? run(tx) : this.prisma.$transaction((trx) => run(trx), { isolationLevel: 'RepeatableRead' });
   }
+
+  async openPlansOfDevices(deviceIds: readonly string[], tx?: DbTx): Promise<Map<string, string[]>> {
+    const result = new Map(deviceIds.map((id) => [id, [] as string[]]));
+    if (deviceIds.length === 0) return result;
+    const rows = await (tx ?? this.prisma).deviceActivation.findMany({
+      where: { deviceId: { in: [...deviceIds] }, deactivatedAt: null },
+      select: { deviceId: true, planId: true },
+      orderBy: { id: 'asc' },
+    });
+    for (const row of rows) result.get(row.deviceId)?.push(row.planId);
+    return result;
+  }
 }

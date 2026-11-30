@@ -4,12 +4,16 @@ import { SimulatedAiServiceClient } from './ai-service-simulated-client.service'
 import { AiServiceClient } from './ai-service.types';
 
 class UnconfiguredModel extends AiServiceClient {
-  configured(): boolean {
-    return false;
+  analyzeAccessRequest(): never {
+    throw new Error('the model is never called here');
   }
 
-  summarizeQueue(): never {
+  readInvoice(): never {
     throw new Error('the model is never called here');
+  }
+
+  configured(): boolean {
+    return false;
   }
 }
 

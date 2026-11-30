@@ -33,7 +33,10 @@ export interface MonthReleaseInput {
 }
 
 /** What a request holds against the budget of a Cost Center: one amount for each year its binding payments fall in. */
+export type CommitmentFlag = 'APPROVED_DESPITE_CROSS_CHECK';
+
 export interface CommitmentHoldInput {
+  flags?: readonly CommitmentFlag[];
   organizationId: string;
   requestId: string;
   costCenterId: string;
@@ -64,6 +67,7 @@ export interface YearStartHoldInput {
   items: readonly {
     requestId: string;
     costCenterId: string;
+    flags?: readonly CommitmentFlag[];
     /** The reporting currency: the amounts are converted by the caller, as for the commitment of an approval. */
     currency: string;
     /** The cost of the year, above nothing. */

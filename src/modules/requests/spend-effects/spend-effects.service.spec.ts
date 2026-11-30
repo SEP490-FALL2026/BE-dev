@@ -1,3 +1,6 @@
+import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import type { AuditEventInput } from '../../audit/public/audit.types';
+import type { SpendStepRecord } from '../spend/spend-step.repo';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { CommitmentHoldInput } from '../../budgets/public/budgets.types';
 import { AccessRequestNotPriceableError } from '../access-request/access-request.errors';
@@ -109,6 +112,23 @@ function baseRequest(over: Partial<AccessRequestRecord> = {}): AccessRequestReco
 }
 
 describe('SpendEffectsService (W3-07 monthly slicing on hold)', () => {
+  it('forwards an optional cross-check flag without changing the amount or monthly slices', async () => {
+    const f = makeService();
+    await f.service.hold(TX, ACTOR, baseRequest(), 'chk-1', NOW, undefined, ['APPROVED_DESPITE_CROSS_CHECK']);
+    const input = f.holdForRequest.mock.calls[0][2];
+    expect(input).toMatchObject({
+      flags: ['APPROVED_DESPITE_CROSS_CHECK'],
+      items: [{ year: 2026, amountMinor: 1_000_000n }],
+    });
+    expect(input.months).toHaveLength(2);
+  });
+  it('does not create a flagged commitment when the current-year amount is zero', async () => {
+    const f = makeService({ yearCostMinor: 0n });
+    await expect(
+      f.service.hold(TX, ACTOR, baseRequest(), 'chk-1', NOW, undefined, ['APPROVED_DESPITE_CROSS_CHECK']),
+    ).resolves.toMatchObject({ id: 'chk-1' });
+    expect(f.holdForRequest).not.toHaveBeenCalled();
+  });
   it('passes monthly seat counts for K2 commitments from approval month through year end (Ca A: Nov, Dec)', async () => {
     const { service, holdForRequest } = makeService({ provisioningType: 'K2', today: '2026-11-15' });
 
@@ -237,5 +257,97 @@ describe('SpendEffectsService (W3-07 monthly slicing on hold)', () => {
       { month: '2027-05-01', seatCount: 2 },
       { month: '2027-06-01', seatCount: 1 },
     ]);
+  });
+});
+
+const actor: AuthenticatedPrincipal = {
+  employeeId: 'approver',
+  appUserId: 'account',
+  subject: 'account',
+  sessionId: 'session',
+  roles: ['SPENDING_APPROVER'],
+  directRoles: ['SPENDING_APPROVER'],
+};
+const tx = {} as DbTx;
+const now = new Date('2026-11-30T00:00:00.000Z');
+const step = { id: 'step' } as SpendStepRecord;
+const record = (mode: 'ONE_STEP' | 'VIA_HEAD') =>
+  ({
+    id: 'request',
+    organizationId: 'org',
+    departmentId: 'department',
+    routing: { mode },
+  }) as unknown as AccessRequestRecord;
+
+function build() {
+  const requests = { setOneStepBlockedReason: jest.fn().mockResolvedValue(undefined) };
+  const decisions = { recordReturn: jest.fn().mockResolvedValue(undefined) };
+  const audit = { record: jest.fn<Promise<void>, [DbTx, AuditEventInput]>().mockResolvedValue(undefined) };
+  const service = new SpendEffectsService(
+    requests as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    audit as never,
+    decisions as never,
+    {} as never,
+  );
+  return { service, requests, decisions, audit };
+}
+
+describe('spend return audit analysis reference (W5a SPEC 6.2.1(10))', () => {
+  it.each([undefined, '019a0000-0000-7000-8000-000000000009'])(
+    'keeps the existing return record and optionally adds analysisId %s',
+    async (analysisId) => {
+      const f = build();
+      await expect(
+        f.service.returnByApprover(tx, actor, record('VIA_HEAD'), step, {
+          now,
+          reason: 'Need more evidence',
+          ...(analysisId === undefined ? {} : { analysisId }),
+        }),
+      ).resolves.toEqual({ requestState: 'AWAITING_SPEND_SUBMISSION' });
+      expect(f.decisions.recordReturn).toHaveBeenCalledWith(tx, {
+        organizationId: 'org',
+        requestId: 'request',
+        stepId: 'step',
+        departmentId: 'department',
+        reason: 'Need more evidence',
+        decidedByEmployeeId: 'approver',
+        decidedAt: now,
+        requestState: 'AWAITING_SPEND_SUBMISSION',
+      });
+      expect(f.audit.record).toHaveBeenCalledTimes(1);
+      expect(f.audit.record.mock.calls[0][1]).toMatchObject({
+        action: 'ACCESS_REQUEST.SPEND_RETURNED',
+        resourceId: 'step',
+      });
+      expect(f.audit.record.mock.calls[0][1].after).toEqual({
+        requestId: 'request',
+        stepId: 'step',
+        decision: 'RETURNED',
+        reason: 'Need more evidence',
+        requestState: 'AWAITING_SPEND_SUBMISSION',
+        to: 'HEAD',
+        ...(analysisId === undefined ? {} : { analysisId }),
+      });
+      expect(f.requests.setOneStepBlockedReason).not.toHaveBeenCalled();
+    },
+  );
+  it('keeps the one-step return destination and clears its blocked reason with the same analysis reference', async () => {
+    const f = build();
+    await expect(
+      f.service.returnByApprover(tx, actor, record('ONE_STEP'), step, {
+        now,
+        reason: 'Please clarify',
+        analysisId: '019a0000-0000-7000-8000-000000000009',
+      }),
+    ).resolves.toEqual({ requestState: 'AWAITING_REQUESTER_REVISION' });
+    expect(f.requests.setOneStepBlockedReason).toHaveBeenCalledWith(tx, 'request', null);
+    expect(f.audit.record.mock.calls[0][1].after).toMatchObject({
+      to: 'REQUESTER',
+      analysisId: '019a0000-0000-7000-8000-000000000009',
+    });
   });
 });

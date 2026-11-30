@@ -61,6 +61,7 @@ async function held(
   };
   const budgets = {
     listRequestsHoldingYear: jest.fn().mockResolvedValue(new Set()),
+    yearStartFlagsOf: jest.fn().mockResolvedValue(new Map()),
     holdYearStart: jest.fn((_tx: unknown, hold: { items: { requestId: string }[] }) =>
       Promise.resolve({ created: hold.items, alreadyHeld: [], refused: [] }),
     ),
@@ -86,6 +87,7 @@ async function held(
     grants as never,
     organization as never,
     { record: jest.fn().mockResolvedValue(undefined) } as never,
+    { confirmedCrossCheckRequests: jest.fn().mockResolvedValue(new Set()) } as never,
   );
 
   await service.commitBatch(tx as never, options.pass ?? PASS, null);

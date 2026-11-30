@@ -154,6 +154,10 @@ export const REQUESTS_SUCCESS_MESSAGES: Readonly<Record<string, UserMessageEntry
     vi: 'Đã lấy thông tin hóa đơn mua sắm.',
     en: 'Fetched the purchase invoice.',
   },
+  'PURCHASE_INVOICE.RECONCILIATION_FOUND': {
+    vi: 'Đã lấy bảng đối chiếu hóa đơn mua sắm.',
+    en: 'Fetched the purchase invoice reconciliation.',
+  },
   'PURCHASE_INVOICE.RESUBMITTED': {
     vi: 'Đã gửi lại hóa đơn mua sắm.',
     en: 'Resubmitted the purchase invoice.',

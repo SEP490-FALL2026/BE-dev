@@ -55683,7 +55683,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The commitments, the newest first, each with its request (the software and plan, who sent it, how many people it is for, when the spend was approved), Cost Center, year and amount, what is still held, what invoices have turned into an expense, and whether it is attached to the budget of its year or waits for one (no budget yet). Narrowed by `state`, `attached`, the year, the Cost Center or the request. Finance reads every commitment; the head of a department reads those of the Cost Centers they head.",
+            "description": "The commitments, the newest first, each with its request (the software and plan, who sent it, how many people it is for, when the spend was approved), Cost Center, year and amount, what is still held, what invoices have turned into an expense, and whether it is attached to the budget of its year or waits for one (no budget yet). Narrowed by `state`, `attached`, the year, the Cost Center or the request. Finance reads every commitment; the head of a department reads those of the Cost Centers they head. Each item includes flags: Finance sees APPROVED_DESPITE_CROSS_CHECK when an approved person had a confirmed cross-check mismatch; Manager receives an empty array. A zero current-year cost creates no commitment, so the confirmation is recorded only in the CROSS_CHECK_OVERRIDDEN audit.",
             "content": {
               "application/json": {
                 "schema": {
@@ -84748,552 +84748,6 @@
         "tags": ["notifications"]
       }
     },
-    "/api/v1/ai/access-request-summaries/source": {
-      "get": {
-        "operationId": "aiAccessRequestSummarySource",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "The revision of the queue of approval steps given to the caller now, how many steps a summary would cover (at most 20) and how many it would leave out. Send the revision when asking for a summary. The AI service is not called and nothing is written. With no step waiting the answer is still 200, with stepCount 0.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    { "$ref": "#/components/schemas/QueueSummarySourceResponseDto" },
-                    { "properties": { "message": { "example": "AI.SUMMARY_SOURCE_READ" } } }
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication is required or the token is no longer valid.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "AUTHENTICATION_REQUIRED": {
-                    "summary": "A Bearer access token is required.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "AUTHENTICATION_REQUIRED",
-                        "message": "A Bearer access token is required.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "INVALID_ACCESS_TOKEN": {
-                    "summary": "The access token is invalid.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "INVALID_ACCESS_TOKEN",
-                        "message": "The access token is invalid.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The AI summary of the queue is switched off (AI.DISABLED).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "AI.DISABLED": {
-                    "summary": "The AI summary of the queue is switched off.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "AI.DISABLED",
-                        "message": "The AI summary of the queue is switched off.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "HTTP_TOO_MANY_REQUESTS": {
-                    "summary": "The request could not be processed.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "HTTP_TOO_MANY_REQUESTS",
-                        "message": "The request could not be processed.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "TOKEN_VERIFICATION_UNAVAILABLE": {
-                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
-                        "message": "Authentication is temporarily unavailable. Retry shortly.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SERVICE_UNAVAILABLE": {
-                    "summary": "The service is temporarily unavailable. Retry shortly.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SERVICE_UNAVAILABLE",
-                        "message": "The service is temporarily unavailable. Retry shortly.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [{ "bearer": [] }],
-        "summary": "Read the queue a summary would cover",
-        "tags": ["ai-assist"]
-      }
-    },
-    "/api/v1/ai/access-request-summaries": {
-      "post": {
-        "operationId": "aiAccessRequestSummaryCreate",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateQueueSummaryBodyDto" } } }
-        },
-        "responses": {
-          "202": {
-            "description": "The call is recorded and runs in the background; read it with GET until it is no longer PENDING or RUNNING. Asking again for the same revision gives the call already kept for it. When the steps of the caller cannot be read the answer is still 202, with status FAILED: nothing was sent to the model and the queue read by hand is unchanged. The model is never called when no step waits for the caller. In the MODEL mode with no AI service configured the answer is 503 AI.PROVIDER_UNAVAILABLE and nothing is written; the SIMULATED mode needs no AI service.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    { "$ref": "#/components/schemas/QueueSummaryAcceptedResponseDto" },
-                    { "properties": { "message": { "example": "AI.SUMMARY_ACCEPTED" } } }
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "HTTP_BAD_REQUEST": {
-                    "summary": "The request could not be processed.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "HTTP_BAD_REQUEST",
-                        "message": "The request could not be processed.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication is required or the token is no longer valid.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "AUTHENTICATION_REQUIRED": {
-                    "summary": "A Bearer access token is required.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "AUTHENTICATION_REQUIRED",
-                        "message": "A Bearer access token is required.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "INVALID_ACCESS_TOKEN": {
-                    "summary": "The access token is invalid.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "INVALID_ACCESS_TOKEN",
-                        "message": "The access token is invalid.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The AI summary of the queue is switched off (AI.DISABLED), or no approval step waits for the caller (AI.NO_ASSIGNED_STEPS).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "AI.DISABLED": {
-                    "summary": "The AI summary of the queue is switched off.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "AI.DISABLED",
-                        "message": "The AI summary of the queue is switched off.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "AI.NO_ASSIGNED_STEPS": {
-                    "summary": "No approval step waits for this person.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "AI.NO_ASSIGNED_STEPS",
-                        "message": "No approval step waits for this person.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The queue changed since the revision was read (AI.SOURCE_STALE): read it again and ask again.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "AI.SOURCE_STALE": {
-                    "summary": "The queue changed since it was read. Read it again.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "AI.SOURCE_STALE",
-                        "message": "The queue changed since it was read. Read it again.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "HTTP_PAYLOAD_TOO_LARGE": {
-                    "summary": "The request could not be processed.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "HTTP_PAYLOAD_TOO_LARGE",
-                        "message": "The request could not be processed.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
-                    "summary": "The request could not be processed.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
-                        "message": "The request could not be processed.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "The request is invalid (VALIDATION_ERROR).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "VALIDATION_ERROR": {
-                    "summary": "Request validation failed.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "VALIDATION_ERROR",
-                        "message": "Request validation failed.",
-                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "HTTP_TOO_MANY_REQUESTS": {
-                    "summary": "The request could not be processed.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "HTTP_TOO_MANY_REQUESTS",
-                        "message": "The request could not be processed.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "TOKEN_VERIFICATION_UNAVAILABLE": {
-                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
-                        "message": "Authentication is temporarily unavailable. Retry shortly.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SERVICE_UNAVAILABLE": {
-                    "summary": "The service is temporarily unavailable. Retry shortly.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SERVICE_UNAVAILABLE",
-                        "message": "The service is temporarily unavailable. Retry shortly.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "AI.PROVIDER_UNAVAILABLE": {
-                    "summary": "No AI service is available.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "AI.PROVIDER_UNAVAILABLE",
-                        "message": "No AI service is available.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [{ "bearer": [] }],
-        "summary": "Ask for a summary of my approval queue",
-        "tags": ["ai-assist"]
-      }
-    },
-    "/api/v1/ai/access-request-summaries/{invocationId}": {
-      "get": {
-        "operationId": "aiAccessRequestSummaryGet",
-        "parameters": [
-          { "name": "invocationId", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
-        ],
-        "responses": {
-          "200": {
-            "description": "The summary of the caller read against the queue now: a line shows only while its step still waits for the caller, omittedCount counts the steps still theirs that it leaves out, and sourceStale says the queue changed since it was composed. A call that shows nothing carries its state in status and errorCode (AI.PROVIDER_UNAVAILABLE, AI.PROVIDER_TIMEOUT, AI.OUTPUT_INVALID, AI.NO_VALID_OUTPUT, AI.SOURCE_UNREADABLE, AI.INTERNAL_ERROR) with 200, never as an HTTP error; the queue read by hand is unchanged.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    { "$ref": "#/components/schemas/QueueSummaryResponseDto" },
-                    { "properties": { "message": { "example": "AI.SUMMARY_READ" } } }
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication is required or the token is no longer valid.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "AUTHENTICATION_REQUIRED": {
-                    "summary": "A Bearer access token is required.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "AUTHENTICATION_REQUIRED",
-                        "message": "A Bearer access token is required.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "INVALID_ACCESS_TOKEN": {
-                    "summary": "The access token is invalid.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "INVALID_ACCESS_TOKEN",
-                        "message": "The access token is invalid.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "There is no such summary, or it is somebody else's (AI.NOT_FOUND).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "AI.NOT_FOUND": {
-                    "summary": "There is no such summary.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "AI.NOT_FOUND",
-                        "message": "There is no such summary.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "The request is invalid (VALIDATION_ERROR).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "VALIDATION_ERROR": {
-                    "summary": "Request validation failed.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "VALIDATION_ERROR",
-                        "message": "Request validation failed.",
-                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "HTTP_TOO_MANY_REQUESTS": {
-                    "summary": "The request could not be processed.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "HTTP_TOO_MANY_REQUESTS",
-                        "message": "The request could not be processed.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
-                "examples": {
-                  "TOKEN_VERIFICATION_UNAVAILABLE": {
-                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
-                        "message": "Authentication is temporarily unavailable. Retry shortly.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SERVICE_UNAVAILABLE": {
-                    "summary": "The service is temporarily unavailable. Retry shortly.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SERVICE_UNAVAILABLE",
-                        "message": "The service is temporarily unavailable. Retry shortly.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [{ "bearer": [] }],
-        "summary": "Read a summary of my approval queue",
-        "tags": ["ai-assist"]
-      }
-    },
     "/api/v1/ai/invocations/{invocationId}/content": {
       "get": {
         "operationId": "aiInvocationContentGet",
@@ -85467,6 +84921,1403 @@
         "security": [{ "bearer": [] }],
         "summary": "Read the content of a call of the AI",
         "tags": ["ai-assist"]
+      }
+    },
+    "/api/v1/purchase-invoices/{id}/reconciliation": {
+      "get": {
+        "operationId": "purchaseInvoiceReconciliationGet",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "A comparison of the figures entered by IT with approved quantities, prices and commitments.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/InvoiceReconciliationResponseDto" },
+                    { "properties": { "message": { "example": "PURCHASE_INVOICE.RECONCILIATION_FOUND" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance can read the reconciliation.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The invoice does not exist.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "PURCHASE_INVOICE.NOT_FOUND": {
+                    "summary": "The purchase invoice does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.NOT_FOUND",
+                        "message": "The purchase invoice does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The invoice id must be a UUID.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Read the reconciliation of a purchase invoice",
+        "tags": ["purchase-invoices"]
+      }
+    },
+    "/api/v1/access-requests/{id}/decision-analysis": {
+      "get": {
+        "operationId": "accessRequestDecisionAnalysisGet",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } },
+          { "name": "employeeId", "required": false, "in": "query", "schema": { "format": "uuid", "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "The decision analysis for the caller’s current step.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/DecisionAnalysisResponseDto" },
+                    { "properties": { "message": { "example": "DECISION_ANALYSIS.FOUND" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller must hold an open decision step.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "DECISION_ANALYSIS.NOT_STEP_HOLDER": {
+                    "summary": "The caller does not hold an open decision step for this subject.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DECISION_ANALYSIS.NOT_STEP_HOLDER",
+                        "message": "The caller does not hold an open decision step for this subject.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested subject does not exist.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "DECISION_ANALYSIS.NOT_FOUND": {
+                    "summary": "The decision analysis subject does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DECISION_ANALYSIS.NOT_FOUND",
+                        "message": "The decision analysis subject does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request parameters are invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "DECISION_ANALYSIS.EMPLOYEE_REQUIRED": {
+                    "summary": "An employee is required for a group request.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DECISION_ANALYSIS.EMPLOYEE_REQUIRED",
+                        "message": "An employee is required for a group request.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Read the decision analysis of a request",
+        "tags": ["ai-assist"]
+      }
+    },
+    "/api/v1/request-tickets/{id}/decision-analysis": {
+      "get": {
+        "operationId": "requestTicketDecisionAnalysisGet",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Decision analyses for the ticket items currently assigned to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/TicketDecisionAnalysisResponseDto" },
+                    { "properties": { "message": { "example": "DECISION_ANALYSIS.FOUND" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller must hold an open decision step.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "DECISION_ANALYSIS.NOT_STEP_HOLDER": {
+                    "summary": "The caller does not hold an open decision step for this subject.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DECISION_ANALYSIS.NOT_STEP_HOLDER",
+                        "message": "The caller does not hold an open decision step for this subject.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested subject does not exist.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "DECISION_ANALYSIS.NOT_FOUND": {
+                    "summary": "The decision analysis subject does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DECISION_ANALYSIS.NOT_FOUND",
+                        "message": "The decision analysis subject does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request parameters are invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Read the decision analysis of a ticket",
+        "tags": ["ai-assist"]
+      }
+    },
+    "/api/v1/decision-analyses": {
+      "get": {
+        "operationId": "decisionAnalysisList",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": { "minimum": 1, "maximum": 1000000, "default": 1, "type": "integer" }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": { "minimum": 1, "maximum": 20, "default": 20, "type": "integer" }
+          },
+          { "name": "level", "required": false, "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of the caller’s analyses, filtered by level before pagination when requested.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/DecisionAnalysisListResponseDto" },
+                    { "properties": { "message": { "example": "DECISION_ANALYSIS.LISTED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request parameters are invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "List decision analyses for open steps assigned to me",
+        "tags": ["ai-assist"]
+      }
+    },
+    "/api/v1/access-requests/{id}/decision-analysis/feedback": {
+      "post": {
+        "operationId": "accessRequestDecisionAnalysisFeedback",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } },
+          { "name": "employeeId", "required": false, "in": "query", "schema": { "format": "uuid", "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/DecisionAnalysisFeedbackBodyDto" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Feedback from the caller who holds the current decision step.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/DecisionAnalysisFeedbackResponseDto" },
+                    { "properties": { "message": { "example": "DECISION_ANALYSIS.FEEDBACK_RECORDED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller must hold an open decision step.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "DECISION_ANALYSIS.NOT_STEP_HOLDER": {
+                    "summary": "The caller does not hold an open decision step for this subject.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DECISION_ANALYSIS.NOT_STEP_HOLDER",
+                        "message": "The caller does not hold an open decision step for this subject.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested subject does not exist.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "DECISION_ANALYSIS.NOT_FOUND": {
+                    "summary": "The decision analysis subject does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DECISION_ANALYSIS.NOT_FOUND",
+                        "message": "The decision analysis subject does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request parameters are invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "DECISION_ANALYSIS.EMPLOYEE_REQUIRED": {
+                    "summary": "An employee is required for a group request.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DECISION_ANALYSIS.EMPLOYEE_REQUIRED",
+                        "message": "An employee is required for a group request.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Record feedback on a decision analysis",
+        "tags": ["ai-assist"]
+      }
+    },
+    "/api/v1/purchase-invoice-readings": {
+      "post": {
+        "operationId": "purchaseInvoiceReadingCreate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/InvoiceReadingBodyDto" } } }
+        },
+        "responses": {
+          "202": {
+            "description": "Queues the uploaded PDF for reading. An existing reading of the same file in the selected mode is returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/InvoiceReadingAcceptedDto" },
+                    { "properties": { "message": { "example": "INVOICE_READING.STARTED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only IT administrators may ask for reading and invoice reading must be enabled.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "AI.DISABLED": {
+                    "summary": "Invoice reading is switched off.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AI.DISABLED",
+                        "message": "Invoice reading is switched off.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The uploaded PDF is unavailable to the caller.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "INVOICE_READING.DOCUMENT_NOT_FOUND": {
+                    "summary": "There is no such uploaded PDF.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVOICE_READING.DOCUMENT_NOT_FOUND",
+                        "message": "There is no such uploaded PDF.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The input must match the documented fields.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVOICE_READING.FILE_TOO_LARGE": {
+                    "summary": "The PDF exceeds 5 MiB.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVOICE_READING.FILE_TOO_LARGE",
+                        "message": "The PDF exceeds 5 MiB.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The account hourly reading limit or HTTP_TOO_MANY_REQUESTS.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AI.RATE_LIMITED": {
+                    "summary": "The account has reached its hourly invoice reading limit.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AI.RATE_LIMITED",
+                        "message": "The account has reached its hourly invoice reading limit.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "AI.PROVIDER_UNAVAILABLE": {
+                    "summary": "No AI service is available.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AI.PROVIDER_UNAVAILABLE",
+                        "message": "No AI service is available.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Read a purchase invoice PDF",
+        "tags": ["purchase-invoice-readings"]
+      }
+    },
+    "/api/v1/purchase-invoice-readings/{id}": {
+      "get": {
+        "operationId": "purchaseInvoiceReadingGet",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns the status and checked fields of a reading started by the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/InvoiceReadingResponseDto" },
+                    { "properties": { "message": { "example": "INVOICE_READING.FOUND" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only IT administrators can read invoice PDFs.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no reading accessible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "INVOICE_READING.NOT_FOUND": {
+                    "summary": "There is no such invoice reading.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVOICE_READING.NOT_FOUND",
+                        "message": "There is no such invoice reading.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The input must match the documented fields.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Read the extracted invoice fields",
+        "tags": ["purchase-invoice-readings"]
       }
     },
     "/api/v1/access-requests/drafts": {
@@ -88696,7 +89547,7 @@
             }
           },
           "422": {
-            "description": "The decision is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), or a field the decision does not take), the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE), or an answer is No and the decision approves (POLICY.CHECKLIST_HAS_NO).",
+            "description": "The decision is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), or a field the decision does not take), the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE), an answer is No and the decision approves (POLICY.CHECKLIST_HAS_NO), or an approval needs confirmation of conflicting holdings (POLICY.CROSS_CHECK_UNCONFIRMED; details.mismatches). No decision is saved until every conflicting pair is confirmed.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -88735,6 +89586,28 @@
                         "details": {
                           "stepCode": "1.2",
                           "items": [{ "code": "1.2-05", "text": "The tools they have do not meet the need" }]
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "POLICY.CROSS_CHECK_UNCONFIRMED": {
+                    "summary": "Cross-check mismatches must be confirmed before approval.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY.CROSS_CHECK_UNCONFIRMED",
+                        "message": "Cross-check mismatches must be confirmed before approval.",
+                        "details": {
+                          "mismatches": [
+                            {
+                              "requestId": "request_example",
+                              "questionCode": "1.2-08",
+                              "factCode": "SAME_GROUP_HELD",
+                              "heldPlanName": "Design Pro",
+                              "groupName": "Design"
+                            }
+                          ]
                         },
                         "requestId": "req_example"
                       }
@@ -89377,7 +90250,7 @@
         },
         "responses": {
           "200": {
-            "description": "Judges one checklist before deciding selected items in position order, each in its own transaction. Only the assignee of each need step may decide it. Refusals and returns affect selected items only. Invisible members report NOT_IN_TICKET at their position; selected IDs outside the ticket report NOT_IN_TICKET after members in input order. A repeated matching decision by the same caller reports ALREADY_DECIDED without another write; temporary item failures report RETRYABLE. Prior item decisions remain saved if a later item fails.",
+            "description": "Judges one checklist before deciding selected items in position order, each in its own transaction. Only the assignee of each need step may decide it. Before an approval, unconfirmed conflicting holdings prevent every item write: conflicting eligible items report CROSS_CHECK_UNCONFIRMED with mismatches; other eligible items report CROSS_CHECK_PENDING. Resend with confirmations for those pairs. Items blocked by existing guards keep their reason and expose no holdings. Refusals and returns affect selected items only. Invisible members report NOT_IN_TICKET at their position; selected IDs outside the ticket report NOT_IN_TICKET after members in input order. A repeated matching decision by the same caller reports ALREADY_DECIDED without another write; temporary item failures report RETRYABLE. Each item rechecks holdings under its request lock; a new conflict skips that item, and prior item decisions remain saved if a later item fails.",
             "content": {
               "application/json": {
                 "schema": {
@@ -89659,7 +90532,7 @@
         },
         "responses": {
           "200": {
-            "description": "Judges one checklist before processing selected items in position order, each in its own transaction. Only the spending approver holding each step may decide it. Two-step requests report USE_BATCH before any decision. Returns affect selected items only and send one-step requests back to their requester. A failed budget recheck reports RECHECKED_RETURNED_TO_REQUESTER. Invisible members report NOT_IN_TICKET at their position; selected IDs outside the ticket report NOT_IN_TICKET after members in input order. Matching retries by the same caller report ALREADY_DECIDED without another write; temporary failures report RETRYABLE. Previously decided items remain saved if a later item fails.",
+            "description": "Judges one checklist before processing selected items in position order, each in its own transaction. Before approval, an unconfirmed holdings conflict prevents every item write: affected eligible items report CROSS_CHECK_UNCONFIRMED with mismatches, other eligible items report CROSS_CHECK_PENDING. Blocked items keep their existing reason and expose no holdings. Resend with confirmations for the conflicting pairs; each item checks holdings again under its request lock, so a newly found conflict skips that item. Only the spending approver holding each step may decide it. Two-step requests report USE_BATCH before any decision. Returns affect selected items only and send one-step requests back to their requester. A failed budget recheck reports RECHECKED_RETURNED_TO_REQUESTER. Invisible members report NOT_IN_TICKET at their position; selected IDs outside the ticket report NOT_IN_TICKET after members in input order. Matching retries by the same caller report ALREADY_DECIDED without another write; temporary failures report RETRYABLE. Previously decided items remain saved if a later item fails.",
             "content": {
               "application/json": {
                 "schema": {
@@ -95740,7 +96613,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), or a field that is not of the body, such as the override that no longer exists), the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE), or an answer is No and the decision approves (POLICY.CHECKLIST_HAS_NO).",
+            "description": "The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), or an unexpected field), the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE), an answer is No and the decision approves (POLICY.CHECKLIST_HAS_NO), or conflicting holdings need confirmation (POLICY.CROSS_CHECK_UNCONFIRMED; details.mismatches). No decision or commitment is saved until the conflicting pair is confirmed. A budget recheck that fails still prevents approval. A zero current-year cost creates no commitment; a confirmed cross-check is recorded in the audit only.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -95779,6 +96652,28 @@
                         "details": {
                           "stepCode": "1.2",
                           "items": [{ "code": "1.2-05", "text": "The tools they have do not meet the need" }]
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "POLICY.CROSS_CHECK_UNCONFIRMED": {
+                    "summary": "Cross-check mismatches must be confirmed before approval.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY.CROSS_CHECK_UNCONFIRMED",
+                        "message": "Cross-check mismatches must be confirmed before approval.",
+                        "details": {
+                          "mismatches": [
+                            {
+                              "requestId": "request_example",
+                              "questionCode": "1.7-08",
+                              "factCode": "SAME_GROUP_HELD",
+                              "heldPlanName": "Design Pro",
+                              "groupName": "Design"
+                            }
+                          ]
                         },
                         "requestId": "req_example"
                       }
@@ -95859,7 +96754,7 @@
         },
         "responses": {
           "200": {
-            "description": "Answers one checklist for the whole batch and approves or refuses the requests chosen of a batch the caller holds, one by one in the order given, or sends the whole batch back to the head (RETURN: every request the caller holds of it, with the reason of the answers No; the head drops the request at fault and sends a new batch). Each is checked and decided on its own, with its own record and the same answers. One that is not in the batch or is not the caller one, has no spend step, went back to its head when checked again (the requester and the head are told), or could not hold its commitment (COMMITMENT_NOT_HOLDABLE) is skipped with its reason and the others go on. A request the database could not complete for a moment answers RETRYABLE (TRANSIENT_FAILURE): it may not have been written (a connection lost while the change was being saved leaves that open), so send the batch again; the others of the batch were decided. When a batch is sent again, a request the caller already decided with the same decision answers the outcome it was given with the reason ALREADY_DECIDED and nothing more is written; one decided otherwise stays skipped (NO_SPEND_STEP). A refusal gives one reason for all.",
+            "description": "Before approval, unconfirmed holdings conflicts prevent every item write: affected eligible members report CROSS_CHECK_UNCONFIRMED with mismatches, other eligible members report CROSS_CHECK_PENDING. Existing guard reasons take priority and expose no holdings. Resend with confirmations; each request checks holdings again under its own lock and a new conflict skips that request. Answers one checklist for the whole batch and approves or refuses the requests chosen of a batch the caller holds, one by one in the order given, or sends the whole batch back to the head (RETURN: every request the caller holds of it, with the reason of the answers No; the head drops the request at fault and sends a new batch). Each is checked and decided on its own, with its own record and the same answers. One that is not in the batch or is not the caller one, has no spend step, went back to its head when checked again (the requester and the head are told), or could not hold its commitment (COMMITMENT_NOT_HOLDABLE) is skipped with its reason and the others go on. A request the database could not complete for a moment answers RETRYABLE (TRANSIENT_FAILURE): it may not have been written (a connection lost while the change was being saved leaves that open), so send the batch again; the others of the batch were decided. When a batch is sent again, a request the caller already decided with the same decision answers the outcome it was given with the reason ALREADY_DECIDED and nothing more is written; one decided otherwise stays skipped (NO_SPEND_STEP). A refusal gives one reason for all.",
             "content": {
               "application/json": {
                 "schema": {
@@ -103682,7 +104577,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), a person twice, a group sent back in part); the decision leaves out people of the step or names others (GROUP_REQUEST.LINES_MISMATCH, with who); the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE) or an answer is No and somebody is approved (POLICY.CHECKLIST_HAS_NO). Nothing is saved.",
+            "description": "The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), a person twice, a group sent back in part); the decision leaves out people of the step or names others (GROUP_REQUEST.LINES_MISMATCH, with who); the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE) or an answer is No and somebody is approved (POLICY.CHECKLIST_HAS_NO). Nothing is saved. Conflicting holdings of an approved person require confirmations for that employee and question (POLICY.CROSS_CHECK_UNCONFIRMED; details.mismatches[].employeeId). Nothing is saved until all approved conflicting people are confirmed. Refused or returned people are not cross-checked; budget and reserve rules still apply.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -103733,6 +104628,29 @@
                         "details": {
                           "stepCode": "1.2",
                           "items": [{ "code": "1.2-05", "text": "The tools they have do not meet the need" }]
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "POLICY.CROSS_CHECK_UNCONFIRMED": {
+                    "summary": "Cross-check mismatches must be confirmed before approval.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY.CROSS_CHECK_UNCONFIRMED",
+                        "message": "Cross-check mismatches must be confirmed before approval.",
+                        "details": {
+                          "mismatches": [
+                            {
+                              "requestId": "request_example",
+                              "questionCode": "1.2-08",
+                              "factCode": "SAME_GROUP_HELD",
+                              "heldPlanName": "Design Pro",
+                              "groupName": "Design",
+                              "employeeId": "employee_example"
+                            }
+                          ]
                         },
                         "requestId": "req_example"
                       }
@@ -104078,7 +104996,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), a group sent back in part); the decision leaves out people whose need is confirmed or names others (GROUP_REQUEST.LINES_MISMATCH, with who); the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE) or an answer is No and somebody is approved (POLICY.CHECKLIST_HAS_NO).",
+            "description": "The body is invalid (VALIDATION_ERROR: a refusal or a return with no reason and no answer No to take it from (issues[0].path = reason), a group sent back in part); the decision leaves out people whose need is confirmed or names others (GROUP_REQUEST.LINES_MISMATCH, with who); the checklist is not answered in full (POLICY.CHECKLIST_INCOMPLETE) or an answer is No and somebody is approved (POLICY.CHECKLIST_HAS_NO). Conflicting holdings of an approved person require confirmations for that employee and question (POLICY.CROSS_CHECK_UNCONFIRMED; details.mismatches[].employeeId). Nothing is saved until all approved conflicting people are confirmed. Refused or returned people are not cross-checked; budget and reserve rules still apply.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -104129,6 +105047,29 @@
                         "details": {
                           "stepCode": "1.2",
                           "items": [{ "code": "1.2-05", "text": "The tools they have do not meet the need" }]
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "POLICY.CROSS_CHECK_UNCONFIRMED": {
+                    "summary": "Cross-check mismatches must be confirmed before approval.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY.CROSS_CHECK_UNCONFIRMED",
+                        "message": "Cross-check mismatches must be confirmed before approval.",
+                        "details": {
+                          "mismatches": [
+                            {
+                              "requestId": "request_example",
+                              "questionCode": "1.7-08",
+                              "factCode": "SAME_GROUP_HELD",
+                              "heldPlanName": "Design Pro",
+                              "groupName": "Design",
+                              "employeeId": "employee_example"
+                            }
+                          ]
                         },
                         "requestId": "req_example"
                       }
@@ -107083,6 +108024,18 @@
                         "requestId": "req_example"
                       }
                     }
+                  },
+                  "POLICY_LIBRARY.CROSS_CHECK_TEXT_FIXED": {
+                    "summary": "Cross-check questions must keep their canonical text and PERSON check.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY_LIBRARY.CROSS_CHECK_TEXT_FIXED",
+                        "message": "Cross-check questions must keep their canonical text and PERSON check.",
+                        "details": { "items": ["1.2-08"] },
+                        "requestId": "req_example"
+                      }
+                    }
                   }
                 }
               }
@@ -107551,6 +108504,18 @@
                         "code": "POLICY.SYSTEM_ITEM_UNKNOWN",
                         "message": "A question the system answers must be one the version in force already had as such; any other question asks the person.",
                         "details": { "items": ["1.2-04"] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "POLICY_LIBRARY.CROSS_CHECK_TEXT_FIXED": {
+                    "summary": "Cross-check questions must keep their canonical text and PERSON check.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "POLICY_LIBRARY.CROSS_CHECK_TEXT_FIXED",
+                        "message": "Cross-check questions must keep their canonical text and PERSON check.",
+                        "details": { "items": ["1.2-08"] },
                         "requestId": "req_example"
                       }
                     }
@@ -134646,6 +135611,11 @@
                       "additionalProperties": false
                     },
                     "state": { "type": "string", "enum": ["HELD", "RELEASED", "EXPENSED"] },
+                    "flags": {
+                      "maxItems": 1,
+                      "type": "array",
+                      "items": { "type": "string", "enum": ["APPROVED_DESPITE_CROSS_CHECK"] }
+                    },
                     "request": {
                       "type": "object",
                       "properties": {
@@ -134698,6 +135668,7 @@
                     "released",
                     "held",
                     "state",
+                    "flags",
                     "request",
                     "invoiced",
                     "invoiceCount",
@@ -134865,6 +135836,11 @@
                     "additionalProperties": false
                   },
                   "state": { "type": "string", "enum": ["HELD", "RELEASED", "EXPENSED"] },
+                  "flags": {
+                    "maxItems": 1,
+                    "type": "array",
+                    "items": { "type": "string", "enum": ["APPROVED_DESPITE_CROSS_CHECK"] }
+                  },
                   "request": {
                     "type": "object",
                     "properties": {
@@ -134917,6 +135893,7 @@
                   "released",
                   "held",
                   "state",
+                  "flags",
                   "request",
                   "invoiced",
                   "invoiceCount",
@@ -143802,149 +144779,6 @@
         "required": ["success", "message", "messageText", "data"],
         "additionalProperties": false
       },
-      "QueueSummarySourceResponseDto": {
-        "type": "object",
-        "properties": {
-          "success": { "type": "boolean", "enum": [true] },
-          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
-          "messageText": { "type": "string", "nullable": true },
-          "data": {
-            "type": "object",
-            "properties": {
-              "queueRevision": { "type": "string", "minLength": 1, "maxLength": 128 },
-              "stepCount": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 20,
-                "description": "How many steps a summary would cover: at most 20; 0 when no step waits for the person."
-              },
-              "omittedCount": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991,
-                "description": "How many steps still given to the person a summary would leave out (past the first 20)."
-              }
-            },
-            "required": ["queueRevision", "stepCount", "omittedCount"],
-            "additionalProperties": false,
-            "nullable": true
-          }
-        },
-        "required": ["success", "message", "messageText", "data"],
-        "additionalProperties": false
-      },
-      "CreateQueueSummaryBodyDto": {
-        "type": "object",
-        "properties": {
-          "queueRevision": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 128,
-            "description": "The revision of the queue the person sees, as `GET /ai/access-request-summaries/source` gave it. A queue that changed since is refused (AI.SOURCE_STALE)."
-          }
-        },
-        "required": ["queueRevision"],
-        "additionalProperties": false
-      },
-      "QueueSummaryAcceptedResponseDto": {
-        "type": "object",
-        "properties": {
-          "success": { "type": "boolean", "enum": [true] },
-          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
-          "messageText": { "type": "string", "nullable": true },
-          "data": {
-            "type": "object",
-            "properties": {
-              "invocationId": {
-                "type": "string",
-                "format": "uuid",
-                "description": "The call to read with `GET /ai/access-request-summaries/{invocationId}`."
-              },
-              "status": {
-                "type": "string",
-                "enum": ["PENDING", "RUNNING", "COMPLETED", "NO_VALID_OUTPUT", "STALE", "FAILED"],
-                "description": "PENDING for a call just started. The same revision asked again gives the call already kept for it, in the state it is in. FAILED when the steps of the person could not be read: the call is recorded as failed (errorCode AI.SOURCE_UNREADABLE when read) and nothing was sent to the model."
-              }
-            },
-            "required": ["invocationId", "status"],
-            "additionalProperties": false,
-            "nullable": true
-          }
-        },
-        "required": ["success", "message", "messageText", "data"],
-        "additionalProperties": false
-      },
-      "QueueSummaryResponseDto": {
-        "type": "object",
-        "properties": {
-          "success": { "type": "boolean", "enum": [true] },
-          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
-          "messageText": { "type": "string", "nullable": true },
-          "data": {
-            "type": "object",
-            "properties": {
-              "invocationId": { "type": "string", "format": "uuid" },
-              "status": {
-                "type": "string",
-                "enum": ["PENDING", "RUNNING", "COMPLETED", "NO_VALID_OUTPUT", "STALE", "FAILED"]
-              },
-              "createdAt": { "type": "string", "format": "date-time" },
-              "sourceStale": {
-                "type": "boolean",
-                "description": "True when the queue of the person changed since the summary was composed."
-              },
-              "simulated": {
-                "type": "boolean",
-                "description": "True khi bản tóm tắt do chế độ giả lập dựng, không phải model AI; FE luôn hiển thị nhãn 'Giả lập — không phải AI'."
-              },
-              "omittedCount": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991,
-                "description": "How many steps still given to the person the summary leaves out: past the first 20, or whose line did not pass the checks."
-              },
-              "lines": {
-                "maxItems": 20,
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "requestId": { "type": "string", "format": "uuid" },
-                    "stepId": { "type": "string", "format": "uuid" },
-                    "stepKind": { "type": "string", "enum": ["NEED_APPROVAL", "SPEND_APPROVAL"] },
-                    "summary": {
-                      "type": "string",
-                      "description": "One checked line about the step, in Vietnamese. Any amount in it was written from the request, not by the model."
-                    }
-                  },
-                  "required": ["requestId", "stepId", "stepKind", "summary"],
-                  "additionalProperties": false
-                },
-                "description": "The checked lines whose step still waits for the person, in the order of the queue; at most 20."
-              },
-              "errorCode": {
-                "description": "Why a call shows nothing, when it does not: AI.PROVIDER_UNAVAILABLE, AI.PROVIDER_TIMEOUT, AI.OUTPUT_INVALID, AI.NO_VALID_OUTPUT, AI.SOURCE_UNREADABLE or AI.INTERNAL_ERROR. A state of the call read here, never an HTTP error.",
-                "type": "string",
-                "nullable": true
-              }
-            },
-            "required": [
-              "invocationId",
-              "status",
-              "createdAt",
-              "sourceStale",
-              "simulated",
-              "omittedCount",
-              "lines",
-              "errorCode"
-            ],
-            "additionalProperties": false,
-            "nullable": true
-          }
-        },
-        "required": ["success", "message", "messageText", "data"],
-        "additionalProperties": false
-      },
       "InvocationContentResponseDto": {
         "type": "object",
         "properties": {
@@ -143989,6 +144823,858 @@
               }
             },
             "required": ["invocationId", "providerMode", "context", "promptText", "rawResponse", "parsed", "result"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "InvoiceReconciliationResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "reconciliation": {
+                "type": "object",
+                "properties": {
+                  "rows": {
+                    "minItems": 7,
+                    "maxItems": 7,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field": {
+                          "type": "string",
+                          "enum": [
+                            "quantity",
+                            "unitPriceOriginal",
+                            "net",
+                            "deductibleTax",
+                            "nonDeductibleTax",
+                            "issuedOn",
+                            "serviceMonth"
+                          ]
+                        },
+                        "entered": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                            { "type": "string" },
+                            {
+                              "type": "object",
+                              "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                              "required": ["amount", "currency"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "approved": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                            { "type": "string" },
+                            {
+                              "type": "object",
+                              "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                              "required": ["amount", "currency"],
+                              "additionalProperties": false
+                            }
+                          ],
+                          "nullable": true
+                        },
+                        "file": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                            { "type": "string" },
+                            {
+                              "type": "object",
+                              "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                              "required": ["amount", "currency"],
+                              "additionalProperties": false
+                            }
+                          ],
+                          "nullable": true
+                        },
+                        "mismatch": { "type": "boolean" },
+                        "fileMismatch": { "type": "boolean" }
+                      },
+                      "required": ["field", "entered", "approved", "file", "mismatch", "fileMismatch"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "flags": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": { "type": "string", "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT"] }
+                  }
+                },
+                "required": ["rows", "flags"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["reconciliation"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "DecisionAnalysisResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "analysis": {
+                "type": "object",
+                "properties": {
+                  "analysisId": { "type": "string", "format": "uuid", "nullable": true },
+                  "level": { "type": "string", "enum": ["NO_ISSUE_FOUND", "CONSIDER", "ASK_MORE"] },
+                  "modelStatus": { "type": "string", "enum": ["OFF", "PENDING", "DONE", "FAILED"] },
+                  "simulated": { "type": "boolean" },
+                  "provisional": { "type": "boolean" },
+                  "sourcesChecked": {
+                    "type": "object",
+                    "properties": {
+                      "done": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                      "total": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 }
+                    },
+                    "required": ["done", "total"],
+                    "additionalProperties": false
+                  },
+                  "policyPassed": {
+                    "type": "object",
+                    "properties": {
+                      "passed": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                      "total": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 }
+                    },
+                    "required": ["passed", "total"],
+                    "additionalProperties": false
+                  },
+                  "invocationId": { "type": "string", "format": "uuid", "nullable": true },
+                  "requestId": { "type": "string", "format": "uuid" },
+                  "employeeId": { "type": "string", "format": "uuid" },
+                  "stepId": { "type": "string", "format": "uuid" },
+                  "stepKind": { "type": "string", "enum": ["NEED", "SPEND"] },
+                  "policyChecks": {
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "questionCode": { "type": "string" },
+                        "result": { "type": "string", "enum": ["PASS", "FAIL", "SYSTEM_CHECKED"] },
+                        "factCode": { "type": "string", "nullable": true }
+                      },
+                      "required": ["questionCode", "result", "factCode"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "findings": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "DUP_HELD_UNUSED",
+                            "DUP_HELD",
+                            "DUP_OPEN",
+                            "DEPT_HAS_EQUIVALENT",
+                            "BUDGET_WATCH",
+                            "REASON_NO_TASK",
+                            "REASON_CONTRADICTS_DATA",
+                            "STOCK_AVAILABLE"
+                          ]
+                        },
+                        "level": { "type": "string", "enum": ["NO_ISSUE_FOUND", "CONSIDER", "ASK_MORE"] },
+                        "confidence": { "type": "string", "enum": ["HIGH", "MEDIUM", "INSUFFICIENT"] },
+                        "sentence": { "type": "string" },
+                        "factCode": { "type": "string", "nullable": true },
+                        "aiReading": {
+                          "type": "object",
+                          "properties": {
+                            "relation": { "type": "string" },
+                            "quote": { "type": "string", "nullable": true },
+                            "quoteB": { "type": "string", "nullable": true }
+                          },
+                          "required": ["relation", "quote", "quoteB"],
+                          "additionalProperties": false,
+                          "nullable": true
+                        }
+                      },
+                      "required": ["code", "level", "confidence", "sentence", "factCode", "aiReading"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "facts": {
+                    "maxItems": 24,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": { "type": "string" },
+                        "label": { "type": "string" },
+                        "sourceKind": { "type": "string" },
+                        "sourceRoute": { "type": "string", "nullable": true },
+                        "computedAt": { "type": "string", "format": "date-time" }
+                      },
+                      "required": ["code", "label", "sourceKind", "sourceRoute", "computedAt"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "questions": {
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "findingCode": {
+                          "type": "string",
+                          "enum": [
+                            "DUP_HELD_UNUSED",
+                            "DUP_HELD",
+                            "DUP_OPEN",
+                            "DEPT_HAS_EQUIVALENT",
+                            "BUDGET_WATCH",
+                            "REASON_NO_TASK",
+                            "REASON_CONTRADICTS_DATA",
+                            "STOCK_AVAILABLE"
+                          ]
+                        },
+                        "text": { "type": "string" },
+                        "byModel": { "type": "boolean" }
+                      },
+                      "required": ["findingCode", "text", "byModel"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "analysisId",
+                  "level",
+                  "modelStatus",
+                  "simulated",
+                  "provisional",
+                  "sourcesChecked",
+                  "policyPassed",
+                  "invocationId",
+                  "requestId",
+                  "stepId",
+                  "stepKind",
+                  "policyChecks",
+                  "findings",
+                  "facts",
+                  "questions"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": ["analysis"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "TicketDecisionAnalysisResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "analysis": {
+                "type": "object",
+                "properties": {
+                  "analysisId": { "type": "string", "format": "uuid", "nullable": true },
+                  "level": { "type": "string", "enum": ["NO_ISSUE_FOUND", "CONSIDER", "ASK_MORE"] },
+                  "modelStatus": { "type": "string", "enum": ["OFF", "PENDING", "DONE", "FAILED"] },
+                  "simulated": { "type": "boolean" },
+                  "provisional": { "type": "boolean" },
+                  "sourcesChecked": {
+                    "type": "object",
+                    "properties": {
+                      "done": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                      "total": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 }
+                    },
+                    "required": ["done", "total"],
+                    "additionalProperties": false
+                  },
+                  "policyPassed": {
+                    "type": "object",
+                    "properties": {
+                      "passed": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                      "total": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 }
+                    },
+                    "required": ["passed", "total"],
+                    "additionalProperties": false
+                  },
+                  "invocationId": { "type": "string", "format": "uuid", "nullable": true },
+                  "ticketId": { "type": "string", "format": "uuid" },
+                  "policyChecks": {
+                    "maxItems": 24,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "questionCode": { "type": "string" },
+                        "result": { "type": "string", "enum": ["PASS", "FAIL", "SYSTEM_CHECKED"] },
+                        "factCode": { "type": "string", "nullable": true },
+                        "requestId": { "type": "string", "format": "uuid" }
+                      },
+                      "required": ["questionCode", "result", "factCode", "requestId"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "findings": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "DUP_HELD_UNUSED",
+                            "DUP_HELD",
+                            "DUP_OPEN",
+                            "DEPT_HAS_EQUIVALENT",
+                            "BUDGET_WATCH",
+                            "REASON_NO_TASK",
+                            "REASON_CONTRADICTS_DATA",
+                            "STOCK_AVAILABLE"
+                          ]
+                        },
+                        "level": { "type": "string", "enum": ["NO_ISSUE_FOUND", "CONSIDER", "ASK_MORE"] },
+                        "confidence": { "type": "string", "enum": ["HIGH", "MEDIUM", "INSUFFICIENT"] },
+                        "sentence": { "type": "string" },
+                        "factCode": { "type": "string", "nullable": true },
+                        "aiReading": {
+                          "type": "object",
+                          "properties": {
+                            "relation": { "type": "string" },
+                            "quote": { "type": "string", "nullable": true },
+                            "quoteB": { "type": "string", "nullable": true }
+                          },
+                          "required": ["relation", "quote", "quoteB"],
+                          "additionalProperties": false,
+                          "nullable": true
+                        },
+                        "requestId": { "type": "string", "format": "uuid" }
+                      },
+                      "required": ["code", "level", "confidence", "sentence", "factCode", "aiReading", "requestId"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "facts": {
+                    "maxItems": 24,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": { "type": "string" },
+                        "label": { "type": "string" },
+                        "sourceKind": { "type": "string" },
+                        "sourceRoute": { "type": "string", "nullable": true },
+                        "computedAt": { "type": "string", "format": "date-time" },
+                        "requestId": { "type": "string", "format": "uuid" }
+                      },
+                      "required": ["code", "label", "sourceKind", "sourceRoute", "computedAt", "requestId"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "questions": {
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "findingCode": {
+                          "type": "string",
+                          "enum": [
+                            "DUP_HELD_UNUSED",
+                            "DUP_HELD",
+                            "DUP_OPEN",
+                            "DEPT_HAS_EQUIVALENT",
+                            "BUDGET_WATCH",
+                            "REASON_NO_TASK",
+                            "REASON_CONTRADICTS_DATA",
+                            "STOCK_AVAILABLE"
+                          ]
+                        },
+                        "text": { "type": "string" },
+                        "byModel": { "type": "boolean" },
+                        "requestId": { "type": "string", "format": "uuid" }
+                      },
+                      "required": ["findingCode", "text", "byModel", "requestId"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "pairs": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "requestIdA": { "type": "string", "format": "uuid" },
+                        "requestIdB": { "type": "string", "format": "uuid" },
+                        "relation": { "type": "string" },
+                        "quoteA": { "type": "string", "nullable": true },
+                        "quoteB": { "type": "string", "nullable": true }
+                      },
+                      "required": ["requestIdA", "requestIdB", "relation", "quoteA", "quoteB"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "analysisId",
+                  "level",
+                  "modelStatus",
+                  "simulated",
+                  "provisional",
+                  "sourcesChecked",
+                  "policyPassed",
+                  "invocationId",
+                  "ticketId",
+                  "policyChecks",
+                  "findings",
+                  "facts",
+                  "questions",
+                  "pairs"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": ["analysis"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "DecisionAnalysisListResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": { "type": "string", "format": "uuid" },
+                    "employeeId": { "type": "string", "format": "uuid", "nullable": true },
+                    "stepKind": { "type": "string", "enum": ["NEED", "SPEND"] },
+                    "ticketRef": { "type": "string", "format": "uuid", "nullable": true },
+                    "level": { "type": "string", "enum": ["NO_ISSUE_FOUND", "CONSIDER", "ASK_MORE"] },
+                    "provisional": { "type": "boolean" },
+                    "mainFinding": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "DUP_HELD_UNUSED",
+                            "DUP_HELD",
+                            "DUP_OPEN",
+                            "DEPT_HAS_EQUIVALENT",
+                            "BUDGET_WATCH",
+                            "REASON_NO_TASK",
+                            "REASON_CONTRADICTS_DATA",
+                            "STOCK_AVAILABLE"
+                          ]
+                        },
+                        "label": { "type": "string" }
+                      },
+                      "required": ["code", "label"],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "policyPassed": {
+                      "type": "object",
+                      "properties": {
+                        "passed": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                        "total": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 }
+                      },
+                      "required": ["passed", "total"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "requestId",
+                    "employeeId",
+                    "stepKind",
+                    "ticketRef",
+                    "level",
+                    "provisional",
+                    "mainFinding",
+                    "policyPassed"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "pagination": {
+                "type": "object",
+                "properties": {
+                  "page": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                  "pageSize": { "type": "integer", "minimum": -9007199254740991, "maximum": 20 },
+                  "totalItems": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                  "totalPages": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 }
+                },
+                "required": ["page", "pageSize", "totalItems", "totalPages"],
+                "additionalProperties": false
+              },
+              "truncated": { "type": "boolean" }
+            },
+            "required": ["items", "pagination", "truncated"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "DecisionAnalysisFeedbackBodyDto": {
+        "type": "object",
+        "properties": {
+          "findingCode": {
+            "type": "string",
+            "enum": [
+              "DUP_HELD_UNUSED",
+              "DUP_HELD",
+              "DUP_OPEN",
+              "DEPT_HAS_EQUIVALENT",
+              "BUDGET_WATCH",
+              "REASON_NO_TASK",
+              "REASON_CONTRADICTS_DATA",
+              "STOCK_AVAILABLE"
+            ]
+          },
+          "factCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "verdict": { "type": "string", "enum": ["USEFUL", "WRONG"] },
+          "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+        },
+        "required": ["verdict"],
+        "additionalProperties": false
+      },
+      "DecisionAnalysisFeedbackResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": { "feedbackId": { "type": "string", "format": "uuid" } },
+            "required": ["feedbackId"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "InvoiceReadingBodyDto": {
+        "type": "object",
+        "properties": {
+          "documentId": { "type": "string", "format": "uuid" },
+          "kind": { "type": "string", "enum": ["REQUEST", "SUBSCRIPTION", "LICENSE_LOT"] },
+          "subscriptionId": { "type": "string", "format": "uuid" }
+        },
+        "required": ["documentId", "kind"],
+        "additionalProperties": false
+      },
+      "InvoiceReadingAcceptedDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "readingId": { "type": "string", "format": "uuid" },
+              "status": { "type": "string", "enum": ["PENDING", "RUNNING", "COMPLETED", "NOT_READABLE", "FAILED"] }
+            },
+            "required": ["readingId", "status"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "InvoiceReadingResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "reading": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "documentId": { "type": "string", "format": "uuid" },
+                  "status": { "type": "string", "enum": ["PENDING", "RUNNING", "COMPLETED", "NOT_READABLE", "FAILED"] },
+                  "simulated": { "type": "boolean" },
+                  "errorCode": { "type": "string", "nullable": true },
+                  "result": {
+                    "type": "object",
+                    "properties": {
+                      "fields": {
+                        "type": "object",
+                        "properties": {
+                          "vendorInvoiceNumber": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "issuedOn": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "servicePeriodMonth": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "quantity": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "unitPriceOriginal": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "currency": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "netAmount": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "deductibleTax": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "nonDeductibleTax": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "paymentSource": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "vendorInvoiceNumber",
+                          "issuedOn",
+                          "servicePeriodMonth",
+                          "quantity",
+                          "unitPriceOriginal",
+                          "currency",
+                          "netAmount",
+                          "deductibleTax",
+                          "nonDeductibleTax",
+                          "paymentSource"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "lines": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "description": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                                },
+                                "value": { "type": "string", "nullable": true }
+                              },
+                              "required": ["status", "value"],
+                              "additionalProperties": false
+                            },
+                            "quantity": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                                },
+                                "value": { "type": "string", "nullable": true }
+                              },
+                              "required": ["status", "value"],
+                              "additionalProperties": false
+                            },
+                            "unitPrice": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                                },
+                                "value": { "type": "string", "nullable": true }
+                              },
+                              "required": ["status", "value"],
+                              "additionalProperties": false
+                            },
+                            "amount": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                                },
+                                "value": { "type": "string", "nullable": true }
+                              },
+                              "required": ["status", "value"],
+                              "additionalProperties": false
+                            },
+                            "period": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                                },
+                                "value": { "type": "string", "nullable": true }
+                              },
+                              "required": ["status", "value"],
+                              "additionalProperties": false
+                            },
+                            "subscriptionLineId": { "type": "string", "format": "uuid" }
+                          },
+                          "required": ["description", "quantity", "unitPrice", "amount", "period"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "checks": {
+                        "maxItems": 4,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": ["LINE_AMOUNT_MISMATCH", "SUBTOTAL_MISMATCH", "TOTAL_MISMATCH", "FUTURE_ISSUE_DATE"]
+                        }
+                      },
+                      "textTruncated": { "type": "boolean" }
+                    },
+                    "required": ["fields", "lines", "checks", "textTruncated"],
+                    "additionalProperties": false,
+                    "nullable": true
+                  }
+                },
+                "required": ["id", "documentId", "status", "simulated", "errorCode", "result"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["reading"],
             "additionalProperties": false,
             "nullable": true
           }
@@ -146679,7 +148365,22 @@
             "required": ["policyVersionId", "answers"],
             "additionalProperties": false,
             "description": "The answers to the questions of the policy in force at this step. Every question the person answers needs an answer; a question the system answers is Yes by itself."
-          }
+          },
+          "confirmations": {
+            "maxItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string", "format": "uuid" },
+                "questionCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+                "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+              },
+              "required": ["requestId", "questionCode"],
+              "additionalProperties": false
+            }
+          },
+          "analysisId": { "type": "string", "format": "uuid" }
         },
         "required": ["decision", "checklist"],
         "description": "The checklist of the policy in force at this step, and the decision: approve, refuse (REJECT) or send back to the person who asked (RETURN). A refusal and a return give their reason, or leave it to be filled in from the questions answered No. An approval is locked while an answer is No.",
@@ -146778,7 +148479,22 @@
             "required": ["policyVersionId", "answers"],
             "additionalProperties": false,
             "description": "The answers to the questions of the policy in force at this step. Every question the person answers needs an answer; a question the system answers is Yes by itself."
-          }
+          },
+          "confirmations": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string", "format": "uuid" },
+                "questionCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+                "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+              },
+              "required": ["requestId", "questionCode"],
+              "additionalProperties": false
+            }
+          },
+          "analysisId": { "type": "string", "format": "uuid" }
         },
         "required": ["requestIds", "decision", "checklist"],
         "additionalProperties": false
@@ -146812,9 +148528,27 @@
                         "STEP_NOT_PENDING",
                         "ALREADY_DECIDED",
                         "TRANSIENT_FAILURE",
+                        "CROSS_CHECK_UNCONFIRMED",
+                        "CROSS_CHECK_PENDING",
                         null
                       ],
                       "nullable": true
+                    },
+                    "mismatches": {
+                      "maxItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "questionCode": { "type": "string" },
+                          "factCode": { "type": "string", "enum": ["SAME_GROUP_HELD"] },
+                          "heldPlanName": { "type": "string" },
+                          "groupName": { "type": "string" },
+                          "employeeId": { "type": "string", "format": "uuid" }
+                        },
+                        "required": ["questionCode", "factCode"],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": ["requestId", "outcome", "reason"],
@@ -146863,9 +148597,27 @@
                         "COMMITMENT_NOT_HOLDABLE",
                         "ALREADY_DECIDED",
                         "TRANSIENT_FAILURE",
+                        "CROSS_CHECK_UNCONFIRMED",
+                        "CROSS_CHECK_PENDING",
                         null
                       ],
                       "nullable": true
+                    },
+                    "mismatches": {
+                      "maxItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "questionCode": { "type": "string" },
+                          "factCode": { "type": "string", "enum": ["SAME_GROUP_HELD"] },
+                          "heldPlanName": { "type": "string" },
+                          "groupName": { "type": "string" },
+                          "employeeId": { "type": "string", "format": "uuid" }
+                        },
+                        "required": ["questionCode", "factCode"],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": ["requestId", "outcome", "reason"],
@@ -150121,7 +151873,22 @@
             "required": ["policyVersionId", "answers"],
             "additionalProperties": false,
             "description": "The answers to the questions of the policy in force at this step. Every question the person answers needs an answer; a question the system answers is Yes by itself."
-          }
+          },
+          "confirmations": {
+            "maxItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string", "format": "uuid" },
+                "questionCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+                "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+              },
+              "required": ["requestId", "questionCode"],
+              "additionalProperties": false
+            }
+          },
+          "analysisId": { "type": "string", "format": "uuid" }
         },
         "required": ["decision", "checklist"],
         "description": "The checklist of the policy in force at this step, and the decision. A refusal (REJECT) and a return to the head (RETURN) give their reason, or leave it to be filled in from the questions answered No. An approval (APPROVE) gives no reason and is locked while an answer is No.",
@@ -150164,7 +151931,22 @@
             "required": ["policyVersionId", "answers"],
             "additionalProperties": false,
             "description": "The answers to the questions of the policy in force at this step. Every question the person answers needs an answer; a question the system answers is Yes by itself."
-          }
+          },
+          "confirmations": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string", "format": "uuid" },
+                "questionCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+                "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+              },
+              "required": ["requestId", "questionCode"],
+              "additionalProperties": false
+            }
+          },
+          "analysisId": { "type": "string", "format": "uuid" }
         },
         "required": ["decision", "checklist"],
         "description": "One checklist for the whole batch, written for each request decided. A refusal (REJECT) names the requests; a return (RETURN) takes every request of the batch the caller holds and names none; each gives its reason or leaves it to the answers No. An approval gives none and is locked while an answer is No. A request is decided once.",
@@ -150203,9 +151985,27 @@
                         "COMMITMENT_NOT_HOLDABLE",
                         "TRANSIENT_FAILURE",
                         "ALREADY_DECIDED",
+                        "CROSS_CHECK_UNCONFIRMED",
+                        "CROSS_CHECK_PENDING",
                         null
                       ],
                       "nullable": true
+                    },
+                    "mismatches": {
+                      "maxItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "questionCode": { "type": "string" },
+                          "factCode": { "type": "string", "enum": ["SAME_GROUP_HELD"] },
+                          "heldPlanName": { "type": "string" },
+                          "groupName": { "type": "string" },
+                          "employeeId": { "type": "string", "format": "uuid" }
+                        },
+                        "required": ["questionCode", "factCode"],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": ["requestId", "outcome", "reason"],
@@ -154456,7 +156256,22 @@
             "required": ["policyVersionId", "answers"],
             "additionalProperties": false,
             "description": "The answers to the questions of the policy in force at this step. Every question the person answers needs an answer; a question the system answers is Yes by itself."
-          }
+          },
+          "confirmations": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "employeeId": { "type": "string", "format": "uuid" },
+                "questionCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+                "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+              },
+              "required": ["employeeId", "questionCode"],
+              "additionalProperties": false
+            }
+          },
+          "analysisId": { "type": "string", "format": "uuid" }
         },
         "required": ["lines", "checklist"],
         "description": "Each person of the step is decided once, with one checklist for the group. A group is sent back (RETURN) as a whole: every person or none. A choice of line of the plan (spend) is accepted only when at least one person is approved.",
@@ -154506,7 +156321,22 @@
             "required": ["policyVersionId", "answers"],
             "additionalProperties": false,
             "description": "The answers to the questions of the policy in force at this step. Every question the person answers needs an answer; a question the system answers is Yes by itself."
-          }
+          },
+          "confirmations": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "employeeId": { "type": "string", "format": "uuid" },
+                "questionCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+                "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+              },
+              "required": ["employeeId", "questionCode"],
+              "additionalProperties": false
+            }
+          },
+          "analysisId": { "type": "string", "format": "uuid" }
         },
         "required": ["lines", "checklist"],
         "description": "Each person is decided once, with one checklist for the group. A group is sent back to its head (RETURN) as a whole: every person or none.",

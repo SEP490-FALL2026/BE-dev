@@ -1,0 +1,53 @@
+{
+  "contractVersion": "2",
+  "invocationId": "00000000-0000-4000-8000-000000000042",
+  "modelId": "synthetic-model",
+  "modelRevision": "fixture-v1",
+  "promptVersion": "ara-prompt-v1",
+  "schemaVersion": "ara-schema-v1",
+  "promptText": "Synthetic contract fixture only.",
+  "rawResponse": "{\"readings\":{\"R001\":{\"purpose\":\"STATES_TASK\",\"quote\":\"Thiết kế tài liệu đào tạo\"},\"R002\":{\"purpose\":\"STATES_TASK\",\"quote\":\"Theo dõi công việc\"}},\"relations\":{\"R001_F01\":{\"relation\":\"CONSISTENT\",\"quote\":\"Sketch Demo\"},\"R001_F02\":{\"relation\":\"SILENT\",\"quote\":null},\"R002_F03\":{\"relation\":\"SILENT\",\"quote\":null}},\"pairs\":{\"P01\":{\"relation\":\"DISTINCT\",\"quoteA\":\"Thiết kế tài liệu\",\"quoteB\":\"Theo dõi công việc\"}},\"questions\":{\"Q01\":\"Công cụ đang giữ còn thiếu khả năng nào?\",\"Q02\":\"Công cụ của phòng có đáp ứng công việc này không?\"}}",
+  "parseStatus": "OK",
+  "parsed": {
+    "readings": {
+      "R001": {
+        "purpose": "STATES_TASK",
+        "quote": "Thiết kế tài liệu đào tạo"
+      },
+      "R002": {
+        "purpose": "STATES_TASK",
+        "quote": "Theo dõi công việc"
+      }
+    },
+    "relations": {
+      "R001_F01": {
+        "relation": "CONSISTENT",
+        "quote": "Sketch Demo"
+      },
+      "R001_F02": {
+        "relation": "SILENT",
+        "quote": null
+      },
+      "R002_F03": {
+        "relation": "SILENT",
+        "quote": null
+      }
+    },
+    "pairs": {
+      "P01": {
+        "relation": "DISTINCT",
+        "quoteA": "Thiết kế tài liệu",
+        "quoteB": "Theo dõi công việc"
+      }
+    },
+    "questions": {
+      "Q01": "Công cụ đang giữ còn thiếu khả năng nào?",
+      "Q02": "Công cụ của phòng có đáp ứng công việc này không?"
+    }
+  },
+  "usage": {
+    "promptTokens": 100,
+    "completionTokens": 50
+  },
+  "latencyMs": 10
+}

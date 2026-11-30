@@ -3,7 +3,12 @@ import { checklistBodySchema } from '../../policies/public/policy-checklist.type
 import { z } from 'zod';
 import { responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
-import { costEstimateSchema, costViewSchema } from '../access-request/access-request.dto';
+import {
+  costEstimateSchema,
+  costViewSchema,
+  crossCheckConfirmationSchema,
+  crossCheckMismatchSchema,
+} from '../access-request/access-request.dto';
 import { ticketRefSchema } from '../request-ticket/request-ticket.dto';
 import { BATCH_MAX } from '../spend/spend-submission.dto';
 
@@ -21,6 +26,8 @@ export const spendDecisionBodySchema = z
     decision: z.enum(['APPROVE', 'REJECT', 'RETURN']),
     reason: text(1000).optional(),
     checklist: checklistBodySchema,
+    confirmations: z.array(crossCheckConfirmationSchema).max(1).optional(),
+    analysisId: z.uuid().optional(),
   })
   .superRefine((body, ctx) => {
     if (body.decision === 'APPROVE' && body.reason !== undefined) {
@@ -49,6 +56,8 @@ export const batchDecisionBodySchema = z
       .optional(),
     reason: text(1000).optional(),
     checklist: checklistBodySchema,
+    confirmations: z.array(crossCheckConfirmationSchema).max(BATCH_MAX).optional(),
+    analysisId: z.uuid().optional(),
   })
   .superRefine((body, ctx) => {
     if (body.decision === 'RETURN' && body.requestIds !== undefined) {
@@ -275,8 +284,11 @@ const resultSchema = z.strictObject({
       'COMMITMENT_NOT_HOLDABLE',
       'TRANSIENT_FAILURE',
       'ALREADY_DECIDED',
+      'CROSS_CHECK_UNCONFIRMED',
+      'CROSS_CHECK_PENDING',
     ])
     .nullable(),
+  mismatches: z.array(crossCheckMismatchSchema).max(1).optional(),
 });
 
 export class SpendDecisionBodyDto extends createZodDto(spendDecisionBodySchema) {}

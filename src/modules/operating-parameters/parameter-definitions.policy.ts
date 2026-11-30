@@ -1,3 +1,4 @@
+import { AI_SWITCHES } from './parameter-ai-switches.policy';
 export type ParameterValue = number | string | number[];
 export type ParameterValues = Record<string, ParameterValue>;
 
@@ -446,18 +447,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
       'Công tắc tổng: khi tắt, hệ thống không gọi dịch vụ AI cho bất kỳ tính năng nào và mọi luồng làm việc chạy thủ công như cũ.',
     source: 'OQ-G-08, US-15-05',
   },
-  {
-    key: 'AI_ACCESS_REQUEST_SUMMARY_ENABLED',
-    label: 'Tóm tắt hàng chờ duyệt bằng AI',
-    group: 'AI',
-    shape: { kind: 'enum', options: ['ON', 'OFF'], optionLabels: { ON: 'Bật', OFF: 'Tắt' } },
-    default: 'OFF',
-    unit: 'switch',
-    unitLabel: 'công tắc',
-    description:
-      'Cho phép người được giao bước duyệt bấm "Tóm tắt bằng AI" trên hàng chờ của mình; chỉ có hiệu lực khi công tắc tổng của AI đang bật.',
-    source: 'OQ-G-08, US-15-05',
-  },
+  ...AI_SWITCHES,
   {
     key: 'AI_PROVIDER_MODE',
     label: 'Nguồn trả lời của AI',

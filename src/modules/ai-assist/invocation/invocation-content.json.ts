@@ -1,62 +1,65 @@
 import { z } from 'zod';
 import { jsonColumn, nullableJsonColumn } from '../../../infrastructure/database/json-column';
 import {
-  SOURCE_REF_PATTERN,
-  STEP_KINDS,
-  type QueueContext,
-  type QueueSummaryParsed,
-  queueContextSchema,
-  queueSummaryParsedSchema,
-} from '../ai-service/ai-service.types';
+  analysisContextV2Schema,
+  analysisParsedV2Schema,
+  invoiceExtractionRequestV2Schema,
+  invoiceParsedV2Schema,
+} from '../ai-service/ai-contract-v2.types';
+import {
+  legacyInvocationResultSchema,
+  legacyQueueContextSchema,
+  legacyQueueParsedSchema,
+} from './invocation-legacy-v1.types';
 
-/*
- * The three JSON columns of `ai_invocation_contents` for the summary of a queue (`US-15-05`): the context sent to the AI service and
- * the lines it parsed are the shapes of contract v1 (`ai-service.types.ts`); the result is what the checks of the backend kept. Each
- * is written in exactly the shape it is read in.
- */
+const contextSchema = z.union([
+  legacyQueueContextSchema,
+  analysisContextV2Schema,
+  invoiceExtractionRequestV2Schema.pick({ document: true }),
+]);
+const parsedSchema = z.union([legacyQueueParsedSchema, analysisParsedV2Schema, invoiceParsedV2Schema]);
+const checkedResultSchema = z.strictObject({
+  feature: z.enum(['ACCESS_REQUEST_ANALYSIS', 'PURCHASE_INVOICE_READING']),
+  data: z.record(z.string(), z.json()),
+});
+const resultSchema = z.union([legacyInvocationResultSchema, checkedResultSchema]);
 
-/** `ai_invocation_contents.context`: always present, the allow-listed context with opaque references in place of ids. */
+export type InvocationContext = z.output<typeof contextSchema>;
+export type InvocationParsed = z.output<typeof parsedSchema>;
+export type InvocationStoredResult = z.output<typeof resultSchema>;
+export type InvocationResult = z.output<typeof legacyInvocationResultSchema>;
+
 export const aiInvocationContextJson = jsonColumn({
   table: 'ai_invocation_contents',
   column: 'context',
-  schema: queueContextSchema,
-  encode: (value: QueueContext) => value,
+  schema: contextSchema,
+  encode: (value) => value,
 });
-
-/** `ai_invocation_contents.parsed`: NULL until the AI service answers, and when it could not parse its own output. */
 export const aiInvocationParsedJson = nullableJsonColumn({
   table: 'ai_invocation_contents',
   column: 'parsed',
-  schema: queueSummaryParsedSchema,
-  encode: (value: QueueSummaryParsed) => value,
+  schema: parsedSchema,
+  encode: (value) => value,
 });
-
-const sourceRef = z.string().regex(SOURCE_REF_PATTERN);
-
-/**
- * What the checks of the backend kept of an answer: how many steps waited when the summary was composed, the step and request each
- * reference stood for (real ids stay in the backend), the lines that passed with the cost written in, and why each other line was
- * rejected.
- */
-const resultSchema = z.strictObject({
-  total: z.number().int().nonnegative(),
-  steps: z.array(
-    z.strictObject({
-      sourceRef,
-      stepId: z.string().min(1),
-      requestId: z.string().min(1),
-      stepKind: z.enum(STEP_KINDS),
-    }),
-  ),
-  accepted: z.array(z.strictObject({ sourceRef, summary: z.string() })),
-  rejections: z.array(z.strictObject({ sourceRef, code: z.string().regex(/^[A-Z][A-Z_]*$/) })),
-});
-export type InvocationResult = z.output<typeof resultSchema>;
-
-/** `ai_invocation_contents.result`: NULL until the checks of the backend have run. */
 export const aiInvocationResultJson = nullableJsonColumn({
   table: 'ai_invocation_contents',
   column: 'result',
   schema: resultSchema,
-  encode: (value: InvocationResult) => value,
+  encode: (value) => value,
+});
+
+// Feature postchecks validate these objects before persistence; neither column stores a prompt or raw model response.
+const checkedPayloadSchema = z.record(z.string(), z.json());
+export type CheckedAiPayload = z.output<typeof checkedPayloadSchema>;
+export const requestAnalysisReadingsJson = nullableJsonColumn({
+  table: 'request_analyses',
+  column: 'readings',
+  schema: checkedPayloadSchema,
+  encode: (value) => value,
+});
+export const invoiceReadingFieldsJson = nullableJsonColumn({
+  table: 'purchase_invoice_readings',
+  column: 'fields',
+  schema: checkedPayloadSchema,
+  encode: (value) => value,
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { DecisionChecklistAnswer } from '../checklist/checklist.json';
 
 /**
  * The seven decision steps that ask a checklist of the policy in force (`QĐ-111ap`, `QĐ-111be`, `QĐ-112a`), by the code the step has in the
@@ -60,9 +61,18 @@ export interface ChecklistVerdict {
   versionNumber: number;
   stepCode: DecisionStepCode;
   /** `NOT_CHECKED` only for a question the system answers whose guard the decision did not run: the record never says Yes for what was not checked. */
-  answers: { itemCode: string; answer: 'YES' | 'NO' | 'NOT_CHECKED'; check: 'SYSTEM' | 'PERSON' }[];
+  answers: (DecisionChecklistAnswer & { crossCheck?: 'SAME_GROUP_HELD' })[];
   hasNo: boolean;
   noItems: { code: string; text: string }[];
+}
+
+/** The result already checked by the deciding module, matched to one request, line and question. */
+export interface ChecklistCrossCheckResult {
+  subjectId: string;
+  lineEmployeeId: string | null;
+  questionCode: string;
+  systemResult: 'PASS' | 'FAIL' | 'NOT_CHECKED';
+  confirmedNote: string | null;
 }
 
 /** The thing a decision was made on, for which one row of the checklist is kept. */

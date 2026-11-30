@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { checklistAnswersJson } from '../../../src/modules/policies/checklist/checklist.json';
 import { bodyOf } from '../../support/api-body';
 import { GroupHarness, type LineWire } from '../../support/group-harness';
 import type { AccessRequestWire, Person } from '../../support/request-harness';
@@ -269,7 +270,19 @@ describe('the checklist of the need step (integration, real PostgreSQL)', () => 
           [e3.employeeId, 'REJECT'],
         ].sort(),
       );
-      expect(new Set(rows.map((row) => JSON.stringify(row.answers))).size).toBe(1);
+      const decoded = rows.map((row) => ({ ...row, answers: checklistAnswersJson.decode(row.answers) }));
+      const humanAnswers = decoded.map((row) =>
+        row.answers.map(({ itemCode, answer, check }) => ({ itemCode, answer, check })),
+      );
+      expect(new Set(humanAnswers.map((answers) => JSON.stringify(answers))).size).toBe(1);
+      for (const row of decoded) {
+        const question = row.answers.find((answer) => answer.itemCode === '1.2-08');
+        if (row.decision === 'APPROVE') expect(question).toMatchObject({ systemResult: 'PASS', confirmedNote: null });
+        else {
+          expect(question).not.toHaveProperty('systemResult');
+          expect(question).not.toHaveProperty('confirmedNote');
+        }
+      }
     });
 
     it('locks the approval of everybody when an answer is No', async () => {

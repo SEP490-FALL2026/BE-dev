@@ -10,6 +10,7 @@ import {
 } from '../public/budgets.extension-points';
 import type {
   CommitmentHoldInput,
+  CommitmentFlag,
   CommitmentReleaseInput,
   CommitmentReleaseReason,
   HeldCommitment,
@@ -33,7 +34,8 @@ import { budgetAuditEvent, BudgetFactsService } from '../budget/budget-facts.ser
 import { CommitmentRepo, type LockedCommitmentOfRequest } from '../budget/commitment.repo';
 import { ThresholdAlertService } from '../threshold/threshold-alert.service';
 import type { CommittedAmount, HeldAmount, RequestCommitment } from '../public/budgets.types';
-import type { CommitmentWire, ReleaseWire } from './commitment.dto';
+import { commitmentResponseSchema, type CommitmentWire, type ReleaseWire } from './commitment.dto';
+import { readYearStartFlags } from './commitment-flags.repo';
 import {
   monthRowsOf,
   spreadBySeatMonthly,
@@ -347,6 +349,7 @@ export class CommitmentService {
         amountMinor: item.amountMinor,
         currency: item.currency,
         seatMonthlyMinor: item.seatMonthlyMinor,
+        ...(item.flags === undefined ? {} : { flags: item.flags }),
         now: input.now,
       });
       if (held === null) {
@@ -407,6 +410,14 @@ export class CommitmentService {
     return this.commitments.requestsHoldingYear(tx, requestIds, year);
   }
 
+  yearStartFlagsOf(
+    tx: DbTx,
+    requestIds: readonly string[],
+    beforeYear: number,
+  ): Promise<Map<string, CommitmentFlag[]>> {
+    return readYearStartFlags(tx, requestIds, beforeYear);
+  }
+
   /**
    * The commitments Finance reads, or the head of a department reads for the Cost Centers of the departments they head (`RV-3`, `QĐ-111aj`): `longTerm` narrows them to what is still held of the
    * `year` that is asked for, the year of the review (the rights that are running, whenever the commitment was made: the review is not told by the day it is read), which the quarterly review shows
@@ -422,11 +433,14 @@ export class CommitmentService {
       ? {}
       : { costCenterIds: await this.facts.headedCostCenters(actor.employeeId, today) };
 
-    return this.page({
+    const listed = await this.page({
       ...rest,
       ...scope,
       ...(longTerm === true ? { heldOnly: true } : {}),
     });
+    return actor.roles.includes('FINANCE')
+      ? listed
+      : { ...listed, items: listed.items.map((item) => ({ ...item, flags: [] })) };
   }
 
   /** What each of the requests was committed for (one entry for each commitment), in one read. */
@@ -494,6 +508,7 @@ export class CommitmentService {
           row.state === 'HELD' ? heldOf(row) : 0n,
         ),
         state: row.state,
+        flags: commitmentResponseSchema.shape.flags.parse(row.flags),
         request: requestWire(requests.get(row.requestId)),
         invoiced: (money.get(row.currency) as (minor: bigint) => { amount: string; currency: string })(
           invoiced.get(row.id)?.costMinor ?? 0n,

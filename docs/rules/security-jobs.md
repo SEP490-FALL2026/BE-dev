@@ -48,6 +48,11 @@
   See [ADR-0020](../decisions/0020-redis-bullmq-outbox-relay-and-rate-limit.md).
 - Production requires `TRUST_PROXY_HOPS` of at least 1 and a trusted ingress that overwrites client headers.
 
+- Account-scoped AI limits use `AccountRateLimiter.consume` with the existing `ThrottlerStorage` and Redis-to-memory
+  fallback. The logical key is `ai:ai-invoice-reading:<appUserId>` under the rate-limit prefix. Only user-requested invoice
+  readings consume this bucket (including simulation); background analysis, read-side scheduling and job retries do not.
+  The caller supplies the fixed limit/window and receives `allowed` plus `retryAfterMs`; no document bytes or names enter keys.
+
 ## Storage and jobs
 
 - The API mounts object storage for contract files and signed links (ADR-0014). Production requires an HTTPS storage
