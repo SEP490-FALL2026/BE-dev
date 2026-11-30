@@ -153,15 +153,13 @@ export class InvoiceReadingRunService {
     const signal = AbortSignal.any([stop, AbortSignal.timeout(120_000)]);
     const client = this.clients.forMode(row.providerMode);
     const now = Date.now();
-    if (row.providerMode === 'MODEL' && now - this.lastCallAt >= 60_000)
-      void client.warmup(signal).catch(() => undefined);
-    this.lastCallAt = now;
     try {
+      const businessDate = await this.parameters.today();
+      if (row.providerMode === 'MODEL' && now - this.lastCallAt >= 60_000)
+        void client.warmup(signal).catch(() => undefined);
+      this.lastCallAt = now;
       const input = { contractVersion: '2', invocationId: id, document } as const;
-      const [first, businessDate] = await Promise.all([
-        client.readInvoice({ ...input, locale: 'vi' }, signal),
-        this.parameters.today(),
-      ]);
+      const first = await client.readInvoice({ ...input, locale: 'vi' }, signal);
       const locale = invoiceLocale(first.parsed);
       // The PDF currency is available only after extraction. Confirm foreign invoices with the same grammar as the mapper.
       const confirmed = locale === 'en' ? await client.readInvoice({ ...input, locale }, signal) : null;

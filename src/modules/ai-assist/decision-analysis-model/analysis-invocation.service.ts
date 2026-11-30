@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
+import { describeForOperator, traceForOperator } from '../../../infrastructure/observability/operator-error';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { aiInvocationEvent } from '../invocation/invocation-audit-event.mapper';
@@ -12,6 +13,7 @@ import { AnalysisClaimLost } from './analysis-invocation.errors';
 import { AnalysisWorkService } from './analysis-work.service';
 
 export const ANALYSIS_FEATURE = 'ACCESS_REQUEST_ANALYSIS' as const;
+const ACTIVE_INVOCATION_INDEX = 'ai_invocations_active_per_revision';
 type Prepared = NonNullable<Awaited<ReturnType<AnalysisWorkService['prepare']>>>;
 
 @Injectable()
@@ -59,7 +61,14 @@ export class AnalysisInvocationService {
       .catch(async (error: unknown) => {
         if (error instanceof AnalysisClaimLost) return null;
         if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
-        this.logger.error('Could not admit the decision-analysis invocation.', error);
+        const target = error.meta?.target;
+        const matchesIndex =
+          target === ACTIVE_INVOCATION_INDEX || (Array.isArray(target) && target.includes(ACTIVE_INVOCATION_INDEX));
+        if (error.meta?.modelName !== 'AiInvocation' && !matchesIndex) throw error;
+        this.logger.error(
+          `Could not admit the decision-analysis invocation: ${describeForOperator(error)}`,
+          traceForOperator(error),
+        );
         await this.work.finish(row.id, { status: 'FAILED', readings: null, errorCode: 'AI.INTERNAL_ERROR' });
         return null;
       });

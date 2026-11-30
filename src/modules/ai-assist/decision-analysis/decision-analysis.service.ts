@@ -163,14 +163,25 @@ export class DecisionAnalysisService {
       return { analysis: analysisOf(line, model) };
     }
     if (employeeId !== undefined) throw new DecisionAnalysisError('UNEXPECTED_EMPLOYEE');
+    if (first.ticketId) {
+      const held = await this.heldTicketFacts(actor, first.ticketId);
+      const requested = held.find((row) => row.requestId === id);
+      if (!requested) throw new DecisionAnalysisError('NOT_STEP_HOLDER');
+      return { analysis: analysisOf(requested, await this.resolveModel('TICKET', first.ticketId, held)) };
+    }
     return { analysis: analysisOf(first, await this.resolveModel('REQUEST', id, [first])) };
   }
 
-  async forTicket(actor: AuthenticatedPrincipal, id: string) {
+  private async heldTicketFacts(actor: AuthenticatedPrincipal, id: string) {
     const requestIds = await this.requests.ticketRequestIds(id);
     if (requestIds === null) throw new DecisionAnalysisError('NOT_FOUND');
     const rows = await this.facts.collect(actor, requestIds);
     if (rows.length === 0) throw new DecisionAnalysisError('NOT_STEP_HOLDER');
+    return rows;
+  }
+
+  async forTicket(actor: AuthenticatedPrincipal, id: string) {
+    const rows = await this.heldTicketFacts(actor, id);
     const model = await this.resolveModel('TICKET', id, rows);
     const sections = rows.map((row) => analysisOf(row, model));
     return {

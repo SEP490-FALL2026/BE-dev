@@ -113,3 +113,9 @@ F4 dùng locale vi ở lần đọc đầu để biết tiền tệ từ span đ
 POST sau lỗi vĩnh viễn tạo dòng mới và giữ kết quả lịch sử của bản cũ. F5 chỉ lấy bản đọc MODEL đã hoàn tất. Công tắc Finance tắt thì trả đối chiếu hai cột theo SPEC §6.9. Ca 403 kiểm POST F4 khi tắt công tắc đọc và ca 429 kiểm qua POST với tệp thứ 21 trong một giờ.
 
 CI run 46383812543 đã xác nhận toàn bộ 14 suite PostgreSQL của ai-assist. Đối chiếu CI toàn kho với run nền 46367134708 cho cùng 109 suite đỏ và cùng 638 tên báo lỗi trong log. PROGRESS ghi kết quả và link CI.
+
+## D-19 — FIX-W5A-AI-R2
+
+Log của worker và nhận việc dùng describeForOperator/traceForOperator. StructuredJsonLogger có phòng hộ cho Error ở vị trí trace. P2002 chỉ kết thúc dòng FAILED khi meta khớp model AiInvocation hoặc đúng tên index ai_invocations_active_per_revision trong target. Các lỗi khác được ném lại.
+
+Route #1 giữ nội dung theo mục Request được hỏi và dùng bản phân tích TICKET của các bước người gọi giữ. Danh sách xử lý tối đa bốn phiếu đồng thời. F4 lấy ngày nghiệp vụ trước cả warm-up và gọi đọc model.

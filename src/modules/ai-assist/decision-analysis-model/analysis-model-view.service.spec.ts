@@ -76,4 +76,36 @@ describe('the model result of a group', () => {
     expect(models.get(first.requestId)?.analysisId).toBe('ticket-analysis');
     expect(models.get(second.requestId)?.analysisId).toBe('ticket-analysis');
   });
+
+  it('resolves at most four tickets concurrently and returns a result for every item', async () => {
+    const facts = Array.from(
+      { length: 9 },
+      (_, index) =>
+        ({
+          subjectKind: 'REQUEST',
+          requestId: `request-${index}`,
+          stepId: `step-${index}`,
+          ticketId: `ticket-${index}`,
+        }) as AnalysisFacts,
+    );
+    let active = 0;
+    let peak = 0;
+    const openAnalysisStep = jest.fn(async (stepId: string) => {
+      active += 1;
+      peak = Math.max(peak, active);
+      await Promise.resolve();
+      active -= 1;
+      return { stepId, assignedAt: null };
+    });
+    const prepare = jest.fn().mockResolvedValue(null);
+    const view = new AnalysisModelViewService(
+      { openAnalysisStep } as unknown as RequestsDecisionFactsApi,
+      { mode: jest.fn().mockResolvedValue('MODEL'), prepare } as unknown as AnalysisWorkService,
+      { findLiveFor: jest.fn().mockResolvedValue([]) } as unknown as RequestAnalysisRepo,
+      {} as AnalysisRunService,
+    );
+    const models = await view.resolveRequests(facts);
+    expect(peak).toBe(4);
+    expect(models.size).toBe(facts.length);
+  });
 });

@@ -9,10 +9,15 @@ import { AnalysisInvocationService } from './analysis-invocation.service';
 import type { AnalysisWorkService } from './analysis-work.service';
 
 describe('analysis invocation admission', () => {
-  it('uses the analysis row ID for revision and ends the claim if insertRunning hits P2002', async () => {
+  it.each([
+    { modelName: 'AiInvocation' },
+    { target: 'ai_invocations_active_per_revision' },
+    { target: ['ai_invocations_active_per_revision'] },
+  ])('ends the claim if insertRunning hits P2002 on AiInvocation (%j)', async (meta) => {
     const error = new Prisma.PrismaClientKnownRequestError('unique violation', {
       code: 'P2002',
       clientVersion: 'test',
+      meta,
     });
     const finish = jest.fn().mockResolvedValue(true);
     const insertRunning = jest.fn().mockRejectedValue(error);
@@ -39,10 +44,41 @@ describe('analysis invocation admission', () => {
         expect.anything(),
         expect.objectContaining({ sourceRevision: 'TICKET:ticket:fingerprint:analysis-row' }),
       );
-      expect(finish).toHaveBeenCalledWith(row.id, { status: 'FAILED', readings: null, errorCode: 'AI.INTERNAL_ERROR' });
-      expect(log).toHaveBeenCalledWith(expect.any(String), error);
+      expect(finish).toHaveBeenCalledWith(row.id, {
+        status: 'FAILED',
+        readings: null,
+        errorCode: 'AI.INTERNAL_ERROR',
+      });
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('code=P2002'), expect.any(String));
+      expect(log.mock.calls[0][0]).not.toContain(error.message);
     } finally {
       log.mockRestore();
     }
+  });
+
+  it.each([
+    { modelName: 'DecisionAnalysisFeedback', target: 'decision_analysis_feedback_pkey' },
+    { target: 'ai_invocations_active_per_revision_archive' },
+    { target: 'unrelated_constraint', detail: 'ai_invocations_active_per_revision' },
+    undefined,
+  ])('propagates a P2002 without an AiInvocation match (%j)', async (meta) => {
+    const error = new Prisma.PrismaClientKnownRequestError('unrelated unique violation', {
+      code: 'P2002',
+      clientVersion: 'test',
+      meta,
+    });
+    const finish = jest.fn();
+    const service = new AnalysisInvocationService(
+      { run: () => Promise.reject(error) } as unknown as TransactionRunner,
+      {} as AiInvocationRepo,
+      {} as AiInvocationHistoryStore,
+      {} as AuditApi,
+      { finish } as unknown as RequestAnalysisRepo,
+      {} as AnalysisWorkService,
+    );
+    const row = { id: 'analysis-row' } as Parameters<typeof service.admit>[0];
+    const source = {} as Parameters<typeof service.admit>[1];
+    await expect(service.admit(row, source, new Date())).rejects.toBe(error);
+    expect(finish).not.toHaveBeenCalled();
   });
 });

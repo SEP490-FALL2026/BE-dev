@@ -86,10 +86,16 @@ describe('decision analysis for ticket items', () => {
     );
     expect(rows).toEqual([{ routing_mode: mode }]);
     await card(ticket.id, requester.account).expect(403);
-    await card(ticket.id, world.c1.account).expect(200);
-    const { analysis } = h.dataOf<{ analysis: { stepKind: string } }>(
+    const ticketView = h.dataOf<{ analysis: TicketAnalysis }>(
+      await card(ticket.id, world.c1.account).expect(200),
+    ).analysis;
+    const { analysis } = h.dataOf<{ analysis: { stepKind: string; analysisId: string } }>(
       await h.analysis(id, world.c1.account).expect(200),
     );
     expect(analysis.stepKind).toBe('SPEND');
+    expect(ticketView.analysisId).toEqual(expect.any(String));
+    expect(analysis.analysisId).toBe(ticketView.analysisId);
+    const work = await h.ctx.sql.query('SELECT subject_kind FROM request_analyses WHERE subject_id=$1', [id]);
+    expect(work.rows).toEqual([]);
   });
 });

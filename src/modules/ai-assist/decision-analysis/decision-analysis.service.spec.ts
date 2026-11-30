@@ -45,7 +45,7 @@ function setup() {
     { getValue } as unknown as OperatingParametersApi,
     { current } as unknown as DecisionAnalysisReadRepo,
   );
-  return { service, collect, requestExists, getValue, openStepsPage, current };
+  return { service, collect, requestExists, getValue, openStepsPage, current, ticketRequestIds };
 }
 
 describe('DecisionAnalysisService', () => {
@@ -140,5 +140,20 @@ describe('DecisionAnalysisService', () => {
     await expect(service.forRequest(caller, 'request', 'beneficiary')).rejects.toMatchObject({
       reason: 'UNEXPECTED_EMPLOYEE',
     });
+  });
+
+  it('reads a ticket request using the analysis of all ticket steps the caller holds', async () => {
+    const { service, collect, current, ticketRequestIds, getValue } = setup();
+    const requested = { ...fixture, ticketId: 'ticket' };
+    const first = { ...requested, requestId: 'first', stepId: 'first-step' };
+    collect.mockResolvedValueOnce([requested]).mockResolvedValueOnce([first, requested]);
+    ticketRequestIds.mockResolvedValue([first.requestId, requested.requestId]);
+    getValue.mockResolvedValue('ON');
+    current.mockResolvedValue({ id: 'ticket-analysis', status: 'PENDING' });
+    await expect(service.forRequest(caller, requested.requestId)).resolves.toMatchObject({
+      analysis: { requestId: requested.requestId, stepId: requested.stepId, analysisId: 'ticket-analysis' },
+    });
+    expect(collect).toHaveBeenLastCalledWith(caller, [first.requestId, requested.requestId]);
+    expect(current).toHaveBeenCalledWith('TICKET', 'ticket', [first.stepId, requested.stepId], 'SIMULATED');
   });
 });

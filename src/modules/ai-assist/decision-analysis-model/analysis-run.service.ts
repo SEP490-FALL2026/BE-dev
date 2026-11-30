@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { describeForOperator, traceForOperator } from '../../../infrastructure/observability/operator-error';
 import { ConfigService } from '@nestjs/config';
 import { AiServiceClients } from '../ai-service/ai-service-clients.service';
 import {
@@ -93,7 +94,10 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
       }
       didWork = await this.runOnce();
     } catch (error) {
-      this.logger.error('The decision-analysis loop will retry after a backend error.', error);
+      this.logger.error(
+        `The decision-analysis loop will retry after a backend error: ${describeForOperator(error)}`,
+        traceForOperator(error),
+      );
     } finally {
       this.schedule(didWork ? 0 : ANALYSIS_POLL_MS);
     }

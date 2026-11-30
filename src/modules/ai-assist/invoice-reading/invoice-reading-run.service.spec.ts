@@ -25,7 +25,7 @@ const row = {
 function setup(response = fixture) {
   const readInvoice = jest.fn().mockResolvedValue(response);
   const finish = jest.fn<void, Parameters<InvoiceReadingInvocationService['finish']>>();
-  const today = () => Promise.resolve(businessDateAt(new Date(Date.now()), 'Asia/Ho_Chi_Minh'));
+  const today = jest.fn(() => Promise.resolve(businessDateAt(new Date(Date.now()), 'Asia/Ho_Chi_Minh')));
   const service = new InvoiceReadingRunService(
     {
       readPurchaseDocument: () =>
@@ -49,7 +49,7 @@ function setup(response = fixture) {
     } as unknown as InvoiceReadingInvocationService,
     {} as SubscriptionPeriodApi,
   );
-  return { service, readInvoice, finish };
+  return { service, readInvoice, finish, today };
 }
 
 describe('invoice reading worker', () => {
@@ -80,5 +80,12 @@ describe('invoice reading worker', () => {
     } finally {
       now.mockRestore();
     }
+  });
+
+  it('does not call the model if loading the organization date fails', async () => {
+    const { service, today, readInvoice } = setup();
+    today.mockRejectedValueOnce(new Error('date unavailable'));
+    await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
+    expect(readInvoice).not.toHaveBeenCalled();
   });
 });

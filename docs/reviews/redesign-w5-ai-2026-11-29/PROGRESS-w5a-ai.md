@@ -36,3 +36,7 @@ Backend CI run 46383812543 qua quality với 10.652 unit test và 349 gate, 2.87
 CI toàn kho báo lỗi ở ba shard tích hợp. Đối chiếu với run 46367134708 cho cùng 109 suite đỏ và cùng 638 tên báo lỗi trong log.
 
 [Backend CI của FIX-W5A-AI-R1](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46383812543)
+
+## FIX-W5A-AI-R2
+
+TDD tái hiện lỗi log, P2002 không đúng bảng, chủ thể của route #1, số phiếu xử lý đồng thời và gọi model khi chưa có ngày nghiệp vụ. Thêm kiểm target phải khớp chính xác. Bộ kiểm §2 và OpenAPI 483 operation, quyết định ghi ở D-19.

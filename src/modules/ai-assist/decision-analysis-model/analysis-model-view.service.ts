@@ -54,6 +54,8 @@ const payload = z.object({
   ),
 });
 
+const TICKET_RESOLUTION_CONCURRENCY = 4;
+
 const empty = (modelStatus: AnalysisModelView['modelStatus']): AnalysisModelView => ({
   analysisId: null,
   invocationId: null,
@@ -213,12 +215,15 @@ export class AnalysisModelViewService implements DecisionAnalysisModelPort {
       items.push(row);
       tickets.set(row.ticketId, items);
     }
-    await Promise.all(
-      [...tickets].map(async ([id, items]) => {
-        const model = await this.resolveSelection('TICKET', id, items, false);
-        for (const row of items) views.set(analysisModelKey(row), model);
-      }),
-    );
+    const entries = [...tickets];
+    for (let offset = 0; offset < entries.length; offset += TICKET_RESOLUTION_CONCURRENCY) {
+      await Promise.all(
+        entries.slice(offset, offset + TICKET_RESOLUTION_CONCURRENCY).map(async ([id, items]) => {
+          const model = await this.resolveSelection('TICKET', id, items, false);
+          for (const row of items) views.set(analysisModelKey(row), model);
+        }),
+      );
+    }
   }
 
   private async resolveGroups(facts: readonly AnalysisFacts[], views: Map<string, AnalysisModelView>) {
