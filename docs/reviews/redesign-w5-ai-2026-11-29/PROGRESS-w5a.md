@@ -97,13 +97,13 @@ B2 pushed c80eeaabbdb750cd6d6d9ffa848c54555fd4da47
 | T4  | bỏ SKIP LOCKED (SQL unit); bỏ subject id; bỏ NFKC       | 1 fail/2 pass → 3 pass; 2 fail/1 pass → 3 pass; 1 fail/4 pass → 5 pass    |
 | B1  | bỏ khóa chữ; bỏ APPROVE; coi note null là chưa xác nhận | 4 fail/13 pass → 17 pass; 4 fail/2 pass → 6 pass; 2 fail/9 pass → 11 pass |
 
-| B3 | `approve-only` | 730d92e2 |
-| B3 | `ticket-no-writes` | 730d92e2 |
-| B3 | `ticket-guards-first` | 730d92e2 |
-| B3 | `override-audit` | 730d92e2 |
-| B3 | `audit-after-decision` | 730d92e2 |
-| B3 | `confirmation-line-key` | 730d92e2 |
-| B3 | `post-nested-inventory` | 730d92e2 |
+| B3 | `approve-only` | 4 fail/9 pass → git restore → 13 pass |
+| B3 | `ticket-no-writes` | 2 fail/23 pass → git restore → 25 pass |
+| B3 | `ticket-guards-first` | 1 fail/24 pass → git restore → 25 pass |
+| B3 | `override-audit` | 1 fail/12 pass → git restore → 13 pass |
+| B3 | `audit-after-decision` | 2 fail/11 pass → git restore → 13 pass |
+| B3 | `confirmation-line-key` | 1 fail/5 pass → git restore → 6 pass |
+| B3 | `post-nested-inventory` | 4 fail/33 pass → git restore → 37 pass |
 
 Chi tiết lệnh `git restore` và giới hạn bằng chứng trong `pkg/T1.md`, `pkg/T2.md`, `pkg/T4.md`. Chưa chạy đột biến DB trên CI.
 
