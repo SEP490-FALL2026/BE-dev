@@ -46,7 +46,7 @@ flowchart BT
   ai_assist -->|4| catalog
   ai_assist -->|2| identity_access
   ai_assist -->|2| licensing
-  ai_assist -->|6| operating_parameters
+  ai_assist -->|7| operating_parameters
   ai_assist -->|2| optimization
   ai_assist -->|5| organization
   ai_assist -->|11| requests

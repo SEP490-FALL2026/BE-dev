@@ -27,7 +27,7 @@ export class InvoiceReconciliationController {
     summary: 'Read the reconciliation of a purchase invoice',
   })
   @ApiSuccessResponse(InvoiceReconciliationResponseDto, {
-    message: 'PURCHASE_INVOICE.RECONCILIATION_READ',
+    message: 'PURCHASE_INVOICE.RECONCILIATION_FOUND',
     description: 'A comparison of the figures entered by IT with approved quantities, prices and commitments.',
   })
   @ApiErrorResponses(

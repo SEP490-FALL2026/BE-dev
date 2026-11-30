@@ -8,3 +8,4 @@
 | B7         | `ea0e7ee9` / `da60a47d`               | Hoàn tất bộ kiểm §2        | 92 unit, 349 gate qua. OpenAPI 483 (+3). HTTP và integration đã viết, chờ CI.                                            | D-6               |
 | B9         | nền `d9efe029`                        | Hoàn tất bộ kiểm cục bộ §2 | 73 unit, 349 gate qua. OpenAPI 484 (+1). Integration chờ CI. Ca GPU lạnh và kiểm đột biến còn thiếu.                     | D-7               |
 | B11        | nền 63fa7c29                          | Hoàn tất bộ kiểm cục bộ §2 | 14 unit, 349 gate qua. OpenAPI 486 (+2). HTTP, PostgreSQL và Redis chờ CI.                                               | D-8               |
+| B8 cột F4  | nền 6bcb27f6                          | Hoàn tất bộ kiểm cục bộ §2 | 21 unit, 349 gate qua. OpenAPI 486. Chọn tệp theo vị trí, đối chiếu VERIFIED.                                            | D-9               |

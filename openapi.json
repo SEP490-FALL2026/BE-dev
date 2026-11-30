@@ -85314,7 +85314,7 @@
                 "schema": {
                   "allOf": [
                     { "$ref": "#/components/schemas/InvoiceReconciliationResponseDto" },
-                    { "properties": { "message": { "example": "PURCHASE_INVOICE.RECONCILIATION_READ" } } }
+                    { "properties": { "message": { "example": "PURCHASE_INVOICE.RECONCILIATION_FOUND" } } }
                   ]
                 }
               }
@@ -144584,9 +144584,16 @@
                           "nullable": true
                         },
                         "file": {
-                          "enum": [null],
-                          "description": "No file reading is available in the two-column view.",
-                          "type": "string",
+                          "anyOf": [
+                            { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                            { "type": "string" },
+                            {
+                              "type": "object",
+                              "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                              "required": ["amount", "currency"],
+                              "additionalProperties": false
+                            }
+                          ],
                           "nullable": true
                         },
                         "mismatch": { "type": "boolean" },

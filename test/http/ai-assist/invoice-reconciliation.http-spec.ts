@@ -70,7 +70,7 @@ describe('purchase invoice reconciliation HTTP contract', () => {
     ]);
     expect(bodyOf(response)).toMatchObject({
       success: true,
-      message: 'PURCHASE_INVOICE.RECONCILIATION_READ',
+      message: 'PURCHASE_INVOICE.RECONCILIATION_FOUND',
       data: {
         reconciliation: {
           flags: ['OVER_APPROVED'],

@@ -1,4 +1,9 @@
-﻿import { reconciliationOf } from './reconciliation.policy';
+import type { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
+import type { RequestsPurchaseInvoiceReadApi } from '../../requests/public/requests-purchase-invoice-read.api';
+import type { InvoiceReadingRepo } from '../invocation/invoice-reading.repo';
+import { emptyInvoice } from '../invoice-reading/invoice-span.policy';
+import { InvoiceReconciliationService } from './invoice-reconciliation.service';
+import { reconciliationOf } from './reconciliation.policy';
 
 describe('reconciliationOf', () => {
   const source = {
@@ -47,5 +52,61 @@ describe('reconciliationOf', () => {
       file: null,
       fileMismatch: false,
     });
+  });
+
+  it('flags exact file differences and ignores unverified values', () => {
+    const column = {
+      quantity: { status: 'VERIFIED', value: '2' },
+      unitPriceOriginal: { status: 'VERIFIED', value: '10.0' },
+      currency: { status: 'VERIFIED', value: 'USD' },
+      netAmount: { status: 'VERIFIED', value: '750001' },
+      issuedOn: { status: 'NEEDS_CHECK', value: '2026-11-28' },
+      servicePeriodMonth: { status: 'VERIFIED', value: '2026-11' },
+    } as const;
+    const rows = reconciliationOf(source, column);
+    expect(rows.find((row) => row.field === 'quantity')).toMatchObject({ file: 2, fileMismatch: true });
+    expect(rows.find((row) => row.field === 'unitPriceOriginal')).toMatchObject({
+      file: { amount: '10.0', currency: 'USD' },
+      fileMismatch: false,
+    });
+    expect(rows.find((row) => row.field === 'net')).toMatchObject({
+      file: { amount: '750001', currency: 'VND' },
+      mismatch: false,
+      fileMismatch: true,
+    });
+    expect(rows.find((row) => row.field === 'issuedOn')).toMatchObject({ file: null, fileMismatch: false });
+  });
+
+  it('uses the lowest attached position with a completed reading, only when both switches are on', async () => {
+    const documents = [
+      { documentId: 'second-read', position: 2 },
+      { documentId: 'no-reading', position: 0 },
+      { documentId: 'first-read', position: 1 },
+    ];
+    const fileWith = (value: string) => {
+      const result = emptyInvoice();
+      result.fields.quantity = { status: 'VERIFIED', value };
+      return result;
+    };
+    const completedByDocumentIds = jest.fn().mockResolvedValue([
+      { documentId: 'second-read', fields: fileWith('7') },
+      { documentId: 'first-read', fields: fileWith('5') },
+    ]);
+    const getValue = jest.fn().mockResolvedValue('ON');
+    const reconciliation = new InvoiceReconciliationService(
+      {
+        reconciliationSource: jest.fn().mockResolvedValue({ ...source, documents }),
+      } as unknown as RequestsPurchaseInvoiceReadApi,
+      { completedByDocumentIds } as unknown as InvoiceReadingRepo,
+      { getValue } as unknown as OperatingParametersApi,
+    );
+    expect((await reconciliation.get('invoice')).reconciliation.rows[0]).toMatchObject({ file: 5, fileMismatch: true });
+    expect(completedByDocumentIds).toHaveBeenCalledWith(['no-reading', 'first-read', 'second-read']);
+    getValue.mockResolvedValueOnce('ON').mockResolvedValueOnce('OFF');
+    expect((await reconciliation.get('invoice')).reconciliation.rows[0]).toMatchObject({
+      file: null,
+      fileMismatch: false,
+    });
+    expect(completedByDocumentIds).toHaveBeenCalledTimes(1);
   });
 });

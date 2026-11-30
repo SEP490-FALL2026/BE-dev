@@ -8,11 +8,7 @@ const row = z.strictObject({
   field: z.enum(RECONCILIATION_FIELDS),
   entered: value,
   approved: value.nullable(),
-  file: z
-    .string()
-    .nullable()
-    .refine((field) => field === null)
-    .meta({ enum: [null], description: 'No file reading is available in the two-column view.' }),
+  file: value.nullable(),
   mismatch: z.boolean(),
   fileMismatch: z.boolean(),
 });

@@ -53,3 +53,9 @@ Phạm vi nối thêm gồm repo hàng chờ của T4 để trả kết quả th
 D-1 áp dụng cho 484 + 2 = 486 operation. Hai mảng phản hồi của #7 có bound theo SPEC §6.10, tối đa 10 dòng và 4 kết quả đối chiếu. Đăng ký fragment và ledger theo D-2.
 
 Tách provider hạn mức dùng chung vào module hạ tầng để API và bảo mật dùng cùng storage Redis/dự phòng đã có. Repo T4 dùng khóa theo tệp để hai POST đồng thời chỉ trừ lượt một lần, và lưu subscriptionId trong JSONB của hàng chờ khi có. Không thêm cột hay migration. CatalogApi chỉ thêm phương thức cuối lớp. Vòng B9 dùng consumer đã định nghĩa để ưu tiên F4.
+
+## D-9 — Cột F4 của B8 và mã thành công
+
+Tự chốt cập nhật kỳ vọng thông điệp của HTTP spec từ PURCHASE_INVOICE.RECONCILIATION_READ sang PURCHASE_INVOICE.RECONCILIATION_FOUND theo SPEC §6.5 và D-6. OpenAPI vẫn 486 operation.
+
+Chỉ đọc kết quả COMPLETED theo vị trí tệp thấp nhất khi cả hai công tắc bật. Chỉ giá trị VERIFIED có phép so tuyệt đối. Số tiền được so bằng số thập phân và mã tiền tệ. Luật lệch so với cam kết của B8 vẫn theo nguồn Requests.
