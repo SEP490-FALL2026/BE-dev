@@ -1,4 +1,4 @@
-import type request from 'supertest';
+import request from 'supertest';
 import type { ApiAccount } from '../../support/api-accounts';
 import type { TaskWire } from '../../support/provisioning-harness';
 import { type Department, type Person, RequestHarness } from '../../support/request-harness';
@@ -40,9 +40,15 @@ describe('the grant that takes the work for the IT Admin who presses it (integra
   beforeAll(async () => {
     await h.start();
     design = await h.departmentWithUnit('GS-DES');
+    await h.setItAdminInCharge(design, { employeeId: h.it1.employeeId, account: h.it1 });
     head = await h.staff(design, 'GS-H1');
     await h.makeHead(design, head);
     itTwo = await h.staff(design, 'GS-IT2', 'IT_ADMIN');
+    await request(h.server())
+      .post(`/api/v1/departments/${design.id}/it-substitutes`)
+      .set({ Authorization: `Bearer ${h.admin}` })
+      .send({ substituteEmployeeId: itTwo.employeeId, reason: 'Grant fixture coverage' })
+      .expect(201);
     free = await h.plan('K5');
   }, 240000);
 

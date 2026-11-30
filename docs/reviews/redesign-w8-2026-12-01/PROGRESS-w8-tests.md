@@ -44,8 +44,8 @@ Skill đã đọc: `superpowers:using-superpowers`, `agent-skills:using-agent-sk
 | T1  | diagnostic `116e98f62`; fix `a13142bc` | đủ 55 tên nền/byCode rỗng; helper/callers + 7 regression chờ CI | typecheck/lint/arch/rules/openapi exit 0; gates 19 suites/371 tests; CI sau T2    | chưa đo fix                                              |
 | T2  | `b99bf992`                             | đã push; CI 46500977383 đang chạy                               | typecheck/lint4/arch/rules/gates xanh                                             | chưa đo                                                  |
 | T3  | `20930e32`                             | sửa fixture/ledger; chờ CI T4                                   | typecheck/lint14/arch/rules exit0; gates 19 suites/371 tests; OpenAPI không drift | chưa đo                                                  |
-| T4  | commit kế tiếp                         | sửa10spec; kiểm nhanh                                           | typecheck/lint10/arch/rules/OpenAPI exit0; gates19/371                            | chưa đo                                                  |
-| T5  | —                                      | chưa bắt đầu                                                    | —                                                                                 | chưa đo                                                  |
+| T4  | `ec5f3194`                             | đã push; CI46502873751 đang chạy                                | typecheck/lint10/arch/rules/OpenAPI exit0; gates19/371                            | chưa đo                                                  |
+| T5  | commit kế tiếp                         | sửa6spec; chờ CI T6                                             | typecheck/lint6/arch/rules/OpenAPI exit0; gates19/371                             | chưa đo                                                  |
 | T6  | —                                      | chưa bắt đầu                                                    | —                                                                                 | chưa đo                                                  |
 
 ## Quyết định và nợ

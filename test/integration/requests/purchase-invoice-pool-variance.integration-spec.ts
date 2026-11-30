@@ -6,6 +6,7 @@ import { SharedPoolLineFactsService } from '../../../src/modules/budgets/shared-
 import { SharedPoolLineRepo } from '../../../src/modules/budgets/shared-pool-line/shared-pool-line.repo';
 import type { ApiAccount } from '../../support/api-accounts';
 import { InvoiceHarness } from '../../support/invoice-harness';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { handOthersToSecondItAdmin } from '../../support/second-it-admin';
 import { takeOwnerOff } from '../../support/shared-pool-subscription';
 import type { Unit } from '../../support/spend-harness';
@@ -285,65 +286,73 @@ describe('K2 pool expected figures & SBF-11a variance over PostgreSQL (integrati
   });
 
   it('computes POOL_TOP_UP expected figures for REQUEST invoices and leaves K1/K4 poolFigures as null', async () => {
-    const k2SubId = await takeOwnerOff(h, await h.subscription(10, 'K2'));
-    const k2PlanId = await h.planOf(k2SubId);
-    await h.ctx.sql.query(`UPDATE subscriptions SET renewal_date = $2::date, end_date = $3::date WHERE id = $1`, [
-      k2SubId,
-      `${h.year}-12-01`,
-      `${h.year}-11-30`,
-    ]);
-    const { unit, requestId } = await approvedRequest(k2PlanId, 'P-W305-TOPUP');
-    await insertPoolTopUpTask({
-      planId: k2PlanId,
-      subscriptionId: k2SubId,
-      requestId,
-      employeeId: unit.member.employeeId,
-      purchasedAt: `${h.year}-11-21T03:00:00.000Z`,
-    });
-    // 1 seat bought 21/11 -> renewal 01/12 -> 10/30 of 1,000,000 = 333,333 VND
-    const reqPurchase = h.dataOf<PurchaseWire>(
-      await api('post', '', h.it1)
-        .send({
-          link: { requestId },
-          vendorInvoiceNumber: `W305-TOPUP-${++numbers}`,
-          issuedOn: `${h.year}-11-22`,
-          servicePeriodMonth: `${h.year}-11`,
-          quantity: 1,
-          unitPriceOriginal: { amount: '333333', currency: 'VND' },
-          netAmount: { amount: '333333' },
-          paymentSource: 'COMPANY_CARD',
-          documentIds: [await document()],
-        })
-        .expect(201),
-    );
-    const confirmedK2 = h.dataOf<PurchaseWire>(
-      await api('post', `/${reqPurchase.id}/confirmation`, h.finance).expect(201),
-    );
-    expect(confirmedK2.poolExpected).toEqual({ amount: '333333', currency: 'VND' });
-    expect(confirmedK2.poolVariance).toEqual({ amount: '0', currency: 'VND' });
+    const day = `${h.year}-11-22`;
+    const businessToday = pretendBusinessToday(h.ctx.app, day);
+    const harnessToday = jest.spyOn(h, 'today').mockReturnValue(day);
+    try {
+      const k2SubId = await takeOwnerOff(h, await h.subscription(10, 'K2'));
+      const k2PlanId = await h.planOf(k2SubId);
+      await h.ctx.sql.query(`UPDATE subscriptions SET renewal_date = $2::date, end_date = $3::date WHERE id = $1`, [
+        k2SubId,
+        `${h.year}-12-01`,
+        `${h.year}-11-30`,
+      ]);
+      const { unit, requestId } = await approvedRequest(k2PlanId, 'P-W305-TOPUP');
+      await insertPoolTopUpTask({
+        planId: k2PlanId,
+        subscriptionId: k2SubId,
+        requestId,
+        employeeId: unit.member.employeeId,
+        purchasedAt: `${h.year}-11-21T03:00:00.000Z`,
+      });
+      // 1 seat bought 21/11 -> renewal 01/12 -> 10/30 of 1,000,000 = 333,333 VND
+      const reqPurchase = h.dataOf<PurchaseWire>(
+        await api('post', '', h.it1)
+          .send({
+            link: { requestId },
+            vendorInvoiceNumber: `W305-TOPUP-${++numbers}`,
+            issuedOn: `${h.year}-11-22`,
+            servicePeriodMonth: `${h.year}-11`,
+            quantity: 1,
+            unitPriceOriginal: { amount: '333333', currency: 'VND' },
+            netAmount: { amount: '333333' },
+            paymentSource: 'COMPANY_CARD',
+            documentIds: [await document()],
+          })
+          .expect(201),
+      );
+      const confirmedK2 = h.dataOf<PurchaseWire>(
+        await api('post', `/${reqPurchase.id}/confirmation`, h.finance).expect(201),
+      );
+      expect(confirmedK2.poolExpected).toEqual({ amount: '333333', currency: 'VND' });
+      expect(confirmedK2.poolVariance).toEqual({ amount: '0', currency: 'VND' });
 
-    const k1SubId = await h.subscription(5, 'K1');
-    const k1PlanId = await h.planOf(k1SubId);
-    const k1Req = await approvedRequest(k1PlanId, 'P-W305-K1');
-    const k1Purchase = h.dataOf<PurchaseWire>(
-      await api('post', '', h.it1)
-        .send({
-          link: { requestId: k1Req.requestId },
-          vendorInvoiceNumber: `W305-K1-${++numbers}`,
-          issuedOn: `${h.year}-11-05`,
-          servicePeriodMonth: `${h.year}-11`,
-          quantity: 1,
-          unitPriceOriginal: { amount: '1000000', currency: 'VND' },
-          netAmount: { amount: '1000000' },
-          paymentSource: 'COMPANY_CARD',
-          documentIds: [await document()],
-        })
-        .expect(201),
-    );
-    const confirmedK1 = h.dataOf<PurchaseWire>(
-      await api('post', `/${k1Purchase.id}/confirmation`, h.finance).expect(201),
-    );
-    expect(confirmedK1.poolExpected).toBeNull();
-    expect(confirmedK1.poolVariance).toBeNull();
+      const k1SubId = await h.subscription(5, 'K1');
+      const k1PlanId = await h.planOf(k1SubId);
+      const k1Req = await approvedRequest(k1PlanId, 'P-W305-K1');
+      const k1Purchase = h.dataOf<PurchaseWire>(
+        await api('post', '', h.it1)
+          .send({
+            link: { requestId: k1Req.requestId },
+            vendorInvoiceNumber: `W305-K1-${++numbers}`,
+            issuedOn: `${h.year}-11-05`,
+            servicePeriodMonth: `${h.year}-11`,
+            quantity: 1,
+            unitPriceOriginal: { amount: '1000000', currency: 'VND' },
+            netAmount: { amount: '1000000' },
+            paymentSource: 'COMPANY_CARD',
+            documentIds: [await document()],
+          })
+          .expect(201),
+      );
+      const confirmedK1 = h.dataOf<PurchaseWire>(
+        await api('post', `/${k1Purchase.id}/confirmation`, h.finance).expect(201),
+      );
+      expect(confirmedK1.poolExpected).toBeNull();
+      expect(confirmedK1.poolVariance).toBeNull();
+    } finally {
+      businessToday.mockRestore();
+      harnessToday.mockRestore();
+    }
   });
 });

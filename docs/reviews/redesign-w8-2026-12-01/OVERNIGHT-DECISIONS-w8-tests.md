@@ -149,3 +149,15 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
   `test/integration/licensing/provisioning-grant-http.integration-spec.ts:66`.
 - Hoàn tác: Owner chốt luật/quyền rồi làn sở hữu sửa source hoặc duyệt cập nhật test
   riêng; assertions hiện chưa bị đổi nên không cần khôi phục expected.
+
+## D-15 — CHỜ OWNER DUYỆT — đồng hồ fixture invoice top-up
+
+- Câu hỏi: test proration21/11→01/12 chạy01/12, pool kết thúc30/11 nên không còn nơi
+  nhận invoice; nên đổi kỳ hạn, đổi tiền hay cố định ngày fixture?
+- Chọn cố định businessToday/h.today về22/11 trước toàn bộ setup của ca, restore
+  finally. Giữ end/renewal/purchasedAt và exact333333, không sửa nghiệp vụ tính tiền.
+- Phương án khác: kéo dài pool làm mất premise10/30; đổi expected che test; cả hai loại.
+- Nguồn: `pkg/t5.md`; `test/integration/requests/purchase-invoice-pool-variance.integration-spec.ts:287`;
+  `src/modules/requests/purchase-invoice/purchase-invoice-plan.service.ts:209`.
+- Hoàn tác: bỏ hai spy và finally trong đúng ca; không đổi fixture tiền hoặc source.
+  Code NO_PLACE hiện là trace source, chưa có body runtime để xác nhận.

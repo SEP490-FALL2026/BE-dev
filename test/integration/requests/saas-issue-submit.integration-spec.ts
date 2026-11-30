@@ -198,9 +198,9 @@ describe('reporting an error in a SaaS right (integration, real PostgreSQL)', ()
       const sub = await h.staff(await h.departmentWithUnit('P-SISUB'), 'E-SUB-IT', 'IT_ADMIN');
       const { department, member, assignmentId } = await reporter(it1);
       await h.ctx.sql.query(
-        `INSERT INTO department_it_substitutes (id, department_id, substitute_employee_id, reason, appointed_by_app_user_id)
-         VALUES (gen_random_uuid(), $1, $2, 'Temporary cover', $3)`,
-        [department.id, sub.employeeId, h.it1.appUserId],
+        `INSERT INTO department_it_substitutes (id, department_id, substitute_employee_id, reason, appointed_by_app_user_id, organization_id)
+         VALUES (gen_random_uuid(), $1, $2, 'Temporary cover', $3, $4)`,
+        [department.id, sub.employeeId, h.it1.appUserId, h.seed.organizationId],
       );
 
       const issue = await h.reported(member.account, assignmentId);

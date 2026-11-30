@@ -17,6 +17,7 @@ describe('self-service belongs to every account, with one role per account', () 
     await h.start();
     await h.withApprover();
     unit = await h.departmentWithHead('P-SS');
+    await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
     manager = await h.staff(unit.department, 'SS-M2', 'MANAGER');
     employee = await h.staff(unit.department, 'SS-U3', 'EMPLOYEE');
     unplaced = await h.unplacedStaff('SS-E10', 'EMPLOYEE');
