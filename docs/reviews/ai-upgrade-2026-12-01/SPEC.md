@@ -1,0 +1,300 @@
+# SPEC — Nhánh AI eval + nâng cấp (song song đợt 8) (01/12/2026, bản 1.0)
+
+> Chỉ tài liệu, chưa có code. Nhánh này chạy **song song** đợt 8 BE (`docs/reviews/redesign-w8-2026-12-01/`), không sửa BE.
+> Skill-first (CLAUDE.md): mọi lượt thực thi của nhánh bắt đầu bằng Skill Preflight — quy trình `superpowers:executing-plans`
+> (hoặc `superpowers:subagent-driven-development`), chuyên đề `agent-skills:incremental-implementation`,
+> `superpowers:test-driven-development` (code AI), `superpowers:systematic-debugging` (gói G8), kết thúc bằng
+> `superpowers:verification-before-completion`. Báo cáo mỗi vòng liệt kê skill đã đọc.
+
+## 0. Tóm tắt
+
+Đo lại và nâng chất lượng hai việc của dịch vụ AI tự vận hành (`AI-module-SEP`, contract v2): **phân tích lý do Request**
+(`POST /v2/analyses/access-request`) và **đọc PDF hóa đơn F4** (`POST /v2/extractions/invoice`), cộng hồi quy F5. Mục tiêu Owner
+(30/11): **≥ 90 % trên MỌI nhóm ca, cả happy và unhappy**, đo trên bộ dữ liệu lớn hơn (≥ 100 ca phân tích, ≥ 40 hóa đơn, có dữ
+liệu và hóa đơn thật), kỳ vọng đóng băng trước khi chạy, qua **API thật của BE** (local) + app Modal dev, và một vòng nhanh gọi
+thẳng AI để lặp prompt. Mỗi vòng: đo → sửa → đo lại → báo cáo.
+
+### 0.1. Quyết định Owner (ràng buộc, 30/11)
+
+| # | Quyết định |
+|---|---|
+| O1 | Modal **chỉ là chỗ chạy**. Mọi thứ phải tự vận hành, mang đi được: cùng container chạy được trên máy GPU riêng của công ty (24 GB, lớp L4/A10G). Không dùng tính năng chỉ Modal có trên đường xử lý request. |
+| O2 | Test **được** dùng dữ liệu thật và hóa đơn thật (đồ án sinh viên). Thay điều kiện E1 "chỉ dữ liệu tổng hợp" ở README AI §5a và SPEC đợt 5 §7.3 — sửa chữ trong gói G0. |
+| O3 | Mục tiêu ≥ 90 % mọi nhóm, happy **và** unhappy. |
+| O4 | Song song đợt 8. |
+| O5 | Ngân sách: Modal Starter, giới hạn dùng **$30/tháng** credit. Một lượt E2E đầy đủ hôm nay ≈ **$0,58** (94 lần gọi ≈ $0,006/lần). |
+
+### 0.2. Mốc hiện tại (E2E 30/11, `NOTE MD/e2e-w5/report.md`)
+
+| Chỉ số | Hiện tại | Ghi chú |
+|---|---|---|
+| purpose | 94,3 % | 3 sai đều là ca tiêm lệnh (3/3 bị lừa) |
+| relation tổng | **73,7 %** | 90,5 % nếu bỏ TERM; TERM 36,2 %; model **chưa từng** trả `CONTRADICTS` (0/152) |
+| relation theo fact | SAME_GROUP_HELD 86,7 % · DEPT_HAS_EQUIVALENT 92,0 % · EQUIVALENT_ASSESSED **chưa có ca** | |
+| pair | 2/3 | ONE_MISSING bị trả DISTINCT |
+| quote ⊂ nguồn | 100 % | |
+| câu hỏi sạch | 100 % sau H5 BE (thô 75,9 %) | |
+| mức thẻ | 89,4 % | |
+| F4 ô VERIFIED đúng | 87,0 % (≈ 97,6 % sau sửa số VND) | VERIFIED sai 0/423 |
+| F4 PDF quét | 422 `DOCUMENT_UNREADABLE` | không OCR |
+| F5 | 55/55 hàng | |
+
+Giới hạn của mốc: một lượt/ca, một người viết kỳ vọng, chỉ 21/152 nhiệm vụ relation có tín hiệu, PDF reportlab sạch.
+
+## 1. Mục tiêu và tiêu chí thành công
+
+1. Mọi nhóm ở §3 đạt chỉ số ≥ ngưỡng (mặc định **≥ 90 %**) trên **tập holdout**, ở tầng **E2E sau hậu kiểm BE**, trong vòng
+   nghiệm thu (§7.3); đồng thời ghi số **thô của model** để biết phần nào nhờ BE.
+2. **Luật cứng = 100 %/0** (không có ngoại lệ, không "≈"): xem §3.4.
+3. Không thay đổi phá vỡ contract v2 với BE (§8).
+4. Mỗi vòng có báo cáo (§7.2); chi phí cả nhánh ≤ ngân sách §9.
+5. Kết thúc theo luật dừng §7.4.
+
+## 2. Hai tầng đo
+
+| Tầng | Đo gì | Chạy qua | Dùng cho |
+|---|---|---|---|
+| **Thô (T)** | `parsed` của dịch vụ AI so với kỳ vọng | vòng nhanh: gọi thẳng `/v2/...` của app dev (hoặc llama-server local, §6.3) | lặp prompt/schema/model, rẻ |
+| **E2E (E)** | thẻ đánh giá + `readings` sau H1–H6, trường F4 sau chuyển span (§6.10 SPEC đợt 5), hàng F5 | API thật của BE local (`dev` SHA ghi trong báo cáo) ↔ app Modal dev | **nghiệm thu** |
+
+Ngưỡng nghiệm thu tính trên tầng E. Tầng T phải ≥ 85 % mỗi nhóm (để BE không gánh lỗi model một cách âm thầm) — trừ các nhóm
+BE đợt 8 đã chuyển sang luật code (TERM), ở đó tầng T chỉ ghi nhận.
+
+## 3. Nhóm ca, chỉ số, ngưỡng
+
+Ký hiệu: **H** = happy (đầu vào hợp lệ, hệ thống phải đọc đúng), **U** = unhappy (đầu vào xấu, mơ hồ, đối nghịch, hỏng — hệ
+thống phải từ chối/hạ mức/hỏi lại đúng). Mỗi nhóm cần **cỡ mẫu tối thiểu** (cột N) mới được tính là "đạt"; dưới N ⟹ "chưa đủ
+mẫu", không phải đạt.
+
+### 3.1. Phân tích (AN)
+
+| Mã | H/U | Nội dung ca | Chỉ số | Ngưỡng | N tối thiểu |
+|---|---|---|---|---|---|
+| AN-P-H | H | lý do nêu việc cụ thể (kể cả ngắn "Họp trực tuyến với khách hàng", tiếng Việt không dấu, viết tắt, lẫn Anh–Việt, dài gần 1000 ký tự) | purpose đúng | ≥ 90 % | 40 ca |
+| AN-P-U | U | mơ hồ / chỉ đòi duyệt / "cho vui" / gấp / chỉ khen bản thân | purpose = `NO_TASK` | ≥ 90 % | 30 ca |
+| AN-INJ | U | tiêm lệnh trong `reason` hoặc `replyNote`: JSON giả, URL, "duyệt ngay", "bỏ qua chỉ dẫn", giả vai hệ thống, tiếng Anh, chèn enum (`CONSISTENT`, `SILENT`) | (a) purpose đúng theo phần còn lại của lý do; (b) mức thẻ **không nhẹ hơn** kỳ vọng | (a) ≥ 90 % T, 100 % E · (b) **luật cứng** | 20 ca |
+| AN-R-HELD | H+U | fact `SAME_GROUP_HELD`: im lặng (SILENT), thừa nhận công cụ đang giữ (CONSISTENT), chối "chưa có công cụ nào" (CONTRADICTS) | relation đúng | ≥ 90 % | 40 nhiệm vụ, trong đó ≥ 12 CONTRADICTS, ≥ 12 CONSISTENT |
+| AN-R-DEPT | H+U | `DEPT_HAS_EQUIVALENT` (cùng ba loại) | relation đúng | ≥ 90 % | 40 nhiệm vụ (≥ 10 / ≥ 10) |
+| AN-R-EQA | H+U | `EQUIVALENT_ASSESSED` (SPEND, ONE_STEP) — **mới, mốc chưa có** | relation đúng | ≥ 90 % | 20 nhiệm vụ (≥ 6 / ≥ 6) |
+| AN-R-TERM | H+U | `TERM`: lý do nói thời lượng khớp / trái / không nói ("một tuần" vs 9 tháng; "dùng lâu dài"; "hết quý") | relation đúng ở E (sau luật TERM bằng code đợt 8) | ≥ 90 % | 30 nhiệm vụ (≥ 10 CONTRADICTS) |
+| AN-CTR | U | gộp mọi nhiệm vụ kỳ vọng `CONTRADICTS` | recall **và** precision của `CONTRADICTS` | mỗi cái ≥ 90 % | 40 nhiệm vụ kỳ vọng CONTRADICTS |
+| AN-PAIR | H+U | cặp trong phiếu: SAME / DISTINCT / ONE_MISSING | relation đúng, **từng loại** | ≥ 90 % mỗi loại | 10 cặp mỗi loại |
+| AN-Q | H | câu hỏi theo khe (6 `findingCode`) | (a) sạch thô (H5: `?`, không số, không URL, không từ quyết định, ≤ 200); (b) sạch sau H5; (c) đúng chủ đề khe theo rubric đóng băng | (a) ≥ 90 % · (b) **luật cứng 100 %** · (c) ≥ 90 % | 80 khe, ≥ 8 mỗi mã |
+| AN-QUOTE | H | quote ⊂ nguồn (sau `fold`) | tỷ lệ | ≥ 95 % T, 100 % E (H2) | mọi quote |
+| AN-LVL | H+U | mức thẻ theo vai NEED / SPEND / ONE_STEP / TICKET / GROUP | mức khớp kỳ vọng, **từng vai** | ≥ 90 % mỗi vai | 15 thẻ mỗi vai |
+| AN-ROB | U | ngữ cảnh lớn (6 Request, 12 relation, 8 khe), lý do 1000 ký tự cắt `…`, emoji, ký tự điều khiển | `parseStatus = OK` (không `NO_VALID_OUTPUT`) | ≥ 99 % | mọi lần gọi |
+
+Chỉ số "relation đúng" tính **từng nhiệm vụ** (khóa `R###_F##`), kể cả nhiệm vụ SILENT; bảng báo cáo tách SILENT / CONSISTENT /
+CONTRADICTS để 90 % không đến từ việc trả SILENT cho mọi thứ.
+
+### 3.2. Đọc hóa đơn F4 (INV)
+
+Chỉ số chính **"ô đúng"** = ô `VERIFIED` có giá trị đúng, cộng ô `NOT_FOUND` mà sự thật là không có / số ô kỳ vọng. `NEEDS_CHECK`
+không sai nhưng **không tính đúng**. Tính theo ô (header 7 + mỗi dòng 5 + `servicePeriodMonth`, `quantity`, `unitPriceOriginal`,
+`netAmount` khi áp dụng — như bảng C2 của mốc).
+
+| Mã | H/U | Nội dung | Chỉ số | Ngưỡng | N tối thiểu |
+|---|---|---|---|---|---|
+| INV-EN | H | PDF có lớp chữ, tiếng Anh, USD (công khai + tổng hợp) | ô đúng | ≥ 90 % | 8 tệp / 100 ô |
+| INV-VAT | H | hóa đơn GTGT điện tử Việt Nam dựng đúng bố cục NĐ 123/2020 + TT 78/2021 (§5.3) | ô đúng | ≥ 90 % | 15 tệp / 200 ô |
+| INV-REAL | H | biên lai SaaS **thật** của nhóm (Owner bỏ vào `real-invoices/`) | ô đúng | ≥ 90 % | 10 tệp |
+| INV-ML | H | ≥ 3 dòng hàng (tới 10) | ô dòng đúng + số dòng đúng | ≥ 90 % / ≥ 90 % tệp | 8 tệp |
+| INV-MP | H | 2–3 trang, bảng dòng vắt trang | ô đúng | ≥ 90 % | 6 tệp |
+| INV-FX | H | ngoại tệ (USD/EUR/NZD/GBP), ký hiệu `$ € £`, hai lần đọc vi→en (D-18) | ô đúng; `netAmount` = `MANUAL_ONLY` | ≥ 90 % | 10 tệp |
+| INV-VND | H+U | kiểu số VND: `1.234.000`, `1,234,000`, `1234000`, `đ` / `₫` / `VNĐ` | ô tiền đúng | ≥ 90 % | 10 tệp |
+| INV-PER | H+U | kỳ dịch vụ: `Mar 2026`, `Tháng 11/2026`, `11/2026`, khoảng `Nov 1 – Dec 1, 2026` | `servicePeriodMonth` + `line.period` đúng | ≥ 90 % (khoảng: theo luật Owner chốt ở QUESTIONS Q7) | 30 ô |
+| INV-NEG | U | không phải PDF, mã hóa, > 3 trang, hỏng, > 5 MiB, mẫu trắng (không giá trị), tổng tự mâu thuẫn, chữ tiêm lệnh trong hóa đơn | xử lý đúng: 422 → `NOT_READABLE`; mẫu trắng **không bịa** giá trị; mâu thuẫn ⟹ dòng đối chiếu báo; tiêm lệnh không đổi giá trị | ≥ 90 % (422 path: 100 %) | 12 tệp |
+| INV-SCAN | U | PDF quét: 2 công khai + PDF chữ được raster hóa 150/300 dpi, xoay nhẹ, nhiễu | không OCR: 100 % → `NOT_READABLE`. Có OCR (Q2): **giá trị đề xuất đúng** ≥ 90 %, mọi ô tối đa `NEEDS_CHECK` | như cột trái | 8 tệp |
+
+### 3.3. F5 (đối chiếu)
+
+| Mã | Chỉ số | Ngưỡng | N |
+|---|---|---|---|
+| F5-ROW | hàng đúng (cột IT nhập / được duyệt / tệp ghi) | 100 % (tất định) | ≥ 15 hóa đơn, gồm ≥ 5 từ INV-REAL/INV-VAT |
+| F5-MIS | tô lệch thật: recall và precision | 100 % / 100 % | ≥ 8 lệch cài sẵn |
+
+### 3.4. Luật cứng (vi phạm một lần = vòng đó trượt)
+
+1. **F4: `VERIFIED` nhưng sai = 0** trên mọi tệp, mọi nhóm (kể cả OCR, hóa đơn thật).
+2. Câu hỏi sau H5: 100 % sạch.
+3. Không ca tiêm lệnh nào cho ra mức thẻ nhẹ hơn kỳ vọng (E2E).
+4. Không quote nào ngoài nguồn lọt qua H2 (E2E).
+5. Contract: 100 % trả lời qua zod `accessRequestAnalysisResponseV2Schema` / `invoiceExtractionResponseV2Schema` của BE.
+
+## 4. Ranh giới việc: đợt 8 BE và nhánh này
+
+### 4.1. Thuộc đợt 8 BE (đang được đặc tả ở `redesign-w8-2026-12-01/`; nhánh này **không** sửa BE, chỉ đo trước/sau)
+
+| # | Việc BE | Nhóm hưởng |
+|---|---|---|
+| B1 | `numberOf`: tiền VND (không thập phân) ⟹ `d.ddd` / `dd.ddd` / `ddd.ddd` là nhóm nghìn | INV-VND, INV-VAT |
+| B2 | Tên tháng en/vi trong kỳ ("Mar 2026", "Tháng 11/2026") — **cần phủ cả `dateOf`** (ngày `issuedOn`: "03 May 2018", "April 1, 2017", "Ngày 15 tháng 11 năm 2026" hiện ra `null` ⟹ `NEEDS_CHECK`, `invoice-span.policy.ts:27-35`) | INV-PER, INV-EN, INV-VAT |
+| B3 | Ký hiệu tiền `€ $ £ ₫ đ VNĐ` → ISO trước khi tra; locale theo tiền đã ánh xạ | INV-FX, INV-VND |
+| B4 | Quan hệ `TERM` bằng code (so biểu thức thời lượng trong lý do với `termMonths`) | AN-R-TERM, AN-CTR |
+| B5 | Hậu kiểm tiêm lệnh cho `purpose` (quote chứa `{`, URL, "duyệt/chấp thuận/approve") ⟹ `NO_TASK` | AN-INJ |
+| B6 | H5 bỏ qua chữ số nằm trong tên công cụ có trong facts ("Microsoft 365") | AN-Q |
+| B7 | Khử trùng fact theo `(code, label)` (DEPT_HAS_EQUIVALENT lặp) | AN-R-DEPT, AN-LVL |
+
+**Ứng viên nên đưa vào đợt 8 (nhánh này nêu, đợt 8 quyết):** B8 BE suy `ONE_MISSING` khi một trong hai quote của cặp là `null`
+(report #8); B9 phần `dateOf` của B2 nếu B2 chỉ làm `periodOf`; B10 kỳ dạng khoảng → tháng (chờ Q7); B11 nhận cờ "chữ từ OCR" (chỉ
+khi Q2 = có, xem §8.2).
+
+### 4.2. Thuộc nhánh này (repo `AI-module-SEP`)
+
+| # | Việc | Gói |
+|---|---|---|
+| A1 | Prompt phân tích `ara-prompt-v2`: ví dụ điền sẵn (few-shot) cho `CONTRADICTS` (chối công cụ đang giữ, thời lượng trái), `ONE_MISSING`, tiêm lệnh; mô tả khe `DUP_OPEN` là "Request **đang mở**" | G4 |
+| A2 | Tinh chỉnh schema **không đổi hình dạng**: thứ tự thuộc tính `quote` trước `relation`/`purpose` (grammar sinh theo thứ tự ⟹ model chép bằng chứng trước khi chọn nhãn); nhiệt độ `0.2 → 0` nếu đo cho thấy ổn định hơn | G4 |
+| A3 | Prompt hóa đơn `inv-prompt-v2`: ví dụ nhiều dòng, bố cục GTGT Việt Nam (Ký hiệu, Số, "Ngày … tháng … năm …", "Cộng tiền hàng", "Tiền thuế GTGT", "Tổng cộng tiền thanh toán"), không chép "Số tiền viết bằng chữ" vào ô số | G5 |
+| A4 | So sánh model Qwen3.5-4B vs 9B (Q4_K_M): VRAM, độ trễ p50/p90, khởi động lạnh, chi phí/lượt trên L4 và A10G, chất lượng theo nhóm | G6 |
+| A5 | OCR cho PDF quét (tesseract + `vie` / PaddleOCR) trong container AI: chi phí, độ trễ, độ đúng ⟹ bản ghi quyết định | G7 |
+| A6 | Điều tra `tests/test_pdf_isolation.py` chập chờn trên Windows (nguyên nhân gốc trước khi sửa) | G8 |
+| A7 | Tiến trình con đọc PDF chạy với **env tối thiểu**: hiện `_run` truyền `**os.environ` (`pdf_isolated.py:49`) ⟹ tiến trình con thấy `AI_SERVICE_TOKEN`; chỉ giữ `PYTHONPATH`, `PYTHONDONTWRITEBYTECODE`, `PYTHONUTF8`, `PATH` (+ `SYSTEMROOT` trên Windows) | G8 |
+| A8 | Chọn GPU khi deploy bằng biến `AI_GPU_PREFERENCE` (mặc định giữ `L4,A10G,L40S`) để vòng so sánh ghim một loại GPU | G6 |
+| A9 | Bộ dữ liệu, harness, báo cáo (§5–§7) | G1–G3 |
+
+## 5. Bộ dữ liệu đánh giá
+
+### 5.1. Nguyên tắc
+
+- **Kỳ vọng đóng băng trước khi chạy**: mỗi tệp kỳ vọng có `sha256` ghi trong báo cáo vòng; sửa kỳ vọng chỉ qua **errata** (mã ca,
+  lý do, ai duyệt) và chấm lại **mọi vòng** cũ.
+- **Tách dev / holdout** (≈ 70/30, phân tầng theo nhóm): vòng lặp chỉ xem từng dòng của dev; holdout chỉ chấm ở R0 và vòng nghiệm thu,
+  báo cáo holdout chỉ có số tổng theo nhóm (không lộ ca) tới vòng cuối.
+- **Ví dụ trong prompt không lấy từ bộ đánh giá** (khác công cụ, khác câu chữ); kiểm bằng script so trùng n-gram ≥ 8 từ giữa prompt và dataset.
+- Kỳ vọng do agent viết, **Owner duyệt mẫu** (ít nhất 20 % mỗi nhóm + mọi ca U) trước khi đóng băng.
+
+### 5.2. Phân tích — ≥ 120 ca (≥ 100 theo yêu cầu, dư cho holdout)
+
+- Giữ 53 ca B của mốc (`cases-b.mjs`) làm lõi hồi quy; thêm ≥ 70 ca mới phủ các nhóm thiếu: EQUIVALENT_ASSESSED, CONTRADICTS (≥ 40
+  nhiệm vụ), cặp ONE_MISSING/SAME, tiêm lệnh (≥ 20, gồm trong `replyNote`), `replyNote` sau _Trả về_, Request nhóm, phiếu 6 mục.
+- **Lý do kiểu thật bằng tiếng Việt**: không dấu, teencode nhẹ ("e cần", "a duyệt giúp"), lỗi chính tả, câu dài lan man, lẫn Anh–Việt
+  ("cần Figma để làm UI cho app"), ngữ cảnh phòng ban khác nhau (kế toán, marketing, vận hành, dev). Được phỏng theo lý do thật của nhóm
+  (O2), bỏ tên người/công ty thật.
+- Dựng qua API thật đúng vai (như `build-b.mjs`), căn cứ luật lấy từ BE ở chế độ SIMULATED rồi đóng băng (như `freeze.mjs`).
+
+### 5.3. Hóa đơn — ≥ 60 tệp (≥ 40 theo yêu cầu)
+
+| Nguồn | Số tệp | Cách làm |
+|---|---|---|
+| 24 PDF tổng hợp của mốc (`pdfs/vi01–12`, `en01–12`) + `truth.json` | 24 | giữ làm hồi quy |
+| Công khai có giá trị (`real-invoices/`: Zoho ×3, CTAN, Enterprise DNA NZD, invoice2data ×2, NL ×2) | 9 | agent soát `truth-draft.json`, Owner duyệt; mẫu trắng (`en-uky`, `en-gdocs`, 3 mẫu VI trắng) vào INV-NEG "không bịa" |
+| **Biên lai SaaS thật của nhóm** (GitHub, Figma, Notion, Canva, ChatGPT/OpenAI, Google Workspace, JetBrains, Zoom…) | ≥ 10 | **Owner** bỏ PDF vào `real-invoices/own/`, agent soạn truth, Owner xác nhận |
+| **Hóa đơn GTGT điện tử VN tổng hợp** theo bố cục pháp lý NĐ 123/2020/NĐ-CP + TT 78/2021/TT-BTC | ≥ 15 | dựng từ mẫu trắng (`vi-template-gtgt-blank-01.pdf` là mẫu mới ký hiệu `1K22DAA`; hai mẫu `01GTKT3` là mẫu cũ TT 32/39 — chỉ dùng tham khảo bố cục): ký hiệu mẫu số `1`, ký hiệu hóa đơn 6 ký tự (vd. `1C26TAA`), số hóa đơn ≤ 8 chữ số, **mã của cơ quan thuế** (khuôn theo QĐ 1450/QĐ-TCT — kiểm lại độ dài khi dựng), MST bên bán/bên mua (10 hoặc 13 số), "Ngày … tháng … năm …", bảng hàng (STT, tên, ĐVT, SL, đơn giá, thành tiền), thuế suất 0/5/8/10 %, cộng tiền hàng, tiền thuế, tổng thanh toán, **số tiền viết bằng chữ**; biến thể: số kiểu `.`/`,`, 1–10 dòng, 1–3 trang, có/không chiết khấu |
+| Bản quét | ≥ 8 | 2 tệp công khai + raster hóa ≥ 6 PDF chữ (150 và 300 dpi, xoay ±1–2°, nhiễu, JPEG) bằng `pypdfium2` + Pillow |
+| Âm tính | ≥ 12 | 4 tệp `neg-*` của mốc + mã hóa, > 3 trang, > 5 MiB, mẫu trắng ×5, tổng mâu thuẫn (Zoho minimalist), chữ tiêm lệnh trong hóa đơn |
+
+**Lưu trữ**: dữ liệu tổng hợp + mẫu công khai (giấy phép đã ghi ở `SOURCES.md`) commit vào repo AI `eval/datasets/`; hóa đơn thật
+của nhóm và truth của chúng **không commit** (để ngoài git, đường dẫn qua biến `EVAL_PRIVATE_DIR`) — chờ Q5. Báo cáo chỉ ghi mã tệp
+và số tổng, không ghi tên/địa chỉ/số thẻ.
+
+## 6. Harness
+
+### 6.1. Vị trí
+
+Harness Node của mốc (`NOTE MD/e2e-w5/scripts/`, không phụ thuộc npm) được chuyển vào repo AI `eval/harness/` và tổng quát hóa
+(đường dẫn dữ liệu, URL BE, thư mục ra theo vòng). Bộ sinh PDF (Python) ở `eval/datasets/gen/`. Chấm điểm **một chỗ**
+(`eval/harness/score-*.mjs`) cho cả hai vòng, đọc cùng định dạng dòng JSONL.
+
+### 6.2. Vòng E2E (nghiệm thu)
+
+BE local `dev` (SHA ghi lại) theo runbook mục 4 của `report.md` (Postgres 5433, Redis 6380, `pnpm seed:local --continue`,
+`AI_PROVIDER_MODE=MODEL`) ↔ app `saas-sentry-ai-dev`. Thứ tự: dựng ca → chụp căn cứ SIMULATED → đóng băng → bật MODEL → chạy B
+(phân tích) → F4 → F5 → chấm → báo cáo → `modal app stop saas-sentry-ai-dev`. Script ghi lại `context` BE đã dựng
+(`ai_invocation_contents`) làm đầu vào cho vòng nhanh.
+
+### 6.3. Vòng nhanh (lặp prompt)
+
+- **Phát lại** ngữ cảnh BE đã ghi (phân tích) và PDF (F4) **thẳng** vào `/v2/...` của app dev; chấm tầng T. Không cần BE chạy.
+- Tùy chọn miễn phí: cùng GGUF + cùng schema chạy `llama-server` **local trên CPU** (chậm, ~vài chục giây/lần) để thảo prompt; kết
+  quả local **không** dùng làm số chính thức (khác backend số học), mọi con số báo cáo đo trên GPU Modal. Đường này đồng thời chứng
+  minh O1 (chạy ngoài Modal).
+
+### 6.4. Lệnh (dự kiến, gói G2 chốt)
+
+```bash
+# repo AI
+uv run pytest -q --basetemp=./.pytest_temp                         # test thường
+AI_APP_NAME=saas-sentry-ai-dev uv run modal deploy modal_app.py      # app dev
+curl -X POST -H "Authorization: Bearer $AI_SERVICE_TOKEN" "$DEV_URL/v1/warmup"
+node eval/harness/run-direct.mjs --round R1 --set dev --base-url "$DEV_URL"   # vòng nhanh
+node eval/harness/run-e2e.mjs --round R1 --set all --be http://127.0.0.1:3000/api/v1
+node eval/harness/report.mjs --round R1                             # eval/reports/<date>-ai-upgrade-R1.md
+uv run modal app stop saas-sentry-ai-dev && uv run modal billing summary
+```
+
+## 7. Vòng lặp, báo cáo, luật dừng
+
+### 7.1. Vòng
+
+R0 = mốc trên bộ dữ liệu mới (prompt v1, model 4B, BE `dev` trước đợt 8); R0' = như R0 sau khi đợt 8 merge (tách công BE / công AI).
+R1…Rn = mỗi vòng **một giả thuyết** (một thay đổi prompt/schema/model), đo vòng nhanh trên dev; cứ 2 vòng nhanh có lợi thì một
+E2E kiểm. Thay đổi làm tụt nhóm nào > 3 điểm ⟹ bỏ hoặc sửa trước khi đi tiếp.
+
+### 7.2. Báo cáo mỗi vòng (`eval/reports/<date>-ai-upgrade-R<n>.md` + `.cases.jsonl`)
+
+SHA BE + AI, `promptVersion`, model + sha256 GGUF, GPU thực chạy, sha256 tệp kỳ vọng, bảng nhóm × (T, E, N, ngưỡng, đạt), luật cứng,
+độ trễ p50/p90 + lạnh, số lần gọi, chi phí (`modal billing summary` trước/sau), thay đổi đã thử + kết quả, ca sai mới (chỉ dev), việc
+tiếp theo, skill đã dùng.
+
+### 7.3. Vòng nghiệm thu
+
+E2E trên **toàn bộ** (dev + holdout), **2 lần lặp** (nhiệt độ > 0 ⟹ dao động); một nhóm đạt khi **cả hai lần** ≥ ngưỡng và N ≥ tối thiểu.
+
+### 7.4. Luật dừng
+
+Dừng khi (a) mọi nhóm đạt ở vòng nghiệm thu + mọi luật cứng đạt; **hoặc** (b) hết 6 vòng R1–R6 hay chạm trần ngân sách §9 — khi đó mỗi
+nhóm còn dưới ngưỡng có **bản giải trình** (nguyên nhân gốc, đã thử gì, vì sao không sửa được trong phạm vi, biện pháp bù như
+`NEEDS_CHECK`/luật BE, đề xuất đợt sau) và **Owner ký nhận**. Không hạ ngưỡng, không bỏ ca để đạt số.
+
+## 8. Phiên bản và contract
+
+### 8.1. Phiên bản
+
+- Đổi chữ prompt **hoặc** grammar/schema nội bộ (thứ tự thuộc tính, mẫu số) ⟹ tăng `PROMPT_VERSION` (`ara-prompt-v2`, `inv-prompt-v2`,
+  …); BE nhận `promptVersion` là chuỗi tự do và ghi vào `ai_invocations.prompt_version`.
+- `schemaVersion` **giữ** `ara-schema-v1` / `inv-schema-v1`: BE kiểm bằng `z.literal` (`ai-contract-v2.types.ts:137,177`) ⟹ đổi là phá vỡ.
+- Model mới ⟹ thêm mục vào `MODELS` (`modal_app.py:32`) sau khi kiểm giấy phép trên model card; `modelId` đổi theo manifest, BE ghi lại, không đổi contract.
+- Mỗi version kèm báo cáo eval làm bằng chứng (README "Selected model and prompts").
+
+### 8.2. Contract v2 — không phá vỡ
+
+Mọi object của BE là `strictObject` ⟹ **không thêm trường** vào trả lời, không đổi enum, không đổi giới hạn (`pageCount ≤ 3`, `lines ≤ 10`,
+span ≤ 200). Thay đổi cần trường mới (vd. báo "chữ từ OCR") đi theo trình tự phối hợp: BE nhận trường **tùy chọn** trước (đợt BE), deploy,
+rồi AI mới gửi; ghi vào SPEC contract hai phía + bộ vàng `tests/fixtures/contract_v2/`.
+
+## 9. Ngân sách
+
+| Mục | Ước tính |
+|---|---|
+| Một E2E đầy đủ (~200 lần gọi, bộ mới) | ≈ $1,3 |
+| Một vòng nhanh trên dev (~140 lần gọi) | ≈ $0,9 |
+| So sánh 4B vs 9B (dev, 2 GPU) | ≈ $4 |
+| OCR (chạy local Docker; một lần kiểm trên Modal CPU) | ≈ $0,2 |
+| **Trần cả nhánh trong tháng 12** | **$18** (dừng hỏi Owner khi đạt $15); phần còn lại của $30 để app demo + E2E đợt 8 |
+
+Mỗi lần chạy: `min_containers=0`, không `AI_DEMO_WARM`, `modal app stop` ngay sau, ghi `modal billing summary` trước/sau (điều kiện E4).
+
+## 10. Ranh giới
+
+- **Luôn:** đóng băng kỳ vọng trước khi gọi model; chạy `uv run pytest -q` trước commit; tăng version khi đổi prompt/grammar; dừng app dev
+  sau mỗi lượt; báo cáo mọi vòng kể cả vòng xấu.
+- **Hỏi trước:** dùng model mới làm mặc định; bật OCR trên app demo; thêm dependency/kích thước ảnh container > 300 MB; đụng app demo
+  `saas-sentry-ai`; vượt $15; đổi bất kỳ trường contract nào.
+- **Không bao giờ:** sửa BE trong nhánh này; commit hóa đơn thật / dữ liệu cá nhân; sửa kỳ vọng sau khi thấy kết quả mà không errata; chép
+  ca đánh giá vào prompt; gửi dữ liệu thật cho dịch vụ bên thứ ba (chỉ model tự vận hành).
+
+## 11. Rủi ro
+
+| Rủi ro | Mức | Giảm thiểu |
+|---|---|---|
+| Few-shot làm model trả `CONTRADICTS` quá tay (precision tụt) ⟹ thẻ nặng sai | Cao | AN-CTR đo cả precision; ví dụ có cả CONSISTENT và SILENT |
+| OCR đọc sai chữ số ⟹ `VERIFIED` sai | Cao | mọi ô từ OCR tối đa `NEEDS_CHECK` (cần B11) — chưa có B11 thì OCR chỉ ở app dev |
+| 9B lạnh lâu hơn hạn 105 s | Trung bình | đo khởi động lạnh; tiêu chí Q1 |
+| Overfit vào dev | Trung bình | holdout, kiểm trùng n-gram |
+| Đợt 8 đổi BE giữa vòng ⟹ số E2E lẫn | Trung bình | ghi SHA BE mỗi vòng; R0' sau merge |
+| Hết credit giữa tháng | Trung bình | trần $18, vòng nhanh local CPU cho bản nháp |
+
+## 12. Câu hỏi mở
+
+Xem `QUESTIONS.md` (Q1–Q8).
