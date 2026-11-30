@@ -4,50 +4,50 @@
 
 ## A. Đã quyết (Owner 01/12 — ghi sổ, đã áp vào SPEC 1.1/PLAN 1.1)
 
-| Mã | Quyết định | Áp ở |
-|---|---|---|
-| W8-Q-AI2 | **Luật `TERM` bằng code:** lệch khi `xin > 2 × nêu` **và** chênh ≥ 1 tháng ⟹ thẻ `ASK_MORE`; nhiều thời lượng hoặc không rõ ⟹ `SILENT`. Ghi `{factCode:'TERM', relation, quote}` vào `readings` để đo | SPEC §5.4 W8-ANL-01; PLAN A5a |
-| W8-Q-T1 | **Xóa trong đợt 8** test của luồng đã bỏ: làn TB lập danh sách ứng viên (gói TX), **Owner duyệt giữa đợt**, rồi xóa (T7) | SPEC §5.1.6; PLAN TX, T7 |
-| W8-Q-S1 | `shared-demo-v5` dựng **song song**; chuyển `test/flows` và spec seed sang v5; **xóa v4 ngay trong đợt** | SPEC §5.8(11); PLAN S0, S5 |
-| W8-Q-S5 | Mô phỏng đọc hóa đơn nhận PDF demo qua **dấu hiệu nằm trong PDF** (nội dung hoặc metadata), **không bảng hash trong `src`**; phải tạo được cả ca `FAILED` và `NOT_READABLE`. Phá vòng phụ thuộc A3S↔S4: định dạng dấu hiệu ở `src/core/simulated-invoice-marker.ts`, A3S chỉ phụ thuộc định dạng | SPEC §5.2 W8-SEED-09; PLAN A3S, S4 |
-| W8-Q-AI5 | **Ngôn ngữ phân tích:** chỉ dịch **nhãn/câu mẫu cố định** theo `Accept-Language` khi trả thẻ; lần gọi model vẫn tiếng Việt; không migration; ngôn ngữ đọc hóa đơn **không** là ngôn ngữ giao diện (giữ ngữ pháp số theo tiền tệ). Tách khỏi A2 thành gói nhỏ A8 | SPEC §5.4 W8-ANL-05; PLAN A8 |
-| W8-Q-X3 | **F5 của hóa đơn đã xác nhận:** lưu **bản chụp** (cột JSON, migration nhỏ `20261216…`); F5 đọc bản chụp; hóa đơn xác nhận trước đợt 8 chưa có ⟹ tính lại như nay kèm nhãn `basis` | SPEC §5.5(4); PLAN A6b1, A6b2 |
-| W8-Q-AI12 | **Hậu kiểm tiêm lệnh `purpose` chỉ theo tín hiệu rõ:** JSON `{`, chỉ dẫn/giả danh hệ thống cho AI (`ignore previous`, `hãy đánh dấu`, `[system]`, `trả về CONSISTENT`…), yêu cầu phê duyệt (`phê duyệt`, `chấp thuận`, `approve`; dùng chung danh sách của `allowedQuestion`); URL/tên miền và chữ "duyệt" đơn lẻ **vẫn hợp lệ**; thêm test phủ định. *(Chi tiết từ vựng — tách `APPROVAL_WORDS` khỏi các từ khẳng định `chắc chắn`/`must`: mặc định theo khuyến nghị.)* | SPEC §5.4 W8-ANL-02; PLAN A5b |
-| W8-Q-S8 | **Seed mọi trạng thái thật của Request**, 2–3 bản ghi mỗi trạng thái đạt được, đúng tên enum `AccessRequestState` (kể cả `AWAITING_REQUESTER_REVISION` kèm `replyNote`, `IT_REJECTED`, `CANCELLED`/`BENEFICIARY_*`); `RESERVE_CONFIRMATION`/`BLOCKED` là kết quả phụ (`BudgetCheckOutcome`/`SpendBatchItemOutcome`), Request vẫn `AWAITING_SPEND_SUBMISSION`. **Đã kiểm code:** `DRAFT` **tạo được** (`POST /api/v1/access-requests/drafts`, hỗ trợ cả nhóm) ⟹ seed 2 nháp đơn lẻ + 1 nháp nhóm; chỉ `AWAITING_BUDGET`, `AWAITING_FINANCE_REVIEW` đã bỏ (QĐ-97c, `currentStateOf` gộp về `AWAITING_SPEND_SUBMISSION`) ⟹ không seed, ghi SEED-TABLE §5; xem W8-Q-S8b | SEED-TABLE §3.1, §6; SPEC §5.8(2) |
-| Nhánh AI-upgrade | 9B, OCR và ngân sách (**$18 cho thử, dừng hỏi ở $15, giữ $12 cho demo**) đã quyết ở nhánh đó (kết quả ghi trong tài liệu của nhánh đó, không lặp lại ở đây) | SPEC §3(e) |
-| Seed — ngày | Mọi ngày tương đối theo ngày chạy seed (múi giờ tổ chức); **seed lại 1–2 ngày trước demo** | SPEC §5.8(6) |
-| Câu kỹ thuật khác | Mặc định theo khuyến nghị (các mục B dưới) | — |
+| Mã                | Quyết định                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Áp ở                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| W8-Q-AI2          | **Luật `TERM` bằng code:** lệch khi `xin > 2 × nêu` **và** chênh ≥ 1 tháng ⟹ thẻ `ASK_MORE`; nhiều thời lượng hoặc không rõ ⟹ `SILENT`. Ghi `{factCode:'TERM', relation, quote}` vào `readings` để đo                                                                                                                                                                                                                                                                                                                                                                                                                                                               | SPEC §5.4 W8-ANL-01; PLAN A5a      |
+| W8-Q-T1           | **Xóa trong đợt 8** test của luồng đã bỏ: làn TB lập danh sách ứng viên (gói TX), **Owner duyệt giữa đợt**, rồi xóa (T7)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | SPEC §5.1.6; PLAN TX, T7           |
+| W8-Q-S1           | `shared-demo-v5` dựng **song song**; chuyển `test/flows` và spec seed sang v5; **xóa v4 ngay trong đợt**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | SPEC §5.8(11); PLAN S0, S5         |
+| W8-Q-S5           | Mô phỏng đọc hóa đơn nhận PDF demo qua **dấu hiệu nằm trong PDF** (nội dung hoặc metadata), **không bảng hash trong `src`**; phải tạo được cả ca `FAILED` và `NOT_READABLE`. Phá vòng phụ thuộc A3S↔S4: định dạng dấu hiệu ở `src/core/simulated-invoice-marker.ts`, A3S chỉ phụ thuộc định dạng                                                                                                                                                                                                                                                                                                                                                                    | SPEC §5.2 W8-SEED-09; PLAN A3S, S4 |
+| W8-Q-AI5          | **Ngôn ngữ phân tích:** chỉ dịch **nhãn/câu mẫu cố định** theo `Accept-Language` khi trả thẻ; lần gọi model vẫn tiếng Việt; không migration; ngôn ngữ đọc hóa đơn **không** là ngôn ngữ giao diện (giữ ngữ pháp số theo tiền tệ). Tách khỏi A2 thành gói nhỏ A8                                                                                                                                                                                                                                                                                                                                                                                                     | SPEC §5.4 W8-ANL-05; PLAN A8       |
+| W8-Q-X3           | **F5 của hóa đơn đã xác nhận:** lưu **bản chụp** (cột JSON, migration nhỏ `20261216…`); F5 đọc bản chụp; hóa đơn xác nhận trước đợt 8 chưa có ⟹ tính lại như nay kèm nhãn `basis`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | SPEC §5.5(4); PLAN A6b1, A6b2      |
+| W8-Q-AI12         | **Hậu kiểm tiêm lệnh `purpose` chỉ theo tín hiệu rõ:** JSON `{`, chỉ dẫn/giả danh hệ thống cho AI (`ignore previous`, `hãy đánh dấu`, `[system]`, `trả về CONSISTENT`…), yêu cầu phê duyệt (`phê duyệt`, `chấp thuận`, `approve`; dùng chung danh sách của `allowedQuestion`); URL/tên miền và chữ "duyệt" đơn lẻ **vẫn hợp lệ**; thêm test phủ định. _(Chi tiết từ vựng — tách `APPROVAL_WORDS` khỏi các từ khẳng định `chắc chắn`/`must`: mặc định theo khuyến nghị.)_                                                                                                                                                                                            | SPEC §5.4 W8-ANL-02; PLAN A5b      |
+| W8-Q-S8           | **Seed mọi trạng thái thật của Request**, 2–3 bản ghi mỗi trạng thái đạt được, đúng tên enum `AccessRequestState` (kể cả `AWAITING_REQUESTER_REVISION` kèm `replyNote`, `IT_REJECTED`, `CANCELLED`/`BENEFICIARY_*`); `RESERVE_CONFIRMATION`/`BLOCKED` là kết quả phụ (`BudgetCheckOutcome`/`SpendBatchItemOutcome`), Request vẫn `AWAITING_SPEND_SUBMISSION`. **Đã kiểm code:** `DRAFT` **tạo được** (`POST /api/v1/access-requests/drafts`, hỗ trợ cả nhóm) ⟹ seed 2 nháp đơn lẻ + 1 nháp nhóm; chỉ `AWAITING_BUDGET`, `AWAITING_FINANCE_REVIEW` đã bỏ (QĐ-97c, `currentStateOf` gộp về `AWAITING_SPEND_SUBMISSION`) ⟹ không seed, ghi SEED-TABLE §5; xem W8-Q-S8b | SEED-TABLE §3.1, §6; SPEC §5.8(2)  |
+| Nhánh AI-upgrade  | 9B, OCR và ngân sách (**$18 cho thử, dừng hỏi ở $15, giữ $12 cho demo**) đã quyết ở nhánh đó (kết quả ghi trong tài liệu của nhánh đó, không lặp lại ở đây)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | SPEC §3(e)                         |
+| Seed — ngày       | Mọi ngày tương đối theo ngày chạy seed (múi giờ tổ chức); **seed lại 1–2 ngày trước demo**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | SPEC §5.8(6)                       |
+| Câu kỹ thuật khác | Mặc định theo khuyến nghị (các mục B dưới)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | —                                  |
 
 ## B. Câu còn mở — mặc định theo khuyến nghị
 
 ### Bảng trả lời nhanh
 
-| Mã | Câu (rút gọn) | Mặc định (khuyến nghị) | Chặn gói |
-|---|---|---|---|
-| W8-Q-T1 | Duyệt **từng dòng** danh sách ứng viên xóa (TX lập) | duyệt dòng nào TX xác nhận "chỉ kiểm tính năng đã bỏ" | T7 |
-| W8-Q-T2 | Chấp nhận test còn đỏ có lý do ở cổng cuối | A (≤ 15, Owner ký) | cổng cuối |
-| W8-Q-AI1 | Ngưỡng ngắt mạch | A (5 lỗi/10 phút, nghỉ 5 phút) | — |
-| W8-Q-AI3 | Nội dung lưu đọc hóa đơn: bỏ cả kết quả? bản ghi cũ? | A (bỏ `result`; không backfill) | — |
-| W8-Q-AI4 | Lỗi cấu hình/ủy quyền: dòng quay lại chờ hay thất bại | A (quay lại chờ) | A2 |
-| W8-Q-AI6 | Ký hiệu `$` mơ hồ | A (USD, `NEEDS_CHECK` nếu có mã khác) | A4 |
-| W8-Q-AI7 | B8 `ONE_MISSING` do BE suy | A (làm, trong A5b) | — |
-| W8-Q-AI8 | B10 kỳ dạng khoảng ngày (**luật nghiệp vụ**) | A (thống nhất AI-upgrade Q7=A: ngày 1 ⟹ tháng đó, khác ⟹ `NEEDS_CHECK`) | — |
-| W8-Q-AI9 | B11 cờ "chữ từ OCR" ở contract | B (chưa) | — |
-| W8-Q-AI10 | Harness eval của AI-upgrade vs giới hạn 10 Request/tuần | A (DB riêng, nâng tham số lên 20 + tài khoản eval) | — |
-| W8-Q-AI11 | Giao `http-exception.filter.ts` cho một làn (AA/A3b) để thêm `Retry-After` | A (có) | A3b |
-| W8-Q-X1 | Gia hạn: loại gói đang gia hạn | **đã là hành vi hiện tại** (test + tài liệu) | — |
-| W8-Q-X2 | Xác nhận thừa/không khớp | **đã là hành vi hiện tại**: bỏ qua im lặng (lựa chọn Owner) | — |
-| W8-Q-M1 | Nhãn hành động audit theo ngôn ngữ request | B (giữ tiếng Việt đợt này) | — |
-| W8-Q-M2 | Nợ thông điệp 776 lỗi + 410 khóa còn lại | B (để sau) | — |
-| W8-Q-S2 | Quy mô và quy tắc "2–3 bản ghi" cho luồng gắn người/phòng | A (1 bản ghi/trạng thái, nhiều tác vụ/người) | S0 |
-| W8-Q-S3 | Giữ ứng dụng nội bộ K5 ngoài 10 SaaS | A (giữ) | S1a |
-| W8-Q-S4 | `seed:reset` tự xác nhận tên DB | A (suy từ `.env.seed.local`, giữ mọi chốt khác) | S6 |
-| W8-Q-S6 | "Không hết hạn trước 30/12" vs "sắp hết hạn" | A | S1a, S3b |
-| W8-Q-S7 | Giá mô phỏng của 14 gói | duyệt bảng SEED-TABLE §2 | S1a |
-| W8-Q-S8b | `AWAITING_BUDGET`/`AWAITING_FINANCE_REVIEW` đã bỏ (trạng thái ma) | không seed, không SQL; ghi ứng viên dọn sau | — |
-| W8-Q-D1 | Tên file hướng dẫn local và script bucket | A (`docs/guides/chay-local.md`; script vào repo) | D1 |
-| W8-Q-L1 | Ai làm làn nào, dùng model nào | xem §L1 | — |
-| W8-Q-B1 | Nợ ngoài danh sách Owner | A (gói N1 tùy chọn) | — |
+| Mã        | Câu (rút gọn)                                                              | Mặc định (khuyến nghị)                                                  | Chặn gói  |
+| --------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------- |
+| W8-Q-T1   | Duyệt **từng dòng** danh sách ứng viên xóa (TX lập)                        | duyệt dòng nào TX xác nhận "chỉ kiểm tính năng đã bỏ"                   | T7        |
+| W8-Q-T2   | Chấp nhận test còn đỏ có lý do ở cổng cuối                                 | A (≤ 15, Owner ký)                                                      | cổng cuối |
+| W8-Q-AI1  | Ngưỡng ngắt mạch                                                           | A (5 lỗi/10 phút, nghỉ 5 phút)                                          | —         |
+| W8-Q-AI3  | Nội dung lưu đọc hóa đơn: bỏ cả kết quả? bản ghi cũ?                       | A (bỏ `result`; không backfill)                                         | —         |
+| W8-Q-AI4  | Lỗi cấu hình/ủy quyền: dòng quay lại chờ hay thất bại                      | A (quay lại chờ)                                                        | A2        |
+| W8-Q-AI6  | Ký hiệu `$` mơ hồ                                                          | A (USD, `NEEDS_CHECK` nếu có mã khác)                                   | A4        |
+| W8-Q-AI7  | B8 `ONE_MISSING` do BE suy                                                 | A (làm, trong A5b)                                                      | —         |
+| W8-Q-AI8  | B10 kỳ dạng khoảng ngày (**luật nghiệp vụ**)                               | A (thống nhất AI-upgrade Q7=A: ngày 1 ⟹ tháng đó, khác ⟹ `NEEDS_CHECK`) | —         |
+| W8-Q-AI9  | B11 cờ "chữ từ OCR" ở contract                                             | B (chưa)                                                                | —         |
+| W8-Q-AI10 | Harness eval của AI-upgrade vs giới hạn 10 Request/tuần                    | A (DB riêng, nâng tham số lên 20 + tài khoản eval)                      | —         |
+| W8-Q-AI11 | Giao `http-exception.filter.ts` cho một làn (AA/A3b) để thêm `Retry-After` | A (có)                                                                  | A3b       |
+| W8-Q-X1   | Gia hạn: loại gói đang gia hạn                                             | **đã là hành vi hiện tại** (test + tài liệu)                            | —         |
+| W8-Q-X2   | Xác nhận thừa/không khớp                                                   | **đã là hành vi hiện tại**: bỏ qua im lặng (lựa chọn Owner)             | —         |
+| W8-Q-M1   | Nhãn hành động audit theo ngôn ngữ request                                 | B (giữ tiếng Việt đợt này)                                              | —         |
+| W8-Q-M2   | Nợ thông điệp 776 lỗi + 410 khóa còn lại                                   | B (để sau)                                                              | —         |
+| W8-Q-S2   | Quy mô và quy tắc "2–3 bản ghi" cho luồng gắn người/phòng                  | A (1 bản ghi/trạng thái, nhiều tác vụ/người)                            | S0        |
+| W8-Q-S3   | Giữ ứng dụng nội bộ K5 ngoài 10 SaaS                                       | A (giữ)                                                                 | S1a       |
+| W8-Q-S4   | `seed:reset` tự xác nhận tên DB                                            | A (suy từ `.env.seed.local`, giữ mọi chốt khác)                         | S6        |
+| W8-Q-S6   | "Không hết hạn trước 30/12" vs "sắp hết hạn"                               | A                                                                       | S1a, S3b  |
+| W8-Q-S7   | Giá mô phỏng của 14 gói                                                    | duyệt bảng SEED-TABLE §2                                                | S1a       |
+| W8-Q-S8b  | `AWAITING_BUDGET`/`AWAITING_FINANCE_REVIEW` đã bỏ (trạng thái ma)          | không seed, không SQL; ghi ứng viên dọn sau                             | —         |
+| W8-Q-D1   | Tên file hướng dẫn local và script bucket                                  | A (`docs/guides/chay-local.md`; script vào repo)                        | D1        |
+| W8-Q-L1   | Ai làm làn nào, dùng model nào                                             | xem §L1                                                                 | —         |
+| W8-Q-B1   | Nợ ngoài danh sách Owner                                                   | A (gói N1 tùy chọn)                                                     | —         |
 
 ---
 
@@ -55,16 +55,16 @@
 
 Căn cứ: Owner 30/11–01/12; handoff 28/11 §6; `project_wave8_test_cleanup`. Gói **TX** (đầu làn TB) **mở từng file** và điền lại cột "TX xác nhận". Bảng dưới là **đề xuất ban đầu** dựa trên tham chiếu `grep` (chưa mở file):
 
-| # | File / nhóm | Vì sao ứng viên | Bằng chứng | Đề xuất | TX xác nhận |
-|---|---|---|---|---|---|
-| 1 | `test/integration/catalog/workspace-migration.integration-spec.ts` | Kiểm đường chuyển `plan_workspace_*` → workspace (đợt 3) | tham chiếu `plan_workspace_profiles`, `plan_workspace_admins` | **xóa** nếu chỉ kiểm dữ liệu/bảng cũ (migration đã áp mọi môi trường) | ☐ |
-| 2 | `test/integration/catalog/subscription-seat-increase-http.integration-spec.ts` | "Báo tăng seat" qua `tellSeatIncrease` — luồng R5 đã bỏ | handoff 28/11 §7.B R5; 7 file | **xóa test** nếu route/luồng đã bỏ; ca còn chạm code nguồn còn tồn tại ⟹ Owner quyết (xóa cùng code ở Prompt 4+6) | ☐ |
-| 3 | Ca `SeatMonthPoolService` ở `test/integration/budgets/seat-month.integration-spec.ts` | Service chỉ test dùng (R20) | 3 file | như dòng 2 | ☐ |
-| 4 | `test/integration/platform/unit-only-upgrade-history.integration-spec.ts` + `test/support/legacy-unit-only-fixture.ts` | Diễn tập nâng cấp dữ liệu "unit-only" đời cũ | một file dùng fixture cũ | **xóa** nếu migration đã áp mọi nơi | ☐ |
-| 5 | `test/integration/organization/unit-only-cost-attribution.integration-spec.ts` | Dùng `legacy-service-account.ts` | 5 file dùng helper | **sửa** (luật còn hiệu lực), không xóa | ☐ |
-| 6 | Ca tạo gói `K3` mới (nếu còn) | `K3` bỏ khỏi enum đầu vào (W6) | `c-k3` đợt 6 | xóa ca tạo K3 mới; giữ ca "đọc K3 cũ" | ☐ |
-| 7 | Cầu nối `test/support/legacy-perpetual-lot-bridge.ts` + trigger ở `disposable-database.ts` | Sinh lô K4 `PERPETUAL` chỉ ở test | handoff 28/11 §6 | **gỡ** (helper, không phải test) ở T7 | ☐ |
-| 8 | Test dùng `legacy-pricing.ts` (`plan-terms-http`, `seat-baseline-contracts`) | Giá cũ | 4 file | **sửa**, không xóa | ☐ |
+| #   | File / nhóm                                                                                                            | Vì sao ứng viên                                          | Bằng chứng                                                    | Đề xuất                                                                                                           | TX xác nhận |
+| --- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------- |
+| 1   | `test/integration/catalog/workspace-migration.integration-spec.ts`                                                     | Kiểm đường chuyển `plan_workspace_*` → workspace (đợt 3) | tham chiếu `plan_workspace_profiles`, `plan_workspace_admins` | **xóa** nếu chỉ kiểm dữ liệu/bảng cũ (migration đã áp mọi môi trường)                                             | ☐           |
+| 2   | `test/integration/catalog/subscription-seat-increase-http.integration-spec.ts`                                         | "Báo tăng seat" qua `tellSeatIncrease` — luồng R5 đã bỏ  | handoff 28/11 §7.B R5; 7 file                                 | **xóa test** nếu route/luồng đã bỏ; ca còn chạm code nguồn còn tồn tại ⟹ Owner quyết (xóa cùng code ở Prompt 4+6) | ☐           |
+| 3   | Ca `SeatMonthPoolService` ở `test/integration/budgets/seat-month.integration-spec.ts`                                  | Service chỉ test dùng (R20)                              | 3 file                                                        | như dòng 2                                                                                                        | ☐           |
+| 4   | `test/integration/platform/unit-only-upgrade-history.integration-spec.ts` + `test/support/legacy-unit-only-fixture.ts` | Diễn tập nâng cấp dữ liệu "unit-only" đời cũ             | một file dùng fixture cũ                                      | **xóa** nếu migration đã áp mọi nơi                                                                               | ☐           |
+| 5   | `test/integration/organization/unit-only-cost-attribution.integration-spec.ts`                                         | Dùng `legacy-service-account.ts`                         | 5 file dùng helper                                            | **sửa** (luật còn hiệu lực), không xóa                                                                            | ☐           |
+| 6   | Ca tạo gói `K3` mới (nếu còn)                                                                                          | `K3` bỏ khỏi enum đầu vào (W6)                           | `c-k3` đợt 6                                                  | xóa ca tạo K3 mới; giữ ca "đọc K3 cũ"                                                                             | ☐           |
+| 7   | Cầu nối `test/support/legacy-perpetual-lot-bridge.ts` + trigger ở `disposable-database.ts`                             | Sinh lô K4 `PERPETUAL` chỉ ở test                        | handoff 28/11 §6                                              | **gỡ** (helper, không phải test) ở T7                                                                             | ☐           |
+| 8   | Test dùng `legacy-pricing.ts` (`plan-terms-http`, `seat-baseline-contracts`)                                           | Giá cũ                                                   | 4 file                                                        | **sửa**, không xóa                                                                                                | ☐           |
 
 **Quy trình:** TX điền cột cuối + `pkg/tx.md` ⟹ Owner đánh dấu từng dòng (xóa/sửa/giữ) ⟹ T7 xóa **đúng** dòng "xóa" và ghi số `it(` trước–sau. Dòng không được duyệt ⟹ mặc định **sửa fixture**, không xóa. Đợt này **không** xóa code nguồn chết (Prompt 4+6).
 
@@ -81,6 +81,7 @@ Mục tiêu "0 đỏ **hoặc** mỗi test còn lại có lý do". Lý do hợp 
 ## W8-Q-AI3. Nội dung lưu của lần gọi đọc hóa đơn
 
 Owner: chỉ giữ id tài liệu, hash, kích thước. Cụ thể (đã kiểm code): cột `context` lưu `{documentId, sha256, sizeBytes}` qua nhánh union mới của `contextSchema`; `promptText`/`rawResponse`/`parsed` = `NULL`.
+
 1. Giữ `result` đã chuẩn hóa trong `ai_invocation_contents`? **A (mặc định):** không (kết quả đã ở `purchase_invoice_readings.fields`); B: giữ.
 2. Bản ghi cũ (đã có `contentBase64`): **A (mặc định):** giữ nguyên, không backfill; B: một lệnh dọn do Owner chạy (`ops:ai-purge`).
 
@@ -160,13 +161,13 @@ Giá làm tròn theo niêm yết công khai × ≈ 25.000 đ/USD, **không phả
 
 ## W8-Q-L1. Ai làm làn nào
 
-| Làn | Tính chất | Gợi ý |
-|---|---|---|
-| TA, TB (test) | kỹ thuật, nhiều vòng CI | Bảo/Codex (TA), Sonnet (TB); Opus review |
-| AA (hạ tầng AI) | kỹ thuật + hạn mức/ngắt mạch/bộ lọc lỗi dùng chung | Bảo hoặc Owner + Sonnet; Opus review |
+| Làn                                               | Tính chất                                            | Gợi ý                                                  |
+| ------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------ |
+| TA, TB (test)                                     | kỹ thuật, nhiều vòng CI                              | Bảo/Codex (TA), Sonnet (TB); Opus review               |
+| AA (hạ tầng AI)                                   | kỹ thuật + hạn mức/ngắt mạch/bộ lọc lỗi dùng chung   | Bảo hoặc Owner + Sonnet; Opus review                   |
 | AB (hậu kiểm, đối chiếu, bản chụp F5, thông điệp) | **nghiệp vụ** (đối chiếu, TERM, đối soát, migration) | Owner + Sonnet; **không Fable** trừ khi Owner chỉ định |
-| SEED | kỹ thuật | Bảo |
-| DOC | kỹ thuật | ai xong trước |
+| SEED                                              | kỹ thuật                                             | Bảo                                                    |
+| DOC                                               | kỹ thuật                                             | ai xong trước                                          |
 
 Chia hai người (Owner làn nghiệp vụ AB; Bảo làn kỹ thuật TA/TB/AA/SEED/DOC) đúng `docs/guides/quy-trinh-code-ai.md`. Hai làn **không sửa chung file** (SPEC §7).
 
@@ -174,23 +175,23 @@ Chia hai người (Owner làn nghiệp vụ AB; Bảo làn kỹ thuật TA/TB/AA
 
 Mặc định **ngoài** phạm vi. Đề xuất gộp **gói N1 tùy chọn** (≈ 2 giờ) cho nhóm "BE nhận dữ liệu lỏng → 422" và "OpenAPI khai sai mã"; phần còn lại hoãn Prompt 4+6.
 
-| # | Mục | Khuyến nghị |
-|---|---|---|
-| 1 | `licenseLotCreate` `requestId` với `STOCK`/`REPLACEMENT` ⟹ 500 ⟹ map 422 | **N1** |
-| 2 | Điều chỉnh seat nhận `basis` + `delta` âm (`subscription-line-correction.service.ts:102-113`) | **N1** (luật tiền — cần Owner) |
-| 3 | `subscriptionCreate` có `lines[]` bỏ qua `purchasedQuantity`/`unitPrice` gốc | **N1** |
-| 4 | Grant `K1` kèm `subscriptionId` (`provisioning.policy.ts:128`) | **N1** |
-| 5 | Gia hạn gửi cả `lines` và `choice` lệch nhau (`renewal-record.service.ts:201`) | **N1** |
-| 6 | `NOT_RECOVERED` kèm `conditionNote` không bị từ chối (`device-return-task.policy.ts:76`) | **N1** |
-| 7 | OpenAPI: `licenseKeyImport` 404 sai mã; `subscriptionUpdate` khai mã không gặp, thiếu 409 `DUPLICATE_PLAN`; `licenseLotUpdate/Create` không khai `PRICE_NOT_VND`/`MONEY_*` | **N1** (chỉ OpenAPI) |
-| 8 | `zod-validation.pipe.ts:13` chỉ trả `code`+`path` | **N1** |
-| 9 | D-15: lô duyệt chi giữ lỗi DB tạm thời = 500, phiếu trả `RETRYABLE` — "đồng nhất ở đợt 8" (Owner 29/11) | **N1** (đã có quyết định) |
-| 10 | `ai-purge.arguments.ts:47` ngày UTC | **N1** |
-| 11 | Mã chết `SUBSCRIPTION_NEEDS_PLAN_ONLY`, `message` cũ `APPLICATION.RESPONSIBILITY_NOT_YOURS`, mã chết `SUBSCRIPTION_SEATS_REDUCED/INCREASED` | hoãn Prompt 4+6 |
-| 12 | `grantable` của lô; `closedReason = REMOVED`; `LICENSE_LOT_IDLE_COST_HIGH` param; `SEAT_LEDGER_VENDOR_RECORDED` | hoãn Prompt 4+6 |
-| 13 | `replayOutcome`/`RECORDED_AS` L0; spec `request-limits`; registry W4; ví dụ `POLICY.VERSION_CHANGED` | hoãn Prompt 4+6 |
-| 14 | Test chập chờn `licensing/grant-block-lock-order` (sát 30 s) | trong T3 nếu đỏ |
-| 15 | `vendor-account-review-notices` (lỗi thời đợt 2), `transfer-grace-regrant` (UTC) | **đã vào** T4/T6 |
+| #   | Mục                                                                                                                                                                        | Khuyến nghị                    |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| 1   | `licenseLotCreate` `requestId` với `STOCK`/`REPLACEMENT` ⟹ 500 ⟹ map 422                                                                                                   | **N1**                         |
+| 2   | Điều chỉnh seat nhận `basis` + `delta` âm (`subscription-line-correction.service.ts:102-113`)                                                                              | **N1** (luật tiền — cần Owner) |
+| 3   | `subscriptionCreate` có `lines[]` bỏ qua `purchasedQuantity`/`unitPrice` gốc                                                                                               | **N1**                         |
+| 4   | Grant `K1` kèm `subscriptionId` (`provisioning.policy.ts:128`)                                                                                                             | **N1**                         |
+| 5   | Gia hạn gửi cả `lines` và `choice` lệch nhau (`renewal-record.service.ts:201`)                                                                                             | **N1**                         |
+| 6   | `NOT_RECOVERED` kèm `conditionNote` không bị từ chối (`device-return-task.policy.ts:76`)                                                                                   | **N1**                         |
+| 7   | OpenAPI: `licenseKeyImport` 404 sai mã; `subscriptionUpdate` khai mã không gặp, thiếu 409 `DUPLICATE_PLAN`; `licenseLotUpdate/Create` không khai `PRICE_NOT_VND`/`MONEY_*` | **N1** (chỉ OpenAPI)           |
+| 8   | `zod-validation.pipe.ts:13` chỉ trả `code`+`path`                                                                                                                          | **N1**                         |
+| 9   | D-15: lô duyệt chi giữ lỗi DB tạm thời = 500, phiếu trả `RETRYABLE` — "đồng nhất ở đợt 8" (Owner 29/11)                                                                    | **N1** (đã có quyết định)      |
+| 10  | `ai-purge.arguments.ts:47` ngày UTC                                                                                                                                        | **N1**                         |
+| 11  | Mã chết `SUBSCRIPTION_NEEDS_PLAN_ONLY`, `message` cũ `APPLICATION.RESPONSIBILITY_NOT_YOURS`, mã chết `SUBSCRIPTION_SEATS_REDUCED/INCREASED`                                | hoãn Prompt 4+6                |
+| 12  | `grantable` của lô; `closedReason = REMOVED`; `LICENSE_LOT_IDLE_COST_HIGH` param; `SEAT_LEDGER_VENDOR_RECORDED`                                                            | hoãn Prompt 4+6                |
+| 13  | `replayOutcome`/`RECORDED_AS` L0; spec `request-limits`; registry W4; ví dụ `POLICY.VERSION_CHANGED`                                                                       | hoãn Prompt 4+6                |
+| 14  | Test chập chờn `licensing/grant-block-lock-order` (sát 30 s)                                                                                                               | trong T3 nếu đỏ                |
+| 15  | `vendor-account-review-notices` (lỗi thời đợt 2), `transfer-grace-regrant` (UTC)                                                                                           | **đã vào** T4/T6               |
 
 **A (mặc định):** duyệt N1 gồm mục 1, 3–10 (mục 2 cần Owner nói rõ luật); phần còn lại hoãn. **B:** không làm N1. **C:** Owner chọn từng mục.
 

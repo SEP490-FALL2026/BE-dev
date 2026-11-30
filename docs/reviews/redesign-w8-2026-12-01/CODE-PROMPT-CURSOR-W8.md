@@ -2,9 +2,11 @@
 
 > Dán khối dưới vạch vào **một** phiên Cursor (agent mode). Codex làm làn TEST (sửa fixture/harness test) song song trên nhánh khác —
 > **không sửa file của làn đó** (harness chung trong `test/support/**` ngoài các file PLAN giao cho AA/AB, `test/integration/**` ngoài spec của gói bạn, file seed).
-> Làn SEED chưa làm đêm nay.
+> Làn SEED chạy song song trên `feat/w8-seed` (phiên 3) — không sửa file làn đó.
 
 ---
+
+**BẮT BUỘC đọc trước:** `docs/reviews/redesign-w8-2026-12-01/ERRATA-2026-12-01.md` — đính chính sau soát lần 3, **thắng mọi chỗ khác** (SPEC/PLAN/SEED-TABLE/prompt này).
 
 Trả lời bằng **tiếng Việt**; giữ tiếng Anh cho tên file, hàm, lệnh, mã lỗi, code.
 

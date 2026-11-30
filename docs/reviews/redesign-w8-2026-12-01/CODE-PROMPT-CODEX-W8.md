@@ -1,9 +1,11 @@
 # Prompt dán sẵn — Codex, đợt 8, làn TEST (TA + TB), chạy qua đêm (01/12/2026)
 
 > Dán khối dưới vạch vào **một** phiên Codex. Cursor làm làn AI (AA + AB + DOC) song song trên nhánh khác — **không sửa file của làn đó**.
-> Làn SEED chưa làm đêm nay (chờ Owner/FE duyệt `SEED-TABLE.md`).
+> Làn SEED chạy song song trên `feat/w8-seed` (phiên 3) — không sửa file làn đó.
 
 ---
+
+**BẮT BUỘC đọc trước:** `docs/reviews/redesign-w8-2026-12-01/ERRATA-2026-12-01.md` — đính chính sau soát lần 3, **thắng mọi chỗ khác** (SPEC/PLAN/SEED-TABLE/prompt này).
 
 Trả lời bằng **tiếng Việt**; giữ tiếng Anh cho tên file, hàm, lệnh, mã lỗi, code.
 
@@ -41,7 +43,7 @@ Báo cáo cuối mỗi gói ghi đè `D:/FPT/FALL2026/NOTE MD/logsCodex.txt`.
 
 **TX → T0 → T1 → T2 → T3 → T4 → T5 → T6**. **Không làm T7** (xóa test) đêm nay: T7 chờ Owner duyệt danh sách TX.
 
-- **TX:** lập `pkg/TX-delete-candidates.md` (file/test, luồng đã bỏ, nguồn QĐ/quyết định, bằng chứng `src` không còn hành vi, có mất phủ luật hiện hành
+- **TX:** lập `pkg/tx.md` (file/test, luồng đã bỏ, nguồn QĐ/quyết định, bằng chứng `src` không còn hành vi, có mất phủ luật hiện hành
   không). **Không xóa gì.** Commit + push.
 - **T0:** helper gán IT phụ trách bằng **SQL thô** trong fixture (như `setItAdminInCharge`, `devices-harness.ts:~127`), **không** qua
   `DepartmentService` (giới hạn 4 phòng/IT). **Không đổi mặc định** `ProvisioningHarness.department()` (ca `P-NOIT` phải còn đúng). Helper mới ở

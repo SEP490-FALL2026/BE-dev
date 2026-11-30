@@ -7,6 +7,8 @@
 
 ---
 
+**BẮT BUỘC đọc trước:** `docs/reviews/redesign-w8-2026-12-01/ERRATA-2026-12-01.md` — đính chính sau soát lần 3, **thắng mọi chỗ khác** (SPEC/PLAN/SEED-TABLE/prompt này).
+
 Trả lời bằng **tiếng Việt**; giữ tiếng Anh cho tên file, hàm, lệnh, mã lỗi, code.
 
 Bạn code **làn SEED của đợt 8** cho SaaS-Sentry BE (NestJS 11 + Prisma 7 + PostgreSQL): bộ dữ liệu demo **v5** nhỏ nhưng thật, mỗi luồng chính

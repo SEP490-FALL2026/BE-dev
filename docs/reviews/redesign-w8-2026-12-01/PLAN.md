@@ -45,21 +45,21 @@
 
 `<R>` = `D:/FPT/FALL2026/Code/BE-dev-software-license-management`; worktree `<R>/../w8-<làn>`. Mọi lệnh `git` dùng `--no-pager`; jest dùng `CI=true`. Worktree mới: `pnpm install --frozen-lockfile --prefer-offline`, `pnpm prisma:generate`.
 
-| Làn | Nhánh (từ `dev` mới nhất) | Gói (tuần tự) | Giờ code | Ai (W8-Q-L1) |
-|---|---|---|---|---|
-| TA | `fix/w8-tests-a` | T0 → T3 → T4 | 5,0 | kỹ thuật |
-| TB | `fix/w8-tests-b` | TX → T1 → T2 → T5 → T6 → T7 | 8,0 | kỹ thuật |
-| AA | `feat/w8-ai-a` | A0 → **A3S** → A1 → A2 → A3a → A3b | 9,0 | nghiệp vụ/kỹ thuật |
-| AB | `feat/w8-ai-b` | A4 → A6a → A6b1a → A6b1b → A6b2 → A7a1 → A7a2 → A7b → A5a → A5b → A8 | 12,5 | nghiệp vụ |
-| SEED | `feat/w8-seed` | S0a → S0b → S1a → S1b → (S2a → S2b ‖ S3a → S3b1 → S3b2) → S4 → S5 → S6a → S6b | 13,5 | kỹ thuật |
-| DOC | `docs/w8-run-guide` | D1 | 1,5 | ai xong trước |
-| Điều phối | `int/redesign-w8` (Owner tạo từ `dev`) | Cổng 0, giữa, cuối, gộp | 1,0 | Owner |
+| Làn       | Nhánh (từ `dev` mới nhất)              | Gói (tuần tự)                                                                 | Giờ code | Ai (W8-Q-L1)       |
+| --------- | -------------------------------------- | ----------------------------------------------------------------------------- | -------- | ------------------ |
+| TA        | `fix/w8-tests-a`                       | T0 → T3 → T4                                                                  | 5,0      | kỹ thuật           |
+| TB        | `fix/w8-tests-b`                       | TX → T1 → T2 → T5 → T6 → T7                                                   | 8,0      | kỹ thuật           |
+| AA        | `feat/w8-ai-a`                         | A0 → **A3S** → A1 → A2 → A3a → A3b                                            | 9,0      | nghiệp vụ/kỹ thuật |
+| AB        | `feat/w8-ai-b`                         | A4 → A6a → A6b1a → A6b1b → A6b2 → A7a1 → A7a2 → A7b → A5a → A5b → A8          | 12,5     | nghiệp vụ          |
+| SEED      | `feat/w8-seed`                         | S0a → S0b → S1a → S1b → (S2a → S2b ‖ S3a → S3b1 → S3b2) → S4 → S5 → S6a → S6b | 13,5     | kỹ thuật           |
+| DOC       | `docs/w8-run-guide`                    | D1                                                                            | 1,5      | ai xong trước      |
+| Điều phối | `int/redesign-w8` (Owner tạo từ `dev`) | Cổng 0, giữa, cuối, gộp                                                       | 1,0      | Owner              |
 
 **Tổng ≈ 50,5 giờ code.** Phần **sửa test = 13 giờ** (TX 0,5 + T0 1,5 + T1 2 + T2 1 + T3 2 + T4 1,5 + T5 2 + T6 1,5 + T7 1) — **cao hơn ước lượng "khoảng 10 giờ" của Owner** vì T1 phải chẩn đoán trước khi sửa và vì có bước xóa test theo duyệt (QUESTIONS W8-Q-T1); giảm xuống ≈ 10 giờ nếu T0 xanh phần lớn 417 test.
 
 **Thời gian thực — MỘT con số trung thực:** đường găng = làn SEED, mặc định **do một người làm tuần tự**: 13,5 giờ code + 2–3 vòng CI của S5 (~45 phút/vòng + đọc log + sửa ≈ 2,5 giờ) + cổng cuối (CI tay lần 2, review Opus độc lập, vòng sửa finding, CI lần 3, Owner gộp và merge ≈ 3–4 giờ) ⟹ **≈ 19–20 giờ đồng hồ** từ lúc làn đầu bắt đầu tới `int/redesign-w8` sẵn sàng PR (không tính chờ Owner duyệt câu hỏi và danh sách xóa test). **Chỉ khi S2 ‖ S3 do hai người làm** (khác file, §3.3) đường găng còn 11,5 giờ code và thời gian thực **≈ 16–18 giờ**. Các làn khác (TA 5, TB 8, AA 9, AB 12,5 giờ) ngắn hơn đường găng nên không quyết định thời gian thực nếu chạy song song. Gợi ý chạy đồng thời **4–5 làn**: TA, TB, một làn AI (AA rồi AB nếu ít người), SEED; DOC chen vào khe chờ CI.
 
-**Cổng 0 (trước mọi gói):** SPEC 1.1 và QUESTIONS được Owner chấp nhận (các câu **chặn** đã có trả lời 01/12: W8-Q-S1, S5, X3, T1-quy trình; câu còn lại mặc định theo khuyến nghị); `int/redesign-w8` tạo từ `origin/dev`; chạy **một** CI tay trên `int/redesign-w8` **sau khi A0 đã vào** và so với nền `46116992628` (cách §6) — `comm -13` phải rỗng, ghi run id vào `PROGRESS-w8.md` mục *CI nền mới*. Lấy SPEC vào nhánh làn bằng `git merge --no-ff origin/docs/redesign-w8-spec`.
+**Cổng 0 (trước mọi gói):** SPEC 1.1 và QUESTIONS được Owner chấp nhận (các câu **chặn** đã có trả lời 01/12: W8-Q-S1, S5, X3, T1-quy trình; câu còn lại mặc định theo khuyến nghị); `int/redesign-w8` tạo từ `origin/dev`; chạy **một** CI tay trên `int/redesign-w8` **sau khi A0 đã vào** và so với nền `46116992628` (cách §6) — `comm -13` phải rỗng, ghi run id vào `PROGRESS-w8.md` mục _CI nền mới_. Lấy SPEC vào nhánh làn bằng `git merge --no-ff origin/docs/redesign-w8-spec`.
 
 ## 2. Đồ thị phụ thuộc và thứ tự
 
@@ -84,14 +84,14 @@ Cổng 0 ─┤                                                                 
 
 Chi tiết ở SPEC §7 (Sở hữu file) — **thắng PLAN nếu lệch**. Tóm tắt điều chỉnh của PLAN 1.1:
 
-| Làn | Điểm cần nhớ |
-|---|---|
-| TA | harness gốc (`seat-baseline` 390/400 dòng, `provisioning`, `devices`; helper mới ở **file mới**) + `{licensing,personnel,devices}`; spec tự kiểm helper ở `test/integration/licensing/harness-*` |
-| TB | **`request-harness.ts` (399/400 dòng; helper mới ở file mới)** + harness phụ + builders + `{requests,budgets,catalog,optimization,usage,organization,dashboards}` **trừ** `*cross-check*` (AB); spec tự kiểm helper ở `test/integration/platform/harness-*`; `pkg/tx.md` |
-| AA | `ai-assist/{invocation,ai-service}`, `invocation-content` (chỉ mô tả DTO), `invoice-reading` (run/service/types/dto/errors, kể cả `invoiceLocale`), `analysis-run/work/invocation`, **`http-exception.filter.ts`**, **`src/core/simulated-invoice-marker.ts`**, env-schema, `test/config/**`, một dòng env ở `test/support/{http-test-app,http-contract-app,role-separated-database}.ts`, `flows/flow-world.ts`, `ai-analysis-harness.ts` |
-| AB | `invoice-span*` (không sửa `invoice-reading-run.service.ts`), `requests/public/requests.extension-points.ts`, `decision-analysis/**`, `analysis-{postcheck,context,readings,model-view}`, `invoice-reconciliation/**`, `requests/{policy-cross-check,…purchase-invoice…}`, migration `20261216…`, `src/app/messages/**`, `configure-application.ts`, **`test/support/user-messages-scope.ts`**, spec `*cross-check*` và `spend-batch-held-order*` |
-| SEED | `src/cli/seed/**`, `scripts/dev/seed-local.mjs`, `seed*` tests, `_serial/seed-check-runtime`, `test/flows/**`, `test/support/flows/**` (trừ dòng của A0), `seed-demo-v4-states.ts` |
-| DOC | `docs/guides/chay-local.md`, `scripts/dev/create-local-bucket.mjs`, `scripts/README.md`, `README.md` |
+| Làn  | Điểm cần nhớ                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TA   | harness gốc (`seat-baseline` 390/400 dòng, `provisioning`, `devices`; helper mới ở **file mới**) + `{licensing,personnel,devices}`; spec tự kiểm helper ở `test/integration/licensing/harness-*`                                                                                                                                                                                                                                                  |
+| TB   | **`request-harness.ts` (399/400 dòng; helper mới ở file mới)** + harness phụ + builders + `{requests,budgets,catalog,optimization,usage,organization,dashboards}` **trừ** `*cross-check*` (AB); spec tự kiểm helper ở `test/integration/platform/harness-*`; `pkg/tx.md`                                                                                                                                                                          |
+| AA   | `ai-assist/{invocation,ai-service}`, `invocation-content` (chỉ mô tả DTO), `invoice-reading` (run/service/types/dto/errors, kể cả `invoiceLocale`), `analysis-run/work/invocation`, **`http-exception.filter.ts`**, **`src/core/simulated-invoice-marker.ts`**, env-schema, `test/config/**`, một dòng env ở `test/support/{http-test-app,http-contract-app,role-separated-database}.ts`, `flows/flow-world.ts`, `ai-analysis-harness.ts`         |
+| AB   | `invoice-span*` (không sửa `invoice-reading-run.service.ts`), `requests/public/requests.extension-points.ts`, `decision-analysis/**`, `analysis-{postcheck,context,readings,model-view}`, `invoice-reconciliation/**`, `requests/{policy-cross-check,…purchase-invoice…}`, migration `20261216…`, `src/app/messages/**`, `configure-application.ts`, **`test/support/user-messages-scope.ts`**, spec `*cross-check*` và `spend-batch-held-order*` |
+| SEED | `src/cli/seed/**`, `scripts/dev/seed-local.mjs`, `seed*` tests, `_serial/seed-check-runtime`, `test/flows/**`, `test/support/flows/**` (trừ dòng của A0), `seed-demo-v4-states.ts`                                                                                                                                                                                                                                                                |
+| DOC  | `docs/guides/chay-local.md`, `scripts/dev/create-local-bucket.mjs`, `scripts/README.md`, `README.md`                                                                                                                                                                                                                                                                                                                                              |
 
 ### 3.2. Chỉ đọc
 
@@ -114,7 +114,7 @@ Gốc BE, theo thứ tự; đỏ bước nào sửa rồi chạy lại **đúng 
 6. `pnpm openapi:export` rồi `git diff --stat openapi.json` (không drift ngoài ý muốn; API đổi có chủ đích ⟹ commit cùng gói)
 7. Unit test **theo file đã sửa**: `pnpm jest <path>`
 
-**Không** chạy trên máy: `pnpm check`, `pnpm test:http`, `pnpm test:integration`, e2e, Docker, `pnpm seed:reset` (Owner/Bảo chạy ở AC-7). Báo cáo ghi câu *"Full test chỉ chạy trên CI GitHub"*; không tuyên bố xanh khi chưa có run CI sau commit cuối.
+**Không** chạy trên máy: `pnpm check`, `pnpm test:http`, `pnpm test:integration`, e2e, Docker, `pnpm seed:reset` (Owner/Bảo chạy ở AC-7). Báo cáo ghi câu _"Full test chỉ chạy trên CI GitHub"_; không tuyên bố xanh khi chưa có run CI sau commit cuối.
 
 ## 5. Khuôn bước một gói
 
@@ -128,13 +128,13 @@ Gốc BE, theo thứ tự; đỏ bước nào sửa rồi chạy lại **đúng 
 
 ## 6. Cổng CI
 
-| Cổng | Khi | Điều kiện qua |
-|---|---|---|
-| Cổng 0 | trước gói đầu | §1 |
-| CI làn | hết gói cuối của làn, và sau T0 | `gh workflow run ci.yml --ref <nhánh làn>`; `quality`, `http-contract`, `integration-inband`, `e2e-smoke` xanh; đỏ integration: **không đỏ mới** so nền (`comm -13` rỗng) và so thông điệp 4 dòng (script Python như handoff 29/11 §5); ghi run id + `comm -23` (số test đã xanh) vào `PROGRESS-w8.md` |
-| Cổng giữa | sau T0–T2, A0–A4, S0–S2 | CI tay trên `int/redesign-w8`; bảng "còn lại theo file" cập nhật; số operation 486 |
-| Cổng cuối | mọi gói vào | CI tay lần 2 (sau commit cuối); AC-1…AC-13 SPEC §6; `FIX-TEST-w8.md` liệt kê từng test còn đỏ + lý do + chữ ký Owner; `nightly.yml` chạy tay trên nhánh SEED |
-| Review | sau cổng cuối | Opus ngữ cảnh mới đọc `dev...int/redesign-w8` theo SPEC, **tự đọc phần rủi ro** (hậu kiểm, hạn mức, ngắt mạch, migration, bộ lọc lỗi dùng chung, mọi test/gate đã sửa); finding vào `REVIEW.md` gắn làn; vòng 2 bắt buộc sau sửa |
+| Cổng      | Khi                             | Điều kiện qua                                                                                                                                                                                                                                                                                          |
+| --------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Cổng 0    | trước gói đầu                   | §1                                                                                                                                                                                                                                                                                                     |
+| CI làn    | hết gói cuối của làn, và sau T0 | `gh workflow run ci.yml --ref <nhánh làn>`; `quality`, `http-contract`, `integration-inband`, `e2e-smoke` xanh; đỏ integration: **không đỏ mới** so nền (`comm -13` rỗng) và so thông điệp 4 dòng (script Python như handoff 29/11 §5); ghi run id + `comm -23` (số test đã xanh) vào `PROGRESS-w8.md` |
+| Cổng giữa | sau T0–T2, A0–A4, S0–S2         | CI tay trên `int/redesign-w8`; bảng "còn lại theo file" cập nhật; số operation 486                                                                                                                                                                                                                     |
+| Cổng cuối | mọi gói vào                     | CI tay lần 2 (sau commit cuối); AC-1…AC-13 SPEC §6; `FIX-TEST-w8.md` liệt kê từng test còn đỏ + lý do + chữ ký Owner; `nightly.yml` chạy tay trên nhánh SEED                                                                                                                                           |
+| Review    | sau cổng cuối                   | Opus ngữ cảnh mới đọc `dev...int/redesign-w8` theo SPEC, **tự đọc phần rủi ro** (hậu kiểm, hạn mức, ngắt mạch, migration, bộ lọc lỗi dùng chung, mọi test/gate đã sửa); finding vào `REVIEW.md` gắn làn; vòng 2 bắt buộc sau sửa                                                                       |
 
 CI tay đầy đủ mất ~35–45 phút; mỗi làn dự trù **≤ 3 vòng** (T0, giữa, cuối), SEED **≤ 4** (S5 đo thời gian lượt seed).
 
@@ -208,9 +208,9 @@ Ký hiệu: **Cỡ** theo `docs/rules/work-item-sizing.md`. Gói sửa test đư
 - **Interfaces — Produces:**
 
 ```ts
-export type AiJobTable = 'request_analyses' | 'purchase_invoice_readings';          // ai-job-queue.types.ts
+export type AiJobTable = 'request_analyses' | 'purchase_invoice_readings'; // ai-job-queue.types.ts
 export const AI_JOB_TIMING = { retryDelaySeconds: 30, runningStuckSeconds: 150, pendingExpireMinutes: 15 } as const;
-export function claimNextSql(table: AiJobTable, columns: Prisma.Sql): Prisma.Sql;     // ai-job-queue.repo.ts
+export function claimNextSql(table: AiJobTable, columns: Prisma.Sql): Prisma.Sql; // ai-job-queue.repo.ts
 export function expireRunningSql(table: AiJobTable, columns: Prisma.Sql): Prisma.Sql;
 export function expirePendingSql(table: AiJobTable, columns: Prisma.Sql): Prisma.Sql;
 export function notBeforeSql(attempt: 1 | 2): Prisma.Sql;
@@ -393,18 +393,18 @@ export function notBeforeSql(attempt: 1 | 2): Prisma.Sql;
 
 ## 9. Rủi ro điều phối
 
-| Rủi ro | Xử lý |
-|---|---|
-| T0 làm test đang xanh chuyển đỏ | dừng, sửa test đó dùng IT khác; > 10 ⟹ hỏi (T0) |
-| A0 bật vòng mặc định làm test của làn khác chạy vòng AI | A0 liệt kê mọi cửa vào, vào `int` trước, làn khác rebase; CI đo T0 chỉ sau A0 |
-| Hai làn AA/AB cùng sửa `invoice-reading-run.service.ts` | **chỉ AA** sửa; A4 không sửa file này (`invoiceLocale` gọi `spanToValue` nên tự nhận ánh xạ tiền) |
-| `http-exception.filter.ts` dùng chung | chỉ AA/A3b; mọi làn khác đọc |
-| A6b1 (migration) chạm hai module | Hook/Listener; dừng hỏi nếu cần cạnh mới; dải `20261216…` |
-| CI chậm/đầy hàng | mỗi làn ≤ 3 vòng (SEED ≤ 4); gom sửa theo nhóm thông điệp |
-| SEED là đường găng | thời gian thực **≈ 19–20 giờ** (SEED một người); tách S2 ‖ S3 cho hai người ⟹ 16–18 giờ (§1) |
-| S5 chạm `test/flows` (nightly) và thời gian seed CI | chạy tay nightly trên nhánh; đo lượt seed ở vòng đầu |
-| Trạng thái `AWAITING_IT_CLOSE`/`CANCELLED` không dựng được qua API | chuyển SEED-TABLE §5, không SQL |
-| Giới hạn 10 Request/người/tuần | spec fixture đếm ≤ 8; eval nâng tham số ở DB riêng (SPEC §3.1) |
+| Rủi ro                                                             | Xử lý                                                                                             |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| T0 làm test đang xanh chuyển đỏ                                    | dừng, sửa test đó dùng IT khác; > 10 ⟹ hỏi (T0)                                                   |
+| A0 bật vòng mặc định làm test của làn khác chạy vòng AI            | A0 liệt kê mọi cửa vào, vào `int` trước, làn khác rebase; CI đo T0 chỉ sau A0                     |
+| Hai làn AA/AB cùng sửa `invoice-reading-run.service.ts`            | **chỉ AA** sửa; A4 không sửa file này (`invoiceLocale` gọi `spanToValue` nên tự nhận ánh xạ tiền) |
+| `http-exception.filter.ts` dùng chung                              | chỉ AA/A3b; mọi làn khác đọc                                                                      |
+| A6b1 (migration) chạm hai module                                   | Hook/Listener; dừng hỏi nếu cần cạnh mới; dải `20261216…`                                         |
+| CI chậm/đầy hàng                                                   | mỗi làn ≤ 3 vòng (SEED ≤ 4); gom sửa theo nhóm thông điệp                                         |
+| SEED là đường găng                                                 | thời gian thực **≈ 19–20 giờ** (SEED một người); tách S2 ‖ S3 cho hai người ⟹ 16–18 giờ (§1)      |
+| S5 chạm `test/flows` (nightly) và thời gian seed CI                | chạy tay nightly trên nhánh; đo lượt seed ở vòng đầu                                              |
+| Trạng thái `AWAITING_IT_CLOSE`/`CANCELLED` không dựng được qua API | chuyển SEED-TABLE §5, không SQL                                                                   |
+| Giới hạn 10 Request/người/tuần                                     | spec fixture đếm ≤ 8; eval nâng tham số ở DB riêng (SPEC §3.1)                                    |
 
 ## 10. Tự rà (`superpowers:writing-plans`)
 
