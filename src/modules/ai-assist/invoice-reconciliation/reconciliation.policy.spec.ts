@@ -101,7 +101,7 @@ describe('reconciliationOf', () => {
       { getValue } as unknown as OperatingParametersApi,
     );
     expect((await reconciliation.get('invoice')).reconciliation.rows[0]).toMatchObject({ file: 5, fileMismatch: true });
-    expect(completedByDocumentIds).toHaveBeenCalledWith(['no-reading', 'first-read', 'second-read']);
+    expect(completedByDocumentIds).toHaveBeenCalledWith(['no-reading', 'first-read', 'second-read'], undefined, false);
     getValue.mockResolvedValueOnce('ON').mockResolvedValueOnce('OFF');
     expect((await reconciliation.get('invoice')).reconciliation.rows[0]).toMatchObject({
       file: null,
