@@ -160,6 +160,16 @@ describe('BR-MF1-09: the grant of a K4 key from the pool (integration, real Post
       await h.grant({ requestId: h.gate.grantable(await person(), planId), purchase: {} }).expect(201),
     ).task;
     expect(bought.purchase).toMatchObject({ kind: 'KEY_PURCHASE' });
+    // The purchase is what the task records, and no key comes with it: the key arrives when the IT Admin imports it (the store keeps the one that was promised).
+    const recorded = (
+      await h.ctx.sql.query<{ purchase_kind: string | null; purchased_at: Date | null }>(
+        `SELECT purchase_kind, purchased_at FROM provisioning_tasks WHERE id = $1`,
+        [bought.id],
+      )
+    ).rows[0];
+    expect(recorded.purchase_kind).toBe('KEY_PURCHASE');
+    expect(recorded.purchased_at).toBeInstanceOf(Date);
+    expect(await keysOf(subscriptionId)).toHaveLength(1);
     // The licenses of a K4 plan live on its lot (P20): a bought key never raises the quantity of the purchase it came from.
     expect(await quantityOf(subscriptionId)).toBe(3);
   });
