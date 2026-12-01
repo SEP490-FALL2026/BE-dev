@@ -215,10 +215,10 @@ describe('running uncommitted cost stops at the last day of the seat in every ye
       expectedEndOn: null,
       ...over,
     });
-    const k1Run = (seats: RunningUncommittedK1Seat[], year: number) =>
+    const k1Run = (seats: RunningUncommittedK1Seat[], year: number, today: string = TODAY) =>
       runningUncommittedByCostCenter({
         year,
-        today: TODAY,
+        today,
         seats: [],
         periodBySubscriptionPlan: new Map(),
         commitmentByRequest: new Map(),
@@ -236,8 +236,9 @@ describe('running uncommitted cost stops at the last day of the seat in every ye
       expect(k1Run([k1()], NEXT_YEAR).get(CC_ENG)).toBe(6_000_000n);
     });
 
-    it('stops this year at the expected end as well (ends 31/12 keeps December, today 01/12)', () => {
-      expect(k1Run([k1({ expectedEndOn: '2026-12-31' })], 2026).get(CC_ENG)).toBe(500_000n);
+    it('stops this year at the expected end as well: today 01/10, ends 15/11 = October and November (1.000.000); with no end October to December (1.500.000)', () => {
+      expect(k1Run([k1({ expectedEndOn: '2026-11-15' })], 2026, '2026-10-01').get(CC_ENG)).toBe(1_000_000n);
+      expect(k1Run([k1()], 2026, '2026-10-01').get(CC_ENG)).toBe(1_500_000n);
     });
   });
 });

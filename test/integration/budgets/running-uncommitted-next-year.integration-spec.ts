@@ -9,7 +9,9 @@ const h = new GroupHarness();
  * The running cost of the year after over real requests (redesign W8 B1; Owner D-10/F7 "tới ngày cuối của seat", `QĐ-104a`): a group of three for
  * 9 months at 600.000 a month, sent on and approved as spend on 15/11, granted by the IT Admin through the real routes. What the approval kept of
  * the year after is 4.800.000 for each person (Jan..Aug), and a seat counts that share, the same number the pass of 01/01 commits for it; a person
- * whose grant is gone holds nothing; a request that kept nothing counts its seats by months up to their last day.
+ * whose grant is gone holds nothing; a request that kept nothing counts its seats by months up to their last day, which a contractor has at the end of their
+ * contract and a right of long use has not (the days are set by the real routes, never by editing a seat). This year a seat that is not held by a commitment
+ * stops at its last day too (N1).
  */
 describe('running uncommitted cost of the year after, over real requests and seats (integration, real PostgreSQL)', () => {
   let counter = 0;
@@ -74,10 +76,14 @@ describe('running uncommitted cost of the year after, over real requests and sea
     return made;
   };
   /** The group of these people for 9 months, sent on and approved as spend on 15/11, then each person granted a seat by the IT Admin. */
-  const grantedGroup = async (u: Unit, group: readonly Colleague[]): Promise<{ id: string }> => {
+  const grantedGroup = async (
+    u: Unit,
+    group: readonly Colleague[],
+    extra: Record<string, unknown> = { termMonths: 9 },
+  ): Promise<{ id: string }> => {
     const { subscription, plan } = await planAt600();
     pretendBusinessToday(h.ctx.app, `${h.year}-11-15`);
-    const id = await h.groupWaiting(u, plan, group, { termMonths: 9 });
+    const id = await h.groupWaiting(u, plan, group, extra);
     await h
       .decideSpendLines(
         id,
@@ -111,17 +117,12 @@ describe('running uncommitted cost of the year after, over real requests and sea
 
     return (await facts.ofYear(year, TODAY())).get(u.department.unitId) ?? 0n;
   };
-  /** The last day of a seat is never edited through the app (a renewal is a new record): the test sets the day a seat of an older release holds, with the guard off. */
-  const seatOf = async (person: Colleague, set: string, value: string | null): Promise<void> => {
-    await h.ctx.sql.query('ALTER TABLE license_assignments DISABLE TRIGGER USER');
-    try {
-      await h.ctx.sql.query(`UPDATE license_assignments SET ${set} WHERE employee_id = $1 AND source = 'REQUEST'`, [
-        person.employeeId,
-        ...(value === null ? [] : [value]),
-      ]);
-    } finally {
-      await h.ctx.sql.query('ALTER TABLE license_assignments ENABLE TRIGGER USER');
-    }
+  /** A person with a term: their contract ends on this day, so a right of theirs ends there (`QĐ-104a`, INV-07). */
+  const contractorUntil = async (person: Colleague, contractEnd: string): Promise<void> => {
+    await h.ctx.sql.query(`UPDATE employees SET employment_type = 'INTERN', contract_end_date = $2 WHERE id = $1`, [
+      person.employeeId,
+      contractEnd,
+    ]);
   };
 
   it('counts each seat of the group by the share of its person, and a person whose seat is closed holds nothing: 2 × 4.800.000 = 9.600.000', async () => {
@@ -158,7 +159,6 @@ describe('running uncommitted cost of the year after, over real requests and sea
     const u = await unit();
     const group = await people(u, 2);
     const { id } = await grantedGroup(u, group);
-    for (const person of group) await seatOf(person, 'expected_end_date = $2::date', `${h.next}-08-14`);
     await editLineAmounts(
       `UPDATE access_request_line_amounts SET amount_minor = 3000000 WHERE request_id = $1 AND budget_year = $2`,
       [id, h.next],
@@ -173,19 +173,53 @@ describe('running uncommitted cost of the year after, over real requests and sea
     expect(await ofYear(u, h.next)).toBe(9_600_000n);
   });
 
-  it('counts the seats of a request that kept nothing up to their last day: ends 25/11 nothing next year; ends 18/01 one month (600.000); no end twelve (7.200.000)', async () => {
+  it('counts the seats of a request that kept nothing up to their last day, as the real routes set it: a contract that ends 25/11 nothing next year, one that ends 18/01 one month (600.000), a right of long use twelve (7.200.000)', async () => {
     const u = await unit();
-    const group = await people(u, 3);
-    const { id } = await grantedGroup(u, group);
-    // A request of an older release kept nothing of the year after: the seats count by their months.
-    await editLineAmounts(`DELETE FROM access_request_line_amounts WHERE request_id = $1 AND budget_year = $2`, [
-      id,
-      h.next,
-    ]);
-    await seatOf(group[0], 'expected_end_date = $2::date', `${h.year}-11-25`);
-    await seatOf(group[1], 'expected_end_date = $2::date', `${h.next}-01-18`);
-    await seatOf(group[2], 'expected_end_date = NULL', null);
+    const contractors = await people(u, 2);
+    await contractorUntil(contractors[0], `${h.year}-11-25`);
+    await contractorUntil(contractors[1], `${h.next}-01-18`);
+    const [lasting] = await people(u, 1);
+    const cut = await grantedGroup(u, contractors);
+    const long = await grantedGroup(u, [lasting], { termMonths: null });
+    const ends = await h.ctx.sql.query<{ employee_id: string; expected_end_date: string | null }>(
+      `SELECT employee_id, expected_end_date::text FROM license_assignments WHERE source = 'REQUEST' AND employee_id = ANY($1::uuid[])`,
+      [[...contractors, lasting].map((person) => person.employeeId)],
+    );
+    expect(Object.fromEntries(ends.rows.map((row) => [row.employee_id, row.expected_end_date]))).toEqual({
+      [contractors[0].employeeId]: `${h.year}-11-25`,
+      [contractors[1].employeeId]: `${h.next}-01-18`,
+      [lasting.employeeId]: null,
+    });
+    // Requests of an older release kept nothing of the year after: the seats count by their months.
+    for (const id of [cut.id, long.id]) {
+      await editLineAmounts(`DELETE FROM access_request_line_amounts WHERE request_id = $1 AND budget_year = $2`, [
+        id,
+        h.next,
+      ]);
+    }
 
     expect(await ofYear(u, h.next)).toBe(7_800_000n);
+  });
+
+  it('N1, this year: a seat that no commitment holds stops at its last day: begun 05/10, ends 25/11 = October and November (1.200.000); with no end October to December (1.800.000)', async () => {
+    const u = await unit();
+    const { subscription, plan } = await planAt600();
+    const [ending, open] = await people(u, 2);
+    // The baseline of the seats of a company (the import writes them so: no request, an end day when the person has one).
+    for (const [person, end] of [
+      [ending, `${h.year}-11-25`],
+      [open, null],
+    ] as const) {
+      await h.ctx.sql.query(
+        `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
+           account_identifier, normalized_account_identifier, valid_from, valid_from_basis, created_by_app_user_id, granted_on, expected_end_date)
+         SELECT gen_random_uuid(), e.organization_id, 'PERSONAL', 'BASELINE', $2, $3, e.id, e.employee_code || '@acme.vn',
+                lower(e.employee_code) || '@acme.vn', $4::date, 'ACTUAL', gen_random_uuid(), $4::date, $5::date
+           FROM employees e WHERE e.id = $1`,
+        [person.employeeId, plan, subscription, `${h.year}-10-05`, end],
+      );
+    }
+
+    expect(await ofYear(u, h.year)).toBe(3_000_000n);
   });
 });
