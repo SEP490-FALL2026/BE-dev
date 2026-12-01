@@ -5,10 +5,11 @@ import type { AuditApi } from '../../audit/public/audit.api';
 import type { LocalDemoBudgetCycleApi } from '../../budgets/public/local-demo-budget-cycle.api';
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import type { LocalDemoAccountApi } from '../../identity-access/public/local-demo-account.api';
+import type { LocalDemoPlacementApi } from '../../organization/public/local-demo-placement.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { DemoAccountsApi } from './demo-accounts.api';
 import type { DemoAccountSpec } from './demo-accounts.types';
-import { DemoAccountsChangedError } from './installation.errors';
+import { DemoAccountsChangedError, DemoPlacementNotBackdatableError } from './installation.errors';
 
 const specs: DemoAccountSpec[] = Array.from({ length: 14 }, (_, index) => ({
   employeeCode: `DS1-${index}`,
@@ -38,7 +39,10 @@ function world(missing: string[] = [], accountState: 'present' | 'absent' = 'pre
         .map((code) => ({ id: `emp-${code}`, employeeCode: code, status: 'ACTIVE' })),
     ),
   );
-  const organizationReads = { getEmployeesByCodes } as unknown as OrganizationReadApi;
+  const organizationReads = {
+    getEmployeesByCodes,
+    businessToday: () => Promise.resolve('2026-12-02'),
+  } as unknown as OrganizationReadApi;
   const accounts = {
     describeDemoAccount: (_tx: DbTx, input: { employeeId: string }) => {
       if (current !== null) current += 1;
@@ -56,17 +60,30 @@ function world(missing: string[] = [], accountState: 'present' | 'absent' = 'pre
   const setSubmissionDeadline = jest.fn().mockResolvedValue({ id: 'cycle-2026', previous: '2026-12-01' });
   const markClosedSeatMonths = jest.fn().mockResolvedValue(4);
   const budgetCycles = { setSubmissionDeadline, markClosedSeatMonths } as unknown as LocalDemoBudgetCycleApi;
+  const backdateFirstPlacement = jest
+    .fn()
+    .mockResolvedValue({ placementId: 'pl-1', previous: '2026-12-02', current: '2026-12-01' });
+  const placements = { backdateFirstPlacement } as unknown as LocalDemoPlacementApi;
   const api = new DemoAccountsApi(
     runner,
     organizationReads,
     identity,
     accounts,
     budgetCycles,
+    placements,
     { record } as unknown as AuditApi,
     {} as ConfigService<DatabaseEnvironmentVariables, true>,
   );
 
-  return { api, perTransaction, getEmployeesByCodes, setSubmissionDeadline, markClosedSeatMonths, record };
+  return {
+    api,
+    perTransaction,
+    getEmployeesByCodes,
+    setSubmissionDeadline,
+    markClosedSeatMonths,
+    record,
+    backdateFirstPlacement,
+  };
 }
 
 describe('DemoAccountsApi.describe', () => {
@@ -206,5 +223,54 @@ describe('DemoAccountsApi.lockBudgetCycle', () => {
     await expect(api.markClosedSeatMonths('org-1', 2026, 10, ['sub-1', 'sub-2'])).resolves.toBe(4);
     expect(perTransaction).toHaveLength(1);
     expect(markClosedSeatMonths).toHaveBeenCalledWith(expect.anything(), 'org-1', 2026, 10, ['sub-1', 'sub-2']);
+  });
+});
+
+describe('DemoAccountsApi.backdatePlacement', () => {
+  const attribution = { operatorReference: 'DEMO_DATASET:shared-demo-v5:op', environment: 'LOCAL_TEST' } as const;
+
+  it('moves the placement of the person once, in one transaction, and records it as an act of the operator with the day it left and the day it reached', async () => {
+    const { api, backdateFirstPlacement, record, perTransaction } = world();
+
+    await api.backdatePlacement('org-1', 'DS1-0', 1, attribution);
+
+    expect(perTransaction).toHaveLength(1);
+    expect(backdateFirstPlacement).toHaveBeenCalledWith(expect.anything(), {
+      employeeId: 'emp-DS1-0',
+      today: '2026-12-02',
+      days: 1,
+    });
+    expect(record).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        organizationId: 'org-1',
+        actorKind: 'OPERATOR',
+        operatorReference: 'DEMO_DATASET:shared-demo-v5:op',
+        action: 'DEMO_DATASET.PLACEMENT_BACKDATED',
+        resourceType: 'Employee',
+        resourceId: 'emp-DS1-0',
+        before: { validFrom: '2026-12-02' },
+        after: { validFrom: '2026-12-01', days: 1, environment: 'LOCAL_TEST' },
+      }),
+    );
+  });
+
+  it('refuses, and records nothing, when the contract refuses the placement (more than one, or not starting today)', async () => {
+    const { api, backdateFirstPlacement, record } = world();
+    backdateFirstPlacement.mockResolvedValue({ refused: 'NOT_ONE_PLACEMENT' });
+
+    await expect(api.backdatePlacement('org-1', 'DS1-0', 1, attribution)).rejects.toThrow(
+      DemoPlacementNotBackdatableError,
+    );
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('refuses a person who does not exist, without asking the contract', async () => {
+    const { api, backdateFirstPlacement } = world(['DS1-0']);
+
+    await expect(api.backdatePlacement('org-1', 'DS1-0', 1, attribution)).rejects.toThrow(
+      DemoPlacementNotBackdatableError,
+    );
+    expect(backdateFirstPlacement).not.toHaveBeenCalled();
   });
 });

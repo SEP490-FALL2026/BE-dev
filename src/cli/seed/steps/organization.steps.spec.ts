@@ -1,10 +1,12 @@
 import type { DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
 import { DemoApiError } from '../demo-api-client';
+import { DemoPlacementNotBackdatableError } from '../../../modules/installation/public/installation.errors';
 import {
   ORGANIZATION_STEPS,
   accountSpecsToCheck,
   employeeBodyOf,
+  placementHistory,
   retireStartingDepartment,
 } from './organization.steps';
 import type { DemoPerson } from '../fixture/demo-fixture.types';
@@ -184,11 +186,117 @@ describe('the step that retires the starting department of the installation', ()
     expect(refused.outcome.detail).toContain('reset');
   });
 
+  it('has nothing to retire when the installation has another starting department than the fixture names', async () => {
+    const calls: string[] = [];
+    const api = {
+      call: jest.fn((_email: string, method: string, path: string) => {
+        calls.push(`${method} ${path}`);
+        return Promise.resolve({
+          items: [{ id: 'dep-ops', code: 'P-OPS', name: 'Operations', status: 'ACTIVE' }],
+          pagination: { page: 1, totalPages: 1 },
+        });
+      }),
+    };
+    const ctx = {
+      fixture: SHARED_DEMO_V5,
+      mode: 'apply',
+      superAdminEmail: 'sa@example.test',
+      api,
+    } as unknown as DemoRunContext;
+
+    await expect(retireStartingDepartment(ctx)).resolves.toMatchObject({ status: 'present' });
+    expect(calls.some((call) => call.startsWith('POST'))).toBe(false);
+  });
+
   it('comes after the employees and before the accounts the later steps read', () => {
     const keys = ORGANIZATION_STEPS.map((step) => step.key);
     expect(keys.indexOf('org.retire-starting-department')).toBeGreaterThan(keys.indexOf('org.employees'));
     expect(ORGANIZATION_STEPS.find((step) => step.key === 'org.retire-starting-department')?.needs).toEqual([
       'org.employees',
     ]);
+  });
+});
+
+/** Owner 02/12/2026 (O-4): one person's placement starts yesterday so a transfer takes effect today; a rerun judges it by the Audit Trail, never by the dates. */
+describe('the step that moves the start of a placement back for the transfer of today', () => {
+  const ito1: DemoPerson = {
+    ...SHARED_DEMO_V5.people.find((person) => person.code === 'NV-ENG1')!,
+    code: 'NV-ITO1',
+    placedDaysAgo: 1,
+  };
+  const fixture = { ...SHARED_DEMO_V5, people: [...SHARED_DEMO_V5.people, ito1] };
+  const run = async (options: {
+    mode?: 'plan' | 'apply';
+    today?: string;
+    audited?: boolean;
+    refuse?: Error;
+    fixture?: typeof SHARED_DEMO_V5;
+  }) => {
+    const backdatePlacement = jest.fn(() => (options.refuse ? Promise.reject(options.refuse) : Promise.resolve()));
+    const api = {
+      call: jest.fn(() =>
+        Promise.resolve({
+          items: options.audited ? [{ resourceId: 'emp-ito1' }] : [{ resourceId: 'emp-somebody-else' }],
+          pagination: { page: 1, totalPages: 1 },
+        }),
+      ),
+    };
+    const ctx = {
+      fixture: options.fixture ?? fixture,
+      mode: options.mode ?? 'apply',
+      today: options.today ?? '2026-12-02',
+      superAdminEmail: 'sa@example.test',
+      api,
+      accounts: { backdatePlacement },
+      ids: { employees: new Map([['NV-ITO1', 'emp-ito1']]) },
+    } as unknown as DemoRunContext;
+
+    return { outcome: await placementHistory(ctx), backdatePlacement };
+  };
+
+  it('moves the placement the first time (done), asking for one day', async () => {
+    const { outcome, backdatePlacement } = await run({});
+
+    expect(outcome.status).toBe('done');
+    expect(backdatePlacement).toHaveBeenCalledWith('NV-ITO1', 1);
+  });
+
+  it('is present, and moves nothing, once the Audit Trail has the move: the same day after the transfer (two placements)', async () => {
+    const { outcome, backdatePlacement } = await run({ audited: true });
+
+    expect(outcome.status).toBe('present');
+    expect(backdatePlacement).not.toHaveBeenCalled();
+  });
+
+  it('is present the next day too: the day it was moved from is no longer today, and that is not a conflict', async () => {
+    const { outcome, backdatePlacement } = await run({ audited: true, today: '2026-12-03' });
+
+    expect(outcome.status).toBe('present');
+    expect(backdatePlacement).not.toHaveBeenCalled();
+  });
+
+  it('is planned in plan mode, and a conflict that names the reason when the contract refuses the person', async () => {
+    expect((await run({ mode: 'plan' })).outcome.status).toBe('planned');
+    const refused = await run({ refuse: new DemoPlacementNotBackdatableError('NV-ITO1', 'NOT_ONE_PLACEMENT') });
+    expect(refused.outcome.status).toBe('conflict');
+    expect(refused.outcome.detail).toContain('NOT_ONE_PLACEMENT');
+  });
+
+  it('has nothing to do for a fixture where nobody starts earlier', async () => {
+    const { outcome, backdatePlacement } = await run({
+      fixture: {
+        ...SHARED_DEMO_V5,
+        people: SHARED_DEMO_V5.people.map((person) => ({ ...person, placedDaysAgo: undefined })),
+      },
+    });
+
+    expect(outcome.status).toBe('present');
+    expect(backdatePlacement).not.toHaveBeenCalled();
+  });
+
+  it('comes after the employees and before the baseline closes', () => {
+    const keys = ORGANIZATION_STEPS.map((step) => step.key);
+
+    expect(keys.indexOf('org.placement-history')).toBeGreaterThan(keys.indexOf('org.employees'));
   });
 });

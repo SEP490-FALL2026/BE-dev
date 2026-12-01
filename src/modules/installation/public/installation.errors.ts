@@ -49,3 +49,14 @@ export class DemoAccountsChangedError extends Error {
     this.name = 'DemoAccountsChangedError';
   }
 }
+
+/** The demo dataset could not move the first placement of a person: it is not the person's only one, or does not start today (`LocalDemoPlacementApi`). */
+export class DemoPlacementNotBackdatableError extends Error {
+  constructor(
+    readonly employeeCode: string,
+    readonly reason: string,
+  ) {
+    super(`The first placement of ${employeeCode} was not moved: ${reason}.`);
+    this.name = 'DemoPlacementNotBackdatableError';
+  }
+}
