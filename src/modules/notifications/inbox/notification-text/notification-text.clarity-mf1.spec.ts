@@ -12,20 +12,8 @@ function baseParams(code: InAppNotificationCode): Record<string, unknown> {
 }
 
 describe('MF-1 IT notification texts (notify-clarity)', () => {
-  it('keeps the words of the 7 moved codes', () => {
+  it('keeps the words of the remaining moved codes', () => {
     const expected: readonly [InAppNotificationCode, NotificationLocale, string, string][] = [
-      [
-        'REQUEST_READY_FOR_GRANT',
-        'vi',
-        'Yêu cầu chờ cấp quyền',
-        'Yêu cầu (không rõ tên) đã được duyệt đủ và đang chờ bạn cấp quyền.',
-      ],
-      [
-        'REQUEST_READY_FOR_GRANT',
-        'en',
-        'Request ready to grant',
-        'Request (unnamed) is fully approved and waits for you to grant access.',
-      ],
       ['STEP_ASSIGNED', 'vi', 'Bạn có việc cần xử lý', 'Bạn được giao bước X của yêu cầu (không rõ tên) (X).'],
       [
         'STEP_ASSIGNED',
@@ -97,6 +85,93 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
 
     for (const [code, locale, title, message] of expected) {
       expect(renderNotificationText(code, baseParams(code), locale, new Map())).toEqual({ title, message });
+    }
+  });
+
+  it('renders REQUEST_READY_FOR_GRANT for self, group, SUPER_ADMIN, and legacy params (vi and en)', () => {
+    const AN = '00000000-0000-0000-0000-000000000001';
+    const BINH = '00000000-0000-0000-0000-000000000002';
+    const REQ = '00000000-0000-0000-0000-000000000003';
+    const DES = '00000000-0000-0000-0000-000000000004';
+    const names = new Map([
+      ['EMPLOYEE_DETAIL:' + AN, 'Nguyễn Văn An (NV0001)'],
+      ['EMPLOYEE_DETAIL:' + BINH, 'Trần Thị Bình (NV0002)'],
+      ['REQUEST:' + REQ, 'Figma – Professional'],
+      ['DEPARTMENT:' + DES, 'Thiết kế'],
+    ]);
+    const self = {
+      requestId: REQ,
+      beneficiaryCount: 1,
+      requesterEmployeeId: AN,
+      beneficiaryEmployeeId: null,
+      moreBeneficiaries: 0,
+      departmentId: DES,
+      audience: 'IT_ADMIN',
+    };
+    const group = {
+      requestId: REQ,
+      beneficiaryCount: 3,
+      requesterEmployeeId: BINH,
+      beneficiaryEmployeeId: AN,
+      moreBeneficiaries: 2,
+      departmentId: DES,
+      audience: 'IT_ADMIN',
+    };
+    const sa = { ...self, audience: 'SUPER_ADMIN' };
+    const legacy = { requestId: REQ, beneficiaryCount: 1 };
+
+    const cases: readonly [Record<string, unknown>, NotificationLocale, string, string][] = [
+      [
+        self,
+        'vi',
+        'Yêu cầu chờ cấp quyền',
+        'Yêu cầu Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã được duyệt đủ và đang chờ bạn cấp quyền.',
+      ],
+      [
+        self,
+        'en',
+        'Request ready to grant',
+        'Request Figma – Professional from Nguyễn Văn An (NV0001), department Thiết kế, is fully approved and waits for you to grant access.',
+      ],
+      [
+        group,
+        'vi',
+        'Yêu cầu chờ cấp quyền',
+        'Yêu cầu Figma – Professional của Trần Thị Bình (NV0002) cho Nguyễn Văn An (NV0001) và 2 người khác, phòng Thiết kế, đã được duyệt đủ và đang chờ bạn cấp quyền.',
+      ],
+      [
+        group,
+        'en',
+        'Request ready to grant',
+        'Request Figma – Professional from Trần Thị Bình (NV0002) for Nguyễn Văn An (NV0001) and 2 more, department Thiết kế, is fully approved and waits for you to grant access.',
+      ],
+      [
+        sa,
+        'vi',
+        'Yêu cầu chờ chỉ định IT Admin làm thay',
+        'Yêu cầu Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã được duyệt đủ nhưng phòng chưa có IT Admin phụ trách dùng được; vui lòng chỉ định IT Admin làm thay.',
+      ],
+      [
+        sa,
+        'en',
+        'Request waits for a substitute IT Admin',
+        'Request Figma – Professional from Nguyễn Văn An (NV0001), department Thiết kế, is fully approved but the department has no usable IT Admin in charge; please appoint a substitute IT Admin.',
+      ],
+      [
+        legacy,
+        'vi',
+        'Yêu cầu chờ cấp quyền',
+        'Yêu cầu Figma – Professional đã được duyệt đủ và đang chờ bạn cấp quyền.',
+      ],
+      [
+        legacy,
+        'en',
+        'Request ready to grant',
+        'Request Figma – Professional is fully approved and waits for you to grant access.',
+      ],
+    ];
+    for (const [params, locale, title, message] of cases) {
+      expect(renderNotificationText('REQUEST_READY_FOR_GRANT', params, locale, names)).toEqual({ title, message });
     }
   });
 });

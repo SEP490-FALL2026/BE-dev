@@ -17,6 +17,15 @@ export const PEOPLE = {
 export const REQUEST_ID = 'b0000000-0000-4000-8000-000000000001';
 export const STEP_ID = 'b0000000-0000-4000-8000-000000000002';
 export const RETURN_ID = 'b0000000-0000-4000-8000-000000000003';
+export const DEPARTMENT_ID = 'd0000000-0000-4000-8000-000000000001';
+
+/** People params produced by `requestPeopleParams` for the default self-request fixture. */
+export const SELF_REQUEST_PEOPLE = {
+  requesterEmployeeId: PEOPLE.requester,
+  beneficiaryEmployeeId: null,
+  moreBeneficiaries: 0,
+  departmentId: DEPARTMENT_ID,
+} as const;
 
 /** A request of the requester for themselves. */
 export function requestFacts(overrides: Partial<RequestFacts> = {}): RequestFacts {

@@ -40,6 +40,10 @@ const EMPLOYEE_OF_PARAMS = route('employeeGet', { id: 'employeeId' });
  */
 export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, RouteRef | AudienceRoutes | null>>> = {
   // MF-1: the task or the check of the request, not the request itself.
+  REQUEST_READY_FOR_GRANT: {
+    by: 'audience',
+    cases: { SUPER_ADMIN: route('departmentItSubstituteList') },
+  },
   WITHDRAWAL_AWAITING_IT_CLOSE: route('provisioningTaskGet', { id: 'taskId' }),
   GRANT_TASK_CANCELLED: route('provisioningTaskGet', { id: 'taskId' }),
   REQUEST_RESERVE_CONFIRMATION_NEEDED: route('budgetCheckGet', { id: 'subject' }),

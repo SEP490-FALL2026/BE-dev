@@ -72,7 +72,7 @@ export const PROGRESS_RULES: Readonly<Record<string, StatusRule>> = {
           params: { requestId: request.id, stepKind: 'IT_ASSESSMENT', cause: 'ASSESSMENT' },
         },
         // An internal request with no spend step now waits in the queue of grants.
-        ...(next === 'EXECUTION' ? [readyForGrant(request, facts)] : []),
+        ...(next === 'EXECUTION' ? [readyForGrant(event, request, facts)] : []),
       ];
     },
   },

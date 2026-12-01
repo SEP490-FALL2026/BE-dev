@@ -565,5 +565,54 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       expect(await h.codesFor(other.employeeId, id)).toEqual(['REQUEST_WITHDRAWN']);
       expect(await h.codesFor(u.head.employeeId, id)).toEqual(['REQUEST_SUBMITTED']);
     });
+
+    it('tells the IT Admin who to grant to, by name and code, and the Super Admin to appoint a substitute when the department has none', async () => {
+      const u = await example();
+      const id = await approved(u);
+      await h.project();
+
+      const itRes = await h.inbox(h.it1).set('Accept-Language', 'vi').expect(200);
+      const itNotice = h
+        .dataOf<{
+          items: {
+            code: string;
+            subject: { id: string } | null;
+            message: string;
+            params: Record<string, unknown>;
+            target: { operationId: string } | null;
+          }[];
+        }>(itRes)
+        .items.find((item) => item.code === 'REQUEST_READY_FOR_GRANT' && item.subject?.id === id);
+      expect(itNotice).toBeDefined();
+      expect(itNotice?.message).toContain(`(P-N${counter}-E)`);
+      expect(itNotice?.message).toContain(', phòng ');
+      expect(itNotice?.params.audience).toBe('IT_ADMIN');
+      expect(itNotice?.target?.operationId).toBe('accessRequestGet');
+
+      counter += 1;
+      const noIt = await h.departmentWithHead(`P-NOIT${counter}`);
+      await h.budgetFor(noIt, { total: 100 * M, held: 20 * M, spent: 40 * M });
+      const noItId = await approved(noIt);
+      await h.project();
+
+      const saRes = await request(h.server())
+        .get('/api/v1/notifications')
+        .set('Authorization', `Bearer ${h.admin}`)
+        .set('Accept-Language', 'vi')
+        .expect(200);
+      const saNotice = h
+        .dataOf<{
+          items: {
+            code: string;
+            subject: { id: string } | null;
+            params: Record<string, unknown>;
+            target: { operationId: string } | null;
+          }[];
+        }>(saRes)
+        .items.find((item) => item.code === 'REQUEST_READY_FOR_GRANT' && item.subject?.id === noItId);
+      expect(saNotice).toBeDefined();
+      expect(saNotice?.params.audience).toBe('SUPER_ADMIN');
+      expect(saNotice?.target?.operationId).toBe('departmentItSubstituteList');
+    });
   });
 });

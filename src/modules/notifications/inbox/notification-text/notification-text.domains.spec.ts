@@ -52,6 +52,8 @@ const VARIANT_DOMAINS: Readonly<Record<string, Domain>> = {
   'REQUEST_CANCELLED_BENEFICIARY_GONE.reasonKind': { values: ['DEPARTURE', 'TRANSFER'] },
   // `false` is the ordinary case: the sentence of a rejection that has an alternative is the `otherwise`.
   'REQUEST_IT_REJECTED.noAlternative': { values: ['true', 'false'], viaOtherwise: ['false'] },
+  // `IT_ADMIN` (and legacy rows without `audience`) use the plain grant sentence: the `otherwise`.
+  'REQUEST_READY_FOR_GRANT.audience': { values: ['IT_ADMIN', 'SUPER_ADMIN'], viaOtherwise: ['IT_ADMIN'] },
   'REQUEST_SUBMITTED.stage': { values: ['WAITING_NEED_DECISION', 'WAITING_CONTROLLED', 'CONFIRMED'] },
   // `false` (the viewer is someone else, or has no employee record) is the sentence with the name: the `otherwise`.
   'EMPLOYEE_PROFILE_UPDATED.recipientIsSubject': { values: ['true', 'false'], viaOtherwise: ['false'] },

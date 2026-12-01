@@ -7,12 +7,36 @@ import type { NotificationTexts } from './notification-text.types';
 export const MF1_IT_TEXTS = {
   REQUEST_READY_FOR_GRANT: {
     vi: {
-      title: 'Yêu cầu chờ cấp quyền',
-      message: 'Yêu cầu {requestId:name} đã được duyệt đủ và đang chờ bạn cấp quyền.',
+      title: {
+        by: 'audience',
+        cases: { SUPER_ADMIN: 'Yêu cầu chờ chỉ định IT Admin làm thay' },
+        otherwise: 'Yêu cầu chờ cấp quyền',
+      },
+      message: {
+        by: 'audience',
+        cases: {
+          SUPER_ADMIN:
+            'Yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][ cho {beneficiaryEmployeeId:person}][ và {moreBeneficiaries} người khác][, phòng {departmentId:name},] đã được duyệt đủ nhưng phòng chưa có IT Admin phụ trách dùng được; vui lòng chỉ định IT Admin làm thay.',
+        },
+        otherwise:
+          'Yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][ cho {beneficiaryEmployeeId:person}][ và {moreBeneficiaries} người khác][, phòng {departmentId:name},] đã được duyệt đủ và đang chờ bạn cấp quyền.',
+      },
     },
     en: {
-      title: 'Request ready to grant',
-      message: 'Request {requestId:name} is fully approved and waits for you to grant access.',
+      title: {
+        by: 'audience',
+        cases: { SUPER_ADMIN: 'Request waits for a substitute IT Admin' },
+        otherwise: 'Request ready to grant',
+      },
+      message: {
+        by: 'audience',
+        cases: {
+          SUPER_ADMIN:
+            'Request {requestId:name}[ from {requesterEmployeeId:person}][ for {beneficiaryEmployeeId:person}][ and {moreBeneficiaries} more][, department {departmentId:name},] is fully approved but the department has no usable IT Admin in charge; please appoint a substitute IT Admin.',
+        },
+        otherwise:
+          'Request {requestId:name}[ from {requesterEmployeeId:person}][ for {beneficiaryEmployeeId:person}][ and {moreBeneficiaries} more][, department {departmentId:name},] is fully approved and waits for you to grant access.',
+      },
     },
   },
   STEP_ASSIGNED: {

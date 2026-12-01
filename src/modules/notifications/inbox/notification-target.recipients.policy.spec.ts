@@ -116,7 +116,7 @@ describe('the roles of the routes a notice opens', () => {
 });
 
 /** The audiences, and whether the notice is about the reader, that a table of a code tells apart. */
-const AUDIENCES = [undefined, 'MOVER', 'HEAD', 'IT_ADMIN', 'EMPLOYEE'] as const;
+const AUDIENCES = [undefined, 'MOVER', 'HEAD', 'IT_ADMIN', 'EMPLOYEE', 'SUPER_ADMIN', 'FINANCE'] as const;
 
 function* everyNotice(): Generator<{
   code: string;
@@ -157,6 +157,22 @@ describe('the route a notice opens, for every role that may be told of it', () =
 
     expect([...closed].sort()).toEqual([]);
     expect(opened).toBeGreaterThan(1000);
+  });
+
+  it('opens departmentItSubstituteList for SUPER_ADMIN on REQUEST_READY_FOR_GRANT and accessRequestGet otherwise', () => {
+    const subject = { type: 'ACCESS_REQUEST', id: ID };
+    expect(
+      notificationTarget('REQUEST_READY_FOR_GRANT', subject, { requestId: ID, audience: 'SUPER_ADMIN' }, [
+        'SUPER_ADMIN',
+      ]),
+    ).toEqual({ operationId: 'departmentItSubstituteList', pathParams: {} });
+    expect(
+      notificationTarget('REQUEST_READY_FOR_GRANT', subject, { requestId: ID, audience: 'IT_ADMIN' }, ['IT_ADMIN']),
+    ).toEqual({ operationId: 'accessRequestGet', pathParams: { id: ID } });
+    expect(notificationTarget('REQUEST_READY_FOR_GRANT', subject, { requestId: ID }, ['IT_ADMIN'])).toEqual({
+      operationId: 'accessRequestGet',
+      pathParams: { id: ID },
+    });
   });
 });
 

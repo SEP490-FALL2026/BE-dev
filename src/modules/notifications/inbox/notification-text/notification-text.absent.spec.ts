@@ -44,6 +44,13 @@ const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly str
   REQUEST_CANCELLED_BENEFICIARY_GONE: ['beneficiaryEmployeeId'],
   REQUEST_GRANTED: ['homepageUrl'],
   REQUEST_IT_REJECTED: ['reason', 'alternativePlanId', 'alternativeNote'],
+  REQUEST_READY_FOR_GRANT: [
+    'requesterEmployeeId',
+    'beneficiaryEmployeeId',
+    'moreBeneficiaries',
+    'departmentId',
+    'audience',
+  ],
   REQUEST_REJECTED: ['reason', 'suggestedPlanId'],
   REQUEST_RENEWAL_APPLIED: ['newExpectedEndDate'],
   REQUEST_RENEWAL_NOT_APPLIED: ['problem'],

@@ -16,6 +16,7 @@ import {
   templateVariants,
 } from './inbox-notification-text.policy';
 import {
+  NAME_FALLBACK,
   NAME_KIND_BY_KEY,
   type NotificationLocale,
   type NotificationTexts,
@@ -383,8 +384,7 @@ describe('nameRefsOf', () => {
     for (const code of IN_APP_NOTIFICATION_CODES) {
       for (const locale of LOCALES) {
         for (const params of sampleParamSets(code)) {
-          for (const ref of nameRefsOf(code, params, locale))
-            expect(Object.values(NAME_KIND_BY_KEY)).toContain(ref.kind);
+          for (const ref of nameRefsOf(code, params, locale)) expect(Object.keys(NAME_FALLBACK)).toContain(ref.kind);
         }
       }
     }
