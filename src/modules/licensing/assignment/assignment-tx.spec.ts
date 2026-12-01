@@ -247,73 +247,75 @@ describe('AssignmentService.carryOrBuy (Q-B next-period ledger purchase)', () =>
     expect(buyForItems).not.toHaveBeenCalled();
   });
 
-  it('F-6: throws ProvisioningSubscriptionError(NEXT_PERIOD_SEATS) when carrying lacks room and next period has no line', async () => {
-    const tx = { kind: 'tx' } as unknown as DbTx;
-    const noRoomError = carryRefusal('23514', 'The seats of the subscription are all taken');
-    const buyForItems = jest.fn();
-    const service = new AssignmentService(
-      {
-        insert: jest.fn().mockResolvedValue({
-          id: 'asg-1',
-          organizationId: 'org-1',
-          source: 'REQUEST',
-          kind: 'PERSONAL',
-          planId: 'plan-1',
-          subscriptionId: 'sub-old',
-          employeeId: 'emp-minh',
-          effectiveFrom: '2027-06-20',
-          effectiveFromBasis: 'ACTUAL',
-          validUntil: null,
-          expectedEndDate: null,
-          owningDepartmentId: 'dept-eng',
-        }),
-      } as unknown as AssignmentRepo,
-      {} as unknown as AssignmentDepartmentRepo,
-      {} as unknown as OrganizationReadApi,
-      {
-        lockSeatTarget: jest.fn().mockResolvedValue({
-          kind: 'SUBSCRIPTION',
-          subscriptionId: 'sub-next',
-          subscriptionLineId: null,
-          planId: 'plan-1',
-        }),
-      } as unknown as CatalogApi,
-      { record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditApi,
-      { buyForItems } as unknown as SeatLedgerApi,
-      {
-        getPeriods: jest
-          .fn()
-          .mockResolvedValueOnce([
-            { subscriptionId: 'sub-old', renewedById: 'sub-next', adjustment: { end: '2027-06-30' } },
-          ])
-          .mockResolvedValueOnce([{ subscriptionId: 'sub-next', status: 'ACTIVE', startDate: '2027-07-01' }]),
-      } as unknown as SubscriptionPeriodApi,
-      { carryBehindSavepoint: jest.fn().mockResolvedValue(noRoomError) } as unknown as AssignmentCarryRepo,
-    );
+  it.each([
+    ['F-6: no line', { subscriptionLineId: null, planId: 'plan-1' }],
+    // The lock falls back to the plan of the period when it has no line of the plan asked (S-1): a seat bought there is for another plan.
+    ['R3-I-2: only the line of another plan', { subscriptionLineId: 'line-of-plan-2', planId: 'plan-2' }],
+  ])(
+    'throws ProvisioningSubscriptionError(NEXT_PERIOD_SEATS) when carrying lacks room and next period has %s',
+    async (_, found) => {
+      const tx = { kind: 'tx' } as unknown as DbTx;
+      const noRoomError = carryRefusal('23514', 'The seats of the subscription are all taken');
+      const buyForItems = jest.fn();
+      const service = new AssignmentService(
+        {
+          insert: jest.fn().mockResolvedValue({
+            id: 'asg-1',
+            organizationId: 'org-1',
+            source: 'REQUEST',
+            kind: 'PERSONAL',
+            planId: 'plan-1',
+            subscriptionId: 'sub-old',
+            employeeId: 'emp-minh',
+            effectiveFrom: '2027-06-20',
+            effectiveFromBasis: 'ACTUAL',
+            validUntil: null,
+            expectedEndDate: null,
+            owningDepartmentId: 'dept-eng',
+          }),
+        } as unknown as AssignmentRepo,
+        {} as unknown as AssignmentDepartmentRepo,
+        {} as unknown as OrganizationReadApi,
+        {
+          lockSeatTarget: jest.fn().mockResolvedValue({ kind: 'SUBSCRIPTION', subscriptionId: 'sub-next', ...found }),
+        } as unknown as CatalogApi,
+        { record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditApi,
+        { buyForItems } as unknown as SeatLedgerApi,
+        {
+          getPeriods: jest
+            .fn()
+            .mockResolvedValueOnce([
+              { subscriptionId: 'sub-old', renewedById: 'sub-next', adjustment: { end: '2027-06-30' } },
+            ])
+            .mockResolvedValueOnce([{ subscriptionId: 'sub-next', status: 'ACTIVE', startDate: '2027-07-01' }]),
+        } as unknown as SubscriptionPeriodApi,
+        { carryBehindSavepoint: jest.fn().mockResolvedValue(noRoomError) } as unknown as AssignmentCarryRepo,
+      );
 
-    await expect(
-      service.createFromRequest(tx, carryActor, {
-        organizationId: 'org-1',
-        requestId: 'req-minh',
-        departmentId: 'dept-eng',
-        target: { kind: 'SUBSCRIPTION', subscriptionId: 'sub-old', planId: 'plan-1' } as never,
-        holder: {
-          kind: 'PERSONAL',
-          employeeId: 'emp-minh',
-          accountIdentifier: 'minh@acme.vn',
-          reason: null,
-          costCenterId: null,
-          owningDepartmentId: null,
-        },
-        effectiveFrom: '2027-06-20',
-        expectedEndDate: null,
-      }),
-    ).rejects.toMatchObject({
-      name: ProvisioningSubscriptionError.name,
-      problem: 'NEXT_PERIOD_SEATS',
-    });
-    expect(buyForItems).not.toHaveBeenCalled();
-  });
+      await expect(
+        service.createFromRequest(tx, carryActor, {
+          organizationId: 'org-1',
+          requestId: 'req-minh',
+          departmentId: 'dept-eng',
+          target: { kind: 'SUBSCRIPTION', subscriptionId: 'sub-old', planId: 'plan-1' } as never,
+          holder: {
+            kind: 'PERSONAL',
+            employeeId: 'emp-minh',
+            accountIdentifier: 'minh@acme.vn',
+            reason: null,
+            costCenterId: null,
+            owningDepartmentId: null,
+          },
+          effectiveFrom: '2027-06-20',
+          expectedEndDate: null,
+        }),
+      ).rejects.toMatchObject({
+        name: ProvisioningSubscriptionError.name,
+        problem: 'NEXT_PERIOD_SEATS',
+      });
+      expect(buyForItems).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('AssignmentService.giveBackReplaced (the day an ended right is given back)', () => {
