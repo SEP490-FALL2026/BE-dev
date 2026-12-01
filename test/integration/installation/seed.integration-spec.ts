@@ -290,25 +290,34 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
   }, 300000);
 
   it('reports a record of the dataset changed since as a conflict, and leaves it as it was', async () => {
-    // Finance changes the tax profile of the demo vendor: the dataset's record no longer matches the fixture.
-    const finance = await request(ctx.app.getHttpServer())
+    // An IT Admin publishes an allowlist with one tool of the two (v5 declares no tax profile any more, Owner 02/12/2026, so the allowlist
+    // is the record that drifts): the dataset's record no longer matches the fixture.
+    const itAdmin = await request(ctx.app.getHttpServer())
       .post('/api/v1/auth/login')
-      .send({ email: 'phuc.trinh@saoviet.example', password: secrets.demoAccountPassword });
-    const financeToken = (finance.body as { data: { accessToken: string } }).data.accessToken;
-    const vendor = await ctx.sql.query<{ id: string }>(`SELECT id FROM vendors WHERE name = 'Figma'`);
-    await request(ctx.app.getHttpServer())
-      .put(`/api/v1/vendors/${vendor.rows[0].id}/tax-profile`)
-      .set('Authorization', `Bearer ${financeToken}`)
-      .send({ group: 'T1', lines: [{ taxType: 'VAT', ratePercent: '10', deductible: true }] })
+      .send({ email: 'quan.ly@saoviet.example', password: secrets.demoAccountPassword });
+    const itToken = (itAdmin.body as { data: { accessToken: string } }).data.accessToken;
+    const entries = await request(ctx.app.getHttpServer())
+      .get('/api/v1/collector-allowlist-entries?pageSize=100')
+      .set('Authorization', `Bearer ${itToken}`)
       .expect(200);
+    const tools = (entries.body as { data: { items: Array<{ key: string; application: { id: string } }> } }).data.items;
+    expect(tools).toHaveLength(2);
+    await request(ctx.app.getHttpServer())
+      .post('/api/v1/collector-allowlist-versions')
+      .set('Authorization', `Bearer ${itToken}`)
+      .send({
+        reason: 'Đổi tay sau seed',
+        aiTools: [{ tool: tools[0].key, applicationId: tools[0].application.id }],
+      })
+      .expect(201);
     const before = await businessRows();
 
     const report = reportOf(await run('apply'));
 
     expect(report.exitCode).toBe(4);
-    expect(report.steps.find((step) => step.key === 'finance.tax-profile')).toMatchObject({ status: 'conflict' });
+    expect(report.steps.find((step) => step.key === 'devices.allowlist')).toMatchObject({ status: 'conflict' });
     expect(report.steps.filter((step) => step.status === 'conflict').map((step) => step.key)).toEqual([
-      'finance.tax-profile',
+      'devices.allowlist',
     ]);
     expect(await businessRows()).toEqual(before);
   }, 300000);
