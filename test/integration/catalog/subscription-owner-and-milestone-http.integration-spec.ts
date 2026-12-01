@@ -27,7 +27,8 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
 
   describe('a subscription has no owner department (QĐ-113g)', () => {
     it('refuses a department a caller names, on a declaration and on a change: the body takes no such field', async () => {
-      const { planId } = await plan({ type: 'K1' });
+      // A K1 plan has no subscription (QĐ-115m): the premise (the body takes no owner field) does not depend on the kind of the plan.
+      const { planId } = await plan();
       const created = await subscription(planId);
 
       const declared = await create({ planId, kind: 'TERM', ownerDepartmentId: randomUUID() }).expect(422);
@@ -133,21 +134,6 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
       expect(created.noticeDeadline).toEqual({ value: null, source: 'BY_END_DATE' });
       expect(created.alerts).toEqual({ baseDate: '2026-09-30', dates: ['2026-09-23'] });
       expect(created.warnings).toEqual([]);
-    });
-
-    it('F5: a K1 term has no point of adjustment, so its alerts are empty whatever its dates say (the renewal says NOT_POOL_TERM)', async () => {
-      const { planId } = await plan({ pricing: 'FLAT_RATE', type: 'K1' });
-      today('2026-09-01');
-
-      const created = await subscription(planId, {
-        endDate: '2026-12-31',
-        autoRenew: false,
-        billingCycle: 'MONTHLY',
-        startDate: '2026-01-01',
-        unitPrice: VND_30M,
-      });
-
-      expect(created.alerts).toEqual({ baseDate: null, dates: [] });
     });
 
     it('AC-12: a term with no deadline, no notice period, no auto renewal and no end date sets no milestone and warns', async () => {

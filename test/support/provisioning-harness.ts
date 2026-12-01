@@ -270,6 +270,53 @@ export class ProvisioningHarness extends SeatHarness {
     return rows[0].plan_id;
   }
 
+  /** The seats bought of a subscription as the IT Admin reads them today: the ledger (`seat_changes`), not `subscriptions.purchased_quantity` (`QĐ-115f`). */
+  async seatsBought(subscriptionId: string): Promise<number | null> {
+    return this.dataOf<{ purchased: number | null }>(
+      await request(this.server())
+        .get(`/api/v1/subscriptions/${subscriptionId}/seat-usage`)
+        .set(this.as(this.it1))
+        .expect(200),
+    ).purchased;
+  }
+
+  /**
+   * A second workspace of the vendor of the plan, with two admins, so a second live subscription of the same plan can be held there
+   * (`QĐ-116ag`: one live subscription of a plan per workspace). The id is named as `workspaceId` in the body of `declareSubscription`.
+   */
+  async secondWorkspaceFor(planId: string): Promise<string> {
+    const { rows } = await this.ctx.sql.query<{ vendor_id: string }>(
+      `SELECT a.vendor_id FROM plans p JOIN applications a ON a.id = p.application_id WHERE p.id = $1`,
+      [planId],
+    );
+    const created = await request(this.server())
+      .post('/api/v1/workspaces')
+      .set(this.as(this.it1))
+      .send({ vendorId: rows[0].vendor_id, name: this.unique('AltWorkspace') })
+      .expect(201);
+    const workspace = this.dataOf<{ id: string; updatedAt: string }>(created);
+    const tag = this.unique('wsadm').replace(/\s+/g, '').toLowerCase();
+    const second = await buildActivatedAccount(this.ctx, this.seed, {
+      code: tag.toUpperCase(),
+      email: `${tag}@acme.vn`,
+      role: 'IT_ADMIN',
+    });
+    await request(this.server())
+      .put(`/api/v1/workspaces/${workspace.id}/admins`)
+      .set(this.as(this.it1))
+      .send({
+        admins: [
+          { employeeId: this.it1.employeeId, role: 'OWNER' },
+          { employeeId: second.employeeId, role: 'ADMIN' },
+        ],
+        primaryOwnerEmployeeId: this.it1.employeeId,
+        expectedUpdatedAt: workspace.updatedAt,
+      })
+      .expect(200);
+
+    return workspace.id;
+  }
+
   /** Free seats of a subscription today. */
   async freeSeats(subscriptionId: string): Promise<number | null> {
     return this.dataOf<{ free: number | null }>(

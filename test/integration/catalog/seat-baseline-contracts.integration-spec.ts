@@ -113,6 +113,14 @@ describe('what licensing reads of catalog and organization (integration, real Po
         applicationName: app.name,
         applicationKind: 'SAAS',
         provisioningType: 'K2',
+        // The target also names what a grant reads of the plan and of the line (QĐ-115d/e/g/q): no binding, no reference price or
+        // commitment on this plan, the IT Admin who declared the subscription answers for it, and a draft has no line serving.
+        keyBinding: null,
+        monthlyUnitPriceMinor: null,
+        referenceCommitmentMonths: null,
+        responsibleItAdminEmployeeId: it1.employeeId,
+        seatCounting: 'FIXED',
+        subscriptionLineId: null,
         applicationStatus: 'APPROVED',
         status: 'DRAFT',
         missing: ['START_DATE', 'BILLING_CYCLE', 'UNIT_PRICE'],
@@ -147,11 +155,12 @@ describe('what licensing reads of catalog and organization (integration, real Po
 
     it('says the seats bought are not known while the subscription has no quantity', async () => {
       const app = await application('SAAS');
-      const p = await plan(app.id, 'K1', 'PER_SEAT');
+      // A K1 plan has no subscription (QĐ-115m): the facade reads the seats bought from a draft of a K2 plan with none named.
+      const p = await plan(app.id, 'K2', 'PER_SEAT');
       const id = await subscription(p.id);
 
       expect(await catalog.findSeatTarget({ subscriptionId: id })).toMatchObject({
-        provisioningType: 'K1',
+        provisioningType: 'K2',
         purchasedQuantity: null,
       });
     });
@@ -170,6 +179,10 @@ describe('what licensing reads of catalog and organization (integration, real Po
         applicationName: app.name,
         applicationKind: 'INTERNAL',
         provisioningType: 'K5',
+        keyBinding: null,
+        monthlyUnitPriceMinor: null,
+        referenceCommitmentMonths: null,
+        subscriptionLineId: null,
         applicationStatus: 'APPROVED',
         status: null,
         missing: [],
@@ -184,7 +197,7 @@ describe('what licensing reads of catalog and organization (integration, real Po
       expect(await catalog.findSeatTarget({ planId: ghost })).toBeNull();
     });
 
-    it('locks the subscription FOR UPDATE until the transaction ends, so a change of its seats waits', async () => {
+    it('locks the subscription FOR UPDATE until the transaction ends, so a change of the subscription waits', async () => {
       const app = await application('SAAS');
       const p = await plan(app.id, 'K2', 'PER_SEAT');
       const id = await subscription(p.id, { purchasedQuantity: 10 });
@@ -203,7 +216,8 @@ describe('what licensing reads of catalog and organization (integration, real Po
       });
       await isLocked;
 
-      // The seats are sent with the version of a read, as a client does; the read takes no lock, so it is made while the holder has the row.
+      // The version of a read is sent, as a client does; the read takes no lock, so it is made while the holder has the row. The seats are
+      // no longer written by this route (QĐ-115f: 409 SEAT_COUNT_VIA_LEDGER), so another change of the same row stands for the writer that waits.
       const seen = dataOf<{ updatedAt: string }>(
         await request(server()).get(`/api/v1/subscriptions/${id}`).set(as(it1)).expect(200),
       ).updatedAt;
@@ -211,7 +225,7 @@ describe('what licensing reads of catalog and organization (integration, real Po
       const patch = request(server())
         .patch(`/api/v1/subscriptions/${id}`)
         .set(as(it1))
-        .send({ purchasedQuantity: 12, expectedUpdatedAt: seen, quantityChangeReason: 'More seats needed' })
+        .send({ vendorMinimumSeats: 5, expectedUpdatedAt: seen })
         .then((response) => {
           patched = true;
 

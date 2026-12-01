@@ -119,8 +119,8 @@ describe('the retirement of an application over HTTP (integration, real PostgreS
   beforeAll(async () => {
     await h.start();
     designer = await h.jobTitle('Designer');
-    a1Employee = await h.person('E-A1');
-    await h.account('E-A1', a1Employee, 'IT_ADMIN');
+    // The grant reaches the retirement check only for the IT Admin in charge of the department of the person (QĐ-118d): it1 is.
+    a1Employee = h.it1.employeeId;
     await h.department('P-DES', a1Employee);
     people = [];
     for (let index = 0; index < 6; index += 1) people.push(await h.member('P-DES', `E-R${index}`, designer));
