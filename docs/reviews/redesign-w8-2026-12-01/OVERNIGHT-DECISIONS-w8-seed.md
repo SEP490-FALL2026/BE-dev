@@ -64,6 +64,15 @@ Quy ước: mỗi mục `D-n` có câu hỏi, phương án, phương án đã ch
 - **Đã chọn:** `base: '0'` cho cả 4 đề xuất Y+1; số thật do Finance nhập khi chạy seed (không ảnh hưởng số đếm §6).
 - **Hoàn tác:** đặt số trong `nextYear` ở `finance.ts`.
 
+## D-12 — Dừng S2a ở spec đỏ, chưa viết `requests.ts` (tự chốt, 02/12)
+- **Trạng thái:** `shared-demo-v5-requests.spec.ts` đã viết và đỏ đúng lý do (thiếu `shared-demo-v5/requests.ts`).
+- **Lý do chưa viết dữ liệu:** 50 Request đơn lẻ + 3 nhóm + 3 phiếu + 2 nháp phụ thuộc ngữ nghĩa API (chuỗi trạng thái, quyền từng người,
+  giới hạn tuần 10, kiểm ngân sách), không kiểm được bằng spec tĩnh. Viết tuyến tính mà không chạy được seed thật sẽ đoán trạng thái và
+  dễ sai §3.1 (ví dụ `AWAITING_IT_CLOSE`, `CANCELLED` phụ thuộc job).
+- **Phương án đã cân nhắc:** (a) viết hết 50 Request ngay (rủi ro cao); (b) viết trước các ca ít phụ thuộc (đối chiếu, nhóm) rồi kiểm (chọn cho phiên kế tiếp).
+- **Đã chọn:** dừng ở spec đỏ; ghi rõ cho phiên sau. Không commit spec đỏ (CI không được thấy code đỏ).
+- **Hoàn tác:** không áp dụng.
+
 ## D-4 — S4 dừng chờ A3S
 - **Câu hỏi:** prompt yêu cầu S4 sau khi merge `origin/int/redesign-w8` có A3S; int chưa có.
 - **Đã chọn:** dừng S4, làm các gói khác trước. Không merge `feat/w8-ai`.
