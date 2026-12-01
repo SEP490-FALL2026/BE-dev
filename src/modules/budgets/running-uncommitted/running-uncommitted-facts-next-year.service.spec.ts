@@ -49,14 +49,17 @@ function build() {
   const organizationReads = {
     businessToday: jest.fn().mockResolvedValue('2026-12-01'),
     getOrganization: jest.fn().mockResolvedValue({ id: 'org-1' }),
-    getOwningUnits: jest
-      .fn()
-      .mockResolvedValue(new Map([['emp-1', { departmentId: 'd', costCenter: { id: CC_ENG } }]])),
+    getOwningUnits: jest.fn().mockResolvedValue(
+      new Map([
+        ['emp-1', { departmentId: 'd', costCenter: { id: CC_ENG } }],
+        ['emp-2', { departmentId: 'd', costCenter: { id: CC_ENG } }],
+      ]),
+    ),
     getUnitCostCenterIds: jest.fn().mockResolvedValue(new Map()),
   };
   const commitments = { commitmentsOfRequestsInYear: jest.fn().mockResolvedValue(new Map()) };
   const poolRepo = { subscriptionIdsWithRunsByMonth: jest.fn().mockResolvedValue([]) };
-  const kept = { ofRequests: jest.fn().mockResolvedValue(new Map()) };
+  const kept = { ofSeats: jest.fn().mockResolvedValue(new Map()) };
   const service = new RunningUncommittedFactsService(
     licensing as unknown as LicensingSeatMonthApi,
     periods as unknown as CatalogPricingApi,
@@ -97,21 +100,46 @@ describe('RunningUncommittedFactsService: the year after', () => {
     expect(current.get(CC_ENG)).toBe(500_000n);
   });
 
-  it('counts a request that kept an amount of the year after at that amount, read once for the requests of its seats', async () => {
+  it('counts a seat a request asked for by what was kept of it, asked once for the seats of requests with the facts the amount is worked out from', async () => {
     const { service, licensing, kept } = build();
     const tx = { tag: 'caller-tx' } as unknown as DbTx;
     licensing.getSeatsInForceOn.mockResolvedValue([
-      seatOf({ assignmentId: 'a1', source: 'REQUEST', requestId: 'req-1' }),
-      seatOf({ assignmentId: 'a2', source: 'REQUEST', requestId: 'req-1' }),
+      seatOf({
+        assignmentId: 'a1',
+        source: 'REQUEST',
+        requestId: 'req-1',
+        employeeId: 'emp-1',
+        heldUntil: '2027-04-01',
+        expectedEndOn: '2027-03-15',
+      }),
+      seatOf({ assignmentId: 'a2', source: 'REQUEST', requestId: 'req-1', employeeId: 'emp-2' }),
       seatOf({ assignmentId: 'a3' }),
     ]);
-    kept.ofRequests.mockResolvedValue(new Map([['req-1', { costCenterId: CC_FIN, amountMinor: 2_000_000n }]]));
+    kept.ofSeats.mockResolvedValue(
+      new Map([
+        ['a1', { costCenterId: CC_FIN, amountMinor: 1_500_000n }],
+        ['a2', { costCenterId: CC_FIN, amountMinor: 6_000_000n }],
+      ]),
+    );
 
     const nextYear = await service.ofYear(2027, undefined, tx);
 
-    expect(kept.ofRequests).toHaveBeenCalledTimes(1);
-    expect(kept.ofRequests).toHaveBeenCalledWith(['req-1'], 2027, tx);
-    expect(nextYear.get(CC_FIN)).toBe(2_000_000n);
+    expect(kept.ofSeats).toHaveBeenCalledTimes(1);
+    expect(kept.ofSeats).toHaveBeenCalledWith(
+      [
+        {
+          assignmentId: 'a1',
+          requestId: 'req-1',
+          employeeId: 'emp-1',
+          validUntil: '2027-04-01',
+          expectedEndOn: '2027-03-15',
+        },
+        { assignmentId: 'a2', requestId: 'req-1', employeeId: 'emp-2', validUntil: null, expectedEndOn: null },
+      ],
+      2027,
+      tx,
+    );
+    expect(nextYear.get(CC_FIN)).toBe(7_500_000n);
     expect(nextYear.get(CC_ENG)).toBe(6_000_000n);
   });
 
@@ -121,7 +149,7 @@ describe('RunningUncommittedFactsService: the year after', () => {
 
     await service.ofYear(2026);
 
-    expect(kept.ofRequests).not.toHaveBeenCalled();
+    expect(kept.ofSeats).not.toHaveBeenCalled();
   });
 
   it('N2: counts an unrequested K1 seat until its expected end too (nothing when it ends on 09/12, one month when it ends on 18/01)', async () => {

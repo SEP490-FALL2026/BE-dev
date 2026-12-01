@@ -71,8 +71,8 @@ export interface RunningUncommittedInput {
   k1UnrequestedSeats?: readonly RunningUncommittedK1Seat[];
   k1ReferencePriceByPlan?: ReadonlyMap<string, bigint | null>;
   exceptRequestIds?: ReadonlySet<string>;
-  /** What the approval of each request kept of the year after (`next_year_amount_minor`) and the Cost Center it is kept in. Read only for the year after. */
-  keptNextYearByRequest?: ReadonlyMap<string, RunningUncommittedKept>;
+  /** What the approval of each seat's request kept of the year after for that seat, by assignment id, and the Cost Center it is kept in. Read only for the year after. */
+  keptNextYearBySeat?: ReadonlyMap<string, RunningUncommittedKept>;
 }
 
 const EMPTY_MONTHS: ReadonlySet<number> = new Set();
@@ -153,26 +153,24 @@ function seatUncommittedCost(seat: RunningUncommittedSeat, input: RunningUncommi
   return monthsLeft > 0 ? period.monthlyPriceMinor * BigInt(monthsLeft) : 0n;
 }
 
-/** What the approval of the request of a seat kept of the year after, when the seat is on a period that counts; only asked for the year after. */
+/** What the approval of the request of a seat kept of the year after for that seat, when the seat is on a period that counts; only asked for the year after. */
 function keptOfSeat(seat: RunningUncommittedSeat, input: RunningUncommittedInput): RunningUncommittedKept | undefined {
   if (!isNextYear(input) || seat.requestId === null) return undefined;
   if (!input.periodBySubscriptionPlan.has(periodKeyOf(seat.subscriptionId, seat.planId))) return undefined;
 
-  return input.keptNextYearByRequest?.get(seat.requestId);
+  return input.keptNextYearBySeat?.get(seat.assignmentId);
 }
 
 /**
- * Adds the cost of the seats in force. The year after, a request holds what its approval kept once, whatever the number of its seats (`QĐ-104a`, the number
- * the pass of 01/01 commits); a seat of a request that kept none, and every seat of this year, is priced by its months.
+ * Adds the cost of the seats in force. The year after, a seat a request asked for holds what the approval kept of it, the number the pass of 01/01 commits
+ * for that seat (`QĐ-104a`: a person of a group has their own share, a seat that ends before 01/01 holds nothing); a seat with no such number, and every
+ * seat of this year, is priced by its months up to its last day.
  */
 function accumulateSeats(input: RunningUncommittedInput, totals: Map<string, bigint>): void {
-  const keptCounted = new Set<string>();
   for (const seat of input.seats) {
     if (seat.costCenterId === null || !isCountedSeat(seat, input)) continue;
     const kept = keptOfSeat(seat, input);
-    if (kept !== undefined && seat.requestId !== null) {
-      if (keptCounted.has(seat.requestId)) continue;
-      keptCounted.add(seat.requestId);
+    if (kept !== undefined) {
       if (kept.amountMinor > 0n)
         totals.set(kept.costCenterId, (totals.get(kept.costCenterId) ?? 0n) + kept.amountMinor);
       continue;

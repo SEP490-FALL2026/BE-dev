@@ -133,7 +133,6 @@ import { CarriedOverListener } from './year-start-commitments/carried-over.liste
 import { YearStartCarriedOverService } from './year-start-commitments/year-start-carried-over.service';
 import { YearStartCommitmentsBatchService } from './year-start-commitments/year-start-commitments-batch.service';
 import { YearStartCommitmentsSweeper } from './year-start-commitments/year-start-commitments.job';
-import { YearStartCommitmentsRepo } from './year-start-commitments/year-start-commitments.repo';
 import { YearStartCommitmentsService } from './year-start-commitments/year-start-commitments.service';
 import { BudgetCheckViewService } from './budget-check/budget-check-view.service';
 import { BudgetCheckYearsViewService } from './budget-check/budget-check-years-view.service';
@@ -444,7 +443,6 @@ const HTTP_FACING_SERVICES = [
     RequestsPurchaseInvoiceReadApi,
     RequestsDecisionFactsApi,
     // The pass of 01/01 and the sweeper that runs it every hour in the API process (ADR-0018).
-    YearStartCommitmentsRepo,
     YearStartCommitmentsBatchService,
     // QĐ-111ac: what a Cost Center carries into the year, told to the budgets by a dry run of the same rule.
     YearStartCarriedOverService,
