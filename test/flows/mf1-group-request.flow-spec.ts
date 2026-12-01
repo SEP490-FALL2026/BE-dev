@@ -10,6 +10,7 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
   let world: FlowWorld;
   let jira: string;
   let figma: string;
+  let zoom: string;
 
   const call = () => world.calls;
   const idOf = (response: { body: unknown }) =>
@@ -45,6 +46,7 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
     world = await FlowWorld.open();
     jira = await call().planId('Jira Standard');
     figma = await call().planId('Figma Professional');
+    zoom = await call().planId('Zoom Workplace Pro');
   }, 300000);
 
   afterAll(async () => {
@@ -87,7 +89,8 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
 
   it('nhóm hai người do nhân viên gửi đi hết các bước; không client nào gửi ngày; Assignment mang thời hạn của Request #4 #19 #20 @B3', async () => {
     // Two people of Engineering the dataset of v5 does not know: every person it has already holds or waits for a right of one group of tools,
-    // which would ask the head to confirm the second one (cross-check), and this flow is about the steps, not that confirmation.
+    // which would ask the head to confirm the second one (cross-check). The plan is Zoom, which is not in the software list of Engineering, so the checklist of the head
+    // is all Yes without a confirmation: this flow is about the steps, not about that.
     for (const [code, name] of [
       ['NV-GRP1', 'Đinh Văn Một'],
       ['NV-GRP2', 'Đinh Thị Hai'],
@@ -104,8 +107,8 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
     }
     const [dev2, dev3] = [await world.facts.employeeId('NV-GRP1'), await world.facts.employeeId('NV-GRP2')];
     const sent = await call().post('NV-ENG2', '/group-requests', {
-      planId: jira,
-      businessReason: 'Cả nhóm cần Jira',
+      planId: zoom,
+      businessReason: 'Cả nhóm cần Zoom',
       lines: [{ employeeId: dev2 }, { employeeId: dev3 }],
     });
     expect(sent.status).toBe(201);
@@ -139,7 +142,7 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
     expect(await stateOf(id)).toBe('AWAITING_EXECUTION');
     expect(await world.facts.count('budget_commitments', 'request_id = $1', [id])).toBe(1);
 
-    const subscription = await call().subscriptionOf('Jira Standard');
+    const subscription = await call().subscriptionOf('Zoom Workplace Pro');
     await grantLine(id, subscription, dev2);
     await grantLine(id, subscription, dev3);
 
@@ -147,7 +150,7 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
       `SELECT e.employee_code, to_char(a.expected_end_date, 'YYYY-MM-DD') AS expected_end_date
          FROM license_assignments a JOIN employees e ON e.id = a.employee_id
         WHERE a.employee_id = ANY($1::uuid[]) AND a.plan_id = $2 ORDER BY e.employee_code`,
-      [[dev2, dev3], jira],
+      [[dev2, dev3], zoom],
     );
     // R-D01: the group named no end date, so the seats have none (a right has no end unless the sender gives one, QĐ-104a).
     expect(rows).toEqual([
