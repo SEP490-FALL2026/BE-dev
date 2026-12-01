@@ -28,3 +28,31 @@ Không làm: M-4 (biên bậc thời lượng, đúng chữ spec).
 
 Báo sha + CI id. Điều phối: Opus soát nhanh R4 ⟹ chạy lại E2E nhóm B và E bằng MODEL thật (harness map lại sang seed v5; ca N10 dựng lại vì v5 không có
 Cursor/Copilot) ⟹ đạt ≥ 90 % mọi nhóm thì PR `fix/w8-ai-r3` → `dev` (và PR repo AI-SERVICE cho R4-3).
+
+## R4-6 — Đọc hóa đơn từ **ảnh** (PNG/JPEG) và **PDF scan** bằng OCR (Owner 02/12: gộp vào R4, cần cho demo)
+
+Hiện trạng: BE chỉ cho đọc `application/pdf` (`catalog/contract/document.service.ts:401` trong `readPurchaseDocument`; ảnh ⟹ 404
+`INVOICE_READING.DOCUMENT_NOT_FOUND`), BE gửi cứng `mediaType: 'application/pdf'` (`ai-assist/invoice-reading/invoice-reading-run.service.ts:205`);
+dịch vụ AI đọc lớp chữ bằng `pypdf` (`AI-module-SEP/src/ai_service/pdf_text.py`), PDF scan ⟹ `DOCUMENT_UNREADABLE` ⟹ BE `NOT_READABLE`.
+
+**Thiết kế (an toàn, giữ "0 ô VERIFIED sai"):**
+
+1. **Dịch vụ AI (repo AI-SERVICE):** thêm bước OCR ở front CPU, **không** đổi model:
+   - Ảnh `image/png`, `image/jpeg` (≤ 5 MiB, cạnh dài ≤ 4000 px, 1 ảnh = 1 trang) ⟹ OCR.
+   - PDF không có lớp chữ (hiện đang `DOCUMENT_UNREADABLE`) ⟹ raster tối đa 3 trang (`pypdfium2`, ~200 dpi) ⟹ OCR.
+   - OCR: Tesseract `vie+eng` (`apt_install("tesseract-ocr", "tesseract-ocr-vie")` trong `front_image` của `modal_app.py`) qua tiến trình cách ly có
+     deadline như `pdf_isolated`; text sau OCR dùng đúng prompt trích xuất hiện có; giới hạn 12 000 ký tự giữ nguyên.
+   - Hợp đồng v2: `document.mediaType` nhận thêm `image/png`, `image/jpeg`; kết quả thêm `textSource: "PDF_TEXT" | "OCR"`. OCR ra trống ⟹
+     `DOCUMENT_UNREADABLE` như cũ. Bump phiên bản hợp đồng/prompt nếu repo yêu cầu; test `python -m unittest` với ảnh/PDF scan mẫu
+     (`D:/FPT/FALL2026/NOTE MD/e2e-w5/real-invoices/` có 2 bản quét).
+2. **BE:**
+   - `readPurchaseDocument` cho đọc AI chấp nhận `application/pdf`, `image/png`, `image/jpeg` (kho tài liệu đã nhận 3 loại này — `contract.policy.ts:59-63`);
+     gửi đúng `mediaType` thật thay vì cứng PDF.
+   - **Ô lấy từ OCR tối đa `NEEDS_CHECK`, không bao giờ `VERIFIED`** (OCR có thể đọc sai số; luật "VERIFIED = span là chuỗi con của nguồn" không đủ
+     khi nguồn là OCR). Lưu `textSource` vào bản đọc; GET trả `textSource` để FE ghi "Đọc từ ảnh — kiểm lại từng ô".
+   - Lỗi/hạn mức/quota/Retry-After giữ nguyên; mô tả OpenAPI `purchaseInvoiceReadingCreate` sửa "PDF" thành "PDF hoặc ảnh PNG/JPEG".
+   - F5 đối chiếu: chỉ so ô `VERIFIED` như hiện tại ⟹ bản đọc OCR không tô lệch (đúng an toàn); ghi `D-n`.
+3. **Test:** BE unit + integration (ảnh PNG ⟹ 202; GIF ⟹ 404/422 đúng mã; ô OCR luôn `NEEDS_CHECK`); E2E thêm nhóm **C-OCR** (2 PDF scan +
+   3–5 ảnh chụp hóa đơn, kỳ vọng: không ô nào `VERIFIED`, các ô đọc được điền sẵn `NEEDS_CHECK`, ảnh hỏng ⟹ `NOT_READABLE`).
+4. **Thứ tự để kịp demo:** R4-1, R4-2, R4-4, R4-5 (BE, nhỏ) ⟹ R4-6 BE ⟹ R4-6 AI-SERVICE + R4-3 prompt (một PR repo AI) ⟹ Owner `modal deploy` ⟹
+   E2E. Nếu OCR chưa kịp: BE vẫn merge được vì ảnh chỉ nhận khi dịch vụ AI trả `textSource` (dịch vụ cũ trả `DOCUMENT_UNREADABLE` ⟹ `NOT_READABLE`).
