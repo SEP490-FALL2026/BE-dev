@@ -10,7 +10,6 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
   let world: FlowWorld;
   let jira: string;
   let figma: string;
-  let zoom: string;
 
   const call = () => world.calls;
   const idOf = (response: { body: unknown }) =>
@@ -46,7 +45,6 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
     world = await FlowWorld.open();
     jira = await call().planId('Jira Standard');
     figma = await call().planId('Figma Professional');
-    zoom = await call().planId('Zoom Workplace Pro');
   }, 300000);
 
   afterAll(async () => {
@@ -90,8 +88,8 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
   it('nhóm hai người do nhân viên gửi đi hết các bước; không client nào gửi ngày; Assignment mang thời hạn của Request #4 #19 #20 @B3', async () => {
     const [dev2, dev3] = [await world.facts.employeeId('NV-ENG1'), await world.facts.employeeId('NV-ENG3')];
     const sent = await call().post('NV-ENG1', '/group-requests', {
-      planId: zoom,
-      businessReason: 'Cả nhóm cần Zoom',
+      planId: jira,
+      businessReason: 'Cả nhóm cần Jira',
       lines: [{ employeeId: dev2 }, { employeeId: dev3 }],
     });
     expect(sent.status).toBe(201);
@@ -111,7 +109,7 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
         { employeeId: dev3, decision: 'APPROVE' },
       ],
     });
-    expect(needed.status).toBe(200);
+    expect([needed.status, needed.body]).toEqual([200, expect.anything()]);
     expect(await stateOf(id)).toBe('AWAITING_SPEND_SUBMISSION');
     expect((await call().submitBatch('NV-ENGH', [id])).status).toBe(201);
     expect(await stateOf(id)).toBe('AWAITING_SPEND_DECISION');
@@ -125,7 +123,7 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
     expect(await stateOf(id)).toBe('AWAITING_EXECUTION');
     expect(await world.facts.count('budget_commitments', 'request_id = $1', [id])).toBe(1);
 
-    const subscription = await call().subscriptionOf('Zoom Workplace Pro');
+    const subscription = await call().subscriptionOf('Jira Standard');
     await grantLine(id, subscription, dev2);
     await grantLine(id, subscription, dev3);
 
@@ -133,7 +131,7 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
       `SELECT e.employee_code, to_char(a.expected_end_date, 'YYYY-MM-DD') AS expected_end_date
          FROM license_assignments a JOIN employees e ON e.id = a.employee_id
         WHERE a.employee_id = ANY($1::uuid[]) AND a.plan_id = $2 ORDER BY e.employee_code`,
-      [[dev2, dev3], zoom],
+      [[dev2, dev3], jira],
     );
     // R-D01: the group named no end date, so the seats have none (a right has no end unless the sender gives one, QĐ-104a).
     expect(rows).toEqual([
