@@ -107,6 +107,12 @@ describe('decision-analysis rules', () => {
     expect(levelOf(findingsOf({ ...request, businessReason, facts: [held] }, null))).toBe('CONSIDER');
   });
 
+  it('asks about two held plans when only one has an affirmative reading', () => {
+    const facts = [fact('SAME_GROUP_HELD', { planId: 'a' }), fact('SAME_GROUP_HELD', { planId: 'b' })];
+    const readings: AnalysisReadings = { facts: [{ factCode: 'SAME_GROUP_HELD', relation: 'CONSISTENT' }] };
+    expect(findingsOf({ ...request, facts }, readings)[0]).toMatchObject({ code: 'DUP_HELD', level: 'ASK_MORE' });
+  });
+
   it('allows a reason about learning a named tool without a same-group holding', () => {
     expect(findingsOf({ ...request, businessReason: 'chưa dùng Figma bao giờ nên cần học' }, null)).toEqual([]);
   });

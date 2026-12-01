@@ -41,7 +41,7 @@ describe('analysis fingerprint', () => {
       },
     ]);
     expect(context.wire.facts[0].label).toBe(
-      'Microsoft 365 (plan: Business Standard) (aliases: M365, Office 365, O365)',
+      'Microsoft 365 (plan: Business Standard) (aliases: M365, Office 365, O365, MS365, Office365)',
     );
   });
 

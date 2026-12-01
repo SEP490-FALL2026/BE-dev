@@ -1,8 +1,10 @@
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 
 const toolFamilies = [
-  ['Microsoft 365', 'M365', 'Office 365', 'O365'],
-  ['Google Workspace', 'GWS', 'G Suite'],
+  ['Microsoft 365', 'M365', 'Office 365', 'O365', 'MS365', 'Office365'],
+  ['Google Workspace', 'GWS', 'G Suite', 'GSuite'],
+  ['Adobe Creative Cloud', 'Adobe', 'Photoshop', 'Illustrator'],
+  ['GitHub Copilot', 'Copilot'],
 ] as const;
 const legacyPlanNames = new Map([
   ['microsoft 365 business standard', 'Microsoft 365'],
@@ -12,7 +14,9 @@ const planMarker = ' (plan: ';
 const aliasMarker = ' (aliases: ';
 
 export function normalizedToolName(text: string): string {
-  return stripMarks(fold(text, true)).trim();
+  return stripMarks(fold(text, true))
+    .replace(/[\p{Pd}\s]+/gu, ' ')
+    .trim();
 }
 
 function namePattern(name: string): RegExp {
@@ -45,16 +49,23 @@ export function quotesTool(
   return false;
 }
 
+const genericSuffixes = /(?: (?:software|workplace|business|teams|pro|professional|enterprise|standard))+$/u;
+
 export function toolNamesOf(label: string): readonly string[] {
-  const name = label
-    .split(aliasMarker)[0]
-    .split(planMarker)[0]
-    .replace(/^(?:\u0110ang gi\u1eef|Currently holds)\s+/iu, '')
-    .replace(/\.$/u, '');
+  const [nameAndPlan] = label.split(aliasMarker);
+  const [application, plan] = nameAndPlan.split(planMarker);
+  const name = application.replace(/^(?:Đang giữ|Currently holds)\s+/iu, '').replace(/\.$/u, '');
   const normalized = normalizedToolName(name);
-  const canonical = normalizedToolName(legacyPlanNames.get(normalized) ?? name);
+  const shortName = normalized.replace(genericSuffixes, '');
+  const canonical = normalizedToolName(legacyPlanNames.get(normalized) ?? shortName);
   const family = toolFamilies.find((names) => names.some((entry) => normalizedToolName(entry) === canonical));
-  return family ? [...new Set([name, ...family])] : [name];
+  const names = [name, ...(family ?? [])];
+  if (shortName && shortName !== normalized) names.push(shortName);
+  if (plan?.endsWith(')')) {
+    const planName = plan.slice(0, -1);
+    names.push(planName, name + ' ' + planName);
+  }
+  return [...new Map(names.map((name) => [normalizedToolName(name), name] as const)).values()];
 }
 
 export function modelToolLabel(label: string, toolName?: string): string {
