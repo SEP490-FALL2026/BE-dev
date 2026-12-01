@@ -7,6 +7,7 @@ import { fold, stripMarks } from '../invocation/text-fold.policy';
 
 import { affirmedToolQuote, allowsHeldConsistency } from './analysis-tool-assertion.policy';
 import {
+  heldPlanOf,
   normalizedToolName,
   quotesTool,
   toolNamesOf,
@@ -146,7 +147,7 @@ function relationToolNames(
   const requested = request
     ? [request.softwareName, request.planName, `${request.softwareName} ${request.planName}`]
     : [];
-  const names = withoutRequestedNames(toolNamesOf(fact.label), requested);
+  const names = withoutRequestedNames(toolNamesOf(fact.label), requested, heldPlanOf(fact.label));
   if (fact.code !== 'SAME_GROUP_HELD') return names;
   const owner = factPeople?.get(fact.id);
   const siblings = facts.filter(

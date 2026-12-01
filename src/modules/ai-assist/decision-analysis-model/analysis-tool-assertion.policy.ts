@@ -1,4 +1,4 @@
-import { normalizedToolName } from '../decision-analysis/analysis-tool-names.policy';
+import { keepsPlanPrefix, normalizedToolName } from '../decision-analysis/analysis-tool-names.policy';
 
 const applicantUse =
   /^(?:(?:em|toi|minh) (?:(?:da|dang) )?(?:co|dung|su dung|giu)|i (?:have|use|hold|already (?:have|use|hold)))$/u;
@@ -30,7 +30,11 @@ export function affirmedToolQuote(reason: string, names: readonly string[]): str
       const candidate = clause.slice(words[start].index, word.index + word[0].length);
       if (candidate.length > 200) break;
       const following = normalizedToolName(clause.slice(words[start].index + candidate.length));
-      if (targets.has(normalizedToolName(candidate)) && !/^(?:dau|chua|khong|not|never)(?!\p{L})/u.test(following)) {
+      if (
+        targets.has(normalizedToolName(candidate)) &&
+        keepsPlanPrefix(candidate) &&
+        !/^(?:dau|chua|khong|not|never)(?!\p{L})/u.test(following)
+      ) {
         quote = candidate;
       }
     }

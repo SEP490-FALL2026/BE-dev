@@ -28,7 +28,8 @@ const tierWords = new Set([
   'all',
   'apps',
 ]);
-const planPrefixes = ['goi', 'plan', 'ban'] as const;
+// Only the accented words count as a prefix (see `keepsPlanPrefix`): without marks "gọi" and "bạn" would match too.
+const planPrefixes = ['goi', 'ban'] as const;
 const planMarker = ' (plan: ';
 const aliasMarker = ' (aliases: ';
 
@@ -78,13 +79,34 @@ function withoutPlanPrefix(normalized: string): string {
   return prefix ? normalized.slice(prefix.length + 1) : normalized;
 }
 
-// The held tool's own name stays an anchor; its aliases and plan names must not be the requested product or plan.
-export function withoutRequestedNames(names: readonly string[], requested: readonly string[]): readonly string[] {
+export function heldPlanOf(label: string): string | undefined {
+  const plan = label.split(aliasMarker)[0].split(planMarker)[1];
+  return plan?.endsWith(')') ? plan.slice(0, -1) : undefined;
+}
+
+// "gói Team" and "bản Team" anchor a plan only with their marks; a name that is no such prefix is always fine.
+export function keepsPlanPrefix(candidate: string): boolean {
+  return !/^(?:goi|ban) /u.test(normalizedToolName(candidate)) || /^(?:gói|bản)\s/u.test(fold(candidate, true));
+}
+
+// The held tool's own name stays an anchor. Another plan of the same application, though, is named by that
+// application too, so only the anchors that carry the held plan are kept then.
+export function withoutRequestedNames(
+  names: readonly string[],
+  requested: readonly string[],
+  heldPlan?: string,
+): readonly string[] {
   const sources = requested.map(normalizedToolName).filter(Boolean);
-  return names.filter(
-    (name, index) =>
-      index === 0 || !sources.some((source) => namePattern(withoutPlanPrefix(normalizedToolName(name))).test(source)),
-  );
+  const plan = heldPlan === undefined ? '' : normalizedToolName(heldPlan);
+  const sameApplication = plan !== '' && sources[0] === normalizedToolName(names[0]);
+  return names.filter((name, index) => {
+    const normalized = normalizedToolName(name);
+    if (sameApplication && !normalized.includes(plan)) return false;
+    return (
+      (index === 0 && !sameApplication) ||
+      !sources.some((source) => namePattern(withoutPlanPrefix(normalized)).test(source))
+    );
+  });
 }
 
 const genericSuffixes = /(?: (?:software|workplace|business|teams|pro|professional|enterprise|standard))+$/u;

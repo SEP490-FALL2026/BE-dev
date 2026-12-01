@@ -247,6 +247,70 @@ describe('analysis postcheck', () => {
     });
   });
 
+  it.each([
+    ['Em dùng ChatGPT Plus để soạn tài liệu.', 'SILENT', null],
+    ['Em dùng ChatGPT Plus để soạn tài liệu.', 'CONSISTENT', 'ChatGPT Plus'],
+    ['Em đang dùng ChatGPT Team nhưng cần Plus.', 'SILENT', null],
+    ['Em đang dùng ChatGPT Team nhưng cần Plus.', 'CONSISTENT', 'ChatGPT Team'],
+  ] as const)(
+    'anchors another plan of the same application only to the held plan: %s / model %s',
+    (reason, modelRelation, modelQuote) => {
+      const context = {
+        ...wire,
+        requests: [{ ...wire.requests[0], softwareName: 'ChatGPT', planName: 'Plus', reason }],
+        facts: [{ ...wire.facts[0], label: 'ChatGPT (plan: Team)' }],
+      };
+      const relations = { R001_F01: { relation: modelRelation, quote: modelQuote } };
+      const expected = reason.includes('ChatGPT Team')
+        ? { relation: 'CONSISTENT', quote: 'ChatGPT Team' }
+        : { relation: 'SILENT', quote: null };
+      expect(postCheck(context, { ...fixture, relations })?.relations.R001_F01).toEqual(expected);
+    },
+  );
+
+  it.each([
+    ['Em dùng Microsoft 365 để làm báo cáo.', { relation: 'SILENT', quote: null }],
+    [
+      'Em đang dùng Microsoft 365 Business Standard để làm báo cáo.',
+      { relation: 'CONSISTENT', quote: 'Microsoft 365 Business Standard' },
+    ],
+  ] as const)('keeps two plans of Microsoft 365 apart: %s', (reason, expected) => {
+    const context = {
+      ...wire,
+      requests: [
+        { ...wire.requests[0], softwareName: 'Microsoft 365', planName: 'Office Home & Business 2024', reason },
+      ],
+      facts: [{ ...wire.facts[0], label: 'Microsoft 365 (plan: Business Standard)' }],
+    };
+    expect(postCheck(context, fixture)?.relations.R001_F01).toEqual(expected);
+  });
+
+  it.each([
+    ['GitHub (plan: Team)', 'Jira', 'Em có bạn team lead đã dùng Jira nên cần để phối hợp.'],
+    ['GitHub (plan: Team)', 'Jira', 'Em có plan team building cuối sprint, cần Jira.'],
+    ['Canva (plan: Teams)', 'Figma', 'Em có gọi Teams với khách nhưng cần Figma để dựng mẫu.'],
+  ] as const)('does not read a look-alike of the plan prefix as a held plan: %s / %s', (label, software, reason) => {
+    const context = {
+      ...wire,
+      requests: [{ ...wire.requests[0], softwareName: software, planName: 'Professional', reason }],
+      facts: [{ ...wire.facts[0], label }],
+    };
+    expect(postCheck(context, fixture)?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
+  });
+
+  it.each([
+    ['Em đang dùng gói Team để quản lý mã nguồn.', 'gói Team'],
+    ['Em đang dùng gói Team để quản lý mã nguồn.'.normalize('NFD'), 'gói Team'.normalize('NFD')],
+    ['Em đang dùng bản Team để quản lý mã nguồn.', 'bản Team'],
+  ] as const)('still promotes an accented plan reference: %s', (reason, quote) => {
+    const context = {
+      ...wire,
+      requests: [{ ...wire.requests[0], softwareName: 'Jira', planName: 'Standard', reason }],
+      facts: [{ ...wire.facts[0], label: 'GitHub (plan: Team)' }],
+    };
+    expect(postCheck(context, fixture)?.relations.R001_F01).toEqual({ relation: 'CONSISTENT', quote });
+  });
+
   it('omits a state assertion so the T03 template can replace it', () => {
     const questions = { Q01: 'Tại sao cần thêm công cụ này khi công cụ khác đang chờ duyệt?' };
     expect(postCheck(wire, { ...fixture, questions })?.questions).toEqual({});
