@@ -145,10 +145,10 @@ describe('the step that retires the starting department of the installation', ()
   const run = async (mode: 'plan' | 'apply', status: string, refuse?: DemoApiError) => {
     const calls: string[] = [];
     const api = {
-      call: jest.fn(async (_email: string, method: string, path: string) => {
+      call: jest.fn((_email: string, method: string, path: string) => {
         calls.push(`${method} ${path}`);
-        if (method === 'POST' && refuse) throw refuse;
-        return method === 'GET' ? rows(status) : {};
+        if (method === 'POST' && refuse) return Promise.reject(refuse);
+        return Promise.resolve(method === 'GET' ? rows(status) : {});
       }),
     };
     const ctx = { fixture: SHARED_DEMO_V5, mode, superAdminEmail: 'sa@example.test', api } as unknown as DemoRunContext;

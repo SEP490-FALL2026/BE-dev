@@ -630,7 +630,7 @@
             }
           },
           "403": {
-            "description": "Only SUPER_ADMIN may place employees.",
+            "description": "Only SUPER_ADMIN may place employees, and never their own record (EMPLOYEE.SELF_CHANGE_FORBIDDEN, `QĐ-87c`): the front end shows no \"place\" action on the record of the person signed in.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -642,6 +642,17 @@
                       "error": {
                         "code": "AUTHORIZATION.FORBIDDEN",
                         "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EMPLOYEE.SELF_CHANGE_FORBIDDEN": {
+                    "summary": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EMPLOYEE.SELF_CHANGE_FORBIDDEN",
+                        "message": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
                         "requestId": "req_example"
                       }
                     }

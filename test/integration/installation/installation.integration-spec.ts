@@ -140,7 +140,7 @@ describe('installation command use case (integration, real PostgreSQL)', () => {
     });
     const department = await sql.query(`SELECT code, is_starting, status FROM departments`);
     expect(department.rows).toEqual([{ code: 'P-ENG', is_starting: true, status: 'ACTIVE' }]);
-    const employeeAudit = await sql.query(
+    const employeeAudit = await sql.query<{ after: Record<string, unknown> }>(
       `SELECT after FROM audit_events WHERE action = 'INSTALLATION.EMPLOYEE_CREATED'`,
     );
     expect(employeeAudit.rows[0].after).toMatchObject({ employeeCode: 'E001', unplaced: true });

@@ -29,12 +29,12 @@ describe('the last working day of a departure with notice', () => {
   it('reads the holidays of the next 60 days through the list of the system, every page', async () => {
     const calls: string[] = [];
     const api = {
-      call: jest.fn(async (_email: string, _method: string, path: string) => {
+      call: jest.fn((_email: string, _method: string, path: string) => {
         calls.push(path);
-        return {
+        return Promise.resolve({
           items: [{ date: '2026-12-03', reason: 'x' }],
           pagination: { page: 1, pageSize: 100, totalItems: 1, totalPages: 1 },
-        };
+        });
       }),
     };
 
