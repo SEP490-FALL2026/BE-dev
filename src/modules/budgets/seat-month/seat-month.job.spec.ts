@@ -18,6 +18,7 @@ describe('SeatMonthSweeper (W3-07 settlement pass)', () => {
       isMonthSettlingReady: jest.fn((_org: string, month: string) =>
         Promise.resolve(readyMonths.includes(month) || month === '2026-12-01'),
       ),
+      missingSubscriptionIdsForMonth: jest.fn().mockResolvedValue([]),
     };
     const organizationReads = {
       businessToday: jest.fn().mockResolvedValue('2027-02-01'),
@@ -48,6 +49,7 @@ describe('SeatMonthSweeper (W3-07 settlement pass)', () => {
       today: '2027-02-01',
       readyMonths: ['2026-12-01', '2027-01-01'],
       priorDecemberReady: true,
+      priorDecemberMissingSubscriptionIds: [],
     });
     expect(runPass.mock.calls[0][0].now).toBeInstanceOf(Date);
   });

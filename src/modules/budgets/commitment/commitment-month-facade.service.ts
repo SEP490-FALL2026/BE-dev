@@ -37,6 +37,7 @@ export class CommitmentMonthFacadeService {
     now: Date;
     readyMonths: readonly BusinessDate[];
     priorDecemberReady?: boolean;
+    priorDecemberMissingSubscriptionIds?: readonly string[];
   }): Promise<SettlementPassResult> {
     return this.monthly.runPass(input);
   }

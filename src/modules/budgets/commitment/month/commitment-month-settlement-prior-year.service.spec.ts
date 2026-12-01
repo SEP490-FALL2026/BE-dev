@@ -136,6 +136,7 @@ describe('CommitmentMonthSettlementService prior-year gating (Q2 = A)', () => {
       now: NOW,
       readyMonths: [],
       priorDecemberReady: false,
+      priorDecemberMissingSubscriptionIds: ['sub-1', 'sub-2'],
     });
     const second = await service.runPass({
       organizationId: ORG,
@@ -143,13 +144,18 @@ describe('CommitmentMonthSettlementService prior-year gating (Q2 = A)', () => {
       now: NOW,
       readyMonths: [],
       priorDecemberReady: false,
+      priorDecemberMissingSubscriptionIds: ['sub-1', 'sub-2'],
     });
 
     expect(first.sweptCommitments).toBe(0);
     expect(second.sweptCommitments).toBe(0);
     expect(commitments.release).not.toHaveBeenCalled();
     expect(warnSpy).toHaveBeenCalledTimes(1);
-    expect(String(warnSpy.mock.calls[0]?.[0] ?? '')).toContain('2026');
+    const warned = String(warnSpy.mock.calls[0]?.[0] ?? '');
+    expect(warned).toContain('2026');
+    expect(warned).toContain('2 missing');
+    expect(warned).toContain('sub-1');
+    expect(warned).toContain('sub-2');
   });
 
   it('sweeps prior-year K2 commitments once priorDecemberReady is true, leaving K1 untouched', async () => {
