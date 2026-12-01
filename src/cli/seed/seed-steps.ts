@@ -1,6 +1,7 @@
 import type { DemoStep } from './demo-run.types';
 import type { DemoFixture } from './fixture/demo-fixture.types';
 import { SHARED_DEMO_V4 } from './fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 } from './fixture/shared-demo-v5';
 import { ASSET_STEPS } from './steps/assets.steps';
 import { BASELINE_STEPS } from './steps/baseline.steps';
 import { budgetSteps } from './steps/budget.steps';
@@ -29,7 +30,10 @@ import { SOFTWARE_LIST_STEPS } from './steps/software-list.steps';
 import { USAGE_STEPS } from './steps/usage.steps';
 
 /** The fixtures the command knows, by id. A new version of the data is a new entry, never an edit of an applied one. */
-export const DEMO_FIXTURES: Readonly<Record<string, DemoFixture>> = { [SHARED_DEMO_V4.id]: SHARED_DEMO_V4 };
+export const DEMO_FIXTURES: Readonly<Record<string, DemoFixture>> = {
+  [SHARED_DEMO_V4.id]: SHARED_DEMO_V4,
+  [SHARED_DEMO_V5.id]: SHARED_DEMO_V5,
+};
 
 const pick = (key: string): DemoStep => {
   const found = FINANCE_STEPS.find((candidate) => candidate.key === key);
@@ -52,8 +56,54 @@ function afterRequests(steps: readonly DemoStep[], fixture: DemoFixture): DemoSt
   );
 }
 
+/**
+ * Steps written for the data of v4 (a request, a person or a subscription of it is named in the step). v5 leaves them out until its own
+ * package writes the step it needs (D-13); each package of the wave takes its names out of this set.
+ */
+const V4_ONLY_STEPS: ReadonlySet<string> = new Set([
+  'requests.draft',
+  'catalog.seat-purchases',
+  'catalog.retirement',
+  'personnel.notices',
+  'personnel.abrupt-departure',
+  'requests.returns',
+  'saas.issues',
+  'devices.initial-records',
+  'devices.registry',
+  'devices.acknowledgements',
+  'devices.collector',
+  'devices.stop-requests',
+  'devices.new-machines',
+  'devices.allowlist',
+  'devices.notice',
+  'personnel.department-substitutes',
+  'ai.short-reason',
+  'ai.analysis-levels',
+  'demo.budget-adjustments',
+  'demo.out-of-process',
+  'demo.machine-account',
+  'demo.renewal',
+  'demo.contracts',
+  'demo.purchase-invoices',
+  'demo.budget-reviews',
+  'demo.policy-reacknowledgement',
+]);
+
+/** v5 reuses the generic steps and drops what only v4 can run; a need on a step that is not in the list is dropped with it. */
+function forFixture(steps: DemoStep[], fixture: DemoFixture): DemoStep[] {
+  if (fixture.id !== SHARED_DEMO_V5.id) return steps;
+  const kept = steps.filter((step) => !V4_ONLY_STEPS.has(step.key));
+  const keys = new Set(kept.map((step) => step.key));
+
+  return kept.map((step) => ({ ...step, needs: step.needs.filter((key) => keys.has(key)) }));
+}
+
 /** The steps of a fixture in an order where every step comes after the steps it needs. */
 export function demoSteps(fixture: DemoFixture): DemoStep[] {
+  return forFixture(allSteps(fixture), fixture);
+}
+
+function allSteps(fixture: DemoFixture): DemoStep[] {
   return [
     ...ORGANIZATION_STEPS,
     ...PEOPLE_ADMIN_STEPS,

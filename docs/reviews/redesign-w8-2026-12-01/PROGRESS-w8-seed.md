@@ -3,20 +3,30 @@
 Nhánh `feat/w8-seed` (worktree `D:/FPT/FALL2026/Code/w8-seed`), gốc `origin/int/redesign-w8` `07cd642b6`.
 Quy tắc: ERRATA 01/12 thắng mọi tài liệu. Không SQL nghiệp vụ. Không push `int/*`. Full test chỉ chạy trên CI GitHub.
 
-## Ràng buộc bảo vệ máy (Owner 01/12)
-- Không chạy test http/integration/e2e/flows, Docker, DB, seed thật trên máy.
+## Ràng buộc bảo vệ máy (Owner 01/12, nới 02/12)
+
+- Không chạy test http/integration/e2e/flows. Được chạy seed thật lên Postgres/MinIO tạm của project Docker `slm-w8seed` (127.0.0.1:55432/59000), lệnh `pnpm seed:local -- --fixture shared-demo-v5 --confirm-reset software_license_management` trên DB mới sau mỗi gói.
 - Lint chỉ file đã sửa: `NODE_OPTIONS=--max-old-space-size=4096 pnpm exec eslint <file…>`.
 - Jest chỉ spec của file đã sửa: `CI=true pnpm exec jest <spec> --maxWorkers=2`.
 
 ## Bảng gói
 
-| Gói | Commit | Trạng thái | Kiểm đã chạy |
-|---|---|---|---|
-| S0a khung tổ chức v5 (người, phòng, tài khoản) | `0d7f8aef` | xong một phần (còn lời mời/tích hợp `index`) | spec `shared-demo-v5-organization` 7/7; eslint sạch |
-| S0b ánh xạ v4→v5, email giữ nguyên | `627a8b8c8` | xong | spec `shared-demo-v5-mapping` + S0a 10/10; eslint sạch (đã `--fix`) |
-| S1a–S3b2, S5, S6a, S6b | — | chưa làm | — |
-| S4 dữ liệu AI | — | **CHỜ A3S vào `origin/int/redesign-w8`** (ERRATA mục 12; `int` hiện chưa có `src/core/simulated-invoice-marker.ts`; `feat/w8-ai` đang ở `11d9ec70`, chưa vào int) | — |
+| Gói                                                                    | Commit                 | Trạng thái                                                                                                                                                        | Kiểm đã chạy                                                                                                                                 |
+| ---------------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| S0a khung tổ chức v5 (người, phòng, tài khoản)                         | `0d7f8aef`             | xong một phần (còn lời mời/tích hợp `index`)                                                                                                                      | spec `shared-demo-v5-organization` 7/7; eslint sạch                                                                                          |
+| S0b ánh xạ v4→v5, email giữ nguyên                                     | `627a8b8c8`            | xong                                                                                                                                                              | spec `shared-demo-v5-mapping` + S0a 10/10; eslint sạch (đã `--fix`)                                                                          |
+| S1a, S1b (tiền thân)                                                   | `bcfcd023`, `770572ae` | xong                                                                                                                                                              | —                                                                                                                                            |
+| S1b ghế nền + ngân sách ITO/Y+1 + đăng ký v5 + `--fixture` cho wrapper | (xem git log)          | xong                                                                                                                                                              | typecheck, eslint file đổi, arch:check, test:gates, jest `src/cli/seed` 57 suite/514 ca xanh; seed thật `slm-w8seed` exit 0, 142 s gồm build |
+| S2a–S3b2, S5, S6a, S6b                                                 | —                      | chưa làm                                                                                                                                                          | —                                                                                                                                            |
+| S4 dữ liệu AI                                                          | —                      | **CHỜ A3S vào `origin/int/redesign-w8`** (ERRATA mục 12; `int` hiện chưa có `src/core/simulated-invoice-marker.ts`; `feat/w8-ai` đang ở `11d9ec70`, chưa vào int) | —                                                                                                                                            |
 
 ## Ghi chú
+
 - Lỗi quy trình ghi nhận: ở `dd09d6ff` commit trước khi lint vì echo mã thoát của `tail`; đã `--fix` và amend trước khi push. Từ nay mọi lint dùng `set -o pipefail` hoặc đọc riêng mã thoát.
 - Chưa push nhánh sau S0b. CI tay chỉ chạy sau S3b2 và S5 (SPEC §3).
+
+## Số đếm thật (seed `shared-demo-v5` trên DB tạm, D0 = 2026-12-01)
+
+- **S1b ghế nền:** employees 19 · ghế nền theo thuê bao M365 8, GWS 4, Slack 4, Zoom 6, Figma 5, Canva 2, GitHub 4, Adobe 2, Jira 4, ChatGPT 1 (khớp `seats.ts`).
+  Ngân sách năm 2026: 4 phiên bản `APPROVED` (ENG/DES/FIN `PROPOSAL`, ITO `BASELINE_NO_PROPOSAL`, D-14). Năm 2027: ENG đề xuất `SUBMITTED`, DES đề xuất `RETURNED`,
+  FIN phiên bản `SENT`, ITO phiên bản `SENT` từ baseline. Lượt 1 exit 0.

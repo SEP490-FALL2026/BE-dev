@@ -18,12 +18,13 @@ describe('shared dataset v5: the budget (SEED-TABLE §2, §3.9)', () => {
   it('opens the cycle of the next year (Y+1) with one proposal per state of §3.9', () => {
     const states = F.nextYear.map((n) => n.stage).sort();
     expect(F.nextCycle.open).toBe(true);
-    expect(states).toEqual(['APPROVED', 'PROPOSAL_SUBMITTED', 'VERSION_RETURNED', 'VERSION_SENT'].sort());
+    // ENG: proposal waiting for Finance; DES: proposal given back by Finance; FIN: version sent; ITO: version built from the baseline.
+    expect(states).toEqual(['PROPOSAL_RETURNED', 'PROPOSAL_SUBMITTED', 'VERSION_SENT', 'VERSION_SENT']);
   });
 
-  it('leaves the ITO budget of the next year to the baseline: the department has no head (BASELINE_NO_HEAD)', () => {
+  it('builds the ITO budget of the next year from the baseline: the department has no head (D-14)', () => {
     const ito = F.nextYear.find((n) => n.department === 'ITO');
-    expect(ito?.stage).toBe('APPROVED');
+    expect(ito?.stage).toBe('VERSION_SENT');
     expect(F.budgets.find((b) => b.department === 'ITO')?.light).toBe('GREEN');
   });
 

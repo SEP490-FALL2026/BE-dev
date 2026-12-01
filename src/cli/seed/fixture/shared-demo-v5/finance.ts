@@ -53,10 +53,17 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
   ],
   // Kỳ Y+1: ENG đã trình (SUBMITTED), DES bị trả (RETURNED), FIN đã duyệt gửi CEO (VERSION_SENT), ITO từ baseline (APPROVED).
   nextYear: [
-    { department: 'ENG', base: '0', stage: 'PROPOSAL_SUBMITTED' },
-    { department: 'DES', base: '0', stage: 'VERSION_RETURNED', reason: '[W8] cần giải trình thêm dòng Figma' },
-    { department: 'FIN', base: '0', stage: 'VERSION_SENT' },
-    { department: 'ITO', base: '0', stage: 'APPROVED' },
+    { department: 'ENG', requestedAmount: '100000000', base: '100000000', stage: 'PROPOSAL_SUBMITTED' },
+    {
+      department: 'DES',
+      requestedAmount: '60000000',
+      base: '60000000',
+      stage: 'PROPOSAL_RETURNED',
+      reason: 'Cần giải trình thêm dòng Figma trước khi lập phiên bản.',
+    },
+    { department: 'FIN', requestedAmount: '20000000', base: '20000000', stage: 'VERSION_SENT' },
+    // ITO has no head: Finance builds its version from the baseline once the cycle is locked (D-14).
+    { department: 'ITO', requestedAmount: '25000000', base: '25000000', stage: 'VERSION_SENT' },
   ],
   budgetLines: {
     ENG: [line('Microsoft 365', 'Business Standard', 9, 320000, 12, '[W8] nhu cầu phòng')],

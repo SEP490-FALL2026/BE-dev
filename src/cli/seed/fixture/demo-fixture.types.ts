@@ -255,10 +255,11 @@ export interface DemoNextYear {
   requestedAmount: string;
   note?: string;
   /**
-   * The proposal waits for Finance; a version is sent and waits for the spending approver; the approver returned it to Finance with a
-   * reason (`RETURN`); or the version is approved.
+   * The proposal waits for Finance; Finance gave it back to the head with `reason` (`PROPOSAL_RETURNED`); a version is sent and waits for
+   * the spending approver; the approver returned it to Finance with a reason (`RETURN`); or the version is approved. A department with no
+   * head has no proposal: its version is built by Finance from the baseline once the cycle is locked.
    */
-  stage: 'PROPOSAL_SUBMITTED' | 'VERSION_SENT' | 'VERSION_RETURNED' | 'APPROVED';
+  stage: 'PROPOSAL_SUBMITTED' | 'PROPOSAL_RETURNED' | 'VERSION_SENT' | 'VERSION_RETURNED' | 'APPROVED';
   base: string;
   /** The reason of the return. */
   reason?: string;

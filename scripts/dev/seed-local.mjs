@@ -79,6 +79,8 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
     if ((dependencies.needsBuild || needsBuild)(root)) requireSuccess(await run('pnpm', ['build']), 'pnpm build');
     // Optional: the Super Admin address of a bootstrap; empty keeps the fixture's. The CLI validates it.
     const emailArgs = settings.SEED_SUPER_ADMIN_EMAIL ? ['--super-admin-email', settings.SEED_SUPER_ADMIN_EMAIL] : [];
+    // `--fixture <id>` names the dataset (the CLI default stays when absent); `check` ignores it, `apply` takes it.
+    const fixtureArgs = options.fixture ? ['--fixture', options.fixture] : [];
     const input = `SUPER_ADMIN_PASSWORD=${settings.SEED_SUPER_ADMIN_PASSWORD}\nDEMO_ACCOUNT_PASSWORD=${settings.SEED_DEMO_ACCOUNT_PASSWORD}\n`;
     const checked = await node(
       ['dist/cli.js', 'seed', 'check', ...emailArgs, '--environment', 'LOCAL_TEST', '--secrets-stdin'],
@@ -110,6 +112,7 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
         'seed',
         'apply',
         '--allow-bootstrap',
+        ...fixtureArgs,
         ...emailArgs,
         '--environment',
         'LOCAL_TEST',
@@ -163,6 +166,8 @@ function argumentsOf(input) {
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--continue') options.continue = true;
     else if (argv[i] === '--confirm-reset' && argv[i + 1]) options.reset = argv[++i];
+    else if (argv[i] === '--fixture' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(argv[i + 1] ?? ''))
+      options.fixture = argv[++i];
     else throw new Refusal('Unknown or incomplete option.');
   }
   if (options.continue && options.reset) throw new Refusal('Choose reset or continue.');

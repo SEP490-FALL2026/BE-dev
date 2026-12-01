@@ -213,7 +213,7 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
         .sort((a, b) => a.code.localeCompare(b.code)),
       ...SHARED_DEMO_V4.nextYear
         .flatMap((n) =>
-          n.stage === 'PROPOSAL_SUBMITTED'
+          n.stage === 'PROPOSAL_SUBMITTED' || n.stage === 'PROPOSAL_RETURNED'
             ? []
             : [{ code: unitOf(n.department), year: year + 1, state: versionState[n.stage] }],
         )

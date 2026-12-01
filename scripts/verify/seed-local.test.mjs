@@ -149,6 +149,19 @@ test('the chosen Super Admin email reaches check and apply, and stays out of the
   assert.equal(await plain.run(['--continue']), 0);
   assert(!plain.calls.some((call) => call.args?.includes('--super-admin-email')));
 });
+test('--fixture reaches apply only and a malformed id is refused', async () => {
+  const h = world();
+  assert.equal(await h.run(['--fixture', 'shared-demo-v5', '--continue']), 0);
+  const apply = h.calls.find((call) => call.args?.includes('apply')).args;
+  assert.equal(apply[apply.indexOf('--fixture') + 1], 'shared-demo-v5');
+  assert(!h.calls.find((call) => call.args?.includes('check')).args.includes('--fixture'));
+  const plain = world();
+  assert.equal(await plain.run(['--continue']), 0);
+  assert(!plain.calls.some((call) => call.args?.includes('--fixture')));
+  const bad = world();
+  assert.equal(await bad.run(['--fixture', '../x', '--continue']), 3);
+  assert(!bad.calls.some((call) => call.args?.includes('apply')));
+});
 test('the pnpm separator is accepted before the options', async () => {
   const h = world();
   assert.equal(await h.run(['--', '--continue']), 0);
