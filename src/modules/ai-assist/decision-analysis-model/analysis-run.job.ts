@@ -33,7 +33,7 @@ const COLD_AFTER_MS = 60_000;
 /** F4 registers a consumer in B11. Each loop tries it before claiming an analysis. */
 export abstract class InvoiceWorkConsumer {
   abstract runOnce(signal: AbortSignal, breaker?: ProviderBreaker): Promise<boolean>;
-  sweep?(): Promise<void>;
+  abstract runWithOpenCircuit(signal: AbortSignal): Promise<boolean>;
 }
 
 function failure(errorCode: string): InvocationOutcome {
@@ -121,8 +121,7 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
 
   private async consume(): Promise<boolean> {
     if (!this.breaker.allows(this.clock.now().getTime())) {
-      await this.invoices?.sweep?.();
-      return false;
+      return (await this.invoices?.runWithOpenCircuit(this.stop.signal)) ?? false;
     }
     try {
       if (await this.invoices?.runOnce(this.stop.signal, this.breaker)) return true;
@@ -215,7 +214,9 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
       if (source.work.providerMode === 'MODEL') this.breaker.recordSuccess();
       const checked = postCheck(source.context.wire, response.parsed);
       const usable = checked !== null && Object.values(checked).some((entries) => Object.keys(entries).length > 0);
-      const readings = usable ? toStoredReadings(source.context, checked) : toStoredDeterministicReadings(source.context);
+      const readings = usable
+        ? toStoredReadings(source.context, checked)
+        : toStoredDeterministicReadings(source.context);
       const outcome: InvocationOutcome = {
         status: usable ? 'COMPLETED' : 'NO_VALID_OUTPUT',
         errorCode: usable ? null : 'AI.OUTPUT_INVALID',

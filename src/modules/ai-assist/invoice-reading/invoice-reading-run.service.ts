@@ -119,16 +119,22 @@ export class InvoiceReadingRunService {
     return master === 'ON' && feature === 'ON' ? this.providers.current(INVOICE_READING_FEATURE) : null;
   }
 
-  async runOnce(signal: AbortSignal, breaker?: ProviderBreaker): Promise<boolean> {
+  async runOnce(signal: AbortSignal, breaker?: ProviderBreaker, providerMode?: 'SIMULATED'): Promise<boolean> {
     if (signal.aborted) return false;
     await this.sweep();
-    const row = await this.readings.claimNext();
+    const row = await this.readings.claimNext(providerMode);
     if (!row) return false;
     await this.run(row, signal, breaker);
     return true;
   }
 
-  async sweep(): Promise<void> {
+  async runWithOpenCircuit(signal: AbortSignal): Promise<boolean> {
+    if (signal.aborted) return false;
+    await this.readings.failPendingModelReadings();
+    return this.runOnce(signal, undefined, 'SIMULATED');
+  }
+
+  private async sweep(): Promise<void> {
     const now = Date.now();
     if (now - this.lastSweepAt >= 30_000) {
       await this.invocation.expire(new Date(now));

@@ -6,10 +6,11 @@ import {
   AiServiceNotConfiguredError,
   AiServiceUnavailableError,
 } from '../ai-service/ai-service.errors';
+import { ProviderBreaker } from '../ai-service/provider-breaker.policy';
 import type { RequestAnalysisRepo } from '../invocation/request-analysis.repo';
 import type { AnalysisInvocationService } from './analysis-invocation.service';
 import type { AnalysisWorkService } from './analysis-work.service';
-import { AnalysisRunService } from './analysis-run.job';
+import { AnalysisRunService, type InvoiceWorkConsumer } from './analysis-run.job';
 
 const row = {
   id: 'analysis',
@@ -21,7 +22,8 @@ const row = {
 };
 const source = { work: { stepId: 'step', fingerprint: 'fingerprint' }, context: { wire: {} } };
 
-function setup(rejection: unknown) {
+function setup(rejection: unknown, invoices?: InvoiceWorkConsumer) {
+  const claimNext = jest.fn().mockResolvedValue(row);
   const finish = jest.fn<Promise<boolean>, Parameters<AnalysisInvocationService['finish']>>().mockResolvedValue(true);
   const analyzeAccessRequest = jest.fn().mockRejectedValue(rejection);
   const service = new AnalysisRunService(
@@ -32,14 +34,15 @@ function setup(rejection: unknown) {
       currentStep: () => Promise.resolve({}),
       prepare: () => Promise.resolve(source),
     } as unknown as AnalysisWorkService,
-    { claimNext: () => Promise.resolve(row) } as unknown as RequestAnalysisRepo,
+    { claimNext } as unknown as RequestAnalysisRepo,
     { admit: () => Promise.resolve('invocation'), finish } as unknown as AnalysisInvocationService,
     {
       forMode: () => ({ warmup: () => Promise.resolve(), analyzeAccessRequest }),
       timeoutMs: () => 120_000,
     } as unknown as AiServiceClients,
+    invoices,
   );
-  return { service, finish };
+  return { service, finish, claimNext };
 }
 
 function loopWith(values: Record<string, string | undefined>) {
@@ -80,6 +83,19 @@ describe('the background loop of the decision analysis is on by default', () => 
 });
 
 describe('decision analysis worker', () => {
+  it('fails pending F4 readings on an open circuit without claiming analysis or calling the provider', async () => {
+    const invoices = { runOnce: jest.fn(), runWithOpenCircuit: jest.fn().mockResolvedValue(false) };
+    const { service, claimNext } = setup(new Error('unexpected provider call'), invoices);
+    const allows = jest.spyOn(ProviderBreaker.prototype, 'allows').mockReturnValue(false);
+    try {
+      await expect(service.runOnce()).resolves.toBe(false);
+      expect(invoices.runWithOpenCircuit).toHaveBeenCalledTimes(1);
+      expect(invoices.runOnce).not.toHaveBeenCalled();
+      expect(claimNext).not.toHaveBeenCalled();
+    } finally {
+      allows.mockRestore();
+    }
+  });
   it.each([
     new AiServiceUnavailableError(401, 'UNAUTHORIZED'),
     new AiServiceUnavailableError(404, null),
