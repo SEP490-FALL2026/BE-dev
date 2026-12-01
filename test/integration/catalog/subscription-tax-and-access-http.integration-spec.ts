@@ -67,7 +67,7 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
         .expect(403);
     });
 
-    it('AC-11: a vendor with no profile: the price is stored, the tax estimate falls back on the default with its own label, and Finance sees the vendor to declare', async () => {
+    it('AC-11: a vendor with no profile: the price is stored, the tax is not estimated (NO_PROFILE, null group and amounts, Owner 02/12/2026), and Finance sees the vendor to declare', async () => {
       const { planId, vendorId } = await plan({ vendorName: 'Miro Inc' });
       today('2026-09-01');
 
@@ -80,14 +80,14 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
 
       expect(created.status).toBe('ACTIVE');
       expect(created.taxProfile).toEqual({ status: 'MISSING', group: null });
-      expect(created.taxEstimate).toMatchObject({
-        basis: 'DEFAULT_NO_PROFILE',
-        label: 'ESTIMATE_NO_PROFILE',
-        group: 'T2',
-        taxAmount: '120000',
-        // The price is kept as a monthly price (SPEC-B1 W3-02): 800.000 over 12 months is 66.667 a month (rounded half up), the year is 66.667 x 12 = 800.004,
-        // and the 40.000 of tax that is not deductible is added: 840.004.
-        estimatedCost: '840004',
+      expect(created.taxEstimate).toEqual({
+        basis: 'NO_PROFILE',
+        label: 'NO_PROFILE',
+        group: null,
+        taxAmount: null,
+        deductibleTaxAmount: null,
+        nonDeductibleTaxAmount: null,
+        estimatedCost: null,
       });
       const missing = dataOf<{ items: Array<{ id: string }> }>(
         await request(server())

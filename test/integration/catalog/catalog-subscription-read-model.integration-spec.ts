@@ -52,7 +52,7 @@ describe('catalog subscription read model (integration, real PostgreSQL)', () =>
 
       const items = h.dataOf<{ items: { taxEstimate: { basis: string } | null }[] }>(many.result).items;
       expect(items).toHaveLength(15);
-      expect(items.every((item) => item.taxEstimate?.basis === 'DEFAULT_NO_PROFILE')).toBe(true);
+      expect(items.every((item) => item.taxEstimate?.basis === 'NO_PROFILE')).toBe(true);
       expect(dataStatements(many.statements)).toHaveLength(dataStatements(few.statements).length);
     }, 180_000);
 

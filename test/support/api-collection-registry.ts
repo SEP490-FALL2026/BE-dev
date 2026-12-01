@@ -165,7 +165,6 @@ export const INITIAL_NESTED_ARRAYS: Readonly<Record<string, NestedClassification
   'applicationGet#recommendations': 'bounded',
   'planGet#workspaceProfile.members': 'bounded',
   'vendorTaxProfileGet#profile.lines': 'bounded',
-  'vendorTaxProfileGet#defaultProfile.lines': 'bounded',
   'vendorTaxProfileHistory#lines': 'bounded',
   'vendorTaxEstimate#lines': 'bounded',
   'subscriptionList#missing': 'bounded',
