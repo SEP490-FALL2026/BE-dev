@@ -127,20 +127,17 @@ describe('running uncommitted cost of the year after, over real requests and sea
     ]);
   };
 
-  it('counts each seat of the group by the share of its person, and a person whose seat is closed holds nothing: 2 × 4.800.000 = 9.600.000', async () => {
+  it('counts each seat of the group by the share of its person, and a person whose contract ends before the year after holds nothing: 2 × 4.800.000 = 9.600.000', async () => {
     const u = await unit();
     const group = await people(u, 3);
+    // The third person is a contractor whose contract ends on 18/11: the real routes end their right there (`QĐ-104a`, INV-07), long before 01/01.
+    await contractorUntil(group[2], `${h.year}-11-18`);
     const { id } = await grantedGroup(u, group);
     const shares = await h.ctx.sql.query<{ amount_minor: string }>(
-      `SELECT amount_minor::text FROM access_request_line_amounts WHERE request_id = $1 AND budget_year = $2 AND NOT held`,
-      [id, h.next],
+      `SELECT amount_minor::text FROM access_request_line_amounts WHERE request_id = $1 AND budget_year = $2 AND NOT held AND employee_id = ANY($3::uuid[])`,
+      [id, h.next, [group[0].employeeId, group[1].employeeId]],
     );
-    expect(shares.rows.map((row) => row.amount_minor)).toEqual(['4800000', '4800000', '4800000']);
-    // The third person leaves: their seat is closed the day after it began, long before 20/11.
-    await h.ctx.sql.query(
-      `UPDATE license_assignments SET valid_until = valid_from + 1 WHERE employee_id = $1 AND source = 'REQUEST'`,
-      [group[2].employeeId],
-    );
+    expect(shares.rows.map((row) => row.amount_minor)).toEqual(['4800000', '4800000']);
 
     expect(await ofYear(u, h.next)).toBe(9_600_000n);
   });
