@@ -186,7 +186,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
           subscriptionId: await call().subscriptionOf('Figma Professional'),
         });
 
-      const wrongHead = await call().submitBatch('NV-SALH', [pendingId]);
+      const wrongHead = await call().submitBatch('NV-DESH', [pendingId]);
       expect(wrongHead.status).toBe(404);
       expect(call().codeOf(wrongHead)).toBe('ACCESS_REQUEST.NOT_FOUND');
       expect((await grant()).status).toBe(409);
