@@ -239,4 +239,59 @@ describe('the check of the budget by year over PostgreSQL (US-06-12 AC-11 to AC-
       ).toBeUndefined();
     });
   });
+
+  describe('spend decision across the new year boundary (U4)', () => {
+    it('U4(a): checked on 31/12 and approved on 01/01 reprices to the new year and commits in Y+1 when Y+1 has an approved budget', async () => {
+      const u = await unit();
+      await h.budgetFor(u, { year: h.year, total: 100 * M });
+      await h.budgetFor(u, { year: h.next, total: 100 * M });
+      let id: string;
+      const dec31 = pretendBusinessToday(h.ctx.app, `${h.year}-12-31`);
+      try {
+        id = await h.paidRequest(u, plan, { amount: 5 * M });
+        await checked(id, u);
+      } finally {
+        dec31.mockRestore();
+      }
+
+      const jan1 = pretendBusinessToday(h.ctx.app, `${h.next}-01-01`);
+      try {
+        await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(200);
+      } finally {
+        jan1.mockRestore();
+      }
+
+      const commitments = await h.ctx.sql.query<{ year: number; state: string }>(
+        `SELECT year, state::text FROM budget_commitments WHERE request_id = $1`,
+        [id],
+      );
+      expect(commitments.rows).toEqual([{ year: h.next, state: 'HELD' }]);
+    });
+
+    it('U4(b): checked on 31/12 and decided on 01/01 without a Y+1 budget bounces with NO_APPROVED_BUDGET and creates no commitment', async () => {
+      const u = await unit();
+      await h.budgetFor(u, { year: h.year, total: 100 * M });
+      let id: string;
+      const dec31 = pretendBusinessToday(h.ctx.app, `${h.year}-12-31`);
+      try {
+        id = await h.paidRequest(u, plan, { amount: 5 * M });
+        await checked(id, u);
+      } finally {
+        dec31.mockRestore();
+      }
+
+      const jan1 = pretendBusinessToday(h.ctx.app, `${h.next}-01-01`);
+      try {
+        const res = await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(409);
+        const body = res.body as { error: { code: string; details?: { reasons?: string[] } } };
+        expect(body.error.code).toBe('SPEND.RECHECKED_RETURNED_TO_HEAD');
+        expect(body.error.details?.reasons).toContain('NO_APPROVED_BUDGET');
+      } finally {
+        jan1.mockRestore();
+      }
+
+      const commitments = await h.ctx.sql.query(`SELECT 1 FROM budget_commitments WHERE request_id = $1`, [id]);
+      expect(commitments.rowCount).toBe(0);
+    });
+  });
 });
