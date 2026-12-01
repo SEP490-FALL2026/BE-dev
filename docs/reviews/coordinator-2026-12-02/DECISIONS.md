@@ -158,8 +158,8 @@ Code nguồn chết (`SubscriptionSeatIncreaseService`, nhánh PATCH, preflight 
 - **Vendor ChatGPT (Codex):** làm cùng gói tool-vendor — BE thêm `ACTIVE_IN_WINDOW` + hồ sơ nguồn ChatGPT Business Members + Leaderboard; seed file thật nhiều người, đủ G1–G4 cho ChatGPT.
 - Gói tool-vendor: áp `tool-vendor-2026-12-02/REVIEW-opus.md` + phạm vi Tool T-1…T-3 + các mục trên vào SPEC/PLAN ⟹ review độc lập ⟹ giao code.
 
-## Owner chốt 02/12 (khuya) — seed ngân sách chỉ năm hiện hành
+## Owner chốt 02/12 (khuya) — seed ngân sách: năm hiện hành + năm sau tới bước của Finance
 
-- Seed v5 chỉ dựng ngân sách **năm 2026** (năm hiện hành của seed). **Không** seed kỳ/đề xuất/phiên bản của năm sau và năm sau nữa — FE demo tạo năm mới trực tiếp.
-  Gộp vào gói seed `seed-sa-mf23` (Y4): bỏ `nextCycle`, `afterNextCycle`, `nextYear` khỏi fixture và các bước phụ thuộc; kiểm ảnh hưởng tới ngân sách chặt DES/FIN, budget targets,
-  điều chỉnh SBF-11, thẻ AI, số đếm README v5 và mô tả API (`demo/scenarios.md` mục ngân sách năm sau).
+- Seed v5 dựng ngân sách **2026** như hiện nay và **2027** tới đúng bước Finance làm trong buổi demo: kỳ 2027 mở, trưởng phòng đã nộp đề xuất, hạn nộp = **hôm nay**,
+  không có phiên bản nào — Finance tự lập phiên bản và gửi Người duyệt chi khi demo. Vì kỳ chỉ tự khóa từ ngày sau hạn nộp và gửi phiên bản cần kỳ đã khóa, seed khóa kỳ 2027
+  bằng `lockBudgetCycle` (D-44). Bỏ kỳ 2028 và các stage `PROPOSAL_RETURNED`/`VERSION_SENT`. Gộp vào gói seed `seed-sa-mf23` (Y4).
