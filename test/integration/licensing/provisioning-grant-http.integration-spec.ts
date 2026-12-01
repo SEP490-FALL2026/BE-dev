@@ -14,6 +14,8 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
   let e5: string;
   let e6: string;
   let e7: string;
+  let noItEmployee: string;
+  let noItDepartmentId: string;
 
   const count = async (sql: string, values: unknown[] = []): Promise<number> =>
     Number((await h.ctx.sql.query<{ n: string }>(sql, values)).rows[0].n);
@@ -34,12 +36,12 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
   beforeAll(async () => {
     await h.start();
     designer = await h.jobTitle('Designer');
-    a1Employee = await h.person('E-A1');
-    await h.account('E-A1', a1Employee, 'IT_ADMIN');
-    await h.department('P-DES', a1Employee);
-    await h.department('P-NOIT');
+    a1Employee = h.it1.employeeId;
+    h.gate.defaultDepartmentId = (await h.department('P-DES', a1Employee)).id;
+    noItDepartmentId = (await h.department('P-NOIT')).id;
     e5 = await h.member('P-DES', 'E-5', designer);
-    e6 = await h.member('P-NOIT', 'E-6', designer);
+    e6 = await h.member('P-DES', 'E-6', designer);
+    noItEmployee = await h.member('P-NOIT', 'E-NOIT', designer);
     e7 = await h.member('P-DES', 'E-7', designer);
   }, 240000);
 
@@ -125,9 +127,14 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
   it('AC-2 (US-07-01): two IT Admins granting the last seat at once: exactly one succeeds, the other is told the seats are gone', async () => {
     const { subscriptionId, planId } = await k2(1);
 
+    const otherItEmployee = await h.person('E-RACE-IT');
+    const otherIt = await h.account('E-RACE-IT', otherItEmployee, 'IT_ADMIN');
+    const otherDepartment = await h.department('P-RACE', otherItEmployee);
+    const otherPerson = await h.member(otherDepartment.code, 'E-RACE', designer);
+    const otherRequest = h.gate.grantable(otherPerson, planId, otherDepartment.id);
     const answers = await Promise.all([
       h.grant({ requestId: h.gate.grantable(e5, planId), subscriptionId }),
-      h.grant({ requestId: h.gate.grantable(e7, planId), subscriptionId }),
+      h.grant({ requestId: otherRequest, subscriptionId }, otherIt),
     ]);
 
     expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409]);
@@ -469,30 +476,40 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
     });
   });
 
-  it('does not queue the grant of the own request of an IT Admin while another usable IT Admin can, and writes nothing (R-D1, QĐ-77m)', async () => {
+  it('QĐ-118h: an acting IT Admin grants their approved own request, with self-execution audit and notice to the Super Admin', async () => {
     const { subscriptionId, planId } = await k2();
     const before = await count(`SELECT count(*) AS n FROM license_assignments`);
     const tasks = await tasksOf(subscriptionId);
 
-    const refused = await h
+    const granted = await h
       .grant({ requestId: h.gate.grantable(h.it1.employeeId, planId), subscriptionId })
-      .expect(403);
+      .expect(201);
 
-    expect(h.codeOf(refused)).toBe('PROVISIONING.ANOTHER_IT_ADMIN_NEEDED');
-    expect(await count(`SELECT count(*) AS n FROM license_assignments`)).toBe(before);
-    expect(await tasksOf(subscriptionId)).toBe(tasks);
+    const task = h.dataOf<{ task: { id: string; claimedBy: string } }>(granted).task;
+    expect(task.claimedBy).toBe(h.it1.appUserId);
+    expect(await count(`SELECT count(*) AS n FROM license_assignments`)).toBe(before + 1);
+    expect(await tasksOf(subscriptionId)).toBe(tasks + 1);
+    const createdAudit = (await h.auditEvents('ProvisioningTask', task.id)).find(
+      (event) => event.action === 'PROVISIONING_TASK.CREATED',
+    );
+    expect(createdAudit?.after).toMatchObject({ selfExecuted: true });
+    expect(
+      await count(
+        `SELECT count(*) AS n FROM in_app_notifications
+          WHERE code = 'IT_ADMIN_SELF_EXECUTED' AND subject_id = $1 AND recipient_employee_id = $2`,
+        [task.id, h.seed.superAdmin.employeeId],
+      ),
+    ).toBe(1);
   });
 
-  it('US-01-11 AC-4: a department with no IT Admin in charge still gets the task, in the general queue, with a warning', async () => {
+  it('QĐ-118d/g: a department with no IT Admin in charge refuses the grant and writes no task or assignment', async () => {
     const { subscriptionId, planId } = await k2();
-    const response = await h.grant({ requestId: h.gate.grantable(e6, planId), subscriptionId }).expect(201);
-    const { task, warnings } = h.dataOf<{
-      task: { defaultResponsibleEmployeeId: string | null; inGeneralQueue: boolean };
-      warnings: string[];
-    }>(response);
+    const requestId = h.gate.grantable(noItEmployee, planId, noItDepartmentId);
+    const response = await h.grant({ requestId, subscriptionId }).expect(403);
 
-    expect(task).toMatchObject({ defaultResponsibleEmployeeId: null, inGeneralQueue: true });
-    expect(warnings).toEqual(['DEPARTMENT_WITHOUT_IT_ADMIN']);
+    expect(h.codeOf(response)).toBe('PROVISIONING.NOT_IN_CHARGE');
+    expect(await tasksOf(subscriptionId)).toBe(0);
+    expect(await assignmentsOf(noItEmployee)).toBe(0);
   });
 
   it('is for the IT Admin only: Finance, an employee and the Super Admin are refused and nothing is written', async () => {

@@ -4,6 +4,29 @@ Skill: requesting-code-review, receiving-code-review, verification-before-comple
 đủ năm Skill Preflight và Ponytail full như PROGRESS.
 
 Reviewer fresh context `final_readonly_review` so range07cd642b6..02a65003a.
+
+## Review bổ sung 02/12
+
+Fresh reviewer `finish_readonly_review` rà range07cd642b6..09156024c và dirty02Dec;
+`tx_readonly_audit` rà riêng bốn file T7 bằng AST. Không Critical; các Important:
+
+- Helper chọn endpoint theo expected status: đã khôi phục PATCH cho mọi caller,
+  ledger chỉ gọi tường minh. Reviewer grep toàn bộ caller và xác nhận không có caller
+  thuần setup cần chuyển ledger. D-21, commit8c18da3c.
+- Ba mã lỗi IT handover: đã sửa đúng HTTP AUTHORIZATION.FORBIDDEN vì role guard
+  trước service; giữ403, không đổi source. D-23, CI mới sẽ kiểm thực thi.
+- T7 đổi outer describe làm đổi full test key của ba retained case: đã giữ lại tên
+  describe gốc;16case xóa đúng,6thân/16expect giữ nguyên theo AST. Commit7c11c956.
+
+Nợ nền tự cấp QĐ-77m được Owner cho sửa theo QĐ-118h: D-24 thêm kiểm201, actor,
+counts, audit selfExecuted và notice SA; chưa gọi PASS trước CI. T2 enum đúng;
+unit clock đúng ngoại lệ;11/11unitPASS. P-DES dùng actor thật là primary, P-NOIT vẫn
+thiếu IT. Substitute hai actor chỉ trong premise temporary cover hợp lệ.
+
+Declined to judge: production ngoài các luồng test đã truy vết, làn AI/SEED, CI nhánh
+gộp và triển khai. Chấp nhận giới hạn này vì TEST chỉ sửa nhánh riêng; không tuyên bố
+ready-to-merge hoặc feature production hoàn tất từ review fixture. Không có minor
+được reviewer yêu cầu sửa thêm. Runtime/evidence cuối phải pin SHA CI mới.
 Lượt review bị usage limit trước verdict cuối; không coi đây là whole-branch review hoàn tất.
 Primary đã đối chiếu ba finding trước khi sửa; không có tuyên bố ready-to-merge.
 

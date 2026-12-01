@@ -69,3 +69,35 @@ Không coi các mục này là đã được Owner chấp nhận hoặc đã s�
 Chi tiết 556 tên và nhóm theo thông điệp đầu: `NOTE MD/CodexCron/w8-ci-46490975786/remaining.txt`
 và `remaining-groups.json`. 65 tên có 4 dòng lỗi khác nền, lưu `message-changes.json`.
 Phân loại mọi dòng sẽ cập nhật theo T1–T6; chưa gọi bất kỳ test chưa rà là lỗi source.
+
+## Owner duyệt 02/12 — D-8, D-14, D-20
+
+Nguồn: coordinator 02/12, QĐ-118d/e/f/g. Chỉ sửa kỳ vọng quyền đã được duyệt;
+assertion dữ liệu, audit, validation, concurrency còn nguyên. Một dòng cho mỗi ca bàn giao đổi.
+
+| File / ca | Thay đổi | Căn cứ |
+| --- | --- | --- |
+| it-handover-http / refuses another IT Admin… | IT403 AUTHORIZATION.FORBIDDEN; SA thực thi, giữ counts/state | QĐ-118f, service:55 |
+| it-handover-http / writes the Audit Trail… | actor SA, giữ toàn bộ audit và notice assertion | QĐ-118f |
+| it-handover-http / lets another IT Admin…blocked | actor SA200, giữ holders0 | QĐ-118f |
+| it-handover-http / refuses the one who is not an IT Admin… | actor SA để tới validation; giữ422/409 và code | QĐ-118f |
+| it-handover-http / X-IT-R3 | actor SA; target bị block vẫn422 | QĐ-118f |
+| it-handover-http / is the IT Admin’s alone… | IT403 AUTHORIZATION.FORBIDDEN, SA200; missing source do SA404 | QĐ-118f |
+| it-handover-http / departure that was cancelled | actor SA; giữ409 SOURCE_CANCELLED | QĐ-118f |
+| it-handover-http / tells every IT Admin…block moment | actor SA; pending recipients chính xác SA; giữ idempotency/payload/no notice after done | QĐ-118f, notifier:367 |
+| it-handover-http / keeps the item when the transfer is recorded… | IT403 AUTHORIZATION.FORBIDDEN; SA200, giữ item/state/audit | QĐ-118f |
+| it-handover-http / lets any IT Admin…effective day | SA200 và recipients SA, giữ counts/payload | QĐ-118f |
+| it-handover-http / transfer that was cancelled | actor SA; giữ409 SOURCE_CANCELLED | QĐ-118f |
+| provisioning-grant-http / P-DES positive fixture | primary a1 chính là actor IT1; request department khớp P-DES; không đổi assertion | QĐ-118d/g, Owner D-14 |
+| provisioning-grant-http / AC-2 two IT Admins | IT thứ hai có phòng và beneficiary riêng, cùng pool; giữ201/409/capacity/taskcount | QĐ-118d/g |
+| provisioning-grant-http / P-NOIT US-01-11 AC-4 | giữ thiếu IT; thay general queue201 cũ bằng403 NOT_IN_CHARGE và zero writes | QĐ-118d/g, Owner cho ca khác khớp QĐ-118* |
+| purchase-invoice-confirmation.service.spec / 11 unit cases | fake clock15/11/2026, restore sau ca; giữ varianceMonth/assertion | Owner D-8; unit11/11PASS |
+
+T7 xóa đúng16 ca đã duyệt; không gọi xóa test là sửa fixture hoặc hết đỏ tự nhiên.
+Đếm trước/sau và các ca giữ ở `pkg/t7.md`, tên đầy đủ ngoài repo ở `w8-t7-counts.json`.
+
+D-23: HTTP role guard returns AUTHORIZATION.FORBIDDEN before the service FORBIDDEN reason; the three denial assertions use the wire code (controller:24,70,95).
+
+| File / ca | Thay đổi | Căn cứ |
+| --- | --- | --- |
+| provisioning-grant-http / does not queue the grant of the own request… | QĐ-118h cho201 với gate GRANTABLE, kiểm claimedBy, thêm đúng1task/assignment, audit selfExecuted và notice SA; bỏ kỳ vọng403 theo QĐ-77m đã thay | QĐ-118h, Owner02/12 D-14 cho các ca QĐ-118*, D-24 |

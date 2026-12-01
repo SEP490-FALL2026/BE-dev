@@ -1,8 +1,70 @@
+# Authority update 02/12
+
+## D-20 — ĐÃ CHỐT — actor thật và luật QĐ-118
+
+- Câu hỏi: sửa các ca quyền cũ sau Owner duyệt D-14 thế nào để vẫn kiểm đúng hành vi?
+- Chọn: P-DES có primary là chính `h.it1.employeeId`, giữ các assertion actor/default;
+  beneficiary dương ở P-DES, beneficiary riêng ở P-NOIT. Race tạo IT thứ hai phụ trách
+  phòng của beneficiary thứ hai, giữ hai actor thực, cạnh tranh một pool và assertion cũ.
+- P-NOIT giữ thiếu IT, theo QĐ-118d/g phải403 NOT_IN_CHARGE và không ghi task/assignment;
+  thay kỳ vọng general queue cũ theo quyền Owner cho các ca nguồn khớp QĐ-118*.
+  Không bổ nhiệm substitute để lách primary. Bàn giao dùng SA; IT403 FORBIDDEN;
+  pending notification chỉ SA, theo QĐ-118f.
+- Phương án bỏ guard/substitute cho mọi phòng/giữ IT được bàn giao đều trái luật mới.
+- Nguồn: `provisioning-grant-http.integration-spec.ts` beforeAll/AC-2/P-NOIT;
+  `it-handover-http.integration-spec.ts`; `it-handover.service.ts:55`;
+  `personnel-notifier.service.ts:367`; `provisioning-task-frame.service.ts:146`.
+- Hoàn tác: revert riêng commit fixture/quyền; không có dữ liệu thật hoặc service đổi.
+
+## D-21 — ĐÃ CHỐT — không chọn endpoint bằng expected status
+
+- Review phát hiện `changeSeatsFixture` tự chuyển expected200 sang ledger làm hai ca
+  vendor-admin không còn kiểm PATCH đã viết. Chọn khôi phục PATCH cho mọi caller
+  `changeSeats`, chỉ helper `changeSeatsViaLedger` được gọi tường minh khi cần dựng fixture.
+- Không đổi assertion để che 409 SEAT_COUNT_VIA_LEDGER. Ca luật PATCH cũ còn đỏ ghi nợ;
+  không xóa thêm ngoài16 T7. Nguồn: `test/support/seat-ledger-calls.ts:6` và
+  `subscription-vendor-admins-http.integration-spec.ts` hai ca action changeSeats.
+- Hoàn tác: revert riêng commit review nếu Owner đổi hợp đồng helper; rủi ro phương án
+  tự chọn endpoint là báo xanh sai hành vi, vì thế loại.
+
+## D-22 — ĐÃ CHỐT — T7 theo title AST chính xác
+
+- Chọn ánh xạ dòng BASE của TX sang title literal rồi xóa đúng16 statement; không dùng
+  số dòng checkout hiện tại để cắt. Giữ6 thân ca, dọn scaffold không dùng trong4testfile.
+- Nguồn: `pkg/t7.md`; `NOTE MD/CodexCron/w8-t7-counts.json`; Owner02/12.
+- Hoàn tác: revert commit T7 khôi phục đủ16ca và scaffold, không tác động schema/source.
+
+## D-23 — ĐÃ CHỐT — mã lỗi HTTP của quyền bàn giao
+
+- Coordinator ghi IT403 FORBIDDEN là lý do ở service. Controller cả hai route có
+  `@RequireRoles('SUPER_ADMIN')` nên IT bị guard từ chối trước service, mã wire hiện
+  hành chính xác `AUTHORIZATION.FORBIDDEN` (controller:24,70,95). QĐ-118f quy định quyền,
+  không đổi namespace mã HTTP. Chọn403 và mã có namespace; FIX-TEST ba ca ghi rõ.
+- Phương án đổi guard/service hoặc kỳ vọng bare FORBIDDEN ở HTTP đều sai tầng hợp đồng;
+  không sửa source. Nguồn: `src/modules/personnel/it-handover/it-handover.controller.ts:24`.
+- Hoàn tác: đổi đúng ba string expectation nếu Owner yêu cầu mã HTTP mới và làn nghiệp vụ
+  đã sửa mapping; không thay quyền/HTTP status. Fresh reviewer phát hiện trước CI mới.
+
+## D-24 — ĐÃ CHỐT — ca tự cấp theo QĐ-118h
+
+- Ca cũ đòi403 ANOTHER_IT_ADMIN_NEEDED dù IT phụ trách có Request GRANTABLE. QĐ-118h
+  thay QĐ-77m: IT có scope tự thực thi sau phê duyệt, audit selfExecuted và báo SA.
+  Source khớp QĐ; quyền Owner02/12 cho ca khác QĐ-118* áp dụng.
+- Chọn201, vẫn qua gate GRANTABLE đã có; kiểm đúng thêm1assignment/task, claimedBy IT,
+  audit CREATED có selfExecuted=true và đúng1notice cho SA. Không đổi service hay gate giả.
+- Phương án giữ403 trái luật hoặc chỉ đổi201 bỏ kiểm audit/notification đều không đủ.
+- Nguồn: `Docs/Decisions/project-decisions.md:225`;
+  `provisioning-task-frame.service.ts:193,206`;
+  `tasks/provisioning-grant-task.service.ts:61` và test provisioning-grant-http ca QĐ-118h.
+- Hoàn tác: revert đúng một case nếu Owner thay QĐ-118h; không đụng luồng phê duyệt thật.
+
+Owner approved all existing D entries. D-18 STOP is superseded: T2 reopened with PlanKeyBinding. D-8 grants the single unit-spec clock exception. D-14 authorizes QD-118 permission test updates. T7 approved exactly16. Historical rationale below is retained for audit; no approval is pending.
+
 # W8 TEST — quyết định qua đêm
 
 Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
 
-## D-1 — CHỜ OWNER DUYỆT — song song chỉ đọc
+## D-1 — OWNER APPROVED 02/12 — song song chỉ đọc
 
 - Câu hỏi: đầu prompt yêu cầu subagents nhưng thân giao một người sửa tuần tự.
 - Phương án: chia người sửa cùng lúc; không dùng agent; primary sửa tuần tự và agent đọc độc lập.
@@ -11,7 +73,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
   ERRATA mục chung (gộp TA+TB), chỉ dẫn trực tiếp của Owner trong phiên 01/12.
 - Hoàn tác: dừng agent đọc; không có code cần hoàn tác.
 
-## D-2 — CHỜ OWNER DUYỆT — khôi phục baseline từ run gốc
+## D-2 — OWNER APPROVED 02/12 — khôi phục baseline từ run gốc
 
 - Câu hỏi: `NOTE MD/ci-baseline-46116992628` không có trên đĩa.
 - Phương án: dùng số ước lượng trong SPEC; dùng CI khác; tải lại chính run 46116992628.
@@ -21,7 +83,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
   `NOTE MD/CodexCron/ci-failures.mjs` và `NOTE MD/ci-baseline-46116992628/summary.json`.
 - Hoàn tác: thay tập nền bằng bản Owner cung cấp, tính lại toàn bộ diff; không ảnh hưởng code.
 
-## D-3 — CHỜ OWNER DUYỆT — bằng chứng RED ở GitHub
+## D-3 — OWNER APPROVED 02/12 — bằng chứng RED ở GitHub
 
 - Câu hỏi: helper cần regression integration; Owner cấm integration local và cấm commit code đỏ.
 - Phương án: chạy integration local; đẩy commit cố ý đỏ; dùng ca đỏ nền làm bằng chứng lỗi,
@@ -32,7 +94,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
 - Hoàn tác: Owner cho phép một lượt RED riêng trên CI thì chạy theo cơ chế đã duyệt;
   không cần đổi assertions hay hạ gate.
 
-## D-4 — CHỜ OWNER DUYỆT — SQL chỉ trong fixture T0 được giao rõ
+## D-4 — OWNER APPROVED 02/12 — SQL chỉ trong fixture T0 được giao rõ
 
 - Câu hỏi: bổ sung cuối prompt cấm SQL thẳng, nhưng ERRATA và T0 yêu cầu SQL thô gán IT fixture.
 - Phương án: bỏ T0; đi DepartmentService (vướng trần 4 phòng); giữ ngoại lệ fixture T0 đã ghi rõ.
@@ -42,7 +104,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
   `src/modules/organization/department/department.policy.ts:20`.
 - Hoàn tác: revert thay đổi T0 riêng; không có migration/dữ liệu dùng chung.
 
-## D-5 — CHỜ OWNER DUYỆT — đo T0 trên nền nhánh đã giao
+## D-5 — OWNER APPROVED 02/12 — đo T0 trên nền nhánh đã giao
 
 - Câu hỏi: PLAN muốn A0 vào int trước T0; nhánh đã giao chưa có A0 và Owner cấm merge/rebase.
 - Phương án: chờ vô hạn; nhập code làn AI trái lệnh; sửa fixture và đo trên nền đã pin.
@@ -53,7 +115,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
   `src/modules/ai-assist/decision-analysis-model/analysis-run.service.ts:58`.
 - Hoàn tác: khi Owner gộp A0 và TEST, đo lại CI nhánh gộp; không cần hạ gate/đổi logic fixture.
 
-## D-6 — CHỜ OWNER DUYỆT — TX ghi riêng, không sửa bảng quyết định dùng chung
+## D-6 — OWNER APPROVED 02/12 — TX ghi riêng, không sửa bảng quyết định dùng chung
 
 - Câu hỏi: PLAN TX gợi ý điền QUESTIONS trong khi làn TEST được giao pkg/tx.md và tracker riêng.
 - Phương án: sửa QUESTIONS chung; ghi đề nghị đã xác minh trong pkg/tx.md kèm nguyên trạng duyệt.
@@ -62,7 +124,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
 - Nguồn: ERRATA mục 9; `QUESTIONS.md:54–69`; `pkg/tx.md`.
 - Hoàn tác: Owner sao ma trận xác minh vào bảng điều phối nếu muốn; không ảnh hưởng code.
 
-## D-7 — CHỜ OWNER DUYỆT — log T1 trong lúc chờ CI T0
+## D-7 — OWNER APPROVED 02/12 — log T1 trong lúc chờ CI T0
 
 - Câu hỏi: cần in byCode trên GitHub trước khi chọn fix T1; T0 đang chạy CI trên SHA cố định.
 - Phương án: chờ T0 rồi mới thêm log; thêm log không đổi hành vi, giữ riêng SHA/CI mỗi giai đoạn.
@@ -71,7 +133,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
 - Nguồn: Owner yêu cầu xem khả năng song song; PLAN T1 bước 0; `pkg/t1.md`.
 - Hoàn tác: revert riêng commit diagnostic nếu T0 chạm stop condition; CI T0 không bị đổi SHA.
 
-## D-8 — CHỜ OWNER DUYỆT — quality đỏ vì unit clock fixture ngoài làn
+## D-8 — OWNER APPROVED 02/12 — quality đỏ vì unit clock fixture ngoài làn
 
 - Câu hỏi: 4 unit test dưới src kỳ vọng tháng 11, service dùng tháng 12 hiện tại; quality bắt buộc xanh.
 - Phương án: sửa assertion; sửa clock fixture spec ngoài làn; ghi bằng chứng, để làn sở hữu xử lý và tiếp tục phần TEST.
@@ -80,7 +142,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
 - Nguồn: CI quality job `142103350192`, `pkg/t0-src-bugs.md`, `FIX-TEST-w8-tests.md`.
 - Hoàn tác: làn sở hữu cố định đồng hồ fixture rồi Owner gộp; chạy lại quality trên nhánh gộp.
 
-## D-9 — CHỜ OWNER DUYỆT — T1 dùng target preview và giữ đủ caller
+## D-9 — OWNER APPROVED 02/12 — T1 dùng target preview và giữ đủ caller
 
 - Câu hỏi: log K1 hợp lệ nhưng lookup dùng subscription cũ; bốn harness không bao phủ các caller inline.
 - Phương án: tăng ghế/đổi luật; cấp qua route thật; dùng đường baseline đang hỗ trợ K1 và target đã resolve.
@@ -92,7 +154,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
   `src/modules/licensing/assignment/baseline-target.policy.ts:25`; `pkg/t1.md:19`.
 - Hoàn tác: revert riêng commit fix T1; giữ commit diagnostic và log CI để Owner chọn cách khác.
 
-## D-10 — CHỜ OWNER DUYỆT — giữ factory department+Unit trung lập
+## D-10 — OWNER APPROVED 02/12 — giữ factory department+Unit trung lập
 
 - Câu hỏi: nhiều 403 ở phòng riêng có nên đổi default RequestHarness.departmentWithUnit thành it1?
 - Phương án: đổi chung factory; thêm option opt-out và sửa hàng loạt; giữ trung lập, gán IT rõ ở caller cần.
@@ -105,7 +167,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
 - Hoàn tác: không có code factory đã đổi; Owner muốn factory mới thì thêm helper opt-in ở file mới,
   không đổi ca cố không có IT hoặc file làn khác.
 
-## D-11 — CHỜ OWNER DUYỆT — T2 giữ đúng cửa kiểm luật
+## D-11 — OWNER APPROVED 02/12 — T2 giữ đúng cửa kiểm luật
 
 - Câu hỏi: fixture PERPETUAL cũ bị chặn trước luật key binding; làm sao giữ nguyên assertion?
 - Phương án: đổi expected error; tạo lot thật cho ca đã mua và TERM cho ca bundled;
@@ -116,7 +178,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
   `src/modules/catalog/subscription/subscription.policy.ts:140`.
 - Hoàn tác: revert riêng fixture T2, giữ assertions và yêu cầu Owner chọn route thay thế.
 
-## D-12 — CHỜ OWNER DUYỆT — ledger chỉ cho success fixture
+## D-12 — OWNER APPROVED 02/12 — ledger chỉ cho success fixture
 
 - Câu hỏi: changeSeats có cả fixture thành công và test exact lỗi PATCH cũ.
 - Phương án: chuyển mọi caller sang correction và giả response; đổi assertions;
@@ -127,7 +189,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
   `src/modules/catalog/subscription-line/correction/subscription-line-correction.http-errors.ts:41`.
 - Hoàn tác: revert delegate/helper T3, giữ regression mới để Owner quyết đường thay thế.
 
-## D-13 — CHỜ OWNER DUYỆT — tách chuẩn bị khỏi cuộc đua grant/block
+## D-13 — OWNER APPROVED 02/12 — tách chuẩn bị khỏi cuộc đua grant/block
 
 - Câu hỏi: ca 20 race vượt30s, không có bằng chứng40P01; làm sao giữ kiểm đồng thời?
 - Phương án: tăng timeout/giảm vòng; bỏ assertion; chuyển riêng setup request sang beforeAll.
@@ -136,7 +198,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
 - Nguồn: `test/integration/licensing/grant-block-lock-order.integration-spec.ts:20`.
 - Hoàn tác: chuyển setup worker/request về từng vòng; không đổi timeout/expectation.
 
-## D-14 — CHỜ OWNER DUYỆT — giữ assertion quyền cũ chưa đồng thời thỏa luật hiện hành
+## D-14 — OWNER APPROVED 02/12 — giữ assertion quyền cũ chưa đồng thời thỏa luật hiện hành
 
 - Câu hỏi: provisioning-grant-http và it-handover đòi actor/default owner hoặc quyền
   trái với source hiện hành; có nên thay quyền fixture rộng để buộc test xanh?
@@ -150,7 +212,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
 - Hoàn tác: Owner chốt luật/quyền rồi làn sở hữu sửa source hoặc duyệt cập nhật test
   riêng; assertions hiện chưa bị đổi nên không cần khôi phục expected.
 
-## D-15 — CHỜ OWNER DUYỆT — đồng hồ fixture invoice top-up
+## D-15 — OWNER APPROVED 02/12 — đồng hồ fixture invoice top-up
 
 - Câu hỏi: test proration21/11→01/12 chạy01/12, pool kết thúc30/11 nên không còn nơi
   nhận invoice; nên đổi kỳ hạn, đổi tiền hay cố định ngày fixture?
@@ -162,7 +224,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
 - Hoàn tác: bỏ hai spy và finally trong đúng ca; không đổi fixture tiền hoặc source.
   Code NO_PLACE hiện là trace source, chưa có body runtime để xác nhận.
 
-## D-16 — CHỜ OWNER DUYỆT — cô lập workspace trong fixture T6
+## D-16 — OWNER APPROVED 02/12 — cô lập workspace trong fixture T6
 
 - Câu hỏi: fixture cũ dùng một plan/vendor nhiều declaration độc lập; luật mới cấm
   trùng live plan/workspace và profile nay thuộc workspace.
@@ -173,7 +235,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
 - Nguồn: `pkg/t6.md`; `test/integration/catalog/subscription-duplicate-workspace.integration-spec.ts:29`.
 - Hoàn tác: revert fixture riêng T6; dữ liệu chỉ trong disposable DB ở CI, không seed/DB thật.
 
-## D-17 — CHỜ OWNER DUYỆT — placement lịch sử không phụ thuộc ngày chạy
+## D-17 — OWNER APPROVED 02/12 — placement lịch sử không phụ thuộc ngày chạy
 
 - Câu hỏi: fixture đóng placement ngày thực+1 khiến ngày giả01/12 còn thành viên.
 - Chọn khoảng05/01→06/01/2026 trước ngày giả, sau hireDate và department effective;
@@ -186,7 +248,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
   `prisma/migrations/20261118120000_first_placement_correction/migration.sql:66`.
 - Hoàn tác: revert UPDATE fixture riêng, không có dữ liệu production bị thay đổi.
 
-## D-18 — CHỜ OWNER DUYỆT — dừng và hoàn tác T2 theo ngưỡng hồi quy
+## D-18 — OWNER APPROVED 02/12 — dừng và hoàn tác T2 theo ngưỡng hồi quy
 
 - Câu hỏi:14 test trước xanh đỏ mới do SQL enum cast sai ở T2; có tự sửa tên enum tiếp?
 - Phương án: sửa tiếp dù vượt stop condition; lưu patch và hoàn tác đúng gói, báo Owner.
@@ -197,7 +259,7 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
 - Hoàn tác quyết định: Owner cho phép mở lại T2 thì áp patch đã lưu và sửa đúng enum,
   chạy lại CI; hiện không tiếp tục code T2 khi chưa có chỉ đạo mới.
 
-## D-19 — CHỜ OWNER DUYỆT — sửa scope fixture sau CI, giữ actor và luật
+## D-19 — OWNER APPROVED 02/12 — sửa scope fixture sau CI, giữ actor và luật
 
 - Câu hỏi: grant/return bị403 trước luật release/withdrawal/in-progress cần kiểm.
 - Chọn gán primary đúng phòng trong factory từng spec; ca cần hai IT thì bổ nhiệm
