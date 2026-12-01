@@ -9,12 +9,12 @@ const numbers = new Map<string, number>();
 const numberWords = [
   'one|a|an|một|mot',
   'two|hai',
-  'three|ba',
+  'three',
   'four|bốn|bon',
-  'five|năm|nam',
-  'six|sáu|sau',
-  'seven|bảy|bay',
-  'eight|tám|tam',
+  'five|năm',
+  'six|sáu',
+  'seven|bảy',
+  'eight|tám',
   'nine|chín|chin',
   'ten|mười|muoi',
   'eleven|mười một|muoi mot',
@@ -41,12 +41,15 @@ const duration = new RegExp(
   'giu',
 );
 const ambiguous = /(?:\d\s*(?:[-–—]|to|or|đến|hoặc)|\b(?:about|around|at least)|khoảng|ước chừng|ít nhất)\s*$/iu;
+const vietnameseDate =
+  /(?<![\p{L}\p{N}])(?:(?:ngày|ngay)\s+\d{1,2}\s+(?:tháng|thang)\s+\d{1,2}(?:\s+(?:(?:năm|nam)\s+)?\d{4})?|(?:tháng|thang)\s+\d{1,2}\s+(?:(?:năm|nam)\s+)?\d{4})(?![\p{L}\p{N}])/giu;
 
 export function termRelationOf(reason: string, termMonths: number | null): TermRelation {
   if (termMonths === null) return silent;
   const durations = new Map<number, string>();
-  for (const match of reason.matchAll(duration)) {
-    if (ambiguous.test(reason.slice(0, match.index))) return silent;
+  const withoutDates = reason.replace(vietnameseDate, (date) => ' '.repeat(date.length));
+  for (const match of withoutDates.matchAll(duration)) {
+    if (ambiguous.test(withoutDates.slice(0, match.index))) return silent;
     const count = match[1].toLowerCase();
     const amount = numbers.get(count) ?? Number(count.replace(',', '.'));
     if (!Number.isFinite(amount) || amount <= 0) return silent;

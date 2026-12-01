@@ -12,6 +12,13 @@ describe('deterministic term relation', () => {
     ['a week', 4, 'CONTRADICTS', 'a week'],
     ['hai tháng rồi thêm 3 tháng', 12, 'SILENT', null],
     ['1–2 tháng', 12, 'SILENT', null],
+    ['cần báo cáo ngày 1 tháng 3', 12, 'SILENT', null],
+    ['triển khai sau tháng 12', 24, 'SILENT', null],
+    ['triển khai tháng 3 năm 2027', 12, 'SILENT', null],
+    ['trien khai thang 3 2027', 12, 'SILENT', null],
+    ['từ ngày 1 tháng 3, cần dùng hai tháng', 6, 'CONTRADICTS', 'hai tháng'],
+    ['cần dùng sáu tháng', 12, 'CONSISTENT', 'sáu tháng'],
+    ['cần dùng năm ngày', 2, 'CONTRADICTS', 'năm ngày'],
     ['no term in the reason', 12, 'SILENT', null],
     ['2 tháng', null, 'SILENT', null],
   ] as const)('%s with requested term %s', (reason, months, relation, quote) => {
