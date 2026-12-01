@@ -1,3 +1,5 @@
+import { BudgetCheckRepo } from '../../../src/modules/requests/spend/budget-check.repo';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { SpendHarness, Unit } from '../../support/spend-harness';
 
 const h = new SpendHarness();
@@ -209,6 +211,32 @@ describe('the check of the budget by year over PostgreSQL (US-06-12 AC-11 to AC-
       await checked(id, u);
 
       expect((await years(id))[0].cost.amount).toBe(String(25 * M));
+    });
+  });
+
+  describe('pending spend carried across the new year (Q3 = A)', () => {
+    it('counts a request still awaiting spend approval from last year in the current year, not the closed year', async () => {
+      const u = await unit();
+      await h.budgetFor(u, { total: 100 * M });
+      const dec20 = pretendBusinessToday(h.ctx.app, `${h.year}-12-20`);
+      try {
+        const id = await h.paidRequest(u, plan, { amount: 3 * M });
+        await checked(id, u);
+      } finally {
+        dec20.mockRestore();
+      }
+
+      const repo = h.ctx.app.get(BudgetCheckRepo, { strict: false });
+      const cc = u.department.unitId;
+      expect((await repo.pendingMany([{ costCenterId: cc, year: h.year }], h.year)).get(`${cc}:${h.year}`)).toBe(
+        BigInt(3 * M),
+      );
+      expect(
+        (await repo.pendingMany([{ costCenterId: cc, year: h.year + 1 }], h.year + 1)).get(`${cc}:${h.year + 1}`),
+      ).toBe(BigInt(3 * M));
+      expect(
+        (await repo.pendingMany([{ costCenterId: cc, year: h.year }], h.year + 1)).get(`${cc}:${h.year}`),
+      ).toBeUndefined();
     });
   });
 });

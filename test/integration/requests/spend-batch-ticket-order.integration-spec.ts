@@ -135,28 +135,48 @@ describe('ticket order in spend batches (integration, real PostgreSQL)', () => {
     // Scope matrix on pendingForItem (Miro #1 2.5M is still AWAITING_RESERVE_CONFIRMATION; exclude Notion #2):
     const checkRepo = h.ctx.app.get(BudgetCheckRepo, { strict: false });
     expect(
-      await checkRepo.pendingForItem(ccB.id, h.year, {
-        id: notionId,
-        ticket: { id: ticketId, position: 2 },
-      }),
+      await checkRepo.pendingForItem(
+        ccB.id,
+        h.year,
+        {
+          id: notionId,
+          ticket: { id: ticketId, position: 2 },
+        },
+        h.year,
+      ),
     ).toBe(0n);
     expect(
-      await checkRepo.pendingForItem(ccB.id, h.year, {
-        id: notionId,
-        ticket: { id: ticketId, position: 1 },
-      }),
+      await checkRepo.pendingForItem(
+        ccB.id,
+        h.year,
+        {
+          id: notionId,
+          ticket: { id: ticketId, position: 1 },
+        },
+        h.year,
+      ),
     ).toBe(2_500_000n);
     expect(
-      await checkRepo.pendingForItem(ccB.id, h.year, {
-        id: notionId,
-        ticket: { id: '00000000-0000-4000-8000-0000000000dd', position: 2 },
-      }),
+      await checkRepo.pendingForItem(
+        ccB.id,
+        h.year,
+        {
+          id: notionId,
+          ticket: { id: '00000000-0000-4000-8000-0000000000dd', position: 2 },
+        },
+        h.year,
+      ),
     ).toBe(2_500_000n);
     expect(
-      await checkRepo.pendingForItem(ccB.id, h.year, {
-        id: notionId,
-        ticket: null,
-      }),
+      await checkRepo.pendingForItem(
+        ccB.id,
+        h.year,
+        {
+          id: notionId,
+          ticket: null,
+        },
+        h.year,
+      ),
     ).toBe(2_500_000n);
   });
 });
