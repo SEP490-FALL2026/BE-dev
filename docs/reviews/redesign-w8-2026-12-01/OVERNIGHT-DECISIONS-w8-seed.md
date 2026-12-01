@@ -187,3 +187,12 @@ Quy ước: mỗi mục `D-n` có câu hỏi, phương án, phương án đã ch
 - `PROPOSED` và `DECIDED` là trạng thái cũ (API hiện chỉ ghi `OUTCOME_RECORDED` một lần). Jira (bản SEED-TABLE) giảm 8 → 4 ghế nhưng đang giữ 5 ghế (ENG2 còn hoàn trả chờ) ⟹ `EXCESS_NOT_REVOKED`; Adobe/Jira
   `AS_DECIDED` kèm kỳ sau bị `PERIOD_REFUSED` với gói theo tháng. Chọn Zoom (6/6 ghế, đã đến điểm điều chỉnh vì `renewalInDays: 5`), kết quả `VENDOR_REFUSED`, không kỳ sau. Cần Owner biết: 1 gia hạn (không 3).
 - Báo lỗi SaaS: NEW 2, IN_PROGRESS 1, WAITING_PROVIDER 1, RESOLVED 1 (đúng §3.15). Hoàn trả: chờ thu hồi 2, hoàn tất 1.
+
+## D-30 — Thông báo BM-09, đề xuất danh sách, chính sách, bàn giao IT (S3b2)
+
+- BM-09: N01 ENG5 nghỉ dài `PENDING_VERIFICATION`; N02 DES4 điều chuyển gắn vào sự kiện điều chuyển đã ghi ⟹ `RECORDED`; N03 DES3 nghỉ việc `REJECTED`. Kiểu `DEPARTMENT_TRANSFER_OUT` thêm vào `DemoNotice`.
+- Đề xuất danh sách phần mềm: ENG và DES, 2 chờ / 2 chấp nhận / 1 từ chối (thêm kết quả `ACCEPTED`, `POST …/acceptance`).
+- Chính sách: `POL-MF1` có `1.2-08`/`1.7-08` (bước `ai.policy`); `POL-MF2` xuất bản lại yêu cầu xác nhận lại; bước mới `policy.acknowledgements` cho mọi tài khoản đăng nhập được xác nhận,
+  trừ ENG1 và DES1 (`myAcknowledgement` của `GET /policies`). Tài khoản khóa (ENG5) và người bị chặn truy cập (ENG4) bị bỏ qua.
+- Bàn giao IT ITA3 → ITA1: do chính bản ghi nghỉ việc của ITA3 sinh ra (`it_admin_handovers` 1 bản chưa xác nhận, 10 workspace, 11 ứng dụng, 1 thuê bao); không cần bước riêng.
+  Phòng ITO làm thay tạm (`department-substitutes`) không có trong SEED-TABLE nên không seed.

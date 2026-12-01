@@ -22,6 +22,7 @@ export function noticeBody(ctx: DemoRunContext, spec: DemoNotice, employeeId: st
     employeeId,
     kind: spec.kind,
     proposedOn: dayOffset(ctx.today, spec.proposedInDays),
+    ...(spec.toDepartment ? { targetDepartmentId: ctx.ids.departments.get(spec.toDepartment) } : {}),
     note: `${tag(ctx, spec.key)} ${spec.note}`,
   };
 }
@@ -76,15 +77,29 @@ async function handle(ctx: DemoRunContext, spec: DemoNotice, notice: Notice): Pr
   } else if (spec.handling === 'RECORD') {
     await ctx.api.call(ctx.superAdminEmail, 'POST', `${path}/recording`, recordingBody(ctx, spec));
   } else if (spec.handling === 'LINK') {
-    const leaves = await listAll<{ id: string; status: string }>(
-      ctx,
-      ctx.superAdminEmail,
-      `/long-leaves?employeeId=${ctx.ids.employees.get(spec.employee)}`,
-    );
-    const leave = leaves.find((row) => row.status === 'ACTIVE');
-    if (!leave) throw new Error(`${spec.key}: no active leave to link`);
-    await ctx.api.call(ctx.superAdminEmail, 'POST', `${path}/linking`, linkingBody(ctx, spec, leave.id));
+    const event = await openEventOf(ctx, spec);
+    await ctx.api.call(ctx.superAdminEmail, 'POST', `${path}/linking`, linkingBody(ctx, spec, event));
   }
+}
+
+/** The event of the person the notice is linked to: the leave in force, the transfer waiting, or the departure being handed over. */
+async function openEventOf(ctx: DemoRunContext, spec: DemoNotice): Promise<string> {
+  const employeeId = ctx.ids.employees.get(spec.employee);
+  const [path, open] =
+    spec.kind === 'LONG_LEAVE'
+      ? (['/long-leaves', 'ACTIVE'] as const)
+      : spec.kind === 'DEPARTMENT_TRANSFER_OUT'
+        ? (['/department-transfers', 'PENDING'] as const)
+        : (['/offboarding-cases', 'HANDING_OVER'] as const);
+  const rows = await listAll<{ id: string; status?: string; state?: string }>(
+    ctx,
+    ctx.superAdminEmail,
+    `${path}?employeeId=${employeeId}`,
+  );
+  const event = rows.find((row) => (row.status ?? row.state) === open);
+  if (!event) throw new Error(`${spec.key}: no ${open} event to link`);
+
+  return event.id;
 }
 
 async function oneNotice(ctx: DemoRunContext, spec: DemoNotice) {

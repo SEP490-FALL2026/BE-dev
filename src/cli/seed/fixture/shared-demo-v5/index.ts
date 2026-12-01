@@ -3,7 +3,9 @@ import { SHARED_DEMO_V5_CATALOG } from './catalog';
 import { SHARED_DEMO_V5_FINANCE } from './finance';
 import { ORGANIZATION_V5 } from './organization';
 import { DEVICES_V5 } from './devices';
+import { NOTICES_V5 } from './notices';
 import { SERVICE_V5 } from './service';
+import { SOFTWARE_LIST_V5 } from './software-list';
 import { BEFORE_SPEND, DRAFTS, GROUPS, SPEND_STATES } from './requests';
 import {
   AFTER_ABRUPT_DEPARTURE,
@@ -53,9 +55,8 @@ export const SHARED_DEMO_V5: DemoFixture = {
   ...SERVICE_V5,
   aiSummaries: [],
   retiredApplications: [],
-  departmentSoftware: [],
-  softwareProposals: [],
+  ...SOFTWARE_LIST_V5,
   // The drafts of v5 are written by S2a (D01, D02, G04); this one only fills the field v4 reads.
   draft: { requester: 'NV-ENG1', plan: 'chatgpt-team', termMonths: 3 },
-  notices: [],
+  ...NOTICES_V5,
 };

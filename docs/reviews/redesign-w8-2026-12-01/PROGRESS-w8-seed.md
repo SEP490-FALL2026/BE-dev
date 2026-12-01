@@ -42,3 +42,6 @@ Quy tắc: ERRATA 01/12 thắng mọi tài liệu. Không SQL nghiệp vụ. Kh�
 
 - **S3b1 (ngày 01/12/2026):** thiết bị 9 (5 cũ + 4 mới), kích hoạt khóa Office 4, tác vụ trả máy mở 2, yêu cầu dừng `OPEN` 1 · báo lỗi SaaS: NEW 2 / IN_PROGRESS 1 / WAITING_PROVIDER 1 / RESOLVED 1 ·
   hoàn trả: `AWAITING_REVOCATION` 2, `COMPLETED` 1 · gia hạn `OUTCOME_RECORDED` 1 (Zoom, D-29).
+
+- **S3b2 (ngày 01/12/2026):** BM-09: `PENDING_VERIFICATION` 1 / `RECORDED` 1 / `REJECTED` 1 · đề xuất danh sách: `PENDING` 2 / `ACCEPTED` 2 / `REJECTED` 1 · bàn giao IT chưa xác nhận 1 ·
+  xác nhận chính sách: 13 tài khoản đã đọc, ENG1 và DES1 còn chờ (D-30).

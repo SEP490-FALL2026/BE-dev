@@ -382,8 +382,10 @@ export interface DemoNotice {
   key: string;
   sender: string;
   employee: string;
-  kind: 'LONG_LEAVE' | 'DEPARTURE';
+  kind: 'LONG_LEAVE' | 'DEPARTURE' | 'DEPARTMENT_TRANSFER_OUT';
   proposedInDays: number;
+  /** For a transfer: the department the person goes to. */
+  toDepartment?: string;
   note: string;
   handling?: 'LINK' | 'REJECT' | 'RECORD';
   returnInDays?: number;
@@ -464,7 +466,7 @@ export interface DemoSoftwareProposal {
   application: string;
   plan?: string;
   reason: string;
-  outcome: 'PENDING' | 'REJECTED';
+  outcome: 'PENDING' | 'ACCEPTED' | 'REJECTED';
   rejectionReason?: string;
 }
 
@@ -552,4 +554,6 @@ export interface DemoFixture {
   saasIssues: DemoSaasIssue[];
   /** A notice (BM-09) a head sends; it changes nothing until the Super Admin handles it. */
   notices: DemoNotice[];
+  /** The people who have not read the policy republished with a re-acknowledgement (v5): every other account has. Absent: nobody acknowledges. */
+  policyUnacknowledged?: string[];
 }

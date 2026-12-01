@@ -20,6 +20,7 @@ import { draftSteps, extraSteps } from './steps/extras.steps';
 import { FINANCE_STEPS } from './steps/finance.steps';
 import { ORGANIZATION_STEPS } from './steps/organization.steps';
 import { PEOPLE_ADMIN_STEPS } from './steps/people-admin.steps';
+import { POLICY_ACK_STEPS } from './steps/policy-ack.steps';
 import { NOTICE_STEPS } from './steps/notices.steps';
 import { ABRUPT_DEPARTURE_STEPS, ABRUPT_REVOCATION_STEPS, PERSONNEL_STEPS } from './steps/personnel.steps';
 import { requestSteps, stepKeyOf } from './steps/request.steps';
@@ -64,7 +65,6 @@ const V4_ONLY_STEPS: ReadonlySet<string> = new Set([
   'requests.draft',
   'catalog.seat-purchases',
   'catalog.retirement',
-  'personnel.notices',
   'personnel.department-substitutes',
   'ai.short-reason',
   'ai.analysis-levels',
@@ -75,11 +75,10 @@ const V4_ONLY_STEPS: ReadonlySet<string> = new Set([
   'demo.contracts',
   'demo.purchase-invoices',
   'demo.budget-reviews',
-  'demo.policy-reacknowledgement',
 ]);
 
 /** Steps only the data of v5 needs: v4 never ran them and its tests do not expect them. */
-const V5_ONLY_STEPS: ReadonlySet<string> = new Set(['personnel.abrupt-revocations']);
+const V5_ONLY_STEPS: ReadonlySet<string> = new Set(['personnel.abrupt-revocations', 'policy.acknowledgements']);
 
 /** v5 reuses the generic steps and drops what only v4 can run; a need on a step that is not in the list is dropped with it. */
 function forFixture(steps: DemoStep[], fixture: DemoFixture): DemoStep[] {
@@ -147,5 +146,6 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     // again changes the version every checklist answers, so it comes after every decision of the dataset.
     ...DEMO_DOCUMENT_STEPS,
     ...afterRequests(DEMO_STEPS, fixture),
+    ...POLICY_ACK_STEPS,
   ];
 }
