@@ -59,8 +59,9 @@ export class NextYearBudgetService {
         subjects.map((subject) => subject.requestId),
       ),
     ]);
+    // The requests read here are left out of the running cost as well: once granted, the seat of one is in it and its share is taken as `thisMinor`.
     const runningUncommitted = await this.budgets.runningUncommittedOfYear(costCenterIds, year, {
-      exceptRequestIds: kept.requestIds,
+      exceptRequestIds: [...kept.requestIds, ...subjects.map((subject) => subject.requestId)],
     });
 
     const result = new Map<string, NextYearBudgetWire | null>(subjects.map((subject) => [subject.requestId, null]));
