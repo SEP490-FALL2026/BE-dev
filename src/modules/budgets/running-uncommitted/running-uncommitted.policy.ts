@@ -137,7 +137,10 @@ function lastHeldDayOf(seat: RunningUncommittedSeat): BusinessDate | null {
 }
 
 /** A seat that is in force today, has a Cost Center, is not read apart, and is not held by a HELD commitment of its request. */
-function isCountedSeat(seat: RunningUncommittedSeat, input: RunningUncommittedInput): boolean {
+function isCountedSeat(
+  seat: RunningUncommittedSeat,
+  input: RunningUncommittedInput,
+): seat is RunningUncommittedSeat & { costCenterId: string } {
   if (seat.costCenterId === null || !isInForceOn(seat, input.today)) return false;
   if (seat.requestId !== null && input.exceptRequestIds?.has(seat.requestId)) return false;
 
@@ -176,7 +179,7 @@ function keptOfSeat(seat: RunningUncommittedSeat, input: RunningUncommittedInput
  */
 function accumulateSeats(input: RunningUncommittedInput, totals: Map<string, bigint>): void {
   for (const seat of input.seats) {
-    if (seat.costCenterId === null || !isCountedSeat(seat, input)) continue;
+    if (!isCountedSeat(seat, input)) continue;
     const kept = keptOfSeat(seat, input);
     if (kept !== undefined) {
       if (isHeldForRequest(seat, input)) continue;
