@@ -1,7 +1,7 @@
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { AddressInfo, Server } from 'node:net';
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
+import { INSTALLATION, INSTALLATION_OPTIONS } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { runSeed } from '../../../src/cli/seed/seed-run';
 import type { SeedCommandArguments } from '../../../src/cli/seed/seed.arguments';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
@@ -37,6 +37,7 @@ describe('seed bootstrap from an empty database (integration, real API and Postg
         .install(
           { ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'SEED:shared-demo-v5:TEST' },
           secrets.superAdminPassword,
+          INSTALLATION_OPTIONS,
         );
     } finally {
       await install.close();

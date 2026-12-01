@@ -179,35 +179,31 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
     expect(resumed.exitCode).toBe(0);
     // The Requests of the person who leaves suddenly (R48 to R50) are closed by IT in the second moment of the seed, not by a sweep.
     expect(await requestStates()).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
-    // Every department with a Cost Center and a head holds the approved budget of this year (BM-10 → version → decision); of next year
-    // each department of the fixture stands at its stage (DEMO-15) and the cycle of the year after stays open.
+    // Every department with a Cost Center and a head holds the approved budget of this year (BM-10 → version → decision); of next year there is no
+    // version (Owner 02/12/2026): the heads sent BM-10 and the cycle is locked so Finance builds the versions the same day.
     const year = new Date().getFullYear();
     const versions = await ctx.sql.query<{ code: string; year: number; state: string }>(
       `SELECT c.code, v.year, v.state::text AS state FROM budget_versions v JOIN cost_centers c ON c.id = v.cost_center_id
         ORDER BY v.year, c.code`,
     );
     const unitOf = (code: string) => SHARED_DEMO_V5.departments.find((d) => d.code === code)?.costCenter?.code ?? '';
-    const versionState = { APPROVED: 'APPROVED', VERSION_SENT: 'SENT', VERSION_RETURNED: 'CHANGES_REQUESTED' } as const;
     expect(versions.rows).toEqual([
       ...SHARED_DEMO_V5.budgets
         .map((b) => ({ code: unitOf(b.department), year, state: 'APPROVED' }))
-        .sort((a, b) => a.code.localeCompare(b.code)),
-      ...SHARED_DEMO_V5.nextYear
-        .flatMap((n) =>
-          n.stage === 'PROPOSAL_SUBMITTED' || n.stage === 'PROPOSAL_RETURNED'
-            ? []
-            : [{ code: unitOf(n.department), year: year + 1, state: versionState[n.stage] }],
-        )
         .sort((a, b) => a.code.localeCompare(b.code)),
     ]);
     const proposals = await ctx.sql.query<{ code: string; state: string }>(
       `SELECT c.code, p.state::text AS state FROM budget_proposals p JOIN cost_centers c ON c.id = p.cost_center_id
         WHERE p.year = $1 AND p.state = 'SUBMITTED' ORDER BY c.code`,
-      [year + 2],
+      [year + 1],
     );
-    // v5 leaves no BM-10 waiting for Finance in the cycle of the year after.
-    expect(proposals.rows).toEqual([]);
-    // All three cycles are opened (`QĐ-111z`); the year and the next hold versions, so they are locked for good (their deadline has passed), and the one after is still taking proposals.
+    // The BM-10 of the three heads wait for Finance in the cycle of the next year (Owner 02/12/2026); ITO has no head and sent none; there is no cycle after it.
+    expect(proposals.rows).toEqual([
+      { code: unitOf('DES'), state: 'SUBMITTED' },
+      { code: unitOf('ENG'), state: 'SUBMITTED' },
+      { code: unitOf('FIN'), state: 'SUBMITTED' },
+    ]);
+    // Both cycles are opened (`QĐ-111z`) and locked for good (their deadline has passed, the one of the next year moved to yesterday so Finance can send a version the same day).
     const cycles = await ctx.sql.query<{ year: number; opened: boolean; locked: boolean }>(
       `SELECT year, opened_at IS NOT NULL AS opened,
               submission_deadline < (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS locked
@@ -216,7 +212,6 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
     expect(cycles.rows).toEqual([
       { year, opened: true, locked: true },
       { year: year + 1, opened: true, locked: true },
-      { year: year + 2, opened: true, locked: false },
     ]);
     // Heads hold MANAGER as a direct grant and the spending approver holds SPENDING_APPROVER, nothing derived (QĐ-93a).
     const grants = await ctx.sql.query<{ code: string; role: string }>(
