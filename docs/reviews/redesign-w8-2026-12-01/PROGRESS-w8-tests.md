@@ -191,7 +191,7 @@ Kiểm local mỗi lần: `tsc --noEmit`, eslint đúng file đổi, `arch:check
 | Mốc | Run | Hết đỏ (trong 149) | Còn lại (trong 149) | Tên đỏ mới | Ghi chú |
 | --- | --- | --- | --- | --- | --- |
 | R2-1 `22a2a2777` | 46571175148 | 45 | 104 | 1 | gate `test-size`: một spec 817 dòng (đã sửa ở R2-3) |
-| R2-2 `210fb13a3` | 46573206159 | 128 | 21 | 2 | gate `test-size` và `test-support-structure` (provisioning-harness 425 dòng); đã sửa |
+| R2-2 `373bc3290` | 46573206159 | 128 | 21 | 2 | gate `test-size` và `test-support-structure` (provisioning-harness 425 dòng); đã sửa |
 | R2-3 `e45241971` | 46575588865 | 130 | 19 | 0 | gates xanh; còn lại là ca đã sửa ở mốc sau + 3 ca avoided-cost |
 | R2-4 `bf2ef370c` | 46577326987 | 141 | 8 | 0 | còn usage-device-scope (422: body holder-change thiếu `softwareRemoval`) và 3 ca avoided-cost |
 | R2-5 `08e7ed356` | 46581238868 | 146 | 3 | 0 | HTTP/inband/e2e xanh; integration còn đúng 3 tên (D-38); `quality` đỏ ở bước `Audit production dependencies` (ngoài phạm vi test) |
