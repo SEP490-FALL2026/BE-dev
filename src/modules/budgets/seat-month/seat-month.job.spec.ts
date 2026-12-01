@@ -46,7 +46,7 @@ describe('SeatMonthSweeper (W3-07 settlement pass)', () => {
     expect(runPass.mock.calls[0][0]).toMatchObject({
       organizationId: 'org-1',
       today: '2027-02-01',
-      readyMonths: ['2027-01-01'],
+      readyMonths: ['2026-12-01', '2027-01-01'],
       priorDecemberReady: true,
     });
     expect(runPass.mock.calls[0][0].now).toBeInstanceOf(Date);

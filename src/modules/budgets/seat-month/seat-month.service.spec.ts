@@ -60,14 +60,21 @@ describe('SeatMonthService.chargeEndedMonths (SM1-03)', () => {
     const { service, charged, failing } = build({ failing: ['B'] });
 
     const first = await service.chargeEndedMonths('2026-02-10');
-    expect(first).toMatchObject({ failed: 1, subscriptions: 2 });
-    expect(charged).toEqual(['A|2026-01-01', 'C|2026-01-01']);
+    expect(first).toMatchObject({ failed: 2, subscriptions: 4 });
+    expect(charged).toEqual(['A|2025-12-01', 'C|2025-12-01', 'A|2026-01-01', 'C|2026-01-01']);
 
     failing.clear();
     const second = await service.chargeEndedMonths('2026-02-10');
 
-    expect(second).toMatchObject({ failed: 0, subscriptions: 1 });
-    expect(charged).toEqual(['A|2026-01-01', 'C|2026-01-01', 'B|2026-01-01']);
+    expect(second).toMatchObject({ failed: 0, subscriptions: 2 });
+    expect(charged).toEqual([
+      'A|2025-12-01',
+      'C|2025-12-01',
+      'A|2026-01-01',
+      'C|2026-01-01',
+      'B|2025-12-01',
+      'B|2026-01-01',
+    ]);
     expect((await service.chargeEndedMonths('2026-02-10')).subscriptions).toBe(0);
   });
 
@@ -94,10 +101,10 @@ describe('SeatMonthService.chargeEndedMonths (SM1-03)', () => {
 
     const pass = await service.chargeEndedMonths('2026-02-10');
 
-    expect(pass).toMatchObject({ subscriptions: 2, rows: 2, failed: 0 });
-    expect(charge.mock.calls.map((call) => call[4])).toEqual([true, true, true]);
+    expect(pass).toMatchObject({ subscriptions: 4, rows: 4, failed: 0 });
+    expect(charge.mock.calls.map((call) => call[4])).toEqual([true, true, true, true, true, true]);
     await service.chargeMonth('2026-01-01');
-    expect(charge.mock.calls.slice(3).map((call) => call[4])).toEqual([false, false, false]);
+    expect(charge.mock.calls.slice(6).map((call) => call[4])).toEqual([false, false, false]);
   });
 
   it('charges a month again whatever was charged before: closing the numbers of a month is a picture, not a lock (QĐ-111ae)', async () => {
