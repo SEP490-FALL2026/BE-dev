@@ -199,11 +199,12 @@ describe('an approved adjustment moves the budget the way the story says, and th
   it('U5: deciding a return and a spend approval on the same Cost Center-year concurrently completes without deadlock in strict serial lock order', async () => {
     const u = await h.departmentWithHead('P-AD5U5');
     await h.budgetFor(u, { total: 100 * M, reserve: 0 });
-    const planId = await h.planOf(await h.subscription(10, 'K1'));
-    const requestId = await h.waitingForApprover(u, planId, { amount: 80 * M });
+    // Ask the RETURN before pending spend exists so creation passes the forecast floor, then race both decisions on the same CC-year lock.
     const asked = await c.made(
       c.ask({ kind: 'RETURN', fromCostCenterId: u.department.unitId, amount: h.money(30 * M) }),
     );
+    const planId = await h.planOf(await h.subscription(10, 'K1'));
+    const requestId = await h.waitingForApprover(u, planId, { amount: 80 * M });
 
     const holder = new Client({ connectionString: h.ctx.database.url });
     await holder.connect();
@@ -226,6 +227,12 @@ describe('an approved adjustment moves the budget the way the story says, and th
       // Strict serializability: 100M base cannot both return 30M (leaving 70M) and commit 80M.
       expect(adjRes.status === 200 && spendRes.status === 200).toBe(false);
       expect(adjRes.status === 200 || spendRes.status === 200).toBe(true);
+      if (adjRes.status === 422) {
+        expect(c.code(adjRes)).toBe('BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR');
+      }
+      if (spendRes.status === 409) {
+        expect(c.code(spendRes)).toBe('SPEND.RECHECKED_RETURNED_TO_HEAD');
+      }
     } finally {
       await holder.query('ROLLBACK').catch(() => undefined);
       await holder.end();

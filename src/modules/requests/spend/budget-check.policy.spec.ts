@@ -236,8 +236,9 @@ describe('BudgetCheckRepo.pendingForItem SQL scope (QĐ-117k(1))', () => {
 
     expect(text).not.toContain('IS DISTINCT FROM');
     expect(text).not.toContain('ticket_position');
-    expect(text.match(/GREATEST\(y\.year, \?::int\)/g)).toHaveLength(3);
-    expect(values).toEqual([2026, 2026, CC_ID, 2026, REQ_2, REQ_2, 2026]);
+    expect(text).toContain('CROSS JOIN (SELECT ?::int AS year) cur');
+    expect(text.match(/GREATEST\(y\.year, cur\.year\)/g)).toHaveLength(3);
+    expect(values).toEqual([2026, CC_ID, 2026, REQ_2, REQ_2]);
   });
 
   it('pendingForItem with ticket = null (standalone) omits ticket exclusion', async () => {
@@ -247,7 +248,7 @@ describe('BudgetCheckRepo.pendingForItem SQL scope (QĐ-117k(1))', () => {
     const { text, values } = flattenSql(captured[0]);
 
     expect(text).not.toContain('IS DISTINCT FROM');
-    expect(values).toEqual([2026, 2026, CC_ID, 2026, REQ_2, REQ_2, 2026]);
+    expect(values).toEqual([2026, CC_ID, 2026, REQ_2, REQ_2]);
   });
 
   it('pendingForItem with ticket emits same-ticket earlier-position exclusion only on branch 2', async () => {
@@ -262,7 +263,7 @@ describe('BudgetCheckRepo.pendingForItem SQL scope (QĐ-117k(1))', () => {
     expect(text).toContain("a.decision = 'RETURNED'");
     expect(text).toContain('a.decided_at > latest.ran_at');
     expect(text).toContain('r.ticket_id IS DISTINCT FROM ?::uuid OR r.ticket_position >= ?::int');
-    expect(values).toEqual([2026, 2026, CC_ID, 2026, REQ_2, REQ_2, TICKET_1, 2, 2026]);
+    expect(values).toEqual([2026, CC_ID, 2026, REQ_2, REQ_2, TICKET_1, 2]);
   });
 
   it('pendingFor excludes approver-returned USES_RESERVE requests after latest.ran_at without adding bound params (QĐ-117k(2))', async () => {
@@ -275,7 +276,7 @@ describe('BudgetCheckRepo.pendingForItem SQL scope (QĐ-117k(1))', () => {
     expect(text).toContain("AND s.kind = 'SPEND_APPROVAL'");
     expect(text).toContain("AND a.decision = 'RETURNED'");
     expect(text).toContain('AND a.decided_at > latest.ran_at');
-    expect(values).toEqual([2027, 2027, CC_ID, 2026, null, null, 2027]);
+    expect(values).toEqual([2027, CC_ID, 2026, null, null]);
   });
 
   it.each([

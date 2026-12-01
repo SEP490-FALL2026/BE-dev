@@ -182,19 +182,44 @@ describe('ticket order in spend batches (integration, real PostgreSQL)', () => {
 
   // U1: QĐ-117k(1) only exempts earlier unconfirmed items within the SAME ticket; another standalone request still sees them.
   it('U1: pendingForItem of a standalone request includes another standalone USES_RESERVE unconfirmed request in the same CC', async () => {
-    const u = await h.departmentWithHead('P-U1');
-    const M = 1_000_000;
-    await h.budgetFor(u, { total: 3 * M, reserve: 1_500_000 });
-    const reqB = await h.paidRequest(u, w.plans.miro, { amount: 2 * M });
+    const depU1 = await createDepartment(h.ctx, h.admin, {
+      code: 'ORD-U1',
+      name: 'Order U1',
+      itAdminEmployeeId: h.it1.employeeId,
+    });
+    const ccU1 = await createCostCenter(h.ctx, h.finance.accessToken, {
+      code: 'CC-ORD-U1',
+      name: 'Order U1',
+      kind: 'UNIT',
+      departmentId: depU1.id,
+    });
+    const unitU1 = { ...depU1, unitId: ccU1.id };
+    const reqUser = await h.staff(unitU1, 'ORD-U1-E');
+    const headU1 = await h.staff(unitU1, 'ORD-U1-H');
+    await h.makeHead(unitU1, headU1);
+    await h.setItAdminInCharge(unitU1, { employeeId: h.it1.employeeId, account: h.it1 });
+    await approvedBudget(h.ctx, {
+      headToken: headU1.account.accessToken,
+      financeToken: h.finance.accessToken,
+      deciderToken: w.c1.account.accessToken,
+      proposal: { year: h.year, requestedAmount: { amount: '3000000' } },
+      version: {
+        base: { amount: '1500000' },
+        reserve: { amount: '1500000' },
+        reserveReason: 'Fixture reserve for U1 standalone pending test',
+      },
+    });
+
+    const reqB = (await h.sent(reqUser, w.plans.miro, { termMonths: 4 })).id;
+    await h.decide(reqB, { decision: 'APPROVE' }, headU1.account).expect(200);
     const routedB = h.dataOf<{ results: Array<{ requestId: string; outcome: string }> }>(
-      await h.sendOn([reqB], u.head.account).expect(201),
+      await h.sendOn([reqB], headU1.account).expect(201),
     );
     expect(routedB.results[0]).toMatchObject({ requestId: reqB, outcome: 'AWAITING_RESERVE_CONFIRMATION' });
 
-    const reqA = await h.paidRequest(u, w.plans.notion, { amount: 500_000 });
+    const reqA = (await h.sent(reqUser, w.plans.notion, { termMonths: 1 })).id;
+    await h.decide(reqA, { decision: 'APPROVE' }, headU1.account).expect(200);
     const checkRepo = h.ctx.app.get(BudgetCheckRepo, { strict: false });
-    expect(await checkRepo.pendingForItem(u.department.unitId, h.year, { id: reqA, ticket: null }, h.year)).toBe(
-      2_000_000n,
-    );
+    expect(await checkRepo.pendingForItem(ccU1.id, h.year, { id: reqA, ticket: null }, h.year)).toBe(2_000_000n);
   });
 });
