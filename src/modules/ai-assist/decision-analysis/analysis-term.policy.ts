@@ -43,7 +43,7 @@ const duration = new RegExp(
 const ambiguous = /(?:\d\s*(?:[-–—]|to|or|đến|hoặc)|\b(?:about|around|at least)|khoảng|ước chừng|ít nhất)\s*$/iu;
 const calendarDay = String.raw`(?:0?[1-9]|[12]\d|3[01])`;
 const vietnameseMonth = String.raw`(?:tháng|thang)\s+(?:0?[1-9]|1[0-2])`;
-const vietnameseYear = String.raw`(?:(?:năm|nam)\s+)?\d{4}`;
+const vietnameseYear = String.raw`(?:(?:năm|nam)\s+)?\d{4}|(?:năm|nam)\s+(?:nay|sau|tới|toi|trước|truoc|ngoái|ngoai)`;
 const vietnameseDate = new RegExp(
   String.raw`(?<![\p{L}\p{N}])(?<!\d[.,])(?:(?:(?:ngày|ngay)\s+)?${calendarDay}\s+${vietnameseMonth}(?:\s+(?:${vietnameseYear}))?|${vietnameseMonth}\s+(?:${vietnameseYear}))(?![\p{L}\p{N}]|[.,]\d)`,
   'giu',
