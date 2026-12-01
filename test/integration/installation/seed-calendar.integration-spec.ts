@@ -1,4 +1,4 @@
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
+import { INSTALLATION, INSTALLATION_OPTIONS } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
 import { EmployeeRepo } from '../../../src/modules/organization/employee/employee.repo';
 import type { INestApplicationContext } from '@nestjs/common';
@@ -10,7 +10,7 @@ import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
-import { SHARED_DEMO_V5_REQUEST_STATES } from '../../support/seed-demo-v5-states';
+import { R52_STATES, requestStatesWithoutR52, SHARED_DEMO_V5_REQUEST_STATES } from '../../support/seed-demo-v5-states';
 
 /**
  * `pnpm ops:seed` at the edges of the year, on a controlled clock: only `Date` is faked (the API and the command
@@ -101,7 +101,11 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
     try {
       await install
         .get(InstallationApi)
-        .install({ ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-SEED' }, SEED_PASSWORD);
+        .install(
+          { ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-SEED' },
+          SEED_PASSWORD,
+          INSTALLATION_OPTIONS,
+        );
     } finally {
       await install.close();
     }
@@ -147,7 +151,9 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
     ]);
 
     // The Requests of the person who leaves suddenly (R48 to R50) are closed by IT in the second moment of the seed.
-    expect(await requestStates()).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
+    const states = requestStatesWithoutR52(await requestStates());
+    expect(states.rest).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
+    expect(R52_STATES).toContain(states.r52);
   }, 600000);
 
   it('runs again after midnight (the next business day): nothing to change, exit 2, nothing written (PLAN §2 item 9)', async () => {
@@ -163,7 +169,9 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
       notPresent: report?.steps.filter((step) => step.status !== 'present'),
     }).toEqual({ exitCode: 2, notPresent: [] });
     expect(await businessRows()).toEqual(before);
-    expect(await requestStates()).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
+    const states = requestStatesWithoutR52(await requestStates());
+    expect(states.rest).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
+    expect(R52_STATES).toContain(states.r52);
   }, 600000);
 
   it('refuses plan and apply once the year has turned, writing nothing', async () => {

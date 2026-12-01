@@ -1,4 +1,4 @@
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
+import { INSTALLATION, INSTALLATION_OPTIONS } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -11,7 +11,7 @@ import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
-import { SHARED_DEMO_V5_REQUEST_STATES } from '../../support/seed-demo-v5-states';
+import { R52_STATES, requestStatesWithoutR52, SHARED_DEMO_V5_REQUEST_STATES } from '../../support/seed-demo-v5-states';
 
 /**
  * `pnpm ops:seed` against a real installation: the whole application listens on a disposable PostgreSQL, the
@@ -101,7 +101,11 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
     try {
       await install
         .get(InstallationApi)
-        .install({ ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-SEED' }, SEED_PASSWORD);
+        .install(
+          { ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-SEED' },
+          SEED_PASSWORD,
+          INSTALLATION_OPTIONS,
+        );
     } finally {
       await install.close();
     }
@@ -178,7 +182,9 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
     expect(resumed.steps.filter((step) => step.status !== 'done' && step.status !== 'present')).toEqual([]);
     expect(resumed.exitCode).toBe(0);
     // The Requests of the person who leaves suddenly (R48 to R50) are closed by IT in the second moment of the seed, not by a sweep.
-    expect(await requestStates()).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
+    const states = requestStatesWithoutR52(await requestStates());
+    expect(states.rest).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
+    expect(R52_STATES).toContain(states.r52);
     // Every department with a Cost Center and a head holds the approved budget of this year (BM-10 → version → decision); of next year there is no
     // version (Owner 02/12/2026): the heads sent BM-10 and the cycle is locked so Finance builds the versions the same day.
     const year = new Date().getFullYear();

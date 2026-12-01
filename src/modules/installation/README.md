@@ -30,7 +30,7 @@ Lệnh nằm ở `src/cli/<lệnh>/` (bảng lệnh: `src/cli/commands.ts`) và 
   `holdApplyLock`: khóa advisory phiên của fixture trên database (kết nối riêng, `trySessionAdvisoryLock` của
   infrastructure) để hai `apply` không chạy cùng lúc; `lockBudgetCycle`: đưa `submissionDeadline` về một ngày đã qua qua
   `LocalDemoBudgetCycleApi` và để nguyên, để `ops:seed` gửi phiên bản qua HTTP API cho một kỳ đã khóa thật, Audit `DEMO_DATASET.BUDGET_CYCLE_LOCKED` với
-  `actorKind OPERATOR` (không route nào dời hạn về quá khứ); type ở `demo-accounts.types.ts`.
+  `actorKind OPERATOR` (không route nào dời hạn về quá khứ); `backdatePlacement`: lùi **một ngày** ngày bắt đầu của placement duy nhất của một người dataset qua `LocalDemoPlacementApi` (để điều chuyển hiệu lực ngày seed), Audit `DEMO_DATASET.PLACEMENT_BACKDATED`; type ở `demo-accounts.types.ts`. `InstallationApi.install(input, password, options?)`: `options.superAdminUnplaced` chỉ lệnh seed truyền (Super Admin không phòng, vẫn đủ 5 audit cài đặt); `ops:bootstrap` không bao giờ truyền.
 - `InstallationInspectionApi` ([public/installation-inspection.api.ts](public/installation-inspection.api.ts)) — `inspect`: đếm và liệt kê vi phạm
   bất biến; type ở `inspection.types.ts`.
 - `MigrationPreflightApi` ([public/migration-preflight.api.ts](public/migration-preflight.api.ts)) — `judge`: lịch sử
