@@ -27,6 +27,20 @@ Quy ước: mỗi mục `D-n` có câu hỏi, phương án, phương án đã ch
 - **Đã chọn:** (b). Lý do: `DemoFixture` ~40 trường bắt buộc; đăng ký sớm có thể ghi dở dang lên DB người dùng. Spec `shared-demo-v5-registry.spec.ts` kiểm v4 còn và v5 chưa đăng ký.
 - **Hoàn tác:** thêm một dòng `[SHARED_DEMO_V5.id]` vào `DEMO_FIXTURES` ở S5.
 
+## D-6 — Khuôn fixture v5 lấy từ v4, không viết lại (tự chốt, 02/12)
+- **Phát hiện:** `src/cli/seed/fixture/shared-demo-v4/` đã có 13 module (catalog, devices, requests, requests-extra, usage, usage-extra, finance,
+  renewals, software-list, organization…) ghép trong `index.ts`. Phần lớn `steps/*.ts` nhận `fixture` làm tham số (generic); v4 chỉ hard-code trong spec
+  (`import { SHARED_DEMO_V4 as fixture }`).
+- **Phương án:** (a) viết v5 từ con số trống; (b) lấy cấu trúc v4 làm khuôn, đổi dữ liệu theo SEED-TABLE, giữ tên module và cách ghép.
+- **Đã chọn:** (b). Giữ v4 nguyên; v5 là thư mục song song `shared-demo-v5/`.
+- **Hoàn tác:** xóa `shared-demo-v5/` và các spec `shared-demo-v5-*.spec.ts`.
+
+## D-7 — Giao song song A/B/C/D cho subagent: chưa làm trong phiên này (tự chốt)
+- **Lý do:** brief yêu cầu mỗi agent viết dữ liệu có ràng buộc chéo (người, gói, ghế, Request) theo SEED-TABLE, rồi dựng
+  bộ kiểm trên máy (không seed thật, không CI trước khi push). Ghép 4 phần chưa chạy được vào `DemoFixture` (~40 trường) có nguy cơ sai số đếm §6 mà không ai thấy
+  đến khi CI mốc 1. Làm tuần tự từng gói, mỗi gói kiểm bằng spec, an toàn hơn.
+- **Hoàn tác:** không áp dụng; làm lại theo cụm A/B/C/D khi có phiên kế tiếp.
+
 ## D-4 — S4 dừng chờ A3S
 - **Câu hỏi:** prompt yêu cầu S4 sau khi merge `origin/int/redesign-w8` có A3S; int chưa có.
 - **Đã chọn:** dừng S4, làm các gói khác trước. Không merge `feat/w8-ai`.
