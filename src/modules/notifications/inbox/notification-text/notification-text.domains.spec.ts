@@ -78,6 +78,11 @@ const VARIANT_DOMAINS: Readonly<Record<string, Domain>> = {
   'STEP_SLA_REMINDER.recipientRole': { values: ['REQUESTER', 'HOLDER'], viaOtherwise: ['HOLDER'] },
   // A row of before `SBF-20` v3.1 has no `commitment`: it takes the `otherwise`, the sentence of the old milestone.
   'SUBSCRIPTION_RENEWAL_ALERT.commitment': { values: ['MONTHLY', 'ANNUAL'] },
+  'SUBSCRIPTION_RENEWAL_ALERT.audience': { values: ['IT_ADMIN', 'SUPER_ADMIN'], viaOtherwise: ['IT_ADMIN'] },
+  'SUBSCRIPTION_RENEWAL_RED_ALERT.audience': {
+    values: ['IT_ADMIN', 'SUPER_ADMIN', 'FINANCE'],
+    viaOtherwise: ['IT_ADMIN'],
+  },
   // `NO_ALERT_ANCHOR` (no date at all) is the sentence that existed before the second problem: the `otherwise`.
   'SUBSCRIPTION_RENEWAL_DATA_QUALITY.problem': {
     values: ['NO_ALERT_ANCHOR', 'NO_NOTICE_DEADLINE'],

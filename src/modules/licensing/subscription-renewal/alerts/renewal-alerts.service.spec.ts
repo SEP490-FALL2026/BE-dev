@@ -13,13 +13,21 @@ const adjustment: PeriodAdjustment = {
   redAlertOn: '2026-11-24',
   commitment: 'ANNUAL',
 };
-const period = { subscriptionId: 'sub-1', purchasedQuantity: 10 } as unknown as RenewalPeriodFacts;
+const period = {
+  subscriptionId: 'sub-1',
+  purchasedQuantity: 10,
+  workspaceId: 'ws-1',
+  responsibleItAdminEmployeeId: 'it',
+} as unknown as RenewalPeriodFacts;
 const people = { itAdmin: 'it', finance: 'fin', approver: 'boss', superAdmin: 'root' };
 
 type Written = Record<string, unknown>;
 
 function build(told?: string[]) {
-  const tell = jest.fn((_tx: unknown, input: Written) => Promise.resolve(told ?? [...(input.recipients as string[])]));
+  const tell = jest.fn((_tx: unknown, input: Written) => {
+    const recipients = [...(input.recipients as string[])];
+    return Promise.resolve(told ? recipients.filter((id) => told.includes(id)) : recipients);
+  });
   const record = jest.fn<Promise<void>, [tx: unknown, event: Written]>().mockResolvedValue(undefined);
   const service = new RenewalAlertsService(
     { tell } as unknown as RenewalNotifier,
@@ -58,20 +66,74 @@ describe('the alerts of the point of adjustment (SBF-20 §4.5, §13)', () => {
         renewalOn: '2026-12-06',
         seatsNeeded: 3,
         commitment: 'ANNUAL',
+        audience: 'IT_ADMIN',
+        purchasedQuantity: 10,
+        workspaceId: 'ws-1',
+        responsibleItAdminEmployeeId: 'it',
       },
       eventKey: 'subscription-adjustment-point:sub-1:2026-12-01',
     });
   });
 
-  it('tells the IT Admin and Finance of the red alert, not the spending approver nor the Super Admin', async () => {
+  it('tells the Super Admin with audience SUPER_ADMIN when the responsible IT Admin is null or unusable', async () => {
+    const { service, tell } = build();
+    const fallbackPeople = { ...people, itAdmin: 'root' };
+
+    await service.sendDue({
+      ...subject(['ADJUSTMENT_POINT']),
+      period: { ...period, responsibleItAdminEmployeeId: null },
+      people: fallbackPeople,
+    });
+    await service.sendDue({
+      ...subject(['ADJUSTMENT_POINT']),
+      period: { ...period, responsibleItAdminEmployeeId: 'it-locked' },
+      people: fallbackPeople,
+    });
+
+    expect(tell.mock.calls[0][1]).toMatchObject({
+      recipients: ['root'],
+      params: { audience: 'SUPER_ADMIN', responsibleItAdminEmployeeId: null },
+    });
+    expect(tell.mock.calls[1][1]).toMatchObject({
+      recipients: ['root'],
+      params: { audience: 'SUPER_ADMIN', responsibleItAdminEmployeeId: 'it-locked' },
+    });
+  });
+
+  it('tells the IT Admin and Finance of the red alert separately with distinct audiences, not the spending approver nor the Super Admin', async () => {
     const { service, tell } = build();
 
     expect(await service.sendDue(subject(['RED_ALERT']))).toBe(2);
 
+    expect(tell).toHaveBeenCalledTimes(2);
     expect(tell.mock.calls[0][1]).toMatchObject({
-      recipients: ['it', 'fin'],
+      recipients: ['it'],
       code: 'SUBSCRIPTION_RENEWAL_RED_ALERT',
-      params: { subscriptionId: 'sub-1', baseDate: '2026-12-01', renewalOn: '2026-12-06', seatsNeeded: 3 },
+      params: {
+        subscriptionId: 'sub-1',
+        baseDate: '2026-12-01',
+        renewalOn: '2026-12-06',
+        seatsNeeded: 3,
+        audience: 'IT_ADMIN',
+        purchasedQuantity: 10,
+        workspaceId: 'ws-1',
+        responsibleItAdminEmployeeId: 'it',
+      },
+      eventKey: 'subscription-renewal-red:sub-1:2026-12-01',
+    });
+    expect(tell.mock.calls[1][1]).toMatchObject({
+      recipients: ['fin'],
+      code: 'SUBSCRIPTION_RENEWAL_RED_ALERT',
+      params: {
+        subscriptionId: 'sub-1',
+        baseDate: '2026-12-01',
+        renewalOn: '2026-12-06',
+        seatsNeeded: 3,
+        audience: 'FINANCE',
+        purchasedQuantity: 10,
+        workspaceId: 'ws-1',
+        responsibleItAdminEmployeeId: 'it',
+      },
       eventKey: 'subscription-renewal-red:sub-1:2026-12-01',
     });
   });
@@ -84,7 +146,13 @@ describe('the alerts of the point of adjustment (SBF-20 §4.5, §13)', () => {
     expect(tell.mock.calls[0][1]).toMatchObject({
       recipients: ['it'],
       code: 'SUBSCRIPTION_RENEWAL_KEPT',
-      params: { subscriptionId: 'sub-1', renewalOn: '2026-12-06', purchasedQuantity: 10, seatsNeeded: 3 },
+      params: {
+        subscriptionId: 'sub-1',
+        renewalOn: '2026-12-06',
+        purchasedQuantity: 10,
+        seatsNeeded: 3,
+        workspaceId: 'ws-1',
+      },
       eventKey: 'subscription-renewal-kept:sub-1:2026-12-01',
     });
   });

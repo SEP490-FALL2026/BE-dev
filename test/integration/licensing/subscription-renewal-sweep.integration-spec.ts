@@ -72,6 +72,10 @@ describe('the pass over the points of adjustment (integration, real PostgreSQL)'
         renewalOn: h.inDays(64),
         seatsNeeded: 2,
         commitment: 'ANNUAL',
+        audience: 'IT_ADMIN',
+        purchasedQuantity: 10,
+        workspaceId: null,
+        responsibleItAdminEmployeeId: h.it1.employeeId,
       });
       const people = rows.map((row) => row.recipient_employee_id);
       for (const nobody of [h.finance.employeeId, h.boss.employeeId, superAdmin, unit.head.employeeId]) {
@@ -105,11 +109,25 @@ describe('the pass over the points of adjustment (integration, real PostgreSQL)'
         sorted(h.it1.employeeId, h.finance.employeeId),
       );
       expect(rows[0].event_key).toBe(`subscription-renewal-red:${subscriptionId}:${h.inDays(20)}`);
-      expect(rows[0].params).toEqual({
+      expect(rows.find((row) => row.recipient_employee_id === h.it1.employeeId)?.params).toEqual({
         subscriptionId,
         baseDate: h.inDays(20),
         renewalOn: h.inDays(64),
         seatsNeeded: 2,
+        audience: 'IT_ADMIN',
+        purchasedQuantity: 10,
+        workspaceId: null,
+        responsibleItAdminEmployeeId: h.it1.employeeId,
+      });
+      expect(rows.find((row) => row.recipient_employee_id === h.finance.employeeId)?.params).toEqual({
+        subscriptionId,
+        baseDate: h.inDays(20),
+        renewalOn: h.inDays(64),
+        seatsNeeded: 2,
+        audience: 'FINANCE',
+        purchasedQuantity: 10,
+        workspaceId: null,
+        responsibleItAdminEmployeeId: h.it1.employeeId,
       });
       expect(await told('SUBSCRIPTION_RENEWAL_ALERT', subscriptionId)).toEqual([h.it1.employeeId]);
     });
@@ -269,6 +287,7 @@ describe('the pass over the points of adjustment (integration, real PostgreSQL)'
         renewalOn: h.inDays(5),
         purchasedQuantity: 10,
         seatsNeeded: 2,
+        workspaceId: null,
       });
       expect(kept[0].event_key).toBe(`subscription-renewal-kept:${subscriptionId}:${h.inDays(5)}`);
       // No red alert for a plan by the month, and no incident: its end rolls on.
