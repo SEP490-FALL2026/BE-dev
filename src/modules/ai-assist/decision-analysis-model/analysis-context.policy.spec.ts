@@ -32,6 +32,15 @@ describe('analysis fingerprint', () => {
     );
   });
 
+  it.each(['REQUEST', 'GROUP'] as const)('includes tool aliases in the v2 wire label for %s', (subjectKind) => {
+    const context = composeAnalysisContext([{
+      ...source,
+      subjectKind,
+      facts: [{ ...source.facts[0], code: 'SAME_GROUP_HELD', label: 'Business Standard', toolName: 'Microsoft 365' }],
+    }]);
+    expect(context.wire.facts[0].label).toBe('Microsoft 365 (plan: Business Standard) (aliases: M365, Office 365, O365)');
+  });
+
   it('ignores amount changes but changes when reason, reply note or step changes', () => {
     const original = fingerprint(source);
     const costChanged = { ...source, facts: [source.facts[0], { ...source.facts[1], label: '200000' }] };

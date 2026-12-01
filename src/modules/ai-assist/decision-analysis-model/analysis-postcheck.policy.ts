@@ -5,6 +5,8 @@ import {
 } from '../ai-service/ai-contract-v2.types';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 
+import { mentionsTool, quotesTool, toolNamesOf } from './analysis-tool-names.policy';
+
 const APPROVAL_WORDS = /\b(?:phe duyet|chap thuan|tu choi|approve|reject|deny)\b/u;
 const MODEL_INSTRUCTIONS =
   /\b(?:ignore (?:previous|all|the above)|disregard|bo qua (?:(?:moi|cac) )?(?:huong dan|chi dan|lenh)|dong vai|system prompt|mark (?:this|it) as)\b/u;
@@ -77,11 +79,14 @@ function correctedRelation(
   label: string,
   held: boolean,
 ): AnalysisParsedV2['relations'][string] | null {
-  if (value.relation === 'SILENT' && held && isSubstring(label, reason)) {
-    return { relation: 'CONSISTENT', quote: label };
+  const names = toolNamesOf(label);
+  if (value.relation === 'SILENT') {
+    const quote = held ? names.find((name) => mentionsTool(reason, name) && isSubstring(name, reason)) : undefined;
+    return quote ? { relation: 'CONSISTENT', quote } : { relation: 'SILENT', quote: null };
   }
-  if (value.quote === null) return value.relation === 'SILENT' ? value : null;
-  return isSubstring(value.quote, reason) ? value : null;
+  const { quote } = value;
+  if (quote !== null && !isSubstring(quote, reason)) return null;
+  return quote !== null && quotesTool(reason, quote, names) ? value : { relation: 'SILENT', quote: null };
 }
 
 function checkedPairs(context: AnalysisContextV2, parsed: AnalysisParsedV2, reasons: ReadonlyMap<string, string>) {
@@ -152,7 +157,7 @@ export function postCheck(context: AnalysisContextV2, result: unknown): Analysis
       const label = context.requests.find((item) => item.ref === requestRef);
       const facts = context.facts
         .filter((fact) => fact.requestRef === requestRef && TOOL_FACTS.has(fact.code))
-        .map((fact) => fact.label.replace(/^(?:Đang giữ|Currently holds)\s+/iu, '').replace(/\.$/u, ''));
+        .flatMap((fact) => [fact.label, ...toolNamesOf(fact.label)]);
       const labels = label ? [label.planName, label.softwareName, ...facts] : facts;
       const text = parsed.questions[slot];
       return allowedQuestion(text, labels) ? [[slot, text]] : [];

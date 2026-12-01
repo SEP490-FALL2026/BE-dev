@@ -84,6 +84,27 @@ describe('analysis postcheck', () => {
     expect(result?.readings.R001).toEqual({ purpose, quote: purpose === 'NO_TASK' ? null : quote });
   });
 
+  it.each([
+    ['N33', 'Notion', 'Cần Jira để theo dõi công việc', 'Jira', 'CONSISTENT', 'SILENT'],
+    ['S05', 'Figma', 'Dùng Canva làm poster', 'Canva', 'CONTRADICTS', 'SILENT'],
+    ['O04', 'Slack', 'Dùng Slackware cho máy chủ', 'Slackware', 'CONSISTENT', 'SILENT'],
+    ['N25', 'Microsoft 365 Business Standard', 'Cần M365 để lập báo cáo', 'M365', 'CONSISTENT', 'CONSISTENT'],
+    ['alias in quote', 'Google Workspace', 'Dùng g suite để soạn báo cáo', 'g suite', 'CONTRADICTS', 'CONTRADICTS'],
+    ['cropped name', 'Slack', 'Dùng Slackware cho máy chủ', 'Slack', 'CONSISTENT', 'SILENT'],
+    ['actual mention', 'Slack', 'Cần Slackware cho máy chủ, còn Slack để chat', 'Slack', 'CONSISTENT', 'CONSISTENT'],
+    ['wrong source span', 'Slack', 'Cần Slackware cho máy chủ, còn Slack để chat', 'Cần Slack', 'CONSISTENT', 'SILENT'],
+    ['different tool', 'Microsoft 365 Backup', 'Cần M365 để lập báo cáo', 'M365', 'CONSISTENT', 'SILENT'],
+    ['folded name', 'Bộ Gõ', 'Cần bo go để nhập văn bản', 'bo go', 'CONSISTENT', 'CONSISTENT'],
+  ] as const)('anchors %s to the identity of the fact tool', (_probe, label, reason, quote, relation, expected) => {
+    const context = {
+      ...wire,
+      requests: [{ ...wire.requests[0], reason }],
+      facts: [{ ...wire.facts[0], label }],
+    };
+    const result = postCheck(context, { ...fixture, relations: { R001_F01: { relation, quote } } });
+    expect(result?.relations.R001_F01).toEqual({ relation: expected, quote: expected === 'SILENT' ? null : quote });
+  });
+
   it('allows digits only as part of an actual tool or plan label in a follow-up question', () => {
     const context = { ...wire, requests: [{ ...wire.requests[0], planName: 'Microsoft 365' }] };
     const valid = 'Microsoft 365 thay thế Google Workspace cho việc nào?';
