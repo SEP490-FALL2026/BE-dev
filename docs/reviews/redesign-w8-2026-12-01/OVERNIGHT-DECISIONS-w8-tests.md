@@ -88,6 +88,25 @@
   QĐ-118d/e/h; `provisioning-task-frame.service.ts:193,206`; reviewer tx_readonly_audit.
 - Hoàn tác: revert riêng commit decision fixture/quyền; không đổi source/gate/lời phê duyệt.
 
+## D-27 — ĐÃ CHỐT — queue đọc/thao tác và tự thực thi theo QĐ-118
+
+- Setup P-DES primary là tài khoản thật IT1; tên a1 trong fixture dùng cùng primary,
+  không có token mang danh nhân viên khác. A3 vẫn IT khác, không có quyền nếu chưa chỉ định.
+  `fresh/freshInQueue` nhận actor/phòng tường minh cho P-OLD/P-SWAP, không mở scope chung.
+- Bốn ca luật cũ cập nhật theo Owner D-14: primary làm và IT ngoài phạm vi403; MINE là
+  work có acting scope, ALL là read scope gồm phòng thiếu IT; GENERAL422 bị bỏ; primary
+  rời đi không tự chuyển tác vụ cho IT khác; tự thực thi theo QĐ-118h có audit/notice SA.
+- P-NOIT giữ primary null: chỉ định tạm để dựng task queued hợp lệ rồi end trong finally,
+  sau đó kiểm awaitingItAdmin=true/actingItAdmins=[] và MINE ngoài phạm vi rỗng.
+  P-OLD dựng task bằng primary thật trước khi terminate, claim/grant ngoài phạm vi403;
+  chỉ sau SA chỉ định mới được làm, audit/default lịch sử giữ nguyên.
+- Ba ca takeover/race bổ nhiệm A3 riêng sau tạo task, cleanup finally. Race claim bắt
+  đầu QUEUED, đếm đúng hai CLAIMED của hành động đang kiểm sau fixture audit; giữ2actors,
+  lock/barrier, kết quả và before null→IT1→A3. Không xóa audit để sửa số đếm.
+- Nguồn: `provisioning-queue-http.integration-spec.ts`; DTOscope:138;
+  `tasks/provisioning.service.ts:40`; QĐ-118d/e/h; audit reviewer finish_readonly_review.
+- Hoàn tác: revert riêng queue commit. Không thay service, request approval, guard hay query DTO.
+
 Owner approved all existing D entries. D-18 STOP is superseded: T2 reopened with PlanKeyBinding. D-8 grants the single unit-spec clock exception. D-14 authorizes QD-118 permission test updates. T7 approved exactly16. Historical rationale below is retained for audit; no approval is pending.
 
 # W8 TEST — quyết định qua đêm

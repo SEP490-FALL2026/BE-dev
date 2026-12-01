@@ -50,6 +50,11 @@ Skill đã đọc: `superpowers:using-superpowers`, `agent-skills:using-agent-sk
 
 ### Vòng bổ sung fixture 02/12
 
+Vòng queue tiếp theo (D-27, commit cùng cập nhật này): 16→16ca; không có test bị xóa.
+Typecheck0, eslint1file0, arch0, rules565/4240/0; gates19suite/371testPASS61.839s,
+heap4096/maxWorkers2. Bốn ca quyền cũ cập nhật theo QĐ-118d/e/h + FIX-TEST;
+ba ca race/takeover giữ actor và kết quả; năm appointment đều cleanup finally.
+
 | Gói | SHA | Phạm vi |
 | --- | --- | --- |
 | T3 | d54b8a722 | failed-task decision scope/self QĐ-118h;3clock placement;SaaS substitute API |

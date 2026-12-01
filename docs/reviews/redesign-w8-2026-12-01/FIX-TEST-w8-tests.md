@@ -106,3 +106,10 @@ D-23: HTTP role guard returns AUTHORIZATION.FORBIDDEN before the service FORBIDD
 | --- | --- | --- |
 | provisioning-decision-http / QĐ-77m an IT Admin does not decide for themselves while another can… | primary IT1 còn dùng được, a1 được SA chỉ định đúng phòng; self close/retry200 trên hai task, audit selfExecuted và notice SA; bỏ403 cũ | QĐ-118h thay QĐ-77m; Owner D-14; D-26 |
 | provisioning-decision-http / QĐ-77m when no other IT Admin can act… | a1 có appointment trước khi primary locked; giữ ba status và audit, thêm1notice SA mỗi task; title không còn nói điều kiện chỉ khi không có IT khác | QĐ-118e/h; D-26 |
+
+| File / ca | Thay đổi | Căn cứ |
+| --- | --- | --- |
+| provisioning-queue-http / an IT Admin not in charge takes the task… | primary thật thực thi, thêm IT ngoài scope403 NOT_IN_CHARGE; giữ evidence/audit/default/actor | QĐ-118d, D-27 |
+| provisioning-queue-http / queue by default…general one | tách MINE/ALL đọc với quyền làm; P-NOIT có task dựng qua appointment rồi gỡ, awaiting=true/actors=[]; GENERAL422 | QĐ-118d/e bỏ hàng chung nhưng giữ đọc, D-27 |
+| provisioning-queue-http / primary has left…general queue | không tự cho IT khác làm; claim/grant403 trước appointment, sau chỉ định mới200/201; default/audit lịch sử giữ | QĐ-118d/e, D-27 |
+| provisioning-queue-http / QĐ-77m an IT Admin cannot work their own task… | primary tự thực thi đủ gate, ngoài scope claim/complete/fail403; audit selfExecuted và đúng1notice SA, bỏ khóa toàn bộ IT để lách premise cũ | QĐ-118h, D-27 |
