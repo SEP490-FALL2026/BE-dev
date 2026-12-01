@@ -41,8 +41,13 @@ const duration = new RegExp(
   'giu',
 );
 const ambiguous = /(?:\d\s*(?:[-–—]|to|or|đến|hoặc)|\b(?:about|around|at least)|khoảng|ước chừng|ít nhất)\s*$/iu;
-const vietnameseDate =
-  /(?<![\p{L}\p{N}])(?:(?:ngày|ngay)\s+\d{1,2}\s+(?:tháng|thang)\s+\d{1,2}(?:\s+(?:(?:năm|nam)\s+)?\d{4})?|(?:tháng|thang)\s+\d{1,2}\s+(?:(?:năm|nam)\s+)?\d{4})(?![\p{L}\p{N}])/giu;
+const calendarDay = String.raw`(?:0?[1-9]|[12]\d|3[01])`;
+const vietnameseMonth = String.raw`(?:tháng|thang)\s+(?:0?[1-9]|1[0-2])`;
+const vietnameseYear = String.raw`(?:(?:năm|nam)\s+)?\d{4}`;
+const vietnameseDate = new RegExp(
+  String.raw`(?<![\p{L}\p{N}])(?<!\d[.,])(?:(?:(?:ngày|ngay)\s+)?${calendarDay}\s+${vietnameseMonth}(?:\s+(?:${vietnameseYear}))?|${vietnameseMonth}\s+(?:${vietnameseYear}))(?![\p{L}\p{N}]|[.,]\d)`,
+  'giu',
+);
 
 export function termRelationOf(reason: string, termMonths: number | null): TermRelation {
   if (termMonths === null) return silent;
