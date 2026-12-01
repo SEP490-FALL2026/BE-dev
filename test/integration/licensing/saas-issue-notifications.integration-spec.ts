@@ -363,7 +363,22 @@ describe('the notices of the reports of SaaS errors, over PostgreSQL (FX-T4a, FX
       await h.setItAdminInCharge(department, self);
       const own = await h.reported(self.account, await h.seatOf(self, figma));
 
-      await h.moveIssue(own.id, { to: 'IN_PROGRESS' }, h.it1).expect(200);
+      // Another IT Admin handles the report only as the one the Super Admin appointed to stand in for the department (QĐ-118e).
+      const appointed = h.dataOf<{ substitute: { id: string } }>(
+        await request(h.server())
+          .post(`/api/v1/departments/${department.id}/it-substitutes`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .send({ substituteEmployeeId: h.it1.employeeId, reason: 'Cover while the IT Admin is the reporter' })
+          .expect(201),
+      ).substitute.id;
+      try {
+        await h.moveIssue(own.id, { to: 'IN_PROGRESS' }, h.it1).expect(200);
+      } finally {
+        await request(h.server())
+          .post(`/api/v1/department-it-substitutes/${appointed}/end`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .expect(201);
+      }
 
       const notices = await changes(own.id);
       expect(notices.map((row) => row.recipient_employee_id)).toEqual([self.employeeId]);

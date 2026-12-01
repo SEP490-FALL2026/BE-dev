@@ -3,6 +3,7 @@ import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { LicensingRenewalApi } from '../../../src/modules/licensing/public/licensing-renewal.api';
 import { ApiAccount, createActivatedAccount } from '../../support/api-accounts';
+import { putInCharge } from '../../support/department-in-charge';
 import { RevocationHarness } from '../../support/revocation-harness';
 import { changeRoleTo } from '../../support/builders/account.builder';
 import { legacyServiceAccount } from '../../support/legacy-service-account';
@@ -207,6 +208,8 @@ describe('the tools a department uses (US-03-06 AC-13, AC-17, F22, integration, 
 
     beforeAll(async () => {
       trm = await department('P-TRM');
+      // The claim of the task of a seat works for the department of its holder only as the IT Admin in charge of it (QĐ-118d).
+      await putInCharge(h, trm.id);
       trmSubscription = await h.subscription(20, 'K1');
     });
 

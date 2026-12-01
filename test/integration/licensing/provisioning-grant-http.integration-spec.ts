@@ -67,7 +67,6 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
       subscriptionId,
       accountIdentifier: 'e-5@acme.vn',
       defaultResponsibleEmployeeId: a1Employee,
-      inGeneralQueue: false,
       beneficiary: { employeeId: e5, employeeCode: 'E-5' },
       plan: { provisioningType: 'K2' },
       claimedBy: h.it1.appUserId,

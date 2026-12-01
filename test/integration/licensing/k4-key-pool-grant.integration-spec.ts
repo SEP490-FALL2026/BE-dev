@@ -152,14 +152,17 @@ describe('BR-MF1-09: the grant of a K4 key from the pool (integration, real Post
     const { subscriptionId, planId } = await pool(3, 1);
     await h.granted(await person(), planId);
 
-    const refused = await h.grant({ requestId: h.gate.grantable(await person(), planId) }).expect(409);
+    // No lot has a key to give today and none is named: the plan has nothing to take a key from (404, the grant API doc), where only a lot named
+    // with no key left is 409 SEAT_CAPACITY.
+    const refused = await h.grant({ requestId: h.gate.grantable(await person(), planId) }).expect(404);
 
-    expect(h.codeOf(refused)).toBe('LICENSE_ASSIGNMENT.SEAT_CAPACITY');
+    expect(h.codeOf(refused)).toBe('SUBSCRIPTION.NOT_FOUND');
     const bought = h.dataOf<{ task: TaskWire & { purchase: { kind: string } | null } }>(
       await h.grant({ requestId: h.gate.grantable(await person(), planId), purchase: {} }).expect(201),
     ).task;
     expect(bought.purchase).toMatchObject({ kind: 'KEY_PURCHASE' });
-    expect(await quantityOf(subscriptionId)).toBe(4);
+    // The licenses of a K4 plan live on its lot (P20): a bought key never raises the quantity of the purchase it came from.
+    expect(await quantityOf(subscriptionId)).toBe(3);
   });
 
   it('BR-MF1-09 (R-E05): a purchase is refused while the pool still has a free key; a withdrawn key is not free', async () => {

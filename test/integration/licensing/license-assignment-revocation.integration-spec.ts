@@ -213,12 +213,15 @@ describe('the holders of a subscription and their revocation, over HTTP (integra
       }
     });
 
-    it('is the same for a personal account (K1) and for the holder of a key (K4)', async () => {
-      expect((await rowOf(ids.k1, ids.k1Revoked))?.revocation).toMatchObject({
+    it('is the same for a personal account (K1, read on its plan: a K1 right has no subscription, QĐ-115m) and for the holder of a key (K4)', async () => {
+      const k1Plan = await h.planOf(ids.k1);
+      const ofK1 = async (assignmentId: string) =>
+        (await pageOf({ planId: k1Plan, pageSize: 100 })).items.find((row) => row.id === assignmentId);
+      expect((await ofK1(ids.k1Revoked))?.revocation).toMatchObject({
         taskId: tasks.k1Revoked,
         status: 'QUEUED',
       });
-      expect((await rowOf(ids.k1, ids.k1Plain))?.revocation).toBeNull();
+      expect((await ofK1(ids.k1Plain))?.revocation).toBeNull();
       expect((await rowOf(ids.k4, ids.keyHolderRevoked))?.revocation).toMatchObject({
         taskId: tasks.keyHolderRevoked,
         status: 'QUEUED',
@@ -328,14 +331,14 @@ describe('the holders of a subscription and their revocation, over HTTP (integra
       for (const row of rows) expect(row.employee.employeeCode).toEqual(expect.any(String));
     });
 
-    it('agrees with the stock summary: the people who hold a K1 plan are the rights in force of its subscription', async () => {
+    it('QĐ-115m: a K1 plan has no row in the stock summary, and the people who hold it are the rights in force of the plan', async () => {
       const planId = await h.planOf(ids.k1);
-      const stock = h.dataOf<{ items: { stock: { kind: string; holders?: number } }[] }>(
+      const summary = h.dataOf<{ items: unknown[] }>(
         await request(h.server()).get('/api/v1/stock-summary').query({ planId }).set(h.as(h.it1)).expect(200),
-      ).items[0].stock;
-      const active = await pageOf({ subscriptionId: ids.k1, activeOnly: 'true', pageSize: 100 });
+      );
+      const active = await pageOf({ planId, activeOnly: 'true', pageSize: 100 });
 
-      expect(stock).toEqual({ kind: 'HOLDERS', holders: 2 });
+      expect(summary.items).toEqual([]);
       expect(active.pagination.totalItems).toBe(2);
       expect(active.items.map((row) => row.id)).not.toContain(ids.k1Ended);
     });

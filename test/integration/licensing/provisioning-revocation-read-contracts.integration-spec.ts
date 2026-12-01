@@ -199,7 +199,8 @@ describe('the reads and the hook of a revocation (integration, real PostgreSQL)'
           assignmentId: running.assignmentId,
           employeeId: running.employeeId,
           planId: await h.planOf(running.subscriptionId),
-          subscriptionId: running.subscriptionId,
+          // QĐ-115m: the right of a K1 plan names no subscription.
+          subscriptionId: null,
           taskId: running.taskId,
           accessUntil: h.inDays(36),
         },

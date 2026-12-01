@@ -115,7 +115,11 @@ describe('opening the revocation of a seat, the one gate of every source (integr
     const task = h.dataOf<{ task: RevocationTaskWire }>(await h.getTask(taskId, inChargeAccount).expect(200)).task;
     expect(task).toMatchObject({
       defaultResponsibleEmployeeId: inCharge,
-      inGeneralQueue: false,
+      // QĐ-118d: there is no general queue; the task says who may work it (the IT Admin in charge of the department of the holder).
+      awaitingItAdmin: false,
+      actingItAdmins: expect.arrayContaining([
+        expect.objectContaining({ id: inCharge, bySubstitute: false }),
+      ]) as unknown,
     });
   });
 

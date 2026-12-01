@@ -104,21 +104,28 @@ export class FakeGrantGate implements GrantRequestGate {
   }
 
   /** A request that is approved enough and not ended, for this person and plan, of this department (the seed one by default). */
-  grantable(employeeId: string, planId: string, departmentId: string = this.defaultDepartmentId): string {
-    return this.answer({
-      status: 'GRANTABLE',
-      seat: 'PERSONAL',
-      employeeId,
-      planId,
-      departmentId,
-      expectedEndDate: null,
-      termMonths: 6,
-      termBound: true,
-    });
+  grantable(
+    employeeId: string,
+    planId: string,
+    departmentId: string = this.defaultDepartmentId,
+    requestId?: string,
+  ): string {
+    return this.answer(
+      {
+        status: 'GRANTABLE',
+        seat: 'PERSONAL',
+        employeeId,
+        planId,
+        departmentId,
+        expectedEndDate: null,
+        termMonths: 6,
+        termBound: true,
+      },
+      requestId,
+    );
   }
 
-  answer(answer: GrantRequestAnswer): string {
-    const id = randomUUID();
+  answer(answer: GrantRequestAnswer, id: string = randomUUID()): string {
     this.answers.set(id, answer);
 
     return id;
@@ -249,16 +256,55 @@ export class ProvisioningHarness extends SeatHarness {
   async granted(
     employeeId: string,
     planId: string,
-    extra: { subscriptionId?: string; accountIdentifier?: string; account?: ApiAccount; departmentId?: string } = {},
+    extra: {
+      subscriptionId?: string;
+      accountIdentifier?: string;
+      account?: ApiAccount;
+      departmentId?: string;
+      purchase?: object;
+      /** The request is one of the module of requests that exists (see `realGrantable`), as a grant with a purchase needs. */
+      real?: boolean;
+    } = {},
   ): Promise<TaskWire> {
-    const { account, departmentId, ...body } = extra;
-    const response = await this.grant(
-      { requestId: this.gate.grantable(employeeId, planId, departmentId), ...body },
-      account,
-    );
+    const { account, departmentId, real, ...body } = extra;
+    const requestId = real
+      ? await this.realGrantable(employeeId, planId, departmentId)
+      : this.gate.grantable(employeeId, planId, departmentId);
+    const response = await this.grant({ requestId, ...body }, account);
     if (response.status !== 201) throw new Error(`grant: ${response.status} ${JSON.stringify(response.body)}`);
 
     return this.dataOf<{ task: TaskWire }>(response).task;
+  }
+
+  private requesters = 0;
+  private freeSoftwarePlan: string | null = null;
+
+  /**
+   * The id of a request of the module of requests that exists: it is made through its route by a new person of the seed department, for free
+   * internal software. A seat bought for a request keeps the id of the request in the ledger (`seat_changes.request_id` is a key to
+   * `access_requests`), which an answer of `gate` alone never makes. The answers of `gate` are what the grant reads of the request.
+   */
+  async realRequestId(): Promise<string> {
+    this.requesters += 1;
+    const code = `E-RQ-${this.requesters}`;
+    const requester = await this.account(code, await this.person(code));
+    this.freeSoftwarePlan ??= await this.plan('K5');
+    const response = await request(this.server())
+      .post('/api/v1/access-requests')
+      .set(this.as(requester))
+      .send({ planId: this.freeSoftwarePlan, businessReason: 'Gives the ledger of seats a request to name' });
+    if (response.status !== 201) throw new Error(`request: ${response.status} ${JSON.stringify(response.body)}`);
+
+    return this.dataOf<{ request: { id: string } }>(response).request.id;
+  }
+
+  /** As `gate.grantable`, with the id of a request that exists (`realRequestId`): for a grant with a purchase. */
+  async realGrantable(
+    employeeId: string,
+    planId: string,
+    departmentId: string = this.gate.defaultDepartmentId,
+  ): Promise<string> {
+    return this.gate.grantable(employeeId, planId, departmentId, await this.realRequestId());
   }
 
   /** The plan a subscription belongs to. */
