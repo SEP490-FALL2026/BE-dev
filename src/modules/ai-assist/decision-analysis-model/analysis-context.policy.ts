@@ -4,7 +4,8 @@ import type { AiProviderMode } from '../ai-service/ai-service.types';
 import type { AnalysisFacts } from '../decision-analysis/analysis-facts.types';
 import { questionCandidatesOf } from '../decision-analysis/decision-analysis-questions.policy';
 
-export const ANALYSIS_CONTEXT_VERSION = 'analysis-context-v1';
+// The fingerprint covers both the model input and the rules that interpret its answers.
+export const ANALYSIS_CONTEXT_VERSION = 'analysis-context-v2';
 const quoteableFacts = ['SAME_GROUP_HELD', 'DEPT_HAS_EQUIVALENT', 'EQUIVALENT_ASSESSED'] as const;
 const questionCodes = [
   'DUP_HELD',
@@ -114,7 +115,7 @@ function composeGroup(rows: readonly AnalysisFacts[]): ComposedAnalysisContext {
     label: truncate(label, 500),
     requestRef,
   }));
-  const people = new Set(candidates.slice(0, 12).map(({ employeeId }) => employeeId));
+  const people = new Set([...candidates.slice(0, 12), ...eligible].map(({ employeeId }) => employeeId));
   const questions = sorted
     .filter((source) => source.employeeId && people.has(source.employeeId))
     .flatMap((source) =>

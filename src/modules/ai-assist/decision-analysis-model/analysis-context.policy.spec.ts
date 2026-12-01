@@ -1,5 +1,5 @@
 import type { AnalysisFacts } from '../decision-analysis/analysis-facts.types';
-import { composeAnalysisContext, fingerprintOf } from './analysis-context.policy';
+import { ANALYSIS_CONTEXT_VERSION, composeAnalysisContext, fingerprintOf } from './analysis-context.policy';
 import { toStoredReadings } from './analysis-readings.policy';
 
 const source: AnalysisFacts = {
@@ -25,6 +25,13 @@ const source: AnalysisFacts = {
 const fingerprint = (row: AnalysisFacts) => fingerprintOf(composeAnalysisContext([row]), 'v1', 'MODEL');
 
 describe('analysis fingerprint', () => {
+  it('does not reuse analyses saved before the R2 interpretation rules', () => {
+    const context = composeAnalysisContext([source]);
+    expect(fingerprintOf(context, ANALYSIS_CONTEXT_VERSION, 'MODEL')).not.toBe(
+      fingerprintOf(context, 'analysis-context-v1', 'MODEL'),
+    );
+  });
+
   it('ignores amount changes but changes when reason, reply note or step changes', () => {
     const original = fingerprint(source);
     const costChanged = { ...source, facts: [source.facts[0], { ...source.facts[1], label: '200000' }] };
@@ -86,18 +93,39 @@ describe('analysis fingerprint', () => {
     );
   });
 
-  it('keeps the shared purpose for group members with only a deterministic term', () => {
+  it('keeps shared purpose for term-only members and assigns a question to a later model fact owner', () => {
     const termOnly = { ...source, subjectKind: 'GROUP' as const, facts: [source.facts[0]] };
-    const withQuoteableFacts = Array.from({ length: 12 }, (_, index) => ({
+    const withQuoteableFacts = Array.from({ length: 7 }, (_, index) => ({
       ...termOnly,
       employeeId: `other-${index}`,
       facts: [source.facts[0], { ...source.facts[1], code: 'DEPT_HAS_EQUIVALENT' as const }],
     }));
     const context = composeAnalysisContext([termOnly, ...withQuoteableFacts]);
-    expect(context.wire.relationTasks).toHaveLength(12);
+    expect(context.wire.relationTasks).toHaveLength(7);
+    expect(context.factPeople.get('F07')).toBe('other-6');
+    expect(context.questionPeople.get('Q07')).toBe('other-6');
+    expect(context.wire.questionSlots[6]).toEqual({
+      slot: 'Q07',
+      findingCode: 'DEPT_HAS_EQUIVALENT',
+      requestRef: 'R001',
+    });
     const reading = { purpose: 'STATES_TASK' as const, quote: 'Prepare operational reporting' };
-    expect(
-      toStoredReadings(context, { readings: { R001: reading }, relations: {}, pairs: {}, questions: {} }).tasks,
-    ).toEqual(expect.arrayContaining([{ ...reading, requestId: source.requestId, lineEmployeeId: source.employeeId }]));
+    const question = 'Which tasks require a separate tool?';
+    const stored = toStoredReadings(context, {
+      readings: { R001: reading },
+      relations: {},
+      pairs: {},
+      questions: { Q07: question },
+    });
+    expect(stored.tasks).toEqual(
+      [termOnly, ...withQuoteableFacts].map(({ requestId, employeeId }) => ({
+        ...reading,
+        requestId,
+        lineEmployeeId: employeeId,
+      })),
+    );
+    expect(stored.questions).toEqual([
+      { requestId: source.requestId, lineEmployeeId: 'other-6', findingCode: 'DEPT_HAS_EQUIVALENT', text: question },
+    ]);
   });
 });
