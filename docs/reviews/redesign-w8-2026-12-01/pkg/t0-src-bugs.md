@@ -9,5 +9,7 @@ Skill đã đọc: Skill Preflight trong `../PROGRESS-w8-tests.md`.
   mà không cố định Date. Thực tế service trả `2026-12-01`.
 - Source: `src/modules/requests/purchase-invoice/confirmation/purchase-invoice-confirmation.service.ts:57,94–102`.
 - Spec: cùng thư mục, `purchase-invoice-confirmation.service.spec.ts:159,187,225,254`.
-- Không sửa vì `src/**` ngoài quyền TEST. Ghi đủ tên/lý do ở `../FIX-TEST-w8-tests.md`.
+- Ban đầu không sửa vì `src/**` ngoài quyền TEST. Owner02/12 cấp ngoại lệ đúng unit spec:
+  đã cố định Date15/11/2026, restore sau ca, giữ mọi assertion; unit11/11PASS.
+  Không đổi service. Ghi đủ tên/lý do ở `../FIX-TEST-w8-tests.md`.
 - Chưa xác nhận lỗi nghiệp vụ; thay expected theo ngày chạy sẽ che clock fixture sai.

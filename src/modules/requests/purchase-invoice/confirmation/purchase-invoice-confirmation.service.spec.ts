@@ -144,6 +144,13 @@ function build(
 }
 
 describe('PurchaseInvoiceConfirmationService (W3-05)', () => {
+  beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-11-15T12:00:00.000Z'));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
   it('merges PRICE_QUANTITY_EXCEPTION mismatches and EXPECTED_AMOUNT into a single discrepancy case without duplicates', async () => {
     const row = makeRow({
       quantity: 12,
