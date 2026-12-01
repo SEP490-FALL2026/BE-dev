@@ -198,3 +198,13 @@ Kiểm local mỗi lần: `tsc --noEmit`, eslint đúng file đổi, `arch:check
 
 Còn đỏ sau R2-5 (mỗi ca có lý do ở `OVERNIGHT-DECISIONS-w8-tests.md` D-38, cần Owner/Opus chốt thiết kế):
 `pool-grant-avoided-cost` "R-E06 K2 ... 14/07", `pool-grant-avoided-cost` "R-E06: nothing is recorded for a grant with a purchase ...", `k4-key-pool-grant` "BR-MF1-09c".
+
+## Vòng R3 (02/12, Sonnet) — review Opus r2
+
+Làm I-1, I-2, D-38, M-1, M-2, M-4, M-5 (M-3, F-1..F-3 chỉ ghi nhận); chi tiết ở `FIX-TEST-w8-tests.md` (Vòng R3) và `OVERNIGHT-DECISIONS-w8-tests.md` D-39..D-41.
+Kiểm local: `tsc --noEmit`, eslint đúng file đổi, `arch:check`, `rules:check`, `test:gates` (gate `module-layout` bắt ca unit 433 dòng, đã gộp ca vào `assignment-tx.spec` bằng `it.each`), jest unit `src/modules/licensing/assignment` (ca I-2 thấy đỏ trước khi sửa src). Không chạy integration/HTTP/Docker local.
+
+| Mốc | Run | Hết đỏ | Còn lại | Tên đỏ mới | Ghi chú |
+| --- | --- | --- | --- | --- | --- |
+| R3-1 `6c1aab81d` | 46589547516 | 637 | 0 | 5 | năm ca của spec `pool-grant-avoided-cost-real` đỏ `EMPLOYEE.NOT_STARTED`: người dựng ở ngày thật, gửi Request ở ngày giả 14/07 |
+| R3-2 `a97a37449` | 46592924095 | 637 | 0 | 0 | người và phòng dựng trong `onBusinessDay`; mọi job test xanh (integration 1/2/3, inband, http-contract, e2e); `quality` đỏ chỉ ở bước `Audit production dependencies` (cross-spawn, điều phối sửa riêng) |
