@@ -4,6 +4,13 @@ import { Prisma, type PurchaseInvoiceReading } from '../../../generated/prisma/c
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AiProviderMode } from '../ai-service/ai-service.types';
+import {
+  claimNextSql,
+  expirePendingSql,
+  expireRunningSql,
+  notBeforeSql,
+  releaseToPendingSql,
+} from './ai-job-queue.repo';
 import { invoiceReadingFieldsJson, type CheckedAiPayload } from './invocation-content.json';
 
 export interface NewInvoiceReading {
@@ -47,7 +54,7 @@ export class InvoiceReadingRepo {
     const fields = input.subscriptionId ? JSON.stringify({ subscriptionId: input.subscriptionId }) : null;
     await (tx ?? this.prisma)
       .$executeRaw`INSERT INTO purchase_invoice_readings (id, organization_id, document_id, requested_by_app_user_id, kind, provider_mode, attempt, not_before, status, fields)
-      VALUES (${randomUUID()}::uuid, ${input.organizationId}::uuid, ${input.documentId}::uuid, ${input.requestedByAppUserId}::uuid, ${input.kind}, ${input.providerMode}::"AiProviderMode", ${input.attempt}::smallint, now() + CASE WHEN ${input.attempt}::int=2 THEN interval '30 seconds' ELSE interval '0 seconds' END, 'PENDING', ${fields}::jsonb)
+      VALUES (${randomUUID()}::uuid, ${input.organizationId}::uuid, ${input.documentId}::uuid, ${input.requestedByAppUserId}::uuid, ${input.kind}, ${input.providerMode}::"AiProviderMode", ${input.attempt}::smallint, ${notBeforeSql(input.attempt)}, 'PENDING', ${fields}::jsonb)
       ON CONFLICT (organization_id, document_id, provider_mode) WHERE status IN ('PENDING','RUNNING','COMPLETED','NOT_READABLE') DO NOTHING`;
     return this.findLive(input, tx);
   }
@@ -88,11 +95,9 @@ export class InvoiceReadingRepo {
   }
 
   async claimNext(): Promise<InvoiceReadingRecord | null> {
-    const rows = await this.prisma.$queryRaw<
-      PurchaseInvoiceReading[]
-    >(Prisma.sql`UPDATE purchase_invoice_readings SET status='RUNNING', started_at=now()
-      WHERE id=(SELECT id FROM purchase_invoice_readings WHERE status='PENDING' AND not_before<=now() ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
-      AND status='PENDING' RETURNING ${columns}`);
+    const rows = await this.prisma.$queryRaw<PurchaseInvoiceReading[]>(
+      claimNextSql('purchase_invoice_readings', columns),
+    );
     return rows[0] ? decode(rows[0]) : null;
   }
 
@@ -118,32 +123,30 @@ export class InvoiceReadingRepo {
     return count === 1;
   }
 
-  async releaseToPending(id: string, tx?: DbTx): Promise<boolean> {
+  async releaseToPending(
+    id: string,
+    tx?: DbTx,
+    delaySeconds?: number,
+    deferredForConfiguration = false,
+  ): Promise<boolean> {
     return (
-      (
-        await (tx ?? this.prisma).purchaseInvoiceReading.updateMany({
-          where: { id, status: 'RUNNING' },
-          data: { status: 'PENDING', invocationId: null, startedAt: null, finishedAt: null, errorCode: null },
-        })
-      ).count === 1
+      (await (tx ?? this.prisma).$executeRaw(
+        releaseToPendingSql('purchase_invoice_readings', id, delaySeconds, deferredForConfiguration),
+      )) === 1
     );
   }
 
   async expireRunning(tx?: DbTx): Promise<InvoiceReadingRecord[]> {
-    const rows = await (tx ?? this.prisma).$queryRaw<
-      PurchaseInvoiceReading[]
-    >(Prisma.sql`UPDATE purchase_invoice_readings SET status='FAILED', error_code='AI.PROVIDER_TIMEOUT', finished_at=now()
-      WHERE status='RUNNING' AND started_at<now()-interval '150 seconds' RETURNING ${columns}`);
+    const rows = await (tx ?? this.prisma).$queryRaw<PurchaseInvoiceReading[]>(
+      expireRunningSql('purchase_invoice_readings', columns),
+    );
     return rows.map(decode);
   }
 
   async expirePending(tx?: DbTx): Promise<InvoiceReadingRecord[]> {
-    const rows = await (tx ?? this.prisma).$queryRaw<
-      PurchaseInvoiceReading[]
-    >(Prisma.sql`UPDATE purchase_invoice_readings SET status='FAILED', error_code='AI.QUEUE_EXPIRED', finished_at=now()
-      WHERE status='PENDING' AND created_at<now()-interval '15 minutes'
-      AND NOT EXISTS (SELECT 1 FROM request_analyses WHERE started_at>now()-interval '150 seconds')
-      AND NOT EXISTS (SELECT 1 FROM purchase_invoice_readings WHERE started_at>now()-interval '150 seconds') RETURNING ${columns}`);
+    const rows = await (tx ?? this.prisma).$queryRaw<PurchaseInvoiceReading[]>(
+      expirePendingSql('purchase_invoice_readings', columns),
+    );
     return rows.map(decode);
   }
 }
