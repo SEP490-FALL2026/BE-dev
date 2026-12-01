@@ -205,8 +205,14 @@ Quy ước: mỗi mục `D-n` có câu hỏi, phương án, phương án đã ch
   ("Prisma Migrate detected that it was invoked by Claude Code"), cần biến đồng ý của người dùng; seed không tự đặt. Owner chạy `pnpm seed:reset` trên máy của mình để hoàn tất AC-7.
 - Đổi dấu phân cách `--` của pnpm được chấp nhận ở mọi vị trí.
 
-## D-32 — S5: flow cũ dùng người đã bỏ (xem kết quả nightly)
+## D-32 — S5: flow cũ dùng người đã bỏ; nightly không kiểm được nhánh này
 
-- `test/flows/mf1-request-contract` (NV-SALH, NV-ITOH), `mf2-abrupt-departure` (NV-MKT2) và `mf3-transfer` (NV-SALH làm trưởng phòng mới) còn tham chiếu người của v4 không còn trong v5 (phòng SAL, MKT, trưởng ITO).
-  Không nới test: các flow này chạy ở job `flows` của nightly; kết quả nightly của nhánh này quyết định phần sửa (ghi ở báo cáo cuối). Test unit và integration của seed đã chuyển hết sang v5.
-- Giới hạn thời gian: seed v5 đầy đủ 120–190 s trên máy local, dưới giới hạn 600000 ms của `it` seed tích hợp, nhưng CI chậm hơn nên giữ nguyên giới hạn, không tăng.
+- `nightly.yml` hard-code `ref: dev` ở bước checkout (log run `46586169761`: `ref: dev`), nên `gh workflow run nightly.yml --ref feat/w8-seed` chạy **mã của `dev`**, không phải của nhánh seed:
+  kết quả nightly (flows: 17 test hỏng, trùng tập hỏng của `dev`; mutation hỏng; integration chưa xong) **không** đo được tác động của lane seed. Các flow trên v5 vì vậy chỉ được kiểm khi nhánh vào `dev`
+  (hoặc khi Owner đổi ref của workflow); không chạy flows cục bộ (quy tắc). **CẦN OWNER** quyết định cách chạy flows cho nhánh này.
+- Đã sửa trong nhánh theo dữ liệu v5, không nới kiểm tra: `mf1-request-contract` (trưởng phòng sai là NV-DESH), `mf1-group-request` (hai nhân viên tạo trong flow, Zoom, nhà thầu NV-CTR1 tạo trong flow vì v5 không có nhà thầu),
+  `planId`/`subscriptionOf` nhận cả tên gói đầy đủ `Ứng dụng Gói`. Đã chạy bước duyệt nhu cầu nhóm bằng API thật trên DB seed v5 (Jira, Zoom: 200).
+- Còn tham chiếu người/dữ liệu của v4: `mf2-abrupt-departure` (NV-MKT2, 4 test đang `skip`), `mf3-transfer` (NV-SALH, NV-CTR1, đang `skip`), `mf1-request-contract` (gói Mailchimp, Cổng Nhân sự không có trong v5); các test này
+  đã hỏng hoặc `skip` trên `dev` trước nhánh này (baseline nightly 29/11), cần vòng viết lại flow riêng.
+- `seed-check-runtime.integration-spec` và `seed.integration-spec` (phòng `DES` thay `OPS`) sửa theo số đếm thật của v5 sau khi CI báo (run `46578316209`).
+- Giới hạn thời gian: seed v5 đầy đủ 120–190 s trên máy local, dưới giới hạn 600000 ms của `it` seed tích hợp; giữ nguyên giới hạn.
