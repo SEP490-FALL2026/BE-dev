@@ -138,12 +138,12 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
   });
 
   it('Giữ đóng KEPT không báo người giữ; Miễn trừ đóng EXEMPTED và ghi miễn trừ @B5', async () => {
-    // The dataset gives Jira to NV-ENG2, NV-ENG5 and NV-ENGH among Engineering: the holders here are NV-ENG3 and NV-ENG1, whose seat ends in six months.
-    // (NV-ENG3's GitHub seat of the first case is gone with the reclaim, so Jira is the plan of this case for both.)
-    await holdSeat('NV-ENG3', 'Jira Standard');
-    await holdSeat('NV-ENG1', 'Jira Standard', call().inDays(180));
-    const kept = await recommend('NV-ENG3', 'Jira Standard');
-    const exempt = await recommend('NV-ENG1', 'Jira Standard');
+    // The dataset gives Jira to NV-ENG2, NV-ENG5 and NV-ENGH among Engineering: the holders here are NV-ENG1 (kept) and NV-ENG3 (exempted, whose seat ends
+    // in six months). The kept one is not NV-ENG3: they were told of the revocation of the first case, and this case proves nobody is told of a keep.
+    await holdSeat('NV-ENG1', 'Jira Standard');
+    await holdSeat('NV-ENG3', 'Jira Standard', call().inDays(180));
+    const kept = await recommend('NV-ENG1', 'Jira Standard');
+    const exempt = await recommend('NV-ENG3', 'Jira Standard');
     await world.clock.sweep('ghostSeatQueue');
 
     expect((await decide('KEEP', kept.id)).status).toBe(201);

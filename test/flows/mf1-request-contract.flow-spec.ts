@@ -201,25 +201,24 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       expect(await world.facts.count('budget_commitments', 'request_id = $1', [pendingId])).toBe(0);
     });
 
-    it('IT Admin không tự thực hiện việc cấp cho chính mình khi còn IT Admin khác; IT Admin khác làm được #B0 @B0', async () => {
+    it('IT Admin phụ trách phòng tự cấp cho Request của chính mình (QĐ-118); IT Admin không phụ trách phòng đó bị 403 #B0 @B0', async () => {
       // The department of the IT Admins has no head on purpose in the dataset (their Requests wait, `WAITING_CONTROLLED`): the Super Admin names one first.
       await appointHead(world, 'ITO', { code: 'NV-ITH1', fullName: 'Trần Văn Thành' });
       const hr = await call().planId('Truy cập Cổng Nhân sự');
-      const own = await call().submitRequest('NV-ITA1', hr, { termMonths: 12 });
+      // NV-ITA3 answers for the department `ITO`: the work of the department is theirs, and an IT Admin of another department is not in charge of it.
+      const own = await call().submitRequest('NV-ITA3', hr, { termMonths: 12 });
       expect((await call().approveNeed('NV-ITH1', own)).status).toBe(200);
 
-      // Another usable IT Admin exists: the grant of one's own request is refused before any task is queued (QĐ-77m, R-D1).
-      const self = await call().post('NV-ITA1', '/provisioning-tasks', { requestId: own });
-      expect(self.status).toBe(403);
-      expect(call().codeOf(self)).toBe('PROVISIONING.ANOTHER_IT_ADMIN_NEEDED');
-      const queued = await call().post('NV-ITA2', '/provisioning-tasks', { requestId: own });
+      const other = await call().post('NV-ITA1', '/provisioning-tasks', { requestId: own });
+      expect(other.status).toBe(403);
+      expect(call().codeOf(other)).toBe('PROVISIONING.NOT_IN_CHARGE');
+      const queued = await call().post('NV-ITA3', '/provisioning-tasks', { requestId: own });
       expect(queued.status).toBe(201);
       const taskId = call().data<{ task: { id: string } }>(queued).task.id;
-      const other = await call().post('NV-ITA2', `/provisioning-tasks/${taskId}/claim`);
 
-      expect(other.status).toBe(200);
+      expect((await call().post('NV-ITA3', `/provisioning-tasks/${taskId}/claim`)).status).toBe(200);
       expect(
-        (await call().post('NV-ITA2', `/provisioning-tasks/${taskId}/complete`, { evidence: 'Đã cấp' })).status,
+        (await call().post('NV-ITA3', `/provisioning-tasks/${taskId}/complete`, { evidence: 'Đã cấp' })).status,
       ).toBe(200);
     });
   });

@@ -255,7 +255,7 @@ describe('F5-02 thu hồi ghế rảnh rồi IT ghi kết quả điều chỉnh 
   });
 
   it('kỳ đã có kết quả: không ghi lại được, số cần của kỳ cũ không còn đọc, kỳ mới là thuê bao nối tiếp #9 @B5', async () => {
-    const again = await call().post('NV-ITA1', '/subscription-renewals', {
+    const again = await call().post('NV-ITA2', '/subscription-renewals', {
       subscriptionId,
       choice: 'RENEW',
       outcome: 'AS_DECIDED',
