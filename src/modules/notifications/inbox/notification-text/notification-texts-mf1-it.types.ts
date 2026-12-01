@@ -42,23 +42,53 @@ export const MF1_IT_TEXTS = {
   STEP_ASSIGNED: {
     vi: {
       title: 'Bạn có việc cần xử lý',
-      message: 'Bạn được giao bước[ {stepKind:enum}] của yêu cầu {requestId:name} ({cause:enum}).',
+      message: {
+        by: 'stepKind',
+        cases: {
+          IT_ASSESSMENT:
+            'Bạn được giao bước[ {stepKind:enum}] của yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][ cho {beneficiaryEmployeeId:person}][ và {moreBeneficiaries} người khác][, phòng {departmentId:name}] ({cause:enum}).',
+        },
+        otherwise:
+          'Bạn được giao bước[ {stepKind:enum}] của yêu cầu {requestId:name}[ của {requesterEmployeeId:name}][ cho {beneficiaryEmployeeId:name}][ và {moreBeneficiaries} người khác][, phòng {departmentId:name}] ({cause:enum}).',
+      },
     },
     en: {
       title: 'You have a task to handle',
-      message: 'You have been assigned the[ {stepKind:enum}] step of request {requestId:name} ({cause:enum}).',
+      message: {
+        by: 'stepKind',
+        cases: {
+          IT_ASSESSMENT:
+            'You have been assigned the[ {stepKind:enum}] step of request {requestId:name}[ from {requesterEmployeeId:person}][ for {beneficiaryEmployeeId:person}][ and {moreBeneficiaries} more][, department {departmentId:name}] ({cause:enum}).',
+        },
+        otherwise:
+          'You have been assigned the[ {stepKind:enum}] step of request {requestId:name}[ from {requesterEmployeeId:name}][ for {beneficiaryEmployeeId:name}][ and {moreBeneficiaries} more][, department {departmentId:name}] ({cause:enum}).',
+      },
     },
   },
   STEP_CLOSED_BY_WITHDRAWAL: {
     vi: {
       title: 'Bước bạn phụ trách đã đóng',
-      message:
-        'Yêu cầu {requestId:name} đã được rút nên bước {stepKind:enum} bạn đang giữ được đóng. Bạn không cần xử lý nữa.',
+      message: {
+        by: 'stepKind',
+        cases: {
+          IT_ASSESSMENT:
+            'Yêu cầu {requestId:name}[ của {requesterEmployeeId:person}] đã được rút nên bước {stepKind:enum} bạn đang giữ được đóng. Bạn không cần xử lý nữa.',
+        },
+        otherwise:
+          'Yêu cầu {requestId:name}[ của {requesterEmployeeId:name}] đã được rút nên bước {stepKind:enum} bạn đang giữ được đóng. Bạn không cần xử lý nữa.',
+      },
     },
     en: {
       title: 'A step you held was closed',
-      message:
-        'Request {requestId:name} was withdrawn, so the {stepKind:enum} step you held is closed. You do not need to act on it any more.',
+      message: {
+        by: 'stepKind',
+        cases: {
+          IT_ASSESSMENT:
+            'Request {requestId:name}[ from {requesterEmployeeId:person}] was withdrawn, so the {stepKind:enum} step you held is closed. You do not need to act on it any more.',
+        },
+        otherwise:
+          'Request {requestId:name}[ from {requesterEmployeeId:name}] was withdrawn, so the {stepKind:enum} step you held is closed. You do not need to act on it any more.',
+      },
     },
   },
   WITHDRAWAL_AWAITING_IT_CLOSE: {

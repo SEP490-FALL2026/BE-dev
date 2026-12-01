@@ -79,6 +79,10 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
         requestId: sent.id,
         stepKind: 'NEED',
         cause: 'SUBMITTED',
+        requesterEmployeeId: u.member.employeeId,
+        beneficiaryEmployeeId: null,
+        moreBeneficiaries: 0,
+        departmentId: u.department.id,
       });
 
       await h.decide(sent.id, { decision: 'APPROVE' }, u.head.account).expect(200);
@@ -363,7 +367,15 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
         'REQUEST_WAITING_ENDED',
       ]);
       expect((await h.noticesOf(successor.employeeId, 'STEP_ASSIGNED')).map((row) => row.params)).toEqual([
-        { requestId: sent.id, stepKind: 'NEED', cause: 'WAIT_ENDED' },
+        {
+          requestId: sent.id,
+          stepKind: 'NEED',
+          cause: 'WAIT_ENDED',
+          requesterEmployeeId: u.member.employeeId,
+          beneficiaryEmployeeId: null,
+          moreBeneficiaries: 0,
+          departmentId: u.department.id,
+        },
       ]);
     });
   });
@@ -460,6 +472,7 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       expect((await h.noticesOf(u.head.employeeId, 'STEP_CLOSED_BY_WITHDRAWAL'))[0].params).toEqual({
         requestId: sent.id,
         stepKind: 'NEED',
+        requesterEmployeeId: u.member.employeeId,
       });
       expect(await h.codesFor(u.member.employeeId, sent.id)).toEqual(['REQUEST_SUBMITTED']);
     });
@@ -477,6 +490,7 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       expect((await h.noticesOf(h.boss.employeeId, 'STEP_CLOSED_BY_WITHDRAWAL'))[0].params).toEqual({
         requestId: id,
         stepKind: 'SPEND_APPROVAL',
+        requesterEmployeeId: u.member.employeeId,
       });
     });
 

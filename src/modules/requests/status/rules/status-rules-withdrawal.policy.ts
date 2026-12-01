@@ -35,7 +35,7 @@ export const WITHDRAWAL_RULES: Readonly<Record<string, StatusRule>> = {
           .map(([employeeId, stepKind]) => ({
             recipients: [employeeId],
             code: 'STEP_CLOSED_BY_WITHDRAWAL' as const,
-            params: { requestId: request.id, stepKind },
+            params: { requestId: request.id, stepKind, requesterEmployeeId: request.requesterEmployeeId },
           })),
       ];
     },

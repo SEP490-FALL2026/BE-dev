@@ -62,6 +62,15 @@ const VARIANT_DOMAINS: Readonly<Record<string, Domain>> = {
   'RETURN_REQUESTED.source': { values: ['EMPLOYEE_RETURN', 'HEAD_CONFIRMATION'] },
   // `null`/absent (the head) and an old row without the key take the `otherwise`; only `NO_HOLDER` has a case.
   'SPEND_QUEUE_REMINDER.cause': { values: ['NO_HOLDER'] },
+  // Only `IT_ASSESSMENT` (IT Admin reader) prints employee code via `:person`; other steps use `:name` (`otherwise`).
+  'STEP_ASSIGNED.stepKind': {
+    values: ['NEED', 'IT_ASSESSMENT', 'SPEND_APPROVAL', 'FINANCE_REVIEW'],
+    viaOtherwise: ['NEED', 'SPEND_APPROVAL', 'FINANCE_REVIEW'],
+  },
+  'STEP_CLOSED_BY_WITHDRAWAL.stepKind': {
+    values: ['NEED', 'IT_ASSESSMENT', 'SPEND_APPROVAL', 'FINANCE_REVIEW'],
+    viaOtherwise: ['NEED', 'SPEND_APPROVAL', 'FINANCE_REVIEW'],
+  },
   // A row written before the key existed is the holder's.
   'STEP_SLA_REMINDER.recipientRole': { values: ['REQUESTER', 'HOLDER'], viaOtherwise: ['HOLDER'] },
   // A row of before `SBF-20` v3.1 has no `commitment`: it takes the `otherwise`, the sentence of the old milestone.

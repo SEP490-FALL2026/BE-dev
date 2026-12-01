@@ -100,3 +100,89 @@ describe('requestPeopleParams and REQUEST_READY_FOR_GRANT (notify-clarity T4)', 
     expect(planned[1].params.audience).toBe('SUPER_ADMIN');
   });
 });
+
+describe('STEP_ASSIGNED (8 emitters) and STEP_CLOSED_BY_WITHDRAWAL (notify-clarity T5)', () => {
+  const step = { resourceType: 'ACCESS_REQUEST_STEP', resourceId: 'b0000000-0000-4000-8000-000000000002' } as const;
+
+  it.each([
+    [
+      'NEED_STEP_ROUTED',
+      event('ACCESS_REQUEST.NEED_STEP_ROUTED', { outcome: 'ASSIGNED', assigneeEmployeeId: PEOPLE.head }),
+      facts(),
+      'NEED',
+      'SUBMITTED',
+    ],
+    [
+      'NEED_APPROVED -> IT_ASSESSMENT',
+      event('ACCESS_REQUEST.NEED_APPROVED', { requestState: 'AWAITING_IT_ASSESSMENT' }),
+      facts({ request: requestFacts({ branch: 'NEW_SOFTWARE' }), assessmentHolderEmployeeId: PEOPLE.itAdmin }),
+      'IT_ASSESSMENT',
+      'ASSESSMENT',
+    ],
+    [
+      'ASSESSMENT_REQUESTED ONE_STEP',
+      event('ACCESS_REQUEST.ASSESSMENT_REQUESTED', { routingMode: 'ONE_STEP', itAdminEmployeeId: PEOPLE.itAdmin }),
+      facts({ request: requestFacts({ branch: 'NEW_SOFTWARE' }) }),
+      'IT_ASSESSMENT',
+      'SUBMITTED',
+    ],
+    [
+      'RESUBMITTED',
+      event('ACCESS_REQUEST.RESUBMITTED', { reopenedStepKind: 'NEED', assigneeEmployeeIds: PEOPLE.head }),
+      facts(),
+      'NEED',
+      'RESUBMITTED',
+    ],
+    [
+      'STEP_ASSIGNED_FROM_WAIT',
+      event('ACCESS_REQUEST.STEP_ASSIGNED_FROM_WAIT', { stepKind: 'NEED', assigneeEmployeeId: PEOPLE.head }, step),
+      facts(),
+      'NEED',
+      'WAIT_ENDED',
+    ],
+    [
+      'STEP_REDETERMINED',
+      event('ACCESS_REQUEST.STEP_REDETERMINED', { stepKind: 'NEED', assigneeEmployeeId: PEOPLE.approver }, step),
+      facts(),
+      'NEED',
+      'REASSIGNED',
+    ],
+    [
+      'BUDGET_CHECKED ONE_STEP',
+      event('ACCESS_REQUEST.BUDGET_CHECKED', {
+        routingMode: 'ONE_STEP',
+        opened: 'SPEND_APPROVAL',
+        spendAssigneeEmployeeId: PEOPLE.approver,
+      }),
+      facts(),
+      'SPEND_APPROVAL',
+      'SUBMITTED',
+    ],
+    [
+      'RESERVE_CONFIRMED via CONFIRMATION',
+      event('ACCESS_REQUEST.RESERVE_CONFIRMED', {
+        via: 'CONFIRMATION',
+        spendAssigneeEmployeeId: PEOPLE.approver,
+      }),
+      facts(),
+      'SPEND_APPROVAL',
+      'SPEND_SENT',
+    ],
+  ])('includes requestPeopleParams on STEP_ASSIGNED for %s', (_label, ev, f, stepKind, cause) => {
+    const notice = plan(ev, f).find((item) => item.code === 'STEP_ASSIGNED');
+    expect(notice?.params).toEqual({ requestId: REQUEST_ID, stepKind, cause, ...SELF_REQUEST_PEOPLE });
+  });
+
+  it('includes requesterEmployeeId on STEP_CLOSED_BY_WITHDRAWAL', () => {
+    const planned = plan(
+      event('ACCESS_REQUEST.WITHDRAWN', { withdrawnByEmployeeId: PEOPLE.requester }),
+      facts({ closedStepHolders: [{ kind: 'NEED', employeeId: PEOPLE.head }] }),
+    );
+    const closed = planned.find((item) => item.code === 'STEP_CLOSED_BY_WITHDRAWAL');
+    expect(closed?.params).toEqual({
+      requestId: REQUEST_ID,
+      stepKind: 'NEED',
+      requesterEmployeeId: PEOPLE.requester,
+    });
+  });
+});

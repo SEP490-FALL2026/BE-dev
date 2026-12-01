@@ -14,25 +14,6 @@ function baseParams(code: InAppNotificationCode): Record<string, unknown> {
 describe('MF-1 IT notification texts (notify-clarity)', () => {
   it('keeps the words of the remaining moved codes', () => {
     const expected: readonly [InAppNotificationCode, NotificationLocale, string, string][] = [
-      ['STEP_ASSIGNED', 'vi', 'Bạn có việc cần xử lý', 'Bạn được giao bước X của yêu cầu (không rõ tên) (X).'],
-      [
-        'STEP_ASSIGNED',
-        'en',
-        'You have a task to handle',
-        'You have been assigned the X step of request (unnamed) (X).',
-      ],
-      [
-        'STEP_CLOSED_BY_WITHDRAWAL',
-        'vi',
-        'Bước bạn phụ trách đã đóng',
-        'Yêu cầu (không rõ tên) đã được rút nên bước X bạn đang giữ được đóng. Bạn không cần xử lý nữa.',
-      ],
-      [
-        'STEP_CLOSED_BY_WITHDRAWAL',
-        'en',
-        'A step you held was closed',
-        'Request (unnamed) was withdrawn, so the X step you held is closed. You do not need to act on it any more.',
-      ],
       [
         'WITHDRAWAL_AWAITING_IT_CLOSE',
         'vi',
@@ -172,6 +153,111 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
     ];
     for (const [params, locale, title, message] of cases) {
       expect(renderNotificationText('REQUEST_READY_FOR_GRANT', params, locale, names)).toEqual({ title, message });
+    }
+  });
+
+  it('renders STEP_ASSIGNED and STEP_CLOSED_BY_WITHDRAWAL with :name for non-IT steps, :person for IT_ASSESSMENT, and legacy R-OLD (vi and en)', () => {
+    const AN = '00000000-0000-0000-0000-000000000001';
+    const BINH = '00000000-0000-0000-0000-000000000002';
+    const REQ = '00000000-0000-0000-0000-000000000003';
+    const DES = '00000000-0000-0000-0000-000000000004';
+    const names = new Map([
+      ['EMPLOYEE:' + AN, 'Nguyễn Văn An'],
+      ['EMPLOYEE:' + BINH, 'Trần Thị Bình'],
+      ['EMPLOYEE_DETAIL:' + AN, 'Nguyễn Văn An (NV0001)'],
+      ['EMPLOYEE_DETAIL:' + BINH, 'Trần Thị Bình (NV0002)'],
+      ['REQUEST:' + REQ, 'Figma – Professional'],
+      ['DEPARTMENT:' + DES, 'Thiết kế'],
+    ]);
+
+    const needSelf = {
+      requestId: REQ,
+      stepKind: 'NEED',
+      cause: 'SUBMITTED',
+      requesterEmployeeId: AN,
+      beneficiaryEmployeeId: null,
+      moreBeneficiaries: 0,
+      departmentId: DES,
+    };
+    const itGroup = {
+      requestId: REQ,
+      stepKind: 'IT_ASSESSMENT',
+      cause: 'ASSESSMENT',
+      requesterEmployeeId: BINH,
+      beneficiaryEmployeeId: AN,
+      moreBeneficiaries: 2,
+      departmentId: DES,
+    };
+    const assignedCases: readonly [Record<string, unknown>, NotificationLocale, string][] = [
+      [
+        needSelf,
+        'vi',
+        'Bạn được giao bước duyệt nhu cầu của yêu cầu Figma – Professional của Nguyễn Văn An, phòng Thiết kế (yêu cầu mới gửi).',
+      ],
+      [
+        needSelf,
+        'en',
+        'You have been assigned the need approval step of request Figma – Professional from Nguyễn Văn An, department Thiết kế (newly sent).',
+      ],
+      [
+        itGroup,
+        'vi',
+        'Bạn được giao bước đánh giá của IT Admin của yêu cầu Figma – Professional của Trần Thị Bình (NV0002) cho Nguyễn Văn An (NV0001) và 2 người khác, phòng Thiết kế (nhu cầu đã duyệt, cần đánh giá).',
+      ],
+      [
+        itGroup,
+        'en',
+        'You have been assigned the IT assessment step of request Figma – Professional from Trần Thị Bình (NV0002) for Nguyễn Văn An (NV0001) and 2 more, department Thiết kế (need approved, assessment needed).',
+      ],
+      [
+        { requestId: REQ, stepKind: 'NEED', cause: 'SUBMITTED' },
+        'vi',
+        'Bạn được giao bước duyệt nhu cầu của yêu cầu Figma – Professional (yêu cầu mới gửi).',
+      ],
+      [
+        { requestId: REQ, stepKind: 'IT_ASSESSMENT', cause: 'ASSESSMENT' },
+        'en',
+        'You have been assigned the IT assessment step of request Figma – Professional (need approved, assessment needed).',
+      ],
+    ];
+    for (const [params, locale, message] of assignedCases) {
+      expect(renderNotificationText('STEP_ASSIGNED', params, locale, names).message).toBe(message);
+    }
+
+    const closedCases: readonly [Record<string, unknown>, NotificationLocale, string][] = [
+      [
+        { requestId: REQ, stepKind: 'NEED', requesterEmployeeId: BINH },
+        'vi',
+        'Yêu cầu Figma – Professional của Trần Thị Bình đã được rút nên bước duyệt nhu cầu bạn đang giữ được đóng. Bạn không cần xử lý nữa.',
+      ],
+      [
+        { requestId: REQ, stepKind: 'NEED', requesterEmployeeId: BINH },
+        'en',
+        'Request Figma – Professional from Trần Thị Bình was withdrawn, so the need approval step you held is closed. You do not need to act on it any more.',
+      ],
+      [
+        { requestId: REQ, stepKind: 'IT_ASSESSMENT', requesterEmployeeId: BINH },
+        'vi',
+        'Yêu cầu Figma – Professional của Trần Thị Bình (NV0002) đã được rút nên bước đánh giá của IT Admin bạn đang giữ được đóng. Bạn không cần xử lý nữa.',
+      ],
+      [
+        { requestId: REQ, stepKind: 'IT_ASSESSMENT', requesterEmployeeId: BINH },
+        'en',
+        'Request Figma – Professional from Trần Thị Bình (NV0002) was withdrawn, so the IT assessment step you held is closed. You do not need to act on it any more.',
+      ],
+      [
+        { requestId: REQ, stepKind: 'NEED' },
+        'vi',
+        'Yêu cầu Figma – Professional đã được rút nên bước duyệt nhu cầu bạn đang giữ được đóng. Bạn không cần xử lý nữa.',
+      ],
+      [
+        { requestId: REQ, stepKind: 'IT_ASSESSMENT' },
+        'en',
+        'Request Figma – Professional was withdrawn, so the IT assessment step you held is closed. You do not need to act on it any more.',
+      ],
+    ];
+    for (const [params, locale, message] of closedCases) {
+      expect(renderNotificationText('STEP_CLOSED_BY_WITHDRAWAL', params, locale, names).message).toBe(message);
     }
   });
 });

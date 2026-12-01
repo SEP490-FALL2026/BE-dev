@@ -2,6 +2,7 @@ import {
   PEOPLE,
   REQUEST_ID,
   RETURN_ID,
+  SELF_REQUEST_PEOPLE,
   STEP_ID,
   delegatedFacts,
   event,
@@ -38,7 +39,11 @@ describe('what the inbox tells about a withdrawal, a step that moves or waits, a
         `${PEOPLE.approver}:STEP_CLOSED_BY_WITHDRAWAL`,
       ]);
       expect(planned[0].params).toEqual({ requestId: REQUEST_ID, byRequester: false, reason: 'Not this quarter' });
-      expect(planned[2].params).toEqual({ requestId: REQUEST_ID, stepKind: 'SPEND_APPROVAL' });
+      expect(planned[2].params).toEqual({
+        requestId: REQUEST_ID,
+        stepKind: 'SPEND_APPROVAL',
+        requesterEmployeeId: PEOPLE.requester,
+      });
     });
 
     it('needs no reason when the requester withdrew for themselves, and does not tell them (row 9)', () => {
@@ -180,7 +185,12 @@ describe('what the inbox tells about a withdrawal, a step that moves or waits, a
       );
 
       expect(told(planned)).toEqual([`${PEOPLE.requester}:REQUEST_WAITING_ENDED`, `${PEOPLE.head}:STEP_ASSIGNED`]);
-      expect(planned[1].params).toEqual({ requestId: REQUEST_ID, stepKind: 'NEED', cause: 'WAIT_ENDED' });
+      expect(planned[1].params).toEqual({
+        requestId: REQUEST_ID,
+        stepKind: 'NEED',
+        cause: 'WAIT_ENDED',
+        ...SELF_REQUEST_PEOPLE,
+      });
     });
 
     it('tells only the new holder when a step moved from one person to another (row 15)', () => {
