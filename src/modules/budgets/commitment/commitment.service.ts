@@ -185,7 +185,14 @@ export class CommitmentService {
         for (const alloc of spread.allocations) {
           await this.commitmentMonths.addReleased(tx, row.id, alloc.month, alloc.takeMinor);
         }
-        item = { ...item, takeMinor: spread.totalTakenMinor, leftMinor: heldOf(row) - spread.totalTakenMinor };
+        const residual = item.takeMinor - spread.totalTakenMinor;
+        if (residual > 0n) {
+          this.logger.warn(
+            `Releasing residual ${residual.toString()} minor on commitment ${row.id} because month slices held less than commitment balance.`,
+          );
+        }
+        const totalTakeMinor = spread.totalTakenMinor + (residual > 0n ? residual : 0n);
+        item = { ...item, takeMinor: totalTakeMinor, leftMinor: heldOf(row) - totalTakeMinor };
       }
       await this.give(tx, actor, row, item, {
         reason: 'REMAINDER',

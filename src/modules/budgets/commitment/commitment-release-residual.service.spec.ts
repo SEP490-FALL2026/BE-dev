@@ -128,4 +128,70 @@ describe('CommitmentService full release with skewed or empty month slices (S6, 
     expect(releaseRepo).not.toHaveBeenCalled();
     expect(warnSpy).not.toHaveBeenCalled();
   });
+
+  it('M4: releaseRemainder releases full commitment balance when slices hold less or 0 and warns', async () => {
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    for (const [slices, expectedSliceSum] of [
+      [
+        [
+          { month: '2027-07-01', shareMinor: 500_000n, appliedMinor: 0n, releasedMinor: 0n },
+          { month: '2027-08-01', shareMinor: 300_000n, appliedMinor: 0n, releasedMinor: 0n },
+        ],
+        800_000n,
+      ],
+      [[{ month: '2027-07-01', shareMinor: 500_000n, appliedMinor: 500_000n, releasedMinor: 0n }], 0n],
+    ] as const) {
+      warnSpy.mockClear();
+      const row = {
+        id: 'c-rem',
+        organizationId: 'org-1',
+        requestId: 'req-rem',
+        costCenterId: COST_CENTER,
+        year: 2027,
+        amountMinor: 1_000_000n,
+        releasedMinor: 0n,
+        appliedMinor: 0n,
+        seatMonthlyMinor: 500_000n,
+        currency: 'VND',
+        state: 'HELD' as const,
+        attachedVersionId: 'v-1',
+      };
+      const releaseRepo = jest.fn(
+        (_tx: DbTx, _row: unknown, input: { takeMinor: bigint; reason: string; reasonText: string | null }) =>
+          Promise.resolve({
+            id: row.id,
+            year: row.year,
+            currency: row.currency,
+            amountMinor: input.takeMinor,
+            heldMinor: row.amountMinor - input.takeMinor,
+            state: 'RELEASED',
+          }),
+      );
+      const addReleased = jest.fn<Promise<void>, [DbTx, string, string, bigint]>().mockResolvedValue(undefined);
+      const guard = new CommitmentReleaseGuardHook();
+      guard.bind({ canReleaseRemainder: () => Promise.resolve(true) });
+      const service = new CommitmentService(
+        { run: <T>(fn: (tx: DbTx) => Promise<T>) => fn(TX) } as unknown as TransactionRunner,
+        { lockById: jest.fn().mockResolvedValue(row), release: releaseRepo } as unknown as CommitmentRepo,
+        {} as BudgetFactsService,
+        { record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditApi,
+        guard,
+        new CommitmentRequestFactsHook(),
+        {
+          lockOfCommitment: jest.fn().mockResolvedValue(slices.map((s) => ({ ...s, settledAt: null }))),
+          addReleased,
+        } as unknown as CommitmentMonthService,
+        { watch: jest.fn(), settle: jest.fn() } as unknown as ThresholdAlertService,
+      );
+      jest.spyOn(service, 'page').mockResolvedValue({ items: [{ id: 'c-rem' } as never], pagination: {} as never });
+
+      await service.releaseRemainder({ employeeId: 'fin-1' } as never, 'c-rem', 'Manual release');
+
+      const sliceSum = addReleased.mock.calls.reduce((sum, call) => sum + call[3], 0n);
+      expect(sliceSum).toBe(expectedSliceSum);
+      expect(releaseRepo).toHaveBeenCalledTimes(1);
+      expect(releaseRepo.mock.calls[0]?.[2]).toMatchObject({ takeMinor: 1_000_000n, reason: 'REMAINDER' });
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+    }
+  });
 });
