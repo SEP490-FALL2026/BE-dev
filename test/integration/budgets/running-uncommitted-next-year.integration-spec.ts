@@ -111,11 +111,18 @@ describe('running uncommitted cost of the year after, over real requests and sea
 
     return (await facts.ofYear(year, TODAY())).get(u.department.unitId) ?? 0n;
   };
-  const seatOf = (person: Colleague, set: string, value: string | null) =>
-    h.ctx.sql.query(`UPDATE license_assignments SET ${set} WHERE employee_id = $1 AND source = 'REQUEST'`, [
-      person.employeeId,
-      ...(value === null ? [] : [value]),
-    ]);
+  /** The last day of a seat is never edited through the app (a renewal is a new record): the test sets the day a seat of an older release holds, with the guard off. */
+  const seatOf = async (person: Colleague, set: string, value: string | null): Promise<void> => {
+    await h.ctx.sql.query('ALTER TABLE license_assignments DISABLE TRIGGER USER');
+    try {
+      await h.ctx.sql.query(`UPDATE license_assignments SET ${set} WHERE employee_id = $1 AND source = 'REQUEST'`, [
+        person.employeeId,
+        ...(value === null ? [] : [value]),
+      ]);
+    } finally {
+      await h.ctx.sql.query('ALTER TABLE license_assignments ENABLE TRIGGER USER');
+    }
+  };
 
   it('counts each seat of the group by the share of its person, and a person whose seat is closed holds nothing: 2 × 4.800.000 = 9.600.000', async () => {
     const u = await unit();
