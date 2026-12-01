@@ -8,7 +8,7 @@ const wire: AnalysisContextV2 = {
       softwareName: 'Writer',
       planName: 'Standard',
       termLabel: null,
-      reason: 'Use Writer for monthly reporting',
+      reason: 'I use Writer for monthly reporting',
       replyNote: null,
     },
   ],
@@ -104,6 +104,39 @@ describe('analysis postcheck', () => {
     const result = postCheck(context, { ...fixture, relations: { R001_F01: { relation, quote } } });
     expect(result?.relations.R001_F01).toEqual({ relation: expected, quote: expected === 'SILENT' ? null : quote });
   });
+
+  it.each([
+    ['Em chưa dùng Canva bao giờ, cần Figma', 'SILENT', null],
+    ['Em có Canva đâu, cần Figma', 'SILENT', null],
+    ['Em đã dùng Canva chưa?', 'SILENT', null],
+    ['Khách hàng đang dùng Canva để vẽ.', 'SILENT', null],
+    ['Không phải em đang dùng Canva.', 'SILENT', null],
+    ['Em đang dùng cAnVa để dựng mẫu.', 'CONSISTENT', 'cAnVa'],
+    ['I use CANVA for mockups.', 'CONSISTENT', 'CANVA'],
+  ] as const)('only promotes affirmative applicant ownership or use: %s', (reason, relation, quote) => {
+    const context = {
+      ...wire,
+      requests: [{ ...wire.requests[0], reason }],
+      facts: [{ ...wire.facts[0], label: 'Canva' }],
+    };
+    expect(postCheck(context, fixture)?.relations.R001_F01).toEqual({ relation, quote });
+  });
+
+  it.each(['Em chưa dùng Canva bao giờ, cần Figma', 'Khách hàng dùng Canva để vẽ.'])(
+    'downgrades an explicit model CONSISTENT when the source shows the opposite: %s',
+    (reason) => {
+      const context = {
+        ...wire,
+        requests: [{ ...wire.requests[0], reason }],
+        facts: [{ ...wire.facts[0], label: 'Canva' }],
+      };
+      const relations = { R001_F01: { relation: 'CONSISTENT', quote: 'Canva' } };
+      expect(postCheck(context, { ...fixture, relations })?.relations.R001_F01).toEqual({
+        relation: 'SILENT',
+        quote: null,
+      });
+    },
+  );
 
   it('allows digits only as part of an actual tool or plan label in a follow-up question', () => {
     const context = { ...wire, requests: [{ ...wire.requests[0], planName: 'Microsoft 365' }] };

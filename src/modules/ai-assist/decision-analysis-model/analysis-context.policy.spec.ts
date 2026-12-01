@@ -25,10 +25,10 @@ const source: AnalysisFacts = {
 const fingerprint = (row: AnalysisFacts) => fingerprintOf(composeAnalysisContext([row]), 'v1', 'MODEL');
 
 describe('analysis fingerprint', () => {
-  it('does not reuse analyses saved before the R3 interpretation rules', () => {
+  it('does not reuse analyses saved before the R4 interpretation rules', () => {
     const context = composeAnalysisContext([source]);
     expect(fingerprintOf(context, ANALYSIS_CONTEXT_VERSION, 'MODEL')).not.toBe(
-      fingerprintOf(context, 'analysis-context-v2', 'MODEL'),
+      fingerprintOf(context, 'analysis-context-v3', 'MODEL'),
     );
   });
 
