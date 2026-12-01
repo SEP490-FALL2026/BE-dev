@@ -4,6 +4,28 @@ Skill đã đọc: Skill Preflight ở `PROGRESS-w8-tests.md` (debugging, TDD, e
 be-quick-check, verification-before-completion, incremental-implementation, git/worktrees,
 dispatching-parallel-agents, Ponytail full).
 
+## CI các mốc đã hoàn tất — trước rollback/repair1
+
+| Mốc / run       | Hết đỏ nền | Còn đỏ nền | Tên mới | Trạng thái |
+| --------------- | ---------- | ---------- | ------- | ---------- |
+| T2 /46500977383 | 153        | 484        | 20      | failure    |
+| T4 /46502873751 | 234        | 403        | 20      | failure    |
+| T6 /46504878614 | 272        | 365        | 18      | failure    |
+
+HTTP contract/integration-inband/e2e-smoke xanh ở cả3. Quality vẫn4 unit clock đỏ,
+994 suites/10919 tests PASS. T6 mới18=14 lỗi T2 cast enum sai+4 unit ngoàiTEST.
+T2 đã dừng, lưu patch và hoàn tác4 file trong cd1b9137; không đổi source/gate/assertion.
+Các số trên không phải số đo sau rollback hoặc các repair f09b1ed0/afe61c5e/14adb604.
+Chi tiết mọi tên/nhóm lỗi đầu/diff thông điệp ở `NOTE MD/CodexCron/w8-ci-ID/`.
+
+T0 regression6, T1 regression7, T3 regression3 đã PASS trên PostgreSQL CI. Bốn ca
+integration mới ở T0 đều đã PASS trong CI T6 (spend reply, lock race, invoice pool,
+unit cost);4 tên mới còn ngoài scope sau khi loại lỗi T2 là unit clock, chưa chấp nhận đỏ.
+
+9 case500 mua ghế có FK `seat_changes_request_id_fkey`: fake grant request chỉ ở Map,
+không có row access_requests. Root fixture đã chứng minh, chưa có patch bảo toàn
+custom term/IDs/outcomes bằng real flow; xem `pkg/t3.md`, không gọi đây là source bug.
+
 ## Quality T0 — CI 46490975786, job 142103350192
 
 Job quality: **1 failed / 994 passed suites; 4 failed / 10919 passed tests**.

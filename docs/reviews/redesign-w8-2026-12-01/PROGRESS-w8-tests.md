@@ -17,10 +17,7 @@ Skill đã đọc: `superpowers:using-superpowers`, `agent-skills:using-agent-sk
   lint chỉ file sửa, `NODE_OPTIONS=--max-old-space-size=4096`; Jest unit chỉ spec sửa,
   `CI=true`, `--maxWorkers=2`; lệnh nặng tuần tự. Full test chỉ chạy trên CI GitHub.
 - Primary sửa/kiểm/push tuần tự; subagent `tx_readonly_audit` chỉ đọc và trả bằng chứng TX.
-- Cron Windows `Codex-W8-Tests-Ping-2h30`: Ready, interval `PT2H30M`, thread
-  `01a22dc3-c5b0-7f70-be71-fd9035576ab3`. Script và log ở `NOTE MD/CodexCron/`.
-  NextRun lúc kiểm: 04:16:31 ngày 01/12/2026 UTC+07. Chỉ chạy khi user đăng nhập;
-  queue/resume thực chưa được thử để không tiêm ping vào lượt đang thực thi.
+- Owner yêu cầu tắt cron ngày 01/12/2026: task `Codex-W8-Tests-Ping-2h30` đã xác minh `Disabled`, `Enabled=False`. Chỉ tiếp tục khi Owner ping; không tự bật lại.
 
 ## Chuẩn bị và nền
 
@@ -37,18 +34,28 @@ Skill đã đọc: `superpowers:using-superpowers`, `agent-skills:using-agent-sk
 
 ## Gói
 
-| Gói | SHA                                    | Trạng thái                                                      | Kiểm tra / CI                                                                     | Hết đỏ / còn đỏ / đỏ mới                                 |
-| --- | -------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| TX  | `9e2c330ae`                            | đã push; 16 ca/4 file chờ Owner; không xóa                      | rules:check 565 files/4240 links/0 errors; diff --check exit 0                    | chưa áp dụng                                             |
-| T0  | `649549951` + `cd552651`               | CI đầu failure; 6 regression PASS; đang sửa hồi quy fixture     | CI 46490975786: HTTP/inband/E2E xanh, quality 4 unit đỏ; integration 560 tên đỏ   | hết đỏ 81 / còn nền 556 / mới 8 (4 integration + 4 unit) |
-| T1  | diagnostic `116e98f62`; fix `a13142bc` | đủ 55 tên nền/byCode rỗng; helper/callers + 7 regression chờ CI | typecheck/lint/arch/rules/openapi exit 0; gates 19 suites/371 tests; CI sau T2    | chưa đo fix                                              |
-| T2  | `b99bf992`                             | đã push; CI 46500977383 đang chạy                               | typecheck/lint4/arch/rules/gates xanh                                             | chưa đo                                                  |
-| T3  | `20930e32`                             | sửa fixture/ledger; chờ CI T4                                   | typecheck/lint14/arch/rules exit0; gates 19 suites/371 tests; OpenAPI không drift | chưa đo                                                  |
-| T4  | `ec5f3194`                             | đã push; CI46502873751 đang chạy                                | typecheck/lint10/arch/rules/OpenAPI exit0; gates19/371                            | chưa đo                                                  |
-| T5  | `fe4e0dc4`                             | sửa6spec; chờ CI T6                                             | typecheck/lint6/arch/rules/OpenAPI exit0; gates19/371                             | chưa đo                                                  |
-| T6  | commit kế tiếp                         | sửa8spec; kiểm nhanh                                            | typecheck/lint8/arch/rules/OpenAPI exit0; gates19/371                             | chưa đo                                                  |
+| Gói | SHA                                | Trạng thái                                                  | Kiểm tra / CI                                                                   | Hết đỏ / còn đỏ / đỏ mới                                 |
+| --- | ---------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| TX  | `9e2c330ae`                        | đã push; 16 ca/4 file chờ Owner; không xóa                  | rules:check 565 files/4240 links/0 errors; diff --check exit 0                  | chưa áp dụng                                             |
+| T0  | `649549951` + `cd552651`           | CI đầu failure; 6 regression PASS; đang sửa hồi quy fixture | CI 46490975786: HTTP/inband/E2E xanh, quality 4 unit đỏ; integration 560 tên đỏ | hết đỏ 81 / còn nền 556 / mới 8 (4 integration + 4 unit) |
+| T1  | diagnostic116e98f62 / fix a13142bc | 7 regression PASS ở CI T6; còn lỗi khác                     | CI46504878614                                                                   | số toàn run xem bên dưới                                 |
+| T2  | b99bf992 → cd1b9137                | DỪNG:14 xanh→đỏ, wrong SQL enum; patch đã lưu               | restore đúng4file về a13142bc                                                   | không tiếp tục T2                                        |
+| T3  | 20930e32                           | helper3 regression và lock race PASS;9 fixtureFK unresolved | CI46504878614                                                                   | chưa coi whole package xanh                              |
+| T4  | ec5f3194 / repair1 pending         | CI đọc xong; sửa thêm scope P-CL/substitute                 | kiểm nhanh vòng sửa                                                             | chưa đo repair                                           |
+| T5  | fe4e0dc4 / repair1 afe61c5e        | invoice PASS;6spec/44 blocker403 đang sửa                   | kiểm nhanh vòng sửa                                                             | chưa đo repair                                           |
+| T6  | 02a65003 / repair1 14adb604        | placement PASS; ghost scope đang sửa                        | review partial do usage limit                                                   | chưa đo repair                                           |
 
 ## Quyết định và nợ
 
 Xem `OVERNIGHT-DECISIONS-w8-tests.md`. Không có kết luận full suite xanh.
 Đọc tracker, quyết định, git log và trạng thái CI trước khi resume; không làm lại gói xong.
+
+## CI đã đọc trước vòng sửa1/rollback
+
+| Mốc | Run         | Hết đỏ | Còn nền | Mới | Kết luận |
+| --- | ----------- | ------ | ------- | --- | -------- |
+| T2  | 46500977383 | 153    | 484     | 20  | failure  |
+| T4  | 46502873751 | 234    | 403     | 20  | failure  |
+| T6  | 46504878614 | 272    | 365     | 18  | failure  |
+
+Cả3run HTTP/inband/E2E xanh; quality4 unit clock src đỏ (994passed suites/10919passed tests). T6 mới18=14 doT2SQLenum+4 unit ngoài làn. Các số này pin02a65003, CHƯA đại diện rollback/repair đang làm. Full artifacts NOTE MD/CodexCron/w8-ci-ID/{summary.json,remaining-groups.json,resolved.txt,remaining.txt,new.txt,message-changes.json}.
