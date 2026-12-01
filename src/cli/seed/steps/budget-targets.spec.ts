@@ -6,7 +6,9 @@ import {
   baseFor,
   expectedOf,
   lastClosedMonth,
+  checksOf,
   nextYearBaselineAmount,
+  releasedOnGrant,
   roundUpTo,
   tightPlanFor,
 } from './budget-targets';
@@ -329,6 +331,80 @@ describe('the budget of next year of a department that asks for its baseline sea
     for (const department of ['FIN', 'ITO']) {
       const left = expectedOf(F, '2026-12-01', department);
       expect(nextYearBaselineAmount(F, department)).toBeGreaterThan(left.runningUncommitted);
+    }
+  });
+});
+
+/**
+ * The tight departments (DES, FIN) must give R17 and R18 the reserve and block R20 and R19 on whatever day of the month the seed runs. The server gives back
+ * the days of the month of the grant that came before it (`M-10`, `seat-release.policy.ts`), so on the 2nd of December the held commitments of DES are
+ * 68.549 lower than a whole month each: a base counted from whole months let R20 slip into the reserve on 02/12 (exit 4 of `ops:seed`).
+ */
+describe('the days before the grant that go back, and the outcomes of the tight departments on any day (M-10)', () => {
+  const request = (key: string) => F.requests.find((candidate) => candidate.key === key)!;
+  const DES_COMPLETED = ['R33', 'R37', 'R38'];
+  const days = (year: number): string[] =>
+    Array.from({ length: 365 }, (_, offset) => new Date(Date.UTC(year, 0, 1 + offset)).toISOString().slice(0, 10));
+  /** The outcome the server gives a check with `room` left of the base and `reserve` beside it (`BR-MF1-06e`), written here and not read from `satisfies`. */
+  const outcomeOf = (used: number, room: number, reserve: number) =>
+    used <= room ? 'WITHIN' : used <= room + reserve ? 'USES' : 'BLOCKED';
+
+  it('gives back nothing on the first of a month, whatever the day of the year', () => {
+    for (const day of ['2026-01-01', '2026-06-01', '2026-12-01']) {
+      for (const key of DES_COMPLETED) expect(releasedOnGrant(F, day, request(key))).toBe(0);
+    }
+  });
+
+  it('gives back the share of the days before the grant, rounded half up for each seat: 68.549 for DES on 02/12 (what the real seed measured)', () => {
+    // Figma 375.000, Canva 250.000, Adobe 1.500.000 a month, one day of 31.
+    expect(DES_COMPLETED.map((key) => releasedOnGrant(F, '2026-12-02', request(key)))).toEqual([12_097, 8_065, 48_387]);
+    // The 31st: thirty days of 31.
+    expect(releasedOnGrant(F, '2026-12-31', request('R38'))).toBe(1_451_613);
+  });
+
+  it('gives back nothing for a request that is not granted yet, a plan that is not K2, or a refused line', () => {
+    expect(releasedOnGrant(F, '2026-12-02', request('R29'))).toBe(0); // EXECUTING: the seat is not granted
+    expect(releasedOnGrant(F, '2026-12-02', request('R26'))).toBe(0); // AWAITING_EXECUTION
+    expect(releasedOnGrant(F, '2026-12-02', request('R39'))).toBe(0); // K1: its commitment does not go back by day
+    const refused = {
+      ...request('R38'),
+      target: 'COMPLETED' as const,
+      beneficiaries: ['NV-DES3', 'NV-DES1'],
+      rejectedLines: ['NV-DES1'],
+    };
+    expect(releasedOnGrant(F, '2026-12-02', refused)).toBe(releasedOnGrant(F, '2026-12-02', request('R38')));
+  });
+
+  it('keeps the rule of the server where this copy reads it: only a K2 right gives back the days before the grant', () => {
+    const source = readFileSync(join(__dirname, '../../../modules/requests/grant/seat-release.policy.ts'), 'utf8');
+    expect(source).toContain("export const releasesBeforeGrant = (kind: ProvisioningKind): boolean => kind === 'K2';");
+    expect(source).toContain(
+      'releaseOnLateGrant({ monthlyMinor: commitment.seatMonthlyMinor, grantedOn, firstMonth: first })',
+    );
+  });
+
+  it('finds a base for DES and FIN on every day of the year that gives R17 and R18 the reserve and blocks R20 and R19', () => {
+    for (const today of days(2026)) {
+      for (const [department, wantedByKey] of [
+        ['DES', { R17: 'USES', R18: 'USES', R20: 'BLOCKED' }],
+        ['FIN', { R19: 'BLOCKED' }],
+      ] as const) {
+        const plan = tightPlanFor(F, department, today);
+        expect([today, department, plan === null]).toEqual([today, department, false]);
+        const expected = expectedOf(F, department, today);
+        const room = plan!.base - (expected.spentThrough + expected.runningUncommitted);
+        const reserve = Math.round((plan!.base * plan!.reservePercent) / 100);
+        // Walk the checks in the order the fixture sends them, and read the outcome of each.
+        let counted = 0;
+        const outcomes: Record<string, string> = {};
+        for (const check of checksOf(F, today, department)) {
+          if (check.cost > 0) outcomes[check.key] = outcomeOf(counted + check.cost, room, reserve);
+          counted += check.stays;
+        }
+        for (const [key, wanted] of Object.entries(wantedByKey)) {
+          expect([today, department, key, outcomes[key]]).toEqual([today, department, key, wanted]);
+        }
+      }
     }
   });
 });
