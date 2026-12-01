@@ -176,7 +176,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
     'fileId',
     'dueOn',
   ],
-  LEAVER_K1_ACCESS_RUNS_ON: ['taskId', 'assignmentId', 'employeeId', 'planId', 'accessUntil'],
+  LEAVER_K1_ACCESS_RUNS_ON: ['taskId', 'assignmentId', 'employeeId', 'planId', 'accessUntil', 'departmentId'],
   GHOST_SEAT_G2_DETECTED: ['recommendationId', 'employeeId', 'applicationId'],
   // Ids and a day only (the interface turns ids into names): the week key makes the notice one a week for each recipient.
   GHOST_SEAT_NEW: ['recommendationId', 'departmentId', 'weekKey'],
@@ -320,7 +320,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   DEVICE_RETURN_OVERDUE: ['taskId', 'deviceId', 'assetCode', 'employeeId', 'dueOn'],
   DEVICE_RETURN_WAITING: ['taskId', 'deviceId', 'assetCode', 'employeeId', 'departmentId', 'dueOn'],
   // Unplaced-work IT Admin designations: waiting work for Super Admin and appointed notice for designee.
-  UNPLACED_WORK_WAITING: ['workKind', 'workId', 'employeeId'],
+  UNPLACED_WORK_WAITING: ['workKind', 'workId', 'employeeId', 'planId'],
   UNPLACED_WORK_DESIGNATED: ['designationId', 'workKind', 'workId', 'employeeId'],
 };
 

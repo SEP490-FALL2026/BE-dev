@@ -25,3 +25,6 @@ Mỗi kỳ vọng test có sẵn thay đổi (hoặc chuyển file, không xóa)
 | T8 | `test/integration/personnel/departure-block-moment.integration-spec.ts:397` | `ACCOUNT_LOCK_OVERDUE` `toEqual` | Thêm `departmentId: u.department.id` | SPEC §4.8, R2-5 |
 | T8 | `test/integration/personnel/departure-revocation-deadline.integration-spec.ts:249` | `REVOCATION_OVERDUE` `toEqual` | Thêm `departmentId: des.id` | SPEC §4.8, R2-5 |
 | T8 | `src/modules/notifications/inbox/inbox-view.service.spec.ts:220` | `people()` mock `NotificationNameSource` | Thêm `'EMPLOYEE_DETAIL'` vào `sourceOf` vì `TRANSFER_RIGHTS_REVOKING` nhánh IT dùng `:person` | SPEC §3.1, §4.8 |
+| T9 | `src/modules/licensing/licensing-alerts.service.spec.ts:99` | `itAdminOfPerson` | Đổi sang `placementOf`, kỳ vọng `{ departmentId, itAdminEmployeeId }` | SPEC §4.9, I-4 |
+| T9 | `src/modules/licensing/licensing-alerts.policy.spec.ts:65-72,84` | `leaverAccessAlert` | Thêm `departmentId` vào input và `params` kỳ vọng | SPEC §4.9, I-4 |
+| T9 | `src/modules/licensing/provisioning/revocation-open/provisioning-revocation-open.service.spec.ts:150` | `UNPLACED_WORK_WAITING` | Thêm `planId: 'plan-1'` vào `params` kỳ vọng | SPEC §4.9, I-4 |

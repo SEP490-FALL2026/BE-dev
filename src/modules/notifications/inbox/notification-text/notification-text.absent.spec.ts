@@ -46,6 +46,7 @@ const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly str
     'audience',
   ],
   IT_ADMIN_SELF_EXECUTED: ['taskKind', 'planId'],
+  LEAVER_K1_ACCESS_RUNS_ON: ['departmentId'],
   PERSONNEL_EVENT_RECORDED: ['departmentId'],
   REQUEST_AWAITING_BUDGET: ['costCenterId', 'year'],
   REQUEST_BENEFICIARY_GONE_IT_CHECK: ['departmentId', 'requesterEmployeeId'],
@@ -87,6 +88,7 @@ const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly str
   SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED: ['quantity', 'nextSubscriptionId'],
   SUBSCRIPTION_SEATS_INCREASED: ['requestId'],
   TRANSFER_RIGHTS_REVOKING: ['toDepartmentId'],
+  UNPLACED_WORK_WAITING: ['planId'],
   VENDOR_ACCOUNT_DISCREPANCY_OPENED: ['applicationId', 'vendorId'],
   WITHDRAWAL_AWAITING_IT_CLOSE: [
     'taskId',

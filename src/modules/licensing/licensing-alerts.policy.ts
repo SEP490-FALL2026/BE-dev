@@ -92,6 +92,7 @@ export function leaverAccessAlert(input: {
   employeeId: string;
   planId: string;
   accessUntil: BusinessDate;
+  departmentId: string | null;
 }): LicensingAlert {
   return {
     code: 'LEAVER_K1_ACCESS_RUNS_ON',
@@ -102,6 +103,7 @@ export function leaverAccessAlert(input: {
       employeeId: input.employeeId,
       planId: input.planId,
       accessUntil: input.accessUntil,
+      departmentId: input.departmentId,
     },
     eventKey: `LEAVER_K1_ACCESS_RUNS_ON:${input.taskId}`,
   };

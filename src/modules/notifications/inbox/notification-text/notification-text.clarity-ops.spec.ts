@@ -5,11 +5,13 @@ const AN = '00000000-0000-0000-0000-000000000001';
 const DES = '00000000-0000-0000-0000-000000000004';
 const NEW_DEPT = '00000000-0000-0000-0000-000000000005';
 const CASE_ID = '00000000-0000-0000-0000-000000000006';
+const PLAN = '00000000-0000-0000-0000-000000000007';
 const NAMES = new Map([
   ['EMPLOYEE:' + AN, 'Nguyễn Văn An'],
   ['EMPLOYEE_DETAIL:' + AN, 'Nguyễn Văn An (NV0001)'],
   ['DEPARTMENT:' + DES, 'Thiết kế'],
   ['DEPARTMENT:' + NEW_DEPT, 'Kỹ thuật'],
+  ['PLAN:' + PLAN, 'Figma – Professional'],
 ]);
 
 describe('Ops and personnel notification texts (notify-clarity)', () => {
@@ -82,6 +84,62 @@ describe('Ops and personnel notification texts (notify-clarity)', () => {
       ],
     ];
 
+    for (const [code, params, locale, message] of cases) {
+      expect(renderNotificationText(code, params, locale, NAMES).message).toBe(message);
+    }
+  });
+
+  it('renders LEAVER_K1_ACCESS_RUNS_ON and UNPLACED_WORK_* with :person, department, and plan (T9, vi and en)', () => {
+    const cases: readonly [
+      Parameters<typeof renderNotificationText>[0],
+      Record<string, unknown>,
+      NotificationLocale,
+      string,
+    ][] = [
+      [
+        'LEAVER_K1_ACCESS_RUNS_ON',
+        {
+          taskId: CASE_ID,
+          assignmentId: CASE_ID,
+          employeeId: AN,
+          planId: PLAN,
+          accessUntil: '2026-11-30',
+          departmentId: DES,
+        },
+        'vi',
+        'Việc hủy gia hạn Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã được ghi nhận, nhưng người này vẫn dùng được phần mềm đến hết 30/11/2026 (hết kỳ đã thanh toán).',
+      ],
+      [
+        'LEAVER_K1_ACCESS_RUNS_ON',
+        { taskId: CASE_ID, assignmentId: CASE_ID, employeeId: AN, planId: PLAN, accessUntil: '2026-11-30' },
+        'en',
+        'The renewal of Figma – Professional for Nguyễn Văn An (NV0001) has been cancelled, but the person can still use the software until 30 Nov 2026 (end of the paid period).',
+      ],
+      [
+        'UNPLACED_WORK_WAITING',
+        { workKind: 'PROVISIONING_TASK', workId: CASE_ID, employeeId: AN, planId: PLAN },
+        'vi',
+        'Công việc (tác vụ thu hồi quyền Figma – Professional) của Nguyễn Văn An (NV0001) chưa có IT Admin xử lý. Vui lòng chỉ định IT Admin cho việc này.',
+      ],
+      [
+        'UNPLACED_WORK_WAITING',
+        { workKind: 'PROVISIONING_TASK', workId: CASE_ID, employeeId: AN },
+        'en',
+        'Work (revocation task) for Nguyễn Văn An (NV0001) has no acting IT Admin. Please designate an IT Admin for it.',
+      ],
+      [
+        'UNPLACED_WORK_DESIGNATED',
+        { workKind: 'PROVISIONING_TASK', workId: CASE_ID, employeeId: AN },
+        'vi',
+        'Bạn được chỉ định làm IT Admin xử lý tác vụ thu hồi quyền của Nguyễn Văn An (NV0001).',
+      ],
+      [
+        'UNPLACED_WORK_DESIGNATED',
+        { workKind: 'PROVISIONING_TASK', workId: CASE_ID, employeeId: AN },
+        'en',
+        'You were designated as IT Admin for the revocation task of Nguyễn Văn An (NV0001).',
+      ],
+    ];
     for (const [code, params, locale, message] of cases) {
       expect(renderNotificationText(code, params, locale, NAMES).message).toBe(message);
     }

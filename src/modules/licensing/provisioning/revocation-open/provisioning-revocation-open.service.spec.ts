@@ -116,7 +116,9 @@ describe('RevocationTaskFactory (unplaced work waiting notice)', () => {
   const actor: SystemActor = { kind: 'SYSTEM', correlationId: 'offboarding:case-1' };
 
   it('notifies usable Super Admin with UNPLACED_WORK_WAITING when opening a revocation for a never-placed employee', async () => {
-    const insertRevocation = jest.fn().mockResolvedValue({ id: 'rev-task-1', status: 'QUEUED' });
+    const insertRevocation = jest
+      .fn()
+      .mockResolvedValue({ id: 'rev-task-1', status: 'QUEUED', assignment: { planId: 'plan-1' } });
     const notifyInApp = jest.fn().mockResolvedValue(true);
     const factory = new RevocationTaskFactory(
       { insertRevocation } as unknown as ProvisioningTaskRepo,
@@ -147,7 +149,7 @@ describe('RevocationTaskFactory (unplaced work waiting notice)', () => {
       recipientEmployeeId: 'emp-sa',
       code: 'UNPLACED_WORK_WAITING',
       subject: null,
-      params: { workKind: 'PROVISIONING_TASK', workId: 'rev-task-1', employeeId: 'emp-unplaced' },
+      params: { workKind: 'PROVISIONING_TASK', workId: 'rev-task-1', employeeId: 'emp-unplaced', planId: 'plan-1' },
       eventKey: 'unplacedWork:PROVISIONING_TASK:rev-task-1',
     });
   });

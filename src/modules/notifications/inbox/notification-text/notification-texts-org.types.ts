@@ -22,12 +22,12 @@ export const ORG_TEXTS = {
     vi: {
       title: 'Người đã nghỉ việc vẫn còn truy cập đến hết kỳ thanh toán',
       message:
-        'Việc hủy gia hạn {planId:name} của {employeeId:name} đã được ghi nhận, nhưng người này vẫn dùng được phần mềm đến hết {accessUntil:date} (hết kỳ đã thanh toán).',
+        'Việc hủy gia hạn {planId:name} của {employeeId:person}[, phòng {departmentId:name},] đã được ghi nhận, nhưng người này vẫn dùng được phần mềm đến hết {accessUntil:date} (hết kỳ đã thanh toán).',
     },
     en: {
       title: 'Former employee keeps access until the paid period ends',
       message:
-        'The renewal of {planId:name} for {employeeId:name} has been cancelled, but the person can still use the software until {accessUntil:date} (end of the paid period).',
+        'The renewal of {planId:name} for {employeeId:person}[, department {departmentId:name},] has been cancelled, but the person can still use the software until {accessUntil:date} (end of the paid period).',
     },
   },
   REVOCATION_OVERDUE: {

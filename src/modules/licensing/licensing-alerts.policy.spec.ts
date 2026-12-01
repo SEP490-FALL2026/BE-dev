@@ -63,11 +63,25 @@ describe('what each alert says and its key (FR-5.14 lines 3, 12, 13, 38)', () =>
     expect(leaverKeepsAccess({ accessState: 'CUT', sources: ['DEPARTURE'] })).toBe(false);
     expect(leaverKeepsAccess({ accessState: null, sources: ['DEPARTURE'] })).toBe(false);
     expect(
-      leaverAccessAlert({ taskId: T, assignmentId: A, employeeId: E, planId: P, accessUntil: '2026-11-30' }),
+      leaverAccessAlert({
+        taskId: T,
+        assignmentId: A,
+        employeeId: E,
+        planId: P,
+        accessUntil: '2026-11-30',
+        departmentId: 'd0000000-0000-4000-8000-000000000001',
+      }),
     ).toEqual({
       code: 'LEAVER_K1_ACCESS_RUNS_ON',
       subject: { type: 'PROVISIONING_TASK', id: T },
-      params: { taskId: T, assignmentId: A, employeeId: E, planId: P, accessUntil: '2026-11-30' },
+      params: {
+        taskId: T,
+        assignmentId: A,
+        employeeId: E,
+        planId: P,
+        accessUntil: '2026-11-30',
+        departmentId: 'd0000000-0000-4000-8000-000000000001',
+      },
       eventKey: `LEAVER_K1_ACCESS_RUNS_ON:${T}`,
     });
   });
@@ -81,7 +95,14 @@ describe('what each alert says and its key (FR-5.14 lines 3, 12, 13, 38)', () =>
         expectedEndDate: '2026-09-30',
         audience: 'IT_ADMIN',
       }),
-      leaverAccessAlert({ taskId: T, assignmentId: A, employeeId: E, planId: P, accessUntil: '2026-11-30' }),
+      leaverAccessAlert({
+        taskId: T,
+        assignmentId: A,
+        employeeId: E,
+        planId: P,
+        accessUntil: '2026-11-30',
+        departmentId: null,
+      }),
     ];
 
     for (const alert of alerts) {

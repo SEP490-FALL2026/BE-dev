@@ -66,7 +66,7 @@ export class RevocationTaskFactory {
       maxAttempts,
     });
     if (deptId === undefined) {
-      await this.notifyIfNeverPlaced(tx, input.organizationId, task.id, input.assignment.employeeId);
+      await this.notifyIfNeverPlaced(tx, input.organizationId, task, input.assignment.employeeId);
     }
 
     return task;
@@ -75,7 +75,7 @@ export class RevocationTaskFactory {
   private async notifyIfNeverPlaced(
     tx: DbTx,
     organizationId: string,
-    taskId: string,
+    task: ProvisioningTaskRecord,
     employeeId: string,
   ): Promise<void> {
     const unplaced = await this.organizationReads.unplacedAmong([employeeId], tx);
@@ -88,8 +88,8 @@ export class RevocationTaskFactory {
       recipientEmployeeId: superAdmin,
       code: 'UNPLACED_WORK_WAITING',
       subject: null,
-      params: { workKind: 'PROVISIONING_TASK', workId: taskId, employeeId },
-      eventKey: `unplacedWork:PROVISIONING_TASK:${taskId}`,
+      params: { workKind: 'PROVISIONING_TASK', workId: task.id, employeeId, planId: task.assignment.planId },
+      eventKey: `unplacedWork:PROVISIONING_TASK:${task.id}`,
     });
   }
 }
