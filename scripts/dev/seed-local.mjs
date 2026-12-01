@@ -15,6 +15,8 @@ const WRAPPER_ONLY_KEYS = [
   'SEED_SUPER_ADMIN_EMAIL',
 ];
 const READY_PATH = '/api/v1/health/ready';
+/** How long `seed:reset` waits, after naming the database, before it resets it. */
+const RESET_GRACE_MS = 3000;
 
 export function parseSettings(text) {
   const settings = {};
@@ -103,7 +105,17 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
     if (![0, 1, 2, 3].includes(checked.code)) throw new StepFailure(`seed check failed (exit ${checked.code}).`);
     const action = await chooseAction(local, options, checked, state, output, dependencies.ask || ask);
     if (action === 'exit') return 0;
-    if (action === 'reset') requireSuccess(await prisma(['migrate', 'reset', '--force']), 'prisma migrate reset');
+    if (action === 'reset') {
+      // `seed:reset` does not make the operator type the name, so it names the database and gives them time to stop it (Ctrl+C).
+      if (options.autoReset) {
+        output(
+          `seed:reset resets database ${local.database} in ${RESET_GRACE_MS / 1000} seconds; press Ctrl+C to stop.`,
+        );
+        await (dependencies.delay || delay)(RESET_GRACE_MS);
+        if (runner.aborted) throw new Error('Interrupted');
+      }
+      requireSuccess(await prisma(['migrate', 'reset', '--force']), 'prisma migrate reset');
+    }
     requireSuccess(await prisma(['migrate', 'deploy']), 'prisma migrate deploy');
     runner.start(process.execPath, ['dist/main']);
     runner.start(process.execPath, ['dist/worker']);
@@ -194,6 +206,10 @@ async function chooseAction(local, options, checked, state, output, prompt) {
         ? 'This database was bootstrapped for a shared environment; local seed refused.'
         : 'This installation records no LOCAL_TEST environment; local seed refused.',
     );
+  // A failed check (a broken schema, perhaps a tunnel to a shared database behind a loopback address) is the one state where the installation cannot say
+  // what it is: `seed:reset` does not reset it without the name typed, which `--confirm-reset <database>` is.
+  if (checked.code === 1 && options.autoReset)
+    throw new Refusal('The check failed, so seed:reset does not reset it; type --confirm-reset <database> instead.');
   // A failed check may reset only once it printed that both passwords passed (a broken schema, not a broken input).
   if (checked.code === 1 && state.SECRETS !== 'ok')
     throw new Refusal('Seed check failed before the passwords were verified; nothing changed.');
