@@ -148543,6 +148543,19 @@
                           "questionCode": { "type": "string" },
                           "factCode": { "type": "string", "enum": ["SAME_GROUP_HELD"] },
                           "heldPlanName": { "type": "string" },
+                          "heldPlans": {
+                            "maxItems": 499,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "planId": { "type": "string", "format": "uuid" },
+                                "planName": { "type": "string" }
+                              },
+                              "required": ["planId", "planName"],
+                              "additionalProperties": false
+                            }
+                          },
                           "groupName": { "type": "string" },
                           "employeeId": { "type": "string", "format": "uuid" }
                         },
@@ -148612,6 +148625,19 @@
                           "questionCode": { "type": "string" },
                           "factCode": { "type": "string", "enum": ["SAME_GROUP_HELD"] },
                           "heldPlanName": { "type": "string" },
+                          "heldPlans": {
+                            "maxItems": 499,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "planId": { "type": "string", "format": "uuid" },
+                                "planName": { "type": "string" }
+                              },
+                              "required": ["planId", "planName"],
+                              "additionalProperties": false
+                            }
+                          },
                           "groupName": { "type": "string" },
                           "employeeId": { "type": "string", "format": "uuid" }
                         },
@@ -152000,6 +152026,19 @@
                           "questionCode": { "type": "string" },
                           "factCode": { "type": "string", "enum": ["SAME_GROUP_HELD"] },
                           "heldPlanName": { "type": "string" },
+                          "heldPlans": {
+                            "maxItems": 499,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "planId": { "type": "string", "format": "uuid" },
+                                "planName": { "type": "string" }
+                              },
+                              "required": ["planId", "planName"],
+                              "additionalProperties": false
+                            }
+                          },
                           "groupName": { "type": "string" },
                           "employeeId": { "type": "string", "format": "uuid" }
                         },

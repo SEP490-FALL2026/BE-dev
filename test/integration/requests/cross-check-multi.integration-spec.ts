@@ -77,7 +77,13 @@ describe('W5a need ticket confirmation (integration, real PostgreSQL; no AI)', (
     ).toEqual([
       expect.objectContaining({
         resourceId: ids[1],
-        after: { stepCode: '1.2', questionCodes: ['1.2-08'], decision: 'APPROVE', notes: [null] },
+        after: {
+          stepCode: '1.2',
+          questionCodes: ['1.2-08'],
+          decision: 'APPROVE',
+          notes: [null],
+          conflicts: [{ employeeId: world.e1.employeeId, plans: [{ planId: held.id, planName: 'W5a ticket held' }] }],
+        },
       }),
     ]);
   });
@@ -173,6 +179,7 @@ describe('W5a spend ticket and batch confirmation (integration, real PostgreSQL;
         'AWAITING_SPEND_DECISION',
       ]);
       const analysisId = randomUUID();
+      const employeeId: unknown = expect.any(String);
       const second = h.dataOf<{ results: unknown[] }>(
         await post({ confirmations: [{ requestId: ids[1], questionCode: '1.7-08' }], analysisId }).expect(200),
       ).results;
@@ -181,7 +188,19 @@ describe('W5a spend ticket and batch confirmation (integration, real PostgreSQL;
       expect(await overrideRows(ids)).toEqual([
         expect.objectContaining({
           resourceId: ids[1],
-          after: { stepCode: '1.7', questionCodes: ['1.7-08'], decision: 'APPROVE', notes: [null], analysisId },
+          after: {
+            stepCode: '1.7',
+            questionCodes: ['1.7-08'],
+            decision: 'APPROVE',
+            notes: [null],
+            analysisId,
+            conflicts: [
+              {
+                employeeId,
+                plans: [{ planId: heldPlan, planName: 'W5a multi held editor' }],
+              },
+            ],
+          },
         }),
       ]);
       expect(await db().budgetCommitment.count({ where: { requestId: { in: ids } } })).toBe(3);

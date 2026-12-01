@@ -70,6 +70,27 @@ describe('SAME_GROUP_HELD', () => {
     expect(pass).not.toHaveProperty('heldPlanName');
     expect(pass).not.toHaveProperty('groupName');
   });
+  it('excludes the renewed plan and reports every other held plan in the same group', () => {
+    const result = evaluateCrossChecks([
+      {
+        ...source,
+        similarPlanIds: ['asked', 'held', 'other'],
+        heldPlanIds: ['asked', 'held', 'other', 'held'],
+        heldPlanNames: new Map([
+          ['asked', 'Current'],
+          ['held', 'Held editor'],
+          ['other', 'Other editor'],
+        ]),
+      },
+    ])[0];
+    expect(result).toMatchObject({
+      systemResult: 'FAIL',
+      heldPlans: [
+        { planId: 'held', planName: 'Held editor' },
+        { planId: 'other', planName: 'Other editor' },
+      ],
+    });
+  });
 
   it.each([
     ['YES', 'APPROVE', 1],
@@ -134,6 +155,7 @@ describe('SAME_GROUP_HELD', () => {
             questionCode: '1.2-08',
             factCode: 'SAME_GROUP_HELD',
             heldPlanName: 'Held editor',
+            heldPlans: [{ planId: 'held', planName: 'Held editor' }],
             groupName: 'Editors',
           },
         ],

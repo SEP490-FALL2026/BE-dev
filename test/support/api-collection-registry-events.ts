@@ -1,6 +1,7 @@
 import { PROVISIONING_EVIDENCE_REGISTRY_EVENTS } from './api-collection-registry-events-provisioning-evidence';
 import type { NestedClassification, RegistryEvent } from './api-collection-registry';
 import { W2_REGISTRY_EVENTS } from './api-collection-registry-events-w2';
+import { W8_REGISTRY_EVENTS } from './api-collection-registry-nested-w8';
 import { QD111_REGISTRY_EVENTS } from './api-collection-registry-events-qd111';
 import { REDESIGN_W3_TECH_REGISTRY_EVENTS } from './api-collection-registry-events-redesign-w3-tech';
 import { W3_REGISTRY_EVENTS } from './api-collection-registry-events-w3';
@@ -80,6 +81,7 @@ export const removedByDecision = (key: string, from: NestedClassification): Regi
 export const REGISTRY_EVENTS_SINCE_INITIAL: readonly RegistryEvent[] = [
   ...PROVISIONING_EVIDENCE_REGISTRY_EVENTS,
   ...W2_REGISTRY_EVENTS,
+  ...W8_REGISTRY_EVENTS,
   ...W3_REGISTRY_EVENTS,
   ...REDESIGN_W3_TECH_REGISTRY_EVENTS,
   ...QD111_REGISTRY_EVENTS,

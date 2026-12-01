@@ -108,6 +108,7 @@ describe('W5a cross-check-group: one transaction for approved people (PostgreSQL
               questionCode,
               factCode: 'SAME_GROUP_HELD',
               heldPlanName: 'W5a group held editor',
+              heldPlans: [{ planId: heldPlanId, planName: 'W5a group held editor' }],
             },
           ],
         },
@@ -140,6 +141,12 @@ describe('W5a cross-check-group: one transaction for approved people (PostgreSQL
             decision: 'APPROVE',
             notes: ['Both needed'],
             employeeIds: [people[1].employeeId],
+            conflicts: [
+              {
+                employeeId: people[1].employeeId,
+                plans: [{ planId: heldPlanId, planName: 'W5a group held editor' }],
+              },
+            ],
             analysisId,
           },
         }),
