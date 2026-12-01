@@ -5,6 +5,7 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { AiServiceClients } from '../ai-service/ai-service-clients.service';
 import { INVOICE_MAX_BYTES } from '../ai-service/ai-contract-v2.types';
+import { CONFIGURATION_DEFERRAL, CONFIGURATION_DEFERRAL_EXPIRED } from '../invocation/ai-job-queue.types';
 import { AiDisabledError, AiProviderUnavailableError } from '../invocation/invocation.errors';
 import {
   InvoiceReadingRepo,
@@ -41,6 +42,7 @@ export class InvoiceReadingService {
 
     const providerMode = await this.queue.mode();
     if (!providerMode) throw new AiDisabledError();
+    if (!this.clients.forMode(providerMode).configured()) throw new AiProviderUnavailableError();
     const input: NewInvoiceReading = {
       ...body,
       organizationId: document.organizationId,
@@ -59,7 +61,6 @@ export class InvoiceReadingService {
       if (existing) return existing;
       const failed = await this.readings.latestFailed(input, tx);
       if (failed && isTransientInvoiceReadingError(failed.errorCode)) return failed;
-      if (!this.clients.forMode(input.providerMode).configured()) throw new AiProviderUnavailableError();
       const quota = await this.rateLimiter.consume({
         bucket: 'ai-invoice-reading',
         appUserId: input.requestedByAppUserId,
@@ -84,7 +85,12 @@ export class InvoiceReadingService {
         documentId: row.documentId,
         status: row.status,
         simulated: row.providerMode === 'SIMULATED',
-        errorCode: row.errorCode,
+        errorCode:
+          row.status === 'PENDING' || row.status === 'RUNNING'
+            ? null
+            : row.errorCode === CONFIGURATION_DEFERRAL_EXPIRED
+              ? CONFIGURATION_DEFERRAL
+              : row.errorCode,
         result: checked.success ? checked.data : null,
       },
     };

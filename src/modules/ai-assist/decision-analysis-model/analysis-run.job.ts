@@ -8,7 +8,9 @@ import {
   AiServiceNotConfiguredError,
   AiServiceTimeoutError,
   AiServiceUnavailableError,
+  isProviderConfigurationFailure,
 } from '../ai-service/ai-service.errors';
+import { BREAKER_PAUSE_MS, ProviderBreaker } from '../ai-service/provider-breaker.policy';
 import type { AiServiceClient } from '../ai-service/ai-service.types';
 import {
   RequestAnalysisRepo,
@@ -16,18 +18,22 @@ import {
   type RequestAnalysisRecord,
 } from '../invocation/request-analysis.repo';
 import type { InvocationOutcome } from '../invocation/invocation.types';
+import { isTransientJobDatabaseError } from '../invocation/ai-job-queue.repo';
+import { AI_JOB_TIMING } from '../invocation/ai-job-queue.types';
 import { AnalysisClock } from './analysis-clock.service';
 import { AnalysisInvocationService } from './analysis-invocation.service';
 import { postCheck } from './analysis-postcheck.policy';
-import { toStoredReadings } from './analysis-readings.policy';
+import { toStoredReadings, toStoredTermReadings } from './analysis-readings.policy';
 import { AnalysisWorkService } from './analysis-work.service';
+type Prepared = NonNullable<Awaited<ReturnType<AnalysisWorkService['prepare']>>>;
 export const ANALYSIS_SCAN_MS = 30_000;
 export const ANALYSIS_POLL_MS = 5_000;
 const COLD_AFTER_MS = 60_000;
 
 /** F4 registers a consumer in B11. Each loop tries it before claiming an analysis. */
 export abstract class InvoiceWorkConsumer {
-  abstract runOnce(signal: AbortSignal): Promise<boolean>;
+  abstract runOnce(signal: AbortSignal, breaker?: ProviderBreaker): Promise<boolean>;
+  sweep?(): Promise<void>;
 }
 
 function failure(errorCode: string): InvocationOutcome {
@@ -37,6 +43,7 @@ function failure(errorCode: string): InvocationOutcome {
 @Injectable()
 export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AnalysisRunService.name);
+  private readonly breaker = new ProviderBreaker((state) => this.logger.warn(`AI provider circuit is ${state}.`));
   private readonly stop = new AbortController();
   private timer: NodeJS.Timeout | undefined;
   private active: Promise<boolean> | undefined;
@@ -113,11 +120,19 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async consume(): Promise<boolean> {
-    if (await this.invoices?.runOnce(this.stop.signal)) return true;
-    const row = await this.work.claimNext();
-    if (!row) return false;
-    await this.run(row);
-    return true;
+    if (!this.breaker.allows(this.clock.now().getTime())) {
+      await this.invoices?.sweep?.();
+      return false;
+    }
+    try {
+      if (await this.invoices?.runOnce(this.stop.signal, this.breaker)) return true;
+      const row = await this.work.claimNext();
+      if (!row) return false;
+      await this.run(row);
+      return true;
+    } finally {
+      this.breaker.cancelTrial();
+    }
   }
 
   private async currentSource(row: RequestAnalysisRecord) {
@@ -131,32 +146,53 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
       : null;
   }
 
-  private async run(row: RequestAnalysisRecord) {
+  private async prepareCall(row: RequestAnalysisRecord) {
     const source = await this.currentSource(row);
     if (!source || source.work.stepId !== row.stepId || source.work.fingerprint !== row.fingerprint) {
       await this.work.finish(row.id, { status: 'DONE', readings: null, errorCode: 'AI.SOURCE_STALE' });
-      return;
+      return null;
     }
     if (this.stop.signal.aborted) {
       await this.work.releaseToPending(row.id);
-      return;
+      return null;
     }
     const id = await this.invocation.admit(row, source, this.clock.now());
-    if (!id) return;
+    return id ? { id, source } : null;
+  }
+
+  private async run(row: RequestAnalysisRecord) {
+    const prepared = await this.prepareCall(row).catch(async (error: unknown) => {
+      if (!isTransientJobDatabaseError(error)) throw error;
+      this.callFailure(error);
+      await this.work.releaseToPending(row.id, undefined, AI_JOB_TIMING.retryDelaySeconds);
+      return null;
+    });
+    if (!prepared) return;
+    const { id, source } = prepared;
     const client = this.clients.forMode(row.providerMode);
     this.warmup(client, row.providerMode);
     const result = await this.call(client, id, source);
     this.lastCallAt = this.clock.now().getTime();
     const stopped = this.stop.signal.aborted;
     const outcome = stopped ? failure('AI.PROVIDER_UNAVAILABLE') : result.outcome;
-    await this.invocation.finish({
+    const finish = {
       row,
       source,
       invocationId: id,
       outcome,
       readings: stopped ? null : result.readings,
       stopped,
+      deferSeconds: 'deferSeconds' in result ? result.deferSeconds : undefined,
       at: this.clock.now(),
+    };
+    await this.invocation.finish(finish).catch(async (error: unknown) => {
+      if (!isTransientJobDatabaseError(error)) throw error;
+      await this.invocation.finish({
+        ...finish,
+        outcome: this.callFailure(error),
+        readings: null,
+        deferSeconds: AI_JOB_TIMING.retryDelaySeconds,
+      });
     });
   }
 
@@ -169,20 +205,17 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
     this.lastCallAt = now;
   }
 
-  private async call(
-    client: AiServiceClient,
-    invocationId: string,
-    source: NonNullable<Awaited<ReturnType<AnalysisWorkService['prepare']>>>,
-  ) {
+  private async call(client: AiServiceClient, invocationId: string, source: Prepared) {
     try {
       const signal = AbortSignal.any([this.stop.signal, AbortSignal.timeout(this.clients.timeoutMs())]);
       const response = await client.analyzeAccessRequest(
         { contractVersion: '2', invocationId, locale: 'vi', context: source.context.wire },
         signal,
       );
+      if (source.work.providerMode === 'MODEL') this.breaker.recordSuccess();
       const checked = postCheck(source.context.wire, response.parsed);
       const usable = checked !== null && Object.values(checked).some((entries) => Object.keys(entries).length > 0);
-      const readings = usable ? toStoredReadings(source.context, checked) : null;
+      const readings = usable ? toStoredReadings(source.context, checked) : toStoredTermReadings(source.context);
       const outcome: InvocationOutcome = {
         status: usable ? 'COMPLETED' : 'NO_VALID_OUTPUT',
         errorCode: usable ? null : 'AI.OUTPUT_INVALID',
@@ -205,28 +238,37 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
       };
       return { outcome, readings };
     } catch (error) {
-      return { outcome: this.callFailure(error), readings: null };
+      return this.failedCall(source, error);
     }
+  }
+
+  private failedCall(source: Prepared, error: unknown) {
+    if (!this.stop.signal.aborted && source.work.providerMode === 'MODEL') {
+      this.breaker.recordCallError(error, this.clock.now().getTime());
+    }
+    const deferSeconds = isProviderConfigurationFailure(error)
+      ? BREAKER_PAUSE_MS / 1000
+      : isTransientJobDatabaseError(error)
+        ? AI_JOB_TIMING.retryDelaySeconds
+        : undefined;
+    const outcome = this.callFailure(error);
+    const readings = outcome.status === 'NO_VALID_OUTPUT' ? toStoredTermReadings(source.context) : null;
+    return { outcome, readings, deferSeconds };
   }
 
   private callFailure(error: unknown): InvocationOutcome {
     if (error instanceof AiServiceAnswerInvalidError) {
       return { status: 'NO_VALID_OUTPUT', errorCode: 'AI.OUTPUT_INVALID', metadata: null, content: null };
     }
-    if (error instanceof AiServiceContextRejectedError) {
-      this.logger.error(
-        `The AI service rejected a decision-analysis context (status=${error.status} code=${error.serviceCode ?? 'none'}): ${describeForOperator(error)}`,
-        traceForOperator(error),
-      );
-      return failure('AI.INTERNAL_ERROR');
+    if (error instanceof AiServiceTimeoutError) return failure('AI.PROVIDER_TIMEOUT');
+    if (error instanceof AiServiceUnavailableError || error instanceof AiServiceNotConfiguredError) {
+      return failure('AI.PROVIDER_UNAVAILABLE');
     }
-    if (error instanceof AiServiceNotConfiguredError) return failure('AI.PROVIDER_UNAVAILABLE');
-    return failure(
-      error instanceof AiServiceTimeoutError
-        ? 'AI.PROVIDER_TIMEOUT'
-        : error instanceof AiServiceUnavailableError
-          ? 'AI.PROVIDER_UNAVAILABLE'
-          : 'AI.INTERNAL_ERROR',
-    );
+    const reason =
+      error instanceof AiServiceContextRejectedError
+        ? `The AI service rejected a decision-analysis context (status=${error.status} code=${error.serviceCode ?? 'none'})`
+        : 'The decision-analysis call did not complete';
+    this.logger.error(`${reason}: ${describeForOperator(error)}`, traceForOperator(error));
+    return failure('AI.INTERNAL_ERROR');
   }
 }

@@ -1,7 +1,11 @@
 import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { AiServiceClients } from '../ai-service/ai-service-clients.service';
-import { AiServiceContextRejectedError } from '../ai-service/ai-service.errors';
+import {
+  AiServiceContextRejectedError,
+  AiServiceNotConfiguredError,
+  AiServiceUnavailableError,
+} from '../ai-service/ai-service.errors';
 import type { RequestAnalysisRepo } from '../invocation/request-analysis.repo';
 import type { AnalysisInvocationService } from './analysis-invocation.service';
 import type { AnalysisWorkService } from './analysis-work.service';
@@ -18,7 +22,7 @@ const row = {
 const source = { work: { stepId: 'step', fingerprint: 'fingerprint' }, context: { wire: {} } };
 
 function setup(rejection: unknown) {
-  const finish = jest.fn().mockResolvedValue(true);
+  const finish = jest.fn<Promise<boolean>, Parameters<AnalysisInvocationService['finish']>>().mockResolvedValue(true);
   const analyzeAccessRequest = jest.fn().mockRejectedValue(rejection);
   const service = new AnalysisRunService(
     { get: () => undefined } as unknown as ConfigService,
@@ -76,6 +80,33 @@ describe('the background loop of the decision analysis is on by default', () => 
 });
 
 describe('decision analysis worker', () => {
+  it.each([
+    new AiServiceUnavailableError(401, 'UNAUTHORIZED'),
+    new AiServiceUnavailableError(404, null),
+    new AiServiceUnavailableError(200, null),
+    new AiServiceNotConfiguredError(),
+  ])('defers a configuration refusal without scheduling another attempt', async (providerError) => {
+    const { service, finish } = setup(providerError);
+    await expect(service.runOnce()).resolves.toBe(true);
+    expect(finish.mock.calls[0][0]).toMatchObject({
+      deferSeconds: 300,
+      outcome: { status: 'FAILED', errorCode: 'AI.PROVIDER_UNAVAILABLE' },
+    });
+  });
+
+  it('defers a transient database error as a backend failure', async () => {
+    const { service, finish } = setup(new Error('Query read timeout'));
+    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    try {
+      await expect(service.runOnce()).resolves.toBe(true);
+      expect(finish.mock.calls[0][0]).toMatchObject({
+        deferSeconds: 30,
+        outcome: { status: 'FAILED', errorCode: 'AI.INTERNAL_ERROR' },
+      });
+    } finally {
+      error.mockRestore();
+    }
+  });
   it('ends a call the service refused as a rejected context with AI.INTERNAL_ERROR and logs an operator line, not an Error object', async () => {
     const { service, finish } = setup(new AiServiceContextRejectedError(413, 'CONTEXT_TOO_LARGE'));
     const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);

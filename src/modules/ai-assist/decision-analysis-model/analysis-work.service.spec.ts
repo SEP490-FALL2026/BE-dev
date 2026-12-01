@@ -3,6 +3,7 @@ import type { RequestsDecisionFactsApi } from '../../requests/public/requests-de
 import type { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import type { RequestAnalysisRepo } from '../invocation/request-analysis.repo';
 import type { ProviderModeService } from '../invocation/provider-mode.service';
+import type { AiServiceClients } from '../ai-service/ai-service-clients.service';
 import { AnalysisWorkService } from './analysis-work.service';
 
 const step = {
@@ -37,17 +38,27 @@ function setup(rows: (Omit<typeof source, 'ticketId'> & { ticketId: string | nul
   const latestFailed = jest.fn().mockResolvedValue(null);
   const insertPending = jest.fn().mockResolvedValue({ id: 'work' });
   const getValue = jest.fn().mockResolvedValue('ON');
+  const configured = jest.fn().mockReturnValue(true);
   const service = new AnalysisWorkService(
     { getValue } as unknown as OperatingParametersApi,
     { current: jest.fn().mockResolvedValue('MODEL') } as unknown as ProviderModeService,
     { collect: jest.fn().mockResolvedValue(rows) } as unknown as DecisionAnalysisInputsService,
     { ticketRequestIds } as unknown as RequestsDecisionFactsApi,
     { latestFailed, insertPending } as unknown as RequestAnalysisRepo,
+    { forMode: () => ({ configured }) } as unknown as AiServiceClients,
   );
-  return { service, getValue, latestFailed, insertPending, ticketRequestIds };
+  return { service, configured, getValue, latestFailed, insertPending, ticketRequestIds };
 }
 
 describe('analysis work admission', () => {
+  it('treats an unconfigured MODEL as disabled without queueing or falling back', async () => {
+    const { service, configured, insertPending } = setup();
+    configured.mockReturnValue(false);
+    await expect(service.mode()).resolves.toBeNull();
+    await expect(service.enqueueStep(step as Parameters<typeof service.enqueueStep>[0])).resolves.toBeNull();
+    expect(insertPending).not.toHaveBeenCalled();
+  });
+
   it('does not queue work while a switch is off', async () => {
     const { service, getValue, insertPending } = setup();
     getValue.mockResolvedValue('OFF');

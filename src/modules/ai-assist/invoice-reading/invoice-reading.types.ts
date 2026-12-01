@@ -16,6 +16,7 @@ export type InvoiceCallResult = {
   state: 'COMPLETED' | 'NOT_READABLE' | 'FAILED';
   fields: ReturnType<typeof emptyInvoice> | null;
   outcome: InvocationOutcome;
+  deferSeconds?: number;
 };
 export type InvoiceCallSource = {
   document: InvoiceExtractionRequestV2['document'];

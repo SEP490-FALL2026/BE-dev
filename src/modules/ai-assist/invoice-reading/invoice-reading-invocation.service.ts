@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { aiInvocationEvent } from '../invocation/invocation-audit-event.mapper';
+import { AI_JOB_TIMING, CONFIGURATION_DEFERRAL } from '../invocation/ai-job-queue.types';
 import { AiInvocationHistoryStore } from '../invocation/invocation-history-store.types';
 import { AiInvocationRepo } from '../invocation/invocation.repo';
 import {
@@ -72,9 +73,15 @@ export class InvoiceReadingInvocationService {
   ) {
     const at = new Date();
     return this.transactions.run(async (tx) => {
-      const { outcome, fields, state } = result;
-      const updated = stopped
-        ? await this.readings.releaseToPending(row.id, tx)
+      const { outcome, fields, state, deferSeconds } = result;
+      const keepPending = stopped || deferSeconds !== undefined;
+      const updated = keepPending
+        ? await this.readings.releaseToPending(
+            row.id,
+            tx,
+            deferSeconds,
+            deferSeconds !== undefined && outcome.errorCode === CONFIGURATION_DEFERRAL,
+          )
         : await this.readings.finish(row.id, { status: state, fields, errorCode: outcome.errorCode }, tx);
       if (!updated) return;
       await this.invocations.finish(tx, invocationId, outcome, at);
@@ -98,7 +105,7 @@ export class InvoiceReadingInvocationService {
           { providerMode: row.providerMode, status: outcome.status, errorCode: outcome.errorCode },
         ),
       );
-      if (!stopped && outcome.errorCode) await this.retry(row, outcome.errorCode, tx);
+      if (!keepPending && outcome.errorCode) await this.retry(row, outcome.errorCode, tx);
     });
   }
 
@@ -111,7 +118,7 @@ export class InvoiceReadingInvocationService {
       const expired = await this.readings.expireRunning(tx);
       for (const row of expired) {
         if (row.invocationId) {
-          await this.invocations.expire(tx, row.invocationId, new Date(at.getTime() - 150_000), at);
+          await this.invocations.expire(tx, row.invocationId, new Date(at.getTime() - AI_JOB_TIMING.runningStuckSeconds * 1000), at);
         }
       }
       for (const row of [...expired, ...(await this.readings.expirePending(tx))]) {
