@@ -184,6 +184,8 @@ describe('the closure of the fiscal year of the budgets (integration, real Postg
         [a.version.id],
       );
       const newerVersionId = rows[0].id;
+      // Rewrite version 1's heap tuple after version 2 so an unordered scan returns v2 then v1 and fails without orderBy.
+      await h.ctx.sql.query(`UPDATE budget_versions SET expired_at = expired_at WHERE id = $1`, [a.version.id]);
 
       const facts = await h.ctx.app.get(BudgetsApi, { strict: false }).yearFacts(a.department.unitId, [h.next]);
       expect(facts.get(h.next)).toMatchObject({
