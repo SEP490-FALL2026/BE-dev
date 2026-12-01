@@ -4,9 +4,9 @@
  * the business rules name (and the demo accounts through the demo account contract), so a fixture can never say "put this row in
  * that state". Every date is an offset from the business day the dataset is applied on (`ctx.today`).
  */
-import type { DemoDepartmentSubstitute, DemoDevice, DemoNewDevice } from './demo-device-fixture.types';
+import type { DemoDevice, DemoNewDevice } from './demo-device-fixture.types';
 
-export type { DemoDepartmentSubstitute, DemoDevice, DemoNewDevice };
+export type { DemoDevice, DemoNewDevice };
 
 export type DemoRole = 'EMPLOYEE' | 'IT_ADMIN' | 'FINANCE' | 'MANAGER';
 
@@ -230,9 +230,83 @@ export interface DemoBudget {
   base: string;
   /** The light the department shows at the close of the latest month, which the base is counted for; none: the amount above is kept. */
   light?: 'UNDER' | 'GREEN' | 'YELLOW';
+  /**
+   * The department is tight on purpose: its base and its share of reserve are counted from the day of the seed so that each Request of the
+   * department, in the order the fixture sends them, gets the outcome its target names (within the base, using the reserve, blocked).
+   */
+  tight?: true;
   /** Finance sets the reserve to this share of the base (default: the server's) and gives the reason, which carries the tag of the dataset. */
   reserve?: { percent: number; reason: string };
   note?: string;
+}
+
+/**
+ * An adjustment of the budget of the year (`SBF-11`), asked by Finance once the cycle is locked: the spending approver decides it. Sending is part
+ * of asking (an adjustment is `PENDING`, `APPROVED` or `REJECTED`; there is no draft of one).
+ */
+export interface DemoBudgetAdjustment {
+  /** Tags the reason, so a rerun finds what an earlier run asked. */
+  key: string;
+  kind: 'SUPPLEMENT' | 'TRANSFER';
+  /** The department whose Cost Center gives (a transfer only). */
+  from?: string;
+  /** The department whose Cost Center receives. */
+  to: string;
+  amount: string;
+  reason: string;
+  /** The spending approver approves it; absent: it waits for them (`PENDING`). */
+  decision?: 'APPROVE';
+}
+
+/** A vendor contract with a PDF, resting on the subscriptions (K2) and the lots (K4) it names. */
+export interface DemoContract {
+  number: string;
+  name: string;
+  /** The key of the application whose vendor is the other party. */
+  application: string;
+  /** The keys of the subscriptions the contract rests on. */
+  subscriptions: string[];
+  /** The keys of the lots the contract rests on (a lot names its contract itself). */
+  lots?: string[];
+  openEnded?: boolean;
+}
+
+/**
+ * What the simulated reader of invoices (`AI_PROVIDER_MODE=SIMULATED`) finds in the PDF of an invoice, carried in the marker of the file
+ * (`withSimInvoiceMarker`): `UNAVAILABLE` and `UNREADABLE` make the reading fail; `OK` gives the texts below, each printed on the invoice exactly as written
+ * (they are the spans the reading checks, so a text the page does not hold is a field to check by hand). `{today}`, `{month}` (the service month, `YYYY-MM`) and
+ * `{from}`/`{to}` (the second and the last day of the month, `DD/MM/YYYY`: a range that does not start on the 1st is a period to check) stand for the days of the run. Figures that differ from what IT enters on the invoice are the
+ * mismatch of the reconciliation (F5).
+ */
+export type DemoInvoiceReading =
+  | { outcome: 'UNAVAILABLE' }
+  | { outcome: 'UNREADABLE' }
+  | {
+      outcome: 'OK';
+      currency: string;
+      issuedOn: string;
+      period: string;
+      quantity: string;
+      unitPrice: string;
+      amount: string;
+      /** More text printed on the invoice (for example another currency code that makes `$` ambiguous). */
+      note?: string;
+    };
+
+/** A purchase invoice IT sends to Finance (`PI-1`), with the state it is left in. */
+export interface DemoInvoice {
+  /** The vendor's number of the invoice (also the tag that finds it again). */
+  number: string;
+  /** The key of the subscription it pays for, or of the lot (`lot`), or of the Request (`request`, a K1 seat bought for it). */
+  subscription?: string;
+  lot?: string;
+  request?: string;
+  quantity: number;
+  target: 'SUBMITTED' | 'CONFIRMED' | 'RETURNED';
+  /** The IT Admin who sends it, when it is not the one who answers for the subscription or the lot. */
+  responsible?: string;
+  /** What the reader finds: none ⟹ the PDF is read by nobody (no reading is asked). */
+  reading?: DemoInvoiceReading;
 }
 
 /** A line of `BM-10`: software a department expects to need in the year, for how many people, at what price and for how many months. */
@@ -255,13 +329,19 @@ export interface DemoNextYear {
   requestedAmount: string;
   note?: string;
   /**
-   * The proposal waits for Finance; a version is sent and waits for the spending approver; the approver returned it to Finance with a
-   * reason (`RETURN`); or the version is approved.
+   * The proposal waits for Finance; Finance gave it back to the head with `reason` (`PROPOSAL_RETURNED`); a version is sent and waits for
+   * the spending approver; the approver returned it to Finance with a reason (`RETURN`); or the version is approved. A department with no
+   * head has no proposal: its version is built by Finance from the baseline once the cycle is locked.
    */
-  stage: 'PROPOSAL_SUBMITTED' | 'VERSION_SENT' | 'VERSION_RETURNED' | 'APPROVED';
+  stage: 'PROPOSAL_SUBMITTED' | 'PROPOSAL_RETURNED' | 'VERSION_SENT' | 'VERSION_RETURNED' | 'APPROVED';
   base: string;
   /** The reason of the return. */
   reason?: string;
+  /**
+   * The amount (of `BM-10` and of the base of the version) is counted from the baseline seats of the department, a year of each (`nextYearBaselineAmount`), and
+   * the two fields above are not read: what a department holds for the year then covers its seats by construction.
+   */
+  fromBaselineSeats?: true;
 }
 
 /** The states a scenario request is brought to, each by the actions of the people the routing names. */
@@ -284,7 +364,13 @@ export type DemoRequestTarget =
   | 'EXECUTING'
   | 'FAILED'
   /** Where a request is that a job may cancel later (the head of its sender is blocked): both are the end of the scenario. */
-  | 'PENDING_OR_CANCELLED';
+  | 'PENDING_OR_CANCELLED'
+  /** Closed by the IT Admin because the person it was for left (`BENEFICIARY_LEFT`), after the departure is recorded. */
+  | 'CANCELLED'
+  /** A request of a group sent back by IT closes its line after the grant failed and the sender withdrew the line (`QĐ-113d`). */
+  | 'AWAITING_IT_CLOSE'
+  /** Sent back by the head, then sent again by the requester with the `replyNote` of the scenario: it waits for the head once more. */
+  | 'PENDING_AFTER_REPLY';
 
 /** The step that refuses, or sends back, a request the scenario does not bring to the end. */
 export type DemoRequestStep = 'NEED' | 'ASSESSMENT' | 'SPEND';
@@ -330,9 +416,28 @@ export interface DemoRequestScenario {
   grant?: 'POOL' | 'PURCHASE' | 'KEY';
   /** The IT Admin does the grant (default: the one in charge of the requester's department). */
   grantedBy?: string;
+  /** For `EXECUTING`: the task of the grant is taken by the IT Admin (`IN_PROGRESS`) instead of waiting in the queue. */
+  task?: 'IN_PROGRESS';
+  /** For `PENDING_AFTER_REPLY`: the note the requester writes when sending it again (`replyNote`). */
+  replyNote?: string;
+  /** The requests of one requester that are sent in one ticket (`POST /request-tickets`) share this key; each is then driven on its own. */
+  ticket?: string;
+  /** A scenario that must run in two moments (another request is decided between them) is two entries with the same `key`, the second with `phase: 2`. */
+  phase?: number;
   /** A note for the developer (README, report, step title); never sent to the API. */
   summary: string;
   /** The business reason the requester writes: what the work is for, as a real person would say it. Sent as `businessReason` (or `purpose` of a proposal). */
+  reason: string;
+}
+
+/** A draft that is saved and never sent (`POST /access-requests/drafts`): an individual one or one for a group; it counts for no weekly limit. */
+export interface DemoDraft {
+  key: string;
+  requester: string;
+  kind: 'INDIVIDUAL' | 'GROUP';
+  plan: string;
+  beneficiaries?: string[];
+  termMonths: number | null;
   reason: string;
 }
 
@@ -351,8 +456,10 @@ export interface DemoNotice {
   key: string;
   sender: string;
   employee: string;
-  kind: 'LONG_LEAVE' | 'DEPARTURE';
+  kind: 'LONG_LEAVE' | 'DEPARTURE' | 'DEPARTMENT_TRANSFER_OUT';
   proposedInDays: number;
+  /** For a transfer: the department the person goes to. */
+  toDepartment?: string;
   note: string;
   handling?: 'LINK' | 'REJECT' | 'RECORD';
   returnInDays?: number;
@@ -391,8 +498,23 @@ export interface DemoUsageSource {
   /** The first day of the window the file covers, days before today, and the last one. */
   windowFromDaysAgo: number;
   windowToDaysAgo: number;
-  /** One row per person: the days before today of the last activity; null: a member with no activity date. */
-  rows: { identifier: string; lastActivityDaysAgo: number | null }[];
+  /**
+   * One row per person: the days before today of the last activity; null: a member with no activity date (`never`: the vendor writes the word "Never" there
+   * and not an empty cell).
+   */
+  rows: { identifier: string; lastActivityDaysAgo: number | null; never?: true }[];
+  /**
+   * The file the vendor really gives, and so the template of the source: `GENERIC` is the one template of the dataset (`email,last_active_date`); the others are
+   * the formats of `Docs/Research-AI/vendors` (exact headers, fake people), see `vendor-files.ts`.
+   */
+  profile?:
+    | 'GENERIC'
+    | 'M365_ACTIVE_USERS'
+    | 'JIRA_EXPORT_USERS'
+    | 'FIGMA_ACTIVITY_LOG'
+    | 'ADOBE_ADMIN_USERS'
+    | 'GITHUB_MEMBERS'
+    | 'CHATGPT_MEMBERS';
   /** Whether the holders were already told of the tracking (a first report needs one of the two notices). */
   notice: 'CONFIRMED_DELIVERED' | 'SYSTEM_SENT';
 }
@@ -433,7 +555,7 @@ export interface DemoSoftwareProposal {
   application: string;
   plan?: string;
   reason: string;
-  outcome: 'PENDING' | 'REJECTED';
+  outcome: 'PENDING' | 'ACCEPTED' | 'REJECTED';
   rejectionReason?: string;
 }
 
@@ -491,6 +613,11 @@ export interface DemoFixture {
   budgets: DemoBudget[];
   /** The budgets of the next year and of the one after, each left at the stage a demo carries on from. */
   nextYear: DemoNextYear[];
+  /** The adjustments of the budget of the year, asked of the locked cycle (`SBF-11`). */
+  budgetAdjustments: DemoBudgetAdjustment[];
+  /** The vendor contracts with their PDF, and the purchase invoices in their states (with what the simulated reader finds in each). */
+  contracts: DemoContract[];
+  invoices: DemoInvoice[];
   /** The lines of the `BM-10` file of each department (by code), this year and next; what they leave short of the amount asked is one balancing line. */
   budgetLines: Record<string, DemoBudgetLine[]>;
   requests: DemoRequestScenario[];
@@ -502,8 +629,6 @@ export interface DemoFixture {
   devices: DemoDevice[];
   /** The machines bought after the baseline, entered and handed over before the people of the fixture move. */
   newDevices: DemoNewDevice[];
-  /** Who stands in for a department, named by the Super Admin once the people have moved. */
-  departmentSubstitutes: DemoDepartmentSubstitute[];
   monitoringNotice: DemoMonitoringNotice;
   aiSummaries: string[];
   retiredApplications: string[];
@@ -513,10 +638,12 @@ export interface DemoFixture {
   abruptDeparture: DemoPersonnelEvent;
   departmentSoftware: DemoDepartmentSoftware[];
   softwareProposals: DemoSoftwareProposal[];
-  /** A draft that is saved and never sent (its department has no Cost Center, so it cannot be sent). */
-  draft: { requester: string; plan: string; termMonths: number | null };
+  /** The drafts of the dataset, saved by their owners and never sent (`POST /access-requests/drafts`). */
+  drafts?: DemoDraft[];
   /** A report of an error in the seat the request of this key granted. */
   saasIssues: DemoSaasIssue[];
   /** A notice (BM-09) a head sends; it changes nothing until the Super Admin handles it. */
   notices: DemoNotice[];
+  /** The people who have not read the policy republished with a re-acknowledgement (v5): every other account has. Absent: nobody acknowledges. */
+  policyUnacknowledged?: string[];
 }

@@ -3,8 +3,8 @@ import type { AddressInfo, Server } from 'node:net';
 import { Client } from 'pg';
 import { randomBytes } from 'node:crypto';
 import { runSeed } from '../../../src/cli/seed/seed-run';
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v4/installation';
-import { SHARED_DEMO_V4 } from '../../../src/cli/seed/fixture/shared-demo-v4';
+import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
+import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { BudgetAttachmentExpirySweeper } from '../../../src/modules/budgets/attachment/budget-attachment-expiry.job';
 import { BudgetYearEndSweeper } from '../../../src/modules/budgets/year-end/year-end.job';
 import { NextYearReminderSweeper } from '../../../src/modules/budgets/year-end/next-year-reminder.job';
@@ -86,7 +86,12 @@ async function seedInto(database: DisposableDatabase): Promise<void> {
   // The files the seed uploads (BM-10, files of a version, invoices) land in a fake storage the seeding application reads.
   const seedStorage = new SeedStorage();
   await seedStorage.start();
-  const ctx = await createHttpTestApp({ database, providerOverrides: [...SWEEPER_OVERRIDES, seedStorage.override] });
+  // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs while it seeds.
+  const ctx = await createHttpTestApp({
+    database,
+    providerOverrides: [...SWEEPER_OVERRIDES, seedStorage.override],
+    env: { AI_ANALYSIS_LOOP_ENABLED: '1' },
+  });
   const install = await NestFactory.createApplicationContext(
     (await import('../../../src/modules/installation/installation.module')).InstallationModule,
     { logger: false },
@@ -102,7 +107,7 @@ async function seedInto(database: DisposableDatabase): Promise<void> {
     const outcome = await runSeed({
       args: {
         mode: 'apply',
-        fixture: SHARED_DEMO_V4.id,
+        fixture: SHARED_DEMO_V5.id,
         apiUrl,
         operator: 'TEST-FLOWS-1',
         environment: 'LOCAL_TEST',

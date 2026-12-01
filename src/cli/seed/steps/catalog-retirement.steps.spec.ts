@@ -1,11 +1,14 @@
 import { emptyIds, type DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 as fixture } from '../fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
 import { CATALOG_EXTRA_STEPS } from './catalog-extra.steps';
 import { subscriptionHasPlan } from './catalog.steps';
 
-describe('the retired Skype application', () => {
-  it('has neither a subscription nor a seat', () => {
-    expect(fixture.retiredApplications).toEqual(['skype']);
+/** v5 retires Skype for Business, which has no subscription and no seat (SEED-TABLE §3.12). */
+const fixture = SHARED_DEMO_V5;
+
+describe('the retired application', () => {
+  it('has neither a subscription nor a seat, and v5 retires the one application IT stopped using', () => {
+    expect(SHARED_DEMO_V5.retiredApplications).toEqual(['skype']);
     for (const key of fixture.retiredApplications) {
       const plans = fixture.applications.find((row) => row.key === key)!.plans.map((row) => row.key);
       const subscriptions = fixture.subscriptions.filter((row) => plans.some((p) => subscriptionHasPlan(row, p)));

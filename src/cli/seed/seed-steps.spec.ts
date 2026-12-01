@@ -1,8 +1,8 @@
 import { demoSteps } from './seed-steps';
-import { SHARED_DEMO_V4 } from './fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 } from './fixture/shared-demo-v5';
 
 describe('the steps of the shared dataset', () => {
-  const steps = demoSteps(SHARED_DEMO_V4);
+  const steps = demoSteps(SHARED_DEMO_V5);
   const keys = steps.map((step) => step.key);
 
   it('has each key once, and every step after the steps it needs', () => {
@@ -19,7 +19,7 @@ describe('the steps of the shared dataset', () => {
   });
 
   it('has a step for every scenario request, after the baseline and the approved budgets they stand on', () => {
-    for (const request of SHARED_DEMO_V4.requests) {
+    for (const request of SHARED_DEMO_V5.requests) {
       expect(keys).toContain(`requests.${request.key}`);
       expect(keys.indexOf(`requests.${request.key}`)).toBeGreaterThan(keys.indexOf('budget.year'));
       expect(keys.indexOf(`requests.${request.key}`)).toBeGreaterThan(keys.indexOf('catalog.baseline-close'));
@@ -27,9 +27,9 @@ describe('the steps of the shared dataset', () => {
   });
 
   it('records SBF-20 and closes the months only once every request stands where the fixture puts it', () => {
-    for (const key of ['renewals.adjustments', 'demo.budget-reviews']) {
+    for (const key of ['renewals.adjustments']) {
       const step = steps.find((candidate) => candidate.key === key)!;
-      for (const request of SHARED_DEMO_V4.requests) expect(step.needs).toContain(`requests.${request.key}`);
+      for (const request of SHARED_DEMO_V5.requests) expect(step.needs).toContain(`requests.${request.key}`);
     }
   });
 
@@ -37,7 +37,7 @@ describe('the steps of the shared dataset', () => {
   describe('the company machines and their software (W2-25)', () => {
     const at = (key: string) => keys.indexOf(key);
 
-    it('enters the keys with the activations they already had and the seven old machines before the baseline closes', () => {
+    it('enters the keys with the activations they already had and the old machines before the baseline closes', () => {
       expect(at('assets.keys')).toBeGreaterThan(-1);
       expect(at('assets.keys')).toBeLessThan(at('devices.initial-records'));
       expect(at('devices.initial-records')).toBeLessThan(at('catalog.baseline-close'));
@@ -50,11 +50,10 @@ describe('the steps of the shared dataset', () => {
       expect(at('devices.registry')).toBeGreaterThan(at('catalog.baseline-close'));
     });
 
-    it('hands the new machines to the two people who leave before their records of departure, and names the substitute after them', () => {
+    it('hands the new machine to the person who leaves suddenly before the records of departure, which look for a registration to take back', () => {
       expect(at('devices.new-machines')).toBeGreaterThan(-1);
       expect(at('devices.new-machines')).toBeLessThan(at('personnel.events'));
       expect(at('devices.new-machines')).toBeLessThan(at('personnel.abrupt-departure'));
-      expect(at('personnel.department-substitutes')).toBeGreaterThan(at('personnel.events'));
     });
   });
 
@@ -65,9 +64,14 @@ describe('the steps of the shared dataset', () => {
     expect(keys.indexOf('budget.next-year')).toBeGreaterThan(keys.indexOf('budget.year'));
   });
 
-  it('buys extra Canva seats (MUA-…) after R61 opens its tasks and before submitting purchase invoices', () => {
+  it('opens the revocations of the person who leaves suddenly after his departure is recorded, and closes the Requests he sent only then', () => {
     const at = (key: string) => keys.indexOf(key);
-    expect(at('catalog.seat-purchases')).toBeGreaterThan(at('requests.R61'));
-    expect(at('catalog.seat-purchases')).toBeLessThan(at('demo.purchase-invoices'));
+    expect(at('personnel.abrupt-revocations')).toBeGreaterThan(at('personnel.abrupt-departure'));
+    expect(at('requests.R48.2')).toBeGreaterThan(at('personnel.abrupt-departure'));
+    expect(steps.find((step) => step.key === 'requests.R48.2')!.needs).toContain('personnel.abrupt-departure');
+  });
+
+  it('asks the people for the policy only after it is republished', () => {
+    expect(keys.indexOf('policy.acknowledgements')).toBeGreaterThan(keys.indexOf('demo.policy-reacknowledgement'));
   });
 });

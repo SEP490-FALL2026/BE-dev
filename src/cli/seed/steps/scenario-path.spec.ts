@@ -110,4 +110,21 @@ describe('the paths to the remaining states of a request (T10, S10a)', () => {
       reachedTarget(at('AWAITING_REQUESTER_REVISION', 'RETURNED_TO_REQUESTER'), goal('AWAITING_REQUESTER_REVISION')),
     ).toBe(true);
   });
+
+  it('sends a request back, then lets the requester send it again with a note, before it counts as arrived', () => {
+    const target = goal('PENDING_AFTER_REPLY');
+
+    expect(nextScenarioAction(at('PENDING'), target)).toBe('NEED_RETURN');
+    expect(nextScenarioAction(at('AWAITING_REQUESTER_REVISION', 'RETURNED_TO_REQUESTER'), target)).toBe('RESUBMIT');
+    expect(reachedTarget({ state: 'PENDING', stage: null }, target)).toBe(false);
+    expect(reachedTarget({ state: 'PENDING', stage: null, replied: true }, target)).toBe(true);
+  });
+
+  it('leaves a request being granted with the task in progress once the IT Admin has taken it', () => {
+    const target = { ...goal('EXECUTING'), task: 'IN_PROGRESS' as const };
+
+    expect(nextScenarioAction(at('EXECUTING', 'QUEUED'), target)).toBe('CLAIM_TASK');
+    expect(reachedTarget(at('EXECUTING', 'QUEUED'), target)).toBe(false);
+    expect(reachedTarget(at('EXECUTING', 'IN_PROGRESS'), target)).toBe(true);
+  });
 });

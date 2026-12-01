@@ -1,14 +1,18 @@
 import type { DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 as fixture } from '../fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 as fixture } from '../fixture/shared-demo-v5';
 import { demoSteps } from '../seed-steps';
 import { ABRUPT_DEPARTURE_STEPS } from './personnel.steps';
 
-describe('the abrupt departure of DEV7', () => {
+describe('the abrupt departure of ENG4', () => {
   const step = ABRUPT_DEPARTURE_STEPS[0];
-  it('runs after R57 and personnel events, before the ghost seat rules', () => {
+  it('runs after the Requests the person sent and the personnel events, before the ghost seat rules', () => {
     const keys = demoSteps(fixture).map(({ key }) => key);
-    expect(step.needs).toEqual(['personnel.events', 'requests.R57']);
-    expect(keys.indexOf(step.key)).toBeGreaterThan(keys.indexOf('requests.R57'));
+    expect(step.needs).toEqual(['personnel.events']);
+    const sent = demoSteps(fixture).find(({ key }) => key === step.key)!.needs;
+    for (const key of ['requests.R39', 'requests.R48', 'requests.R49', 'requests.R50']) {
+      expect(sent).toContain(key);
+      expect(keys.indexOf(step.key)).toBeGreaterThan(keys.indexOf(key));
+    }
     expect(keys.indexOf(step.key)).toBeGreaterThan(keys.indexOf('personnel.events'));
     expect(keys.indexOf(step.key)).toBeLessThan(keys.indexOf('rules.first-run'));
   });
@@ -24,7 +28,7 @@ describe('the abrupt departure of DEV7', () => {
       today: '2026-11-18',
       mode: 'apply',
       superAdminEmail: 'sa@example.test',
-      ids: { employees: new Map([['NV-DEV7', 'dev7']]) },
+      ids: { employees: new Map([['NV-ENG4', 'eng4']]) },
       api: { call },
     } as unknown as DemoRunContext;
     await expect(step.run(ctx)).resolves.toMatchObject({ status: 'done' });
@@ -33,7 +37,7 @@ describe('the abrupt departure of DEV7', () => {
       'POST',
       '/offboarding-cases',
       expect.objectContaining({
-        employeeId: 'dev7',
+        employeeId: 'eng4',
         lastWorkingDay: '2026-11-18',
         accessBlockMode: 'BLOCK_NOW',
         successor: { kind: 'NONE' },

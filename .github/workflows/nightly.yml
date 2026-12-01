@@ -7,6 +7,12 @@ on:
   schedule:
     - cron: '0 19 * * 6' # Sunday 02:00 Asia/Ho_Chi_Minh
   workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch or commit to test (scheduled runs always use dev)'
+        required: false
+        default: dev
+        type: string
 
 permissions:
   contents: read
@@ -39,7 +45,7 @@ jobs:
       - name: Check out dev
         uses: actions/checkout@v4
         with:
-          ref: dev
+          ref: ${{ inputs.ref || 'dev' }}
 
       - name: Set up the backend
         uses: ./.github/actions/setup
@@ -99,7 +105,7 @@ jobs:
       - name: Check out dev
         uses: actions/checkout@v4
         with:
-          ref: dev
+          ref: ${{ inputs.ref || 'dev' }}
 
       - name: Set up the backend
         uses: ./.github/actions/setup
@@ -131,7 +137,7 @@ jobs:
       - name: Check out dev
         uses: actions/checkout@v4
         with:
-          ref: dev
+          ref: ${{ inputs.ref || 'dev' }}
 
       - name: Set up the backend
         uses: ./.github/actions/setup

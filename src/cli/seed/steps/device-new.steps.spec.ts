@@ -1,5 +1,5 @@
 import { emptyIds, type DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 as fixture } from '../fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 as fixture } from '../fixture/shared-demo-v5';
 import { NEW_DEVICE_STEPS } from './device-new.steps';
 
 type Row = { id: string; assetCode: string; serialNumber: string | null; condition: string };
@@ -56,15 +56,14 @@ function fakeApi() {
 function context(api: ReturnType<typeof fakeApi>, mode: 'apply' | 'plan' = 'apply'): DemoRunContext {
   const ids = emptyIds();
   for (const person of fixture.people) ids.employees.set(person.code, `employee-${person.code}`);
-  ids.plans.set('windows-11-pro-oem', 'plan-windows');
-  ids.plans.set('office-home-business-2024', 'plan-office');
-  ids.lots.set('office-home-business-2024', 'lot-office');
+  ids.plans.set('m365-office-2024', 'plan-office');
+  ids.lots.set('m365-office-stock', 'lot-office');
 
   return { fixture, ids, mode, demoPassword: 'x', api } as unknown as DemoRunContext;
 }
 
 describe('the machines bought after the baseline (W2-25)', () => {
-  it('enters the five machines with their bundled Windows, and hands a machine to its holder only when the fixture names one', async () => {
+  it('enters the four machines (no Windows comes with them in v5), and hands a machine to its holder only when the fixture names one', async () => {
     const api = fakeApi();
 
     await expect(step.run(context(api))).resolves.toMatchObject({ status: 'done' });
@@ -74,13 +73,13 @@ describe('the machines bought after the baseline (W2-25)', () => {
       .map(({ body }) => body as Record<string, unknown>);
     expect(created.map((body) => body.hostname)).toEqual(fixture.newDevices.map(({ hostname }) => hostname));
     for (const body of created) {
-      expect(body).toMatchObject({ deviceType: 'LAP', os: 'Windows 11', bundledPlanIds: ['plan-windows'] });
+      expect(body).toMatchObject({ deviceType: 'LAP', os: 'Windows 11', bundledPlanIds: [] });
       expect(body).not.toHaveProperty('assetCode');
     }
     const inStock = created.filter((body) => body.holderEmployeeId === undefined);
     expect(inStock.map((body) => body.hostname)).toEqual(['SV-NEW-0001', 'SV-NEW-0002']);
     expect(created.find((body) => body.hostname === 'SV-NEW-0004')).toMatchObject({
-      holderEmployeeId: 'employee-NV-ITA4',
+      holderEmployeeId: 'employee-NV-ENG4',
       collectorInstalled: false,
     });
   });
@@ -98,23 +97,23 @@ describe('the machines bought after the baseline (W2-25)', () => {
       fixture.departments.find(({ code: dept }) => dept === departmentOf(code))!.itAdmin;
     const emailOf = (code: string) =>
       `${fixture.people.find((person) => person.code === code)!.email}@${fixture.emailDomain}`;
-    expect(emailOfAdmin('SV-NEW-0004')).toBe(emailOf(adminOf('NV-ITA4')!));
-    expect(emailOfAdmin('SV-NEW-0005')).toBe(emailOf(adminOf('NV-OFF1')!));
+    expect(emailOfAdmin('SV-NEW-0004')).toBe(emailOf(adminOf('NV-ENG4')!));
+    expect(emailOfAdmin('SV-NEW-0003')).toBe(emailOf(adminOf('NV-DES2')!));
     expect(emailOfAdmin('SV-NEW-0001')).toBe(emailOf(fixture.departments[0].itAdmin!));
   });
 
-  it('runs the Office key on four machines while they are usable, and only then breaks the one that is broken', async () => {
+  it('runs the Office key on the two new machines that take it while they are usable, and only then breaks the one that is broken', async () => {
     const api = fakeApi();
 
     await step.run(context(api));
 
     const activations = api.writes.filter(({ path }) => path.endsWith('/activations'));
-    expect(activations).toHaveLength(4);
+    expect(activations).toHaveLength(2);
     for (const { body } of activations) expect(body).toEqual({ planId: 'plan-office', licenseKeyId: 'key-office' });
     const order = api.writes.map(({ path }) => path);
     const broken = api.writes.findIndex(({ path }) => path.endsWith('/condition-changes'));
     expect(api.writes[broken].body).toMatchObject({ condition: 'BROKEN' });
-    // The machine that breaks is the third one entered (SV-NEW-0003): it runs the key first, and a broken machine takes none.
+    // The machine that breaks is the third one entered (SV-NEW-0003, held by DES2): it runs the key first, and a broken machine takes none.
     expect(api.writes[broken].path).toBe('/devices/device-3/condition-changes');
     expect(order.indexOf('/devices/device-3/activations')).toBeGreaterThan(-1);
     expect(order.indexOf('/devices/device-3/activations')).toBeLessThan(broken);
@@ -128,7 +127,7 @@ describe('the machines bought after the baseline (W2-25)', () => {
     await expect(step.run(context(api))).resolves.toMatchObject({ status: 'present' });
 
     expect(api.writes).toEqual([]);
-    expect(api.rows).toHaveLength(5);
+    expect(api.rows).toHaveLength(4);
   });
 
   it('writes nothing in a plan run', async () => {

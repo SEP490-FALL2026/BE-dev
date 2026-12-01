@@ -10,7 +10,7 @@ import {
 } from '../../../src/infrastructure/database/roles/database-role-provisioning';
 import { readProvisionSettings } from '../../../src/infrastructure/database/roles/database-role-settings';
 import { CURRENT_INSTALLATION_RECORDS } from '../../../src/modules/installation/inspect/inspection-facts.policy';
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v4/installation';
+import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import {
   CLI_COLD_START_MS,
   cliWorkingDirectory,
@@ -51,17 +51,17 @@ async function productionApplyDriver(apiUrl: string): Promise<void> {
 }
 
 /**
- * Redesign wave 2, W2-25: what the dataset leaves of the company machines: seven old machines kept under their own code and five new ones the
- * system numbered, the Office key at 12 activations used and 10 open, two machines in the stock and one broken, a task of return for each of
- * the two people who leave, and the IT Admin who stands in for the department of the one who leaves in three days.
+ * What the dataset leaves of the company machines (shared-demo-v5, as the real seed of 01/12/2026 gave it): five old machines kept under their
+ * own code and four new ones the system numbered, one machine disposed and one broken, four activations of the Office key lot, none from
+ * before the system, and a task of return for each of the two people who leave.
  */
 async function expectCompanyMachines(sql: HttpTestApp['sql']): Promise<void> {
   const one = async <T>(text: string): Promise<T> => (await sql.query(text)).rows[0] as T;
   expect(
     (await sql.query('SELECT asset_code_origin, count(*)::int AS n FROM managed_devices GROUP BY 1 ORDER BY 1')).rows,
   ).toEqual([
-    { asset_code_origin: 'GENERATED', n: 5 },
-    { asset_code_origin: 'LEGACY', n: 7 },
+    { asset_code_origin: 'GENERATED', n: 4 },
+    { asset_code_origin: 'LEGACY', n: 5 },
   ]);
   expect(
     (
@@ -69,9 +69,7 @@ async function expectCompanyMachines(sql: HttpTestApp['sql']): Promise<void> {
         `SELECT asset_code FROM managed_devices WHERE asset_code_origin = 'GENERATED' ORDER BY asset_code`,
       )
     ).rows,
-  ).toEqual(
-    ['LAP-26-0001', 'LAP-26-0002', 'LAP-26-0003', 'LAP-26-0004', 'LAP-26-0005'].map((asset_code) => ({ asset_code })),
-  );
+  ).toEqual(['LAP-26-0001', 'LAP-26-0002', 'LAP-26-0003', 'LAP-26-0004'].map((asset_code) => ({ asset_code })));
   expect(await one(`SELECT count(*)::int AS n FROM managed_devices WHERE retirement_kind = 'DISPOSED'`)).toEqual({
     n: 1,
   });
@@ -80,34 +78,34 @@ async function expectCompanyMachines(sql: HttpTestApp['sql']): Promise<void> {
       `SELECT count(*)::int AS n FROM managed_devices WHERE condition = 'BROKEN' AND asset_code LIKE 'LAP-26-%'`,
     ),
   ).toEqual({ n: 1 });
-  // Windows comes with every laptop: one open activation of the bundled plan on each machine that is not retired.
+  // The catalog of v5 has no plan that comes with the machine, so no machine holds an activation of one.
   expect(
     await one(`SELECT count(*)::int AS n FROM device_activations a JOIN plans p ON p.id = a.plan_id
         WHERE p.key_binding = 'DEVICE_BUNDLED' AND a.deactivated_at IS NULL`),
-  ).toEqual({ n: 11 });
-  const key = await one<{
+  ).toEqual({ n: 0 });
+  const keys = await one<{
     max_activations: number;
     initial: number;
     operations: number;
     open: number;
     initial_rows: number;
   }>(`
-    SELECT k.max_activations, k.initial_activations_used AS initial,
-           (SELECT count(*)::int FROM device_activations a WHERE a.license_key_id = k.id AND a.origin = 'OPERATION') AS operations,
-           (SELECT count(*)::int FROM device_activations a WHERE a.license_key_id = k.id AND a.deactivated_at IS NULL) AS open,
-           (SELECT count(*)::int FROM device_activations a WHERE a.license_key_id = k.id AND a.origin = 'INITIAL') AS initial_rows
+    SELECT max(k.max_activations)::int AS max_activations, sum(k.initial_activations_used)::int AS initial,
+           (SELECT count(*)::int FROM device_activations a JOIN license_keys x ON x.id = a.license_key_id JOIN license_lots y ON y.id = x.license_lot_id
+              JOIN plans q ON q.id = y.plan_id WHERE q.key_binding = 'DEVICE_KEY' AND a.origin = 'OPERATION') AS operations,
+           (SELECT count(*)::int FROM device_activations a JOIN license_keys x ON x.id = a.license_key_id JOIN license_lots y ON y.id = x.license_lot_id
+              JOIN plans q ON q.id = y.plan_id WHERE q.key_binding = 'DEVICE_KEY' AND a.deactivated_at IS NULL) AS open,
+           (SELECT count(*)::int FROM device_activations a JOIN license_keys x ON x.id = a.license_key_id JOIN license_lots y ON y.id = x.license_lot_id
+              JOIN plans q ON q.id = y.plan_id WHERE q.key_binding = 'DEVICE_KEY' AND a.origin = 'INITIAL') AS initial_rows
       FROM license_keys k JOIN license_lots l ON l.id = k.license_lot_id JOIN plans p ON p.id = l.plan_id
      WHERE p.key_binding = 'DEVICE_KEY'`);
-  expect(key.max_activations).toBe(30);
-  expect(key.initial + key.operations).toBe(12);
-  expect(key.open).toBe(10);
-  expect(key.initial_rows).toBe(6);
+  expect(keys.max_activations).toBe(30);
+  expect(keys.initial + keys.operations).toBe(4);
+  expect(keys.open).toBe(4);
+  expect(keys.initial_rows).toBe(0);
   expect(
     (await sql.query(`SELECT state, count(*)::int AS n FROM device_return_tasks GROUP BY 1 ORDER BY 1`)).rows,
   ).toEqual([{ state: 'OPEN', n: 2 }]);
-  expect(await one(`SELECT count(*)::int AS n FROM department_it_substitutes WHERE ended_at IS NULL`)).toEqual({
-    n: 1,
-  });
 }
 
 if (process.argv[2] === '--runtime-seed-driver') {
@@ -208,6 +206,8 @@ if (process.argv[2] === '--runtime-seed-driver') {
         database: database.bootstrapHandle,
         appDatabaseUrl: () => database.runtime.url,
         providerOverrides: [seedStorage.override],
+        // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
+        env: { AI_ANALYSIS_LOOP_ENABLED: '1' },
       });
       apiUrl = `http://127.0.0.1:${((ctx.app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;
     }, 300000);

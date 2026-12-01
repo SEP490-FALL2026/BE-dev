@@ -1,7 +1,7 @@
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { AddressInfo, Server } from 'node:net';
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v4/installation';
+import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { runSeed } from '../../../src/cli/seed/seed-run';
 import type { SeedCommandArguments } from '../../../src/cli/seed/seed.arguments';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
@@ -18,7 +18,7 @@ describe('seed bootstrap from an empty database (integration, real API and Postg
   const secrets = { superAdminPassword: SEED_PASSWORD, demoAccountPassword: 'a long demo test password' };
   const args = (allowBootstrap: boolean): SeedCommandArguments => ({
     mode: 'apply',
-    fixture: 'shared-demo-v4',
+    fixture: 'shared-demo-v5',
     apiUrl: baseUrl,
     operator: 'TEST-SEED-BOOTSTRAP',
     environment: 'LOCAL_TEST',
@@ -35,7 +35,7 @@ describe('seed bootstrap from an empty database (integration, real API and Postg
       await install
         .get(InstallationApi)
         .install(
-          { ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'SEED:shared-demo-v4:TEST' },
+          { ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'SEED:shared-demo-v5:TEST' },
           secrets.superAdminPassword,
         );
     } finally {
@@ -52,7 +52,11 @@ describe('seed bootstrap from an empty database (integration, real API and Postg
 
   beforeAll(async () => {
     await seedStorage.start();
-    ctx = await createHttpTestApp({ providerOverrides: [seedStorage.override] });
+    ctx = await createHttpTestApp({
+      providerOverrides: [seedStorage.override],
+      // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
+      env: { AI_ANALYSIS_LOOP_ENABLED: '1' },
+    });
     baseUrl = `http://127.0.0.1:${((ctx.app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;
     demo = await NestFactory.createApplicationContext(
       (await import('../../../src/modules/installation/seed/seed-cli.module')).SeedCliModule,

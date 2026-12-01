@@ -1,5 +1,6 @@
 import { FlowWorld } from '../support/flows/flow-world';
 import { bm10Body } from '../support/flows/flow-budget';
+import { appointHead } from '../support/flows/flow-people';
 
 const RANDOM_ID = '5b1b4f7e-0a52-4b0e-9f5b-9f3c1a2d7e10';
 
@@ -32,7 +33,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
   beforeAll(async () => {
     world = await FlowWorld.open();
     figma = await call().planId('Figma Professional');
-    pendingId = await call().submitRequest('NV-DEV3', figma);
+    pendingId = await call().submitRequest('NV-ENG3', figma);
   }, 300000);
 
   afterAll(async () => {
@@ -42,7 +43,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
   describe('F1-02 field cũ ⟹ 422, không ghi @MF1 @D1', () => {
     it('Request cá nhân: ngày chi dự kiến và thời hạn 13 tháng bị từ chối, bỏ field thì gửi được #16 #15 @B3', async () => {
       await refusedWithNothingWritten('access_requests', () =>
-        call().post('NV-DEV3', '/access-requests', {
+        call().post('NV-ENG3', '/access-requests', {
           planId: figma,
           businessReason: 'x',
           termMonths: 1,
@@ -52,10 +53,10 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       // Figma is a plan of seats (K2): it takes up to 12 months, so 13 is the first that is refused (not a schema error: the rule of the plan).
       await refusedWithNothingWritten(
         'access_requests',
-        () => call().post('NV-DEV3', '/access-requests', { planId: figma, businessReason: 'x', termMonths: 13 }),
+        () => call().post('NV-ENG3', '/access-requests', { planId: figma, businessReason: 'x', termMonths: 13 }),
         { status: 422, code: 'ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE' },
       );
-      const preview = await call().post('NV-DEV3', '/access-requests/preview', {
+      const preview = await call().post('NV-ENG3', '/access-requests/preview', {
         planId: figma,
         termMonths: 1,
         expectedSpendOn: call().today(),
@@ -66,7 +67,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       const before = await count('access_requests');
       expect(
         (
-          await call().post('NV-DEV3', '/access-requests', {
+          await call().post('NV-ENG3', '/access-requests', {
             planId: jira,
             businessReason: 'x',
             termMonths: 2,
@@ -102,20 +103,20 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
     });
 
     it('ngân sách: BM-10 còn dòng hay khoảng mua, phiên bản còn ngưỡng giá trị cao ⟹ 422 #13 12b @B2', async () => {
-      // The year after: its cycle is open and the dataset left no BM-10 of Design in it (DEMO-15).
-      const year = Number(call().today().slice(0, 4)) + 1;
+      // The year after the next: its cycle is the one the dataset leaves open, and Engineering has no BM-10 in it (the cycle of the next year is locked).
+      const year = Number(call().today().slice(0, 4)) + 2;
       // BM-10 is one amount and its files (`QĐ-111ab`): the only difference between a refusal and the proposal is the retired key.
-      const bm10 = await bm10Body(world, 'NV-DESH', year, '1000000');
+      const bm10 = await bm10Body(world, 'NV-ENGH', year, '1000000');
       for (const retired of [
-        { lines: [{ description: 'Công cụ thiết kế khác', amount: { amount: '1000000' }, lineType: 'RENEW' }] },
+        { lines: [{ description: 'Công cụ kỹ thuật khác', amount: { amount: '1000000' }, lineType: 'RENEW' }] },
         { windowFrom: call().today() },
       ]) {
         await refusedWithNothingWritten('budget_proposals', () =>
-          call().post('NV-DESH', '/budget-proposals', { ...bm10, ...retired }),
+          call().post('NV-ENGH', '/budget-proposals', { ...bm10, ...retired }),
         );
       }
       const proposals = await count('budget_proposals');
-      expect((await call().post('NV-DESH', '/budget-proposals', bm10)).status).toBe(201);
+      expect((await call().post('NV-ENGH', '/budget-proposals', bm10)).status).toBe(201);
       expect(await count('budget_proposals')).toBe(proposals + 1);
       await refusedWithNothingWritten('budget_versions', () =>
         call().post('NV-FIN1', '/budget-versions', {
@@ -143,13 +144,13 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
         planId: figma,
         businessReason: 'Cả nhóm',
         lines: [
-          { employeeId: await world.facts.employeeId('NV-DEV1'), expectedEndDate: call().inDays(60) },
-          { employeeId: await world.facts.employeeId('NV-DEV2') },
+          { employeeId: await world.facts.employeeId('NV-ENG1'), expectedEndDate: call().inDays(60) },
+          { employeeId: await world.facts.employeeId('NV-ENG2') },
         ],
       });
       expect(group.status).toBe(422);
       expect(call().codeOf(group)).toBe('VALIDATION_ERROR');
-      const renewal = await call().post('NV-DEV1', '/access-requests/renewals', {
+      const renewal = await call().post('NV-ENG1', '/access-requests/renewals', {
         assignmentId: RANDOM_ID,
         businessReason: 'Dùng tiếp',
         newExpectedEndDate: call().inDays(60),
@@ -164,7 +165,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       const path = `/access-requests/${pendingId}/need-decision`;
 
       const otherHead = await call().post('NV-DESH', path, { decision: 'APPROVE' });
-      const employee = await call().post('NV-DEV1', path, { decision: 'APPROVE' });
+      const employee = await call().post('NV-ENG1', path, { decision: 'APPROVE' });
 
       // A head of another department does not even learn that the request exists.
       expect(otherHead.status).toBe(404);
@@ -186,7 +187,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
           subscriptionId: await call().subscriptionOf('Figma Professional'),
         });
 
-      const wrongHead = await call().submitBatch('NV-SALH', [pendingId]);
+      const wrongHead = await call().submitBatch('NV-DESH', [pendingId]);
       expect(wrongHead.status).toBe(404);
       expect(call().codeOf(wrongHead)).toBe('ACCESS_REQUEST.NOT_FOUND');
       expect((await grant()).status).toBe(409);
@@ -200,23 +201,29 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       expect(await world.facts.count('budget_commitments', 'request_id = $1', [pendingId])).toBe(0);
     });
 
-    it('IT Admin không tự thực hiện việc cấp cho chính mình khi còn IT Admin khác; IT Admin khác làm được #B0 @B0', async () => {
-      const hr = await call().planId('Truy cập Cổng Nhân sự');
-      const own = await call().submitRequest('NV-ITA1', hr, { termMonths: 12 });
-      expect((await call().approveNeed('NV-ITOH', own)).status).toBe(200);
+    it('IT Admin phụ trách phòng tự cấp cho Request của chính mình (QĐ-118); IT Admin không phụ trách phòng đó bị 403 #B0 @B0', async () => {
+      // The department of the IT Admins has no head on purpose in the dataset (their Requests wait, `WAITING_CONTROLLED`): the Super Admin names one first.
+      await appointHead(world, 'ITO', { code: 'NV-ITH1', fullName: 'Trần Văn Thành' });
+      // Software the company buys (the dataset has no internal software): the head approves the need, sends it in a batch and the spending approver decides.
+      const canva = await call().planId('Canva Teams');
+      // NV-ITA3 answers for the department `ITO`: the work of the department is theirs, and an IT Admin of another department is not in charge of it.
+      const own = await call().submitRequest('NV-ITA3', canva, { termMonths: 12 });
+      expect((await call().approveNeed('NV-ITH1', own)).status).toBe(200);
+      expect((await call().submitBatch('NV-ITH1', [own])).status).toBe(201);
+      expect(
+        (await call().post('NV-CEO', `/access-requests/${own}/spend-approval`, { decision: 'APPROVE' })).status,
+      ).toBe(200);
 
-      // Another usable IT Admin exists: the grant of one's own request is refused before any task is queued (QĐ-77m, R-D1).
-      const self = await call().post('NV-ITA1', '/provisioning-tasks', { requestId: own });
-      expect(self.status).toBe(403);
-      expect(call().codeOf(self)).toBe('PROVISIONING.ANOTHER_IT_ADMIN_NEEDED');
-      const queued = await call().post('NV-ITA2', '/provisioning-tasks', { requestId: own });
+      const other = await call().post('NV-ITA1', '/provisioning-tasks', { requestId: own });
+      expect(other.status).toBe(403);
+      expect(call().codeOf(other)).toBe('PROVISIONING.NOT_IN_CHARGE');
+      const queued = await call().post('NV-ITA3', '/provisioning-tasks', { requestId: own });
       expect(queued.status).toBe(201);
       const taskId = call().data<{ task: { id: string } }>(queued).task.id;
-      const other = await call().post('NV-ITA2', `/provisioning-tasks/${taskId}/claim`);
 
-      expect(other.status).toBe(200);
+      expect((await call().post('NV-ITA3', `/provisioning-tasks/${taskId}/claim`)).status).toBe(200);
       expect(
-        (await call().post('NV-ITA2', `/provisioning-tasks/${taskId}/complete`, { evidence: 'Đã cấp' })).status,
+        (await call().post('NV-ITA3', `/provisioning-tasks/${taskId}/complete`, { evidence: 'Đã cấp' })).status,
       ).toBe(200);
     });
   });
@@ -238,7 +245,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
         String(total - 1n),
       ]);
       try {
-        const id = await call().submitRequest('NV-DEV2', figma);
+        const id = await call().submitRequest('NV-ENG2', figma);
         expect((await call().approveNeed('NV-ENGH', id)).status).toBe(200);
 
         const sent = await call().submitBatch('NV-ENGH', [id]);
@@ -273,9 +280,10 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
 
   describe('F1-04 gọi lại không tạo bản ghi trùng @MF1 @D1', () => {
     it('BR-MF1-02 trưởng phòng tự gửi đi thẳng duyệt chi, không vào lô và chỉ quyết một lần @MF1', async () => {
-      // The head of Engineering holds Jira already: the plan is one they do not hold and have no Request open for.
+      // The head of Engineering holds GitHub, Jira and Microsoft 365: Canva is a plan they do not hold and have no Request open for (the group Request
+      // G02 is sent by them for others, which names them in no line); Design's group of tools is one none of their seats belongs to.
       const sent = await call().post('NV-ENGH', '/access-requests', {
-        planId: await call().planId('Mailchimp Standard'),
+        planId: await call().planId('Canva Teams'),
         businessReason: 'Trưởng phòng dùng cho điều phối',
       });
       expect(sent.status).toBe(201);
@@ -294,7 +302,9 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
     });
 
     it('trình lô, duyệt chi và hoàn tất cấp: lần hai là 409 và không thêm dòng #B0 @B0', async () => {
-      const id = await call().submitRequest('NV-DEV1', figma);
+      // NV-ENG1 waits for Figma already (R06) and for Jira, GitHub and Microsoft 365: ChatGPT Team is a plan of a group of tools none of their seats belongs to.
+      const chatgpt = await call().planId('ChatGPT Team');
+      const id = await call().submitRequest('NV-ENG1', chatgpt);
       expect((await call().approveNeed('NV-ENGH', id)).status).toBe(200);
 
       expect((await call().submitBatch('NV-ENGH', [id])).status).toBe(201);
@@ -310,7 +320,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       expect(call().codeOf(twice)).toBe('SPEND.NO_SPEND_STEP');
       expect(await world.facts.count('budget_commitments', 'request_id = $1', [id])).toBe(1);
 
-      const subscriptionId = await call().subscriptionOf('Figma Professional');
+      const subscriptionId = await call().subscriptionOf('ChatGPT Team');
       const task = await call().post('NV-ITA1', '/provisioning-tasks', { requestId: id, subscriptionId });
       expect(task.status).toBe(201);
       const taskId = call().data<{ task: { id: string } }>(task).task.id;
@@ -322,8 +332,8 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       expect(
         (await call().post('NV-ITA1', `/provisioning-tasks/${taskId}/complete`, { evidence: 'Lần hai' })).status,
       ).toBe(409);
-      const dev1 = await world.facts.employeeId('NV-DEV1');
-      expect(await world.facts.count('license_assignments', 'employee_id = $1 AND plan_id = $2', [dev1, figma])).toBe(
+      const dev1 = await world.facts.employeeId('NV-ENG1');
+      expect(await world.facts.count('license_assignments', 'employee_id = $1 AND plan_id = $2', [dev1, chatgpt])).toBe(
         1,
       );
     });

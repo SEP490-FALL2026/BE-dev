@@ -44,10 +44,14 @@ dựng lại và `scripts/ops/seed.sh` thay mọi nơi gọi chúng. Alias của
 
 **Đúng:**
 
+- `pnpm seed:reset`: như `seed:local` và chỉ khi `.env.seed.local` có `ENVIRONMENT=LOCAL_TEST`; tên database xác nhận lấy từ chính tệp đó, không nhận cùng `--confirm-reset`; in tên database rồi chờ 3 giây trước khi xóa, và từ chối khi bước kiểm báo lỗi (exit 1): khi đó chỉ `--confirm-reset <tên>` gõ tay.
 - `pnpm seed:local`: `NODE_ENV=development`, `DATABASE_URL` có host parse ra `127.0.0.1`/`localhost`/`::1`, xóa chỉ khi gõ đúng
   tên database (`--confirm-reset <tên database>`).
 - Mật khẩu tài khoản mới sinh bằng `randomBytes`, in một lần; test tiêm generator cố định.
 - Ghi qua service của module sở hữu (`OrganizationService`, facade của `identity-access`) và `AuditService`.
+- Seed demo dựng trạng thái mà API người dùng không tạo được chỉ qua **facade của module sở hữu**, không SQL: `DemoAccountsApi` →
+  `LocalDemoBudgetCycleApi.lockBudgetCycle` (khóa kỳ ngân sách để gửi phiên bản) và `markClosedSeatMonths` (đánh dấu các tháng ghế đã đóng; chi của
+  các tháng đó bằng 0 trong dataset demo) — Owner duyệt 02/12/2026 (D-44).
 
 **Sai:**
 

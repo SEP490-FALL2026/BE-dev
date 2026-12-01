@@ -1,5 +1,5 @@
 import { emptyIds, type DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 as fixture } from '../fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 as fixture } from '../fixture/shared-demo-v5';
 import { demoSteps } from '../seed-steps';
 import { CATALOG_STEPS, subscriptionPrimaryPlan } from './catalog.steps';
 import { renewalBody, RENEWAL_STEPS, type Adjustment } from './renewals.steps';
@@ -12,8 +12,19 @@ const adjustment: Adjustment = {
   suggestedChoice: 'REDUCE',
   lines: [{ subscriptionLineId: 'line-1', plan: { id: 'plan-1', name: 'Plan 1' }, seatsToday: 7, need: 4, target: 4 }],
 };
+/** The renewals the dataset records are Zoom's; the others are written here so that every outcome of the body is covered. */
+const RENEWALS = [
+  ...fixture.renewals,
+  {
+    subscription: 'adobe',
+    by: 'NV-ITA2',
+    outcome: 'AS_DECIDED' as const,
+    nextPeriod: true,
+    outcomeNote: '[W8-SBF20-ADOBE] Nhà cung cấp xác nhận số ghế cho kỳ tiếp theo.',
+  },
+];
 const spec = (key: string) => {
-  const renewal = fixture.renewals.find((row) => row.subscription === key)!;
+  const renewal = RENEWALS.find((row) => row.subscription === key)!;
   const sub = fixture.subscriptions.find((row) => row.key === key)!;
   return { ...renewal, billingCycle: sub.billingCycle, unitPrice: sub.unitPrice, lines: sub.lines };
 };
@@ -26,9 +37,9 @@ describe('the recorded subscription adjustments', () => {
       return Promise.resolve(path.startsWith('/subscription-renewals?') ? { items: [] } : { adjustment });
     });
     const ctx = {
-      fixture: { ...fixture, renewals: [fixture.renewals[0]] },
+      fixture: { ...fixture, renewals: [RENEWALS[1]] },
       mode: 'apply',
-      ids: { subscriptions: new Map([['adobe-cc-teams', 'sub-1']]), plans: new Map([['adobe-cc-teams', 'plan-1']]) },
+      ids: { subscriptions: new Map([['adobe', 'sub-1']]), plans: new Map([['adobe-cc-all-apps', 'plan-1']]) },
       api: { call, signIn: jest.fn().mockResolvedValue(undefined) },
     } as unknown as DemoRunContext;
     await expect(RENEWAL_STEPS[0].run(ctx)).resolves.toMatchObject({ status: 'done' });
@@ -40,7 +51,7 @@ describe('the recorded subscription adjustments', () => {
     });
   });
   it('uses per-line target quantities and preserves line monthly unit prices in nextPeriod (W3-21)', () => {
-    expect(renewalBody(adjustment, spec('adobe-cc-teams'), new Map([['adobe-cc-teams', 'plan-1']]))).toMatchObject({
+    expect(renewalBody(adjustment, spec('adobe'), new Map([['adobe-cc-all-apps', 'plan-1']]))).toMatchObject({
       subscriptionId: 'sub-1',
       choice: 'REDUCE',
       lines: [{ subscriptionLineId: 'line-1', quantity: 4 }],
@@ -50,7 +61,7 @@ describe('the recorded subscription adjustments', () => {
           {
             subscriptionLineId: 'line-1',
             quantity: 4,
-            monthlyUnitPrice: { amount: '1833333', currency: 'VND' },
+            monthlyUnitPrice: { amount: '1500000', currency: 'VND' },
           },
         ],
         startDate: '2026-11-26',
@@ -72,29 +83,26 @@ describe('the recorded subscription adjustments', () => {
           { subscriptionLineId: 'line-1', plan: { id: 'plan-z', name: 'Zoom' }, seatsToday: 5, need: 5, target: 5 },
         ],
       },
-      spec('zoom-pro'),
+      spec('zoom'),
     );
     expect(body).toMatchObject({
       choice: 'RENEW',
       lines: [{ subscriptionLineId: 'line-1', quantity: 5 }],
       outcome: 'VENDOR_REFUSED',
     });
-    expect(body.outcomeNote).toContain('[SV-SBF20-ZOOM]');
+    expect(body.outcomeNote).toContain('[W8-SBF20-ZOOM]');
     expect(body).not.toHaveProperty('nextPeriod');
   });
   it('refuses an unsupported cancellation, missing lines, or an unknown server choice', () => {
-    expect(() => renewalBody({ ...adjustment, target: 0, suggestedChoice: 'CANCEL' }, spec('adobe-cc-teams'))).toThrow(
+    expect(() => renewalBody({ ...adjustment, target: 0, suggestedChoice: 'CANCEL' }, spec('adobe'))).toThrow(
       /target|cancel/i,
     );
-    expect(() => renewalBody({ ...adjustment, suggestedChoice: null }, spec('adobe-cc-teams'))).toThrow(/choice/i);
-    expect(() => renewalBody({ ...adjustment, lines: [] }, spec('adobe-cc-teams'))).toThrow(/lines/i);
+    expect(() => renewalBody({ ...adjustment, suggestedChoice: null }, spec('adobe'))).toThrow(/choice/i);
+    expect(() => renewalBody({ ...adjustment, lines: [] }, spec('adobe'))).toThrow(/lines/i);
   });
   it('records each renewal by the IT Admin responsible for its subscription, and runs after the rules and decisions', async () => {
-    expect(fixture.renewals.map(({ subscription, by }) => [subscription, by])).toEqual([
-      ['adobe-cc-teams', 'NV-ITA2'],
-      ['zoom-pro', 'NV-ITA1'],
-    ]);
-    expect(fixture.subscriptions.find((row) => row.key === 'zoom-pro')!.responsible).toBe('NV-ITA1');
+    expect(fixture.renewals.map(({ subscription, by }) => [subscription, by])).toEqual([['zoom', 'NV-ITA2']]);
+    expect(fixture.subscriptions.find((row) => row.key === 'zoom')!.responsible).toBe('NV-ITA2');
     const keys = demoSteps(fixture).map(({ key }) => key);
     expect(keys.indexOf(RENEWAL_STEPS[0].key)).toBeGreaterThan(keys.indexOf('ghost.decisions'));
 
@@ -103,19 +111,19 @@ describe('the recorded subscription adjustments', () => {
       .mockImplementation((_email: string, method: string) =>
         Promise.resolve(method === 'GET' ? { items: [], adjustment } : {}),
       );
-    const zoomSub = fixture.subscriptions.find((row) => row.key === 'zoom-pro')!;
+    const zoomSub = fixture.subscriptions.find((row) => row.key === 'zoom')!;
     const ctx = {
       fixture: {
         ...fixture,
         subscriptions: [zoomSub],
-        renewals: [{ ...spec('zoom-pro'), by: 'NV-ITA2' }],
+        renewals: [{ ...spec('zoom'), by: 'NV-ITA2' }],
       },
       mode: 'apply',
-      ids: { subscriptions: new Map([['zoom-pro', 'zoom-id']]), plans: new Map([['zoom-pro', 'plan-z']]) },
+      ids: { subscriptions: new Map([['zoom', 'zoom-id']]), plans: new Map([['zoom-workplace-pro', 'plan-z']]) },
       api: { call, signIn: jest.fn().mockResolvedValue(undefined) },
     } as unknown as DemoRunContext;
     await expect(RENEWAL_STEPS[0].run(ctx)).resolves.toMatchObject({ status: 'done' });
-    expect(call).toHaveBeenCalledWith('quan.ly@saoviet.example', 'POST', '/subscription-renewals', expect.anything());
+    expect(call).toHaveBeenCalledWith('rang.mai@saoviet.example', 'POST', '/subscription-renewals', expect.anything());
   });
   it('leaves already recorded periods alone', async () => {
     const call = jest.fn().mockResolvedValue({ items: [{ id: 'renewal-1' }] });
@@ -124,8 +132,8 @@ describe('the recorded subscription adjustments', () => {
       mode: 'apply',
       ids: {
         subscriptions: new Map([
-          ['adobe-cc-teams', 'adobe'],
-          ['zoom-pro', 'zoom'],
+          ['adobe', 'adobe'],
+          ['zoom', 'zoom'],
         ]),
         plans: new Map(),
       },
@@ -138,7 +146,7 @@ describe('the recorded subscription adjustments', () => {
 
 describe('selecting the original subscription after recording a renewal', () => {
   it('keeps rows[0] and never creates, patches or completes a period when two active periods exist', async () => {
-    const subscription = fixture.subscriptions.find((row) => row.key === 'adobe-cc-teams')!;
+    const subscription = fixture.subscriptions.find((row) => row.key === 'adobe')!;
     const call = jest.fn().mockResolvedValue({
       items: [
         { id: 'original', status: 'ACTIVE' },

@@ -1,5 +1,8 @@
 import { emptyIds, type DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 as fixture } from '../fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
+
+/** The cards are read in the queues of the heads and of the spending approver. */
+const fixture = SHARED_DEMO_V5;
 import { aiAnalysisSteps } from './ai-analysis.steps';
 
 function context(call: jest.Mock, mode: 'plan' | 'apply' = 'apply') {
@@ -15,7 +18,7 @@ function context(call: jest.Mock, mode: 'plan' | 'apply' = 'apply') {
 describe('decision analysis demo steps', () => {
   const steps = aiAnalysisSteps(fixture);
   const [policy, switches] = steps;
-  const report = steps[steps.length - 1];
+  const report = steps[2];
 
   it('publishes both canonical checklist additions through the policy API', async () => {
     const prior = {
@@ -53,26 +56,6 @@ describe('decision analysis demo steps', () => {
     expect(call).toHaveBeenCalledTimes(1);
   });
 
-  it('creates a tagged demo Request that stays below the 20-character rule threshold', async () => {
-    const call = jest.fn((_email: string, method: string) =>
-      Promise.resolve(
-        method === 'GET'
-          ? { items: [] }
-          : { request: { id: 'short-request', state: 'PENDING', plan: { planId: 'portal' } } },
-      ),
-    );
-    const ctx = context(call);
-    ctx.ids.appUsers.set('NV-DEV3', 'account');
-    ctx.ids.plans.set('hr-portal-access', 'portal');
-    const short = steps[2];
-    await expect(short.run(ctx)).resolves.toMatchObject({ status: 'done', detail: 'PENDING' });
-    expect(call).toHaveBeenCalledWith(expect.any(String), 'POST', '/access-requests', {
-      planId: 'portal',
-      businessReason: '[W5A-S] Báo cáo',
-    });
-    expect(ctx.ids.requests.get('S')).toBe('short-request');
-  });
-
   it('counts ASK_MORE over distinct scoped rows and uses the supported page size', async () => {
     const call = jest.fn((_email: string, _method: string, path: string) =>
       Promise.resolve(
@@ -80,8 +63,8 @@ describe('decision analysis demo steps', () => {
           ? { items: [{ key: 'AI_PROVIDER_MODE', value: 'SIMULATED' }] }
           : {
               items: [
-                { requestId: 'group', employeeId: 'a', level: 'ASK_MORE' },
-                { requestId: 'group', employeeId: 'b', level: 'CONSIDER' },
+                { requestId: 'group', employeeId: 'a', level: 'ASK_MORE', provisional: false },
+                { requestId: 'group', employeeId: 'b', level: 'CONSIDER', provisional: false },
               ],
               pagination: { totalPages: 1 },
             },
@@ -91,7 +74,7 @@ describe('decision analysis demo steps', () => {
     ctx.ids.requests.set('demo', 'group');
     await expect(report.run(ctx)).resolves.toMatchObject({
       status: 'present',
-      detail: 'ASK_MORE 1/2 (50%)',
+      detail: 'ASK_MORE 1/2 (50%); ASK_MORE 1, CONSIDER 1',
     });
     expect(call).toHaveBeenCalledWith(expect.any(String), 'GET', '/decision-analyses?page=1&pageSize=20');
     for (const request of fixture.requests) expect(report.needs).toContain('requests.' + request.key);
