@@ -215,4 +215,38 @@ export const MF1_IT_TEXTS = {
       },
     },
   },
+  REVOCATION_TASK_OPENED: {
+    vi: {
+      title: {
+        by: 'audience',
+        cases: { SUPER_ADMIN: 'Tác vụ thu hồi quyền chờ chỉ định IT Admin làm thay' },
+        otherwise: 'Có tác vụ thu hồi quyền mới',
+      },
+      message: {
+        by: 'audience',
+        cases: {
+          SUPER_ADMIN:
+            'Có tác vụ thu hồi quyền {planId:name} của {employeeId:person}[, phòng {departmentId:name},] vì {source:enum}, nhưng phòng chưa có IT Admin phụ trách dùng được; vui lòng chỉ định IT Admin làm thay.',
+        },
+        otherwise:
+          'Có tác vụ thu hồi quyền {planId:name} của {employeeId:person}[, phòng {departmentId:name},] vì {source:enum}.[ Không thu hồi trước ngày {notBefore:date}.] Vui lòng thu hồi ở nhà cung cấp và ghi nhận khi xong.',
+      },
+    },
+    en: {
+      title: {
+        by: 'audience',
+        cases: { SUPER_ADMIN: 'A revocation task waits for a substitute IT Admin' },
+        otherwise: 'New revocation task',
+      },
+      message: {
+        by: 'audience',
+        cases: {
+          SUPER_ADMIN:
+            'There is a new task to revoke {planId:name} from {employeeId:person}[, department {departmentId:name},] because {source:enum}, but the department has no usable IT Admin in charge; please appoint a substitute IT Admin.',
+        },
+        otherwise:
+          'There is a new task to revoke {planId:name} from {employeeId:person}[, department {departmentId:name},] because {source:enum}.[ Do not revoke before {notBefore:date}.] Please revoke it at the vendor and record it when done.',
+      },
+    },
+  },
 } satisfies Partial<Record<InAppNotificationCode, NotificationTexts>>;

@@ -141,6 +141,7 @@ describe('RevocationTaskFactory (unplaced work waiting notice)', () => {
       organizationId: 'org-1',
       assignment: { id: 'asg-1', employeeId: 'emp-unplaced' },
       source: 'DEPARTURE',
+      notBefore: null,
       now: new Date('2026-11-23T00:00:00Z'),
     });
 
@@ -162,7 +163,9 @@ describe('RevocationTaskFactory (unplaced work waiting notice)', () => {
       {
         businessToday: jest.fn().mockResolvedValue('2026-11-23'),
         workDepartmentsOf: jest.fn().mockResolvedValue(new Map([['emp-1', 'dept-1']])),
-        itAdminsActingFor: jest.fn().mockResolvedValue(new Map([['dept-1', { defaultAssignee: 'it-1' }]])),
+        itAdminsActingFor: jest
+          .fn()
+          .mockResolvedValue(new Map([['dept-1', { defaultAssignee: 'it-1', actors: ['it-1'] }]])),
         unplacedAmong: jest.fn(),
       } as unknown as OrganizationReadApi,
       {
@@ -177,6 +180,7 @@ describe('RevocationTaskFactory (unplaced work waiting notice)', () => {
       organizationId: 'org-1',
       assignment: { id: 'asg-1', employeeId: 'emp-1' },
       source: 'DEPARTURE',
+      notBefore: null,
       now: new Date('2026-11-23T00:00:00Z'),
     });
 
@@ -209,10 +213,119 @@ describe('RevocationTaskFactory (unplaced work waiting notice)', () => {
         organizationId: 'org-1',
         assignment: { id: 'asg-1', employeeId: 'emp-future' },
         source: 'DEPARTURE',
+        notBefore: null,
         now: new Date('2026-11-23T00:00:00Z'),
       }),
     ).rejects.toBeInstanceOf(EmployeeNotStartedError);
     expect(insertRevocation).not.toHaveBeenCalled();
     expect(notifyInApp).not.toHaveBeenCalled();
+  });
+});
+
+describe('RevocationTaskFactory (REVOCATION_TASK_OPENED, notify-clarity T10)', () => {
+  const tx = {} as DbTx;
+  const userActor = (employeeId: string) => ({
+    subject: 'u-1',
+    appUserId: 'u-1',
+    sessionId: 's-1',
+    employeeId,
+    roles: ['IT_ADMIN'],
+    directRoles: ['IT_ADMIN'],
+  });
+
+  function setup(opts: { actors: string[]; superAdmin?: string | null }) {
+    const insertRevocation = jest
+      .fn()
+      .mockResolvedValue({ id: 'rev-1', status: 'QUEUED', assignment: { planId: 'plan-1', employeeId: 'emp-1' } });
+    const notifyInApp = jest.fn<Promise<boolean>, [DbTx, Record<string, unknown>]>().mockResolvedValue(true);
+    const findUsableSuperAdminEmployeeId = jest
+      .fn()
+      .mockResolvedValue(opts.superAdmin === undefined ? 'sa-1' : opts.superAdmin);
+    const factory = new RevocationTaskFactory(
+      { insertRevocation } as unknown as ProvisioningTaskRepo,
+      {
+        businessToday: jest.fn().mockResolvedValue('2026-11-23'),
+        workDepartmentsOf: jest.fn().mockResolvedValue(new Map([['emp-1', 'dept-1']])),
+        itAdminsActingFor: jest
+          .fn()
+          .mockResolvedValue(new Map([['dept-1', { defaultAssignee: opts.actors[0] ?? null, actors: opts.actors }]])),
+        unplacedAmong: jest.fn().mockResolvedValue(new Set()),
+      } as unknown as OrganizationReadApi,
+      {
+        findUsableItAdminEmployeeIds: jest.fn(),
+        findUsableSuperAdminEmployeeId,
+      } as unknown as IdentityAccessApi,
+      { getValue: jest.fn().mockResolvedValue('3') } as unknown as OperatingParametersApi,
+      { notifyInApp } as unknown as NotificationsApi,
+    );
+    return { factory, notifyInApp, findUsableSuperAdminEmployeeId };
+  }
+
+  it('notifies acting IT Admins (in charge and substitute) for RETURN/GHOST_SEAT/MANAGER_NOT_NEEDED', async () => {
+    const { factory, notifyInApp } = setup({ actors: ['it-1', 'sub-1'] });
+    await factory.create(tx, userActor('emp-1'), {
+      organizationId: 'org-1',
+      assignment: { id: 'asg-1', employeeId: 'emp-1' },
+      source: 'GHOST_SEAT',
+      notBefore: '2026-12-10',
+      now: new Date('2026-11-23T00:00:00Z'),
+    });
+
+    expect(notifyInApp).toHaveBeenCalledTimes(2);
+    expect(notifyInApp.mock.calls.map((c) => c[1].recipientEmployeeId)).toEqual(['it-1', 'sub-1']);
+    expect(notifyInApp.mock.calls[0][1]).toEqual({
+      organizationId: 'org-1',
+      recipientEmployeeId: 'it-1',
+      code: 'REVOCATION_TASK_OPENED',
+      subject: { type: 'PROVISIONING_TASK', id: 'rev-1' },
+      params: {
+        taskId: 'rev-1',
+        employeeId: 'emp-1',
+        planId: 'plan-1',
+        departmentId: 'dept-1',
+        source: 'GHOST_SEAT',
+        notBefore: '2026-12-10',
+        audience: 'IT_ADMIN',
+      },
+      eventKey: 'REVOCATION_TASK_OPENED:rev-1',
+    });
+  });
+
+  it('falls back to Super Admin when actors is empty, but NOT when the sole acting IT Admin is the actor (I-3)', async () => {
+    const empty = setup({ actors: [], superAdmin: 'sa-1' });
+    await empty.factory.create(tx, userActor('emp-1'), {
+      organizationId: 'org-1',
+      assignment: { id: 'asg-1', employeeId: 'emp-1' },
+      source: 'RETURN',
+      notBefore: null,
+      now: new Date('2026-11-23T00:00:00Z'),
+    });
+    expect(
+      empty.notifyInApp.mock.calls.map((c) => [
+        c[1].recipientEmployeeId,
+        (c[1].params as { audience: string }).audience,
+      ]),
+    ).toEqual([['sa-1', 'SUPER_ADMIN']]);
+
+    const soleSelf = setup({ actors: ['it-1'], superAdmin: 'sa-1' });
+    await soleSelf.factory.create(tx, userActor('it-1'), {
+      organizationId: 'org-1',
+      assignment: { id: 'asg-1', employeeId: 'emp-1' },
+      source: 'GHOST_SEAT',
+      notBefore: null,
+      now: new Date('2026-11-23T00:00:00Z'),
+    });
+    expect(soleSelf.notifyInApp).not.toHaveBeenCalled();
+    expect(soleSelf.findUsableSuperAdminEmployeeId).not.toHaveBeenCalled();
+
+    const withSub = setup({ actors: ['it-1', 'sub-1'], superAdmin: 'sa-1' });
+    await withSub.factory.create(tx, userActor('it-1'), {
+      organizationId: 'org-1',
+      assignment: { id: 'asg-1', employeeId: 'emp-1' },
+      source: 'MANAGER_NOT_NEEDED',
+      notBefore: null,
+      now: new Date('2026-11-23T00:00:00Z'),
+    });
+    expect(withSub.notifyInApp.mock.calls.map((c) => c[1].recipientEmployeeId)).toEqual(['sub-1']);
   });
 });

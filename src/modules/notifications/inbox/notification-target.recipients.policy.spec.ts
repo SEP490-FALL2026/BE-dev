@@ -196,6 +196,16 @@ describe('the route a notice opens, for every role that may be told of it', () =
       ]),
     ).toBeNull();
   });
+
+  it('opens departmentItSubstituteList for SUPER_ADMIN and provisioningTaskGet for IT_ADMIN on REVOCATION_TASK_OPENED', () => {
+    const subject = { type: 'PROVISIONING_TASK', id: ID };
+    expect(
+      notificationTarget('REVOCATION_TASK_OPENED', subject, { taskId: ID, audience: 'SUPER_ADMIN' }, ['SUPER_ADMIN']),
+    ).toEqual({ operationId: 'departmentItSubstituteList', pathParams: {} });
+    expect(
+      notificationTarget('REVOCATION_TASK_OPENED', subject, { taskId: ID, audience: 'IT_ADMIN' }, ['IT_ADMIN']),
+    ).toEqual({ operationId: 'provisioningTaskGet', pathParams: { id: ID } });
+  });
 });
 
 /** The recipients of the notices of the report F1 (`SMOKE-MUTATION`), from `BudgetNotifier` and `PersonnelNotifier`. */

@@ -72,6 +72,7 @@ const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly str
   REQUEST_WITHDRAWN: ['reason'],
   RETURN_REQUESTED: ['planId', 'source', 'handoverDueOn'],
   REVOCATION_OVERDUE: ['departmentId'],
+  REVOCATION_TASK_OPENED: ['departmentId', 'notBefore', 'audience'],
   ROLE_HOLDER_LEAVING: ['departmentId'],
   SAAS_ISSUE_AWAITING_ASSIGNEE: ['departmentId'],
   SERVICE_ACCOUNT_RESPONSIBLE_OVERDUE: ['owningDepartmentId'],

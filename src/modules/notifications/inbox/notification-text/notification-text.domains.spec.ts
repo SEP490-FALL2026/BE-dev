@@ -62,6 +62,7 @@ const VARIANT_DOMAINS: Readonly<Record<string, Domain>> = {
   'TRANSFER_RIGHTS_REVOKING.recipientIsSubject': { values: ['true', 'false'], viaOtherwise: ['false'] },
   'REQUEST_WITHDRAWN.byRequester': { values: ['true', 'false'] },
   'RETURN_REQUESTED.source': { values: ['EMPLOYEE_RETURN', 'HEAD_CONFIRMATION'] },
+  'REVOCATION_TASK_OPENED.audience': { values: ['IT_ADMIN', 'SUPER_ADMIN'], viaOtherwise: ['IT_ADMIN'] },
   // `null`/absent (the head) and an old row without the key take the `otherwise`; only `NO_HOLDER` has a case.
   'SPEND_QUEUE_REMINDER.cause': { values: ['NO_HOLDER'] },
   // Only `IT_ASSESSMENT` (IT Admin reader) prints employee code via `:person`; other steps use `:name` (`otherwise`).

@@ -50,6 +50,10 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
     otherwise: route('provisioningTaskGet', { id: 'taskId' }),
   },
   GRANT_TASK_CANCELLED: route('provisioningTaskGet', { id: 'taskId' }),
+  REVOCATION_TASK_OPENED: {
+    by: 'audience',
+    cases: { SUPER_ADMIN: route('departmentItSubstituteList') },
+  },
   REQUEST_RESERVE_CONFIRMATION_NEEDED: route('budgetCheckGet', { id: 'subject' }),
   RETURN_REQUESTED: route('returnRequestGet', { id: 'subject' }),
   RETURN_COMPLETED: route('returnRequestGet', { id: 'subject' }),

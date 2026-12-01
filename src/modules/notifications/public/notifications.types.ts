@@ -170,6 +170,8 @@ export const IN_APP_NOTIFICATION_CODES = [
   // The revocation of a seat that is coming, told to the person who holds it, and one that no longer applies (`BR-MF5-04`, `US-10-06` AC-2).
   'REVOCATION_UPCOMING',
   'REVOCATION_CANCELLED',
+  // A new revocation task opened by a return or a ghost-seat reclaim, told to the acting IT Admins of the holder's department (or Super Admin fallback).
+  'REVOCATION_TASK_OPENED',
   // The renewal of a subscription (EP-11): the point of adjustment and its red alert, the quality of the contract data, the case and its deadline.
   'SUBSCRIPTION_RENEWAL_ALERT',
   'SUBSCRIPTION_RENEWAL_RED_ALERT',

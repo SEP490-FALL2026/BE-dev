@@ -376,4 +376,17 @@ export const CODE_LABELS = {
       },
     },
   },
+  REVOCATION_TASK_OPENED: {
+    source: {
+      RETURN: { vi: 'nhân viên trả quyền', en: 'the holder returned it' },
+      MANAGER_NOT_NEEDED: {
+        vi: 'trưởng phòng xác nhận không còn cần',
+        en: 'the head confirmed it is no longer needed',
+      },
+      GHOST_SEAT: {
+        vi: 'trưởng phòng quyết thu hồi chỗ ít được sử dụng',
+        en: 'the head decided to reclaim a rarely used seat',
+      },
+    },
+  },
 } satisfies Partial<Record<InAppNotificationCode, LabelsByKey>>;

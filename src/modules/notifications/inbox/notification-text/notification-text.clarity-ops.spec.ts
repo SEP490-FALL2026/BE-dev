@@ -144,4 +144,85 @@ describe('Ops and personnel notification texts (notify-clarity)', () => {
       expect(renderNotificationText(code, params, locale, NAMES).message).toBe(message);
     }
   });
+
+  it('renders REVOCATION_TASK_OPENED for IT_ADMIN and SUPER_ADMIN, with and without notBefore, across all 3 sources (T10, vi and en)', () => {
+    const cases: readonly [Record<string, unknown>, NotificationLocale, string, string][] = [
+      [
+        {
+          taskId: CASE_ID,
+          employeeId: AN,
+          planId: PLAN,
+          departmentId: DES,
+          source: 'RETURN',
+          notBefore: null,
+          audience: 'IT_ADMIN',
+        },
+        'vi',
+        'Có tác vụ thu hồi quyền mới',
+        'Có tác vụ thu hồi quyền Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, vì nhân viên trả quyền. Vui lòng thu hồi ở nhà cung cấp và ghi nhận khi xong.',
+      ],
+      [
+        {
+          taskId: CASE_ID,
+          employeeId: AN,
+          planId: PLAN,
+          departmentId: DES,
+          source: 'GHOST_SEAT',
+          notBefore: '2026-12-10',
+          audience: 'IT_ADMIN',
+        },
+        'vi',
+        'Có tác vụ thu hồi quyền mới',
+        'Có tác vụ thu hồi quyền Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, vì trưởng phòng quyết thu hồi chỗ ít được sử dụng. Không thu hồi trước ngày 10/12/2026. Vui lòng thu hồi ở nhà cung cấp và ghi nhận khi xong.',
+      ],
+      [
+        {
+          taskId: CASE_ID,
+          employeeId: AN,
+          planId: PLAN,
+          departmentId: DES,
+          source: 'MANAGER_NOT_NEEDED',
+          notBefore: '2026-12-10',
+          audience: 'IT_ADMIN',
+        },
+        'en',
+        'New revocation task',
+        'There is a new task to revoke Figma – Professional from Nguyễn Văn An (NV0001), department Thiết kế, because the head confirmed it is no longer needed. Do not revoke before 10 Dec 2026. Please revoke it at the vendor and record it when done.',
+      ],
+      [
+        {
+          taskId: CASE_ID,
+          employeeId: AN,
+          planId: PLAN,
+          departmentId: DES,
+          source: 'RETURN',
+          notBefore: null,
+          audience: 'SUPER_ADMIN',
+        },
+        'vi',
+        'Tác vụ thu hồi quyền chờ chỉ định IT Admin làm thay',
+        'Có tác vụ thu hồi quyền Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, vì nhân viên trả quyền, nhưng phòng chưa có IT Admin phụ trách dùng được; vui lòng chỉ định IT Admin làm thay.',
+      ],
+      [
+        {
+          taskId: CASE_ID,
+          employeeId: AN,
+          planId: PLAN,
+          departmentId: DES,
+          source: 'RETURN',
+          notBefore: null,
+          audience: 'SUPER_ADMIN',
+        },
+        'en',
+        'A revocation task waits for a substitute IT Admin',
+        'There is a new task to revoke Figma – Professional from Nguyễn Văn An (NV0001), department Thiết kế, because the holder returned it, but the department has no usable IT Admin in charge; please appoint a substitute IT Admin.',
+      ],
+    ];
+    for (const [params, locale, title, message] of cases) {
+      expect(renderNotificationText('REVOCATION_TASK_OPENED', params, locale, NAMES)).toEqual({
+        title,
+        message,
+      });
+    }
+  });
 });
