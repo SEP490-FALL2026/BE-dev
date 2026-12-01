@@ -86,8 +86,24 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
   });
 
   it('nhóm hai người do nhân viên gửi đi hết các bước; không client nào gửi ngày; Assignment mang thời hạn của Request #4 #19 #20 @B3', async () => {
-    const [dev2, dev3] = [await world.facts.employeeId('NV-ENG1'), await world.facts.employeeId('NV-ENG3')];
-    const sent = await call().post('NV-ENG1', '/group-requests', {
+    // Two people of Engineering the dataset of v5 does not know: every person it has already holds or waits for a right of one group of tools,
+    // which would ask the head to confirm the second one (cross-check), and this flow is about the steps, not that confirmation.
+    for (const [code, name] of [
+      ['NV-GRP1', 'Đinh Văn Một'],
+      ['NV-GRP2', 'Đinh Thị Hai'],
+    ]) {
+      const created = await call().post('NV-SA', '/employees', {
+        employeeCode: code,
+        fullName: name,
+        workEmail: `${code.toLowerCase()}@saoviet.example`,
+        employmentType: 'STAFF',
+        hireDate: call().inDays(-30),
+        departmentCode: 'ENG',
+      });
+      expect(created.status).toBe(201);
+    }
+    const [dev2, dev3] = [await world.facts.employeeId('NV-GRP1'), await world.facts.employeeId('NV-GRP2')];
+    const sent = await call().post('NV-ENG2', '/group-requests', {
       planId: jira,
       businessReason: 'Cả nhóm cần Jira',
       lines: [{ employeeId: dev2 }, { employeeId: dev3 }],
@@ -98,9 +114,9 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
 
     // The sender is not the head: the line of a colleague shows no end date and no cost.
     const lines = call().data<{ items: { employee: { employeeCode: string }; expectedEndDate: string | null }[] }>(
-      await call().get('NV-ENG1', `/access-requests/${id}/lines`),
+      await call().get('NV-ENG2', `/access-requests/${id}/lines`),
     );
-    expect(lines.items.map((line) => line.employee.employeeCode).sort()).toEqual(['NV-ENG1', 'NV-ENG3']);
+    expect(lines.items.map((line) => line.employee.employeeCode).sort()).toEqual(['NV-GRP1', 'NV-GRP2']);
     expect(lines.items.every((line) => line.expectedEndDate === null)).toBe(true);
 
     const needed = await call().post('NV-ENGH', `/access-requests/${id}/line-need-decisions`, {
@@ -109,7 +125,7 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
         { employeeId: dev3, decision: 'APPROVE' },
       ],
     });
-    expect([needed.status, needed.body]).toEqual([200, expect.anything()]);
+    expect(needed.status).toBe(200);
     expect(await stateOf(id)).toBe('AWAITING_SPEND_SUBMISSION');
     expect((await call().submitBatch('NV-ENGH', [id])).status).toBe(201);
     expect(await stateOf(id)).toBe('AWAITING_SPEND_DECISION');
@@ -135,8 +151,8 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
     );
     // R-D01: the group named no end date, so the seats have none (a right has no end unless the sender gives one, QĐ-104a).
     expect(rows).toEqual([
-      { employee_code: 'NV-ENG1', expected_end_date: null },
-      { employee_code: 'NV-ENG3', expected_end_date: null },
+      { employee_code: 'NV-GRP1', expected_end_date: null },
+      { employee_code: 'NV-GRP2', expected_end_date: null },
     ]);
     expect(await world.facts.count('provisioning_tasks', "request_id = $1 AND status = 'COMPLETED'", [id])).toBe(2);
   });
