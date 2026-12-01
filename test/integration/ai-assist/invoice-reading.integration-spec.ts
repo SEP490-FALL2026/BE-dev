@@ -49,8 +49,8 @@ describe('invoice reading with an uploaded PDF and a simulated client', () => {
 
   it('returns the same reading, and keeps one owner-scoped result', async () => {
     const file = await document(2048);
-    const first = h.dataOf<{ readingId: string }>(await post(file).expect(202));
-    const second = h.dataOf<{ readingId: string }>(await post(file).expect(202));
+    const responses = await Promise.all([post(file).expect(202), post(file).expect(202)]);
+    const [first, second] = responses.map((response) => h.dataOf<{ readingId: string }>(response));
     expect(second.readingId).toBe(first.readingId);
     await expect(h.ctx.app.get(AnalysisRunService).runOnce()).resolves.toBe(true);
     const result = await request(h.server())

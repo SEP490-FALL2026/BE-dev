@@ -19,6 +19,12 @@ import {
   type InvoiceCallSource,
 } from './invoice-reading.types';
 
+type AddSuggestions = (
+  row: InvoiceReadingRecord,
+  fields: NonNullable<InvoiceCallResult['fields']>,
+  tx: DbTx,
+) => Promise<void>;
+
 @Injectable()
 export class InvoiceReadingInvocationService {
   constructor(
@@ -70,10 +76,14 @@ export class InvoiceReadingInvocationService {
     invocationId: string,
     result: InvoiceCallResult,
     stopped: boolean,
+    addSuggestions: AddSuggestions,
   ) {
     const at = new Date();
     return this.transactions.run(async (tx) => {
-      const { outcome, fields, state, deferSeconds } = result;
+      const { outcome, state, deferSeconds } = result;
+      await this.readings.lockDocument(tx, row.documentId);
+      const latest = await this.readings.findRunning(row.id, tx);
+      if (!latest) return;
       const keepPending = stopped || deferSeconds !== undefined;
       const updated = keepPending
         ? await this.readings.releaseToPending(
@@ -82,7 +92,7 @@ export class InvoiceReadingInvocationService {
             deferSeconds,
             deferSeconds !== undefined && outcome.errorCode === CONFIGURATION_DEFERRAL,
           )
-        : await this.readings.finish(row.id, { status: state, fields, errorCode: outcome.errorCode }, tx);
+        : await this.completeReading(tx, latest, result, addSuggestions);
       if (!updated) return;
       await this.invocations.finish(tx, invocationId, outcome, at);
       if (outcome.content) {
@@ -105,8 +115,21 @@ export class InvoiceReadingInvocationService {
           { providerMode: row.providerMode, status: outcome.status, errorCode: outcome.errorCode },
         ),
       );
-      if (!keepPending && outcome.errorCode) await this.retry(row, outcome.errorCode, tx);
+      if (!keepPending && outcome.errorCode) await this.retry(latest, outcome.errorCode, tx);
     });
+  }
+
+  private async completeReading(
+    tx: DbTx,
+    latest: InvoiceReadingRecord,
+    result: InvoiceCallResult,
+    addSuggestions: AddSuggestions,
+  ) {
+    const { fields, state, outcome } = result;
+    if (fields) await addSuggestions(latest, fields, tx);
+    const subscriptionId = subscriptionOf(latest);
+    const stored = fields && subscriptionId !== undefined ? { ...fields, subscriptionId } : fields;
+    return this.readings.finish(latest.id, { status: state, fields: stored, errorCode: outcome.errorCode }, tx);
   }
 
   async failBeforeCalling(row: InvoiceReadingRecord, code: string) {
@@ -118,7 +141,12 @@ export class InvoiceReadingInvocationService {
       const expired = await this.readings.expireRunning(tx);
       for (const row of expired) {
         if (row.invocationId) {
-          await this.invocations.expire(tx, row.invocationId, new Date(at.getTime() - AI_JOB_TIMING.runningStuckSeconds * 1000), at);
+          await this.invocations.expire(
+            tx,
+            row.invocationId,
+            new Date(at.getTime() - AI_JOB_TIMING.runningStuckSeconds * 1000),
+            at,
+          );
         }
       }
       for (const row of [...expired, ...(await this.readings.expirePending(tx))]) {

@@ -5,8 +5,8 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { AiServiceClients } from '../ai-service/ai-service-clients.service';
 import { INVOICE_MAX_BYTES } from '../ai-service/ai-contract-v2.types';
-import { CONFIGURATION_DEFERRAL, CONFIGURATION_DEFERRAL_EXPIRED } from '../invocation/ai-job-queue.types';
 import { AiDisabledError, AiProviderUnavailableError } from '../invocation/invocation.errors';
+import { CONFIGURATION_DEFERRAL, CONFIGURATION_DEFERRAL_EXPIRED } from '../invocation/ai-job-queue.types';
 import {
   InvoiceReadingRepo,
   type InvoiceReadingRecord,
@@ -14,11 +14,12 @@ import {
 } from '../invocation/invoice-reading.repo';
 import { InvoiceReadingRunService } from './invoice-reading-run.service';
 import { InvoiceReadingError } from './invoice-reading.errors';
-import { invoiceFieldsSchema } from './invoice-span.policy';
 import {
+  fieldsOf,
   INVOICE_READING_HOURLY_LIMIT,
   INVOICE_READING_RATE_WINDOW_MS,
   isTransientInvoiceReadingError,
+  subscriptionOf,
 } from './invoice-reading.types';
 
 @Injectable()
@@ -54,23 +55,45 @@ export class InvoiceReadingService {
     return { readingId: row.id, status: row.status };
   }
 
-  private enqueue(input: NewInvoiceReading) {
+  private async enqueue(input: NewInvoiceReading) {
+    const existing = await this.transactions.run(async (tx) => {
+      await this.readings.lockDocument(tx, input.documentId);
+      return this.reuse(input, tx);
+    });
+    if (existing) return existing;
+    const quota = await this.rateLimiter.consume({
+      bucket: 'ai-invoice-reading',
+      appUserId: input.requestedByAppUserId,
+      limit: INVOICE_READING_HOURLY_LIMIT,
+      windowMs: INVOICE_READING_RATE_WINDOW_MS,
+    });
+    if (!quota.allowed) {
+      throw new InvoiceReadingError('RATE_LIMITED');
+    }
     return this.transactions.run(async (tx) => {
       await this.readings.lockDocument(tx, input.documentId);
-      const existing = await this.readings.findLive(input, tx);
-      if (existing) return existing;
-      const failed = await this.readings.latestFailed(input, tx);
-      if (failed && isTransientInvoiceReadingError(failed.errorCode)) return failed;
-      const quota = await this.rateLimiter.consume({
-        bucket: 'ai-invoice-reading',
-        appUserId: input.requestedByAppUserId,
-        limit: INVOICE_READING_HOURLY_LIMIT,
-        windowMs: INVOICE_READING_RATE_WINDOW_MS,
-      });
-      if (!quota.allowed) throw new InvoiceReadingError('RATE_LIMITED');
+      const concurrent = await this.reuse(input, tx);
+      if (concurrent) return concurrent;
       const row = await this.readings.insertPending(input, tx);
       if (!row) throw new Error('The purchase invoice reading was not persisted.');
       return row;
+    });
+  }
+
+  private async reuse(input: NewInvoiceReading, tx: Parameters<InvoiceReadingRepo['lockDocument']>[0]) {
+    const row = await this.readings.findLive(input, tx);
+    const subscriptionId = input.kind === 'SUBSCRIPTION' ? input.subscriptionId : undefined;
+    if (!row || row.status === 'NOT_READABLE' || (row.kind === input.kind && subscriptionOf(row) === subscriptionId)) {
+      return row;
+    }
+    const target = subscriptionId === undefined ? null : { subscriptionId };
+    if (row.status !== 'COMPLETED') return this.readings.retarget(tx, row.id, input.kind, target);
+    const fields = fieldsOf(row);
+    if (!fields) return row;
+    await this.queue.addSubscriptionSuggestions(row.organizationId, subscriptionId, fields, tx);
+    return this.readings.retarget(tx, row.id, input.kind, {
+      ...fields,
+      ...(subscriptionId === undefined ? {} : { subscriptionId }),
     });
   }
 
@@ -78,7 +101,6 @@ export class InvoiceReadingService {
     const original = await this.readings.findOwned(id, actor.appUserId);
     if (!original) throw new InvoiceReadingError('NOT_FOUND');
     const row = await this.currentReading(original);
-    const checked = invoiceFieldsSchema.safeParse(row.fields);
     return {
       reading: {
         id: original.id,
@@ -91,7 +113,7 @@ export class InvoiceReadingService {
             : row.errorCode === CONFIGURATION_DEFERRAL_EXPIRED
               ? CONFIGURATION_DEFERRAL
               : row.errorCode,
-        result: checked.success ? checked.data : null,
+        result: fieldsOf(row),
       },
     };
   }

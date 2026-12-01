@@ -1,7 +1,7 @@
 import type { InvoiceReadingRecord } from '../invocation/invoice-reading.repo';
 import type { InvoiceExtractionRequestV2 } from '../ai-service/ai-contract-v2.types';
 import type { InvocationOutcome } from '../invocation/invocation.types';
-import type { emptyInvoice } from './invoice-span.policy';
+import { invoiceFieldsSchema, type emptyInvoice } from './invoice-span.policy';
 
 export const INVOICE_READING_FEATURE = 'PURCHASE_INVOICE_READING';
 export const INVOICE_READING_HOURLY_LIMIT = 20;
@@ -26,4 +26,12 @@ export type InvoiceCallSource = {
 export function subscriptionOf(row: InvoiceReadingRecord): string | undefined {
   const subscriptionId = row.fields?.subscriptionId;
   return row.kind === 'SUBSCRIPTION' && typeof subscriptionId === 'string' ? subscriptionId : undefined;
+}
+
+export function fieldsOf(row: Pick<InvoiceReadingRecord, 'fields'>): ReturnType<typeof emptyInvoice> | null {
+  if (!row.fields) return null;
+  const fields = { ...row.fields };
+  delete fields.subscriptionId;
+  const checked = invoiceFieldsSchema.safeParse(fields);
+  return checked.success ? checked.data : null;
 }

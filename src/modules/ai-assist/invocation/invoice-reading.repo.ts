@@ -59,24 +59,34 @@ export class InvoiceReadingRepo {
     return this.findLive(input, tx);
   }
 
-  async latestFailed(input: NewInvoiceReading, tx?: DbTx): Promise<InvoiceReadingRecord | null> {
-    const row = await (tx ?? this.prisma).purchaseInvoiceReading.findFirst({
-      where: { ...keyOf(input), status: 'FAILED' },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    });
-    return row ? decode(row) : null;
-  }
-
   async findRetry(original: InvoiceReadingRecord): Promise<InvoiceReadingRecord | null> {
     const row = await this.prisma.purchaseInvoiceReading.findFirst({
       where: {
         ...keyOf(original),
         requestedByAppUserId: original.requestedByAppUserId,
-        createdAt: { gte: original.createdAt },
-        attempt: 2,
+        OR: [{ createdAt: { gt: original.createdAt } }, { createdAt: original.createdAt, id: { gt: original.id } }],
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
+    return row?.attempt === 2 ? decode(row) : null;
+  }
+
+  async retarget(
+    tx: DbTx,
+    id: string,
+    kind: NewInvoiceReading['kind'],
+    fields: CheckedAiPayload | null,
+  ): Promise<InvoiceReadingRecord | null> {
+    const changed = await tx.purchaseInvoiceReading.updateMany({
+      where: { id, status: { in: ['PENDING', 'RUNNING', 'COMPLETED'] } },
+      data: { kind, fields: invoiceReadingFieldsJson.encode(fields) },
+    });
+    if (changed.count !== 1) return null;
+    return decode(await tx.purchaseInvoiceReading.findUniqueOrThrow({ where: { id } }));
+  }
+
+  async findRunning(id: string, tx: DbTx): Promise<InvoiceReadingRecord | null> {
+    const row = await tx.purchaseInvoiceReading.findUnique({ where: { id, status: 'RUNNING' } });
     return row ? decode(row) : null;
   }
 

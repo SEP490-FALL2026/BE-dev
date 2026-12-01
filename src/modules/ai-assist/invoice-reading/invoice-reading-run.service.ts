@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { describeForOperator, traceForOperator } from '../../../infrastructure/observability/operator-error';
 import { createHash } from 'node:crypto';
 import type { BusinessDate } from '../../../core/business-date';
+import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import { fold } from '../invocation/text-fold.policy';
@@ -174,6 +175,8 @@ export class InvoiceReadingRunService {
     if (invocationId === null) return;
     const result = await this.call(row, invocationId, source.document, signal, breaker);
     const stopped = signal.aborted;
+    const suggest = (latest: InvoiceReadingRecord, fields: ReturnType<typeof emptyInvoice>, tx: DbTx) =>
+      this.addSubscriptionSuggestions(latest.organizationId, subscriptionOf(latest), fields, tx);
     try {
       await this.invocation.finish(
         row,
@@ -181,11 +184,12 @@ export class InvoiceReadingRunService {
         invocationId,
         stopped ? failure('AI.PROVIDER_UNAVAILABLE') : result,
         stopped,
+        suggest,
       );
     } catch (error) {
       if (!isTransientJobDatabaseError(error)) throw error;
       const deferral = { ...this.classified(error), deferSeconds: AI_JOB_TIMING.retryDelaySeconds };
-      await this.invocation.finish(row, source, invocationId, deferral, stopped);
+      await this.invocation.finish(row, source, invocationId, deferral, stopped, suggest);
     }
   }
 
@@ -229,15 +233,13 @@ export class InvoiceReadingRunService {
       // The PDF currency is available only after extraction. Confirm foreign invoices with the same grammar as the mapper.
       const confirmed = locale === 'en' ? await client.readInvoice({ ...input, locale }, signal) : null;
       if (row.providerMode === 'MODEL') breaker?.recordSuccess();
-      const result = completedReading(
+      return completedReading(
         confirmed ?? first,
         confirmed ? first : null,
         locale,
         businessDate,
         document.contentBase64,
       );
-      if (result.fields) await this.addSubscriptionSuggestions(row, result.fields);
-      return result;
     } catch (error) {
       return this.failedCall(error, stop, row.providerMode === 'MODEL' ? breaker : undefined);
     }
@@ -267,13 +269,21 @@ export class InvoiceReadingRunService {
     return result;
   }
 
-  private async addSubscriptionSuggestions(row: InvoiceReadingRecord, fields: ReturnType<typeof emptyInvoice>) {
-    const subscriptionId = subscriptionOf(row);
+  async addSubscriptionSuggestions(
+    organizationId: string,
+    subscriptionId: string | undefined,
+    fields: ReturnType<typeof emptyInvoice>,
+    tx?: DbTx,
+  ) {
+    for (const line of fields.lines) delete line.subscriptionLineId;
     if (!subscriptionId || fields.lines.length === 0) return;
-    const lines = (await this.subscriptionPeriods.linesOfSubscription(subscriptionId)).filter(
-      (line) => line.organizationId === row.organizationId && line.closedOn === null,
+    const lines = (await this.subscriptionPeriods.linesOfSubscription(subscriptionId, tx)).filter(
+      (line) => line.organizationId === organizationId && line.closedOn === null,
     );
-    const plans = await this.catalog.getPlanSummaries(lines.map((line) => line.planId));
+    const plans = await this.catalog.getPlanSummaries(
+      lines.map((line) => line.planId),
+      tx,
+    );
     const names = new Map(plans.map((plan) => [plan.planId, fold(plan.planName, true).trim()]));
     for (const line of fields.lines) {
       if (!line.description.value) continue;
