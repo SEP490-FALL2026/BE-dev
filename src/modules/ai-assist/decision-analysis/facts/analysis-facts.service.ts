@@ -48,7 +48,7 @@ function buildFacts(row: RequestSource, sources: FactSources): AnalysisFact[] {
       entry.code,
       entry.label,
       entry.requestId,
-      entry.code === 'EXISTING_UNUSED' ? entry.planId : null,
+      entry.code === 'EXISTING_UNUSED' || entry.code === 'SAME_GROUP_HELD' ? entry.planId : null,
     ]);
     if (seen.has(key)) return false;
     seen.add(key);
@@ -69,8 +69,17 @@ function requestFacts(row: RequestSource, fetchedAt: string): AnalysisFact[] {
     },
   ];
   const held = row.sameGroupHeld;
-  if (held?.systemResult === 'FAIL' && held.heldPlanName) {
-    facts.push(fact('SAME_GROUP_HELD', 'requests.policy-cross-check', held.heldPlanName, fetchedAt));
+  if (held?.systemResult === 'FAIL') {
+    if (held.heldPlans?.length) {
+      for (const plan of held.heldPlans) {
+        facts.push({
+          ...fact('SAME_GROUP_HELD', 'requests.policy-cross-check', plan.planName, fetchedAt),
+          planId: plan.planId,
+        });
+      }
+    } else if (held.heldPlanName) {
+      facts.push(fact('SAME_GROUP_HELD', 'requests.policy-cross-check', held.heldPlanName, fetchedAt));
+    }
   }
   if (held?.factCode === 'DATA_MISSING') {
     facts.push(fact('DATA_MISSING', 'requests.policy-cross-check', 'Thiếu dữ liệu đối chiếu gói đang giữ', fetchedAt));
