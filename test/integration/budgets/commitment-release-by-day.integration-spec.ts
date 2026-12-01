@@ -56,6 +56,7 @@ describe('the money held for a seat goes back by the day (RV-07, M-06, M-10; int
   const unit = async (): Promise<Unit> => {
     counter += 1;
     const u = await h.departmentWithHead(`P-DAY${counter}`);
+    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(u, { total: 500 * M });
 
     return u;
