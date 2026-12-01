@@ -41,6 +41,18 @@ Quy ước: mỗi mục `D-n` có câu hỏi, phương án, phương án đã ch
   đến khi CI mốc 1. Làm tuần tự từng gói, mỗi gói kiểm bằng spec, an toàn hơn.
 - **Hoàn tác:** không áp dụng; làm lại theo cụm A/B/C/D khi có phiên kế tiếp.
 
+## D-8 — Nhóm chức năng của v5 truyền thẳng, không qua `groupOf` của v4 (tự chốt, 02/12)
+- **Câu hỏi:** `groupOf` (catalog-kit v4) tra bảng cố định; ứng dụng v5 (Google Workspace, Adobe, Zoom…) không có trong bảng đó ⟹ ném lỗi.
+- **Phương án:** (a) thêm ứng dụng v5 vào bảng v4 (sửa fixture cũ, vi phạm "v4 giữ nguyên"); (b) truyền tên nhóm chuẩn trực tiếp trong `catalog.ts` v5.
+- **Đã chọn:** (b). Tên nhóm lấy từ `functional-group-standard.policy.ts` (7 nhóm chuẩn), không đổi installation.
+- **Vị trí:** `src/cli/seed/fixture/shared-demo-v5/catalog.ts` (hàm `app`).
+- **Hoàn tác:** không cần; v4 không đổi.
+
+## D-9 — Giá và nhóm theo SEED-TABLE §2 (tự chốt)
+- **Câu hỏi:** SEED-TABLE §2 có "Giữ sau seed" và "Mua" nhưng `DemoSubscription` không có `purchased`; số ghế nền do S1b.
+- **Đã chọn:** S1a chỉ ghi giá (VND/tháng), `freeAfterBaseline` theo cột "Giữ" làm mức tham chiếu; ghế nền thật do `DemoSeat` của S1b. Nếu cột "Giữ" khác "Mua − Trống", chốt ở S1b.
+- **Hoàn tác:** đổi số trong `catalog.ts`.
+
 ## D-4 — S4 dừng chờ A3S
 - **Câu hỏi:** prompt yêu cầu S4 sau khi merge `origin/int/redesign-w8` có A3S; int chưa có.
 - **Đã chọn:** dừng S4, làm các gói khác trước. Không merge `feat/w8-ai`.
