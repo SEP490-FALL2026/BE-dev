@@ -195,4 +195,40 @@ describe('an approved adjustment moves the budget the way the story says, and th
       await Promise.all([holder.end(), probe.end()]);
     }
   });
+
+  it('U5: deciding a return and a spend approval on the same Cost Center-year concurrently completes without deadlock in strict serial lock order', async () => {
+    const u = await h.departmentWithHead('P-AD5U5');
+    await h.budgetFor(u, { total: 100 * M, reserve: 0 });
+    const planId = await h.planOf(await h.subscription(10, 'K1'));
+    const requestId = await h.waitingForApprover(u, planId, { amount: 80 * M });
+    const asked = await c.made(
+      c.ask({ kind: 'RETURN', fromCostCenterId: u.department.unitId, amount: h.money(30 * M) }),
+    );
+
+    const holder = new Client({ connectionString: h.ctx.database.url });
+    await holder.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        budgetYearLockKey(u.department.unitId, h.year),
+      ]);
+
+      const decidingAdjustment = c.decide(asked.id, { decision: 'APPROVE' }).then((res) => res);
+      await waitForLockWaiters(h.ctx.sql, 1);
+      const decidingSpend = h.decideSpend(requestId, { decision: 'APPROVE' }, h.boss.account).then((res) => res);
+      await waitForLockWaiters(h.ctx.sql, 2);
+
+      await holder.query('COMMIT');
+      const [adjRes, spendRes] = await Promise.all([decidingAdjustment, decidingSpend]);
+
+      expect([200, 422]).toContain(adjRes.status);
+      expect([200, 409]).toContain(spendRes.status);
+      // Strict serializability: 100M base cannot both return 30M (leaving 70M) and commit 80M.
+      expect(adjRes.status === 200 && spendRes.status === 200).toBe(false);
+      expect(adjRes.status === 200 || spendRes.status === 200).toBe(true);
+    } finally {
+      await holder.query('ROLLBACK').catch(() => undefined);
+      await holder.end();
+    }
+  });
 });
