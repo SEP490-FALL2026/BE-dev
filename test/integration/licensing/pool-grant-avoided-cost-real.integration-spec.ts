@@ -23,13 +23,16 @@ describe('the cost a grant from the pool avoided, on requests that went through 
   beforeAll(async () => {
     await h.start();
     await h.withApprover();
-    // Departments with a budget and an IT Admin in charge, made once: a case takes the next one, so no case spends its own time on them.
-    for (let i = 0; i < 8; i += 1) {
-      const u = await h.departmentWithHead(`P-AVR${i + 1}`);
-      await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
-      await h.budgetFor(u, { total: 500 * M });
-      units.push(u);
-    }
+    // Departments with a budget and an IT Admin in charge, made once: a case takes the next one, so no case spends its own time on them. They are made
+    // on the day of the cases: a person who starts after the day a request is sent on is refused (`EMPLOYEE.NOT_STARTED`).
+    await onBusinessDay(DAY, async () => {
+      for (let i = 0; i < 8; i += 1) {
+        const u = await h.departmentWithHead(`P-AVR${i + 1}`);
+        await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
+        await h.budgetFor(u, { total: 500 * M });
+        units.push(u);
+      }
+    });
   }, 300000);
 
   afterAll(async () => {
