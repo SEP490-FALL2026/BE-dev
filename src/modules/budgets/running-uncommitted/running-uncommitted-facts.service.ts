@@ -76,6 +76,7 @@ export class RunningUncommittedFactsService {
       costCenterId: ccByEntity.get(seat.assignmentId) ?? null,
       heldFrom: seat.heldFrom,
       heldUntil: seat.heldUntil,
+      expectedEndOn: seat.expectedEndOn,
       billingAnchorOn: seat.billingAnchorOn,
     }));
     const periodBySubscriptionPlan = seats.length > 0 ? await this.periodsOf(seats, tx) : new Map();

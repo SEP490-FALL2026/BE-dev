@@ -3,6 +3,7 @@ import {
   runningUncommittedByCostCenter,
   type RunningUncommittedCommitment,
   type RunningUncommittedInput,
+  type RunningUncommittedK1Seat,
   type RunningUncommittedKept,
   type RunningUncommittedSeat,
 } from './running-uncommitted.policy';
@@ -77,7 +78,7 @@ describe('running uncommitted cost of the year after: a seat with no Request cou
     expect(endsFirst.get(CC_ENG)).toBe(2_000_000n);
   });
 
-  it('counts no month of this year after the expected end: the current year is not changed by it (characterization)', () => {
+  it('still counts December this year for a seat whose right ends on 09/12 and whose run of December is not made (characterization)', () => {
     const current = run([seat({ expectedEndOn: '2026-12-09' })], {
       year: 2026,
       runMonthsBySubscription: new Map([['sub-1', new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])]]),
@@ -155,5 +156,87 @@ describe('running uncommitted cost of the year after: a seat a Request asked for
     });
 
     expect(current.get(CC_ENG)).toBe(500_000n);
+  });
+});
+
+describe('running uncommitted cost stops at the last day of the seat in every year (N1, N2 of the budget audit)', () => {
+  const MID_YEAR = '2026-07-08';
+  const runsThroughJune = new Map([['sub-1', new Set([1, 2, 3, 4, 5, 6])]]);
+  const expensed: [string, RunningUncommittedCommitment][] = [['req-1', { state: 'EXPENSED', costCenterId: CC_ENG }]];
+  const requested = (over: Partial<RunningUncommittedSeat> = {}) =>
+    seat({ source: 'REQUEST', requestId: 'req-1', ...over });
+
+  it('N1: this year, a Request seat whose commitment is spent stops at its expected end (ends 15/03, runs through June: nothing left)', () => {
+    const result = run([requested({ expectedEndOn: '2026-03-15' })], {
+      year: 2026,
+      today: MID_YEAR,
+      commitmentByRequest: new Map(expensed),
+      runMonthsBySubscription: runsThroughJune,
+    });
+
+    expect(result.get(CC_ENG) ?? 0n).toBe(0n);
+  });
+
+  it('N1: this year, it counts the months from the next run to the month of the expected end (ends 20/09: July, August, September)', () => {
+    const result = run([requested({ expectedEndOn: '2026-09-20' })], {
+      year: 2026,
+      today: MID_YEAR,
+      commitmentByRequest: new Map(expensed),
+      runMonthsBySubscription: runsThroughJune,
+    });
+
+    expect(result.get(CC_ENG)).toBe(1_500_000n);
+  });
+
+  it('N1: this year, a seat with no Request stops at its expected end too, and the earlier of it and the period close wins', () => {
+    const endsFirst = run([seat({ expectedEndOn: '2026-09-20', heldUntil: '2026-12-01' })], {
+      year: 2026,
+      today: MID_YEAR,
+      runMonthsBySubscription: runsThroughJune,
+    });
+    const closesFirst = run([seat({ expectedEndOn: '2026-11-20', heldUntil: '2026-09-01' })], {
+      year: 2026,
+      today: MID_YEAR,
+      runMonthsBySubscription: runsThroughJune,
+    });
+
+    expect(endsFirst.get(CC_ENG)).toBe(1_500_000n);
+    expect(closesFirst.get(CC_ENG)).toBe(1_000_000n);
+  });
+
+  describe('N2: an unrequested K1 seat', () => {
+    const k1 = (over: Partial<RunningUncommittedK1Seat> = {}): RunningUncommittedK1Seat => ({
+      assignmentId: 'k1-1',
+      planId: 'plan-k1',
+      costCenterId: CC_ENG,
+      heldFrom: '2026-01-01',
+      heldUntil: null,
+      expectedEndOn: null,
+      ...over,
+    });
+    const k1Run = (seats: RunningUncommittedK1Seat[], year: number) =>
+      runningUncommittedByCostCenter({
+        year,
+        today: TODAY,
+        seats: [],
+        periodBySubscriptionPlan: new Map(),
+        commitmentByRequest: new Map(),
+        runMonthsBySubscription: new Map(),
+        k1UnrequestedSeats: seats,
+        k1ReferencePriceByPlan: new Map([['plan-k1', PRICE]]),
+      });
+
+    it('counts nothing of the year after for a seat whose right ends on 09/12 of this year', () => {
+      expect(k1Run([k1({ expectedEndOn: '2026-12-09' })], NEXT_YEAR).get(CC_ENG) ?? 0n).toBe(0n);
+    });
+
+    it('counts one month for a seat whose right ends on 18/01 of the year after, twelve for one with no end', () => {
+      expect(k1Run([k1({ expectedEndOn: '2027-01-18' })], NEXT_YEAR).get(CC_ENG)).toBe(500_000n);
+      expect(k1Run([k1()], NEXT_YEAR).get(CC_ENG)).toBe(6_000_000n);
+    });
+
+    it('stops this year at the expected end as well (ends 31/12 keeps December, today 01/12)', () => {
+      expect(k1Run([k1({ expectedEndOn: '2026-12-31' })], 2026).get(CC_ENG)).toBe(500_000n);
+    });
   });
 });

@@ -52,6 +52,8 @@ export interface UnrequestedK1SeatInForce {
   owningDepartmentId: string | null;
   heldFrom: BusinessDate;
   heldUntil: BusinessDate | null;
+  /** The last day the right was given for (`expected_end_date`); null when it has none. */
+  expectedEndOn: BusinessDate | null;
   billingAnchorOn: BusinessDate | null;
   referenceMonthlyPriceMinor: bigint | null;
 }

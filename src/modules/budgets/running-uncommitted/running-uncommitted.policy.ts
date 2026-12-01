@@ -1,4 +1,4 @@
-import { addDays, type BusinessDate } from '../../../core/business-date';
+import type { BusinessDate } from '../../../core/business-date';
 import { seatLastDay } from '../../../core/seat-month-cost';
 
 /** A seat of a K2 pool subscription in force on `today`, mapped to its current Cost Center. */
@@ -44,6 +44,8 @@ export interface RunningUncommittedK1Seat {
   costCenterId: string | null;
   heldFrom: BusinessDate;
   heldUntil: BusinessDate | null;
+  /** The last day the right was given for (`expected_end_date`); null when it has none. */
+  expectedEndOn?: BusinessDate | null;
   billingAnchorOn?: BusinessDate | null;
 }
 
@@ -126,13 +128,11 @@ const isInForceOn = (seat: { heldFrom: BusinessDate; heldUntil: BusinessDate | n
 const isNextYear = (input: RunningUncommittedInput): boolean => input.year === Number(input.today.slice(0, 4)) + 1;
 
 /**
- * The last day a seat holds in the year asked for. This year it is the day before its period closes (`heldUntil - 1`): it costs until it is taken back.
- * The year after, a seat costs until the last day its right was given (Owner D-10/F7): the earlier of that and the day before its period closes.
- * Null when the seat has no end.
+ * The last day a seat holds, in any year (Owner D-10/F7 "tới ngày cuối của seat"): the earlier of the day before its period closes (`heldUntil - 1`) and
+ * the last day its right was given (`expected_end_date`), so a seat past its expected end whose commitment is spent costs no month after it, this year or the
+ * next. Null when the seat has no end.
  */
-function lastHeldDayOf(seat: RunningUncommittedSeat, input: RunningUncommittedInput): BusinessDate | null {
-  if (!isNextYear(input)) return seat.heldUntil === null ? null : addDays(seat.heldUntil, -1);
-
+function lastHeldDayOf(seat: RunningUncommittedSeat): BusinessDate | null {
   return seatLastDay({ heldUntil: seat.heldUntil, expectedEndOn: seat.expectedEndOn ?? null });
 }
 
@@ -149,7 +149,7 @@ function seatUncommittedCost(seat: RunningUncommittedSeat, input: RunningUncommi
   if (!period || period.monthlyPriceMinor === null || period.monthlyPriceMinor <= 0n) return 0n;
 
   const runMonths = input.runMonthsBySubscription.get(seat.subscriptionId) ?? EMPTY_MONTHS;
-  const monthsLeft = seatMonthsLeft(input.year, seat, lastHeldDayOf(seat, input), period.startDate, runMonths);
+  const monthsLeft = seatMonthsLeft(input.year, seat, lastHeldDayOf(seat), period.startDate, runMonths);
   return monthsLeft > 0 ? period.monthlyPriceMinor * BigInt(monthsLeft) : 0n;
 }
 
@@ -214,7 +214,7 @@ function k1MonthsLeftInYear(
   if (seat.heldFrom > today || (seat.heldUntil !== null && today >= seat.heldUntil)) return 0;
   const effectiveStart = maxDate(seat.heldFrom, minMonthDay);
   if (effectiveStart > yearEnd) return 0;
-  const lastHeldDay = seat.heldUntil === null ? yearEnd : addDays(seat.heldUntil, -1);
+  const lastHeldDay = seatLastDay({ heldUntil: seat.heldUntil, expectedEndOn: seat.expectedEndOn ?? null }) ?? yearEnd;
   if (lastHeldDay < effectiveStart) return 0;
   const clampedEnd = lastHeldDay > yearEnd ? yearEnd : lastHeldDay;
   const months = Number(clampedEnd.slice(5, 7)) - Number(effectiveStart.slice(5, 7)) + 1;

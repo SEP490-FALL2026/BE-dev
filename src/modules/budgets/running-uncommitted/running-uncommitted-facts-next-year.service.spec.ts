@@ -123,4 +123,29 @@ describe('RunningUncommittedFactsService: the year after', () => {
 
     expect(kept.ofRequests).not.toHaveBeenCalled();
   });
+
+  it('N2: counts an unrequested K1 seat until its expected end too (nothing when it ends on 09/12, one month when it ends on 18/01)', async () => {
+    const { service, licensing } = build();
+    const k1 = (assignmentId: string, expectedEndOn: string) => ({
+      assignmentId,
+      planId: 'plan-k1',
+      source: 'BASELINE',
+      kind: 'PERSONAL',
+      employeeId: 'emp-1',
+      owningDepartmentId: null,
+      heldFrom: '2026-01-01',
+      heldUntil: null,
+      expectedEndOn,
+      billingAnchorOn: null,
+      referenceMonthlyPriceMinor: 500_000n,
+    });
+    licensing.getUnrequestedK1SeatsInForceOn.mockResolvedValue([
+      k1('k1-dec', '2026-12-09'),
+      k1('k1-jan', '2027-01-18'),
+    ]);
+
+    const nextYear = await service.ofYear(2027);
+
+    expect(nextYear.get(CC_ENG)).toBe(500_000n);
+  });
 });

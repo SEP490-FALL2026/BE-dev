@@ -21,7 +21,7 @@ describe('running uncommitted cost of the year after, by the end day of the seat
     await h.ctx.sql.query(
       `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
          account_identifier, normalized_account_identifier, valid_from, valid_from_basis, created_by_app_user_id, granted_on, expected_end_date)
-       SELECT gen_random_uuid(), e.organization_id, 'PERSONAL', 'BASELINE', s.plan_id, s.id, e.id, e.employee_code || '@acme.vn',
+       SELECT gen_random_uuid(), e.organization_id, 'PERSONAL', 'REQUEST', s.plan_id, s.id, e.id, e.employee_code || '@acme.vn',
               lower(e.employee_code) || '@acme.vn', $3::date, 'ACTUAL', gen_random_uuid(), $3::date, $4::date
          FROM employees e, subscriptions s WHERE e.id = $1 AND s.id = $2`,
       [person.employeeId, subscriptionId, `${h.year}-01-05`, expectedEndDate],
