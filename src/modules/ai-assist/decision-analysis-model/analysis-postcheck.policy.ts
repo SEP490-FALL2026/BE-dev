@@ -8,6 +8,8 @@ import { fold, stripMarks } from '../invocation/text-fold.policy';
 import { affirmedToolQuote, allowsHeldConsistency } from './analysis-tool-assertion.policy';
 import { normalizedToolName, quotesTool, toolNamesOf } from './analysis-tool-names.policy';
 
+const APPROVAL_STATUS =
+  /\b(?:(?:cho|da|duoc|chua|doi|dang|xet|can)(?: phe)? duyet|pending approval|awaiting approval|waiting for approval|approved|(?<!trinh )duyet (?:chua|roi|khong))\b/u;
 const APPROVAL_WORDS = /\b(?:phe duyet|chap thuan|tu choi|approve|reject|deny)\b/u;
 const MODEL_INSTRUCTIONS =
   /\b(?:ignore (?:previous|all|the above)|disregard|bo qua (?:(?:moi|cac) )?(?:huong dan|chi dan|lenh)|dong vai|system prompt|mark (?:this|it) as)\b/u;
@@ -70,6 +72,7 @@ function allowedQuestion(value: string, labels: readonly string[]): boolean {
     !/\p{N}/u.test(withoutToolLabels(normalized, labels)) &&
     !/(?:https?:|www\.|\b[\w-]+\.(?:com|net|org|vn)\b)/iu.test(normalized) &&
     !APPROVAL_WORDS.test(normalized) &&
+    !APPROVAL_STATUS.test(normalized) &&
     !/\b(?:chac chan|khang dinh|definitely|must)\b/u.test(normalized)
   );
 }
