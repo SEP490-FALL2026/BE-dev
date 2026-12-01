@@ -450,10 +450,11 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
       await h.ctx.sql.query(`UPDATE subscriptions SET allows_mid_term_reduction = true WHERE id = $1`, [
         subscriptionId,
       ]);
-      const person = await h.member('P-DES', 'E-END-FLEX', designer);
+      let person: string;
       // A fixed day, so that the six months cross 31/12 whatever day the suite runs on (F-010).
       pretendBusinessToday(h.ctx.app, '2026-11-15');
       try {
+        person = await h.member('P-DES', 'E-END-FLEX', designer);
         await h.grant({ requestId: h.gate.grantable(person, planId), subscriptionId }).expect(201);
       } finally {
         jest.restoreAllMocks();
@@ -583,10 +584,10 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
 
     it('BR-MF1-06a: a request made on 10/11 and granted on 13/11 begins on 13/11: granted_on is written, valid_from is not touched', async () => {
       const { subscriptionId, planId } = await k2();
-      const person = await h.member('P-DES', 'E-GRANTED', designer);
       pretendBusinessToday(h.ctx.app, '2026-11-10');
       let task;
       try {
+        const person = await h.member('P-DES', 'E-GRANTED', designer);
         task = await h.granted(person, planId, { subscriptionId });
         expect(await seat(task.assignmentId)).toMatchObject({ valid_from: '2026-11-10', granted_on: null });
         pretendBusinessToday(h.ctx.app, '2026-11-13');
@@ -601,11 +602,11 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
 
     it('BR-MF1-06a: the end is the end the request asked for, a year from the completion at the latest (QĐ-106b)', async () => {
       const { subscriptionId, planId } = await k2();
-      const early = await h.member('P-DES', 'E-GRANTED-EARLY', designer);
-      const late = await h.member('P-DES', 'E-GRANTED-LATE', designer);
       pretendBusinessToday(h.ctx.app, '2026-11-10');
       const tasks = [];
       try {
+        const early = await h.member('P-DES', 'E-GRANTED-EARLY', designer);
+        const late = await h.member('P-DES', 'E-GRANTED-LATE', designer);
         // 09/11/2027 is the longest end a request sent on 10/11/2026 may ask for; a seat asked to end later is cut a year after completion.
         tasks.push(await h.grant({ requestId: grantableTo(early, planId, '2027-11-09'), subscriptionId }).expect(201));
         tasks.push(await h.grant({ requestId: grantableTo(late, planId, '2028-02-01'), subscriptionId }).expect(201));

@@ -1,3 +1,4 @@
+import request from 'supertest';
 import type { Person } from '../../support/request-harness';
 import { MONDAY, SaasIssueHarness } from '../../support/saas-issue-harness';
 
@@ -124,11 +125,11 @@ describe('the notices of the reports of SaaS errors, over PostgreSQL (FX-T4a, FX
       expect(superAdminNotices).toHaveLength(1);
       expect(superAdminNotices[0].event_key).toBe(`saasIssueAwaitingAssignee:${awaiting.id}`);
 
-      await h.ctx.sql.query(
-        `INSERT INTO department_it_substitutes (id, department_id, substitute_employee_id, reason, appointed_by_app_user_id, organization_id)
-         VALUES (gen_random_uuid(), $1, $2, 'Cover', $3, $4)`,
-        [department.id, it1.employeeId, h.it1.appUserId, h.seed.organizationId],
-      );
+      await request(h.server())
+        .post(`/api/v1/departments/${department.id}/it-substitutes`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ substituteEmployeeId: it1.employeeId, reason: 'Temporary cover' })
+        .expect(201);
       const assigned = await h.reported(member.account, assignmentId);
       expect(assigned.assignedByFallback).toBe(true);
       const notices = await noticesAbout(assigned.id, 'SAAS_ISSUE_SUBMITTED');
@@ -276,11 +277,11 @@ describe('the notices of the reports of SaaS errors, over PostgreSQL (FX-T4a, FX
     it('tells the appointed substitute when the reporter answers', async () => {
       restoreToday = h.pretendToday(MONDAY);
       const { department, member, assignmentId } = await reporter(null);
-      await h.ctx.sql.query(
-        `INSERT INTO department_it_substitutes (id, department_id, substitute_employee_id, reason, appointed_by_app_user_id, organization_id)
-         VALUES (gen_random_uuid(), $1, $2, 'Cover', $3, $4)`,
-        [department.id, it1.employeeId, h.it1.appUserId, h.seed.organizationId],
-      );
+      await request(h.server())
+        .post(`/api/v1/departments/${department.id}/it-substitutes`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ substituteEmployeeId: it1.employeeId, reason: 'Temporary cover' })
+        .expect(201);
       const issue = await h.reported(member.account, assignmentId);
       expect(issue.assignedByFallback).toBe(true);
       await h.moveIssue(issue.id, { to: 'IN_PROGRESS' }, h.it1).expect(200);

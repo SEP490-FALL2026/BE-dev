@@ -58,6 +58,36 @@
   `tasks/provisioning-grant-task.service.ts:61` và test provisioning-grant-http ca QĐ-118h.
 - Hoàn tác: revert đúng một case nếu Owner thay QĐ-118h; không đụng luồng phê duyệt thật.
 
+## D-25 — ĐÃ CHỐT — fixture bổ sung sau phân loại CI repair1
+
+- Câu hỏi: 403/metadata/null lookup còn lại có phải lỗi service? Đối chiếu source cho
+  thấy fixture thiếu primary, substitute thiếu appointed_at, K1 không còn subscription,
+  member placement tạo trước đồng hồ giả. Chọn sửa14file cục bộ ở `pkg/repair2.md`.
+- Các phương án đổi expected, mở scope chung, gán substitute toàn suite hoặc tạo approved
+  Request bằng INSERT đều loại. Dùng helper T0 đúng factory, API SA chỉ định/thay owner,
+  departmentId legacy rõ ràng, tạo member dưới business clock đã giả.
+- Contract usage dedup/pagination dùng hai application K2 thay ứng dụng K4 gắn contract
+  subscription trái QĐ-115au; không đổi số application/plan hoặc assertions.
+- Nguồn: CI46547539875/failures.json; `pkg/repair2.md`; source
+  `provisioning-task-frame.service.ts:146`, `test/support/legacy-service-account.ts:33`,
+  `test/support/builders/organization.builder.ts:25`, QĐ-118d/e/f và QĐ-115au.
+- Hoàn tác: revert commit fixture bổ sung của từng gói, không chạm schema hoặc dữ liệu thật.
+  Chưa gọi số ca qua blocker là số ca xanh; chỉ CI mới xác nhận.
+
+## D-26 — ĐÃ CHỐT — failed-task decision có primary và substitute đúng phòng
+
+- CI repair1 có14ca dừng403 trước assertions, một self case còn luật QĐ-77m. Chọn
+  P-DES primary IT1; a1 là member thực sự của P-DES. Ba race và hai self case bổ nhiệm
+  a1 bằng SA API trong riêng từng ca, kết thúc trong finally; không gán substitute toàn suite.
+- Hai ca self theo QĐ-118h: actor được chỉ định tự close/retry dù primary còn dùng được,
+  và vẫn tự quyết khi primary locked. Giữ trạng thái/audit hiện hành; thay hai403 cũ
+  bằng200 trên hai task độc lập, kiểm audit selfExecuted và1notice SA mỗi task.
+- Các lựa chọn primary a1/grant IT1 ngoài scope, alias token, mở quyền toàn bộ hoặc đổi
+  assertions race đều loại. Ba race giữ barrier, thứ tự hai actor và tất cả kết quả.
+- Nguồn: `provisioning-decision-http.integration-spec.ts` beforeAll/2self/3race;
+  QĐ-118d/e/h; `provisioning-task-frame.service.ts:193,206`; reviewer tx_readonly_audit.
+- Hoàn tác: revert riêng commit decision fixture/quyền; không đổi source/gate/lời phê duyệt.
+
 Owner approved all existing D entries. D-18 STOP is superseded: T2 reopened with PlanKeyBinding. D-8 grants the single unit-spec clock exception. D-14 authorizes QD-118 permission test updates. T7 approved exactly16. Historical rationale below is retained for audit; no approval is pending.
 
 # W8 TEST — quyết định qua đêm

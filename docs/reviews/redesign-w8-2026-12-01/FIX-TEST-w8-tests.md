@@ -101,3 +101,8 @@ D-23: HTTP role guard returns AUTHORIZATION.FORBIDDEN before the service FORBIDD
 | File / ca | Thay đổi | Căn cứ |
 | --- | --- | --- |
 | provisioning-grant-http / does not queue the grant of the own request… | QĐ-118h cho201 với gate GRANTABLE, kiểm claimedBy, thêm đúng1task/assignment, audit selfExecuted và notice SA; bỏ kỳ vọng403 theo QĐ-77m đã thay | QĐ-118h, Owner02/12 D-14 cho các ca QĐ-118*, D-24 |
+
+| File / ca | Thay đổi | Căn cứ |
+| --- | --- | --- |
+| provisioning-decision-http / QĐ-77m an IT Admin does not decide for themselves while another can… | primary IT1 còn dùng được, a1 được SA chỉ định đúng phòng; self close/retry200 trên hai task, audit selfExecuted và notice SA; bỏ403 cũ | QĐ-118h thay QĐ-77m; Owner D-14; D-26 |
+| provisioning-decision-http / QĐ-77m when no other IT Admin can act… | a1 có appointment trước khi primary locked; giữ ba status và audit, thêm1notice SA mỗi task; title không còn nói điều kiện chỉ khi không có IT khác | QĐ-118e/h; D-26 |

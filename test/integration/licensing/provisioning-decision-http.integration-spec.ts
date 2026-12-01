@@ -12,6 +12,7 @@ describe('what an IT Admin decides about a failed task, over HTTP (integration, 
   let a1Employee: string;
   let e5: string;
   let e7: string;
+  let departmentId: string;
 
   const wire = (response: { body: unknown }): TaskWire => (response.body as { data: { task: TaskWire } }).data.task;
   const task = async (id: string): Promise<TaskWire> => wire(await h.getTask(id).expect(200));
@@ -81,9 +82,10 @@ describe('what an IT Admin decides about a failed task, over HTTP (integration, 
   beforeAll(async () => {
     await h.start();
     const designer = await h.jobTitle('Designer');
-    a1Employee = await h.person('E-A1');
+    departmentId = (await h.department('P-DES', h.it1.employeeId)).id;
+    h.gate.defaultDepartmentId = departmentId;
+    a1Employee = await h.member('P-DES', 'E-A1', designer);
     a1 = await h.account('E-A1', a1Employee, 'IT_ADMIN');
-    await h.department('P-DES', a1Employee);
     e5 = await h.member('P-DES', 'E-5', designer);
     e7 = await h.member('P-DES', 'E-7', designer);
   }, 240000);
@@ -329,98 +331,193 @@ describe('what an IT Admin decides about a failed task, over HTTP (integration, 
     expect(await assignment(made.assignmentId)).toMatchObject({ failed_at: null });
   });
 
-  it('QĐ-77m: an IT Admin does not decide for themselves while another can, and the decision is marked when none can', async () => {
-    const subscriptionId = await h.subscription(5, 'K2');
-    const own = await h.granted(a1Employee, await h.planOf(subscriptionId), { subscriptionId });
-    await h.makeConnector(own.id);
-    await h.recordFailure(own.id, 'PERMANENT');
+  it('QĐ-118h: an appointed IT Admin decides their approved own tasks even while the primary is usable, with self-execution audit and notice', async () => {
+    const cover = h.dataOf<{ substitute: { id: string } }>(
+      await request(h.server())
+        .post(`/api/v1/departments/${departmentId}/it-substitutes`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ substituteEmployeeId: a1Employee, reason: 'Short leave coverage for the primary IT Admin' })
+        .expect(201),
+    ).substitute.id;
+    try {
+      const toClose = await failed('PERMANENT', { employeeId: a1Employee });
+      const toRetry = await failed('PERMANENT', { employeeId: a1Employee });
 
-    expect(h.codeOf(await h.closeFailed(own.id, { reason: 'x' }, a1).expect(403))).toBe(
-      'PROVISIONING.ANOTHER_IT_ADMIN_NEEDED',
-    );
-    expect(h.codeOf(await h.retry(own.id, a1).expect(403))).toBe('PROVISIONING.ANOTHER_IT_ADMIN_NEEDED');
-    expect((await task(own.id)).status).toBe('FAILED');
-    expect(wire(await h.retry(own.id).expect(200)).status).toBe('QUEUED');
+      expect(wire(await h.closeFailed(toClose.id, { reason: 'x' }, a1).expect(200)).status).toBe('CLOSED_FAILED');
+      expect((await task(toRetry.id)).status).toBe('FAILED');
+      expect(wire(await h.retry(toRetry.id, a1).expect(200)).status).toBe('QUEUED');
+      for (const [id, action] of [
+        [toClose.id, 'PROVISIONING_TASK.CLOSED_FAILED'],
+        [toRetry.id, 'PROVISIONING_TASK.RETRY_REQUESTED'],
+      ] as const) {
+        expect((await h.auditEvents('ProvisioningTask', id)).at(-1)).toMatchObject({
+          action,
+          actor_app_user_id: a1.appUserId,
+          after: { selfExecuted: true },
+        });
+        expect(
+          await h.ctx.sql.query(
+            `SELECT id FROM in_app_notifications WHERE code = 'IT_ADMIN_SELF_EXECUTED'
+          AND subject_id = $1 AND recipient_employee_id = $2`,
+            [id, h.seed.superAdmin.employeeId],
+          ),
+        ).toMatchObject({ rowCount: 1 });
+      }
+    } finally {
+      await request(h.server())
+        .post(`/api/v1/department-it-substitutes/${cover}/end`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .expect(201);
+    }
   });
 
-  it('QĐ-77m: when no other IT Admin can act, the one who is the beneficiary decides, and each decision is marked as made by oneself', async () => {
-    const own = async () => {
-      const subscriptionId = await h.subscription(5, 'K2');
-      const made = await h.granted(a1Employee, await h.planOf(subscriptionId), { subscriptionId });
-      await h.makeConnector(made.id);
-      await h.recordFailure(made.id, 'PERMANENT');
-
-      return made.id;
-    };
-    const toRetry = await own();
-    const toHandOff = await own();
-    const toClose = await own();
-
-    // The other IT Admin is locked: nobody else can decide, so the refusal gives way and the audit says so.
-    await h.ctx.sql.query(`UPDATE app_users SET status = 'LOCKED' WHERE id = $1`, [h.it1.appUserId]);
+  it('QĐ-118h: an appointed beneficiary decides while the primary is locked, and each decision is marked as self-executed', async () => {
+    const cover = h.dataOf<{ substitute: { id: string } }>(
+      await request(h.server())
+        .post(`/api/v1/departments/${departmentId}/it-substitutes`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ substituteEmployeeId: a1Employee, reason: 'Short leave coverage for the primary IT Admin' })
+        .expect(201),
+    ).substitute.id;
     try {
-      expect(wire(await h.retry(toRetry, a1).expect(200)).status).toBe('QUEUED');
-      expect(wire(await h.handOff(toHandOff, {}, a1).expect(200)).status).toBe('QUEUED');
-      expect(wire(await h.closeFailed(toClose, { reason: 'bỏ' }, a1).expect(200)).status).toBe('CLOSED_FAILED');
-    } finally {
-      await h.ctx.sql.query(`UPDATE app_users SET status = 'ACTIVE' WHERE id = $1`, [h.it1.appUserId]);
-    }
+      const own = async () => {
+        const subscriptionId = await h.subscription(5, 'K2');
+        const made = await h.granted(a1Employee, await h.planOf(subscriptionId), { subscriptionId });
+        await h.makeConnector(made.id);
+        await h.recordFailure(made.id, 'PERMANENT');
 
-    for (const [id, action] of [
-      [toRetry, 'PROVISIONING_TASK.RETRY_REQUESTED'],
-      [toHandOff, 'PROVISIONING_TASK.HANDED_OFF'],
-      [toClose, 'PROVISIONING_TASK.CLOSED_FAILED'],
-    ] as const) {
-      const events = await h.auditEvents('ProvisioningTask', id);
-      expect(events.at(-1)).toMatchObject({ action, actor_app_user_id: a1.appUserId, after: { selfExecuted: true } });
+        return made.id;
+      };
+      const toRetry = await own();
+      const toHandOff = await own();
+      const toClose = await own();
+
+      // The appointed substitute keeps authority while the primary account is locked (QĐ-118e/h).
+      await h.ctx.sql.query(`UPDATE app_users SET status = 'LOCKED' WHERE id = $1`, [h.it1.appUserId]);
+      try {
+        expect(wire(await h.retry(toRetry, a1).expect(200)).status).toBe('QUEUED');
+        expect(wire(await h.handOff(toHandOff, {}, a1).expect(200)).status).toBe('QUEUED');
+        expect(wire(await h.closeFailed(toClose, { reason: 'bỏ' }, a1).expect(200)).status).toBe('CLOSED_FAILED');
+      } finally {
+        await h.ctx.sql.query(`UPDATE app_users SET status = 'ACTIVE' WHERE id = $1`, [h.it1.appUserId]);
+      }
+
+      for (const [id, action] of [
+        [toRetry, 'PROVISIONING_TASK.RETRY_REQUESTED'],
+        [toHandOff, 'PROVISIONING_TASK.HANDED_OFF'],
+        [toClose, 'PROVISIONING_TASK.CLOSED_FAILED'],
+      ] as const) {
+        const events = await h.auditEvents('ProvisioningTask', id);
+        expect(events.at(-1)).toMatchObject({ action, actor_app_user_id: a1.appUserId, after: { selfExecuted: true } });
+        expect(
+          await h.ctx.sql.query(
+            `SELECT id FROM in_app_notifications WHERE code = 'IT_ADMIN_SELF_EXECUTED'
+              AND subject_id = $1 AND recipient_employee_id = $2`,
+            [id, h.seed.superAdmin.employeeId],
+          ),
+        ).toMatchObject({ rowCount: 1 });
+      }
+    } finally {
+      await request(h.server())
+        .post(`/api/v1/department-it-substitutes/${cover}/end`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .expect(201);
     }
   });
 
   it('two IT Admins closing one failed task at once: one closes it, the other is told it is not failed, the assignment fails once', async () => {
-    const made = await failed();
+    const cover = h.dataOf<{ substitute: { id: string } }>(
+      await request(h.server())
+        .post(`/api/v1/departments/${departmentId}/it-substitutes`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ substituteEmployeeId: a1Employee, reason: 'Short leave coverage for the primary IT Admin' })
+        .expect(201),
+    ).substitute.id;
+    try {
+      const made = await failed();
 
-    const [first, second] = await queuedOnTask(made.id, [
-      () => h.closeFailed(made.id, { reason: 'a' }),
-      () => h.closeFailed(made.id, { reason: 'b' }, a1),
-    ]);
+      const [first, second] = await queuedOnTask(made.id, [
+        () => h.closeFailed(made.id, { reason: 'a' }),
+        () => h.closeFailed(made.id, { reason: 'b' }, a1),
+      ]);
 
-    expect(first.status).toBe(200);
-    expect(second.status).toBe(409);
-    expect(h.codeOf(second)).toBe('PROVISIONING_TASK.NOT_FAILED');
-    expect(await task(made.id)).toMatchObject({ status: 'CLOSED_FAILED', closedBy: h.it1.appUserId, closeReason: 'a' });
-    expect(
-      (await h.auditEvents('LicenseAssignment', made.assignmentId)).filter((event) => event.action.endsWith('FAILED')),
-    ).toHaveLength(1);
+      expect(first.status).toBe(200);
+      expect(second.status).toBe(409);
+      expect(h.codeOf(second)).toBe('PROVISIONING_TASK.NOT_FAILED');
+      expect(await task(made.id)).toMatchObject({
+        status: 'CLOSED_FAILED',
+        closedBy: h.it1.appUserId,
+        closeReason: 'a',
+      });
+      expect(
+        (await h.auditEvents('LicenseAssignment', made.assignmentId)).filter((event) =>
+          event.action.endsWith('FAILED'),
+        ),
+      ).toHaveLength(1);
+    } finally {
+      await request(h.server())
+        .post(`/api/v1/department-it-substitutes/${cover}/end`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .expect(201);
+    }
   });
 
   it('retry and close at once, the retry first, leave the task and its assignment consistent: queued again, the assignment in force', async () => {
-    const made = await failed();
+    const cover = h.dataOf<{ substitute: { id: string } }>(
+      await request(h.server())
+        .post(`/api/v1/departments/${departmentId}/it-substitutes`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ substituteEmployeeId: a1Employee, reason: 'Short leave coverage for the primary IT Admin' })
+        .expect(201),
+    ).substitute.id;
+    try {
+      const made = await failed();
 
-    const [retried, closed] = await queuedOnTask(made.id, [
-      () => h.retry(made.id),
-      () => h.closeFailed(made.id, { reason: 'đóng' }, a1),
-    ]);
+      const [retried, closed] = await queuedOnTask(made.id, [
+        () => h.retry(made.id),
+        () => h.closeFailed(made.id, { reason: 'đóng' }, a1),
+      ]);
 
-    expect(retried.status).toBe(200);
-    expect(closed.status).toBe(409);
-    expect(h.codeOf(closed)).toBe('PROVISIONING_TASK.NOT_FAILED');
-    expect((await task(made.id)).status).toBe('QUEUED');
-    expect(await assignment(made.assignmentId)).toMatchObject({ valid_until: null, failed_at: null });
+      expect(retried.status).toBe(200);
+      expect(closed.status).toBe(409);
+      expect(h.codeOf(closed)).toBe('PROVISIONING_TASK.NOT_FAILED');
+      expect((await task(made.id)).status).toBe('QUEUED');
+      expect(await assignment(made.assignmentId)).toMatchObject({ valid_until: null, failed_at: null });
+    } finally {
+      await request(h.server())
+        .post(`/api/v1/department-it-substitutes/${cover}/end`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .expect(201);
+    }
   });
 
   it('retry and close at once, the close first, leave the task and its assignment consistent: closed, the assignment failed', async () => {
-    const made = await failed();
+    const cover = h.dataOf<{ substitute: { id: string } }>(
+      await request(h.server())
+        .post(`/api/v1/departments/${departmentId}/it-substitutes`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ substituteEmployeeId: a1Employee, reason: 'Short leave coverage for the primary IT Admin' })
+        .expect(201),
+    ).substitute.id;
+    try {
+      const made = await failed();
 
-    const [closed, retried] = await queuedOnTask(made.id, [
-      () => h.closeFailed(made.id, { reason: 'đóng' }, a1),
-      () => h.retry(made.id),
-    ]);
+      const [closed, retried] = await queuedOnTask(made.id, [
+        () => h.closeFailed(made.id, { reason: 'đóng' }, a1),
+        () => h.retry(made.id),
+      ]);
 
-    expect(closed.status).toBe(200);
-    expect(retried.status).toBe(409);
-    expect(h.codeOf(retried)).toBe('PROVISIONING_TASK.NOT_FAILED');
-    expect((await task(made.id)).status).toBe('CLOSED_FAILED');
-    expect((await assignment(made.assignmentId)).failed_at).not.toBeNull();
+      expect(closed.status).toBe(200);
+      expect(retried.status).toBe(409);
+      expect(h.codeOf(retried)).toBe('PROVISIONING_TASK.NOT_FAILED');
+      expect((await task(made.id)).status).toBe('CLOSED_FAILED');
+      expect((await assignment(made.assignmentId)).failed_at).not.toBeNull();
+    } finally {
+      await request(h.server())
+        .post(`/api/v1/department-it-substitutes/${cover}/end`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .expect(201);
+    }
   });
 
   it('F08: after a hand-off a GET of the task reads the last error, the kind and the reason of the failure and the tries that the table kept', async () => {
