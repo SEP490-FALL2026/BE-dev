@@ -1,7 +1,7 @@
 import { DemoApiError } from '../demo-api-client';
 import type { DemoRunContext } from '../demo-run.types';
 import type { DemoRequestScenario } from '../fixture/demo-fixture.types';
-import { SHARED_DEMO_V4 } from '../fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
 import {
   assessmentRejectBody,
   assessmentReturnBody,
@@ -29,7 +29,7 @@ const scenarioOf = (overrides: Partial<DemoRequestScenario> = {}): DemoRequestSc
 
 const ctxOf = (overrides: Record<string, unknown> = {}) =>
   ({
-    fixture: SHARED_DEMO_V4,
+    fixture: SHARED_DEMO_V5,
     today: '2026-11-17',
     mode: 'apply',
     superAdminEmail: 'sa@example.test',
@@ -45,15 +45,15 @@ describe('the bodies of the decisions a scenario takes (T11, S10a)', () => {
     });
     const returned = needBody(ctxOf(), scenarioOf(), 'RETURN', CHECKLIST);
     expect(returned.decision).toBe('RETURN');
-    expect(returned.reason?.startsWith('[SV-R99]')).toBe(true);
-    expect(needBody(ctxOf(), scenarioOf(), 'REJECT', CHECKLIST).reason?.startsWith('[SV-R99]')).toBe(true);
+    expect(returned.reason?.startsWith('[W8-R99]')).toBe(true);
+    expect(needBody(ctxOf(), scenarioOf(), 'REJECT', CHECKLIST).reason?.startsWith('[W8-R99]')).toBe(true);
   });
 
   it('refuses a proposal as not eligible and points at the plan of the scenario instead', () => {
     const body = assessmentRejectBody(ctxOf(), scenarioOf(), CHECKLIST, 'plan-uuid');
 
     expect(body).toMatchObject({ decision: 'REJECT', kind: 'NOT_ELIGIBLE', alternativePlanId: 'plan-uuid' });
-    expect(body.reason.startsWith('[SV-R99]')).toBe(true);
+    expect(body.reason.startsWith('[W8-R99]')).toBe(true);
     expect(assessmentRejectBody(ctxOf(), scenarioOf(), CHECKLIST, undefined)).not.toHaveProperty('alternativePlanId');
   });
 
@@ -62,13 +62,13 @@ describe('the bodies of the decisions a scenario takes (T11, S10a)', () => {
 
     expect(body.decision).toBe('RETURN');
     expect(body).not.toHaveProperty('kind');
-    expect(body.reason.startsWith('[SV-R99]')).toBe(true);
+    expect(body.reason.startsWith('[W8-R99]')).toBe(true);
   });
 
   it('gives the spending approver a reason for a refusal and for a return, and none for an approval', () => {
     expect(spendBody(ctxOf(), scenarioOf(), 'APPROVE', CHECKLIST)).not.toHaveProperty('reason');
-    expect(spendBody(ctxOf(), scenarioOf(), 'REJECT', CHECKLIST).reason?.startsWith('[SV-R99]')).toBe(true);
-    expect(spendBody(ctxOf(), scenarioOf(), 'RETURN', CHECKLIST).reason?.startsWith('[SV-R99]')).toBe(true);
+    expect(spendBody(ctxOf(), scenarioOf(), 'REJECT', CHECKLIST).reason?.startsWith('[W8-R99]')).toBe(true);
+    expect(spendBody(ctxOf(), scenarioOf(), 'RETURN', CHECKLIST).reason?.startsWith('[W8-R99]')).toBe(true);
   });
 
   it('refuses the people the scenario names line by line and approves the others', () => {
@@ -84,7 +84,7 @@ describe('the bodies of the decisions a scenario takes (T11, S10a)', () => {
 
     expect(body.lines[0]).toEqual({ employeeId: 'id-1', decision: 'APPROVE' });
     expect(body.lines[1]).toMatchObject({ employeeId: 'id-2', decision: 'REJECT' });
-    expect((body.lines[1] as { reason?: string }).reason?.startsWith('[SV-R99]')).toBe(true);
+    expect((body.lines[1] as { reason?: string }).reason?.startsWith('[W8-R99]')).toBe(true);
   });
 
   it('opens a task of grant for the people who are not refused, and for the one person of a request that names none', () => {
@@ -149,7 +149,7 @@ describe('finding the request of a scenario whose requester can no longer sign i
       }
       if (method === 'GET' && path === '/access-requests/req-9') {
         if (email.startsWith('hieu.dang')) return Promise.reject(new DemoApiError(method, path, 401, 'AUTH.BLOCKED'));
-        return Promise.resolve({ request: { id: 'req-9', state: 'CANCELLED', businessReason: '[SV-R57] x' } });
+        return Promise.resolve({ request: { id: 'req-9', state: 'CANCELLED', businessReason: '[W8-R57] x' } });
       }
       return Promise.reject(new Error(`unexpected ${method} ${path}`));
     });
@@ -200,14 +200,14 @@ describe('finding the request of a scenario whose requester can no longer sign i
     const ctx = ctxOf({
       api: { call, signIn: jest.fn().mockResolvedValue(undefined) },
       ids: {
-        plans: new Map([['jetbrains-datagrip', 'plan-datagrip']]),
+        plans: new Map([['m365-visio-2024', 'plan-visio']]),
         lots: new Map(),
       },
     });
     const req = { id: 'req-k4', state: 'EXECUTING', department: { code: 'ITO' } } as unknown as RequestWire;
     await perform(
       ctx,
-      scenarioOf({ key: 'R62', plan: 'jetbrains-datagrip', grant: 'PURCHASE', target: 'COMPLETED' }),
+      scenarioOf({ key: 'R62', plan: 'm365-visio-2024', grant: 'PURCHASE', target: 'COMPLETED' }),
       req,
       'COMPLETE_TASK',
     );
@@ -217,10 +217,10 @@ describe('finding the request of a scenario whose requester can no longer sign i
         method: 'POST',
         path: '/license-lots',
         body: {
-          planId: 'plan-datagrip',
+          planId: 'plan-visio',
           purchasedOn: '2026-11-17',
           licenseCount: 1,
-          unitPrice: { amount: '3000000', currency: 'VND' },
+          unitPrice: { amount: '2900000', currency: 'VND' },
           purpose: 'REQUEST',
           requestId: 'req-k4',
         },
@@ -234,7 +234,7 @@ describe('finding the request of a scenario whose requester can no longer sign i
         method: 'POST',
         path: '/provisioning-tasks/task-k4/complete',
         body: {
-          evidence: '[SV-R62] Đã cấp quyền cho người dùng.',
+          evidence: '[W8-R62] Đã cấp quyền cho người dùng.',
           licenseKeyId: 'key-req-1',
         },
       },
@@ -316,7 +316,7 @@ describe('seed approvals confirm only the cross-check pairs the API refused (D-4
           ? { employeeId: approvedId, questionCode: '1.7-08' }
           : { requestId, questionCode: f.mismatch.questionCode };
       expect(f.writes[1].confirmations).toEqual([
-        { ...expected, note: expect.stringContaining('[SV-R99]') as unknown },
+        { ...expected, note: expect.stringContaining('[W8-R99]') as unknown },
       ]);
       expect(f.writes[1]).toMatchObject(f.writes[0]);
     },

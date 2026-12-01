@@ -1,11 +1,14 @@
 import { emptyIds, type DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 as fixture } from '../fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
 import { CATALOG_EXTRA_STEPS } from './catalog-extra.steps';
 import { subscriptionHasPlan } from './catalog.steps';
 
-describe('the retired Skype application', () => {
-  it('has neither a subscription nor a seat', () => {
-    expect(fixture.retiredApplications).toEqual(['skype']);
+/** v5 retires nothing; the step is exercised on an application the dataset would retire, with neither a subscription nor a seat. */
+const fixture = { ...SHARED_DEMO_V5, retiredApplications: ['hr-portal'] };
+
+describe('the retired application', () => {
+  it('has neither a subscription nor a seat, and v5 itself retires none', () => {
+    expect(SHARED_DEMO_V5.retiredApplications).toEqual([]);
     for (const key of fixture.retiredApplications) {
       const plans = fixture.applications.find((row) => row.key === key)!.plans.map((row) => row.key);
       const subscriptions = fixture.subscriptions.filter((row) => plans.some((p) => subscriptionHasPlan(row, p)));
@@ -22,12 +25,12 @@ describe('the retired Skype application', () => {
   ])('reads %s and retires only when allowed', async (status, canRetire, expected, writes) => {
     const step = CATALOG_EXTRA_STEPS.find(({ key }) => key === 'catalog.retirement')!;
     const ids = emptyIds();
-    ids.applications.set('skype', 'skype-id');
+    ids.applications.set('hr-portal', 'portal-id');
     const call = jest.fn((_email: string, method: string) =>
       Promise.resolve(
         method === 'GET'
           ? { retirement: { status, canRetire, retiredAt: status === 'RETIRED' ? '2026-11-18T00:00:00Z' : null } }
-          : { id: 'skype-id', status: 'RETIRED' },
+          : { id: 'portal-id', status: 'RETIRED' },
       ),
     );
     const ctx = { fixture, ids, mode: 'apply', api: { call, signIn: jest.fn() } } as unknown as DemoRunContext;

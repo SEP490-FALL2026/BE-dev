@@ -204,7 +204,7 @@ describe('MF-5 ghi kết quả điều chỉnh: các biên của F5-02 @MF5 @D1'
          SELECT gen_random_uuid(), s.organization_id, 'PERSONAL', 'REQUEST', s.plan_id, s.id, e.id, e.work_email, e.normalized_work_email,
                 $3::date, 'RECORDED', (SELECT id FROM departments WHERE code = 'ENG'), $4::uuid
            FROM subscriptions s JOIN employees e ON e.employee_code = $2 WHERE s.id = $1`,
-        [figma, 'NV-DEV3', call().today(), randomUUID()],
+        [figma, 'NV-ENG3', call().today(), randomUUID()],
       );
 
       const stale = await record({ choice: 'REDUCE', proposedQuantity: first.target });

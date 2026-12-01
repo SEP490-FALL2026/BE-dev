@@ -160,7 +160,7 @@ export const RETURN_STEPS: readonly DemoStep[] = [
   {
     key: 'requests.returns',
     title: 'Hoàn trả ghế: một đã thu hồi xong, một chờ IT (SBF-03a)',
-    needs: ['catalog.baseline-close', 'org.it-admins', 'requests.R46'],
+    needs: ['catalog.baseline-close', 'org.it-admins'],
     run: returns,
   },
 ];

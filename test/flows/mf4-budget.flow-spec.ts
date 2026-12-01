@@ -10,7 +10,7 @@ import { FlowWorld } from '../support/flows/flow-world';
  * and the spending approver approves it or returns it with a reason. Real sign-in, the seeded dataset, the bytes of the files through the
  * fake object storage, a clock the test moves, and nothing else replaced.
  *
- * The dataset (`shared-demo-v4`, DEMO-15): the cycles of the year and of the next one are locked (their versions were sent) and every
+ * The dataset (`shared-demo-v5`, DEMO-15): the cycles of the year and of the next one are locked (their versions were sent) and every
  * department with a head holds its approved version for the year, Engineering for the next one too, with Marketing's version sent and
  * Sales' returned; the cycle of the year after the next is open with IT's BM-10 waiting. The scenarios that send BM-10 work on that
  * cycle (Design, Finance and the Board sent nothing there), the whole cycle on a year after it that the test makes.
@@ -107,7 +107,7 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
     it('phòng có ngân sách của năm: Request của phòng Kỹ thuật được trình lô và có bước duyệt chi #6 @B1', async () => {
       // Design already holds Figma (nobody of the department is without it) and its budget of the year is a few hundred thousand: the
       // department with the room the scenario needs is Engineering, whose budget the dataset made wide.
-      const id = await call().submitRequest('NV-DEV3', figma);
+      const id = await call().submitRequest('NV-ENG3', figma);
       expect((await call().approveNeed('NV-ENGH', id)).status).toBe(200);
 
       expect((await call().submitBatch('NV-ENGH', [id])).status).toBe(201);
@@ -173,7 +173,7 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
     it('Request 9 tháng (mức tối đa của gói mua theo tháng) của phòng Kỹ thuật đi thẳng tới duyệt chi, giữ chỗ một khoản cho năm của số tiền (QĐ-109) #14 @B1', async () => {
       const chatgpt = await call().planId('ChatGPT Plus');
       // ChatGPT Plus is bought by the month (K1): it takes 1 to 9 months and never more (QĐ-111i).
-      const id = await call().submitRequest('NV-DEV2', chatgpt, { termMonths: 9 });
+      const id = await call().submitRequest('NV-ENG2', chatgpt, { termMonths: 9 });
       expect((await call().approveNeed('NV-ENGH', id)).status).toBe(200);
       expect((await call().submitBatch('NV-ENGH', [id])).status).toBe(201);
 

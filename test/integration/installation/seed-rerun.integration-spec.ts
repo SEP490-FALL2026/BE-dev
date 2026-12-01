@@ -1,4 +1,4 @@
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v4/installation';
+import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -6,7 +6,7 @@ import type { AddressInfo, Server } from 'node:net';
 import type { SeedCommandArguments } from '../../../src/cli/seed/seed.arguments';
 import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
 import type { FetchLike } from '../../../src/cli/seed/demo-api-client';
-import { SHARED_DEMO_V4 } from '../../../src/cli/seed/fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
@@ -20,12 +20,49 @@ import { PgRelay } from '../../support/pg-relay';
  * written in one transaction whose work grew with the fixture (about 60 sequential statements to describe 14 accounts on
  * a rerun, about 165 to write them): a 100 ms round trip made the first apply fail with `TransientDatabaseError` (P2028).
  */
+/** SEED-TABLE §6, as the real seed of 01/12/2026 gave it (the states and counts do not depend on the day). */
+const EXPECTED_COUNTS = {
+  departments: 5,
+  employees: 19,
+  catalog: { applications: 11, plans: 14, subscriptions: 10, lots: 2 },
+  singleRequests: {
+    AWAITING_REQUESTER_REVISION: 3,
+    PENDING: 3,
+    WAITING_CONTROLLED: 3,
+    AWAITING_IT_ASSESSMENT: 2,
+    IT_REJECTED: 2,
+    AWAITING_SPEND_SUBMISSION: 7,
+    AWAITING_SPEND_DECISION: 3,
+    AWAITING_EXECUTION: 5,
+    EXECUTING: 2,
+    COMPLETED: 8,
+    REJECTED: 2,
+    WITHDRAWN: 2,
+    FAILED: 2,
+    CANCELLED: 3,
+  },
+  groupRequests: { COMPLETED: 1, AWAITING_SPEND_SUBMISSION: 1, AWAITING_SPEND_DECISION: 1 },
+  drafts: { GRANT: 2, GROUP_GRANT: 1 },
+  tickets: { tickets: 3, items: 6 },
+  spendQueue: { NONE: 3, USES_RESERVE: 2, BLOCKED: 2 },
+  overrides: 5,
+  revocationsOfTheLeaver: 3,
+  devices: 9,
+  officeActivations: 4,
+  budgetVersionsOfTheYear: { APPROVED: 4 },
+  personnelNotices: { PENDING_VERIFICATION: 1, RECORDED: 1, REJECTED: 1 },
+  softwareProposals: { PENDING: 2, ACCEPTED: 2, REJECTED: 1 },
+  saasIssues: { NEW: 2, IN_PROGRESS: 1, WAITING_PROVIDER: 1, RESOLVED: 1 },
+  returns: { AWAITING_REVOCATION: 2, COMPLETED: 1 },
+  renewals: { OUTCOME_RECORDED: 1 },
+};
+
 describe('ops:seed reruns over a slow database connection (A-04, real API and PostgreSQL)', () => {
   /** One way; a round trip costs twice this. */
   const ONE_WAY_DELAY_MS = 50;
   /** Generous: one demo account's transaction needs at most about 18; the old single transaction needed about 165. */
   const MAX_STATEMENTS_PER_TRANSACTION = 40;
-  const demoAccounts = SHARED_DEMO_V4.people.filter((person) => person.account !== null).length;
+  const demoAccounts = SHARED_DEMO_V5.people.filter((person) => person.account !== null).length;
   const secrets = { superAdminPassword: SEED_PASSWORD, demoAccountPassword: 'a demo password for the tests' };
 
   // The bytes the seed puts at upload links land in the storage the application reads (BM-10, files of a version).
@@ -38,7 +75,7 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
 
   const args = (mode: 'plan' | 'apply'): SeedCommandArguments => ({
     mode,
-    fixture: 'shared-demo-v4',
+    fixture: 'shared-demo-v5',
     apiUrl: baseUrl,
     operator: 'TEST-A04',
     environment: 'LOCAL_TEST',
@@ -69,7 +106,7 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
 
   async function heldAdvisoryLocks(): Promise<number> {
     const { rows } = await ctx.sql.query<{ n: string }>(
-      `WITH k AS (SELECT hashtextextended('seed:shared-demo-v4:apply', 0) AS v)
+      `WITH k AS (SELECT hashtextextended('seed:shared-demo-v5:apply', 0) AS v)
        SELECT count(*) AS n FROM pg_locks, k
         WHERE locktype = 'advisory' AND granted AND objsubid = 1
           AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
@@ -78,13 +115,76 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     return Number(rows[0].n);
   }
 
+  /**
+   * What the dataset holds, counted from the database (SEED-TABLE §6 as the real seed gives it: R36, R46 and R47 cannot be seeded, D-20 and D-27).
+   * The first run and the second must give the same figures: a rerun writes nothing.
+   */
+  async function datasetCounts() {
+    const one = async (sql: string): Promise<number> => Number((await ctx.sql.query<{ n: string }>(sql)).rows[0].n);
+    const grouped = async (sql: string): Promise<Record<string, number>> =>
+      Object.fromEntries(
+        (await ctx.sql.query<{ k: string; n: string }>(sql)).rows.map((row) => [row.k, Number(row.n)]),
+      );
+
+    return {
+      departments: await one('SELECT count(*) AS n FROM departments'),
+      employees: await one('SELECT count(*) AS n FROM employees'),
+      catalog: {
+        applications: await one('SELECT count(*) AS n FROM applications'),
+        plans: await one('SELECT count(*) AS n FROM plans'),
+        subscriptions: await one('SELECT count(*) AS n FROM subscriptions'),
+        lots: await one('SELECT count(*) AS n FROM license_lots'),
+      },
+      singleRequests: await grouped(
+        `SELECT state::text AS k, count(*) AS n FROM access_requests WHERE type <> 'GROUP_GRANT' AND state <> 'DRAFT' GROUP BY 1`,
+      ),
+      groupRequests: await grouped(
+        `SELECT state::text AS k, count(*) AS n FROM access_requests WHERE type = 'GROUP_GRANT' AND state <> 'DRAFT' GROUP BY 1`,
+      ),
+      drafts: await grouped(
+        `SELECT type::text AS k, count(*) AS n FROM access_requests WHERE state = 'DRAFT' GROUP BY 1`,
+      ),
+      tickets: {
+        tickets: await one('SELECT count(*) AS n FROM request_tickets'),
+        items: await one('SELECT count(*) AS n FROM access_requests WHERE ticket_id IS NOT NULL'),
+      },
+      // The Requests that wait at the spend step, by what the last check of their budget said (none: still in the queue).
+      spendQueue: await grouped(
+        `SELECT coalesce(o.outcome::text, 'NONE') AS k, count(*) AS n
+           FROM access_requests r
+           LEFT JOIN LATERAL (SELECT c.outcome FROM request_budget_checks c WHERE c.request_id = r.id ORDER BY c.number DESC LIMIT 1) o ON true
+          WHERE r.state = 'AWAITING_SPEND_SUBMISSION' AND r.type <> 'GROUP_GRANT' GROUP BY 1`,
+      ),
+      overrides: await one(
+        `SELECT count(*) AS n FROM audit_events WHERE action = 'ACCESS_REQUEST.CROSS_CHECK_OVERRIDDEN'`,
+      ),
+      revocationsOfTheLeaver: await one(
+        `SELECT count(*) AS n FROM provisioning_tasks p
+           JOIN license_assignments la ON la.id = p.assignment_id JOIN employees e ON e.id = la.employee_id
+          WHERE p.kind = 'REVOKE' AND e.employee_code = 'NV-ENG4' AND p.status IN ('QUEUED', 'IN_PROGRESS')`,
+      ),
+      devices: await one('SELECT count(*) AS n FROM managed_devices'),
+      officeActivations: await one('SELECT count(*) AS n FROM device_activations'),
+      budgetVersionsOfTheYear: await grouped(
+        `SELECT state::text AS k, count(*) AS n FROM budget_versions WHERE year = extract(year FROM now())::int GROUP BY 1`,
+      ),
+      personnelNotices: await grouped(`SELECT status::text AS k, count(*) AS n FROM personnel_notices GROUP BY 1`),
+      softwareProposals: await grouped(
+        `SELECT state::text AS k, count(*) AS n FROM department_software_proposals GROUP BY 1`,
+      ),
+      saasIssues: await grouped(`SELECT state::text AS k, count(*) AS n FROM saas_issues GROUP BY 1`),
+      returns: await grouped(`SELECT state::text AS k, count(*) AS n FROM return_requests GROUP BY 1`),
+      renewals: await grouped(`SELECT state::text AS k, count(*) AS n FROM subscription_renewals GROUP BY 1`),
+    };
+  }
+
   async function demoAccountRows(): Promise<{ accounts: number; created: number }> {
     const accounts = await ctx.sql.query<{ n: string }>(
       `SELECT count(*) AS n FROM app_users WHERE normalized_login_email LIKE '%@saoviet.example' AND normalized_login_email <> 'system.admin@saoviet.example'`,
     );
     const created = await ctx.sql.query<{ n: string }>(
       `SELECT count(*) AS n FROM audit_events WHERE action = 'DEMO_DATASET.ACCOUNT_CREATED' AND operator_reference = $1`,
-      ['DEMO_DATASET:shared-demo-v4:TEST-A04'],
+      ['DEMO_DATASET:shared-demo-v5:TEST-A04'],
     );
     return { accounts: Number(accounts.rows[0].n), created: Number(created.rows[0].n) };
   }
@@ -146,10 +246,11 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     expect(statements.length).toBeGreaterThan(demoAccounts * 4);
     expect(largestTransaction(statements)).toBeLessThanOrEqual(MAX_STATEMENTS_PER_TRANSACTION);
     expect(await demoAccountRows()).toEqual({
-      accounts: demoAccounts + SHARED_DEMO_V4.accountStates.invited.length,
+      accounts: demoAccounts + SHARED_DEMO_V5.accountStates.invited.length,
       created: demoAccounts,
     });
     expect(await heldAdvisoryLocks()).toBe(0);
+    expect(await datasetCounts()).toEqual(EXPECTED_COUNTS);
   }, 600000);
 
   it('runs again twice over the same slow connection: nothing to change, nothing written twice, no lock left', async () => {
@@ -164,10 +265,11 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       }).toEqual({ attempt, exitCode: 2, notPresent: [] });
       expect(largestTransaction(statements)).toBeLessThanOrEqual(MAX_STATEMENTS_PER_TRANSACTION);
       expect(await demoAccountRows()).toEqual({
-        accounts: demoAccounts + SHARED_DEMO_V4.accountStates.invited.length,
+        accounts: demoAccounts + SHARED_DEMO_V5.accountStates.invited.length,
         created: demoAccounts,
       });
       expect(await heldAdvisoryLocks()).toBe(0);
+      expect(await datasetCounts()).toEqual(EXPECTED_COUNTS);
     }
   }, 600000);
 

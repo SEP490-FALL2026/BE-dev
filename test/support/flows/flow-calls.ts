@@ -117,7 +117,7 @@ export class FlowCalls {
   /** The id of a plan of the catalog by the name it is requested under (`Figma Professional`…), as an employee sees it. */
   async planId(name: string): Promise<string> {
     const page = this.data<{ items: { id: string; name: string }[] }>(
-      await this.get('NV-DEV3', '/requestable-plans?pageSize=100'),
+      await this.get('NV-ENG3', '/requestable-plans?pageSize=100'),
     );
     const found = page.items.find((plan) => plan.name === name);
     if (!found) throw new Error(`The catalog has no requestable plan ${name}.`);

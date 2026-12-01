@@ -1,4 +1,4 @@
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v4/installation';
+import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -7,11 +7,11 @@ import request from 'supertest';
 import type { SeedCommandArguments } from '../../../src/cli/seed/seed.arguments';
 import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
 import type { FetchLike } from '../../../src/cli/seed/demo-api-client';
-import { SHARED_DEMO_V4 } from '../../../src/cli/seed/fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
-import { SHARED_DEMO_V4_REQUEST_STATES } from '../../support/seed-demo-v4-states';
+import { SHARED_DEMO_V5_REQUEST_STATES } from '../../support/seed-demo-v5-states';
 
 /**
  * `pnpm ops:seed` against a real installation: the whole application listens on a disposable PostgreSQL, the
@@ -25,12 +25,12 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
   let ctx: HttpTestApp;
   let demo: INestApplicationContext;
   let baseUrl: string;
-  const demoAccounts = SHARED_DEMO_V4.people.filter((person) => person.account !== null).length;
+  const demoAccounts = SHARED_DEMO_V5.people.filter((person) => person.account !== null).length;
   const secrets = { superAdminPassword: SEED_PASSWORD, demoAccountPassword: 'a demo password for the tests' };
 
   const args = (mode: 'plan' | 'apply', extra: Partial<SeedCommandArguments> = {}): SeedCommandArguments => ({
     mode,
-    fixture: 'shared-demo-v4',
+    fixture: 'shared-demo-v5',
     apiUrl: baseUrl,
     operator: 'TEST-DEMO-1',
     environment: 'LOCAL_TEST',
@@ -69,7 +69,7 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
   /** Sessions holding the apply lock of the fixture: an apply that ended, however it ended, leaves none. */
   async function heldAdvisoryLocks(): Promise<number> {
     const { rows } = await ctx.sql.query<{ n: string }>(
-      `WITH k AS (SELECT hashtextextended('seed:shared-demo-v4:apply', 0) AS v)
+      `WITH k AS (SELECT hashtextextended('seed:shared-demo-v5:apply', 0) AS v)
        SELECT count(*) AS n FROM pg_locks, k
         WHERE locktype = 'advisory' AND granted AND objsubid = 1
           AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
@@ -80,9 +80,9 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
 
   async function requestStates(): Promise<Record<string, string>> {
     const { rows } = await ctx.sql.query<{ marker: string; state: string }>(
-      `SELECT substring(coalesce(p.purpose, r.business_reason) from '^\\[SV-(R[0-9]+)\\]') AS marker, r.state::text AS state
+      `SELECT substring(coalesce(p.purpose, r.business_reason) from '^\\[W8-([RG][0-9]+)\\]') AS marker, r.state::text AS state
          FROM access_requests r LEFT JOIN access_request_proposals p ON p.request_id = r.id
-        WHERE coalesce(p.purpose, r.business_reason) LIKE '[SV-R%'`,
+        WHERE r.state <> 'DRAFT' AND coalesce(p.purpose, r.business_reason) ~ '^\\[W8-[RG][0-9]'`,
     );
     return Object.fromEntries(rows.map((row) => [row.marker, row.state]));
   }
@@ -140,7 +140,7 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
 
   it('refuses a second apply while another holds the lock of the fixture, writing nothing and leaving no lock', async () => {
     const before = await businessRows();
-    const other = await demo.get(DemoAccountsApi).holdApplyLock('shared-demo-v4');
+    const other = await demo.get(DemoAccountsApi).holdApplyLock('shared-demo-v5');
     expect(other).not.toBeNull();
     try {
       expect(await heldAdvisoryLocks()).toBe(1);
@@ -173,45 +173,22 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
     const resumed = reportOf(await run('apply'));
     expect(resumed.steps.filter((step) => step.status !== 'done' && step.status !== 'present')).toEqual([]);
     expect(resumed.exitCode).toBe(0);
-    // R57 is cancelled by the sweep of the block moment, which may run while the suite does (its first pass is five minutes after start).
-    const states = await requestStates();
-    expect(['PENDING', 'CANCELLED']).toContain(states.R57);
-    expect({ ...states, R57: 'PENDING' }).toEqual({
-      ...SHARED_DEMO_V4_REQUEST_STATES,
-      R40: 'AWAITING_SPEND_DECISION',
-      R41: 'REJECTED',
-      R42: 'AWAITING_REQUESTER_REVISION',
-      R43: 'IT_REJECTED',
-      R44: 'AWAITING_REQUESTER_REVISION',
-      R45: 'AWAITING_REQUESTER_REVISION',
-      R46: 'EXECUTING',
-      R47: 'FAILED',
-      R48: 'FAILED',
-      R49: 'AWAITING_EXECUTION',
-      R50: 'COMPLETED',
-      R51: 'PENDING',
-      R52: 'PENDING',
-      R53: 'PENDING',
-      R54: 'AWAITING_SPEND_DECISION',
-      R55: 'AWAITING_SPEND_DECISION',
-      R56: 'COMPLETED',
-      R57: 'PENDING',
-      R58: 'AWAITING_SPEND_DECISION',
-    });
+    // The Requests of the person who leaves suddenly (R48 to R50) are closed by IT in the second moment of the seed, not by a sweep.
+    expect(await requestStates()).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
     // Every department with a Cost Center and a head holds the approved budget of this year (BM-10 → version → decision); of next year
-    // each department of the fixture stands at its stage (DEMO-15) and Information Technology's BM-10 waits for Finance in the open cycle of the year after.
+    // each department of the fixture stands at its stage (DEMO-15) and the cycle of the year after stays open.
     const year = new Date().getFullYear();
     const versions = await ctx.sql.query<{ code: string; year: number; state: string }>(
       `SELECT c.code, v.year, v.state::text AS state FROM budget_versions v JOIN cost_centers c ON c.id = v.cost_center_id
         ORDER BY v.year, c.code`,
     );
-    const unitOf = (code: string) => SHARED_DEMO_V4.departments.find((d) => d.code === code)?.costCenter?.code ?? '';
+    const unitOf = (code: string) => SHARED_DEMO_V5.departments.find((d) => d.code === code)?.costCenter?.code ?? '';
     const versionState = { APPROVED: 'APPROVED', VERSION_SENT: 'SENT', VERSION_RETURNED: 'CHANGES_REQUESTED' } as const;
     expect(versions.rows).toEqual([
-      ...SHARED_DEMO_V4.budgets
+      ...SHARED_DEMO_V5.budgets
         .map((b) => ({ code: unitOf(b.department), year, state: 'APPROVED' }))
         .sort((a, b) => a.code.localeCompare(b.code)),
-      ...SHARED_DEMO_V4.nextYear
+      ...SHARED_DEMO_V5.nextYear
         .flatMap((n) =>
           n.stage === 'PROPOSAL_SUBMITTED' || n.stage === 'PROPOSAL_RETURNED'
             ? []
@@ -224,7 +201,8 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
         WHERE p.year = $1 AND p.state = 'SUBMITTED' ORDER BY c.code`,
       [year + 2],
     );
-    expect(proposals.rows).toEqual([{ code: 'CC-ITO', state: 'SUBMITTED' }]);
+    // v5 leaves no BM-10 waiting for Finance in the cycle of the year after.
+    expect(proposals.rows).toEqual([]);
     // All three cycles are opened (`QĐ-111z`); the year and the next hold versions, so they are locked for good (their deadline has passed), and the one after is still taking proposals.
     const cycles = await ctx.sql.query<{ year: number; opened: boolean; locked: boolean }>(
       `SELECT year, opened_at IS NOT NULL AS opened,
@@ -246,7 +224,7 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
     expect(grants.rows).toEqual(
       [
         { code: 'NV-CEO', role: 'SPENDING_APPROVER' },
-        ...SHARED_DEMO_V4.departments.flatMap((department) =>
+        ...SHARED_DEMO_V5.departments.flatMap((department) =>
           department.head ? [{ code: department.head, role: 'MANAGER' }] : [],
         ),
       ].sort((a, b) => a.code.localeCompare(b.code)),
@@ -263,13 +241,13 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
     const rows = await ctx.sql.query<{ code: string; role: string }>(
       `SELECT e.employee_code AS code, g.role FROM employees e JOIN app_users u ON u.employee_id = e.id JOIN role_grants g ON g.app_user_id = u.id AND g.revoked_at IS NULL WHERE e.employee_code LIKE 'NV-%' ORDER BY e.employee_code`,
     );
-    const wanted = SHARED_DEMO_V4.people
+    const wanted = SHARED_DEMO_V5.people
       .filter((person) => person.account)
       .map((person) => ({
         code: person.code,
-        role: person.code === SHARED_DEMO_V4.approvalRoles.SPENDING_APPROVER ? 'SPENDING_APPROVER' : person.account,
+        role: person.code === SHARED_DEMO_V5.approvalRoles.SPENDING_APPROVER ? 'SPENDING_APPROVER' : person.account,
       }))
-      .concat(SHARED_DEMO_V4.accountStates.invited.map((code) => ({ code, role: 'EMPLOYEE' as const })))
+      .concat(SHARED_DEMO_V5.accountStates.invited.map((code) => ({ code, role: 'EMPLOYEE' as const })))
       .concat([{ code: 'NV-SA', role: 'SUPER_ADMIN' as const }])
       .sort((a, b) => a.code.localeCompare(b.code));
     expect(rows.rows).toEqual(wanted);
@@ -298,11 +276,11 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
     ).toBe(true);
     const audit = await ctx.sql.query<{ n: string }>(
       `SELECT count(*) AS n FROM audit_events WHERE action = 'DEMO_DATASET.ACCOUNT_CREATED' AND operator_reference = $1`,
-      ['DEMO_DATASET:shared-demo-v4:TEST-DEMO-1'],
+      ['DEMO_DATASET:shared-demo-v5:TEST-DEMO-1'],
     );
     expect(Number(audit.rows[0].n)).toBe(demoAccounts);
     const doubled = await ctx.sql.query(
-      `SELECT business_reason FROM access_requests WHERE business_reason LIKE '[SV-%' GROUP BY business_reason HAVING count(*) > 1`,
+      `SELECT business_reason FROM access_requests WHERE business_reason LIKE '[W8-%' GROUP BY business_reason HAVING count(*) > 1`,
     );
     expect(doubled.rows).toEqual([]);
   }, 300000);

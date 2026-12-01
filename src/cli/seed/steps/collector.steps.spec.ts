@@ -1,9 +1,13 @@
 import type { DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 as fixture } from '../fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 as fixture } from '../fixture/shared-demo-v5';
 import { COLLECTOR_STEPS, installKey, machinesToCollect, usageBatchBody, statusSnapshotsBody } from './collector.steps';
 
 const ctx = { fixture, today: '2026-11-18' } as unknown as DemoRunContext;
 const now = new Date('2026-11-18T08:00:00Z');
+/** v5 collects Codex only; the payloads of both tools are checked on a machine that names both. */
+const both = { ...fixture.devices[0], tools: ['CLAUDE_CODE', 'CODEX'] as ('CLAUDE_CODE' | 'CODEX')[] };
+/** A machine whose Codex cannot be observed, as the payload of the collector knows it (the one of code SV-LT-003). */
+const unobservableMachine = { ...fixture.devices[0], assetCode: 'SV-LT-003', tools: ['CODEX'] as 'CODEX'[] };
 describe('the simulated collector payloads', () => {
   it('reports only today with partial coverage and deterministic values per device and day', () => {
     const body = usageBatchBody(ctx, fixture.devices[0], now);
@@ -15,9 +19,10 @@ describe('the simulated collector payloads', () => {
       body.days[0].tools,
     );
   });
-  it('has only Claude on LT-002 and an unobservable zero-count tool on LT-003', () => {
-    expect(usageBatchBody(ctx, fixture.devices[1], now).days[0].tools.map(({ tool }) => tool)).toEqual(['CLAUDE_CODE']);
-    const unobservable = usageBatchBody(ctx, fixture.devices[2], now).days[0].tools.find(
+  it('has only Codex on the two machines of the dataset and an unobservable zero-count tool on a machine coded LT-003', () => {
+    for (const machine of fixture.devices.filter(({ tools }) => tools))
+      expect(usageBatchBody(ctx, machine, now).days[0].tools.map(({ tool }) => tool)).toEqual(['CODEX']);
+    const unobservable = usageBatchBody(ctx, unobservableMachine, now).days[0].tools.find(
       ({ coverage }) => coverage === 'NOT_OBSERVABLE',
     )!;
     expect(unobservable).toBeDefined();
@@ -25,7 +30,7 @@ describe('the simulated collector payloads', () => {
     expect(unobservable.totalTokens).toBe(0);
   });
   it('reports logged-in quota windows using the codes owned by each tool', () => {
-    const { snapshots } = statusSnapshotsBody(ctx, fixture.devices[0], now);
+    const { snapshots } = statusSnapshotsBody(ctx, both, now);
     expect(snapshots.map(({ tool, quota }) => [tool, quota.windows.map(({ code }) => code)])).toEqual([
       ['CLAUDE_CODE', ['SESSION', 'WEEKLY_ALL']],
       ['CODEX', ['PRIMARY', 'SECONDARY']],
@@ -56,7 +61,7 @@ describe('the simulated collector payloads', () => {
       ...ctx,
       mode: 'apply',
       today: '2026-11-19',
-      fixture: { ...fixture, devices: [fixture.devices[2]] },
+      fixture: { ...fixture, devices: [unobservableMachine] },
       api: { call, callPublic, signIn: jest.fn() },
     } as unknown as DemoRunContext;
     await expect(COLLECTOR_STEPS[0].run(nextDay)).resolves.toMatchObject({ status: 'present' });

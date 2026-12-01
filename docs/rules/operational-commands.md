@@ -44,6 +44,7 @@ dựng lại và `scripts/ops/seed.sh` thay mọi nơi gọi chúng. Alias của
 
 **Đúng:**
 
+- `pnpm seed:reset`: như `seed:local` và chỉ khi `.env.seed.local` có `ENVIRONMENT=LOCAL_TEST`; tên database xác nhận lấy từ chính tệp đó, không nhận cùng `--confirm-reset`.
 - `pnpm seed:local`: `NODE_ENV=development`, `DATABASE_URL` có host parse ra `127.0.0.1`/`localhost`/`::1`, xóa chỉ khi gõ đúng
   tên database (`--confirm-reset <tên database>`).
 - Mật khẩu tài khoản mới sinh bằng `randomBytes`, in một lần; test tiêm generator cố định.

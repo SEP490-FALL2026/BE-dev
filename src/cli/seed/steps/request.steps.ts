@@ -205,6 +205,8 @@ export function requestSteps(scenarios: readonly DemoRequestScenario[]): DemoSte
       'budget.year',
       ...BASE_NEEDS,
       ...(scenario.phase && scenario.phase > 1 ? [`requests.${scenario.key}`] : []),
+      // A request closed because its beneficiary left waits for the departure to be recorded.
+      ...(scenario.target === 'CANCELLED' ? ['personnel.abrupt-departure'] : []),
     ],
     run: (ctx) => scenarioStep(ctx, scenario),
   }));

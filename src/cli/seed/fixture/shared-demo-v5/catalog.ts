@@ -1,5 +1,5 @@
 import type { DemoApplication, DemoFixture, DemoLot, DemoPlan, DemoSubscription } from '../demo-fixture.types';
-import { k2, k4, monthly } from '../shared-demo-v4/catalog-kit';
+import { k2, k4, monthly, withReferencePrices } from './catalog-kit';
 
 /*
  * Danh mục đợt 8 (SEED-TABLE §2): 11 ứng dụng (10 SaaS + Cổng Nhân sự nội bộ), 14 gói (P01…P14), 10 thuê bao K2, 2 lô K4.
@@ -113,7 +113,7 @@ const LOTS: DemoLot[] = [
 ];
 
 export const SHARED_DEMO_V5_CATALOG: Pick<DemoFixture, 'applications' | 'subscriptions' | 'lots'> = {
-  applications: APPLICATIONS,
+  applications: withReferencePrices(APPLICATIONS, SUBSCRIPTIONS, LOTS),
   subscriptions: SUBSCRIPTIONS,
   lots: LOTS,
 };

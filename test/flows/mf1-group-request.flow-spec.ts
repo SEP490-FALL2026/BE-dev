@@ -54,8 +54,8 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
   it('BR-MF1-02 HEAD_IN_GROUP từ chối trưởng phòng trong nhóm cho cả hai loại người gửi @MF1', async () => {
     const before = await world.facts.count('access_requests');
     const head = await world.facts.employeeId('NV-ENGH');
-    const colleague = await world.facts.employeeId('NV-DEV3');
-    for (const sender of ['NV-ENGH', 'NV-DEV2']) {
+    const colleague = await world.facts.employeeId('NV-ENG3');
+    for (const sender of ['NV-ENGH', 'NV-ENG2']) {
       const response = await call().post(sender, '/group-requests', {
         planId: figma,
         businessReason: 'Nhóm có trưởng phòng',
@@ -71,9 +71,9 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
 
   it('một người không phải nhóm: 422 TOO_FEW_LINES và không ghi gì #19 @B3', async () => {
     const before = await world.facts.count('access_requests');
-    const dev2 = await world.facts.employeeId('NV-DEV2');
+    const dev2 = await world.facts.employeeId('NV-ENG2');
 
-    const response = await call().post('NV-DEV2', '/group-requests', {
+    const response = await call().post('NV-ENG2', '/group-requests', {
       planId: jira,
       businessReason: 'Một mình',
       lines: [{ employeeId: dev2 }],
@@ -86,8 +86,8 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
   });
 
   it('nhóm hai người do nhân viên gửi đi hết các bước; không client nào gửi ngày; Assignment mang thời hạn của Request #4 #19 #20 @B3', async () => {
-    const [dev2, dev3] = [await world.facts.employeeId('NV-DEV2'), await world.facts.employeeId('NV-DEV3')];
-    const sent = await call().post('NV-DEV2', '/group-requests', {
+    const [dev2, dev3] = [await world.facts.employeeId('NV-ENG2'), await world.facts.employeeId('NV-ENG3')];
+    const sent = await call().post('NV-ENG2', '/group-requests', {
       planId: jira,
       businessReason: 'Cả nhóm cần Jira',
       lines: [{ employeeId: dev2 }, { employeeId: dev3 }],
@@ -98,9 +98,9 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
 
     // The sender is not the head: the line of a colleague shows no end date and no cost.
     const lines = call().data<{ items: { employee: { employeeCode: string }; expectedEndDate: string | null }[] }>(
-      await call().get('NV-DEV2', `/access-requests/${id}/lines`),
+      await call().get('NV-ENG2', `/access-requests/${id}/lines`),
     );
-    expect(lines.items.map((line) => line.employee.employeeCode).sort()).toEqual(['NV-DEV2', 'NV-DEV3']);
+    expect(lines.items.map((line) => line.employee.employeeCode).sort()).toEqual(['NV-ENG2', 'NV-ENG3']);
     expect(lines.items.every((line) => line.expectedEndDate === null)).toBe(true);
 
     const needed = await call().post('NV-ENGH', `/access-requests/${id}/line-need-decisions`, {
@@ -135,15 +135,15 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
     );
     // R-D01: the group named no end date, so the seats have none (a right has no end unless the sender gives one, QĐ-104a).
     expect(rows).toEqual([
-      { employee_code: 'NV-DEV2', expected_end_date: null },
-      { employee_code: 'NV-DEV3', expected_end_date: null },
+      { employee_code: 'NV-ENG2', expected_end_date: null },
+      { employee_code: 'NV-ENG3', expected_end_date: null },
     ]);
     expect(await world.facts.count('provisioning_tasks', "request_id = $1 AND status = 'COMPLETED'", [id])).toBe(2);
   });
 
   it('nhà thầu được cấp quyền, Assignment bị cắt ở ngày hết hợp đồng (R-38) còn đồng nghiệp có ngày kết thúc = hôm nay + thời hạn − 1 ngày (R1) #20 @B3', async () => {
     // NV-CTR1 is the contractor of Engineering the dataset already has (Jira, R16); no Figma, so a Request for it is not a duplicate.
-    const [contractor, dev1] = [await world.facts.employeeId('NV-CTR1'), await world.facts.employeeId('NV-DEV1')];
+    const [contractor, dev1] = [await world.facts.employeeId('NV-CTR1'), await world.facts.employeeId('NV-ENG1')];
     // The dataset gives the contractor a contract that ends in 20 days, before the month the group asks for is over.
     const { contractEnd } = await world.facts.one<{ contractEnd: string }>(
       `SELECT to_char(contract_end_date, 'YYYY-MM-DD') AS "contractEnd" FROM employees WHERE id = $1`,
@@ -189,7 +189,7 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
     // The contractor is cut at the end of the contract; the colleague with no term keeps the whole month.
     expect(rows).toEqual([
       { employee_code: 'NV-CTR1', employment_type: 'CONTRACTOR', expected_end_date: contractEnd },
-      { employee_code: 'NV-DEV1', employment_type: 'STAFF', expected_end_date: end },
+      { employee_code: 'NV-ENG1', employment_type: 'STAFF', expected_end_date: end },
     ]);
   });
 });

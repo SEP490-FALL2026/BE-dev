@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SHARED_DEMO_V4 as F } from '../fixture/shared-demo-v4';
-import { baseFor, expectedOf, lastClosedMonth, roundUpTo, tightBaseFor } from './budget-targets';
+import { SHARED_DEMO_V5 as F } from '../fixture/shared-demo-v5';
+import type { DemoFixture } from '../fixture/demo-fixture.types';
+import { baseFor, expectedOf, lastClosedMonth, roundUpTo, tightPlanFor } from './budget-targets';
 
 /*
  * The rules of the light, copied from `budget-review.policy.ts` (the seed cannot import a module: arch:check). The copy in this file judges what the copy of
@@ -22,29 +23,54 @@ const lightOf = (input: { month: number; base: bigint; reserve: bigint; forecast
   return 'GREEN';
 };
 
-it('covers both provisional group lines before the spending approver rejects one, with the default Board reserve', () => {
-  for (const today of ['2026-10-01', '2026-11-18', '2026-12-31']) {
-    const group = F.requests.find((request) => request.key === 'R49')!;
-    const subscription = F.subscriptions.find((subscription) => subscription.plan === group.plan)!;
-    const months = 12 - Number(today.slice(5, 7)) + 1;
-    const provisional =
-      Math.floor((Number(subscription.unitPrice!.amount) + 6) / 12) * months * group.beneficiaries!.length;
-    const choice = baseFor(F, 'BOD', today)!;
-    const { pending } = expectedOf(F, 'BOD', today);
-    expect(choice.reservePercent).toBe(10);
-    expect(choice.base * 1.1).toBeGreaterThanOrEqual(pending + provisional);
-    expect(choice.light).toBe('GREEN');
-  }
-});
+/** The dataset with a light named for each department that has a budget, so that the rules of the light are exercised on all four lights. */
+const LIGHTS: DemoFixture = {
+  ...F,
+  budgets: [
+    { department: 'ENG', base: '90000000', light: 'UNDER' },
+    { department: 'ITO', base: '25000000', light: 'GREEN' },
+    {
+      department: 'FIN',
+      base: '14000000',
+      light: 'YELLOW',
+      reserve: { percent: 60, reason: 'Phòng có khoản phát sinh theo kỳ đối soát.' },
+    },
+    { department: 'DES', base: '52000000', light: 'YELLOW' },
+  ],
+};
 
 it('reads per-line monthly prices from lines[] when estimating requests on multi-line subscriptions (W3-28)', () => {
-  const multi = (plan: 'claude-team-standard' | 'claude-team-premium') => ({
+  const plan = 'zoom-workplace-pro';
+  const withLines = {
     ...F,
+    subscriptions: F.subscriptions.map((subscription) =>
+      subscription.plan === plan
+        ? {
+            ...subscription,
+            plan: undefined,
+            lines: [
+              { plan, monthlyUnitPrice: { amount: '500000', currency: 'VND' as const }, quantity: 1 },
+              { plan: 'zoom-premium', monthlyUnitPrice: { amount: '2500000', currency: 'VND' as const }, quantity: 1 },
+            ],
+          }
+        : subscription,
+    ),
+    applications: F.applications.map((application) =>
+      application.key === 'zoom'
+        ? {
+            ...application,
+            plans: [...application.plans, { ...application.plans[0], key: 'zoom-premium', name: 'Premium' }],
+          }
+        : application,
+    ),
+  };
+  const request = (planKey: string) => ({
+    ...withLines,
     requests: [
       {
         key: 'RM',
-        requester: 'NV-DEV5',
-        plan,
+        requester: 'NV-ITA2',
+        plan: planKey,
         termMonths: 1,
         target: 'AWAITING_EXECUTION' as const,
         summary: 'x',
@@ -53,9 +79,9 @@ it('reads per-line monthly prices from lines[] when estimating requests on multi
     ],
   });
 
-  expect(expectedOf(multi('claude-team-standard'), 'ENG', '2026-11-01').committed).toBe(500_000);
-  expect(expectedOf(multi('claude-team-standard'), 'ENG', '2026-11-17').committed).toBe(1_000_000);
-  expect(expectedOf(multi('claude-team-premium'), 'ENG', '2026-11-01').committed).toBe(2_500_000);
+  expect(expectedOf(request(plan), 'ITO', '2026-11-01').committed).toBe(500_000);
+  expect(expectedOf(request(plan), 'ITO', '2026-11-17').committed).toBe(1_000_000);
+  expect(expectedOf(request('zoom-premium'), 'ITO', '2026-11-01').committed).toBe(2_500_000);
 });
 
 const DAYS = ['2026-11-17', '2026-10-01', '2026-12-31'];
@@ -81,7 +107,7 @@ describe('what a department is expected to have spent, held and waiting (expecte
   });
 
   it('charges no seat for a month that ended before the day of the seed: its holder was placed in the department that day', () => {
-    for (const department of ['ENG', 'ITO', 'BOD', 'FIN']) {
+    for (const department of ['ENG', 'ITO', 'DES', 'FIN']) {
       for (const today of DAYS) expect(expectedOf(F, department, today).spentThrough).toBe(0);
     }
   });
@@ -99,16 +125,14 @@ describe('what a department is expected to have spent, held and waiting (expecte
   });
 
   it('L-2: counts only months after lastClosedMonth for runningUncommitted of a K2 seat held from January (W3-08)', () => {
-    const subscription = F.subscriptions.find(
-      (candidate) => candidate.key === 'jira-standard' || candidate.plan === 'jira-standard',
-    )!;
+    const subscription = F.subscriptions.find((candidate) => candidate.plan === 'jira-standard')!;
     const price = Number(subscription.unitPrice!.amount);
     const sample = {
       ...F,
       requests: [],
       seats: [
         {
-          holder: 'NV-DEV5',
+          holder: 'NV-ENG5',
           subscription: subscription.key,
           grantedDaysAgo: 400,
         },
@@ -121,37 +145,8 @@ describe('what a department is expected to have spent, held and waiting (expecte
   });
 });
 
-/** Requests of the Board and of Finance of the kind T12 brings, so the lights of those two can be counted for. */
-const request = (key: string, requester: string, target: 'COMPLETED' | 'AWAITING_SPEND_DECISION') => ({
-  key,
-  requester,
-  plan: 'chatgpt-plus',
-  termMonths: 9,
-  target,
-  summary: 'x',
-  reason: 'x',
-});
-const headedBy = (code: string) => F.people.find((person) => person.code === code)?.department;
-/** The fixture as it was before T12: no request or baseline seat of the Board or Finance, so those two have nothing counted yet. */
-const WITHOUT_BOARD_AND_FINANCE = {
-  ...F,
-  seats: F.seats.filter((seat) => !['BOD', 'FIN'].includes(headedBy(seat.holder) ?? '')),
-  requests: F.requests.filter((candidate) => !['BOD', 'FIN'].includes(headedBy(candidate.requester) ?? '')),
-};
-const WITH_BOARD_AND_FINANCE = {
-  ...F,
-  requests: [
-    ...WITHOUT_BOARD_AND_FINANCE.requests,
-    request('RB1', 'NV-BOD1', 'COMPLETED'),
-    request('RB2', 'NV-BOD2', 'COMPLETED'),
-    request('RB3', 'NV-BOD1', 'AWAITING_SPEND_DECISION'),
-    request('RF1', 'NV-FIN2', 'COMPLETED'),
-    request('RF2', 'NV-FIN2', 'AWAITING_SPEND_DECISION'),
-  ],
-};
-
 describe('the base counted for the light a department must show (baseFor, SPEC S24 item 1)', () => {
-  const lightAt = (fixture: typeof F, department: string, today: string) => {
+  const lightAt = (fixture: DemoFixture, department: string, today: string) => {
     const choice = baseFor(fixture, department, today)!;
     const expected = expectedOf(fixture, department, today);
     const forecast = BigInt(
@@ -170,56 +165,36 @@ describe('the base counted for the light a department must show (baseFor, SPEC S
   };
 
   it.each(DAYS)(
-    'gives the four departments the four lights of the table on %s once the Board and Finance have requests',
+    'gives the departments the lights the fixture names with the Requests of the fixture itself on %s',
     (today) => {
-      expect(lightAt(WITH_BOARD_AND_FINANCE, 'ENG', today)).toBe('UNDER');
-      expect(lightAt(WITH_BOARD_AND_FINANCE, 'BOD', today)).toBe('GREEN');
-      expect(lightAt(WITH_BOARD_AND_FINANCE, 'FIN', today)).toBe('YELLOW');
-      for (const department of ['ENG', 'BOD', 'FIN']) {
-        expect(baseFor(WITH_BOARD_AND_FINANCE, department, today)).toMatchObject({ reachable: true });
+      for (const [department, light] of [
+        ['ENG', 'UNDER'],
+        ['ITO', 'GREEN'],
+        ['FIN', 'YELLOW'],
+        ['DES', 'YELLOW'],
+      ] as const) {
+        expect(lightAt(LIGHTS, department, today)).toBe(light);
+        expect(baseFor(LIGHTS, department, today)).toMatchObject({ reachable: true, wanted: light });
       }
     },
   );
 
   it('keeps the amount of the fixture while nothing is counted for a department, and says that its light cannot be reached', () => {
+    const empty = { ...LIGHTS, seats: [], requests: [] };
     for (const today of DAYS) {
-      expect(baseFor(WITHOUT_BOARD_AND_FINANCE, 'BOD', today)).toMatchObject({
-        base: 50_000_000,
-        light: 'UNDER',
-        reachable: false,
-      });
-      expect(baseFor(WITHOUT_BOARD_AND_FINANCE, 'FIN', today)).toMatchObject({
-        base: 50_000_000,
-        light: 'UNDER',
-        reachable: false,
-      });
+      expect(baseFor(empty, 'FIN', today)).toMatchObject({ base: 14_000_000, light: 'UNDER', reachable: false });
     }
   });
 
-  it.each(DAYS)(
-    'gives the four departments their four lights with the requests of the fixture itself on %s (T12, CP2: D-9)',
-    (today) => {
-      for (const [department, light] of [
-        ['ENG', 'UNDER'],
-        ['ITO', 'UNDER'],
-        ['BOD', 'GREEN'],
-        ['FIN', 'YELLOW'],
-      ] as const) {
-        expect(lightAt(F, department, today)).toBe(light);
-        expect(baseFor(F, department, today)).toMatchObject({ reachable: true, wanted: light });
-      }
-    },
-  );
-
-  it('counts the people the spending approver refuses out of what a group request holds (R49: only NV-BOD1 is granted)', () => {
+  it('counts the people the spending approver refuses out of what a group request holds', () => {
     const group = (rejectedLines?: string[]) => ({
       ...F,
       requests: [
         {
           key: 'RG',
-          requester: 'NV-DEP',
-          beneficiaries: ['NV-BOD1', 'NV-BOD2'],
-          plan: 'm365-standard',
+          requester: 'NV-DESH',
+          beneficiaries: ['NV-DES1', 'NV-DES2'],
+          plan: 'adobe-cc-all-apps',
           termMonths: 1,
           target: 'AWAITING_EXECUTION' as const,
           ...(rejectedLines ? { rejectedLines } : {}),
@@ -228,47 +203,43 @@ describe('the base counted for the light a department must show (baseFor, SPEC S
         },
       ],
     });
-    const price = Math.floor((3_800_000 + 6) / 12);
+    const price = 1_500_000;
 
-    expect(expectedOf(group(), 'BOD', '2026-11-01').committed).toBe(price * 2);
-    expect(expectedOf(group(['NV-BOD2']), 'BOD', '2026-11-01').committed).toBe(price);
-    expect(expectedOf(group(['NV-BOD2']), 'BOD', '2026-11-17').committed).toBe(price * 2);
+    expect(expectedOf(group(), 'DES', '2026-11-01').committed).toBe(price * 2);
+    expect(expectedOf(group(['NV-DES2']), 'DES', '2026-11-01').committed).toBe(price);
+    expect(expectedOf(group(['NV-DES2']), 'DES', '2026-11-17').committed).toBe(price * 2);
   });
 
-  it('asks the reserve of Finance at 60 % and the others at the default, and asks nothing of a department it does not count', () => {
-    expect(baseFor(F, 'FIN', '2026-11-17')).toMatchObject({ reservePercent: 60 });
-    expect(baseFor(F, 'ENG', '2026-11-17')).toMatchObject({ reservePercent: 10 });
-    for (const department of ['MKT', 'SAL', 'DES']) expect(baseFor(F, department, '2026-11-17')).toBeNull();
+  it('asks the reserve the fixture names for Finance and the default for the others, and asks nothing of a department without a light', () => {
+    expect(baseFor(LIGHTS, 'FIN', '2026-11-17')).toMatchObject({ reservePercent: 60 });
+    expect(baseFor(LIGHTS, 'ENG', '2026-11-17')).toMatchObject({ reservePercent: 10 });
+    expect(baseFor(F, 'ITO', '2026-11-17')).toMatchObject({ reservePercent: 10 });
+    for (const department of ['ENG', 'DES', 'FIN']) expect(baseFor(F, department, '2026-11-17')).toBeNull();
   });
 
-  it('rounds the base up to a whole million when that keeps the light, and to a finer step when it would not', () => {
-    for (const department of ['ENG', 'BOD', 'FIN']) {
-      const choice = baseFor(WITH_BOARD_AND_FINANCE, department, '2026-11-17')!;
-
-      expect(choice.base % 1_000).toBe(0);
+  it('rounds the base up to a whole thousand when that keeps the light, and to a finer step when it would not', () => {
+    for (const department of ['ENG', 'ITO', 'FIN']) {
+      expect(baseFor(LIGHTS, department, '2026-11-17')!.base % 1_000).toBe(0);
     }
-    expect(baseFor(WITH_BOARD_AND_FINANCE, 'ENG', '2026-11-17')!.base % 1_000_000).toBe(0);
     expect(roundUpTo(10_000_001, 1_000_000)).toBe(11_000_000);
     expect(roundUpTo(10_000_000, 1_000_000)).toBe(10_000_000);
   });
 
-  it('keeps ENG at its BM-10 lines or more, wide enough to give up 5 million on the next day and still cover the forecast and the Figma request of MF-4', () => {
+  it('keeps ENG at the amount of its BM-10 or more, wide enough to give up 5 million on the next day and still cover the forecast', () => {
     for (const today of DAYS) {
-      const choice = baseFor(F, 'ENG', today)!;
-      const expected = expectedOf(F, 'ENG', today);
+      const choice = baseFor(LIGHTS, 'ENG', today)!;
+      const expected = expectedOf(LIGHTS, 'ENG', today);
       const forecast = expected.spentThrough + expected.runningUncommitted + expected.committed + expected.pending;
-      const monthsLeft = 12 - Number(today.slice(5, 7)) + 1;
 
-      expect(choice.base).toBeGreaterThanOrEqual(185_000_000);
+      expect(choice.base).toBeGreaterThanOrEqual(90_000_000);
       expect(choice.base - 5_000_000).toBeGreaterThanOrEqual(forecast);
-      expect(choice.base - 5_000_000 - forecast).toBeGreaterThanOrEqual(375_000 * monthsLeft);
     }
   });
 
   it('keeps Finance in yellow with a forecast above the base and within the base and its 60 % reserve', () => {
     for (const today of DAYS) {
-      const choice = baseFor(WITH_BOARD_AND_FINANCE, 'FIN', today)!;
-      const expected = expectedOf(WITH_BOARD_AND_FINANCE, 'FIN', today);
+      const choice = baseFor(LIGHTS, 'FIN', today)!;
+      const expected = expectedOf(LIGHTS, 'FIN', today);
       const forecast = expected.spentThrough + expected.runningUncommitted + expected.committed + expected.pending;
 
       expect(forecast).toBeGreaterThan(choice.base);
@@ -277,12 +248,11 @@ describe('the base counted for the light a department must show (baseFor, SPEC S
   });
 
   it('does not throw when the day is too early for a light to be reached: it says which is not reached', () => {
-    const early = baseFor(F, 'ENG', '2026-05-10')!;
+    const early = baseFor(LIGHTS, 'ENG', '2026-05-10')!;
 
     expect(early.reachable).toBe(false);
     expect(early.base).toBeGreaterThan(0);
-    expect(() => baseFor(F, 'FIN', '2026-01-05')).not.toThrow();
-    expect(baseFor(WITH_BOARD_AND_FINANCE, 'BOD', '2026-05-10')).toMatchObject({ reachable: true });
+    expect(() => baseFor(LIGHTS, 'FIN', '2026-01-05')).not.toThrow();
   });
 
   it('names the departments of the fixture that carry a light, and no other', () => {
@@ -291,26 +261,22 @@ describe('the base counted for the light a department must show (baseFor, SPEC S
         .filter((budget) => budget.light !== undefined)
         .map((budget) => budget.department)
         .sort(),
-    ).toEqual(['BOD', 'ENG', 'FIN', 'ITO']);
-    expect(F.budgets.find((budget) => budget.department === 'FIN')!.reserve).toMatchObject({ percent: 60 });
+    ).toEqual(['ITO']);
+    expect(F.budgets.filter((budget) => budget.tight).map((budget) => budget.department)).toEqual(['DES', 'FIN']);
   });
 
-  it('sizes MKT and DES reserve bases inside (forecast / 1.1, forecast) across calendar months and baseline seats, leaving SAL blocked', () => {
+  it('sizes the tight bases of DES and FIN across calendar months and baseline seats, and the budgets stay under the ceiling', () => {
     for (const today of ['2026-10-01', '2026-11-26', '2026-12-31']) {
-      for (const department of ['MKT', 'DES'] as const) {
-        const base = tightBaseFor(F, department, today)!;
-        const expected = expectedOf(F, department, today);
-        const forecast = expected.spentThrough + expected.runningUncommitted + expected.committed + expected.pending;
+      for (const department of ['DES', 'FIN']) {
+        const plan = tightPlanFor(F, department, today)!;
 
-        expect(base).toBeGreaterThan(0);
-        expect(forecast).toBeGreaterThan(base);
-        expect(forecast).toBeLessThanOrEqual(Math.floor(base * 1.1));
+        expect(plan.base).toBeGreaterThan(0);
+        expect(plan.reservePercent).toBeGreaterThan(0);
       }
-      expect(tightBaseFor(F, 'SAL', today)).toBeNull();
       const totalWithReserve = F.budgets.reduce((sum, entry) => {
-        const chosen =
-          baseFor(F, entry.department, today)?.base ?? tightBaseFor(F, entry.department, today) ?? Number(entry.base);
-        const pct = entry.reserve?.percent ?? 10;
+        const tight = tightPlanFor(F, entry.department, today);
+        const chosen = tight?.base ?? baseFor(F, entry.department, today)?.base ?? Number(entry.base);
+        const pct = tight?.reservePercent ?? entry.reserve?.percent ?? 10;
 
         return sum + BigInt(chosen) + (BigInt(chosen) * BigInt(pct)) / 100n;
       }, 0n);

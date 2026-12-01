@@ -1,8 +1,31 @@
 import { emptyIds, type DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 } from '../fixture/shared-demo-v4';
+import type { DemoFixture } from '../fixture/demo-fixture.types';
+import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
 import { SEAT_PURCHASE_STEPS } from './catalog.steps';
 
 const step = SEAT_PURCHASE_STEPS[0];
+
+/**
+ * v5 has no step of seat purchases (its Requests are granted from the pool): the step stays for a dataset that buys seats by the batch, and is
+ * exercised on a group Request written here, of two people of Engineering for Canva.
+ */
+const FIXTURE: DemoFixture = {
+  ...SHARED_DEMO_V5,
+  requests: [
+    ...SHARED_DEMO_V5.requests,
+    {
+      key: 'R61',
+      requester: 'NV-ENGH',
+      beneficiaries: ['NV-ENG2', 'NV-ENG3'],
+      plan: 'canva-teams',
+      termMonths: 1,
+      target: 'EXECUTING',
+      grant: 'POOL',
+      reason: 'x',
+      summary: 'x',
+    },
+  ],
+};
 
 describe('catalog.seat-purchases step (W3-18 / W3-28)', () => {
   const buildCtx = (changes: unknown[], mode: 'plan' | 'apply' = 'apply') => {
@@ -23,9 +46,9 @@ describe('catalog.seat-purchases step (W3-18 / W3-28)', () => {
     const ids = emptyIds();
     ids.subscriptions.set('canva', 'sub-canva');
     ids.requests.set('R61', 'req-R61');
-    for (const p of SHARED_DEMO_V4.people) ids.employees.set(p.code, `emp-${p.code}`);
+    for (const p of FIXTURE.people) ids.employees.set(p.code, `emp-${p.code}`);
     const ctx = {
-      fixture: SHARED_DEMO_V4,
+      fixture: FIXTURE,
       today: '2026-11-17',
       mode,
       ids,
@@ -42,7 +65,7 @@ describe('catalog.seat-purchases step (W3-18 / W3-28)', () => {
     expect(writes).toEqual([]);
   });
 
-  it('posts POST /subscription-lines/{id}/purchases with 2 items as ITO acting IT Admin and caches seatPurchaseId', async () => {
+  it('posts POST /subscription-lines/{id}/purchases with 2 items as the IT Admin of Engineering and caches seatPurchaseId', async () => {
     const { ctx, writes } = buildCtx([], 'apply');
 
     await expect(step.run(ctx)).resolves.toMatchObject({ status: 'done' });
@@ -53,8 +76,8 @@ describe('catalog.seat-purchases step (W3-18 / W3-28)', () => {
         path: '/subscription-lines/line-canva/purchases',
         body: {
           items: [
-            { requestId: 'req-R61', beneficiaryEmployeeId: 'emp-NV-ITO1' },
-            { requestId: 'req-R61', beneficiaryEmployeeId: 'emp-NV-ITO2' },
+            { requestId: 'req-R61', beneficiaryEmployeeId: 'emp-NV-ENG2' },
+            { requestId: 'req-R61', beneficiaryEmployeeId: 'emp-NV-ENG3' },
           ],
           purchasedOn: '2026-11-17',
         },

@@ -32,7 +32,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
   beforeAll(async () => {
     world = await FlowWorld.open();
     figma = await call().planId('Figma Professional');
-    pendingId = await call().submitRequest('NV-DEV3', figma);
+    pendingId = await call().submitRequest('NV-ENG3', figma);
   }, 300000);
 
   afterAll(async () => {
@@ -42,7 +42,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
   describe('F1-02 field cũ ⟹ 422, không ghi @MF1 @D1', () => {
     it('Request cá nhân: ngày chi dự kiến và thời hạn 13 tháng bị từ chối, bỏ field thì gửi được #16 #15 @B3', async () => {
       await refusedWithNothingWritten('access_requests', () =>
-        call().post('NV-DEV3', '/access-requests', {
+        call().post('NV-ENG3', '/access-requests', {
           planId: figma,
           businessReason: 'x',
           termMonths: 1,
@@ -52,10 +52,10 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       // Figma is a plan of seats (K2): it takes up to 12 months, so 13 is the first that is refused (not a schema error: the rule of the plan).
       await refusedWithNothingWritten(
         'access_requests',
-        () => call().post('NV-DEV3', '/access-requests', { planId: figma, businessReason: 'x', termMonths: 13 }),
+        () => call().post('NV-ENG3', '/access-requests', { planId: figma, businessReason: 'x', termMonths: 13 }),
         { status: 422, code: 'ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE' },
       );
-      const preview = await call().post('NV-DEV3', '/access-requests/preview', {
+      const preview = await call().post('NV-ENG3', '/access-requests/preview', {
         planId: figma,
         termMonths: 1,
         expectedSpendOn: call().today(),
@@ -66,7 +66,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       const before = await count('access_requests');
       expect(
         (
-          await call().post('NV-DEV3', '/access-requests', {
+          await call().post('NV-ENG3', '/access-requests', {
             planId: jira,
             businessReason: 'x',
             termMonths: 2,
@@ -143,13 +143,13 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
         planId: figma,
         businessReason: 'Cả nhóm',
         lines: [
-          { employeeId: await world.facts.employeeId('NV-DEV1'), expectedEndDate: call().inDays(60) },
-          { employeeId: await world.facts.employeeId('NV-DEV2') },
+          { employeeId: await world.facts.employeeId('NV-ENG1'), expectedEndDate: call().inDays(60) },
+          { employeeId: await world.facts.employeeId('NV-ENG2') },
         ],
       });
       expect(group.status).toBe(422);
       expect(call().codeOf(group)).toBe('VALIDATION_ERROR');
-      const renewal = await call().post('NV-DEV1', '/access-requests/renewals', {
+      const renewal = await call().post('NV-ENG1', '/access-requests/renewals', {
         assignmentId: RANDOM_ID,
         businessReason: 'Dùng tiếp',
         newExpectedEndDate: call().inDays(60),
@@ -164,7 +164,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       const path = `/access-requests/${pendingId}/need-decision`;
 
       const otherHead = await call().post('NV-DESH', path, { decision: 'APPROVE' });
-      const employee = await call().post('NV-DEV1', path, { decision: 'APPROVE' });
+      const employee = await call().post('NV-ENG1', path, { decision: 'APPROVE' });
 
       // A head of another department does not even learn that the request exists.
       expect(otherHead.status).toBe(404);
@@ -238,7 +238,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
         String(total - 1n),
       ]);
       try {
-        const id = await call().submitRequest('NV-DEV2', figma);
+        const id = await call().submitRequest('NV-ENG2', figma);
         expect((await call().approveNeed('NV-ENGH', id)).status).toBe(200);
 
         const sent = await call().submitBatch('NV-ENGH', [id]);
@@ -294,7 +294,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
     });
 
     it('trình lô, duyệt chi và hoàn tất cấp: lần hai là 409 và không thêm dòng #B0 @B0', async () => {
-      const id = await call().submitRequest('NV-DEV1', figma);
+      const id = await call().submitRequest('NV-ENG1', figma);
       expect((await call().approveNeed('NV-ENGH', id)).status).toBe(200);
 
       expect((await call().submitBatch('NV-ENGH', [id])).status).toBe(201);
@@ -322,7 +322,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       expect(
         (await call().post('NV-ITA1', `/provisioning-tasks/${taskId}/complete`, { evidence: 'Lần hai' })).status,
       ).toBe(409);
-      const dev1 = await world.facts.employeeId('NV-DEV1');
+      const dev1 = await world.facts.employeeId('NV-ENG1');
       expect(await world.facts.count('license_assignments', 'employee_id = $1 AND plan_id = $2', [dev1, figma])).toBe(
         1,
       );

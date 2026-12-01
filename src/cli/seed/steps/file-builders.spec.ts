@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ExcelJS from 'exceljs';
 import { PDFDocument } from 'pdf-lib';
-import { SHARED_DEMO_V4 as F } from '../fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 as F } from '../fixture/shared-demo-v5';
 import { fakeBm10Template } from './bm10-template.fake';
 import { BALANCE_LINE, bm10Workbook, reserveOf, versionWorkbook } from './file-builders';
 import { contractPdf, invoicePdf, receiptPdf, signaturePdf } from './pdf-builders';

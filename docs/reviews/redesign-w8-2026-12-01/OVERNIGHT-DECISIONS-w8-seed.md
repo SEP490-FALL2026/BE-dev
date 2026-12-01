@@ -204,3 +204,9 @@ Quy ước: mỗi mục `D-n` có câu hỏi, phương án, phương án đã ch
 - Đã chạy thật trên DB tạm: DB trống ⟹ `pnpm seed:reset -- --fixture shared-demo-v5` exit 0 trong 123 s. **Chưa chạy được nhánh reset DB có dữ liệu:** `prisma migrate reset` từ chối khi bị gọi bởi tác nhân AI
   ("Prisma Migrate detected that it was invoked by Claude Code"), cần biến đồng ý của người dùng; seed không tự đặt. Owner chạy `pnpm seed:reset` trên máy của mình để hoàn tất AC-7.
 - Đổi dấu phân cách `--` của pnpm được chấp nhận ở mọi vị trí.
+
+## D-32 — S5: flow cũ dùng người đã bỏ (xem kết quả nightly)
+
+- `test/flows/mf1-request-contract` (NV-SALH, NV-ITOH), `mf2-abrupt-departure` (NV-MKT2) và `mf3-transfer` (NV-SALH làm trưởng phòng mới) còn tham chiếu người của v4 không còn trong v5 (phòng SAL, MKT, trưởng ITO).
+  Không nới test: các flow này chạy ở job `flows` của nightly; kết quả nightly của nhánh này quyết định phần sửa (ghi ở báo cáo cuối). Test unit và integration của seed đã chuyển hết sang v5.
+- Giới hạn thời gian: seed v5 đầy đủ 120–190 s trên máy local, dưới giới hạn 600000 ms của `it` seed tích hợp, nhưng CI chậm hơn nên giữ nguyên giới hạn, không tăng.

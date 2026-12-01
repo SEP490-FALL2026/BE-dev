@@ -1,8 +1,21 @@
 import { emptyIds, type DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 as fixture } from '../fixture/shared-demo-v4';
+import type { DemoFixture } from '../fixture/demo-fixture.types';
+import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
 import { DEPARTMENT_SUBSTITUTE_STEPS } from './department-substitutes.steps';
 
 const step = DEPARTMENT_SUBSTITUTE_STEPS[0];
+
+/** v5 names no substitute (SEED-TABLE has none); the one of ITO, whose IT Admin leaves, is written here so that the step stays covered. */
+const fixture: DemoFixture = {
+  ...SHARED_DEMO_V5,
+  departmentSubstitutes: [
+    {
+      department: 'ITO',
+      substitute: 'NV-ITA2',
+      reason: '[W8] NV-ITA3 leaves in three days: NV-ITA2 stands in for the department while its work is handed over.',
+    },
+  ],
+};
 
 function context(active: { substitute: { id: string } }[], mode: 'apply' | 'plan' = 'apply') {
   const ids = emptyIds();

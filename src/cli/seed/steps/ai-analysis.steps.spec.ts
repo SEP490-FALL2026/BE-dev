@@ -1,5 +1,8 @@
 import { emptyIds, type DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 as fixture } from '../fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
+
+/** v5 counts no analysis level yet (S4 gives it the people who read the cards); the step is exercised on the heads and the Spending Approver. */
+const fixture = { ...SHARED_DEMO_V5, aiSummaries: ['NV-ENGH', 'NV-CEO'] };
 import { aiAnalysisSteps } from './ai-analysis.steps';
 
 function context(call: jest.Mock, mode: 'plan' | 'apply' = 'apply') {
@@ -62,7 +65,7 @@ describe('decision analysis demo steps', () => {
       ),
     );
     const ctx = context(call);
-    ctx.ids.appUsers.set('NV-DEV3', 'account');
+    ctx.ids.appUsers.set('NV-ENG3', 'account');
     ctx.ids.plans.set('hr-portal-access', 'portal');
     const short = steps[2];
     await expect(short.run(ctx)).resolves.toMatchObject({ status: 'done', detail: 'PENDING' });

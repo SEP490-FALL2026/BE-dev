@@ -110,8 +110,8 @@ export const PERSONNEL_STEPS: readonly DemoStep[] = [
 export const ABRUPT_DEPARTURE_STEPS: readonly DemoStep[] = [
   {
     key: 'personnel.abrupt-departure',
-    title: 'Nghỉ đột ngột: DEV7 bị chặn ngay sau khi gửi R57',
-    needs: ['personnel.events', 'requests.R57'],
+    title: 'Nghỉ đột ngột: người bị chặn ngay sau khi gửi các Request của mình',
+    needs: ['personnel.events'],
     run: async (ctx) => {
       const result = await record(ctx, ctx.fixture.abruptDeparture);
       return { status: result.status, detail: result.label };

@@ -134,7 +134,7 @@ export const NOTICE_STEPS: readonly DemoStep[] = [
   {
     key: 'personnel.notices',
     title: 'BM-09: chờ xác minh, đã gắn, bị từ chối và đã ghi',
-    needs: ['org.heads', 'personnel.events', 'requests.R48', 'requests.R54'],
+    needs: ['org.heads', 'personnel.events'],
     run: notices,
   },
 ];

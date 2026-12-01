@@ -8,7 +8,7 @@ import { seedUsageEvidence } from '../support/ghost-seat-usage-evidence';
  * ends (409 NOT_BEFORE) and can after it, and completing it ends the recommendation ACCEPTED. A second recommendation is kept, a third
  * is exempted. Real sign-in, the seeded dataset, the clock of the flows.
  *
- * Runs on the seeded dataset (`shared-demo-v4`) with seats of its own (see `holdSeat`). The recommendation is written straight into the table
+ * Runs on the seeded dataset (`shared-demo-v5`) with seats of its own (see `holdSeat`). The recommendation is written straight into the table
  * rather than waited for from the rules of `G3`/`G4` (`qd103-ghost-seat-g3-g4`, which the seed runs for the dataset's own recommendations),
  * so that the seat, the holder and the head are the ones this scenario names and the weekly pass is not part of what it proves. The same
  * path is proved without the seed by `test/integration/optimization/ghost-seat-decision.integration-spec.ts`.
@@ -93,8 +93,8 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
   });
 
   it('định tuyến tới trưởng phòng ⟹ Thu hồi ⟹ claim sớm 409 NOT_BEFORE ⟹ sau ân hạn hoàn tất ⟹ ACCEPTED @B5', async () => {
-    await holdSeat('NV-DEV2', 'Jira Standard');
-    const rec = await recommend('NV-DEV2', 'Jira Standard');
+    await holdSeat('NV-ENG2', 'Jira Standard');
+    const rec = await recommend('NV-ENG2', 'Jira Standard');
 
     await world.clock.sweep('ghostSeatQueue');
 
@@ -132,10 +132,10 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
   });
 
   it('Giữ đóng KEPT không báo người giữ; Miễn trừ đóng EXEMPTED và ghi miễn trừ @B5', async () => {
-    // NV-DEV4 is not a person of the seeded dataset: the holders are NV-DEV3 and the intern NV-INT1 (whose seat ends in six months).
-    await holdSeat('NV-DEV3', 'Jira Standard');
+    // NV-ENG4 is not a person of the seeded dataset: the holders are NV-ENG3 and the intern NV-INT1 (whose seat ends in six months).
+    await holdSeat('NV-ENG3', 'Jira Standard');
     await holdSeat('NV-INT1', 'Jira Standard', call().inDays(180));
-    const kept = await recommend('NV-DEV3', 'Jira Standard');
+    const kept = await recommend('NV-ENG3', 'Jira Standard');
     const exempt = await recommend('NV-INT1', 'Jira Standard');
     await world.clock.sweep('ghostSeatQueue');
 

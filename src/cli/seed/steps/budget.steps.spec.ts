@@ -10,8 +10,8 @@ jest.mock('./checklist-kit', () => ({
 }));
 
 import type { DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 as F } from '../fixture/shared-demo-v4';
-import { baseFor, tightBaseFor } from './budget-targets';
+import { SHARED_DEMO_V5 as F } from '../fixture/shared-demo-v5';
+import { baseFor, tightPlanFor } from './budget-targets';
 import { budgetSteps, yearPlanOf } from './budget.steps';
 
 const budget = (department: string) => F.budgets.find((candidate) => candidate.department === department)!;
@@ -19,24 +19,21 @@ const budget = (department: string) => F.budgets.find((candidate) => candidate.d
 describe('the base of the budget of the year (T9b)', () => {
   const ctx = { fixture: F, today: '2026-11-17' } as unknown as DemoRunContext;
 
-  it('is counted from the day of the seed for the four departments that carry a light, tightBaseFor for MKT/DES, and static for SAL', () => {
-    for (const department of ['ENG', 'ITO', 'BOD', 'FIN']) {
-      expect(yearPlanOf(ctx, budget(department)).base).toBe(String(baseFor(F, department, '2026-11-17')!.base));
-    }
-    for (const department of ['MKT', 'DES']) {
+  it('is counted from the day of the seed for ITO (a light), by tightPlanFor for DES and FIN (tight on purpose), and static for ENG', () => {
+    expect(yearPlanOf(ctx, budget('ITO')).base).toBe(String(baseFor(F, 'ITO', '2026-11-17')!.base));
+    for (const department of ['DES', 'FIN']) {
+      const plan = tightPlanFor(F, department, '2026-11-17')!;
       expect(yearPlanOf(ctx, budget(department))).toEqual({
-        base: String(tightBaseFor(F, department, '2026-11-17')),
-        label: '',
+        base: String(plan.base),
+        reservePercent: plan.reservePercent,
+        label: ` (chặt: dự phòng ${plan.reservePercent}%)`,
       });
     }
-    expect(yearPlanOf(ctx, budget('SAL'))).toEqual({ base: budget('SAL').base, label: '' });
+    expect(yearPlanOf(ctx, budget('ENG'))).toEqual({ base: budget('ENG').base, label: '' });
   });
 
-  it('keeps ENG at the 185 million of its BM-10 lines and names the light in the label; a day too early says the light is not reached', () => {
-    expect(yearPlanOf(ctx, budget('ENG'))).toEqual({ base: '185000000', label: ' (đèn UNDER)' });
-    const early = yearPlanOf({ fixture: F, today: '2026-05-10' } as unknown as DemoRunContext, budget('ENG'));
-
-    expect(early.label).toContain('chưa đạt được');
+  it('names the light in the label for ITO', () => {
+    expect(yearPlanOf(ctx, budget('ITO')).label).toMatch(/đèn GREEN/);
   });
 });
 
@@ -73,12 +70,13 @@ describe('budget.year and budget.next-year (T9b)', () => {
     return posts.find((post) => post.path === '/budget-versions')!.body;
   };
 
-  it('asks Finance for a reserve of 60 % with a reason that starts with the tag of the dataset, and no other department asks one', async () => {
+  it('asks Finance for the reserve a tight department needs, with a reason that starts with the tag of the dataset; ENG asks none', async () => {
     const fin = await run('FIN');
+    const plan = tightPlanFor(F, 'FIN', '2026-11-17')!;
 
-    expect(fin).toMatchObject({ proposalId: 'proposal-1', reservePercent: 60 });
-    expect(String(fin.reserveReason).startsWith('[SV-RESERVE]')).toBe(true);
-    expect(fin.base).toEqual({ amount: String(baseFor(F, 'FIN', '2026-11-17')!.base) });
+    expect(fin).toMatchObject({ proposalId: 'proposal-1', reservePercent: plan.reservePercent });
+    expect(String(fin.reserveReason).startsWith('[W8-RESERVE]')).toBe(true);
+    expect(fin.base).toEqual({ amount: String(plan.base) });
     const eng = await run('ENG');
 
     expect(eng).not.toHaveProperty('reservePercent');
@@ -90,16 +88,16 @@ describe('budget.year and budget.next-year (T9b)', () => {
     const lockedCalls: { year: number; deadline: string }[] = [];
     const versions = new Map<string, string>([
       ['cc-ENG', 'DRAFT'],
-      ['cc-MKT', 'DRAFT'],
+      ['cc-DES', 'DRAFT'],
     ]);
     let cycleLocked = false;
-    const only = { ...F, budgets: [budget('ENG'), budget('MKT')] };
+    const only = { ...F, budgets: [budget('ENG'), budget('DES')] };
     const call = jest.fn((...[, method, path]: [string, string, string, unknown?]): Promise<unknown> => {
       if (path.startsWith('/budget-proposals?')) {
         return Promise.resolve({
           items: [
             { id: 'prop-ENG', state: 'SUBMITTED', costCenter: { id: 'cc-ENG' } },
-            { id: 'prop-MKT', state: 'SUBMITTED', costCenter: { id: 'cc-MKT' } },
+            { id: 'prop-DES', state: 'SUBMITTED', costCenter: { id: 'cc-DES' } },
           ],
           pagination: { totalPages: 1 },
         });
@@ -108,7 +106,7 @@ describe('budget.year and budget.next-year (T9b)', () => {
         return Promise.resolve({
           items: [
             { id: 'ver-ENG', state: versions.get('cc-ENG'), number: 1, costCenter: { id: 'cc-ENG' } },
-            { id: 'ver-MKT', state: versions.get('cc-MKT'), number: 1, costCenter: { id: 'cc-MKT' } },
+            { id: 'ver-DES', state: versions.get('cc-DES'), number: 1, costCenter: { id: 'cc-DES' } },
           ],
           pagination: { totalPages: 1 },
         });
@@ -121,13 +119,13 @@ describe('budget.year and budget.next-year (T9b)', () => {
       if (method === 'POST' && path.endsWith('/submission')) {
         events.push(`submit:${path}:${cycleLocked ? 'LOCKED' : 'OPEN'}`);
         const id = path.split('/')[2];
-        const cc = id === 'ver-ENG' ? 'cc-ENG' : 'cc-MKT';
+        const cc = id === 'ver-ENG' ? 'cc-ENG' : 'cc-DES';
         versions.set(cc, 'SENT');
       }
       if (method === 'POST' && path.endsWith('/decision')) {
         events.push(`decide:${path}:${cycleLocked ? 'LOCKED' : 'OPEN'}`);
         const id = path.split('/')[2];
-        const cc = id === 'ver-ENG' ? 'cc-ENG' : 'cc-MKT';
+        const cc = id === 'ver-ENG' ? 'cc-ENG' : 'cc-DES';
         versions.set(cc, 'APPROVED');
       }
 
@@ -149,7 +147,7 @@ describe('budget.year and budget.next-year (T9b)', () => {
       ids: {
         costCenters: new Map([
           ['ENG', 'cc-ENG'],
-          ['MKT', 'cc-MKT'],
+          ['DES', 'cc-DES'],
         ]),
       },
       demoPassword: 'x',
@@ -162,9 +160,9 @@ describe('budget.year and budget.next-year (T9b)', () => {
     expect(events).toEqual([
       'lock:2026:2026-11-16',
       'submit:/budget-versions/ver-ENG/submission:LOCKED',
-      'submit:/budget-versions/ver-MKT/submission:LOCKED',
+      'submit:/budget-versions/ver-DES/submission:LOCKED',
       'decide:/budget-versions/ver-ENG/decision:LOCKED',
-      'decide:/budget-versions/ver-MKT/decision:LOCKED',
+      'decide:/budget-versions/ver-DES/decision:LOCKED',
     ]);
   });
 
@@ -226,28 +224,37 @@ describe('budget.year and budget.next-year (T9b)', () => {
     expect(lockBudgetCycle).not.toHaveBeenCalled();
   });
 
-  it('locks the cycle of the next year once and for good for its draft versions, and leaves the BM-10 that waits for Finance in the open cycle of the year after', async () => {
-    const proposals: { cc: string; year: number }[] = [];
-    const submissions: string[] = [];
+  it('locks the cycle of the next year once, gives a proposal back, sends the version of FIN and builds the version of ITO (no head) from the baseline', async () => {
+    const proposals: { cc: string; year: number; state: string }[] = [];
+    const posts: { path: string; body?: unknown }[] = [];
     const versions = new Map<string, string>();
-    const lockBudgetCycle = jest.fn(() => Promise.resolve());
-    // The heads send in the order of the fixture: the three of the next year, then the one of the year after.
-    const heads = ['cc-ENG', 'cc-MKT', 'cc-SAL', 'cc-ITO'];
+    let locked = false;
+    const lockBudgetCycle = jest.fn(() => {
+      locked = true;
+
+      return Promise.resolve();
+    });
+    // The heads send in the order of the fixture: ENG, DES and FIN of the next year; ITO has no head.
+    const heads = ['cc-ENG', 'cc-DES', 'cc-FIN'];
     const yearOfPath = (path: string) => Number(/year=(\d+)/.exec(path)?.[1]);
     const call = jest.fn((...[, method, path, body]: [string, string, string, unknown?]): Promise<unknown> => {
+      if (method === 'POST') posts.push({ path, body });
       if (path.startsWith('/budget-proposals?')) {
         return Promise.resolve({
           items: proposals
             .filter((proposal) => proposal.year === yearOfPath(path))
-            .map((proposal) => ({ id: `prop-${proposal.cc}`, state: 'SUBMITTED', costCenter: { id: proposal.cc } })),
+            .map((proposal) => ({ id: `prop-${proposal.cc}`, state: proposal.state, costCenter: { id: proposal.cc } })),
           pagination: { totalPages: 1 },
         });
       }
       if (method === 'POST' && path === '/budget-proposals/attachments') return Promise.resolve({ id: 'prop-file' });
       if (method === 'POST' && path === '/budget-proposals') {
-        const year = (body as { year: number }).year;
-        proposals.push({ cc: heads[proposals.length], year });
+        proposals.push({ cc: heads[proposals.length], year: (body as { year: number }).year, state: 'SUBMITTED' });
+
         return Promise.resolve({ id: `prop-${heads[proposals.length - 1]}` });
+      }
+      if (method === 'POST' && path.endsWith('/return')) {
+        proposals.find((proposal) => `prop-${proposal.cc}` === path.split('/')[2])!.state = 'RETURNED';
       }
       if (path.startsWith('/budget-versions?')) {
         return Promise.resolve({
@@ -264,22 +271,18 @@ describe('budget.year and budget.next-year (T9b)', () => {
         });
       }
       if (method === 'POST' && path === '/budget-versions') {
-        const nextCc = ['cc-ENG', 'cc-MKT', 'cc-SAL'].find((cc) => !versions.has(cc))!;
-        versions.set(nextCc, 'DRAFT');
-        return Promise.resolve({ id: `ver-${nextCc}` });
+        const source = (body as { source?: string }).source;
+        const cc = source === 'BASELINE' ? 'cc-ITO' : 'cc-FIN';
+        versions.set(cc, 'DRAFT');
+
+        return Promise.resolve({ id: `ver-${cc}` });
       }
       if (path.includes('/attachments'))
         return Promise.resolve({ items: [{ id: 'file-1' }], pagination: { totalPages: 1 } });
-      if (path === '/budget-cycles/2027') return Promise.resolve({ year: 2027, status: 'OPEN' });
-      if (method === 'POST' && path.endsWith('/submission')) {
-        submissions.push(path);
-        const cc = path.split('/')[2].replace('ver-', '');
-        versions.set(cc, 'SENT');
-      }
-      if (method === 'POST' && path.endsWith('/decision')) {
-        const cc = path.split('/')[2].replace('ver-', '');
-        versions.set(cc, cc === 'cc-ENG' ? 'APPROVED' : 'CHANGES_REQUESTED');
-      }
+      if (path === '/budget-cycles/2027') return Promise.resolve({ year: 2027, status: locked ? 'LOCKED' : 'OPEN' });
+      if (method === 'POST' && path.endsWith('/submission'))
+        versions.set(path.split('/')[2].replace('ver-', ''), 'SENT');
+
       return Promise.resolve({});
     });
     const ctx = {
@@ -291,9 +294,9 @@ describe('budget.year and budget.next-year (T9b)', () => {
       ids: {
         costCenters: new Map([
           ['ENG', 'cc-ENG'],
+          ['DES', 'cc-DES'],
+          ['FIN', 'cc-FIN'],
           ['ITO', 'cc-ITO'],
-          ['MKT', 'cc-MKT'],
-          ['SAL', 'cc-SAL'],
         ]),
       },
       demoPassword: 'x',
@@ -304,16 +307,19 @@ describe('budget.year and budget.next-year (T9b)', () => {
     expect(outcome.status).toBe('done');
     expect(lockBudgetCycle).toHaveBeenCalledTimes(1);
     expect(lockBudgetCycle).toHaveBeenCalledWith(2027, '2026-11-16');
-    expect(proposals).toEqual([
+    expect(proposals.map(({ cc, year }) => ({ cc, year }))).toEqual([
       { cc: 'cc-ENG', year: 2027 },
-      { cc: 'cc-MKT', year: 2027 },
-      { cc: 'cc-SAL', year: 2027 },
-      { cc: 'cc-ITO', year: 2028 },
+      { cc: 'cc-DES', year: 2027 },
+      { cc: 'cc-FIN', year: 2027 },
     ]);
-    expect(submissions).toEqual([
-      '/budget-versions/ver-cc-ENG/submission',
-      '/budget-versions/ver-cc-MKT/submission',
-      '/budget-versions/ver-cc-SAL/submission',
+    expect(posts.some((post) => post.path === '/budget-proposals/prop-cc-DES/return')).toBe(true);
+    const baseline = posts.find(
+      (post) => post.path === '/budget-versions' && (post.body as { source?: string }).source === 'BASELINE',
+    )!;
+    expect(baseline.body).toMatchObject({ source: 'BASELINE', costCenterId: 'cc-ITO', year: 2027 });
+    expect(posts.filter((post) => post.path.endsWith('/submission')).map((post) => post.path)).toEqual([
+      '/budget-versions/ver-cc-FIN/submission',
+      '/budget-versions/ver-cc-ITO/submission',
     ]);
   });
 });

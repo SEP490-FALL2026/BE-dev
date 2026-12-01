@@ -1,6 +1,5 @@
 import type { DemoStep } from './demo-run.types';
 import type { DemoFixture } from './fixture/demo-fixture.types';
-import { SHARED_DEMO_V4 } from './fixture/shared-demo-v4';
 import { SHARED_DEMO_V5 } from './fixture/shared-demo-v5';
 import { ASSET_STEPS } from './steps/assets.steps';
 import { BASELINE_STEPS } from './steps/baseline.steps';
@@ -31,10 +30,7 @@ import { SOFTWARE_LIST_STEPS } from './steps/software-list.steps';
 import { USAGE_STEPS } from './steps/usage.steps';
 
 /** The fixtures the command knows, by id. A new version of the data is a new entry, never an edit of an applied one. */
-export const DEMO_FIXTURES: Readonly<Record<string, DemoFixture>> = {
-  [SHARED_DEMO_V4.id]: SHARED_DEMO_V4,
-  [SHARED_DEMO_V5.id]: SHARED_DEMO_V5,
-};
+export const DEMO_FIXTURES: Readonly<Record<string, DemoFixture>> = { [SHARED_DEMO_V5.id]: SHARED_DEMO_V5 };
 
 const pick = (key: string): DemoStep => {
   const found = FINANCE_STEPS.find((candidate) => candidate.key === key);
@@ -58,8 +54,8 @@ function afterRequests(steps: readonly DemoStep[], fixture: DemoFixture): DemoSt
 }
 
 /**
- * Steps written for the data of v4 (a request, a person or a subscription of it is named in the step). v5 leaves them out until its own
- * package writes the step it needs (D-13); each package of the wave takes its names out of this set.
+ * Steps written for the data of the earlier dataset (v4): a Request, a person or a subscription of it is named in the step. They stay out of the
+ * list until the package that gives v5 its own (S4 for the invoices and the analysis levels) takes them back.
  */
 const V4_ONLY_STEPS: ReadonlySet<string> = new Set([
   'requests.draft',
@@ -77,12 +73,8 @@ const V4_ONLY_STEPS: ReadonlySet<string> = new Set([
   'demo.budget-reviews',
 ]);
 
-/** Steps only the data of v5 needs: v4 never ran them and its tests do not expect them. */
-const V5_ONLY_STEPS: ReadonlySet<string> = new Set(['personnel.abrupt-revocations', 'policy.acknowledgements']);
-
 /** v5 reuses the generic steps and drops what only v4 can run; a need on a step that is not in the list is dropped with it. */
 function forFixture(steps: DemoStep[], fixture: DemoFixture): DemoStep[] {
-  if (fixture.id !== SHARED_DEMO_V5.id) return steps.filter((step) => !V5_ONLY_STEPS.has(step.key));
   const kept = steps.filter((step) => !V4_ONLY_STEPS.has(step.key));
   const keys = new Set(kept.map((step) => step.key));
   const ofAbruptLeaver = fixture.requests
