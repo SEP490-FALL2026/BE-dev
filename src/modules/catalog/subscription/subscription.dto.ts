@@ -142,14 +142,33 @@ export const listSubscriptionsQuerySchema = z.strictObject({
 });
 export const subscriptionIdParamSchema = z.strictObject({ id: z.uuid() });
 
+const noProfile = 'null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).';
 const taxEstimate = z.strictObject({
-  basis: z.enum(['PROFILE', 'DEFAULT_NO_PROFILE']),
-  label: z.enum(['ESTIMATE', 'ESTIMATE_NO_PROFILE']),
-  group: z.enum(['T1', 'T2', 'T3']),
-  taxAmount: z.string(),
-  deductibleTaxAmount: z.string(),
-  nonDeductibleTaxAmount: z.string(),
-  estimatedCost: z.string(),
+  basis: z.enum(['PROFILE', 'NO_PROFILE']).meta({
+    description:
+      'PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so nothing is estimated.',
+  }),
+  label: z.enum(['ESTIMATE', 'NO_PROFILE']),
+  group: z
+    .enum(['T1', 'T2', 'T3'])
+    .nullable()
+    .meta({ description: `The tax group of the profile; ${noProfile}` }),
+  taxAmount: z
+    .string()
+    .nullable()
+    .meta({ description: `The estimated tax; ${noProfile}` }),
+  deductibleTaxAmount: z
+    .string()
+    .nullable()
+    .meta({ description: `The deductible part of the tax; ${noProfile}` }),
+  nonDeductibleTaxAmount: z
+    .string()
+    .nullable()
+    .meta({ description: `The part of the tax that is a real cost; ${noProfile}` }),
+  estimatedCost: z
+    .string()
+    .nullable()
+    .meta({ description: `The price before tax plus the non-deductible tax; ${noProfile}` }),
 });
 const subscriptionLineSummarySchema = z.strictObject({
   id: z.uuid(),

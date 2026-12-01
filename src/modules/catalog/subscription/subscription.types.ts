@@ -144,15 +144,29 @@ export interface SubscriptionListFilter {
 /** The filters of a list, before any page: what the subscriptions that are near or past their point of adjustment are found among. */
 export type SubscriptionListScope = Omit<SubscriptionListFilter, 'skip' | 'take' | 'ids'>;
 
-export interface TaxEstimateSummary {
-  basis: 'PROFILE' | 'DEFAULT_NO_PROFILE';
-  label: 'ESTIMATE' | 'ESTIMATE_NO_PROFILE';
-  group: 'T1' | 'T2' | 'T3';
-  taxAmount: string;
-  deductibleTaxAmount: string;
-  nonDeductibleTaxAmount: string;
-  estimatedCost: string;
-}
+/**
+ * The estimated tax of a priced subscription. A vendor with no tax profile is not estimated (Owner 02/12/2026, replaces
+ * part of `QĐ-60b`): `NO_PROFILE` carries no group and no amount.
+ */
+export type TaxEstimateSummary =
+  | {
+      basis: 'PROFILE';
+      label: 'ESTIMATE';
+      group: 'T1' | 'T2' | 'T3';
+      taxAmount: string;
+      deductibleTaxAmount: string;
+      nonDeductibleTaxAmount: string;
+      estimatedCost: string;
+    }
+  | {
+      basis: 'NO_PROFILE';
+      label: 'NO_PROFILE';
+      group: null;
+      taxAmount: null;
+      deductibleTaxAmount: null;
+      nonDeductibleTaxAmount: null;
+      estimatedCost: null;
+    };
 
 /** An admin of a plan at the vendor as a subscription answers it. */
 export interface VendorAdminView {

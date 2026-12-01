@@ -82,19 +82,36 @@ const taxProfileResponseSchema = z.strictObject({
   vendorId: z.uuid(),
   status: z.enum(['DECLARED', 'MISSING']),
   profile: profileSchema.nullable(),
-  defaultProfile: z.strictObject({ group, lines: z.array(lineSchema) }),
 });
+const noProfile = 'null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).';
 const estimateSchema = z.strictObject({
-  basis: z.enum(['PROFILE', 'DEFAULT_NO_PROFILE']),
-  label: z.enum(['ESTIMATE', 'ESTIMATE_NO_PROFILE']),
-  group,
+  basis: z.enum(['PROFILE', 'NO_PROFILE']).meta({
+    description:
+      'PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so nothing is estimated.',
+  }),
+  label: z.enum(['ESTIMATE', 'NO_PROFILE']),
+  group: group.nullable().meta({ description: `The tax group of the profile; ${noProfile}` }),
   currency: z.string(),
   netAmount: z.string(),
-  taxAmount: z.string(),
-  deductibleTaxAmount: z.string(),
-  nonDeductibleTaxAmount: z.string(),
-  estimatedCost: z.string(),
-  lines: z.array(lineSchema.extend({ taxAmount: z.string() })),
+  taxAmount: z
+    .string()
+    .nullable()
+    .meta({ description: `The estimated tax; ${noProfile}` }),
+  deductibleTaxAmount: z
+    .string()
+    .nullable()
+    .meta({ description: `The deductible part of the tax; ${noProfile}` }),
+  nonDeductibleTaxAmount: z
+    .string()
+    .nullable()
+    .meta({ description: `The part of the tax that is a real cost; ${noProfile}` }),
+  estimatedCost: z
+    .string()
+    .nullable()
+    .meta({ description: `The price before tax plus the non-deductible tax; ${noProfile}` }),
+  lines: z
+    .array(lineSchema.extend({ taxAmount: z.string() }))
+    .meta({ description: 'Empty when the vendor has no tax profile.' }),
 });
 
 export class DeclareTaxProfileBodyDto extends createZodDto(declareTaxProfileBodySchema) {}

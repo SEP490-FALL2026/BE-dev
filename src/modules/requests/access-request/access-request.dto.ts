@@ -109,17 +109,34 @@ const needDecisionSchema = z.strictObject({
 export const moneySchema = z.strictObject({ amount: z.string(), currency: z.string() });
 /** What the request costs: no amount for internal software, a priced amount, or a missing price with its reason. */
 
-/** What a request costs, estimated before tax and after, as the preview and the approver's card show it. */
+/**
+ * What a request costs, estimated before tax and after, as the preview and the approver's card show it. A vendor with no tax
+ * profile is not estimated (Owner 02/12/2026, replaces part of `QĐ-60b`): `label` and `basis` are `NO_PROFILE`, `taxGroup`
+ * and every amount but `preTax` are null.
+ */
+const noProfile = 'null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).';
 export const costEstimateSchema = z.strictObject({
-  label: z.enum(['ESTIMATE', 'ESTIMATE_NO_PROFILE']),
-  basis: z.enum(['PROFILE', 'DEFAULT_NO_PROFILE']),
-  taxGroup: z.string(),
+  label: z.enum(['ESTIMATE', 'NO_PROFILE']),
+  basis: z.enum(['PROFILE', 'NO_PROFILE']).meta({
+    description:
+      'PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so nothing is estimated.',
+  }),
+  taxGroup: z
+    .string()
+    .nullable()
+    .meta({ description: `The tax group of the profile; ${noProfile}` }),
   preTax: moneySchema,
-  tax: moneySchema,
-  deductibleTax: moneySchema,
-  nonDeductibleTax: moneySchema,
-  estimatedCost: moneySchema,
-  totalPayable: moneySchema,
+  tax: moneySchema.nullable().meta({ description: `The estimated tax; ${noProfile}` }),
+  deductibleTax: moneySchema.nullable().meta({ description: `The deductible part of the tax; ${noProfile}` }),
+  nonDeductibleTax: moneySchema
+    .nullable()
+    .meta({ description: `The part of the tax that is a real cost; ${noProfile}` }),
+  estimatedCost: moneySchema
+    .nullable()
+    .meta({ description: `The price before tax plus the non-deductible tax; ${noProfile}` }),
+  totalPayable: moneySchema
+    .nullable()
+    .meta({ description: `The price before tax plus the estimated tax; ${noProfile}` }),
 });
 /**
  * What a request costs by the year, before tax (`QĐ-111j`, `QĐ-111k`): the months that begin in the year it is judged in, and the part of

@@ -4,7 +4,7 @@ import {
   TaxProfileTaxTypeInvalidError,
   TaxProfileTooManyLinesError,
 } from '../public/finance.errors';
-import { DEFAULT_TAX_PROFILE, cleanTaxLines, payerOfGroup, sameProfile, toProfileView } from './tax-profile.policy';
+import { cleanTaxLines, estimateByProfile, payerOfGroup, sameProfile, toProfileView } from './tax-profile.policy';
 
 describe('payerOfGroup (QĐ-60b)', () => {
   it('has the buyer remit the tax for T2 only: T1 and T3 are collected by the vendor on the document', () => {
@@ -14,14 +14,51 @@ describe('payerOfGroup (QĐ-60b)', () => {
   });
 });
 
-describe('DEFAULT_TAX_PROFILE (QĐ-60b, for a vendor with no profile)', () => {
-  it('is a T2 profile with VAT 10% deductible and contractor CIT 5% not deductible', () => {
-    expect(DEFAULT_TAX_PROFILE).toEqual({
+describe('estimateByProfile (Owner 02/12/2026, replaces part of QĐ-60b: no profile, no estimate)', () => {
+  const t2 = {
+    group: 'T2' as const,
+    lines: [
+      { taxType: 'GTGT', rateBp: 1000, deductible: true },
+      { taxType: 'TNDN nhà thầu', rateBp: 500, deductible: false },
+    ],
+  };
+
+  it('estimates by the declared profile: VAT 10% deductible and CIT 5% not deductible on 100000', () => {
+    expect(estimateByProfile(t2, 100000n)).toEqual({
+      basis: 'PROFILE',
       group: 'T2',
       lines: [
-        { taxType: 'GTGT', rateBp: 1000, deductible: true },
-        { taxType: 'TNDN nhà thầu', rateBp: 500, deductible: false },
+        { taxType: 'GTGT', rateBp: 1000, deductible: true, taxMinor: 10000n },
+        { taxType: 'TNDN nhà thầu', rateBp: 500, deductible: false, taxMinor: 5000n },
       ],
+      taxMinor: 15000n,
+      deductibleMinor: 10000n,
+      nonDeductibleMinor: 5000n,
+      estimatedCostMinor: 105000n,
+    });
+  });
+
+  it('keeps a declared profile with no lines as an estimate of zero tax, not as a missing profile', () => {
+    expect(estimateByProfile({ group: 'T1', lines: [] }, 777n)).toEqual({
+      basis: 'PROFILE',
+      group: 'T1',
+      lines: [],
+      taxMinor: 0n,
+      deductibleMinor: 0n,
+      nonDeductibleMinor: 0n,
+      estimatedCostMinor: 777n,
+    });
+  });
+
+  it('estimates nothing without a profile: NO_PROFILE, no group, no lines and every tax amount null', () => {
+    expect(estimateByProfile(null, 100000n)).toEqual({
+      basis: 'NO_PROFILE',
+      group: null,
+      lines: [],
+      taxMinor: null,
+      deductibleMinor: null,
+      nonDeductibleMinor: null,
+      estimatedCostMinor: null,
     });
   });
 });

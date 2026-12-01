@@ -72,8 +72,9 @@ export class FinanceApi {
 
   /**
    * The estimated tax on a price before tax, split into the deductible part and the real cost, from the vendor's tax
-   * profile or from the default profile when it has none (`basis` tells which). An estimate for display: the system
-   * does not compute a tax payable or decide a deduction.
+   * profile. A vendor with none is not estimated: `basis` is `NO_PROFILE`, `group` null and every amount null (Owner
+   * 02/12/2026, replaces part of `QĐ-60b`). An estimate for display: the system does not compute a tax payable or decide
+   * a deduction.
    */
   estimateTax(vendorId: string, netMinor: bigint, tx?: DbTx): Promise<TaxEstimateResult> {
     return this.taxProfiles.estimate(vendorId, netMinor, tx);
@@ -85,8 +86,8 @@ export class FinanceApi {
   }
 
   /**
-   * The tax profile of a vendor as answered: `DECLARED` with the newest declaration, or `MISSING` with the default
-   * profile its estimates fall back on. The vendor itself is the caller's to check (it is a catalog table).
+   * The tax profile of a vendor as answered: `DECLARED` with the newest declaration, or `MISSING` with none (no default
+   * profile stands in for it). The vendor itself is the caller's to check (it is a catalog table).
    */
   taxProfileOf(vendorId: string): ReturnType<TaxProfileService['view']> {
     return this.taxProfiles.view(vendorId);
