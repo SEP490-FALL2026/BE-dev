@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SHARED_DEMO_V5 as F } from '../fixture/shared-demo-v5';
 import type { DemoFixture } from '../fixture/demo-fixture.types';
-import { baseFor, expectedOf, lastClosedMonth, roundUpTo, tightPlanFor } from './budget-targets';
+import {
+  baseFor,
+  expectedOf,
+  lastClosedMonth,
+  nextYearBaselineAmount,
+  roundUpTo,
+  tightPlanFor,
+} from './budget-targets';
 
 /*
  * The rules of the light, copied from `budget-review.policy.ts` (the seed cannot import a module: arch:check). The copy in this file judges what the copy of
@@ -295,5 +302,33 @@ describe('the rules the copy of the policy stands for', () => {
     expect(source).toContain('input.forecastMinor > input.baseMinor + input.reserveMinor');
     expect(source).toContain('input.forecastMinor * 100n < UNDER_PERCENT * input.baseMinor');
     expect(source).toContain('(numerator + scheduled - 1n) / scheduled');
+  });
+});
+
+describe('the budget of next year of a department that asks for its baseline seats (SR2, Owner 02/12)', () => {
+  /** A year of the seats a department holds from the start, counted here from the catalog and the seats and not from the function under test. */
+  const yearOfSeats = (department: string): number =>
+    F.seats
+      .filter((seat) => F.people.find((person) => person.code === seat.holder)?.department === department)
+      .reduce((total, seat) => {
+        const subscription = F.subscriptions.find((candidate) => candidate.key === seat.subscription)!;
+        return total + Number(subscription.unitPrice!.amount) * 12;
+      }, 0);
+
+  it.each(['FIN', 'ITO'])('is a year of the K2 baseline seats of %s, and not nothing', (department) => {
+    expect(nextYearBaselineAmount(F, department)).toBe(yearOfSeats(department));
+    expect(yearOfSeats(department)).toBeGreaterThan(0);
+  });
+
+  it('is what Finance and the head of Finance ask for the next year, FIN and ITO only (the others keep the amount of the fixture)', () => {
+    const counted = F.nextYear.filter((entry) => entry.fromBaselineSeats).map((entry) => entry.department);
+    expect(counted.sort()).toEqual(['FIN', 'ITO']);
+  });
+
+  it('is more than the price of the seats the department holds for the months left of the current year', () => {
+    for (const department of ['FIN', 'ITO']) {
+      const left = expectedOf(F, '2026-12-01', department);
+      expect(nextYearBaselineAmount(F, department)).toBeGreaterThan(left.runningUncommitted);
+    }
   });
 });

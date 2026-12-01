@@ -52,7 +52,11 @@ describe('seed bootstrap from an empty database (integration, real API and Postg
 
   beforeAll(async () => {
     await seedStorage.start();
-    ctx = await createHttpTestApp({ providerOverrides: [seedStorage.override] });
+    ctx = await createHttpTestApp({
+      providerOverrides: [seedStorage.override],
+      // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
+      env: { AI_ANALYSIS_LOOP_ENABLED: '1' },
+    });
     baseUrl = `http://127.0.0.1:${((ctx.app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;
     demo = await NestFactory.createApplicationContext(
       (await import('../../../src/modules/installation/seed/seed-cli.module')).SeedCliModule,

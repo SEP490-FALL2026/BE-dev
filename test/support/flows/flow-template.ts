@@ -86,7 +86,12 @@ async function seedInto(database: DisposableDatabase): Promise<void> {
   // The files the seed uploads (BM-10, files of a version, invoices) land in a fake storage the seeding application reads.
   const seedStorage = new SeedStorage();
   await seedStorage.start();
-  const ctx = await createHttpTestApp({ database, providerOverrides: [...SWEEPER_OVERRIDES, seedStorage.override] });
+  // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs while it seeds.
+  const ctx = await createHttpTestApp({
+    database,
+    providerOverrides: [...SWEEPER_OVERRIDES, seedStorage.override],
+    env: { AI_ANALYSIS_LOOP_ENABLED: '1' },
+  });
   const install = await NestFactory.createApplicationContext(
     (await import('../../../src/modules/installation/installation.module')).InstallationModule,
     { logger: false },

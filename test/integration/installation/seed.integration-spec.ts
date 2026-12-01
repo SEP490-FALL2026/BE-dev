@@ -89,7 +89,11 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
 
   beforeAll(async () => {
     await seedStorage.start();
-    ctx = await createHttpTestApp({ providerOverrides: [seedStorage.override] });
+    ctx = await createHttpTestApp({
+      providerOverrides: [seedStorage.override],
+      // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
+      env: { AI_ANALYSIS_LOOP_ENABLED: '1' },
+    });
     const install = await NestFactory.createApplicationContext(
       (await import('../../../src/modules/installation/installation.module')).InstallationModule,
       { logger: false },

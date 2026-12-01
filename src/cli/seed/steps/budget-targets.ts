@@ -144,6 +144,21 @@ function runningUncommittedOf(fixture: Basis, today: Day, department: string): n
   );
 }
 
+/**
+ * The amount of the budget of a whole year for a department that holds baseline seats: a year (12 months) of each of its K2 seats at the price of a month, whatever
+ * the day of the seed (the budget of next year runs from the 1st of January). Finance and the head ask for this much, so the version the spending approver
+ * decides never shows less than what the seats of the department cost by themselves.
+ */
+export function nextYearBaselineAmount(fixture: Basis, department: string): number {
+  let monthly = 0;
+  for (const seat of fixture.seats) {
+    const info = k2SeatInfo(fixture, department, seat);
+    if (info) monthly += monthlyPriceOf(info.subscription, info.planKey);
+  }
+
+  return monthly * 12;
+}
+
 /** The states of a request that hold its cost for the year, and those that wait for the decision on it. */
 const HELD_TARGETS: ReadonlySet<string> = new Set(['COMPLETED', 'AWAITING_EXECUTION', 'EXECUTING']);
 const WAITING_TARGETS: ReadonlySet<string> = new Set([

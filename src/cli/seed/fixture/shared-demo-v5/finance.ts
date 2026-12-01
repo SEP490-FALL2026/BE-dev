@@ -70,9 +70,10 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
       stage: 'PROPOSAL_RETURNED',
       reason: 'Cần giải trình thêm dòng Figma trước khi lập phiên bản.',
     },
-    { department: 'FIN', requestedAmount: '20000000', base: '20000000', stage: 'VERSION_SENT' },
+    // FIN and ITO ask for what their baseline seats cost for a year (`fromBaselineSeats`), so approving next year never shows a negative remaining by construction.
+    { department: 'FIN', requestedAmount: '0', base: '0', stage: 'VERSION_SENT', fromBaselineSeats: true },
     // ITO has no head: Finance builds its version from the baseline once the cycle is locked (D-14).
-    { department: 'ITO', requestedAmount: '25000000', base: '25000000', stage: 'VERSION_SENT' },
+    { department: 'ITO', requestedAmount: '0', base: '0', stage: 'VERSION_SENT', fromBaselineSeats: true },
   ],
   // SBF-11 (SEED-TABLE §3.9, ENG and DES): the supplement waits for the spending approver; the transfer was approved. There is no draft of an adjustment
   // any more (asking sends it), so the row "DRAFT" of the table has no state to stand for.

@@ -47,6 +47,7 @@ const AFTER_EVERY_REQUEST: ReadonlySet<string> = new Set([
   'renewals.adjustments',
   'demo.budget-reviews',
   'demo.budget-adjustments',
+  'demo.purchase-invoices',
 ]);
 
 function afterRequests(steps: readonly DemoStep[], fixture: DemoFixture): DemoStep[] {
@@ -58,20 +59,14 @@ function afterRequests(steps: readonly DemoStep[], fixture: DemoFixture): DemoSt
 }
 
 /**
- * Steps that wait for the package that gives v5 its invoices and analysis levels (S4, which needs the marker of a simulated invoice that the AI
- * lane writes): they name Requests, contracts and invoices of the dataset that was replaced and would conflict or write nothing useful on v5.
+ * Steps v5 does not run: the close of the months and the signature of the quarters (`demo.budget-reviews`) read the whole year of spending, which a dataset
+ * made on one day does not have (SEED-TABLE §3.9 "đèn kỳ chốt" is not seeded, D-37).
  */
-const WAITS_FOR_S4: ReadonlySet<string> = new Set([
-  'ai.short-reason',
-  'ai.analysis-levels',
-  'demo.contracts',
-  'demo.purchase-invoices',
-  'demo.budget-reviews',
-]);
+const NOT_IN_V5: ReadonlySet<string> = new Set(['demo.budget-reviews']);
 
-/** v5 leaves out the steps that wait for S4; a need on a step that is not in the list is dropped with it. */
+/** v5 leaves out the steps it does not run; a need on a step that is not in the list is dropped with it. */
 function forFixture(steps: DemoStep[], fixture: DemoFixture): DemoStep[] {
-  const kept = steps.filter((step) => !WAITS_FOR_S4.has(step.key));
+  const kept = steps.filter((step) => !NOT_IN_V5.has(step.key));
   const keys = new Set(kept.map((step) => step.key));
   const ofAbruptLeaver = fixture.requests
     .filter((request) => request.requester === fixture.abruptDeparture.employee && !request.phase)
@@ -93,6 +88,9 @@ export function demoSteps(fixture: DemoFixture): DemoStep[] {
 }
 
 function allSteps(fixture: DemoFixture): DemoStep[] {
+  // The policy with its two questions and the switches of the analysis come before the first Request: the cards are made when a Request reaches a step.
+  const [policyStep, switchesStep, levelsStep] = aiAnalysisSteps(fixture);
+
   return [
     ...ORGANIZATION_STEPS,
     ...PEOPLE_ADMIN_STEPS,
@@ -107,6 +105,8 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     ...DEVICE_INITIAL_STEPS,
     ...BASELINE_STEPS,
     ...SOFTWARE_LIST_STEPS,
+    policyStep,
+    switchesStep,
     pick('budget.cycles'),
     ...budgetSteps(),
     ...requestSteps(fixture.requests.filter((request) => request.target !== 'CANCELLED')),
@@ -126,7 +126,7 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     ...DEVICE_STEPS,
     ...COLLECTOR_STEPS,
     ...STOP_REQUEST_STEPS,
-    ...aiAnalysisSteps(fixture),
+    levelsStep,
     // Last: the invoices, the closes of the months and the adjustments read what the requests and seats above hold; the policy published
     // again changes the version every checklist answers, so it comes after every decision of the dataset.
     ...DEMO_DOCUMENT_STEPS,

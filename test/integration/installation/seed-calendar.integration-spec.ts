@@ -86,7 +86,11 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
       now: new Date('2026-12-01T03:00:00Z'),
     });
     await seedStorage.start();
-    ctx = await createHttpTestApp({ providerOverrides: [seedStorage.override] });
+    ctx = await createHttpTestApp({
+      providerOverrides: [seedStorage.override],
+      // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
+      env: { AI_ANALYSIS_LOOP_ENABLED: '1' },
+    });
     jest
       .spyOn(ctx.app.get(EmployeeRepo, { strict: false }), 'databaseNow')
       .mockImplementation(() => Promise.resolve(new Date()));

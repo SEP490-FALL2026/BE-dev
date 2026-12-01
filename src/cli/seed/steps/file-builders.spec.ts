@@ -5,8 +5,9 @@ import { PDFDocument } from 'pdf-lib';
 import { SHARED_DEMO_V5 as F } from '../fixture/shared-demo-v5';
 import { fakeBm10Template } from './bm10-template.fake';
 import { BALANCE_LINE, bm10Workbook, reserveOf, versionWorkbook } from './file-builders';
-import { contractPdf, invoicePdf, receiptPdf, signaturePdf } from './pdf-builders';
+import { contractPdf, invoicePdf, signaturePdf } from './pdf-builders';
 import { fitLines } from './budget-files';
+import { nextYearBaselineAmount } from './budget-targets';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -185,7 +186,7 @@ describe('the workbook Finance attaches to a version', () => {
   });
 });
 
-describe('the PDFs of the contracts, invoices, signed records and receipts', () => {
+describe('the PDFs of the contracts, invoices and signed records', () => {
   const contract = {
     number: 'SV-HD-001',
     name: 'Hợp đồng khung Atlassian',
@@ -212,19 +213,6 @@ describe('the PDFs of the contracts, invoices, signed records and receipts', () 
         signaturePdf({ assetCode: 'SV-LT-004', holder: 'Phùng Thị Nga', noticeVersion: 'v1', signedOn: '2026-11-17' }),
       'SV-LT-004',
       'Phùng Thị Nga',
-    ],
-    [
-      'receipt',
-      () =>
-        receiptPdf({
-          number: 'bien-nhan-jira',
-          vendor: 'Atlassian',
-          amount: '200000',
-          issuedOn: '2026-11-17',
-          note: 'Biên nhận',
-        }),
-      'bien-nhan-jira',
-      'Biên nhận',
     ],
   ])('builds a one-page PDF of a %s that opens again, titled by its number', async (_name, build, number, accented) => {
     const file = await build();
@@ -257,15 +245,6 @@ describe('the PDFs of the contracts, invoices, signed records and receipts', () 
     expect(text).toContain('10');
   });
 
-  it('prints the amount and the vendor of a receipt', async () => {
-    const text = (
-      await receiptPdf({ number: 'r-1', vendor: 'Atlassian', amount: '200000', issuedOn: '2026-11-17', note: 'x' })
-    ).lines.join('\n');
-
-    expect(text).toContain('200.000');
-    expect(text).toContain('Atlassian');
-  });
-
   it('keeps the font the PDFs embed in the repository, where jest and the built command both find it', () => {
     const font = join(__dirname, '../assets/fonts/NotoSans-Regular.ttf');
 
@@ -279,7 +258,10 @@ describe('the budget lines of the fixture', () => {
   it('fit within the amount a department asks for, this year or next, once cut to it', () => {
     const asked = [
       ...F.budgets.map((budget) => ({ department: budget.department, amount: Number(budget.base) })),
-      ...F.nextYear.map((next) => ({ department: next.department, amount: Number(next.requestedAmount) })),
+      ...F.nextYear.map((next) => ({
+        department: next.department,
+        amount: next.fromBaselineSeats ? nextYearBaselineAmount(F, next.department) : Number(next.requestedAmount),
+      })),
     ];
     for (const { department, amount } of asked) {
       const rows = F.budgetLines[department] ?? [];

@@ -258,6 +258,57 @@ export interface DemoBudgetAdjustment {
   decision?: 'APPROVE';
 }
 
+/** A vendor contract with a PDF, resting on the subscriptions (K2) and the lots (K4) it names. */
+export interface DemoContract {
+  number: string;
+  name: string;
+  /** The key of the application whose vendor is the other party. */
+  application: string;
+  /** The keys of the subscriptions the contract rests on. */
+  subscriptions: string[];
+  /** The keys of the lots the contract rests on (a lot names its contract itself). */
+  lots?: string[];
+  openEnded?: boolean;
+}
+
+/**
+ * What the simulated reader of invoices (`AI_PROVIDER_MODE=SIMULATED`) finds in the PDF of an invoice, carried in the marker of the file
+ * (`withSimInvoiceMarker`): `UNAVAILABLE` and `UNREADABLE` make the reading fail; `OK` gives the texts below, each printed on the invoice exactly as written
+ * (they are the spans the reading checks, so a text the page does not hold is a field to check by hand). `{today}`, `{month}` (the service month, `YYYY-MM`) and
+ * `{from}`/`{to}` (the second and the last day of the month, `DD/MM/YYYY`: a range that does not start on the 1st is a period to check) stand for the days of the run. Figures that differ from what IT enters on the invoice are the
+ * mismatch of the reconciliation (F5).
+ */
+export type DemoInvoiceReading =
+  | { outcome: 'UNAVAILABLE' }
+  | { outcome: 'UNREADABLE' }
+  | {
+      outcome: 'OK';
+      currency: string;
+      issuedOn: string;
+      period: string;
+      quantity: string;
+      unitPrice: string;
+      amount: string;
+      /** More text printed on the invoice (for example another currency code that makes `$` ambiguous). */
+      note?: string;
+    };
+
+/** A purchase invoice IT sends to Finance (`PI-1`), with the state it is left in. */
+export interface DemoInvoice {
+  /** The vendor's number of the invoice (also the tag that finds it again). */
+  number: string;
+  /** The key of the subscription it pays for, or of the lot (`lot`), or of the Request (`request`, a K1 seat bought for it). */
+  subscription?: string;
+  lot?: string;
+  request?: string;
+  quantity: number;
+  target: 'SUBMITTED' | 'CONFIRMED' | 'RETURNED';
+  /** The IT Admin who sends it, when it is not the one who answers for the subscription or the lot. */
+  responsible?: string;
+  /** What the reader finds: none ⟹ the PDF is read by nobody (no reading is asked). */
+  reading?: DemoInvoiceReading;
+}
+
 /** A line of `BM-10`: software a department expects to need in the year, for how many people, at what price and for how many months. */
 export interface DemoBudgetLine {
   software: string;
@@ -286,6 +337,11 @@ export interface DemoNextYear {
   base: string;
   /** The reason of the return. */
   reason?: string;
+  /**
+   * The amount (of `BM-10` and of the base of the version) is counted from the baseline seats of the department, a year of each (`nextYearBaselineAmount`), and
+   * the two fields above are not read: what a department holds for the year then covers its seats by construction.
+   */
+  fromBaselineSeats?: true;
 }
 
 /** The states a scenario request is brought to, each by the actions of the people the routing names. */
@@ -544,6 +600,9 @@ export interface DemoFixture {
   nextYear: DemoNextYear[];
   /** The adjustments of the budget of the year, asked of the locked cycle (`SBF-11`). */
   budgetAdjustments: DemoBudgetAdjustment[];
+  /** The vendor contracts with their PDF, and the purchase invoices in their states (with what the simulated reader finds in each). */
+  contracts: DemoContract[];
+  invoices: DemoInvoice[];
   /** The lines of the `BM-10` file of each department (by code), this year and next; what they leave short of the amount asked is one balancing line. */
   budgetLines: Record<string, DemoBudgetLine[]>;
   requests: DemoRequestScenario[];

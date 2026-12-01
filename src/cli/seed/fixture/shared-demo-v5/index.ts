@@ -1,5 +1,6 @@
 import type { DemoFixture } from '../demo-fixture.types';
 import { RETIRED_APPLICATIONS_V5, SHARED_DEMO_V5_CATALOG } from './catalog';
+import { DOCUMENTS_V5 } from './documents';
 import { SHARED_DEMO_V5_FINANCE } from './finance';
 import { ORGANIZATION_V5 } from './organization';
 import { DEVICES_V5 } from './devices';
@@ -31,6 +32,7 @@ export const SHARED_DEMO_V5: DemoFixture = {
   ...ORGANIZATION_V5,
   ...SHARED_DEMO_V5_CATALOG,
   ...SHARED_DEMO_V5_FINANCE,
+  ...DOCUMENTS_V5,
   ...USAGE_V5,
   seats: SEATS_V5,
   planTerms: [],
@@ -52,7 +54,8 @@ export const SHARED_DEMO_V5: DemoFixture = {
   keys: [{ lot: 'm365-office-stock', count: 8, maxActivations: 30 }],
   ...DEVICES_V5,
   ...SERVICE_V5,
-  aiSummaries: [],
+  // The accounts whose queues carry the cards of the analysis: the heads of the departments that have one and the spending approver (SEED-TABLE §3.5).
+  aiSummaries: ['NV-ENGH', 'NV-DESH', 'NV-FINH', 'NV-CEO'],
   retiredApplications: [...RETIRED_APPLICATIONS_V5],
   ...SOFTWARE_LIST_V5,
   ...NOTICES_V5,

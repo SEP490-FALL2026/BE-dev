@@ -4,7 +4,7 @@ import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoBudget, DemoNextYear } from '../fixture/demo-fixture.types';
 import { yesChecklist } from './checklist-kit';
 import { proposalFile, versionFile } from './budget-files';
-import { baseFor, lastClosedMonth, tightBaseFor, tightPlanFor } from './budget-targets';
+import { baseFor, lastClosedMonth, nextYearBaselineAmount, tightBaseFor, tightPlanFor } from './budget-targets';
 import { subscriptionPrimaryPlan } from './catalog.steps';
 import { uploadBudgetFile } from './file-kit';
 import { financePerson, money } from './finance-kit';
@@ -381,7 +381,14 @@ async function nextYear(ctx: DemoRunContext): Promise<StepOutcome> {
   const entriesOf = (afterNext: boolean): YearPlanEntry[] =>
     ctx.fixture.nextYear
       .filter((plan) => (plan.afterNext === true) === afterNext)
-      .map((plan) => ({ ...plan, amount: plan.requestedAmount, doneDetail: plan.stage }));
+      .map((plan) => {
+        // A department that asks for what its baseline seats cost for a year: the amount of `BM-10` and the base of the version are that sum.
+        const amount = plan.fromBaselineSeats
+          ? String(nextYearBaselineAmount(ctx.fixture, plan.department))
+          : plan.requestedAmount;
+
+        return { ...plan, amount, base: plan.fromBaselineSeats ? amount : plan.base, doneDetail: plan.stage };
+      });
 
   return summarize([
     ...(await runYearPlans(ctx, year, entriesOf(false))),

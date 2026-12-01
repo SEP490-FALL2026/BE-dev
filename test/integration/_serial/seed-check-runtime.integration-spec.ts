@@ -206,6 +206,8 @@ if (process.argv[2] === '--runtime-seed-driver') {
         database: database.bootstrapHandle,
         appDatabaseUrl: () => database.runtime.url,
         providerOverrides: [seedStorage.override],
+        // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
+        env: { AI_ANALYSIS_LOOP_ENABLED: '1' },
       });
       apiUrl = `http://127.0.0.1:${((ctx.app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;
     }, 300000);

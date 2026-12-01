@@ -201,7 +201,17 @@ async function scenarioStep(ctx: DemoRunContext, scenario: DemoRequestScenario):
 export const stepKeyOf = (scenario: Pick<DemoRequestScenario, 'key' | 'phase'>): string =>
   scenario.phase && scenario.phase > 1 ? `requests.${scenario.key}.${scenario.phase}` : `requests.${scenario.key}`;
 
-const BASE_NEEDS = ['catalog.baseline-close', 'org.heads', 'org.approval-roles', 'org.it-admins', 'assets.keys'];
+// The analysis of a Request is made when it reaches a step, and only while the switches are on, so the policy and the switches come first (the cards of
+// the demo Requests, and the questions of the cross-check the heads answer).
+const BASE_NEEDS = [
+  'catalog.baseline-close',
+  'org.heads',
+  'org.approval-roles',
+  'org.it-admins',
+  'assets.keys',
+  'ai.policy',
+  'ai.switches',
+];
 
 export function requestSteps(scenarios: readonly DemoRequestScenario[]): DemoStep[] {
   return scenarios.map((scenario) => ({

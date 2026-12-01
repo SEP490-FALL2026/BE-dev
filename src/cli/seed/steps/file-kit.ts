@@ -35,7 +35,7 @@ interface DeclaredDocument {
 
 /**
  * Uploads a document (`POST /documents` → PUT at the link → `POST /documents/{id}/complete`) as the account of `email`, for a contract
- * (`CONTRACT_ATTACHMENT`) or a purchase (`PURCHASE_DOCUMENT`: invoices, proofs of an out-of-process purchase). Returns the id of the document.
+ * (`CONTRACT_ATTACHMENT`) or a purchase (`PURCHASE_DOCUMENT`: invoices). Returns the id of the document.
  */
 export async function uploadDocument(
   ctx: DemoRunContext,
