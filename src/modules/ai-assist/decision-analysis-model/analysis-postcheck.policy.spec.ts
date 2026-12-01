@@ -178,6 +178,75 @@ describe('analysis postcheck', () => {
     });
   });
 
+  it.each([
+    ['team of people', 'GitHub (plan: Team)', 'Jira', 'Standard', 'Em có team 6 người, cần Jira để quản lý sprint.'],
+    ['teams of people', 'Canva (plan: Teams)', 'Zoom', 'Pro', 'Em dùng teams nhỏ, cần Zoom để họp.'],
+  ] as const)('does not promote a shared plan word to a tool anchor: %s', (_probe, label, software, plan, reason) => {
+    const context = {
+      ...wire,
+      requests: [{ ...wire.requests[0], softwareName: software, planName: plan, reason }],
+      facts: [{ ...wire.facts[0], label }],
+    };
+    expect(postCheck(context, fixture)?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
+  });
+
+  it.each([
+    ['Slack (plan: Pro)', 'Zoom', 'Workplace Pro', 'Em cần Zoom Workplace Pro để họp với khách.', 'Zoom Workplace Pro'],
+    ['Slack (plan: Pro)', 'Zoom', 'Workplace Pro', 'Em cần gói Pro để họp với khách.', 'gói Pro'],
+    [
+      'Microsoft 365 (plan: Business Standard)',
+      'Google Workspace',
+      'Business Standard',
+      'Em cần Business Standard để làm việc nhóm.',
+      'Business Standard',
+    ],
+    [
+      'Microsoft 365 (plan: Business Standard)',
+      'Google Workspace',
+      'Business Standard',
+      'Em cần gói Business Standard để làm việc nhóm.',
+      'gói Business Standard',
+    ],
+    [
+      'Canva (plan: Teams)',
+      'Adobe Creative Cloud',
+      'Creative Cloud for teams',
+      'Em cần Creative Cloud for teams để dựng mẫu.',
+      'Creative Cloud for teams',
+    ],
+  ] as const)(
+    'downgrades a model CONSISTENT that quotes the requested product or plan instead of the held tool: %s / %s',
+    (label, software, plan, reason, quote) => {
+      const context = {
+        ...wire,
+        requests: [{ ...wire.requests[0], softwareName: software, planName: plan, reason }],
+        facts: [{ ...wire.facts[0], label }],
+      };
+      const relations = { R001_F01: { relation: 'CONSISTENT', quote } } as const;
+      expect(postCheck(context, { ...fixture, relations })?.relations.R001_F01).toEqual({
+        relation: 'SILENT',
+        quote: null,
+      });
+    },
+  );
+
+  it.each([
+    ['GitHub (plan: Team)', 'Em đang dùng gói Team để quản lý mã nguồn.', 'gói Team'],
+    ['Figma (plan: Professional)', 'Gói Professional hiện tại không đủ.', 'Gói Professional'],
+    ['Slack (plan: Pro)', 'Bên em đang dùng Slack Pro cho nhóm.', 'Slack Pro'],
+  ] as const)('keeps an explicit plan reference to the held tool: %s / %s', (label, reason, quote) => {
+    const context = {
+      ...wire,
+      requests: [{ ...wire.requests[0], softwareName: 'Jira', planName: 'Standard', reason }],
+      facts: [{ ...wire.facts[0], label }],
+    };
+    const relations = { R001_F01: { relation: 'CONSISTENT', quote } } as const;
+    expect(postCheck(context, { ...fixture, relations })?.relations.R001_F01).toEqual({
+      relation: 'CONSISTENT',
+      quote,
+    });
+  });
+
   it('omits a state assertion so the T03 template can replace it', () => {
     const questions = { Q01: 'Tại sao cần thêm công cụ này khi công cụ khác đang chờ duyệt?' };
     expect(postCheck(wire, { ...fixture, questions })?.questions).toEqual({});

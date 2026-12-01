@@ -6,7 +6,7 @@ import {
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 
 import { affirmedToolQuote, allowsHeldConsistency } from './analysis-tool-assertion.policy';
-import { normalizedToolName, quotesTool, toolNamesOf } from './analysis-tool-names.policy';
+import { normalizedToolName, quotesTool, toolNamesOf, withoutRequestedNames } from './analysis-tool-names.policy';
 
 const APPROVAL_STATUS =
   /\b(?:(?:cho|da|duoc|chua|doi|dang|xet|can)(?: phe)? duyet|pending approval|awaiting approval|waiting for approval|approved|(?<!trinh )duyet (?:chua|roi|khong))\b/u;
@@ -133,10 +133,15 @@ type WireFact = AnalysisContextV2['facts'][number];
 
 function relationToolNames(
   fact: WireFact,
-  facts: readonly WireFact[],
+  context: AnalysisContextV2,
   factPeople?: ReadonlyMap<string, string>,
 ): readonly string[] {
-  const names = toolNamesOf(fact.label);
+  const { facts, requests } = context;
+  const request = requests.find((item) => item.ref === fact.requestRef);
+  const requested = request
+    ? [request.softwareName, request.planName, `${request.softwareName} ${request.planName}`]
+    : [];
+  const names = withoutRequestedNames(toolNamesOf(fact.label), requested);
   if (fact.code !== 'SAME_GROUP_HELD') return names;
   const owner = factPeople?.get(fact.id);
   const siblings = facts.filter(
@@ -176,7 +181,7 @@ export function postCheck(
     const checked = correctedRelation(
       parsed.relations[task.key],
       reasons.get(task.requestRef) ?? '',
-      relationToolNames(fact, context.facts, factPeople),
+      relationToolNames(fact, context, factPeople),
       fact.code === 'SAME_GROUP_HELD',
     );
     if (checked) relations[task.key] = checked;

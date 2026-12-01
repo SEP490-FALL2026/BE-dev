@@ -10,6 +10,25 @@ const legacyPlanNames = new Map([
   ['microsoft 365 business standard', 'Microsoft 365'],
   ['google workspace business standard', 'Google Workspace'],
 ]);
+const tierWords = new Set([
+  'team',
+  'teams',
+  'pro',
+  'professional',
+  'standard',
+  'business',
+  'plus',
+  'premium',
+  'enterprise',
+  'basic',
+  'starter',
+  'free',
+  'workplace',
+  'for',
+  'all',
+  'apps',
+]);
+const planPrefixes = ['goi', 'plan', 'ban'] as const;
 const planMarker = ' (plan: ';
 const aliasMarker = ' (aliases: ';
 
@@ -49,6 +68,25 @@ export function quotesTool(
   return false;
 }
 
+function isTierOnly(plan: string): boolean {
+  const words = normalizedToolName(plan).match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words.length > 0 && words.every((word) => tierWords.has(word));
+}
+
+function withoutPlanPrefix(normalized: string): string {
+  const prefix = planPrefixes.find((entry) => normalized.startsWith(entry + ' '));
+  return prefix ? normalized.slice(prefix.length + 1) : normalized;
+}
+
+// The held tool's own name stays an anchor; its aliases and plan names must not be the requested product or plan.
+export function withoutRequestedNames(names: readonly string[], requested: readonly string[]): readonly string[] {
+  const sources = requested.map(normalizedToolName).filter(Boolean);
+  return names.filter(
+    (name, index) =>
+      index === 0 || !sources.some((source) => namePattern(withoutPlanPrefix(normalizedToolName(name))).test(source)),
+  );
+}
+
 const genericSuffixes = /(?: (?:software|workplace|business|teams|pro|professional|enterprise|standard))+$/u;
 
 export function toolNamesOf(label: string): readonly string[] {
@@ -63,7 +101,9 @@ export function toolNamesOf(label: string): readonly string[] {
   if (shortName && shortName !== normalized) names.push(shortName);
   if (plan?.endsWith(')')) {
     const planName = plan.slice(0, -1);
-    names.push(planName, name + ' ' + planName);
+    names.push(name + ' ' + planName);
+    if (isTierOnly(planName)) names.push(...planPrefixes.map((prefix) => `${prefix} ${planName}`));
+    else names.push(planName);
   }
   return [...new Map(names.map((name) => [normalizedToolName(name), name] as const)).values()];
 }
