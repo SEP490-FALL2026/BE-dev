@@ -72,6 +72,45 @@ describe('decision-analysis rules', () => {
     },
   );
 
+  it.each([
+    ['Tôi chưa từng dùng công cụ thiết kế nào, cần Figma để tạo mẫu.', 'chưa từng dùng công cụ thiết kế nào'],
+    ['Tôi không có công cụ thiết kế để làm mẫu cho khách hàng.', 'không có công cụ thiết kế'],
+    ['I have never used any design tools and need one to design a prototype.', 'never used any design tools'],
+    ["I don't have any design software and need one to create a prototype.", "don't have any design software"],
+  ])('reads a denial of same-group tool use with the model disabled', (businessReason, quote) => {
+    const held = fact('SAME_GROUP_HELD', {
+      label: 'Professional',
+      toolName: 'Figma',
+      groupName: 'Thiết kế & sáng tạo',
+    });
+    const findings = findingsOf({ ...request, businessReason, facts: [held] }, null);
+    expect(findings).toContainEqual(
+      expect.objectContaining({
+        code: 'DUP_HELD',
+        level: 'ASK_MORE',
+        aiReading: { relation: 'CONTRADICTS', quote, quoteB: null },
+      }),
+    );
+  });
+
+  it.each([
+    "I don't have any spreadsheet tools. I need Figma for mockups.",
+    'Tôi không có công cụ nào khác ngoài Figma.',
+    'Tôi chưa dùng công cụ nào ngoại trừ Figma.',
+    'Tôi không có công cụ nào phù hợp cho dự án này.',
+  ])('keeps a qualified denial at CONSIDER: %s', (businessReason) => {
+    const held = fact('SAME_GROUP_HELD', {
+      label: 'Professional',
+      toolName: 'Figma',
+      groupName: 'Thiết kế & sáng tạo',
+    });
+    expect(levelOf(findingsOf({ ...request, businessReason, facts: [held] }, null))).toBe('CONSIDER');
+  });
+
+  it('allows a reason about learning a named tool without a same-group holding', () => {
+    expect(findingsOf({ ...request, businessReason: 'chưa dùng Figma bao giờ nên cần học' }, null)).toEqual([]);
+  });
+
   it('uses the term and reason directly even without model readings', () => {
     const source = {
       ...request,

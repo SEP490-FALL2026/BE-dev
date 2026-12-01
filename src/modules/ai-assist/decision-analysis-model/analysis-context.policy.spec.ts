@@ -25,20 +25,24 @@ const source: AnalysisFacts = {
 const fingerprint = (row: AnalysisFacts) => fingerprintOf(composeAnalysisContext([row]), 'v1', 'MODEL');
 
 describe('analysis fingerprint', () => {
-  it('does not reuse analyses saved before the R2 interpretation rules', () => {
+  it('does not reuse analyses saved before the R3 interpretation rules', () => {
     const context = composeAnalysisContext([source]);
     expect(fingerprintOf(context, ANALYSIS_CONTEXT_VERSION, 'MODEL')).not.toBe(
-      fingerprintOf(context, 'analysis-context-v1', 'MODEL'),
+      fingerprintOf(context, 'analysis-context-v2', 'MODEL'),
     );
   });
 
   it.each(['REQUEST', 'GROUP'] as const)('includes tool aliases in the v2 wire label for %s', (subjectKind) => {
-    const context = composeAnalysisContext([{
-      ...source,
-      subjectKind,
-      facts: [{ ...source.facts[0], code: 'SAME_GROUP_HELD', label: 'Business Standard', toolName: 'Microsoft 365' }],
-    }]);
-    expect(context.wire.facts[0].label).toBe('Microsoft 365 (plan: Business Standard) (aliases: M365, Office 365, O365)');
+    const context = composeAnalysisContext([
+      {
+        ...source,
+        subjectKind,
+        facts: [{ ...source.facts[0], code: 'SAME_GROUP_HELD', label: 'Business Standard', toolName: 'Microsoft 365' }],
+      },
+    ]);
+    expect(context.wire.facts[0].label).toBe(
+      'Microsoft 365 (plan: Business Standard) (aliases: M365, Office 365, O365)',
+    );
   });
 
   it('ignores amount changes but changes when reason, reply note or step changes', () => {
@@ -67,6 +71,34 @@ describe('analysis fingerprint', () => {
     const explicit = composeAnalysisContext([{ ...source, businessReason: 'Needed for six months.' }]);
     expect(toStoredReadings(explicit, parsed).relations).toMatchObject([
       { factCode: 'TERM', relation: 'CONSISTENT', quote: 'six months' },
+    ]);
+  });
+
+  it('stores the deterministic holding denial in place of a model relation', () => {
+    const businessReason = 'Tôi chưa dùng công cụ thiết kế nào để tạo mẫu.';
+    const context = composeAnalysisContext([
+      {
+        ...source,
+        businessReason,
+        facts: [{ ...source.facts[0], code: 'SAME_GROUP_HELD', label: 'Figma', groupName: 'Thiết kế & sáng tạo' }],
+      },
+    ]);
+    expect(
+      toStoredReadings(context, {
+        readings: {},
+        relations: { R001_F01: { relation: 'CONSISTENT', quote: 'Figma' } },
+        pairs: {},
+        questions: {},
+      }).relations,
+    ).toEqual([
+      {
+        requestId: source.requestId,
+        lineEmployeeId: null,
+        factCode: 'SAME_GROUP_HELD',
+        relation: 'CONTRADICTS',
+        quote: 'chưa dùng công cụ thiết kế nào',
+        deterministic: true,
+      },
     ]);
   });
 

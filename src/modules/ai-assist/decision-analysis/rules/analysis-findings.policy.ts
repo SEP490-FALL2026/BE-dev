@@ -7,6 +7,7 @@ import {
   type AnalysisReadings,
   type FactReading,
 } from '../decision-analysis.types';
+import { heldToolReadingOf } from '../analysis-held-tool.policy';
 import { termReadingOf } from '../analysis-term.policy';
 
 export const REASON_MIN_CHARS = 20;
@@ -29,14 +30,19 @@ function finding(code: FindingCode, level: AnalysisLevel, factCode: AnalysisFact
   return result;
 }
 
-function heldFinding(facts: readonly AnalysisFact[], readings: AnalysisReadings | null): AnalysisFinding[] {
+function heldFinding(source: AnalysisFacts, readings: AnalysisReadings | null): AnalysisFinding[] {
+  const { facts } = source;
   const held = facts.find((entry) => entry.code === 'SAME_GROUP_HELD');
   if (!held) return [];
   const heldPlanIds = new Set(facts.flatMap((entry) => (entry.code === 'SAME_GROUP_HELD' ? (entry.planId ?? []) : [])));
-  const unused = facts.some((entry) => entry.code === 'EXISTING_UNUSED' && entry.planId && heldPlanIds.has(entry.planId));
+  const unused = facts.some(
+    (entry) => entry.code === 'EXISTING_UNUSED' && entry.planId && heldPlanIds.has(entry.planId),
+  );
   if (unused) return [finding('DUP_HELD_UNUSED', 'ASK_MORE', 'EXISTING_UNUSED')];
 
-  const reading = readings?.facts?.find((entry) => entry.factCode === held.code && entry.relation !== 'CONSISTENT');
+  const reading =
+    heldToolReadingOf(source) ??
+    readings?.facts?.find((entry) => entry.factCode === held.code && entry.relation !== 'CONSISTENT');
   return [finding('DUP_HELD', reading ? 'ASK_MORE' : 'CONSIDER', held.code, reading)];
 }
 
@@ -87,7 +93,7 @@ function reasonFindings(source: AnalysisFacts, readings: AnalysisReadings | null
 
 export function findingsOf(source: AnalysisFacts, readings: AnalysisReadings | null): AnalysisFinding[] {
   const facts = source.facts;
-  const duplicatesFound = [...heldFinding(facts, readings), ...openFinding(facts, readings)];
+  const duplicatesFound = [...heldFinding(source, readings), ...openFinding(facts, readings)];
   const results = [
     ...duplicatesFound,
     ...equivalentOf(facts, readings),
