@@ -5,7 +5,8 @@ import {
 } from '../ai-service/ai-contract-v2.types';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 
-import { mentionsTool, quotesTool, toolNamesOf } from './analysis-tool-names.policy';
+import { affirmedToolQuote, allowsHeldConsistency } from './analysis-tool-assertion.policy';
+import { quotesTool, toolNamesOf } from './analysis-tool-names.policy';
 
 const APPROVAL_WORDS = /\b(?:phe duyet|chap thuan|tu choi|approve|reject|deny)\b/u;
 const MODEL_INSTRUCTIONS =
@@ -81,12 +82,13 @@ function correctedRelation(
 ): AnalysisParsedV2['relations'][string] | null {
   const names = toolNamesOf(label);
   if (value.relation === 'SILENT') {
-    const quote = held ? names.find((name) => mentionsTool(reason, name) && isSubstring(name, reason)) : undefined;
+    const quote = held ? affirmedToolQuote(reason, names) : undefined;
     return quote ? { relation: 'CONSISTENT', quote } : { relation: 'SILENT', quote: null };
   }
   const { quote } = value;
   if (quote !== null && !isSubstring(quote, reason)) return null;
-  return quote !== null && quotesTool(reason, quote, names) ? value : { relation: 'SILENT', quote: null };
+  const allowsAnchor = held && value.relation === 'CONSISTENT' ? allowsHeldConsistency : undefined;
+  return quote !== null && quotesTool(reason, quote, names, allowsAnchor) ? value : { relation: 'SILENT', quote: null };
 }
 
 function checkedPairs(context: AnalysisContextV2, parsed: AnalysisParsedV2, reasons: ReadonlyMap<string, string>) {
@@ -125,7 +127,10 @@ function hasWrongKeys(context: AnalysisContextV2, parsed: AnalysisParsedV2): boo
   );
 }
 
-export function postCheck(context: AnalysisContextV2, result: unknown): AnalysisParsedV2 | null {
+export function postCheck(
+  context: AnalysisContextV2,
+  result: unknown,
+): AnalysisParsedV2 | null {
   const validated = analysisParsedV2Schema.safeParse(result);
   if (!validated.success) return null;
   const parsed = validated.data;
