@@ -7,6 +7,7 @@ import {
   type PurchaseInvoiceReconciliationSource,
 } from '../../requests/public/requests-purchase-invoice-read.api';
 import { InvoiceReadingRepo } from '../invocation/invoice-reading.repo';
+import { ProviderModeService } from '../invocation/provider-mode.service';
 import { fieldsOf } from '../invoice-reading/invoice-reading.types';
 import { InvoiceReconciliationNotFoundError } from './invoice-reconciliation.errors';
 import { reconciliationOf } from './reconciliation.policy';
@@ -17,6 +18,7 @@ export class InvoiceReconciliationService {
     private readonly invoices: RequestsPurchaseInvoiceReadApi,
     private readonly readings: InvoiceReadingRepo,
     private readonly parameters: OperatingParametersApi,
+    private readonly providers: ProviderModeService,
   ) {}
 
   async get(id: string) {
@@ -49,7 +51,7 @@ export class InvoiceReconciliationService {
     const master = await this.parameters.getValue('AI_ENABLED', tx);
     const feature = await this.parameters.getValue('AI_FINANCE_RECONCILIATION_ENABLED', tx);
     if (master !== 'ON' || feature !== 'ON') return null;
-    const mode = await this.parameters.getValue('AI_PROVIDER_MODE', tx);
+    const mode = await this.providers.current('PURCHASE_INVOICE_RECONCILIATION', tx);
     const ordered = [...documents].sort((a, b) => a.position - b.position);
     const rows = await this.readings.completedByDocumentIds(
       ordered.map((row) => row.documentId),
