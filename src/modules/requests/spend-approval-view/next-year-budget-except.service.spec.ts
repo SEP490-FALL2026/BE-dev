@@ -14,7 +14,9 @@ describe('NextYearBudgetService: the request that is read is not counted as a ru
       approvedBudgetsOfYear: jest
         .fn()
         .mockResolvedValue(new Map([['cc-1', { baseMinor: 10_000_000n, reserveMinor: 0n, currency: 'VND' }]])),
-      runningUncommittedOfYear: jest.fn().mockResolvedValue(new Map()),
+      runningUncommittedOfYear: jest
+        .fn<Promise<Map<string, bigint>>, [string[], number, { exceptRequestIds: string[] }]>()
+        .mockResolvedValue(new Map()),
     };
     const repo = {
       keptByCostCenter: jest
@@ -42,7 +44,7 @@ describe('NextYearBudgetService: the request that is read is not counted as a ru
       },
     ]);
 
-    const options = budgets.runningUncommittedOfYear.mock.calls[0][2] as { exceptRequestIds: string[] };
+    const [, , options] = budgets.runningUncommittedOfYear.mock.calls[0];
     expect([...options.exceptRequestIds].sort()).toEqual(['req-other', 'req-self']);
   });
 });

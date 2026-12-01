@@ -97,6 +97,15 @@ describe('running uncommitted cost of the year after, over real requests and sea
 
     return { id };
   };
+  /** The rows of the shares of the year after are never changed or deleted through the app: the test says what an older release left by writing them with the guards off. */
+  const editLineAmounts = async (statement: string, params: unknown[]): Promise<void> => {
+    await h.ctx.sql.query('ALTER TABLE access_request_line_amounts DISABLE TRIGGER USER');
+    try {
+      await h.ctx.sql.query(statement, params);
+    } finally {
+      await h.ctx.sql.query('ALTER TABLE access_request_line_amounts ENABLE TRIGGER USER');
+    }
+  };
   const ofYear = async (u: Unit, year: number): Promise<bigint> => {
     const facts = h.ctx.app.get(RunningUncommittedFactsService, { strict: false });
 
@@ -130,7 +139,7 @@ describe('running uncommitted cost of the year after, over real requests and sea
     const u = await unit();
     const group = await people(u, 2);
     const { id } = await grantedGroup(u, group);
-    await h.ctx.sql.query(
+    await editLineAmounts(
       `UPDATE access_request_line_amounts SET amount_minor = 3000000 WHERE request_id = $1 AND employee_id = $2 AND budget_year = $3`,
       [id, group[0].employeeId, h.next],
     );
@@ -143,13 +152,13 @@ describe('running uncommitted cost of the year after, over real requests and sea
     const group = await people(u, 2);
     const { id } = await grantedGroup(u, group);
     for (const person of group) await seatOf(person, 'expected_end_date = $2::date', `${h.next}-08-14`);
-    await h.ctx.sql.query(
+    await editLineAmounts(
       `UPDATE access_request_line_amounts SET amount_minor = 3000000 WHERE request_id = $1 AND budget_year = $2`,
       [id, h.next],
     );
     expect(await ofYear(u, h.next)).toBe(6_000_000n);
 
-    await h.ctx.sql.query(
+    await editLineAmounts(
       `UPDATE access_request_line_amounts SET currency = 'USD' WHERE request_id = $1 AND budget_year = $2`,
       [id, h.next],
     );
@@ -162,7 +171,7 @@ describe('running uncommitted cost of the year after, over real requests and sea
     const group = await people(u, 3);
     const { id } = await grantedGroup(u, group);
     // A request of an older release kept nothing of the year after: the seats count by their months.
-    await h.ctx.sql.query(`DELETE FROM access_request_line_amounts WHERE request_id = $1 AND budget_year = $2`, [
+    await editLineAmounts(`DELETE FROM access_request_line_amounts WHERE request_id = $1 AND budget_year = $2`, [
       id,
       h.next,
     ]);
@@ -175,7 +184,7 @@ describe('running uncommitted cost of the year after, over real requests and sea
 
   it('N1: this year a seat stops at its expected end too: ending 25/11 instead of with no end takes the month of December away', async () => {
     const u = await unit();
-    const group = await people(u, 1);
+    const group = await people(u, 2);
     await grantedGroup(u, group);
     await seatOf(group[0], 'expected_end_date = NULL', null);
     const open = await ofYear(u, h.year);
