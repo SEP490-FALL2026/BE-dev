@@ -32,7 +32,8 @@ function finding(code: FindingCode, level: AnalysisLevel, factCode: AnalysisFact
 function heldFinding(facts: readonly AnalysisFact[], readings: AnalysisReadings | null): AnalysisFinding[] {
   const held = facts.find((entry) => entry.code === 'SAME_GROUP_HELD');
   if (!held) return [];
-  const unused = held.planId && facts.some((entry) => entry.code === 'EXISTING_UNUSED' && entry.planId === held.planId);
+  const heldPlanIds = new Set(facts.flatMap((entry) => (entry.code === 'SAME_GROUP_HELD' ? (entry.planId ?? []) : [])));
+  const unused = facts.some((entry) => entry.code === 'EXISTING_UNUSED' && entry.planId && heldPlanIds.has(entry.planId));
   if (unused) return [finding('DUP_HELD_UNUSED', 'ASK_MORE', 'EXISTING_UNUSED')];
 
   const reading = readings?.facts?.find((entry) => entry.factCode === held.code && entry.relation !== 'CONSISTENT');
