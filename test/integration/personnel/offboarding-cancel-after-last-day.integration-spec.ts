@@ -39,6 +39,7 @@ describe('cancelling a handover after its last working day (integration, real Po
   beforeAll(async () => {
     await h.start();
     des = await h.departmentWithUnit('P-CL');
+    await h.setItAdminInCharge(des, { employeeId: h.it1.employeeId, account: h.it1 });
     subscriptions = [await h.subscription(60, 'K2'), await h.subscription(60, 'K2'), await h.subscription(60, 'K2')];
     k1 = await h.subscription(60, 'K1');
   }, 300000);
@@ -330,6 +331,11 @@ describe('cancelling a handover after its last working day (integration, real Po
       const code = `E-CL-${(counter += 1)}`;
       const person = await h.worker(itDepartment, code, ['IT_ADMIN']);
       await h.setItAdminInCharge(itDepartment, person);
+      await request(h.server())
+        .post(`/api/v1/departments/${itDepartment.id}/it-substitutes`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ substituteEmployeeId: h.it1.employeeId, reason: 'Departure fixture coverage' })
+        .expect(201);
       const seat = await h.seatOf(person, { subscriptionId: subscriptions[2] }, code);
       const wire = await h.recordedCase(person);
       await pastLastDay(wire, person);
