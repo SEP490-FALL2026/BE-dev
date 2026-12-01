@@ -178,6 +178,13 @@ describe('analysis postcheck', () => {
     });
   });
 
+  it('omits a state assertion so the T03 template can replace it', () => {
+    const questions = { Q01: 'Tại sao cần thêm công cụ này khi công cụ khác đang chờ duyệt?' };
+    expect(postCheck(wire, { ...fixture, questions })?.questions).toEqual({});
+    const browserQuestion = { Q01: 'Bạn cần công cụ này để kiểm tra trình duyệt nào?' };
+    expect(postCheck(wire, { ...fixture, questions: browserQuestion })?.questions).toEqual(browserQuestion);
+  });
+
   it('allows digits in a held plan shown inside the model fact label', () => {
     const context = {
       ...wire,
