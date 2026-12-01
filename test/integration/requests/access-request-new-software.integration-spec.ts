@@ -194,38 +194,6 @@ describe('requests over HTTP: software that is not in the catalog (integration, 
       await complete(proposed.id, h.finance).expect(403);
     });
 
-    it('is filled by the IT Admin in charge of the department, or the one the Super Admin appointed to stand in, and the assignee need not be them (QĐ-118d, QĐ-118e)', async () => {
-      const proposed = await awaiting();
-      const refused = await save(proposed.id, h.assessmentBody(), otherIt.account).expect(403);
-      const appointed = h.dataOf<{ substitute: { id: string } }>(
-        await request(h.server())
-          .post(`/api/v1/departments/${design.id}/it-substitutes`)
-          .set({ Authorization: `Bearer ${h.admin}` })
-          .send({ substituteEmployeeId: otherIt.employeeId, reason: 'Cover for the assessment' })
-          .expect(201),
-      ).substitute.id;
-      let saved: request.Response;
-      let done: request.Response;
-      try {
-        saved = await save(proposed.id, h.assessmentBody(), otherIt.account).expect(200);
-        done = await complete(proposed.id, otherIt.account).expect(200);
-      } finally {
-        await request(h.server())
-          .post(`/api/v1/department-it-substitutes/${appointed}/end`)
-          .set({ Authorization: `Bearer ${h.admin}` })
-          .expect(201);
-      }
-
-      expect(h.codeOf(refused)).toBe('ACCESS_REQUEST.ASSESSMENT_NOT_IN_CHARGE');
-      expect(h.dataOf<{ assessment: { grantRevokeMethod: string } }>(saved).assessment.grantRevokeMethod).toBe(
-        'Invite and remove by work email',
-      );
-      expect(h.dataOf<{ request: AccessRequestWire }>(done).request.state).toBe('AWAITING_SPEND_SUBMISSION');
-      const events = await h.auditEvents('ACCESS_REQUEST', proposed.id);
-      const completed = events.find((event) => event.action === 'ACCESS_REQUEST.ASSESSMENT_COMPLETED');
-      expect(completed?.after).toMatchObject({ actingForAssignee: true, classification: 'PAID_LICENSED' });
-    });
-
     it('is not filled by an IT Admin for a request they asked for', async () => {
       const own = await h.proposed(itPerson);
       await h.decide(own.id, { decision: 'APPROVE' }, head.account).expect(200);

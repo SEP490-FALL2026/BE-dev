@@ -1,6 +1,7 @@
 import request from 'supertest';
 import type { AssessmentQueueItemWire } from '../../../src/modules/requests/assessment-queue/assessment-queue.dto';
 import type { ApiAccount } from '../../support/api-accounts';
+import { withSubstitute } from '../../support/it-substitute';
 import { PgRelay } from '../../support/pg-relay';
 import { dataStatements, QueryCounter, tablesOf } from '../../support/query-count';
 import { AccessRequestWire, Department, Person, RequestHarness } from '../../support/request-harness';
@@ -275,21 +276,9 @@ describe('the proposals waiting for IT assessment (integration, real PostgreSQL)
       expect((await h.assessmentWire(proposed.id, itDesign.account)).requestId).toBe(listed?.requestId);
 
       // Another IT Admin who works for the department (the one the Super Admin appointed to stand in) completes it between the list and the action.
-      const appointed = h.dataOf<{ substitute: { id: string } }>(
-        await request(h.server())
-          .post(`/api/v1/departments/${design.id}/it-substitutes`)
-          .set({ Authorization: `Bearer ${h.admin}` })
-          .send({ substituteEmployeeId: itOps.employeeId, reason: 'Cover while the list is read' })
-          .expect(201),
-      ).substitute.id;
-      try {
+      await withSubstitute(h, design.id, itOps.employeeId, 'Cover while the list is read', async () => {
         await complete(proposed.id, itOps.account).expect(200);
-      } finally {
-        await request(h.server())
-          .post(`/api/v1/department-it-substitutes/${appointed}/end`)
-          .set({ Authorization: `Bearer ${h.admin}` })
-          .expect(201);
-      }
+      });
 
       expect(h.codeOf(await save(proposed.id, h.assessmentBody()).expect(409))).toBe(
         'ACCESS_REQUEST.NOT_AWAITING_ASSESSMENT',

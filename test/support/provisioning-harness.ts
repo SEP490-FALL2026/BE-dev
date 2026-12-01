@@ -15,6 +15,7 @@ import type { ApiAccount } from './api-accounts';
 import { buildActivatedAccount } from './builders/account.builder';
 import { createDepartment, enterEmployee } from './builders/organization.builder';
 import { StandInGrantRequestGateHook } from './grant-gate-stand-in';
+import { realRequestId, seatsBought, secondWorkspaceFor, type RealRequestState } from './provisioning-real-requests';
 import { SeatHarness } from './seat-baseline-harness';
 
 /** What the module of requests will answer, as the test decides: the request by id, and what it may be granted for. */
@@ -276,27 +277,10 @@ export class ProvisioningHarness extends SeatHarness {
     return this.dataOf<{ task: TaskWire }>(response).task;
   }
 
-  private requesters = 0;
-  private freeSoftwarePlan: string | null = null;
+  private readonly realRequests: RealRequestState = { requesters: 0, freeSoftwarePlan: null };
 
-  /**
-   * The id of a request of the module of requests that exists: it is made through its route by a new person of the seed department, for free
-   * internal software. A seat bought for a request keeps the id of the request in the ledger (`seat_changes.request_id` is a key to
-   * `access_requests`), which an answer of `gate` alone never makes. The answers of `gate` are what the grant reads of the request.
-   */
-  async realRequestId(): Promise<string> {
-    this.requesters += 1;
-    const code = `E-RQ-${this.requesters}`;
-    const requester = await this.account(code, await this.person(code));
-    this.freeSoftwarePlan ??= await this.plan('K5');
-    const response = await request(this.server())
-      .post('/api/v1/access-requests')
-      .set(this.as(requester))
-      .send({ planId: this.freeSoftwarePlan, businessReason: 'Gives the ledger of seats a request to name' });
-    if (response.status !== 201) throw new Error(`request: ${response.status} ${JSON.stringify(response.body)}`);
-
-    return this.dataOf<{ request: { id: string } }>(response).request.id;
-  }
+  /** The id of a request of the module of requests that exists (see `provisioning-real-requests.ts`). */
+  realRequestId = (): Promise<string> => realRequestId(this, this.realRequests);
 
   /** As `gate.grantable`, with the id of a request that exists (`realRequestId`): for a grant with a purchase. */
   async realGrantable(
@@ -316,52 +300,11 @@ export class ProvisioningHarness extends SeatHarness {
     return rows[0].plan_id;
   }
 
-  /** The seats bought of a subscription as the IT Admin reads them today: the ledger (`seat_changes`), not `subscriptions.purchased_quantity` (`QĐ-115f`). */
-  async seatsBought(subscriptionId: string): Promise<number | null> {
-    return this.dataOf<{ purchased: number | null }>(
-      await request(this.server())
-        .get(`/api/v1/subscriptions/${subscriptionId}/seat-usage`)
-        .set(this.as(this.it1))
-        .expect(200),
-    ).purchased;
-  }
+  /** The seats bought of a subscription, as the ledger keeps them (`QĐ-115f`). */
+  seatsBought = (subscriptionId: string): Promise<number | null> => seatsBought(this, subscriptionId);
 
-  /**
-   * A second workspace of the vendor of the plan, with two admins, so a second live subscription of the same plan can be held there
-   * (`QĐ-116ag`: one live subscription of a plan per workspace). The id is named as `workspaceId` in the body of `declareSubscription`.
-   */
-  async secondWorkspaceFor(planId: string): Promise<string> {
-    const { rows } = await this.ctx.sql.query<{ vendor_id: string }>(
-      `SELECT a.vendor_id FROM plans p JOIN applications a ON a.id = p.application_id WHERE p.id = $1`,
-      [planId],
-    );
-    const created = await request(this.server())
-      .post('/api/v1/workspaces')
-      .set(this.as(this.it1))
-      .send({ vendorId: rows[0].vendor_id, name: this.unique('AltWorkspace') })
-      .expect(201);
-    const workspace = this.dataOf<{ id: string; updatedAt: string }>(created);
-    const tag = this.unique('wsadm').replace(/\s+/g, '').toLowerCase();
-    const second = await buildActivatedAccount(this.ctx, this.seed, {
-      code: tag.toUpperCase(),
-      email: `${tag}@acme.vn`,
-      role: 'IT_ADMIN',
-    });
-    await request(this.server())
-      .put(`/api/v1/workspaces/${workspace.id}/admins`)
-      .set(this.as(this.it1))
-      .send({
-        admins: [
-          { employeeId: this.it1.employeeId, role: 'OWNER' },
-          { employeeId: second.employeeId, role: 'ADMIN' },
-        ],
-        primaryOwnerEmployeeId: this.it1.employeeId,
-        expectedUpdatedAt: workspace.updatedAt,
-      })
-      .expect(200);
-
-    return workspace.id;
-  }
+  /** A second workspace of the vendor of the plan, for a second live subscription of the same plan (`QĐ-116ag`). */
+  secondWorkspaceFor = (planId: string): Promise<string> => secondWorkspaceFor(this, planId);
 
   /** Free seats of a subscription today. */
   async freeSeats(subscriptionId: string): Promise<number | null> {
