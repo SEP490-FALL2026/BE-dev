@@ -1,3 +1,4 @@
+import { declareSubscription } from '../../support/builders/catalog.builder';
 import { k1Checklist } from '../../support/k1-checklist';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { ProvisioningHarness } from '../../support/provisioning-harness';
@@ -93,47 +94,38 @@ describe('the cost avoided by a grant from the pool, and the grant that names no
     expect(await avoided(task.id)).toEqual([]);
   });
 
-  it('S1-04: a K1 grant buys its own seat in the same transaction, with no department asked', async () => {
+  it('S1-04, QĐ-115m: a K1 grant buys no seat of a subscription (a K1 right has none), with no department asked', async () => {
     const subscriptionId = await h.subscription(5, 'K1');
     const planId = await h.planOf(subscriptionId);
+    const before = await quantityOf(subscriptionId);
 
     await h.granted(await person(), planId, { subscriptionId });
     await h.granted(await person(), planId);
 
-    // Each grant took one more seat than it found: the quantity is 5 + 2 and the seats in use are 2.
-    expect(await quantityOf(subscriptionId)).toBe(7);
+    expect(await quantityOf(subscriptionId)).toBe(before);
   });
 
-  it('P0-05: with no subscription named, the grant takes the primary subscription of the plan, else the one with a free seat', async () => {
+  it('P0-05, QĐ-115c: with no subscription named, the grant takes the line with a free seat, the oldest line first (no primary subscription any more)', async () => {
     const planId = await h.plan('K2');
+    // A workspace holds one live subscription of a plan: each subscription of the plan is in a workspace of its own.
     const declare = async (quantity: number, price: string) =>
-      (
-        await h.ctx.sql.query<{ id: string }>(
-          `INSERT INTO subscriptions (id, organization_id, plan_id, kind, status, purchased_quantity,
-             unit_price_minor, unit_price_currency, price_recorded_on, billing_cycle, commitment_term_months, start_date,
-             responsible_it_admin_employee_id, updated_at, price_rate, price_rate_date, price_rate_source, price_reporting_minor, price_reporting_currency)
-           SELECT gen_random_uuid(), s.organization_id, $1, 'TERM', 'ACTIVE', $2, $3::bigint, 'VND', '2026-01-05',
-                  'MONTHLY', 1, '2026-01-05', s.responsible_it_admin_employee_id, now(), s.price_rate, s.price_rate_date,
-                  s.price_rate_source, $3::bigint, s.price_reporting_currency
-             FROM subscriptions s WHERE s.id = (SELECT id FROM subscriptions WHERE price_rate IS NOT NULL LIMIT 1)
-           RETURNING id`,
-          [planId, quantity, price],
-        )
-      ).rows[0].id;
-    // The reporting price is the one the plan is priced by: each declares its own, or the two tie and only the id decides.
-    const cheap = await declare(1, '100');
-    const dear = await declare(1, '900');
+      declareSubscription(h.ctx, h.it1.accessToken, {
+        planId,
+        kind: 'TERM',
+        billingCycle: 'MONTHLY',
+        unitPrice: { amount: price, currency: 'VND' },
+        startDate: '2026-01-05',
+        purchasedQuantity: quantity,
+        workspaceId: await h.secondWorkspaceFor(planId),
+      });
+    const older = await declare(1, '100');
+    const newer = await declare(1, '900');
 
-    // No flag: the dearest a month is the one that prices the plan, so the grant takes it; it is then full, so the next takes the other.
+    // The oldest line with a free seat takes the grant; it is then full, so the next one takes the other.
     const first = await h.granted(await person(), planId);
     const second = await h.granted(await person(), planId);
 
-    expect(first.subscriptionId).toBe(dear);
-    expect(second.subscriptionId).toBe(cheap);
-
-    await h.ctx.sql.query(`UPDATE subscriptions SET is_primary_for_plan = true WHERE id = $1`, [cheap]);
-    await h.ctx.sql.query(`UPDATE subscriptions SET purchased_quantity = 2 WHERE id IN ($1, $2)`, [cheap, dear]);
-    // The primary one first when it has room.
-    expect((await h.granted(await person(), planId)).subscriptionId).toBe(cheap);
+    expect(first.subscriptionId).toBe(older);
+    expect(second.subscriptionId).toBe(newer);
   });
 });

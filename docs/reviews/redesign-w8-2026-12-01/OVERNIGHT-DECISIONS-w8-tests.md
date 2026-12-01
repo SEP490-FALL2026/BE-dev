@@ -371,3 +371,40 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
   tháo guard để né FK; đều không làm. Các ca thiếu real request cần phân tích flow thật.
 - Nguồn: `pkg/t4.md`, `pkg/t5.md`, `pkg/review-w8-tests.md` và CI46504878614.
 - Hoàn tác: revert riêng commit repair của từng gói, giữ logRED/decisions/expected cũ.
+
+## D-32 — R2 (02/12, Sonnet) — S-1 sửa theo phác thảo review r1, thêm nhánh lô K4
+
+- Câu hỏi: resolver `SeatTargetService` ép `planId` của Request lên thuê bao/lô của plan khác.
+- Chọn: K1 luôn plan của thuê bao; K2 nhận plan yêu cầu khi là plan của thuê bao hoặc thuê bao có `subscription_line` của plan đó,
+  nếu không trả plan của thuê bao; K4 luôn plan của lô (cả ref theo lô); `requireGrantable` truyền `planId`. Thứ tự lock 6 -> 6a/6c -> 7 giữ.
+- Phương án khác: chỉ sửa ở `provisioning-grant-writer` (bỏ qua K4) — không chọn vì cùng gốc.
+- Nguồn: `pkg/review-opus-r1.md` §3; commit `b8acd49e4`. Hoàn tác: revert commit đó (ca 422 cũ lại 500).
+
+## D-33 — R2 — đổi người giữ máy: chỉ phòng người đang giữ (QĐ-118i)
+
+- `judgeDeviceActor`: có người giữ thì chỉ xét phòng người giữ (hoặc người làm thay tạm); không có người giữ (giao từ kho) xét phòng người nhận.
+  `requireLifecycleActor` chọn người chi phối = người giữ cũ, nếu không có thì người nhận; người chưa xếp phòng chi phối thì cần người chỉ định.
+  Thay thế máy (người giữ = người nhận) không đổi. Mô tả 403 trong controller và `openapi.json` sửa chữ theo.
+- Ca ngoài danh sách cũ: `devices-lifecycle` H17 (đang xanh) nay kỳ vọng luật cũ nên phải đổi, ghi ở FIX-TEST. Commit `12912eda3`.
+
+## D-34 — R2 — FK `seat_changes.request_id` với FakeGrantGate
+
+- Chọn: `ProvisioningHarness.realRequestId()` tạo Request thật qua route (người mới của phòng seed xin phần mềm K5 miễn phí) và
+  `realGrantable()` đặt câu trả lời của `gate` dưới id thật; `granted(..., { real: true })`. Chỉ thêm, mặc định `grantable()` không đổi.
+  Dùng ở các ca có `purchase` (provisioning-pool-purchase). Không INSERT request bằng SQL, không tháo FK.
+- Hoàn tác: bỏ ba hàm thêm và đổi ca về `h.gate.grantable`.
+
+## D-35 — R2 — `putInCharge` (test/support/department-in-charge.ts)
+
+- Hàm thêm cho harness không có `setItAdminInCharge` (nhánh ProvisioningHarness); cùng câu UPDATE đã duyệt ở T0, `departmentInCharge` gọi lại nó.
+
+## D-36 — R2 — thuê bao thứ hai cùng plan phải ở workspace khác
+
+- `provisioning-pool-purchase`: `another(planId, ...)` khai thêm `workspaceId` của workspace thứ hai (`secondWorkspaceFor`, qua API workspace),
+  vì QĐ-115c/116ag cho một thuê bao còn hiệu lực của một plan trong một workspace.
+
+## D-37 — R2 — departure-vendor-admins [49][50] theo QĐ-110k/QĐ-117e/QĐ-118f
+
+- Nguồn không còn phát `VENDOR_ADMINS_BELOW_MINIMUM` lúc chặn; phát `WORKSPACE_ADMIN_NOT_WORKING` cho IT phụ trách workspace mỗi workspace một lần,
+  kể cả khi còn admin khác làm việc (`workingAdminCount` 1). Ca [50] "không báo ai" vì thế đổi thành "báo, count 1". Hoàn tác: nếu Owner muốn chỉ báo khi
+  còn 0 admin thì đó là đổi nguồn, không phải làn test.

@@ -132,3 +132,56 @@ D-23: HTTP role guard returns AUTHORIZATION.FORBIDDEN before the service FORBIDD
 
 Review cleanup không đổi kỳ vọng: tám appointment có end finally, hai ca grant IT2 có
 appointment cục bộ thay beforeAll. G2 task đọc bằng worldIT giữ nguyên mọi payload assertion.
+
+## Vòng R2 (02/12, 149 tên còn đỏ) — kỳ vọng đổi theo luật hiện hành
+
+Mỗi dòng là một ca B (nguồn và QĐ khớp, kỳ vọng cũ là luật cũ). Ca A (fixture) chỉ gán IT phụ trách/người chỉ định hoặc dựng lại dữ liệu theo W3, không đổi assertion; chúng nằm ở commit của từng nhóm.
+
+| File / ca | Thay đổi | Căn cứ |
+| --- | --- | --- |
+| provisioning-grant-http / AC-1 | bỏ `inGeneralQueue: false` khỏi `toMatchObject` (trường đã bỏ khỏi wire) | QĐ-118d |
+| licensing-provisioning-task-read-contracts / summary keys | `SUMMARY_KEYS`: bỏ `inGeneralQueue`, thêm `awaitingItAdmin`, `actingItAdmins` | QĐ-118d, QĐ-118e, QĐ-118g |
+| provisioning-revocation-open / opens the task in the queue of the IT Admin in charge | `inGeneralQueue:false` -> `awaitingItAdmin:false` + `actingItAdmins` chứa IT phụ trách | QĐ-118d |
+| provisioning-revocation-read-contracts / AC-19 listTerminatingAccess | `subscriptionId: null` cho quyền K1 | QĐ-115m |
+| provisioning-revocation-complete / K1 (4 ca) | đọc quyền K1 theo `planId`; `freeSeats` K1 = null; `listTerminatingAccess.subscriptionId = null` | QĐ-115m |
+| provisioning-revocation-complete / người bị thu hồi là IT Admin | `ANOTHER_IT_ADMIN_NEEDED` -> 403 `PROVISIONING.NOT_IN_CHARGE`; thêm nửa IT phụ trách tự thực thi (200) | QĐ-118d, QĐ-118h (thay QĐ-77m) |
+| provisioning-department-and-role / SoD-5 (2 ca) | không phụ trách -> 403 `NOT_IN_CHARGE`; phụ trách -> tự thực thi, audit `selfExecuted`, đúng 1 notice gửi Super Admin; bỏ spy `countUsableItAdminsExcept` | QĐ-118d, QĐ-118h |
+| license-assignment-revocation / K1 + stock summary | K1 đọc theo `planId`; stock-summary không có dòng K1 (`items=[]`) | QĐ-115m |
+| stock-summary (5 ca) | tổng 4 plan (không K1), trang `[2,2]`, `mine` 3 và 4, logo gắn plan K2; xóa ca HOLDERS | QĐ-115m |
+| k4-key-pool-grant / key promised | lượt cấp thứ hai không `purchase` -> 404 `SUBSCRIPTION.NOT_FOUND`; mua khóa không tăng `purchased_quantity` của thuê bao K4 | doc API provisioning-grant.md:398-399, P20 |
+| department-software-proposals-http / proposing | người nhận = Super Admin khi phòng không có IT phụ trách | QĐ-118g |
+| devices-stop-request / any IT Admin completes | IT phụ trách hoàn tất; IT khác 403 `DEVICE_STOP_REQUEST.NOT_IN_CHARGE` | QĐ-118d |
+| devices-stop-request / FX-T9c (2 ca) | không IT phụ trách -> chỉ Super Admin được báo; IT tự xin máy mình -> Super Admin | QĐ-118g |
+| vendor-account-review-notices (3 ca) | người nhận = Super Admin khi IT phụ trách ứng dụng không dùng được hoặc không có ứng dụng | QĐ-118g, QĐ-118f |
+| saas-issue-department / not in charge | đọc `scope=all` còn; `moveIssue` bởi IT không phụ trách 403 `SAAS_ISSUE.NOT_IN_CHARGE`, IT phụ trách 200 | QĐ-118d, QĐ-118g |
+| saas-issue-handling / IT Admin not in charge | viết lại: IT khác 403 `SAAS_ISSUE.NOT_IN_CHARGE`, IT phụ trách xử lý, bản ghi `onBehalfOf: null` | QĐ-118d, QĐ-118g (Owner 02/12 tối) |
+| assessment-queue / department nobody is in charge of | viết lại: phòng không IT phụ trách không vào hàng của IT nào (`itemOf` undefined) | QĐ-118d (Owner 02/12 tối) |
+| assessment-queue / stale row | IT làm thay tạm do SA chỉ định hoàn tất giữa lúc đọc và thao tác | QĐ-118e |
+| access-request-new-software / filled by an IT Admin | IT ngoài phạm vi 403 `ACCESS_REQUEST.ASSESSMENT_NOT_IN_CHARGE`; sau khi SA chỉ định làm thay tạm thì lưu/hoàn tất, `actingForAssignee: true` | QĐ-118d, QĐ-118e |
+| departure-vendor-admins / [49][50] | `VENDOR_ADMINS_BELOW_MINIMUM` không còn phát lúc chặn; thay bằng `WORKSPACE_ADMIN_NOT_WORKING` gửi IT phụ trách workspace (một lần mỗi workspace), `workingAdminCount` 0 hoặc 1 | QĐ-110k, QĐ-117e, QĐ-118f |
+| department-contract-http / wire (2 ca) | thêm `itCoverage`, `itSubstitute` vào wire phòng | QĐ-118e |
+| seat-baseline-contracts / findSeatTarget (2 ca) | thêm sáu khóa của target (`keyBinding`, `monthlyUnitPriceMinor`, ...) vào `toEqual` | QĐ-115d/e/g/q |
+| seat-baseline-contracts / no quantity | dùng thuê bao nháp của plan K2 (K1 không có thuê bao) | QĐ-115m |
+| shared-pool-subscription-http / perpetual | `COMMITMENT_TERM_NOT_ALLOWED` -> `PERPETUAL_IS_LICENSE_LOT` | QĐ-115n |
+| shared-pool-subscription-http / K1 | khai K1 -> 422 `K1_HAS_NO_SUBSCRIPTION` | QĐ-115m |
+| shared-pool-subscription-http / cycle | QUARTERLY/OTHER -> 422 `VALIDATION_ERROR` | QĐ-115o |
+| shared-pool-subscription-http / person who answers | PATCH `responsibleItAdminEmployeeId` -> 422; gán bằng route SA `responsible-it-admin` | QĐ-118f |
+| seat-guards-http / [85][86] | viết lại qua sổ cái: `seat-corrections` bị 409 `SEAT_LEDGER.BELOW_OCCUPANCY`; cách đếm (hỏng/đã hết/thuê bao khác/bắt đầu sau) giữ nguyên | QĐ-115f; spec ledger chưa phủ cách đếm |
+| seat-guards-http / [90] | bỏ `responsibleItAdminEmployeeId` khỏi body PATCH | QĐ-118f |
+| devices-lifecycle / H17 | đổi người giữ chỉ cần IT phụ trách phòng người đang giữ; IT chỉ phụ trách phòng người nhận bị 403; làm thay tạm phòng người giữ | QĐ-118i |
+| provisioning-pool-purchase / K1 (2 ca) | mua seat K1 không tăng quantity (so với giá trị trước) | QĐ-115m |
+
+### Số `it(` trước/sau (ca xóa hoặc viết lại, Owner duyệt 02/12 tối)
+
+| File | Trước | Sau | Ghi chú |
+| --- | --- | --- | --- |
+| seat-guards-http | 12 | 9 | xóa [84][87][88]; [85][86] viết lại qua sổ cái |
+| shared-pool-subscription-http | 15 | 11 | xóa [120][123][124][125]; [117][121] viết lại |
+| subscription-vendor-admins-http | 13 | 10 | xóa [21][22][25] |
+| subscription-owner-and-milestone-http | 10 | 9 | xóa [139] |
+| department-software-list-http | 14 | 13 | xóa [66]; [67] viết lại (cùng một IT phụ trách gửi hai request) |
+| stock-summary | 13 | 12 | xóa [26] |
+| saas-issue-handling | 13 | 13 | [113] viết lại |
+| assessment-queue | 17 | 17 | [127] viết lại |
+
+Đếm bằng `grep -cE "^\s*it(\.each)?\(|^\s*it\.each"` trên `46a8fe8a4` và trên HEAD của nhánh. Tổng xóa 13 ca (đúng danh sách Owner), viết lại 5 ca [85][86][67][113][127].

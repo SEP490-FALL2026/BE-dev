@@ -31,3 +31,9 @@ be-quick-check, verification-before-completion; Ponytail full.
 Chín ca500 `seat_changes_request_id_fkey` dùng FakeGrantGate UUID chưa có Request row
 là nợ fixture, không phải S-1 và không được gắn nhãn source bug. Không tạo Request
 APPROVED bằng SQL hoặc tháo FK. Phân tích và giới hạn ở `t3.md`.
+
+## R2 (02/12)
+
+- S-1 đã sửa (commit `b8acd49e4`): `seat-target.service.ts`, `provisioning-grant-writer.service.ts`; unit `seat-target-plan-asked.service.spec.ts`, integration trong `provisioning-grant-http` (422, 201 nhiều dòng, K4 lô plan khác 422).
+- Đổi người giữ máy đã sửa (commit `12912eda3`, QĐ-118i).
+- Chưa phát hiện lỗi source mới ở vòng R2; mục "Chưa xác minh" của `remaining-149-classified.md` được đối chiếu từng ca ở FIX-TEST/PROGRESS.
