@@ -420,3 +420,24 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
 - Phương án đề xuất: một spec mới trên `RequestHarness` (mẫu `transfer-effective-grace`: `waitingForApprover`, `decideSpend`, `grant`, `claim`, `complete`) với ngày nghiệp vụ cố định,
   thay ba ca cũ; cần Owner/Opus chốt công thức kỳ vọng K2 (QĐ-116as). Không đoán số rồi để đỏ tên mới.
 - Không xóa, không nới assertion; ba tên vẫn đỏ như trước R2.
+
+## D-39 — R3 (02/12, Sonnet) — K2 cấp vào năm không có cam kết của năm cấp: không ghi số tránh được (điều phối chốt, Owner có thể đảo)
+
+- Câu hỏi: Request K2 duyệt trong năm Y, cấp xong ở năm Y+1: `recordPoolGrantAvoidedCost` tìm cam kết đúng `year = fiscalYearOf(grantedOn)`, không có ⟹ `yearCommitment = null`.
+- Chọn: không ghi (đúng chữ "phần năm nay" của QĐ-116as/QĐ-120e). Có ca khóa quyết định ở `pool-grant-avoided-cost-real` "K2 (QĐ-116as, D-39)".
+- Phương án khác: lấy cam kết gần nhất — không chọn vì QĐ không nói. Ghi QĐ ở lượt tài liệu cuối (QĐ-121+).
+- Hoàn tác: đổi kỳ vọng ca đó nếu Owner chọn khác (cần đổi `grant-settlement.service.ts:93-97`).
+
+## D-40 — R3 — D-38 làm bằng Request thật; số tiền Request do ca đặt, khóa K4 mua cho chính Request thay cho lô OWN_REQUEST
+
+- Spec mới `test/integration/licensing/pool-grant-avoided-cost-real.integration-spec.ts` trên `SpendHarness` (con của `RequestHarness`, gate thật), mọi bước duyệt và cấp bọc
+  `onBusinessDay(`${h.year}-07-14`)`. Số tiền Request K2 và K4 do `waitingForApprover(..., { amount })` đặt (cách `k4-pool-commitment-release` đã dùng), nên không phải đoán cách đếm tháng
+  của engine giá; kỳ vọng K2 đối chiếu với cả hàng `budget_commitments` lẫn literal `AMOUNT`. Lô K4 giá 5 000 000 là giá của Request (khớp QĐ-116am), nhưng giá lô không được ca kiểm riêng.
+- "OWN_REQUEST ⟹ không ghi": lô loại REQUEST của chính Request chỉ tạo qua đường mua khóa của chính Request (route lô đòi tác vụ cấp đang mở), mà đường đó đã có `purchase` ⟹ `fromPool = false` ⟹ không ghi.
+  Ca kiểm bằng Request thứ hai cấp với `purchase`, nhập khóa rồi hoàn tất; không dựng lô OWN_REQUEST bằng SQL.
+- Hoàn tác: xóa spec mới và đưa lại ba ca cũ từ `0602e887a` (chúng đỏ vì gate giả).
+
+## D-41 — R3 — `carryOrBuy` từ chối khi khóa kỳ sau trả dòng của plan khác (review I-2)
+
+- `seat-target.service` (S-1) lùi về plan của kỳ khi kỳ không có dòng của plan hỏi; `carryOrBuy` giờ ném `NEXT_PERIOD_SEATS` khi `nextTarget.planId !== input.planId`, thay vì mua seat trên dòng sai.
+  Một dòng src, ca unit viết trước và thấy đỏ (promise resolved, đã mua và carry) rồi mới sửa. Hoàn tác: revert commit `fix(licensing)` R3-I-2.

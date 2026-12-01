@@ -187,3 +187,31 @@ Mỗi dòng là một ca B (nguồn và QĐ khớp, kỳ vọng cũ là luật c
 Đếm bằng `grep -cE "^\s*it(\.each)?\(|^\s*it\.each"` trên `46a8fe8a4` và trên HEAD của nhánh. Tổng xóa 13 ca (đúng danh sách Owner), viết lại 5 ca [85][86][67][113][127].
 
 Ghi chú di chuyển: `access-request-new-software` 43 -> 42 `it(` và thêm `access-request-assessor-in-charge.integration-spec.ts` (1 `it`): ca "IT làm thay tạm điền đánh giá" chuyển sang file riêng vì file cũ chạm trần 800 dòng của gate `test-size`; nội dung ca viết lại theo QĐ-118d/e (ở bảng trên).
+
+## Vòng R3 (02/12, Sonnet) — review Opus r2 (`pkg/review-opus-r2.md`)
+
+Mỗi dòng là một thay đổi kỳ vọng hoặc ca; ca A (fixture) không đổi assertion. Căn cứ chi tiết ở `OVERNIGHT-DECISIONS-w8-tests.md` D-39..D-41.
+
+| File / ca | Thay đổi | Căn cứ |
+| --- | --- | --- |
+| provisioning-pool-purchase / G9-04 và X-IT.7 (S-4) | K1: đọc thẳng `subscriptions.purchased_quantity` (kỳ vọng 5 trước và sau) và số dòng `seat_changes` không đổi; `quantityOf` (seat-usage) luôn null với K1 nên assertion cũ vô nghĩa | QĐ-115m, review I-1 |
+| assignment-tx.spec (unit) / R3-I-2 | F-6 thành `it.each` hai dòng, thêm dòng: kỳ sau không có dòng của plan hỏi mà khóa trả dòng plan khác ⟹ `NEXT_PERIOD_SEATS`, không mua seat, không carry; thấy đỏ trước khi sửa `assignment.service.ts` | QĐ-115c, QĐ-116ag, review I-2 |
+| pool-grant-avoided-cost / "R-E06 K2 ... 14/07" | thay bằng `pool-grant-avoided-cost-real` "K2 from the stock of the pool": Request thật qua gate thật, số = cam kết của năm cấp ÷ 1 người, `months` null, `unit_minor = amount_minor`; công thức cũ (6 tháng × 1500) là luật cũ | QĐ-116as, QĐ-120e(2), D-38 |
+| pool-grant-avoided-cost / "R-E06: nothing is recorded for a grant with a purchase ..." | thay bằng `pool-grant-avoided-cost-real` "the grant taken from the stock records once ..." (R1 từ kho đúng 1 hàng kể cả hoàn tất lần hai; R2 có `purchase` không ghi) trên Request thật, nên `seat_changes.request_id` đúng nghĩa | QĐ-116as, D-38 |
+| k4-key-pool-grant / "BR-MF1-09c" | thay bằng hai ca ở `pool-grant-avoided-cost-real` (K4): lô cũ giá 5 000 000, một khóa, từ kho ⟹ một hàng 5000000; khóa mua cho chính Request ⟹ không ghi | QĐ-116as, QĐ-120e(2), D-38 |
+| pool-grant-avoided-cost-real / K2 vắt năm | ca mới: Request duyệt trong `h.year`, cấp ngày 12/01 năm sau ⟹ không có cam kết của năm cấp ⟹ không ghi | QĐ-116as ("phần năm nay"), D-39 |
+| provisioning-revocation-complete / K1 (5 assert) | thêm số quyền K1 còn hiệu lực theo `planId` (`activeOnly`): 1 khi còn giữ chỗ (khóa tài khoản, chưa hoàn tất, còn tới hết kỳ trả), 0 khi đã cắt sớm hoặc hết hạn hôm nay (HOLDING: `valid_until > today`) | QĐ-115m, review M-2 |
+| commitment-release-by-day / M-10 và "15/06, 15/07 và 15/08" | bước cấp bọc `onBusinessDay` (20/03 và 15/06 của `h.year`) để cấp không trước ngày duyệt; công thức kỳ vọng giữ nguyên | review M-4 |
+| k4-key-pool-grant / "a key promised to an open grant" | thêm assert dương: task ghi `purchase_kind = KEY_PURCHASE` và `purchased_at`, kho vẫn một khóa (khóa mua đến bằng import) | review M-5 |
+
+### Số `it(` trước/sau (R3)
+
+| File | Trước | Sau | Ghi chú |
+| --- | --- | --- | --- |
+| pool-grant-avoided-cost | 5 | 3 | xóa hai ca K2 (đã thay ở spec `-real`); giữ K1, S1-04, P0-05 trên gate giả |
+| k4-key-pool-grant | 9 | 8 | xóa BR-MF1-09c (đã thay ở spec `-real`) |
+| pool-grant-avoided-cost-real (mới) | 0 | 5 | K2 từ kho, K2 vắt năm, K2 mua thêm + hoàn tất hai lần, K4 từ kho, K4 khóa mua |
+| assignment-tx.spec (unit; `it.each` thay `it`, vì gate module-layout giới hạn 400 dòng và 25 file một thư mục) | 6 | 6 (7 ca) | thêm ca R3-I-2 vào F-6 |
+| provisioning-pool-purchase, provisioning-revocation-complete, commitment-release-by-day | 14, 18, 15 | 14, 18, 15 | chỉ thêm assert |
+
+Đếm bằng `grep -cE "^\s*it(\.each)?\("` trên `0602e887a` và trên HEAD của nhánh.
