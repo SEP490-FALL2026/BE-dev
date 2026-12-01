@@ -498,8 +498,16 @@ export interface DemoUsageSource {
   /** The first day of the window the file covers, days before today, and the last one. */
   windowFromDaysAgo: number;
   windowToDaysAgo: number;
-  /** One row per person: the days before today of the last activity; null: a member with no activity date. */
-  rows: { identifier: string; lastActivityDaysAgo: number | null }[];
+  /**
+   * One row per person: the days before today of the last activity; null: a member with no activity date (`never`: the vendor writes the word "Never" there
+   * and not an empty cell).
+   */
+  rows: { identifier: string; lastActivityDaysAgo: number | null; never?: true }[];
+  /**
+   * The file the vendor really gives, and so the template of the source: `GENERIC` is the one template of the dataset (`email,last_active_date`); the others are
+   * the formats of `Docs/Research-AI/vendors` (exact headers, fake people), see `vendor-files.ts`.
+   */
+  profile?: 'GENERIC' | 'M365_ACTIVE_USERS' | 'JIRA_EXPORT_USERS' | 'FIGMA_ACTIVITY_LOG' | 'ADOBE_ADMIN_USERS' | 'GITHUB_MEMBERS' | 'CHATGPT_MEMBERS';
   /** Whether the holders were already told of the tracking (a first report needs one of the two notices). */
   notice: 'CONFIRMED_DELIVERED' | 'SYSTEM_SENT';
 }
