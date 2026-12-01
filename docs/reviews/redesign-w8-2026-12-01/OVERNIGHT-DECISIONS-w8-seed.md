@@ -53,6 +53,17 @@ Quy ước: mỗi mục `D-n` có câu hỏi, phương án, phương án đã ch
 - **Đã chọn:** S1a chỉ ghi giá (VND/tháng), `freeAfterBaseline` theo cột "Giữ" làm mức tham chiếu; ghế nền thật do `DemoSeat` của S1b. Nếu cột "Giữ" khác "Mua − Trống", chốt ở S1b.
 - **Hoàn tác:** đổi số trong `catalog.ts`.
 
+## D-10 — Đèn "RED" của FIN không đặt cố định (tự chốt, S1b)
+- **Câu hỏi:** SEED-TABLE §3.9 ghi FIN `RED`, nhưng `DemoBudget.light` chỉ có `UNDER | GREEN | YELLOW`.
+- **Đã chọn:** không đặt `light` cho FIN; đèn RED là kết quả tính từ số liệu (base 14tr nhỏ so với chi). Spec `shared-demo-v5-finance` kiểm đúng điều này.
+- **Vị trí:** `shared-demo-v5/finance.ts` (budgets), `shared-demo-v5-finance.spec.ts`.
+- **Hoàn tác:** thêm `light` cho FIN nếu đèn tính không ra RED ở S5.
+
+## D-11 — Số tiền kỳ Y+1 để 0 (tự chốt, S1b)
+- **Câu hỏi:** SEED-TABLE §3.9 không nêu số tiền của các đề xuất Y+1 (chỉ trạng thái).
+- **Đã chọn:** `base: '0'` cho cả 4 đề xuất Y+1; số thật do Finance nhập khi chạy seed (không ảnh hưởng số đếm §6).
+- **Hoàn tác:** đặt số trong `nextYear` ở `finance.ts`.
+
 ## D-4 — S4 dừng chờ A3S
 - **Câu hỏi:** prompt yêu cầu S4 sau khi merge `origin/int/redesign-w8` có A3S; int chưa có.
 - **Đã chọn:** dừng S4, làm các gói khác trước. Không merge `feat/w8-ai`.
