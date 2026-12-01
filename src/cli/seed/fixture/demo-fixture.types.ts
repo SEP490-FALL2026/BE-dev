@@ -410,6 +410,11 @@ export interface DemoRequestScenario {
   alternativePlan?: string;
   /** The person who reads the request instead of its requester, when the requester cannot sign in any more (R57, C-2). */
   readAs?: string;
+  /**
+   * A job of the system (not the seed) closes this request after the seed ends, because the person it is for left or moved (`QĐ-110d`, `QĐ-110o`):
+   * it is left where `target` puts it, and a rerun that finds it `CANCELLED` for exactly that cause counts it as present (`--continue` stays exit 2). The values are `request.cancellation.cause` as the system writes it.
+   */
+  closedBySystem?: 'SYSTEM_BENEFICIARY_LEFT' | 'SYSTEM_BENEFICIARY_TRANSFERRED';
   /** The head confirms the use of the reserve with the batch, so the request goes on to the spending approver. */
   confirmReserve?: boolean;
   /** For COMPLETED or AWAITING_EXECUTION, how IT grants the seat: from the pool, buying a seat (or a key), or a free key of the key store. */

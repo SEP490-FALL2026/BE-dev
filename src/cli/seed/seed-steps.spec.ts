@@ -74,4 +74,33 @@ describe('the steps of the shared dataset', () => {
   it('asks the people for the policy only after it is republished', () => {
     expect(keys.indexOf('policy.acknowledgements')).toBeGreaterThan(keys.indexOf('demo.policy-reacknowledgement'));
   });
+
+  describe('the departure that blocks access today recorded among the events of the personnel', () => {
+    const leaver = SHARED_DEMO_V5.people.find((person) => person.code === 'NV-ENG1')!.code;
+    const withBlockNow = {
+      ...SHARED_DEMO_V5,
+      personnel: [...SHARED_DEMO_V5.personnel, { kind: 'OFFBOARDING' as const, employee: leaver }],
+    };
+
+    it('makes the events wait for every first-moment Request of that person, and for nobody else when there is no such departure', () => {
+      const needsOf = (list: typeof steps) => list.find((step) => step.key === 'personnel.events')!.needs;
+      const own = SHARED_DEMO_V5.requests.filter((request) => request.requester === leaver && !request.phase);
+
+      expect(own.length).toBeGreaterThan(0);
+      for (const request of own) expect(needsOf(demoSteps(withBlockNow))).toContain(`requests.${request.key}`);
+      expect(needsOf(steps).filter((key) => key.startsWith('requests.'))).toEqual(
+        SHARED_DEMO_V5.requests
+          .filter((request) => request.closedBySystem && !request.phase)
+          .map((r) => `requests.${r.key}`),
+      );
+    });
+
+    it('keeps the order valid: every step after the steps it needs', () => {
+      const list = demoSteps(withBlockNow);
+      list.forEach((step, index) => {
+        const before = list.slice(0, index).map((candidate) => candidate.key);
+        for (const needed of step.needs) expect(before).toContain(needed);
+      });
+    });
+  });
 });
