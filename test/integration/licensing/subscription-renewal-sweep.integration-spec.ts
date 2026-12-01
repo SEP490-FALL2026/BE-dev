@@ -53,6 +53,12 @@ describe('the pass over the points of adjustment (integration, real PostgreSQL)'
     ).rows;
   const auditOf = async (subscriptionId: string, action: string) =>
     (await h.auditOf('Subscription', subscriptionId)).filter((event) => event.action === action);
+  const workspaceIdOf = async (subscriptionId: string) =>
+    (
+      await h.ctx.sql.query<{ workspace_id: string | null }>(`SELECT workspace_id FROM subscriptions WHERE id = $1`, [
+        subscriptionId,
+      ])
+    ).rows[0].workspace_id;
 
   describe('the point of adjustment of a plan by the year', () => {
     it('tells the IT Admin in charge alone, once, from the point, with the seats the next period needs', async () => {
@@ -74,7 +80,7 @@ describe('the pass over the points of adjustment (integration, real PostgreSQL)'
         commitment: 'ANNUAL',
         audience: 'IT_ADMIN',
         purchasedQuantity: 10,
-        workspaceId: null,
+        workspaceId: await workspaceIdOf(subscriptionId),
         responsibleItAdminEmployeeId: h.it1.employeeId,
       });
       const people = rows.map((row) => row.recipient_employee_id);
@@ -109,6 +115,7 @@ describe('the pass over the points of adjustment (integration, real PostgreSQL)'
         sorted(h.it1.employeeId, h.finance.employeeId),
       );
       expect(rows[0].event_key).toBe(`subscription-renewal-red:${subscriptionId}:${h.inDays(20)}`);
+      const workspaceId = await workspaceIdOf(subscriptionId);
       expect(rows.find((row) => row.recipient_employee_id === h.it1.employeeId)?.params).toEqual({
         subscriptionId,
         baseDate: h.inDays(20),
@@ -116,7 +123,7 @@ describe('the pass over the points of adjustment (integration, real PostgreSQL)'
         seatsNeeded: 2,
         audience: 'IT_ADMIN',
         purchasedQuantity: 10,
-        workspaceId: null,
+        workspaceId,
         responsibleItAdminEmployeeId: h.it1.employeeId,
       });
       expect(rows.find((row) => row.recipient_employee_id === h.finance.employeeId)?.params).toEqual({
@@ -126,7 +133,7 @@ describe('the pass over the points of adjustment (integration, real PostgreSQL)'
         seatsNeeded: 2,
         audience: 'FINANCE',
         purchasedQuantity: 10,
-        workspaceId: null,
+        workspaceId,
         responsibleItAdminEmployeeId: h.it1.employeeId,
       });
       expect(await told('SUBSCRIPTION_RENEWAL_ALERT', subscriptionId)).toEqual([h.it1.employeeId]);
@@ -287,7 +294,7 @@ describe('the pass over the points of adjustment (integration, real PostgreSQL)'
         renewalOn: h.inDays(5),
         purchasedQuantity: 10,
         seatsNeeded: 2,
-        workspaceId: null,
+        workspaceId: await workspaceIdOf(subscriptionId),
       });
       expect(kept[0].event_key).toBe(`subscription-renewal-kept:${subscriptionId}:${h.inDays(5)}`);
       // No red alert for a plan by the month, and no incident: its end rolls on.

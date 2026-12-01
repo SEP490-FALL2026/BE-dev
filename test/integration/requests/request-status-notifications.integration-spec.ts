@@ -725,8 +725,8 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
           }),
         )
         .expect(200);
-      await h.grant({ requestId: id, subscriptionId, employeeId: first.employeeId }).expect(201);
-      await h.grant({ requestId: id, subscriptionId, employeeId: second.employeeId }).expect(201);
+      await h.grant({ requestId: id, subscriptionId, beneficiaryEmployeeId: first.employeeId }).expect(201);
+      await h.grant({ requestId: id, subscriptionId, beneficiaryEmployeeId: second.employeeId }).expect(201);
 
       await h.withdrawRequest(id, { reason: 'Cancelled group' }, u.head.account).expect(200);
       await h.project();
