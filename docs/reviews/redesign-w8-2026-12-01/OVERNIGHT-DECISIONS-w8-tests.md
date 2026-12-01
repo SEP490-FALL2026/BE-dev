@@ -185,3 +185,24 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
   `src/modules/organization/employee/employee-manual.service.ts:133`;
   `prisma/migrations/20261118120000_first_placement_correction/migration.sql:66`.
 - Hoàn tác: revert UPDATE fixture riêng, không có dữ liệu production bị thay đổi.
+
+## D-18 — CHỜ OWNER DUYỆT — dừng và hoàn tác T2 theo ngưỡng hồi quy
+
+- Câu hỏi:14 test trước xanh đỏ mới do SQL enum cast sai ở T2; có tự sửa tên enum tiếp?
+- Phương án: sửa tiếp dù vượt stop condition; lưu patch và hoàn tác đúng gói, báo Owner.
+- Chọn hoàn tác theo luật >10 xanh→đỏ. Nguồn lỗi đã rõ: `KeyBinding` không tồn tại,
+  schema `PlanKeyBinding`; không đổ lỗi source hoặc claim T2 đã xanh.
+- Nguồn: CI46500977383/46502873751/46504878614; `pkg/t2.md`;
+  `prisma/migrations/20261124100200_device_activations/migration.sql:6`.
+- Hoàn tác quyết định: Owner cho phép mở lại T2 thì áp patch đã lưu và sửa đúng enum,
+  chạy lại CI; hiện không tiếp tục code T2 khi chưa có chỉ đạo mới.
+
+## D-19 — CHỜ OWNER DUYỆT — sửa scope fixture sau CI, giữ actor và luật
+
+- Câu hỏi: grant/return bị403 trước luật release/withdrawal/in-progress cần kiểm.
+- Chọn gán primary đúng phòng trong factory từng spec; ca cần hai IT thì bổ nhiệm
+  substitute qua API, không đổi actor thành primary hoặc nới assertion403 thành409.
+- Phương án khác: đổi factory mặc định làm mất noIT; SQL tạo approved request giả hoặc
+  tháo guard để né FK; đều không làm. Các ca thiếu real request cần phân tích flow thật.
+- Nguồn: `pkg/t4.md`, `pkg/t5.md`, `pkg/review-w8-tests.md` và CI46504878614.
+- Hoàn tác: revert riêng commit repair của từng gói, giữ logRED/decisions/expected cũ.

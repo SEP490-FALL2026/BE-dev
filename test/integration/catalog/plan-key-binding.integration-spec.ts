@@ -176,14 +176,14 @@ describe('the key binding of a plan over HTTP (integration, real PostgreSQL)', (
     it('refuses to change the binding of a plan that has a perpetual purchase (KEY_BINDING_PURCHASES)', async () => {
       const plan = await k4Plan({ keyBinding: 'DEVICE_KEY' });
       await request(server())
-        .post('/api/v1/license-lots')
+        .post('/api/v1/subscriptions')
         .set(as(it1))
         .send({
           planId: plan.id,
-          licenseCount: 3,
+          kind: 'PERPETUAL',
+          purchasedQuantity: 3,
           unitPrice: { amount: '2000000', currency: 'VND' },
-          purchasedOn: '2026-03-15',
-          purpose: 'REPLACEMENT',
+          startDate: '2026-03-15',
         })
         .expect(201);
 
@@ -274,7 +274,7 @@ describe('the key binding of a plan over HTTP (integration, real PostgreSQL)', (
         .set(as(it1))
         .send({
           planId: bundled.id,
-          kind: 'TERM',
+          kind: 'PERPETUAL',
           purchasedQuantity: 3,
           unitPrice: { amount: '2000000', currency: 'VND' },
           startDate: '2026-03-15',

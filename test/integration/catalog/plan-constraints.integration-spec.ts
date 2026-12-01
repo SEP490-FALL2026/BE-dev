@@ -42,8 +42,8 @@ describe('plans and workspace profiles (integration, PostgreSQL constraints)', (
     return sqlState(
       sql,
       `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model,
-         control_level, revocation_note, data_loss_on_removal, key_binding)
-       VALUES ($1, $2, $3, $4, $5, $6::"ProvisioningType", $7::"PricingModel", $8::"ControlLevel", $9, $10, $11::"KeyBinding")`,
+         control_level, revocation_note, data_loss_on_removal)
+       VALUES ($1, $2, $3, $4, $5, $6::"ProvisioningType", $7::"PricingModel", $8::"ControlLevel", $9, $10)`,
       [
         randomUUID(),
         organizationId,
@@ -55,7 +55,6 @@ describe('plans and workspace profiles (integration, PostgreSQL constraints)', (
         input.control === undefined ? (type === 'K5' ? null : 'FULL') : input.control,
         input.note ?? null,
         input.dataLoss ?? false,
-        type === 'K4' ? 'ACCOUNT' : null,
       ],
     );
   };
@@ -73,9 +72,9 @@ describe('plans and workspace profiles (integration, PostgreSQL constraints)', (
   const planWithType = async (type: string): Promise<string> => {
     const id = randomUUID();
     await sql.query(
-      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding)
-       VALUES ($1, $2, $3, $4, $4, $5::"ProvisioningType", 'PER_SEAT'::"PricingModel", 'FULL'::"ControlLevel", $6::"KeyBinding")`,
-      [id, organizationId, saasId, `wp ${randomUUID()}`, type, type === 'K4' ? 'ACCOUNT' : null],
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level)
+       VALUES ($1, $2, $3, $4, $4, $5::"ProvisioningType", 'PER_SEAT'::"PricingModel", 'FULL'::"ControlLevel")`,
+      [id, organizationId, saasId, `wp ${randomUUID()}`, type],
     );
 
     return id;
