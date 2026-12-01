@@ -5,7 +5,59 @@ Skill đã đọc: `superpowers:using-superpowers`, `agent-skills:using-agent-sk
 `superpowers:executing-plans`, `.claude/skills/be-quick-check/SKILL.md`,
 `superpowers:verification-before-completion`, `superpowers:dispatching-parallel-agents`,
 `superpowers:using-git-worktrees`, `agent-skills:git-workflow-and-versioning`,
-`agent-skills:incremental-implementation`, `ponytail:ponytail` (full).
+`agent-skills:incremental-implementation`, `ponytail:ponytail` (full),
+`superpowers:requesting-code-review`, `superpowers:receiving-code-review`.
+
+## Kết quả chốt — Owner duyệt 02/12
+
+- Đã thực hiện qua T7 trên `fix/w8-tests`. Mã được CI kiểm: `40105a0bc00ce62d4881a4197d561077cfea50d1`.
+- CI cuối `46557347895` completed **failure** vì integration còn đỏ nền:
+  **488 tên nền hết đỏ / 149 còn đỏ / 0 đỏ mới**, 55 file còn đỏ, 79 tên đổi thông điệp.
+  Đây là so tên đầy đủ với 637 tên của run46116992628; không suy từ một shard.
+- `quality`, `http-contract`, `integration-inband`, `e2e-smoke` đều **success**.
+  Shard1:49failed/2150passed/1skipped; shard2:48failed/2092passed;
+  shard3:52failed/1990passed/4skipped. Tổng149failed/6232passed/5skipped trên6386test.
+- 24 nhóm lỗi đầu và toàn bộ tên: `NOTE MD/CodexCron/w8-ci-46557347895/`.
+  Các skip có ở run trước; không thêm skip/only hoặc sửa gate/manifest.
+- T7 xóa đúng16ca/4file,22→6registrations;16ca không thuộc637tên đỏ nền nên việc xóa
+  không tạo ra số488hết đỏ. Sáu thân ca giữ/16expect được AST reviewer xác nhận.
+- Final review9file fix: G2, grant-self-claim, ghost-return, group-request-grant,
+  leaver-request-closure, offboarding-cancel-after-last-day, saas-issue-submit đều filePASS.
+  Hai file khác còn ca nền không liên quan: revocation-open thiếu field wire cũ;
+  saas-issue-notifications còn một ca actor ngoài scope. Không gọi toàn bộ9file đã xanh.
+- S-1 source plan/subscription mismatch được xác nhận500/23514, giữ422/error-code
+  assertion, ghi `pkg/t3-src-bugs.md`; dừng ở ranh giới cần sửa nghiệp vụ src theo Owner.
+  Chín FK pool-purchase là nợ fixture, không gắn nhãn bug source. Chưa ready-to-merge.
+- Cron xác minh cuối: `Codex-W8-Tests-Ping-2h30` Disabled, Enabled=False.
+  Báo cáo cuối ghi một lần `D:/FPT/FALL2026/NOTE MD/logsCodex.txt`.
+
+| Gói | SHA chính / sửa bổ sung | Kết luận thực tế |
+| --- | --- | --- |
+| TX | 9e2c330ae | ma trận16ca, Owner02/12 duyệt |
+| T0 | 649549951,cd552651e,b25ba1c99,62c3d5f82 | primary fixture/regression,clock11/11,quyền QĐ-118 |
+| T1 | 116e98f62,a13142bc6 | preview.byCode trước sửa;7regressionPASS |
+| T2 | b99bf9929,cd1b91376,cb9421ceb | đã mở lại/cast đúng;3ca subscription-constraints nền vẫn đỏ nguyên assertion |
+| T3 | 20930e32d,8c18da3c2,d54b8a728,bd7746f4a,40105a0bc | decision/queue/G2/self RequestPASS;giữ S-1 và nợ fixture/contract cũ |
+| T4 | ec5f3194d,f09b1ed0a,b986cfe00,2099b1628,40105a0bc | nguồn phòng có IT/clock/cleanup;đo đầy đủ ở CI cuối |
+| T5 | fe4e0dc43,afe61c5ea,27533a060,264e5efec,40105a0bc | request/budget fixtures/cleanup;đo đầy đủ ở CI cuối |
+| T6 | 02a65003a,14adb6049,8581c589c,ce7552cb6 | workspace/actor/legacy read;đo đầy đủ ở CI cuối |
+| T7 | 7c11c9562 | đúng16ca xóa,6ca giữ,không xóa source |
+
+| CI đủ log | SHA | Hết đỏ | Còn nền | Mới |
+| --- | --- | ---: | ---: | ---: |
+| 46547539875 | 09156024c | 320 | 317 | 4 |
+| 46551673460 | 917822b23 | 365 | 272 | 0 |
+| 46553055546 | d4b2ccc24 | 446 | 191 | 0 |
+| 46554058529 | bd7746f4a | 461 | 176 | 1 |
+| 46555347928 | ce7552cb6 | 485 | 152 | 1 |
+| 46557347895 | 40105a0bc | 488 | 149 | 0 |
+
+Run queue có một lỗi kết nối seed-rerun, không lặp ở run sau; không sửa file SEED.
+Run ce7552 có một tên mới G2 đọc task sai actor, đã sửa ở40105a0 và filePASS ở CI cuối.
+Một lượt sửa3nhóm Important sau fresh review;1Minor deferred về fake request department
+được ghi D-31. Quyết định D-20…D-31 đã chốt, không có mục treo chờ Owner.
+
+Phần bên dưới giữ lịch sử từng vòng, không thay kết luận cuối ở trên.
 
 ## Phạm vi và resume
 
@@ -82,9 +134,9 @@ ba ca race/takeover giữ actor và kết quả; năm appointment đều cleanup
 
 | Gói | SHA | Phạm vi |
 | --- | --- | --- |
-| T3 | d54b8a722 | failed-task decision scope/self QĐ-118h;3clock placement;SaaS substitute API |
-| T4 | b986cfe0f | transfer/departure impact source department primary IT1 |
-| T5 | 27533a06a | request/budget/group factories primary đúng phòng;SaaS substitute API |
+| T3 | d54b8a728 | failed-task decision scope/self QĐ-118h;3clock placement;SaaS substitute API |
+| T4 | b986cfe00 | transfer/departure impact source department primary IT1 |
+| T5 | 27533a060 | request/budget/group factories primary đúng phòng;SaaS substitute API |
 | T6 | 8581c589 | expiry owner setupSA;legacy service department rõ;contract usage haiK2 |
 
 15file sửa; không xóa thêm test, không đổi assertion ngoài hai ca self được QĐ-118h

@@ -9,6 +9,13 @@ Reviewer fresh context `final_readonly_review` so range07cd642b6..02a65003a.
 
 ### Final fresh-context whole-branch review
 
+Runtime sau một fix pass: CI46557347895 pin40105a0bc completed,488resolved/149remaining/
+0new. Bốn job bắt buộc xanh. G2/grant-self-claim/ghost-return/group-request-grant/
+leaver-request-closure/offboarding-cancel-after-last-day/saas-issue-submit đều filePASS.
+Hai file khác còn một case nền mỗi file: revocation-open wire field cũ và SaaS reporter
+actor ngoài scope. Không có failure mới từ các self case hoặc cleanup; không gọi whole
+branch ready-to-merge khi còn149test nền và S-1 cần làn nghiệp vụ sửa.
+
 `whole_branch_readonly`, model gpt-6.2-astra high, read-only range07cd642b6..ce7552cb6,
 99file. Không Critical;3nhóm Important và1Minor:
 
