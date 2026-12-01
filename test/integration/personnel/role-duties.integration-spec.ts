@@ -320,6 +320,8 @@ describe('the roles of a person who leaves and the duties of a workspace (integr
 
     it('records the handover, warns with the workspace, tells again at the departure and keeps the case open until the owner changes', async () => {
       const department = await h.departmentWithUnit('P-RDWS');
+      // The IT Admin who locks the account works for the department of the leaver only when in charge of it (QĐ-118d).
+      await h.setItAdminInCharge(department, { employeeId: h.it1.employeeId, account: h.it1 });
       const a1 = await h.worker(department, code('A'), ['IT_ADMIN']);
       const a2 = await h.worker(department, code('A'), ['IT_ADMIN']);
       const planId = await h.planOf(await h.subscription(10, 'K2'));
@@ -392,6 +394,17 @@ describe('the roles of a person who leaves and the duties of a workspace (integr
   describe('Finance and the spending approver leave without anyone to take over (AC-27)', () => {
     it('records both, locks both, closes both, and an approved request still reaches its grant', async () => {
       const unit = await h.departmentWithHead('P-RDF');
+      // The spending approver is a member of the executive department: the IT Admin who locks the account is in charge of it (QĐ-118d).
+      const executive = (
+        await h.ctx.sql.query<{ department_id: string }>(
+          `SELECT department_id FROM employee_placements WHERE employee_id = $1 ORDER BY valid_from DESC LIMIT 1`,
+          [h.boss.employeeId],
+        )
+      ).rows[0].department_id;
+      await h.setItAdminInCharge(
+        { id: executive, code: 'P-EXE', unitId: '' },
+        { employeeId: h.it1.employeeId, account: h.it1 },
+      );
       await h.budgetFor(unit, { total: 200 * M, held: 20 * M, spent: 40 * M });
       const subscriptionId = await h.subscription(40);
       const planId = await h.planOf(subscriptionId);

@@ -238,9 +238,10 @@ describe('asking again on the same subscription in the grace of a transfer (inte
     );
     expect(purchase.rows[0].purchase_kind).toBeNull();
     const held = await h.ctx.sql.query(
-      `SELECT 1 FROM license_assignments WHERE subscription_id = $1 AND employee_id = $2 AND failed_at IS NULL AND cancelled_at IS NULL
+      // A K1 right has no subscription (QĐ-115m): the seats of the person are read on the plan.
+      `SELECT 1 FROM license_assignments WHERE plan_id = $1 AND employee_id = $2 AND failed_at IS NULL AND cancelled_at IS NULL
           AND valid_from <= $3::date AND (valid_until IS NULL OR valid_until > $3::date)`,
-      [mailbox, person.employeeId, h.today()],
+      [mailboxPlan, person.employeeId, h.today()],
     );
     expect(held.rowCount).toBe(1);
   }, 300_000);

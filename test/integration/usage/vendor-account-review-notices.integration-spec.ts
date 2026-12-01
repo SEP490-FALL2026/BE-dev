@@ -38,8 +38,13 @@ describe('the notices of the differences with a vendor over PostgreSQL (FX-T5)',
       )
     ).rows;
   const recipients = (notices: Notice[]) => notices.map((notice) => notice.recipient_employee_id).sort();
-  const allUsable = async (): Promise<string[]> =>
-    (await h.ctx.app.get(IdentityAccessApi).findAllUsableItAdminEmployeeIds()).sort();
+  /** Nobody who can act is in charge: the Super Admin is told, not the other IT Admins (QĐ-118g, QĐ-118f). */
+  const superAdmin = async (): Promise<string> => {
+    const id = await h.ctx.app.get(IdentityAccessApi).findUsableSuperAdminEmployeeId();
+    if (id === null) throw new Error('no usable Super Admin');
+
+    return id;
+  };
 
   const lonelyMember = async (): Promise<string> => {
     serial += 1;
@@ -149,7 +154,7 @@ describe('the notices of the differences with a vendor over PostgreSQL (FX-T5)',
       expect(await noticesOf(`USAGE_IMPORT:${importId}`)).toEqual([]);
     });
 
-    it('tells every IT Admin who can act when the one in charge of the application cannot', async () => {
+    it('tells the Super Admin, not the other IT Admins, when the one in charge of the application cannot act (QĐ-118g)', async () => {
       const importId = randomUUID();
       await noSeat(await lonelyMember(), importId);
       // Somebody who holds no IT Admin role stands for an IT Admin who left or lost the role.
@@ -166,8 +171,7 @@ describe('the notices of the differences with a vendor over PostgreSQL (FX-T5)',
         ]);
       }
 
-      expect(recipients(await noticesOf(`USAGE_IMPORT:${importId}`))).toEqual(await allUsable());
-      expect(await allUsable()).toEqual(expect.arrayContaining([responsible, secondItAdmin]));
+      expect(recipients(await noticesOf(`USAGE_IMPORT:${importId}`))).toEqual([await superAdmin()]);
     });
   });
 
@@ -188,7 +192,7 @@ describe('the notices of the differences with a vendor over PostgreSQL (FX-T5)',
       closedAt: new Date(`${h.year}-10-05T12:00:00Z`),
     });
 
-    it('has no application, so tells every IT Admin who can act, with the vendor of the invoice', async () => {
+    it('has no application, so tells the Super Admin, with the vendor of the invoice (QĐ-118g)', async () => {
       const caseId = randomUUID();
 
       await h.ctx.app
@@ -196,7 +200,7 @@ describe('the notices of the differences with a vendor over PostgreSQL (FX-T5)',
         .run((tx) => h.ctx.app.get(VendorAccountIntakeService).fromInvoiceReferral(tx, referral(caseId)));
 
       const notices = await noticesOf(`INVOICE_DIFFERENCE:${caseId}`);
-      expect(recipients(notices)).toEqual(await allUsable());
+      expect(recipients(notices)).toEqual([await superAdmin()]);
       expect(notices[0]).toMatchObject({
         subject_type: null,
         params: { applicationId: null, vendorId, source: 'INVOICE_DIFFERENCE', newCount: 1 },
@@ -219,12 +223,12 @@ describe('the notices of the differences with a vendor over PostgreSQL (FX-T5)',
   });
 
   describe('from the tools the collector reports that are not on the allowlist', () => {
-    it('tells every IT Admin who can act once for the day, with neither application nor vendor; a second batch of the day is not told again', async () => {
+    it('tells the Super Admin once for the day (nobody is in charge of a tool nobody listed, QĐ-118g), with neither application nor vendor; a second batch of the day is not told again', async () => {
       const day = '11-04';
       await unlisted(`TOOL-${randomUUID().slice(0, 8)}`, day);
 
       const first = await noticesOf(`COLLECTOR_UNLISTED:${h.year}-${day}`);
-      expect(recipients(first)).toEqual(await allUsable());
+      expect(recipients(first)).toEqual([await superAdmin()]);
       expect(first[0]).toMatchObject({
         subject_type: null,
         params: { applicationId: null, vendorId: null, source: 'COLLECTOR_UNLISTED', newCount: 1 },
