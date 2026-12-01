@@ -248,7 +248,8 @@ describe('the check of the budget by year over PostgreSQL (US-06-12 AC-11 to AC-
       let id: string;
       const dec31 = pretendBusinessToday(h.ctx.app, `${h.year}-12-31`);
       try {
-        id = await h.paidRequest(u, plan, { amount: 5 * M });
+        id = (await h.sent(u.member, plan, { termMonths: 1 })).id;
+        await h.decide(id, { decision: 'APPROVE' }, u.head.account).expect(200);
         await checked(id, u);
       } finally {
         dec31.mockRestore();
@@ -274,7 +275,8 @@ describe('the check of the budget by year over PostgreSQL (US-06-12 AC-11 to AC-
       let id: string;
       const dec31 = pretendBusinessToday(h.ctx.app, `${h.year}-12-31`);
       try {
-        id = await h.paidRequest(u, plan, { amount: 5 * M });
+        id = (await h.sent(u.member, plan, { termMonths: 1 })).id;
+        await h.decide(id, { decision: 'APPROVE' }, u.head.account).expect(200);
         await checked(id, u);
       } finally {
         dec31.mockRestore();

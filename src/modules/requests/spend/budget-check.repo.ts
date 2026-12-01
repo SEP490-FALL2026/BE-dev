@@ -238,7 +238,6 @@ export class BudgetCheckRepo {
   ): Promise<Map<string, bigint>> {
     if (pairs.length === 0) return new Map();
     const wanted = Prisma.join(pairs.map((pair) => Prisma.sql`(${pair.costCenterId}::uuid, ${pair.year}::int)`));
-    const effectiveYear = Prisma.sql`GREATEST(y.year, ${currentYear}::int)`;
     // NULL-safe exclusion of earlier same-ticket items awaiting reserve confirmation (`QĐ-117k`(1)).
     const excludeEarlierSameTicket = ticketScope
       ? Prisma.sql`AND (r.ticket_id IS DISTINCT FROM ${ticketScope.ticketId}::uuid OR r.ticket_position >= ${ticketScope.position}::int)`
@@ -253,14 +252,17 @@ export class BudgetCheckRepo {
         AND a.decided_at > latest.ran_at
     )`;
     const rows = await (tx ?? this.prisma).$queryRaw<{ cost_center_id: string; year: number; total: bigint }[]>`
-      SELECT COALESCE(latest.cost_center_id, r.cost_center_id) AS cost_center_id, ${effectiveYear} AS year, SUM(y.cost_minor)::bigint AS total
+      SELECT COALESCE(latest.cost_center_id, r.cost_center_id) AS cost_center_id,
+             GREATEST(y.year, cur.year) AS year,
+             SUM(y.cost_minor)::bigint AS total
         FROM access_requests r
+        CROSS JOIN (SELECT ${currentYear}::int AS year) cur
         JOIN LATERAL (
           SELECT c.id, c.outcome, c.ran_at, c.cost_center_id
             FROM request_budget_checks c WHERE c.request_id = r.id ORDER BY c.number DESC LIMIT 1
         ) latest ON true
         JOIN request_budget_check_years y ON y.check_id = latest.id
-       WHERE (COALESCE(latest.cost_center_id, r.cost_center_id), ${effectiveYear}) IN (${wanted})
+       WHERE (COALESCE(latest.cost_center_id, r.cost_center_id), GREATEST(y.year, cur.year)) IN (${wanted})
          AND (${exceptRequestId}::uuid IS NULL OR r.id <> ${exceptRequestId}::uuid)
          -- A check made before the three outcomes has none; with a spend step still open it waits all the same (review G23-08).
          AND (latest.outcome IN ('WITHIN_BASE', 'USES_RESERVE') OR latest.outcome IS NULL)
@@ -274,7 +276,7 @@ export class BudgetCheckRepo {
                AND ${notReturnedAfterCheck}
                ${excludeEarlierSameTicket})
          )
-       GROUP BY COALESCE(latest.cost_center_id, r.cost_center_id), ${effectiveYear}`;
+       GROUP BY COALESCE(latest.cost_center_id, r.cost_center_id), GREATEST(y.year, cur.year)`;
 
     return new Map(rows.map((row) => [`${row.cost_center_id}:${row.year}`, row.total]));
   }

@@ -504,7 +504,7 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
         .send({
           link: { subscriptionId: owned },
           vendorInvoiceNumber: `PDS-${numbers}`,
-          issuedOn: `${h.year}-11-02`,
+          issuedOn: h.today(),
           servicePeriodMonth: `${h.year}-11`,
           quantity: 10,
           unitPriceOriginal: { amount: '15', currency: 'USD' },
@@ -538,7 +538,7 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
         .send({
           link: { subscriptionId: pool },
           vendorInvoiceNumber: `PDP-${numbers}`,
-          issuedOn: `${h.year}-11-02`,
+          issuedOn: h.today(),
           servicePeriodMonth: `${h.year}-11`,
           quantity: 10,
           unitPriceOriginal: { amount: '15', currency: 'USD' },
