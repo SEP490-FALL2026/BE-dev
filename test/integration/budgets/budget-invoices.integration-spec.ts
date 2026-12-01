@@ -629,4 +629,58 @@ describe('invoices booked against commitments over PostgreSQL (US-12-02, US-06-0
       await expect(remove).rejects.toMatchObject({ code: '23001' });
     });
   });
+
+  describe('invoices whose service month is in another year or crosses 31/12 (U6, U7)', () => {
+    it('U6: an invoice with serviceMonth in Y+1 for a request holding a year-Y commitment books to COST_CENTER in Y+1 and leaves the year-Y commitment untouched', async () => {
+      const target = await committed();
+      const next = h.year + 1;
+
+      const recorded = await h.recordPurchase(vendorId, {
+        requestId: target.requestId,
+        chargedCostCenterId: target.unit.department.unitId,
+        netMinor: BigInt(5 * M),
+        serviceMonth: `${next}-01-01`,
+        issuedOn: `${next}-01-05`,
+      });
+
+      const inv = (
+        await h.ctx.sql.query<{
+          commitment_id: string | null;
+          cost_center_id: string | null;
+          service_month: string;
+        }>(
+          `SELECT commitment_id, cost_center_id, to_char(service_month, 'YYYY-MM-DD') AS service_month
+             FROM invoices WHERE id = $1`,
+          [recorded.invoiceId],
+        )
+      ).rows[0];
+      expect(inv).toEqual({
+        commitment_id: null,
+        cost_center_id: target.unit.department.unitId,
+        service_month: `${next}-01-01`,
+      });
+      expect(await commitmentRow(target.commitment.id)).toMatchObject({ state: 'HELD', applied_minor: '0' });
+    });
+
+    it('U7: a K1 monthly invoice spanning 15/12/Y to 14/01/Y+1 records serviceMonth YYYY-12 and counts as spent in year Y', async () => {
+      const target = await committed();
+
+      const recorded = await h.recordPurchase(vendorId, {
+        requestId: target.requestId,
+        chargedCostCenterId: target.unit.department.unitId,
+        netMinor: BigInt(4 * M),
+        serviceMonth: `${h.year}-12-01`,
+        issuedOn: `${h.year}-12-15`,
+      });
+
+      const inv = (
+        await h.ctx.sql.query<{ service_month: string }>(
+          `SELECT to_char(service_month, 'YYYY-MM-DD') AS service_month FROM invoices WHERE id = $1`,
+          [recorded.invoiceId],
+        )
+      ).rows[0];
+      expect(inv.service_month).toBe(`${h.year}-12-01`);
+      expect((await yearFacts(target.unit))?.spentMinor).toBe(BigInt(4 * M));
+    });
+  });
 });
