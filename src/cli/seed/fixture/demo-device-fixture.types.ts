@@ -39,10 +39,3 @@ export interface DemoNewDevice {
   keyOf?: string;
   condition?: 'BROKEN' | 'IN_REPAIR';
 }
-
-/** The IT Admin the Super Admin names to stand in for a department (QĐ-118). */
-export interface DemoDepartmentSubstitute {
-  department: string;
-  substitute: string;
-  reason: string;
-}

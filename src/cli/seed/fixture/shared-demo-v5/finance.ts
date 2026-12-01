@@ -15,7 +15,14 @@ const line = (
  */
 export const SHARED_DEMO_V5_FINANCE: Pick<
   DemoFixture,
-  'taxProfiles' | 'cycle' | 'nextCycle' | 'afterNextCycle' | 'budgets' | 'nextYear' | 'budgetLines'
+  | 'taxProfiles'
+  | 'cycle'
+  | 'nextCycle'
+  | 'afterNextCycle'
+  | 'budgets'
+  | 'nextYear'
+  | 'budgetLines'
+  | 'budgetAdjustments'
 > = {
   taxProfiles: [
     { application: 'figma', group: 'T2', lines: [{ taxType: 'VAT', ratePercent: '10', deductible: true }] },
@@ -66,6 +73,26 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
     { department: 'FIN', requestedAmount: '20000000', base: '20000000', stage: 'VERSION_SENT' },
     // ITO has no head: Finance builds its version from the baseline once the cycle is locked (D-14).
     { department: 'ITO', requestedAmount: '25000000', base: '25000000', stage: 'VERSION_SENT' },
+  ],
+  // SBF-11 (SEED-TABLE §3.9, ENG and DES): the supplement waits for the spending approver; the transfer was approved. There is no draft of an adjustment
+  // any more (asking sends it), so the row "DRAFT" of the table has no state to stand for.
+  budgetAdjustments: [
+    {
+      key: 'ADJ-ENG',
+      kind: 'SUPPLEMENT',
+      to: 'ENG',
+      amount: '5000000',
+      reason: 'Bổ sung cho gia hạn Jira và GitHub của phòng Kỹ thuật.',
+    },
+    {
+      key: 'ADJ-DES',
+      kind: 'TRANSFER',
+      from: 'ENG',
+      to: 'DES',
+      amount: '5000000',
+      reason: 'Chuyển phần Kỹ thuật chưa dùng sang phòng Thiết kế cho gói Adobe.',
+      decision: 'APPROVE',
+    },
   ],
   budgetLines: {
     ENG: [line('Microsoft 365', 'Business Standard', 9, 320000, 12, '[W8] nhu cầu phòng')],

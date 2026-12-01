@@ -1,12 +1,38 @@
-import { SHARED_DEMO_V5_CATALOG as C } from './shared-demo-v5/catalog';
+import { dayOffset } from '../demo-dates';
+import type { DemoRunContext } from '../demo-run.types';
+import { subscriptionTerms } from '../steps/catalog.steps';
+import { RETIRED_APPLICATIONS_V5, SHARED_DEMO_V5_CATALOG as C } from './shared-demo-v5/catalog';
+import { SEATS_V5 as SHARED_DEMO_V5_SEATS } from './shared-demo-v5/seats';
+import { SERVICE_V5 as SHARED_DEMO_V5_SERVICE } from './shared-demo-v5/service';
 
-const plans = () => C.applications.flatMap((app) => app.plans);
+/** The days before the payment day of a plan by the month that its point of adjustment opens (the default of the windows). */
+const MONTHLY_ADJUSTMENT_DAYS = 7;
+
+/** The catalog the company works with: SEED-TABLE §2 counts these; the application IT stopped using is the one beside them (§3.12). */
+const live = () => C.applications.filter((app) => !RETIRED_APPLICATIONS_V5.includes(app.key));
+const plans = () => live().flatMap((app) => app.plans);
 
 describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
   it('has 11 applications (10 SaaS and the internal portal) and 14 plans', () => {
-    expect(C.applications).toHaveLength(11);
-    expect(C.applications.filter((app) => app.kind === 'INTERNAL').map((app) => app.key)).toEqual(['hr-portal']);
+    expect(live()).toHaveLength(11);
+    expect(
+      live()
+        .filter((app) => app.kind === 'INTERNAL')
+        .map((app) => app.key),
+    ).toEqual(['hr-portal']);
     expect(plans()).toHaveLength(14);
+  });
+
+  it('adds one application IT stopped using, outside the 11, with no subscription and no seat (SEED-TABLE §3.12)', () => {
+    const retired = C.applications.filter((app) => RETIRED_APPLICATIONS_V5.includes(app.key));
+    expect(retired.map((app) => app.key)).toEqual(['skype']);
+    expect(C.applications).toHaveLength(12);
+    const retiredPlans = retired.flatMap((app) => app.plans.map((plan) => plan.key));
+    expect(retiredPlans.length).toBeGreaterThan(0);
+    for (const plan of retiredPlans) {
+      expect(C.subscriptions.some((s) => s.plan === plan || s.lines?.some((line) => line.plan === plan))).toBe(false);
+      expect(C.lots.some((lot) => lot.plan === plan)).toBe(false);
+    }
   });
 
   it('has 10 K2 subscriptions (one per K2 plan) and 2 K4 lots', () => {
@@ -39,28 +65,59 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
     for (const app of C.applications) expect(standard.has(app.functionalGroup)).toBe(true);
   });
 
-  it('keeps the seats kept after seed of each K2 subscription as SEED-TABLE §2 (column "Giữ")', () => {
-    const kept: Record<string, number> = {
-      'm365-business-standard': 9,
-      'gws-business-standard': 6,
-      'slack-pro': 5,
+  it('buys on each subscription the seats of SEED-TABLE §2 (column "Mua"): the baseline seats plus the free ones', () => {
+    const bought: Record<string, number> = {
+      'm365-business-standard': 12,
+      'gws-business-standard': 10,
+      'slack-pro': 10,
       'zoom-workplace-pro': 6,
-      'figma-professional': 6,
-      'canva-teams': 3,
-      'github-team': 4,
-      'adobe-cc-all-apps': 3,
-      'jira-standard': 5,
-      'chatgpt-team': 1,
+      'figma-professional': 8,
+      'canva-teams': 6,
+      'github-team': 8,
+      'adobe-cc-all-apps': 4,
+      'jira-standard': 8,
+      'chatgpt-team': 3,
     };
-    // Ghế nền (baseline) do S1b ghi; ở đây `freeAfterBaseline` là số ghế "Mua" trừ đi số ghế đã có sẵn: bảo đảm không âm.
-    for (const plan of Object.keys(kept)) {
+    for (const [plan, quantity] of Object.entries(bought)) {
       const s = C.subscriptions.find((candidate) => candidate.plan === plan)!;
-      expect(s.freeAfterBaseline ?? 0).toBeGreaterThanOrEqual(0);
+      const baseline = SHARED_DEMO_V5_SEATS.filter((seat) => seat.subscription === s.key).length;
+      expect([plan, baseline + s.freeAfterBaseline]).toEqual([plan, quantity]);
     }
   });
 
-  it('keeps every end date of the paid data at or after the fixed floor (SEED-TABLE §0)', () => {
-    // A plan that starts a period with no end before 30/12/2026 is out of the question: the floor is checked again at S5 with two run dates.
-    for (const s of C.subscriptions) expect(s.termMonths).toBeGreaterThanOrEqual(1);
+  describe.each(['2026-11-30', '2026-12-01', '2026-12-15', '2027-03-10'])('with the seed run on %s', (today) => {
+    const ctx = {
+      fixture: { seats: SHARED_DEMO_V5_SEATS },
+      today,
+      ids: { plans: new Map() },
+    } as unknown as DemoRunContext;
+    const year = Number(today.slice(0, 4));
+    /** SEED-TABLE §0: nothing paid ends before max(30/12 of the year, D0 + 45). */
+    const floor = [`${year}-12-30`, dayOffset(today, 45)].sort().pop()!;
+
+    it('keeps the end date of every subscription at or after max(30/12, D0 + 45) (SEED-TABLE §0)', () => {
+      for (const s of C.subscriptions) {
+        const terms = subscriptionTerms(ctx, s) as { endDate?: string };
+        expect([s.key, terms.endDate! >= floor]).toEqual([s.key, true]);
+      }
+    });
+
+    it('keeps the payment day inside the period: never after the day that follows its end', () => {
+      for (const s of C.subscriptions) {
+        const terms = subscriptionTerms(ctx, s) as { endDate: string; renewalDate?: string };
+        expect([s.key, (terms.renewalDate ?? terms.endDate) <= dayOffset(terms.endDate, 1)]).toEqual([s.key, true]);
+      }
+    });
+
+    it('opens no point of adjustment yet on a subscription that has none to record: the point is 7 days before the payment day (Q-S6 A)', () => {
+      // Only the subscription whose result the dataset records (SBF-20) is at its point; every other one is still before it.
+      const recorded = new Set(SHARED_DEMO_V5_SERVICE.renewals.map((renewal) => renewal.subscription));
+      expect([...recorded]).toEqual(['zoom']);
+      for (const s of C.subscriptions.filter((candidate) => !recorded.has(candidate.key))) {
+        const payment = (subscriptionTerms(ctx, s) as { renewalDate?: string }).renewalDate;
+        if (payment === undefined) continue;
+        expect([s.key, dayOffset(payment, -MONTHLY_ADJUSTMENT_DAYS) > today]).toEqual([s.key, true]);
+      }
+    });
   });
 });

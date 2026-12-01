@@ -30,16 +30,18 @@ NV-CEO (Người duyệt chi), NV-FINH, NV-FIN1, NV-FIN2, NV-ENGH, NV-ENG1…NV-
 - NV-ENG5: tài khoản bị khóa (`lockedInDemo`), kịch bản BM-09.
 - NV-DES4: điều chuyển DES → FIN hiệu lực ngày mai; không có tài khoản, lời mời chưa kích hoạt.
 - NV-ENG4: nghỉ đột ngột, 3 tác vụ thu hồi mở (Figma, GitHub, ChatGPT Plus), 3 Request chờ bị IT Admin đóng `CANCELLED`.
-- NV-DES3, NV-ITA3 nghỉ có báo trước `+3` ngày; NV-FIN2 nghỉ `+14` ngày (đang bàn giao).
+- NV-DES3, NV-ITA3 nghỉ có báo trước, ngày làm việc cuối là ngày làm việc thứ 3 kể từ D0; NV-FIN2 là ngày làm việc thứ 10 (`lastDayInWorkingDays: 10`, đang bàn giao).
+- NV-DES4 mang tên "Nguyễn Anh Khôi" (email `khoi.nguyen@` như v4) thay cho "Đặng Quốc Huy" của SEED-TABLE §1 (D-1, Owner đã duyệt).
 
 ## Catalog và ghế
 
-11 ứng dụng, 14 gói, 10 thuê bao, 2 lô giấy phép (kho khóa Office K4: 8 khóa, mỗi khóa tối đa 30 kích hoạt). Ghế nền theo thuê bao: M365 8, GWS 4, Slack 4, Zoom 6, Figma 5, Canva 2, GitHub 4, Adobe 2,
+11 ứng dụng đang dùng, 14 gói, 10 thuê bao, 2 lô giấy phép, cộng một ứng dụng đã ngừng dùng ngoài 11 (Skype for Business, một gói, không thuê bao, không ghế; `catalog.retirement`). Thuê bao theo tháng kết thúc không sớm hơn `max(30/12, D0+45)` (kho khóa Office K4: 8 khóa, mỗi khóa tối đa 30 kích hoạt). Ghế nền theo thuê bao: M365 8, GWS 4, Slack 4, Zoom 6, Figma 5, Canva 2, GitHub 4, Adobe 2,
 Jira 4, ChatGPT 1 (`seats.ts`). Giá tham chiếu cho gói thiếu giá bởi `withReferencePrices` (`catalog-kit.ts`).
 
 ## Ngân sách
 
-Năm hiện tại: 4 phiên bản `APPROVED` (ENG, DES, FIN từ đề xuất; ITO từ baseline `BASELINE_NO_PROPOSAL` vì không có trưởng phòng). Năm sau: ENG đề xuất `SUBMITTED`, DES đề xuất `RETURNED`, FIN và ITO phiên bản `SENT`.
+Năm hiện tại: 4 phiên bản `APPROVED` (ENG, DES, FIN từ đề xuất; ITO từ baseline `BASELINE_NO_PROPOSAL` vì không có trưởng phòng). Năm sau (kỳ đã khóa): ENG đề xuất `SUBMITTED`, FIN và ITO phiên bản `SENT`.
+Năm sau nữa (kỳ còn mở): DES đề xuất `RETURNED` để trưởng phòng sửa và gửi lại được (đề xuất chỉ gửi lại khi kỳ còn mở). Điều chỉnh ngân sách trong năm (SBF-11, kỳ năm hiện tại đã khóa): bổ sung cho ENG chờ Người duyệt chi (`PENDING`), chuyển ENG → DES đã duyệt (`APPROVED`).
 DES và FIN đặt `tight: true`: base và dự phòng tính lại theo ngày chạy để các Request lần lượt đạt kết quả kiểm ngân sách đã định (`WITHIN_BASE`, `USES_RESERVE`, `BLOCKED`).
 
 ## Request (MF-1)
@@ -75,9 +77,12 @@ Gia hạn: Zoom `OUTCOME_RECORDED` (nhà cung cấp từ chối).
 
 ## Không dựng được qua API
 
-Xem `docs/reviews/redesign-w8-2026-12-01/OVERNIGHT-DECISIONS-w8-seed.md` (D-20, D-24, D-27, D-29 và các mục liên quan): R36 (một phần), R46, R47 (gói `DEVICE_KEY` bị `PLAN_BOUND_TO_DEVICE`),
-`AWAITING_IT_CLOSE` chỉ có cho dòng nhóm, `BASELINE_NO_HEAD` chỉ do job ghi, nguồn usage cho ứng dụng giao tiếp (Slack, Zoom) bị `USAGE_SOURCE.COMMUNICATION_APP`, tác vụ `RETRY_SCHEDULED` chỉ do connector, gia hạn
-`PROPOSED`/`DECIDED` là luật cũ.
+Xem `docs/reviews/redesign-w8-2026-12-01/OVERNIGHT-DECISIONS-w8-seed.md` (D-20, D-24, D-27, D-29, D-33 trở đi và các mục liên quan):
+
+- R36: Request của ENG1 cho gói Office gắn máy (`DEVICE_KEY`) bị `PLAN_BOUND_TO_DEVICE`; khóa Office chạy bằng kích hoạt thiết bị. R46, R47: không có đường API tới `AWAITING_IT_CLOSE` cho Request đơn lẻ (người gửi chỉ rút trước quyết định đầu, `WITHDRAWAL_AFTER_DECISION`); chỉ **dòng** của Request nhóm có trạng thái này.
+- `BASELINE_NO_HEAD` không do API nào ghi (kể cả job hạn nộp): dùng `BASELINE_NO_PROPOSAL`. Nguồn usage cho ứng dụng giao tiếp (Slack, Zoom): `USAGE_SOURCE.COMMUNICATION_APP`. Tác vụ `RETRY_SCHEDULED` chỉ do bộ kết nối. Gia hạn `PROPOSED`/`DECIDED` là luật cũ (chỉ `OUTCOME_RECORDED`).
+- Điều chỉnh ngân sách SBF-11 không còn trạng thái `DRAFT` (xin là gửi), nên "DRAFT, SENT" của SEED-TABLE §3.9 thành `PENDING` (ENG) và `APPROVED` (ENG → DES).
+- Còn thiếu so với SEED-TABLE, **chưa** dựng (không im lặng): đèn kỳ chốt ENG/DES/FIN/ITO (bước `demo.budget-reviews` chờ hóa đơn của S4); phiên bản `CHANGES_REQUESTED` lịch sử của năm hiện hành (sau khi phiên bản năm đã `APPROVED` không còn tạo thêm được phiên bản cũ; `REJECTED` đã bỏ, QĐ-111ad); hợp đồng PDF, hóa đơn W8-INV-01…10, thẻ phân tích và dữ liệu AI (S4, chờ A3S trên `int`).
 
 ## Chạy
 

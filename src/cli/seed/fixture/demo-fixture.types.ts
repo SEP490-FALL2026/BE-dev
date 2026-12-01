@@ -4,9 +4,9 @@
  * the business rules name (and the demo accounts through the demo account contract), so a fixture can never say "put this row in
  * that state". Every date is an offset from the business day the dataset is applied on (`ctx.today`).
  */
-import type { DemoDepartmentSubstitute, DemoDevice, DemoNewDevice } from './demo-device-fixture.types';
+import type { DemoDevice, DemoNewDevice } from './demo-device-fixture.types';
 
-export type { DemoDepartmentSubstitute, DemoDevice, DemoNewDevice };
+export type { DemoDevice, DemoNewDevice };
 
 export type DemoRole = 'EMPLOYEE' | 'IT_ADMIN' | 'FINANCE' | 'MANAGER';
 
@@ -238,6 +238,24 @@ export interface DemoBudget {
   /** Finance sets the reserve to this share of the base (default: the server's) and gives the reason, which carries the tag of the dataset. */
   reserve?: { percent: number; reason: string };
   note?: string;
+}
+
+/**
+ * An adjustment of the budget of the year (`SBF-11`), asked by Finance once the cycle is locked: the spending approver decides it. Sending is part
+ * of asking (an adjustment is `PENDING`, `APPROVED` or `REJECTED`; there is no draft of one).
+ */
+export interface DemoBudgetAdjustment {
+  /** Tags the reason, so a rerun finds what an earlier run asked. */
+  key: string;
+  kind: 'SUPPLEMENT' | 'TRANSFER';
+  /** The department whose Cost Center gives (a transfer only). */
+  from?: string;
+  /** The department whose Cost Center receives. */
+  to: string;
+  amount: string;
+  reason: string;
+  /** The spending approver approves it; absent: it waits for them (`PENDING`). */
+  decision?: 'APPROVE';
 }
 
 /** A line of `BM-10`: software a department expects to need in the year, for how many people, at what price and for how many months. */
@@ -524,6 +542,8 @@ export interface DemoFixture {
   budgets: DemoBudget[];
   /** The budgets of the next year and of the one after, each left at the stage a demo carries on from. */
   nextYear: DemoNextYear[];
+  /** The adjustments of the budget of the year, asked of the locked cycle (`SBF-11`). */
+  budgetAdjustments: DemoBudgetAdjustment[];
   /** The lines of the `BM-10` file of each department (by code), this year and next; what they leave short of the amount asked is one balancing line. */
   budgetLines: Record<string, DemoBudgetLine[]>;
   requests: DemoRequestScenario[];
@@ -535,8 +555,6 @@ export interface DemoFixture {
   devices: DemoDevice[];
   /** The machines bought after the baseline, entered and handed over before the people of the fixture move. */
   newDevices: DemoNewDevice[];
-  /** Who stands in for a department, named by the Super Admin once the people have moved. */
-  departmentSubstitutes: DemoDepartmentSubstitute[];
   monitoringNotice: DemoMonitoringNotice;
   aiSummaries: string[];
   retiredApplications: string[];
@@ -546,10 +564,8 @@ export interface DemoFixture {
   abruptDeparture: DemoPersonnelEvent;
   departmentSoftware: DemoDepartmentSoftware[];
   softwareProposals: DemoSoftwareProposal[];
-  /** The drafts of the dataset (v5); v4 keeps its one `draft` below. */
+  /** The drafts of the dataset, saved by their owners and never sent (`POST /access-requests/drafts`). */
   drafts?: DemoDraft[];
-  /** A draft that is saved and never sent (its department has no Cost Center, so it cannot be sent). */
-  draft: { requester: string; plan: string; termMonths: number | null };
   /** A report of an error in the seat the request of this key granted. */
   saasIssues: DemoSaasIssue[];
   /** A notice (BM-09) a head sends; it changes nothing until the Super Admin handles it. */

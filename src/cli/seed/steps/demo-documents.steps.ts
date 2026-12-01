@@ -369,15 +369,7 @@ export const DEMO_DOCUMENT_STEPS: readonly DemoStep[] = [
   {
     key: 'demo.purchase-invoices',
     title: 'Hóa đơn mua chờ ký, đã ký, bị trả, đã nộp lại, mua thêm seat và lô K4',
-    needs: [
-      'catalog.subscriptions',
-      'catalog.lots',
-      'catalog.seat-purchases',
-      'requests.R18',
-      'requests.R56',
-      'requests.R62',
-      'org.accounts',
-    ],
+    needs: ['catalog.subscriptions', 'catalog.lots', 'requests.R18', 'requests.R56', 'requests.R62', 'org.accounts'],
     run: invoices,
   },
 ];

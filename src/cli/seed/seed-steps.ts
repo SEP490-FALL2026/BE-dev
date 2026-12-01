@@ -3,19 +3,19 @@ import type { DemoFixture } from './fixture/demo-fixture.types';
 import { SHARED_DEMO_V5 } from './fixture/shared-demo-v5';
 import { ASSET_STEPS } from './steps/assets.steps';
 import { BASELINE_STEPS } from './steps/baseline.steps';
+import { BUDGET_ADJUSTMENT_STEPS } from './steps/budget-adjustments.steps';
 import { budgetSteps } from './steps/budget.steps';
 import { CATALOG_EXTRA_STEPS } from './steps/catalog-extra.steps';
-import { CATALOG_STEPS, SEAT_PURCHASE_STEPS } from './steps/catalog.steps';
+import { CATALOG_STEPS } from './steps/catalog.steps';
 import { CATALOG_LOT_STEPS } from './steps/catalog-lots.steps';
 import { DEMO_STEPS } from './steps/demo.steps';
 import { DEMO_DOCUMENT_STEPS } from './steps/demo-documents.steps';
 import { DEVICE_INITIAL_STEPS, DEVICE_STEPS } from './steps/devices.steps';
 import { NEW_DEVICE_STEPS } from './steps/device-new.steps';
-import { DEPARTMENT_SUBSTITUTE_STEPS } from './steps/department-substitutes.steps';
 import { COLLECTOR_STEPS } from './steps/collector.steps';
 import { STOP_REQUEST_STEPS } from './steps/device-stops.steps';
 import { aiAnalysisSteps } from './steps/ai-analysis.steps';
-import { draftSteps, extraSteps } from './steps/extras.steps';
+import { draftSteps } from './steps/extras.steps';
 import { FINANCE_STEPS } from './steps/finance.steps';
 import { ORGANIZATION_STEPS } from './steps/organization.steps';
 import { PEOPLE_ADMIN_STEPS } from './steps/people-admin.steps';
@@ -43,7 +43,11 @@ const pick = (key: string): DemoStep => {
  * Steps that freeze what they read once written (the target of SBF-20, the snapshots of the monthly closes): they also need every request of the
  * fixture, so a request left in conflict blocks them instead of being frozen into a figure a later `--continue` can no longer correct.
  */
-const AFTER_EVERY_REQUEST: ReadonlySet<string> = new Set(['renewals.adjustments', 'demo.budget-reviews']);
+const AFTER_EVERY_REQUEST: ReadonlySet<string> = new Set([
+  'renewals.adjustments',
+  'demo.budget-reviews',
+  'demo.budget-adjustments',
+]);
 
 function afterRequests(steps: readonly DemoStep[], fixture: DemoFixture): DemoStep[] {
   return steps.map((step) =>
@@ -54,28 +58,20 @@ function afterRequests(steps: readonly DemoStep[], fixture: DemoFixture): DemoSt
 }
 
 /**
- * Steps written for the data of the earlier dataset (v4): a Request, a person or a subscription of it is named in the step. They stay out of the
- * list until the package that gives v5 its own (S4 for the invoices and the analysis levels) takes them back.
+ * Steps that wait for the package that gives v5 its invoices and analysis levels (S4, which needs the marker of a simulated invoice that the AI
+ * lane writes): they name Requests, contracts and invoices of the dataset that was replaced and would conflict or write nothing useful on v5.
  */
-const V4_ONLY_STEPS: ReadonlySet<string> = new Set([
-  'requests.draft',
-  'catalog.seat-purchases',
-  'catalog.retirement',
-  'personnel.department-substitutes',
+const WAITS_FOR_S4: ReadonlySet<string> = new Set([
   'ai.short-reason',
   'ai.analysis-levels',
-  'demo.budget-adjustments',
-  'demo.out-of-process',
-  'demo.machine-account',
-  'demo.renewal',
   'demo.contracts',
   'demo.purchase-invoices',
   'demo.budget-reviews',
 ]);
 
-/** v5 reuses the generic steps and drops what only v4 can run; a need on a step that is not in the list is dropped with it. */
+/** v5 leaves out the steps that wait for S4; a need on a step that is not in the list is dropped with it. */
 function forFixture(steps: DemoStep[], fixture: DemoFixture): DemoStep[] {
-  const kept = steps.filter((step) => !V4_ONLY_STEPS.has(step.key));
+  const kept = steps.filter((step) => !WAITS_FOR_S4.has(step.key));
   const keys = new Set(kept.map((step) => step.key));
   const ofAbruptLeaver = fixture.requests
     .filter((request) => request.requester === fixture.abruptDeparture.employee && !request.phase)
@@ -114,15 +110,12 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     pick('budget.cycles'),
     ...budgetSteps(),
     ...requestSteps(fixture.requests.filter((request) => request.target !== 'CANCELLED')),
-    ...SEAT_PURCHASE_STEPS,
     ...RETURN_STEPS,
     ...SAAS_ISSUE_STEPS,
-    ...extraSteps(),
     ...draftSteps(),
     // The machines handed to the two people who leave come before their records of departure, which look for an open registration to take back.
     ...NEW_DEVICE_STEPS,
     ...PERSONNEL_STEPS,
-    ...DEPARTMENT_SUBSTITUTE_STEPS,
     ...NOTICE_STEPS,
     ...ABRUPT_DEPARTURE_STEPS,
     ...ABRUPT_REVOCATION_STEPS,
@@ -137,7 +130,7 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     // Last: the invoices, the closes of the months and the adjustments read what the requests and seats above hold; the policy published
     // again changes the version every checklist answers, so it comes after every decision of the dataset.
     ...DEMO_DOCUMENT_STEPS,
-    ...afterRequests(DEMO_STEPS, fixture),
+    ...afterRequests([...BUDGET_ADJUSTMENT_STEPS, ...DEMO_STEPS], fixture),
     ...POLICY_ACK_STEPS,
   ];
 }

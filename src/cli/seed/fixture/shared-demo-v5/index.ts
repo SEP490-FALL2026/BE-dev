@@ -1,5 +1,5 @@
 import type { DemoFixture } from '../demo-fixture.types';
-import { SHARED_DEMO_V5_CATALOG } from './catalog';
+import { RETIRED_APPLICATIONS_V5, SHARED_DEMO_V5_CATALOG } from './catalog';
 import { SHARED_DEMO_V5_FINANCE } from './finance';
 import { ORGANIZATION_V5 } from './organization';
 import { DEVICES_V5 } from './devices';
@@ -50,13 +50,10 @@ export const SHARED_DEMO_V5: DemoFixture = {
   drafts: DRAFTS,
   // Office keys: 8 bought, 30 activations each; the Visio store stays empty on purpose (R26 waits for IT to enter keys).
   keys: [{ lot: 'm365-office-stock', count: 8, maxActivations: 30 }],
-  departmentSubstitutes: [],
   ...DEVICES_V5,
   ...SERVICE_V5,
   aiSummaries: [],
-  retiredApplications: [],
+  retiredApplications: [...RETIRED_APPLICATIONS_V5],
   ...SOFTWARE_LIST_V5,
-  // The drafts of v5 are written by S2a (D01, D02, G04); this one only fills the field v4 reads.
-  draft: { requester: 'NV-ENG1', plan: 'chatgpt-team', termMonths: 3 },
   ...NOTICES_V5,
 };
