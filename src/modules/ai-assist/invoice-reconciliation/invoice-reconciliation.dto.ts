@@ -1,22 +1,10 @@
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
-import { RECONCILIATION_FIELDS } from './reconciliation.policy';
+import { purchaseInvoiceReconciliationSnapshotSchema } from '../../requests/public/requests-invoice-reconciliation.types';
 
-const value = z.union([z.number().int(), z.string(), z.strictObject({ amount: z.string(), currency: z.string() })]);
-const row = z.strictObject({
-  field: z.enum(RECONCILIATION_FIELDS),
-  entered: value,
-  approved: value.nullable(),
-  file: value.nullable(),
-  mismatch: z.boolean(),
-  fileMismatch: z.boolean(),
-});
 const reconciliation = z.strictObject({
-  reconciliation: z.strictObject({
-    rows: z.array(row).length(RECONCILIATION_FIELDS.length),
-    flags: z.array(z.enum(['OVER_APPROVED', 'OUTSIDE_TERM', 'NO_EXPECTED_AMOUNT'])).max(3),
-  }),
+  reconciliation: purchaseInvoiceReconciliationSnapshotSchema,
 });
 
 export class InvoiceReconciliationParamDto extends createZodDto(z.strictObject({ id: z.uuid() })) {}
