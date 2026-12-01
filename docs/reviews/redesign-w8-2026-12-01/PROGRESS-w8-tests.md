@@ -182,3 +182,19 @@ Xem `OVERNIGHT-DECISIONS-w8-tests.md`. Không có kết luận full suite xanh.
 | T6  | 46504878614 | 272    | 365     | 18  | failure  |
 
 Cả3run HTTP/inband/E2E xanh; quality4 unit clock src đỏ (994passed suites/10919passed tests). T6 mới18=14 doT2SQLenum+4 unit ngoài làn. Các số này pin02a65003, CHƯA đại diện rollback/repair đang làm. Full artifacts NOTE MD/CodexCron/w8-ci-ID/{summary.json,remaining-groups.json,resolved.txt,remaining.txt,new.txt,message-changes.json}.
+
+## Vòng R2 (02/12, Sonnet) — 149 tên còn đỏ
+
+Quy trình: đọc `pkg/remaining-149-classified.md`, sửa S-1 và đổi người giữ máy ở src (hai commit `fix(...)`), rồi fixture/kỳ vọng theo nhóm thư mục; mỗi vòng đẩy `origin fix/w8-tests` và chạy CI tay.
+Kiểm local mỗi lần: `tsc --noEmit`, eslint đúng file đổi, `arch:check`, `rules:check`, `test:gates` (371 test), `test:discovery`, `arch:docs:check`, jest unit catalog/devices/licensing-provisioning. Không chạy integration/HTTP/Docker local.
+
+| Mốc | Run | Hết đỏ (trong 149) | Còn lại (trong 149) | Tên đỏ mới | Ghi chú |
+| --- | --- | --- | --- | --- | --- |
+| R2-1 `22a2a2777` | 46571175148 | 45 | 104 | 1 | gate `test-size`: một spec 817 dòng (đã sửa ở R2-3) |
+| R2-2 `210fb13a3` | 46573206159 | 128 | 21 | 2 | gate `test-size` và `test-support-structure` (provisioning-harness 425 dòng); đã sửa |
+| R2-3 `e45241971` | 46575588865 | 130 | 19 | 0 | gates xanh; còn lại là ca đã sửa ở mốc sau + 3 ca avoided-cost |
+| R2-4 `bf2ef370c` | 46577326987 | 141 | 8 | 0 | còn usage-device-scope (422: body holder-change thiếu `softwareRemoval`) và 3 ca avoided-cost |
+| R2-5 `08e7ed356` | 46581238868 | 146 | 3 | 0 | HTTP/inband/e2e xanh; integration còn đúng 3 tên (D-38); `quality` đỏ ở bước `Audit production dependencies` (ngoài phạm vi test) |
+
+Còn đỏ sau R2-5 (mỗi ca có lý do ở `OVERNIGHT-DECISIONS-w8-tests.md` D-38, cần Owner/Opus chốt thiết kế):
+`pool-grant-avoided-cost` "R-E06 K2 ... 14/07", `pool-grant-avoided-cost` "R-E06: nothing is recorded for a grant with a purchase ...", `k4-key-pool-grant` "BR-MF1-09c".

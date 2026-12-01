@@ -408,3 +408,15 @@ Skill đã đọc: xem `PROGRESS-w8-tests.md` (Skill Preflight).
 - Nguồn không còn phát `VENDOR_ADMINS_BELOW_MINIMUM` lúc chặn; phát `WORKSPACE_ADMIN_NOT_WORKING` cho IT phụ trách workspace mỗi workspace một lần,
   kể cả khi còn admin khác làm việc (`workingAdminCount` 1). Ca [50] "không báo ai" vì thế đổi thành "báo, count 1". Hoàn tác: nếu Owner muốn chỉ báo khi
   còn 0 admin thì đó là đổi nguồn, không phải làn test.
+
+## D-38 — R2 — ba ca avoided-cost chưa sửa (cần quyết định thiết kế)
+
+- Ca: `pool-grant-avoided-cost` "R-E06 K2 ... 14/07" [41], "R-E06: nothing is recorded for a grant with a purchase..." [42], `k4-key-pool-grant` "BR-MF1-09c" [97].
+- Lý do: số "tránh được" ghi ở `requests/grant/grant-settlement.service.ts:100-107`, chỉ chạy khi gate thật báo kết quả. Gate giả của `ProvisioningHarness`
+  (`FakeGrantGate.reportOutcome`) chỉ đẩy vào mảng nên bảng `pool_grant_avoided_costs` luôn rỗng. K2 theo QĐ-116as lấy số tiền cam kết năm của Request thật
+  (`pool-grant-release.policy.ts:39-45`), K4 lấy số tiền Request (`requestAmount`), `months` luôn null: cả ba cần Request thật đi hết duyệt nhu cầu, duyệt chi và cấp qua gate thật,
+  rồi đối chiếu con số với ngân sách theo ngày chạy. Spec hiện dùng `ProvisioningHarness` (gate giả); đổi sang `RequestHarness` kéo theo viết lại cả file
+  (các ca K1, P0-05 đang xanh dùng `h.granted` giả).
+- Phương án đề xuất: một spec mới trên `RequestHarness` (mẫu `transfer-effective-grace`: `waitingForApprover`, `decideSpend`, `grant`, `claim`, `complete`) với ngày nghiệp vụ cố định,
+  thay ba ca cũ; cần Owner/Opus chốt công thức kỳ vọng K2 (QĐ-116as). Không đoán số rồi để đỏ tên mới.
+- Không xóa, không nới assertion; ba tên vẫn đỏ như trước R2.

@@ -185,3 +185,5 @@ Mỗi dòng là một ca B (nguồn và QĐ khớp, kỳ vọng cũ là luật c
 | assessment-queue | 17 | 17 | [127] viết lại |
 
 Đếm bằng `grep -cE "^\s*it(\.each)?\(|^\s*it\.each"` trên `46a8fe8a4` và trên HEAD của nhánh. Tổng xóa 13 ca (đúng danh sách Owner), viết lại 5 ca [85][86][67][113][127].
+
+Ghi chú di chuyển: `access-request-new-software` 43 -> 42 `it(` và thêm `access-request-assessor-in-charge.integration-spec.ts` (1 `it`): ca "IT làm thay tạm điền đánh giá" chuyển sang file riêng vì file cũ chạm trần 800 dòng của gate `test-size`; nội dung ca viết lại theo QĐ-118d/e (ở bảng trên).
