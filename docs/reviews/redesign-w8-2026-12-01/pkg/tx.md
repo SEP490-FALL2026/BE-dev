@@ -1,3 +1,7 @@
+# Owner approval 02/12 supersedes the historical proposal below
+
+All16 proposed cases approved and removed in T7; retained6 cases and current source unchanged. Actual counts/evidence: [t7.md](t7.md). Historical TX analysis follows.
+
 # TX — ứng viên dọn test, chưa được duyệt xóa
 
 Skill đã đọc: danh sách Skill Preflight ở `../PROGRESS-w8-tests.md`, gồm debugging,
