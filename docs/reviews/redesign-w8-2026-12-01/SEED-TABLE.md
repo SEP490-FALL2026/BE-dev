@@ -29,7 +29,7 @@
 | NV-SA   | Hệ thống Quản trị | `system.admin@saoviet.example` | SUPER_ADMIN                | ADMIN | Tổ chức, tài khoản, tham số, chính sách, audit, sự kiện nhân sự                                   |
 | NV-CEO  | Nguyễn Văn An     | `an.nguyen@…`                  | SPENDING_APPROVER          | FIN   | Duyệt chi; quyết phiên bản ngân sách; không là bên của Request                                    |
 | NV-FINH | Phan Thị Ngọc     | `ngoc.phan@…`                  | MANAGER (trưởng FIN)       | FIN   | Duyệt nhu cầu FIN; đề xuất ngân sách; ghế Figma không hoạt động 95 ngày; bẫy Slack                |
-| NV-FIN1 | Trịnh Văn Phúc    | `phuc.trinh@…`                 | FINANCE (một người)        | FIN   | Kỳ ngân sách, hóa đơn, đối soát, thuế                                                             |
+| NV-FIN1 | Trịnh Văn Phúc    | `phuc.trinh@…`                 | FINANCE (một người)        | FIN   | Kỳ ngân sách, hóa đơn, đối soát                                                                   |
 | NV-FIN2 | Dương Thị Thảo    | `thao.duong@…`                 | EMPLOYEE                   | FIN   | Request bị chặn; **nghỉ việc có báo trước (ngày cuối `D0 + 10`)**                                 |
 | NV-ENGH | Lê Minh Cường     | `cuong.le@…`                   | MANAGER (trưởng ENG)       | ENG   | Duyệt nhu cầu, trình lô, Request nhóm; Request tự gửi một bước                                    |
 | NV-ENG1 | Phạm Thu Dung     | `dung.pham@…`                  | EMPLOYEE                   | ENG   | Phiếu T01; nhiều ghế; hoàn trả; máy SV-LT-001                                                     |
@@ -72,7 +72,7 @@ Giá VND/ghế/tháng, **làm tròn từ giá niêm yết công khai theo tỷ g
 - Ứng dụng: Microsoft 365, Google Workspace, Slack, Zoom, Figma, Canva, GitHub, Adobe, Jira, ChatGPT (10 SaaS bên ngoài). **Không seed phần mềm nội bộ** (ứng dụng `INTERNAL`, gói K5): Cổng Nhân sự Nội bộ (P14) đã bỏ (Owner 02/12, D-n SR2); Request nội bộ R27, R28, R50 chuyển sang gói SaaS (R27 ENG3·Zoom, R28 ENG2·Adobe, R50 ENG4·Jira). Thêm một ứng dụng đã ngừng dùng ngoài 10 (Skype for Business, §3.12).
 - **Ghế nền (baseline):** ghế người đang giữ từ trước hệ thống (nhập baseline rồi đóng baseline) = cột "Giữ" trừ các ghế do Request đã cấp (R31–R39, khoảng 9 ghế); người giữ cụ thể chốt ở S1 theo §3.10. Mọi ghế nền cấp lùi ngày hợp lệ. Ghế nền của người nghỉ đột ngột NV-ENG4: P07, P09.
 - **Ngân sách:** năm `Y` — mỗi Cost Center có **phiên bản `APPROVED` hiện hành** (`INITIAL`) để kiểm ngân sách của Request chạy: ENG 90.000.000; DES 52.000.000 (sát mức ⟹ dùng dự phòng/bị chặn); FIN 14.000.000 (nhỏ ⟹ bị chặn); ITO 25.000.000; Trần năm 6,0 tỷ, Dự phòng kho 300 triệu. Kỳ **`Y+1`** mở để các phòng đề xuất (§3.9). Con số tinh chỉnh ở S1 để đèn kỳ chốt ra đủ XANH/VÀNG/ĐỎ.
-- **Hợp đồng/hóa đơn mua:** 5 hợp đồng có PDF (Microsoft, Adobe, Figma, Slack, Jira), hóa đơn W8-INV-01…10 (§3.12), thuế 5 nhà cung cấp.
+- **Hợp đồng/hóa đơn mua:** 5 hợp đồng có PDF (Microsoft, Adobe, Figma, Slack, Jira), hóa đơn W8-INV-01…10 (§3.12); **không** có hồ sơ thuế nhà cung cấp (Owner 02/12 — ước tính thuế theo hồ sơ mặc định T2).
 
 ## 3. Theo luồng: bản ghi, trạng thái, ai thấy
 
