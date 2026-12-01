@@ -74,7 +74,7 @@ describe('decision-analysis rules', () => {
 
   it.each([
     ['Tôi chưa từng dùng công cụ thiết kế nào, cần Figma để tạo mẫu.', 'chưa từng dùng công cụ thiết kế nào'],
-    ['Tôi không có công cụ thiết kế để làm mẫu cho khách hàng.', 'không có công cụ thiết kế'],
+    ['Tôi không có công cụ thiết kế, cần dựng mẫu cho khách hàng.', 'không có công cụ thiết kế'],
     ['I have never used any design tools and need one to design a prototype.', 'never used any design tools'],
     ["I don't have any design software and need one to create a prototype.", "don't have any design software"],
   ])('reads a denial of same-group tool use with the model disabled', (businessReason, quote) => {
@@ -104,6 +104,20 @@ describe('decision-analysis rules', () => {
       toolName: 'Figma',
       groupName: 'Thiết kế & sáng tạo',
     });
+    expect(levelOf(findingsOf({ ...request, businessReason, facts: [held] }, null))).toBe('CONSIDER');
+  });
+
+  it.each([
+    'Khách hàng không có công cụ thiết kế, nên tôi cần Figma.',
+    'Đối tác chưa từng dùng công cụ thiết kế nào, nên tôi cần Figma.',
+    'Không phải em chưa dùng công cụ thiết kế nào.',
+    'không có công cụ để vẽ mockup cho dự án.',
+    'Em không có công cụ thiết kế để vẽ 3D.',
+    'Em chưa dùng công cụ thiết kế nào để dựng 3D.',
+    'Em chưa bao giờ dùng công cụ thiết kế nào?',
+    'It is not that I never used any design tools.',
+  ])('leaves a third-party or qualified denial at CONSIDER: %s', (businessReason) => {
+    const held = fact('SAME_GROUP_HELD', { label: 'Canva', groupName: 'Thiết kế & sáng tạo' });
     expect(levelOf(findingsOf({ ...request, businessReason, facts: [held] }, null))).toBe('CONSIDER');
   });
 
