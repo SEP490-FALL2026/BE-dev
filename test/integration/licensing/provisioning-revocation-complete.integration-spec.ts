@@ -223,6 +223,9 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       ...extra,
     });
     const leaving = () => ({ k1Checklist: k1Checklist('DEPARTURE') });
+    /** The K1 rights of the plan of the subscription in force today: a K1 right has no subscription, so `freeSeats` is null and does not tell if the seat is held (QĐ-115m). */
+    const heldK1 = async (subscriptionId: string): Promise<number> =>
+      (await h.assignmentsOf({ planId: await h.planOf(subscriptionId), activeOnly: 'true' })).length;
     const x = () => h.inDays(36);
 
     it('AC-5: locking the company account takes nothing back, and a completion without the state of the access is not stored', async () => {
@@ -238,6 +241,7 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       await unchanged(assignmentId, taskId);
       // QĐ-115m: a K1 right has no subscription, so it has no free seats to count (the seat-usage of a K1 subscription of before says null).
       expect(await h.freeSeats(subscriptionId)).toBeNull();
+      expect(await heldK1(subscriptionId)).toBe(1);
       expect(h.codeOf(await h.revoked(taskId, renewal({ paidThroughOn: x() })).expect(422))).toBe(
         'REVOCATION.ACCESS_STATE_REQUIRED',
       );
@@ -272,6 +276,7 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       const holder = (await h.assignmentsOf({ planId: await h.planOf(subscriptionId) }))[0].employeeId;
       // QĐ-115m: a K1 right has no subscription, so it has no free seats to count (the seat-usage of a K1 subscription of before says null).
       expect(await h.freeSeats(subscriptionId)).toBeNull();
+      expect(await heldK1(subscriptionId)).toBe(1);
 
       const done = taskOf(
         await h
@@ -293,6 +298,7 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       });
       expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: x() });
       expect(await h.freeSeats(subscriptionId)).toBeNull();
+      expect(await heldK1(subscriptionId)).toBe(1);
       const listed = h.dataOf<{ items: RevocationTaskWire[] }>(await h.list({ pageSize: 100 }).expect(200)).items;
       expect(listed.find((item) => item.id === taskId)?.revocation).toMatchObject({
         terminating: true,
@@ -344,6 +350,7 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       });
       expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: cutOn });
       expect(await h.freeSeats(subscriptionId)).toBeNull();
+      expect(await heldK1(subscriptionId)).toBe(0);
       expect((await h.auditEvents('ProvisioningTask', taskId)).at(-1)).toMatchObject({
         action: 'PROVISIONING_TASK.ACCESS_CUT',
         after: { accessState: 'CUT', accessCutOn: cutOn, validUntil: cutOn, shortened: true },
@@ -391,6 +398,7 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
 
       expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: h.today() });
       expect(await h.freeSeats(subscriptionId)).toBeNull();
+      expect(await heldK1(subscriptionId)).toBe(0);
       expect(await h.revocationOf(taskId)).toMatchObject({ revocation: { terminating: false } });
     });
 
