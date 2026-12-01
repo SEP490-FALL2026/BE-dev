@@ -291,8 +291,8 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
   }, 300000);
 
   it('reports a record of the dataset changed since as a conflict, and leaves it as it was', async () => {
-    // An IT Admin publishes an allowlist with one tool of the two (v5 declares no tax profile any more, Owner 02/12/2026, so the allowlist
-    // is the record that drifts): the dataset's record no longer matches the fixture.
+    // An IT Admin publishes an allowlist with one more tool than the dataset declares (v5 declares no tax profile any more, Owner 02/12/2026, so the
+    // allowlist is the record that drifts): the dataset's record no longer matches the fixture.
     const itAdmin = await request(ctx.app.getHttpServer())
       .post('/api/v1/auth/login')
       .send({ email: 'quan.ly@saoviet.example', password: secrets.demoAccountPassword });
@@ -302,13 +302,17 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
       .set('Authorization', `Bearer ${itToken}`)
       .expect(200);
     const tools = (entries.body as { data: { items: Array<{ key: string; application: { id: string } }> } }).data.items;
-    expect(tools).toHaveLength(2);
+    expect(tools.map((tool) => tool.key)).toEqual(['CODEX']);
+    const other = await ctx.sql.query<{ id: string }>(`SELECT id FROM applications WHERE name = 'Jira'`);
     await request(ctx.app.getHttpServer())
       .post('/api/v1/collector-allowlist-versions')
       .set('Authorization', `Bearer ${itToken}`)
       .send({
         reason: 'Đổi tay sau seed',
-        aiTools: [{ tool: tools[0].key, applicationId: tools[0].application.id }],
+        aiTools: [
+          { tool: tools[0].key, applicationId: tools[0].application.id },
+          { tool: 'CLAUDE_CODE', applicationId: other.rows[0].id },
+        ],
       })
       .expect(201);
     const before = await businessRows();

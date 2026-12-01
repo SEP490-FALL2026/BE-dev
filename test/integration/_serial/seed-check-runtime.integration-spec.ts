@@ -52,8 +52,8 @@ async function productionApplyDriver(apiUrl: string): Promise<void> {
 
 /**
  * What the dataset leaves of the company machines (shared-demo-v5, as the real seed of 01/12/2026 gave it): five old machines kept under their
- * own code and four new ones the system numbered, one machine disposed and one broken, four activations of the Office key lot, none from
- * before the system, and a task of return for each of the two people who leave.
+ * own code and five new ones the system numbered, one machine disposed and one broken, four activations of the Office key lot, none from
+ * before the system, and a task of return for each of the three people who leave (DES3 with notice, ENG4 and ENG6 at once).
  */
 async function expectCompanyMachines(sql: HttpTestApp['sql']): Promise<void> {
   const one = async <T>(text: string): Promise<T> => (await sql.query(text)).rows[0] as T;
@@ -69,7 +69,9 @@ async function expectCompanyMachines(sql: HttpTestApp['sql']): Promise<void> {
         `SELECT asset_code FROM managed_devices WHERE asset_code_origin = 'GENERATED' ORDER BY asset_code`,
       )
     ).rows,
-  ).toEqual(['LAP-26-0001', 'LAP-26-0002', 'LAP-26-0003', 'LAP-26-0004'].map((asset_code) => ({ asset_code })));
+  ).toEqual(
+    ['LAP-26-0001', 'LAP-26-0002', 'LAP-26-0003', 'LAP-26-0004', 'LAP-26-0005'].map((asset_code) => ({ asset_code })),
+  );
   expect(await one(`SELECT count(*)::int AS n FROM managed_devices WHERE retirement_kind = 'DISPOSED'`)).toEqual({
     n: 1,
   });
@@ -105,7 +107,7 @@ async function expectCompanyMachines(sql: HttpTestApp['sql']): Promise<void> {
   expect(keys.initial_rows).toBe(0);
   expect(
     (await sql.query(`SELECT state, count(*)::int AS n FROM device_return_tasks GROUP BY 1 ORDER BY 1`)).rows,
-  ).toEqual([{ state: 'OPEN', n: 2 }]);
+  ).toEqual([{ state: 'OPEN', n: 3 }]);
 }
 
 if (process.argv[2] === '--runtime-seed-driver') {
