@@ -157,12 +157,14 @@ describe('what happens past the renewal day', () => {
   });
 
   it('tells of a subscription that expired with seats still assigned, with or without the end date', () => {
-    for (const endDate of ['2026-12-08', null]) {
+    for (const [endDate, suffix] of [
+      ['2026-12-08', ' Thuê bao kết thúc 08/12/2026.'],
+      [null, ''],
+    ] as const) {
       const params = { subscriptionId: SUB, baseDate: '2026-12-08', endDate };
       expect(render('SUBSCRIPTION_EXPIRY_MARKED', params, 'vi')).toEqual({
         title: 'Thuê bao hết hạn chưa gia hạn',
-        message:
-          'Đã qua ngày gia hạn 08/12/2026 mà thuê bao Figma Pro chưa ghi kết quả và vẫn còn quyền đang gán. Quyền có thể bị nhà cung cấp tạm ngưng.',
+        message: `Đã qua ngày gia hạn 08/12/2026 mà thuê bao Figma Pro chưa ghi kết quả và vẫn còn quyền đang gán. Quyền có thể bị nhà cung cấp tạm ngưng.${suffix}`,
       });
       expect(render('SUBSCRIPTION_EXPIRY_MARKED', params, 'en').title).toBe('Subscription expired without renewal');
     }

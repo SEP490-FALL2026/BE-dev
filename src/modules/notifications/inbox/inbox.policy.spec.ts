@@ -254,12 +254,21 @@ describe('the notices of the renewal of a subscription (a06, EP-11)', () => {
       'subscriptionId',
       'choice',
       'quantity',
+      'previousQuantity',
       'outcome',
+      'renewalOn',
       'nextSubscriptionId',
       'substitute',
     ],
-    SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: ['subscriptionId', 'baseDate', 'renewalId'],
-    SUBSCRIPTION_EXPIRY_MARKED: ['subscriptionId', 'baseDate', 'endDate'],
+    SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: [
+      'subscriptionId',
+      'baseDate',
+      'renewalId',
+      'purchasedQuantity',
+      'chosenQuantity',
+      'responsibleItAdminEmployeeId',
+    ],
+    SUBSCRIPTION_EXPIRY_MARKED: ['subscriptionId', 'baseDate', 'endDate', 'responsibleItAdminEmployeeId'],
   } as const;
 
   it('pins the keys of each of the ten codes (the Business Owner notice is gone, `QĐ-111g`), so a new key is a decision and not an accident', () => {

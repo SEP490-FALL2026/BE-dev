@@ -83,8 +83,13 @@ const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly str
   STEP_SLA_ESCALATION: ['holderEmployeeId'],
   STEP_SLA_NO_SUPERIOR: ['holderEmployeeId'],
   OUT_OF_PROCESS_CASE_REPORTED: ['applicationId', 'vendorId'],
-  SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: ['renewalId'],
-  SUBSCRIPTION_EXPIRY_MARKED: ['endDate'],
+  SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: [
+    'renewalId',
+    'purchasedQuantity',
+    'chosenQuantity',
+    'responsibleItAdminEmployeeId',
+  ],
+  SUBSCRIPTION_EXPIRY_MARKED: ['endDate', 'responsibleItAdminEmployeeId'],
   // A row of before `SBF-20` v3.1 has no `commitment`; one of after has no `milestoneDays`, and `renewalId` is null.
   SUBSCRIPTION_RENEWAL_ALERT: [
     'renewalId',
@@ -96,7 +101,7 @@ const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly str
     'responsibleItAdminEmployeeId',
   ],
   SUBSCRIPTION_RENEWAL_KEPT: ['workspaceId'],
-  SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED: ['quantity', 'nextSubscriptionId'],
+  SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED: ['quantity', 'previousQuantity', 'renewalOn', 'nextSubscriptionId'],
   SUBSCRIPTION_RENEWAL_RED_ALERT: ['audience', 'purchasedQuantity', 'workspaceId', 'responsibleItAdminEmployeeId'],
   SUBSCRIPTION_SEATS_INCREASED: ['requestId'],
   TRANSFER_RIGHTS_REVOKING: ['toDepartmentId'],

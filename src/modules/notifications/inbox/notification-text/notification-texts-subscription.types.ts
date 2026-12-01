@@ -102,10 +102,10 @@ export const SUBSCRIPTION_TEXTS = {
       message: {
         by: 'substitute',
         cases: {
-          true: 'Kết quả điều chỉnh thuê bao {subscriptionId:name}: {choice:enum}[ {quantity} seat], nhà cung cấp {outcome:enum}. Kết quả được một IT Admin khác ghi thay IT Admin phụ trách.',
+          true: 'Kết quả điều chỉnh thuê bao {subscriptionId:name}: {choice:enum}[ {quantity} seat][ (kỳ trước: {previousQuantity})], nhà cung cấp {outcome:enum}.[ Kỳ mới bắt đầu {renewalOn:date}.] Kết quả được một IT Admin khác ghi thay IT Admin phụ trách.',
         },
         otherwise:
-          'Kết quả điều chỉnh thuê bao {subscriptionId:name}: {choice:enum}[ {quantity} seat], nhà cung cấp {outcome:enum}.',
+          'Kết quả điều chỉnh thuê bao {subscriptionId:name}: {choice:enum}[ {quantity} seat][ (kỳ trước: {previousQuantity})], nhà cung cấp {outcome:enum}.[ Kỳ mới bắt đầu {renewalOn:date}.]',
       },
     },
     en: {
@@ -113,10 +113,10 @@ export const SUBSCRIPTION_TEXTS = {
       message: {
         by: 'substitute',
         cases: {
-          true: 'Adjustment of subscription {subscriptionId:name}: {choice:enum}[ {quantity} seats], vendor {outcome:enum}. Recorded by another IT Admin on behalf of the IT Admin in charge.',
+          true: 'Adjustment of subscription {subscriptionId:name}: {choice:enum}[ {quantity} seats][ (previously {previousQuantity})], vendor {outcome:enum}.[ The new period starts {renewalOn:date}.] Recorded by another IT Admin on behalf of the IT Admin in charge.',
         },
         otherwise:
-          'Adjustment of subscription {subscriptionId:name}: {choice:enum}[ {quantity} seats], vendor {outcome:enum}.',
+          'Adjustment of subscription {subscriptionId:name}: {choice:enum}[ {quantity} seats][ (previously {previousQuantity})], vendor {outcome:enum}.[ The new period starts {renewalOn:date}.]',
       },
     },
   },
@@ -187,12 +187,12 @@ export const SUBSCRIPTION_TEXTS = {
     vi: {
       title: 'Sự cố gia hạn ngoài ý muốn',
       message:
-        'Thuê bao {subscriptionId:name} có thể đã được nhà cung cấp tự gia hạn vào {baseDate:date} ngoài ý muốn. Vui lòng kiểm tra với nhà cung cấp.',
+        'Thuê bao {subscriptionId:name}[ ({purchasedQuantity} seat)] có thể đã được nhà cung cấp tự gia hạn vào {baseDate:date} ngoài ý muốn[; IT Admin đã ghi {chosenQuantity} seat]. Vui lòng kiểm tra với nhà cung cấp.[ IT Admin phụ trách: {responsibleItAdminEmployeeId:name}.]',
     },
     en: {
       title: 'Unintended renewal',
       message:
-        'Subscription {subscriptionId:name} may have been renewed by the vendor on {baseDate:date} unintentionally. Please check with the vendor.',
+        'Subscription {subscriptionId:name}[ ({purchasedQuantity} seats)] may have been renewed by the vendor on {baseDate:date} unintentionally[; the IT Admin recorded {chosenQuantity} seats]. Please check with the vendor.[ IT Admin in charge: {responsibleItAdminEmployeeId:name}.]',
     },
   },
   // Sent past the `end` of a period that does not renew by itself (a year, or a month with an end date) with nothing recorded.
@@ -200,12 +200,12 @@ export const SUBSCRIPTION_TEXTS = {
     vi: {
       title: 'Thuê bao hết hạn chưa gia hạn',
       message:
-        'Đã qua ngày gia hạn {baseDate:date} mà thuê bao {subscriptionId:name} chưa ghi kết quả và vẫn còn quyền đang gán. Quyền có thể bị nhà cung cấp tạm ngưng.',
+        'Đã qua ngày gia hạn {baseDate:date} mà thuê bao {subscriptionId:name} chưa ghi kết quả và vẫn còn quyền đang gán. Quyền có thể bị nhà cung cấp tạm ngưng.[ Thuê bao kết thúc {endDate:date}.][ IT Admin phụ trách: {responsibleItAdminEmployeeId:name}.]',
     },
     en: {
       title: 'Subscription expired without renewal',
       message:
-        'The renewal day {baseDate:date} of subscription {subscriptionId:name} has passed with no outcome recorded while seats are still assigned. The vendor may suspend them.',
+        'The renewal day {baseDate:date} of subscription {subscriptionId:name} has passed with no outcome recorded while seats are still assigned. The vendor may suspend them.[ The subscription ends on {endDate:date}.][ IT Admin in charge: {responsibleItAdminEmployeeId:name}.]',
     },
   },
   SUBSCRIPTION_SEATS_INCREASED: {

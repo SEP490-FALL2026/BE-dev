@@ -212,3 +212,85 @@ describe('notify-clarity T13: SUBSCRIPTION_RENEWAL_ALERT, RED_ALERT and KEPT', (
     );
   });
 });
+
+describe('notify-clarity T14: OUTCOME_RECORDED, AUTO_RENEWAL_INCIDENT and EXPIRY_MARKED', () => {
+  it('renders previousQuantity and renewalOn on SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED and hides renewalOn on CANCEL', () => {
+    const reduced = {
+      subscriptionId: SUB,
+      choice: 'REDUCE',
+      quantity: 8,
+      previousQuantity: 10,
+      outcome: 'AS_DECIDED',
+      renewalOn: '2027-01-01',
+      substitute: false,
+    };
+    expect(renderNotificationText('SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED', reduced, 'vi', NAMES).message).toBe(
+      'Kết quả điều chỉnh thuê bao Figma Annual: giảm 8 seat (kỳ trước: 10), nhà cung cấp đồng ý. Kỳ mới bắt đầu 01/01/2027.',
+    );
+    expect(renderNotificationText('SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED', reduced, 'en', NAMES).message).toBe(
+      'Adjustment of subscription Figma Annual: reduce 8 seats (previously 10), vendor agreed. The new period starts 01 Jan 2027.',
+    );
+    const cancelled = { ...reduced, choice: 'CANCEL', quantity: 0, renewalOn: null, substitute: true };
+    expect(renderNotificationText('SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED', cancelled, 'vi', NAMES).message).toBe(
+      'Kết quả điều chỉnh thuê bao Figma Annual: hủy (kỳ trước: 10), nhà cung cấp đồng ý. Kết quả được một IT Admin khác ghi thay IT Admin phụ trách.',
+    );
+    expect(renderNotificationText('SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED', cancelled, 'en', NAMES).message).toBe(
+      'Adjustment of subscription Figma Annual: cancel (previously 10), vendor agreed. Recorded by another IT Admin on behalf of the IT Admin in charge.',
+    );
+  });
+
+  it('renders seats and responsible IT Admin on AUTO_RENEWAL_INCIDENT and endDate on EXPIRY_MARKED', () => {
+    const incident = {
+      subscriptionId: SUB,
+      baseDate: '2026-12-31',
+      purchasedQuantity: 10,
+      chosenQuantity: 6,
+      responsibleItAdminEmployeeId: IT,
+    };
+    expect(renderNotificationText('SUBSCRIPTION_AUTO_RENEWAL_INCIDENT', incident, 'vi', NAMES).message).toBe(
+      'Thuê bao Figma Annual (10 seat) có thể đã được nhà cung cấp tự gia hạn vào 31/12/2026 ngoài ý muốn; IT Admin đã ghi 6 seat. Vui lòng kiểm tra với nhà cung cấp. IT Admin phụ trách: Trần Bình.',
+    );
+    expect(renderNotificationText('SUBSCRIPTION_AUTO_RENEWAL_INCIDENT', incident, 'en', NAMES).message).toBe(
+      'Subscription Figma Annual (10 seats) may have been renewed by the vendor on 31 Dec 2026 unintentionally; the IT Admin recorded 6 seats. Please check with the vendor. IT Admin in charge: Trần Bình.',
+    );
+    expect(
+      renderNotificationText('SUBSCRIPTION_AUTO_RENEWAL_INCIDENT', { ...incident, chosenQuantity: 0 }, 'vi', NAMES)
+        .message,
+    ).toBe(
+      'Thuê bao Figma Annual (10 seat) có thể đã được nhà cung cấp tự gia hạn vào 31/12/2026 ngoài ý muốn. Vui lòng kiểm tra với nhà cung cấp. IT Admin phụ trách: Trần Bình.',
+    );
+    expect(
+      renderNotificationText(
+        'SUBSCRIPTION_AUTO_RENEWAL_INCIDENT',
+        { subscriptionId: SUB, baseDate: '2026-12-31' },
+        'vi',
+        NAMES,
+      ).message,
+    ).toBe(
+      'Thuê bao Figma Annual có thể đã được nhà cung cấp tự gia hạn vào 31/12/2026 ngoài ý muốn. Vui lòng kiểm tra với nhà cung cấp.',
+    );
+
+    const expiry = {
+      subscriptionId: SUB,
+      baseDate: '2026-12-31',
+      endDate: '2026-12-30',
+      responsibleItAdminEmployeeId: IT,
+    };
+    expect(renderNotificationText('SUBSCRIPTION_EXPIRY_MARKED', expiry, 'vi', NAMES).message).toBe(
+      'Đã qua ngày gia hạn 31/12/2026 mà thuê bao Figma Annual chưa ghi kết quả và vẫn còn quyền đang gán. Quyền có thể bị nhà cung cấp tạm ngưng. Thuê bao kết thúc 30/12/2026. IT Admin phụ trách: Trần Bình.',
+    );
+    expect(renderNotificationText('SUBSCRIPTION_EXPIRY_MARKED', expiry, 'en', NAMES).message).toBe(
+      'The renewal day 31 Dec 2026 of subscription Figma Annual has passed with no outcome recorded while seats are still assigned. The vendor may suspend them. The subscription ends on 30 Dec 2026. IT Admin in charge: Trần Bình.',
+    );
+    expect(
+      renderNotificationText(
+        'SUBSCRIPTION_EXPIRY_MARKED',
+        { subscriptionId: SUB, baseDate: '2026-12-31', endDate: null },
+        'vi',
+        NAMES,
+      ).message,
+    ).toBe(
+      'Đã qua ngày gia hạn 31/12/2026 mà thuê bao Figma Annual chưa ghi kết quả và vẫn còn quyền đang gán. Quyền có thể bị nhà cung cấp tạm ngưng.',
+    );
+  });
+});

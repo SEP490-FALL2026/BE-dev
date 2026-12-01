@@ -10,7 +10,7 @@ describe('RenewalRecordTrail.told', () => {
     proposedQuantity: 2,
     outcome: { kind: 'RENEWED_AS_PROPOSED', nextSubscriptionId: null },
   } as never;
-  const period = {} as never;
+  const period = { purchasedQuantity: 10, responsibleItAdminEmployeeId: 'it-responsible' } as never;
   const adjustment = { end: '2026-12-31' } as never;
   const input = { outcome: 'RENEWED_AS_PROPOSED', nextQuantity: 2 } as never;
 
@@ -69,5 +69,34 @@ describe('RenewalRecordTrail.told', () => {
       input,
     );
     expect(recipientsOf(nobody.tell)).toEqual([]);
+  });
+
+  it('sends previousQuantity and renewalOn on outcome (renewalOn null on CANCEL) and seat details on unintended incident', async () => {
+    const { trail, tell } = build('finance');
+    const who: RecordedBy = { substitute: false, responsibleItAdminEmployeeId: 'it-responsible' };
+
+    await trail.told(tx, recorded, period, adjustment, who, input);
+    expect((tell.mock.calls[0] as unknown as [unknown, { params: Record<string, unknown> }])[1].params).toMatchObject({
+      previousQuantity: 10,
+      renewalOn: '2026-12-31',
+    });
+
+    const cancelled = { ...(recorded as Record<string, unknown>), proposedChoice: 'CANCEL', proposedQuantity: 0 };
+    await trail.told(tx, cancelled as never, period, adjustment, who, {
+      outcome: 'VENDOR_REFUSED',
+      nextQuantity: 10,
+    } as never);
+    expect((tell.mock.calls[1] as unknown as [unknown, { params: Record<string, unknown> }])[1].params).toMatchObject({
+      previousQuantity: 10,
+      renewalOn: null,
+    });
+    expect((tell.mock.calls[2] as unknown as [unknown, { params: Record<string, unknown> }])[1].params).toEqual({
+      subscriptionId: 'sub-1',
+      baseDate: '2026-12-31',
+      renewalId: 'ren-1',
+      purchasedQuantity: 10,
+      chosenQuantity: 0,
+      responsibleItAdminEmployeeId: 'it-responsible',
+    });
   });
 });
