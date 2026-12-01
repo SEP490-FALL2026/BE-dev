@@ -28,11 +28,12 @@ export interface SettlementPassResult extends MonthSettlementResult {
 
 /**
  * Settles monthly slices of K2 commitments at month-end (`MONTH_END`) and sweeps prior-year unspent K2 commitments
- * (`YEAR_END_SEAT_MONTHS`) once December is ready or from `(year+1)-02-01` onward.
+ * (`YEAR_END_SEAT_MONTHS`) once December seat-month runs are complete.
  */
 @Injectable()
 export class CommitmentMonthSettlementService {
   private readonly logger = new Logger(CommitmentMonthSettlementService.name);
+  private lastWarnedOn: BusinessDate | null = null;
 
   constructor(
     private readonly runner: TransactionRunner,
@@ -239,7 +240,15 @@ export class CommitmentMonthSettlementService {
     priorDecemberReady: boolean,
   ): boolean {
     if (year < currentYear - 1) return true;
-    return priorDecemberReady || today >= `${year + 1}-02-01`;
+    if (priorDecemberReady) return true;
+    if (today >= `${year + 1}-02-01` && this.lastWarnedOn !== today) {
+      this.lastWarnedOn = today;
+      this.logger.warn(
+        `Skipping prior-year K2 commitment sweep for ${year}: December ${year} seat-month runs are still incomplete as of ${today}.`,
+      );
+    }
+
+    return false;
   }
 
   private async filterK2CommitmentIds(held: ReadonlyArray<{ id: string; requestId: string }>): Promise<string[]> {
