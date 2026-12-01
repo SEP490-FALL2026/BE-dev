@@ -2,6 +2,10 @@ import type { UserMessageEntry } from '../../infrastructure/http/user-messages.p
 
 /** Localized messages for cross-cutting HTTP, auth, validation, and availability error codes. */
 export const COMMON_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
+  INTERNAL_SERVER_ERROR: {
+    vi: 'Đã xảy ra lỗi trong quá trình xử lý yêu cầu.',
+    en: 'An unexpected error occurred.',
+  },
   AUTHENTICATION_REQUIRED: {
     vi: 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ, vui lòng đăng nhập lại.',
     en: 'A Bearer access token is required.',

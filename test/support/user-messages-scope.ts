@@ -13,6 +13,7 @@ export const COMMON_ERROR_CODES: readonly string[] = [
   'HTTP_BAD_REQUEST',
   'HTTP_PAYLOAD_TOO_LARGE',
   'HTTP_UNSUPPORTED_MEDIA_TYPE',
+  'INTERNAL_SERVER_ERROR',
 ];
 
 /** Wave-6 added or updated operations whose error codes and success messages are in localized scope. */
@@ -38,5 +39,22 @@ export const USER_MESSAGE_SCOPE_OPERATIONS: readonly string[] = Array.from(
     'decisionAnalysisList',
     'purchaseInvoiceReadingCreate',
     'purchaseInvoiceReadingGet',
+    'policyList',
+    'policyGet',
+    'policyVersionList',
+    'policyStepGet',
+    'policyDraftGet',
+    'policyDraftPut',
+    'policyDraftDelete',
+    'policyDraftPublish',
+    'policyAcknowledgementCreate',
+    'policyAcknowledgementReport',
+    'authLogin',
+    'authRefresh',
+    'authRedeemInvitation',
+    'authRequestPasswordReset',
+    'authResetPassword',
+    'meGet',
+    'meChangePassword',
   ]),
 ).sort();
