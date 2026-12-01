@@ -137,3 +137,14 @@ Code nguồn chết (`SubscriptionSeatIncreaseService`, nhánh PATCH, preflight 
 - Audit ngân sách Q1–Q5 = A (Owner 02/12).
 
 - **R4 / N1 (Owner 02/12 tối):** mọi năm (cả năm hiện tại), seat được tính chi phí tới ngày cuối = min(`valid_until` − 1, `expected_end_date`); ghi QĐ làm rõ QĐ-116af/117i ở lượt tài liệu cuối.
+
+## Owner chốt 02/12 (khuya) — bằng chứng của IT Admin (task cho lượt flow phụ)
+
+- **Mọi chỗ IT Admin nộp bằng chứng: tệp là bắt buộc, ô chữ không bắt buộc.** Đưa vào SPEC/PLAN flow phụ (giao Bảo) một task riêng:
+  rà **mọi** route/màn IT Admin ghi bằng chứng và đổi luật cho thống nhất. Điểm khởi đầu đã thấy trên `dev` (chưa đủ, phải rà tiếp):
+  `src/modules/licensing/provisioning/provisioning.dto.ts:54,65,97,102,118` (`evidence`/`accessEvidence` hiện là chữ, mặc định `''`; tệp đi riêng qua
+  `evidence-files/`, tối đa 3 tệp/mục đích, hiện **không** bắt buộc), `grant-cancellation.policy.ts:54-62` (`EVIDENCE_REQUIRED` theo `hasEvidence`),
+  `src/modules/usage/vendor-account-review-queue/vendor-account-review.dto.ts:58` (`documentIds` tùy chọn), `src/modules/devices/return-task/device-return-task.dto.ts`
+  và `devices/lifecycle/lifecycle.dto.ts` (ghi chú tình trạng), thu hồi `K1` (checklist `QĐ-111az`), đóng phiếu SaaS, chi/hóa đơn ngoài quy trình.
+  Với mỗi chỗ: luật hiện tại ↔ luật mới, mã lỗi khi thiếu tệp (thống nhất một mã), OpenAPI/FE đổi, test; chỗ nào nghiệp vụ không có tệp hợp lý thì hỏi Owner.
+  Ghi QĐ mới ở lượt tài liệu cuối (QĐ-121+), cập nhật mô tả API.
