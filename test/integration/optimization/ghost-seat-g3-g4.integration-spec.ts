@@ -2,7 +2,6 @@ import type { AuthenticatedPrincipal } from '../../../src/infrastructure/securit
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
-import { IdentityAccessApi } from '../../../src/modules/identity-access/public/identity-access.api';
 import { ghostSeatEvidenceJson } from '../../../src/modules/optimization/ghost-seat/ghost-seat-evidence.json';
 import { BoardQueryService } from '../../../src/modules/optimization/board/board-query.service';
 import { BoardSummaryService } from '../../../src/modules/optimization/board/board-summary.service';
@@ -365,17 +364,15 @@ describe('G3 / G4: the weekly pass, gates 2-7, the three states, days over the c
           [w.applicationId],
         )
       ).rows;
-    // M5-36: every usable IT Admin is told, once each.
-    const itAdmins = await h.ctx.app.get(IdentityAccessApi).findAllUsableItAdminEmployeeIds();
-    expect(itAdmins.length).toBeGreaterThan(0);
-    expect(await notices()).toHaveLength(itAdmins.length);
+    // QĐ-118g: only the usable IT Admin responsible for the application (or Super Admin fallback) is told, once.
+    expect(await notices()).toHaveLength(1);
     expect((await notices())[0].params).toMatchObject({ coverageTo: addDays(today, -9), freshnessDays: 9 });
 
     // The next week the same report is the same source and day: nothing more is said.
     const later = nextToday();
     pretendBusinessToday(h.ctx.app, later);
     await service().run(new Date());
-    expect(await notices()).toHaveLength(itAdmins.length);
+    expect(await notices()).toHaveLength(1);
   });
 
   it('US-10-02 AC-5, US-10-03 AC-9: covered 48 days (usable 15/07, window to 31/08) is left out for COVERAGE; 78 days is judged', async () => {

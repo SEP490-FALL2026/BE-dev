@@ -91,6 +91,7 @@ const VARIANT_DOMAINS: Readonly<Record<string, Domain>> = {
     viaOtherwise: ['IT_ACTION'],
   },
   'TRANSFER_GRACE_STARTED.audience': { values: ['MOVER', 'HEAD', 'IT_ADMIN'] },
+  'USAGE_SOURCE_STALE.audience': { values: ['IT_ADMIN', 'SUPER_ADMIN'], viaOtherwise: ['IT_ADMIN'] },
   'WITHDRAWAL_AWAITING_IT_CLOSE.audience': { values: ['IT_ADMIN', 'SUPER_ADMIN'], viaOtherwise: ['IT_ADMIN'] },
 };
 

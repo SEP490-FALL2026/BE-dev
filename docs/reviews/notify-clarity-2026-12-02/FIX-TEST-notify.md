@@ -28,3 +28,4 @@ Mỗi kỳ vọng test có sẵn thay đổi (hoặc chuyển file, không xóa)
 | T9 | `src/modules/licensing/licensing-alerts.service.spec.ts:99` | `itAdminOfPerson` | Đổi sang `placementOf`, kỳ vọng `{ departmentId, itAdminEmployeeId }` | SPEC §4.9, I-4 |
 | T9 | `src/modules/licensing/licensing-alerts.policy.spec.ts:65-72,84` | `leaverAccessAlert` | Thêm `departmentId` vào input và `params` kỳ vọng | SPEC §4.9, I-4 |
 | T9 | `src/modules/licensing/provisioning/revocation-open/provisioning-revocation-open.service.spec.ts:150` | `UNPLACED_WORK_WAITING` | Thêm `planId: 'plan-1'` vào `params` kỳ vọng | SPEC §4.9, I-4 |
+| T11 | `test/integration/optimization/ghost-seat-g3-g4.integration-spec.ts:5,368-378` | `USAGE_SOURCE_STALE` recipient count | Xóa import `IdentityAccessApi` thừa + đổi `toHaveLength(itAdmins.length)` thành `toHaveLength(1)` theo F4 (`QĐ-118g`) | SPEC §8 F4, M-8, R2-7 |

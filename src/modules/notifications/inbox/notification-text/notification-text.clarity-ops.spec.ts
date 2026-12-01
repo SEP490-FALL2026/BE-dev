@@ -6,12 +6,14 @@ const DES = '00000000-0000-0000-0000-000000000004';
 const NEW_DEPT = '00000000-0000-0000-0000-000000000005';
 const CASE_ID = '00000000-0000-0000-0000-000000000006';
 const PLAN = '00000000-0000-0000-0000-000000000007';
+const APP = '00000000-0000-0000-0000-000000000008';
 const NAMES = new Map([
   ['EMPLOYEE:' + AN, 'Nguyễn Văn An'],
   ['EMPLOYEE_DETAIL:' + AN, 'Nguyễn Văn An (NV0001)'],
   ['DEPARTMENT:' + DES, 'Thiết kế'],
   ['DEPARTMENT:' + NEW_DEPT, 'Kỹ thuật'],
   ['PLAN:' + PLAN, 'Figma – Professional'],
+  ['APPLICATION:' + APP, 'Figma'],
 ]);
 
 describe('Ops and personnel notification texts (notify-clarity)', () => {
@@ -224,5 +226,25 @@ describe('Ops and personnel notification texts (notify-clarity)', () => {
         message,
       });
     }
+  });
+
+  it('renders USAGE_SOURCE_STALE for IT_ADMIN, SUPER_ADMIN, and legacy params (T11, vi and en)', () => {
+    const base = { applicationId: APP, source: 'Okta CSV', coverageTo: '2026-11-10', freshnessDays: 9 };
+    expect(
+      renderNotificationText('USAGE_SOURCE_STALE', { ...base, audience: 'SUPER_ADMIN' }, 'vi', NAMES).message,
+    ).toBe(
+      'Nguồn "Okta CSV" của Figma chỉ có dữ liệu đến 10/11/2026 (cũ 9 ngày) và ứng dụng chưa có IT Admin phụ trách dùng được. Vui lòng đổi IT Admin phụ trách ứng dụng để người đó nhập báo cáo mới.',
+    );
+    expect(
+      renderNotificationText('USAGE_SOURCE_STALE', { ...base, audience: 'SUPER_ADMIN' }, 'en', NAMES).message,
+    ).toBe(
+      'The source "Okta CSV" for Figma only covers data up to 10 Nov 2026 (9 days old) and the application has no usable IT Admin in charge. Please change the IT Admin in charge of the application so they import a newer report.',
+    );
+    expect(renderNotificationText('USAGE_SOURCE_STALE', base, 'vi', NAMES).message).toBe(
+      'Nguồn "Okta CSV" của Figma chỉ có dữ liệu đến 10/11/2026 (cũ 9 ngày), nên chưa thể xác định chỗ nào không được dùng. Vui lòng nhập báo cáo mới.',
+    );
+    expect(renderNotificationText('USAGE_SOURCE_STALE', base, 'en', NAMES).message).toBe(
+      'The source "Okta CSV" for Figma only covers data up to 10 Nov 2026 (9 days old), so unused seats cannot be determined yet. Please import a newer report.',
+    );
   });
 });

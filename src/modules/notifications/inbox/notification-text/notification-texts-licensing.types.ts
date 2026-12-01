@@ -130,13 +130,27 @@ export const LICENSING_TEXTS = {
   USAGE_SOURCE_STALE: {
     vi: {
       title: 'Báo cáo sử dụng đã cũ',
-      message:
-        'Nguồn "{source}" của {applicationId:name} chỉ có dữ liệu đến {coverageTo:date} (cũ {freshnessDays} ngày), nên chưa thể xác định chỗ nào không được dùng. Vui lòng nhập báo cáo mới.',
+      message: {
+        by: 'audience',
+        cases: {
+          SUPER_ADMIN:
+            'Nguồn "{source}" của {applicationId:name} chỉ có dữ liệu đến {coverageTo:date} (cũ {freshnessDays} ngày) và ứng dụng chưa có IT Admin phụ trách dùng được. Vui lòng đổi IT Admin phụ trách ứng dụng để người đó nhập báo cáo mới.',
+        },
+        otherwise:
+          'Nguồn "{source}" của {applicationId:name} chỉ có dữ liệu đến {coverageTo:date} (cũ {freshnessDays} ngày), nên chưa thể xác định chỗ nào không được dùng. Vui lòng nhập báo cáo mới.',
+      },
     },
     en: {
       title: 'Usage report is out of date',
-      message:
-        'The source "{source}" for {applicationId:name} only covers data up to {coverageTo:date} ({freshnessDays} days old), so unused seats cannot be determined yet. Please import a newer report.',
+      message: {
+        by: 'audience',
+        cases: {
+          SUPER_ADMIN:
+            'The source "{source}" for {applicationId:name} only covers data up to {coverageTo:date} ({freshnessDays} days old) and the application has no usable IT Admin in charge. Please change the IT Admin in charge of the application so they import a newer report.',
+        },
+        otherwise:
+          'The source "{source}" for {applicationId:name} only covers data up to {coverageTo:date} ({freshnessDays} days old), so unused seats cannot be determined yet. Please import a newer report.',
+      },
     },
   },
   LICENSE_EXPIRY_REMINDER: {

@@ -90,6 +90,7 @@ const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly str
   SUBSCRIPTION_SEATS_INCREASED: ['requestId'],
   TRANSFER_RIGHTS_REVOKING: ['toDepartmentId'],
   UNPLACED_WORK_WAITING: ['planId'],
+  USAGE_SOURCE_STALE: ['audience'],
   VENDOR_ACCOUNT_DISCREPANCY_OPENED: ['applicationId', 'vendorId'],
   WITHDRAWAL_AWAITING_IT_CLOSE: [
     'taskId',
