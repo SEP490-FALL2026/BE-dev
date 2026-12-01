@@ -78,6 +78,7 @@ export class AssignmentSeatMonthRepo {
       owningDepartmentId: row.owningDepartmentId,
       heldFrom: heldRange.from,
       heldUntil: heldRange.until,
+      expectedEndOn: row.expectedEndDate ? fromDateColumn(row.expectedEndDate) : null,
     }));
   }
 
@@ -103,6 +104,7 @@ export class AssignmentSeatMonthRepo {
         validFrom: true,
         grantedOn: true,
         validUntil: true,
+        expectedEndDate: true,
       },
       orderBy: [{ subscriptionId: 'asc' }, { id: 'asc' }],
     });

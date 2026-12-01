@@ -3,6 +3,7 @@ import { RequestsRoutingFacadeModule } from './requests-routing-facade.module';
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../infrastructure/database/database.module';
 import { AuditModule } from '../audit/audit.module';
+import { BudgetsReadFacadeModule } from '../budgets/budgets-read-facade.module';
 import { IdentityAccessFacadeModule } from '../identity-access/identity-access-facade.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
@@ -35,6 +36,8 @@ import { SlaRecipientFactsService } from './sla/sla-recipient-facts.service';
 import { SlaReminderRepo } from './sla/sla-reminder.repo';
 import { SlaSubjectRepo } from './sla/sla-subject.repo';
 import { StepSlaService } from './sla/step-sla.service';
+import { NextYearKeptListener } from './spend-approval-view/next-year-kept.listener';
+import { NextYearKeptRepo } from './spend-approval-view/next-year-kept.repo';
 
 /**
  * The part of the requests context the worker runs and the API shares with it (the reassignment of steps, `FR-3.16`,
@@ -51,6 +54,7 @@ import { StepSlaService } from './sla/step-sla.service';
 @Module({
   imports: [
     RequestsRoutingFacadeModule,
+    BudgetsReadFacadeModule,
     DatabaseModule,
     AuditModule,
     OrganizationModule,
@@ -72,6 +76,9 @@ import { StepSlaService } from './sla/step-sla.service';
     DepartmentWithoutHeadNotice,
     RequestsOrganizationChangeListener,
     RequestsApprovalRoleListener,
+    // What an approval kept of the year after, told to the budgets in every graph that reads the running cost of that year (QĐ-104a).
+    NextYearKeptRepo,
+    NextYearKeptListener,
     SpendingApproverWorkRepo,
     RequestsSpendingApproverGrantCheck,
     StepRedeterminationSweepApi,

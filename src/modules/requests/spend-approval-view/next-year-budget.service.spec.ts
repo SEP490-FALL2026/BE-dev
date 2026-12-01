@@ -1,3 +1,4 @@
+import { NextYearKeptContributions } from '../../budgets/public/budgets.extension-points';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { PrismaService } from '../../../infrastructure/database/prisma.service';
 import { BudgetFactsRepo } from '../../budgets/budget/budget-facts.repo';
@@ -70,6 +71,7 @@ describe('NextYearBudgetService (FIX-B1 F7 / D-10)', () => {
       {
         subscriptionIdsWithRunsByMonth: jest.fn().mockResolvedValue([]),
       } as unknown as SharedPoolLineRepo,
+      new NextYearKeptContributions(),
     );
 
     const factsRepo = {
@@ -170,6 +172,7 @@ describe('NextYearBudgetService (FIX-B1 F7 / D-10)', () => {
       {
         subscriptionIdsWithRunsByMonth: jest.fn().mockResolvedValue([]),
       } as unknown as SharedPoolLineRepo,
+      new NextYearKeptContributions(),
     );
 
     const factsRepo = {

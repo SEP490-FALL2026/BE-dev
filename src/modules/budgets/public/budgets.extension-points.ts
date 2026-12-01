@@ -80,6 +80,43 @@ export class CarriedOverContributions extends Contributions<CarriedOverContribut
   }
 }
 
+/**
+ * What the approval of a request kept of the year after (`next_year_amount_minor`, `QĐ-104a`, `QĐ-111k`): the number the pass of 01/01 commits for it, in
+ * dong, and the Cost Center it is kept in. The requests context holds the one rule of who kept what (the same as the figure the spending approver
+ * reads of the year after), so the running cost of the year after counts a seat a request asked for at that number and the budgets never import it (ADR-0016).
+ */
+export interface NextYearKeptContribution {
+  /** For each of these requests that kept an amount in dong of `year` and is not ended, the amount and the Cost Center; a request that kept none is left out. */
+  keptOf(
+    requestIds: readonly string[],
+    year: number,
+    tx?: DbTx,
+  ): Promise<Map<string, { costCenterId: string; amountMinor: bigint }>>;
+}
+
+/** The contexts that tell the budgets what requests kept of a year. The answers are added up by request; with nobody added, nothing was kept. */
+@Injectable()
+export class NextYearKeptContributions extends Contributions<NextYearKeptContribution> {
+  constructor() {
+    super('budgets.next-year-kept');
+  }
+
+  /** What each of the requests kept of `year`, from every context that adds its part. */
+  async ofRequests(
+    requestIds: readonly string[],
+    year: number,
+    tx?: DbTx,
+  ): Promise<Map<string, { costCenterId: string; amountMinor: bigint }>> {
+    const kept = new Map<string, { costCenterId: string; amountMinor: bigint }>();
+    if (requestIds.length === 0) return kept;
+    for (const contribution of this.all()) {
+      for (const [requestId, entry] of await contribution.keptOf(requestIds, year, tx)) kept.set(requestId, entry);
+    }
+
+    return kept;
+  }
+}
+
 /** What a commitment shows of the request it is held for, as the context that keeps requests tells it. */
 export interface CommitmentRequestView {
   id: string;

@@ -1,4 +1,5 @@
 import { addDays, type BusinessDate } from '../../../core/business-date';
+import { seatLastDay } from '../../../core/seat-month-cost';
 
 /** A seat of a K2 pool subscription in force on `today`, mapped to its current Cost Center. */
 export interface RunningUncommittedSeat {
@@ -11,6 +12,8 @@ export interface RunningUncommittedSeat {
   costCenterId: string | null;
   heldFrom: BusinessDate;
   heldUntil: BusinessDate | null;
+  /** The last day the right is expected to run (`expected_end_date`); null when it has none. Read only for the year after. */
+  expectedEndOn?: BusinessDate | null;
 }
 
 /** The key of the period a seat is priced on: the subscription and the plan of the seat (a period with lines has a price for each plan). */
@@ -26,6 +29,12 @@ export interface RunningUncommittedPeriod {
 export interface RunningUncommittedCommitment {
   state: 'HELD' | 'RELEASED' | 'EXPENSED';
   costCenterId: string;
+}
+
+/** What the approval of a request kept of the year after, in dong, and the Cost Center it counts in. */
+export interface RunningUncommittedKept {
+  costCenterId: string;
+  amountMinor: bigint;
 }
 
 /** An active K1 seat without a Request (`K-A2`). */
@@ -60,6 +69,8 @@ export interface RunningUncommittedInput {
   k1UnrequestedSeats?: readonly RunningUncommittedK1Seat[];
   k1ReferencePriceByPlan?: ReadonlyMap<string, bigint | null>;
   exceptRequestIds?: ReadonlySet<string>;
+  /** What the approval of each request kept of the year after (`next_year_amount_minor`) and the Cost Center it is kept in. Read only for the year after. */
+  keptNextYearByRequest?: ReadonlyMap<string, RunningUncommittedKept>;
 }
 
 const EMPTY_MONTHS: ReadonlySet<number> = new Set();
@@ -80,11 +91,12 @@ function isUncommittedSeat(
 
 /**
  * Counts calendar months in `year` from when the seat starts being held in `year` (on its period)
- * up to the month of its last held day (`heldUntil - 1`, or month 12 when open) that lack a `seat_month_runs` row.
+ * up to the month of its last held day (`lastHeldDay`, or month 12 when open) that lack a `seat_month_runs` row.
  */
 function seatMonthsLeft(
   year: number,
   seat: RunningUncommittedSeat,
+  lastHeldDay: BusinessDate | null,
   periodStartDate: BusinessDate | null,
   runMonths: ReadonlySet<number>,
 ): number {
@@ -93,11 +105,10 @@ function seatMonthsLeft(
   const effectiveStart = maxDate(seat.heldFrom, maxDate(periodStartDate ?? seat.heldFrom, yearStart));
   if (effectiveStart > yearEnd) return 0;
 
-  // `heldUntil` is exclusive (the first day the seat is no longer held), so the last held day is `heldUntil - 1`.
-  const lastHeldDay = seat.heldUntil === null ? yearEnd : addDays(seat.heldUntil, -1);
-  if (lastHeldDay < effectiveStart) return 0;
+  const lastDay = lastHeldDay ?? yearEnd;
+  if (lastDay < effectiveStart) return 0;
 
-  const clampedEnd = lastHeldDay > yearEnd ? yearEnd : lastHeldDay;
+  const clampedEnd = lastDay > yearEnd ? yearEnd : lastDay;
   const fromMonth = Number(effectiveStart.slice(5, 7));
   const toMonth = Number(clampedEnd.slice(5, 7));
 
@@ -112,17 +123,63 @@ function seatMonthsLeft(
 const isInForceOn = (seat: { heldFrom: BusinessDate; heldUntil: BusinessDate | null }, today: BusinessDate): boolean =>
   seat.heldFrom <= today && (seat.heldUntil === null || today < seat.heldUntil);
 
-function seatUncommittedCost(seat: RunningUncommittedSeat, input: RunningUncommittedInput): bigint {
-  if (seat.costCenterId === null || !isInForceOn(seat, input.today)) return 0n;
-  if (seat.requestId !== null && input.exceptRequestIds?.has(seat.requestId)) return 0n;
-  if (!isUncommittedSeat(seat, input.commitmentByRequest)) return 0n;
+const isNextYear = (input: RunningUncommittedInput): boolean => input.year === Number(input.today.slice(0, 4)) + 1;
 
+/**
+ * The last day a seat holds in the year asked for. This year it is the day before its period closes (`heldUntil - 1`): it costs until it is taken back.
+ * The year after, a seat costs until the last day its right was given (Owner D-10/F7): the earlier of that and the day before its period closes.
+ * Null when the seat has no end.
+ */
+function lastHeldDayOf(seat: RunningUncommittedSeat, input: RunningUncommittedInput): BusinessDate | null {
+  if (!isNextYear(input)) return seat.heldUntil === null ? null : addDays(seat.heldUntil, -1);
+
+  return seatLastDay({ heldUntil: seat.heldUntil, expectedEndOn: seat.expectedEndOn ?? null });
+}
+
+/** A seat that is in force today, has a Cost Center, is not read apart, and is not held by a HELD commitment of its request. */
+function isCountedSeat(seat: RunningUncommittedSeat, input: RunningUncommittedInput): boolean {
+  if (seat.costCenterId === null || !isInForceOn(seat, input.today)) return false;
+  if (seat.requestId !== null && input.exceptRequestIds?.has(seat.requestId)) return false;
+
+  return isUncommittedSeat(seat, input.commitmentByRequest);
+}
+
+function seatUncommittedCost(seat: RunningUncommittedSeat, input: RunningUncommittedInput): bigint {
   const period = input.periodBySubscriptionPlan.get(periodKeyOf(seat.subscriptionId, seat.planId));
   if (!period || period.monthlyPriceMinor === null || period.monthlyPriceMinor <= 0n) return 0n;
 
   const runMonths = input.runMonthsBySubscription.get(seat.subscriptionId) ?? EMPTY_MONTHS;
-  const monthsLeft = seatMonthsLeft(input.year, seat, period.startDate, runMonths);
+  const monthsLeft = seatMonthsLeft(input.year, seat, lastHeldDayOf(seat, input), period.startDate, runMonths);
   return monthsLeft > 0 ? period.monthlyPriceMinor * BigInt(monthsLeft) : 0n;
+}
+
+/** What the approval of the request of a seat kept of the year after, when the seat is on a period that counts; only asked for the year after. */
+function keptOfSeat(seat: RunningUncommittedSeat, input: RunningUncommittedInput): RunningUncommittedKept | undefined {
+  if (!isNextYear(input) || seat.requestId === null) return undefined;
+  if (!input.periodBySubscriptionPlan.has(periodKeyOf(seat.subscriptionId, seat.planId))) return undefined;
+
+  return input.keptNextYearByRequest?.get(seat.requestId);
+}
+
+/**
+ * Adds the cost of the seats in force. The year after, a request holds what its approval kept once, whatever the number of its seats (`QĐ-104a`, the number
+ * the pass of 01/01 commits); a seat of a request that kept none, and every seat of this year, is priced by its months.
+ */
+function accumulateSeats(input: RunningUncommittedInput, totals: Map<string, bigint>): void {
+  const keptCounted = new Set<string>();
+  for (const seat of input.seats) {
+    if (seat.costCenterId === null || !isCountedSeat(seat, input)) continue;
+    const kept = keptOfSeat(seat, input);
+    if (kept !== undefined && seat.requestId !== null) {
+      if (keptCounted.has(seat.requestId)) continue;
+      keptCounted.add(seat.requestId);
+      if (kept.amountMinor > 0n)
+        totals.set(kept.costCenterId, (totals.get(kept.costCenterId) ?? 0n) + kept.amountMinor);
+      continue;
+    }
+    const cost = seatUncommittedCost(seat, input);
+    if (cost > 0n) totals.set(seat.costCenterId, (totals.get(seat.costCenterId) ?? 0n) + cost);
+  }
 }
 
 /**
@@ -135,11 +192,7 @@ export function runningUncommittedWithFlagsByCostCenter(input: RunningUncommitte
   const todayYear = Number(input.today.slice(0, 4));
   if (input.year !== todayYear && input.year !== todayYear + 1) return { totals, flagsByCostCenter };
 
-  for (const seat of input.seats) {
-    if (seat.costCenterId === null) continue;
-    const cost = seatUncommittedCost(seat, input);
-    if (cost > 0n) totals.set(seat.costCenterId, (totals.get(seat.costCenterId) ?? 0n) + cost);
-  }
+  accumulateSeats(input, totals);
   accumulateK1Unrequested(input, totals, flagsByCostCenter);
 
   return { totals, flagsByCostCenter };

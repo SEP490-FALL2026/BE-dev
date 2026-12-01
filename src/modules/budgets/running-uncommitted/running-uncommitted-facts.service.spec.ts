@@ -3,6 +3,7 @@ import type { CatalogPricingApi } from '../../catalog/public/catalog-pricing.api
 import type { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-month.api';
 import type { SeatInForce, UnrequestedK1SeatInForce } from '../../licensing/public/licensing-seat-month.types';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { NextYearKeptContributions } from '../public/budgets.extension-points';
 import type { SharedPoolLineRepo } from '../shared-pool-line/shared-pool-line.repo';
 import type { RunningUncommittedRepo } from './running-uncommitted.repo';
 import { RunningUncommittedFactsService } from './running-uncommitted-facts.service';
@@ -22,6 +23,7 @@ const inForceSeat = (over: Partial<SeatInForce> = {}): SeatInForce => ({
   owningDepartmentId: null,
   heldFrom: '2027-01-01',
   heldUntil: null,
+  expectedEndOn: null,
   ...over,
 });
 
@@ -57,6 +59,7 @@ function buildService() {
     organizationReads as unknown as OrganizationReadApi,
     commitments as unknown as RunningUncommittedRepo,
     poolRepo as unknown as SharedPoolLineRepo,
+    new NextYearKeptContributions(),
   );
 
   return { service, licensing, periods, organizationReads, commitments, poolRepo };

@@ -289,6 +289,7 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
   `CarriedOverContributions` của `budgets`, trả cho mỗi Cost Center đúng số khoản 01/01 của năm đó sẽ giữ, tính ngay bây giờ bằng cùng một luật
   (`YearStartCommitmentsBatchService.judgeBatch`, dùng chung với lượt 01/01). Chỉ đọc: không khóa Request (`YearStartCommitmentsRepo.readBatch`),
   không ghi khoản, không ghi audit; Request đã giữ khoản của năm đó không tính lại. Quét mọi Request trả phí của tổ chức theo lô 100 mỗi lần hỏi.
+- Phần năm sau đã lưu (`spend-approval-view/next-year-kept.listener.ts`; redesign W8 B1): `requests` bind `NextYearKeptContributions` của `budgets`, trả `next_year_amount_minor` (VND, Request đã duyệt chi và chưa kết thúc, `budget_year` = năm − 1) cùng Cost Center của Request, để chi phí đang chạy năm `Y+1` của seat có Request dùng đúng số đó thay vì 12 tháng giá (cùng hàng với `keptByCostCenter`).
 - Mọi kết thúc request phát `requests.outcome` trong cùng transaction; listener ném lỗi thì kết thúc bị hoàn tác.
 - Sweep chuyển bước: mỗi request một transaction, khóa theo id, chỉ ghi khi bảng định tuyến chỉ ra người khác người
   đang giữ; sweep SLA chỉ ghi nhắc, thông báo và audit, không đổi bước hay request (`public/*-sweep.api.ts`).

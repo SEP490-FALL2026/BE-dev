@@ -80,6 +80,21 @@ export function seatHeldRange(input: {
   return { from, until: input.validUntil };
 }
 
+/**
+ * The last day a seat is expected to hold: the earlier of the day before its period closes (`heldUntil` is the first day it no longer holds) and the
+ * end day its right was given (`expected_end_date`); null when it has neither. It is for what a seat will cost in a year to come: the days it is in force
+ * (`seatHeldRange`) still end only with its period, so a right past its expected end keeps costing until it is taken back.
+ */
+export function seatLastDay(input: {
+  heldUntil: BusinessDate | null;
+  expectedEndOn: BusinessDate | null;
+}): BusinessDate | null {
+  const closes = input.heldUntil === null ? null : addDays(input.heldUntil, -1);
+  if (input.expectedEndOn === null) return closes;
+
+  return closes !== null && closes < input.expectedEndOn ? closes : input.expectedEndOn;
+}
+
 const DAY_MS = 86_400_000;
 
 export type BillingCycleKind = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';

@@ -6,6 +6,7 @@ import { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-mon
 import type { SeatInForce, UnrequestedK1SeatInForce } from '../../licensing/public/licensing-seat-month.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { servingMonthlyPriceMinor } from '../../catalog/public/subscription-line-price.policy';
+import { NextYearKeptContributions } from '../public/budgets.extension-points';
 import { SharedPoolLineRepo } from '../shared-pool-line/shared-pool-line.repo';
 import { RunningUncommittedRepo } from './running-uncommitted.repo';
 import {
@@ -28,6 +29,7 @@ export class RunningUncommittedFactsService {
     private readonly organizationReads: OrganizationReadApi,
     private readonly commitments: RunningUncommittedRepo,
     private readonly poolRepo: SharedPoolLineRepo,
+    private readonly keptNextYear: NextYearKeptContributions,
   ) {}
 
   /** Running uncommitted minor per Cost Center id for `year` (`Y` or `Y+1`) on `today` (defaults to business today). */
@@ -66,6 +68,7 @@ export class RunningUncommittedFactsService {
       costCenterId: ccByEntity.get(seat.assignmentId) ?? null,
       heldFrom: seat.heldFrom,
       heldUntil: seat.heldUntil,
+      expectedEndOn: seat.expectedEndOn,
     }));
     const mappedK1Seats: RunningUncommittedK1Seat[] = k1Seats.map((seat) => ({
       assignmentId: seat.assignmentId,
@@ -83,6 +86,9 @@ export class RunningUncommittedFactsService {
     const k1ReferencePriceByPlan = new Map(k1Seats.map((seat) => [seat.planId, seat.referenceMonthlyPriceMinor]));
 
     const exceptRequestIds = toExceptSet(options);
+    // The year after: what the approval of a request kept of it stands for its seats (`QĐ-104a`); this year the seats are priced by their months.
+    const keptNextYearByRequest =
+      year === todayYear + 1 ? await this.keptNextYear.ofRequests(requestIds, year, tx) : undefined;
 
     return runningUncommittedWithFlagsByCostCenter({
       year,
@@ -94,6 +100,7 @@ export class RunningUncommittedFactsService {
       k1UnrequestedSeats: mappedK1Seats,
       k1ReferencePriceByPlan,
       ...(exceptRequestIds ? { exceptRequestIds } : {}),
+      ...(keptNextYearByRequest ? { keptNextYearByRequest } : {}),
     });
   }
 
