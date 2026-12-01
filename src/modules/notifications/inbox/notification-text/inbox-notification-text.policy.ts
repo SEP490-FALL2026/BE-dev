@@ -7,6 +7,7 @@ import {
   type NotificationLocale,
   type NotificationTexts,
   type TextTemplate,
+  type TextVariant,
 } from './notification-text.types';
 import { BUDGET_TEXTS } from './notification-texts-budget.types';
 import { LICENSING_TEXTS } from './notification-texts-licensing.types';
@@ -120,13 +121,21 @@ function braceIssues(nodes: readonly Node[]): string[] {
     .map((n) => `literal brace in "${(n as TextNode).text.trim()}"`);
 }
 
-function branchesOf(template: TextTemplate): string[] {
-  return typeof template === 'string' ? [template] : [...Object.values(template.cases), template.otherwise];
+/** Every leaf sentence of a template (recursing into nested variants). */
+export function templateBranches(template: TextTemplate): string[] {
+  if (typeof template === 'string') return [template];
+  return [...Object.values(template.cases).flatMap(templateBranches), template.otherwise];
+}
+
+/** Every variant node of a template (outer first, then any nested one). */
+export function templateVariants(template: TextTemplate): TextVariant[] {
+  if (typeof template === 'string') return [];
+  return [template, ...Object.values(template.cases).flatMap(templateVariants)];
 }
 
 /** Variables of every branch of a template, in order (the `by` key of a variant is not listed). */
 export function templateVariables(template: TextTemplate): TemplateVariable[] {
-  return branchesOf(template).flatMap((branch) =>
+  return templateBranches(template).flatMap((branch) =>
     parse(branch).nodes.flatMap((node): TemplateVariable[] => {
       if (node.t === 'var') return [{ key: node.key, format: node.format, optional: false }];
       if (node.t === 'text') return [];
@@ -137,7 +146,15 @@ export function templateVariables(template: TextTemplate): TemplateVariable[] {
 
 /** Everything that would make a template render something other than its author meant; empty when well-formed. */
 export function templateSyntaxIssues(template: TextTemplate): string[] {
-  return branchesOf(template).flatMap((branch) => parse(branch).issues);
+  const depthIssues: string[] = [];
+  if (typeof template !== 'string') {
+    for (const inner of Object.values(template.cases)) {
+      if (typeof inner !== 'string' && Object.values(inner.cases).some((v) => typeof v !== 'string')) {
+        depthIssues.push('variant nested deeper than one level');
+      }
+    }
+  }
+  return [...depthIssues, ...templateBranches(template).flatMap((branch) => parse(branch).issues)];
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -241,7 +258,10 @@ function formatValue(node: VarNode, ctx: RenderContext): string {
 function branchOf(template: TextTemplate, params: Readonly<Record<string, unknown>>): string {
   if (typeof template === 'string') return template;
   const chosen = rawOf(params[template.by]);
-  return chosen !== undefined && Object.hasOwn(template.cases, chosen) ? template.cases[chosen] : template.otherwise;
+  if (chosen !== undefined && Object.hasOwn(template.cases, chosen)) {
+    return branchOf(template.cases[chosen], params);
+  }
+  return template.otherwise;
 }
 
 /** Inside a `[ ]` group the number 0 means "nothing to say" (`[ {overdueWorkingDays} ngày làm việc]`); `false` is still a value. */

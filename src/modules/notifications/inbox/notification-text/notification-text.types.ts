@@ -6,7 +6,13 @@ export type NotificationLocale = 'vi' | 'en';
  * One sentence. A plain string, or a variant chosen by the value of one param (`audience`, `stage`, `kind`…):
  * the variant is the whole sentence (the base sentence plus its tail), never a suffix appended to another.
  */
-export type TextTemplate = string | { by: string; cases: Readonly<Record<string, string>>; otherwise: string };
+export interface TextVariant {
+  by: string;
+  cases: Readonly<Record<string, string | TextVariant>>;
+  otherwise: string;
+}
+
+export type TextTemplate = string | TextVariant;
 
 export interface LocaleTexts {
   title: TextTemplate;

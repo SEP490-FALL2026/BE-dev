@@ -10,8 +10,10 @@ import {
   renderNotificationText,
   renderTemplate,
   TEMPLATE_FORMATS,
+  templateBranches,
   templateSyntaxIssues,
   templateVariables,
+  templateVariants,
 } from './inbox-notification-text.policy';
 import {
   NAME_KIND_BY_KEY,
@@ -66,9 +68,6 @@ const templatesOf = (
     })),
   );
 
-const branchesOf = (template: TextTemplate): string[] =>
-  typeof template === 'string' ? [template] : [...Object.values(template.cases), template.otherwise];
-
 /** The label of every value of `key` for `code`: the labels of the code over the shared ones, as the renderer reads them. */
 function labelValues(code: string, key: string): Record<string, Record<NotificationLocale, string>> | undefined {
   const own = codeLabels[code]?.[key];
@@ -84,16 +83,16 @@ function problemsOf(code: InAppNotificationCode): string[] {
   const problems: string[] = [];
   const usedBy: Record<NotificationLocale, Set<string>> = { vi: new Set(), en: new Set() };
   for (const { locale, part, template } of templatesOf(texts)) {
-    if (branchesOf(template).some((branch) => branch.trim() === '')) problems.push(`${part}: an empty branch`);
+    if (templateBranches(template).some((branch) => branch.trim() === '')) problems.push(`${part}: an empty branch`);
     for (const issue of templateSyntaxIssues(template)) problems.push(`${part}: ${issue}`);
-    if (typeof template !== 'string') {
-      if (!allowedBy.has(template.by)) problems.push(`${part}: by "${template.by}" is not a param of the code`);
-      for (const key of Object.keys(template.cases)) {
+    for (const variant of templateVariants(template)) {
+      if (!allowedBy.has(variant.by)) problems.push(`${part}: by "${variant.by}" is not a param of the code`);
+      for (const key of Object.keys(variant.cases)) {
         if (key === 'null' || key === 'undefined') {
           problems.push(`${part}: case "${key}" is unreachable: params null/absent select \`otherwise\``);
         }
       }
-      usedBy[locale].add(template.by);
+      usedBy[locale].add(variant.by);
     }
     for (const { key, format } of templateVariables(template)) {
       usedBy[locale].add(key);
@@ -140,7 +139,7 @@ function domainsOf(code: InAppNotificationCode): Map<string, string[]> {
     domains.set(key, [...new Set([...(domains.get(key) ?? []), ...values])]);
   };
   for (const { template } of templatesOf(NOTIFICATION_TEXTS[code])) {
-    if (typeof template !== 'string') add(template.by, [...Object.keys(template.cases), 'NO_SUCH_CASE']);
+    for (const v of templateVariants(template)) add(v.by, [...Object.keys(v.cases), 'NO_SUCH_CASE']);
     for (const { key, format } of templateVariables(template)) {
       if (format === 'enum') add(key, Object.keys(labelValues(code, key) ?? {}));
       if (format === 'list') add(key, Object.keys(labelValues(code, key) ?? {}).slice(0, 2));
@@ -171,8 +170,7 @@ function sampleParamSets(code: InAppNotificationCode): Record<string, unknown>[]
   const sets: Record<string, unknown>[] = [{}, base, numeric];
   for (const [key, values] of domainsOf(code)) for (const value of values) sets.push({ ...base, [key]: value });
   for (const { template } of templatesOf(NOTIFICATION_TEXTS[code])) {
-    if (typeof template === 'string') continue;
-    sets.push({ ...base, [template.by]: null }, { ...base, [template.by]: undefined });
+    for (const v of templateVariants(template)) sets.push({ ...base, [v.by]: null }, { ...base, [v.by]: undefined });
   }
   return sets;
 }

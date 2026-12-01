@@ -4,8 +4,9 @@ import {
   nameLookupKey,
   nameRefsOfTemplate,
   renderTemplate,
+  templateBranches,
 } from './inbox-notification-text.policy';
-import { NAME_FALLBACK, NAME_KIND_BY_KEY, type NotificationLocale, type TextTemplate } from './notification-text.types';
+import { NAME_FALLBACK, NAME_KIND_BY_KEY, type NotificationLocale } from './notification-text.types';
 
 /**
  * What a sentence says when the name of an id is unknown (FIX-O1): the phrase must not repeat the noun the sentence puts in front of
@@ -15,14 +16,11 @@ import { NAME_FALLBACK, NAME_KIND_BY_KEY, type NotificationLocale, type TextTemp
 const LOCALES: readonly NotificationLocale[] = ['vi', 'en'];
 const BEFORE_NAME = /(\p{L}+) \{(\w+):name\}/gu;
 
-const branchesOf = (template: TextTemplate): string[] =>
-  typeof template === 'string' ? [template] : [...Object.values(template.cases), template.otherwise];
-
 /** Every `{word} {key:name}` pair of the table, by locale: the word the sentence puts before a name, and the key it names. */
 const nounsBeforeNames = (locale: NotificationLocale): { code: string; word: string; key: string }[] =>
   IN_APP_NOTIFICATION_CODES.flatMap((code) =>
     (['title', 'message'] as const)
-      .flatMap((part) => branchesOf(NOTIFICATION_TEXTS[code][locale][part]))
+      .flatMap((part) => templateBranches(NOTIFICATION_TEXTS[code][locale][part]))
       .flatMap((branch) => [...branch.matchAll(BEFORE_NAME)].map((m) => ({ code, word: m[1], key: m[2] }))),
   );
 

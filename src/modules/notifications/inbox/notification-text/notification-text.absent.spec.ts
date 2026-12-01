@@ -97,21 +97,29 @@ function baseParams(code: InAppNotificationCode): Record<string, unknown> {
  * The variables of the branches a template can show while `key` is absent: all of them, except that a variant `by` the key
  * shows only its `otherwise` then (a named case means the key has that value).
  */
-const reachedWhenAbsent = (template: TextTemplate, key: string): TemplateVariable[] =>
-  typeof template !== 'string' && template.by === key
-    ? templateVariables(template.otherwise)
-    : templateVariables(template);
+const reachedWhenAbsent = (template: TextTemplate, key: string): TemplateVariable[] => {
+  if (typeof template === 'string') return templateVariables(template);
+  if (template.by === key) return templateVariables(template.otherwise);
+  return [
+    ...Object.values(template.cases).flatMap((branch) => reachedWhenAbsent(branch, key)),
+    ...templateVariables(template.otherwise),
+  ];
+};
 
-/** One param set per value a variant can choose, so that every branch is rendered. */
+/** One param set per value a variant (including a nested one) can choose, so that every branch is rendered. */
 function branchParamSets(code: InAppNotificationCode, key: string): Record<string, unknown>[] {
   const base = { ...baseParams(code), [key]: null };
   const sets: Record<string, unknown>[] = [base];
-  for (const { template } of templatesOf(NOTIFICATION_TEXTS[code])) {
-    if (typeof template === 'string' || template.by === key) continue;
-    for (const value of [...Object.keys(template.cases), 'NO_SUCH_CASE']) {
-      sets.push({ ...base, [template.by]: value });
+  const visit = (template: TextTemplate, seed: Record<string, unknown>): void => {
+    if (typeof template === 'string' || template.by === key) return;
+    for (const [value, branch] of Object.entries(template.cases)) {
+      const next = { ...seed, [template.by]: value };
+      sets.push(next);
+      visit(branch, next);
     }
-  }
+    sets.push({ ...seed, [template.by]: 'NO_SUCH_CASE' });
+  };
+  for (const { template } of templatesOf(NOTIFICATION_TEXTS[code])) visit(template, base);
   return sets;
 }
 

@@ -1,5 +1,10 @@
 import { IN_APP_NOTIFICATION_CODES, type InAppNotificationCode } from '../../public/notifications.types';
-import { NOTIFICATION_TEXTS, templateVariables } from './inbox-notification-text.policy';
+import {
+  NOTIFICATION_TEXTS,
+  templateBranches,
+  templateVariables,
+  templateVariants,
+} from './inbox-notification-text.policy';
 import { NAME_KIND_BY_KEY, type NotificationLocale, type TextTemplate } from './notification-text.types';
 
 /**
@@ -74,9 +79,6 @@ const VARIANT_DOMAINS: Readonly<Record<string, Domain>> = {
   'TRANSFER_GRACE_STARTED.audience': { values: ['MOVER', 'HEAD', 'IT_ADMIN'] },
 };
 
-const branchesOf = (template: TextTemplate): string[] =>
-  typeof template === 'string' ? [template] : [...Object.values(template.cases), template.otherwise];
-
 const templatesOf = (code: InAppNotificationCode): { part: string; template: TextTemplate }[] =>
   LOCALES.flatMap((locale) =>
     (['title', 'message'] as const).map((part) => ({
@@ -87,7 +89,7 @@ const templatesOf = (code: InAppNotificationCode): { part: string; template: Tex
 
 const variants = IN_APP_NOTIFICATION_CODES.flatMap((code) =>
   templatesOf(code).flatMap(({ part, template }) =>
-    typeof template === 'string' ? [] : [{ code, part, by: template.by, cases: Object.keys(template.cases) }],
+    templateVariants(template).map((variant) => ({ code, part, by: variant.by, cases: Object.keys(variant.cases) })),
   ),
 );
 
@@ -95,7 +97,7 @@ describe('an id is printed as a name, never raw (O-4a)', () => {
   it('uses `:name` or `:person` for every variable that is an id', () => {
     const raw = IN_APP_NOTIFICATION_CODES.flatMap((code) =>
       templatesOf(code).flatMap(({ part, template }) =>
-        branchesOf(template).flatMap((branch) =>
+        templateBranches(template).flatMap((branch) =>
           templateVariables(branch)
             .filter(
               ({ key, format }) =>
@@ -112,7 +114,7 @@ describe('an id is printed as a name, never raw (O-4a)', () => {
   it('uses :person only on keys whose kind is EMPLOYEE', () => {
     const wrong = IN_APP_NOTIFICATION_CODES.flatMap((code) =>
       templatesOf(code).flatMap(({ part, template }) =>
-        branchesOf(template).flatMap((branch) =>
+        templateBranches(template).flatMap((branch) =>
           templateVariables(branch)
             .filter(({ format }) => format === 'person')
             .filter(({ key }) => NAME_KIND_BY_KEY[key] !== 'EMPLOYEE')
