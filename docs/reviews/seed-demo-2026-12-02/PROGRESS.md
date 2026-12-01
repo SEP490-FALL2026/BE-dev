@@ -52,4 +52,13 @@ AC-Y2-15: ca cũ không đổi (ENG4 3 tác vụ `QUEUED`, R48–R50 `CANCELLED`
 - **ITO1:** `GET /department-transfers`: `EFFECTIVE`, `effectiveOn = 2026-12-02`, `grace.endsOn = 2026-12-08` (D0 thứ Tư là ngày 1 ⟹ ngày làm việc thứ 5), `grace.reminderOn = 2026-12-04`; placement ITO `2026-12-01 → 2026-12-02`, ENG `2026-12-02 →`; `yen.ho@` `GET /me` phòng `ENG`, `GET /me/department-transfer` liệt kê Canva (và Slack); R53 `CANCELLED`/`SYSTEM_BENEFICIARY_TRANSFERRED` ngay lúc ghi; audit `DEMO_DATASET.PLACEMENT_BACKDATED` 1 dòng.
 - **Y4:** `GET /budget-cycles/2027`: `status = LOCKED`, `submissionDeadline = 2026-12-01` (D0 − 1), `GET /budget-versions?year=2027` 0 dòng; `budget_proposals` 2027: 3 `SUBMITTED`; không kỳ 2028; audit `DEMO_DATASET.BUDGET_CYCLE_LOCKED` 2 dòng (2026, 2027).
 
-Dọn: container `slm-seed-sa-mf23-db/-redis/-minio/-testdb`, `.env.seed.local` (xem cuối báo cáo của điều phối).
+## CI
+
+- Run `46742251419` (trước sửa gate/OpenAPI): `quality`, `http-contract`, `integration-inband` đỏ (module-graph.md lỗi thời, mô tả 403 chứa `QĐ-`, bảng mã route thiếu 403, `seed-check-runtime` thiếu máy/việc trả máy của ENG6); đã sửa.
+- Run `46746564128`: hủy giữa chừng để sửa tiếp (`seed-check-runtime` thêm `LAP-26-0005`, ca allowlist).
+- **Run `46748774574` (commit `15c0f0866`): mọi job xanh** — `select`, `quality`, `http-contract`, `integration-inband`, `integration (1)(2)(3)`, `e2e-smoke`; `Deploy to VPS` bị bỏ qua (nhánh không phải `main`). Không còn tên đỏ nào, kể cả 7 tên đỏ sẵn của `dev`.
+- Commit sau đó chỉ là tài liệu (`889f24d6a`).
+
+## Dọn
+
+4 container `slm-seed-sa-mf23-*` đã `docker rm -f`, `.env.seed.local` đã xóa, không tiến trình giữ cổng 3100.
