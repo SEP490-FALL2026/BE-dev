@@ -29,6 +29,9 @@ export function payerOfGroup(group: TaxGroup): TaxPayer {
  */
 export function estimateByProfile(current: TaxProfileContent | null, netMinor: bigint): TaxEstimateResult {
   if (!current) {
+    // No tax is estimated, but the price is still judged as before: a negative or too large one is `MONEY_OUT_OF_RANGE`.
+    estimateTax(netMinor, []);
+
     return {
       basis: 'NO_PROFILE',
       group: null,

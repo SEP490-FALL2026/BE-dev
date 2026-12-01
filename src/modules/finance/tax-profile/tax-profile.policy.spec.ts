@@ -1,3 +1,4 @@
+import { MoneyOutOfRangeError } from '../../../core/money/money.errors';
 import {
   TaxProfileRateInvalidError,
   TaxProfileTaxTypeDuplicateError,
@@ -60,6 +61,18 @@ describe('estimateByProfile (Owner 02/12/2026, replaces part of QĐ-60b: no prof
       nonDeductibleMinor: null,
       estimatedCostMinor: null,
     });
+  });
+});
+
+describe('estimateByProfile price range (error codes unchanged)', () => {
+  it.each([[-1n], [10n ** 15n + 1n]])('refuses the price %s with or without a profile: MoneyOutOfRangeError', (net) => {
+    expect(() => estimateByProfile(null, net)).toThrow(MoneyOutOfRangeError);
+    expect(() => estimateByProfile({ group: 'T1', lines: [] }, net)).toThrow(MoneyOutOfRangeError);
+  });
+
+  it('accepts a price of zero and of the largest amount without a profile', () => {
+    expect(estimateByProfile(null, 0n).basis).toBe('NO_PROFILE');
+    expect(estimateByProfile(null, 10n ** 15n).basis).toBe('NO_PROFILE');
   });
 });
 
