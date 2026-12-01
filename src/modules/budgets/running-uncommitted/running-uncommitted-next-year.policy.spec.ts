@@ -140,6 +140,27 @@ describe('running uncommitted cost of the year after: a seat a Request asked for
     expect(result.get(CC_ENG) ?? 0n).toBe(0n);
   });
 
+  it('M2: counts nothing for a seat of a request whose year after is held, whichever Cost Center the holder is in now (the part kept is added to the Cost Center of the request)', () => {
+    const held: [string, RunningUncommittedCommitment][] = [['req-1', { state: 'HELD', costCenterId: CC_ENG }]];
+    const result = run([requested({ costCenterId: CC_FIN })], {
+      commitmentByRequest: new Map(held),
+      keptNextYearBySeat: keptOfSeat([['asg-1', share(CC_ENG, 3_300_000n)]]),
+    });
+
+    expect(result.get(CC_ENG) ?? 0n).toBe(0n);
+    expect(result.get(CC_FIN) ?? 0n).toBe(0n);
+  });
+
+  it('M2: a commitment of the year after that is not held (released, spent) does not keep the part kept of its seat out', () => {
+    const released: [string, RunningUncommittedCommitment][] = [['req-1', { state: 'RELEASED', costCenterId: CC_ENG }]];
+    const result = run([requested({ costCenterId: CC_FIN })], {
+      commitmentByRequest: new Map(released),
+      keptNextYearBySeat: keptOfSeat([['asg-1', share(CC_ENG, 3_300_000n)]]),
+    });
+
+    expect(result.get(CC_ENG)).toBe(3_300_000n);
+  });
+
   it('leaves out the requests the caller reads on their own (exceptRequestIds)', () => {
     const result = run([requested()], {
       exceptRequestIds: new Set(['req-1']),

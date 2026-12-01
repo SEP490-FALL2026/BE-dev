@@ -153,6 +153,14 @@ function seatUncommittedCost(seat: RunningUncommittedSeat, input: RunningUncommi
   return monthsLeft > 0 ? period.monthlyPriceMinor * BigInt(monthsLeft) : 0n;
 }
 
+/**
+ * True when the request of the seat holds a HELD commitment for the year, in whatever Cost Center. What the approval kept of the year after is added to the Cost
+ * Center of the request, so the commitment that stands for it is that of the request and not of the Cost Center the holder is in now.
+ */
+function isHeldForRequest(seat: RunningUncommittedSeat, input: RunningUncommittedInput): boolean {
+  return seat.requestId !== null && input.commitmentByRequest.get(seat.requestId)?.state === 'HELD';
+}
+
 /** What the approval of the request of a seat kept of the year after for that seat, when the seat is on a period that counts; only asked for the year after. */
 function keptOfSeat(seat: RunningUncommittedSeat, input: RunningUncommittedInput): RunningUncommittedKept | undefined {
   if (!isNextYear(input) || seat.requestId === null) return undefined;
@@ -171,6 +179,7 @@ function accumulateSeats(input: RunningUncommittedInput, totals: Map<string, big
     if (seat.costCenterId === null || !isCountedSeat(seat, input)) continue;
     const kept = keptOfSeat(seat, input);
     if (kept !== undefined) {
+      if (isHeldForRequest(seat, input)) continue;
       if (kept.amountMinor > 0n)
         totals.set(kept.costCenterId, (totals.get(kept.costCenterId) ?? 0n) + kept.amountMinor);
       continue;
