@@ -80,7 +80,7 @@ describe('the usage of a machine by department of the IT Admin (integration, rea
     await request(h.server())
       .post(`/api/v1/devices/${shared.deviceId}/holder-changes`)
       .set(h.as(h.it1))
-      .send({ holderEmployeeId: p2 })
+      .send({ holderEmployeeId: p2, collectorInstalled: true, softwareRemoval: { outcome: 'REMOVED' } })
       .expect(201);
     pretendBusinessToday(h.ctx.app, USAGE_TODAY);
     const current = await h.ctx.sql.query<{ id: string }>(
