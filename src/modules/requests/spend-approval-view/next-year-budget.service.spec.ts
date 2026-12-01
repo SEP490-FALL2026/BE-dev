@@ -1,6 +1,5 @@
 import { NextYearKeptContributions } from '../../budgets/public/budgets.extension-points';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { PrismaService } from '../../../infrastructure/database/prisma.service';
 import { BudgetFactsRepo } from '../../budgets/budget/budget-facts.repo';
 import { BudgetsReadApi } from '../../budgets/public/budgets-read.api';
 import { RunningUncommittedFactsService } from '../../budgets/running-uncommitted/running-uncommitted-facts.service';
@@ -10,7 +9,7 @@ import type { CatalogPricingApi } from '../../catalog/public/catalog-pricing.api
 import type { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-month.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { SpendWireViewService } from '../spend/spend-wire-view.service';
-import { NextYearBudgetRepo } from './next-year-budget.repo';
+import type { YearStartCarriedOverService } from '../year-start-commitments/year-start-carried-over.service';
 import { NextYearBudgetService } from './next-year-budget.service';
 
 describe('NextYearBudgetService (FIX-B1 F7 / D-10)', () => {
@@ -86,14 +85,17 @@ describe('NextYearBudgetService (FIX-B1 F7 / D-10)', () => {
     } as unknown as BudgetFactsRepo;
     const budgetsRead = new BudgetsReadApi(factsRepo, runningFacts);
 
-    const repo = {
-      keptByCostCenter: jest.fn().mockResolvedValue(new Map([['cc-1', 1_000_000n]])),
-    } as unknown as NextYearBudgetRepo;
+    const carried = {
+      keptOfRequests: jest.fn().mockResolvedValue({
+        amounts: new Map([['req-other', { costCenterId: 'cc-1', amountMinor: 1_000_000n }]]),
+        considered: new Set(['req-other']),
+      }),
+    } as unknown as YearStartCarriedOverService;
     const wireView = {
       formatter: jest.fn().mockResolvedValue((minor: bigint) => ({ amount: minor.toString(), currency: 'VND' })),
     } as unknown as SpendWireViewService;
 
-    const service = new NextYearBudgetService(repo, budgetsRead, organizationReads, wireView);
+    const service = new NextYearBudgetService(carried, budgetsRead, organizationReads, wireView);
     const out = await service.of([
       {
         requestId: 'req-1',
@@ -115,7 +117,7 @@ describe('NextYearBudgetService (FIX-B1 F7 / D-10)', () => {
     void ({} as DbTx);
   });
 
-  it('FIX-W3 B-2: the seat of a COMPLETED request is counted once, as a seat of the running cost, and not again as a part kept by its request (no double-counting)', async () => {
+  it('FIX-W3 B-2: the seat of a COMPLETED request is counted once, as the part its request holds, and not again as a seat of the running cost (no double-counting)', async () => {
     const organizationReads = {
       businessToday: jest.fn().mockResolvedValue('2027-11-15'),
       getOrganization: jest
@@ -185,17 +187,18 @@ describe('NextYearBudgetService (FIX-B1 F7 / D-10)', () => {
     } as unknown as BudgetFactsRepo;
     const budgetsRead = new BudgetsReadApi(factsRepo, runningFacts);
 
-    // A request that is granted is no longer in what the others hold (`keptByCostCenter` reads only what is not yet a seat): its seat is.
-    const prisma = {
-      accessRequest: { findMany: jest.fn().mockResolvedValue([]) },
-      accessRequestLineAmount: { findMany: jest.fn().mockResolvedValue([]) },
-    } as unknown as PrismaService;
-    const repo = new NextYearBudgetRepo(prisma);
+    // The request that was granted holds its part once, as the request (4.800.000 = 12 months of 400.000): its seat is not read again as running cost.
+    const carried = {
+      keptOfRequests: jest.fn().mockResolvedValue({
+        amounts: new Map([['req-completed', { costCenterId: 'cc-1', amountMinor: 4_800_000n }]]),
+        considered: new Set(['req-completed']),
+      }),
+    } as unknown as YearStartCarriedOverService;
     const wireView = {
       formatter: jest.fn().mockResolvedValue((minor: bigint) => ({ amount: minor.toString(), currency: 'VND' })),
     } as unknown as SpendWireViewService;
 
-    const service = new NextYearBudgetService(repo, budgetsRead, organizationReads, wireView);
+    const service = new NextYearBudgetService(carried, budgetsRead, organizationReads, wireView);
     const out = await service.of([
       {
         requestId: 'req-new',

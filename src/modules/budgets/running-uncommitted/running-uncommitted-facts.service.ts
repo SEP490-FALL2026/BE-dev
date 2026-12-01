@@ -17,6 +17,13 @@ import {
   type RunningUncommittedResult,
 } from './running-uncommitted.policy';
 
+/** What a caller may ask of the running cost: leave some requests out, or count only the seats that no request asked for. */
+export interface RunningUncommittedOptions {
+  exceptRequestIds?: readonly string[];
+  /** Count only the seats without a request (baseline, imported, a contractor's); the seats of requests are the caller's to count. */
+  withoutRequestOnly?: boolean;
+}
+
 /**
  * Gathers live K2 seats in force, current Cost Centers, active subscription periods, year commitments,
  * and recorded `seat_month_runs` to compute running uncommitted cost per Cost Center inside `tx`.
@@ -37,7 +44,7 @@ export class RunningUncommittedFactsService {
     year: number,
     today?: BusinessDate,
     tx?: DbTx,
-    options?: { exceptRequestIds?: readonly string[] },
+    options?: RunningUncommittedOptions,
   ): Promise<Map<string, bigint>> {
     return (await this.ofYearWithFlags(year, today, tx, options)).totals;
   }
@@ -47,14 +54,17 @@ export class RunningUncommittedFactsService {
     year: number,
     today?: BusinessDate,
     tx?: DbTx,
-    options?: { exceptRequestIds?: readonly string[] },
+    options?: RunningUncommittedOptions,
   ): Promise<RunningUncommittedResult> {
     const empty: RunningUncommittedResult = { totals: new Map(), flagsByCostCenter: new Map() };
     const resolvedToday = today ?? (await this.organizationReads.businessToday(new Date(), tx));
     const todayYear = Number(resolvedToday.slice(0, 4));
     if (year !== todayYear && year !== todayYear + 1) return empty;
 
-    const seats = await this.licensing.getSeatsInForceOn(resolvedToday, tx);
+    const inForce = await this.licensing.getSeatsInForceOn(resolvedToday, tx);
+    // A caller that counts the seats of requests by another reading (the spending approver: the pass of 01/01 judged request by request) asks only for the
+    // seats nobody asked for: a baseline seat, an imported one, one a contractor holds.
+    const seats = seatsAskedFor(inForce, options);
     const k1Seats = await this.licensing.getUnrequestedK1SeatsInForceOn(resolvedToday, tx);
     if (seats.length === 0 && k1Seats.length === 0) return empty;
 
@@ -258,7 +268,12 @@ function requestSeatsOf(seats: readonly SeatInForce[]): KeptSeat[] {
   );
 }
 
-function toExceptSet(options?: { exceptRequestIds?: readonly string[] }): Set<string> | undefined {
+/** The seats of a reading: all that are in force, or only those no request asked for when the caller counts the seats of requests by another reading. */
+function seatsAskedFor(seats: readonly SeatInForce[], options?: RunningUncommittedOptions): readonly SeatInForce[] {
+  return options?.withoutRequestOnly ? seats.filter((seat) => seat.requestId === null) : seats;
+}
+
+function toExceptSet(options?: RunningUncommittedOptions): Set<string> | undefined {
   const ids = options?.exceptRequestIds;
 
   return ids && ids.length > 0 ? new Set(ids) : undefined;

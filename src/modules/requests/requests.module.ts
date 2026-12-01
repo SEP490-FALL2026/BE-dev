@@ -161,7 +161,6 @@ import { SpendQueueService } from './spend-submission/spend-queue.service';
 import { SpendQueueOutcomeService } from './spend-submission/spend-queue-outcome.service';
 import { SpendReplyFactsService } from './spend-submission/spend-reply-facts.service';
 import { SpendApprovalSnapshotService } from './spend-approval-view/spend-approval-snapshot.service';
-import { NextYearBudgetRepo } from './spend-approval-view/next-year-budget.repo';
 import { NextYearBudgetService } from './spend-approval-view/next-year-budget.service';
 import { SpendWireViewService } from './spend/spend-wire-view.service';
 import { SupplementRepo } from './spend-submission/supplement.repo';
@@ -372,7 +371,6 @@ const HTTP_FACING_SERVICES = [
     SpendBatchWriterService,
     SpendQueueOutcomeService,
     SpendApprovalSnapshotService,
-    NextYearBudgetRepo,
     NextYearBudgetService,
     SupplementRepo,
     SupplementPricing,

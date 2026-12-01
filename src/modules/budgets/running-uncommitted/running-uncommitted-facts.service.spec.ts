@@ -285,6 +285,33 @@ describe('RunningUncommittedFactsService', () => {
     expect(filtered.get(CC_TK)).toBe(4_800_000n);
   });
 
+  it('redesign W8 B1-R1: withoutRequestOnly counts only the seats nobody asked for, so a seat of a request is left to the reading of the requests', async () => {
+    const { service, licensing, periods, organizationReads } = buildService();
+    licensing.getSeatsInForceOn.mockResolvedValue([
+      inForceSeat({ assignmentId: 'a-req', source: 'REQUEST', requestId: 'req-1', employeeId: 'emp-1' }),
+      inForceSeat({ assignmentId: 'a-open', source: 'BASELINE', requestId: null, employeeId: 'emp-1' }),
+    ]);
+    organizationReads.getOwningUnits.mockResolvedValue(
+      new Map([
+        ['emp-1', { departmentId: 'd-tk', costCenter: { id: CC_TK, code: 'TK', name: 'TK', status: 'ACTIVE' } }],
+      ]),
+    );
+    periods.getPurchaseFacts.mockResolvedValue([
+      {
+        subscriptionId: 'sub-1',
+        status: 'ACTIVE',
+        kind: 'TERM',
+        provisioningType: 'K2',
+        monthlyPriceMinor: 400_000n,
+        startDate: '2027-01-01',
+      },
+    ]);
+
+    expect((await service.ofYear(2028, '2027-11-15')).get(CC_TK)).toBe(9_600_000n);
+    const alone = await service.ofYear(2028, '2027-11-15', undefined, { withoutRequestOnly: true });
+    expect(alone.get(CC_TK)).toBe(4_800_000n);
+  });
+
   it('counts open mid-year seats from max(heldFrom, periodStartDate, yearStart) per SPEC W3-08 without placement clamping', async () => {
     const { service, licensing, periods, organizationReads } = buildService();
     licensing.getSeatsInForceOn.mockResolvedValue([
