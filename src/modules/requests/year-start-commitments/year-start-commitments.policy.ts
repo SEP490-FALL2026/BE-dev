@@ -1,6 +1,6 @@
 import { addDays, type BusinessDate } from '../../../core/business-date';
 import { DONG, MAX_AMOUNT_MINOR, type Money } from '../../../core/money/money';
-import { roundHalfAway } from '../../../core/seat-month-cost';
+import { roundHalfAway, seatLastDay } from '../../../core/seat-month-cost';
 import type { BillingCycleCode } from '../access-request/access-request.types';
 import { monthlyPriceOf, requestAmountOf } from '../access-request/pricing.policy';
 
@@ -68,12 +68,9 @@ function isRecurringPriceInDong(price: YearStartPrice | null): price is YearStar
   return price !== null && price.kind === 'RECURRING' && price.unitPrice.currency === DONG;
 }
 
-/** The last day a seat is counted: the earlier of the expected end and the day before its period closes; null when it has no end. */
+/** The last day a seat is counted: the earlier of the expected end and the day before its period closes; null when it has no end (`seatLastDay`, the one definition). */
 export function lastDayOfSeat(seat: YearStartSeat): BusinessDate | null {
-  const closes = seat.validUntil === null ? null : addDays(seat.validUntil, -1);
-  if (seat.expectedEndDate === null) return closes;
-
-  return closes !== null && closes < seat.expectedEndDate ? closes : seat.expectedEndDate;
+  return seatLastDay({ heldUntil: seat.validUntil, expectedEndOn: seat.expectedEndDate });
 }
 
 /** Whether the seat still costs something on 01/01 of the year: one that ended on or before 31/12 does not (`BR-MF1-09e`). */

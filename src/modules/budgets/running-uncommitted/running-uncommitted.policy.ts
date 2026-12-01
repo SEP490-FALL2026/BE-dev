@@ -12,7 +12,7 @@ export interface RunningUncommittedSeat {
   costCenterId: string | null;
   heldFrom: BusinessDate;
   heldUntil: BusinessDate | null;
-  /** The last day the right is expected to run (`expected_end_date`); null when it has none. Read only for the year after. */
+  /** The last day the right is expected to run (`expected_end_date`); null when it has none. A seat costs no month after it, in any year. */
   expectedEndOn?: BusinessDate | null;
 }
 

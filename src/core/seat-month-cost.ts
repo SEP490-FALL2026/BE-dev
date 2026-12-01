@@ -82,8 +82,9 @@ export function seatHeldRange(input: {
 
 /**
  * The last day a seat is expected to hold: the earlier of the day before its period closes (`heldUntil` is the first day it no longer holds) and the
- * end day its right was given (`expected_end_date`); null when it has neither. It is for what a seat will cost in a year to come: the days it is in force
- * (`seatHeldRange`) still end only with its period, so a right past its expected end keeps costing until it is taken back.
+ * end day its right was given (`expected_end_date`); null when it has neither. It is the one definition of the last day of a seat for what it costs
+ * in a year (the running cost of this year and the next, the pass of 01/01 `lastDayOfSeat`). The days it is in force (`seatHeldRange`) still end only with its
+ * period, so the seat-month of a right past its expected end keeps costing until it is taken back.
  */
 export function seatLastDay(input: {
   heldUntil: BusinessDate | null;

@@ -85,7 +85,7 @@ describe('RunningUncommittedFactsService: the year after', () => {
     expect(nextYear.get(CC_ENG)).toBe(500_000n);
   });
 
-  it('keeps the current year as it was: a seat past its expected end still counts the months left', async () => {
+  it('this year, a seat whose right ends on 09/12 still counts December while the run of December is not made', async () => {
     const { service, licensing, poolRepo } = build();
     licensing.getSeatsInForceOn.mockResolvedValue([seatOf({ expectedEndOn: '2026-12-09' })]);
     poolRepo.subscriptionIdsWithRunsByMonth.mockResolvedValue(
