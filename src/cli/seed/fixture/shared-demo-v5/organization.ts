@@ -71,7 +71,7 @@ const PEOPLE: DemoPerson[] = [
   person('NV-DES3', 'Trương Thị Hoa', 'hoa.truong', 'DES', 'EMPLOYEE'),
   // Transfer DES -> FIN effective tomorrow (MF-3), no Request open; the account is not activated yet (SEED-TABLE §1, §3.8).
   // NV-DES4 has no account (the invitation is the one in accountStates.invited), so the email is never used as a login.
-  { ...person('NV-DES4', 'Đặng Quốc Huy', 'quoc.dang', 'DES', null) },
+  { ...person('NV-DES4', 'Nguyễn Anh Khôi', 'khoi.nguyen', 'DES', null) },
   // IT Admins: ITA1 for ENG, ITA2 for DES and FIN, ITA3 for ITO (leaving; handover in S3b2).
   person('NV-ITA1', 'Lý Minh Quân', 'quan.ly', 'ITO', 'IT_ADMIN'),
   person('NV-ITA2', 'Mai Thị Rạng', 'rang.mai', 'ITO', 'IT_ADMIN'),
