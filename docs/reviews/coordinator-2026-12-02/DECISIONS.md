@@ -163,3 +163,9 @@ Code nguồn chết (`SubscriptionSeatIncreaseService`, nhánh PATCH, preflight 
 - Seed v5 dựng ngân sách **2026** như hiện nay và **2027** tới đúng bước Finance làm trong buổi demo: kỳ 2027 mở, trưởng phòng đã nộp đề xuất, hạn nộp = **hôm nay**,
   không có phiên bản nào — Finance tự lập phiên bản và gửi Người duyệt chi khi demo. Vì kỳ chỉ tự khóa từ ngày sau hạn nộp và gửi phiên bản cần kỳ đã khóa, seed khóa kỳ 2027
   bằng `lockBudgetCycle` (D-44). Bỏ kỳ 2028 và các stage `PROPOSAL_RETURNED`/`VERSION_SENT`. Gộp vào gói seed `seed-sa-mf23` (Y4).
+
+## Owner chốt 02/12 (khuya) — phạm vi trước demo
+
+- Gói **tool-vendor + MF-5 giàu dữ liệu** (Tool T-1…T-3, vendor ChatGPT, seed Codex/Claude/agy, rà file vendor — kể cả phần giao Neon) chuyển sang **Nhóm 3: sau demo**.
+  SPEC/PLAN v2 viết xong thì giữ làm đầu vào cho sau demo; chưa review, chưa giao code.
+- Trước demo chỉ: `fix/dec-date-tests`, PR #122, `feat/seed-demo-v5b`, `fix/w8-budget-next-year`, `feat/notify-clarity`, `fix/w8-ai-r5` (+ AI-SERVICE). `fix/seed-v5-no-tax` (bỏ thuế ước tính) để sau demo.
