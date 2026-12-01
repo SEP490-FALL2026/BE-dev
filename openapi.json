@@ -126790,6 +126790,11 @@
                       "type": "string",
                       "enum": ["RENEWED", "ENDED", "REMOVED", null],
                       "nullable": true
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "The version of the line: send it as `expectedUpdatedAt` to update, correct or reduce the line."
                     }
                   },
                   "required": [
@@ -126801,7 +126806,8 @@
                     "assignedToday",
                     "freeToday",
                     "closedOn",
-                    "closedReason"
+                    "closedReason",
+                    "updatedAt"
                   ],
                   "additionalProperties": false
                 }
@@ -127559,6 +127565,11 @@
                       "type": "string",
                       "enum": ["RENEWED", "ENDED", "REMOVED", null],
                       "nullable": true
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "The version of the line: send it as `expectedUpdatedAt` to update, correct or reduce the line."
                     }
                   },
                   "required": [
@@ -127570,7 +127581,8 @@
                     "assignedToday",
                     "freeToday",
                     "closedOn",
-                    "closedReason"
+                    "closedReason",
+                    "updatedAt"
                   ],
                   "additionalProperties": false
                 }
