@@ -1,6 +1,7 @@
 import type { Response } from 'supertest';
 import { sendingCycleLock } from '../support/budget-files';
 import { bm10Body, budgetFile } from '../support/flows/flow-budget';
+import { appointHead } from '../support/flows/flow-people';
 import { FlowWorld } from '../support/flows/flow-world';
 
 /**
@@ -10,10 +11,12 @@ import { FlowWorld } from '../support/flows/flow-world';
  * and the spending approver approves it or returns it with a reason. Real sign-in, the seeded dataset, the bytes of the files through the
  * fake object storage, a clock the test moves, and nothing else replaced.
  *
- * The dataset (`shared-demo-v5`, DEMO-15): the cycles of the year and of the next one are locked (their versions were sent) and every
- * department with a head holds its approved version for the year, Engineering for the next one too, with Marketing's version sent and
- * Sales' returned; the cycle of the year after the next is open with IT's BM-10 waiting. The scenarios that send BM-10 work on that
- * cycle (Design, Finance and the Board sent nothing there), the whole cycle on a year after it that the test makes.
+ * The dataset (`shared-demo-v5`): the cycles of the year and of the next one are locked (their versions were sent) and every Cost Center holds
+ * its approved version for the year (IT's from the baseline: the department has no head); for the next year Engineering's BM-10 waits for
+ * Finance and the versions of Finance and IT wait for the spending approver; the cycle of the year after the next is open and holds one BM-10:
+ * the one Finance gave back to Design (its head edits and sends it again). The scenarios that send BM-10 work on that cycle (Finance and
+ * Engineering sent nothing there; IT has no head, so the scenario that needs IT's BM-10 names a head first), the whole cycle on a year after it
+ * that the test makes.
  */
 describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên bản → duyệt/trả về @MF4 @D1', () => {
   let world: FlowWorld;
@@ -59,8 +62,20 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
   });
 
   describe('F4-01 đề xuất chỉ có số tiền và tệp; dự phòng mặc định 10 % @MF4 @D1', () => {
-    it('phòng Thiết kế chưa có ngân sách năm sau: trưởng phòng gửi, Finance lập, Người duyệt chi duyệt #14 12b @B2', async () => {
-      const proposalId = await proposal('NV-DESH');
+    it('phòng Thiết kế có đề xuất bị Finance trả về: trưởng phòng sửa và gửi lại, Finance lập, Người duyệt chi duyệt #14 12b @B2', async () => {
+      // The dataset left Design's BM-10 of the year given back by Finance; its head sends it again (a proposal is sent again while its cycle is open).
+      const given = await world.facts.one<{ id: string }>(
+        `SELECT p.id FROM budget_proposals p JOIN cost_centers c ON c.id = p.cost_center_id
+          WHERE c.code = 'CC-DES' AND p.year = $1 AND p.state = 'RETURNED'`,
+        [year],
+      );
+      const resent = await call().post('NV-DESH', `/budget-proposals/${given.id}/resubmission`, {
+        requestedAmount: { amount: '30000000' },
+        attachmentIds: [await budgetFile(world, 'NV-DESH', '/budget-proposals/attachments')],
+      });
+      expect(resent.status).toBe(201);
+      const proposalId = (wire(resent).proposal as { id: string }).id;
+      expect(proposalId).not.toBe(given.id);
       expect(await world.facts.count('budget_proposals', 'id = $1', [proposalId])).toBe(1);
 
       // Finance names the base only: the reserve is the default share and the server gives it a currency and a Cost Center.
@@ -105,8 +120,8 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
     });
 
     it('phòng có ngân sách của năm: Request của phòng Kỹ thuật được trình lô và có bước duyệt chi #6 @B1', async () => {
-      // Design already holds Figma (nobody of the department is without it) and its budget of the year is a few hundred thousand: the
-      // department with the room the scenario needs is Engineering, whose budget the dataset made wide.
+      // The budget of Design is tight on purpose and its people hold Figma or wait for it: the department with the room the scenario needs is
+      // Engineering, whose budget the dataset made wide, and NV-ENG3 holds no Figma and waits for none.
       const id = await call().submitRequest('NV-ENG3', figma);
       expect((await call().approveNeed('NV-ENGH', id)).status).toBe(200);
 
@@ -173,7 +188,8 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
     it('Request 9 tháng (mức tối đa của gói mua theo tháng) của phòng Kỹ thuật đi thẳng tới duyệt chi, giữ chỗ một khoản cho năm của số tiền (QĐ-109) #14 @B1', async () => {
       const chatgpt = await call().planId('ChatGPT Plus');
       // ChatGPT Plus is bought by the month (K1): it takes 1 to 9 months and never more (QĐ-111i).
-      const id = await call().submitRequest('NV-ENG2', chatgpt, { termMonths: 9 });
+      // NV-ENG2 waits for ChatGPT Plus already (R25); NV-ENG3 does not.
+      const id = await call().submitRequest('NV-ENG3', chatgpt, { termMonths: 9 });
       expect((await call().approveNeed('NV-ENGH', id)).status).toBe(200);
       expect((await call().submitBatch('NV-ENGH', [id])).status).toBe(201);
 
@@ -191,14 +207,9 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
 
   describe('F4-02 dự phòng khác 10 % phải có lý do; yêu cầu sửa và từ chối @MF4 @D1', () => {
     it('dự phòng khác 10 % không lý do ⟹ 422; có lý do thì gửi được; Người duyệt chi yêu cầu sửa, Finance sửa và gửi lại #14 @B2', async () => {
-      // IT's proposal of the year is the one the dataset left waiting for Finance: the version is built from it.
-      const proposalId = (
-        await world.facts.one<{ id: string }>(
-          `SELECT p.id FROM budget_proposals p JOIN cost_centers c ON c.id = p.cost_center_id
-            WHERE c.code = 'CC-ITO' AND p.year = $1 AND p.state = 'SUBMITTED'`,
-          [year],
-        )
-      ).id;
+      // IT has no head in the dataset (so no BM-10 of IT): the Super Admin names one, who sends IT's BM-10 of the year, and the version is built from it.
+      await appointHead(world, 'ITO', { code: 'NV-ITH1', fullName: 'Trần Văn Thành' });
+      const proposalId = await proposal('NV-ITH1');
       const created = await call().post('NV-FIN1', '/budget-versions', {
         proposalId,
         base: { amount: '30000000' },
@@ -237,7 +248,7 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
     });
 
     it('Người duyệt chi trả về một phiên bản khác phải nêu lý do; không còn từ chối (QĐ-111ad) #14 @B2', async () => {
-      const proposalId = await proposal('NV-DEP');
+      const proposalId = await proposal('NV-ENGH');
       const created = await call().post('NV-FIN1', '/budget-versions', { proposalId, base: { amount: '30000000' } });
       const id = (wire(created).version as { id: string }).id;
       expect((await sendVersion(id)).status).toBe(200);
@@ -328,13 +339,17 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
 
       // The day after the deadline the cycle is locked: a late BM-10 is refused, and nothing reopens it.
       world.clock.jumpDays(4);
-      for (const code of ['NV-FIN1', 'NV-DEP', 'NV-CEO']) await world.actors.signIn(code);
+      for (const code of ['NV-FIN1', 'NV-ENGH', 'NV-CEO']) await world.actors.signIn(code);
       expect((await cycle()).status).toBe('LOCKED');
-      const late = await call().post('NV-DEP', '/budget-proposals', await bm10Body(world, 'NV-DEP', draftYear, '1000'));
+      const late = await call().post(
+        'NV-ENGH',
+        '/budget-proposals',
+        await bm10Body(world, 'NV-ENGH', draftYear, '1000'),
+      );
       expect([late.status, call().codeOf(late)]).toEqual([409, 'BUDGET_CYCLE.LOCKED']);
 
-      // The Board sent nothing: Finance builds its version from the baseline, flagged as having no proposal.
-      const board = (await world.facts.one<{ id: string }>(`SELECT id FROM cost_centers WHERE code = 'CC-BOD'`)).id;
+      // IT sent nothing (it has no head): Finance builds its version from the baseline, flagged as having no proposal.
+      const board = (await world.facts.one<{ id: string }>(`SELECT id FROM cost_centers WHERE code = 'CC-ITO'`)).id;
       const baseline = await call().post('NV-FIN1', '/budget-versions', {
         source: 'BASELINE',
         costCenterId: board,

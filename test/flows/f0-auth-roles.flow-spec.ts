@@ -104,10 +104,8 @@ describe('F0-01 every role signs in and refreshes for real @MF0 @D1', () => {
   });
 
   it('refuses the sign-in of an account that is invited and not activated, like a wrong password #B0 @B0', async () => {
-    await world.actors.ensure(SUPER_ADMIN);
-    const employeeId = await world.facts.employeeId('NV-NEW1');
-    const created = await world.calls.post(SUPER_ADMIN, '/app-users', { employeeId });
-    expect(created.status).toBe(201);
+    // The dataset holds one: the invitation of NV-DES4 (the person who moves to Finance tomorrow), which nobody redeemed.
+    const employeeId = await world.facts.employeeId('NV-DES4');
     expect(
       (
         await world.facts.one<{ activation_state: string }>(

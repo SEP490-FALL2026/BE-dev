@@ -6,8 +6,9 @@ import { FlowWorld } from '../support/flows/flow-world';
  * was retired (a new tool, its note, a term) is refused as a malformed body. Real sign-in, the seeded dataset, the clock moved to the day
  * the transfer takes effect, nothing mocked.
  *
- * The person who comes to Sales is NV-CTR1, the contractor of Engineering, who holds exactly one right in the dataset (Jira, R16): the head of
- * Sales then has one tool to decide, as the scenarios say. The other people of Engineering hold two to five rights.
+ * Written against the dataset v4: the person who comes to Sales was NV-CTR1, a contractor of Engineering with one right, and the head who decides was
+ * NV-SALH. `shared-demo-v5` has neither (no contractor, no department `SAL`; its one transfer is NV-DES4 from Design to Finance, tomorrow), so the
+ * names below are v4's until the MF-2/MF-3 round rewrites the file on v5.
  *
  * Skipped until the MF-2/MF-3 round rewrites them: they pass on `dev` of 11/11/2026 (with the data above) but assert the review of the new head,
  * which MF3-A of `docs/reviews/mf2-mf3-2026-11-10/SPEC.md` removes (`transferReview*` → 410).
@@ -16,7 +17,7 @@ describe('MF-3 điều chuyển: quyết định công cụ của trưởng phò
   let world: FlowWorld;
   let reviewId: string;
   let assignmentId: string;
-  /** The revocation tasks the dataset already holds (the Thu hồi of NV-DES11): the scenarios count the ones they open on top. */
+  /** The revocation tasks the dataset already holds: the scenarios count the ones they open on top. */
   let revokesBefore: number;
 
   const call = () => world.calls;
@@ -40,7 +41,7 @@ describe('MF-3 điều chuyển: quyết định công cụ của trưởng phò
       groundsNote,
     });
     expect([self.status, call().codeOf(self)]).toEqual([403, 'PERSONNEL.SELF_CHANGE_FORBIDDEN']);
-    // The dataset holds a transfer of its own (NV-ENG4 to IT, tomorrow): the refused one wrote none for the Super Admin.
+    // The dataset holds a transfer of its own (v5: NV-DES4 to Finance, tomorrow): the refused one wrote none for the Super Admin.
     expect(
       await world.facts.count('department_transfers', 'employee_id = $1', [await world.facts.employeeId('NV-SA')]),
     ).toBe(0);

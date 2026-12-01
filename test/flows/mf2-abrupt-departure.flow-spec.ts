@@ -7,8 +7,10 @@ import { FlowWorld } from '../support/flows/flow-world';
  * departure is recorded with `BLOCK_NOW` stops at the next request, the IT Admin locks the account and opens the revocations, and no
  * step runs ahead of its day or of the work that is still open. Real sign-in, the seeded dataset, nothing mocked.
  *
- * The person who is blocked is NV-ENG1, who holds five rights in the dataset; the one who holds none is NV-MKT2. The dataset already holds
- * one departure that is over (NV-OFF1, LEFT) and the tasks that came with it: the counts below are of this file's cases, never of the table.
+ * Written against the dataset v4: the person who is blocked was NV-ENG1 with five rights, the one who holds none NV-MKT2, and a departure that
+ * was over (NV-OFF1, LEFT) came with its own tasks. `shared-demo-v5` has none of the last two (NV-ENG1 holds three seats, one of them being
+ * returned; the departures it holds are not over), so the names below are v4's until the MF-2/MF-3 round rewrites the file on v5. The counts are of
+ * this file's cases, never of the table.
  *
  * Skipped until the MF-2/MF-3 round rewrites them: they pass on `dev` of 11/11/2026 (with the data above) but assert the `BLOCK_NOW` case with a
  * last working day ahead and the closure by the IT Admin, which MF2-B and MF2-G of `docs/reviews/mf2-mf3-2026-11-10/SPEC.md` replace. The
@@ -18,7 +20,7 @@ describe('MF-2 chặn ngay với ngày cuối ở tương lai @MF2 @D1', () => {
   let world: FlowWorld;
   let lastDay: string;
   let caseId: string;
-  /** The departures already over in the dataset (NV-OFF1). */
+  /** The departures already over in the dataset. */
   let leftBefore: number;
 
   const call = () => world.calls;

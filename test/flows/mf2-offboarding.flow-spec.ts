@@ -8,14 +8,15 @@ import { FlowWorld } from '../support/flows/flow-world';
  * is refused by the date alone — no one presses "has left" — and a handover that is cancelled before the last day leaves nothing
  * behind. Real sign-in, the seeded dataset, the clock moved by hand, nothing mocked.
  *
- * The person who leaves is NV-ENG1, who holds five rights in the dataset (1Password, Jira, GitHub, ChatGPT, Postman), and the dataset
- * already holds one departure that is over (NV-OFF1, state LEFT): the counts below are of this file's case, never of the table.
+ * The person who leaves is NV-ENG3, who holds one right in the dataset (Microsoft 365) and has nothing waiting to be taken back (the Slack of NV-ENG1
+ * and the Jira of NV-ENG2 are returned seats, so another person of Engineering would have rights with a revocation of their own already open). The
+ * dataset holds departures that are not over (NV-DES3, NV-ITA3, NV-FIN2, NV-ENG4) and none that is: the counts below are of this file's case, never of the table.
  */
 describe('MF-2 nghỉ việc có ngày cuối @MF2 @D1', () => {
   let world: FlowWorld;
   let lastDay: string;
   let caseId: string;
-  /** The rights NV-ENG1 holds when the case is recorded, and the departures already over in the dataset (NV-OFF1). */
+  /** The rights NV-ENG3 holds when the case is recorded, and the departures already over in the dataset (none in v5; counted, never assumed). */
   let heldRights: number;
   let leftBefore: number;
 
@@ -31,11 +32,11 @@ describe('MF-2 nghỉ việc có ngày cuối @MF2 @D1', () => {
   beforeAll(async () => {
     world = await FlowWorld.open();
     lastDay = addWorkingDays(call().today(), 3, new Set());
-    await world.actors.ensure('NV-SA', 'NV-ITA1', 'NV-ENG1', 'NV-ENG2', 'NV-ENG3');
+    await world.actors.ensure('NV-SA', 'NV-ITA1', 'NV-ENG3', 'NV-ENG2', 'NV-ENG1');
     heldRights = await world.facts.count(
       'license_assignments',
       'employee_id = $1 AND valid_until IS NULL AND cancelled_at IS NULL',
-      [await world.facts.employeeId('NV-ENG1')],
+      [await world.facts.employeeId('NV-ENG3')],
     );
     leftBefore = await world.facts.count('offboarding_cases', "state = 'LEFT'");
   }, 300000);
@@ -105,7 +106,7 @@ describe('MF-2 nghỉ việc có ngày cuối @MF2 @D1', () => {
     });
 
     it('thiếu căn cứ, ngày cuối hoặc chế độ chặn ⟹ 422; field cũ abrupt ⟹ 422; không ghi gì #3 #24 @B0', async () => {
-      const dev3 = await world.facts.employeeId('NV-ENG3');
+      const dev3 = await world.facts.employeeId('NV-ENG1');
       const before = await world.facts.count('offboarding_cases');
       const full = { employeeId: dev3, lastWorkingDay: lastDay, accessBlockMode: 'WITH_LAST_DAY', groundsNote };
 
@@ -127,7 +128,7 @@ describe('MF-2 nghỉ việc có ngày cuối @MF2 @D1', () => {
 
   describe('F2-01 có ngày cuối: tự chặn hết ngày cuối, không bấm "đã nghỉ" @MF2 @D1', () => {
     it('ghi hồ sơ: HANDING_OVER, dòng chặn có hiệu lực từ ngày sau ngày cuối; IT chưa mở được gì #2 #3 #24 @B2', async () => {
-      const dev1 = await world.facts.employeeId('NV-ENG1');
+      const dev1 = await world.facts.employeeId('NV-ENG3');
       const recorded = await call().post('NV-SA', '/offboarding-cases', {
         employeeId: dev1,
         lastWorkingDay: lastDay,
@@ -173,20 +174,20 @@ describe('MF-2 nghỉ việc có ngày cuối @MF2 @D1', () => {
     it('đến hết ngày cuối: người đó vẫn đăng nhập và làm việc được #2 @B2', async () => {
       world.clock.jumpTo(lastDay);
 
-      expect((await login('NV-ENG1')).status).toBe(200);
-      await world.actors.signIn('NV-ENG1');
-      expect((await call().get('NV-ENG1', '/me')).status).toBe(200);
+      expect((await login('NV-ENG3')).status).toBe(200);
+      await world.actors.signIn('NV-ENG3');
+      expect((await call().get('NV-ENG3', '/me')).status).toBe(200);
       await world.actors.signIn('NV-SA');
       expect((await caseOf()).accessBlocked).toBe(false);
     });
 
     it('sang ngày sau ngày cuối: đăng nhập, làm mới phiên và gọi API đều bị từ chối; hồ sơ chưa "đã nghỉ" #2 @B2', async () => {
-      const oldRefresh = (await world.actors.session('NV-ENG1')).refreshToken;
+      const oldRefresh = (await world.actors.session('NV-ENG3')).refreshToken;
       world.clock.jumpTo(addDays(lastDay, 1));
 
-      const signIn = await login('NV-ENG1');
-      const refresh = await world.actors.refresh('NV-ENG1', oldRefresh);
-      const me = await call().get('NV-ENG1', '/me');
+      const signIn = await login('NV-ENG3');
+      const refresh = await world.actors.refresh('NV-ENG3', oldRefresh);
+      const me = await call().get('NV-ENG3', '/me');
 
       expect(signIn.status).toBe(401);
       expect(refresh.status).toBe(401);
@@ -211,21 +212,21 @@ describe('MF-2 nghỉ việc có ngày cuối @MF2 @D1', () => {
       expect(opened.status).toBe(200);
       expect(call().data<{ revocations: { created: number } }>(opened).revocations.created).toBe(heldRights);
 
-      // Every right of the person gets a task of its own, from the departure, queued; the tasks the dataset already has (the head's
-      // reclaim of NV-DES11, the departure of NV-OFF1) are other people's.
+      // Every right of the person gets a task of its own, from the departure, queued; the tasks the dataset already has (the departure of
+      // NV-ENG4, the returned seats of NV-ENG1 and NV-ENG2, the reclaim of NV-FINH) are other people's.
       expect(
         await world.facts.rows<{ revocation_source: string; status: string }>(
           `SELECT t.revocation_source::text, t.status::text
              FROM provisioning_tasks t JOIN license_assignments a ON a.id = t.assignment_id
             WHERE t.kind = 'REVOKE' AND a.employee_id = $1`,
-          [await world.facts.employeeId('NV-ENG1')],
+          [await world.facts.employeeId('NV-ENG3')],
         ),
       ).toEqual(Array.from({ length: heldRights }, () => ({ revocation_source: 'DEPARTURE', status: 'QUEUED' })));
       expect(
         await world.facts.count(
           'license_assignments',
           'employee_id = $1 AND valid_until IS NULL AND cancelled_at IS NULL',
-          [await world.facts.employeeId('NV-ENG1')],
+          [await world.facts.employeeId('NV-ENG3')],
         ),
       ).toBe(heldRights);
       const again = await call().post('NV-ITA1', `/offboarding-cases/${caseId}/account-lock`, { note: 'lần hai' });

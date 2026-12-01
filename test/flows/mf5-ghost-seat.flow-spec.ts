@@ -20,12 +20,16 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
   const call = () => world.calls;
   const sql = () => world.ctx.sql;
 
-  /** A G4 recommendation of the review tier for the seat a person holds on a plan, as the weekly pass of `G3`/`G4` will make it. */
+  /**
+   * A G4 recommendation of the review tier for the seat a person holds on a plan, as the weekly pass of `G3`/`G4` will make it. The plan is named
+   * as the screens and `subscriptionOf` name it: the application and the plan (`Jira Standard`), or the plan alone.
+   */
   const recommend = async (employeeCode: string, planName: string): Promise<{ id: string; employeeId: string }> => {
     const employeeId = await world.facts.employeeId(employeeCode);
     const seat = await world.facts.one<{ id: string; plan_id: string; application_id: string }>(
       `SELECT a.id, a.plan_id, p.application_id FROM license_assignments a JOIN plans p ON p.id = a.plan_id
-        WHERE a.employee_id = $1 AND a.kind = 'PERSONAL' AND p.name = $2`,
+         JOIN applications app ON app.id = p.application_id
+        WHERE a.employee_id = $1 AND a.kind = 'PERSONAL' AND (app.name || ' ' || p.name = $2 OR p.name = $2)`,
       [employeeId, planName],
     );
     const id = randomUUID();
@@ -50,9 +54,10 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
   };
 
   /**
-   * A seat of the plan for a person of ENG who holds none of it in the seeded dataset, on the one subscription of the plan, as a finished
-   * grant leaves it. The seats the dataset grants to Engineering are granted today (or end within weeks, as R16, R17): a head's reclaim of
-   * a seat that ends soon is LEFT_TO_EXPIRE (FR-4.9 gate 7), so the flow uses seats of its own, with no end or one far enough.
+   * A seat of the plan for a person of ENG who holds none of it in the seeded dataset (and no Request for it waiting for a grant), on the one
+   * subscription of the plan, as a finished grant leaves it. The seats the dataset grants to Engineering are granted today (or end within weeks,
+   * as R16, R17): a head's reclaim of a seat that ends soon is LEFT_TO_EXPIRE (FR-4.9 gate 7), so the flow uses seats of its own, with no end or
+   * one far enough.
    */
   const holdSeat = async (
     employeeCode: string,
@@ -93,8 +98,9 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
   });
 
   it('định tuyến tới trưởng phòng ⟹ Thu hồi ⟹ claim sớm 409 NOT_BEFORE ⟹ sau ân hạn hoàn tất ⟹ ACCEPTED @B5', async () => {
-    await holdSeat('NV-ENG2', 'Jira Standard');
-    const rec = await recommend('NV-ENG2', 'Jira Standard');
+    // NV-ENG2 holds Jira already (R35) and waits for the return of it; NV-ENG3 holds none of GitHub and has no Request for it.
+    await holdSeat('NV-ENG3', 'GitHub Team');
+    const rec = await recommend('NV-ENG3', 'GitHub Team');
 
     await world.clock.sweep('ghostSeatQueue');
 
@@ -132,11 +138,12 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
   });
 
   it('Giữ đóng KEPT không báo người giữ; Miễn trừ đóng EXEMPTED và ghi miễn trừ @B5', async () => {
-    // NV-ENG4 is not a person of the seeded dataset: the holders are NV-ENG3 and the intern NV-INT1 (whose seat ends in six months).
+    // The dataset gives Jira to NV-ENG2, NV-ENG5 and NV-ENGH among Engineering: the holders here are NV-ENG3 and NV-ENG1, whose seat ends in six months.
+    // (NV-ENG3's GitHub seat of the first case is gone with the reclaim, so Jira is the plan of this case for both.)
     await holdSeat('NV-ENG3', 'Jira Standard');
-    await holdSeat('NV-INT1', 'Jira Standard', call().inDays(180));
+    await holdSeat('NV-ENG1', 'Jira Standard', call().inDays(180));
     const kept = await recommend('NV-ENG3', 'Jira Standard');
-    const exempt = await recommend('NV-INT1', 'Jira Standard');
+    const exempt = await recommend('NV-ENG1', 'Jira Standard');
     await world.clock.sweep('ghostSeatQueue');
 
     expect((await decide('KEEP', kept.id)).status).toBe(201);
