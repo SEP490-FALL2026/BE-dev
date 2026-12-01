@@ -81,7 +81,7 @@ FE hiện cặp lệch cho người duyệt, rồi gửi lại cùng body kèm `
 
 Chuỗi gọi:
 
-1. Tải PDF hoặc ảnh PNG/JPEG: `documentCreate` (`POST /documents`, `purpose = PURCHASE_DOCUMENT`) rồi `PUT` lên `upload.url` rồi `documentComplete` (`POST /documents/{id}/complete`). Giới hạn 5 MiB. Dịch vụ AI đọc tối đa 3 trang PDF hoặc một ảnh có cạnh dài tối đa 4000 px.
+1. Tải PDF hoặc ảnh PNG/JPEG: `documentCreate` (`POST /documents`, `purpose = PURCHASE_DOCUMENT`) rồi `PUT` lên `upload.url` rồi `documentComplete` (`POST /documents/{id}/complete`). Giới hạn 5 MiB. Dịch vụ AI đọc tối đa 3 trang PDF hoặc một ảnh tối đa 50 megapixel (ảnh có cạnh dài trên 4000 px, như ảnh chụp điện thoại, được thu nhỏ còn khoảng 3300 px trước khi OCR).
 2. `purchaseInvoiceReadingCreate` `POST /purchase-invoice-readings` (vai `IT_ADMIN`, trả **202**):
 
 ```json
@@ -175,7 +175,7 @@ Cách tìm lần gọi: lấy `invocationId` từ `analysis.invocationId` của 
 | --- | --- | --- |
 | Hạn mức đọc PDF mới | 20 lần/giờ/tài khoản, vượt thì 429 `AI.RATE_LIMITED`; lấy lại bản đọc đã có không tính lượt | `invoice-reading.types.ts:7` |
 | Đọc thẻ, hàng chờ, phân tích nền | Không có hạn mức riêng; chỉ giới hạn chung của route (429 `HTTP_TOO_MANY_REQUESTS`) | `reference/ai-assist.md` |
-| Hóa đơn | tối đa 5 MiB, 3 trang PDF hoặc một ảnh PNG/JPEG tối đa 4000 px ở cạnh dài | `ai-contract-v2.types.ts` |
+| Hóa đơn | tối đa 5 MiB, 3 trang PDF hoặc một ảnh PNG/JPEG tối đa 50 megapixel (cạnh dài trên 4000 px được thu nhỏ) | `ai-contract-v2.types.ts` |
 | Thẻ | tối đa 5 điểm vướng, 24 căn cứ, 2 câu hỏi, 6 cặp so hai lý do, 20 dòng/trang | `decision-analysis.dto.ts` |
 | Timeout một lần gọi dịch vụ AI | `AI_SERVICE_TIMEOUT_MS`, mặc định và tối đa 120000 ms, tính cả lần thử lại; chạy quá 150 giây coi là kẹt | `ai-service-environment.policy.ts`, `ai-job-queue.types.ts` |
 | Thử lại | Client thử lại một lần sau 2 giây với 429/500/503/lỗi kết nối; 504 là cuối. Việc lỗi tạm xếp lại **một** lần (attempt 2) sau 30 giây; việc nằm chờ quá 15 phút hết hạn | `ai-service-client.service.ts:21-24`, `ai-job-queue.types.ts` |
