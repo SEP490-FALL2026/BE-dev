@@ -29,7 +29,7 @@ Không làm: M-4 (biên bậc thời lượng, đúng chữ spec).
 Báo sha + CI id. Điều phối: Opus soát nhanh R4 ⟹ chạy lại E2E nhóm B và E bằng MODEL thật (harness map lại sang seed v5; ca N10 dựng lại vì v5 không có
 Cursor/Copilot) ⟹ đạt ≥ 90 % mọi nhóm thì PR `fix/w8-ai-r3` → `dev` (và PR repo AI-SERVICE cho R4-3).
 
-## R4-6 — Đọc hóa đơn từ **ảnh** (PNG/JPEG) và **PDF scan** bằng OCR (Owner 02/12: gộp vào R4, cần cho demo)
+## R4-6 — Đọc hóa đơn từ **ảnh** (PNG/JPEG) và **PDF scan** bằng OCR (Owner 02/12: gộp vào R4, làm đầy đủ, không gấp cho demo)
 
 Hiện trạng: BE chỉ cho đọc `application/pdf` (`catalog/contract/document.service.ts:401` trong `readPurchaseDocument`; ảnh ⟹ 404
 `INVOICE_READING.DOCUMENT_NOT_FOUND`), BE gửi cứng `mediaType: 'application/pdf'` (`ai-assist/invoice-reading/invoice-reading-run.service.ts:205`);
@@ -54,5 +54,6 @@ dịch vụ AI đọc lớp chữ bằng `pypdf` (`AI-module-SEP/src/ai_service/
    - F5 đối chiếu: chỉ so ô `VERIFIED` như hiện tại ⟹ bản đọc OCR không tô lệch (đúng an toàn); ghi `D-n`.
 3. **Test:** BE unit + integration (ảnh PNG ⟹ 202; GIF ⟹ 404/422 đúng mã; ô OCR luôn `NEEDS_CHECK`); E2E thêm nhóm **C-OCR** (2 PDF scan +
    3–5 ảnh chụp hóa đơn, kỳ vọng: không ô nào `VERIFIED`, các ô đọc được điền sẵn `NEEDS_CHECK`, ảnh hỏng ⟹ `NOT_READABLE`).
-4. **Thứ tự để kịp demo:** R4-1, R4-2, R4-4, R4-5 (BE, nhỏ) ⟹ R4-6 BE ⟹ R4-6 AI-SERVICE + R4-3 prompt (một PR repo AI) ⟹ Owner `modal deploy` ⟹
-   E2E. Nếu OCR chưa kịp: BE vẫn merge được vì ảnh chỉ nhận khi dịch vụ AI trả `textSource` (dịch vụ cũ trả `DOCUMENT_UNREADABLE` ⟹ `NOT_READABLE`).
+4. **Thứ tự:** R4-1, R4-2, R4-4, R4-5 (BE) ⟹ R4-6 BE ⟹ R4-6 AI-SERVICE + R4-3 prompt (một PR repo AI) ⟹ Owner `modal deploy` ⟹ E2E đủ nhóm
+   (B, C, C-OCR, E). Nghiệm thu: mọi nhóm ≥ 90 %, 0 ô `VERIFIED` sai; C-OCR: điền sẵn đúng ≥ 90 % ô đọc được (mức `NEEDS_CHECK`).
+   Không gấp cho demo 03/12: làm kỹ, có thể kéo sang ngày sau.
