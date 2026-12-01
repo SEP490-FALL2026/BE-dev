@@ -1,5 +1,4 @@
 import request from 'supertest';
-import { declareSubscription } from '../../support/builders/catalog.builder';
 import type { TaskWire } from '../../support/provisioning-harness';
 import { RevocationHarness } from '../../support/revocation-harness';
 
@@ -197,30 +196,6 @@ describe('BR-MF1-09: the grant of a K4 key from the pool (integration, real Post
     await h.complete(task.id, { evidence: 'Bought and activated', licenseKeyId: key.id }).expect(200);
 
     expect((await keysOf(subscriptionId))[0]).toMatchObject({ status: 'ASSIGNED', assignment_id: task.assignmentId });
-  });
-
-  it('BR-MF1-09c: a K4 key given from the pool records its purchase price as the cost avoided; a bought key records none', async () => {
-    const planId = await h.plan('K4');
-    const subscriptionId = await declareSubscription(h.ctx, h.it1.accessToken, {
-      planId,
-      kind: 'PERPETUAL',
-      purchasedQuantity: 2,
-      unitPrice: { amount: '5000000', currency: 'VND' },
-      startDate: '2026-01-05',
-    });
-    await importKeys(subscriptionId, 1);
-    const [key] = await keysOf(subscriptionId);
-    const task = await claimed(await h.granted(await person(), planId));
-
-    await h.complete(task.id, { evidence: 'done', licenseKeyId: key.id }).expect(200);
-
-    const avoided = (
-      await h.ctx.sql.query<{ provisioning_type: string; months: number | null; amount_minor: string }>(
-        `SELECT provisioning_type, months, amount_minor::text FROM pool_grant_avoided_costs WHERE provisioning_task_id = $1`,
-        [task.id],
-      )
-    ).rows;
-    expect(avoided).toEqual([{ provisioning_type: 'K4', months: null, amount_minor: '5000000' }]);
   });
 
   it('BR-MF1-09: K3 stays refused', async () => {

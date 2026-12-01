@@ -1,14 +1,14 @@
 import { declareSubscription } from '../../support/builders/catalog.builder';
 import { k1Checklist } from '../../support/k1-checklist';
-import { pretendBusinessToday } from '../../support/pretend-today';
 import { ProvisioningHarness } from '../../support/provisioning-harness';
 
 const h = new ProvisioningHarness();
 
 /**
- * `BR-MF1-09c` / R-E06 / `QĐ-106e` / `QĐ-108d`, real PostgreSQL: a grant taken from a free seat of the pool records the cost it avoided once,
- * when its task is completed; a grant with a purchase records nothing. Also what the request is told of the grant (`facts`, spec §7), and
- * that a K1 grant buys its own seat and that a grant with no subscription named takes the primary one of the plan (`P0-05`, `S1-04`).
+ * `BR-MF1-09c` / R-E06 / `QĐ-106e` / `QĐ-108d`, real PostgreSQL, on the fake gate of the harness: that a K1 grant is not from the pool, so it records no cost
+ * avoided, that a K1 grant buys no seat, and that a grant with no subscription named takes the line with a free seat, the oldest first (`P0-05`, `S1-04`).
+ * The cost a grant from the pool avoided (K2, K4) is recorded only when the real gate reports the outcome: it is covered in
+ * `pool-grant-avoided-cost-real.integration-spec.ts` (D-38).
  */
 describe('the cost avoided by a grant from the pool, and the grant that names no subscription (integration, real PostgreSQL)', () => {
   let counter = 0;
@@ -45,44 +45,6 @@ describe('the cost avoided by a grant from the pool, and the grant that names no
   afterAll(async () => {
     jest.restoreAllMocks();
     await h.stop();
-  });
-
-  it('R-E06 K2: a grant completed on 14/07 at a monthly price of 15 records 6 months and 90; the commitments are not touched', async () => {
-    const subscriptionId = await h.subscription(3, 'K2');
-    // The price in VND and its reporting snapshot (VND as well) move together: the cost avoided reads the reporting price.
-    await h.ctx.sql.query(
-      `UPDATE subscriptions SET unit_price_minor = 1500,
-         price_reporting_minor = CASE WHEN price_reporting_minor IS NULL THEN NULL ELSE 1500 END WHERE id = $1`,
-      [subscriptionId],
-    );
-    const planId = await h.planOf(subscriptionId);
-    const task = await h.granted(await person(), planId, { subscriptionId });
-    const commitmentsBefore = await h.count('budget_commitments');
-    const spy = pretendBusinessToday(h.ctx.app, '2026-07-14');
-
-    await worked(task.id);
-    spy.mockRestore();
-
-    expect(await avoided(task.id)).toEqual([
-      { provisioning_type: 'K2', months: 6, unit_minor: '1500', amount_minor: '9000', currency: 'VND' },
-    ]);
-    expect(await h.count('budget_commitments')).toBe(commitmentsBefore);
-  });
-
-  it('R-E06: nothing is recorded for a grant with a purchase, and a second completion does not record again', async () => {
-    const subscriptionId = await h.subscription(1, 'K2');
-    const planId = await h.planOf(subscriptionId);
-    const first = await h.granted(await person(), planId, { subscriptionId });
-    const bought = h.dataOf<{ task: { id: string } }>(
-      await h.grant({ requestId: h.gate.grantable(await person(), planId), subscriptionId, purchase: {} }).expect(201),
-    ).task;
-
-    await worked(first.id);
-    await worked(bought.id);
-    await h.complete(first.id, { evidence: 'again' });
-
-    expect(await avoided(first.id)).toHaveLength(1);
-    expect(await avoided(bought.id)).toEqual([]);
   });
 
   it('R-E06: a K1 grant is not from the pool, so nothing is recorded', async () => {
