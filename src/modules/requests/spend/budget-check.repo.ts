@@ -187,7 +187,10 @@ export class BudgetCheckRepo {
    * When judging a budget check via {@link pendingForItem}, `QĐ-117k`(1) exempts unconfirmed (`AWAITING_SPEND_SUBMISSION + USES_RESERVE`)
    * items of the **same ticket** at an earlier `ticket_position`; requests with an open `SPEND_APPROVAL` step, later ticket
    * positions, other tickets, and standalone requests remain counted. `exceptRequestId` is the request that is being checked: it does not
-   * wait on itself.
+   * wait on itself. `currentYear` is the organization's current fiscal year: any request still waiting from an earlier year is carried into
+   * `currentYear` via `GREATEST(y.year, currentYear)` (Q3 = A). Assumption: every budget check produces a single `request_budget_check_years`
+   * row (single binding year since `843cf143f`), so `GREATEST` never double-counts; legacy checks predating that change could carry two year
+   * rows and would be summed into `currentYear` if still open across a year boundary.
    */
   async pendingFor(
     costCenterId: string,
