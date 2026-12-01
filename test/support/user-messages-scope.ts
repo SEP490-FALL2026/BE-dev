@@ -31,5 +31,12 @@ export const USER_MESSAGE_SCOPE_OPERATIONS: readonly string[] = Array.from(
     ...WAVE6_USER_MESSAGE_OPERATIONS,
     ...Object.keys(ROUTE_ERROR_CODES_REQUESTS),
     ...Object.keys(ROUTE_ERROR_CODES_REQUESTS_SPEND),
+    'aiInvocationContentGet',
+    'accessRequestDecisionAnalysisGet',
+    'requestTicketDecisionAnalysisGet',
+    'accessRequestDecisionAnalysisFeedback',
+    'decisionAnalysisList',
+    'purchaseInvoiceReadingCreate',
+    'purchaseInvoiceReadingGet',
   ]),
 ).sort();

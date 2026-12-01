@@ -1,5 +1,6 @@
 import { createUserMessages, mergeMessageCatalog } from '../../infrastructure/http/user-messages';
 import type { UserMessageEntry, UserMessages } from '../../infrastructure/http/user-messages.port';
+import { AI_ASSIST_ERROR_MESSAGES, AI_ASSIST_SUCCESS_MESSAGES } from './ai-assist.messages';
 import { COMMON_ERROR_MESSAGES } from './common-errors.messages';
 import { REQUESTS_NEED_ERROR_MESSAGES } from './requests-need.messages';
 import { REQUESTS_SPEND_ERROR_MESSAGES } from './requests-spend.messages';
@@ -8,6 +9,7 @@ import { W6_ERROR_MESSAGES, W6_SUCCESS_MESSAGES } from './w6-core.messages';
 
 export const ERROR_MESSAGE_PARTS: readonly Readonly<Record<string, UserMessageEntry>>[] = [
   COMMON_ERROR_MESSAGES,
+  AI_ASSIST_ERROR_MESSAGES,
   W6_ERROR_MESSAGES,
   REQUESTS_NEED_ERROR_MESSAGES,
   REQUESTS_SPEND_ERROR_MESSAGES,
@@ -15,6 +17,7 @@ export const ERROR_MESSAGE_PARTS: readonly Readonly<Record<string, UserMessageEn
 
 export const SUCCESS_MESSAGE_PARTS: readonly Readonly<Record<string, UserMessageEntry>>[] = [
   W6_SUCCESS_MESSAGES,
+  AI_ASSIST_SUCCESS_MESSAGES,
   REQUESTS_SUCCESS_MESSAGES,
 ];
 
