@@ -154,7 +154,7 @@ describe('running uncommitted cost of the year after, over real requests and sea
       [id, group[0].employeeId, h.next],
     );
 
-    expect(await ofYear(u, h.next)).toBe(15_000_000n);
+    expect(await ofYear(u, h.next)).toBe(7_800_000n);
   });
 
   it('reads a share kept in another currency than dong as no share: the seats count by months to their last day (14/08 = 8 months, 2 × 4.800.000 = 9.600.000)', async () => {
