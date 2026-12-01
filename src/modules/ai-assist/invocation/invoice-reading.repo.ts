@@ -112,9 +112,16 @@ export class InvoiceReadingRepo {
     return rows.map(decode);
   }
 
-  async claimNext(): Promise<InvoiceReadingRecord | null> {
+  async failPendingModelReadings(): Promise<void> {
+    await this.prisma.purchaseInvoiceReading.updateMany({
+      where: { providerMode: 'MODEL', status: 'PENDING' },
+      data: { status: 'FAILED', errorCode: 'AI.PROVIDER_UNAVAILABLE', finishedAt: new Date() },
+    });
+  }
+
+  async claimNext(providerMode?: AiProviderMode): Promise<InvoiceReadingRecord | null> {
     const rows = await this.prisma.$queryRaw<PurchaseInvoiceReading[]>(
-      claimNextSql('purchase_invoice_readings', columns),
+      claimNextSql('purchase_invoice_readings', columns, providerMode),
     );
     return rows[0] ? decode(rows[0]) : null;
   }
