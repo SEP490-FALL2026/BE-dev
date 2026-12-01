@@ -203,18 +203,31 @@ describe('the days of a subscription counted from the day of the seed (T5)', () 
   const annual = (extra: Record<string, unknown>) => ({ ...ANNUAL, ...extra });
 
   it('anchors the payment day of a monthly plan on today', () => {
-    expect(subscriptionBody(ctxOn('2026-11-17'), monthly(20), 'p')).toMatchObject({
-      renewalDate: '2026-12-07',
+    expect(subscriptionBody(ctxOn('2026-06-17'), monthly(20), 'p')).toMatchObject({
+      renewalDate: '2026-07-07',
       startDate: '2026-01-01',
       endDate: '2026-12-31',
     });
   });
 
   it('moves the end of a monthly plan past the year when its payment day is next year', () => {
-    expect(subscriptionBody(ctxOn('2026-12-20'), monthly(20), 'p')).toMatchObject({
-      renewalDate: '2027-01-09',
-      endDate: '2027-01-08',
+    expect(subscriptionBody(ctxOn('2026-12-20'), monthly(60), 'p')).toMatchObject({
+      renewalDate: '2027-02-18',
+      endDate: '2027-02-17',
     });
+  });
+
+  it('ends a monthly plan no earlier than 45 days after a seed made late in the year (SEED-TABLE §0)', () => {
+    // 30 days before the end of the year the calendar year would end in 15 days.
+    expect(subscriptionBody(ctxOn('2026-12-01'), monthly(20), 'p')).toMatchObject({
+      renewalDate: '2026-12-21',
+      endDate: '2027-01-15',
+    });
+    expect(subscriptionBody(ctxOn('2026-11-17'), { ...declared('jira'), renewalInDays: undefined }, 'p')).toMatchObject(
+      {
+        endDate: '2027-01-01',
+      },
+    );
   });
 
   it('declares the deadline to cancel of an annual plan when the fixture names one', () => {
@@ -245,7 +258,7 @@ describe('the days of a subscription counted from the day of the seed (T5)', () 
   });
 
   it('leaves a monthly plan with no payment day on the calendar year', () => {
-    const body = subscriptionBody(ctxOn('2026-11-17'), { ...declared('jira'), renewalInDays: undefined }, 'p');
+    const body = subscriptionBody(ctxOn('2026-06-17'), { ...declared('jira'), renewalInDays: undefined }, 'p');
 
     expect(body).toMatchObject({ startDate: '2026-01-01', endDate: '2026-12-31' });
     expect(body).not.toHaveProperty('renewalDate');

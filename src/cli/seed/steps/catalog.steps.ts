@@ -291,18 +291,32 @@ type DatedContext = Pick<DemoRunContext, 'today'>;
 /** The date fields of a subscription, by the name the API takes. */
 type Dates = Record<string, string>;
 
-/** The days of a monthly plan: the calendar year, and a payment day `renewalInDays` from today that stretches the year when it falls in the next one. */
+/**
+ * Nothing paid ends before the later of 30 December of the year and 45 days from the day of the seed: a dataset made late in the year would
+ * otherwise show subscriptions that end within weeks, which the demo is not about.
+ */
+function endFloorOf(ctx: DatedContext): string {
+  const { year } = yearOf(ctx);
+  const fixed = `${year}-12-30`;
+  const later = dayOffset(ctx.today, 45);
+
+  return later > fixed ? later : fixed;
+}
+
+/**
+ * The days of a monthly plan: the calendar year (or until the floor above when the seed is made late in the year), and a payment day `renewalInDays`
+ * from today that stretches the year when it falls in the next one.
+ */
 function monthlyDates(ctx: DatedContext, subscription: DemoSubscription): Dates {
   const { year, lastDay } = yearOf(ctx);
-  const dates = { startDate: `${year}-01-01`, endDate: lastDay };
+  const floor = endFloorOf(ctx);
+  const dates = { startDate: `${year}-01-01`, endDate: lastDay < floor ? floor : lastDay };
   if (subscription.renewalInDays === undefined) return dates;
   const renewalDate = dayOffset(ctx.today, subscription.renewalInDays);
+  const beforeRenewal = dayOffset(renewalDate, -1);
+  const stretched = renewalDate > `${year + 1}-01-01` && beforeRenewal > dates.endDate ? beforeRenewal : dates.endDate;
 
-  return {
-    ...dates,
-    renewalDate,
-    ...(renewalDate > `${year + 1}-01-01` ? { endDate: dayOffset(renewalDate, -1) } : {}),
-  };
+  return { ...dates, renewalDate, endDate: stretched };
 }
 
 /** The days of an annual plan: the 12 months before the renewal day, and the deadline to cancel when the fixture declares one. */
