@@ -18,7 +18,12 @@ const replies = {
 export function toInvoiceReadingApiException(error: unknown): unknown {
   if (error instanceof InvoiceReadingError) {
     const [status, code, message] = replies[error.code];
-    return new ApiException(status, { code, message });
+    const retryAfterSeconds = error.retryAfterSeconds;
+    return new ApiException(status, {
+      code,
+      message,
+      ...(error.code === 'RATE_LIMITED' && retryAfterSeconds !== undefined ? { details: { retryAfterSeconds } } : {}),
+    });
   }
   return (
     toAiInvocationApiException(error, 'Invoice reading is switched off.') ?? toUnavailableApiException(error) ?? error

@@ -1,6 +1,6 @@
 import request from 'supertest';
 import type { ApiAccount } from './api-accounts';
-import { assignmentIdOf, importSeats } from './builders/seat.builder';
+import { grantedSeat } from './seat-fixture';
 import type { AccessRequestWire, Person } from './request-harness';
 import { SpendHarness } from './spend-harness';
 
@@ -99,31 +99,7 @@ export class ReturnHarness extends SpendHarness {
     // A target names one subscription or one internal plan, never both. Uploaded, confirmed and found through the services
     // (T2.2): the suites standing on this seat do not prove the import.
     const one = target.subscriptionId ? { subscriptionId: target.subscriptionId } : { planId: target.planId };
-    await importSeats(
-      this.ctx,
-      this.it1.accessToken,
-      one,
-      this.file([
-        {
-          employee_code: code,
-          account_identifier: `${code.toLowerCase()}@acme.vn`,
-          granted_on: options.grantedOn ?? '2026-10-05',
-          ...(options.expectedEndDate ? { expected_end_date: options.expectedEndDate } : {}),
-        },
-      ]),
-    );
-    let found = await assignmentIdOf(
-      this.ctx,
-      one.subscriptionId ? { subscriptionId: one.subscriptionId } : { planId: one.planId ?? '' },
-      person.employeeId,
-    );
-    if (!found && one.subscriptionId) {
-      const planId = target.planId ?? (await this.planOf(one.subscriptionId));
-      found = await assignmentIdOf(this.ctx, { planId }, person.employeeId);
-    }
-    if (!found) throw new Error(`no seat of ${code}`);
-
-    return found;
+    return grantedSeat(this, one, code, options.grantedOn ?? '2026-10-05', options.expectedEndDate);
   }
 
   /** The plan says what to do before its right is taken away, and whether removing it loses data. */

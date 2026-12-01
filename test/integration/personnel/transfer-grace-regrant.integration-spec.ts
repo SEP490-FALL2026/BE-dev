@@ -167,7 +167,7 @@ describe('asking again on the same subscription in the grace of a transfer (inte
     const { graceEnds } = await shifted(wire.id);
     const requestId = await approvedAgain(person, dest, canva.plan);
 
-    const granted = await h.grant({ requestId, subscriptionId: canva.subscriptionId }).expect(201);
+    const granted = await h.grant({ requestId, subscriptionId: canva.subscriptionId }, it2).expect(201);
 
     // No overlap, no second seat: the old right ended the day of the grant, the new one begins as it ends, and it names the one it replaced.
     const task = h.dataOf<{ task: { id: string } }>(granted).task.id;
@@ -225,7 +225,7 @@ describe('asking again on the same subscription in the grace of a transfer (inte
     const before = await quantity();
     const requestId = await approvedAgain(person, dest, mailboxPlan);
 
-    const granted = await h.grant({ requestId, subscriptionId: mailbox }).expect(201);
+    const granted = await h.grant({ requestId, subscriptionId: mailbox }, it2).expect(201);
 
     const taskId = h.dataOf<{ task: { id: string } }>(granted).task.id;
     const newSeat = await seatOfTask(taskId);
@@ -238,9 +238,10 @@ describe('asking again on the same subscription in the grace of a transfer (inte
     );
     expect(purchase.rows[0].purchase_kind).toBeNull();
     const held = await h.ctx.sql.query(
-      `SELECT 1 FROM license_assignments WHERE subscription_id = $1 AND employee_id = $2 AND failed_at IS NULL AND cancelled_at IS NULL
-          AND valid_from <= CURRENT_DATE AND (valid_until IS NULL OR valid_until > CURRENT_DATE)`,
-      [mailbox, person.employeeId],
+      // A K1 right has no subscription (QĐ-115m): the seats of the person are read on the plan.
+      `SELECT 1 FROM license_assignments WHERE plan_id = $1 AND employee_id = $2 AND failed_at IS NULL AND cancelled_at IS NULL
+          AND valid_from <= $3::date AND (valid_until IS NULL OR valid_until > $3::date)`,
+      [mailboxPlan, person.employeeId, h.today()],
     );
     expect(held.rowCount).toBe(1);
   }, 300_000);
@@ -250,7 +251,7 @@ describe('asking again on the same subscription in the grace of a transfer (inte
     const wire = await h.moveToday(person, dest.department);
     const requestId = await approvedAgain(person, dest, canva.plan);
     const task = h.dataOf<{ task: { id: string } }>(
-      await h.grant({ requestId, subscriptionId: canva.subscriptionId }).expect(201),
+      await h.grant({ requestId, subscriptionId: canva.subscriptionId }, it2).expect(201),
     ).task.id;
     const newSeat = await seatOfTask(task);
     // The day of the transfer is the day of the grant: the new right begins the day the transfer took effect, after the picture of the rights.
@@ -276,11 +277,11 @@ describe('asking again on the same subscription in the grace of a transfer (inte
     const { graceEnds } = await shifted(wire.id);
     const requestId = await approvedAgain(person, dest, canva.plan);
     const grantTask = h.dataOf<{ task: { id: string } }>(
-      await h.grant({ requestId, subscriptionId: canva.subscriptionId }).expect(201),
+      await h.grant({ requestId, subscriptionId: canva.subscriptionId }, it2).expect(201),
     ).task.id;
     // The new Canva right is in force: the IT Admin of the new department made the account and completed the grant.
-    await h.claim(grantTask).expect(200);
-    await h.complete(grantTask, { evidence: 'Account created' }).expect(200);
+    await h.claim(grantTask, it2).expect(200);
+    await h.complete(grantTask, { evidence: 'Account created' }, it2).expect(200);
     await revocation().sweep(at(addDays(graceEnds, 1)));
     const figmaTask = (await revokeTasksOf(figmaSeat))[0].id;
     // The grace is over by the real clock too, then the IT Admin of the new department completes the one task through the route.
@@ -302,7 +303,7 @@ describe('asking again on the same subscription in the grace of a transfer (inte
     // The person returned the old right: a task takes it away and ends it.
     const { taskId: revTaskId } = await h.open(canvaSeat, 'RETURN', { decision: { decidedRole: 'EMPLOYEE' } });
 
-    const refused = await h.grant({ requestId, subscriptionId: canva.subscriptionId });
+    const refused = await h.grant({ requestId, subscriptionId: canva.subscriptionId }, it2);
 
     expect([refused.status, h.codeOf(refused)]).toEqual([422, 'LICENSE_ASSIGNMENT.OVERLAP']);
     expect((refused.body as { error?: { details?: unknown } }).error?.details).toMatchObject({
@@ -325,7 +326,7 @@ describe('asking again on the same subscription in the grace of a transfer (inte
     expect(canvaTaskBefore.revocation_source).toBe('TRANSFER');
 
     // (a) Regrant Canva: withdraws the QUEUED TRANSFER task -> CANCELLED, old seat valid_until = today.
-    const granted = await h.grant({ requestId, subscriptionId: canva.subscriptionId }).expect(201);
+    const granted = await h.grant({ requestId, subscriptionId: canva.subscriptionId }, it2).expect(201);
     const grantTaskId = h.dataOf<{ task: { id: string } }>(granted).task.id;
     const newSeat = await seatOfTask(grantTaskId);
     expect(await seatRow(canvaSeat)).toMatchObject({ valid_until: h.today() });
@@ -338,8 +339,8 @@ describe('asking again on the same subscription in the grace of a transfer (inte
     expect(canvaTaskAfter.status).toBe('CANCELLED');
 
     // (c) Complete new grant & revoke Figma, then next sweep closes the transfer cleanly.
-    await h.claim(grantTaskId).expect(200);
-    await h.complete(grantTaskId, { evidence: 'Account regranted' }).expect(200);
+    await h.claim(grantTaskId, it2).expect(200);
+    await h.complete(grantTaskId, { evidence: 'Account regranted' }, it2).expect(200);
     await graceOverNow(wire.id);
     await revokedBy((await revokeTasksOf(figmaSeat))[0].id);
     await revocation().sweep(new Date());
@@ -358,7 +359,7 @@ describe('asking again on the same subscription in the grace of a transfer (inte
     const rev1Id = (await revokeTasksOf(c1.canvaSeat))[0].id;
     await h.open(c1.canvaSeat, 'DEPARTURE', { decision: { decidedRole: 'HR' } });
 
-    const refused1 = await h.grant({ requestId: req1, subscriptionId: canva.subscriptionId });
+    const refused1 = await h.grant({ requestId: req1, subscriptionId: canva.subscriptionId }, it2);
     expect([refused1.status, h.codeOf(refused1)]).toEqual([422, 'LICENSE_ASSIGNMENT.OVERLAP']);
     expect((refused1.body as { error?: { details?: unknown } }).error?.details).toMatchObject({
       conflictingAssignmentId: c1.canvaSeat,
@@ -377,7 +378,7 @@ describe('asking again on the same subscription in the grace of a transfer (inte
     await h.claim(rev2Id, it2).expect(200);
     await h.fail(rev2Id, { reason: 'Vendor API unavailable' }, it2).expect(200);
 
-    const refused2 = await h.grant({ requestId: req2, subscriptionId: canva.subscriptionId });
+    const refused2 = await h.grant({ requestId: req2, subscriptionId: canva.subscriptionId }, it2);
     expect([refused2.status, h.codeOf(refused2)]).toEqual([422, 'LICENSE_ASSIGNMENT.OVERLAP']);
     expect((refused2.body as { error?: { details?: unknown } }).error?.details).toMatchObject({
       conflictingAssignmentId: c2.canvaSeat,
@@ -399,7 +400,7 @@ describe('asking again on the same subscription in the grace of a transfer (inte
       const barrier = new Barrier(2);
       const grantAttempt = (async () => {
         await barrier.wait();
-        return h.grant({ requestId, subscriptionId: canva.subscriptionId });
+        return h.grant({ requestId, subscriptionId: canva.subscriptionId }, it2);
       })();
       const revokeAttempt = (async () => {
         await barrier.wait();
@@ -431,8 +432,8 @@ describe('asking again on the same subscription in the grace of a transfer (inte
       const activeSeats = await h.ctx.sql.query<{ count: string }>(
         `SELECT COUNT(*)::text AS count FROM license_assignments
           WHERE employee_id = $1 AND subscription_id = $2 AND failed_at IS NULL AND cancelled_at IS NULL
-            AND (valid_until IS NULL OR valid_until > CURRENT_DATE)`,
-        [person.employeeId, canva.subscriptionId],
+            AND (valid_until IS NULL OR valid_until > $3::date)`,
+        [person.employeeId, canva.subscriptionId, h.today()],
       );
       expect(Number(activeSeats.rows[0].count)).toBeLessThanOrEqual(1);
     }
@@ -444,13 +445,13 @@ describe('asking again on the same subscription in the grace of a transfer (inte
     const { graceEnds } = await shifted(wire.id);
     const requestId = await approvedAgain(person, dest, canva.plan);
     const task = h.dataOf<{ task: { id: string } }>(
-      await h.grant({ requestId, subscriptionId: canva.subscriptionId }).expect(201),
+      await h.grant({ requestId, subscriptionId: canva.subscriptionId }, it2).expect(201),
     ).task.id;
     expect(await seatRow(canvaSeat)).toMatchObject({ valid_until: h.today() });
 
-    await h.claim(task).expect(200);
-    await h.fail(task, { reason: 'The vendor refused the account' }).expect(200);
-    await h.closeFailed(task, { reason: 'The vendor refused the account' }).expect(200);
+    await h.claim(task, it2).expect(200);
+    await h.fail(task, { reason: 'The vendor refused the account' }, it2).expect(200);
+    await h.closeFailed(task, { reason: 'The vendor refused the account' }, it2).expect(200);
 
     // The new right failed (an empty period); the old one is open again and the grace will take it back with the other rights.
     expect(await seatRow(canvaSeat)).toMatchObject({ valid_until: null });
@@ -474,7 +475,7 @@ describe('asking again on the same subscription in the grace of a transfer (inte
     const { graceEnds } = await shifted(wire.id);
     const requestId = await approvedAgain(person, dest, canva.plan);
     const grantTask = h.dataOf<{ task: { id: string } }>(
-      await h.grant({ requestId, subscriptionId: canva.subscriptionId }).expect(201),
+      await h.grant({ requestId, subscriptionId: canva.subscriptionId }, it2).expect(201),
     ).task.id;
     await revocation().sweep(at(addDays(graceEnds, 1)));
     const figmaTask = (await revokeTasksOf(figmaSeat))[0].id;
@@ -491,8 +492,8 @@ describe('asking again on the same subscription in the grace of a transfer (inte
     expect(await revokeTasksOf(canvaSeat)).toEqual([]);
 
     // The grant is done: the next pass closes the transfer, and the right is the one given again.
-    await h.claim(grantTask).expect(200);
-    await h.complete(grantTask, { evidence: 'Account created' }).expect(200);
+    await h.claim(grantTask, it2).expect(200);
+    await h.complete(grantTask, { evidence: 'Account created' }, it2).expect(200);
     await revocation().sweep(new Date());
 
     expect(await closedAt(wire.id)).not.toBeNull();
@@ -508,16 +509,16 @@ describe('asking again on the same subscription in the grace of a transfer (inte
     const { graceEnds } = await shifted(wire.id);
     const requestId = await approvedAgain(person, dest, canva.plan);
     const grantTask = h.dataOf<{ task: { id: string } }>(
-      await h.grant({ requestId, subscriptionId: canva.subscriptionId }).expect(201),
+      await h.grant({ requestId, subscriptionId: canva.subscriptionId }, it2).expect(201),
     ).task.id;
     await revocation().sweep(at(addDays(graceEnds, 1)));
     await graceOverNow(wire.id);
     await revokedBy((await revokeTasksOf(figmaSeat))[0].id);
     expect(await closedAt(wire.id)).toBeNull();
 
-    await h.claim(grantTask).expect(200);
-    await h.fail(grantTask, { reason: 'The vendor refused the account' }).expect(200);
-    await h.closeFailed(grantTask, { reason: 'The vendor refused the account' }).expect(200);
+    await h.claim(grantTask, it2).expect(200);
+    await h.fail(grantTask, { reason: 'The vendor refused the account' }, it2).expect(200);
+    await h.closeFailed(grantTask, { reason: 'The vendor refused the account' }, it2).expect(200);
     expect((await seatRow(canvaSeat)).valid_until).toBeNull();
     const pass = await revocation().sweep(new Date());
 
@@ -541,7 +542,7 @@ describe('asking again on the same subscription in the grace of a transfer (inte
     const other = await h.subscription(40, 'K2');
     const requestId = await approvedAgain(person, dest, await h.planOf(other));
 
-    const granted = await h.grant({ requestId, subscriptionId: other }).expect(201);
+    const granted = await h.grant({ requestId, subscriptionId: other }, it2).expect(201);
 
     const newSeat = await seatOfTask(h.dataOf<{ task: { id: string } }>(granted).task.id);
     expect(await seatRow(newSeat)).toMatchObject({ replaces: null });

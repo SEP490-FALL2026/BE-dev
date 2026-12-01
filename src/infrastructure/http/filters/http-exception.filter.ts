@@ -43,6 +43,15 @@ export class HttpExceptionFilter implements ExceptionFilter {
     // A client that left (request.aborted) has no socket to answer on: classify, but never write to it.
     if (this.clientIsGone(response)) return;
     appendVaryHeader(response, 'Accept-Language');
+    const retryAfter = body.error.details?.retryAfterSeconds;
+    if (
+      status === Number(HttpStatus.TOO_MANY_REQUESTS) &&
+      typeof retryAfter === 'number' &&
+      Number.isSafeInteger(retryAfter) &&
+      retryAfter > 0
+    ) {
+      response.setHeader('Retry-After', String(retryAfter));
+    }
     response.setHeader('x-request-id', requestId).setHeader('Content-Language', locale).status(status).json(body);
   }
 

@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { AiServiceClients } from './ai-service-clients.service';
 import { SimulatedAiServiceClient } from './ai-service-simulated-client.service';
 import { AiServiceClient } from './ai-service.types';
@@ -18,7 +19,7 @@ class UnconfiguredModel extends AiServiceClient {
 }
 
 describe('AiServiceClients', () => {
-  async function clients() {
+  async function clients(configured: Record<string, string> = {}) {
     const model = new UnconfiguredModel();
     const simulated = new SimulatedAiServiceClient();
     const moduleRef = await Test.createTestingModule({
@@ -26,11 +27,17 @@ describe('AiServiceClients', () => {
         AiServiceClients,
         { provide: AiServiceClient, useValue: model },
         { provide: SimulatedAiServiceClient, useValue: simulated },
+        { provide: ConfigService, useValue: { get: (key: string) => configured[key] } },
       ],
     }).compile();
 
     return { found: moduleRef.get(AiServiceClients), model, simulated };
   }
+
+  it('bounds a call by AI_SERVICE_TIMEOUT_MS from the configuration, 120 seconds when it is not set', async () => {
+    expect((await clients()).found.timeoutMs()).toBe(120_000);
+    expect((await clients({ AI_SERVICE_TIMEOUT_MS: '45000' })).found.timeoutMs()).toBe(45_000);
+  });
 
   it('gives the client behind the token AiServiceClient for MODEL', async () => {
     const { found, model } = await clients();

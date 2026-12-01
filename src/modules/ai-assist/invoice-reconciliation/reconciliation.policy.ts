@@ -1,15 +1,6 @@
 import { Prisma } from '../../../generated/prisma/client';
 import type { PurchaseInvoiceReconciliationSource } from '../../requests/public/requests-purchase-invoice-read.api';
-
-export const RECONCILIATION_FIELDS = [
-  'quantity',
-  'unitPriceOriginal',
-  'net',
-  'deductibleTax',
-  'nonDeductibleTax',
-  'issuedOn',
-  'serviceMonth',
-] as const;
+import { RECONCILIATION_FIELDS } from '../../requests/public/requests-invoice-reconciliation.types';
 
 type ReconciliationField = (typeof RECONCILIATION_FIELDS)[number];
 type ReconciliationValue = PurchaseInvoiceReconciliationSource[ReconciliationField];

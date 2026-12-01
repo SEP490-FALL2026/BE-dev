@@ -65,9 +65,10 @@ function evaluateDepartment(
 }
 
 /**
- * Checks whether an IT Admin may act on a device operation based on the departments of the current holder and the
- * recipient. Devices in stock without unplaced-work restrictions allow any IT Admin; cross-department transfers
- * require covering both departments.
+ * Checks whether an IT Admin may act on a device operation (`QĐ-118i`): who works a device is the IT Admin in charge of the department of the
+ * person who holds it (or the substitute the Super Admin appointed). When the device has a holder, taking it back or changing the holder is
+ * judged on the holder's department only, whoever receives it; the recipient's department counts only when there is no holder (a device given
+ * out of stock). Devices in stock without unplaced-work restrictions allow any IT Admin.
  */
 export function judgeDeviceActor(facts: {
   holderDepartmentId: string | null;
@@ -83,13 +84,16 @@ export function judgeDeviceActor(facts: {
 
   const holderCheck = evaluateDepartment(facts.holderDepartmentId, facts.actingByDepartment, facts.actor);
   if (!holderCheck.allowed) return { allowed: false, reason: 'NOT_IN_CHARGE' };
+  if (facts.holderDepartmentId !== null) {
+    return { allowed: true, bySubstitute: Boolean(facts.unplacedRequired) || holderCheck.bySubstitute };
+  }
 
   const recipientCheck = evaluateDepartment(facts.recipientDepartmentId, facts.actingByDepartment, facts.actor);
   if (!recipientCheck.allowed) return { allowed: false, reason: 'NOT_IN_CHARGE' };
 
   return {
     allowed: true,
-    bySubstitute: Boolean(facts.unplacedRequired) || holderCheck.bySubstitute || recipientCheck.bySubstitute,
+    bySubstitute: Boolean(facts.unplacedRequired) || recipientCheck.bySubstitute,
   };
 }
 

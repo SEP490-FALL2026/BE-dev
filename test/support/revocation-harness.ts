@@ -14,6 +14,7 @@ import type {
 import type { ApiAccount } from './api-accounts';
 import type { K1ChecklistCardWire } from './k1-checklist';
 import { ProvisioningHarness, type TaskWire } from './provisioning-harness';
+import { grantedSeat } from './seat-fixture';
 
 /** What a task of a revocation says of it on the wire, in a row of the list and in the detail. */
 export interface RevocationBlockWire {
@@ -136,18 +137,7 @@ export class RevocationHarness extends ProvisioningHarness {
 
   /** A seat of a person that began long ago (a baseline row), so ending it gives the seat back today; returns its assignment. */
   async seat(target: { subscriptionId?: string; planId?: string }, code: string, grantedOn = '2026-01-05') {
-    const employeeId = await this.person(code);
-    await this.written(target, [
-      { employee_code: code, account_identifier: `${code.toLowerCase()}@acme.vn`, granted_on: grantedOn },
-    ]);
-    const found = (
-      await this.assignmentsOf(
-        target.subscriptionId ? { subscriptionId: target.subscriptionId } : { planId: target.planId ?? '' },
-      )
-    ).find((assignment) => assignment.employeeId === employeeId);
-    if (!found) throw new Error(`no seat of ${code}`);
-
-    return found.id;
+    return grantedSeat(this, target, code, grantedOn);
   }
 
   revoked = (id: string, body: object, account: ApiAccount = this.it1) =>

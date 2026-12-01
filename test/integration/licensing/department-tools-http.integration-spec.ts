@@ -3,6 +3,7 @@ import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { LicensingRenewalApi } from '../../../src/modules/licensing/public/licensing-renewal.api';
 import { ApiAccount, createActivatedAccount } from '../../support/api-accounts';
+import { putInCharge } from '../../support/department-in-charge';
 import { RevocationHarness } from '../../support/revocation-harness';
 import { changeRoleTo } from '../../support/builders/account.builder';
 import { legacyServiceAccount } from '../../support/legacy-service-account';
@@ -137,6 +138,7 @@ describe('the tools a department uses (US-03-06 AC-13, AC-17, F22, integration, 
     await legacyServiceAccount(h.ctx.sql, {
       subscriptionId: githubSubscription,
       employeeId: d5.rows[0].id,
+      departmentId: design.id,
       identifier: 'ci-bot',
       reason: 'CI',
     });
@@ -206,13 +208,15 @@ describe('the tools a department uses (US-03-06 AC-13, AC-17, F22, integration, 
 
     beforeAll(async () => {
       trm = await department('P-TRM');
+      // The claim of the task of a seat works for the department of its holder only as the IT Admin in charge of it (QĐ-118d).
+      await putInCharge(h, trm.id);
       trmSubscription = await h.subscription(20, 'K1');
     });
 
     /** A person of the department with a seat from long ago on its K1 subscription; extra columns of the file go with it. */
     const seatOf = async (code: string, extra: Record<string, string> = {}) => {
       const holder = await enter(trm.code, code);
-      await h.written({ subscriptionId: trmSubscription }, [
+      const { preview } = await h.written({ subscriptionId: trmSubscription }, [
         {
           employee_code: code,
           account_identifier: `${code.toLowerCase()}@acme.vn`,
@@ -220,7 +224,7 @@ describe('the tools a department uses (US-03-06 AC-13, AC-17, F22, integration, 
           ...extra,
         },
       ]);
-      const seat = (await h.assignmentsOf({ subscriptionId: trmSubscription })).find(
+      const seat = (await h.assignmentsOf({ planId: preview.target.planId })).find(
         (assignment) => assignment.employeeId === holder,
       );
       if (!seat) throw new Error(`no seat of ${code}`);

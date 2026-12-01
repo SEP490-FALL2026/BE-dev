@@ -7,6 +7,7 @@ import { PgRelay } from '../../support/pg-relay';
 import { dataStatements, QueryCounter, tablesOf } from '../../support/query-count';
 import { RevocationHarness } from '../../support/revocation-harness';
 import { k1Checklist } from '../../support/k1-checklist';
+import { grantedSeat } from '../../support/seat-fixture';
 
 const h = new RevocationHarness();
 
@@ -63,23 +64,7 @@ describe('my software rights (integration, real PostgreSQL)', () => {
 
   /** A seat of the person on the target from long ago, as a baseline records it; returns its assignment. */
   const seat = async (code: string, target: { subscriptionId?: string; planId?: string }, end?: string) => {
-    const employeeId = await h.person(code);
-    await h.written(target, [
-      {
-        employee_code: code,
-        account_identifier: `${code.toLowerCase()}@acme.vn`,
-        granted_on: '2026-01-05',
-        ...(end ? { expected_end_date: end } : {}),
-      },
-    ]);
-    const found = (
-      await h.assignmentsOf(
-        target.subscriptionId ? { subscriptionId: target.subscriptionId } : { planId: target.planId ?? '' },
-      )
-    ).find((assignment) => assignment.employeeId === employeeId);
-    if (!found) throw new Error(`no seat of ${code}`);
-
-    return found.id;
+    return grantedSeat(h, target, code, '2026-01-05', end);
   };
 
   /**

@@ -43,7 +43,10 @@ function setup(response = fixture) {
     { getValue: () => Promise.resolve('ON'), today } as unknown as OperatingParametersApi,
     { current: () => Promise.resolve('MODEL') } as unknown as ProviderModeService,
     { claimNext: () => Promise.resolve(row) } as unknown as InvoiceReadingRepo,
-    { forMode: () => ({ warmup: () => Promise.resolve(), readInvoice }) } as unknown as AiServiceClients,
+    {
+      forMode: () => ({ warmup: () => Promise.resolve(), readInvoice }),
+      timeoutMs: () => 120_000,
+    } as unknown as AiServiceClients,
     {
       expire: jest.fn(),
       admit: () => Promise.resolve('invocation'),

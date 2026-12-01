@@ -155,6 +155,7 @@ describe('SubscriptionViewService lines & D-18 (W3-15)', () => {
         freeToday: 3,
         closedOn: null,
         closedReason: null,
+        updatedAt: baseDate.toISOString(),
       },
       {
         id: 'line-2',
@@ -166,6 +167,7 @@ describe('SubscriptionViewService lines & D-18 (W3-15)', () => {
         freeToday: 6,
         closedOn: null,
         closedReason: null,
+        updatedAt: baseDate.toISOString(),
       },
       {
         id: 'line-3',
@@ -177,6 +179,7 @@ describe('SubscriptionViewService lines & D-18 (W3-15)', () => {
         freeToday: 0,
         closedOn: '2026-11-10',
         closedReason: 'REMOVED',
+        updatedAt: baseDate.toISOString(),
       },
     ]);
     expect(k1View.seats).toBeNull();

@@ -4,7 +4,7 @@ import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoBudget, DemoNextYear } from '../fixture/demo-fixture.types';
 import { yesChecklist } from './checklist-kit';
 import { proposalFile, versionFile } from './budget-files';
-import { baseFor, lastClosedMonth, tightBaseFor } from './budget-targets';
+import { baseFor, lastClosedMonth, nextYearBaselineAmount, tightBaseFor, tightPlanFor } from './budget-targets';
 import { subscriptionPrimaryPlan } from './catalog.steps';
 import { uploadBudgetFile } from './file-kit';
 import { financePerson, money } from './finance-kit';
@@ -103,6 +103,26 @@ async function decide(ctx: DemoRunContext, versionId: string, decision: 'APPROVE
   });
 }
 
+/**
+ * A department with no head sends no `BM-10`: once the cycle is locked Finance builds its version from the baseline (the deadline job writes
+ * `BASELINE_NO_HEAD`; the API gives `BASELINE_NO_PROPOSAL`, the same version in every other way, D-14).
+ */
+async function baselineTurn(ctx: DemoRunContext, finance: string, plan: YearPlanEntry, year: number): Promise<Move> {
+  const costCenterId = ctx.ids.costCenters.get(plan.department) ?? '';
+  const version = await latestVersion(ctx, finance, costCenterId, year);
+  if (version)
+    return versionTurn(ctx, { finance, label: `${plan.department}-${year}`, reason: plan.reason }, version, plan.stage);
+
+  return act(ctx, 'Finance lập phiên bản từ baseline', () =>
+    ctx.api.call(finance, 'POST', '/budget-versions', {
+      source: 'BASELINE',
+      costCenterId,
+      year,
+      base: money(plan.base),
+    }),
+  );
+}
+
 /** Creates proposal and draft version while the cycle is open, stopping as soon as a version (or target proposal) exists. */
 async function prepareTurn(ctx: DemoRunContext, finance: string, plan: YearPlanEntry, year: number): Promise<Move> {
   const costCenterId = ctx.ids.costCenters.get(plan.department) ?? '';
@@ -111,6 +131,16 @@ async function prepareTurn(ctx: DemoRunContext, finance: string, plan: YearPlanE
   const { proposal, headEmail } = await proposalOf(ctx, plan.department, costCenterId, year);
   if (!proposal) return act(ctx, 'trưởng phòng gửi BM-10', () => propose(ctx, plan, { headEmail, year }));
   if (plan.stage === 'PROPOSAL_SUBMITTED') return { done: true, action: null };
+  if (plan.stage === 'PROPOSAL_RETURNED') {
+    if (proposal.state === 'RETURNED') return { done: true, action: null };
+    if (proposal.state !== 'SUBMITTED') return { done: false, action: null };
+
+    return act(ctx, 'Finance trả đề xuất về trưởng phòng', () =>
+      ctx.api.call(finance, 'POST', `/budget-proposals/${proposal.id}/return`, {
+        reason: `${tag(ctx, 'RETURN')} ${plan.reason ?? 'Cần giải trình thêm trước khi lập phiên bản.'}`,
+      }),
+    );
+  }
   if (proposal.state !== 'SUBMITTED') return { done: false, action: null };
 
   return act(ctx, 'Finance lập phiên bản', () =>
@@ -145,6 +175,7 @@ async function versionTurn(
     VERSION_SENT: version.state === 'SENT',
     VERSION_RETURNED: version.state === 'CHANGES_REQUESTED',
     PROPOSAL_SUBMITTED: true,
+    PROPOSAL_RETURNED: true,
   };
 
   return reached[stage] ? { done: true, action: null } : { done: false, action: null };
@@ -186,7 +217,7 @@ async function collectDrafts(
   const versions = await listAll<Row>(ctx, finance, `/budget-versions?year=${year}`);
   const drafts: { entry: YearPlanEntry; versionId: string }[] = [];
   for (const entry of entries) {
-    if (entry.stage === 'PROPOSAL_SUBMITTED') continue;
+    if (STOPS_AT_PROPOSAL.has(entry.stage)) continue;
     const ccId = ctx.ids.costCenters.get(entry.department) ?? '';
     const latest = versions
       .filter((row) => row.costCenter.id === ccId)
@@ -218,19 +249,42 @@ async function submitDraftsInLockedCycle(
   return new Set(drafts.map((draft) => draft.entry.department));
 }
 
+/** The result of a department that sends no `BM-10`: its version comes from the baseline, which only a locked cycle allows. */
+async function headlessResult(
+  ctx: DemoRunContext,
+  finance: string,
+  entry: YearPlanEntry,
+  year: number,
+): Promise<Result> {
+  if (ctx.mode === 'apply') {
+    const cycle = await ctx.api.call<{ status?: string } | undefined>(finance, 'GET', `/budget-cycles/${year}`);
+    if (cycle?.status !== 'LOCKED') await ctx.accounts.lockBudgetCycle(year, dayOffset(ctx.today, -1));
+  }
+  const baseline = await walk(ctx, () => baselineTurn(ctx, finance, entry, year), entry.doneDetail);
+
+  return { status: baseline.status, label: `${entry.department} ${year}: ${baseline.detail} (từ baseline)` };
+}
+
+const STOPS_AT_PROPOSAL: ReadonlySet<YearPlanEntry['stage']> = new Set(['PROPOSAL_SUBMITTED', 'PROPOSAL_RETURNED']);
+
 async function runYearPlans(ctx: DemoRunContext, year: number, entries: readonly YearPlanEntry[]): Promise<Result[]> {
   const finance = await as(ctx, financePerson(ctx));
   const prepared = new Map<string, { status: StepOutcome['status']; detail: string }>();
-  for (const entry of entries) {
+  const headless = (entry: YearPlanEntry): boolean => headOf(ctx, entry.department) === '';
+  for (const entry of entries.filter((candidate) => !headless(candidate))) {
     prepared.set(entry.department, await walk(ctx, () => prepareTurn(ctx, finance, entry, year), entry.doneDetail));
   }
   const drafts = await collectDrafts(ctx, finance, entries, year);
   const draftsSent = await submitDraftsInLockedCycle(ctx, finance, drafts, year);
   const results: Result[] = [];
   for (const entry of entries) {
+    if (headless(entry)) {
+      results.push(await headlessResult(ctx, finance, entry, year));
+      continue;
+    }
     const first = prepared.get(entry.department)!;
     const outcome =
-      first.status === 'planned' || first.status === 'conflict' || entry.stage === 'PROPOSAL_SUBMITTED'
+      first.status === 'planned' || first.status === 'conflict' || STOPS_AT_PROPOSAL.has(entry.stage)
         ? first
         : await walk(ctx, () => turn(ctx, finance, entry, year), entry.doneDetail);
     const movedBefore = first.status === 'done' || draftsSent.has(entry.department);
@@ -245,7 +299,20 @@ async function runYearPlans(ctx: DemoRunContext, year: number, entries: readonly
  * The base of a department of the year: counted from the day of the seed for the four that carry a light,
  * or the fixture amount for the others.
  */
-export function yearPlanOf(ctx: DemoRunContext, plan: DemoBudget): { base: string; label: string } {
+export function yearPlanOf(
+  ctx: DemoRunContext,
+  plan: DemoBudget,
+): { base: string; label: string; reservePercent?: number } {
+  const tightPlan = tightPlanFor(ctx.fixture, plan.department, ctx.today);
+  if (plan.tight && !tightPlan)
+    throw new Error(`No base gives every Request of ${plan.department} the outcome it names`);
+  if (tightPlan) {
+    return {
+      base: String(tightPlan.base),
+      reservePercent: tightPlan.reservePercent,
+      label: ` (chặt: dự phòng ${tightPlan.reservePercent}%)`,
+    };
+  }
   const choice = baseFor(ctx.fixture, plan.department, ctx.today);
   if (!choice) {
     const tight = tightBaseFor(ctx.fixture, plan.department, ctx.today);
@@ -263,13 +330,17 @@ export function yearPlanOf(ctx: DemoRunContext, plan: DemoBudget): { base: strin
 async function currentYear(ctx: DemoRunContext): Promise<StepOutcome> {
   const year = yearOf(ctx).year;
   const entries: YearPlanEntry[] = ctx.fixture.budgets.map((plan) => {
-    const { base, label } = yearPlanOf(ctx, plan);
+    const { base, label, reservePercent } = yearPlanOf(ctx, plan);
     const choice = baseFor(ctx.fixture, plan.department, ctx.today);
+    const fixed = plan.reserve && choice ? plan.reserve : undefined;
     return {
       ...plan,
       base,
       amount: base,
-      reserve: plan.reserve && choice ? plan.reserve : undefined,
+      reserve:
+        reservePercent === undefined
+          ? fixed
+          : { percent: reservePercent, reason: 'Phòng chặt ngân sách có chủ ý để các Request thử đủ ba kết quả.' },
       stage: 'APPROVED',
       doneDetail: 'ngân sách năm hiện hành đã được duyệt',
       labelSuffix: label,
@@ -310,7 +381,14 @@ async function nextYear(ctx: DemoRunContext): Promise<StepOutcome> {
   const entriesOf = (afterNext: boolean): YearPlanEntry[] =>
     ctx.fixture.nextYear
       .filter((plan) => (plan.afterNext === true) === afterNext)
-      .map((plan) => ({ ...plan, amount: plan.requestedAmount, doneDetail: plan.stage }));
+      .map((plan) => {
+        // A department that asks for what its baseline seats cost for a year: the amount of `BM-10` and the base of the version are that sum.
+        const amount = plan.fromBaselineSeats
+          ? String(nextYearBaselineAmount(ctx.fixture, plan.department))
+          : plan.requestedAmount;
+
+        return { ...plan, amount, base: plan.fromBaselineSeats ? amount : plan.base, doneDetail: plan.stage };
+      });
 
   return summarize([
     ...(await runYearPlans(ctx, year, entriesOf(false))),

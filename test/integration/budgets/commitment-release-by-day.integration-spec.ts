@@ -56,9 +56,25 @@ describe('the money held for a seat goes back by the day (RV-07, M-06, M-10; int
   const unit = async (): Promise<Unit> => {
     counter += 1;
     const u = await h.departmentWithHead(`P-DAY${counter}`);
+    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(u, { total: 500 * M });
 
     return u;
+  };
+  /**
+   * Runs `make` on the business day `day`, said to the application and to the harness. The commitment of a K2 request holds the months that
+   * begin on the day it is approved (`spend-effects.service.ts`: `countMonthlySeats(start, ends, year)`), so a test whose numbers count the
+   * months from a day says that day instead of reading the day the suite runs on. The days are restored when `make` is over.
+   */
+  const onBusinessDay = async <T>(day: string, make: () => Promise<T>): Promise<T> => {
+    const clockSpy = pretendBusinessToday(h.ctx.app, day);
+    const todaySpy = jest.spyOn(h, 'today').mockReturnValue(day);
+    try {
+      return await make();
+    } finally {
+      todaySpy.mockRestore();
+      clockSpy.mockRestore();
+    }
   };
   /** A request for one person approved for the whole year at 1 000 000 a month, with no end and no months of use (a long-term right). */
   const approved = async (u: Unit, months = 12) => {
@@ -184,10 +200,12 @@ describe('the money held for a seat goes back by the day (RV-07, M-06, M-10; int
   });
 
   it('M-10: a K2 seat granted after its commitment began gives back the months and the days before the grant', async () => {
-    const id = await approved(await unit());
+    // Approved in January, so its commitment holds the twelve months and the grant of any later day gives back the months before it.
+    const id = await onBusinessDay(`${h.year}-01-15`, async () => approved(await unit()));
     await setSeatMonthly(id, MONTHLY);
 
-    const { assignmentId, grantedOn } = await grantedSeat(id);
+    // The grant is made on a day after the approval, whatever day the suite runs: the commitment gives back the months and the days before it.
+    const { assignmentId, grantedOn } = await onBusinessDay(`${h.year}-03-20`, () => grantedSeat(id));
 
     // Counted from January: the months before the month of the grant and the days of that month before it.
     const expected = MONTHLY * BigInt(monthOf(grantedOn) - 1) + usedBefore(MONTHLY, grantedOn);
@@ -233,10 +251,13 @@ describe('the money held for a seat goes back by the day (RV-07, M-06, M-10; int
   });
 
   it('a request to go on using with months of use counts its months from the day after the end it renews: 15/06, 15/07 and 15/08 are June, July and August', async () => {
-    const u = await unit();
-    const first = await approved(u, 3);
-    const next = await approvedWithTerm(await unit(), 3);
-    const { assignmentId } = await grantedSeat(first);
+    // Both requests are approved on 15/06: the months the commitment of the renewal holds begin there.
+    const { first, next } = await onBusinessDay(`${h.year}-06-15`, async () => ({
+      first: await approved(await unit(), 3),
+      next: await approvedWithTerm(await unit(), 3),
+    }));
+    // The seat of the first request is granted on the day both are approved, so the grant does not come before the approval whatever day the suite runs.
+    const { assignmentId } = await onBusinessDay(`${h.year}-06-15`, () => grantedSeat(first));
     // It renews the right that ended on 14/06 for three months, to 14/09; its months begin on 15/06, 15/07 and 15/08.
     await h.ctx.sql.query(
       `BEGIN;
@@ -261,11 +282,16 @@ describe('the money held for a seat goes back by the day (RV-07, M-06, M-10; int
   });
 
   it('a request to go on using of the chain gives back its own months; the request before it only what is left of its own', async () => {
-    const u = await unit();
-    const first = await approved(u, 4);
-    // Another department, so the two requests are not one person asking twice for the same plan.
-    const next = await approved(await unit(), 6);
-    const { assignmentId } = await grantedSeat(first);
+    // R6 is approved in March (March to June), R7 in July (July to December): the months of a commitment begin on the day of its approval.
+    // Another department for R7, so the two requests are not one person asking twice for the same plan.
+    const { u, first } = await onBusinessDay(`${h.year}-03-15`, async () => {
+      const unitOfFirst = await unit();
+
+      return { u: unitOfFirst, first: await approved(unitOfFirst, 4) };
+    });
+    const next = await onBusinessDay(`${h.year}-07-15`, async () => approved(await unit(), 6));
+    // The seat of R6 is granted in March, so what the grant gives back does not depend on the day the suite runs.
+    const { assignmentId } = await onBusinessDay(`${h.year}-03-20`, () => grantedSeat(first));
     // R6 covers March to June, R7 (going on using the same right) July to December, 1 000 000 a month each.
     await h.ctx.sql.query(`UPDATE access_requests SET expected_end_date = $2 WHERE id = $1`, [
       first,
@@ -460,10 +486,11 @@ describe('the money held for a seat goes back by the day (RV-07, M-06, M-10; int
   });
 
   it('B-C1: a K2 seat of a request with months of use granted late gives back nothing before the months its end counts back to', async () => {
-    const id = await approvedWithTerm(await unit(), 3);
-    await setSeatMonthly(id, MONTHLY);
-
-    const { assignmentId, grantedOn } = await grantedSeat(id);
+    // Approved on 05/03 and granted on 15/03: the months its commitment holds begin in March, the month the three of the seat begin in.
+    const { id, assignmentId, grantedOn } = await seatGrantedOn(`${h.year}-03-15`, {
+      keepSeatMonthly: true,
+      approvedOn: `${h.year}-03-05`,
+    });
 
     // The three months are the last three before the month the seat ends in: a grant before them used none of them.
     const first = Math.max(1, lastMonthOfSeat(await seatStartOf(assignmentId), await seatEndOf(assignmentId)) - 3 + 1);
@@ -479,22 +506,29 @@ describe('the money held for a seat goes back by the day (RV-07, M-06, M-10; int
    * has a contract that ends on `contractEnd` when it is given. With `keepSeatMonthly` false nothing is kept on the commitment at the grant, so
    * only what follows gives back.
    */
-  const seatGrantedOn = async (day: string, input: { contractEnd?: string; keepSeatMonthly: boolean }) => {
-    const u = await unit();
+  const seatGrantedOn = async (
+    day: string,
+    input: { contractEnd?: string; keepSeatMonthly: boolean; approvedOn?: string },
+  ) => {
     const since = `${h.year}-01-01`;
-    await h.ctx.sql.query(
-      `UPDATE employees SET hire_date = $2 WHERE id IN (SELECT employee_id FROM employee_placements WHERE department_id = $1)`,
-      [u.department.id, since],
-    );
-    await h.ctx.sql.query(`UPDATE employee_placements SET valid_from = $2 WHERE department_id = $1`, [
-      u.department.id,
-      since,
-    ]);
-    await h.ctx.sql.query(`UPDATE department_head_periods SET valid_from = $2 WHERE department_id = $1`, [
-      u.department.id,
-      since,
-    ]);
-    const id = await approvedWithTerm(u, 3);
+    // The request is approved on `approvedOn` (15/03 unless said): the months its commitment holds begin that day, not the day the suite runs.
+    const { u, id } = await onBusinessDay(input.approvedOn ?? `${h.year}-03-15`, async () => {
+      const made = await unit();
+      await h.ctx.sql.query(
+        `UPDATE employees SET hire_date = $2 WHERE id IN (SELECT employee_id FROM employee_placements WHERE department_id = $1)`,
+        [made.department.id, since],
+      );
+      await h.ctx.sql.query(`UPDATE employee_placements SET valid_from = $2 WHERE department_id = $1`, [
+        made.department.id,
+        since,
+      ]);
+      await h.ctx.sql.query(`UPDATE department_head_periods SET valid_from = $2 WHERE department_id = $1`, [
+        made.department.id,
+        since,
+      ]);
+
+      return { u: made, id: await approvedWithTerm(made, 3) };
+    });
     // The contract is written after the request is sent: on the day it is sent the person still has it.
     if (input.contractEnd !== undefined) {
       await h.ctx.sql.query(`UPDATE employees SET employment_type = 'INTERN', contract_end_date = $2 WHERE id = $1`, [

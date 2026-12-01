@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { describeForOperator, traceForOperator } from '../../../infrastructure/observability/operator-error';
 import { createHash } from 'node:crypto';
+import type { BusinessDate } from '../../../core/business-date';
+import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import { fold } from '../invocation/text-fold.policy';
@@ -9,6 +11,7 @@ import { OperatingParametersApi } from '../../operating-parameters/public/operat
 import {
   INVOICE_MAX_BYTES,
   type InvoiceExtractionRequestV2,
+  type InvoiceExtractionResponseV2,
   type InvoiceParsedV2,
 } from '../ai-service/ai-contract-v2.types';
 import { AiServiceClients } from '../ai-service/ai-service-clients.service';
@@ -16,9 +19,14 @@ import {
   AiServiceAnswerInvalidError,
   AiServiceContextRejectedError,
   AiServiceDocumentUnreadableError,
+  AiServiceNotConfiguredError,
   AiServiceTimeoutError,
   AiServiceUnavailableError,
+  isProviderConfigurationFailure,
 } from '../ai-service/ai-service.errors';
+import { BREAKER_PAUSE_MS, type ProviderBreaker } from '../ai-service/provider-breaker.policy';
+import { AI_JOB_TIMING } from '../invocation/ai-job-queue.types';
+import { isTransientJobDatabaseError } from '../invocation/ai-job-queue.repo';
 import { INVOICE_READING_FEATURE, type InvoiceCallResult, type InvoiceCallSource } from './invoice-reading.types';
 import { InvoiceReadingRepo, type InvoiceReadingRecord } from '../invocation/invoice-reading.repo';
 import { ProviderModeService } from '../invocation/provider-mode.service';
@@ -45,12 +53,45 @@ function invalidAnswer(): InvoiceCallResult {
   };
 }
 
+function completedReading(
+  response: InvoiceExtractionResponseV2,
+  earlier: InvoiceExtractionResponseV2 | null,
+  locale: InvoiceExtractionRequestV2['locale'],
+  businessDate: BusinessDate,
+  contentBase64: string,
+): InvoiceCallResult {
+  const parsed = invoiceLocale(response.parsed) === locale ? response.parsed : null;
+  return {
+    state: 'COMPLETED',
+    fields: parsed ? mapInvoice(parsed, locale, businessDate) : emptyInvoice(),
+    outcome: {
+      status: parsed ? 'COMPLETED' : 'NO_VALID_OUTPUT',
+      errorCode: parsed ? null : 'AI.OUTPUT_INVALID',
+      metadata: {
+        modelId: response.modelId,
+        modelRevision: response.modelRevision,
+        promptVersion: response.promptVersion,
+        schemaVersion: response.schemaVersion,
+        configFingerprint: createHash('sha256').update(contentBase64).digest('hex'),
+        latencyMs: response.latencyMs + (earlier?.latencyMs ?? 0),
+        promptTokens: response.usage.promptTokens + (earlier?.usage.promptTokens ?? 0),
+        completionTokens: response.usage.completionTokens + (earlier?.usage.completionTokens ?? 0),
+      },
+      content: null,
+    },
+  };
+}
+
 function classify(error: unknown): InvoiceCallResult {
   if (error instanceof AiServiceDocumentUnreadableError) return failure('AI.SOURCE_UNREADABLE', 'NOT_READABLE');
   if (error instanceof AiServiceAnswerInvalidError) return invalidAnswer();
   if (error instanceof AiServiceTimeoutError) return failure('AI.PROVIDER_TIMEOUT');
   if (error instanceof AiServiceContextRejectedError) return failure('AI.INTERNAL_ERROR');
-  return failure(error instanceof AiServiceUnavailableError ? 'AI.PROVIDER_UNAVAILABLE' : 'AI.INTERNAL_ERROR');
+  return failure(
+    error instanceof AiServiceUnavailableError || error instanceof AiServiceNotConfiguredError
+      ? 'AI.PROVIDER_UNAVAILABLE'
+      : 'AI.INTERNAL_ERROR',
+  );
 }
 
 @Injectable()
@@ -78,33 +119,42 @@ export class InvoiceReadingRunService {
     return master === 'ON' && feature === 'ON' ? this.providers.current(INVOICE_READING_FEATURE) : null;
   }
 
-  async runOnce(signal: AbortSignal): Promise<boolean> {
-    const now = Date.now();
+  async runOnce(signal: AbortSignal, breaker?: ProviderBreaker): Promise<boolean> {
     if (signal.aborted) return false;
+    await this.sweep();
+    const row = await this.readings.claimNext();
+    if (!row) return false;
+    await this.run(row, signal, breaker);
+    return true;
+  }
+
+  async sweep(): Promise<void> {
+    const now = Date.now();
     if (now - this.lastSweepAt >= 30_000) {
       await this.invocation.expire(new Date(now));
       this.lastSweepAt = now;
     }
-    const row = await this.readings.claimNext();
-    if (!row) return false;
-    await this.run(row, signal);
-    return true;
   }
 
-  private async run(row: InvoiceReadingRecord, signal: AbortSignal) {
+  private async run(row: InvoiceReadingRecord, signal: AbortSignal, breaker?: ProviderBreaker) {
     if (signal.aborted) {
       await this.readings.releaseToPending(row.id);
       return;
     }
     try {
-      await this.readSourceAndRun(row, signal);
+      await this.readSourceAndRun(row, signal, breaker);
     } catch (error) {
+      if (isTransientJobDatabaseError(error)) {
+        this.classified(error);
+        await this.readings.releaseToPending(row.id, undefined, AI_JOB_TIMING.retryDelaySeconds);
+        return;
+      }
       if (!(error instanceof InvoiceSourceUnavailable)) throw error;
       await this.invocation.failBeforeCalling(row, 'AI.SOURCE_UNREADABLE');
     }
   }
 
-  private async readSourceAndRun(row: InvoiceReadingRecord, signal: AbortSignal) {
+  private async readSourceAndRun(row: InvoiceReadingRecord, signal: AbortSignal, breaker?: ProviderBreaker) {
     const mode = await this.mode();
     if (!mode || mode !== row.providerMode) {
       await this.invocation.failBeforeCalling(row, 'AI.SOURCE_STALE');
@@ -117,14 +167,24 @@ export class InvoiceReadingRunService {
     }
     const invocationId = await this.invocation.admit(row, source);
     if (invocationId === null) return;
-    const result = await this.call(row, invocationId, source.document, signal);
-    await this.invocation.finish(
-      row,
-      source,
-      invocationId,
-      signal.aborted ? failure('AI.PROVIDER_UNAVAILABLE') : result,
-      signal.aborted,
-    );
+    const result = await this.call(row, invocationId, source.document, signal, breaker);
+    const stopped = signal.aborted;
+    const suggest = (latest: InvoiceReadingRecord, fields: ReturnType<typeof emptyInvoice>, tx: DbTx) =>
+      this.addSubscriptionSuggestions(latest.organizationId, subscriptionOf(latest), fields, tx);
+    try {
+      await this.invocation.finish(
+        row,
+        source,
+        invocationId,
+        stopped ? failure('AI.PROVIDER_UNAVAILABLE') : result,
+        stopped,
+        suggest,
+      );
+    } catch (error) {
+      if (!isTransientJobDatabaseError(error)) throw error;
+      const deferral = { ...this.classified(error), deferSeconds: AI_JOB_TIMING.retryDelaySeconds };
+      await this.invocation.finish(row, source, invocationId, deferral, stopped, suggest);
+    }
   }
 
   private async source(row: InvoiceReadingRecord): Promise<InvoiceCallSource> {
@@ -151,8 +211,9 @@ export class InvoiceReadingRunService {
     id: string,
     document: InvoiceCallSource['document'],
     stop: AbortSignal,
+    breaker?: ProviderBreaker,
   ): Promise<InvoiceCallResult> {
-    const signal = AbortSignal.any([stop, AbortSignal.timeout(120_000)]);
+    const signal = AbortSignal.any([stop, AbortSignal.timeout(this.clients.timeoutMs())]);
     const client = this.clients.forMode(row.providerMode);
     const now = Date.now();
     try {
@@ -165,58 +226,58 @@ export class InvoiceReadingRunService {
       const locale = invoiceLocale(first.parsed);
       // The PDF currency is available only after extraction. Confirm foreign invoices with the same grammar as the mapper.
       const confirmed = locale === 'en' ? await client.readInvoice({ ...input, locale }, signal) : null;
-      const response = confirmed ?? first;
-      const parsed = invoiceLocale(response.parsed) === locale ? response.parsed : null;
-      const fields = parsed ? mapInvoice(parsed, locale, businessDate) : emptyInvoice();
-      await this.addSubscriptionSuggestions(row, fields);
-      const result = parsed
-        ? { status: 'COMPLETED' as const, errorCode: null }
-        : { status: 'NO_VALID_OUTPUT' as const, errorCode: 'AI.OUTPUT_INVALID' };
-      return {
-        state: 'COMPLETED',
-        fields,
-        outcome: {
-          ...result,
-          metadata: {
-            modelId: response.modelId,
-            modelRevision: response.modelRevision,
-            promptVersion: response.promptVersion,
-            schemaVersion: response.schemaVersion,
-            configFingerprint: createHash('sha256').update(document.contentBase64).digest('hex'),
-            latencyMs: response.latencyMs + (confirmed ? first.latencyMs : 0),
-            promptTokens: response.usage.promptTokens + (confirmed ? first.usage.promptTokens : 0),
-            completionTokens: response.usage.completionTokens + (confirmed ? first.usage.completionTokens : 0),
-          },
-          content: {
-            promptText: response.promptText,
-            rawResponse: response.rawResponse,
-            parsed,
-            result: { feature: INVOICE_READING_FEATURE, data: fields },
-          },
-        },
-      };
+      if (row.providerMode === 'MODEL') breaker?.recordSuccess();
+      return completedReading(
+        confirmed ?? first,
+        confirmed ? first : null,
+        locale,
+        businessDate,
+        document.contentBase64,
+      );
     } catch (error) {
-      return this.classified(error);
+      return this.failedCall(error, stop, row.providerMode === 'MODEL' ? breaker : undefined);
     }
   }
 
+  private failedCall(error: unknown, stop: AbortSignal, breaker?: ProviderBreaker): InvoiceCallResult {
+    if (!stop.aborted) breaker?.recordCallError(error, Date.now());
+    const result = this.classified(error);
+    if (isProviderConfigurationFailure(error)) return { ...result, deferSeconds: BREAKER_PAUSE_MS / 1000 };
+    if (isTransientJobDatabaseError(error)) return { ...result, deferSeconds: AI_JOB_TIMING.retryDelaySeconds };
+    return result;
+  }
+
   private classified(error: unknown): InvoiceCallResult {
+    const result = classify(error);
     if (error instanceof AiServiceContextRejectedError) {
       this.logger.error(
         `The AI service rejected an invoice reading context (status=${error.status} code=${error.serviceCode ?? 'none'}): ${describeForOperator(error)}`,
         traceForOperator(error),
       );
+    } else if (result.outcome.errorCode === 'AI.INTERNAL_ERROR') {
+      this.logger.error(
+        `The invoice reading call did not complete: ${describeForOperator(error)}`,
+        traceForOperator(error),
+      );
     }
-    return classify(error);
+    return result;
   }
 
-  private async addSubscriptionSuggestions(row: InvoiceReadingRecord, fields: ReturnType<typeof emptyInvoice>) {
-    const subscriptionId = subscriptionOf(row);
+  async addSubscriptionSuggestions(
+    organizationId: string,
+    subscriptionId: string | undefined,
+    fields: ReturnType<typeof emptyInvoice>,
+    tx?: DbTx,
+  ) {
+    for (const line of fields.lines) delete line.subscriptionLineId;
     if (!subscriptionId || fields.lines.length === 0) return;
-    const lines = (await this.subscriptionPeriods.linesOfSubscription(subscriptionId)).filter(
-      (line) => line.organizationId === row.organizationId && line.closedOn === null,
+    const lines = (await this.subscriptionPeriods.linesOfSubscription(subscriptionId, tx)).filter(
+      (line) => line.organizationId === organizationId && line.closedOn === null,
     );
-    const plans = await this.catalog.getPlanSummaries(lines.map((line) => line.planId));
+    const plans = await this.catalog.getPlanSummaries(
+      lines.map((line) => line.planId),
+      tx,
+    );
     const names = new Map(plans.map((plan) => [plan.planId, fold(plan.planName, true).trim()]));
     for (const line of fields.lines) {
       if (!line.description.value) continue;

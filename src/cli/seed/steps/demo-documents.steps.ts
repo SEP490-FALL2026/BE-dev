@@ -1,34 +1,15 @@
 import { as, listAll, summarize, tag } from '../demo-step-kit';
 import { dayOffset } from '../demo-dates';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
+import type { DemoContract, DemoInvoice } from '../fixture/demo-fixture.types';
 import { subscriptionMonthlyPriceOf, subscriptionPrimaryPlan } from './catalog.steps';
+import { readPageOf } from './invoice-reading-kit';
 import { contractPdf, invoicePdf } from './pdf-builders';
 import { uploadDocument } from './file-kit';
 import { financePerson, money } from './finance-kit';
 
 type Result = { status: StepOutcome['status']; label: string };
-interface ContractFixture {
-  number: string;
-  name: string;
-  application: string;
-  /** The periods of the shared pool the contract rests on (K2). */
-  subscriptions: string[];
-  /** The lots of licenses (K4) the contract rests on: a lot names its contract itself, a K4 subscription is never linked. */
-  lots?: string[];
-  openEnded?: boolean;
-}
-export interface InvoiceFixture {
-  number: string;
-  subscription?: string;
-  plan?: string;
-  quantity: number;
-  target: 'SUBMITTED' | 'CONFIRMED' | 'RETURNED' | 'RESUBMITTED';
-  resubmitAs?: string;
-  request?: string;
-  seatPurchaseKey?: string;
-  lotRequest?: string;
-  responsible?: string;
-}
+
 export interface InvoiceRow {
   id: string;
   state: string;
@@ -40,44 +21,20 @@ const subscriptionOf = (ctx: DemoRunContext, key: string) => {
   if (!found) throw new Error(`The fixture has no subscription ${key}`);
   return found;
 };
+const lotOf = (ctx: DemoRunContext, key: string) => {
+  const found = ctx.fixture.lots.find((lot) => lot.key === key);
+  if (!found) throw new Error(`The fixture has no lot ${key}`);
+  return found;
+};
+const planOf = (ctx: DemoRunContext, planKey: string) =>
+  ctx.fixture.applications.flatMap((application) => application.plans).find((plan) => plan.key === planKey);
 const vendorNameOf = (ctx: DemoRunContext, applicationKey: string) =>
   ctx.fixture.applications.find((application) => application.key === applicationKey)?.vendorName ?? applicationKey;
 const vendorOfPlan = (ctx: DemoRunContext, planKey: string) =>
   ctx.fixture.applications.find((application) => application.plans.some((plan) => plan.key === planKey))?.vendorName ??
   planKey;
 
-export const CONTRACTS: ContractFixture[] = [
-  { number: 'SV-HD-ATL-01', name: 'Hợp đồng Atlassian (Jira Software)', application: 'jira', subscriptions: ['jira'] },
-  {
-    number: 'SV-HD-JB-01',
-    name: 'Hợp đồng JetBrains (All Products)',
-    application: 'jetbrains',
-    subscriptions: [],
-    lots: ['jetbrains', 'jetbrains-second'],
-  },
-  {
-    number: 'SV-HD-MS-01',
-    name: 'Hợp đồng Microsoft (365 và Visio)',
-    application: 'm365',
-    subscriptions: ['m365-basic', 'm365-standard'],
-    lots: ['visio-pro'],
-  },
-  {
-    number: 'SV-HD-ADB-01',
-    name: 'Hợp đồng Adobe (Creative Cloud Teams)',
-    application: 'adobe',
-    subscriptions: ['adobe-cc-teams'],
-  },
-  {
-    number: 'SV-HD-ZM-01',
-    name: 'Hợp đồng Zoom',
-    application: 'zoom',
-    subscriptions: ['zoom-pro', 'zoom-business'],
-    openEnded: true,
-  },
-];
-
-export function contractBody(ctx: DemoRunContext, spec: ContractFixture) {
+export function contractBody(ctx: DemoRunContext, spec: DemoContract) {
   return {
     name: spec.name,
     number: spec.number,
@@ -89,7 +46,7 @@ export function contractBody(ctx: DemoRunContext, spec: ContractFixture) {
 }
 
 /** The IT Admin who makes the contract: the one who answers for its first subscription, else for its first lot. */
-function contractAdminOf(ctx: DemoRunContext, spec: ContractFixture): string {
+function contractAdminOf(ctx: DemoRunContext, spec: DemoContract): string {
   const [subscription] = spec.subscriptions;
   if (subscription) return subscriptionOf(ctx, subscription).responsible;
   const lot = ctx.fixture.lots.find((candidate) => candidate.key === spec.lots?.[0]);
@@ -100,15 +57,15 @@ function contractAdminOf(ctx: DemoRunContext, spec: ContractFixture): string {
 
 /** A lot rests on a contract by naming it, written by the IT Admin who answers for the lot on the version they read. */
 async function linkLot(ctx: DemoRunContext, key: string, contractId: string): Promise<void> {
-  const lot = ctx.fixture.lots.find((candidate) => candidate.key === key);
+  const lot = lotOf(ctx, key);
   const lotId = ctx.ids.lots.get(key);
-  if (!lot || !lotId) throw new Error(`The fixture has no lot ${key}`);
+  if (!lotId) throw new Error(`The fixture has no lot ${key}`);
   const owner = await as(ctx, lot.responsible);
   const current = await ctx.api.call<{ updatedAt: string }>(owner, 'GET', `/license-lots/${lotId}`);
   await ctx.api.call(owner, 'PATCH', `/license-lots/${lotId}`, { contractId, expectedUpdatedAt: current.updatedAt });
 }
 
-async function oneContract(ctx: DemoRunContext, spec: ContractFixture): Promise<Result> {
+async function oneContract(ctx: DemoRunContext, spec: DemoContract): Promise<Result> {
   const admin = await as(ctx, contractAdminOf(ctx, spec));
   const existing = await listAll<{ id: string; number: string | null }>(ctx, admin, '/contracts');
   if (existing.some((row) => row.number === spec.number)) return { status: 'present', label: spec.number };
@@ -134,119 +91,78 @@ async function oneContract(ctx: DemoRunContext, spec: ContractFixture): Promise<
 
 async function contracts(ctx: DemoRunContext): Promise<StepOutcome> {
   const results: Result[] = [];
-  for (const spec of CONTRACTS) results.push(await oneContract(ctx, spec));
+  for (const spec of ctx.fixture.contracts) results.push(await oneContract(ctx, spec));
   return summarize(results);
 }
 
-export const INVOICES: InvoiceFixture[] = [
-  { number: 'SV-INV-001', subscription: 'jira', quantity: 10, target: 'SUBMITTED' },
-  { number: 'SV-INV-002', subscription: 'slack', quantity: 9, target: 'CONFIRMED' },
-  { number: 'SV-INV-003', subscription: 'github', quantity: 9, target: 'RETURNED' },
-  { number: 'SV-INV-004', subscription: 'postman', quantity: 12, target: 'CONFIRMED' },
-  { number: 'SV-INV-005', subscription: 'm365-basic', quantity: 18, target: 'CONFIRMED' },
-  { number: 'SV-INV-006', subscription: 'zoom-pro', quantity: 7, target: 'SUBMITTED' },
-  {
-    number: 'SV-INV-007',
-    subscription: 'notion-business',
-    quantity: 8,
-    target: 'RESUBMITTED',
-    resubmitAs: 'SV-INV-007R',
-  },
-  // A monthly plan of Adobe: an invoice of the yearly plan in the month of the seed would bill a year against the weeks left to its renewal
-  // and carry `OVER_APPROVED` (the pooled ceiling is the seats times the price of a month times the months to the renewal day).
-  { number: 'SV-INV-008', subscription: 'adobe-photoshop', quantity: 3, target: 'CONFIRMED' },
-  { number: 'SV-INV-009', subscription: 'hubspot-starter', quantity: 5, target: 'SUBMITTED' },
-  { number: 'SV-INV-010', subscription: 'confluence-standard', quantity: 7, target: 'RETURNED' },
-  {
-    number: 'SV-INV-011',
-    plan: 'chatgpt-plus',
-    request: 'R18',
-    responsible: 'NV-ITA1',
-    quantity: 1,
-    target: 'CONFIRMED',
-  },
-  {
-    number: 'SV-INV-012',
-    plan: 'copilot-pro',
-    request: 'R56',
-    responsible: 'NV-ITA1',
-    quantity: 1,
-    target: 'CONFIRMED',
-  },
-  {
-    number: 'SV-INV-013',
-    subscription: 'canva',
-    seatPurchaseKey: 'canva-topup',
-    quantity: 2,
-    target: 'CONFIRMED',
-  },
-  {
-    number: 'SV-INV-014',
-    plan: 'jetbrains-datagrip',
-    lotRequest: 'R62',
-    responsible: 'NV-ITA1',
-    quantity: 1,
-    target: 'CONFIRMED',
-  },
-];
-
-/** A resubmission is a new invoice: its returned original must not cause a conflict on the next run. */
-export function invoiceMove(spec: InvoiceFixture, rows: readonly InvoiceRow[]) {
-  if (spec.resubmitAs && rows.some((row) => row.vendorInvoiceNumber === spec.resubmitAs)) return 'present';
+/** What to do with an invoice, from the rows Finance reads: write it, bring it to its state, leave it, or a state it cannot leave (a conflict). */
+export function invoiceMove(
+  spec: DemoInvoice,
+  rows: readonly InvoiceRow[],
+): 'create' | 'confirm' | 'return' | 'present' | 'conflict' {
   const row = rows.find((candidate) => candidate.vendorInvoiceNumber === spec.number);
   if (!row) return 'create';
   if (row.state === spec.target) return 'present';
-  if (row.state === 'RETURNED' && spec.resubmitAs) return 'resubmit';
   if (row.state !== 'SUBMITTED') return 'conflict';
   return spec.target === 'CONFIRMED' ? 'confirm' : 'return';
 }
 
-function planKeyOfInvoice(ctx: DemoRunContext, spec: InvoiceFixture): string {
-  if (spec.plan) return spec.plan;
+/** The key of the plan an invoice pays for. */
+function planKeyOfInvoice(ctx: DemoRunContext, spec: DemoInvoice): string {
   if (spec.subscription) return subscriptionPrimaryPlan(subscriptionOf(ctx, spec.subscription));
-  throw new Error(`Invoice ${spec.number} specifies neither subscription nor plan`);
+  if (spec.lot) return lotOf(ctx, spec.lot).plan;
+  const planKey = ctx.fixture.requests.find((scenario) => scenario.key === spec.request)?.plan;
+  if (!planKey) throw new Error(`Invoice ${spec.number} names neither a subscription, a lot nor a Request with a plan`);
+
+  return planKey;
 }
 
-function unitPriceOfInvoice(ctx: DemoRunContext, spec: InvoiceFixture): bigint {
+function unitPriceOfInvoice(ctx: DemoRunContext, spec: DemoInvoice): bigint {
   if (spec.subscription) {
     const sub = subscriptionOf(ctx, spec.subscription);
 
-    return BigInt(sub.unitPrice?.amount ?? subscriptionMonthlyPriceOf(sub, spec.plan));
+    return BigInt(sub.unitPrice?.amount ?? subscriptionMonthlyPriceOf(sub, undefined));
   }
+  if (spec.lot) return BigInt(lotOf(ctx, spec.lot).unitPrice.amount);
   const planKey = planKeyOfInvoice(ctx, spec);
-  const plan = ctx.fixture.applications.flatMap((app) => app.plans).find((candidate) => candidate.key === planKey);
+  const plan = planOf(ctx, planKey);
   if (!plan?.referencePrice) throw new Error(`Plan ${planKey} has no referencePrice for invoice ${spec.number}`);
 
   return BigInt(plan.referencePrice);
 }
 
-function responsibleOfInvoice(ctx: DemoRunContext, spec: InvoiceFixture): string {
+/** The IT Admin who sends the invoice: named, or the one who answers for the subscription or the lot, or the one in charge of the department of the Request. */
+function responsibleOfInvoice(ctx: DemoRunContext, spec: DemoInvoice): string {
   if (spec.responsible) return spec.responsible;
   if (spec.subscription) return subscriptionOf(ctx, spec.subscription).responsible;
-  throw new Error(`Invoice ${spec.number} specifies no responsible IT Admin`);
+  if (spec.lot) return lotOf(ctx, spec.lot).responsible;
+  const requester = ctx.fixture.requests.find((scenario) => scenario.key === spec.request)?.requester;
+  const department = ctx.fixture.people.find((person) => person.code === requester)?.department;
+  const itAdmin = ctx.fixture.departments.find((candidate) => candidate.code === department)?.itAdmin;
+  if (!itAdmin) throw new Error(`Invoice ${spec.number} has no IT Admin to send it`);
+
+  return itAdmin;
 }
 
-function invoiceLink(ctx: DemoRunContext, spec: InvoiceFixture) {
-  if (spec.seatPurchaseKey) {
-    return {
-      subscriptionId: ctx.ids.subscriptions.get(spec.subscription!),
-      seatPurchaseId: ctx.ids.seatPurchases.get(spec.seatPurchaseKey),
-    };
-  }
-  if (spec.lotRequest) {
-    return { licenseLotId: ctx.ids.lots.get(`request:${spec.lotRequest}`) };
-  }
-  if (spec.request) {
-    return { requestId: ctx.ids.requests.get(spec.request) };
-  }
+function invoiceLink(ctx: DemoRunContext, spec: DemoInvoice) {
+  if (spec.lot) return { licenseLotId: ctx.ids.lots.get(spec.lot) };
+  if (spec.request) return { requestId: ctx.ids.requests.get(spec.request) };
 
   return { subscriptionId: ctx.ids.subscriptions.get(spec.subscription!) };
 }
 
-function invoiceFields(ctx: DemoRunContext, spec: InvoiceFixture, documentId: string, number: string) {
+/**
+ * Every invoice is for the month of the seed. An invoice of a request for a month before its grant carries the flag `OUTSIDE_TERM` (the plan of
+ * the request starts the month it was granted), and the people of the dataset are placed from the day of the seed (D-9), so a past month has
+ * no service to bill.
+ */
+const invoiceMonth = (ctx: DemoRunContext): string => ctx.today.slice(0, 7);
+
+function invoiceFields(ctx: DemoRunContext, spec: DemoInvoice, documentId: string) {
   const price = unitPriceOfInvoice(ctx, spec);
+
   return {
-    vendorInvoiceNumber: number,
+    vendorInvoiceNumber: spec.number,
     issuedOn: ctx.today,
     servicePeriodMonth: invoiceMonth(ctx),
     quantity: spec.quantity,
@@ -257,66 +173,82 @@ function invoiceFields(ctx: DemoRunContext, spec: InvoiceFixture, documentId: st
   };
 }
 
-export function invoiceBody(ctx: DemoRunContext, spec: InvoiceFixture, documentId: string) {
-  return {
-    link: invoiceLink(ctx, spec),
-    ...invoiceFields(ctx, spec, documentId, spec.number),
-  };
+export function invoiceBody(ctx: DemoRunContext, spec: DemoInvoice, documentId: string) {
+  return { link: invoiceLink(ctx, spec), ...invoiceFields(ctx, spec, documentId) };
 }
 
-/**
- * Every invoice is for the month of the seed. An invoice of a request for a month before its grant carries the flag `OUTSIDE_TERM` (the plan of
- * the request starts the month it was granted), and the people of the dataset are placed from the day of the seed (D-9), so a past month has
- * no service to bill.
- */
-function invoiceMonth(ctx: DemoRunContext): string {
-  return ctx.today.slice(0, 7);
-}
-
-export function resubmissionBody(ctx: DemoRunContext, spec: InvoiceFixture, documentId: string) {
-  if (!spec.resubmitAs) throw new Error('The fixture has no replacement invoice number');
-  return invoiceFields(ctx, spec, documentId, spec.resubmitAs);
-}
-
-async function invoiceDocument(
-  ctx: DemoRunContext,
-  admin: string,
-  spec: InvoiceFixture,
-  number: string,
-): Promise<string> {
-  const fields = invoiceFields(ctx, spec, '', number);
+/** The PDF of the invoice: the figures IT enters, or the page the simulated reader reads, with the marker of what it finds. */
+async function invoiceDocument(ctx: DemoRunContext, admin: string, spec: DemoInvoice): Promise<string> {
+  const fields = invoiceFields(ctx, spec, '');
+  const planKey = planKeyOfInvoice(ctx, spec);
+  const vendorName = vendorOfPlan(ctx, planKey);
+  const page = spec.reading
+    ? readPageOf(spec.reading, {
+        number: spec.number,
+        vendor: vendorName,
+        plan: planOf(ctx, planKey)?.name ?? planKey,
+        today: ctx.today,
+      })
+    : null;
   const pdf = await invoicePdf({
-    vendorInvoiceNumber: number,
-    vendorName: vendorOfPlan(ctx, planKeyOfInvoice(ctx, spec)),
+    vendorInvoiceNumber: spec.number,
+    vendorName,
     issuedOn: fields.issuedOn,
     servicePeriodMonth: fields.servicePeriodMonth,
     quantity: spec.quantity,
     unitPrice: fields.unitPriceOriginal.amount,
     netAmount: fields.netAmount.amount,
+    ...(page ? { marker: page.marker, pageRows: page.rows } : {}),
   });
+
   return uploadDocument(ctx, admin, 'PURCHASE_DOCUMENT', pdf);
 }
 
-async function ensureRequestLotId(ctx: DemoRunContext, admin: string, spec: InvoiceFixture): Promise<void> {
-  if (!spec.lotRequest) return;
-  const cacheKey = `request:${spec.lotRequest}`;
-  if (ctx.ids.lots.has(cacheKey)) return;
-  const planId = ctx.ids.plans.get(planKeyOfInvoice(ctx, spec));
-  const requestId = ctx.ids.requests.get(spec.lotRequest);
-  if (!planId || !requestId) return;
-  const lots = await listAll<{ id: string; purpose: string; requestId: string | null }>(
-    ctx,
-    admin,
-    `/license-lots?planId=${planId}`,
-  );
-  const found = lots.find((lot) => lot.purpose === 'REQUEST' && lot.requestId === requestId);
-  if (found) ctx.ids.lots.set(cacheKey, found.id);
+/** The state a reading ends in, by what the marker of its PDF says. */
+const READING_END = { OK: 'COMPLETED', UNAVAILABLE: 'FAILED', UNREADABLE: 'NOT_READABLE' } as const;
+const READING_WAIT_MS = 180_000;
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Asks the simulated reader for the invoice before it is sent, as the IT Admin does (`POST /purchase-invoice-readings`), and waits for the reading to
+ * end: the worker of the analyses takes it on its next turn. The reading that ends in `COMPLETED` is what Finance's reconciliation (F5) reads and what
+ * the confirmation of the invoice keeps as its snapshot.
+ */
+async function readInvoice(
+  ctx: DemoRunContext,
+  admin: string,
+  spec: DemoInvoice,
+  documentId: string,
+): Promise<string | null> {
+  if (!spec.reading) return null;
+  const subscriptionId = spec.subscription ? ctx.ids.subscriptions.get(spec.subscription) : undefined;
+  const kind = spec.lot ? 'LICENSE_LOT' : spec.request ? 'REQUEST' : 'SUBSCRIPTION';
+  const accepted = await ctx.api.call<{ readingId: string }>(admin, 'POST', '/purchase-invoice-readings', {
+    documentId,
+    kind,
+    ...(subscriptionId ? { subscriptionId } : {}),
+  });
+  const expected = READING_END[spec.reading.outcome];
+  const deadline = Date.now() + READING_WAIT_MS;
+  let status = 'PENDING';
+  while (Date.now() < deadline) {
+    const { reading } = await ctx.api.call<{ reading: { status: string } }>(
+      admin,
+      'GET',
+      `/purchase-invoice-readings/${accepted.readingId}`,
+    );
+    status = reading.status;
+    if (status === expected) return status;
+    if (!['PENDING', 'RUNNING'].includes(status)) break;
+    await sleep(2000);
+  }
+  throw new Error(`The reading of ${spec.number} ended ${status}, not ${expected}`);
 }
 
 async function oneInvoice(
   ctx: DemoRunContext,
   finance: string,
-  spec: InvoiceFixture,
+  spec: DemoInvoice,
   rows: InvoiceRow[],
 ): Promise<Result> {
   const label = `${spec.number} → ${spec.target}`;
@@ -324,29 +256,18 @@ async function oneInvoice(
   if (move === 'present' || move === 'conflict') return { status: move, label };
   if (ctx.mode === 'plan') return { status: 'planned', label };
   const admin = await as(ctx, responsibleOfInvoice(ctx, spec));
-  await ensureRequestLotId(ctx, admin, spec);
   let row = rows.find((candidate) => candidate.vendorInvoiceNumber === spec.number);
   if (!row) {
-    const documentId = await invoiceDocument(ctx, admin, spec, spec.number);
+    const documentId = await invoiceDocument(ctx, admin, spec);
+    await readInvoice(ctx, admin, spec, documentId);
     row = await ctx.api.call<InvoiceRow>(admin, 'POST', '/purchase-invoices', invoiceBody(ctx, spec, documentId));
     rows.push(row);
   }
   if (spec.target === 'CONFIRMED') await ctx.api.call(finance, 'POST', `/purchase-invoices/${row.id}/confirmation`);
-  if ((spec.target === 'RETURNED' || spec.target === 'RESUBMITTED') && row.state === 'SUBMITTED') {
+  if (spec.target === 'RETURNED' && row.state === 'SUBMITTED') {
     await ctx.api.call(finance, 'POST', `/purchase-invoices/${row.id}/return`, {
       reason: `${tag(ctx, spec.number)} Hóa đơn thiếu mã số thuế của nhà cung cấp; nộp lại bản đúng.`,
     });
-  }
-  if (spec.resubmitAs) {
-    const documentId = await invoiceDocument(ctx, admin, spec, spec.resubmitAs);
-    rows.push(
-      await ctx.api.call<InvoiceRow>(
-        admin,
-        'POST',
-        `/purchase-invoices/${row.id}/resubmission`,
-        resubmissionBody(ctx, spec, documentId),
-      ),
-    );
   }
   return { status: 'done', label };
 }
@@ -355,7 +276,7 @@ async function invoices(ctx: DemoRunContext): Promise<StepOutcome> {
   const finance = await as(ctx, financePerson(ctx));
   const rows = await listAll<InvoiceRow>(ctx, finance, '/purchase-invoices');
   const results: Result[] = [];
-  for (const spec of INVOICES) results.push(await oneInvoice(ctx, finance, spec, rows));
+  for (const spec of ctx.fixture.invoices) results.push(await oneInvoice(ctx, finance, spec, rows));
   return summarize(results);
 }
 
@@ -368,16 +289,8 @@ export const DEMO_DOCUMENT_STEPS: readonly DemoStep[] = [
   },
   {
     key: 'demo.purchase-invoices',
-    title: 'Hóa đơn mua chờ ký, đã ký, bị trả, đã nộp lại, mua thêm seat và lô K4',
-    needs: [
-      'catalog.subscriptions',
-      'catalog.lots',
-      'catalog.seat-purchases',
-      'requests.R18',
-      'requests.R56',
-      'requests.R62',
-      'org.accounts',
-    ],
+    title: 'Mười hóa đơn mua W8-INV: PDF mang dấu hiệu cho bộ đọc mô phỏng, đã ký, chờ ký, bị trả (IT Admin, Finance)',
+    needs: ['catalog.subscriptions', 'catalog.lots', 'requests.R39', 'requests.R25', 'org.accounts', 'ai.switches'],
     run: invoices,
   },
 ];

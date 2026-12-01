@@ -55,6 +55,8 @@ describe('the commitment held when a request is approved over PostgreSQL (US-06-
   /** 100 million, 20 held, 40 spent: 40 left. */
   const example = async () => {
     const u = await unit();
+    // The IT Admin who grants works for this department only when in charge of it (QĐ-118d).
+    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
 
     return { u, version: await h.budgetFor(u, { total: 100 * M, held: 20 * M, spent: 40 * M }) };
   };

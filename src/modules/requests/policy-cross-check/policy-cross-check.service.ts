@@ -8,6 +8,7 @@ import { LicensingApi } from '../../licensing/public/licensing.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import { AccessRequestNotFoundError } from '../access-request/access-request.errors';
+import { MAX_CROSS_CHECK_CANDIDATES } from '../access-request/access-request.types';
 import { PolicyCrossCheckUnconfirmedError } from './policy-cross-check.errors';
 import { crossCheckKey, evaluateCrossChecks, findMismatches } from './policy-cross-check.policy';
 import type {
@@ -45,7 +46,10 @@ export class PolicyCrossCheckService {
         : new Map<string, SimilarPlanCandidates>();
     const pairs = targets.flatMap((item) => {
       const candidate = item.planId === null ? undefined : similar.get(item.planId);
-      return candidate && !candidate.truncated && candidate.planIds.length < 500 && candidate.planIds.length > 0
+      return candidate &&
+        !candidate.truncated &&
+        candidate.planIds.length <= MAX_CROSS_CHECK_CANDIDATES &&
+        candidate.planIds.length > 0
         ? [{ key: item.key, employeeId: item.employeeId, planIds: candidate.planIds }]
         : [];
     });
@@ -59,6 +63,7 @@ export class PolicyCrossCheckService {
         return {
           requestId: target.requestId,
           lineEmployeeId: target.lineEmployeeId,
+          employeeId: target.employeeId,
           questionCode: question.itemCode,
           planId: target.planId,
           answer: question.answer,

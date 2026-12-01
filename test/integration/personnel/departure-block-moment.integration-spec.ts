@@ -107,7 +107,13 @@ describe('the block moment of a departure (integration, real PostgreSQL)', () =>
     const response = await request(h.server())
       .post('/api/v1/devices')
       .set(h.as(h.it1))
-      .send({ assetCode: `BM-${assets}`, hostname: `BM-HOST-${assets}`, os: 'Windows 11', holderEmployeeId });
+      .send({
+        deviceType: 'LAP',
+        hostname: `BM-HOST-${assets}`,
+        os: 'Windows 11',
+        holderEmployeeId,
+        collectorInstalled: true,
+      });
     if (response.status !== 201) throw new Error(`device: ${response.status} ${JSON.stringify(response.body)}`);
 
     return h.dataOf<{ registrationId: string }>(response).registrationId;

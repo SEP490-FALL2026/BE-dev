@@ -10,7 +10,7 @@ import type {
 } from '../../src/modules/licensing/public/licensing.types';
 import type { ApiAccount } from './api-accounts';
 import { changeRoleTo } from './builders/account.builder';
-import { assignmentIdOf, importSeats } from './builders/seat.builder';
+import { grantedSeat } from './seat-fixture';
 import type { Person } from './request-harness';
 import { TransferHarness } from './transfer-harness';
 
@@ -45,26 +45,7 @@ export class SeatRevocationHarness extends TransferHarness {
   async seatOf(person: Person, target: { subscriptionId?: string; planId?: string }, code: string): Promise<string> {
     // The person joined long ago, so a grant date in the past is right.
     await this.ctx.sql.query(`UPDATE employees SET hire_date = '2020-01-01' WHERE id = $1`, [person.employeeId]);
-    await importSeats(
-      this.ctx,
-      this.it1.accessToken,
-      target,
-      this.file([
-        { employee_code: code, account_identifier: `${code.toLowerCase()}@acme.vn`, granted_on: '2026-01-05' },
-      ]),
-    );
-    let found = await assignmentIdOf(
-      this.ctx,
-      target.subscriptionId ? { subscriptionId: target.subscriptionId } : { planId: target.planId ?? '' },
-      person.employeeId,
-    );
-    if (!found && target.subscriptionId) {
-      const planId = target.planId ?? (await this.planOf(target.subscriptionId));
-      found = await assignmentIdOf(this.ctx, { planId }, person.employeeId);
-    }
-    if (!found) throw new Error(`no seat of ${code}`);
-
-    return found;
+    return grantedSeat(this, target, code);
   }
 
   /** What the plan says about losing data and what to do before taking it away. */

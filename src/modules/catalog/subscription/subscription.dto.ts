@@ -161,6 +161,9 @@ const subscriptionLineSummarySchema = z.strictObject({
   freeToday: z.number().int().nonnegative(),
   closedOn: z.string().nullable(),
   closedReason: z.enum(['RENEWED', 'ENDED', 'REMOVED']).nullable(),
+  updatedAt: z.iso.datetime().meta({
+    description: 'The version of the line: send it as `expectedUpdatedAt` to update, correct or reduce the line.',
+  }),
 });
 
 const subscriptionBaseFields = {

@@ -1,4 +1,5 @@
 import { Client } from 'pg';
+import request from 'supertest';
 import { waitForLockWaiters } from '../../support/lock-wait';
 import { RequestCommitmentReleaseGuard } from '../../../src/modules/requests/spend/commitment-release.listener';
 import { OffboardingHarness, type CaseWire } from '../../support/offboarding-harness';
@@ -102,6 +103,7 @@ describe('the requests and grants of a person who left (integration, real Postgr
   const example = async (): Promise<Unit & { leaver: Person }> => {
     n += 1;
     const u = await h.departmentWithHead(`P-LR${n}`);
+    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(u, { total: 200 * M, held: 20 * M, spent: 40 * M });
     const leaver = await h.worker(u.department, `LR-E${n}`);
 
@@ -591,11 +593,24 @@ describe('the requests and grants of a person who left (integration, real Postgr
       ]);
 
       const other = await h.worker(u.department, `LR-I${n}`, ['IT_ADMIN']);
+      const cover = h.dataOf<{ substitute: { id: string } }>(
+        await request(h.server())
+          .post(`/api/v1/departments/${u.department.id}/it-substitutes`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .send({ substituteEmployeeId: other.employeeId, reason: 'Leaver closure fixture coverage' })
+          .expect(201),
+      ).substitute.id;
+      try {
+        const taken = await h.claim(workingTask, other.account).expect(200);
 
-      const taken = await h.claim(workingTask, other.account).expect(200);
-
-      expect(h.dataOf<{ task: TaskWire }>(taken).task).toMatchObject({ id: workingTask, status: 'IN_PROGRESS' });
-      expect((await taskOf(working)).status).toBe('IN_PROGRESS');
+        expect(h.dataOf<{ task: TaskWire }>(taken).task).toMatchObject({ id: workingTask, status: 'IN_PROGRESS' });
+        expect((await taskOf(working)).status).toBe('IN_PROGRESS');
+      } finally {
+        await request(h.server())
+          .post(`/api/v1/department-it-substitutes/${cover}/end`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .expect(201);
+      }
     });
   });
 

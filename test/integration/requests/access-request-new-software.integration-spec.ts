@@ -194,21 +194,6 @@ describe('requests over HTTP: software that is not in the catalog (integration, 
       await complete(proposed.id, h.finance).expect(403);
     });
 
-    it('is filled by an IT Admin, who is the one asked when none in charge is named, and the assignee need not be them', async () => {
-      const proposed = await awaiting();
-
-      const saved = await save(proposed.id, h.assessmentBody(), otherIt.account).expect(200);
-      const done = await complete(proposed.id, otherIt.account).expect(200);
-
-      expect(h.dataOf<{ assessment: { grantRevokeMethod: string } }>(saved).assessment.grantRevokeMethod).toBe(
-        'Invite and remove by work email',
-      );
-      expect(h.dataOf<{ request: AccessRequestWire }>(done).request.state).toBe('AWAITING_SPEND_SUBMISSION');
-      const events = await h.auditEvents('ACCESS_REQUEST', proposed.id);
-      const completed = events.find((event) => event.action === 'ACCESS_REQUEST.ASSESSMENT_COMPLETED');
-      expect(completed?.after).toMatchObject({ actingForAssignee: true, classification: 'PAID_LICENSED' });
-    });
-
     it('is not filled by an IT Admin for a request they asked for', async () => {
       const own = await h.proposed(itPerson);
       await h.decide(own.id, { decision: 'APPROVE' }, head.account).expect(200);

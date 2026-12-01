@@ -14,6 +14,7 @@ export function toPolicyCrossCheckApiException(error: unknown): unknown {
         questionCode: item.questionCode,
         factCode: item.factCode,
         ...(item.heldPlanName === undefined ? {} : { heldPlanName: item.heldPlanName }),
+        ...(item.heldPlans === undefined ? {} : { heldPlans: [...item.heldPlans] }),
         ...(item.groupName === undefined ? {} : { groupName: item.groupName }),
         ...(item.lineEmployeeId === null ? {} : { employeeId: item.lineEmployeeId }),
       })),

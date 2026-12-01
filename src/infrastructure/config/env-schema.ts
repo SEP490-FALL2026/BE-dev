@@ -63,6 +63,8 @@ export interface EnvironmentVariables
   OUTBOX_POLL_INTERVAL_MS: number;
   /** How often the worker looks at the open steps of requests: who holds a step that waits, whose holder left (ms). */
   REQUEST_WORK_INTERVAL_MS: number;
+  /** `0`/`false` stops the background loop of the AI work (tests); anything else, or unset, keeps it on. */
+  AI_ANALYSIS_LOOP_ENABLED: '0' | '1' | 'true' | 'false';
   /** `id:base64` pairs separated by commas: vault keys that may still open license keys sealed before a rotation. */
   LICENSE_KEY_VAULT_PREVIOUS_KEYS: string;
   SMTP_HOST: string;
@@ -113,6 +115,8 @@ const environmentKeysSchema = Joi.object({
   OUTBOX_PAYLOAD_PREVIOUS_KEYS: Joi.string().allow('').default(''),
   OUTBOX_POLL_INTERVAL_MS: Joi.number().integer().min(500).max(60_000).default(3_000),
   REQUEST_WORK_INTERVAL_MS: Joi.number().integer().min(1_000).max(300_000).default(10_000),
+  // The background loop of the decision analysis and of the invoice reading is on by default; tests set 0 (or false).
+  AI_ANALYSIS_LOOP_ENABLED: Joi.string().valid('0', '1', 'true', 'false').default('1'),
   LICENSE_KEY_VAULT_KEY: secretKeys.LICENSE_KEY_VAULT_KEY,
   LICENSE_KEY_VAULT_KEY_ID: secretKeys.LICENSE_KEY_VAULT_KEY_ID,
   LICENSE_KEY_FINGERPRINT_PEPPER: secretKeys.LICENSE_KEY_FINGERPRINT_PEPPER,

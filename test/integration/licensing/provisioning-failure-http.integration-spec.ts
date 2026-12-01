@@ -1,3 +1,4 @@
+import { departmentInCharge } from '../../support/department-in-charge';
 import { randomUUID } from 'node:crypto';
 import {
   ProvisioningTaskNotConnectorError,
@@ -35,7 +36,7 @@ describe('what a failed try of the connector leads to, over HTTP (integration, r
     const designer = await h.jobTitle('Designer');
     const a1Employee = await h.person('E-A1');
     await h.account('E-A1', a1Employee, 'IT_ADMIN');
-    await h.department('P-DES', a1Employee);
+    await departmentInCharge(h, 'P-DES');
     e5 = await h.member('P-DES', 'E-5', designer);
     e7 = await h.member('P-DES', 'E-7', designer);
   }, 240000);

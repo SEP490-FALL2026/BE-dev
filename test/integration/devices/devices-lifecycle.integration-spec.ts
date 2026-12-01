@@ -152,7 +152,7 @@ describe('device lifecycle: handover, holder change, and return to stock (integr
     expect(h.codeOf(notHeld)).toBe('DEVICE.NOT_HELD');
   });
 
-  it('H17: enforces acting IT Admin for cross-department transfer and return-to-stock, auditing bySubstitute', async () => {
+  it('H17, QĐ-118i: judges a change of holder and a return-to-stock on the department of the person who holds the machine, auditing bySubstitute', async () => {
     const itDept2 = await createItInDept(dept2Code, 'D2');
     await sql().query(`UPDATE departments SET it_admin_employee_id = $2 WHERE id = $1`, [dept2Id, itDept2.employeeId]);
 
@@ -169,8 +169,8 @@ describe('device lifecycle: handover, holder change, and return to stock (integr
 
     const machine = await h.registered(anSeed);
 
-    // h.it1 covers only seed dept, itDept2 covers only dept2 -> both blocked on cross-dept transfer.
-    expect(h.codeOf(await h.changeHolder(machine.id, targetDept2, {}, h.it1).expect(403))).toBe('DEVICE.NOT_IN_CHARGE');
+    // QĐ-118i: the department of the person who holds the machine governs, not the one of the receiver. itDept2 covers only dept2, the
+    // receiver, so it cannot take the machine from the person of the seed department.
     expect(h.codeOf(await h.changeHolder(machine.id, targetDept2, {}, itDept2.account).expect(403))).toBe(
       'DEVICE.NOT_IN_CHARGE',
     );
@@ -184,22 +184,28 @@ describe('device lifecycle: handover, holder change, and return to stock (integr
       ),
     ).toBe('DEVICE.NOT_IN_CHARGE');
 
-    // Appoint h.it1 temporarily on dept2 -> cross-dept transfer succeeds and audits bySubstitute: true.
+    // h.it1 covers the seed department of the holder: it changes the holder to a person of dept2, with no appointment.
+    const moved = h.dataOf<DeviceWire>(await h.changeHolder(machine.id, targetDept2, {}, h.it1).expect(201));
+    expect(moved.holder?.id).toBe(targetDept2);
+    const holderChangedAudit = async () =>
+      (
+        await sql().query<{ after: { bySubstitute?: boolean } }>(
+          `SELECT after FROM audit_events WHERE resource_id = $1 AND action = 'DEVICE.HOLDER_CHANGED' ORDER BY occurred_at DESC LIMIT 1`,
+          [machine.id],
+        )
+      ).rows[0]?.after;
+    expect((await holderChangedAudit())?.bySubstitute).not.toBe(true);
+
+    // The holder is now of dept2: h.it1 no longer covers the department that governs, until appointed on it.
+    expect(h.codeOf(await h.changeHolder(machine.id, anSeed, {}, h.it1).expect(403))).toBe('DEVICE.NOT_IN_CHARGE');
     await sql().query(
       `INSERT INTO department_it_substitutes (id, organization_id, department_id, substitute_employee_id, replaced_employee_id, reason, appointed_at, appointed_by_app_user_id)
        VALUES (gen_random_uuid(), $1, $2, $3, $4, 'Cross-dept cover', now(), $5)`,
       [h.seed.organizationId, dept2Id, h.it1.employeeId, itDept2.employeeId, h.it1.appUserId],
     );
-    const moved = h.dataOf<DeviceWire>(await h.changeHolder(machine.id, targetDept2, {}, h.it1).expect(201));
-    expect(moved.holder?.id).toBe(targetDept2);
-
-    const audits = (
-      await sql().query<{ after: { bySubstitute?: boolean } }>(
-        `SELECT after FROM audit_events WHERE resource_id = $1 AND action = 'DEVICE.HOLDER_CHANGED' ORDER BY occurred_at DESC LIMIT 1`,
-        [machine.id],
-      )
-    ).rows;
-    expect(audits[0]?.after?.bySubstitute).toBe(true);
+    const back = h.dataOf<DeviceWire>(await h.changeHolder(machine.id, anSeed, {}, h.it1).expect(201));
+    expect(back.holder?.id).toBe(anSeed);
+    expect((await holderChangedAudit())?.bySubstitute).toBe(true);
   });
 
   it('W2-09 (a)-(b) & H17: updates condition preserving holder, enforces condition unchanged, and guards retirement', async () => {

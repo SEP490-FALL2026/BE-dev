@@ -52,9 +52,18 @@ describe('plan terms and opinions (integration, PostgreSQL constraints)', () => 
     );
     const planId = randomUUID();
     await sql.query(
-      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level)
-       VALUES ($1, $2, $3, $4, $4, $5::"ProvisioningType", $6::"PricingModel", $7::"ControlLevel")`,
-      [planId, organizationId, applicationId, `plan ${randomUUID()}`, type, pricing, control],
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding)
+       VALUES ($1, $2, $3, $4, $4, $5::"ProvisioningType", $6::"PricingModel", $7::"ControlLevel", $8::"PlanKeyBinding")`,
+      [
+        planId,
+        organizationId,
+        applicationId,
+        `plan ${randomUUID()}`,
+        type,
+        pricing,
+        control,
+        type === 'K4' ? 'ACCOUNT' : null,
+      ],
     );
 
     return planId;
@@ -153,7 +162,9 @@ describe('plan terms and opinions (integration, PostgreSQL constraints)', () => 
       const k4 = await newPlan('LICENSED', 'K4', 'PER_SEAT', 'FULL');
       await terms(k4, { install_limit_max_devices: 1 });
 
-      expect(await sqlState(sql, `UPDATE plans SET provisioning_type = 'K1' WHERE id = $1`, [k4])).toBe('23514');
+      expect(
+        await sqlState(sql, `UPDATE plans SET provisioning_type = 'K1', key_binding = NULL WHERE id = $1`, [k4]),
+      ).toBe('23514');
     });
   });
 

@@ -48,10 +48,16 @@ describe('decision analysis HTTP contract', () => {
     const response = await get('/api/v1/decision-analyses?level=CONSIDER,ASK_MORE').expect(200);
     expect(bodyOf(response).message).toBe('DECISION_ANALYSIS.LISTED');
     const principalId: unknown = expect.any(String);
-    expect(list).toHaveBeenCalledWith(expect.objectContaining({ employeeId: principalId }), {
-      page: 1,
-      pageSize: 20,
-      levels: ['CONSIDER', 'ASK_MORE'],
-    });
+    expect(list).toHaveBeenCalledWith(
+      expect.objectContaining({ employeeId: principalId }),
+      { page: 1, pageSize: 20, levels: ['CONSIDER', 'ASK_MORE'] },
+      'vi',
+    );
+  });
+
+  it('selects English for a request card without changing the message key', async () => {
+    forRequest.mockRejectedValueOnce(new DecisionAnalysisError('NOT_FOUND'));
+    await get(route).set('Accept-Language', 'en-US').expect(404);
+    expect(forRequest).toHaveBeenLastCalledWith(expect.any(Object), id, undefined, 'en');
   });
 });

@@ -39,7 +39,6 @@ describe('head resubmission reply notes in spend batches and queue/batch item fi
     const dep = await createDepartment(h.ctx, h.admin, {
       code: `P-BR-${deptCounter}`,
       name: `Batch Reply ${deptCounter}`,
-      itAdminEmployeeId: h.it1.employeeId,
     });
     const cc = await createCostCenter(h.ctx, h.finance.accessToken, {
       code: `CC-BR-${deptCounter}`,

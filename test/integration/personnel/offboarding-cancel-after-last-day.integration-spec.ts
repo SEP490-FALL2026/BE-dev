@@ -39,6 +39,7 @@ describe('cancelling a handover after its last working day (integration, real Po
   beforeAll(async () => {
     await h.start();
     des = await h.departmentWithUnit('P-CL');
+    await h.setItAdminInCharge(des, { employeeId: h.it1.employeeId, account: h.it1 });
     subscriptions = [await h.subscription(60, 'K2'), await h.subscription(60, 'K2'), await h.subscription(60, 'K2')];
     k1 = await h.subscription(60, 'K1');
   }, 300000);
@@ -93,7 +94,13 @@ describe('cancelling a handover after its last working day (integration, real Po
     const response = await request(h.server())
       .post('/api/v1/devices')
       .set(h.as(h.it1))
-      .send({ assetCode: `CL-${assets}`, hostname: `CL-HOST-${assets}`, os: 'Windows 11', holderEmployeeId });
+      .send({
+        deviceType: 'LAP',
+        hostname: `CL-HOST-${assets}`,
+        os: 'Windows 11',
+        holderEmployeeId,
+        collectorInstalled: true,
+      });
     if (response.status !== 201) throw new Error(`device: ${response.status} ${JSON.stringify(response.body)}`);
 
     return h.dataOf<{ registrationId: string }>(response).registrationId;
@@ -324,29 +331,43 @@ describe('cancelling a handover after its last working day (integration, real Po
       const code = `E-CL-${(counter += 1)}`;
       const person = await h.worker(itDepartment, code, ['IT_ADMIN']);
       await h.setItAdminInCharge(itDepartment, person);
-      const seat = await h.seatOf(person, { subscriptionId: subscriptions[2] }, code);
-      const wire = await h.recordedCase(person);
-      await pastLastDay(wire, person);
-      await h.lockAccount(wire.id, LOCK).expect(200);
-      await h.revokeRights(wire.id, {}).expect(200);
-      await h.claim((await h.liveTaskOf(seat)) as string).expect(200);
+      const cover = h.dataOf<{ substitute: { id: string } }>(
+        await request(h.server())
+          .post(`/api/v1/departments/${itDepartment.id}/it-substitutes`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .send({ substituteEmployeeId: h.it1.employeeId, reason: 'Departure fixture coverage' })
+          .expect(201),
+      ).substitute.id;
+      try {
+        const seat = await h.seatOf(person, { subscriptionId: subscriptions[2] }, code);
+        const wire = await h.recordedCase(person);
+        await pastLastDay(wire, person);
+        await h.lockAccount(wire.id, LOCK).expect(200);
+        await h.revokeRights(wire.id, {}).expect(200);
+        await h.claim((await h.liveTaskOf(seat)) as string).expect(200);
 
-      const cancelled = await h.cancelCase(wire.id, { reason: 'Ở lại sau ngày cuối' }).expect(200);
+        const cancelled = await h.cancelCase(wire.id, { reason: 'Ở lại sau ngày cuối' }).expect(200);
 
-      expect(
-        h.dataOf<{ revocationsWithdrawn: { itAdminToClose: number } }>(cancelled).revocationsWithdrawn,
-      ).toMatchObject({
-        itAdminToClose: 1,
-      });
-      const recipients = (
-        await h.ctx.sql.query<{ recipient_employee_id: string }>(
-          `SELECT recipient_employee_id FROM in_app_notifications WHERE code = 'DEPARTURE_REVOCATION_IT_CLOSE' AND subject_id = $1`,
-          [wire.id],
-        )
-      ).rows.map((row) => row.recipient_employee_id);
-      expect(recipients).toHaveLength(1);
-      expect(recipients[0]).not.toBe(person.employeeId);
-      expect(recipients).toEqual([h.it1.employeeId]);
+        expect(
+          h.dataOf<{ revocationsWithdrawn: { itAdminToClose: number } }>(cancelled).revocationsWithdrawn,
+        ).toMatchObject({
+          itAdminToClose: 1,
+        });
+        const recipients = (
+          await h.ctx.sql.query<{ recipient_employee_id: string }>(
+            `SELECT recipient_employee_id FROM in_app_notifications WHERE code = 'DEPARTURE_REVOCATION_IT_CLOSE' AND subject_id = $1`,
+            [wire.id],
+          )
+        ).rows.map((row) => row.recipient_employee_id);
+        expect(recipients).toHaveLength(1);
+        expect(recipients[0]).not.toBe(person.employeeId);
+        expect(recipients).toEqual([h.it1.employeeId]);
+      } finally {
+        await request(h.server())
+          .post(`/api/v1/department-it-substitutes/${cover}/end`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .expect(201);
+      }
     }, 240_000);
   });
 

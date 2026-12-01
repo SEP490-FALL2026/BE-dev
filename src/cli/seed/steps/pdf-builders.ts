@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, rgb } from 'pdf-lib';
+import { withSimInvoiceMarker, type SimInvoicePayload } from '../../../core/simulated-invoice-marker';
 import type { BuiltFile } from './file-builders';
 
 /**
@@ -34,6 +35,8 @@ interface Sheet {
   footer: string;
   /** The day of the document (`YYYY-MM-DD`), its creation date in the file's properties. */
   date: string;
+  /** What the simulated reader of invoices finds: written in the Info dictionary as an ASCII literal (`withSimInvoiceMarker`). */
+  marker?: SimInvoicePayload;
 }
 
 type Font = Awaited<ReturnType<PDFDocument['embedFont']>>;
@@ -86,6 +89,8 @@ async function render(sheet: Sheet): Promise<BuiltPdf> {
     lines.push(part);
     draw(part, BODY_SIZE);
   }
+  if (sheet.marker) withSimInvoiceMarker(document, sheet.marker);
+  // Plain objects: the marker is found by scanning the bytes of the file.
   const bytes = await document.save({ useObjectStreams: false });
 
   return { fileName: sheet.fileName, contentType: 'application/pdf', bytes, lines };
@@ -128,16 +133,20 @@ export interface InvoiceSpec {
   /** VND, whole. */
   unitPrice: string;
   netAmount: string;
+  /** What the simulated reader finds, and the page as the vendor writes it when the reader finds fields (the page then shows these rows). */
+  marker?: SimInvoicePayload;
+  pageRows?: readonly (readonly [label: string, value: string])[] | null;
 }
 
-/** A purchase invoice: the figures of the `POST /purchase-invoices` that attaches it. */
+/** A purchase invoice: the figures of the `POST /purchase-invoices` that attaches it (or the page the simulated reader reads). */
 export function invoicePdf(spec: InvoiceSpec): Promise<BuiltPdf> {
   return render({
     date: spec.issuedOn,
     number: spec.vendorInvoiceNumber,
     fileName: `${spec.vendorInvoiceNumber}.pdf`,
     heading: `Hóa đơn ${spec.vendorInvoiceNumber}`,
-    rows: [
+    ...(spec.marker ? { marker: spec.marker } : {}),
+    rows: spec.pageRows ?? [
       ['Số hóa đơn', spec.vendorInvoiceNumber],
       ['Nhà cung cấp', spec.vendorName],
       ['Ngày phát hành', spec.issuedOn],
@@ -145,33 +154,6 @@ export function invoicePdf(spec: InvoiceSpec): Promise<BuiltPdf> {
       ['Số lượng', String(spec.quantity)],
       ['Đơn giá', `${grouped(spec.unitPrice)} VND`],
       ['Thành tiền chưa thuế', `${grouped(spec.netAmount)} VND`],
-    ],
-    footer: DEMO_NOTE,
-  });
-}
-
-export interface ReceiptSpec {
-  number: string;
-  vendor: string;
-  /** VND, whole. */
-  amount: string;
-  issuedOn: string;
-  note: string;
-}
-
-/** The proof of a purchase outside the process, attached when Finance records what was spent. */
-export function receiptPdf(spec: ReceiptSpec): Promise<BuiltPdf> {
-  return render({
-    date: spec.issuedOn,
-    number: spec.number,
-    fileName: `${spec.number}.pdf`,
-    heading: `Biên nhận ${spec.number}`,
-    rows: [
-      ['Số chứng từ', spec.number],
-      ['Nhà cung cấp', spec.vendor],
-      ['Ngày', spec.issuedOn],
-      ['Số tiền đã chi', `${grouped(spec.amount)} VND`],
-      ['Ghi chú', spec.note],
     ],
     footer: DEMO_NOTE,
   });

@@ -174,6 +174,8 @@ export interface SubscriptionLineSummaryView {
   freeToday: number;
   closedOn: BusinessDate | null;
   closedReason: 'RENEWED' | 'ENDED' | 'REMOVED' | null;
+  /** The version of the line that its corrections and updates send back as `expectedUpdatedAt`. */
+  updatedAt: string;
 }
 
 export interface SubscriptionView {

@@ -233,8 +233,11 @@ describe('the system closes the transfer of a person who moved (integration, rea
     const wire = await h.moveToday(person, dest.department);
     // One right is returned by the person in the grace: a task of another source takes it away and is completed.
     const task = await h.open(returned, 'RETURN', { decision: { decidedRole: 'EMPLOYEE' } });
-    await h.claim(task.taskId).expect(200);
-    await h.revoked(task.taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'Removed from the workspace' }).expect(200);
+    // The person is in the new department now: the IT Admin in charge of it works the task of the right returned in the grace (QĐ-118d).
+    await h.claim(task.taskId, it2).expect(200);
+    await h
+      .revoked(task.taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'Removed from the workspace' }, it2)
+      .expect(200);
 
     await revocation().sweep(at(afterGrace()));
     await graceOverNow(wire.id);

@@ -28,6 +28,78 @@ const parsed = {
 
 describe('invoice PDF spans', () => {
   it.each([
+    ['Mar 2026', '2026-03'],
+    ['March 2026', '2026-03'],
+    ['Tháng 11/2026', '2026-11'],
+    ['thang 3 nam 2026', '2026-03'],
+    ['T11/2026', '2026-11'],
+    ['Nov 1 – Dec 1, 2026', '2026-11'],
+    ['01/11/2026 – 30/11/2026', '2026-11'],
+    ['Nov 2 – Dec 1, 2026', null],
+    ['Dec 1, 2026 – Nov 30, 2026', null],
+  ])('reads the service period %s conservatively', (text, value) => {
+    expect(spanToValue(span(text), 'period', 'vi', text)).toEqual({
+      status: value === null ? 'NEEDS_CHECK' : 'VERIFIED',
+      value,
+    });
+  });
+
+  it.each([
+    ['03 May 2018', '2018-05-03'],
+    ['May 3, 2018', '2018-05-03'],
+    ['April 1, 2017', '2017-04-01'],
+    ['1 Apr 2017', '2017-04-01'],
+    ['Ngày 15 tháng 11 năm 2026', '2026-11-15'],
+    ['15 tháng 11, 2026', '2026-11-15'],
+    ['Feb 31, 2026', null],
+  ])('reads a named issue date %s without accepting impossible dates', (text, value) => {
+    expect(spanToValue(span(text), 'date', 'vi', text)).toEqual({
+      status: value === null ? 'NEEDS_CHECK' : 'VERIFIED',
+      value,
+    });
+  });
+
+  it.each([
+    ['€', 'EUR'],
+    ['$', 'USD'],
+    ['£', 'GBP'],
+    ['₫', 'VND'],
+    ['đ', 'VND'],
+    ['VNĐ', 'VND'],
+  ])('maps the currency symbol %s', (text, value) => {
+    expect(spanToValue(span(text), 'currency', 'vi', text)).toEqual({ status: 'VERIFIED', value });
+  });
+
+  it('requires a check for a dollar sign when the invoice states a different currency', () => {
+    expect(spanToValue(span('$'), 'currency', 'en', 'Currency AUD $9')).toEqual({
+      status: 'NEEDS_CHECK',
+      value: null,
+    });
+  });
+
+  it.each([
+    ['5.000', '5000'],
+    ['25.000', '25000'],
+    ['508.000', '508000'],
+    ['1.508.000', '1508000'],
+    ['508.00', null],
+    ['5.08', null],
+    ['1.5', null],
+  ])('interprets dot grouping in known VND: %s', (text, value) => {
+    const reading = mapInvoice(
+      {
+        ...parsed,
+        sourceText: `VNĐ ${text}`,
+        header: { ...parsed.header, currency: span('VNĐ'), subtotal: span(text) },
+        lines: [],
+      },
+      'vi',
+      today,
+    );
+    expect(reading.fields.netAmount).toEqual({ status: value === null ? 'NEEDS_CHECK' : 'VERIFIED', value });
+  });
+
+  it.each([
     ['1,234', 'number'],
     ['03/04/2026', 'date'],
   ] as const)('requires a check when %s is ambiguous', (text, kind) => {

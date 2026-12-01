@@ -1,19 +1,71 @@
 import { DemoApiError } from '../demo-api-client';
 import type { DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 } from '../fixture/shared-demo-v4';
+import type { DemoEmployeeImport, DemoFixture, DemoPerson } from '../fixture/demo-fixture.types';
+import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
 import { EMPLOYEE_IMPORT_COLUMNS } from './file-builders';
 import { PEOPLE_ADMIN_STEPS, employeeImportCsv } from './people-admin.steps';
 
+/**
+ * v5 imports no people file and places no one in the future (SEED-TABLE leaves them to the tests). The two files of the template and the person who is
+ * placed from a day to come are written here, on the people of v5, so that the steps stay covered.
+ */
+const IMPORTS: DemoEmployeeImport[] = [
+  {
+    key: 'confirmed',
+    fileName: 'W8-employees-confirmed.csv',
+    confirm: true,
+    idempotencyKey: 'W8-EMPLOYEE-IMPORT-1',
+    expectedErrors: [],
+    rows: [
+      { code: 'NV-IMP1', fullName: 'Nguyễn Hữu Đạt', email: 'dat.nguyen', employmentType: 'STAFF', department: 'ENG' },
+      { code: 'NV-IMP2', fullName: 'Trần Mỹ Linh', email: 'linh.tran', employmentType: 'STAFF', department: 'DES' },
+      { code: 'NV-IMP3', fullName: 'Lê Hoài Nam', email: 'nam.le', employmentType: 'STAFF', department: 'FIN' },
+    ],
+  },
+  {
+    key: 'preview',
+    fileName: 'W8-employees-preview.csv',
+    confirm: false,
+    idempotencyKey: 'W8-EMPLOYEE-IMPORT-2',
+    expectedErrors: ['DEPARTMENT_CODE_INVALID', 'WORK_EMAIL_TAKEN'],
+    rows: [
+      { code: 'NV-IMP4', fullName: 'Phạm Gia Hân', email: 'han.pham', employmentType: 'STAFF', department: 'DES' },
+      { code: 'NV-IMP5', fullName: 'Võ Thanh Tùng', email: 'tung.vo', employmentType: 'STAFF', department: 'XYZ' },
+      {
+        code: 'NV-IMP6',
+        fullName: 'Đỗ Khánh Vy',
+        email: { sameAsPerson: 'NV-ENG5' },
+        employmentType: 'STAFF',
+        department: 'ENG',
+      },
+    ],
+  },
+];
+const NEW4: DemoPerson = {
+  code: 'NV-NEW4',
+  fullName: 'Đoàn Thị Hiền',
+  email: 'hien.doan',
+  department: null,
+  employmentType: 'STAFF',
+  account: null,
+  firstPlacement: { department: 'ENG', effectiveInDays: 14 },
+};
+const FIXTURE: DemoFixture = {
+  ...SHARED_DEMO_V5,
+  employeeImports: IMPORTS,
+  people: [...SHARED_DEMO_V5.people, NEW4],
+};
+
 const ctxOf = (overrides: Record<string, unknown> = {}) =>
   ({
-    fixture: SHARED_DEMO_V4,
+    fixture: FIXTURE,
     today: '2026-11-17',
     mode: 'apply',
     superAdminEmail: 'sa@example.test',
     ...overrides,
   }) as unknown as DemoRunContext;
 
-const importOf = (key: string) => SHARED_DEMO_V4.employeeImports.find((candidate) => candidate.key === key)!;
+const importOf = (key: string) => FIXTURE.employeeImports.find((candidate) => candidate.key === key)!;
 
 describe('the CSV of an employee import (SPEC S02)', () => {
   it('has the columns of the template in its order and one line per person', () => {
@@ -35,7 +87,7 @@ describe('the CSV of an employee import (SPEC S02)', () => {
     expect(csv.split('\n')[1]).toContain('2025-10-13');
   });
 
-  it('gives the preview exactly two lines the server will refuse: an unknown department and the email of NV-DEV5', () => {
+  it('gives the preview exactly two lines the server will refuse: an unknown department and the email of NV-ENG5', () => {
     const csv = employeeImportCsv(ctxOf(), importOf('preview'));
 
     expect(csv).toContain(',XYZ,');
@@ -45,9 +97,8 @@ describe('the CSV of an employee import (SPEC S02)', () => {
   });
 
   it('keeps every code and email of the import apart from the people of the fixture, except the one email it must clash with', () => {
-    const codes = new Set(SHARED_DEMO_V4.people.map((person) => person.code));
-    for (const row of SHARED_DEMO_V4.employeeImports.flatMap((spec) => spec.rows))
-      expect(codes.has(row.code)).toBe(false);
+    const codes = new Set(SHARED_DEMO_V5.people.map((person) => person.code));
+    for (const row of FIXTURE.employeeImports.flatMap((spec) => spec.rows)) expect(codes.has(row.code)).toBe(false);
   });
 });
 
@@ -130,7 +181,7 @@ describe('org.employee-imports', () => {
 
 describe('org.account-states (SPEC S03)', () => {
   const step = PEOPLE_ADMIN_STEPS.find((candidate) => candidate.key === 'org.account-states')!;
-  const states = SHARED_DEMO_V4.accountStates;
+  const states = SHARED_DEMO_V5.accountStates;
   type Row = { id: string; employee: { employeeCode: string } };
   const run = (lists: { locked: Row[]; invited: Row[] }, extra: Record<string, unknown> = {}) => {
     const call = jest.fn((...[, method, path]: [string, string, string, unknown?]): Promise<unknown> => {
@@ -144,10 +195,10 @@ describe('org.account-states (SPEC S03)', () => {
       api: { call },
       ids: {
         employees: new Map([
-          ['NV-BOD3', 'e-3'],
-          ['NV-NEW3', 'e-n'],
+          ['NV-ENG5', 'e-3'],
+          ['NV-DES4', 'e-n'],
         ]),
-        appUsers: new Map([['NV-BOD3', 'u-3']]),
+        appUsers: new Map([['NV-ENG5', 'u-3']]),
       },
       ...extra,
     });
@@ -168,14 +219,14 @@ describe('org.account-states (SPEC S03)', () => {
     await expect(outcome).resolves.toMatchObject({ status: 'done' });
     const [lock, invite] = writes(call);
     expect(lock[2]).toBe('/app-users/u-3/lock');
-    expect((lock[3] as { reason: string }).reason.startsWith('[SV-LOCK]')).toBe(true);
+    expect((lock[3] as { reason: string }).reason.startsWith('[W8-LOCK]')).toBe(true);
     expect(invite.slice(2)).toEqual(['/app-users', { employeeId: 'e-n' }]);
   });
 
   it('writes nothing when the account is locked and the invitation is waiting', async () => {
     const { outcome, call } = run({
-      locked: [{ id: 'u-3', employee: { employeeCode: 'NV-BOD3' } }],
-      invited: [{ id: 'u-n', employee: { employeeCode: 'NV-NEW3' } }],
+      locked: [{ id: 'u-3', employee: { employeeCode: 'NV-ENG5' } }],
+      invited: [{ id: 'u-n', employee: { employeeCode: 'NV-DES4' } }],
     });
 
     await expect(outcome).resolves.toMatchObject({ status: 'present' });
@@ -183,11 +234,11 @@ describe('org.account-states (SPEC S03)', () => {
   });
 
   it('counts an invited person who already has an account as present (the API answers a second account with 409)', async () => {
-    const { outcome, call } = run({ locked: [{ id: 'u-3', employee: { employeeCode: 'NV-BOD3' } }], invited: [] });
+    const { outcome, call } = run({ locked: [{ id: 'u-3', employee: { employeeCode: 'NV-ENG5' } }], invited: [] });
     call.mockImplementation((...[, method, path]: [string, string, string, unknown?]) => {
       if (method === 'GET')
         return Promise.resolve({
-          items: path.includes('LOCKED') ? [{ id: 'u-3', employee: { employeeCode: 'NV-BOD3' } }] : [],
+          items: path.includes('LOCKED') ? [{ id: 'u-3', employee: { employeeCode: 'NV-ENG5' } }] : [],
           pagination: { totalPages: 1 },
         });
       return Promise.reject(new DemoApiError(method, path, 409, 'APP_USER.ALREADY_EXISTS_FOR_EMPLOYEE'));
@@ -197,15 +248,15 @@ describe('org.account-states (SPEC S03)', () => {
   });
 
   it('declares the locked person as one the fixture marks, and never one who sends or receives a request', () => {
-    const locked = SHARED_DEMO_V4.people.filter((person) => person.lockedInDemo).map((person) => person.code);
+    const locked = SHARED_DEMO_V5.people.filter((person) => person.lockedInDemo).map((person) => person.code);
     expect(locked).toEqual(states.locked.map((state) => state.employee));
     for (const code of locked) {
-      for (const scenario of SHARED_DEMO_V4.requests) {
+      for (const scenario of SHARED_DEMO_V5.requests) {
         expect([scenario.requester, ...(scenario.beneficiaries ?? [])]).not.toContain(code);
       }
     }
-    expect(states.invited).toEqual(['NV-NEW3']);
-    expect(SHARED_DEMO_V4.people.find((person) => person.code === 'NV-NEW3')!.account).toBeNull();
+    expect(states.invited).toEqual(['NV-DES4']);
+    expect(SHARED_DEMO_V5.people.find((person) => person.code === 'NV-DES4')!.account).toBeNull();
   });
 });
 

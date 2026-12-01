@@ -1,12 +1,14 @@
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v4/installation';
+import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { AddressInfo, Server } from 'node:net';
 import type { SeedCommandArguments } from '../../../src/cli/seed/seed.arguments';
+import { businessDateAt } from '../../../src/core/business-date';
+import { dayOffset } from '../../../src/cli/seed/demo-dates';
 import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
 import type { FetchLike } from '../../../src/cli/seed/demo-api-client';
-import { SHARED_DEMO_V4 } from '../../../src/cli/seed/fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
@@ -20,12 +22,89 @@ import { PgRelay } from '../../support/pg-relay';
  * written in one transaction whose work grew with the fixture (about 60 sequential statements to describe 14 accounts on
  * a rerun, about 165 to write them): a 100 ms round trip made the first apply fail with `TransientDatabaseError` (P2028).
  */
+/** SEED-TABLE §6, as the real seed of 01/12/2026 gave it (the states and counts do not depend on the day). */
+const EXPECTED_COUNTS = {
+  departments: 5,
+  employees: 19,
+  catalog: { applications: 10, plans: 13, subscriptions: 10, lots: 2 },
+  singleRequests: {
+    AWAITING_REQUESTER_REVISION: 3,
+    PENDING: 3,
+    WAITING_CONTROLLED: 3,
+    AWAITING_IT_ASSESSMENT: 2,
+    IT_REJECTED: 2,
+    AWAITING_SPEND_SUBMISSION: 7,
+    AWAITING_SPEND_DECISION: 3,
+    AWAITING_EXECUTION: 5,
+    EXECUTING: 2,
+    COMPLETED: 8,
+    REJECTED: 2,
+    WITHDRAWN: 2,
+    FAILED: 2,
+    CANCELLED: 3,
+  },
+  groupRequests: { COMPLETED: 1, AWAITING_SPEND_SUBMISSION: 1, AWAITING_SPEND_DECISION: 1 },
+  drafts: { GRANT: 2, GROUP_GRANT: 1 },
+  tickets: { tickets: 3, items: 6 },
+  spendQueue: { NONE: 3, USES_RESERVE: 2, BLOCKED: 2 },
+  overrides: 5,
+  revocationsOfTheLeaver: 3,
+  retiredApplications: 1,
+  // SBF-11: the supplement waits for the spending approver, the transfer was approved (there is no draft of an adjustment).
+  budgetAdjustments: { PENDING: 1, APPROVED: 1 },
+  devices: 9,
+  officeActivations: 4,
+  budgetVersionsOfTheYear: { APPROVED: 4 },
+  personnelNotices: { PENDING_VERIFICATION: 1, RECORDED: 1, REJECTED: 1 },
+  softwareProposals: { PENDING: 2, ACCEPTED: 2, REJECTED: 1 },
+  saasIssues: { NEW: 2, IN_PROGRESS: 1, WAITING_PROVIDER: 1, RESOLVED: 1 },
+  returns: { AWAITING_REVOCATION: 2, COMPLETED: 1 },
+  renewals: { OUTCOME_RECORDED: 1 },
+  // SEED-TABLE §6 rows S0–S3 make: the devices by state, the questions of POL-MF1, the reply of R06, the weekly cap, and the floor of the end dates.
+  devicesByState: {
+    ACTIVE: 2,
+    AWAITING_ACKNOWLEDGEMENT: 1,
+    STOP_REQUESTED: 1,
+    IN_STOCK: 2,
+    BROKEN: 1,
+    AWAITING_RETURN: 1,
+    RETIRED: 1,
+  },
+  policyMf1WithTheTwoCrossCheckQuestions: 1,
+  repliesToR06: 1,
+  peopleOverTheWeeklyCap: 0,
+  endDatesBeforeTheFloor: 0,
+  // MF-5 (SEED-TABLE §3.10): the sources of the vendors and their imports, what the rules raised and where each seat stands, the tool of the collector.
+  usageSources: 6,
+  usageImports: { COMPLETED: 6 },
+  ghostRecommendations: {
+    'G1:OPEN': 10,
+    'G2:RECLAIM_DECIDED': 3,
+    'G3:AWAITING_DECISION': 1,
+    'G3:WAITING_FOR_HEAD': 1,
+    'G4:AWAITING_DECISION': 1,
+    'G4:CLOSED': 1,
+    'G4:RECLAIM_DECIDED': 1,
+  },
+  seatStates: { ACTIVE: 8, INACTIVE: 5, NO_DATA: 13, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 6, EXCLUDED: 18 },
+  vendorAccountReview: { 'COLLECTOR_UNLISTED:OPEN': 1, 'NO_ASSIGNMENT:OPEN': 1, 'UNMATCHED_IDENTITY:OPEN': 1 },
+  collectedUsageByTool: { CODEX: 2 },
+  // S4 (SEED-TABLE §3.12, §3.14): the contracts, the invoices W8-INV-01…10 by state, what the simulated reader made of each file, the snapshots kept at confirmation.
+  contracts: 5,
+  purchaseInvoices: { CONFIRMED: 4, SUBMITTED: 4, RETURNED: 2 },
+  invoiceReadingsByFile: { COMPLETED: 6, FAILED: 1, NOT_READABLE: 1 },
+  invoicesWithSnapshot: 4,
+};
+
+/** At most this many new Requests a person is named in during the week of the seed (the cap of the system is 10, SEED-TABLE §0). */
+const WEEKLY_CAP_OF_THE_DATASET = 8;
+
 describe('ops:seed reruns over a slow database connection (A-04, real API and PostgreSQL)', () => {
   /** One way; a round trip costs twice this. */
   const ONE_WAY_DELAY_MS = 50;
   /** Generous: one demo account's transaction needs at most about 18; the old single transaction needed about 165. */
   const MAX_STATEMENTS_PER_TRANSACTION = 40;
-  const demoAccounts = SHARED_DEMO_V4.people.filter((person) => person.account !== null).length;
+  const demoAccounts = SHARED_DEMO_V5.people.filter((person) => person.account !== null).length;
   const secrets = { superAdminPassword: SEED_PASSWORD, demoAccountPassword: 'a demo password for the tests' };
 
   // The bytes the seed puts at upload links land in the storage the application reads (BM-10, files of a version).
@@ -38,7 +117,7 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
 
   const args = (mode: 'plan' | 'apply'): SeedCommandArguments => ({
     mode,
-    fixture: 'shared-demo-v4',
+    fixture: 'shared-demo-v5',
     apiUrl: baseUrl,
     operator: 'TEST-A04',
     environment: 'LOCAL_TEST',
@@ -69,7 +148,7 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
 
   async function heldAdvisoryLocks(): Promise<number> {
     const { rows } = await ctx.sql.query<{ n: string }>(
-      `WITH k AS (SELECT hashtextextended('seed:shared-demo-v4:apply', 0) AS v)
+      `WITH k AS (SELECT hashtextextended('seed:shared-demo-v5:apply', 0) AS v)
        SELECT count(*) AS n FROM pg_locks, k
         WHERE locktype = 'advisory' AND granted AND objsubid = 1
           AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
@@ -78,20 +157,157 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     return Number(rows[0].n);
   }
 
+  /**
+   * What the dataset holds, counted from the database (SEED-TABLE §6 as the real seed gives it: R36, R46 and R47 cannot be seeded, D-20 and D-27).
+   * The first run and the second must give the same figures: a rerun writes nothing.
+   */
+  async function datasetCounts() {
+    const one = async (sql: string, params: unknown[] = []): Promise<number> =>
+      Number((await ctx.sql.query<{ n: string }>(sql, params)).rows[0].n);
+    // SEED-TABLE §0: nothing in use ends before max(30/12 of the year, D0 + 45); D0 is the business day of the run, today.
+    const today = businessDateAt(new Date(), 'Asia/Ho_Chi_Minh');
+    const floor = [`${today.slice(0, 4)}-12-30`, dayOffset(today, 45)].sort().pop()!;
+    const grouped = async (sql: string): Promise<Record<string, number>> =>
+      Object.fromEntries(
+        (await ctx.sql.query<{ k: string; n: string }>(sql)).rows.map((row) => [row.k, Number(row.n)]),
+      );
+
+    return {
+      departments: await one('SELECT count(*) AS n FROM departments'),
+      employees: await one('SELECT count(*) AS n FROM employees'),
+      catalog: {
+        // SEED-TABLE §2 counts the catalog in use; the application IT stopped using (§3.12) is counted beside it.
+        applications: await one('SELECT count(*) AS n FROM applications WHERE retired_at IS NULL'),
+        plans: await one(
+          'SELECT count(*) AS n FROM plans p JOIN applications a ON a.id = p.application_id WHERE a.retired_at IS NULL',
+        ),
+        subscriptions: await one('SELECT count(*) AS n FROM subscriptions'),
+        lots: await one('SELECT count(*) AS n FROM license_lots'),
+      },
+      singleRequests: await grouped(
+        `SELECT state::text AS k, count(*) AS n FROM access_requests WHERE type <> 'GROUP_GRANT' AND state <> 'DRAFT' GROUP BY 1`,
+      ),
+      groupRequests: await grouped(
+        `SELECT state::text AS k, count(*) AS n FROM access_requests WHERE type = 'GROUP_GRANT' AND state <> 'DRAFT' GROUP BY 1`,
+      ),
+      drafts: await grouped(
+        `SELECT type::text AS k, count(*) AS n FROM access_requests WHERE state = 'DRAFT' GROUP BY 1`,
+      ),
+      tickets: {
+        tickets: await one('SELECT count(*) AS n FROM request_tickets'),
+        items: await one('SELECT count(*) AS n FROM access_requests WHERE ticket_id IS NOT NULL'),
+      },
+      // The Requests that wait at the spend step, by what the last check of their budget said (none: still in the queue).
+      spendQueue: await grouped(
+        `SELECT coalesce(o.outcome::text, 'NONE') AS k, count(*) AS n
+           FROM access_requests r
+           LEFT JOIN LATERAL (SELECT c.outcome FROM request_budget_checks c WHERE c.request_id = r.id ORDER BY c.number DESC LIMIT 1) o ON true
+          WHERE r.state = 'AWAITING_SPEND_SUBMISSION' AND r.type <> 'GROUP_GRANT' GROUP BY 1`,
+      ),
+      overrides: await one(
+        `SELECT count(*) AS n FROM audit_events WHERE action = 'ACCESS_REQUEST.CROSS_CHECK_OVERRIDDEN'`,
+      ),
+      revocationsOfTheLeaver: await one(
+        `SELECT count(*) AS n FROM provisioning_tasks p
+           JOIN license_assignments la ON la.id = p.assignment_id JOIN employees e ON e.id = la.employee_id
+          WHERE p.kind = 'REVOKE' AND e.employee_code = 'NV-ENG4' AND p.status IN ('QUEUED', 'IN_PROGRESS')`,
+      ),
+      retiredApplications: await one('SELECT count(*) AS n FROM applications WHERE retired_at IS NOT NULL'),
+      budgetAdjustments: await grouped(`SELECT state::text AS k, count(*) AS n FROM budget_adjustments GROUP BY 1`),
+      devices: await one('SELECT count(*) AS n FROM managed_devices'),
+      officeActivations: await one('SELECT count(*) AS n FROM device_activations'),
+      budgetVersionsOfTheYear: await grouped(
+        `SELECT state::text AS k, count(*) AS n FROM budget_versions WHERE year = extract(year FROM now())::int GROUP BY 1`,
+      ),
+      personnelNotices: await grouped(`SELECT status::text AS k, count(*) AS n FROM personnel_notices GROUP BY 1`),
+      softwareProposals: await grouped(
+        `SELECT state::text AS k, count(*) AS n FROM department_software_proposals GROUP BY 1`,
+      ),
+      saasIssues: await grouped(`SELECT state::text AS k, count(*) AS n FROM saas_issues GROUP BY 1`),
+      returns: await grouped(`SELECT state::text AS k, count(*) AS n FROM return_requests GROUP BY 1`),
+      renewals: await grouped(`SELECT state::text AS k, count(*) AS n FROM subscription_renewals GROUP BY 1`),
+      // A device is told apart by what the screens show: a holder who did not sign yet, an open request to stop collecting, or none of these.
+      devicesByState: await grouped(
+        `SELECT CASE
+                  WHEN d.retired_at IS NOT NULL THEN 'RETIRED'
+                  WHEN d.condition = 'BROKEN' THEN 'BROKEN'
+                  WHEN r.id IS NULL AND EXISTS (SELECT 1 FROM device_return_tasks t WHERE t.device_id = d.id AND t.state = 'OPEN') THEN 'AWAITING_RETURN'
+                  WHEN r.id IS NULL THEN 'IN_STOCK'
+                  WHEN EXISTS (SELECT 1 FROM device_stop_requests s WHERE s.registration_id = r.id AND s.state = 'OPEN') THEN 'STOP_REQUESTED'
+                  WHEN r.acknowledged_from IS NULL THEN 'AWAITING_ACKNOWLEDGEMENT'
+                  ELSE 'ACTIVE'
+                END AS k, count(*) AS n
+           FROM managed_devices d LEFT JOIN device_registrations r ON r.device_id = d.id AND r.ended_at IS NULL GROUP BY 1`,
+      ),
+      // The policy in force holds the two questions of the cross-check (`1.2-08` at the need step, `1.7-08` at the spend step).
+      policyMf1WithTheTwoCrossCheckQuestions: await one(
+        `SELECT count(*) AS n
+           FROM (SELECT DISTINCT ON (v.policy_id) v.content FROM policy_versions v JOIN policies p ON p.id = v.policy_id
+                  WHERE p.code = 'POL-MF1' AND v.version_number IS NOT NULL ORDER BY v.policy_id, v.version_number DESC) latest
+          WHERE jsonb_path_exists(content, '$.steps[*].checklist[*] ? (@.code == "1.2-08")')
+            AND jsonb_path_exists(content, '$.steps[*].checklist[*] ? (@.code == "1.7-08")')`,
+      ),
+      repliesToR06: await one(
+        `SELECT count(*) AS n FROM access_request_replies rp JOIN access_requests r ON r.id = rp.request_id
+          WHERE r.business_reason LIKE '[W8-R06]%' AND rp.note <> ''`,
+      ),
+      // Requests a person is named in (a Request of one person, or a line of a group Request), counted as the limit of the week counts them.
+      peopleOverTheWeeklyCap: await one(
+        `SELECT count(*) AS n FROM (
+           SELECT b.employee_id
+             FROM access_request_beneficiaries b
+             JOIN access_requests r ON r.id = b.request_id
+             LEFT JOIN access_request_lines l ON l.request_id = b.request_id AND l.employee_id = b.employee_id
+            WHERE r.state <> 'DRAFT'
+              AND ((r.type = 'GRANT' AND r.limit_exemption IS NULL)
+                OR (r.type = 'GROUP_GRANT' AND l.employee_id IS NOT NULL AND l.limit_exemption IS NULL))
+            GROUP BY b.employee_id HAVING count(*) > $1) over_cap`,
+        [WEEKLY_CAP_OF_THE_DATASET],
+      ),
+      contracts: await one('SELECT count(*) AS n FROM contracts'),
+      purchaseInvoices: await grouped(`SELECT state::text AS k, count(*) AS n FROM purchase_invoices GROUP BY 1`),
+      invoiceReadingsByFile: await grouped(
+        `SELECT status AS k, count(DISTINCT document_id) AS n FROM purchase_invoice_readings GROUP BY 1`,
+      ),
+      invoicesWithSnapshot: await one(
+        'SELECT count(*) AS n FROM purchase_invoices WHERE reconciliation_snapshot IS NOT NULL',
+      ),
+      usageSources: await one('SELECT count(*) AS n FROM usage_sources'),
+      usageImports: await grouped(`SELECT status::text AS k, count(*) AS n FROM usage_imports GROUP BY 1`),
+      ghostRecommendations: await grouped(
+        `SELECT "group"::text || ':' || state::text AS k, count(*) AS n FROM ghost_seat_recommendations GROUP BY 1`,
+      ),
+      seatStates: await grouped(`SELECT status::text AS k, count(*) AS n FROM ghost_seat_seat_states GROUP BY 1`),
+      vendorAccountReview: await grouped(
+        `SELECT source::text || ':' || state::text AS k, count(*) AS n FROM vendor_account_discrepancies GROUP BY 1`,
+      ),
+      collectedUsageByTool: await grouped(`SELECT tool::text AS k, count(*) AS n FROM ai_usage_days GROUP BY 1`),
+      endDatesBeforeTheFloor: await one(
+        `SELECT (SELECT count(*) FROM subscriptions WHERE end_date < $1::date)
+              + (SELECT count(*) FROM license_assignments WHERE expected_end_date < $1::date) AS n`,
+        [floor],
+      ),
+    };
+  }
+
   async function demoAccountRows(): Promise<{ accounts: number; created: number }> {
     const accounts = await ctx.sql.query<{ n: string }>(
       `SELECT count(*) AS n FROM app_users WHERE normalized_login_email LIKE '%@saoviet.example' AND normalized_login_email <> 'system.admin@saoviet.example'`,
     );
     const created = await ctx.sql.query<{ n: string }>(
       `SELECT count(*) AS n FROM audit_events WHERE action = 'DEMO_DATASET.ACCOUNT_CREATED' AND operator_reference = $1`,
-      ['DEMO_DATASET:shared-demo-v4:TEST-A04'],
+      ['DEMO_DATASET:shared-demo-v5:TEST-A04'],
     );
     return { accounts: Number(accounts.rows[0].n), created: Number(created.rows[0].n) };
   }
 
   beforeAll(async () => {
     await seedStorage.start();
-    ctx = await createHttpTestApp({ providerOverrides: [seedStorage.override] });
+    ctx = await createHttpTestApp({
+      providerOverrides: [seedStorage.override],
+      // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
+      env: { AI_ANALYSIS_LOOP_ENABLED: '1' },
+    });
     baseUrl = `http://127.0.0.1:${((ctx.app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;
 
     const direct = new URL(ctx.database.url);
@@ -146,10 +362,11 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     expect(statements.length).toBeGreaterThan(demoAccounts * 4);
     expect(largestTransaction(statements)).toBeLessThanOrEqual(MAX_STATEMENTS_PER_TRANSACTION);
     expect(await demoAccountRows()).toEqual({
-      accounts: demoAccounts + SHARED_DEMO_V4.accountStates.invited.length,
+      accounts: demoAccounts + SHARED_DEMO_V5.accountStates.invited.length,
       created: demoAccounts,
     });
     expect(await heldAdvisoryLocks()).toBe(0);
+    expect(await datasetCounts()).toEqual(EXPECTED_COUNTS);
   }, 600000);
 
   it('runs again twice over the same slow connection: nothing to change, nothing written twice, no lock left', async () => {
@@ -164,10 +381,11 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       }).toEqual({ attempt, exitCode: 2, notPresent: [] });
       expect(largestTransaction(statements)).toBeLessThanOrEqual(MAX_STATEMENTS_PER_TRANSACTION);
       expect(await demoAccountRows()).toEqual({
-        accounts: demoAccounts + SHARED_DEMO_V4.accountStates.invited.length,
+        accounts: demoAccounts + SHARED_DEMO_V5.accountStates.invited.length,
         created: demoAccounts,
       });
       expect(await heldAdvisoryLocks()).toBe(0);
+      expect(await datasetCounts()).toEqual(EXPECTED_COUNTS);
     }
   }, 600000);
 

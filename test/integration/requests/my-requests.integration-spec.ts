@@ -265,6 +265,7 @@ describe('my requests: whose they are and what a row says (integration, real Pos
 
     it('says refused with the reason of the head, completed with nobody to wait for, and withdrawn with the moment', async () => {
       const unit = await h.departmentWithHead('P-MR-S');
+      await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
       const person = await h.staff(unit.department, 'MR-S1', 'EMPLOYEE');
       const refused = await h.sent(person, paid, { termMonths: 1 });
       await h.decide(refused.id, { decision: 'REJECT', reason: 'The team already has seats' }, unit.head.account);

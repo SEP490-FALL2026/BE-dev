@@ -1,0 +1,41 @@
+import { termRelationOf } from './analysis-term.policy';
+
+describe('deterministic term relation', () => {
+  it.each([
+    ['cần dùng một tuần', 12, 'CONTRADICTS', 'một tuần'],
+    ['2 tháng', 3, 'CONSISTENT', '2 tháng'],
+    ['2 months', 6, 'CONTRADICTS', '2 months'],
+    ['hai tuần', 1, 'CONSISTENT', 'hai tuần'],
+    ['nửa năm', 12, 'CONSISTENT', 'nửa năm'],
+    ['1 năm', 24, 'CONSISTENT', '1 năm'],
+    ['10 ngày', 1, 'CONSISTENT', '10 ngày'],
+    ['a week', 4, 'CONTRADICTS', 'a week'],
+    ['hai tháng rồi thêm 3 tháng', 12, 'SILENT', null],
+    ['1–2 tháng', 12, 'SILENT', null],
+    ['cần báo cáo ngày 1 tháng 3', 12, 'SILENT', null],
+    ['Bắt đầu từ 1 tháng 3', 12, 'SILENT', null],
+    ['từ 15 tháng 11 đến hết dự án', 36, 'SILENT', null],
+    ['tu 1 thang 3 den het nam', 12, 'SILENT', null],
+    ['triển khai sau tháng 12', 24, 'SILENT', null],
+    ['triển khai tháng 3 năm 2027', 12, 'SILENT', null],
+    ['trien khai thang 3 2027', 12, 'SILENT', null],
+    ['triển khai tháng 6 năm sau', 24, 'SILENT', null],
+    ['triển khai tháng 12 năm nay', 36, 'SILENT', null],
+    ['Dùng 1 tháng, gia hạn đến tháng 6 năm sau', 12, 'CONTRADICTS', '1 tháng'],
+    ['Dùng 2 tháng, gia hạn đến thang 6 nam toi', 12, 'CONTRADICTS', '2 tháng'],
+    ['tháng 2 năm trước, tháng 8 năm ngoái', 12, 'SILENT', null],
+    ['từ ngày 1 tháng 3, cần dùng hai tháng', 6, 'CONTRADICTS', 'hai tháng'],
+    ['cần dùng sáu tháng', 12, 'CONSISTENT', 'sáu tháng'],
+    ['cần dùng năm ngày', 2, 'CONTRADICTS', 'năm ngày'],
+    ['từ 1 tháng 3', 12, 'SILENT', null],
+    ['khoảng 2 năm', 60, 'SILENT', null],
+    ['1 year', 36, 'CONTRADICTS', '1 year'],
+    ['dung sau thang', 12, 'SILENT', null],
+    ['nam 2027', 12, 'SILENT', null],
+    ['tháng 6 năm sau', 12, 'SILENT', null],
+    ['no term in the reason', 12, 'SILENT', null],
+    ['2 tháng', null, 'SILENT', null],
+  ] as const)('%s with requested term %s', (reason, months, relation, quote) => {
+    expect(termRelationOf(reason, months)).toEqual({ relation, quote });
+  });
+});

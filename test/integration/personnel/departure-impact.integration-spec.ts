@@ -58,6 +58,7 @@ describe('the impact of a departure, read and never written (integration, real P
   const example = async (): Promise<Unit & { leaver: Person }> => {
     n += 1;
     const u = await h.departmentWithHead(`P-DI${n}`);
+    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(u, { total: 200 * M, held: 20 * M, spent: 40 * M });
     const leaver = await h.worker(u.department, `DI-E${n}`);
 

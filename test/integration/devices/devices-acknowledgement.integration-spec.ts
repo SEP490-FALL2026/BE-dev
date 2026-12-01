@@ -322,7 +322,7 @@ describe('the notice, the signed BM-06 and the acknowledgement of the holder (in
     // (e) Holder has left -> enabling collector on another NO_COLLECTOR machine returns 409 DEVICE.HOLDER_NOT_WORKING.
     const leaver = await holder();
     const leaverMachine = await h.registered(leaver.employeeId, { collectorInstalled: false });
-    await sql().query(`UPDATE employees SET work_state = 'LEFT' WHERE id = $1`, [leaver.employeeId]);
+    await sql().query(`UPDATE employees SET status = 'TERMINATED' WHERE id = $1`, [leaver.employeeId]);
     expect(h.codeOf(await h.enableCollector(leaverMachine.registrationId as string, h.it1).expect(409))).toBe(
       'DEVICE.HOLDER_NOT_WORKING',
     );

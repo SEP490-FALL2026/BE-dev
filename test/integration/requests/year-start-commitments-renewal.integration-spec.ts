@@ -66,6 +66,7 @@ describe('the commitment of 01/01 of a right a renewal extended over PostgreSQL 
   it('BR-MF1-09e, QĐ-111ak: the renewal holds the year of the record that follows the renewed one: what its approval kept of the months of its new term that begin in that year', async () => {
     counter += 1;
     const unit = await h.departmentWithHead(`P-YR${counter}`);
+    await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(unit, { total: 100 * M });
     const assignmentId = await h.seatOf(unit.member, paid, { expectedEndDate: h.inDays(5) });
     const { request } = await h.renewed(unit.member.account, {

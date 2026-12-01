@@ -1,7 +1,7 @@
 import type { AnalysisFacts } from '../decision-analysis/analysis-facts.types';
 import type { RequestsDecisionFactsApi } from '../../requests/public/requests-decision-facts.api';
 import type { RequestAnalysisRepo } from '../invocation/request-analysis.repo';
-import type { AnalysisRunService } from './analysis-run.service';
+import type { AnalysisRunService } from './analysis-run.job';
 import type { AnalysisWorkService } from './analysis-work.service';
 import { AnalysisModelViewService } from './analysis-model-view.service';
 

@@ -98,6 +98,33 @@ describe('lifecycle.mapper', () => {
       ).rejects.toBeInstanceOf(DeviceNotInChargeError);
     });
 
+    it('judges a change of holder on the department of the person who holds the device, not of the recipient (QĐ-118i)', async () => {
+      const deps = makeDeps({
+        workDepts: new Map([
+          ['emp-1', 'dept-1'],
+          ['emp-2', 'dept-2'],
+        ]),
+        actingByDepartment: new Map([
+          ['dept-1', { inCharge: 'it-1', substitute: null, actors: ['it-1'] }],
+          ['dept-2', { inCharge: 'it-2', substitute: null, actors: ['it-2'] }],
+        ]),
+      });
+      const change = (actorEmployeeId: string, oldHolderEmployeeId: string | null, recipientEmployeeId: string) =>
+        requireLifecycleActor(tx, deps, {
+          actorEmployeeId,
+          today,
+          deviceId: 'dev-1',
+          oldHolderEmployeeId,
+          recipientEmployeeId,
+        });
+
+      await expect(change('it-1', 'emp-1', 'emp-2')).resolves.toBe(false);
+      await expect(change('it-2', 'emp-1', 'emp-2')).rejects.toBeInstanceOf(DeviceNotInChargeError);
+      // A device given out of stock is judged on the department of the person who receives it.
+      await expect(change('it-2', null, 'emp-2')).resolves.toBe(false);
+      await expect(change('it-1', null, 'emp-2')).rejects.toBeInstanceOf(DeviceNotInChargeError);
+    });
+
     it('throws EmployeeNotStartedError before unplaced designation check and authorizes unplaced designee', async () => {
       const notStartedDeps = makeDeps({ notStartedIds: ['emp-1'] });
       await expect(

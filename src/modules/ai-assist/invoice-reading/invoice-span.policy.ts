@@ -2,7 +2,7 @@ import type { BusinessDate } from '../../../core/business-date';
 import { Prisma } from '../../../generated/prisma/client';
 import { invoiceParsedV2Schema } from '../ai-service/ai-contract-v2.types';
 import { z } from 'zod';
-import { fold } from '../invocation/text-fold.policy';
+import { fold, stripMarks } from '../invocation/text-fold.policy';
 
 type Parsed = z.output<typeof invoiceParsedV2Schema>;
 type Kind = 'text' | 'date' | 'number' | 'currency' | 'period';
@@ -17,6 +17,35 @@ const missing: Field = { status: 'NOT_FOUND', value: null };
 const manual: Field = { status: 'MANUAL_ONLY', value: null };
 const needsCheck: Field = { status: 'NEEDS_CHECK', value: null };
 const currencyCodes = new Set(Intl.supportedValuesOf('currency'));
+const currencySymbols = new Map([
+  ['€', 'EUR'],
+  ['$', 'USD'],
+  ['£', 'GBP'],
+  ['₫', 'VND'],
+  ['Đ', 'VND'],
+  ['VNĐ', 'VND'],
+]);
+const monthNames = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+];
+const monthByName = new Map(
+  monthNames.flatMap((month, index) => [
+    [month, String(index + 1)],
+    [month.slice(0, 3), String(index + 1)],
+  ]),
+);
+monthByName.set('sept', '9');
 
 function strictDate(year: string, month: string, day: string): string | null {
   const value = [year, month.padStart(2, '0'), day.padStart(2, '0')].join('-');
@@ -24,21 +53,64 @@ function strictDate(year: string, month: string, day: string): string | null {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : null;
 }
 
+function namedDateOf(value: string): string | null {
+  const normalized = stripMarks(fold(value, true));
+  const vietnamese = /^(?:ngay )?(\d{1,2}) thang (\d{1,2})(?: nam |, )(\d{4})$/u.exec(normalized);
+  if (vietnamese) return strictDate(vietnamese[3], vietnamese[2], vietnamese[1]);
+  const english = /^(?:(\d{1,2}) ([a-z]+) |([a-z]+) (\d{1,2}),? )(\d{4})$/u.exec(normalized);
+  if (!english) return null;
+  const month = monthByName.get(english[2] ?? english[3]);
+  return month ? strictDate(english[5], month, english[1] ?? english[4]) : null;
+}
+
 function dateOf(value: string): string | null {
   const iso = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(value);
   if (iso) return strictDate(iso[1], iso[2], iso[3]);
   const local = /^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/u.exec(value);
-  if (!local) return null;
+  if (!local) return namedDateOf(value);
   const left = strictDate(local[3], local[1], local[2]);
   const right = strictDate(local[3], local[2], local[1]);
   return left && right && left !== right ? null : (left ?? right);
 }
 
+function numericRangeMonthOf(first: RegExpExecArray, last: RegExpExecArray): string | null {
+  const starts = new Set<string>();
+  for (const [day, month] of [
+    [1, 2],
+    [2, 1],
+  ]) {
+    const from = strictDate(first[3], first[month], first[day]);
+    const through = strictDate(last[3], last[month], last[day]);
+    if (from && through && from <= through) starts.add(from);
+  }
+  const [from] = starts;
+  return starts.size === 1 && from.endsWith('-01') ? from.slice(0, 7) : null;
+}
+
+function rangeMonthOf(start: string, end: string): string | null {
+  const numericDate = /^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/u;
+  const first = numericDate.exec(start);
+  const last = numericDate.exec(end);
+  if (first && last) return numericRangeMonthOf(first, last);
+  const through = dateOf(end);
+  if (!through) return null;
+  const from = dateOf(start) ?? namedDateOf(`${start}, ${through.slice(0, 4)}`);
+  return from?.endsWith('-01') && from <= through ? from.slice(0, 7) : null;
+}
+
+const monthOnly = (year: string, month: string) => strictDate(year, month, '1')?.slice(0, 7) ?? null;
+
 function periodOf(value: string): string | null {
+  const endpoints = value.split(/\s*[–—]\s*|\s+-\s+/u);
+  if (endpoints.length === 2) return rangeMonthOf(endpoints[0], endpoints[1]);
   const iso = /^(\d{4})-(\d{2})$/u.exec(value);
-  if (iso) return strictDate(iso[1], iso[2], '1')?.slice(0, 7) ?? null;
-  const local = /^(\d{1,2})\/(\d{4})$/u.exec(value);
-  return local ? (strictDate(local[2], local[1], '1')?.slice(0, 7) ?? null) : null;
+  if (iso) return monthOnly(iso[1], iso[2]);
+  const normalized = stripMarks(fold(value, true));
+  const local = /^(?:thang |t)?(\d{1,2})(?:\/| nam )(\d{4})$/u.exec(normalized);
+  if (local) return monthOnly(local[2], local[1]);
+  const named = /^([a-z]+) (\d{4})$/u.exec(normalized);
+  const month = named ? monthByName.get(named[1]) : undefined;
+  return month && named ? monthOnly(named[2], month) : null;
 }
 
 function numberOf(value: string, locale: InvoiceLocale): string | null {
@@ -53,18 +125,37 @@ function numberOf(value: string, locale: InvoiceLocale): string | null {
   return new Prisma.Decimal(canonical).toFixed();
 }
 
-const parse = (value: string, kind: Kind, locale: InvoiceLocale): string | null => {
+function currencyOf(value: string, sourceText: string): string | null {
+  const upper = value.toUpperCase();
+  const code = currencySymbols.get(upper) ?? upper;
+  if (
+    value === '$' &&
+    (sourceText.match(/\b[A-Z]{3}\b/gu) ?? []).some((other) => other !== code && currencyCodes.has(other))
+  ) {
+    return null;
+  }
+  return currencyCodes.has(code) ? code : null;
+}
+
+const parse = (
+  value: string,
+  kind: Kind,
+  locale: InvoiceLocale,
+  sourceText: string,
+  vndAmount: boolean,
+): string | null => {
   switch (kind) {
     case 'text':
       return value;
     case 'date':
       return dateOf(value);
     case 'number':
+      if (vndAmount && value.includes('.')) {
+        return /^\d{1,3}(?:\.\d{3})+$/u.test(value) ? new Prisma.Decimal(value.replaceAll('.', '')).toFixed() : null;
+      }
       return numberOf(value, locale);
-    case 'currency': {
-      const code = value.toUpperCase();
-      return currencyCodes.has(code) ? code : null;
-    }
+    case 'currency':
+      return currencyOf(value, sourceText);
     case 'period':
       return periodOf(value);
   }
@@ -75,11 +166,12 @@ export function spanToValue(
   kind: Kind,
   locale: InvoiceLocale,
   sourceText: string,
+  vndAmount = false,
 ): Field {
   if (!span) return missing;
   const text = span.text.trim();
   if (text === '' || !fold(sourceText, true).includes(fold(text, true))) return needsCheck;
-  const value = parse(text, kind, locale);
+  const value = parse(text, kind, locale, sourceText, vndAmount);
   return value === null ? needsCheck : { status: 'VERIFIED', value };
 }
 
@@ -170,20 +262,22 @@ function netAmountOf(currency: Field, subtotal: Field, checks: Check[]): Field {
 export function mapInvoice(parsed: Parsed, locale: InvoiceLocale, businessDate: BusinessDate): Fields {
   const read = (span: { text: string } | null, kind: Kind) => spanToValue(span, kind, locale, parsed.sourceText);
   const { header } = parsed;
+  const currency = read(header.currency, 'currency');
+  const money = (span: { text: string } | null) =>
+    spanToValue(span, 'number', locale, parsed.sourceText, currency.value === 'VND');
   const amounts = {
-    subtotal: read(header.subtotal, 'number'),
-    tax: read(header.taxTotal, 'number'),
-    total: read(header.total, 'number'),
+    subtotal: money(header.subtotal),
+    tax: money(header.taxTotal),
+    total: money(header.total),
   };
   const lines = parsed.lines.map((line) => ({
     description: read(line.description, 'text'),
     quantity: read(line.quantity, 'number'),
-    unitPrice: read(line.unitPrice, 'number'),
-    amount: read(line.amount, 'number'),
+    unitPrice: money(line.unitPrice),
+    amount: money(line.amount),
     period: read(line.period, 'period'),
   }));
   const single = lines.length === 1 ? lines[0] : null;
-  const currency = read(header.currency, 'currency');
   const date = read(header.issuedOn, 'date');
   const checks = checksOf(lines, amounts, date, businessDate);
   return {

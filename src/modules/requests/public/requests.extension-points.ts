@@ -1,8 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { Contributions } from '../../../core/extension/contributions';
+import { Hook } from '../../../core/extension/hook';
 import { Listeners } from '../../../core/extension/listeners';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import type { PurchaseInvoiceReconciliationSnapshot } from './requests-invoice-reconciliation.types';
+
+export interface PurchaseInvoiceReconciliationSnapshotProvider {
+  snapshotOf(tx: DbTx, invoiceId: string): Promise<PurchaseInvoiceReconciliationSnapshot>;
+}
+
+@Injectable()
+export class PurchaseInvoiceReconciliationSnapshotHook extends Hook<PurchaseInvoiceReconciliationSnapshotProvider> {
+  constructor() {
+    super('requests.purchase-invoice-reconciliation-snapshot');
+  }
+}
 
 /**
  * How a request ended for some of the people it is for: the seat they asked for was granted (`GRANTED`), or the request ended for

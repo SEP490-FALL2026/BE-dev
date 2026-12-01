@@ -67,6 +67,7 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
   const unit = async (budgetOfNextYear = true): Promise<Unit> => {
     counter += 1;
     const made = await h.departmentWithHead(`P-NY${counter}`);
+    await h.setItAdminInCharge(made.department, { employeeId: h.it1.employeeId, account: h.it1 });
     if (budgetOfNextYear) await h.roomFor(made);
     else await h.budgetFor(made, { total: 100_000_000_000 });
 

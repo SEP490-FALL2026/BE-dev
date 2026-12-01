@@ -29,6 +29,7 @@ describe('the block of the access from the day after the last working day (integ
   beforeAll(async () => {
     await h.start();
     des = await h.departmentWithUnit('P-AB');
+    await h.setItAdminInCharge(des, { employeeId: h.it1.employeeId, account: h.it1 });
   }, 300000);
 
   afterAll(async () => {

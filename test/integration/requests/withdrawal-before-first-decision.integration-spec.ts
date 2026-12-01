@@ -135,6 +135,7 @@ describe('the requester withdraws only before the first decision (integration, r
     it('is withdrawn before its task is begun, and refused after; the list agrees', async () => {
       counter += 1;
       const department = await h.departmentWithUnit(`P-WDK${counter}`);
+      await h.setItAdminInCharge(department, { employeeId: h.it1.employeeId, account: h.it1 });
       const person = await h.staff(department, `WDK${counter}`);
       const k5 = await h.plan('K5');
       const before = await h.sent(person, k5);

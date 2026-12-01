@@ -21,6 +21,18 @@ const leaverOn = async (subscription: string, code: string, grantedOn?: string) 
   return { employeeId: rows[0].employee_id, assignmentId };
 };
 
+/**
+ * The same, for a person who worked in the department of the world, whose IT Admin in charge is told (QĐ-118g): a person placed in the seed
+ * department is told to the Super Admin, because nobody who works is in charge of that one.
+ */
+const leaverInWorld = async (subscription: string, code: string) => {
+  const employeeId = await w.personIn(code, w.worldDepartment);
+  const assignmentId = await w.seatOf(employeeId, subscription);
+  await w.leave(employeeId);
+
+  return { employeeId, assignmentId };
+};
+
 /** M5-04: a G2 answers to the department its holder last worked in (the owning department only when the holder has no placement). */
 const lastDepartmentOf = async (employeeId: string): Promise<string> =>
   (
@@ -47,7 +59,7 @@ describe('G2: the seat of a person who left (integration, real PostgreSQL)', () 
   });
 
   it('US-10-01 AC-2, US-12-15 line 28: a person who left yesterday and still holds Jira gets an open ACTION G2, told to the IT Admin in charge', async () => {
-    const { employeeId, assignmentId } = await leaverOn(k2, 'E-G2-A1');
+    const { employeeId, assignmentId } = await leaverInWorld(k2, 'E-G2-A1');
 
     const run = await w.runRules();
 
