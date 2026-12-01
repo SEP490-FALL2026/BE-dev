@@ -121,6 +121,16 @@ describe('decision-analysis rules', () => {
     expect(levelOf(findingsOf({ ...request, businessReason, facts: [held] }, null))).toBe('CONSIDER');
   });
 
+  it.each(['NFC', 'NFD'] as const)('detects chưa bao giờ dùng in %s', (form) => {
+    const businessReason = 'Em chưa bao giờ dùng công cụ thiết kế nào.'.normalize(form);
+    const held = fact('SAME_GROUP_HELD', { label: 'Canva', groupName: 'Thiết kế & sáng tạo' });
+    const findings = findingsOf({ ...request, businessReason, facts: [held] }, null);
+    expect(findings[0]).toMatchObject({
+      level: 'ASK_MORE',
+      aiReading: { relation: 'CONTRADICTS', quote: 'chưa bao giờ dùng công cụ thiết kế nào' },
+    });
+  });
+
   it('asks about two held plans when only one has an affirmative reading', () => {
     const facts = [fact('SAME_GROUP_HELD', { planId: 'a' }), fact('SAME_GROUP_HELD', { planId: 'b' })];
     const readings: AnalysisReadings = { facts: [{ factCode: 'SAME_GROUP_HELD', relation: 'CONSISTENT' }] };

@@ -4,7 +4,7 @@ import type { FactReading } from './decision-analysis.types';
 
 const vietnameseTool = String.raw`(?:c[oô]ng\s+c[uụ]|ph[aầ]n\s+m[eề]m|[uứ]ng\s+d[uụ]ng)`;
 const vietnameseUse = new RegExp(
-  String.raw`(?<!\p{L})ch[uư]a\s+(?:t[uừ]ng\s+)?(?:s[uử]\s+d[uụ]ng|d[uù]ng)\s+${vietnameseTool}(?<scope>(?:\s+\p{L}+){0,8}?)\s+n[aà]o(?!\p{L})`,
+  String.raw`(?<!\p{L})ch[uư]a\s+(?:(?:t[uừ]ng|bao\s+gi[oờ])\s+)?(?:s[uử]\s+d[uụ]ng|d[uù]ng)\s+${vietnameseTool}(?<scope>(?:\s+\p{L}+){0,8}?)\s+n[aà]o(?!\p{L})`,
   'giu',
 );
 const vietnamesePossession = new RegExp(
@@ -62,7 +62,7 @@ export function heldToolReadingOf(source: AnalysisFacts): (FactReading & { quote
   const holdings = source.facts.filter((fact) => fact.code === 'SAME_GROUP_HELD');
   if (holdings.length === 0) return null;
 
-  for (const match of applicantDenials(source.businessReason)) {
+  for (const match of applicantDenials(source.businessReason.normalize('NFC'))) {
     if (holdings.some((held) => appliesToHolding(match.groups?.scope ?? '', held))) {
       return { factCode: 'SAME_GROUP_HELD', relation: 'CONTRADICTS', quote: match[0] };
     }
