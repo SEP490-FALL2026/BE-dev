@@ -11,11 +11,15 @@ interface Wire {
   data: Record<string, unknown> & { recommendation?: Record<string, unknown>; taskId?: string };
 }
 
-const post = (path: string, account: ApiAccount | string = w.it1) =>
+const post = (path: string, account: ApiAccount | string = w.worldItAdmin.account) =>
   request(w.server())
     .post(path)
     .set({ Authorization: `Bearer ${typeof account === 'string' ? account : account.accessToken}` });
-const get = (path: string, account: ApiAccount | string = w.it1, query: Record<string, string | number> = {}) =>
+const get = (
+  path: string,
+  account: ApiAccount | string = w.worldItAdmin.account,
+  query: Record<string, string | number> = {},
+) =>
   request(w.server())
     .get(path)
     .query(query)
@@ -50,10 +54,15 @@ describe('the board of wasted seats and the reclaim of a G2 (integration, real P
     await w.stop();
   });
 
-  it('US-10-05 AC-5, AC-8: an IT Admin not in charge reclaims an open G2; the task is ABRUPT_DEPARTURE, in the queue at once, audited byInCharge false', async () => {
+  it('QĐ-118d/g: an IT Admin outside the department is refused, then the primary reclaims the G2 with an immediate ABRUPT_DEPARTURE task', async () => {
     const { g2, assignmentId } = await openG2('E-RC-1');
 
-    const response = await post(`/api/v1/ghost-seat-recommendations/${g2.id}/reclaim`, it2).expect(200);
+    expect(w.codeOf(await post(`/api/v1/ghost-seat-recommendations/${g2.id}/reclaim`, it2).expect(403))).toBe(
+      'GHOST_SEAT.NOT_IN_CHARGE',
+    );
+    expect(await w.revocationTasksOf(assignmentId)).toEqual([]);
+    expect((await w.ghostRows('id = $1', [g2.id]))[0]).toMatchObject({ state: 'OPEN' });
+    const response = await post(`/api/v1/ghost-seat-recommendations/${g2.id}/reclaim`).expect(200);
 
     const { recommendation, taskId } = dataOf(response);
     expect(recommendation).toMatchObject({
@@ -75,7 +84,7 @@ describe('the board of wasted seats and the reclaim of a G2 (integration, real P
     const events = await w.auditOf('GHOST_SEAT_RECOMMENDATION', g2.id);
     expect(events.find((event) => event.action === 'GHOST_SEAT.RECLAIM_OPENED')?.after).toMatchObject({
       state: 'RECLAIM_DECIDED',
-      byInCharge: false,
+      byInCharge: true,
     });
   });
 
@@ -99,9 +108,9 @@ describe('the board of wasted seats and the reclaim of a G2 (integration, real P
   it('US-07-05 AC-15: a reclaim closed as failed puts the G2 back to open, and it can be reclaimed again', async () => {
     const { g2 } = await openG2('E-RC-3');
     const { taskId } = dataOf(await post(`/api/v1/ghost-seat-recommendations/${g2.id}/reclaim`).expect(200));
-    await w.claim(taskId ?? '').expect(200);
-    await w.fail(taskId ?? '', { reason: 'không gỡ được' }).expect(200);
-    await w.closeFailed(taskId ?? '', { reason: 'để sau' }).expect(200);
+    await w.claim(taskId ?? '', w.worldItAdmin.account).expect(200);
+    await w.fail(taskId ?? '', { reason: 'không gỡ được' }, w.worldItAdmin.account).expect(200);
+    await w.closeFailed(taskId ?? '', { reason: 'để sau' }, w.worldItAdmin.account).expect(200);
     expect((await w.ghostRows('id = $1', [g2.id]))[0]).toMatchObject({ state: 'OPEN', revocation_task_id: null });
 
     await post(`/api/v1/ghost-seat-recommendations/${g2.id}/reclaim`).expect(200);
@@ -140,7 +149,7 @@ describe('the board of wasted seats and the reclaim of a G2 (integration, real P
       assignmentId: rows[0].id,
       g2: { id: await w.seedRecommendation({ group: 'G2', state: 'OPEN', tier: 'ACTION', assignmentId: rows[0].id }) },
     };
-    const refused = await post(`/api/v1/ghost-seat-recommendations/${service.g2.id}/reclaim`).expect(409);
+    const refused = await post(`/api/v1/ghost-seat-recommendations/${service.g2.id}/reclaim`, w.it1).expect(409);
     expect(w.codeOf(refused)).toBe('GHOST_SEAT.SEAT_NOT_REVOCABLE');
     expect((await w.ghostRows('id = $1', [service.g2.id]))[0]).toMatchObject({
       state: 'OPEN',

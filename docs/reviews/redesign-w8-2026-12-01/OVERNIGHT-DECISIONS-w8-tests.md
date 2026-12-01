@@ -107,6 +107,33 @@
   `tasks/provisioning.service.ts:40`; QĐ-118d/e/h; audit reviewer finish_readonly_review.
 - Hoàn tác: revert riêng queue commit. Không thay service, request approval, guard hay query DTO.
 
+## D-28 — ĐÃ CHỐT — application responsibility chỉ Super Admin đổi
+
+- Source policy:27 và controller:35 khớp QĐ-118f/l: IT được qua role guard nhưng policy
+  cấm đổi người phụ trách, kể cả tự nhận khi thiếu người. Mã HTTP ở đây vẫn
+  APPLICATION.RESPONSIBILITY_NOT_YOURS, khác handover dùng role guard SA.
+- Chọn SA cho positive/validation/no-op; audit actor_roles SUPER_ADMIN. Ca hai IT tranh
+  nhận giữ connection lock/waiters/Promise.all, cả hai403, responsible vẫn null, không
+  có audit chuyển giao. Sáu ca thay kỳ vọng quyền được ghi riêng FIX-TEST theo Owner D-14.
+- Không cho IT tự nhận bằng đổi source/role hoặc alias SA token. Các phép kiểm target
+  không dùng được, audit before/after, no-op và reads/paging giữ nguyên.
+- Nguồn: `catalog/application-responsibility-http.integration-spec.ts`;
+  `application-responsibility.policy.ts:27`; `application-responsibility.controller.ts:35`.
+- Hoàn tác: revert đúng commit sáu ca nếu Owner thay QĐ; không đổi business source.
+
+## D-29 — ĐÃ CHỐT — actor đúng phòng trong reclaim và các factory còn thiếu
+
+- Bốn file transfer-read-grace/mobile-employee-requests/offboarding-departure/return-request:
+  gán primary IT1 qua helper tại đúng phòng nguồn; không gán target/stranger/headless.
+- Ghost G2 đang ở P-WORLD có primary worldIT. Các thao tác positive/negative business
+  guard dùng worldIT, giữ assertions; không đổi primary hoặc thêm substitute. Ca IT ngoài
+  scope cũ theo QĐ-118d/g: thêm403 GHOST_SEAT.NOT_IN_CHARGE/zero writes rồi primary
+  thực thi, giữ ABRUPT_DEPARTURE/task shape và audit byInCharge=true đúng actor thật.
+- Nguồn: `pkg/repair3.md`; `board-reclaim.service.ts:53`;
+  audit read-only tx_readonly_audit. Phương án đổi global harness hoặc gán tạm để IT
+  ngoài phạm vi vẫn được làm là che premise, không chọn.
+- Hoàn tác: revert riêng fixture commit; không ảnh hưởng dữ liệu thật, source hoặc seed.
+
 Owner approved all existing D entries. D-18 STOP is superseded: T2 reopened with PlanKeyBinding. D-8 grants the single unit-spec clock exception. D-14 authorizes QD-118 permission test updates. T7 approved exactly16. Historical rationale below is retained for audit; no approval is pending.
 
 # W8 TEST — quyết định qua đêm

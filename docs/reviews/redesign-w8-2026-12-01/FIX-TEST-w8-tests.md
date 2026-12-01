@@ -113,3 +113,13 @@ D-23: HTTP role guard returns AUTHORIZATION.FORBIDDEN before the service FORBIDD
 | provisioning-queue-http / queue by default…general one | tách MINE/ALL đọc với quyền làm; P-NOIT có task dựng qua appointment rồi gỡ, awaiting=true/actors=[]; GENERAL422 | QĐ-118d/e bỏ hàng chung nhưng giữ đọc, D-27 |
 | provisioning-queue-http / primary has left…general queue | không tự cho IT khác làm; claim/grant403 trước appointment, sau chỉ định mới200/201; default/audit lịch sử giữ | QĐ-118d/e, D-27 |
 | provisioning-queue-http / QĐ-77m an IT Admin cannot work their own task… | primary tự thực thi đủ gate, ngoài scope claim/complete/fail403; audit selfExecuted và đúng1notice SA, bỏ khóa toàn bộ IT để lách premise cũ | QĐ-118h, D-27 |
+
+| File / ca | Thay đổi | Căn cứ |
+| --- | --- | --- |
+| application-responsibility-http / lets the responsible IT Admin hand… | SA thực thi và audit role SA; IT former owner403; giữ before/after/target | QĐ-118f/l, D-28 |
+| application-responsibility-http / refuses another IT Admin…not working target | negative IT403 giữ; SA gọi validation422 thay actor IT cũ | QĐ-118f/l, D-28 |
+| application-responsibility-http / responsible account locked…any IT takes | IT403 giữ, SA chỉ định target200; needsResponsible/read assertions giữ | QĐ-118f/l, D-28 |
+| application-responsibility-http / departed responsible…another takes | SA thay người phụ trách; leaver vẫn422, trạng thái/read giữ | QĐ-118f/l, D-28 |
+| application-responsibility-http / hands to one already responsible… | SA gọi no-op; changed=false và zero audit giữ | QĐ-118f/l, D-28 |
+| application-responsibility-http / two IT Admins take at once… | giữ lock/waiters; cả hai403 mã policy, responsible null/zero audit vì IT không có quyền tự nhận | QĐ-118f/l, D-28 |
+| ghost-seat-g2-reclaim / an IT Admin not in charge reclaims… | ngoài phạm vi403 NOT_IN_CHARGE/zero task/OPEN; primary mới reclaim200; giữ reason/task shape, byInCharge=true đúng actor | QĐ-118d/g, D-29 |

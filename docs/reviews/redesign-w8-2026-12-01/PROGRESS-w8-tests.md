@@ -50,6 +50,19 @@ Skill đã đọc: `superpowers:using-superpowers`, `agent-skills:using-agent-sk
 
 ### Vòng bổ sung fixture 02/12
 
+Vòng D-28/D-29: sáu file sửa. Application responsibility và Ghost G2 theo QĐ-118*,
+mỗi ca đổi kỳ vọng quyền có FIX-TEST. Bốn factory gán đúng primary phòng nguồn;
+không đổi assertions. Typecheck0, eslint đúng6file0, arch0, rules565/4240/0;
+gates19suite/371testPASS35.726s,maxWorkers2,heap4096. Cần CI pin SHA commit vòng này.
+Không có source nghiệp vụ/seed/config thay đổi, không xóa thêm test sau16T7.
+
+CI46551673460 pin917822b23: quality/http-contract/integration-inband/e2e-smoke đã xanh;
+shard3 completed114fail/1928pass/4skip,0tênmới trong shard. Bốn ca T2 constraint hết
+đỏ; hai ca vendor-admin trở lại đỏ nền do khôi phục PATCH thật D-21. Chưa dùng số
+shard làm tổng run, hai shard khác đang chạy. Vòng queue bd7746f4 đã push với CI46554058529;
+repair2 d4b2ccc24 đang CI46553055546. Tất cả phải so đúng SHA, không nhận số run cũ
+là evidence code mới hơn.
+
 Vòng queue tiếp theo (D-27, commit cùng cập nhật này): 16→16ca; không có test bị xóa.
 Typecheck0, eslint1file0, arch0, rules565/4240/0; gates19suite/371testPASS61.839s,
 heap4096/maxWorkers2. Bốn ca quyền cũ cập nhật theo QĐ-118d/e/h + FIX-TEST;
