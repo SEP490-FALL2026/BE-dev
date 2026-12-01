@@ -81,6 +81,7 @@ describe('the Employee on the phone: own software, own requests, send and withdr
     paidPlan = await h.planOf(await h.subscription(10));
     internalPlan = await h.plan('K5');
     design = await h.departmentWithUnit('P-DES');
+    await h.setItAdminInCharge(design, { employeeId: h.it1.employeeId, account: h.it1 });
     head = await h.staff(design, 'DES-H1');
     await h.makeHead(design, head);
     e1 = await h.staff(design, 'DES-E1', 'EMPLOYEE');

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { ApiAccount } from '../../support/api-accounts';
 import { createDepartment, enterEmployee } from '../../support/builders/organization.builder';
+import { withSubstitute } from '../../support/it-substitute';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { USAGE_TODAY, UsageOverviewHarness } from '../../support/usage-overview-harness';
 
@@ -57,8 +58,16 @@ describe('the usage of a machine by department of the IT Admin (integration, rea
     });
     await h.ctx.sql.query(`UPDATE employee_placements SET valid_from = $2 WHERE employee_id = $1`, [p3, hireDate]);
     m1 = await h.registrationOf(p1, USAGE_TODAY);
-    m2 = await h.registrationOf(p2, USAGE_TODAY);
-    m3 = await h.registrationOf(p3, USAGE_TODAY);
+    // A machine is given out by the IT Admin in charge of the department of the person (QĐ-118i): it2 for P2; nobody is in charge of P3, so
+    // the Super Admin appoints it1 to stand in for the day the machine is registered (QĐ-118e) and the appointment ends after.
+    m2 = await h.registrationOf(p2, USAGE_TODAY, h.it2);
+    m3 = await withSubstitute(
+      h,
+      third.id,
+      h.it1.employeeId,
+      'Registers the machine of a department with no IT Admin',
+      () => h.registrationOf(p3, USAGE_TODAY),
+    );
     shared = await h.registrationOf(p1, USAGE_TODAY);
     for (const machine of [m1, m2, m3]) {
       await h.collectorUsage(machine, applicationId, [day('2026-11-05'), day('2026-11-06')]);
@@ -71,7 +80,7 @@ describe('the usage of a machine by department of the IT Admin (integration, rea
     await request(h.server())
       .post(`/api/v1/devices/${shared.deviceId}/holder-changes`)
       .set(h.as(h.it1))
-      .send({ holderEmployeeId: p2 })
+      .send({ holderEmployeeId: p2, collectorInstalled: true, softwareRemoval: { outcome: 'REMOVED' } })
       .expect(201);
     pretendBusinessToday(h.ctx.app, USAGE_TODAY);
     const current = await h.ctx.sql.query<{ id: string }>(

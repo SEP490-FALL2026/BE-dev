@@ -60,6 +60,7 @@ describe('the money held for the old rights of a transfer goes back once, the da
   const unit = async (): Promise<Unit> => {
     counter += 1;
     const u = await h.departmentWithHead(`P-TR${counter}`);
+    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(u, { total: 500 * M });
 
     return u;

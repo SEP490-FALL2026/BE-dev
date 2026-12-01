@@ -395,6 +395,21 @@ describe('unplaced employee offboarding and first placement (integration, real P
 
       return { person };
     };
+    /**
+     * The Super Admin names `h.it1` to work what an unplaced person leaves (QĐ-118k): nobody is in charge of a department for them, so only
+     * the designee may lock the account, open the revocations and complete them.
+     */
+    const designateIt = async (employeeId: string, works: { workKind: string; workId: string }[]) =>
+      request(h.server())
+        .post('/api/v1/unplaced-work-designations')
+        .set(h.as(h.sa))
+        .send({
+          employeeId,
+          designeeEmployeeId: h.it1.employeeId,
+          reason: 'Works the leaver without a department',
+          works,
+        })
+        .expect(201);
     const rightsOf = async (id: string) =>
       h.dataOf<{ items: RightWire[] }>(await h.rightsOf(id, '?pageSize=100').expect(200)).items;
 
@@ -405,6 +420,7 @@ describe('unplaced employee offboarding and first placement (integration, real P
       expect(wire.department ?? null).toBeNull();
       expect(wire.heldRights).toBe(1);
       expect(await h.count('handover_duties')).toBe(0);
+      await designateIt(person.employeeId, [{ workKind: 'OFFBOARDING_CASE', workId: wire.id }]);
 
       expect(await h.workState(person.employeeId)).toBe('ACTIVE/HANDING_OVER');
       await h.leaveOnLastDay(wire.id).expect(200);
@@ -418,6 +434,7 @@ describe('unplaced employee offboarding and first placement (integration, real P
       const [right] = await rightsOf(wire.id);
       expect(right).toMatchObject({ dataLossOnRemoval: true, handover: null });
       const taskId = right.revocation?.taskId ?? '';
+      await designateIt(person.employeeId, [{ workKind: 'PROVISIONING_TASK', workId: taskId }]);
       await h.claim(taskId).expect(200);
       await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'đã xóa tài khoản' }).expect(200);
       expect(await h.count('handover_duties')).toBe(0);
@@ -438,11 +455,13 @@ describe('unplaced employee offboarding and first placement (integration, real P
       expect(wire).toMatchObject({ state: 'LEFT', accessBlockMode: 'BLOCK_NOW' });
       expect(wire).not.toHaveProperty('abrupt');
       expect(await h.count('handover_duties')).toBe(0);
+      await designateIt(person.employeeId, [{ workKind: 'OFFBOARDING_CASE', workId: wire.id }]);
       await h.revokeRights(wire.id, { accountLock: LOCK }).expect(200);
       const [right] = await rightsOf(wire.id);
       expect(right.revocation?.source).toBe('ABRUPT_DEPARTURE');
       expect(await h.count('handover_duties')).toBe(0);
       const taskId = right.revocation?.taskId ?? '';
+      await designateIt(person.employeeId, [{ workKind: 'PROVISIONING_TASK', workId: taskId }]);
       await h.claim(taskId).expect(200);
       await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'đã xóa tài khoản' }).expect(200);
       await h.blockPass();

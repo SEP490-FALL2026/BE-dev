@@ -49,6 +49,7 @@ describe('closing a request because its person was transferred (integration, rea
   const example = async (): Promise<Unit & { person: Person; target: Unit }> => {
     n += 1;
     const u = await h.departmentWithHead(`P-TR${n}`);
+    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(u, { total: 200 * M, held: 20 * M, spent: 40 * M });
     const person = await h.staff(u.department, `TR-E${n}`);
 
@@ -247,6 +248,7 @@ describe('closing a request because its person was transferred (integration, rea
   describe('a line of a request for a group', () => {
     const group = async (count = 3) => {
       const u = await h.departmentWithHead(`P-TG${(n += 1)}`);
+      await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
       await h.roomFor(u);
       const people = await h.colleagues(u, count);
       const target = await h.departmentWithHead(`P-TGT${n}`);

@@ -144,11 +144,6 @@ describe('the register of company machines (integration, real PostgreSQL)', () =
     const e = await holder();
     await h.registered(e);
     const handing = await holder();
-    await sql().query(
-      `INSERT INTO employee_placements (id, organization_id, employee_id, department_id, valid_from)
-       VALUES (gen_random_uuid(), $1, $2, $3, '2020-01-01')`,
-      [h.seed.organizationId, handing, h.seed.departmentId],
-    );
     await sql().query(`UPDATE employees SET work_state = 'HANDING_OVER' WHERE id = $1`, [handing]);
     const body = (over: object) => ({ deviceType: 'LAP', hostname: 'h', os: 'o', holderEmployeeId: e, ...over });
     const tomorrow = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);

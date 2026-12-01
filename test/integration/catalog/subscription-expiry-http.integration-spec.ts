@@ -71,7 +71,7 @@ describe('the subscriptions near or past their adjustment point, over HTTP (inte
     designer = await h.jobTitle('Designer');
     itTwo = await h.person('E-A1');
     itTwoAccount = await h.account('E-A1', itTwo, 'IT_ADMIN');
-    await h.department('P-DES', itTwo);
+    await h.department('P-DES', h.it1.employeeId);
 
     ids.paymentSoon = await byTheMonth({ renewalDate: addDays(today, 5) });
     ids.paymentFar = await byTheMonth({ renewalDate: addDays(today, 20) });
@@ -114,9 +114,9 @@ describe('the subscriptions near or past their adjustment point, over HTTP (inte
     await holdSeats(ids.noticePast, 1);
     await holdSeats(ids.renewalPast, 1);
     await request(h.server())
-      .patch(`/api/v1/subscriptions/${ids.noticeSoon}`)
-      .set(h.as(h.it1))
-      .send({ responsibleItAdminEmployeeId: itTwo })
+      .post(`/api/v1/subscriptions/${ids.noticeSoon}/responsible-it-admin`)
+      .set('Authorization', `Bearer ${h.admin}`)
+      .send({ employeeId: itTwo, reason: 'Expiry fixture owner' })
       .expect(200);
   }, 300000);
 

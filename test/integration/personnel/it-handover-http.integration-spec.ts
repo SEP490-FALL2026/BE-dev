@@ -16,10 +16,10 @@ interface ItHandoverWire {
 }
 
 /**
+ * QĐ-118f: only the Super Admin transfers responsibility and receives pending notices.
  * X-IT.3 (`QĐ-110j`, `QĐ-111g`, `R-8`, `R-26`, SPEC P5, T-IT): the IT Admin who leaves hands every subscription and application they answer
  * for to another IT Admin in one operation, for a departure and a transfer alike. The `itHandover` section is kept when the file is recorded;
- * before the block (or the day the transfer takes effect) only the person who leaves may hand over, from then on any IT Admin; at the milestone
- * every IT Admin is told once; nothing is ever held back by it. On real PostgreSQL, through the routes.
+ * only the Super Admin may hand over before or after the milestone; the Super Admin is told once; nothing is held back by it. On real PostgreSQL, through the routes.
  */
 describe('the hand-over of an IT Admin who leaves, over HTTP (integration, real PostgreSQL)', () => {
   let counter = 0;
@@ -135,18 +135,18 @@ describe('the hand-over of an IT Admin who leaves, over HTTP (integration, real 
     });
   });
 
-  describe('before the block: only the IT Admin who leaves (R-26)', () => {
-    it('refuses another IT Admin with 403 and moves nothing; the person who leaves hands everything over', async () => {
+  describe('before the block: only the Super Admin (QĐ-118f)', () => {
+    it('refuses an IT Admin with 403 and moves nothing; the Super Admin hands everything over', async () => {
       const u = await unit();
       const leaver = await itAdminWith(u, 2);
       const recorded = await h.recordedCase(leaver);
 
       const refused = await handOver('offboarding-cases', recorded.id, target.employeeId, h.it1);
       expect(refused.status).toBe(403);
-      expect((refused.body as { error: { code: string } }).error.code).toBe('IT_HANDOVER.NOT_YET_YOURS');
+      expect((refused.body as { error: { code: string } }).error.code).toBe('AUTHORIZATION.FORBIDDEN');
       expect(await holders(leaver.employeeId)).toEqual({ subscriptions: 2, applications: 2 });
 
-      const done = await handOver('offboarding-cases', recorded.id, target.employeeId, leaver.account).expect(200);
+      const done = await handOver('offboarding-cases', recorded.id, target.employeeId, h.sa).expect(200);
 
       expect(h.dataOf(done)).toMatchObject({
         sourceKind: 'OFFBOARDING_CASE',
@@ -170,7 +170,7 @@ describe('the hand-over of an IT Admin who leaves, over HTTP (integration, real 
       const leaver = await itAdminWith(u, 1);
       const recorded = await h.recordedCase(leaver);
 
-      await handOver('offboarding-cases', recorded.id, target.employeeId, leaver.account).expect(200);
+      await handOver('offboarding-cases', recorded.id, target.employeeId, h.sa).expect(200);
 
       expect(await auditActions(recorded.id)).toContain('OFFBOARDING_CASE.IT_ADMIN_HANDED_OVER');
       expect(await h.changeKinds(recorded.id)).toContain('IT_ADMIN_HANDED_OVER');
@@ -196,13 +196,13 @@ describe('the hand-over of an IT Admin who leaves, over HTTP (integration, real 
     });
   });
 
-  describe('from the block: any IT Admin', () => {
-    it('lets another IT Admin hand over once the access is blocked (a departure blocked now)', async () => {
+  describe('from the block: only the Super Admin (QĐ-118f)', () => {
+    it('lets the Super Admin hand over once access is blocked (QĐ-118f)', async () => {
       const u = await unit();
       const leaver = await itAdminWith(u, 1);
       const recorded = await h.recordedCase(leaver, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: undefined });
 
-      await handOver('offboarding-cases', recorded.id, target.employeeId, h.it1).expect(200);
+      await handOver('offboarding-cases', recorded.id, target.employeeId, h.sa).expect(200);
 
       expect(await holders(leaver.employeeId)).toEqual({ subscriptions: 0, applications: 0 });
     });
@@ -213,14 +213,14 @@ describe('the hand-over of an IT Admin who leaves, over HTTP (integration, real 
       const recorded = await h.recordedCase(leaver, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: undefined });
       const code = (response: request.Response) => (response.body as { error: { code: string } }).error.code;
 
-      const finance = await handOver('offboarding-cases', recorded.id, h.finance.employeeId, h.it1);
-      const same = await handOver('offboarding-cases', recorded.id, leaver.employeeId, h.it1);
+      const finance = await handOver('offboarding-cases', recorded.id, h.finance.employeeId, h.sa);
+      const same = await handOver('offboarding-cases', recorded.id, leaver.employeeId, h.sa);
       expect([finance.status, code(finance)]).toEqual([422, 'IT_HANDOVER.TARGET_NOT_IT_ADMIN']);
       expect([same.status, code(same)]).toEqual([422, 'IT_HANDOVER.SAME_PERSON']);
       expect(await holders(leaver.employeeId)).toEqual({ subscriptions: 1, applications: 1 });
 
-      await handOver('offboarding-cases', recorded.id, target.employeeId, h.it1).expect(200);
-      const again = await handOver('offboarding-cases', recorded.id, target.employeeId, h.it1);
+      await handOver('offboarding-cases', recorded.id, target.employeeId, h.sa).expect(200);
+      const again = await handOver('offboarding-cases', recorded.id, target.employeeId, h.sa);
       expect([again.status, code(again)]).toEqual([409, 'IT_HANDOVER.NOTHING_TO_HAND_OVER']);
     });
 
@@ -231,7 +231,7 @@ describe('the hand-over of an IT Admin who leaves, over HTTP (integration, real 
       const going = await itAdminWith(u, 0);
       await h.recordedCase(going, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: undefined });
 
-      const refused = await handOver('offboarding-cases', recorded.id, going.employeeId, h.it1);
+      const refused = await handOver('offboarding-cases', recorded.id, going.employeeId, h.sa);
 
       expect([refused.status, (refused.body as { error: { code: string } }).error.code]).toEqual([
         422,
@@ -240,14 +240,19 @@ describe('the hand-over of an IT Admin who leaves, over HTTP (integration, real 
       expect(await holders(leaver.employeeId)).toEqual({ subscriptions: 1, applications: 1 });
     });
 
-    it('is the IT Admin’s alone, and a case that does not exist is 404', async () => {
+    it('is the Super Admin alone, and a case that does not exist is 404 (QĐ-118f)', async () => {
       const u = await unit();
       const leaver = await itAdminWith(u, 1);
       const recorded = await h.recordedCase(leaver, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: undefined });
 
-      expect((await handOver('offboarding-cases', recorded.id, target.employeeId, h.sa)).status).toBe(403);
+      const refused = await handOver('offboarding-cases', recorded.id, target.employeeId, h.it1);
+      expect([refused.status, (refused.body as { error: { code: string } }).error.code]).toEqual([
+        403,
+        'AUTHORIZATION.FORBIDDEN',
+      ]);
+      await handOver('offboarding-cases', recorded.id, target.employeeId, h.sa).expect(200);
       expect(
-        (await handOver('offboarding-cases', '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11', target.employeeId, h.it1)).status,
+        (await handOver('offboarding-cases', '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11', target.employeeId, h.sa)).status,
       ).toBe(404);
     });
 
@@ -257,7 +262,7 @@ describe('the hand-over of an IT Admin who leaves, over HTTP (integration, real 
       const recorded = await h.recordedCase(leaver);
       await h.cancelCase(recorded.id, { reason: 'changed their mind' }).expect(200);
 
-      const refused = await handOver('offboarding-cases', recorded.id, target.employeeId, leaver.account);
+      const refused = await handOver('offboarding-cases', recorded.id, target.employeeId, h.sa);
 
       expect([refused.status, (refused.body as { error: { code: string } }).error.code]).toEqual([
         409,
@@ -266,14 +271,14 @@ describe('the hand-over of an IT Admin who leaves, over HTTP (integration, real 
     });
   });
 
-  describe('the milestone: every IT Admin is told once, nothing is held back (R-26, QĐ-110j)', () => {
-    it('tells every IT Admin who works at the block moment when the person still answers for something, once, and not when it was handed over', async () => {
+  describe('the milestone: the Super Admin is told once, nothing is held back (QĐ-118f)', () => {
+    it('tells the Super Admin at the block moment when responsibility remains, once, and not after handover (QĐ-118f)', async () => {
       const u = await unit();
       const leaver = await itAdminWith(u, 2);
       const recorded = await h.recordedCase(leaver, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: undefined });
       const done = await itAdminWith(u, 1);
       const handedOver = await h.recordedCase(done, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: undefined });
-      await handOver('offboarding-cases', handedOver.id, target.employeeId, h.it1).expect(200);
+      await handOver('offboarding-cases', handedOver.id, target.employeeId, h.sa).expect(200);
       const pass = () =>
         h.ctx.app.get(BlockAnnouncementService, { strict: false }).announce(new Date(Date.now() + 60_000));
 
@@ -281,9 +286,7 @@ describe('the hand-over of an IT Admin who leaves, over HTTP (integration, real 
       await pass();
 
       const told = await notices('IT_ADMIN_HANDOVER_PENDING', recorded.id);
-      expect(told.map((notice) => notice.recipient)).toEqual(
-        expect.arrayContaining([h.it1.employeeId, target.employeeId]),
-      );
+      expect(told.map((notice) => notice.recipient)).toEqual([h.sa.employeeId]);
       expect(told.map((notice) => notice.recipient)).not.toContain(leaver.employeeId);
       expect(new Set(told.map((notice) => notice.recipient)).size).toBe(told.length);
       expect(told[0].params).toMatchObject({
@@ -312,7 +315,7 @@ describe('the hand-over of an IT Admin who leaves, over HTTP (integration, real 
     const readTransfer = async (id: string) =>
       h.dataOf<{ itHandover: ItHandoverWire | null }>(await h.readTransfer(id).expect(200));
 
-    it('keeps the item when the transfer is recorded; before the day only the one who moves hands over, and the record shows it done', async () => {
+    it('keeps the item when the transfer is recorded; before the day only the Super Admin hands over, and the record shows it done', async () => {
       const u = await unit();
       const mover = await itAdminWith(u, 1);
       const dest = await unit();
@@ -332,9 +335,9 @@ describe('the hand-over of an IT Admin who leaves, over HTTP (integration, real 
       const early = await handOver('department-transfers', wire.id, target.employeeId, h.it1);
       expect([early.status, (early.body as { error: { code: string } }).error.code]).toEqual([
         403,
-        'IT_HANDOVER.NOT_YET_YOURS',
+        'AUTHORIZATION.FORBIDDEN',
       ]);
-      const done = await handOver('department-transfers', wire.id, target.employeeId, mover.account).expect(200);
+      const done = await handOver('department-transfers', wire.id, target.employeeId, h.sa).expect(200);
 
       expect(h.dataOf(done)).toMatchObject({ sourceKind: 'DEPARTMENT_TRANSFER', subscriptions: 1, applications: 1 });
       expect((await readTransfer(wire.id)).itHandover).toMatchObject({
@@ -345,7 +348,7 @@ describe('the hand-over of an IT Admin who leaves, over HTTP (integration, real 
       expect(await auditActions(wire.id)).toContain('DEPARTMENT_TRANSFER.IT_ADMIN_HANDED_OVER');
     });
 
-    it('lets any IT Admin hand over from the day it takes effect, and tells every IT Admin once when the grace opens', async () => {
+    it('lets the Super Admin hand over from the effective day, and tells the Super Admin once (QĐ-118f)', async () => {
       const u = await unit();
       const mover = await itAdminWith(u, 2);
       const dest = await unit();
@@ -353,11 +356,9 @@ describe('the hand-over of an IT Admin who leaves, over HTTP (integration, real 
       const wire = await h.moveToday(mover, dest.department);
 
       const told = await notices('IT_ADMIN_HANDOVER_PENDING', wire.id);
-      expect(told.map((notice) => notice.recipient)).toEqual(
-        expect.arrayContaining([h.it1.employeeId, target.employeeId]),
-      );
+      expect(told.map((notice) => notice.recipient)).toEqual([h.sa.employeeId]);
       expect(told[0].params).toMatchObject({ sourceKind: 'DEPARTMENT_TRANSFER', employeeId: mover.employeeId });
-      await handOver('department-transfers', wire.id, target.employeeId, h.it1).expect(200);
+      await handOver('department-transfers', wire.id, target.employeeId, h.sa).expect(200);
       expect(await holders(mover.employeeId)).toEqual({ subscriptions: 0, applications: 0 });
     });
 
@@ -373,7 +374,7 @@ describe('the hand-over of an IT Admin who leaves, over HTTP (integration, real 
       });
       await h.cancelTransfer(wire.id, { groundsNote: h.groundsNote, reason: 'changed their mind' }).expect(200);
 
-      const refused = await handOver('department-transfers', wire.id, target.employeeId, mover.account);
+      const refused = await handOver('department-transfers', wire.id, target.employeeId, h.sa);
 
       expect([refused.status, (refused.body as { error: { code: string } }).error.code]).toEqual([
         409,

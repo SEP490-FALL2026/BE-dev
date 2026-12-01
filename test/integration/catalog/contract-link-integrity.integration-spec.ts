@@ -34,9 +34,18 @@ describe('a contract link keeps the rule after it is made (integration, real Pos
   const typeOf = async (planId: string) =>
     (await h.ctx.sql.query<{ type: string }>(`SELECT provisioning_type AS type FROM plans WHERE id = $1`, [planId]))
       .rows[0].type;
-  /** A K2 plan has the profile of its workspace admins, which blocks the change of kind by itself: the cases below are about the link. */
-  const withoutProfile = (planId: string) =>
-    h.ctx.sql.query(`DELETE FROM plan_workspace_profiles WHERE plan_id = $1`, [planId]);
+  /**
+   * A plan reads its profile from the workspace of its vendor, and a workspace nobody owns is no profile (`plan.repo.ts` `toProfile`). A K2 plan with
+   * a profile cannot change its kind by itself (`PLAN.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE`): the cases below are about the link, so the workspace of
+   * the vendor of the plan is left with no owner and no administrator.
+   */
+  const withoutProfile = async (planId: string) => {
+    const workspaceOfPlan = `SELECT w.id FROM workspaces w JOIN applications a ON a.vendor_id = w.vendor_id JOIN plans p ON p.application_id = a.id WHERE p.id = $1`;
+    await h.ctx.sql.query(`DELETE FROM workspace_admins WHERE workspace_id IN (${workspaceOfPlan})`, [planId]);
+    await h.ctx.sql.query(`UPDATE workspaces SET primary_owner_employee_id = NULL WHERE id IN (${workspaceOfPlan})`, [
+      planId,
+    ]);
+  };
 
   beforeAll(async () => {
     await h.start();
@@ -69,29 +78,23 @@ describe('a contract link keeps the rule after it is made (integration, real Pos
       expect((await h.contractOf(contract)).subscriptionCount).toBe(1);
     }, 120000);
 
-    it('refuses the same for K3 by the row (the route does not take K3 as a target, 422 PLAN.PROVISIONING_TYPE_NOT_SUPPORTED), and for a K4 plan that leaves', async () => {
+    // QĐ-115au: only a subscription of a K2 plan rests on a contract (the route answers 422 for K4), so the case holds the K2 plan only.
+    it('refuses the same for K3 by the row (the route does not take K3 as a target, 422 VALIDATION_ERROR)', async () => {
       const contract = await h.contractWith({ name: 'Plan rời kho dùng chung', vendorId: vendor });
       const k2 = await h.subscriptionOfVendor(NAME, 'K2');
-      const k4 = await h.subscriptionOfVendor(NAME, 'K4');
       await h.linkSubscription(contract, k2.subscriptionId).expect(201);
-      await h.linkSubscription(contract, k4.subscriptionId).expect(201);
       await withoutProfile(k2.planId);
 
       // W6A-20: K3 is rejected at the DTO input layer (422 VALIDATION_ERROR); legacy K3 rows still hit PLAN.PROVISIONING_TYPE_NOT_SUPPORTED.
       expect(h.codeOf(await patchPlan(k2.planId, { provisioningType: 'K3' }).expect(422))).toBe('VALIDATION_ERROR');
-      for (const [plan, kind] of [
-        [k2.planId, 'K3'],
-        [k4.planId, 'K3'],
-        [k4.planId, 'K1'],
-      ] as const) {
-        expect(
-          await refusalOf(`UPDATE plans SET provisioning_type = '${kind}'::"ProvisioningType" WHERE id = $1`, [plan]),
-        ).toEqual({
-          code: '23514',
-          constraint: 'plans_change_keeps_contract_links',
-        });
-      }
-      expect((await h.contractOf(contract)).subscriptionCount).toBe(2);
+      expect(
+        await refusalOf(`UPDATE plans SET provisioning_type = 'K3'::"ProvisioningType" WHERE id = $1`, [k2.planId]),
+      ).toEqual({
+        code: '23514',
+        constraint: 'plans_change_keeps_contract_links',
+      });
+      expect(await typeOf(k2.planId)).toBe('K2');
+      expect((await h.contractOf(contract)).subscriptionCount).toBe(1);
     }, 120000);
 
     it('lets the plan change again once the subscription is unlinked, and a plan that stays K2 or K4 never trips on its link', async () => {

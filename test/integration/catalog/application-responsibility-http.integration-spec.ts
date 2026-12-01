@@ -23,8 +23,8 @@ interface TransferWire {
 const NO = { personToPersonMessaging: false, callsOrMeetings: false, mailbox: false };
 
 /**
- * QĐ-111g, R-26, m-05: the IT Admin who answers for an application is the one who declared it, hands it over by the responsibility
- * transfer, and any IT Admin takes it while it needs one. The route that lists the IT Admins who work now feeds the choice.
+ * QĐ-118f/l: only the Super Admin changes application responsibility, including when nobody usable is responsible.
+ * The route that lists the IT Admins who work now feeds the choice.
  */
 describe('the responsible IT Admin of an application over HTTP (integration, real PostgreSQL)', () => {
   let ctx: HttpTestApp;
@@ -109,11 +109,11 @@ describe('the responsible IT Admin of an application over HTTP (integration, rea
     ).rows[0].r;
 
   describe('the responsibility transfer (BB-4)', () => {
-    it('lets the responsible IT Admin hand the application to another working IT Admin, audits who gave it to whom, and then refuses the one who gave it', async () => {
+    it('QĐ-118f: lets the Super Admin name another working IT Admin, audits the transfer and refuses the former responsible IT Admin', async () => {
       const created = await declare(it1);
       expect(created.responsibleItAdmin?.employeeId).toBe(it1.employeeId);
 
-      const handed = dataOf<TransferWire>(await transfer(created.id, it2.employeeId, as(it1)).expect(200));
+      const handed = dataOf<TransferWire>(await transfer(created.id, it2.employeeId, asSuperAdmin()).expect(200));
 
       expect(handed).toMatchObject({
         applicationId: created.id,
@@ -129,7 +129,7 @@ describe('the responsible IT Admin of an application over HTTP (integration, rea
         {
           before: { responsibleItAdminEmployeeId: it1.employeeId },
           after: { responsibleItAdminEmployeeId: it2.employeeId },
-          actor_roles: ['IT_ADMIN'],
+          actor_roles: ['SUPER_ADMIN'],
         },
       ]);
       expect(codeOf(await transfer(created.id, it1.employeeId, as(it1)).expect(403))).toBe(
@@ -145,7 +145,7 @@ describe('the responsible IT Admin of an application over HTTP (integration, rea
         'APPLICATION.RESPONSIBILITY_NOT_YOURS',
       );
       for (const notItAdmin of [employee.employeeId, finance.employeeId, randomUUID()]) {
-        expect(codeOf(await transfer(created.id, notItAdmin, as(it1)).expect(422))).toBe(
+        expect(codeOf(await transfer(created.id, notItAdmin, asSuperAdmin()).expect(422))).toBe(
           'APPLICATION.RESPONSIBLE_NOT_IT_ADMIN',
         );
       }
@@ -160,7 +160,7 @@ describe('the responsible IT Admin of an application over HTTP (integration, rea
       expect(await responsibleOf(created.id)).toBe(it1.employeeId);
     });
 
-    it('m-05: when the responsible person is no longer a working IT Admin the application says it needs one, any IT Admin takes it for themselves only, and the Super Admin names any', async () => {
+    it('QĐ-118f: when the responsible account is locked, IT Admins cannot take the application and the Super Admin names a usable IT Admin', async () => {
       const created = await declare(it1);
       await lock(it1, true);
       try {
@@ -172,7 +172,7 @@ describe('the responsible IT Admin of an application over HTTP (integration, rea
         expect(codeOf(await transfer(created.id, it2.employeeId, as(it3)).expect(403))).toBe(
           'APPLICATION.RESPONSIBILITY_NOT_YOURS',
         );
-        const taken = dataOf<TransferWire>(await transfer(created.id, it3.employeeId, as(it3)).expect(200));
+        const taken = dataOf<TransferWire>(await transfer(created.id, it3.employeeId, asSuperAdmin()).expect(200));
         expect(taken).toMatchObject({ responsibleItAdmin: { employeeId: it3.employeeId }, changed: true });
         expect(await readApplication(created.id)).toMatchObject({
           responsibleItAdmin: { employeeId: it3.employeeId },
@@ -191,7 +191,7 @@ describe('the responsible IT Admin of an application over HTTP (integration, rea
       }
     });
 
-    it('m-05: a responsible IT Admin who has left but whose account nobody locked yet is not a working IT Admin: the application needs one, another takes it, and nobody hands it to the leaver', async () => {
+    it('QĐ-118f: a departed responsible IT Admin needs replacement by the Super Admin and cannot be named again', async () => {
       const created = await declare(it1);
       const leave = (left: boolean) =>
         ctx.sql.query(`UPDATE employees SET status = $2::"EmployeeStatus" WHERE id = $1`, [
@@ -204,7 +204,7 @@ describe('the responsible IT Admin of an application over HTTP (integration, rea
           responsibleItAdmin: { employeeId: it1.employeeId },
           needsResponsible: true,
         });
-        const taken = dataOf<TransferWire>(await transfer(created.id, it2.employeeId, as(it2)).expect(200));
+        const taken = dataOf<TransferWire>(await transfer(created.id, it2.employeeId, asSuperAdmin()).expect(200));
         expect(taken).toMatchObject({ responsibleItAdmin: { employeeId: it2.employeeId }, changed: true });
         expect(codeOf(await transfer(created.id, it1.employeeId, asSuperAdmin()).expect(422))).toBe(
           'APPLICATION.RESPONSIBLE_NOT_IT_ADMIN',
@@ -218,7 +218,7 @@ describe('the responsible IT Admin of an application over HTTP (integration, rea
     it('hands to the one already responsible without writing or auditing anything, and answers changed false', async () => {
       const created = await declare(it1);
 
-      const same = dataOf<TransferWire>(await transfer(created.id, it1.employeeId, as(it1)).expect(200));
+      const same = dataOf<TransferWire>(await transfer(created.id, it1.employeeId, asSuperAdmin()).expect(200));
 
       expect(same.changed).toBe(false);
       const events = await ctx.sql.query(
@@ -228,7 +228,7 @@ describe('the responsible IT Admin of an application over HTTP (integration, rea
       expect(events.rowCount).toBe(0);
     });
 
-    it('two IT Admins who take an application that needs one at the same moment: one gets 200, the other 403, and exactly one is responsible', async () => {
+    it('QĐ-118f: two IT Admins trying to take an unassigned application at once both get 403 and nobody is assigned', async () => {
       const created = await declare(it1);
       await ctx.sql.query(`UPDATE applications SET responsible_it_admin_employee_id = NULL WHERE id = $1`, [
         created.id,
@@ -256,14 +256,17 @@ describe('the responsible IT Admin of an application over HTTP (integration, rea
       }
 
       const [a, b] = outcomes;
-      expect([a.status, b.status].sort()).toEqual([200, 403]);
-      const winner = a.status === 200 ? it2 : it3;
-      expect(await responsibleOf(created.id)).toBe(winner.employeeId);
+      expect([a.status, b.status].sort()).toEqual([403, 403]);
+      expect([codeOf(a), codeOf(b)]).toEqual([
+        'APPLICATION.RESPONSIBILITY_NOT_YOURS',
+        'APPLICATION.RESPONSIBILITY_NOT_YOURS',
+      ]);
+      expect(await responsibleOf(created.id)).toBeNull();
       const events = await ctx.sql.query(
         `SELECT 1 FROM audit_events WHERE resource_id = $1 AND action = 'APPLICATION.RESPONSIBILITY_TRANSFERRED'`,
         [created.id],
       );
-      expect(events.rowCount).toBe(1);
+      expect(events.rowCount).toBe(0);
     });
 
     it('answers 404 for an application that does not exist, and 403 to Finance, an employee and nobody signed in with a role', async () => {

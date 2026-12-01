@@ -58,6 +58,7 @@ describe('removing a person who left from a request for a group (integration, re
   const unit = async (): Promise<Unit> => {
     counter += 1;
     const made = await h.departmentWithHead(`P-LC${counter}`);
+    await h.setItAdminInCharge(made.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.roomFor(made);
 
     return made;

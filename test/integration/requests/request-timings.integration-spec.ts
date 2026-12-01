@@ -44,6 +44,7 @@ describe('the time a request took over PostgreSQL (US-05-15 AC-1, AC-6, AC-11)',
   const example = async (): Promise<Unit> => {
     counter += 1;
     const u = await h.departmentWithHead(`P-T${counter}`);
+    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(u, { total: 100 * M, held: 20 * M, spent: 40 * M });
 
     return u;

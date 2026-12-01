@@ -24,6 +24,7 @@ describe('what the people of a group are told, each of what became of them alone
   const unit = async (): Promise<Unit> => {
     counter += 1;
     const made = await h.departmentWithHead(`P-M${counter}`);
+    await h.setItAdminInCharge(made.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.roomFor(made);
 
     return made;

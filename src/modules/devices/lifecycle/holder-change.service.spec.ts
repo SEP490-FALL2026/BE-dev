@@ -296,7 +296,12 @@ describe('HolderChangeService', () => {
     ).rejects.toBeInstanceOf(DeviceHolderNotWorkingError);
   });
 
-  it('requires acting IT Admin for both old holder department and new recipient department', async () => {
+  it('judges a change of holder on the department of the old holder only, and a hand-out from stock on the recipient department (QĐ-118i)', async () => {
+    const body = {
+      holderEmployeeId: 'emp-new',
+      collectorInstalled: true,
+      softwareRemoval: { outcome: 'REMOVED' as const },
+    };
     const partial = setup({
       openRegistration: { holderEmployeeId: 'emp-old' },
       workDepartments: new Map([
@@ -308,14 +313,11 @@ describe('HolderChangeService', () => {
         ['dept-new', { inCharge: 'it-2', substitute: null, actors: ['it-2'] }],
       ]),
     });
-    await expect(
-      partial.service.changeHolder(
-        actor('it-1'),
-        'dev-1',
-        { holderEmployeeId: 'emp-new', collectorInstalled: true, softwareRemoval: { outcome: 'REMOVED' } },
-        now,
-      ),
-    ).rejects.toBeInstanceOf(DeviceNotInChargeError);
+    await expect(partial.service.changeHolder(actor('it-2'), 'dev-1', body, now)).rejects.toBeInstanceOf(
+      DeviceNotInChargeError,
+    );
+    await partial.service.changeHolder(actor('it-1'), 'dev-1', body, now);
+    expect(firstAuditAfter(partial.audit)).not.toMatchObject({ bySubstitute: true });
 
     const unplaced = setup({
       workDepartments: new Map([['emp-new', null]]),
@@ -330,24 +332,19 @@ describe('HolderChangeService', () => {
       ),
     ).rejects.toBeInstanceOf(DeviceNotInChargeError);
 
-    const bothCovered = setup({
+    const bySubstitute = setup({
       openRegistration: { holderEmployeeId: 'emp-old' },
       workDepartments: new Map([
         ['emp-old', 'dept-old'],
         ['emp-new', 'dept-new'],
       ]),
       actingByDepartment: new Map([
-        ['dept-old', { inCharge: 'it-1', substitute: null, actors: ['it-1'] }],
-        ['dept-new', { inCharge: 'it-2', substitute: 'it-1', actors: ['it-2', 'it-1'] }],
+        ['dept-old', { inCharge: 'it-9', substitute: 'it-1', actors: ['it-9', 'it-1'] }],
+        ['dept-new', { inCharge: 'it-2', substitute: null, actors: ['it-2'] }],
       ]),
     });
-    await bothCovered.service.changeHolder(
-      actor('it-1'),
-      'dev-1',
-      { holderEmployeeId: 'emp-new', collectorInstalled: true, softwareRemoval: { outcome: 'REMOVED' } },
-      now,
-    );
-    expect(firstAuditAfter(bothCovered.audit)).toMatchObject({ bySubstitute: true });
+    await bySubstitute.service.changeHolder(actor('it-1'), 'dev-1', body, now);
+    expect(firstAuditAfter(bySubstitute.audit)).toMatchObject({ bySubstitute: true });
   });
 
   it('rejects assigning a device to a future-placed recipient with EmployeeNotStartedError (409 EMPLOYEE.NOT_STARTED)', async () => {

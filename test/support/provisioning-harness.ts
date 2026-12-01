@@ -15,6 +15,7 @@ import type { ApiAccount } from './api-accounts';
 import { buildActivatedAccount } from './builders/account.builder';
 import { createDepartment, enterEmployee } from './builders/organization.builder';
 import { StandInGrantRequestGateHook } from './grant-gate-stand-in';
+import { realRequestId, seatsBought, secondWorkspaceFor, type RealRequestState } from './provisioning-real-requests';
 import { SeatHarness } from './seat-baseline-harness';
 
 /** What the module of requests will answer, as the test decides: the request by id, and what it may be granted for. */
@@ -104,21 +105,28 @@ export class FakeGrantGate implements GrantRequestGate {
   }
 
   /** A request that is approved enough and not ended, for this person and plan, of this department (the seed one by default). */
-  grantable(employeeId: string, planId: string, departmentId: string = this.defaultDepartmentId): string {
-    return this.answer({
-      status: 'GRANTABLE',
-      seat: 'PERSONAL',
-      employeeId,
-      planId,
-      departmentId,
-      expectedEndDate: null,
-      termMonths: 6,
-      termBound: true,
-    });
+  grantable(
+    employeeId: string,
+    planId: string,
+    departmentId: string = this.defaultDepartmentId,
+    requestId?: string,
+  ): string {
+    return this.answer(
+      {
+        status: 'GRANTABLE',
+        seat: 'PERSONAL',
+        employeeId,
+        planId,
+        departmentId,
+        expectedEndDate: null,
+        termMonths: 6,
+        termBound: true,
+      },
+      requestId,
+    );
   }
 
-  answer(answer: GrantRequestAnswer): string {
-    const id = randomUUID();
+  answer(answer: GrantRequestAnswer, id: string = randomUUID()): string {
     this.answers.set(id, answer);
 
     return id;
@@ -249,16 +257,38 @@ export class ProvisioningHarness extends SeatHarness {
   async granted(
     employeeId: string,
     planId: string,
-    extra: { subscriptionId?: string; accountIdentifier?: string; account?: ApiAccount; departmentId?: string } = {},
+    extra: {
+      subscriptionId?: string;
+      accountIdentifier?: string;
+      account?: ApiAccount;
+      departmentId?: string;
+      purchase?: object;
+      /** The request is one of the module of requests that exists (see `realGrantable`), as a grant with a purchase needs. */
+      real?: boolean;
+    } = {},
   ): Promise<TaskWire> {
-    const { account, departmentId, ...body } = extra;
-    const response = await this.grant(
-      { requestId: this.gate.grantable(employeeId, planId, departmentId), ...body },
-      account,
-    );
+    const { account, departmentId, real, ...body } = extra;
+    const requestId = real
+      ? await this.realGrantable(employeeId, planId, departmentId)
+      : this.gate.grantable(employeeId, planId, departmentId);
+    const response = await this.grant({ requestId, ...body }, account);
     if (response.status !== 201) throw new Error(`grant: ${response.status} ${JSON.stringify(response.body)}`);
 
     return this.dataOf<{ task: TaskWire }>(response).task;
+  }
+
+  private readonly realRequests: RealRequestState = { requesters: 0, freeSoftwarePlan: null };
+
+  /** The id of a request of the module of requests that exists (see `provisioning-real-requests.ts`). */
+  realRequestId = (): Promise<string> => realRequestId(this, this.realRequests);
+
+  /** As `gate.grantable`, with the id of a request that exists (`realRequestId`): for a grant with a purchase. */
+  async realGrantable(
+    employeeId: string,
+    planId: string,
+    departmentId: string = this.gate.defaultDepartmentId,
+  ): Promise<string> {
+    return this.gate.grantable(employeeId, planId, departmentId, await this.realRequestId());
   }
 
   /** The plan a subscription belongs to. */
@@ -269,6 +299,12 @@ export class ProvisioningHarness extends SeatHarness {
 
     return rows[0].plan_id;
   }
+
+  /** The seats bought of a subscription, as the ledger keeps them (`QĐ-115f`). */
+  seatsBought = (subscriptionId: string): Promise<number | null> => seatsBought(this, subscriptionId);
+
+  /** A second workspace of the vendor of the plan, for a second live subscription of the same plan (`QĐ-116ag`). */
+  secondWorkspaceFor = (planId: string): Promise<string> => secondWorkspaceFor(this, planId);
 
   /** Free seats of a subscription today. */
   async freeSeats(subscriptionId: string): Promise<number | null> {

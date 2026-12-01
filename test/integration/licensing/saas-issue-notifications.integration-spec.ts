@@ -1,3 +1,5 @@
+import request from 'supertest';
+import { withSubstitute } from '../../support/it-substitute';
 import type { Person } from '../../support/request-harness';
 import { MONDAY, SaasIssueHarness } from '../../support/saas-issue-harness';
 
@@ -124,15 +126,24 @@ describe('the notices of the reports of SaaS errors, over PostgreSQL (FX-T4a, FX
       expect(superAdminNotices).toHaveLength(1);
       expect(superAdminNotices[0].event_key).toBe(`saasIssueAwaitingAssignee:${awaiting.id}`);
 
-      await h.ctx.sql.query(
-        `INSERT INTO department_it_substitutes (id, department_id, substitute_employee_id, reason, appointed_by_app_user_id)
-         VALUES (gen_random_uuid(), $1, $2, 'Cover', $3)`,
-        [department.id, it1.employeeId, h.it1.appUserId],
-      );
-      const assigned = await h.reported(member.account, assignmentId);
-      expect(assigned.assignedByFallback).toBe(true);
-      const notices = await noticesAbout(assigned.id, 'SAAS_ISSUE_SUBMITTED');
-      expect(notices.map((row) => row.recipient_employee_id)).toEqual([assigned.assignedItAdmin?.employeeId]);
+      const cover = h.dataOf<{ substitute: { id: string } }>(
+        await request(h.server())
+          .post(`/api/v1/departments/${department.id}/it-substitutes`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .send({ substituteEmployeeId: it1.employeeId, reason: 'Temporary cover' })
+          .expect(201),
+      ).substitute.id;
+      try {
+        const assigned = await h.reported(member.account, assignmentId);
+        expect(assigned.assignedByFallback).toBe(true);
+        const notices = await noticesAbout(assigned.id, 'SAAS_ISSUE_SUBMITTED');
+        expect(notices.map((row) => row.recipient_employee_id)).toEqual([assigned.assignedItAdmin?.employeeId]);
+      } finally {
+        await request(h.server())
+          .post(`/api/v1/department-it-substitutes/${cover}/end`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .expect(201);
+      }
     });
   });
 
@@ -276,20 +287,29 @@ describe('the notices of the reports of SaaS errors, over PostgreSQL (FX-T4a, FX
     it('tells the appointed substitute when the reporter answers', async () => {
       restoreToday = h.pretendToday(MONDAY);
       const { department, member, assignmentId } = await reporter(null);
-      await h.ctx.sql.query(
-        `INSERT INTO department_it_substitutes (id, department_id, substitute_employee_id, reason, appointed_by_app_user_id)
-         VALUES (gen_random_uuid(), $1, $2, 'Cover', $3)`,
-        [department.id, it1.employeeId, h.it1.appUserId],
-      );
-      const issue = await h.reported(member.account, assignmentId);
-      expect(issue.assignedByFallback).toBe(true);
-      await h.moveIssue(issue.id, { to: 'IN_PROGRESS' }, h.it1).expect(200);
-      await h.moveIssue(issue.id, { to: 'WAITING_REPORTER', message: 'Which?' }, h.it1).expect(200);
+      const cover = h.dataOf<{ substitute: { id: string } }>(
+        await request(h.server())
+          .post(`/api/v1/departments/${department.id}/it-substitutes`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .send({ substituteEmployeeId: it1.employeeId, reason: 'Temporary cover' })
+          .expect(201),
+      ).substitute.id;
+      try {
+        const issue = await h.reported(member.account, assignmentId);
+        expect(issue.assignedByFallback).toBe(true);
+        await h.moveIssue(issue.id, { to: 'IN_PROGRESS' }, h.it1).expect(200);
+        await h.moveIssue(issue.id, { to: 'WAITING_REPORTER', message: 'Which?' }, h.it1).expect(200);
 
-      await h.addIssueMessage(issue.id, { body: 'This' }, member.account).expect(201);
+        await h.addIssueMessage(issue.id, { body: 'This' }, member.account).expect(201);
 
-      const replies = (await changes(issue.id)).filter((row) => row.params.trigger === 'REPORTER_REPLY');
-      expect(replies.map((row) => row.recipient_employee_id)).toEqual([issue.assignedItAdmin?.employeeId]);
+        const replies = (await changes(issue.id)).filter((row) => row.params.trigger === 'REPORTER_REPLY');
+        expect(replies.map((row) => row.recipient_employee_id)).toEqual([issue.assignedItAdmin?.employeeId]);
+      } finally {
+        await request(h.server())
+          .post(`/api/v1/department-it-substitutes/${cover}/end`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .expect(201);
+      }
     });
 
     it('tells the reporter once when the pass closes a report after the last day to reopen it, and not again', async () => {
@@ -344,7 +364,10 @@ describe('the notices of the reports of SaaS errors, over PostgreSQL (FX-T4a, FX
       await h.setItAdminInCharge(department, self);
       const own = await h.reported(self.account, await h.seatOf(self, figma));
 
-      await h.moveIssue(own.id, { to: 'IN_PROGRESS' }, h.it1).expect(200);
+      // Another IT Admin handles the report only as the one the Super Admin appointed to stand in for the department (QĐ-118e).
+      await withSubstitute(h, department.id, h.it1.employeeId, 'Cover while the IT Admin is the reporter', async () => {
+        await h.moveIssue(own.id, { to: 'IN_PROGRESS' }, h.it1).expect(200);
+      });
 
       const notices = await changes(own.id);
       expect(notices.map((row) => row.recipient_employee_id)).toEqual([self.employeeId]);

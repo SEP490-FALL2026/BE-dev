@@ -123,12 +123,14 @@ describe('the reports of SaaS errors by department (integration, real PostgreSQL
   });
 
   describe('the IT Admin who is not in charge', () => {
-    it('reads the report of another department with scope=all and moves it, as before (the report is still handled by whoever is free)', async () => {
+    it('reads the report of another department with scope=all, but does not move it: 403 NOT_IN_CHARGE (QĐ-118d, QĐ-118g)', async () => {
       expect(await idsOf(h.it1)).toEqual([reportA.id]);
       expect(await idsOf(h.it1, '&scope=all')).toContain(reportB.id);
 
-      const moved = await h.moveIssue(reportB.id, { to: 'IN_PROGRESS' }, h.it1).expect(200);
+      const refused = await h.moveIssue(reportB.id, { to: 'IN_PROGRESS' }, h.it1).expect(403);
 
+      expect(h.codeOf(refused)).toBe('SAAS_ISSUE.NOT_IN_CHARGE');
+      const moved = await h.moveIssue(reportB.id, { to: 'IN_PROGRESS' }, itTwo.account).expect(200);
       expect(h.dataOf<Row>(moved)).toMatchObject({ id: reportB.id, state: 'IN_PROGRESS' });
     });
   });

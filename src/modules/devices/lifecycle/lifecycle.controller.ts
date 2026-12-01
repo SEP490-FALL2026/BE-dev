@@ -109,7 +109,7 @@ export class LifecycleController {
     {
       status: HttpStatus.FORBIDDEN,
       description:
-        'Only an acting IT Admin covering the holder and recipient departments may assign or transfer the machine (DEVICE.NOT_IN_CHARGE).',
+        'Only an acting IT Admin of the department of the person who holds the machine (of the receiver when it is given out of stock) may assign or transfer the machine (DEVICE.NOT_IN_CHARGE).',
       examples: [FORBIDDEN_EXAMPLE, EXAMPLES.NOT_IN_CHARGE],
     },
     DEVICE_NOT_FOUND,

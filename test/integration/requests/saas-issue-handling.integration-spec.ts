@@ -219,22 +219,21 @@ describe('handling a report of an error in a SaaS right (integration, real Postg
     );
   });
 
-  it('lets an IT Admin who is not in charge handle it, and the record names who did and for whom (US-07-11 AC-7)', async () => {
+  it('lets only the IT Admin in charge handle it: another IT Admin is refused 403 and the record names who did (US-07-11 AC-7, QĐ-118d)', async () => {
     const { issue } = await fresh();
 
-    const taken = await moved(issue.id, { to: 'IN_PROGRESS' }, it2.account);
+    refused(await h.moveIssue(issue.id, { to: 'IN_PROGRESS' }, it2.account), 403, 'SAAS_ISSUE.NOT_IN_CHARGE');
+    expect(await h.issueEvents('SAAS_ISSUE.TRANSITIONED', issue.id)).toHaveLength(0);
 
+    const taken = await moved(issue.id, { to: 'IN_PROGRESS' });
+
+    expect(taken.state).toBe('IN_PROGRESS');
     expect(taken.assignedItAdmin?.employeeId).toBe(it1.employeeId);
     const [event] = await h.issueEvents('SAAS_ISSUE.TRANSITIONED', issue.id);
-    expect(event).toMatchObject({ actor_app_user_id: it2.account.appUserId });
-    expect(event.after).toMatchObject({ onBehalfOf: it1.employeeId });
+    expect(event).toMatchObject({ actor_app_user_id: it1.account.appUserId });
+    expect(event.after).toMatchObject({ onBehalfOf: null });
     const [entry] = await h.entriesOf(issue.id, h.it1);
-    expect(entry).toMatchObject({ author: { employeeId: it2.employeeId }, onBehalfOf: { employeeId: it1.employeeId } });
-    // The one in charge acts for themselves.
-    await moved(issue.id, { to: 'WAITING_PROVIDER' });
-    expect((await h.issueEvents('SAAS_ISSUE.TRANSITIONED', issue.id)).at(-1)?.after).toMatchObject({
-      onBehalfOf: null,
-    });
+    expect(entry).toMatchObject({ author: { employeeId: it1.employeeId }, onBehalfOf: null });
   });
 
   it('keeps pointers to other work and opens none of it (US-07-11 AC-8)', async () => {

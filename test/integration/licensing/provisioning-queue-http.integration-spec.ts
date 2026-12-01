@@ -15,6 +15,8 @@ describe('the queue of provisioning tasks over HTTP (integration, real PostgreSQ
   let e5: string;
   let e6: string;
   let e7: string;
+  let departmentId: string;
+  let noItDepartmentId: string;
 
   const task = async (id: string, account: ApiAccount = h.it1): Promise<TaskWire> =>
     h.dataOf<{ task: TaskWire }>(await h.getTask(id, account).expect(200)).task;
@@ -24,16 +26,23 @@ describe('the queue of provisioning tasks over HTTP (integration, real PostgreSQ
 
     return { subscriptionId, planId: await h.planOf(subscriptionId) };
   };
-  const fresh = async (employeeId = e5, quantity = 5) => {
+  const fresh = async (employeeId = e5, quantity = 5, account = h.it1, requestDepartmentId = departmentId) => {
     const { subscriptionId, planId } = await k2(quantity);
 
-    return { subscriptionId, task: await h.granted(employeeId, planId, { subscriptionId }) };
+    return {
+      subscriptionId,
+      task: await h.granted(employeeId, planId, {
+        subscriptionId,
+        account,
+        departmentId: requestDepartmentId,
+      }),
+    };
   };
   /** A task nobody has taken: the grant takes the work for whoever presses it, so it is one put back in the queue after a failure. */
-  const freshInQueue = async (employeeId = e5, quantity = 5) => {
-    const made = await fresh(employeeId, quantity);
+  const freshInQueue = async (employeeId = e5, quantity = 5, account = h.it1, requestDepartmentId = departmentId) => {
+    const made = await fresh(employeeId, quantity, account, requestDepartmentId);
 
-    return { ...made, task: await h.unclaimed(made.task.id) };
+    return { ...made, task: await h.unclaimed(made.task.id, account) };
   };
   const taken = async (employeeId = e5) => {
     const made = await fresh(employeeId);
@@ -74,11 +83,12 @@ describe('the queue of provisioning tasks over HTTP (integration, real PostgreSQ
   beforeAll(async () => {
     await h.start();
     designer = await h.jobTitle('Designer');
-    a1Employee = await h.person('E-A1');
-    a1 = await h.account('E-A1', a1Employee, 'IT_ADMIN');
+    a1Employee = h.it1.employeeId;
+    a1 = h.it1;
     a3 = await h.account('E-A3', await h.person('E-A3'), 'IT_ADMIN');
-    await h.department('P-DES', a1Employee);
-    await h.department('P-NOIT');
+    departmentId = (await h.department('P-DES', a1Employee)).id;
+    h.gate.defaultDepartmentId = departmentId;
+    noItDepartmentId = (await h.department('P-NOIT')).id;
     e5 = await h.member('P-DES', 'E-5', designer);
     e6 = await h.member('P-NOIT', 'E-6', designer);
     e7 = await h.member('P-DES', 'E-7', designer);
@@ -88,12 +98,13 @@ describe('the queue of provisioning tasks over HTTP (integration, real PostgreSQ
     await h.stop();
   });
 
-  it('US-07-02 AC-1, US-07-01 AC-12, US-07-02 AC-7: an IT Admin not in charge takes the task and completes it with evidence, under their own name', async () => {
+  it('QĐ-118d: the primary IT Admin completes with evidence under their own name, and an IT Admin outside the department cannot claim', async () => {
     const { task: made } = await fresh();
     expect(made.defaultResponsibleEmployeeId).toBe(a1Employee);
     expect(
       h.dataOf<{ items: TaskWire[] }>(await h.list({ scope: 'MINE' }, a1).expect(200)).items.map((t) => t.id),
     ).toContain(made.id);
+    expect(h.codeOf(await h.claim(made.id, a3).expect(403))).toBe('PROVISIONING.NOT_IN_CHARGE');
 
     const claimed = taskOf(await h.claim(made.id, h.it1).expect(200));
     expect(claimed).toMatchObject({ status: 'IN_PROGRESS', claimedBy: h.it1.appUserId, completedBy: null });
@@ -223,15 +234,28 @@ describe('the queue of provisioning tasks over HTTP (integration, real PostgreSQ
 
   it('lets another IT Admin take over a task in progress, and the audit says from whom', async () => {
     const { task: made } = await taken();
+    const cover = h.dataOf<{ substitute: { id: string } }>(
+      await request(h.server())
+        .post(`/api/v1/departments/${departmentId}/it-substitutes`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ substituteEmployeeId: a3.employeeId, reason: 'Short leave coverage for the primary IT Admin' })
+        .expect(201),
+    ).substitute.id;
+    try {
+      const over = taskOf(await h.claim(made.id, a3).expect(200));
 
-    const over = taskOf(await h.claim(made.id, a3).expect(200));
-
-    expect(over).toMatchObject({ status: 'IN_PROGRESS', claimedBy: a3.appUserId });
-    const claims = (await h.auditEvents('ProvisioningTask', made.id)).filter((event) =>
-      event.action.endsWith('CLAIMED'),
-    );
-    expect(claims.map((event) => event.actor_app_user_id)).toEqual([h.it1.appUserId, a3.appUserId]);
-    expect(claims[1].before).toMatchObject({ claimedBy: h.it1.appUserId });
+      expect(over).toMatchObject({ status: 'IN_PROGRESS', claimedBy: a3.appUserId });
+      const claims = (await h.auditEvents('ProvisioningTask', made.id)).filter((event) =>
+        event.action.endsWith('CLAIMED'),
+      );
+      expect(claims.map((event) => event.actor_app_user_id)).toEqual([h.it1.appUserId, a3.appUserId]);
+      expect(claims[1].before).toMatchObject({ claimedBy: h.it1.appUserId });
+    } finally {
+      await request(h.server())
+        .post(`/api/v1/department-it-substitutes/${cover}/end`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .expect(201);
+    }
   });
 
   it('US-07-01 AC-17: a person who left after the task was made cannot have it started, and the task is unchanged', async () => {
@@ -246,16 +270,33 @@ describe('the queue of provisioning tasks over HTTP (integration, real PostgreSQ
     expect(await task(made.id)).toMatchObject({ status: 'QUEUED', claimedBy: null });
   });
 
-  it('US-01-11 AC-1, AC-4: the queue by default is the one of the IT Admin in charge, and the general one has the tasks nobody works', async () => {
+  it('QĐ-118d/e: MINE contains acting work, ALL can read work awaiting appointment, and the removed GENERAL scope is refused', async () => {
     const mine = (await fresh(e5)).task;
-    const nobody = (await fresh(e6)).task;
+    const cover = h.dataOf<{ substitute: { id: string } }>(
+      await request(h.server())
+        .post(`/api/v1/departments/${noItDepartmentId}/it-substitutes`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ substituteEmployeeId: a3.employeeId, reason: 'Cover an unassigned department' })
+        .expect(201),
+    ).substitute.id;
+    let nobody: TaskWire;
+    try {
+      nobody = (await freshInQueue(e6, 5, a3, noItDepartmentId)).task;
+    } finally {
+      await request(h.server())
+        .post(`/api/v1/department-it-substitutes/${cover}/end`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .expect(201);
+    }
 
     const a1Mine = h.dataOf<{ items: TaskWire[] }>(
       await h.list({ scope: 'MINE', pageSize: 100 }, a1).expect(200),
     ).items;
-    const itMine = h.dataOf<{ items: TaskWire[] }>(await h.list({ scope: 'MINE', pageSize: 100 }).expect(200)).items;
+    const itMine = h.dataOf<{ items: TaskWire[] }>(
+      await h.list({ scope: 'MINE', pageSize: 100 }, a3).expect(200),
+    ).items;
     const general = h.dataOf<{ items: TaskWire[] }>(
-      await h.list({ scope: 'GENERAL', pageSize: 100 }).expect(200),
+      await h.list({ scope: 'ALL', pageSize: 100 }, a3).expect(200),
     ).items;
     const all = h.dataOf<{ items: TaskWire[] }>(await h.list({ pageSize: 100 }).expect(200)).items;
 
@@ -264,33 +305,61 @@ describe('the queue of provisioning tasks over HTTP (integration, real PostgreSQ
     expect(itMine).toEqual([]);
     expect(general.map((item) => item.id)).toContain(nobody.id);
     expect(general.map((item) => item.id)).not.toContain(mine.id);
+    expect(general.find((item) => item.id === nobody.id)).toMatchObject({ awaitingItAdmin: true, actingItAdmins: [] });
+    expect(h.codeOf(await h.list({ scope: 'GENERAL' }).expect(422))).toBe('VALIDATION_ERROR');
     expect(all.map((item) => item.id)).toEqual(expect.arrayContaining([mine.id, nobody.id]));
     expect(all.map((item) => item.createdAt)).toEqual([...all.map((item) => item.createdAt)].sort());
   });
 
-  it('US-01-11 AC-8: when the IT Admin in charge has left, the tasks go to the general queue and the audit keeps who was in charge', async () => {
+  it('QĐ-118d/e: when the primary leaves, tasks await an appointment, retain their recorded default and refuse outside execution', async () => {
     const a4Employee = await h.person('E-A4');
-    await h.account('E-A4', a4Employee, 'IT_ADMIN');
-    await h.department('P-OLD', a4Employee);
+    const a4 = await h.account('E-A4', a4Employee, 'IT_ADMIN');
+    const oldDepartment = await h.department('P-OLD', a4Employee);
     const e8 = await h.member('P-OLD', 'E-8', designer);
-    const { task: made } = await fresh(e8);
-    expect(made).toMatchObject({ defaultResponsibleEmployeeId: a4Employee, inGeneralQueue: false });
+    const { task: made } = await fresh(e8, 5, a4, oldDepartment.id);
+    expect(made).toMatchObject({ defaultResponsibleEmployeeId: a4Employee, awaitingItAdmin: false });
 
     await h.ctx.sql.query(`UPDATE employees SET status = 'TERMINATED' WHERE id = $1`, [a4Employee]);
 
     const now = await task(made.id);
-    const general = h.dataOf<{ items: TaskWire[] }>(
-      await h.list({ scope: 'GENERAL', pageSize: 100 }).expect(200),
-    ).items;
-    expect(now).toMatchObject({ defaultResponsibleEmployeeId: a4Employee, inGeneralQueue: true });
+    const general = h.dataOf<{ items: TaskWire[] }>(await h.list({ scope: 'ALL', pageSize: 100 }).expect(200)).items;
+    expect(now).toMatchObject({ defaultResponsibleEmployeeId: a4Employee, awaitingItAdmin: true, actingItAdmins: [] });
     expect(general.map((item) => item.id)).toContain(made.id);
     expect((await h.auditEvents('ProvisioningTask', made.id))[0].after).toMatchObject({
       defaultResponsibleEmployeeId: a4Employee,
     });
-    expect(taskOf(await h.claim(made.id, a3).expect(200)).status).toBe('IN_PROGRESS');
-
-    const later = await fresh(e8);
-    expect(later.task).toMatchObject({ defaultResponsibleEmployeeId: null, inGeneralQueue: true });
+    expect(h.codeOf(await h.claim(made.id, a3).expect(403))).toBe('PROVISIONING.NOT_IN_CHARGE');
+    const deniedTarget = await k2();
+    expect(
+      h.codeOf(
+        await h
+          .grant(
+            {
+              requestId: h.gate.grantable(e8, deniedTarget.planId, oldDepartment.id),
+              subscriptionId: deniedTarget.subscriptionId,
+            },
+            a3,
+          )
+          .expect(403),
+      ),
+    ).toBe('PROVISIONING.NOT_IN_CHARGE');
+    const cover = h.dataOf<{ substitute: { id: string } }>(
+      await request(h.server())
+        .post(`/api/v1/departments/${oldDepartment.id}/it-substitutes`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ substituteEmployeeId: a3.employeeId, reason: 'Primary departed' })
+        .expect(201),
+    ).substitute.id;
+    try {
+      expect(taskOf(await h.claim(made.id, a3).expect(200)).status).toBe('IN_PROGRESS');
+      const later = await fresh(e8, 5, a3, oldDepartment.id);
+      expect(later.task).toMatchObject({ defaultResponsibleEmployeeId: a3.employeeId, awaitingItAdmin: false });
+    } finally {
+      await request(h.server())
+        .post(`/api/v1/department-it-substitutes/${cover}/end`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .expect(201);
+    }
   });
 
   it('US-01-11 AC-7: a change of the IT Admin in charge of a department reaches the tasks made after it, and leaves the earlier ones with who was in charge', async () => {
@@ -301,7 +370,7 @@ describe('the queue of provisioning tasks over HTTP (integration, real PostgreSQ
     const department = await h.department('P-SWAP', owner);
     const before = await h.member('P-SWAP', 'E-9', designer);
     const after = await h.member('P-SWAP', 'E-10', designer);
-    const { task: earlier } = await fresh(before);
+    const { task: earlier } = await fresh(before, 5, ownerAccount, department.id);
     expect(earlier.defaultResponsibleEmployeeId).toBe(owner);
 
     // The IT Admin in charge of a department is named by the Super Admin (QĐ-87): the IT Admin only reads it.
@@ -310,56 +379,82 @@ describe('the queue of provisioning tasks over HTTP (integration, real PostgreSQ
       .set({ Authorization: `Bearer ${h.admin}` })
       .send({ itAdminEmployeeId: next })
       .expect(200);
-    const { task: later } = await fresh(after);
+    const { task: later } = await fresh(after, 5, nextAccount, department.id);
 
     expect(later.defaultResponsibleEmployeeId).toBe(next);
-    expect((await task(earlier.id)).defaultResponsibleEmployeeId).toBe(owner);
+    expect((await task(earlier.id, nextAccount)).defaultResponsibleEmployeeId).toBe(owner);
     expect(
       h
         .dataOf<{ items: TaskWire[] }>(await h.list({ scope: 'MINE', pageSize: 100 }, a3).expect(200))
         .items.map((item) => item.id),
     ).not.toContain(later.id);
-    // Two more IT Admins would change who is "the only one who can act" in the cases that follow: they leave the stage.
-    await h.ctx.sql.query(`UPDATE app_users SET status = 'LOCKED' WHERE id = ANY($1::uuid[])`, [
-      [ownerAccount.appUserId, nextAccount.appUserId],
-    ]);
   });
 
   it('two IT Admins completing one task at once: one completes it, the other is told it is not in progress', async () => {
     const { task: made } = await taken();
+    const cover = h.dataOf<{ substitute: { id: string } }>(
+      await request(h.server())
+        .post(`/api/v1/departments/${departmentId}/it-substitutes`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ substituteEmployeeId: a3.employeeId, reason: 'Short leave coverage for the primary IT Admin' })
+        .expect(201),
+    ).substitute.id;
+    try {
+      const [first, second] = await queuedOnTask(made.id, [
+        () => h.complete(made.id, { evidence: 'a' }, h.it1),
+        () => h.complete(made.id, { evidence: 'b' }, a3),
+      ]);
 
-    const [first, second] = await queuedOnTask(made.id, [
-      () => h.complete(made.id, { evidence: 'a' }, h.it1),
-      () => h.complete(made.id, { evidence: 'b' }, a3),
-    ]);
-
-    expect(first.status).toBe(200);
-    expect(second.status).toBe(409);
-    expect(h.codeOf(second)).toBe('PROVISIONING_TASK.NOT_IN_PROGRESS');
-    expect(await task(made.id)).toMatchObject({ status: 'COMPLETED', completedBy: h.it1.appUserId, evidence: 'a' });
-    expect(
-      (await h.auditEvents('ProvisioningTask', made.id)).filter((event) => event.action.endsWith('COMPLETED')),
-    ).toHaveLength(1);
+      expect(first.status).toBe(200);
+      expect(second.status).toBe(409);
+      expect(h.codeOf(second)).toBe('PROVISIONING_TASK.NOT_IN_PROGRESS');
+      expect(await task(made.id)).toMatchObject({ status: 'COMPLETED', completedBy: h.it1.appUserId, evidence: 'a' });
+      expect(
+        (await h.auditEvents('ProvisioningTask', made.id)).filter((event) => event.action.endsWith('COMPLETED')),
+      ).toHaveLength(1);
+    } finally {
+      await request(h.server())
+        .post(`/api/v1/department-it-substitutes/${cover}/end`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .expect(201);
+    }
   });
 
   it('two IT Admins taking one task at once: both are answered, the second takes it over, and both are recorded', async () => {
-    const { task: made } = await fresh();
+    const { task: made } = await freshInQueue();
+    const cover = h.dataOf<{ substitute: { id: string } }>(
+      await request(h.server())
+        .post(`/api/v1/departments/${departmentId}/it-substitutes`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ substituteEmployeeId: a3.employeeId, reason: 'Short leave coverage for the primary IT Admin' })
+        .expect(201),
+    ).substitute.id;
+    try {
+      const priorClaims = (await h.auditEvents('ProvisioningTask', made.id)).filter((event) =>
+        event.action.endsWith('CLAIMED'),
+      ).length;
 
-    const answers = await queuedOnTask(made.id, [() => h.claim(made.id, h.it1), () => h.claim(made.id, a3)]);
+      const answers = await queuedOnTask(made.id, [() => h.claim(made.id, h.it1), () => h.claim(made.id, a3)]);
 
-    expect(answers.map((answer) => answer.status)).toEqual([200, 200]);
-    expect(await task(made.id)).toMatchObject({ status: 'IN_PROGRESS', claimedBy: a3.appUserId });
-    const claims = (await h.auditEvents('ProvisioningTask', made.id)).filter((event) =>
-      event.action.endsWith('CLAIMED'),
-    );
-    expect(claims).toHaveLength(2);
-    // The order of the queue, not the clock of two events, says who was first: the first found nobody, the second took it over.
-    expect(claims.find((event) => event.actor_app_user_id === h.it1.appUserId)?.before).toMatchObject({
-      claimedBy: null,
-    });
-    expect(claims.find((event) => event.actor_app_user_id === a3.appUserId)?.before).toMatchObject({
-      claimedBy: h.it1.appUserId,
-    });
+      expect(answers.map((answer) => answer.status)).toEqual([200, 200]);
+      expect(await task(made.id)).toMatchObject({ status: 'IN_PROGRESS', claimedBy: a3.appUserId });
+      const claims = (await h.auditEvents('ProvisioningTask', made.id))
+        .filter((event) => event.action.endsWith('CLAIMED'))
+        .slice(priorClaims);
+      expect(claims).toHaveLength(2);
+      // The order of the queue, not the clock of two events, says who was first: the first found nobody, the second took it over.
+      expect(claims.find((event) => event.actor_app_user_id === h.it1.appUserId)?.before).toMatchObject({
+        claimedBy: null,
+      });
+      expect(claims.find((event) => event.actor_app_user_id === a3.appUserId)?.before).toMatchObject({
+        claimedBy: h.it1.appUserId,
+      });
+    } finally {
+      await request(h.server())
+        .post(`/api/v1/department-it-substitutes/${cover}/end`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .expect(201);
+    }
   });
 
   it('answers 404 for a task that does not exist, and 422 for an id that is not one', async () => {
@@ -388,30 +483,27 @@ describe('the queue of provisioning tasks over HTTP (integration, real PostgreSQ
     expect(await task(made.id)).toMatchObject({ status: 'IN_PROGRESS', claimedBy: h.it1.appUserId });
   });
 
-  it('QĐ-77m (US-01-05 AC-12): an IT Admin cannot work their own task while another IT Admin can, and can when none can, marked as such', async () => {
+  it('QĐ-118h: the acting IT Admin works their approved own task, an outside IT Admin cannot, and self-execution is audited and told to the Super Admin', async () => {
     const { task: own } = await freshInQueue(a1Employee);
 
-    expect(h.codeOf(await h.claim(own.id, a1).expect(403))).toBe('PROVISIONING.ANOTHER_IT_ADMIN_NEEDED');
+    expect(h.codeOf(await h.claim(own.id, a3).expect(403))).toBe('PROVISIONING.NOT_IN_CHARGE');
     expect((await task(own.id)).status).toBe('QUEUED');
     expect(taskOf(await h.claim(own.id, h.it1).expect(200)).status).toBe('IN_PROGRESS');
-    expect(h.codeOf(await h.complete(own.id, { evidence: 'x' }, a1).expect(403))).toBe(
-      'PROVISIONING.ANOTHER_IT_ADMIN_NEEDED',
-    );
-    expect(h.codeOf(await h.fail(own.id, { reason: 'x' }, a1).expect(403))).toBe(
-      'PROVISIONING.ANOTHER_IT_ADMIN_NEEDED',
-    );
-
-    const { subscriptionId, planId } = await k2();
-    // One account is locked; the other is still active but its person has left: neither counts.
-    await h.ctx.sql.query(`UPDATE app_users SET status = 'LOCKED' WHERE id = $1`, [h.it1.appUserId]);
-    await h.ctx.sql.query(`UPDATE employees SET status = 'TERMINATED' WHERE id = $1`, [a3.employeeId]);
-    const alone = await h.granted(a1Employee, planId, { subscriptionId, account: a1 });
-
-    expect(taskOf(await h.claim(alone.id, a1).expect(200)).status).toBe('IN_PROGRESS');
+    expect(h.codeOf(await h.complete(own.id, { evidence: 'x' }, a3).expect(403))).toBe('PROVISIONING.NOT_IN_CHARGE');
+    expect(h.codeOf(await h.fail(own.id, { reason: 'x' }, a3).expect(403))).toBe('PROVISIONING.NOT_IN_CHARGE');
     expect(
-      taskOf(await h.complete(alone.id, { evidence: 'tự làm vì không còn IT Admin khác' }, a1).expect(200)).status,
+      taskOf(
+        await h.complete(own.id, { evidence: 'Approved own request completed by the acting IT Admin' }, a1).expect(200),
+      ).status,
     ).toBe('COMPLETED');
-    const events = await h.auditEvents('ProvisioningTask', alone.id);
+    const events = await h.auditEvents('ProvisioningTask', own.id);
     expect(events.at(-1)).toMatchObject({ action: 'PROVISIONING_TASK.COMPLETED', after: { selfExecuted: true } });
+    expect(
+      await h.ctx.sql.query(
+        `SELECT id FROM in_app_notifications WHERE code = 'IT_ADMIN_SELF_EXECUTED'
+        AND subject_id = $1 AND recipient_employee_id = $2`,
+        [own.id, h.seed.superAdmin.employeeId],
+      ),
+    ).toMatchObject({ rowCount: 1 });
   });
 });

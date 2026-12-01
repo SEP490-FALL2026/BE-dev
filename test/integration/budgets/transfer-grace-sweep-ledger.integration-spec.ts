@@ -70,6 +70,7 @@ describe('the revocation the sweep opens and the commitment of the old right (in
   const unit = async (): Promise<Unit> => {
     counter += 1;
     const u = await h.departmentWithHead(`P-GL${counter}`);
+    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(u, { total: 500 * M });
     await h.ctx.sql.query(`UPDATE employee_placements SET valid_from = '2026-01-05' WHERE employee_id = $1`, [
       u.member.employeeId,
@@ -182,7 +183,8 @@ describe('the revocation the sweep opens and the commitment of the old right (in
     await h.setPayments(sent.id, { amount: 5 * M });
     await h.sendOn([sent.id], dest.head.account).expect(201);
     await h.decideSpend(sent.id, { decision: 'APPROVE' }, h.boss.account).expect(200);
-    await h.grant({ requestId: sent.id, subscriptionId }).expect(201);
+    // The person is in the new department now: its IT Admin in charge works the grant (QĐ-118d).
+    await h.grant({ requestId: sent.id, subscriptionId }, it2).expect(201);
   };
   /** A department the person moves to, with a budget and an IT Admin in charge. */
   const destination = async (): Promise<Unit> => {

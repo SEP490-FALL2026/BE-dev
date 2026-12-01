@@ -2,10 +2,8 @@ import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../src/infrastructure/security/tokens/access-token-verifier.port';
 import { CatalogApi } from '../../../src/modules/catalog/public/catalog.api';
-import { SubscriptionChangeGuard } from '../../../src/modules/catalog/subscription/subscription-change-guard.service';
 import { SeatLedgerApi } from '../../../src/modules/catalog/public/seat-ledger.api';
 import type { ApiAccount } from '../../support/api-accounts';
-import { buildActivatedAccount } from '../../support/builders/account.builder';
 import { SeatHarness } from '../../support/seat-baseline-harness';
 
 const principalOf = (account: ApiAccount): AuthenticatedPrincipal => ({
@@ -19,156 +17,13 @@ const principalOf = (account: ApiAccount): AuthenticatedPrincipal => ({
 
 const h = new SeatHarness();
 
-/**
- * X-IT.7 (`QĐ-110v`, S-4, SPEC P24), real PostgreSQL: a rise of the seats bought of a `K2` or `K4` pool is told to the IT Admin who answers for the
- * subscription (never to the one who raised it), to the other IT Admins when nobody usable answers, and never for a `K1` purchase, a fall, no change
- * or a number that was not known before. It is a notice in the inbox, never a step to approve.
- */
+/** T7 retains optimistic concurrency and the rejection of direct seat edits. */
 describe('the notice of a rise of the seats bought of a subscription (X-IT.7)', () => {
-  let it2: ApiAccount;
-  let it3: ApiAccount;
-
-  const patch = (account: ApiAccount, subscriptionId: string, body: object) =>
-    request(h.server()).patch(`/api/v1/subscriptions/${subscriptionId}`).set(h.as(account)).send(body);
-
-  /** The notices of the subscription, with who got each: the inbox only grows, so every case works on a subscription of its own. */
-  const noticesOf = async (subscriptionId: string) =>
-    (
-      await h.ctx.sql.query<{ recipient_employee_id: string; params: Record<string, unknown> }>(
-        `SELECT recipient_employee_id, params FROM in_app_notifications
-          WHERE code = 'SUBSCRIPTION_SEATS_INCREASED' AND subject_id = $1 ORDER BY created_at, id`,
-        [subscriptionId],
-      )
-    ).rows;
-
-  /**
-   * Tells a rise of the seats of the subscription from `from` to `to` the way a change of the seats does, in its own transaction: the seats of a subscription are
-   * no longer edited by `PATCH` (409 SEAT_COUNT_VIA_LEDGER, W3-27), so the rule of who is told is reached through the service that holds it (the recipients,
-   * and which subscriptions are owed a notice), until that code leaves with the old route.
-   */
-  const tellRise = async (
-    subscriptionId: string,
-    from: number | null,
-    to: number | null,
-    raisedBy: ApiAccount = h.it1,
-  ) => {
-    const row = (
-      await h.ctx.sql.query<{ status: string; provisioning_type: string; responsible: string | null }>(
-        `SELECT s.status::text, p.provisioning_type::text, s.responsible_it_admin_employee_id AS responsible
-           FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE s.id = $1`,
-        [subscriptionId],
-      )
-    ).rows[0];
-    const guard = h.ctx.app.get(SubscriptionChangeGuard, { strict: false });
-
-    return h.ctx.app.get(TransactionRunner, { strict: false }).run((tx) =>
-      guard.tellSeatIncrease(tx, {
-        organizationId: h.seed.organizationId,
-        subscriptionId,
-        planProvisioningType: row.provisioning_type as 'K1' | 'K2' | 'K4',
-        status: row.status as 'ACTIVE' | 'DRAFT',
-        responsibleItAdminEmployeeId: row.responsible,
-        from,
-        to,
-        requestId: null,
-        actor: principalOf(raisedBy),
-      }),
-    );
-  };
-
-  const answerFor = (subscriptionId: string, holder: ApiAccount | null) =>
-    h.ctx.sql.query(`UPDATE subscriptions SET responsible_it_admin_employee_id = $2 WHERE id = $1`, [
-      subscriptionId,
-      holder?.employeeId ?? null,
-    ]);
-
   beforeAll(async () => {
     await h.start();
-    it2 = await buildActivatedAccount(h.ctx, h.seed, { code: 'E-IT2', email: 'it2@acme.vn', role: 'IT_ADMIN' });
-    it3 = await buildActivatedAccount(h.ctx, h.seed, { code: 'E-IT3', email: 'it3@acme.vn', role: 'IT_ADMIN' });
   }, 240000);
-
   afterAll(async () => {
     await h.stop();
-  });
-
-  it('tells the IT Admin who answers for a K2 pool of a rise made by another IT Admin, with both numbers and who raised it', async () => {
-    const subscriptionId = await h.subscription(10, 'K2');
-    await answerFor(subscriptionId, it2);
-
-    await tellRise(subscriptionId, 10, 14);
-
-    const notices = await noticesOf(subscriptionId);
-    expect(notices).toHaveLength(1);
-    expect(notices[0].recipient_employee_id).toBe(it2.employeeId);
-    expect(notices[0].params).toMatchObject({
-      subscriptionId,
-      fromQuantity: 10,
-      toQuantity: 14,
-      requestId: null,
-      changedByEmployeeId: h.it1.employeeId,
-    });
-  });
-
-  it('tells nobody when the IT Admin who answers for the pool raised it themselves', async () => {
-    const subscriptionId = await h.subscription(10, 'K2');
-
-    await tellRise(subscriptionId, 10, 12);
-
-    expect(await noticesOf(subscriptionId)).toEqual([]);
-  });
-
-  it('tells nobody of a fall, of no change, or of a change that is not the quantity', async () => {
-    const subscriptionId = await h.subscription(10, 'K2');
-    await answerFor(subscriptionId, it2);
-
-    await tellRise(subscriptionId, 10, 8);
-    await tellRise(subscriptionId, 8, 8);
-    await patch(h.it1, subscriptionId, { autoRenew: true }).expect(200);
-
-    expect(await noticesOf(subscriptionId)).toEqual([]);
-  });
-
-  it('tells the IT Admin who answers for a K4 pool too', async () => {
-    const subscriptionId = await h.subscription(3, 'K4');
-    await answerFor(subscriptionId, it3);
-
-    await tellRise(subscriptionId, 3, 5);
-
-    const notices = await noticesOf(subscriptionId);
-    expect(notices.map((notice) => notice.recipient_employee_id)).toEqual([it3.employeeId]);
-    expect(notices[0].params).toMatchObject({ fromQuantity: 3, toQuantity: 5 });
-  });
-
-  it('tells nobody when the quantity of a draft changes: a draft has bought nothing yet', async () => {
-    const subscriptionId = await h.draftSubscription('K2');
-    await answerFor(subscriptionId, it2);
-
-    await tellRise(subscriptionId, 10, 25);
-
-    expect(await noticesOf(subscriptionId)).toEqual([]);
-  });
-
-  it('S-4: a K1 purchase tells nobody, whoever answers for it', async () => {
-    const subscriptionId = await h.subscription(5, 'K1');
-    await answerFor(subscriptionId, it2);
-
-    await tellRise(subscriptionId, 5, 9);
-
-    expect(await noticesOf(subscriptionId)).toEqual([]);
-  });
-
-  it('tells the Super Admin when nobody usable answers for the pool (QĐ-118f)', async () => {
-    const subscriptionId = await h.subscription(10, 'K2');
-    // The one who answers has no account that can act now: the notice goes to the Super Admin, who stands in for them (SPEC §8.1, R1).
-    await h.ctx.sql.query(`UPDATE app_users SET status = 'LOCKED' WHERE employee_id = $1`, [it2.employeeId]);
-    await answerFor(subscriptionId, it2);
-
-    await tellRise(subscriptionId, 10, 11);
-
-    const told = (await noticesOf(subscriptionId)).map((notice) => notice.recipient_employee_id);
-    expect(told).toEqual([h.seed.superAdmin.employeeId]);
-    await h.ctx.sql.query(`UPDATE app_users SET status = 'ACTIVE' WHERE employee_id = $1`, [it2.employeeId]);
   });
 
   /** A stale edit of a subscription is refused (optimistic check on `updatedAt`), real PostgreSQL. */

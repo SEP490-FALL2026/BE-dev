@@ -1,5 +1,7 @@
+import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
+import { SubscriptionPeriodApi } from '../../../src/modules/catalog/public/subscription-period.api';
 import type { ApiAccount } from '../../support/api-accounts';
-import { buildActivatedAccount } from '../../support/builders/account.builder';
+import { buildActivatedAccount, principalOf } from '../../support/builders/account.builder';
 import { RevocationHarness } from '../../support/revocation-harness';
 import { takeOwnerOff } from '../../support/shared-pool-subscription';
 import { carry, nextPeriod } from '../../support/subscription-periods';
@@ -19,6 +21,44 @@ describe('G9-01 the shared pool between a renewal recorded and the next period (
   let people: string[] = [];
   let answering: ApiAccount;
   const person = (): string => people.shift() as string;
+
+  /**
+   * The next period of `previousId` as a renewal records it (W3): its lines are made, with `seats` bought on each, so the seats of the next
+   * period are in the ledger and the grant can buy one there (`carryOrBuy`). The rights are carried by `carry`, as before.
+   */
+  const nextWithLines = async (
+    previousId: string,
+    startsOn: string,
+    seats: number,
+    billingCycle: 'MONTHLY' | 'ANNUAL' = 'MONTHLY',
+  ): Promise<string> => {
+    const actor = await principalOf(h.ctx, h.it1.accessToken);
+    const periods = h.ctx.app.get(SubscriptionPeriodApi);
+    const live = (await periods.linesOfSubscription(previousId)).filter((line) => line.closedReason === null);
+    const next = await h.ctx.app.get(TransactionRunner).run((tx) =>
+      periods.recordNextPeriod(tx, actor, {
+        previousSubscriptionId: previousId,
+        lines: live.map((line) => ({ previousLineId: line.id, quantity: seats })),
+        billingCycle,
+        startDate: startsOn,
+        autoRenew: billingCycle === 'ANNUAL',
+        allowsMidTermReduction: false,
+      }),
+    );
+
+    return next.subscriptionId;
+  };
+  /** The seats bought of a subscription as its ledger holds them (`seat_changes`), whatever the day. */
+  const ledgerOf = async (subscriptionId: string): Promise<number> =>
+    Number(
+      (
+        await h.ctx.sql.query<{ seats: string }>(
+          `SELECT COALESCE(sum(c.delta), 0) AS seats FROM seat_changes c JOIN subscription_lines l ON l.id = c.subscription_line_id
+            WHERE l.subscription_id = $1`,
+          [subscriptionId],
+        )
+      ).rows[0].seats,
+    );
 
   beforeAll(async () => {
     await h.start();
@@ -41,7 +81,7 @@ describe('G9-01 the shared pool between a renewal recorded and the next period (
     await h.seat({ subscriptionId: running }, code());
     await h.seat({ subscriptionId: running }, code());
     const startsOn = h.inDays(30);
-    const next = await nextPeriod(h, running, 'ACTIVE', startsOn);
+    const next = await nextWithLines(running, startsOn, 2);
     await carry(h, running, next, startsOn);
 
     const capacity = await h.grant({ requestId: h.gate.grantable(person(), planId) }).expect(409);
@@ -49,11 +89,11 @@ describe('G9-01 the shared pool between a renewal recorded and the next period (
     expect(h.detailsOf(capacity)).toEqual({ freeSeatsInPool: 0 });
 
     // The seat it buys goes on into the next period (FX2-R1): no department owns it (QĐ-113g), so it is the pool and buys that seat for the person too.
-    const bought = await h.grant({ requestId: h.gate.grantable(person(), planId), purchase: {} }).expect(201);
+    const bought = await h.grant({ requestId: await h.realGrantable(person(), planId), purchase: {} }).expect(201);
     expect(h.dataOf<{ task: { purchase: { kind: string } | null } }>(bought).task.purchase).toMatchObject({
       kind: 'POOL_TOP_UP',
     });
-    expect(await purchasedOf(next)).toBe(3);
+    expect(await ledgerOf(next)).toBe(3);
   });
 
   it('B2B-02 the seats carried to a next period not started yet are the same seats: ten seats and four people leave six free, not twelve', async () => {
@@ -75,11 +115,11 @@ describe('G9-01 the shared pool between a renewal recorded and the next period (
     const planId = await h.planOf(running);
     await h.seat({ subscriptionId: running }, code());
     const startsOn = h.inDays(30);
-    const next = await nextPeriod(h, running, 'ACTIVE', startsOn);
+    // The next period buys two seats: the extra one is not free today, so the grant that buys is recorded on the period that runs.
+    const next = await nextWithLines(running, startsOn, 2);
     await carry(h, running, next, startsOn);
-    await h.ctx.sql.query(`UPDATE subscriptions SET purchased_quantity = 2 WHERE id = $1`, [next]);
 
-    const bought = await h.grant({ requestId: h.gate.grantable(person(), planId), purchase: {} }).expect(201);
+    const bought = await h.grant({ requestId: await h.realGrantable(person(), planId), purchase: {} }).expect(201);
 
     const task = h.dataOf<{ task: { assignmentId: string; purchase: { kind: string } | null } }>(bought).task;
     expect(task.purchase).toMatchObject({ kind: 'POOL_TOP_UP' });
@@ -199,12 +239,11 @@ describe('G9-01 the shared pool between a renewal recorded and the next period (
     const planId = await h.planOf(running);
     await h.seat({ subscriptionId: running }, code());
     const startsOn = h.inDays(30);
-    const next = await nextPeriod(h, running, 'ACTIVE', startsOn);
+    const next = await nextWithLines(running, startsOn, 2);
     await carry(h, running, next, startsOn);
-    await sizeNext(next, 2);
 
     const { assignmentId } = taskOf(
-      await h.grant({ requestId: h.gate.grantable(person(), planId), purchase: {} }).expect(201),
+      await h.grant({ requestId: await h.realGrantable(person(), planId), purchase: {} }).expect(201),
     );
 
     expect((await successorsOf(assignmentId)).map((row) => row.subscription_id)).toEqual([next]);
@@ -244,16 +283,15 @@ describe('G9-01 the shared pool between a renewal recorded and the next period (
     const planId = await h.planOf(running);
     for (let index = 0; index < 4; index += 1) await h.seat({ subscriptionId: running }, code());
     const startsOn = h.inDays(30);
-    const next = await nextPeriod(h, running, 'ACTIVE', startsOn);
+    const next = await nextWithLines(running, startsOn, 4);
     await carry(h, running, next, startsOn);
-    await sizeNext(next, 4);
 
-    await h.grant({ requestId: h.gate.grantable(person(), planId) }).expect(201);
+    await h.grant({ requestId: await h.realGrantable(person(), planId) }).expect(201);
 
     expect(await heldOn(running, h.today())).toBe(5);
     expect(await heldOn(next, startsOn)).toBe(5);
     // The seat the grant needs on the next period is bought there, one seat (QĐ-113g: every subscription is the shared pool).
-    expect(await purchasedOf(next)).toBe(5);
+    expect(await ledgerOf(next)).toBe(5);
   });
 
   const purchasedOf = async (subscriptionId: string): Promise<number> =>
@@ -267,7 +305,7 @@ describe('G9-01 the shared pool between a renewal recorded and the next period (
     (
       await h.ctx.sql.query<{ recipient_employee_id: string; params: Record<string, unknown> }>(
         `SELECT recipient_employee_id, params FROM in_app_notifications
-          WHERE code = 'SUBSCRIPTION_SEATS_INCREASED' AND subject_id = $1 ORDER BY created_at, id`,
+          WHERE code = 'SUBSCRIPTION_SEATS_BOUGHT' AND subject_id = $1 ORDER BY created_at, id`,
         [subscriptionId],
       )
     ).rows;
@@ -282,11 +320,10 @@ describe('G9-01 the shared pool between a renewal recorded and the next period (
     const planId = await h.planOf(running);
     for (let index = 0; index < 4; index += 1) await h.seat({ subscriptionId: running }, code());
     const startsOn = h.inDays(30);
-    const next = await nextPeriod(h, running, 'ACTIVE', startsOn);
-    await carry(h, running, next, startsOn);
     // The adjustment bought exactly the 4 seats needed, so the next period is full while the period that runs has 6 free.
-    await sizeNext(next, 4);
-    const requestId = h.gate.grantable(person(), planId);
+    const next = await nextWithLines(running, startsOn, 4);
+    await carry(h, running, next, startsOn);
+    const requestId = await h.realGrantable(person(), planId);
 
     const created = await h.grant({ requestId }).expect(201);
 
@@ -294,15 +331,19 @@ describe('G9-01 the shared pool between a renewal recorded and the next period (
     expect(await successorsOf(assignmentId)).toEqual([
       { subscription_id: next, source: 'RENEWAL_CARRY', valid_from: startsOn },
     ]);
-    expect(await purchasedOf(next)).toBe(5);
-    expect(await purchasedOf(running)).toBe(10);
+    expect(await ledgerOf(next)).toBe(5);
+    expect(await ledgerOf(running)).toBe(10);
     expect(await heldOn(running, h.today())).toBe(5);
     expect(await heldOn(next, startsOn)).toBe(5);
-    // The IT Admin who answers for the pool is told of the seat bought for the next period, with the request it was bought for.
+    // The IT Admin who answers for the pool is told of the seat bought for the next period (QĐ-110v, QĐ-115h).
     const notices = await risesOf(next);
     expect(notices).toHaveLength(1);
     expect(notices[0].recipient_employee_id).toBe(answering.employeeId);
-    expect(notices[0].params).toMatchObject({ subscriptionId: next, fromQuantity: 4, toQuantity: 5, requestId });
+    expect(notices[0].params).toMatchObject({
+      subscriptionId: next,
+      quantity: 1,
+      recordedByEmployeeId: h.it1.employeeId,
+    });
     expect(await risesOf(running)).toEqual([]);
   });
 
@@ -324,25 +365,27 @@ describe('G9-01 the shared pool between a renewal recorded and the next period (
     const planId = await h.planOf(running);
     for (let index = 0; index < 4; index += 1) await h.seat({ subscriptionId: running }, code());
     const startsOn = period?.startsOn ?? h.inDays(30);
-    const next = await nextPeriod(h, running, 'ACTIVE', startsOn);
+    const next = await nextWithLines(running, startsOn, 4, period ? 'ANNUAL' : 'MONTHLY');
     await carry(h, running, next, startsOn);
-    await sizeNext(next, 4);
 
     return { next, planId, startsOn };
   };
-  const grantEndingOn = (planId: string, expectedEndDate: string) =>
+  const grantEndingOn = async (planId: string, expectedEndDate: string) =>
     h
       .grant({
-        requestId: h.gate.answer({
-          status: 'GRANTABLE',
-          seat: 'PERSONAL',
-          employeeId: person(),
-          planId,
-          departmentId: h.gate.defaultDepartmentId,
-          expectedEndDate,
-          termMonths: 3,
-          termBound: true,
-        }),
+        requestId: h.gate.answer(
+          {
+            status: 'GRANTABLE',
+            seat: 'PERSONAL',
+            employeeId: person(),
+            planId,
+            departmentId: h.gate.defaultDepartmentId,
+            expectedEndDate,
+            termMonths: 3,
+            termBound: true,
+          },
+          await h.realRequestId(),
+        ),
       })
       .expect(201);
 
@@ -352,7 +395,7 @@ describe('G9-01 the shared pool between a renewal recorded and the next period (
     const { assignmentId } = taskOf(await grantEndingOn(planId, startsOn));
 
     expect(await successorsOf(assignmentId)).toEqual([]);
-    expect(await purchasedOf(next)).toBe(4);
+    expect(await ledgerOf(next)).toBe(4);
     expect(await risesOf(next)).toEqual([]);
     expect(await heldOn(next, startsOn)).toBe(4);
   });
@@ -363,7 +406,7 @@ describe('G9-01 the shared pool between a renewal recorded and the next period (
     const { assignmentId } = taskOf(await grantEndingOn(planId, h.inDays(40)));
 
     expect((await successorsOf(assignmentId)).map((row) => row.subscription_id)).toEqual([next]);
-    expect(await purchasedOf(next)).toBe(5);
+    expect(await ledgerOf(next)).toBe(5);
     expect(await risesOf(next)).toHaveLength(1);
     expect(await heldOn(next, startsOn)).toBe(5);
   });
@@ -375,7 +418,7 @@ describe('G9-01 the shared pool between a renewal recorded and the next period (
     const { assignmentId } = taskOf(await grantEndingOn(planId, startsOn));
 
     expect((await successorsOf(assignmentId)).map((row) => row.subscription_id)).toEqual([next]);
-    expect(await purchasedOf(next)).toBe(5);
+    expect(await ledgerOf(next)).toBe(5);
     expect(await risesOf(next)).toHaveLength(1);
     expect(await heldOn(next, startsOn)).toBe(5);
   });
@@ -387,7 +430,7 @@ describe('G9-01 the shared pool between a renewal recorded and the next period (
     const { assignmentId } = taskOf(await grantEndingOn(planId, renewalOn));
 
     expect(await successorsOf(assignmentId)).toEqual([]);
-    expect(await purchasedOf(next)).toBe(4);
+    expect(await ledgerOf(next)).toBe(4);
     expect(await risesOf(next)).toEqual([]);
     expect(await heldOn(next, startsOn)).toBe(4);
   });
