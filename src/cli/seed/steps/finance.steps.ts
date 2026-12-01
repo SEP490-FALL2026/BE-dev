@@ -128,7 +128,7 @@ export const FINANCE_STEPS: readonly DemoStep[] = [
   { key: 'finance.cost-centers', title: 'Cost Center của phòng (Finance)', needs: ['org.accounts'], run: costCenters },
   {
     key: 'finance.tax-profile',
-    title: 'Hồ sơ thuế của sáu nhà cung cấp (Finance)',
+    title: 'Hồ sơ thuế nhà cung cấp theo fixture (Finance; v5 không khai)',
     needs: ['catalog.applications'],
     run: taxProfile,
   },

@@ -24,13 +24,9 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
   | 'budgetLines'
   | 'budgetAdjustments'
 > = {
-  taxProfiles: [
-    { application: 'figma', group: 'T2', lines: [{ taxType: 'VAT', ratePercent: '10', deductible: true }] },
-    { application: 'm365', group: 'T2', lines: [{ taxType: 'VAT', ratePercent: '10', deductible: true }] },
-    { application: 'adobe', group: 'T2', lines: [{ taxType: 'VAT', ratePercent: '10', deductible: true }] },
-    { application: 'jira', group: 'T2', lines: [{ taxType: 'VAT', ratePercent: '10', deductible: true }] },
-    { application: 'zoom', group: 'T3', lines: [{ taxType: 'VAT', ratePercent: '10', deductible: true }] },
-  ],
+  // Owner 02/12/2026: v5 khai không hồ sơ thuế nào. Thẻ duyệt và màn xem trước ước tính thuế theo hồ sơ mặc định T2 (`DEFAULT_TAX_PROFILE`,
+  // `QĐ-60b`); kiểm tra ngân sách và khoản cam kết vẫn theo giá chưa thuế (`QĐ-97d`); Finance ghi dòng thuế theo chứng từ khi xác nhận hóa đơn.
+  taxProfiles: [],
   cycle: {
     annualCeiling: '6000000000',
     sharedPoolReserve: '300000000',
