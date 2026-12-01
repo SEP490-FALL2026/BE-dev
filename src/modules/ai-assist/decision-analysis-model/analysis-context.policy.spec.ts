@@ -60,6 +60,7 @@ describe('analysis fingerprint', () => {
       subjectKind: 'GROUP' as const,
       employeeId: 'member-' + index,
       facts: [
+        source.facts[0],
         {
           code: index === 19 ? ('SAME_GROUP_HELD' as const) : ('DEPT_HAS_EQUIVALENT' as const),
           label: 'fact ' + index,
@@ -73,5 +74,30 @@ describe('analysis fingerprint', () => {
     expect(context.wire.relationTasks).toHaveLength(12);
     expect(context.wire.facts[0]).toMatchObject({ label: 'fact 19', requestRef: 'R001' });
     expect(context.factPeople.get('F01')).toBe('member-19');
+    const stored = toStoredReadings(context, { readings: {}, relations: {}, pairs: {}, questions: {} });
+    expect(stored.relations).toEqual(
+      group.map(({ requestId, employeeId }) => ({
+        requestId,
+        lineEmployeeId: employeeId,
+        factCode: 'TERM',
+        relation: 'SILENT',
+        quote: null,
+      })),
+    );
+  });
+
+  it('keeps the shared purpose for group members with only a deterministic term', () => {
+    const termOnly = { ...source, subjectKind: 'GROUP' as const, facts: [source.facts[0]] };
+    const withQuoteableFacts = Array.from({ length: 12 }, (_, index) => ({
+      ...termOnly,
+      employeeId: `other-${index}`,
+      facts: [source.facts[0], { ...source.facts[1], code: 'DEPT_HAS_EQUIVALENT' as const }],
+    }));
+    const context = composeAnalysisContext([termOnly, ...withQuoteableFacts]);
+    expect(context.wire.relationTasks).toHaveLength(12);
+    const reading = { purpose: 'STATES_TASK' as const, quote: 'Prepare operational reporting' };
+    expect(
+      toStoredReadings(context, { readings: { R001: reading }, relations: {}, pairs: {}, questions: {} }).tasks,
+    ).toEqual(expect.arrayContaining([{ ...reading, requestId: source.requestId, lineEmployeeId: source.employeeId }]));
   });
 });

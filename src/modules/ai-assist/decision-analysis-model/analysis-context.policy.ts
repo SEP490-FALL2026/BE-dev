@@ -100,18 +100,21 @@ function composeGroup(rows: readonly AnalysisFacts[]): ComposedAnalysisContext {
       Number(b.facts.some((item) => item.code === 'SAME_GROUP_HELD')) -
       Number(a.facts.some((item) => item.code === 'SAME_GROUP_HELD')),
   );
-  const eligible = sorted
-    .flatMap((row) =>
-      row.facts.flatMap((entry) =>
-        (entry.code === 'TERM' || quoteableFacts.includes(entry.code as FactCode)) && row.employeeId
-          ? [{ source: row, code: entry.code as FactCode | 'TERM', label: truncate(entry.label, 500) }]
-          : [],
-      ),
-    )
-    .slice(0, 12);
-  const exposedFacts = eligible.filter(({ code }) => code !== 'TERM');
-  const facts = exposedFacts.map(({ code, label }, index) => ({ id: ref('F', index), code, label, requestRef }));
-  const people = new Set(eligible.flatMap(({ source }) => source.employeeId ?? []));
+  const candidates = sorted.flatMap((row) =>
+    row.facts.flatMap((entry) =>
+      (entry.code === 'TERM' || quoteableFacts.includes(entry.code as FactCode)) && row.employeeId
+        ? [{ employeeId: row.employeeId, code: entry.code as FactCode | 'TERM', label: entry.label }]
+        : [],
+    ),
+  );
+  const eligible = candidates.filter(({ code }) => code !== 'TERM').slice(0, 12);
+  const facts = eligible.map(({ code, label }, index) => ({
+    id: ref('F', index),
+    code,
+    label: truncate(label, 500),
+    requestRef,
+  }));
+  const people = new Set(candidates.slice(0, 12).map(({ employeeId }) => employeeId));
   const questions = sorted
     .filter((source) => source.employeeId && people.has(source.employeeId))
     .flatMap((source) =>
@@ -124,12 +127,7 @@ function composeGroup(rows: readonly AnalysisFacts[]): ComposedAnalysisContext {
   return {
     ...context,
     sources: [...rows],
-    factPeople: new Map(
-      facts.flatMap((fact, index) => {
-        const employee = exposedFacts[index].source.employeeId;
-        return employee ? [[fact.id, employee] as const] : [];
-      }),
-    ),
+    factPeople: new Map(facts.map((fact, index) => [fact.id, eligible[index].employeeId])),
     questionPeople: new Map(
       questionSlots.flatMap((slot, index) => {
         const employee = questions[index].source.employeeId;
