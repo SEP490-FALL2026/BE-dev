@@ -1,18 +1,17 @@
-import { SHARED_DEMO_V4 as fixture } from '../fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 as fixture } from '../fixture/shared-demo-v5';
 import { demoSteps } from '../seed-steps';
 import { issueCommands } from './saas-issues.steps';
 
 describe('SaaS issue scenarios', () => {
   const transition = (to: string) => ({ kind: 'TRANSITION', to });
 
-  it('keeps the original report and adds the four reports and a duplicate on the specified seats', () => {
+  it('reports five errors on seats the reporters hold: two new, one in progress, one waiting for the vendor, one resolved', () => {
     expect(fixture.saasIssues.map(({ key, reporter, plan, end }) => [key, reporter, plan, end])).toEqual([
-      ['ISSUE', 'NV-DEV1', 'postman-professional', 'NEW'],
-      ['ISSUE2', 'NV-DEV5', 'confluence-standard', 'IN_PROGRESS'],
-      ['ISSUE3', 'NV-ITO1', 'm365-basic', 'RESOLVED'],
-      ['ISSUE4', 'NV-BOD1', 'zoom-pro', 'REOPENED'],
-      ['ISSUE5', 'NV-BOD4', 'adobe-cc-teams', 'WAITING_PROVIDER'],
-      ['ISSUE5B', 'NV-BOD4', 'adobe-cc-teams', 'DUPLICATE'],
+      ['S01', 'NV-ENG1', 'slack-pro', 'NEW'],
+      ['S02', 'NV-DES1', 'figma-professional', 'NEW'],
+      ['S03', 'NV-ENG2', 'jira-standard', 'IN_PROGRESS'],
+      ['S04', 'NV-FINH', 'figma-professional', 'WAITING_PROVIDER'],
+      ['S05', 'NV-ENG3', 'm365-business-standard', 'RESOLVED'],
     ]);
   });
 

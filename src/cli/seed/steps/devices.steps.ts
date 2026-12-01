@@ -76,14 +76,63 @@ export function signatureRecordBody(documentId: string, noticeVersionId: string)
   return { documentId, noticeVersionId };
 }
 
+/** The two tools the collector can read and the application of the catalog each stands for; a tool whose application the fixture does not declare is left out. */
+const COLLECTOR_TOOLS = [
+  { tool: 'CLAUDE_CODE', application: 'claude' },
+  { tool: 'CODEX', application: 'chatgpt' },
+] as const;
+
 export function allowlistBody(ctx: DemoRunContext) {
+  const names = COLLECTOR_TOOLS.filter(({ application }) =>
+    ctx.fixture.applications.some((candidate) => candidate.key === application),
+  );
+  const only = names.length === COLLECTOR_TOOLS.length ? 'Claude Code and Codex only' : 'Codex only';
+
   return {
-    reason: '[SV] Simulated collector: Claude Code and Codex only',
-    aiTools: [
-      { tool: 'CLAUDE_CODE', applicationId: ctx.ids.applications.get('claude') },
-      { tool: 'CODEX', applicationId: ctx.ids.applications.get('chatgpt') },
-    ],
+    reason: `[${ctx.fixture.marker}] Simulated collector: ${only}`,
+    aiTools: names.map(({ tool, application }) => ({ tool, applicationId: ctx.ids.applications.get(application) })),
   };
+}
+
+/** Whether the machine runs, or ran, a key of the plan. */
+async function deviceRunsPlan(ctx: DemoRunContext, email: string, deviceId: string, planId: string): Promise<boolean> {
+  const rows = await listAll<{ plan: { id: string } }>(
+    ctx,
+    email,
+    `/device-activations?deviceId=${deviceId}&state=ALL`,
+  );
+
+  return rows.some((row) => row.plan.id === planId);
+}
+
+/** Whether the machine already runs the key of the lot the fixture names. */
+export async function deviceRunsLot(
+  ctx: DemoRunContext,
+  email: string,
+  deviceId: string,
+  lotKey: string,
+): Promise<boolean> {
+  const lot = ctx.fixture.lots.find(({ key }) => key === lotKey);
+  const planId = lot ? ctx.ids.plans.get(lot.plan) : undefined;
+
+  return planId !== undefined && deviceRunsPlan(ctx, email, deviceId, planId);
+}
+
+/** Runs the key of the lot on the machine: nothing to run it with, already running, or written now. */
+export async function runKeyOnDevice(
+  ctx: DemoRunContext,
+  email: string,
+  deviceId: string,
+  lotKey: string,
+): Promise<'missing' | 'present' | 'done'> {
+  const lot = ctx.fixture.lots.find(({ key }) => key === lotKey);
+  const planId = lot ? ctx.ids.plans.get(lot.plan) : undefined;
+  if (planId && (await deviceRunsPlan(ctx, email, deviceId, planId))) return 'present';
+  const keyId = await storeKeyId(ctx, lotKey);
+  if (!planId || !keyId) return 'missing';
+  await ctx.api.call(email, 'POST', `/devices/${deviceId}/activations`, { planId, licenseKeyId: keyId });
+
+  return 'done';
 }
 
 /** The IT Admin assigned to the holder's department performs registry and collector operations. */
@@ -166,9 +215,10 @@ function registryProblem(spec: DemoDevice, device: DeviceWire): string | null {
   return null;
 }
 
-function needsRegistryWrite(spec: DemoDevice, device: DeviceWire | undefined) {
+function needsRegistryWrite(spec: DemoDevice, device: DeviceWire | undefined, keyMissing: boolean) {
   return (
     !device ||
+    keyMissing ||
     (spec.signature && !device.signatureRecorded) ||
     (spec.changeTo && device.holder?.employeeCode !== spec.changeTo) ||
     (spec.retire && device.state !== 'RETIRED')
@@ -181,6 +231,8 @@ async function writeRegistry(
   spec: DemoDevice,
   device: DeviceWire,
 ): Promise<Result> {
+  if (spec.laterKeyOf && (await runKeyOnDevice(ctx, email, device.id, spec.laterKeyOf)) === 'missing')
+    return { status: 'conflict', label: `${spec.assetCode}: no key to run` };
   if (spec.signature && !device.signatureRecorded) await recordSignature(ctx, email, spec, device);
   if (spec.changeTo && device.holder?.employeeCode !== spec.changeTo) {
     const holderEmployeeId = ctx.ids.employees.get(spec.changeTo);
@@ -225,7 +277,8 @@ async function oneDevice(ctx: DemoRunContext, spec: DemoDevice): Promise<Result>
   if (!device) return { status: 'conflict', label: `${spec.assetCode}: not entered by the initial record` };
   const problem = registryProblem(spec, device);
   if (problem) return { status: 'conflict', label: `${spec.assetCode}: ${problem}` };
-  if (!needsRegistryWrite(spec, device)) return { status: 'present', label: spec.assetCode };
+  const keyMissing = spec.laterKeyOf ? !(await deviceRunsLot(ctx, email, device.id, spec.laterKeyOf)) : false;
+  if (!needsRegistryWrite(spec, device, keyMissing)) return { status: 'present', label: spec.assetCode };
   if (ctx.mode === 'plan') return { status: 'planned', label: spec.assetCode };
   return writeRegistry(ctx, email, spec, device);
 }

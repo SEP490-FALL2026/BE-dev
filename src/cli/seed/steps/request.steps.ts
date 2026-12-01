@@ -54,7 +54,43 @@ export async function findScenarioRequest(
 export const requestTextOf = (ctx: DemoRunContext, scenario: DemoRequestScenario): string =>
   `${tag(ctx, scenario.key)} ${scenario.reason}`;
 
+interface TicketWire {
+  ticket: { items: { position: number; requestId: string }[] };
+}
+
+/**
+ * The requests of a ticket are sent together, in the order of the fixture, as the requester sends a ticket of several items; the ones that exist
+ * already (a rerun) are left out. Each is then read and driven on its own turn.
+ */
+async function submitTicket(ctx: DemoRunContext, scenario: DemoRequestScenario): Promise<RequestWire> {
+  const requester = await as(ctx, scenario.requester);
+  const members = ctx.fixture.requests.filter(
+    (candidate) =>
+      candidate.ticket === scenario.ticket && candidate.requester === scenario.requester && !candidate.phase,
+  );
+  const items: DemoRequestScenario[] = [];
+  for (const member of members) {
+    if (member.key === scenario.key || !(await findScenarioRequest(ctx, member))) items.push(member);
+  }
+  const created = await ctx.api.call<TicketWire>(requester, 'POST', '/request-tickets', {
+    items: items.map((item) => ({
+      planId: ctx.ids.plans.get(item.plan ?? ''),
+      businessReason: requestTextOf(ctx, item),
+      ...termBody(item.termMonths),
+    })),
+  });
+  for (const row of created.ticket.items) {
+    const item = items[row.position - 1];
+    if (item) ctx.ids.requests.set(item.key, row.requestId);
+  }
+  const id = ctx.ids.requests.get(scenario.key);
+  if (!id) throw new Error(`The ticket ${scenario.ticket} did not give a request for ${scenario.key}`);
+
+  return (await ctx.api.call<{ request: RequestWire }>(requester, 'GET', `/access-requests/${id}`)).request;
+}
+
 async function submit(ctx: DemoRunContext, scenario: DemoRequestScenario): Promise<RequestWire> {
+  if (scenario.ticket) return submitTicket(ctx, scenario);
   const requester = await as(ctx, scenario.requester);
   const text = requestTextOf(ctx, scenario);
   const planId = ctx.ids.plans.get(scenario.plan ?? '');
@@ -95,11 +131,12 @@ async function positionOf(
   scenario: DemoRequestScenario,
   request: RequestWire,
 ): Promise<ScenarioPosition> {
-  const needsTask = request.state === 'EXECUTING' && scenario.target === 'FAILED';
+  const needsTask = request.state === 'EXECUTING' && (scenario.target === 'FAILED' || scenario.task !== undefined);
 
   return {
     state: request.state,
     stage: needsTask ? await grantTaskStatus(ctx, scenario, request) : (request.spend?.stage ?? null),
+    replied: Boolean(request.latestReply?.note),
   };
 }
 
@@ -120,6 +157,18 @@ async function reload(ctx: DemoRunContext, scenario: DemoRequestScenario, id: st
   return (await ctx.api.call<{ request: RequestWire }>(reader, 'GET', `/access-requests/${id}`)).request;
 }
 
+/**
+ * A scenario with a second moment is left where it is once the second moment has brought the request to the target of its own. A request that is
+ * somewhere else (stuck before the first target, say) is not "past" it: the later moment must not hide that.
+ */
+const reachedByLaterPhase = (ctx: DemoRunContext, scenario: DemoRequestScenario, position: ScenarioPosition): boolean =>
+  ctx.fixture.requests.some(
+    (candidate) =>
+      candidate.key === scenario.key &&
+      (candidate.phase ?? 1) > (scenario.phase ?? 1) &&
+      reachedTarget(position, candidate),
+  );
+
 async function scenarioStep(ctx: DemoRunContext, scenario: DemoRequestScenario): Promise<StepOutcome> {
   let request = await findScenarioRequest(ctx, scenario);
   let moved = false;
@@ -135,6 +184,8 @@ async function scenarioStep(ctx: DemoRunContext, scenario: DemoRequestScenario):
     if (reachedTarget(position, scenario))
       return { status: moved ? 'done' : 'present', detail: describePosition(request) };
     const action = nextScenarioAction(position, scenario);
+    if (!action && reachedByLaterPhase(ctx, scenario, position))
+      return { status: 'present', detail: describePosition(request) };
     if (!action)
       return { status: 'conflict', detail: `đang ở ${describePosition(request)}, không tới được ${scenario.target}` };
     if (ctx.mode === 'plan') return { status: 'planned', detail: `${request.state} → ${action}` };
@@ -146,14 +197,34 @@ async function scenarioStep(ctx: DemoRunContext, scenario: DemoRequestScenario):
   return { status: 'conflict', detail: `không tới được ${scenario.target} sau ${MAX_TURNS} bước` };
 }
 
-const BASE_NEEDS = ['catalog.baseline-close', 'org.heads', 'org.approval-roles', 'org.it-admins', 'assets.keys'];
+/** The key of the step of a scenario: its second moment, when it has one, is a step of its own that comes after the first. */
+export const stepKeyOf = (scenario: Pick<DemoRequestScenario, 'key' | 'phase'>): string =>
+  scenario.phase && scenario.phase > 1 ? `requests.${scenario.key}.${scenario.phase}` : `requests.${scenario.key}`;
+
+// The analysis of a Request is made when it reaches a step, and only while the switches are on, so the policy and the switches come first (the cards of
+// the demo Requests, and the questions of the cross-check the heads answer).
+const BASE_NEEDS = [
+  'catalog.baseline-close',
+  'org.heads',
+  'org.approval-roles',
+  'org.it-admins',
+  'assets.keys',
+  'ai.policy',
+  'ai.switches',
+];
 
 export function requestSteps(scenarios: readonly DemoRequestScenario[]): DemoStep[] {
   return scenarios.map((scenario) => ({
-    key: `requests.${scenario.key}`,
+    key: stepKeyOf(scenario),
     title: `Request ${scenario.key} → ${scenario.target}: ${scenario.summary}`,
     // A request checked against the budget waits for the budget of the year; the others do not.
-    needs: ['budget.year', ...BASE_NEEDS],
+    needs: [
+      'budget.year',
+      ...BASE_NEEDS,
+      ...(scenario.phase && scenario.phase > 1 ? [`requests.${scenario.key}`] : []),
+      // A request closed because its beneficiary left waits for the departure to be recorded.
+      ...(scenario.target === 'CANCELLED' ? ['personnel.abrupt-departure'] : []),
+    ],
     run: (ctx) => scenarioStep(ctx, scenario),
   }));
 }

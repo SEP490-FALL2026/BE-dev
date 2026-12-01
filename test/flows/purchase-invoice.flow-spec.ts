@@ -116,7 +116,7 @@ describe('Mua/chứng từ: nộp hóa đơn → ký → thực chi tháng kỳ 
   it('hóa đơn K1 của Request: thực chi ghi vào Cost Center của phòng giữ quyền trong tháng kỳ #PI1 @B2', async () => {
     const requestId = (
       await world.facts.one<{ id: string }>(
-        `SELECT id FROM access_requests WHERE business_reason LIKE '[SV-R18]%' AND state = 'COMPLETED'`,
+        `SELECT id FROM access_requests WHERE business_reason LIKE '[W8-R39]%' AND state = 'COMPLETED'`,
       )
     ).id;
     const sent = await call().post(

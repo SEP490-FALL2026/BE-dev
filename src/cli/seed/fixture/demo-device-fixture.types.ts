@@ -16,11 +16,15 @@ export interface DemoDevice {
   bundled: string[];
   /** The lot whose key the machine already used when it was entered (an `INITIAL` activation): the plan is bought per machine. */
   initialKeyOf?: string;
+  /** The lot of the plan bought per machine whose key the machine runs from the registry step, after the Requests (an `OPERATION` activation): the people who hold it are compared with the plan only from then on. */
+  laterKeyOf?: string;
   signature: boolean;
   acknowledge: boolean;
   changeTo?: string;
   retire?: boolean;
   tools?: ('CLAUDE_CODE' | 'CODEX')[];
+  /** Tools the collector of the machine reports that are not on the allowlist in force: the review of the accounts sees them (`COLLECTOR_UNLISTED`); their status is never sent. */
+  unlistedTools?: ('CLAUDE_CODE' | 'CODEX')[];
   stop?: 'OPEN' | 'COMPLETED';
 }
 
@@ -36,11 +40,4 @@ export interface DemoNewDevice {
   /** The lot of the plan bought per machine whose key the machine runs (an `OPERATION` activation). */
   keyOf?: string;
   condition?: 'BROKEN' | 'IN_REPAIR';
-}
-
-/** The IT Admin the Super Admin names to stand in for a department (QĐ-118). */
-export interface DemoDepartmentSubstitute {
-  department: string;
-  substitute: string;
-  reason: string;
 }

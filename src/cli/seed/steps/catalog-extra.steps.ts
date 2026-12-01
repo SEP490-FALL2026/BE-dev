@@ -70,7 +70,7 @@ async function retirement(ctx: DemoRunContext): Promise<StepOutcome> {
 export const CATALOG_EXTRA_STEPS: readonly DemoStep[] = [
   {
     key: 'catalog.retirement',
-    title: 'Ngừng Skype for Business không còn thuê bao hoặc ghế',
+    title: 'Ngừng ứng dụng không còn thuê bao hoặc ghế (Skype for Business)',
     needs: ['catalog.plans'],
     run: retirement,
   },

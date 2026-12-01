@@ -1,20 +1,20 @@
 import type { DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 } from '../fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
 import { FINANCE_STEPS } from './finance.steps';
 
-describe('the tax profiles of six vendors (T9, S09)', () => {
-  const profiles = SHARED_DEMO_V4.taxProfiles;
-  const application = (key: string) => SHARED_DEMO_V4.applications.find((candidate) => candidate.key === key)!;
+describe('the tax profiles of five vendors (T9, S09)', () => {
+  const profiles = SHARED_DEMO_V5.taxProfiles;
+  const application = (key: string) => SHARED_DEMO_V5.applications.find((candidate) => candidate.key === key)!;
 
-  it('declares six profiles, the groups T2 and T3 both among them, for six different vendors', () => {
-    expect(profiles).toHaveLength(6);
+  it('declares five profiles, the groups T2 and T3 both among them, for five different vendors', () => {
+    expect(profiles).toHaveLength(5);
     expect(new Set(profiles.map((profile) => profile.group))).toEqual(new Set(['T2', 'T3']));
     expect(profiles.filter((profile) => profile.group === 'T3').map((profile) => profile.application)).toEqual([
       'zoom',
     ]);
     const vendors = profiles.map((profile) => application(profile.application).vendorName);
     expect(vendors.every((vendor) => typeof vendor === 'string' && vendor.length > 0)).toBe(true);
-    expect(new Set(vendors)).toEqual(new Set(['Figma', 'Microsoft', 'Adobe', 'Notion Labs', 'Atlassian', 'Zoom']));
+    expect(new Set(vendors)).toEqual(new Set(['Figma', 'Microsoft', 'Adobe', 'Atlassian', 'Zoom']));
   });
 
   it('keeps the profile of Figma it always had and names an application with a vendor for every other one', () => {
@@ -39,7 +39,7 @@ describe('the tax profiles of six vendors (T9, S09)', () => {
         return Promise.resolve(method === 'GET' ? answer(vendorId) : {});
       });
       const ctx = {
-        fixture: SHARED_DEMO_V4,
+        fixture: SHARED_DEMO_V5,
         mode,
         api: { call, signIn: () => Promise.resolve() },
         ids: { vendors },
@@ -51,11 +51,11 @@ describe('the tax profiles of six vendors (T9, S09)', () => {
     const writes = (call: jest.Mock<Promise<unknown>, [string, string, string, unknown?]>) =>
       call.mock.calls.filter((args) => args[1] === 'PUT');
 
-    it('declares the six that have none, each with its own group and lines', async () => {
+    it('declares the five that have none, each with its own group and lines', async () => {
       const { outcome, call } = run(() => ({ status: 'NOT_DECLARED', profile: null }));
 
       await expect(outcome).resolves.toMatchObject({ status: 'done' });
-      expect(writes(call)).toHaveLength(6);
+      expect(writes(call)).toHaveLength(5);
       const bodies = writes(call).map((args) => args[3] as { group: string });
       expect(bodies.filter((body) => body.group === 'T3')).toHaveLength(1);
     });

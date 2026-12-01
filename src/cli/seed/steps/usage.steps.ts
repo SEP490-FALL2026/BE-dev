@@ -1,15 +1,12 @@
 import { DemoApiError } from '../demo-api-client';
 import { yesChecklist } from './checklist-kit';
-import { USAGE_REPORT_COLUMNS } from './file-builders';
+import { vendorFileOf } from './vendor-files';
 import { dayOffset } from '../demo-dates';
 import { as, listAll, summarize } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoGhostDecision, DemoUsageSource } from '../fixture/demo-fixture.types';
 
 type Result = { status: StepOutcome['status']; label: string };
-
-const IDENTIFIER_COLUMN = USAGE_REPORT_COLUMNS.identifier;
-const ACTIVITY_COLUMN = USAGE_REPORT_COLUMNS.lastActivityDate;
 
 /** The IT Admin who declares the source of an application and imports its reports. */
 const importerOf = (ctx: DemoRunContext, spec: DemoUsageSource) => as(ctx, spec.importer);
@@ -28,20 +25,18 @@ async function sources(ctx: DemoRunContext): Promise<StepOutcome> {
       results.push({ status: 'present', label });
     } else if (ctx.mode === 'plan') results.push({ status: 'planned', label });
     else {
+      const file = vendorFileOf(ctx, spec);
       const created = await ctx.api.call<{ id: string }>(admin, 'POST', '/usage-sources', {
         applicationId,
         name: spec.name,
-        identifierType: 'EMAIL',
-        reportShape: 'AGGREGATE',
-        template: {
-          columns: { identifier: IDENTIFIER_COLUMN, lastActivityDate: ACTIVITY_COLUMN },
-          dateFormat: 'YYYY-MM-DD',
-        },
-        timeZone: 'Asia/Ho_Chi_Minh',
+        identifierType: file.identifierType,
+        reportShape: file.reportShape,
+        template: file.template,
+        timeZone: file.timeZone,
         activityDefinition: spec.activityDefinition,
         definitionStrictness: 'STRICT',
-        evidenceDirection: 'POSITIVE_AND_NEGATIVE',
-        capabilities: { memberList: true, lastActivity: true, eventDetail: false },
+        evidenceDirection: file.evidenceDirection,
+        capabilities: file.capabilities,
       });
       ctx.ids.usageSources.set(spec.key, created.id);
       results.push({ status: 'done', label });
@@ -49,16 +44,6 @@ async function sources(ctx: DemoRunContext): Promise<StepOutcome> {
   }
 
   return summarize(results);
-}
-
-/** The report file of the template: one line per person, with the last day of activity (empty for a member with none). */
-export function reportOf(ctx: DemoRunContext, spec: DemoUsageSource): string {
-  const lines = spec.rows.map(
-    (row) =>
-      `${row.identifier},${row.lastActivityDaysAgo === null ? '' : dayOffset(ctx.today, -row.lastActivityDaysAgo)}`,
-  );
-
-  return [`${IDENTIFIER_COLUMN},${ACTIVITY_COLUMN}`, ...lines].join('\n');
 }
 
 interface ImportView {
@@ -99,17 +84,19 @@ async function oneImport(ctx: DemoRunContext, spec: DemoUsageSource): Promise<Re
       : { status: 'conflict', label: `${label}: chưa có nguồn` };
   if (await alreadyImported(ctx, admin, sourceId)) return { status: 'present', label };
   if (ctx.mode === 'plan') return { status: 'planned', label };
+  const file = vendorFileOf(ctx, spec);
   const preview = await ctx.api.upload<ImportView>(
     admin,
     '/usage-imports',
-    { name: `${ctx.fixture.marker}-${spec.key}-usage.csv`, content: reportOf(ctx, spec), type: 'text/csv' },
+    { name: file.fileName, content: file.content, type: 'text/csv' },
     {
       sourceId,
       coverageFrom: dayOffset(ctx.today, -spec.windowFromDaysAgo),
       coverageTo: dayOffset(ctx.today, -spec.windowToDaysAgo),
     },
   );
-  if (preview.summary.invalid > 0 || preview.summary.ambiguous > 0) {
+  // A date the vendor writes as a word ("Never") is a row the preview shows as invalid and the import leaves out: the only invalid rows allowed are those.
+  if (preview.summary.invalid > file.expectedInvalid || preview.summary.ambiguous > 0) {
     return { status: 'conflict', label: `${label}: bản xem trước có dòng không hợp lệ hoặc nhập nhằng` };
   }
   await ctx.api.call(

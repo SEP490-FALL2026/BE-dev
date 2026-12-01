@@ -1,19 +1,19 @@
 import type { DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 as fixture } from '../fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 as fixture } from '../fixture/shared-demo-v5';
 import { demoSteps } from '../seed-steps';
 import { STOP_REQUEST_STEPS } from './device-stops.steps';
 
-describe('the two collector stop requests', () => {
+/** The dataset has one stop request left open (DES3); the other state, a stop IT completes, is checked on another machine of the fixture. */
+const completing = { ...fixture.devices[2], stop: 'COMPLETED' as const };
+
+describe('the collector stop requests', () => {
   const step = () => STOP_REQUEST_STEPS[0];
-  it('runs after intake and leaves one request open while completing the other', () => {
+  it('runs after intake and leaves the one request of the dataset open', () => {
     const keys = demoSteps(fixture).map(({ key }) => key);
     expect(keys.indexOf('devices.stop-requests')).toBeGreaterThan(keys.indexOf('devices.collector'));
     expect(
       fixture.devices.filter(({ stop }) => stop).map(({ assetCode, holder, stop }) => [assetCode, holder, stop]),
-    ).toEqual([
-      ['SV-LT-003', 'NV-BOD1', 'COMPLETED'],
-      ['SV-LT-004', 'NV-BOD4', 'OPEN'],
-    ]);
+    ).toEqual([['SV-LT-004', 'NV-DES3', 'OPEN']]);
   });
   it('reads both states and the holder inventory before creating, then uses the response stopRequest id', async () => {
     const seen: string[] = [];
@@ -37,7 +37,7 @@ describe('the two collector stop requests', () => {
       return Promise.resolve({ stopRequest: { id: 'stop-3', state: 'COMPLETED' } });
     });
     const ctx = {
-      fixture: { ...fixture, devices: fixture.devices.filter(({ assetCode }) => assetCode === 'SV-LT-003') },
+      fixture: { ...fixture, devices: [completing] },
       mode: 'apply',
       api: { call, signIn: jest.fn() },
     } as unknown as DemoRunContext;
