@@ -183,7 +183,8 @@ describe('the revocation the sweep opens and the commitment of the old right (in
     await h.setPayments(sent.id, { amount: 5 * M });
     await h.sendOn([sent.id], dest.head.account).expect(201);
     await h.decideSpend(sent.id, { decision: 'APPROVE' }, h.boss.account).expect(200);
-    await h.grant({ requestId: sent.id, subscriptionId }).expect(201);
+    // The person is in the new department now: its IT Admin in charge works the grant (QĐ-118d).
+    await h.grant({ requestId: sent.id, subscriptionId }, it2).expect(201);
   };
   /** A department the person moves to, with a budget and an IT Admin in charge. */
   const destination = async (): Promise<Unit> => {
