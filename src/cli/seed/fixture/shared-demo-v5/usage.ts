@@ -9,18 +9,24 @@ const mail = (code: string): string => {
   return `${found.email}@${DOMAIN}`;
 };
 const row = (code: string, lastActivityDaysAgo: number | null) => ({ identifier: mail(code), lastActivityDaysAgo });
+/** A member the vendor writes "Never" for, in the column of the last activity. */
+const never = (code: string) => ({ identifier: mail(code), lastActivityDaysAgo: null, never: true as const });
 
 /*
- * The usage the vendors report (SEED-TABLE §3.10), imported by the IT Admin in charge as a file of the template: the window is 120 days ending
- * yesterday, and a person's days of inactivity are counted from its end (a row of N days ago is N - 1 days idle). Thresholds: 30, 60, 90 days.
+ * The usage the vendors report (SEED-TABLE §3.10), as files in the formats the vendors really give (`vendor-files.ts`, research of 02/12) and as the
+ * template of today can read them. The IT Admin in charge imports each: the window is 120 days ending yesterday, and a person's days of inactivity are
+ * counted from its end (a row of N days ago is N - 1 days idle). Thresholds: 30, 60, 90 days. What each vendor can tell sets what its file can detect:
  *
- * - G3 (never used): ENG5·Jira and DESH·Adobe hold a baseline seat and have no row.
- * - G4 (idle for long): FINH·Figma 95 days (Action), DESH·Canva 79 (Review), FIN1·Jira 65 (Review, exempted for 90 days by the head).
- * - Traps that must give nothing: FIN1·Figma (a seat 5 days old), CEO·Figma (the file names an identity nobody could tie), and the seats the
- *   Requests granted today (too new to judge).
- * - Slack and Zoom have no source: a communication application takes none (`USAGE_SOURCE.COMMUNICATION_APP`), so FIN2·Zoom and FINH·Slack of
- *   SEED-TABLE move to FIN1·Jira and CEO·Figma (D-24).
- * - GitHub is reported by a file 10 days old: older than a week, so its source is stale and its seats are left out of the rules (SEED-TABLE §3.10).
+ * - Microsoft 365 (`Exchange Last Activity Date`, activity and absence): every holder has a recent row except the two cases. G3 (never used): ITA2, a member
+ *   with an empty date. G4 (idle for long): DESH, 79 days (Review). ENG3's seat is granted today, so it has no row and is too new to judge.
+ * - Jira (`Last seen in Jira`): G3 ENG5 (the word "Never": a row the template cannot read as a date, left out of the import, so absent), G4 FIN1 65 days
+ *   (Review, exempted for 90 days by the head); ENG2 and DES2 hold a seat granted today, with an empty date: too new.
+ * - Figma (activity log, an event on each line; assumption: the log is the full log of the workspace, a person with no event in the window did nothing):
+ *   G4 FINH 95 days (Action, reclaimed with 7 days of grace); FIN1·Figma (a seat 5 days old) and CEO·Figma (the file names an identity nobody could tie)
+ *   give nothing.
+ * - Adobe (a roster): who is a member, nothing of use, so only G1/G2. GitHub (a roster exported 10 days ago): the source is stale, its seats are left out of
+ *   the rules. ChatGPT (Members, a roster): who is in the workspace; the leaderboard of tokens needs the semantics of a later package and is not imported.
+ * - Canva (Teams) has no report by person: no source. Slack and Zoom take none (`USAGE_SOURCE.COMMUNICATION_APP`).
  */
 const source = (
   key: string,
@@ -37,35 +43,96 @@ const source = (
 ): DemoUsageSource => ({ key, application, name, importer, activityDefinition: definition, rows, ...window });
 
 const SOURCES: DemoUsageSource[] = [
-  source('figma', 'figma', '[W8] Figma — xuất từ trang quản trị', 'NV-ITA2', 'Mở hoặc chỉnh sửa tệp thiết kế', [
-    row('NV-FINH', 96),
-    row('NV-ENG4', 4),
-    row('NV-ITA2', 2),
-    row('NV-FIN1', 3),
-    // The identity of the Spending Approver in the report is one nobody could tie to the company: he has no row of his own.
-    { identifier: 'an.nguyen@saoviet-old.example', lastActivityDaysAgo: 100 },
-  ]),
-  source('canva', 'canva', '[W8] Canva — xuất từ Canva Teams', 'NV-ITA2', 'Mở hoặc chỉnh sửa thiết kế', [
-    row('NV-DESH', 80),
-    row('NV-ITA2', 3),
-  ]),
-  source('adobe', 'adobe', '[W8] Adobe — Admin Console', 'NV-ITA2', 'Mở một ứng dụng Creative Cloud', [
-    row('NV-ITA2', 4),
-  ]),
-  source('jira', 'jira', '[W8] Jira — xuất từ Atlassian admin', 'NV-ITA1', 'Xem hoặc cập nhật issue', [
-    row('NV-ITA1', 1),
-    row('NV-ENGH', 3),
-    row('NV-FIN1', 66),
-  ]),
-  source(
-    'github',
-    'github',
-    '[W8] GitHub — xuất tay',
-    'NV-ITA1',
-    'Đẩy mã hoặc mở pull request',
-    [row('NV-ENGH', 12), row('NV-ENG4', 15), row('NV-ITA1', 20), row('NV-ENG5', 90)],
-    { windowFromDaysAgo: 100, windowToDaysAgo: 10, notice: 'SYSTEM_SENT' },
-  ),
+  {
+    ...source(
+      'figma',
+      'figma',
+      '[W8] Figma — nhật ký hoạt động (Organization)',
+      'NV-ITA2',
+      'Xem hoặc sửa tệp thiết kế trong nhật ký hoạt động. Giả định: nhật ký là nhật ký đầy đủ của workspace trong cửa sổ, người không có sự kiện nào trong cửa sổ là không hoạt động; đăng nhập không tính là hoạt động.',
+      [
+        row('NV-FINH', 96),
+        row('NV-ENG4', 4),
+        row('NV-ITA2', 2),
+        row('NV-FIN1', 3),
+        // The identity of the Spending Approver in the report is one nobody could tie to the company: he has no row of his own.
+        { identifier: 'an.nguyen@saoviet-old.example', lastActivityDaysAgo: 100 },
+      ],
+    ),
+    profile: 'FIGMA_ACTIVITY_LOG',
+  },
+  {
+    ...source(
+      'm365',
+      'm365',
+      '[W8] Microsoft 365 — báo cáo Office 365 active user detail',
+      'NV-ITA1',
+      'Có hoạt động Exchange (thư) trong ngày; ngày hoạt động cuối đọc từ cột Exchange Last Activity Date.',
+      [
+        row('NV-ITA1', 1),
+        row('NV-ITA2', null),
+        row('NV-ENGH', 3),
+        row('NV-FINH', 4),
+        row('NV-FIN1', 5),
+        row('NV-CEO', 2),
+        row('NV-ITA3', 6),
+        row('NV-DESH', 80),
+      ],
+    ),
+    profile: 'M365_ACTIVE_USERS',
+  },
+  {
+    ...source(
+      'jira',
+      'jira',
+      '[W8] Jira — xuất người dùng từ Atlassian admin',
+      'NV-ITA1',
+      'Xem workspace Jira ít nhất 2 giây; ngày cuối đọc từ cột Last seen in Jira.',
+      [
+        row('NV-ITA1', 1),
+        row('NV-ENGH', 3),
+        row('NV-FIN1', 66),
+        never('NV-ENG5'),
+        row('NV-ENG2', null),
+        row('NV-DES2', null),
+      ],
+    ),
+    profile: 'JIRA_EXPORT_USERS',
+  },
+  {
+    ...source(
+      'adobe',
+      'adobe',
+      '[W8] Adobe — danh sách người dùng (Admin Console)',
+      'NV-ITA2',
+      'Có tên trong Admin Console (chỉ danh sách thành viên).',
+      [row('NV-ITA2', null), row('NV-DESH', null), row('NV-DES3', null)],
+    ),
+    profile: 'ADOBE_ADMIN_USERS',
+  },
+  {
+    ...source(
+      'github',
+      'github',
+      '[W8] GitHub — danh sách thành viên tổ chức, xuất 10 ngày trước',
+      'NV-ITA1',
+      'Có tên trong tổ chức GitHub (chỉ danh sách thành viên; cấu trúc tệp suy từ mô tả của hãng).',
+      [row('NV-ENGH', null), row('NV-ENG4', null), row('NV-ITA1', null), row('NV-ENG5', null), row('NV-ENG2', null)],
+      { windowFromDaysAgo: 100, windowToDaysAgo: 10, notice: 'SYSTEM_SENT' },
+    ),
+    profile: 'GITHUB_MEMBERS',
+  },
+  {
+    ...source(
+      'chatgpt',
+      'chatgpt',
+      '[W8] ChatGPT Business — Members (xuất CSV)',
+      'NV-ITA1',
+      'Có tên trong workspace ChatGPT Business (chỉ danh sách thành viên).',
+      [row('NV-ITA1', null)],
+    ),
+    profile: 'CHATGPT_MEMBERS',
+  },
 ];
 
 const PERSONNEL: DemoPersonnelEvent[] = [

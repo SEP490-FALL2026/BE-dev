@@ -23,6 +23,8 @@ export interface DemoDevice {
   changeTo?: string;
   retire?: boolean;
   tools?: ('CLAUDE_CODE' | 'CODEX')[];
+  /** Tools the collector of the machine reports that are not on the allowlist in force: the review of the accounts sees them (`COLLECTOR_UNLISTED`); their status is never sent. */
+  unlistedTools?: ('CLAUDE_CODE' | 'CODEX')[];
   stop?: 'OPEN' | 'COMPLETED';
 }
 

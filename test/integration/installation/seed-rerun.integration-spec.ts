@@ -74,6 +74,26 @@ const EXPECTED_COUNTS = {
   repliesToR06: 1,
   peopleOverTheWeeklyCap: 0,
   endDatesBeforeTheFloor: 0,
+  // MF-5 (SEED-TABLE §3.10): the sources of the vendors and their imports, what the rules raised and where each seat stands, the tool of the collector.
+  usageSources: 6,
+  usageImports: { COMPLETED: 6 },
+  ghostRecommendations: {
+    'G1:OPEN': 10,
+    'G2:RECLAIM_DECIDED': 3,
+    'G3:AWAITING_DECISION': 1,
+    'G3:WAITING_FOR_HEAD': 1,
+    'G4:AWAITING_DECISION': 1,
+    'G4:CLOSED': 1,
+    'G4:RECLAIM_DECIDED': 1,
+  },
+  seatStates: { ACTIVE: 8, INACTIVE: 5, NO_DATA: 13, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 6, EXCLUDED: 18 },
+  vendorAccountReview: { 'COLLECTOR_UNLISTED:OPEN': 1, 'NO_ASSIGNMENT:OPEN': 1, 'UNMATCHED_IDENTITY:OPEN': 1 },
+  collectedUsageByTool: { CODEX: 2 },
+  // S4 (SEED-TABLE §3.12, §3.14): the contracts, the invoices W8-INV-01…10 by state, what the simulated reader made of each file, the snapshots kept at confirmation.
+  contracts: 5,
+  purchaseInvoices: { CONFIRMED: 4, SUBMITTED: 4, RETURNED: 2 },
+  invoiceReadingsByFile: { COMPLETED: 6, FAILED: 1, NOT_READABLE: 1 },
+  invoicesWithSnapshot: 4,
 };
 
 /** At most this many new Requests a person is named in during the week of the seed (the cap of the system is 10, SEED-TABLE §0). */
@@ -244,6 +264,24 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
             GROUP BY b.employee_id HAVING count(*) > $1) over_cap`,
         [WEEKLY_CAP_OF_THE_DATASET],
       ),
+      contracts: await one('SELECT count(*) AS n FROM contracts'),
+      purchaseInvoices: await grouped(`SELECT state::text AS k, count(*) AS n FROM purchase_invoices GROUP BY 1`),
+      invoiceReadingsByFile: await grouped(
+        `SELECT status AS k, count(DISTINCT document_id) AS n FROM purchase_invoice_readings GROUP BY 1`,
+      ),
+      invoicesWithSnapshot: await one(
+        'SELECT count(*) AS n FROM purchase_invoices WHERE reconciliation_snapshot IS NOT NULL',
+      ),
+      usageSources: await one('SELECT count(*) AS n FROM usage_sources'),
+      usageImports: await grouped(`SELECT status::text AS k, count(*) AS n FROM usage_imports GROUP BY 1`),
+      ghostRecommendations: await grouped(
+        `SELECT "group"::text || ':' || state::text AS k, count(*) AS n FROM ghost_seat_recommendations GROUP BY 1`,
+      ),
+      seatStates: await grouped(`SELECT status::text AS k, count(*) AS n FROM ghost_seat_seat_states GROUP BY 1`),
+      vendorAccountReview: await grouped(
+        `SELECT source::text || ':' || state::text AS k, count(*) AS n FROM vendor_account_discrepancies GROUP BY 1`,
+      ),
+      collectedUsageByTool: await grouped(`SELECT tool::text AS k, count(*) AS n FROM ai_usage_days GROUP BY 1`),
       endDatesBeforeTheFloor: await one(
         `SELECT (SELECT count(*) FROM subscriptions WHERE end_date < $1::date)
               + (SELECT count(*) FROM license_assignments WHERE expected_end_date < $1::date) AS n`,

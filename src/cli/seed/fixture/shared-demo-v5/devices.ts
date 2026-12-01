@@ -19,7 +19,15 @@ const old = (
 
 export const DEVICES: DemoDevice[] = [
   old(1, { holder: 'NV-ENG1', signature: true, acknowledge: true, tools: ['CODEX'], laterKeyOf: 'm365-office-stock' }),
-  old(2, { holder: 'NV-ENG2', signature: true, acknowledge: true, tools: ['CODEX'], laterKeyOf: 'm365-office-stock' }),
+  // Its collector also finds Claude Code, which the allowlist does not name: the usage of it is dropped and the tool is shown for review (COLLECTOR_UNLISTED).
+  old(2, {
+    holder: 'NV-ENG2',
+    signature: true,
+    acknowledge: true,
+    tools: ['CODEX'],
+    unlistedTools: ['CLAUDE_CODE'],
+    laterKeyOf: 'm365-office-stock',
+  }),
   // Handed over with its record signed (BM-06), waiting for the holder to confirm.
   old(3, { holder: 'NV-DES1', signature: true, acknowledge: false }),
   // The holder asked to stop the collection: the request waits for IT.

@@ -19,9 +19,15 @@ describe('the simulated collector payloads', () => {
       body.days[0].tools,
     );
   });
-  it('has only Codex on the two machines of the dataset and an unobservable zero-count tool on a machine coded LT-003', () => {
-    for (const machine of fixture.devices.filter(({ tools }) => tools))
-      expect(usageBatchBody(ctx, machine, now).days[0].tools.map(({ tool }) => tool)).toEqual(['CODEX']);
+  it('reports Codex on the two machines of the dataset, and on the second also Claude Code, which the allowlist does not name (its status is not sent)', () => {
+    for (const machine of fixture.devices.filter(({ tools }) => tools)) {
+      const sent = usageBatchBody(ctx, machine, now).days[0].tools.map(({ tool }) => tool);
+      expect(sent).toEqual(['CODEX', ...(machine.unlistedTools ?? [])]);
+      expect(statusSnapshotsBody(ctx, machine, now).snapshots.map(({ tool }) => tool)).toEqual(['CODEX']);
+    }
+    expect(fixture.devices.filter(({ unlistedTools }) => unlistedTools).map(({ assetCode }) => assetCode)).toEqual([
+      'SV-LT-002',
+    ]);
     const unobservable = usageBatchBody(ctx, unobservableMachine, now).days[0].tools.find(
       ({ coverage }) => coverage === 'NOT_OBSERVABLE',
     )!;

@@ -262,3 +262,33 @@ Quy ước: mỗi mục `D-n` có câu hỏi, phương án, phương án đã ch
 ### D-41 — `nightly.yml` nhận `ref` (SR2-I7)
 
 - `workflow_dispatch.inputs.ref` (mặc định `dev`, kiểu string) dùng ở ba bước checkout (`ref: ${{ inputs.ref || 'dev' }}`); lịch chạy Chủ nhật vẫn `dev`. Không đổi gì khác. Chạy: `gh workflow run nightly.yml --ref feat/w8-seed -f ref=feat/w8-seed`.
+
+### D-42 — Gộp `origin/int/redesign-w8` (3130e03da: làn TEST + làn AI) vào nhánh seed
+
+- Gộp tự động, **không có xung đột** (int không chạm `src/cli/seed/**`, `test/flows/**` hay `test/support/flows/**` của nhánh này). Làm S4 đầy đủ sau khi gộp (A3S `src/core/simulated-invoice-marker.ts` đã có). Hoàn tác: `git revert -m 1` commit gộp (mất S4).
+
+### D-43 — S4 đầy đủ: hợp đồng, hóa đơn W8-INV-01…10, bộ đọc mô phỏng, thẻ phân tích
+
+- Fixture mới `shared-demo-v5/documents.ts` (kiểu `DemoContract`, `DemoInvoice`, `DemoInvoiceReading`): 5 hợp đồng PDF, 10 hóa đơn (CONFIRMED 4, SUBMITTED 4, RETURNED 2). PDF dựng bằng `withSimInvoiceMarker` từ `src/core` (chỉ `src/core`, không import `ai-assist`); bộ đọc `POST /purchase-invoice-readings` gọi **trước** khi nộp hóa đơn rồi chờ xong (COMPLETED 6, FAILED 1 sau 2 lần thử, NOT_READABLE 1); hóa đơn xác nhận có bản chụp đối soát (4/4, gồm INV-01 từ đọc thật).
+- Thứ tự: `ai.policy` và `ai.switches` chạy **trước** mọi Request (thẻ phân tích chỉ sinh khi công tắc bật); số audit ghi đè vẫn **5**. Bước `ai.analysis-levels` chờ thẻ hết "tạm thời" rồi đếm theo mức (ASK_MORE 5, CONSIDER 1, NO_ISSUE_FOUND 2 trên 8 dòng); bỏ ca `ai.short-reason` (Request v4 của ENG3).
+- "Mua seat" của SEED-TABLE (INV-02 Jira, INV-06 Canva): không Request nào của v5 mua ghế lẻ ⟹ hóa đơn của kỳ thuê bao. `demo.budget-reviews` (đèn kỳ chốt) vẫn không chạy (cần cả năm chi tiêu).
+- Test tích hợp seed (`seed`, `seed-rerun`, `seed-calendar`, `seed-bootstrap`, `_serial/seed-check-runtime`) và mẫu flows bật `AI_ANALYSIS_LOOP_ENABLED=1` (vòng việc AI chạy để bộ đọc và thẻ có người xử lý). Rủi ro: lượt seed dài hơn (5–7 phút local) so với trần 600000 ms của `it`; đo ở CI.
+
+### D-44 — Bỏ mọi dữ liệu chi ngoài quy trình khỏi v5 (Owner 02/12)
+
+- Đã bỏ: bước `demo.out-of-process` và hằng `OUT_OF_PROCESS_SPENT` (đã xóa ở M-4), hàm `receiptPdf`/`ReceiptSpec` (biên nhận ngoài quy trình) cùng spec, lời nhắc trong `file-kit.ts`; không hóa đơn `OOP-`, không ca ngoài quy trình. Ngân sách chỉ đến từ chu trình đề xuất → phiên bản → duyệt (và baseline cho phòng không trưởng).
+- Còn lại, **cần Owner xác nhận**: `lockBudgetCycle` (đặt hạn nộp về hôm qua để khóa kỳ, bắt buộc để gửi phiên bản; qua `DemoAccountsApi`) và `markClosedSeatMonths` (dấu tháng đã đóng `seat_month_runs`, ngoại lệ đã ghi trong SPEC/`operational-commands.md`; không ghi tiền nhưng ảnh hưởng đèn): bỏ cái nào thì ngân sách chặt DES/FIN và đèn kỳ chốt đổi.
+
+### D-45 — Ngân sách Y+1 của FIN và ITO tính từ ghế nền × 12 tháng (Owner 02/12)
+
+- `DemoNextYear.fromBaselineSeats`: số tiền của BM-10 và base phiên bản = tổng giá tháng của ghế K2 nền của phòng × 12 (`nextYearBaselineAmount` trong `budget-targets.ts`, cùng cách `baseFor` đếm ghế). Đo 01/12/2026: FIN 56.100.000, ITO 70.560.000 (trước 20.000.000 và 25.000.000); ENG (100.000.000, `SUBMITTED`) giữ nguyên. Ngân sách chặt năm hiện hành của DES/FIN giữ như thiết kế. Việc sửa phép tính "running-uncommitted" Y+1 nằm ở nhánh `fix/w8-budget-next-year`, không đổi `src/modules/**`.
+
+### D-46 — MF-5: usage từ file thật của hãng và kênh Tool (Owner 02/12, thay Q1 "chờ")
+
+- Nguồn M365 (`Exchange Last Activity Date`, mọi người giữ có dòng gần trừ hai ca), Jira (header thật; ô trống và `Never`), Figma (nhật ký sự kiện, giả định log đầy đủ), Adobe và ChatGPT Members (roster), GitHub (roster xuất 10 ngày trước ⟹ STALE), Canva không nguồn; sinh bởi `steps/vendor-files.ts`, tạo/nhập/xác nhận qua API. Ca: G3 ENG5·Jira và ITA2·M365 (ITO không trưởng ⟹ `WAITING_FOR_HEAD`), G4 DESH·M365 79 ngày, FINH·Figma 95 ngày, FIN1·Jira 65 ngày. **Đo thật khớp** (bảng từng ghế ở README §8, SEED-TABLE §3.10).
+- `Never` không đọc được như ngày (dòng bị loại khỏi nhập, người đó vắng ⟹ G3): BE hiện không có cách đọc từ "Never" là chưa từng dùng. **Chờ gói tool-vendor:** Leaderboard ChatGPT (`Tokens > 0` trong cửa sổ, `ACTIVE_IN_WINDOW`), ghép Members + Leaderboard, XLSX, kênh theo tài khoản. Collector: Codex gửi cho SV-LT-001 và SV-LT-002 (body như Tool: `responses`, `totalTokens`, `PARTIAL`; một lượt một ngày vì BE chỉ nhận từ lúc xác nhận), SV-LT-002 còn gửi Claude Code ngoài allowlist ⟹ `COLLECTOR_UNLISTED`. **Không dựng được** ca collector STALE (> 14 ngày) qua API.
+- G3 đầu tiên của Q1 (DESH·Adobe) chuyển sang ITA2·M365 vì một người giữ một chuỗi ghế chỉ một kết quả (review `tool-vendor-2026-12-02` mục Q1).
+
+### D-47 — Không seed phần mềm nội bộ (Owner 02/12)
+
+- Bỏ ứng dụng `hr-portal` (Cổng Nhân sự Nội bộ, `INTERNAL`) và gói K5 `hr-portal-access` (P14). Request R27 (FIN2) và R28 (DESH) và R50 (ENG4) chuyển sang gói SaaS giữ nguyên trạng thái: R27 ENG3·Zoom `AWAITING_EXECUTION`, R28 ENG2·Adobe `AWAITING_EXECUTION`, R50 ENG4·Jira `PENDING` ⟹ `CANCELLED`. Số đếm theo trạng thái không đổi; ứng dụng 10 + 1 đã ngừng, gói 13. Flow `mf1-request-contract` đổi ca "IT Admin tự cấp" sang gói Canva (trưởng phòng ITO duyệt nhu cầu, trình lô, Người duyệt chi). Hoàn tác: thêm lại ứng dụng và ba Request cũ trong `catalog.ts`, `requests-extra.ts`.

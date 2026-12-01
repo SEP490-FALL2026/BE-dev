@@ -24,7 +24,7 @@ function valueFor(assetCode: string, day: string): number {
  */
 export function usageBatchBody(ctx: DemoRunContext, machine: DemoDevice, now: Date, day: string = ctx.today) {
   const value = valueFor(machine.assetCode, day);
-  const tools = (machine.tools ?? []).map((tool, index) => {
+  const tools = [...(machine.tools ?? []), ...(machine.unlistedTools ?? [])].map((tool, index) => {
     const unobservable = machine.assetCode === 'SV-LT-003' && tool === 'CODEX';
     return {
       tool,

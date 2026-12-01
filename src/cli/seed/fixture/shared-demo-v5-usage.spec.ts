@@ -8,14 +8,14 @@ const subscriptionOf = (application: string) =>
   F.subscriptions.find((subscription) => subscription.key === application)!;
 
 describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-TABLE §3.7, §3.8, §3.10)', () => {
-  it('reports the five sources (a communication application takes none) by the IT Admin who answers for the application, each of an application of the catalog', () => {
-    expect(F.usageSources).toHaveLength(5);
-    expect(F.usageSources.map((source) => source.application).sort()).toEqual([
-      'adobe',
-      'canva',
-      'figma',
-      'github',
-      'jira',
+  it('reports six sources in the formats the vendors give (a communication application takes none, Canva has none), each by the IT Admin who answers for the application', () => {
+    expect(F.usageSources.map((source) => [source.application, source.profile])).toEqual([
+      ['figma', 'FIGMA_ACTIVITY_LOG'],
+      ['m365', 'M365_ACTIVE_USERS'],
+      ['jira', 'JIRA_EXPORT_USERS'],
+      ['adobe', 'ADOBE_ADMIN_USERS'],
+      ['github', 'GITHUB_MEMBERS'],
+      ['chatgpt', 'CHATGPT_MEMBERS'],
     ]);
     for (const source of F.usageSources) {
       expect(F.applications.some((application) => application.key === source.application)).toBe(true);
@@ -23,18 +23,36 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
     }
   });
 
-  it('leaves the two never-used seats without a row (G3): ENG5·Jira and DESH·Adobe', () => {
-    expect(rowOf('jira', 'NV-ENG5')).toBeUndefined();
-    expect(rowOf('adobe', 'NV-DESH')).toBeUndefined();
-    expect(F.seats.some((seat) => seat.subscription === 'jira' && seat.holder === 'NV-ENG5')).toBe(true);
-    expect(F.seats.some((seat) => seat.subscription === 'adobe' && seat.holder === 'NV-DESH')).toBe(true);
+  it('gives Microsoft 365 a recent row for every holder but the two cases (ITA2 never used, DESH idle 79 days); ENG3, granted today, has none', () => {
+    const holders = F.seats.filter((seat) => seat.subscription === 'm365').map((seat) => seat.holder);
+    for (const code of holders) expect(rowOf('m365', code)).toBeDefined();
+    expect(rowOf('m365', 'NV-ITA2')?.lastActivityDaysAgo).toBeNull();
+    expect(rowOf('m365', 'NV-DESH')?.lastActivityDaysAgo).toBe(80);
+    for (const code of holders.filter((code) => !['NV-ITA2', 'NV-DESH'].includes(code)))
+      expect(rowOf('m365', code)!.lastActivityDaysAgo!).toBeLessThanOrEqual(7);
+    expect(rowOf('m365', 'NV-ENG3')).toBeUndefined();
   });
 
-  it('puts the three long-idle seats at their tier (G4): FINH·Figma 95 days Action, DESH·Canva 79 Review, FIN1·Jira 65 Review', () => {
+  it('shows Jira with both ways of an empty last seen: the word "Never" (ENG5, G3) and an empty cell (the seats granted today)', () => {
+    expect(rowOf('jira', 'NV-ENG5')).toMatchObject({ lastActivityDaysAgo: null, never: true });
+    for (const code of ['NV-ENG2', 'NV-DES2'])
+      expect(rowOf('jira', code)).toEqual(expect.objectContaining({ lastActivityDaysAgo: null }));
+    expect(rowOf('jira', 'NV-FIN1')?.lastActivityDaysAgo).toBe(66);
+  });
+
+  it('puts the long-idle seats at their tier (G4): FINH·Figma 95 days Action, DESH·Microsoft 365 79 Review, FIN1·Jira 65 Review', () => {
     // A row of N days ago is N - 1 days idle at the end of the window (yesterday).
     expect(rowOf('figma', 'NV-FINH')?.lastActivityDaysAgo).toBe(96);
-    expect(rowOf('canva', 'NV-DESH')?.lastActivityDaysAgo).toBe(80);
+    expect(rowOf('m365', 'NV-DESH')?.lastActivityDaysAgo).toBe(80);
     expect(rowOf('jira', 'NV-FIN1')?.lastActivityDaysAgo).toBe(66);
+  });
+
+  it('gives Adobe, GitHub and ChatGPT a roster with no activity date, and Canva no source (what the vendors can give, Q1 = A)', () => {
+    for (const application of ['adobe', 'github', 'chatgpt']) {
+      expect(sourceOf(application).rows.length).toBeGreaterThan(0);
+      expect(sourceOf(application).rows.every((row) => row.lastActivityDaysAgo === null)).toBe(true);
+    }
+    expect(F.usageSources.some((source) => source.application === 'canva')).toBe(false);
   });
 
   it('keeps the traps silent: a seat 5 days old, an identity nobody could tie (D-24), a source older than a week', () => {
