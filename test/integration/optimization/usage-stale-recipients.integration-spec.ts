@@ -32,11 +32,13 @@ describe('USAGE_SOURCE_STALE F4 recipients over PostgreSQL (notify-clarity T11)'
       [subscriptionId],
     );
     const applicationId = rows[0].application_id;
+    const secondIt = await h.person('E-F4-IT2');
     await createActivatedAccount(h.ctx, h.seed, {
       code: 'E-F4-IT2',
-      email: 'f4-it2@acme.vn',
+      email: 'e-f4-it2@acme.vn',
       role: 'IT_ADMIN',
       admin: h.admin,
+      employeeId: secondIt,
     });
 
     await h.ctx.sql.query(`UPDATE applications SET responsible_it_admin_employee_id = $1 WHERE id = $2`, [

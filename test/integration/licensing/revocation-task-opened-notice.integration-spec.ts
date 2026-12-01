@@ -28,10 +28,10 @@ describe('REVOCATION_TASK_OPENED in-app notice (integration, real PostgreSQL)', 
       )
     ).rows;
 
-  const inboxOf = async (headers: Record<string, string>): Promise<InboxItemWire[]> => {
+  const inboxOf = async (auth: string | Parameters<typeof h.as>[0]): Promise<InboxItemWire[]> => {
     const res = await request(h.server())
       .get('/api/v1/notifications')
-      .set(headers)
+      .set(typeof auth === 'string' ? { Authorization: `Bearer ${auth}` } : h.as(auth))
       .set('Accept-Language', 'vi')
       .expect(200);
     return h.dataOf<{ items: InboxItemWire[] }>(res).items;
@@ -54,7 +54,7 @@ describe('REVOCATION_TASK_OPENED in-app notice (integration, real PostgreSQL)', 
       decision: { referenceKind: 'RETURN_REQUEST', referenceId: randomUUID() },
     });
 
-    const items = await inboxOf(h.as(h.it1));
+    const items = await inboxOf(h.it1);
     const notice = items.find((i) => i.code === 'REVOCATION_TASK_OPENED' && i.subject?.id === opened.taskId);
     expect(notice).toBeDefined();
     expect(notice?.params.source).toBe('RETURN');
@@ -94,21 +94,19 @@ describe('REVOCATION_TASK_OPENED in-app notice (integration, real PostgreSQL)', 
 
   it('falls back to the Super Admin with departmentItSubstituteList target when the department has no usable IT Admin', async () => {
     const seatId = await h.seat({ subscriptionId: k2 }, code());
-    await h.ctx.sql.query(`UPDATE departments SET responsible_it_admin_employee_id = NULL WHERE id = $1`, [
-      h.seed.departmentId,
-    ]);
+    await h.ctx.sql.query(`UPDATE departments SET it_admin_employee_id = NULL WHERE id = $1`, [h.seed.departmentId]);
     try {
       const opened = await h.open(seatId, 'RETURN', {
         actor: SYSTEM,
         decision: { referenceKind: 'RETURN_REQUEST', referenceId: randomUUID() },
       });
-      const items = await inboxOf({ Authorization: `Bearer ${h.admin}` });
+      const items = await inboxOf(h.admin);
       const notice = items.find((i) => i.code === 'REVOCATION_TASK_OPENED' && i.subject?.id === opened.taskId);
       expect(notice).toBeDefined();
       expect(notice?.params.audience).toBe('SUPER_ADMIN');
       expect(notice?.target?.operationId).toBe('departmentItSubstituteList');
     } finally {
-      await h.ctx.sql.query(`UPDATE departments SET responsible_it_admin_employee_id = $1 WHERE id = $2`, [
+      await h.ctx.sql.query(`UPDATE departments SET it_admin_employee_id = $1 WHERE id = $2`, [
         h.it1.employeeId,
         h.seed.departmentId,
       ]);

@@ -401,7 +401,15 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       await h.project();
 
       expect(await assigned(u.head.employeeId, sent.id, 'RESUBMITTED')).toEqual([
-        { requestId: sent.id, stepKind: 'NEED', cause: 'RESUBMITTED' },
+        {
+          requestId: sent.id,
+          stepKind: 'NEED',
+          cause: 'RESUBMITTED',
+          requesterEmployeeId: u.member.employeeId,
+          beneficiaryEmployeeId: null,
+          moreBeneficiaries: 0,
+          departmentId: u.department.id,
+        },
       ]);
       expect(await assigned(u.member.employeeId, sent.id, 'RESUBMITTED')).toEqual([]);
     });
@@ -425,7 +433,15 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       await h.project();
 
       expect(await assigned(h.it1.employeeId, proposed.id, 'RESUBMITTED')).toEqual([
-        { requestId: proposed.id, stepKind: 'IT_ASSESSMENT', cause: 'RESUBMITTED' },
+        {
+          requestId: proposed.id,
+          stepKind: 'IT_ASSESSMENT',
+          cause: 'RESUBMITTED',
+          requesterEmployeeId: u.member.employeeId,
+          beneficiaryEmployeeId: null,
+          moreBeneficiaries: 0,
+          departmentId: u.department.id,
+        },
       ]);
       expect(await assigned(h.it1.employeeId, proposed.id, 'ASSESSMENT')).toHaveLength(1);
       expect(await assigned(u.head.employeeId, proposed.id, 'RESUBMITTED')).toEqual([]);
@@ -440,7 +456,15 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
 
       expect(await h.codesFor(h.it1.employeeId, proposed.id)).toEqual(['STEP_ASSIGNED']);
       expect(await assigned(h.it1.employeeId, proposed.id, 'SUBMITTED')).toEqual([
-        { requestId: proposed.id, stepKind: 'IT_ASSESSMENT', cause: 'SUBMITTED' },
+        {
+          requestId: proposed.id,
+          stepKind: 'IT_ASSESSMENT',
+          cause: 'SUBMITTED',
+          requesterEmployeeId: u.head.employeeId,
+          beneficiaryEmployeeId: null,
+          moreBeneficiaries: 0,
+          departmentId: u.department.id,
+        },
       ]);
       expect(await h.codesFor(u.head.employeeId, proposed.id)).not.toContain('STEP_ASSIGNED');
     });
@@ -654,9 +678,7 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       const task = await granted(id);
       await h.claim(task.id).expect(200);
       await h.fail(task.id, { reason: 'Vendor rejected' }).expect(200);
-      await h.ctx.sql.query(`UPDATE departments SET responsible_it_admin_employee_id = NULL WHERE id = $1`, [
-        u.department.id,
-      ]);
+      await h.ctx.sql.query(`UPDATE departments SET it_admin_employee_id = NULL WHERE id = $1`, [u.department.id]);
 
       await h.withdrawRequest(id, { reason: 'Not needed' }, u.member.account).expect(200);
       await h.project();
@@ -691,7 +713,18 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       });
       await h.setPayments(id, { amount: 10 * M });
       await h.sendOn([id], u.head.account).expect(201);
-      await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(200);
+      await request(h.server())
+        .post(`/api/v1/access-requests/${id}/line-spend-decisions`)
+        .set(h.as(h.boss.account))
+        .send(
+          h.checklists.withYes('1.7', {
+            lines: [
+              { employeeId: first.employeeId, decision: 'APPROVE' },
+              { employeeId: second.employeeId, decision: 'APPROVE' },
+            ],
+          }),
+        )
+        .expect(200);
       await h.grant({ requestId: id, subscriptionId, employeeId: first.employeeId }).expect(201);
       await h.grant({ requestId: id, subscriptionId, employeeId: second.employeeId }).expect(201);
 
