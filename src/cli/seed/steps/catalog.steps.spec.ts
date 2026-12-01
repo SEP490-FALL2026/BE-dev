@@ -179,8 +179,8 @@ describe('the workspace profile the dataset records for the plans that need admi
     );
   });
 
-  it('asks nothing of a plan that needs no admins at the vendor (K1, K4 with no console, K5)', () => {
-    for (const key of ['chatgpt-plus', 'm365-office-2024', 'hr-portal-access']) {
+  it('asks nothing of a plan that needs no admins at the vendor (K1, K4 with no console)', () => {
+    for (const key of ['chatgpt-plus', 'm365-office-2024']) {
       expect(workspaceProfileBody(ctx, plan(key))).toBeNull();
     }
   });
@@ -294,12 +294,11 @@ describe('the workspace profiles of the plans of the dataset', () => {
   const ctx = { fixture: SHARED_DEMO_V5, today: '2026-11-17', ids: { employees } } as unknown as DemoRunContext;
   const plans = SHARED_DEMO_V5.applications.flatMap((app) => app.plans);
 
-  it('records a profile for each K2 plan with a subscription, and none for the K1, K4 with no console or K5 plans', () => {
+  it('records a profile for each K2 plan with a subscription, and none for the K1 and K4 with no console plans', () => {
     const withProfile = plans.filter((plan) => workspaceProfileBody(ctx, plan) !== null).map((plan) => plan.key);
 
     expect(withProfile).toHaveLength(10);
-    for (const key of ['chatgpt-plus', 'm365-office-2024', 'm365-visio-2024', 'hr-portal-access'])
-      expect(withProfile).not.toContain(key);
+    for (const key of ['chatgpt-plus', 'm365-office-2024', 'm365-visio-2024']) expect(withProfile).not.toContain(key);
   });
 
   it('names the second IT Admin as the vendor admin of a plan that asks for one, and leaves Zoom without a company account', () => {
@@ -319,7 +318,7 @@ describe('the workspace profiles of the plans of the dataset', () => {
   });
 });
 
-/** QĐ-113a: a paid plan carries its reference price in dong before tax; a plan with none (K5) sends no field. */
+/** QĐ-113a: a paid plan carries its reference price in dong before tax; a plan with none sends no field. */
 describe('the body of a plan the dataset declares', () => {
   const plan = (key: string) => SHARED_DEMO_V5.applications.flatMap((app) => app.plans).find((p) => p.key === key)!;
 
@@ -345,7 +344,10 @@ describe('the body of a plan the dataset declares', () => {
       provisioningType: 'K1',
       referenceCommitmentMonths: 12,
     });
-    expect(planBody('app-1', plan('hr-portal-access'))).not.toHaveProperty('referencePrice');
+    // A plan the dataset never declares with a price (the kind that has none) sends no field.
+    expect(
+      planBody('app-1', { key: 'free', name: 'Free', provisioningType: 'K5', dataLossOnRemoval: false }),
+    ).not.toHaveProperty('referencePrice');
   });
 
   it('writes the key binding of a K4 plan the fixture binds to the machine, a plan bundled with a machine with no price, and none for the others (W2-17)', () => {

@@ -2,7 +2,7 @@ import type { DemoApplication, DemoFixture, DemoLot, DemoPlan, DemoSubscription 
 import { k2, k4, monthly, withReferencePrices } from './catalog-kit';
 
 /*
- * Danh mục đợt 8 (SEED-TABLE §2): 11 ứng dụng (10 SaaS + Cổng Nhân sự nội bộ), 14 gói (P01…P14), 10 thuê bao K2, 2 lô K4. Thêm một ứng dụng đã
+ * Danh mục đợt 8 (SEED-TABLE §2): 10 ứng dụng SaaS bên ngoài, 13 gói (P01…P13), 10 thuê bao K2, 2 lô K4 (không seed phần mềm nội bộ, Owner 02/12). Thêm một ứng dụng đã
  * ngừng dùng ngoài 11 (§3.12, Skype for Business: một gói, không thuê bao, không ghế) để màn "ứng dụng đã ngừng" có dữ liệu.
  * Mã trong ngoặc là mã gói P0x của SEED-TABLE, để đối chiếu với Request ở §3. Giá là giá mô phỏng VND/ghế/tháng (làm tròn, không phải báo giá).
  * Nhóm chức năng: tên đúng một trong 7 nhóm chuẩn (`functional-group-standard.policy.ts`); bảng nhóm của v4 không dùng lại để tránh phụ thuộc chéo.
@@ -62,17 +62,7 @@ const APPLICATIONS: DemoApplication[] = [
     ],
     'HIGH',
   ),
-  {
-    key: 'hr-portal',
-    name: 'Cổng Nhân sự Nội bộ',
-    kind: 'INTERNAL',
-    dataSensitivity: 'HIGH',
-    functionalGroup: 'Khác',
-    plans: [
-      { key: 'hr-portal-access', name: 'Truy cập Cổng Nhân sự', provisioningType: 'K5', dataLossOnRemoval: false },
-    ],
-  }, // P14
-  // Outside the 11 of SEED-TABLE §2 (§3.12): a plan with no subscription and no seat, which IT retires (`catalog.retirement`).
+  // Outside the 10 of SEED-TABLE §2 (§3.12): a plan with no subscription and no seat, which IT retires (`catalog.retirement`).
   app(
     'skype',
     'Skype for Business',

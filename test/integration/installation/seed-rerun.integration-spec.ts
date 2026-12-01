@@ -26,7 +26,7 @@ import { PgRelay } from '../../support/pg-relay';
 const EXPECTED_COUNTS = {
   departments: 5,
   employees: 19,
-  catalog: { applications: 11, plans: 14, subscriptions: 10, lots: 2 },
+  catalog: { applications: 10, plans: 13, subscriptions: 10, lots: 2 },
   singleRequests: {
     AWAITING_REQUESTER_REVISION: 3,
     PENDING: 3,

@@ -204,10 +204,15 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
     it('IT Admin phụ trách phòng tự cấp cho Request của chính mình (QĐ-118); IT Admin không phụ trách phòng đó bị 403 #B0 @B0', async () => {
       // The department of the IT Admins has no head on purpose in the dataset (their Requests wait, `WAITING_CONTROLLED`): the Super Admin names one first.
       await appointHead(world, 'ITO', { code: 'NV-ITH1', fullName: 'Trần Văn Thành' });
-      const hr = await call().planId('Truy cập Cổng Nhân sự');
+      // Software the company buys (the dataset has no internal software): the head approves the need, sends it in a batch and the spending approver decides.
+      const canva = await call().planId('Canva Teams');
       // NV-ITA3 answers for the department `ITO`: the work of the department is theirs, and an IT Admin of another department is not in charge of it.
-      const own = await call().submitRequest('NV-ITA3', hr, { termMonths: 12 });
+      const own = await call().submitRequest('NV-ITA3', canva, { termMonths: 12 });
       expect((await call().approveNeed('NV-ITH1', own)).status).toBe(200);
+      expect((await call().submitBatch('NV-ITH1', [own])).status).toBe(201);
+      expect(
+        (await call().post('NV-CEO', `/access-requests/${own}/spend-approval`, { decision: 'APPROVE' })).status,
+      ).toBe(200);
 
       const other = await call().post('NV-ITA1', '/provisioning-tasks', { requestId: own });
       expect(other.status).toBe(403);
