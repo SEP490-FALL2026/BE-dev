@@ -122,15 +122,15 @@ describe('an approved adjustment moves the budget the way the story says, and th
     expect(await c.allocated()).toBe(heldBefore);
   });
 
-  it('AC-4: the floor is looked at again at the decision: a transfer of 20 tr is asked while the forecast is 110 tr (178 tr stay), and refused when 70 tr more are held and the forecast is over 178 tr', async () => {
+  it('AC-4: the floor is looked at again at the decision: a transfer of 20 tr is asked while the forecast is 110 tr (160 tr stay), and refused when 70 tr more are held and the forecast is over 160 tr', async () => {
     const asked = await c.made(c.transfer(floor, sales, 20));
     await h.commit(floor, floorVersionId, h.year, 70 * M, 'HELD');
 
     const refused = await c.decide(asked.id, { decision: 'APPROVE' }).expect(422);
 
     expect(c.code(refused)).toBe('BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR');
-    expect(c.details(refused)).toMatchObject({ afterMinor: String(178 * M) });
-    expect(Number(c.details(refused).floorMinor)).toBeGreaterThan(178 * M);
+    expect(c.details(refused)).toMatchObject({ afterMinor: String(160 * M) });
+    expect(Number(c.details(refused).floorMinor)).toBeGreaterThan(160 * M);
     expect(
       h.dataOf<{ state: string }>(
         await c.decide(asked.id, { decision: 'REJECT', reason: 'Dự kiến đã tăng' }).expect(200),
