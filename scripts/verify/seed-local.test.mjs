@@ -162,6 +162,40 @@ test('--fixture reaches apply only and a malformed id is refused', async () => {
   assert.equal(await bad.run(['--fixture', '../x', '--continue']), 3);
   assert(!bad.calls.some((call) => call.args?.includes('apply')));
 });
+test('--reset confirms the database of .env.seed.local without a prompt, and only for ENVIRONMENT=LOCAL_TEST', async () => {
+  const h = world({ settings: { ENVIRONMENT: 'LOCAL_TEST' }, answer: 'never asked' });
+  assert.equal(await h.run(['--reset']), 0);
+  assert(h.calls.some((call) => call.args?.includes('reset')));
+  assert(h.calls.some((call) => call.args?.includes('apply')));
+  for (const settings of [{}, { ENVIRONMENT: 'SHARED' }]) {
+    const refused = world({ settings });
+    assert.equal(await refused.run(['--reset']), 3);
+    assert.equal(refused.calls.length, 0);
+  }
+  const both = world({ settings: { ENVIRONMENT: 'LOCAL_TEST' } });
+  assert.equal(await both.run(['--reset', '--continue']), 3);
+  assert.equal(both.calls.length, 0);
+});
+test('--reset still refuses an installation that is not a local test one, a busy API port and a remote database', async () => {
+  const shared = world({
+    settings: { ENVIRONMENT: 'LOCAL_TEST' },
+    check: { code: 2, stdout: protocol().replace('LOCAL_TEST', 'SHARED') },
+  });
+  assert.equal(await shared.run(['--reset']), 3);
+  assert(!shared.calls.some((call) => call.args?.includes('reset')));
+  const busy = world({ settings: { ENVIRONMENT: 'LOCAL_TEST' }, portBusy: true });
+  assert.equal(await busy.run(['--reset']), 3);
+  assert.equal(busy.calls.length, 0);
+  const remote = world({ settings: { ENVIRONMENT: 'LOCAL_TEST', DATABASE_URL: 'postgresql://owner@remote/db' } });
+  assert.equal(await remote.run(['--reset']), 3);
+  assert.equal(remote.calls.length, 0);
+});
+test('--reset prints no password', async () => {
+  const h = world({ settings: { ENVIRONMENT: 'LOCAL_TEST' } });
+  await h.run(['--reset']);
+  assert(!h.output.join(' ').includes(h.configuration.SEED_DEMO_ACCOUNT_PASSWORD));
+  assert(!h.output.join(' ').includes(h.configuration.SEED_SUPER_ADMIN_PASSWORD));
+});
 test('the pnpm separator is accepted before the options', async () => {
   const h = world();
   assert.equal(await h.run(['--', '--continue']), 0);

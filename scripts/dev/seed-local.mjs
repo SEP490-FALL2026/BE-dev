@@ -60,6 +60,13 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
     const local = validateLocalSettings(parseSettings(fs.readFileSync(path.join(root, '.env.seed.local'), 'utf8')));
     const { settings } = local;
     const options = argumentsOf(argv);
+    // `--reset` is the one-command reset (`pnpm seed:reset`): the database to confirm is the one named in `.env.seed.local`, and only an environment
+    // that says it is a local test one may be reset without a typed name.
+    if (options.autoReset) {
+      if (settings.ENVIRONMENT !== 'LOCAL_TEST')
+        throw new Refusal('seed:reset needs ENVIRONMENT=LOCAL_TEST in .env.seed.local.');
+      options.reset = local.database;
+    }
     const origin = `http://127.0.0.1:${settings.PORT}`;
     const probe = dependencies.probe || responds;
     output('Stop pnpm start:worker before seeding.');
@@ -162,15 +169,17 @@ export function fieldsOf(text) {
 function argumentsOf(input) {
   const options = {};
   // `pnpm seed:local -- --continue` passes the separator through.
-  const argv = input[0] === '--' ? input.slice(1) : input;
+  const argv = input.filter((token) => token !== '--');
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--continue') options.continue = true;
+    else if (argv[i] === '--reset') options.autoReset = true;
     else if (argv[i] === '--confirm-reset' && argv[i + 1]) options.reset = argv[++i];
     else if (argv[i] === '--fixture' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(argv[i + 1] ?? ''))
       options.fixture = argv[++i];
     else throw new Refusal('Unknown or incomplete option.');
   }
-  if (options.continue && options.reset) throw new Refusal('Choose reset or continue.');
+  if (options.continue && (options.reset || options.autoReset)) throw new Refusal('Choose reset or continue.');
+  if (options.reset && options.autoReset) throw new Refusal('Choose --reset or --confirm-reset.');
   return options;
 }
 async function chooseAction(local, options, checked, state, output, prompt) {

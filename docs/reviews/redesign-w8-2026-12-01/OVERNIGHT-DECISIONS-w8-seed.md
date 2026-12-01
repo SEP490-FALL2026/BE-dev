@@ -196,3 +196,11 @@ Quy ước: mỗi mục `D-n` có câu hỏi, phương án, phương án đã ch
   trừ ENG1 và DES1 (`myAcknowledgement` của `GET /policies`). Tài khoản khóa (ENG5) và người bị chặn truy cập (ENG4) bị bỏ qua.
 - Bàn giao IT ITA3 → ITA1: do chính bản ghi nghỉ việc của ITA3 sinh ra (`it_admin_handovers` 1 bản chưa xác nhận, 10 workspace, 11 ứng dụng, 1 thuê bao); không cần bước riêng.
   Phòng ITO làm thay tạm (`department-substitutes`) không có trong SEED-TABLE nên không seed.
+
+## D-31 — `pnpm seed:reset` (S6a; CẦN OWNER chạy một lần thật, AC-7)
+
+- Thêm cờ `--reset` cho `scripts/dev/seed-local.mjs` và script `seed:reset`: xác nhận đúng tên database lấy từ `.env.seed.local`, **chỉ** khi `ENVIRONMENT=LOCAL_TEST` có trong tệp (ví dụ mẫu đã thêm dòng đó);
+  giữ mọi chốt cũ (`NODE_ENV=development`, host loopback, cổng API không trả lời, bản cài đặt đã ghi `LOCAL_TEST`, hai mật khẩu qua stdin). Không nới "gõ đúng tên": `--reset` và `--confirm-reset` loại trừ nhau.
+- Đã chạy thật trên DB tạm: DB trống ⟹ `pnpm seed:reset -- --fixture shared-demo-v5` exit 0 trong 123 s. **Chưa chạy được nhánh reset DB có dữ liệu:** `prisma migrate reset` từ chối khi bị gọi bởi tác nhân AI
+  ("Prisma Migrate detected that it was invoked by Claude Code"), cần biến đồng ý của người dùng; seed không tự đặt. Owner chạy `pnpm seed:reset` trên máy của mình để hoàn tất AC-7.
+- Đổi dấu phân cách `--` của pnpm được chấp nhận ở mọi vị trí.
