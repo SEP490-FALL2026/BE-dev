@@ -66,20 +66,24 @@ interface Denial {
   readonly owner: string | null;
 }
 
+function denialOf(clause: string, match: RegExpMatchArray): Denial | null {
+  const subject = normalized(clause.slice(0, match.index));
+  if (subject !== '' && !/^(?:em|toi|minh|i(?: have)?)$/u.test(subject)) return null;
+  const following = normalized(clause.slice((match.index ?? 0) + match[0].length));
+  if (/^,?\s*(?:khac|ngoai|except|other than|phu hop|dap ung|de|to)\b/u.test(following)) return null;
+  if (unfinishedScope.test(following)) return null;
+  const owner = ownerPhrase.exec(following)?.groups?.owner ?? null;
+  return owner === null && !clauseEnd.test(following) ? null : { match, owner };
+}
+
 function applicantDenials(reason: string): Denial[] {
   const denials: Denial[] = [];
   for (const [clause] of reason.matchAll(/[^.!?;\n]+[.!?;]?/gu)) {
     if (clause.endsWith('?')) continue;
     for (const pattern of [vietnameseUse, vietnamesePossession, englishDenial]) {
       for (const match of clause.matchAll(pattern)) {
-        const subject = normalized(clause.slice(0, match.index));
-        if (subject !== '' && !/^(?:em|toi|minh|i(?: have)?)$/u.test(subject)) continue;
-        const following = normalized(clause.slice(match.index + match[0].length));
-        if (/^,?\s*(?:khac|ngoai|except|other than|phu hop|dap ung|de|to)\b/u.test(following)) continue;
-        if (unfinishedScope.test(following)) continue;
-        const owner = ownerPhrase.exec(following)?.groups?.owner ?? null;
-        if (owner === null && !clauseEnd.test(following)) continue;
-        denials.push({ match, owner });
+        const denial = denialOf(clause, match);
+        if (denial) denials.push(denial);
       }
     }
   }
