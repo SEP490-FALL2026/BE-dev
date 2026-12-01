@@ -1,4 +1,5 @@
 import { addDays } from '../../src/core/business-date';
+import { buildAnnualSubscription } from '../support/flows/flow-annual-subscription';
 import { FlowWorld } from '../support/flows/flow-world';
 
 /**
@@ -7,8 +8,9 @@ import { FlowWorld } from '../support/flows/flow-world';
  * AC-23), the IT Admin in charge records the result at once: the case is written complete, nothing waits, nobody is sent a controlled-wait
  * alert and only Finance is told. Real sign-in, the seeded dataset, nothing mocked.
  *
- * Its own file because a file opens one application and the case lives once for each period: the Figma period the dataset gives is
- * recorded by the other files, so here the Design department loses its head and the IT Admin in charge of Figma records its result.
+ * Its own file because a file opens one application and the case lives once for each period: the annual period of each file is its own (the dataset
+ * has none, `buildAnnualSubscription`), and here the IT Admin in charge records its result in a department that has no head: the department of the IT
+ * Admins (`ITO`) has none in the dataset, on purpose.
  */
 describe('MF-5 thuê bao kho không có phòng sở hữu, phòng không có trưởng phòng: IT phụ trách ghi ngay @MF5 @D1', () => {
   let world: FlowWorld;
@@ -24,19 +26,16 @@ describe('MF-5 thuê bao kho không có phòng sở hữu, phòng không có tr�
   });
 
   it('thuê bao kho không có phòng sở hữu; trưởng phòng nghỉ, IT phụ trách ghi kết quả một lần, hồ sơ không chờ ai, Finance được báo #9 @B5', async () => {
-    const subscriptionId = await call().subscriptionOf('Figma Professional');
+    const { subscriptionId } = await buildAnnualSubscription(world);
 
-    // The head of Design (the department of the IT Admin in charge of Figma) leaves; the Super Admin leaves the department without a head
-    // (a head who leaves needs a successor, `QĐ-110h`).
-    const { department_id: departmentId } = await world.facts.one<{ department_id: string }>(
-      `SELECT department_id FROM department_head_periods WHERE employee_id = $1 AND valid_to IS NULL`,
-      [await world.facts.employeeId('NV-DESH')],
-    );
-    const vacated = await call().post('NV-SA', `/departments/${departmentId}/head-vacancies`, {
-      effectiveFrom: call().today(),
-    });
-    expect(vacated.status).toBe(200);
-    // A week on: the revocation the dataset already decided is not done before then, and it is completed before the new period is recorded.
+    // The department of the IT Admin in charge (NV-ITA2, of `ITO`) has no head: the dataset leaves it without one on purpose, and nothing here names one.
+    expect(
+      await world.facts.count(
+        'department_head_periods',
+        `department_id = (SELECT id FROM departments WHERE code = 'ITO') AND valid_to IS NULL`,
+      ),
+    ).toBe(0);
+    // A week on: the revocation the head already decided is not done before then, and it is completed before the new period is recorded.
     world.clock.jumpDays(8);
     for (const code of ['NV-ITA1', 'NV-ITA2', 'NV-FIN1', 'NV-SA', 'NV-CEO']) await world.actors.signIn(code);
 
@@ -62,10 +61,10 @@ describe('MF-5 thuê bao kho không có phòng sở hữu, phòng không có tr�
       [subscriptionId],
     );
     for (const task of tasks) {
-      expect((await call().post('NV-ITA1', `/provisioning-tasks/${task.id}/claim`)).status).toBe(200);
-      const done = await call().post('NV-ITA1', `/provisioning-tasks/${task.id}/revocation-completion`, {
+      expect((await call().post('NV-ITA2', `/provisioning-tasks/${task.id}/claim`)).status).toBe(200);
+      const done = await call().post('NV-ITA2', `/provisioning-tasks/${task.id}/revocation-completion`, {
         completion: 'ACCOUNT_REMOVED',
-        evidence: 'đã gỡ tài khoản Figma',
+        evidence: 'đã gỡ tài khoản',
       });
       expect(done.status).toBe(200);
     }

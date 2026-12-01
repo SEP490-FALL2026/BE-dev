@@ -1,4 +1,5 @@
 import { addDays } from '../../src/core/business-date';
+import { ANNUAL, buildAnnualSubscription, recommendIdleSeat } from '../support/flows/flow-annual-subscription';
 import { FlowWorld } from '../support/flows/flow-world';
 
 interface Adjustment {
@@ -25,9 +26,10 @@ interface Adjustment {
  * seats the next period needs and the IT Admin records the result ONCE with the vendor — nobody proposes and nobody confirms (`QĐ-103e`), and
  * Finance only reads and is told. Real sign-in, the seeded dataset, nothing mocked.
  *
- * Whose subscription it is: the point of adjustment belongs to a workspace of the shared pool (`QĐ-103d`, K2). Figma Professional is the
- * annual one of the dataset (18 seats bought, 14 in effect, the point opened 10 days ago); its IT Admin in charge is NV-ITA2, so NV-ITA1 records
- * in their place (`QĐ-58b`: it blocks nothing).
+ * Whose subscription it is: the point of adjustment belongs to a workspace of the shared pool (`QĐ-103d`, K2). The dataset (`shared-demo-v5`) pays
+ * every plan by the month and has no annual one, so the flow makes its own through the routes of the IT Admin (`buildAnnualSubscription`): 18 seats
+ * bought for the year, twelve held (four of them end before the renewal day), the point of adjustment opened 10 days ago, and the head of Design
+ * having already decided to take back the seat of NV-DES2. Its IT Admin in charge is NV-ITA2.
  */
 describe('F5-02 thu hồi ghế rảnh rồi IT ghi kết quả điều chỉnh một lần, không đề xuất hay xác nhận @MF5 @D1', () => {
   let world: FlowWorld;
@@ -36,6 +38,7 @@ describe('F5-02 thu hồi ghế rảnh rồi IT ghi kết quả điều chỉnh 
   let nextSubscriptionId: string;
   let startTarget: number;
   let reclaimedSeat: string;
+  let decidedBefore: string;
 
   const call = () => world.calls;
   const adjustment = async (code = 'NV-ITA1'): Promise<Adjustment> =>
@@ -52,7 +55,9 @@ describe('F5-02 thu hồi ghế rảnh rồi IT ghi kết quả điều chỉnh 
 
   beforeAll(async () => {
     world = await FlowWorld.open();
-    subscriptionId = await call().subscriptionOf('Figma Professional');
+    const built = await buildAnnualSubscription(world);
+    subscriptionId = built.subscriptionId;
+    decidedBefore = built.decidedRevocationTaskId;
   }, 300000);
 
   afterAll(async () => {
@@ -65,7 +70,7 @@ describe('F5-02 thu hồi ghế rảnh rồi IT ghi kết quả điều chỉnh 
     expect(seen).toMatchObject({
       subscriptionId,
       commitment: 'ANNUAL',
-      purchasedQuantity: 18,
+      purchasedQuantity: ANNUAL.bought,
       callerIsResponsible: true,
       recordedRenewalId: null,
       openRequests: 0,
@@ -99,11 +104,8 @@ describe('F5-02 thu hồi ghế rảnh rồi IT ghi kết quả điều chỉnh 
 
   it('trưởng phòng thu hồi ghế rảnh: số seat cần giảm ngay, ghế vẫn tính vào số đang dùng tới khi IT hoàn tất thu hồi #9 @B5', async () => {
     const before = await adjustment();
-    // NV-DES1 holds a Figma seat idle for 79 days (G4 of the dataset): the head of Design decides to reclaim it.
-    const recommendation = await world.facts.one<{ id: string }>(
-      `SELECT r.id FROM ghost_seat_recommendations r JOIN employees e ON e.id = r.employee_id
-        WHERE e.employee_code = 'NV-DES1' AND r."group" = 'G4' AND r.state = 'AWAITING_DECISION'`,
-    );
+    // NV-DES1 holds a seat of the subscription idle for 70 days (a G4 of the review tier): the head of Design decides to reclaim it.
+    const recommendation = await recommendIdleSeat(world, subscriptionId, 'NV-DES1');
     await world.clock.sweep('ghostSeatQueue');
     const queue = call().data<{ items: { id: string }[] }>(await call().get('NV-DESH', '/ghost-seat-queue'));
     expect(queue.items.map((item) => item.id)).toContain(recommendation.id);
@@ -111,7 +113,7 @@ describe('F5-02 thu hồi ghế rảnh rồi IT ghi kết quả điều chỉnh 
     const decided = await call().post('NV-DESH', '/ghost-seat-decisions', {
       items: [{ recommendationId: recommendation.id }],
       choice: 'RECLAIM',
-      reason: 'Không dùng Figma từ hơn hai tháng',
+      reason: 'Không dùng từ hơn hai tháng',
     });
     expect(decided.status).toBe(201);
     const [item] = call().data<{ items: { revocationTaskId: string; outcome: string }[] }>(decided).items;
@@ -133,19 +135,18 @@ describe('F5-02 thu hồi ghế rảnh rồi IT ghi kết quả điều chỉnh 
         WHERE t.kind = 'REVOKE' AND a.subscription_id = $1 AND t.status = 'QUEUED'`,
       [subscriptionId],
     );
-    // The two seats taken back on this subscription: the one the dataset already decided (NV-DES11) and the one of this flow (NV-DES1).
-    expect(tasks.map((task) => task.id)).toContain(reclaimedSeat);
-    expect(tasks).toHaveLength(2);
+    // The two seats taken back on this subscription: the one the head already decided when the flow was set up (NV-DES2) and the one of this flow (NV-DES1).
+    expect(tasks.map((task) => task.id).sort()).toEqual([decidedBefore, reclaimedSeat].sort());
 
     world.clock.jumpDays(7);
     // A week later the sessions of the morning have expired: the people sign in again (as the other flows do after a jump).
     for (const code of ['NV-ITA1', 'NV-ITA2', 'NV-FIN1', 'NV-DESH', 'NV-CEO', 'NV-DES1'])
       await world.actors.signIn(code);
     for (const task of tasks) {
-      expect((await call().post('NV-ITA1', `/provisioning-tasks/${task.id}/claim`)).status).toBe(200);
-      const done = await call().post('NV-ITA1', `/provisioning-tasks/${task.id}/revocation-completion`, {
+      expect((await call().post('NV-ITA2', `/provisioning-tasks/${task.id}/claim`)).status).toBe(200);
+      const done = await call().post('NV-ITA2', `/provisioning-tasks/${task.id}/revocation-completion`, {
         completion: 'ACCOUNT_REMOVED',
-        evidence: 'đã gỡ tài khoản Figma',
+        evidence: 'đã gỡ tài khoản',
       });
       expect(done.status).toBe(200);
     }
@@ -197,7 +198,7 @@ describe('F5-02 thu hồi ghế rảnh rồi IT ghi kết quả điều chỉnh 
     expect(renewal).toMatchObject({
       state: 'OUTCOME_RECORDED',
       proposal: { choice: 'REDUCE', quantity: seen.target, seatsNeeded: seen.target },
-      decision: { deciderRole: 'IT_ADMIN_IN_CHARGE', decidedByEmployeeId: await world.facts.employeeId('NV-ITA1') },
+      decision: { deciderRole: 'IT_ADMIN_IN_CHARGE', decidedByEmployeeId: await world.facts.employeeId('NV-ITA2') },
       outcomeDetail: { kind: 'AS_DECIDED', lateRenewal: false },
     });
     // The new period continues the old one with the seats held on its first day; nobody was asked and nothing was spent.
@@ -216,19 +217,18 @@ describe('F5-02 thu hồi ghế rảnh rồi IT ghi kết quả điều chỉnh 
     expect(await world.facts.count('budget_commitments')).toBe(commitments);
   });
 
-  it('Finance được báo kết quả, người phụ trách được báo vì có người ghi thay, Người duyệt chi và trưởng phòng không #9 @B5', async () => {
+  it('Finance được báo kết quả; người phụ trách tự ghi nên không ai ghi thay; Người duyệt chi và trưởng phòng không được báo #9 @B5', async () => {
     const told = (await world.facts.notices('SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED', subscriptionId)).map(
       (row) => row.recipient_employee_id,
     );
 
-    expect(told.sort()).toEqual(
-      [await world.facts.employeeId('NV-FIN1'), await world.facts.employeeId('NV-ITA2')].sort(),
-    );
+    // Only the IT Admin in charge records (a subscription has no temporary substitute): they are not told of what they did themselves.
+    expect(told).toEqual([await world.facts.employeeId('NV-FIN1')]);
     const audit = await world.facts.one<{ after: Record<string, unknown> }>(
       `SELECT after FROM audit_events WHERE resource_id = $1 AND action = 'SUBSCRIPTION_RENEWAL.PROPOSED'`,
       [renewalId],
     );
-    expect(audit.after).toMatchObject({ substitute: true });
+    expect(audit.after).toMatchObject({ substitute: false });
   });
 
   it('chỉ IT Admin ghi; Finance đọc ca, Người duyệt chi và trưởng phòng không thấy; route xác nhận cũ không còn #9 @B5', async () => {

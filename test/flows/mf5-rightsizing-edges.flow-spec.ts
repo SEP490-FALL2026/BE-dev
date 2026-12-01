@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { addDays } from '../../src/core/business-date';
+import { buildAnnualSubscription } from '../support/flows/flow-annual-subscription';
 import { FlowWorld } from '../support/flows/flow-world';
 
 interface Adjustment {
@@ -21,8 +22,8 @@ interface Adjustment {
  * after the IT Admin read the number changes it — the write is refused with the new count, the IT Admin reads again and records once (`ALREADY_PROPOSED`
  * after that). Real sign-in, the seeded dataset, nothing mocked.
  *
- * Whose subscription it is: the shared pool (`QĐ-103d`). Figma Professional is the annual one (point opened, 18 bought, 14 in effect); Jira Standard is
- * by the month, whose point opens a week before its payment day. The clock of the flows starts on the real day and the payment day of a plan by the month
+ * Whose subscription it is: the shared pool (`QĐ-103d`). The annual one is the flow's own (`buildAnnualSubscription`: point opened, 18 bought, twelve in
+ * effect, one seat the head decided to take back); Jira Standard is the dataset's, by the month, whose point opens a week before its payment day. The clock of the flows starts on the real day and the payment day of a plan by the month
  * is the nearest of the grid of its stored day, so where Jira stands against its point changes with the calendar: the case that needs it before its point
  * puts the payment day of Jira 20 days from today first (R-2).
  */
@@ -54,7 +55,7 @@ describe('MF-5 ghi kết quả điều chỉnh: các biên của F5-02 @MF5 @D1'
 
   beforeAll(async () => {
     world = await FlowWorld.open();
-    figma = await call().subscriptionOf('Figma Professional');
+    figma = (await buildAnnualSubscription(world)).subscriptionId;
     jira = await call().subscriptionOf('Jira Standard');
   }, 300000);
 
@@ -218,7 +219,7 @@ describe('MF-5 ghi kết quả điều chỉnh: các biên của F5-02 @MF5 @D1'
       const second = await adjustmentOf(figma);
       expect(second.target).toBe(first.target + 1);
 
-      // The seats the dataset already decided to take back stay held until their revocation completes (not before the day the task names), and the
+      // The seats already decided to be taken back stay held until their revocation completes (not before the day the task names), and the
       // new period buys the seats the system counts: the IT Admin completes them first, as the flow of the adjustment does.
       const tasks = await world.facts.rows<{ id: string }>(
         `SELECT t.id FROM provisioning_tasks t JOIN license_assignments a ON a.id = t.assignment_id
@@ -226,12 +227,12 @@ describe('MF-5 ghi kết quả điều chỉnh: các biên của F5-02 @MF5 @D1'
         [figma],
       );
       world.clock.jumpDays(7);
-      await world.actors.signIn('NV-ITA1');
+      await world.actors.signIn('NV-ITA2');
       for (const task of tasks) {
-        expect((await call().post('NV-ITA1', `/provisioning-tasks/${task.id}/claim`)).status).toBe(200);
-        const done = await call().post('NV-ITA1', `/provisioning-tasks/${task.id}/revocation-completion`, {
+        expect((await call().post('NV-ITA2', `/provisioning-tasks/${task.id}/claim`)).status).toBe(200);
+        const done = await call().post('NV-ITA2', `/provisioning-tasks/${task.id}/revocation-completion`, {
           completion: 'ACCOUNT_REMOVED',
-          evidence: 'đã gỡ tài khoản Figma',
+          evidence: 'đã gỡ tài khoản',
         });
         expect(done.status).toBe(200);
       }
