@@ -277,6 +277,8 @@ describe('the day a transfer takes effect (integration, real PostgreSQL)', () =>
   it('BLK-3 end to end: the revocation the grace ends in (source TRANSFER) gives nothing back again, so the whole release is the part from the day of the transfer', async () => {
     const u = await unit();
     const dest = await h.departmentWithHead('P-EG-DEST5');
+    // The person is in the new department when the task is worked: its IT Admin in charge works it (QĐ-118d).
+    await h.setItAdminInCharge(dest.department, { employeeId: h.it1.employeeId, account: h.it1 });
     const r1 = await approved(u, 0);
     const seat = await seatGranted(r1, 0);
     const wire = await h.moveToday(u.member, dest.department);

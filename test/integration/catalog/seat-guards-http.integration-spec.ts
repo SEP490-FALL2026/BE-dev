@@ -254,22 +254,8 @@ describe('the guards of the seats of a subscription over HTTP (integration, real
         .set(h.as(h.it1))
         .send({ dataSensitivity: 'MEDIUM' })
         .expect(200);
-      const subscriptionId = h.dataOf<{ id: string }>(
-        await request(h.server())
-          .post('/api/v1/subscriptions')
-          .set(h.as(h.it1))
-          .send({
-            planId: software.otherPlan,
-            kind: 'TERM',
-            purchasedQuantity: 5,
-            unitPrice: { amount: '1000000', currency: 'VND' },
-            billingCycle: 'MONTHLY',
-            commitmentTermMonths: 1,
-            startDate: '2026-01-05',
-          })
-          .expect(201),
-      ).id;
-      const task = await h.granted(people[5], software.otherPlan, { subscriptionId });
+      // A K1 right has no subscription (QĐ-115m): the grant names the plan only.
+      const task = await h.granted(people[5], software.otherPlan);
       expect(task.status).toBe('IN_PROGRESS');
     });
 

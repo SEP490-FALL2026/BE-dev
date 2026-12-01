@@ -179,10 +179,10 @@ describe('the stock of the plans by what they give out, over HTTP (integration, 
       await h.ctx.sql.query(
         `UPDATE applications SET logo_url = 'https://cdn.example.com/rights.png'
           WHERE id = (SELECT application_id FROM plans WHERE id = $1)`,
-        [plans.seats],
+        [plans.others],
       );
 
-      expect((await rowOf(plans.seats))?.plan.logoUrl).toBe('https://cdn.example.com/rights.png');
+      expect((await rowOf(plans.others))?.plan.logoUrl).toBe('https://cdn.example.com/rights.png');
       expect((await rowOf(plans.keys))?.plan.logoUrl).toBeNull();
     });
 

@@ -199,6 +199,7 @@ export class UsageHarness extends SeatHarness {
   async registrationOf(
     employeeId: string,
     today = '2026-09-02',
+    registeredBy: ApiAccount = this.it1,
   ): Promise<{ deviceId: string; registrationId: string }> {
     this.machines += 1;
     // The machine was already in the hands of its holder before the days a test sends: it is registered on an earlier day.
@@ -216,7 +217,7 @@ export class UsageHarness extends SeatHarness {
     }
     const response = await request(this.server())
       .post('/api/v1/devices')
-      .set(this.as(this.it1))
+      .set(this.as(registeredBy))
       .send({
         deviceType: 'LAP',
         hostname: `UE-${this.machines}`,

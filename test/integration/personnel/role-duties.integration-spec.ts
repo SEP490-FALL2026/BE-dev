@@ -394,6 +394,7 @@ describe('the roles of a person who leaves and the duties of a workspace (integr
   describe('Finance and the spending approver leave without anyone to take over (AC-27)', () => {
     it('records both, locks both, closes both, and an approved request still reaches its grant', async () => {
       const unit = await h.departmentWithHead('P-RDF');
+      await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
       // The spending approver is a member of the executive department: the IT Admin who locks the account is in charge of it (QĐ-118d).
       const executive = (
         await h.ctx.sql.query<{ department_id: string }>(

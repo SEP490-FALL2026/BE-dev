@@ -236,12 +236,12 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
     expect(seat.owning_department_id).toBe(other.id);
   });
 
-  /** The notices of a rise of the seats bought of a subscription: the inbox only grows, so each case reads those of its own subscription. */
+  /** The notices of a purchase of seats on a subscription (`SUBSCRIPTION_SEATS_BOUGHT`, QĐ-110v, QĐ-115h): the inbox only grows, so each case reads those of its own subscription. */
   const risesOf = async (subscriptionId: string) =>
     (
       await h.ctx.sql.query<{ recipient_employee_id: string; params: Record<string, unknown> }>(
         `SELECT recipient_employee_id, params FROM in_app_notifications
-          WHERE code = 'SUBSCRIPTION_SEATS_INCREASED' AND subject_id = $1 ORDER BY created_at, id`,
+          WHERE code = 'SUBSCRIPTION_SEATS_BOUGHT' AND subject_id = $1 ORDER BY created_at, id`,
         [subscriptionId],
       )
     ).rows;
@@ -262,10 +262,8 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
     expect(notices[0].recipient_employee_id).toBe(answering.employeeId);
     expect(notices[0].params).toMatchObject({
       subscriptionId: pool.subscriptionId,
-      fromQuantity: 1,
-      toQuantity: 2,
-      requestId,
-      changedByEmployeeId: h.it1.employeeId,
+      quantity: 1,
+      recordedByEmployeeId: h.it1.employeeId,
     });
   });
 
