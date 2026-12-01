@@ -60,7 +60,7 @@ async function expectCompanyMachines(sql: HttpTestApp['sql']): Promise<void> {
   expect(
     (await sql.query('SELECT asset_code_origin, count(*)::int AS n FROM managed_devices GROUP BY 1 ORDER BY 1')).rows,
   ).toEqual([
-    { asset_code_origin: 'GENERATED', n: 4 },
+    { asset_code_origin: 'GENERATED', n: 5 },
     { asset_code_origin: 'LEGACY', n: 5 },
   ]);
   expect(

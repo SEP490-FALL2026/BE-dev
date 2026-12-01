@@ -47,7 +47,7 @@ export class EmployeesController {
     {
       status: HttpStatus.FORBIDDEN,
       description:
-        'Only SUPER_ADMIN may place employees, and never their own record (EMPLOYEE.SELF_CHANGE_FORBIDDEN, `QĐ-87c`): the front end shows no "place" action on the record of the person signed in.',
+        'Only SUPER_ADMIN may place employees, and never their own record (EMPLOYEE.SELF_CHANGE_FORBIDDEN): the front end shows no "place" action on the record of the person signed in.',
       examples: [FORBIDDEN_EXAMPLE, EMPLOYEE_ERROR_EXAMPLES.EMPLOYEE_SELF_CHANGE_FORBIDDEN],
     },
     {

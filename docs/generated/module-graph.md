@@ -127,8 +127,6 @@ flowchart BT
   optimization -->|9| policies
   optimization -->|9| usage
   organization -->|17| audit
-  organization -->|1| core
-  organization -->|1| infrastructure
   organization -->|12| notifications
   personnel -->|24| audit
   personnel -->|11| catalog
@@ -168,4 +166,4 @@ flowchart BT
   usage -->|4| requests
 ```
 
-125 module edges.
+123 module edges.
