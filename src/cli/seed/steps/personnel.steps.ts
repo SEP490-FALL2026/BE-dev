@@ -1,6 +1,6 @@
 import { addWorkingDays } from '../../../core/working-days';
 import { dayOffset } from '../demo-dates';
-import { summarize } from '../demo-step-kit';
+import { as, listAll, summarize } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoPersonnelEvent } from '../fixture/demo-fixture.types';
 
@@ -116,5 +116,45 @@ export const ABRUPT_DEPARTURE_STEPS: readonly DemoStep[] = [
       const result = await record(ctx, ctx.fixture.abruptDeparture);
       return { status: result.status, detail: result.label };
     },
+  },
+];
+
+/**
+ * The IT Admin of the department of the person who leaves suddenly takes the rights away (item 1a and the revocations of BM-08): the lock of the
+ * company account is recorded with the revocations, and a task of the queue is made for each seat the person still holds, the K1 seat included
+ * (its checklist is the IT Admin's to complete). Only the dataset that names a sudden departure with seats to take away (v5) runs it.
+ */
+async function openAbruptRevocations(ctx: DemoRunContext): Promise<StepOutcome> {
+  const event = ctx.fixture.abruptDeparture;
+  const employeeId = ctx.ids.employees.get(event.employee);
+  const department = ctx.fixture.people.find((person) => person.code === event.employee)?.department;
+  const admin = ctx.fixture.departments.find((candidate) => candidate.code === department)?.itAdmin;
+  if (!employeeId || !admin)
+    return { status: 'conflict', detail: `${event.employee}: không có hồ sơ hoặc IT Admin phụ trách` };
+  const email = await as(ctx, admin);
+  const cases = await listAll<{ id: string }>(ctx, email, `/offboarding-cases?employeeId=${employeeId}`);
+  if (!cases[0]) return { status: 'conflict', detail: `${event.employee}: chưa có hồ sơ nghỉ việc` };
+  const rights = await listAll<{ revocation: { taskId: string } | null }>(
+    ctx,
+    email,
+    `/offboarding-cases/${cases[0].id}/rights`,
+  );
+  const open = rights.filter((right) => right.revocation !== null).length;
+  if (open > 0) return { status: 'present', detail: `${open} tác vụ thu hồi đã mở` };
+  if (ctx.mode === 'plan') return { status: 'planned', detail: 'ghi khóa tài khoản và mở thu hồi' };
+  await ctx.api.call(email, 'POST', `/offboarding-cases/${cases[0].id}/revocations`, {
+    note: `${ctx.fixture.marker}-QD-${event.employee}: nghỉ đột ngột, thu hồi mọi quyền đang giữ.`,
+    accountLock: { note: 'Đã đặt lại mật khẩu hộp thư và đăng xuất mọi phiên của người nghỉ việc.' },
+  });
+
+  return { status: 'done', detail: `${rights.length} quyền được mở thu hồi` };
+}
+
+export const ABRUPT_REVOCATION_STEPS: readonly DemoStep[] = [
+  {
+    key: 'personnel.abrupt-revocations',
+    title: 'Nghỉ đột ngột: IT Admin ghi khóa tài khoản và mở thu hồi mọi quyền đang giữ (BM-08, 1a)',
+    needs: ['personnel.abrupt-departure'],
+    run: openAbruptRevocations,
   },
 ];

@@ -21,8 +21,8 @@ import { FINANCE_STEPS } from './steps/finance.steps';
 import { ORGANIZATION_STEPS } from './steps/organization.steps';
 import { PEOPLE_ADMIN_STEPS } from './steps/people-admin.steps';
 import { NOTICE_STEPS } from './steps/notices.steps';
-import { ABRUPT_DEPARTURE_STEPS, PERSONNEL_STEPS } from './steps/personnel.steps';
-import { requestSteps } from './steps/request.steps';
+import { ABRUPT_DEPARTURE_STEPS, ABRUPT_REVOCATION_STEPS, PERSONNEL_STEPS } from './steps/personnel.steps';
+import { requestSteps, stepKeyOf } from './steps/request.steps';
 import { SAAS_ISSUE_STEPS } from './steps/saas-issues.steps';
 import { RETURN_STEPS } from './steps/returns.steps';
 import { RENEWAL_STEPS } from './steps/renewals.steps';
@@ -65,7 +65,6 @@ const V4_ONLY_STEPS: ReadonlySet<string> = new Set([
   'catalog.seat-purchases',
   'catalog.retirement',
   'personnel.notices',
-  'personnel.abrupt-departure',
   'requests.returns',
   'saas.issues',
   'devices.initial-records',
@@ -89,13 +88,26 @@ const V4_ONLY_STEPS: ReadonlySet<string> = new Set([
   'demo.policy-reacknowledgement',
 ]);
 
+/** Steps only the data of v5 needs: v4 never ran them and its tests do not expect them. */
+const V5_ONLY_STEPS: ReadonlySet<string> = new Set(['personnel.abrupt-revocations']);
+
 /** v5 reuses the generic steps and drops what only v4 can run; a need on a step that is not in the list is dropped with it. */
 function forFixture(steps: DemoStep[], fixture: DemoFixture): DemoStep[] {
-  if (fixture.id !== SHARED_DEMO_V5.id) return steps;
+  if (fixture.id !== SHARED_DEMO_V5.id) return steps.filter((step) => !V5_ONLY_STEPS.has(step.key));
   const kept = steps.filter((step) => !V4_ONLY_STEPS.has(step.key));
   const keys = new Set(kept.map((step) => step.key));
+  const ofAbruptLeaver = fixture.requests
+    .filter((request) => request.requester === fixture.abruptDeparture.employee && !request.phase)
+    .map(stepKeyOf);
 
-  return kept.map((step) => ({ ...step, needs: step.needs.filter((key) => keys.has(key)) }));
+  return kept.map((step) => ({
+    ...step,
+    // The sudden departure comes after every Request the person sent (a job cancels them), whatever their keys are.
+    needs: [
+      ...step.needs.filter((key) => keys.has(key)),
+      ...(step.key === 'personnel.abrupt-departure' ? ofAbruptLeaver : []),
+    ],
+  }));
 }
 
 /** The steps of a fixture in an order where every step comes after the steps it needs. */
@@ -120,7 +132,7 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     ...SOFTWARE_LIST_STEPS,
     pick('budget.cycles'),
     ...budgetSteps(),
-    ...requestSteps(fixture.requests),
+    ...requestSteps(fixture.requests.filter((request) => request.target !== 'CANCELLED')),
     ...SEAT_PURCHASE_STEPS,
     ...RETURN_STEPS,
     ...SAAS_ISSUE_STEPS,
@@ -132,6 +144,9 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     ...DEPARTMENT_SUBSTITUTE_STEPS,
     ...NOTICE_STEPS,
     ...ABRUPT_DEPARTURE_STEPS,
+    ...ABRUPT_REVOCATION_STEPS,
+    // Closed by the IT Admin once the departure is recorded: the person the request was for has left.
+    ...requestSteps(fixture.requests.filter((request) => request.target === 'CANCELLED')),
     ...USAGE_STEPS,
     ...afterRequests(RENEWAL_STEPS, fixture),
     ...DEVICE_STEPS,

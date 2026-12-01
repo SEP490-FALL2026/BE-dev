@@ -12,6 +12,7 @@ export type ScenarioAction =
   | 'RETURN_SPEND'
   | 'RESUBMIT'
   | 'CLAIM_TASK'
+  | 'CANCEL_FOR_DEPARTURE'
   | 'ASSESSMENT_REJECT'
   | 'ASSESSMENT_RETURN'
   | 'GRANT'
@@ -126,6 +127,7 @@ const fromPending: Step = (goal, _stage, replied) => {
   if (point === 'REJECTED') return 'NEED_REJECT';
   if (point === 'RETURNED_AT_NEED') return 'NEED_RETURN';
   if (point === 'WITHDRAWN') return 'WITHDRAW';
+  if (point === 'CANCELLED') return 'CANCEL_FOR_DEPARTURE';
   // QĐ-113d: the head sends it back first (nothing is decided yet), and the requester withdraws it from there.
   if (point === 'WITHDRAWN_AFTER_RETURN') return 'NEED_RETURN';
 

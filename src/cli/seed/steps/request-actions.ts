@@ -526,6 +526,14 @@ async function claimTask(ctx: DemoRunContext, scenario: DemoRequestScenario, req
   }
 }
 
+/** The IT Admin of the department closes the request because the person it was for left (`BENEFICIARY_LEFT`). */
+const cancelForDeparture: Handler = async (ctx, scenario, request) => {
+  await post(ctx, departmentOf(ctx, request.department.code).itAdmin, `/access-requests/${request.id}/cancellation`, {
+    cause: 'BENEFICIARY_LEFT',
+    note: `${tag(ctx, scenario.key)} Người thụ hưởng đã nghỉ việc, đóng Request chưa cấp.`,
+  });
+};
+
 const HANDLERS: Readonly<Record<ScenarioAction, Handler>> = {
   NEED_APPROVE: (ctx, scenario, request) => decideNeed(ctx, scenario, request, 'APPROVE'),
   NEED_REJECT: (ctx, scenario, request) => decideNeed(ctx, scenario, request, 'REJECT'),
@@ -538,6 +546,7 @@ const HANDLERS: Readonly<Record<ScenarioAction, Handler>> = {
   RETURN_SPEND: (ctx, scenario, request) => decideSpend(ctx, scenario, request, 'RETURN'),
   RESUBMIT: resubmit,
   CLAIM_TASK: claimTask,
+  CANCEL_FOR_DEPARTURE: cancelForDeparture,
   ASSESSMENT_REJECT: (ctx, scenario, request) => assess(ctx, scenario, request, 'REJECT'),
   ASSESSMENT_RETURN: (ctx, scenario, request) => assess(ctx, scenario, request, 'RETURN'),
   GRANT: grant,

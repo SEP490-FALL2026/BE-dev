@@ -18,7 +18,6 @@ const STATE_OF: Record<string, string> = {
   RESERVE_UNCONFIRMED: 'AWAITING_SPEND_SUBMISSION',
   BLOCKED: 'AWAITING_SPEND_SUBMISSION',
   WITHDRAWN_AFTER_RETURN: 'WITHDRAWN',
-  PENDING_OR_CANCELLED: 'CANCELLED',
 };
 const stateOf = (scenario: DemoRequestScenario): string => STATE_OF[scenario.target] ?? scenario.target;
 

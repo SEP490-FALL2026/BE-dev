@@ -291,6 +291,8 @@ export type DemoRequestTarget =
   | 'FAILED'
   /** Where a request is that a job may cancel later (the head of its sender is blocked): both are the end of the scenario. */
   | 'PENDING_OR_CANCELLED'
+  /** Closed by the IT Admin because the person it was for left (`BENEFICIARY_LEFT`), after the departure is recorded. */
+  | 'CANCELLED'
   /** A request of a group sent back by IT closes its line after the grant failed and the sender withdrew the line (`QĐ-113d`). */
   | 'AWAITING_IT_CLOSE'
   /** Sent back by the head, then sent again by the requester with the `replyNote` of the scenario: it waits for the head once more. */

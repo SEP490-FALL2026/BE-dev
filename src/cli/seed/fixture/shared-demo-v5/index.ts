@@ -4,6 +4,7 @@ import { SHARED_DEMO_V5_FINANCE } from './finance';
 import { ORGANIZATION_V5 } from './organization';
 import { BEFORE_SPEND, DRAFTS, GROUPS, SPEND_STATES } from './requests';
 import {
+  AFTER_ABRUPT_DEPARTURE,
   BEFORE_ABRUPT_DEPARTURE,
   FIN_REFUSAL,
   FIN_REFUSAL_SECOND,
@@ -12,6 +13,7 @@ import {
   TICKET_T02,
 } from './requests-extra';
 import { SEATS_V5 } from './seats';
+import { USAGE_V5 } from './usage';
 
 /*
  * Shared demo v5 (SEED-TABLE, wave 8). It is registered while it grows (D-13): the parts not written yet are empty so that the real seed of
@@ -25,6 +27,7 @@ export const SHARED_DEMO_V5: DemoFixture = {
   ...ORGANIZATION_V5,
   ...SHARED_DEMO_V5_CATALOG,
   ...SHARED_DEMO_V5_FINANCE,
+  ...USAGE_V5,
   seats: SEATS_V5,
   planTerms: [],
   // The order is the order of sending: the seats the others are compared with first, R41 waits while R19 is judged, then is refused.
@@ -38,12 +41,12 @@ export const SHARED_DEMO_V5: DemoFixture = {
     ...SPEND_STATES,
     ...FIN_REFUSAL_SECOND,
     ...BEFORE_ABRUPT_DEPARTURE,
+    ...AFTER_ABRUPT_DEPARTURE,
   ],
   drafts: DRAFTS,
   returns: [],
   // Office keys: 8 bought, 30 activations each; the Visio store stays empty on purpose (R26 waits for IT to enter keys).
   keys: [{ lot: 'm365-office-stock', count: 8, maxActivations: 30 }],
-  usageSources: [],
   renewals: [],
   devices: [],
   newDevices: [],
@@ -62,9 +65,6 @@ export const SHARED_DEMO_V5: DemoFixture = {
   },
   aiSummaries: [],
   retiredApplications: [],
-  ghostDecisions: [],
-  personnel: [],
-  abruptDeparture: { kind: 'OFFBOARDING', employee: 'NV-ENG4' },
   departmentSoftware: [],
   softwareProposals: [],
   // The drafts of v5 are written by S2a (D01, D02, G04); this one only fills the field v4 reads.

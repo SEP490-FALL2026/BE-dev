@@ -35,3 +35,7 @@ Quy tắc: ERRATA 01/12 thắng mọi tài liệu. Không SQL nghiệp vụ. Kh�
   `AWAITING_IT_ASSESSMENT` 2 · `IT_REJECTED` 2 · `AWAITING_SPEND_SUBMISSION` 7 (hàng chờ 3, `USES_RESERVE` chờ xác nhận 2, `BLOCKED` 2) · `AWAITING_SPEND_DECISION` 3 ·
   `AWAITING_EXECUTION` 5 · `EXECUTING` 2 · `COMPLETED` 8 · `REJECTED` 2 · `WITHDRAWN` 2 · `FAILED` 2. Nhóm: G01 `COMPLETED`, G02 `AWAITING_SPEND_SUBMISSION`, G03 `AWAITING_SPEND_DECISION`.
   Phiếu 3 (6 mục). Bản nháp: 2 đơn lẻ + 1 nhóm. Audit ghi đè: 5 (D-18). Kiểm ngân sách DES/FIN đúng ý (D-19). Thiếu so với §6: `COMPLETED` +1 (R36, S3b1), `AWAITING_IT_CLOSE` 2 (không dựng được, D-20), `CANCELLED` 3 (S3a).
+
+- **S3a (ngày 01/12/2026):** `CANCELLED` 3 (R48–R50, IT Admin đóng, D-25) · tác vụ thu hồi mở của ENG4 3 (Figma, GitHub, ChatGPT Plus K1) + 1 của FINH·Figma (ân hạn 7 ngày) ·
+  nghỉ có báo trước: DES3 và ITA3 `2026-12-04`, FIN2 `2026-12-15` (`HANDING_OVER`) · điều chuyển DES4 → FIN `PENDING` hiệu lực `2026-12-02` · khuyến nghị: G3 ×2, G4 ×3, G2 ×3 (D-24).
+  Request đơn lẻ hiện có 47 (thiếu R36 ở S3b1; R46/R47 không dựng được).

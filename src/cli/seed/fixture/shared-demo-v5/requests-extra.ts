@@ -79,6 +79,7 @@ export const HOLDINGS: DemoRequestScenario[] = [
   r({
     key: 'R39',
     requester: 'NV-ENG4',
+    readAs: 'NV-ENGH',
     plan: 'chatgpt-plus',
     termMonths: 3,
     target: 'COMPLETED',
@@ -291,28 +292,39 @@ export const BEFORE_ABRUPT_DEPARTURE: DemoRequestScenario[] = [
   r({
     key: 'R48',
     requester: 'NV-ENG4',
+    readAs: 'NV-ENGH',
     plan: 'canva-teams',
     termMonths: null,
-    target: 'PENDING_OR_CANCELLED',
+    target: 'PENDING',
     reason: 'Làm hình minh họa và ảnh bìa cho tài liệu kỹ thuật của dự án.',
-    summary: 'Gửi trước khi ghi nghỉ đột ngột: bị hủy khi người thụ hưởng nghỉ việc.',
+    summary: 'Gửi trước khi ghi nghỉ đột ngột; IT Admin đóng lại sau khi người thụ hưởng nghỉ việc (xem lượt sau).',
   }),
   r({
     key: 'R49',
     requester: 'NV-ENG4',
+    readAs: 'NV-ENGH',
     plan: 'chatgpt-team',
     termMonths: null,
-    target: 'PENDING_OR_CANCELLED',
+    target: 'PENDING',
     reason: 'Soạn tài liệu kỹ thuật và rà soát mã bằng trợ lý AI của nhóm.',
-    summary: 'Gửi trước khi ghi nghỉ đột ngột: bị hủy khi người thụ hưởng nghỉ việc.',
+    summary: 'Gửi trước khi ghi nghỉ đột ngột; IT Admin đóng lại sau khi người thụ hưởng nghỉ việc (xem lượt sau).',
   }),
   r({
     key: 'R50',
     requester: 'NV-ENG4',
+    readAs: 'NV-ENGH',
     plan: 'hr-portal-access',
     termMonths: null,
-    target: 'PENDING_OR_CANCELLED',
+    target: 'PENDING',
     reason: 'Xem phiếu lương và đăng ký nghỉ phép trên cổng nhân sự.',
-    summary: 'Gửi trước khi ghi nghỉ đột ngột: bị hủy khi người thụ hưởng nghỉ việc.',
+    summary: 'Gửi trước khi ghi nghỉ đột ngột; IT Admin đóng lại sau khi người thụ hưởng nghỉ việc (xem lượt sau).',
   }),
 ];
+
+/** The same three Requests after the departure is recorded: the IT Admin closes them because the person they were for left (`CANCELLED`). */
+export const AFTER_ABRUPT_DEPARTURE: DemoRequestScenario[] = BEFORE_ABRUPT_DEPARTURE.map((scenario) => ({
+  ...scenario,
+  phase: 2,
+  target: 'CANCELLED' as const,
+  summary: 'Người thụ hưởng nghỉ đột ngột: IT Admin đóng Request (BENEFICIARY_LEFT).',
+}));

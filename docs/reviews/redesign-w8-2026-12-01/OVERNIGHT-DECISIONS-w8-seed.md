@@ -152,3 +152,21 @@ Quy ước: mỗi mục `D-n` có câu hỏi, phương án, phương án đã ch
 ## D-23 — `reply` của Request: R06 đi qua phiếu T01 (tự chốt)
 
 - R06 và R14 gửi một lần bằng `POST /request-tickets` (T01); R15/R22 (T02), R16/R17 (T03) tương tự. Engine thêm `ticket`, `phase`, `PENDING_AFTER_REPLY`, `replyNote`.
+
+## D-24 — Nguồn usage cho Slack và Zoom không tạo được; bẫy và ca G4 chuyển sang ứng dụng khác (tự chốt, S3a; CẦN OWNER biết)
+
+- **Sự thật đo được:** `POST /usage-sources` cho ứng dụng nhóm "Liên lạc" trả `422 USAGE_SOURCE.COMMUNICATION_APP`. Vì vậy SEED-TABLE §3.10 "FIN2·Zoom 65 ngày" và "FINH·Slack định danh chưa khớp" không dựng được.
+- **Đã chọn:** G4 thứ ba là **FIN1·Jira 65 ngày** (trưởng phòng FIN miễn trừ 90 ngày); bẫy "định danh chưa khớp" là **CEO·Figma** (tệp Figma có dòng định danh lạ, CEO không có dòng).
+  Nguồn usage: Figma, Canva, Adobe, Jira và một nguồn quá cũ (GitHub, 10 ngày) = 5 thay vì "3 + 1 cũ".
+- **Kết quả thật:** G3 ×2 (DESH·Adobe, ENG5·Jira), G4 ×3 (FINH·Figma `RECLAIM_DECIDED`, DESH·Canva chờ quyết, FIN1·Jira `CLOSED/EXEMPTED`), G2 ×3 (ENG4). Bẫy ghế mới và định danh lạ không sinh khuyến nghị.
+- **Hoàn tác:** thêm lại nguồn Zoom/Slack nếu luật đổi.
+
+## D-25 — Hủy Request vì người thụ hưởng nghỉ việc dựng được qua IT Admin (S3a)
+
+- SEED-TABLE nói `CANCELLED` chỉ có do job sau `D0+1`. API `POST /access-requests/:id/cancellation` (IT Admin, `cause: BENEFICIARY_LEFT`) đóng được ngay sau khi ghi nghỉ đột ngột: R48–R50 gửi
+  trước (`PENDING`), sau đó IT Admin ENG đóng (`requests.R4x.2`, đặt sau bước nghỉ đột ngột). `CANCELLED` = 3 đạt §6.
+
+## D-26 — ENG4: ghi khóa tài khoản và mở thu hồi do IT Admin (S3a)
+
+- Ghi nghỉ `BLOCK_NOW` chưa tạo tác vụ thu hồi. Thêm bước `personnel.abrupt-revocations` (chỉ v5): IT Admin phụ trách phòng gọi `POST /offboarding-cases/:id/revocations` kèm `accountLock`
+  ⟹ 3 tác vụ `REVOKE` (Figma, GitHub, ChatGPT Plus K1) `QUEUED` đúng §3.7. Cộng một tác vụ REVOKE của FINH·Figma (ân hạn) = 4 tác vụ thu hồi mở trên toàn seed (§6 chỉ đếm 3 của ENG4).
