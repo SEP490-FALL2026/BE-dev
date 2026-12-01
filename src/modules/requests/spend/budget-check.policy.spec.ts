@@ -228,31 +228,32 @@ describe('BudgetCheckRepo.pendingForItem SQL scope (QĐ-117k(1))', () => {
     return { repo, captured };
   };
 
-  it('pendingFor emits no ticket exclusion', async () => {
+  it('pendingFor emits no ticket exclusion and carries prior-year pending into currentYear via GREATEST', async () => {
     const { repo, captured } = buildRepo();
 
-    expect(await repo.pendingFor(CC_ID, 2026, REQ_2)).toBe(1_500_000n);
+    expect(await repo.pendingFor(CC_ID, 2026, REQ_2, 2026)).toBe(1_500_000n);
     const { text, values } = flattenSql(captured[0]);
 
     expect(text).not.toContain('IS DISTINCT FROM');
     expect(text).not.toContain('ticket_position');
-    expect(values).toEqual([CC_ID, 2026, REQ_2, REQ_2]);
+    expect(text.match(/GREATEST\(y\.year, \?::int\)/g)).toHaveLength(3);
+    expect(values).toEqual([2026, 2026, CC_ID, 2026, REQ_2, REQ_2, 2026]);
   });
 
   it('pendingForItem with ticket = null (standalone) omits ticket exclusion', async () => {
     const { repo, captured } = buildRepo();
 
-    await repo.pendingForItem(CC_ID, 2026, { id: REQ_2, ticket: null });
+    await repo.pendingForItem(CC_ID, 2026, { id: REQ_2, ticket: null }, 2026);
     const { text, values } = flattenSql(captured[0]);
 
     expect(text).not.toContain('IS DISTINCT FROM');
-    expect(values).toEqual([CC_ID, 2026, REQ_2, REQ_2]);
+    expect(values).toEqual([2026, 2026, CC_ID, 2026, REQ_2, REQ_2, 2026]);
   });
 
   it('pendingForItem with ticket emits same-ticket earlier-position exclusion only on branch 2', async () => {
     const { repo, captured } = buildRepo();
 
-    await repo.pendingForItem(CC_ID, 2026, { id: REQ_2, ticket: { id: TICKET_1, position: 2 } });
+    await repo.pendingForItem(CC_ID, 2026, { id: REQ_2, ticket: { id: TICKET_1, position: 2 } }, 2026);
     const { text, values } = flattenSql(captured[0]);
 
     expect(text).toContain("s.kind = 'SPEND_APPROVAL' AND s.state IN ('PENDING', 'WAITING')");
@@ -261,20 +262,20 @@ describe('BudgetCheckRepo.pendingForItem SQL scope (QĐ-117k(1))', () => {
     expect(text).toContain("a.decision = 'RETURNED'");
     expect(text).toContain('a.decided_at > latest.ran_at');
     expect(text).toContain('r.ticket_id IS DISTINCT FROM ?::uuid OR r.ticket_position >= ?::int');
-    expect(values).toEqual([CC_ID, 2026, REQ_2, REQ_2, TICKET_1, 2]);
+    expect(values).toEqual([2026, 2026, CC_ID, 2026, REQ_2, REQ_2, TICKET_1, 2, 2026]);
   });
 
   it('pendingFor excludes approver-returned USES_RESERVE requests after latest.ran_at without adding bound params (QĐ-117k(2))', async () => {
     const { repo, captured } = buildRepo();
 
-    await repo.pendingFor(CC_ID, 2026, null);
+    await repo.pendingFor(CC_ID, 2026, null, 2027);
     const { text, values } = flattenSql(captured[0]);
 
     expect(text).toContain('JOIN access_request_steps s ON s.id = a.step_id');
     expect(text).toContain("AND s.kind = 'SPEND_APPROVAL'");
     expect(text).toContain("AND a.decision = 'RETURNED'");
     expect(text).toContain('AND a.decided_at > latest.ran_at');
-    expect(values).toEqual([CC_ID, 2026, null, null]);
+    expect(values).toEqual([2027, 2027, CC_ID, 2026, null, null, 2027]);
   });
 
   it.each([

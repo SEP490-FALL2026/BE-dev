@@ -189,8 +189,18 @@ export class BudgetCheckRepo {
    * positions, other tickets, and standalone requests remain counted. `exceptRequestId` is the request that is being checked: it does not
    * wait on itself.
    */
-  async pendingFor(costCenterId: string, year: number, exceptRequestId: string | null, tx?: DbTx): Promise<bigint> {
-    return (await this.pendingMany([{ costCenterId, year }], tx, exceptRequestId)).get(`${costCenterId}:${year}`) ?? 0n;
+  async pendingFor(
+    costCenterId: string,
+    year: number,
+    exceptRequestId: string | null,
+    currentYear: number,
+    tx?: DbTx,
+  ): Promise<bigint> {
+    return (
+      (await this.pendingMany([{ costCenterId, year }], currentYear, tx, exceptRequestId)).get(
+        `${costCenterId}:${year}`,
+      ) ?? 0n
+    );
   }
 
   /** Item-scoped pending spend for budget checks (`QĐ-117k`(1)): ignores earlier unconfirmed items of the same ticket. */
@@ -198,21 +208,25 @@ export class BudgetCheckRepo {
     costCenterId: string,
     year: number,
     request: { id: string; ticket: { id: string; position: number } | null },
+    currentYear: number,
     tx?: DbTx,
   ): Promise<bigint> {
     const scope = request.ticket ? { ticketId: request.ticket.id, position: request.ticket.position } : null;
     return (
-      (await this.queryPending([{ costCenterId, year }], tx, request.id, scope)).get(`${costCenterId}:${year}`) ?? 0n
+      (await this.queryPending([{ costCenterId, year }], tx, request.id, scope, currentYear)).get(
+        `${costCenterId}:${year}`,
+      ) ?? 0n
     );
   }
 
   /** The same definition as a single check, grouped for every requested Cost Center and year in one statement. */
   async pendingMany(
     pairs: readonly { costCenterId: string; year: number }[],
+    currentYear: number,
     tx?: DbTx,
     exceptRequestId: string | null = null,
   ): Promise<Map<string, bigint>> {
-    return this.queryPending(pairs, tx, exceptRequestId, null);
+    return this.queryPending(pairs, tx, exceptRequestId, null, currentYear);
   }
 
   private async queryPending(
@@ -220,9 +234,11 @@ export class BudgetCheckRepo {
     tx: DbTx | undefined,
     exceptRequestId: string | null,
     ticketScope: { ticketId: string; position: number } | null,
+    currentYear: number,
   ): Promise<Map<string, bigint>> {
     if (pairs.length === 0) return new Map();
     const wanted = Prisma.join(pairs.map((pair) => Prisma.sql`(${pair.costCenterId}::uuid, ${pair.year}::int)`));
+    const effectiveYear = Prisma.sql`GREATEST(y.year, ${currentYear}::int)`;
     // NULL-safe exclusion of earlier same-ticket items awaiting reserve confirmation (`QĐ-117k`(1)).
     const excludeEarlierSameTicket = ticketScope
       ? Prisma.sql`AND (r.ticket_id IS DISTINCT FROM ${ticketScope.ticketId}::uuid OR r.ticket_position >= ${ticketScope.position}::int)`
@@ -237,14 +253,14 @@ export class BudgetCheckRepo {
         AND a.decided_at > latest.ran_at
     )`;
     const rows = await (tx ?? this.prisma).$queryRaw<{ cost_center_id: string; year: number; total: bigint }[]>`
-      SELECT COALESCE(latest.cost_center_id, r.cost_center_id) AS cost_center_id, y.year, SUM(y.cost_minor)::bigint AS total
+      SELECT COALESCE(latest.cost_center_id, r.cost_center_id) AS cost_center_id, ${effectiveYear} AS year, SUM(y.cost_minor)::bigint AS total
         FROM access_requests r
         JOIN LATERAL (
           SELECT c.id, c.outcome, c.ran_at, c.cost_center_id
             FROM request_budget_checks c WHERE c.request_id = r.id ORDER BY c.number DESC LIMIT 1
         ) latest ON true
         JOIN request_budget_check_years y ON y.check_id = latest.id
-       WHERE (COALESCE(latest.cost_center_id, r.cost_center_id), y.year) IN (${wanted})
+       WHERE (COALESCE(latest.cost_center_id, r.cost_center_id), ${effectiveYear}) IN (${wanted})
          AND (${exceptRequestId}::uuid IS NULL OR r.id <> ${exceptRequestId}::uuid)
          -- A check made before the three outcomes has none; with a spend step still open it waits all the same (review G23-08).
          AND (latest.outcome IN ('WITHIN_BASE', 'USES_RESERVE') OR latest.outcome IS NULL)
@@ -258,7 +274,7 @@ export class BudgetCheckRepo {
                AND ${notReturnedAfterCheck}
                ${excludeEarlierSameTicket})
          )
-       GROUP BY COALESCE(latest.cost_center_id, r.cost_center_id), y.year`;
+       GROUP BY COALESCE(latest.cost_center_id, r.cost_center_id), ${effectiveYear}`;
 
     return new Map(rows.map((row) => [`${row.cost_center_id}:${row.year}`, row.total]));
   }
