@@ -6,7 +6,12 @@ import {
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 
 import { affirmedToolQuote, allowsHeldConsistency } from './analysis-tool-assertion.policy';
-import { normalizedToolName, quotesTool, toolNamesOf, withoutRequestedNames } from './analysis-tool-names.policy';
+import {
+  normalizedToolName,
+  quotesTool,
+  toolNamesOf,
+  withoutRequestedNames,
+} from '../decision-analysis/analysis-tool-names.policy';
 
 const APPROVAL_STATUS =
   /\b(?:(?:cho|da|duoc|chua|doi|dang|xet|can)(?: phe)? duyet|pending approval|awaiting approval|waiting for approval|approved|(?<!trinh )duyet (?:chua|roi|khong))\b/u;

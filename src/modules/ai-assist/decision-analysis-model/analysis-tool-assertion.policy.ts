@@ -1,4 +1,4 @@
-import { normalizedToolName } from './analysis-tool-names.policy';
+import { normalizedToolName } from '../decision-analysis/analysis-tool-names.policy';
 
 const applicantUse =
   /^(?:(?:em|toi|minh) (?:(?:da|dang) )?(?:co|dung|su dung|giu)|i (?:have|use|hold|already (?:have|use|hold)))$/u;

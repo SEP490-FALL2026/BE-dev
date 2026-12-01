@@ -1,5 +1,6 @@
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 import type { AnalysisFact, AnalysisFacts } from './analysis-facts.types';
+import { modelToolLabel, normalizedToolName, toolNamesOf } from './analysis-tool-names.policy';
 import type { FactReading } from './decision-analysis.types';
 
 const vietnameseTool = String.raw`(?:c[oô]ng\s+c[uụ]|ph[aầ]n\s+m[eề]m|[uứ]ng\s+d[uụ]ng)`;
@@ -8,12 +9,15 @@ const vietnameseUse = new RegExp(
   'giu',
 );
 const vietnamesePossession = new RegExp(
-  String.raw`(?<!\p{L})kh[oô]ng\s+c[oó]\s+${vietnameseTool}(?<scope>(?:\s+(?!(?:[đd][eể]|n[eê]n|v[aà]|nh[uư]ng)(?!\p{L}))\p{L}+){0,8})(?!\p{L})`,
+  String.raw`(?<!\p{L})kh[oô]ng\s+c[oó]\s+${vietnameseTool}(?<scope>(?:\s+(?!(?:[đd][eể]|n[eê]n|v[aà]|nh[uư]ng|c[uủ]a|tr[eê]n|nh[uư]|thu[oộ]c)(?!\p{L}))\p{L}+){0,8})(?!\p{L})`,
   'giu',
 );
 const englishDenial =
   /\b(?:never\s+used|(?:do\s+not|don['’]t)\s+have)\s+any\s+(?<scope>(?:[\p{L}-]+\s+){0,5}?)(?:tools?|software|apps?|applications?)\b/giu;
 
+const ownerPhrase =
+  /^(?:cua|of|from|tren|on|nhu|like|thuoc|by)\s+(?<owner>.+?)(?=[,.;!?]|\s+(?:nen|va|nhung|de|can|and|but|so|to)(?!\p{L})|$)/u;
+const unfinishedScope = /^[\p{N}(/+&-]/u;
 const genericScopes = new Set(['', 'cung nhom', 'same group']);
 const groupAliases: Readonly<Record<string, string>> = {
   design: 'thiet ke',
@@ -41,8 +45,25 @@ function appliesToHolding(scope: string, held: AnalysisFact): boolean {
   );
 }
 
-function applicantDenials(reason: string): RegExpMatchArray[] {
-  const denials: RegExpMatchArray[] = [];
+function ownsTool(owner: string, held: AnalysisFact): boolean {
+  const names = toolNamesOf(modelToolLabel(held.label, held.toolName)).map(normalizedToolName);
+  const ownerName = normalizedToolName(owner);
+  const within = (inner: string, outer: string) =>
+    inner !== '' && new RegExp(String.raw`(?<![\p{L}\p{N}])${escapeRegExp(inner)}(?![\p{L}\p{N}])`, 'u').test(outer);
+  return names.some((name) => within(name, ownerName) || within(ownerName, name));
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+}
+
+interface Denial {
+  readonly match: RegExpMatchArray;
+  readonly owner: string | null;
+}
+
+function applicantDenials(reason: string): Denial[] {
+  const denials: Denial[] = [];
   for (const [clause] of reason.matchAll(/[^.!?;\n]+[.!?;]?/gu)) {
     if (clause.endsWith('?')) continue;
     for (const pattern of [vietnameseUse, vietnamesePossession, englishDenial]) {
@@ -51,7 +72,8 @@ function applicantDenials(reason: string): RegExpMatchArray[] {
         if (subject !== '' && !/^(?:em|toi|minh|i(?: have)?)$/u.test(subject)) continue;
         const following = normalized(clause.slice(match.index + match[0].length));
         if (/^,?\s*(?:khac|ngoai|except|other than|phu hop|dap ung|de|to)\b/u.test(following)) continue;
-        denials.push(match);
+        if (unfinishedScope.test(following)) continue;
+        denials.push({ match, owner: ownerPhrase.exec(following)?.groups?.owner ?? null });
       }
     }
   }
@@ -62,8 +84,10 @@ export function heldToolReadingOf(source: AnalysisFacts): (FactReading & { quote
   const holdings = source.facts.filter((fact) => fact.code === 'SAME_GROUP_HELD');
   if (holdings.length === 0) return null;
 
-  for (const match of applicantDenials(source.businessReason.normalize('NFC'))) {
-    if (holdings.some((held) => appliesToHolding(match.groups?.scope ?? '', held))) {
+  for (const { match, owner } of applicantDenials(source.businessReason.normalize('NFC'))) {
+    const fires = (held: AnalysisFact) =>
+      appliesToHolding(match.groups?.scope ?? '', held) && (owner === null || ownsTool(owner, held));
+    if (holdings.some(fires)) {
       return { factCode: 'SAME_GROUP_HELD', relation: 'CONTRADICTS', quote: match[0] };
     }
   }

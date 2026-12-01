@@ -4,7 +4,7 @@ import type { AiProviderMode } from '../ai-service/ai-service.types';
 import type { AnalysisFacts } from '../decision-analysis/analysis-facts.types';
 import { questionCandidatesOf } from '../decision-analysis/decision-analysis-questions.policy';
 
-import { modelToolLabel } from './analysis-tool-names.policy';
+import { modelToolLabel } from '../decision-analysis/analysis-tool-names.policy';
 
 // The fingerprint covers both the model input and the rules that interpret its answers.
 export const ANALYSIS_CONTEXT_VERSION = 'analysis-context-v4';

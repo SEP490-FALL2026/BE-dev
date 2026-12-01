@@ -121,6 +121,60 @@ describe('decision-analysis rules', () => {
     expect(levelOf(findingsOf({ ...request, businessReason, facts: [held] }, null))).toBe('CONSIDER');
   });
 
+  it.each([
+    ['Microsoft 365', 'Văn phòng & cộng tác', 'Em chưa từng dùng phần mềm nào của Google nên cần làm quen.'],
+    ['Canva', 'Thiết kế & sáng tạo', 'Em chưa dùng công cụ thiết kế nào của Adobe.'],
+    ['Canva', 'Thiết kế & sáng tạo', 'Em không có công cụ thiết kế của Adobe nên cần mua.'],
+    ['Canva', 'Thiết kế & sáng tạo', 'Em chưa dùng ứng dụng thiết kế nào trên điện thoại.'],
+    ['Canva', 'Thiết kế & sáng tạo', 'Em không có công cụ thiết kế 3D nên cần Adobe.'],
+    ['Canva', 'Thiết kế & sáng tạo', 'Em không có công cụ thiết kế/đồ họa 2D nên cần Adobe.'],
+    ['Canva', 'Thiết kế & sáng tạo', 'I have never used any design tools from Adobe, so I need it.'],
+  ])(
+    'does not fire on a denial about another owner or an unfinished scope (%s): %s',
+    (toolName, groupName, businessReason) => {
+      const held = fact('SAME_GROUP_HELD', { label: 'Pro', toolName, groupName });
+      expect(levelOf(findingsOf({ ...request, businessReason, facts: [held] }, null))).toBe('CONSIDER');
+    },
+  );
+
+  it.each([
+    [
+      'Canva',
+      'Thiết kế & sáng tạo',
+      'Em chưa từng dùng công cụ thiết kế nào của Canva.',
+      'chưa từng dùng công cụ thiết kế nào',
+    ],
+    [
+      'Canva',
+      'Thiết kế & sáng tạo',
+      'Em không có công cụ thiết kế của Canva nên cần Figma.',
+      'không có công cụ thiết kế',
+    ],
+    [
+      'Google Workspace',
+      'Văn phòng & cộng tác',
+      'Em chưa từng dùng phần mềm nào của Google.',
+      'chưa từng dùng phần mềm nào',
+    ],
+    ['Canva', 'Thiết kế & sáng tạo', 'Em chưa từng dùng phần mềm nào của Canva.', 'chưa từng dùng phần mềm nào'],
+    [
+      'Canva',
+      'Thiết kế & sáng tạo',
+      'I have never used any design tools from Canva and need one.',
+      'never used any design tools',
+    ],
+  ])('still fires on a denial that names the held tool (%s): %s', (toolName, groupName, businessReason, quote) => {
+    const held = fact('SAME_GROUP_HELD', { label: 'Pro', toolName, groupName });
+    const findings = findingsOf({ ...request, businessReason, facts: [held] }, null);
+    expect(findings).toContainEqual(
+      expect.objectContaining({
+        code: 'DUP_HELD',
+        level: 'ASK_MORE',
+        aiReading: { relation: 'CONTRADICTS', quote, quoteB: null },
+      }),
+    );
+  });
+
   it.each(['NFC', 'NFD'] as const)('detects chưa bao giờ dùng in %s', (form) => {
     const businessReason = 'Em chưa bao giờ dùng công cụ thiết kế nào.'.normalize(form);
     const held = fact('SAME_GROUP_HELD', { label: 'Canva', groupName: 'Thiết kế & sáng tạo' });
