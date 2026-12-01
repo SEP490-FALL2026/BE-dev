@@ -157,10 +157,16 @@ async function reload(ctx: DemoRunContext, scenario: DemoRequestScenario, id: st
   return (await ctx.api.call<{ request: RequestWire }>(reader, 'GET', `/access-requests/${id}`)).request;
 }
 
-/** A scenario with a second moment is left where it is once the second moment has taken the request further. */
-const hasLaterPhase = (ctx: DemoRunContext, scenario: DemoRequestScenario): boolean =>
+/**
+ * A scenario with a second moment is left where it is once the second moment has brought the request to the target of its own. A request that is
+ * somewhere else (stuck before the first target, say) is not "past" it: the later moment must not hide that.
+ */
+const reachedByLaterPhase = (ctx: DemoRunContext, scenario: DemoRequestScenario, position: ScenarioPosition): boolean =>
   ctx.fixture.requests.some(
-    (candidate) => candidate.key === scenario.key && (candidate.phase ?? 1) > (scenario.phase ?? 1),
+    (candidate) =>
+      candidate.key === scenario.key &&
+      (candidate.phase ?? 1) > (scenario.phase ?? 1) &&
+      reachedTarget(position, candidate),
   );
 
 async function scenarioStep(ctx: DemoRunContext, scenario: DemoRequestScenario): Promise<StepOutcome> {
@@ -178,7 +184,8 @@ async function scenarioStep(ctx: DemoRunContext, scenario: DemoRequestScenario):
     if (reachedTarget(position, scenario))
       return { status: moved ? 'done' : 'present', detail: describePosition(request) };
     const action = nextScenarioAction(position, scenario);
-    if (!action && hasLaterPhase(ctx, scenario)) return { status: 'present', detail: describePosition(request) };
+    if (!action && reachedByLaterPhase(ctx, scenario, position))
+      return { status: 'present', detail: describePosition(request) };
     if (!action)
       return { status: 'conflict', detail: `đang ở ${describePosition(request)}, không tới được ${scenario.target}` };
     if (ctx.mode === 'plan') return { status: 'planned', detail: `${request.state} → ${action}` };

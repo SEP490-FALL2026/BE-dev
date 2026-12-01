@@ -1,7 +1,8 @@
 import { grantChecklistBody } from './request-actions';
 import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
 import type { DemoRunContext } from '../demo-run.types';
-import { requestTextOf, termBody } from './request.steps';
+import { emptyIds } from '../demo-run.types';
+import { requestSteps, requestTextOf, termBody } from './request.steps';
 
 /** QĐ-111i (RQ-2): a request names the time of use in months; there is no end date to send (a body with `expectedEndDate` is a 422). */
 describe('the time of use a scenario request sends', () => {
@@ -72,5 +73,63 @@ describe('the text a scenario request sends as its reason', () => {
     expect(reasonOf('R06')).toContain('{"purpose"');
     expect(reasonOf('R04')).not.toMatch(/figma/i);
     expect(reasonOf('R22')).toMatch(/Microsoft 365/);
+  });
+});
+
+/**
+ * A scenario with two moments (R41: waits for the spending approver, then is refused) leaves the first step where it is once the second moment
+ * took the request to its own target. A request that never got to the first target is not "past" it: it stays a conflict (M-3).
+ */
+describe('the first moment of a scenario that has a second one', () => {
+  const first = requestSteps(SHARED_DEMO_V5.requests.filter(({ key }) => key === 'R41')).find(
+    ({ key }) => key === 'requests.R41',
+  )!;
+
+  function contextAt(request: { state: string; spend?: { stage: string } }): DemoRunContext {
+    const ids = emptyIds();
+    ids.appUsers.set('NV-FIN2', 'app-user-fin2');
+    ids.plans.set('adobe-cc-all-apps', 'plan-adobe');
+    const call = jest.fn((...[, method, path]: [string, string, string, unknown?]): Promise<unknown> => {
+      if (path.startsWith('/audit-events?'))
+        return Promise.resolve({ items: [{ resourceId: 'request-41' }], pagination: { totalPages: 1 } });
+      if (method === 'GET' && path === '/access-requests/request-41') {
+        return Promise.resolve({
+          request: {
+            id: 'request-41',
+            businessReason: '[W8-R41] Chỉnh sửa ảnh và biểu đồ cho báo cáo tài chính.',
+            plan: { planId: 'plan-adobe' },
+            department: { code: 'FIN' },
+            routing: { mode: 'VIA_HEAD' },
+            needStep: null,
+            ...request,
+          },
+        });
+      }
+
+      return Promise.resolve({});
+    });
+
+    return {
+      fixture: SHARED_DEMO_V5,
+      mode: 'plan',
+      today: '2026-12-01',
+      ids,
+      api: { call, signIn: jest.fn() },
+      superAdminEmail: 'system.admin@saoviet.example',
+      demoPassword: 'x',
+    } as unknown as DemoRunContext;
+  }
+
+  it('is present once the second moment refused the request at the spend step', async () => {
+    await expect(first.run(contextAt({ state: 'REJECTED', spend: { stage: 'REFUSED' } }))).resolves.toMatchObject({
+      status: 'present',
+    });
+  });
+
+  it('is a conflict when the request is stuck before the first target (blocked by the budget check), not hidden by the later moment', async () => {
+    const outcome = await first.run(contextAt({ state: 'AWAITING_SPEND_SUBMISSION', spend: { stage: 'BLOCKED' } }));
+
+    expect(outcome.status).toBe('conflict');
+    expect(outcome.detail).toContain('AWAITING_SPEND_SUBMISSION');
   });
 });
