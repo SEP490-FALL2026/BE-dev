@@ -36,8 +36,9 @@ async function resolveUnplacedDeviceDesignee(
 }
 
 /**
- * Checks whether the acting IT Admin covers both the current holder department and recipient department
- * (when applicable), returning whether a substitute acting appointment authorized the action.
+ * Checks whether the acting IT Admin covers the department that governs the work (`QĐ-118i`): the department of the current holder
+ * when the device has one (taking it back, changing the holder), else the department of the recipient (giving it out of stock).
+ * Returns whether a substitute acting appointment authorized the action.
  */
 export async function requireLifecycleActor(
   tx: DbTx,
@@ -54,23 +55,22 @@ export async function requireLifecycleActor(
   if (employeeIds.length === 0) return false;
 
   const workDepts = await deps.organizationReads.workDepartmentsOf(employeeIds, input.today, tx);
-  const holderDepartmentId = input.oldHolderEmployeeId ? (workDepts.get(input.oldHolderEmployeeId) ?? null) : null;
-  const recipientDepartmentId = input.recipientEmployeeId ? (workDepts.get(input.recipientEmployeeId) ?? null) : null;
-
   const unplacedEmployeeIds = [...new Set(employeeIds.filter((id) => !workDepts.get(id)))];
   if (unplacedEmployeeIds.length > 0) {
     const notStarted = await deps.organizationReads.notStartedAmong(unplacedEmployeeIds, input.today, tx);
     const firstNotStarted = unplacedEmployeeIds.find((id) => notStarted.has(id));
     if (firstNotStarted) throw new EmployeeNotStartedError(firstNotStarted);
   }
-  const unplacedRequired = unplacedEmployeeIds.length > 0;
+  // The person who holds the device governs; the recipient of a change of holder does not (QĐ-118i).
+  const governedByHolder = input.oldHolderEmployeeId !== null;
+  const [governingEmployeeId] = employeeIds as [string, ...string[]];
+  const governingDepartmentId = workDepts.get(governingEmployeeId) ?? null;
+  const unplacedRequired = governingDepartmentId === null;
   const unplacedDesignee = unplacedRequired
-    ? await resolveUnplacedDeviceDesignee(tx, deps, { deviceId: input.deviceId, employeeIds: unplacedEmployeeIds })
+    ? await resolveUnplacedDeviceDesignee(tx, deps, { deviceId: input.deviceId, employeeIds: [governingEmployeeId] })
     : null;
 
-  const departmentIds = [
-    ...new Set([holderDepartmentId, recipientDepartmentId].filter((id): id is string => id !== null)),
-  ];
+  const departmentIds = governingDepartmentId === null ? [] : [governingDepartmentId];
   const actingByDepartment =
     departmentIds.length > 0
       ? await deps.organizationReads.itAdminsActingFor(
@@ -80,8 +80,8 @@ export async function requireLifecycleActor(
         )
       : new Map();
   const verdict = judgeDeviceActor({
-    holderDepartmentId,
-    recipientDepartmentId,
+    holderDepartmentId: governedByHolder ? governingDepartmentId : null,
+    recipientDepartmentId: governedByHolder ? null : governingDepartmentId,
     actingByDepartment,
     actor: input.actorEmployeeId,
     ...(unplacedRequired ? { unplacedRequired: true, unplacedDesignee } : {}),

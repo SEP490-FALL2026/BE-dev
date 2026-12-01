@@ -157,19 +157,29 @@ describe('devices-custody.policy', () => {
         expected: { allowed: true, bySubstitute: false },
       },
       {
-        label: 'cross-department transfer rejects actor who only covers one side',
+        label:
+          'change of holder across departments is allowed to the IT Admin in charge of the holder department (QĐ-118i)',
         holderDepartmentId: 'dept-a',
         recipientDepartmentId: 'dept-b',
         actor: 'it-a',
         unplacedRequired: false,
         unplacedDesignee: null,
-        expected: { allowed: false, reason: 'NOT_IN_CHARGE' },
+        expected: { allowed: true, bySubstitute: false },
       },
       {
-        label: 'cross-department transfer rejects substitute who only covers source department',
+        label: 'change of holder across departments is allowed to the substitute of the holder department',
         holderDepartmentId: 'dept-a',
         recipientDepartmentId: 'dept-b',
         actor: 'sub-a',
+        unplacedRequired: false,
+        unplacedDesignee: null,
+        expected: { allowed: true, bySubstitute: true },
+      },
+      {
+        label: 'change of holder across departments rejects the IT Admin who only covers the recipient department',
+        holderDepartmentId: 'dept-a',
+        recipientDepartmentId: 'dept-b',
+        actor: 'it-b',
         unplacedRequired: false,
         unplacedDesignee: null,
         expected: { allowed: false, reason: 'NOT_IN_CHARGE' },
@@ -208,7 +218,7 @@ describe('devices-custody.policy', () => {
       },
     );
 
-    it('marks bySubstitute true when actor is in-charge on one side and substitute on the other', () => {
+    it('ignores the recipient department once the device has a holder, and marks bySubstitute only for the holder side', () => {
       const dualScope = new Map([
         ['dept-a', { inCharge: 'it-dual', substitute: null }],
         ['dept-b', { inCharge: 'it-other', substitute: 'it-dual' }],
@@ -217,6 +227,14 @@ describe('devices-custody.policy', () => {
         judgeDeviceActor({
           holderDepartmentId: 'dept-a',
           recipientDepartmentId: 'dept-b',
+          actingByDepartment: dualScope,
+          actor: 'it-dual',
+        }),
+      ).toEqual({ allowed: true, bySubstitute: false });
+      expect(
+        judgeDeviceActor({
+          holderDepartmentId: 'dept-b',
+          recipientDepartmentId: 'dept-a',
           actingByDepartment: dualScope,
           actor: 'it-dual',
         }),

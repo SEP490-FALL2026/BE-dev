@@ -64958,7 +64958,7 @@
             }
           },
           "403": {
-            "description": "Only an acting IT Admin covering the holder and recipient departments may assign or transfer the machine (DEVICE.NOT_IN_CHARGE).",
+            "description": "Only an acting IT Admin of the department of the person who holds the machine (of the receiver when it is given out of stock) may assign or transfer the machine (DEVICE.NOT_IN_CHARGE).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
