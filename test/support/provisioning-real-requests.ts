@@ -12,6 +12,11 @@ export interface RealRequestState {
  * The id of a request of the module of requests that exists: made through its route by a new person of the seed department, for free internal
  * software. A seat bought for a request keeps the id of the request in the ledger (`seat_changes.request_id` is a key to `access_requests`),
  * which an answer of `gate` alone never makes. The answers of `gate` are what the grant reads of the request.
+ *
+ * Limit (R3-M-1): the request is real but is not the request the grant is about. It is a free K5 request of another person, department and plan; the
+ * answer of `gate` made under its id says it is a K2 request of the person who is granted. So the ledger row that names it is keyed right, and what
+ * it says of the request (department, price, plan) is wrong: a case that joins `seat_changes` to `access_requests` must make a real request of the
+ * right person and plan, as `pool-grant-avoided-cost-real.integration-spec.ts` does.
  */
 export async function realRequestId(h: ProvisioningHarness, state: RealRequestState): Promise<string> {
   state.requesters += 1;
