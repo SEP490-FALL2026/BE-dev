@@ -93,24 +93,62 @@ export const MF1_IT_TEXTS = {
   },
   WITHDRAWAL_AWAITING_IT_CLOSE: {
     vi: {
-      title: 'Cần đóng tác vụ cấp quyền',
-      message:
-        'Yêu cầu {requestId:name} đã bị rút nhưng việc cấp quyền từng thất bại. Vui lòng kiểm tra và đóng tác vụ để kết thúc yêu cầu.',
+      title: {
+        by: 'audience',
+        cases: { SUPER_ADMIN: 'Tác vụ cấp quyền chờ chỉ định IT Admin làm thay' },
+        otherwise: 'Cần đóng tác vụ cấp quyền',
+      },
+      message: {
+        by: 'audience',
+        cases: {
+          SUPER_ADMIN:
+            'Yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][ cho {beneficiaryEmployeeId:person}][ và {moreBeneficiaries} người khác][, phòng {departmentId:name},] đã bị rút nhưng việc cấp quyền từng thất bại, và phòng chưa có IT Admin phụ trách dùng được để đóng tác vụ; vui lòng chỉ định IT Admin làm thay.',
+        },
+        otherwise:
+          'Yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][ cho {beneficiaryEmployeeId:person}][ và {moreBeneficiaries} người khác][, phòng {departmentId:name},] đã bị rút nhưng việc cấp quyền từng thất bại. Vui lòng kiểm tra và đóng tác vụ để kết thúc yêu cầu.',
+      },
     },
     en: {
-      title: 'A grant task needs to be closed',
-      message:
-        'Request {requestId:name} was withdrawn but its grant had failed. Please check and close the task to finish the request.',
+      title: {
+        by: 'audience',
+        cases: { SUPER_ADMIN: 'A grant task waits for a substitute IT Admin' },
+        otherwise: 'A grant task needs to be closed',
+      },
+      message: {
+        by: 'audience',
+        cases: {
+          SUPER_ADMIN:
+            'Request {requestId:name}[ from {requesterEmployeeId:person}][ for {beneficiaryEmployeeId:person}][ and {moreBeneficiaries} more][, department {departmentId:name},] was withdrawn but its grant had failed, and the department has no usable IT Admin in charge to close the task; please appoint a substitute IT Admin.',
+        },
+        otherwise:
+          'Request {requestId:name}[ from {requesterEmployeeId:person}][ for {beneficiaryEmployeeId:person}][ and {moreBeneficiaries} more][, department {departmentId:name},] was withdrawn but its grant had failed. Please check and close the task to finish the request.',
+      },
     },
   },
   GRANT_TASK_CANCELLED: {
     vi: {
       title: 'Tác vụ cấp quyền đã bị hủy',
-      message: 'Tác vụ cấp quyền của yêu cầu {requestId:name} đã bị hủy; bạn không cần xử lý tác vụ này nữa.',
+      message: {
+        by: 'audience',
+        cases: {
+          SUPER_ADMIN:
+            'Tác vụ cấp quyền của yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][ cho {beneficiaryEmployeeId:person}][ và {moreBeneficiaries} người khác][, phòng {departmentId:name},] đã bị hủy. Phòng chưa có IT Admin phụ trách dùng được nên bạn nhận thông báo này; không cần xử lý tác vụ.',
+        },
+        otherwise:
+          'Tác vụ cấp quyền của yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][ cho {beneficiaryEmployeeId:person}][ và {moreBeneficiaries} người khác][, phòng {departmentId:name},] đã bị hủy; bạn không cần xử lý tác vụ này nữa.',
+      },
     },
     en: {
       title: 'Grant task cancelled',
-      message: 'The grant task for request {requestId:name} was cancelled; you do not need to work on it any more.',
+      message: {
+        by: 'audience',
+        cases: {
+          SUPER_ADMIN:
+            'The grant task for request {requestId:name}[ from {requesterEmployeeId:person}][ for {beneficiaryEmployeeId:person}][ and {moreBeneficiaries} more][, department {departmentId:name},] was cancelled. The department has no usable IT Admin in charge, so you are told instead; no action on the task is needed.',
+        },
+        otherwise:
+          'The grant task for request {requestId:name}[ from {requesterEmployeeId:person}][ for {beneficiaryEmployeeId:person}][ and {moreBeneficiaries} more][, department {departmentId:name},] was cancelled; you do not need to work on it any more.',
+      },
     },
   },
   REQUEST_BENEFICIARY_GONE_IT_CHECK: {

@@ -100,7 +100,12 @@ describe('what the inbox tells about a withdrawal, a step that moves or waits, a
         `${PEOPLE.itAdmin}:WITHDRAWAL_AWAITING_IT_CLOSE`,
         `${PEOPLE.requester}:REQUEST_WITHDRAWAL_PENDING`,
       ]);
-      expect(planned[0].params).toEqual({ requestId: REQUEST_ID, taskId: 'f0000000-0000-4000-8000-000000000009' });
+      expect(planned[0].params).toEqual({
+        requestId: REQUEST_ID,
+        taskId: 'f0000000-0000-4000-8000-000000000009',
+        ...SELF_REQUEST_PEOPLE,
+        audience: 'IT_ADMIN',
+      });
     });
 
     it('does not tell the requester that their own withdrawal is pending, only the IT Admin (row 10)', () => {
@@ -165,7 +170,7 @@ describe('what the inbox tells about a withdrawal, a step that moves or waits, a
       expect(cancelled(PEOPLE.itAdmin)).toEqual([]);
     });
 
-    it('has nobody to tell when no IT Admin is in charge (rows 10 to 12)', () => {
+    it('has nobody to tell when neither an IT Admin nor a usable Super Admin is there (rows 10 to 12)', () => {
       expect(plan(event('PROVISIONING_TASK.CANCELLED', {}), facts({ itAdminEmployeeId: null }))).toEqual([]);
     });
   });

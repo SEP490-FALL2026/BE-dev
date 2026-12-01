@@ -15,30 +15,6 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
   it('keeps the words of the remaining moved codes', () => {
     const expected: readonly [InAppNotificationCode, NotificationLocale, string, string][] = [
       [
-        'WITHDRAWAL_AWAITING_IT_CLOSE',
-        'vi',
-        'Cần đóng tác vụ cấp quyền',
-        'Yêu cầu (không rõ tên) đã bị rút nhưng việc cấp quyền từng thất bại. Vui lòng kiểm tra và đóng tác vụ để kết thúc yêu cầu.',
-      ],
-      [
-        'WITHDRAWAL_AWAITING_IT_CLOSE',
-        'en',
-        'A grant task needs to be closed',
-        'Request (unnamed) was withdrawn but its grant had failed. Please check and close the task to finish the request.',
-      ],
-      [
-        'GRANT_TASK_CANCELLED',
-        'vi',
-        'Tác vụ cấp quyền đã bị hủy',
-        'Tác vụ cấp quyền của yêu cầu (không rõ tên) đã bị hủy; bạn không cần xử lý tác vụ này nữa.',
-      ],
-      [
-        'GRANT_TASK_CANCELLED',
-        'en',
-        'Grant task cancelled',
-        'The grant task for request (unnamed) was cancelled; you do not need to work on it any more.',
-      ],
-      [
         'REQUEST_BENEFICIARY_GONE_IT_CHECK',
         'vi',
         'Cần kiểm tra yêu cầu đang cấp quyền',
@@ -258,6 +234,124 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
     ];
     for (const [params, locale, message] of closedCases) {
       expect(renderNotificationText('STEP_CLOSED_BY_WITHDRAWAL', params, locale, names).message).toBe(message);
+    }
+  });
+
+  it('renders WITHDRAWAL_AWAITING_IT_CLOSE and GRANT_TASK_CANCELLED for IT_ADMIN, SUPER_ADMIN, and legacy R-OLD (vi and en)', () => {
+    const AN = '00000000-0000-0000-0000-000000000001';
+    const BINH = '00000000-0000-0000-0000-000000000002';
+    const REQ = '00000000-0000-0000-0000-000000000003';
+    const DES = '00000000-0000-0000-0000-000000000004';
+    const TASK = '00000000-0000-0000-0000-000000000005';
+    const names = new Map([
+      ['EMPLOYEE_DETAIL:' + AN, 'Nguyễn Văn An (NV0001)'],
+      ['EMPLOYEE_DETAIL:' + BINH, 'Trần Thị Bình (NV0002)'],
+      ['REQUEST:' + REQ, 'Figma – Professional'],
+      ['DEPARTMENT:' + DES, 'Thiết kế'],
+    ]);
+    const selfIt = {
+      requestId: REQ,
+      taskId: TASK,
+      requesterEmployeeId: AN,
+      beneficiaryEmployeeId: null,
+      moreBeneficiaries: 0,
+      departmentId: DES,
+      audience: 'IT_ADMIN',
+    };
+    const selfSa = { ...selfIt, audience: 'SUPER_ADMIN' };
+    const legacy = { requestId: REQ, taskId: TASK };
+
+    const awaitingCases: readonly [Record<string, unknown>, NotificationLocale, string, string][] = [
+      [
+        selfIt,
+        'vi',
+        'Cần đóng tác vụ cấp quyền',
+        'Yêu cầu Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã bị rút nhưng việc cấp quyền từng thất bại. Vui lòng kiểm tra và đóng tác vụ để kết thúc yêu cầu.',
+      ],
+      [
+        selfIt,
+        'en',
+        'A grant task needs to be closed',
+        'Request Figma – Professional from Nguyễn Văn An (NV0001), department Thiết kế, was withdrawn but its grant had failed. Please check and close the task to finish the request.',
+      ],
+      [
+        selfSa,
+        'vi',
+        'Tác vụ cấp quyền chờ chỉ định IT Admin làm thay',
+        'Yêu cầu Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã bị rút nhưng việc cấp quyền từng thất bại, và phòng chưa có IT Admin phụ trách dùng được để đóng tác vụ; vui lòng chỉ định IT Admin làm thay.',
+      ],
+      [
+        selfSa,
+        'en',
+        'A grant task waits for a substitute IT Admin',
+        'Request Figma – Professional from Nguyễn Văn An (NV0001), department Thiết kế, was withdrawn but its grant had failed, and the department has no usable IT Admin in charge to close the task; please appoint a substitute IT Admin.',
+      ],
+      [
+        legacy,
+        'vi',
+        'Cần đóng tác vụ cấp quyền',
+        'Yêu cầu Figma – Professional đã bị rút nhưng việc cấp quyền từng thất bại. Vui lòng kiểm tra và đóng tác vụ để kết thúc yêu cầu.',
+      ],
+      [
+        legacy,
+        'en',
+        'A grant task needs to be closed',
+        'Request Figma – Professional was withdrawn but its grant had failed. Please check and close the task to finish the request.',
+      ],
+    ];
+    for (const [params, locale, title, message] of awaitingCases) {
+      expect(renderNotificationText('WITHDRAWAL_AWAITING_IT_CLOSE', params, locale, names)).toEqual({ title, message });
+    }
+
+    const groupLineIt = {
+      requestId: REQ,
+      taskId: TASK,
+      requesterEmployeeId: BINH,
+      beneficiaryEmployeeId: AN,
+      moreBeneficiaries: 0,
+      departmentId: DES,
+      audience: 'IT_ADMIN',
+    };
+    const cancelledCases: readonly [Record<string, unknown>, NotificationLocale, string, string][] = [
+      [
+        groupLineIt,
+        'vi',
+        'Tác vụ cấp quyền đã bị hủy',
+        'Tác vụ cấp quyền của yêu cầu Figma – Professional của Trần Thị Bình (NV0002) cho Nguyễn Văn An (NV0001), phòng Thiết kế, đã bị hủy; bạn không cần xử lý tác vụ này nữa.',
+      ],
+      [
+        groupLineIt,
+        'en',
+        'Grant task cancelled',
+        'The grant task for request Figma – Professional from Trần Thị Bình (NV0002) for Nguyễn Văn An (NV0001), department Thiết kế, was cancelled; you do not need to work on it any more.',
+      ],
+      [
+        selfSa,
+        'vi',
+        'Tác vụ cấp quyền đã bị hủy',
+        'Tác vụ cấp quyền của yêu cầu Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã bị hủy. Phòng chưa có IT Admin phụ trách dùng được nên bạn nhận thông báo này; không cần xử lý tác vụ.',
+      ],
+      [
+        selfSa,
+        'en',
+        'Grant task cancelled',
+        'The grant task for request Figma – Professional from Nguyễn Văn An (NV0001), department Thiết kế, was cancelled. The department has no usable IT Admin in charge, so you are told instead; no action on the task is needed.',
+      ],
+      [
+        legacy,
+        'vi',
+        'Tác vụ cấp quyền đã bị hủy',
+        'Tác vụ cấp quyền của yêu cầu Figma – Professional đã bị hủy; bạn không cần xử lý tác vụ này nữa.',
+      ],
+      [
+        legacy,
+        'en',
+        'Grant task cancelled',
+        'The grant task for request Figma – Professional was cancelled; you do not need to work on it any more.',
+      ],
+    ];
+    for (const [params, locale, title, message] of cancelledCases) {
+      expect(renderNotificationText('GRANT_TASK_CANCELLED', params, locale, names)).toEqual({ title, message });
     }
   });
 });

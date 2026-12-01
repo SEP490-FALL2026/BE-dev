@@ -59,9 +59,25 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
     'departmentId',
   ],
   STEP_CLOSED_BY_WITHDRAWAL: ['requestId', 'stepKind', 'requesterEmployeeId'],
-  WITHDRAWAL_AWAITING_IT_CLOSE: ['requestId', 'taskId'],
+  WITHDRAWAL_AWAITING_IT_CLOSE: [
+    'requestId',
+    'taskId',
+    'requesterEmployeeId',
+    'beneficiaryEmployeeId',
+    'moreBeneficiaries',
+    'departmentId',
+    'audience',
+  ],
   COMMITMENT_RELEASED_BY_WITHDRAWAL: ['requestId'],
-  GRANT_TASK_CANCELLED: ['requestId', 'taskId'],
+  GRANT_TASK_CANCELLED: [
+    'requestId',
+    'taskId',
+    'requesterEmployeeId',
+    'beneficiaryEmployeeId',
+    'moreBeneficiaries',
+    'departmentId',
+    'audience',
+  ],
   // The reminders of a late step and of the queue of the head, and the alert of a backlog (`g5-step-sla-and-alerts`): ids, the kind
   // of step, how many reminders, how old and how late in working days, and the cause when the Super Admin is told. No figure of money.
   STEP_SLA_REMINDER: [...STEP, ...REMINDER_NUMBERS, 'recipientRole'],

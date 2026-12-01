@@ -44,7 +44,11 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
     by: 'audience',
     cases: { SUPER_ADMIN: route('departmentItSubstituteList') },
   },
-  WITHDRAWAL_AWAITING_IT_CLOSE: route('provisioningTaskGet', { id: 'taskId' }),
+  WITHDRAWAL_AWAITING_IT_CLOSE: {
+    by: 'audience',
+    cases: { SUPER_ADMIN: route('departmentItSubstituteList') },
+    otherwise: route('provisioningTaskGet', { id: 'taskId' }),
+  },
   GRANT_TASK_CANCELLED: route('provisioningTaskGet', { id: 'taskId' }),
   REQUEST_RESERVE_CONFIRMATION_NEEDED: route('budgetCheckGet', { id: 'subject' }),
   RETURN_REQUESTED: route('returnRequestGet', { id: 'subject' }),

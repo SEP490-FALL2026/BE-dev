@@ -37,6 +37,13 @@ const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly str
   GHOST_SEAT_DECISION_OVERDUE: ['employeeId'],
   GHOST_SEAT_EXEMPTION_ENDING: ['employeeId'],
   GHOST_SEAT_RETURNED: ['employeeId'],
+  GRANT_TASK_CANCELLED: [
+    'requesterEmployeeId',
+    'beneficiaryEmployeeId',
+    'moreBeneficiaries',
+    'departmentId',
+    'audience',
+  ],
   PERSONNEL_EVENT_RECORDED: ['departmentId'],
   REQUEST_AWAITING_BUDGET: ['costCenterId', 'year'],
   REQUEST_BUDGET_VERSION_ENDED: ['versionId', 'costCenterId', 'year', 'decision'],
@@ -76,7 +83,14 @@ const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly str
   SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED: ['quantity', 'nextSubscriptionId'],
   SUBSCRIPTION_SEATS_INCREASED: ['requestId'],
   VENDOR_ACCOUNT_DISCREPANCY_OPENED: ['applicationId', 'vendorId'],
-  WITHDRAWAL_AWAITING_IT_CLOSE: ['taskId'],
+  WITHDRAWAL_AWAITING_IT_CLOSE: [
+    'taskId',
+    'requesterEmployeeId',
+    'beneficiaryEmployeeId',
+    'moreBeneficiaries',
+    'departmentId',
+    'audience',
+  ],
 };
 
 /** `code.key` pairs allowed outside a `[ ]` group, with the reason; the renderer check skips them too. */

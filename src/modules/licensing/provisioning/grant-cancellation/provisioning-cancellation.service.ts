@@ -123,6 +123,7 @@ export class ProvisioningCancellationService {
               status: 'CANCELLED',
               taskKind: task.kind,
               requestId: input.requestId,
+              beneficiaryEmployeeId: task.assignment.employeeId,
               closeReason: reason,
               ...(input.evidence === undefined ? {} : { evidence: input.evidence }),
             },

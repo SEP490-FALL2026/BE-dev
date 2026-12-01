@@ -29,6 +29,7 @@ interface Domain {
 const VARIANT_DOMAINS: Readonly<Record<string, Domain>> = {
   'DEPARTMENT_SOFTWARE_PROPOSAL_DECIDED.decision': { values: ['ACCEPTED', 'REJECTED'] },
   'DEPARTURE_ACCESS_BLOCKED.audience': { values: ['SUPER_ADMIN', 'IT_ADMIN', 'SUPER_ADMIN_AND_IT_ADMIN'] },
+  'GRANT_TASK_CANCELLED.audience': { values: ['IT_ADMIN', 'SUPER_ADMIN'], viaOtherwise: ['IT_ADMIN'] },
   'LICENSE_EXPIRY_REMINDER.audience': { values: ['EMPLOYEE', 'HEAD', 'IT_ADMIN'] },
   'PERSONNEL_EVENT_RECORDED.eventKind': {
     // The nine values of the catalogue, and `DEPARTURE_MARKED_LEFT` of `PersonnelNotifierService` (kept: it has a sentence).
@@ -88,6 +89,7 @@ const VARIANT_DOMAINS: Readonly<Record<string, Domain>> = {
     viaOtherwise: ['IT_ACTION'],
   },
   'TRANSFER_GRACE_STARTED.audience': { values: ['MOVER', 'HEAD', 'IT_ADMIN'] },
+  'WITHDRAWAL_AWAITING_IT_CLOSE.audience': { values: ['IT_ADMIN', 'SUPER_ADMIN'], viaOtherwise: ['IT_ADMIN'] },
 };
 
 const templatesOf = (code: InAppNotificationCode): { part: string; template: TextTemplate }[] =>

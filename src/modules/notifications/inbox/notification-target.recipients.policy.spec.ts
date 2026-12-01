@@ -174,6 +174,28 @@ describe('the route a notice opens, for every role that may be told of it', () =
       pathParams: { id: ID },
     });
   });
+
+  it('opens departmentItSubstituteList for SUPER_ADMIN on WITHDRAWAL_AWAITING_IT_CLOSE and null on GRANT_TASK_CANCELLED', () => {
+    const subject = { type: 'ACCESS_REQUEST', id: ID };
+    expect(
+      notificationTarget(
+        'WITHDRAWAL_AWAITING_IT_CLOSE',
+        subject,
+        { requestId: ID, taskId: ID, audience: 'SUPER_ADMIN' },
+        ['SUPER_ADMIN'],
+      ),
+    ).toEqual({ operationId: 'departmentItSubstituteList', pathParams: {} });
+    expect(
+      notificationTarget('WITHDRAWAL_AWAITING_IT_CLOSE', subject, { requestId: ID, taskId: ID, audience: 'IT_ADMIN' }, [
+        'IT_ADMIN',
+      ]),
+    ).toEqual({ operationId: 'provisioningTaskGet', pathParams: { id: ID } });
+    expect(
+      notificationTarget('GRANT_TASK_CANCELLED', subject, { requestId: ID, taskId: ID, audience: 'SUPER_ADMIN' }, [
+        'SUPER_ADMIN',
+      ]),
+    ).toBeNull();
+  });
 });
 
 /** The recipients of the notices of the report F1 (`SMOKE-MUTATION`), from `BudgetNotifier` and `PersonnelNotifier`. */
