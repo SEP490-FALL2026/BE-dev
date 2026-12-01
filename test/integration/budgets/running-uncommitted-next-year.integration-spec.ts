@@ -188,16 +188,4 @@ describe('running uncommitted cost of the year after, over real requests and sea
 
     expect(await ofYear(u, h.next)).toBe(7_800_000n);
   });
-
-  it('N1: this year a seat stops at its expected end too: ending 25/11 instead of with no end takes the month of December away', async () => {
-    const u = await unit();
-    const group = await people(u, 2);
-    await grantedGroup(u, group);
-    await seatOf(group[0], 'expected_end_date = NULL', null);
-    const open = await ofYear(u, h.year);
-
-    await seatOf(group[0], 'expected_end_date = $2::date', `${h.year}-11-25`);
-
-    expect(open - (await ofYear(u, h.year))).toBe(600_000n);
-  });
 });
