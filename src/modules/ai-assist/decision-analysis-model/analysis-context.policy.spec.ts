@@ -1,5 +1,6 @@
 import type { AnalysisFacts } from '../decision-analysis/analysis-facts.types';
 import { composeAnalysisContext, fingerprintOf } from './analysis-context.policy';
+import { toStoredReadings } from './analysis-readings.policy';
 
 const source: AnalysisFacts = {
   requestId: 'request-a',
@@ -40,6 +41,19 @@ describe('analysis fingerprint', () => {
     expect(JSON.stringify(context.wire)).not.toContain('request-a');
   });
 
+  it('stores deterministic TERM for measurement without asking the model to read it', () => {
+    const parsed = { readings: {}, relations: {}, pairs: {}, questions: {} };
+    const context = composeAnalysisContext([source]);
+    expect(context.wire.relationTasks).toEqual([]);
+    expect(toStoredReadings(context, parsed).relations).toEqual([
+      { requestId: source.requestId, lineEmployeeId: null, factCode: 'TERM', relation: 'SILENT', quote: null },
+    ]);
+    const explicit = composeAnalysisContext([{ ...source, businessReason: 'Needed for six months.' }]);
+    expect(toStoredReadings(explicit, parsed).relations).toMatchObject([
+      { factCode: 'TERM', relation: 'CONSISTENT', quote: 'six months' },
+    ]);
+  });
+
   it('describes a group reason once and keeps at most twelve prioritized employee-fact pairs', () => {
     const group = Array.from({ length: 20 }, (_, index) => ({
       ...source,
@@ -47,7 +61,7 @@ describe('analysis fingerprint', () => {
       employeeId: 'member-' + index,
       facts: [
         {
-          code: index === 19 ? ('SAME_GROUP_HELD' as const) : ('TERM' as const),
+          code: index === 19 ? ('SAME_GROUP_HELD' as const) : ('DEPT_HAS_EQUIVALENT' as const),
           label: 'fact ' + index,
           observedAt: '2026-11-30',
           source: 'system' as const,

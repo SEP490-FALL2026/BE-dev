@@ -5,7 +5,7 @@ import type { AnalysisFacts } from '../decision-analysis/analysis-facts.types';
 import { questionCandidatesOf } from '../decision-analysis/decision-analysis-questions.policy';
 
 export const ANALYSIS_CONTEXT_VERSION = 'analysis-context-v1';
-const quoteableFacts = ['SAME_GROUP_HELD', 'DEPT_HAS_EQUIVALENT', 'EQUIVALENT_ASSESSED', 'TERM'] as const;
+const quoteableFacts = ['SAME_GROUP_HELD', 'DEPT_HAS_EQUIVALENT', 'EQUIVALENT_ASSESSED'] as const;
 const questionCodes = [
   'DUP_HELD',
   'DUP_HELD_UNUSED',
@@ -103,13 +103,14 @@ function composeGroup(rows: readonly AnalysisFacts[]): ComposedAnalysisContext {
   const eligible = sorted
     .flatMap((row) =>
       row.facts.flatMap((entry) =>
-        quoteableFacts.includes(entry.code as FactCode) && row.employeeId
-          ? [{ source: row, code: entry.code as FactCode, label: truncate(entry.label, 500) }]
+        (entry.code === 'TERM' || quoteableFacts.includes(entry.code as FactCode)) && row.employeeId
+          ? [{ source: row, code: entry.code as FactCode | 'TERM', label: truncate(entry.label, 500) }]
           : [],
       ),
     )
     .slice(0, 12);
-  const facts = eligible.map(({ code, label }, index) => ({ id: ref('F', index), code, label, requestRef }));
+  const exposedFacts = eligible.filter(({ code }) => code !== 'TERM');
+  const facts = exposedFacts.map(({ code, label }, index) => ({ id: ref('F', index), code, label, requestRef }));
   const people = new Set(eligible.flatMap(({ source }) => source.employeeId ?? []));
   const questions = sorted
     .filter((source) => source.employeeId && people.has(source.employeeId))
@@ -122,9 +123,10 @@ function composeGroup(rows: readonly AnalysisFacts[]): ComposedAnalysisContext {
   const questionSlots = questions.map(({ findingCode }, index) => ({ slot: ref('Q', index), findingCode, requestRef }));
   return {
     ...context,
+    sources: [...rows],
     factPeople: new Map(
       facts.flatMap((fact, index) => {
-        const employee = eligible[index].source.employeeId;
+        const employee = exposedFacts[index].source.employeeId;
         return employee ? [[fact.id, employee] as const] : [];
       }),
     ),

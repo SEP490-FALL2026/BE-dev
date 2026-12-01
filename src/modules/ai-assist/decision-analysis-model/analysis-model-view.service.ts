@@ -78,7 +78,7 @@ function storedReadings(data: z.output<typeof payload>, rows: readonly AnalysisF
     const matches = (entry: { requestId: string; lineEmployeeId?: string | null }) =>
       entry.requestId === id && (entry.lineEmployeeId ?? null) === person;
     const task = data.tasks.find(matches);
-    const relations = data.relations.filter(matches);
+    const relations = data.relations.filter((entry) => entry.factCode !== 'TERM' && matches(entry));
     if (row.subjectKind === 'GROUP' && !task && relations.length === 0) continue;
     readings.set(analysisReadingKey(row), {
       reason: task?.purpose,
@@ -96,7 +96,8 @@ function storedReadings(data: z.output<typeof payload>, rows: readonly AnalysisF
 function storedView(record: RequestAnalysisRecord, rows: readonly AnalysisFacts[]): AnalysisModelView {
   const checked = payload.safeParse(record.readings);
   const status =
-    record.status === 'FAILED' || (record.status === 'DONE' && !checked.success)
+    record.status === 'FAILED' ||
+    (record.status === 'DONE' && (!checked.success || record.errorCode === 'AI.OUTPUT_INVALID'))
       ? 'FAILED'
       : record.status === 'DONE'
         ? 'DONE'
