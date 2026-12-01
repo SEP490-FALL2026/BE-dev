@@ -144939,6 +144939,7 @@
                 "properties": {
                   "analysisId": { "type": "string", "format": "uuid", "nullable": true },
                   "level": { "type": "string", "enum": ["NO_ISSUE_FOUND", "CONSIDER", "ASK_MORE"] },
+                  "levelLabel": { "type": "string" },
                   "modelStatus": { "type": "string", "enum": ["OFF", "PENDING", "DONE", "FAILED"] },
                   "simulated": { "type": "boolean" },
                   "provisional": { "type": "boolean" },
@@ -145103,6 +145104,7 @@
                 "properties": {
                   "analysisId": { "type": "string", "format": "uuid", "nullable": true },
                   "level": { "type": "string", "enum": ["NO_ISSUE_FOUND", "CONSIDER", "ASK_MORE"] },
+                  "levelLabel": { "type": "string" },
                   "modelStatus": { "type": "string", "enum": ["OFF", "PENDING", "DONE", "FAILED"] },
                   "simulated": { "type": "boolean" },
                   "provisional": { "type": "boolean" },
@@ -145289,6 +145291,7 @@
                     "stepKind": { "type": "string", "enum": ["NEED", "SPEND"] },
                     "ticketRef": { "type": "string", "format": "uuid", "nullable": true },
                     "level": { "type": "string", "enum": ["NO_ISSUE_FOUND", "CONSIDER", "ASK_MORE"] },
+                    "levelLabel": { "type": "string" },
                     "provisional": { "type": "boolean" },
                     "mainFinding": {
                       "type": "object",

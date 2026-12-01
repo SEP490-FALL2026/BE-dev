@@ -56,6 +56,42 @@ describe('DecisionAnalysisService', () => {
     });
   });
 
+  it('localizes rule text without changing the classification or the quoted reason', async () => {
+    const { service, collect } = setup();
+    collect.mockResolvedValue([
+      {
+        ...fixture,
+        businessReason: 'Cần phần mềm để lập báo cáo trong hai tháng',
+        facts: [
+          {
+            code: 'TERM',
+            label: 'Xin 12 tháng',
+            value: 12,
+            source: 'requests',
+            observedAt: '2026-12-01T00:00:00Z',
+          },
+        ],
+      },
+    ]);
+    const vi = await service.forRequest(caller, 'request');
+    const en = await service.forRequest(caller, 'request', undefined, 'en');
+    expect(vi.analysis).toMatchObject({ level: 'ASK_MORE', levelLabel: 'Cần hỏi thêm' });
+    expect(en.analysis).toMatchObject({
+      level: 'ASK_MORE',
+      levelLabel: 'Ask for more information',
+      questions: [
+        { findingCode: 'REASON_CONTRADICTS_DATA', text: 'How long do you need the software?', byModel: false },
+      ],
+      findings: [
+        {
+          aiReading: { quote: 'hai tháng' },
+          sentence: 'The duration stated in the reason differs from the requested term.',
+        },
+      ],
+    });
+    expect(en.analysis.findings[0].aiReading).toEqual(vi.analysis.findings[0].aiReading);
+  });
+
   it('counts only the cross-check result and displays the hard system check separately', async () => {
     const { service, collect } = setup();
     collect.mockResolvedValue([

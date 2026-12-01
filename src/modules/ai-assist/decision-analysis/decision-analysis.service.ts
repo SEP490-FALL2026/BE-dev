@@ -1,5 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { pageOf } from '../../../core/application/pagination';
+import type { RequestLocaleValue } from '../../../infrastructure/http/decorators/request-locale.decorator';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { RequestsDecisionFactsApi } from '../../requests/public/requests-decision-facts.api';
@@ -13,7 +14,7 @@ import {
 import { DecisionAnalysisError } from './decision-analysis.errors';
 import { AnalysisFactsService } from './facts/analysis-facts.service';
 import type { AnalysisFacts } from './analysis-facts.types';
-import { levelOfItems, ruleAnalysisOf } from './rules/analysis-rules.policy';
+import { factLabelOf, levelLabelOf, levelOfItems, ruleAnalysisOf } from './rules/analysis-rules.policy';
 import type { AnalysisLevel } from './decision-analysis.types';
 
 export const ANALYSIS_LIST_LIMIT = 200;
@@ -79,13 +80,13 @@ function listKeyOf(row: AnalysisFacts) {
   return row.subjectKind === 'GROUP' ? analysisListKey(row.requestId, row.employeeId, row.stepId) : row.requestId;
 }
 
-function analysisOf(row: AnalysisFacts, model: ModelState | AnalysisModelView) {
+function analysisOf(row: AnalysisFacts, model: ModelState | AnalysisModelView, locale: RequestLocaleValue) {
   const policy = policyOf(row);
   const { source, readings, provisional } = modelForLine(row, model);
-  const { level, findings: found, questions } = ruleAnalysisOf(source, readings);
+  const { level, findings: found, questions } = ruleAnalysisOf(source, readings, locale);
   const facts = source.facts.slice(0, FACT_LIMIT).map((entry) => ({
     code: entry.code,
-    label: entry.label,
+    label: factLabelOf(entry, locale),
     sourceKind: entry.source,
     sourceRoute: null,
     computedAt: entry.observedAt,
@@ -100,6 +101,7 @@ function analysisOf(row: AnalysisFacts, model: ModelState | AnalysisModelView) {
     ...(row.subjectKind === 'GROUP' ? { employeeId: row.employeeId ?? undefined } : {}),
     stepKind: stepKindOf(row),
     level,
+    levelLabel: levelLabelOf(level, locale),
     provisional,
     sourcesChecked: { done: facts.filter((entry) => entry.code !== 'DATA_MISSING').length, total: facts.length },
     policyChecks: policy.checks,
@@ -121,9 +123,9 @@ function analysisOf(row: AnalysisFacts, model: ModelState | AnalysisModelView) {
   };
 }
 
-function listItemOf(row: AnalysisFacts, model?: AnalysisModelView) {
+function listItemOf(row: AnalysisFacts, model: AnalysisModelView | undefined, locale: RequestLocaleValue) {
   const policy = policyOf(row);
-  const { level, findings: found } = ruleAnalysisOf(row, model?.readings.get(analysisReadingKey(row)) ?? null);
+  const { level, findings: found } = ruleAnalysisOf(row, model?.readings.get(analysisReadingKey(row)) ?? null, locale);
   const main = found[0];
   return {
     requestId: row.requestId,
@@ -131,6 +133,7 @@ function listItemOf(row: AnalysisFacts, model?: AnalysisModelView) {
     stepKind: stepKindOf(row),
     ticketRef: row.ticketId,
     level,
+    levelLabel: levelLabelOf(level, locale),
     provisional:
       model?.modelStatus !== 'DONE' || (row.subjectKind === 'GROUP' && !model.readings.has(analysisReadingKey(row))),
     mainFinding: main ? { code: main.code, label: main.sentence } : null,
@@ -148,7 +151,7 @@ export class DecisionAnalysisService {
     @Optional() private readonly model?: DecisionAnalysisModelPort,
   ) {}
 
-  async forRequest(actor: AuthenticatedPrincipal, id: string, employeeId?: string) {
+  async forRequest(actor: AuthenticatedPrincipal, id: string, employeeId?: string, locale: RequestLocaleValue = 'vi') {
     const rows = await this.facts.collect(actor, [id]);
     const [first] = rows;
     if (!first)
@@ -160,16 +163,16 @@ export class DecisionAnalysisService {
         id,
         rows.filter((row) => row.stepId === line.stepId),
       );
-      return { analysis: analysisOf(line, model) };
+      return { analysis: analysisOf(line, model, locale) };
     }
     if (employeeId !== undefined) throw new DecisionAnalysisError('UNEXPECTED_EMPLOYEE');
     if (first.ticketId) {
       const held = await this.heldTicketFacts(actor, first.ticketId);
       const requested = held.find((row) => row.requestId === id);
       if (!requested) throw new DecisionAnalysisError('NOT_STEP_HOLDER');
-      return { analysis: analysisOf(requested, await this.resolveModel('TICKET', first.ticketId, held)) };
+      return { analysis: analysisOf(requested, await this.resolveModel('TICKET', first.ticketId, held), locale) };
     }
-    return { analysis: analysisOf(first, await this.resolveModel('REQUEST', id, [first])) };
+    return { analysis: analysisOf(first, await this.resolveModel('REQUEST', id, [first]), locale) };
   }
 
   private async heldTicketFacts(actor: AuthenticatedPrincipal, id: string) {
@@ -180,10 +183,11 @@ export class DecisionAnalysisService {
     return rows;
   }
 
-  async forTicket(actor: AuthenticatedPrincipal, id: string) {
+  async forTicket(actor: AuthenticatedPrincipal, id: string, locale: RequestLocaleValue = 'vi') {
     const rows = await this.heldTicketFacts(actor, id);
     const model = await this.resolveModel('TICKET', id, rows);
-    const sections = rows.map((row) => analysisOf(row, model));
+    const sections = rows.map((row) => analysisOf(row, model, locale));
+    const level = levelOfItems(sections);
     return {
       analysis: {
         analysisId: model.analysisId,
@@ -191,7 +195,8 @@ export class DecisionAnalysisService {
         modelStatus: model.modelStatus,
         simulated: model.simulated,
         ticketId: id,
-        level: levelOfItems(sections),
+        level,
+        levelLabel: levelLabelOf(level, locale),
         provisional: model.modelStatus !== 'DONE',
         sourcesChecked: {
           done: sections.reduce((sum, entry) => sum + entry.sourcesChecked.done, 0),
@@ -218,7 +223,7 @@ export class DecisionAnalysisService {
     };
   }
 
-  async list(actor: AuthenticatedPrincipal, query: ListQuery) {
+  async list(actor: AuthenticatedPrincipal, query: ListQuery, locale: RequestLocaleValue = 'vi') {
     const filtering = Boolean(query.levels?.length);
     const skip = (query.page - 1) * query.pageSize;
     const source = await this.requests.openStepsPage(
@@ -234,7 +239,7 @@ export class DecisionAnalysisService {
     const byLine = new Map(rows.map((row) => [listKeyOf(row), row]));
     const items = source.items.flatMap(({ requestId, employeeId, id }) => {
       const row = byLine.get(analysisListKey(requestId, employeeId, id));
-      return row ? [listItemOf(row, models?.get(analysisModelKey(row)))] : [];
+      return row ? [listItemOf(row, models?.get(analysisModelKey(row)), locale)] : [];
     });
     if (!filtering) return { ...pageOf(items, source.total, query.page, query.pageSize), truncated: false };
     const filtered = items.filter((item) => query.levels?.includes(item.level));
