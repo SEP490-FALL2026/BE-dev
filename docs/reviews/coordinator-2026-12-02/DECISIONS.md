@@ -169,3 +169,7 @@ Code nguồn chết (`SubscriptionSeatIncreaseService`, nhánh PATCH, preflight 
 - Gói **tool-vendor + MF-5 giàu dữ liệu** (Tool T-1…T-3, vendor ChatGPT, seed Codex/Claude/agy, rà file vendor — kể cả phần giao Neon) chuyển sang **Nhóm 3: sau demo**.
   SPEC/PLAN v2 viết xong thì giữ làm đầu vào cho sau demo; chưa review, chưa giao code.
 - Trước demo chỉ: `fix/dec-date-tests`, PR #122, `feat/seed-demo-v5b`, `fix/w8-budget-next-year`, `feat/notify-clarity`, `fix/w8-ai-r5` (+ AI-SERVICE). `fix/seed-v5-no-tax` (bỏ thuế ước tính) để sau demo.
+
+## Owner 02/12 (khuya) — F-1 review năm sau
+
+- Tháng ranh giới giữa Request cũ và Request tiếp tục tính ở cả hai (theo `QĐ-104a` "tháng đã bắt đầu tính trọn"), như nhau ở bảng Y+1, lượt 01/01 và màn Người duyệt chi: **chấp nhận** (Owner trả lời "oke"). Ghi QĐ làm rõ ở lượt tài liệu cuối.
