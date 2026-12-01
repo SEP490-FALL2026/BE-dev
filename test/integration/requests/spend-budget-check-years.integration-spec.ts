@@ -267,6 +267,11 @@ describe('the check of the budget by year over PostgreSQL (US-06-12 AC-11 to AC-
         [id],
       );
       expect(commitments.rows).toEqual([{ year: h.next, state: 'HELD' }]);
+      const reqRow = await h.ctx.sql.query<{ budget_year: number | null }>(
+        `SELECT budget_year FROM access_requests WHERE id = $1`,
+        [id],
+      );
+      expect(reqRow.rows[0]?.budget_year).toBe(h.next);
     });
 
     it('U4(b): checked on 31/12 and decided on 01/01 without a Y+1 budget bounces with NO_APPROVED_BUDGET and creates no commitment', async () => {
