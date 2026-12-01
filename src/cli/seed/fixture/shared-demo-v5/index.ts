@@ -2,6 +2,8 @@ import type { DemoFixture } from '../demo-fixture.types';
 import { SHARED_DEMO_V5_CATALOG } from './catalog';
 import { SHARED_DEMO_V5_FINANCE } from './finance';
 import { ORGANIZATION_V5 } from './organization';
+import { DEVICES_V5 } from './devices';
+import { SERVICE_V5 } from './service';
 import { BEFORE_SPEND, DRAFTS, GROUPS, SPEND_STATES } from './requests';
 import {
   AFTER_ABRUPT_DEPARTURE,
@@ -44,31 +46,16 @@ export const SHARED_DEMO_V5: DemoFixture = {
     ...AFTER_ABRUPT_DEPARTURE,
   ],
   drafts: DRAFTS,
-  returns: [],
   // Office keys: 8 bought, 30 activations each; the Visio store stays empty on purpose (R26 waits for IT to enter keys).
   keys: [{ lot: 'm365-office-stock', count: 8, maxActivations: 30 }],
-  renewals: [],
-  devices: [],
-  newDevices: [],
   departmentSubstitutes: [],
-  monitoringNotice: {
-    collected:
-      '[W8] Số lượt phản hồi, tổng token theo công cụ AI và ngày; trạng thái đăng nhập, hạn mức và cửa sổ sử dụng trên máy công ty.',
-    notCollected:
-      'Không thu nội dung prompt, câu trả lời, mã nguồn, mật khẩu, token đăng nhập hoặc lịch sử duyệt web cá nhân.',
-    purpose: 'Đối soát mức sử dụng công cụ AI do công ty cấp và hỗ trợ phân bổ chi phí; dữ liệu demo được mô phỏng.',
-    retention: 'Dữ liệu được lưu theo chính sách lưu giữ của công ty và chỉ người có quyền mới được xem.',
-    stopRight:
-      'Người giữ máy có thể gửi yêu cầu dừng trong Thiết bị của tôi; IT Admin xử lý và xác nhận dừng thu thập.',
-    includesToolStatus: true,
-    requiresReacknowledgement: true,
-  },
+  ...DEVICES_V5,
+  ...SERVICE_V5,
   aiSummaries: [],
   retiredApplications: [],
   departmentSoftware: [],
   softwareProposals: [],
   // The drafts of v5 are written by S2a (D01, D02, G04); this one only fills the field v4 reads.
   draft: { requester: 'NV-ENG1', plan: 'chatgpt-team', termMonths: 3 },
-  saasIssues: [],
   notices: [],
 };

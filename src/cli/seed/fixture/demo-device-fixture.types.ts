@@ -16,6 +16,8 @@ export interface DemoDevice {
   bundled: string[];
   /** The lot whose key the machine already used when it was entered (an `INITIAL` activation): the plan is bought per machine. */
   initialKeyOf?: string;
+  /** The lot of the plan bought per machine whose key the machine runs from the registry step, after the Requests (an `OPERATION` activation): the people who hold it are compared with the plan only from then on. */
+  laterKeyOf?: string;
   signature: boolean;
   acknowledge: boolean;
   changeTo?: string;

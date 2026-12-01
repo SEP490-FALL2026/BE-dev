@@ -170,3 +170,20 @@ Quy ước: mỗi mục `D-n` có câu hỏi, phương án, phương án đã ch
 
 - Ghi nghỉ `BLOCK_NOW` chưa tạo tác vụ thu hồi. Thêm bước `personnel.abrupt-revocations` (chỉ v5): IT Admin phụ trách phòng gọi `POST /offboarding-cases/:id/revocations` kèm `accountLock`
   ⟹ 3 tác vụ `REVOKE` (Figma, GitHub, ChatGPT Plus K1) `QUEUED` đúng §3.7. Cộng một tác vụ REVOKE của FINH·Figma (ân hạn) = 4 tác vụ thu hồi mở trên toàn seed (§6 chỉ đếm 3 của ENG4).
+
+## D-27 — R36 (Office như một Request của ENG1) không dựng được; khóa Office chạy bằng IT sau các Request (S3b1)
+
+- `POST /provisioning-tasks` và phiếu từ chối gói gắn máy (`ProvisioningPlanBoundToDeviceError`, `PLAN_BOUND_TO_DEVICE`) ⟹ Request cho gói `DEVICE_KEY` không cấp được.
+  R36 bỏ: `COMPLETED` đơn lẻ còn 8 (SEED-TABLE 9). Khóa Office chạy bằng `POST /devices/:id/activations` ở bước đăng ký máy (sau mọi Request, để đối chiếu của các lần duyệt trước không thấy khóa):
+  SV-LT-001, SV-LT-002 và máy mới SV-NEW-0002, SV-NEW-0003 = 4 lượt kích hoạt (SEED-TABLE "4 khóa đã gắn máy"). Lượt `INITIAL` không dùng (sẽ thêm audit ghi đè cho ENG1, ENG2).
+
+## D-28 — Máy và thu thập usage (S3b1)
+
+- Catalog v5 không có ứng dụng Windows và Claude: máy không có gói đi kèm; allowlist chỉ `CODEX` → ChatGPT; thu thập usage Codex cho SV-LT-001, SV-LT-002. Năm máy cũ (LT-001…005), bốn máy mới (NEW-0001…0004):
+  ACTIVE đã ký/xác nhận 2, chờ xác nhận 1 (DES1), yêu cầu dừng `OPEN` 1 (DES3), `RETIRED` 1 (ENG5), kho 2, hỏng còn người giữ 1 (DES2), chờ thu 1 (ENG4); 2 tác vụ trả máy `OPEN`.
+
+## D-29 — Gia hạn SBF-20: chỉ `OUTCOME_RECORDED` dựng được; dùng Zoom `VENDOR_REFUSED` (S3b1)
+
+- `PROPOSED` và `DECIDED` là trạng thái cũ (API hiện chỉ ghi `OUTCOME_RECORDED` một lần). Jira (bản SEED-TABLE) giảm 8 → 4 ghế nhưng đang giữ 5 ghế (ENG2 còn hoàn trả chờ) ⟹ `EXCESS_NOT_REVOKED`; Adobe/Jira
+  `AS_DECIDED` kèm kỳ sau bị `PERIOD_REFUSED` với gói theo tháng. Chọn Zoom (6/6 ghế, đã đến điểm điều chỉnh vì `renewalInDays: 5`), kết quả `VENDOR_REFUSED`, không kỳ sau. Cần Owner biết: 1 gia hạn (không 3).
+- Báo lỗi SaaS: NEW 2, IN_PROGRESS 1, WAITING_PROVIDER 1, RESOLVED 1 (đúng §3.15). Hoàn trả: chờ thu hồi 2, hoàn tất 1.

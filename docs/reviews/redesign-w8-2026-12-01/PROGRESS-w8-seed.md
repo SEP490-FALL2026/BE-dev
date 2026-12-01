@@ -39,3 +39,6 @@ Quy tắc: ERRATA 01/12 thắng mọi tài liệu. Không SQL nghiệp vụ. Kh�
 - **S3a (ngày 01/12/2026):** `CANCELLED` 3 (R48–R50, IT Admin đóng, D-25) · tác vụ thu hồi mở của ENG4 3 (Figma, GitHub, ChatGPT Plus K1) + 1 của FINH·Figma (ân hạn 7 ngày) ·
   nghỉ có báo trước: DES3 và ITA3 `2026-12-04`, FIN2 `2026-12-15` (`HANDING_OVER`) · điều chuyển DES4 → FIN `PENDING` hiệu lực `2026-12-02` · khuyến nghị: G3 ×2, G4 ×3, G2 ×3 (D-24).
   Request đơn lẻ hiện có 47 (thiếu R36 ở S3b1; R46/R47 không dựng được).
+
+- **S3b1 (ngày 01/12/2026):** thiết bị 9 (5 cũ + 4 mới), kích hoạt khóa Office 4, tác vụ trả máy mở 2, yêu cầu dừng `OPEN` 1 · báo lỗi SaaS: NEW 2 / IN_PROGRESS 1 / WAITING_PROVIDER 1 / RESOLVED 1 ·
+  hoàn trả: `AWAITING_REVOCATION` 2, `COMPLETED` 1 · gia hạn `OUTCOME_RECORDED` 1 (Zoom, D-29).
