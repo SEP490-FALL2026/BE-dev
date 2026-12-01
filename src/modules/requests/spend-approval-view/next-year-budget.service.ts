@@ -51,18 +51,16 @@ export class NextYearBudgetService {
         (subject.nextYearAmountMinor ?? 0n) > 0n,
     );
     const costCenterIds = keeping.flatMap((subject) => (subject.costCenterId === null ? [] : [subject.costCenterId]));
-    const [approved, kept] = await Promise.all([
+    // The requests read here are left out of what the others hold and of the running cost: their own part is `thisMinor`, and once one is granted its
+    // seat would be counted a second time. Another request on the same page that keeps nothing of the year after has no figure and is not left out.
+    const readIds = keeping.map((subject) => subject.requestId);
+    const [approved, keptByOthers, runningUncommitted] = await Promise.all([
       this.budgets.approvedBudgetsOfYear(costCenterIds, year),
-      this.repo.keptByCostCenter(
-        costCenterIds,
-        year,
-        subjects.map((subject) => subject.requestId),
-      ),
+      this.repo.keptByCostCenter(costCenterIds, year, readIds),
+      // A seat that stands is counted here by the rule of the pass of 01/01 (a person of a group has their own share, a seat that closes in the year holds
+      // the months to its close), as the budget table counts it; the part of a request that is not yet a seat is in `keptByOthers`.
+      this.budgets.runningUncommittedOfYear(costCenterIds, year, { exceptRequestIds: readIds }),
     ]);
-    // The requests read here are left out of the running cost as well: once granted, the seat of one is in it and its share is taken as `thisMinor`.
-    const runningUncommitted = await this.budgets.runningUncommittedOfYear(costCenterIds, year, {
-      exceptRequestIds: [...kept.requestIds, ...subjects.map((subject) => subject.requestId)],
-    });
 
     const result = new Map<string, NextYearBudgetWire | null>(subjects.map((subject) => [subject.requestId, null]));
     const formatters = new Map<string, Awaited<ReturnType<SpendWireViewService['formatter']>>>();
@@ -71,7 +69,7 @@ export class NextYearBudgetService {
       const figures = nextYearBudgetOf({
         year,
         approvedMinor: budget ? budget.baseMinor + budget.reserveMinor : null,
-        keptByOthersMinor: kept.totals.get(subject.costCenterId as string) ?? 0n,
+        keptByOthersMinor: keptByOthers.get(subject.costCenterId as string) ?? 0n,
         runningUncommittedMinor: runningUncommitted.get(subject.costCenterId as string) ?? 0n,
         thisMinor: subject.nextYearAmountMinor ?? 0n,
       });

@@ -87,7 +87,7 @@ describe('NextYearBudgetService (FIX-B1 F7 / D-10)', () => {
     const budgetsRead = new BudgetsReadApi(factsRepo, runningFacts);
 
     const repo = {
-      keptByCostCenter: jest.fn().mockResolvedValue({ totals: new Map([['cc-1', 1_000_000n]]), requestIds: [] }),
+      keptByCostCenter: jest.fn().mockResolvedValue(new Map([['cc-1', 1_000_000n]])),
     } as unknown as NextYearBudgetRepo;
     const wireView = {
       formatter: jest.fn().mockResolvedValue((minor: bigint) => ({ amount: minor.toString(), currency: 'VND' })),
@@ -115,7 +115,7 @@ describe('NextYearBudgetService (FIX-B1 F7 / D-10)', () => {
     void ({} as DbTx);
   });
 
-  it('FIX-W3 B-2: excludes seats of COMPLETED requests already counted in keptByCostCenter on 15/11 (no double-counting)', async () => {
+  it('FIX-W3 B-2: the seat of a COMPLETED request is counted once, as a seat of the running cost, and not again as a part kept by its request (no double-counting)', async () => {
     const organizationReads = {
       businessToday: jest.fn().mockResolvedValue('2027-11-15'),
       getOrganization: jest
@@ -185,12 +185,10 @@ describe('NextYearBudgetService (FIX-B1 F7 / D-10)', () => {
     } as unknown as BudgetFactsRepo;
     const budgetsRead = new BudgetsReadApi(factsRepo, runningFacts);
 
+    // A request that is granted is no longer in what the others hold (`keptByCostCenter` reads only what is not yet a seat): its seat is.
     const prisma = {
-      accessRequest: {
-        findMany: jest
-          .fn()
-          .mockResolvedValue([{ id: 'req-completed', costCenterId: 'cc-1', nextYearAmountMinor: 4_800_000n }]),
-      },
+      accessRequest: { findMany: jest.fn().mockResolvedValue([]) },
+      accessRequestLineAmount: { findMany: jest.fn().mockResolvedValue([]) },
     } as unknown as PrismaService;
     const repo = new NextYearBudgetRepo(prisma);
     const wireView = {

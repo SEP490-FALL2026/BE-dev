@@ -6,10 +6,11 @@ import { NextYearBudgetService } from './next-year-budget.service';
 
 /**
  * The request the approver reads is compared with what the others hold (redesign W8 B1-R3): once it is granted its own seat is in the running cost of the
- * year after, so it is left out of that cost, or its share would be taken twice (once as a seat, once as `thisMinor`).
+ * year after, so it is left out of that cost, or its share would be taken twice (once as a seat, once as `thisMinor`). What the others kept is read by the rule of
+ * the pass of 01/01 seat by seat, so no request is left out because its kept share was added (redesign W8 B1-D1).
  */
 describe('NextYearBudgetService: the request that is read is not counted as a running seat', () => {
-  it('leaves the requests it reads and the requests whose kept share is already added out of the running cost of the year after', async () => {
+  it('leaves only the requests it reads a figure for out of what the others hold and of the running cost of the year after (N1: a request of the page that keeps nothing of it is one of the others)', async () => {
     const budgets = {
       approvedBudgetsOfYear: jest
         .fn()
@@ -20,8 +21,8 @@ describe('NextYearBudgetService: the request that is read is not counted as a ru
     };
     const repo = {
       keptByCostCenter: jest
-        .fn()
-        .mockResolvedValue({ totals: new Map([['cc-1', 1_000_000n]]), requestIds: ['req-other'] }),
+        .fn<Promise<Map<string, bigint>>, [string[], number, string[]]>()
+        .mockResolvedValue(new Map([['cc-1', 1_000_000n]])),
     };
     const organizationReads = { businessToday: jest.fn().mockResolvedValue('2027-07-08') };
     const wireView = {
@@ -42,9 +43,11 @@ describe('NextYearBudgetService: the request that is read is not counted as a ru
         nextYearAmountMinor: 2_000_000n,
         currency: 'VND',
       },
+      { requestId: 'req-none', costCenterId: 'cc-1', budgetYear: 2027, nextYearAmountMinor: 0n, currency: 'VND' },
     ]);
 
     const [, , options] = budgets.runningUncommittedOfYear.mock.calls[0];
-    expect([...options.exceptRequestIds].sort()).toEqual(['req-other', 'req-self']);
+    expect([...options.exceptRequestIds]).toEqual(['req-self']);
+    expect(repo.keptByCostCenter.mock.calls[0][2]).toEqual(['req-self']);
   });
 });
