@@ -113,7 +113,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   ABRUPT_DEPARTURE_RECORDED: ['employeeId', 'departmentId', 'effectiveOn'],
   ROLE_HOLDER_LEAVING: ['employeeId', 'departmentId', 'roleFlag', 'effectiveOn'],
   TRANSFER_REVIEW_DUE: ['employeeId', 'departmentId', 'dueOn'],
-  IT_ADMIN_SELF_EXECUTED: ['taskId', 'employeeId'],
+  IT_ADMIN_SELF_EXECUTED: ['taskId', 'employeeId', 'taskKind', 'planId'],
   // The budget loops: ids, the fiscal year, the decision and the reason already shown on the version or the request.
   // No key says a figure (the words of FIGURE_WORDS are refused for every code).
   BUDGET_VERSION_AWAITING_DECISION: ['versionId', 'costCenterId', 'year'],
@@ -245,7 +245,13 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   // A request closed because its beneficiary left or moved (`QĐ-110d`, `QĐ-110o`): `reasonKind` is DEPARTURE or TRANSFER.
   REQUEST_CANCELLED_BENEFICIARY_GONE: ['requestId', 'beneficiaryEmployeeId', 'reasonKind'],
   // The same, for the request the system left to the IT Admin because its grant is being carried out (`QĐ-110d`).
-  REQUEST_BENEFICIARY_GONE_IT_CHECK: ['requestId', 'beneficiaryEmployeeId', 'reasonKind'],
+  REQUEST_BENEFICIARY_GONE_IT_CHECK: [
+    'requestId',
+    'beneficiaryEmployeeId',
+    'reasonKind',
+    'departmentId',
+    'requesterEmployeeId',
+  ],
   // The purchase invoices of PI-1: the invoice is the subject; the request or subscription it is for tells where to read it.
   PURCHASE_INVOICE_SUBMITTED: ['purchaseInvoiceId', 'linkKind', 'servicePeriodMonth'],
   PURCHASE_INVOICE_CONFIRMED: ['purchaseInvoiceId', 'linkKind', 'servicePeriodMonth'],

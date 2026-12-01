@@ -158,12 +158,12 @@ export const MF1_IT_TEXTS = {
         by: 'reasonKind',
         cases: {
           DEPARTURE:
-            '{beneficiaryEmployeeId:name} đã nghỉ việc nhưng yêu cầu {requestId:name} đang được cấp quyền nên hệ thống chưa tự đóng. Vui lòng kiểm tra với nhà cung cấp, thu hồi lời mời nếu có rồi đóng yêu cầu.',
+            '{beneficiaryEmployeeId:person} đã nghỉ việc nhưng yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][, phòng {departmentId:name},] đang được cấp quyền nên hệ thống chưa tự đóng. Vui lòng kiểm tra với nhà cung cấp, thu hồi lời mời nếu có rồi đóng yêu cầu.',
           TRANSFER:
-            '{beneficiaryEmployeeId:name} đã chuyển phòng nhưng yêu cầu {requestId:name} đang được cấp quyền nên hệ thống chưa tự đóng. Vui lòng kiểm tra với nhà cung cấp, thu hồi lời mời nếu có rồi đóng yêu cầu.',
+            '{beneficiaryEmployeeId:person} đã chuyển phòng nhưng yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][, phòng {departmentId:name},] đang được cấp quyền nên hệ thống chưa tự đóng. Vui lòng kiểm tra với nhà cung cấp, thu hồi lời mời nếu có rồi đóng yêu cầu.',
         },
         otherwise:
-          '{beneficiaryEmployeeId:name} đã nghỉ việc hoặc chuyển phòng nhưng yêu cầu {requestId:name} đang được cấp quyền nên hệ thống chưa tự đóng. Vui lòng kiểm tra với nhà cung cấp, thu hồi lời mời nếu có rồi đóng yêu cầu.',
+          '{beneficiaryEmployeeId:person} đã nghỉ việc hoặc chuyển phòng nhưng yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][, phòng {departmentId:name},] đang được cấp quyền nên hệ thống chưa tự đóng. Vui lòng kiểm tra với nhà cung cấp, thu hồi lời mời nếu có rồi đóng yêu cầu.',
       },
     },
     en: {
@@ -172,25 +172,47 @@ export const MF1_IT_TEXTS = {
         by: 'reasonKind',
         cases: {
           DEPARTURE:
-            '{beneficiaryEmployeeId:name} has left but request {requestId:name} is being granted, so the system did not close it. Please check with the vendor, take back any invitation and close the request.',
+            '{beneficiaryEmployeeId:person} has left but request {requestId:name}[ from {requesterEmployeeId:person}][, department {departmentId:name},] is being granted, so the system did not close it. Please check with the vendor, take back any invitation and close the request.',
           TRANSFER:
-            '{beneficiaryEmployeeId:name} has moved departments but request {requestId:name} is being granted, so the system did not close it. Please check with the vendor, take back any invitation and close the request.',
+            '{beneficiaryEmployeeId:person} has moved departments but request {requestId:name}[ from {requesterEmployeeId:person}][, department {departmentId:name},] is being granted, so the system did not close it. Please check with the vendor, take back any invitation and close the request.',
         },
         otherwise:
-          '{beneficiaryEmployeeId:name} has left or moved departments but request {requestId:name} is being granted, so the system did not close it. Please check with the vendor, take back any invitation and close the request.',
+          '{beneficiaryEmployeeId:person} has left or moved departments but request {requestId:name}[ from {requesterEmployeeId:person}][, department {departmentId:name},] is being granted, so the system did not close it. Please check with the vendor, take back any invitation and close the request.',
       },
     },
   },
   IT_ADMIN_SELF_EXECUTED: {
     vi: {
       title: 'IT Admin tự xử lý quyền của chính mình',
-      message:
-        'IT Admin {employeeId:name} đã tự xử lý tác vụ cấp hoặc thu hồi quyền của chính họ vì không còn IT Admin nào khác có thể làm thay. Vui lòng kiểm tra lại.',
+      message: {
+        by: 'taskKind',
+        cases: {
+          GRANT:
+            'IT Admin {employeeId:person} đã tự cấp quyền[ {planId:name}] cho chính họ vì không còn IT Admin nào khác có thể làm thay. Vui lòng kiểm tra lại.',
+          REVOKE:
+            'IT Admin {employeeId:person} đã tự thu hồi quyền[ {planId:name}] của chính họ vì không còn IT Admin nào khác có thể làm thay. Vui lòng kiểm tra lại.',
+          EXTEND:
+            'IT Admin {employeeId:person} đã tự gia hạn quyền[ {planId:name}] của chính họ vì không còn IT Admin nào khác có thể làm thay. Vui lòng kiểm tra lại.',
+        },
+        otherwise:
+          'IT Admin {employeeId:person} đã tự xử lý tác vụ cấp hoặc thu hồi quyền của chính họ vì không còn IT Admin nào khác có thể làm thay. Vui lòng kiểm tra lại.',
+      },
     },
     en: {
       title: 'IT Admin handled their own access',
-      message:
-        'IT Admin {employeeId:name} handled a grant or revocation task for their own access because no other IT Admin was available. Please review it.',
+      message: {
+        by: 'taskKind',
+        cases: {
+          GRANT:
+            'IT Admin {employeeId:person} granted their own access[ to {planId:name}] because no other IT Admin was available. Please review it.',
+          REVOKE:
+            'IT Admin {employeeId:person} revoked their own access[ to {planId:name}] because no other IT Admin was available. Please review it.',
+          EXTEND:
+            'IT Admin {employeeId:person} extended their own access[ to {planId:name}] because no other IT Admin was available. Please review it.',
+        },
+        otherwise:
+          'IT Admin {employeeId:person} handled a grant or revocation task for their own access because no other IT Admin was available. Please review it.',
+      },
     },
   },
 } satisfies Partial<Record<InAppNotificationCode, NotificationTexts>>;

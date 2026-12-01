@@ -62,7 +62,7 @@ export class ProvisioningGrantTaskService {
       bySubstitute: facts.bySubstitute,
     });
     if (facts.selfExecuted === true) {
-      await this.frame.tellSuperAdmin(tx, facts.organizationId, task.id, actor.employeeId);
+      await this.frame.tellSuperAdmin(tx, facts.organizationId, task, actor.employeeId);
     }
 
     return taken;

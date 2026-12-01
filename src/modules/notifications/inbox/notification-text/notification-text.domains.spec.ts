@@ -30,6 +30,7 @@ const VARIANT_DOMAINS: Readonly<Record<string, Domain>> = {
   'DEPARTMENT_SOFTWARE_PROPOSAL_DECIDED.decision': { values: ['ACCEPTED', 'REJECTED'] },
   'DEPARTURE_ACCESS_BLOCKED.audience': { values: ['SUPER_ADMIN', 'IT_ADMIN', 'SUPER_ADMIN_AND_IT_ADMIN'] },
   'GRANT_TASK_CANCELLED.audience': { values: ['IT_ADMIN', 'SUPER_ADMIN'], viaOtherwise: ['IT_ADMIN'] },
+  'IT_ADMIN_SELF_EXECUTED.taskKind': { values: ['GRANT', 'REVOKE', 'EXTEND'] },
   'LICENSE_EXPIRY_REMINDER.audience': { values: ['EMPLOYEE', 'HEAD', 'IT_ADMIN'] },
   'PERSONNEL_EVENT_RECORDED.eventKind': {
     // The nine values of the catalogue, and `DEPARTURE_MARKED_LEFT` of `PersonnelNotifierService` (kept: it has a sentence).

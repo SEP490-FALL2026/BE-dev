@@ -1,61 +1,24 @@
-import { PARAM_KEYS_BY_CODE } from '../inbox.policy';
-import type { InAppNotificationCode } from '../../public/notifications.types';
 import { renderNotificationText } from './inbox-notification-text.policy';
 import type { NotificationLocale } from './notification-text.types';
 
-const UUID = '00000000-0000-0000-0000-000000000000';
-
-function baseParams(code: InAppNotificationCode): Record<string, unknown> {
-  const params: Record<string, unknown> = {};
-  for (const key of PARAM_KEYS_BY_CODE[code]) params[key] = /Ids?$/.test(key) ? UUID : 'X';
-  return params;
-}
+const AN = '00000000-0000-0000-0000-000000000001';
+const BINH = '00000000-0000-0000-0000-000000000002';
+const REQ = '00000000-0000-0000-0000-000000000003';
+const DES = '00000000-0000-0000-0000-000000000004';
+const TASK = '00000000-0000-0000-0000-000000000005';
+const PLAN = '00000000-0000-0000-0000-000000000006';
+const NAMES = new Map([
+  ['EMPLOYEE:' + AN, 'Nguyễn Văn An'],
+  ['EMPLOYEE:' + BINH, 'Trần Thị Bình'],
+  ['EMPLOYEE_DETAIL:' + AN, 'Nguyễn Văn An (NV0001)'],
+  ['EMPLOYEE_DETAIL:' + BINH, 'Trần Thị Bình (NV0002)'],
+  ['REQUEST:' + REQ, 'Figma – Professional'],
+  ['DEPARTMENT:' + DES, 'Thiết kế'],
+  ['PLAN:' + PLAN, 'Figma – Professional'],
+]);
 
 describe('MF-1 IT notification texts (notify-clarity)', () => {
-  it('keeps the words of the remaining moved codes', () => {
-    const expected: readonly [InAppNotificationCode, NotificationLocale, string, string][] = [
-      [
-        'REQUEST_BENEFICIARY_GONE_IT_CHECK',
-        'vi',
-        'Cần kiểm tra yêu cầu đang cấp quyền',
-        'một nhân viên đã nghỉ việc hoặc chuyển phòng nhưng yêu cầu (không rõ tên) đang được cấp quyền nên hệ thống chưa tự đóng. Vui lòng kiểm tra với nhà cung cấp, thu hồi lời mời nếu có rồi đóng yêu cầu.',
-      ],
-      [
-        'REQUEST_BENEFICIARY_GONE_IT_CHECK',
-        'en',
-        'A request being granted needs a check',
-        'an employee has left or moved departments but request (unnamed) is being granted, so the system did not close it. Please check with the vendor, take back any invitation and close the request.',
-      ],
-      [
-        'IT_ADMIN_SELF_EXECUTED',
-        'vi',
-        'IT Admin tự xử lý quyền của chính mình',
-        'IT Admin một nhân viên đã tự xử lý tác vụ cấp hoặc thu hồi quyền của chính họ vì không còn IT Admin nào khác có thể làm thay. Vui lòng kiểm tra lại.',
-      ],
-      [
-        'IT_ADMIN_SELF_EXECUTED',
-        'en',
-        'IT Admin handled their own access',
-        'IT Admin an employee handled a grant or revocation task for their own access because no other IT Admin was available. Please review it.',
-      ],
-    ];
-
-    for (const [code, locale, title, message] of expected) {
-      expect(renderNotificationText(code, baseParams(code), locale, new Map())).toEqual({ title, message });
-    }
-  });
-
   it('renders REQUEST_READY_FOR_GRANT for self, group, SUPER_ADMIN, and legacy params (vi and en)', () => {
-    const AN = '00000000-0000-0000-0000-000000000001';
-    const BINH = '00000000-0000-0000-0000-000000000002';
-    const REQ = '00000000-0000-0000-0000-000000000003';
-    const DES = '00000000-0000-0000-0000-000000000004';
-    const names = new Map([
-      ['EMPLOYEE_DETAIL:' + AN, 'Nguyễn Văn An (NV0001)'],
-      ['EMPLOYEE_DETAIL:' + BINH, 'Trần Thị Bình (NV0002)'],
-      ['REQUEST:' + REQ, 'Figma – Professional'],
-      ['DEPARTMENT:' + DES, 'Thiết kế'],
-    ]);
     const self = {
       requestId: REQ,
       beneficiaryCount: 1,
@@ -128,24 +91,11 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
       ],
     ];
     for (const [params, locale, title, message] of cases) {
-      expect(renderNotificationText('REQUEST_READY_FOR_GRANT', params, locale, names)).toEqual({ title, message });
+      expect(renderNotificationText('REQUEST_READY_FOR_GRANT', params, locale, NAMES)).toEqual({ title, message });
     }
   });
 
   it('renders STEP_ASSIGNED and STEP_CLOSED_BY_WITHDRAWAL with :name for non-IT steps, :person for IT_ASSESSMENT, and legacy R-OLD (vi and en)', () => {
-    const AN = '00000000-0000-0000-0000-000000000001';
-    const BINH = '00000000-0000-0000-0000-000000000002';
-    const REQ = '00000000-0000-0000-0000-000000000003';
-    const DES = '00000000-0000-0000-0000-000000000004';
-    const names = new Map([
-      ['EMPLOYEE:' + AN, 'Nguyễn Văn An'],
-      ['EMPLOYEE:' + BINH, 'Trần Thị Bình'],
-      ['EMPLOYEE_DETAIL:' + AN, 'Nguyễn Văn An (NV0001)'],
-      ['EMPLOYEE_DETAIL:' + BINH, 'Trần Thị Bình (NV0002)'],
-      ['REQUEST:' + REQ, 'Figma – Professional'],
-      ['DEPARTMENT:' + DES, 'Thiết kế'],
-    ]);
-
     const needSelf = {
       requestId: REQ,
       stepKind: 'NEED',
@@ -197,7 +147,7 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
       ],
     ];
     for (const [params, locale, message] of assignedCases) {
-      expect(renderNotificationText('STEP_ASSIGNED', params, locale, names).message).toBe(message);
+      expect(renderNotificationText('STEP_ASSIGNED', params, locale, NAMES).message).toBe(message);
     }
 
     const closedCases: readonly [Record<string, unknown>, NotificationLocale, string][] = [
@@ -233,22 +183,11 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
       ],
     ];
     for (const [params, locale, message] of closedCases) {
-      expect(renderNotificationText('STEP_CLOSED_BY_WITHDRAWAL', params, locale, names).message).toBe(message);
+      expect(renderNotificationText('STEP_CLOSED_BY_WITHDRAWAL', params, locale, NAMES).message).toBe(message);
     }
   });
 
   it('renders WITHDRAWAL_AWAITING_IT_CLOSE and GRANT_TASK_CANCELLED for IT_ADMIN, SUPER_ADMIN, and legacy R-OLD (vi and en)', () => {
-    const AN = '00000000-0000-0000-0000-000000000001';
-    const BINH = '00000000-0000-0000-0000-000000000002';
-    const REQ = '00000000-0000-0000-0000-000000000003';
-    const DES = '00000000-0000-0000-0000-000000000004';
-    const TASK = '00000000-0000-0000-0000-000000000005';
-    const names = new Map([
-      ['EMPLOYEE_DETAIL:' + AN, 'Nguyễn Văn An (NV0001)'],
-      ['EMPLOYEE_DETAIL:' + BINH, 'Trần Thị Bình (NV0002)'],
-      ['REQUEST:' + REQ, 'Figma – Professional'],
-      ['DEPARTMENT:' + DES, 'Thiết kế'],
-    ]);
     const selfIt = {
       requestId: REQ,
       taskId: TASK,
@@ -300,7 +239,7 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
       ],
     ];
     for (const [params, locale, title, message] of awaitingCases) {
-      expect(renderNotificationText('WITHDRAWAL_AWAITING_IT_CLOSE', params, locale, names)).toEqual({ title, message });
+      expect(renderNotificationText('WITHDRAWAL_AWAITING_IT_CLOSE', params, locale, NAMES)).toEqual({ title, message });
     }
 
     const groupLineIt = {
@@ -351,7 +290,88 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
       ],
     ];
     for (const [params, locale, title, message] of cancelledCases) {
-      expect(renderNotificationText('GRANT_TASK_CANCELLED', params, locale, names)).toEqual({ title, message });
+      expect(renderNotificationText('GRANT_TASK_CANCELLED', params, locale, NAMES)).toEqual({ title, message });
+    }
+  });
+
+  it('renders REQUEST_BENEFICIARY_GONE_IT_CHECK and IT_ADMIN_SELF_EXECUTED across all branches and legacy params (vi and en)', () => {
+    const goneCases: readonly [Record<string, unknown>, NotificationLocale, string][] = [
+      [
+        {
+          requestId: REQ,
+          beneficiaryEmployeeId: AN,
+          reasonKind: 'DEPARTURE',
+          requesterEmployeeId: BINH,
+          departmentId: DES,
+        },
+        'vi',
+        'Nguyễn Văn An (NV0001) đã nghỉ việc nhưng yêu cầu Figma – Professional của Trần Thị Bình (NV0002), phòng Thiết kế, đang được cấp quyền nên hệ thống chưa tự đóng. Vui lòng kiểm tra với nhà cung cấp, thu hồi lời mời nếu có rồi đóng yêu cầu.',
+      ],
+      [
+        {
+          requestId: REQ,
+          beneficiaryEmployeeId: AN,
+          reasonKind: 'TRANSFER',
+          requesterEmployeeId: null,
+          departmentId: DES,
+        },
+        'en',
+        'Nguyễn Văn An (NV0001) has moved departments but request Figma – Professional, department Thiết kế, is being granted, so the system did not close it. Please check with the vendor, take back any invitation and close the request.',
+      ],
+      [
+        { requestId: REQ, beneficiaryEmployeeId: AN, reasonKind: 'OTHER' },
+        'vi',
+        'Nguyễn Văn An (NV0001) đã nghỉ việc hoặc chuyển phòng nhưng yêu cầu Figma – Professional đang được cấp quyền nên hệ thống chưa tự đóng. Vui lòng kiểm tra với nhà cung cấp, thu hồi lời mời nếu có rồi đóng yêu cầu.',
+      ],
+    ];
+    for (const [params, locale, message] of goneCases) {
+      expect(renderNotificationText('REQUEST_BENEFICIARY_GONE_IT_CHECK', params, locale, NAMES).message).toBe(message);
+    }
+
+    const selfCases: readonly [Record<string, unknown>, NotificationLocale, string][] = [
+      [
+        { taskId: TASK, employeeId: AN, taskKind: 'GRANT', planId: PLAN },
+        'vi',
+        'IT Admin Nguyễn Văn An (NV0001) đã tự cấp quyền Figma – Professional cho chính họ vì không còn IT Admin nào khác có thể làm thay. Vui lòng kiểm tra lại.',
+      ],
+      [
+        { taskId: TASK, employeeId: AN, taskKind: 'GRANT', planId: PLAN },
+        'en',
+        'IT Admin Nguyễn Văn An (NV0001) granted their own access to Figma – Professional because no other IT Admin was available. Please review it.',
+      ],
+      [
+        { taskId: TASK, employeeId: AN, taskKind: 'REVOKE', planId: PLAN },
+        'vi',
+        'IT Admin Nguyễn Văn An (NV0001) đã tự thu hồi quyền Figma – Professional của chính họ vì không còn IT Admin nào khác có thể làm thay. Vui lòng kiểm tra lại.',
+      ],
+      [
+        { taskId: TASK, employeeId: AN, taskKind: 'REVOKE', planId: PLAN },
+        'en',
+        'IT Admin Nguyễn Văn An (NV0001) revoked their own access to Figma – Professional because no other IT Admin was available. Please review it.',
+      ],
+      [
+        { taskId: TASK, employeeId: AN, taskKind: 'EXTEND', planId: PLAN },
+        'vi',
+        'IT Admin Nguyễn Văn An (NV0001) đã tự gia hạn quyền Figma – Professional của chính họ vì không còn IT Admin nào khác có thể làm thay. Vui lòng kiểm tra lại.',
+      ],
+      [
+        { taskId: TASK, employeeId: AN, taskKind: 'EXTEND', planId: PLAN },
+        'en',
+        'IT Admin Nguyễn Văn An (NV0001) extended their own access to Figma – Professional because no other IT Admin was available. Please review it.',
+      ],
+      [
+        { taskId: TASK, employeeId: AN },
+        'vi',
+        'IT Admin Nguyễn Văn An (NV0001) đã tự xử lý tác vụ cấp hoặc thu hồi quyền của chính họ vì không còn IT Admin nào khác có thể làm thay. Vui lòng kiểm tra lại.',
+      ],
+      [
+        { taskId: TASK, employeeId: AN },
+        'en',
+        'IT Admin Nguyễn Văn An (NV0001) handled a grant or revocation task for their own access because no other IT Admin was available. Please review it.',
+      ],
+    ];
+    for (const [params, locale, message] of selfCases) {
+      expect(renderNotificationText('IT_ADMIN_SELF_EXECUTED', params, locale, NAMES).message).toBe(message);
     }
   });
 });

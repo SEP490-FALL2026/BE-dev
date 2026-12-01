@@ -37,7 +37,7 @@ function harness(options: {
 }
 
 describe('BeneficiaryGoneItNotice', () => {
-  const request = { id: 'req-1', organizationId: 'org-1', departmentId: 'dept-1' };
+  const request = { id: 'req-1', organizationId: 'org-1', departmentId: 'dept-1', requesterEmployeeId: 'emp-head' };
 
   it('notifies usable in-charge IT Admin', async () => {
     const { tx, service, notifyInApp, identity } = harness({
@@ -53,8 +53,30 @@ describe('BeneficiaryGoneItNotice', () => {
       recipientEmployeeId: 'emp-incharge',
       code: 'REQUEST_BENEFICIARY_GONE_IT_CHECK',
       subject: { type: 'ACCESS_REQUEST', id: 'req-1' },
-      params: { requestId: 'req-1', beneficiaryEmployeeId: 'emp-gone', reasonKind: 'DEPARTURE' },
+      params: {
+        requestId: 'req-1',
+        beneficiaryEmployeeId: 'emp-gone',
+        reasonKind: 'DEPARTURE',
+        departmentId: 'dept-1',
+        requesterEmployeeId: 'emp-head',
+      },
       eventKey: 'BENEFICIARY_GONE_IT_CHECK:req-1:emp-gone',
+    });
+  });
+
+  it('sets requesterEmployeeId to null for a self-request', async () => {
+    const { tx, service, notifyInApp } = harness({
+      acting: { actors: ['emp-incharge'], substitute: null },
+    });
+
+    await service.tell(tx, { ...request, requesterEmployeeId: 'emp-gone' }, 'emp-gone', { kind: 'ALL_OPEN' });
+
+    expect(notifyInApp.mock.calls[0][1].params).toEqual({
+      requestId: 'req-1',
+      beneficiaryEmployeeId: 'emp-gone',
+      reasonKind: 'DEPARTURE',
+      departmentId: 'dept-1',
+      requesterEmployeeId: null,
     });
   });
 
