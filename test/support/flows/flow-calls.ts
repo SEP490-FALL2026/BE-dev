@@ -132,7 +132,8 @@ export class FlowCalls {
   async subscriptionOf(planName: string): Promise<string> {
     return (
       await this.facts.one<{ id: string }>(
-        `SELECT s.id FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE p.name = $1`,
+        `SELECT s.id FROM subscriptions s JOIN plans p ON p.id = s.plan_id JOIN applications a ON a.id = p.application_id
+          WHERE a.name || ' ' || p.name = $1 OR p.name = $1`,
         [planName],
       )
     ).id;

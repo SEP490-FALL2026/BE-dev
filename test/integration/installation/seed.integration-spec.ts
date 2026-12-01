@@ -314,20 +314,20 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
       .post('/api/v1/auth/login')
       .send({ email: INSTALLATION.loginEmail, password: SEED_PASSWORD });
     const token = (login.body as { data: { accessToken: string } }).data.accessToken;
-    const { rows } = await ctx.sql.query<{ id: string }>(`SELECT id FROM departments WHERE code = 'OPS'`);
+    const { rows } = await ctx.sql.query<{ id: string }>(`SELECT id FROM departments WHERE code = 'DES'`);
     await request(ctx.app.getHttpServer())
       .patch(`/api/v1/departments/${rows[0].id}`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ name: 'Vận hành (đổi tay)' })
+      .send({ name: 'Thiết kế (đổi tay)' })
       .expect(200);
 
     const report = reportOf(await run('apply'));
     expect(report.exitCode).toBe(4);
     const departments = report.steps.find((step) => step.key === 'org.departments');
     expect(departments?.status).toBe('conflict');
-    expect(departments?.detail).toContain('OPS');
+    expect(departments?.detail).toContain('DES');
     expect(report.steps.find((step) => step.key === 'org.employees')).toMatchObject({ status: 'blocked' });
-    const kept = await ctx.sql.query<{ name: string }>(`SELECT name FROM departments WHERE code = 'OPS'`);
-    expect(kept.rows[0].name).toBe('Vận hành (đổi tay)');
+    const kept = await ctx.sql.query<{ name: string }>(`SELECT name FROM departments WHERE code = 'DES'`);
+    expect(kept.rows[0].name).toBe('Thiết kế (đổi tay)');
   }, 300000);
 });
