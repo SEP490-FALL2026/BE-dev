@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { addDays, type BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { EmployeePlacementStartRepo } from '../employee/employee-placement-start.repo';
-import { EmployeeRepo } from '../employee/employee.repo';
+import { EmployeePlacementStartRepo } from '../employee/first-placement-correction/employee-placement-start.repo';
+import { EmployeeRecordService } from '../employee/employee-record.service';
 
 /** Why the first placement of a person was not moved: the demo dataset has to start from a person entered today and placed once. */
 export type PlacementBackdateRefusal = 'DAYS_NOT_ONE' | 'NOT_ONE_PLACEMENT' | 'NOT_STARTING_TODAY' | 'NOT_CHANGED';
@@ -17,7 +17,7 @@ export type PlacementBackdateRefusal = 'DAYS_NOT_ONE' | 'NOT_ONE_PLACEMENT' | 'N
 @Injectable()
 export class LocalDemoPlacementApi {
   constructor(
-    private readonly employees: EmployeeRepo,
+    private readonly employees: EmployeeRecordService,
     private readonly starts: EmployeePlacementStartRepo,
   ) {}
 

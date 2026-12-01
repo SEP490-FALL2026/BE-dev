@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../infrastructure/database/database.module';
-import { EmployeePlacementStartRepo } from './employee/employee-placement-start.repo';
-import { EmployeeRepo } from './employee/employee.repo';
+import { EmployeePlacementStartRepo } from './employee/first-placement-correction/employee-placement-start.repo';
+import { OrganizationModule } from './organization.module';
 import { LocalDemoPlacementApi } from './public/local-demo-placement.api';
 
 /**
@@ -9,8 +9,8 @@ import { LocalDemoPlacementApi } from './public/local-demo-placement.api';
  * day of the seed. Only loaded in the seed CLI graph; never imported by the API, the worker or another command.
  */
 @Module({
-  imports: [DatabaseModule],
-  providers: [EmployeeRepo, EmployeePlacementStartRepo, LocalDemoPlacementApi],
+  imports: [DatabaseModule, OrganizationModule],
+  providers: [EmployeePlacementStartRepo, LocalDemoPlacementApi],
   exports: [LocalDemoPlacementApi],
 })
 export class OrganizationLocalSeedFacadeModule {}

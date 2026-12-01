@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { BusinessDate } from '../../../core/business-date';
-import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import type { BusinessDate } from '../../../../core/business-date';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 
 /** The one write of `LocalDemoPlacementApi`: the first day of a placement of the demo dataset, moved back (all the SQL of it). */
 @Injectable()

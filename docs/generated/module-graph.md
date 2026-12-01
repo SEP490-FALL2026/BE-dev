@@ -98,7 +98,7 @@ flowchart BT
   installation -->|2| catalog
   installation -->|2| finance
   installation -->|11| identity_access
-  installation -->|8| organization
+  installation -->|10| organization
   installation -->|2| policies
   licensing -->|37| audit
   licensing -->|115| catalog
@@ -127,6 +127,8 @@ flowchart BT
   optimization -->|9| policies
   optimization -->|9| usage
   organization -->|17| audit
+  organization -->|1| core
+  organization -->|1| infrastructure
   organization -->|12| notifications
   personnel -->|24| audit
   personnel -->|11| catalog
@@ -166,4 +168,4 @@ flowchart BT
   usage -->|4| requests
 ```
 
-123 module edges.
+125 module edges.

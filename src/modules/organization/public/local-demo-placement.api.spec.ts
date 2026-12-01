@@ -1,6 +1,6 @@
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { EmployeePlacementStartRepo } from '../employee/employee-placement-start.repo';
-import type { EmployeeRepo } from '../employee/employee.repo';
+import type { EmployeePlacementStartRepo } from '../employee/first-placement-correction/employee-placement-start.repo';
+import type { EmployeeRecordService } from '../employee/employee-record.service';
 import { LocalDemoPlacementApi } from './local-demo-placement.api';
 
 /** One person of the demo dataset, one step back: the contract moves nothing that is not the only placement of the person starting today. */
@@ -10,7 +10,7 @@ describe('LocalDemoPlacementApi.backdateFirstPlacement', () => {
   const placement = (validFrom: string, id = 'pl-1') => ({ id, departmentId: 'dep-1', validFrom });
   const build = (placements: ReturnType<typeof placement>[], changed = true) => {
     const backdate = jest.fn().mockResolvedValue(changed);
-    const repo = { placementsOf: () => Promise.resolve(placements) } as unknown as EmployeeRepo;
+    const repo = { placementsOf: () => Promise.resolve(placements) } as unknown as EmployeeRecordService;
     const starts = { backdate } as unknown as EmployeePlacementStartRepo;
 
     return { contract: new LocalDemoPlacementApi(repo, starts), backdate };
