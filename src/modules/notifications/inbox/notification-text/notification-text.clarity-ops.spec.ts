@@ -5,12 +5,16 @@ const AN = '00000000-0000-0000-0000-000000000001';
 const DES = '00000000-0000-0000-0000-000000000004';
 const NEW_DEPT = '00000000-0000-0000-0000-000000000005';
 const CASE_ID = '00000000-0000-0000-0000-000000000006';
+const PLAN = '00000000-0000-0000-0000-000000000007';
+const APP = '00000000-0000-0000-0000-000000000008';
 const REQ = '00000000-0000-0000-0000-000000000009';
 const NAMES = new Map([
   ['EMPLOYEE:' + AN, 'Nguyễn Văn An'],
   ['EMPLOYEE_DETAIL:' + AN, 'Nguyễn Văn An (NV0001)'],
   ['DEPARTMENT:' + DES, 'Thiết kế'],
   ['DEPARTMENT:' + NEW_DEPT, 'Kỹ thuật'],
+  ['PLAN:' + PLAN, 'Figma Pro'],
+  ['APPLICATION:' + APP, 'Figma'],
   ['REQUEST:' + REQ, 'YC-01'],
 ]);
 
@@ -180,5 +184,123 @@ describe('Ops and personnel notification texts (notify-clarity)', () => {
     ).toBe(
       'Bước duyệt nhu cầu của yêu cầu YC-01 đã quá hạn 2 ngày làm việc (nhắc lần 1): người giữ bước không có cấp trên để báo.',
     );
+  });
+
+  it('renders LEAVER_K1_ACCESS_RUNS_ON, UNPLACED_WORK_*, REVOCATION_TASK_OPENED and USAGE_SOURCE_STALE (T9-T11, vi + en)', () => {
+    const cases: readonly [
+      Parameters<typeof renderNotificationText>[0],
+      Record<string, unknown>,
+      NotificationLocale,
+      string,
+    ][] = [
+      [
+        'LEAVER_K1_ACCESS_RUNS_ON',
+        { employeeId: AN, planId: PLAN, accessUntil: '2026-12-31', departmentId: DES },
+        'vi',
+        'Việc hủy gia hạn Figma Pro của Nguyễn Văn An (NV0001), phòng Thiết kế, đã được ghi nhận, nhưng người này vẫn dùng được phần mềm đến hết 31/12/2026 (hết kỳ đã thanh toán).',
+      ],
+      [
+        'LEAVER_K1_ACCESS_RUNS_ON',
+        { employeeId: AN, planId: PLAN, accessUntil: '2026-12-31', departmentId: null },
+        'en',
+        'The renewal of Figma Pro for Nguyễn Văn An (NV0001) has been cancelled, but the person can still use the software until 31 Dec 2026 (end of the paid period).',
+      ],
+      [
+        'UNPLACED_WORK_WAITING',
+        { workKind: 'PROVISIONING_TASK', employeeId: AN, planId: PLAN },
+        'vi',
+        'Công việc (tác vụ thu hồi quyền Figma Pro) của Nguyễn Văn An (NV0001) chưa có IT Admin xử lý. Vui lòng chỉ định IT Admin cho việc này.',
+      ],
+      [
+        'UNPLACED_WORK_WAITING',
+        { workKind: 'OFFBOARDING_CASE', employeeId: AN, planId: null },
+        'en',
+        'Work (offboarding case) for Nguyễn Văn An (NV0001) has no acting IT Admin. Please designate an IT Admin for it.',
+      ],
+      [
+        'UNPLACED_WORK_DESIGNATED',
+        { workKind: 'PROVISIONING_TASK', employeeId: AN },
+        'vi',
+        'Bạn được chỉ định làm IT Admin xử lý tác vụ thu hồi quyền của Nguyễn Văn An (NV0001).',
+      ],
+      [
+        'UNPLACED_WORK_DESIGNATED',
+        { workKind: 'PROVISIONING_TASK', employeeId: AN },
+        'en',
+        'You were designated as IT Admin for the revocation task of Nguyễn Văn An (NV0001).',
+      ],
+      [
+        'REVOCATION_TASK_OPENED',
+        { employeeId: AN, planId: PLAN, departmentId: DES, source: 'RETURN', notBefore: null, audience: 'IT_ADMIN' },
+        'vi',
+        'Có tác vụ thu hồi quyền Figma Pro của Nguyễn Văn An (NV0001), phòng Thiết kế, vì nhân viên trả quyền. Vui lòng thu hồi ở nhà cung cấp và ghi nhận khi xong.',
+      ],
+      [
+        'REVOCATION_TASK_OPENED',
+        {
+          employeeId: AN,
+          planId: PLAN,
+          departmentId: DES,
+          source: 'GHOST_SEAT',
+          notBefore: '2026-12-20',
+          audience: 'IT_ADMIN',
+        },
+        'en',
+        'There is a new task to revoke Figma Pro from Nguyễn Văn An (NV0001), department Thiết kế, because the head decided to reclaim a rarely used seat. Do not revoke before 20 Dec 2026. Please revoke it at the vendor and record it when done.',
+      ],
+      [
+        'REVOCATION_TASK_OPENED',
+        {
+          employeeId: AN,
+          planId: PLAN,
+          departmentId: DES,
+          source: 'MANAGER_NOT_NEEDED',
+          notBefore: null,
+          audience: 'SUPER_ADMIN',
+        },
+        'vi',
+        'Có tác vụ thu hồi quyền Figma Pro của Nguyễn Văn An (NV0001), phòng Thiết kế, vì trưởng phòng xác nhận không còn cần, nhưng phòng chưa có IT Admin phụ trách dùng được; vui lòng chỉ định IT Admin làm thay.',
+      ],
+      [
+        'REVOCATION_TASK_OPENED',
+        {
+          employeeId: AN,
+          planId: PLAN,
+          departmentId: DES,
+          source: 'MANAGER_NOT_NEEDED',
+          notBefore: null,
+          audience: 'SUPER_ADMIN',
+        },
+        'en',
+        'There is a new task to revoke Figma Pro from Nguyễn Văn An (NV0001), department Thiết kế, because the head confirmed it is no longer needed, but the department has no usable IT Admin in charge; please appoint a substitute IT Admin.',
+      ],
+      [
+        'USAGE_SOURCE_STALE',
+        { source: 'Okta CSV', applicationId: APP, coverageTo: '2026-11-10', freshnessDays: 9, audience: 'SUPER_ADMIN' },
+        'vi',
+        'Nguồn "Okta CSV" của Figma chỉ có dữ liệu đến 10/11/2026 (cũ 9 ngày) và ứng dụng chưa có IT Admin phụ trách dùng được. Vui lòng đổi IT Admin phụ trách ứng dụng để người đó nhập báo cáo mới.',
+      ],
+      [
+        'USAGE_SOURCE_STALE',
+        { source: 'Okta CSV', applicationId: APP, coverageTo: '2026-11-10', freshnessDays: 9, audience: 'SUPER_ADMIN' },
+        'en',
+        'The source "Okta CSV" for Figma only covers data up to 10 Nov 2026 (9 days old) and the application has no usable IT Admin in charge. Please change the IT Admin in charge of the application so they import a newer report.',
+      ],
+      [
+        'USAGE_SOURCE_STALE',
+        { source: 'Okta CSV', applicationId: APP, coverageTo: '2026-11-10', freshnessDays: 9 },
+        'vi',
+        'Nguồn "Okta CSV" của Figma chỉ có dữ liệu đến 10/11/2026 (cũ 9 ngày), nên chưa thể xác định chỗ nào không được dùng. Vui lòng nhập báo cáo mới.',
+      ],
+      [
+        'USAGE_SOURCE_STALE',
+        { source: 'Okta CSV', applicationId: APP, coverageTo: '2026-11-10', freshnessDays: 9 },
+        'en',
+        'The source "Okta CSV" for Figma only covers data up to 10 Nov 2026 (9 days old), so unused seats cannot be determined yet. Please import a newer report.',
+      ],
+    ];
+    for (const [code, params, locale, message] of cases) {
+      expect(renderNotificationText(code, params, locale, NAMES).message).toBe(message);
+    }
   });
 });
