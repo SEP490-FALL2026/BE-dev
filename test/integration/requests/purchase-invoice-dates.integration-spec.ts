@@ -61,8 +61,8 @@ describe('purchase invoice date and service-month bounds (integration; Q1 = A)',
     return {
       link: { requestId },
       vendorInvoiceNumber: `PIDATE-${numbers}`,
-      issuedOn: '2026-11-30',
-      servicePeriodMonth: '2026-11',
+      issuedOn: `${h.year}-11-30`,
+      servicePeriodMonth: `${h.year}-11`,
       quantity: 1,
       unitPriceOriginal: { amount: '15', currency: 'USD' },
       netAmount: { amount: '3840000' },
@@ -83,20 +83,26 @@ describe('purchase invoice date and service-month bounds (integration; Q1 = A)',
       ).rows[0]?.n ?? 0,
     );
 
-  it('refuses servicePeriodMonth outside ±12 months (0023-10, 2025-10, 2027-12) and future/pre-2000 issuedOn on both preview and submit, writing no row', async () => {
-    const daySpy = pretendBusinessToday(h.ctx.app, '2026-11-30');
+  it('refuses servicePeriodMonth outside ±12 months (0023-10, -13m, +13m) and future/pre-2000 issuedOn on preview, submit, and resubmission without writing rows', async () => {
+    const fakeToday = `${h.year}-11-30`;
+    const futureDay = `${h.year}-12-01`;
+    const earliest = `${h.year - 1}-11`;
+    const latest = `${h.year + 1}-11`;
+    const tooEarly = `${h.year - 1}-10`;
+    const tooLate = `${h.year + 1}-12`;
+    const daySpy = pretendBusinessToday(h.ctx.app, fakeToday);
     try {
       const before = await countInvoices();
 
-      for (const badMonth of ['0023-10', '2025-10', '2027-12']) {
+      for (const badMonth of ['0023-10', tooEarly, tooLate]) {
         const previewRes = await api('/preview')
           .send(form({ servicePeriodMonth: badMonth }))
           .expect(422);
         expect(code(previewRes)).toBe('PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE');
         expect(details(previewRes)).toMatchObject({
           servicePeriodMonth: badMonth,
-          earliest: '2025-11',
-          latest: '2027-11',
+          earliest,
+          latest,
         });
 
         const submitRes = await api('')
@@ -106,13 +112,13 @@ describe('purchase invoice date and service-month bounds (integration; Q1 = A)',
       }
 
       const futurePreview = await api('/preview')
-        .send(form({ issuedOn: '2026-12-01' }))
+        .send(form({ issuedOn: futureDay }))
         .expect(422);
       expect(code(futurePreview)).toBe('PURCHASE_INVOICE.ISSUED_IN_FUTURE');
-      expect(details(futurePreview)).toMatchObject({ issuedOn: '2026-12-01', today: '2026-11-30' });
+      expect(details(futurePreview)).toMatchObject({ issuedOn: futureDay, today: fakeToday });
 
       const futureSubmit = await api('')
-        .send({ ...form({ issuedOn: '2026-12-01' }), documentIds: [await document()] })
+        .send({ ...form({ issuedOn: futureDay }), documentIds: [await document()] })
         .expect(422);
       expect(code(futureSubmit)).toBe('PURCHASE_INVOICE.ISSUED_IN_FUTURE');
 
@@ -124,14 +130,36 @@ describe('purchase invoice date and service-month bounds (integration; Q1 = A)',
       expect(await countInvoices()).toBe(before);
 
       await api('/preview')
-        .send(form({ servicePeriodMonth: '2025-11' }))
+        .send(form({ servicePeriodMonth: earliest }))
         .expect(200);
       await api('/preview')
-        .send(form({ servicePeriodMonth: '2027-11' }))
+        .send(form({ servicePeriodMonth: latest }))
         .expect(200);
-      await api('')
-        .send({ ...form({ servicePeriodMonth: '2025-11' }), documentIds: [await document()] })
-        .expect(201);
+      const created = h.dataOf<{ id: string }>(
+        await api('')
+          .send({ ...form({ servicePeriodMonth: earliest }), documentIds: [await document()] })
+          .expect(201),
+      );
+      expect(await countInvoices()).toBe(before + 1);
+
+      // Finance returns the invoice; resubmission must enforce the same issue-date and service-month bounds.
+      await api(`/${created.id}/return`, h.finance).send({ reason: 'Sai kỳ dịch vụ' }).expect(201);
+      const { link: _ignoredLink, ...resubmitBase } = form({ servicePeriodMonth: '0023-10' });
+      void _ignoredLink;
+      const badResubmit = await api(`/${created.id}/resubmission`)
+        .send({ ...resubmitBase, documentIds: [await document()] })
+        .expect(422);
+      expect(code(badResubmit)).toBe('PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE');
+
+      const futureResubmit = await api(`/${created.id}/resubmission`)
+        .send({
+          ...resubmitBase,
+          issuedOn: futureDay,
+          servicePeriodMonth: `${h.year}-11`,
+          documentIds: [await document()],
+        })
+        .expect(422);
+      expect(code(futureResubmit)).toBe('PURCHASE_INVOICE.ISSUED_IN_FUTURE');
       expect(await countInvoices()).toBe(before + 1);
     } finally {
       daySpy.mockRestore();
