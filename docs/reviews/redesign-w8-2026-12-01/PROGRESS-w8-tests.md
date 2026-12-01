@@ -48,6 +48,22 @@ Skill đã đọc: `superpowers:using-superpowers`, `agent-skills:using-agent-sk
 
 ## Quyết định và nợ
 
+### Vòng bổ sung fixture 02/12
+
+| Gói | SHA | Phạm vi |
+| --- | --- | --- |
+| T3 | d54b8a722 | failed-task decision scope/self QĐ-118h;3clock placement;SaaS substitute API |
+| T4 | b986cfe0f | transfer/departure impact source department primary IT1 |
+| T5 | 27533a06a | request/budget/group factories primary đúng phòng;SaaS substitute API |
+| T6 | 8581c589 | expiry owner setupSA;legacy service department rõ;contract usage haiK2 |
+
+15file sửa; không xóa thêm test, không đổi assertion ngoài hai ca self được QĐ-118h
+và Owner02/12 cho phép. Kiểm tuần tự heap4096: typecheck0; eslint14file0 và decision
+spec riêng0; typecheck sau decision0; arch0violation, rules565/4240/0;
+gates19suite/371testsPASS42.223s,maxWorkers2. Không local test DB/HTTP/integration.
+CI46551673460 pin917822b23 đang đo vòng Owner trước, chưa chứa các commit này.
+Vòng này cần CI riêng pinSHA cuối; chưa gọi những test qua blocker là đã xanh.
+
 ### Cập nhật Owner02/12 — thay trạng thái lịch sử trong bảng trên
 
 | Gói | SHA mới | Trạng thái |
