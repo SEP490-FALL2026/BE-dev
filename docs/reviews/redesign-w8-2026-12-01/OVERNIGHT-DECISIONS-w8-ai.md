@@ -8,3 +8,4 @@
 - **D-6 · D1.** Thư mục nguồn bên ngoài ghi trong ERRATA không có trong workspace. Script dùng dependency AWS SDK và biến môi trường có sẵn của repo, giới hạn endpoint loopback. Hướng dẫn đối chiếu với `compose.yaml` và hướng dẫn seed hiện có.
 - **D-7 · A6a/A6b.** DTO, bước đối chiếu và sổ hợp đồng API cùng dùng mức tối đa 499 gói đang giữ, dựa trên ngưỡng ứng viên hiện có. Hook F5 được lấy ở controller xác nhận Finance. Các lệnh CLI dùng service xác nhận vẫn khởi tạo được khi thiếu module AI.
 - **D-8 · A3S.** gate R7 đỏ có chủ đích, chờ S4, điều phối đã duyệt.
+- **D-9 · R1-F3.** Giữ `AI.PROVIDER_CONFIGURATION_EXPIRED` trong cơ sở dữ liệu để nhận biết việc hoãn do cấu hình đã hết hạn. GET tiếp tục trả `AI.PROVIDER_UNAVAILABLE` theo hợp đồng công khai.
