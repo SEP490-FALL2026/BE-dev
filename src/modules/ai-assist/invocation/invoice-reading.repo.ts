@@ -95,10 +95,18 @@ export class InvoiceReadingRepo {
     return row ? decode(row) : null;
   }
 
-  async completedByDocumentIds(documentIds: string[], tx?: DbTx): Promise<InvoiceReadingRecord[]> {
+  async completedByDocumentIds(
+    documentIds: string[],
+    tx?: DbTx,
+    allowSimulation = false,
+  ): Promise<InvoiceReadingRecord[]> {
     if (documentIds.length === 0) return [];
     const rows = await (tx ?? this.prisma).purchaseInvoiceReading.findMany({
-      where: { documentId: { in: documentIds }, status: 'COMPLETED', providerMode: 'MODEL' },
+      where: {
+        documentId: { in: documentIds },
+        status: 'COMPLETED',
+        providerMode: allowSimulation ? { in: ['MODEL', 'SIMULATED'] } : 'MODEL',
+      },
       orderBy: [{ documentId: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
     });
     return rows.map(decode);

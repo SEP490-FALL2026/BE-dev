@@ -7,6 +7,7 @@ import type { NotificationsApi } from '../../../notifications/public/notificatio
 import type { OperatingParametersApi } from '../../../operating-parameters/public/operating-parameters.api';
 import type { LicensingApi } from '../../../licensing/public/licensing.api';
 import type { InvoiceDiscrepancyOpeningService } from '../../invoice-discrepancy/invoice-discrepancy-opening.service';
+import { PurchaseInvoiceReconciliationSnapshotHook } from '../../public/requests.extension-points';
 import type { PurchaseInvoicePlanService } from '../purchase-invoice-plan.service';
 import { PurchaseInvoiceRefusedError } from '../purchase-invoice.errors';
 import type { PurchaseInvoiceRepo, PurchaseInvoiceRow } from '../purchase-invoice.repo';
@@ -63,9 +64,9 @@ function makeRow(over: Partial<PurchaseInvoiceRow> = {}): PurchaseInvoiceRow {
     seatPurchaseId: null,
     subscriptionLineIds: [],
     licenseLotId: null,
-    ...over,
     reconciliationSnapshot: null,
     reconciliationSnapshotAt: null,
+    ...over,
   };
 }
 
@@ -81,6 +82,8 @@ function build(
   const lock = jest.fn().mockResolvedValue(row);
   const find = jest.fn().mockResolvedValue(confirmedRow);
   const markConfirmed = jest.fn().mockResolvedValue(true);
+  const reconciliation = new PurchaseInvoiceReconciliationSnapshotHook();
+  reconciliation.bind({ snapshotOf: () => Promise.resolve({ rows: [], flags: [] }) });
   const isBeneficiary = jest.fn().mockResolvedValue(false);
   const recordPurchaseInvoice = jest.fn().mockResolvedValue({
     invoiceId: 'inv-1',
@@ -135,7 +138,7 @@ function build(
   );
 
   return {
-    service,
+    service: { confirm: (actor: AuthenticatedPrincipal, id: string) => service.confirm(actor, id, reconciliation) },
     recordPurchaseInvoice,
     openDiscrepancy,
     recordRealisedSaving,
@@ -146,6 +149,8 @@ function build(
 }
 
 describe('PurchaseInvoiceConfirmationService (W3-05)', () => {
+  beforeEach(() => jest.useFakeTimers({ now: new Date('2026-11-30T00:00:00Z') }));
+  afterEach(() => jest.useRealTimers());
   it('merges PRICE_QUANTITY_EXCEPTION mismatches and EXPECTED_AMOUNT into a single discrepancy case without duplicates', async () => {
     const row = makeRow({
       quantity: 12,

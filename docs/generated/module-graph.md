@@ -49,7 +49,7 @@ flowchart BT
   ai_assist -->|6| operating_parameters
   ai_assist -->|2| optimization
   ai_assist -->|4| organization
-  ai_assist -->|8| requests
+  ai_assist -->|12| requests
   budgets -->|28| audit
   budgets -->|22| catalog
   budgets -->|2| finance

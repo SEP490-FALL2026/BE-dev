@@ -41,6 +41,7 @@ import { RequestDraftService } from './draft/request-draft.service';
 import { RequestDraftSubmitService } from './draft/request-draft-submit.service';
 import {
   InvoiceDiscrepancyReferralListeners,
+  PurchaseInvoiceReconciliationSnapshotHook,
   RequestOutcomeListeners,
   TransferGraceHoldContributions,
 } from './public/requests.extension-points';
@@ -405,6 +406,7 @@ const HTTP_FACING_SERVICES = [
     InvoiceDiscrepancyNotifierService,
     InvoiceDiscrepancyOpeningService,
     InvoiceDiscrepancyReferralListeners,
+    PurchaseInvoiceReconciliationSnapshotHook,
     RenewalApplyService,
     RenewalRequestTrail,
     RenewalHoldReader,
@@ -456,6 +458,7 @@ const HTTP_FACING_SERVICES = [
     RequestOutcomeListeners,
     TransferGraceHoldContributions,
     InvoiceDiscrepancyReferralListeners,
+    PurchaseInvoiceReconciliationSnapshotHook,
     RequestsDashboardApi,
     RequestsPurchaseInvoiceReadApi,
     RequestsDecisionFactsApi,
