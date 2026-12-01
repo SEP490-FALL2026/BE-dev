@@ -41,17 +41,30 @@ function appliesToHolding(scope: string, held: AnalysisFact): boolean {
   );
 }
 
+function applicantDenials(reason: string): RegExpMatchArray[] {
+  const denials: RegExpMatchArray[] = [];
+  for (const [clause] of reason.matchAll(/[^.!?;\n]+[.!?;]?/gu)) {
+    if (clause.endsWith('?')) continue;
+    for (const pattern of [vietnameseUse, vietnamesePossession, englishDenial]) {
+      for (const match of clause.matchAll(pattern)) {
+        const subject = normalized(clause.slice(0, match.index));
+        if (subject !== '' && !/^(?:em|toi|minh|i(?: have)?)$/u.test(subject)) continue;
+        const following = normalized(clause.slice(match.index + match[0].length));
+        if (/^,?\s*(?:khac|ngoai|except|other than|phu hop|dap ung|de|to)\b/u.test(following)) continue;
+        denials.push(match);
+      }
+    }
+  }
+  return denials;
+}
+
 export function heldToolReadingOf(source: AnalysisFacts): (FactReading & { quote: string }) | null {
   const holdings = source.facts.filter((fact) => fact.code === 'SAME_GROUP_HELD');
   if (holdings.length === 0) return null;
 
-  for (const pattern of [vietnameseUse, vietnamesePossession, englishDenial]) {
-    for (const match of source.businessReason.matchAll(pattern)) {
-      const following = normalized(source.businessReason.slice(match.index + match[0].length));
-      if (/^,?\s*(?:khac|ngoai|except|other than|phu hop|dap ung)\b/u.test(following)) continue;
-      if (holdings.some((held) => appliesToHolding(match.groups?.scope ?? '', held))) {
-        return { factCode: 'SAME_GROUP_HELD', relation: 'CONTRADICTS', quote: match[0] };
-      }
+  for (const match of applicantDenials(source.businessReason)) {
+    if (holdings.some((held) => appliesToHolding(match.groups?.scope ?? '', held))) {
+      return { factCode: 'SAME_GROUP_HELD', relation: 'CONTRADICTS', quote: match[0] };
     }
   }
   return null;
