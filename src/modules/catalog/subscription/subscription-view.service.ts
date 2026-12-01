@@ -395,6 +395,7 @@ export class SubscriptionViewService {
         freeToday: Math.max(0, seatsToday - assignedToday),
         closedOn: line.closedOn,
         closedReason: line.closedReason,
+        updatedAt: line.updatedAt.toISOString(),
       };
     });
     const servingSeatsSum = subLines.reduce((sum, entry) => (entry.isServing ? sum + entry.seatsToday : sum), 0);
