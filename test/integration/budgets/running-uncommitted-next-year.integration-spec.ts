@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
 import { RunningUncommittedFactsService } from '../../../src/modules/budgets/running-uncommitted/running-uncommitted-facts.service';
 import { GroupHarness, type Colleague } from '../../support/group-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
@@ -152,7 +154,7 @@ describe('running uncommitted cost of the year after, over real requests and sea
       [id, group[0].employeeId, h.next],
     );
 
-    expect(await ofYear(u, h.next)).toBe(7_800_000n);
+    expect(await ofYear(u, h.next)).toBe(15_000_000n);
   });
 
   it('reads a share kept in another currency than dong as no share: the seats count by months to their last day (14/08 = 8 months, 2 × 4.800.000 = 9.600.000)', async () => {
@@ -173,22 +175,23 @@ describe('running uncommitted cost of the year after, over real requests and sea
     expect(await ofYear(u, h.next)).toBe(9_600_000n);
   });
 
-  it('counts the seats of a request that kept nothing up to their last day, as the real routes set it: a contract that ends 25/11 nothing next year, one that ends 18/01 one month (600.000), a right of long use twelve (7.200.000)', async () => {
+  it('counts the seats of a request that kept nothing up to their last day, as the real routes set it: a contract that ends 25/11 nothing next year, one that ends 18/01 one month (600.000), a right of long use twelve each (2 × 7.200.000)', async () => {
     const u = await unit();
     const contractors = await people(u, 2);
     await contractorUntil(contractors[0], `${h.year}-11-25`);
     await contractorUntil(contractors[1], `${h.next}-01-18`);
-    const [lasting] = await people(u, 1);
+    const lasting = await people(u, 2);
     const cut = await grantedGroup(u, contractors);
-    const long = await grantedGroup(u, [lasting], { termMonths: null });
+    const long = await grantedGroup(u, lasting, { termMonths: null });
     const ends = await h.ctx.sql.query<{ employee_id: string; expected_end_date: string | null }>(
       `SELECT employee_id, expected_end_date::text FROM license_assignments WHERE source = 'REQUEST' AND employee_id = ANY($1::uuid[])`,
-      [[...contractors, lasting].map((person) => person.employeeId)],
+      [[...contractors, ...lasting].map((person) => person.employeeId)],
     );
     expect(Object.fromEntries(ends.rows.map((row) => [row.employee_id, row.expected_end_date]))).toEqual({
       [contractors[0].employeeId]: `${h.year}-11-25`,
       [contractors[1].employeeId]: `${h.next}-01-18`,
-      [lasting.employeeId]: null,
+      [lasting[0].employeeId]: null,
+      [lasting[1].employeeId]: null,
     });
     // Requests of an older release kept nothing of the year after: the seats count by their months.
     for (const id of [cut.id, long.id]) {
@@ -198,27 +201,39 @@ describe('running uncommitted cost of the year after, over real requests and sea
       ]);
     }
 
-    expect(await ofYear(u, h.next)).toBe(7_800_000n);
+    expect(await ofYear(u, h.next)).toBe(15_000_000n);
   });
 
   it('N1, this year: a seat that no commitment holds stops at its last day: begun 05/10, ends 25/11 = October and November (1.200.000); with no end October to December (1.800.000)', async () => {
     const u = await unit();
-    const { subscription, plan } = await planAt600();
+    const { subscription } = await planAt600();
     const [ending, open] = await people(u, 2);
-    // The baseline of the seats of a company (the import writes them so: no request, an end day when the person has one).
-    for (const [person, end] of [
-      [ending, `${h.year}-11-25`],
-      [open, null],
-    ] as const) {
-      await h.ctx.sql.query(
-        `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
-           account_identifier, normalized_account_identifier, valid_from, valid_from_basis, created_by_app_user_id, granted_on, expected_end_date)
-         SELECT gen_random_uuid(), e.organization_id, 'PERSONAL', 'BASELINE', $2, $3, e.id, e.employee_code || '@acme.vn',
-                lower(e.employee_code) || '@acme.vn', $4::date, 'ACTUAL', gen_random_uuid(), $4::date, $5::date
-           FROM employees e WHERE e.id = $1`,
-        [person.employeeId, plan, subscription, `${h.year}-10-05`, end],
-      );
-    }
+    // The baseline of the seats of a company, written by its import (no request, an end day when the person has one).
+    pretendBusinessToday(h.ctx.app, TODAY());
+    const emails = await h.ctx.sql.query<{ id: string; work_email: string }>(
+      `SELECT id, work_email FROM employees WHERE id = ANY($1::uuid[])`,
+      [[ending.employeeId, open.employeeId]],
+    );
+    const emailOf = (person: Colleague) => emails.rows.find((row) => row.id === person.employeeId)?.work_email ?? '';
+    const file = [
+      'employee_code,account_identifier,granted_on,expected_end_date',
+      `${ending.code},${emailOf(ending)},${h.year}-10-05,${h.year}-11-25`,
+      `${open.code},${emailOf(open)},${h.year}-10-05,`,
+    ].join('\n');
+    const preview = h.dataOf<{ id: string; previewVersion: number; summary: { errors: number } }>(
+      await request(h.server())
+        .post('/api/v1/seat-baseline-imports')
+        .set(h.as(h.it1))
+        .field('subscriptionId', subscription)
+        .attach('file', Buffer.from(file, 'utf8'), 'seats.csv')
+        .expect(201),
+    );
+    expect(preview.summary.errors).toBe(0);
+    await request(h.server())
+      .post(`/api/v1/seat-baseline-imports/${preview.id}/confirm`)
+      .set(h.as(h.it1))
+      .send({ previewVersion: preview.previewVersion, idempotencyKey: randomUUID() })
+      .expect(200);
 
     expect(await ofYear(u, h.year)).toBe(3_000_000n);
   });
