@@ -179,4 +179,22 @@ describe('ticket order in spend batches (integration, real PostgreSQL)', () => {
       ),
     ).toBe(2_500_000n);
   });
+
+  // U1: QĐ-117k(1) only exempts earlier unconfirmed items within the SAME ticket; another standalone request still sees them.
+  it('U1: pendingForItem of a standalone request includes another standalone USES_RESERVE unconfirmed request in the same CC', async () => {
+    const u = await h.departmentWithHead('P-U1');
+    const M = 1_000_000;
+    await h.budgetFor(u, { total: 3 * M, reserve: 1_500_000 });
+    const reqB = await h.paidRequest(u, w.plans.miro, { amount: 2 * M });
+    const routedB = h.dataOf<{ results: Array<{ requestId: string; outcome: string }> }>(
+      await h.sendOn([reqB], u.head.account).expect(201),
+    );
+    expect(routedB.results[0]).toMatchObject({ requestId: reqB, outcome: 'AWAITING_RESERVE_CONFIRMATION' });
+
+    const reqA = await h.paidRequest(u, w.plans.notion, { amount: 500_000 });
+    const checkRepo = h.ctx.app.get(BudgetCheckRepo, { strict: false });
+    expect(await checkRepo.pendingForItem(u.department.unitId, h.year, { id: reqA, ticket: null }, h.year)).toBe(
+      2_000_000n,
+    );
+  });
 });
