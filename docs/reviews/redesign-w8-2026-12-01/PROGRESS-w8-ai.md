@@ -28,6 +28,8 @@ Chi tiết các lựa chọn và kỳ vọng test cập nhật nằm ở [OVERNI
 
 - 577 unit test và 89 HTTP contract test trong các nhóm liên quan đã qua. Sau chỉnh sửa cuối, chạy lại 34 unit test của worker và đối chiếu gói, tất cả đều qua. Chín suite integration liên quan đã qua, gồm hai suite được chạy lại sau khi sửa ánh xạ gói xung đột và chạy riêng test hàng đợi. E2E smoke qua đủ 48 test trên PostgreSQL 18 tạm.
 - Đã sinh lại OpenAPI với Node 22, cập nhật sơ đồ module và chạy gate hợp đồng collection. Migration F5 áp được lên database riêng. `prisma migrate diff` xác nhận schema khớp.
-- Typecheck, kiểm quy tắc và kiểm tài liệu kiến trúc đã qua. Lint toàn repo bắt đầu trước khi chuyển hằng số giới hạn gói và báo lỗi ở vị trí đã thay đổi. Lint các tệp liên quan chạy lại trên mã cuối đã qua.
+- Typecheck, kiểm quy tắc và kiểm tài liệu kiến trúc đã qua. Lint toàn repo trên `03950fc7` đã qua với `NODE_OPTIONS=--max-old-space-size=10240`.
 - Gate kiến trúc R7 còn đỏ ở `src/core/simulated-invoice-marker.ts` vì mới có `ai-assist` dùng. Theo ERRATA, S4 sẽ dùng hàm ghi từ `src/cli/seed/**` và cung cấp khu vực thứ hai mà gate yêu cầu. Cần kiểm lại gate trên cây tích hợp có cả A3S và S4.
-- Chưa có kết quả GitHub CI hay đối chiếu danh sách tên test lỗi của baseline `46116992628`. Bộ 24 PDF và bảng 423 ô chuẩn của A4 chưa có trong workspace. Script D1 đã kiểm cú pháp, `--help`, `--check` và trường hợp từ chối endpoint ngoài loopback. Chưa thử tạo bucket trên MinIO đang chạy.
+- **A4 chưa kiểm với bộ gốc.** Bộ 24 PDF và bảng 423 ô chuẩn chưa có trong workspace.
+- **D1 đã kiểm trên MinIO.** Build đúng phiên bản ghim từ `infra/minio/Dockerfile` rồi chạy container tạm trên loopback. Script tạo bucket thành công ở lần đầu và báo bucket đã tồn tại ở lần hai. Kiểm cú pháp, `--help`, `--check` và từ chối endpoint ngoài loopback cũng đã qua.
+- Đã kích hoạt Backend CI thủ công trên `03950fc7`. Điều phối phụ trách đối chiếu tên test với baseline `46116992628`. [Lần chạy 46578711400](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46578711400)
