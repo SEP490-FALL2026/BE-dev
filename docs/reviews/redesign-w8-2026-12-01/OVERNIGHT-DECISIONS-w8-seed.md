@@ -277,7 +277,7 @@ Quy ước: mỗi mục `D-n` có câu hỏi, phương án, phương án đã ch
 ### D-44 — Bỏ mọi dữ liệu chi ngoài quy trình khỏi v5 (Owner 02/12)
 
 - Đã bỏ: bước `demo.out-of-process` và hằng `OUT_OF_PROCESS_SPENT` (đã xóa ở M-4), hàm `receiptPdf`/`ReceiptSpec` (biên nhận ngoài quy trình) cùng spec, lời nhắc trong `file-kit.ts`; không hóa đơn `OOP-`, không ca ngoài quy trình. Ngân sách chỉ đến từ chu trình đề xuất → phiên bản → duyệt (và baseline cho phòng không trưởng).
-- Còn lại, **cần Owner xác nhận**: `lockBudgetCycle` (đặt hạn nộp về hôm qua để khóa kỳ, bắt buộc để gửi phiên bản; qua `DemoAccountsApi`) và `markClosedSeatMonths` (dấu tháng đã đóng `seat_month_runs`, ngoại lệ đã ghi trong SPEC/`operational-commands.md`; không ghi tiền nhưng ảnh hưởng đèn): bỏ cái nào thì ngân sách chặt DES/FIN và đèn kỳ chốt đổi.
+- Còn lại, **Owner đã duyệt 02/12/2026 (D-44 = A)**, ghi ở `docs/rules/operational-commands.md`: `lockBudgetCycle` (đặt hạn nộp về hôm qua để khóa kỳ, bắt buộc để gửi phiên bản; qua `DemoAccountsApi`) và `markClosedSeatMonths` (dấu tháng đã đóng `seat_month_runs`, ngoại lệ đã ghi trong SPEC/`operational-commands.md`; không ghi tiền nhưng ảnh hưởng đèn): bỏ cái nào thì ngân sách chặt DES/FIN và đèn kỳ chốt đổi.
 
 ### D-45 — Ngân sách Y+1 của FIN và ITO tính từ ghế nền × 12 tháng (Owner 02/12)
 

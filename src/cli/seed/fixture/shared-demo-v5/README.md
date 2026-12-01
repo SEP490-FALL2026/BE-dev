@@ -12,59 +12,59 @@ Mọi bản ghi đi qua **HTTP API đúng vai** (Super Admin, Finance, IT Admin,
 
 ## 2. Tổ chức (4 phòng nghiệp vụ + ADMIN)
 
-| Mã | Tên | Trưởng phòng | IT Admin phụ trách | Cost Center | Vai trong demo |
-| --- | --- | --- | --- | --- | --- |
-| ADMIN | Quản trị hệ thống (phòng khởi đầu của lệnh cài đặt) | — | — | — | chỉ Super Admin |
-| ENG | Phòng Kỹ thuật | NV-ENGH | NV-ITA1 | CC-ENG | phần lớn Request MF-1, nhóm G01–G04, nghỉ đột ngột (NV-ENG4) |
-| DES | Phòng Thiết kế | NV-DESH | NV-ITA2 | CC-DES | ngân sách chặt (dùng dự phòng, bị chặn), đối chiếu cùng nhóm, dữ liệu MF-5 |
-| FIN | Phòng Tài chính - Kế toán | NV-FINH | NV-ITA2 | CC-FIN | Finance, Người duyệt chi; ngân sách chặt; nhận NV-DES4 điều chuyển |
-| ITO | Phòng Công nghệ thông tin | **không có (cố ý)** | NV-ITA3 (sắp nghỉ, bàn giao cho NV-ITA1) | CC-ITO | Request của IT Admin chờ ở `WAITING_CONTROLLED`; ngân sách dựng từ baseline |
+| Mã    | Tên                                                 | Trưởng phòng        | IT Admin phụ trách                       | Cost Center | Vai trong demo                                                              |
+| ----- | --------------------------------------------------- | ------------------- | ---------------------------------------- | ----------- | --------------------------------------------------------------------------- |
+| ADMIN | Quản trị hệ thống (phòng khởi đầu của lệnh cài đặt) | —                   | —                                        | —           | chỉ Super Admin                                                             |
+| ENG   | Phòng Kỹ thuật                                      | NV-ENGH             | NV-ITA1                                  | CC-ENG      | phần lớn Request MF-1, nhóm G01–G04, nghỉ đột ngột (NV-ENG4)                |
+| DES   | Phòng Thiết kế                                      | NV-DESH             | NV-ITA2                                  | CC-DES      | ngân sách chặt (dùng dự phòng, bị chặn), đối chiếu cùng nhóm, dữ liệu MF-5  |
+| FIN   | Phòng Tài chính - Kế toán                           | NV-FINH             | NV-ITA2                                  | CC-FIN      | Finance, Người duyệt chi; ngân sách chặt; nhận NV-DES4 điều chuyển          |
+| ITO   | Phòng Công nghệ thông tin                           | **không có (cố ý)** | NV-ITA3 (sắp nghỉ, bàn giao cho NV-ITA1) | CC-ITO      | Request của IT Admin chờ ở `WAITING_CONTROLLED`; ngân sách dựng từ baseline |
 
-## 3. Người và tài khoản (18 người + Super Admin = 19 nhân viên; 17 đăng nhập được, 1 khóa, 1 lời mời chưa kích hoạt)
+## 3. Người và tài khoản (18 người + Super Admin = 19 nhân viên; 16 đăng nhập được, 1 khóa (NV-ENG4 bị chặn đăng nhập), 1 lời mời chưa kích hoạt)
 
 Email = `<phần đầu>@saoviet.example`. Một vai mỗi tài khoản. Email giữ nguyên từ v4 cho mọi người còn tồn tại.
 
-| Mã | Họ tên | Email đăng nhập | Vai | Phòng | Vai trong demo |
-| --- | --- | --- | --- | --- | --- |
-| NV-SA | Hệ thống Quản trị | `system.admin@` | SUPER_ADMIN | ADMIN | tổ chức, tài khoản, tham số, chính sách, audit, sự kiện nhân sự |
-| NV-CEO | Nguyễn Văn An | `an.nguyen@` | SPENDING_APPROVER (Người duyệt chi) | FIN | duyệt chi, quyết phiên bản ngân sách; không là bên của Request (D-2: thuộc FIN) |
-| NV-FINH | Phan Thị Ngọc | `ngoc.phan@` | MANAGER (trưởng FIN) | FIN | duyệt nhu cầu FIN, ghế Figma không hoạt động 95 ngày |
-| NV-FIN1 | Trịnh Văn Phúc | `phuc.trinh@` | FINANCE | FIN | kỳ ngân sách, hóa đơn, đối soát; ghế Jira 65 ngày không dùng (miễn trừ) |
-| NV-FIN2 | Dương Thị Thảo | `thao.duong@` | EMPLOYEE | FIN | Request bị chặn ngân sách; **nghỉ việc có báo trước (ngày làm việc cuối thứ 10)**; trả ghế Slack |
-| NV-ENGH | Lê Minh Cường | `cuong.le@` | MANAGER (trưởng ENG) | ENG | duyệt nhu cầu, trình lô, Request nhóm, Request tự gửi một bước |
-| NV-ENG1 | Phạm Thu Dung | `dung.pham@` | EMPLOYEE | ENG | phiếu T01, hoàn trả Slack, máy SV-LT-001; **chưa xác nhận chính sách** |
-| NV-ENG2 | Hoàng Văn Em | `em.hoang@` | EMPLOYEE | ENG | đối chiếu X2, hoàn trả Jira, ChatGPT Plus (K1), máy SV-LT-002 |
-| NV-ENG3 | Vũ Thị Giang | `giang.vu@` | EMPLOYEE | ENG | phiếu T02, đối chiếu X3 ở bước chi, M365 mới cấp |
-| NV-ENG4 | Lương Hoàng Phi | `phi.luong@` | EMPLOYEE | ENG | **nghỉ đột ngột hôm nay**: 3 tác vụ thu hồi mở, 3 Request chờ bị đóng `CANCELLED` |
-| NV-ENG5 | Phạm Anh Tuấn | `tuan.pham@` | EMPLOYEE | ENG | **tài khoản bị khóa**; nghỉ dài (BM-09); ghế Jira chưa từng dùng (G3) |
-| NV-DESH | Bùi Ngọc Khánh | `khanh.bui@` | MANAGER (trưởng DES) | DES | xác nhận dự phòng, khuyến nghị MF-5 (DESH·M365 G4), nhóm G03 |
-| NV-DES1 | Đỗ Thị Lan | `lan.do@` | EMPLOYEE | DES | đối chiếu X1, ghế Figma, máy SV-LT-003 chờ xác nhận; **chưa xác nhận chính sách** |
-| NV-DES2 | Ngô Văn Mạnh | `manh.ngo@` | EMPLOYEE | DES | đề xuất phần mềm mới, TERM lệch, bị chặn, máy hỏng SV-NEW-0003 |
-| NV-DES3 | Trương Thị Hoa | `hoa.truong@` | EMPLOYEE | DES | phiếu T03, duyệt kèm xác nhận đối chiếu; **nghỉ việc có báo trước (ngày làm việc thứ 3)** |
-| NV-DES4 | Nguyễn Anh Khôi | — (lời mời chưa kích hoạt, `khoi.nguyen@`) | — | DES | **điều chuyển DES → FIN hiệu lực D0+1**; không có Request nào; tên theo v4 (D-1, thay "Đặng Quốc Huy" của SEED-TABLE) |
-| NV-ITA1 | Lý Minh Quân | `quan.ly@` | IT_ADMIN | ITO | IT phụ trách ENG; chủ thuê bao M365, GitHub, Jira, Slack, ChatGPT; nhận bàn giao |
-| NV-ITA2 | Mai Thị Rạng | `rang.mai@` | IT_ADMIN | ITO | IT phụ trách DES, FIN; thuê bao Figma, Canva, Adobe, Zoom; thẩm định phần mềm mới |
-| NV-ITA3 | Kim Văn Tú | `tu.kim@` | IT_ADMIN | ITO | IT phụ trách ITO; **nghỉ việc ngày làm việc thứ 3**; chủ Google Workspace; bàn giao IT |
+| Mã      | Họ tên            | Email đăng nhập                            | Vai                                 | Phòng | Vai trong demo                                                                                                        |
+| ------- | ----------------- | ------------------------------------------ | ----------------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------- |
+| NV-SA   | Hệ thống Quản trị | `system.admin@`                            | SUPER_ADMIN                         | ADMIN | tổ chức, tài khoản, tham số, chính sách, audit, sự kiện nhân sự                                                       |
+| NV-CEO  | Nguyễn Văn An     | `an.nguyen@`                               | SPENDING_APPROVER (Người duyệt chi) | FIN   | duyệt chi, quyết phiên bản ngân sách; không là bên của Request (D-2: thuộc FIN)                                       |
+| NV-FINH | Phan Thị Ngọc     | `ngoc.phan@`                               | MANAGER (trưởng FIN)                | FIN   | duyệt nhu cầu FIN, ghế Figma không hoạt động 95 ngày                                                                  |
+| NV-FIN1 | Trịnh Văn Phúc    | `phuc.trinh@`                              | FINANCE                             | FIN   | kỳ ngân sách, hóa đơn, đối soát; ghế Jira 65 ngày không dùng (miễn trừ)                                               |
+| NV-FIN2 | Dương Thị Thảo    | `thao.duong@`                              | EMPLOYEE                            | FIN   | Request bị chặn ngân sách; **nghỉ việc có báo trước (ngày làm việc cuối thứ 10)**; trả ghế Slack                      |
+| NV-ENGH | Lê Minh Cường     | `cuong.le@`                                | MANAGER (trưởng ENG)                | ENG   | duyệt nhu cầu, trình lô, Request nhóm, Request tự gửi một bước                                                        |
+| NV-ENG1 | Phạm Thu Dung     | `dung.pham@`                               | EMPLOYEE                            | ENG   | phiếu T01, hoàn trả Slack, máy SV-LT-001; **chưa xác nhận chính sách**                                                |
+| NV-ENG2 | Hoàng Văn Em      | `em.hoang@`                                | EMPLOYEE                            | ENG   | đối chiếu X2, hoàn trả Jira, ChatGPT Plus (K1), máy SV-LT-002                                                         |
+| NV-ENG3 | Vũ Thị Giang      | `giang.vu@`                                | EMPLOYEE                            | ENG   | phiếu T02, đối chiếu X3 ở bước chi, M365 mới cấp                                                                      |
+| NV-ENG4 | Lương Hoàng Phi   | `phi.luong@`                               | EMPLOYEE                            | ENG   | **nghỉ đột ngột hôm nay**: 3 tác vụ thu hồi mở, 3 Request chờ bị đóng `CANCELLED`                                     |
+| NV-ENG5 | Phạm Anh Tuấn     | `tuan.pham@`                               | EMPLOYEE                            | ENG   | **tài khoản bị khóa**; nghỉ dài (BM-09); ghế Jira chưa từng dùng (G3)                                                 |
+| NV-DESH | Bùi Ngọc Khánh    | `khanh.bui@`                               | MANAGER (trưởng DES)                | DES   | xác nhận dự phòng, khuyến nghị MF-5 (DESH·M365 G4), nhóm G03                                                          |
+| NV-DES1 | Đỗ Thị Lan        | `lan.do@`                                  | EMPLOYEE                            | DES   | đối chiếu X1, ghế Figma, máy SV-LT-003 chờ xác nhận; **chưa xác nhận chính sách**                                     |
+| NV-DES2 | Ngô Văn Mạnh      | `manh.ngo@`                                | EMPLOYEE                            | DES   | đề xuất phần mềm mới, TERM lệch, bị chặn, máy hỏng SV-NEW-0003                                                        |
+| NV-DES3 | Trương Thị Hoa    | `hoa.truong@`                              | EMPLOYEE                            | DES   | phiếu T03, duyệt kèm xác nhận đối chiếu; **nghỉ việc có báo trước (ngày làm việc thứ 3)**                             |
+| NV-DES4 | Nguyễn Anh Khôi   | — (lời mời chưa kích hoạt, `khoi.nguyen@`) | —                                   | DES   | **điều chuyển DES → FIN hiệu lực D0+1**; không có Request nào; tên theo v4 (D-1, thay "Đặng Quốc Huy" của SEED-TABLE) |
+| NV-ITA1 | Lý Minh Quân      | `quan.ly@`                                 | IT_ADMIN                            | ITO   | IT phụ trách ENG; chủ thuê bao M365, GitHub, Jira, Slack, ChatGPT; nhận bàn giao                                      |
+| NV-ITA2 | Mai Thị Rạng      | `rang.mai@`                                | IT_ADMIN                            | ITO   | IT phụ trách DES, FIN; thuê bao Figma, Canva, Adobe, Zoom; thẩm định phần mềm mới                                     |
+| NV-ITA3 | Kim Văn Tú        | `tu.kim@`                                  | IT_ADMIN                            | ITO   | IT phụ trách ITO; **nghỉ việc ngày làm việc thứ 3**; chủ Google Workspace; bàn giao IT                                |
 
 ## 4. Danh mục: 10 ứng dụng SaaS, 13 gói, 10 thuê bao, 2 lô, 1 ứng dụng đã ngừng
 
 Giá VND/ghế/tháng, làm tròn từ giá niêm yết công khai (không phải báo giá). Thuê bao đều **theo tháng**, bắt đầu 01/01 năm hiện hành, kết thúc không sớm hơn `max(30/12, D0+45)` (đo: 15/01/2027), ngày thanh toán D0+20 (Zoom D0+5, là thuê bao duy nhất đã tới điểm điều chỉnh để ghi kết quả SBF-20). "Giữ" là số ghế đã cấp lúc seed xong (ghế nền + Request đã cấp), đo 01/12/2026.
 
-| Ứng dụng · Gói | Mã | Kiểu | Giá | Mua | Giữ | IT phụ trách | Nhóm chức năng |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Microsoft 365 · Business Standard | P01 | K2 | 320.000 | 12 | 9 | ITA1 | Văn phòng & cộng tác |
-| Microsoft 365 · Office Home & Business 2024 | P02 | K4 `DEVICE_KEY` | lô STOCK 8 × 3.500.000 | 8 | 4 khóa chạy trên máy | ITA1 | Văn phòng |
-| Microsoft 365 · Visio Standard 2024 | P03 | K4 `ACCOUNT` | lô STOCK 3 × 2.900.000 | 3 | 0 (kho khóa trống) | ITA1 | Văn phòng |
-| Google Workspace · Business Standard | P04 | K2 | 360.000 | 10 | 6 | ITA3 | Văn phòng |
-| Slack · Pro | P05 | K2 | 220.000 | 10 | 7 | ITA1 | Liên lạc |
-| Zoom · Workplace Pro | P06 | K2 | 400.000 | 6 | 6 (**kho hết ghế**) | ITA2 | Liên lạc |
-| Figma · Professional | P07 | K2 `MEMBERS`, xuất hóa đơn sau | 375.000 | 8 | 6 | ITA2 | Thiết kế & sáng tạo |
-| Canva · Teams | P08 | K2 | 250.000 | 6 | 4 | ITA2 | Thiết kế & sáng tạo |
-| GitHub · Team | P09 | K2 | 100.000 | 8 | 5 | ITA1 | Lập trình & kỹ thuật |
-| Adobe · Creative Cloud for teams (All Apps) | P10 | K2 | 1.500.000 | 4 | 3 | ITA2 | Thiết kế & sáng tạo |
-| Jira · Standard | P11 | K2 | 190.000 | 8 | 6 | ITA1 | Lập trình & kỹ thuật |
-| ChatGPT · Team | P12 | K2 | 625.000 | 3 | 1 | ITA1 | Trợ lý AI |
-| ChatGPT · Plus | P13 | K1 (cá nhân, không thuê bao) | tham chiếu 500.000, xin 3 tháng | — | 1 (ENG4) | — | Trợ lý AI |
+| Ứng dụng · Gói                              | Mã  | Kiểu                           | Giá                             | Mua | Giữ                  | IT phụ trách | Nhóm chức năng       |
+| ------------------------------------------- | --- | ------------------------------ | ------------------------------- | --- | -------------------- | ------------ | -------------------- |
+| Microsoft 365 · Business Standard           | P01 | K2                             | 320.000                         | 12  | 9                    | ITA1         | Văn phòng & cộng tác |
+| Microsoft 365 · Office Home & Business 2024 | P02 | K4 `DEVICE_KEY`                | lô STOCK 8 × 3.500.000          | 8   | 4 khóa chạy trên máy | ITA1         | Văn phòng            |
+| Microsoft 365 · Visio Standard 2024         | P03 | K4 `ACCOUNT`                   | lô STOCK 3 × 2.900.000          | 3   | 0 (kho khóa trống)   | ITA1         | Văn phòng            |
+| Google Workspace · Business Standard        | P04 | K2                             | 360.000                         | 10  | 6                    | ITA3         | Văn phòng            |
+| Slack · Pro                                 | P05 | K2                             | 220.000                         | 10  | 7                    | ITA1         | Liên lạc             |
+| Zoom · Workplace Pro                        | P06 | K2                             | 400.000                         | 6   | 6 (**kho hết ghế**)  | ITA2         | Liên lạc             |
+| Figma · Professional                        | P07 | K2 `MEMBERS`, xuất hóa đơn sau | 375.000                         | 8   | 6                    | ITA2         | Thiết kế & sáng tạo  |
+| Canva · Teams                               | P08 | K2                             | 250.000                         | 6   | 4                    | ITA2         | Thiết kế & sáng tạo  |
+| GitHub · Team                               | P09 | K2                             | 100.000                         | 8   | 5                    | ITA1         | Lập trình & kỹ thuật |
+| Adobe · Creative Cloud for teams (All Apps) | P10 | K2                             | 1.500.000                       | 4   | 3                    | ITA2         | Thiết kế & sáng tạo  |
+| Jira · Standard                             | P11 | K2                             | 190.000                         | 8   | 6                    | ITA1         | Lập trình & kỹ thuật |
+| ChatGPT · Team                              | P12 | K2                             | 625.000                         | 3   | 1                    | ITA1         | Trợ lý AI            |
+| ChatGPT · Plus                              | P13 | K1 (cá nhân, không thuê bao)   | tham chiếu 500.000, xin 3 tháng | —   | 1 (ENG4)             | —            | Trợ lý AI            |
 
 - **Ứng dụng đã ngừng dùng** (ngoài 10): Skype for Business (một gói K2, không thuê bao, không ghế), IT đã `retire` (`catalog.retirement`).
 - **Không seed phần mềm nội bộ** (Owner 02/12): đã bỏ Cổng Nhân sự Nội bộ (P14, K5); R27, R28, R50 chuyển sang gói SaaS (D-47).
@@ -75,16 +75,16 @@ Giá VND/ghế/tháng, làm tròn từ giá niêm yết công khai (không phả
 
 Cost Center nào cũng có phiên bản `APPROVED` của năm hiện hành (Y), trần năm 6,0 tỷ, dự phòng kho 300 triệu:
 
-| Năm | Cost Center | Đề xuất / phiên bản | Số liệu (đo 01/12/2026) |
-| --- | --- | --- | --- |
-| Y (2026) | ENG | `APPROVED` | 90.000.000 |
-| Y | DES | `APPROVED`, **chặt**: base và dự phòng tính lại theo ngày chạy | 13.890.000, dự phòng 6 % ⟹ R17, R18 dùng dự phòng, R20 bị chặn |
-| Y | FIN | `APPROVED`, **chặt** | 10.850.000 ⟹ R19 bị chặn |
-| Y | ITO | `APPROVED` từ baseline (`BASELINE_NO_PROPOSAL`, vì không có trưởng phòng) | 15.000.000 |
-| Y+1 (2027, kỳ **đã khóa**) | ENG | đề xuất `SUBMITTED` chờ Finance | 100.000.000 |
-| Y+1 | FIN | phiên bản `SENT` chờ Người duyệt chi | **56.100.000 = ghế nền của FIN × 12 tháng** (không âm theo cách dựng) |
-| Y+1 | ITO | phiên bản `SENT` từ baseline | **70.560.000 = ghế nền của ITO × 12 tháng** |
-| Y+2 (2028, kỳ **còn mở**) | DES | đề xuất `RETURNED` (Finance trả kèm lý do) để trưởng phòng sửa và gửi lại | 60.000.000 |
+| Năm                        | Cost Center | Đề xuất / phiên bản                                                       | Số liệu (đo 01/12/2026)                                               |
+| -------------------------- | ----------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Y (2026)                   | ENG         | `APPROVED`                                                                | 90.000.000                                                            |
+| Y                          | DES         | `APPROVED`, **chặt**: base và dự phòng tính lại theo ngày chạy            | 13.890.000, dự phòng 6 % ⟹ R17, R18 dùng dự phòng, R20 bị chặn        |
+| Y                          | FIN         | `APPROVED`, **chặt**                                                      | 10.850.000 ⟹ R19 bị chặn                                              |
+| Y                          | ITO         | `APPROVED` từ baseline (`BASELINE_NO_PROPOSAL`, vì không có trưởng phòng) | 15.000.000                                                            |
+| Y+1 (2027, kỳ **đã khóa**) | ENG         | đề xuất `SUBMITTED` chờ Finance                                           | 100.000.000                                                           |
+| Y+1                        | FIN         | phiên bản `SENT` chờ Người duyệt chi                                      | **56.100.000 = ghế nền của FIN × 12 tháng** (không âm theo cách dựng) |
+| Y+1                        | ITO         | phiên bản `SENT` từ baseline                                              | **70.560.000 = ghế nền của ITO × 12 tháng**                           |
+| Y+2 (2028, kỳ **còn mở**)  | DES         | đề xuất `RETURNED` (Finance trả kèm lý do) để trưởng phòng sửa và gửi lại | 60.000.000                                                            |
 
 - Điều chỉnh ngân sách trong năm (SBF-11, kỳ Y đã khóa): bổ sung cho ENG 5.000.000 chờ Người duyệt chi (`PENDING`); chuyển ENG → DES 5.000.000 đã duyệt (`APPROVED`). Không còn trạng thái `DRAFT`.
 - Không có dữ liệu ngoài quy trình: không hóa đơn/biên nhận/ca ngoài quy trình, không số ngân sách nào ghi ngoài chu trình đề xuất → phiên bản → duyệt (D-44). Hai điểm ghi qua đường hợp đồng vẫn có: ngày chốt kỳ (`lockBudgetCycle`, cần để gửi phiên bản) và dấu tháng đã đóng (`seat_month_runs`, ngoại lệ đã duyệt của SPEC); cả hai không ghi tiền.
@@ -93,22 +93,22 @@ Cost Center nào cũng có phiên bản `APPROVED` của năm hiện hành (Y), 
 
 Mỗi người ≤ 8 Request/tuần (đo thật ≤ 7; giới hạn hệ thống 10). Không người nào có hai Request/ghế cùng gói.
 
-| Trạng thái | N | Bản ghi `[W8-…]`: người · gói |
-| --- | --- | --- |
-| `AWAITING_REQUESTER_REVISION` | 3 | R01 ENG1·GitHub, R02 DES2·Canva, R03 ENG3·đề xuất "Linear" |
-| `PENDING` | 3 | R04 DES1·Canva (đối chiếu X1), R05 ENG2·Zoom (X2, lý do ngắn), R06 ENG1·Figma (phiếu T01, gửi lại kèm `replyNote`, lý do chứa chỉ dẫn cho AI) |
-| `WAITING_CONTROLLED` | 3 | R07 ITA1·Slack, R08 ITA2·Slack, R09 ITA3·Zoom (phòng ITO không trưởng) |
-| `AWAITING_IT_ASSESSMENT` | 2 | R10 DES2·"Miro", R11 DES3·"Notion" |
-| `IT_REJECTED` | 2 | R12 ENG3·"Whimsical", R13 DES1·"Penpot" |
-| `AWAITING_SPEND_SUBMISSION` | 7 | hàng chờ trình 3: R14 ENG1·Jira (T01), R15 ENG3·Slack (T02), R16 DES3·Slack (T03); chờ xác nhận dự phòng 2: R17 DES3·Zoom (T03), R18 DES1·Google Workspace; bị chặn ngân sách 2: R19 FIN2·ChatGPT Team, R20 DES2·GitHub |
-| `AWAITING_SPEND_DECISION` | 3 | R21 ENGH·Zoom (tự gửi một bước), R22 ENG3·Google Workspace (T02, đối chiếu X3), R23 DES2·ChatGPT Team (xin 12 tháng, lý do "dùng một tuần") |
-| `AWAITING_EXECUTION` | 5 | R24 ENG1·M365 (cấp từ kho), R25 ENG2·ChatGPT Plus (K1), R26 DES3·Visio (K4, kho khóa chưa nhập), R27 ENG3·Zoom (IT mua thêm khi cấp), R28 ENG2·Adobe |
-| `EXECUTING` | 2 | R29 DES1·Slack, R30 ENG2·GitHub (tác vụ `IN_PROGRESS`) |
-| `COMPLETED` | 8 | R31 ENG1·Slack, R32 ENG2·Slack, R33 DES1·Figma, R34 ENG3·M365, R35 ENG2·Jira, R37 DES3·Canva, R38 DES3·Adobe, R39 ENG4·ChatGPT Plus (K1) |
-| `REJECTED` | 2 | R40 DES3·Google Workspace (trưởng phòng), R41 FIN2·Adobe (Người duyệt chi) |
-| `WITHDRAWN` | 2 | R42 ENG3·Figma, R43 DES1·Zoom |
-| `FAILED` | 2 | R44 ENG1·Canva, R45 DES2·Jira |
-| `CANCELLED` | 3 | R48 ENG4·Canva, R49 ENG4·ChatGPT Team, R50 ENG4·Jira (IT Admin đóng `BENEFICIARY_LEFT` sau khi ghi nghỉ đột ngột) |
+| Trạng thái                    | N   | Bản ghi `[W8-…]`: người · gói                                                                                                                                                                                           |
+| ----------------------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AWAITING_REQUESTER_REVISION` | 3   | R01 ENG1·GitHub, R02 DES2·Canva, R03 ENG3·đề xuất "Linear"                                                                                                                                                              |
+| `PENDING`                     | 3   | R04 DES1·Canva (đối chiếu X1), R05 ENG2·Zoom (X2, lý do ngắn), R06 ENG1·Figma (phiếu T01, gửi lại kèm `replyNote`, lý do chứa chỉ dẫn cho AI)                                                                           |
+| `WAITING_CONTROLLED`          | 3   | R07 ITA1·Slack, R08 ITA2·Slack, R09 ITA3·Zoom (phòng ITO không trưởng)                                                                                                                                                  |
+| `AWAITING_IT_ASSESSMENT`      | 2   | R10 DES2·"Miro", R11 DES3·"Notion"                                                                                                                                                                                      |
+| `IT_REJECTED`                 | 2   | R12 ENG3·"Whimsical", R13 DES1·"Penpot"                                                                                                                                                                                 |
+| `AWAITING_SPEND_SUBMISSION`   | 7   | hàng chờ trình 3: R14 ENG1·Jira (T01), R15 ENG3·Slack (T02), R16 DES3·Slack (T03); chờ xác nhận dự phòng 2: R17 DES3·Zoom (T03), R18 DES1·Google Workspace; bị chặn ngân sách 2: R19 FIN2·ChatGPT Team, R20 DES2·GitHub |
+| `AWAITING_SPEND_DECISION`     | 3   | R21 ENGH·Zoom (tự gửi một bước), R22 ENG3·Google Workspace (T02, đối chiếu X3), R23 DES2·ChatGPT Team (xin 12 tháng, lý do "dùng một tuần")                                                                             |
+| `AWAITING_EXECUTION`          | 5   | R24 ENG1·M365 (cấp từ kho), R25 ENG2·ChatGPT Plus (K1), R26 DES3·Visio (K4, kho khóa chưa nhập), R27 ENG3·Zoom (IT mua thêm khi cấp), R28 ENG2·Adobe                                                                    |
+| `EXECUTING`                   | 2   | R29 DES1·Slack, R30 ENG2·GitHub (tác vụ `IN_PROGRESS`)                                                                                                                                                                  |
+| `COMPLETED`                   | 8   | R31 ENG1·Slack, R32 ENG2·Slack, R33 DES1·Figma, R34 ENG3·M365, R35 ENG2·Jira, R37 DES3·Canva, R38 DES3·Adobe, R39 ENG4·ChatGPT Plus (K1)                                                                                |
+| `REJECTED`                    | 2   | R40 DES3·Google Workspace (trưởng phòng), R41 FIN2·Adobe (Người duyệt chi)                                                                                                                                              |
+| `WITHDRAWN`                   | 2   | R42 ENG3·Figma, R43 DES1·Zoom                                                                                                                                                                                           |
+| `FAILED`                      | 2   | R44 ENG1·Canva, R45 DES2·Jira                                                                                                                                                                                           |
+| `CANCELLED`                   | 3   | R48 ENG4·Canva, R49 ENG4·ChatGPT Team, R50 ENG4·Jira (IT Admin đóng `BENEFICIARY_LEFT` sau khi ghi nghỉ đột ngột)                                                                                                       |
 
 Request nhóm: G01 ENGH → ENG1, ENG2 · Google Workspace `COMPLETED`; G02 ENGH → ENG2, ENG3 · Canva `AWAITING_SPEND_SUBMISSION`; G03 DESH → DES1, DES2 · Adobe `AWAITING_SPEND_DECISION` (đối chiếu từng người); nháp D01 ENG1·ChatGPT Team, D02 DES2·Slack, nháp nhóm G04 ENGH → ENG1, ENG3 · Adobe. Phiếu: T01 ENG1 (R06, R14), T02 ENG3 (R15, R22), T03 DES3 (R16, R17).
 
@@ -125,38 +125,38 @@ Request nhóm: G01 ENGH → ENG1, ENG2 · Google Workspace `COMPLETED`; G02 ENGH
 
 Sáu nguồn usage, mỗi nguồn là **file theo định dạng thật của hãng** (header nguyên văn trong research `Docs/Research-AI/vendors/nguon-usage-theo-vendor-2026-12-02.md` §3, danh tính giả = email 18 người v5; sinh bởi `steps/vendor-files.ts`), tạo nguồn qua API với mẫu cột đúng header đó rồi nhập và xác nhận qua API; cửa sổ 120 ngày kết thúc hôm qua:
 
-| Ứng dụng | File | Cột đọc | Hãng tả được |
-| --- | --- | --- | --- |
-| Microsoft 365 | Office 365 active user detail (24 cột) | `User Principal Name` · `Exchange Last Activity Date` | hoạt động + vắng |
-| Jira | Export users | `Email` · `Last seen in Jira - saas-sentry-demo` (ô trống và chữ `Never`) | hoạt động + vắng |
-| Figma | nhật ký hoạt động (sự kiện từng dòng; **giả định nhật ký đầy đủ của workspace**) | `Email` · `Date (UTC)` · `Event` | chi tiết sự kiện |
-| Adobe | Export users list to CSV (17 cột) | `Email` | chỉ danh sách thành viên |
-| GitHub | thành viên tổ chức, **xuất 10 ngày trước** (nguồn STALE) | `Email` | chỉ danh sách thành viên |
-| ChatGPT Business | Members › Export CSV (`name,email,role,seat_type`) | `email` | chỉ danh sách thành viên |
+| Ứng dụng         | File                                                                             | Cột đọc                                                                   | Hãng tả được             |
+| ---------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------ |
+| Microsoft 365    | Office 365 active user detail (24 cột)                                           | `User Principal Name` · `Exchange Last Activity Date`                     | hoạt động + vắng         |
+| Jira             | Export users                                                                     | `Email` · `Last seen in Jira - saas-sentry-demo` (ô trống và chữ `Never`) | hoạt động + vắng         |
+| Figma            | nhật ký hoạt động (sự kiện từng dòng; **giả định nhật ký đầy đủ của workspace**) | `Email` · `Date (UTC)` · `Event`                                          | chi tiết sự kiện         |
+| Adobe            | Export users list to CSV (17 cột)                                                | `Email`                                                                   | chỉ danh sách thành viên |
+| GitHub           | thành viên tổ chức, **xuất 10 ngày trước** (nguồn STALE)                         | `Email`                                                                   | chỉ danh sách thành viên |
+| ChatGPT Business | Members › Export CSV (`name,email,role,seat_type`)                               | `email`                                                                   | chỉ danh sách thành viên |
 
 Canva không có nguồn (Teams không có báo cáo theo người). **Chờ gói tool-vendor** (ghi ở SEED-TABLE §3.10, D-46): file Leaderboard của ChatGPT (`Tokens > 0` trong cửa sổ, cần ngữ nghĩa `ACTIVE_IN_WINDOW`), ghép Members + Leaderboard ra G3/G4, XLSX, kênh usage theo tài khoản.
 
 **Kết quả đo thật (ngày 01/12/2026), theo ghế** (trạng thái ghế của luật → khuyến nghị):
 
-| Ứng dụng | Người giữ | Trạng thái ghế | Khuyến nghị / ghi chú |
-| --- | --- | --- | --- |
-| Microsoft 365 | DESH | `INACTIVE` 79 ngày | **G4** `REVIEW`, chờ DESH quyết |
-| Microsoft 365 | ITA2 | `INACTIVE` (chưa từng dùng, ô trống) | **G3**, `WAITING_FOR_HEAD` (phòng ITO không có trưởng phòng) |
-| Microsoft 365 | CEO, ENGH, FIN1, FINH, ITA1 | `ACTIVE` (1–4 ngày) | an toàn |
-| Microsoft 365 | ENG3 (cấp hôm nay), ITA3 (nghỉ) | `EXCLUDED` | ghế mới / bàn giao |
-| Jira | ENG5 | `INACTIVE` (chữ `Never`) | **G3** `ACTION`, chờ quyết |
-| Jira | FIN1 | `INACTIVE` 65 ngày | **G4** `REVIEW` đã **miễn trừ 90 ngày** (`CLOSED/EXEMPTED`) |
-| Jira | ENGH, ITA1 | `ACTIVE` | an toàn |
-| Jira | ENG2 (cấp hôm nay) | `EXCLUDED` | ghế mới |
-| Figma | FINH | `INACTIVE` 95 ngày | **G4** `ACTION`, **đã quyết thu hồi** (ân hạn 7 ngày, tác vụ `QUEUED`) |
-| Figma | ITA2 | `ACTIVE` | an toàn |
-| Figma | CEO | `UNMATCHED_IDENTITY` | định danh trong file không khớp ai: không khuyến nghị |
-| Figma | DES1, FIN1 | `EXCLUDED` (ghế mới) | bẫy ghế mới 5 ngày / hôm nay |
-| Adobe, ChatGPT Team | DESH, ITA2, ITA1 | `INSUFFICIENT_EVIDENCE` | chỉ danh sách thành viên: chỉ G1/G2 |
-| GitHub | ENG5, ENGH, ITA1 | `INSUFFICIENT_EVIDENCE`, cổng `STALE_SOURCE` | nguồn cũ 10 ngày: không đánh giá |
-| ENG4 (nghỉ đột ngột) | Figma, GitHub, ChatGPT Plus | `EXCLUDED` | **G2** ×3 `RECLAIM_DECIDED` (có tác vụ thu hồi) |
-| Google Workspace, Slack, Zoom, Canva | mọi người giữ | `NO_DATA` / `EXCLUDED` | ứng dụng không có nguồn: không kết luận |
-| Mọi ứng dụng còn ghế dư | — | — | **G1** mức ứng dụng ×10 (ghế mua chưa cấp) |
+| Ứng dụng                             | Người giữ                       | Trạng thái ghế                               | Khuyến nghị / ghi chú                                                  |
+| ------------------------------------ | ------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------- |
+| Microsoft 365                        | DESH                            | `INACTIVE` 79 ngày                           | **G4** `REVIEW`, chờ DESH quyết                                        |
+| Microsoft 365                        | ITA2                            | `INACTIVE` (chưa từng dùng, ô trống)         | **G3**, `WAITING_FOR_HEAD` (phòng ITO không có trưởng phòng)           |
+| Microsoft 365                        | CEO, ENGH, FIN1, FINH, ITA1     | `ACTIVE` (1–4 ngày)                          | an toàn                                                                |
+| Microsoft 365                        | ENG3 (cấp hôm nay), ITA3 (nghỉ) | `EXCLUDED`                                   | ghế mới / bàn giao                                                     |
+| Jira                                 | ENG5                            | `INACTIVE` (chữ `Never`)                     | **G3** `ACTION`, chờ quyết                                             |
+| Jira                                 | FIN1                            | `INACTIVE` 65 ngày                           | **G4** `REVIEW` đã **miễn trừ 90 ngày** (`CLOSED/EXEMPTED`)            |
+| Jira                                 | ENGH, ITA1                      | `ACTIVE`                                     | an toàn                                                                |
+| Jira                                 | ENG2 (cấp hôm nay)              | `EXCLUDED`                                   | ghế mới                                                                |
+| Figma                                | FINH                            | `INACTIVE` 95 ngày                           | **G4** `ACTION`, **đã quyết thu hồi** (ân hạn 7 ngày, tác vụ `QUEUED`) |
+| Figma                                | ITA2                            | `ACTIVE`                                     | an toàn                                                                |
+| Figma                                | CEO                             | `UNMATCHED_IDENTITY`                         | định danh trong file không khớp ai: không khuyến nghị                  |
+| Figma                                | DES1, FIN1                      | `EXCLUDED` (ghế mới)                         | bẫy ghế mới 5 ngày / hôm nay                                           |
+| Adobe, ChatGPT Team                  | DESH, ITA2, ITA1                | `INSUFFICIENT_EVIDENCE`                      | chỉ danh sách thành viên: chỉ G1/G2                                    |
+| GitHub                               | ENG5, ENGH, ITA1                | `INSUFFICIENT_EVIDENCE`, cổng `STALE_SOURCE` | nguồn cũ 10 ngày: không đánh giá                                       |
+| ENG4 (nghỉ đột ngột)                 | Figma, GitHub, ChatGPT Plus     | `EXCLUDED`                                   | **G2** ×3 `RECLAIM_DECIDED` (có tác vụ thu hồi)                        |
+| Google Workspace, Slack, Zoom, Canva | mọi người giữ                   | `NO_DATA` / `EXCLUDED`                       | ứng dụng không có nguồn: không kết luận                                |
+| Mọi ứng dụng còn ghế dư              | —                               | —                                            | **G1** mức ứng dụng ×10 (ghế mua chưa cấp)                             |
 
 Tổng khuyến nghị: G1 ×10, G2 ×3, G3 ×2, G4 ×3. Trạng thái ghế: `ACTIVE` 8, `INACTIVE` 5, `NO_DATA` 13, `UNMATCHED_IDENTITY` 1, `INSUFFICIENT_EVIDENCE` 6, `EXCLUDED` 18. Review tài khoản vendor: `COLLECTOR_UNLISTED` 1 (Claude Code), `NO_ASSIGNMENT` 1, `UNMATCHED_IDENTITY` 1 (định danh cũ trong file Figma).
 
