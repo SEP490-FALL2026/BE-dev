@@ -22,12 +22,18 @@ export class InvoiceReconciliationService {
   async get(id: string) {
     const source = await this.invoices.reconciliationSource(id);
     if (!source) throw new InvoiceReconciliationNotFoundError();
-    return { reconciliation: await this.evaluate(source) };
+    return {
+      reconciliation:
+        'snapshot' in source
+          ? { ...source.snapshot, basis: 'AT_CONFIRMATION' as const }
+          : { ...(await this.evaluate(source)), basis: 'CURRENT' as const },
+    };
   }
 
   async snapshotOf(tx: DbTx, invoiceId: string) {
     const source = await this.invoices.reconciliationSource(invoiceId, tx);
     if (!source) throw new InvoiceReconciliationNotFoundError();
+    if ('snapshot' in source) return source.snapshot;
     return this.evaluate(source, tx);
   }
 

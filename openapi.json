@@ -144910,7 +144910,8 @@
                     "maxItems": 3,
                     "type": "array",
                     "items": { "type": "string", "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT"] }
-                  }
+                  },
+                  "basis": { "type": "string", "enum": ["AT_CONFIRMATION", "CURRENT"] }
                 },
                 "required": ["rows", "flags"],
                 "additionalProperties": false

@@ -11,6 +11,8 @@ import { dongView } from '../purchase-invoice/purchase-invoice.mapper';
 import { mismatchesOfRow } from '../purchase-invoice/purchase-invoice-match.policy';
 import { PurchaseInvoicePlanService } from '../purchase-invoice/purchase-invoice-plan.service';
 import { PurchaseInvoiceRepo, type PurchaseInvoiceRow } from '../purchase-invoice/purchase-invoice.repo';
+import { confirmedSnapshotOf } from '../purchase-invoice/confirmation/purchase-invoice-confirmation.policy';
+import type { PurchaseInvoiceReconciliationSnapshot } from './requests-invoice-reconciliation.types';
 
 type Amount = { amount: string; currency: string };
 
@@ -45,9 +47,11 @@ export class RequestsPurchaseInvoiceReadApi {
   async reconciliationSource(
     id: string,
     tx?: DbTx,
-  ): Promise<PurchaseInvoiceReconciliationSource | null> {
+  ): Promise<PurchaseInvoiceReconciliationSource | { snapshot: PurchaseInvoiceReconciliationSnapshot } | null> {
     const invoice = await this.invoices.find(id, tx);
     if (!invoice) return null;
+    const snapshot = confirmedSnapshotOf(invoice);
+    if (snapshot) return { snapshot };
 
     const serviceDate = fromDateColumn(invoice.serviceMonth);
     const documents = await this.invoices.documentsOf([id], tx);
