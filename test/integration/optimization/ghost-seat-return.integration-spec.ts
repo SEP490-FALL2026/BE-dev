@@ -37,7 +37,11 @@ const reclaim = (account: ApiAccount, id: string) =>
 
 /** A G4 waiting for the head of a department; the head reclaims it at once and the task is returned with its id. */
 const reclaimed = async (tag: string, group: 'G3' | 'G4' = 'G4') => {
-  const dept = await w.headedDepartment(`P-${tag}`);
+  const dept = await w.headedDepartment(`P-${tag}`, null);
+  await w.ctx.sql.query('UPDATE departments SET it_admin_employee_id = $2 WHERE id = $1', [
+    dept.departmentId,
+    w.worldItAdmin.employeeId,
+  ]);
   const seat = await w.seatIn(`E-${tag}`, dept.departmentId);
   const rec = await w.seedRecommendation({
     group,
@@ -97,7 +101,7 @@ describe('the return of the IT Admin and the end of a reclaim the head decided (
     await w.leave(leaver.employeeId);
     await w.runRules();
     const [g2] = await w.g2Of(leaver.employeeId);
-    expect(w.codeOf(await giveBack(w.worldItAdmin.account, g2.id).expect(409))).toBe('GHOST_SEAT.NOT_RETURNABLE');
+    expect(w.codeOf(await giveBack(w.it1, g2.id).expect(409))).toBe('GHOST_SEAT.NOT_RETURNABLE');
   });
 
   it('AC-10 (re-decision): after a return the head reclaims again 3 days later: the same first day, no second notice to the holder, and the reason is added to the same live task without a 23505', async () => {
@@ -143,6 +147,11 @@ describe('the return of the IT Admin and the end of a reclaim the head decided (
   it('return while working: the IT Admin who took the task may return it (cancelled); another IT Admin is refused (409 TASK_IN_PROGRESS) and nothing changes', async () => {
     const mine = await reclaimed('RT4');
     const theirs = await reclaimed('RT4B');
+    await request(w.server())
+      .post(`/api/v1/departments/${theirs.dept.departmentId}/it-substitutes`)
+      .set({ Authorization: `Bearer ${w.admin}` })
+      .send({ substituteEmployeeId: it2.employeeId, reason: 'Return fixture coverage' })
+      .expect(201);
     const notBefore = (await w.ghostRows('id = $1', [mine.rec]))[0].revocation_not_before ?? '';
     const pretend = pretendBusinessToday(w.ctx.app, notBefore);
     await w.claim(mine.taskId, w.worldItAdmin.account).expect(200);
@@ -161,6 +170,11 @@ describe('the return of the IT Admin and the end of a reclaim the head decided (
 
   it('AC-12, AC-13 (Q-95, DA6-25): a task closed as failed leaves it RECLAIM_DECIDED; another IT Admin reclaims it again: a new task with the old first day, no notice, the duty with the head who decided', async () => {
     const { dept, seat, rec, taskId } = await reclaimed('RT5');
+    await request(w.server())
+      .post(`/api/v1/departments/${dept.departmentId}/it-substitutes`)
+      .set({ Authorization: `Bearer ${w.admin}` })
+      .send({ substituteEmployeeId: it2.employeeId, reason: 'Reclaim fixture coverage' })
+      .expect(201);
     const notBefore = (await w.ghostRows('id = $1', [rec]))[0].revocation_not_before ?? '';
     const pretend = pretendBusinessToday(w.ctx.app, notBefore);
     await w.claim(taskId, w.worldItAdmin.account).expect(200);
