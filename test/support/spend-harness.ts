@@ -27,6 +27,8 @@ export interface PaidSpec {
   /** The year the amount is counted in. */
   year?: number;
   currency?: string;
+  /** The months of use the request asks for; `null` asks for a right with no end, as a member's is. One month when not given (`QĐ-111i`). */
+  termMonths?: number | null;
 }
 
 export interface BudgetSpec {
@@ -120,10 +122,11 @@ export class SpendHarness extends BudgetHarness {
       `SELECT provisioning_type::text FROM plans WHERE id = $1`,
       [planId],
     );
+    const termMonths = spec.termMonths === undefined ? 1 : spec.termMonths;
     const sent = await this.sent(
       unit.member,
       planId,
-      kind.rows[0]?.provisioning_type === 'K4' ? {} : { termMonths: 1 },
+      kind.rows[0]?.provisioning_type === 'K4' || termMonths === null ? {} : { termMonths },
     );
     await this.decide(sent.id, { decision: 'APPROVE' }, unit.head.account).expect(200);
     await this.setPayments(sent.id, spec);

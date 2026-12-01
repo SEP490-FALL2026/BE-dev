@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { addDays } from '../../../src/core/business-date';
 import type { Department, Person } from '../../support/request-harness';
 import { TransferHarness } from '../../support/transfer-harness';
 
@@ -111,7 +112,7 @@ describe('the head of a department that starts next year, after the review (inte
       groundsNote: h.groundsNote,
     });
 
-    const early = await h.rescheduleTransfer(recorded.id, { newEffectiveOn: h.day(30), ...why });
+    const early = await h.rescheduleTransfer(recorded.id, { newEffectiveOn: addDays(start, -1), ...why });
     const later = await h.rescheduleTransfer(recorded.id, { newEffectiveOn: `${h.next}-01-08`, ...why });
 
     expect([early.status, h.codeOf(early)]).toEqual([422, 'DEPARTMENT_TRANSFER.DEPARTMENT_NOT_YET_EFFECTIVE']);
