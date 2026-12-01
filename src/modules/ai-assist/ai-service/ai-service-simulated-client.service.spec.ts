@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { PDFDict, PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import {
   accessRequestAnalysisRequestV2Schema,
   accessRequestAnalysisResponseV2Schema,
   invoiceExtractionRequestV2Schema,
   invoiceExtractionResponseV2Schema,
 } from './ai-contract-v2.types';
-import { AiServiceUnavailableError } from './ai-service.errors';
+import { AiServiceDocumentUnreadableError, AiServiceUnavailableError } from './ai-service.errors';
 import { SIMULATED_DELAY_MS, SimulatedAiServiceClient } from './ai-service-simulated-client.service';
 /** A client that does not wait, and a clock that reads `times` in turn. */
 function instantClient(...times: number[]) {
@@ -20,6 +21,38 @@ function instantClient(...times: number[]) {
 describe('SimulatedAiServiceClient v2', () => {
   const fixture = (name: string): unknown =>
     JSON.parse(readFileSync(join(process.cwd(), 'test/fixtures/ai-contract-v2', name), 'utf8'));
+
+  async function invoiceWithMarker(payload: unknown) {
+    const input = invoiceExtractionRequestV2Schema.parse(fixture('invoice.request.json'));
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    const info = doc.context.lookup(doc.context.trailerInfo.Info, PDFDict);
+    const marker = 'SLM-SIM-INVOICE:v1:' + Buffer.from(JSON.stringify(payload)).toString('base64url');
+    info.set(PDFName.of('Keywords'), PDFString.of(marker));
+    input.document.contentBase64 = Buffer.from(await doc.save({ useObjectStreams: false })).toString('base64');
+    return input;
+  }
+
+  it('returns the marked invoice only when the payload matches the extraction schema', async () => {
+    const expected = invoiceExtractionResponseV2Schema.parse(fixture('invoice.response.ok.json')).parsed;
+    const { client } = instantClient(0, 1, 2, 3);
+    const signal = new AbortController().signal;
+    const marked = await invoiceWithMarker({ outcome: 'OK', parsed: expected });
+    const invalid = await invoiceWithMarker({ outcome: 'OK', parsed: { sourceText: 'incomplete' } });
+
+    await expect(client.readInvoice(marked, signal)).resolves.toMatchObject({ parsed: expected });
+    await expect(client.readInvoice(invalid, signal)).resolves.toMatchObject({ parsed: { sourceText: '', lines: [] } });
+  });
+
+  it.each([
+    ['UNAVAILABLE', AiServiceUnavailableError],
+    ['UNREADABLE', AiServiceDocumentUnreadableError],
+  ] as const)('simulates %s as a provider error', async (outcome, failure) => {
+    const { client } = instantClient(0, 1);
+    await expect(
+      client.readInvoice(await invoiceWithMarker({ outcome }), new AbortController().signal),
+    ).rejects.toBeInstanceOf(failure);
+  });
 
   it('waits its simulated delay before answering, and aborts when the caller stops', async () => {
     const input = accessRequestAnalysisRequestV2Schema.parse(fixture('analysis.request.json'));
