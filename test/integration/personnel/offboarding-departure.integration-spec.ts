@@ -23,6 +23,7 @@ describe('the departure of a person, the revocations and the closing (integratio
   beforeAll(async () => {
     await h.start();
     des = await h.departmentWithUnit('P-DES');
+    await h.setItAdminInCharge(des, { employeeId: h.it1.employeeId, account: h.it1 });
     h1 = await h.worker(des, 'H1-OD');
     await h.makeHead(des, h1);
     figma = await h.subscription(60, 'K2');
