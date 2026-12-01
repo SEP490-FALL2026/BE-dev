@@ -10,12 +10,12 @@ export const ORG_TEXTS = {
     vi: {
       title: 'Nhân viên nghỉ việc đột xuất',
       message:
-        '{employeeId:name} nghỉ việc đột xuất, có hiệu lực từ {effectiveOn:date}. Truy cập của người này đã bị chặn; cần khóa tài khoản công ty và thu hồi quyền phần mềm.',
+        '{employeeId:person}[, phòng {departmentId:name},] nghỉ việc đột xuất, có hiệu lực từ {effectiveOn:date}. Truy cập của người này đã bị chặn; cần khóa tài khoản công ty và thu hồi quyền phần mềm.',
     },
     en: {
       title: 'Abrupt departure',
       message:
-        '{employeeId:name} is leaving abruptly, effective {effectiveOn:date}. Their access has been blocked; the company account must be locked and software access revoked.',
+        '{employeeId:person}[, department {departmentId:name},] is leaving abruptly, effective {effectiveOn:date}. Their access has been blocked; the company account must be locked and software access revoked.',
     },
   },
   LEAVER_K1_ACCESS_RUNS_ON: {
@@ -34,12 +34,12 @@ export const ORG_TEXTS = {
     vi: {
       title: 'Quá hạn thu hồi quyền của người nghỉ việc',
       message:
-        '{employeeId:name} đã nghỉ việc nhưng còn {rightCount} quyền phần mềm chưa được thu hồi, đã quá hạn {dueOn:date}. Vui lòng xử lý ngay.',
+        '{employeeId:person}[, phòng {departmentId:name},] đã nghỉ việc nhưng còn {rightCount} quyền phần mềm chưa được thu hồi, đã quá hạn {dueOn:date}. Vui lòng xử lý ngay.',
     },
     en: {
       title: 'Revocation overdue for a former employee',
       message:
-        '{employeeId:name} has left but {rightCount} software rights are still not revoked, past the deadline of {dueOn:date}. Please act now.',
+        '{employeeId:person}[, department {departmentId:name},] has left but {rightCount} software rights are still not revoked, past the deadline of {dueOn:date}. Please act now.',
     },
   },
   DEPARTURE_ACCESS_BLOCKED: {
@@ -49,13 +49,13 @@ export const ORG_TEXTS = {
         by: 'audience',
         cases: {
           SUPER_ADMIN:
-            '{employeeId:name} bị từ chối truy cập từ {blockedOn:date}. Vui lòng đánh dấu người này đã nghỉ việc.',
+            '{employeeId:person}[, phòng {departmentId:name},] bị từ chối truy cập từ {blockedOn:date}. Vui lòng đánh dấu người này đã nghỉ việc.',
           IT_ADMIN:
-            '{employeeId:name} bị từ chối truy cập từ {blockedOn:date}. Vui lòng chặn tài khoản email công ty (đặt lại mật khẩu hộp thư, đăng xuất mọi phiên) và mở thu hồi quyền phần mềm trước {revocationDueOn:date}.',
+            '{employeeId:person}[, phòng {departmentId:name},] bị từ chối truy cập từ {blockedOn:date}. Vui lòng chặn tài khoản email công ty (đặt lại mật khẩu hộp thư, đăng xuất mọi phiên) và mở thu hồi quyền phần mềm trước {revocationDueOn:date}.',
           SUPER_ADMIN_AND_IT_ADMIN:
-            '{employeeId:name} bị từ chối truy cập từ {blockedOn:date}. Vui lòng đánh dấu người này đã nghỉ việc, chặn tài khoản email công ty (đặt lại mật khẩu hộp thư, đăng xuất mọi phiên) và mở thu hồi quyền phần mềm trước {revocationDueOn:date}.',
+            '{employeeId:person}[, phòng {departmentId:name},] bị từ chối truy cập từ {blockedOn:date}. Vui lòng đánh dấu người này đã nghỉ việc, chặn tài khoản email công ty (đặt lại mật khẩu hộp thư, đăng xuất mọi phiên) và mở thu hồi quyền phần mềm trước {revocationDueOn:date}.',
         },
-        otherwise: '{employeeId:name} bị từ chối truy cập từ {blockedOn:date}.',
+        otherwise: '{employeeId:person}[, phòng {departmentId:name},] bị từ chối truy cập từ {blockedOn:date}.',
       },
     },
     en: {
@@ -63,13 +63,14 @@ export const ORG_TEXTS = {
       message: {
         by: 'audience',
         cases: {
-          SUPER_ADMIN: '{employeeId:name} is refused access from {blockedOn:date}. Please mark this person as left.',
+          SUPER_ADMIN:
+            '{employeeId:person}[, department {departmentId:name},] is refused access from {blockedOn:date}. Please mark this person as left.',
           IT_ADMIN:
-            '{employeeId:name} is refused access from {blockedOn:date}. Please block the company email account (reset the mailbox password and sign out every session) and open the software revocation by {revocationDueOn:date}.',
+            '{employeeId:person}[, department {departmentId:name},] is refused access from {blockedOn:date}. Please block the company email account (reset the mailbox password and sign out every session) and open the software revocation by {revocationDueOn:date}.',
           SUPER_ADMIN_AND_IT_ADMIN:
-            '{employeeId:name} is refused access from {blockedOn:date}. Please mark this person as left, block the company email account (reset the mailbox password and sign out every session) and open the software revocation by {revocationDueOn:date}.',
+            '{employeeId:person}[, department {departmentId:name},] is refused access from {blockedOn:date}. Please mark this person as left, block the company email account (reset the mailbox password and sign out every session) and open the software revocation by {revocationDueOn:date}.',
         },
-        otherwise: '{employeeId:name} is refused access from {blockedOn:date}.',
+        otherwise: '{employeeId:person}[, department {departmentId:name},] is refused access from {blockedOn:date}.',
       },
     },
   },
@@ -77,12 +78,12 @@ export const ORG_TEXTS = {
     vi: {
       title: 'Chưa khóa tài khoản của người nghỉ việc',
       message:
-        '{employeeId:name} bị chặn truy cập từ {blockedOn:date} nhưng việc khóa tài khoản công ty (đặt lại mật khẩu hộp thư, đăng xuất mọi phiên) vẫn chưa được ghi nhận. Vui lòng thực hiện và ghi nhận ngay.',
+        '{employeeId:person}[, phòng {departmentId:name},] bị chặn truy cập từ {blockedOn:date} nhưng việc khóa tài khoản công ty (đặt lại mật khẩu hộp thư, đăng xuất mọi phiên) vẫn chưa được ghi nhận. Vui lòng thực hiện và ghi nhận ngay.',
     },
     en: {
       title: 'Account of a former employee is not locked yet',
       message:
-        '{employeeId:name} has been blocked since {blockedOn:date}, but locking the company account (reset the mailbox password, sign out every session) is still not recorded. Please do it and record it now.',
+        '{employeeId:person}[, department {departmentId:name},] has been blocked since {blockedOn:date}, but locking the company account (reset the mailbox password, sign out every session) is still not recorded. Please do it and record it now.',
     },
   },
   DEPARTURE_REVOCATION_IT_CLOSE: {
@@ -160,7 +161,7 @@ export const ORG_TEXTS = {
         by: 'recipientIsSubject',
         cases: { true: '{rightCount} quyền phần mềm của phòng cũ của bạn đang được thu hồi.' },
         otherwise:
-          'Thời gian giữ quyền đã hết; {rightCount} quyền phần mềm của {employeeId:name} thuộc phòng cũ đang được thu hồi.',
+          'Thời gian giữ quyền đã hết; {rightCount} quyền phần mềm của {employeeId:person} thuộc phòng cũ đang được thu hồi[ (đã chuyển sang phòng {toDepartmentId:name})].',
       },
     },
     en: {
@@ -169,7 +170,7 @@ export const ORG_TEXTS = {
         by: 'recipientIsSubject',
         cases: { true: '{rightCount} software rights from your old department are being revoked.' },
         otherwise:
-          'The grace period is over; {rightCount} software rights of {employeeId:name} from the old department are being revoked.',
+          'The grace period is over; {rightCount} software rights of {employeeId:person} from the old department are being revoked[ (moved to {toDepartmentId:name})].',
       },
     },
   },

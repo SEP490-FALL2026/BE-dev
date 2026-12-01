@@ -203,7 +203,13 @@ export class PersonnelNotifier {
   ): Promise<boolean> {
     const notice: NoticeParts = {
       subject: { type: 'OFFBOARDING_CASE', id: input.caseId },
-      params: { caseId: input.caseId, employeeId: input.employeeId, dueOn: input.dueOn, rightCount: input.rightCount },
+      params: {
+        caseId: input.caseId,
+        employeeId: input.employeeId,
+        dueOn: input.dueOn,
+        rightCount: input.rightCount,
+        departmentId: input.departmentId,
+      },
       eventKey: `offboarding:${input.caseId}:${input.today}`,
     };
 
@@ -356,7 +362,12 @@ export class PersonnelNotifier {
   async accountLockOverdue(tx: DbTx, input: Common & { caseId: string; blockedOn: BusinessDate }): Promise<boolean> {
     const notice: NoticeParts = {
       subject: { type: 'OFFBOARDING_CASE', id: input.caseId },
-      params: { caseId: input.caseId, employeeId: input.employeeId, blockedOn: input.blockedOn },
+      params: {
+        caseId: input.caseId,
+        employeeId: input.employeeId,
+        blockedOn: input.blockedOn,
+        departmentId: input.departmentId,
+      },
       eventKey: `ACCOUNT_LOCK_OVERDUE:${input.caseId}`,
     };
 

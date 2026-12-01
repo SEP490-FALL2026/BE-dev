@@ -23,6 +23,7 @@ const UUID = '00000000-0000-0000-0000-000000000000';
  */
 const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly string[]>>> = {
   ABRUPT_DEPARTURE_RECORDED: ['departmentId'],
+  ACCOUNT_LOCK_OVERDUE: ['departmentId'],
   BUDGET_ADJUSTMENT_DECIDED: ['costCenterId'],
   BUDGET_PROPOSAL_RETURNED: ['reason'],
   BUDGET_VERSION_DECIDED: ['reason'],
@@ -69,6 +70,7 @@ const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly str
   REQUEST_WAITING_ENDED: ['stepKind'],
   REQUEST_WITHDRAWN: ['reason'],
   RETURN_REQUESTED: ['planId', 'source', 'handoverDueOn'],
+  REVOCATION_OVERDUE: ['departmentId'],
   ROLE_HOLDER_LEAVING: ['departmentId'],
   SAAS_ISSUE_AWAITING_ASSIGNEE: ['departmentId'],
   SERVICE_ACCOUNT_RESPONSIBLE_OVERDUE: ['owningDepartmentId'],
@@ -84,6 +86,7 @@ const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly str
   SUBSCRIPTION_RENEWAL_ALERT: ['renewalId', 'commitment', 'milestoneDays'],
   SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED: ['quantity', 'nextSubscriptionId'],
   SUBSCRIPTION_SEATS_INCREASED: ['requestId'],
+  TRANSFER_RIGHTS_REVOKING: ['toDepartmentId'],
   VENDOR_ACCOUNT_DISCREPANCY_OPENED: ['applicationId', 'vendorId'],
   WITHDRAWAL_AWAITING_IT_CLOSE: [
     'taskId',

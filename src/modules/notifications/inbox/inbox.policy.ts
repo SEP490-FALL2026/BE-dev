@@ -235,9 +235,9 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   // mailbox and sign out every session; the mailbox is not locked yet, that is item 1b) and to open the revocation by `revocationDueOn`;
   // `SUPER_ADMIN_AND_IT_ADMIN` is the one notice of a Super Admin who must do both (no IT Admin of the department can act). `blockedOn` is the
   // first day the person is refused. `ACCOUNT_LOCK_OVERDUE` says item 1a of a departure blocked now was still not recorded at the end of the day `blockedOn`.
-  REVOCATION_OVERDUE: ['caseId', 'employeeId', 'dueOn', 'rightCount'],
+  REVOCATION_OVERDUE: ['caseId', 'employeeId', 'dueOn', 'rightCount', 'departmentId'],
   DEPARTURE_ACCESS_BLOCKED: ['caseId', 'employeeId', 'departmentId', 'blockedOn', 'revocationDueOn', 'audience'],
-  ACCOUNT_LOCK_OVERDUE: ['caseId', 'employeeId', 'blockedOn'],
+  ACCOUNT_LOCK_OVERDUE: ['caseId', 'employeeId', 'blockedOn', 'departmentId'],
   // MF-3 (`QĐ-110p`): the grace of a transfer; `audience` is the mover, a head or an IT Admin of one of the two departments.
   TRANSFER_GRACE_STARTED: ['transferId', 'employeeId', 'fromDepartmentId', 'toDepartmentId', 'graceEndsOn', 'audience'],
   TRANSFER_GRACE_ENDING: ['transferId', 'employeeId', 'graceEndsOn'],

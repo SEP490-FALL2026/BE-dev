@@ -217,7 +217,7 @@ describe('InboxViewService', () => {
 
   describe('when the viewer is the employee the notice is about (R-3)', () => {
     const MANAGER = '66666666-6666-4666-8666-666666666666';
-    const people = (): NotificationNameSource => sourceOf(['EMPLOYEE'], { [EMPLOYEE]: 'An Nguyen' });
+    const people = (): NotificationNameSource => sourceOf(['EMPLOYEE', 'EMPLOYEE_DETAIL'], { [EMPLOYEE]: 'An Nguyen' });
     const updated = record({
       code: 'EMPLOYEE_PROFILE_UPDATED',
       subjectType: 'EMPLOYEE',

@@ -22,3 +22,6 @@ Mỗi kỳ vọng test có sẵn thay đổi (hoặc chuyển file, không xóa)
 | T7 | `src/modules/requests/cancellation/beneficiary-gone-it-notice.service.spec.ts:56` | `notifies usable in-charge IT Admin` | Thêm `departmentId`, `requesterEmployeeId` vào `params` kỳ vọng | SPEC §4.6, I-4 |
 | T7 | `test/integration/requests/beneficiary-gone-cancellation.integration-spec.ts:215` | `REQUEST_BENEFICIARY_GONE_IT_CHECK` `toEqual` | Thêm `departmentId`, `requesterEmployeeId: null` | SPEC §4.6, I-4 |
 | T7 | `test/integration/licensing/provisioning-department-and-role.integration-spec.ts:249` | `IT_ADMIN_SELF_EXECUTED` `toEqual` | Thêm `taskKind: 'GRANT'`, `planId: foreignSubscription.planId` | SPEC §4.7, R2-5 |
+| T8 | `test/integration/personnel/departure-block-moment.integration-spec.ts:397` | `ACCOUNT_LOCK_OVERDUE` `toEqual` | Thêm `departmentId: u.department.id` | SPEC §4.8, R2-5 |
+| T8 | `test/integration/personnel/departure-revocation-deadline.integration-spec.ts:249` | `REVOCATION_OVERDUE` `toEqual` | Thêm `departmentId: des.id` | SPEC §4.8, R2-5 |
+| T8 | `src/modules/notifications/inbox/inbox-view.service.spec.ts:220` | `people()` mock `NotificationNameSource` | Thêm `'EMPLOYEE_DETAIL'` vào `sourceOf` vì `TRANSFER_RIGHTS_REVOKING` nhánh IT dùng `:person` | SPEC §3.1, §4.8 |

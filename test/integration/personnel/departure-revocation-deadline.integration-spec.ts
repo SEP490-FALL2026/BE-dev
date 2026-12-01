@@ -251,6 +251,7 @@ describe('the deadline of the revocations of a departure (integration, real Post
         employeeId: person.employeeId,
         dueOn: '2026-10-01',
         rightCount: 2,
+        departmentId: des.id,
       });
       expect(await eventsOf(wire.id)).toEqual([{ actor_kind: 'SYSTEM' }, { actor_kind: 'SYSTEM' }]);
       // It only tells: no task opened, no seat taken away, the case unchanged.
