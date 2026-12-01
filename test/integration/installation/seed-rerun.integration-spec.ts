@@ -4,6 +4,8 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { AddressInfo, Server } from 'node:net';
 import type { SeedCommandArguments } from '../../../src/cli/seed/seed.arguments';
+import { businessDateAt } from '../../../src/core/business-date';
+import { dayOffset } from '../../../src/cli/seed/demo-dates';
 import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
 import type { FetchLike } from '../../../src/cli/seed/demo-api-client';
 import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
@@ -47,6 +49,9 @@ const EXPECTED_COUNTS = {
   spendQueue: { NONE: 3, USES_RESERVE: 2, BLOCKED: 2 },
   overrides: 5,
   revocationsOfTheLeaver: 3,
+  retiredApplications: 1,
+  // SBF-11: the supplement waits for the spending approver, the transfer was approved (there is no draft of an adjustment).
+  budgetAdjustments: { PENDING: 1, APPROVED: 1 },
   devices: 9,
   officeActivations: 4,
   budgetVersionsOfTheYear: { APPROVED: 4 },
@@ -55,7 +60,24 @@ const EXPECTED_COUNTS = {
   saasIssues: { NEW: 2, IN_PROGRESS: 1, WAITING_PROVIDER: 1, RESOLVED: 1 },
   returns: { AWAITING_REVOCATION: 2, COMPLETED: 1 },
   renewals: { OUTCOME_RECORDED: 1 },
+  // SEED-TABLE §6 rows S0–S3 make: the devices by state, the questions of POL-MF1, the reply of R06, the weekly cap, and the floor of the end dates.
+  devicesByState: {
+    ACTIVE: 2,
+    AWAITING_ACKNOWLEDGEMENT: 1,
+    STOP_REQUESTED: 1,
+    IN_STOCK: 2,
+    BROKEN: 1,
+    AWAITING_RETURN: 1,
+    RETIRED: 1,
+  },
+  policyMf1WithTheTwoCrossCheckQuestions: 1,
+  repliesToR06: 1,
+  peopleOverTheWeeklyCap: 0,
+  endDatesBeforeTheFloor: 0,
 };
+
+/** At most this many new Requests a person is named in during the week of the seed (the cap of the system is 10, SEED-TABLE §0). */
+const WEEKLY_CAP_OF_THE_DATASET = 8;
 
 describe('ops:seed reruns over a slow database connection (A-04, real API and PostgreSQL)', () => {
   /** One way; a round trip costs twice this. */
@@ -120,7 +142,11 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
    * The first run and the second must give the same figures: a rerun writes nothing.
    */
   async function datasetCounts() {
-    const one = async (sql: string): Promise<number> => Number((await ctx.sql.query<{ n: string }>(sql)).rows[0].n);
+    const one = async (sql: string, params: unknown[] = []): Promise<number> =>
+      Number((await ctx.sql.query<{ n: string }>(sql, params)).rows[0].n);
+    // SEED-TABLE §0: nothing in use ends before max(30/12 of the year, D0 + 45); D0 is the business day of the run, today.
+    const today = businessDateAt(new Date(), 'Asia/Ho_Chi_Minh');
+    const floor = [`${today.slice(0, 4)}-12-30`, dayOffset(today, 45)].sort().pop()!;
     const grouped = async (sql: string): Promise<Record<string, number>> =>
       Object.fromEntries(
         (await ctx.sql.query<{ k: string; n: string }>(sql)).rows.map((row) => [row.k, Number(row.n)]),
@@ -130,8 +156,11 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       departments: await one('SELECT count(*) AS n FROM departments'),
       employees: await one('SELECT count(*) AS n FROM employees'),
       catalog: {
-        applications: await one('SELECT count(*) AS n FROM applications'),
-        plans: await one('SELECT count(*) AS n FROM plans'),
+        // SEED-TABLE §2 counts the catalog in use; the application IT stopped using (§3.12) is counted beside it.
+        applications: await one('SELECT count(*) AS n FROM applications WHERE retired_at IS NULL'),
+        plans: await one(
+          'SELECT count(*) AS n FROM plans p JOIN applications a ON a.id = p.application_id WHERE a.retired_at IS NULL',
+        ),
         subscriptions: await one('SELECT count(*) AS n FROM subscriptions'),
         lots: await one('SELECT count(*) AS n FROM license_lots'),
       },
@@ -163,6 +192,8 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
            JOIN license_assignments la ON la.id = p.assignment_id JOIN employees e ON e.id = la.employee_id
           WHERE p.kind = 'REVOKE' AND e.employee_code = 'NV-ENG4' AND p.status IN ('QUEUED', 'IN_PROGRESS')`,
       ),
+      retiredApplications: await one('SELECT count(*) AS n FROM applications WHERE retired_at IS NOT NULL'),
+      budgetAdjustments: await grouped(`SELECT state::text AS k, count(*) AS n FROM budget_adjustments GROUP BY 1`),
       devices: await one('SELECT count(*) AS n FROM managed_devices'),
       officeActivations: await one('SELECT count(*) AS n FROM device_activations'),
       budgetVersionsOfTheYear: await grouped(
@@ -175,6 +206,49 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       saasIssues: await grouped(`SELECT state::text AS k, count(*) AS n FROM saas_issues GROUP BY 1`),
       returns: await grouped(`SELECT state::text AS k, count(*) AS n FROM return_requests GROUP BY 1`),
       renewals: await grouped(`SELECT state::text AS k, count(*) AS n FROM subscription_renewals GROUP BY 1`),
+      // A device is told apart by what the screens show: a holder who did not sign yet, an open request to stop collecting, or none of these.
+      devicesByState: await grouped(
+        `SELECT CASE
+                  WHEN d.retired_at IS NOT NULL THEN 'RETIRED'
+                  WHEN d.condition = 'BROKEN' THEN 'BROKEN'
+                  WHEN r.id IS NULL AND EXISTS (SELECT 1 FROM device_return_tasks t WHERE t.device_id = d.id AND t.state = 'OPEN') THEN 'AWAITING_RETURN'
+                  WHEN r.id IS NULL THEN 'IN_STOCK'
+                  WHEN EXISTS (SELECT 1 FROM device_stop_requests s WHERE s.registration_id = r.id AND s.state = 'OPEN') THEN 'STOP_REQUESTED'
+                  WHEN r.acknowledged_from IS NULL THEN 'AWAITING_ACKNOWLEDGEMENT'
+                  ELSE 'ACTIVE'
+                END AS k, count(*) AS n
+           FROM managed_devices d LEFT JOIN device_registrations r ON r.device_id = d.id AND r.ended_at IS NULL GROUP BY 1`,
+      ),
+      // The policy in force holds the two questions of the cross-check (`1.2-08` at the need step, `1.7-08` at the spend step).
+      policyMf1WithTheTwoCrossCheckQuestions: await one(
+        `SELECT count(*) AS n
+           FROM (SELECT DISTINCT ON (v.policy_id) v.content FROM policy_versions v JOIN policies p ON p.id = v.policy_id
+                  WHERE p.code = 'POL-MF1' AND v.version_number IS NOT NULL ORDER BY v.policy_id, v.version_number DESC) latest
+          WHERE jsonb_path_exists(content, '$.steps[*].checklist[*] ? (@.code == "1.2-08")')
+            AND jsonb_path_exists(content, '$.steps[*].checklist[*] ? (@.code == "1.7-08")')`,
+      ),
+      repliesToR06: await one(
+        `SELECT count(*) AS n FROM access_request_replies rp JOIN access_requests r ON r.id = rp.request_id
+          WHERE r.business_reason LIKE '[W8-R06]%' AND rp.note <> ''`,
+      ),
+      // Requests a person is named in (a Request of one person, or a line of a group Request), counted as the limit of the week counts them.
+      peopleOverTheWeeklyCap: await one(
+        `SELECT count(*) AS n FROM (
+           SELECT b.employee_id
+             FROM access_request_beneficiaries b
+             JOIN access_requests r ON r.id = b.request_id
+             LEFT JOIN access_request_lines l ON l.request_id = b.request_id AND l.employee_id = b.employee_id
+            WHERE r.state <> 'DRAFT'
+              AND ((r.type = 'GRANT' AND r.limit_exemption IS NULL)
+                OR (r.type = 'GROUP_GRANT' AND l.employee_id IS NOT NULL AND l.limit_exemption IS NULL))
+            GROUP BY b.employee_id HAVING count(*) > $1) over_cap`,
+        [WEEKLY_CAP_OF_THE_DATASET],
+      ),
+      endDatesBeforeTheFloor: await one(
+        `SELECT (SELECT count(*) FROM subscriptions WHERE end_date < $1::date)
+              + (SELECT count(*) FROM license_assignments WHERE expected_end_date < $1::date) AS n`,
+        [floor],
+      ),
     };
   }
 
