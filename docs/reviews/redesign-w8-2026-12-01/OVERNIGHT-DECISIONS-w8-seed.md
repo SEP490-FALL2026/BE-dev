@@ -216,3 +216,49 @@ Quy ước: mỗi mục `D-n` có câu hỏi, phương án, phương án đã ch
   đã hỏng hoặc `skip` trên `dev` trước nhánh này (baseline nightly 29/11), cần vòng viết lại flow riêng.
 - `seed-check-runtime.integration-spec` và `seed.integration-spec` (phòng `DES` thay `OPS`) sửa theo số đếm thật của v5 sau khi CI báo (run `46578316209`).
 - Giới hạn thời gian: seed v5 đầy đủ 120–190 s trên máy local, dưới giới hạn 600000 ms của `it` seed tích hợp; giữ nguyên giới hạn.
+
+## Vòng SR2 (02/12/2026, sau review Opus r1 `review-seed-opus-r1.md`; điều phối chốt, Owner có thể đảo)
+
+### D-33 — Đề xuất ngân sách `RETURNED` của DES nằm ở kỳ Y+2 đang mở (SR2-I2)
+
+- **Câu hỏi:** DES `PROPOSAL_RETURNED` ở năm Y+1, nhưng seed khóa kỳ Y+1 để gửi phiên bản FIN/ITO; `POST /budget-proposals/:id/resubmission` cần kỳ đang mở (409 `BUDGET_CYCLE.LOCKED`), nên ca "DESH sửa gửi lại" (SEED-TABLE §3.9) không làm được.
+- **Đã chọn:** điều phối chốt: đặt đề xuất `RETURNED` của DES vào kỳ Y+2 (`afterNext: true`, kỳ còn mở). Kỳ Y+1 còn 3 mục: ENG `SUBMITTED`, FIN và ITO `SENT`. Hệ quả cho flow: DESH đã có đề xuất ở Y+2, nên flow gửi BM-10 Y+2 bằng người khác hoặc gửi lại đề xuất bị trả (`mf4-budget`).
+- **Hoàn tác:** bỏ `afterNext: true` ở `finance.ts` (DES về Y+1, mất khả năng gửi lại).
+
+### D-34 — Chạy lại ngày D0+1 phải exit 2 và không ghi gì (SR2-I3)
+
+- **Câu hỏi:** PLAN §2 mục 9 và S5 đòi lượt hai exit 2 kể cả qua nửa đêm; code thật: bước collector kiểm `usage` đúng ngày `ctx.today`, sang D0+1 thì coi là chưa có và enroll lại máy, gửi thêm usage (exit 0).
+- **Đã chọn:** sửa code theo PLAN (điều phối chốt): `collector.steps.ts` coi usage của **ngày bất kỳ** của đủ các công cụ của máy là "đã có". Thêm ca đơn vị (usage ngày hôm trước và ngày chạy ⟹ `present`, không gọi enroll/usage) và ca `seed-calendar.integration-spec` chạy lại sau nửa đêm (đồng hồ giả, `exitCode 2`, không bước nào khác `present`, số dòng không đổi).
+- **Đo thật:** seed đầy đủ exit 0; `--continue` cùng ngày exit 2; `--continue` với đồng hồ lệch +1 ngày (tệp nạp `Date` cho cả API, worker và CLI qua `NODE_OPTIONS`, giống cách test tích hợp chỉ giả `Date`) exit 2, "ĐÃ CÓ 103", không ghi gì. Giới hạn: đồng hồ của PostgreSQL không lệch (test tích hợp cũng vậy).
+- **Hoàn tác:** đổi lại điều kiện `hasUsage` thành `row.date === ctx.today` và sửa PLAN §2.9 (lượt hai D0+1 được phép ghi thêm usage).
+
+### D-35 — Mở rộng `seed-rerun` theo SEED-TABLE §6 (SR2-I4)
+
+- Thêm vào `datasetCounts` (lượt 1 và lượt 2 phải bằng `EXPECTED_COUNTS`): thiết bị theo trạng thái (ACTIVE 2, AWAITING_ACKNOWLEDGEMENT 1, STOP_REQUESTED 1, IN_STOCK 2, BROKEN 1, AWAITING_RETURN 1, RETIRED 1), `POL-MF1` bản đang áp có `1.2-08` và `1.7-08`, Request R06 có `replyNote`, số người bị gọi tên quá 8 Request (0), số ngày kết thúc của thuê bao/ghế nhỏ hơn `max(30/12, D0+45)` (0), ứng dụng đã ngừng (1), điều chỉnh ngân sách (PENDING 1, APPROVED 1). Số ứng dụng và gói đếm phần đang dùng (11 và 14) cạnh 1 ứng dụng đã ngừng. Không bỏ và không nới ca nào.
+
+### D-36 — Thuê bao theo tháng kết thúc ≥ `max(30/12, D0+45)`; điểm điều chỉnh chưa qua trừ Zoom (SR2-I5)
+
+- **Đã chọn:** `monthlyDates` đặt `endDate` = ngày muộn hơn giữa `31/12` (hoặc ngày trước ngày thanh toán nếu sang năm sau) và `max(30/12, D0+45)`. Seed 01/12 cho `endDate = 15/01/2027` (trước đây 31/12 < D0+45). Spec fixture dùng `subscriptionTerms` với bốn ngày chạy giả (`2026-11-30`, `2026-12-01`, `2026-12-15`, `2027-03-10`) và kiểm ngày kết thúc thật; ca "kept seats" (bảng không dùng) thay bằng ca "mua" (ghế nền + ghế trống = cột Mua của §2).
+- **Ngoại lệ có chủ ý:** điểm điều chỉnh (7 ngày trước ngày thanh toán của gói tháng) phải chưa qua trên mọi thuê bao **trừ Zoom**, vì `POST /subscription-renewals` chỉ nhận từ điểm điều chỉnh (409 `BEFORE_ADJUSTMENT_POINT`), nên kết quả gia hạn `OUTCOME_RECORDED` của Zoom (D-29) cần Zoom đã tới điểm. Các thuê bao khác `renewalInDays: 20` (điểm ở D0+13).
+- **Hoàn tác:** bỏ `endFloorOf` trong `catalog.steps.ts`.
+
+### D-37 — Phần SEED-TABLE đã dựng thêm và phần còn thiếu, ghi rõ (SR2-I6)
+
+- **Dựng thêm:** (a) ứng dụng đã ngừng: thêm ứng dụng thứ 12 "Skype for Business" (một gói K2, không thuê bao, không ghế) ngoài 11 của §2; `catalog.retirement` chạy (`retiredApplications: ['skype']`). (b) Điều chỉnh ngân sách SBF-11: bước mới `demo.budget-adjustments` (`budget-adjustments.steps.ts`) theo `fixture.budgetAdjustments`: bổ sung ENG `PENDING`, chuyển ENG → DES `APPROVED`. §3.9 ghi "DRAFT, SENT" nhưng điều chỉnh hiện chỉ có `PENDING/APPROVED/REJECTED` (xin là gửi) nên ánh xạ thành `PENDING` và `APPROVED`.
+- **Còn thiếu so với SEED-TABLE (không im lặng):** đèn kỳ chốt ENG/DES/FIN/ITO (`demo.budget-reviews` cần hóa đơn S4 và chốt tháng); phiên bản `CHANGES_REQUESTED` lịch sử của năm Y (không tạo thêm được phiên bản cũ sau khi phiên bản năm đã `APPROVED`; `REJECTED` đã bỏ ở QĐ-111ad); hợp đồng PDF, hóa đơn W8-INV, thẻ phân tích (S4, chờ A3S). Mỗi mục có dòng trong README v5 ("Không dựng được qua API").
+
+### D-38 — `seed:reset` an toàn hơn (SR2-M1, M2)
+
+- Từ chối `--reset` khi `check` exit 1 (bắt `--confirm-reset <tên>` gõ tay: trường hợp địa chỉ loopback là đường hầm tới DB dùng chung mà schema hỏng làm `check` không đọc được `ENVIRONMENT`); in tên database và chờ 3 giây (`delay` tiêm được) trước `migrate reset`; test thêm: `NODE_ENV` khác `development` với `--reset`, `check` exit 1, thứ tự chờ.
+
+### D-39 — `hasLaterPhase` không được che xung đột (SR2-M3)
+
+- Ca đơn vị chứng minh lỗi thật (R41 kẹt ở `AWAITING_SPEND_SUBMISSION/BLOCKED` vẫn báo `present`). Sửa: lượt đầu chỉ `present` khi vị trí hiện tại đạt đích của một pha sau (`reachedByLaterPhase`), ngược lại vẫn là `conflict`.
+
+### D-40 — Bỏ bước chết của v4 (SR2-M4)
+
+- Xóa: `catalog.seat-purchases` (R61), `demo.out-of-process`, `demo.machine-account`, `demo.renewal` (Postman R33), `requests.draft` (một bản nháp của v4, trường `draft`), `personnel.department-substitutes` (v5 không seed người làm thay, D-30) cùng spec và trường fixture. Giữ trong tập `WAITS_FOR_S4` các bước S4 sẽ viết lại (`ai.short-reason`, `ai.analysis-levels`, `demo.contracts`, `demo.purchase-invoices`, `demo.budget-reviews`).
+
+### D-41 — `nightly.yml` nhận `ref` (SR2-I7)
+
+- `workflow_dispatch.inputs.ref` (mặc định `dev`, kiểu string) dùng ở ba bước checkout (`ref: ${{ inputs.ref || 'dev' }}`); lịch chạy Chủ nhật vẫn `dev`. Không đổi gì khác. Chạy: `gh workflow run nightly.yml --ref feat/w8-seed -f ref=feat/w8-seed`.
