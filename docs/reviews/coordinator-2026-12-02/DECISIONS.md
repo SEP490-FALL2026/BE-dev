@@ -148,3 +148,18 @@ Code nguồn chết (`SubscriptionSeatIncreaseService`, nhánh PATCH, preflight 
   và `devices/lifecycle/lifecycle.dto.ts` (ghi chú tình trạng), thu hồi `K1` (checklist `QĐ-111az`), đóng phiếu SaaS, chi/hóa đơn ngoài quy trình.
   Với mỗi chỗ: luật hiện tại ↔ luật mới, mã lỗi khi thiếu tệp (thống nhất một mã), OpenAPI/FE đổi, test; chỗ nào nghiệp vụ không có tệp hợp lý thì hỏi Owner.
   Ghi QĐ mới ở lượt tài liệu cuối (QĐ-121+), cập nhật mô tả API.
+
+## Owner chốt 02/12 (khuya) — seed MF-5 theo Tool + vendor ChatGPT (gộp vào gói tool-vendor)
+
+- **Lịch sử usage của Tool:** thêm thao tác vận hành chỉ cho seed (cùng loại D-44, qua service sở hữu, ghi `docs/rules/operational-commands.md`)
+  lùi ngày xác nhận/enroll của máy demo khoảng 30 ngày; seed gửi usage từng lượt ≤ 7 ngày đúng wire Tool hiện tại. Khoảng 6 máy, đủ **Codex + Claude Code + agy**,
+  đủ ca: dùng đều, ít dùng, không dùng, ngoài allowlist, STALE (> 14 ngày không gửi), trạng thái hạn mức.
+- **agy (`ANTIGRAVITY_CLI`) có trong allowlist** (cờ thử nghiệm giữ nguyên), seed thêm ứng dụng/gói cho agy, có máy gửi usage + trạng thái `FIVE_HOUR`/`DAILY`/`WEEKLY`.
+- **Vendor ChatGPT (Codex):** làm cùng gói tool-vendor — BE thêm `ACTIVE_IN_WINDOW` + hồ sơ nguồn ChatGPT Business Members + Leaderboard; seed file thật nhiều người, đủ G1–G4 cho ChatGPT.
+- Gói tool-vendor: áp `tool-vendor-2026-12-02/REVIEW-opus.md` + phạm vi Tool T-1…T-3 + các mục trên vào SPEC/PLAN ⟹ review độc lập ⟹ giao code.
+
+## Owner chốt 02/12 (khuya) — seed ngân sách chỉ năm hiện hành
+
+- Seed v5 chỉ dựng ngân sách **năm 2026** (năm hiện hành của seed). **Không** seed kỳ/đề xuất/phiên bản của năm sau và năm sau nữa — FE demo tạo năm mới trực tiếp.
+  Gộp vào gói seed `seed-sa-mf23` (Y4): bỏ `nextCycle`, `afterNextCycle`, `nextYear` khỏi fixture và các bước phụ thuộc; kiểm ảnh hưởng tới ngân sách chặt DES/FIN, budget targets,
+  điều chỉnh SBF-11, thẻ AI, số đếm README v5 và mô tả API (`demo/scenarios.md` mục ngân sách năm sau).
