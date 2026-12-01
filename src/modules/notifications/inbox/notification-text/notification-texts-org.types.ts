@@ -205,7 +205,7 @@ export const ORG_TEXTS = {
         by: 'recipientIsSubject',
         cases: { true: 'Hồ sơ của bạn vừa được cập nhật thông tin chính thức.' },
         otherwise:
-          'Hồ sơ của {employeeId:name} vừa được cập nhật thông tin chính thức. Hãy mở hồ sơ để xem nội dung mới.',
+          'Hồ sơ của {employeeId:name}[, phòng {departmentId:name},] vừa được cập nhật thông tin chính thức. Hãy mở hồ sơ để xem nội dung mới.',
       },
     },
     en: {
@@ -214,7 +214,7 @@ export const ORG_TEXTS = {
         by: 'recipientIsSubject',
         cases: { true: "Your profile's official details were just updated." },
         otherwise:
-          "The official details in {employeeId:name}'s profile were updated. Open the profile to see the new details.",
+          "The official details in {employeeId:name}'s profile[ (department {departmentId:name})] were updated. Open the profile to see the new details.",
       },
     },
   },
@@ -224,18 +224,27 @@ export const ORG_TEXTS = {
       message: {
         by: 'eventKind',
         cases: {
-          TRANSFER_RECORDED: '{employeeId:name}: được điều chuyển, có hiệu lực từ {effectiveOn:date}.',
-          TRANSFER_RESCHEDULED: '{employeeId:name}: lịch điều chuyển đổi sang ngày {effectiveOn:date}.',
-          TRANSFER_CANCELLED: '{employeeId:name}: điều chuyển dự kiến ngày {effectiveOn:date} đã bị hủy.',
-          LONG_LEAVE_STARTED: '{employeeId:name}: bắt đầu nghỉ dài hạn từ {effectiveOn:date}.',
-          LONG_LEAVE_RETURN_DATE_CHANGED: '{employeeId:name}: ngày dự kiến quay lại đổi sang {effectiveOn:date}.',
-          LONG_LEAVE_RETURNED: '{employeeId:name}: đã quay lại làm việc ngày {effectiveOn:date}.',
-          DEPARTURE_RECORDED: '{employeeId:name}: đã ghi nhận nghỉ việc, có hiệu lực từ {effectiveOn:date}.',
-          DEPARTURE_LAST_DAY_CHANGED: '{employeeId:name}: ngày nghỉ việc đổi sang {effectiveOn:date}.',
-          DEPARTURE_CANCELLED: '{employeeId:name}: việc nghỉ việc dự kiến ngày {effectiveOn:date} đã bị hủy.',
-          DEPARTURE_MARKED_LEFT: '{employeeId:name}: đã được đánh dấu nghỉ việc.',
+          TRANSFER_RECORDED:
+            '{employeeId:name}: được điều chuyển[ sang phòng {departmentId:name}], có hiệu lực từ {effectiveOn:date}.',
+          TRANSFER_RESCHEDULED:
+            '{employeeId:name}: lịch điều chuyển[ sang phòng {departmentId:name}] đổi sang ngày {effectiveOn:date}.',
+          TRANSFER_CANCELLED:
+            '{employeeId:name}: điều chuyển[ sang phòng {departmentId:name}] dự kiến ngày {effectiveOn:date} đã bị hủy.',
+          LONG_LEAVE_STARTED:
+            '{employeeId:name}[, phòng {departmentId:name}]: bắt đầu nghỉ dài hạn từ {effectiveOn:date}.',
+          LONG_LEAVE_RETURN_DATE_CHANGED:
+            '{employeeId:name}[, phòng {departmentId:name}]: ngày dự kiến quay lại đổi sang {effectiveOn:date}.',
+          LONG_LEAVE_RETURNED:
+            '{employeeId:name}[, phòng {departmentId:name}]: đã quay lại làm việc ngày {effectiveOn:date}.',
+          DEPARTURE_RECORDED:
+            '{employeeId:name}[, phòng {departmentId:name}]: đã ghi nhận nghỉ việc, có hiệu lực từ {effectiveOn:date}.',
+          DEPARTURE_LAST_DAY_CHANGED:
+            '{employeeId:name}[, phòng {departmentId:name}]: ngày nghỉ việc đổi sang {effectiveOn:date}.',
+          DEPARTURE_CANCELLED:
+            '{employeeId:name}[, phòng {departmentId:name}]: việc nghỉ việc dự kiến ngày {effectiveOn:date} đã bị hủy.',
+          DEPARTURE_MARKED_LEFT: '{employeeId:name}[, phòng {departmentId:name}]: đã được đánh dấu nghỉ việc.',
         },
-        otherwise: '{employeeId:name}: {eventKind}.',
+        otherwise: '{employeeId:name}[, phòng {departmentId:name}]: {eventKind}.',
       },
     },
     en: {
@@ -243,18 +252,27 @@ export const ORG_TEXTS = {
       message: {
         by: 'eventKind',
         cases: {
-          TRANSFER_RECORDED: '{employeeId:name}: was transferred, effective {effectiveOn:date}.',
-          TRANSFER_RESCHEDULED: '{employeeId:name}: transfer rescheduled to {effectiveOn:date}.',
-          TRANSFER_CANCELLED: '{employeeId:name}: the transfer planned for {effectiveOn:date} was cancelled.',
-          LONG_LEAVE_STARTED: '{employeeId:name}: started long leave on {effectiveOn:date}.',
-          LONG_LEAVE_RETURN_DATE_CHANGED: '{employeeId:name}: expected return date changed to {effectiveOn:date}.',
-          LONG_LEAVE_RETURNED: '{employeeId:name}: returned to work on {effectiveOn:date}.',
-          DEPARTURE_RECORDED: '{employeeId:name}: departure recorded, effective {effectiveOn:date}.',
-          DEPARTURE_LAST_DAY_CHANGED: '{employeeId:name}: departure date changed to {effectiveOn:date}.',
-          DEPARTURE_CANCELLED: '{employeeId:name}: the departure planned for {effectiveOn:date} was cancelled.',
-          DEPARTURE_MARKED_LEFT: '{employeeId:name}: was marked as left.',
+          TRANSFER_RECORDED:
+            '{employeeId:name}: was transferred[ to {departmentId:name}], effective {effectiveOn:date}.',
+          TRANSFER_RESCHEDULED:
+            '{employeeId:name}: transfer[ to {departmentId:name}] rescheduled to {effectiveOn:date}.',
+          TRANSFER_CANCELLED:
+            '{employeeId:name}: the transfer[ to {departmentId:name}] planned for {effectiveOn:date} was cancelled.',
+          LONG_LEAVE_STARTED:
+            '{employeeId:name}[ (department {departmentId:name})]: started long leave on {effectiveOn:date}.',
+          LONG_LEAVE_RETURN_DATE_CHANGED:
+            '{employeeId:name}[ (department {departmentId:name})]: expected return date changed to {effectiveOn:date}.',
+          LONG_LEAVE_RETURNED:
+            '{employeeId:name}[ (department {departmentId:name})]: returned to work on {effectiveOn:date}.',
+          DEPARTURE_RECORDED:
+            '{employeeId:name}[ (department {departmentId:name})]: departure recorded, effective {effectiveOn:date}.',
+          DEPARTURE_LAST_DAY_CHANGED:
+            '{employeeId:name}[ (department {departmentId:name})]: departure date changed to {effectiveOn:date}.',
+          DEPARTURE_CANCELLED:
+            '{employeeId:name}[ (department {departmentId:name})]: the departure planned for {effectiveOn:date} was cancelled.',
+          DEPARTURE_MARKED_LEFT: '{employeeId:name}[ (department {departmentId:name})]: was marked as left.',
         },
-        otherwise: '{employeeId:name}: {eventKind}.',
+        otherwise: '{employeeId:name}[ (department {departmentId:name})]: {eventKind}.',
       },
     },
   },

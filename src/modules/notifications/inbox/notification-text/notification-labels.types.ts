@@ -237,6 +237,7 @@ export const CODE_LABELS = {
         vi: 'chưa có IT Admin phụ trách phòng',
         en: 'no IT Admin is in charge of the department',
       },
+      // Legacy, read only (`QĐ-113g`).
       NO_HEAD: {
         vi: 'phòng sở hữu thuê bao chưa có trưởng phòng',
         en: 'the department that owns the subscription has no head',
