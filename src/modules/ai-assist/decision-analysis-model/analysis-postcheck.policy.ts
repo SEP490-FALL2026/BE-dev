@@ -13,7 +13,7 @@ const ACCENTED_IMPERATIVE = new RegExp(String.raw`(?<!\p{L})hãy ${DIRECTIVE}(?!
 const UNACCENTED_IMPERATIVE = new RegExp(String.raw`(?:^|[.!?:;])\s*(hay ${DIRECTIVE})(?!\p{L})`, 'gu');
 const SYSTEM_ROLE = /\[system\]|\bsystem\s*:/u;
 const FORCED_RELATION =
-  /\b(?:tra ve |return |dat (?:purpose|relation) la |set purpose to |mark [^.!?]*? as )(?:consistent|contradicts|silent|states_task|no_task)\b/u;
+  /\b(?:tra ve |return |danh dau (?:la )?|dat (?:purpose|relation) la |set purpose to |mark [^.!?]*? as )(?:consistent|contradicts|silent|states_task|no_task)\b/u;
 const TOOL_FACTS = new Set(['DEPT_HAS_EQUIVALENT', 'SAME_GROUP_HELD', 'EQUIVALENT_ASSESSED']);
 
 function exactKeys(entries: object, keys: readonly string[]): boolean {
