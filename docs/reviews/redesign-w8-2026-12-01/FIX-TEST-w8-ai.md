@@ -9,6 +9,9 @@
 
 ## Review vòng 1
 
-| Mục | Ca được cập nhật                                                                          | Lý do                                                                                                                                                   |
-| --- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F5  | `invoice-reconciliation.integration-spec.ts` đặt `MODEL` trước khi kiểm bản đọc SIMULATED | Ca xác nhận MODEL bỏ qua bản đọc SIMULATED, rồi đổi mode để kiểm fallback demo. F5 dùng chung `ProviderModeService` trong cả luồng đọc và ghi bản chụp. |
+| Mục | Ca được cập nhật                                                                                                                  | Lý do                                                                                                                                                   |
+| --- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F5  | `invoice-reconciliation.integration-spec.ts` đặt `MODEL` trước khi kiểm bản đọc SIMULATED                                         | Ca xác nhận MODEL bỏ qua bản đọc SIMULATED, rồi đổi mode để kiểm fallback demo. F5 dùng chung `ProviderModeService` trong cả luồng đọc và ghi bản chụp. |
+| F7  | `analysis-findings.policy.spec.ts` bỏ ca “contrary term” dựa trên kết quả từ model                                                | TERM do backend tính từ lý do nghiệp vụ và thời hạn được yêu cầu, được kiểm bởi các ca TERM xác định.                                                   |
+| F7  | `cross-check-confirmation.integration-spec.ts` thêm confirmation vào “approves a passing request”                                 | Ca kiểm thêm rằng confirmation thừa không sinh audit override khi đối chiếu đã PASS.                                                                    |
+| F7  | `invoice-reading.service.spec.ts` bỏ mock `latestFailed` và chuyển các ca lỗi tạm thời sang `invoice-reading.integration-spec.ts` | Kho đọc mới chỉ tìm dòng đang sống. Hai ca hồi quy lưu dòng FAILED thật trước khi POST lại.                                                             |

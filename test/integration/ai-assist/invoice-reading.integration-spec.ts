@@ -143,6 +143,24 @@ describe('invoice reading with an uploaded PDF and a simulated client', () => {
     }
   });
 
+  it.each([1, 2])('accepts a new POST after an unpaired transient failure at attempt %s', async (attempt) => {
+    const file = await document(2048);
+    const original = h.dataOf<{ readingId: string }>(await post(file).expect(202));
+    await h.ctx.sql.query(
+      `UPDATE purchase_invoice_readings
+       SET attempt=$2, status='FAILED', error_code='AI.PROVIDER_TIMEOUT', started_at=now(), finished_at=now()
+       WHERE id=$1`,
+      [original.readingId, attempt],
+    );
+    const next = h.dataOf<{ readingId: string }>(await post(file).expect(202));
+    expect(next.readingId).not.toBe(original.readingId);
+    const { rows } = await h.ctx.sql.query('SELECT status, attempt FROM purchase_invoice_readings WHERE id=$1', [
+      next.readingId,
+    ]);
+    expect(rows).toEqual([{ status: 'PENDING', attempt: 1 }]);
+    await expect(h.ctx.app.get(AnalysisRunService).runOnce()).resolves.toBe(true);
+  });
+
   it('returns 403 on POST when the invoice reading switch is off', async () => {
     await setting('AI_INVOICE_READING_ENABLED', 'OFF').expect(200);
     try {

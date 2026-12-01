@@ -16,7 +16,6 @@ function setup() {
   const findLive = jest.fn().mockResolvedValue(null);
   const findOwned = jest.fn().mockResolvedValue(null);
   const findRetry = jest.fn().mockResolvedValue(null);
-  const latestFailed = jest.fn().mockResolvedValue(null);
   const consume = jest.fn().mockResolvedValue({ allowed: true });
   const insertPending = jest.fn().mockResolvedValue({ id: 'reading', status: 'PENDING' });
   const mode = jest.fn().mockResolvedValue('SIMULATED');
@@ -38,7 +37,6 @@ function setup() {
       findLive,
       findOwned,
       findRetry,
-      latestFailed,
       insertPending,
       lockDocument,
       retarget: retargetCompleted,
@@ -62,7 +60,6 @@ function setup() {
     findLive,
     findOwned,
     findRetry,
-    latestFailed,
     consume,
     insertPending,
     configured,
@@ -105,23 +102,15 @@ describe('invoice reading admission', () => {
     expect(insertPending).not.toHaveBeenCalled();
   });
 
-  it('accepts a new submission after a permanent failure on the same document', async () => {
-    const { service, latestFailed, consume, insertPending } = setup();
-    latestFailed.mockResolvedValue({ id: 'old', status: 'FAILED', attempt: 1, errorCode: 'AI.INTERNAL_ERROR' });
+  it('starts a new first attempt and consumes quota outside transactions when no live reading exists', async () => {
+    const { service, consume, consumeOutsideTransaction, insertPending } = setup();
+    consumeOutsideTransaction({ allowed: true });
     await expect(service.create(actor, input)).resolves.toEqual({ readingId: 'reading', status: 'PENDING' });
     expect(consume).toHaveBeenCalledTimes(1);
     expect(insertPending).toHaveBeenCalledWith(
       expect.objectContaining({ documentId: input.documentId, attempt: 1 }),
       expect.anything(),
     );
-  });
-
-  it.each([1, 2])('accepts a new reading after an unpaired transient failure on attempt %s', async (attempt) => {
-    const { service, latestFailed, consumeOutsideTransaction, insertPending } = setup();
-    latestFailed.mockResolvedValue({ id: 'old', status: 'FAILED', attempt, errorCode: 'AI.PROVIDER_TIMEOUT' });
-    consumeOutsideTransaction({ allowed: true });
-    await expect(service.create(actor, input)).resolves.toEqual({ readingId: 'reading', status: 'PENDING' });
-    expect(insertPending).toHaveBeenCalledWith(expect.objectContaining({ attempt: 1 }), expect.anything());
   });
 
   it('does not lock a document or consume quota when MODEL is unconfigured', async () => {
