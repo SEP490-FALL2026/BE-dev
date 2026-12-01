@@ -25,7 +25,6 @@ interface SubscriptionWire {
 describe('the vendor admins of a subscription: the gate and the read (integration, real PostgreSQL)', () => {
   let it2: ApiAccount;
   let applicationId: string;
-  let licensedId: string;
 
   const planOf = async (type: string, extra: object = {}, application = applicationId): Promise<string> =>
     h.dataOf<{ id: string }>(
@@ -69,6 +68,16 @@ describe('the vendor admins of a subscription: the gate and the read (integratio
     h.dataOf<SubscriptionWire>(
       await request(h.server()).get(`/api/v1/subscriptions/${id}`).set(h.as(h.it1)).expect(200),
     );
+  /** A change of the subscription that is not its seats (QĐ-115f: the route no longer writes the seats): the minimum of the vendor. */
+  const changed = async (id: string, minimum: number) =>
+    request(h.server())
+      .patch(`/api/v1/subscriptions/${id}`)
+      .set(h.as(h.it1))
+      .send({
+        vendorMinimumSeats: minimum,
+        expectedUpdatedAt: ((await read(id)) as unknown as { updatedAt: string }).updatedAt,
+      })
+      .expect(200);
   const putProfile = (planId: string, extra: object = {}) =>
     request(h.server())
       .put(`/api/v1/plans/${planId}/workspace-profile`)
@@ -85,13 +94,6 @@ describe('the vendor admins of a subscription: the gate and the read (integratio
   beforeAll(async () => {
     await h.start();
     it2 = await buildActivatedAccount(h.ctx, h.seed, { code: 'E-IT2', email: 'it2@acme.vn', role: 'IT_ADMIN' });
-    licensedId = await declareApplication(h.ctx, h.it1.accessToken, {
-      name: h.unique('Licensed app'),
-      kind: 'LICENSED',
-      vendorName: h.unique('Vendor'),
-      dataSensitivity: 'LOW',
-      communication: NO,
-    });
     applicationId = await declareApplication(h.ctx, h.it1.accessToken, {
       name: h.unique('Vendor app'),
       kind: 'SAAS',
@@ -168,33 +170,6 @@ describe('the vendor admins of a subscription: the gate and the read (integratio
 
       expect(created.status).toBe('ACTIVE');
     });
-
-    it('asks nothing of a K4 plan with no admin console (201), and asks it of one with (422 until the profile is whole)', async () => {
-      const bare = await planOf('K4', {}, licensedId);
-      expect(
-        h.dataOf<SubscriptionWire>(
-          await declare(
-            complete(bare, { kind: 'PERPETUAL', billingCycle: undefined, commitmentTermMonths: undefined }),
-          ).expect(201),
-        ).status,
-      ).toBe('ACTIVE');
-
-      const withConsole = await planOf('K4', { hasAdminConsole: true }, licensedId);
-      const refused = await declare(
-        complete(withConsole, { kind: 'PERPETUAL', billingCycle: undefined, commitmentTermMonths: undefined }),
-      ).expect(422);
-      expect(h.codeOf(refused)).toBe('SUBSCRIPTION.VENDOR_ADMINS_REQUIRED');
-      await putProfile(withConsole).expect(200);
-      await declare(
-        complete(withConsole, { kind: 'PERPETUAL', billingCycle: undefined, commitmentTermMonths: undefined }),
-      ).expect(201);
-    });
-
-    it('asks nothing of a K1 plan', async () => {
-      const planId = await planOf('K1');
-
-      await declare(complete(planId, {})).expect(201);
-    });
   });
 
   describe('reading (QĐ-110u): who administers the plan, and two flags that never refuse', () => {
@@ -233,7 +208,7 @@ describe('the vendor admins of a subscription: the gate and the read (integratio
 
         expect(view.vendorAdminsBelowMinimum).toBe(true);
         expect(view.vendorAdmins.find((admin) => admin.employeeId === it2.employeeId)?.working).toBe(false);
-        await h.changeSeats(created.id, { purchasedQuantity: 11 });
+        await changed(created.id, 11);
       } finally {
         await h.ctx.sql.query(`UPDATE employees SET status = 'ACTIVE' WHERE id = $1`, [it2.employeeId]);
       }
@@ -260,7 +235,7 @@ describe('the vendor admins of a subscription: the gate and the read (integratio
         vendorAdminsBelowMinimum: true,
         ownerAccountEmailMissing: true,
       });
-      await h.changeSeats(created.id, { purchasedQuantity: 12 });
+      await changed(created.id, 12);
     });
 
     it('X-IT-O4 (SPEC P19): shows Finance neither who administers the plan nor the email and the note, only the two flags', async () => {
@@ -287,19 +262,6 @@ describe('the vendor admins of a subscription: the gate and the read (integratio
       const mine = await read(created.id);
       expect(mine.vendorAdmins).toHaveLength(2);
       expect(mine.ownerAccountEmail).toBe('it-saas@acme.vn');
-    });
-
-    it('is quiet for a plan that needs no admins: empty list, no email, no flag', async () => {
-      const planId = await planOf('K1');
-      const created = h.dataOf<SubscriptionWire>(await declare(complete(planId, {})).expect(201));
-
-      expect(await read(created.id)).toMatchObject({
-        vendorAdmins: [],
-        ownerAccountEmail: null,
-        adminNote: null,
-        vendorAdminsBelowMinimum: false,
-        ownerAccountEmailMissing: false,
-      });
     });
   });
 

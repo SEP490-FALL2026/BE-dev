@@ -41,6 +41,8 @@ describe('department profiles, heads and the MANAGER role over HTTP (integration
       'head',
       'id',
       'itAdmin',
+      'itCoverage',
+      'itSubstitute',
       'memberCount',
       'name',
       'starting',
@@ -79,6 +81,9 @@ describe('department profiles, heads and the MANAGER role over HTTP (integration
           fullName: expect.any(String) as unknown,
           usable: true,
         },
+        // QĐ-118e: the IT Admin in charge works, and nobody is appointed to stand in.
+        itCoverage: 'IN_CHARGE',
+        itSubstitute: null,
         head: null,
         memberCount: 0,
         warnings: ['MISSING_HEAD', 'MISSING_COST_CENTER'],
