@@ -68,7 +68,7 @@ export class InvoiceReadingService {
       windowMs: INVOICE_READING_RATE_WINDOW_MS,
     });
     if (!quota.allowed) {
-      throw new InvoiceReadingError('RATE_LIMITED');
+      throw new InvoiceReadingError('RATE_LIMITED', Math.max(1, Math.ceil(quota.retryAfterMs / 1000)));
     }
     return this.transactions.run(async (tx) => {
       await this.readings.lockDocument(tx, input.documentId);

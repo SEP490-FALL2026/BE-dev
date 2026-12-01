@@ -1,6 +1,8 @@
 import { type INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
+import { InvoiceReadingError } from '../../../src/modules/ai-assist/invoice-reading/invoice-reading.errors';
+import { InvoiceReadingService } from '../../../src/modules/ai-assist/invoice-reading/invoice-reading.service';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
 
 const endpoint = '/api/v1/purchase-invoice-readings';
@@ -9,8 +11,9 @@ const auth = (roles: string[]) => bearer(principal(roles));
 
 describe('invoice reading HTTP authorization and input validation', () => {
   let app: INestApplication<App>;
+  const create = jest.fn();
   beforeAll(async () => {
-    app = await createHttpContractApp();
+    app = await createHttpContractApp({ overrides: [{ token: InvoiceReadingService, useValue: { create } }] });
   });
   afterAll(async () => app?.close());
 
@@ -40,5 +43,31 @@ describe('invoice reading HTTP authorization and input validation', () => {
       .get(endpoint + '/abc')
       .set('Authorization', auth(['IT_ADMIN']))
       .expect(422);
+  });
+
+  it('sets Retry-After on invoice quota errors and preserves the standard headers', async () => {
+    create.mockRejectedValueOnce(new InvoiceReadingError('RATE_LIMITED', 2));
+    const response = await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', auth(['IT_ADMIN']))
+      .set('Accept-Language', 'en')
+      .send({ documentId, kind: 'REQUEST' })
+      .expect(429);
+    expect(response.body).toMatchObject({ error: { code: 'AI.RATE_LIMITED' } });
+    expect(response.headers['retry-after']).toBe('2');
+    expect(response.headers['content-language']).toBe('en');
+    expect(response.headers.vary).toContain('Accept-Language');
+    expect(response.headers['x-request-id']).toEqual(expect.any(String));
+
+    create.mockRejectedValueOnce(new InvoiceReadingError('DOCUMENT_NOT_FOUND'));
+    const missing = await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', auth(['IT_ADMIN']))
+      .send({ documentId, kind: 'REQUEST' })
+      .expect(404);
+    expect(missing.headers['retry-after']).toBeUndefined();
+    expect(missing.body).toMatchObject({
+      error: { code: 'INVOICE_READING.DOCUMENT_NOT_FOUND' },
+    });
   });
 });

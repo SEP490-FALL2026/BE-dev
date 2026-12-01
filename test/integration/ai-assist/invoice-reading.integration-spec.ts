@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AnalysisRunService } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-run.job';
 import { SimulatedAiServiceClient } from '../../../src/modules/ai-assist/ai-service/ai-service-simulated-client.service';
@@ -58,6 +58,47 @@ describe('invoice reading with an uploaded PDF and a simulated client', () => {
       .set(h.as(h.it1))
       .expect(200);
     expect(h.dataOf<{ reading: object }>(result).reading).toMatchObject({ status: 'COMPLETED', simulated: true });
+
+    const stored = await h.ctx.sql.query<{
+      invocation_id: string;
+      context: Record<string, unknown>;
+      prompt_text: string | null;
+      raw_response: string | null;
+      parsed: unknown;
+    }>(
+      `SELECT content.invocation_id, content.context, content.prompt_text, content.raw_response, content.parsed
+         FROM purchase_invoice_readings AS reading
+         JOIN ai_invocation_contents AS content ON content.invocation_id = reading.invocation_id
+        WHERE reading.id = $1`,
+      [first.readingId],
+    );
+    const bytes = Buffer.alloc(2048);
+    bytes.write('%PDF-');
+    const invocationId = stored.rows[0]?.invocation_id;
+    expect(invocationId).toEqual(expect.any(String));
+    expect(stored.rows).toEqual([
+      {
+        invocation_id: invocationId,
+        context: {
+          documentId: file,
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+          sizeBytes: bytes.length,
+        },
+        prompt_text: null,
+        raw_response: null,
+        parsed: null,
+      },
+    ]);
+    const admin = await request(h.server())
+      .get(`/api/v1/ai/invocations/${invocationId}/content`)
+      .set('Authorization', 'Bearer ' + h.admin)
+      .expect(200);
+    expect(h.dataOf(admin)).toMatchObject({
+      context: stored.rows[0].context,
+      promptText: null,
+      rawResponse: null,
+      parsed: null,
+    });
   });
 
   it('turns DOCUMENT_UNREADABLE into a terminal NOT_READABLE result', async () => {
@@ -123,5 +164,6 @@ describe('invoice reading with an uploaded PDF and a simulated client', () => {
     }
     const limited = await post(await document(1000, account.appUserId), account).expect(429);
     expect(bodyOf(limited).error.code).toBe('AI.RATE_LIMITED');
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThanOrEqual(1);
   });
 });

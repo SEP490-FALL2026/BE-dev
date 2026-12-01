@@ -16,6 +16,11 @@ const contextSchema = z.union([
   legacyQueueContextSchema,
   analysisContextV2Schema,
   invoiceExtractionRequestV2Schema.pick({ document: true }),
+  z.strictObject({
+    documentId: z.uuid(),
+    sha256: z.string().regex(/^[a-f0-9]{64}$/iu),
+    sizeBytes: z.int().nonnegative(),
+  }),
 ]);
 const parsedSchema = z.union([legacyQueueParsedSchema, analysisParsedV2Schema, invoiceParsedV2Schema]);
 const checkedResultSchema = z.strictObject({

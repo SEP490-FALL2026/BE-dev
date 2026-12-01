@@ -61,10 +61,9 @@ function completedReading(
   contentBase64: string,
 ): InvoiceCallResult {
   const parsed = invoiceLocale(response.parsed) === locale ? response.parsed : null;
-  const fields = parsed ? mapInvoice(parsed, locale, businessDate) : emptyInvoice();
   return {
     state: 'COMPLETED',
-    fields,
+    fields: parsed ? mapInvoice(parsed, locale, businessDate) : emptyInvoice(),
     outcome: {
       status: parsed ? 'COMPLETED' : 'NO_VALID_OUTPUT',
       errorCode: parsed ? null : 'AI.OUTPUT_INVALID',
@@ -78,12 +77,7 @@ function completedReading(
         promptTokens: response.usage.promptTokens + (earlier?.usage.promptTokens ?? 0),
         completionTokens: response.usage.completionTokens + (earlier?.usage.completionTokens ?? 0),
       },
-      content: {
-        promptText: response.promptText,
-        rawResponse: response.rawResponse,
-        parsed,
-        result: { feature: INVOICE_READING_FEATURE, data: fields },
-      },
+      content: null,
     },
   };
 }

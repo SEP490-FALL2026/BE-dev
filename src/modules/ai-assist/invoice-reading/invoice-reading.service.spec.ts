@@ -100,8 +100,8 @@ describe('invoice reading admission', () => {
 
   it('rejects rate-limited submissions before inserting a reading', async () => {
     const { service, consume, insertPending } = setup();
-    consume.mockResolvedValue({ allowed: false });
-    await expect(service.create(actor, input)).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+    consume.mockResolvedValue({ allowed: false, retryAfterMs: 1001 });
+    await expect(service.create(actor, input)).rejects.toMatchObject({ code: 'RATE_LIMITED', retryAfterSeconds: 2 });
     expect(insertPending).not.toHaveBeenCalled();
   });
 

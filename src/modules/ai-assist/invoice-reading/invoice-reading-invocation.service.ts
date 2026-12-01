@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { aiInvocationEvent } from '../invocation/invocation-audit-event.mapper';
@@ -37,6 +38,12 @@ export class InvoiceReadingInvocationService {
 
   admit(row: InvoiceReadingRecord, source: InvoiceCallSource): Promise<string | null> {
     const at = new Date();
+    const bytes = Buffer.from(source.document.contentBase64, 'base64');
+    const context = {
+      documentId: row.documentId,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      sizeBytes: bytes.length,
+    };
     return this.transactions
       .run(async (tx) => {
         const { id } = await this.invocations.insertRunning(tx, {
@@ -54,7 +61,7 @@ export class InvoiceReadingInvocationService {
           invocationId: id,
           organizationId: row.organizationId,
           at,
-          context: { document: source.document },
+          context,
         });
         await this.audit.record(
           tx,
@@ -95,15 +102,6 @@ export class InvoiceReadingInvocationService {
         : await this.completeReading(tx, latest, result, addSuggestions);
       if (!updated) return;
       await this.invocations.finish(tx, invocationId, outcome, at);
-      if (outcome.content) {
-        await this.history.recordAnswered(tx, {
-          invocationId,
-          organizationId: row.organizationId,
-          at,
-          context: { document: source.document },
-          answer: outcome.content,
-        });
-      }
       await this.audit.record(
         tx,
         aiInvocationEvent(
