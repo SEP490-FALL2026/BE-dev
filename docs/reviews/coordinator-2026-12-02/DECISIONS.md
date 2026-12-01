@@ -172,4 +172,8 @@ Code nguồn chết (`SubscriptionSeatIncreaseService`, nhánh PATCH, preflight 
 
 ## Owner 02/12 (khuya) — F-1 review năm sau
 
-- Tháng ranh giới giữa Request cũ và Request tiếp tục tính ở cả hai (theo `QĐ-104a` "tháng đã bắt đầu tính trọn"), như nhau ở bảng Y+1, lượt 01/01 và màn Người duyệt chi: **chấp nhận** (Owner trả lời "oke"). Ghi QĐ làm rõ ở lượt tài liệu cuối.
+- Tháng ranh giới giữa Request cũ và Request tiếp tục tính ở cả hai (theo `QĐ-104a`/`QĐ-104k` "tháng đã bắt đầu tính trọn"), như nhau ở bảng Y+1, lượt 01/01 và màn Người duyệt chi.
+  Ví dụ: ghế K2 600.000 đ/tháng, quyền cũ hết 15/03/2027, Request tiếp tục từ 16/03/2027 ⟹ tháng 3/2027 tính 2 lần (dư 600.000 đ/ghế, hướng thận trọng).
+- **Trước demo = A:** giữ như hiện tại, không đổi code; ghi QĐ làm rõ ở lượt tài liệu cuối (Owner xác nhận sau khi được giải thích).
+- **Sau demo = B (việc đã lưu):** chỉ tính tháng ranh giới một lần (vd. Request tiếp tục tính từ tháng kế tiếp, hoặc quyền cũ dừng ở tháng trước) — đổi luật `QĐ-104a`, sửa đồng thời 3 nơi
+  (bảng ngân sách năm sau / chi phí đang chạy, lượt 01/01 `year-start-commitments`, màn Người duyệt chi `next-year-budget*`) + cả số năm hiện tại nếu cùng luật, kèm test; cần SPEC + review trước khi code.
