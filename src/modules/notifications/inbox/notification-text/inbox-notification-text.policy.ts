@@ -10,6 +10,7 @@ import {
 } from './notification-text.types';
 import { BUDGET_TEXTS } from './notification-texts-budget.types';
 import { LICENSING_TEXTS } from './notification-texts-licensing.types';
+import { MF1_IT_TEXTS } from './notification-texts-mf1-it.types';
 import { MF1_SLA_TEXTS } from './notification-texts-mf1-sla.types';
 import { MF1_TEXTS } from './notification-texts-mf1.types';
 import { OPS_TEXTS } from './notification-texts-ops.types';
@@ -291,6 +292,7 @@ export function nameRefsOfTemplate(
  */
 export const NOTIFICATION_TEXTS = {
   ...MF1_TEXTS,
+  ...MF1_IT_TEXTS,
   ...MF1_SLA_TEXTS,
   ...ORG_TEXTS,
   ...BUDGET_TEXTS,
