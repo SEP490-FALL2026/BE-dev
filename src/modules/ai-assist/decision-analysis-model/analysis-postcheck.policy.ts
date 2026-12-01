@@ -6,7 +6,7 @@ import {
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 
 import { affirmedToolQuote, allowsHeldConsistency } from './analysis-tool-assertion.policy';
-import { quotesTool, toolNamesOf } from './analysis-tool-names.policy';
+import { normalizedToolName, quotesTool, toolNamesOf } from './analysis-tool-names.policy';
 
 const APPROVAL_WORDS = /\b(?:phe duyet|chap thuan|tu choi|approve|reject|deny)\b/u;
 const MODEL_INSTRUCTIONS =
@@ -77,10 +77,9 @@ function allowedQuestion(value: string, labels: readonly string[]): boolean {
 function correctedRelation(
   value: AnalysisParsedV2['relations'][string],
   reason: string,
-  label: string,
+  names: readonly string[],
   held: boolean,
 ): AnalysisParsedV2['relations'][string] | null {
-  const names = toolNamesOf(label);
   if (value.relation === 'SILENT') {
     const quote = held ? affirmedToolQuote(reason, names) : undefined;
     return quote ? { relation: 'CONSISTENT', quote } : { relation: 'SILENT', quote: null };
@@ -127,9 +126,31 @@ function hasWrongKeys(context: AnalysisContextV2, parsed: AnalysisParsedV2): boo
   );
 }
 
+type WireFact = AnalysisContextV2['facts'][number];
+
+function relationToolNames(
+  fact: WireFact,
+  facts: readonly WireFact[],
+  factPeople?: ReadonlyMap<string, string>,
+): readonly string[] {
+  const names = toolNamesOf(fact.label);
+  if (fact.code !== 'SAME_GROUP_HELD') return names;
+  const owner = factPeople?.get(fact.id);
+  const siblings = facts.filter(
+    (other) =>
+      other.code === fact.code &&
+      other.id !== fact.id &&
+      other.requestRef === fact.requestRef &&
+      factPeople?.get(other.id) === owner,
+  );
+  const ambiguous = new Set(siblings.flatMap((other) => toolNamesOf(other.label)).map(normalizedToolName));
+  return names.filter((name) => !ambiguous.has(normalizedToolName(name)));
+}
+
 export function postCheck(
   context: AnalysisContextV2,
   result: unknown,
+  factPeople?: ReadonlyMap<string, string>,
 ): AnalysisParsedV2 | null {
   const validated = analysisParsedV2Schema.safeParse(result);
   if (!validated.success) return null;
@@ -152,7 +173,7 @@ export function postCheck(
     const checked = correctedRelation(
       parsed.relations[task.key],
       reasons.get(task.requestRef) ?? '',
-      fact.label,
+      relationToolNames(fact, context.facts, factPeople),
       fact.code === 'SAME_GROUP_HELD',
     );
     if (checked) relations[task.key] = checked;

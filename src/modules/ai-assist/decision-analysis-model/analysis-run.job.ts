@@ -212,7 +212,7 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
         signal,
       );
       if (source.work.providerMode === 'MODEL') this.breaker.recordSuccess();
-      const checked = postCheck(source.context.wire, response.parsed);
+      const checked = postCheck(source.context.wire, response.parsed, source.context.factPeople);
       const usable = checked !== null && Object.values(checked).some((entries) => Object.keys(entries).length > 0);
       const readings = usable
         ? toStoredReadings(source.context, checked)

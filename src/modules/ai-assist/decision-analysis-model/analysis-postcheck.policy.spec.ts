@@ -122,6 +122,29 @@ describe('analysis postcheck', () => {
     expect(postCheck(context, fixture)?.relations.R001_F01).toEqual({ relation, quote });
   });
 
+  it.each([
+    ['GitHub Copilot', 'Business', 'đã có Copilot'],
+    ['Adobe Creative Cloud', 'All Apps', 'đã có Adobe'],
+    ['Adobe Creative Cloud', 'All Apps', 'Photoshop'],
+    ['Jira Software', 'Standard', 'Jira'],
+    ['Zoom Workplace', 'Workplace Pro', 'Zoom'],
+    ['Figma', 'Professional', 'Gói Professional'],
+    ['Microsoft 365', 'Business Standard', 'Office365'],
+    ['Microsoft 365', 'Business Standard', 'MS365'],
+    ['Google Workspace', 'Business Standard', 'G-Suite'],
+  ])('anchors the grounded product or plan name %s / %s / %s', (tool, plan, quote) => {
+    const reason = `Bên em ${quote} cho dự án.`;
+    const context = {
+      ...wire,
+      requests: [{ ...wire.requests[0], reason }],
+      facts: [{ ...wire.facts[0], label: `${tool} (plan: ${plan})` }],
+    };
+    expect(
+      postCheck(context, { ...fixture, relations: { R001_F01: { relation: 'CONSISTENT', quote } } })?.relations
+        .R001_F01,
+    ).toEqual({ relation: 'CONSISTENT', quote });
+  });
+
   it.each(['Em chưa dùng Canva bao giờ, cần Figma', 'Khách hàng dùng Canva để vẽ.'])(
     'downgrades an explicit model CONSISTENT when the source shows the opposite: %s',
     (reason) => {
@@ -137,6 +160,32 @@ describe('analysis postcheck', () => {
       });
     },
   );
+
+  it('keeps the unmentioned held plan silent when both plans share the same application', () => {
+    const context: AnalysisContextV2 = {
+      ...wire,
+      requests: [{ ...wire.requests[0], reason: 'Em dùng Canva Pro để dựng mẫu.' }],
+      facts: [
+        { ...wire.facts[0], label: 'Canva (plan: Pro)' },
+        { ...wire.facts[0], id: 'F02', label: 'Canva (plan: Teams)' },
+      ],
+      relationTasks: [wire.relationTasks[0], { key: 'R001_F02', requestRef: 'R001', factId: 'F02' }],
+    };
+    const relations = { ...fixture.relations, R001_F02: { relation: 'SILENT', quote: null } } as const;
+    expect(postCheck(context, { ...fixture, relations })?.relations).toEqual({
+      R001_F01: { relation: 'CONSISTENT', quote: 'Canva Pro' },
+      R001_F02: { relation: 'SILENT', quote: null },
+    });
+  });
+
+  it('allows digits in a held plan shown inside the model fact label', () => {
+    const context = {
+      ...wire,
+      facts: [{ ...wire.facts[0], label: 'Microsoft 365 (plan: Office Home & Business 2024) (aliases: M365)' }],
+    };
+    const questions = { Q01: 'Gói Office Home & Business 2024 thiếu chức năng nào?' };
+    expect(postCheck(context, { ...fixture, questions })?.questions).toEqual(questions);
+  });
 
   it('allows digits only as part of an actual tool or plan label in a follow-up question', () => {
     const context = { ...wire, requests: [{ ...wire.requests[0], planName: 'Microsoft 365' }] };
