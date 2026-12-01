@@ -26,7 +26,7 @@ describe('recovering the Super Admin role outside the application (integration, 
     const GENERIC_ANSWER = {
       success: true,
       message: 'AUTH.PASSWORD_RESET_REQUESTED',
-      messageText: null,
+      messageText: 'Đã tiếp nhận yêu cầu đặt lại mật khẩu.',
       data: { requested: true },
     };
     const forgot = (email: string) =>

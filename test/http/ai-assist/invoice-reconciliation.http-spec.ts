@@ -73,10 +73,35 @@ describe('purchase invoice reconciliation HTTP contract', () => {
       message: 'PURCHASE_INVOICE.RECONCILIATION_FOUND',
       data: {
         reconciliation: {
+          basis: 'CURRENT',
           flags: ['OVER_APPROVED'],
           rows: quantityRow,
         },
       },
+    });
+  });
+
+  it('returns only the recorded rows and flags when reconciliation was captured at confirmation', async () => {
+    const rows = [
+      'quantity',
+      'unitPriceOriginal',
+      'net',
+      'deductibleTax',
+      'nonDeductibleTax',
+      'issuedOn',
+      'serviceMonth',
+    ].map((field) => ({
+      field,
+      entered: 'captured',
+      approved: null,
+      file: null,
+      mismatch: false,
+      fileMismatch: false,
+    }));
+    reconciliationSource.mockResolvedValueOnce({ snapshot: { rows, flags: ['OVER_APPROVED'] } });
+    const response = await get(['FINANCE']).expect(200);
+    expect(bodyOf(response).data).toEqual({
+      reconciliation: { rows, flags: ['OVER_APPROVED'], basis: 'AT_CONFIRMATION' },
     });
   });
 });

@@ -22,11 +22,11 @@ describe('the settings of the AI service, checked when the module is mounted', (
     expect(aiServiceSettingsOf({ NODE_ENV: 'production' })).toBeNull();
   });
 
-  it('reads the address, the token and a timeout of 90 seconds by default', () => {
+  it('reads the address, the token and a timeout of 120 seconds by default', () => {
     expect(aiServiceSettingsOf({ AI_SERVICE_BASE_URL: 'http://127.0.0.1:8000', AI_SERVICE_TOKEN: TOKEN })).toEqual({
       baseUrl: 'http://127.0.0.1:8000',
       token: TOKEN,
-      timeoutMs: 90_000,
+      timeoutMs: 120_000,
     });
     expect(
       aiServiceSettingsOf({
@@ -100,10 +100,20 @@ describe('the address of the AI service in production', () => {
     expect(read).not.toThrow(new URL(url).host);
   });
 
+  it('accepts a timeout of exactly two minutes, the most the settings allow', () => {
+    expect(
+      aiServiceSettingsOf({
+        AI_SERVICE_BASE_URL: 'http://ai.internal',
+        AI_SERVICE_TOKEN: TOKEN,
+        AI_SERVICE_TIMEOUT_MS: '120000',
+      }),
+    ).toMatchObject({ timeoutMs: 120_000 });
+  });
+
   it.each(['http://127.0.0.1:8000', 'http://localhost:8000/v1', 'http://[::1]:8000', 'http://127.0.0.2:8000'])(
     'accepts plain HTTP to this machine (%s): nothing leaves it',
     (url) => {
-      expect(inProduction(url)).toEqual({ baseUrl: url, token: TOKEN, timeoutMs: 90_000 });
+      expect(inProduction(url)).toEqual({ baseUrl: url, token: TOKEN, timeoutMs: 120_000 });
     },
   );
 

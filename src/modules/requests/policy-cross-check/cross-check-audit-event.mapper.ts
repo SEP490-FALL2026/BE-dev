@@ -21,6 +21,7 @@ export function recordedCrossChecks(
     lineEmployeeId: row.lineEmployeeId,
     questionCode: row.questionCode,
     systemResult: row.systemResult,
+    ...(row.heldPlans === undefined ? {} : { heldPlans: [...row.heldPlans] }),
     confirmedNote:
       row.systemResult === 'FAIL' && row.answer === 'YES' ? (confirmationFor(row, confirmations)?.note ?? null) : null,
   }));
@@ -52,6 +53,18 @@ export function crossCheckAuditEvent(
       confirmationFor(row, input.confirmations),
   );
   if (confirmed.length === 0) return null;
+  const plansByEmployee = new Map<string, Map<string, string>>();
+  for (const row of confirmed) {
+    const employeeId = row.lineEmployeeId ?? row.employeeId;
+    if (employeeId === undefined || row.heldPlans === undefined) continue;
+    const plans = plansByEmployee.get(employeeId) ?? new Map<string, string>();
+    for (const { planId, planName } of row.heldPlans) plans.set(planId, planName);
+    plansByEmployee.set(employeeId, plans);
+  }
+  const conflicts = [...plansByEmployee].map(([employeeId, plans]) => ({
+    employeeId,
+    plans: [...plans].map(([planId, planName]) => ({ planId, planName })),
+  }));
   return accessRequestAuditEvent(
     actor,
     organizationId,
@@ -63,6 +76,7 @@ export function crossCheckAuditEvent(
       questionCodes: [...new Set(confirmed.map((row) => row.questionCode))],
       decision: input.decision,
       notes: confirmed.map((row) => confirmationFor(row, input.confirmations)?.note ?? null),
+      ...(conflicts.length === 0 ? {} : { conflicts }),
       ...(input.analysisId === undefined ? {} : { analysisId: input.analysisId }),
       ...(input.employeeIds === undefined ? {} : { employeeIds: [...input.employeeIds] }),
     },

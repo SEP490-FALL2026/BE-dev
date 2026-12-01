@@ -19,7 +19,12 @@ describe('what the database refuses about SaaS issues (integration, real Postgre
   beforeAll(async () => {
     await h.start();
     const target = { subscriptionId: await h.subscription(20, 'K2') };
-    const { member, assignmentId: seat } = await h.reporterIn('P-SIN', null, target);
+    const { member, assignmentId: seat } = await h.reporterIn(
+      'P-SIN',
+      // The report is given to the IT Admin in charge of the department of the reporter (QĐ-118d): given once, from nobody (the trigger of the database).
+      { employeeId: h.it1.employeeId, account: h.it1 },
+      target,
+    );
     assignmentId = seat;
     reporterId = member.employeeId;
     itAdminId = h.it1.employeeId;

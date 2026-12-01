@@ -82,12 +82,26 @@ async function oneProposal(ctx: DemoRunContext, proposal: DemoSoftwareProposal):
     moved = true;
   }
   if (found.state === proposal.outcome) return { status: moved ? 'done' : 'present', label };
-  if (found.state !== 'PENDING' || proposal.outcome !== 'REJECTED' || !proposal.rejectionReason)
+
+  return decide(ctx, { admin, found, proposal, marker, label });
+}
+
+/** The IT Admin in charge accepts a waiting proposal, or rejects it with a reason; one that is already decided another way is reported. */
+async function decide(
+  ctx: DemoRunContext,
+  at: { admin: string; found: ProposalRow; proposal: DemoSoftwareProposal; marker: string; label: string },
+): Promise<Result> {
+  const { admin, found, proposal, marker, label } = at;
+  const route = proposal.outcome === 'ACCEPTED' ? 'acceptance' : proposal.outcome === 'REJECTED' ? 'rejection' : null;
+  if (found.state !== 'PENDING' || route === null || (route === 'rejection' && !proposal.rejectionReason))
     return { status: 'conflict', label: `${label}: đang ${found.state}` };
   if (ctx.mode === 'plan') return { status: 'planned', label };
-  await ctx.api.call(admin, 'POST', `/department-software-proposals/${found.proposalId}/rejection`, {
-    reason: `${marker} ${proposal.rejectionReason}`,
-  });
+  await ctx.api.call(
+    admin,
+    'POST',
+    `/department-software-proposals/${found.proposalId}/${route}`,
+    route === 'rejection' ? { reason: `${marker} ${proposal.rejectionReason}` } : undefined,
+  );
 
   return { status: 'done', label };
 }

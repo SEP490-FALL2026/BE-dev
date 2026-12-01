@@ -8,6 +8,7 @@ import { PurchaseInvoiceRecordRefusedError } from '../../../budgets/public/budge
 import { NotificationsApi } from '../../../notifications/public/notifications.api';
 import type { PurchaseInvoiceRecordInput } from '../../../budgets/public/budgets.types';
 import { OperatingParametersApi } from '../../../operating-parameters/public/operating-parameters.api';
+import type { PurchaseInvoiceReconciliationSnapshotHook } from '../../public/requests.extension-points';
 import { firstOfMonth } from '../labels/purchase-invoice-labels.policy';
 import {
   evaluatePoolInvoiceExpectation,
@@ -43,7 +44,11 @@ export class PurchaseInvoiceConfirmationService {
   ) {}
 
   /** Throws PurchaseInvoiceRefusedError (NOT_FOUND, NOT_SUBMITTED, SAME_PERSON, NUMBER_TAKEN, NO_PLACE). */
-  async confirm(actor: AuthenticatedPrincipal, id: string): Promise<PurchaseInvoiceRow> {
+  async confirm(
+    actor: AuthenticatedPrincipal,
+    id: string,
+    reconciliation: PurchaseInvoiceReconciliationSnapshotHook,
+  ): Promise<PurchaseInvoiceRow> {
     return this.runner.run(async (tx) => {
       const row = await this.submitted(tx, id);
       if (row.submittedByEmployeeId === actor.employeeId) throw new PurchaseInvoiceRefusedError('SAME_PERSON');
@@ -59,7 +64,8 @@ export class PurchaseInvoiceConfirmationService {
         k1Annual,
         lotContext,
       });
-      if (!(await this.invoices.markConfirmed(tx, id, actor.employeeId, now, recorded.invoiceId))) {
+      const snapshot = await reconciliation.get().snapshotOf(tx, id);
+      if (!(await this.invoices.markConfirmed(tx, id, actor.employeeId, now, recorded.invoiceId, snapshot))) {
         throw new PurchaseInvoiceRefusedError('NOT_SUBMITTED');
       }
       await this.trail(tx, actor, row, 'CONFIRMED', {

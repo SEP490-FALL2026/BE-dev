@@ -174,6 +174,8 @@ describe('the list of software of a department over HTTP (integration, real Post
   describe('the list of my department (P17)', () => {
     it('is the list of the department the caller is placed in, and nobody names another', async () => {
       const { applicationId } = await place();
+      // The list of a department is changed only by the IT Admin in charge of it (QĐ-118d): h.it1 is, for this department.
+      await h.setItAdminInCharge(orphan, { employeeId: h.it1.employeeId, account: h.it1 });
       await change(orphan.id, h.as(h.it1), { add: [{ applicationId }] }).expect(200);
       const inOrphan = await h.staff(orphan, 'DSL-O-M');
 
@@ -208,14 +210,6 @@ describe('the list of software of a department over HTTP (integration, real Post
         expect(h.codeOf(response)).toBe('DEPARTMENT.OUT_OF_SCOPE');
       }
       expect(await rows(design.id)).toBe(before);
-    });
-
-    it('falls to every IT Admin while nobody who can act is in charge of the department', async () => {
-      const { applicationId } = await place();
-      const bare = await h.departmentWithUnit(`P-DSL-N${(counter += 1)}`);
-
-      await change(bare.id, h.as(financeIt.account), { add: [{ applicationId }] }).expect(200);
-      await change(bare.id, h.as(h.it1), { add: [{ applicationId, planId: null }] }).expect(409);
     });
 
     it('writes places and answers them with their ids, one event of the Audit Trail for each', async () => {
@@ -341,17 +335,18 @@ describe('the list of software of a department over HTTP (integration, real Post
       expect(done.added[0].entryId).not.toBe(first.entryId);
     });
 
-    it('leaves one entry and one conflict when two IT Admins add the same place together', async () => {
+    it('leaves one entry and one conflict when the IT Admin in charge adds the same place twice together', async () => {
       const here = await place();
-      const bare = await h.departmentWithUnit(`P-DSL-R${(counter += 1)}`);
+      const own = await h.departmentWithUnit(`P-DSL-R${(counter += 1)}`);
+      await h.setItAdminInCharge(own, { employeeId: h.it1.employeeId, account: h.it1 });
 
       const answers = await Promise.all([
-        change(bare.id, h.as(financeIt.account), { add: [{ applicationId: here.applicationId }] }),
-        change(bare.id, h.as(h.it1), { add: [{ applicationId: here.applicationId }] }),
+        change(own.id, h.as(h.it1), { add: [{ applicationId: here.applicationId }] }),
+        change(own.id, h.as(h.it1), { add: [{ applicationId: here.applicationId }] }),
       ]);
 
       expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409]);
-      expect(await rows(bare.id)).toBe(1);
+      expect(await rows(own.id)).toBe(1);
     });
   });
 });

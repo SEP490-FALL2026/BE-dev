@@ -1,11 +1,11 @@
 import request from 'supertest';
-import { IdentityAccessApi } from '../../../src/modules/identity-access/public/identity-access.api';
 import { ProvisioningDecisionService } from '../../../src/modules/licensing/provisioning/tasks/provisioning-decision.service';
 import { ProvisioningGrantService } from '../../../src/modules/licensing/provisioning/tasks/provisioning-grant.service';
 import { ProvisioningItAdminRequiredError } from '../../../src/modules/licensing/provisioning/provisioning.errors';
 import { ProvisioningService } from '../../../src/modules/licensing/provisioning/tasks/provisioning.service';
 import type { AuthenticatedPrincipal } from '../../../src/infrastructure/security/tokens/access-token-verifier.port';
 import type { ApiAccount } from '../../support/api-accounts';
+import { putInCharge } from '../../support/department-in-charge';
 import { k1Checklist } from '../../support/k1-checklist';
 import { ProvisioningHarness } from '../../support/provisioning-harness';
 
@@ -217,41 +217,37 @@ describe('the grant of a seat and the work on a task: the department of the seat
       selfAccount = await h.account('E-SELF', selfEmployee, 'IT_ADMIN');
     });
 
-    it('does not mark or tell anything while another IT Admin can do the work, and the work is refused', async () => {
+    it('QĐ-118d, QĐ-118h: an IT Admin who is not in charge of the department of the person does not serve themselves: 403 NOT_IN_CHARGE, nothing is marked or told', async () => {
       const task = await h.granted(selfEmployee, own.planId, { subscriptionId: own.subscriptionId });
 
       const refused = await h.claim(task.id, selfAccount).expect(403);
 
-      expect(h.codeOf(refused)).toBe('PROVISIONING.ANOTHER_IT_ADMIN_NEEDED');
+      expect(h.codeOf(refused)).toBe('PROVISIONING.NOT_IN_CHARGE');
       expect(await notices(task.id)).toEqual([]);
     });
 
-    it('counts the other IT Admins in the transaction of the act, marks the audit event and tells the Super Admin once, when no other IT Admin can act', async () => {
+    it('QĐ-118h: the IT Admin in charge of the department of the person serves themselves, the audit event is marked and the Super Admin is told once', async () => {
       const task = await h.granted(selfEmployee, foreignSubscription.planId, {
         subscriptionId: foreignSubscription.subscriptionId,
         departmentId: other.id,
       });
-      // The one other IT Admin of the installation cannot act any more.
-      await h.ctx.sql.query(`UPDATE app_users SET status = 'LOCKED' WHERE id = $1`, [h.it1.appUserId]);
-      const identity = h.ctx.app.get(IdentityAccessApi, { strict: false });
-      const count = jest.spyOn(identity, 'countUsableItAdminsExcept');
-
-      await h.claim(task.id, selfAccount).expect(200);
-
-      // The count is made with the transaction of the claim, not on a connection of its own.
-      expect(count.mock.calls.length).toBeGreaterThan(0);
-      expect(count.mock.calls.every(([employeeId, tx]) => employeeId === selfEmployee && tx !== undefined)).toBe(true);
-      count.mockRestore();
-      // The grant of the other IT Admin is the first claim; the one that serves themselves takes it over.
-      const claimed = (await h.auditEvents('ProvisioningTask', task.id)).find(
-        (event) => event.action === 'PROVISIONING_TASK.CLAIMED' && event.actor_app_user_id === selfAccount.appUserId,
-      );
-      expect(claimed?.after).toMatchObject({ selfExecuted: true });
-      await h.complete(task.id, { evidence: 'đã làm cho chính mình' }, selfAccount).expect(200);
+      // The department of the person is now answered for by the IT Admin who is that person.
+      await putInCharge(h, h.seed.departmentId, selfEmployee);
+      try {
+        // The grant of the other IT Admin is the first claim; the one that serves themselves takes it over.
+        await h.claim(task.id, selfAccount).expect(200);
+        const claimed = (await h.auditEvents('ProvisioningTask', task.id)).find(
+          (event) => event.action === 'PROVISIONING_TASK.CLAIMED' && event.actor_app_user_id === selfAccount.appUserId,
+        );
+        expect(claimed?.after).toMatchObject({ selfExecuted: true });
+        await h.complete(task.id, { evidence: 'đã làm cho chính mình' }, selfAccount).expect(200);
+      } finally {
+        await putInCharge(h, h.seed.departmentId);
+      }
       const told = await notices(task.id);
       expect(told).toHaveLength(1);
       expect(told[0].params).toEqual({ taskId: task.id, employeeId: selfEmployee });
-      expect(told[0].recipient_employee_id).not.toBe(selfEmployee);
+      expect(told[0].recipient_employee_id).toBe(h.seed.superAdmin.employeeId);
     });
   });
 });

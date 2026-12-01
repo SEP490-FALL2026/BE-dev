@@ -73,6 +73,7 @@ export interface ChecklistCrossCheckResult {
   questionCode: string;
   systemResult: 'PASS' | 'FAIL' | 'NOT_CHECKED';
   confirmedNote: string | null;
+  heldPlans?: { planId: string; planName: string }[];
 }
 
 /** The thing a decision was made on, for which one row of the checklist is kept. */

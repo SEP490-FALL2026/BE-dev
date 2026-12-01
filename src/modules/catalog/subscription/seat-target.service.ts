@@ -94,7 +94,7 @@ export class SeatTargetService {
     if ('licenseLotId' in ref) {
       const lot = await this.lots.find(ref.licenseLotId, tx);
       if (!lot) return null;
-      const [plan] = await this.plans.lookups([ref.planId ?? lot.planId], tx);
+      const [plan] = await this.plans.lookups([lot.planId], tx);
 
       return plan ? ofLot(lot, plan) : null;
     }
@@ -119,7 +119,8 @@ export class SeatTargetService {
       // K4 lot lock (tier 6a) strictly precedes plan FOR SHARE lock (tier 7).
       const lot = await this.lots.lock(tx, ref.licenseLotId);
       if (!lot) return null;
-      const plan = await this.plans.lockShared(tx, ref.planId ?? lot.planId);
+      // A lot serves only its own plan: a request for another plan sees the lot's plan, so the caller reads the mismatch.
+      const plan = await this.plans.lockShared(tx, lot.planId);
 
       return plan ? ofLot(lot, plan) : null;
     }
@@ -141,20 +142,28 @@ export class SeatTargetService {
     locked: boolean,
     tx?: DbTx,
   ): Promise<SeatTarget | null> {
-    const targetPlanId = requestedPlanId ?? subscription.planId;
+    const requestedPlan = requestedPlanId ?? subscription.planId;
     if (subscription.planProvisioningType === 'K1') {
-      const plan = await this.loadPlan(targetPlanId, locked, tx);
+      // A K1 period serves only its own plan.
+      const plan = await this.loadPlan(subscription.planId, locked, tx);
 
       return plan ? ofPlan(plan) : null;
     }
     if (subscription.planProvisioningType === 'K4') {
-      const target = await this.resolveK4LotTarget(subscription.id, targetPlanId, locked, tx);
+      const target = await this.resolveK4LotTarget(subscription.id, locked, tx);
       if (target !== undefined) return target;
     }
-    const lineFacts =
-      subscription.planProvisioningType === 'K2'
-        ? await this.resolveK2Line(subscription, targetPlanId, servingOn, locked, tx)
-        : undefined;
+    let targetPlanId = subscription.planId;
+    let lineFacts: { subscriptionLineId: string | null; purchasedQuantity: number | null } | undefined;
+    if (subscription.planProvisioningType === 'K2') {
+      // The plan asked for is served when it is the plan of the period or the period holds a line of it (K2 with many lines).
+      const asked =
+        requestedPlan === subscription.planId
+          ? undefined
+          : await this.findLine(subscription, requestedPlan, locked, tx);
+      targetPlanId = asked ? requestedPlan : subscription.planId;
+      lineFacts = await this.resolveK2Line(subscription, targetPlanId, servingOn, locked, tx, asked);
+    }
     // Plan lock (tier 7) always comes after period (tier 6), lot (tier 6a), and line (tier 6c).
     const plan = await this.loadPlan(targetPlanId, locked, tx);
 
@@ -165,17 +174,24 @@ export class SeatTargetService {
     return locked && tx ? this.plans.lockShared(tx, planId) : this.plans.find(planId);
   }
 
-  private async resolveK4LotTarget(
-    lotId: string,
-    targetPlanId: string,
-    locked: boolean,
-    tx?: DbTx,
-  ): Promise<SeatTarget | null | undefined> {
+  /** A K4 lot serves only its own plan; the plan asked for does not matter. */
+  private async resolveK4LotTarget(lotId: string, locked: boolean, tx?: DbTx): Promise<SeatTarget | null | undefined> {
     const lot = locked && tx ? await this.lots.lock(tx, lotId) : await this.lots.find(lotId, tx);
     if (!lot) return undefined;
-    const plan = await this.loadPlan(targetPlanId, locked, tx);
+    const plan = await this.loadPlan(lot.planId, locked, tx);
 
     return plan ? ofLot(lot, plan) : null;
+  }
+
+  private findLine(
+    subscription: SubscriptionRecord,
+    planId: string,
+    locked: boolean,
+    tx?: DbTx,
+  ): Promise<SubscriptionLineRecord | null> {
+    return locked && tx
+      ? this.lines.lockByPeriodAndPlan(tx, subscription.id, planId)
+      : this.lines.findOfPlan(subscription.id, planId, tx);
   }
 
   private async resolveK2Line(
@@ -184,11 +200,9 @@ export class SeatTargetService {
     servingOn: BusinessDate | undefined,
     locked: boolean,
     tx?: DbTx,
+    known?: SubscriptionLineRecord | null,
   ): Promise<{ subscriptionLineId: string | null; purchasedQuantity: number | null }> {
-    const line =
-      locked && tx
-        ? await this.lines.lockByPeriodAndPlan(tx, subscription.id, planId)
-        : await this.lines.findOfPlan(subscription.id, planId, tx);
+    const line = known ?? (await this.findLine(subscription, planId, locked, tx));
     if (!line) return { subscriptionLineId: null, purchasedQuantity: subscription.purchasedQuantity };
 
     const day = servingOn ?? (await this.organizationReads.businessToday(new Date(), tx));

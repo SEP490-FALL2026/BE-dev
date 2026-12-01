@@ -4,6 +4,7 @@ import { ApiAccount } from '../../support/api-accounts';
 import { addDays } from '../../../src/core/business-date';
 import { effectiveEndOf } from '../../../src/core/term-limit';
 import { pretendBusinessToday } from '../../support/pretend-today';
+import { declarePlan } from '../../support/builders/catalog.builder';
 import { ProvisioningHarness } from '../../support/provisioning-harness';
 
 const h = new ProvisioningHarness();
@@ -14,6 +15,8 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
   let e5: string;
   let e6: string;
   let e7: string;
+  let noItEmployee: string;
+  let noItDepartmentId: string;
 
   const count = async (sql: string, values: unknown[] = []): Promise<number> =>
     Number((await h.ctx.sql.query<{ n: string }>(sql, values)).rows[0].n);
@@ -34,12 +37,12 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
   beforeAll(async () => {
     await h.start();
     designer = await h.jobTitle('Designer');
-    a1Employee = await h.person('E-A1');
-    await h.account('E-A1', a1Employee, 'IT_ADMIN');
-    await h.department('P-DES', a1Employee);
-    await h.department('P-NOIT');
+    a1Employee = h.it1.employeeId;
+    h.gate.defaultDepartmentId = (await h.department('P-DES', a1Employee)).id;
+    noItDepartmentId = (await h.department('P-NOIT')).id;
     e5 = await h.member('P-DES', 'E-5', designer);
-    e6 = await h.member('P-NOIT', 'E-6', designer);
+    e6 = await h.member('P-DES', 'E-6', designer);
+    noItEmployee = await h.member('P-NOIT', 'E-NOIT', designer);
     e7 = await h.member('P-DES', 'E-7', designer);
   }, 240000);
 
@@ -64,7 +67,6 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
       subscriptionId,
       accountIdentifier: 'e-5@acme.vn',
       defaultResponsibleEmployeeId: a1Employee,
-      inGeneralQueue: false,
       beneficiary: { employeeId: e5, employeeCode: 'E-5' },
       plan: { provisioningType: 'K2' },
       claimedBy: h.it1.appUserId,
@@ -125,9 +127,14 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
   it('AC-2 (US-07-01): two IT Admins granting the last seat at once: exactly one succeeds, the other is told the seats are gone', async () => {
     const { subscriptionId, planId } = await k2(1);
 
+    const otherItEmployee = await h.person('E-RACE-IT');
+    const otherIt = await h.account('E-RACE-IT', otherItEmployee, 'IT_ADMIN');
+    const otherDepartment = await h.department('P-RACE', otherItEmployee);
+    const otherPerson = await h.member(otherDepartment.code, 'E-RACE', designer);
+    const otherRequest = h.gate.grantable(otherPerson, planId, otherDepartment.id);
     const answers = await Promise.all([
       h.grant({ requestId: h.gate.grantable(e5, planId), subscriptionId }),
-      h.grant({ requestId: h.gate.grantable(e7, planId), subscriptionId }),
+      h.grant({ requestId: otherRequest, subscriptionId }, otherIt),
     ]);
 
     expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409]);
@@ -244,9 +251,57 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
     expect(await tasksOf(other)).toBe(0);
   });
 
+  // S-1 (review r1): the plan of the request is served by the subscription only when it is its plan or the subscription holds a line of it.
+  it('S-1: takes the seat on the line of the plan the request names when the subscription holds several plans; refuses a plan it holds none of', async () => {
+    const { subscriptionId, planId: ownPlan } = await k2();
+    const applicationId = (
+      await h.ctx.sql.query<{ application_id: string }>(`SELECT application_id FROM plans WHERE id = $1`, [ownPlan])
+    ).rows[0].application_id;
+    const second = await declarePlan(h.ctx, h.it1.accessToken, {
+      applicationId,
+      name: `Second plan ${randomUUID().slice(0, 8)}`,
+      provisioningType: 'K2',
+      pricingModel: 'PER_SEAT',
+      controlLevel: 'FULL',
+    });
+    const read = h.dataOf<{ updatedAt: string }>(
+      await request(h.server()).get(`/api/v1/subscriptions/${subscriptionId}`).set(h.as(h.it1)).expect(200),
+    );
+    await request(h.server())
+      .post(`/api/v1/subscriptions/${subscriptionId}/lines`)
+      .set(h.as(h.it1))
+      .send({
+        planId: second,
+        monthlyUnitPrice: { amount: '400000', currency: 'VND' },
+        quantity: 2,
+        expectedUpdatedAt: read.updatedAt,
+      })
+      .expect(201);
+
+    const served = await h.grant({ requestId: h.gate.grantable(e5, second), subscriptionId }).expect(201);
+    const ownLine = await h.grant({ requestId: h.gate.grantable(e6, ownPlan), subscriptionId }).expect(201);
+    const foreign = await h.subscription(5, 'K2');
+    const refused = await h.grant({ requestId: h.gate.grantable(e7, second), subscriptionId: foreign }).expect(422);
+
+    expect(h.dataOf<{ task: { subscriptionId: string } }>(served).task.subscriptionId).toBe(subscriptionId);
+    expect(h.dataOf<{ task: { subscriptionId: string } }>(ownLine).task.subscriptionId).toBe(subscriptionId);
+    expect(h.codeOf(refused)).toBe('PROVISIONING.SUBSCRIPTION_PLAN_MISMATCH');
+    expect(await tasksOf(foreign)).toBe(0);
+  });
+
+  it('S-1: refuses 422 SUBSCRIPTION_PLAN_MISMATCH a K4 grant that names the lot of another plan, and keeps no assignment or task', async () => {
+    const lot = await h.subscription(3, 'K4');
+    const otherPlan = await h.plan('K4');
+
+    const refused = await h.grant({ requestId: h.gate.grantable(e5, otherPlan), subscriptionId: lot }).expect(422);
+
+    expect(h.codeOf(refused)).toBe('PROVISIONING.SUBSCRIPTION_PLAN_MISMATCH');
+    expect(await tasksOf(lot)).toBe(0);
+  });
+
   // Rewritten for BR-MF1-09 / QĐ-103d: K4 is granted from the key pool (k4-key-pool-grant.integration-spec.ts); K3 stays refused.
   it('refuses K3, which is only specified, and keeps no assignment or task', async () => {
-    const subscriptionId = await h.subscription(5, 'K4');
+    const subscriptionId = await h.subscription(5, 'K2');
     const planId = await h.planOf(subscriptionId);
     await h.ctx.sql.query(
       `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, key_binding = NULL WHERE id = $1`,
@@ -443,10 +498,11 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
       await h.ctx.sql.query(`UPDATE subscriptions SET allows_mid_term_reduction = true WHERE id = $1`, [
         subscriptionId,
       ]);
-      const person = await h.member('P-DES', 'E-END-FLEX', designer);
+      let person: string;
       // A fixed day, so that the six months cross 31/12 whatever day the suite runs on (F-010).
       pretendBusinessToday(h.ctx.app, '2026-11-15');
       try {
+        person = await h.member('P-DES', 'E-END-FLEX', designer);
         await h.grant({ requestId: h.gate.grantable(person, planId), subscriptionId }).expect(201);
       } finally {
         jest.restoreAllMocks();
@@ -469,30 +525,40 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
     });
   });
 
-  it('does not queue the grant of the own request of an IT Admin while another usable IT Admin can, and writes nothing (R-D1, QĐ-77m)', async () => {
+  it('QĐ-118h: an acting IT Admin grants their approved own request, with self-execution audit and notice to the Super Admin', async () => {
     const { subscriptionId, planId } = await k2();
     const before = await count(`SELECT count(*) AS n FROM license_assignments`);
     const tasks = await tasksOf(subscriptionId);
 
-    const refused = await h
+    const granted = await h
       .grant({ requestId: h.gate.grantable(h.it1.employeeId, planId), subscriptionId })
-      .expect(403);
+      .expect(201);
 
-    expect(h.codeOf(refused)).toBe('PROVISIONING.ANOTHER_IT_ADMIN_NEEDED');
-    expect(await count(`SELECT count(*) AS n FROM license_assignments`)).toBe(before);
-    expect(await tasksOf(subscriptionId)).toBe(tasks);
+    const task = h.dataOf<{ task: { id: string; claimedBy: string } }>(granted).task;
+    expect(task.claimedBy).toBe(h.it1.appUserId);
+    expect(await count(`SELECT count(*) AS n FROM license_assignments`)).toBe(before + 1);
+    expect(await tasksOf(subscriptionId)).toBe(tasks + 1);
+    const createdAudit = (await h.auditEvents('ProvisioningTask', task.id)).find(
+      (event) => event.action === 'PROVISIONING_TASK.CREATED',
+    );
+    expect(createdAudit?.after).toMatchObject({ selfExecuted: true });
+    expect(
+      await count(
+        `SELECT count(*) AS n FROM in_app_notifications
+          WHERE code = 'IT_ADMIN_SELF_EXECUTED' AND subject_id = $1 AND recipient_employee_id = $2`,
+        [task.id, h.seed.superAdmin.employeeId],
+      ),
+    ).toBe(1);
   });
 
-  it('US-01-11 AC-4: a department with no IT Admin in charge still gets the task, in the general queue, with a warning', async () => {
+  it('QĐ-118d/g: a department with no IT Admin in charge refuses the grant and writes no task or assignment', async () => {
     const { subscriptionId, planId } = await k2();
-    const response = await h.grant({ requestId: h.gate.grantable(e6, planId), subscriptionId }).expect(201);
-    const { task, warnings } = h.dataOf<{
-      task: { defaultResponsibleEmployeeId: string | null; inGeneralQueue: boolean };
-      warnings: string[];
-    }>(response);
+    const requestId = h.gate.grantable(noItEmployee, planId, noItDepartmentId);
+    const response = await h.grant({ requestId, subscriptionId }).expect(403);
 
-    expect(task).toMatchObject({ defaultResponsibleEmployeeId: null, inGeneralQueue: true });
-    expect(warnings).toEqual(['DEPARTMENT_WITHOUT_IT_ADMIN']);
+    expect(h.codeOf(response)).toBe('PROVISIONING.NOT_IN_CHARGE');
+    expect(await tasksOf(subscriptionId)).toBe(0);
+    expect(await assignmentsOf(noItEmployee)).toBe(0);
   });
 
   it('is for the IT Admin only: Finance, an employee and the Super Admin are refused and nothing is written', async () => {
@@ -566,10 +632,10 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
 
     it('BR-MF1-06a: a request made on 10/11 and granted on 13/11 begins on 13/11: granted_on is written, valid_from is not touched', async () => {
       const { subscriptionId, planId } = await k2();
-      const person = await h.member('P-DES', 'E-GRANTED', designer);
       pretendBusinessToday(h.ctx.app, '2026-11-10');
       let task;
       try {
+        const person = await h.member('P-DES', 'E-GRANTED', designer);
         task = await h.granted(person, planId, { subscriptionId });
         expect(await seat(task.assignmentId)).toMatchObject({ valid_from: '2026-11-10', granted_on: null });
         pretendBusinessToday(h.ctx.app, '2026-11-13');
@@ -584,11 +650,11 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
 
     it('BR-MF1-06a: the end is the end the request asked for, a year from the completion at the latest (QĐ-106b)', async () => {
       const { subscriptionId, planId } = await k2();
-      const early = await h.member('P-DES', 'E-GRANTED-EARLY', designer);
-      const late = await h.member('P-DES', 'E-GRANTED-LATE', designer);
       pretendBusinessToday(h.ctx.app, '2026-11-10');
       const tasks = [];
       try {
+        const early = await h.member('P-DES', 'E-GRANTED-EARLY', designer);
+        const late = await h.member('P-DES', 'E-GRANTED-LATE', designer);
         // 09/11/2027 is the longest end a request sent on 10/11/2026 may ask for; a seat asked to end later is cut a year after completion.
         tasks.push(await h.grant({ requestId: grantableTo(early, planId, '2027-11-09'), subscriptionId }).expect(201));
         tasks.push(await h.grant({ requestId: grantableTo(late, planId, '2028-02-01'), subscriptionId }).expect(201));

@@ -1,8 +1,14 @@
 import { Injectable } from '@nestjs/common';
+import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
-import { RequestsPurchaseInvoiceReadApi } from '../../requests/public/requests-purchase-invoice-read.api';
+import { purchaseInvoiceReconciliationSnapshotSchema } from '../../requests/public/requests-invoice-reconciliation.types';
+import {
+  RequestsPurchaseInvoiceReadApi,
+  type PurchaseInvoiceReconciliationSource,
+} from '../../requests/public/requests-purchase-invoice-read.api';
 import { InvoiceReadingRepo } from '../invocation/invoice-reading.repo';
-import { invoiceFieldsSchema } from '../invoice-reading/invoice-span.policy';
+import { ProviderModeService } from '../invocation/provider-mode.service';
+import { fieldsOf } from '../invoice-reading/invoice-reading.types';
 import { InvoiceReconciliationNotFoundError } from './invoice-reconciliation.errors';
 import { reconciliationOf } from './reconciliation.policy';
 
@@ -12,26 +18,50 @@ export class InvoiceReconciliationService {
     private readonly invoices: RequestsPurchaseInvoiceReadApi,
     private readonly readings: InvoiceReadingRepo,
     private readonly parameters: OperatingParametersApi,
+    private readonly providers: ProviderModeService,
   ) {}
 
   async get(id: string) {
     const source = await this.invoices.reconciliationSource(id);
     if (!source) throw new InvoiceReconciliationNotFoundError();
-    const file = source.documents.length ? await this.readFile(source.documents) : null;
-    return { reconciliation: { rows: reconciliationOf(source, file), flags: source.flags } };
+    return {
+      reconciliation:
+        'snapshot' in source
+          ? { ...source.snapshot, basis: 'AT_CONFIRMATION' as const }
+          : { ...(await this.evaluate(source)), basis: 'CURRENT' as const },
+    };
   }
 
-  private async readFile(documents: { documentId: string; position: number }[]) {
-    const [master, feature] = await Promise.all([
-      this.parameters.getValue('AI_ENABLED'),
-      this.parameters.getValue('AI_FINANCE_RECONCILIATION_ENABLED'),
-    ]);
+  async snapshotOf(tx: DbTx, invoiceId: string) {
+    const source = await this.invoices.reconciliationSource(invoiceId, tx);
+    if (!source) throw new InvoiceReconciliationNotFoundError();
+    if ('snapshot' in source) return source.snapshot;
+    return this.evaluate(source, tx);
+  }
+
+  private async evaluate(source: PurchaseInvoiceReconciliationSource, tx?: DbTx) {
+    const file = source.documents.length ? await this.readFile(source.documents, tx) : null;
+    return purchaseInvoiceReconciliationSnapshotSchema.parse({
+      rows: reconciliationOf(source, file),
+      flags: source.flags,
+    });
+  }
+
+  private async readFile(documents: { documentId: string; position: number }[], tx?: DbTx) {
+    const master = await this.parameters.getValue('AI_ENABLED', tx);
+    const feature = await this.parameters.getValue('AI_FINANCE_RECONCILIATION_ENABLED', tx);
     if (master !== 'ON' || feature !== 'ON') return null;
+    const mode = await this.providers.current('PURCHASE_INVOICE_RECONCILIATION', tx);
     const ordered = [...documents].sort((a, b) => a.position - b.position);
-    const rows = await this.readings.completedByDocumentIds(ordered.map((row) => row.documentId));
+    const rows = await this.readings.completedByDocumentIds(
+      ordered.map((row) => row.documentId),
+      tx,
+      mode === 'SIMULATED',
+    );
     const selected = ordered.find((document) => rows.some((row) => row.documentId === document.documentId));
     if (!selected) return null;
-    const reading = invoiceFieldsSchema.safeParse(rows.find((row) => row.documentId === selected.documentId)?.fields);
-    return reading.success ? reading.data.fields : null;
+    const candidates = rows.filter((row) => row.documentId === selected.documentId);
+    const reading = candidates.find((row) => row.providerMode === 'MODEL') ?? candidates[0];
+    return reading ? (fieldsOf(reading)?.fields ?? null) : null;
   }
 }

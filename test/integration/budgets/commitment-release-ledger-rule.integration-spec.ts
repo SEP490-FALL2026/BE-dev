@@ -56,6 +56,7 @@ describe('a commitment goes back once for the transfer of its right, by its own 
   const unit = async (): Promise<Unit> => {
     counter += 1;
     const u = await h.departmentWithHead(`P-LR${counter}`);
+    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(u, { total: 500 * M });
 
     return u;

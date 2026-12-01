@@ -291,18 +291,32 @@ type DatedContext = Pick<DemoRunContext, 'today'>;
 /** The date fields of a subscription, by the name the API takes. */
 type Dates = Record<string, string>;
 
-/** The days of a monthly plan: the calendar year, and a payment day `renewalInDays` from today that stretches the year when it falls in the next one. */
+/**
+ * Nothing paid ends before the later of 30 December of the year and 45 days from the day of the seed: a dataset made late in the year would
+ * otherwise show subscriptions that end within weeks, which the demo is not about.
+ */
+function endFloorOf(ctx: DatedContext): string {
+  const { year } = yearOf(ctx);
+  const fixed = `${year}-12-30`;
+  const later = dayOffset(ctx.today, 45);
+
+  return later > fixed ? later : fixed;
+}
+
+/**
+ * The days of a monthly plan: the calendar year (or until the floor above when the seed is made late in the year), and a payment day `renewalInDays`
+ * from today that stretches the year when it falls in the next one.
+ */
 function monthlyDates(ctx: DatedContext, subscription: DemoSubscription): Dates {
   const { year, lastDay } = yearOf(ctx);
-  const dates = { startDate: `${year}-01-01`, endDate: lastDay };
+  const floor = endFloorOf(ctx);
+  const dates = { startDate: `${year}-01-01`, endDate: lastDay < floor ? floor : lastDay };
   if (subscription.renewalInDays === undefined) return dates;
   const renewalDate = dayOffset(ctx.today, subscription.renewalInDays);
+  const beforeRenewal = dayOffset(renewalDate, -1);
+  const stretched = renewalDate > `${year + 1}-01-01` && beforeRenewal > dates.endDate ? beforeRenewal : dates.endDate;
 
-  return {
-    ...dates,
-    renewalDate,
-    ...(renewalDate > `${year + 1}-01-01` ? { endDate: dayOffset(renewalDate, -1) } : {}),
-  };
+  return { ...dates, renewalDate, endDate: stretched };
 }
 
 /** The days of an annual plan: the 12 months before the renewal day, and the deadline to cancel when the fixture declares one. */
@@ -453,72 +467,6 @@ async function oneSubscription(ctx: DemoRunContext, admin: string, subscription:
 
   return { status: 'done', label };
 }
-
-interface SeatChangeRow {
-  reason: string;
-  request: { id: string } | null;
-  seatPurchase: { id: string; code: string } | null;
-}
-
-function resolveCanvaPurchaseTarget(ctx: DemoRunContext) {
-  const scenario = ctx.fixture.requests.find((r) => r.key === 'R61');
-  const subscriptionId = ctx.ids.subscriptions.get('canva');
-  const requestId = ctx.ids.requests.get('R61');
-  const beneficiaries = scenario?.beneficiaries ?? [];
-  if (beneficiaries.length === 0 || !subscriptionId || !requestId) return null;
-  const department = ctx.fixture.people.find((p) => p.code === beneficiaries[0])?.department;
-  const adminCode = ctx.fixture.departments.find((d) => d.code === department)?.itAdmin ?? catalogAdmin(ctx);
-
-  return { subscriptionId, requestId, beneficiaries, adminCode };
-}
-
-/**
- * Batch seat purchase (`MUA-…`): buys 2 extra seats for the two open GRANT tasks of R61 (`canva-teams`) in one request,
- * then records the purchase id in `ctx.ids.seatPurchases` for the `SEAT_PURCHASE` invoice step.
- */
-async function seatPurchases(ctx: DemoRunContext): Promise<StepOutcome> {
-  const target = resolveCanvaPurchaseTarget(ctx);
-  if (!target) return { status: 'conflict', detail: 'canva hoặc R61 chưa có để mua thêm seat' };
-  const admin = await as(ctx, target.adminCode);
-  const detail = await ctx.api.call<{ lines?: Array<{ id: string }> }>(
-    admin,
-    'GET',
-    `/subscriptions/${target.subscriptionId}`,
-  );
-  const lineId = detail.lines?.[0]?.id;
-  if (!lineId) return { status: 'conflict', detail: 'thuê bao canva chưa có dòng' };
-  const changes = await listAll<SeatChangeRow>(ctx, admin, `/subscription-lines/${lineId}/seat-changes`);
-  const existing = changes.find((c) => c.reason === 'TOP_UP' && c.request?.id === target.requestId && c.seatPurchase);
-  if (existing?.seatPurchase) {
-    ctx.ids.seatPurchases.set('canva-topup', existing.seatPurchase.id);
-    return { status: 'present', detail: `${existing.seatPurchase.code} (R61)` };
-  }
-  if (ctx.mode === 'plan') return { status: 'planned', detail: 'Mua thêm 2 seat Canva Teams (MUA-…)' };
-  const created = await ctx.api.call<{ id: string; code: string }>(
-    admin,
-    'POST',
-    `/subscription-lines/${lineId}/purchases`,
-    {
-      items: target.beneficiaries.map((code) => ({
-        requestId: target.requestId,
-        beneficiaryEmployeeId: ctx.ids.employees.get(code),
-      })),
-      purchasedOn: ctx.today,
-    },
-  );
-  ctx.ids.seatPurchases.set('canva-topup', created.id);
-
-  return { status: 'done', detail: `${created.code} (+${target.beneficiaries.length} seat)` };
-}
-
-export const SEAT_PURCHASE_STEPS: readonly DemoStep[] = [
-  {
-    key: 'catalog.seat-purchases',
-    title: 'Mua thêm seat theo lô 2 mục (MUA-…, IT Admin)',
-    needs: ['catalog.subscriptions', 'requests.R61'],
-    run: seatPurchases,
-  },
-];
 
 export const CATALOG_STEPS: readonly DemoStep[] = [
   { key: 'catalog.applications', title: 'Ứng dụng (IT Admin)', needs: ['org.accounts'], run: applications },

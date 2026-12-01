@@ -527,7 +527,8 @@ export class AssignmentService {
       planId: input.planId,
       servingOn: input.carrying.startDate,
     });
-    if (!nextTarget?.subscriptionLineId) {
+    // The lock falls back to the plan of the period when the period has no line of the plan asked (S-1): a seat bought there is for another plan.
+    if (!nextTarget?.subscriptionLineId || nextTarget.planId !== input.planId) {
       throw new ProvisioningSubscriptionError('NEXT_PERIOD_SEATS');
     }
     const { purchase } = await this.seatLedger.buyForItems(

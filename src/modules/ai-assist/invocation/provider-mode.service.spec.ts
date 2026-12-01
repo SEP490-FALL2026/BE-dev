@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { ProviderModeService, readProviderMode } from './provider-mode.service';
 
@@ -34,5 +35,14 @@ describe('ProviderModeService', () => {
     const logger = { warn: jest.fn() };
     expect(await readProviderMode(parameters('MODEL'), logger, 'ACCESS_REQUEST_QUEUE_SUMMARY')).toBe('MODEL');
     expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('reads the provider inside the confirmation transaction for reconciliation', async () => {
+    const getValue = jest.fn().mockResolvedValue('SIMULATED');
+    const tx = {} as DbTx;
+    const service = new ProviderModeService({ getValue } as unknown as OperatingParametersApi);
+
+    await expect(service.current('PURCHASE_INVOICE_RECONCILIATION', tx)).resolves.toBe('SIMULATED');
+    expect(getValue).toHaveBeenCalledWith('AI_PROVIDER_MODE', tx);
   });
 });

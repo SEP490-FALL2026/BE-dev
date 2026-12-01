@@ -23,6 +23,7 @@ describe('the edges of a request for a group over PostgreSQL (US-05-17 AC-5, AC-
   const unit = async (): Promise<Unit> => {
     counter += 1;
     const made = await h.departmentWithHead(`P-Y${counter}`);
+    await h.setItAdminInCharge(made.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.roomFor(made);
 
     return made;

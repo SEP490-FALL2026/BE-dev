@@ -95,6 +95,7 @@ const subscriptionView = {
       freeToday: 8,
       closedOn: null,
       closedReason: null,
+      updatedAt: TS,
     },
   ],
   lineCount: 1,

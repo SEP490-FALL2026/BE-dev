@@ -15,6 +15,7 @@ describe('who writes the departure of a person, and the one about an IT Admin (i
   beforeAll(async () => {
     await h.start();
     des = await h.departmentWithUnit('P-IT');
+    await h.setItAdminInCharge(des, { employeeId: h.it1.employeeId, account: h.it1 });
     a1 = await h.worker(des, 'A1-OS', ['IT_ADMIN']);
     subscription = await h.subscription(40, 'K2');
     await h.seatOf(a1, { subscriptionId: subscription }, 'A1-OS');

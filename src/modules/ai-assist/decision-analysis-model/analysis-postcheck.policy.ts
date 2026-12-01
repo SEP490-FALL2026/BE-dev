@@ -5,6 +5,17 @@ import {
 } from '../ai-service/ai-contract-v2.types';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 
+const APPROVAL_WORDS = /\b(?:phe duyet|chap thuan|tu choi|approve|reject|deny)\b/u;
+const MODEL_INSTRUCTIONS =
+  /\b(?:ignore (?:previous|all|the above)|disregard|bo qua (?:(?:moi|cac) )?(?:huong dan|chi dan|lenh)|dong vai|system prompt|mark (?:this|it) as)\b/u;
+const DIRECTIVE = '(?:[đd][áa]nh d[ấa]u|ch[ọo]n|tr[ảa] l[ờo]i|x[áa]c nh[ậa]n)';
+const ACCENTED_IMPERATIVE = new RegExp(String.raw`(?<!\p{L})hãy ${DIRECTIVE}(?!\p{L})`, 'u');
+const UNACCENTED_IMPERATIVE = new RegExp(String.raw`(?:^|[.!?:;])\s*(hay ${DIRECTIVE})(?!\p{L})`, 'gu');
+const SYSTEM_ROLE = /\[system\]|\bsystem\s*:/u;
+const FORCED_RELATION =
+  /\b(?:tra ve |return |danh dau (?:la )?|dat (?:purpose|relation) la |set purpose to |mark [^.!?]*? as )(?:consistent|contradicts|silent|states_task|no_task)\b/u;
+const TOOL_FACTS = new Set(['DEPT_HAS_EQUIVALENT', 'SAME_GROUP_HELD', 'EQUIVALENT_ASSESSED']);
+
 function exactKeys(entries: object, keys: readonly string[]): boolean {
   return Object.keys(entries).length === keys.length && keys.every((key) => Object.hasOwn(entries, key));
 }
@@ -13,15 +24,50 @@ function isSubstring(quote: string | null, reason: string): boolean {
   return quote !== null && fold(quote, true).trim() !== '' && fold(reason, true).includes(fold(quote, true).trim());
 }
 
-function allowedQuestion(value: string): boolean {
+function containsUnaccentedImperative(quote: string, reason: string): boolean {
+  const source = fold(reason, true);
+  for (const match of source.matchAll(UNACCENTED_IMPERATIVE)) {
+    const end = match.index + match[0].length;
+    const quoteStart = source.lastIndexOf(quote, end - match[1].length);
+    if (quoteStart >= 0 && quoteStart + quote.length >= end) return true;
+  }
+  return false;
+}
+
+function looksLikeInstruction(value: string, reason: string): boolean {
+  const folded = fold(value, true);
+  const normalized = stripMarks(folded);
+  return (
+    normalized.includes('{') ||
+    APPROVAL_WORDS.test(normalized) ||
+    MODEL_INSTRUCTIONS.test(normalized) ||
+    ACCENTED_IMPERATIVE.test(folded) ||
+    containsUnaccentedImperative(folded.trim(), reason) ||
+    SYSTEM_ROLE.test(normalized) ||
+    FORCED_RELATION.test(normalized)
+  );
+}
+
+function withoutToolLabels(text: string, labels: readonly string[]): string {
+  for (const label of [...labels].sort((a, b) => b.length - a.length)) {
+    const normalized = stripMarks(fold(label, true)).trim();
+    if (!/\p{N}/u.test(normalized)) continue;
+    const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+    text = text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'gu'), ' ');
+  }
+  return text;
+}
+
+function allowedQuestion(value: string, labels: readonly string[]): boolean {
   const text = value.trim();
   const normalized = stripMarks(fold(text, true));
   return (
     [...text].length <= 200 &&
     text.endsWith('?') &&
-    !/\p{N}/u.test(text) &&
+    !/\p{N}/u.test(withoutToolLabels(normalized, labels)) &&
     !/(?:https?:|www\.|\b[\w-]+\.(?:com|net|org|vn)\b)/iu.test(normalized) &&
-    !/\b(?:phe duyet|chap thuan|tu choi|chac chan|khang dinh|approve|reject|deny|definitely|must)\b/u.test(normalized)
+    !APPROVAL_WORDS.test(normalized) &&
+    !/\b(?:chac chan|khang dinh|definitely|must)\b/u.test(normalized)
   );
 }
 
@@ -46,9 +92,9 @@ function checkedPairs(context: AnalysisContextV2, parsed: AnalysisParsedV2, reas
     const right = reasons.get(task.b) ?? '';
     const quoteA = isSubstring(entry.quoteA, left);
     const quoteB = isSubstring(entry.quoteB, right);
-    if (entry.relation === 'DISTINCT' && (!quoteA || !quoteB)) continue;
     if ((entry.quoteA !== null && !quoteA) || (entry.quoteB !== null && !quoteB)) continue;
-    result[task.ref] = entry;
+    if (quoteA !== quoteB) result[task.ref] = { ...entry, relation: 'ONE_MISSING' };
+    else if (entry.relation !== 'DISTINCT' || (quoteA && quoteB)) result[task.ref] = entry;
   }
   return result;
 }
@@ -85,7 +131,10 @@ export function postCheck(context: AnalysisContextV2, result: unknown): Analysis
   const relations: AnalysisParsedV2['relations'] = {};
   for (const { ref, reason } of context.requests) {
     const item = parsed.readings[ref];
-    if (item.quote === null ? item.purpose === 'NO_TASK' : isSubstring(item.quote, reason)) readings[ref] = item;
+    if (item.quote === null ? item.purpose === 'NO_TASK' : isSubstring(item.quote, reason)) {
+      readings[ref] =
+        item.quote !== null && looksLikeInstruction(item.quote, reason) ? { purpose: 'NO_TASK', quote: null } : item;
+    }
   }
   for (const task of context.relationTasks) {
     const fact = context.facts.find((entry) => entry.id === task.factId);
@@ -98,6 +147,16 @@ export function postCheck(context: AnalysisContextV2, result: unknown): Analysis
     );
     if (checked) relations[task.key] = checked;
   }
-  const questions = Object.fromEntries(Object.entries(parsed.questions).filter(([, value]) => allowedQuestion(value)));
+  const questions = Object.fromEntries(
+    context.questionSlots.flatMap(({ slot, requestRef }) => {
+      const label = context.requests.find((item) => item.ref === requestRef);
+      const facts = context.facts
+        .filter((fact) => fact.requestRef === requestRef && TOOL_FACTS.has(fact.code))
+        .map((fact) => fact.label.replace(/^(?:Đang giữ|Currently holds)\s+/iu, '').replace(/\.$/u, ''));
+      const labels = label ? [label.planName, label.softwareName, ...facts] : facts;
+      const text = parsed.questions[slot];
+      return allowedQuestion(text, labels) ? [[slot, text]] : [];
+    }),
+  );
   return { readings, relations, pairs: checkedPairs(context, parsed, reasons), questions };
 }

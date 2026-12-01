@@ -79,19 +79,21 @@ describe('stopping collection on the holder request (integration, real PostgreSQ
     expect(listed.items.find((item) => item.id === created.id)).toMatchObject({ state: 'OPEN', overdue: false });
   });
 
-  it('US-09-04 AC-3, AC-7, AC-12: any IT Admin completes it; the batch is then refused, the credential stays, and the registration keeps one projection', async () => {
+  it('US-09-04 AC-3, AC-7, AC-12, QĐ-118d: the IT Admin in charge of the department of the holder completes it; the batch is then refused, the credential stays, and the registration keeps one projection', async () => {
     const person = await holder();
     const { device, token, credentialId } = await h.collected(person, notice);
     const registrationId = device.registrationId as string;
     const created = stopOf(await h.requestStop(person, registrationId).expect(201));
 
-    const completed = stopOf(await h.completeStop(created.id, it2).expect(200));
+    // Nobody else works the department of the holder: another IT Admin is refused (QĐ-118d).
+    expect(h.codeOf(await h.completeStop(created.id, it2).expect(403))).toBe('DEVICE_STOP_REQUEST.NOT_IN_CHARGE');
+    const completed = stopOf(await h.completeStop(created.id, h.it1).expect(200));
 
     expect(completed).toMatchObject({
       id: created.id,
       state: 'COMPLETED',
       invalidReason: null,
-      handledByAppUserId: it2.appUserId,
+      handledByAppUserId: h.it1.appUserId,
       selfHandled: false,
       overdue: false,
     });
@@ -190,8 +192,20 @@ describe('stopping collection on the holder request (integration, real PostgreSQ
   it('US-09-04 AC-7: an IT Admin who holds a machine asks and completes it themselves, and the request says so', async () => {
     const device = await h.active(it2, notice);
     const created = stopOf(await h.requestStop(it2, device.registrationId as string).expect(201));
-
-    const completed = stopOf(await h.completeStop(created.id, it2).expect(200));
+    // The IT Admin who holds the machine works it only as the one in charge of their department (QĐ-118h): put them in charge for the step.
+    await sql().query(`UPDATE departments SET it_admin_employee_id = $2 WHERE id = $1`, [
+      h.seed.departmentId,
+      it2.employeeId,
+    ]);
+    let completed: StopRequestWire;
+    try {
+      completed = stopOf(await h.completeStop(created.id, it2).expect(200));
+    } finally {
+      await sql().query(`UPDATE departments SET it_admin_employee_id = $2 WHERE id = $1`, [
+        h.seed.departmentId,
+        h.it1.employeeId,
+      ]);
+    }
 
     expect(completed).toMatchObject({ state: 'COMPLETED', selfHandled: true, handledByAppUserId: it2.appUserId });
     const audit = await sql().query<{ after: { selfHandled: boolean } }>(
@@ -402,27 +416,25 @@ describe('stopping collection on the holder request (integration, real PostgreSQ
       ]);
     });
 
-    it('FX-T9c: when nobody is in charge, every IT Admin who can act is told, and not the holder', async () => {
-      await inCharge(null);
+    it('FX-T9c, QĐ-118g: when nobody is in charge, the Super Admin is told, not the other IT Admins and not the holder', async () => {
+      await inCharge(h.it1.employeeId);
       const person = await holder();
       const device = await h.active(person, notice);
+      await inCharge(null);
 
       const created = stopOf(await h.requestStop(person, device.registrationId as string).expect(201));
 
-      const told = recipients(await noticesOf('DEVICE_STOP_REQUESTED', created.id));
-      expect(told).toEqual(expect.arrayContaining([h.it1.employeeId, it2.employeeId]));
-      expect(told).not.toContain(person.employeeId);
+      expect(recipients(await noticesOf('DEVICE_STOP_REQUESTED', created.id))).toEqual([h.seed.superAdmin.employeeId]);
     });
 
-    it('FX-T9c Review 2: an IT Admin who asks for their own machine is not told; the other IT Admins who can act are', async () => {
-      await inCharge(it2.employeeId);
+    it('FX-T9c Review 2, QĐ-118g: an IT Admin in charge who asks for their own machine is not told; nobody else works the department, so the Super Admin is', async () => {
+      await inCharge(h.it1.employeeId);
       const device = await h.active(it2, notice);
+      await inCharge(it2.employeeId);
 
       const created = stopOf(await h.requestStop(it2, device.registrationId as string).expect(201));
 
-      const told = recipients(await noticesOf('DEVICE_STOP_REQUESTED', created.id));
-      expect(told).not.toContain(it2.employeeId);
-      expect(told).toContain(h.it1.employeeId);
+      expect(recipients(await noticesOf('DEVICE_STOP_REQUESTED', created.id))).toEqual([h.seed.superAdmin.employeeId]);
     });
 
     it('FX-T9c: a request closed as a duplicate tells nobody', async () => {

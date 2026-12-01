@@ -35,6 +35,7 @@ const question = z.strictObject({ findingCode, text: z.string(), byModel: z.bool
 const identity = {
   analysisId: z.uuid().nullable(),
   level,
+  levelLabel: z.string().optional(),
   modelStatus: status,
   simulated: z.boolean(),
   provisional: z.boolean(),
@@ -79,6 +80,7 @@ const listItem = z.strictObject({
   stepKind,
   ticketRef: z.uuid().nullable(),
   level,
+  levelLabel: z.string().optional(),
   provisional: z.boolean(),
   mainFinding: z.strictObject({ code: findingCode, label: z.string() }).nullable(),
   policyPassed,

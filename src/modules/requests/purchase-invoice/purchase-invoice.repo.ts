@@ -3,6 +3,8 @@ import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/b
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import type { PurchaseInvoiceReconciliationSnapshot } from '../public/requests-invoice-reconciliation.types';
+import { confirmationSnapshotColumns } from './confirmation/purchase-invoice-confirmation.policy';
 
 export type PurchaseInvoiceRow = Prisma.PurchaseInvoiceGetPayload<object>;
 
@@ -382,10 +384,23 @@ export class PurchaseInvoiceRepo {
   }
 
   /** Records that Finance signed the invoice: the person, the time, and the invoice that was written. One statement, and only from SUBMITTED. */
-  async markConfirmed(tx: DbTx, id: string, by: string, at: Date, invoiceId: string): Promise<boolean> {
+  async markConfirmed(
+    tx: DbTx,
+    id: string,
+    by: string,
+    at: Date,
+    invoiceId: string,
+    snapshot: PurchaseInvoiceReconciliationSnapshot,
+  ): Promise<boolean> {
     const changed = await tx.purchaseInvoice.updateMany({
       where: { id, state: 'SUBMITTED' },
-      data: { state: 'CONFIRMED', decidedByEmployeeId: by, decidedAt: at, invoiceId },
+      data: {
+        state: 'CONFIRMED',
+        decidedByEmployeeId: by,
+        decidedAt: at,
+        invoiceId,
+        ...confirmationSnapshotColumns(snapshot, at),
+      },
     });
 
     return changed.count === 1;
@@ -442,8 +457,11 @@ export class PurchaseInvoiceRepo {
   }
 
   /** The files of each invoice, in order, in one read. */
-  async documentsOf(ids: readonly string[]): Promise<Map<string, { documentId: string; position: number }[]>> {
-    const rows = await this.prisma.purchaseInvoiceDocument.findMany({
+  async documentsOf(
+    ids: readonly string[],
+    tx?: DbTx,
+  ): Promise<Map<string, { documentId: string; position: number }[]>> {
+    const rows = await (tx ?? this.prisma).purchaseInvoiceDocument.findMany({
       where: { purchaseInvoiceId: { in: [...ids] } },
       orderBy: [{ purchaseInvoiceId: 'asc' }, { position: 'asc' }],
     });

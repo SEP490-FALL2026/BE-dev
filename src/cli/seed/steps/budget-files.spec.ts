@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import type { DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 } from '../fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
 import { fakeBm10Template } from './bm10-template.fake';
 import { fitLines, proposalFile, reservePercentOf, versionFile } from './budget-files';
 
@@ -19,7 +19,7 @@ function fakeContext(answers: Record<string, unknown>, bytes?: Uint8Array) {
     return Promise.resolve(bytes ?? new Uint8Array());
   });
   const ctx = {
-    fixture: SHARED_DEMO_V4,
+    fixture: SHARED_DEMO_V5,
     today: '2026-11-17',
     superAdminEmail: 'sa@example.test',
     api: { call, download },

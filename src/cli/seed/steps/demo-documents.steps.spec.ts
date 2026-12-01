@@ -1,110 +1,135 @@
+import { decodeSimInvoiceMarker } from '../../../core/simulated-invoice-marker';
 import { emptyIds, type DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 as fixture } from '../fixture/shared-demo-v4';
-import { CONTRACTS, INVOICES, contractBody, invoiceMove, invoiceBody, resubmissionBody } from './demo-documents.steps';
+import { SHARED_DEMO_V5 as fixture } from '../fixture/shared-demo-v5';
+import { contractBody, invoiceBody, invoiceMove } from './demo-documents.steps';
+import { readPageOf, readingDays } from './invoice-reading-kit';
+import { invoicePdf } from './pdf-builders';
+
+const TODAY = '2026-12-01';
 
 function context() {
   const ids = emptyIds();
   for (const subscription of fixture.subscriptions)
     ids.subscriptions.set(subscription.key, `subscription-${subscription.key}`);
-  ids.vendors.set('zoom', 'vendor-zoom');
-  ids.requests.set('R18', 'request-R18');
-  ids.requests.set('R56', 'request-R56');
-  ids.seatPurchases.set('canva-topup', 'seat-purchase-canva');
-  ids.lots.set('request:R62', 'lot-request-R62');
-  return { fixture, ids, today: '2026-11-18' } as unknown as DemoRunContext;
+  for (const lot of fixture.lots) ids.lots.set(lot.key, `lot-${lot.key}`);
+  ids.vendors.set('m365', 'vendor-m365');
+  ids.requests.set('R39', 'request-R39');
+  ids.requests.set('R25', 'request-R25');
+  return { fixture, ids, today: TODAY } as unknown as DemoRunContext;
 }
 
-describe('contracts and invoices of the expanded fixture', () => {
-  it('has five contracts and gives Zoom no end date', () => {
-    expect(CONTRACTS).toHaveLength(5);
-    const zoom = CONTRACTS.find(({ number }) => number === 'SV-HD-ZM-01')!;
-    expect(contractBody(context(), zoom)).not.toHaveProperty('effectiveTo');
-    expect(contractBody(context(), zoom).effectiveFrom).toMatch(/^2026-/);
-    expect(zoom.subscriptions).toEqual(['zoom-pro', 'zoom-business']);
-  });
-  it('rests a contract of K4 licenses on the lots that name it, never on a subscription (W3-24)', () => {
-    const lotKeys = new Set(fixture.lots.map((lot) => lot.key));
-    const subscriptionKeys = new Set(fixture.subscriptions.map((subscription) => subscription.key));
-
-    for (const contract of CONTRACTS) {
-      for (const key of contract.subscriptions) expect(subscriptionKeys.has(key)).toBe(true);
-      for (const key of contract.lots ?? []) expect(lotKeys.has(key)).toBe(true);
-      expect(contract.subscriptions.length + (contract.lots ?? []).length).toBeGreaterThan(0);
+describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', () => {
+  it('has five contracts with a PDF: Microsoft, Adobe, Figma, Slack, Jira, each ending after the floor of the dates', () => {
+    expect(fixture.contracts.map(({ application }) => application)).toEqual([
+      'm365',
+      'adobe',
+      'figma',
+      'slack',
+      'jira',
+    ]);
+    for (const contract of fixture.contracts) {
+      expect(contractBody(context(), contract).effectiveTo! >= '2027-01-15').toBe(true);
     }
-    expect(CONTRACTS.find(({ number }) => number === 'SV-HD-JB-01')).toMatchObject({
-      subscriptions: [],
-      lots: ['jetbrains', 'jetbrains-second'],
+    expect(fixture.contracts[0].lots).toEqual(['m365-office-stock', 'm365-visio-stock']);
+  });
+
+  it('has ten invoices W8-INV-01…10: CONFIRMED 4 (01, 02, 03, 09), SUBMITTED 4 (04, 05, 06, 10), RETURNED 2 (07, 08)', () => {
+    const by = (target: string) =>
+      fixture.invoices.filter((invoice) => invoice.target === target).map(({ number }) => number);
+    expect(fixture.invoices.map(({ number }) => number)).toEqual(
+      Array.from({ length: 10 }, (_v, index) => `W8-INV-${String(index + 1).padStart(2, '0')}`),
+    );
+    expect(by('CONFIRMED')).toEqual(['W8-INV-01', 'W8-INV-02', 'W8-INV-03', 'W8-INV-09']);
+    expect(by('SUBMITTED')).toEqual(['W8-INV-04', 'W8-INV-05', 'W8-INV-06', 'W8-INV-10']);
+    expect(by('RETURNED')).toEqual(['W8-INV-07', 'W8-INV-08']);
+  });
+
+  it('has eight invoices the reader reads: six complete, one unavailable (08), one that cannot be read (03); 09 and 10 are not read', () => {
+    const reads = fixture.invoices.filter((invoice) => invoice.reading);
+    expect(reads.map(({ number, reading }) => [number, reading!.outcome])).toEqual([
+      ['W8-INV-01', 'OK'],
+      ['W8-INV-02', 'OK'],
+      ['W8-INV-03', 'UNREADABLE'],
+      ['W8-INV-04', 'OK'],
+      ['W8-INV-05', 'OK'],
+      ['W8-INV-06', 'OK'],
+      ['W8-INV-07', 'OK'],
+      ['W8-INV-08', 'UNAVAILABLE'],
+    ]);
+    expect(fixture.invoices.filter((invoice) => invoice.request).map(({ number }) => number)).toEqual([
+      'W8-INV-09',
+      'W8-INV-10',
+    ]);
+  });
+
+  it('links each invoice to what it pays for, and writes the amounts IT enters from the price of the subscription, the lot or the plan', () => {
+    const by = (number: string) => fixture.invoices.find((invoice) => invoice.number === number)!;
+    expect(invoiceBody(context(), by('W8-INV-01'), 'doc')).toMatchObject({
+      link: { subscriptionId: 'subscription-m365' },
+      quantity: 12,
+      netAmount: { amount: String(12 * 320000) },
     });
-    expect(CONTRACTS.find(({ number }) => number === 'SV-HD-MS-01')).toMatchObject({ lots: ['visio-pro'] });
+    expect(invoiceBody(context(), by('W8-INV-03'), 'doc')).toMatchObject({
+      link: { licenseLotId: 'lot-m365-visio-stock' },
+      netAmount: { amount: String(3 * 2900000) },
+    });
+    expect(invoiceBody(context(), by('W8-INV-09'), 'doc')).toMatchObject({
+      link: { requestId: 'request-R39' },
+      netAmount: { amount: '500000' },
+    });
   });
-  it('has unique invoice numbers and preserves the intentional Postman discrepancy', () => {
-    expect(INVOICES).toHaveLength(14);
-    expect(new Set(INVOICES.map(({ number }) => number)).size).toBe(14);
-    const resubmitted = INVOICES.find(({ number }) => number === 'SV-INV-007')!;
-    expect(resubmitted).toMatchObject({ target: 'RESUBMITTED', resubmitAs: 'SV-INV-007R' });
-    expect(INVOICES.find(({ number }) => number === 'SV-INV-004')!.quantity).toBe(12);
-    expect(INVOICES.find(({ number }) => number === 'SV-INV-010')!.quantity).toBe(7);
-  });
-  it('links K1 request invoices via plan referencePrice, SEAT_PURCHASE via seatPurchaseId, and K4 via licenseLotId', () => {
-    const ctx = context();
-    const k1 = invoiceBody(
-      ctx,
-      INVOICES.find(({ number }) => number === 'SV-INV-011')!,
-      'doc-1',
-    );
-    expect(k1.link).toEqual({ requestId: 'request-R18' });
-    expect(k1.unitPriceOriginal).toEqual({ amount: '500000', currency: 'VND' });
 
-    const seatPurchase = invoiceBody(
-      ctx,
-      INVOICES.find(({ number }) => number === 'SV-INV-013')!,
-      'doc-2',
-    );
-    expect(seatPurchase.link).toEqual({ subscriptionId: 'subscription-canva', seatPurchaseId: 'seat-purchase-canva' });
-    expect(seatPurchase).toMatchObject({ quantity: 2, netAmount: { amount: '500000' } });
-
-    const lot = invoiceBody(
-      ctx,
-      INVOICES.find(({ number }) => number === 'SV-INV-014')!,
-      'doc-3',
-    );
-    expect(lot.link).toEqual({ licenseLotId: 'lot-request-R62' });
-    expect(lot).toMatchObject({ quantity: 1, netAmount: { amount: '3000000' } });
-
-    const jira = invoiceBody(
-      ctx,
-      INVOICES.find(({ number }) => number === 'SV-INV-001')!,
-      'doc-4',
-    );
-    expect(jira.unitPriceOriginal).toEqual({ amount: '255000', currency: 'VND' });
-    expect(jira.netAmount).toEqual({ amount: '2550000' });
+  it('moves an invoice only as far as its state: write it, sign or return a submitted one, leave one that is there, never touch one decided', () => {
+    const spec = fixture.invoices.find((invoice) => invoice.number === 'W8-INV-01')!;
+    const row = { id: 'one', vendorInvoiceNumber: spec.number, state: 'SUBMITTED' };
+    expect(invoiceMove(spec, [])).toBe('create');
+    expect(invoiceMove(spec, [row])).toBe('confirm');
+    expect(invoiceMove(spec, [{ ...row, state: 'CONFIRMED' }])).toBe('present');
+    expect(invoiceMove(spec, [{ ...row, state: 'RETURNED' }])).toBe('conflict');
+    const returned = fixture.invoices.find((invoice) => invoice.number === 'W8-INV-07')!;
+    expect(invoiceMove(returned, [{ ...row, vendorInvoiceNumber: returned.number }])).toBe('return');
   });
-  it('resubmits a returned original only while its replacement is missing', () => {
-    const spec = INVOICES.find(({ number }) => number === 'SV-INV-007')!;
-    const original = { id: 'original', vendorInvoiceNumber: spec.number, state: 'RETURNED' };
-    expect(invoiceMove(spec, [original])).toBe('resubmit');
-    expect(
-      invoiceMove(spec, [original, { id: 'replacement', vendorInvoiceNumber: 'SV-INV-007R', state: 'SUBMITTED' }]),
-    ).toBe('present');
-    expect(invoiceMove(spec, [{ ...original, state: 'CONFIRMED' }])).toBe('conflict');
-    expect(invoiceMove(spec, [{ ...original, state: 'SUBMITTED' }])).toBe('return');
-  });
-  it('builds a new complete resubmission without a link or the old document', () => {
-    const ctx = context();
-    const spec = INVOICES.find(({ number }) => number === 'SV-INV-007')!;
-    const original = invoiceBody(ctx, spec, 'old-document');
-    const replacement = resubmissionBody(ctx, spec, 'new-document');
-    expect(original.link).toEqual({ subscriptionId: 'subscription-notion-business' });
-    expect(replacement).not.toHaveProperty('link');
-    expect(replacement).toMatchObject({
-      vendorInvoiceNumber: 'SV-INV-007R',
-      issuedOn: '2026-11-18',
-      servicePeriodMonth: '2026-11',
+});
+
+describe('the page the simulated reader reads and the marker of its PDF', () => {
+  const facts = { number: 'W8-INV-04', vendor: 'Figma', plan: 'Professional', today: TODAY };
+  const reading = fixture.invoices.find((invoice) => invoice.number === 'W8-INV-04')!.reading!;
+
+  it('writes the marker in the file as an ASCII literal that the reader decodes, with every span a text of the page', async () => {
+    const page = readPageOf(reading, facts);
+    const pdf = await invoicePdf({
+      vendorInvoiceNumber: facts.number,
+      vendorName: facts.vendor,
+      issuedOn: TODAY,
+      servicePeriodMonth: '2026-12',
       quantity: 8,
-      paymentSource: 'COMPANY_CARD',
-      documentIds: ['new-document'],
+      unitPrice: '375000',
+      netAmount: '3000000',
+      marker: page.marker,
+      pageRows: page.rows,
     });
-    expect(replacement.unitPriceOriginal.currency).toBe('VND');
-    expect(BigInt(replacement.netAmount.amount)).toBe(BigInt(replacement.unitPriceOriginal.amount) * 8n);
+
+    const decoded = decodeSimInvoiceMarker(pdf.bytes);
+    expect(decoded).toEqual(page.marker);
+    if (decoded?.outcome !== 'OK') throw new Error('the marker holds no reading');
+    const parsed = decoded.parsed as { sourceText: string; header: Record<string, { text: string } | null> };
+    for (const span of Object.values(parsed.header)) if (span) expect(parsed.sourceText).toContain(span.text);
+    expect(parsed.header.vendorInvoiceNumber?.text).toBe('W8-INV-04');
+    expect(parsed.header.issuedOn?.text).toBe(TODAY);
+  });
+
+  it('carries a failing marker alone: unavailable and unreadable show the figures IT enters on the page', () => {
+    expect(readPageOf({ outcome: 'UNAVAILABLE' }, facts)).toEqual({ marker: { outcome: 'UNAVAILABLE' }, rows: null });
+    expect(readPageOf({ outcome: 'UNREADABLE' }, facts)).toEqual({ marker: { outcome: 'UNREADABLE' }, rows: null });
+  });
+
+  it('stands the days of the run for the tokens, the range of a month starting on its 2nd', () => {
+    expect(readingDays('2026-12-01')).toEqual({
+      today: '2026-12-01',
+      month: '2026-12',
+      from: '02/12/2026',
+      to: '31/12/2026',
+    });
+    expect(readingDays('2027-02-10').to).toBe('28/02/2027');
   });
 });

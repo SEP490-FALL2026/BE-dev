@@ -31,7 +31,8 @@ function world(options = {}) {
       .join('\n'),
   );
   const calls = [],
-    output = [];
+    output = [],
+    delays = [];
   let environment;
   const runner = {
     run: async (command, args, input) => {
@@ -56,9 +57,20 @@ function world(options = {}) {
     needsBuild: () => options.build === true,
     output: (line) => output.push(line),
     ask: async () => options.answer ?? '',
-    delay: async () => {},
+    delay: async (ms) => {
+      delays.push(ms);
+      calls.push({ delay: ms });
+    },
   };
-  return { calls, output, configuration, env: () => environment, run: (argv = []) => main(argv, dependencies), root };
+  return {
+    calls,
+    output,
+    delays,
+    configuration,
+    env: () => environment,
+    run: (argv = []) => main(argv, dependencies),
+    root,
+  };
 }
 
 for (const settings of [
@@ -148,6 +160,82 @@ test('the chosen Super Admin email reaches check and apply, and stays out of the
   const plain = world();
   assert.equal(await plain.run(['--continue']), 0);
   assert(!plain.calls.some((call) => call.args?.includes('--super-admin-email')));
+});
+test('--fixture reaches apply only and a malformed id is refused', async () => {
+  const h = world();
+  assert.equal(await h.run(['--fixture', 'shared-demo-v5', '--continue']), 0);
+  const apply = h.calls.find((call) => call.args?.includes('apply')).args;
+  assert.equal(apply[apply.indexOf('--fixture') + 1], 'shared-demo-v5');
+  assert(!h.calls.find((call) => call.args?.includes('check')).args.includes('--fixture'));
+  const plain = world();
+  assert.equal(await plain.run(['--continue']), 0);
+  assert(!plain.calls.some((call) => call.args?.includes('--fixture')));
+  const bad = world();
+  assert.equal(await bad.run(['--fixture', '../x', '--continue']), 3);
+  assert(!bad.calls.some((call) => call.args?.includes('apply')));
+});
+test('--reset confirms the database of .env.seed.local without a prompt, and only for ENVIRONMENT=LOCAL_TEST', async () => {
+  const h = world({ settings: { ENVIRONMENT: 'LOCAL_TEST' }, answer: 'never asked' });
+  assert.equal(await h.run(['--reset']), 0);
+  assert(h.calls.some((call) => call.args?.includes('reset')));
+  assert(h.calls.some((call) => call.args?.includes('apply')));
+  for (const settings of [{}, { ENVIRONMENT: 'SHARED' }]) {
+    const refused = world({ settings });
+    assert.equal(await refused.run(['--reset']), 3);
+    assert.equal(refused.calls.length, 0);
+  }
+  const both = world({ settings: { ENVIRONMENT: 'LOCAL_TEST' } });
+  assert.equal(await both.run(['--reset', '--continue']), 3);
+  assert.equal(both.calls.length, 0);
+});
+test('--reset still refuses an installation that is not a local test one, a busy API port and a remote database', async () => {
+  const shared = world({
+    settings: { ENVIRONMENT: 'LOCAL_TEST' },
+    check: { code: 2, stdout: protocol().replace('LOCAL_TEST', 'SHARED') },
+  });
+  assert.equal(await shared.run(['--reset']), 3);
+  assert(!shared.calls.some((call) => call.args?.includes('reset')));
+  const busy = world({ settings: { ENVIRONMENT: 'LOCAL_TEST' }, portBusy: true });
+  assert.equal(await busy.run(['--reset']), 3);
+  assert.equal(busy.calls.length, 0);
+  const remote = world({ settings: { ENVIRONMENT: 'LOCAL_TEST', DATABASE_URL: 'postgresql://owner@remote/db' } });
+  assert.equal(await remote.run(['--reset']), 3);
+  assert.equal(remote.calls.length, 0);
+});
+for (const NODE_ENV of ['test', 'production', ''])
+  test(`--reset refuses NODE_ENV=${JSON.stringify(NODE_ENV)} before spawning any process`, async () => {
+    const h = world({ settings: { ENVIRONMENT: 'LOCAL_TEST', NODE_ENV } });
+    assert.equal(await h.run(['--reset']), 3);
+    assert.equal(h.calls.length, 0);
+  });
+test('--reset does not reset when the check failed (exit 1): the database name is typed with --confirm-reset instead (M-1)', async () => {
+  const failed = world({ settings: { ENVIRONMENT: 'LOCAL_TEST' }, check: { code: 1, stdout: 'SECRETS\tok\n' } });
+  assert.equal(await failed.run(['--reset']), 3);
+  assert(!failed.calls.some((call) => call.args?.includes('reset')));
+  assert(!failed.calls.some((call) => call.args?.includes('deploy')));
+  assert(failed.output.some((line) => line.includes('--confirm-reset')));
+  // The typed name still works for the same failed check (a broken schema is exactly when a reset is the way out).
+  const typed = world({ check: { code: 1, stdout: 'SECRETS\tok\n' } });
+  assert.equal(await typed.run(['--confirm-reset', 'demo']), 0);
+  assert(typed.calls.some((call) => call.args?.includes('reset')));
+});
+test('--reset names the database and waits 3 seconds before the reset; a typed confirmation does not wait (M-2)', async () => {
+  const h = world({ settings: { ENVIRONMENT: 'LOCAL_TEST' } });
+  assert.equal(await h.run(['--reset']), 0);
+  const order = h.calls.map((call) =>
+    call.delay !== undefined ? `delay:${call.delay}` : call.args?.includes('reset') ? 'reset' : '',
+  );
+  assert(order.indexOf('delay:3000') >= 0 && order.indexOf('delay:3000') < order.indexOf('reset'));
+  assert(h.output.some((line) => line.includes('demo') && line.includes('3')));
+  const typed = world();
+  assert.equal(await typed.run(['--confirm-reset', 'demo']), 0);
+  assert(!typed.delays.includes(3000));
+});
+test('--reset prints no password', async () => {
+  const h = world({ settings: { ENVIRONMENT: 'LOCAL_TEST' } });
+  await h.run(['--reset']);
+  assert(!h.output.join(' ').includes(h.configuration.SEED_DEMO_ACCOUNT_PASSWORD));
+  assert(!h.output.join(' ').includes(h.configuration.SEED_SUPER_ADMIN_PASSWORD));
 });
 test('the pnpm separator is accepted before the options', async () => {
   const h = world();

@@ -124,7 +124,7 @@ describe('DemoAccountsApi.describe', () => {
 });
 
 describe('DemoAccountsApi.create', () => {
-  const attribution = { operatorReference: 'DEMO_DATASET:shared-demo-v4:op', environment: 'LOCAL_TEST' } as const;
+  const attribution = { operatorReference: 'DEMO_DATASET:shared-demo-v5:op', environment: 'LOCAL_TEST' } as const;
   const two = specs.slice(0, 2);
 
   it('reads the employees once to plan, then again inside the write transaction of each account it creates', async () => {
@@ -159,7 +159,7 @@ describe('DemoAccountsApi.create', () => {
 });
 
 describe('DemoAccountsApi.lockBudgetCycle', () => {
-  const attribution = { operatorReference: 'DEMO_DATASET:shared-demo-v4:op', environment: 'LOCAL_TEST' } as const;
+  const attribution = { operatorReference: 'DEMO_DATASET:shared-demo-v5:op', environment: 'LOCAL_TEST' } as const;
 
   it('moves the submission deadline once, in one transaction, and never puts the old one back', async () => {
     const { api, setSubmissionDeadline, perTransaction } = world();
@@ -181,7 +181,7 @@ describe('DemoAccountsApi.lockBudgetCycle', () => {
       expect.objectContaining({
         organizationId: 'org-1',
         actorKind: 'OPERATOR',
-        operatorReference: 'DEMO_DATASET:shared-demo-v4:op',
+        operatorReference: 'DEMO_DATASET:shared-demo-v5:op',
         action: 'DEMO_DATASET.BUDGET_CYCLE_LOCKED',
         resourceType: 'BudgetCycle',
         resourceId: 'cycle-2026',

@@ -290,7 +290,7 @@ export class ProvisioningGrantWriter {
     }
     const grantable = await this.sharedPool.grantableOf(tx, plan.planId, today);
     if (grantable.some((subscription) => subscription.subscriptionId === named)) return;
-    const target = await this.catalog.findSeatTarget({ subscriptionId: named }, tx);
+    const target = await this.catalog.findSeatTarget({ subscriptionId: named, planId: plan.planId }, tx);
     if (target !== null && target.planId === plan.planId && target.status === 'ACTIVE') {
       throw new ProvisioningSubscriptionError('NOT_GRANTABLE');
     }

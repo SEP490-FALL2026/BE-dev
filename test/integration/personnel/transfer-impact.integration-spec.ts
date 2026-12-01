@@ -58,6 +58,7 @@ describe('the impact of a transfer, read and never written (integration, real Po
   const example = async (): Promise<Unit & { mover: Person }> => {
     n += 1;
     const u = await h.departmentWithHead(`P-TI${n}`);
+    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(u, { total: 200 * M, held: 20 * M, spent: 40 * M });
     const mover = await h.worker(u.department, `TI-E${n}`);
 

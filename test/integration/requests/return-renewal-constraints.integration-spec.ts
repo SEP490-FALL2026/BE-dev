@@ -75,6 +75,7 @@ describe('what the database refuses about a return and a renewal (US-05-13, US-0
   const returnOf = async (target: { subscriptionId: string }, legacy = false) => {
     counter += 1;
     const unit = await h.departmentWithHead(`P-CN${counter}`);
+    await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
     const assignmentId = await h.seatOf(unit.member, target);
     const wire = await h.returned(unit.member.account, { assignmentId, reason: 'The project is over' });
     if (legacy) {
@@ -238,6 +239,7 @@ describe('what the database refuses about a return and a renewal (US-05-13, US-0
     const renewalOf = async () => {
       counter += 1;
       const unit = await h.departmentWithHead(`P-CN${counter}`);
+      await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
       const internal = await h.plan('K5');
       const assignmentId = await h.seatOf(unit.member, { planId: internal }, { expectedEndDate: h.inDays(5) });
       const { request } = await h.renewed(unit.member.account, {

@@ -1,3 +1,4 @@
+import { departmentInCharge } from '../../support/department-in-charge';
 import type { ApiAccount } from '../../support/api-accounts';
 import { buildActivatedAccount } from '../../support/builders/account.builder';
 import { declareSubscription } from '../../support/builders/catalog.builder';
@@ -22,11 +23,12 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
 
     return { subscriptionId, planId: await h.planOf(subscriptionId) };
   };
-  /** A second subscription of the same plan: allowed while the seat baseline is open (it is only warned about). */
-  const another = (planId: string, body: Record<string, unknown>) =>
+  /** A second subscription of the same plan, in a workspace of its own: a workspace holds one live subscription of a plan (QĐ-116ag). */
+  const another = async (planId: string, body: Record<string, unknown>) =>
     declareSubscription(h.ctx, h.it1.accessToken, {
       planId,
       kind: 'TERM',
+      workspaceId: await h.secondWorkspaceFor(planId),
       ...body,
     });
   const priced = {
@@ -34,9 +36,15 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
     billingCycle: 'MONTHLY',
     startDate: '2026-01-05',
   };
-  const quantityOf = async (subscriptionId: string): Promise<number> =>
+  /** The seats bought, as the ledger of the lines keeps them (QĐ-115f): what a purchase adds to. */
+  const quantityOf = async (subscriptionId: string): Promise<number | null> => h.seatsBought(subscriptionId);
+  /**
+   * The column the subscription keeps itself. For K1 `quantityOf` is vacuous: the seat-usage read of a K1 plan has no purchase to show (`null`),
+   * so a K1 case reads the column and the ledger directly (QĐ-115m).
+   */
+  const columnQuantityOf = async (subscriptionId: string): Promise<number | null> =>
     (
-      await h.ctx.sql.query<{ q: number }>(`SELECT purchased_quantity AS q FROM subscriptions WHERE id = $1`, [
+      await h.ctx.sql.query<{ q: number | null }>(`SELECT purchased_quantity AS q FROM subscriptions WHERE id = $1`, [
         subscriptionId,
       ])
     ).rows[0].q;
@@ -110,7 +118,11 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
     await another(full.planId, { purchasedQuantity: 3 });
 
     const created = await h
-      .grant({ requestId: h.gate.grantable(person(), full.planId), subscriptionId: full.subscriptionId, purchase: {} })
+      .grant({
+        requestId: await h.realGrantable(person(), full.planId),
+        subscriptionId: full.subscriptionId,
+        purchase: {},
+      })
       .expect(201);
 
     const task = h.dataOf<{ task: { id: string; purchase: { kind: string } } }>(created).task;
@@ -122,7 +134,7 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
     const pool = await k2(1);
     const held = await h.seat({ subscriptionId: pool.subscriptionId }, code());
     await h.open(held, 'DEPARTURE');
-    const body = { requestId: h.gate.grantable(person(), pool.planId), subscriptionId: pool.subscriptionId };
+    const body = { requestId: await h.realGrantable(person(), pool.planId), subscriptionId: pool.subscriptionId };
 
     const missing = await h.grant({ ...body, purchase: {} }).expect(422);
     expect(h.codeOf(missing)).toBe('PROVISIONING.PURCHASE_REASON_REQUIRED');
@@ -145,7 +157,7 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
 
     await h
       .grant({
-        requestId: h.gate.grantable(person(), organization.planId),
+        requestId: await h.realGrantable(person(), organization.planId),
         subscriptionId: organization.subscriptionId,
         purchase: {},
       })
@@ -160,7 +172,11 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
     await h.seat({ subscriptionId: pool.subscriptionId }, code());
 
     const created = await h
-      .grant({ requestId: h.gate.grantable(person(), pool.planId), subscriptionId: pool.subscriptionId, purchase: {} })
+      .grant({
+        requestId: await h.realGrantable(person(), pool.planId),
+        subscriptionId: pool.subscriptionId,
+        purchase: {},
+      })
       .expect(201);
 
     const task = h.dataOf<{ task: { id: string } }>(created).task;
@@ -196,6 +212,9 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
 
   it('G9-04 (BR-MF1-09b, BR-MF1-09d): every K1 grant buys the seat of its holder and records it as K1_SUBSCRIPTION', async () => {
     const k1 = await h.subscription(5, 'K1');
+    const quantityBefore = await columnQuantityOf(k1);
+    const ledgerBefore = await h.count('seat_changes');
+    expect(quantityBefore).toBe(5);
 
     const created = await h
       .grant({ requestId: h.gate.grantable(person(), await h.planOf(k1)), subscriptionId: k1 })
@@ -206,11 +225,13 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
     ).task;
     expect(task.purchase).toMatchObject({ kind: 'K1_SUBSCRIPTION', reason: null });
     expect(await purchaseOf(task.id)).toMatchObject({ purchase_kind: 'K1_SUBSCRIPTION', purchase_reason: null });
-    expect(await quantityOf(k1)).toBe(6);
+    // QĐ-115m: a K1 right has no subscription, so the grant raises no quantity (the legacy row of the subscription stays as it was).
+    expect(await columnQuantityOf(k1)).toBe(quantityBefore);
+    expect(await h.count('seat_changes')).toBe(ledgerBefore);
   });
 
   it('the grant takes the seat of the pool for a person of another department than the department that owns the subscription (QĐ-103d)', async () => {
-    const other = await h.department(`P-PP-${(counter += 1)}`);
+    const other = await departmentInCharge(h, `P-PP-${(counter += 1)}`);
     const pool = await k2(2);
     const outsider = await h.member(other.code, code(), 'Staff');
 
@@ -228,12 +249,12 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
     expect(seat.owning_department_id).toBe(other.id);
   });
 
-  /** The notices of a rise of the seats bought of a subscription: the inbox only grows, so each case reads those of its own subscription. */
+  /** The notices of a purchase of seats on a subscription (`SUBSCRIPTION_SEATS_BOUGHT`, QĐ-110v, QĐ-115h): the inbox only grows, so each case reads those of its own subscription. */
   const risesOf = async (subscriptionId: string) =>
     (
       await h.ctx.sql.query<{ recipient_employee_id: string; params: Record<string, unknown> }>(
         `SELECT recipient_employee_id, params FROM in_app_notifications
-          WHERE code = 'SUBSCRIPTION_SEATS_INCREASED' AND subject_id = $1 ORDER BY created_at, id`,
+          WHERE code = 'SUBSCRIPTION_SEATS_BOUGHT' AND subject_id = $1 ORDER BY created_at, id`,
         [subscriptionId],
       )
     ).rows;
@@ -245,7 +266,7 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
       pool.subscriptionId,
       answering.employeeId,
     ]);
-    const requestId = h.gate.grantable(person(), pool.planId);
+    const requestId = await h.realGrantable(person(), pool.planId);
 
     await h.grant({ requestId, subscriptionId: pool.subscriptionId, purchase: {} }).expect(201);
 
@@ -254,10 +275,8 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
     expect(notices[0].recipient_employee_id).toBe(answering.employeeId);
     expect(notices[0].params).toMatchObject({
       subscriptionId: pool.subscriptionId,
-      fromQuantity: 1,
-      toQuantity: 2,
-      requestId,
-      changedByEmployeeId: h.it1.employeeId,
+      quantity: 1,
+      recordedByEmployeeId: h.it1.employeeId,
     });
   });
 
@@ -281,7 +300,11 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
     await h.seat({ subscriptionId: own.subscriptionId }, code());
 
     await h
-      .grant({ requestId: h.gate.grantable(person(), own.planId), subscriptionId: own.subscriptionId, purchase: {} })
+      .grant({
+        requestId: await h.realGrantable(person(), own.planId),
+        subscriptionId: own.subscriptionId,
+        purchase: {},
+      })
       .expect(201);
 
     expect(await risesOf(roomy.subscriptionId)).toEqual([]);
@@ -295,10 +318,15 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
       k1,
       answering.employeeId,
     ]);
+    const quantityBefore = await columnQuantityOf(k1);
+    const ledgerBefore = await h.count('seat_changes');
+    expect(quantityBefore).toBe(5);
 
     await h.grant({ requestId: h.gate.grantable(person(), await h.planOf(k1)), subscriptionId: k1 }).expect(201);
 
-    expect(await quantityOf(k1)).toBe(6);
+    // QĐ-115m: the grant of a K1 seat buys no seat of a subscription, so it raises no quantity, writes no ledger row and tells nobody.
+    expect(await columnQuantityOf(k1)).toBe(quantityBefore);
+    expect(await h.count('seat_changes')).toBe(ledgerBefore);
     expect(await risesOf(k1)).toEqual([]);
   });
 
@@ -322,13 +350,15 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
   it('two grants with a purchase for an empty pool each buy their own seat: no seat is shared and none is lost', async () => {
     const pool = await k2(1);
     await h.seat({ subscriptionId: pool.subscriptionId }, code());
-    const body = (employee: string) => ({
-      requestId: h.gate.grantable(employee, pool.planId),
+    const body = async (employee: string) => ({
+      requestId: await h.realGrantable(employee, pool.planId),
       subscriptionId: pool.subscriptionId,
       purchase: {},
     });
+    const first = await body(person());
+    const second = await body(person());
 
-    const answers = await Promise.all([h.grant(body(person())), h.grant(body(person()))]);
+    const answers = await Promise.all([h.grant(first), h.grant(second)]);
 
     // The first to take the lock buys; the second then finds the seat the first bought used, and buys another: two grants, two seats.
     expect(answers.map((answer) => answer.status)).toEqual([201, 201]);

@@ -11,6 +11,7 @@ overrides:
   mysql2: 3.23.1
   '@prisma/config>deepmerge-ts': 8.0.0
   '@prisma/config>effect': '^3.22.1'
+  cross-spawn@7: 7.1.2
 
 allowBuilds:
   '@prisma/engines': true

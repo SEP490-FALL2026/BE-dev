@@ -43,7 +43,10 @@ describe('RequestsDashboardApi facts agree with source lists (integration, real 
   const unit = async (): Promise<Unit> => {
     number += 1;
 
-    return h.departmentWithHead(`P-RDQ${number}`);
+    const made = await h.departmentWithHead(`P-RDQ${number}`);
+    await h.setItAdminInCharge(made.department, { employeeId: h.it1.employeeId, account: h.it1 });
+
+    return made;
   };
   const employeeOf = async (u: Unit): Promise<Person> => {
     number += 1;

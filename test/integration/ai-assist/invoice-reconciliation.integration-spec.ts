@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { emptyInvoice } from '../../../src/modules/ai-assist/invoice-reading/invoice-span.policy';
+import { PurchaseInvoiceReconciliationSnapshotHook } from '../../../src/modules/requests/public/requests.extension-points';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import { putOperatingParameter } from '../../support/operating-parameter-http';
 
@@ -55,8 +56,12 @@ describe('purchase invoice reconciliation over PostgreSQL', () => {
     const requestId = await h.waitingForApprover(unit, planId, { amount: COMMITTED });
     await h.decideSpend(requestId, { decision: 'APPROVE' }, h.boss.account).expect(200);
 
-    const response = await get(await insertInvoice(requestId)).expect(200);
-    const { reconciliation } = h.dataOf<{ reconciliation: { rows: unknown[]; flags: string[] } }>(response);
+    const id = await insertInvoice(requestId);
+    const response = await get(id).expect(200);
+    const { reconciliation } = h.dataOf<{ reconciliation: { rows: unknown[]; flags: string[]; basis: string } }>(
+      response,
+    );
+    expect(reconciliation.basis).toBe('CURRENT');
     expect(reconciliation.flags).toEqual(['OVER_APPROVED']);
     expect(reconciliation.rows).toEqual(
       expect.arrayContaining([
@@ -71,11 +76,40 @@ describe('purchase invoice reconciliation over PostgreSQL', () => {
         },
       ]),
     );
+    const confirm = () => request(h.server()).post(`/api/v1/purchase-invoices/${id}/confirmation`).set(h.as(h.finance));
+    const hook = h.ctx.app.get(PurchaseInvoiceReconciliationSnapshotHook, { strict: false });
+    const capture = jest.spyOn(hook.get(), 'snapshotOf').mockRejectedValueOnce(new Error('W8 snapshot failure'));
+    try {
+      await confirm().expect(500);
+    } finally {
+      capture.mockRestore();
+    }
+    expect((await h.ctx.sql.query('SELECT state FROM purchase_invoices WHERE id = $1', [id])).rows).toEqual([
+      { state: 'SUBMITTED' },
+    ]);
+    expect((await h.ctx.sql.query('SELECT id FROM invoices WHERE purchase_invoice_id = $1', [id])).rowCount).toBe(0);
+    await confirm().expect(201);
+    const stored = await h.ctx.sql.query<{
+      reconciliation_snapshot: Record<string, unknown>;
+      reconciliation_snapshot_at: Date;
+    }>('SELECT reconciliation_snapshot, reconciliation_snapshot_at FROM purchase_invoices WHERE id = $1', [id]);
+    expect(stored.rows[0].reconciliation_snapshot_at).toBeInstanceOf(Date);
+    expect(stored.rows[0].reconciliation_snapshot.rows).toHaveLength(7);
+    expect(stored.rows[0].reconciliation_snapshot.flags).toEqual(['OVER_APPROVED']);
+    expect(h.dataOf(await get(id).expect(200))).toEqual({
+      reconciliation: { ...stored.rows[0].reconciliation_snapshot, basis: 'AT_CONFIRMATION' },
+    });
   });
 
-  it('leaves the commitment empty for an invoice linked to a subscription', async () => {
-    const response = await get(await insertInvoice(null)).expect(200);
-    const { reconciliation } = h.dataOf<{ reconciliation: { rows: unknown[] } }>(response);
+  it('uses CURRENT on a confirmed pre-W8 invoice with no snapshot', async () => {
+    const id = await insertInvoice(null);
+    await h.ctx.sql.query(
+      "UPDATE purchase_invoices SET state = 'CONFIRMED', decided_by_employee_id = $2, decided_at = now(), invoice_id = $3 WHERE id = $1",
+      [id, h.finance.employeeId, randomUUID()],
+    );
+    const response = await get(id).expect(200);
+    const { reconciliation } = h.dataOf<{ reconciliation: { rows: unknown[]; basis: string } }>(response);
+    expect(reconciliation.basis).toBe('CURRENT');
     expect(reconciliation.rows).toContainEqual(expect.objectContaining({ field: 'net', approved: null, file: null }));
   });
 
@@ -108,6 +142,7 @@ describe('purchase invoice reconciliation over PostgreSQL', () => {
 
     await set('AI_ENABLED', 'ON').expect(200);
     await set('AI_FINANCE_RECONCILIATION_ENABLED', 'ON').expect(200);
+    await set('AI_PROVIDER_MODE', 'MODEL').expect(200);
     await insertReading('SIMULATED', '90', '2026-11-30T10:01:00Z');
     expect(await quantityWithFile()).toMatchObject({
       field: 'quantity',
@@ -116,6 +151,8 @@ describe('purchase invoice reconciliation over PostgreSQL', () => {
       file: null,
       fileMismatch: false,
     });
+    await set('AI_PROVIDER_MODE', 'SIMULATED').expect(200);
+    expect(await quantityWithFile()).toMatchObject({ field: 'quantity', file: 90, fileMismatch: true });
     await insertReading('MODEL', '4', '2026-11-30T10:00:00Z');
     expect(await quantityWithFile()).toMatchObject({
       field: 'quantity',

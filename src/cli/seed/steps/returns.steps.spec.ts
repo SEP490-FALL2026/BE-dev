@@ -1,33 +1,47 @@
 import type { DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 as F } from '../fixture/shared-demo-v4';
+import { SHARED_DEMO_V5 as F } from '../fixture/shared-demo-v5';
 import { demoSteps } from '../seed-steps';
 import { RETURN_STEPS, openSeatOf, returnBody, returnMove, revocationTaskOf } from './returns.steps';
 
 const ctx = { fixture: F, today: '2026-11-18' } as unknown as DemoRunContext;
 const spec = (key: string) => F.returns.find((candidate) => candidate.key === key)!;
 
-describe('the returns of two seats (T13, S11)', () => {
-  it('has the seat of NV-DEV6 in Notion Business completed by IT, and the one of NV-BOD2 in Photoshop left waiting', () => {
+describe('the returns of three seats (SEED-TABLE §3.15)', () => {
+  it('has the Slack seat of NV-FIN2 taken away by IT, and the Slack seat of NV-ENG1 and the Jira seat of NV-ENG2 left waiting', () => {
     expect(F.returns.map((r) => [r.key, r.holder, r.subscription, r.complete])).toEqual([
-      ['RET1', 'NV-DEV6', 'notion-business', true],
-      ['RET2', 'NV-BOD2', 'adobe-photoshop', false],
+      ['T01', 'NV-ENG1', 'slack', false],
+      ['T02', 'NV-ENG2', 'jira', false],
+      ['T03', 'NV-FIN2', 'slack', true],
     ]);
   });
 
-  it('returns a seat the holder really has from the baseline, and never a seat a request of the dataset is still to grant', () => {
+  it('returns a seat the holder really has: from the baseline, or from a Request of the dataset that completes before', () => {
+    const order = (key: string) => F.requests.findIndex((request) => request.key === key);
     for (const r of F.returns) {
-      expect(F.seats.some((seat) => seat.holder === r.holder && seat.subscription === r.subscription)).toBe(true);
-      expect(F.requests.some((request) => request.requester === r.holder && request.plan === r.subscription)).toBe(
-        false,
+      const baseline = F.seats.some((seat) => seat.holder === r.holder && seat.subscription === r.subscription);
+      const granted = F.requests.filter(
+        (request) =>
+          request.requester === r.holder &&
+          request.target === 'COMPLETED' &&
+          F.subscriptions.find((subscription) => subscription.key === r.subscription)?.plan === request.plan,
       );
+      expect(baseline || granted.length > 0).toBe(true);
+      // A seat that a Request is still to grant is never returned.
+      for (const request of F.requests.filter(
+        (candidate) =>
+          candidate.requester === r.holder &&
+          F.subscriptions.find((subscription) => subscription.key === r.subscription)?.plan === candidate.plan,
+      ))
+        expect(request.target).toBe('COMPLETED');
+      expect(order('R35')).toBeGreaterThanOrEqual(0);
     }
   });
 
   it('writes the body of the return with the seat and a reason that carries the tag of the return', () => {
-    const body = returnBody(ctx, spec('RET1'), 'seat-1');
+    const body = returnBody(ctx, spec('T01'), 'seat-1');
 
     expect(body.assignmentId).toBe('seat-1');
-    expect(body.reason).toMatch(/^\[SV-RET1\] /);
+    expect(body.reason).toMatch(/^\[W8-T01\] /);
   });
 
   it('is sent by the holder, who has an account, and never by the spending approver or the Super Admin', () => {
@@ -81,9 +95,12 @@ describe('the step of the returns', () => {
 
   it('comes after the requests, the baseline and the IT Admins it depends on', () => {
     const step = RETURN_STEPS[0];
+    expect(demoSteps(F).find((candidate) => candidate.key === step.key)).toBeDefined();
 
     for (const need of step.needs) expect(keys.indexOf(need)).toBeGreaterThanOrEqual(0);
     for (const need of step.needs) expect(keys.indexOf(step.key)).toBeGreaterThan(keys.indexOf(need));
-    expect(keys.indexOf(step.key)).toBeGreaterThan(keys.indexOf('requests.R57'));
+    // The seats it returns are granted by these Requests.
+    for (const key of ['requests.R31', 'requests.R35'])
+      expect(keys.indexOf(step.key)).toBeGreaterThan(keys.indexOf(key));
   });
 });

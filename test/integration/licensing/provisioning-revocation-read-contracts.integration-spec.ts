@@ -69,14 +69,17 @@ describe('the reads and the hook of a revocation (integration, real PostgreSQL)'
       const kind = (['K1', 'K2', 'K5'] as const)[index % 3];
       const filter: Record<string, string> =
         kind === 'K5' ? { planId: await h.plan('K5') } : { subscriptionId: await h.subscription(3, kind) };
-      await h.written(filter, [
+      const { preview } = await h.written(filter, [
         {
           employee_code: employeeCode,
           account_identifier: `${employeeCode.toLowerCase()}-${index}@acme.vn`,
           granted_on: '2026-01-05',
         },
       ]);
-      const found = await h.assignmentsOf(filter);
+      const resolved: Record<string, string> = preview.target.subscriptionId
+        ? { subscriptionId: preview.target.subscriptionId }
+        : { planId: preview.target.planId };
+      const found = await h.assignmentsOf(resolved);
       assignments.push(found[0].id);
     }
 
@@ -196,7 +199,8 @@ describe('the reads and the hook of a revocation (integration, real PostgreSQL)'
           assignmentId: running.assignmentId,
           employeeId: running.employeeId,
           planId: await h.planOf(running.subscriptionId),
-          subscriptionId: running.subscriptionId,
+          // QĐ-115m: the right of a K1 plan names no subscription.
+          subscriptionId: null,
           taskId: running.taskId,
           accessUntil: h.inDays(36),
         },

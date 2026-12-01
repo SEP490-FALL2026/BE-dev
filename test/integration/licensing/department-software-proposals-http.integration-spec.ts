@@ -142,7 +142,7 @@ describe('the proposals for the list of software of a department over HTTP (inte
       expect(await auditActions(proposal.proposalId)).toEqual(['DEPARTMENT_SOFTWARE.PROPOSED']);
     });
 
-    it('is told to every IT Admin who can act while nobody is in charge of the department', async () => {
+    it('is told to the Super Admin, not to the other IT Admins, while nobody is in charge of the department (QĐ-118g)', async () => {
       const bare = await h.departmentWithUnit(`P-DSP-N${(counter += 1)}`);
       const head = await h.staff(bare, `DSP-N${counter}-H`);
       await h.makeHead(bare, head);
@@ -152,8 +152,7 @@ describe('the proposals for the list of software of a department over HTTP (inte
       const recipients = (await notices('DEPARTMENT_SOFTWARE_PROPOSED', proposal.proposalId)).map(
         (notice) => notice.recipient,
       );
-      expect(recipients).toEqual(expect.arrayContaining([designIt.employeeId, financeIt.employeeId, h.it1.employeeId]));
-      expect(new Set(recipients).size).toBe(recipients.length);
+      expect(recipients).toEqual([h.seed.superAdmin.employeeId]);
     });
 
     it('is refused to a person who does not head a department, an IT Admin and the Super Admin: 403', async () => {
@@ -257,6 +256,8 @@ describe('the proposals for the list of software of a department over HTTP (inte
 
     it('pages newest first and then by id, the same pages twice, and filters by state', async () => {
       const bare = await h.departmentWithUnit(`P-DSP-P${(counter += 1)}`);
+      // The proposals of a department are decided by the IT Admin in charge of it (QĐ-118d): h.it1 is, for this department.
+      await h.setItAdminInCharge(bare, { employeeId: h.it1.employeeId, account: h.it1 });
       const head = await h.staff(bare, `DSP-P${counter}-H`);
       await h.makeHead(bare, head);
       const made: ProposalWire[] = [];

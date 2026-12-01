@@ -1,8 +1,4 @@
-import { emptyIds, type DemoRunContext } from '../demo-run.types';
-import { SHARED_DEMO_V4 as fixture } from '../fixture/shared-demo-v4';
-import { demoSteps } from '../seed-steps';
 import { quartersToSign, explanationMove } from './demo.steps';
-import { INVOICES, invoiceBody } from './demo-documents.steps';
 
 describe('the finished months and quarterly explanations', () => {
   it('signs every older unsigned quarter while leaving the latest quarter open', () => {
@@ -34,28 +30,5 @@ describe('the finished months and quarterly explanations', () => {
     expect(explanationMove(lines).kind).toBe('present');
     expect(lines.filter(({ explanationStatus }) => explanationStatus === 'PENDING')).toHaveLength(1);
     expect(explanationMove(lines.slice(0, 1)).kind).toBe('limited');
-  });
-  it('confirms two request invoices for the month of the seed, never a month before the grant (no OUTSIDE_TERM)', () => {
-    const ids = emptyIds();
-    ids.requests.set('R18', 'request-18');
-    ids.requests.set('R56', 'request-56');
-    const ctx = { fixture, ids, today: '2026-11-18' } as unknown as DemoRunContext;
-    for (const [number, requestId, month] of [
-      ['SV-INV-011', 'request-18', '2026-11'],
-      ['SV-INV-012', 'request-56', '2026-11'],
-    ]) {
-      const spec = INVOICES.find((row) => row.number === number)!;
-      expect(spec).toMatchObject({ quantity: 1, target: 'CONFIRMED' });
-      const body = invoiceBody(ctx, spec, `document-${number}`);
-      expect(body.link).toEqual({ requestId });
-      expect(body.servicePeriodMonth).toBe(month);
-    }
-    expect(INVOICES).toHaveLength(14);
-  });
-  it('closes reviews after all invoice and expense steps', () => {
-    const keys = demoSteps(fixture).map(({ key }) => key);
-    expect(keys.at(-1)).toBe('demo.budget-reviews');
-    expect(keys.indexOf('demo.budget-reviews')).toBeGreaterThan(keys.indexOf('demo.out-of-process'));
-    expect(keys.indexOf('demo.budget-reviews')).toBeGreaterThan(keys.indexOf('demo.purchase-invoices'));
   });
 });

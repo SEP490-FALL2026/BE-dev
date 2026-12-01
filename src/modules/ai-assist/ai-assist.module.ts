@@ -19,7 +19,7 @@ import { AiServiceClient } from './ai-service/ai-service.types';
 import { AnalysisInvocationService } from './decision-analysis-model/analysis-invocation.service';
 import { AnalysisModelViewService } from './decision-analysis-model/analysis-model-view.service';
 import { AnalysisClock } from './decision-analysis-model/analysis-clock.service';
-import { AnalysisRunService, InvoiceWorkConsumer } from './decision-analysis-model/analysis-run.service';
+import { AnalysisRunService, InvoiceWorkConsumer } from './decision-analysis-model/analysis-run.job';
 import { AnalysisWorkService } from './decision-analysis-model/analysis-work.service';
 import { DecisionAnalysisFeedbackRepo } from './decision-analysis/decision-analysis-feedback.repo';
 import { DecisionAnalysisFeedbackService } from './decision-analysis/decision-analysis-feedback.service';
@@ -32,6 +32,7 @@ import { InvoiceReadingInvocationService } from './invoice-reading/invoice-readi
 import { InvoiceReadingRunService } from './invoice-reading/invoice-reading-run.service';
 import { InvoiceReadingService } from './invoice-reading/invoice-reading.service';
 import { InvoiceReconciliationService } from './invoice-reconciliation/invoice-reconciliation.service';
+import { InvoiceReconciliationSnapshotListener } from './invoice-reconciliation/invoice-reconciliation-snapshot.listener';
 import { InvocationContentQueryService } from './invocation-content/invocation-content-query.service';
 import { AiInvocationContentRepo } from './invocation/invocation-content.repo';
 import { AiInvocationHistoryStore } from './invocation/invocation-history-store.types';
@@ -68,6 +69,7 @@ import { InvoiceReadingRepo } from './invocation/invoice-reading.repo';
     { provide: AiInvocationHistoryStore, useExisting: AiInvocationContentRepo },
     InvocationContentQueryService,
     InvoiceReconciliationService,
+    InvoiceReconciliationSnapshotListener,
     AnalysisClock,
     AnalysisInvocationService,
     AnalysisRunService,

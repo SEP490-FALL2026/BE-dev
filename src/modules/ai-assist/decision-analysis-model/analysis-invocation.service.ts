@@ -6,6 +6,7 @@ import { AuditApi } from '../../audit/public/audit.api';
 import { aiInvocationEvent } from '../invocation/invocation-audit-event.mapper';
 import { AiInvocationHistoryStore } from '../invocation/invocation-history-store.types';
 import type { CheckedAiPayload } from '../invocation/invocation-content.json';
+import { AI_JOB_TIMING, CONFIGURATION_DEFERRAL } from '../invocation/ai-job-queue.types';
 import { AiInvocationRepo } from '../invocation/invocation.repo';
 import type { InvocationOutcome } from '../invocation/invocation.types';
 import { RequestAnalysisRepo, sourceRevisionOf, type RequestAnalysisRecord } from '../invocation/request-analysis.repo';
@@ -81,14 +82,21 @@ export class AnalysisInvocationService {
     outcome: InvocationOutcome;
     readings: CheckedAiPayload | null;
     stopped: boolean;
+    deferSeconds?: number;
     at: Date;
   }): Promise<boolean> {
-    const { row, source, invocationId, outcome, readings, stopped, at } = input;
+    const { row, source, invocationId, outcome, readings, stopped, deferSeconds, at } = input;
     return this.transactions.run(async (tx) => {
       const status = outcome.status === 'FAILED' ? 'FAILED' : 'DONE';
-      const updated = stopped
-        ? await this.work.releaseToPending(row.id, tx)
-        : await this.work.finish(row.id, { status, readings, errorCode: outcome.errorCode }, tx);
+      const updated =
+        stopped || deferSeconds !== undefined
+          ? await this.work.releaseToPending(
+              row.id,
+              tx,
+              deferSeconds,
+              deferSeconds !== undefined && outcome.errorCode === CONFIGURATION_DEFERRAL,
+            )
+          : await this.work.finish(row.id, { status, readings, errorCode: outcome.errorCode }, tx);
       if (!updated) return false;
 
       await this.invocations.finish(tx, invocationId, outcome, at);
@@ -116,7 +124,7 @@ export class AnalysisInvocationService {
           },
         ),
       );
-      if (!stopped && status === 'FAILED' && outcome.errorCode) {
+      if (!stopped && deferSeconds === undefined && status === 'FAILED' && outcome.errorCode) {
         await this.queue.retry(row, outcome.errorCode, tx);
       }
       return true;
@@ -128,7 +136,12 @@ export class AnalysisInvocationService {
       const running = await this.work.expireRunning(tx);
       for (const row of running) {
         if (row.invocationId) {
-          await this.invocations.expire(tx, row.invocationId, new Date(at.getTime() - 150_000), at);
+          await this.invocations.expire(
+            tx,
+            row.invocationId,
+            new Date(at.getTime() - AI_JOB_TIMING.runningStuckSeconds * 1000),
+            at,
+          );
         }
       }
       for (const row of [...running, ...(await this.work.expirePending(tx))]) {
