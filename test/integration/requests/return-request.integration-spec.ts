@@ -287,6 +287,7 @@ describe('the return of a seat over PostgreSQL (US-05-13)', () => {
     it('returns a K5 right off the system, taking no seat and changing no subscription (AC-10)', async () => {
       counter += 1;
       const unit = await h.departmentWithHead(`P-RR${counter}`);
+      await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
       const assignmentId = await h.seatOf(unit.member, { planId: internalPlan });
       const subscriptionsBefore = await h.count('subscriptions');
       const wire = await sent(assignmentId, unit.member.account);

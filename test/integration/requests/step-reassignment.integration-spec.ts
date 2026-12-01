@@ -188,6 +188,7 @@ describe('who holds a step when the organization or a role changes, over Postgre
     it('touches neither a need step already approved, nor the spend step that follows, nor the task of the grant (AC-7, AC-9)', async () => {
       const unit = await scene();
       const other = await scene();
+      await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
       const colleague = await person(unit, 'AC7');
       await h.budgetFor(unit, { total: 100 * M });
       const waiting = await h.waitingForApprover(unit, paid, { amount: 5 * M });

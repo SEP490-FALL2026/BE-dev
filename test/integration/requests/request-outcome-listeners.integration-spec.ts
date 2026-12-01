@@ -54,6 +54,7 @@ describe('the outcomes of a request told to the context that listens (integratio
   const example = async (): Promise<Unit & { person: Person }> => {
     n += 1;
     const u = await h.departmentWithHead(`P-OL${n}`);
+    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(u, { total: 200 * M, held: 20 * M, spent: 40 * M });
 
     return { ...u, person: await h.staff(u.department, `OL-E${n}`) };
@@ -123,6 +124,7 @@ describe('the outcomes of a request told to the context that listens (integratio
   it('tells it for each person of a group on their own: the line that is granted and the line that is closed, and nobody else', async () => {
     n += 1;
     const u = await h.departmentWithHead(`P-OG${n}`);
+    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.roomFor(u);
     const [e1, e2, e3] = await h.colleagues(u, 3);
     const id = await h.groupApproved(u, plan, [e1, e2, e3]);

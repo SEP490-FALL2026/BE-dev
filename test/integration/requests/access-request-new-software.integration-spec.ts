@@ -194,12 +194,29 @@ describe('requests over HTTP: software that is not in the catalog (integration, 
       await complete(proposed.id, h.finance).expect(403);
     });
 
-    it('is filled by an IT Admin, who is the one asked when none in charge is named, and the assignee need not be them', async () => {
+    it('is filled by the IT Admin in charge of the department, or the one the Super Admin appointed to stand in, and the assignee need not be them (QĐ-118d, QĐ-118e)', async () => {
       const proposed = await awaiting();
+      const refused = await save(proposed.id, h.assessmentBody(), otherIt.account).expect(403);
+      const appointed = h.dataOf<{ substitute: { id: string } }>(
+        await request(h.server())
+          .post(`/api/v1/departments/${design.id}/it-substitutes`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .send({ substituteEmployeeId: otherIt.employeeId, reason: 'Cover for the assessment' })
+          .expect(201),
+      ).substitute.id;
+      let saved: request.Response;
+      let done: request.Response;
+      try {
+        saved = await save(proposed.id, h.assessmentBody(), otherIt.account).expect(200);
+        done = await complete(proposed.id, otherIt.account).expect(200);
+      } finally {
+        await request(h.server())
+          .post(`/api/v1/department-it-substitutes/${appointed}/end`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .expect(201);
+      }
 
-      const saved = await save(proposed.id, h.assessmentBody(), otherIt.account).expect(200);
-      const done = await complete(proposed.id, otherIt.account).expect(200);
-
+      expect(h.codeOf(refused)).toBe('ACCESS_REQUEST.ASSESSMENT_NOT_IN_CHARGE');
       expect(h.dataOf<{ assessment: { grantRevokeMethod: string } }>(saved).assessment.grantRevokeMethod).toBe(
         'Invite and remove by work email',
       );

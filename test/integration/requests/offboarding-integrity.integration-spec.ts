@@ -63,6 +63,7 @@ describe('offboarding data and reads (integration, real PostgreSQL)', () => {
     });
     counter = QueryCounter.on(relay);
     des = await h.departmentWithUnit('P-INT');
+    await h.setItAdminInCharge(des, { employeeId: h.it1.employeeId, account: h.it1 });
   }, 300000);
 
   afterAll(async () => {
