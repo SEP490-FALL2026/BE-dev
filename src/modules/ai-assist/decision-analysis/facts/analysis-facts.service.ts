@@ -75,6 +75,7 @@ function requestFacts(row: RequestSource, fetchedAt: string): AnalysisFact[] {
         facts.push({
           ...fact('SAME_GROUP_HELD', 'requests.policy-cross-check', plan.planName, fetchedAt),
           planId: plan.planId,
+          toolName: row.similarPlans.find((candidate) => candidate.planId === plan.planId)?.applicationName,
         });
       }
     } else if (held.heldPlanName) {
@@ -96,6 +97,7 @@ function requestFacts(row: RequestSource, fetchedAt: string): AnalysisFact[] {
     facts.push({
       ...fact('EQUIVALENT_ASSESSED', 'requests.assessment', row.equivalentPlan.planName, row.openedAt),
       planId: row.equivalentPlan.planId,
+      toolName: row.equivalentPlan.applicationName,
     });
   return facts;
 }
