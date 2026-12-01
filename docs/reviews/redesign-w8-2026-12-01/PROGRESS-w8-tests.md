@@ -11,8 +11,9 @@ Skill đã đọc: `superpowers:using-superpowers`, `agent-skills:using-agent-sk
 
 - Worktree `D:/FPT/FALL2026/Code/w8-tests`, nhánh `fix/w8-tests`, nền `07cd642b6`
   (`origin/int/redesign-w8`, fetch thành công 01/12/2026).
-- Thứ tự: TX → T0 → T1 → T2 → T3 → T4 → T5 → T6. T7 không làm, không xóa test.
-- ERRATA thắng tài liệu khác. Không sửa src, gate/manifest/config, assertion hoặc file AI/SEED.
+- Thứ tự: TX → T0 → T1 → T2 → T3 → T4 → T5 → T6 → T7; T7 được Owner duyệt02/12 đúng16ca.
+- Coordinator02/12 thắng ERRATA, sau đó SPEC/PLAN. Không sửa nghiệp vụ src hoặc gate/manifest/config/AI/SEED.
+  Ngoại lệ Owner: một unit spec clock; assertion quyền khớp QĐ-118* theo D-14; còn lại giữ assertions.
 - Owner bổ sung bảo vệ máy: không local HTTP/integration/e2e/flows/Docker/DB/seed;
   lint chỉ file sửa, `NODE_OPTIONS=--max-old-space-size=4096`; Jest unit chỉ spec sửa,
   `CI=true`, `--maxWorkers=2`; lệnh nặng tuần tự. Full test chỉ chạy trên CI GitHub.
@@ -46,6 +47,30 @@ Skill đã đọc: `superpowers:using-superpowers`, `agent-skills:using-agent-sk
 | T6  | 02a65003 / repair1 14adb604        | placement PASS; ghost scope đang sửa                        | review partial do usage limit                                                   | chưa đo repair                                           |
 
 ## Quyết định và nợ
+
+### Cập nhật Owner02/12 — thay trạng thái lịch sử trong bảng trên
+
+| Gói | SHA mới | Trạng thái |
+| --- | --- | --- |
+| T2 mở lại | cb9421ceb | áp patch, cast đúng PlanKeyBinding; giữ assertion; chờ CI mới |
+| T0 clock | b25ba1c99 | Owner D-8 ngoại lệ unit spec; 11/11unitPASS |
+| T7 | 7c11c9562 | xóa đúng16ca/4file,22→6it;6thân/16expect giữ nguyên, AST reviewer xác nhận |
+| T3 review | 8c18da3c2 | giữ PATCH action cho mọi caller; ledger helper explicit |
+| T0 QĐ-118 | commit liền trước progress này | P-DES primary thật;2actor race;P-NOIT403;SA handover;self-execution audit/notice; chờ CI |
+
+Kiểm02/12: typecheck exit0; eslint đúng12file exit0. Sau cập nhật quyền: eslint2file
+phát hiện nested expect matcher unsafe assignment, sửa truy vấn audit typed; chạy lại
+đúngfile exit0. arch:check0violation/3417modules/18490dependencies; rules:check
+565files/4240links/0errors; test:gates19suites/371testsPASS (112.604s), maxWorkers2,
+heap4096. Unit clock1suite/11testPASS (33.345s). Không local HTTP/integration/DB.
+Không chạy openapi:export vì không thay API source hoặc schema; CI quality kiểm toàn nhánh.
+Cron xác minh lại taskDisabled/EnabledFalse. Full evidence ngoài repo w8-02dec-*.log.
+
+CI repair1 `46547539875`, SHA09156024c, đã completed failure:320hếtđỏ/317cònnền/4mới.
+4mới đều unit clock, không có integration mới; HTTP/inband/E2E xanh, quality4failed/
+10919passed,995suites. Integration shard1:81failed/2118passed/1skipped;
+shard2:120failed/2029passed;shard3:116failed/1933passed/4skipped. Các skip có sẵn,
+không thêm skip/only. Số này trước Owner02/12 code; không dùng làm kết luận CI mới.
 
 Xem `OVERNIGHT-DECISIONS-w8-tests.md`. Không có kết luận full suite xanh.
 Đọc tracker, quyết định, git log và trạng thái CI trước khi resume; không làm lại gói xong.
