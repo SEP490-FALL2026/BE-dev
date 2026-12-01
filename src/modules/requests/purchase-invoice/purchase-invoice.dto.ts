@@ -76,7 +76,9 @@ const invoiceFields = {
     .min(1)
     .max(64)
     .meta({ description: 'The number on the invoice; one vendor has it once until the invoice is returned.' }),
-  issuedOn: businessDate,
+  issuedOn: businessDate
+    .refine((value) => value >= '2000-01-01', { message: 'Must be on or after 2000-01-01.' })
+    .meta({ description: 'The date on the invoice, on or after 2000-01-01 and not in the future.' }),
   servicePeriodMonth: serviceMonth.meta({
     description:
       'The month the invoice pays for. The expense belongs to the month and the year of it, whatever day the invoice is dated.',
