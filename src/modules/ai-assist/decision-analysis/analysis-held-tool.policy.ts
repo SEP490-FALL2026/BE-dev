@@ -18,6 +18,10 @@ const englishDenial =
 const ownerPhrase =
   /^(?:cua|of|from|tren|on|nhu|like|thuoc|by)\s+(?<owner>.+?)(?=[,.;!?]|\s+(?:nen|va|nhung|de|can|and|but|so|to)(?!\p{L})|$)/u;
 const unfinishedScope = /^[\p{N}(/+&-]/u;
+// A denial counts only when the clause ends or a conjunction follows; any other qualifier ("nào hỗ trợ 3D", "tools
+// that support 3D") narrows the scope to something we cannot compare with the held tool.
+const clauseEnd =
+  /^(?:$|[,.;!:)]|(?:ca|het)(?=\s*(?:$|[,.;!:)])|\s+(?:nen|vi|va|nhung|and|but)(?!\p{L}))|(?:nen|vi vay|do do|va|nhung|bao gio|truoc day|and|but|so|yet|before)(?!\p{L}))/u;
 const genericScopes = new Set(['', 'cung nhom', 'same group']);
 const groupAliases: Readonly<Record<string, string>> = {
   design: 'thiet ke',
@@ -73,7 +77,9 @@ function applicantDenials(reason: string): Denial[] {
         const following = normalized(clause.slice(match.index + match[0].length));
         if (/^,?\s*(?:khac|ngoai|except|other than|phu hop|dap ung|de|to)\b/u.test(following)) continue;
         if (unfinishedScope.test(following)) continue;
-        denials.push({ match, owner: ownerPhrase.exec(following)?.groups?.owner ?? null });
+        const owner = ownerPhrase.exec(following)?.groups?.owner ?? null;
+        if (owner === null && !clauseEnd.test(following)) continue;
+        denials.push({ match, owner });
       }
     }
   }

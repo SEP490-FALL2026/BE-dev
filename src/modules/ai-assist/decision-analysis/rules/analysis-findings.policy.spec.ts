@@ -175,6 +175,37 @@ describe('decision-analysis rules', () => {
     );
   });
 
+  it.each([
+    'Em chưa dùng phần mềm nào hỗ trợ dựng video 3D nên cần Adobe.',
+    'Em chưa dùng ứng dụng nào tốt như Figma.',
+    'Em chưa dùng công cụ nào chuyên về dựng phim nên cần Adobe.',
+    'Em chưa dùng ứng dụng nào có tính năng cộng tác thời gian thực.',
+    'I have never used any design tools that support 3D.',
+  ])('does not fire when a qualifying clause follows nào or the tools: %s', (businessReason) => {
+    const held = fact('SAME_GROUP_HELD', { label: 'Pro', toolName: 'Canva', groupName: 'Thiết kế & sáng tạo' });
+    expect(levelOf(findingsOf({ ...request, businessReason, facts: [held] }, null))).toBe('CONSIDER');
+  });
+
+  it.each([
+    ['Em chưa dùng phần mềm nào cả.', 'chưa dùng phần mềm nào'],
+    ['Em chưa dùng phần mềm nào nên cần học Adobe.', 'chưa dùng phần mềm nào'],
+    ['Em chưa dùng phần mềm nào của Microsoft.', 'chưa dùng phần mềm nào'],
+    ['Em chưa dùng công cụ thiết kế nào bao giờ, cần Figma.', 'chưa dùng công cụ thiết kế nào'],
+    ['I have never used any design tools and need one.', 'never used any design tools'],
+    ['I have never used any design tools before.', 'never used any design tools'],
+  ])('still fires when the denial ends the clause or a conjunction follows: %s', (businessReason, quote) => {
+    const toolName = businessReason.includes('Microsoft') ? 'Microsoft 365' : 'Canva';
+    const groupName = toolName === 'Canva' ? 'Thiết kế & sáng tạo' : 'Văn phòng & cộng tác';
+    const held = fact('SAME_GROUP_HELD', { label: 'Pro', toolName, groupName });
+    expect(findingsOf({ ...request, businessReason, facts: [held] }, null)).toContainEqual(
+      expect.objectContaining({
+        code: 'DUP_HELD',
+        level: 'ASK_MORE',
+        aiReading: { relation: 'CONTRADICTS', quote, quoteB: null },
+      }),
+    );
+  });
+
   it.each(['NFC', 'NFD'] as const)('detects chưa bao giờ dùng in %s', (form) => {
     const businessReason = 'Em chưa bao giờ dùng công cụ thiết kế nào.'.normalize(form);
     const held = fact('SAME_GROUP_HELD', { label: 'Canva', groupName: 'Thiết kế & sáng tạo' });
