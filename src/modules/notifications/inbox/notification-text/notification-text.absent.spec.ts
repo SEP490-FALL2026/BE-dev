@@ -47,6 +47,7 @@ const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly str
   ],
   IT_ADMIN_SELF_EXECUTED: ['taskKind', 'planId'],
   LEAVER_K1_ACCESS_RUNS_ON: ['departmentId'],
+  LICENSE_EXPIRY_REMINDER: ['departmentId'],
   PERSONNEL_EVENT_RECORDED: ['departmentId'],
   REQUEST_AWAITING_BUDGET: ['costCenterId', 'year'],
   REQUEST_BENEFICIARY_GONE_IT_CHECK: ['departmentId', 'requesterEmployeeId'],

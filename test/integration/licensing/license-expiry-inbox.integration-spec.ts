@@ -61,7 +61,7 @@ describe('the inbox alert that a right is about to end (integration, real Postgr
     (await inbox(assignmentId)).map((row) => row.recipient_employee_id).sort();
 
   it('tells the holder, the head and the IT Admin once each in the inbox, with no mail, and a pass run again tells nobody twice', async () => {
-    const { member, head, assignmentId } = await holder(7);
+    const { department, member, head, assignmentId } = await holder(7);
     const mailBefore = await h.count('email_outbox');
 
     await h.noticeDue();
@@ -80,6 +80,7 @@ describe('the inbox alert that a right is about to end (integration, real Postgr
       planId,
       expectedEndDate: h.inDays(7),
       audience: 'HEAD',
+      departmentId: department.id,
     });
     expect(JSON.stringify(rows)).not.toContain('@acme.vn');
     expect(await h.count('email_outbox')).toBe(mailBefore);

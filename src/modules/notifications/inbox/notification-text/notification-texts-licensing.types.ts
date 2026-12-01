@@ -161,9 +161,9 @@ export const LICENSING_TEXTS = {
         cases: {
           EMPLOYEE:
             'Quyền dùng {planId:name} của bạn sẽ hết hạn vào {expectedEndDate:date}. Hãy gửi yêu cầu gia hạn nếu bạn vẫn cần dùng.',
-          HEAD: 'Quyền {planId:name} của {holderEmployeeId:name} sẽ hết hạn vào {expectedEndDate:date}.',
+          HEAD: 'Quyền {planId:name} của {holderEmployeeId:name} sẽ hết hạn vào {expectedEndDate:date}. Nếu nhân viên vẫn cần dùng, hãy nhắc nhân viên gửi Request tiếp tục sử dụng.',
           IT_ADMIN:
-            'Quyền {planId:name} của {holderEmployeeId:name} sẽ hết hạn vào {expectedEndDate:date}; quyền sẽ được thu hồi nếu không gia hạn.',
+            'Quyền {planId:name} của {holderEmployeeId:person}[, phòng {departmentId:name},] sẽ hết hạn vào {expectedEndDate:date}; quyền sẽ được thu hồi nếu không gia hạn.',
         },
         otherwise: 'Quyền {planId:name} của {holderEmployeeId:name} sẽ hết hạn vào {expectedEndDate:date}.',
       },
@@ -175,9 +175,9 @@ export const LICENSING_TEXTS = {
         cases: {
           EMPLOYEE:
             'Your access to {planId:name} ends on {expectedEndDate:date}. Send a renewal request if you still need it.',
-          HEAD: "{holderEmployeeId:name}'s access to {planId:name} ends on {expectedEndDate:date}.",
+          HEAD: "{holderEmployeeId:name}'s access to {planId:name} ends on {expectedEndDate:date}. If they still need it, remind them to send a request to continue using it.",
           IT_ADMIN:
-            "{holderEmployeeId:name}'s access to {planId:name} ends on {expectedEndDate:date}; it will be revoked unless renewed.",
+            "{holderEmployeeId:person}'s access to {planId:name}[ (department {departmentId:name})] ends on {expectedEndDate:date}; it will be revoked unless renewed.",
         },
         otherwise: "{holderEmployeeId:name}'s access to {planId:name} ends on {expectedEndDate:date}.",
       },
@@ -191,7 +191,7 @@ export const LICENSING_TEXTS = {
         cases: {
           EMPLOYEE:
             'Quyền dùng {planId:name} của bạn sẽ kết thúc vào {expectedEndDate:date}. Bạn có thể gửi yêu cầu gia hạn từ {opensOn:date}.',
-          HEAD: 'Quyền {planId:name} của {holderEmployeeId:name} sẽ kết thúc vào {expectedEndDate:date}; cửa sổ gửi yêu cầu gia hạn mở từ {opensOn:date}.',
+          HEAD: 'Quyền {planId:name} của {holderEmployeeId:name} sẽ kết thúc vào {expectedEndDate:date}; cửa sổ gửi yêu cầu gia hạn mở từ {opensOn:date}. Nếu nhân viên vẫn cần dùng, hãy nhắc nhân viên gửi Request tiếp tục sử dụng.',
         },
         otherwise:
           'Quyền {planId:name} của {holderEmployeeId:name} sẽ kết thúc vào {expectedEndDate:date}; cửa sổ gửi yêu cầu gia hạn mở từ {opensOn:date}.',
@@ -204,7 +204,7 @@ export const LICENSING_TEXTS = {
         cases: {
           EMPLOYEE:
             'Your access to {planId:name} ends on {expectedEndDate:date}. You can send a renewal request from {opensOn:date}.',
-          HEAD: "{holderEmployeeId:name}'s access to {planId:name} ends on {expectedEndDate:date}; the window to send a renewal request opens on {opensOn:date}.",
+          HEAD: "{holderEmployeeId:name}'s access to {planId:name} ends on {expectedEndDate:date}; the window to send a renewal request opens on {opensOn:date}. If they still need it, remind them to send a request to continue using it.",
         },
         otherwise:
           "{holderEmployeeId:name}'s access to {planId:name} ends on {expectedEndDate:date}; the window to send a renewal request opens on {opensOn:date}.",

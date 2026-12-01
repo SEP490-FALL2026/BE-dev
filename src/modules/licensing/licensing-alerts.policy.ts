@@ -35,6 +35,7 @@ export function expiryReminderAlert(input: {
   planId: string;
   expectedEndDate: BusinessDate;
   audience: 'EMPLOYEE' | 'HEAD' | 'IT_ADMIN';
+  departmentId: string | null;
 }): LicensingAlert {
   return {
     code: 'LICENSE_EXPIRY_REMINDER',
@@ -45,6 +46,7 @@ export function expiryReminderAlert(input: {
       planId: input.planId,
       expectedEndDate: input.expectedEndDate,
       audience: input.audience,
+      departmentId: input.departmentId,
     },
     eventKey: `LICENSE_EXPIRY_REMINDER:${input.assignmentId}:${input.expectedEndDate}`,
   };
