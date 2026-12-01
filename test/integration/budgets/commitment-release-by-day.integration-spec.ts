@@ -204,7 +204,8 @@ describe('the money held for a seat goes back by the day (RV-07, M-06, M-10; int
     const id = await onBusinessDay(`${h.year}-01-15`, async () => approved(await unit()));
     await setSeatMonthly(id, MONTHLY);
 
-    const { assignmentId, grantedOn } = await grantedSeat(id);
+    // The grant is made on a day after the approval, whatever day the suite runs: the commitment gives back the months and the days before it.
+    const { assignmentId, grantedOn } = await onBusinessDay(`${h.year}-03-20`, () => grantedSeat(id));
 
     // Counted from January: the months before the month of the grant and the days of that month before it.
     const expected = MONTHLY * BigInt(monthOf(grantedOn) - 1) + usedBefore(MONTHLY, grantedOn);
@@ -255,7 +256,8 @@ describe('the money held for a seat goes back by the day (RV-07, M-06, M-10; int
       first: await approved(await unit(), 3),
       next: await approvedWithTerm(await unit(), 3),
     }));
-    const { assignmentId } = await grantedSeat(first);
+    // The seat of the first request is granted on the day both are approved, so the grant does not come before the approval whatever day the suite runs.
+    const { assignmentId } = await onBusinessDay(`${h.year}-06-15`, () => grantedSeat(first));
     // It renews the right that ended on 14/06 for three months, to 14/09; its months begin on 15/06, 15/07 and 15/08.
     await h.ctx.sql.query(
       `BEGIN;
