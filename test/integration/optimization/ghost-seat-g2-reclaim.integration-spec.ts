@@ -4,6 +4,7 @@ import { addDays } from '../../../src/core/business-date';
 import type { ApiAccount } from '../../support/api-accounts';
 import { Barrier } from '../../support/concurrency-harness';
 import { GhostSeatWorld } from '../../support/ghost-seat-world';
+import type { RevocationTaskWire } from '../../support/revocation-harness';
 
 const w = new GhostSeatWorld();
 
@@ -72,7 +73,9 @@ describe('the board of wasted seats and the reclaim of a G2 (integration, real P
       revocationTaskId: taskId,
       labels: { revocationUnderWay: true },
     });
-    const task = await w.revocationOf(taskId ?? '');
+    const task = w.dataOf<{ task: RevocationTaskWire }>(
+      await w.getTask(taskId ?? '', w.worldItAdmin.account).expect(200),
+    ).task;
     expect(task).toMatchObject({
       status: 'QUEUED',
       assignmentId,

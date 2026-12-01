@@ -593,16 +593,24 @@ describe('the requests and grants of a person who left (integration, real Postgr
       ]);
 
       const other = await h.worker(u.department, `LR-I${n}`, ['IT_ADMIN']);
-      await request(h.server())
-        .post(`/api/v1/departments/${u.department.id}/it-substitutes`)
-        .set({ Authorization: `Bearer ${h.admin}` })
-        .send({ substituteEmployeeId: other.employeeId, reason: 'Leaver closure fixture coverage' })
-        .expect(201);
+      const cover = h.dataOf<{ substitute: { id: string } }>(
+        await request(h.server())
+          .post(`/api/v1/departments/${u.department.id}/it-substitutes`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .send({ substituteEmployeeId: other.employeeId, reason: 'Leaver closure fixture coverage' })
+          .expect(201),
+      ).substitute.id;
+      try {
+        const taken = await h.claim(workingTask, other.account).expect(200);
 
-      const taken = await h.claim(workingTask, other.account).expect(200);
-
-      expect(h.dataOf<{ task: TaskWire }>(taken).task).toMatchObject({ id: workingTask, status: 'IN_PROGRESS' });
-      expect((await taskOf(working)).status).toBe('IN_PROGRESS');
+        expect(h.dataOf<{ task: TaskWire }>(taken).task).toMatchObject({ id: workingTask, status: 'IN_PROGRESS' });
+        expect((await taskOf(working)).status).toBe('IN_PROGRESS');
+      } finally {
+        await request(h.server())
+          .post(`/api/v1/department-it-substitutes/${cover}/end`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .expect(201);
+      }
     });
   });
 

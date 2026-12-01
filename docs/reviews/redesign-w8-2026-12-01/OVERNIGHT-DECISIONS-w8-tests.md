@@ -134,6 +134,33 @@
   ngoài phạm vi vẫn được làm là che premise, không chọn.
 - Hoàn tác: revert riêng fixture commit; không ảnh hưởng dữ liệu thật, source hoặc seed.
 
+## D-30 — ĐÃ CHỐT — giữ lỗi source plan mismatch đỏ
+
+- CI46551673460 xác nhận grant planA/subscriptionB nhận500 SQL23514 thay422 domain.
+  Guard có nhưng target resolver ghép planA yêu cầu với periodB; DB chặn liên kết sai.
+- Chọn ghi `pkg/t3-src-bugs.md` S-1, giữ `.expect(422)` và assertion error code. Không
+  đổi fixture negative để tránh kích hoạt, không sửa source hoặc diễn dịch500 thành422.
+- Nguồn: `seat-target.service.ts:144,161,192`; `provisioning-grant-writer.service.ts:461`;
+  `provisioning-grant-http.integration-spec.ts:240`; raw CI log có SQLSTATE và constraint.
+- Hoàn tác quyết định không cần revert dữ liệu/code: làn nghiệp vụ sửa resolver rồi CI
+  phải tự làm case này xanh. Đây là giới hạn source bắt buộc giữ của TEST.
+
+## D-31 — ĐÃ CHỐT — một lượt sửa Important sau review toàn nhánh
+
+- Reviewer fresh-context whole_branch_readonly rà99file, kết luận3nhóm Important/1Minor.
+  Chọn sửa9file: task G2 đọc bằng worldIT thật; grant Request thật và revocation self
+  theo QĐ-118h đúng primary; manager revocation dùng seat riêng; bỏ khóa toàn bộ account;
+  substitute IT2 chỉ hai ca cần và tất cả appointment mới được end trong finally.
+  Hai clock ghost cũng restore trong finally. Giữ assertion không liên quan quyền.
+- Hai fake grant dùng employee seed nhưng fake request P-DES là Minor: cả hai phòng
+  cùng primary IT1, chưa làm sai kết quả quyền. Để lại theo review, không mở fix pass
+  thứ hai; rủi ro fixture snapshot thiếu chính xác nếu thay scope sau này. Không coi đây
+  là source bug; nên truyền seed.departmentId khi có gói fixture sau.
+- Nguồn: `pkg/review-w8-tests.md`; QĐ-118h; `pkg/t3-src-bugs.md` không sửa S-1;
+  các ca permission đổi có từng dòng FIX-TEST. Script ngoài repo w8-review-cleanup.cjs
+  assert8cleanup+2case grants và số test không đổi.
+- Hoàn tác: revert riêng commit review-fix; không có business source/DB/seed thay đổi.
+
 Owner approved all existing D entries. D-18 STOP is superseded: T2 reopened with PlanKeyBinding. D-8 grants the single unit-spec clock exception. D-14 authorizes QD-118 permission test updates. T7 approved exactly16. Historical rationale below is retained for audit; no approval is pending.
 
 # W8 TEST — quyết định qua đêm

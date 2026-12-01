@@ -8,7 +8,7 @@ const h = new RequestHarness();
 /**
  * The IT Admin who presses "Grant" on an approved request takes the work for themselves (`QĐ-111m`) over HTTP on real PostgreSQL: the task
  * they make is already theirs and in progress, pressing again (or another IT Admin pressing) gives back the same task and makes no second
- * seat or task, and the IT Admin who is the person the seat is for still waits for another one to do it. The real gate of the module of
+ * seat or task. Under QĐ-118h an acting IT Admin serves themselves after another person approved the request, with audit and a notice to the Super Admin. The real gate of the module of
  * requests answers, so the state of the request moves as it does in the product.
  */
 describe('the grant that takes the work for the IT Admin who presses it (integration, real PostgreSQL)', () => {
@@ -44,11 +44,6 @@ describe('the grant that takes the work for the IT Admin who presses it (integra
     head = await h.staff(design, 'GS-H1');
     await h.makeHead(design, head);
     itTwo = await h.staff(design, 'GS-IT2', 'IT_ADMIN');
-    await request(h.server())
-      .post(`/api/v1/departments/${design.id}/it-substitutes`)
-      .set({ Authorization: `Bearer ${h.admin}` })
-      .send({ substituteEmployeeId: itTwo.employeeId, reason: 'Grant fixture coverage' })
-      .expect(201);
     free = await h.plan('K5');
   }, 240000);
 
@@ -105,23 +100,50 @@ describe('the grant that takes the work for the IT Admin who presses it (integra
 
   it('gives back the task of the IT Admin who took it when another presses, who does not take it over', async () => {
     const { id } = await approved();
-    const first = await taskOf(h.grant({ requestId: id }, h.it1).expect(201));
+    const cover = h.dataOf<{ substitute: { id: string } }>(
+      await request(h.server())
+        .post(`/api/v1/departments/${design.id}/it-substitutes`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ substituteEmployeeId: itTwo.employeeId, reason: 'Short leave coverage for concurrent grant' })
+        .expect(201),
+    ).substitute.id;
+    try {
+      const first = await taskOf(h.grant({ requestId: id }, h.it1).expect(201));
 
-    const other = await taskOf(h.grant({ requestId: id }, itTwo.account).expect(201));
+      const other = await taskOf(h.grant({ requestId: id }, itTwo.account).expect(201));
 
-    expect(other).toMatchObject({ id: first.id, claimedBy: h.it1.appUserId });
-    expect(await tasksOf(id)).toBe(1);
+      expect(other).toMatchObject({ id: first.id, claimedBy: h.it1.appUserId });
+      expect(await tasksOf(id)).toBe(1);
+    } finally {
+      await request(h.server())
+        .post(`/api/v1/department-it-substitutes/${cover}/end`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .expect(201);
+    }
   });
 
   it('makes one task when two IT Admins press at the same moment, and both are given it', async () => {
     const { id } = await approved();
+    const cover = h.dataOf<{ substitute: { id: string } }>(
+      await request(h.server())
+        .post(`/api/v1/departments/${design.id}/it-substitutes`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ substituteEmployeeId: itTwo.employeeId, reason: 'Short leave coverage for concurrent grant' })
+        .expect(201),
+    ).substitute.id;
+    try {
+      const answers = await Promise.all([h.grant({ requestId: id }, h.it1), h.grant({ requestId: id }, itTwo.account)]);
 
-    const answers = await Promise.all([h.grant({ requestId: id }, h.it1), h.grant({ requestId: id }, itTwo.account)]);
-
-    expect(answers.map((answer) => answer.status)).toEqual([201, 201]);
-    const tasks = answers.map((answer) => h.dataOf<{ task: TaskWire }>(answer).task);
-    expect(tasks[0].id).toBe(tasks[1].id);
-    expect(await tasksOf(id)).toBe(1);
+      expect(answers.map((answer) => answer.status)).toEqual([201, 201]);
+      const tasks = answers.map((answer) => h.dataOf<{ task: TaskWire }>(answer).task);
+      expect(tasks[0].id).toBe(tasks[1].id);
+      expect(await tasksOf(id)).toBe(1);
+    } finally {
+      await request(h.server())
+        .post(`/api/v1/department-it-substitutes/${cover}/end`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .expect(201);
+    }
   });
 
   it('does not hand a grant closed as failed back as if it were done: the request is over and a new press is refused', async () => {
@@ -136,14 +158,30 @@ describe('the grant that takes the work for the IT Admin who presses it (integra
     expect(await tasksOf(id)).toBe(1);
   });
 
-  it('still refuses the IT Admin who is the person the seat is for while another usable IT Admin can do it, and writes nothing', async () => {
+  it('QĐ-118h: the primary grants their own request after another person approved it, with self-execution audit and a Super Admin notice', async () => {
     const own = await h.staff(design, 'GS-ITSELF', 'IT_ADMIN');
     const { id } = await approved(own);
 
-    const refused = await h.grant({ requestId: id }, own.account).expect(403);
-
-    expect(h.codeOf(refused)).toBe('PROVISIONING.ANOTHER_IT_ADMIN_NEEDED');
-    expect(await tasksOf(id)).toBe(0);
+    await h.setItAdminInCharge(design, own);
+    try {
+      const task = await taskOf(h.grant({ requestId: id }, own.account).expect(201));
+      expect(task).toMatchObject({ status: 'IN_PROGRESS', claimedBy: own.account.appUserId });
+      expect(await tasksOf(id)).toBe(1);
+      expect((await h.auditEvents('ProvisioningTask', task.id))[0]).toMatchObject({
+        action: 'PROVISIONING_TASK.CREATED',
+        actor_app_user_id: own.account.appUserId,
+        after: { selfExecuted: true },
+      });
+      expect(
+        await h.ctx.sql.query(
+          `SELECT id FROM in_app_notifications WHERE code = 'IT_ADMIN_SELF_EXECUTED'
+          AND subject_id = $1 AND recipient_employee_id = $2`,
+          [task.id, h.seed.superAdmin.employeeId],
+        ),
+      ).toMatchObject({ rowCount: 1 });
+    } finally {
+      await h.setItAdminInCharge(design, { employeeId: h.it1.employeeId, account: h.it1 });
+    }
   });
 
   it('is still refused to anybody who is not an IT Admin, even to ask for a task that exists', async () => {

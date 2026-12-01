@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
 import {
   ProvisioningAnotherItAdminNeededError,
   RevocationRefusedError,
@@ -529,24 +530,47 @@ describe('opening the revocation of a seat, the one gate of every source (integr
     });
   });
 
-  describe('an IT Admin who is the person revoked (QĐ-77m, US-01-05 AC-12)', () => {
+  describe('an acting IT Admin who is the person revoked (QĐ-118h)', () => {
     let own: ApiAccount;
     let ownSeat: string;
 
     beforeAll(async () => {
       own = await h.account('E-OWN-IT', await h.person('E-OWN-IT'), 'IT_ADMIN');
+      await request(h.server())
+        .patch(`/api/v1/departments/${h.seed.departmentId}`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ itAdminEmployeeId: own.employeeId })
+        .expect(200);
       ownSeat = await h.seat({ subscriptionId: k2 }, 'E-OWN-IT');
     });
 
-    it('is refused while another usable IT Admin can ask, and the seat is untouched', async () => {
+    afterAll(async () => {
+      await request(h.server())
+        .patch(`/api/v1/departments/${h.seed.departmentId}`)
+        .set({ Authorization: `Bearer ${h.admin}` })
+        .send({ itAdminEmployeeId: h.it1.employeeId })
+        .expect(200);
+    });
+
+    it('QĐ-118h: opens its own revocation while other IT Admins are usable, and records self-execution with a Super Admin notice', async () => {
       const before = await tasks();
 
-      expect(await refusal(h.open(ownSeat, 'RETURN', { actor: h.actorOf(own) }))).toBe('ANOTHER_IT_ADMIN_NEEDED');
-      expect(await tasks()).toBe(before);
+      const answer = await h.open(ownSeat, 'RETURN', { actor: h.actorOf(own) });
+      expect(answer.created).toBe(true);
+      expect(await tasks()).toBe(before + 1);
+      expect((await h.auditEvents('ProvisioningTask', answer.taskId))[0].after).toMatchObject({ selfExecuted: true });
+      expect(
+        await h.ctx.sql.query(
+          `SELECT id FROM in_app_notifications WHERE code = 'IT_ADMIN_SELF_EXECUTED'
+          AND subject_id = $1 AND recipient_employee_id = $2`,
+          [answer.taskId, h.seed.superAdmin.employeeId],
+        ),
+      ).toMatchObject({ rowCount: 1 });
     });
 
     it('is not restricted for a person who is not an IT Admin, and another IT Admin may ask for it', async () => {
-      const byManager = await h.open(ownSeat, 'MANAGER_NOT_NEEDED', { actor: h.actorOf(own, ['EMPLOYEE']) });
+      const managerSeat = await h.seat({ subscriptionId: await h.subscription(5, 'K2') }, 'E-OWN-IT');
+      const byManager = await h.open(managerSeat, 'MANAGER_NOT_NEEDED', { actor: h.actorOf(own, ['EMPLOYEE']) });
 
       expect(byManager).toMatchObject({ created: true });
       expect((await h.auditEvents('ProvisioningTask', byManager.taskId))[0].after).toMatchObject({
@@ -554,15 +578,20 @@ describe('opening the revocation of a seat, the one gate of every source (integr
       });
     });
 
-    it('may ask when no other IT Admin can, and the act is marked as self-executed', async () => {
+    it('QĐ-118h: marks a K1 self revocation and notifies the Super Admin without locking other accounts', async () => {
       const mine = await h.seat({ subscriptionId: k1 }, 'E-OWN-IT');
-      // Every other account is locked: none of the other IT Admins can act, so the one who is revoked may ask for it.
-      await h.ctx.sql.query(`UPDATE app_users SET status = 'LOCKED' WHERE id <> $1`, [own.appUserId]);
 
       const answer = await h.open(mine, 'DEPARTURE', { actor: h.actorOf(own) });
 
       expect(answer.created).toBe(true);
       expect((await h.auditEvents('ProvisioningTask', answer.taskId))[0].after).toMatchObject({ selfExecuted: true });
+      expect(
+        await h.ctx.sql.query(
+          `SELECT id FROM in_app_notifications WHERE code = 'IT_ADMIN_SELF_EXECUTED'
+          AND subject_id = $1 AND recipient_employee_id = $2`,
+          [answer.taskId, h.seed.superAdmin.employeeId],
+        ),
+      ).toMatchObject({ rowCount: 1 });
     });
   });
 });

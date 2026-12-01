@@ -7,6 +7,32 @@ Reviewer fresh context `final_readonly_review` so range07cd642b6..02a65003a.
 
 ## Review bổ sung 02/12
 
+### Final fresh-context whole-branch review
+
+`whole_branch_readonly`, model gpt-6.2-astra high, read-only range07cd642b6..ce7552cb6,
+99file. Không Critical;3nhóm Important và1Minor:
+
+1. G2 `revocationOf` dùng IT1 ngoài P-WORLD: đã đổi inline GET task bằng worldIT và type
+   RevocationTaskWire, giữ assertion ABRUPT_DEPARTURE/task/audit.
+2. Grant Request thật và revocation self còn QĐ-77m: theo QĐ-118h dùng primary thật,
+   giữ approved Request qua head khác, kiểm auditself/notice SA; manager dùng seat riêng,
+   không khóa toàn bộ account khiến SA không nhận notice.
+3. Substitute cấp beforeAll dư và8case chưa cleanup: IT2 grant chỉ hai ca cần, mọi
+   appointment có end finally; hai clock ghost restore finally. Script ngoài repo có
+   assert số registrations không đổi và đủ8+2cleanup. Không nới assertions race.
+
+Một lượt fix D-31; runtime chờ CI pin commit fix, không gọi self-review là fresh verdict
+mới. Reviewer không được yêu cầu re-review sau pass. Minor deferred: fake self requests
+queue/grant ghi P-DES dù beneficiary ở seed; IT1 phụ trách cả hai nên chưa đổi kết quả,
+cần sửa snapshot khi có gói fixture tiếp. Không tự nhận Minor thành lỗi source.
+
+Declined/giới hạn được primary chốt: chưa truy từng nhánh cả99file, chỉ connected paths
+cấp/đọc/decision/G2/handover/application/helpers chính; giữ giới hạn, không claim mọi
+source đã audit. T7 dựa AST audit độc lập22→6/16expect, không chạy lại bằng reviewer.
+Chín FK pool là nợ fixture, PATCH cũ là assertion giữ theo giới hạn Owner; không sửa
+source/guard để xanh. S-1 plan mismatch thuộc source ghi riêng t3-src-bugs.md, giữ đỏ.
+Không có tuyên bố ready-to-merge khi full integration còn đỏ.
+
 Fresh reviewer `finish_readonly_review` rà range07cd642b6..09156024c và dirty02Dec;
 `tx_readonly_audit` rà riêng bốn file T7 bằng AST. Không Critical; các Important:
 

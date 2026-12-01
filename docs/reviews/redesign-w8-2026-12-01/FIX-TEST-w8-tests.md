@@ -123,3 +123,12 @@ D-23: HTTP role guard returns AUTHORIZATION.FORBIDDEN before the service FORBIDD
 | application-responsibility-http / hands to one already responsible… | SA gọi no-op; changed=false và zero audit giữ | QĐ-118f/l, D-28 |
 | application-responsibility-http / two IT Admins take at once… | giữ lock/waiters; cả hai403 mã policy, responsible null/zero audit vì IT không có quyền tự nhận | QĐ-118f/l, D-28 |
 | ghost-seat-g2-reclaim / an IT Admin not in charge reclaims… | ngoài phạm vi403 NOT_IN_CHARGE/zero task/OPEN; primary mới reclaim200; giữ reason/task shape, byInCharge=true đúng actor | QĐ-118d/g, D-29 |
+
+| File / ca | Thay đổi | Căn cứ |
+| --- | --- | --- |
+| grant-self-claim / still refuses IT who is person the seat is for… | Request thật được head khác APPROVE giữ nguyên; own là primary đúng phòng trong ca và restore finally;201/1task/audit selfExecuted/1notice SA | QĐ-118h, OwnerD-14, D-31 |
+| provisioning-revocation-open / refused while another usable IT can… | own thật là primary, tự mở200 qua facade/created=true, thêm1task, auditself và notice SA; manager dùng seat riêng | QĐ-118h, D-31 |
+| provisioning-revocation-open / may ask when no other IT can… | K1 self vẫncreated/auditself, thêm notice SA; không khóa mọi account và SA để dựng tiền đề cũ | QĐ-118h, D-31 |
+
+Review cleanup không đổi kỳ vọng: tám appointment có end finally, hai ca grant IT2 có
+appointment cục bộ thay beforeAll. G2 task đọc bằng worldIT giữ nguyên mọi payload assertion.

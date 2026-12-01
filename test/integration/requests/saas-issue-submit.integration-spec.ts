@@ -198,17 +198,25 @@ describe('reporting an error in a SaaS right (integration, real PostgreSQL)', ()
     it('gives it to the appointed substitute over the IT Admin in charge, with assignedByFallback true', async () => {
       const sub = await h.staff(await h.departmentWithUnit('P-SISUB'), 'E-SUB-IT', 'IT_ADMIN');
       const { department, member, assignmentId } = await reporter(it1);
-      await request(h.server())
-        .post(`/api/v1/departments/${department.id}/it-substitutes`)
-        .set({ Authorization: `Bearer ${h.admin}` })
-        .send({ substituteEmployeeId: sub.employeeId, reason: 'Temporary cover' })
-        .expect(201);
+      const cover = h.dataOf<{ substitute: { id: string } }>(
+        await request(h.server())
+          .post(`/api/v1/departments/${department.id}/it-substitutes`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .send({ substituteEmployeeId: sub.employeeId, reason: 'Temporary cover' })
+          .expect(201),
+      ).substitute.id;
+      try {
+        const issue = await h.reported(member.account, assignmentId);
 
-      const issue = await h.reported(member.account, assignmentId);
-
-      expect(issue.assignedByFallback).toBe(true);
-      expect(issue.assignedItAdmin?.employeeId).toBe(sub.employeeId);
-      expect((await h.issueRow(issue.id)).assigned_by_fallback).toBe(true);
+        expect(issue.assignedByFallback).toBe(true);
+        expect(issue.assignedItAdmin?.employeeId).toBe(sub.employeeId);
+        expect((await h.issueRow(issue.id)).assigned_by_fallback).toBe(true);
+      } finally {
+        await request(h.server())
+          .post(`/api/v1/department-it-substitutes/${cover}/end`)
+          .set({ Authorization: `Bearer ${h.admin}` })
+          .expect(201);
+      }
     });
 
     it('creates an unassigned NEW report when nobody acts for the department (no in-charge, or unusable)', async () => {

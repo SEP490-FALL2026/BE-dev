@@ -50,6 +50,18 @@ Skill đã đọc: `superpowers:using-superpowers`, `agent-skills:using-agent-sk
 
 ### Vòng bổ sung fixture 02/12
 
+Final review fix D-31: chín file,3nhóm Important từ reviewer99file được sửa một lượt;
+không mở review thứ hai. Typecheck0, eslint9file0, arch0, rules565/4240/0;
+gates19suite/371testPASS74.136s,heap4096/maxWorkers2. Runtime cần CI của commit fix.
+Một Minor hoãn có ghi rõ; source S-1 giữ đỏ ở t3-src-bugs.md, không sửa nghiệp vụ.
+Không thêm/xóa case ngoài16T7; cleanup script assert counts không đổi.
+
+CI46553055546 pin d4b2ccc24 completed failure:446hếtđỏ/191cònnền/0mới,
+86tên nền có thông điệp khác baseline. quality/http-contract/integration-inband/e2e-smoke
+xanh. CI46551673460 pin917822b23:365/272/0,88messagechanges. Chi tiết tên và nhóm ở
+NOTE MD/CodexCron/w8-ci-ID. Các run này chưa chứa queue bd7746f4 hoặc final reviewfix;
+không nhận làm evidence runtime của code mới hơn.
+
 Vòng D-28/D-29: sáu file sửa. Application responsibility và Ghost G2 theo QĐ-118*,
 mỗi ca đổi kỳ vọng quyền có FIX-TEST. Bốn factory gán đúng primary phòng nguồn;
 không đổi assertions. Typecheck0, eslint đúng6file0, arch0, rules565/4240/0;
