@@ -230,6 +230,11 @@ export interface DemoBudget {
   base: string;
   /** The light the department shows at the close of the latest month, which the base is counted for; none: the amount above is kept. */
   light?: 'UNDER' | 'GREEN' | 'YELLOW';
+  /**
+   * The department is tight on purpose: its base and its share of reserve are counted from the day of the seed so that each Request of the
+   * department, in the order the fixture sends them, gets the outcome its target names (within the base, using the reserve, blocked).
+   */
+  tight?: true;
   /** Finance sets the reserve to this share of the base (default: the server's) and gives the reason, which carries the tag of the dataset. */
   reserve?: { percent: number; reason: string };
   note?: string;
@@ -285,7 +290,11 @@ export type DemoRequestTarget =
   | 'EXECUTING'
   | 'FAILED'
   /** Where a request is that a job may cancel later (the head of its sender is blocked): both are the end of the scenario. */
-  | 'PENDING_OR_CANCELLED';
+  | 'PENDING_OR_CANCELLED'
+  /** A request of a group sent back by IT closes its line after the grant failed and the sender withdrew the line (`QĐ-113d`). */
+  | 'AWAITING_IT_CLOSE'
+  /** Sent back by the head, then sent again by the requester with the `replyNote` of the scenario: it waits for the head once more. */
+  | 'PENDING_AFTER_REPLY';
 
 /** The step that refuses, or sends back, a request the scenario does not bring to the end. */
 export type DemoRequestStep = 'NEED' | 'ASSESSMENT' | 'SPEND';
@@ -331,9 +340,28 @@ export interface DemoRequestScenario {
   grant?: 'POOL' | 'PURCHASE' | 'KEY';
   /** The IT Admin does the grant (default: the one in charge of the requester's department). */
   grantedBy?: string;
+  /** For `EXECUTING`: the task of the grant is taken by the IT Admin (`IN_PROGRESS`) instead of waiting in the queue. */
+  task?: 'IN_PROGRESS';
+  /** For `PENDING_AFTER_REPLY`: the note the requester writes when sending it again (`replyNote`). */
+  replyNote?: string;
+  /** The requests of one requester that are sent in one ticket (`POST /request-tickets`) share this key; each is then driven on its own. */
+  ticket?: string;
+  /** A scenario that must run in two moments (another request is decided between them) is two entries with the same `key`, the second with `phase: 2`. */
+  phase?: number;
   /** A note for the developer (README, report, step title); never sent to the API. */
   summary: string;
   /** The business reason the requester writes: what the work is for, as a real person would say it. Sent as `businessReason` (or `purpose` of a proposal). */
+  reason: string;
+}
+
+/** A draft that is saved and never sent (`POST /access-requests/drafts`): an individual one or one for a group; it counts for no weekly limit. */
+export interface DemoDraft {
+  key: string;
+  requester: string;
+  kind: 'INDIVIDUAL' | 'GROUP';
+  plan: string;
+  beneficiaries?: string[];
+  termMonths: number | null;
   reason: string;
 }
 
@@ -514,6 +542,8 @@ export interface DemoFixture {
   abruptDeparture: DemoPersonnelEvent;
   departmentSoftware: DemoDepartmentSoftware[];
   softwareProposals: DemoSoftwareProposal[];
+  /** The drafts of the dataset (v5); v4 keeps its one `draft` below. */
+  drafts?: DemoDraft[];
   /** A draft that is saved and never sent (its department has no Cost Center, so it cannot be sent). */
   draft: { requester: string; plan: string; termMonths: number | null };
   /** A report of an error in the seat the request of this key granted. */

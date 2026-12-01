@@ -28,10 +28,13 @@ describe('shared dataset v5: the budget (SEED-TABLE §2, §3.9)', () => {
     expect(F.budgets.find((b) => b.department === 'ITO')?.light).toBe('GREEN');
   });
 
-  it('sets the light of DES (YELLOW); FIN and ENG take their light from the figures, not from a fixed light (SEED-TABLE §3.9)', () => {
-    // Đèn kỳ chốt "RED" của FIN là kết quả tính từ số liệu (base nhỏ), không phải `light` ghi cố định: fixture không đặt `light` cho FIN.
-    expect(F.budgets.find((b) => b.department === 'DES')?.light).toBe('YELLOW');
-    expect(F.budgets.find((b) => b.department === 'FIN')?.light).toBeUndefined();
+  it('makes DES and FIN tight on purpose: the base is counted from the day so that each Request gets the outcome it names (D-10, D-19)', () => {
+    // DES uses the reserve (R17, R18) and blocks R20; FIN blocks R19. The light of each is a result of the figures, never a fixed light.
+    for (const department of ['DES', 'FIN']) {
+      const budget = F.budgets.find((b) => b.department === department)!;
+      expect(budget.tight).toBe(true);
+      expect(budget.light).toBeUndefined();
+    }
   });
 
   it('keeps the budget file of each department with lines in the BM-10 file (same keys as the budgets)', () => {

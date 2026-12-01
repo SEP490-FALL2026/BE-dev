@@ -49,8 +49,10 @@ describe('shared dataset v5: the baseline seats (SEED-TABLE §2, §3.10)', () =>
     expect(seatsOf('slack').map((seat) => seat.holder)).toContain('NV-DES4');
   });
 
-  it('keeps the traps of the optimization rules: DES3 Figma is 5 days old, ENG5 Jira and DESH Adobe exist for G3', () => {
-    expect(seatsOf('figma').find((seat) => seat.holder === 'NV-DES3')?.grantedDaysAgo).toBe(5);
+  it('keeps the traps of the optimization rules: FIN1 Figma is 5 days old, ENG5 Jira and DESH Adobe exist for G3', () => {
+    expect(seatsOf('figma').find((seat) => seat.holder === 'NV-FIN1')?.grantedDaysAgo).toBe(5);
+    // DES3 holds no Thiết kế seat before R38 and R37 are sent: the cross-check of the others stays silent (D-18).
+    expect(seatsOf('figma').map((seat) => seat.holder)).not.toContain('NV-DES3');
     expect(seatsOf('jira').map((seat) => seat.holder)).toContain('NV-ENG5');
     expect(seatsOf('adobe').map((seat) => seat.holder)).toContain('NV-DESH');
     expect(seatsOf('figma').map((seat) => seat.holder)).toContain('NV-FINH');

@@ -117,3 +117,38 @@ Quy ước: mỗi mục `D-n` có câu hỏi, phương án, phương án đã ch
 ## D-17 — Cờ `--fixture` cho `seed-local.mjs` (tự chốt, thuộc S6a)
 
 - Wrapper không nhận `--fixture`; thêm cờ chuyển nguyên id (chỉ `[a-z0-9-]`) cho `apply`, `check` bỏ qua. Test `seed-local.test.mjs` có ca mới.
+
+## D-18 — Audit ghi đè đối chiếu là 5, không phải 3 (tự chốt, S2b; CẦN OWNER biết)
+
+- **Câu hỏi:** SEED-TABLE §3.4/§6 muốn đúng 3 audit `CROSS_CHECK_OVERRIDDEN` (R22 bước 1.2, R37 bước 1.2, R38 bước 1.7) và trả lời "trung thực" ở mọi ca khác.
+- **Sự thật đo được (seed thật):** API từ chối trả lời `NO` khi duyệt (`POLICY.CHECKLIST_HAS_NO`), nên người giữ gói cùng nhóm chỉ duyệt được bằng `YES` kèm xác nhận ⟹ mỗi lần
+  duyệt (bước 1.2 và 1.7) với người đang giữ gói cùng nhóm là một audit ghi đè. Không thể có ghi đè chỉ ở một bước cho Request hai bước.
+- **Đã chọn:** sắp thứ tự gửi để mọi ca khác không lệch (R38 trước R37, R24 trước G01…); còn lại tự nhiên: R22 (1.2) 1, R37 (1.2 và 1.7) 2, R35 (1.2 và 1.7, vì R30 cùng ENG2
+  đang được cấp ghế GitHub, cùng nhóm Lập trình) 2 ⟹ **5**. Số 3 của §6 không đạt được với dữ liệu đã duyệt; bỏ ca `overrides`/trả lời trung thực khỏi engine.
+- **Hoàn tác / phương án khác:** đổi nhóm chức năng của GitHub sang nhóm khác (bỏ 2 audit của R35) hoặc đổi người của R30; cần Owner chọn.
+
+## D-19 — Ngân sách DES, FIN dựng từ chuỗi kiểm thật (tự chốt)
+
+- DES/FIN đặt `tight: true`: `tightPlanFor` (`budget-targets.ts`) dò cơ sở ngân sách + % dự phòng để từng Request, theo đúng thứ tự gửi của fixture, ra đúng kết quả kiểm
+  (trong mức nền / dùng dự phòng / bị chặn). Đã kiểm với 4 ngày giả (03-10, 07-01, 11-18, 12-01) bằng spec. Kết quả thật ngày 01/12:
+  DES base 13.890.000 dự phòng 6 %: R17, R18 `USES_RESERVE`, R20 `BLOCKED`; FIN base 10.850.000: R19 `BLOCKED`. Bỏ `light` cố định của DES (D-10 mở rộng).
+- R41 chạy hai lượt (phase 1 chờ Người duyệt chi, phase 2 từ chối) để R19 bị chặn khi R41 còn tính vào ngân sách; không có cách khác vì R41 (Adobe) đắt hơn R19 (ChatGPT Team).
+- **Hoàn tác:** đặt lại `base` cố định trong `finance.ts`.
+
+## D-20 — `AWAITING_IT_CLOSE` của Request đơn lẻ không dựng được (SEED-TABLE §5, ERRATA 13)
+
+- Request đơn lẻ chỉ rút được trước quyết định đầu (`withdrawal.policy.ts`), nên không có đường tới `AWAITING_IT_CLOSE` sau khi cấp thất bại; chỉ **dòng** của Request nhóm có
+  trạng thái đó (`group-line-withdrawer.service.ts`). R46, R47 bỏ ⟹ tổng đơn lẻ 48. Chưa thử dựng dòng nhóm (không bắt buộc theo ERRATA 13).
+
+## D-21 — Tác vụ cấp của `EXECUTING`: cả hai `IN_PROGRESS`, không `RETRY_SCHEDULED` (tự chốt)
+
+- `RETRY_SCHEDULED` chỉ do bộ kết nối ghi (`provisioning-failure.service.ts`: `channel === 'CONNECTOR'`); IT cấp tay không tạo được. R29 và R30 đều `IN_PROGRESS` (POST `/provisioning-tasks` nhận ngay).
+  `AWAITING_EXECUTION` (5) chưa có tác vụ nào: IT tạo tác vụ khi cấp.
+
+## D-22 — Bẫy ghế mới 5 ngày chuyển từ DES3·Figma sang FIN1·Figma (tự chốt)
+
+- Để R38 duyệt trước R37 mà không phải xác nhận đối chiếu vì DES3 chưa giữ gói Thiết kế (D-18). Hoàn tác: trả ghế DES3·Figma, chấp nhận thêm 2 audit ghi đè.
+
+## D-23 — `reply` của Request: R06 đi qua phiếu T01 (tự chốt)
+
+- R06 và R14 gửi một lần bằng `POST /request-tickets` (T01); R15/R22 (T02), R16/R17 (T03) tương tự. Engine thêm `ticket`, `phase`, `PENDING_AFTER_REPLY`, `replyNote`.

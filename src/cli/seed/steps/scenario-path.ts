@@ -10,6 +10,8 @@ export type ScenarioAction =
   | 'APPROVE_SPEND'
   | 'REJECT_SPEND'
   | 'RETURN_SPEND'
+  | 'RESUBMIT'
+  | 'CLAIM_TASK'
   | 'ASSESSMENT_REJECT'
   | 'ASSESSMENT_RETURN'
   | 'GRANT'
@@ -25,6 +27,8 @@ export type ScenarioAction =
 export interface ScenarioPosition {
   state: string;
   stage: string | null;
+  /** The requester has sent the request again after a return, with a note (`latestReply`). */
+  replied?: boolean;
 }
 
 export interface ScenarioGoal {
@@ -32,6 +36,7 @@ export interface ScenarioGoal {
   confirmReserve?: boolean;
   rejectAt?: DemoRequestStep;
   returnAt?: DemoRequestStep;
+  task?: 'IN_PROGRESS';
 }
 
 /**
@@ -40,16 +45,25 @@ export interface ScenarioGoal {
  * the spending approver is a `REJECTED` request at the stage `REFUSED`, and a refusal of the need is one that is not.
  */
 export function reachedTarget(position: ScenarioPosition, goal: ScenarioGoal): boolean {
-  if (goal.target === 'RESERVE_UNCONFIRMED') return position.stage === 'RESERVE_CONFIRMATION';
-  if (goal.target === 'BLOCKED') return position.stage === 'BLOCKED' || position.stage === 'RETURNED_TO_REQUESTER';
-  if (goal.target === 'WITHDRAWN_AFTER_RETURN') return position.state === 'WITHDRAWN';
-  if (goal.target === 'PENDING_OR_CANCELLED') return position.state === 'PENDING' || position.state === 'CANCELLED';
-  if (goal.target === 'REJECTED') {
-    return position.state === 'REJECTED' && (position.stage === 'REFUSED') === (goal.rejectAt === 'SPEND');
-  }
+  const read = READINGS[goal.target]?.(position, goal);
 
-  return position.state === goal.target;
+  return read ?? position.state === goal.target;
 }
+
+type Reading = (position: ScenarioPosition, goal: ScenarioGoal) => boolean | undefined;
+
+/** The targets that are read from more than the state, or from another state; a target not listed is its state. */
+const READINGS: Partial<Record<DemoRequestTarget, Reading>> = {
+  PENDING_AFTER_REPLY: (position) => position.state === 'PENDING' && position.replied === true,
+  EXECUTING: (position, goal) =>
+    goal.task ? position.state === 'EXECUTING' && position.stage === goal.task : undefined,
+  RESERVE_UNCONFIRMED: (position) => position.stage === 'RESERVE_CONFIRMATION',
+  BLOCKED: (position) => position.stage === 'BLOCKED' || position.stage === 'RETURNED_TO_REQUESTER',
+  WITHDRAWN_AFTER_RETURN: (position) => position.state === 'WITHDRAWN',
+  PENDING_OR_CANCELLED: (position) => position.state === 'PENDING' || position.state === 'CANCELLED',
+  REJECTED: (position, goal) =>
+    position.state === 'REJECTED' && (position.stage === 'REFUSED') === (goal.rejectAt === 'SPEND'),
+};
 
 /**
  * The point of the path a goal lies at. Two goals with the same target can lie at different points (a request refused or sent back by the
@@ -104,10 +118,11 @@ const PAST_CONFIRMATION: ReadonlySet<Point> = new Set<Point>([
   ...GRANTED,
 ]);
 
-type Step = (goal: ScenarioGoal, stage: string | null) => ScenarioAction | null;
+type Step = (goal: ScenarioGoal, stage: string | null, replied: boolean) => ScenarioAction | null;
 
-const fromPending: Step = (goal) => {
+const fromPending: Step = (goal, _stage, replied) => {
   const point = pointOf(goal);
+  if (point === 'PENDING_AFTER_REPLY') return replied ? null : 'NEED_RETURN';
   if (point === 'REJECTED') return 'NEED_REJECT';
   if (point === 'RETURNED_AT_NEED') return 'NEED_RETURN';
   if (point === 'WITHDRAWN') return 'WITHDRAW';
@@ -146,10 +161,16 @@ const fromExecution: Step = (goal) =>
   goal.target !== 'AWAITING_EXECUTION' && PAST_SPEND.has(pointOf(goal)) ? 'GRANT' : null;
 
 /** The request was sent back to its requester: a scenario of withdrawal after the return ends it with the withdrawal (`QĐ-113d`). */
-const fromRevision: Step = (goal) => (goal.target === 'WITHDRAWN_AFTER_RETURN' ? 'WITHDRAW' : null);
+const fromRevision: Step = (goal) => {
+  if (goal.target === 'PENDING_AFTER_REPLY') return 'RESUBMIT';
+
+  return goal.target === 'WITHDRAWN_AFTER_RETURN' ? 'WITHDRAW' : null;
+};
 
 /** The grant task is open: complete it, or fail it and close it as failed (`SBF-17`); the requester no longer withdraws a request being granted. */
 const fromExecuting: Step = (goal, taskStatus) => {
+  if (goal.target === 'EXECUTING' && goal.task === 'IN_PROGRESS')
+    return taskStatus === 'IN_PROGRESS' ? null : 'CLAIM_TASK';
   if (goal.target === 'COMPLETED') return 'COMPLETE_TASK';
   if (goal.target === 'FAILED') return taskStatus === 'FAILED' ? 'FAIL_TASK_CLOSE' : 'FAIL_TASK_OPEN';
 
@@ -175,5 +196,5 @@ const FROM_STATE: Readonly<Record<string, Step>> = {
 export function nextScenarioAction(position: ScenarioPosition, goal: ScenarioGoal): ScenarioAction | null {
   if (reachedTarget(position, goal)) return null;
 
-  return FROM_STATE[position.state]?.(goal, position.stage) ?? null;
+  return FROM_STATE[position.state]?.(goal, position.stage, position.replied === true) ?? null;
 }

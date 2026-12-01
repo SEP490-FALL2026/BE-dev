@@ -2,6 +2,15 @@ import type { DemoFixture } from '../demo-fixture.types';
 import { SHARED_DEMO_V5_CATALOG } from './catalog';
 import { SHARED_DEMO_V5_FINANCE } from './finance';
 import { ORGANIZATION_V5 } from './organization';
+import { BEFORE_SPEND, DRAFTS, GROUPS, SPEND_STATES } from './requests';
+import {
+  BEFORE_ABRUPT_DEPARTURE,
+  FIN_REFUSAL,
+  FIN_REFUSAL_SECOND,
+  GRANTS_AND_ENDS,
+  HOLDINGS,
+  TICKET_T02,
+} from './requests-extra';
 import { SEATS_V5 } from './seats';
 
 /*
@@ -18,7 +27,19 @@ export const SHARED_DEMO_V5: DemoFixture = {
   ...SHARED_DEMO_V5_FINANCE,
   seats: SEATS_V5,
   planTerms: [],
-  requests: [],
+  // The order is the order of sending: the seats the others are compared with first, R41 waits while R19 is judged, then is refused.
+  requests: [
+    ...HOLDINGS,
+    ...TICKET_T02,
+    ...GRANTS_AND_ENDS,
+    ...GROUPS,
+    ...BEFORE_SPEND,
+    ...FIN_REFUSAL,
+    ...SPEND_STATES,
+    ...FIN_REFUSAL_SECOND,
+    ...BEFORE_ABRUPT_DEPARTURE,
+  ],
+  drafts: DRAFTS,
   returns: [],
   // Office keys: 8 bought, 30 activations each; the Visio store stays empty on purpose (R26 waits for IT to enter keys).
   keys: [{ lot: 'm365-office-stock', count: 8, maxActivations: 30 }],

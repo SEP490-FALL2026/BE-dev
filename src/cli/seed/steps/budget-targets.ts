@@ -387,3 +387,113 @@ export function tightBaseFor(fixture: Basis, department: string, today: Day): nu
 
   return Math.max(MIN_BASE, Math.floor(forecast - 1));
 }
+
+/** The targets whose request goes through the spend step and so has its budget checked. */
+const CHECKED_TARGETS: ReadonlySet<string> = new Set([
+  'AWAITING_SPEND_DECISION',
+  'AWAITING_EXECUTION',
+  'EXECUTING',
+  'COMPLETED',
+  'RESERVE_UNCONFIRMED',
+  'BLOCKED',
+  'FAILED',
+  'AWAITING_IT_CLOSE',
+]);
+
+type Wanted = 'WITHIN' | 'USES' | 'BLOCKED';
+
+interface Check {
+  cost: number;
+  wanted: Wanted;
+  /** What stays counted against the budget after the check (held or waiting); negative for the second moment that releases it. */
+  stays: number;
+}
+
+const wantedOf = (request: DemoRequestScenario): Wanted =>
+  request.target === 'BLOCKED'
+    ? 'BLOCKED'
+    : request.target === 'RESERVE_UNCONFIRMED' || request.confirmReserve
+      ? 'USES'
+      : 'WITHIN';
+
+/** One request of the department as a check, or null when its budget is never checked (it does not reach the spend step, or costs nothing). */
+function checkOf(fixture: Basis, today: Day, request: DemoRequestScenario): Check | null {
+  const spendRefused = request.target === 'REJECTED' && request.rejectAt === 'SPEND';
+  if (!CHECKED_TARGETS.has(request.target) && !spendRefused) return null;
+  const cost = requestCost(fixture, today, request);
+  if (cost === 0) return null;
+  const wanted = wantedOf(request);
+  const released =
+    wanted === 'BLOCKED' || request.target === 'FAILED' || request.target === 'AWAITING_IT_CLOSE' || spendRefused;
+  // A request the spending approver refuses in a second moment waits (counted) in the first one.
+  const waits = fixture.requests.some((other) => other.key === request.key && (other.phase ?? 1) > 1);
+
+  return { cost, wanted, stays: !released || waits ? cost : 0 };
+}
+
+/** The checks of the requests of a department, in the order the fixture sends them: what each costs, the outcome it must get, what it leaves counted. */
+function checksOf(fixture: Basis, today: Day, department: string): Check[] {
+  const checks: Check[] = [];
+  const open = new Map<string, number>();
+  for (const request of fixture.requests) {
+    if (fixture.people.find((person) => person.code === request.requester)?.department !== department) continue;
+    if ((request.phase ?? 1) > 1) {
+      // The second moment of a request decides it: a refusal releases what it held.
+      checks.push({ cost: 0, wanted: 'WITHIN', stays: -(open.get(request.key) ?? 0) });
+      continue;
+    }
+    const check = checkOf(fixture, today, request);
+    if (!check) continue;
+    open.set(request.key, check.stays);
+    checks.push(check);
+  }
+
+  return checks;
+}
+
+/** Whether every check gets the outcome it wants with `room` left of the base and `reserve` beside it. */
+function satisfies(checks: readonly Check[], room: number, reserve: number): boolean {
+  let counted = 0;
+  for (const check of checks) {
+    if (check.cost > 0) {
+      const used = counted + check.cost;
+      const outcome: Wanted = used <= room ? 'WITHIN' : used <= room + reserve ? 'USES' : 'BLOCKED';
+      if (outcome !== check.wanted) return false;
+    }
+    counted += check.stays;
+  }
+
+  return true;
+}
+
+/** The sizes of the room (base left after the seats) worth trying: from the smallest the checks need to what all of them add up to, in steps of 5.000 dong. */
+function candidateRooms(checks: readonly Check[]): number[] {
+  const total = checks.reduce((sum, check) => sum + Math.max(0, check.cost), 0);
+  const rooms: number[] = [];
+  for (let room = MIN_BASE; room <= total + 1_000_000; room += 5_000) rooms.push(room);
+
+  return rooms;
+}
+
+/**
+ * The base and the share of reserve that give every check of a tight department the outcome it wants, in the order the checks come: the base is the
+ * cost of its seats plus the room the checks need (null for a department that is not tight or when no base does it).
+ */
+export function tightPlanFor(
+  fixture: Basis,
+  department: string,
+  today: Day,
+): { base: number; reservePercent: number } | null {
+  if (!fixture.budgets.find((budget) => budget.department === department)?.tight) return null;
+  const checks = checksOf(fixture, today, department);
+  const expected = expectedOf(fixture, department, today);
+  const seats = expected.spentThrough + expected.runningUncommitted;
+  for (const percent of [10, 8, 12, 6, 15, 5, 20, 4, 25, 3, 30, 40, 50, 60]) {
+    for (const room of candidateRooms(checks)) {
+      const base = seats + room;
+      if (satisfies(checks, room, Math.round((base * percent) / 100))) return { base, reservePercent: percent };
+    }
+  }
+
+  return null;
+}

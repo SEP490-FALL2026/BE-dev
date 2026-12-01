@@ -4,7 +4,7 @@ import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoBudget, DemoNextYear } from '../fixture/demo-fixture.types';
 import { yesChecklist } from './checklist-kit';
 import { proposalFile, versionFile } from './budget-files';
-import { baseFor, lastClosedMonth, tightBaseFor } from './budget-targets';
+import { baseFor, lastClosedMonth, tightBaseFor, tightPlanFor } from './budget-targets';
 import { subscriptionPrimaryPlan } from './catalog.steps';
 import { uploadBudgetFile } from './file-kit';
 import { financePerson, money } from './finance-kit';
@@ -299,7 +299,20 @@ async function runYearPlans(ctx: DemoRunContext, year: number, entries: readonly
  * The base of a department of the year: counted from the day of the seed for the four that carry a light,
  * or the fixture amount for the others.
  */
-export function yearPlanOf(ctx: DemoRunContext, plan: DemoBudget): { base: string; label: string } {
+export function yearPlanOf(
+  ctx: DemoRunContext,
+  plan: DemoBudget,
+): { base: string; label: string; reservePercent?: number } {
+  const tightPlan = tightPlanFor(ctx.fixture, plan.department, ctx.today);
+  if (plan.tight && !tightPlan)
+    throw new Error(`No base gives every Request of ${plan.department} the outcome it names`);
+  if (tightPlan) {
+    return {
+      base: String(tightPlan.base),
+      reservePercent: tightPlan.reservePercent,
+      label: ` (chặt: dự phòng ${tightPlan.reservePercent}%)`,
+    };
+  }
   const choice = baseFor(ctx.fixture, plan.department, ctx.today);
   if (!choice) {
     const tight = tightBaseFor(ctx.fixture, plan.department, ctx.today);
@@ -317,13 +330,17 @@ export function yearPlanOf(ctx: DemoRunContext, plan: DemoBudget): { base: strin
 async function currentYear(ctx: DemoRunContext): Promise<StepOutcome> {
   const year = yearOf(ctx).year;
   const entries: YearPlanEntry[] = ctx.fixture.budgets.map((plan) => {
-    const { base, label } = yearPlanOf(ctx, plan);
+    const { base, label, reservePercent } = yearPlanOf(ctx, plan);
     const choice = baseFor(ctx.fixture, plan.department, ctx.today);
+    const fixed = plan.reserve && choice ? plan.reserve : undefined;
     return {
       ...plan,
       base,
       amount: base,
-      reserve: plan.reserve && choice ? plan.reserve : undefined,
+      reserve:
+        reservePercent === undefined
+          ? fixed
+          : { percent: reservePercent, reason: 'Phòng chặt ngân sách có chủ ý để các Request thử đủ ba kết quả.' },
       stage: 'APPROVED',
       doneDetail: 'ngân sách năm hiện hành đã được duyệt',
       labelSuffix: label,

@@ -47,8 +47,8 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
   },
   budgets: [
     { department: 'ENG', base: '90000000', note: '[W8] phiên bản APPROVED năm Y' },
-    { department: 'DES', base: '52000000', light: 'YELLOW', note: '[W8] sát mức: dùng dự phòng' },
-    { department: 'FIN', base: '14000000', note: '[W8] nhỏ: bị chặn' },
+    { department: 'DES', base: '52000000', tight: true, note: '[W8] sát mức: dùng dự phòng, có Request bị chặn' },
+    { department: 'FIN', base: '14000000', tight: true, note: '[W8] nhỏ: có Request bị chặn' },
     { department: 'ITO', base: '25000000', light: 'GREEN', note: '[W8] từ baseline (không có trưởng phòng)' },
   ],
   // Kỳ Y+1: ENG đã trình (SUBMITTED), DES bị trả (RETURNED), FIN đã duyệt gửi CEO (VERSION_SENT), ITO từ baseline (APPROVED).

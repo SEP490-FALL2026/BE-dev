@@ -30,3 +30,8 @@ Quy tắc: ERRATA 01/12 thắng mọi tài liệu. Không SQL nghiệp vụ. Kh�
 - **S1b ghế nền:** employees 19 · ghế nền theo thuê bao M365 8, GWS 4, Slack 4, Zoom 6, Figma 5, Canva 2, GitHub 4, Adobe 2, Jira 4, ChatGPT 1 (khớp `seats.ts`).
   Ngân sách năm 2026: 4 phiên bản `APPROVED` (ENG/DES/FIN `PROPOSAL`, ITO `BASELINE_NO_PROPOSAL`, D-14). Năm 2027: ENG đề xuất `SUBMITTED`, DES đề xuất `RETURNED`,
   FIN phiên bản `SENT`, ITO phiên bản `SENT` từ baseline. Lượt 1 exit 0.
+
+- **S2a+S2b (ngày 01/12/2026):** Request đơn lẻ theo trạng thái thật: `AWAITING_REQUESTER_REVISION` 3 · `PENDING` 6 (3 của gói này + R48–R50 chờ hủy ở S3a) · `WAITING_CONTROLLED` 3 ·
+  `AWAITING_IT_ASSESSMENT` 2 · `IT_REJECTED` 2 · `AWAITING_SPEND_SUBMISSION` 7 (hàng chờ 3, `USES_RESERVE` chờ xác nhận 2, `BLOCKED` 2) · `AWAITING_SPEND_DECISION` 3 ·
+  `AWAITING_EXECUTION` 5 · `EXECUTING` 2 · `COMPLETED` 8 · `REJECTED` 2 · `WITHDRAWN` 2 · `FAILED` 2. Nhóm: G01 `COMPLETED`, G02 `AWAITING_SPEND_SUBMISSION`, G03 `AWAITING_SPEND_DECISION`.
+  Phiếu 3 (6 mục). Bản nháp: 2 đơn lẻ + 1 nhóm. Audit ghi đè: 5 (D-18). Kiểm ngân sách DES/FIN đúng ý (D-19). Thiếu so với §6: `COMPLETED` +1 (R36, S3b1), `AWAITING_IT_CLOSE` 2 (không dựng được, D-20), `CANCELLED` 3 (S3a).

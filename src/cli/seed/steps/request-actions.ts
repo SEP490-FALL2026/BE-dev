@@ -16,6 +16,8 @@ export interface RequestWire {
   routing: { mode: 'VIA_HEAD' | 'ONE_STEP' };
   spend?: { stage: string } | null;
   needStep: { assignee: { employeeCode: string } | null } | null;
+  /** The note of the requester when the request was sent again after a return. */
+  latestReply?: { note: string } | null;
 }
 
 type Decision = 'APPROVE' | 'REJECT' | 'RETURN';
@@ -507,6 +509,23 @@ async function failTaskClose(ctx: DemoRunContext, scenario: DemoRequestScenario,
   }
 }
 
+/** The requester sends the request back to the step that returned it, with the note the scenario names (`replyNote`). */
+const resubmit: Handler = async (ctx, scenario, request) => {
+  await post(ctx, scenario.requester, `/access-requests/${request.id}/resubmission`, {
+    replyNote: `${tag(ctx, scenario.key)} ${scenario.replyNote ?? 'Đã bổ sung thông tin theo yêu cầu.'}`,
+  });
+};
+
+/** The IT Admin takes the task of the grant and leaves it in progress. */
+async function claimTask(ctx: DemoRunContext, scenario: DemoRequestScenario, request: RequestWire): Promise<void> {
+  const admin = grantAdminOf(ctx, scenario, request);
+  if (!admin) throw new Error(`No IT Admin of the dataset carries out ${scenario.key}`);
+  const email = await as(ctx, admin);
+  for (const task of (await tasksOf(ctx, email, request.id)).filter((row) => row.status === 'QUEUED')) {
+    await ctx.api.call(email, 'POST', `/provisioning-tasks/${task.id}/claim`);
+  }
+}
+
 const HANDLERS: Readonly<Record<ScenarioAction, Handler>> = {
   NEED_APPROVE: (ctx, scenario, request) => decideNeed(ctx, scenario, request, 'APPROVE'),
   NEED_REJECT: (ctx, scenario, request) => decideNeed(ctx, scenario, request, 'REJECT'),
@@ -517,6 +536,8 @@ const HANDLERS: Readonly<Record<ScenarioAction, Handler>> = {
   APPROVE_SPEND: (ctx, scenario, request) => decideSpend(ctx, scenario, request, 'APPROVE'),
   REJECT_SPEND: (ctx, scenario, request) => decideSpend(ctx, scenario, request, 'REJECT'),
   RETURN_SPEND: (ctx, scenario, request) => decideSpend(ctx, scenario, request, 'RETURN'),
+  RESUBMIT: resubmit,
+  CLAIM_TASK: claimTask,
   ASSESSMENT_REJECT: (ctx, scenario, request) => assess(ctx, scenario, request, 'REJECT'),
   ASSESSMENT_RETURN: (ctx, scenario, request) => assess(ctx, scenario, request, 'RETURN'),
   GRANT: grant,

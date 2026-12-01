@@ -16,7 +16,7 @@ import { DEPARTMENT_SUBSTITUTE_STEPS } from './steps/department-substitutes.step
 import { COLLECTOR_STEPS } from './steps/collector.steps';
 import { STOP_REQUEST_STEPS } from './steps/device-stops.steps';
 import { aiAnalysisSteps } from './steps/ai-analysis.steps';
-import { extraSteps } from './steps/extras.steps';
+import { draftSteps, extraSteps } from './steps/extras.steps';
 import { FINANCE_STEPS } from './steps/finance.steps';
 import { ORGANIZATION_STEPS } from './steps/organization.steps';
 import { PEOPLE_ADMIN_STEPS } from './steps/people-admin.steps';
@@ -125,6 +125,7 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     ...RETURN_STEPS,
     ...SAAS_ISSUE_STEPS,
     ...extraSteps(),
+    ...draftSteps(),
     // The machines handed to the two people who leave come before their records of departure, which look for an open registration to take back.
     ...NEW_DEVICE_STEPS,
     ...PERSONNEL_STEPS,

@@ -63,7 +63,7 @@ const PEOPLE: DemoPerson[] = [
   person('NV-ENG2', 'Hoàng Văn Em', 'em.hoang', 'ENG', 'EMPLOYEE'),
   person('NV-ENG3', 'Vũ Thị Giang', 'giang.vu', 'ENG', 'EMPLOYEE'),
   person('NV-ENG4', 'Lương Hoàng Phi', 'phi.luong', 'ENG', 'EMPLOYEE'),
-  person('NV-ENG5', 'Phạm Anh Tuấn', 'tuan.pham', 'ENG', 'EMPLOYEE'),
+  { ...person('NV-ENG5', 'Phạm Anh Tuấn', 'tuan.pham', 'ENG', 'EMPLOYEE'), lockedInDemo: true },
   // Design: budget tight, usage data for MF-5.
   person('NV-DESH', 'Bùi Ngọc Khánh', 'khanh.bui', 'DES', 'MANAGER'),
   person('NV-DES1', 'Đỗ Thị Lan', 'lan.do', 'DES', 'EMPLOYEE'),

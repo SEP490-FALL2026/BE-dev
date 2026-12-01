@@ -19,8 +19,8 @@ const app = (
 const APPLICATIONS: DemoApplication[] = [
   app('m365', 'Microsoft 365', 'Microsoft', 'Văn phòng & cộng tác', [
     k2('m365-business-standard', 'Business Standard'), // P01
-    k4('m365-office-2024', 'Office Home & Business 2024', { keyBinding: 'DEVICE_KEY' }), // P02
-    k4('m365-visio-2024', 'Visio Standard 2024', { keyBinding: 'ACCOUNT' }), // P03
+    k4('m365-office-2024', 'Office Home & Business 2024', { keyBinding: 'DEVICE_KEY', referencePrice: '3500000' }), // P02
+    k4('m365-visio-2024', 'Visio Standard 2024', { keyBinding: 'ACCOUNT', referencePrice: '2900000' }), // P03
   ]),
   app('google-workspace', 'Google Workspace', 'Google', 'Văn phòng & cộng tác', [
     k2('gws-business-standard', 'Business Standard'),
