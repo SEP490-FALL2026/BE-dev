@@ -21,4 +21,11 @@ Bạn code các task trong `docs/reviews/budget-audit-2026-12-02/PLAN.md` theo `
 
 ## Owner chốt
 
-(điều phối điền sau khi Owner trả lời Q1–Q5)
+Owner 02/12/2026 chọn theo khuyến nghị (ghi QĐ mới ở lượt tài liệu cuối):
+
+- **Q1 = A:** `issuedOn` ≤ hôm nay (ngày nghiệp vụ); `servicePeriodMonth` trong ±12 tháng quanh tháng của `issuedOn`; sai ⟹ 422
+  `PURCHASE_INVOICE.ISSUED_IN_FUTURE` / `PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE`. Không viết script sửa hóa đơn `0023-10` (seed lại v5 xóa).
+- **Q2 = A:** luôn thử lại seat-month tháng 12 năm trước; chỉ đóng sổ năm cũ khi tháng 12 đủ run; quá 01/02 chỉ cảnh báo, không nhả cam kết.
+- **Q3 = A:** pending của năm cũ tính vào năm hiện tại.
+- **Q4 = A:** giữ chặn đổi cost center khi còn cam kết (QĐ-116ai chưa hiện thực) — ghi nợ, không code.
+- **Q5 = A:** kiểm Trần năm tiếp tục tính phiên bản đang bị trả về sửa; ghi xác nhận vào QĐ.
