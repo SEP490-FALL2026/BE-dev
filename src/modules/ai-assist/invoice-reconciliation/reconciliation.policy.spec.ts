@@ -1,6 +1,7 @@
 import type { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import type { RequestsPurchaseInvoiceReadApi } from '../../requests/public/requests-purchase-invoice-read.api';
 import type { InvoiceReadingRepo } from '../invocation/invoice-reading.repo';
+import type { ProviderModeService } from '../invocation/provider-mode.service';
 import { emptyInvoice } from '../invoice-reading/invoice-span.policy';
 import { InvoiceReconciliationService } from './invoice-reconciliation.service';
 import { reconciliationOf } from './reconciliation.policy';
@@ -93,15 +94,22 @@ describe('reconciliationOf', () => {
       { documentId: 'first-read', fields: fileWith('5') },
     ]);
     const getValue = jest.fn().mockResolvedValue('ON');
+    const current = jest.fn().mockResolvedValue('MODEL');
     const reconciliation = new InvoiceReconciliationService(
       {
         reconciliationSource: jest.fn().mockResolvedValue({ ...source, documents }),
       } as unknown as RequestsPurchaseInvoiceReadApi,
       { completedByDocumentIds } as unknown as InvoiceReadingRepo,
       { getValue } as unknown as OperatingParametersApi,
+      { current } as unknown as ProviderModeService,
     );
     expect((await reconciliation.get('invoice')).reconciliation.rows[0]).toMatchObject({ file: 5, fileMismatch: true });
-    expect(completedByDocumentIds).toHaveBeenCalledWith(['no-reading', 'first-read', 'second-read']);
+    expect(current).toHaveBeenCalledWith('PURCHASE_INVOICE_RECONCILIATION', undefined);
+    expect(getValue.mock.calls).toEqual([
+      ['AI_ENABLED', undefined],
+      ['AI_FINANCE_RECONCILIATION_ENABLED', undefined],
+    ]);
+    expect(completedByDocumentIds).toHaveBeenCalledWith(['no-reading', 'first-read', 'second-read'], undefined, false);
     getValue.mockResolvedValueOnce('ON').mockResolvedValueOnce('OFF');
     expect((await reconciliation.get('invoice')).reconciliation.rows[0]).toMatchObject({
       file: null,

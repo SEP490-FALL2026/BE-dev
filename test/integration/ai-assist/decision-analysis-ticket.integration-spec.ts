@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { AnalysisRunService } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-run.service';
+import { AnalysisRunService } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-run.job';
 import { AnalysisWorkService } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-work.service';
 import { AiAnalysisHarness } from '../../support/ai-analysis-harness';
 import type { ApiAccount } from '../../support/api-accounts';

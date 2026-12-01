@@ -7,6 +7,10 @@ import {
   VALIDATION_EXAMPLE,
 } from '../../../infrastructure/http/decorators/api-error-responses.decorator';
 import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-success-response.decorator';
+import {
+  RequestLocale,
+  type RequestLocaleValue,
+} from '../../../infrastructure/http/decorators/request-locale.decorator';
 import { AuthenticatedOnly } from '../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -64,9 +68,10 @@ export class DecisionAnalysisController {
     @CurrentPrincipal() actor: AuthenticatedPrincipal,
     @Param() params: DecisionAnalysisIdDto,
     @Query() query: DecisionAnalysisLineQueryDto,
+    @RequestLocale() locale: RequestLocaleValue,
   ) {
     try {
-      return await this.analyses.forRequest(actor, params.id, query.employeeId);
+      return await this.analyses.forRequest(actor, params.id, query.employeeId, locale);
     } catch (error) {
       throw toDecisionAnalysisApiException(error);
     }
@@ -80,9 +85,13 @@ export class DecisionAnalysisController {
     description: 'Decision analyses for the ticket items currently assigned to the caller.',
   })
   @ApiErrorResponses(...auth, missing, forbidden, invalid)
-  async forTicket(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: DecisionAnalysisIdDto) {
+  async forTicket(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: DecisionAnalysisIdDto,
+    @RequestLocale() locale: RequestLocaleValue,
+  ) {
     try {
-      return await this.analyses.forTicket(actor, params.id);
+      return await this.analyses.forTicket(actor, params.id, locale);
     } catch (error) {
       throw toDecisionAnalysisApiException(error);
     }
@@ -99,8 +108,12 @@ export class DecisionAnalysisController {
     description: 'One page of the caller’s analyses, filtered by level before pagination when requested.',
   })
   @ApiErrorResponses(...auth, invalid)
-  list(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Query() query: DecisionAnalysisQueryDto) {
-    return this.analyses.list(actor, { page: query.page, pageSize: query.pageSize, levels: query.level });
+  list(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Query() query: DecisionAnalysisQueryDto,
+    @RequestLocale() locale: RequestLocaleValue,
+  ) {
+    return this.analyses.list(actor, { page: query.page, pageSize: query.pageSize, levels: query.level }, locale);
   }
 
   @Post('access-requests/:id/decision-analysis/feedback')

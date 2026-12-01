@@ -1,0 +1,26 @@
+import { z } from 'zod';
+
+export const RECONCILIATION_FIELDS = [
+  'quantity',
+  'unitPriceOriginal',
+  'net',
+  'deductibleTax',
+  'nonDeductibleTax',
+  'issuedOn',
+  'serviceMonth',
+] as const;
+
+const value = z.union([z.int(), z.string(), z.strictObject({ amount: z.string(), currency: z.string() })]);
+const row = z.strictObject({
+  field: z.enum(RECONCILIATION_FIELDS),
+  entered: value,
+  approved: value.nullable(),
+  file: value.nullable(),
+  mismatch: z.boolean(),
+  fileMismatch: z.boolean(),
+});
+export const purchaseInvoiceReconciliationSnapshotSchema = z.strictObject({
+  rows: z.array(row).length(RECONCILIATION_FIELDS.length),
+  flags: z.array(z.enum(['OVER_APPROVED', 'OUTSIDE_TERM', 'NO_EXPECTED_AMOUNT'])).max(3),
+});
+export type PurchaseInvoiceReconciliationSnapshot = z.output<typeof purchaseInvoiceReconciliationSnapshotSchema>;

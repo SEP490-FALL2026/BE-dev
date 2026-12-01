@@ -45,7 +45,7 @@ describe('W5a need confirmation (integration, real PostgreSQL; no AI)', () => {
       VALUES ($1,$2,'PERSONAL','REQUEST',$3,$4,$5,$5,'2020-01-10','ACTUAL',$6)`,
         [assignmentId, h.seed.organizationId, heldPlan, person.employeeId, `w5a-${sequence}@acme.vn`, h.it1.appUserId],
       );
-    return { id: sent.id, assignmentId };
+    return { id: sent.id, assignmentId, employeeId: person.employeeId };
   };
   const decide = (id: string, extra: object = {}) =>
     request(h.server())
@@ -60,7 +60,7 @@ describe('W5a need confirmation (integration, real PostgreSQL; no AI)', () => {
   it.each(['web', 'mobile'])(
     'requires confirmation on the same %s route, with no writes on the first call',
     async (channel) => {
-      const { id } = await fixture();
+      const { id, employeeId } = await fixture();
       const first = await decide(id).set('X-Client-Platform', channel).expect(422);
       expect(bodyOf(first).error).toMatchObject({
         code: 'POLICY.CROSS_CHECK_UNCONFIRMED',
@@ -95,6 +95,7 @@ describe('W5a need confirmation (integration, real PostgreSQL; no AI)', () => {
             questionCodes: ['1.2-08'],
             decision: 'APPROVE',
             notes: ['Both editors needed'],
+            conflicts: [{ employeeId, plans: [{ planId: heldPlan, planName: 'W5a held editor' }] }],
             analysisId,
           },
         }),
@@ -122,9 +123,19 @@ describe('W5a need confirmation (integration, real PostgreSQL; no AI)', () => {
     },
   );
 
+  it('accepts a matching confirmation on the first decision and records its conflicting plan', async () => {
+    const { id, employeeId } = await fixture();
+    await decide(id, { confirmations: confirmations(id) }).expect(200);
+    const heldPlans = [{ planId: heldPlan, planName: 'W5a held editor' }];
+    expect((await rows(id))[0].answers).toEqual(
+      expect.arrayContaining([expect.objectContaining({ itemCode: '1.2-08', systemResult: 'FAIL', heldPlans })]),
+    );
+    expect((await overrides(id))[0].after).toMatchObject({ conflicts: [{ employeeId, plans: heldPlans }] });
+  });
+
   it('approves a passing request and discards stale confirmation after holdings change', async () => {
     const pass = await fixture(false);
-    await decide(pass.id).expect(200);
+    await decide(pass.id, { confirmations: confirmations(pass.id) }).expect(200);
     expect(await overrides(pass.id)).toEqual([]);
     const changed = await fixture();
     await decide(changed.id).expect(422);
@@ -188,7 +199,7 @@ describe('W5a spend confirmation (integration, real PostgreSQL; no AI)', () => {
         h.it1.appUserId,
       ],
     );
-    return { id: sent.id, assignmentId };
+    return { id: sent.id, assignmentId, employeeId: head.employeeId };
   };
   const decide = (id: string, extra: object = {}) =>
     request(h.server())
@@ -207,7 +218,7 @@ describe('W5a spend confirmation (integration, real PostgreSQL; no AI)', () => {
   it.each(['web', 'mobile'])(
     'saves nothing before confirmation, then records FAIL and one override on %s',
     async (channel) => {
-      const { id } = await fixture();
+      const { id, employeeId } = await fixture();
       const first = await decide(id).set('X-Client-Platform', channel).expect(422);
       expect(bodyOf(first).error).toMatchObject({
         code: 'POLICY.CROSS_CHECK_UNCONFIRMED',
@@ -242,6 +253,7 @@ describe('W5a spend confirmation (integration, real PostgreSQL; no AI)', () => {
             questionCodes: ['1.7-08'],
             decision: 'APPROVE',
             notes: ['Both editors needed'],
+            conflicts: [{ employeeId, plans: [{ planId: heldPlan, planName: 'W5a held spend editor' }] }],
             analysisId,
           },
         }),

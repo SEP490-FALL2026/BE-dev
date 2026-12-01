@@ -45,7 +45,7 @@ describe('password self-service over HTTP (integration, real PostgreSQL): forgot
         expect(bodyOf(answer)).toEqual({
           success: true,
           message: 'AUTH.PASSWORD_RESET_REQUESTED',
-          messageText: null,
+          messageText: 'Đã tiếp nhận yêu cầu đặt lại mật khẩu.',
           data: { requested: true },
         });
       }

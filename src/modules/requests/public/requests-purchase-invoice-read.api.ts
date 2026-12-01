@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { fromDateColumn } from '../../../core/business-date';
 import { formatAmount } from '../../../core/money/money';
+import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { BudgetsApi } from '../../budgets/public/budgets.api';
 import { FinanceApi } from '../../finance/public/finance.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
@@ -10,6 +11,8 @@ import { dongView } from '../purchase-invoice/purchase-invoice.mapper';
 import { mismatchesOfRow } from '../purchase-invoice/purchase-invoice-match.policy';
 import { PurchaseInvoicePlanService } from '../purchase-invoice/purchase-invoice-plan.service';
 import { PurchaseInvoiceRepo, type PurchaseInvoiceRow } from '../purchase-invoice/purchase-invoice.repo';
+import { confirmedSnapshotOf } from '../purchase-invoice/confirmation/purchase-invoice-confirmation.policy';
+import type { PurchaseInvoiceReconciliationSnapshot } from './requests-invoice-reconciliation.types';
 
 type Amount = { amount: string; currency: string };
 
@@ -41,22 +44,35 @@ export class RequestsPurchaseInvoiceReadApi {
     private readonly operatingParameters: OperatingParametersApi,
   ) {}
 
-  async reconciliationSource(id: string): Promise<PurchaseInvoiceReconciliationSource | null> {
-    const invoice = await this.invoices.find(id);
+  async reconciliationSource(
+    id: string,
+    tx?: DbTx,
+  ): Promise<PurchaseInvoiceReconciliationSource | { snapshot: PurchaseInvoiceReconciliationSnapshot } | null> {
+    const invoice = await this.invoices.find(id, tx);
     if (!invoice) return null;
+    const snapshot = confirmedSnapshotOf(invoice);
+    if (snapshot) return { snapshot };
 
     const serviceDate = fromDateColumn(invoice.serviceMonth);
-    const [documents, unitPriceOriginal, expectedUnitPriceOriginal, committed, netMismatch] = await Promise.all([
-      this.invoices.documentsOf([id]),
-      this.originalPrice(invoice.unitPriceOriginalMinor, invoice.unitPriceOriginalCurrency),
+    const documents = await this.invoices.documentsOf([id], tx);
+    const unitPriceOriginal = await this.originalPrice(
+      invoice.unitPriceOriginalMinor,
+      invoice.unitPriceOriginalCurrency,
+      tx,
+    );
+    const expectedUnitPriceOriginal =
       invoice.expectedUnitPriceOriginalMinor !== null && invoice.expectedUnitPriceOriginalCurrency !== null
-        ? this.originalPrice(invoice.expectedUnitPriceOriginalMinor, invoice.expectedUnitPriceOriginalCurrency)
-        : null,
+        ? await this.originalPrice(
+            invoice.expectedUnitPriceOriginalMinor,
+            invoice.expectedUnitPriceOriginalCurrency,
+            tx,
+          )
+        : null;
+    const committed =
       invoice.linkKind === 'REQUEST' && invoice.requestId !== null
-        ? this.commitmentOf(invoice.requestId, Number(serviceDate.slice(0, 4)))
-        : null,
-      this.netMismatchOf(invoice),
-    ]);
+        ? await this.commitmentOf(invoice.requestId, Number(serviceDate.slice(0, 4)), tx)
+        : null;
+    const netMismatch = await this.netMismatchOf(invoice, tx);
     const mismatches = invoice.matchResult === 'PRICE_QUANTITY_EXCEPTION' ? mismatchesOfRow(invoice) : [];
 
     return {
@@ -78,24 +94,24 @@ export class RequestsPurchaseInvoiceReadApi {
     };
   }
 
-  private async originalPrice(amountMinor: bigint, currency: string): Promise<Amount> {
-    const definition = await this.finance.findCurrency(currency);
+  private async originalPrice(amountMinor: bigint, currency: string, tx?: DbTx): Promise<Amount> {
+    const definition = await this.finance.findCurrency(currency, tx);
     if (definition?.minorUnit == null) throw new Error(`Missing minor unit for invoice currency ${currency}.`);
     return { amount: formatAmount(amountMinor, definition.minorUnit), currency };
   }
 
-  private async commitmentOf(requestId: string, year: number): Promise<Amount | null> {
-    const commitments = await this.budgets.committedByRequests([requestId]);
+  private async commitmentOf(requestId: string, year: number, tx?: DbTx): Promise<Amount | null> {
+    const commitments = await this.budgets.committedByRequests([requestId], tx);
     const commitment = commitments.find((item) => item.year === year);
     return commitment ? dongView(commitment.amountMinor) : null;
   }
 
-  private async netMismatchOf(invoice: PurchaseInvoiceRow): Promise<boolean> {
+  private async netMismatchOf(invoice: PurchaseInvoiceRow, tx?: DbTx): Promise<boolean> {
     try {
-      const facts = await this.plans.poolExpectationFactsOf(invoice);
+      const facts = await this.plans.poolExpectationFactsOf(invoice, tx);
       if (!facts.isK2) return false;
 
-      const threshold = await this.operatingParameters.getValue('K2_INVOICE_VARIANCE_THRESHOLD_PERCENT');
+      const threshold = await this.operatingParameters.getValue('K2_INVOICE_VARIANCE_THRESHOLD_PERCENT', tx);
       return evaluatePoolInvoiceExpectation({
         source: facts.source,
         netMinor: invoice.netMinor,

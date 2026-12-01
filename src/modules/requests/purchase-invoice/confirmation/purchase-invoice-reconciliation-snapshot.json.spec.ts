@@ -1,0 +1,27 @@
+import { RECONCILIATION_FIELDS } from '../../public/requests-invoice-reconciliation.types';
+import { reconciliationSnapshotJson } from './purchase-invoice-reconciliation-snapshot.json';
+
+describe('stored invoice reconciliation', () => {
+  it('keeps invoices created before the snapshot migration readable', () => {
+    expect(reconciliationSnapshotJson.decode(null)).toBeNull();
+  });
+
+  it('rejects incomplete snapshots', () => {
+    expect(() => reconciliationSnapshotJson.decode({ rows: [], flags: [] })).toThrow();
+  });
+
+  it('round-trips all rows, file evidence and flags', () => {
+    const snapshot = {
+      rows: RECONCILIATION_FIELDS.map((field) => ({
+        field,
+        entered: 'entered',
+        approved: null,
+        file: 'from PDF',
+        mismatch: false,
+        fileMismatch: true,
+      })),
+      flags: ['OVER_APPROVED' as const],
+    };
+    expect(reconciliationSnapshotJson.decode(reconciliationSnapshotJson.encode(snapshot))).toEqual(snapshot);
+  });
+});

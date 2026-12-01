@@ -64,6 +64,8 @@ export async function createHttpTestApp(
     process.env.TEST_DATABASE_URL = options.appDatabaseUrl ? await options.appDatabaseUrl(database.url) : database.url;
     // Many sign-ins from one address in a test run must not trip the generic IP rate limit.
     process.env.RATE_LIMIT_LIMIT = '10000';
+    // The background loop of the AI work is on by default; a test app never runs it unless a spec asks for it.
+    process.env.AI_ANALYSIS_LOOP_ENABLED = '0';
     Object.assign(process.env, options.env ?? {});
 
     // ConfigModule.forRoot validates process.env when AppModule is first imported, so the import

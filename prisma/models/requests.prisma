@@ -1306,6 +1306,8 @@ model PurchaseInvoice {
   subscriptionLineIds String[] @map("subscription_line_ids") @db.Uuid
   // The lot the invoice pays for (link kind LICENSE_LOT); one open invoice per lot.
   licenseLotId        String?  @map("license_lot_id") @db.Uuid
+  reconciliationSnapshot   Json?     @map("reconciliation_snapshot")
+  reconciliationSnapshotAt DateTime? @map("reconciliation_snapshot_at") @db.Timestamptz(3)
 
   request         AccessRequest?            @relation(fields: [requestId], references: [id], onDelete: Restrict)
   resubmissionOf  PurchaseInvoice?          @relation("PurchaseInvoiceResubmission", fields: [resubmissionOfId], references: [id], onDelete: Restrict)

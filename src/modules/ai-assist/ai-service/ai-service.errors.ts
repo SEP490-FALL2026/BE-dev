@@ -61,3 +61,10 @@ export class AiServiceDocumentUnreadableError extends Error {
     this.name = 'AiServiceDocumentUnreadableError';
   }
 }
+
+export function isProviderConfigurationFailure(error: unknown): boolean {
+  return (
+    error instanceof AiServiceNotConfiguredError ||
+    (error instanceof AiServiceUnavailableError && [200, 401, 403, 404].includes(error.status ?? 0))
+  );
+}

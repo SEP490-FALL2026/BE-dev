@@ -40,7 +40,7 @@ export function configureApplication(app: INestApplication, options: ConfigureAp
 
   app.use(helmet());
   // Bearer tokens only: nothing in this API reads or sets a cookie, so cross-origin calls carry no credentials.
-  app.enableCors({ origin: allowedOrigins });
+  app.enableCors({ origin: allowedOrigins, exposedHeaders: ['Content-Disposition', 'Retry-After'] });
   applyRequestBodyLimit(app);
   requireExpressInstance(app.getHttpAdapter().getInstance()).set(
     'trust proxy',

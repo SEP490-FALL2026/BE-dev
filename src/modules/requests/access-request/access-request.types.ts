@@ -8,6 +8,8 @@ import type { WaitingReason } from './routing.policy';
 export type ReadableNeedWaitingReason = WaitingReason;
 import type { LineRecord, ReadableCancelCause } from './group-request.types';
 
+export const MAX_CROSS_CHECK_CANDIDATES = 499;
+
 /** The shapes the repository of requests reads and writes; the repository re-exports them, so importers do not change. */
 
 /**

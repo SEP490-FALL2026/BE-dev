@@ -7,7 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { AiServiceClients } from '../../../src/modules/ai-assist/ai-service/ai-service-clients.service';
 import { AnalysisInvocationService } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-invocation.service';
 import { AnalysisClock } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-clock.service';
-import { AnalysisRunService } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-run.service';
+import { AnalysisRunService } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-run.job';
 import { AnalysisWorkService } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-work.service';
 import { RequestAnalysisRepo } from '../../../src/modules/ai-assist/invocation/request-analysis.repo';
 import { AiAnalysisHarness } from '../../support/ai-analysis-harness';
@@ -153,7 +153,7 @@ describe('durable decision-analysis scan', () => {
     }
   }, 90_000);
 
-  it('persists an invalid model answer as DONE without readings or another attempt', async () => {
+  it('persists an invalid model answer as DONE with only deterministic TERM and no further attempt', async () => {
     const unit = await h.departmentWithHead('W5A-R1-Invalid');
     const plan = await h.plan('K5');
     const { id } = await h.sent(unit.member, plan, { businessReason: 'Prepare the departmental report' });
@@ -170,19 +170,27 @@ describe('durable decision-analysis scan', () => {
       await h.ctx.app.get(AnalysisWorkService).scan();
       await expect(run.runOnce()).resolves.toBe(false);
       const { rows } = await h.ctx.sql.query(
-        `SELECT ra.status, ra.readings, ra.error_code, i.status AS invocation_status, i.error_code AS invocation_error
+        `SELECT ra.attempt, ra.status, ra.readings, ra.error_code, i.status AS invocation_status, i.error_code AS invocation_error
          FROM request_analyses ra JOIN ai_invocations i ON i.id=ra.invocation_id WHERE ra.subject_id=$1`,
         [id],
       );
       expect(rows).toEqual([
         {
+          attempt: 1,
           status: 'DONE',
-          readings: null,
+          readings: {
+            tasks: [],
+            relations: [{ requestId: id, lineEmployeeId: null, factCode: 'TERM', relation: 'SILENT', quote: null }],
+            pairs: [],
+            questions: [],
+          },
           error_code: 'AI.OUTPUT_INVALID',
           invocation_status: 'NO_VALID_OUTPUT',
           invocation_error: 'AI.OUTPUT_INVALID',
         },
       ]);
+      const attempts = await h.ctx.sql.query('SELECT attempt FROM request_analyses WHERE subject_id=$1', [id]);
+      expect(attempts.rows).toEqual([{ attempt: 1 }]);
       expect(analyze).toHaveBeenCalledTimes(1);
     } finally {
       analyze.mockRestore();

@@ -30,7 +30,7 @@
 ## Review Focus (đầu vào SPEC ngụ ý mà bảng ca chưa phủ — mỗi dòng có test ở gói sở hữu)
 
 1. **Gán `it1` phụ trách phòng seed làm test "từ chối" mất ý nghĩa, hoặc phá ca "không có IT"**: IT khác vẫn `PROVISIONING.NOT_IN_CHARGE`; `department('P-NOIT')` (không truyền IT) vẫn không có IT; tạo ≥ 5 phòng cùng một IT bằng helper SQL không gặp 409 `IT_ADMIN_DEPARTMENT_LIMIT` (T0).
-2. **Dòng việc quay lại `PENDING` liên tục** khi dịch vụ AI sai cấu hình: sau 100 lần lỗi giả lập chỉ ≤ 5 lần gọi trong 10 phút, dòng hết hạn sau 15 phút `AI.QUEUE_EXPIRED`, không vòng vô hạn (A2).
+2. **Dòng việc quay lại `PENDING` liên tục** khi dịch vụ AI sai cấu hình: trong 100 nhịp kiểm tra đều đặn trên mười phút, có năm lần gọi ban đầu và một lần thử nửa mở sau năm phút nghỉ. Việc hoãn do lỗi cấu hình vẫn hết hạn sau 15 phút (A2).
 3. **Hạn mức đã trừ nhưng dòng không chèn được** (đua hai yêu cầu cùng tài liệu): chỉ một dòng, hạn mức trừ ≤ 2, không 500 (A3a).
 4. **Số tiền/ngày/tên tháng mơ hồ không được thành `VERIFIED` sai**: `508.00`, `5.08`, `03/04/2018` (mơ hồ ngày-tháng), `Mar` không kèm năm, khoảng ngày bắt đầu ngày khác ngày 1 ⟹ `NEEDS_CHECK`; E2E đo `VERIFIED` sai = 0 (A4).
 5. **`TERM`**: lý do nêu nhiều thời lượng ⟹ `SILENT`, không `CONTRADICTS` oan; xin không thời hạn mà lý do nêu "một tuần" ⟹ `CONTRADICTS`; quote luôn là chuỗi con của lý do; `readings` có mục `TERM` cả khi `SILENT` (A5a).
@@ -224,7 +224,7 @@ export function notBeforeSql(attempt: 1 | 2): Prisma.Sql;
 - **Files:** `analysis-work.service.ts` (`mode()`), `analysis-run.job.ts`, `invoice-reading-run.service.ts`, mới `ai-service/provider-breaker.policy.ts` (+ spec), `ai-service/ai-service.errors.ts` (phân loại 401/403).
 - **Interfaces — Produces:** `class ProviderBreaker { recordFailure(nowMs: number): void; recordSuccess(): void; allows(nowMs: number): boolean }`; `BREAKER_FAILURES = 5`, `BREAKER_WINDOW_MS = 600_000`, `BREAKER_PAUSE_MS = 300_000`.
 - **Test trước (unit):** (1) `AI_PROVIDER_MODE=MODEL` + client chưa cấu hình ⟹ `mode()` null, không xếp việc, không gọi; (2) 5 lỗi nhà cung cấp trong 10 phút ⟹ `allows` sai 5 phút, rồi một lần thử, thành công ⟹ mở lại; (3) 401/403/NotConfigured ⟹ không sinh `attempt 2`, `attempt` không tăng, dòng `PENDING` với `not_before` ≥ lúc đó + thời gian ngắt mạch; lần gọi ghi `AI.PROVIDER_UNAVAILABLE`; (4) `TypeError` ⟹ `logger.error` 1 lần (`describeForOperator`) và `AI.INTERNAL_ERROR`; lỗi DB `Query read timeout` ⟹ release về `PENDING`, không đếm vào ngắt mạch.
-- **Review Focus 2:** mô phỏng 100 lần lỗi cấu hình ⟹ ≤ 5 lần gọi trong 10 phút; dòng hết hạn 15 phút.
+- **Review Focus 2:** mô phỏng 100 nhịp kiểm tra đều đặn trong mười phút với lần gọi nào cũng lỗi ⟹ năm lần gọi đầu, nghỉ năm phút, một lần thử nửa mở, rồi nghỉ lại; dòng hết hạn sau 15 phút.
 
 ### A3a — đọc hóa đơn: yêu cầu mới sau thất bại, hạn mức ngoài giao dịch, đọc lại với `kind` khác (AA, M 1,5 h)
 

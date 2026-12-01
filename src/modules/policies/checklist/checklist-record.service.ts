@@ -43,7 +43,12 @@ export class ChecklistRecordService {
                   )
                 : undefined;
             return result
-              ? { ...answer, systemResult: result.systemResult, confirmedNote: result.confirmedNote }
+              ? {
+                  ...answer,
+                  systemResult: result.systemResult,
+                  confirmedNote: result.confirmedNote,
+                  ...(result.heldPlans === undefined ? {} : { heldPlans: result.heldPlans }),
+                }
               : answer;
           }),
         },

@@ -6,6 +6,7 @@ import type { AiServiceClients } from '../ai-service/ai-service-clients.service'
 import type { InvoiceReadingRepo } from '../invocation/invoice-reading.repo';
 import type { InvoiceReadingRunService } from './invoice-reading-run.service';
 import { InvoiceReadingService } from './invoice-reading.service';
+import { emptyInvoice } from './invoice-span.policy';
 
 const actor = { appUserId: 'it' } as AuthenticatedPrincipal;
 const input = { documentId: 'document', kind: 'REQUEST' as const };
@@ -15,26 +16,58 @@ function setup() {
   const findLive = jest.fn().mockResolvedValue(null);
   const findOwned = jest.fn().mockResolvedValue(null);
   const findRetry = jest.fn().mockResolvedValue(null);
-  const latestFailed = jest.fn().mockResolvedValue(null);
   const consume = jest.fn().mockResolvedValue({ allowed: true });
   const insertPending = jest.fn().mockResolvedValue({ id: 'reading', status: 'PENDING' });
   const mode = jest.fn().mockResolvedValue('SIMULATED');
+  const configured = jest.fn().mockReturnValue(true);
+  const lockDocument = jest.fn();
+  const retargetCompleted = jest.fn().mockResolvedValue({ id: 'old', status: 'COMPLETED' });
+  const addSubscriptionSuggestions = jest.fn();
+  let transactionOpen = false;
+  const consumeOutsideTransaction = (value: { allowed: boolean }) =>
+    consume.mockImplementation(() => {
+      expect(transactionOpen).toBe(false);
+      return Promise.resolve(value);
+    });
   const service = new InvoiceReadingService(
     { readPurchaseDocument } as unknown as CatalogApi,
-    { mode } as unknown as InvoiceReadingRunService,
-    { forMode: () => ({ configured: () => true }) } as unknown as AiServiceClients,
+    { mode, addSubscriptionSuggestions } as unknown as InvoiceReadingRunService,
+    { forMode: () => ({ configured }) } as unknown as AiServiceClients,
     {
       findLive,
       findOwned,
       findRetry,
-      latestFailed,
       insertPending,
-      lockDocument: jest.fn(),
+      lockDocument,
+      retarget: retargetCompleted,
     } as unknown as InvoiceReadingRepo,
     { consume } as unknown as AccountRateLimiter,
-    { run: (task: (client: object) => unknown) => task({}) } as TransactionRunner,
+    {
+      run: async (task: (client: object) => Promise<unknown>) => {
+        transactionOpen = true;
+        try {
+          return await task({});
+        } finally {
+          transactionOpen = false;
+        }
+      },
+    } as TransactionRunner,
   );
-  return { service, readPurchaseDocument, mode, findLive, findOwned, findRetry, latestFailed, consume, insertPending };
+  return {
+    service,
+    readPurchaseDocument,
+    mode,
+    findLive,
+    findOwned,
+    findRetry,
+    consume,
+    insertPending,
+    configured,
+    lockDocument,
+    consumeOutsideTransaction,
+    addSubscriptionSuggestions,
+    retargetCompleted,
+  };
 }
 
 describe('invoice reading admission', () => {
@@ -64,20 +97,55 @@ describe('invoice reading admission', () => {
 
   it('rejects rate-limited submissions before inserting a reading', async () => {
     const { service, consume, insertPending } = setup();
-    consume.mockResolvedValue({ allowed: false });
-    await expect(service.create(actor, input)).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+    consume.mockResolvedValue({ allowed: false, retryAfterMs: 1001 });
+    await expect(service.create(actor, input)).rejects.toMatchObject({ code: 'RATE_LIMITED', retryAfterSeconds: 2 });
     expect(insertPending).not.toHaveBeenCalled();
   });
 
-  it('accepts a new submission after a permanent failure on the same document', async () => {
-    const { service, latestFailed, consume, insertPending } = setup();
-    latestFailed.mockResolvedValue({ id: 'old', status: 'FAILED', attempt: 1, errorCode: 'AI.INTERNAL_ERROR' });
+  it('starts a new first attempt and consumes quota outside transactions when no live reading exists', async () => {
+    const { service, consume, consumeOutsideTransaction, insertPending } = setup();
+    consumeOutsideTransaction({ allowed: true });
     await expect(service.create(actor, input)).resolves.toEqual({ readingId: 'reading', status: 'PENDING' });
     expect(consume).toHaveBeenCalledTimes(1);
     expect(insertPending).toHaveBeenCalledWith(
       expect.objectContaining({ documentId: input.documentId, attempt: 1 }),
       expect.anything(),
     );
+  });
+
+  it('does not lock a document or consume quota when MODEL is unconfigured', async () => {
+    const { service, configured, mode, lockDocument, consume } = setup();
+    mode.mockResolvedValue('MODEL');
+    configured.mockReturnValue(false);
+    await expect(service.create(actor, input)).rejects.toHaveProperty('name', 'AiProviderUnavailableError');
+    expect(lockDocument).not.toHaveBeenCalled();
+    expect(consume).not.toHaveBeenCalled();
+  });
+
+  it('retargets a completed reading with existing invoice fields and without consuming quota', async () => {
+    const { service, findLive, consume, insertPending, addSubscriptionSuggestions, retargetCompleted } = setup();
+    findLive.mockResolvedValue({
+      id: 'old',
+      status: 'COMPLETED',
+      organizationId: 'org',
+      kind: 'REQUEST',
+      fields: emptyInvoice(),
+    });
+    await expect(
+      service.create(actor, { ...input, kind: 'SUBSCRIPTION', subscriptionId: 'new-subscription' }),
+    ).resolves.toEqual({ readingId: 'old', status: 'COMPLETED' });
+    expect(addSubscriptionSuggestions).toHaveBeenCalledWith(
+      'org',
+      'new-subscription',
+      emptyInvoice(),
+      expect.anything(),
+    );
+    expect(retargetCompleted).toHaveBeenCalledWith(expect.anything(), 'old', 'SUBSCRIPTION', {
+      ...emptyInvoice(),
+      subscriptionId: 'new-subscription',
+    });
+    expect(consume).not.toHaveBeenCalled();
+    expect(insertPending).not.toHaveBeenCalled();
   });
 
   it('keeps showing the original retry after a new submission of the same document', async () => {

@@ -20,6 +20,8 @@ export interface CrossCheckResult {
   systemResult: 'PASS' | 'FAIL' | 'NOT_CHECKED';
   factCode: 'SAME_GROUP_HELD' | 'DATA_MISSING';
   heldPlanName?: string;
+  heldPlans?: readonly { planId: string; planName: string }[];
+  employeeId?: string;
   groupName?: string;
   /** Internal checklist answer; never included in the HTTP mismatch. */
   answer: 'YES' | 'NO' | 'NOT_CHECKED';
@@ -28,6 +30,7 @@ export interface CrossCheckResult {
 export interface CrossCheckSource {
   requestId: string;
   lineEmployeeId: string | null;
+  employeeId?: string;
   questionCode: string;
   planId: string | null;
   answer: CrossCheckResult['answer'];

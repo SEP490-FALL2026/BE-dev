@@ -106,4 +106,35 @@ describe('confirmed cross-check audit and checklist metadata', () => {
       groupName: 'Design',
     });
   });
+  it('records each confirmed beneficiary and their conflicting plans separately', () => {
+    const planA = { planId: 'plan-a', planName: 'Editor' };
+    const planB = { planId: 'plan-b', planName: 'Designer' };
+    const results = [
+      { ...row, lineEmployeeId: 'a', heldPlans: [planA] },
+      { ...row, lineEmployeeId: 'b', heldPlans: [planB] },
+    ];
+    const approvals = results.map(({ requestId, lineEmployeeId, questionCode }) => ({
+      requestId,
+      lineEmployeeId,
+      questionCode,
+    }));
+    expect(recordedCrossChecks(results, approvals)).toMatchObject([
+      { lineEmployeeId: 'a', heldPlans: [planA] },
+      { lineEmployeeId: 'b', heldPlans: [planB] },
+    ]);
+    expect(
+      crossCheckAuditEvent(actor, 'org', {
+        requestId: 'r1',
+        stepCode: '1.2',
+        decision: 'APPROVE',
+        results,
+        confirmations: approvals,
+      })?.after,
+    ).toMatchObject({
+      conflicts: [
+        { employeeId: 'a', plans: [planA] },
+        { employeeId: 'b', plans: [planB] },
+      ],
+    });
+  });
 });

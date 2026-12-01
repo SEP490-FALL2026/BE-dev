@@ -36,6 +36,8 @@ Cài đặt hạ tầng, H7 và deploy: [runbook container](docs/guides/containe
 
 ## Chạy local
 
+Xem [hướng dẫn chạy local với MinIO và dữ liệu demo](docs/guides/chay-local.md).
+
 Cần Node.js 22 hoặc 24, pnpm 11.1.3, Docker Compose.
 
 1. Chạy `pnpm install --frozen-lockfile`.

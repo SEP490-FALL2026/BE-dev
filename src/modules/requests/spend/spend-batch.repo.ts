@@ -189,6 +189,7 @@ export class SpendBatchRepo {
         batchId,
         request: { steps: { some: { kind: 'SPEND_APPROVAL', assigneeEmployeeId: employeeId } } },
       },
+      orderBy: { position: 'asc' },
       select: { requestId: true },
     });
 
