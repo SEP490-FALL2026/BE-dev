@@ -15,11 +15,22 @@ describe('shared dataset v5: the budget (SEED-TABLE §2, §3.9)', () => {
     expect(base('ITO')).toBe('25000000');
   });
 
-  it('opens the cycle of the next year (Y+1) with one proposal per state of §3.9', () => {
-    const states = F.nextYear.map((n) => n.stage).sort();
+  it('opens the cycle of the next year (Y+1) with one entry per state of §3.9 that a locked cycle can hold', () => {
+    const states = F.nextYear
+      .filter((n) => n.afterNext !== true)
+      .map((n) => n.stage)
+      .sort();
     expect(F.nextCycle.open).toBe(true);
-    // ENG: proposal waiting for Finance; DES: proposal given back by Finance; FIN: version sent; ITO: version built from the baseline.
-    expect(states).toEqual(['PROPOSAL_RETURNED', 'PROPOSAL_SUBMITTED', 'VERSION_SENT', 'VERSION_SENT']);
+    // ENG: proposal waiting for Finance; FIN: version sent; ITO: version built from the baseline.
+    expect(states).toEqual(['PROPOSAL_SUBMITTED', 'VERSION_SENT', 'VERSION_SENT']);
+  });
+
+  it('leaves the proposal Finance gave back (DES) in the cycle of Y+2, which is open, so the head can edit and send it again (SR2 I-2)', () => {
+    // A proposal can only be sent again while its cycle is open; the cycle of Y+1 is locked by the seed once its versions are sent.
+    const returned = F.nextYear.filter((n) => n.stage === 'PROPOSAL_RETURNED');
+    expect(returned.map((n) => [n.department, n.afterNext])).toEqual([['DES', true]]);
+    expect(F.afterNextCycle.open).toBe(true);
+    expect(F.afterNextCycle.submissionOffsetDays).toBeGreaterThan(0);
   });
 
   it('builds the ITO budget of the next year from the baseline: the department has no head (D-14)', () => {

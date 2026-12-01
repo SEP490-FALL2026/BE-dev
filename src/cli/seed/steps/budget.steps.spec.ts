@@ -234,8 +234,9 @@ describe('budget.year and budget.next-year (T9b)', () => {
 
       return Promise.resolve();
     });
-    // The heads send in the order of the fixture: ENG, DES and FIN of the next year; ITO has no head.
-    const heads = ['cc-ENG', 'cc-DES', 'cc-FIN'];
+    // The heads send in the order the step runs: ENG and FIN for the next year (locked), then DES for the year after (open: the proposal Finance gives
+    // back must still be editable and sendable again); ITO has no head.
+    const heads = ['cc-ENG', 'cc-FIN', 'cc-DES'];
     const yearOfPath = (path: string) => Number(/year=(\d+)/.exec(path)?.[1]);
     const call = jest.fn((...[, method, path, body]: [string, string, string, unknown?]): Promise<unknown> => {
       if (method === 'POST') posts.push({ path, body });
@@ -309,8 +310,8 @@ describe('budget.year and budget.next-year (T9b)', () => {
     expect(lockBudgetCycle).toHaveBeenCalledWith(2027, '2026-11-16');
     expect(proposals.map(({ cc, year }) => ({ cc, year }))).toEqual([
       { cc: 'cc-ENG', year: 2027 },
-      { cc: 'cc-DES', year: 2027 },
       { cc: 'cc-FIN', year: 2027 },
+      { cc: 'cc-DES', year: 2028 },
     ]);
     expect(posts.some((post) => post.path === '/budget-proposals/prop-cc-DES/return')).toBe(true);
     const baseline = posts.find(

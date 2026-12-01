@@ -51,11 +51,13 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
     { department: 'FIN', base: '14000000', tight: true, note: '[W8] nhỏ: có Request bị chặn' },
     { department: 'ITO', base: '25000000', light: 'GREEN', note: '[W8] từ baseline (không có trưởng phòng)' },
   ],
-  // Kỳ Y+1: ENG đã trình (SUBMITTED), DES bị trả (RETURNED), FIN đã duyệt gửi CEO (VERSION_SENT), ITO từ baseline (APPROVED).
+  // Kỳ Y+1 (đã khóa vì có phiên bản đã gửi): ENG đã trình (SUBMITTED), FIN gửi CEO (VERSION_SENT), ITO từ baseline (VERSION_SENT).
+  // DES bị Finance trả (RETURNED) nằm ở kỳ Y+2, kỳ còn mở, để trưởng phòng sửa và gửi lại được (đề xuất chỉ gửi lại khi kỳ mở).
   nextYear: [
     { department: 'ENG', requestedAmount: '100000000', base: '100000000', stage: 'PROPOSAL_SUBMITTED' },
     {
       department: 'DES',
+      afterNext: true,
       requestedAmount: '60000000',
       base: '60000000',
       stage: 'PROPOSAL_RETURNED',
