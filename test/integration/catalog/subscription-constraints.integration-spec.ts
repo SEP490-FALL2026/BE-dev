@@ -120,9 +120,9 @@ describe('subscriptions (integration, PostgreSQL constraints)', () => {
     );
     const planId = randomUUID();
     await sql.query(
-      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level)
-       VALUES ($1, $2, $3, $4, $4, $5::"ProvisioningType", $6::"PricingModel", $7::"ControlLevel")`,
-      [planId, organizationId, applicationId, `${name} plan`, type, pricing, control],
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, key_binding)
+       VALUES ($1, $2, $3, $4, $4, $5::"ProvisioningType", $6::"PricingModel", $7::"ControlLevel", $8::"PlanKeyBinding")`,
+      [planId, organizationId, applicationId, `${name} plan`, type, pricing, control, type === 'K4' ? 'ACCOUNT' : null],
     );
 
     return planId;
