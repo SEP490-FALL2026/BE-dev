@@ -11,20 +11,14 @@ export async function changeSeatsFixture(
   expected: number | null,
   account: ApiAccount,
 ): Promise<request.Response> {
-  const response =
-    expected === 200 &&
-    Object.keys(body).length === 1 &&
-    'purchasedQuantity' in body &&
-    typeof body.purchasedQuantity === 'number'
-      ? await changeSeatsViaLedger(h, subscriptionId, body.purchasedQuantity, account)
-      : await request(h.server())
-          .patch(`/api/v1/subscriptions/${subscriptionId}`)
-          .set(h.as(account))
-          .send({
-            expectedUpdatedAt: await h.subscriptionVersionOf(subscriptionId, account),
-            quantityChangeReason: 'More seats needed',
-            ...body,
-          });
+  const response = await request(h.server())
+    .patch(`/api/v1/subscriptions/${subscriptionId}`)
+    .set(h.as(account))
+    .send({
+      expectedUpdatedAt: await h.subscriptionVersionOf(subscriptionId, account),
+      quantityChangeReason: 'More seats needed',
+      ...body,
+    });
   if (expected !== null && response.status !== expected) {
     throw new Error(`changeSeats: expected ${expected}, got ${response.status} ${JSON.stringify(response.body)}`);
   }
