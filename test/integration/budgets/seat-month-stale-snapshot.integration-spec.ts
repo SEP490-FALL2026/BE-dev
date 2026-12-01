@@ -184,10 +184,10 @@ describe('seat-month reads under its lock and stays out of a waiting Cost Center
     const unit = await department();
     const requestId = await h.fixtureRequestId();
     const seatId = await seat(pool, planId, await holder('E-SS-U2', unit), requestId);
-    const commitmentId = await h.commitWaiting(unit, h.year, 500_000, requestId);
+    const commitmentId = await h.commitWaiting(unit, h.year, 1_500_000, requestId);
     await h.ctx.sql.query(
       `INSERT INTO budget_commitment_months (commitment_id, month, seat_count, share_minor, applied_minor, released_minor)
-       VALUES ($1, $2::date, 1, 500000, 0, 0)`,
+       VALUES ($1, $2::date, 1, 1500000, 0, 0)`,
       [commitmentId, month()],
     );
 

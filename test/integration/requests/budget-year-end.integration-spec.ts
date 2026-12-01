@@ -170,11 +170,12 @@ describe('the closure of the fiscal year of the budgets (integration, real Postg
 
       const { rows } = await h.ctx.sql.query<{ id: string }>(
         `INSERT INTO budget_versions (
-           id, organization_id, cost_center_id, year, number, kind, state,
+           id, organization_id, cost_center_id, year, number, kind, origin, state,
            base_minor, reserve_minor, total_minor, currency,
            created_by_employee_id, never_current, expired_at
          )
-         SELECT gen_random_uuid(), organization_id, cost_center_id, year, number + 1, kind, 'EXPIRED'::"BudgetVersionState",
+         SELECT gen_random_uuid(), organization_id, cost_center_id, year, number + 1, 'INITIAL'::"BudgetVersionKind",
+                'ADJUSTMENT'::"BudgetVersionOrigin", 'EXPIRED'::"BudgetVersionState",
                 120000000, 0, 120000000, currency,
                 created_by_employee_id, false, expired_at
            FROM budget_versions
