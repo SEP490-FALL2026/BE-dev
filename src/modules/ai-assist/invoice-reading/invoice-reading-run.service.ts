@@ -13,6 +13,7 @@ import {
   type InvoiceExtractionRequestV2,
   type InvoiceExtractionResponseV2,
   type InvoiceParsedV2,
+  type InvoiceTextSource,
 } from '../ai-service/ai-contract-v2.types';
 import { AiServiceClients } from '../ai-service/ai-service-clients.service';
 import {
@@ -24,6 +25,7 @@ import {
   AiServiceUnavailableError,
   isProviderConfigurationFailure,
 } from '../ai-service/ai-service.errors';
+import type { AiServiceClient } from '../ai-service/ai-service.types';
 import { BREAKER_PAUSE_MS, type ProviderBreaker } from '../ai-service/provider-breaker.policy';
 import { AI_JOB_TIMING } from '../invocation/ai-job-queue.types';
 import { isTransientJobDatabaseError } from '../invocation/ai-job-queue.repo';
@@ -53,17 +55,38 @@ function invalidAnswer(): InvoiceCallResult {
   };
 }
 
+async function readInvoiceForDocument(
+  client: AiServiceClient,
+  request: InvoiceExtractionRequestV2,
+  signal: AbortSignal,
+): Promise<InvoiceExtractionResponseV2> {
+  const response = await client.readInvoice(request, signal);
+  if (request.document.mediaType !== 'application/pdf' && response.textSource !== 'OCR') {
+    throw new AiServiceAnswerInvalidError('SHAPE');
+  }
+  return response;
+}
+
+function textSourceOf(
+  response: InvoiceExtractionResponseV2,
+  earlier: InvoiceExtractionResponseV2 | null,
+): InvoiceTextSource {
+  return response.textSource === 'OCR' || earlier?.textSource === 'OCR' ? 'OCR' : 'PDF_TEXT';
+}
+
 function completedReading(
   response: InvoiceExtractionResponseV2,
   earlier: InvoiceExtractionResponseV2 | null,
   locale: InvoiceExtractionRequestV2['locale'],
   businessDate: BusinessDate,
-  contentBase64: string,
+  document: InvoiceCallSource['document'],
 ): InvoiceCallResult {
+  const textSource = textSourceOf(response, earlier);
   const parsed = invoiceLocale(response.parsed) === locale ? response.parsed : null;
   return {
     state: 'COMPLETED',
-    fields: parsed ? mapInvoice(parsed, locale, businessDate) : emptyInvoice(),
+    textSource,
+    fields: parsed ? mapInvoice(parsed, locale, businessDate, textSource) : emptyInvoice(),
     outcome: {
       status: parsed ? 'COMPLETED' : 'NO_VALID_OUTPUT',
       errorCode: parsed ? null : 'AI.OUTPUT_INVALID',
@@ -72,7 +95,7 @@ function completedReading(
         modelRevision: response.modelRevision,
         promptVersion: response.promptVersion,
         schemaVersion: response.schemaVersion,
-        configFingerprint: createHash('sha256').update(contentBase64).digest('hex'),
+        configFingerprint: createHash('sha256').update(document.contentBase64).digest('hex'),
         latencyMs: response.latencyMs + (earlier?.latencyMs ?? 0),
         promptTokens: response.usage.promptTokens + (earlier?.usage.promptTokens ?? 0),
         completionTokens: response.usage.completionTokens + (earlier?.usage.completionTokens ?? 0),
@@ -208,7 +231,7 @@ export class InvoiceReadingRunService {
     if (bytes.length !== file.sizeBytes) throw new InvoiceSourceUnavailable();
     return {
       actor: { appUserId: row.requestedByAppUserId, employeeId, roles: ['IT_ADMIN'], sessionId: row.id },
-      document: { mediaType: 'application/pdf', contentBase64: Buffer.from(bytes).toString('base64') },
+      document: { mediaType: file.mediaType, contentBase64: Buffer.from(bytes).toString('base64') },
     };
   }
 
@@ -228,18 +251,12 @@ export class InvoiceReadingRunService {
         void client.warmup(signal).catch(() => undefined);
       this.lastCallAt = now;
       const input = { contractVersion: '2', invocationId: id, document } as const;
-      const first = await client.readInvoice({ ...input, locale: 'vi' }, signal);
+      const first = await readInvoiceForDocument(client, { ...input, locale: 'vi' }, signal);
       const locale = invoiceLocale(first.parsed);
-      // The PDF currency is available only after extraction. Confirm foreign invoices with the same grammar as the mapper.
-      const confirmed = locale === 'en' ? await client.readInvoice({ ...input, locale }, signal) : null;
+      // Invoice currency is available only after extraction. Confirm foreign invoices with the same grammar as the mapper.
+      const confirmed = locale === 'en' ? await readInvoiceForDocument(client, { ...input, locale }, signal) : null;
       if (row.providerMode === 'MODEL') breaker?.recordSuccess();
-      return completedReading(
-        confirmed ?? first,
-        confirmed ? first : null,
-        locale,
-        businessDate,
-        document.contentBase64,
-      );
+      return completedReading(confirmed ?? first, confirmed ? first : null, locale, businessDate, document);
     } catch (error) {
       return this.failedCall(error, stop, row.providerMode === 'MODEL' ? breaker : undefined);
     }

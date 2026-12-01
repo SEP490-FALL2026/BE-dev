@@ -75,13 +75,13 @@ Chuỗi gọi: FE lấy checklist qua `policyStepGet`, gửi quyết định `AP
 
 FE hiện cặp lệch cho người duyệt, rồi gửi lại cùng body kèm `"confirmations": [ { "requestId": "a1d2…", "questionCode": "1.2-08", "note": "Cần thêm gói Dev Mode" } ]`. Lần này BE lưu và ghi cờ Audit `ACCESS_REQUEST.CROSS_CHECK_OVERRIDDEN` (QĐ-115aj). Trả lời "Không" thì không cần xác nhận. Request nhóm có `details.mismatches[].employeeId`. Refuse/Return không bị đối chiếu.
 
-### 2.3 Đọc PDF hóa đơn (IT Admin)
+### 2.3 Đọc hóa đơn từ PDF hoặc ảnh (IT Admin)
 
-**Do IT Admin kích hoạt**, không tự chạy. Người dùng **không điền dữ liệu cho AI**: chỉ chọn PDF đã tải lên; BE tự đọc tệp, gửi dịch vụ AI, và FE nhận các ô đã kiểm để **điền sẵn** vào form. IT Admin kiểm lại rồi mới nộp (`purchaseInvoiceSubmit`); hệ thống không tự nộp.
+**Do IT Admin kích hoạt**, không tự chạy. Người dùng **không điền dữ liệu cho AI**: chỉ chọn PDF, PNG hoặc JPEG đã tải lên; BE tự đọc tệp, gửi dịch vụ AI, và FE nhận các ô đã kiểm để **điền sẵn** vào form. IT Admin kiểm lại rồi mới nộp (`purchaseInvoiceSubmit`); hệ thống không tự nộp.
 
 Chuỗi gọi:
 
-1. Tải PDF: `documentCreate` (`POST /documents`, `purpose = PURCHASE_DOCUMENT`) rồi `PUT` lên `upload.url` rồi `documentComplete` (`POST /documents/{id}/complete`). Giới hạn 5 MiB, tối đa 3 trang (`ai-contract-v2.types.ts:4,159`).
+1. Tải PDF hoặc ảnh PNG/JPEG: `documentCreate` (`POST /documents`, `purpose = PURCHASE_DOCUMENT`) rồi `PUT` lên `upload.url` rồi `documentComplete` (`POST /documents/{id}/complete`). Giới hạn 5 MiB. Dịch vụ AI đọc tối đa 3 trang PDF hoặc một ảnh có cạnh dài tối đa 4000 px.
 2. `purchaseInvoiceReadingCreate` `POST /purchase-invoice-readings` (vai `IT_ADMIN`, trả **202**):
 
 ```json
@@ -89,12 +89,12 @@ Chuỗi gọi:
 ```
 
 `kind` là `REQUEST`, `SUBSCRIPTION` hoặc `LICENSE_LOT`; `subscriptionId` tùy chọn, dùng để gợi ý `subscriptionLineId` cho từng dòng (`invoice-reading-run.service.ts:266`). Response: `{ "readingId": "9a7e…", "status": "PENDING" }`. Cùng tệp đã có bản đọc sống thì trả lại bản đó, **không tính lượt** (`invoice-reading.service.ts:62-75`).
-3. Poll `purchaseInvoiceReadingGet` `GET /purchase-invoice-readings/{readingId}` 3 giây/lần, tối đa 5 phút, dừng khi `status` khác `PENDING`/`RUNNING`. Trạng thái: `COMPLETED`, `NOT_READABLE` (PDF scan, không lớp chữ), `FAILED` (có `errorCode`).
+3. Poll `purchaseInvoiceReadingGet` `GET /purchase-invoice-readings/{readingId}` 3 giây/lần, tối đa 5 phút, dừng khi `status` khác `PENDING`/`RUNNING`. Trạng thái: `COMPLETED`, `NOT_READABLE` (không trích được chữ), `FAILED` (có `errorCode`).
 
 ```json
 { "success": true, "message": "INVOICE_READING.FOUND", "messageText": null,
   "data": { "reading": { "id": "9a7e…", "documentId": "5c3b…", "status": "COMPLETED", "simulated": false, "errorCode": null,
-    "result": { "textTruncated": false, "checks": ["TOTAL_MISMATCH"],
+    "textSource": "PDF_TEXT", "result": { "textTruncated": false, "checks": ["TOTAL_MISMATCH"],
       "fields": {
         "vendorInvoiceNumber": { "status": "VERIFIED", "value": "INV-2026-0412" },
         "issuedOn": { "status": "VERIFIED", "value": "2026-11-28" },
@@ -109,7 +109,7 @@ Chuỗi gọi:
       "lines": [] } } } }
 ```
 
-FE chỉ điền sẵn ô `VERIFIED`; `NEEDS_CHECK`, `NOT_FOUND`, `MANUAL_ONLY` để IT Admin nhập tay. `checks` (`LINE_AMOUNT_MISMATCH`, `SUBTOTAL_MISMATCH`, `TOTAL_MISMATCH`, `FUTURE_ISSUE_DATE`) là cảnh báo số học BE tự tính. Ô `VERIFIED` nghĩa là cụm chữ model trích **có nguyên văn trong PDF** và BE tự đổi thành số hoặc ngày (`invoice-span.policy.ts:spanToValue`); model không viết số. Tiền chỉ VND tự điền, ngoại tệ là `MANUAL_ONLY` cho `netAmount`.
+Với `textSource: "PDF_TEXT"`, FE điền sẵn ô `VERIFIED`. Với `textSource: "OCR"`, FE có thể điền sẵn giá trị `NEEDS_CHECK` và hiện “Đọc từ ảnh — kiểm lại từng ô”. IT Admin kiểm từng giá trị trước khi nộp. Các ô `NOT_FOUND`, `MANUAL_ONLY` cần nhập tay. `checks` (`LINE_AMOUNT_MISMATCH`, `SUBTOTAL_MISMATCH`, `TOTAL_MISMATCH`, `FUTURE_ISSUE_DATE`) là cảnh báo số học BE tự tính. Ô `VERIFIED` nghĩa là cụm chữ model trích **có nguyên văn trong PDF** và BE tự đổi thành số hoặc ngày (`invoice-span.policy.ts:spanToValue`); model không viết số. Tiền chỉ VND tự điền, ngoại tệ là `MANUAL_ONLY` cho `netAmount`.
 
 **Lỗi tạo:** 403 `AI.DISABLED` (công tắc tắt, ẩn nút), 404 `INVOICE_READING.DOCUMENT_NOT_FOUND`, 422 `INVOICE_READING.FILE_TOO_LARGE` (>5 MiB), 429 `AI.RATE_LIMITED`, 503 `AI.PROVIDER_UNAVAILABLE` (chỉ ở `MODEL` khi chưa cấu hình dịch vụ). **Lỗi trong bản đọc** (`errorCode` khi `FAILED`): `AI.PROVIDER_UNAVAILABLE`, `AI.PROVIDER_TIMEOUT`, `AI.QUEUE_EXPIRED` (BE tự thử lại một lần sau 30 giây, `ai-job-queue.types.ts:5-9`), `AI.SOURCE_STALE`, `AI.INTERNAL_ERROR`. Bản `COMPLETED` với `AI.OUTPUT_INVALID` nghĩa là mọi ô `NOT_FOUND`. Mọi trường hợp lỗi: cho nhập tay.
 
@@ -175,7 +175,7 @@ Cách tìm lần gọi: lấy `invocationId` từ `analysis.invocationId` của 
 | --- | --- | --- |
 | Hạn mức đọc PDF mới | 20 lần/giờ/tài khoản, vượt thì 429 `AI.RATE_LIMITED`; lấy lại bản đọc đã có không tính lượt | `invoice-reading.types.ts:7` |
 | Đọc thẻ, hàng chờ, phân tích nền | Không có hạn mức riêng; chỉ giới hạn chung của route (429 `HTTP_TOO_MANY_REQUESTS`) | `reference/ai-assist.md` |
-| PDF | tối đa 5 MiB, 3 trang, có lớp chữ (scan thì `NOT_READABLE`) | `ai-contract-v2.types.ts:4,159` |
+| Hóa đơn | tối đa 5 MiB, 3 trang PDF hoặc một ảnh PNG/JPEG tối đa 4000 px ở cạnh dài | `ai-contract-v2.types.ts` |
 | Thẻ | tối đa 5 điểm vướng, 24 căn cứ, 2 câu hỏi, 6 cặp so hai lý do, 20 dòng/trang | `decision-analysis.dto.ts` |
 | Timeout một lần gọi dịch vụ AI | `AI_SERVICE_TIMEOUT_MS`, mặc định và tối đa 120000 ms, tính cả lần thử lại; chạy quá 150 giây coi là kẹt | `ai-service-environment.policy.ts`, `ai-job-queue.types.ts` |
 | Thử lại | Client thử lại một lần sau 2 giây với 429/500/503/lỗi kết nối; 504 là cuối. Việc lỗi tạm xếp lại **một** lần (attempt 2) sau 30 giây; việc nằm chờ quá 15 phút hết hạn | `ai-service-client.service.ts:21-24`, `ai-job-queue.types.ts` |

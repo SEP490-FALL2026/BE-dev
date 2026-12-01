@@ -1,3 +1,4 @@
+import type { InvoiceTextSource } from '../ai-service/ai-contract-v2.types';
 import type { BusinessDate } from '../../../core/business-date';
 import { Prisma } from '../../../generated/prisma/client';
 import { invoiceParsedV2Schema } from '../ai-service/ai-contract-v2.types';
@@ -259,12 +260,20 @@ function netAmountOf(currency: Field, subtotal: Field, checks: Check[]): Field {
   return subtotal;
 }
 
-export function mapInvoice(parsed: Parsed, locale: InvoiceLocale, businessDate: BusinessDate): Fields {
-  const read = (span: { text: string } | null, kind: Kind) => spanToValue(span, kind, locale, parsed.sourceText);
+export function mapInvoice(
+  parsed: Parsed,
+  locale: InvoiceLocale,
+  businessDate: BusinessDate,
+  textSource: InvoiceTextSource = 'PDF_TEXT',
+): Fields {
+  const review = (field: Field): Field =>
+    textSource === 'OCR' && field.status === 'VERIFIED' ? { ...field, status: 'NEEDS_CHECK' } : field;
+  const read = (span: { text: string } | null, kind: Kind) =>
+    review(spanToValue(span, kind, locale, parsed.sourceText));
   const { header } = parsed;
   const currency = read(header.currency, 'currency');
   const money = (span: { text: string } | null) =>
-    spanToValue(span, 'number', locale, parsed.sourceText, currency.value === 'VND');
+    review(spanToValue(span, 'number', locale, parsed.sourceText, currency.value === 'VND'));
   const amounts = {
     subtotal: money(header.subtotal),
     tax: money(header.taxTotal),

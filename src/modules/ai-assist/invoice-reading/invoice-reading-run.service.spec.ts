@@ -26,7 +26,7 @@ const row = {
   requestedByAppUserId: 'account',
 };
 
-function setup(response = fixture, timeoutMs = 120_000) {
+function setup(response = fixture, timeoutMs = 120_000, mediaType = 'application/pdf') {
   const updateMany = jest.fn().mockResolvedValue({ count: 1 });
   const readings = new InvoiceReadingRepo({ purchaseInvoiceReading: { updateMany } } as unknown as PrismaService);
   const claimNext = jest.spyOn(readings, 'claimNext').mockResolvedValue(row as InvoiceReadingRecord);
@@ -38,6 +38,7 @@ function setup(response = fixture, timeoutMs = 120_000) {
       readPurchaseDocument: () =>
         Promise.resolve({
           organizationId: 'org',
+          mediaType,
           sizeBytes: 5,
           readBytes: () => Promise.resolve(Buffer.from('%PDF-')),
         }),
@@ -94,6 +95,35 @@ describe('invoice reading worker', () => {
       data: { status: 'FAILED', errorCode: 'AI.PROVIDER_UNAVAILABLE', finishedAt: expect.any(Date) as Date },
     });
     expect(readInvoice).not.toHaveBeenCalled();
+  });
+
+  it.each(['image/png', 'image/jpeg', 'application/pdf'])(
+    'keeps all OCR cells at NEEDS_CHECK for %s',
+    async (mediaType) => {
+      const response = { ...fixture, textSource: 'OCR' as const };
+      const { service, readInvoice, finish } = setup(response, 120_000, mediaType);
+      await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
+      expect(readInvoice).toHaveBeenLastCalledWith(
+        expect.objectContaining({ document: { mediaType, contentBase64: 'JVBERi0=' } }),
+        expect.any(AbortSignal),
+      );
+      const result = finish.mock.calls[0][3];
+      expect(result).toMatchObject({
+        state: 'COMPLETED',
+        textSource: 'OCR',
+        fields: { fields: { unitPriceOriginal: { status: 'NEEDS_CHECK', value: '12' } } },
+      });
+      expect(JSON.stringify(result.fields)).not.toContain('VERIFIED');
+    },
+  );
+
+  it('fails closed when the provider omits OCR provenance for an image', async () => {
+    const { service, finish } = setup({ ...fixture, textSource: undefined }, 120_000, 'image/png');
+    await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
+    expect(finish.mock.calls[0][3]).toMatchObject({
+      outcome: { errorCode: 'AI.OUTPUT_INVALID' },
+      fields: { fields: { unitPriceOriginal: { status: 'NOT_FOUND', value: null } } },
+    });
   });
 
   it('uses English for the verified USD golden extraction and verifies the original unit price', async () => {

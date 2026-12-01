@@ -5,8 +5,16 @@ import { InvoiceReadingError } from './invoice-reading.errors';
 import { toAiInvocationApiException } from '../invocation/invocation.http-errors';
 
 const replies = {
-  DOCUMENT_NOT_FOUND: [HttpStatus.NOT_FOUND, 'INVOICE_READING.DOCUMENT_NOT_FOUND', 'There is no such uploaded PDF.'],
-  FILE_TOO_LARGE: [HttpStatus.UNPROCESSABLE_ENTITY, 'INVOICE_READING.FILE_TOO_LARGE', 'The PDF exceeds 5 MiB.'],
+  DOCUMENT_NOT_FOUND: [
+    HttpStatus.NOT_FOUND,
+    'INVOICE_READING.DOCUMENT_NOT_FOUND',
+    'There is no such uploaded invoice file.',
+  ],
+  FILE_TOO_LARGE: [
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    'INVOICE_READING.FILE_TOO_LARGE',
+    'The invoice file exceeds 5 MiB.',
+  ],
   NOT_FOUND: [HttpStatus.NOT_FOUND, 'INVOICE_READING.NOT_FOUND', 'There is no such invoice reading.'],
   RATE_LIMITED: [
     HttpStatus.TOO_MANY_REQUESTS,
