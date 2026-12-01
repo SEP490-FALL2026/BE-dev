@@ -3,6 +3,7 @@ import request from 'supertest';
 import { BudgetsApi } from '../../../src/modules/budgets/public/budgets.api';
 import type { ApiAccount } from '../../support/api-accounts';
 import { InvoiceHarness } from '../../support/invoice-harness';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { takeOwnerOff } from '../../support/shared-pool-subscription';
 import type { Unit } from '../../support/spend-harness';
 import { liftWithdrawalAfterDecisionRefusal } from '../../support/withdrawal-after-decision';
@@ -103,7 +104,7 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
       .send({
         link: { requestId },
         vendorInvoiceNumber: `PD-${numbers}`,
-        issuedOn: `${h.year}-11-02`,
+        issuedOn: h.today(),
         servicePeriodMonth: `${h.year}-11`,
         quantity: 1,
         unitPriceOriginal: { amount: '15', currency: 'USD' },
@@ -218,10 +219,16 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
 
   it('books the invoice of December paid in January to the year of December (T-PI)', async () => {
     const { unit, requestId } = await approved();
-    const purchase = await submitted(requestId, {
-      issuedOn: `${h.year + 1}-01-02`,
-      servicePeriodMonth: `${h.year}-12`,
-    });
+    const daySpy = pretendBusinessToday(h.ctx.app, `${h.year + 1}-01-02`);
+    let purchase: Wire;
+    try {
+      purchase = await submitted(requestId, {
+        issuedOn: `${h.year + 1}-01-02`,
+        servicePeriodMonth: `${h.year}-12`,
+      });
+    } finally {
+      daySpy.mockRestore();
+    }
 
     await confirm(purchase.id).expect(201);
 
@@ -455,7 +462,7 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
     await api('post', `/${purchase.id}/resubmission`, h.it1)
       .send({
         vendorInvoiceNumber: 'AGAIN-1',
-        issuedOn: `${h.year}-11-04`,
+        issuedOn: h.today(),
         servicePeriodMonth: `${h.year}-11`,
         quantity: 1,
         unitPriceOriginal: { amount: '15', currency: 'USD' },
@@ -497,7 +504,7 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
         .send({
           link: { subscriptionId: owned },
           vendorInvoiceNumber: `PDS-${numbers}`,
-          issuedOn: `${h.year}-11-02`,
+          issuedOn: h.today(),
           servicePeriodMonth: `${h.year}-11`,
           quantity: 10,
           unitPriceOriginal: { amount: '15', currency: 'USD' },
@@ -531,7 +538,7 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
         .send({
           link: { subscriptionId: pool },
           vendorInvoiceNumber: `PDP-${numbers}`,
-          issuedOn: `${h.year}-11-02`,
+          issuedOn: h.today(),
           servicePeriodMonth: `${h.year}-11`,
           quantity: 10,
           unitPriceOriginal: { amount: '15', currency: 'USD' },

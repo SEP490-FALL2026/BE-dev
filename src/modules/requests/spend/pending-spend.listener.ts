@@ -1,9 +1,11 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
+import { fiscalYearOf } from '../../../core/fiscal-year';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import {
   PendingSpendContributions,
   type PendingSpendContribution,
 } from '../../budgets/public/budgets.extension-points';
+import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { BudgetCheckRepo } from './budget-check.repo';
 
 /**
@@ -22,17 +24,22 @@ export class PendingSpendListener implements PendingSpendContribution, OnModuleI
   constructor(
     private readonly checks: BudgetCheckRepo,
     private readonly contributions: PendingSpendContributions,
+    private readonly organizationReads: OrganizationReadApi,
   ) {}
 
   onModuleInit(): void {
     this.contributions.add('requests.pending-spend', this);
   }
 
-  pendingOf(costCenterId: string, year: number, exceptRequestId: string | null, tx?: DbTx): Promise<bigint> {
-    return this.checks.pendingFor(costCenterId, year, exceptRequestId, tx);
+  async pendingOf(costCenterId: string, year: number, exceptRequestId: string | null, tx?: DbTx): Promise<bigint> {
+    const currentYear = fiscalYearOf(await this.organizationReads.businessToday(new Date(), tx));
+
+    return this.checks.pendingFor(costCenterId, year, exceptRequestId, currentYear, tx);
   }
 
-  pendingMany(pairs: readonly { costCenterId: string; year: number }[], tx?: DbTx): Promise<Map<string, bigint>> {
-    return this.checks.pendingMany(pairs, tx);
+  async pendingMany(pairs: readonly { costCenterId: string; year: number }[], tx?: DbTx): Promise<Map<string, bigint>> {
+    const currentYear = fiscalYearOf(await this.organizationReads.businessToday(new Date(), tx));
+
+    return this.checks.pendingMany(pairs, currentYear, tx);
   }
 }

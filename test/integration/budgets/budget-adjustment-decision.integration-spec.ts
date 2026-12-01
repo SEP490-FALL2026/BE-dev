@@ -22,6 +22,7 @@ describe('an approved adjustment moves the budget the way the story says, and th
   let old: Unit;
   let heir: Unit;
   let floor: Unit;
+  let u5: Unit;
   let floorVersionId: string;
 
   beforeAll(async () => {
@@ -32,11 +33,13 @@ describe('an approved adjustment moves the budget the way the story says, and th
     old = await h.departmentWithHead('P-AD5O');
     heir = await h.departmentWithHead('P-AD5H');
     floor = await h.departmentWithHead('P-AD5F');
+    u5 = await h.departmentWithHead('P-AD5U5');
     await h.budgetFor(admin, { total: 180 * M, reserve: 18 * M, spent: 80 * M, held: 30 * M });
     await h.budgetFor(sales, { total: 100 * M });
     // AC-10: the effective budget of 338 tr, 190 tr used (100 tr spent, 90 tr held).
     await h.budgetFor(old, { total: 308 * M, reserve: 30 * M, spent: 100 * M, held: 90 * M });
     floorVersionId = (await h.budgetFor(floor, { total: 180 * M, reserve: 18 * M, spent: 80 * M, held: 30 * M })).id;
+    await h.budgetFor(u5, { total: 100 * M, reserve: 0 });
     await h.lockedCycle();
   }, 300000);
 
@@ -122,15 +125,15 @@ describe('an approved adjustment moves the budget the way the story says, and th
     expect(await c.allocated()).toBe(heldBefore);
   });
 
-  it('AC-4: the floor is looked at again at the decision: a transfer of 20 tr is asked while the forecast is 110 tr (178 tr stay), and refused when 70 tr more are held and the forecast is over 178 tr', async () => {
+  it('AC-4: the floor is looked at again at the decision: a transfer of 20 tr is asked while the forecast is 110 tr (160 tr stay), and refused when 70 tr more are held and the forecast is over 160 tr', async () => {
     const asked = await c.made(c.transfer(floor, sales, 20));
     await h.commit(floor, floorVersionId, h.year, 70 * M, 'HELD');
 
     const refused = await c.decide(asked.id, { decision: 'APPROVE' }).expect(422);
 
     expect(c.code(refused)).toBe('BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR');
-    expect(c.details(refused)).toMatchObject({ afterMinor: String(178 * M) });
-    expect(Number(c.details(refused).floorMinor)).toBeGreaterThan(178 * M);
+    expect(c.details(refused)).toMatchObject({ afterMinor: String(160 * M) });
+    expect(Number(c.details(refused).floorMinor)).toBeGreaterThan(160 * M);
     expect(
       h.dataOf<{ state: string }>(
         await c.decide(asked.id, { decision: 'REJECT', reason: 'Dự kiến đã tăng' }).expect(200),
@@ -193,6 +196,42 @@ describe('an approved adjustment moves the budget the way the story says, and th
       await holder.query('ROLLBACK').catch(() => undefined);
       await probe.query('ROLLBACK').catch(() => undefined);
       await Promise.all([holder.end(), probe.end()]);
+    }
+  });
+
+  it('U5: deciding a return and a spend approval on the same Cost Center-year concurrently completes without deadlock and the spend decision reads the base after the return', async () => {
+    // Ask RETURN 30M while forecast is 0, then open a request checked at 60M (so RETURN 30M still passes: 100-30=70 >= 60)
+    // and update its current price to 75M so decideSpend after RETURN sees base 70M < 75M and bounces.
+    const asked = await c.made(
+      c.ask({ kind: 'RETURN', fromCostCenterId: u5.department.unitId, amount: h.money(30 * M) }),
+    );
+    const planId = await h.planOf(await h.subscription(10, 'K1'));
+    const requestId = await h.waitingForApprover(u5, planId, { amount: 60 * M });
+    await h.setPayments(requestId, { amount: 75 * M });
+
+    const holder = new Client({ connectionString: h.ctx.database.url });
+    await holder.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        budgetYearLockKey(u5.department.unitId, h.year),
+      ]);
+
+      const decidingAdjustment = c.decide(asked.id, { decision: 'APPROVE' }).then((res) => res);
+      await waitForLockWaiters(h.ctx.sql, 1);
+      const decidingSpend = h.decideSpend(requestId, { decision: 'APPROVE' }, h.boss.account).then((res) => res);
+      await waitForLockWaiters(h.ctx.sql, 2);
+
+      await holder.query('COMMIT');
+      const [adjRes, spendRes] = await Promise.all([decidingAdjustment, decidingSpend]);
+
+      expect(adjRes.status).toBe(200);
+      expect(spendRes.status).toBe(409);
+      expect(c.code(spendRes)).toBe('SPEND.RECHECKED_RETURNED_TO_HEAD');
+      expect(await c.facts(u5)).toMatchObject({ baseMinor: BigInt(70 * M), heldMinor: 0n });
+    } finally {
+      await holder.query('ROLLBACK').catch(() => undefined);
+      await holder.end();
     }
   });
 });

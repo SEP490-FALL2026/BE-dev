@@ -3,6 +3,7 @@ import type { TableRowWire, BudgetSummaryWire } from '../../../src/modules/budge
 import { BudgetViewRepo } from '../../../src/modules/budgets/budget-view/budget-view.repo';
 import { CommitmentRepo } from '../../../src/modules/budgets/budget/commitment.repo';
 import { BudgetViewsHarness } from '../../support/budget-views-harness';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { PgRelay } from '../../support/pg-relay';
 import { QueryCounter, dataStatements } from '../../support/query-count';
 
@@ -169,5 +170,29 @@ describe('BR-MF4-05 budgetTable commitment-only years over PostgreSQL', () => {
       headStatus: 'HAS_HEAD',
       baselineAllowed: false,
     });
+  });
+
+  it('Q3 = A: GET /api/v1/budgets?year=Y+1 shows pendingSpend for a request still awaiting decision from year Y', async () => {
+    const u = await unit();
+    const M = 1_000_000;
+    const plan = await h.planOf(await h.subscription(10));
+    await h.budgetFor(u, { year: h.year, total: 100 * M });
+    await h.budgetFor(u, { year: h.next, total: 100 * M });
+    const dec20 = pretendBusinessToday(h.ctx.app, `${h.year}-12-20`);
+    try {
+      await h.waitingForApprover(u, plan, { amount: 3 * M });
+    } finally {
+      dec20.mockRestore();
+    }
+
+    const jan2 = pretendBusinessToday(h.ctx.app, `${h.next}-01-02`);
+    try {
+      const nextRows = await rows(h.next);
+      expect(nextRows.find((entry) => entry.costCenter.id === u.department.unitId)).toMatchObject({
+        pendingSpend: { amount: String(3 * M) },
+      });
+    } finally {
+      jan2.mockRestore();
+    }
   });
 });

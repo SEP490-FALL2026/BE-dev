@@ -20,13 +20,25 @@ export type PurchaseInvoiceRefusal =
   | 'SAME_PERSON'
   | 'NOT_SUBMITTED'
   | 'NO_PLACE'
-  | 'NOT_RESPONSIBLE';
+  | 'NOT_RESPONSIBLE'
+  | 'ISSUED_IN_FUTURE'
+  | 'SERVICE_MONTH_OUT_OF_RANGE';
+
+export interface PurchaseInvoiceRefusalExtra {
+  readonly seatPurchaseIds?: readonly string[];
+  readonly lineIds?: readonly string[];
+  readonly issuedOn?: string;
+  readonly today?: string;
+  readonly servicePeriodMonth?: string;
+  readonly earliest?: string;
+  readonly latest?: string;
+}
 
 export class PurchaseInvoiceRefusedError extends Error {
   constructor(
     readonly reason: PurchaseInvoiceRefusal,
     readonly problem?: string,
-    readonly extra?: { readonly seatPurchaseIds?: readonly string[]; readonly lineIds?: readonly string[] },
+    readonly extra?: PurchaseInvoiceRefusalExtra,
   ) {
     super(`The purchase invoice was refused: ${reason}${problem ? ` (${problem})` : ''}.`);
     this.name = 'PurchaseInvoiceRefusedError';

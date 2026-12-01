@@ -46,12 +46,14 @@ export class BudgetFactsRepo {
     const db = tx ?? this.prisma;
     const versions = await db.budgetVersion.findMany({
       where: { costCenterId, year: { in: [...years] }, ...REFERENCE_VERSION },
+      orderBy: [{ year: 'asc' }, { number: 'desc' }],
     });
     const totals = await this.commitments.totals(
       versions.map((version) => ({ costCenterId, year: version.year })),
       tx,
     );
     for (const version of versions) {
+      if (facts.has(version.year)) continue;
       const held = totals.get(heldKey(costCenterId, version.year));
       const deltas = await this.deltasOf(db, version.year, [costCenterId], new Map([[costCenterId, version.id]]));
       const adjustmentMinor = deltas.get(costCenterId) ?? 0n;

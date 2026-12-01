@@ -150,7 +150,7 @@ flowchart BT
   requests -->|70| licensing
   requests -->|15| notifications
   requests -->|14| operating_parameters
-  requests -->|115| organization
+  requests -->|116| organization
   requests -->|46| policies
   usage -->|10| audit
   usage -->|3| budgets

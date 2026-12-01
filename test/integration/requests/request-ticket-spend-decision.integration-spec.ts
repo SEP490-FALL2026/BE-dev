@@ -110,7 +110,7 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
       const [r1, r2] = ticket.ids;
       expect(await h.state(r1)).toBe('AWAITING_SPEND_DECISION');
       expect(await h.state(r2)).toBe('AWAITING_SPEND_DECISION');
-      expect(await pending.pendingFor(scope.costCenterId, world.year, null)).toBe(400_000n);
+      expect(await pending.pendingFor(scope.costCenterId, world.year, null, world.year)).toBe(400_000n);
       await linePrice(world.plans.figmaFull, '600000');
       await devPrice('600000');
       expect(resultsOf(await decide(ticket.id, [r2, r1]).expect(200))).toEqual([
@@ -120,7 +120,7 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
       expect(await committed(ticket.ids)).toEqual([{ requestId: r1, amountMinor: 600_000n }]);
       expect(await h.state(r1)).toBe('AWAITING_EXECUTION');
       expect(await h.state(r2)).toBe('AWAITING_REQUESTER_REVISION');
-      expect(await pending.pendingFor(scope.costCenterId, world.year, null)).toBe(0n);
+      expect(await pending.pendingFor(scope.costCenterId, world.year, null, world.year)).toBe(0n);
       expect(await budgetOf(scope.head)).toMatchObject({
         committed: { amount: '600000' },
         pendingSpend: { amount: '0' },
@@ -142,13 +142,13 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
       await devPrice('200000');
       const ticket = await fixture(true, scope);
       const [r1, r2] = ticket.ids;
-      expect(await pending.pendingFor(scope.costCenterId, world.year, r2)).toBe(200_000n);
+      expect(await pending.pendingFor(scope.costCenterId, world.year, r2, world.year)).toBe(200_000n);
       await devPrice('600000');
       expect(
         resultsOf(await decide(ticket.id, [r1], { decision: 'RETURN', reason: 'Clarify this item' }).expect(200)),
       ).toEqual([{ requestId: r1, outcome: 'RETURNED', reason: null }]);
-      expect(await pending.pendingFor(scope.costCenterId, world.year, r2)).toBe(0n);
-      expect(await pending.pendingFor(scope.costCenterId, world.year, null)).toBe(200_000n);
+      expect(await pending.pendingFor(scope.costCenterId, world.year, r2, world.year)).toBe(0n);
+      expect(await pending.pendingFor(scope.costCenterId, world.year, null, world.year)).toBe(200_000n);
       expect((await budgetOf(scope.head)).pendingSpend.amount).toBe('200000');
       expect(resultsOf(await decide(ticket.id, [r2]).expect(200))).toEqual([
         { requestId: r2, outcome: 'APPROVED', reason: null },
@@ -156,7 +156,7 @@ describe('ticket spend decisions (integration, real PostgreSQL)', () => {
       expect(await committed(ticket.ids)).toEqual([{ requestId: r2, amountMinor: 600_000n }]);
       expect(await h.state(r1)).toBe('AWAITING_REQUESTER_REVISION');
       expect(await h.state(r2)).toBe('AWAITING_EXECUTION');
-      expect(await pending.pendingFor(scope.costCenterId, world.year, null)).toBe(0n);
+      expect(await pending.pendingFor(scope.costCenterId, world.year, null, world.year)).toBe(0n);
       expect(await budgetOf(scope.head)).toMatchObject({
         committed: { amount: '600000' },
         pendingSpend: { amount: '0' },

@@ -155,8 +155,9 @@ describe('the cost of a K2 seat in a month, split by the day (SM-1.1; T-SM1)', (
   });
 
   describe('endedMonthsOf', () => {
-    it('lists the months of the year before the month of today, and December of the year before in January', () => {
+    it('always includes prior December first without duplicates, followed by ended months of the current year', () => {
       expect(endedMonthsOf('2026-11-15')).toEqual([
+        '2025-12-01',
         '2026-01-01',
         '2026-02-01',
         '2026-03-01',
@@ -169,7 +170,16 @@ describe('the cost of a K2 seat in a month, split by the day (SM-1.1; T-SM1)', (
         '2026-10-01',
       ]);
       expect(endedMonthsOf('2027-01-01')).toEqual(['2026-12-01']);
-      expect(endedMonthsOf('2027-02-01')).toEqual(['2027-01-01']);
+      expect(endedMonthsOf('2027-02-01')).toEqual(['2026-12-01', '2027-01-01']);
+      expect(endedMonthsOf('2027-07-15')).toEqual([
+        '2026-12-01',
+        '2027-01-01',
+        '2027-02-01',
+        '2027-03-01',
+        '2027-04-01',
+        '2027-05-01',
+        '2027-06-01',
+      ]);
     });
   });
 });

@@ -47,8 +47,8 @@ describe('BR-MF4-05 budgetMine over PostgreSQL', () => {
     const pairs = [{ costCenterId: u.department.unitId, year: h.year }];
     const checks = h.ctx.app.get(BudgetCheckRepo, { strict: false });
     const pending = h.ctx.app.get(PendingSpendContributions, { strict: false });
-    expect(await pending.totals(pairs)).toEqual(await checks.pendingMany(pairs));
-    expect(await checks.pendingFor(u.department.unitId, h.year, null)).toBe(BigInt(75 * M));
+    expect(await pending.totals(pairs)).toEqual(await checks.pendingMany(pairs, h.year));
+    expect(await checks.pendingFor(u.department.unitId, h.year, null, h.year)).toBe(BigInt(75 * M));
     const tooMuch = await h.paidRequest(u, plan, { amount: 5 * M + 1 });
     const exact = await h.paidRequest(u, plan, { amount: 5 * M });
     expect(await h.route(tooMuch, u.head.account)).toMatchObject({ status: 'ROUTED', outcome: 'BLOCKED' });
