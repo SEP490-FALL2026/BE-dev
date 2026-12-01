@@ -69,6 +69,59 @@ describe('the simulated collector payloads', () => {
     expect(call.mock.calls.every((args: unknown[]) => args[1] === 'GET')).toBe(true);
   });
 
+  it.each([
+    ['the day before (a rerun on the next business day)', '2026-11-18'],
+    ['the day of the run itself', '2026-11-19'],
+  ])('writes nothing when the machine already reported usage on %s', async (_label, usageDate) => {
+    const call = jest.fn((_email: string, _method: string, path: string) => {
+      if (path.startsWith('/devices?'))
+        return Promise.resolve({
+          items: [{ id: 'machine-1', assetCode: 'SV-LT-001', state: 'ACTIVE', registrationId: 'reg-1' }],
+        });
+      if (path.endsWith('/usage?page=1&pageSize=100'))
+        return Promise.resolve({ items: [{ date: usageDate, tool: 'CODEX' }] });
+      return Promise.resolve({});
+    });
+    const callPublic = jest.fn();
+    const callAsDevice = jest.fn();
+    const nextDay = {
+      ...ctx,
+      mode: 'apply',
+      today: '2026-11-19',
+      fixture: { ...fixture, devices: [fixture.devices[0]] },
+      api: { call, callPublic, callAsDevice, signIn: jest.fn() },
+    } as unknown as DemoRunContext;
+
+    await expect(COLLECTOR_STEPS[0].run(nextDay)).resolves.toMatchObject({ status: 'present' });
+    expect(callPublic).not.toHaveBeenCalled();
+    expect(callAsDevice).not.toHaveBeenCalled();
+    expect(call.mock.calls.every((args: unknown[]) => args[1] === 'GET')).toBe(true);
+  });
+
+  it('still collects a machine that reported nothing for one of its tools', async () => {
+    const call = jest.fn((_email: string, _method: string, path: string) => {
+      if (path.startsWith('/devices?'))
+        return Promise.resolve({
+          items: [{ id: 'machine-1', assetCode: 'SV-LT-001', state: 'ACTIVE', registrationId: 'reg-1' }],
+        });
+      if (path.endsWith('/usage?page=1&pageSize=100'))
+        return Promise.resolve({ items: [{ date: '2026-11-18', tool: 'CLAUDE_CODE' }] });
+      return Promise.resolve({ code: 'test-enrollment' });
+    });
+    const callAsDevice = jest.fn((_token: string, method: string) =>
+      Promise.resolve(method === 'GET' ? { state: 'ACTIVE', timezone: 'Asia/Ho_Chi_Minh' } : { results: [] }),
+    );
+    const current = {
+      ...ctx,
+      mode: 'plan',
+      today: '2026-11-19',
+      fixture: { ...fixture, devices: [fixture.devices[0]] },
+      api: { call, callAsDevice, callPublic: jest.fn(), signIn: jest.fn() },
+    } as unknown as DemoRunContext;
+
+    await expect(COLLECTOR_STEPS[0].run(current)).resolves.toMatchObject({ status: 'planned' });
+  });
+
   it('reports an intake rejection as a conflict and does not send status after rejected usage', async () => {
     const call = jest.fn((_email: string, _method: string, path: string) => {
       if (path.startsWith('/devices?'))

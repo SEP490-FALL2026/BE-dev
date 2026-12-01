@@ -135,8 +135,9 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
       { year: 2026, n: SHARED_DEMO_V5.budgets.length },
       {
         year: 2027,
-        n: SHARED_DEMO_V5.nextYear.filter((n) => n.stage !== 'PROPOSAL_SUBMITTED' && n.stage !== 'PROPOSAL_RETURNED')
-          .length,
+        n: SHARED_DEMO_V5.nextYear.filter(
+          (n) => n.afterNext !== true && n.stage !== 'PROPOSAL_SUBMITTED' && n.stage !== 'PROPOSAL_RETURNED',
+        ).length,
       },
     ]);
     // The seed opened the three cycles and locked for good the two that hold versions (the deadline moved to the day before the seed); the year after is still taking proposals.
@@ -151,6 +152,22 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
     ]);
 
     // The Requests of the person who leaves suddenly (R48 to R50) are closed by IT in the second moment of the seed.
+    expect(await requestStates()).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
+  }, 600000);
+
+  it('runs again after midnight (the next business day): nothing to change, exit 2, nothing written (PLAN §2 item 9)', async () => {
+    // The first apply was at 10:00 on 01/12 (Ho Chi Minh); this one is 17:00 on 01/12 UTC = 00:00 on 02/12 there, the first minute of the next business day.
+    at('2026-12-01T17:00:00Z');
+    const before = await businessRows();
+    const outcome = await run('apply');
+
+    expect(refusalOf(outcome)).toBe('not refused');
+    const report = 'refused' in outcome ? null : outcome.report;
+    expect({
+      exitCode: report?.exitCode,
+      notPresent: report?.steps.filter((step) => step.status !== 'present'),
+    }).toEqual({ exitCode: 2, notPresent: [] });
+    expect(await businessRows()).toEqual(before);
     expect(await requestStates()).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
   }, 600000);
 

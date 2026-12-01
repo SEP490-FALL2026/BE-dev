@@ -89,8 +89,9 @@ async function collectOne(ctx: DemoRunContext, spec: DemoDevice) {
   if (!machinesToCollect([device]).length || !device.registrationId)
     return { status: 'conflict' as const, label: `${spec.assetCode}: not ACTIVE` };
   const usage = await listAll<{ date: string; tool: string }>(ctx, email, `/devices/${device.id}/usage`);
-  const hasToday = (spec.tools ?? []).every((tool) => usage.some((row) => row.date === ctx.today && row.tool === tool));
-  if (hasToday) return { status: 'present' as const, label: spec.assetCode };
+  // Usage of any day counts: a rerun on the next business day (or a first run that passed midnight) must not enroll the machine again nor send a second batch.
+  const hasUsage = (spec.tools ?? []).every((tool) => usage.some((row) => row.tool === tool));
+  if (hasUsage) return { status: 'present' as const, label: spec.assetCode };
   if (ctx.mode === 'plan') return { status: 'planned' as const, label: spec.assetCode };
   const { code } = await ctx.api.call<{ code: string }>(
     email,
