@@ -30,6 +30,8 @@ export const NAME_KIND_BY_KEY: Readonly<Record<string, NameKind>> = {
   substituteEmployeeId: 'EMPLOYEE',
   replacedEmployeeId: 'EMPLOYEE',
   inChargeEmployeeId: 'EMPLOYEE',
+  requesterEmployeeId: 'EMPLOYEE',
+  responsibleItAdminEmployeeId: 'EMPLOYEE',
   departmentId: 'DEPARTMENT',
   fromDepartmentId: 'DEPARTMENT',
   toDepartmentId: 'DEPARTMENT',
@@ -52,6 +54,7 @@ export const NAME_KIND_BY_KEY: Readonly<Record<string, NameKind>> = {
 export const NAME_FALLBACK: Readonly<Record<NameKind, Readonly<Record<NotificationLocale, string>>>> = {
   REQUEST: { vi: '(không rõ tên)', en: '(unnamed)' },
   EMPLOYEE: { vi: 'một nhân viên', en: 'an employee' },
+  EMPLOYEE_DETAIL: { vi: 'một nhân viên', en: 'an employee' },
   DEPARTMENT: { vi: '(không rõ tên)', en: '(unnamed)' },
   COST_CENTER: { vi: '(không rõ tên)', en: '(unnamed)' },
   APPLICATION: { vi: '(không rõ tên)', en: '(unnamed)' },

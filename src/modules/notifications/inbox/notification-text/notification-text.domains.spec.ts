@@ -92,18 +92,35 @@ const variants = IN_APP_NOTIFICATION_CODES.flatMap((code) =>
 );
 
 describe('an id is printed as a name, never raw (O-4a)', () => {
-  it('uses `:name` for every variable that is an id', () => {
+  it('uses `:name` or `:person` for every variable that is an id', () => {
     const raw = IN_APP_NOTIFICATION_CODES.flatMap((code) =>
       templatesOf(code).flatMap(({ part, template }) =>
         branchesOf(template).flatMap((branch) =>
           templateVariables(branch)
-            .filter(({ key, format }) => (key in NAME_KIND_BY_KEY || /Id$/.test(key)) && format !== 'name')
+            .filter(
+              ({ key, format }) =>
+                (key in NAME_KIND_BY_KEY || /Id$/.test(key)) && format !== 'name' && format !== 'person',
+            )
             .filter(({ key }) => !(`${code}.${key}` in RAW_ID_OK))
             .map(({ key }) => `${code} ${part}: {${key}} is raw`),
         ),
       ),
     );
     expect([...new Set(raw)]).toEqual([]);
+  });
+
+  it('uses :person only on keys whose kind is EMPLOYEE', () => {
+    const wrong = IN_APP_NOTIFICATION_CODES.flatMap((code) =>
+      templatesOf(code).flatMap(({ part, template }) =>
+        branchesOf(template).flatMap((branch) =>
+          templateVariables(branch)
+            .filter(({ format }) => format === 'person')
+            .filter(({ key }) => NAME_KIND_BY_KEY[key] !== 'EMPLOYEE')
+            .map(({ key }) => `${code} ${part}: {${key}:person} is not an EMPLOYEE key`),
+        ),
+      ),
+    );
+    expect([...new Set(wrong)]).toEqual([]);
   });
 });
 

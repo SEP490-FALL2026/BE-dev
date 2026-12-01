@@ -19,12 +19,12 @@ import { SUBSCRIPTION_TEXTS } from './notification-texts-subscription.types';
 
 /**
  * Pure renderer of the sentence templates (entry of the `notification-text` group). Syntax, from the catalogue:
- * `{key}` raw, `{key:name|date|enum|list|quarter|vnd}`, `[ optional group ]` (shown only when every variable in it
+ * `{key}` raw, `{key:name|person|date|enum|list|quarter|vnd}`, `[ optional group ]` (shown only when every variable in it
  * has a value, the number 0 counting as none; no nesting) and `{ by, cases, otherwise }` variants chosen by one param. Never throws: a missing
  * value prints nothing, a malformed value prints raw, a malformed bracket prints as the literal character.
  */
 
-export const TEMPLATE_FORMATS = ['name', 'date', 'enum', 'list', 'quarter', 'vnd'] as const;
+export const TEMPLATE_FORMATS = ['name', 'person', 'date', 'enum', 'list', 'quarter', 'vnd'] as const;
 type TemplateFormat = (typeof TEMPLATE_FORMATS)[number];
 const isFormat = (value: string): value is TemplateFormat => (TEMPLATE_FORMATS as readonly string[]).includes(value);
 
@@ -187,8 +187,18 @@ function formatQuarter(raw: string, locale: NotificationLocale): string {
   return locale === 'vi' ? `quý ${quarter}` : `Q${quarter}`;
 }
 
-function formatName(key: string, id: string, ctx: RenderContext): string {
-  const kind = (ctx.nameKindOf ?? ((k: string) => NAME_KIND_BY_KEY[k]))(key);
+function kindOf(
+  key: string,
+  format: string | undefined,
+  nameKindOf?: (key: string) => NameKind | undefined,
+): NameKind | undefined {
+  const base = (nameKindOf ?? ((k: string) => NAME_KIND_BY_KEY[k]))(key);
+  if (format === 'person') return base === 'EMPLOYEE' ? 'EMPLOYEE_DETAIL' : undefined;
+  return format === 'name' ? base : undefined;
+}
+
+function formatName(key: string, id: string, format: string | undefined, ctx: RenderContext): string {
+  const kind = kindOf(key, format, ctx.nameKindOf);
   // No kind means the key is not an id of a named thing: print nothing rather than leak the raw id.
   if (!kind) return '';
   return ctx.names.get(nameLookupKey(kind, id)) ?? NAME_FALLBACK[kind][ctx.locale];
@@ -208,7 +218,8 @@ function formatValue(node: VarNode, ctx: RenderContext): string {
   if (raw === undefined || raw === '') return '';
   switch (node.format as TemplateFormat | undefined) {
     case 'name':
-      return formatName(node.key, raw, ctx);
+    case 'person':
+      return formatName(node.key, raw, node.format, ctx);
     case 'date':
       return formatDate(raw, ctx.locale);
     case 'vnd':
@@ -270,8 +281,8 @@ export function nameRefsOfTemplate(
 ): { kind: NameKind; id: string }[] {
   const refs = new Map<string, { kind: NameKind; id: string }>();
   const visit = (n: VarNode | TextNode): void => {
-    if (n.t !== 'var' || n.format !== 'name') return;
-    const kind = NAME_KIND_BY_KEY[n.key];
+    if (n.t !== 'var') return;
+    const kind = kindOf(n.key, n.format);
     const id = rawOf(params[n.key]);
     if (kind && id) refs.set(nameLookupKey(kind, id), { kind, id });
   };
