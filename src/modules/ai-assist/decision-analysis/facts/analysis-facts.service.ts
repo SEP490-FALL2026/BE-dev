@@ -56,6 +56,26 @@ function buildFacts(row: RequestSource, sources: FactSources): AnalysisFact[] {
   });
 }
 
+function heldFacts(row: RequestSource, fetchedAt: string): AnalysisFact[] {
+  const held = row.sameGroupHeld;
+  if (held?.systemResult !== 'FAIL') return [];
+  if (held.heldPlans?.length) {
+    return held.heldPlans.map((plan) => ({
+      ...fact('SAME_GROUP_HELD', 'requests.policy-cross-check', plan.planName, fetchedAt),
+      planId: plan.planId,
+      groupName: held.groupName,
+      toolName: row.similarPlans.find((candidate) => candidate.planId === plan.planId)?.applicationName,
+    }));
+  }
+  if (!held.heldPlanName) return [];
+  return [
+    {
+      ...fact('SAME_GROUP_HELD', 'requests.policy-cross-check', held.heldPlanName, fetchedAt),
+      groupName: held.groupName,
+    },
+  ];
+}
+
 function requestFacts(row: RequestSource, fetchedAt: string): AnalysisFact[] {
   const facts: AnalysisFact[] = [
     {
@@ -69,19 +89,7 @@ function requestFacts(row: RequestSource, fetchedAt: string): AnalysisFact[] {
     },
   ];
   const held = row.sameGroupHeld;
-  if (held?.systemResult === 'FAIL') {
-    if (held.heldPlans?.length) {
-      for (const plan of held.heldPlans) {
-        facts.push({
-          ...fact('SAME_GROUP_HELD', 'requests.policy-cross-check', plan.planName, fetchedAt),
-          planId: plan.planId,
-          toolName: row.similarPlans.find((candidate) => candidate.planId === plan.planId)?.applicationName,
-        });
-      }
-    } else if (held.heldPlanName) {
-      facts.push(fact('SAME_GROUP_HELD', 'requests.policy-cross-check', held.heldPlanName, fetchedAt));
-    }
-  }
+  facts.push(...heldFacts(row, fetchedAt));
   if (held?.factCode === 'DATA_MISSING') {
     facts.push(fact('DATA_MISSING', 'requests.policy-cross-check', 'Thiếu dữ liệu đối chiếu gói đang giữ', fetchedAt));
   }

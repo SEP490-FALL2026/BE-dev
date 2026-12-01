@@ -21,6 +21,7 @@ export interface AnalysisFact {
   value?: string | number | null;
   planId?: string;
   toolName?: string;
+  groupName?: string;
   requestId?: string;
   assignmentId?: string;
   estimated?: boolean;

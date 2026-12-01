@@ -23,7 +23,7 @@ import { AI_JOB_TIMING } from '../invocation/ai-job-queue.types';
 import { AnalysisClock } from './analysis-clock.service';
 import { AnalysisInvocationService } from './analysis-invocation.service';
 import { postCheck } from './analysis-postcheck.policy';
-import { toStoredReadings, toStoredTermReadings } from './analysis-readings.policy';
+import { toStoredReadings, toStoredDeterministicReadings } from './analysis-readings.policy';
 import { AnalysisWorkService } from './analysis-work.service';
 type Prepared = NonNullable<Awaited<ReturnType<AnalysisWorkService['prepare']>>>;
 export const ANALYSIS_SCAN_MS = 30_000;
@@ -215,7 +215,7 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
       if (source.work.providerMode === 'MODEL') this.breaker.recordSuccess();
       const checked = postCheck(source.context.wire, response.parsed);
       const usable = checked !== null && Object.values(checked).some((entries) => Object.keys(entries).length > 0);
-      const readings = usable ? toStoredReadings(source.context, checked) : toStoredTermReadings(source.context);
+      const readings = usable ? toStoredReadings(source.context, checked) : toStoredDeterministicReadings(source.context);
       const outcome: InvocationOutcome = {
         status: usable ? 'COMPLETED' : 'NO_VALID_OUTPUT',
         errorCode: usable ? null : 'AI.OUTPUT_INVALID',
@@ -252,7 +252,7 @@ export class AnalysisRunService implements OnModuleInit, OnModuleDestroy {
         ? AI_JOB_TIMING.retryDelaySeconds
         : undefined;
     const outcome = this.callFailure(error);
-    const readings = outcome.status === 'NO_VALID_OUTPUT' ? toStoredTermReadings(source.context) : null;
+    const readings = outcome.status === 'NO_VALID_OUTPUT' ? toStoredDeterministicReadings(source.context) : null;
     return { outcome, readings, deferSeconds };
   }
 

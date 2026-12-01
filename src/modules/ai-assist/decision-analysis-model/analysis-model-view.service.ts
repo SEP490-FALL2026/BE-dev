@@ -33,6 +33,7 @@ const payload = z.object({
       factCode: z.enum(['SAME_GROUP_HELD', 'DEPT_HAS_EQUIVALENT', 'EQUIVALENT_ASSESSED', 'TERM']),
       relation: z.enum(['SILENT', 'CONTRADICTS', 'CONSISTENT']),
       quote: z.string().nullable(),
+      deterministic: z.boolean().optional(),
     }),
   ),
   pairs: z.array(
@@ -78,7 +79,9 @@ function storedReadings(data: z.output<typeof payload>, rows: readonly AnalysisF
     const matches = (entry: { requestId: string; lineEmployeeId?: string | null }) =>
       entry.requestId === id && (entry.lineEmployeeId ?? null) === person;
     const task = data.tasks.find(matches);
-    const relations = data.relations.filter((entry) => entry.factCode !== 'TERM' && matches(entry));
+    const relations = data.relations.filter(
+      (entry) => entry.factCode !== 'TERM' && !entry.deterministic && matches(entry),
+    );
     if (row.subjectKind === 'GROUP' && !task && relations.length === 0) continue;
     readings.set(analysisReadingKey(row), {
       reason: task?.purpose,
