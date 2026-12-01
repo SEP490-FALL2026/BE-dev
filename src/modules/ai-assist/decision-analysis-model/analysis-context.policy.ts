@@ -4,8 +4,9 @@ import type { AiProviderMode } from '../ai-service/ai-service.types';
 import type { AnalysisFacts } from '../decision-analysis/analysis-facts.types';
 import { questionCandidatesOf } from '../decision-analysis/decision-analysis-questions.policy';
 
-export const ANALYSIS_CONTEXT_VERSION = 'analysis-context-v1';
-const quoteableFacts = ['SAME_GROUP_HELD', 'DEPT_HAS_EQUIVALENT', 'EQUIVALENT_ASSESSED', 'TERM'] as const;
+// The fingerprint covers both the model input and the rules that interpret its answers.
+export const ANALYSIS_CONTEXT_VERSION = 'analysis-context-v2';
+const quoteableFacts = ['SAME_GROUP_HELD', 'DEPT_HAS_EQUIVALENT', 'EQUIVALENT_ASSESSED'] as const;
 const questionCodes = [
   'DUP_HELD',
   'DUP_HELD_UNUSED',
@@ -100,17 +101,21 @@ function composeGroup(rows: readonly AnalysisFacts[]): ComposedAnalysisContext {
       Number(b.facts.some((item) => item.code === 'SAME_GROUP_HELD')) -
       Number(a.facts.some((item) => item.code === 'SAME_GROUP_HELD')),
   );
-  const eligible = sorted
-    .flatMap((row) =>
-      row.facts.flatMap((entry) =>
-        quoteableFacts.includes(entry.code as FactCode) && row.employeeId
-          ? [{ source: row, code: entry.code as FactCode, label: truncate(entry.label, 500) }]
-          : [],
-      ),
-    )
-    .slice(0, 12);
-  const facts = eligible.map(({ code, label }, index) => ({ id: ref('F', index), code, label, requestRef }));
-  const people = new Set(eligible.flatMap(({ source }) => source.employeeId ?? []));
+  const candidates = sorted.flatMap((row) =>
+    row.facts.flatMap((entry) =>
+      (entry.code === 'TERM' || quoteableFacts.includes(entry.code as FactCode)) && row.employeeId
+        ? [{ employeeId: row.employeeId, code: entry.code as FactCode | 'TERM', label: entry.label }]
+        : [],
+    ),
+  );
+  const eligible = candidates.filter(({ code }) => code !== 'TERM').slice(0, 12);
+  const facts = eligible.map(({ code, label }, index) => ({
+    id: ref('F', index),
+    code,
+    label: truncate(label, 500),
+    requestRef,
+  }));
+  const people = new Set([...candidates.slice(0, 12), ...eligible].map(({ employeeId }) => employeeId));
   const questions = sorted
     .filter((source) => source.employeeId && people.has(source.employeeId))
     .flatMap((source) =>
@@ -122,12 +127,8 @@ function composeGroup(rows: readonly AnalysisFacts[]): ComposedAnalysisContext {
   const questionSlots = questions.map(({ findingCode }, index) => ({ slot: ref('Q', index), findingCode, requestRef }));
   return {
     ...context,
-    factPeople: new Map(
-      facts.flatMap((fact, index) => {
-        const employee = eligible[index].source.employeeId;
-        return employee ? [[fact.id, employee] as const] : [];
-      }),
-    ),
+    sources: [...rows],
+    factPeople: new Map(facts.map((fact, index) => [fact.id, eligible[index].employeeId])),
     questionPeople: new Map(
       questionSlots.flatMap((slot, index) => {
         const employee = questions[index].source.employeeId;

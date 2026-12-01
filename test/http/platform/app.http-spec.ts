@@ -157,6 +157,22 @@ describe('Application foundation (e2e)', () => {
       });
   });
 
+  it('allows preflight and exposes invoice and retry headers on cross-origin responses', async () => {
+    const origin = 'http://localhost:5173';
+    const route = '/api/v1/health/live';
+    await request(app!.getHttpServer())
+      .options(route)
+      .set('Origin', origin)
+      .set('Access-Control-Request-Method', 'GET')
+      .expect(204)
+      .expect('Access-Control-Allow-Origin', origin);
+
+    const response = await request(app!.getHttpServer()).get(route).set('Origin', origin).expect(200);
+    expect(response.headers['access-control-expose-headers']?.split(/,\s*/u)).toEqual(
+      expect.arrayContaining(['Content-Disposition', 'Retry-After']),
+    );
+  });
+
   it('denies protected routes by default', () => {
     return request(app!.getHttpServer())
       .get('/api/v1/protected-probe')

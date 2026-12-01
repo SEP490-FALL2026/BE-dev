@@ -1,3 +1,5 @@
+import { decodeSimInvoiceMarker } from '../../../core/simulated-invoice-marker';
+import { invoiceParsedV2Schema } from './ai-contract-v2.types';
 import type {
   AccessRequestAnalysisRequestV2,
   AccessRequestAnalysisResponseV2,
@@ -5,6 +7,7 @@ import type {
   InvoiceExtractionResponseV2,
   AnalysisParsedV2,
 } from './ai-contract-v2.types';
+import { AiServiceDocumentUnreadableError, AiServiceUnavailableError } from './ai-service.errors';
 
 const SIMULATED_PROMPT_TEXT = '[SIMULATED] Không gọi model.';
 
@@ -74,7 +77,11 @@ export function simulatedInvoiceAnswer(
   request: InvoiceExtractionRequestV2,
   elapsedMs: number,
 ): InvoiceExtractionResponseV2 {
-  const parsed = {
+  const marker = decodeSimInvoiceMarker(Buffer.from(request.document.contentBase64, 'base64'));
+  if (marker?.outcome === 'UNAVAILABLE') throw new AiServiceUnavailableError(null, null);
+  if (marker?.outcome === 'UNREADABLE') throw new AiServiceDocumentUnreadableError();
+  const marked = marker?.outcome === 'OK' ? invoiceParsedV2Schema.safeParse(marker.parsed) : null;
+  const parsed = marked?.data ?? {
     sourceText: '',
     textTruncated: false,
     pageCount: 1,

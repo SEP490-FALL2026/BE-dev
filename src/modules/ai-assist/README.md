@@ -21,6 +21,8 @@ Module đọc căn cứ hỗ trợ người duyệt Request, đọc PDF hóa đ�
 
 ## Công tắc và demo
 
+Vòng việc nền (`analysis-run.job.ts`, phân tích và đọc hóa đơn) bật mặc định ở mọi `NODE_ENV`; đặt `AI_ANALYSIS_LOOP_ENABLED=0` (hoặc `false`) để tắt, các suite test tự tắt. Timeout một lần gọi đọc từ `AI_SERVICE_TIMEOUT_MS` (mặc định 120000 ms).
+
 AI_ENABLED điều khiển việc gọi dịch vụ. AI_APPROVER_ASSIST_ENABLED bật thẻ model, AI_INVOICE_READING_ENABLED bật đọc PDF và AI_FINANCE_RECONCILIATION_ENABLED bật cột đối chiếu PDF khi công tắc tổng bật. Thẻ luật vẫn hiển thị nếu model tắt.
 
 Seed demo chỉ gọi API phân tích ở chế độ SIMULATED. Bước ai.policy dùng API Super Admin để bổ sung 1.2-08 và 1.7-08 vào POL-MF1 nếu phiên bản đang áp chưa có. Bước ai.short-reason tạo một Request mẫu chờ duyệt với lý do ngắn. Bước ai.analysis-levels ghi tỷ lệ ASK_MORE trên các hồ sơ demo, tính mỗi dòng người một lần.

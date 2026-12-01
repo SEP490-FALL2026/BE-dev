@@ -67,6 +67,8 @@ describe('the money held for a request goes back to the budget over PostgreSQL (
   const example = async () => {
     counter += 1;
     const u: Unit = await h.departmentWithHead(`P-L${counter}`);
+    // The IT Admin who grants works for this department only when in charge of it (QĐ-118d).
+    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(u, { total: 100 * M, held: 20 * M, spent: 40 * M });
 
     return u;

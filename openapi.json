@@ -64958,7 +64958,7 @@
             }
           },
           "403": {
-            "description": "Only an acting IT Admin covering the holder and recipient departments may assign or transfer the machine (DEVICE.NOT_IN_CHARGE).",
+            "description": "Only an acting IT Admin of the department of the person who holds the machine (of the receiver when it is given out of stock) may assign or transfer the machine (DEVICE.NOT_IN_CHARGE).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -144797,22 +144797,22 @@
               "context": {
                 "type": "object",
                 "additionalProperties": {},
-                "description": "The allow-listed context sent to the AI service, with opaque references (R001, C001) in place of ids. A JSON object."
+                "description": "The allow-listed AI context with opaque references (R001, C001). New invoice-reading calls store only documentId, sha256, and sizeBytes."
               },
               "promptText": {
-                "description": "The prompt that was sent to the model; null while the call has not been answered.",
+                "description": "The model prompt. Null for new invoice readings and while a call has not been answered.",
                 "type": "string",
                 "nullable": true
               },
               "rawResponse": {
-                "description": "What the model answered, as it came; null while the call has not been answered.",
+                "description": "The raw model answer. Null for new invoice readings and while a call has not been answered.",
                 "type": "string",
                 "nullable": true
               },
               "parsed": {
                 "type": "object",
                 "additionalProperties": {},
-                "description": "The output of the AI service as it parsed it, a JSON object; null when it did not answer or could not parse it.",
+                "description": "The parsed model answer. Null for new invoice readings and when no model answer could be parsed.",
                 "nullable": true
               },
               "result": {
@@ -144910,7 +144910,8 @@
                     "maxItems": 3,
                     "type": "array",
                     "items": { "type": "string", "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT"] }
-                  }
+                  },
+                  "basis": { "type": "string", "enum": ["AT_CONFIRMATION", "CURRENT"] }
                 },
                 "required": ["rows", "flags"],
                 "additionalProperties": false
@@ -144938,6 +144939,7 @@
                 "properties": {
                   "analysisId": { "type": "string", "format": "uuid", "nullable": true },
                   "level": { "type": "string", "enum": ["NO_ISSUE_FOUND", "CONSIDER", "ASK_MORE"] },
+                  "levelLabel": { "type": "string" },
                   "modelStatus": { "type": "string", "enum": ["OFF", "PENDING", "DONE", "FAILED"] },
                   "simulated": { "type": "boolean" },
                   "provisional": { "type": "boolean" },
@@ -145102,6 +145104,7 @@
                 "properties": {
                   "analysisId": { "type": "string", "format": "uuid", "nullable": true },
                   "level": { "type": "string", "enum": ["NO_ISSUE_FOUND", "CONSIDER", "ASK_MORE"] },
+                  "levelLabel": { "type": "string" },
                   "modelStatus": { "type": "string", "enum": ["OFF", "PENDING", "DONE", "FAILED"] },
                   "simulated": { "type": "boolean" },
                   "provisional": { "type": "boolean" },
@@ -145288,6 +145291,7 @@
                     "stepKind": { "type": "string", "enum": ["NEED", "SPEND"] },
                     "ticketRef": { "type": "string", "format": "uuid", "nullable": true },
                     "level": { "type": "string", "enum": ["NO_ISSUE_FOUND", "CONSIDER", "ASK_MORE"] },
+                    "levelLabel": { "type": "string" },
                     "provisional": { "type": "boolean" },
                     "mainFinding": {
                       "type": "object",
@@ -148543,6 +148547,19 @@
                           "questionCode": { "type": "string" },
                           "factCode": { "type": "string", "enum": ["SAME_GROUP_HELD"] },
                           "heldPlanName": { "type": "string" },
+                          "heldPlans": {
+                            "maxItems": 499,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "planId": { "type": "string", "format": "uuid" },
+                                "planName": { "type": "string" }
+                              },
+                              "required": ["planId", "planName"],
+                              "additionalProperties": false
+                            }
+                          },
                           "groupName": { "type": "string" },
                           "employeeId": { "type": "string", "format": "uuid" }
                         },
@@ -148612,6 +148629,19 @@
                           "questionCode": { "type": "string" },
                           "factCode": { "type": "string", "enum": ["SAME_GROUP_HELD"] },
                           "heldPlanName": { "type": "string" },
+                          "heldPlans": {
+                            "maxItems": 499,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "planId": { "type": "string", "format": "uuid" },
+                                "planName": { "type": "string" }
+                              },
+                              "required": ["planId", "planName"],
+                              "additionalProperties": false
+                            }
+                          },
                           "groupName": { "type": "string" },
                           "employeeId": { "type": "string", "format": "uuid" }
                         },
@@ -152000,6 +152030,19 @@
                           "questionCode": { "type": "string" },
                           "factCode": { "type": "string", "enum": ["SAME_GROUP_HELD"] },
                           "heldPlanName": { "type": "string" },
+                          "heldPlans": {
+                            "maxItems": 499,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "planId": { "type": "string", "format": "uuid" },
+                                "planName": { "type": "string" }
+                              },
+                              "required": ["planId", "planName"],
+                              "additionalProperties": false
+                            }
+                          },
                           "groupName": { "type": "string" },
                           "employeeId": { "type": "string", "format": "uuid" }
                         },

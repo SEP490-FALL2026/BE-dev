@@ -12,6 +12,7 @@ describe('requests over HTTP: from an approved request to a granted seat (integr
   beforeAll(async () => {
     await h.start();
     design = await h.departmentWithUnit('P-DES');
+    await h.setItAdminInCharge(design, { employeeId: h.it1.employeeId, account: h.it1 });
     head = await h.staff(design, 'DES-H1');
     await h.makeHead(design, head);
     spender = await h.staff(await h.departmentWithUnit('P-EXE'), 'EXE-C1');

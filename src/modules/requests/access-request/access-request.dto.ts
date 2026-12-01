@@ -4,7 +4,7 @@ import { responseBusinessDate } from '../../../infrastructure/http/dto/business-
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { READABLE_CANCEL_CAUSES } from './group-request.types';
 import { checklistBodySchema } from '../../policies/public/policy-checklist.types';
-import { LIMIT_EXEMPTIONS } from './access-request.types';
+import { LIMIT_EXEMPTIONS, MAX_CROSS_CHECK_CANDIDATES } from './access-request.types';
 
 /**
  * Why a request was left out of the limits (`QĐ-110q`: `TRANSFER_GRACE`, the person asked again in the grace of a transfer for software they hold: left out of
@@ -51,6 +51,10 @@ export const crossCheckMismatchSchema = z.strictObject({
   questionCode: z.string(),
   factCode: z.literal('SAME_GROUP_HELD'),
   heldPlanName: z.string().optional(),
+  heldPlans: z
+    .array(z.strictObject({ planId: z.uuid(), planName: z.string() }))
+    .max(MAX_CROSS_CHECK_CANDIDATES)
+    .optional(),
   groupName: z.string().optional(),
   employeeId: z.uuid().optional(),
 });

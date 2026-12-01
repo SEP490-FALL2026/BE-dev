@@ -11,6 +11,7 @@ import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-
 import { RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { PurchaseInvoiceReconciliationSnapshotHook } from '../public/requests.extension-points';
 import { PurchaseInvoiceConfirmationService } from './confirmation/purchase-invoice-confirmation.service';
 import { PurchaseInvoiceReturnBodyDto } from './purchase-invoice-decision.dto';
 import { PurchaseInvoiceIdParamDto, PurchaseInvoiceResponseDto } from './purchase-invoice.dto';
@@ -42,6 +43,7 @@ export class PurchaseInvoiceDecisionsController {
   constructor(
     private readonly decisions: PurchaseInvoiceConfirmationService,
     private readonly queries: PurchaseInvoiceQueryService,
+    private readonly reconciliation: PurchaseInvoiceReconciliationSnapshotHook,
   ) {}
 
   @Post(':id/confirmation')
@@ -77,7 +79,7 @@ export class PurchaseInvoiceDecisionsController {
   )
   async confirm(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: PurchaseInvoiceIdParamDto) {
     try {
-      return await this.queries.detailOf(await this.decisions.confirm(actor, params.id));
+      return await this.queries.detailOf(await this.decisions.confirm(actor, params.id, this.reconciliation));
     } catch (error) {
       throw toPurchaseInvoiceApiException(error);
     }

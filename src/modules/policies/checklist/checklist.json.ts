@@ -7,6 +7,7 @@ const answerSchema = z.strictObject({
   check: z.enum(['SYSTEM', 'PERSON']),
   systemResult: z.enum(['PASS', 'FAIL', 'NOT_CHECKED']).optional(),
   confirmedNote: z.string().min(1).max(500).nullable().optional(),
+  heldPlans: z.array(z.strictObject({ planId: z.uuid(), planName: z.string() })).optional(),
 });
 
 export type DecisionChecklistAnswer = z.output<typeof answerSchema>;

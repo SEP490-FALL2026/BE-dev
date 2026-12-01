@@ -39,6 +39,7 @@ describe('the window and the IT extension of a renewal (integration, real Postgr
   const holder = async (endsIn: number) => {
     counter += 1;
     const unit = await h.departmentWithHead(`P-RW${counter}`);
+    await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
     const end = h.inDays(endsIn);
     const assignmentId = await h.seatOf(unit.member, { planId: internalPlan }, { expectedEndDate: end });
 

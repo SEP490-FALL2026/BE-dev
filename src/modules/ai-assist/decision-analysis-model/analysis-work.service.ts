@@ -1,8 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { RequestsDecisionFactsApi } from '../../requests/public/requests-decision-facts.api';
 import type { AiProviderMode } from '../ai-service/ai-service.types';
+import { AiServiceClients } from '../ai-service/ai-service-clients.service';
+import { BREAKER_WINDOW_MS } from '../ai-service/provider-breaker.policy';
 import { DecisionAnalysisInputsService } from '../decision-analysis/decision-analysis-inputs.service';
 import { ProviderModeService } from '../invocation/provider-mode.service';
 import {
@@ -24,7 +26,9 @@ function subjectOf(step: AnalysisStep): { kind: 'REQUEST' | 'GROUP' | 'TICKET'; 
 
 @Injectable()
 export class AnalysisWorkService {
+  private readonly logger = new Logger(AnalysisWorkService.name);
   private cursor: ScanPage['next'] = null;
+  private lastConfigurationWarningAt = Number.NEGATIVE_INFINITY;
 
   constructor(
     private readonly parameters: OperatingParametersApi,
@@ -32,6 +36,7 @@ export class AnalysisWorkService {
     private readonly facts: DecisionAnalysisInputsService,
     private readonly requests: RequestsDecisionFactsApi,
     private readonly work: RequestAnalysisRepo,
+    private readonly clients: AiServiceClients,
   ) {}
 
   async mode(): Promise<AiProviderMode | null> {
@@ -39,7 +44,19 @@ export class AnalysisWorkService {
       this.parameters.getValue('AI_ENABLED'),
       this.parameters.getValue('AI_APPROVER_ASSIST_ENABLED'),
     ]);
-    return enabled === 'ON' && feature === 'ON' ? this.modes.current('ACCESS_REQUEST_ANALYSIS') : null;
+    if (enabled !== 'ON' || feature !== 'ON') return null;
+    const mode = await this.modes.current('ACCESS_REQUEST_ANALYSIS');
+    return this.configured(mode) ? mode : null;
+  }
+
+  private configured(mode: AiProviderMode): boolean {
+    if (mode !== 'MODEL' || this.clients.forMode(mode).configured()) return true;
+    const now = Date.now();
+    if (now - this.lastConfigurationWarningAt >= BREAKER_WINDOW_MS) {
+      this.logger.warn('AI decision analysis is unavailable because the MODEL provider is not configured.');
+      this.lastConfigurationWarningAt = now;
+    }
+    return false;
   }
 
   async enqueueStep(step: AnalysisStep, providerMode?: AiProviderMode) {
@@ -120,6 +137,7 @@ export class AnalysisWorkService {
   }
 
   async admit(work: NewRequestAnalysis) {
+    if (!this.configured(work.providerMode)) return null;
     const failed = await this.work.latestFailed(work);
     if (!failed || failed.errorCode === 'AI.SOURCE_STALE') return this.work.insertPending(work);
     if (failed.attempt === 1 && failed.errorCode !== null && retryable.has(failed.errorCode)) {

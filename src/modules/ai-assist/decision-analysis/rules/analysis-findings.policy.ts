@@ -7,6 +7,7 @@ import {
   type AnalysisReadings,
   type FactReading,
 } from '../decision-analysis.types';
+import { termReadingOf } from '../analysis-term.policy';
 
 export const REASON_MIN_CHARS = 20;
 export interface AnalysisFinding {
@@ -70,9 +71,15 @@ function reasonFindings(source: AnalysisFacts, readings: AnalysisReadings | null
     }
     results.push(result);
   }
-  const contradiction = readings?.facts?.find((item) => item.factCode === 'TERM' && item.relation === 'CONTRADICTS');
-  if (contradiction && source.facts.some((item) => item.code === 'TERM')) {
-    results.push(finding('REASON_CONTRADICTS_DATA', 'ASK_MORE', 'TERM', contradiction));
+  const term = termReadingOf(source);
+  if (term?.relation === 'CONTRADICTS') {
+    results.push(
+      finding('REASON_CONTRADICTS_DATA', 'ASK_MORE', 'TERM', {
+        factCode: 'TERM',
+        relation: term.relation,
+        quote: term.quote ?? undefined,
+      }),
+    );
   }
   return results;
 }

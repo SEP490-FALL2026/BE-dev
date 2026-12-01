@@ -37,10 +37,23 @@ type FactSources = {
 };
 
 function buildFacts(row: RequestSource, sources: FactSources): AnalysisFact[] {
-  return filterByRole(
+  const facts = filterByRole(
     [...requestFacts(row, sources.fetchedAt), ...budgetFacts(row, sources), ...inventoryFacts(row, sources)],
     row.role,
   );
+  const seen = new Set<string>();
+  return facts.filter((entry) => {
+    // Open requests carry the peer identity used to build pair tasks.
+    const key = JSON.stringify([
+      entry.code,
+      entry.label,
+      entry.requestId,
+      entry.code === 'EXISTING_UNUSED' ? entry.planId : null,
+    ]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 function requestFacts(row: RequestSource, fetchedAt: string): AnalysisFact[] {

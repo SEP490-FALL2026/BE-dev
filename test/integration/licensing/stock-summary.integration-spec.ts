@@ -45,6 +45,8 @@ describe('the stock of the plans by what they give out, over HTTP (integration, 
   };
   const plans: Record<keyof typeof subs, string> = { seats: '', flat: '', others: '', keys: '', rights: '' };
   const code = () => `E-STK-${(counter += 1)}`;
+  /** The plans that give out something to count: a K1 plan has no subscription, so no stock and no row (QĐ-115m). */
+  const counted = (): string[] => Object.values(plans).filter((planId) => planId !== plans.rights);
 
   const get = (query: Record<string, string | number> = { pageSize: 100 }, account: ApiAccount = h.it1) =>
     request(h.server()).get('/api/v1/stock-summary').query(query).set(h.as(account));
@@ -119,9 +121,9 @@ describe('the stock of the plans by what they give out, over HTTP (integration, 
     // K2 that the other IT Admin answers for.
     subs.others = await h.subscription(5, 'K2');
     await request(h.server())
-      .patch(`/api/v1/subscriptions/${subs.others}`)
-      .set(h.as(h.it1))
-      .send({ responsibleItAdminEmployeeId: itTwo })
+      .post(`/api/v1/subscriptions/${subs.others}/responsible-it-admin`)
+      .set('Authorization', `Bearer ${h.admin}`)
+      .send({ employeeId: itTwo, reason: 'Stock fixture owner' })
       .expect(200);
     await h.seat({ subscriptionId: subs.others }, code());
     // K4: four keys imported, two given to a seat and one of the others taken out of the store.
@@ -173,18 +175,14 @@ describe('the stock of the plans by what they give out, over HTTP (integration, 
       expect((await rowOf(plans.keys))?.stock).toEqual({ kind: 'KEYS', inStore: 1, assigned: 2, withdrawn: 1 });
     });
 
-    it('counts the people who hold the personal account of a K1 plan, with no figure of a free seat', async () => {
-      expect((await rowOf(plans.rights))?.stock).toEqual({ kind: 'HOLDERS', holders: 2 });
-    });
-
     it('gives the logo the IT Admin pasted for the application, null for one with none', async () => {
       await h.ctx.sql.query(
         `UPDATE applications SET logo_url = 'https://cdn.example.com/rights.png'
           WHERE id = (SELECT application_id FROM plans WHERE id = $1)`,
-        [plans.rights],
+        [plans.others],
       );
 
-      expect((await rowOf(plans.rights))?.plan.logoUrl).toBe('https://cdn.example.com/rights.png');
+      expect((await rowOf(plans.others))?.plan.logoUrl).toBe('https://cdn.example.com/rights.png');
       expect((await rowOf(plans.keys))?.plan.logoUrl).toBeNull();
     });
 
@@ -198,7 +196,7 @@ describe('the stock of the plans by what they give out, over HTTP (integration, 
   });
 
   describe('which plans are listed', () => {
-    it('lists one row for each plan that gives out seats, keys or accounts and has a subscription to give from, none for a draft, an ended subscription or an internal plan', async () => {
+    it('lists one row for each plan that gives out seats or keys and has a subscription to give from, none for a K1 plan, a draft, an ended subscription or an internal plan', async () => {
       const draft = await h.draftSubscription('K2');
       const ended = await h.subscription(3, 'K2');
       await h.ctx.sql.query(`UPDATE subscriptions SET end_date = $2 WHERE id = $1`, [ended, addDays(h.today(), -1)]);
@@ -206,8 +204,8 @@ describe('the stock of the plans by what they give out, over HTTP (integration, 
 
       const listed = (await pageOf()).items.map((row) => row.plan.planId);
 
-      expect([...listed].sort()).toEqual(Object.values(plans).sort());
-      for (const absent of [await h.planOf(draft), await h.planOf(ended), internal]) {
+      expect([...listed].sort()).toEqual(counted().sort());
+      for (const absent of [await h.planOf(draft), await h.planOf(ended), internal, plans.rights]) {
         expect(listed).not.toContain(absent);
       }
     });
@@ -217,16 +215,12 @@ describe('the stock of the plans by what they give out, over HTTP (integration, 
       const names = whole.items.map((row) =>
         `${row.plan.applicationName}/${row.plan.planName}`.replace(/\s/g, '').toLowerCase(),
       );
-      const pages = [
-        await pageOf({ pageSize: 2, page: 1 }),
-        await pageOf({ pageSize: 2, page: 2 }),
-        await pageOf({ pageSize: 2, page: 3 }),
-      ];
+      const pages = [await pageOf({ pageSize: 2, page: 1 }), await pageOf({ pageSize: 2, page: 2 })];
 
       expect(names).toEqual([...names].sort());
-      expect(pages.map((page) => page.items.length)).toEqual([2, 2, 1]);
+      expect(pages.map((page) => page.items.length)).toEqual([2, 2]);
       for (const page of pages) {
-        expect(page.pagination).toMatchObject({ totalItems: 5, totalPages: 3, pageSize: 2 });
+        expect(page.pagination).toMatchObject({ totalItems: 4, totalPages: 2, pageSize: 2 });
       }
       expect(pages.flatMap((page) => page.items.map((row) => row.plan.planId))).toEqual(
         whole.items.map((row) => row.plan.planId),
@@ -249,16 +243,16 @@ describe('the stock of the plans by what they give out, over HTTP (integration, 
       expect(ofOther.items[0].stock).toEqual({ kind: 'SEATS', purchased: 5, assigned: 1, free: 4, revoking: 0 });
       expect(ofFirst.items.map((row) => row.plan.planId)).not.toContain(plans.others);
       expect(ofFirst.items.map((row) => row.plan.planId).sort()).toEqual(
-        Object.values(plans)
+        counted()
           .filter((planId) => planId !== plans.others)
           .sort(),
       );
-      expect(ofFirst.pagination.totalItems).toBe(4);
+      expect(ofFirst.pagination.totalItems).toBe(3);
     });
 
     it('lists every plan for false, absent, and for another IT Admin without mine', async () => {
-      expect((await pageOf({ mine: 'false' })).pagination.totalItems).toBe(5);
-      expect((await pageOf({}, itTwoAccount)).pagination.totalItems).toBe(5);
+      expect((await pageOf({ mine: 'false' })).pagination.totalItems).toBe(4);
+      expect((await pageOf({}, itTwoAccount)).pagination.totalItems).toBe(4);
     });
   });
 

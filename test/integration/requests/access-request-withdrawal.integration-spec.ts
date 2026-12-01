@@ -69,6 +69,7 @@ describe('the requester withdraws a request that is still waiting over PostgreSQ
   const example = async (): Promise<Unit> => {
     counter += 1;
     const u = await h.departmentWithHead(`P-W${counter}`);
+    await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
     await h.budgetFor(u, { total: 100 * M, held: 20 * M, spent: 40 * M });
 
     return u;

@@ -4,6 +4,13 @@ import { Prisma, type RequestAnalysis } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AiProviderMode } from '../ai-service/ai-service.types';
+import {
+  claimNextSql,
+  expirePendingSql,
+  expireRunningSql,
+  notBeforeSql,
+  releaseToPendingSql,
+} from './ai-job-queue.repo';
 import { requestAnalysisReadingsJson, type CheckedAiPayload } from './invocation-content.json';
 
 export interface NewRequestAnalysis {
@@ -55,7 +62,7 @@ export class RequestAnalysisRepo {
   async insertPending(input: NewRequestAnalysis, tx?: DbTx): Promise<RequestAnalysisRecord | null> {
     const db = tx ?? this.prisma;
     await db.$executeRaw`INSERT INTO request_analyses (id, organization_id, subject_kind, subject_id, step_id, step_kind, fingerprint, provider_mode, attempt, not_before, status)
-      VALUES (${randomUUID()}::uuid, ${input.organizationId}::uuid, ${input.subjectKind}, ${input.subjectId}::uuid, ${input.stepId}::uuid, ${input.stepKind}, ${input.fingerprint}, ${input.providerMode}::"AiProviderMode", ${input.attempt}::smallint, now() + CASE WHEN ${input.attempt}::int=2 THEN interval '30 seconds' ELSE interval '0 seconds' END, 'PENDING')
+      VALUES (${randomUUID()}::uuid, ${input.organizationId}::uuid, ${input.subjectKind}, ${input.subjectId}::uuid, ${input.stepId}::uuid, ${input.stepKind}, ${input.fingerprint}, ${input.providerMode}::"AiProviderMode", ${input.attempt}::smallint, ${notBeforeSql(input.attempt)}, 'PENDING')
       ON CONFLICT (organization_id, subject_kind, subject_id, fingerprint, provider_mode) WHERE status IN ('PENDING','RUNNING','DONE') DO NOTHING`;
     return this.findLive(input, tx);
   }
@@ -81,11 +88,7 @@ export class RequestAnalysisRepo {
   }
 
   async claimNext(): Promise<RequestAnalysisRecord | null> {
-    const rows = await this.prisma.$queryRaw<
-      RequestAnalysis[]
-    >(Prisma.sql`UPDATE request_analyses SET status='RUNNING', started_at=now()
-      WHERE id=(SELECT id FROM request_analyses WHERE status='PENDING' AND not_before<=now() ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
-      AND status='PENDING' RETURNING ${columns}`);
+    const rows = await this.prisma.$queryRaw<RequestAnalysis[]>(claimNextSql('request_analyses', columns));
     return rows[0] ? decode(rows[0]) : null;
   }
 
@@ -118,32 +121,26 @@ export class RequestAnalysisRepo {
     return count === 1;
   }
 
-  async releaseToPending(id: string, tx?: DbTx): Promise<boolean> {
+  async releaseToPending(
+    id: string,
+    tx?: DbTx,
+    delaySeconds?: number,
+    deferredForConfiguration = false,
+  ): Promise<boolean> {
     return (
-      (
-        await (tx ?? this.prisma).requestAnalysis.updateMany({
-          where: { id, status: 'RUNNING' },
-          data: { status: 'PENDING', invocationId: null, startedAt: null, finishedAt: null, errorCode: null },
-        })
-      ).count === 1
+      (await (tx ?? this.prisma).$executeRaw(
+        releaseToPendingSql('request_analyses', id, delaySeconds, deferredForConfiguration),
+      )) === 1
     );
   }
 
   async expireRunning(tx?: DbTx): Promise<RequestAnalysisRecord[]> {
-    const rows = await (tx ?? this.prisma).$queryRaw<
-      RequestAnalysis[]
-    >(Prisma.sql`UPDATE request_analyses SET status='FAILED', error_code='AI.PROVIDER_TIMEOUT', finished_at=now()
-      WHERE status='RUNNING' AND started_at<now()-interval '150 seconds' RETURNING ${columns}`);
+    const rows = await (tx ?? this.prisma).$queryRaw<RequestAnalysis[]>(expireRunningSql('request_analyses', columns));
     return rows.map(decode);
   }
 
   async expirePending(tx?: DbTx): Promise<RequestAnalysisRecord[]> {
-    const rows = await (tx ?? this.prisma).$queryRaw<
-      RequestAnalysis[]
-    >(Prisma.sql`UPDATE request_analyses SET status='FAILED', error_code='AI.QUEUE_EXPIRED', finished_at=now()
-      WHERE status='PENDING' AND created_at<now()-interval '15 minutes'
-      AND NOT EXISTS (SELECT 1 FROM request_analyses WHERE started_at>now()-interval '150 seconds')
-      AND NOT EXISTS (SELECT 1 FROM purchase_invoice_readings WHERE started_at>now()-interval '150 seconds') RETURNING ${columns}`);
+    const rows = await (tx ?? this.prisma).$queryRaw<RequestAnalysis[]>(expirePendingSql('request_analyses', columns));
     return rows.map(decode);
   }
 }

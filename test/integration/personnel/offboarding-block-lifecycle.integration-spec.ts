@@ -26,6 +26,7 @@ describe('the block of a departure over its life (integration, real PostgreSQL)'
   beforeAll(async () => {
     await h.start();
     des = await h.departmentWithUnit('P-BL');
+    await h.setItAdminInCharge(des, { employeeId: h.it1.employeeId, account: h.it1 });
   }, 300000);
 
   afterAll(async () => {

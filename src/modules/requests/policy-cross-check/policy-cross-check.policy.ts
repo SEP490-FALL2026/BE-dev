@@ -1,4 +1,5 @@
 import type { ChecklistDecision } from '../../policies/public/policy-checklist.types';
+import { MAX_CROSS_CHECK_CANDIDATES } from '../access-request/access-request.types';
 import type { CrossCheckConfirmation, CrossCheckResult, CrossCheckSource } from './policy-cross-check.types';
 
 export function crossCheckKey(requestId: string, lineEmployeeId?: string | null): string {
@@ -14,17 +15,23 @@ export function evaluateCrossChecks(sources: readonly CrossCheckSource[]): Cross
       answer: source.answer,
     };
     if (source.planId === null) return { ...base, systemResult: 'PASS', factCode: 'DATA_MISSING' };
-    if (source.truncated || source.similarPlanIds.length >= 500) {
+    if (source.truncated || source.similarPlanIds.length > MAX_CROSS_CHECK_CANDIDATES) {
       return { ...base, systemResult: 'NOT_CHECKED', factCode: 'DATA_MISSING' };
     }
     const similar = new Set(source.similarPlanIds);
-    const held = source.heldPlanIds.find((id) => id !== source.planId && similar.has(id));
-    return held
+    const held = [...new Set(source.heldPlanIds)].filter((id) => id !== source.planId && similar.has(id));
+    const heldPlans = held.flatMap((planId) => {
+      const planName = source.heldPlanNames.get(planId);
+      return planName === undefined ? [] : [{ planId, planName }];
+    });
+    return held.length
       ? {
           ...base,
           systemResult: 'FAIL',
           factCode: 'SAME_GROUP_HELD',
-          heldPlanName: source.heldPlanNames.get(held),
+          heldPlanName: source.heldPlanNames.get(held[0]),
+          ...(heldPlans.length === 0 ? {} : { heldPlans }),
+          ...(source.employeeId === undefined ? {} : { employeeId: source.employeeId }),
           groupName: source.groupName ?? undefined,
         }
       : { ...base, systemResult: 'PASS', factCode: 'SAME_GROUP_HELD' };
@@ -54,6 +61,7 @@ export function mismatchEvidenceOf(item: CrossCheckResult) {
     questionCode: item.questionCode,
     factCode: 'SAME_GROUP_HELD' as const,
     ...(item.heldPlanName === undefined ? {} : { heldPlanName: item.heldPlanName }),
+    ...(item.heldPlans === undefined ? {} : { heldPlans: [...item.heldPlans] }),
     ...(item.groupName === undefined ? {} : { groupName: item.groupName }),
     ...(item.lineEmployeeId === null ? {} : { employeeId: item.lineEmployeeId }),
   };

@@ -18,19 +18,17 @@ const contentSchema = z.strictObject({
   }),
   context: z.record(z.string(), z.unknown()).meta({
     description:
-      'The allow-listed context sent to the AI service, with opaque references (R001, C001) in place of ids. A JSON object.',
+      'The allow-listed AI context with opaque references (R001, C001). New invoice-reading calls store only documentId, sha256, and sizeBytes.',
   }),
   promptText: z
     .string()
     .nullable()
-    .meta({ description: 'The prompt that was sent to the model; null while the call has not been answered.' }),
-  rawResponse: z
-    .string()
-    .nullable()
-    .meta({ description: 'What the model answered, as it came; null while the call has not been answered.' }),
+    .meta({ description: 'The model prompt. Null for new invoice readings and while a call has not been answered.' }),
+  rawResponse: z.string().nullable().meta({
+    description: 'The raw model answer. Null for new invoice readings and while a call has not been answered.',
+  }),
   parsed: z.record(z.string(), z.unknown()).nullable().meta({
-    description:
-      'The output of the AI service as it parsed it, a JSON object; null when it did not answer or could not parse it.',
+    description: 'The parsed model answer. Null for new invoice readings and when no model answer could be parsed.',
   }),
   result: z.record(z.string(), z.unknown()).nullable().meta({
     description:

@@ -63,13 +63,6 @@ describe('decision-analysis rules', () => {
     ['reserve', [fact('RESERVE_USED')], null, 'BUDGET_WATCH', 'CONSIDER'],
     ['budget', [fact('BUDGET_AFTER', { value: 'USES_RESERVE' })], null, 'BUDGET_WATCH', 'CONSIDER'],
     ['stock', [fact('STOCK_FREE', { value: 3 })], null, 'STOCK_AVAILABLE', 'NO_ISSUE_FOUND'],
-    [
-      'contrary term',
-      [fact('TERM')],
-      { facts: [{ factCode: 'TERM', relation: 'CONTRADICTS' }] },
-      'REASON_CONTRADICTS_DATA',
-      'ASK_MORE',
-    ],
   ] satisfies [string, AnalysisFact[], AnalysisReadings | null, string, string][])(
     'derives %s at the specified level',
     (_name, facts, readings, code, level) => {
@@ -78,6 +71,24 @@ describe('decision-analysis rules', () => {
       expect(levelOf(findings)).toBe(level);
     },
   );
+
+  it('uses the term and reason directly even without model readings', () => {
+    const source = {
+      ...request,
+      businessReason: 'Cần phần mềm cho dự án trong hai tháng',
+      facts: [fact('TERM', { value: 12 })],
+    };
+    const term = findingsOf(source, null).find((finding) => finding.code === 'REASON_CONTRADICTS_DATA');
+    expect(term).toMatchObject({ level: 'ASK_MORE', aiReading: { quote: 'hai tháng' } });
+    expect(
+      findingsOf(
+        { ...source, facts: [fact('TERM', { value: null })] },
+        {
+          facts: [{ factCode: 'TERM', relation: 'CONTRADICTS' }],
+        },
+      ),
+    ).toEqual([]);
+  });
 
   it('combines a short reason and an independently detected duplicate into ASK_MORE', () => {
     const findings = findingsOf({ ...request, businessReason: 'Need license', facts: [fact('SAME_GROUP_HELD')] }, null);

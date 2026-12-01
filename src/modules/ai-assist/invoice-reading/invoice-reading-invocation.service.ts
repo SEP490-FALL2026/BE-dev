@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { aiInvocationEvent } from '../invocation/invocation-audit-event.mapper';
+import { AI_JOB_TIMING, CONFIGURATION_DEFERRAL } from '../invocation/ai-job-queue.types';
 import { AiInvocationHistoryStore } from '../invocation/invocation-history-store.types';
 import { AiInvocationRepo } from '../invocation/invocation.repo';
 import {
@@ -18,6 +20,12 @@ import {
   type InvoiceCallSource,
 } from './invoice-reading.types';
 
+type AddSuggestions = (
+  row: InvoiceReadingRecord,
+  fields: NonNullable<InvoiceCallResult['fields']>,
+  tx: DbTx,
+) => Promise<void>;
+
 @Injectable()
 export class InvoiceReadingInvocationService {
   constructor(
@@ -30,6 +38,12 @@ export class InvoiceReadingInvocationService {
 
   admit(row: InvoiceReadingRecord, source: InvoiceCallSource): Promise<string | null> {
     const at = new Date();
+    const bytes = Buffer.from(source.document.contentBase64, 'base64');
+    const context = {
+      documentId: row.documentId,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      sizeBytes: bytes.length,
+    };
     return this.transactions
       .run(async (tx) => {
         const { id } = await this.invocations.insertRunning(tx, {
@@ -47,7 +61,7 @@ export class InvoiceReadingInvocationService {
           invocationId: id,
           organizationId: row.organizationId,
           at,
-          context: { document: source.document },
+          context,
         });
         await this.audit.record(
           tx,
@@ -69,24 +83,25 @@ export class InvoiceReadingInvocationService {
     invocationId: string,
     result: InvoiceCallResult,
     stopped: boolean,
+    addSuggestions: AddSuggestions,
   ) {
     const at = new Date();
     return this.transactions.run(async (tx) => {
-      const { outcome, fields, state } = result;
-      const updated = stopped
-        ? await this.readings.releaseToPending(row.id, tx)
-        : await this.readings.finish(row.id, { status: state, fields, errorCode: outcome.errorCode }, tx);
+      const { outcome, state, deferSeconds } = result;
+      await this.readings.lockDocument(tx, row.documentId);
+      const latest = await this.readings.findRunning(row.id, tx);
+      if (!latest) return;
+      const keepPending = stopped || deferSeconds !== undefined;
+      const updated = keepPending
+        ? await this.readings.releaseToPending(
+            row.id,
+            tx,
+            deferSeconds,
+            deferSeconds !== undefined && outcome.errorCode === CONFIGURATION_DEFERRAL,
+          )
+        : await this.completeReading(tx, latest, result, addSuggestions);
       if (!updated) return;
       await this.invocations.finish(tx, invocationId, outcome, at);
-      if (outcome.content) {
-        await this.history.recordAnswered(tx, {
-          invocationId,
-          organizationId: row.organizationId,
-          at,
-          context: { document: source.document },
-          answer: outcome.content,
-        });
-      }
       await this.audit.record(
         tx,
         aiInvocationEvent(
@@ -98,8 +113,21 @@ export class InvoiceReadingInvocationService {
           { providerMode: row.providerMode, status: outcome.status, errorCode: outcome.errorCode },
         ),
       );
-      if (!stopped && outcome.errorCode) await this.retry(row, outcome.errorCode, tx);
+      if (!keepPending && outcome.errorCode) await this.retry(latest, outcome.errorCode, tx);
     });
+  }
+
+  private async completeReading(
+    tx: DbTx,
+    latest: InvoiceReadingRecord,
+    result: InvoiceCallResult,
+    addSuggestions: AddSuggestions,
+  ) {
+    const { fields, state, outcome } = result;
+    if (fields) await addSuggestions(latest, fields, tx);
+    const subscriptionId = subscriptionOf(latest);
+    const stored = fields && subscriptionId !== undefined ? { ...fields, subscriptionId } : fields;
+    return this.readings.finish(latest.id, { status: state, fields: stored, errorCode: outcome.errorCode }, tx);
   }
 
   async failBeforeCalling(row: InvoiceReadingRecord, code: string) {
@@ -111,7 +139,12 @@ export class InvoiceReadingInvocationService {
       const expired = await this.readings.expireRunning(tx);
       for (const row of expired) {
         if (row.invocationId) {
-          await this.invocations.expire(tx, row.invocationId, new Date(at.getTime() - 150_000), at);
+          await this.invocations.expire(
+            tx,
+            row.invocationId,
+            new Date(at.getTime() - AI_JOB_TIMING.runningStuckSeconds * 1000),
+            at,
+          );
         }
       }
       for (const row of [...expired, ...(await this.readings.expirePending(tx))]) {

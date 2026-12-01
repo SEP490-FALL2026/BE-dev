@@ -65,7 +65,7 @@ describe('the usage sources of a contract, over HTTP (integration, real PostgreS
   }
 
   it('shows Finance and the IT Admin the sources of the applications of the contract, each once, and the sources of no other application', async () => {
-    const { contractId, subscriptions } = await contractWithApplications('Vendor AC15', ['K2', 'K4']);
+    const { contractId, subscriptions } = await contractWithApplications('Vendor AC15', ['K2', 'K2']);
     const [first, second] = subscriptions;
     // A second subscription of the first application: the application stays one application.
     const again = await h.subscriptionOfVendor('Vendor AC15', 'K2', first.applicationId);
@@ -119,7 +119,7 @@ describe('the usage sources of a contract, over HTTP (integration, real PostgreS
   });
 
   it('pages the sources in a fixed order: no source twice and none missed across the pages', async () => {
-    const { contractId, subscriptions } = await contractWithApplications('Vendor Pages AC15', ['K2', 'K4']);
+    const { contractId, subscriptions } = await contractWithApplications('Vendor Pages AC15', ['K2', 'K2']);
     const made = [
       await sourceOf(subscriptions[0].applicationId, 'One'),
       await sourceOf(subscriptions[0].applicationId, 'Two'),
