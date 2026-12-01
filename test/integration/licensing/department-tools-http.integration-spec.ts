@@ -137,6 +137,7 @@ describe('the tools a department uses (US-03-06 AC-13, AC-17, F22, integration, 
     await legacyServiceAccount(h.ctx.sql, {
       subscriptionId: githubSubscription,
       employeeId: d5.rows[0].id,
+      departmentId: design.id,
       identifier: 'ci-bot',
       reason: 'CI',
     });
