@@ -1,6 +1,7 @@
 import { PROVISIONING_EVIDENCE_REGISTRY_EVENTS } from './api-collection-registry-events-provisioning-evidence';
 import type { NestedClassification, RegistryEvent } from './api-collection-registry';
 import { W2_REGISTRY_EVENTS } from './api-collection-registry-events-w2';
+import { NO_TAX_PROFILE_REGISTRY_EVENTS } from './api-collection-registry-events-no-tax-profile';
 import { W8_REGISTRY_EVENTS } from './api-collection-registry-nested-w8';
 import { QD111_REGISTRY_EVENTS } from './api-collection-registry-events-qd111';
 import { REDESIGN_W3_TECH_REGISTRY_EVENTS } from './api-collection-registry-events-redesign-w3-tech';
@@ -11,7 +12,6 @@ import { W5A_B4_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b4'
 import { W5A_B5_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b5';
 import { W5A_B7_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b7';
 import { W5A_B8_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b8';
-
 import { W5A_B11_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b11';
 
 export const closedException = (
@@ -396,15 +396,5 @@ export const REGISTRY_EVENTS_SINCE_INITIAL: readonly RegistryEvent[] = [
     'added',
     '2026-11-05',
   ),
-  {
-    registry: 'nested',
-    key: 'vendorTaxProfileGet#defaultProfile.lines',
-    change: 'closed',
-    from: 'bounded',
-    finding: 'QĐ-60b',
-    item: 'g3-vendor-tax-profile',
-    date: '2026-12-02',
-    reason:
-      'vendorTaxProfileGet no longer answers defaultProfile: a vendor with no tax profile is not estimated (Owner 02/12/2026, replaces part of QĐ-60b).',
-  },
+  ...NO_TAX_PROFILE_REGISTRY_EVENTS,
 ];
