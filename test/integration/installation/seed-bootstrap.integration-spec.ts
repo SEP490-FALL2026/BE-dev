@@ -81,7 +81,17 @@ describe('seed bootstrap from an empty database (integration, real API and Postg
     expect(
       outcomes.filter((outcome) => 'refused' in outcome && outcome.refused.includes('Another apply')),
     ).toHaveLength(1);
-    expect((await ctx.sql.query("SELECT code FROM departments WHERE code = 'ADMIN'")).rowCount).toBe(1);
+    // The starting department stays (the installation records it) but is retired; the Super Admin is in no department (Owner 02/12/2026).
+    expect((await ctx.sql.query("SELECT status FROM departments WHERE code = 'ADMIN'")).rows).toEqual([
+      { status: 'INACTIVE' },
+    ]);
+    expect(
+      (
+        await ctx.sql.query(
+          `SELECT p.id FROM employee_placements p JOIN employees e ON e.id = p.employee_id WHERE e.employee_code = 'NV-SA'`,
+        )
+      ).rowCount,
+    ).toBe(0);
     expect(
       (await ctx.sql.query("SELECT role FROM role_grants WHERE role = 'SUPER_ADMIN' AND revoked_at IS NULL")).rowCount,
     ).toBe(1);

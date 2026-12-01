@@ -1,6 +1,12 @@
 import type { DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
-import { ORGANIZATION_STEPS, accountSpecsToCheck, employeeBodyOf } from './organization.steps';
+import { DemoApiError } from '../demo-api-client';
+import {
+  ORGANIZATION_STEPS,
+  accountSpecsToCheck,
+  employeeBodyOf,
+  retireStartingDepartment,
+} from './organization.steps';
 import type { DemoPerson } from '../fixture/demo-fixture.types';
 
 /** RQ-2, D-21: the end of a person's contract is a field of the employee the Super Admin writes; a request names months and is cut there. */
@@ -124,5 +130,65 @@ describe('the accounts the run checks (C-1)', () => {
     const ctx = { fixture: SHARED_DEMO_V5 } as unknown as DemoRunContext;
 
     expect(accountSpecsToCheck(ctx, new Set(['NV-ENG1'])).map((spec) => spec.employeeCode)).toContain('NV-ENG1');
+  });
+});
+
+/** Owner 02/12/2026: the Super Admin is in no department, so the starting department the installation made is retired by the API. */
+describe('the step that retires the starting department of the installation', () => {
+  const rows = (status: string) => ({
+    items: [
+      { id: 'dep-eng', code: 'ENG', name: 'Phòng Kỹ thuật', status: 'ACTIVE' },
+      { id: 'dep-admin', code: 'ADMIN', name: 'Quản trị hệ thống', status },
+    ],
+    pagination: { page: 1, totalPages: 1 },
+  });
+  const run = async (mode: 'plan' | 'apply', status: string, refuse?: DemoApiError) => {
+    const calls: string[] = [];
+    const api = {
+      call: jest.fn(async (_email: string, method: string, path: string) => {
+        calls.push(`${method} ${path}`);
+        if (method === 'POST' && refuse) throw refuse;
+        return method === 'GET' ? rows(status) : {};
+      }),
+    };
+    const ctx = { fixture: SHARED_DEMO_V5, mode, superAdminEmail: 'sa@example.test', api } as unknown as DemoRunContext;
+
+    return { outcome: await retireStartingDepartment(ctx), calls };
+  };
+
+  it('retires the ADMIN department the first time (done), and writes nothing in plan mode (planned)', async () => {
+    const applied = await run('apply', 'ACTIVE');
+    expect(applied.outcome.status).toBe('done');
+    expect(applied.calls).toContain('POST /departments/dep-admin/deactivate');
+
+    const planned = await run('plan', 'ACTIVE');
+    expect(planned.outcome.status).toBe('planned');
+    expect(planned.calls.some((call) => call.startsWith('POST'))).toBe(false);
+  });
+
+  it('is present once the department is INACTIVE, and writes nothing', async () => {
+    const again = await run('apply', 'INACTIVE');
+
+    expect(again.outcome.status).toBe('present');
+    expect(again.calls.some((call) => call.startsWith('POST'))).toBe(false);
+  });
+
+  it('is a conflict that says to reset when the department still has members (a dataset seeded before 02/12/2026)', async () => {
+    const refused = await run(
+      'apply',
+      'ACTIVE',
+      new DemoApiError('POST', '/departments/dep-admin/deactivate', 409, 'DEPARTMENT.IN_USE'),
+    );
+
+    expect(refused.outcome.status).toBe('conflict');
+    expect(refused.outcome.detail).toContain('reset');
+  });
+
+  it('comes after the employees and before the accounts the later steps read', () => {
+    const keys = ORGANIZATION_STEPS.map((step) => step.key);
+    expect(keys.indexOf('org.retire-starting-department')).toBeGreaterThan(keys.indexOf('org.employees'));
+    expect(ORGANIZATION_STEPS.find((step) => step.key === 'org.retire-starting-department')?.needs).toEqual([
+      'org.employees',
+    ]);
   });
 });

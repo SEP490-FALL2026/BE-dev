@@ -1,6 +1,6 @@
 import { InstallationInspectionApi } from '../../modules/installation/public/installation-inspection.api';
 import { InstallationApi } from '../../modules/installation/public/installation.api';
-import { INSTALLATION, installationWith } from './fixture/shared-demo-v5/installation';
+import { INSTALLATION, INSTALLATION_OPTIONS, installationWith } from './fixture/shared-demo-v5/installation';
 import type { SeedCommandArguments } from './seed.arguments';
 import type { DemoSecrets } from './seed-secrets';
 import { DemoAccountsApi } from '../../modules/installation/public/demo-accounts.api';
@@ -85,6 +85,7 @@ async function bootstrap(args: SeedCommandArguments, secrets: DemoSecrets): Prom
           operatorReference: `SEED:${args.fixture}:${args.operator}`,
         },
         secrets.superAdminPassword,
+        INSTALLATION_OPTIONS,
       );
       return 0;
     },

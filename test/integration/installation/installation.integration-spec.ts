@@ -128,6 +128,26 @@ describe('installation command use case (integration, real PostgreSQL)', () => {
     expect(everything).not.toContain('$argon2');
   });
 
+  it('with the option of the demo dataset keeps the starting department and the five records, and leaves the Super Admin in no placement (Owner 02/12/2026)', async () => {
+    await service.install(input(), PASSWORD, { superAdminUnplaced: true });
+
+    expect(await counts()).toMatchObject({
+      departments: 1,
+      employees: 1,
+      placements: 0,
+      app_users: 1,
+      audit_events: 5,
+    });
+    const department = await sql.query(`SELECT code, is_starting, status FROM departments`);
+    expect(department.rows).toEqual([{ code: 'P-ENG', is_starting: true, status: 'ACTIVE' }]);
+    const employeeAudit = await sql.query(
+      `SELECT after FROM audit_events WHERE action = 'INSTALLATION.EMPLOYEE_CREATED'`,
+    );
+    expect(employeeAudit.rows[0].after).toMatchObject({ employeeCode: 'E001', unplaced: true });
+    expect(employeeAudit.rows[0].after).not.toHaveProperty('departmentCode');
+    await expect(findPlacementCoverageViolations(sql)).resolves.toEqual([]);
+  });
+
   it('writes the eight policies with version one in force, each asking to be acknowledged, and never lets a published version change (QĐ-112b, PL-1.5)', async () => {
     const result = await service.install(input(), PASSWORD);
 

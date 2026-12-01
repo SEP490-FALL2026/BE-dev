@@ -1,8 +1,10 @@
 import type { DemoAccountSpec } from '../../../modules/installation/public/demo-accounts.types';
+import { DemoApiError } from '../demo-api-client';
 import { dayOffset } from '../demo-dates';
 import { emailOf, listAll, summarize } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoDepartment, DemoPerson, DemoPersonnelEvent } from '../fixture/demo-fixture.types';
+import { INSTALLATION } from '../fixture/shared-demo-v5/installation';
 
 type Result = { status: StepOutcome['status']; label: string };
 
@@ -335,9 +337,41 @@ async function approvalRoles(ctx: DemoRunContext): Promise<StepOutcome> {
   return summarize([await spendingApprover(ctx, ctx.fixture.approvalRoles.SPENDING_APPROVER)]);
 }
 
+/**
+ * The starting department the installation made is retired once the dataset has placed everybody (Owner 02/12/2026): the Super Admin is in no
+ * department, so `ADMIN` has nobody, and a department that stays active and empty shows two warnings (no head, no IT Admin). It is retired by the
+ * API as the Super Admin would; a second run finds it `INACTIVE`. A department that still has members is a dataset seeded before 02/12/2026 (the Super
+ * Admin was placed in it): the dataset has to be reset, never `--continue`.
+ */
+export async function retireStartingDepartment(ctx: DemoRunContext): Promise<StepOutcome> {
+  const rows = await listAll<DepartmentRow>(ctx, ctx.superAdminEmail, '/departments');
+  const found = rows.find((row) => row.code === INSTALLATION.departmentCode);
+  if (!found) return { status: 'conflict', detail: `Phòng khởi đầu ${INSTALLATION.departmentCode} không có` };
+  if (found.status === 'INACTIVE') return { status: 'present', detail: `${found.code} đã ngừng dùng` };
+  if (ctx.mode === 'plan') return { status: 'planned', detail: `ngừng dùng ${found.code}` };
+  try {
+    await ctx.api.call(ctx.superAdminEmail, 'POST', `/departments/${found.id}/deactivate`, {});
+  } catch (error) {
+    if (error instanceof DemoApiError && error.status === 409)
+      return {
+        status: 'conflict',
+        detail: `${found.code} còn thành viên hoặc việc mở (DB seed trước 02/12/2026): reset, không --continue`,
+      };
+    throw error;
+  }
+
+  return { status: 'done', detail: `${found.code} đã ngừng dùng` };
+}
+
 export const ORGANIZATION_STEPS: readonly DemoStep[] = [
   { key: 'org.departments', title: 'Phòng ban (Super Admin)', needs: [], run: departments },
   { key: 'org.employees', title: 'Nhân viên (Super Admin)', needs: ['org.departments'], run: employees },
+  {
+    key: 'org.retire-starting-department',
+    title: 'Phòng khởi đầu của lệnh cài đặt: ngừng dùng vì Super Admin không thuộc phòng nào (Super Admin)',
+    needs: ['org.employees'],
+    run: retireStartingDepartment,
+  },
   { key: 'org.accounts', title: 'Tài khoản đăng nhập (lệnh vận hành)', needs: ['org.employees'], run: accounts },
   { key: 'org.it-admins', title: 'IT Admin phụ trách phòng (Super Admin)', needs: ['org.accounts'], run: itAdmins },
   { key: 'org.heads', title: 'Trưởng phòng (Super Admin)', needs: ['org.accounts'], run: heads },
