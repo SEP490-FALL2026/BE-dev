@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import request from 'supertest';
 import { AnalysisRunService } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-run.job';
+import { invoiceExtractionResponseV2Schema } from '../../../src/modules/ai-assist/ai-service/ai-contract-v2.types';
 import { SimulatedAiServiceClient } from '../../../src/modules/ai-assist/ai-service/ai-service-simulated-client.service';
 import {
   AiServiceContextRejectedError,
@@ -17,15 +19,24 @@ const endpoint = '/api/v1/purchase-invoice-readings';
 const setting = (key: string, value: string) =>
   putOperatingParameter(h.server(), { Authorization: 'Bearer ' + h.admin }, key, value);
 
-async function document(sizeBytes: number, owner = h.it1.appUserId) {
+async function document(sizeBytes: number, owner = h.it1.appUserId, contentType = 'application/pdf') {
   const id = randomUUID();
   const key = 'documents/kept-' + id;
   const body = Buffer.alloc(sizeBytes);
-  body.write('%PDF-');
-  h.storage.put(key, { contentLength: sizeBytes, contentType: 'application/pdf', content: body });
+  if (contentType === 'application/pdf') body.write('%PDF-');
+  h.storage.put(key, { contentLength: sizeBytes, contentType, content: body });
   await h.ctx.sql.query(
-    "INSERT INTO document_attachments (id, organization_id, purpose, status, file_name, content_type, size_bytes, object_key, final_object_key, uploaded_by_app_user_id) VALUES ($1, $2, 'PURCHASE_DOCUMENT', 'PENDING_ATTACH', 'invoice.pdf', 'application/pdf', $3, $4, $5, $6)",
-    [id, h.seed.organizationId, sizeBytes, 'documents/new-' + id, key, owner],
+    "INSERT INTO document_attachments (id, organization_id, purpose, status, file_name, content_type, size_bytes, object_key, final_object_key, uploaded_by_app_user_id) VALUES ($1, $2, 'PURCHASE_DOCUMENT', 'PENDING_ATTACH', $3, $4, $5, $6, $7, $8)",
+    [
+      id,
+      h.seed.organizationId,
+      contentType.replace('application/', 'invoice.').replace('image/', 'invoice.'),
+      contentType,
+      sizeBytes,
+      'documents/new-' + id,
+      key,
+      owner,
+    ],
   );
   return id;
 }
@@ -99,6 +110,37 @@ describe('invoice reading with an uploaded PDF and a simulated client', () => {
       rawResponse: null,
       parsed: null,
     });
+  });
+
+  it('accepts PNG and shows OCR provenance in the reading, while rejecting GIF', async () => {
+    const unsupported = await post(await document(1024, h.it1.appUserId, 'image/gif')).expect(404);
+    expect(bodyOf(unsupported).error.code).toBe('INVOICE_READING.DOCUMENT_NOT_FOUND');
+
+    const parsedInvoice = invoiceExtractionResponseV2Schema.parse(
+      JSON.parse(readFileSync('test/fixtures/ai-contract-v2/invoice.response.ok.json', 'utf8')),
+    );
+    const client = h.ctx.app.get(SimulatedAiServiceClient);
+    const ocr = jest.spyOn(client, 'readInvoice').mockResolvedValue({ ...parsedInvoice, textSource: 'OCR' });
+    try {
+      const created = h.dataOf<{ readingId: string }>(
+        await post(await document(1024, h.it1.appUserId, 'image/png')).expect(202),
+      );
+      await expect(h.ctx.app.get(AnalysisRunService).runOnce()).resolves.toBe(true);
+      const result = await request(h.server())
+        .get(endpoint + '/' + created.readingId)
+        .set(h.as(h.it1))
+        .expect(200);
+      const reading = h.dataOf<{ reading: object }>(result).reading;
+      expect(reading).toMatchObject({
+        status: 'COMPLETED',
+        textSource: 'OCR',
+        simulated: true,
+        result: { fields: { unitPriceOriginal: { status: 'NEEDS_CHECK', value: '12' } } },
+      });
+      expect(JSON.stringify(reading)).not.toContain('VERIFIED');
+    } finally {
+      ocr.mockRestore();
+    }
   });
 
   it('turns DOCUMENT_UNREADABLE into a terminal NOT_READABLE result', async () => {

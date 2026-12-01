@@ -8,7 +8,7 @@ import {
 } from '../../requests/public/requests-purchase-invoice-read.api';
 import { InvoiceReadingRepo } from '../invocation/invoice-reading.repo';
 import { ProviderModeService } from '../invocation/provider-mode.service';
-import { fieldsOf } from '../invoice-reading/invoice-reading.types';
+import { fieldsOf, textSourceOf } from '../invoice-reading/invoice-reading.types';
 import { InvoiceReconciliationNotFoundError } from './invoice-reconciliation.errors';
 import { reconciliationOf } from './reconciliation.policy';
 
@@ -53,11 +53,12 @@ export class InvoiceReconciliationService {
     if (master !== 'ON' || feature !== 'ON') return null;
     const mode = await this.providers.current('PURCHASE_INVOICE_RECONCILIATION', tx);
     const ordered = [...documents].sort((a, b) => a.position - b.position);
-    const rows = await this.readings.completedByDocumentIds(
+    const completed = await this.readings.completedByDocumentIds(
       ordered.map((row) => row.documentId),
       tx,
       mode === 'SIMULATED',
     );
+    const rows = completed.filter((row) => textSourceOf(row) !== 'OCR');
     const selected = ordered.find((document) => rows.some((row) => row.documentId === document.documentId));
     if (!selected) return null;
     const candidates = rows.filter((row) => row.documentId === selected.documentId);

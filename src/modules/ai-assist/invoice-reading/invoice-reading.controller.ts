@@ -26,7 +26,7 @@ import { InvoiceReadingService } from './invoice-reading.service';
 const example = (error: Error) => errorExampleOf(toInvoiceReadingApiException(error));
 const itOnly = {
   status: HttpStatus.FORBIDDEN,
-  description: 'Only IT administrators can read invoice PDFs.',
+  description: 'Only IT administrators can read invoice files.',
   examples: [FORBIDDEN_EXAMPLE],
 } as const;
 const validation = {
@@ -42,12 +42,15 @@ export class InvoiceReadingController {
 
   @Post()
   @RequireRoles('IT_ADMIN')
-  @ApiOperation({ operationId: 'purchaseInvoiceReadingCreate', summary: 'Read a purchase invoice PDF' })
+  @ApiOperation({
+    operationId: 'purchaseInvoiceReadingCreate',
+    summary: 'Read a purchase invoice PDF or PNG/JPEG image',
+  })
   @ApiSuccessResponse(InvoiceReadingAcceptedDto, {
     status: HttpStatus.ACCEPTED,
     message: 'INVOICE_READING.STARTED',
     description:
-      'Queues the uploaded PDF for reading. An existing reading of the same file in the selected mode is returned.',
+      'Queues the uploaded PDF or PNG/JPEG image for reading. An existing reading of the same file in the selected mode is returned.',
   })
   @ApiErrorResponses(
     UNAUTHENTICATED_RESPONSE,
@@ -63,7 +66,7 @@ export class InvoiceReadingController {
     { ...validation, examples: [...validation.examples, example(new InvoiceReadingError('FILE_TOO_LARGE'))] },
     {
       status: HttpStatus.NOT_FOUND,
-      description: 'The uploaded PDF is unavailable to the caller.',
+      description: 'The uploaded invoice file is unavailable to the caller.',
       examples: [example(new InvoiceReadingError('DOCUMENT_NOT_FOUND'))],
     },
     {

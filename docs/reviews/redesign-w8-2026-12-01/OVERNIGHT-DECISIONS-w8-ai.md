@@ -12,3 +12,8 @@
 - **D-10 · R1-F4.** Quy tắc W8-AI-03 mở mạch sau năm lỗi trong cửa sổ mười phút, nghỉ năm phút rồi cho đúng một lần thử. Nếu cả sáu lần đều lỗi và năm lần đầu xảy ra liên tiếp nhanh, cửa sổ mười phút có năm lần gọi ban đầu và một lần thử nửa mở. Lần thử lỗi bắt đầu chu kỳ nghỉ năm phút mới.
 - **D-11 · R3-2.** Hậu kiểm neo trích dẫn vào tên công cụ hoặc bí danh theo bảng cố định. Ngữ cảnh gắn bí danh vào nhãn fact của hợp đồng v2 để dịch vụ Modal nhận cùng cấu trúc. Cập nhật phiên bản dấu vân tay để đọc lại kết quả cũ theo luật mới.
 - **D-12 · R3-3.** Lý do phủ định dùng hoặc sở hữu công cụ được đối chiếu với fact đang giữ gói cùng nhóm, kể cả khi AI tắt. Lưu trích dẫn gốc vào `relations` và ưu tiên kết luận tất định cho cùng người và fact.
+- **D-13 · R4-1/M-8.** Chỉ tự nâng SILENT khi người xin xác nhận trực tiếp đang dùng hoặc sở hữu công cụ. Trích dẫn lấy nguyên văn từ lý do.
+- **D-14 · R4-2/M-7.** Neo vào tên công cụ, tên gói, dạng rút gọn từ hậu tố chung và bảng bí danh. Tên gói chứa chữ số dùng được trong câu hỏi hợp lệ.
+- **D-15 · M-3.** Mỗi gói đang giữ là một fact. Khi model chỉ giải thích được một phần các gói đang giữ, thẻ vẫn hỏi thêm.
+- **D-16 · M-5.** Mạch ngắt thuộc tiến trình worker. Khi mở, mọi F4 MODEL ở trạng thái PENDING được kết thúc ngay cả khi `not_before` còn ở tương lai. F4 SIMULATED vẫn chạy.
+- **D-17 · R4-6.** Lưu `textSource` cùng JSON bản đọc. Ô có giá trị từ OCR dùng `NEEDS_CHECK`; F5 vẫn chỉ lấy ô `VERIFIED`, nên OCR không tạo lệch từ tệp. PDF từ phiên bản AI cũ vẫn dùng lớp chữ như trước.

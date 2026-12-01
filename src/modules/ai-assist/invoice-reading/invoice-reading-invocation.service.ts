@@ -123,10 +123,16 @@ export class InvoiceReadingInvocationService {
     result: InvoiceCallResult,
     addSuggestions: AddSuggestions,
   ) {
-    const { fields, state, outcome } = result;
+    const { fields, state, outcome, textSource } = result;
     if (fields) await addSuggestions(latest, fields, tx);
     const subscriptionId = subscriptionOf(latest);
-    const stored = fields && subscriptionId !== undefined ? { ...fields, subscriptionId } : fields;
+    const stored = fields
+      ? {
+          ...fields,
+          ...(subscriptionId === undefined ? {} : { subscriptionId }),
+          ...(textSource ? { textSource } : {}),
+        }
+      : null;
     return this.readings.finish(latest.id, { status: state, fields: stored, errorCode: outcome.errorCode }, tx);
   }
 
