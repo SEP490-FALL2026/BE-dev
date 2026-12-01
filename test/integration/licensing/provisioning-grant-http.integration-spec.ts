@@ -4,6 +4,7 @@ import { ApiAccount } from '../../support/api-accounts';
 import { addDays } from '../../../src/core/business-date';
 import { effectiveEndOf } from '../../../src/core/term-limit';
 import { pretendBusinessToday } from '../../support/pretend-today';
+import { declarePlan } from '../../support/builders/catalog.builder';
 import { ProvisioningHarness } from '../../support/provisioning-harness';
 
 const h = new ProvisioningHarness();
@@ -249,6 +250,54 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
     expect(h.codeOf(missing)).toBe('SUBSCRIPTION.NOT_FOUND');
     expect(h.codeOf(nothing)).toBe('SUBSCRIPTION.NOT_FOUND');
     expect(await tasksOf(other)).toBe(0);
+  });
+
+  // S-1 (review r1): the plan of the request is served by the subscription only when it is its plan or the subscription holds a line of it.
+  it('S-1: takes the seat on the line of the plan the request names when the subscription holds several plans; refuses a plan it holds none of', async () => {
+    const { subscriptionId, planId: ownPlan } = await k2();
+    const applicationId = (
+      await h.ctx.sql.query<{ application_id: string }>(`SELECT application_id FROM plans WHERE id = $1`, [ownPlan])
+    ).rows[0].application_id;
+    const second = await declarePlan(h.ctx, h.it1.accessToken, {
+      applicationId,
+      name: `Second plan ${randomUUID().slice(0, 8)}`,
+      provisioningType: 'K2',
+      pricingModel: 'PER_SEAT',
+      controlLevel: 'FULL',
+    });
+    const read = h.dataOf<{ updatedAt: string }>(
+      await request(h.server()).get(`/api/v1/subscriptions/${subscriptionId}`).set(h.as(h.it1)).expect(200),
+    );
+    await request(h.server())
+      .post(`/api/v1/subscriptions/${subscriptionId}/lines`)
+      .set(h.as(h.it1))
+      .send({
+        planId: second,
+        monthlyUnitPrice: { amount: '400000', currency: 'VND' },
+        quantity: 2,
+        expectedUpdatedAt: read.updatedAt,
+      })
+      .expect(201);
+
+    const served = await h.grant({ requestId: h.gate.grantable(e5, second), subscriptionId }).expect(201);
+    const ownLine = await h.grant({ requestId: h.gate.grantable(e6, ownPlan), subscriptionId }).expect(201);
+    const foreign = await h.subscription(5, 'K2');
+    const refused = await h.grant({ requestId: h.gate.grantable(e7, second), subscriptionId: foreign }).expect(422);
+
+    expect(h.dataOf<{ task: { subscriptionId: string } }>(served).task.subscriptionId).toBe(subscriptionId);
+    expect(h.dataOf<{ task: { subscriptionId: string } }>(ownLine).task.subscriptionId).toBe(subscriptionId);
+    expect(h.codeOf(refused)).toBe('PROVISIONING.SUBSCRIPTION_PLAN_MISMATCH');
+    expect(await tasksOf(foreign)).toBe(0);
+  });
+
+  it('S-1: refuses 422 SUBSCRIPTION_PLAN_MISMATCH a K4 grant that names the lot of another plan, and keeps no assignment or task', async () => {
+    const lot = await h.subscription(3, 'K4');
+    const otherPlan = await h.plan('K4');
+
+    const refused = await h.grant({ requestId: h.gate.grantable(e5, otherPlan), subscriptionId: lot }).expect(422);
+
+    expect(h.codeOf(refused)).toBe('PROVISIONING.SUBSCRIPTION_PLAN_MISMATCH');
+    expect(await tasksOf(lot)).toBe(0);
   });
 
   // Rewritten for BR-MF1-09 / QĐ-103d: K4 is granted from the key pool (k4-key-pool-grant.integration-spec.ts); K3 stays refused.
