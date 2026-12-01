@@ -62060,7 +62060,7 @@
                         "details": {
                           "costCenterId": "cost-center-1",
                           "floorMinor": "110000000",
-                          "afterMinor": "108000000"
+                          "afterMinor": "90000000"
                         },
                         "requestId": "req_example"
                       }
@@ -62684,7 +62684,7 @@
                         "details": {
                           "costCenterId": "cost-center-1",
                           "floorMinor": "110000000",
-                          "afterMinor": "108000000"
+                          "afterMinor": "90000000"
                         },
                         "requestId": "req_example"
                       }
@@ -153707,7 +153707,7 @@
           },
           "servicePeriodMonth": {
             "type": "string",
-            "description": "The month the invoice pays for. The expense belongs to the month and the year of it, whatever day the invoice is dated."
+            "description": "The month the invoice pays for, within 12 months before or after the month of `issuedOn` (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE). The expense belongs to the month and the year of it, whatever day the invoice is dated."
           },
           "quantity": {
             "type": "integer",
@@ -153886,7 +153886,7 @@
           },
           "servicePeriodMonth": {
             "type": "string",
-            "description": "The month the invoice pays for. The expense belongs to the month and the year of it, whatever day the invoice is dated."
+            "description": "The month the invoice pays for, within 12 months before or after the month of `issuedOn` (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE). The expense belongs to the month and the year of it, whatever day the invoice is dated."
           },
           "quantity": {
             "type": "integer",
@@ -154134,7 +154134,7 @@
           },
           "servicePeriodMonth": {
             "type": "string",
-            "description": "The month the invoice pays for. The expense belongs to the month and the year of it, whatever day the invoice is dated."
+            "description": "The month the invoice pays for, within 12 months before or after the month of `issuedOn` (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE). The expense belongs to the month and the year of it, whatever day the invoice is dated."
           },
           "quantity": {
             "type": "integer",
