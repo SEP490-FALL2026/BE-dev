@@ -73,7 +73,7 @@ describe('purchase invoice responsibility over PostgreSQL (integration; QĐ-118d
     return {
       link: { requestId },
       vendorInvoiceNumber: `PIR-${numbers}`,
-      issuedOn: `${h.year}-11-02`,
+      issuedOn: h.today(),
       servicePeriodMonth: `${h.year}-11`,
       quantity: 1,
       unitPriceOriginal: { amount: '15', currency: 'USD' },

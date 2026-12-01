@@ -190,7 +190,7 @@ describe('K2 pool expected figures & SBF-11a variance over PostgreSQL (integrati
         .send({
           link: { subscriptionId: subId },
           vendorInvoiceNumber: `W305-MERGED-${++numbers}`,
-          issuedOn: `${h.year}-11-05`,
+          issuedOn: h.today(),
           servicePeriodMonth: `${h.year}-11`,
           quantity: 11,
           unitPriceOriginal: { amount: '15', currency: 'USD' },

@@ -251,7 +251,7 @@ describe('the review of the accounts at the vendors over PostgreSQL (integration
         const sent = await purchases('post', '', h.it1).send({
           link: { subscriptionId: pooled },
           vendorInvoiceNumber: `RC2-${numbers}`,
-          issuedOn: `${h.year}-11-02`,
+          issuedOn: h.today(),
           servicePeriodMonth: `${h.year}-11`,
           quantity: 12,
           unitPriceOriginal: { amount: '15', currency: 'USD' },

@@ -102,7 +102,7 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
     return {
       link: { requestId },
       vendorInvoiceNumber: `PI-${numbers}`,
-      issuedOn: `${h.year}-11-02`,
+      issuedOn: h.today(),
       servicePeriodMonth: `${h.year}-11`,
       quantity: 1,
       unitPriceOriginal: { amount: '15', currency: 'USD' },

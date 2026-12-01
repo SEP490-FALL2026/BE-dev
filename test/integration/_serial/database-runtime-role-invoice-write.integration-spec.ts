@@ -61,7 +61,7 @@ describe('signing a purchase invoice runs as the runtime role (integration, Post
       .send({
         link: { requestId },
         vendorInvoiceNumber: number,
-        issuedOn: `${h.year}-11-03`,
+        issuedOn: h.today(),
         servicePeriodMonth: `${h.year}-11`,
         quantity: 1,
         unitPriceOriginal: { amount: '15', currency: 'USD' },
