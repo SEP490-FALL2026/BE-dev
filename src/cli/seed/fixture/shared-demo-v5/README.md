@@ -20,7 +20,7 @@ Mọi bản ghi đi qua **HTTP API đúng vai** (Super Admin, Finance, IT Admin,
 | FIN   | Phòng Tài chính - Kế toán                           | NV-FINH             | NV-ITA2                                  | CC-FIN      | Finance, Người duyệt chi; ngân sách chặt; nhận NV-DES4 điều chuyển          |
 | ITO   | Phòng Công nghệ thông tin                           | **không có (cố ý)** | NV-ITA3 (sắp nghỉ, bàn giao cho NV-ITA1) | CC-ITO      | Request của IT Admin chờ ở `WAITING_CONTROLLED`; ngân sách dựng từ baseline |
 
-## 3. Người và tài khoản (18 người + Super Admin = 19 nhân viên; 16 đăng nhập được, 1 khóa (NV-ENG4 bị chặn đăng nhập), 1 lời mời chưa kích hoạt)
+## 3. Người và tài khoản (18 người + Super Admin = 19 nhân viên; 16 đăng nhập được kể cả Super Admin; NV-ENG5 bị khóa tài khoản, NV-ENG4 bị chặn đăng nhập do nghỉ đột ngột; 1 lời mời chưa kích hoạt — NV-DES4)
 
 Email = `<phần đầu>@saoviet.example`. Một vai mỗi tài khoản. Email giữ nguyên từ v4 cho mọi người còn tồn tại.
 
