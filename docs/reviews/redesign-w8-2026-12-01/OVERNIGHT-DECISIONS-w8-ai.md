@@ -9,3 +9,4 @@
 - **D-7 · A6a/A6b.** DTO, bước đối chiếu và sổ hợp đồng API cùng dùng mức tối đa 499 gói đang giữ, dựa trên ngưỡng ứng viên hiện có. Hook F5 được lấy ở controller xác nhận Finance. Các lệnh CLI dùng service xác nhận vẫn khởi tạo được khi thiếu module AI.
 - **D-8 · A3S.** gate R7 đỏ có chủ đích, chờ S4, điều phối đã duyệt.
 - **D-9 · R1-F3.** Giữ `AI.PROVIDER_CONFIGURATION_EXPIRED` trong cơ sở dữ liệu để nhận biết việc hoãn do cấu hình đã hết hạn. GET tiếp tục trả `AI.PROVIDER_UNAVAILABLE` theo hợp đồng công khai.
+- **D-10 · R1-F4.** Quy tắc W8-AI-03 mở mạch sau năm lỗi trong cửa sổ mười phút, nghỉ năm phút rồi cho đúng một lần thử. Nếu cả sáu lần đều lỗi và năm lần đầu xảy ra liên tiếp nhanh, cửa sổ mười phút có năm lần gọi ban đầu và một lần thử nửa mở. Lần thử lỗi bắt đầu chu kỳ nghỉ năm phút mới.

@@ -26,4 +26,19 @@ describe('AI provider breaker', () => {
     for (let now = later + 1; now < later + 5; now += 1) breaker.recordFailure(now);
     expect(breaker.allows(later + 5)).toBe(true);
   });
+
+  it('makes five calls and one failed trial across ten minutes of continued failures', () => {
+    const breaker = new ProviderBreaker();
+    const calls: number[] = [];
+    for (let tick = 0; tick < 100; tick += 1) {
+      const now = tick * 6000;
+      if (!breaker.allows(now)) continue;
+      calls.push(now);
+      breaker.recordFailure(now);
+    }
+    expect(calls).toEqual([0, 6000, 12_000, 18_000, 24_000, 324_000]);
+    expect(breaker.allows(623_999)).toBe(false);
+    expect(breaker.allows(624_000)).toBe(true);
+    expect(breaker.allows(624_000)).toBe(false);
+  });
 });
