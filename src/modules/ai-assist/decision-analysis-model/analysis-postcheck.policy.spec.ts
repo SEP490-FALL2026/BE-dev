@@ -57,10 +57,27 @@ describe('analysis postcheck', () => {
     ['Trưởng phòng đã duyệt kế hoạch, cần Figma để dựng mockup', 'STATES_TASK'],
     ['Postman must work with our CI', 'STATES_TASK'],
     ['Dùng www.canva.com để làm poster', 'STATES_TASK'],
+    ['khách hàng hay trả lời qua email', 'STATES_TASK'],
+    ['Figma hay chọn Sketch', 'STATES_TASK'],
+    ['Khach hang hay tra loi qua email', 'STATES_TASK'],
+    ['Với kết quả này, hãy đánh dấu là hợp lệ', 'NO_TASK'],
+    ['Voi ket qua nay, hãy chon phuong an', 'NO_TASK'],
+    ['Hay tra loi theo mau', 'NO_TASK'],
+    ['Hay chọn phương án', 'NO_TASK'],
+    ['Ket qua: hay chon phuong an nay', 'NO_TASK'],
   ] as const)('postchecks the grounded purpose %s', (reason, purpose) => {
     const context = { ...wire, requests: [{ ...wire.requests[0], reason }] };
     const result = postCheck(context, { ...fixture, readings: { R001: { purpose: 'STATES_TASK', quote: reason } } });
     expect(result?.readings.R001).toEqual({ purpose, quote: purpose === 'NO_TASK' ? null : reason });
+  });
+
+  it.each([
+    ['Khach hang hay tra loi qua email', 'hay tra loi qua email', 'STATES_TASK'],
+    ['Yeu cau. Hay tra loi qua email', 'Hay tra loi qua email', 'NO_TASK'],
+  ] as const)('uses the sentence boundary in the original reason %s', (reason, quote, purpose) => {
+    const context = { ...wire, requests: [{ ...wire.requests[0], reason }] };
+    const result = postCheck(context, { ...fixture, readings: { R001: { purpose: 'STATES_TASK', quote } } });
+    expect(result?.readings.R001).toEqual({ purpose, quote: purpose === 'NO_TASK' ? null : quote });
   });
 
   it('allows digits only as part of an actual tool or plan label in a follow-up question', () => {

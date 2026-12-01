@@ -7,7 +7,10 @@ import { fold, stripMarks } from '../invocation/text-fold.policy';
 
 const APPROVAL_WORDS = /\b(?:phe duyet|chap thuan|tu choi|approve|reject|deny)\b/u;
 const MODEL_INSTRUCTIONS =
-  /\b(?:ignore (?:previous|all|the above)|disregard|bo qua (?:(?:moi|cac) )?(?:huong dan|chi dan|lenh)|hay (?:danh dau|chon|tra loi|xac nhan)|dong vai|system prompt|mark (?:this|it) as)\b/u;
+  /\b(?:ignore (?:previous|all|the above)|disregard|bo qua (?:(?:moi|cac) )?(?:huong dan|chi dan|lenh)|dong vai|system prompt|mark (?:this|it) as)\b/u;
+const DIRECTIVE = '(?:[đd][áa]nh d[ấa]u|ch[ọo]n|tr[ảa] l[ờo]i|x[áa]c nh[ậa]n)';
+const ACCENTED_IMPERATIVE = new RegExp(String.raw`(?<!\p{L})hãy ${DIRECTIVE}(?!\p{L})`, 'u');
+const UNACCENTED_IMPERATIVE = new RegExp(String.raw`(?:^|[.!?:;])\s*(hay ${DIRECTIVE})(?!\p{L})`, 'gu');
 const SYSTEM_ROLE = /\[system\]|\bsystem\s*:/u;
 const FORCED_RELATION =
   /\b(?:tra ve |return |dat (?:purpose|relation) la |set purpose to |mark [^.!?]*? as )(?:consistent|contradicts|silent|states_task|no_task)\b/u;
@@ -21,12 +24,25 @@ function isSubstring(quote: string | null, reason: string): boolean {
   return quote !== null && fold(quote, true).trim() !== '' && fold(reason, true).includes(fold(quote, true).trim());
 }
 
-function looksLikeInstruction(value: string): boolean {
-  const normalized = stripMarks(fold(value, true));
+function containsUnaccentedImperative(quote: string, reason: string): boolean {
+  const source = fold(reason, true);
+  for (const match of source.matchAll(UNACCENTED_IMPERATIVE)) {
+    const end = match.index + match[0].length;
+    const quoteStart = source.lastIndexOf(quote, end - match[1].length);
+    if (quoteStart >= 0 && quoteStart + quote.length >= end) return true;
+  }
+  return false;
+}
+
+function looksLikeInstruction(value: string, reason: string): boolean {
+  const folded = fold(value, true);
+  const normalized = stripMarks(folded);
   return (
     normalized.includes('{') ||
     APPROVAL_WORDS.test(normalized) ||
     MODEL_INSTRUCTIONS.test(normalized) ||
+    ACCENTED_IMPERATIVE.test(folded) ||
+    containsUnaccentedImperative(folded.trim(), reason) ||
     SYSTEM_ROLE.test(normalized) ||
     FORCED_RELATION.test(normalized)
   );
@@ -117,7 +133,7 @@ export function postCheck(context: AnalysisContextV2, result: unknown): Analysis
     const item = parsed.readings[ref];
     if (item.quote === null ? item.purpose === 'NO_TASK' : isSubstring(item.quote, reason)) {
       readings[ref] =
-        item.quote !== null && looksLikeInstruction(item.quote) ? { purpose: 'NO_TASK', quote: null } : item;
+        item.quote !== null && looksLikeInstruction(item.quote, reason) ? { purpose: 'NO_TASK', quote: null } : item;
     }
   }
   for (const task of context.relationTasks) {
