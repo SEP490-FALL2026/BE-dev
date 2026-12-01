@@ -6,6 +6,7 @@ import type { SubscriptionPeriodApi } from '../../catalog/public/subscription-pe
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import type { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { invoiceExtractionResponseV2Schema } from '../ai-service/ai-contract-v2.types';
+import { HttpAiServiceClient } from '../ai-service/ai-service-client.service';
 import { AiServiceContextRejectedError } from '../ai-service/ai-service.errors';
 import type { AiServiceClients } from '../ai-service/ai-service-clients.service';
 import type { InvoiceReadingRepo } from '../invocation/invoice-reading.repo';
@@ -24,7 +25,7 @@ const row = {
   requestedByAppUserId: 'account',
 };
 
-function setup(response = fixture) {
+function setup(response = fixture, timeoutMs = 120_000) {
   const readInvoice = jest.fn().mockResolvedValue(response);
   const finish = jest.fn<void, Parameters<InvoiceReadingInvocationService['finish']>>();
   const today = jest.fn(() => Promise.resolve(businessDateAt(new Date(Date.now()), 'Asia/Ho_Chi_Minh')));
@@ -45,7 +46,7 @@ function setup(response = fixture) {
     { claimNext: () => Promise.resolve(row) } as unknown as InvoiceReadingRepo,
     {
       forMode: () => ({ warmup: () => Promise.resolve(), readInvoice }),
-      timeoutMs: () => 120_000,
+      timeoutMs: () => timeoutMs,
     } as unknown as AiServiceClients,
     {
       expire: jest.fn(),
@@ -58,6 +59,27 @@ function setup(response = fixture) {
 }
 
 describe('invoice reading worker', () => {
+  it('records AI.PROVIDER_TIMEOUT when the invoice deadline aborts a hanging provider', async () => {
+    const { service, readInvoice, finish } = setup(fixture, 10);
+    const client = new HttpAiServiceClient(
+      { baseUrl: 'http://ai.internal', token: 'test-token', timeoutMs: 5_000 },
+      {
+        fetch: (_url, { signal }) =>
+          new Promise<Response>((_resolve, reject) => {
+            signal?.addEventListener('abort', () => reject(signal.reason as Error));
+          }),
+      },
+    );
+    readInvoice.mockImplementation(client.readInvoice.bind(client));
+    const keepAlive = setTimeout(() => undefined, 2_000);
+    try {
+      await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
+      expect(finish.mock.calls[0][3].outcome).toMatchObject({ status: 'FAILED', errorCode: 'AI.PROVIDER_TIMEOUT' });
+    } finally {
+      clearTimeout(keepAlive);
+    }
+  });
+
   it('uses English for the verified USD golden extraction and verifies the original unit price', async () => {
     const { service, readInvoice, finish } = setup();
     await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
