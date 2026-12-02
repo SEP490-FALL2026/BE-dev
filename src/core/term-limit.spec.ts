@@ -9,6 +9,7 @@ import {
   k1RemainingBillingStart,
   lastMonthBeginsOn,
   monthsBeginningIn,
+  renewalChargedFrom,
   renewalEndOf,
   renewalStartOf,
   termEndOf,
@@ -16,6 +17,23 @@ import {
   termRunOf,
   type TermKind,
 } from './term-limit';
+
+describe('renewalChargedFrom', () => {
+  it.each([
+    ['2027-03-15', '2027-03-16', 'K2', true, '2027-04-01'],
+    ['2027-03-15', '2027-03-16', 'K2', false, '2027-03-16'],
+    ['2027-03-01', '2027-03-02', 'K2', false, '2027-03-02'],
+    ['2027-03-31', '2027-04-01', 'K2', true, '2027-04-01'],
+    ['2027-04-01', '2027-04-02', 'K2', true, '2027-05-01'],
+    ['2026-12-30', '2026-12-31', 'K2', true, '2027-01-01'],
+    ['2027-03-15', '2027-04-05', 'K2', true, '2027-04-05'],
+    ['2027-03-15', '2027-03-20', 'K2', true, '2027-04-01'],
+    ['2027-03-15', '2027-03-16', 'K1', true, '2027-03-16'],
+    ['2027-03-15', '2027-03-16', 'K5', true, '2027-03-16'],
+  ] as const)('charges from %s / %s (%s, counted %s) on %s', (previousEnd, start, kind, boundaryCounted, expected) => {
+    expect(renewalChargedFrom({ previousEnd, start, kind, boundaryCounted })).toBe(expected);
+  });
+});
 
 describe('the term a request may ask for (US-05-01 AC-4, QĐ-98)', () => {
   it('gives a year and nothing else: no end day at the end of the calendar year (QĐ-104a)', () => {

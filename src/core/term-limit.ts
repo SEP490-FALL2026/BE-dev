@@ -1,4 +1,4 @@
-import { addDays, type BusinessDate } from './business-date';
+import { addDays, monthBoundsOf, type BusinessDate } from './business-date';
 import { addMonths, fiscalYearOf } from './fiscal-year';
 
 /**
@@ -268,6 +268,20 @@ export const renewalStartOf = (facts: { previousEnd: BusinessDate; today: Busine
  */
 export const renewalEndOf = (facts: { previousEnd: BusinessDate; today: BusinessDate; months: number }): BusinessDate =>
   effectiveEndOf({ start: renewalStartOf(facts), months: facts.months });
+
+/** A K2 renewal skips its boundary month when the previous right already counted it. */
+export function renewalChargedFrom(facts: {
+  previousEnd: BusinessDate;
+  start: BusinessDate;
+  kind: TermKind | undefined;
+  boundaryCounted: boolean;
+}): BusinessDate {
+  if (facts.kind !== 'K2' || !facts.boundaryCounted) return facts.start;
+
+  const { nextStart } = monthBoundsOf(facts.previousEnd);
+
+  return facts.start > nextStart ? facts.start : nextStart;
+}
 
 /**
  * The last day of a term of `months` months that begins on `start`: the day a seat granted for the term ends when nobody
