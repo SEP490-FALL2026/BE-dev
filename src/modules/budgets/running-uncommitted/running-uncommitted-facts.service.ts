@@ -70,15 +70,8 @@ export class RunningUncommittedFactsService {
 
     const ccByEntity = await this.resolveSeatCostCenters([...seats, ...k1Seats], resolvedToday, tx);
     const mappedSeats = seats.map((seat) => ({
-      assignmentId: seat.assignmentId,
-      subscriptionId: seat.subscriptionId,
-      planId: seat.planId,
-      requestId: seat.requestId,
-      source: seat.source,
+      ...seat,
       costCenterId: ccByEntity.get(seat.assignmentId) ?? null,
-      heldFrom: seat.heldFrom,
-      heldUntil: seat.heldUntil,
-      expectedEndOn: seat.expectedEndOn,
     }));
     const mappedK1Seats: RunningUncommittedK1Seat[] = k1Seats.map((seat) => ({
       assignmentId: seat.assignmentId,
@@ -90,7 +83,9 @@ export class RunningUncommittedFactsService {
       billingAnchorOn: seat.billingAnchorOn,
     }));
     const periodBySubscriptionPlan = seats.length > 0 ? await this.periodsOf(seats, tx) : new Map();
-    const requestIds = [...new Set(seats.flatMap((seat) => (seat.requestId === null ? [] : [seat.requestId])))];
+    const requestIds = [
+      ...new Set(seats.flatMap((seat) => [seat.requestId, seat.previousRequestId]).filter((id) => id !== null)),
+    ];
     const commitmentByRequest =
       requestIds.length > 0 ? await this.commitments.commitmentsOfRequestsInYear(requestIds, year, tx) : new Map();
     const runMonthsBySubscription = seats.length > 0 ? await this.runMonthsOf(year, tx) : new Map();
