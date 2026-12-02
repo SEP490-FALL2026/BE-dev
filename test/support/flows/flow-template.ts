@@ -3,7 +3,7 @@ import type { AddressInfo, Server } from 'node:net';
 import { Client } from 'pg';
 import { randomBytes } from 'node:crypto';
 import { runSeed } from '../../../src/cli/seed/seed-run';
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
+import { INSTALLATION, INSTALLATION_OPTIONS } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { BudgetAttachmentExpirySweeper } from '../../../src/modules/budgets/attachment/budget-attachment-expiry.job';
 import { BudgetYearEndSweeper } from '../../../src/modules/budgets/year-end/year-end.job';
@@ -100,7 +100,11 @@ async function seedInto(database: DisposableDatabase): Promise<void> {
   try {
     await install
       .get(InstallationApi)
-      .install({ ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-FLOWS' }, SEED_PASSWORD);
+      .install(
+        { ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-FLOWS' },
+        SEED_PASSWORD,
+        INSTALLATION_OPTIONS,
+      );
     const { SeedCliModule } = await import('../../../src/modules/installation/seed/seed-cli.module');
     demo = await NestFactory.createApplicationContext(SeedCliModule, { logger: false });
     const apiUrl = `http://127.0.0.1:${((ctx.app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;

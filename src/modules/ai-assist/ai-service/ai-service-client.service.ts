@@ -124,10 +124,15 @@ export class HttpAiServiceClient extends AiServiceClient {
 
   private async send(request: ServiceRequest, signal: AbortSignal, path: string): Promise<string> {
     if (this.settings === null) throw new AiServiceNotConfiguredError();
-    const timer = AbortSignal.timeout(this.settings.timeoutMs);
+    const combined = AbortSignal.any([signal, AbortSignal.timeout(this.settings.timeoutMs)]);
     const call: Call = {
-      signal: AbortSignal.any([signal, timer]),
-      stopped: () => (timer.aborted ? new AiServiceTimeoutError() : new AiServiceUnavailableError(null, null)),
+      signal: combined,
+      stopped: () => {
+        const reason: unknown = combined.reason;
+        return reason instanceof DOMException && reason.code === DOMException.TIMEOUT_ERR
+          ? new AiServiceTimeoutError()
+          : new AiServiceUnavailableError(null, null);
+      },
     };
     return this.post(this.settings, request, call, path);
   }

@@ -33,3 +33,10 @@ Chi tiết các lựa chọn và kỳ vọng test cập nhật nằm ở [OVERNI
 - **A4 chưa kiểm với bộ gốc.** Bộ 24 PDF và bảng 423 ô chuẩn chưa có trong workspace.
 - **D1 đã kiểm trên MinIO.** Build đúng phiên bản ghim từ `infra/minio/Dockerfile` rồi chạy container tạm trên loopback. Script tạo bucket thành công ở lần đầu và báo bucket đã tồn tại ở lần hai. Kiểm cú pháp, `--help`, `--check` và từ chối endpoint ngoài loopback cũng đã qua.
 - Đã kích hoạt Backend CI thủ công trên `03950fc7`. Điều phối phụ trách đối chiếu tên test với baseline `46116992628`. [Lần chạy 46578711400](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46578711400)
+
+## Vòng R4
+
+Tiếp tục trên `fix/w8-ai-r3` từ `8056b4d7`. [CI R3 đã qua](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46648206320).
+
+- R4-1 đến R4-5 cập nhật hậu kiểm tên, cách xử lý câu hỏi và luật phủ định. Các probe lấy từ handoff R4 đã được kiểm bằng unit test.
+- R4-6 nhận PDF/PNG/JPEG, lưu nguồn trích xuất và trả `textSource`. Unit test kiểm ô OCR; integration kiểm PNG, GIF và dữ liệu trả về. Đánh giá với hóa đơn thật và Modal thuộc lượt nghiệm thu của điều phối.

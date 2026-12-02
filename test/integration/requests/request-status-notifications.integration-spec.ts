@@ -79,6 +79,10 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
         requestId: sent.id,
         stepKind: 'NEED',
         cause: 'SUBMITTED',
+        requesterEmployeeId: u.member.employeeId,
+        beneficiaryEmployeeId: null,
+        moreBeneficiaries: 0,
+        departmentId: u.department.id,
       });
 
       await h.decide(sent.id, { decision: 'APPROVE' }, u.head.account).expect(200);
@@ -363,7 +367,15 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
         'REQUEST_WAITING_ENDED',
       ]);
       expect((await h.noticesOf(successor.employeeId, 'STEP_ASSIGNED')).map((row) => row.params)).toEqual([
-        { requestId: sent.id, stepKind: 'NEED', cause: 'WAIT_ENDED' },
+        {
+          requestId: sent.id,
+          stepKind: 'NEED',
+          cause: 'WAIT_ENDED',
+          requesterEmployeeId: u.member.employeeId,
+          beneficiaryEmployeeId: null,
+          moreBeneficiaries: 0,
+          departmentId: u.department.id,
+        },
       ]);
     });
   });
@@ -389,7 +401,15 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       await h.project();
 
       expect(await assigned(u.head.employeeId, sent.id, 'RESUBMITTED')).toEqual([
-        { requestId: sent.id, stepKind: 'NEED', cause: 'RESUBMITTED' },
+        {
+          requestId: sent.id,
+          stepKind: 'NEED',
+          cause: 'RESUBMITTED',
+          requesterEmployeeId: u.member.employeeId,
+          beneficiaryEmployeeId: null,
+          moreBeneficiaries: 0,
+          departmentId: u.department.id,
+        },
       ]);
       expect(await assigned(u.member.employeeId, sent.id, 'RESUBMITTED')).toEqual([]);
     });
@@ -413,7 +433,15 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       await h.project();
 
       expect(await assigned(h.it1.employeeId, proposed.id, 'RESUBMITTED')).toEqual([
-        { requestId: proposed.id, stepKind: 'IT_ASSESSMENT', cause: 'RESUBMITTED' },
+        {
+          requestId: proposed.id,
+          stepKind: 'IT_ASSESSMENT',
+          cause: 'RESUBMITTED',
+          requesterEmployeeId: u.member.employeeId,
+          beneficiaryEmployeeId: null,
+          moreBeneficiaries: 0,
+          departmentId: u.department.id,
+        },
       ]);
       expect(await assigned(h.it1.employeeId, proposed.id, 'ASSESSMENT')).toHaveLength(1);
       expect(await assigned(u.head.employeeId, proposed.id, 'RESUBMITTED')).toEqual([]);
@@ -428,7 +456,15 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
 
       expect(await h.codesFor(h.it1.employeeId, proposed.id)).toEqual(['STEP_ASSIGNED']);
       expect(await assigned(h.it1.employeeId, proposed.id, 'SUBMITTED')).toEqual([
-        { requestId: proposed.id, stepKind: 'IT_ASSESSMENT', cause: 'SUBMITTED' },
+        {
+          requestId: proposed.id,
+          stepKind: 'IT_ASSESSMENT',
+          cause: 'SUBMITTED',
+          requesterEmployeeId: u.head.employeeId,
+          beneficiaryEmployeeId: null,
+          moreBeneficiaries: 0,
+          departmentId: u.department.id,
+        },
       ]);
       expect(await h.codesFor(u.head.employeeId, proposed.id)).not.toContain('STEP_ASSIGNED');
     });
@@ -460,6 +496,7 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       expect((await h.noticesOf(u.head.employeeId, 'STEP_CLOSED_BY_WITHDRAWAL'))[0].params).toEqual({
         requestId: sent.id,
         stepKind: 'NEED',
+        requesterEmployeeId: u.member.employeeId,
       });
       expect(await h.codesFor(u.member.employeeId, sent.id)).toEqual(['REQUEST_SUBMITTED']);
     });
@@ -477,6 +514,7 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       expect((await h.noticesOf(h.boss.employeeId, 'STEP_CLOSED_BY_WITHDRAWAL'))[0].params).toEqual({
         requestId: id,
         stepKind: 'SPEND_APPROVAL',
+        requesterEmployeeId: u.member.employeeId,
       });
     });
 
@@ -496,7 +534,17 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       expect(await released('COMMITMENT_RELEASED_BY_WITHDRAWAL', h.finance.employeeId)).toHaveLength(1);
       expect(await released('COMMITMENT_RELEASED_BY_WITHDRAWAL', h.it1.employeeId)).toHaveLength(1);
       const cancelled = await released('GRANT_TASK_CANCELLED', h.it1.employeeId);
-      expect(cancelled.map((row) => row.params)).toEqual([{ requestId: id, taskId: task.id }]);
+      expect(cancelled.map((row) => row.params)).toEqual([
+        {
+          requestId: id,
+          taskId: task.id,
+          requesterEmployeeId: u.member.employeeId,
+          beneficiaryEmployeeId: null,
+          moreBeneficiaries: 0,
+          departmentId: u.department.id,
+          audience: 'IT_ADMIN',
+        },
+      ]);
       expect(await h.codesFor(u.member.employeeId, id)).not.toContain('REQUEST_WITHDRAWN');
       expect(JSON.stringify(await h.noticesAbout(id))).not.toMatch(/amount|minor|15000000/i);
     });
@@ -513,7 +561,15 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       await h.project();
 
       expect((await h.noticesOf(h.it1.employeeId, 'WITHDRAWAL_AWAITING_IT_CLOSE')).map((row) => row.params)).toEqual([
-        { requestId: id, taskId: task.id },
+        {
+          requestId: id,
+          taskId: task.id,
+          requesterEmployeeId: u.member.employeeId,
+          beneficiaryEmployeeId: null,
+          moreBeneficiaries: 0,
+          departmentId: u.department.id,
+          audience: 'IT_ADMIN',
+        },
       ]);
       expect(await h.noticesOf(h.finance.employeeId, 'COMMITMENT_RELEASED_BY_WITHDRAWAL')).toEqual(
         expect.not.arrayContaining([expect.objectContaining({ subject_id: id })]),
@@ -564,6 +620,130 @@ describe('the status of a request told to the people it concerns, over PostgreSQ
       expect(await h.codesFor(colleague.employeeId, id)).toEqual(['REQUEST_WITHDRAWN']);
       expect(await h.codesFor(other.employeeId, id)).toEqual(['REQUEST_WITHDRAWN']);
       expect(await h.codesFor(u.head.employeeId, id)).toEqual(['REQUEST_SUBMITTED']);
+    });
+
+    it('tells the IT Admin who to grant to, by name and code, and the Super Admin to appoint a substitute when the department has none', async () => {
+      const u = await example();
+      const id = await approved(u);
+      await h.project();
+
+      const itRes = await h.inbox(h.it1).set('Accept-Language', 'vi').expect(200);
+      const itNotice = h
+        .dataOf<{
+          items: {
+            code: string;
+            subject: { id: string } | null;
+            message: string;
+            params: Record<string, unknown>;
+            target: { operationId: string } | null;
+          }[];
+        }>(itRes)
+        .items.find((item) => item.code === 'REQUEST_READY_FOR_GRANT' && item.subject?.id === id);
+      expect(itNotice).toBeDefined();
+      expect(itNotice?.message).toContain(`(P-N${counter}-E)`);
+      expect(itNotice?.message).toContain(', phòng ');
+      expect(itNotice?.params.audience).toBe('IT_ADMIN');
+      expect(itNotice?.target?.operationId).toBe('accessRequestGet');
+
+      counter += 1;
+      const noIt = await h.departmentWithHead(`P-NOIT${counter}`);
+      await h.budgetFor(noIt, { total: 100 * M, held: 20 * M, spent: 40 * M });
+      const noItId = await approved(noIt);
+      await h.project();
+
+      const saRes = await request(h.server())
+        .get('/api/v1/notifications')
+        .set('Authorization', `Bearer ${h.admin}`)
+        .set('Accept-Language', 'vi')
+        .expect(200);
+      const saNotice = h
+        .dataOf<{
+          items: {
+            code: string;
+            subject: { id: string } | null;
+            params: Record<string, unknown>;
+            target: { operationId: string } | null;
+          }[];
+        }>(saRes)
+        .items.find((item) => item.code === 'REQUEST_READY_FOR_GRANT' && item.subject?.id === noItId);
+      expect(saNotice).toBeDefined();
+      expect(saNotice?.params.audience).toBe('SUPER_ADMIN');
+      expect(saNotice?.target?.operationId).toBe('departmentItSubstituteList');
+    });
+
+    it('tells the Super Admin a withdrawn failed grant needs a substitute IT Admin when the department has none', async () => {
+      liftWithdrawalAfterDecisionRefusal();
+      const u = await example();
+      const id = await approved(u);
+      const task = await granted(id);
+      await h.claim(task.id).expect(200);
+      await h.fail(task.id, { reason: 'Vendor rejected' }).expect(200);
+      await h.ctx.sql.query(`UPDATE departments SET it_admin_employee_id = NULL WHERE id = $1`, [u.department.id]);
+
+      await h.withdrawRequest(id, { reason: 'Not needed' }, u.member.account).expect(200);
+      await h.project();
+
+      const saRes = await request(h.server())
+        .get('/api/v1/notifications')
+        .set('Authorization', `Bearer ${h.admin}`)
+        .set('Accept-Language', 'vi')
+        .expect(200);
+      const notice = h
+        .dataOf<{
+          items: {
+            code: string;
+            subject: { id: string } | null;
+            params: Record<string, unknown>;
+            target: { operationId: string } | null;
+          }[];
+        }>(saRes)
+        .items.find((item) => item.code === 'WITHDRAWAL_AWAITING_IT_CLOSE' && item.subject?.id === id);
+      expect(notice?.params.audience).toBe('SUPER_ADMIN');
+      expect(notice?.target?.operationId).toBe('departmentItSubstituteList');
+    });
+
+    it('names the person of each cancelled grant task when a group request is withdrawn', async () => {
+      liftWithdrawalAfterDecisionRefusal();
+      const u = await example();
+      counter += 1;
+      const first = await h.staff(u.department, `N-G1${counter}`);
+      const second = await h.staff(u.department, `N-G2${counter}`);
+      const id = await h.sentForPeople(plan, [first, second], u.head.account, {
+        businessReason: 'Group tools',
+      });
+      await h.setPayments(id, { amount: 10 * M });
+      await h.sendOn([id], u.head.account).expect(201);
+      await request(h.server())
+        .post(`/api/v1/access-requests/${id}/line-spend-decisions`)
+        .set(h.as(h.boss.account))
+        .send(
+          h.checklists.withYes('1.7', {
+            lines: [
+              { employeeId: first.employeeId, decision: 'APPROVE' },
+              { employeeId: second.employeeId, decision: 'APPROVE' },
+            ],
+          }),
+        )
+        .expect(200);
+      const firstTask = h.dataOf<{ task: TaskWire }>(
+        await h.grant({ requestId: id, subscriptionId, beneficiaryEmployeeId: first.employeeId }).expect(201),
+      ).task;
+      const secondTask = h.dataOf<{ task: TaskWire }>(
+        await h.grant({ requestId: id, subscriptionId, beneficiaryEmployeeId: second.employeeId }).expect(201),
+      ).task;
+      await h.unclaimed(firstTask.id);
+      await h.unclaimed(secondTask.id);
+
+      await h.withdrawRequest(id, { reason: 'Cancelled group' }, u.head.account).expect(200);
+      await h.project();
+
+      const cancelled = (await h.noticesOf(h.it1.employeeId, 'GRANT_TASK_CANCELLED')).filter(
+        (row) => row.subject_id === id,
+      );
+      expect(cancelled.map((row) => row.params.beneficiaryEmployeeId).sort()).toEqual(
+        [first.employeeId, second.employeeId].sort(),
+      );
+      expect(cancelled.every((row) => row.params.moreBeneficiaries === 0)).toBe(true);
     });
   });
 });

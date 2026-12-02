@@ -131,7 +131,12 @@ export class SubscriptionRenewalAutoService {
       recipients: noticeRecipients('EXPIRY_MARKED', subject.people),
       code: 'SUBSCRIPTION_EXPIRY_MARKED',
       subject: { type: 'SUBSCRIPTION', id: locked.subscriptionId },
-      params: { subscriptionId: locked.subscriptionId, baseDate: renewalDay, endDate: locked.endDate },
+      params: {
+        subscriptionId: locked.subscriptionId,
+        baseDate: renewalDay,
+        endDate: locked.endDate,
+        responsibleItAdminEmployeeId: locked.responsibleItAdminEmployeeId,
+      },
       eventKey: `subscription-expiry:${locked.subscriptionId}:${renewalDay}`,
     });
 
@@ -322,7 +327,13 @@ export class SubscriptionRenewalAutoService {
       recipients: noticeRecipients('AUTO_RENEWAL_INCIDENT', subject.people),
       code: 'SUBSCRIPTION_AUTO_RENEWAL_INCIDENT',
       subject: { type: 'SUBSCRIPTION', id: locked.subscriptionId },
-      params: { subscriptionId: locked.subscriptionId, baseDate: renewalDay, renewalId },
+      params: {
+        subscriptionId: locked.subscriptionId,
+        baseDate: renewalDay,
+        renewalId,
+        purchasedQuantity: locked.purchasedQuantity,
+        responsibleItAdminEmployeeId: locked.responsibleItAdminEmployeeId,
+      },
       eventKey: `subscription-incident:${locked.subscriptionId}:${renewalDay}`,
     });
   }

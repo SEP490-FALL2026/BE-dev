@@ -3,10 +3,10 @@ import { emptyIds, type DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 as F } from './shared-demo-v5';
 
 describe('shared dataset v5: machines, reports of errors, returns and renewal (SEED-TABLE §3.11, §3.13, §3.15)', () => {
-  it('has five old machines and four new ones: two active and signed, one waiting for the holder, one stop request, one retired', () => {
+  it('has five old machines and five new ones: two active and signed, one waiting for the holder, one stop request, one retired', () => {
     expect(F.devices).toHaveLength(5);
-    expect(F.newDevices).toHaveLength(4);
-    expect(new Set([...F.devices.map((d) => d.assetCode), ...F.newDevices.map((d) => d.hostname)]).size).toBe(9);
+    expect(F.newDevices).toHaveLength(5);
+    expect(new Set([...F.devices.map((d) => d.assetCode), ...F.newDevices.map((d) => d.hostname)]).size).toBe(10);
     const device = (code: string) => F.devices.find((d) => d.assetCode === code)!;
     expect([device('SV-LT-001').holder, device('SV-LT-002').holder]).toEqual(['NV-ENG1', 'NV-ENG2']);
     for (const code of ['SV-LT-001', 'SV-LT-002'])

@@ -122,7 +122,7 @@ describe('purchase invoice reconciliation over PostgreSQL', () => {
        VALUES ($1, $2, 'PURCHASE_DOCUMENT', 'READY', 'invoice.pdf', 'application/pdf', 2048, $3, $4, $5, $6, now())`,
       [documentId, h.seed.organizationId, 'upload/' + documentId, 'kept/' + documentId, h.it1.appUserId, id],
     );
-    await h.ctx.sql.query('INSERT INTO purchase_invoice_documents VALUES ($1, $2, 1)', [id, documentId]);
+    await h.ctx.sql.query('INSERT INTO purchase_invoice_documents VALUES ($1, $2, 2)', [id, documentId]);
     const insertReading = (mode: 'MODEL' | 'SIMULATED', quantity: string, createdAt: string) => {
       const result = emptyInvoice();
       result.fields.quantity = { status: 'VERIFIED', value: quantity };
@@ -162,6 +162,23 @@ describe('purchase invoice reconciliation over PostgreSQL', () => {
       mismatch: true,
       fileMismatch: true,
     });
+    const imageId = randomUUID();
+    await h.ctx.sql.query(
+      `INSERT INTO document_attachments (id, organization_id, purpose, status, file_name, content_type, size_bytes,
+                                         object_key, final_object_key, uploaded_by_app_user_id, purchase_invoice_id, attached_at)
+       VALUES ($1, $2, 'PURCHASE_DOCUMENT', 'READY', 'invoice.png', 'image/png', 2048, $3, $4, $5, $6, now())`,
+      [imageId, h.seed.organizationId, 'upload/' + imageId, 'kept/' + imageId, h.it1.appUserId, id],
+    );
+    await h.ctx.sql.query('INSERT INTO purchase_invoice_documents VALUES ($1, $2, 1)', [id, imageId]);
+    const ocr = { ...emptyInvoice(), textSource: 'OCR' };
+    ocr.fields.quantity = { status: 'NEEDS_CHECK', value: '999' };
+    await h.ctx.sql.query(
+      `INSERT INTO purchase_invoice_readings (id, organization_id, document_id, requested_by_app_user_id,
+                                              kind, provider_mode, status, fields, created_at, finished_at)
+       VALUES ($1, $2, $3, $4, 'SUBSCRIPTION', 'MODEL', 'COMPLETED', $5, now(), now())`,
+      [randomUUID(), h.seed.organizationId, imageId, h.it1.appUserId, ocr],
+    );
+    expect(await quantityWithFile()).toMatchObject({ field: 'quantity', file: 4, fileMismatch: true });
     await set('AI_FINANCE_RECONCILIATION_ENABLED', 'OFF').expect(200);
     expect(await quantityWithFile()).toMatchObject({
       field: 'quantity',

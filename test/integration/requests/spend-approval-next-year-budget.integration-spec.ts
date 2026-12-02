@@ -134,7 +134,7 @@ describe('the budget of the year after on the spend step of a request (QĐ-111al
     expect(await nextYearBudgetOf(third)).toMatchObject({ remaining: vnd(1_600_000), warning: true });
   });
 
-  it('R-15: only what the approvals of this year kept of the year after is taken from it: a request approved the year before kept its part for this year, not the next', async () => {
+  it('R-15: what a request approved the year before kept is for this year, not the next: the pass of 01/01 counts it as a seat waiting for the IT Admin, 9 months at 600.000 from 01/01 (5.400.000), and not as the 4.200.000 its approval kept', async () => {
     const u = await unit({ total: 8 * M, reserve: 2 * M });
     const lastYear = await waiting(u, 9);
     await h.decideSpend(lastYear, { decision: 'APPROVE' }, h.boss.account).expect(200);
@@ -143,11 +143,12 @@ describe('the budget of the year after on the spend step of a request (QĐ-111al
     await h.decideSpend(thisYear, { decision: 'APPROVE' }, h.boss.account).expect(200);
     const probe = await waiting(u, 9);
 
-    // Only the request approved this year counts: 10.000.000 − 4.200.000. Counting the one of last year too would leave 1.600.000.
-    expect(await nextYearBudgetOf(probe)).toMatchObject({ remaining: vnd(5_800_000), remainingAfter: vnd(1_600_000) });
+    // 10.000.000 − 4.200.000 (this year's request) − 5.400.000 (last year's, as the pass counts it: 9 months from 01/01 at 600.000). Reading the 4.200.000 its
+    // approval kept for this year would leave 1.600.000.
+    expect(await nextYearBudgetOf(probe)).toMatchObject({ remaining: vnd(400_000), remainingAfter: vnd(-3_800_000) });
   });
 
-  it('B1A-01: a request approved in dollars by an older release is not added to the sums of the Cost Center, and its own number is not read as dong', async () => {
+  it('B1A-01: a request approved in dollars by an older release is not added to the sums of the Cost Center in dollars, and its own number is not read as dong: the pass counts its seat by months at the price of 01/01', async () => {
     const u = await unit({ total: 8 * M, reserve: 2 * M });
     const first = await waiting(u, 9);
     await h.decideSpend(first, { decision: 'APPROVE' }, h.boss.account).expect(200);
@@ -160,8 +161,9 @@ describe('the budget of the year after on the spend step of a request (QĐ-111al
     );
     const probe = await waiting(u, 9);
 
-    // Only the request in dong is taken from the budget: 10.000.000 − 4.200.000. Taking 14.000 as dong would leave 5.786.000.
-    expect(await nextYearBudgetOf(probe)).toMatchObject({ remaining: vnd(5_800_000), remainingAfter: vnd(1_600_000) });
+    // 10.000.000 − 4.200.000 (in dong) − 5.400.000 (the seat of the request in dollars, 9 months from 01/01 at 600.000, as the pass counts it). Taking 14.000 as dong
+    // would leave 386.000.
+    expect(await nextYearBudgetOf(probe)).toMatchObject({ remaining: vnd(400_000), remainingAfter: vnd(-3_800_000) });
     // The request in dollars has no figure of the budget of its own: it keeps nothing in dong.
     expect(await nextYearBudgetOf(legacy)).toBeNull();
   });

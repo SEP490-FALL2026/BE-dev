@@ -161,7 +161,7 @@ describe('CommitmentMonthSettlementService isolation (FIX-B1 F3 / A-I3)', () => 
       today: '2027-02-01',
       now: new Date('2027-02-01T01:00:00.000Z'),
       readyMonths: [],
-      priorDecemberReady: false,
+      priorDecemberReady: true,
     });
 
     expect(sweepCtx.runnerRun).toHaveBeenCalledTimes(2);

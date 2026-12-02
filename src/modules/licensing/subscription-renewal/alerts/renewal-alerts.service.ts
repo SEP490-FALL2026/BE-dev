@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../../core/business-date';
-import { TransactionRunner } from '../../../../infrastructure/database/transaction-runner';
+import { TransactionRunner, type DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../../audit/public/audit.api';
 import type { PeriodAdjustment, RenewalPeriodFacts } from '../../../catalog/public/subscription-period.types';
 import type { InAppNotificationCode, InAppParamValue } from '../../../notifications/public/notifications.types';
@@ -56,14 +56,17 @@ export class RenewalAlertsService {
       let told = 0;
       for (const kind of subject.kinds) {
         const { period, adjustment } = subject;
-        const sent = await this.notifier.tell(tx, {
-          organizationId: subject.organizationId,
-          recipients: noticeRecipients(kind, subject.people),
-          code: CODE_OF[kind],
-          subject: { type: 'SUBSCRIPTION', id: period.subscriptionId },
-          params: this.paramsOf(kind, subject),
-          eventKey: this.eventKeyOf(kind, period.subscriptionId, adjustment.deadline),
-        });
+        const sent =
+          kind === 'RED_ALERT'
+            ? await this.tellRedAlert(tx, subject)
+            : await this.notifier.tell(tx, {
+                organizationId: subject.organizationId,
+                recipients: noticeRecipients(kind, subject.people),
+                code: CODE_OF[kind],
+                subject: { type: 'SUBSCRIPTION', id: period.subscriptionId },
+                params: this.paramsOf(kind, subject, this.audienceOf(subject.people, period)),
+                eventKey: this.eventKeyOf(kind, period.subscriptionId, adjustment.deadline),
+              });
         for (const employeeId of sent) {
           await this.audit.record(tx, {
             organizationId: subject.organizationId,
@@ -89,13 +92,70 @@ export class RenewalAlertsService {
     });
   }
 
-  private paramsOf(kind: AlertKind, subject: AlertSubject): Record<string, InAppParamValue> {
-    const { period, adjustment, seatsNeeded } = subject;
-    const base = { subscriptionId: period.subscriptionId, renewalOn: adjustment.end, seatsNeeded };
-    if (kind === 'ADJUSTMENT_POINT') {
-      return { ...base, renewalId: null, baseDate: adjustment.deadline, commitment: adjustment.commitment };
+  private audienceOf(people: RenewalPeople, period: RenewalPeriodFacts): 'IT_ADMIN' | 'SUPER_ADMIN' {
+    return people.itAdmin !== period.responsibleItAdminEmployeeId ? 'SUPER_ADMIN' : 'IT_ADMIN';
+  }
+
+  private async tellRedAlert(tx: DbTx, subject: AlertSubject): Promise<string[]> {
+    const { period, adjustment, people } = subject;
+    const eventKey = this.eventKeyOf('RED_ALERT', period.subscriptionId, adjustment.deadline);
+    const sent: string[] = [];
+    if (people.itAdmin !== null) {
+      sent.push(
+        ...(await this.notifier.tell(tx, {
+          organizationId: subject.organizationId,
+          recipients: [people.itAdmin],
+          code: CODE_OF.RED_ALERT,
+          subject: { type: 'SUBSCRIPTION', id: period.subscriptionId },
+          params: this.paramsOf('RED_ALERT', subject, this.audienceOf(people, period)),
+          eventKey,
+        })),
+      );
     }
-    if (kind === 'RED_ALERT') return { ...base, baseDate: adjustment.deadline };
+    if (people.finance !== null && people.finance !== people.itAdmin) {
+      sent.push(
+        ...(await this.notifier.tell(tx, {
+          organizationId: subject.organizationId,
+          recipients: [people.finance],
+          code: CODE_OF.RED_ALERT,
+          subject: { type: 'SUBSCRIPTION', id: period.subscriptionId },
+          params: this.paramsOf('RED_ALERT', subject, 'FINANCE'),
+          eventKey,
+        })),
+      );
+    }
+
+    return sent;
+  }
+
+  private paramsOf(
+    kind: AlertKind,
+    subject: AlertSubject,
+    audience: 'IT_ADMIN' | 'SUPER_ADMIN' | 'FINANCE',
+  ): Record<string, InAppParamValue> {
+    const { period, adjustment, seatsNeeded } = subject;
+    const workspaceId = period.workspaceId ?? null;
+    const base = { subscriptionId: period.subscriptionId, renewalOn: adjustment.end, seatsNeeded, workspaceId };
+    if (kind === 'ADJUSTMENT_POINT') {
+      return {
+        ...base,
+        renewalId: null,
+        baseDate: adjustment.deadline,
+        commitment: adjustment.commitment,
+        audience,
+        purchasedQuantity: period.purchasedQuantity,
+        responsibleItAdminEmployeeId: period.responsibleItAdminEmployeeId,
+      };
+    }
+    if (kind === 'RED_ALERT') {
+      return {
+        ...base,
+        baseDate: adjustment.deadline,
+        audience,
+        purchasedQuantity: period.purchasedQuantity,
+        responsibleItAdminEmployeeId: period.responsibleItAdminEmployeeId,
+      };
+    }
 
     return { ...base, purchasedQuantity: period.purchasedQuantity };
   }

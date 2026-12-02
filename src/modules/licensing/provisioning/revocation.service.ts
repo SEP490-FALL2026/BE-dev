@@ -80,7 +80,15 @@ export class RevocationService {
     const selfExecuted = await this.selfExecuted(actor, assignment.employeeId);
     const organizationId = await this.frame.requireOrganizationId(tx);
 
-    const task = live ?? (await this.factory.create(tx, actor, { organizationId, assignment, source, now }));
+    const task =
+      live ??
+      (await this.factory.create(tx, actor, {
+        organizationId,
+        assignment,
+        source,
+        notBefore: timing.notBefore,
+        now,
+      }));
     await this.recorder.record(tx, actor, {
       organizationId,
       task,

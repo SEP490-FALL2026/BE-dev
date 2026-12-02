@@ -1,19 +1,24 @@
-import type { NotificationIntent, StatusEvent, StatusFacts, StatusRule } from '../request-status.types';
-import { requestOf, text } from './status-rule.policy';
+import type { NotificationIntent, RequestFacts, StatusEvent, StatusFacts, StatusRule } from '../request-status.types';
+import { requestOf, requestPeopleParams, text } from './status-rule.policy';
 
 /** The reasons an event names, as the codes they are; the notice carries them and no figure (`INF-06`, `FIGURE_WORDS`). */
 const reasonsOf = (event: StatusEvent): string[] =>
   (text(event.after, 'blockReasons') ?? '').split(',').filter(Boolean);
 
 /** The approver who holds a spend step opened outside a batch is told it is theirs to decide; nobody when the step waits or the holder is the requester. */
-const spendSent = (event: StatusEvent, requesterEmployeeId: string, requestId: string): NotificationIntent[] => {
+const spendSent = (event: StatusEvent, request: RequestFacts): NotificationIntent[] => {
   const holder = text(event.after, 'spendAssigneeEmployeeId');
 
   return [
     {
-      recipients: holder !== requesterEmployeeId ? [holder] : [],
+      recipients: holder !== request.requesterEmployeeId ? [holder] : [],
       code: 'STEP_ASSIGNED',
-      params: { requestId, stepKind: 'SPEND_APPROVAL', cause: 'SPEND_SENT' },
+      params: {
+        requestId: request.id,
+        stepKind: 'SPEND_APPROVAL',
+        cause: 'SPEND_SENT',
+        ...requestPeopleParams(event, request),
+      },
     },
   ];
 };
@@ -40,14 +45,19 @@ const BUDGET_CHECKED = (event: StatusEvent, facts: StatusFacts): NotificationInt
       {
         recipients: holder !== request.requesterEmployeeId ? [holder] : [],
         code: 'STEP_ASSIGNED',
-        params: { requestId: request.id, stepKind: 'SPEND_APPROVAL', cause: 'SUBMITTED' },
+        params: {
+          requestId: request.id,
+          stepKind: 'SPEND_APPROVAL',
+          cause: 'SUBMITTED',
+          ...requestPeopleParams(event, request),
+        },
       },
     ];
   }
   // A request sent through a head opens its spend step in a batch, and the batch tells the approver once (`SPEND_BATCH_SUBMITTED`, so a
   // `SUBMISSION` check says nothing here). The one that opens it when the head confirms the reserve alone and the check made again finds the
   // request within the base is told here, as `RESERVE_CONFIRMED` tells the one that opens it with the reserve.
-  if (openedByConfirmation(event)) return spendSent(event, request.requesterEmployeeId, request.id);
+  if (openedByConfirmation(event)) return spendSent(event, request);
   if (outcome === 'USES_RESERVE' && text(event.after, 'routingMode') === 'ONE_STEP') return [];
   if (outcome === 'USES_RESERVE') {
     // Only when the request waits for the head: not when it went on to the approver (a one-step request, or the head just confirmed it).
@@ -95,10 +105,7 @@ export const BUDGET_CHECK_RULES: Readonly<Record<string, StatusRule>> = {
   'ACCESS_REQUEST.RESERVE_CONFIRMED': {
     subject: 'ACCESS_REQUEST',
     needs: ['REQUEST'],
-    build: (event, facts) =>
-      text(event.after, 'via') === 'CONFIRMATION'
-        ? spendSent(event, requestOf(facts).requesterEmployeeId, requestOf(facts).id)
-        : [],
+    build: (event, facts) => (text(event.after, 'via') === 'CONFIRMATION' ? spendSent(event, requestOf(facts)) : []),
   },
   // An item of a batch that cannot be priced stops there, and the one who asked and the IT Admin in charge are told why; the head who sent
   // the batch reads it in the answer (`B3`, `BRD 5.5.4`).

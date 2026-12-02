@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { budgetYearLockKey } from '../../../src/modules/budgets/public/budget-year-lock-key.policy';
+import { CommitmentMonthSettlementService } from '../../../src/modules/budgets/commitment/month/commitment-month-settlement.service';
 import { SeatMonthRepo } from '../../../src/modules/budgets/seat-month/seat-month.repo';
 import { SeatMonthService } from '../../../src/modules/budgets/seat-month/seat-month.service';
 import { InvoiceHarness } from '../../support/invoice-harness';
@@ -175,5 +176,59 @@ describe('seat-month reads under its lock and stays out of a waiting Cost Center
       await other.query('COMMIT');
       await other.end();
     }
+  });
+
+  it('U2: charging a settled month again with a smaller amount clears settledAt and re-settling leaves zero held remainder', async () => {
+    const pool = await newPool();
+    const planId = await h.planOf(pool);
+    const unit = await department();
+    const requestId = await h.fixtureRequestId();
+    const seatId = await seat(pool, planId, await holder('E-SS-U2', unit), requestId);
+    const commitmentId = await h.commitWaiting(unit, h.year, 1_500_000, requestId);
+    await h.ctx.sql.query(
+      `INSERT INTO budget_commitment_months (commitment_id, month, seat_count, share_minor, applied_minor, released_minor)
+       VALUES ($1, $2::date, 1, 1500000, 0, 0)`,
+      [commitmentId, month()],
+    );
+
+    const settlement = h.ctx.app.get(CommitmentMonthSettlementService, { strict: false });
+    await service().chargeMonth(month());
+    await settlement.settleMonth(h.seed.organizationId, month(), new Date());
+
+    const readSlice = async () =>
+      (
+        await h.ctx.sql.query<{
+          share_minor: string;
+          applied_minor: string;
+          released_minor: string;
+          settled_at: Date | null;
+        }>(
+          `SELECT share_minor::text, applied_minor::text, released_minor::text, settled_at
+             FROM budget_commitment_months WHERE commitment_id = $1 AND month = $2::date`,
+          [commitmentId, month()],
+        )
+      ).rows[0];
+
+    expect((await readSlice()).settled_at).not.toBeNull();
+
+    // Backdate seat end so the recalculated charge is smaller than before.
+    await h.ctx.sql.query(`UPDATE license_assignments SET valid_until = '${h.year}-10-15' WHERE id = $1`, [seatId]);
+    await service().chargeMonth(month());
+    expect((await readSlice()).settled_at).toBeNull();
+
+    await settlement.settleMonth(h.seed.organizationId, month(), new Date());
+    const after = await readSlice();
+    expect(after.settled_at).not.toBeNull();
+    expect(BigInt(after.share_minor) - BigInt(after.applied_minor) - BigInt(after.released_minor)).toBe(0n);
+
+    const comm = (
+      await h.ctx.sql.query<{ amount_minor: string; applied_minor: string; released_minor: string; state: string }>(
+        `SELECT amount_minor::text, applied_minor::text, released_minor::text, state::text
+           FROM budget_commitments WHERE id = $1`,
+        [commitmentId],
+      )
+    ).rows[0];
+    expect(BigInt(comm.amount_minor) - BigInt(comm.applied_minor) - BigInt(comm.released_minor)).toBe(0n);
+    expect(comm.state).not.toBe('HELD');
   });
 });

@@ -155,6 +155,18 @@ describe('the routes of purchase invoices (e2e, no database)', () => {
     expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
   });
 
+  it('refuses issuedOn before 2000-01-01 with 422 VALIDATION_ERROR on path issuedOn', async () => {
+    const response = await request(app.getHttpServer())
+      .post(URL)
+      .set('Authorization', as(['IT_ADMIN']))
+      .send(submission({ issuedOn: '1999-12-31' }))
+      .expect(422);
+
+    const error = bodyOf(response).error;
+    expect(error.code).toBe('VALIDATION_ERROR');
+    expect(JSON.stringify(error.details)).toContain('issuedOn');
+  });
+
   it('refuses a preview that carries files, and a resubmission that names a link, with 422', async () => {
     for (const [url, body] of [
       [`${URL}/preview`, submission()],

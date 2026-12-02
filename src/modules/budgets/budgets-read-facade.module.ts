@@ -8,6 +8,7 @@ import { BudgetYearLockRepo } from './budget/budget-year-lock.repo';
 import { CommitmentRepo } from './budget/commitment.repo';
 import { InvoiceRepo } from './budget/invoice.repo';
 import { BudgetsReadApi } from './public/budgets-read.api';
+import { NextYearKeptContributions } from './public/budgets.extension-points';
 import { RunningUncommittedFactsService } from './running-uncommitted/running-uncommitted-facts.service';
 import { RunningUncommittedRepo } from './running-uncommitted/running-uncommitted.repo';
 import { SharedPoolLineRepo } from './shared-pool-line/shared-pool-line.repo';
@@ -24,6 +25,7 @@ import { SharedPoolLineRepo } from './shared-pool-line/shared-pool-line.repo';
     SharedPoolLineRepo,
     RunningUncommittedFactsService,
     BudgetsReadApi,
+    NextYearKeptContributions,
   ],
   exports: [
     BudgetFactsRepo,
@@ -34,6 +36,7 @@ import { SharedPoolLineRepo } from './shared-pool-line/shared-pool-line.repo';
     SharedPoolLineRepo,
     RunningUncommittedFactsService,
     BudgetsReadApi,
+    NextYearKeptContributions,
   ],
 })
 export class BudgetsReadFacadeModule {}

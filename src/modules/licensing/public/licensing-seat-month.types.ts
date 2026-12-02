@@ -38,6 +38,8 @@ export interface SeatInForce {
   owningDepartmentId: string | null;
   heldFrom: BusinessDate;
   heldUntil: BusinessDate | null;
+  /** The last day the right was given for (`expected_end_date`); null when it has none. The seat stays in force until it is taken back, so this does not end `heldUntil`. */
+  expectedEndOn: BusinessDate | null;
 }
 
 /** Active K1 seat without a linked Request (`K-A2`), used to compute running uncommitted cost and `NO_PRICE` flags. */
@@ -50,6 +52,8 @@ export interface UnrequestedK1SeatInForce {
   owningDepartmentId: string | null;
   heldFrom: BusinessDate;
   heldUntil: BusinessDate | null;
+  /** The last day the right was given for (`expected_end_date`); null when it has none. */
+  expectedEndOn: BusinessDate | null;
   billingAnchorOn: BusinessDate | null;
   referenceMonthlyPriceMinor: bigint | null;
 }

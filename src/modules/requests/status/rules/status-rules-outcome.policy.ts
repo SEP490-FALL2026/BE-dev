@@ -105,7 +105,7 @@ export const OUTCOME_RULES: Readonly<Record<string, StatusRule>> = {
   'ACCESS_REQUEST.SPEND_APPROVED': {
     subject: 'ACCESS_REQUEST',
     needs: ['REQUEST', 'GRANT_IT_ADMINS'],
-    build: (_event, facts): NotificationIntent[] => {
+    build: (event, facts): NotificationIntent[] => {
       const request = requestOf(facts);
 
       return [
@@ -115,7 +115,7 @@ export const OUTCOME_RULES: Readonly<Record<string, StatusRule>> = {
           params: { requestId: request.id },
         },
         // The request now waits in the queue of grants: the IT Admin who carries it out is told once for the whole request.
-        ...(request.type === 'RENEWAL' ? [] : [readyForGrant(request, facts)]),
+        ...(request.type === 'RENEWAL' ? [] : [readyForGrant(event, request, facts)]),
       ];
     },
   },

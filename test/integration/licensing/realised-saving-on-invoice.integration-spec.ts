@@ -131,7 +131,7 @@ describe('Realised renewal saving on first confirmed invoice (integration, Postg
     const julyConfirmed = await submitAndConfirm({
       subscriptionId: newId,
       servicePeriodMonth: firstMonth,
-      issuedOn: nextStart,
+      issuedOn: h.inDays(0),
       quantity: 11,
       unitAmount: '500000',
       netAmount: '5500000',
@@ -145,7 +145,7 @@ describe('Realised renewal saving on first confirmed invoice (integration, Postg
     await submitAndConfirm({
       subscriptionId: newId,
       servicePeriodMonth: secondMonth,
-      issuedOn: `${secondMonth}-02`,
+      issuedOn: h.inDays(0),
       quantity: 11,
       unitAmount: '500000',
       netAmount: '5500000',
@@ -184,7 +184,7 @@ describe('Realised renewal saving on first confirmed invoice (integration, Postg
     const confirmed = await submitAndConfirm({
       subscriptionId: newId,
       servicePeriodMonth: nextStart.slice(0, 7),
-      issuedOn: nextStart,
+      issuedOn: h.inDays(0),
       quantity: 11,
       unitAmount: '6000000',
       netAmount: '72000000',
@@ -239,7 +239,7 @@ describe('Realised renewal saving on first confirmed invoice (integration, Postg
     await submitAndConfirm({
       subscriptionId: newId,
       servicePeriodMonth: nextStart.slice(0, 7),
-      issuedOn: nextStart,
+      issuedOn: h.inDays(0),
       quantity: 8,
       unitAmount: '2400000',
       netAmount: '19200000',

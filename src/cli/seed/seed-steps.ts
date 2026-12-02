@@ -1,5 +1,6 @@
 import type { DemoStep } from './demo-run.types';
 import type { DemoFixture } from './fixture/demo-fixture.types';
+import { blockedToday } from './fixture/personnel-facts';
 import { SHARED_DEMO_V5 } from './fixture/shared-demo-v5';
 import { ASSET_STEPS } from './steps/assets.steps';
 import { BASELINE_STEPS } from './steps/baseline.steps';
@@ -71,6 +72,17 @@ function forFixture(steps: DemoStep[], fixture: DemoFixture): DemoStep[] {
   const ofAbruptLeaver = fixture.requests
     .filter((request) => request.requester === fixture.abruptDeparture.employee && !request.phase)
     .map(stepKeyOf);
+  // The people whose access the `personnel` events block today (BLOCK_NOW): they send their Requests first, the record comes after (they cannot sign in then).
+  const blockedInPersonnel = new Set(
+    fixture.personnel
+      .filter((event) => event.kind === 'OFFBOARDING' && blockedToday(fixture).has(event.employee))
+      .map((event) => event.employee),
+  );
+  const ofBlockedInPersonnel = fixture.requests
+    // A Request a job closes after the seed (R52, R53) must stand where the fixture puts it before the event that makes the job close it: a conflict
+    // there must stop the event, or a rerun would send the Request after the event was recorded.
+    .filter((request) => !request.phase && (blockedInPersonnel.has(request.requester) || request.closedBySystem))
+    .map(stepKeyOf);
 
   return kept.map((step) => ({
     ...step,
@@ -78,6 +90,7 @@ function forFixture(steps: DemoStep[], fixture: DemoFixture): DemoStep[] {
     needs: [
       ...step.needs.filter((key) => keys.has(key)),
       ...(step.key === 'personnel.abrupt-departure' ? ofAbruptLeaver : []),
+      ...(step.key === 'personnel.events' ? ofBlockedInPersonnel : []),
     ],
   }));
 }

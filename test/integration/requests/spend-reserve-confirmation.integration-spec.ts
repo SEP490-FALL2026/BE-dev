@@ -533,15 +533,15 @@ describe('the confirmation of the reserve and the check at the decision (integra
       const contributions = h.ctx.app.get(PendingSpendContributions, { strict: false });
       const costCenter = u.department.unitId;
 
-      expect(await repo.pendingFor(costCenter, h.year, null)).toBe(BigInt(11 * M));
-      expect(await repo.pendingFor(costCenter, h.year, waiting)).toBe(BigInt(8 * M));
-      expect(await repo.pendingFor(costCenter, h.year, reserve)).toBe(BigInt(3 * M));
+      expect(await repo.pendingFor(costCenter, h.year, null, h.year)).toBe(BigInt(11 * M));
+      expect(await repo.pendingFor(costCenter, h.year, waiting, h.year)).toBe(BigInt(8 * M));
+      expect(await repo.pendingFor(costCenter, h.year, reserve, h.year)).toBe(BigInt(3 * M));
       // The budgets read the same number through the extension point the requests add themselves to.
       expect(contributions.names()).toContain('requests.pending-spend');
       expect(await contributions.total(costCenter, h.year)).toBe(BigInt(11 * M));
       // Another year, and another Cost Center, wait for nothing.
-      expect(await repo.pendingFor(costCenter, h.year + 1, null)).toBe(0n);
-      expect(await repo.pendingFor((await unit()).u.department.unitId, h.year, null)).toBe(0n);
+      expect(await repo.pendingFor(costCenter, h.year + 1, null, h.year)).toBe(0n);
+      expect(await repo.pendingFor((await unit()).u.department.unitId, h.year, null, h.year)).toBe(0n);
     });
 
     it('QĐ-117k(2): stops counting pending spend and shows queue stage NOT_SUBMITTED as soon as C1 returns a reserve-confirmed request', async () => {
@@ -561,14 +561,14 @@ describe('the confirmation of the reserve and the check at the decision (integra
             .expect(200),
         ).budget.pendingSpend.amount;
 
-      expect(await repo.pendingFor(costCenter, h.year, null)).toBe(BigInt(45 * M));
+      expect(await repo.pendingFor(costCenter, h.year, null, h.year)).toBe(BigInt(45 * M));
       expect(await contributions.total(costCenter, h.year)).toBe(BigInt(45 * M));
       expect(await minePending()).toBe(String(45 * M));
 
       await h.decideSpend(id, { decision: 'RETURN', reason: 'Làm rõ phạm vi dùng' }, approver()).expect(200);
 
       expect(await h.state(id)).toBe('AWAITING_SPEND_SUBMISSION');
-      expect(await repo.pendingFor(costCenter, h.year, null)).toBe(0n);
+      expect(await repo.pendingFor(costCenter, h.year, null, h.year)).toBe(0n);
       expect(await contributions.total(costCenter, h.year)).toBe(0n);
       expect(await minePending()).toBe('0');
 
@@ -631,7 +631,7 @@ describe('the confirmation of the reserve and the check at the decision (integra
         ).budget.pendingSpend.amount;
 
       await h.decideSpend(id, { decision: 'RETURN', reason: 'Làm rõ phạm vi dùng' }, approver()).expect(200);
-      expect(await repo.pendingFor(costCenter, h.year, null)).toBe(0n);
+      expect(await repo.pendingFor(costCenter, h.year, null, h.year)).toBe(0n);
 
       const resubmitted = results(
         await request(h.server())
@@ -650,7 +650,7 @@ describe('the confirmation of the reserve and the check at the decision (integra
       ]);
 
       expect(await h.state(id)).toBe('AWAITING_SPEND_SUBMISSION');
-      expect(await repo.pendingFor(costCenter, h.year, null)).toBe(BigInt(45 * M));
+      expect(await repo.pendingFor(costCenter, h.year, null, h.year)).toBe(BigInt(45 * M));
       expect(await contributions.total(costCenter, h.year)).toBe(BigInt(45 * M));
       expect(await minePending()).toBe(String(45 * M));
 

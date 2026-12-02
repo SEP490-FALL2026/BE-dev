@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { BudgetFactsRepo } from '../budget/budget-facts.repo';
-import { RunningUncommittedFactsService } from '../running-uncommitted/running-uncommitted-facts.service';
+import {
+  RunningUncommittedFactsService,
+  type RunningUncommittedOptions,
+} from '../running-uncommitted/running-uncommitted-facts.service';
 import type { YearBudgetFacts } from './budgets.types';
 
 export interface RunningUncommittedReader {
@@ -11,7 +14,7 @@ export interface RunningUncommittedReader {
     year: number,
     today?: BusinessDate,
     tx?: DbTx,
-    options?: { exceptRequestIds?: readonly string[] },
+    options?: RunningUncommittedOptions,
   ): Promise<Map<string, bigint>>;
 }
 
@@ -54,7 +57,7 @@ export class BudgetsReadApi {
   async runningUncommittedOfYear(
     costCenterIds: readonly string[],
     year: number,
-    options?: { exceptRequestIds?: readonly string[] },
+    options?: RunningUncommittedOptions,
     tx?: DbTx,
   ): Promise<Map<string, bigint>> {
     const result = new Map<string, bigint>();

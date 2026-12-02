@@ -48,12 +48,32 @@ function buildFacts(row: RequestSource, sources: FactSources): AnalysisFact[] {
       entry.code,
       entry.label,
       entry.requestId,
-      entry.code === 'EXISTING_UNUSED' ? entry.planId : null,
+      entry.code === 'EXISTING_UNUSED' || entry.code === 'SAME_GROUP_HELD' ? entry.planId : null,
     ]);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
+}
+
+function heldFacts(row: RequestSource, fetchedAt: string): AnalysisFact[] {
+  const held = row.sameGroupHeld;
+  if (held?.systemResult !== 'FAIL') return [];
+  if (held.heldPlans?.length) {
+    return held.heldPlans.map((plan) => ({
+      ...fact('SAME_GROUP_HELD', 'requests.policy-cross-check', plan.planName, fetchedAt),
+      planId: plan.planId,
+      groupName: held.groupName,
+      toolName: row.similarPlans.find((candidate) => candidate.planId === plan.planId)?.applicationName,
+    }));
+  }
+  if (!held.heldPlanName) return [];
+  return [
+    {
+      ...fact('SAME_GROUP_HELD', 'requests.policy-cross-check', held.heldPlanName, fetchedAt),
+      groupName: held.groupName,
+    },
+  ];
 }
 
 function requestFacts(row: RequestSource, fetchedAt: string): AnalysisFact[] {
@@ -69,9 +89,7 @@ function requestFacts(row: RequestSource, fetchedAt: string): AnalysisFact[] {
     },
   ];
   const held = row.sameGroupHeld;
-  if (held?.systemResult === 'FAIL' && held.heldPlanName) {
-    facts.push(fact('SAME_GROUP_HELD', 'requests.policy-cross-check', held.heldPlanName, fetchedAt));
-  }
+  facts.push(...heldFacts(row, fetchedAt));
   if (held?.factCode === 'DATA_MISSING') {
     facts.push(fact('DATA_MISSING', 'requests.policy-cross-check', 'Thiếu dữ liệu đối chiếu gói đang giữ', fetchedAt));
   }
@@ -87,6 +105,7 @@ function requestFacts(row: RequestSource, fetchedAt: string): AnalysisFact[] {
     facts.push({
       ...fact('EQUIVALENT_ASSESSED', 'requests.assessment', row.equivalentPlan.planName, row.openedAt),
       planId: row.equivalentPlan.planId,
+      toolName: row.equivalentPlan.applicationName,
     });
   return facts;
 }

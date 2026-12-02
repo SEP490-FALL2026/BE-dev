@@ -7,9 +7,11 @@ import {
   type NotificationLocale,
   type NotificationTexts,
   type TextTemplate,
+  type TextVariant,
 } from './notification-text.types';
 import { BUDGET_TEXTS } from './notification-texts-budget.types';
 import { LICENSING_TEXTS } from './notification-texts-licensing.types';
+import { MF1_IT_TEXTS } from './notification-texts-mf1-it.types';
 import { MF1_SLA_TEXTS } from './notification-texts-mf1-sla.types';
 import { MF1_TEXTS } from './notification-texts-mf1.types';
 import { OPS_TEXTS } from './notification-texts-ops.types';
@@ -18,12 +20,12 @@ import { SUBSCRIPTION_TEXTS } from './notification-texts-subscription.types';
 
 /**
  * Pure renderer of the sentence templates (entry of the `notification-text` group). Syntax, from the catalogue:
- * `{key}` raw, `{key:name|date|enum|list|quarter|vnd}`, `[ optional group ]` (shown only when every variable in it
+ * `{key}` raw, `{key:name|person|date|enum|list|quarter|vnd}`, `[ optional group ]` (shown only when every variable in it
  * has a value, the number 0 counting as none; no nesting) and `{ by, cases, otherwise }` variants chosen by one param. Never throws: a missing
  * value prints nothing, a malformed value prints raw, a malformed bracket prints as the literal character.
  */
 
-export const TEMPLATE_FORMATS = ['name', 'date', 'enum', 'list', 'quarter', 'vnd'] as const;
+export const TEMPLATE_FORMATS = ['name', 'person', 'date', 'enum', 'list', 'quarter', 'vnd'] as const;
 type TemplateFormat = (typeof TEMPLATE_FORMATS)[number];
 const isFormat = (value: string): value is TemplateFormat => (TEMPLATE_FORMATS as readonly string[]).includes(value);
 
@@ -119,13 +121,21 @@ function braceIssues(nodes: readonly Node[]): string[] {
     .map((n) => `literal brace in "${(n as TextNode).text.trim()}"`);
 }
 
-function branchesOf(template: TextTemplate): string[] {
-  return typeof template === 'string' ? [template] : [...Object.values(template.cases), template.otherwise];
+/** Every leaf sentence of a template (recursing into nested variants). */
+export function templateBranches(template: TextTemplate): string[] {
+  if (typeof template === 'string') return [template];
+  return [...Object.values(template.cases).flatMap(templateBranches), template.otherwise];
+}
+
+/** Every variant node of a template (outer first, then any nested one). */
+export function templateVariants(template: TextTemplate): TextVariant[] {
+  if (typeof template === 'string') return [];
+  return [template, ...Object.values(template.cases).flatMap(templateVariants)];
 }
 
 /** Variables of every branch of a template, in order (the `by` key of a variant is not listed). */
 export function templateVariables(template: TextTemplate): TemplateVariable[] {
-  return branchesOf(template).flatMap((branch) =>
+  return templateBranches(template).flatMap((branch) =>
     parse(branch).nodes.flatMap((node): TemplateVariable[] => {
       if (node.t === 'var') return [{ key: node.key, format: node.format, optional: false }];
       if (node.t === 'text') return [];
@@ -136,7 +146,15 @@ export function templateVariables(template: TextTemplate): TemplateVariable[] {
 
 /** Everything that would make a template render something other than its author meant; empty when well-formed. */
 export function templateSyntaxIssues(template: TextTemplate): string[] {
-  return branchesOf(template).flatMap((branch) => parse(branch).issues);
+  const depthIssues: string[] = [];
+  if (typeof template !== 'string') {
+    for (const inner of Object.values(template.cases)) {
+      if (typeof inner !== 'string' && Object.values(inner.cases).some((v) => typeof v !== 'string')) {
+        depthIssues.push('variant nested deeper than one level');
+      }
+    }
+  }
+  return [...depthIssues, ...templateBranches(template).flatMap((branch) => parse(branch).issues)];
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -186,8 +204,18 @@ function formatQuarter(raw: string, locale: NotificationLocale): string {
   return locale === 'vi' ? `quý ${quarter}` : `Q${quarter}`;
 }
 
-function formatName(key: string, id: string, ctx: RenderContext): string {
-  const kind = (ctx.nameKindOf ?? ((k: string) => NAME_KIND_BY_KEY[k]))(key);
+function kindOf(
+  key: string,
+  format: string | undefined,
+  nameKindOf?: (key: string) => NameKind | undefined,
+): NameKind | undefined {
+  const base = (nameKindOf ?? ((k: string) => NAME_KIND_BY_KEY[k]))(key);
+  if (format === 'person') return base === 'EMPLOYEE' ? 'EMPLOYEE_DETAIL' : undefined;
+  return format === 'name' ? base : undefined;
+}
+
+function formatName(key: string, id: string, format: string | undefined, ctx: RenderContext): string {
+  const kind = kindOf(key, format, ctx.nameKindOf);
   // No kind means the key is not an id of a named thing: print nothing rather than leak the raw id.
   if (!kind) return '';
   return ctx.names.get(nameLookupKey(kind, id)) ?? NAME_FALLBACK[kind][ctx.locale];
@@ -207,7 +235,8 @@ function formatValue(node: VarNode, ctx: RenderContext): string {
   if (raw === undefined || raw === '') return '';
   switch (node.format as TemplateFormat | undefined) {
     case 'name':
-      return formatName(node.key, raw, ctx);
+    case 'person':
+      return formatName(node.key, raw, node.format, ctx);
     case 'date':
       return formatDate(raw, ctx.locale);
     case 'vnd':
@@ -229,7 +258,10 @@ function formatValue(node: VarNode, ctx: RenderContext): string {
 function branchOf(template: TextTemplate, params: Readonly<Record<string, unknown>>): string {
   if (typeof template === 'string') return template;
   const chosen = rawOf(params[template.by]);
-  return chosen !== undefined && Object.hasOwn(template.cases, chosen) ? template.cases[chosen] : template.otherwise;
+  if (chosen !== undefined && Object.hasOwn(template.cases, chosen)) {
+    return branchOf(template.cases[chosen], params);
+  }
+  return template.otherwise;
 }
 
 /** Inside a `[ ]` group the number 0 means "nothing to say" (`[ {overdueWorkingDays} ngày làm việc]`); `false` is still a value. */
@@ -269,8 +301,8 @@ export function nameRefsOfTemplate(
 ): { kind: NameKind; id: string }[] {
   const refs = new Map<string, { kind: NameKind; id: string }>();
   const visit = (n: VarNode | TextNode): void => {
-    if (n.t !== 'var' || n.format !== 'name') return;
-    const kind = NAME_KIND_BY_KEY[n.key];
+    if (n.t !== 'var') return;
+    const kind = kindOf(n.key, n.format);
     const id = rawOf(params[n.key]);
     if (kind && id) refs.set(nameLookupKey(kind, id), { kind, id });
   };
@@ -291,6 +323,7 @@ export function nameRefsOfTemplate(
  */
 export const NOTIFICATION_TEXTS = {
   ...MF1_TEXTS,
+  ...MF1_IT_TEXTS,
   ...MF1_SLA_TEXTS,
   ...ORG_TEXTS,
   ...BUDGET_TEXTS,

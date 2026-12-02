@@ -23,6 +23,7 @@ function setup(world: {
 }) {
   const inserted: Array<{ audience: string; recipientEmployeeId: string }> = [];
   const told: string[] = [];
+  const alertsTold: Array<{ params: Record<string, unknown> }> = [];
   const repo = {
     candidates: jest.fn().mockResolvedValue([CANDIDATE]),
     insertMany: jest.fn((_tx: unknown, entries: Array<{ audience: string; recipientEmployeeId: string }>) => {
@@ -36,10 +37,13 @@ function setup(world: {
     usableItAdmins: jest.fn((ids: readonly (string | null)[]) =>
       Promise.resolve(new Set(ids.filter((id): id is string => id !== null && usableSet.has(id)))),
     ),
-    tell: jest.fn((_tx: unknown, _org: string, people: readonly string[]) => {
-      told.push(...people);
-      return Promise.resolve(people.length);
-    }),
+    tell: jest.fn(
+      (_tx: unknown, _org: string, people: readonly string[], alert: { params: Record<string, unknown> }) => {
+        told.push(...people);
+        alertsTold.push(alert);
+        return Promise.resolve(people.length);
+      },
+    ),
   } as unknown as LicensingAlerts;
 
   const itAdminsActingFor = jest.fn(
@@ -78,13 +82,14 @@ function setup(world: {
     service: new ExpiryReminderService(repo, organizationReads, {} as CatalogApi, runner, audit, alerts, renewals),
     inserted,
     told,
+    alertsTold,
     itAdminsActingFor,
   };
 }
 
 describe('ExpiryReminderService.noticeDue', () => {
   it('writes IT_ADMIN reminder for usable in-charge IT Admin', async () => {
-    const { service, inserted, itAdminsActingFor } = setup({
+    const { service, inserted, alertsTold, itAdminsActingFor } = setup({
       inCharge: 'it-1',
       usableItAdmins: ['it-1'],
       head: 'head-1',
@@ -99,6 +104,8 @@ describe('ExpiryReminderService.noticeDue', () => {
       { audience: 'HEAD', recipientEmployeeId: 'head-1' },
       { audience: 'IT_ADMIN', recipientEmployeeId: 'it-1' },
     ]);
+    expect(alertsTold).toHaveLength(3);
+    expect(alertsTold.every((entry) => entry.params.departmentId === 'dept-1')).toBe(true);
   });
 
   it('writes IT_ADMIN reminder for active substitute (defaultAssignee) when both are usable', async () => {

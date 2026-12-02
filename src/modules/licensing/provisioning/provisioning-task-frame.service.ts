@@ -135,7 +135,7 @@ export class ProvisioningTaskFrame {
       ),
     );
     if (meta.mode === 'ALLOW_SELF_EXECUTED') {
-      await this.tellSuperAdmin(tx, organizationId, task.id, actor.employeeId);
+      await this.tellSuperAdmin(tx, organizationId, task, actor.employeeId);
     }
   }
 
@@ -203,7 +203,12 @@ export class ProvisioningTaskFrame {
    * Tells the Super Admin, in the transaction of the act, that an IT Admin served themselves because no other could (`SoD-5`,
    * `QĐ-77m`): once for the task, whatever the number of acts on it. Nobody is told when no Super Admin can act.
    */
-  async tellSuperAdmin(tx: DbTx, organizationId: string, taskId: string, itAdminEmployeeId: string): Promise<void> {
+  async tellSuperAdmin(
+    tx: DbTx,
+    organizationId: string,
+    task: Pick<ProvisioningTaskRecord, 'id' | 'kind' | 'assignment'>,
+    itAdminEmployeeId: string,
+  ): Promise<void> {
     const recipient = await this.identity.findUsableSuperAdminEmployeeId(tx);
     if (recipient === null) return;
 
@@ -211,9 +216,9 @@ export class ProvisioningTaskFrame {
       organizationId,
       recipientEmployeeId: recipient,
       code: 'IT_ADMIN_SELF_EXECUTED',
-      subject: { type: 'PROVISIONING_TASK', id: taskId },
-      params: { taskId, employeeId: itAdminEmployeeId },
-      eventKey: `IT_ADMIN_SELF_EXECUTED:${taskId}`,
+      subject: { type: 'PROVISIONING_TASK', id: task.id },
+      params: { taskId: task.id, employeeId: itAdminEmployeeId, taskKind: task.kind, planId: task.assignment.planId },
+      eventKey: `IT_ADMIN_SELF_EXECUTED:${task.id}`,
     });
   }
 

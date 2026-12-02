@@ -11,26 +11,15 @@ const line = (
 
 /*
  * Ngân sách đợt 8 (SEED-TABLE §2, §3.9): mỗi Cost Center một phiên bản APPROVED của năm Y (ENG 90tr, DES 52tr, FIN 14tr, ITO 25tr),
- * trần năm 6 tỷ, dự phòng kho 300 triệu. Kỳ Y+1 mở với bốn trạng thái đề xuất. Thẻ "[W8]" trong lý do để nhận ra dữ liệu demo.
+ * trần năm 6 tỷ, dự phòng kho 300 triệu. Kỳ Y+1 mở với ba đề xuất đã nộp, rồi được khóa (không phiên bản, không kỳ Y+2). Thẻ "[W8]" trong lý do để nhận ra dữ liệu demo.
  */
 export const SHARED_DEMO_V5_FINANCE: Pick<
   DemoFixture,
-  | 'taxProfiles'
-  | 'cycle'
-  | 'nextCycle'
-  | 'afterNextCycle'
-  | 'budgets'
-  | 'nextYear'
-  | 'budgetLines'
-  | 'budgetAdjustments'
+  'taxProfiles' | 'cycle' | 'nextCycle' | 'budgets' | 'nextYear' | 'budgetLines' | 'budgetAdjustments'
 > = {
-  taxProfiles: [
-    { application: 'figma', group: 'T2', lines: [{ taxType: 'VAT', ratePercent: '10', deductible: true }] },
-    { application: 'm365', group: 'T2', lines: [{ taxType: 'VAT', ratePercent: '10', deductible: true }] },
-    { application: 'adobe', group: 'T2', lines: [{ taxType: 'VAT', ratePercent: '10', deductible: true }] },
-    { application: 'jira', group: 'T2', lines: [{ taxType: 'VAT', ratePercent: '10', deductible: true }] },
-    { application: 'zoom', group: 'T3', lines: [{ taxType: 'VAT', ratePercent: '10', deductible: true }] },
-  ],
+  // Owner 02/12/2026: v5 khai không hồ sơ thuế nào. Thẻ duyệt và màn xem trước ước tính thuế theo hồ sơ mặc định T2 (`DEFAULT_TAX_PROFILE`,
+  // `QĐ-60b`); kiểm tra ngân sách và khoản cam kết vẫn theo giá chưa thuế (`QĐ-97d`); Finance ghi dòng thuế theo chứng từ khi xác nhận hóa đơn.
+  taxProfiles: [],
   cycle: {
     annualCeiling: '6000000000',
     sharedPoolReserve: '300000000',
@@ -45,35 +34,19 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
     decisionOffsetDays: 45,
     open: true,
   },
-  afterNextCycle: {
-    annualCeiling: '600000000',
-    sharedPoolReserve: '60000000',
-    submissionOffsetDays: 365,
-    decisionOffsetDays: 380,
-    open: true,
-  },
   budgets: [
     { department: 'ENG', base: '90000000', note: '[W8] phiên bản APPROVED năm Y' },
     { department: 'DES', base: '52000000', tight: true, note: '[W8] sát mức: dùng dự phòng, có Request bị chặn' },
     { department: 'FIN', base: '14000000', tight: true, note: '[W8] nhỏ: có Request bị chặn' },
     { department: 'ITO', base: '25000000', light: 'GREEN', note: '[W8] từ baseline (không có trưởng phòng)' },
   ],
-  // Kỳ Y+1 (đã khóa vì có phiên bản đã gửi): ENG đã trình (SUBMITTED), FIN gửi CEO (VERSION_SENT), ITO từ baseline (VERSION_SENT).
-  // DES bị Finance trả (RETURNED) nằm ở kỳ Y+2, kỳ còn mở, để trưởng phòng sửa và gửi lại được (đề xuất chỉ gửi lại khi kỳ mở).
+  // Kỳ Y+1 (Owner 02/12/2026, Y4): mở khi seed, ba trưởng phòng ENG, DES, FIN đã nộp BM-10 (chờ Finance); seed rồi khóa kỳ (`lockBudgetCycle`, hạn nộp lùi về hôm qua)
+  // để Finance lập phiên bản và gửi Người duyệt chi ngay trong ngày. Không phiên bản nào, không kỳ Y+2. ITO không có trưởng phòng nên không có BM-10: Finance dựng từ baseline.
   nextYear: [
     { department: 'ENG', requestedAmount: '100000000', base: '100000000', stage: 'PROPOSAL_SUBMITTED' },
-    {
-      department: 'DES',
-      afterNext: true,
-      requestedAmount: '60000000',
-      base: '60000000',
-      stage: 'PROPOSAL_RETURNED',
-      reason: 'Cần giải trình thêm dòng Figma trước khi lập phiên bản.',
-    },
-    // FIN and ITO ask for what their baseline seats cost for a year (`fromBaselineSeats`), so approving next year never shows a negative remaining by construction.
-    { department: 'FIN', requestedAmount: '0', base: '0', stage: 'VERSION_SENT', fromBaselineSeats: true },
-    // ITO has no head: Finance builds its version from the baseline once the cycle is locked (D-14).
-    { department: 'ITO', requestedAmount: '0', base: '0', stage: 'VERSION_SENT', fromBaselineSeats: true },
+    { department: 'DES', requestedAmount: '60000000', base: '60000000', stage: 'PROPOSAL_SUBMITTED' },
+    // FIN asks for what its baseline seats cost for a year (`fromBaselineSeats`), so approving next year never shows a negative remaining by construction.
+    { department: 'FIN', requestedAmount: '0', base: '0', stage: 'PROPOSAL_SUBMITTED', fromBaselineSeats: true },
   ],
   // SBF-11 (SEED-TABLE §3.9, ENG and DES): the supplement waits for the spending approver; the transfer was approved. There is no draft of an adjustment
   // any more (asking sends it), so the row "DRAFT" of the table has no state to stand for.

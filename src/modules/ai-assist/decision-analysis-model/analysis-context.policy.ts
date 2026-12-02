@@ -4,8 +4,10 @@ import type { AiProviderMode } from '../ai-service/ai-service.types';
 import type { AnalysisFacts } from '../decision-analysis/analysis-facts.types';
 import { questionCandidatesOf } from '../decision-analysis/decision-analysis-questions.policy';
 
+import { modelToolLabel } from '../decision-analysis/analysis-tool-names.policy';
+
 // The fingerprint covers both the model input and the rules that interpret its answers.
-export const ANALYSIS_CONTEXT_VERSION = 'analysis-context-v2';
+export const ANALYSIS_CONTEXT_VERSION = 'analysis-context-v4';
 const quoteableFacts = ['SAME_GROUP_HELD', 'DEPT_HAS_EQUIVALENT', 'EQUIVALENT_ASSESSED'] as const;
 const questionCodes = [
   'DUP_HELD',
@@ -64,7 +66,13 @@ function composeIndividual(rows: readonly AnalysisFacts[]): ComposedAnalysisCont
     .flatMap((row, at) =>
       row.facts.flatMap((entry) =>
         quoteableFacts.includes(entry.code as FactCode)
-          ? [{ code: entry.code as FactCode, requestRef: requestRef(at), label: truncate(entry.label, 500) }]
+          ? [
+              {
+                code: entry.code as FactCode,
+                requestRef: requestRef(at),
+                label: modelToolLabel(entry.label, entry.toolName),
+              },
+            ]
           : [],
       ),
     )
@@ -104,7 +112,13 @@ function composeGroup(rows: readonly AnalysisFacts[]): ComposedAnalysisContext {
   const candidates = sorted.flatMap((row) =>
     row.facts.flatMap((entry) =>
       (entry.code === 'TERM' || quoteableFacts.includes(entry.code as FactCode)) && row.employeeId
-        ? [{ employeeId: row.employeeId, code: entry.code as FactCode | 'TERM', label: entry.label }]
+        ? [
+            {
+              employeeId: row.employeeId,
+              code: entry.code as FactCode | 'TERM',
+              label: modelToolLabel(entry.label, entry.toolName),
+            },
+          ]
         : [],
     ),
   );

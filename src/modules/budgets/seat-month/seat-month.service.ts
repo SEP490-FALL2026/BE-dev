@@ -36,19 +36,25 @@ export class SeatMonthService {
   ) {}
 
   /**
+   * Lists the K2 subscriptions with seats or existing seat-month rows in `month` that still lack a completed run in
+   * `seat_month_runs`, sorted by id (F6(a), Ca I).
+   */
+  async missingSubscriptionIdsForMonth(organizationId: string, month: BusinessDate): Promise<string[]> {
+    const seatSubs = (await this.licensing.getSeatsOfMonth(month)).map((seat) => seat.subscriptionId);
+    const chargedSubs = await this.repo.subscriptionIdsOfMonth(month);
+    const needed = new Set([...seatSubs, ...chargedSubs]);
+    if (needed.size === 0) return [];
+    const completed = new Set(await this.sharedPoolLines.subscriptionIdsWithRunsForMonth(organizationId, month));
+
+    return [...needed].filter((id) => !completed.has(id)).sort(byId);
+  }
+
+  /**
    * True when every K2 subscription with seats or existing seat-month rows in `month` has a completed run in `seat_month_runs`
    * (F6(a), Ca I).
    */
   async isMonthSettlingReady(organizationId: string, month: BusinessDate): Promise<boolean> {
-    const seatSubs = (await this.licensing.getSeatsOfMonth(month)).map((seat) => seat.subscriptionId);
-    const chargedSubs = await this.repo.subscriptionIdsOfMonth(month);
-    const needed = new Set([...seatSubs, ...chargedSubs]);
-    if (needed.size === 0) return true;
-    const completed = new Set(await this.sharedPoolLines.subscriptionIdsWithRunsForMonth(organizationId, month));
-    for (const id of needed) {
-      if (!completed.has(id)) return false;
-    }
-    return true;
+    return (await this.missingSubscriptionIdsForMonth(organizationId, month)).length === 0;
   }
 
   /** Charges the subscriptions of every month that has ended that have no mark for it, the earliest month first: what the sweeper does each hour. */

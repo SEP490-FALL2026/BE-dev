@@ -110,8 +110,7 @@ async function oneCycle(ctx: DemoRunContext, finance: string, year: number, plan
 }
 
 /**
- * Finance makes the budget cycle of the year, of the next one and of the year after, and opens each (`QĐ-111z`): a head sends `BM-10` only to an
- * open cycle.
+ * Finance makes the budget cycle of the year and of the next one, and opens each (`QĐ-111z`): a head sends `BM-10` only to an open cycle.
  */
 async function cycles(ctx: DemoRunContext): Promise<StepOutcome> {
   const finance = await as(ctx, financePerson(ctx));
@@ -120,7 +119,6 @@ async function cycles(ctx: DemoRunContext): Promise<StepOutcome> {
   return summarize([
     await oneCycle(ctx, finance, year, ctx.fixture.cycle),
     await oneCycle(ctx, finance, year + 1, ctx.fixture.nextCycle),
-    await oneCycle(ctx, finance, year + 2, ctx.fixture.afterNextCycle),
   ]);
 }
 
@@ -128,7 +126,7 @@ export const FINANCE_STEPS: readonly DemoStep[] = [
   { key: 'finance.cost-centers', title: 'Cost Center của phòng (Finance)', needs: ['org.accounts'], run: costCenters },
   {
     key: 'finance.tax-profile',
-    title: 'Hồ sơ thuế của sáu nhà cung cấp (Finance)',
+    title: 'Hồ sơ thuế nhà cung cấp theo fixture (Finance; v5 không khai)',
     needs: ['catalog.applications'],
     run: taxProfile,
   },

@@ -80,6 +80,55 @@ export class CarriedOverContributions extends Contributions<CarriedOverContribut
   }
 }
 
+/** A seat a request asked for, with what the number kept of it is worked out from (`QĐ-111k`). */
+export interface KeptSeat {
+  assignmentId: string;
+  requestId: string;
+  /** The person who holds the seat: the one whose share of a group request is kept. */
+  employeeId: string;
+  /** The first day the seat is no longer held; null while it is open. */
+  validUntil: string | null;
+  /** The last day the right was given for (`expected_end_date`); null when it has none. */
+  expectedEndOn: string | null;
+}
+
+/** What was kept of the year after for one seat, in dong, and the Cost Center it counts in. */
+export interface KeptOfSeat {
+  costCenterId: string;
+  amountMinor: bigint;
+}
+
+/**
+ * What the approval of the request of a seat kept of the year after for that seat (`QĐ-104a`, `QĐ-111k`): the number the pass of 01/01 would commit for it
+ * (a person of a group has their own share; a seat that ends before 01/01 holds nothing; one that closes in the year holds the months to its close), in dong.
+ * The requests context holds the one rule, the same as the pass of 01/01, so the running cost of the year after counts a seat a request asked for at that
+ * number and the budgets never import it (ADR-0016).
+ */
+export interface NextYearKeptContribution {
+  /** For each of these seats whose request kept an amount in dong, the amount of the seat (0 for one that holds nothing); a seat that kept none is left out. */
+  keptOfSeats(seats: readonly KeptSeat[], year: number, tx?: DbTx): Promise<Map<string, KeptOfSeat>>;
+}
+
+/** The contexts that tell the budgets what was kept of a year for seats. The answers are merged by assignment; with nobody added, nothing was kept. */
+@Injectable()
+export class NextYearKeptContributions extends Contributions<NextYearKeptContribution> {
+  constructor() {
+    super('budgets.next-year-kept');
+  }
+
+  /** What was kept of `year` for each of the seats, by assignment id, from every context that adds its part. */
+  async ofSeats(seats: readonly KeptSeat[], year: number, tx?: DbTx): Promise<Map<string, KeptOfSeat>> {
+    const kept = new Map<string, KeptOfSeat>();
+    if (seats.length === 0) return kept;
+    for (const contribution of this.all()) {
+      for (const [assignmentId, entry] of await contribution.keptOfSeats(seats, year, tx))
+        kept.set(assignmentId, entry);
+    }
+
+    return kept;
+  }
+}
+
 /** What a commitment shows of the request it is held for, as the context that keeps requests tells it. */
 export interface CommitmentRequestView {
   id: string;

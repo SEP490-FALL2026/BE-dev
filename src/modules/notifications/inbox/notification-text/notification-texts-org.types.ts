@@ -10,36 +10,36 @@ export const ORG_TEXTS = {
     vi: {
       title: 'Nhân viên nghỉ việc đột xuất',
       message:
-        '{employeeId:name} nghỉ việc đột xuất, có hiệu lực từ {effectiveOn:date}. Truy cập của người này đã bị chặn; cần khóa tài khoản công ty và thu hồi quyền phần mềm.',
+        '{employeeId:person}[, phòng {departmentId:name},] nghỉ việc đột xuất, có hiệu lực từ {effectiveOn:date}. Truy cập của người này đã bị chặn; cần khóa tài khoản công ty và thu hồi quyền phần mềm.',
     },
     en: {
       title: 'Abrupt departure',
       message:
-        '{employeeId:name} is leaving abruptly, effective {effectiveOn:date}. Their access has been blocked; the company account must be locked and software access revoked.',
+        '{employeeId:person}[, department {departmentId:name},] is leaving abruptly, effective {effectiveOn:date}. Their access has been blocked; the company account must be locked and software access revoked.',
     },
   },
   LEAVER_K1_ACCESS_RUNS_ON: {
     vi: {
       title: 'Người đã nghỉ việc vẫn còn truy cập đến hết kỳ thanh toán',
       message:
-        'Việc hủy gia hạn {planId:name} của {employeeId:name} đã được ghi nhận, nhưng người này vẫn dùng được phần mềm đến hết {accessUntil:date} (hết kỳ đã thanh toán).',
+        'Việc hủy gia hạn {planId:name} của {employeeId:person}[, phòng {departmentId:name},] đã được ghi nhận, nhưng người này vẫn dùng được phần mềm đến hết {accessUntil:date} (hết kỳ đã thanh toán).',
     },
     en: {
       title: 'Former employee keeps access until the paid period ends',
       message:
-        'The renewal of {planId:name} for {employeeId:name} has been cancelled, but the person can still use the software until {accessUntil:date} (end of the paid period).',
+        'The renewal of {planId:name} for {employeeId:person}[, department {departmentId:name},] has been cancelled, but the person can still use the software until {accessUntil:date} (end of the paid period).',
     },
   },
   REVOCATION_OVERDUE: {
     vi: {
       title: 'Quá hạn thu hồi quyền của người nghỉ việc',
       message:
-        '{employeeId:name} đã nghỉ việc nhưng còn {rightCount} quyền phần mềm chưa được thu hồi, đã quá hạn {dueOn:date}. Vui lòng xử lý ngay.',
+        '{employeeId:person}[, phòng {departmentId:name},] đã nghỉ việc nhưng còn {rightCount} quyền phần mềm chưa được thu hồi, đã quá hạn {dueOn:date}. Vui lòng xử lý ngay.',
     },
     en: {
       title: 'Revocation overdue for a former employee',
       message:
-        '{employeeId:name} has left but {rightCount} software rights are still not revoked, past the deadline of {dueOn:date}. Please act now.',
+        '{employeeId:person}[, department {departmentId:name},] has left but {rightCount} software rights are still not revoked, past the deadline of {dueOn:date}. Please act now.',
     },
   },
   DEPARTURE_ACCESS_BLOCKED: {
@@ -49,13 +49,13 @@ export const ORG_TEXTS = {
         by: 'audience',
         cases: {
           SUPER_ADMIN:
-            '{employeeId:name} bị từ chối truy cập từ {blockedOn:date}. Vui lòng đánh dấu người này đã nghỉ việc.',
+            '{employeeId:person}[, phòng {departmentId:name},] bị từ chối truy cập từ {blockedOn:date}. Vui lòng đánh dấu người này đã nghỉ việc.',
           IT_ADMIN:
-            '{employeeId:name} bị từ chối truy cập từ {blockedOn:date}. Vui lòng chặn tài khoản email công ty (đặt lại mật khẩu hộp thư, đăng xuất mọi phiên) và mở thu hồi quyền phần mềm trước {revocationDueOn:date}.',
+            '{employeeId:person}[, phòng {departmentId:name},] bị từ chối truy cập từ {blockedOn:date}. Vui lòng chặn tài khoản email công ty (đặt lại mật khẩu hộp thư, đăng xuất mọi phiên) và mở thu hồi quyền phần mềm trước {revocationDueOn:date}.',
           SUPER_ADMIN_AND_IT_ADMIN:
-            '{employeeId:name} bị từ chối truy cập từ {blockedOn:date}. Vui lòng đánh dấu người này đã nghỉ việc, chặn tài khoản email công ty (đặt lại mật khẩu hộp thư, đăng xuất mọi phiên) và mở thu hồi quyền phần mềm trước {revocationDueOn:date}.',
+            '{employeeId:person}[, phòng {departmentId:name},] bị từ chối truy cập từ {blockedOn:date}. Vui lòng đánh dấu người này đã nghỉ việc, chặn tài khoản email công ty (đặt lại mật khẩu hộp thư, đăng xuất mọi phiên) và mở thu hồi quyền phần mềm trước {revocationDueOn:date}.',
         },
-        otherwise: '{employeeId:name} bị từ chối truy cập từ {blockedOn:date}.',
+        otherwise: '{employeeId:person}[, phòng {departmentId:name},] bị từ chối truy cập từ {blockedOn:date}.',
       },
     },
     en: {
@@ -63,13 +63,14 @@ export const ORG_TEXTS = {
       message: {
         by: 'audience',
         cases: {
-          SUPER_ADMIN: '{employeeId:name} is refused access from {blockedOn:date}. Please mark this person as left.',
+          SUPER_ADMIN:
+            '{employeeId:person}[, department {departmentId:name},] is refused access from {blockedOn:date}. Please mark this person as left.',
           IT_ADMIN:
-            '{employeeId:name} is refused access from {blockedOn:date}. Please block the company email account (reset the mailbox password and sign out every session) and open the software revocation by {revocationDueOn:date}.',
+            '{employeeId:person}[, department {departmentId:name},] is refused access from {blockedOn:date}. Please block the company email account (reset the mailbox password and sign out every session) and open the software revocation by {revocationDueOn:date}.',
           SUPER_ADMIN_AND_IT_ADMIN:
-            '{employeeId:name} is refused access from {blockedOn:date}. Please mark this person as left, block the company email account (reset the mailbox password and sign out every session) and open the software revocation by {revocationDueOn:date}.',
+            '{employeeId:person}[, department {departmentId:name},] is refused access from {blockedOn:date}. Please mark this person as left, block the company email account (reset the mailbox password and sign out every session) and open the software revocation by {revocationDueOn:date}.',
         },
-        otherwise: '{employeeId:name} is refused access from {blockedOn:date}.',
+        otherwise: '{employeeId:person}[, department {departmentId:name},] is refused access from {blockedOn:date}.',
       },
     },
   },
@@ -77,12 +78,12 @@ export const ORG_TEXTS = {
     vi: {
       title: 'Chưa khóa tài khoản của người nghỉ việc',
       message:
-        '{employeeId:name} bị chặn truy cập từ {blockedOn:date} nhưng việc khóa tài khoản công ty (đặt lại mật khẩu hộp thư, đăng xuất mọi phiên) vẫn chưa được ghi nhận. Vui lòng thực hiện và ghi nhận ngay.',
+        '{employeeId:person}[, phòng {departmentId:name},] bị chặn truy cập từ {blockedOn:date} nhưng việc khóa tài khoản công ty (đặt lại mật khẩu hộp thư, đăng xuất mọi phiên) vẫn chưa được ghi nhận. Vui lòng thực hiện và ghi nhận ngay.',
     },
     en: {
       title: 'Account of a former employee is not locked yet',
       message:
-        '{employeeId:name} has been blocked since {blockedOn:date}, but locking the company account (reset the mailbox password, sign out every session) is still not recorded. Please do it and record it now.',
+        '{employeeId:person}[, department {departmentId:name},] has been blocked since {blockedOn:date}, but locking the company account (reset the mailbox password, sign out every session) is still not recorded. Please do it and record it now.',
     },
   },
   DEPARTURE_REVOCATION_IT_CLOSE: {
@@ -160,7 +161,7 @@ export const ORG_TEXTS = {
         by: 'recipientIsSubject',
         cases: { true: '{rightCount} quyền phần mềm của phòng cũ của bạn đang được thu hồi.' },
         otherwise:
-          'Thời gian giữ quyền đã hết; {rightCount} quyền phần mềm của {employeeId:name} thuộc phòng cũ đang được thu hồi.',
+          'Thời gian giữ quyền đã hết; {rightCount} quyền phần mềm của {employeeId:person} thuộc phòng cũ đang được thu hồi[ (đã chuyển sang phòng {toDepartmentId:name})].',
       },
     },
     en: {
@@ -169,7 +170,7 @@ export const ORG_TEXTS = {
         by: 'recipientIsSubject',
         cases: { true: '{rightCount} software rights from your old department are being revoked.' },
         otherwise:
-          'The grace period is over; {rightCount} software rights of {employeeId:name} from the old department are being revoked.',
+          'The grace period is over; {rightCount} software rights of {employeeId:person} from the old department are being revoked[ (moved to {toDepartmentId:name})].',
       },
     },
   },
@@ -204,7 +205,7 @@ export const ORG_TEXTS = {
         by: 'recipientIsSubject',
         cases: { true: 'Hồ sơ của bạn vừa được cập nhật thông tin chính thức.' },
         otherwise:
-          'Hồ sơ của {employeeId:name} vừa được cập nhật thông tin chính thức. Hãy mở hồ sơ để xem nội dung mới.',
+          'Hồ sơ của {employeeId:name}[, phòng {departmentId:name},] vừa được cập nhật thông tin chính thức. Hãy mở hồ sơ để xem nội dung mới.',
       },
     },
     en: {
@@ -213,7 +214,7 @@ export const ORG_TEXTS = {
         by: 'recipientIsSubject',
         cases: { true: "Your profile's official details were just updated." },
         otherwise:
-          "The official details in {employeeId:name}'s profile were updated. Open the profile to see the new details.",
+          "The official details in {employeeId:name}'s profile[ (department {departmentId:name})] were updated. Open the profile to see the new details.",
       },
     },
   },
@@ -223,18 +224,27 @@ export const ORG_TEXTS = {
       message: {
         by: 'eventKind',
         cases: {
-          TRANSFER_RECORDED: '{employeeId:name}: được điều chuyển, có hiệu lực từ {effectiveOn:date}.',
-          TRANSFER_RESCHEDULED: '{employeeId:name}: lịch điều chuyển đổi sang ngày {effectiveOn:date}.',
-          TRANSFER_CANCELLED: '{employeeId:name}: điều chuyển dự kiến ngày {effectiveOn:date} đã bị hủy.',
-          LONG_LEAVE_STARTED: '{employeeId:name}: bắt đầu nghỉ dài hạn từ {effectiveOn:date}.',
-          LONG_LEAVE_RETURN_DATE_CHANGED: '{employeeId:name}: ngày dự kiến quay lại đổi sang {effectiveOn:date}.',
-          LONG_LEAVE_RETURNED: '{employeeId:name}: đã quay lại làm việc ngày {effectiveOn:date}.',
-          DEPARTURE_RECORDED: '{employeeId:name}: đã ghi nhận nghỉ việc, có hiệu lực từ {effectiveOn:date}.',
-          DEPARTURE_LAST_DAY_CHANGED: '{employeeId:name}: ngày nghỉ việc đổi sang {effectiveOn:date}.',
-          DEPARTURE_CANCELLED: '{employeeId:name}: việc nghỉ việc dự kiến ngày {effectiveOn:date} đã bị hủy.',
-          DEPARTURE_MARKED_LEFT: '{employeeId:name}: đã được đánh dấu nghỉ việc.',
+          TRANSFER_RECORDED:
+            '{employeeId:name}: được điều chuyển[ sang phòng {departmentId:name}], có hiệu lực từ {effectiveOn:date}.',
+          TRANSFER_RESCHEDULED:
+            '{employeeId:name}: lịch điều chuyển[ sang phòng {departmentId:name}] đổi sang ngày {effectiveOn:date}.',
+          TRANSFER_CANCELLED:
+            '{employeeId:name}: điều chuyển[ sang phòng {departmentId:name}] dự kiến ngày {effectiveOn:date} đã bị hủy.',
+          LONG_LEAVE_STARTED:
+            '{employeeId:name}[, phòng {departmentId:name}]: bắt đầu nghỉ dài hạn từ {effectiveOn:date}.',
+          LONG_LEAVE_RETURN_DATE_CHANGED:
+            '{employeeId:name}[, phòng {departmentId:name}]: ngày dự kiến quay lại đổi sang {effectiveOn:date}.',
+          LONG_LEAVE_RETURNED:
+            '{employeeId:name}[, phòng {departmentId:name}]: đã quay lại làm việc ngày {effectiveOn:date}.',
+          DEPARTURE_RECORDED:
+            '{employeeId:name}[, phòng {departmentId:name}]: đã ghi nhận nghỉ việc, có hiệu lực từ {effectiveOn:date}.',
+          DEPARTURE_LAST_DAY_CHANGED:
+            '{employeeId:name}[, phòng {departmentId:name}]: ngày nghỉ việc đổi sang {effectiveOn:date}.',
+          DEPARTURE_CANCELLED:
+            '{employeeId:name}[, phòng {departmentId:name}]: việc nghỉ việc dự kiến ngày {effectiveOn:date} đã bị hủy.',
+          DEPARTURE_MARKED_LEFT: '{employeeId:name}[, phòng {departmentId:name}]: đã được đánh dấu nghỉ việc.',
         },
-        otherwise: '{employeeId:name}: {eventKind}.',
+        otherwise: '{employeeId:name}[, phòng {departmentId:name}]: {eventKind}.',
       },
     },
     en: {
@@ -242,18 +252,27 @@ export const ORG_TEXTS = {
       message: {
         by: 'eventKind',
         cases: {
-          TRANSFER_RECORDED: '{employeeId:name}: was transferred, effective {effectiveOn:date}.',
-          TRANSFER_RESCHEDULED: '{employeeId:name}: transfer rescheduled to {effectiveOn:date}.',
-          TRANSFER_CANCELLED: '{employeeId:name}: the transfer planned for {effectiveOn:date} was cancelled.',
-          LONG_LEAVE_STARTED: '{employeeId:name}: started long leave on {effectiveOn:date}.',
-          LONG_LEAVE_RETURN_DATE_CHANGED: '{employeeId:name}: expected return date changed to {effectiveOn:date}.',
-          LONG_LEAVE_RETURNED: '{employeeId:name}: returned to work on {effectiveOn:date}.',
-          DEPARTURE_RECORDED: '{employeeId:name}: departure recorded, effective {effectiveOn:date}.',
-          DEPARTURE_LAST_DAY_CHANGED: '{employeeId:name}: departure date changed to {effectiveOn:date}.',
-          DEPARTURE_CANCELLED: '{employeeId:name}: the departure planned for {effectiveOn:date} was cancelled.',
-          DEPARTURE_MARKED_LEFT: '{employeeId:name}: was marked as left.',
+          TRANSFER_RECORDED:
+            '{employeeId:name}: was transferred[ to {departmentId:name}], effective {effectiveOn:date}.',
+          TRANSFER_RESCHEDULED:
+            '{employeeId:name}: transfer[ to {departmentId:name}] rescheduled to {effectiveOn:date}.',
+          TRANSFER_CANCELLED:
+            '{employeeId:name}: the transfer[ to {departmentId:name}] planned for {effectiveOn:date} was cancelled.',
+          LONG_LEAVE_STARTED:
+            '{employeeId:name}[ (department {departmentId:name})]: started long leave on {effectiveOn:date}.',
+          LONG_LEAVE_RETURN_DATE_CHANGED:
+            '{employeeId:name}[ (department {departmentId:name})]: expected return date changed to {effectiveOn:date}.',
+          LONG_LEAVE_RETURNED:
+            '{employeeId:name}[ (department {departmentId:name})]: returned to work on {effectiveOn:date}.',
+          DEPARTURE_RECORDED:
+            '{employeeId:name}[ (department {departmentId:name})]: departure recorded, effective {effectiveOn:date}.',
+          DEPARTURE_LAST_DAY_CHANGED:
+            '{employeeId:name}[ (department {departmentId:name})]: departure date changed to {effectiveOn:date}.',
+          DEPARTURE_CANCELLED:
+            '{employeeId:name}[ (department {departmentId:name})]: the departure planned for {effectiveOn:date} was cancelled.',
+          DEPARTURE_MARKED_LEFT: '{employeeId:name}[ (department {departmentId:name})]: was marked as left.',
         },
-        otherwise: '{employeeId:name}: {eventKind}.',
+        otherwise: '{employeeId:name}[ (department {departmentId:name})]: {eventKind}.',
       },
     },
   },

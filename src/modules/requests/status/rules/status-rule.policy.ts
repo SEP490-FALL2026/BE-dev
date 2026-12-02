@@ -28,6 +28,27 @@ export function beneficiariesOf(event: StatusEvent, request: RequestFacts): read
   return named === null ? request.beneficiaryEmployeeIds : [named];
 }
 
+/** People and department params for a request notice; self-requests omit `beneficiaryEmployeeId` (null). */
+export function requestPeopleParams(
+  event: StatusEvent,
+  request: RequestFacts,
+): {
+  requesterEmployeeId: string;
+  beneficiaryEmployeeId: string | null;
+  moreBeneficiaries: number;
+  departmentId: string;
+} {
+  const people = beneficiariesOf(event, request);
+  const isSelf = people.length === 1 && people[0] === request.requesterEmployeeId;
+
+  return {
+    requesterEmployeeId: request.requesterEmployeeId,
+    beneficiaryEmployeeId: isSelf ? null : (people[0] ?? null),
+    moreBeneficiaries: Math.max(0, people.length - 1),
+    departmentId: request.departmentId,
+  };
+}
+
 /** The people who are told of how a request ended: the requester, and those it is for when they are not the requester. */
 export function outcomeRecipients(event: StatusEvent, request: RequestFacts): string[] {
   return [
@@ -67,11 +88,16 @@ export function goneNotice(event: StatusEvent, facts: StatusFacts): Notification
 }
 
 /** The request waits for the IT Admin to grant it: one notice for the whole request, whatever the number of people it is for. */
-export function readyForGrant(request: RequestFacts, facts: StatusFacts): NotificationIntent {
+export function readyForGrant(event: StatusEvent, request: RequestFacts, facts: StatusFacts): NotificationIntent {
   return {
     recipients: facts.grantItAdminEmployeeIds,
     code: 'REQUEST_READY_FOR_GRANT',
-    params: { requestId: request.id, beneficiaryCount: request.beneficiaryEmployeeIds.length },
+    params: {
+      requestId: request.id,
+      beneficiaryCount: request.beneficiaryEmployeeIds.length,
+      ...requestPeopleParams(event, request),
+      audience: facts.grantAudience,
+    },
   };
 }
 

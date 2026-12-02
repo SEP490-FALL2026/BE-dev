@@ -102,16 +102,6 @@ export const MF1_TEXTS = {
       message: 'The spend for your request {requestId:name} was approved. The IT Admin will now grant access.',
     },
   },
-  REQUEST_READY_FOR_GRANT: {
-    vi: {
-      title: 'Yêu cầu chờ cấp quyền',
-      message: 'Yêu cầu {requestId:name} đã được duyệt đủ và đang chờ bạn cấp quyền.',
-    },
-    en: {
-      title: 'Request ready to grant',
-      message: 'Request {requestId:name} is fully approved and waits for you to grant access.',
-    },
-  },
   REQUEST_GRANTED: {
     vi: {
       title: 'Đã cấp quyền',
@@ -192,40 +182,6 @@ export const MF1_TEXTS = {
       },
     },
   },
-  STEP_ASSIGNED: {
-    vi: {
-      title: 'Bạn có việc cần xử lý',
-      message: 'Bạn được giao bước[ {stepKind:enum}] của yêu cầu {requestId:name} ({cause:enum}).',
-    },
-    en: {
-      title: 'You have a task to handle',
-      message: 'You have been assigned the[ {stepKind:enum}] step of request {requestId:name} ({cause:enum}).',
-    },
-  },
-  STEP_CLOSED_BY_WITHDRAWAL: {
-    vi: {
-      title: 'Bước bạn phụ trách đã đóng',
-      message:
-        'Yêu cầu {requestId:name} đã được rút nên bước {stepKind:enum} bạn đang giữ được đóng. Bạn không cần xử lý nữa.',
-    },
-    en: {
-      title: 'A step you held was closed',
-      message:
-        'Request {requestId:name} was withdrawn, so the {stepKind:enum} step you held is closed. You do not need to act on it any more.',
-    },
-  },
-  WITHDRAWAL_AWAITING_IT_CLOSE: {
-    vi: {
-      title: 'Cần đóng tác vụ cấp quyền',
-      message:
-        'Yêu cầu {requestId:name} đã bị rút nhưng việc cấp quyền từng thất bại. Vui lòng kiểm tra và đóng tác vụ để kết thúc yêu cầu.',
-    },
-    en: {
-      title: 'A grant task needs to be closed',
-      message:
-        'Request {requestId:name} was withdrawn but its grant had failed. Please check and close the task to finish the request.',
-    },
-  },
   COMMITMENT_RELEASED_BY_WITHDRAWAL: {
     vi: {
       title: 'Ngân sách giữ chỗ đã được hoàn trả',
@@ -235,16 +191,6 @@ export const MF1_TEXTS = {
     en: {
       title: 'Reserved budget released',
       message: 'Request {requestId:name} was withdrawn, so the budget held for it has been released.',
-    },
-  },
-  GRANT_TASK_CANCELLED: {
-    vi: {
-      title: 'Tác vụ cấp quyền đã bị hủy',
-      message: 'Tác vụ cấp quyền của yêu cầu {requestId:name} đã bị hủy; bạn không cần xử lý tác vụ này nữa.',
-    },
-    en: {
-      title: 'Grant task cancelled',
-      message: 'The grant task for request {requestId:name} was cancelled; you do not need to work on it any more.',
     },
   },
   SERVICE_ACCOUNT_BOUNDARY_ACCEPTED: {
@@ -431,48 +377,6 @@ export const MF1_TEXTS = {
         },
         otherwise: 'Request {requestId:name}[ for {beneficiaryEmployeeId:name}] was closed by the system.',
       },
-    },
-  },
-  REQUEST_BENEFICIARY_GONE_IT_CHECK: {
-    vi: {
-      title: 'Cần kiểm tra yêu cầu đang cấp quyền',
-      message: {
-        by: 'reasonKind',
-        cases: {
-          DEPARTURE:
-            '{beneficiaryEmployeeId:name} đã nghỉ việc nhưng yêu cầu {requestId:name} đang được cấp quyền nên hệ thống chưa tự đóng. Vui lòng kiểm tra với nhà cung cấp, thu hồi lời mời nếu có rồi đóng yêu cầu.',
-          TRANSFER:
-            '{beneficiaryEmployeeId:name} đã chuyển phòng nhưng yêu cầu {requestId:name} đang được cấp quyền nên hệ thống chưa tự đóng. Vui lòng kiểm tra với nhà cung cấp, thu hồi lời mời nếu có rồi đóng yêu cầu.',
-        },
-        otherwise:
-          '{beneficiaryEmployeeId:name} đã nghỉ việc hoặc chuyển phòng nhưng yêu cầu {requestId:name} đang được cấp quyền nên hệ thống chưa tự đóng. Vui lòng kiểm tra với nhà cung cấp, thu hồi lời mời nếu có rồi đóng yêu cầu.',
-      },
-    },
-    en: {
-      title: 'A request being granted needs a check',
-      message: {
-        by: 'reasonKind',
-        cases: {
-          DEPARTURE:
-            '{beneficiaryEmployeeId:name} has left but request {requestId:name} is being granted, so the system did not close it. Please check with the vendor, take back any invitation and close the request.',
-          TRANSFER:
-            '{beneficiaryEmployeeId:name} has moved departments but request {requestId:name} is being granted, so the system did not close it. Please check with the vendor, take back any invitation and close the request.',
-        },
-        otherwise:
-          '{beneficiaryEmployeeId:name} has left or moved departments but request {requestId:name} is being granted, so the system did not close it. Please check with the vendor, take back any invitation and close the request.',
-      },
-    },
-  },
-  IT_ADMIN_SELF_EXECUTED: {
-    vi: {
-      title: 'IT Admin tự xử lý quyền của chính mình',
-      message:
-        'IT Admin {employeeId:name} đã tự xử lý tác vụ cấp hoặc thu hồi quyền của chính họ vì không còn IT Admin nào khác có thể làm thay. Vui lòng kiểm tra lại.',
-    },
-    en: {
-      title: 'IT Admin handled their own access',
-      message:
-        'IT Admin {employeeId:name} handled a grant or revocation task for their own access because no other IT Admin was available. Please review it.',
     },
   },
 } satisfies Partial<Record<InAppNotificationCode, NotificationTexts>>;

@@ -16,6 +16,7 @@ import { AuditApi } from '../../audit/public/audit.api';
 import { LocalDemoBudgetCycleApi } from '../../budgets/public/local-demo-budget-cycle.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { LocalDemoAccountApi } from '../../identity-access/public/local-demo-account.api';
+import { LocalDemoPlacementApi } from '../../organization/public/local-demo-placement.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import {
   DemoAccountPlanItem,
@@ -23,7 +24,7 @@ import {
   DemoAccountsAttribution,
   DemoInstallationFacts,
 } from './demo-accounts.types';
-import { DemoAccountsChangedError } from './installation.errors';
+import { DemoAccountsChangedError, DemoPlacementNotBackdatableError } from './installation.errors';
 
 type Credential = { hash: string; hashPolicyVersion: number };
 
@@ -41,6 +42,7 @@ export class DemoAccountsApi {
     private readonly identity: IdentityAccessApi,
     private readonly accounts: LocalDemoAccountApi,
     private readonly budgetCycles: LocalDemoBudgetCycleApi,
+    private readonly placements: LocalDemoPlacementApi,
     private readonly audit: AuditApi,
     private readonly config: ConfigService<DatabaseEnvironmentVariables, true>,
   ) {}
@@ -69,6 +71,37 @@ export class DemoAccountsApi {
         resourceId: moved.id,
         before: { submissionDeadline: moved.previous },
         after: { submissionDeadline: lockedDeadline, year, environment: attribution.environment },
+      });
+    });
+  }
+
+  /**
+   * Moves the start of the only placement of one person of the dataset one day back (`days` is 1), so that a transfer can take effect on the day of the
+   * seed (Owner 02/12/2026, the same kind of exception as `lockBudgetCycle`): one short transaction, the move recorded as an act of the operator with
+   * the day it left and the day it reached. A person that is not entered today, or has more than one placement, is refused, never changed.
+   */
+  async backdatePlacement(
+    organizationId: string,
+    employeeCode: string,
+    days: number,
+    attribution: DemoAccountsAttribution,
+  ): Promise<void> {
+    await this.runner.run(async (tx) => {
+      const [employee] = await this.organizationReads.getEmployeesByCodes([employeeCode], tx);
+      if (!employee) throw new DemoPlacementNotBackdatableError(employeeCode, 'no such employee');
+      const today = await this.organizationReads.businessToday(new Date(), tx);
+      const moved = await this.placements.backdateFirstPlacement(tx, { employeeId: employee.id, today, days });
+      if ('refused' in moved) throw new DemoPlacementNotBackdatableError(employeeCode, moved.refused);
+      await this.audit.record(tx, {
+        organizationId,
+        actorKind: 'OPERATOR',
+        operatorReference: attribution.operatorReference,
+        correlationId: randomUUID(),
+        action: 'DEMO_DATASET.PLACEMENT_BACKDATED',
+        resourceType: 'Employee',
+        resourceId: employee.id,
+        before: { validFrom: moved.previous },
+        after: { validFrom: moved.current, days, environment: attribution.environment },
       });
     });
   }

@@ -255,6 +255,43 @@ export const GRANTS_AND_ENDS: DemoRequestScenario[] = [
     reason: 'Theo dõi yêu cầu thiết kế của các phòng và trạng thái bàn giao.',
     summary: 'Cấp thất bại: tác vụ đóng ở trạng thái CLOSED_FAILED.',
   }),
+  // The two people of the demo of the day of the seed (MF-2 and MF-3): the person who leaves suddenly and nobody has touched (NV-ENG6) and the person whose
+  // transfer takes effect today (NV-ITO1). Both send before the event of their personnel is recorded; a job closes R52 and R53 afterwards.
+  r({
+    key: 'R51',
+    requester: 'NV-ENG6',
+    readAs: 'NV-ENGH',
+    plan: 'chatgpt-plus',
+    termMonths: 3,
+    target: 'COMPLETED',
+    grant: 'PURCHASE',
+    reason: 'Tra cứu tài liệu, soạn thảo và giải thích đoạn mã khó khi làm tính năng mới trong ba tháng.',
+    summary: 'Gói K1 mua khi cấp: ENG6 nghỉ đột ngột nên có quyền K1 chưa thu hồi (ca MF-2 chưa ai xử lý).',
+  }),
+  r({
+    key: 'R52',
+    requester: 'NV-ENG6',
+    readAs: 'NV-ENGH',
+    plan: 'slack-pro',
+    termMonths: null,
+    target: 'AWAITING_EXECUTION',
+    grant: 'POOL',
+    closedBySystem: 'SYSTEM_BENEFICIARY_LEFT',
+    reason: 'Trao đổi hằng ngày với nhóm kỹ thuật và nhận cảnh báo lỗi từ hệ thống giám sát.',
+    summary:
+      'Chờ IT cấp; ENG6 nghỉ đột ngột nên lượt quét mốc chặn của hệ thống đóng Request (SYSTEM_BENEFICIARY_LEFT), có thể đã đóng khi demo.',
+  }),
+  r({
+    key: 'R53',
+    requester: 'NV-ITO1',
+    plan: 'jira-standard',
+    termMonths: null,
+    target: 'WAITING_CONTROLLED',
+    closedBySystem: 'SYSTEM_BENEFICIARY_TRANSFERRED',
+    reason: 'Theo dõi đầu việc vận hành và lỗi hệ thống nội bộ trên bảng công việc chung.',
+    summary:
+      'Phòng ITO không có trưởng phòng nên chờ Finance; điều chuyển sang ENG hiệu lực hôm nay đóng Request (SYSTEM_BENEFICIARY_TRANSFERRED).',
+  }),
 ];
 
 /**

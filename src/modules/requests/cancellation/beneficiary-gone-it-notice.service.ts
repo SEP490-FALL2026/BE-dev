@@ -22,10 +22,11 @@ export class BeneficiaryGoneItNotice {
 
   async tell(
     tx: DbTx,
-    request: { id: string; organizationId: string; departmentId: string },
+    request: { id: string; organizationId: string; departmentId: string; requesterEmployeeId: string },
     employeeId: string,
     scope: BeneficiaryGoneScope,
   ): Promise<void> {
+    const requesterEmployeeId = request.requesterEmployeeId === employeeId ? null : request.requesterEmployeeId;
     for (const recipientEmployeeId of await this.recipients(tx, request.departmentId)) {
       await this.notifications.notifyInApp(tx, {
         organizationId: request.organizationId,
@@ -36,6 +37,8 @@ export class BeneficiaryGoneItNotice {
           requestId: request.id,
           beneficiaryEmployeeId: employeeId,
           reasonKind: scope.kind === 'ALL_OPEN' ? 'DEPARTURE' : 'TRANSFER',
+          departmentId: request.departmentId,
+          requesterEmployeeId,
         },
         eventKey: `BENEFICIARY_GONE_IT_CHECK:${request.id}:${employeeId}`,
       });

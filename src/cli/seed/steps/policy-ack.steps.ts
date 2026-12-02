@@ -1,5 +1,6 @@
 import { as, listAll, summarize } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
+import { blockedToday } from '../fixture/personnel-facts';
 
 type Result = { status: StepOutcome['status']; label: string };
 
@@ -34,7 +35,7 @@ async function acknowledgements(ctx: DemoRunContext): Promise<StepOutcome> {
   // A locked account and the person whose access is blocked from today cannot sign in.
   const locked = new Set([
     ...ctx.fixture.accountStates.locked.map((row) => row.employee),
-    ...(ctx.fixture.abruptDeparture.kind === 'OFFBOARDING' ? [ctx.fixture.abruptDeparture.employee] : []),
+    ...blockedToday(ctx.fixture),
   ]);
   const results: Result[] = [];
   for (const person of ctx.fixture.people) {

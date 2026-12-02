@@ -21,3 +21,9 @@
 | F11 | `super-admin-recovery-forgotten-password.integration-spec.ts` kỳ vọng `Đã tiếp nhận yêu cầu đặt lại mật khẩu.`                    | Luồng khôi phục dùng cùng mã `AUTH.PASSWORD_RESET_REQUESTED`.                                                                                           |
 | F11 | `invocation-content-http.integration-spec.ts` kỳ vọng `Đã lấy nội dung lần gọi AI.`                                               | A7a1 cung cấp bản dịch vi cho `AI.CONTENT_READ`.                                                                                                        |
 | F12 | `decision-analysis-scan.integration-spec.ts` kiểm riêng TERM `SILENT` và duy nhất lần thử 1                                       | Khi model trả sai, backend vẫn lưu TERM. Các phần cần đầu ra model rỗng.                                                                                |
+
+## Review vòng 4
+
+- R4-1/R4-2 cập nhật fixture chủ ngữ, danh sách bí danh và phiên bản dấu vân tay trong `analysis-postcheck.policy.spec.ts` và `analysis-context.policy.spec.ts`. Thêm probe phủ định, chủ ngữ bên thứ ba, tên gói và câu hỏi trạng thái T03.
+- R4-4 dùng ca phủ định tuyệt đối cho kỳ vọng mâu thuẫn. Câu phủ định có mục đích và câu nghi vấn có ca âm riêng.
+- R4-6 cập nhật nội dung lỗi tệp hóa đơn trong HTTP spec và trường nguồn trong fixture hợp đồng v2. Các mã lỗi và HTTP status giữ nguyên.

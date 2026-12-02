@@ -40,7 +40,16 @@ export class InstallationApi {
     private readonly initialData: InstallationInitialDataService,
   ) {}
 
-  async install(rawInput: unknown, password: string): Promise<InstallationResult> {
+  /**
+   * `options.superAdminUnplaced` is for the demo-dataset command alone (Owner 02/12/2026, an exception of the demo data to `FR-8.7`): the starting
+   * department is still made (the five installation records stay as they are) but the Super Admin is placed in none. It is not a field of the
+   * input and `ops:bootstrap` never passes it, so a real installation puts the Super Admin in the starting department (`FR-9.8`, `QĐ-87f`(1)).
+   */
+  async install(
+    rawInput: unknown,
+    password: string,
+    options: { superAdminUnplaced?: boolean } = {},
+  ): Promise<InstallationResult> {
     const parsed = installationInputSchema.safeParse(rawInput);
     if (!parsed.success) {
       throw new InstallationInputError(
@@ -121,14 +130,14 @@ export class InstallationApi {
         workEmail: person.workEmail,
         employmentType: person.employmentType,
         hireDate: person.hireDate,
-        departmentId: department.id,
+        departmentId: options.superAdminUnplaced === true ? null : department.id,
         jobTitle: null,
       });
       await record(org.id, 'INSTALLATION.EMPLOYEE_CREATED', 'Employee', employee.id, {
         employeeCode: person.employeeCode,
         employmentType: person.employmentType,
         hireDate: person.hireDate,
-        departmentCode: input.departmentCode,
+        ...(options.superAdminUnplaced === true ? { unplaced: true } : { departmentCode: input.departmentCode }),
       });
 
       const account = await this.identity.createBootstrapSuperAdmin(tx, {
