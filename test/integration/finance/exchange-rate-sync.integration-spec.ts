@@ -94,11 +94,8 @@ describe('Exchange rate VCB sync & read route (integration, PostgreSQL)', () => 
 
   it('backfills >=2 missing working days with real 5-min spacing, skips DB non_working_dates, and schedules timer retry on daily failure', async () => {
     const operatingParameters = h.ctx.app.get(OperatingParametersApi);
-    // Clear prior exchange rates and sync audits so backfill inspects a clean 10-day window before 2026-12-09 (Wed).
+    // Clear prior exchange rates so backfill inspects a clean 10-day window before 2026-12-09 (Wed).
     await h.ctx.sql.query('DELETE FROM exchange_rates WHERE organization_id = $1', [h.seed.organizationId]);
-    await h.ctx.sql.query(`DELETE FROM audit_logs WHERE organization_id = $1 AND resource_type = 'EXCHANGE_RATE'`, [
-      h.seed.organizationId,
-    ]);
 
     // Mark 2026-12-04 (Fri) as a real organization non-working date in PostgreSQL.
     const holiday = '2026-12-04';
@@ -156,9 +153,7 @@ describe('Exchange rate VCB sync & read route (integration, PostgreSQL)', () => 
       expect(queried.map((q) => q.date)).not.toContain(holiday);
 
       // Verify daily network failure propagates through FinanceApi into ExchangeRateSyncTimer 10-min retry.
-      await h.ctx.sql.query(`DELETE FROM audit_logs WHERE organization_id = $1 AND resource_type = 'EXCHANGE_RATE'`, [
-        h.seed.organizationId,
-      ]);
+      jest.setSystemTime(new Date('2026-12-09T11:00:00Z'));
       let dailyAttempts = 0;
       syncService.withDeps({
         now: undefined,

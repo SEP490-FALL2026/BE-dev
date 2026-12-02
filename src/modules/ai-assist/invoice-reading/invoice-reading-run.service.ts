@@ -6,7 +6,7 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
-import { classifyLine, type LineClassificationContext } from './prefill/invoice-layout.policy';
+import { classifyLine, type LineClassificationContext } from './prefill/invoice-prefill.service';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import {

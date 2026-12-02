@@ -304,7 +304,7 @@ describe('invoice reading worker', () => {
       taxLines: [],
       checks: [],
       textTruncated: false,
-    } as Parameters<InvoiceReadingRunService['addSubscriptionSuggestions']>[2];
+    } as unknown as Parameters<InvoiceReadingRunService['addSubscriptionSuggestions']>[2];
 
     await service.addSubscriptionSuggestions('org', 'sub-1', fields);
     expect(fields.lines[0].subscriptionLineId).toBe('line-slack');

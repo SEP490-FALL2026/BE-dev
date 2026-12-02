@@ -197,7 +197,7 @@ describe('B10 exchange validation & detail mapping', () => {
           purchaseInvoiceId: baseRow.id,
           decision: 'RETURNED',
           actorEmployeeId: '00000000-0000-4000-8000-000000000006',
-          actorAccountId: '00000000-0000-4000-8000-000000000099',
+          actorAppUserId: '00000000-0000-4000-8000-000000000099',
           actorRole: 'FINANCE',
           actorFullName: 'Tran Thi Hoa',
           actorEmployeeCode: 'NV-FIN1',

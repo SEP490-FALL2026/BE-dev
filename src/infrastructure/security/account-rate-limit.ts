@@ -8,13 +8,13 @@ export interface AccountRateLimitInput {
   windowMs: number;
 }
 
+const logger = new Logger('AccountRateLimiter');
+
 @Injectable()
 export class AccountRateLimiter {
-  private readonly logger = new Logger(AccountRateLimiter.name);
-
   constructor(@Optional() @Inject(ThrottlerStorage) private readonly storage?: ThrottlerStorage) {
     if (!this.storage) {
-      this.logger.warn(
+      logger.warn(
         'ThrottlerStorage is not registered in this module graph; AccountRateLimiter is running fail-open (non-HTTP CLI graph only).',
       );
     }

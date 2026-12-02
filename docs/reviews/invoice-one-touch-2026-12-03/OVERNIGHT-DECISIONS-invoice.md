@@ -21,6 +21,10 @@ No out-of-scope business change was authorized or implemented. Every decision be
   - *Cách lùi:* Chuyển `PurchaseInvoiceSigningService` sang `RequestsHttpModule` và export `PurchaseInvoiceRepo` (hoặc tạo facade repo).
 - **D-8 (Cập nhật 2 số đếm S1 trong `EXPECTED_COUNTS` của `seed-rerun.integration-spec.ts`):** Ở CI Run #9 (`46925692315`), `seed-rerun.integration-spec.ts` không bị timeout mà chỉ lệch đúng 2 số do S1 thêm 2 hóa đơn `W9-INV-11` và `W9-INV-12` (`purchaseInvoices.SUBMITTED: 4 -> 6`, `invoiceReadingsByFile.COMPLETED: 6 -> 8`). Chỉ cập nhật 2 số đếm hợp đồng S1 này, không sửa bất kỳ timeout/logic chậm nào của nợ test cũ.
   - *Cách lùi:* `git checkout origin/dev -- test/integration/installation/seed-rerun.integration-spec.ts`.
+- **D-9 (M-2 nối `targetExists` vào `InvoicePrefillService.compute` thay vì xóa):** SPEC §3.4 (M5) yêu cầu đích đọc phải tồn tại và thuộc tổ chức, không thì coi như vắng + `LINK_UNKNOWN`. Nối `RequestsPurchaseInvoiceReadApi.targetExists` trong `InvoicePrefillService.compute` (khi `false` bỏ id khỏi `effectiveTarget` ⟹ `cells.link = NONE/CHECK/LINK_UNKNOWN`, không ghi `body.link`).
+  - *Cách lùi:* Revert commit M-2 (`8b31248d0`).
+- **D-10 (I-1 wire `OperatingParametersApi.getNonWorkingDates` tại `WorkerModule`/`ExchangeRateSyncTimer`):** Luật kiến trúc `same-tier-finance` (`.dependency-cruiser.cjs`) cấm `finance` import `operating-parameters` cùng tier. Vì vậy `WorkerModule` nạp `OperatingParametersModule` và `ExchangeRateSyncTimer` truyền `(from, to) => this.operatingParameters.getNonWorkingDates(from, to)` qua `FinanceApi.syncDailyAndBackfill`, còn `ExchangeRateSyncService` dùng `setTimeout` thật có `onModuleDestroy` và ném lỗi khi lượt hằng ngày thất bại cả JSON + XML để timer lên lịch thử lại 10/20/40/80/160 phút.
+  - *Cách lùi:* Revert commit I-1 (`d13eb7367`).
 
 ## Nợ test (Pre-existing test debt trên `dev` — không sửa theo chỉ đạo điều phối)
 

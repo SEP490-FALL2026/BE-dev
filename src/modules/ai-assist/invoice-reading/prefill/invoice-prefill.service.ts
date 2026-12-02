@@ -7,6 +7,7 @@ import { RequestsPurchaseInvoiceReadApi } from '../../../requests/public/request
 import type { invoiceFieldsSchema } from '../invoice-span.policy';
 import type { InvoiceReadingTarget } from '../invoice-reading.types';
 import { buildInvoicePrefill } from './invoice-prefill.policy';
+export { classifyLine, type LineClassificationContext } from './invoice-layout.policy';
 import type { InvoicePrefill } from './invoice-prefill.types';
 
 type InvoiceFields = z.output<typeof invoiceFieldsSchema>;
