@@ -76,3 +76,10 @@ Cỡ theo INV:73 (S ≤ 1 ngày, M 2–3 ngày, L > 3 ngày). Ưu tiên đề xu
   không kiểm lại toàn bộ 11 SBF đủ (đó là việc của Prompt 4+6, `coordinator-2026-11-30/PROMPT-4-6-TASKS.md:37` nhóm A1-SBF).
 - Không chạy test/CI; số file test chỉ là đếm tên file.
 - FE: không đọc repo FE — cột "FE" chỉ ghi việc FE sẽ phải làm theo thiết kế.
+
+## Chia gói (Owner 03/12)
+
+| Gói | Việc |
+| --- | --- |
+| **tool-vendor + MF-5** (Owner) | #5, #6, #10, #11a, O-1, phần MF-5 của #7 |
+| **flow phụ** (Bảo) | E (bằng chứng có tệp — SPEC 2.2), #1, #2, #3, #4, #7 phần chung, #8, #9, #11b, O-2, O-3 |

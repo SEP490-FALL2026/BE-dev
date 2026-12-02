@@ -52,3 +52,8 @@
 - **Q-5 nhận máy và Q-6 đóng phiếu SaaS: cũng bắt buộc tệp** (đổi so với khuyến nghị "không đổi").
 - Ô chữ không bắt buộc ở mọi chỗ.
 - **Lần 2 (03/12, chiều) — sau review lượt 2:** D-1 một bộ tệp chung cho lần hoàn tất thu hồi (gồm cắt truy cập) ✔; D-2 bản hẹp — đóng Request/dòng chỉ đòi tệp khi có tác vụ cấp cần hủy ✔; **D-3 đổi: các thao tác sửa dữ liệu nhập sai (`deviceVoid`, `saasIssueMarkDuplicate`, `subscriptionLineSeatCorrection`) CŨNG bắt buộc tệp**; D-5 người báo SaaS xem tệp + câu chuẩn khi IT không ghi chữ ✔; D-6 bản hẹp — tệp do IT phụ trách chủ + Super Admin đọc ✔. F-1: cách xử lý seat nền của SPEC 2.0 (review lượt 2 xác nhận) — Owner không phản đối.
+
+## Owner chốt 03/12 — chia gói flow phụ
+
+- Mọi phần flow phụ **dính tool-vendor + MF-5** dồn vào gói **tool-vendor + MF-5** (Owner tự lo, sửa lại theo yêu cầu cô, ở chat điều phối sau): SBF-08 ô số tài khoản ở hãng (#5), SBF-08 `RE_EXECUTION` (#6), SBF-02 tạm dừng khuyến nghị khi nghỉ dài (#10), SBF-01 bước 5 checklist usage (#11a), O-1 job đối soát connector; phần MF-5 của #7 (hạn thu hồi do ghost seat).
+- **Gói flow phụ riêng giao Bảo:** bằng chứng IT có tệp (E, SPEC 2.2 sẵn), SBF-17/20 quyền theo vai (#1), SBF-10 dữ liệu cá nhân (#2), SBF-09 lỗi quyền gắn máy (#3), MF-3 thu máy PC khi điều chuyển (#4), SBF-03/18 hạn thu hồi thường + trần giữ quyền (#7 phần chung), SBF-17 nhắc/thu lời mời + SLA cấp (#8), SBF-11 chi phí phần mềm nội bộ (#9), SBF-01 cờ tài khoản máy (#11b), O-2, O-3. SPEC/PLAN các việc chưa có SPEC làm ở chat điều phối sau.
