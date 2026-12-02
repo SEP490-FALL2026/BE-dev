@@ -39,7 +39,7 @@ export interface SubscriptionWire {
   taxEstimate: {
     basis: string;
     label: string;
-    group: string;
+    group: string | null;
     taxAmount: string;
     deductibleTaxAmount: string;
     nonDeductibleTaxAmount: string;

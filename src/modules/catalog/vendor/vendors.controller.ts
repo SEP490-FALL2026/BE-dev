@@ -84,7 +84,7 @@ export class VendorsController {
   @ApiSuccessResponse(TaxProfileResponseDto, {
     message: 'VENDOR_TAX_PROFILE.FETCHED',
     description:
-      'The newest declaration, or status MISSING with the default profile the vendor is estimated by until one is declared.',
+      'The newest declaration, or status MISSING with a null profile: a vendor with no declared profile is not estimated.',
   })
   @ApiErrorResponses(...AUTH_ERRORS, READERS, NOT_FOUND, INVALID_ID)
   async getTaxProfile(@Param() params: VendorIdParamDto) {
@@ -163,7 +163,7 @@ export class VendorsController {
   @ApiSuccessResponse(TaxEstimateResponseDto, {
     message: 'VENDOR_TAX_PROFILE.ESTIMATED',
     description:
-      'The estimated tax split into the deductible part and the real cost, and the estimated cost. basis and label say whether it comes from the vendor profile or from the default one. Nothing is stored; this is an estimate, not a tax payable.',
+      'The estimated tax split into the deductible part and the real cost, and the estimated cost. basis and label say whether it comes from the vendor profile or the vendor has none (NO_PROFILE: group null, lines empty, every tax amount "0" and estimatedCost equal to netAmount; the FE shows the label "no tax profile, estimate 0"). Nothing is stored; this is an estimate, not a tax payable.',
   })
   @ApiErrorResponses(...AUTH_ERRORS, READERS, NOT_FOUND, {
     status: HttpStatus.UNPROCESSABLE_ENTITY,

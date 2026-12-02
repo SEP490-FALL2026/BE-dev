@@ -17,8 +17,8 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
   DemoFixture,
   'taxProfiles' | 'cycle' | 'nextCycle' | 'budgets' | 'nextYear' | 'budgetLines' | 'budgetAdjustments'
 > = {
-  // Owner 02/12/2026: v5 khai không hồ sơ thuế nào. Thẻ duyệt và màn xem trước ước tính thuế theo hồ sơ mặc định T2 (`DEFAULT_TAX_PROFILE`,
-  // `QĐ-60b`); kiểm tra ngân sách và khoản cam kết vẫn theo giá chưa thuế (`QĐ-97d`); Finance ghi dòng thuế theo chứng từ khi xác nhận hóa đơn.
+  // Owner 02/12/2026: v5 khai không hồ sơ thuế nào. Nhà cung cấp chưa có hồ sơ thì không ước tính thuế: thẻ duyệt, màn xem trước, thuê bao và route ước tính
+  // trả `NO_PROFILE` với số thuế ước tính bằng 0 (Owner 03/12/2026, thay một phần `QĐ-60b`); kiểm tra ngân sách và khoản cam kết vẫn theo giá chưa thuế (`QĐ-97d`); Finance ghi dòng thuế theo chứng từ khi xác nhận hóa đơn.
   taxProfiles: [],
   cycle: {
     annualCeiling: '6000000000',

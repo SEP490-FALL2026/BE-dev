@@ -144,10 +144,15 @@ export interface SubscriptionListFilter {
 /** The filters of a list, before any page: what the subscriptions that are near or past their point of adjustment are found among. */
 export type SubscriptionListScope = Omit<SubscriptionListFilter, 'skip' | 'take' | 'ids'>;
 
+/**
+ * The estimated tax of a priced subscription. A vendor with no tax profile is not estimated by a guessed profile (Owner
+ * 02/12/2026, replaces part of `QĐ-60b`) and shows zero tax (Owner 03/12/2026): `NO_PROFILE` carries no group, every
+ * tax amount is `"0"` and `estimatedCost` equals the price.
+ */
 export interface TaxEstimateSummary {
-  basis: 'PROFILE' | 'DEFAULT_NO_PROFILE';
-  label: 'ESTIMATE' | 'ESTIMATE_NO_PROFILE';
-  group: 'T1' | 'T2' | 'T3';
+  basis: 'PROFILE' | 'NO_PROFILE';
+  label: 'ESTIMATE' | 'NO_PROFILE';
+  group: 'T1' | 'T2' | 'T3' | null;
   taxAmount: string;
   deductibleTaxAmount: string;
   nonDeductibleTaxAmount: string;

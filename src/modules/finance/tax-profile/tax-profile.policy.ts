@@ -1,6 +1,6 @@
 import { normalizeDisplayName } from '../../../core/display-name';
 import { RateMalformedError, RateOutOfRangeError, RateScaleExceededError } from '../../../core/money/money.errors';
-import { formatRatePercent, parseRatePercent } from '../../../core/money/tax-estimate';
+import { estimateTax, formatRatePercent, parseRatePercent } from '../../../core/money/tax-estimate';
 import { searchKey } from '../../../core/search-key';
 import {
   TaxProfileRateInvalidError,
@@ -8,7 +8,7 @@ import {
   TaxProfileTaxTypeInvalidError,
   TaxProfileTooManyLinesError,
 } from '../public/finance.errors';
-import type { DefaultTaxProfileView, TaxGroup, TaxLineInput, TaxPayer, TaxProfileView } from '../public/finance.types';
+import type { TaxEstimateResult, TaxGroup, TaxLineInput, TaxPayer, TaxProfileView } from '../public/finance.types';
 import type { TaxLineRecord, TaxProfileContent, TaxProfileVersion } from './tax-profile.types';
 
 export const MAX_TAX_TYPE_LENGTH = 100;
@@ -23,17 +23,19 @@ export function payerOfGroup(group: TaxGroup): TaxPayer {
 }
 
 /**
- * The profile a vendor is estimated by until Finance declares one (`QĐ-60b`, `OQ-B-06`): T2, the default for a foreign
- * vendor selling through a digital platform, with VAT 10% deductible and contractor CIT 5% not deductible. `QĐ-60b` names
- * the group, not the rates; the rates are those of the tax research note, a design choice the Owner confirms.
+ * The tax on a price before tax by the profile a vendor declared. A vendor with no profile is not estimated by any guessed
+ * profile (Owner 02/12/2026, replaces part of `QĐ-60b`: the default T2 profile is gone) and answers zero tax (Owner
+ * 03/12/2026): `NO_PROFILE` with no group, no lines, every tax amount 0 and the total after tax equal to the price, so a
+ * reader never takes a guess for the vendor's tax and needs no null check.
  */
-export const DEFAULT_TAX_PROFILE: TaxProfileContent = {
-  group: 'T2',
-  lines: [
-    { taxType: 'GTGT', rateBp: 1000, deductible: true },
-    { taxType: 'TNDN nhà thầu', rateBp: 500, deductible: false },
-  ],
-};
+export function estimateByProfile(current: TaxProfileContent | null, netMinor: bigint): TaxEstimateResult {
+  if (!current) {
+    // The price is still judged as before: a negative or too large one is `MONEY_OUT_OF_RANGE` (inside `estimateTax`).
+    return { ...estimateTax(netMinor, []), basis: 'NO_PROFILE', group: null };
+  }
+
+  return { ...estimateTax(netMinor, current.lines), basis: 'PROFILE', group: current.group };
+}
 
 /**
  * The lines as they are kept: names trimmed with blanks collapsed (1 to 100 characters, none twice ignoring case and
@@ -102,20 +104,5 @@ export function toProfileView(version: TaxProfileVersion): TaxProfileView {
     version: version.version,
     declaredBy: version.declaredByAppUserId,
     declaredAt: version.declaredAt,
-  };
-}
-
-/** The default profile as it is shown to a vendor that has none. */
-export function defaultProfileView(): DefaultTaxProfileView {
-  const payer = payerOfGroup(DEFAULT_TAX_PROFILE.group);
-
-  return {
-    group: DEFAULT_TAX_PROFILE.group,
-    lines: DEFAULT_TAX_PROFILE.lines.map((line) => ({
-      taxType: line.taxType,
-      ratePercent: formatRatePercent(line.rateBp),
-      deductible: line.deductible,
-      payer,
-    })),
   };
 }

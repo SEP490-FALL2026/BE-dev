@@ -5,6 +5,7 @@ import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-
 import { READABLE_CANCEL_CAUSES } from './group-request.types';
 import { checklistBodySchema } from '../../policies/public/policy-checklist.types';
 import { LIMIT_EXEMPTIONS, MAX_CROSS_CHECK_CANDIDATES } from './access-request.types';
+import { NO_PROFILE_NULL, NO_PROFILE_ZERO } from '../../../infrastructure/http/dto/no-tax-profile-docs';
 
 /**
  * Why a request was left out of the limits (`QĐ-110q`: `TRANSFER_GRACE`, the person asked again in the grace of a transfer for software they hold: left out of
@@ -109,17 +110,31 @@ const needDecisionSchema = z.strictObject({
 export const moneySchema = z.strictObject({ amount: z.string(), currency: z.string() });
 /** What the request costs: no amount for internal software, a priced amount, or a missing price with its reason. */
 
-/** What a request costs, estimated before tax and after, as the preview and the approver's card show it. */
+/**
+ * What a request costs, estimated before tax and after, as the preview and the approver's card show it. A vendor with no tax
+ * profile is not estimated by a guessed profile (Owner 02/12/2026, replaces part of `QĐ-60b`) and shows zero tax (Owner 03/12/2026): `label` and
+ * `basis` are `NO_PROFILE`, `taxGroup` is null, every tax amount is "0" and `estimatedCost` and `totalPayable` equal `preTax`.
+ */
 export const costEstimateSchema = z.strictObject({
-  label: z.enum(['ESTIMATE', 'ESTIMATE_NO_PROFILE']),
-  basis: z.enum(['PROFILE', 'DEFAULT_NO_PROFILE']),
-  taxGroup: z.string(),
+  label: z.enum(['ESTIMATE', 'NO_PROFILE']),
+  basis: z.enum(['PROFILE', 'NO_PROFILE']).meta({
+    description:
+      'PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so no tax is guessed and every tax amount is 0. Show the label "no tax profile, estimate 0".',
+  }),
+  taxGroup: z
+    .string()
+    .nullable()
+    .meta({ description: `The tax group of the profile; ${NO_PROFILE_NULL}` }),
   preTax: moneySchema,
-  tax: moneySchema,
-  deductibleTax: moneySchema,
-  nonDeductibleTax: moneySchema,
-  estimatedCost: moneySchema,
-  totalPayable: moneySchema,
+  tax: moneySchema.meta({ description: `The estimated tax; ${NO_PROFILE_ZERO}` }),
+  deductibleTax: moneySchema.meta({ description: `The deductible part of the tax; ${NO_PROFILE_ZERO}` }),
+  nonDeductibleTax: moneySchema.meta({ description: `The part of the tax that is a real cost; ${NO_PROFILE_ZERO}` }),
+  estimatedCost: moneySchema.meta({
+    description: 'The price before tax plus the non-deductible tax; equal to preTax when basis is NO_PROFILE.',
+  }),
+  totalPayable: moneySchema.meta({
+    description: 'The price before tax plus the estimated tax; equal to preTax when basis is NO_PROFILE.',
+  }),
 });
 /**
  * What a request costs by the year, before tax (`QĐ-111j`, `QĐ-111k`): the months that begin in the year it is judged in, and the part of

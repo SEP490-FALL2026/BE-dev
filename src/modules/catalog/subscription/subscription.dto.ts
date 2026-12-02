@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { businessDate } from '../../../infrastructure/http/dto/business-date.dto';
+import { NO_PROFILE_NULL, NO_PROFILE_ZERO } from '../../../infrastructure/http/dto/no-tax-profile-docs';
 
 /**
  * Only the shape and a generous bound are checked here. Whether the kind and the plan fit, a perpetual purchase carries
@@ -143,13 +144,23 @@ export const listSubscriptionsQuerySchema = z.strictObject({
 export const subscriptionIdParamSchema = z.strictObject({ id: z.uuid() });
 
 const taxEstimate = z.strictObject({
-  basis: z.enum(['PROFILE', 'DEFAULT_NO_PROFILE']),
-  label: z.enum(['ESTIMATE', 'ESTIMATE_NO_PROFILE']),
-  group: z.enum(['T1', 'T2', 'T3']),
-  taxAmount: z.string(),
-  deductibleTaxAmount: z.string(),
-  nonDeductibleTaxAmount: z.string(),
-  estimatedCost: z.string(),
+  basis: z.enum(['PROFILE', 'NO_PROFILE']).meta({
+    description:
+      'PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so no tax is guessed and every tax amount is "0".',
+  }),
+  label: z.enum(['ESTIMATE', 'NO_PROFILE']),
+  group: z
+    .enum(['T1', 'T2', 'T3'])
+    .nullable()
+    .meta({ description: `The tax group of the profile; ${NO_PROFILE_NULL}` }),
+  taxAmount: z.string().meta({ description: `The estimated tax; ${NO_PROFILE_ZERO}` }),
+  deductibleTaxAmount: z.string().meta({ description: `The deductible part of the tax; ${NO_PROFILE_ZERO}` }),
+  nonDeductibleTaxAmount: z
+    .string()
+    .meta({ description: `The part of the tax that is a real cost; ${NO_PROFILE_ZERO}` }),
+  estimatedCost: z.string().meta({
+    description: 'The price before tax plus the non-deductible tax; equal to the price when basis is NO_PROFILE.',
+  }),
 });
 const subscriptionLineSummarySchema = z.strictObject({
   id: z.uuid(),

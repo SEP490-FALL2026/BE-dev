@@ -28,6 +28,12 @@ interface DetailWire {
   request: { state: string };
   need: { decidedBy: { employeeId: string } } | null;
   cost: {
+    label: string;
+    basis: string;
+    taxGroup: string | null;
+    preTax: { amount: string };
+    tax: { amount: string };
+    totalPayable: { amount: string };
     estimatedCost: { amount: string };
     deductibleTax: { amount: string };
     nonDeductibleTax: { amount: string };
@@ -147,6 +153,26 @@ describe('the decision of the spending approver over PostgreSQL (US-06-01)', () 
       expect((await years(first))[0].pending).toEqual({ amount: '0', currency: 'VND' });
       const second = await h.waitingForApprover(u, plan, { amount: 12 * M });
       expect((await years(second))[0].pending).toEqual({ amount: String(15 * M), currency: 'VND' });
+    });
+
+    it('shows zero tax labelled NO_PROFILE for a vendor with no tax profile (AC-14, Owner 03/12/2026)', async () => {
+      const { u } = await example();
+      const bare = await h.planOf(await h.subscription(10)); // its vendor declares no tax profile
+      const id = await h.waitingForApprover(u, bare, { amount: 20 * M });
+
+      const view = await detail(id);
+
+      expect(view.cost).toMatchObject({
+        label: 'NO_PROFILE',
+        basis: 'NO_PROFILE',
+        taxGroup: null,
+        preTax: { amount: String(20 * M) },
+        tax: { amount: '0' },
+        deductibleTax: { amount: '0' },
+        nonDeductibleTax: { amount: '0' },
+        estimatedCost: { amount: String(20 * M) },
+        totalPayable: { amount: String(20 * M) },
+      });
     });
 
     it('shows the estimate of the tax apart, and counts the price before tax as waiting (AC-14, FR-3.2, QĐ-109)', async () => {

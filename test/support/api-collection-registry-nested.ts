@@ -49,15 +49,6 @@ const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
     removeWhen: 'Review when MAX_LINES or the declaration path changes.',
   },
   {
-    key: 'vendorTaxProfileGet#defaultProfile.lines',
-    classification: 'bounded',
-    findings: [],
-    owner: 'g3-vendor-tax-profile',
-    businessMaximum: { maxItems: 2, source: 'DEFAULT_TAX_PROFILE in tax-profile.policy.ts has 2 lines' },
-    rationale: 'The tax lines of the default profile.',
-    removeWhen: 'Review when DEFAULT_TAX_PROFILE changes.',
-  },
-  {
     key: 'vendorTaxProfileHistory#lines',
     classification: 'bounded',
     findings: [],
@@ -76,10 +67,11 @@ const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
     owner: 'g3-vendor-tax-profile',
     businessMaximum: {
       maxItems: 20,
-      source: 'estimateTax maps the vendor profile lines (MAX_LINES) or the 2 default lines one to one',
+      source:
+        'estimateByProfile maps the vendor profile lines (MAX_LINES) one to one; a vendor with no profile answers none',
     },
     rationale: 'One estimated amount per tax line.',
-    removeWhen: 'Review when MAX_LINES, DEFAULT_TAX_PROFILE or estimateTax changes.',
+    removeWhen: 'Review when MAX_LINES or estimateByProfile changes.',
   },
   {
     key: 'subscriptionList#missing',

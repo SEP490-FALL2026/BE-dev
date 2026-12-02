@@ -25,7 +25,7 @@ export interface ConversionSnapshot {
 // The tax profile shapes other modules read (the catalog vendor routes), as the public surface of the module.
 export type TaxGroup = 'T1' | 'T2' | 'T3';
 export type TaxPayer = 'VENDOR_COLLECTS' | 'BUYER_REMITS';
-export type TaxEstimateBasis = 'PROFILE' | 'DEFAULT_NO_PROFILE';
+export type TaxEstimateBasis = 'PROFILE' | 'NO_PROFILE';
 export interface TaxLineInput {
   taxType: string;
   ratePercent: string;
@@ -45,12 +45,18 @@ export interface TaxProfileView {
   declaredBy: string;
   declaredAt: Date;
 }
-export interface DefaultTaxProfileView {
-  group: TaxGroup;
-  lines: TaxLineView[];
-}
-
-export interface TaxEstimateResult extends TaxEstimate {
-  basis: TaxEstimateBasis;
+/** The estimate by a declared profile: the group of the profile and every amount. */
+export interface ProfileTaxEstimate extends TaxEstimate {
+  basis: 'PROFILE';
   group: TaxGroup;
 }
+/**
+ * A vendor with no profile is not estimated by a guessed profile (Owner 02/12/2026, replaces part of `QĐ-60b`) and answers zero
+ * tax (Owner 03/12/2026): no group, no lines, every tax amount 0, `estimatedCostMinor` equal to the price before tax.
+ */
+export interface NoProfileTaxEstimate extends TaxEstimate {
+  basis: 'NO_PROFILE';
+  group: null;
+}
+/** Discriminated by `basis`: narrow on it before reading an amount. */
+export type TaxEstimateResult = ProfileTaxEstimate | NoProfileTaxEstimate;

@@ -3,7 +3,7 @@ import { DONG, formatAmount } from '../../../core/money/money';
 import { calendarMonthsIn, monthsBeginningIn, type TermRun } from '../../../core/term-limit';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { FinanceApi } from '../../finance/public/finance.api';
-import type { TaxEstimateBasis, TaxGroup } from '../../finance/public/finance.types';
+import type { TaxGroup } from '../../finance/public/finance.types';
 import { LicensingPoolStockApi } from '../../licensing/public/licensing-pool-stock.api';
 import type { PricingRecord } from '../access-request/access-request.types';
 import { monthlyPriceOf } from '../access-request/pricing.policy';
@@ -81,12 +81,14 @@ export interface CostView {
 /**
  * The four numbers a reader sees of the tax on a price (`FR-5.13`, `QĐ-60a`): the price before tax, the tax with the
  * part that is deducted and the part that is a real cost, the cost estimated from them, and what is payable in all. All
- * are estimates, and the label says whether the vendor has a tax profile or the default stood in for it (`QĐ-60b`).
+ * are estimates. A vendor with no tax profile is not estimated by a guessed profile (Owner 02/12/2026, replaces part of
+ * `QĐ-60b`): `NO_PROFILE` has no group, every tax amount is 0 and both the estimated cost and the total payable equal the
+ * price before tax (Owner 03/12/2026).
  */
 export interface CostEstimateView {
-  label: 'ESTIMATE' | 'ESTIMATE_NO_PROFILE';
-  basis: TaxEstimateBasis;
-  taxGroup: TaxGroup;
+  label: 'ESTIMATE' | 'NO_PROFILE';
+  basis: 'PROFILE' | 'NO_PROFILE';
+  taxGroup: TaxGroup | null;
   preTax: MoneyView;
   tax: MoneyView;
   deductibleTax: MoneyView;
@@ -177,7 +179,7 @@ export class PricingViewService {
 
   /**
    * The estimated tax of a priced request, or null when it has no amount or the software has no vendor to hold a tax
-   * profile. Nothing is stored: the estimate is read again from the profile the vendor has when it is asked for.
+   * profile; a vendor with a price but no profile answers `NO_PROFILE` with zero tax. Nothing is stored: the estimate is read again from the profile the vendor has when it is asked for.
    */
   async costEstimate(pricing: PricingRecord, vendorId: string | null, tx?: DbTx): Promise<CostEstimateView | null> {
     if (pricing.status !== 'PRICED' || pricing.amount === null || vendorId === null) return null;
@@ -188,7 +190,7 @@ export class PricingViewService {
     const show = (minor: bigint): MoneyView => ({ amount: formatAmount(minor, units), currency: net.currency });
 
     return {
-      label: estimate.basis === 'PROFILE' ? 'ESTIMATE' : 'ESTIMATE_NO_PROFILE',
+      label: estimate.basis === 'PROFILE' ? 'ESTIMATE' : 'NO_PROFILE',
       basis: estimate.basis,
       taxGroup: estimate.group,
       preTax: show(net.amountMinor),
