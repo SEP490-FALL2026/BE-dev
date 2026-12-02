@@ -80,4 +80,4 @@
 
 - Hai cờ riêng: `NO_PRICE` (chưa có giá) và `NOT_APPLICABLE` (phần mềm nội bộ); mọi số = 0.
 - Thuê bao `unitPrice` trống nhưng dòng có giá ⟹ `NO_PRICE` + ghi chú "giá nằm ở `lines[]`".
-- **PR #132 KHÔNG merge vào `dev` trước khi FE/Mobile có nhánh sửa tương ứng** (FE-web 5 file, Mobile 1 file — danh sách trong `NEON-PROMPT-no-price-zero.md`).
+- ~~PR #132 chờ FE/Mobile~~ — **Owner 03/12: không chờ FE/Mobile**; họ sửa theo mô tả API. Điều phối phải viết **mô tả API kỹ** (Docs `Figma UI-UX/API-Integration/`) cho mọi thay đổi contract của các PR, kèm danh sách chỗ FE/Mobile đang dựa vào giá trị cũ.

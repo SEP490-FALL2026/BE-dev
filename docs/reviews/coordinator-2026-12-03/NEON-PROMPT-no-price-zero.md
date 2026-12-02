@@ -30,9 +30,9 @@ Worktree `D:/FPT/FALL2026/Code/seed-notax` (nhánh `fix/seed-v5-no-tax`, HEAD `d
 
 ## Báo cáo cho điều phối (Claude)
 
-Hash, operation đổi, test đổi, kết quả kiểm, run CI PR #132. Kèm danh sách FE/Mobile phải sửa cùng đợt (BE đổi một mình sẽ làm màn hình hiện "0 ₫"):
+Hash, operation đổi, test đổi, kết quả kiểm, run CI PR #132. Kèm danh sách chỗ FE/Mobile đang dựa vào `null` (để ghi vào mô tả API):
 
 - FE-web: `live-request-preview.tsx:27`, `manager-personal-request.tsx:222`, `spend-request-facts.tsx:55,273`, `assessment-financials.tsx:51`, `catalog-subscription-detail.tsx:118`
 - Mobile: `request-preview.tsx:137` (còn so `ESTIMATE_NO_PROFILE`, đã cũ từ PR #132)
 
-**Không merge PR #132 vào `dev` trước khi FE/Mobile có nhánh sửa tương ứng.**
+Danh sách này chỉ để điều phối ghi vào **mô tả API cho FE** (FE/Mobile tự sửa theo mô tả API; PR #132 không chờ FE).
