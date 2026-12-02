@@ -1,4 +1,6 @@
 import { Client } from 'pg';
+import { declareSubscription } from '../../support/builders/catalog.builder';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { SpendHarness, Unit } from '../../support/spend-harness';
 
 const h = new SpendHarness();
@@ -238,6 +240,50 @@ describe('the decision of the spending approver over PostgreSQL (US-06-01)', () 
         [kept.check_id],
       );
       expect(trigger.rows[0].trigger).toBe('SPEND_DECISION');
+    });
+
+    it('UT F06-UTCID02: recalculates amount on approval date (QĐ-109e): 300,000/month approved on 05-03 with no end date holds 2,400,000 for 8 months', async () => {
+      const year = h.next;
+      const u = await unit();
+      await h.budgetFor(u, { total: 100 * M, year });
+      const monthlyPlan = await h.plan('K2');
+      await declareSubscription(h.ctx, h.it1.accessToken, {
+        planId: monthlyPlan,
+        kind: 'TERM',
+        billingCycle: 'MONTHLY',
+        startDate: `${year}-01-05`,
+        purchasedQuantity: 5,
+        unitPrice: { amount: '300000', currency: 'VND' },
+      });
+
+      let sentId: string;
+      const submitClock = pretendBusinessToday(h.ctx.app, `${year}-04-15`);
+      try {
+        const sent = await h.sent(u.member, monthlyPlan);
+        sentId = sent.id;
+        await h.decide(sentId, { decision: 'APPROVE' }, u.head.account).expect(200);
+        await h.sendOn([sentId], u.head.account).expect(201);
+      } finally {
+        submitClock.mockRestore();
+      }
+
+      const approveClock = pretendBusinessToday(h.ctx.app, `${year}-05-03`);
+      try {
+        await approve(sentId).expect(200);
+
+        const commitment = await h.ctx.sql.query<{ amount_minor: string; year: number }>(
+          `SELECT amount_minor, year FROM budget_commitments WHERE request_id = $1`,
+          [sentId],
+        );
+        const reqRow = await h.ctx.sql.query<{ amount_minor: string; amount_months: number }>(
+          `SELECT amount_minor, amount_months FROM access_requests WHERE id = $1`,
+          [sentId],
+        );
+        expect(commitment.rows).toEqual([{ amount_minor: '2400000', year }]);
+        expect(reqRow.rows).toEqual([{ amount_minor: '2400000', amount_months: 8 }]);
+      } finally {
+        approveClock.mockRestore();
+      }
     });
 
     it('does not decide a step twice', async () => {

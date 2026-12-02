@@ -121,6 +121,45 @@ describe('budgets over HTTP: the versions Finance builds (integration, real Post
       expect(h.codeOf(missing)).toBe('BUDGET.PROPOSAL_NOT_FOUND');
       expect(h.codeOf(noProposal)).toBe('VALIDATION_ERROR');
     });
+
+    it('UT F16-UTCID07: refuses creating a version with 409 FINANCE.SETUP_INCOMPLETE when the Cost Center is retired, and writes nothing', async () => {
+      const { proposal, department } = await waiting();
+      await request(h.server())
+        .post(`/api/v1/cost-centers/${department.unitId}/deactivate`)
+        .set(h.as(h.finance))
+        .expect(200);
+      const before = await h.budgetRows('budget_versions');
+
+      const refused = await h
+        .createVersion({
+          proposalId: proposal.id,
+          base: h.money(1),
+          reserve: h.money(0),
+          reserveReason: 'Retired center',
+        })
+        .expect(409);
+
+      expect(h.codeOf(refused)).toBe('FINANCE.SETUP_INCOMPLETE');
+      expect(await h.budgetRows('budget_versions')).toBe(before);
+    });
+
+    it('UT F16-UTCID08: refuses creating a baseline version with 404 BUDGET.COST_CENTER_NOT_FOUND when costCenterId does not exist, and writes nothing', async () => {
+      const before = await h.budgetRows('budget_versions');
+
+      const refused = await h
+        .createVersion({
+          source: 'BASELINE',
+          costCenterId: '00000000-0000-4000-8000-000000000000',
+          year: h.next,
+          base: h.money(1),
+          reserve: h.money(0),
+          reserveReason: 'Unknown cost center',
+        })
+        .expect(404);
+
+      expect(h.codeOf(refused)).toBe('BUDGET.COST_CENTER_NOT_FOUND');
+      expect(await h.budgetRows('budget_versions')).toBe(before);
+    });
   });
 
   describe('one amount for the whole year (QĐ-111ac)', () => {
@@ -270,6 +309,98 @@ describe('budgets over HTTP: the versions Finance builds (integration, real Post
         expect(h.codeOf(refused)).toBe('BUDGET_VERSION.OVER_CEILING');
         expect(h.detailsOf(refused)).toMatchObject({ overBy: '50000000' });
         expect(await stateOf(version.id)).toBe('DRAFT');
+      } finally {
+        await h.ctx.sql.query(
+          `UPDATE budget_cycles SET annual_ceiling_minor = 100000000000000, shared_pool_reserve_minor = 0 WHERE year = $1`,
+          [year],
+        );
+      }
+    });
+
+    it('UT F16-UTCID05: sends a version with 200 (SENT) when the sum of versions in the year equals the exact available ceiling', async () => {
+      const year = h.next + 3;
+      await h.openedCycle(year);
+      await h.ctx.sql.query(
+        `UPDATE budget_cycles SET annual_ceiling_minor = 2000000000, shared_pool_reserve_minor = 200000000 WHERE year = $1`,
+        [year],
+      );
+      try {
+        const first = await waiting(undefined, year);
+        const firstVersion = h.dataOf<{ version: VersionWire }>(
+          await h
+            .createVersion({
+              proposalId: first.proposal.id,
+              base: h.money(700_000_000),
+              reserve: h.money(100_000_000),
+              reserveReason: 'First unit',
+            })
+            .expect(201),
+        ).version;
+        await h.sendVersion(firstVersion.id).expect(200);
+
+        const second = await waiting(undefined, year);
+        const secondVersion = h.dataOf<{ version: VersionWire }>(
+          await h
+            .createVersion({
+              proposalId: second.proposal.id,
+              base: h.money(900_000_000),
+              reserve: h.money(100_000_000),
+              reserveReason: 'Exact available ceiling',
+            })
+            .expect(201),
+        ).version;
+
+        const sent = h.dataOf<{ version: VersionWire }>(await h.sendVersion(secondVersion.id).expect(200)).version;
+
+        expect(sent.state).toBe('SENT');
+        expect(await stateOf(secondVersion.id)).toBe('SENT');
+      } finally {
+        await h.ctx.sql.query(
+          `UPDATE budget_cycles SET annual_ceiling_minor = 100000000000000, shared_pool_reserve_minor = 0 WHERE year = $1`,
+          [year],
+        );
+      }
+    });
+
+    it('UT F16-UTCID06: refuses sending a version with 409 BUDGET_VERSION.OVER_CEILING when over the available ceiling by 1 minor unit, leaving it DRAFT and writing nothing', async () => {
+      const year = h.next + 4;
+      await h.openedCycle(year);
+      await h.ctx.sql.query(
+        `UPDATE budget_cycles SET annual_ceiling_minor = 2000000000, shared_pool_reserve_minor = 200000000 WHERE year = $1`,
+        [year],
+      );
+      try {
+        const first = await waiting(undefined, year);
+        const firstVersion = h.dataOf<{ version: VersionWire }>(
+          await h
+            .createVersion({
+              proposalId: first.proposal.id,
+              base: h.money(700_000_000),
+              reserve: h.money(100_000_000),
+              reserveReason: 'First unit',
+            })
+            .expect(201),
+        ).version;
+        await h.sendVersion(firstVersion.id).expect(200);
+
+        const second = await waiting(undefined, year);
+        const secondVersion = h.dataOf<{ version: VersionWire }>(
+          await h
+            .createVersion({
+              proposalId: second.proposal.id,
+              base: h.money(900_000_001),
+              reserve: h.money(100_000_000),
+              reserveReason: 'Over by 1 minor unit',
+            })
+            .expect(201),
+        ).version;
+
+        const refused = await h.sendVersion(secondVersion.id).expect(409);
+
+        expect(h.codeOf(refused)).toBe('BUDGET_VERSION.OVER_CEILING');
+        expect(h.detailsOf(refused)).toMatchObject({ overBy: '1', availableMinor: '1800000000' });
+        expect(await stateOf(secondVersion.id)).toBe('DRAFT');
+        expect(await proposalState(second.proposal.id)).toBe('SUBMITTED');
       } finally {
         await h.ctx.sql.query(
           `UPDATE budget_cycles SET annual_ceiling_minor = 100000000000000, shared_pool_reserve_minor = 0 WHERE year = $1`,

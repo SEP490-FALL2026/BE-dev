@@ -4,6 +4,7 @@ import type { App } from 'supertest/types';
 import { SpendDecisionService } from '../../../src/modules/requests/spend-approval/spend-decision.service';
 import { SpendBatchDecisionService } from '../../../src/modules/requests/spend-approval/spend-batch-decision.service';
 import { TicketSpendDecisionService } from '../../../src/modules/requests/spend-approval/ticket-spend-decision.service';
+import { PolicyDecisionReasonRequiredError } from '../../../src/modules/policies/public/policy-checklist.errors';
 import { PolicyCrossCheckUnconfirmedError } from '../../../src/modules/requests/policy-cross-check/policy-cross-check.errors';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
@@ -127,5 +128,32 @@ describe('W5a spend cross-check HTTP contracts (no database)', () => {
       id,
       expect.objectContaining({ decision: 'RETURN', analysisId: foreign }),
     );
+  });
+  it.each([
+    ['UT F06-UTCID05: APPROVE with a reason on single spend-approval', singleUrl, { ...body, reason: 'Looks good' }],
+    [
+      'UT F06-UTCID05: APPROVE with a reason on spend-batches decisions',
+      `/api/v1/spend-batches/${id}/decisions`,
+      { ...body, requestIds: [id], reason: 'Looks good' },
+    ],
+  ] as const)('turns away %s with 422', async (_name, url, payload) => {
+    const response = await request(app.getHttpServer())
+      .post(url)
+      .set('Authorization', auth())
+      .send(payload)
+      .expect(422);
+    expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+    expect(decide).not.toHaveBeenCalled();
+    expect(batchDecide).not.toHaveBeenCalled();
+  });
+  it('UT F06-UTCID04: turns away REJECT without a reason with 422 VALIDATION_ERROR', async () => {
+    decide.mockRejectedValueOnce(new PolicyDecisionReasonRequiredError());
+    const response = await request(app.getHttpServer())
+      .post(singleUrl)
+      .set('Authorization', auth())
+      .send({ decision: 'REJECT', checklist: body.checklist })
+      .expect(422);
+    expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+    expect(bodyOf(response).error.details).toEqual({ issues: [{ code: 'custom', path: 'reason' }] });
   });
 });
