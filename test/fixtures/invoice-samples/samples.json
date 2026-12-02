@@ -206,7 +206,7 @@
         { "description": { "text": "Discount -10%" }, "quantity": null, "unitPrice": null, "period": null, "amount": { "text": "-12.00" } }
       ]
     },
-    "expected": { "layouts": ["D1", "D4", "D8"], "lineKinds": ["PLAN", "CREDIT"], "currency": "AUD", "subtotal": "108", "taxTotal": null, "total": "108", "warnings": [] }
+    "expected": { "layouts": ["D1", "D5", "D8"], "lineKinds": ["PLAN", "DISCOUNT"], "currency": "AUD", "subtotal": "108", "taxTotal": null, "total": "108", "warnings": [] }
   },
   {
     "id": "EV-08",

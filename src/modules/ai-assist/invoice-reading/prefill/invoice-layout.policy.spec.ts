@@ -43,9 +43,19 @@ describe('invoice-layout.policy (B4)', () => {
     expect(classifyLine(mkLine('Storage 5 GB'), baseCtx)).toBe('USAGE');
     expect(classifyLine(mkLine('Hoàn tiền seat'), baseCtx)).toBe('CREDIT');
 
-    // TAX requires arithmetic match AND null quantity/unitPrice
+    // TAX requires arithmetic match AND null quantity/unitPrice; non-matching null-qty line is not TAX and not PLAN
     expect(classifyLine(mkLine('Thuế GTGT 10%', { qty: null, unit: null, amount: '100' }), baseCtx)).toBe('TAX');
-    expect(classifyLine(mkLine('Tax', { qty: null, unit: null, amount: '55' }), baseCtx)).toBe('PLAN');
+    expect(classifyLine(mkLine('Tax', { qty: null, unit: null, amount: '55' }), baseCtx)).toBe('USAGE');
+
+    // M-9: DISCOUNT beats amount < 0, short period (<28 days) -> PRORATION, PLAN requires int qty >= 1 and amount > 0
+    expect(classifyLine(mkLine('Discount -10%', { qty: null, unit: null, amount: '-12.00' }), baseCtx)).toBe(
+      'DISCOUNT',
+    );
+    expect(classifyLine(mkLine('Seat fee', { period: 'May 15 - May 31' }), baseCtx)).toBe('PRORATION');
+    expect(classifyLine(mkLine('Seat fee', { period: '2026-12-15 - 2026-12-31' }), baseCtx)).toBe('PRORATION');
+    expect(classifyLine(mkLine('Seat fee', { period: '01/12/2026 - 31/12/2026' }), baseCtx)).toBe('PLAN');
+    expect(classifyLine(mkLine('Zero qty line', { qty: '0', amount: '100' }), baseCtx)).toBe('USAGE');
+    expect(classifyLine(mkLine('Zero amount line', { qty: '1', amount: '0' }), baseCtx)).toBe('USAGE');
   });
 
   it('R2-I5: classifies previous-period rebill as ADJUSTMENT, handles REQUEST D2 ambiguity, and scopes SEAT_PURCHASE_LIKELY to SUBSCRIPTION', () => {

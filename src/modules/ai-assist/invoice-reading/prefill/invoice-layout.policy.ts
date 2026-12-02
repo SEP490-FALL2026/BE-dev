@@ -76,19 +76,90 @@ function isCreditLine(line: ReadingLine, desc: string): boolean {
   return (amount !== null && amount.lessThan(0)) || (desc !== '' && CREDIT_TERMS.test(desc));
 }
 
+const YEAR_MONTH_RE = /^\d{4}-\d{2}$/;
+const ISO_RANGE_RE = /(\d{4}-\d{2}-\d{2})\s*(?:[-–—]|\.\.|to|đến)\s*(\d{4}-\d{2}-\d{2})/i;
+const DMY_RANGE_RE =
+  /(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\s*(?:[-–—]|\.\.|to|đến(?:\s+ngày)?)\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/i;
+const MON_RANGE_RE =
+  /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:,?\s*(\d{4}))?\s*(?:[-–—]|\.\.|to)\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:,?\s*(\d{4}))?/i;
+const MONTHS: Record<string, number> = {
+  jan: 0,
+  feb: 1,
+  mar: 2,
+  apr: 3,
+  may: 4,
+  jun: 5,
+  jul: 6,
+  aug: 7,
+  sep: 8,
+  oct: 9,
+  nov: 10,
+  dec: 11,
+};
+
+function inclusiveUtcDays(startUtc: number, endUtc: number): number | null {
+  if (!Number.isFinite(startUtc) || !Number.isFinite(endUtc) || endUtc < startUtc) return null;
+  return Math.round((endUtc - startUtc) / 86_400_000) + 1;
+}
+
+/** Parses a date range in `period` and returns inclusive day count, or null if not a date range. */
+export function periodDurationDays(period: string | null): number | null {
+  if (!period) return null;
+  const iso = ISO_RANGE_RE.exec(period);
+  if (iso) return inclusiveUtcDays(Date.parse(`${iso[1]}T00:00:00Z`), Date.parse(`${iso[2]}T00:00:00Z`));
+
+  const dmy = DMY_RANGE_RE.exec(period);
+  if (dmy) {
+    const year = Number(dmy[6] ?? dmy[3] ?? 2026);
+    const startYear = Number(dmy[3] ?? year);
+    return inclusiveUtcDays(
+      Date.UTC(startYear, Number(dmy[2]) - 1, Number(dmy[1])),
+      Date.UTC(year, Number(dmy[5]) - 1, Number(dmy[4])),
+    );
+  }
+
+  const mon = MON_RANGE_RE.exec(period);
+  if (mon) {
+    const year = Number(mon[6] ?? mon[3] ?? 2026);
+    const startYear = Number(mon[3] ?? year);
+    return inclusiveUtcDays(
+      Date.UTC(startYear, MONTHS[mon[1].toLowerCase()], Number(mon[2])),
+      Date.UTC(year, MONTHS[mon[4].toLowerCase()], Number(mon[5])),
+    );
+  }
+  return null;
+}
+
 const isEarlierPeriod = (period: string | null, primary: string | null) =>
-  primary !== null && period !== null && period < primary;
+  primary !== null && period !== null && YEAR_MONTH_RE.test(period) && YEAR_MONTH_RE.test(primary) && period < primary;
+
+function isShortPeriod(period: string | null): boolean {
+  const days = periodDurationDays(period);
+  return days !== null && days > 0 && days < 28;
+}
+
+function isValidPlanLine(line: ReadingLine): boolean {
+  const qty = positiveIntOf(line.quantity.value);
+  const amt = parseDecimal(line.amount.value);
+  return qty !== undefined && amt !== null && amt.greaterThan(0);
+}
+
+const isTaxLine = (line: ReadingLine, desc: string, ctx: LineClassificationContext) =>
+  desc !== '' && TAX_TERMS.test(desc) && isTaxArithmeticMatch(line, ctx);
+
+const isProrationLine = (line: ReadingLine, desc: string) =>
+  (desc !== '' && PRORATION_TERMS.test(desc)) || isShortPeriod(line.period.value);
 
 /** Classifies a single extracted invoice line in SPEC §3.7.2 priority order (preserving Vietnamese diacritics). */
 export function classifyLine(line: ReadingLine, ctx: LineClassificationContext): LineKind {
   const desc = line.description.value ? fold(line.description.value, true) : '';
-  if (desc && TAX_TERMS.test(desc) && isTaxArithmeticMatch(line, ctx)) return 'TAX';
+  if (isTaxLine(line, desc, ctx)) return 'TAX';
+  if (desc !== '' && DISCOUNT_TERMS.test(desc)) return 'DISCOUNT';
   if (isCreditLine(line, desc)) return 'CREDIT';
-  if (desc && DISCOUNT_TERMS.test(desc)) return 'DISCOUNT';
   if (isEarlierPeriod(line.period.value, ctx.primaryPeriod)) return 'ADJUSTMENT';
-  if (desc && PRORATION_TERMS.test(desc)) return 'PRORATION';
+  if (isProrationLine(line, desc)) return 'PRORATION';
   if (isUsageLine(line, desc)) return 'USAGE';
-  return 'PLAN';
+  return isValidPlanLine(line) ? 'PLAN' : 'USAGE';
 }
 
 function minorScaleOf(currency: string): number {
