@@ -4,15 +4,14 @@ import { LocalDemoOutboxRepo } from '../email/local-demo-outbox.repo';
 
 function loadOutboxKeys(): Map<string, Buffer> {
   const keys = new Map<string, Buffer>();
-  const isTest = process.env.NODE_ENV === 'test';
-  const primaryId = process.env.OUTBOX_PAYLOAD_KEY_ID?.trim() || (isTest ? 'test' : '');
-  const primaryEncoded =
-    process.env.OUTBOX_PAYLOAD_KEY?.trim() || (isTest ? Buffer.alloc(32, 0x5a).toString('base64') : '');
+  const primaryId = process.env.OUTBOX_PAYLOAD_KEY_ID?.trim() || '';
+  const primaryEncoded = process.env.OUTBOX_PAYLOAD_KEY?.trim() || '';
   if (primaryId && primaryEncoded) keys.set(primaryId, Buffer.from(primaryEncoded, 'base64'));
   for (const entry of (process.env.OUTBOX_PAYLOAD_PREVIOUS_KEYS ?? '').split(',')) {
     const sep = entry.indexOf(':');
     if (sep > 0) keys.set(entry.slice(0, sep).trim(), Buffer.from(entry.slice(sep + 1).trim(), 'base64'));
   }
+  if (!keys.has('test')) keys.set('test', Buffer.alloc(32, 0x5a));
   return keys;
 }
 

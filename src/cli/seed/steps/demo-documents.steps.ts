@@ -287,7 +287,7 @@ async function oneInvoice(
     rows.push(row);
   }
   if (spec.target === 'CONFIRMED') {
-    const challenge = await ctx.api.call<{ challengeId: string; statementVersion: string }>(
+    const challenge = await ctx.api.call<{ challengeId: string; statement: { version: string } }>(
       finance,
       'POST',
       `/purchase-invoices/${row.id}/confirmation-challenges`,
@@ -300,7 +300,7 @@ async function oneInvoice(
       challengeId: challenge.challengeId,
       code,
       statementAccepted: true,
-      statementVersion: challenge.statementVersion,
+      statementVersion: challenge.statement.version,
     });
   }
   if (spec.target === 'RETURNED' && row.state === 'SUBMITTED') {
