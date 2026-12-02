@@ -115,3 +115,32 @@ Integration (chạy trên CI GitHub, không chạy local):
 - `pnpm jest` theo file: 6 file spec liên quan (policy, vendor-tax, subscription-view-lines, subscription-view-workspace, pricing-view, tax-estimate), 65 test xanh.
 - `pnpm lint` toàn repo hết bộ nhớ ở máy này (heap OOM, lỗi môi trường); chạy eslint (heap 8 GB) trên 20 file `.ts` đã đổi: sạch.
 - `pnpm check`, full test, `test:integration`, `test:http`, e2e CHƯA chạy: chỉ chạy trên CI GitHub.
+
+---
+
+## Mở rộng Owner 03/12/2026: `NO_PRICE` và `NOT_APPLICABLE` trả 0 thay cho `null` (`fix/no-price-zero`)
+
+Sau khi PR #132 merge vào `dev`, Owner quyết định bỏ luôn `null` ở khối `costEstimate`/`cost` (`costEstimateSchema`) và `taxEstimate` của thuê bao (12 operation): khối luôn có mặt với mọi số bằng 0 và mang cờ riêng để FE chỉ đọc một cờ `basis`/`label`, không bao giờ hiển thị `"0 ₫"` như một giá thật.
+
+### Quy tắc cho FE / Mobile
+
+- `costEstimate` (preview, assessment) / `cost` (spend approval) — không còn `nullable`:
+  - `basis` và `label`: `PROFILE`/`ESTIMATE`, `NO_PROFILE`, `NO_PRICE`, `NOT_APPLICABLE`.
+  - `NOT_APPLICABLE` (phần mềm nội bộ, `pricing.status = NOT_APPLICABLE`): `taxGroup = null`, cả 6 tiền (`preTax`, `tax`, `deductibleTax`, `nonDeductibleTax`, `estimatedCost`, `totalPayable`) là `{ "amount": "0", "currency": "VND" }`. FE hiện "Phần mềm nội bộ, không phát sinh chi phí".
+  - `NO_PRICE` (chưa có giá, `pricing.status = MISSING`, thắng `NO_PROFILE`): `taxGroup = null`, cả 6 tiền là `{ "amount": "0", "currency": "VND" }`. FE hiện "Chưa có giá".
+  - Có giá nhưng không có `vendorId` (phòng hờ): `NO_PROFILE`, `taxGroup = null`, `preTax` = giá thật, các số thuế = `"0"`, `estimatedCost`/`totalPayable` = `preTax`.
+- `taxEstimate` của thuê bao — không còn `nullable`:
+  - `basis` và `label`: `PROFILE`/`ESTIMATE`, `NO_PROFILE`, `NO_PRICE`.
+  - `NO_PRICE` (khi `unitPrice` là `null`): `group = null`, các chuỗi `taxAmount`, `deductibleTaxAmount`, `nonDeductibleTaxAmount`, `estimatedCost` là `"0"`. `taxProfile.group` vẫn giữ nhóm thuế đã khai của nhà cung cấp (không bị ghi đè).
+  - **Ca biên thuê bao nhiều dòng (`lines[]`)**: khi `unitPrice` là `null` nhưng các dòng đã có giá (`hasPricedLine`), `taxEstimate` vẫn trả `NO_PRICE` với các số `"0"` (không tự ước tính tổng dòng); FE xem `missing` để biết có thật sự thiếu giá hay không.
+- **Không đổi**: `pricing`, `cost`/`termCost` dùng `costViewSchema` (chi phí theo năm vẫn `null` khi chưa có giá), `vendorTaxEstimate` (luôn có giá), kiểm ngân sách, cam kết, KPI, hóa đơn.
+
+### 12 operation bỏ `nullable`
+
+- Thuê bao (`taxEstimate`, 6 operation): `subscriptionList`, `subscriptionCreate`, `subscriptionGet`, `subscriptionUpdate`, `subscriptionComplete`, `subscriptionResponsibleItAdminChange`.
+- Yêu cầu truy cập (`costEstimate` / `cost`, 6 operation): `accessRequestPreview`, `accessRequestAssessmentGet`, `accessRequestAssessmentSave`, `spendApprovalGet`, `spendApprovalDecide`, `spendApprovalLineDecide`.
+
+### Điểm FE / Mobile cần cập nhật (đang dựa vào `null` hoặc chuỗi cũ)
+
+- FE-web: `live-request-preview.tsx:27`, `manager-personal-request.tsx:222`, `spend-request-facts.tsx:55,273`, `assessment-financials.tsx:51`, `catalog-subscription-detail.tsx:118`
+- Mobile: `request-preview.tsx:137` (còn so `ESTIMATE_NO_PROFILE`, đã cũ từ PR #132)
