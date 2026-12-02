@@ -179,7 +179,7 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
         harnessClock.mockRestore();
         appClock.mockRestore();
       };
-      const { unit, assignmentId, end } = await holder(paid, 5, `${h.year}-07-01`);
+      const { unit, assignmentId, end } = await holder(paid, 5, day);
       const newEnd = endAfter(end, 3);
       const freeBefore = await h.freeSeats(paid.subscriptionId);
       const { request } = await h.renewed(unit.member.account, body(assignmentId, 3));
