@@ -51,6 +51,9 @@ Nhánh: `feat/invoice-one-touch` (worktree `D:/FPT/FALL2026/Code/be-invoice-one-
 
 ### Ngoài gói — `fix/no-price-zero` (nhánh khác, worktree `D:/FPT/FALL2026/Code/no-price-zero`)
 
+- **CI `46971154961` đỏ `http-contract`:** `test/http/requests/access-request-get.http-spec.ts:181` (`spendApprovalGet` 500) — mock `spendViews.detail` còn trả view
+  có `costEstimate: null`, schema response nay không nullable ⟹ cập nhật fixture sang `costEstimate` `NO_PRICE` (mọi số `"0"`), **không** nới schema. Grep mọi mock/fixture
+  test khác còn `costEstimate: null` hoặc `taxEstimate: null` và sửa cùng commit. (`seed-rerun` đỏ `EXCLUDED 20→22 / INACTIVE 5→3` là nợ test theo giờ của job MF-5 — không sửa.)
 - Thêm 1 assert khóa ca biên: thuê bao `unitPrice = null` nhưng có `lines[]` có giá ⟹ `taxEstimate.basis = 'NO_PRICE'`, mọi số `"0"`. Commit riêng, push nhánh đó.
 
 ## Kiểm tra và CI
