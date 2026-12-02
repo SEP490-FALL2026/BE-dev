@@ -1,0 +1,205 @@
+import type { z } from 'zod';
+import type { invoiceFieldsSchema } from '../invoice-span.policy';
+import { buildInvoicePrefill } from './invoice-prefill.policy';
+
+type InvoiceFields = z.output<typeof invoiceFieldsSchema>;
+
+const ok = (value: string | null) => ({ value, status: 'VERIFIED' as const });
+const nf = () => ({ value: null, status: 'NOT_FOUND' as const });
+const chk = (value: string | null, reason?: 'NOT_VERBATIM' | 'AMBIGUOUS' | 'FUTURE_DATE' | 'SUM_MISMATCH' | 'OCR') => ({
+  value,
+  status: 'NEEDS_CHECK' as const,
+  ...(reason ? { reason } : {}),
+});
+
+function baseResult(overrides: Partial<InvoiceFields> = {}): InvoiceFields {
+  return {
+    fields: {
+      vendorInvoiceNumber: ok('HD-001'),
+      issuedOn: ok('2026-12-01'),
+      servicePeriodMonth: ok('2026-12'),
+      quantity: ok('10'),
+      unitPriceOriginal: ok('1000000'),
+      currency: ok('VND'),
+      subtotal: ok('10000000'),
+      total: ok('11000000'),
+      netAmount: ok('10000000'),
+      taxTotal: ok('1000000'),
+      deductibleTax: nf(),
+      nonDeductibleTax: nf(),
+      paymentSource: nf(),
+    },
+    taxLines: [{ label: ok('Thuế GTGT 10%'), rate: ok('10'), amount: ok('1000000') }],
+    lines: [
+      {
+        description: ok('Microsoft 365 Business'),
+        quantity: ok('10'),
+        unitPrice: ok('1000000'),
+        amount: ok('10000000'),
+        period: ok('2026-12'),
+      },
+    ],
+    checks: [],
+    textTruncated: false,
+    ...overrides,
+  };
+}
+
+describe('buildInvoicePrefill (SPEC §3.5)', () => {
+  it('prefills a clean VND invoice with GTGT 10% as non-deductible SAFE_DEFAULT CHECK', () => {
+    const out = buildInvoicePrefill({
+      result: baseResult(),
+      textSource: 'PDF_TEXT',
+      target: { kind: 'REQUEST', requestId: '00000000-0000-4000-8000-000000000010' },
+      cardFeeBp: 0,
+    });
+
+    expect(out.body).toEqual({
+      link: { requestId: '00000000-0000-4000-8000-000000000010' },
+      vendorInvoiceNumber: 'HD-001',
+      issuedOn: '2026-12-01',
+      servicePeriodMonth: '2026-12',
+      quantity: 10,
+      unitPriceOriginal: { amount: '1000000', currency: 'VND' },
+      netAmount: { amount: '10000000' },
+      nonDeductibleTax: { amount: '1000000' },
+      paymentSource: 'COMPANY_CARD',
+    });
+    expect(out.missing).toEqual([]);
+    expect(out.cells.vendorInvoiceNumber.review).toBe('OK');
+    expect(out.cells.nonDeductibleTax).toMatchObject({
+      review: 'CHECK',
+      reasons: ['TAX_NOT_DEDUCTIBLE_DEFAULT'],
+    });
+    expect(out.taxes[0]).toMatchObject({ deductible: false, basis: 'SAFE_DEFAULT', review: 'CHECK' });
+  });
+
+  it('gives OK on tax cells only with positive proof (subtotal === total and both VERIFIED, C2)', () => {
+    const r = baseResult({
+      fields: {
+        ...baseResult().fields,
+        vendorInvoiceNumber: ok('OAI-1'),
+        subtotal: ok('5000000'),
+        total: ok('5000000'),
+        netAmount: ok('5000000'),
+        taxTotal: ok(null),
+      },
+      taxLines: [],
+    });
+    const out = buildInvoicePrefill({
+      result: r,
+      textSource: 'PDF_TEXT',
+      target: { kind: 'REQUEST', requestId: '00000000-0000-4000-8000-000000000010' },
+      cardFeeBp: 0,
+    });
+    expect(out.cells.deductibleTax.review).toBe('OK');
+    expect(out.cells.nonDeductibleTax.review).toBe('OK');
+
+    const rLegacy = baseResult({
+      fields: { ...r.fields, subtotal: undefined, total: undefined, taxTotal: undefined },
+      taxLines: undefined,
+    });
+    const outLegacy = buildInvoicePrefill({
+      result: rLegacy,
+      textSource: 'PDF_TEXT',
+      target: { kind: 'REQUEST', requestId: '00000000-0000-4000-8000-000000000010' },
+      cardFeeBp: 0,
+    });
+    expect(outLegacy.cells.nonDeductibleTax.review).toBe('CHECK');
+    expect(outLegacy.cells.nonDeductibleTax.reasons).toEqual(
+      expect.arrayContaining(['TAX_NOT_FOUND', 'LEGACY_READING']),
+    );
+  });
+
+  it('converts foreign currency using rate table + FX_CARD_FEE_BP and never defaults unknown currency to VND', () => {
+    const usd = baseResult({
+      fields: {
+        ...baseResult().fields,
+        vendorInvoiceNumber: ok('SL-1'),
+        currency: ok('USD'),
+        subtotal: ok('100.00'),
+        total: ok('110.00'),
+        netAmount: nf(),
+        taxTotal: ok('10.00'),
+      },
+      taxLines: [{ label: ok('VAT'), rate: ok('10'), amount: ok('10.00') }],
+      lines: [
+        {
+          description: ok('Slack Pro'),
+          quantity: ok('10'),
+          unitPrice: ok('10.00'),
+          amount: ok('100.00'),
+          period: ok('2026-12'),
+        },
+      ],
+    });
+
+    const out = buildInvoicePrefill({
+      result: usd,
+      textSource: 'PDF_TEXT',
+      target: { kind: 'REQUEST', requestId: '00000000-0000-4000-8000-000000000010' },
+      exchangeRate: { currency: 'USD', rate: '26350', rateDate: '2026-12-01' },
+      cardFeeBp: 250,
+    });
+    expect(out.body.netAmount).toEqual({ amount: '2700875' });
+    expect(out.body.nonDeductibleTax).toEqual({ amount: '270088' });
+    expect(out.cells.netAmount.reasons).toEqual(expect.arrayContaining(['FX_CONVERTED', 'FX_CARD_FEE']));
+
+    const unknown = baseResult({ fields: { ...usd.fields, currency: ok(null) } });
+    const outUnknown = buildInvoicePrefill({
+      result: unknown,
+      textSource: 'PDF_TEXT',
+      target: { kind: 'REQUEST', requestId: '00000000-0000-4000-8000-000000000010' },
+      cardFeeBp: 0,
+    });
+    expect(outUnknown.body.netAmount).toBeUndefined();
+    expect(outUnknown.cells.netAmount.reasons).toContain('CURRENCY_UNKNOWN');
+  });
+
+  it('rejects credit note (subtotal <= 0) as missing with CREDIT_NOTE and falls back period to earliestDuePeriod (Q-9 C)', () => {
+    const credit = baseResult({
+      fields: {
+        ...baseResult().fields,
+        vendorInvoiceNumber: ok('CN-1'),
+        subtotal: ok('-500000'),
+        total: ok('-500000'),
+        netAmount: ok('-500000'),
+        taxTotal: ok(null),
+      },
+      taxLines: [],
+      lines: [
+        { description: ok('Refund'), quantity: ok(null), unitPrice: ok(null), amount: ok('-500000'), period: ok(null) },
+      ],
+    });
+    const out = buildInvoicePrefill({
+      result: credit,
+      textSource: 'OCR',
+      target: { kind: 'SUBSCRIPTION', subscriptionId: '00000000-0000-4000-8000-000000000020' },
+      earliestDuePeriod: '2026-11',
+      numberTaken: true,
+      cardFeeBp: 0,
+    });
+    expect(out.body.netAmount).toBeUndefined();
+    expect(out.cells.netAmount.reasons).toContain('CREDIT_NOTE');
+    expect(out.body.servicePeriodMonth).toBe('2026-11');
+    expect(out.cells.servicePeriodMonth.reasons).toEqual(expect.arrayContaining(['FROM_DUE_PERIOD', 'OCR']));
+    expect(out.warnings).toContain('NUMBER_TAKEN');
+  });
+
+  it('pushes fields to CHECK when arithmetic checks fire', () => {
+    const r = baseResult({
+      fields: { ...baseResult().fields, issuedOn: chk('2027-01-01', 'FUTURE_DATE') },
+      checks: ['LINE_AMOUNT_MISMATCH', 'FUTURE_ISSUE_DATE'],
+    });
+    const out = buildInvoicePrefill({
+      result: r,
+      textSource: 'PDF_TEXT',
+      target: { kind: 'REQUEST', requestId: '00000000-0000-4000-8000-000000000010' },
+      cardFeeBp: 0,
+    });
+    expect(out.cells.quantity.review).toBe('CHECK');
+    expect(out.cells.unitPriceOriginal.review).toBe('CHECK');
+    expect(out.cells.issuedOn.review).toBe('CHECK');
+    expect(out.warnings).toEqual(['LINE_AMOUNT_MISMATCH', 'FUTURE_ISSUE_DATE']);
+  });
+});

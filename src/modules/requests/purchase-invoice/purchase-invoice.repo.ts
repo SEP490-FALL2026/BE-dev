@@ -194,8 +194,8 @@ export class PurchaseInvoiceRepo {
    * in any case. The key is the expression of the unique index `purchase_invoices_number_open_normalized_key`, written the same way: the class of white space is
    * `[[:space:]]` and never a backslash class, which a JavaScript template would lose on the way.
    */
-  async numberIsOpen(tx: DbTx, organizationId: string, vendorId: string, number: string): Promise<boolean> {
-    const rows = await tx.$queryRaw<{ found: boolean }[]>`
+  async numberIsOpen(tx: DbTx | undefined, organizationId: string, vendorId: string, number: string): Promise<boolean> {
+    const rows = await (tx ?? this.prisma).$queryRaw<{ found: boolean }[]>`
       SELECT EXISTS (
         SELECT 1 FROM purchase_invoices
          WHERE organization_id = ${organizationId}::uuid

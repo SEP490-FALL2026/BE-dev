@@ -146355,6 +146355,56 @@
                             "required": ["status", "value"],
                             "additionalProperties": false
                           },
+                          "subtotal": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "total": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
                           "netAmount": {
                             "type": "object",
                             "properties": {
@@ -146738,9 +146788,188 @@
                     "required": ["fields", "lines", "checks", "textTruncated"],
                     "additionalProperties": false,
                     "nullable": true
+                  },
+                  "prefill": {
+                    "type": "object",
+                    "properties": {
+                      "body": { "type": "object", "additionalProperties": {} },
+                      "layout": {
+                        "maxItems": 9,
+                        "type": "array",
+                        "items": { "type": "string", "enum": ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8"] }
+                      },
+                      "cells": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "properties": {
+                            "origin": { "type": "string", "enum": ["READ", "DERIVED", "DEFAULT", "CONVERTED", "NONE"] },
+                            "review": { "type": "string", "enum": ["OK", "CHECK"] },
+                            "reasons": {
+                              "maxItems": 12,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "FROM_DUE_PERIOD",
+                                  "FROM_ISSUE_DATE",
+                                  "MIXED_PERIODS",
+                                  "MIXED_LINES",
+                                  "PRORATION",
+                                  "CREDIT_LINES",
+                                  "USAGE_LINES",
+                                  "LINES_NOT_MATCHED",
+                                  "CURRENCY_UNKNOWN",
+                                  "FX_CONVERTED",
+                                  "EXCHANGE_RATE_MISSING",
+                                  "TAX_NOT_DEDUCTIBLE_DEFAULT",
+                                  "TAX_ARITHMETIC",
+                                  "TAX_NOT_FOUND",
+                                  "TAX_MISMATCH",
+                                  "LEGACY_READING",
+                                  "CREDIT_NOTE",
+                                  "FX_CARD_FEE",
+                                  "LINK_UNKNOWN",
+                                  "DEFAULT_PAYMENT_SOURCE"
+                                ]
+                              }
+                            }
+                          },
+                          "required": ["origin", "review", "reasons"],
+                          "additionalProperties": false
+                        },
+                        "required": [
+                          "link",
+                          "vendorInvoiceNumber",
+                          "issuedOn",
+                          "servicePeriodMonth",
+                          "quantity",
+                          "unitPriceOriginal",
+                          "netAmount",
+                          "deductibleTax",
+                          "nonDeductibleTax",
+                          "paymentSource",
+                          "exchange"
+                        ]
+                      },
+                      "missing": {
+                        "maxItems": 11,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "link",
+                            "vendorInvoiceNumber",
+                            "issuedOn",
+                            "servicePeriodMonth",
+                            "quantity",
+                            "unitPriceOriginal",
+                            "netAmount",
+                            "deductibleTax",
+                            "nonDeductibleTax",
+                            "paymentSource",
+                            "exchange"
+                          ]
+                        }
+                      },
+                      "lines": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": ["TAX", "CREDIT", "DISCOUNT", "ADJUSTMENT", "PRORATION", "USAGE", "PLAN"]
+                            },
+                            "description": { "type": "string", "nullable": true },
+                            "quantity": { "type": "string", "nullable": true },
+                            "unitPrice": { "type": "string", "nullable": true },
+                            "amount": { "type": "string", "nullable": true },
+                            "servicePeriodMonth": { "type": "string", "nullable": true },
+                            "subscriptionLineId": { "type": "string", "format": "uuid", "nullable": true },
+                            "review": { "type": "string", "enum": ["OK", "CHECK"] }
+                          },
+                          "required": [
+                            "kind",
+                            "description",
+                            "quantity",
+                            "unitPrice",
+                            "amount",
+                            "servicePeriodMonth",
+                            "subscriptionLineId",
+                            "review"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "taxes": {
+                        "maxItems": 4,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "label": { "type": "string", "nullable": true },
+                            "ratePercent": { "type": "string", "nullable": true },
+                            "amountOriginal": { "type": "string" },
+                            "amountVnd": { "type": "string", "nullable": true },
+                            "deductible": { "type": "boolean" },
+                            "basis": { "type": "string", "enum": ["SAFE_DEFAULT"] },
+                            "review": { "type": "string", "enum": ["OK", "CHECK"] }
+                          },
+                          "required": [
+                            "label",
+                            "ratePercent",
+                            "amountOriginal",
+                            "amountVnd",
+                            "deductible",
+                            "basis",
+                            "review"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "exchange": {
+                        "type": "object",
+                        "properties": {
+                          "currency": { "type": "string" },
+                          "rate": { "type": "string" },
+                          "rateDate": { "type": "string" },
+                          "source": { "type": "string", "enum": ["RATE_TABLE"] }
+                        },
+                        "required": ["currency", "rate", "rateDate", "source"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "warnings": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "NUMBER_TAKEN",
+                            "SEAT_PURCHASE_LIKELY",
+                            "LINE_AMOUNT_MISMATCH",
+                            "SUBTOTAL_MISMATCH",
+                            "TOTAL_MISMATCH",
+                            "FUTURE_ISSUE_DATE",
+                            "TAX_TOTAL_MISMATCH",
+                            "TAX_RATE_MISMATCH"
+                          ]
+                        }
+                      }
+                    },
+                    "required": ["body", "layout", "cells", "missing", "lines", "taxes", "exchange", "warnings"],
+                    "additionalProperties": false,
+                    "nullable": true
                   }
                 },
-                "required": ["id", "documentId", "status", "simulated", "errorCode", "textSource", "result"],
+                "required": ["id", "documentId", "status", "simulated", "errorCode", "textSource", "result", "prefill"],
                 "additionalProperties": false
               }
             },

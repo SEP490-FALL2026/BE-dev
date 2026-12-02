@@ -60,6 +60,10 @@ export class PurchaseInvoicePlanService {
     private readonly subscriptionLink: PurchaseInvoiceSubscriptionLinkService,
   ) {}
 
+  vendorIdOfPlan(planId: string, tx?: DbTx): Promise<string | null> {
+    return this.catalog.getPlanVendorId(planId, tx);
+  }
+
   /** Resolves license-lot allocation month & active beneficiary count when Finance confirms a lot invoice. */
   async lotConfirmationContextOf(
     row: { linkKind: string; licenseLotId: string | null; requestId: string | null },

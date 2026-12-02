@@ -3,6 +3,7 @@ import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { invoiceTextSourceSchema } from '../ai-service/ai-contract-v2.types';
 import { invoiceFieldsSchema } from './invoice-span.policy';
+import { invoicePrefillSchema } from './prefill/invoice-prefill.types';
 
 const status = z.enum(['PENDING', 'RUNNING', 'COMPLETED', 'NOT_READABLE', 'FAILED']);
 export class InvoiceReadingBodyDto extends createZodDto(
@@ -51,6 +52,7 @@ export class InvoiceReadingResponseDto extends createZodDto(
         errorCode: z.string().nullable(),
         textSource: invoiceTextSourceSchema.nullable().describe('Source of the extracted text. Review all OCR fields.'),
         result: invoiceFieldsSchema.nullable(),
+        prefill: invoicePrefillSchema.nullable(),
       }),
     }),
   ),

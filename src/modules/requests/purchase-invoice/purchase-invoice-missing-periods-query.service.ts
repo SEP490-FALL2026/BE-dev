@@ -64,6 +64,19 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
     return (await this.missing(scope)).length;
   }
 
+  /** Earliest unpaid service month (YYYY-MM) for one request or subscription (SPEC §3.5 Q-9 C). */
+  async earliestDuePeriodForTarget(
+    target: { kind: 'REQUEST'; requestId: string } | { kind: 'SUBSCRIPTION'; subscriptionId: string },
+  ): Promise<string | null> {
+    const periods = await this.missing({ kind: 'ALL' });
+    const match = periods.find((p) =>
+      target.kind === 'REQUEST'
+        ? p.link.kind === 'REQUEST' && p.link.requestId === target.requestId
+        : p.link.kind === 'SUBSCRIPTION' && p.link.subscriptionId === target.subscriptionId,
+    );
+    return match ? match.serviceMonth.slice(0, 7) : null;
+  }
+
   private async scopeOf(actor: AuthenticatedPrincipal): Promise<MissingInvoiceScope> {
     if (actor.roles.includes('FINANCE')) return { kind: 'ALL' };
 

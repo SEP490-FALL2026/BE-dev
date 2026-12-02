@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import { AccountRateLimiter } from '../../../infrastructure/security/account-rate-limit';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -14,6 +14,7 @@ import {
 } from '../invocation/invoice-reading.repo';
 import { InvoiceReadingRunService } from './invoice-reading-run.service';
 import { InvoiceReadingError } from './invoice-reading.errors';
+import { InvoicePrefillService } from './prefill/invoice-prefill.service';
 import {
   fieldsOf,
   INVOICE_READING_HOURLY_LIMIT,
@@ -35,6 +36,7 @@ export class InvoiceReadingService {
     private readonly readings: InvoiceReadingRepo,
     private readonly rateLimiter: AccountRateLimiter,
     private readonly transactions: TransactionRunner,
+    @Optional() private readonly prefill?: InvoicePrefillService,
   ) {}
 
   async create(
@@ -122,6 +124,11 @@ export class InvoiceReadingService {
     if (!original) throw new InvoiceReadingError('NOT_FOUND');
     const row = await this.currentReading(original);
     const result = fieldsOf(row);
+    const textSource = textSourceOf(row) ?? (result && row.errorCode === null ? 'PDF_TEXT' : null);
+    const prefill =
+      row.status === 'COMPLETED' && result !== null && this.prefill
+        ? await this.prefill.compute(row.organizationId, result, textSource, targetOf(row))
+        : null;
     return {
       reading: {
         id: original.id,
@@ -134,8 +141,9 @@ export class InvoiceReadingService {
             : row.errorCode === CONFIGURATION_DEFERRAL_EXPIRED
               ? CONFIGURATION_DEFERRAL
               : row.errorCode,
-        textSource: textSourceOf(row) ?? (result && row.errorCode === null ? 'PDF_TEXT' : null),
+        textSource,
         result,
+        prefill,
       },
     };
   }
