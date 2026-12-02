@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { Barrier } from '../../support/concurrency-harness';
 import { GroupHarness } from '../../support/group-harness';
+import { issueSigningChallenge } from '../../support/purchase-invoice-signing';
 import type { Unit } from '../../support/spend-harness';
 import { liftWithdrawalAfterDecisionRefusal } from '../../support/withdrawal-after-decision';
 
@@ -181,13 +182,20 @@ describe('lot invoice confirmation vs group member withdrawal race (integration,
 
     for (let i = 0; i < 20; i += 1) {
       const { reqId, lotId, purchaseInvoiceId, withdrawnEmployeeId } = await seedGroupLotAndSubmittedInvoice();
+      const issued = await issueSigningChallenge(h, purchaseInvoiceId, h.finance);
       const barrier = new Barrier(2);
 
       const confirmTask = (async () => {
         await barrier.wait();
         return request(h.server())
           .post(`/api/v1/purchase-invoices/${purchaseInvoiceId}/confirmation`)
-          .set(h.as(h.finance));
+          .set(h.as(h.finance))
+          .send({
+            challengeId: issued.challengeId,
+            code: issued.code,
+            statementVersion: issued.statement.version,
+            statementAccepted: true,
+          });
       })();
       const withdrawTask = (async () => {
         await barrier.wait();

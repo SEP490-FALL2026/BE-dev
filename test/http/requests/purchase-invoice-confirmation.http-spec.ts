@@ -208,6 +208,12 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
     const ok = await request(app.getHttpServer())
       .post(`/api/v1/purchase-invoices/${PI_ID}/confirmation`)
       .set('Authorization', bearer(principal(['FINANCE'], { employeeId: FINANCE_ID })))
+      .send({
+        challengeId: '99999999-9999-4999-8999-999999999999',
+        code: '123456',
+        statementVersion: 'PI-SIGN-1',
+        statementAccepted: true,
+      })
       .expect(201);
     const body = ok.body as PurchaseInvoiceDetailBody;
     expect(body.success).toBe(true);

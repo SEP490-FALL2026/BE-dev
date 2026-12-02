@@ -3,6 +3,7 @@ import request from 'supertest';
 import { prepareRoleDatabase, sessionRoleOf } from '../../support/role-database-prepare';
 import { dropRoleSeparatedDatabase, type RoleSeparatedDatabase } from '../../support/role-separated-database';
 import { InvoiceHarness } from '../../support/invoice-harness';
+import { signPurchaseInvoice } from '../../support/purchase-invoice-signing';
 import { takeOwnerOff } from '../../support/shared-pool-subscription';
 
 /**
@@ -72,10 +73,8 @@ describe('signing a purchase invoice runs as the runtime role (integration, Post
       })
       .expect(201);
     const purchaseId = h.dataOf<{ id: string }>(submitted).id;
-    const confirmed = await request(h.server())
-      .post(`/api/v1/purchase-invoices/${purchaseId}/confirmation`)
-      .set(h.as(h.finance))
-      .expect(201);
+    const confirmed = await signPurchaseInvoice(h, purchaseId, h.finance);
+    expect(confirmed.status).toBe(201);
 
     return { requestId, purchaseId, commitmentId, state: h.dataOf<{ state: string }>(confirmed).state };
   };

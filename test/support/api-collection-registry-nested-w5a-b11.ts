@@ -8,8 +8,13 @@ const bounds = [
   ],
   [
     'purchaseInvoiceReadingGet#reading.result.checks',
-    4,
-    'The deterministic invoice policy carries four possible checks.',
+    6,
+    'The deterministic invoice policy carries six possible checks (including tax total and tax rate checks).',
+  ],
+  [
+    'purchaseInvoiceReadingGet#reading.result.taxLines',
+    3,
+    'The inv-schema-v2 contract permits up to three tax lines per invoice.',
   ],
 ] as const;
 

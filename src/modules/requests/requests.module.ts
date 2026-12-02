@@ -210,6 +210,7 @@ import { ConfirmationSettlementService } from './purchase-invoice/confirmation/c
 import { PurchaseInvoiceConfirmationService } from './purchase-invoice/confirmation/purchase-invoice-confirmation.service';
 import { PurchaseInvoiceSigningRepo } from './purchase-invoice/signing/purchase-invoice-signing.repo';
 import { PurchaseInvoiceSigningService } from './purchase-invoice/signing/purchase-invoice-signing.service';
+import { PurchaseInvoiceSigningVerifyService } from './purchase-invoice/signing/purchase-invoice-verify-signing.service';
 import { PurchaseInvoiceRepo } from './purchase-invoice/purchase-invoice.repo';
 import { PurchaseInvoiceSubmissionService } from './purchase-invoice/purchase-invoice-submission.service';
 
@@ -256,6 +257,7 @@ const HTTP_FACING_SERVICES = [
   PurchaseInvoiceConfirmationService,
   PurchaseInvoiceSigningRepo,
   PurchaseInvoiceSigningService,
+  PurchaseInvoiceSigningVerifyService,
   PurchaseInvoiceMissingPeriodsQueryService,
   PurchaseInvoiceQueryService,
   PurchaseInvoiceSubmissionService,

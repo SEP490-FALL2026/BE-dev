@@ -101146,6 +101146,12 @@
         "parameters": [
           { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PurchaseInvoiceConfirmBodyDto" } }
+          }
+        },
         "responses": {
           "201": {
             "description": "Finance signs: the signer and the time are kept and the one invoice of the purchase is written, booked to the month and the year of the period (into the commitment of the request when the department that bears it is its own, as an expense of that department otherwise, as a line of the subscription for a renewal). The IT Admin who submitted it is told. Never signed by the person who submitted it.",
@@ -101156,6 +101162,27 @@
                     { "$ref": "#/components/schemas/PurchaseInvoiceResponseDto" },
                     { "properties": { "message": { "example": "PURCHASE_INVOICE.CONFIRMED" } } }
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -101299,8 +101326,50 @@
               }
             }
           },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
           "422": {
-            "description": "The id is not an id (VALIDATION_ERROR).",
+            "description": "Validation failed or signing statement / OTP verification was refused (STATEMENT_NOT_ACCEPTED, STATEMENT_OUTDATED, SIGNING_CODE_REQUIRED, SIGNING_CODE_INVALID, SIGNING_CODE_EXPIRED, SIGNING_CODE_LOCKED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -101313,6 +101382,74 @@
                         "code": "VALIDATION_ERROR",
                         "message": "Request validation failed.",
                         "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.STATEMENT_NOT_ACCEPTED": {
+                    "summary": "The purchase invoice was refused: STATEMENT_NOT_ACCEPTED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.STATEMENT_NOT_ACCEPTED",
+                        "message": "The purchase invoice was refused: STATEMENT_NOT_ACCEPTED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.STATEMENT_OUTDATED": {
+                    "summary": "The purchase invoice was refused: STATEMENT_OUTDATED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.STATEMENT_OUTDATED",
+                        "message": "The purchase invoice was refused: STATEMENT_OUTDATED.",
+                        "details": { "currentVersion": "PI-SIGN-1" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.SIGNING_CODE_REQUIRED": {
+                    "summary": "The purchase invoice was refused: SIGNING_CODE_REQUIRED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.SIGNING_CODE_REQUIRED",
+                        "message": "The purchase invoice was refused: SIGNING_CODE_REQUIRED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.SIGNING_CODE_INVALID": {
+                    "summary": "The purchase invoice was refused: SIGNING_CODE_INVALID.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.SIGNING_CODE_INVALID",
+                        "message": "The purchase invoice was refused: SIGNING_CODE_INVALID.",
+                        "details": { "attemptsLeft": 4 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.SIGNING_CODE_EXPIRED": {
+                    "summary": "The purchase invoice was refused: SIGNING_CODE_EXPIRED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.SIGNING_CODE_EXPIRED",
+                        "message": "The purchase invoice was refused: SIGNING_CODE_EXPIRED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.SIGNING_CODE_LOCKED": {
+                    "summary": "The purchase invoice was refused: SIGNING_CODE_LOCKED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.SIGNING_CODE_LOCKED",
+                        "message": "The purchase invoice was refused: SIGNING_CODE_LOCKED.",
                         "requestId": "req_example"
                       }
                     }
@@ -155092,6 +155229,16 @@
           }
         },
         "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "PurchaseInvoiceConfirmBodyDto": {
+        "type": "object",
+        "properties": {
+          "challengeId": { "type": "string", "format": "uuid" },
+          "code": { "type": "string", "minLength": 1, "maxLength": 16 },
+          "statementVersion": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "statementAccepted": { "type": "boolean" }
+        },
         "additionalProperties": false
       },
       "PurchaseInvoiceReturnBodyDto": {

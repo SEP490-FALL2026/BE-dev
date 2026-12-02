@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { ApiAccount } from '../../support/api-accounts';
 import { RenewalHarness } from '../../support/renewal-harness';
+import { signPurchaseInvoice } from '../../support/purchase-invoice-signing';
 
 const h = new RenewalHarness();
 
@@ -89,7 +90,9 @@ describe('Realised renewal saving on first confirmed invoice (integration, Postg
         .expect(201),
     );
 
-    return h.dataOf<PurchaseWire>(await postInvoice(`/${sub.id}/confirmation`, h.finance).expect(201));
+    const signed = await signPurchaseInvoice(h, sub.id, h.finance);
+    expect(signed.status).toBe(201);
+    return h.dataOf<PurchaseWire>(signed);
   };
 
   it('defers realised saving at IT outcome and records T=12 saving once on first-month invoice (not on second month)', async () => {

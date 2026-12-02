@@ -15,6 +15,7 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { PurchaseInvoiceReconciliationSnapshotHook } from '../public/requests.extension-points';
 import { PurchaseInvoiceConfirmationService } from './confirmation/purchase-invoice-confirmation.service';
 import {
+  PurchaseInvoiceConfirmBodyDto,
   PurchaseInvoiceReturnBodyDto,
   PurchaseInvoiceSigningChallengeResponseDto,
 } from './purchase-invoice-decision.dto';
@@ -132,13 +133,26 @@ export class PurchaseInvoiceDecisionsController {
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description: 'The id is not an id (VALIDATION_ERROR).',
-      examples: [VALIDATION_EXAMPLE],
+      description:
+        'Validation failed or signing statement / OTP verification was refused (STATEMENT_NOT_ACCEPTED, STATEMENT_OUTDATED, SIGNING_CODE_REQUIRED, SIGNING_CODE_INVALID, SIGNING_CODE_EXPIRED, SIGNING_CODE_LOCKED).',
+      examples: [
+        VALIDATION_EXAMPLE,
+        EXAMPLES.STATEMENT_NOT_ACCEPTED,
+        EXAMPLES.STATEMENT_OUTDATED,
+        EXAMPLES.SIGNING_CODE_REQUIRED,
+        EXAMPLES.SIGNING_CODE_INVALID,
+        EXAMPLES.SIGNING_CODE_EXPIRED,
+        EXAMPLES.SIGNING_CODE_LOCKED,
+      ],
     },
   )
-  async confirm(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: PurchaseInvoiceIdParamDto) {
+  async confirm(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: PurchaseInvoiceIdParamDto,
+    @Body() body: PurchaseInvoiceConfirmBodyDto,
+  ) {
     try {
-      return await this.queries.detailOf(await this.decisions.confirm(actor, params.id, this.reconciliation));
+      return await this.queries.detailOf(await this.decisions.confirm(actor, params.id, body, this.reconciliation));
     } catch (error) {
       throw toPurchaseInvoiceApiException(error);
     }
