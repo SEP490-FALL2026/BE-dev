@@ -1128,6 +1128,7 @@ model RequestStatusCursor {
 enum SlaSubjectKind {
   STEP
   SPEND_QUEUE
+  GRANT
 }
 
 enum SlaReminderRole {

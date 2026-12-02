@@ -17,6 +17,7 @@ import {
   type AccessRequestRecord,
   type CancellationRecord,
 } from './access-request.types';
+import type { TimingStep, TimingStepKind } from '../timing/request-timing.policy';
 
 /** The durable routing columns and policy come from the same need decision. */
 function routingColumns(step: NewNeedStep, policy: RequestPolicy) {
@@ -446,5 +447,23 @@ export class AccessRequestRepo {
     });
 
     return rows.map(toRecord);
+  }
+
+  /** Every step of `requestId` in creation order, for computing the final approval moment (`approvedAtOf`). */
+  async findTimingSteps(requestId: string, tx?: DbTx): Promise<TimingStep[]> {
+    const rows = await (tx ?? this.prisma).$queryRaw<
+      { kind: TimingStepKind; state: string; created_at: Date; decided_at: Date | null }[]
+    >`
+      SELECT kind::text AS kind, state::text AS state, created_at, decided_at
+        FROM access_request_steps
+       WHERE request_id = ${requestId}::uuid
+       ORDER BY created_at, id`;
+
+    return rows.map((row) => ({
+      kind: row.kind,
+      state: row.state,
+      createdAt: row.created_at,
+      decidedAt: row.decided_at,
+    }));
   }
 }

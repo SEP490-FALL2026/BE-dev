@@ -38,6 +38,7 @@ const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly str
   GHOST_SEAT_DECISION_OVERDUE: ['employeeId'],
   GHOST_SEAT_EXEMPTION_ENDING: ['employeeId'],
   GHOST_SEAT_RETURNED: ['employeeId'],
+  GRANT_SLA_REMINDER: ['cause'],
   GRANT_TASK_CANCELLED: [
     'requesterEmployeeId',
     'beneficiaryEmployeeId',

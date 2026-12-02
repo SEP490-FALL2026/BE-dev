@@ -89,6 +89,18 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     source: 'FR-3.8, OI-14a',
   },
   {
+    key: 'GRANT_SLA_WORKING_DAYS',
+    label: 'Hạn cấp quyền sau khi phê duyệt',
+    group: 'WORKFLOW',
+    shape: { kind: 'int', min: 1, max: 30 },
+    default: 2,
+    unit: 'working days',
+    unitLabel: 'ngày làm việc',
+    description:
+      'How long an approved access request may wait to finish provisioning before the IT Admin in charge is reminded, counted in working days.',
+    source: 'FR-8.2, FR-2.5, QĐ-94j',
+  },
+  {
     key: 'BACKLOG_ALERT_THRESHOLD',
     label: 'Ngưỡng tồn đọng bước phê duyệt',
     group: 'WORKFLOW',

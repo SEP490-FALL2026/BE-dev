@@ -68,7 +68,7 @@ function latest(steps: readonly TimingStep[], kind: TimingStepKind): TimingStep 
 }
 
 /** The last approval: the latest decision of a step that approved, or of the assessment that was completed. */
-function approvedAtOf(facts: TimingFacts): Date | null {
+export function approvedAtOf(facts: TimingFacts): Date | null {
   if (!APPROVED_STATES.has(facts.requestState)) return null;
   const decided = facts.steps
     .filter(

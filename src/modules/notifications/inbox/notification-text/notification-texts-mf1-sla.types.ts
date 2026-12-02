@@ -106,6 +106,32 @@ export const MF1_SLA_TEXTS = {
       },
     },
   },
+  GRANT_SLA_REMINDER: {
+    vi: {
+      title: 'Yêu cầu cấp quyền đã quá hạn',
+      message: {
+        by: 'cause',
+        cases: {
+          NO_HOLDER:
+            'Yêu cầu {requestId:name}[ của phòng {departmentId:name}] đã quá hạn cấp quyền[ {overdueWorkingDays} ngày làm việc] (hạn {dueOn:date}, nhắc lần {reminderNumber}) nhưng phòng chưa có IT Admin phụ trách đang làm việc. Vui lòng phân công IT Admin.',
+        },
+        otherwise:
+          'Yêu cầu {requestId:name}[ của phòng {departmentId:name}] đã quá hạn cấp quyền[ {overdueWorkingDays} ngày làm việc] (hạn {dueOn:date}, nhắc lần {reminderNumber}). Vui lòng hoàn tất cấp quyền.',
+      },
+    },
+    en: {
+      title: 'A grant request is overdue',
+      message: {
+        by: 'cause',
+        cases: {
+          NO_HOLDER:
+            'Request {requestId:name}[ for {departmentId:name}] is overdue for provisioning[ by {overdueWorkingDays} working days] (due {dueOn:date}, reminder {reminderNumber}), but the department has no active IT Admin in charge. Please assign an IT Admin.',
+        },
+        otherwise:
+          'Request {requestId:name}[ for {departmentId:name}] is overdue for provisioning[ by {overdueWorkingDays} working days] (due {dueOn:date}, reminder {reminderNumber}). Please complete provisioning.',
+      },
+    },
+  },
   FINANCE_QUESTION_REMINDER: {
     vi: {
       title: 'Câu hỏi gửi Finance chưa được trả lời',

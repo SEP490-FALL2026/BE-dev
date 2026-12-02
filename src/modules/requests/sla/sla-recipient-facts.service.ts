@@ -3,7 +3,13 @@ import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { superiorOf, type QueueRecipientFacts, type SlaStepKind, type StepRecipientFacts } from './step-sla.policy';
+import {
+  superiorOf,
+  type GrantRecipientFacts,
+  type QueueRecipientFacts,
+  type SlaStepKind,
+  type StepRecipientFacts,
+} from './step-sla.policy';
 
 /**
  * Reads, on the day of the pass and in the transaction of the reminder, who is who around a late step: whether the holder still
@@ -53,6 +59,24 @@ export class SlaRecipientFactsService {
       headEmployeeId: head,
       headUsable: head !== null && (await this.working(tx, [head])).has(head),
       superAdminEmployeeId: await this.identity.findUsableSuperAdminEmployeeId(tx),
+    };
+  }
+
+  /** The people to tell about an overdue grant for `departmentId`: acting IT Admins, or the Super Admin when none is usable. */
+  async forGrant(tx: DbTx, input: { departmentId: string }): Promise<GrantRecipientFacts> {
+    const acting = (
+      await this.organizationReads.itAdminsActingFor(
+        [input.departmentId],
+        (ids) => this.identity.findUsableItAdminEmployeeIds(ids, tx),
+        tx,
+      )
+    ).get(input.departmentId);
+    const itAdminEmployeeIds = acting ? [...acting.actors] : [];
+
+    return {
+      itAdminEmployeeIds,
+      superAdminEmployeeId:
+        itAdminEmployeeIds.length > 0 ? null : await this.identity.findUsableSuperAdminEmployeeId(tx),
     };
   }
 

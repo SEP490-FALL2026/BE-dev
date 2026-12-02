@@ -92,6 +92,12 @@ export const REQUEST_STEP_AND_BILLING_AUDIT_ACTIONS: readonly AuditActionEntry[]
     resourceTypes: ['ACCESS_REQUEST_STEP', 'ACCESS_REQUEST'],
   },
   {
+    action: 'ACCESS_REQUEST.GRANT_SLA_REMINDED',
+    label: 'Nhắc cấp quyền quá hạn',
+    module: 'requests',
+    resourceTypes: ['ACCESS_REQUEST'],
+  },
+  {
     action: 'ACCESS_REQUEST.STEP_WAITING',
     label: 'Chuyển bước duyệt sang trạng thái chờ có trưởng bộ phận',
     module: 'requests',

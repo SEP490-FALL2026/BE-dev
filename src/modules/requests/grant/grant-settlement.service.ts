@@ -1,15 +1,19 @@
 import { Injectable } from '@nestjs/common';
+import { addDays, type BusinessDate } from '../../../core/business-date';
 import { fiscalYearOf } from '../../../core/fiscal-year';
+import { wallClockAt } from '../../../core/working-days';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { BudgetsApi } from '../../budgets/public/budgets.api';
 import type { CommitmentReleaseInput, ReleasedCommitment } from '../../budgets/public/budgets.types';
 import { LicenseLotApi } from '../../catalog/public/license-lot.api';
 import { LicensingApi } from '../../licensing/public/licensing.api';
 import type { GrantOutcome, GrantOutcomeFacts, ProvisioningKind } from '../../licensing/public/licensing.types';
+import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import { LineAmountRepo } from '../group-request/line-amount.repo';
+import { grantDueOn, grantStartOf } from '../sla/grant-sla.policy';
 import { shareToRelease } from '../spend/line-allocation.policy';
 import { avoidedCostForPoolGrant, releasesAllOnPoolGrant } from './pool-grant-release.policy';
 
@@ -28,7 +32,28 @@ export class GrantSettlementService {
     private readonly lots: LicenseLotApi,
     private readonly orgs: OrganizationReadApi,
     private readonly requestsRepo: AccessRequestRepo,
+    private readonly parameters: OperatingParametersApi,
   ) {}
+
+  /** Computes the grant task SLA due date (`TC-1007`) using the parameter value effective at the approval moment. */
+  async grantDueOnFor(tx: DbTx, request: AccessRequestRecord): Promise<BusinessDate | undefined> {
+    const organization = await this.orgs.getOrganization(tx);
+    if (!organization) return undefined;
+    const steps = await this.requestsRepo.findTimingSteps(request.id, tx);
+    const startAt = grantStartOf({
+      requestState: request.state,
+      submittedAt: request.submittedAt,
+      grantCompletedAt: null,
+      steps,
+      queueSentAt: null,
+    });
+    const slaDays = (await this.parameters.getValuesAt('GRANT_SLA_WORKING_DAYS', [startAt], tx))[0] as number;
+    const startDay = wallClockAt(startAt, organization.timeZone).date;
+    // Upper bound of 2*N + 30 calendar days covers N working days (max 30) plus weekends and holidays.
+    const nonWorkingDates = await this.parameters.getNonWorkingDates(startDay, addDays(startDay, slaDays * 2 + 30));
+
+    return grantDueOn(startDay, slaDays, nonWorkingDates);
+  }
 
   release(tx: DbTx, input: CommitmentReleaseInput): Promise<ReleasedCommitment[]> {
     return this.budgets.releaseForRequest(tx, input);
