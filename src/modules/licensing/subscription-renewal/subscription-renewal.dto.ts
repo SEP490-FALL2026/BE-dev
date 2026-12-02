@@ -3,6 +3,7 @@ import { businessDate } from '../../../infrastructure/http/dto/business-date.dto
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { RENEWAL_CHOICES, RENEWAL_OUTCOMES } from './subscription-renewal.types';
+import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evidence-files.dto';
 
 /**
  * Only the shape and a generous bound are checked here; whether a choice fits the subscription, who may decide and what the seats
@@ -68,19 +69,12 @@ const nextPeriodSchema = z
     }
   });
 
-/** What the vendor did instead of the decision needs the reason and the evidence the IT Admin has (`QĐ-96i`). */
-const NEEDS_NOTE: readonly (typeof RENEWAL_OUTCOMES)[number][] = ['VENDOR_REFUSED', 'DIFFERENT'];
-
-export const recordOutcomeBodySchema = z
-  .strictObject({
-    outcome,
-    note: text.optional(),
-    nextPeriod: nextPeriodSchema.optional(),
-  })
-  .refine((body) => !NEEDS_NOTE.includes(body.outcome) || body.note !== undefined, {
-    path: ['note'],
-    message: 'The note (the reason and the evidence) is required when the vendor refused or did something else.',
-  });
+export const recordOutcomeBodySchema = z.strictObject({
+  outcome,
+  note: text.optional(),
+  evidenceDocumentIds: evidenceDocumentIdsField('RENEWAL_EVIDENCE', 3),
+  nextPeriod: nextPeriodSchema.optional(),
+});
 
 /**
  * What the vendor did that the one write records: it is recorded once the vendor confirmed, so a result the vendor has not confirmed
@@ -102,7 +96,6 @@ type ProposeBodyShape = {
   choice?: (typeof RENEWAL_CHOICES)[number];
   lines?: { quantity: number }[];
   outcome: 'AS_DECIDED' | 'VENDOR_REFUSED' | 'DIFFERENT';
-  outcomeNote?: string;
   closure?: { dataExported: boolean; adminsTransferred: boolean };
 };
 
@@ -130,13 +123,6 @@ function validateProposeBody(body: ProposeBodyShape, context: z.RefinementCtx): 
   if (body.choice === undefined && body.lines === undefined) {
     context.addIssue({ code: 'custom', path: ['choice'], message: 'Either choice or lines must be provided.' });
   }
-  if (NEEDS_NOTE.includes(body.outcome) && body.outcomeNote === undefined) {
-    context.addIssue({
-      code: 'custom',
-      path: ['outcomeNote'],
-      message: 'The note (the reason and the evidence) is required when the vendor refused or did something else.',
-    });
-  }
   validateCancellationClosure(body, context);
 }
 
@@ -148,8 +134,9 @@ export const proposeRenewalBodySchema = z
     lines: z.array(proposeLineSchema).min(1).max(RENEWAL_LINES_MAX).optional(),
     minimumTotalHolderLineId: z.uuid().optional(),
     minimumTotalNote: text.optional(),
-    /** The evidence of the vendor minimum when the seats are that minimum above the need. */
+    /** Optional description to keep with the vendor minimum. */
     note: text.optional(),
+    evidenceDocumentIds: evidenceDocumentIdsField('RENEWAL_EVIDENCE', 3),
     outcome: writtenOutcome,
     outcomeNote: text.optional(),
     nextPeriod: nextPeriodSchema.optional(),

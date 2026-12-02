@@ -49759,7 +49759,7 @@
             }
           },
           "422": {
-            "description": "Validation or business rules failed on the proposal: invalid line quantities, reduction after deadline, missing lines[] on multi-line periods, missing vendor minimum evidence, missing nextPeriod, or invalid VND price.",
+            "description": "Validation or business rules failed on the proposal: invalid line quantities, reduction after deadline, missing lines[] on multi-line periods, invalid vendor minimum holder, missing or invalid proof files, missing nextPeriod, or invalid VND price.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -49788,13 +49788,37 @@
                     }
                   },
                   "SUBSCRIPTION_RENEWAL.VENDOR_MINIMUM_EVIDENCE_REQUIRED": {
-                    "summary": "The seats are the vendor minimum above the need: the note must give the evidence for it.",
+                    "summary": "Choose a valid subscription line to carry the vendor minimum above the required seats.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "SUBSCRIPTION_RENEWAL.VENDOR_MINIMUM_EVIDENCE_REQUIRED",
-                        "message": "The seats are the vendor minimum above the need: the note must give the evidence for it.",
+                        "message": "Choose a valid subscription line to carry the vendor minimum above the required seats.",
                         "details": { "seatsNeeded": 3, "vendorMinimumSeats": 5 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EVIDENCE_FILE_REQUIRED": {
+                    "summary": "At least one evidence file is required (at most 3).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EVIDENCE_FILE_REQUIRED",
+                        "message": "At least one evidence file is required (at most 3).",
+                        "details": { "field": "evidenceDocumentIds", "purpose": "RENEWAL_EVIDENCE", "maxFiles": 3 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EVIDENCE_FILE_INVALID": {
+                    "summary": "The evidence file is not valid (PURPOSE_MISMATCH).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EVIDENCE_FILE_INVALID",
+                        "message": "The evidence file is not valid (PURPOSE_MISMATCH).",
+                        "details": { "problem": "PURPOSE_MISMATCH" },
                         "requestId": "req_example"
                       }
                     }
@@ -50563,7 +50587,7 @@
         },
         "responses": {
           "200": {
-            "description": "Legacy: only for a case a head decided before the one-write renewal (state DECIDED); a new result is recorded with POST /subscription-renewals. The IT Admin records what was done with the vendor outside the system: as decided, or what really happened (the vendor refused, did something else, has not confirmed), which leaves a follow-up with the vendor open; the note (the reason and the evidence) is required when the vendor refused or did something else. A new period the vendor confirmed is recorded as the continuation of the old one, once, with the seats held on its first day carried to it; it is refused while more seats are held than it buys. A cancellation as decided needs every seat taken back first. The savings at renewal are written only for an outcome as decided whose new period, of the same length, costs less in total. Nothing creates a budget commitment.",
+            "description": "Legacy: only for a case a head decided before the one-write renewal (state DECIDED). A vendor refusal or different outcome requires proof files and may include a note. A new period the vendor confirmed is recorded as the continuation of the old one, once, and the seats held on its first day carry to it. A cancellation as decided requires every seat taken back first. Nothing creates a budget commitment.",
             "content": {
               "application/json": {
                 "schema": {
@@ -50781,7 +50805,7 @@
             }
           },
           "422": {
-            "description": "A field is invalid (VALIDATION_ERROR); an outcome as decided that is not the decision (SUBSCRIPTION_RENEWAL.OUTCOME_MISMATCH); the price of the new period has decimals, which dong does not have (MONEY_SCALE_EXCEEDED, details.allowedDecimals 0), or is below nothing or too large (MONEY_OUT_OF_RANGE), both with details.path nextPeriod.unitPrice.",
+            "description": "A field is invalid, an outcome does not match the decision, proof files are missing or invalid, or the price of the new period is invalid.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -50805,6 +50829,30 @@
                       "error": {
                         "code": "SUBSCRIPTION_RENEWAL.OUTCOME_MISMATCH",
                         "message": "This outcome is not the decision: record what the vendor did as a different outcome.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EVIDENCE_FILE_REQUIRED": {
+                    "summary": "At least one evidence file is required (at most 3).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EVIDENCE_FILE_REQUIRED",
+                        "message": "At least one evidence file is required (at most 3).",
+                        "details": { "field": "evidenceDocumentIds", "purpose": "RENEWAL_EVIDENCE", "maxFiles": 3 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EVIDENCE_FILE_INVALID": {
+                    "summary": "The evidence file is not valid (PURPOSE_MISMATCH).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EVIDENCE_FILE_INVALID",
+                        "message": "The evidence file is not valid (PURPOSE_MISMATCH).",
+                        "details": { "problem": "PURPOSE_MISMATCH" },
                         "requestId": "req_example"
                       }
                     }
@@ -134260,6 +134308,12 @@
           "minimumTotalHolderLineId": { "type": "string", "format": "uuid" },
           "minimumTotalNote": { "type": "string", "minLength": 1, "maxLength": 2000 },
           "note": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "evidenceDocumentIds": {
+            "description": "IDs of uploaded RENEWAL_EVIDENCE documents. Attach 1 to 3 files.",
+            "maxItems": 20,
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" }
+          },
           "outcome": { "type": "string", "enum": ["AS_DECIDED", "VENDOR_REFUSED", "DIFFERENT"] },
           "outcomeNote": { "type": "string", "minLength": 1, "maxLength": 2000 },
           "nextPeriod": {
@@ -134341,6 +134395,12 @@
         "properties": {
           "outcome": { "type": "string", "enum": ["AS_DECIDED", "VENDOR_REFUSED", "DIFFERENT", "UNCONFIRMED"] },
           "note": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "evidenceDocumentIds": {
+            "description": "IDs of uploaded RENEWAL_EVIDENCE documents. Attach 1 to 3 files.",
+            "maxItems": 20,
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" }
+          },
           "nextPeriod": {
             "type": "object",
             "properties": {

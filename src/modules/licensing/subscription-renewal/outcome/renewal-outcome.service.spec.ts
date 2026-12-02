@@ -13,6 +13,7 @@ import { RenewalError } from '../subscription-renewal.errors';
 import { toRenewalApiException } from '../subscription-renewal.http-errors';
 import type { SubscriptionRenewalRepo } from '../subscription-renewal.repo';
 import { RenewalOutcomeService } from './renewal-outcome.service';
+import { RenewalOutcomeTrail } from './renewal-outcome-trail.service';
 
 const actor = {
   appUserId: 'u-it',
@@ -61,7 +62,7 @@ describe('RenewalOutcomeService', () => {
       { lockPeriod } as unknown as SubscriptionPeriodApi,
       { recordingAccessOf } as unknown as RenewalPartiesService,
       { businessToday } as unknown as OrganizationReadApi,
-      {} as unknown as AuditApi,
+      new RenewalOutcomeTrail({} as unknown as AuditApi, {} as never),
       runner,
     );
 
@@ -76,6 +77,18 @@ describe('RenewalOutcomeService', () => {
     const apiErr = toRenewalApiException(error) as ApiException;
     expect(apiErr.getStatus()).toBe(HttpStatus.NOT_FOUND);
     expect(apiErr.getResponse()).toMatchObject({ code: 'SUBSCRIPTION_RENEWAL.NOT_FOUND' });
+  });
+
+  it.each(['VENDOR_REFUSED', 'DIFFERENT'] as const)('requires a file for a legacy %s outcome', async (outcome) => {
+    const { service } = build({
+      access: { allowed: true, substitute: false, responsibleItAdminEmployeeId: actor.employeeId },
+    });
+    await expect(service.record(actor, 'ren-1', { outcome, note: 'Vendor replied' })).rejects.toMatchObject({
+      code: 'EVIDENCE_FILE_REQUIRED',
+      field: 'evidenceDocumentIds',
+      purpose: 'RENEWAL_EVIDENCE',
+      maxFiles: 3,
+    });
   });
 
   it('throws RenewalError NOT_AWAITING_OUTCOME when the renewal case is not DECIDED', async () => {
@@ -146,7 +159,7 @@ describe('RenewalOutcomeService', () => {
       { recordNextPeriod } as unknown as SubscriptionPeriodApi,
       {} as unknown as RenewalPartiesService,
       {} as unknown as OrganizationReadApi,
-      { record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditApi,
+      new RenewalOutcomeTrail({ record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditApi, {} as never),
       {} as unknown as TransactionRunner,
     );
 
@@ -195,7 +208,7 @@ describe('RenewalOutcomeService', () => {
       {} as unknown as SubscriptionPeriodApi,
       {} as unknown as RenewalPartiesService,
       {} as unknown as OrganizationReadApi,
-      {} as unknown as AuditApi,
+      new RenewalOutcomeTrail({} as unknown as AuditApi, {} as never),
       {} as unknown as TransactionRunner,
     );
 
@@ -263,7 +276,7 @@ describe('RenewalOutcomeService', () => {
       { closeExpiredLines } as unknown as SubscriptionPeriodApi,
       {} as unknown as RenewalPartiesService,
       {} as unknown as OrganizationReadApi,
-      { record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditApi,
+      new RenewalOutcomeTrail({ record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditApi, {} as never),
       {} as unknown as TransactionRunner,
     );
 
@@ -305,7 +318,7 @@ describe('RenewalOutcomeService', () => {
       { recordNextPeriod } as unknown as SubscriptionPeriodApi,
       {} as unknown as RenewalPartiesService,
       {} as unknown as OrganizationReadApi,
-      {} as unknown as AuditApi,
+      new RenewalOutcomeTrail({} as unknown as AuditApi, {} as never),
       {} as unknown as TransactionRunner,
     );
 

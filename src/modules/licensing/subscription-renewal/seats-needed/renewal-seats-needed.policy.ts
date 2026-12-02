@@ -26,9 +26,7 @@ export type SeatsNeededProblem =
   /** A cancellation while seats are held, taken back and not yet gone, or while a request for the plan is open. */
   | 'CANCEL_NOT_ALLOWED'
   /** The quantity is not the target: the numbers changed or the IT Admin counted otherwise (`QĐ-104d`). */
-  | 'QUANTITY_NOT_SEATS_NEEDED'
-  /** The target is the vendor minimum, above the need: the note is the evidence for it. */
-  | 'VENDOR_MINIMUM_EVIDENCE_REQUIRED';
+  | 'QUANTITY_NOT_SEATS_NEEDED';
 
 export const seatsNeededOf = (parts: SeatsNeededParts): number =>
   parts.heldPastRenewal + parts.pendingContinuations + parts.approvedAwaitingGrant;
@@ -100,17 +98,14 @@ export interface RecordedChoice {
   choice: RenewalChoice;
   /** The seats the IT Admin names for the next period; null for a cancellation. */
   quantity: number | null;
-  note: string | null;
 }
 
 /**
  * Whether the choice fits the counted seats (`§4.4` step 6), the first problem in the order of the rule: a cancellation by its three
- * conditions; any other choice by the target (zero means the next period must be cancelled), then by the evidence of a vendor minimum.
+ * conditions, or any other choice by the target (zero means the next period must be cancelled).
  */
 export function choiceProblem(counts: SeatsNeededCounts, input: RecordedChoice): SeatsNeededProblem | null {
   if (input.choice === 'CANCEL') return cancelProblem(counts);
   if (counts.target === 0 || input.quantity !== counts.target) return 'QUANTITY_NOT_SEATS_NEEDED';
-  const evidenced = (input.note ?? '').trim() !== '';
-
-  return counts.target > counts.seatsNeeded && !evidenced ? 'VENDOR_MINIMUM_EVIDENCE_REQUIRED' : null;
+  return null;
 }

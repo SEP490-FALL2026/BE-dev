@@ -534,12 +534,12 @@ describe('subscription renewal routes (e2e, no database)', () => {
             .send({ ...RECORD, subscriptionId: 'x' }),
       ],
       [
-        'a result of a vendor that refused, with no note on the outcome',
+        'a result of a vendor that refused with an invalid file id',
         ['IT_ADMIN'],
         (s) =>
           request(s)
             .post('/api/v1/subscription-renewals')
-            .send({ ...RECORD, outcome: 'VENDOR_REFUSED' }),
+            .send({ ...RECORD, outcome: 'VENDOR_REFUSED', evidenceDocumentIds: ['file'] }),
       ],
       [
         'a closure sent with a choice that is not a cancellation',
@@ -571,14 +571,17 @@ describe('subscription renewal routes (e2e, no database)', () => {
             }),
       ],
       [
-        'an outcome of a vendor that refused, with no note',
+        'an outcome of a vendor that refused with a null file list',
         ['IT_ADMIN'],
-        (s) => request(s).post(`/api/v1/subscription-renewals/${ID}/outcome`).send({ outcome: 'VENDOR_REFUSED' }),
+        (s) =>
+          request(s)
+            .post(`/api/v1/subscription-renewals/${ID}/outcome`)
+            .send({ outcome: 'VENDOR_REFUSED', evidenceDocumentIds: null }),
       ],
       [
-        'an outcome that is different from the decision, with no note',
+        'an outcome different from the decision with a non-string note',
         ['IT_ADMIN'],
-        (s) => request(s).post(`/api/v1/subscription-renewals/${ID}/outcome`).send({ outcome: 'DIFFERENT' }),
+        (s) => request(s).post(`/api/v1/subscription-renewals/${ID}/outcome`).send({ outcome: 'DIFFERENT', note: [] }),
       ],
       [
         'a seat ranking asked proposedOnly with something that is not a flag',

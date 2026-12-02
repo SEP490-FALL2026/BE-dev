@@ -156,6 +156,8 @@ import { RenewalDeadlineService } from './subscription-renewal/deadline/renewal-
 import { RenewalOutcomeService } from './subscription-renewal/outcome/renewal-outcome.service';
 import { RenewalSavingsService } from './subscription-renewal/savings/renewal-savings.service';
 import { RenewalRecordService } from './subscription-renewal/record/renewal-record.service';
+import { RenewalOutcomeTrail } from './subscription-renewal/outcome/renewal-outcome-trail.service';
+import { SubscriptionRenewalEvidenceReadListener } from './subscription-renewal/subscription-renewal-evidence-read.listener';
 import { RenewalRecordTrail } from './subscription-renewal/record/renewal-record-trail.service';
 import { RenewalNotifier } from './subscription-renewal/subscription-renewal-notifier.service';
 import { RenewalSeatsNeededService } from './subscription-renewal/seats-needed/renewal-seats-needed.service';
@@ -327,6 +329,8 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     RenewalNotifier,
     RenewalRecordTrail,
     RenewalRecordService,
+    RenewalOutcomeTrail,
+    SubscriptionRenewalEvidenceReadListener,
     RenewalOutcomeService,
     RenewalAlertsService,
     WorkspaceAdminAlertService,

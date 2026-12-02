@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { requireEvidenceFiles } from '../../../../core/evidence/evidence-files.policy';
 import { TransactionRunner, type DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
@@ -12,6 +13,7 @@ import {
 } from '../lines/subscription-renewal-lines.policy';
 import { SubscriptionRenewalLinesService } from '../lines/subscription-renewal-lines.service';
 import { RenewalOutcomeService, type RecordOutcomeNextPeriodInput } from '../outcome/renewal-outcome.service';
+import { RENEWAL_EVIDENCE_SPEC, requiresOutcomeEvidence } from '../outcome/renewal-outcome.policy';
 import type { SeatsNeededCounts } from '../seats-needed/renewal-seats-needed.policy';
 import { RenewalSeatsNeededService } from '../seats-needed/renewal-seats-needed.service';
 import { RenewalError } from '../subscription-renewal.errors';
@@ -41,6 +43,7 @@ export interface RecordRenewalInput {
   minimumTotalNote?: string;
   /** The evidence of the vendor minimum, when the seats are that minimum above the need. */
   note?: string;
+  evidenceDocumentIds?: string[];
   outcome: RenewalOutcomeKind;
   outcomeNote?: string;
   /** The new period the vendor confirmed, when there is one. */
@@ -57,6 +60,7 @@ interface Checked {
   quantity: number | null;
   note: string | null;
   lineDecisions: LineProposalDecision[];
+  minimumEvidenceRequired: boolean;
 }
 
 const textOf = (value: string | undefined): string | null => value?.trim() || null;
@@ -101,12 +105,20 @@ export class RenewalRecordService {
       if (!who.allowed) throw new RenewalError('NOT_RESPONSIBLE');
       const today = await this.organizationReads.businessToday(now, tx);
       const checked = await this.check(tx, period, input, today);
+      if (checked.minimumEvidenceRequired || requiresOutcomeEvidence(input.outcome)) {
+        requireEvidenceFiles(input.evidenceDocumentIds, RENEWAL_EVIDENCE_SPEC);
+      }
       const decided = await this.writeCase(tx, actor, period, input, checked, who, { today, now });
       const result = await this.outcomes.recordIn(
         tx,
         actor,
         decided,
-        { outcome: input.outcome, note: input.outcomeNote, nextPeriod: input.nextPeriod },
+        {
+          outcome: input.outcome,
+          note: input.outcomeNote,
+          nextPeriod: input.nextPeriod,
+          evidenceDocumentIds: input.evidenceDocumentIds,
+        },
         { today, now },
         {
           endingBy: checked.adjustment.end,
@@ -141,9 +153,10 @@ export class RenewalRecordService {
       decidedCancelOf(cases) === null;
     const computedLines = await this.lines.computeForPeriod(period, today, tx);
 
-    const { adjustment, counts, choice, quantity, lineDecisions } = input.lines
-      ? await this.checkLineProposal(tx, period, ending, today, input, note, computedLines)
-      : await this.checkLegacyOrSingleProposal(tx, period, ending, today, input, note, computedLines);
+    const proposal = input.lines
+      ? await this.checkLineProposal(tx, period, ending, today, input, computedLines)
+      : await this.checkLegacyOrSingleProposal(tx, period, ending, today, input, computedLines);
+    const { adjustment, choice } = proposal;
 
     const standing = existingCaseOf(cases, adjustment.deadline);
     if (standing) throw new RenewalError('ALREADY_PROPOSED', { renewalId: standing.id });
@@ -157,7 +170,7 @@ export class RenewalRecordService {
     const startRefusal = input.nextPeriod && nextStartProblem(adjustment, input.nextPeriod.startDate);
     if (startRefusal) throw errorOf(startRefusal);
 
-    return { adjustment, counts, choice, quantity, note, lineDecisions };
+    return { ...proposal, note };
   }
 
   private async checkLineProposal(
@@ -166,7 +179,6 @@ export class RenewalRecordService {
     ending: boolean,
     today: BusinessDate,
     input: RecordRenewalInput,
-    note: string | null,
     computedLines: Awaited<ReturnType<SubscriptionRenewalLinesService['computeForPeriod']>>,
   ) {
     const found = pointOf(period, ending);
@@ -185,8 +197,6 @@ export class RenewalRecordService {
       today,
       proposedLines: input.lines!,
       minimumTotalHolderLineId: input.minimumTotalHolderLineId,
-      minimumTotalNote: input.minimumTotalNote,
-      note,
     });
     if ('refusal' in verdict) throw errorOf(verdict.refusal);
     const { accepted } = verdict;
@@ -194,7 +204,7 @@ export class RenewalRecordService {
 
     const counts = await this.readCounts(tx, period, adjustment, today);
     if (accepted.choice === 'CANCEL') {
-      const cancelRefusal = countsRefusal(counts, { choice: 'CANCEL', quantity: null, note });
+      const cancelRefusal = countsRefusal(counts, { choice: 'CANCEL', quantity: null });
       if (cancelRefusal) throw errorOf(cancelRefusal);
     }
 
@@ -204,6 +214,7 @@ export class RenewalRecordService {
       choice: input.choice ?? accepted.choice,
       quantity: accepted.quantity,
       lineDecisions: accepted.lineDecisions,
+      minimumEvidenceRequired: accepted.minimumEvidenceRequired,
     };
   }
 
@@ -213,7 +224,6 @@ export class RenewalRecordService {
     ending: boolean,
     today: BusinessDate,
     input: RecordRenewalInput,
-    note: string | null,
     computedLines: Awaited<ReturnType<SubscriptionRenewalLinesService['computeForPeriod']>>,
   ) {
     const lineCount = computedLines.servingLines.length;
@@ -236,13 +246,14 @@ export class RenewalRecordService {
         });
       }
     } else {
-      const refusal = countsRefusal(counts, { choice, quantity, note });
+      const refusal = countsRefusal(counts, { choice, quantity });
       if (refusal) throw errorOf(refusal);
     }
 
     const lineDecisions = this.singleLineDecisions(computedLines.servingLines, counts, quantity);
 
-    return { adjustment, counts, choice, quantity, lineDecisions };
+    const minimumEvidenceRequired = !lateSingle && choice !== 'CANCEL' && counts.target > counts.seatsNeeded;
+    return { adjustment, counts, choice, quantity, lineDecisions, minimumEvidenceRequired };
   }
 
   private singleLineDecisions(
