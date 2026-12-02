@@ -23,3 +23,14 @@ Skill: `superpowers:receiving-code-review` (kiểm từng finding trên `origin/
 Khác: `NOT_GRANTED` (review H-1 gợi ý kiểm `X` đã cấp xong) nhận dưới dạng "tác vụ `GRANT` của `X` chưa `COMPLETED`" — không dùng `granted_on IS NOT NULL` vì quyền baseline có `granted_on`
 null. Lệch `file:line` ở review §1.3 đã sửa (`endReplacedByGrant :330-370`, `k1TermsOfReplaced` ở `provisioning-replacement.service.ts:89-105`, `REVOCATION_SOURCES :281-297`,
 `REVOCATION_TASK_OPENED_SOURCES :17-21`). Thứ tự merge cuối trong 4 gói: SPEC bảng đầu, PLAN Global Constraints.
+
+## Lượt 2 (SPEC/PLAN 2.1) — áp đúng câu thay viết sẵn trong `REVIEW-opus.md` "Lượt 2"
+
+| Mã   | Mức  | Nhận? | Đã sửa ở                                                                                                                                                                           |
+| ---- | ---- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R2-1 | Cao  | Nhận  | SPEC §3.3 "Tìm bản ghi sống" (bản ghi cuối chuỗi `valid_until IS NULL`, kể cả `valid_from` tương lai), AC-16 (ca ghi trước kỳ + ca kỳ đã bắt đầu); PLAN T5a thêm test ca ghi trước |
+| R2-2 | Cao  | Nhận  | SPEC §3.3 "Thứ tự khóa" (móc `beforeLock` của `ProvisioningService.complete`, mẫu `claim`; người → tác vụ thu hồi → tác vụ cấp → Request); PLAN T5a Files + test thứ tự gọi mock   |
+| R2-3 | Thấp | Nhận  | SPEC §1.1, §3.6 (Super Admin không gửi; Người duyệt chi gửi được); AC-18 thêm ca gửi `chatgpt-plus` không khai ⟹ 201; PLAN T3a                                                     |
+| R2-4 | Thấp | Nhận  | SPEC §4 `k1PaidThroughOn` (`src/core/term-limit.ts:282-292`, rebase với `f1-boundary-month`); PLAN Global Constraints `addWorkingDays` (`src/core/working-days.ts:29`), T8a        |
+| R2-5 | Thấp | Nhận  | SPEC §3.4 (so với mọi bản ghi chuỗi đi tới còn giữ từ hôm nay); PLAN T6 Files + test S1/S2                                                                                         |
+| R2-6 | Thấp | Nhận  | SPEC §3.1 `NOT_GRANTED` qua `LicensingApi.hasPendingGrantTask`; PLAN T3a (API + spec repo)                                                                                         |

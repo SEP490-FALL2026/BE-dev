@@ -1,11 +1,11 @@
-# PLAN 2.0 — Đổi gói của một người (GH-4 + "thay cho" + tự mở thu hồi) — Implementation Plan
+# PLAN 2.1 — Đổi gói của một người (GH-4 + "thay cho" + tự mở thu hồi) — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: `superpowers:executing-plans` (một chat làm tuần tự). Mỗi task: `superpowers:test-driven-development` +
 > `agent-skills:incremental-implementation`; kiểm nhanh BE: skill `be-quick-check`; migration: `/create-migration` (+ agent `prisma-migration-reviewer` nếu có); API:
 > `agent-skills:api-and-interface-design`; đỏ lạ: `superpowers:systematic-debugging`; cuối gói: `superpowers:verification-before-completion`. Bước dùng `- [ ]`.
 >
 > **Skill đã đọc khi viết PLAN:** `superpowers:writing-plans`, `agent-skills:planning-and-task-breakdown`, `agent-skills:spec-driven-development`, `superpowers:receiving-code-review`,
-> `superpowers:verification-before-completion`. Bản 2.0 áp `REVIEW-opus.md` (bảng: `REVIEW-APPLIED.md`) và **Owner chốt 03/12 Q-1…Q-9** (`OPEN-QUESTIONS.md`).
+> `superpowers:verification-before-completion`. Bản 2.1 áp `REVIEW-opus.md` lượt 1 và lượt 2 R2-1…R2-6 (bảng: `REVIEW-APPLIED.md`) và **Owner chốt 03/12 Q-1…Q-9** (`OPEN-QUESTIONS.md`).
 
 **Goal:** Một người không giữ/xin hai gói `K1`/`K2` của cùng ứng dụng; Request cấp mới khai "thay cho" quyền đang giữ; cấp xong hệ thống tự mở (hoặc thêm lý do vào) thu hồi gói cũ;
 cấp đổi gói trên cùng thuê bao bị từ chối rõ.
@@ -16,7 +16,7 @@ employee + tác vụ thu hồi của bản ghi sống **trước** `reportOutcom
 
 **Tech Stack:** NestJS + Prisma + PostgreSQL, Zod DTO, Jest (unit local; integration/http trên CI GitHub).
 
-**Spec:** `SPEC.md` 2.0 · **Nghiên cứu:** `RESEARCH.md` · **Quyết định:** `OPEN-QUESTIONS.md` (Owner chốt 03/12).
+**Spec:** `SPEC.md` 2.1 · **Nghiên cứu:** `RESEARCH.md` · **Quyết định:** `OPEN-QUESTIONS.md` (Owner chốt 03/12).
 
 ## Global Constraints
 
@@ -29,7 +29,8 @@ employee + tác vụ thu hồi của bản ghi sống **trước** `reportOutcom
 - Trường API: body `switchFromAssignmentId`; đọc `planSwitch`; preview `otherPlansHeld`. Cột: `access_requests.switch_from_assignment_id`. Migration ngày **≥ `20261223`** và > migration cuối của `dev`.
 - **Không** đọc/ghi `replaces_assignment_id` (R-49) cho đổi gói; test R-49/MF-3 hiện có không sửa số, không xóa. **Không** hiện thực đổi tại chỗ (Q-6).
 - GH-4: cùng `application_id`, cả hai gói `K1`/`K2`; quyền `PERSONAL`, mở, không cờ máy, **không phải quyền theo vai** (SPEC §3.6); quyền đang có tác vụ thu hồi sống **vẫn tính và vẫn làm nguồn được** (Q-8).
-- Hạn tác vụ: `dueOn` = ngày hoàn tất cấp + **2 ngày làm việc** (Q-3) — dùng hàm cộng ngày làm việc đang có của organization (người code tìm, không tự viết).
+- Hạn tác vụ: `dueOn` = ngày hoàn tất cấp + **2 ngày làm việc** (Q-3) — `addWorkingDays(date, 2, nonWorkingDates)` (`src/core/working-days.ts:29`), ngày nghỉ lấy như các nơi đang gọi hàm này. `fromPaidThroughOn` = `k1PaidThroughOn(billingAnchorOn, today, personalCommitmentMonths)`
+  (`src/core/term-limit.ts:282-292`; một trong hai cột null ⟹ null; file này cũng bị `f1-boundary-month` sửa — rebase).
 - Bằng chứng hoàn tất thu hồi **bắt buộc tệp** (gói `it-evidence-file`): test hoàn tất tác vụ `PLAN_SWITCH` gắn tệp theo helper test của gói đó.
 - Mỗi luật mới có spec assert `error.code`/số; refactor giữ kiểm tra cũ; spec cạnh file; không đổi nghiệp vụ ngoài SPEC.
 - Kiểm local mỗi task: `pnpm typecheck` · `pnpm exec eslint <file đổi>` · `pnpm rules:check` · `pnpm arch:check` · `pnpm jest <spec>`; task có route thêm `pnpm test:http -- <tên>`;
@@ -129,9 +130,11 @@ export function judgeGh4(
 **Produces:** `RequestFactsService.otherPlanFacts(tx, { employeeId, planId, today, switchFromAssignmentId }): Promise<{ facts: OtherPlanFacts; invalidSource: SwitchSourceInvalid | null }>`
 — đọc gói `K1`/`K2` cùng ứng dụng qua `CatalogApi`, quyền đang giữ qua `getSeatsHeldInPlans` (lọc cờ máy — `pageHeldOfPlans` không lọc, review M-5), loại quyền theo vai bằng
 `LicensingApi` (`grantsOfChains` không có Request) + vai hiện tại (`IdentityAccessApi`), tác vụ thu hồi sống, Request tiếp tục chờ, Request đổi gói mở cùng `X`, tác vụ cấp chưa xong của `X`.
+API mới (R2-6): `LicensingApi.hasPendingGrantTask(tx: DbTx, assignmentId: string): Promise<boolean>` — có tác vụ `kind = 'GRANT'` của `assignmentId` với
+`status NOT IN ('COMPLETED','CANCELLED','CLOSED_FAILED')`; spec repo kèm (thêm file `licensing/public/licensing.api.ts` + repo tác vụ vào Files của T3a).
 Lỗi: `AccessRequestHoldsOtherPlanError(held)`, `AccessRequestOtherPlanRequestOpenError(requestId, planId)`, `AccessRequestSwitchSourceInvalidError(reason)`, `AccessRequestSwitchSourceBusyError(reason, requestId)`.
 
-- [ ] Test unit: AC-1, AC-2 (cột + Audit), AC-3, AC-4, AC-5 (mỗi `reason`), AC-8 nửa gửi, AC-18, AC-19; GH-1 cùng gói vẫn `ALREADY_HOLDS_ACCESS` trước GH-4; ân hạn cùng gói không dính GH-4;
+- [ ] Test unit: AC-1, AC-2 (cột + Audit), AC-3, AC-4, AC-5 (mỗi `reason`), AC-8 nửa gửi, AC-18 (cả ca Người duyệt chi gửi `chatgpt-plus` không khai ⟹ 201), AC-19, `NOT_GRANTED` qua `hasPendingGrantTask`; GH-1 cùng gói vẫn `ALREADY_HOLDS_ACCESS` trước GH-4; ân hạn cùng gói không dính GH-4;
       gửi lại khi quyền cũ đã hết ⟹ `NOT_HELD`; seat cờ máy không tính.
 - [ ] Integration (CI): AC-1, AC-2 qua HTTP; hai lần gửi song song Team/Plus cho một người ⟹ một 201, một 409.
 - [ ] Commit.
@@ -159,14 +162,17 @@ Lỗi: `AccessRequestHoldsOtherPlanError(held)`, `AccessRequestOtherPlanRequestO
 
 **Files:** `licensing/assignment/assignment-chain.repo.ts` (CTE đi tới), `licensing/public/licensing.api.ts` (`liveSuccessorOf`), `licensing/public/licensing.extension-points.ts`
 (`GrantRequestGateHook` thêm `switchSourceOf(tx, requestId): Promise<string | null>`), `requests/grant/access-request-grant.listener.ts` (hiện thực `switchSourceOf`),
-`provisioning/tasks/provisioning-grant-completion.service.ts:62-113` (trước `markCompleted`: nếu `switchSourceOf` khác null ⟹ `liveSuccessorOf` ⟹ khóa người thụ hưởng `FOR SHARE` ⟹
-`replacements.lockLiveRevocation(<sống>)`).
+`provisioning/tasks/provisioning.service.ts:176-177` (`beforeLock` của `complete` theo mẫu `claim` `:123-127`: `probe.kind === 'GRANT'` và `switchSourceOf` khác null ⟹
+`holders.holdBeneficiaryOfTask(tx, probe.assignment.employeeId)` ⟹ `liveSuccessorOf` ⟹ `replacements.lockLiveRevocation(<sống>)`; **không** khóa thêm trong
+`ProvisioningGrantCompletion.write` — R2-2).
 
 **Produces:** `LicensingApi.liveSuccessorOf(tx: DbTx, assignmentId: string, employeeId: string): Promise<string | null>`.
 
-- [ ] Test repo/integration (CI): X mở ⟹ X; X kết thúc bởi `RENEWAL_CARRY` ⟹ bản ghi kỳ mới; X → record Request tiếp tục ⟹ record đó; X → `HANDOVER` sang người khác ⟹ null; X hết, không nối ⟹ null;
+- [ ] Test repo/integration (CI): X mở ⟹ X; X kết thúc bởi `RENEWAL_CARRY` ⟹ bản ghi kỳ mới; X có `valid_until` tương lai vì `RENEWAL_CARRY` ghi trước ⟹ trả bản ghi kỳ mới (chưa bắt đầu; điều kiện
+      `valid_until IS NULL`, kể cả `valid_from` tương lai — R2-1); X → record Request tiếp tục ⟹ record đó; X → `HANDOVER` sang người khác ⟹ null; X hết, không nối ⟹ null;
       bản ghi failed/cancelled bị bỏ qua.
-- [ ] Test unit completion: Request không đổi gói ⟹ không đọc/khóa thêm; có ⟹ khóa theo thứ tự employee → revocation task trước khi gọi `reportOutcome` (assert thứ tự gọi mock).
+- [ ] Test unit `ProvisioningService.complete`: Request không đổi gói ⟹ `beforeLock` không đọc/khóa thêm; có ⟹ assert thứ tự gọi mock: `holdBeneficiaryOfTask` → `lockLiveRevocation` →
+      `repo.lock` (tác vụ cấp) → `reportOutcome`.
 - [ ] Commit.
 
 ## T5b (M) — Requests: mở/thêm lý do `PLAN_SWITCH` khi cấp xong
@@ -190,11 +196,12 @@ chữ IT "Tác vụ thu hồi mới — đổi gói"; "Cần thu hồi tay" cho 
 
 ## T6 (S) — Cùng thuê bao: từ chối rõ (Q-6 hoãn)
 
-**Files:** `provisioning/tasks/provisioning-grant-writer.service.ts:56-77` (sau `lockTarget`, trước `endReplacedRight`), `licensing/public/licensing.errors.ts`
+**Files:** `provisioning/tasks/provisioning-grant-writer.service.ts:56-77` (sau `lockTarget`, trước `endReplacedRight`; so đích với `subscription_id` của **mọi** bản ghi trong chuỗi đi tới của `X` — cùng người, không failed/cancelled,
+`valid_until` null hoặc > hôm nay — R2-5), `licensing/public/licensing.errors.ts`
 (`ProvisioningSwitchSameSubscriptionError`), `provisioning/provisioning.http-errors.ts` (409 + ví dụ), `requests/grant/grant.policy.ts:25-62` + `GrantRequestAnswer`
 (`switchFromAssignmentId`, chỉ để writer đọc; **không** dùng `replacesAssignmentId`).
 
-- [ ] Test integration (CI): AC-11 (409, không ghi quyền, không 23P01); đổi gói khác thuê bao (Plus K1 → Team K2) vẫn ghi bình thường. Commit.
+- [ ] Test integration (CI): AC-11 (409, không ghi quyền, không 23P01); ca gia hạn ghi trước: X còn ở thuê bao kỳ hiện tại S1, bản ghi kỳ mới ở S2, cấp trên S1 ⟹ 409; đổi gói khác thuê bao (Plus K1 → Team K2) vẫn ghi bình thường. Commit.
 
 ## T7 (S) — Request tiếp tục
 
@@ -210,7 +217,7 @@ chữ IT "Tác vụ thu hồi mới — đổi gói"; "Cần thu hồi tay" cho 
 ## T8a (M) — Đọc Request, tác vụ thu hồi, OpenAPI
 
 **Files:** `requests/access-request/access-request.dto.ts` (`planSwitch` trong `requestSchema`), các mapper đọc Request (`git grep -n "requestSchema\b" -- src`), nhãn `PLAN_SWITCH` ở DTO danh sách
-thu hồi (`licensing/provisioning/revocation-view.service.ts` + dto), `fromPaidThroughOn` (hàm kỳ trả `K1` hiện có), `openapi.json` (`pnpm openapi:export`), `pnpm arch:docs:check`.
+thu hồi (`licensing/provisioning/revocation-view.service.ts` + dto), `fromPaidThroughOn` (`k1PaidThroughOn`, `src/core/term-limit.ts:282-292`), `openapi.json` (`pnpm openapi:export`), `pnpm arch:docs:check`.
 
 - [ ] Test mapper: `planSwitch` null cho Request thường; đủ trường trước/sau cấp (`outcome`, `revocationTaskId`); `fromPaidThroughOn` null cho `K2`. OpenAPI diff chỉ thêm. Commit.
 

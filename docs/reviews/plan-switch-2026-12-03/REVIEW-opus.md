@@ -261,3 +261,82 @@ gộp) ảnh hưởng trực tiếp Q-7 (hoàn tiền).
 - Đọc Docs: `Decisions/project-decisions.md` (`QĐ-90d`, `QĐ-94c`, `QĐ-103c`, `QĐ-108c`, `QĐ-110q`, `QĐ-111h`, `QĐ-115j`, `QĐ-116az`, `QĐ-117a`), BRD dòng 216/223/486/779/836.
 - Gói song song: SPEC/PLAN của `f1-boundary-month`, `it-evidence-file`, `invoice-one-touch` (grep file/migration).
 - **Chưa xác minh (không chạy):** 23P01 thực tế trên DB; deadlock M-1; 23514 khi mở lại (H-3) — đều suy từ định nghĩa ràng buộc/trigger và thứ tự gọi; thứ tự bước seed (L-5).
+
+---
+
+## Lượt 2 — chỉ phần đổi (SPEC/PLAN 2.0, `REVIEW-APPLIED.md`, `NEON-PROMPT-plan-switch.md`)
+
+> Skill như lượt 1 (`agent-skills:code-review-and-quality`, `agent-skills:spec-driven-development`, `superpowers:verification-before-completion`). Đọc lại code `origin/dev` `2eea160c7`.
+> Không sửa SPEC/PLAN/prompt.
+
+### Kết luận lượt 2
+
+**Giao được sau khi thay 2 câu mức Cao (R2-1, R2-2)**; 4 câu Thấp (R2-3…R2-6) nên thay cùng lượt (rẻ, giúp Neon khỏi hỏi lại). Phần còn lại áp đúng: H-2 (Q-8, T1 test
+`revocationUnderWay` ⟹ `ok`), bảng chính sách lỗi `openRevocation`, `SWITCH_SOURCE_BUSY` tách khỏi `SWITCH_SOURCE_INVALID`, T6 `SWITCH_SAME_SUBSCRIPTION` đặt sau `lockTarget` trước
+`endReplacedRight` (`provisioning-grant-writer.service.ts:67-77`), migration ≥ `20261223`, L-3 (loại `X` khỏi `SAME_GROUP_HELD`), L-4 (bỏ qua GH-4 khi có `toleratedSeatId`), L-5 (R54/R55
+cho NV-ENG5, assert thứ tự nhóm), L-6, thứ tự merge cuối, PLAN 14 task khớp đồ thị, prompt đủ bước/khung báo cáo.
+
+### R2-1 (Cao) — `liveSuccessorOf` chọn "mở hôm nay" ⟹ trượt đúng ca `RENEWAL_CARRY` ghi trước kỳ
+
+- Vị trí: SPEC §3.3 đoạn "Tìm bản ghi sống", AC-16; PLAN T5a (test "X kết thúc bởi `RENEWAL_CARRY`").
+- Code: gia hạn thuê bao được **ghi trước ngày bắt đầu kỳ** (`assignment.service.ts:458-466` "a next period, recorded ahead of its start"; `assignment-carry.repo.ts:12-17`): bản ghi kỳ mới có
+  `valid_from` = ngày đầu kỳ (tương lai), `X.valid_until` = chính ngày đó (tương lai). Theo SPEC 2.0, `X` vẫn "mở hôm nay" ⟹ chọn `X`. Nhưng `openRevocation` chỉ nhận quyền có
+  `valid_until IS NULL` (`revocation.policy.ts:66-72` `isOpenAssignment`, gọi ở `revocation.service.ts:75-79`) ⟹ `AssignmentNotOpenError` ⟹ theo bảng lỗi bị **nuốt** ⟹ `NOTHING_TO_REVOKE`
+  ⟹ bản ghi kỳ mới chạy tiếp, trả hai lần — đúng lỗi H-1 muốn chặn, chỉ dời sang ca "ghi trước".
+- **Câu thay (SPEC §3.3, câu thứ hai của đoạn "Tìm bản ghi sống"):**
+  > "chỉ bản ghi cùng `employee_id`, `kind = 'PERSONAL'`, không `failed_at`/`cancelled_at`; dừng khi sang người khác (`HANDOVER`); trả bản ghi **cuối chuỗi có `valid_until IS NULL`**
+  > (đúng điều kiện `isOpenAssignment` của thu hồi, `revocation.policy.ts:66-72`) **kể cả khi `valid_from` còn ở tương lai** (gia hạn thuê bao ghi trước kỳ); null nếu không có."
+- **Câu thay AC-16:** "… giữa lúc gửi và lúc cấp, gia hạn thuê bao Team được **ghi trước kỳ** (bản ghi kỳ mới `valid_from` > hôm nay, `X.valid_until` = ngày đó) ⟹ tác vụ thu hồi trên **bản ghi kỳ
+  mới**; và ca kỳ mới đã bắt đầu ⟹ cũng bản ghi kỳ mới; không `NOTHING_TO_REVOKE`."
+- PLAN T5a thêm ca test: "X có `valid_until` tương lai vì `RENEWAL_CARRY` ghi trước ⟹ trả bản ghi kỳ mới (chưa bắt đầu)".
+
+### R2-2 (Cao) — Khóa người thụ hưởng **sau** khi tác vụ cấp đã bị khóa ⟹ vẫn vòng chờ với nghỉ việc
+
+- Vị trí: SPEC §3.3 "Thứ tự khóa" ("Ở hoàn tất tác vụ cấp (`ProvisioningGrantCompletion.write`), trước `markCompleted`…"); PLAN T5a Files (`provisioning-grant-completion.service.ts:62-113`).
+- Code: `ProvisioningGrantCompletion.write` chạy **trong** `frame.work` **sau** `this.repo.lock(tx, id)` khóa tác vụ cấp (`provisioning-task-frame.service.ts:77-91`). Luồng nghỉ việc giữ người
+  trước rồi mới tới tác vụ (`provisioning.service.ts:122` "a departure that blocks them holds the person first and then reaches the task"). Khóa người trong `write` = tác vụ → người, ngược chiều
+  ⟹ 40P01 vẫn có thể xảy ra; AC-17 sẽ đỏ (hoặc ngẫu nhiên xanh). Khung đã có móc đúng chỗ: `beforeLock` "takes what stands above the task in the order of locks (the employee)"
+  (`provisioning-task-frame.service.ts:67-68, 78-81`), `claim` dùng sẵn (`provisioning.service.ts:123-127` `holders.holdBeneficiaryOfTask`); `complete` đang để `beforeLock: null` (`:176-177`).
+- **Câu thay (SPEC §3.3, "Thứ tự khóa", câu thứ hai):**
+  > "Ở `ProvisioningService.complete` (`provisioning.service.ts:165-206`), dùng móc **`beforeLock`** của `frame.work` (hiện `null`, `:177`; mẫu `claim` `:123-127`) — chạy **trước** khi tác vụ
+  > cấp bị khóa: nếu `probe.kind === 'GRANT'` và Request của nó có nguồn đổi gói (`GrantRequestGateHook.switchSourceOf(tx, requestId)`, đọc không khóa) ⟹
+  > `holders.holdBeneficiaryOfTask(tx, probe.assignment.employeeId)` ⟹ `liveSuccessorOf(X, employeeId)` ⟹ `replacements.lockLiveRevocation(<bản ghi sống>)`. Thứ tự: người → tác vụ thu hồi →
+  > tác vụ cấp → Request (trong `reportOutcome`) — cùng chiều với nghỉ việc. Không khóa thêm gì trong `ProvisioningGrantCompletion.write`."
+- **Câu thay PLAN T5a Files:** thay "`provisioning/tasks/provisioning-grant-completion.service.ts:62-113` (trước `markCompleted`: …)" bằng
+  "`provisioning/tasks/provisioning.service.ts:176-177` (`beforeLock` của `complete` theo mẫu `claim` `:123-127`: …)"; test unit "assert thứ tự gọi mock: `holdBeneficiaryOfTask` →
+  `lockLiveRevocation` → `repo.lock` (tác vụ cấp) → `reportOutcome`".
+
+### R2-3 (Thấp) — Người duyệt chi **có** gửi Request
+
+- Vị trí: SPEC §1.1 dòng 38 ("Hai vai này không gửi Request (`QĐ-104g`; `mayRequest`…)"), §3.6 gạch 2.
+- Code: `mayRequest = (roles) => !roles.includes('SUPER_ADMIN')` (`requests/access-request/access-request.policy.ts:102`) — chỉ chặn Super Admin. Luật Q-9 vẫn đúng; câu mô tả sai và làm người code
+  tưởng AC-18 là ca chết.
+- **Câu thay:** "Super Admin không gửi Request (`mayRequest`, `access-request.policy.ts:102`); Người duyệt chi **gửi được** — quyền theo vai của họ không tính GH-4 nên họ có thể giữ quyền vai
+  và xin gói khác cùng ứng dụng mà không phải khai thay (Q-9 chấp nhận)." Thêm vào AC-18: "… Người duyệt chi đó gửi `chatgpt-plus` không khai ⟹ 201."
+
+### R2-4 (Thấp) — Ghi đích danh hàm, tránh Neon tự tìm
+
+- SPEC §4 "người code dùng hàm đang dùng cho `paid_through_on` mặc định của checklist `K1`" ⟹ **câu thay:** "`k1PaidThroughOn(billingAnchorOn, today, personalCommitmentMonths)`
+  (`src/core/term-limit.ts:282-292`); `billing_anchor_on` hoặc `personal_commitment_months` null ⟹ `fromPaidThroughOn = null`. (`term-limit.ts` cũng bị `f1-boundary-month` sửa — rebase.)"
+- PLAN Global Constraints "hàm cộng ngày làm việc đang có (người code tìm)" ⟹ **câu thay:** "`addWorkingDays(date, 2, nonWorkingDates)` (`src/core/working-days.ts:29`), ngày nghỉ lấy như
+  các nơi đang gọi hàm này."
+
+### R2-5 (Thấp) — T6 so thuê bao với **một** bản ghi
+
+- Vị trí: SPEC §3.4 ("`liveSuccessorOf(X)` nằm trên cùng `subscription_id` với đích").
+- Ca: gia hạn ghi trước (R2-1) ⟹ `X` còn giữ thuê bao kỳ hiện tại S1 tới ngày đầu kỳ, bản ghi sống ở S2. IT cấp gói mới trên S1 ⟹ so với S2 không trùng ⟹ ghi ⟹ 23P01 trên S1 (đúng lỗi
+  T6 muốn thay). Nhãn: lý thuyết (cần thuê bao nhiều dòng **và** gia hạn ghi trước).
+- **Câu thay:** "… và đích trùng `subscription_id` của **bất kỳ** bản ghi nào trong chuỗi đi tới của `X` (cùng người, không failed/cancelled) còn giữ từ hôm nay (`valid_until` null hoặc > hôm nay) ⟹
+  ném `ProvisioningSwitchSameSubscriptionError`."
+
+### R2-6 (Thấp) — `NOT_GRANTED` chưa nói đọc qua đâu
+
+- Vị trí: SPEC §3.1 gạch `NOT_GRANTED`; PLAN T3a ("tác vụ cấp chưa xong của `X`").
+- Module requests không đọc thẳng `provisioning_tasks`. **Câu thêm (PLAN T3a Produces):** "`LicensingApi.hasPendingGrantTask(tx, assignmentId): Promise<boolean>` — có tác vụ `kind = 'GRANT'`
+  của `assignmentId` với `status NOT IN ('COMPLETED','CANCELLED','CLOSED_FAILED')`; spec repo kèm."
+
+### Kiểm chứng lượt 2
+
+`git show origin/dev:` các file: `provisioning-task-frame.service.ts:62-97`, `tasks/provisioning.service.ts:115-206`, `assignment.service.ts:445-556`, `assignment-carry.repo.ts:1-40`,
+`revocation.policy.ts:66-72`, `access-request.policy.ts:102`, `core/term-limit.ts:270-310`, `requests/grant/seat-release.policy.ts:98-112`, `core/working-days.ts:21-62`,
+`identity-access/public/identity-access.api.ts:188,227`. **Chưa xác minh (không chạy):** vòng chờ R2-2 và ca R2-1 trên DB thật — suy từ thứ tự khóa/điều kiện trong code.
