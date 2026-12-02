@@ -2,6 +2,12 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 
+interface ChainRequest {
+  requestId: string;
+  previousRequestId: string | null;
+  renewedEnd: BusinessDate | null;
+}
+
 /**
  * Reads the chain of assignments a right was carried through: a renewal carries a seat to the next assignment (`RENEWAL_CARRY`), a handover
  * to another person (`HANDOVER`), each pointing back at the one before by `predecessor_id`. Nothing here writes; the writer of
@@ -14,7 +20,8 @@ export class AssignmentChainRepo {
    * assignment and its predecessors, with the days the seat that grant made began and ends (the end null when it has none). Null for a right that
    * no request made (the baseline, a role). It is what the money a request holds for the right is found by, whichever assignment of the chain is
    * ended: a request with months of use records no end date, so the seat it made says the last day it pays for and, with its start, the days its
-   * months begin on (B-C1).
+   * months begin on (B-C1). Revocation already finds renewal commitments through coverage, so this lookup stays on the
+   * grant while the seat-cost lookup below attributes a continuation to its own request.
    */
   async grantOfChain(
     tx: DbTx,
@@ -43,24 +50,40 @@ export class AssignmentChainRepo {
   }
 
   /**
-   * `grantOfChain` for many assignments in one statement: the request of the most recently completed grant task along the chain of each, by the id of the
-   * assignment asked about; an assignment no request made (the baseline, a role) is not in the map. It is how the seats of a month find the request that
-   * holds the money for them, a seat a renewal carried on being the one the first seat's request asked for (`SM1-01`).
+   * For seat costs, find the requests from completed grants and extensions in each chain. An extension belongs to the
+   * record it created, while its task points to that record's predecessor.
    */
-  async grantsOfChains(db: Pick<DbTx, '$queryRaw'>, assignmentIds: readonly string[]): Promise<Map<string, string>> {
+  async grantsOfChains(
+    db: Pick<DbTx, '$queryRaw'>,
+    assignmentIds: readonly string[],
+  ): Promise<Map<string, ChainRequest>> {
     if (assignmentIds.length === 0) return new Map();
-    const rows = await db.$queryRaw<{ assignment_id: string; request_id: string }[]>`
+    const rows = await db.$queryRaw<{ assignment_id: string; request_id: string; renewed_end: string | null }[]>`
       WITH RECURSIVE chain AS (
         SELECT "id" AS root, "id", "predecessor_id" FROM "license_assignments" WHERE "id" = ANY(${[...assignmentIds]}::uuid[])
         UNION
         SELECT c.root, a."id", a."predecessor_id" FROM "license_assignments" a JOIN chain c ON a."id" = c."predecessor_id"
       )
-      SELECT DISTINCT ON (c.root) c.root::text AS assignment_id, t."request_id"::text AS request_id
-        FROM chain c JOIN "provisioning_tasks" t ON t."assignment_id" = c."id"
-       WHERE t."kind" = 'GRANT' AND t."status" = 'COMPLETED' AND t."request_id" IS NOT NULL
+      SELECT c.root::text AS assignment_id, t."request_id"::text AS request_id,
+             CASE WHEN t."kind" = 'EXTEND' THEN to_char(s."expected_end_date", 'YYYY-MM-DD') END AS renewed_end
+        FROM chain c JOIN "provisioning_tasks" t
+          ON (t."kind" = 'GRANT' AND t."assignment_id" = c."id")
+          OR (t."kind" = 'EXTEND' AND t."assignment_id" = c."predecessor_id")
+        JOIN "license_assignments" s ON s."id" = t."assignment_id"
+       WHERE t."status" = 'COMPLETED' AND t."request_id" IS NOT NULL
        ORDER BY c.root, t."completed_at" DESC NULLS LAST, t."id" DESC`;
 
-    return new Map(rows.map((row) => [row.assignment_id, row.request_id]));
+    const requests = new Map<string, ChainRequest>();
+    for (const { assignment_id, request_id, renewed_end } of rows) {
+      const latest = requests.get(assignment_id);
+      if (!latest) {
+        requests.set(assignment_id, { requestId: request_id, previousRequestId: null, renewedEnd: renewed_end });
+      } else if (latest.previousRequestId === null && latest.requestId !== request_id) {
+        latest.previousRequestId = request_id;
+      }
+    }
+
+    return requests;
   }
 
   /**

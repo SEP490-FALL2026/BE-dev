@@ -17,6 +17,8 @@ const inForceSeat = (over: Partial<SeatInForce> = {}): SeatInForce => ({
   subscriptionId: 'sub-1',
   planId: 'plan-1',
   requestId: null,
+  previousRequestId: null,
+  renewedEnd: null,
   source: 'BASELINE',
   kind: 'PERSONAL',
   employeeId: 'emp-1',

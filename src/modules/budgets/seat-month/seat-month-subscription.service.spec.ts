@@ -26,6 +26,8 @@ const seat: SeatOfMonth = {
   heldFrom: '2025-12-01',
   heldUntil: null,
   requestId: 'r-1',
+  previousRequestId: null,
+  renewedEnd: null,
 };
 
 /**

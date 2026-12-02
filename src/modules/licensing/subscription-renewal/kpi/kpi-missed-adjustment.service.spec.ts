@@ -60,6 +60,8 @@ const held = (count: number, heldFrom: string, heldUntil: string | null = null):
     heldFrom,
     heldUntil,
     requestId: null,
+    previousRequestId: null,
+    renewedEnd: null,
   }));
 
 describe('KpiMissedAdjustmentService', () => {

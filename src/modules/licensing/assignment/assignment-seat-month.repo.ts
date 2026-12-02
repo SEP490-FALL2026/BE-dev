@@ -14,6 +14,7 @@ const UNREQUESTED_K1_SEAT_COLUMNS = {
   kind: true,
   source: true,
   owningDepartmentId: true,
+  predecessorId: true,
   validFrom: true,
   grantedOn: true,
   validUntil: true,
@@ -65,7 +66,7 @@ export class AssignmentSeatMonthRepo {
   ): Promise<SeatOfMonth[]> {
     const held = await this.loadHeldSeats(planIds, start, nextStart, tx, subscriptionId);
 
-    return held.map(({ row, heldRange, requestId }) => ({
+    return held.map(({ row, heldRange, request }) => ({
       assignmentId: row.id,
       subscriptionId: row.subscriptionId,
       planId: row.planId,
@@ -74,7 +75,9 @@ export class AssignmentSeatMonthRepo {
       owningDepartmentId: row.owningDepartmentId,
       heldFrom: heldRange.from,
       heldUntil: heldRange.until,
-      requestId,
+      requestId: request?.requestId ?? null,
+      previousRequestId: request?.previousRequestId ?? null,
+      renewedEnd: request?.renewedEnd ?? null,
     }));
   }
 
@@ -85,11 +88,13 @@ export class AssignmentSeatMonthRepo {
   async seatsInForceOfPlans(planIds: readonly string[], day: BusinessDate, tx?: DbTx): Promise<SeatInForce[]> {
     const held = await this.loadHeldSeats(planIds, day, addDays(day, 1), tx);
 
-    return held.map(({ row, heldRange, requestId }) => ({
+    return held.map(({ row, heldRange, request }) => ({
       assignmentId: row.id,
       subscriptionId: row.subscriptionId,
       planId: row.planId,
-      requestId,
+      requestId: request?.requestId ?? null,
+      previousRequestId: request?.previousRequestId ?? null,
+      renewedEnd: request?.renewedEnd ?? null,
       source: row.source,
       kind: row.kind,
       employeeId: row.employeeId,
@@ -119,6 +124,7 @@ export class AssignmentSeatMonthRepo {
         kind: true,
         source: true,
         owningDepartmentId: true,
+        predecessorId: true,
         validFrom: true,
         grantedOn: true,
         validUntil: true,
@@ -126,7 +132,7 @@ export class AssignmentSeatMonthRepo {
       },
       orderBy: [{ subscriptionId: 'asc' }, { id: 'asc' }],
     });
-    // The request is the one of the last grant completed along the chain of the seat (a renewal, a handover), as a revocation finds it (`SM1-01`).
+    // A renewal owns the record it continued. Its predecessor request may still fund the boundary month.
     const requestOf = await this.chains.grantsOfChains(
       db,
       rows.map((row) => row.id),
@@ -137,8 +143,8 @@ export class AssignmentSeatMonthRepo {
         validFrom: fromDateColumn(row.validFrom),
         grantedOn: row.grantedOn ? fromDateColumn(row.grantedOn) : null,
         validUntil: row.validUntil ? fromDateColumn(row.validUntil) : null,
-        // A seat a Request asked for begins with its grant, never with the day it was decided (`SM1-02`).
-        needsGrant: row.source === 'REQUEST',
+        // An initial seat starts at grant completion. A renewed seat starts when its record takes over.
+        needsGrant: row.source === 'REQUEST' && row.predecessorId === null,
       });
       if (!held || row.subscriptionId === null) return [];
       if (held.from >= nextStart || (held.until !== null && held.until <= start)) return [];
@@ -147,7 +153,7 @@ export class AssignmentSeatMonthRepo {
         {
           row: { ...row, subscriptionId: row.subscriptionId },
           heldRange: held,
-          requestId: requestOf.get(row.id) ?? null,
+          request: requestOf.get(row.id),
         },
       ];
     });
@@ -203,7 +209,7 @@ export class AssignmentSeatMonthRepo {
         validFrom: fromDateColumn(row.validFrom),
         grantedOn: row.grantedOn ? fromDateColumn(row.grantedOn) : null,
         validUntil: row.validUntil ? fromDateColumn(row.validUntil) : null,
-        needsGrant: row.source === 'REQUEST',
+        needsGrant: row.source === 'REQUEST' && row.predecessorId === null,
       });
       if (!held || held.from > day || (held.until !== null && day >= held.until)) return [];
 
