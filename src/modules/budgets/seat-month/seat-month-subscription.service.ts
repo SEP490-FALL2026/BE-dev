@@ -147,7 +147,15 @@ export class SeatMonthSubscriptionService {
       : [];
     const linePriceByPlan =
       lines.length > 0 ? new Map(lines.map((line) => [line.planId, line.monthlyUnitPriceMinor])) : undefined;
-    const toCharge = await this.seats.toCharge(tx, input.month, input.seats, input.commitmentOf, linePriceByPlan);
+    const monthlySliceByCommitment = sliceCapsForMonth(input.slicesByCommitment, input.month);
+    const toCharge = await this.seats.toCharge(
+      tx,
+      input.month,
+      input.seats,
+      input.commitmentOf,
+      monthlySliceByCommitment,
+      linePriceByPlan,
+    );
     const departmentIds = [...new Set([...toCharge.flatMap((seat) => this.departmentsOf(seat))])];
     const costCenterOfDepartment = await this.organizationReads.getUnitCostCenterIds(departmentIds, tx);
     const subscriptionMonthlyPriceMinor =
@@ -165,7 +173,7 @@ export class SeatMonthSubscriptionService {
           row.state === 'HELD' ? row.amountMinor - row.releasedMinor - row.appliedMinor : 0n,
         ]),
       ),
-      monthlySliceByCommitment: sliceCapsForMonth(input.slicesByCommitment, input.month),
+      monthlySliceByCommitment,
       prior: input.before,
     });
   }
@@ -184,9 +192,9 @@ export class SeatMonthSubscriptionService {
     year: number,
   ): Promise<Map<string, LockedCommitmentOfRequest>> {
     const found = new Map<string, LockedCommitmentOfRequest>();
-    const requestIds = [...new Set(seats.flatMap((seat) => (seat.requestId === null ? [] : [seat.requestId])))].sort(
-      byId,
-    );
+    const requestIds = [
+      ...new Set(seats.flatMap((seat) => [seat.requestId, seat.previousRequestId]).filter((id) => id !== null)),
+    ].sort(byId);
     for (const requestId of requestIds) {
       const commitment = (await this.commitments.lockOfRequest(tx, requestId)).find((row) => row.year === year);
       if (commitment) found.set(requestId, commitment);
