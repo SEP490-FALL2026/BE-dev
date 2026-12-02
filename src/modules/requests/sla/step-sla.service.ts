@@ -62,7 +62,7 @@ export class StepSlaService {
     private readonly parameters: OperatingParametersApi,
   ) {}
 
-  async sweep(now: Date = new Date()): Promise<SlaSweepResult> {
+  async sweep(now: Date = new Date(), options?: { includeGrants?: boolean }): Promise<SlaSweepResult> {
     const result: SlaSweepResult = {
       workingDay: false,
       stepsReminded: 0,
@@ -80,7 +80,7 @@ export class StepSlaService {
     const context = { now, today, timeZone: organization.timeZone, correlationId };
     const steps = await this.sweepSteps(context);
     const queue = await this.sweepQueue(context);
-    const grants = await this.sweepGrants(context);
+    const grants = options?.includeGrants === false ? { reminded: 0, failed: 0 } : await this.sweepGrants(context);
 
     return {
       workingDay: true,
