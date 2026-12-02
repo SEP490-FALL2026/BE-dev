@@ -1,4 +1,5 @@
 # Prompt cho Neon — hoàn tất nhánh `fix/ocr-deskew` (AI service)
+
 > **Người làm: ĐÃ XONG 03/12 — PR AI-SERVICE #5, không giao lại**
 
 > Owner dán nguyên văn phần dưới vào Neon.

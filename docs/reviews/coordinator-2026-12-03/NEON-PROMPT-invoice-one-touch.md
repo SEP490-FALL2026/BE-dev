@@ -1,4 +1,5 @@
 # Prompt code — gói "Hóa đơn một chạm + Finance ký có cam kết (OTP email) + nhắc Finance" (invoice-one-touch, SPEC/PLAN 2.2)
+
 > **Người làm: Owner (qua Neon)**
 
 > Owner dán nguyên văn **Phần (a)** cho Neon ngay. Owner đã trả mọi câu hỏi (Q-1…Q-14, "Owner chốt lần 2"). **Phần (b)** chỉ còn chờ PR #132 merge, CK-AI và nghiệm thu.

@@ -3,18 +3,18 @@
 ## Cách làm từ 03/12 (Owner)
 
 - **Mọi việc code giao Neon** bằng prompt trong thư mục này (`NEON-PROMPT-*.md`). Claude chỉ viết SPEC/PLAN, review độc lập (1 Opus/lượt), verify, tìm lỗi, mở PR khi CI xanh.
-- Gói *bằng chứng IT Admin có tệp* làm **ngay**, Owner giao người khác code.
+- Gói _bằng chứng IT Admin có tệp_ làm **ngay**, Owner giao người khác code.
 
 ## PR đã mở
 
-| PR | Nhánh | Trạng thái |
-| --- | --- | --- |
-| #132 | `fix/seed-v5-no-tax` | CI nhánh `46820951348` xanh mọi job trên `d758d8888`; review Opus đã áp — chờ Owner accept |
+| PR   | Nhánh                              | Trạng thái                                                                                 |
+| ---- | ---------------------------------- | ------------------------------------------------------------------------------------------ |
+| #132 | `fix/seed-v5-no-tax`               | CI nhánh `46820951348` xanh mọi job trên `d758d8888`; review Opus đã áp — chờ Owner accept |
 | #133 | `fix/ai-dept-equivalent-postcheck` | CI chạy theo PR; chạy lại nhóm B E2E (Neon, `NEON-PROMPT-e2e-rerun-b.md`) trước khi accept |
 
 ## Owner chốt 03/12 — gói hóa đơn một chạm + Finance ký (`../invoice-one-touch-2026-12-03/`)
 
-- **Q-2 hóa đơn ngoại tệ:** AI đọc tiền tệ + số tiền; hệ thống **tự quy đổi sang tiền tệ hệ thống** (hiện VND). SPEC đề xuất nguồn tỷ giá, ghi tỷ giá đã dùng, IT thấy và sửa được trước khi nộp. *(Diễn giải của điều phối — Owner xác nhận khi đọc SPEC 2.0.)*
+- **Q-2 hóa đơn ngoại tệ:** AI đọc tiền tệ + số tiền; hệ thống **tự quy đổi sang tiền tệ hệ thống** (hiện VND). SPEC đề xuất nguồn tỷ giá, ghi tỷ giá đã dùng, IT thấy và sửa được trước khi nộp. _(Diễn giải của điều phối — Owner xác nhận khi đọc SPEC 2.0.)_
 - **Q-3 hóa đơn nhiều dòng:** Owner hỏi SPEC đã xử lý theo từng loại hóa đơn của từng nhà cung cấp chưa ⟹ **chưa** (SPEC 1.0 xử lý chung kiểu gộp dòng). SPEC 2.0 phải nghiên cứu bố cục hóa đơn của các nhà cung cấp trong danh mục/seed (dòng gói, add-on, giảm giá, proration, thuế, tiền tệ) và đề xuất luật theo từng dạng.
 - **Q-7 thư:** gửi **mail thật** (SMTP thật), không dùng Mailpit trên VPS.
 - Các câu còn lại: **theo khuyến nghị đã qua review Opus** (`REVIEW-opus.md`).
@@ -30,7 +30,7 @@
 
 ### Owner chốt lần 3 (03/12)
 
-- **Q-1 thuế khi nhà cung cấp chưa có hồ sơ:** thuế in trên hóa đơn ⟹ *không khấu trừ*, tô kiểm (Owner: không dùng khai báo hồ sơ thuế nhà cung cấp, thuế chỉ tính sau hóa đơn).
+- **Q-1 thuế khi nhà cung cấp chưa có hồ sơ:** thuế in trên hóa đơn ⟹ _không khấu trừ_, tô kiểm (Owner: không dùng khai báo hồ sơ thuế nhà cung cấp, thuế chỉ tính sau hóa đơn).
 - **Q-9 hóa đơn không in kỳ:** kỳ chưa có hóa đơn sớm nhất của đích; không có thì tháng ngày hóa đơn; luôn tô kiểm.
 - **Gói chưa có giá / phần mềm nội bộ (PR #132):** trả 0 + cờ `NO_PRICE` thay null ⟹ `NEON-PROMPT-no-price-zero.md`.
 
@@ -60,12 +60,19 @@
 
 ## Chia việc (Owner 03/12)
 
-| Gói | Người làm | Prompt |
-| --- | --- | --- |
-| Bằng chứng IT có tệp (SPEC 2.3) | **Bảo** | `NEON-PROMPT-it-evidence-file.md` |
-| F-1 tháng ranh giới (SPEC 2.1) | **Bảo** | `NEON-PROMPT-f1-boundary.md` |
-| Hóa đơn một chạm + Finance ký OTP (SPEC 2.2) | **Owner** (Neon) | `NEON-PROMPT-invoice-one-touch.md` |
-| PR #133: S-5 + "phòng đã có" chỉ đếm đồng nghiệp + chạy lại B | **Owner** (Neon) | `NEON-PROMPT-dept-equivalent-colleagues.md` |
-| PR #132: `NO_PRICE` | **Owner** (Neon) | `NEON-PROMPT-no-price-zero.md` |
-| Đổi gói cùng phần mềm | **Owner** | prompt sau khi SPEC qua review |
-| OCR deskew | xong — PR AI-SERVICE #5 (Owner merge + `modal deploy`) | — |
+| Gói                                                           | Người làm                                                                   | Prompt                                      |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------- |
+| Bằng chứng IT có tệp (SPEC 2.3)                               | **Bảo**                                                                     | `NEON-PROMPT-it-evidence-file.md`           |
+| F-1 tháng ranh giới (SPEC 2.1)                                | **Bảo**                                                                     | `NEON-PROMPT-f1-boundary.md`                |
+| Hóa đơn một chạm + Finance ký OTP (SPEC 2.2)                  | **Owner** (Neon)                                                            | `NEON-PROMPT-invoice-one-touch.md`          |
+| PR #133: S-5 + "phòng đã có" chỉ đếm đồng nghiệp + chạy lại B | **Owner** (Neon)                                                            | `NEON-PROMPT-dept-equivalent-colleagues.md` |
+| PR #132: `NO_PRICE`                                           | **Owner** (Neon)                                                            | `NEON-PROMPT-no-price-zero.md`              |
+| Đổi gói cùng phần mềm                                         | **Owner**                                                                   | prompt sau khi SPEC qua review              |
+| OCR deskew                                                    | xong — PR AI-SERVICE #5 (Owner merge + `modal deploy`)                      | —                                           |
+| Chạy lại nhóm B E2E (PR #133, lượt 1)                         | ĐÃ XONG 03/12 — thay bằng prompt dept-equivalent-colleagues, không giao lại | `NEON-PROMPT-e2e-rerun-b.md`                |
+
+## Owner chốt 03/12 — `NO_PRICE` (PR #132)
+
+- Hai cờ riêng: `NO_PRICE` (chưa có giá) và `NOT_APPLICABLE` (phần mềm nội bộ); mọi số = 0.
+- Thuê bao `unitPrice` trống nhưng dòng có giá ⟹ `NO_PRICE` + ghi chú "giá nằm ở `lines[]`".
+- **PR #132 KHÔNG merge vào `dev` trước khi FE/Mobile có nhánh sửa tương ứng** (FE-web 5 file, Mobile 1 file — danh sách trong `NEON-PROMPT-no-price-zero.md`).

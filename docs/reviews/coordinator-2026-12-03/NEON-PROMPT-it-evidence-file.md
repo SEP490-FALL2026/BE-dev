@@ -1,6 +1,6 @@
 # Prompt code — gói "bằng chứng IT Admin có tệp" (it-evidence-file, SPEC/PLAN 2.3)
 
-> **Người làm: Bảo (qua Neon hoặc công cụ riêng).** Owner dán nguyên văn phần dưới.
+> **Người làm: Bảo** (qua Neon hoặc công cụ riêng). Owner dán nguyên văn phần dưới.
 
 ---
 
