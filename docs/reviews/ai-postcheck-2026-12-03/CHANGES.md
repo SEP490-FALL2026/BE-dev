@@ -21,20 +21,22 @@ Fact `DEPT_HAS_EQUIVALENT` chỉ mang tên ứng dụng (`analysis-facts.service
 
 ## Spec thêm (`analysis-postcheck.policy.spec.ts`, nhóm "a department-equivalent fact that carries only the application name")
 
-| Ca                                                                                                   | Kết quả sau hậu kiểm   |
-| ---------------------------------------------------------------------------------------------------- | ---------------------- |
-| X04 (xin ChatGPT Plus, "Em dùng ChatGPT Plus ...", quote "ChatGPT Plus" và quote "ChatGPT")          | SILENT                 |
-| N03 (xin ChatGPT Team, "Em dùng ChatGPT để soạn tài liệu API ...")                                   | SILENT                 |
-| X13 (xin ChatGPT Team, "Em dùng ChatGPT Team ...")                                                   | SILENT                 |
-| N05 nguyên văn ("Em chưa dùng công cụ AI nào cho lập trình, cần ChatGPT Plus ...", model CONSISTENT) | SILENT                 |
-| Model SILENT                                                                                         | SILENT                 |
-| N02 (fact Google Workspace, xin Microsoft 365)                                                       | CONSISTENT, không đổi  |
-| CONTRADICTS cùng ứng dụng, quote chứa "ChatGPT"                                                      | CONTRADICTS, không đổi |
-| X03 (nhắc gói Team, fact nhãn trần)                                                                  | SILENT (kết quả mới)   |
-| `EQUIVALENT_ASSESSED` nhãn `ChatGPT (plan: Team)`, nhắc "ChatGPT Team"                               | CONSISTENT, không đổi  |
+| Ca                                                                                                   | Kết quả sau hậu kiểm             |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------- |
+| X04 (xin ChatGPT Plus, "Em dùng ChatGPT Plus ...", quote "ChatGPT Plus" và quote "ChatGPT")          | SILENT                           |
+| N03 (xin ChatGPT Team, "Em dùng ChatGPT để soạn tài liệu API ...")                                   | SILENT                           |
+| X13 (xin ChatGPT Team, "Em dùng ChatGPT Team ...")                                                   | SILENT                           |
+| N05 nguyên văn ("Em chưa dùng công cụ AI nào cho lập trình, cần ChatGPT Plus ...", model CONSISTENT) | SILENT                           |
+| Model SILENT                                                                                         | SILENT                           |
+| N02 (fact Google Workspace, xin Microsoft 365)                                                       | CONSISTENT, không đổi            |
+| CONTRADICTS cùng ứng dụng, quote chứa "ChatGPT"                                                      | CONTRADICTS, không đổi           |
+| X03 (nhắc gói Team, fact nhãn trần)                                                                  | SILENT (kết quả mới)             |
+| `EQUIVALENT_ASSESSED` nhãn `ChatGPT (plan: Team)`, nhắc "ChatGPT Team"                               | CONSISTENT, không đổi            |
+| Nhãn có bí danh `Microsoft 365 (aliases: ...)`, xin Microsoft 365                                    | SILENT                           |
+| Phiếu hai Request: fact của R002 so với phần mềm của R002, không phải R001                           | R001 giữ CONSISTENT, R002 SILENT |
 
 Chu trình đỏ/xanh: viết spec trước; trước khi sửa mã 6 ca đỏ (X04 x2, N03, X13, N05, X03), sau khi sửa tất cả xanh.
 
 ## Kiểm
 
-Xem báo cáo bàn giao: `tsc --noEmit`, `eslint` + `prettier --check` trên 3 file đổi, `jest src/modules/ai-assist` (35 suite, 465 test). Không chạy full suite (CI chạy). Dự báo "N03/X04/X13 đạt trọn" chỉ kiểm bằng spec; chưa chạy lại nhóm B với model thật.
+Đã chạy: `tsc --noEmit`, `eslint` + `prettier --check` trên các file đổi, `jest src/modules/ai-assist` (35 suite). Không chạy full suite (CI chạy). Dự báo "N03/X04/X13 đạt trọn" chỉ kiểm bằng spec; nhóm B được chạy lại với model thật sau đó.

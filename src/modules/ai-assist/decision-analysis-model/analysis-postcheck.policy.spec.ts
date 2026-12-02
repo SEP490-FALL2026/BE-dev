@@ -329,6 +329,45 @@ describe('analysis postcheck', () => {
       expect(relationOf(context, 'CONSISTENT', 'ChatGPT Team')).toEqual(silent);
     });
 
+    it('recognizes the requested application behind an alias list in the fact label', () => {
+      const label = 'Microsoft 365 (aliases: M365, Office 365, O365, MS365, Office365)';
+      const context = deptContext('Microsoft 365', 'Business Standard', 'Em dùng Microsoft 365 để làm báo cáo.', label);
+      expect(relationOf(context, 'CONSISTENT', 'Microsoft 365')).toEqual(silent);
+    });
+
+    it('compares the fact with the Request it belongs to, not with the first Request of a ticket', () => {
+      const context: AnalysisContextV2 = {
+        ...wire,
+        requests: [
+          { ...wire.requests[0], softwareName: 'Writer', reason: 'Em dùng ChatGPT để soạn tài liệu.' },
+          {
+            ...wire.requests[0],
+            ref: 'R002',
+            softwareName: 'ChatGPT',
+            planName: 'Plus',
+            reason: 'Em dùng ChatGPT Plus.',
+          },
+        ],
+        facts: [
+          { id: 'F01', code: 'DEPT_HAS_EQUIVALENT', requestRef: 'R001', label: 'ChatGPT' },
+          { id: 'F02', code: 'DEPT_HAS_EQUIVALENT', requestRef: 'R002', label: 'ChatGPT' },
+        ],
+        relationTasks: [
+          { key: 'R001_F01', requestRef: 'R001', factId: 'F01' },
+          { key: 'R002_F02', requestRef: 'R002', factId: 'F02' },
+        ],
+      };
+      const relations = {
+        R001_F01: { relation: 'CONSISTENT', quote: 'ChatGPT' },
+        R002_F02: { relation: 'CONSISTENT', quote: 'ChatGPT Plus' },
+      };
+      const readings = { ...fixture.readings, R002: { purpose: 'NO_TASK', quote: null } };
+      expect(postCheck(context, { ...fixture, readings, relations })?.relations).toEqual({
+        R001_F01: { relation: 'CONSISTENT', quote: 'ChatGPT' },
+        R002_F02: silent,
+      });
+    });
+
     it('still anchors the held plan when the fact label carries it (EQUIVALENT_ASSESSED)', () => {
       const context = deptContext(
         'ChatGPT',
