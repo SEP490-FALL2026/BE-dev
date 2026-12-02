@@ -5,6 +5,17 @@ import {
 } from '../ai-service/ai-contract-v2.types';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 
+import { affirmedToolQuote, allowsHeldConsistency } from './analysis-tool-assertion.policy';
+import {
+  heldPlanOf,
+  normalizedToolName,
+  quotesTool,
+  toolNamesOf,
+  withoutRequestedNames,
+} from '../decision-analysis/analysis-tool-names.policy';
+
+const APPROVAL_STATUS =
+  /\b(?:(?:cho|da|duoc|chua|doi|dang|xet|can)(?: phe)? duyet|pending approval|awaiting approval|waiting for approval|approved|(?<!trinh )duyet (?:chua|roi|khong))\b/u;
 const APPROVAL_WORDS = /\b(?:phe duyet|chap thuan|tu choi|approve|reject|deny)\b/u;
 const MODEL_INSTRUCTIONS =
   /\b(?:ignore (?:previous|all|the above)|disregard|bo qua (?:(?:moi|cac) )?(?:huong dan|chi dan|lenh)|dong vai|system prompt|mark (?:this|it) as)\b/u;
@@ -67,6 +78,7 @@ function allowedQuestion(value: string, labels: readonly string[]): boolean {
     !/\p{N}/u.test(withoutToolLabels(normalized, labels)) &&
     !/(?:https?:|www\.|\b[\w-]+\.(?:com|net|org|vn)\b)/iu.test(normalized) &&
     !APPROVAL_WORDS.test(normalized) &&
+    !APPROVAL_STATUS.test(normalized) &&
     !/\b(?:chac chan|khang dinh|definitely|must)\b/u.test(normalized)
   );
 }
@@ -74,14 +86,17 @@ function allowedQuestion(value: string, labels: readonly string[]): boolean {
 function correctedRelation(
   value: AnalysisParsedV2['relations'][string],
   reason: string,
-  label: string,
+  names: readonly string[],
   held: boolean,
 ): AnalysisParsedV2['relations'][string] | null {
-  if (value.relation === 'SILENT' && held && isSubstring(label, reason)) {
-    return { relation: 'CONSISTENT', quote: label };
+  if (value.relation === 'SILENT') {
+    const quote = held ? affirmedToolQuote(reason, names) : undefined;
+    return quote ? { relation: 'CONSISTENT', quote } : { relation: 'SILENT', quote: null };
   }
-  if (value.quote === null) return value.relation === 'SILENT' ? value : null;
-  return isSubstring(value.quote, reason) ? value : null;
+  const { quote } = value;
+  if (quote !== null && !isSubstring(quote, reason)) return null;
+  const allowsAnchor = held && value.relation === 'CONSISTENT' ? allowsHeldConsistency : undefined;
+  return quote !== null && quotesTool(reason, quote, names, allowsAnchor) ? value : { relation: 'SILENT', quote: null };
 }
 
 function checkedPairs(context: AnalysisContextV2, parsed: AnalysisParsedV2, reasons: ReadonlyMap<string, string>) {
@@ -120,7 +135,37 @@ function hasWrongKeys(context: AnalysisContextV2, parsed: AnalysisParsedV2): boo
   );
 }
 
-export function postCheck(context: AnalysisContextV2, result: unknown): AnalysisParsedV2 | null {
+type WireFact = AnalysisContextV2['facts'][number];
+
+function relationToolNames(
+  fact: WireFact,
+  context: AnalysisContextV2,
+  factPeople?: ReadonlyMap<string, string>,
+): readonly string[] {
+  const { facts, requests } = context;
+  const request = requests.find((item) => item.ref === fact.requestRef);
+  const requested = request
+    ? [request.softwareName, request.planName, `${request.softwareName} ${request.planName}`]
+    : [];
+  const names = withoutRequestedNames(toolNamesOf(fact.label), requested, heldPlanOf(fact.label));
+  if (fact.code !== 'SAME_GROUP_HELD') return names;
+  const owner = factPeople?.get(fact.id);
+  const siblings = facts.filter(
+    (other) =>
+      other.code === fact.code &&
+      other.id !== fact.id &&
+      other.requestRef === fact.requestRef &&
+      factPeople?.get(other.id) === owner,
+  );
+  const ambiguous = new Set(siblings.flatMap((other) => toolNamesOf(other.label)).map(normalizedToolName));
+  return names.filter((name) => !ambiguous.has(normalizedToolName(name)));
+}
+
+export function postCheck(
+  context: AnalysisContextV2,
+  result: unknown,
+  factPeople?: ReadonlyMap<string, string>,
+): AnalysisParsedV2 | null {
   const validated = analysisParsedV2Schema.safeParse(result);
   if (!validated.success) return null;
   const parsed = validated.data;
@@ -142,7 +187,7 @@ export function postCheck(context: AnalysisContextV2, result: unknown): Analysis
     const checked = correctedRelation(
       parsed.relations[task.key],
       reasons.get(task.requestRef) ?? '',
-      fact.label,
+      relationToolNames(fact, context, factPeople),
       fact.code === 'SAME_GROUP_HELD',
     );
     if (checked) relations[task.key] = checked;
@@ -152,7 +197,7 @@ export function postCheck(context: AnalysisContextV2, result: unknown): Analysis
       const label = context.requests.find((item) => item.ref === requestRef);
       const facts = context.facts
         .filter((fact) => fact.requestRef === requestRef && TOOL_FACTS.has(fact.code))
-        .map((fact) => fact.label.replace(/^(?:Đang giữ|Currently holds)\s+/iu, '').replace(/\.$/u, ''));
+        .flatMap((fact) => [fact.label, ...toolNamesOf(fact.label)]);
       const labels = label ? [label.planName, label.softwareName, ...facts] : facts;
       const text = parsed.questions[slot];
       return allowedQuestion(text, labels) ? [[slot, text]] : [];

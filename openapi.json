@@ -85882,7 +85882,7 @@
         },
         "responses": {
           "202": {
-            "description": "Queues the uploaded PDF for reading. An existing reading of the same file in the selected mode is returned.",
+            "description": "Queues the uploaded PDF or PNG/JPEG image for reading. An existing reading of the same file in the selected mode is returned.",
             "content": {
               "application/json": {
                 "schema": {
@@ -85980,18 +85980,18 @@
             }
           },
           "404": {
-            "description": "The uploaded PDF is unavailable to the caller.",
+            "description": "The uploaded invoice file is unavailable to the caller.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
                 "examples": {
                   "INVOICE_READING.DOCUMENT_NOT_FOUND": {
-                    "summary": "There is no such uploaded PDF.",
+                    "summary": "There is no such uploaded invoice file.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "INVOICE_READING.DOCUMENT_NOT_FOUND",
-                        "message": "There is no such uploaded PDF.",
+                        "message": "There is no such uploaded invoice file.",
                         "requestId": "req_example"
                       }
                     }
@@ -86061,12 +86061,12 @@
                     }
                   },
                   "INVOICE_READING.FILE_TOO_LARGE": {
-                    "summary": "The PDF exceeds 5 MiB.",
+                    "summary": "The invoice file exceeds 5 MiB.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "INVOICE_READING.FILE_TOO_LARGE",
-                        "message": "The PDF exceeds 5 MiB.",
+                        "message": "The invoice file exceeds 5 MiB.",
                         "requestId": "req_example"
                       }
                     }
@@ -86152,7 +86152,7 @@
           }
         },
         "security": [{ "bearer": [] }],
-        "summary": "Read a purchase invoice PDF",
+        "summary": "Read a purchase invoice PDF or PNG/JPEG image",
         "tags": ["purchase-invoice-readings"]
       }
     },
@@ -86209,7 +86209,7 @@
             }
           },
           "403": {
-            "description": "Only IT administrators can read invoice PDFs.",
+            "description": "Only IT administrators can read invoice files.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -145541,6 +145541,12 @@
                   "status": { "type": "string", "enum": ["PENDING", "RUNNING", "COMPLETED", "NOT_READABLE", "FAILED"] },
                   "simulated": { "type": "boolean" },
                   "errorCode": { "type": "string", "nullable": true },
+                  "textSource": {
+                    "type": "string",
+                    "enum": ["PDF_TEXT", "OCR", null],
+                    "description": "Source of the extracted text. Review all OCR fields.",
+                    "nullable": true
+                  },
                   "result": {
                     "type": "object",
                     "properties": {
@@ -145769,7 +145775,7 @@
                     "nullable": true
                   }
                 },
-                "required": ["id", "documentId", "status", "simulated", "errorCode", "result"],
+                "required": ["id", "documentId", "status", "simulated", "errorCode", "textSource", "result"],
                 "additionalProperties": false
               }
             },

@@ -99,6 +99,7 @@ export function simulatedInvoiceAnswer(
   return {
     ...simulatedV2Envelope(request.invocationId, elapsedMs),
     schemaVersion: 'inv-schema-v1',
+    textSource: request.document.mediaType === 'application/pdf' ? 'PDF_TEXT' : 'OCR',
     parsed,
     rawResponse: JSON.stringify(parsed),
   };

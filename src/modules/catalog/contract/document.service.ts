@@ -25,6 +25,7 @@ import {
   assertPurposeAvailable,
   assertUploadMatches,
   contentMatchesType,
+  isPurchaseDocumentMediaType,
   isStorageObjectChanged as isChanged,
   isStorageObjectMissing as isNotFound,
   SIGNATURE_PREFIX_BYTES,
@@ -398,7 +399,7 @@ export class DocumentService {
       document.uploadedByAppUserId !== appUserId ||
       document.purpose !== 'PURCHASE_DOCUMENT' ||
       (document.status !== 'PENDING_ATTACH' && document.status !== 'READY') ||
-      document.contentType !== 'application/pdf' ||
+      !isPurchaseDocumentMediaType(document.contentType) ||
       document.finalObjectKey === null
     )
       return null;
@@ -406,6 +407,7 @@ export class DocumentService {
     const key = document.finalObjectKey;
     return {
       organizationId: organization.id,
+      mediaType: document.contentType,
       sizeBytes: document.sizeBytes,
       readBytes: (maxBytes: number) => this.storage.readPrefix(key, Math.min(document.sizeBytes, maxBytes)),
     };

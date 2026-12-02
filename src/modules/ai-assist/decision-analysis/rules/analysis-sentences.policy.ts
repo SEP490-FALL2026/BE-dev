@@ -37,7 +37,7 @@ export function sentenceOf(finding: AnalysisFinding, facts: AnalysisFacts, local
 const questions: Partial<Record<FindingCode, string>> = {
   DUP_HELD_UNUSED: 'Vì sao quyền đang giữ chưa dùng được cho công việc này?',
   DUP_HELD: 'Gói đang giữ chưa đáp ứng phần nào của công việc?',
-  DUP_OPEN: 'Hai Request này phục vụ những công việc nào khác nhau?',
+  DUP_OPEN: 'Tại sao cần thêm công cụ này khi đang có yêu cầu khác cùng nhóm?',
   DEPT_HAS_EQUIVALENT: 'Công cụ tương đương còn thiếu chức năng nào?',
   REASON_NO_TASK: 'Bạn sẽ dùng phần mềm để thực hiện công việc cụ thể nào?',
   REASON_CONTRADICTS_DATA: 'Bạn cần dùng phần mềm trong thời hạn nào?',
@@ -46,7 +46,7 @@ const questions: Partial<Record<FindingCode, string>> = {
 const englishQuestions: Partial<Record<FindingCode, string>> = {
   DUP_HELD_UNUSED: 'Why is the current entitlement unsuitable for this work?',
   DUP_HELD: 'Which parts of the work does the current plan leave uncovered?',
-  DUP_OPEN: 'What different work will these two requests support?',
+  DUP_OPEN: 'Why do you need this additional tool when you already have another request in the same group?',
   DEPT_HAS_EQUIVALENT: 'Which capabilities are missing from the equivalent tool?',
   REASON_NO_TASK: 'What specific work will you use this software for?',
   REASON_CONTRADICTS_DATA: 'How long do you need the software?',

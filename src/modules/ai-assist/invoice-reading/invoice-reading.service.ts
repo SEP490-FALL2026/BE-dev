@@ -20,6 +20,7 @@ import {
   INVOICE_READING_RATE_WINDOW_MS,
   isTransientInvoiceReadingError,
   subscriptionOf,
+  textSourceOf,
 } from './invoice-reading.types';
 
 @Injectable()
@@ -91,8 +92,10 @@ export class InvoiceReadingService {
     const fields = fieldsOf(row);
     if (!fields) return row;
     await this.queue.addSubscriptionSuggestions(row.organizationId, subscriptionId, fields, tx);
+    const textSource = textSourceOf(row);
     return this.readings.retarget(tx, row.id, input.kind, {
       ...fields,
+      ...(textSource ? { textSource } : {}),
       ...(subscriptionId === undefined ? {} : { subscriptionId }),
     });
   }
@@ -101,6 +104,7 @@ export class InvoiceReadingService {
     const original = await this.readings.findOwned(id, actor.appUserId);
     if (!original) throw new InvoiceReadingError('NOT_FOUND');
     const row = await this.currentReading(original);
+    const result = fieldsOf(row);
     return {
       reading: {
         id: original.id,
@@ -113,7 +117,8 @@ export class InvoiceReadingService {
             : row.errorCode === CONFIGURATION_DEFERRAL_EXPIRED
               ? CONFIGURATION_DEFERRAL
               : row.errorCode,
-        result: fieldsOf(row),
+        textSource: textSourceOf(row) ?? (result && row.errorCode === null ? 'PDF_TEXT' : null),
+        result,
       },
     };
   }

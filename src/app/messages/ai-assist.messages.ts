@@ -33,10 +33,10 @@ export const AI_ASSIST_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>
     en: 'An employee is required for a group request.',
   },
   'INVOICE_READING.DOCUMENT_NOT_FOUND': {
-    vi: 'Không tìm thấy tệp PDF đã tải lên.',
-    en: 'There is no such uploaded PDF.',
+    vi: 'Không tìm thấy tệp hóa đơn đã tải lên.',
+    en: 'There is no such uploaded invoice file.',
   },
-  'INVOICE_READING.FILE_TOO_LARGE': { vi: 'Tệp PDF vượt quá 5 MiB.', en: 'The PDF exceeds 5 MiB.' },
+  'INVOICE_READING.FILE_TOO_LARGE': { vi: 'Tệp hóa đơn vượt quá 5 MiB.', en: 'The invoice file exceeds 5 MiB.' },
   'INVOICE_READING.NOT_FOUND': { vi: 'Không tìm thấy lần đọc hóa đơn.', en: 'There is no such invoice reading.' },
 };
 

@@ -1,14 +1,16 @@
 import { Logger } from '@nestjs/common';
 import { readFileSync } from 'node:fs';
 import { businessDateAt } from '../../../core/business-date';
+import type { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { CatalogApi } from '../../catalog/public/catalog.api';
 import type { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import type { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { invoiceExtractionResponseV2Schema } from '../ai-service/ai-contract-v2.types';
+import { HttpAiServiceClient } from '../ai-service/ai-service-client.service';
 import { AiServiceContextRejectedError } from '../ai-service/ai-service.errors';
 import type { AiServiceClients } from '../ai-service/ai-service-clients.service';
-import type { InvoiceReadingRepo } from '../invocation/invoice-reading.repo';
+import { InvoiceReadingRepo, type InvoiceReadingRecord } from '../invocation/invoice-reading.repo';
 import type { ProviderModeService } from '../invocation/provider-mode.service';
 import type { InvoiceReadingInvocationService } from './invoice-reading-invocation.service';
 import { InvoiceReadingRunService } from './invoice-reading-run.service';
@@ -24,7 +26,10 @@ const row = {
   requestedByAppUserId: 'account',
 };
 
-function setup(response = fixture) {
+function setup(response = fixture, timeoutMs = 120_000, mediaType = 'application/pdf') {
+  const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+  const readings = new InvoiceReadingRepo({ purchaseInvoiceReading: { updateMany } } as unknown as PrismaService);
+  const claimNext = jest.spyOn(readings, 'claimNext').mockResolvedValue(row as InvoiceReadingRecord);
   const readInvoice = jest.fn().mockResolvedValue(response);
   const finish = jest.fn<void, Parameters<InvoiceReadingInvocationService['finish']>>();
   const today = jest.fn(() => Promise.resolve(businessDateAt(new Date(Date.now()), 'Asia/Ho_Chi_Minh')));
@@ -33,6 +38,7 @@ function setup(response = fixture) {
       readPurchaseDocument: () =>
         Promise.resolve({
           organizationId: 'org',
+          mediaType,
           sizeBytes: 5,
           readBytes: () => Promise.resolve(Buffer.from('%PDF-')),
         }),
@@ -42,10 +48,10 @@ function setup(response = fixture) {
     } as unknown as IdentityAccessApi,
     { getValue: () => Promise.resolve('ON'), today } as unknown as OperatingParametersApi,
     { current: () => Promise.resolve('MODEL') } as unknown as ProviderModeService,
-    { claimNext: () => Promise.resolve(row) } as unknown as InvoiceReadingRepo,
+    readings,
     {
       forMode: () => ({ warmup: () => Promise.resolve(), readInvoice }),
-      timeoutMs: () => 120_000,
+      timeoutMs: () => timeoutMs,
     } as unknown as AiServiceClients,
     {
       expire: jest.fn(),
@@ -54,10 +60,72 @@ function setup(response = fixture) {
     } as unknown as InvoiceReadingInvocationService,
     {} as SubscriptionPeriodApi,
   );
-  return { service, readInvoice, finish, today };
+  return { service, readInvoice, finish, today, claimNext, updateMany };
 }
 
 describe('invoice reading worker', () => {
+  it('records AI.PROVIDER_TIMEOUT when the invoice deadline aborts a hanging provider', async () => {
+    const { service, readInvoice, finish } = setup(fixture, 10);
+    const client = new HttpAiServiceClient(
+      { baseUrl: 'http://ai.internal', token: 'test-token', timeoutMs: 5_000 },
+      {
+        fetch: (_url, { signal }) =>
+          new Promise<Response>((_resolve, reject) => {
+            signal?.addEventListener('abort', () => reject(signal.reason as Error));
+          }),
+      },
+    );
+    readInvoice.mockImplementation(client.readInvoice.bind(client));
+    const keepAlive = setTimeout(() => undefined, 2_000);
+    try {
+      await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
+      expect(finish.mock.calls[0][3].outcome).toMatchObject({ status: 'FAILED', errorCode: 'AI.PROVIDER_TIMEOUT' });
+    } finally {
+      clearTimeout(keepAlive);
+    }
+  });
+
+  it('fails queued model readings immediately while the circuit is open', async () => {
+    const { service, claimNext, updateMany, readInvoice } = setup();
+    claimNext.mockResolvedValueOnce(null);
+    await expect(service.runWithOpenCircuit(new AbortController().signal)).resolves.toBe(false);
+    expect(claimNext).toHaveBeenCalledWith('SIMULATED');
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { providerMode: 'MODEL', status: 'PENDING' },
+      data: { status: 'FAILED', errorCode: 'AI.PROVIDER_UNAVAILABLE', finishedAt: expect.any(Date) as Date },
+    });
+    expect(readInvoice).not.toHaveBeenCalled();
+  });
+
+  it.each(['image/png', 'image/jpeg', 'application/pdf'])(
+    'keeps all OCR cells at NEEDS_CHECK for %s',
+    async (mediaType) => {
+      const response = { ...fixture, textSource: 'OCR' as const };
+      const { service, readInvoice, finish } = setup(response, 120_000, mediaType);
+      await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
+      expect(readInvoice).toHaveBeenLastCalledWith(
+        expect.objectContaining({ document: { mediaType, contentBase64: 'JVBERi0=' } }),
+        expect.any(AbortSignal),
+      );
+      const result = finish.mock.calls[0][3];
+      expect(result).toMatchObject({
+        state: 'COMPLETED',
+        textSource: 'OCR',
+        fields: { fields: { unitPriceOriginal: { status: 'NEEDS_CHECK', value: '12' } } },
+      });
+      expect(JSON.stringify(result.fields)).not.toContain('VERIFIED');
+    },
+  );
+
+  it('fails closed when the provider omits OCR provenance for an image', async () => {
+    const { service, finish } = setup({ ...fixture, textSource: undefined }, 120_000, 'image/png');
+    await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
+    expect(finish.mock.calls[0][3]).toMatchObject({
+      outcome: { errorCode: 'AI.OUTPUT_INVALID' },
+      fields: { fields: { unitPriceOriginal: { status: 'NOT_FOUND', value: null } } },
+    });
+  });
+
   it('uses English for the verified USD golden extraction and verifies the original unit price', async () => {
     const { service, readInvoice, finish } = setup();
     await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
