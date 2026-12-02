@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
+import { invoiceTextSourceSchema } from '../ai-service/ai-contract-v2.types';
 import { invoiceFieldsSchema } from './invoice-span.policy';
 
 const status = z.enum(['PENDING', 'RUNNING', 'COMPLETED', 'NOT_READABLE', 'FAILED']);
@@ -29,6 +30,7 @@ export class InvoiceReadingResponseDto extends createZodDto(
         status,
         simulated: z.boolean(),
         errorCode: z.string().nullable(),
+        textSource: invoiceTextSourceSchema.nullable().describe('Source of the extracted text. Review all OCR fields.'),
         result: invoiceFieldsSchema.nullable(),
       }),
     }),

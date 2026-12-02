@@ -96,6 +96,12 @@ export const CORE_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     resourceTypes: ['BudgetCycle'],
   },
   {
+    action: 'DEMO_DATASET.PLACEMENT_BACKDATED',
+    label: 'Lùi ngày bắt đầu xếp phòng của một nhân viên mẫu trong bộ dữ liệu demo',
+    module: 'installation',
+    resourceTypes: ['Employee'],
+  },
+  {
     action: 'INSTALLATION.COST_CENTER_CREATED',
     label: 'Tạo Cost Center khởi tạo khi cài đặt hệ thống (cài đặt cũ)',
     module: 'installation',

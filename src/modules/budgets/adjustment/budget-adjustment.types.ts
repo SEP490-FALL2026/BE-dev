@@ -26,7 +26,7 @@ export type ShapeRefusal =
   | 'AMOUNT_NOT_POSITIVE';
 
 /**
- * What a Cost Center that gives money stands on: its effective base and reserve, what it has used (what was spent plus what its commitments still hold, the same figure the check of a
+ * What a Cost Center that gives money stands on: its effective base (the base after the adjustment is checked against the forecast floor) and reserve (used only for `COST_CENTER_CHANGE`), what it has used (what was spent plus what its commitments still hold, the same figure the check of a
  * Request reads) and the forecast of the end of the year of the review (`RV-1`).
  */
 export interface CostCenterPosition {

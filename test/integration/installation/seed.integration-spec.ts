@@ -1,4 +1,4 @@
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
+import { INSTALLATION, INSTALLATION_OPTIONS } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -11,7 +11,7 @@ import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
-import { SHARED_DEMO_V5_REQUEST_STATES } from '../../support/seed-demo-v5-states';
+import { R52_STATES, requestStatesWithoutR52, SHARED_DEMO_V5_REQUEST_STATES } from '../../support/seed-demo-v5-states';
 
 /**
  * `pnpm ops:seed` against a real installation: the whole application listens on a disposable PostgreSQL, the
@@ -101,7 +101,11 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
     try {
       await install
         .get(InstallationApi)
-        .install({ ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-SEED' }, SEED_PASSWORD);
+        .install(
+          { ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-SEED' },
+          SEED_PASSWORD,
+          INSTALLATION_OPTIONS,
+        );
     } finally {
       await install.close();
     }
@@ -178,36 +182,34 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
     expect(resumed.steps.filter((step) => step.status !== 'done' && step.status !== 'present')).toEqual([]);
     expect(resumed.exitCode).toBe(0);
     // The Requests of the person who leaves suddenly (R48 to R50) are closed by IT in the second moment of the seed, not by a sweep.
-    expect(await requestStates()).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
-    // Every department with a Cost Center and a head holds the approved budget of this year (BM-10 → version → decision); of next year
-    // each department of the fixture stands at its stage (DEMO-15) and the cycle of the year after stays open.
+    const states = requestStatesWithoutR52(await requestStates());
+    expect(states.rest).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
+    expect(R52_STATES).toContain(states.r52);
+    // Every department with a Cost Center and a head holds the approved budget of this year (BM-10 → version → decision); of next year there is no
+    // version (Owner 02/12/2026): the heads sent BM-10 and the cycle is locked so Finance builds the versions the same day.
     const year = new Date().getFullYear();
     const versions = await ctx.sql.query<{ code: string; year: number; state: string }>(
       `SELECT c.code, v.year, v.state::text AS state FROM budget_versions v JOIN cost_centers c ON c.id = v.cost_center_id
         ORDER BY v.year, c.code`,
     );
     const unitOf = (code: string) => SHARED_DEMO_V5.departments.find((d) => d.code === code)?.costCenter?.code ?? '';
-    const versionState = { APPROVED: 'APPROVED', VERSION_SENT: 'SENT', VERSION_RETURNED: 'CHANGES_REQUESTED' } as const;
     expect(versions.rows).toEqual([
       ...SHARED_DEMO_V5.budgets
         .map((b) => ({ code: unitOf(b.department), year, state: 'APPROVED' }))
-        .sort((a, b) => a.code.localeCompare(b.code)),
-      ...SHARED_DEMO_V5.nextYear
-        .flatMap((n) =>
-          n.stage === 'PROPOSAL_SUBMITTED' || n.stage === 'PROPOSAL_RETURNED'
-            ? []
-            : [{ code: unitOf(n.department), year: year + 1, state: versionState[n.stage] }],
-        )
         .sort((a, b) => a.code.localeCompare(b.code)),
     ]);
     const proposals = await ctx.sql.query<{ code: string; state: string }>(
       `SELECT c.code, p.state::text AS state FROM budget_proposals p JOIN cost_centers c ON c.id = p.cost_center_id
         WHERE p.year = $1 AND p.state = 'SUBMITTED' ORDER BY c.code`,
-      [year + 2],
+      [year + 1],
     );
-    // v5 leaves no BM-10 waiting for Finance in the cycle of the year after.
-    expect(proposals.rows).toEqual([]);
-    // All three cycles are opened (`QĐ-111z`); the year and the next hold versions, so they are locked for good (their deadline has passed), and the one after is still taking proposals.
+    // The BM-10 of the three heads wait for Finance in the cycle of the next year (Owner 02/12/2026); ITO has no head and sent none; there is no cycle after it.
+    expect(proposals.rows).toEqual([
+      { code: unitOf('DES'), state: 'SUBMITTED' },
+      { code: unitOf('ENG'), state: 'SUBMITTED' },
+      { code: unitOf('FIN'), state: 'SUBMITTED' },
+    ]);
+    // Both cycles are opened (`QĐ-111z`) and locked for good (their deadline has passed, the one of the next year moved to yesterday so Finance can send a version the same day).
     const cycles = await ctx.sql.query<{ year: number; opened: boolean; locked: boolean }>(
       `SELECT year, opened_at IS NOT NULL AS opened,
               submission_deadline < (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS locked
@@ -216,7 +218,6 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
     expect(cycles.rows).toEqual([
       { year, opened: true, locked: true },
       { year: year + 1, opened: true, locked: true },
-      { year: year + 2, opened: true, locked: false },
     ]);
     // Heads hold MANAGER as a direct grant and the spending approver holds SPENDING_APPROVER, nothing derived (QĐ-93a).
     const grants = await ctx.sql.query<{ code: string; role: string }>(
@@ -290,8 +291,8 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
   }, 300000);
 
   it('reports a record of the dataset changed since as a conflict, and leaves it as it was', async () => {
-    // An IT Admin publishes an allowlist with one tool of the two (v5 declares no tax profile any more, Owner 02/12/2026, so the allowlist
-    // is the record that drifts): the dataset's record no longer matches the fixture.
+    // An IT Admin publishes an allowlist with one more tool than the dataset declares (v5 declares no tax profile any more, Owner 02/12/2026, so the
+    // allowlist is the record that drifts): the dataset's record no longer matches the fixture.
     const itAdmin = await request(ctx.app.getHttpServer())
       .post('/api/v1/auth/login')
       .send({ email: 'quan.ly@saoviet.example', password: secrets.demoAccountPassword });
@@ -301,13 +302,17 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
       .set('Authorization', `Bearer ${itToken}`)
       .expect(200);
     const tools = (entries.body as { data: { items: Array<{ key: string; application: { id: string } }> } }).data.items;
-    expect(tools).toHaveLength(2);
+    expect(tools.map((tool) => tool.key)).toEqual(['CODEX']);
+    const other = await ctx.sql.query<{ id: string }>(`SELECT id FROM applications WHERE name = 'Jira'`);
     await request(ctx.app.getHttpServer())
       .post('/api/v1/collector-allowlist-versions')
       .set('Authorization', `Bearer ${itToken}`)
       .send({
         reason: 'Đổi tay sau seed',
-        aiTools: [{ tool: tools[0].key, applicationId: tools[0].application.id }],
+        aiTools: [
+          { tool: tools[0].key, applicationId: tools[0].application.id },
+          { tool: 'CLAUDE_CODE', applicationId: other.rows[0].id },
+        ],
       })
       .expect(201);
     const before = await businessRows();

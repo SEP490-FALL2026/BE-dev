@@ -139,4 +139,19 @@ describe('first placement (integration)', () => {
     expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409]);
     expect((await h.ctx.sql.query('SELECT id FROM employee_placements WHERE employee_id = $1', [id])).rowCount).toBe(1);
   });
+
+  // QĐ-87c (Owner 02/12/2026): the Super Admin places others for the first time, never their own record, and the refusal comes before any other (here the record is placed already).
+  it('refuses the Super Admin the first placement of their own record, before the placement it already has is looked at', async () => {
+    const department = h.dataOf(await h.createDepartment(h.departmentBody({ code: 'P-SELF' })).expect(201));
+    const today = await h.ctx.app.get(OrganizationReadApi).businessToday();
+
+    const refused = await h
+      .api()
+      .post(`/api/v1/employees/${h.seed.superAdmin.employeeId}/first-placements`)
+      .set(h.asAdmin())
+      .send({ departmentId: department.id, effectiveFrom: today })
+      .expect(403);
+
+    expect(h.errorOf(refused).code).toBe('EMPLOYEE.SELF_CHANGE_FORBIDDEN');
+  });
 });

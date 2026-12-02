@@ -10,10 +10,14 @@ import { CatalogApi } from '../../catalog/public/catalog.api';
 import { LicensingOpenGrantsApi } from '../../licensing/public/licensing-open-grants.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
-import { YearStartCommitmentsRepo, type YearStartCandidate } from './year-start-commitments.repo';
+import { YearStartCommitmentsRepo, keptLinesOfGroups, type YearStartCandidate } from './year-start-commitments.repo';
 import {
   YEAR_START_PLAN_KINDS,
-  approvalMonthlyFromSaved,
+  approvalPriceOfRequest,
+  isPerpetualRequest,
+  isStalePerpetualGroup,
+  keptNumberOf,
+  seatApprovalPrice,
   bearingDepartmentOf,
   buildK1ChainMapping,
   judgeYearStart,
@@ -62,11 +66,7 @@ export interface YearStartJudgedBatch {
   ignored: IgnoredSaved[];
 }
 
-/**
- * The price of a seat each request counted with at its approval, in dong (`unit_price_minor` and `billing_cycle` of the request): a seat that
- * closes before its term is counted at it, not at the price of 01/01 (`QĐ-111ak`). Null for a request that carries none, or carries it in
- * another currency: such a number is never read as dong (`QĐ-111an`).
- */
+/** The price of a seat each request counted with at its approval (`QĐ-111ak`), by request. */
 function approvalPriceOf(
   candidates: readonly YearStartCandidate[],
 ): (requestId: string) => YearStartSeat['approvalPrice'] {
@@ -74,17 +74,8 @@ function approvalPriceOf(
 
   return (requestId) => {
     const request = byId.get(requestId);
-    if (
-      !request ||
-      request.amountCurrency !== DONG ||
-      request.monthlyPriceMinor === null ||
-      request.monthlyPriceMinor === undefined
-    ) {
-      return null;
-    }
-    const unitPrice = { amountMinor: request.unitPriceMinor ?? request.monthlyPriceMinor, currency: DONG };
 
-    return { unitPrice, monthlyPriceMinor: request.monthlyPriceMinor, billingCycle: request.billingCycle };
+    return request ? approvalPriceOfRequest(request) : null;
   };
 }
 
@@ -356,16 +347,7 @@ export class YearStartCommitmentsBatchService {
       ...(await this.unclaimedSeatsOf(tx, candidates, year, keptOf)),
       ...(await this.grantedSeatsOf(tx, candidates, year, keptOf, confirmedInvoices)),
     ]) {
-      const savedMonthly =
-        !seat.termLimited && seat.savedMinor !== null ? approvalMonthlyFromSaved(seat.savedMinor) : null;
-      const approvalPrice =
-        savedMonthly !== null
-          ? {
-              unitPrice: { amountMinor: savedMonthly, currency: DONG },
-              monthlyPriceMinor: savedMonthly,
-              billingCycle: 'MONTHLY' as const,
-            }
-          : priceOf(requestId);
+      const approvalPrice = seatApprovalPrice(seat, priceOf(requestId));
       seats.set(requestId, [...(seats.get(requestId) ?? []), { ...seat, approvalPrice }]);
     }
 
@@ -382,26 +364,14 @@ export class YearStartCommitmentsBatchService {
     year: number,
   ): Promise<{ keptOf: KeptOf; ignored: IgnoredSaved[] }> {
     const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
-    const isPerpetual = (candidate: YearStartCandidate) =>
-      candidate.termMonths === null && candidate.expectedEndDate === null;
+    const isPerpetual = isPerpetualRequest;
     const groupIds = candidates
       .filter((candidate) => candidate.type === 'GROUP_GRANT')
       .map((candidate) => candidate.id);
     const stalePerpetualGroupIds = candidates
-      .filter(
-        (candidate) =>
-          candidate.type === 'GROUP_GRANT' &&
-          isPerpetual(candidate) &&
-          candidate.budgetYear !== null &&
-          candidate.budgetYear < year - 1,
-      )
+      .filter((candidate) => isStalePerpetualGroup(candidate, year))
       .map((candidate) => candidate.id);
-    const keptLines = await this.repo.keptNextYearOfLines(tx, groupIds, year);
-    if (stalePerpetualGroupIds.length > 0) {
-      for (const [reqId, lines] of await this.repo.keptPerpetualLines(tx, stalePerpetualGroupIds, year)) {
-        keptLines.set(reqId, lines);
-      }
-    }
+    const keptLines = await keptLinesOfGroups(this.repo, tx, candidates, year);
     const foreignLines = [
       ...(await this.repo.foreignKeptNextYearOfLines(tx, groupIds, year)),
       ...(stalePerpetualGroupIds.length > 0
@@ -429,10 +399,8 @@ export class YearStartCommitmentsBatchService {
     const keptOf: KeptOf = (requestId, employeeId) => {
       const request = byId.get(requestId);
       if (request === undefined) return null;
-      if (request.type === 'GROUP_GRANT') return keptLines.get(requestId)?.get(employeeId ?? '') ?? null;
-      const applicableYear = isPerpetual(request) || request.budgetYear === year - 1;
 
-      return applicableYear && request.amountCurrency === DONG ? request.nextYearAmountMinor : null;
+      return keptNumberOf(request, { year, employeeId, groupLines: keptLines.get(requestId) });
     };
 
     return { keptOf, ignored };

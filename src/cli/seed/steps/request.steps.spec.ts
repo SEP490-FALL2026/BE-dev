@@ -2,7 +2,9 @@ import { grantChecklistBody } from './request-actions';
 import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
 import type { DemoRunContext } from '../demo-run.types';
 import { emptyIds } from '../demo-run.types';
-import { requestSteps, requestTextOf, termBody } from './request.steps';
+import { closedBySystemOutcome, requestSteps, requestTextOf, termBody } from './request.steps';
+import type { RequestWire } from './request-actions';
+import type { DemoRequestScenario } from '../fixture/demo-fixture.types';
 
 /** QĐ-111i (RQ-2): a request names the time of use in months; there is no end date to send (a body with `expectedEndDate` is a 422). */
 describe('the time of use a scenario request sends', () => {
@@ -131,5 +133,46 @@ describe('the first moment of a scenario that has a second one', () => {
 
     expect(outcome.status).toBe('conflict');
     expect(outcome.detail).toContain('AWAITING_SPEND_SUBMISSION');
+  });
+});
+
+/** A job closes a request after the seed ends; a rerun must not read that as a request that went wrong (`--continue` stays exit 2). */
+describe('a request the system closes after the seed (closedBySystem)', () => {
+  const scenario = (closedBySystem?: DemoRequestScenario['closedBySystem']): DemoRequestScenario => ({
+    key: 'R52',
+    requester: 'NV-ENG6',
+    plan: 'slack-pro',
+    termMonths: null,
+    target: 'AWAITING_EXECUTION',
+    closedBySystem,
+    reason: 'x',
+    summary: 'x',
+  });
+  const wire = (state: string, cause?: string): RequestWire =>
+    ({ id: 'id', state, cancellation: cause ? { cause } : null }) as unknown as RequestWire;
+
+  it('is present when it is CANCELLED for exactly the cause the job gives, though its target is an earlier state', () => {
+    const outcome = closedBySystemOutcome(
+      scenario('SYSTEM_BENEFICIARY_LEFT'),
+      wire('CANCELLED', 'SYSTEM_BENEFICIARY_LEFT'),
+    );
+
+    expect(outcome?.status).toBe('present');
+  });
+
+  it('is a conflict when it is CANCELLED for another cause, the IT Admin closing it included', () => {
+    expect(
+      closedBySystemOutcome(scenario('SYSTEM_BENEFICIARY_LEFT'), wire('CANCELLED', 'BENEFICIARY_LEFT'))?.status,
+    ).toBe('conflict');
+    expect(
+      closedBySystemOutcome(scenario('SYSTEM_BENEFICIARY_LEFT'), wire('CANCELLED', 'SYSTEM_BENEFICIARY_TRANSFERRED'))
+        ?.status,
+    ).toBe('conflict');
+    expect(closedBySystemOutcome(scenario('SYSTEM_BENEFICIARY_LEFT'), wire('CANCELLED'))?.status).toBe('conflict');
+  });
+
+  it('goes on as before when it is not cancelled yet, or when the scenario names no closing by the system', () => {
+    expect(closedBySystemOutcome(scenario('SYSTEM_BENEFICIARY_LEFT'), wire('EXECUTING'))).toBeNull();
+    expect(closedBySystemOutcome(scenario(), wire('CANCELLED', 'SYSTEM_BENEFICIARY_LEFT'))).toBeNull();
   });
 });

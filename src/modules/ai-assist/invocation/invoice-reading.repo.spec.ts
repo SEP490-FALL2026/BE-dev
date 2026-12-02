@@ -14,6 +14,14 @@ describe('InvoiceReadingRepo claim', () => {
     expect(sql).toContain("AND status='PENDING' RETURNING");
   });
 
+  it('claims simulated readings by provider mode while the model circuit is open', async () => {
+    const query = jest.fn<Promise<never[]>, [Prisma.Sql]>(() => Promise.resolve([]));
+    const repo = new InvoiceReadingRepo({ $queryRaw: query } as unknown as PrismaService);
+    await expect(repo.claimNext('SIMULATED')).resolves.toBeNull();
+    expect(query.mock.calls[0][0].sql).toContain('AND provider_mode=?::"AiProviderMode"');
+    expect(query.mock.calls[0][0].values).toEqual(['SIMULATED']);
+  });
+
   it('only selects completed MODEL readings for reconciliation', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const repo = new InvoiceReadingRepo({ purchaseInvoiceReading: { findMany } } as unknown as PrismaService);

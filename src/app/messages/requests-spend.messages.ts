@@ -53,6 +53,11 @@ export const REQUESTS_SPEND_ERROR_MESSAGES: Readonly<Record<string, UserMessageE
     en: 'The selected purchase lines on the invoice are invalid.',
     rawEnDefaults: ['The purchase invoice was refused: INVALID_LINE_SELECTION.'],
   },
+  'PURCHASE_INVOICE.ISSUED_IN_FUTURE': {
+    vi: 'Ngày phát hành hóa đơn ({issuedOn}) không được sau ngày hiện tại ({today}).',
+    en: 'The invoice issue date ({issuedOn}) cannot be after today ({today}).',
+    rawEnDefaults: ['The purchase invoice was refused: ISSUED_IN_FUTURE.'],
+  },
   'PURCHASE_INVOICE.LINE_ALREADY_INVOICED': {
     vi: 'Một hoặc nhiều dòng chi phí đã được lập hóa đơn trước đó.',
     en: 'One or more selected lines have already been invoiced.',
@@ -122,6 +127,11 @@ export const REQUESTS_SPEND_ERROR_MESSAGES: Readonly<Record<string, UserMessageE
     vi: 'Cần chọn đúng đợt mua seat tương ứng với hóa đơn.',
     en: 'A matching seat purchase must be selected for the invoice.',
     rawEnDefaults: ['The purchase invoice was refused: SEAT_PURCHASE_REQUIRED.'],
+  },
+  'PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE': {
+    vi: 'Tháng kỳ dịch vụ ({servicePeriodMonth}) phải nằm trong khoảng từ {earliest} đến {latest}.',
+    en: 'The service period month ({servicePeriodMonth}) must be between {earliest} and {latest}.',
+    rawEnDefaults: ['The purchase invoice was refused: SERVICE_MONTH_OUT_OF_RANGE.'],
   },
   'RENEWAL_REQUEST.ALREADY_REQUESTED': {
     vi: 'Quyền sử dụng này đã có yêu cầu gia hạn đang mở.',

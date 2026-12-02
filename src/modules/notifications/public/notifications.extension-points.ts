@@ -8,6 +8,7 @@ import { Contributions } from '../../../core/extension/contributions';
 export type NameKind =
   | 'REQUEST'
   | 'EMPLOYEE'
+  | 'EMPLOYEE_DETAIL'
   | 'DEPARTMENT'
   | 'COST_CENTER'
   | 'APPLICATION'

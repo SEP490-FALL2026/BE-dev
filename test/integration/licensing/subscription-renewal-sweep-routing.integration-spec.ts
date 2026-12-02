@@ -149,6 +149,12 @@ describe('who the pass tells and from which date (integration, real PostgreSQL)'
         sorted(h.it1.employeeId, h.finance.employeeId),
       );
       expect(red[0].event_key).toBe(`subscription-renewal-red:${subscriptionId}:${deadline}`);
+      expect(red.find((row) => row.recipient_employee_id === h.it1.employeeId)?.params).toMatchObject({
+        audience: 'IT_ADMIN',
+      });
+      expect(red.find((row) => row.recipient_employee_id === h.finance.employeeId)?.params).toMatchObject({
+        audience: 'FINANCE',
+      });
 
       // Nothing is counted from the renewal day, nothing is warned of, and no event is made before it passes.
       await h.sweepOn(h.inDays(79));

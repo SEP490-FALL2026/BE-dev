@@ -169,6 +169,22 @@ const reachedByLaterPhase = (ctx: DemoRunContext, scenario: DemoRequestScenario,
       reachedTarget(position, candidate),
   );
 
+/**
+ * A request the system closes after the seed (`closedBySystem`): found `CANCELLED` for exactly that cause it is where the scenario ends, whatever its
+ * `target`; `CANCELLED` for another cause is a conflict; any other state goes on towards the target as before. A request closed by the IT Admin
+ * (`BENEFICIARY_LEFT`) is not the system's.
+ */
+export function closedBySystemOutcome(scenario: DemoRequestScenario, request: RequestWire): StepOutcome | null {
+  if (!scenario.closedBySystem || request.state !== 'CANCELLED') return null;
+  const cause = request.cancellation?.cause ?? null;
+  if (cause === scenario.closedBySystem) return { status: 'present', detail: `CANCELLED/${cause}` };
+
+  return {
+    status: 'conflict',
+    detail: `Request ${scenario.key} bị đóng vì ${cause ?? 'không rõ nguyên nhân'}, không phải ${scenario.closedBySystem} do hệ thống`,
+  };
+}
+
 async function scenarioStep(ctx: DemoRunContext, scenario: DemoRequestScenario): Promise<StepOutcome> {
   let request = await findScenarioRequest(ctx, scenario);
   let moved = false;
@@ -180,6 +196,8 @@ async function scenarioStep(ctx: DemoRunContext, scenario: DemoRequestScenario):
   for (let turn = 0; turn < MAX_TURNS; turn++) {
     const obstacle = obstacleOf(ctx, scenario, request);
     if (obstacle) return { status: 'conflict', detail: obstacle };
+    const closed = closedBySystemOutcome(scenario, request);
+    if (closed) return closed;
     const position = await positionOf(ctx, scenario, request);
     if (reachedTarget(position, scenario))
       return { status: moved ? 'done' : 'present', detail: describePosition(request) };

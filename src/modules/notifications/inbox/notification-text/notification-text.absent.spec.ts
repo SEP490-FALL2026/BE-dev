@@ -23,6 +23,7 @@ const UUID = '00000000-0000-0000-0000-000000000000';
  */
 const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly string[]>>> = {
   ABRUPT_DEPARTURE_RECORDED: ['departmentId'],
+  ACCOUNT_LOCK_OVERDUE: ['departmentId'],
   BUDGET_ADJUSTMENT_DECIDED: ['costCenterId'],
   BUDGET_PROPOSAL_RETURNED: ['reason'],
   BUDGET_VERSION_DECIDED: ['reason'],
@@ -37,13 +38,31 @@ const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly str
   GHOST_SEAT_DECISION_OVERDUE: ['employeeId'],
   GHOST_SEAT_EXEMPTION_ENDING: ['employeeId'],
   GHOST_SEAT_RETURNED: ['employeeId'],
+  GRANT_TASK_CANCELLED: [
+    'requesterEmployeeId',
+    'beneficiaryEmployeeId',
+    'moreBeneficiaries',
+    'departmentId',
+    'audience',
+  ],
+  IT_ADMIN_SELF_EXECUTED: ['taskKind', 'planId'],
+  LEAVER_K1_ACCESS_RUNS_ON: ['departmentId'],
+  LICENSE_EXPIRY_REMINDER: ['departmentId'],
   PERSONNEL_EVENT_RECORDED: ['departmentId'],
   REQUEST_AWAITING_BUDGET: ['costCenterId', 'year'],
+  REQUEST_BENEFICIARY_GONE_IT_CHECK: ['departmentId', 'requesterEmployeeId'],
   REQUEST_BUDGET_VERSION_ENDED: ['versionId', 'costCenterId', 'year', 'decision'],
   REQUEST_CANCELLED: ['reasonKind'],
   REQUEST_CANCELLED_BENEFICIARY_GONE: ['beneficiaryEmployeeId'],
   REQUEST_GRANTED: ['homepageUrl'],
   REQUEST_IT_REJECTED: ['reason', 'alternativePlanId', 'alternativeNote'],
+  REQUEST_READY_FOR_GRANT: [
+    'requesterEmployeeId',
+    'beneficiaryEmployeeId',
+    'moreBeneficiaries',
+    'departmentId',
+    'audience',
+  ],
   REQUEST_REJECTED: ['reason', 'suggestedPlanId'],
   REQUEST_RENEWAL_APPLIED: ['newExpectedEndDate'],
   REQUEST_RENEWAL_NOT_APPLIED: ['problem'],
@@ -53,22 +72,50 @@ const MAY_BE_ABSENT: Readonly<Partial<Record<InAppNotificationCode, readonly str
   REQUEST_WAITING_ENDED: ['stepKind'],
   REQUEST_WITHDRAWN: ['reason'],
   RETURN_REQUESTED: ['planId', 'source', 'handoverDueOn'],
+  REVOCATION_OVERDUE: ['departmentId'],
+  REVOCATION_TASK_OPENED: ['departmentId', 'notBefore', 'audience'],
   ROLE_HOLDER_LEAVING: ['departmentId'],
   SAAS_ISSUE_AWAITING_ASSIGNEE: ['departmentId'],
   SERVICE_ACCOUNT_RESPONSIBLE_OVERDUE: ['owningDepartmentId'],
   SPEND_QUEUE_REMINDER: ['cause'],
-  STEP_ASSIGNED: ['stepKind'],
+  STEP_ASSIGNED: ['stepKind', 'requesterEmployeeId', 'beneficiaryEmployeeId', 'moreBeneficiaries', 'departmentId'],
+  STEP_CLOSED_BY_WITHDRAWAL: ['requesterEmployeeId'],
   STEP_SLA_ESCALATION: ['holderEmployeeId'],
   STEP_SLA_NO_SUPERIOR: ['holderEmployeeId'],
   OUT_OF_PROCESS_CASE_REPORTED: ['applicationId', 'vendorId'],
-  SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: ['renewalId'],
-  SUBSCRIPTION_EXPIRY_MARKED: ['endDate'],
+  SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: [
+    'renewalId',
+    'purchasedQuantity',
+    'chosenQuantity',
+    'responsibleItAdminEmployeeId',
+  ],
+  SUBSCRIPTION_EXPIRY_MARKED: ['endDate', 'responsibleItAdminEmployeeId'],
   // A row of before `SBF-20` v3.1 has no `commitment`; one of after has no `milestoneDays`, and `renewalId` is null.
-  SUBSCRIPTION_RENEWAL_ALERT: ['renewalId', 'commitment', 'milestoneDays'],
-  SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED: ['quantity', 'nextSubscriptionId'],
+  SUBSCRIPTION_RENEWAL_ALERT: [
+    'renewalId',
+    'commitment',
+    'milestoneDays',
+    'audience',
+    'purchasedQuantity',
+    'workspaceId',
+    'responsibleItAdminEmployeeId',
+  ],
+  SUBSCRIPTION_RENEWAL_KEPT: ['workspaceId'],
+  SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED: ['quantity', 'previousQuantity', 'renewalOn', 'nextSubscriptionId'],
+  SUBSCRIPTION_RENEWAL_RED_ALERT: ['audience', 'purchasedQuantity', 'workspaceId', 'responsibleItAdminEmployeeId'],
   SUBSCRIPTION_SEATS_INCREASED: ['requestId'],
+  TRANSFER_RIGHTS_REVOKING: ['toDepartmentId'],
+  UNPLACED_WORK_WAITING: ['planId'],
+  USAGE_SOURCE_STALE: ['audience'],
   VENDOR_ACCOUNT_DISCREPANCY_OPENED: ['applicationId', 'vendorId'],
-  WITHDRAWAL_AWAITING_IT_CLOSE: ['taskId'],
+  WITHDRAWAL_AWAITING_IT_CLOSE: [
+    'taskId',
+    'requesterEmployeeId',
+    'beneficiaryEmployeeId',
+    'moreBeneficiaries',
+    'departmentId',
+    'audience',
+  ],
 };
 
 /** `code.key` pairs allowed outside a `[ ]` group, with the reason; the renderer check skips them too. */
@@ -97,21 +144,29 @@ function baseParams(code: InAppNotificationCode): Record<string, unknown> {
  * The variables of the branches a template can show while `key` is absent: all of them, except that a variant `by` the key
  * shows only its `otherwise` then (a named case means the key has that value).
  */
-const reachedWhenAbsent = (template: TextTemplate, key: string): TemplateVariable[] =>
-  typeof template !== 'string' && template.by === key
-    ? templateVariables(template.otherwise)
-    : templateVariables(template);
+const reachedWhenAbsent = (template: TextTemplate, key: string): TemplateVariable[] => {
+  if (typeof template === 'string') return templateVariables(template);
+  if (template.by === key) return templateVariables(template.otherwise);
+  return [
+    ...Object.values(template.cases).flatMap((branch) => reachedWhenAbsent(branch, key)),
+    ...templateVariables(template.otherwise),
+  ];
+};
 
-/** One param set per value a variant can choose, so that every branch is rendered. */
+/** One param set per value a variant (including a nested one) can choose, so that every branch is rendered. */
 function branchParamSets(code: InAppNotificationCode, key: string): Record<string, unknown>[] {
   const base = { ...baseParams(code), [key]: null };
   const sets: Record<string, unknown>[] = [base];
-  for (const { template } of templatesOf(NOTIFICATION_TEXTS[code])) {
-    if (typeof template === 'string' || template.by === key) continue;
-    for (const value of [...Object.keys(template.cases), 'NO_SUCH_CASE']) {
-      sets.push({ ...base, [template.by]: value });
+  const visit = (template: TextTemplate, seed: Record<string, unknown>): void => {
+    if (typeof template === 'string' || template.by === key) return;
+    for (const [value, branch] of Object.entries(template.cases)) {
+      const next = { ...seed, [template.by]: value };
+      sets.push(next);
+      visit(branch, next);
     }
-  }
+    sets.push({ ...seed, [template.by]: 'NO_SUCH_CASE' });
+  };
+  for (const { template } of templatesOf(NOTIFICATION_TEXTS[code])) visit(template, base);
   return sets;
 }
 

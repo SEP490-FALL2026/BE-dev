@@ -1,5 +1,5 @@
 import { addDays } from '../../../src/core/business-date';
-import { monthsBeginningIn, termRunOf } from '../../../src/core/term-limit';
+import { calendarMonthsIn, termRunOf } from '../../../src/core/term-limit';
 import { GroupHarness } from '../../support/group-harness';
 import type { Unit } from '../../support/spend-harness';
 
@@ -147,8 +147,9 @@ describe('the edges of a request for a group over PostgreSQL (US-05-17 AC-5, AC-
     const full = termRunOf({ start: h.today(), months: 3, contractEndDate: null });
     const cut = termRunOf({ start: h.today(), months: 3, contractEndDate: contractEnd });
     const year = Number(h.today().slice(0, 4));
+    // The plan of `h.subscription` is K2, whose months are the calendar months with a day held (`QĐ-104k`(1)), as the server counts them.
     const months = (run: typeof full, inYear: number) =>
-      monthsBeginningIn({ start: h.today(), end: run.end, year: inYear });
+      calendarMonthsIn({ start: h.today(), lastHeldOn: run.end, year: inYear });
 
     const refused = await h.submitGroup(withDay, u.head.account).expect(422);
     const refusedNone = await h.submitGroup(h.groupBody(plan, [e1, e2]), u.head.account).expect(422);
@@ -172,7 +173,7 @@ describe('the edges of a request for a group over PostgreSQL (US-05-17 AC-5, AC-
         },
       });
     }
-    // Each person is priced for their own end: the staff member for 3 months, the intern for the months that begin by the contract.
+    // Each person is priced for their own end: the staff member for 3 months, the intern for the calendar months up to the contract.
     expect(sent.pricing.amount.amount).toBe(String(M * (months(full, year) + months(cut, year))));
     const nextYear = M * (months(full, year + 1) + months(cut, year + 1));
     expect(sent.pricing.nextYearAmount?.amount ?? '0').toBe(String(nextYear));

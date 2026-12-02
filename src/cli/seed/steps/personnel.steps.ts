@@ -22,11 +22,26 @@ async function exists(ctx: DemoRunContext, path: string, employeeId: string): Pr
   return rows.items.length > 0;
 }
 
+/**
+ * The days nobody works that the system knows for the next two months (`GET /non-working-dates`, Super Admin): the last working day of a departure with notice is
+ * counted over them, as the system counts the deadline it derives from it. The weekends need no row.
+ */
+export async function nonWorkingDatesAhead(ctx: DemoRunContext): Promise<Set<string>> {
+  const rows = await listAll<{ date: string }>(
+    ctx,
+    ctx.superAdminEmail,
+    `/non-working-dates?from=${ctx.today}&to=${dayOffset(ctx.today, 60)}`,
+  );
+
+  return new Set(rows.map((row) => row.date));
+}
+
 /** What the Super Admin writes for an event: the list a rerun reads to find it, the route, the body. */
-function eventSpec(
+export function eventSpec(
   ctx: DemoRunContext,
   event: DemoPersonnelEvent,
   employeeId: string,
+  nonWorkingDates: ReadonlySet<string> = new Set(),
 ): { list: string; write: string; body: Record<string, unknown> } {
   const grounds = groundsNote(ctx, event.employee);
   switch (event.kind) {
@@ -42,14 +57,14 @@ function eventSpec(
         },
       };
     case 'OFFBOARDING': {
-      // The weekends only: the dataset declares no holiday. None of the people who leave heads a department, so no successor is named.
+      // None of the people who leave heads a department, so no successor is named.
       const days = event.lastDayInWorkingDays;
       return {
         list: '/offboarding-cases',
         write: '/offboarding-cases',
         body: {
           employeeId,
-          lastWorkingDay: days === undefined ? ctx.today : addWorkingDays(ctx.today, days, new Set()),
+          lastWorkingDay: days === undefined ? ctx.today : addWorkingDays(ctx.today, days, nonWorkingDates),
           accessBlockMode: days === undefined ? 'BLOCK_NOW' : 'WITH_LAST_DAY',
           groundsNote: grounds,
           successor: { kind: 'NONE' },
@@ -77,7 +92,8 @@ async function record(ctx: DemoRunContext, event: DemoPersonnelEvent): Promise<R
       : `${event.kind} ${event.employee}`;
   const employeeId = ctx.ids.employees.get(event.employee);
   if (!employeeId) return { status: 'conflict', label: `${label}: chưa có nhân viên` };
-  const spec = eventSpec(ctx, event, employeeId);
+  const withNotice = event.kind === 'OFFBOARDING' && event.lastDayInWorkingDays !== undefined;
+  const spec = eventSpec(ctx, event, employeeId, withNotice ? await nonWorkingDatesAhead(ctx) : new Set());
   if (await exists(ctx, spec.list, employeeId)) return { status: 'present', label };
   if (ctx.mode === 'plan') return { status: 'planned', label };
   await ctx.api.call(ctx.superAdminEmail, 'POST', spec.write, spec.body);

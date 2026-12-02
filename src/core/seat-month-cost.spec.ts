@@ -1,4 +1,10 @@
-import { monthCostBefore, releaseOnLateGrant, releaseOnRevocation, seatHeldRange } from './seat-month-cost';
+import {
+  monthCostBefore,
+  releaseOnLateGrant,
+  releaseOnRevocation,
+  seatHeldRange,
+  seatLastDay,
+} from './seat-month-cost';
 
 describe('monthCostBefore (RV-07)', () => {
   it('costs nothing on day 1 of the month', () => {
@@ -80,5 +86,24 @@ describe('seatHeldRange (SM-1.3)', () => {
   it('is nothing for a seat whose period is empty: taken back on or before the day the right would have begun', () => {
     expect(seatHeldRange({ validFrom: '2026-10-05', grantedOn: '2026-10-09', validUntil: '2026-10-09' })).toBeNull();
     expect(seatHeldRange({ validFrom: '2026-10-05', grantedOn: null, validUntil: '2026-10-05' })).toBeNull();
+  });
+});
+
+describe('seatLastDay (redesign W8 B1)', () => {
+  it('is the day before the period closes when the seat has no expected end', () => {
+    expect(seatLastDay({ heldUntil: '2027-03-01', expectedEndOn: null })).toBe('2027-02-28');
+  });
+
+  it('is the expected end when the period is open', () => {
+    expect(seatLastDay({ heldUntil: null, expectedEndOn: '2026-12-09' })).toBe('2026-12-09');
+  });
+
+  it('is the earlier of the two when both are known', () => {
+    expect(seatLastDay({ heldUntil: '2027-03-01', expectedEndOn: '2027-06-30' })).toBe('2027-02-28');
+    expect(seatLastDay({ heldUntil: '2027-09-01', expectedEndOn: '2027-04-10' })).toBe('2027-04-10');
+  });
+
+  it('is null for a seat with no end at all', () => {
+    expect(seatLastDay({ heldUntil: null, expectedEndOn: null })).toBeNull();
   });
 });

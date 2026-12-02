@@ -1,8 +1,11 @@
 import type { DemoAccountSpec } from '../../../modules/installation/public/demo-accounts.types';
+import { DemoApiError } from '../demo-api-client';
+import { DemoPlacementNotBackdatableError } from '../../../modules/installation/public/installation.errors';
 import { dayOffset } from '../demo-dates';
 import { emailOf, listAll, summarize } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoDepartment, DemoPerson, DemoPersonnelEvent } from '../fixture/demo-fixture.types';
+import { INSTALLATION } from '../fixture/shared-demo-v5/installation';
 
 type Result = { status: StepOutcome['status']; label: string };
 
@@ -335,9 +338,84 @@ async function approvalRoles(ctx: DemoRunContext): Promise<StepOutcome> {
   return summarize([await spendingApprover(ctx, ctx.fixture.approvalRoles.SPENDING_APPROVER)]);
 }
 
+/**
+ * The starting department the installation made is retired once the dataset has placed everybody (Owner 02/12/2026): the Super Admin is in no
+ * department, so `ADMIN` has nobody, and a department that stays active and empty shows two warnings (no head, no IT Admin). It is retired by the
+ * API as the Super Admin would; a second run finds it `INACTIVE`. A department that still has members is a dataset seeded before 02/12/2026 (the Super
+ * Admin was placed in it): the dataset has to be reset, never `--continue`.
+ */
+export async function retireStartingDepartment(ctx: DemoRunContext): Promise<StepOutcome> {
+  const rows = await listAll<DepartmentRow>(ctx, ctx.superAdminEmail, '/departments');
+  const found = rows.find((row) => row.code === INSTALLATION.departmentCode);
+  // An installation made by another command than the seed's own (a test database, an organization installed by hand) has another starting department: nothing to retire.
+  if (!found)
+    return { status: 'present', detail: `không có phòng khởi đầu ${INSTALLATION.departmentCode} của fixture` };
+  if (found.status === 'INACTIVE') return { status: 'present', detail: `${found.code} đã ngừng dùng` };
+  if (ctx.mode === 'plan') return { status: 'planned', detail: `ngừng dùng ${found.code}` };
+  try {
+    await ctx.api.call(ctx.superAdminEmail, 'POST', `/departments/${found.id}/deactivate`, {});
+  } catch (error) {
+    if (error instanceof DemoApiError && error.status === 409)
+      return {
+        status: 'conflict',
+        detail: `${found.code} còn thành viên hoặc việc mở (DB seed trước 02/12/2026): reset, không --continue`,
+      };
+    throw error;
+  }
+
+  return { status: 'done', detail: `${found.code} đã ngừng dùng` };
+}
+
+/**
+ * The person whose placement starts yesterday (`placedDaysAgo`), so that a transfer takes effect on the day of the seed (Owner 02/12/2026). What says it
+ * was done is the Audit Trail (`DEMO_DATASET.PLACEMENT_BACKDATED` of that employee), never the dates: after the transfer the person has two placements
+ * and tomorrow `today - 1` is not the start any more, so a rerun that judged by the dates would call it a conflict (`personnelEvent` has the same rule).
+ */
+export async function placementHistory(ctx: DemoRunContext): Promise<StepOutcome> {
+  const people = ctx.fixture.people.filter((person) => person.placedDaysAgo !== undefined);
+  if (people.length === 0) return { status: 'present', detail: 'không ai lùi ngày xếp phòng' };
+  const done = await listAll<{ resourceId: string }>(
+    ctx,
+    ctx.superAdminEmail,
+    '/audit-events?action=DEMO_DATASET.PLACEMENT_BACKDATED&resourceType=Employee',
+  );
+  const backdated = new Set(done.map((event) => event.resourceId));
+  const results: Result[] = [];
+  for (const person of people) {
+    const employeeId = ctx.ids.employees.get(person.code);
+    if (!employeeId) results.push({ status: 'conflict', label: `${person.code}: chưa có nhân viên` });
+    else if (backdated.has(employeeId)) results.push({ status: 'present', label: person.code });
+    else if (ctx.mode === 'plan') results.push({ status: 'planned', label: person.code });
+    else {
+      try {
+        await ctx.accounts.backdatePlacement(person.code, person.placedDaysAgo!);
+        results.push({ status: 'done', label: person.code });
+      } catch (error) {
+        if (!(error instanceof DemoPlacementNotBackdatableError)) throw error;
+        results.push({ status: 'conflict', label: `${person.code}: ${error.reason}` });
+      }
+    }
+  }
+
+  return summarize(results);
+}
+
 export const ORGANIZATION_STEPS: readonly DemoStep[] = [
   { key: 'org.departments', title: 'Phòng ban (Super Admin)', needs: [], run: departments },
   { key: 'org.employees', title: 'Nhân viên (Super Admin)', needs: ['org.departments'], run: employees },
+  {
+    key: 'org.placement-history',
+    title:
+      'Người có điều chuyển hiệu lực hôm nay: ngày bắt đầu xếp phòng lùi một ngày (lệnh vận hành, Owner 02/12/2026)',
+    needs: ['org.employees'],
+    run: placementHistory,
+  },
+  {
+    key: 'org.retire-starting-department',
+    title: 'Phòng khởi đầu của lệnh cài đặt: ngừng dùng vì Super Admin không thuộc phòng nào (Super Admin)',
+    needs: ['org.employees'],
+    run: retireStartingDepartment,
+  },
   { key: 'org.accounts', title: 'Tài khoản đăng nhập (lệnh vận hành)', needs: ['org.employees'], run: accounts },
   { key: 'org.it-admins', title: 'IT Admin phụ trách phòng (Super Admin)', needs: ['org.accounts'], run: itAdmins },
   { key: 'org.heads', title: 'Trưởng phòng (Super Admin)', needs: ['org.accounts'], run: heads },

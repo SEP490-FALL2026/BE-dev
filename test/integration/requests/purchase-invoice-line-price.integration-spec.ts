@@ -84,7 +84,7 @@ describe('over-approved ceiling of a pool invoice follows the price of the line 
         .send({
           link,
           vendorInvoiceNumber: `PL-${(counter += 1)}`,
-          issuedOn: `${h.year}-11-02`,
+          issuedOn: h.today(),
           servicePeriodMonth: `${h.year}-09`,
           quantity,
           unitPriceOriginal: { amount: '15', currency: 'USD' },

@@ -1,32 +1,33 @@
 import type { AnalysisParsedV2 } from '../ai-service/ai-contract-v2.types';
 import type { CheckedAiPayload } from '../invocation/invocation-content.json';
 import type { ComposedAnalysisContext } from './analysis-context.policy';
+import { heldToolReadingOf } from '../decision-analysis/analysis-held-tool.policy';
 import { termReadingOf } from '../decision-analysis/analysis-term.policy';
 
-function storedTerms(context: ComposedAnalysisContext) {
+function deterministicRelations(context: ComposedAnalysisContext) {
   return context.sources.flatMap((source) => {
-    const reading = termReadingOf(source);
-    return reading
-      ? [
-          {
-            ...reading,
-            requestId: source.requestId,
-            factCode: 'TERM',
-            lineEmployeeId: source.subjectKind === 'GROUP' ? source.employeeId : null,
-          },
-        ]
-      : [];
+    const term = termReadingOf(source);
+    const held = heldToolReadingOf(source);
+    const owner = {
+      requestId: source.requestId,
+      lineEmployeeId: source.subjectKind === 'GROUP' ? source.employeeId : null,
+    };
+    return [
+      ...(term ? [{ ...term, ...owner, factCode: 'TERM' }] : []),
+      ...(held ? [{ ...held, ...owner, deterministic: true }] : []),
+    ];
   });
 }
 
-export function toStoredTermReadings(context: ComposedAnalysisContext): CheckedAiPayload | null {
-  const relations = storedTerms(context);
+export function toStoredDeterministicReadings(context: ComposedAnalysisContext): CheckedAiPayload | null {
+  const relations = deterministicRelations(context);
   return relations.length > 0 ? { tasks: [], relations, pairs: [], questions: [] } : null;
 }
 
 export function toStoredReadings(context: ComposedAnalysisContext, parsed: AnalysisParsedV2): CheckedAiPayload {
   const requests = new Map(context.wire.requests.map((row, at) => [row.ref, context.sources[at]]));
   const facts = new Map(context.wire.facts.map((row) => [row.id, row.code]));
+  const deterministic = deterministicRelations(context);
   return {
     tasks: Object.entries(parsed.readings).flatMap(([ref, entry]) => {
       const source = requests.get(ref);
@@ -39,18 +40,22 @@ export function toStoredReadings(context: ComposedAnalysisContext, parsed: Analy
         const source = requests.get(task.requestRef);
         const code = facts.get(task.factId);
         const reading = parsed.relations[task.key];
-        return source && code && reading
+        const owner = context.factPeople.get(task.factId) ?? null;
+        const overridden = deterministic.some(
+          (entry) => entry.requestId === source?.requestId && entry.lineEmployeeId === owner && entry.factCode === code,
+        );
+        return source && code && reading && !overridden
           ? [
               {
                 ...reading,
                 requestId: source.requestId,
                 factCode: code,
-                lineEmployeeId: context.factPeople.get(task.factId) ?? null,
+                lineEmployeeId: owner,
               },
             ]
           : [];
       }),
-      ...storedTerms(context),
+      ...deterministic,
     ],
     pairs: context.wire.pairTasks.flatMap((task) => {
       const a = requests.get(task.a);

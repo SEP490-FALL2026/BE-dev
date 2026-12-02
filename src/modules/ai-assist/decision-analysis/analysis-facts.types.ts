@@ -20,6 +20,8 @@ export interface AnalysisFact {
   observedAt: string;
   value?: string | number | null;
   planId?: string;
+  toolName?: string;
+  groupName?: string;
   requestId?: string;
   assignmentId?: string;
   estimated?: boolean;

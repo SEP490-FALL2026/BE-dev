@@ -1,6 +1,7 @@
 import {
   PEOPLE,
   REQUEST_ID,
+  SELF_REQUEST_PEOPLE,
   STEP_ID,
   delegatedFacts,
   event,
@@ -26,7 +27,12 @@ describe('what the inbox tells the people of a request about how it is going and
 
       expect(told(planned)).toEqual([`${PEOPLE.requester}:REQUEST_SUBMITTED`, `${PEOPLE.head}:STEP_ASSIGNED`]);
       expect(planned[0].params).toEqual({ requestId: REQUEST_ID, stage: 'WAITING_NEED_DECISION' });
-      expect(planned[1].params).toEqual({ requestId: REQUEST_ID, stepKind: 'NEED', cause: 'SUBMITTED' });
+      expect(planned[1].params).toEqual({
+        requestId: REQUEST_ID,
+        stepKind: 'NEED',
+        cause: 'SUBMITTED',
+        ...SELF_REQUEST_PEOPLE,
+      });
     });
 
     it('tells the requester that it waits under control when nobody holds the step, and nobody else', () => {
@@ -80,7 +86,12 @@ describe('what the inbox tells the people of a request about how it is going and
       );
 
       expect(told(planned)).toEqual([`${PEOPLE.requester}:REQUEST_NEED_APPROVED`, `${PEOPLE.itAdmin}:STEP_ASSIGNED`]);
-      expect(planned[1].params).toEqual({ requestId: REQUEST_ID, stepKind: 'IT_ASSESSMENT', cause: 'ASSESSMENT' });
+      expect(planned[1].params).toEqual({
+        requestId: REQUEST_ID,
+        stepKind: 'IT_ASSESSMENT',
+        cause: 'ASSESSMENT',
+        ...SELF_REQUEST_PEOPLE,
+      });
     });
 
     it('tells nobody of a step that waits for an IT Admin to hold it, and a renewal that it is applied at once', () => {
@@ -187,46 +198,6 @@ describe('what the inbox tells the people of a request about how it is going and
       const approved = plan(event('ACCESS_REQUEST.SPEND_APPROVED', {}, { actorEmployeeId: PEOPLE.approver }), facts());
 
       expect(told(approved)).toEqual([`${PEOPLE.requester}:REQUEST_SPEND_APPROVED`]);
-    });
-
-    it('tells the IT Admin who grants that the request is ready, once for the whole request, and keeps the notice of the requester', () => {
-      const planned = plan(
-        event('ACCESS_REQUEST.SPEND_APPROVED', {}, { actorEmployeeId: PEOPLE.approver }),
-        facts({ grantItAdminEmployeeIds: [PEOPLE.itAdmin] }),
-      );
-
-      expect(told(planned)).toEqual([
-        `${PEOPLE.requester}:REQUEST_SPEND_APPROVED`,
-        `${PEOPLE.itAdmin}:REQUEST_READY_FOR_GRANT`,
-      ]);
-      expect(planned[1].params).toEqual({
-        requestId: REQUEST_ID,
-        beneficiaryCount: planned[1].params.beneficiaryCount,
-      });
-    });
-
-    it('tells every usable IT Admin when the facts carry several (the department has none in charge)', () => {
-      const planned = plan(
-        event('ACCESS_REQUEST.SPEND_APPROVED', {}, { actorEmployeeId: PEOPLE.approver }),
-        facts({ grantItAdminEmployeeIds: [PEOPLE.itAdmin, PEOPLE.finance] }),
-      );
-
-      expect(told(planned).filter((line) => line.endsWith('REQUEST_READY_FOR_GRANT'))).toEqual([
-        `${PEOPLE.itAdmin}:REQUEST_READY_FOR_GRANT`,
-        `${PEOPLE.finance}:REQUEST_READY_FOR_GRANT`,
-      ]);
-    });
-
-    it('tells the IT Admin when the need step of an internal request with no spend step was approved', () => {
-      const planned = plan(
-        event('ACCESS_REQUEST.NEED_APPROVED', { requestState: 'AWAITING_EXECUTION' }, { actorEmployeeId: PEOPLE.head }),
-        facts({ grantItAdminEmployeeIds: [PEOPLE.itAdmin] }),
-      );
-
-      expect(told(planned)).toEqual([
-        `${PEOPLE.requester}:REQUEST_NEED_APPROVED`,
-        `${PEOPLE.itAdmin}:REQUEST_READY_FOR_GRANT`,
-      ]);
     });
 
     it('tells the requester a refusal of the spend with the reason and the tool that does the same work (row 6)', () => {

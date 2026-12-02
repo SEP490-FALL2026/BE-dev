@@ -210,6 +210,7 @@ export class ExpiryReminderService {
             planId: candidate.planId,
             expectedEndDate: candidate.expectedEndDate,
             audience: reminder.audience,
+            departmentId,
           }),
         );
       }

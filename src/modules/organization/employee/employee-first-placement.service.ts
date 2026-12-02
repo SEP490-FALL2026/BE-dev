@@ -17,7 +17,7 @@ import { EmployeeRecordService } from './employee-record.service';
 import { firstPlacementView } from './employee-first-placement.mapper';
 import { firstPlacementProblem } from './employee-first-placement.policy';
 import { FirstPlacementError } from './employee.errors';
-import { assertMayEnterEmployees } from './employee.policy';
+import { assertMayCorrectEmployee } from './employee.policy';
 
 @Injectable()
 export class EmployeeFirstPlacementService {
@@ -35,7 +35,8 @@ export class EmployeeFirstPlacementService {
     employeeId: string,
     input: { departmentId: string; effectiveFrom: BusinessDate },
   ) {
-    assertMayEnterEmployees(actor.roles);
+    // Never the Super Admin's own record (`QĐ-87c`): the first placement is the Super Admin's to give to others, as the correction of it already is.
+    assertMayCorrectEmployee(actor, employeeId);
     return this.runner.run(async (tx) => {
       const department = await this.lockPlaceable(tx, input);
       await this.employees.lock(tx, employeeId, 'UPDATE');

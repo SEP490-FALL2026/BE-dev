@@ -44,6 +44,15 @@ describe('first placement HTTP', () => {
       .send(body)
       .expect(403);
   });
+  it('answers 403 EMPLOYEE.SELF_CHANGE_FORBIDDEN when the service refuses the Super Admin their own record (QĐ-87c)', async () => {
+    place.mockRejectedValueOnce(new EmployeeSelfChangeForbiddenError());
+    const response = await post()
+      .set('Authorization', auth(['SUPER_ADMIN']))
+      .send(body)
+      .expect(403);
+
+    expect(JSON.stringify(response.body)).toContain('EMPLOYEE.SELF_CHANGE_FORBIDDEN');
+  });
   it('validates input', async () => {
     await post()
       .set('Authorization', auth(['SUPER_ADMIN']))

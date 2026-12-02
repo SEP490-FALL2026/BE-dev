@@ -151,7 +151,7 @@ describe('cases of invoices that differ over PostgreSQL (integration; RC-1.1, T-
       .send({
         link,
         vendorInvoiceNumber: `RC-${numbers}`,
-        issuedOn: `${h.year}-11-02`,
+        issuedOn: h.today(),
         servicePeriodMonth: `${h.year}-11`,
         quantity: 10,
         unitPriceOriginal: { amount: '15', currency: 'USD' },

@@ -630,7 +630,7 @@
             }
           },
           "403": {
-            "description": "Only SUPER_ADMIN may place employees.",
+            "description": "Only SUPER_ADMIN may place employees, and never their own record (EMPLOYEE.SELF_CHANGE_FORBIDDEN): the front end shows no \"place\" action on the record of the person signed in.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -642,6 +642,17 @@
                       "error": {
                         "code": "AUTHORIZATION.FORBIDDEN",
                         "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EMPLOYEE.SELF_CHANGE_FORBIDDEN": {
+                    "summary": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EMPLOYEE.SELF_CHANGE_FORBIDDEN",
+                        "message": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
                         "requestId": "req_example"
                       }
                     }
@@ -62060,7 +62071,7 @@
                         "details": {
                           "costCenterId": "cost-center-1",
                           "floorMinor": "110000000",
-                          "afterMinor": "108000000"
+                          "afterMinor": "90000000"
                         },
                         "requestId": "req_example"
                       }
@@ -62684,7 +62695,7 @@
                         "details": {
                           "costCenterId": "cost-center-1",
                           "floorMinor": "110000000",
-                          "afterMinor": "108000000"
+                          "afterMinor": "90000000"
                         },
                         "requestId": "req_example"
                       }
@@ -85871,7 +85882,7 @@
         },
         "responses": {
           "202": {
-            "description": "Queues the uploaded PDF for reading. An existing reading of the same file in the selected mode is returned.",
+            "description": "Queues the uploaded PDF or PNG/JPEG image for reading. An existing reading of the same file in the selected mode is returned.",
             "content": {
               "application/json": {
                 "schema": {
@@ -85969,18 +85980,18 @@
             }
           },
           "404": {
-            "description": "The uploaded PDF is unavailable to the caller.",
+            "description": "The uploaded invoice file is unavailable to the caller.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
                 "examples": {
                   "INVOICE_READING.DOCUMENT_NOT_FOUND": {
-                    "summary": "There is no such uploaded PDF.",
+                    "summary": "There is no such uploaded invoice file.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "INVOICE_READING.DOCUMENT_NOT_FOUND",
-                        "message": "There is no such uploaded PDF.",
+                        "message": "There is no such uploaded invoice file.",
                         "requestId": "req_example"
                       }
                     }
@@ -86050,12 +86061,12 @@
                     }
                   },
                   "INVOICE_READING.FILE_TOO_LARGE": {
-                    "summary": "The PDF exceeds 5 MiB.",
+                    "summary": "The invoice file exceeds 5 MiB.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "INVOICE_READING.FILE_TOO_LARGE",
-                        "message": "The PDF exceeds 5 MiB.",
+                        "message": "The invoice file exceeds 5 MiB.",
                         "requestId": "req_example"
                       }
                     }
@@ -86141,7 +86152,7 @@
           }
         },
         "security": [{ "bearer": [] }],
-        "summary": "Read a purchase invoice PDF",
+        "summary": "Read a purchase invoice PDF or PNG/JPEG image",
         "tags": ["purchase-invoice-readings"]
       }
     },
@@ -86198,7 +86209,7 @@
             }
           },
           "403": {
-            "description": "Only IT administrators can read invoice PDFs.",
+            "description": "Only IT administrators can read invoice files.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -99273,7 +99284,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR).",
+            "description": "The form is invalid (VALIDATION_ERROR), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -99322,6 +99333,30 @@
                         "code": "CURRENCY_NOT_SUPPORTED",
                         "message": "The currency ZZZ is not supported.",
                         "details": { "currency": "ZZZ", "path": "unitPriceOriginal" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.ISSUED_IN_FUTURE": {
+                    "summary": "The purchase invoice was refused: ISSUED_IN_FUTURE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.ISSUED_IN_FUTURE",
+                        "message": "The purchase invoice was refused: ISSUED_IN_FUTURE.",
+                        "details": { "issuedOn": "2026-01-02", "today": "2026-01-01" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE": {
+                    "summary": "The purchase invoice was refused: SERVICE_MONTH_OUT_OF_RANGE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE",
+                        "message": "The purchase invoice was refused: SERVICE_MONTH_OUT_OF_RANGE.",
+                        "details": { "servicePeriodMonth": "2024-01", "earliest": "2025-01", "latest": "2027-01" },
                         "requestId": "req_example"
                       }
                     }
@@ -99674,7 +99709,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
+            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -99723,6 +99758,30 @@
                         "code": "CURRENCY_NOT_SUPPORTED",
                         "message": "The currency ZZZ is not supported.",
                         "details": { "currency": "ZZZ", "path": "unitPriceOriginal" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.ISSUED_IN_FUTURE": {
+                    "summary": "The purchase invoice was refused: ISSUED_IN_FUTURE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.ISSUED_IN_FUTURE",
+                        "message": "The purchase invoice was refused: ISSUED_IN_FUTURE.",
+                        "details": { "issuedOn": "2026-01-02", "today": "2026-01-01" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE": {
+                    "summary": "The purchase invoice was refused: SERVICE_MONTH_OUT_OF_RANGE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE",
+                        "message": "The purchase invoice was refused: SERVICE_MONTH_OUT_OF_RANGE.",
+                        "details": { "servicePeriodMonth": "2024-01", "earliest": "2025-01", "latest": "2027-01" },
                         "requestId": "req_example"
                       }
                     }
@@ -100318,7 +100377,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
+            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -100367,6 +100426,30 @@
                         "code": "CURRENCY_NOT_SUPPORTED",
                         "message": "The currency ZZZ is not supported.",
                         "details": { "currency": "ZZZ", "path": "unitPriceOriginal" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.ISSUED_IN_FUTURE": {
+                    "summary": "The purchase invoice was refused: ISSUED_IN_FUTURE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.ISSUED_IN_FUTURE",
+                        "message": "The purchase invoice was refused: ISSUED_IN_FUTURE.",
+                        "details": { "issuedOn": "2026-01-02", "today": "2026-01-01" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE": {
+                    "summary": "The purchase invoice was refused: SERVICE_MONTH_OUT_OF_RANGE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE",
+                        "message": "The purchase invoice was refused: SERVICE_MONTH_OUT_OF_RANGE.",
+                        "details": { "servicePeriodMonth": "2024-01", "earliest": "2025-01", "latest": "2027-01" },
                         "requestId": "req_example"
                       }
                     }
@@ -145537,6 +145620,12 @@
                   "status": { "type": "string", "enum": ["PENDING", "RUNNING", "COMPLETED", "NOT_READABLE", "FAILED"] },
                   "simulated": { "type": "boolean" },
                   "errorCode": { "type": "string", "nullable": true },
+                  "textSource": {
+                    "type": "string",
+                    "enum": ["PDF_TEXT", "OCR", null],
+                    "description": "Source of the extracted text. Review all OCR fields.",
+                    "nullable": true
+                  },
                   "result": {
                     "type": "object",
                     "properties": {
@@ -145765,7 +145854,7 @@
                     "nullable": true
                   }
                 },
-                "required": ["id", "documentId", "status", "simulated", "errorCode", "result"],
+                "required": ["id", "documentId", "status", "simulated", "errorCode", "textSource", "result"],
                 "additionalProperties": false
               }
             },
@@ -153764,11 +153853,11 @@
           "issuedOn": {
             "type": "string",
             "format": "date",
-            "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+            "description": "Calendar date YYYY-MM-DD (must exist), on or after 2000-01-01 and not in the future."
           },
           "servicePeriodMonth": {
             "type": "string",
-            "description": "The month the invoice pays for. The expense belongs to the month and the year of it, whatever day the invoice is dated."
+            "description": "The month the invoice pays for, within 12 months before or after the month of `issuedOn` (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE). The expense belongs to the month and the year of it, whatever day the invoice is dated."
           },
           "quantity": {
             "type": "integer",
@@ -153943,11 +154032,11 @@
           "issuedOn": {
             "type": "string",
             "format": "date",
-            "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+            "description": "Calendar date YYYY-MM-DD (must exist), on or after 2000-01-01 and not in the future."
           },
           "servicePeriodMonth": {
             "type": "string",
-            "description": "The month the invoice pays for. The expense belongs to the month and the year of it, whatever day the invoice is dated."
+            "description": "The month the invoice pays for, within 12 months before or after the month of `issuedOn` (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE). The expense belongs to the month and the year of it, whatever day the invoice is dated."
           },
           "quantity": {
             "type": "integer",
@@ -154191,11 +154280,11 @@
           "issuedOn": {
             "type": "string",
             "format": "date",
-            "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+            "description": "Calendar date YYYY-MM-DD (must exist), on or after 2000-01-01 and not in the future."
           },
           "servicePeriodMonth": {
             "type": "string",
-            "description": "The month the invoice pays for. The expense belongs to the month and the year of it, whatever day the invoice is dated."
+            "description": "The month the invoice pays for, within 12 months before or after the month of `issuedOn` (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE). The expense belongs to the month and the year of it, whatever day the invoice is dated."
           },
           "quantity": {
             "type": "integer",

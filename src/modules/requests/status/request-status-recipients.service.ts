@@ -9,6 +9,7 @@ export type RoleHolders = Pick<
   | 'departmentHeadEmployeeId'
   | 'itAdminEmployeeId'
   | 'grantItAdminEmployeeIds'
+  | 'grantAudience'
   | 'financeEmployeeId'
   | 'superAdminEmployeeId'
 >;
@@ -32,6 +33,7 @@ export class RequestStatusRecipientsService {
       departmentHeadEmployeeId: null,
       itAdminEmployeeId: null,
       grantItAdminEmployeeIds: [],
+      grantAudience: 'IT_ADMIN',
       financeEmployeeId: null,
       superAdminEmployeeId: null,
     };
@@ -43,7 +45,9 @@ export class RequestStatusRecipientsService {
     if (needs.includes('IT_ADMIN')) {
       holders.itAdminEmployeeId = actingItAdmins?.defaultAssignee ?? null;
     }
-    holders.grantItAdminEmployeeIds = await this.grantItAdminsOf(needs, request, actingItAdmins);
+    const grant = await this.grantItAdminsOf(needs, request, actingItAdmins);
+    holders.grantItAdminEmployeeIds = grant.ids;
+    holders.grantAudience = grant.audience;
     if (needs.includes('FINANCE')) holders.financeEmployeeId = await this.identity.findUsableFinanceEmployeeId();
     if (needs.includes('SUPER_ADMIN'))
       holders.superAdminEmployeeId = await this.identity.findUsableSuperAdminEmployeeId();
@@ -69,12 +73,14 @@ export class RequestStatusRecipientsService {
     needs: readonly FactNeed[],
     request: RequestFacts | null,
     actingItAdmins: { actors: readonly string[] } | undefined,
-  ): Promise<string[]> {
-    if (request === null || !needs.includes('GRANT_IT_ADMINS')) return [];
-    if (actingItAdmins && actingItAdmins.actors.length > 0) return [...actingItAdmins.actors];
+  ): Promise<{ ids: string[]; audience: 'IT_ADMIN' | 'SUPER_ADMIN' }> {
+    if (request === null || !needs.includes('GRANT_IT_ADMINS')) return { ids: [], audience: 'IT_ADMIN' };
+    if (actingItAdmins && actingItAdmins.actors.length > 0) {
+      return { ids: [...actingItAdmins.actors], audience: 'IT_ADMIN' };
+    }
     const superAdmin = await this.identity.findUsableSuperAdminEmployeeId();
 
-    return superAdmin ? [superAdmin] : [];
+    return { ids: superAdmin ? [superAdmin] : [], audience: 'SUPER_ADMIN' };
   }
 
   /** Among these employees, those who still work: a person who has left is told nothing. */

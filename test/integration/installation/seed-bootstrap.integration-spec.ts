@@ -1,7 +1,7 @@
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { AddressInfo, Server } from 'node:net';
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
+import { INSTALLATION, INSTALLATION_OPTIONS } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { runSeed } from '../../../src/cli/seed/seed-run';
 import type { SeedCommandArguments } from '../../../src/cli/seed/seed.arguments';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
@@ -37,6 +37,7 @@ describe('seed bootstrap from an empty database (integration, real API and Postg
         .install(
           { ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'SEED:shared-demo-v5:TEST' },
           secrets.superAdminPassword,
+          INSTALLATION_OPTIONS,
         );
     } finally {
       await install.close();
@@ -81,7 +82,17 @@ describe('seed bootstrap from an empty database (integration, real API and Postg
     expect(
       outcomes.filter((outcome) => 'refused' in outcome && outcome.refused.includes('Another apply')),
     ).toHaveLength(1);
-    expect((await ctx.sql.query("SELECT code FROM departments WHERE code = 'ADMIN'")).rowCount).toBe(1);
+    // The starting department stays (the installation records it) but is retired; the Super Admin is in no department (Owner 02/12/2026).
+    expect((await ctx.sql.query("SELECT status FROM departments WHERE code = 'ADMIN'")).rows).toEqual([
+      { status: 'INACTIVE' },
+    ]);
+    expect(
+      (
+        await ctx.sql.query(
+          `SELECT p.id FROM employee_placements p JOIN employees e ON e.id = p.employee_id WHERE e.employee_code = 'NV-SA'`,
+        )
+      ).rowCount,
+    ).toBe(0);
     expect(
       (await ctx.sql.query("SELECT role FROM role_grants WHERE role = 'SUPER_ADMIN' AND revoked_at IS NULL")).rowCount,
     ).toBe(1);

@@ -1,3 +1,4 @@
+import { NextYearKeptContributions } from '../public/budgets.extension-points';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { CatalogPricingApi } from '../../catalog/public/catalog-pricing.api';
 import type { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-month.api';
@@ -82,6 +83,7 @@ function buildW308Service() {
         .fn()
         .mockResolvedValue([1, 2, 3, 4, 5, 6].map((m) => ({ subscriptionId: 'sub-figma', month: `2027-0${m}-01` }))),
     } as unknown as SharedPoolLineRepo,
+    new NextYearKeptContributions(),
   );
 
   const budgets = {

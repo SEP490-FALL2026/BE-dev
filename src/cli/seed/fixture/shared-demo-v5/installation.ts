@@ -16,6 +16,12 @@ export const INSTALLATION = {
 };
 
 /**
+ * What the demo-dataset command alone passes to the installation (an exception of the demo data to `FR-8.7`, Owner 02/12/2026): the Super Admin is placed
+ * in no department. The starting department `ADMIN` is made all the same and the seed then retires it. `ops:bootstrap` has no such option.
+ */
+export const INSTALLATION_OPTIONS = { superAdminUnplaced: true } as const;
+
+/**
  * The installation of the fixture with the Super Admin's address chosen by the operator (`--super-admin-email`, Owner
  * 04/11/2026): it is both the work email of the employee and the login email of the account. Everything else stays fixed.
  */

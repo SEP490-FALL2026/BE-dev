@@ -3,8 +3,8 @@ import { ORGANIZATION_V5 as O } from './shared-demo-v5/organization';
 const person = (code: string) => O.people.find((candidate) => candidate.code === code)!;
 
 describe('shared dataset v5: the organization (SEED-TABLE §1)', () => {
-  it('has 18 people in the fixture (the Super Admin comes from the installation) and unique codes and emails', () => {
-    expect(O.people).toHaveLength(18);
+  it('has 20 people in the fixture (the Super Admin comes from the installation) and unique codes and emails', () => {
+    expect(O.people).toHaveLength(20);
     expect(new Set(O.people.map((p) => p.code)).size).toBe(O.people.length);
     expect(new Set(O.people.map((p) => p.email)).size).toBe(O.people.length);
     for (const p of O.people) {
@@ -45,11 +45,24 @@ describe('shared dataset v5: the organization (SEED-TABLE §1)', () => {
     expect(person('NV-CEO').department).toBe('FIN');
   });
 
-  it('has 17 people with an account (one of them locked) and one invitation waiting, which has no account yet', () => {
-    expect(O.people.filter((p) => p.account !== null)).toHaveLength(17);
+  it('has 19 people with an account (one of them locked) and one invitation waiting, which has no account yet', () => {
+    expect(O.people.filter((p) => p.account !== null)).toHaveLength(19);
     expect(O.accountStates.locked.map((l) => l.employee)).toEqual(['NV-ENG5']);
     expect(O.accountStates.invited).toEqual(['NV-DES4']);
     expect(person('NV-DES4').account).toBeNull();
+  });
+
+  // Owner 02/12/2026 (O-4): the one person whose placement starts yesterday is the one who transfers today; the contract refuses any other.
+  it('gives exactly one person an earlier start of placement, one day, and he is NV-ITO1 of ITO', () => {
+    const earlier = O.people.filter((p) => p.placedDaysAgo !== undefined);
+
+    expect(earlier.map((p) => [p.code, p.department, p.placedDaysAgo])).toEqual([['NV-ITO1', 'ITO', 1]]);
+  });
+
+  it('has the two people of the demo of the day of the seed with an account that can sign in', () => {
+    expect(person('NV-ENG6')).toMatchObject({ department: 'ENG', account: 'EMPLOYEE', employmentType: 'STAFF' });
+    expect(person('NV-ITO1')).toMatchObject({ department: 'ITO', account: 'EMPLOYEE', employmentType: 'STAFF' });
+    expect(O.accountStates.locked.map((l) => l.employee)).not.toContain('NV-ITO1');
   });
 
   it('has enough people in Engineering for a group request (at least five)', () => {

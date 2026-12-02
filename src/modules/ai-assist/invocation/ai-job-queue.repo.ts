@@ -27,10 +27,12 @@ export function notBeforeSql(attempt: 1 | 2): Prisma.Sql {
   return Prisma.sql`now() + ${delaySeconds}::int * interval '1 second'`;
 }
 
-export function claimNextSql(table: AiJobTable, columns: Prisma.Sql): Prisma.Sql {
+export function claimNextSql(table: AiJobTable, columns: Prisma.Sql, providerMode?: 'MODEL' | 'SIMULATED'): Prisma.Sql {
   const target = tableSql(table);
+  const provider =
+    providerMode === undefined ? Prisma.empty : Prisma.sql`AND provider_mode=${providerMode}::"AiProviderMode"`;
   return Prisma.sql`UPDATE ${target} SET status='RUNNING', started_at=now()
-    WHERE id=(SELECT id FROM ${target} WHERE status='PENDING' AND not_before<=now() ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
+    WHERE id=(SELECT id FROM ${target} WHERE status='PENDING' AND not_before<=now() ${provider} ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
     AND status='PENDING' RETURNING ${columns}`;
 }
 

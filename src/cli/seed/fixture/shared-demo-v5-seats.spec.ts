@@ -6,11 +6,11 @@ const subscription = (key: string) => F.subscriptions.find((candidate) => candid
 /** SEED-TABLE §2: "Mua" (bought), "Giữ sau seed" (held), "Trống" (free) for the ten K2 plans. */
 const TABLE: Record<string, { bought: number; held: number; free: number; completed: number; returned: number }> = {
   m365: { bought: 12, held: 9, free: 3, completed: 1, returned: 0 },
-  'google-workspace': { bought: 10, held: 6, free: 4, completed: 2, returned: 0 },
-  slack: { bought: 10, held: 5, free: 5, completed: 2, returned: 1 },
+  'google-workspace': { bought: 10, held: 7, free: 3, completed: 2, returned: 0 },
+  slack: { bought: 10, held: 6, free: 4, completed: 2, returned: 1 },
   zoom: { bought: 6, held: 6, free: 0, completed: 0, returned: 0 },
   figma: { bought: 8, held: 6, free: 2, completed: 1, returned: 0 },
-  canva: { bought: 6, held: 3, free: 3, completed: 1, returned: 0 },
+  canva: { bought: 6, held: 4, free: 2, completed: 1, returned: 0 },
   github: { bought: 8, held: 4, free: 4, completed: 0, returned: 0 },
   adobe: { bought: 4, held: 3, free: 1, completed: 1, returned: 0 },
   jira: { bought: 8, held: 5, free: 3, completed: 1, returned: 0 },
@@ -47,6 +47,17 @@ describe('shared dataset v5: the baseline seats (SEED-TABLE §2, §3.10)', () =>
         .sort(),
     ).toEqual(['figma', 'github']);
     expect(seatsOf('slack').map((seat) => seat.holder)).toContain('NV-DES4');
+  });
+
+  it('gives the person who leaves suddenly today a Google Workspace seat, and the transferred person a Slack and a Canva seat', () => {
+    const held = (code: string) =>
+      F.seats
+        .filter((seat) => seat.holder === code)
+        .map((seat) => seat.subscription)
+        .sort();
+
+    expect(held('NV-ENG6')).toEqual(['google-workspace']);
+    expect(held('NV-ITO1')).toEqual(['canva', 'slack']);
   });
 
   it('keeps the traps of the optimization rules: FIN1 Figma is 5 days old, ENG5 Jira and DESH Adobe exist for G3', () => {

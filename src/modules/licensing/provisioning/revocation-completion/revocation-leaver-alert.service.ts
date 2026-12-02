@@ -41,18 +41,19 @@ export class RevocationLeaverAlert {
     if (!leaverKeepsAccess({ accessState: input.accessState, sources })) return 0;
 
     const openedOn = await this.organizationReads.businessToday(task.createdAt, tx);
-    const itAdmin = await this.alerts.itAdminOfPerson(task.assignment.employeeId, [input.today, openedOn], tx);
+    const placement = await this.alerts.placementOf(task.assignment.employeeId, [input.today, openedOn], tx);
 
     return this.alerts.tell(
       tx,
       input.organizationId,
-      [itAdmin],
+      [placement?.itAdminEmployeeId ?? null],
       leaverAccessAlert({
         taskId: task.id,
         assignmentId: task.assignmentId,
         employeeId: task.assignment.employeeId,
         planId: task.assignment.planId,
         accessUntil: input.accessUntil,
+        departmentId: placement?.departmentId ?? null,
       }),
     );
   }

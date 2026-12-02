@@ -23,6 +23,7 @@ import {
   isOverApprovedInvoice,
   takesInvoice,
 } from './purchase-invoice-charge.policy';
+import { invoiceDatesRefusal } from './dates/purchase-invoice-dates.policy';
 import { PurchaseInvoiceRefusedError } from './purchase-invoice.errors';
 import { matchPurchaseInvoice } from './purchase-invoice-match.policy';
 import { PurchaseInvoiceRepo, type RequestPurchaseFacts } from './purchase-invoice.repo';
@@ -102,6 +103,17 @@ export class PurchaseInvoicePlanService {
   /** Throws PurchaseInvoiceRefusedError and the money errors of `core/money`. */
   async plan(actor: AuthenticatedPrincipal, form: PurchaseInvoiceFormInput, tx?: DbTx): Promise<PurchaseInvoicePlan> {
     const facts = await this.factsOf(actor, form, tx);
+    const today = await this.organizationReads.businessToday(new Date(), tx);
+    const dateRefusal = invoiceDatesRefusal({
+      issuedOn: form.issuedOn,
+      servicePeriodMonth: form.servicePeriodMonth,
+      today,
+    });
+    if (dateRefusal) {
+      const { reason, ...extra } = dateRefusal;
+      throw new PurchaseInvoiceRefusedError(reason, undefined, extra);
+    }
+
     return this.read(facts, form, await this.moneyOf(form, tx), tx);
   }
 
