@@ -1,0 +1,24 @@
+# Quyết định điều phối 03/12/2026 (chat điều phối thứ hai trong ngày)
+
+> Thư mục `coordinator-2026-12-04` do chat trước đặt sẵn tên; các quyết định dưới đây là của ngày **03/12/2026**.
+
+## Thứ tự gói (Owner 03/12)
+
+`#133` (đã merge) ⟹ `no-price-zero` ⟹ F-1 (Bảo) ⟹ bằng chứng IT có tệp (Bảo) ⟹ hóa đơn một chạm (đang sửa lượt 1) ⟹ đổi gói (chỉ giao sau khi hóa đơn merge) ⟹
+**hai gói cuối: tool-vendor/MF-5 (Owner) + flow phụ (Bảo)** ⟹ Prompt 4+6 ⟹ đồng bộ tài liệu QĐ-121+.
+
+Gói của Bảo: review và mở PR **riêng từng gói**; thời điểm merge có thể gộp.
+
+## PR #134 nhắc quá SLA cấp (đã merge, review bù 03/12)
+
+- Giữ trên `dev`; sửa sau merge theo `NEON-PROMPT-pr134-fix.md` (Neon).
+- **M-6:** không nhắc IT khi phần đang chờ là của nhân viên.
+- **M-7:** không backfill `due_on` cho tác vụ cấp tạo trước 02/12 (seed reset khi deploy).
+- **Bỏ tính năng nhắc/thu lời mời chưa chấp nhận** (nhắc sau 3 ngày, thu sau 14 ngày; việc #8 phần lời mời của flow phụ) — lý do: thời gian. Không đổi schema
+  "chờ chấp nhận"; PR #134 và mọi code đã làm giữ nguyên. Thống nhất với ghi chú TC-1005 trong spec `grant-sla-overdue`.
+
+## Mục tiêu chất lượng trước demo (Owner 03/12)
+
+- Phạm vi: **5 main flow (MF-1…MF-5) + các flow phụ đã chốt**; không thêm tính năng mới ngoài danh sách này.
+- Chất lượng: **100 % happy case** và **≥ 90 % exception case** của phạm vi trên xử lý đúng.
+- Cần phân tích/brainstorm/research kỹ bộ ca (happy + exception) cho từng flow — làm **trước** hoặc như phần đầu của Prompt 4+6, để Prompt 4+6 audit code theo bộ ca đó.
