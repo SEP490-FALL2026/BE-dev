@@ -21,6 +21,7 @@ import {
   ContractVendorNotFoundError,
   ContractVendorRequiredError,
   DocumentAccessForbiddenError,
+  EvidenceFileNotFoundError,
   DocumentAlreadyAttachedError,
   DocumentFileInvalidError,
   DocumentNotAwaitingUploadError,
@@ -46,6 +47,7 @@ const FORBIDDEN = HttpStatus.FORBIDDEN;
 /** Maps the errors of the contract and document routes to their HTTP answers; a storage that cannot answer is a 503. */
 export function toContractApiException(error: unknown): unknown {
   if (error instanceof ApiException) return error;
+  if (error instanceof EvidenceFileNotFoundError) return refuse(HttpStatus.NOT_FOUND, error.code, error.message);
 
   if (error instanceof ContractNotFoundError) return refuse(HttpStatus.NOT_FOUND, 'CONTRACT.NOT_FOUND', error.message);
   if (error instanceof ContractNameRequiredError) return refuse(UNPROCESSABLE, 'CONTRACT.NAME_REQUIRED', error.message);
@@ -125,6 +127,7 @@ const EXAMPLE_MAX_BYTES = 10 * 1024 * 1024;
 
 /** The answers above as OpenAPI examples, each produced by the mapper that gives it at runtime. */
 export const CONTRACT_ERROR_EXAMPLES = {
+  EVIDENCE_FILE_NOT_FOUND: example(new EvidenceFileNotFoundError()),
   CONTRACT_NOT_FOUND: example(new ContractNotFoundError()),
   NAME_REQUIRED: example(new ContractNameRequiredError()),
   VENDOR_REQUIRED: example(new ContractVendorRequiredError()),

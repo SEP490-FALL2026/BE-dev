@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { assertEvidenceFileList } from '../../../../core/evidence/evidence-files.policy';
+import { pageOf } from '../../../../core/application/pagination';
 import { TransactionRunner, type DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { OBJECT_STORAGE, type ObjectStoragePort } from '../../../../infrastructure/object-storage/object-storage.port';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -44,6 +45,15 @@ export class EvidenceDocumentService {
 
   list(owner: EvidenceOwner, tx?: DbTx) {
     return this.documents.listReadyOfEvidenceOwner(owner, tx);
+  }
+
+  async page(owner: EvidenceOwner, query: { page: number; pageSize: number }) {
+    const { page, pageSize } = query;
+    const [files, total] = await Promise.all([
+      this.documents.listReadyOfEvidenceOwner(owner, undefined, { skip: (page - 1) * pageSize, take: pageSize }),
+      this.documents.countReadyOfEvidenceOwner(owner),
+    ]);
+    return pageOf(files, total, page, pageSize);
   }
 
   async issueLink(actor: AuthenticatedPrincipal, input: { owner: EvidenceOwner; documentId: string }) {

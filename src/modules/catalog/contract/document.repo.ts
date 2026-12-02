@@ -164,9 +164,14 @@ export class DocumentRepo {
     });
   }
 
-  async listReadyOfEvidenceOwner(owner: EvidenceOwner, tx?: DbTx): Promise<EvidenceFile[]> {
+  async listReadyOfEvidenceOwner(
+    owner: EvidenceOwner,
+    tx?: DbTx,
+    page?: { skip: number; take: number },
+  ): Promise<EvidenceFile[]> {
     const rows = await (tx ?? this.prisma).documentAttachment.findMany({
       where: { evidenceOwnerKind: owner.kind, evidenceOwnerId: owner.id, status: 'READY' },
+      ...page,
       select: { id: true, purpose: true, fileName: true, contentType: true, sizeBytes: true, attachedAt: true },
       orderBy: [{ attachedAt: 'asc' }, { id: 'asc' }],
     });
@@ -180,6 +185,12 @@ export class DocumentRepo {
   findReadyOfEvidenceOwner(owner: EvidenceOwner, id: string): Promise<DocumentRecord | null> {
     return this.prisma.documentAttachment.findFirst({
       where: { id, evidenceOwnerKind: owner.kind, evidenceOwnerId: owner.id, status: 'READY' },
+    });
+  }
+
+  countReadyOfEvidenceOwner(owner: EvidenceOwner, tx?: DbTx): Promise<number> {
+    return (tx ?? this.prisma).documentAttachment.count({
+      where: { evidenceOwnerKind: owner.kind, evidenceOwnerId: owner.id, status: 'READY' },
     });
   }
 

@@ -13,7 +13,7 @@ import { CatalogContractApi } from './public/catalog-contract.api';
 import { CatalogPlanTermsApi } from './public/catalog-plan-terms.api';
 import { CatalogResponsibilityApi } from './public/catalog-responsibility.api';
 import { LicenseLotStockApi } from './public/license-lot-stock.api';
-import { SeatBaselinePhaseHook, SeatOccupancyHook } from './public/catalog.extension-points';
+import { EvidenceReadAccess, SeatBaselinePhaseHook, SeatOccupancyHook } from './public/catalog.extension-points';
 import { ApplicationIntakeController } from './application-intake/application-intake.controller';
 import { ApplicationIntakeService } from './application-intake/application-intake.service';
 import { ApplicationFactsService } from './catalog-entry/application-facts.service';
@@ -64,6 +64,8 @@ import { RequestableSoftwareRepo } from './requestable-software/requestable-soft
 import { RequestableSoftwareService } from './requestable-software/requestable-software.service';
 import { ProvisioningEvidenceDocumentService } from './contract/provisioning-evidence-document.service';
 import { EvidenceDocumentService } from './contract/evidence/contract-evidence.service';
+import { EvidenceFileQueryService } from './contract/evidence/contract-evidence-query.service';
+import { EvidenceFilesController } from './contract/evidence/evidence-files.controller';
 import { SeatTargetService } from './subscription/seat-target.service';
 import { SubscriptionFactsService } from './subscription/subscription-facts.service';
 import { SubscriptionNoticeService } from './subscription/subscription-notice.service';
@@ -167,6 +169,7 @@ import { WorkspacesController } from './workspace/workspaces.controller';
     ContractsController,
     ContractSubscriptionsController,
     DocumentsController,
+    EvidenceFilesController,
     RequestableSoftwareController,
   ],
   providers: [
@@ -253,6 +256,8 @@ import { WorkspacesController } from './workspace/workspaces.controller';
     SeatTargetService,
     ProvisioningEvidenceDocumentService,
     EvidenceDocumentService,
+    EvidenceFileQueryService,
+    EvidenceReadAccess,
     SeatOccupancyHook,
     SeatBaselinePhaseHook,
     ContractRepo,
@@ -281,6 +286,7 @@ import { WorkspacesController } from './workspace/workspaces.controller';
   // (`public/catalog-responsibility.api.ts`), and the facade `usage` reads the applications of a contract through (`public/catalog-contract.api.ts`), and the facade licensing reads and locks the lots of licenses through (`public/license-lot.api.ts`); the capability services and repos stay private.
   exports: [
     CatalogApi,
+    EvidenceReadAccess,
     CatalogPlanTermsApi,
     CatalogContractApi,
     CatalogResponsibilityApi,
