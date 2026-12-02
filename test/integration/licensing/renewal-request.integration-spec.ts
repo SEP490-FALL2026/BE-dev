@@ -3,6 +3,7 @@ import { LicensingApi } from '../../../src/modules/licensing/public/licensing.ap
 import { LicensingRenewalApi } from '../../../src/modules/licensing/public/licensing-renewal.api';
 import { renewalEndOf } from '../../../src/core/term-limit';
 import { monthsBetween } from '../../../src/modules/requests/renewal-request/renewal-request.policy';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { ReturnHarness, type RenewalWire } from '../../support/return-harness';
 import type { Unit } from '../../support/spend-harness';
 
@@ -14,6 +15,7 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
   let paid: { subscriptionId: string; planId: string };
   let internalPlan: string;
   let counter = 0;
+  let restoreClock: (() => void) | undefined;
 
   beforeAll(async () => {
     await h.start();
@@ -28,6 +30,11 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
 
   afterAll(async () => {
     await h.stop();
+  });
+
+  afterEach(() => {
+    restoreClock?.();
+    restoreClock = undefined;
   });
 
   /** A department with a head and a member who holds a right of the target that ends `endsIn` days from today. */
@@ -73,9 +80,8 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
   };
   const approve = (id: string, unit: Unit) => h.decide(id, { decision: 'APPROVE' }, unit.head.account);
   /** The head confirms the need of a paid renewal, sends it on, and the approver decides it. */
-  const approvePaid = async (id: string, unit: Unit, amount = 5 * M) => {
+  const approvePaid = async (id: string, unit: Unit) => {
     await h.decide(id, { decision: 'APPROVE' }, unit.head.account).expect(200);
-    await h.setPayments(id, { amount });
     await h.sendOn([id], unit.head.account).expect(201);
     await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(200);
   };
@@ -166,7 +172,14 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
     });
 
     it('renews a paid right through the spend step, holds the cost for the new term and keeps the seats of every day', async () => {
-      const { unit, assignmentId, end } = await holder(paid, 5);
+      const day = `${h.year}-08-10`;
+      const appClock = pretendBusinessToday(h.ctx.app, day);
+      const harnessClock = jest.spyOn(h, 'today').mockReturnValue(day);
+      restoreClock = () => {
+        harnessClock.mockRestore();
+        appClock.mockRestore();
+      };
+      const { unit, assignmentId, end } = await holder(paid, 5, `${h.year}-07-01`);
       const newEnd = endAfter(end, 3);
       const freeBefore = await h.freeSeats(paid.subscriptionId);
       const { request } = await h.renewed(unit.member.account, body(assignmentId, 3));
@@ -178,7 +191,7 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
 
       expect(await h.state(request.id)).toBe('COMPLETED');
       expect(await commitmentOf(request.id)).toEqual([
-        { state: 'HELD', amount_minor: String(5 * M), released_minor: '0' },
+        { state: 'HELD', amount_minor: String(3 * M), released_minor: '0' },
       ]);
       const [next] = await h.successorsOf(assignmentId);
       expect(next).toMatchObject({ valid_from: end, expected_end_date: newEnd, predecessor_id: assignmentId });
