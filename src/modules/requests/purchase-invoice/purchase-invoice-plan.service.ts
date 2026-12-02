@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { fromDateColumn, businessDateAt, type BusinessDate } from '../../../core/business-date';
+import { fromDateColumn, toDateColumn, businessDateAt, type BusinessDate } from '../../../core/business-date';
 import { MoneyOutOfRangeError } from '../../../core/money/money.errors';
+import { Prisma } from '../../../generated/prisma/client';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { BudgetsApi } from '../../budgets/public/budgets.api';
@@ -62,6 +63,70 @@ export class PurchaseInvoicePlanService {
 
   vendorIdOfPlan(planId: string, tx?: DbTx): Promise<string | null> {
     return this.catalog.getPlanVendorId(planId, tx);
+  }
+
+  /**
+   * Validates optional `exchange` block in SPEC §3.6(6) exact order:
+   * currency match (!= VND) -> rateDate <= issuedOn -> RATE_TABLE exact lookup & Decimal equality -> netOriginal parse.
+   */
+  async validateExchange(
+    form: Pick<PurchaseInvoiceFormInput, 'issuedOn' | 'unitPriceOriginal' | 'exchange'>,
+    tx?: DbTx,
+  ): Promise<{
+    currency: string;
+    rate: Prisma.Decimal;
+    rateDate: Date;
+    source: 'RATE_TABLE' | 'MANUAL';
+    exchangeRateId: string | null;
+    netOriginalMinor: bigint;
+    cardFeeBp: number;
+  } | null> {
+    const ex = form.exchange;
+    if (!ex) return null;
+    const invoiceCurrency = form.unitPriceOriginal.currency.toUpperCase();
+    const exCurrency = ex.currency.toUpperCase();
+    if (exCurrency === 'VND' || exCurrency !== invoiceCurrency) {
+      throw new PurchaseInvoiceRefusedError('EXCHANGE_CURRENCY_MISMATCH', undefined, {
+        currency: exCurrency,
+        invoiceCurrency,
+      });
+    }
+    if (ex.rateDate > form.issuedOn) {
+      throw new PurchaseInvoiceRefusedError('EXCHANGE_RATE_AFTER_ISSUE', undefined, {
+        rateDate: ex.rateDate,
+        issuedOn: form.issuedOn,
+      });
+    }
+    const rateDec = new Prisma.Decimal(ex.rate);
+    let exchangeRateId: string | null = null;
+    if (ex.source === 'RATE_TABLE') {
+      const tableRow = await this.finance.findExactRate(exCurrency, ex.rateDate, tx);
+      if (!tableRow || !new Prisma.Decimal(tableRow.rate).equals(rateDec)) {
+        throw new PurchaseInvoiceRefusedError('EXCHANGE_RATE_NOT_IN_TABLE', undefined, {
+          currency: exCurrency,
+          rateDate: ex.rateDate,
+          tableRate: tableRow?.rate ?? null,
+        });
+      }
+      exchangeRateId = tableRow.id;
+    }
+    const netOrig = await this.finance.parseMoney(
+      { amount: ex.netOriginal.amount, currency: exCurrency },
+      'exchange.netOriginal',
+      tx,
+    );
+    if (netOrig.amountMinor <= 0n) {
+      throw new MoneyOutOfRangeError('POSITIVE');
+    }
+    return {
+      currency: exCurrency,
+      rate: rateDec,
+      rateDate: toDateColumn(ex.rateDate),
+      source: ex.source,
+      exchangeRateId,
+      netOriginalMinor: netOrig.amountMinor,
+      cardFeeBp: ex.cardFeeBp,
+    };
   }
 
   /** Resolves license-lot allocation month & active beneficiary count when Finance confirms a lot invoice. */

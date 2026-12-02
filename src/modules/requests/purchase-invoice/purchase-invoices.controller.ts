@@ -100,7 +100,7 @@ const MONEY_EXAMPLES = [EXAMPLES.MONEY_SCALE_EXCEEDED, EXAMPLES.MONEY_OUT_OF_RAN
 
 const INVALID_PREVIEW = {
   status: HttpStatus.UNPROCESSABLE_ENTITY,
-  description: `The form is invalid (VALIDATION_ERROR), ${UNREADABLE_MONEY}, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR).`,
+  description: `The form is invalid (VALIDATION_ERROR), ${UNREADABLE_MONEY}, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR).`,
   examples: [
     VALIDATION_EXAMPLE,
     ...MONEY_EXAMPLES,
@@ -109,12 +109,15 @@ const INVALID_PREVIEW = {
     EXAMPLES.SEAT_PURCHASE_REQUIRED,
     EXAMPLES.LINE_ALREADY_INVOICED,
     EXAMPLES.INVALID_LINE_SELECTION,
+    EXAMPLES.EXCHANGE_CURRENCY_MISMATCH,
+    EXAMPLES.EXCHANGE_RATE_AFTER_ISSUE,
+    EXAMPLES.EXCHANGE_RATE_NOT_IN_TABLE,
     EXAMPLES.NO_VENDOR,
   ],
 } as const;
 const INVALID_SUBMISSION = {
   status: HttpStatus.UNPROCESSABLE_ENTITY,
-  description: `The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), ${UNREADABLE_MONEY}, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).`,
+  description: `The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), ${UNREADABLE_MONEY}, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).`,
   examples: [
     VALIDATION_EXAMPLE,
     ...MONEY_EXAMPLES,
@@ -123,6 +126,9 @@ const INVALID_SUBMISSION = {
     EXAMPLES.SEAT_PURCHASE_REQUIRED,
     EXAMPLES.LINE_ALREADY_INVOICED,
     EXAMPLES.INVALID_LINE_SELECTION,
+    EXAMPLES.EXCHANGE_CURRENCY_MISMATCH,
+    EXAMPLES.EXCHANGE_RATE_AFTER_ISSUE,
+    EXAMPLES.EXCHANGE_RATE_NOT_IN_TABLE,
     EXAMPLES.NO_VENDOR,
     EXAMPLES.DOCUMENT_INVALID,
   ],

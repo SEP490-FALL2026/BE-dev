@@ -96,6 +96,21 @@ const invoiceFields = {
     .meta({ description: 'Tax that cannot be deducted: an expense. Nothing when left out.' })
     .optional(),
   paymentSource,
+  exchange: z
+    .strictObject({
+      currency: z.string().trim().toUpperCase().length(3),
+      rate: z
+        .string()
+        .max(20)
+        .refine((v) => /^\d{1,7}(?:\.\d{1,10})?$/.test(v) && Number(v) > 0, {
+          message: 'Must be a positive decimal rate.',
+        }),
+      rateDate: businessDate,
+      source: z.enum(['RATE_TABLE', 'MANUAL']),
+      netOriginal: z.strictObject({ amount: z.string().max(40) }),
+      cardFeeBp: z.number().int().min(0).max(500).default(0),
+    })
+    .optional(),
 };
 
 /** The form without files: what the preview reads. */
@@ -191,6 +206,40 @@ const detailSchema = summarySchema.extend({
       z.strictObject({ documentId: z.uuid(), position: z.number().int().min(1).max(PURCHASE_INVOICE_DOCUMENTS_MAX) }),
     )
     .max(PURCHASE_INVOICE_DOCUMENTS_MAX),
+  confirmation: z
+    .strictObject({
+      signerEmployeeId: z.uuid(),
+      signerFullName: z.string(),
+      signerEmployeeCode: z.string(),
+      confirmedAt: z.iso.datetime(),
+      statement: z.string().nullable(),
+      statementVersion: z.string().nullable(),
+      verifiedVia: z.enum(['EMAIL_OTP']).nullable(),
+      verifiedEmail: z.string().nullable(),
+      snapshot: z.boolean(),
+    })
+    .nullable(),
+  returned: z
+    .strictObject({
+      actorEmployeeId: z.uuid(),
+      actorFullName: z.string(),
+      actorEmployeeCode: z.string(),
+      returnedAt: z.iso.datetime(),
+      returnReason: z.string().nullable(),
+      snapshot: z.boolean(),
+    })
+    .nullable(),
+  exchange: z
+    .strictObject({
+      currency: z.string().length(3),
+      rate: z.string(),
+      rateDate: responseBusinessDate,
+      source: z.enum(['RATE_TABLE', 'MANUAL']),
+      exchangeRateId: z.uuid().nullable(),
+      netOriginal: moneyView,
+      cardFeeBp: z.number().int().min(0).max(500),
+    })
+    .nullable(),
 });
 
 /** A period of a right paid by the month or the year whose invoice has not come past its due day. */

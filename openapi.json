@@ -99473,7 +99473,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR).",
+            "description": "The form is invalid (VALIDATION_ERROR), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -99581,6 +99581,42 @@
                       "error": {
                         "code": "PURCHASE_INVOICE.INVALID_LINE_SELECTION",
                         "message": "The purchase invoice was refused: INVALID_LINE_SELECTION.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_CURRENCY_MISMATCH.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH",
+                        "message": "The purchase invoice was refused: EXCHANGE_CURRENCY_MISMATCH.",
+                        "details": { "currency": "EUR", "invoiceCurrency": "USD" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_RATE_AFTER_ISSUE": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_RATE_AFTER_ISSUE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_RATE_AFTER_ISSUE",
+                        "message": "The purchase invoice was refused: EXCHANGE_RATE_AFTER_ISSUE.",
+                        "details": { "issuedOn": "2026-12-01", "rateDate": "2026-12-05" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_RATE_NOT_IN_TABLE": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_RATE_NOT_IN_TABLE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_RATE_NOT_IN_TABLE",
+                        "message": "The purchase invoice was refused: EXCHANGE_RATE_NOT_IN_TABLE.",
+                        "details": { "currency": "USD", "rateDate": "2026-12-01", "tableRate": "26370.0000000000" },
                         "requestId": "req_example"
                       }
                     }
@@ -99898,7 +99934,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
+            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -100006,6 +100042,42 @@
                       "error": {
                         "code": "PURCHASE_INVOICE.INVALID_LINE_SELECTION",
                         "message": "The purchase invoice was refused: INVALID_LINE_SELECTION.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_CURRENCY_MISMATCH.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH",
+                        "message": "The purchase invoice was refused: EXCHANGE_CURRENCY_MISMATCH.",
+                        "details": { "currency": "EUR", "invoiceCurrency": "USD" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_RATE_AFTER_ISSUE": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_RATE_AFTER_ISSUE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_RATE_AFTER_ISSUE",
+                        "message": "The purchase invoice was refused: EXCHANGE_RATE_AFTER_ISSUE.",
+                        "details": { "issuedOn": "2026-12-01", "rateDate": "2026-12-05" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_RATE_NOT_IN_TABLE": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_RATE_NOT_IN_TABLE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_RATE_NOT_IN_TABLE",
+                        "message": "The purchase invoice was refused: EXCHANGE_RATE_NOT_IN_TABLE.",
+                        "details": { "currency": "USD", "rateDate": "2026-12-01", "tableRate": "26370.0000000000" },
                         "requestId": "req_example"
                       }
                     }
@@ -100572,7 +100644,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
+            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -100680,6 +100752,42 @@
                       "error": {
                         "code": "PURCHASE_INVOICE.INVALID_LINE_SELECTION",
                         "message": "The purchase invoice was refused: INVALID_LINE_SELECTION.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_CURRENCY_MISMATCH.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH",
+                        "message": "The purchase invoice was refused: EXCHANGE_CURRENCY_MISMATCH.",
+                        "details": { "currency": "EUR", "invoiceCurrency": "USD" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_RATE_AFTER_ISSUE": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_RATE_AFTER_ISSUE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_RATE_AFTER_ISSUE",
+                        "message": "The purchase invoice was refused: EXCHANGE_RATE_AFTER_ISSUE.",
+                        "details": { "issuedOn": "2026-12-01", "rateDate": "2026-12-05" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_RATE_NOT_IN_TABLE": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_RATE_NOT_IN_TABLE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_RATE_NOT_IN_TABLE",
+                        "message": "The purchase invoice was refused: EXCHANGE_RATE_NOT_IN_TABLE.",
+                        "details": { "currency": "USD", "rateDate": "2026-12-01", "tableRate": "26370.0000000000" },
                         "requestId": "req_example"
                       }
                     }
@@ -154996,7 +155104,29 @@
             "additionalProperties": false,
             "description": "Tax that cannot be deducted: an expense. Nothing when left out."
           },
-          "paymentSource": { "type": "string", "enum": ["COMPANY_CARD", "IT_ADVANCE"] }
+          "paymentSource": { "type": "string", "enum": ["COMPANY_CARD", "IT_ADVANCE"] },
+          "exchange": {
+            "type": "object",
+            "properties": {
+              "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+              "rate": { "type": "string", "maxLength": 20 },
+              "rateDate": {
+                "type": "string",
+                "format": "date",
+                "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+              },
+              "source": { "type": "string", "enum": ["RATE_TABLE", "MANUAL"] },
+              "netOriginal": {
+                "type": "object",
+                "properties": { "amount": { "type": "string", "maxLength": 40 } },
+                "required": ["amount"],
+                "additionalProperties": false
+              },
+              "cardFeeBp": { "default": 0, "type": "integer", "minimum": 0, "maximum": 500 }
+            },
+            "required": ["currency", "rate", "rateDate", "source", "netOriginal"],
+            "additionalProperties": false
+          }
         },
         "required": [
           "link",
@@ -155176,6 +155306,28 @@
             "description": "Tax that cannot be deducted: an expense. Nothing when left out."
           },
           "paymentSource": { "type": "string", "enum": ["COMPANY_CARD", "IT_ADVANCE"] },
+          "exchange": {
+            "type": "object",
+            "properties": {
+              "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+              "rate": { "type": "string", "maxLength": 20 },
+              "rateDate": {
+                "type": "string",
+                "format": "date",
+                "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+              },
+              "source": { "type": "string", "enum": ["RATE_TABLE", "MANUAL"] },
+              "netOriginal": {
+                "type": "object",
+                "properties": { "amount": { "type": "string", "maxLength": 40 } },
+                "required": ["amount"],
+                "additionalProperties": false
+              },
+              "cardFeeBp": { "default": 0, "type": "integer", "minimum": 0, "maximum": 500 }
+            },
+            "required": ["currency", "rate", "rateDate", "source", "netOriginal"],
+            "additionalProperties": false
+          },
           "documentIds": {
             "minItems": 1,
             "maxItems": 20,
@@ -155329,6 +155481,74 @@
                   "required": ["documentId", "position"],
                   "additionalProperties": false
                 }
+              },
+              "confirmation": {
+                "type": "object",
+                "properties": {
+                  "signerEmployeeId": { "type": "string", "format": "uuid" },
+                  "signerFullName": { "type": "string" },
+                  "signerEmployeeCode": { "type": "string" },
+                  "confirmedAt": { "type": "string", "format": "date-time" },
+                  "statement": { "type": "string", "nullable": true },
+                  "statementVersion": { "type": "string", "nullable": true },
+                  "verifiedVia": { "type": "string", "enum": ["EMAIL_OTP", null], "nullable": true },
+                  "verifiedEmail": { "type": "string", "nullable": true },
+                  "snapshot": { "type": "boolean" }
+                },
+                "required": [
+                  "signerEmployeeId",
+                  "signerFullName",
+                  "signerEmployeeCode",
+                  "confirmedAt",
+                  "statement",
+                  "statementVersion",
+                  "verifiedVia",
+                  "verifiedEmail",
+                  "snapshot"
+                ],
+                "additionalProperties": false,
+                "nullable": true
+              },
+              "returned": {
+                "type": "object",
+                "properties": {
+                  "actorEmployeeId": { "type": "string", "format": "uuid" },
+                  "actorFullName": { "type": "string" },
+                  "actorEmployeeCode": { "type": "string" },
+                  "returnedAt": { "type": "string", "format": "date-time" },
+                  "returnReason": { "type": "string", "nullable": true },
+                  "snapshot": { "type": "boolean" }
+                },
+                "required": [
+                  "actorEmployeeId",
+                  "actorFullName",
+                  "actorEmployeeCode",
+                  "returnedAt",
+                  "returnReason",
+                  "snapshot"
+                ],
+                "additionalProperties": false,
+                "nullable": true
+              },
+              "exchange": {
+                "type": "object",
+                "properties": {
+                  "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+                  "rate": { "type": "string" },
+                  "rateDate": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." },
+                  "source": { "type": "string", "enum": ["RATE_TABLE", "MANUAL"] },
+                  "exchangeRateId": { "type": "string", "format": "uuid", "nullable": true },
+                  "netOriginal": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false
+                  },
+                  "cardFeeBp": { "type": "integer", "minimum": 0, "maximum": 500 }
+                },
+                "required": ["currency", "rate", "rateDate", "source", "exchangeRateId", "netOriginal", "cardFeeBp"],
+                "additionalProperties": false,
+                "nullable": true
               }
             },
             "required": [
@@ -155368,7 +155588,10 @@
               "invoiceId",
               "poolExpected",
               "poolVariance",
-              "documents"
+              "documents",
+              "confirmation",
+              "returned",
+              "exchange"
             ],
             "additionalProperties": false,
             "nullable": true
@@ -155433,6 +155656,28 @@
             "description": "Tax that cannot be deducted: an expense. Nothing when left out."
           },
           "paymentSource": { "type": "string", "enum": ["COMPANY_CARD", "IT_ADVANCE"] },
+          "exchange": {
+            "type": "object",
+            "properties": {
+              "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+              "rate": { "type": "string", "maxLength": 20 },
+              "rateDate": {
+                "type": "string",
+                "format": "date",
+                "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+              },
+              "source": { "type": "string", "enum": ["RATE_TABLE", "MANUAL"] },
+              "netOriginal": {
+                "type": "object",
+                "properties": { "amount": { "type": "string", "maxLength": 40 } },
+                "required": ["amount"],
+                "additionalProperties": false
+              },
+              "cardFeeBp": { "default": 0, "type": "integer", "minimum": 0, "maximum": 500 }
+            },
+            "required": ["currency", "rate", "rateDate", "source", "netOriginal"],
+            "additionalProperties": false
+          },
           "documentIds": {
             "minItems": 1,
             "maxItems": 20,

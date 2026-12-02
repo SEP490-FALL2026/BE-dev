@@ -107,17 +107,20 @@ export class PurchaseInvoiceQueryService {
 
   /** One invoice with its files and what was submitted in its place, as the detail shows it. */
   async detailOf(row: PurchaseInvoiceRow): Promise<PurchaseInvoiceDetailWire> {
-    const [documents, resubmitted, currency, invoiceInfo, confirmDue] = await Promise.all([
-      this.invoices.documentsOf([row.id]),
-      row.state === 'RETURNED' ? this.invoices.resubmittedAs([row.id]) : Promise.resolve(new Map<string, string>()),
-      this.finance.findCurrency(row.unitPriceOriginalCurrency),
-      row.state === 'CONFIRMED' ? this.budgets.purchaseInvoiceInfo(row.id) : Promise.resolve(null),
-      row.state === 'SUBMITTED'
-        ? this.confirmDueContext().then((ctx) =>
-            confirmDueSummaryOf(row, ctx.workingDays, ctx.nonWorking, ctx.timeZone, ctx.today),
-          )
-        : Promise.resolve({ confirmDueOn: null, confirmOverdue: false }),
-    ]);
+    const [documents, resubmitted, currency, invoiceInfo, confirmDue, decisionRecord, exchangeRecord] =
+      await Promise.all([
+        this.invoices.documentsOf([row.id]),
+        row.state === 'RETURNED' ? this.invoices.resubmittedAs([row.id]) : Promise.resolve(new Map<string, string>()),
+        this.finance.findCurrency(row.unitPriceOriginalCurrency),
+        row.state === 'CONFIRMED' ? this.budgets.purchaseInvoiceInfo(row.id) : Promise.resolve(null),
+        row.state === 'SUBMITTED'
+          ? this.confirmDueContext().then((ctx) =>
+              confirmDueSummaryOf(row, ctx.workingDays, ctx.nonWorking, ctx.timeZone, ctx.today),
+            )
+          : Promise.resolve({ confirmDueOn: null, confirmOverdue: false }),
+        row.state !== 'SUBMITTED' ? this.invoices.findDecisionRecord(row.id) : Promise.resolve(null),
+        this.invoices.findExchangeRecord(row.id),
+      ]);
 
     return toDetail(row, {
       documents: documents.get(row.id) ?? [],
@@ -125,6 +128,8 @@ export class PurchaseInvoiceQueryService {
       originalMinorUnits: currency?.minorUnit ?? 2,
       poolFigures: invoiceInfo?.poolFigures ?? null,
       confirmDue,
+      decisionRecord,
+      exchangeRecord,
     });
   }
 

@@ -501,4 +501,29 @@ export class PurchaseInvoiceRepo {
 
     return new Map(rows.flatMap((row) => (row.resubmissionOfId ? [[row.resubmissionOfId, row.id] as const] : [])));
   }
+
+  findDecisionRecord(purchaseInvoiceId: string, tx?: DbTx) {
+    return (tx ?? this.prisma).purchaseInvoiceDecisionRecord.findUnique({ where: { purchaseInvoiceId } });
+  }
+
+  findExchangeRecord(purchaseInvoiceId: string, tx?: DbTx) {
+    return (tx ?? this.prisma).purchaseInvoiceExchangeRecord.findUnique({ where: { purchaseInvoiceId } });
+  }
+
+  createExchangeRecord(
+    tx: DbTx,
+    data: {
+      organizationId: string;
+      purchaseInvoiceId: string;
+      currency: string;
+      rate: Prisma.Decimal;
+      rateDate: Date;
+      source: 'RATE_TABLE' | 'MANUAL';
+      exchangeRateId: string | null;
+      netOriginalMinor: bigint;
+      cardFeeBp: number;
+    },
+  ) {
+    return tx.purchaseInvoiceExchangeRecord.create({ data });
+  }
 }

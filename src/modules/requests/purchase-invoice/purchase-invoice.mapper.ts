@@ -1,3 +1,4 @@
+import type { PurchaseInvoiceDecisionRecord, PurchaseInvoiceExchangeRecord } from '../../../generated/prisma/client';
 import { fromDateColumn } from '../../../core/business-date';
 import { DONG, formatAmount } from '../../../core/money/money';
 import type { PurchaseInvoiceFlag } from './labels/purchase-invoice-labels.policy';
@@ -53,6 +54,8 @@ export function toDetail(
     originalMinorUnits: number;
     poolFigures?: { expectedMinor: bigint | null; varianceMinor: bigint } | null;
     confirmDue?: { confirmDueOn: string | null; confirmOverdue: boolean };
+    decisionRecord?: PurchaseInvoiceDecisionRecord | null;
+    exchangeRecord?: PurchaseInvoiceExchangeRecord | null;
   },
 ): PurchaseInvoiceDetailWire {
   const summary = toSummary(row, extra.confirmDue);
@@ -83,6 +86,84 @@ export function toDetail(
     poolExpected: poolFigures?.expectedMinor != null ? dongView(poolFigures.expectedMinor) : null,
     poolVariance: poolFigures !== null ? dongView(poolFigures.varianceMinor) : null,
     documents: extra.documents,
+    confirmation: mapConfirmationBlock(row, extra.decisionRecord ?? null),
+    returned: mapReturnedBlock(row, extra.decisionRecord ?? null),
+    exchange: mapExchangeBlock(extra.exchangeRecord ?? null, extra.originalMinorUnits),
+  };
+}
+
+function mapConfirmationBlock(
+  row: PurchaseInvoiceRow,
+  record: PurchaseInvoiceDecisionRecord | null,
+): PurchaseInvoiceDetailWire['confirmation'] {
+  if (row.state !== 'CONFIRMED') return null;
+  if (record && record.decision === 'CONFIRMED') {
+    return {
+      signerEmployeeId: record.actorEmployeeId,
+      signerFullName: record.actorFullName,
+      signerEmployeeCode: record.actorEmployeeCode,
+      confirmedAt: record.decidedAt.toISOString(),
+      statement: record.statement,
+      statementVersion: record.statementVersion,
+      verifiedVia: record.verifiedVia === 'EMAIL_OTP' ? 'EMAIL_OTP' : null,
+      verifiedEmail: record.verifiedEmail,
+      snapshot: true,
+    };
+  }
+  if (!row.decidedByEmployeeId || !row.decidedAt) return null;
+  return {
+    signerEmployeeId: row.decidedByEmployeeId,
+    signerFullName: '',
+    signerEmployeeCode: '',
+    confirmedAt: row.decidedAt.toISOString(),
+    statement: null,
+    statementVersion: null,
+    verifiedVia: null,
+    verifiedEmail: null,
+    snapshot: false,
+  };
+}
+
+function mapReturnedBlock(
+  row: PurchaseInvoiceRow,
+  record: PurchaseInvoiceDecisionRecord | null,
+): PurchaseInvoiceDetailWire['returned'] {
+  if (row.state !== 'RETURNED') return null;
+  if (record && record.decision === 'RETURNED') {
+    return {
+      actorEmployeeId: record.actorEmployeeId,
+      actorFullName: record.actorFullName,
+      actorEmployeeCode: record.actorEmployeeCode,
+      returnedAt: record.decidedAt.toISOString(),
+      returnReason: record.returnReason,
+      snapshot: true,
+    };
+  }
+  if (!row.decidedByEmployeeId || !row.decidedAt) return null;
+  return {
+    actorEmployeeId: row.decidedByEmployeeId,
+    actorFullName: '',
+    actorEmployeeCode: '',
+    returnedAt: row.decidedAt.toISOString(),
+    returnReason: row.returnReason,
+    snapshot: false,
+  };
+}
+
+function mapExchangeBlock(
+  record: PurchaseInvoiceExchangeRecord | null,
+  minorUnit: number,
+): PurchaseInvoiceDetailWire['exchange'] {
+  if (!record) return null;
+  const currency = record.currency.trim();
+  return {
+    currency,
+    rate: record.rate.toFixed(),
+    rateDate: fromDateColumn(record.rateDate),
+    source: record.source,
+    exchangeRateId: record.exchangeRateId,
+    netOriginal: { amount: formatAmount(record.netOriginalMinor, minorUnit), currency },
+    cardFeeBp: record.cardFeeBp,
   };
 }
 
