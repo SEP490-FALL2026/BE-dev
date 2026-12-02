@@ -13,11 +13,11 @@
 Có **3 lỗi mức Cao** phải sửa trong SPEC trước khi Owner chốt: (H-1) tìm "đuôi sống" của `X` bằng API chỉ đi **lùi**; (H-2) GH-4 + `REVOCATION_UNDER_WAY` khóa chết người có seat
 đang bị thu hồi; (H-3) đổi tại chỗ thất bại ⟹ mở lại `X` vỡ trigger sức chứa / sổ `MEMBERS`, tiền không giữ lại. Khuyến nghị **Q-6 = hoãn đổi tại chỗ** (T6') trong đợt này.
 
-| Mức      | Số | Mã                                   |
-| -------- | -- | ------------------------------------ |
-| Cao      | 3  | H-1, H-2, H-3                        |
-| Trung bình | 6 | M-1 … M-6                           |
-| Thấp     | 6  | L-1 … L-6                            |
+| Mức        | Số  | Mã            |
+| ---------- | --- | ------------- |
+| Cao        | 3   | H-1, H-2, H-3 |
+| Trung bình | 6   | M-1 … M-6     |
+| Thấp       | 6   | L-1 … L-6     |
 
 ---
 
@@ -28,7 +28,7 @@ Có **3 lỗi mức Cao** phải sửa trong SPEC trước khi Owner chốt: (H-
 Chuỗi kích hoạt (hiện tại, khi thuê bao có ≥ 2 dòng gói `K2` của cùng ứng dụng — `QĐ-115j` dạy IT thêm dòng):
 
 1. Ràng buộc: `prisma/migrations/20261113000600_licensing_machine_account_flag/migration.sql:34-41` — `EXCLUDE USING gist (COALESCE(subscription_id, plan_id) WITH =, employee_id WITH =,
-   daterange(valid_from, valid_until,'[)') WITH &&) WHERE kind='PERSONAL' AND NOT is_machine_account`. Không có migration sau sửa lại (`git grep personal_no_overlap prisma/migrations`).
+daterange(valid_from, valid_until,'[)') WITH &&) WHERE kind='PERSONAL' AND NOT is_machine_account`. Không có migration sau sửa lại (`git grep personal_no_overlap prisma/migrations`).
 2. Submit: GH-1 chỉ so **đúng gói** (`access-request.service.ts:265-273`, `request-facts.service.ts:415-424` gọi `getSeatsHeldInPlans(employeeId,[planId])`) ⟹ gói khác lọt.
 3. Ghi cấp: `provisioning-grant-writer.service.ts:70-77` `endReplacedRight` trả `null` khi request không có `replacesAssignmentId` (`provisioning-replacement.service.ts:47`) ⟹
    `createGrantAssignment` (`:151-161`) chèn quyền mới `effectiveFrom = today` trong lúc `X.valid_until IS NULL` trên **cùng** `subscription_id` ⟹ 23P01 ⟹
@@ -52,22 +52,22 @@ vào (không có `replacesAssignmentId`) và các phụ phẩm sai (`carriesOn`,
 
 ### 1.3. Spot-check khác
 
-| SPEC | Thực tế `origin/dev` | Đánh giá |
-| ---- | -------------------- | -------- |
-| `requireNotHeld` `:262-273` | `:260-273` | đúng |
-| `request-facts.service.ts:415-424` | đúng | đúng |
-| `request-limits.service.ts:140-152` | `requireForOne` `:142-152` | đúng |
-| `endReplacedByGrant` `:317-370` | JSDoc `:322`, hàm `:330-370` | lệch nhỏ |
-| `giveBackReplaced` `:590-611` | đúng | đúng |
-| `regrantedAmong` `:388` | đúng | đúng |
-| `k1TermsOfReplaced` ở `provisioning-grant-writer.service.ts:70-86` | `:70-86` là `endReplacedRight`/`reserveSeat`; `k1TermsOfReplaced` ở `provisioning-replacement.service.ts:89-105`, gọi qua `k1GrantFields` (writer `:368+`) | lệch, sửa trỏ |
-| `seat-release.service.ts:51-86`, `:125-176`, `:232` | đúng | đúng |
-| `REVOCATION_SOURCES` `licensing.types.ts:281-299` | `:281-297` | đúng; **chỉ một** nơi liệt kê nguồn trong `src` (`git grep "'TRANSFER_REVIEW'"`) |
-| `REVOCATION_TASK_OPENED_SOURCES` `:16-21` | `provisioning-revocation-open.service.ts:17-21` | đúng |
-| `revocation.policy.ts:48` K3 | đúng | đúng |
-| `catalog.prisma:675-706` SubscriptionLine `@@unique([subscriptionId, planId])` | `:675-703` | đúng |
-| seed `requests-extra.ts:79-89, 340-348` | đúng (R39 ENG4 `chatgpt-plus` COMPLETED; R49 ENG4 `chatgpt-team` PENDING) | đúng |
-| "chỉ ChatGPT có 2 gói K1/K2" | `catalog.ts:46-53`; baseline Team chỉ `NV-ITA1` (`seats.ts:34`); Plus: R25 ENG2, R39 ENG4, R51 ENG6; Team: R23 DES2, R19 FIN2, D01 ENG1 | đúng — không ai khác dính GH-4 |
+| SPEC                                                                           | Thực tế `origin/dev`                                                                                                                                       | Đánh giá                                                                         |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `requireNotHeld` `:262-273`                                                    | `:260-273`                                                                                                                                                 | đúng                                                                             |
+| `request-facts.service.ts:415-424`                                             | đúng                                                                                                                                                       | đúng                                                                             |
+| `request-limits.service.ts:140-152`                                            | `requireForOne` `:142-152`                                                                                                                                 | đúng                                                                             |
+| `endReplacedByGrant` `:317-370`                                                | JSDoc `:322`, hàm `:330-370`                                                                                                                               | lệch nhỏ                                                                         |
+| `giveBackReplaced` `:590-611`                                                  | đúng                                                                                                                                                       | đúng                                                                             |
+| `regrantedAmong` `:388`                                                        | đúng                                                                                                                                                       | đúng                                                                             |
+| `k1TermsOfReplaced` ở `provisioning-grant-writer.service.ts:70-86`             | `:70-86` là `endReplacedRight`/`reserveSeat`; `k1TermsOfReplaced` ở `provisioning-replacement.service.ts:89-105`, gọi qua `k1GrantFields` (writer `:368+`) | lệch, sửa trỏ                                                                    |
+| `seat-release.service.ts:51-86`, `:125-176`, `:232`                            | đúng                                                                                                                                                       | đúng                                                                             |
+| `REVOCATION_SOURCES` `licensing.types.ts:281-299`                              | `:281-297`                                                                                                                                                 | đúng; **chỉ một** nơi liệt kê nguồn trong `src` (`git grep "'TRANSFER_REVIEW'"`) |
+| `REVOCATION_TASK_OPENED_SOURCES` `:16-21`                                      | `provisioning-revocation-open.service.ts:17-21`                                                                                                            | đúng                                                                             |
+| `revocation.policy.ts:48` K3                                                   | đúng                                                                                                                                                       | đúng                                                                             |
+| `catalog.prisma:675-706` SubscriptionLine `@@unique([subscriptionId, planId])` | `:675-703`                                                                                                                                                 | đúng                                                                             |
+| seed `requests-extra.ts:79-89, 340-348`                                        | đúng (R39 ENG4 `chatgpt-plus` COMPLETED; R49 ENG4 `chatgpt-team` PENDING)                                                                                  | đúng                                                                             |
+| "chỉ ChatGPT có 2 gói K1/K2"                                                   | `catalog.ts:46-53`; baseline Team chỉ `NV-ITA1` (`seats.ts:34`); Plus: R25 ENG2, R39 ENG4, R51 ENG6; Team: R23 DES2, R19 FIN2, D01 ENG1                    | đúng — không ai khác dính GH-4                                                   |
 
 ---
 
@@ -198,17 +198,17 @@ vào (không có `replacesAssignmentId`) và các phụ phẩm sai (`carriesOn`,
 
 **(2) GH-4 có chặn nhầm luồng hợp lệ:**
 
-| Luồng | Đường kích hoạt | Kết quả với SPEC 1.0 | Đánh giá |
-| ----- | --------------- | -------------------- | -------- |
-| Request tiếp tục (`QĐ-94c`) | `requireSendable` (`renewal-request.service.ts:98-109`) không qua GH-4; `redirect` có qua | Đúng hạn: không bị; trễ: GH-4 áp | L-4 |
-| Thôi vai xin lại (`QĐ-108c`, `ROLE_ENDED`) | cùng gói ⟹ GH-1 miễn; GH-4 chỉ so gói khác | Không chặn, trừ khi người đó còn giữ gói khác cùng ứng dụng | ổn; xem M-5 |
-| Quyền theo vai K2 hết kho (`QĐ-117a`) | IT ghi trực tiếp, không qua Request ⟹ GH-4 không chặn việc ghi | Nhưng quyền vai bị tính là "đang giữ" khi người đó xin gói khác | M-5 |
-| K1 thất bại cấp lại | Request cũ `FAILED` (đóng) ⟹ không còn "Request mở"; quyền failed không `HOLDING` | Không chặn | ổn |
-| Request nhóm | dòng vi phạm ⟹ `HOLDS_OTHER_PLAN` (Q-4) | Chặn dòng, người đó gửi cá nhân | ổn, đúng chủ ý |
-| Nhà thầu (thời hạn theo hợp đồng) | `TIME_LIMITED_EXPIRY` mở thu hồi ⟹ `REVOCATION_UNDER_WAY` | Khóa chết tới khi IT thu hồi xong | H-2 |
-| Điều chuyển ân hạn R-49 | Trong ân hạn chưa có tác vụ `TRANSFER` sống (quét sau `grace_ends_on`); gói khác ⟹ phải khai thay; tiền: `givenAtTransfer` chặn trả hai lần (`seat-release.service.ts:77`) | Gửi được; cấp xong `PLAN_SWITCH`, hết ân hạn thêm `TRANSFER` vào cùng tác vụ | ổn |
-| Ghost seat MF-5 trong ân hạn | tác vụ `GHOST_SEAT` sống có `notBefore` | Khóa chết | H-2 |
-| Super Admin không phòng | Không gửi Request cá nhân; quyền theo vai ghi tay | Không áp; nếu có, `openRevocation` tạo tác vụ không người nhận (`provisioning-revocation-open.service.ts:79-80`) | Thấp |
+| Luồng                                      | Đường kích hoạt                                                                                                                                                            | Kết quả với SPEC 1.0                                                                                             | Đánh giá       |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------- |
+| Request tiếp tục (`QĐ-94c`)                | `requireSendable` (`renewal-request.service.ts:98-109`) không qua GH-4; `redirect` có qua                                                                                  | Đúng hạn: không bị; trễ: GH-4 áp                                                                                 | L-4            |
+| Thôi vai xin lại (`QĐ-108c`, `ROLE_ENDED`) | cùng gói ⟹ GH-1 miễn; GH-4 chỉ so gói khác                                                                                                                                 | Không chặn, trừ khi người đó còn giữ gói khác cùng ứng dụng                                                      | ổn; xem M-5    |
+| Quyền theo vai K2 hết kho (`QĐ-117a`)      | IT ghi trực tiếp, không qua Request ⟹ GH-4 không chặn việc ghi                                                                                                             | Nhưng quyền vai bị tính là "đang giữ" khi người đó xin gói khác                                                  | M-5            |
+| K1 thất bại cấp lại                        | Request cũ `FAILED` (đóng) ⟹ không còn "Request mở"; quyền failed không `HOLDING`                                                                                          | Không chặn                                                                                                       | ổn             |
+| Request nhóm                               | dòng vi phạm ⟹ `HOLDS_OTHER_PLAN` (Q-4)                                                                                                                                    | Chặn dòng, người đó gửi cá nhân                                                                                  | ổn, đúng chủ ý |
+| Nhà thầu (thời hạn theo hợp đồng)          | `TIME_LIMITED_EXPIRY` mở thu hồi ⟹ `REVOCATION_UNDER_WAY`                                                                                                                  | Khóa chết tới khi IT thu hồi xong                                                                                | H-2            |
+| Điều chuyển ân hạn R-49                    | Trong ân hạn chưa có tác vụ `TRANSFER` sống (quét sau `grace_ends_on`); gói khác ⟹ phải khai thay; tiền: `givenAtTransfer` chặn trả hai lần (`seat-release.service.ts:77`) | Gửi được; cấp xong `PLAN_SWITCH`, hết ân hạn thêm `TRANSFER` vào cùng tác vụ                                     | ổn             |
+| Ghost seat MF-5 trong ân hạn               | tác vụ `GHOST_SEAT` sống có `notBefore`                                                                                                                                    | Khóa chết                                                                                                        | H-2            |
+| Super Admin không phòng                    | Không gửi Request cá nhân; quyền theo vai ghi tay                                                                                                                          | Không áp; nếu có, `openRevocation` tạo tác vụ không người nhận (`provisioning-revocation-open.service.ts:79-80`) | Thấp           |
 
 **(3) Tiền:** kiểm ngân sách gộp (Q-2) hợp lý, thận trọng. Cam kết gói cũ: `K2` trả phần sau ngày thu hồi (`afterRevocation` → `revocationBreakdown`); `K1` **không** trả tới hết kỳ đã trả (M-2).
 F-1 tháng ranh giới: đúng là không áp (Request đổi gói là `GRANT`; tháng ranh giới `K2` = M-10 trả phần trước ngày cấp + thu hồi trả phần sau ⟹ chồng = số ngày giữa cấp và thu hồi, ≥ 2 ngày làm việc).
@@ -220,11 +220,11 @@ song). Migration enum riêng: đúng (L-1 chỉ về tên ngày).
 
 **(5) Gói song song:**
 
-| Gói | File chung / phụ thuộc | Thứ tự đề nghị |
-| --- | ---------------------- | -------------- |
-| `it-evidence-file` | Hoàn tất thu hồi **bắt buộc tệp** (PLAN T5 của gói đó: `revocation-completion.service.ts`, `k1-checklist`) ⟹ AC-14 và test T5 của plan-switch phải gắn tệp; `requests-need.messages.ts` (gói đó `:49-53`, plan-switch cạnh `:13-15`) | merge **trước** plan-switch |
-| `invoice-one-touch` | `prisma/models/requests.prisma`, `notifications.types.ts` + bảng chữ thông báo (M-6), `ai-contract-v2.types.ts` (L-3), seed, `openapi.json` | merge trước; plan-switch rebase rồi `pnpm openapi:export` lại |
-| `f1-boundary-month` | `renewal-request.service.ts` (plan-switch T7 sửa `requireSendable :98-110`), `seat-release.*` (f1 "giữ" L5–L8; plan-switch chỉ đụng nếu sửa M-3) | merge trước; T7 rebase |
+| Gói                 | File chung / phụ thuộc                                                                                                                                                                                                               | Thứ tự đề nghị                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `it-evidence-file`  | Hoàn tất thu hồi **bắt buộc tệp** (PLAN T5 của gói đó: `revocation-completion.service.ts`, `k1-checklist`) ⟹ AC-14 và test T5 của plan-switch phải gắn tệp; `requests-need.messages.ts` (gói đó `:49-53`, plan-switch cạnh `:13-15`) | merge **trước** plan-switch                                   |
+| `invoice-one-touch` | `prisma/models/requests.prisma`, `notifications.types.ts` + bảng chữ thông báo (M-6), `ai-contract-v2.types.ts` (L-3), seed, `openapi.json`                                                                                          | merge trước; plan-switch rebase rồi `pnpm openapi:export` lại |
+| `f1-boundary-month` | `renewal-request.service.ts` (plan-switch T7 sửa `requireSendable :98-110`), `seat-release.*` (f1 "giữ" L5–L8; plan-switch chỉ đụng nếu sửa M-3)                                                                                     | merge trước; T7 rebase                                        |
 
 ⟹ plan-switch nên **merge cuối** trong 4 gói; PLAN Bước 0 ghi rõ điều kiện này.
 
@@ -238,12 +238,12 @@ gộp) ảnh hưởng trực tiếp Q-7 (hoàn tiền).
 
 ## 4. Câu nghiệp vụ thiếu (đề xuất thêm vào OPEN-QUESTIONS)
 
-| # | Câu | Gợi ý khuyến nghị |
-| - | --- | ----------------- |
-| Q-7 | Đổi từ `K1` đã trả trước (Plus năm/tháng) giữa kỳ: chấp nhận trả song song tới hết kỳ đã trả, hay IT phải "gộp workspace" để hãng hoàn phần chưa dùng (R02) và ghi số hoàn? Có chặn đổi `K1` năm khi còn > N tháng? | Đợt này: chấp nhận, màn duyệt chi hiện "gói cũ trả tới dd/mm"; hoàn tiền hãng ghi qua luồng hóa đơn sau |
-| Q-8 | Quyền đang có tác vụ thu hồi sống (ghost seat, hết hạn, giảm thuê bao) có được làm nguồn "thay cho" không? | Có — cấp xong thêm lý do `PLAN_SWITCH` (H-2) |
-| Q-9 | Quyền theo vai (Super Admin, Người duyệt chi) có tính trong GH-4 / có được thu hồi bởi đổi gói không? | Không tính quyền theo vai; cần cách nhận diện (trường nguồn) — nếu không có, ghi giới hạn |
-| Q-10 | (nếu Q-6 làm ngay) Đổi tại chỗ thất bại mà seat dòng cũ đã cấp cho người khác: mở lại quá chỗ, hay không mở lại và mở tác vụ? Tiền gói cũ đã trả về có giữ lại không? | Hoãn đổi tại chỗ |
+| #    | Câu                                                                                                                                                                                                                 | Gợi ý khuyến nghị                                                                                       |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Q-7  | Đổi từ `K1` đã trả trước (Plus năm/tháng) giữa kỳ: chấp nhận trả song song tới hết kỳ đã trả, hay IT phải "gộp workspace" để hãng hoàn phần chưa dùng (R02) và ghi số hoàn? Có chặn đổi `K1` năm khi còn > N tháng? | Đợt này: chấp nhận, màn duyệt chi hiện "gói cũ trả tới dd/mm"; hoàn tiền hãng ghi qua luồng hóa đơn sau |
+| Q-8  | Quyền đang có tác vụ thu hồi sống (ghost seat, hết hạn, giảm thuê bao) có được làm nguồn "thay cho" không?                                                                                                          | Có — cấp xong thêm lý do `PLAN_SWITCH` (H-2)                                                            |
+| Q-9  | Quyền theo vai (Super Admin, Người duyệt chi) có tính trong GH-4 / có được thu hồi bởi đổi gói không?                                                                                                               | Không tính quyền theo vai; cần cách nhận diện (trường nguồn) — nếu không có, ghi giới hạn               |
+| Q-10 | (nếu Q-6 làm ngay) Đổi tại chỗ thất bại mà seat dòng cũ đã cấp cho người khác: mở lại quá chỗ, hay không mở lại và mở tác vụ? Tiền gói cũ đã trả về có giữ lại không?                                               | Hoãn đổi tại chỗ                                                                                        |
 
 ## 5. Việc SPEC/PLAN phải sửa trước khi chốt (tóm tắt)
 
