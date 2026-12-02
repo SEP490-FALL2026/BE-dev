@@ -92,13 +92,64 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
   });
 
   it('transfers DES4 to Finance from tomorrow: the earliest day a person placed today can move, with no Request of his own', () => {
-    const transfer = F.personnel.find((event) => event.kind === 'TRANSFER');
+    const transfer = F.personnel.find((event) => event.kind === 'TRANSFER' && event.employee === 'NV-DES4');
     expect(transfer).toEqual({ kind: 'TRANSFER', employee: 'NV-DES4', toDepartment: 'FIN', effectiveInDays: 1 });
     for (const request of F.requests) {
       expect(request.requester).not.toBe('NV-DES4');
       expect(request.beneficiaries ?? []).not.toContain('NV-DES4');
     }
     expect(F.seats.some((seat) => seat.subscription === 'slack' && seat.holder === 'NV-DES4')).toBe(true);
+  });
+
+  // MF-2 and MF-3 shown on the day of the seed (Owner 02/12/2026).
+  it('records ENG6 as a sudden departure of today (no last day) and the transfer of ITO1 to ENG that takes effect today', () => {
+    expect(F.personnel).toContainEqual({ kind: 'OFFBOARDING', employee: 'NV-ENG6' });
+    expect(F.personnel).toContainEqual({
+      kind: 'TRANSFER',
+      employee: 'NV-ITO1',
+      toDepartment: 'ENG',
+      effectiveInDays: 0,
+    });
+  });
+
+  it('has the Requests of the two people sent before their event, read by the head when the sender cannot sign in, and the two a job closes', () => {
+    const request = (key: string) => F.requests.find((candidate) => candidate.key === key)!;
+
+    expect(request('R51')).toMatchObject({
+      requester: 'NV-ENG6',
+      plan: 'chatgpt-plus',
+      target: 'COMPLETED',
+      grant: 'PURCHASE',
+      readAs: 'NV-ENGH',
+    });
+    expect(request('R52')).toMatchObject({
+      requester: 'NV-ENG6',
+      plan: 'slack-pro',
+      target: 'AWAITING_EXECUTION',
+      readAs: 'NV-ENGH',
+      closedBySystem: 'SYSTEM_BENEFICIARY_LEFT',
+    });
+    expect(request('R53')).toMatchObject({
+      requester: 'NV-ITO1',
+      plan: 'jira-standard',
+      target: 'WAITING_CONTROLLED',
+      closedBySystem: 'SYSTEM_BENEFICIARY_TRANSFERRED',
+    });
+    expect(F.requests.filter((candidate) => candidate.closedBySystem).map((candidate) => candidate.key)).toEqual([
+      'R52',
+      'R53',
+    ]);
+    // No Request of either is in the second moment or the one after the departure: nobody closes R51 to R53 by hand.
+    for (const key of ['R51', 'R52', 'R53']) expect(request(key).phase).toBeUndefined();
+    for (const key of ['R51', 'R52', 'R53'])
+      expect(F.requests.findIndex((candidate) => candidate.key === key)).toBeLessThan(
+        F.requests.findIndex((candidate) => candidate.key === 'R48'),
+      );
+  });
+
+  it('gives ENG6 no revocation to open: nobody handles his departure (the case of "nobody has touched it")', () => {
+    expect(F.abruptDeparture.employee).toBe('NV-ENG4');
+    expect(F.newDevices.find((device) => device.holder === 'NV-ENG6')?.hostname).toBe('SV-NEW-0005');
   });
 
   it('sends R48, R49 and R50 of ENG4 before the departure is recorded, as the sudden departure needs them', () => {

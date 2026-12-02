@@ -74,4 +74,34 @@ describe('the steps of the shared dataset', () => {
   it('asks the people for the policy only after it is republished', () => {
     expect(keys.indexOf('policy.acknowledgements')).toBeGreaterThan(keys.indexOf('demo.policy-reacknowledgement'));
   });
+
+  describe('the departure that blocks access today recorded among the events of the personnel', () => {
+    const leaver = SHARED_DEMO_V5.people.find((person) => person.code === 'NV-ENG1')!.code;
+    const withBlockNow = {
+      ...SHARED_DEMO_V5,
+      personnel: [...SHARED_DEMO_V5.personnel, { kind: 'OFFBOARDING' as const, employee: leaver }],
+    };
+
+    it('makes the events wait for every first-moment Request of a person blocked by an event of the personnel and for every Request a job closes afterwards', () => {
+      const needsOf = (list: typeof steps) =>
+        list.find((step) => step.key === 'personnel.events')!.needs.filter((key) => key.startsWith('requests.'));
+      const keyed = (requests: typeof SHARED_DEMO_V5.requests) => requests.map((request) => `requests.${request.key}`);
+      const ofLeaver = SHARED_DEMO_V5.requests.filter((request) => request.requester === leaver && !request.phase);
+
+      expect(ofLeaver.length).toBeGreaterThan(0);
+      // ENG6 is blocked by an event of the personnel (R51, R52) and ITO1's Request R53 is closed by a job when his transfer takes effect.
+      expect(needsOf(steps)).toEqual(
+        keyed(['R51', 'R52', 'R53'].map((key) => SHARED_DEMO_V5.requests.find((r) => r.key === key)!)),
+      );
+      for (const key of keyed(ofLeaver)) expect(needsOf(demoSteps(withBlockNow))).toContain(key);
+    });
+
+    it('keeps the order valid: every step after the steps it needs', () => {
+      const list = demoSteps(withBlockNow);
+      list.forEach((step, index) => {
+        const before = list.slice(0, index).map((candidate) => candidate.key);
+        for (const needed of step.needs) expect(before).toContain(needed);
+      });
+    });
+  });
 });

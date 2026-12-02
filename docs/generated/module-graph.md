@@ -98,7 +98,7 @@ flowchart BT
   installation -->|2| catalog
   installation -->|2| finance
   installation -->|11| identity_access
-  installation -->|8| organization
+  installation -->|10| organization
   installation -->|2| policies
   licensing -->|37| audit
   licensing -->|115| catalog

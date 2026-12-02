@@ -45,6 +45,12 @@ export interface DemoPerson {
    * `department` is null (the person is in no department today).
    */
   firstPlacement?: { department: string; effectiveInDays: number };
+  /**
+   * The person's only placement starts this many days before today (Owner 02/12/2026): a person the seed enters today starts today, and a transfer
+   * needs an effective day after that start, so a transfer that takes effect today needs a start yesterday. It is `1` and only `1` (the contract
+   * refuses any other), and only one person of a fixture has it (`DemoAccountsApi.backdatePlacement`, `org.placement-history`).
+   */
+  placedDaysAgo?: 1;
 }
 
 /** A line of a people file the Super Admin imports (`SBF-01a`): the department is a code that may be wrong on purpose. */
@@ -320,26 +326,22 @@ export interface DemoBudgetLine {
   reason: string;
 }
 
-/** Where the budget of the next year of a department is left for the demo to carry on from. */
+/**
+ * Where the budget of the next year of a department is left for the demo to carry on from (Owner 02/12/2026): its head has sent `BM-10` to the cycle of
+ * the next year, and the seed then locks the cycle (`lockBudgetCycle`) so Finance can build the version and send it to the spending approver the same day.
+ * No version is made and nothing is sent to the spending approver. A department with no head sends no `BM-10`: Finance builds its version from the baseline.
+ */
 export interface DemoNextYear {
   department: string;
-  /** The budget is the one of the year after the next, whose cycle is open (the next year's cycle is locked, with its versions sent); absent: the next year. */
-  afterNext?: true;
   /** The amount the head asks in `BM-10`. */
   requestedAmount: string;
   note?: string;
-  /**
-   * The proposal waits for Finance; Finance gave it back to the head with `reason` (`PROPOSAL_RETURNED`); a version is sent and waits for
-   * the spending approver; the approver returned it to Finance with a reason (`RETURN`); or the version is approved. A department with no
-   * head has no proposal: its version is built by Finance from the baseline once the cycle is locked.
-   */
-  stage: 'PROPOSAL_SUBMITTED' | 'PROPOSAL_RETURNED' | 'VERSION_SENT' | 'VERSION_RETURNED' | 'APPROVED';
+  /** The proposal waits for Finance. */
+  stage: 'PROPOSAL_SUBMITTED';
   base: string;
-  /** The reason of the return. */
-  reason?: string;
   /**
    * The amount (of `BM-10` and of the base of the version) is counted from the baseline seats of the department, a year of each (`nextYearBaselineAmount`), and
-   * the two fields above are not read: what a department holds for the year then covers its seats by construction.
+   * `requestedAmount` and `base` are not read: what a department holds for the year then covers its seats by construction.
    */
   fromBaselineSeats?: true;
 }
@@ -410,6 +412,11 @@ export interface DemoRequestScenario {
   alternativePlan?: string;
   /** The person who reads the request instead of its requester, when the requester cannot sign in any more (R57, C-2). */
   readAs?: string;
+  /**
+   * A job of the system (not the seed) closes this request after the seed ends, because the person it is for left or moved (`QĐ-110d`, `QĐ-110o`):
+   * it is left where `target` puts it, and a rerun that finds it `CANCELLED` for exactly that cause counts it as present (`--continue` stays exit 2). The values are `request.cancellation.cause` as the system writes it.
+   */
+  closedBySystem?: 'SYSTEM_BENEFICIARY_LEFT' | 'SYSTEM_BENEFICIARY_TRANSFERRED';
   /** The head confirms the use of the reserve with the batch, so the request goes on to the spending approver. */
   confirmReserve?: boolean;
   /** For COMPLETED or AWAITING_EXECUTION, how IT grants the seat: from the pool, buying a seat (or a key), or a free key of the key store. */
@@ -608,7 +615,6 @@ export interface DemoFixture {
   /** The budget cycle of the year, of the next one and of the year after, each opened before any proposal (`QĐ-111z`). */
   cycle: DemoCycle;
   nextCycle: DemoCycle;
-  afterNextCycle: DemoCycle;
   /** The approved budgets of the year, one per department with a Cost Center. */
   budgets: DemoBudget[];
   /** The budgets of the next year and of the one after, each left at the stage a demo carries on from. */

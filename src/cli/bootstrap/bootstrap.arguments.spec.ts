@@ -39,6 +39,16 @@ describe('parseInstallationArguments', () => {
     });
   });
 
+  // The demo dataset alone leaves the Super Admin in no department (Owner 02/12/2026); a real installation never can (FR-9.8).
+  it('has no flag that leaves the Super Admin unplaced, and the input has no such key', () => {
+    expect(() => parseInstallationArguments([...full, '--super-admin-unplaced'])).toThrow(InstallationArgumentError);
+    expect(() => parseInstallationArguments([...full, '--super-admin-unplaced=true'])).toThrow(
+      InstallationArgumentError,
+    );
+    expect(JSON.stringify(parseInstallationArguments(full))).not.toContain('nplaced');
+    expect(INSTALLATION_USAGE).not.toContain('unplaced');
+  });
+
   it('carries the login email only when one is given', () => {
     expect(parseInstallationArguments([...full, '--login-email=sign.in@acme.vn'])).toMatchObject({
       input: { loginEmail: 'sign.in@acme.vn' },

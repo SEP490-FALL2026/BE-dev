@@ -15,28 +15,25 @@ describe('shared dataset v5: the budget (SEED-TABLE §2, §3.9)', () => {
     expect(base('ITO')).toBe('25000000');
   });
 
-  it('opens the cycle of the next year (Y+1) with one entry per state of §3.9 that a locked cycle can hold', () => {
-    const states = F.nextYear
-      .filter((n) => n.afterNext !== true)
-      .map((n) => n.stage)
-      .sort();
+  // Owner 02/12/2026 (Y4): the next year stops at the proposals the heads sent; Finance builds the versions in the demo, in a cycle the seed has locked.
+  it('opens the cycle of the next year (Y+1) with the BM-10 of the three heads waiting for Finance, and no version, no cycle of Y+2', () => {
     expect(F.nextCycle.open).toBe(true);
-    // ENG: proposal waiting for Finance; FIN: version sent; ITO: version built from the baseline.
-    expect(states).toEqual(['PROPOSAL_SUBMITTED', 'VERSION_SENT', 'VERSION_SENT']);
+    expect(F.nextYear.map((n) => [n.department, n.stage])).toEqual([
+      ['ENG', 'PROPOSAL_SUBMITTED'],
+      ['DES', 'PROPOSAL_SUBMITTED'],
+      ['FIN', 'PROPOSAL_SUBMITTED'],
+    ]);
+    expect(F).not.toHaveProperty('afterNextCycle');
+    for (const entry of F.nextYear) expect(entry).not.toHaveProperty('afterNext');
   });
 
-  it('leaves the proposal Finance gave back (DES) in the cycle of Y+2, which is open, so the head can edit and send it again (SR2 I-2)', () => {
-    // A proposal can only be sent again while its cycle is open; the cycle of Y+1 is locked by the seed once its versions are sent.
-    const returned = F.nextYear.filter((n) => n.stage === 'PROPOSAL_RETURNED');
-    expect(returned.map((n) => [n.department, n.afterNext])).toEqual([['DES', true]]);
-    expect(F.afterNextCycle.open).toBe(true);
-    expect(F.afterNextCycle.submissionOffsetDays).toBeGreaterThan(0);
-  });
-
-  it('builds the ITO budget of the next year from the baseline: the department has no head (D-14)', () => {
-    const ito = F.nextYear.find((n) => n.department === 'ITO');
-    expect(ito?.stage).toBe('VERSION_SENT');
+  it('leaves ITO out of the next year: the department has no head, so Finance builds its version from the baseline once the cycle is locked (D-14)', () => {
+    expect(F.nextYear.find((n) => n.department === 'ITO')).toBeUndefined();
     expect(F.budgets.find((b) => b.department === 'ITO')?.light).toBe('GREEN');
+  });
+
+  it('opens the cycle of the next year with a deadline of the day of the seed, so the heads can send until the seed locks it', () => {
+    expect(F.nextCycle.submissionOffsetDays).toBe(0);
   });
 
   it('makes DES and FIN tight on purpose: the base is counted from the day so that each Request gets the outcome it names (D-10, D-19)', () => {

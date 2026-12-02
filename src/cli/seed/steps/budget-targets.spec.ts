@@ -322,9 +322,9 @@ describe('the budget of next year of a department that asks for its baseline sea
     expect(yearOfSeats(department)).toBeGreaterThan(0);
   });
 
-  it('is what Finance and the head of Finance ask for the next year, FIN and ITO only (the others keep the amount of the fixture)', () => {
+  it('is what the head of Finance asks for the next year, FIN only (the others keep the amount of the fixture, ITO sends none: it has no head)', () => {
     const counted = F.nextYear.filter((entry) => entry.fromBaselineSeats).map((entry) => entry.department);
-    expect(counted.sort()).toEqual(['FIN', 'ITO']);
+    expect(counted).toEqual(['FIN']);
   });
 
   it('is more than the price of the seats the department holds for the months left of the current year', () => {

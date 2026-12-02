@@ -33,6 +33,8 @@ export interface DemoAccountsPort {
   create(specs: readonly DemoAccountSpec[]): Promise<DemoAccountPlanItem[]>;
   /** Moves the submission deadline of the cycle of `year` to a day that has passed and leaves it there. */
   lockBudgetCycle(year: number, lockedDeadline: string): Promise<void>;
+  /** Moves the start of the only placement of a person of the dataset `days` (1) day(s) back, so that a transfer can take effect today. */
+  backdatePlacement(employeeCode: string, days: number): Promise<void>;
   /** Records idempotent `seat_month_runs` marks for closed months `1..upToMonth` before request spend checks. */
   markClosedSeatMonths?(year: number, upToMonth: number, subscriptionIds: readonly string[]): Promise<number>;
 }

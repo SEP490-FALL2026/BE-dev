@@ -1,4 +1,4 @@
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
+import { INSTALLATION, INSTALLATION_OPTIONS } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -25,8 +25,12 @@ import { PgRelay } from '../../support/pg-relay';
 /** SEED-TABLE §6, as the real seed of 01/12/2026 gave it (the states and counts do not depend on the day). */
 const EXPECTED_COUNTS = {
   departments: 5,
-  employees: 19,
+  // Owner 02/12/2026: the starting department ADMIN is retired and the Super Admin is in no department.
+  activeDepartments: 4,
+  superAdminPlacements: 0,
+  employees: 21,
   catalog: { applications: 10, plans: 13, subscriptions: 10, lots: 2 },
+  r52InAnAcceptedState: 1,
   singleRequests: {
     AWAITING_REQUESTER_REVISION: 3,
     PENDING: 3,
@@ -37,11 +41,11 @@ const EXPECTED_COUNTS = {
     AWAITING_SPEND_DECISION: 3,
     AWAITING_EXECUTION: 5,
     EXECUTING: 2,
-    COMPLETED: 8,
+    COMPLETED: 9,
     REJECTED: 2,
     WITHDRAWN: 2,
     FAILED: 2,
-    CANCELLED: 3,
+    CANCELLED: 4,
   },
   groupRequests: { COMPLETED: 1, AWAITING_SPEND_SUBMISSION: 1, AWAITING_SPEND_DECISION: 1 },
   drafts: { GRANT: 2, GROUP_GRANT: 1 },
@@ -52,9 +56,11 @@ const EXPECTED_COUNTS = {
   retiredApplications: 1,
   // SBF-11: the supplement waits for the spending approver, the transfer was approved (there is no draft of an adjustment).
   budgetAdjustments: { PENDING: 1, APPROVED: 1 },
-  devices: 9,
+  devices: 10,
   officeActivations: 4,
   budgetVersionsOfTheYear: { APPROVED: 4 },
+  // Owner 02/12/2026 (Y4): the next year holds the BM-10 of the three heads and no version.
+  nextYearBudget: { versions: 0, proposals: { SUBMITTED: 3 } },
   personnelNotices: { PENDING_VERIFICATION: 1, RECORDED: 1, REJECTED: 1 },
   softwareProposals: { PENDING: 2, ACCEPTED: 2, REJECTED: 1 },
   saasIssues: { NEW: 2, IN_PROGRESS: 1, WAITING_PROVIDER: 1, RESOLVED: 1 },
@@ -67,7 +73,7 @@ const EXPECTED_COUNTS = {
     STOP_REQUESTED: 1,
     IN_STOCK: 2,
     BROKEN: 1,
-    AWAITING_RETURN: 1,
+    AWAITING_RETURN: 2,
     RETIRED: 1,
   },
   policyMf1WithTheTwoCrossCheckQuestions: 1,
@@ -80,13 +86,14 @@ const EXPECTED_COUNTS = {
   ghostRecommendations: {
     'G1:OPEN': 10,
     'G2:RECLAIM_DECIDED': 3,
+    'G2:OPEN': 2,
     'G3:AWAITING_DECISION': 1,
     'G3:WAITING_FOR_HEAD': 1,
     'G4:AWAITING_DECISION': 1,
     'G4:CLOSED': 1,
     'G4:RECLAIM_DECIDED': 1,
   },
-  seatStates: { ACTIVE: 8, INACTIVE: 5, NO_DATA: 13, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 6, EXCLUDED: 18 },
+  seatStates: { ACTIVE: 8, INACTIVE: 5, NO_DATA: 15, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 6, EXCLUDED: 20 },
   vendorAccountReview: { 'COLLECTOR_UNLISTED:OPEN': 1, 'NO_ASSIGNMENT:OPEN': 1, 'UNMATCHED_IDENTITY:OPEN': 1 },
   collectedUsageByTool: { CODEX: 2 },
   // S4 (SEED-TABLE §3.12, §3.14): the contracts, the invoices W8-INV-01…10 by state, what the simulated reader made of each file, the snapshots kept at confirmation.
@@ -174,6 +181,10 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
 
     return {
       departments: await one('SELECT count(*) AS n FROM departments'),
+      activeDepartments: await one(`SELECT count(*) AS n FROM departments WHERE status = 'ACTIVE'`),
+      superAdminPlacements: await one(
+        `SELECT count(*) AS n FROM employee_placements p JOIN employees e ON e.id = p.employee_id WHERE e.employee_code = 'NV-SA'`,
+      ),
       employees: await one('SELECT count(*) AS n FROM employees'),
       catalog: {
         // SEED-TABLE §2 counts the catalog in use; the application IT stopped using (§3.12) is counted beside it.
@@ -185,8 +196,18 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
         lots: await one('SELECT count(*) AS n FROM license_lots'),
       },
       singleRequests: await grouped(
-        `SELECT state::text AS k, count(*) AS n FROM access_requests WHERE type <> 'GROUP_GRANT' AND state <> 'DRAFT' GROUP BY 1`,
+        `SELECT state::text AS k, count(*) AS n FROM access_requests WHERE type <> 'GROUP_GRANT' AND state <> 'DRAFT' AND coalesce(business_reason, '') NOT LIKE '[W8-R52]%' GROUP BY 1`,
       ),
+      // R52 waits for IT until the sweep of the block moment closes it: it is counted in neither state above (`closedBySystem`).
+      r52InAnAcceptedState: await one(
+        `SELECT count(*) AS n FROM access_requests WHERE business_reason LIKE '[W8-R52]%' AND state IN ('AWAITING_EXECUTION', 'CANCELLED')`,
+      ),
+      nextYearBudget: {
+        versions: await one('SELECT count(*) AS n FROM budget_versions WHERE year = extract(year FROM now())::int + 1'),
+        proposals: await grouped(
+          `SELECT state::text AS k, count(*) AS n FROM budget_proposals WHERE year = extract(year FROM now())::int + 1 GROUP BY 1`,
+        ),
+      },
       groupRequests: await grouped(
         `SELECT state::text AS k, count(*) AS n FROM access_requests WHERE type = 'GROUP_GRANT' AND state <> 'DRAFT' GROUP BY 1`,
       ),
@@ -334,7 +355,11 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     try {
       await install
         .get(InstallationApi)
-        .install({ ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-SEED' }, SEED_PASSWORD);
+        .install(
+          { ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-SEED' },
+          SEED_PASSWORD,
+          INSTALLATION_OPTIONS,
+        );
     } finally {
       await install.close();
     }

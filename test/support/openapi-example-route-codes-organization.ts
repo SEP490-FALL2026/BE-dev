@@ -114,6 +114,7 @@ export const ROUTE_ERROR_CODES_ORGANIZATION: Readonly<
     '422': ['EMPLOYEE.ROW_INVALID'],
   },
   employeeFirstPlacement: {
+    '403': ['EMPLOYEE.SELF_CHANGE_FORBIDDEN'],
     '404': ['DEPARTMENT.NOT_FOUND', 'EMPLOYEE.NOT_FOUND'],
     '409': [
       'DEPARTMENT.INACTIVE',

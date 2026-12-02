@@ -64,6 +64,14 @@ export const NEW_DEVICES: DemoNewDevice[] = [
     bundled: [],
     holder: 'NV-ENG4',
   },
+  // The machine of the person who leaves suddenly and nobody has handled: the return task is open and due today.
+  {
+    hostname: 'SV-NEW-0005',
+    serialNumber: 'SV-SN-NEW-0005',
+    deviceType: 'LAP',
+    bundled: [],
+    holder: 'NV-ENG6',
+  },
 ];
 
 export const DEVICES_V5: Pick<DemoFixture, 'devices' | 'newDevices' | 'monitoringNotice'> = {

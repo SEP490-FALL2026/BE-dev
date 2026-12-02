@@ -51,7 +51,10 @@ dựng lại và `scripts/ops/seed.sh` thay mọi nơi gọi chúng. Alias của
 - Ghi qua service của module sở hữu (`OrganizationService`, facade của `identity-access`) và `AuditService`.
 - Seed demo dựng trạng thái mà API người dùng không tạo được chỉ qua **facade của module sở hữu**, không SQL: `DemoAccountsApi` →
   `LocalDemoBudgetCycleApi.lockBudgetCycle` (khóa kỳ ngân sách để gửi phiên bản) và `markClosedSeatMonths` (đánh dấu các tháng ghế đã đóng; chi của
-  các tháng đó bằng 0 trong dataset demo) — Owner duyệt 02/12/2026 (D-44).
+  các tháng đó bằng 0 trong dataset demo) — Owner duyệt 02/12/2026 (D-44); và `LocalDemoPlacementApi.backdateFirstPlacement` (qua `DemoAccountsApi.backdatePlacement`, audit
+  `DEMO_DATASET.PLACEMENT_BACKDATED`): lùi **một ngày** ngày bắt đầu của placement duy nhất của **một** nhân viên dataset (`NV-ITO1`), để điều chuyển ITO → ENG hiệu lực
+  ngay ngày seed; từ chối khi nhân viên có nhiều hơn một placement, placement không bắt đầu hôm nay hoặc `days ≠ 1` — Owner duyệt 02/12/2026 (O-4). Module facade
+  `OrganizationLocalSeedFacadeModule` chỉ đồ thị seed nạp (gate `module-graph`, `operational-commands`).
 
 **Sai:**
 

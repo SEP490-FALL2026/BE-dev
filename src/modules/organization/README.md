@@ -39,6 +39,7 @@ operating-parameters, personnel, requests ([module-graph](../../../docs/generate
     - Đang dùng: `getDepartmentUse`, `getCostCenterUse` (hỏi các extension point bên dưới).
 - `OrganizationHistoryApi` ([public/organization-history.api.ts](public/organization-history.api.ts)): ghi lịch sử cho
   personnel và licensing (ADR-0017) — `lockDepartments`, `scheduleStructureChange`, `scheduleHeadHandover`, …
+- `LocalDemoPlacementApi` (`public/local-demo-placement.api.ts`) — `backdateFirstPlacement` qua `OrganizationLocalSeedFacadeModule`, **chỉ đồ thị lệnh seed** (lùi một ngày placement duy nhất, bắt đầu hôm nay, của một người dataset; từ chối mọi trường hợp khác; SQL ở `employee/first-placement-correction/employee-placement-start.repo.ts`).
 - `CostCenterDirectionApi` (`public/cost-center-direction.api.ts`): `activate`, `link` — chỉ lệnh
   `pnpm ops:cost-center-direction`, qua `cost-center-direction/cost-center-direction-cli.module.ts`.
 - `public/employee-placement.policy.ts` — phòng ban có nhận người không; dùng chung cho form tay, import, chuyển phòng.

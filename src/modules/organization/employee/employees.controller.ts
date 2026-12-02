@@ -46,8 +46,9 @@ export class EmployeesController {
     UNAUTHENTICATED_RESPONSE,
     {
       status: HttpStatus.FORBIDDEN,
-      description: 'Only SUPER_ADMIN may place employees.',
-      examples: [FORBIDDEN_EXAMPLE],
+      description:
+        'Only SUPER_ADMIN may place employees, and never their own record (EMPLOYEE.SELF_CHANGE_FORBIDDEN): the front end shows no "place" action on the record of the person signed in.',
+      examples: [FORBIDDEN_EXAMPLE, EMPLOYEE_ERROR_EXAMPLES.EMPLOYEE_SELF_CHANGE_FORBIDDEN],
     },
     {
       status: HttpStatus.NOT_FOUND,

@@ -51,7 +51,26 @@ export const SHARED_DEMO_V5_REQUEST_STATES: Record<string, string> = {
   R48: 'CANCELLED',
   R49: 'CANCELLED',
   R50: 'CANCELLED',
+  // ENG6 leaves suddenly (MF-2) and ITO1 transfers today (MF-3): R51 is complete, R53 was closed by the system when the transfer took effect. R52 is not here: see below.
+  R51: 'COMPLETED',
+  R53: 'CANCELLED',
   G01: 'COMPLETED',
   G02: 'AWAITING_SPEND_SUBMISSION',
   G03: 'AWAITING_SPEND_DECISION',
 };
+
+/**
+ * R52 (ENG6·Slack) waits for IT until the sweep of the block moment closes it (`SYSTEM_BENEFICIARY_LEFT`, at most an hour after the API starts, 5 minutes on
+ * its first sweep): a test or a demo may read it in either state, and a rerun must call both the same (`closedBySystem`).
+ */
+export const R52_STATES: readonly string[] = ['AWAITING_EXECUTION', 'CANCELLED'];
+
+/** The states read from the database equal the table above, R52 being in one of its two states. */
+export function requestStatesWithoutR52(read: Record<string, string>): {
+  rest: Record<string, string>;
+  r52: string | undefined;
+} {
+  const { R52: r52, ...rest } = read;
+
+  return { rest, r52 };
+}

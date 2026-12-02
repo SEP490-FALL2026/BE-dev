@@ -1,7 +1,7 @@
 import { dayOffset } from '../demo-dates';
 import { as, listAll, summarize, tag, yearOf } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
-import type { DemoBudget, DemoNextYear } from '../fixture/demo-fixture.types';
+import type { DemoBudget } from '../fixture/demo-fixture.types';
 import { yesChecklist } from './checklist-kit';
 import { proposalFile, versionFile } from './budget-files';
 import { baseFor, lastClosedMonth, nextYearBaselineAmount, tightBaseFor, tightPlanFor } from './budget-targets';
@@ -25,9 +25,9 @@ interface YearPlanEntry {
   amount: string;
   base: string;
   note?: string;
-  reason?: string;
   reserve?: { percent: number; reason: string };
-  stage: DemoNextYear['stage'];
+  /** The year of the department ends at an approved version, or (the next year) at the proposal that waits for Finance. */
+  stage: 'APPROVED' | 'PROPOSAL_SUBMITTED';
   doneDetail: string;
   labelSuffix?: string;
 }
@@ -92,13 +92,12 @@ async function sendVersion(ctx: DemoRunContext, finance: string, versionId: stri
   return ctx.api.call(finance, 'POST', `/budget-versions/${versionId}/submission`);
 }
 
-/** The spending approver decides a sent version with the checklist of step 4.7 all Yes. */
-async function decide(ctx: DemoRunContext, versionId: string, decision: 'APPROVE' | 'RETURN', reason?: string) {
+/** The spending approver approves a sent version with the checklist of step 4.7 all Yes. */
+async function approve(ctx: DemoRunContext, versionId: string) {
   const approver = await as(ctx, ctx.fixture.approvalRoles.SPENDING_APPROVER);
 
   return ctx.api.call(approver, 'POST', `/budget-versions/${versionId}/decision`, {
-    decision,
-    ...(reason ? { reason } : {}),
+    decision: 'APPROVE',
     checklist: await yesChecklist(ctx, approver, '4.7'),
   });
 }
@@ -110,8 +109,7 @@ async function decide(ctx: DemoRunContext, versionId: string, decision: 'APPROVE
 async function baselineTurn(ctx: DemoRunContext, finance: string, plan: YearPlanEntry, year: number): Promise<Move> {
   const costCenterId = ctx.ids.costCenters.get(plan.department) ?? '';
   const version = await latestVersion(ctx, finance, costCenterId, year);
-  if (version)
-    return versionTurn(ctx, { finance, label: `${plan.department}-${year}`, reason: plan.reason }, version, plan.stage);
+  if (version) return versionTurn(ctx, { finance, label: `${plan.department}-${year}` }, version, plan.stage);
 
   return act(ctx, 'Finance lập phiên bản từ baseline', () =>
     ctx.api.call(finance, 'POST', '/budget-versions', {
@@ -131,16 +129,6 @@ async function prepareTurn(ctx: DemoRunContext, finance: string, plan: YearPlanE
   const { proposal, headEmail } = await proposalOf(ctx, plan.department, costCenterId, year);
   if (!proposal) return act(ctx, 'trưởng phòng gửi BM-10', () => propose(ctx, plan, { headEmail, year }));
   if (plan.stage === 'PROPOSAL_SUBMITTED') return { done: true, action: null };
-  if (plan.stage === 'PROPOSAL_RETURNED') {
-    if (proposal.state === 'RETURNED') return { done: true, action: null };
-    if (proposal.state !== 'SUBMITTED') return { done: false, action: null };
-
-    return act(ctx, 'Finance trả đề xuất về trưởng phòng', () =>
-      ctx.api.call(finance, 'POST', `/budget-proposals/${proposal.id}/return`, {
-        reason: `${tag(ctx, 'RETURN')} ${plan.reason ?? 'Cần giải trình thêm trước khi lập phiên bản.'}`,
-      }),
-    );
-  }
   if (proposal.state !== 'SUBMITTED') return { done: false, action: null };
 
   return act(ctx, 'Finance lập phiên bản', () =>
@@ -157,28 +145,19 @@ async function prepareTurn(ctx: DemoRunContext, finance: string, plan: YearPlanE
 /** The next move of a version that exists, towards `stage`. */
 async function versionTurn(
   ctx: DemoRunContext,
-  by: { finance: string; label: string; reason?: string },
+  by: { finance: string; label: string },
   version: Row,
-  stage: DemoNextYear['stage'],
+  stage: YearPlanEntry['stage'],
 ): Promise<Move> {
   if (version.state === 'DRAFT') {
     return act(ctx, 'Finance gửi phiên bản', () => sendVersion(ctx, by.finance, version.id, by.label));
   }
   if (version.state === 'SENT' && stage === 'APPROVED') {
-    return act(ctx, 'Người duyệt chi duyệt phiên bản', () => decide(ctx, version.id, 'APPROVE'));
+    return act(ctx, 'Người duyệt chi duyệt phiên bản', () => approve(ctx, version.id));
   }
-  if (version.state === 'SENT' && stage === 'VERSION_RETURNED') {
-    return act(ctx, 'Người duyệt chi trả phiên bản về Finance', () => decide(ctx, version.id, 'RETURN', by.reason));
-  }
-  const reached: Record<DemoNextYear['stage'], boolean> = {
-    APPROVED: version.state === 'APPROVED',
-    VERSION_SENT: version.state === 'SENT',
-    VERSION_RETURNED: version.state === 'CHANGES_REQUESTED',
-    PROPOSAL_SUBMITTED: true,
-    PROPOSAL_RETURNED: true,
-  };
+  const reached = stage === 'PROPOSAL_SUBMITTED' || version.state === 'APPROVED';
 
-  return reached[stage] ? { done: true, action: null } : { done: false, action: null };
+  return reached ? { done: true, action: null } : { done: false, action: null };
 }
 
 /** Advances an entry once phase 1/2 have handled proposal, draft creation, and locked-window version submission. */
@@ -186,7 +165,7 @@ async function turn(ctx: DemoRunContext, finance: string, plan: YearPlanEntry, y
   const costCenterId = ctx.ids.costCenters.get(plan.department) ?? '';
   const version = await latestVersion(ctx, finance, costCenterId, year);
   const label = `${plan.department}-${year}`;
-  if (version) return versionTurn(ctx, { finance, label, reason: plan.reason }, version, plan.stage);
+  if (version) return versionTurn(ctx, { finance, label }, version, plan.stage);
 
   return prepareTurn(ctx, finance, plan, year);
 }
@@ -265,7 +244,7 @@ async function headlessResult(
   return { status: baseline.status, label: `${entry.department} ${year}: ${baseline.detail} (từ baseline)` };
 }
 
-const STOPS_AT_PROPOSAL: ReadonlySet<YearPlanEntry['stage']> = new Set(['PROPOSAL_SUBMITTED', 'PROPOSAL_RETURNED']);
+const STOPS_AT_PROPOSAL: ReadonlySet<YearPlanEntry['stage']> = new Set(['PROPOSAL_SUBMITTED']);
 
 async function runYearPlans(ctx: DemoRunContext, year: number, entries: readonly YearPlanEntry[]): Promise<Result[]> {
   const finance = await as(ctx, financePerson(ctx));
@@ -373,27 +352,34 @@ async function currentYear(ctx: DemoRunContext): Promise<StepOutcome> {
 }
 
 /**
- * The budgets of the next year and of the one after, each left where the demo carries on from. The cycle of the next year is locked by the seed once its versions
- * are sent; the one of the year after is open, with the `BM-10` that waits for Finance.
+ * The budget of the next year, left where the demo carries on from (Owner 02/12/2026, Y4): the cycle is open, the heads of ENG, DES and FIN have sent `BM-10` and
+ * wait for Finance, no version is made. The seed then locks the cycle (deadline moved to the day before, as `QĐ-111z` makes a cycle locked from the day after its
+ * deadline) so Finance can build the versions and send them to the spending approver the same day; the deadline of the day itself would keep the cycle open until
+ * tomorrow. ITO has no head and sends none: Finance builds its version from the baseline, which only a locked cycle allows.
  */
 async function nextYear(ctx: DemoRunContext): Promise<StepOutcome> {
   const year = yearOf(ctx).year + 1;
-  const entriesOf = (afterNext: boolean): YearPlanEntry[] =>
-    ctx.fixture.nextYear
-      .filter((plan) => (plan.afterNext === true) === afterNext)
-      .map((plan) => {
-        // A department that asks for what its baseline seats cost for a year: the amount of `BM-10` and the base of the version are that sum.
-        const amount = plan.fromBaselineSeats
-          ? String(nextYearBaselineAmount(ctx.fixture, plan.department))
-          : plan.requestedAmount;
+  const entries: YearPlanEntry[] = ctx.fixture.nextYear.map((plan) => {
+    // A department that asks for what its baseline seats cost for a year: the amount of `BM-10` and the base of the version are that sum.
+    const amount = plan.fromBaselineSeats
+      ? String(nextYearBaselineAmount(ctx.fixture, plan.department))
+      : plan.requestedAmount;
 
-        return { ...plan, amount, base: plan.fromBaselineSeats ? amount : plan.base, doneDetail: plan.stage };
-      });
+    return { ...plan, amount, base: plan.fromBaselineSeats ? amount : plan.base, doneDetail: plan.stage };
+  });
+  const results = await runYearPlans(ctx, year, entries);
+  const outcome = summarize(results);
+  if (ctx.mode === 'apply' && outcome.status !== 'conflict') {
+    const finance = await as(ctx, financePerson(ctx));
+    const cycle = await ctx.api.call<{ status?: string } | undefined>(finance, 'GET', `/budget-cycles/${year}`);
+    if (cycle?.status !== 'LOCKED') {
+      await ctx.accounts.lockBudgetCycle(year, dayOffset(ctx.today, -1));
 
-  return summarize([
-    ...(await runYearPlans(ctx, year, entriesOf(false))),
-    ...(await runYearPlans(ctx, year + 1, entriesOf(true))),
-  ]);
+      return { status: 'done', detail: `${outcome.detail ?? ''}; kỳ ${year} đã khóa` };
+    }
+  }
+
+  return outcome;
 }
 
 export function budgetSteps(): DemoStep[] {
@@ -414,7 +400,7 @@ export function budgetSteps(): DemoStep[] {
     {
       key: 'budget.next-year',
       title:
-        'Ngân sách năm sau (kỳ đã khóa): một phòng đã duyệt, phiên bản chờ Người duyệt chi, phiên bản bị trả về; BM-10 chờ Finance ở kỳ năm sau nữa (đang mở)',
+        'Ngân sách năm sau: trưởng phòng đã nộp BM-10 chờ Finance (không phiên bản), rồi seed khóa kỳ để Finance lập phiên bản ngay trong ngày',
       needs: ['budget.cycles', 'finance.cost-centers', 'catalog.plans', 'org.heads', 'org.approval-roles'],
       run: nextYear,
     },

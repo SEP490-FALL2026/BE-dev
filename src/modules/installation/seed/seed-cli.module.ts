@@ -6,6 +6,7 @@ import { AuditModule } from '../../audit/audit.module';
 import { BudgetsLocalSeedFacadeModule } from '../../budgets/budgets-local-seed-facade.module';
 import { IdentityAccessFacadeModule } from '../../identity-access/identity-access-facade.module';
 import { IdentityAccessLocalSeedFacadeModule } from '../../identity-access/identity-access-local-seed-facade.module';
+import { OrganizationLocalSeedFacadeModule } from '../../organization/organization-local-seed-facade.module';
 import { OrganizationModule } from '../../organization/organization.module';
 import { DemoAccountsApi } from '../public/demo-accounts.api';
 
@@ -24,6 +25,7 @@ import { DemoAccountsApi } from '../public/demo-accounts.api';
     OrganizationModule,
     AuditModule,
     BudgetsLocalSeedFacadeModule,
+    OrganizationLocalSeedFacadeModule,
     IdentityAccessFacadeModule,
     IdentityAccessLocalSeedFacadeModule,
   ],
