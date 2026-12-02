@@ -6,14 +6,14 @@
 > **chưa xác minh**). Mapping bảng skill `CLAUDE.md`: hàng _Spec/plan cho wave mới_ (process `writing-plans` thay bằng hai skill `agent-skills`
 > theo yêu cầu prompt). Chỉ đọc tĩnh: không sửa code, không commit, không chạy test/DB.
 
-| Mục             | Giá trị                                                                                                                                                                                                                                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Thay thế        | `docs/reviews/tool-vendor-2026-12-02/SPEC.md` (bản đầu/bản 2 "bản gọn")                                                                                                                                                                                                                                      |
+| Mục             | Giá trị                                                                                                                                                                                                                                                                                                                                |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Thay thế        | `docs/reviews/tool-vendor-2026-12-02/SPEC.md` (bản đầu/bản 2 "bản gọn")                                                                                                                                                                                                                                                                |
 | Quyết định gốc  | `coordinator-2026-12-02/DECISIONS.md`: _gói Tool + vendor (bản gọn)_ (dòng 110–117), _Q1 = A_ (125), _Tool hoàn thiện trong đợt 8 … T-1/T-2/T-3_ (132–133), _seed MF-5 theo Tool + vendor ChatGPT_ (152–159). Mục sau thắng mục trước: **Tool được sửa phần gửi**; "để sau: ghép Members+Leaderboard, kênh theo tài khoản" **bị thay** |
-| Review đã áp    | `REVIEW-opus.md` (I-1…I-10, M-1…M-14, W-a…W-c, Q1) — bảng xử lý ở `REVIEW-APPLIED.md`                                                                                                                                                                                                                        |
-| Revision đã đọc | BE `origin/dev` = `242759a6b` (đợt 8 đã squash, PR #120) · Tool `Code/Tool-SEP` `main` = `7a436aa` · research `Docs/Research-AI/vendors/nguon-usage-theo-vendor-2026-12-02.md` §2.10, §3.11, §5.1                                                                                                                  |
-| Nhánh           | BE + seed: `feat/tool-vendor` từ `origin/dev` · Tool: `feat/be-send-v2` từ `Tool-SEP/main` `7a436aa`                                                                                                                                                                                                           |
-| Câu hỏi Owner   | `OPEN-QUESTIONS.md` (Q-1…Q-9). SPEC viết theo **phương án khuyến nghị**; Owner đổi phương án nào thì chỉ đổi mục ghi ở câu đó                                                                                                                                                                                  |
+| Review đã áp    | `REVIEW-opus.md` (I-1…I-10, M-1…M-14, W-a…W-c, Q1) — bảng xử lý ở `REVIEW-APPLIED.md`                                                                                                                                                                                                                                                  |
+| Revision đã đọc | BE `origin/dev` = `242759a6b` (đợt 8 đã squash, PR #120) · Tool `Code/Tool-SEP` `main` = `7a436aa` · research `Docs/Research-AI/vendors/nguon-usage-theo-vendor-2026-12-02.md` §2.10, §3.11, §5.1                                                                                                                                      |
+| Nhánh           | BE + seed: `feat/tool-vendor` từ `origin/dev` · Tool: `feat/be-send-v2` từ `Tool-SEP/main` `7a436aa`                                                                                                                                                                                                                                   |
+| Câu hỏi Owner   | `OPEN-QUESTIONS.md` (Q-1…Q-9). SPEC viết theo **phương án khuyến nghị**; Owner đổi phương án nào thì chỉ đổi mục ghi ở câu đó                                                                                                                                                                                                          |
 
 ---
 
@@ -33,24 +33,24 @@
 
 ### 1.2. Ngoài phạm vi (có lý do)
 
-| Mục                                                                                    | Lý do                                                                                                                         |
-| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Sửa logic **bắt** usage của Tool (đọc transcript/CLI/OTel/hook)                        | Owner 02/12 (DECISIONS dòng 132). Ngoại lệ hẹp ở Q-5 (lưu thêm 2 trường đã đọc)                                               |
-| agy theo tài khoản                                                                      | Owner: "Codex + Claude; agy sau"                                                                                              |
-| XLSX                                                                                    | DECISIONS dòng 117, vẫn để sau                                                                                                |
-| Tín hiệu `SBF-08` từ kênh tài khoản (`OTHER` lặp lại, COMPANY không khớp/không quyền)  | Q-8 (khuyến nghị để sau): Leaderboard đã bắt ca "dùng workspace không quyền" (`NO_ASSIGNMENT`); kênh tài khoản chỉ dương      |
-| Cửa sổ trên board/seat-state/bản chụp G3-G4 (cột mới)                                   | Q-6 (khuyến nghị A: không cột, FE ghi chú theo `rowMeaning`)                                                                 |
-| Khóa định danh phụ `User ID`, `origin`/`workspaceId` trên nguồn, yếu tố tin cậy CF-8   | Không cần cho G1–G4 demo; ghi lại ở QĐ-TV2                                                                                    |
-| Đổi tên gói ChatGPT "Team" → "Business" trong v5                                        | Không có giá trị nghiệp vụ, đụng nhiều file seed/ngân sách                                                                    |
-| Bản tải lên VPS (deploy) và phát hành thông báo mới trên VPS                            | Việc vận hành của Owner, có runbook (§12.4)                                                                                   |
+| Mục                                                                                   | Lý do                                                                                                                    |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Sửa logic **bắt** usage của Tool (đọc transcript/CLI/OTel/hook)                       | Owner 02/12 (DECISIONS dòng 132). Ngoại lệ hẹp ở Q-5 (lưu thêm 2 trường đã đọc)                                          |
+| agy theo tài khoản                                                                    | Owner: "Codex + Claude; agy sau"                                                                                         |
+| XLSX                                                                                  | DECISIONS dòng 117, vẫn để sau                                                                                           |
+| Tín hiệu `SBF-08` từ kênh tài khoản (`OTHER` lặp lại, COMPANY không khớp/không quyền) | Q-8 (khuyến nghị để sau): Leaderboard đã bắt ca "dùng workspace không quyền" (`NO_ASSIGNMENT`); kênh tài khoản chỉ dương |
+| Cửa sổ trên board/seat-state/bản chụp G3-G4 (cột mới)                                 | Q-6 (khuyến nghị A: không cột, FE ghi chú theo `rowMeaning`)                                                             |
+| Khóa định danh phụ `User ID`, `origin`/`workspaceId` trên nguồn, yếu tố tin cậy CF-8  | Không cần cho G1–G4 demo; ghi lại ở QĐ-TV2                                                                               |
+| Đổi tên gói ChatGPT "Team" → "Business" trong v5                                      | Không có giá trị nghiệp vụ, đụng nhiều file seed/ngân sách                                                               |
+| Bản tải lên VPS (deploy) và phát hành thông báo mới trên VPS                          | Việc vận hành của Owner, có runbook (§12.4)                                                                              |
 
 ### 1.3. Lane và người làm
 
-| Lane     | Người/agent                        | Repo / nhánh                                   | Phần SPEC          |
-| -------- | ---------------------------------- | ---------------------------------------------- | ------------------ |
-| **BE**   | Neon (Sonnet)                      | BE `feat/tool-vendor`                          | §3–§7, §9–§10      |
-| **Tool** | Sonnet, **Phú review**             | `Tool-SEP` `feat/be-send-v2`                   | §8                 |
-| **SEED** | Sonnet, có **vòng seed thật** DB Docker tạm | BE `feat/tool-vendor` (sau contract BE) | §11                |
+| Lane     | Người/agent                                 | Repo / nhánh                            | Phần SPEC     |
+| -------- | ------------------------------------------- | --------------------------------------- | ------------- |
+| **BE**   | Neon (Sonnet)                               | BE `feat/tool-vendor`                   | §3–§7, §9–§10 |
+| **Tool** | Sonnet, **Phú review**                      | `Tool-SEP` `feat/be-send-v2`            | §8            |
+| **SEED** | Sonnet, có **vòng seed thật** DB Docker tạm | BE `feat/tool-vendor` (sau contract BE) | §11           |
 
 Thứ tự: **contract BE trước Tool** (OpenAPI + mã lỗi của §6–§7 merge vào `feat/tool-vendor` và xuất `openapi.json` ⟹ Tool code theo đó); seed sau BE.
 
@@ -58,23 +58,23 @@ Thứ tự: **contract BE trước Tool** (OpenAPI + mã lỗi của §6–§7 m
 
 ## 2. Giả định (đã kiểm trên `origin/dev` `242759a6b`, sửa nếu sai)
 
-| #   | Giả định                                                                                                                                                                  | Căn cứ                                                                                                                                       |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| A1  | Đợt 8 đã trên `dev`; migration cuối `20261216000000_w8_invoice_reconciliation_snapshot` ⟹ gói dùng `202612200000xx`; gói khác thêm migration trước thì đổi ngày khi rebase | `git ls-tree origin/dev prisma/migrations`                                                                                                   |
-| A2  | Cửa sổ nhận của máy = `device_registrations.acknowledged_from` (không phải bản ghi xác nhận); trước 6 tháng bị kẹp                                                          | `credential-session.policy.ts:25-35`, `credential.repo.ts` `INTAKE_SQL`                                                                      |
-| A3  | Allowlist của một ngày = phiên bản có `publishedAt < dayEnd` ⟹ allowlist công bố hôm nay **từ chối mọi ngày cũ** (`NOT_IN_ALLOWLIST`)                                      | `allowlist.policy.ts:69-85`, `allowlist-facts.service.ts:13-22`, `ai-usage-batch.service.ts:73-82`                                           |
-| A4  | `monitoring_notice_versions`, `device_acknowledgements`, `collector_allowlist_versions` chỉ ghi thêm (trigger chặn UPDATE/DELETE/TRUNCATE, ma trận vai `INSERT, SELECT`); `INSERT` với `published_at` quá khứ **không** bị chặn | `20261107000000_…/migration.sql:192-198`, `20261107000300_…/migration.sql:148-150`, `database-role-judgement.ts:29-37`                         |
-| A5  | Bằng chứng collector gán cho người giữ chỉ trong `[validFrom, validUntil]` của registration ⟹ máy giao "hôm nay" không gán được ngày cũ; initial record nhận `handedOverOn` quá khứ | `usage-evidence.service.ts` `employeeOfCollector`; `initial-record.service.ts:159-165`                                                       |
-| A6  | `last_accepted_at` của credential = **giờ thật** lúc nhận (không phải `generatedAt`) ⟹ ca STALE không dựng được qua API                                                     | `credential.repo.ts:363-367`, `ai-usage-batch.service.ts:115-116`                                                                            |
-| A7  | Throttle thiết bị 60 request/giờ/credential                                                                                                                               | `device-authenticated.decorator.ts:13-25`                                                                                                     |
-| A8  | Luật G: `NEVER_ACTIVE` (G3) chỉ khi không ngày dương **và** không `appeared`; ngưỡng 30/60/90; dòng `AUTH_ONLY` làm `appeared` và vào `lastAuthOnlyDate` ⟹ câu mâu thuẫn "logged in after…" | `usage-assessment.policy.ts:6,105-126,185-214`; `confidence.policy.ts:56-66`                                                                 |
-| A9  | Cổng nguồn: `USABLE` chỉ khi có nguồn VENDOR P&N tươi có G3/G4; chỉ collector tươi ⟹ `INSUFFICIENT`; có identifier chưa khớp mở ⟹ người chưa thấy bị `UNMATCHED_IDENTITY` | `usage-gates.policy.ts:91-139`                                                                                                               |
-| A10 | Seed: `USAGE_STEPS` (gồm `rules.first-run`) chạy **trước** `DEVICE_STEPS`/`COLLECTOR_STEPS` ⟹ lượt luật đầu không thấy collector                                          | `seed-steps.ts:115-125`                                                                                                                       |
-| A11 | Seed v5 trên `dev` **đã có** hồ sơ nguồn theo research (M365 Exchange, Jira, Figma, Adobe, GitHub, ChatGPT Members) — phần T12–T15 của bản 2 đã xong ở đợt 8                | `steps/vendor-files.ts:60-307`, `fixture/shared-demo-v5/usage.ts:45-136`, README v5 §8                                                       |
-| A12 | v5: ChatGPT Team P12 mua 3, giữ 1 (ITA1); Plus K1 (ENG2 R39, ENG4 R25); **không có ứng dụng Claude** ⟹ Claude Code ngoài allowlist; `COLLECTOR_TOOLS` chỉ CLAUDE_CODE/CODEX | `catalog.ts:45-63,94`, `seats.ts:34`, `devices.steps.ts:79-93`                                                                                |
-| A13 | Snapshot Codex cục bộ **không lưu** workspace ID/user ID thô (chỉ `email`, `workspace_known`, `key` = digest) ⟹ T-3 không phân loại tenant được nếu không lưu thêm (Q-5)    | `Tool-SEP/ai_collector/codex_account_snapshots.py:50-82`                                                                                     |
-| A14 | Ledger Claude cục bộ có `email`, `organization_id` thô theo request                                                                                                        | `claude_usage.py:32-47,174-199`                                                                                                              |
-| A15 | DB `timezone=UTC`, ngày tổ chức `Asia/Ho_Chi_Minh` ⟹ so sánh "hôm nay" trong service theo `businessToday`, không bằng CHECK `now()::date` (I-3)                             | bản 2 A7                                                                                                                                     |
+| #   | Giả định                                                                                                                                                                                                                        | Căn cứ                                                                                                                 |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| A1  | Đợt 8 đã trên `dev`; migration cuối `20261216000000_w8_invoice_reconciliation_snapshot` ⟹ gói dùng `202612200000xx`; gói khác thêm migration trước thì đổi ngày khi rebase                                                      | `git ls-tree origin/dev prisma/migrations`                                                                             |
+| A2  | Cửa sổ nhận của máy = `device_registrations.acknowledged_from` (không phải bản ghi xác nhận); trước 6 tháng bị kẹp                                                                                                              | `credential-session.policy.ts:25-35`, `credential.repo.ts` `INTAKE_SQL`                                                |
+| A3  | Allowlist của một ngày = phiên bản có `publishedAt < dayEnd` ⟹ allowlist công bố hôm nay **từ chối mọi ngày cũ** (`NOT_IN_ALLOWLIST`)                                                                                           | `allowlist.policy.ts:69-85`, `allowlist-facts.service.ts:13-22`, `ai-usage-batch.service.ts:73-82`                     |
+| A4  | `monitoring_notice_versions`, `device_acknowledgements`, `collector_allowlist_versions` chỉ ghi thêm (trigger chặn UPDATE/DELETE/TRUNCATE, ma trận vai `INSERT, SELECT`); `INSERT` với `published_at` quá khứ **không** bị chặn | `20261107000000_…/migration.sql:192-198`, `20261107000300_…/migration.sql:148-150`, `database-role-judgement.ts:29-37` |
+| A5  | Bằng chứng collector gán cho người giữ chỉ trong `[validFrom, validUntil]` của registration ⟹ máy giao "hôm nay" không gán được ngày cũ; initial record nhận `handedOverOn` quá khứ                                             | `usage-evidence.service.ts` `employeeOfCollector`; `initial-record.service.ts:159-165`                                 |
+| A6  | `last_accepted_at` của credential = **giờ thật** lúc nhận (không phải `generatedAt`) ⟹ ca STALE không dựng được qua API                                                                                                         | `credential.repo.ts:363-367`, `ai-usage-batch.service.ts:115-116`                                                      |
+| A7  | Throttle thiết bị 60 request/giờ/credential                                                                                                                                                                                     | `device-authenticated.decorator.ts:13-25`                                                                              |
+| A8  | Luật G: `NEVER_ACTIVE` (G3) chỉ khi không ngày dương **và** không `appeared`; ngưỡng 30/60/90; dòng `AUTH_ONLY` làm `appeared` và vào `lastAuthOnlyDate` ⟹ câu mâu thuẫn "logged in after…"                                     | `usage-assessment.policy.ts:6,105-126,185-214`; `confidence.policy.ts:56-66`                                           |
+| A9  | Cổng nguồn: `USABLE` chỉ khi có nguồn VENDOR P&N tươi có G3/G4; chỉ collector tươi ⟹ `INSUFFICIENT`; có identifier chưa khớp mở ⟹ người chưa thấy bị `UNMATCHED_IDENTITY`                                                       | `usage-gates.policy.ts:91-139`                                                                                         |
+| A10 | Seed: `USAGE_STEPS` (gồm `rules.first-run`) chạy **trước** `DEVICE_STEPS`/`COLLECTOR_STEPS` ⟹ lượt luật đầu không thấy collector                                                                                                | `seed-steps.ts:115-125`                                                                                                |
+| A11 | Seed v5 trên `dev` **đã có** hồ sơ nguồn theo research (M365 Exchange, Jira, Figma, Adobe, GitHub, ChatGPT Members) — phần T12–T15 của bản 2 đã xong ở đợt 8                                                                    | `steps/vendor-files.ts:60-307`, `fixture/shared-demo-v5/usage.ts:45-136`, README v5 §8                                 |
+| A12 | v5: ChatGPT Team P12 mua 3, giữ 1 (ITA1); Plus K1 (ENG2 R39, ENG4 R25); **không có ứng dụng Claude** ⟹ Claude Code ngoài allowlist; `COLLECTOR_TOOLS` chỉ CLAUDE_CODE/CODEX                                                     | `catalog.ts:45-63,94`, `seats.ts:34`, `devices.steps.ts:79-93`                                                         |
+| A13 | Snapshot Codex cục bộ **không lưu** workspace ID/user ID thô (chỉ `email`, `workspace_known`, `key` = digest) ⟹ T-3 không phân loại tenant được nếu không lưu thêm (Q-5)                                                        | `Tool-SEP/ai_collector/codex_account_snapshots.py:50-82`                                                               |
+| A14 | Ledger Claude cục bộ có `email`, `organization_id` thô theo request                                                                                                                                                             | `claude_usage.py:32-47,174-199`                                                                                        |
+| A15 | DB `timezone=UTC`, ngày tổ chức `Asia/Ho_Chi_Minh` ⟹ so sánh "hôm nay" trong service theo `businessToday`, không bằng CHECK `now()::date` (I-3)                                                                                 | bản 2 A7                                                                                                               |
 
 ---
 
@@ -95,11 +95,11 @@ Ghi chú vận hành L1–L7, W-a…W-c giữ nguyên (bản 2 §3.2), riêng:
 
 ### 3.2. Wire mới (thêm, không đổi route cũ)
 
-| Đổi                                       | Loại     | Tool cũ (`7a436aa`)                         | Mục   |
-| ----------------------------------------- | -------- | ------------------------------------------- | ----- |
-| `GET /device-session` thêm `notice`, `accountTenants` | thêm field | bỏ qua field lạ (`be_uploader.py:183-195` đọc bằng `.get`) ⟹ tương thích | §6.3  |
-| `POST /ai-account-usage-batches`          | route mới | không gọi                                    | §6.4  |
-| `POST /ai-usage-batches` lô 14 ngày       | đã nhận  | gửi 7                                        | §3.1  |
+| Đổi                                                   | Loại       | Tool cũ (`7a436aa`)                                                      | Mục  |
+| ----------------------------------------------------- | ---------- | ------------------------------------------------------------------------ | ---- |
+| `GET /device-session` thêm `notice`, `accountTenants` | thêm field | bỏ qua field lạ (`be_uploader.py:183-195` đọc bằng `.get`) ⟹ tương thích | §6.3 |
+| `POST /ai-account-usage-batches`                      | route mới  | không gọi                                                                | §6.4 |
+| `POST /ai-usage-batches` lô 14 ngày                   | đã nhận    | gửi 7                                                                    | §3.1 |
 
 ---
 
@@ -125,9 +125,9 @@ activityThreshold?: number;  // >= 0, mặc định 0; chỉ có nghĩa khi có 
 
 `judgeTemplate` (`USAGE_SOURCE.TEMPLATE_INVALID` / `TEMPLATE_CAPABILITY_MISMATCH` 422, `details.reason`):
 
-| `reason`                       | Khi                                                                                                                       |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `ACTIVE_IN_WINDOW_SHAPE` (mới) | có `activityAmount` mà `reportShape ≠ AGGREGATE` hoặc có thêm `activeDates`/`lastActivityDate`/`date`/`eventType`          |
+| `reason`                       | Khi                                                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `ACTIVE_IN_WINDOW_SHAPE` (mới) | có `activityAmount` mà `reportShape ≠ AGGREGATE` hoặc có thêm `activeDates`/`lastActivityDate`/`date`/`eventType`                    |
 | `CAPABILITY_MISMATCH` (có)     | có `activityAmount` mà một capability `memberList/lastActivity/eventDetail` = true; có `activityThreshold` mà không `activityAmount` |
 
 **Bỏ** luật `ACTIVE_IN_WINDOW_POSITIVE_ONLY` của bản 2: nguồn `ACTIVE_IN_WINDOW` **được** khai `POSITIVE_AND_NEGATIVE`; khi đó mỗi import **bắt buộc** ghép roster (§4.4).
@@ -152,12 +152,12 @@ windowFrom: window.from}` cho dòng có cờ, **không** thêm `AUTH_ONLY` cho n
 - `POST /usage-imports` (multipart) thêm trường tùy chọn `rosterImportId` (uuid). Lưu `usage_imports.roster_import_id uuid null`.
 - Luật (kiểm khi tạo xem trước **và** lại khi xác nhận), mã `USAGE_IMPORT.*` 422:
 
-| #   | Điều kiện                                                                                                          | Trả                                                  |
-| --- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| R1  | nguồn `ACTIVE_IN_WINDOW` + P&N, thiếu `rosterImportId`                                                              | `ROSTER_REQUIRED`                                    |
-| R2  | nguồn khác mà có `rosterImportId`                                                                                   | `ROSTER_NOT_ALLOWED`                                 |
-| R3  | roster không phải import `COMPLETED` của nguồn `MEMBER_LIST` (chưa `retired`) **cùng `applicationId`**              | `ROSTER_INVALID` `details.reason` = `NOT_A_ROSTER` / `OTHER_APPLICATION` / `NOT_COMPLETED` |
-| R4  | `roster.coverageTo ≠ import.coverageTo` (Members xuất cùng ngày cuối cửa sổ — quy ước IT ghi ngày cuối khoảng)      | `ROSTER_INVALID` `reason DATE_MISMATCH`             |
+| #   | Điều kiện                                                                                                      | Trả                                                                                        |
+| --- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| R1  | nguồn `ACTIVE_IN_WINDOW` + P&N, thiếu `rosterImportId`                                                         | `ROSTER_REQUIRED`                                                                          |
+| R2  | nguồn khác mà có `rosterImportId`                                                                              | `ROSTER_NOT_ALLOWED`                                                                       |
+| R3  | roster không phải import `COMPLETED` của nguồn `MEMBER_LIST` (chưa `retired`) **cùng `applicationId`**         | `ROSTER_INVALID` `details.reason` = `NOT_A_ROSTER` / `OTHER_APPLICATION` / `NOT_COMPLETED` |
+| R4  | `roster.coverageTo ≠ import.coverageTo` (Members xuất cùng ngày cuối cửa sổ — quy ước IT ghi ngày cuối khoảng) | `ROSTER_INVALID` `reason DATE_MISMATCH`                                                    |
 
 - Ý nghĩa: với import ghép roster, **mọi người trong roster** không có dòng `Tokens > ngưỡng` = _không dùng trong cửa sổ_ (chính là bao phủ P&N của cửa sổ);
   dòng hoạt động **ngoài roster** vẫn là bằng chứng dương. Không cần code đọc riêng: bao phủ = `windows` của các import của nguồn (`usage-evidence.repo.ts:60-69`),
@@ -232,25 +232,33 @@ Thiết kế bản 2 §5 giữ nguyên (đã áp I-3, I-6, I-7, M-1, M-2, M-3, M
 "accountTenants": [ { "tool": "CODEX", "tenantRef": "<workspace id ở hãng>" } ] // ≤ 20; [] khi state ≠ ACTIVE hoặc notice không có cờ
 ```
 
-  `accountTenants` = với mỗi công cụ trong allowlist hiện hành: `vendorTenantRef` khác null của mọi workspace có `vendorId` = vendor của ứng dụng công cụ đó.
-  Đọc qua `catalog/public` (tầng 4) từ `devices` qua extension point như `CollectorAllowlistHook` (`credential-session.service.ts:27,40`) — **chưa xác minh** tầng
-  `devices` ↔ `catalog` trong `scripts/arch/tiers.cjs`; nếu cấm thì hook do `usage` cài (cùng cách allowlist).
+`accountTenants` = với mỗi công cụ trong allowlist hiện hành: `vendorTenantRef` khác null của mọi workspace có `vendorId` = vendor của ứng dụng công cụ đó.
+Đọc qua `catalog/public` (tầng 4) từ `devices` qua extension point như `CollectorAllowlistHook` (`credential-session.service.ts:27,40`) — **chưa xác minh** tầng
+`devices` ↔ `catalog` trong `scripts/arch/tiers.cjs`; nếu cấm thì hook do `usage` cài (cùng cách allowlist).
 
 ### 6.4. `POST /api/v1/ai-account-usage-batches` (`aiAccountUsageBatchCreate`, credential `AI_COLLECTOR`)
 
 ```jsonc
 {
   "generatedAt": "2026-12-02T17:00:00+07:00",
-  "accounts": [                                   // 1..10
-    { "tool": "CODEX", "accountClass": "COMPANY",
-      "identifier": { "type": "EMAIL", "value": "an@company.example" },  // chuẩn hóa: trim + lowercase ở BE
-      "vendorUserRef": "user-…",                  // tùy chọn, 1..256
-      "tenantRef": "<workspace id>",              // bắt buộc với COMPANY
-      "identityProof": "ACCOUNT_READ_STABLE",     // ACCOUNT_READ_STABLE | PER_EVENT_IDENTITY | HOOK_BEFORE_AFTER
-      "days": [ { "date": "2026-12-01", "basis": "PROVIDER_REPORTED", "responses": 0, "totalTokens": 12345 } ] },  // 1..14, date không lặp
-    { "tool": "CODEX", "accountClass": "OTHER", "identityProof": "ACCOUNT_READ_STABLE",
-      "days": [ { "date": "2026-12-01", "basis": "PROVIDER_REPORTED", "responses": 0, "totalTokens": 900 } ] }
-  ]
+  "accounts": [
+    // 1..10
+    {
+      "tool": "CODEX",
+      "accountClass": "COMPANY",
+      "identifier": { "type": "EMAIL", "value": "an@company.example" }, // chuẩn hóa: trim + lowercase ở BE
+      "vendorUserRef": "user-…", // tùy chọn, 1..256
+      "tenantRef": "<workspace id>", // bắt buộc với COMPANY
+      "identityProof": "ACCOUNT_READ_STABLE", // ACCOUNT_READ_STABLE | PER_EVENT_IDENTITY | HOOK_BEFORE_AFTER
+      "days": [{ "date": "2026-12-01", "basis": "PROVIDER_REPORTED", "responses": 0, "totalTokens": 12345 }],
+    }, // 1..14, date không lặp
+    {
+      "tool": "CODEX",
+      "accountClass": "OTHER",
+      "identityProof": "ACCOUNT_READ_STABLE",
+      "days": [{ "date": "2026-12-01", "basis": "PROVIDER_REPORTED", "responses": 0, "totalTokens": 900 }],
+    },
+  ],
 }
 ```
 
@@ -276,10 +284,10 @@ Thiết kế bản 2 §5 giữ nguyên (đã áp I-3, I-6, I-7, M-1, M-2, M-3, M
 
 ### 6.6. Màn đọc
 
-| Route                                                                                         | Vai                                        | Trả                                                                                                   |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `GET /devices/{id}/account-usage` (`deviceAccountUsageList`)                                  | `IT_ADMIN` cùng phạm vi `GET /devices/{id}/usage` | trang `{date, tool, experimental, accountClass, email \| null, matchedEmployee {id, code, fullName} \| null, basis, responses, totalTokens, active, generatedAt, registrationId}`; lọc `from/to` như `usageListQuerySchema` |
-| `GET /me/devices/{id}/account-usage` (`myDeviceAccountUsageList`)                             | người giữ máy                              | như trên, bỏ `registrationId`, `matchedEmployee`                                                      |
+| Route                                                             | Vai                                               | Trả                                                                                                                                                                                                                         |
+| ----------------------------------------------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /devices/{id}/account-usage` (`deviceAccountUsageList`)      | `IT_ADMIN` cùng phạm vi `GET /devices/{id}/usage` | trang `{date, tool, experimental, accountClass, email \| null, matchedEmployee {id, code, fullName} \| null, basis, responses, totalTokens, active, generatedAt, registrationId}`; lọc `from/to` như `usageListQuerySchema` |
+| `GET /me/devices/{id}/account-usage` (`myDeviceAccountUsageList`) | người giữ máy                                     | như trên, bỏ `registrationId`, `matchedEmployee`                                                                                                                                                                            |
 
 Trưởng phòng, Finance: không route (giữ `QĐ-101i`). Email chỉ IT + chính người giữ.
 
@@ -287,17 +295,17 @@ Trưởng phòng, Finance: không route (giữ `QĐ-101i`). Email chỉ IT + ch�
 
 ## 7. Phần D' — Lỗi và mã mới (gom cho FE)
 
-| Mã                                         | HTTP | Ở đâu                                     |
-| ------------------------------------------ | ---- | ----------------------------------------- |
-| `USAGE_SOURCE.TEMPLATE_INVALID` `ACTIVE_IN_WINDOW_SHAPE` | 422 | POST/PATCH usage-sources                |
-| `USAGE_SOURCE.IN_USE` `fields ['template' \| 'evidenceDirection']` | 409 | PATCH usage-sources            |
-| `USAGE_IMPORT.ROSTER_REQUIRED` / `ROSTER_NOT_ALLOWED` / `ROSTER_INVALID` (`reason`) | 422 | POST usage-imports, confirm |
-| `USAGE_IMPORT.REPORT_INVALID` `CSV_ONLY_SOURCE` | 422 | POST usage-imports (JSON)                |
-| `VENDOR_ACCOUNT_COUNT.*` (8 mã bản 2 §5.2.1) | 404/403/409/422 | ô QĐ-116k                           |
-| `VENDOR_ACCOUNT_REVIEW.NOT_RESPONSIBLE`    | 403  | quyết hồ sơ `ACCOUNT_COUNT`               |
-| `WORKSPACE.TENANT_REF_TAKEN`               | 409  | PATCH workspaces                          |
-| `DEVICE.ACCOUNT_USAGE_NOT_ACKNOWLEDGED`    | 403  | POST ai-account-usage-batches             |
-| `MONITORING_NOTICE.REACKNOWLEDGEMENT_REQUIRED` (có sẵn, thêm lý do cờ tài khoản) | 409/422 như hiện có | POST notice versions |
+| Mã                                                                                  | HTTP                | Ở đâu                         |
+| ----------------------------------------------------------------------------------- | ------------------- | ----------------------------- |
+| `USAGE_SOURCE.TEMPLATE_INVALID` `ACTIVE_IN_WINDOW_SHAPE`                            | 422                 | POST/PATCH usage-sources      |
+| `USAGE_SOURCE.IN_USE` `fields ['template' \| 'evidenceDirection']`                  | 409                 | PATCH usage-sources           |
+| `USAGE_IMPORT.ROSTER_REQUIRED` / `ROSTER_NOT_ALLOWED` / `ROSTER_INVALID` (`reason`) | 422                 | POST usage-imports, confirm   |
+| `USAGE_IMPORT.REPORT_INVALID` `CSV_ONLY_SOURCE`                                     | 422                 | POST usage-imports (JSON)     |
+| `VENDOR_ACCOUNT_COUNT.*` (8 mã bản 2 §5.2.1)                                        | 404/403/409/422     | ô QĐ-116k                     |
+| `VENDOR_ACCOUNT_REVIEW.NOT_RESPONSIBLE`                                             | 403                 | quyết hồ sơ `ACCOUNT_COUNT`   |
+| `WORKSPACE.TENANT_REF_TAKEN`                                                        | 409                 | PATCH workspaces              |
+| `DEVICE.ACCOUNT_USAGE_NOT_ACKNOWLEDGED`                                             | 403                 | POST ai-account-usage-batches |
+| `MONITORING_NOTICE.REACKNOWLEDGEMENT_REQUIRED` (có sẵn, thêm lý do cờ tài khoản)    | 409/422 như hiện có | POST notice versions          |
 
 ---
 
@@ -349,11 +357,11 @@ Hộp xác nhận/tray hiện câu cố định (tiếng Việt), chọn theo l�
 
 ## 9. Migration (thứ tự, qua `/create-migration`, không `GRANT`, không down)
 
-| #  | Tên                                                     | Nội dung                                                                                                                                                                                                                                                                   |
-| -- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M1 | `20261220000000_tool_vendor_enum_values`                | chỉ `ALTER TYPE … ADD VALUE`: `UsageActivityBasis.ACTIVE_IN_WINDOW`, `VendorAccountDiscrepancySource.ACCOUNT_COUNT`, `IntakeEndpoint.AI_ACCOUNT_USAGE_BATCH`, `IntakeRejectionReason.ACCOUNT_NOT_ACKNOWLEDGED`, `IntakeRejectionReason.TENANT_UNKNOWN` (tiền lệ `20261215000000_w5a_ai_feature_enum_values`, M-5) |
-| M2 | `20261220000100_tool_vendor_window_roster_count`        | `usage_activity_days.window_from` + CHECK; `usage_imports.roster_import_id uuid null` (FK cùng bảng `ON DELETE RESTRICT`); enum `VendorAccountCountBasis`; bảng `subscription_line_vendor_account_counts` + CHECK (`count 0..1000000`, `note ≤ 500`, cặp `basis/import_id`) + index + 2 trigger chỉ ghi thêm |
-| M3 | `20261220000200_tool_vendor_account_usage`              | `workspaces.vendor_tenant_ref` + unique một phần; `monitoring_notice_versions.includes_account_identity bool not null default false`; enum `CollectorAccountClass {COMPANY, OTHER}`, `CollectorIdentityProof`, `CollectorAccountUsageBasis`; bảng `collector_account_days` |
+| #   | Tên                                              | Nội dung                                                                                                                                                                                                                                                                                                          |
+| --- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1  | `20261220000000_tool_vendor_enum_values`         | chỉ `ALTER TYPE … ADD VALUE`: `UsageActivityBasis.ACTIVE_IN_WINDOW`, `VendorAccountDiscrepancySource.ACCOUNT_COUNT`, `IntakeEndpoint.AI_ACCOUNT_USAGE_BATCH`, `IntakeRejectionReason.ACCOUNT_NOT_ACKNOWLEDGED`, `IntakeRejectionReason.TENANT_UNKNOWN` (tiền lệ `20261215000000_w5a_ai_feature_enum_values`, M-5) |
+| M2  | `20261220000100_tool_vendor_window_roster_count` | `usage_activity_days.window_from` + CHECK; `usage_imports.roster_import_id uuid null` (FK cùng bảng `ON DELETE RESTRICT`); enum `VendorAccountCountBasis`; bảng `subscription_line_vendor_account_counts` + CHECK (`count 0..1000000`, `note ≤ 500`, cặp `basis/import_id`) + index + 2 trigger chỉ ghi thêm      |
+| M3  | `20261220000200_tool_vendor_account_usage`       | `workspaces.vendor_tenant_ref` + unique một phần; `monitoring_notice_versions.includes_account_identity bool not null default false`; enum `CollectorAccountClass {COMPANY, OTHER}`, `CollectorIdentityProof`, `CollectorAccountUsageBasis`; bảng `collector_account_days`                                        |
 
 `collector_account_days`: `id uuid(7)`, `organization_id`, `device_id`, `registration_id`, `credential_id`, `tool AiToolKey`, `application_id`, `account_class`, `account_key text`
 (= email chuẩn hóa với COMPANY, = `'OTHER'` với OTHER), `identifier_type UsageIdentifierType null`, `normalized_identifier text null`, `vendor_user_ref text null`, `tenant_ref text null`,
@@ -370,18 +378,18 @@ Lưu giữ: theo cùng chính sách `ai_usage_days` (gói này không thêm job 
 
 ### 10.1. `openapi.json` (kiểm bằng `pnpm openapi:export && git diff --stat openapi.json`)
 
-| Operation                                                       | Đổi                                                                                       |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `usageSourceCreate/Update/Get/List`, `contractUsageSourceList`  | `template.columns.activityAmount`, `template.activityThreshold`, `rowMeaning` (view)      |
-| `usageImportUpload`                                             | form field `rosterImportId`; view `rosterImportId`                                        |
-| `employeeUsageSoftwareList/Get`                                 | `lastActiveWindow`, `vendorSources[].rowMeaning`, `activeWindows`                         |
-| `subscriptionLineVendorAccountCountRecord` (PUT), `…Get` (GET)  | **mới**                                                                                   |
-| `vendorAccountDiscrepancyList`                                  | enum `source + ACCOUNT_COUNT`                                                             |
-| `workspaceUpdate/Get/List`                                      | `vendorTenantRef`                                                                         |
-| `monitoringNoticeVersionCreate`, notice views                   | `includesAccountIdentity`                                                                 |
-| `deviceSessionGet`                                              | `notice`, `accountTenants`                                                                |
-| `aiAccountUsageBatchCreate`, `deviceAccountUsageList`, `myDeviceAccountUsageList` | **mới**                                                                 |
-| `aiUsageBatchCreate`                                            | chỉ description (lô ≤ 14, gửi bù)                                                         |
+| Operation                                                                         | Đổi                                                                                  |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `usageSourceCreate/Update/Get/List`, `contractUsageSourceList`                    | `template.columns.activityAmount`, `template.activityThreshold`, `rowMeaning` (view) |
+| `usageImportUpload`                                                               | form field `rosterImportId`; view `rosterImportId`                                   |
+| `employeeUsageSoftwareList/Get`                                                   | `lastActiveWindow`, `vendorSources[].rowMeaning`, `activeWindows`                    |
+| `subscriptionLineVendorAccountCountRecord` (PUT), `…Get` (GET)                    | **mới**                                                                              |
+| `vendorAccountDiscrepancyList`                                                    | enum `source + ACCOUNT_COUNT`                                                        |
+| `workspaceUpdate/Get/List`                                                        | `vendorTenantRef`                                                                    |
+| `monitoringNoticeVersionCreate`, notice views                                     | `includesAccountIdentity`                                                            |
+| `deviceSessionGet`                                                                | `notice`, `accountTenants`                                                           |
+| `aiAccountUsageBatchCreate`, `deviceAccountUsageList`, `myDeviceAccountUsageList` | **mới**                                                                              |
+| `aiUsageBatchCreate`                                                              | chỉ description (lô ≤ 14, gửi bù)                                                    |
 
 Không đổi schema: `POST /device-enrollments`, `POST /device-session/rotations`, `POST /ai-usage-batches` (body), `POST /ai-tool-status-snapshots`.
 
@@ -402,11 +410,11 @@ Không đổi schema: `POST /device-enrollments`, `POST /device-session/rotation
 
 ### 11.1. Thao tác vận hành chỉ cho seed (cùng loại D-44, qua module sở hữu, không SQL trong seed)
 
-| Thao tác (facade)                                                           | Module sở hữu (file)                                                     | Làm gì                                                                                                                                                       | Audit (`actorKind OPERATOR`)       |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
-| `LocalDemoAllowlistApi.publishFirstAsOf(org, entries, publishedAt, by, reason)` | `usage/public/local-demo-allowlist.api.ts` + `usage-local-seed-facade.module.ts` | chỉ khi **chưa có** phiên bản nào: chèn phiên bản 1 với `published_at` quá khứ (A3, A4), cùng kiểm `judgeApplication`; đã có cùng danh sách ⟹ không làm gì; khác ⟹ lỗi | `DEMO_DATASET.ALLOWLIST_PUBLISHED_AS_OF` |
-| `LocalDemoCollectorApi.backdateCollectionStart(registrationId, from)`        | `devices/public/local-demo-collector.api.ts` + `devices-local-seed-facade.module.ts` | `UPDATE device_registrations SET acknowledged_from = from` **chỉ khi** đang `ACTIVE` và `acknowledged_from > from`; bản ghi `device_acknowledgements` giữ giờ thật (A4) | `DEMO_DATASET.COLLECTION_BACKDATED` (before/after) |
-| `LocalDemoCollectorApi.setLastAccepted(credentialId, at)`                     | như trên                                                                  | đặt `device_credentials.last_accepted_at = at` (ca STALE, A6); chỉ khi `at <= now`                                                                             | `DEMO_DATASET.LAST_ACCEPTED_SET`   |
+| Thao tác (facade)                                                               | Module sở hữu (file)                                                                 | Làm gì                                                                                                                                                                  | Audit (`actorKind OPERATOR`)                       |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `LocalDemoAllowlistApi.publishFirstAsOf(org, entries, publishedAt, by, reason)` | `usage/public/local-demo-allowlist.api.ts` + `usage-local-seed-facade.module.ts`     | chỉ khi **chưa có** phiên bản nào: chèn phiên bản 1 với `published_at` quá khứ (A3, A4), cùng kiểm `judgeApplication`; đã có cùng danh sách ⟹ không làm gì; khác ⟹ lỗi  | `DEMO_DATASET.ALLOWLIST_PUBLISHED_AS_OF`           |
+| `LocalDemoCollectorApi.backdateCollectionStart(registrationId, from)`           | `devices/public/local-demo-collector.api.ts` + `devices-local-seed-facade.module.ts` | `UPDATE device_registrations SET acknowledged_from = from` **chỉ khi** đang `ACTIVE` và `acknowledged_from > from`; bản ghi `device_acknowledgements` giữ giờ thật (A4) | `DEMO_DATASET.COLLECTION_BACKDATED` (before/after) |
+| `LocalDemoCollectorApi.setLastAccepted(credentialId, at)`                       | như trên                                                                             | đặt `device_credentials.last_accepted_at = at` (ca STALE, A6); chỉ khi `at <= now`                                                                                      | `DEMO_DATASET.LAST_ACCEPTED_SET`                   |
 
 - Gọi qua `DemoAccountsApi` (`installation/public/demo-accounts.api.ts`, mẫu `lockBudgetCycle` dòng 53-73) + `DemoAccountsPort` (`demo-run.types.ts:30-38`) + `seed-run.ts:250`.
 - Facade module chỉ nạp ở đồ thị lệnh seed (như `BudgetsLocalSeedFacadeModule`); 3 hành động audit vào catalog audit; ghi `docs/rules/operational-commands.md` (khối D-44, dòng 52-54),
@@ -414,33 +422,33 @@ Không đổi schema: `POST /device-enrollments`, `POST /device-session/rotation
 
 ### 11.2. Fixture đổi
 
-| File                                   | Đổi                                                                                                                                                                                                 |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fixture/shared-demo-v5/catalog.ts`    | thêm ứng dụng `antigravity` "Google Antigravity" (Google, _Trợ lý AI_) + gói K1 `antigravity-ai-pro` không thuê bao (Q-4); P12 `monthly('chatgpt', …, 2)` ⟹ dư **1** (mua 4) (Q-2)                    |
-| `fixture/shared-demo-v5/seats.ts:34`   | `seat('chatgpt', ['NV-ITA1', 'NV-ENGH', 'NV-ENG3'])` (lùi 130 ngày như mọi ghế nền)                                                                                                                  |
-| `fixture/shared-demo-v5/devices.ts`    | SV-LT-001/002 thêm `handedOverDaysAgo: 60`, `history`; thêm `old(6..9)` (§11.3); `monitoringNotice.includesAccountIdentity: true`                                                                     |
-| `fixture/demo-device-fixture.types.ts` | `tools`/`unlistedTools` nhận `'ANTIGRAVITY_CLI'`; `handedOverDaysAgo?`; `history?: { profile per tool, account?, stale?, status? }`                                                                   |
-| `fixture/shared-demo-v5/usage.ts`      | nguồn ChatGPT: Members (4 import) + Leaderboard P&N (4 import, ghép roster) (§11.5); hằng `CHATGPT_TENANT_REF`                                                                                      |
-| `fixture/demo-fixture.types.ts`        | `DemoUsageSource.imports?: {fromDaysAgo, toDaysAgo, rows}[]` (nhiều import/nguồn), `rosterOf?`; `DemoWorkspace.vendorTenantRef?`                                                                    |
-| `steps/devices.steps.ts`               | `COLLECTOR_TOOLS` + `{ tool: 'ANTIGRAVITY_CLI', application: 'antigravity' }`; bước allowlist gọi `publishFirstAsOf(D0−31 07:00)`; initial record gửi `handedOverOn`                                  |
-| `steps/collector.steps.ts`             | viết lại thành lịch sử (§11.4)                                                                                                                                                                      |
-| `steps/vendor-files.ts`                | profile `CHATGPT_LEADERBOARD` (header thật), Members nhận `role` theo người                                                                                                                         |
-| `steps/usage.steps.ts`                 | nhiều import/nguồn (khóa idempotency theo import), truyền `rosterImportId`; bước mới `usage.vendor-account-count`; `definitionStrictness` theo spec nguồn (Leaderboard `LOOSE`)                     |
-| `steps/catalog*.steps.ts`              | `PATCH /workspaces/{id}` ghi `vendorTenantRef` cho workspace ChatGPT                                                                                                                                 |
+| File                                   | Đổi                                                                                                                                                                                |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fixture/shared-demo-v5/catalog.ts`    | thêm ứng dụng `antigravity` "Google Antigravity" (Google, _Trợ lý AI_) + gói K1 `antigravity-ai-pro` không thuê bao (Q-4); P12 `monthly('chatgpt', …, 2)` ⟹ dư **1** (mua 4) (Q-2) |
+| `fixture/shared-demo-v5/seats.ts:34`   | `seat('chatgpt', ['NV-ITA1', 'NV-ENGH', 'NV-ENG3'])` (lùi 130 ngày như mọi ghế nền)                                                                                                |
+| `fixture/shared-demo-v5/devices.ts`    | SV-LT-001/002 thêm `handedOverDaysAgo: 60`, `history`; thêm `old(6..9)` (§11.3); `monitoringNotice.includesAccountIdentity: true`                                                  |
+| `fixture/demo-device-fixture.types.ts` | `tools`/`unlistedTools` nhận `'ANTIGRAVITY_CLI'`; `handedOverDaysAgo?`; `history?: { profile per tool, account?, stale?, status? }`                                                |
+| `fixture/shared-demo-v5/usage.ts`      | nguồn ChatGPT: Members (4 import) + Leaderboard P&N (4 import, ghép roster) (§11.5); hằng `CHATGPT_TENANT_REF`                                                                     |
+| `fixture/demo-fixture.types.ts`        | `DemoUsageSource.imports?: {fromDaysAgo, toDaysAgo, rows}[]` (nhiều import/nguồn), `rosterOf?`; `DemoWorkspace.vendorTenantRef?`                                                   |
+| `steps/devices.steps.ts`               | `COLLECTOR_TOOLS` + `{ tool: 'ANTIGRAVITY_CLI', application: 'antigravity' }`; bước allowlist gọi `publishFirstAsOf(D0−31 07:00)`; initial record gửi `handedOverOn`               |
+| `steps/collector.steps.ts`             | viết lại thành lịch sử (§11.4)                                                                                                                                                     |
+| `steps/vendor-files.ts`                | profile `CHATGPT_LEADERBOARD` (header thật), Members nhận `role` theo người                                                                                                        |
+| `steps/usage.steps.ts`                 | nhiều import/nguồn (khóa idempotency theo import), truyền `rosterImportId`; bước mới `usage.vendor-account-count`; `definitionStrictness` theo spec nguồn (Leaderboard `LOOSE`)    |
+| `steps/catalog*.steps.ts`              | `PATCH /workspaces/{id}` ghi `vendorTenantRef` cho workspace ChatGPT                                                                                                               |
 
 ### 11.3. Máy, người, công cụ (ngày tương đối D0 = `ctx.today`, giờ `Asia/Ho_Chi_Minh`)
 
 Xác nhận (API) rồi lùi `acknowledged_from` về **D0−31 08:00**; allowlist v1 `CODEX→chatgpt`, `ANTIGRAVITY_CLI→antigravity` công bố **D0−31 07:00**; giao máy (`handedOverOn`) **D0−60**.
 "Ngày làm việc" = T2–T6 theo `seed-calendar.ts` (không phụ thuộc ngày chạy là cuối tuần).
 
-| Máy (holder)          | Công cụ · kiểu dùng                                                                 | Tài khoản (T-3)                         | Trạng thái gửi            | Bản chụp trạng thái (lượt cuối)                                     |
-| --------------------- | ----------------------------------------------------------------------------------- | --------------------------------------- | ------------------------- | ------------------------------------------------------------------- |
-| SV-LT-001 (ENG1)      | CODEX **dùng đều** (ngày làm việc `responses 20..80`, cuối tuần 0) · agy **ít dùng** (chỉ thứ Ba) | Codex COMPANY ENG1 (token ngày làm việc) | đều đến D0                | CODEX `PRIMARY 35/SECONDARY 20`; agy `FIVE_HOUR 10/DAILY 5/WEEKLY 3` |
-| SV-LT-002 (ENG2)      | CODEX dùng đều · CLAUDE_CODE **ngoài allowlist** (dùng đều)                          | Codex **OTHER** (Plus cá nhân)          | đều đến D0                | CODEX `PRIMARY 50/SECONDARY 30`                                     |
-| SV-LT-006 (ITA1) mới  | CODEX dùng đều · agy dùng đều                                                        | Codex COMPANY ITA1                      | đều đến D0                | CODEX `PRIMARY 96` (**gần hết hạn mức**); agy `WEEKLY 60`            |
-| SV-LT-007 (ENGH) mới  | CODEX **không dùng** (mọi ngày `responses 0`, `COVERED`)                             | Codex COMPANY ENGH, mọi ngày token 0    | đều đến D0                | CODEX `PRIMARY 0/SECONDARY 0`, `LOGGED_IN`                          |
-| SV-LT-008 (DESH) mới  | agy ít dùng (thứ Ba)                                                                 | —                                       | **STALE**: chỉ tới D0−17, `last_accepted_at = D0−16 08:00` | agy (quan sát D0−16) `DAILY 20`                                     |
-| SV-LT-009 (FIN1) mới  | agy dùng đều · CODEX `NOT_OBSERVABLE` (đăng xuất)                                    | —                                       | đều đến D0                | agy `DAILY 100` (**hết hạn mức**); CODEX auth `LOGGED_OUT`, quota `NOT_SUPPORTED`, không cửa sổ |
+| Máy (holder)         | Công cụ · kiểu dùng                                                                               | Tài khoản (T-3)                          | Trạng thái gửi                                             | Bản chụp trạng thái (lượt cuối)                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| SV-LT-001 (ENG1)     | CODEX **dùng đều** (ngày làm việc `responses 20..80`, cuối tuần 0) · agy **ít dùng** (chỉ thứ Ba) | Codex COMPANY ENG1 (token ngày làm việc) | đều đến D0                                                 | CODEX `PRIMARY 35/SECONDARY 20`; agy `FIVE_HOUR 10/DAILY 5/WEEKLY 3`                            |
+| SV-LT-002 (ENG2)     | CODEX dùng đều · CLAUDE_CODE **ngoài allowlist** (dùng đều)                                       | Codex **OTHER** (Plus cá nhân)           | đều đến D0                                                 | CODEX `PRIMARY 50/SECONDARY 30`                                                                 |
+| SV-LT-006 (ITA1) mới | CODEX dùng đều · agy dùng đều                                                                     | Codex COMPANY ITA1                       | đều đến D0                                                 | CODEX `PRIMARY 96` (**gần hết hạn mức**); agy `WEEKLY 60`                                       |
+| SV-LT-007 (ENGH) mới | CODEX **không dùng** (mọi ngày `responses 0`, `COVERED`)                                          | Codex COMPANY ENGH, mọi ngày token 0     | đều đến D0                                                 | CODEX `PRIMARY 0/SECONDARY 0`, `LOGGED_IN`                                                      |
+| SV-LT-008 (DESH) mới | agy ít dùng (thứ Ba)                                                                              | —                                        | **STALE**: chỉ tới D0−17, `last_accepted_at = D0−16 08:00` | agy (quan sát D0−16) `DAILY 20`                                                                 |
+| SV-LT-009 (FIN1) mới | agy dùng đều · CODEX `NOT_OBSERVABLE` (đăng xuất)                                                 | —                                        | đều đến D0                                                 | agy `DAILY 100` (**hết hạn mức**); CODEX auth `LOGGED_OUT`, quota `NOT_SUPPORTED`, không cửa sổ |
 
 Máy cũ khác giữ nguyên: SV-LT-003 (chờ xác nhận), SV-LT-004 (yêu cầu dừng `OPEN`), SV-LT-005 (`RETIRED`), SV-NEW-0001…0004.
 
@@ -469,30 +477,30 @@ Hai nguồn `[THẬT] ChatGPT Business — Members` (`MEMBER_LIST`, `email`) và
 4 cửa sổ (IT xuất khoảng tùy chọn), mỗi cửa sổ: nhập Members (`coverageFrom = coverageTo = to`) rồi Leaderboard (`rosterImportId` = Members đó):
 W1 `[D0−120, D0−76]` · W2 `[D0−75, D0−46]` · W3 `[D0−45, D0−16]` · W4 `[D0−15, D0−1]`.
 
-| Người (ghế ChatGPT)        | Members (mỗi cửa sổ)        | Tokens W1 / W2 / W3 / W4             | Kỳ vọng                                                                  |
-| -------------------------- | --------------------------- | ------------------------------------ | ------------------------------------------------------------------------ |
-| ITA1 (Team, nền)           | có, `account-owner`         | >0 / >0 / >0 / >0                    | `ACTIVE`                                                                 |
-| ENGH (Team, nền)           | có                          | >0 / **0** (dòng 0) / vắng / vắng    | ngày cuối D0−76 ⟹ 75 ngày ⟹ **G4 `REVIEW`** (ENGH tự quyết — `QĐ-104h`), không câu "logged in after" |
-| ENG3 (Team, nền)           | **không** (chưa vào workspace) | vắng cả 4                          | **G3 `ACTION`** (`NEVER_ACTIVE`), hàng của ENGH                          |
-| ENG1 (không ghế ChatGPT)   | có                          | vắng / vắng / >0 / >0                | finding `NO_ASSIGNMENT` (first D0−45, last D0−1) ⟹ hồ sơ `SBF-08`        |
-| ITA2 (không ghế)           | có                          | 0 / 0 / 0 / 0                        | không gì                                                                 |
-| ENG4 (Plus K1, nghỉ hôm nay) | không                     | vắng                                 | **G2** như hiện có (`RECLAIM_DECIDED`)                                   |
+| Người (ghế ChatGPT)          | Members (mỗi cửa sổ)           | Tokens W1 / W2 / W3 / W4          | Kỳ vọng                                                                                              |
+| ---------------------------- | ------------------------------ | --------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| ITA1 (Team, nền)             | có, `account-owner`            | >0 / >0 / >0 / >0                 | `ACTIVE`                                                                                             |
+| ENGH (Team, nền)             | có                             | >0 / **0** (dòng 0) / vắng / vắng | ngày cuối D0−76 ⟹ 75 ngày ⟹ **G4 `REVIEW`** (ENGH tự quyết — `QĐ-104h`), không câu "logged in after" |
+| ENG3 (Team, nền)             | **không** (chưa vào workspace) | vắng cả 4                         | **G3 `ACTION`** (`NEVER_ACTIVE`), hàng của ENGH                                                      |
+| ENG1 (không ghế ChatGPT)     | có                             | vắng / vắng / >0 / >0             | finding `NO_ASSIGNMENT` (first D0−45, last D0−1) ⟹ hồ sơ `SBF-08`                                    |
+| ITA2 (không ghế)             | có                             | 0 / 0 / 0 / 0                     | không gì                                                                                             |
+| ENG4 (Plus K1, nghỉ hôm nay) | không                          | vắng                              | **G2** như hiện có (`RECLAIM_DECIDED`)                                                               |
 
 Không có định danh lạ trong file ChatGPT (A9: một identifier chưa khớp sẽ chặn G3 của ENG3). Ô QĐ-116k: P12 giữ 3 vs Members 4 ⟹ seed
 (`usage.vendor-account-count`, IT ITA1) `GET` ⟹ `suggestion.scope = 'LINE'`, `count 4` ⟹ `PUT basis MEMBER_IMPORT` ⟹ hồ sơ `ACCOUNT_COUNT` mở. G1: P12 mua 4, giữ 3 ⟹ 1 ghế dư.
 
 ### 11.6. Kết quả kỳ vọng sau seed (đo trên DB Docker tạm, ghi vào README v5 §8)
 
-| Nhóm                        | Trước gói (README v5 §8)                  | Sau gói                                                                                       |
-| --------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------- |
-| G1                          | ×10 (mức ứng dụng)                         | ×10 (ChatGPT vẫn còn ghế dư); agy không thuê bao ⟹ không G1                                     |
-| G2                          | ×3                                         | ×3                                                                                            |
-| G3                          | ×2 (ITA2·M365, ENG5·Jira)                  | **×3** (+ ENG3·ChatGPT)                                                                       |
-| G4                          | ×3 (DESH·M365, FIN1·Jira miễn trừ, FINH·Figma thu hồi) | **×4** (+ ENGH·ChatGPT `REVIEW`)                                                  |
-| Ghế ChatGPT Team            | ITA1 `INSUFFICIENT_EVIDENCE`               | ITA1 `ACTIVE`, ENGH `INACTIVE`, ENG3 `INACTIVE` (G3) — cổng nguồn `USABLE`                     |
-| Review vendor               | `COLLECTOR_UNLISTED` 1, `NO_ASSIGNMENT` 1, `UNMATCHED_IDENTITY` 1 | `COLLECTOR_UNLISTED` 1 (Claude Code, SV-LT-002), `NO_ASSIGNMENT` **2** (+ ENG1·ChatGPT), `UNMATCHED_IDENTITY` 1, **`ACCOUNT_COUNT` 1** |
-| Collector                   | 2 máy, chỉ D0                              | 6 máy, 31 ngày (STALE 14 ngày, `lastAcceptedAt` D0−16); account-usage: SV-LT-001/006/007 COMPANY, SV-LT-002 OTHER |
-| Ca "không dựng được"        | collector STALE (README §11)               | **bỏ khỏi §11** (đã dựng qua facade)                                                          |
+| Nhóm                 | Trước gói (README v5 §8)                                          | Sau gói                                                                                                                                |
+| -------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| G1                   | ×10 (mức ứng dụng)                                                | ×10 (ChatGPT vẫn còn ghế dư); agy không thuê bao ⟹ không G1                                                                            |
+| G2                   | ×3                                                                | ×3                                                                                                                                     |
+| G3                   | ×2 (ITA2·M365, ENG5·Jira)                                         | **×3** (+ ENG3·ChatGPT)                                                                                                                |
+| G4                   | ×3 (DESH·M365, FIN1·Jira miễn trừ, FINH·Figma thu hồi)            | **×4** (+ ENGH·ChatGPT `REVIEW`)                                                                                                       |
+| Ghế ChatGPT Team     | ITA1 `INSUFFICIENT_EVIDENCE`                                      | ITA1 `ACTIVE`, ENGH `INACTIVE`, ENG3 `INACTIVE` (G3) — cổng nguồn `USABLE`                                                             |
+| Review vendor        | `COLLECTOR_UNLISTED` 1, `NO_ASSIGNMENT` 1, `UNMATCHED_IDENTITY` 1 | `COLLECTOR_UNLISTED` 1 (Claude Code, SV-LT-002), `NO_ASSIGNMENT` **2** (+ ENG1·ChatGPT), `UNMATCHED_IDENTITY` 1, **`ACCOUNT_COUNT` 1** |
+| Collector            | 2 máy, chỉ D0                                                     | 6 máy, 31 ngày (STALE 14 ngày, `lastAcceptedAt` D0−16); account-usage: SV-LT-001/006/007 COMPANY, SV-LT-002 OTHER                      |
+| Ca "không dựng được" | collector STALE (README §11)                                      | **bỏ khỏi §11** (đã dựng qua facade)                                                                                                   |
 
 ---
 
@@ -606,38 +614,38 @@ của workspace thật sau khi so K3 (workspace ID Codex = console).
 
 ## 15. QĐ cần ghi (số tạm, Owner đánh số ở lượt tài liệu cuối QĐ-121+)
 
-| Mã tạm  | Nội dung                                                                                                                                                                                                                                                        | Sửa/làm rõ                                                    |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| QĐ-TV1  | ChatGPT Business tầng A — dữ liệu thật: Members (`MEMBER_LIST`) + User leaderboard (`ACTIVE_IN_WINDOW`, `Tokens > 0`); Leaderboard **P&N khi mỗi import ghép Members cùng ngày cuối cửa sổ**; `LOOSE` tới khi đóng U15; gói Business không API | sửa `QĐ-21`; bổ sung `QĐ-119a`, `QĐ-119b`(1)                  |
-| QĐ-TV2  | Kiểu dòng _hoạt động trong cửa sổ_: ngày cuối thận trọng = cuối cửa sổ cho luật/KPI; không vào số ngày/bao phủ theo ngày; chỉ CSV; khóa đổi nghĩa/chiều khi có import; giới hạn: board hiện ngày cuối cửa sổ như ngày thường; không áp `QĐ-119d` | bổ sung `FR-4.2`, `FR-4.10`, `FR-4.11`                        |
-| QĐ-TV3  | Members là nguồn usage `MEMBER_LIST` (không trái `QĐ-114v`); _là thành viên_ không phải _đăng nhập_ (không sinh tín hiệu mâu thuẫn); thành viên 0 token = không dùng theo số ngày (G4), G3 chỉ khi không có trong roster; gợi ý ô QĐ-116k từ roster | làm rõ `QĐ-114v`, `QĐ-116k`; BRD dòng 155, 188, 395 (M-11)    |
-| QĐ-TV4  | Collector gửi **usage theo tài khoản**: định danh (email + mã người dùng hãng) chỉ khi tài khoản thuộc workspace công ty; ngoài công ty chỉ ngày dùng, không danh tính; chỉ dương; ngày theo máy của công cụ có kênh tài khoản không gán người giữ | sửa `QĐ-101c`, `QĐ-74d`, `QĐ-74f`; `FR-4.14a`, `FR-4.16`, `BR-45.10`; đóng vế tài khoản của `OQ-27` |
-| QĐ-TV5  | Chu kỳ gửi: tự gửi theo lịch sau **một lần xác nhận đứng**; hỏi lại khi có tài khoản mới hoặc phiên bản thông báo mới; lô ≤ 14 ngày, gửi bù từ lần thành công cuối                                                                                      | sửa `QĐ-101a`; `FR-4.1`, `FR-4.19`                            |
-| QĐ-TV6  | Hồ sơ `SBF-08` mức dòng thuê bao từ ô QĐ-116k (bản 2)                                                                                                                                                                                                       | hiện thực `QĐ-116k`, `QĐ-116bd`                               |
-| QĐ-TV7  | OTel **loopback** là đầu vào cục bộ của collector cho Claude; BE không nhận OTLP                                                                                                                                                                             | làm rõ `QĐ-74b`, `QĐ-31b`; BRD dòng 170                       |
-| QĐ-TV8  | Thông báo theo dõi có cờ _định danh tài khoản AI_; bật cờ ⟹ xác nhận lại                                                                                                                                                                                    | áp `QĐ-62q`, `FR-10.4`, Phụ lục D.1/D.2                       |
-| QĐ-TV9  | `Workspace` ghi **mã tenant của hãng** (`vendorTenantRef`); kênh tài khoản phân loại theo đó                                                                                                                                                                | bổ sung `QĐ-101d`, `QĐ-115c`                                   |
-| QĐ-TV10 | Cấu hình trình diễn MF-5 v5 (thay QĐ-TV7 bản 2): ChatGPT 4 cửa sổ + roster; 6 máy lịch sử 30 ngày; agy trong allowlist với ứng dụng Google Antigravity (K1); Claude Code ngoài allowlist                                                                     | bổ sung `QĐ-119a`, `QĐ-119e`                                   |
-| D-48 (seed) | Ba thao tác vận hành seed §11.1 (cùng loại D-44)                                                                                                                                                                                                         | `docs/rules/operational-commands.md`                          |
+| Mã tạm      | Nội dung                                                                                                                                                                                                                                            | Sửa/làm rõ                                                                                          |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| QĐ-TV1      | ChatGPT Business tầng A — dữ liệu thật: Members (`MEMBER_LIST`) + User leaderboard (`ACTIVE_IN_WINDOW`, `Tokens > 0`); Leaderboard **P&N khi mỗi import ghép Members cùng ngày cuối cửa sổ**; `LOOSE` tới khi đóng U15; gói Business không API      | sửa `QĐ-21`; bổ sung `QĐ-119a`, `QĐ-119b`(1)                                                        |
+| QĐ-TV2      | Kiểu dòng _hoạt động trong cửa sổ_: ngày cuối thận trọng = cuối cửa sổ cho luật/KPI; không vào số ngày/bao phủ theo ngày; chỉ CSV; khóa đổi nghĩa/chiều khi có import; giới hạn: board hiện ngày cuối cửa sổ như ngày thường; không áp `QĐ-119d`    | bổ sung `FR-4.2`, `FR-4.10`, `FR-4.11`                                                              |
+| QĐ-TV3      | Members là nguồn usage `MEMBER_LIST` (không trái `QĐ-114v`); _là thành viên_ không phải _đăng nhập_ (không sinh tín hiệu mâu thuẫn); thành viên 0 token = không dùng theo số ngày (G4), G3 chỉ khi không có trong roster; gợi ý ô QĐ-116k từ roster | làm rõ `QĐ-114v`, `QĐ-116k`; BRD dòng 155, 188, 395 (M-11)                                          |
+| QĐ-TV4      | Collector gửi **usage theo tài khoản**: định danh (email + mã người dùng hãng) chỉ khi tài khoản thuộc workspace công ty; ngoài công ty chỉ ngày dùng, không danh tính; chỉ dương; ngày theo máy của công cụ có kênh tài khoản không gán người giữ  | sửa `QĐ-101c`, `QĐ-74d`, `QĐ-74f`; `FR-4.14a`, `FR-4.16`, `BR-45.10`; đóng vế tài khoản của `OQ-27` |
+| QĐ-TV5      | Chu kỳ gửi: tự gửi theo lịch sau **một lần xác nhận đứng**; hỏi lại khi có tài khoản mới hoặc phiên bản thông báo mới; lô ≤ 14 ngày, gửi bù từ lần thành công cuối                                                                                  | sửa `QĐ-101a`; `FR-4.1`, `FR-4.19`                                                                  |
+| QĐ-TV6      | Hồ sơ `SBF-08` mức dòng thuê bao từ ô QĐ-116k (bản 2)                                                                                                                                                                                               | hiện thực `QĐ-116k`, `QĐ-116bd`                                                                     |
+| QĐ-TV7      | OTel **loopback** là đầu vào cục bộ của collector cho Claude; BE không nhận OTLP                                                                                                                                                                    | làm rõ `QĐ-74b`, `QĐ-31b`; BRD dòng 170                                                             |
+| QĐ-TV8      | Thông báo theo dõi có cờ _định danh tài khoản AI_; bật cờ ⟹ xác nhận lại                                                                                                                                                                            | áp `QĐ-62q`, `FR-10.4`, Phụ lục D.1/D.2                                                             |
+| QĐ-TV9      | `Workspace` ghi **mã tenant của hãng** (`vendorTenantRef`); kênh tài khoản phân loại theo đó                                                                                                                                                        | bổ sung `QĐ-101d`, `QĐ-115c`                                                                        |
+| QĐ-TV10     | Cấu hình trình diễn MF-5 v5 (thay QĐ-TV7 bản 2): ChatGPT 4 cửa sổ + roster; 6 máy lịch sử 30 ngày; agy trong allowlist với ứng dụng Google Antigravity (K1); Claude Code ngoài allowlist                                                            | bổ sung `QĐ-119a`, `QĐ-119e`                                                                        |
+| D-48 (seed) | Ba thao tác vận hành seed §11.1 (cùng loại D-44)                                                                                                                                                                                                    | `docs/rules/operational-commands.md`                                                                |
 
 ---
 
 ## 16. Rủi ro
 
-| #   | Rủi ro                                                                                                     | Mức        | Giảm                                                                                                                                  |
-| --- | ---------------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| R1  | **Dữ liệu cá nhân**: email tài khoản AI là loại dữ liệu mới; `OQ-11/16/23` pháp lý còn mở                   | Cao        | chỉ tenant công ty; OTHER không danh tính (CHECK DB + strict DTO + AC-T3); thông báo cờ mới + xác nhận lại; không phát biểu "đã tuân thủ" |
-| R2  | **Minh bạch**: bỏ xác nhận từng lượt bị xem là giảm minh bạch                                               | Trung bình | xác nhận đứng gắn phiên bản thông báo + tập tài khoản; hỏi lại khi đổi; menu thu hồi; quyền dừng ở web giữ nguyên                      |
-| R3  | U15/K2: `Tokens` có thể chỉ đếm Codex ⟹ người chỉ chat bị G3/G4                                             | Cao (thật) | `LOOSE` + định nghĩa ghi rõ; Q-1; kiểm U15 trên workspace thật trước khi bật P&N ở dữ liệu thật                                         |
-| R4  | K3/K4: `chatgptAccountId` ≠ workspace ID console ⟹ mọi tài khoản thật thành OTHER                           | Trung bình | runbook so trên máy Owner trước khi ghi `vendorTenantRef` thật; seed dùng mã giả nhất quán                                             |
-| R5  | **Idempotent `--continue`**: lượt chết giữa 5 lượt gửi; credential không lưu                               | Trung bình | `present` theo số ngày (không ngày tuyệt đối); thiếu ⟹ enroll lại + gửi lại (upsert `UNCHANGED`); facade chỉ dời sớm hơn                   |
+| #   | Rủi ro                                                                                                                         | Mức        | Giảm                                                                                                                                                                 |
+| --- | ------------------------------------------------------------------------------------------------------------------------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | **Dữ liệu cá nhân**: email tài khoản AI là loại dữ liệu mới; `OQ-11/16/23` pháp lý còn mở                                      | Cao        | chỉ tenant công ty; OTHER không danh tính (CHECK DB + strict DTO + AC-T3); thông báo cờ mới + xác nhận lại; không phát biểu "đã tuân thủ"                            |
+| R2  | **Minh bạch**: bỏ xác nhận từng lượt bị xem là giảm minh bạch                                                                  | Trung bình | xác nhận đứng gắn phiên bản thông báo + tập tài khoản; hỏi lại khi đổi; menu thu hồi; quyền dừng ở web giữ nguyên                                                    |
+| R3  | U15/K2: `Tokens` có thể chỉ đếm Codex ⟹ người chỉ chat bị G3/G4                                                                | Cao (thật) | `LOOSE` + định nghĩa ghi rõ; Q-1; kiểm U15 trên workspace thật trước khi bật P&N ở dữ liệu thật                                                                      |
+| R4  | K3/K4: `chatgptAccountId` ≠ workspace ID console ⟹ mọi tài khoản thật thành OTHER                                              | Trung bình | runbook so trên máy Owner trước khi ghi `vendorTenantRef` thật; seed dùng mã giả nhất quán                                                                           |
+| R5  | **Idempotent `--continue`**: lượt chết giữa 5 lượt gửi; credential không lưu                                                   | Trung bình | `present` theo số ngày (không ngày tuyệt đối); thiếu ⟹ enroll lại + gửi lại (upsert `UNCHANGED`); facade chỉ dời sớm hơn                                             |
 | R6  | **Ngày tương đối D0**: seed chạy cuối tuần/qua nửa đêm đổi số ngày "dùng đều"; `dev` đang đỏ theo ngày (HANDOFF 02/12 dòng 13) | Trung bình | AC theo quan hệ (≥ 31 ngày, ngày làm việc theo `seed-calendar`), không số tuyệt đối; G-kết quả không phụ thuộc thứ trong tuần; vòng thật chạy cả ngày thường và D0+1 |
-| R7  | Phát hành thông báo cờ mới trên VPS dừng thu thập mọi máy tới khi xác nhận lại                              | Trung bình | Q-9; phát hành cùng đợt deploy, báo người giữ trước                                                                                   |
-| R8  | Throttle 60/giờ khi seed hoặc Tool gửi bù nhiều lượt                                                         | Thấp       | ≤ 20 request/credential/seed; Tool một lượt/ngày                                                                                       |
-| R9  | Ghế ChatGPT thêm (ENGH, ENG3, mua 4) đổi số ngân sách ENG/kỳ 2027 của gói ngân sách                         | Trung bình | Q-2; `budget-targets.ts` tính base từ ghế nên đèn tự khớp; vòng thật đo lại §5 README                                                  |
-| R10 | Đổi `handedOverOn` SV-LT-001/002 sang D0−60 làm lệch ngày khác (kích hoạt khóa Office, tác vụ trả máy)       | Thấp       | spec fixture + vòng thật so README §9                                                                                                 |
-| R11 | Facade seed lộ vào đồ thị API                                                                               | Thấp       | module chỉ nạp ở đồ thị seed; gate `module-graph`                                                                                     |
-| R12 | Ghế K1 Plus bị nguồn workspace P&N kết luận vắng (tiềm ẩn, demo không chạm)                                 | Trung bình | Q-7                                                                                                                                   |
+| R7  | Phát hành thông báo cờ mới trên VPS dừng thu thập mọi máy tới khi xác nhận lại                                                 | Trung bình | Q-9; phát hành cùng đợt deploy, báo người giữ trước                                                                                                                  |
+| R8  | Throttle 60/giờ khi seed hoặc Tool gửi bù nhiều lượt                                                                           | Thấp       | ≤ 20 request/credential/seed; Tool một lượt/ngày                                                                                                                     |
+| R9  | Ghế ChatGPT thêm (ENGH, ENG3, mua 4) đổi số ngân sách ENG/kỳ 2027 của gói ngân sách                                            | Trung bình | Q-2; `budget-targets.ts` tính base từ ghế nên đèn tự khớp; vòng thật đo lại §5 README                                                                                |
+| R10 | Đổi `handedOverOn` SV-LT-001/002 sang D0−60 làm lệch ngày khác (kích hoạt khóa Office, tác vụ trả máy)                         | Thấp       | spec fixture + vòng thật so README §9                                                                                                                                |
+| R11 | Facade seed lộ vào đồ thị API                                                                                                  | Thấp       | module chỉ nạp ở đồ thị seed; gate `module-graph`                                                                                                                    |
+| R12 | Ghế K1 Plus bị nguồn workspace P&N kết luận vắng (tiềm ẩn, demo không chạm)                                                    | Trung bình | Q-7                                                                                                                                                                  |
 
 ---
 
@@ -645,16 +653,16 @@ của workspace thật sau khi so K3 (workspace ID Codex = console).
 
 **Gói seed `seed-sa-mf23` (Y4: Super Admin không phòng, MF-2/MF-3, ngân sách 2027)** — file có thể chồng:
 
-| File                                                                                 | Gói này đổi                         | Y4 có thể đổi                             | Thứ tự đề xuất                                   |
-| ------------------------------------------------------------------------------------ | ----------------------------------- | ----------------------------------------- | ------------------------------------------------ |
-| `fixture/shared-demo-v5/usage.ts`                                                    | nguồn ChatGPT                       | `PERSONNEL`, `abruptDeparture` (MF-2/3 nằm ở file này, dòng 138-170) | Y4 trước; gói này rebase, chỉ sửa `SOURCES`      |
-| `fixture/shared-demo-v5/seats.ts`, `catalog.ts`                                       | ghế/mua ChatGPT, app agy            | ghế nền khi tính ngân sách 2027           | Y4 trước (số ngân sách), gói này sau + đo lại §5 |
-| `fixture/shared-demo-v5/devices.ts`, `demo-device-fixture.types.ts`                   | 4 máy mới, lịch sử                  | máy chờ thu của ENG4/DES3 (MF-2)          | gói này sau Y4                                   |
-| `fixture/shared-demo-v5/organization.ts`                                             | —                                   | Super Admin không phòng                   | không chồng                                      |
-| `steps/devices.steps.ts`, `collector.steps.ts`, `usage.steps.ts`, `seed-steps.ts`     | allowlist as-of, lịch sử, roster    | thứ tự bước MF-2/3, ngân sách             | gói này sau Y4                                   |
-| `demo-run.types.ts`, `seed-run.ts`, `installation/public/demo-accounts.api.ts`        | 3 thao tác facade                   | `lockBudgetCycle` 2027 (đã có)            | thêm method, không sửa method cũ                 |
-| `docs/rules/operational-commands.md` (dòng 52-54), `installation/README.md`          | D-48                                | D-44                                      | chỉ thêm dòng                                    |
-| `fixture/shared-demo-v5/README.md` §3–§9/§11, `SEED-TABLE.md`                        | §4, §8, §9, §11, §3.10, §3.11       | §3, §5, §7                                | gói nào sau thì rebase phần của mình             |
+| File                                                                              | Gói này đổi                      | Y4 có thể đổi                                                        | Thứ tự đề xuất                                   |
+| --------------------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------ |
+| `fixture/shared-demo-v5/usage.ts`                                                 | nguồn ChatGPT                    | `PERSONNEL`, `abruptDeparture` (MF-2/3 nằm ở file này, dòng 138-170) | Y4 trước; gói này rebase, chỉ sửa `SOURCES`      |
+| `fixture/shared-demo-v5/seats.ts`, `catalog.ts`                                   | ghế/mua ChatGPT, app agy         | ghế nền khi tính ngân sách 2027                                      | Y4 trước (số ngân sách), gói này sau + đo lại §5 |
+| `fixture/shared-demo-v5/devices.ts`, `demo-device-fixture.types.ts`               | 4 máy mới, lịch sử               | máy chờ thu của ENG4/DES3 (MF-2)                                     | gói này sau Y4                                   |
+| `fixture/shared-demo-v5/organization.ts`                                          | —                                | Super Admin không phòng                                              | không chồng                                      |
+| `steps/devices.steps.ts`, `collector.steps.ts`, `usage.steps.ts`, `seed-steps.ts` | allowlist as-of, lịch sử, roster | thứ tự bước MF-2/3, ngân sách                                        | gói này sau Y4                                   |
+| `demo-run.types.ts`, `seed-run.ts`, `installation/public/demo-accounts.api.ts`    | 3 thao tác facade                | `lockBudgetCycle` 2027 (đã có)                                       | thêm method, không sửa method cũ                 |
+| `docs/rules/operational-commands.md` (dòng 52-54), `installation/README.md`       | D-48                             | D-44                                                                 | chỉ thêm dòng                                    |
+| `fixture/shared-demo-v5/README.md` §3–§9/§11, `SEED-TABLE.md`                     | §4, §8, §9, §11, §3.10, §3.11    | §3, §5, §7                                                           | gói nào sau thì rebase phần của mình             |
 
 **Gói notify-clarity** (`docs/reviews/notify-clarity-2026-12-02/PLAN.md`): gói này không chạm `notifications/**`, `usage-stale-notice.service.ts`; chung
 `Docs/…/changes/CHANGELOG.md`, `catalog/errors.md` (chỉ thêm dòng). **Gói ngân sách năm sau** (`fix/w8-budget-next-year`): không chạm `budgets/**`; chung số đo README §5 (R9).

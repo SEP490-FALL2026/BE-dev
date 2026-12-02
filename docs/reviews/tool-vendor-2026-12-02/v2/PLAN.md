@@ -346,12 +346,12 @@ Mọi task seed: spec fixture/step trước (`pnpm jest src/cli/seed/<file>.spec
 
 ## Tóm tắt khối lượng
 
-| Lane       | Task | Giờ ước | Bắt đầu được khi                               |
-| ---------- | ---- | ------- | ---------------------------------------------- |
-| BE         | 20 (B1, B2a, B2b, B3–B19) | ~29 | ngay (từ `dev`)                |
-| Tool       | 8 (T1–T8) | ~11    | T1, T3, T4, T5 ngay; T6 sau CK-1; T8 sau CK-3 |
-| SEED       | 6 (S1–S6) | ~13.5  | S1 ngay; S2 sau gói Y4 vào `dev`; S4 sau CK-1; S5 sau CK-2 |
-| Điều phối  | 1 (D1)    | ~1     | sau B18                                        |
-| **Tổng**   | **35**    | **~54.5** (chưa gồm CI chờ, review) |                                  |
+| Lane      | Task                      | Giờ ước                             | Bắt đầu được khi                                           |
+| --------- | ------------------------- | ----------------------------------- | ---------------------------------------------------------- |
+| BE        | 20 (B1, B2a, B2b, B3–B19) | ~29                                 | ngay (từ `dev`)                                            |
+| Tool      | 8 (T1–T8)                 | ~11                                 | T1, T3, T4, T5 ngay; T6 sau CK-1; T8 sau CK-3              |
+| SEED      | 6 (S1–S6)                 | ~13.5                               | S1 ngay; S2 sau gói Y4 vào `dev`; S4 sau CK-1; S5 sau CK-2 |
+| Điều phối | 1 (D1)                    | ~1                                  | sau B18                                                    |
+| **Tổng**  | **35**                    | **~54.5** (chưa gồm CI chờ, review) |                                                            |
 
 Đường găng: B0 → B2b → B12 → B13 → B14 (CK-1) → B15 → B16 → B18 → B19 (CK-3) → S6. Rủi ro sớm đặt đầu: B13 (tầng `devices`↔`catalog`, `arch:check`), S1 (gate đồ thị seed).

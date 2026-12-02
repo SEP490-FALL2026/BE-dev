@@ -15,10 +15,10 @@ Mọi probe là **lần tay** trên regex/code tại `47a4f3ce5` / `56d7618`, kh
 
 ## 1. Kết luận
 
-| Repo | Kết luận |
-| --- | --- |
-| **BE** | **Chưa mở PR ngay — cần một lượt nhỏ R6** (3 mục Required, cùng 2 file policy cộng spec, ước chừng 40–60 dòng). Rebase đúng, CI đúng kỳ vọng, R-1/R-2 của vòng trước đã sửa đúng ý. Nhưng còn 3 lỗ **tất định** chạm được trên seed v5: một do lệch `names[0]` (R5-B), một do chính R5-1 sinh ra (R5-C), một là phần còn lại của R-2 (R5-A). Nếu Owner chấp nhận ghi chúng là giới hạn đã biết thì PR mở được ngay; khi đó E2E B phải loại các câu ở §4 khỏi phép chấm. |
-| **AI-SERVICE** | **Mở PR được** (R4 + R5-3). R5-3 sửa đúng R-3: ảnh điện thoại được thu nhỏ, trần 50 MP kiểm trước khi decode, MPO đọc khung đầu, APNG vẫn bị từ chối. Điều kiện kèm PR (không phải sửa code): (a) deploy **BE trước, `modal deploy` sau** (R-4 vòng trước vẫn đúng); (b) dán bằng chứng `uv run pytest` đã chạy cục bộ vì repo AI không có CI; (c) đo bộ nhớ front (§5). |
+| Repo           | Kết luận                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **BE**         | **Chưa mở PR ngay — cần một lượt nhỏ R6** (3 mục Required, cùng 2 file policy cộng spec, ước chừng 40–60 dòng). Rebase đúng, CI đúng kỳ vọng, R-1/R-2 của vòng trước đã sửa đúng ý. Nhưng còn 3 lỗ **tất định** chạm được trên seed v5: một do lệch `names[0]` (R5-B), một do chính R5-1 sinh ra (R5-C), một là phần còn lại của R-2 (R5-A). Nếu Owner chấp nhận ghi chúng là giới hạn đã biết thì PR mở được ngay; khi đó E2E B phải loại các câu ở §4 khỏi phép chấm. |
+| **AI-SERVICE** | **Mở PR được** (R4 + R5-3). R5-3 sửa đúng R-3: ảnh điện thoại được thu nhỏ, trần 50 MP kiểm trước khi decode, MPO đọc khung đầu, APNG vẫn bị từ chối. Điều kiện kèm PR (không phải sửa code): (a) deploy **BE trước, `modal deploy` sau** (R-4 vòng trước vẫn đúng); (b) dán bằng chứng `uv run pytest` đã chạy cục bộ vì repo AI không có CI; (c) đo bộ nhớ front (§5).                                                                                                |
 
 ---
 
@@ -58,16 +58,16 @@ Mọi probe là **lần tay** trên regex/code tại `47a4f3ce5` / `56d7618`, kh
 
 ## 3. R-1 / R-2 / R-3 của review R3R4
 
-| # | Kết luận | Bằng chứng |
-| --- | --- | --- |
-| R-0 | **Đạt** | §2.1 |
-| R-1a (tên gói chung nâng hạng SILENT) | **Đạt** | `analysis-tool-names.policy.ts:13-31,71-74,104-106`: gói toàn từ hạng (`Team`, `Pro`, `Business Standard`, `Workplace Pro`…) không còn là neo trần, chỉ còn `App Plan` và `gói/plan/bản Plan`. Spec `analysis-postcheck.policy.spec.ts:181-191`. Nhưng tiền tố mới sinh lỗ R5-C. |
+| #                                                   | Kết luận         | Bằng chứng                                                                                                                                                                                                                                                                           |
+| --------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| R-0                                                 | **Đạt**          | §2.1                                                                                                                                                                                                                                                                                 |
+| R-1a (tên gói chung nâng hạng SILENT)               | **Đạt**          | `analysis-tool-names.policy.ts:13-31,71-74,104-106`: gói toàn từ hạng (`Team`, `Pro`, `Business Standard`, `Workplace Pro`…) không còn là neo trần, chỉ còn `App Plan` và `gói/plan/bản Plan`. Spec `analysis-postcheck.policy.spec.ts:181-191`. Nhưng tiền tố mới sinh lỗ R5-C.     |
 | R-1b (model CONSISTENT trích sản phẩm/gói đang xin) | **Đạt một phần** | `withoutRequestedNames` (`analysis-tool-names.policy.ts:81-88`), gọi từ `analysis-postcheck.policy.ts:144-149`. Bỏ alias/gói trùng với `softwareName`, `planName` và `software plan` của Request. Spec 5 ca (`:193-229`). **Ngoại lệ `index === 0`** để lại lỗ cùng-ứng-dụng (R5-B). |
-| R-2a (`nào của X`) | **Đạt một phần** | `analysis-held-tool.policy.ts:18-19,48-54,76,88-89`: `ownerPhrase` + `ownsTool`. Thêm từ dừng `của/trên/như/thuộc` cho scope sở hữu (`:12`). Spec 7 ca âm, 5 ca dương (`analysis-findings.policy.spec.ts`). Phần còn lại: định ngữ không bắt đầu bằng giới từ (R5-A). |
-| R-2b (scope dừng trước chữ số) | **Đạt** | `unfinishedScope = /^[\p{N}(/+&-]/u` (`:20,75`). Spec "3D" và "đồ họa 2D". |
-| R-3 (ảnh điện thoại) | **Đạt** | §5. |
-| R-4 (thứ tự deploy) | Còn hiệu lực | Không phải việc code. Ghi vào mô tả PR của cả hai repo. |
-| R-5 (BRD/QĐ cho OCR) | Còn mở | Lượt tài liệu cuối. Không chặn PR code. |
+| R-2a (`nào của X`)                                  | **Đạt một phần** | `analysis-held-tool.policy.ts:18-19,48-54,76,88-89`: `ownerPhrase` + `ownsTool`. Thêm từ dừng `của/trên/như/thuộc` cho scope sở hữu (`:12`). Spec 7 ca âm, 5 ca dương (`analysis-findings.policy.spec.ts`). Phần còn lại: định ngữ không bắt đầu bằng giới từ (R5-A).                |
+| R-2b (scope dừng trước chữ số)                      | **Đạt**          | `unfinishedScope = /^[\p{N}(/+&-]/u` (`:20,75`). Spec "3D" và "đồ họa 2D".                                                                                                                                                                                                           |
+| R-3 (ảnh điện thoại)                                | **Đạt**          | §5.                                                                                                                                                                                                                                                                                  |
+| R-4 (thứ tự deploy)                                 | Còn hiệu lực     | Không phải việc code. Ghi vào mô tả PR của cả hai repo.                                                                                                                                                                                                                              |
+| R-5 (BRD/QĐ cho OCR)                                | Còn mở           | Lượt tài liệu cuối. Không chặn PR code.                                                                                                                                                                                                                                              |
 
 ---
 
@@ -102,6 +102,7 @@ Cả 3 mục dưới đây đều làm thẻ ra **sai tất định** (code tự
 
   Ca dương vẫn bắn: "…nào nên cần Figma", "…nào cả", "…nào.", "…tools and need one". Scope sở hữu tham lam vốn ra phần sau rỗng
   hoặc bắt đầu bằng từ dừng, nên không đổi.
+
 - **Spec cần thêm** (`analysis-findings.policy.spec.ts`, giữ Canva): ba câu ở trên ⟹ `CONSIDER`. Ca dương "Em chưa dùng phần mềm nào cả." ⟹ `ASK_MORE`.
 
 ### R5-B (Required) — Lệch `names[0]`: Request cùng ứng dụng, khác gói, bị hạ ASK_MORE xuống CONSIDER
@@ -152,6 +153,7 @@ Cả 3 mục dưới đây đều làm thẻ ra **sai tất định** (code tự
   3. GitHub Team xin Jira, lý do "**Em có plan team** building cuối sprint…" ⟹ CONSISTENT «plan team».
 
   Cả ba hạ `DUP_HELD` từ ASK_MORE xuống CONSIDER.
+
 - **Sửa (3–5 dòng):** bỏ `plan` và `ban` khỏi `planPrefixes`. Ở `affirmedToolQuote`, khi target khớp là dạng tiền tố thì kiểm thêm
   `/^(?:gói|bản)\s/u.test(fold(candidate, true))`, tức giữ dấu: `fold` chạy NFKC nên chuỗi NFD cũng được ghép lại.
   Cũng có thể giữ `bản` nếu kiểm dấu như vậy. Đường model sai (`quotesTool`) có thể để nguyên vì cần model sai trước.
@@ -163,15 +165,15 @@ Cả 3 mục dưới đây đều làm thẻ ra **sai tất định** (code tự
 
 Code: `src/ai_service/invoice_ocr.py:49-68`, hằng số ở `contract_v2.py:23-25`.
 
-| Mục | Đánh giá |
-| --- | --- |
-| Trần 50 MP trước decode | `Image.open` chỉ đọc header. `width*height > 50_000_000` ⟹ `None` (`:51-53`) trước khi `thumbnail`/`convert` gọi `load()` ✓. Biên đúng 50 MP vẫn đọc (test 10000×5000) ✓. |
-| `DecompressionBombError` | Pillow tự ném lỗi này trong `Image.open` khi ảnh > 2×`MAX_IMAGE_PIXELS` (≈179 MP). Lỗi là `Exception`, nên `pdf_worker.py:48` bắt ⟹ `{"ok": false}` ⟹ `pdf_isolated.py:108-112` ⟹ `DOCUMENT_UNREADABLE` (422) ⟹ BE `NOT_READABLE` ✓. Từ 89 MP đến 179 MP Pillow chỉ cảnh báo (stderr đã DEVNULL), sau đó luật 50 MP vẫn từ chối ✓. Chưa có test riêng (O-5). |
-| Thứ tự thu nhỏ rồi `exif_transpose` | `thumbnail((3300, 3300))` dùng khung **vuông**, nên cạnh dài ≤ 3300 bất kể xoay. `thumbnail` giữ `image.info["exif"]`, nên `exif_transpose(in_place=True)` sau đó vẫn xoay đúng. Test 4080×3072, orientation 6 ⟹ (2485, 3300) ✓. Với JPEG, `thumbnail` dùng `draft` (ít tốn bộ nhớ hơn). Ảnh PNG kiểu "P" bị Pillow ép resample NEAREST (FYI, hiếm). |
-| MPO / APNG | `formats=["JPEG"]` vẫn trả `MpoImageFile`. Bỏ kiểm `n_frames` cho JPEG, không `seek` ⟹ đọc khung 0 ✓ (test pixel khung đầu trắng). PNG nhiều khung ⟹ `None` ✓ (test). |
-| Giữ nguyên | 5 MiB (`INVOICE_MAX_BYTES`), MIME và chữ ký (`Image.open(formats=[…])`, test GIF giả PNG / PNG giả JPEG), PDF scan ≤ 3 trang, render ≤ 3999 px (`:82`), deadline 20 s chung, `killpg` (`pdf_isolated.py:61-69`), `RLIMIT_AS` 1 GiB mỗi worker: diff R5 không chạm các phần này ✓. |
-| Bộ nhớ (theory, cần đo) | Ca xấu nhất là PNG RGBA trắng 50 MP: nén < 5 MiB, decode ≈ 200 MB, bước resize LANCZOS trung gian ≈ 66 MB ⟹ khoảng 300 MB mỗi worker, vẫn dưới `RLIMIT_AS` 1 GiB (vượt thì `MemoryError` ⟹ 422). Hai worker cùng lúc cộng tiến trình FastAPI ≈ 0,7–0,85 GiB. `memory=1024` (`modal_app.py:240`) là **request** của Modal, không phải hard limit, nên khó bị OOM-kill nhưng có thể sát. Ảnh điện thoại 12 MP chỉ khoảng 36 MB, không đáng lo. Chỉ IT Admin gửi được ảnh. |
-| Tài liệu | README AI và `docs/guides/ai-features-usage.md:84,178` (BE) đã đổi sang 50 MP / 3300 px ✓. Chưa có D-n ghi Owner duyệt đổi chữ spec "≤ 4000 px" (O-3). |
+| Mục                                 | Đánh giá                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Trần 50 MP trước decode             | `Image.open` chỉ đọc header. `width*height > 50_000_000` ⟹ `None` (`:51-53`) trước khi `thumbnail`/`convert` gọi `load()` ✓. Biên đúng 50 MP vẫn đọc (test 10000×5000) ✓.                                                                                                                                                                                                                                                                                               |
+| `DecompressionBombError`            | Pillow tự ném lỗi này trong `Image.open` khi ảnh > 2×`MAX_IMAGE_PIXELS` (≈179 MP). Lỗi là `Exception`, nên `pdf_worker.py:48` bắt ⟹ `{"ok": false}` ⟹ `pdf_isolated.py:108-112` ⟹ `DOCUMENT_UNREADABLE` (422) ⟹ BE `NOT_READABLE` ✓. Từ 89 MP đến 179 MP Pillow chỉ cảnh báo (stderr đã DEVNULL), sau đó luật 50 MP vẫn từ chối ✓. Chưa có test riêng (O-5).                                                                                                            |
+| Thứ tự thu nhỏ rồi `exif_transpose` | `thumbnail((3300, 3300))` dùng khung **vuông**, nên cạnh dài ≤ 3300 bất kể xoay. `thumbnail` giữ `image.info["exif"]`, nên `exif_transpose(in_place=True)` sau đó vẫn xoay đúng. Test 4080×3072, orientation 6 ⟹ (2485, 3300) ✓. Với JPEG, `thumbnail` dùng `draft` (ít tốn bộ nhớ hơn). Ảnh PNG kiểu "P" bị Pillow ép resample NEAREST (FYI, hiếm).                                                                                                                    |
+| MPO / APNG                          | `formats=["JPEG"]` vẫn trả `MpoImageFile`. Bỏ kiểm `n_frames` cho JPEG, không `seek` ⟹ đọc khung 0 ✓ (test pixel khung đầu trắng). PNG nhiều khung ⟹ `None` ✓ (test).                                                                                                                                                                                                                                                                                                   |
+| Giữ nguyên                          | 5 MiB (`INVOICE_MAX_BYTES`), MIME và chữ ký (`Image.open(formats=[…])`, test GIF giả PNG / PNG giả JPEG), PDF scan ≤ 3 trang, render ≤ 3999 px (`:82`), deadline 20 s chung, `killpg` (`pdf_isolated.py:61-69`), `RLIMIT_AS` 1 GiB mỗi worker: diff R5 không chạm các phần này ✓.                                                                                                                                                                                       |
+| Bộ nhớ (theory, cần đo)             | Ca xấu nhất là PNG RGBA trắng 50 MP: nén < 5 MiB, decode ≈ 200 MB, bước resize LANCZOS trung gian ≈ 66 MB ⟹ khoảng 300 MB mỗi worker, vẫn dưới `RLIMIT_AS` 1 GiB (vượt thì `MemoryError` ⟹ 422). Hai worker cùng lúc cộng tiến trình FastAPI ≈ 0,7–0,85 GiB. `memory=1024` (`modal_app.py:240`) là **request** của Modal, không phải hard limit, nên khó bị OOM-kill nhưng có thể sát. Ảnh điện thoại 12 MP chỉ khoảng 36 MB, không đáng lo. Chỉ IT Admin gửi được ảnh. |
+| Tài liệu                            | README AI và `docs/guides/ai-features-usage.md:84,178` (BE) đã đổi sang 50 MP / 3300 px ✓. Chưa có D-n ghi Owner duyệt đổi chữ spec "≤ 4000 px" (O-3).                                                                                                                                                                                                                                                                                                                  |
 
 ---
 
@@ -179,37 +181,37 @@ Code: `src/ai_service/invoice_ocr.py:49-68`, hằng số ở `contract_v2.py:23-
 
 ### R-1 (hậu kiểm neo tên, `postCheck`)
 
-| Ca (giữ → xin) | Câu / model | Kỳ vọng | Kết quả tay |
-| --- | --- | --- | --- |
-| GitHub Team → Jira | "Em có team 6 người, cần Jira…" / SILENT | SILENT | SILENT ✓ (spec) |
-| Slack Pro → Zoom Workplace Pro | "Em cần Zoom Workplace Pro…" / CONSISTENT «Zoom Workplace Pro» | SILENT | SILENT ✓ (spec) |
-| M365 BS → GWS BS | CONSISTENT «Business Standard» và «gói Business Standard» | SILENT | SILENT ✓ (spec) |
-| Canva Teams → Adobe "for teams" | CONSISTENT «Creative Cloud for teams» | SILENT | SILENT ✓ (spec) |
-| GitHub Team → Jira | "Em đang dùng gói Team…" (bản NFD) / SILENT | CONSISTENT | CONSISTENT «gói Team» ✓ (`fold` NFKC) |
-| Figma Professional → Jira | "Gói Professional hiện tại không đủ." / CONSISTENT | CONSISTENT | ✓ (spec) |
-| M365 → Writer | "MS365", "Office365", "G-Suite" | CONSISTENT | ✓ (spec R4-2 vẫn xanh) |
-| **ChatGPT Team → ChatGPT Plus** | "Em dùng ChatGPT Plus để soạn tài liệu." / SILENT | SILENT | **CONSISTENT «ChatGPT»** ✗ R5-B |
-| **ChatGPT Team → ChatGPT Plus** | CONSISTENT «ChatGPT Plus» | SILENT | **CONSISTENT** ✗ R5-B |
-| **GitHub Team → Jira** | "Em có bạn team lead đã dùng Jira…" / SILENT | SILENT | **CONSISTENT «bạn team»** ✗ R5-C |
-| **Canva Teams → Figma** | "Em có gọi Teams với khách…" / SILENT | SILENT | **CONSISTENT «gọi Teams»** ✗ R5-C |
-| M365 BS → GWS BS | "Em đang dùng gói Business Standard của Microsoft" / CONSISTENT | CONSISTENT | SILENT (bỏ sót, an toàn: neo gói trùng với gói đang xin nên đã bị bỏ) |
+| Ca (giữ → xin)                  | Câu / model                                                     | Kỳ vọng    | Kết quả tay                                                           |
+| ------------------------------- | --------------------------------------------------------------- | ---------- | --------------------------------------------------------------------- |
+| GitHub Team → Jira              | "Em có team 6 người, cần Jira…" / SILENT                        | SILENT     | SILENT ✓ (spec)                                                       |
+| Slack Pro → Zoom Workplace Pro  | "Em cần Zoom Workplace Pro…" / CONSISTENT «Zoom Workplace Pro»  | SILENT     | SILENT ✓ (spec)                                                       |
+| M365 BS → GWS BS                | CONSISTENT «Business Standard» và «gói Business Standard»       | SILENT     | SILENT ✓ (spec)                                                       |
+| Canva Teams → Adobe "for teams" | CONSISTENT «Creative Cloud for teams»                           | SILENT     | SILENT ✓ (spec)                                                       |
+| GitHub Team → Jira              | "Em đang dùng gói Team…" (bản NFD) / SILENT                     | CONSISTENT | CONSISTENT «gói Team» ✓ (`fold` NFKC)                                 |
+| Figma Professional → Jira       | "Gói Professional hiện tại không đủ." / CONSISTENT              | CONSISTENT | ✓ (spec)                                                              |
+| M365 → Writer                   | "MS365", "Office365", "G-Suite"                                 | CONSISTENT | ✓ (spec R4-2 vẫn xanh)                                                |
+| **ChatGPT Team → ChatGPT Plus** | "Em dùng ChatGPT Plus để soạn tài liệu." / SILENT               | SILENT     | **CONSISTENT «ChatGPT»** ✗ R5-B                                       |
+| **ChatGPT Team → ChatGPT Plus** | CONSISTENT «ChatGPT Plus»                                       | SILENT     | **CONSISTENT** ✗ R5-B                                                 |
+| **GitHub Team → Jira**          | "Em có bạn team lead đã dùng Jira…" / SILENT                    | SILENT     | **CONSISTENT «bạn team»** ✗ R5-C                                      |
+| **Canva Teams → Figma**         | "Em có gọi Teams với khách…" / SILENT                           | SILENT     | **CONSISTENT «gọi Teams»** ✗ R5-C                                     |
+| M365 BS → GWS BS                | "Em đang dùng gói Business Standard của Microsoft" / CONSISTENT | CONSISTENT | SILENT (bỏ sót, an toàn: neo gói trùng với gói đang xin nên đã bị bỏ) |
 
 ### R-2 (luật phủ định tất định, `heldToolReadingOf`)
 
-| Giữ | Câu | Kỳ vọng | Kết quả tay |
-| --- | --- | --- | --- |
-| M365 | "Em chưa từng dùng phần mềm nào của Google nên cần làm quen." (NFC và NFD) | không bắn | không bắn ✓ (owner "google") |
-| M365 | "I have never used any software of Google." | không bắn | không bắn ✓ |
-| M365 | "Em chưa dùng phần mềm nào của Microsoft." | CONTRADICTS | CONTRADICTS ✓ ("microsoft" nằm trong "microsoft 365") |
-| Canva | "Em chưa dùng công cụ thiết kế nào của Canva." | CONTRADICTS | ✓ (spec) |
-| Canva | "Em không có công cụ thiết kế 3D nên cần Adobe." / "…thiết kế/đồ họa 2D…" | không bắn | không bắn ✓ (spec) |
-| Canva | "Em không có công cụ thiết kế nên cần Figma." | CONTRADICTS | ✓ (scope dừng ở "nên", owner null) |
-| Canva | "Em không có công cụ thiết kế của riêng mình…" | ? | không bắn (bỏ sót, an toàn) |
-| **Canva** | "Em chưa dùng phần mềm nào **hỗ trợ** dựng video 3D nên cần Adobe." | không bắn | **CONTRADICTS** ✗ R5-A |
-| **Canva** | "Em chưa dùng ứng dụng nào **tốt như** Figma." | không bắn | **CONTRADICTS** ✗ R5-A |
-| **Canva** | "I have never used any design tools **that support** 3D." | không bắn | **CONTRADICTS** ✗ R5-A |
-| Canva | "Em chưa dùng công cụ thiết kế nào của hãng khác ngoài Canva." | không bắn | CONTRADICTS (owner chứa "canva") ✗ O-1 |
-| GitHub Team | "Em chưa dùng phần mềm nào của team nên cần Jira." | mơ hồ | CONTRADICTS ("team" nằm trong "github team") O-1 |
+| Giữ         | Câu                                                                        | Kỳ vọng     | Kết quả tay                                           |
+| ----------- | -------------------------------------------------------------------------- | ----------- | ----------------------------------------------------- |
+| M365        | "Em chưa từng dùng phần mềm nào của Google nên cần làm quen." (NFC và NFD) | không bắn   | không bắn ✓ (owner "google")                          |
+| M365        | "I have never used any software of Google."                                | không bắn   | không bắn ✓                                           |
+| M365        | "Em chưa dùng phần mềm nào của Microsoft."                                 | CONTRADICTS | CONTRADICTS ✓ ("microsoft" nằm trong "microsoft 365") |
+| Canva       | "Em chưa dùng công cụ thiết kế nào của Canva."                             | CONTRADICTS | ✓ (spec)                                              |
+| Canva       | "Em không có công cụ thiết kế 3D nên cần Adobe." / "…thiết kế/đồ họa 2D…"  | không bắn   | không bắn ✓ (spec)                                    |
+| Canva       | "Em không có công cụ thiết kế nên cần Figma."                              | CONTRADICTS | ✓ (scope dừng ở "nên", owner null)                    |
+| Canva       | "Em không có công cụ thiết kế của riêng mình…"                             | ?           | không bắn (bỏ sót, an toàn)                           |
+| **Canva**   | "Em chưa dùng phần mềm nào **hỗ trợ** dựng video 3D nên cần Adobe."        | không bắn   | **CONTRADICTS** ✗ R5-A                                |
+| **Canva**   | "Em chưa dùng ứng dụng nào **tốt như** Figma."                             | không bắn   | **CONTRADICTS** ✗ R5-A                                |
+| **Canva**   | "I have never used any design tools **that support** 3D."                  | không bắn   | **CONTRADICTS** ✗ R5-A                                |
+| Canva       | "Em chưa dùng công cụ thiết kế nào của hãng khác ngoài Canva."             | không bắn   | CONTRADICTS (owner chứa "canva") ✗ O-1                |
+| GitHub Team | "Em chưa dùng phần mềm nào của team nên cần Jira."                         | mơ hồ       | CONTRADICTS ("team" nằm trong "github team") O-1      |
 
 ### R-3 (OCR): xem §5. Đã trace 8 ca: 4032×3024, 4080×3072 có EXIF 6, 8000×7000, 10000×5000, >179 MP, MPO, APNG, GIF giả PNG.
 
