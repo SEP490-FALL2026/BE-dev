@@ -96,10 +96,10 @@ const EXPECTED_COUNTS = {
   seatStates: { ACTIVE: 8, INACTIVE: 5, NO_DATA: 15, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 6, EXCLUDED: 20 },
   vendorAccountReview: { 'COLLECTOR_UNLISTED:OPEN': 1, 'NO_ASSIGNMENT:OPEN': 1, 'UNMATCHED_IDENTITY:OPEN': 1 },
   collectedUsageByTool: { CODEX: 2 },
-  // S4 (SEED-TABLE §3.12, §3.14): the contracts, the invoices W8-INV-01…10 by state, what the simulated reader made of each file, the snapshots kept at confirmation.
+  // S4 (SEED-TABLE §3.12, §3.14) + invoice-one-touch S1 (W9-INV-11, W9-INV-12): the contracts, 12 invoices by state, what the simulated reader made of each file, the snapshots kept at confirmation.
   contracts: 5,
-  purchaseInvoices: { CONFIRMED: 4, SUBMITTED: 4, RETURNED: 2 },
-  invoiceReadingsByFile: { COMPLETED: 6, FAILED: 1, NOT_READABLE: 1 },
+  purchaseInvoices: { CONFIRMED: 4, SUBMITTED: 6, RETURNED: 2 },
+  invoiceReadingsByFile: { COMPLETED: 8, FAILED: 1, NOT_READABLE: 1 },
   invoicesWithSnapshot: 4,
 };
 

@@ -1,7 +1,6 @@
 import type { ConfigService } from '@nestjs/config';
 import type { EnvironmentVariables } from '../../../../infrastructure/config/env-schema';
 import type { TransactionRunner } from '../../../../infrastructure/database/transaction-runner';
-import type { AccountRateLimiter } from '../../../../infrastructure/security/account-rate-limit';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditApi } from '../../../audit/public/audit.api';
 import type { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
@@ -56,7 +55,7 @@ function setup(
     { findLoginEmailOfEmployee } as unknown as IdentityAccessApi,
     { enqueueEmail } as unknown as NotificationsApi,
     { record: auditRecord } as unknown as AuditApi,
-    { consume } as unknown as AccountRateLimiter,
+    { consume },
     { get: () => 'test-pepper' } as unknown as ConfigService<EnvironmentVariables, true>,
   );
   return {

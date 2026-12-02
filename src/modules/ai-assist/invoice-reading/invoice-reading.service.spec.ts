@@ -1,5 +1,4 @@
 import type { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
-import type { AccountRateLimiter } from '../../../infrastructure/security/account-rate-limit';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { CatalogApi } from '../../catalog/public/catalog.api';
 import type { AiServiceClients } from '../ai-service/ai-service-clients.service';
@@ -43,7 +42,7 @@ function setup() {
       lockDocument,
       retarget: retargetCompleted,
     } as unknown as InvoiceReadingRepo,
-    { consume } as unknown as AccountRateLimiter,
+    { consume },
     {
       run: async (task: (client: object) => Promise<unknown>) => {
         transactionOpen = true;
