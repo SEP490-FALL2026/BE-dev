@@ -214,6 +214,7 @@ describe('StepReassignmentService: the request in the queue of the head', () => 
 
     expect(order).toEqual(['req-12', 'req-11']);
     expect(result.endedNotRequired).toBe(2);
+    expect(repo.endNeedStepNotRequired).toHaveBeenCalledWith(tx, 'req-11', 'step-11', 2, 'REQUESTER_IS_HEAD', now);
   });
 
   it.each([

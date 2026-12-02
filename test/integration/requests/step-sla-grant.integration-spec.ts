@@ -234,4 +234,46 @@ describe('grant SLA reminders and task due_on over PostgreSQL (TC-1007)', () => 
       overdueDay.mockRestore();
     }
   });
+
+  it('I-1: starts grant SLA from NEED NOT_REQUIRED decided_at after head loss, not submitted_at', async () => {
+    const unit = await scene(true);
+    const sent = await h.sent(unit.member, freePlan);
+    expect(await h.state(sent.id)).toBe('PENDING');
+
+    await h.vacateHead(unit.department.id).expect(200);
+    expect(await h.state(sent.id)).toBe('AWAITING_EXECUTION');
+
+    const step = (
+      await h.ctx.sql.query<{ state: string; decided_at: Date | null }>(
+        `SELECT state::text, decided_at FROM access_request_steps WHERE request_id = $1 AND kind = 'NEED'`,
+        [sent.id],
+      )
+    ).rows[0];
+    expect(step.state).toBe('NOT_REQUIRED');
+    expect(step.decided_at).not.toBeNull();
+
+    // Submitted on Monday (day 0), need step ended NOT_REQUIRED 5 working days later on next Monday (day 7).
+    await h.ctx.sql.query(`UPDATE access_requests SET submitted_at = $2 WHERE id = $1`, [sent.id, at(0, '09:00')]);
+    await h.ctx.sql.query(`UPDATE access_request_steps SET decided_at = $2 WHERE request_id = $1 AND kind = 'NEED'`, [
+      sent.id,
+      at(7, '09:00'),
+    ]);
+
+    await sweepOn(7, '15:00');
+    expect(await h.remindersOf(sent.id)).toEqual([]);
+
+    const created = await createGrantTask(sent.id).expect(201);
+    const taskId = h.dataOf<{ task: { id: string } }>(created).task.id;
+    const taskRow = (
+      await h.ctx.sql.query<{ due_on: string | null }>(`SELECT due_on::text FROM provisioning_tasks WHERE id = $1`, [
+        taskId,
+      ])
+    ).rows[0];
+    expect(taskRow.due_on).toBe(day(9)); // day 7 (Mon) + 2 working days = day 9 (Wed)
+
+    await sweepOn(10, '10:00'); // day 10 (Thu) = 1 working day overdue
+    const reminders = await h.remindersOf(sent.id);
+    expect(reminders).toHaveLength(1);
+    expect(reminders[0].overdue_working_days).toBe(1);
+  });
 });
