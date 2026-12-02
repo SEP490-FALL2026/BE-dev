@@ -86,4 +86,8 @@ Integration (chạy trên CI GitHub, không chạy local):
 
 ## Kết quả kiểm
 
-Xem báo cáo cuối của phiên chạy (commit message và mục dưới).
+- `pnpm typecheck`: xanh. `pnpm arch:check`: 0 vi phạm. `pnpm rules:check`: 0 lỗi. `pnpm test:gates`: 19 suite, 371 test xanh.
+- `pnpm openapi:export`: đã export và commit `openapi.json`, chỉ đổi mô tả/nullable của các schema ước tính thuế.
+- `pnpm jest` theo file: 6 file spec liên quan (policy, vendor-tax, subscription-view-lines, subscription-view-workspace, pricing-view, tax-estimate), 65 test xanh.
+- `pnpm lint` toàn repo hết bộ nhớ ở máy này (heap OOM, lỗi môi trường); chạy eslint (heap 8 GB) trên 20 file `.ts` đã đổi: sạch.
+- `pnpm check`, full test, `test:integration`, `test:http`, e2e CHƯA chạy: chỉ chạy trên CI GitHub.
