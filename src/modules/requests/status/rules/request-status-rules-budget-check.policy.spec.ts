@@ -1,4 +1,10 @@
-import { PEOPLE, REQUEST_ID, event, facts } from '../../../../../test/support/request-status-facts';
+import {
+  PEOPLE,
+  REQUEST_ID,
+  SELF_REQUEST_PEOPLE,
+  event,
+  facts,
+} from '../../../../../test/support/request-status-facts';
 import { PROJECTED_ACTIONS, plan } from './request-status-rules.policy';
 
 const told = (planned: ReturnType<typeof plan>) =>
@@ -61,7 +67,12 @@ describe('what the check of the budget tells in the inbox (BR-MF1-06g, BR-MF1-06
         );
 
         expect(told(planned)).toEqual([`${PEOPLE.approver}:STEP_ASSIGNED`]);
-        expect(planned[0].params).toEqual({ requestId: REQUEST_ID, stepKind: 'SPEND_APPROVAL', cause: 'SUBMITTED' });
+        expect(planned[0].params).toEqual({
+          requestId: REQUEST_ID,
+          stepKind: 'SPEND_APPROVAL',
+          cause: 'SUBMITTED',
+          ...SELF_REQUEST_PEOPLE,
+        });
       }
     });
 
@@ -202,7 +213,12 @@ describe('FX-T3b (B2): the spending approver is told when a request they must de
     );
 
     expect(told(planned)).toEqual([`${PEOPLE.approver}:STEP_ASSIGNED`]);
-    expect(planned[0].params).toEqual({ requestId: REQUEST_ID, ...spend, cause: 'SPEND_SENT' });
+    expect(planned[0].params).toEqual({
+      requestId: REQUEST_ID,
+      ...spend,
+      cause: 'SPEND_SENT',
+      ...SELF_REQUEST_PEOPLE,
+    });
   });
 
   it('a confirmation given in the act of sending a batch (via BATCH) tells nobody: the batch has its own notice', () => {
@@ -253,7 +269,12 @@ describe('FX-T3b (B2): the spending approver is told when a request they must de
     );
 
     expect(told(planned)).toEqual([`${PEOPLE.approver}:STEP_ASSIGNED`]);
-    expect(planned[0].params).toEqual({ requestId: REQUEST_ID, ...spend, cause: 'SPEND_SENT' });
+    expect(planned[0].params).toEqual({
+      requestId: REQUEST_ID,
+      ...spend,
+      cause: 'SPEND_SENT',
+      ...SELF_REQUEST_PEOPLE,
+    });
   });
 
   it('a batch (trigger SUBMISSION) that opens the step through a head tells nothing about this request: the batch has one notice', () => {

@@ -57,11 +57,15 @@ const ATTACHES_TO_PURCHASE_INVOICE: ReadonlySet<DocumentPurpose> = new Set(['PUR
 const EVIDENCE_PURPOSES: ReadonlySet<DocumentPurpose> = new Set(PROVISIONING_EVIDENCE_PURPOSES);
 
 /** What is kept: each type with the extensions that go with it. A name that says otherwise is refused. */
-const ALLOWED_TYPES: Record<string, readonly string[]> = {
+const ALLOWED_TYPES = {
   'application/pdf': ['pdf'],
   'image/png': ['png'],
   'image/jpeg': ['jpg', 'jpeg'],
-};
+} as const;
+
+export function isPurchaseDocumentMediaType(contentType: string): contentType is keyof typeof ALLOWED_TYPES {
+  return Object.hasOwn(ALLOWED_TYPES, contentType);
+}
 
 /** Throws DocumentPurposeForbiddenError when none of the roles may choose the purpose. */
 export function assertMayChoosePurpose(purpose: DocumentPurpose, roles: readonly string[]): void {
@@ -99,6 +103,11 @@ export function assertProvisioningEvidencePurpose(
   if (purpose !== expected) throw new DocumentPurposeMismatchError();
 }
 
+function allowedExtensions(contentType: string, purpose?: DocumentPurpose): readonly string[] | undefined {
+  if (purpose !== undefined && EVIDENCE_PURPOSES.has(purpose) && contentType === 'image/webp') return ['webp'];
+  return isPurchaseDocumentMediaType(contentType) ? ALLOWED_TYPES[contentType] : undefined;
+}
+
 /**
  * Whether a file may be kept (`US-04-04` AC-10): a name that is a name, content, a type the system keeps with the
  * extension that goes with it, and no more than the largest size. The extension is checked as well as the declared type,
@@ -120,10 +129,7 @@ export function assertFileAllowed(input: {
   if (input.sizeBytes < 1) throw new DocumentFileInvalidError('EMPTY');
 
   const extension = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : '';
-  const extensions =
-    input.purpose !== undefined && EVIDENCE_PURPOSES.has(input.purpose) && input.contentType === 'image/webp'
-      ? ['webp']
-      : ALLOWED_TYPES[input.contentType];
+  const extensions = allowedExtensions(input.contentType, input.purpose);
   if (!extensions?.includes(extension)) throw new DocumentTypeNotAllowedError();
   if (input.sizeBytes > input.maxBytes) throw new DocumentTooLargeError(input.maxBytes);
 }

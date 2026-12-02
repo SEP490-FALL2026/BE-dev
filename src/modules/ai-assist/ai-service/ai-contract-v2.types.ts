@@ -146,10 +146,10 @@ const contentBase64 = z
   .refine((value) => Buffer.from(value, 'base64').toString('base64') === value, {
     message: 'expected canonical base64',
   })
-  .refine((value) => Buffer.byteLength(value, 'base64') <= INVOICE_MAX_BYTES, { message: 'PDF exceeds 5 MiB' });
+  .refine((value) => Buffer.byteLength(value, 'base64') <= INVOICE_MAX_BYTES, { message: 'Document exceeds 5 MiB' });
 export const invoiceExtractionRequestV2Schema = z.strictObject({
   ...baseRequest,
-  document: z.strictObject({ mediaType: z.literal('application/pdf'), contentBase64 }),
+  document: z.strictObject({ mediaType: z.enum(['application/pdf', 'image/png', 'image/jpeg']), contentBase64 }),
 });
 export type InvoiceExtractionRequestV2 = z.output<typeof invoiceExtractionRequestV2Schema>;
 const span = z.strictObject({ text: text(200, 1) }).nullable();
@@ -171,10 +171,14 @@ export const invoiceParsedV2Schema = z.strictObject({
     .max(10),
 });
 export type InvoiceParsedV2 = z.output<typeof invoiceParsedV2Schema>;
+export const invoiceTextSourceSchema = z.enum(['PDF_TEXT', 'OCR']);
+export type InvoiceTextSource = z.output<typeof invoiceTextSourceSchema>;
+
 export const invoiceExtractionResponseV2Schema = z
   .strictObject({
     ...responseFields,
     schemaVersion: z.literal('inv-schema-v1'),
+    textSource: invoiceTextSourceSchema.optional(),
     parsed: invoiceParsedV2Schema.nullable(),
   })
   .refine(parsedMatchesStatus, { message: 'parsed is present exactly when parseStatus is OK' });

@@ -1,5 +1,25 @@
 import type { InAppNotificationCode } from '../../public/notifications.types';
-import type { NotificationTexts } from './notification-text.types';
+import type { NotificationTexts, TextTemplate } from './notification-text.types';
+
+const RENEWAL_ALERT_AUDIENCE_VI: TextTemplate = {
+  by: 'audience',
+  cases: {
+    SUPER_ADMIN:
+      'Thuê bao {subscriptionId:name}[ (workspace {workspaceId:name})] đã tới điểm điều chỉnh của kỳ {commitment:enum} nhưng chưa có IT Admin phụ trách dùng được[ (người phụ trách: {responsibleItAdminEmployeeId:name})]; vui lòng đổi hoặc gán IT Admin phụ trách thuê bao để người đó ghi kết quả trước {baseDate:date}. Kỳ sau cần {seatsNeeded} seat[ (đang mua {purchasedQuantity})], bắt đầu {renewalOn:date}.',
+  },
+  otherwise:
+    'Thuê bao {subscriptionId:name}[ (workspace {workspaceId:name})] đã tới điểm điều chỉnh của kỳ {commitment:enum}: kỳ sau cần {seatsNeeded} seat[ (đang mua {purchasedQuantity})], bắt đầu {renewalOn:date}. Vui lòng làm với nhà cung cấp và ghi kết quả trước {baseDate:date}.',
+};
+
+const RENEWAL_ALERT_AUDIENCE_EN: TextTemplate = {
+  by: 'audience',
+  cases: {
+    SUPER_ADMIN:
+      'Subscription {subscriptionId:name}[ (workspace {workspaceId:name})] reached the adjustment point of its {commitment:enum} period but has no usable IT Admin in charge[ (in charge: {responsibleItAdminEmployeeId:name})]; please change or assign the IT Admin in charge so they record the outcome before {baseDate:date}. The next period needs {seatsNeeded} seats[ (currently {purchasedQuantity})] from {renewalOn:date}.',
+  },
+  otherwise:
+    'Subscription {subscriptionId:name}[ (workspace {workspaceId:name})] reached the adjustment point of its {commitment:enum} period: the next period needs {seatsNeeded} seats[ (currently {purchasedQuantity})] from {renewalOn:date}. Please settle it with the vendor and record the outcome before {baseDate:date}.',
+};
 
 /**
  * The sentences of SBF-20 (a subscription and the adjustment of its seats at the end of a period). The codes that `SBF-20` v3.1 added or
@@ -16,10 +36,8 @@ export const SUBSCRIPTION_TEXTS = {
       message: {
         by: 'commitment',
         cases: {
-          MONTHLY:
-            'Thuê bao {subscriptionId:name} đã tới điểm điều chỉnh của kỳ {commitment:enum}: kỳ sau cần {seatsNeeded} seat, bắt đầu {renewalOn:date}. Vui lòng làm với nhà cung cấp và ghi kết quả trước {baseDate:date}.',
-          ANNUAL:
-            'Thuê bao {subscriptionId:name} đã tới điểm điều chỉnh của kỳ {commitment:enum}: kỳ sau cần {seatsNeeded} seat, bắt đầu {renewalOn:date}. Vui lòng làm với nhà cung cấp và ghi kết quả trước {baseDate:date}.',
+          MONTHLY: RENEWAL_ALERT_AUDIENCE_VI,
+          ANNUAL: RENEWAL_ALERT_AUDIENCE_VI,
         },
         otherwise: 'Thuê bao {subscriptionId:name} sắp đến hạn {baseDate:date}.[ Còn {milestoneDays} ngày.]',
       },
@@ -29,10 +47,8 @@ export const SUBSCRIPTION_TEXTS = {
       message: {
         by: 'commitment',
         cases: {
-          MONTHLY:
-            'Subscription {subscriptionId:name} reached the adjustment point of its {commitment:enum} period: the next period needs {seatsNeeded} seats from {renewalOn:date}. Please settle it with the vendor and record the outcome before {baseDate:date}.',
-          ANNUAL:
-            'Subscription {subscriptionId:name} reached the adjustment point of its {commitment:enum} period: the next period needs {seatsNeeded} seats from {renewalOn:date}. Please settle it with the vendor and record the outcome before {baseDate:date}.',
+          MONTHLY: RENEWAL_ALERT_AUDIENCE_EN,
+          ANNUAL: RENEWAL_ALERT_AUDIENCE_EN,
         },
         otherwise: 'Subscription {subscriptionId:name} is due on {baseDate:date}.[ {milestoneDays} days left.]',
       },
@@ -41,25 +57,43 @@ export const SUBSCRIPTION_TEXTS = {
   SUBSCRIPTION_RENEWAL_RED_ALERT: {
     vi: {
       title: 'Cảnh báo đỏ: thuê bao chưa ghi kết quả điều chỉnh',
-      message:
-        'Còn ít ngày tới hạn {baseDate:date} mà thuê bao {subscriptionId:name} chưa có kết quả điều chỉnh. Kỳ sau cần {seatsNeeded} seat, bắt đầu {renewalOn:date}.',
+      message: {
+        by: 'audience',
+        cases: {
+          FINANCE:
+            'Cảnh báo đỏ (để biết): thuê bao {subscriptionId:name}[ (workspace {workspaceId:name})] chưa có kết quả điều chỉnh, hạn {baseDate:date}.[ IT Admin phụ trách {responsibleItAdminEmployeeId:name} cần ghi kết quả.] Kỳ sau bắt đầu {renewalOn:date} cần {seatsNeeded} seat[ (đang mua {purchasedQuantity})]. Bạn không cần thao tác.',
+          SUPER_ADMIN:
+            'Còn ít ngày tới hạn {baseDate:date} mà thuê bao {subscriptionId:name}[ (workspace {workspaceId:name})] chưa có kết quả điều chỉnh và chưa có IT Admin phụ trách dùng được[ (người phụ trách: {responsibleItAdminEmployeeId:name})]. Vui lòng đổi hoặc gán IT Admin phụ trách thuê bao để người đó ghi kết quả. Kỳ sau cần {seatsNeeded} seat[ (đang mua {purchasedQuantity})], bắt đầu {renewalOn:date}.',
+        },
+        otherwise:
+          'Còn ít ngày tới hạn {baseDate:date} mà thuê bao {subscriptionId:name}[ (workspace {workspaceId:name})] chưa có kết quả điều chỉnh. Kỳ sau cần {seatsNeeded} seat[ (đang mua {purchasedQuantity})], bắt đầu {renewalOn:date}.',
+      },
     },
     en: {
       title: 'Red alert: subscription adjustment not recorded',
-      message:
-        'Subscription {subscriptionId:name} has no adjustment outcome and its deadline {baseDate:date} is close. The next period needs {seatsNeeded} seats from {renewalOn:date}.',
+      message: {
+        by: 'audience',
+        cases: {
+          FINANCE:
+            'Red alert (for your information): subscription {subscriptionId:name}[ (workspace {workspaceId:name})] has no adjustment outcome, deadline {baseDate:date}.[ The IT Admin in charge, {responsibleItAdminEmployeeId:name}, must record it.] The next period from {renewalOn:date} needs {seatsNeeded} seats[ (currently {purchasedQuantity})]. No action is needed from you.',
+          SUPER_ADMIN:
+            'Subscription {subscriptionId:name}[ (workspace {workspaceId:name})] has no adjustment outcome, its deadline {baseDate:date} is close and it has no usable IT Admin in charge[ (in charge: {responsibleItAdminEmployeeId:name})]. Please change or assign the IT Admin in charge so they record it. The next period needs {seatsNeeded} seats[ (currently {purchasedQuantity})] from {renewalOn:date}.',
+        },
+        otherwise:
+          'Subscription {subscriptionId:name}[ (workspace {workspaceId:name})] has no adjustment outcome and its deadline {baseDate:date} is close. The next period needs {seatsNeeded} seats[ (currently {purchasedQuantity})] from {renewalOn:date}.',
+      },
     },
   },
   SUBSCRIPTION_RENEWAL_KEPT: {
     vi: {
       title: 'Thuê bao gói tháng giữ nguyên số seat',
       message:
-        'Thuê bao {subscriptionId:name} không được ghi điều chỉnh trước ngày thanh toán {renewalOn:date}, nên giữ nguyên {purchasedQuantity} seat trong khi chỉ cần {seatsNeeded}.',
+        'Thuê bao {subscriptionId:name}[ (workspace {workspaceId:name})] không được ghi điều chỉnh trước ngày thanh toán {renewalOn:date}, nên giữ nguyên {purchasedQuantity} seat trong khi chỉ cần {seatsNeeded}.',
     },
     en: {
       title: 'Monthly subscription kept its seats',
       message:
-        'No adjustment was recorded for subscription {subscriptionId:name} before its payment day {renewalOn:date}, so it keeps {purchasedQuantity} seats while {seatsNeeded} are needed.',
+        'No adjustment was recorded for subscription {subscriptionId:name}[ (workspace {workspaceId:name})] before its payment day {renewalOn:date}, so it keeps {purchasedQuantity} seats while {seatsNeeded} are needed.',
     },
   },
   SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED: {
@@ -68,10 +102,10 @@ export const SUBSCRIPTION_TEXTS = {
       message: {
         by: 'substitute',
         cases: {
-          true: 'Kết quả điều chỉnh thuê bao {subscriptionId:name}: {choice:enum}[ {quantity} seat], nhà cung cấp {outcome:enum}. Kết quả được một IT Admin khác ghi thay IT Admin phụ trách.',
+          true: 'Kết quả điều chỉnh thuê bao {subscriptionId:name}: {choice:enum}[ {quantity} seat][ (kỳ trước: {previousQuantity})], nhà cung cấp {outcome:enum}.[ Kỳ mới bắt đầu {renewalOn:date}.] Kết quả được một IT Admin khác ghi thay IT Admin phụ trách.',
         },
         otherwise:
-          'Kết quả điều chỉnh thuê bao {subscriptionId:name}: {choice:enum}[ {quantity} seat], nhà cung cấp {outcome:enum}.',
+          'Kết quả điều chỉnh thuê bao {subscriptionId:name}: {choice:enum}[ {quantity} seat][ (kỳ trước: {previousQuantity})], nhà cung cấp {outcome:enum}.[ Kỳ mới bắt đầu {renewalOn:date}.]',
       },
     },
     en: {
@@ -79,10 +113,10 @@ export const SUBSCRIPTION_TEXTS = {
       message: {
         by: 'substitute',
         cases: {
-          true: 'Adjustment of subscription {subscriptionId:name}: {choice:enum}[ {quantity} seats], vendor {outcome:enum}. Recorded by another IT Admin on behalf of the IT Admin in charge.',
+          true: 'Adjustment of subscription {subscriptionId:name}: {choice:enum}[ {quantity} seats][ (previously {previousQuantity})], vendor {outcome:enum}.[ The new period starts {renewalOn:date}.] Recorded by another IT Admin on behalf of the IT Admin in charge.',
         },
         otherwise:
-          'Adjustment of subscription {subscriptionId:name}: {choice:enum}[ {quantity} seats], vendor {outcome:enum}.',
+          'Adjustment of subscription {subscriptionId:name}: {choice:enum}[ {quantity} seats][ (previously {previousQuantity})], vendor {outcome:enum}.[ The new period starts {renewalOn:date}.]',
       },
     },
   },
@@ -153,12 +187,12 @@ export const SUBSCRIPTION_TEXTS = {
     vi: {
       title: 'Sự cố gia hạn ngoài ý muốn',
       message:
-        'Thuê bao {subscriptionId:name} có thể đã được nhà cung cấp tự gia hạn vào {baseDate:date} ngoài ý muốn. Vui lòng kiểm tra với nhà cung cấp.',
+        'Thuê bao {subscriptionId:name}[ ({purchasedQuantity} seat)] có thể đã được nhà cung cấp tự gia hạn vào {baseDate:date} ngoài ý muốn[; IT Admin đã ghi {chosenQuantity} seat]. Vui lòng kiểm tra với nhà cung cấp.[ IT Admin phụ trách: {responsibleItAdminEmployeeId:name}.]',
     },
     en: {
       title: 'Unintended renewal',
       message:
-        'Subscription {subscriptionId:name} may have been renewed by the vendor on {baseDate:date} unintentionally. Please check with the vendor.',
+        'Subscription {subscriptionId:name}[ ({purchasedQuantity} seats)] may have been renewed by the vendor on {baseDate:date} unintentionally[; the IT Admin recorded {chosenQuantity} seats]. Please check with the vendor.[ IT Admin in charge: {responsibleItAdminEmployeeId:name}.]',
     },
   },
   // Sent past the `end` of a period that does not renew by itself (a year, or a month with an end date) with nothing recorded.
@@ -166,12 +200,12 @@ export const SUBSCRIPTION_TEXTS = {
     vi: {
       title: 'Thuê bao hết hạn chưa gia hạn',
       message:
-        'Đã qua ngày gia hạn {baseDate:date} mà thuê bao {subscriptionId:name} chưa ghi kết quả và vẫn còn quyền đang gán. Quyền có thể bị nhà cung cấp tạm ngưng.',
+        'Đã qua ngày gia hạn {baseDate:date} mà thuê bao {subscriptionId:name} chưa ghi kết quả và vẫn còn quyền đang gán. Quyền có thể bị nhà cung cấp tạm ngưng.[ Thuê bao kết thúc {endDate:date}.][ IT Admin phụ trách: {responsibleItAdminEmployeeId:name}.]',
     },
     en: {
       title: 'Subscription expired without renewal',
       message:
-        'The renewal day {baseDate:date} of subscription {subscriptionId:name} has passed with no outcome recorded while seats are still assigned. The vendor may suspend them.',
+        'The renewal day {baseDate:date} of subscription {subscriptionId:name} has passed with no outcome recorded while seats are still assigned. The vendor may suspend them.[ The subscription ends on {endDate:date}.][ IT Admin in charge: {responsibleItAdminEmployeeId:name}.]',
     },
   },
   SUBSCRIPTION_SEATS_INCREASED: {

@@ -28,11 +28,12 @@ export interface SettlementPassResult extends MonthSettlementResult {
 
 /**
  * Settles monthly slices of K2 commitments at month-end (`MONTH_END`) and sweeps prior-year unspent K2 commitments
- * (`YEAR_END_SEAT_MONTHS`) once December is ready or from `(year+1)-02-01` onward.
+ * (`YEAR_END_SEAT_MONTHS`) once December seat-month runs are complete.
  */
 @Injectable()
 export class CommitmentMonthSettlementService {
   private readonly logger = new Logger(CommitmentMonthSettlementService.name);
+  private lastWarnedOn: BusinessDate | null = null;
 
   constructor(
     private readonly runner: TransactionRunner,
@@ -51,6 +52,7 @@ export class CommitmentMonthSettlementService {
     now: Date;
     readyMonths: readonly BusinessDate[];
     priorDecemberReady?: boolean;
+    priorDecemberMissingSubscriptionIds?: readonly string[];
   }): Promise<SettlementPassResult> {
     const total: SettlementPassResult = {
       settledSlices: 0,
@@ -69,7 +71,17 @@ export class CommitmentMonthSettlementService {
     const currentYear = fiscalYearOf(input.today);
     const priorYears = await this.priorYearsPending(input.organizationId, currentYear);
     for (const year of priorYears) {
-      if (!this.isPriorYearReady(year, currentYear, input.today, input.priorDecemberReady === true)) continue;
+      if (
+        !this.isPriorYearReady(
+          year,
+          currentYear,
+          input.today,
+          input.priorDecemberReady === true,
+          input.priorDecemberMissingSubscriptionIds ?? [],
+        )
+      ) {
+        continue;
+      }
       for (const month of await this.commitmentMonths.listUnsettledMonthsInYear(input.organizationId, year)) {
         if (settledMonths.has(month)) continue;
         const res = await this.settleMonth(input.organizationId, month, input.now);
@@ -237,9 +249,24 @@ export class CommitmentMonthSettlementService {
     currentYear: number,
     today: BusinessDate,
     priorDecemberReady: boolean,
+    missingSubscriptionIds: readonly string[],
   ): boolean {
     if (year < currentYear - 1) return true;
-    return priorDecemberReady || today >= `${year + 1}-02-01`;
+    if (priorDecemberReady) return true;
+    if (today >= `${year + 1}-02-01` && this.lastWarnedOn !== today) {
+      this.lastWarnedOn = today;
+      const missingCount = missingSubscriptionIds.length;
+      const sample = missingSubscriptionIds.slice(0, 10).join(', ');
+      const suffix =
+        missingCount > 0
+          ? ` (${missingCount} missing subscription(s): ${sample}${missingCount > 10 ? ', ...' : ''})`
+          : '';
+      this.logger.warn(
+        `Skipping prior-year K2 commitment sweep for ${year}: December ${year} seat-month runs are still incomplete as of ${today}${suffix}.`,
+      );
+    }
+
+    return false;
   }
 
   private async filterK2CommitmentIds(held: ReadonlyArray<{ id: string; requestId: string }>): Promise<string[]> {

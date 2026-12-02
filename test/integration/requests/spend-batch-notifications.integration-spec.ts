@@ -147,6 +147,10 @@ describe('the spending approver told of the requests sent to them, over PostgreS
         requestId: uses,
         stepKind: 'SPEND_APPROVAL',
         cause: 'SPEND_SENT',
+        requesterEmployeeId: unit.member.employeeId,
+        beneficiaryEmployeeId: null,
+        moreBeneficiaries: 0,
+        departmentId: unit.department.id,
       });
       // The head confirmed it, so they are not told the step is the approver's; the one notice they hold is of the need step.
       const ofHead = (await h.noticesOf(unit.head.employeeId, 'STEP_ASSIGNED')).filter(

@@ -46,7 +46,7 @@ describe('notification name sources over PostgreSQL (N5b)', () => {
     await h.stop();
   });
 
-  it('is registered once for each of the nine kinds in the API graph', () => {
+  it('is registered once for each of the ten kinds in the API graph', () => {
     const kinds = sources()
       .all()
       .flatMap((source) => [...source.kinds])
@@ -57,12 +57,24 @@ describe('notification name sources over PostgreSQL (N5b)', () => {
       'COST_CENTER',
       'DEPARTMENT',
       'EMPLOYEE',
+      'EMPLOYEE_DETAIL',
       'LICENSE_LOT',
       'PLAN',
       'REQUEST',
       'SUBSCRIPTION',
       'WORKSPACE',
     ]);
+  });
+
+  it('names an employee by full name and code for EMPLOYEE_DETAIL', async () => {
+    const employeeId = unit.head.employeeId;
+    const employee = await one('SELECT full_name AS name, employee_code AS code FROM employees WHERE id = $1', [
+      employeeId,
+    ]);
+
+    expect(await namesOf('EMPLOYEE_DETAIL', [employeeId, randomUUID(), 'not-a-uuid'])).toEqual({
+      [employeeId]: `${employee.name} (${employee.code})`,
+    });
   });
 
   it('names an employee by their full name and a department by its name, leaving out ids that do not exist', async () => {

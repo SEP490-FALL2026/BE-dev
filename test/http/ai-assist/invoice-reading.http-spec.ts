@@ -67,7 +67,7 @@ describe('invoice reading HTTP authorization and input validation', () => {
       .expect(404);
     expect(missing.headers['retry-after']).toBeUndefined();
     expect(missing.body).toMatchObject({
-      error: { code: 'INVOICE_READING.DOCUMENT_NOT_FOUND', message: 'Không tìm thấy tệp PDF đã tải lên.' },
+      error: { code: 'INVOICE_READING.DOCUMENT_NOT_FOUND', message: 'Không tìm thấy tệp hóa đơn đã tải lên.' },
     });
   });
 });

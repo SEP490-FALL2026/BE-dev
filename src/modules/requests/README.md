@@ -155,8 +155,8 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
     `TicketSpendDecisionsController` quyết các mục một bước đã chọn qua `TicketSpendDecisionService`: một checklist,
     mỗi mục một transaction theo vị trí; mục hai bước dùng lô hiện có),
     `spend-approval-view/` (thẻ của approver: `spend-approval-queue.service.ts` hàng đợi, `spend-approval-view.service.ts` chi tiết,
-    `spend-approval.mapper.ts` dựng wire, `spend-approval.dto.ts`, dùng cả cho request nhóm; `next-year-budget.service.ts` + `.policy.ts` + `.repo.ts`: `nextYearBudget`
-    của chi tiết và hàng đợi — ngân sách năm sau đã duyệt trừ số năm sau đã lưu của Request đã duyệt chi, cảnh báo mềm `QĐ-111al`, chỉ người giữ bước duyệt chi đọc, S-3).
+    `spend-approval.mapper.ts` dựng wire, `spend-approval.dto.ts`, dùng cả cho request nhóm; `next-year-budget.service.ts` + `.policy.ts`: `nextYearBudget`
+    của chi tiết và hàng đợi — ngân sách năm sau đã duyệt trừ phần lượt 01/01 sẽ cam kết cho các Request đã duyệt chi (chạy thử `YearStartCarriedOverService.keptOfRequests`) và chi phí đang chạy của ghế không Request, cảnh báo mềm `QĐ-111al`, chỉ người giữ bước duyệt chi đọc, S-3).
     Các route duyệt chi (`spendApprovalDecide`, `spendApprovalLineDecide`) trả 409 `BUDGET.COMMITMENT_NOT_HOLDABLE` hoặc `BUDGET.COMMITMENT_EXISTS` khi không giữ được khoản
     cam kết của quyết định (lưới an toàn sau lần kiểm ngân sách; chưa quyết gì, `spend/spend.http-errors.ts`); `spendBatchDecide` không ném mà bỏ qua mục đó với lý
     do `COMMITMENT_NOT_HOLDABLE` và đi tiếp các mục khác. Lỗi tạm thời của cơ sở dữ liệu (`TransientDatabaseError`) ở một mục, kể cả khi trả cả nhóm, trả `outcome: RETRYABLE` (lý do `TRANSIENT_FAILURE`): chỉ mục đó gửi lại. Gửi lại cả lô thì mục mà bước chi gần nhất đã được chính người gọi quyết cùng quyết định trả đúng kết quả đó kèm lý do `ALREADY_DECIDED`, không ghi thêm; quyết định khác vẫn `SKIPPED` `NO_SPEND_STEP`.
@@ -289,6 +289,7 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
   `CarriedOverContributions` của `budgets`, trả cho mỗi Cost Center đúng số khoản 01/01 của năm đó sẽ giữ, tính ngay bây giờ bằng cùng một luật
   (`YearStartCommitmentsBatchService.judgeBatch`, dùng chung với lượt 01/01). Chỉ đọc: không khóa Request (`YearStartCommitmentsRepo.readBatch`),
   không ghi khoản, không ghi audit; Request đã giữ khoản của năm đó không tính lại. Quét mọi Request trả phí của tổ chức theo lô 100 mỗi lần hỏi.
+- Phần năm sau đã lưu cho từng seat (`year-start-commitments/next-year-kept.listener.ts`, `YearStartKeptSeatsService`; redesign W8 B1): `requests` bind `NextYearKeptContributions` của `budgets`, trả cho mỗi seat đang đứng của một Request số lượt 01/01 sẽ giữ cho seat đó, theo cùng luật (`keptNumberOf`, `keptAmountOf`, `seatCountsOn`, `lastDayOfSeat` trong `year-start-commitments.policy.ts`; `YearStartCommitmentsRepo` nằm ở `RequestsWorkFacadeModule` để worker cũng có): người của Request nhóm lấy phần của chính họ (`access_request_line_amounts`), seat hết trước 01/01 cho 0, seat đóng giữa năm lấy số tháng tới ngày đóng. Chỉ đọc. Số này vào chi phí đang chạy năm `Y+1` của `budgets`.
 - Mọi kết thúc request phát `requests.outcome` trong cùng transaction; listener ném lỗi thì kết thúc bị hoàn tác.
 - Sweep chuyển bước: mỗi request một transaction, khóa theo id, chỉ ghi khi bảng định tuyến chỉ ra người khác người
   đang giữ; sweep SLA chỉ ghi nhắc, thông báo và audit, không đổi bước hay request (`public/*-sweep.api.ts`).

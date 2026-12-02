@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
+import { fiscalYearOf } from '../../../core/fiscal-year';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { BudgetsReadApi } from '../../budgets/public/budgets-read.api';
@@ -286,7 +287,9 @@ export class BudgetCheckService {
     const year = pricing.budgetYear;
     const budget = await this.budgetOf(tx, costCenter, year);
     const pendingMinor =
-      costCenter.id === null ? 0n : await this.checks.pendingForItem(costCenter.id, year, request, tx);
+      costCenter.id === null
+        ? 0n
+        : await this.checks.pendingForItem(costCenter.id, year, request, fiscalYearOf(today), tx);
     const assessment = request.branch === 'NEW_SOFTWARE' ? await this.assessments.findAssessment(request.id, tx) : null;
     const quoteValidUntil = assessment?.quote?.validUntil ?? null;
     const result = checkBudget({

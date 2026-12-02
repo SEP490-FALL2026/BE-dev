@@ -79,7 +79,7 @@ export class RevocationRecorder {
     const event = [recorded.action, 'ProvisioningTask', task.id, recorded.before, recorded.after] as const;
     await this.audit.record(tx, licensingAuditEvent(actor, opened.organizationId, ...event));
     // An IT Admin who asks for their own seat to go because no other IT Admin can is told to the Super Admin (`SoD-5`).
-    await this.tellSelfExecuted(tx, actor, opened.selfExecuted, opened.organizationId, task.id);
+    await this.tellSelfExecuted(tx, actor, opened.selfExecuted, opened.organizationId, task);
     const standing = await this.reasons.listOf([task.id], tx);
     // A task that was completed is final: its timing is read from the reasons only while it can still be worked.
     if (task.status !== 'COMPLETED') await this.tasks.markTiming(tx, task.id, effectiveTiming(standing));
@@ -101,10 +101,10 @@ export class RevocationRecorder {
     actor: AuthenticatedPrincipal | SystemActor,
     selfExecuted: boolean,
     organizationId: string,
-    taskId: string,
+    task: Pick<ProvisioningTaskRecord, 'id' | 'kind' | 'assignment'>,
   ): Promise<void> {
     if (!selfExecuted || isSystemActor(actor)) return;
-    await this.frame.tellSuperAdmin(tx, organizationId, taskId, actor.employeeId);
+    await this.frame.tellSuperAdmin(tx, organizationId, task, actor.employeeId);
   }
 
   /**

@@ -1,5 +1,9 @@
 import type { InvoiceReadingRecord } from '../invocation/invoice-reading.repo';
-import type { InvoiceExtractionRequestV2 } from '../ai-service/ai-contract-v2.types';
+import {
+  invoiceTextSourceSchema,
+  type InvoiceExtractionRequestV2,
+  type InvoiceTextSource,
+} from '../ai-service/ai-contract-v2.types';
 import type { InvocationOutcome } from '../invocation/invocation.types';
 import { invoiceFieldsSchema, type emptyInvoice } from './invoice-span.policy';
 
@@ -15,6 +19,7 @@ export function isTransientInvoiceReadingError(code: string | null): boolean {
 export type InvoiceCallResult = {
   state: 'COMPLETED' | 'NOT_READABLE' | 'FAILED';
   fields: ReturnType<typeof emptyInvoice> | null;
+  textSource?: InvoiceTextSource;
   outcome: InvocationOutcome;
   deferSeconds?: number;
 };
@@ -28,10 +33,15 @@ export function subscriptionOf(row: InvoiceReadingRecord): string | undefined {
   return row.kind === 'SUBSCRIPTION' && typeof subscriptionId === 'string' ? subscriptionId : undefined;
 }
 
+export function textSourceOf(row: Pick<InvoiceReadingRecord, 'fields'>): InvoiceTextSource | undefined {
+  return invoiceTextSourceSchema.safeParse(row.fields?.textSource).data;
+}
+
 export function fieldsOf(row: Pick<InvoiceReadingRecord, 'fields'>): ReturnType<typeof emptyInvoice> | null {
   if (!row.fields) return null;
   const fields = { ...row.fields };
   delete fields.subscriptionId;
+  delete fields.textSource;
   const checked = invoiceFieldsSchema.safeParse(fields);
   return checked.success ? checked.data : null;
 }

@@ -224,7 +224,13 @@ describe('SubscriptionRenewalAutoService (W3-21 cutoff lock, Ca B auto-renew, Ca
       recipients: ['it-1', 'fin-1', 'ceo-1'],
       code: 'SUBSCRIPTION_AUTO_RENEWAL_INCIDENT',
       subject: { type: 'SUBSCRIPTION', id: 'sub-1' },
-      params: { subscriptionId: 'sub-1', baseDate: '2027-07-01', renewalId: 'ren-auto-1' },
+      params: {
+        subscriptionId: 'sub-1',
+        baseDate: '2027-07-01',
+        renewalId: 'ren-auto-1',
+        purchasedQuantity: 14,
+        responsibleItAdminEmployeeId: 'it-1',
+      },
       eventKey: 'subscription-incident:sub-1:2027-07-01',
     });
   });
@@ -253,7 +259,12 @@ describe('SubscriptionRenewalAutoService (W3-21 cutoff lock, Ca B auto-renew, Ca
       recipients: ['it-1', 'fin-1'],
       code: 'SUBSCRIPTION_EXPIRY_MARKED',
       subject: { type: 'SUBSCRIPTION', id: 'sub-1' },
-      params: { subscriptionId: 'sub-1', baseDate: '2027-07-01', endDate: '2027-06-30' },
+      params: {
+        subscriptionId: 'sub-1',
+        baseDate: '2027-07-01',
+        endDate: '2027-06-30',
+        responsibleItAdminEmployeeId: 'it-1',
+      },
       eventKey: 'subscription-expiry:sub-1:2027-07-01',
     });
   });

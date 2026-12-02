@@ -6,6 +6,24 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { SeatInForce, SeatOfMonth, UnrequestedK1SeatInForce } from '../public/licensing-seat-month.types';
 import { AssignmentChainRepo } from './assignment-chain.repo';
 
+/** What is read of a seat of a K1 plan with no Request. */
+const UNREQUESTED_K1_SEAT_COLUMNS = {
+  id: true,
+  planId: true,
+  employeeId: true,
+  kind: true,
+  source: true,
+  owningDepartmentId: true,
+  validFrom: true,
+  grantedOn: true,
+  validUntil: true,
+  billingAnchorOn: true,
+  expectedEndDate: true,
+} as const;
+
+/** A date column as a business day, null when the column is empty. */
+const optionalDay = (value: Date | null): BusinessDate | null => (value ? fromDateColumn(value) : null);
+
 /**
  * What is read of the seats on subscriptions for the cost of a month (`SM-1`): a read that no write goes through (the writer of
  * `license_assignments` is `AssignmentRepo`; the request of a seat is read by the chain it was carried through, `AssignmentChainRepo`). A seat counts for the days it is in force (`seatHeldRange`), and a seat whose grant failed or was
@@ -78,6 +96,7 @@ export class AssignmentSeatMonthRepo {
       owningDepartmentId: row.owningDepartmentId,
       heldFrom: heldRange.from,
       heldUntil: heldRange.until,
+      expectedEndOn: optionalDay(row.expectedEndDate),
     }));
   }
 
@@ -103,6 +122,7 @@ export class AssignmentSeatMonthRepo {
         validFrom: true,
         grantedOn: true,
         validUntil: true,
+        expectedEndDate: true,
       },
       orderBy: [{ subscriptionId: 'asc' }, { id: 'asc' }],
     });
@@ -169,18 +189,7 @@ export class AssignmentSeatMonthRepo {
         validFrom: { lt: toDateColumn(nextDay) },
         OR: [{ validUntil: null }, { validUntil: { gt: toDateColumn(day) } }],
       },
-      select: {
-        id: true,
-        planId: true,
-        employeeId: true,
-        kind: true,
-        source: true,
-        owningDepartmentId: true,
-        validFrom: true,
-        grantedOn: true,
-        validUntil: true,
-        billingAnchorOn: true,
-      },
+      select: UNREQUESTED_K1_SEAT_COLUMNS,
       orderBy: [{ planId: 'asc' }, { id: 'asc' }],
     });
     const requestOf = await this.chains.grantsOfChains(
@@ -208,7 +217,8 @@ export class AssignmentSeatMonthRepo {
           owningDepartmentId: row.owningDepartmentId,
           heldFrom: held.from,
           heldUntil: held.until,
-          billingAnchorOn: row.billingAnchorOn ? fromDateColumn(row.billingAnchorOn) : null,
+          expectedEndOn: optionalDay(row.expectedEndDate),
+          billingAnchorOn: optionalDay(row.billingAnchorOn),
         },
       ];
     });

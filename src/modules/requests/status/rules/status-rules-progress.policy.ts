@@ -1,4 +1,4 @@
-import { readyForGrant, requestOf, stepKindOf, text } from './status-rule.policy';
+import { readyForGrant, requestOf, requestPeopleParams, stepKindOf, text } from './status-rule.policy';
 import type { NotificationIntent, StatusRule } from '../request-status.types';
 
 /** Where a request goes when its need step is approved, from the state the decision gave it (`US-05-15` AC-2 is the refusal). */
@@ -42,7 +42,12 @@ export const PROGRESS_RULES: Readonly<Record<string, StatusRule>> = {
         {
           recipients: holder !== request.requesterEmployeeId ? [holder] : [],
           code: 'STEP_ASSIGNED',
-          params: { requestId: request.id, stepKind: 'NEED', cause: 'SUBMITTED' },
+          params: {
+            requestId: request.id,
+            stepKind: 'NEED',
+            cause: 'SUBMITTED',
+            ...requestPeopleParams(event, request),
+          },
         },
       ];
     },
@@ -69,10 +74,15 @@ export const PROGRESS_RULES: Readonly<Record<string, StatusRule>> = {
           recipients:
             next === 'IT_ASSESSMENT' && request.branch === 'NEW_SOFTWARE' ? [facts.assessmentHolderEmployeeId] : [],
           code: 'STEP_ASSIGNED',
-          params: { requestId: request.id, stepKind: 'IT_ASSESSMENT', cause: 'ASSESSMENT' },
+          params: {
+            requestId: request.id,
+            stepKind: 'IT_ASSESSMENT',
+            cause: 'ASSESSMENT',
+            ...requestPeopleParams(event, request),
+          },
         },
         // An internal request with no spend step now waits in the queue of grants.
-        ...(next === 'EXECUTION' ? [readyForGrant(request, facts)] : []),
+        ...(next === 'EXECUTION' ? [readyForGrant(event, request, facts)] : []),
       ];
     },
   },
@@ -88,7 +98,12 @@ export const PROGRESS_RULES: Readonly<Record<string, StatusRule>> = {
         {
           recipients: text(event.after, 'routingMode') === 'ONE_STEP' ? [text(event.after, 'itAdminEmployeeId')] : [],
           code: 'STEP_ASSIGNED',
-          params: { requestId: request.id, stepKind: 'IT_ASSESSMENT', cause: 'SUBMITTED' },
+          params: {
+            requestId: request.id,
+            stepKind: 'IT_ASSESSMENT',
+            cause: 'SUBMITTED',
+            ...requestPeopleParams(event, request),
+          },
         },
       ];
     },
@@ -108,7 +123,12 @@ export const PROGRESS_RULES: Readonly<Record<string, StatusRule>> = {
             ? [facts.assessmentHolderEmployeeId]
             : (text(event.after, 'assigneeEmployeeIds') ?? '').split(',').filter(Boolean),
           code: 'STEP_ASSIGNED',
-          params: { requestId: request.id, stepKind: assessment ? 'IT_ASSESSMENT' : 'NEED', cause: 'RESUBMITTED' },
+          params: {
+            requestId: request.id,
+            stepKind: assessment ? 'IT_ASSESSMENT' : 'NEED',
+            cause: 'RESUBMITTED',
+            ...requestPeopleParams(event, request),
+          },
         },
       ];
     },
@@ -146,7 +166,12 @@ export const PROGRESS_RULES: Readonly<Record<string, StatusRule>> = {
         {
           recipients: holder !== request.requesterEmployeeId ? [holder] : [],
           code: 'STEP_ASSIGNED',
-          params: { requestId: request.id, stepKind: stepKindOf(event), cause: 'WAIT_ENDED' },
+          params: {
+            requestId: request.id,
+            stepKind: stepKindOf(event),
+            cause: 'WAIT_ENDED',
+            ...requestPeopleParams(event, request),
+          },
         },
       ];
     },
@@ -163,7 +188,12 @@ export const PROGRESS_RULES: Readonly<Record<string, StatusRule>> = {
         {
           recipients: holder !== request.requesterEmployeeId ? [holder] : [],
           code: 'STEP_ASSIGNED',
-          params: { requestId: request.id, stepKind: stepKindOf(event), cause: 'REASSIGNED' },
+          params: {
+            requestId: request.id,
+            stepKind: stepKindOf(event),
+            cause: 'REASSIGNED',
+            ...requestPeopleParams(event, request),
+          },
         },
       ];
     },

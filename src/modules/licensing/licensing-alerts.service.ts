@@ -48,13 +48,22 @@ export class LicensingAlerts {
   }
 
   /**
-   * The usable IT Admin in charge of the department the person is placed in on the first of these days that finds a placement (a
-   * person who left may have none today, but had one when the work began); null when none is found or nobody usable is in charge.
+   * The department the person is placed in on the first of these days that finds a placement (a person who left may have none
+   * today, but had one when the work began), together with the usable IT Admin in charge of it; null when no placement is found.
    */
-  async itAdminOfPerson(employeeId: string, onDates: readonly BusinessDate[], tx?: DbTx): Promise<string | null> {
+  async placementOf(
+    employeeId: string,
+    onDates: readonly BusinessDate[],
+    tx?: DbTx,
+  ): Promise<{ departmentId: string; itAdminEmployeeId: string | null } | null> {
     for (const onDate of onDates) {
       const placement = await this.organizationReads.getEmployeePlacement(employeeId, onDate, tx);
-      if (placement) return this.itAdminOfDepartment(placement.departmentId, tx);
+      if (placement) {
+        return {
+          departmentId: placement.departmentId,
+          itAdminEmployeeId: await this.itAdminOfDepartment(placement.departmentId, tx),
+        };
+      }
     }
 
     return null;

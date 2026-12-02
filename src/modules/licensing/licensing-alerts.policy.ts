@@ -35,6 +35,7 @@ export function expiryReminderAlert(input: {
   planId: string;
   expectedEndDate: BusinessDate;
   audience: 'EMPLOYEE' | 'HEAD' | 'IT_ADMIN';
+  departmentId: string | null;
 }): LicensingAlert {
   return {
     code: 'LICENSE_EXPIRY_REMINDER',
@@ -45,6 +46,7 @@ export function expiryReminderAlert(input: {
       planId: input.planId,
       expectedEndDate: input.expectedEndDate,
       audience: input.audience,
+      departmentId: input.departmentId,
     },
     eventKey: `LICENSE_EXPIRY_REMINDER:${input.assignmentId}:${input.expectedEndDate}`,
   };
@@ -92,6 +94,7 @@ export function leaverAccessAlert(input: {
   employeeId: string;
   planId: string;
   accessUntil: BusinessDate;
+  departmentId: string | null;
 }): LicensingAlert {
   return {
     code: 'LEAVER_K1_ACCESS_RUNS_ON',
@@ -102,6 +105,7 @@ export function leaverAccessAlert(input: {
       employeeId: input.employeeId,
       planId: input.planId,
       accessUntil: input.accessUntil,
+      departmentId: input.departmentId,
     },
     eventKey: `LEAVER_K1_ACCESS_RUNS_ON:${input.taskId}`,
   };

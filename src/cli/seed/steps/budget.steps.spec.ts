@@ -224,19 +224,26 @@ describe('budget.year and budget.next-year (T9b)', () => {
     expect(lockBudgetCycle).not.toHaveBeenCalled();
   });
 
-  it('locks the cycle of the next year once, gives a proposal back, sends the version of FIN and builds the version of ITO (no head) from the baseline', async () => {
-    const proposals: { cc: string; year: number; state: string }[] = [];
+  /**
+   * Owner 02/12/2026 (Y4): the heads of ENG, DES and FIN send BM-10 to the open cycle of the next year; no version is made, nothing is sent to the spending
+   * approver, there is no cycle of the year after; and only then the seed locks the cycle with a deadline of yesterday, so Finance can send versions the same day.
+   */
+  const nextYearWorld = (options: { locked?: boolean; sent?: string[] } = {}) => {
+    const proposals: { cc: string; year: number; state: string }[] = (options.sent ?? []).map((cc) => ({
+      cc,
+      year: 2027,
+      state: 'SUBMITTED',
+    }));
     const posts: { path: string; body?: unknown }[] = [];
-    const versions = new Map<string, string>();
-    let locked = false;
+    const order: string[] = [];
+    let locked = options.locked ?? false;
     const lockBudgetCycle = jest.fn(() => {
+      order.push('lock');
       locked = true;
 
       return Promise.resolve();
     });
-    // The heads send in the order the step runs: ENG and FIN for the next year (locked), then DES for the year after (open: the proposal Finance gives
-    // back must still be editable and sendable again); ITO has no head.
-    const heads = ['cc-ENG', 'cc-FIN', 'cc-DES'];
+    const heads = ['cc-ENG', 'cc-DES', 'cc-FIN'];
     const yearOfPath = (path: string) => Number(/year=(\d+)/.exec(path)?.[1]);
     const call = jest.fn((...[, method, path, body]: [string, string, string, unknown?]): Promise<unknown> => {
       if (method === 'POST') posts.push({ path, body });
@@ -250,39 +257,13 @@ describe('budget.year and budget.next-year (T9b)', () => {
       }
       if (method === 'POST' && path === '/budget-proposals/attachments') return Promise.resolve({ id: 'prop-file' });
       if (method === 'POST' && path === '/budget-proposals') {
+        order.push('proposal');
         proposals.push({ cc: heads[proposals.length], year: (body as { year: number }).year, state: 'SUBMITTED' });
 
         return Promise.resolve({ id: `prop-${heads[proposals.length - 1]}` });
       }
-      if (method === 'POST' && path.endsWith('/return')) {
-        proposals.find((proposal) => `prop-${proposal.cc}` === path.split('/')[2])!.state = 'RETURNED';
-      }
-      if (path.startsWith('/budget-versions?')) {
-        return Promise.resolve({
-          items:
-            yearOfPath(path) === 2027
-              ? [...versions.entries()].map(([cc, state]) => ({
-                  id: `ver-${cc}`,
-                  state,
-                  number: 1,
-                  costCenter: { id: cc },
-                }))
-              : [],
-          pagination: { totalPages: 1 },
-        });
-      }
-      if (method === 'POST' && path === '/budget-versions') {
-        const source = (body as { source?: string }).source;
-        const cc = source === 'BASELINE' ? 'cc-ITO' : 'cc-FIN';
-        versions.set(cc, 'DRAFT');
-
-        return Promise.resolve({ id: `ver-${cc}` });
-      }
-      if (path.includes('/attachments'))
-        return Promise.resolve({ items: [{ id: 'file-1' }], pagination: { totalPages: 1 } });
+      if (path.startsWith('/budget-versions?')) return Promise.resolve({ items: [], pagination: { totalPages: 1 } });
       if (path === '/budget-cycles/2027') return Promise.resolve({ year: 2027, status: locked ? 'LOCKED' : 'OPEN' });
-      if (method === 'POST' && path.endsWith('/submission'))
-        versions.set(path.split('/')[2].replace('ver-', ''), 'SENT');
 
       return Promise.resolve({});
     });
@@ -303,24 +284,61 @@ describe('budget.year and budget.next-year (T9b)', () => {
       demoPassword: 'x',
     } as unknown as DemoRunContext;
 
-    const outcome = await nextYearStep.run(ctx);
+    return { ctx, posts, proposals, order, lockBudgetCycle };
+  };
+
+  it('sends the BM-10 of ENG, DES and FIN to the open cycle of the next year, and only then locks it with a deadline of yesterday, once', async () => {
+    const world = nextYearWorld();
+
+    const outcome = await nextYearStep.run(world.ctx);
 
     expect(outcome.status).toBe('done');
-    expect(lockBudgetCycle).toHaveBeenCalledTimes(1);
-    expect(lockBudgetCycle).toHaveBeenCalledWith(2027, '2026-11-16');
-    expect(proposals.map(({ cc, year }) => ({ cc, year }))).toEqual([
+    expect(world.proposals.map(({ cc, year }) => ({ cc, year }))).toEqual([
       { cc: 'cc-ENG', year: 2027 },
+      { cc: 'cc-DES', year: 2027 },
       { cc: 'cc-FIN', year: 2027 },
-      { cc: 'cc-DES', year: 2028 },
     ]);
-    expect(posts.some((post) => post.path === '/budget-proposals/prop-cc-DES/return')).toBe(true);
-    const baseline = posts.find(
-      (post) => post.path === '/budget-versions' && (post.body as { source?: string }).source === 'BASELINE',
-    )!;
-    expect(baseline.body).toMatchObject({ source: 'BASELINE', costCenterId: 'cc-ITO', year: 2027 });
-    expect(posts.filter((post) => post.path.endsWith('/submission')).map((post) => post.path)).toEqual([
-      '/budget-versions/ver-cc-FIN/submission',
-      '/budget-versions/ver-cc-ITO/submission',
-    ]);
+    expect(world.lockBudgetCycle).toHaveBeenCalledTimes(1);
+    expect(world.lockBudgetCycle).toHaveBeenCalledWith(2027, '2026-11-16');
+    expect(world.order).toEqual(['proposal', 'proposal', 'proposal', 'lock']);
+  });
+
+  it('makes no version, sends nothing to the spending approver, gives nothing back, and has no proposal of the year after', async () => {
+    const world = nextYearWorld();
+
+    await nextYearStep.run(world.ctx);
+
+    const paths = world.posts.map((post) => post.path);
+    expect(paths).not.toContain('/budget-versions');
+    expect(
+      paths.filter((path) => path.endsWith('/submission') || path.endsWith('/return') || path.endsWith('/decision')),
+    ).toEqual([]);
+    expect(world.proposals.every((proposal) => proposal.year === 2027)).toBe(true);
+    expect(
+      world.posts
+        .filter((post) => post.path === '/budget-proposals')
+        .map((post) => (post.body as { year: number }).year),
+    ).toEqual([2027, 2027, 2027]);
+  });
+
+  it('is present, writing and locking nothing, when the proposals are sent and the cycle is already locked (a rerun)', async () => {
+    const world = nextYearWorld({ locked: true, sent: ['cc-ENG', 'cc-DES', 'cc-FIN'] });
+
+    const outcome = await nextYearStep.run(world.ctx);
+
+    expect(outcome.status).toBe('present');
+    expect(world.posts).toEqual([]);
+    expect(world.lockBudgetCycle).not.toHaveBeenCalled();
+  });
+
+  it('writes and locks nothing in a plan run', async () => {
+    const world = nextYearWorld();
+    (world.ctx as { mode: string }).mode = 'plan';
+
+    const outcome = await nextYearStep.run(world.ctx);
+
+    expect(outcome.status).toBe('planned');
+    expect(world.posts).toEqual([]);
+    expect(world.lockBudgetCycle).not.toHaveBeenCalled();
   });
 });

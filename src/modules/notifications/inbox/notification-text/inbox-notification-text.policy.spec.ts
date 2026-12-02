@@ -364,7 +364,7 @@ describe('template analysis', () => {
   });
 
   it('exposes exactly the formatters the renderer implements', () => {
-    expect([...TEMPLATE_FORMATS].sort()).toEqual(['date', 'enum', 'list', 'name', 'quarter', 'vnd']);
+    expect([...TEMPLATE_FORMATS].sort()).toEqual(['date', 'enum', 'list', 'name', 'person', 'quarter', 'vnd']);
   });
 
   it('collects the {kind,id} pairs a template needs, only from the branch and the groups that will show', () => {

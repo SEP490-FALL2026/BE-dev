@@ -7,6 +7,7 @@ import {
   type AnalysisReadings,
   type FactReading,
 } from '../decision-analysis.types';
+import { heldToolReadingOf } from '../analysis-held-tool.policy';
 import { termReadingOf } from '../analysis-term.policy';
 
 export const REASON_MIN_CHARS = 20;
@@ -29,14 +30,20 @@ function finding(code: FindingCode, level: AnalysisLevel, factCode: AnalysisFact
   return result;
 }
 
-function heldFinding(facts: readonly AnalysisFact[], readings: AnalysisReadings | null): AnalysisFinding[] {
-  const held = facts.find((entry) => entry.code === 'SAME_GROUP_HELD');
-  if (!held) return [];
-  const unused = held.planId && facts.some((entry) => entry.code === 'EXISTING_UNUSED' && entry.planId === held.planId);
+function heldFinding(source: AnalysisFacts, readings: AnalysisReadings | null): AnalysisFinding[] {
+  const { facts } = source;
+  const held = facts.filter((entry) => entry.code === 'SAME_GROUP_HELD');
+  if (held.length === 0) return [];
+  const heldPlanIds = new Set(facts.flatMap((entry) => (entry.code === 'SAME_GROUP_HELD' ? (entry.planId ?? []) : [])));
+  const unused = facts.some(
+    (entry) => entry.code === 'EXISTING_UNUSED' && entry.planId && heldPlanIds.has(entry.planId),
+  );
   if (unused) return [finding('DUP_HELD_UNUSED', 'ASK_MORE', 'EXISTING_UNUSED')];
 
-  const reading = readings?.facts?.find((entry) => entry.factCode === held.code && entry.relation !== 'CONSISTENT');
-  return [finding('DUP_HELD', reading ? 'ASK_MORE' : 'CONSIDER', held.code, reading)];
+  const modelReadings = readings?.facts?.filter((entry) => entry.factCode === 'SAME_GROUP_HELD') ?? [];
+  const reading = heldToolReadingOf(source) ?? modelReadings.find((entry) => entry.relation !== 'CONSISTENT');
+  const partiallyCovered = modelReadings.length > 0 && modelReadings.length < held.length;
+  return [finding('DUP_HELD', reading || partiallyCovered ? 'ASK_MORE' : 'CONSIDER', 'SAME_GROUP_HELD', reading)];
 }
 
 function openFinding(facts: readonly AnalysisFact[], readings: AnalysisReadings | null): AnalysisFinding[] {
@@ -86,7 +93,7 @@ function reasonFindings(source: AnalysisFacts, readings: AnalysisReadings | null
 
 export function findingsOf(source: AnalysisFacts, readings: AnalysisReadings | null): AnalysisFinding[] {
   const facts = source.facts;
-  const duplicatesFound = [...heldFinding(facts, readings), ...openFinding(facts, readings)];
+  const duplicatesFound = [...heldFinding(source, readings), ...openFinding(facts, readings)];
   const results = [
     ...duplicatesFound,
     ...equivalentOf(facts, readings),

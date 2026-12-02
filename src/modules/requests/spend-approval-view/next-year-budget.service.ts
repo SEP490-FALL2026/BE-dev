@@ -4,9 +4,12 @@ import { DONG } from '../../../core/money/money';
 import { BudgetsReadApi } from '../../budgets/public/budgets-read.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { SpendWireViewService } from '../spend/spend-wire-view.service';
+import {
+  YearStartCarriedOverService,
+  type KeptOfRequests,
+} from '../year-start-commitments/year-start-carried-over.service';
 import type { NextYearBudgetWire } from './spend-approval.dto';
 import { nextYearBudgetOf } from './next-year-budget.policy';
-import { NextYearBudgetRepo } from './next-year-budget.repo';
 
 /** What of a request the budget of the year after is read against: where it is charged and what it kept of that year at its approval. */
 export interface NextYearBudgetSubject {
@@ -29,7 +32,7 @@ export interface NextYearBudgetSubject {
 @Injectable()
 export class NextYearBudgetService {
   constructor(
-    private readonly repo: NextYearBudgetRepo,
+    private readonly carried: YearStartCarriedOverService,
     private readonly budgets: BudgetsReadApi,
     private readonly organizationReads: OrganizationReadApi,
     private readonly wireView: SpendWireViewService,
@@ -44,35 +47,35 @@ export class NextYearBudgetService {
     // Only a part kept in dong is read against the budget: a request approved before the prices were all in dong may have kept it in another
     // currency, which is neither added nor converted (`QĐ-111an`), so it has no figure of its own.
     const keeping = subjects.filter(
-      (subject) =>
+      (subject): subject is NextYearBudgetSubject & { costCenterId: string } =>
         subject.costCenterId !== null &&
         subject.budgetYear === year - 1 &&
         subject.currency === DONG &&
         (subject.nextYearAmountMinor ?? 0n) > 0n,
     );
-    const costCenterIds = keeping.flatMap((subject) => (subject.costCenterId === null ? [] : [subject.costCenterId]));
-    const [approved, kept] = await Promise.all([
-      this.budgets.approvedBudgetsOfYear(costCenterIds, year),
-      this.repo.keptByCostCenter(
-        costCenterIds,
-        year,
-        subjects.map((subject) => subject.requestId),
-      ),
-    ]);
-    const runningUncommitted = await this.budgets.runningUncommittedOfYear(costCenterIds, year, {
-      exceptRequestIds: kept.requestIds,
-    });
-
     const result = new Map<string, NextYearBudgetWire | null>(subjects.map((subject) => [subject.requestId, null]));
+    if (keeping.length === 0) return result;
+    const costCenterIds = keeping.map((subject) => subject.costCenterId);
+    const [approved, held, runningUncommitted] = await Promise.all([
+      this.budgets.approvedBudgetsOfYear(costCenterIds, year),
+      // What every request approved as spend and not ended holds, by the rule of the pass of 01/01 (one reading of the requests of these Cost Centers).
+      this.carried.keptOfRequests(costCenterIds, year),
+      // The seats of requests are in the reading above, so the running cost is only what nobody asked for (baseline, imported, a contractor's), up to the last
+      // day of each seat.
+      this.budgets.runningUncommittedOfYear(costCenterIds, year, { withoutRequestOnly: true }),
+    ]);
+    // The requests read here are their own part, not what the others hold: another request on the same page that keeps nothing of the year after has no
+    // figure and is one of the others.
+    const keptByOthers = othersHold(held, new Set(keeping.map((subject) => subject.requestId)));
     const formatters = new Map<string, Awaited<ReturnType<SpendWireViewService['formatter']>>>();
     for (const subject of keeping) {
-      const budget = approved.get(subject.costCenterId as string);
+      const budget = approved.get(subject.costCenterId);
       const figures = nextYearBudgetOf({
         year,
         approvedMinor: budget ? budget.baseMinor + budget.reserveMinor : null,
-        keptByOthersMinor: kept.totals.get(subject.costCenterId as string) ?? 0n,
-        runningUncommittedMinor: runningUncommitted.get(subject.costCenterId as string) ?? 0n,
-        thisMinor: subject.nextYearAmountMinor ?? 0n,
+        keptByOthersMinor: keptByOthers.get(subject.costCenterId) ?? 0n,
+        runningUncommittedMinor: runningUncommitted.get(subject.costCenterId) ?? 0n,
+        thisMinor: ownShareOf(subject, held),
       });
       if (figures === null) continue;
       const currency = budget?.currency ?? DONG;
@@ -90,4 +93,25 @@ export class NextYearBudgetService {
 
     return result;
   }
+}
+
+/** What the requests other than those read hold of the year after, by Cost Center. */
+function othersHold(held: KeptOfRequests, readIds: ReadonlySet<string>): Map<string, bigint> {
+  const byCostCenter = new Map<string, bigint>();
+  for (const [requestId, one] of held.amounts) {
+    if (readIds.has(requestId)) continue;
+    byCostCenter.set(one.costCenterId, (byCostCenter.get(one.costCenterId) ?? 0n) + one.amountMinor);
+  }
+
+  return byCostCenter;
+}
+
+/**
+ * What the request that is read takes of the year after: its own share as the pass of 01/01 counts it when it is approved as spend and not ended (a person whose
+ * grant failed, a seat that closes or was revoked holds less, redesign W8 B1-R2), else what its approval is asked to keep.
+ */
+function ownShareOf(subject: NextYearBudgetSubject, held: KeptOfRequests): bigint {
+  return held.considered.has(subject.requestId)
+    ? (held.amounts.get(subject.requestId)?.amountMinor ?? 0n)
+    : (subject.nextYearAmountMinor ?? 0n);
 }

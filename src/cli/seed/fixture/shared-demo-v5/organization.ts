@@ -2,7 +2,7 @@ import type { DemoDepartment, DemoFixture, DemoPerson } from '../demo-fixture.ty
 
 /*
  * Shared demo v5 (SEED-TABLE §1): four business departments with a Cost Center each; ITO has no head on purpose so its Requests stop at
- * WAITING_CONTROLLED. The Super Admin is not here: the installation creates him in the ADMIN department. Every IT Admin answers for at
+ * WAITING_CONTROLLED. The Super Admin is not here: the installation creates him, in no department (the demo-dataset option), and the seed retires the ADMIN department it makes. Every IT Admin answers for at
  * most four departments (QĐ-110l). Emails are fictitious and kept from v4 for every person who still exists (V4-V5-MAPPING.md).
  */
 const unit = (code: string, name: string) => ({ code: `CC-${code}`, name });
@@ -64,6 +64,8 @@ const PEOPLE: DemoPerson[] = [
   person('NV-ENG3', 'Vũ Thị Giang', 'giang.vu', 'ENG', 'EMPLOYEE'),
   person('NV-ENG4', 'Lương Hoàng Phi', 'phi.luong', 'ENG', 'EMPLOYEE'),
   { ...person('NV-ENG5', 'Phạm Anh Tuấn', 'tuan.pham', 'ENG', 'EMPLOYEE'), lockedInDemo: true },
+  // Leaves suddenly (BLOCK_NOW) the day of the seed and nobody has handled it: rights K2 (Google Workspace) and K1 (ChatGPT Plus, R51), a machine, an open Request (R52).
+  person('NV-ENG6', 'Đặng Minh Hải', 'hai.dang', 'ENG', 'EMPLOYEE'),
   // Design: budget tight, usage data for MF-5.
   person('NV-DESH', 'Bùi Ngọc Khánh', 'khanh.bui', 'DES', 'MANAGER'),
   person('NV-DES1', 'Đỗ Thị Lan', 'lan.do', 'DES', 'EMPLOYEE'),
@@ -72,6 +74,9 @@ const PEOPLE: DemoPerson[] = [
   // Transfer DES -> FIN effective tomorrow (MF-3), no Request open; the account is not activated yet (SEED-TABLE §1, §3.8).
   // NV-DES4 has no account (the invitation is the one in accountStates.invited), so the email is never used as a login.
   { ...person('NV-DES4', 'Nguyễn Anh Khôi', 'khoi.nguyen', 'DES', null) },
+  // Transfer ITO -> ENG effective today (MF-3): the start of his placement is moved a day back so that today is after it (`placedDaysAgo`); he keeps a Slack and a
+  // Canva seat (the first is in the software list of ENG, the second is not) and has a Request open in ITO (R53), closed by the system when the transfer takes effect.
+  { ...person('NV-ITO1', 'Hồ Thị Yến', 'yen.ho', 'ITO', 'EMPLOYEE'), placedDaysAgo: 1 },
   // IT Admins: ITA1 for ENG, ITA2 for DES and FIN, ITA3 for ITO (leaving; handover in S3b2).
   person('NV-ITA1', 'Lý Minh Quân', 'quan.ly', 'ITO', 'IT_ADMIN'),
   person('NV-ITA2', 'Mai Thị Rạng', 'rang.mai', 'ITO', 'IT_ADMIN'),

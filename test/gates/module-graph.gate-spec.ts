@@ -34,6 +34,7 @@ import { SuperAdminEventCliModule } from '../../src/modules/personnel/super-admi
 import { RecordSuperAdminEventCliModule } from '../../src/cli/record-super-admin-event/record-super-admin-event-cli.module';
 import { IdentityAccessLocalSeedFacadeModule } from '../../src/modules/identity-access/identity-access-local-seed-facade.module';
 import { BudgetsLocalSeedFacadeModule } from '../../src/modules/budgets/budgets-local-seed-facade.module';
+import { OrganizationLocalSeedFacadeModule } from '../../src/modules/organization/organization-local-seed-facade.module';
 import { IdentityAccessInspectionFacadeModule } from '../../src/modules/identity-access/identity-access-inspection-facade.module';
 import { IdentityAccessHousekeepingFacadeModule } from '../../src/modules/identity-access/identity-access-housekeeping-facade.module';
 import { DATABASE_SESSION_OPTIONS } from '../../src/infrastructure/database/read-only-session.module';
@@ -75,6 +76,8 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'BudgetsModule: PendingSpendContributions',
   // QĐ-111ac: what a Cost Center carries into the year, added by the requests context from a dry run of the pass of 01/01.
   'BudgetsModule: CarriedOverContributions',
+  // Redesign W8 B1 (QĐ-104a): what an approval kept of the year after, bound by the requests context in every graph that reads the running cost of that year.
+  'BudgetsReadFacadeModule: NextYearKeptContributions',
   'BudgetsModule: CommitmentReleaseGuardHook',
   'BudgetsModule: CommitmentRequestFactsHook',
   // PI-1.7: the purchase invoice behind an invoice of a commitment (its label and how it was paid), bound by the requests context.
@@ -160,6 +163,8 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   // H6.2: the local demo account and budget cycle contracts of `ops:seed`, declared only in the seed graph.
   'IdentityAccessLocalSeedFacadeModule: LocalDemoAccountApi',
   'BudgetsLocalSeedFacadeModule: LocalDemoBudgetCycleApi',
+  // The placement of the demo dataset: the start of one person's only placement moved one day back, declared only in the seed graph.
+  'OrganizationLocalSeedFacadeModule: LocalDemoPlacementApi',
   'IdentityAccessModule: Symbol(ACCESS_TOKEN_VERIFIER)', // port of src/infrastructure/security
   'InstallationModule: InstallationApi',
   // H6.2: the entry service of `pnpm ops:seed`.
@@ -643,6 +648,7 @@ describe('operational command graphs (docs/rules/operational-commands.md)', () =
           IdentityAccessInspectionFacadeModule,
           SeedCliModule,
           BudgetsLocalSeedFacadeModule,
+          OrganizationLocalSeedFacadeModule,
           IdentityAccessLocalSeedFacadeModule,
           MigrationPreflightCliModule,
           AiAssistPurgeCliModule,
@@ -791,10 +797,12 @@ describe('the local seed graph', () => {
         name,
         seedContract: modules.filter((module) => module === IdentityAccessLocalSeedFacadeModule).length,
         budgetSeedContract: modules.filter((module) => module === BudgetsLocalSeedFacadeModule).length,
+        placementSeedContract: modules.filter((module) => module === OrganizationLocalSeedFacadeModule).length,
       }).toEqual({
         name,
         seedContract: expected,
         budgetSeedContract: expected,
+        placementSeedContract: expected,
       });
     }
   });

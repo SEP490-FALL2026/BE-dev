@@ -49,6 +49,7 @@ export class CommitmentMonthService {
     now: Date;
     readyMonths: readonly BusinessDate[];
     priorDecemberReady?: boolean;
+    priorDecemberMissingSubscriptionIds?: readonly string[];
   }): Promise<SettlementPassResult> {
     return this.settlements.runPass(input);
   }

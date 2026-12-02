@@ -127,7 +127,7 @@ describe('the machines bought after the baseline (W2-25)', () => {
     await expect(step.run(context(api))).resolves.toMatchObject({ status: 'present' });
 
     expect(api.writes).toEqual([]);
-    expect(api.rows).toHaveLength(4);
+    expect(api.rows).toHaveLength(5);
   });
 
   it('writes nothing in a plan run', async () => {

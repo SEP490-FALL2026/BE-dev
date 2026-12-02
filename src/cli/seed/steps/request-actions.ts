@@ -18,6 +18,8 @@ export interface RequestWire {
   needStep: { assignee: { employeeCode: string } | null } | null;
   /** The note of the requester when the request was sent again after a return. */
   latestReply?: { note: string } | null;
+  /** Who closed the request because the person it was for left or moved, and why; null for any other request. */
+  cancellation?: { cause: string } | null;
 }
 
 type Decision = 'APPROVE' | 'REJECT' | 'RETURN';

@@ -141,6 +141,11 @@ const PERSONNEL: DemoPersonnelEvent[] = [
   // Notice of departure with a last working day ahead: their seats and open Requests stay until the day (SEED-TABLE §3.7).
   { kind: 'OFFBOARDING', employee: 'NV-DES3', lastDayInWorkingDays: 3 },
   { kind: 'OFFBOARDING', employee: 'NV-FIN2', lastDayInWorkingDays: 10 },
+  // Leaves suddenly today and nobody has handled it (MF-2): the record blocks access at once (BLOCK_NOW), the rights and the machine wait for IT. It comes after R51
+  // and R52, which he sent, and the system closes R52 afterwards.
+  { kind: 'OFFBOARDING', employee: 'NV-ENG6' },
+  // ITO -> ENG effective today (MF-3, `placedDaysAgo` of NV-ITO1): the grace of five working days opens in the transaction that records it, and R53 is closed.
+  { kind: 'TRANSFER', employee: 'NV-ITO1', toDepartment: 'ENG', effectiveInDays: 0 },
   // Transfer DES -> FIN effective tomorrow, the earliest day a person placed today can move (SEED-TABLE §3.8); he has no open Request.
   { kind: 'TRANSFER', employee: 'NV-DES4', toDepartment: 'FIN', effectiveInDays: 1 },
 ];

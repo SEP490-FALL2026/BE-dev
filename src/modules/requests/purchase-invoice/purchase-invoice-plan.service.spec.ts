@@ -235,6 +235,7 @@ describe('PurchaseInvoicePlanService acting scope (S2-2)', () => {
       {
         getItAdminActingScope: jest.fn().mockResolvedValue([]),
         getOrganization: jest.fn().mockResolvedValue({ id: 'org-1', timeZone: 'Asia/Ho_Chi_Minh' }),
+        businessToday: jest.fn().mockResolvedValue('2026-11-30'),
       } as never,
       { findUsableItAdminEmployeeIds: jest.fn().mockResolvedValue(new Set()) } as never,
       {
@@ -246,6 +247,7 @@ describe('PurchaseInvoicePlanService acting scope (S2-2)', () => {
 
     const planned = await service.plan(actor, {
       link: { subscriptionId: 'sub-1' },
+      issuedOn: '2026-11-15',
       servicePeriodMonth: '2026-11',
       netAmount: { amount: '5000000' },
       unitPriceOriginal: { amount: '500000', currency: 'VND' },

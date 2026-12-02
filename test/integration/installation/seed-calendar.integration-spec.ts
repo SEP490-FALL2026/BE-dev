@@ -1,4 +1,4 @@
-import { INSTALLATION } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
+import { INSTALLATION, INSTALLATION_OPTIONS } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
 import { EmployeeRepo } from '../../../src/modules/organization/employee/employee.repo';
 import type { INestApplicationContext } from '@nestjs/common';
@@ -10,7 +10,7 @@ import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
-import { SHARED_DEMO_V5_REQUEST_STATES } from '../../support/seed-demo-v5-states';
+import { R52_STATES, requestStatesWithoutR52, SHARED_DEMO_V5_REQUEST_STATES } from '../../support/seed-demo-v5-states';
 
 /**
  * `pnpm ops:seed` at the edges of the year, on a controlled clock: only `Date` is faked (the API and the command
@@ -101,7 +101,11 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
     try {
       await install
         .get(InstallationApi)
-        .install({ ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-SEED' }, SEED_PASSWORD);
+        .install(
+          { ...INSTALLATION, environment: 'LOCAL_TEST', operatorReference: 'TEST-SEED' },
+          SEED_PASSWORD,
+          INSTALLATION_OPTIONS,
+        );
     } finally {
       await install.close();
     }
@@ -133,18 +137,10 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
     const budgets = await ctx.sql.query<{ year: number; n: number }>(
       'SELECT year, count(*)::int AS n FROM budget_versions GROUP BY year ORDER BY year',
     );
-    // Shared demo v5: every department with a Cost Center holds an approved version of 2026 (ITO, with no head, from the baseline); of 2027
-    // Finance's version waits for the spending approver and ITO's was built from the baseline (Engineering's proposal waits for Finance, Design's was given back).
-    expect(budgets.rows).toEqual([
-      { year: 2026, n: SHARED_DEMO_V5.budgets.length },
-      {
-        year: 2027,
-        n: SHARED_DEMO_V5.nextYear.filter(
-          (n) => n.afterNext !== true && n.stage !== 'PROPOSAL_SUBMITTED' && n.stage !== 'PROPOSAL_RETURNED',
-        ).length,
-      },
-    ]);
-    // The seed opened the three cycles and locked for good the two that hold versions (the deadline moved to the day before the seed); the year after is still taking proposals.
+    // Shared demo v5: every department with a Cost Center holds an approved version of 2026 (ITO, with no head, from the baseline); of 2027 there is no
+    // version (Owner 02/12/2026): the heads sent BM-10 and Finance builds the versions in the demo.
+    expect(budgets.rows).toEqual([{ year: 2026, n: SHARED_DEMO_V5.budgets.length }]);
+    // The seed opened the two cycles and locked for good both (the deadline moved to the day before the seed, so Finance can send a version the same day); there is no third.
     const cycles = await ctx.sql.query<{ year: number; opened: boolean; deadline: string }>(
       `SELECT year, opened_at IS NOT NULL AS opened, to_char(submission_deadline, 'YYYY-MM-DD') AS deadline
          FROM budget_cycles ORDER BY year`,
@@ -152,11 +148,12 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
     expect(cycles.rows).toEqual([
       { year: 2026, opened: true, deadline: '2026-11-30' },
       { year: 2027, opened: true, deadline: '2026-11-30' },
-      { year: 2028, opened: true, deadline: '2027-12-01' },
     ]);
 
     // The Requests of the person who leaves suddenly (R48 to R50) are closed by IT in the second moment of the seed.
-    expect(await requestStates()).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
+    const states = requestStatesWithoutR52(await requestStates());
+    expect(states.rest).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
+    expect(R52_STATES).toContain(states.r52);
   }, 600000);
 
   it('runs again after midnight (the next business day): nothing to change, exit 2, nothing written (PLAN §2 item 9)', async () => {
@@ -172,7 +169,9 @@ describe('ops:seed at the edges of the year (integration, real API and PostgreSQ
       notPresent: report?.steps.filter((step) => step.status !== 'present'),
     }).toEqual({ exitCode: 2, notPresent: [] });
     expect(await businessRows()).toEqual(before);
-    expect(await requestStates()).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
+    const states = requestStatesWithoutR52(await requestStates());
+    expect(states.rest).toEqual(SHARED_DEMO_V5_REQUEST_STATES);
+    expect(R52_STATES).toContain(states.r52);
   }, 600000);
 
   it('refuses plan and apply once the year has turned, writing nothing', async () => {

@@ -1,6 +1,6 @@
 import { addDays, type BusinessDate } from '../../../core/business-date';
 import { DONG, MAX_AMOUNT_MINOR, type Money } from '../../../core/money/money';
-import { roundHalfAway } from '../../../core/seat-month-cost';
+import { roundHalfAway, seatLastDay } from '../../../core/seat-month-cost';
 import type { BillingCycleCode } from '../access-request/access-request.types';
 import { monthlyPriceOf, requestAmountOf } from '../access-request/pricing.policy';
 
@@ -68,12 +68,9 @@ function isRecurringPriceInDong(price: YearStartPrice | null): price is YearStar
   return price !== null && price.kind === 'RECURRING' && price.unitPrice.currency === DONG;
 }
 
-/** The last day a seat is counted: the earlier of the expected end and the day before its period closes; null when it has no end. */
+/** The last day a seat is counted: the earlier of the expected end and the day before its period closes; null when it has no end (`seatLastDay`, the one definition). */
 export function lastDayOfSeat(seat: YearStartSeat): BusinessDate | null {
-  const closes = seat.validUntil === null ? null : addDays(seat.validUntil, -1);
-  if (seat.expectedEndDate === null) return closes;
-
-  return closes !== null && closes < seat.expectedEndDate ? closes : seat.expectedEndDate;
+  return seatLastDay({ heldUntil: seat.validUntil, expectedEndOn: seat.expectedEndDate });
 }
 
 /** Whether the seat still costs something on 01/01 of the year: one that ended on or before 31/12 does not (`BR-MF1-09e`). */
@@ -85,6 +82,76 @@ export function seatCountsOn(seat: YearStartSeat, yearStart: BusinessDate): bool
 
 /** The price of a month a right with no end was approved at, from what the approval kept of the year (twelve months, rounded half away from zero). */
 export const approvalMonthlyFromSaved = (savedMinor: bigint): bigint => roundHalfAway(savedMinor, 12n);
+
+/** The facts of a request the number it kept of a year is read from (`QĐ-111k`). */
+export interface YearStartKeptFacts {
+  type: 'GRANT' | 'SERVICE_ACCOUNT' | 'GROUP_GRANT' | 'RENEWAL';
+  termMonths: number | null;
+  expectedEndDate: BusinessDate | null;
+  budgetYear: number | null;
+  nextYearAmountMinor: bigint | null;
+  amountCurrency: string | null;
+  unitPriceMinor: bigint | null;
+  monthlyPriceMinor?: bigint | null;
+  billingCycle: BillingCycleCode | null;
+}
+
+/** A request for a right with no end: neither months of use nor an end day. Its kept number holds for every year after the approval. */
+export const isPerpetualRequest = (request: Pick<YearStartKeptFacts, 'termMonths' | 'expectedEndDate'>): boolean =>
+  request.termMonths === null && request.expectedEndDate === null;
+
+/** A request for a group, with no end, that was approved before the year before: what it kept is read from its lines of every earlier year. */
+export const isStalePerpetualGroup = (
+  request: Pick<YearStartKeptFacts, 'type' | 'termMonths' | 'expectedEndDate' | 'budgetYear'>,
+  year: number,
+): boolean =>
+  request.type === 'GROUP_GRANT' &&
+  isPerpetualRequest(request) &&
+  request.budgetYear !== null &&
+  request.budgetYear < year - 1;
+
+/**
+ * What the approval of a request kept of `year` for one seat, in dong only (`QĐ-111an`): the row of the person for a group (`groupLines` is the rows
+ * of its people, by person), the number of the request for a single one when it applies to the year (a right with no end, or the year after its
+ * approval). Null when it kept nothing. The one rule of the pass of 01/01 and of the running cost of the year after.
+ */
+export function keptNumberOf(
+  request: YearStartKeptFacts,
+  input: { year: number; employeeId: string | null; groupLines: ReadonlyMap<string, bigint> | undefined },
+): bigint | null {
+  if (request.type === 'GROUP_GRANT') return input.groupLines?.get(input.employeeId ?? '') ?? null;
+  const applicableYear = isPerpetualRequest(request) || request.budgetYear === input.year - 1;
+
+  return applicableYear && request.amountCurrency === DONG ? request.nextYearAmountMinor : null;
+}
+
+/**
+ * The price of a seat a request counted with at its approval, in dong: the unit price and billing cycle of the request. Null for one that carries
+ * none or carries it in another currency (`QĐ-111an`).
+ */
+export function approvalPriceOfRequest(request: YearStartKeptFacts): YearStartSeat['approvalPrice'] {
+  if (
+    request.amountCurrency !== DONG ||
+    request.monthlyPriceMinor === null ||
+    request.monthlyPriceMinor === undefined
+  ) {
+    return null;
+  }
+  const unitPrice = { amountMinor: request.unitPriceMinor ?? request.monthlyPriceMinor, currency: DONG };
+
+  return { unitPrice, monthlyPriceMinor: request.monthlyPriceMinor, billingCycle: request.billingCycle };
+}
+
+/** The price a seat is counted with when it closes before its term: for a right with no end the month of what it kept, else the price of the request. */
+export function seatApprovalPrice(
+  seat: Pick<YearStartSeat, 'termLimited' | 'savedMinor'>,
+  requestPrice: YearStartSeat['approvalPrice'],
+): YearStartSeat['approvalPrice'] {
+  if (seat.termLimited || seat.savedMinor === null) return requestPrice;
+  const monthly = approvalMonthlyFromSaved(seat.savedMinor);
+
+  return { unitPrice: { amountMinor: monthly, currency: DONG }, monthlyPriceMinor: monthly, billingCycle: 'MONTHLY' };
+}
 
 function approvalPriceOfSeat(
   seat: YearStartSeat,
@@ -114,7 +181,7 @@ function approvalMonthlyOfNonTermSeat(seat: YearStartSeat): bigint | null {
  * with no end, across every year after approval. Returns null when nothing was kept. A seat that closes in the new year before its end
  * holds the months it has left at the price the approval counted with, capped at `savedMinor`.
  */
-function keptAmountOf(seat: YearStartSeat, yearStart: BusinessDate): bigint | null {
+export function keptAmountOf(seat: YearStartSeat, yearStart: BusinessDate): bigint | null {
   if (seat.savedMinor === null) return null;
   const closes = seat.validUntil === null ? null : addDays(seat.validUntil, -1);
   const closesBeforeEnd = closes !== null && (seat.expectedEndDate === null || closes < seat.expectedEndDate);

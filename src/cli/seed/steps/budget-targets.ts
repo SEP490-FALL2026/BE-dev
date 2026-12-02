@@ -1,3 +1,4 @@
+import { monthCostBefore } from '../../../core/seat-month-cost';
 import { addMonths, dayOffset, daysBetween } from '../demo-dates';
 import type { DemoFixture, DemoRequestScenario, DemoSubscription } from '../fixture/demo-fixture.types';
 import { grantedOnOf } from './baseline.steps';
@@ -214,6 +215,10 @@ function monthsBeginningInYear(start: Day, end: Day | null, year: number): numbe
   return count;
 }
 
+/** The people of a request that are given a seat: the ones the spending approver refuses hold nothing, they are never granted (R49). */
+const granteesOf = (request: DemoRequestScenario): number =>
+  (request.beneficiaries ?? [request.requester]).filter((code) => !request.rejectedLines?.includes(code)).length;
+
 /** What a request costs for the year (`W3-02` calendar months for K2, billing-anchor months for K1, purchase for K4). */
 function requestCost(fixture: Basis, today: Day, request: DemoRequestScenario): number {
   const plan = request.plan ? planOf(fixture, request.plan) : undefined;
@@ -221,10 +226,7 @@ function requestCost(fixture: Basis, today: Day, request: DemoRequestScenario): 
   // A plan with no subscription is priced by its reference price: a K1/K2 plan one seat a month, a K4 plan one purchase.
   const price = planPricingOf(fixture, plan.key, plan.referencePrice);
   if (!price) return 0;
-  // The people the spending approver refuses hold nothing: they are never granted (R49).
-  const people = (request.beneficiaries ?? [request.requester]).filter(
-    (code) => !request.rejectedLines?.includes(code),
-  ).length;
+  const people = granteesOf(request);
   if (plan.provisioningType === 'K4') return request.grant === 'KEY' ? 0 : price.purchase * people;
   if (plan.provisioningType === 'K5') return 0;
   const year = Number(today.slice(0, 4));
@@ -233,6 +235,24 @@ function requestCost(fixture: Basis, today: Day, request: DemoRequestScenario): 
     plan.provisioningType === 'K1' ? monthsBeginningInYear(today, end, year) : calendarMonthsInYear(today, end, year);
 
   return price.monthly * people * months;
+}
+
+/**
+ * What the grant of the seats of a request gives back of its commitment on the day of the seed (`M-10`, `seat-release.policy.ts`: `lateGrantBreakdown`
+ * and `releasesBeforeGrant`): a K2 seat is bought for the months, and the days of the month of the grant before it were not in force, so they go back,
+ * `monthCostBefore` (the price of a month times the days before the grant over the days of the month, rounded half up) for each seat. The seed grants a
+ * seat the day it runs, so the first day of a month gives back nothing and every other day gives back the share of the days that passed; a request
+ * that is not granted yet (or a plan that is not K2) gives back nothing.
+ */
+export function releasedOnGrant(fixture: Basis, today: Day, request: DemoRequestScenario): number {
+  if (request.target !== 'COMPLETED') return 0;
+  const plan = request.plan ? planOf(fixture, request.plan) : undefined;
+  if (plan?.provisioningType !== 'K2') return 0;
+  const price = planPricingOf(fixture, plan.key, plan.referencePrice);
+  if (!price) return 0;
+  const seatMonth = Number(monthCostBefore(BigInt(Math.round(price.monthly)), today));
+
+  return seatMonth * granteesOf(request);
 }
 
 /** What a department is expected to have spent through the latest closed month, running uncommitted, held, and waiting. */
@@ -417,7 +437,9 @@ const CHECKED_TARGETS: ReadonlySet<string> = new Set([
 
 type Wanted = 'WITHIN' | 'USES' | 'BLOCKED';
 
-interface Check {
+export interface Check {
+  /** The key of the request of the fixture. */
+  key: string;
   cost: number;
   wanted: Wanted;
   /** What stays counted against the budget after the check (held or waiting); negative for the second moment that releases it. */
@@ -442,19 +464,21 @@ function checkOf(fixture: Basis, today: Day, request: DemoRequestScenario): Chec
     wanted === 'BLOCKED' || request.target === 'FAILED' || request.target === 'AWAITING_IT_CLOSE' || spendRefused;
   // A request the spending approver refuses in a second moment waits (counted) in the first one.
   const waits = fixture.requests.some((other) => other.key === request.key && (other.phase ?? 1) > 1);
+  // What stays held once the seats are granted is the cost less the days of the month of the grant that came before it (the check itself saw the whole cost).
+  const held = Math.max(0, cost - releasedOnGrant(fixture, today, request));
 
-  return { cost, wanted, stays: !released || waits ? cost : 0 };
+  return { key: request.key, cost, wanted, stays: !released || waits ? held : 0 };
 }
 
 /** The checks of the requests of a department, in the order the fixture sends them: what each costs, the outcome it must get, what it leaves counted. */
-function checksOf(fixture: Basis, today: Day, department: string): Check[] {
+export function checksOf(fixture: Basis, today: Day, department: string): Check[] {
   const checks: Check[] = [];
   const open = new Map<string, number>();
   for (const request of fixture.requests) {
     if (fixture.people.find((person) => person.code === request.requester)?.department !== department) continue;
     if ((request.phase ?? 1) > 1) {
       // The second moment of a request decides it: a refusal releases what it held.
-      checks.push({ cost: 0, wanted: 'WITHIN', stays: -(open.get(request.key) ?? 0) });
+      checks.push({ key: request.key, cost: 0, wanted: 'WITHIN', stays: -(open.get(request.key) ?? 0) });
       continue;
     }
     const check = checkOf(fixture, today, request);

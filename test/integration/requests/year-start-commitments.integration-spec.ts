@@ -81,16 +81,19 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
     return service().run(new Date());
   };
   /** A request approved as spend this year, which waits for the IT Admin: it holds this year's commitment, as the approval made it. */
-  const approved = async (u: Unit, plan = k2): Promise<string> => {
-    const id = await h.waitingForApprover(u, plan, { amount: 1 * M });
-    // The harness sends a request for one month: this one is for a right with no end, as a member's is.
-    await h.ctx.sql.query(`UPDATE access_requests SET expected_end_date = NULL, term_months = NULL WHERE id = $1`, [
-      id,
-    ]);
+  const approved = async (u: Unit, plan = k2, termMonths: number | null = null): Promise<string> => {
+    // Sent for a right with no end, as a member's is (`termMonths` null): the approval holds it as such, from the day it was made.
+    const id = await h.waitingForApprover(u, plan, { amount: 1 * M, termMonths });
     await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(200);
 
     return id;
   };
+  /**
+   * The request as an approval of an older release left it: it kept no number for the year after, so the pass counts its seats at the price of 01/01
+   * (`QĐ-111k`, M-13; `savedMinor` is null). The approval of today keeps one for every request that runs on into the new year.
+   */
+  const unkept = (id: string) =>
+    h.ctx.sql.query(`UPDATE access_requests SET next_year_amount_minor = NULL WHERE id = $1`, [id]);
   /** The grant of a seat of the request: made by the IT Admin, and carried out unless `complete` says it is still under way. */
   const granted = async (id: string, options: { employeeId?: string; complete?: boolean } = {}): Promise<string> => {
     const task = h.dataOf<{ task: { id: string } }>(
@@ -238,6 +241,7 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
 
     it('BR-MF1-09e: a right that ends on 31/03 of the new year counts three months, the month of the end whole', async () => {
       const id = await approved(await unit());
+      await unkept(id);
       await h.ctx.sql.query(`UPDATE access_requests SET expected_end_date = $2 WHERE id = $1`, [id, `${h.next}-03-31`]);
 
       await passOn();
@@ -288,6 +292,7 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
     it('BR-MF1-09e: a plan without a price, and a department without a Cost Center in use, are left out, each with the reason in the Audit Trail', async () => {
       const u = await unit();
       const unpriced = await approved(u);
+      await unkept(unpriced);
       await h.ctx.sql.query(`UPDATE access_requests SET plan_id = $2 WHERE id = $1`, [
         unpriced,
         await h.planOf(await h.draftSubscription()),
@@ -314,7 +319,12 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
       const u = await unit();
       const k1Subscription = await h.subscription(100, 'K1');
       const keySubscription = await h.subscription(100, 'K4');
-      const k1Request = await approved(u, await h.planOf(k1Subscription));
+      // A K1 plan takes a term when it is asked for; the request a right with no end of an older release left is made from one.
+      const k1Request = await approved(u, await h.planOf(k1Subscription), 1);
+      await h.ctx.sql.query(`UPDATE access_requests SET expected_end_date = NULL, term_months = NULL WHERE id = $1`, [
+        k1Request,
+      ]);
+      await unkept(k1Request);
       const keyRequest = await approved(u, await h.planOf(keySubscription));
 
       await passOn();
@@ -343,6 +353,7 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
     it('BR-MF1-09e: a period that renews the subscription from 01/01 prices the year: its price is the one of 01/01', async () => {
       const subscription = await h.subscription(100);
       const id = await approved(await unit(), await h.planOf(subscription));
+      await unkept(id);
       await renewedFrom(subscription, {
         endsOn: `${h.year}-12-31`,
         nextFrom: `${h.next}-01-01`,

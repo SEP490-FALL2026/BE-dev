@@ -216,6 +216,8 @@ describe('the system closes the open requests of a person who is gone (integrati
         requestId: working,
         beneficiaryEmployeeId: person.employeeId,
         reasonKind: 'DEPARTURE',
+        departmentId: u.department.id,
+        requesterEmployeeId: null,
       });
     });
 

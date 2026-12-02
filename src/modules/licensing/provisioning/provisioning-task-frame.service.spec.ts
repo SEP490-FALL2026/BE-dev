@@ -51,11 +51,12 @@ describe('ProvisioningTaskFrame.work', () => {
 
   const task = (beneficiaryEmployeeId: string) => ({
     id: 'task-1',
+    kind: 'GRANT' as const,
     status: 'QUEUED',
     claimedByAppUserId: null,
     attempts: 0,
     defaultResponsibleEmployeeId: 'e-it1',
-    assignment: { employeeId: beneficiaryEmployeeId },
+    assignment: { employeeId: beneficiaryEmployeeId, planId: 'plan-1' },
   });
   const action = { beforeLock: null, check: jest.fn(), write };
 
@@ -217,10 +218,29 @@ describe('ProvisioningTaskFrame.work', () => {
       expect.objectContaining({
         recipientEmployeeId: 'e-super',
         code: 'IT_ADMIN_SELF_EXECUTED',
+        params: { taskId: 'task-1', employeeId: 'e-it1', taskKind: 'GRANT', planId: 'plan-1' },
         eventKey: 'IT_ADMIN_SELF_EXECUTED:task-1',
       }),
     );
     expect(order).toEqual(['write', 'audit', 'notify']);
+  });
+
+  it('passes taskKind and planId when tellSuperAdmin is called for a revocation task', async () => {
+    await frame.tellSuperAdmin(
+      tx,
+      'org-1',
+      { id: 'task-rev', kind: 'REVOKE', assignment: { planId: 'plan-rev' } } as never,
+      'e-it1',
+    );
+
+    expect(notifications.notifyInApp).toHaveBeenCalledWith(tx, {
+      organizationId: 'org-1',
+      recipientEmployeeId: 'e-super',
+      code: 'IT_ADMIN_SELF_EXECUTED',
+      subject: { type: 'PROVISIONING_TASK', id: 'task-rev' },
+      params: { taskId: 'task-rev', employeeId: 'e-it1', taskKind: 'REVOKE', planId: 'plan-rev' },
+      eventKey: 'IT_ADMIN_SELF_EXECUTED:task-rev',
+    });
   });
 
   it('does not notify when no Super Admin can be told, and still marks selfExecuted', async () => {

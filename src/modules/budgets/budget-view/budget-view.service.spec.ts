@@ -1,3 +1,4 @@
+import { NextYearKeptContributions } from '../public/budgets.extension-points';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { CatalogPricingApi } from '../../catalog/public/catalog-pricing.api';
 import type { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-month.api';
@@ -287,6 +288,7 @@ describe('BR-MF4-05 BudgetTableViewService.summary', () => {
       organization,
       {} as RunningUncommittedRepo,
       {} as SharedPoolLineRepo,
+      new NextYearKeptContributions(),
     );
 
     const numbers = new BudgetViewNumbersService(

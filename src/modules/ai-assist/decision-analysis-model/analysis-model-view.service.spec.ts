@@ -9,6 +9,7 @@ describe('the model result of a group', () => {
   it('maps the readings to the employee who supplied the fact', async () => {
     const first = { subjectKind: 'GROUP', stepId: 'step', requestId: 'group', employeeId: 'a' } as AnalysisFacts;
     const second = { ...first, employeeId: 'b' };
+    const unread = { ...first, employeeId: 'beyond-cap' };
     const step = { stepId: first.stepId, assignedAt: null };
     const record = {
       id: 'analysis',
@@ -20,6 +21,14 @@ describe('the model result of a group', () => {
         tasks: [{ requestId: 'group', lineEmployeeId: 'a', purpose: 'STATES_TASK' }],
         relations: [
           { requestId: 'group', lineEmployeeId: 'b', factCode: 'SAME_GROUP_HELD', relation: 'SILENT', quote: null },
+          {
+            requestId: 'group',
+            lineEmployeeId: unread.employeeId,
+            factCode: 'SAME_GROUP_HELD',
+            relation: 'CONTRADICTS',
+            quote: 'chưa dùng công cụ thiết kế nào',
+            deterministic: true,
+          },
         ],
         questions: [],
         pairs: [],
@@ -29,12 +38,13 @@ describe('the model result of a group', () => {
       { openAnalysisStep: jest.fn().mockResolvedValue(step) } as unknown as RequestsDecisionFactsApi,
       {
         mode: jest.fn().mockResolvedValue('MODEL'),
-        prepare: jest.fn().mockResolvedValue({ work: { stepId: first.stepId }, facts: [first, second] }),
+        prepare: jest.fn().mockResolvedValue({ work: { stepId: first.stepId }, facts: [first, second, unread] }),
       } as unknown as AnalysisWorkService,
       { findLive: jest.fn().mockResolvedValue(record) } as unknown as RequestAnalysisRepo,
       {} as AnalysisRunService,
     );
-    const model = await view.resolve('GROUP', first.requestId, [first, second]);
+    const model = await view.resolve('GROUP', first.requestId, [first, second, unread]);
+    expect(model.readings.has('group:beyond-cap')).toBe(false);
     expect(model.readings.get('group:a')).toMatchObject({ reason: 'STATES_TASK', facts: [] });
     expect(model.readings.get('group:b')).toMatchObject({
       facts: [{ factCode: 'SAME_GROUP_HELD', relation: 'SILENT' }],
