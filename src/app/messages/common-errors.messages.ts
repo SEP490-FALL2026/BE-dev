@@ -2,6 +2,22 @@ import type { UserMessageEntry } from '../../infrastructure/http/user-messages.p
 
 /** Localized messages for cross-cutting HTTP, auth, validation, and availability error codes. */
 export const COMMON_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
+  EVIDENCE_FILE_REQUIRED: {
+    vi: 'Cần đính kèm ít nhất một tệp bằng chứng (tối đa {maxFiles} tệp).',
+    en: 'At least one evidence file is required (at most {maxFiles}).',
+  },
+  EVIDENCE_FILE_INVALID: {
+    vi: 'Tệp bằng chứng không hợp lệ ({problem}).',
+    en: 'The evidence file is not valid ({problem}).',
+  },
+  'SAAS_ISSUE.RESOLVED_DEFAULT_BODY': {
+    vi: 'IT đã xử lý xong yêu cầu; xem tệp bằng chứng trong phiếu.',
+    en: 'IT has resolved the request; see the evidence files in the report.',
+  },
+  'SAAS_ISSUE.DUPLICATE_DEFAULT_BODY': {
+    vi: 'Phiếu này trùng với phiếu {ofIssueCode}; xem tệp bằng chứng trong phiếu.',
+    en: 'This report duplicates report {ofIssueCode}; see the evidence files in the report.',
+  },
   INTERNAL_SERVER_ERROR: {
     vi: 'Đã xảy ra lỗi trong quá trình xử lý yêu cầu.',
     en: 'An unexpected error occurred.',
