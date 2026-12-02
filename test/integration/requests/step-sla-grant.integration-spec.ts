@@ -327,7 +327,10 @@ describe('grant SLA reminders and task due_on over PostgreSQL (TC-1007)', () => 
     );
 
     const cancelledId = await approvedAt(unit, at(0, '09:00'));
-    await h.ctx.sql.query(`UPDATE access_requests SET state = 'CANCELLED' WHERE id = $1`, [cancelledId]);
+    await h.ctx.sql.query(
+      `UPDATE access_requests SET state = 'CANCELLED', cancelled_at = $2, cancel_cause = 'SYSTEM_BENEFICIARY_LEFT' WHERE id = $1`,
+      [cancelledId, at(1, '09:00')],
+    );
 
     const executingId = await approvedAt(unit, at(0, '09:00'));
     await createGrantTask(executingId).expect(201);
