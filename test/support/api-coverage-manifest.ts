@@ -11,6 +11,7 @@ export const API_COVERAGE_MANIFEST: readonly string[] = [
   ...API_COVERAGE_PROVISIONING_EVIDENCE,
   'GET /api/v1/cost-centers',
   'GET /api/v1/currencies',
+  'GET /api/v1/exchange-rates',
   'GET /api/v1/subscriptions',
   'POST /api/v1/subscriptions',
   'GET /api/v1/subscriptions/{id}',

@@ -150,6 +150,8 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
   const readableInvoice = jest.fn();
   const documentsOf = jest.fn();
   const resubmittedAs = jest.fn();
+  const findDecisionRecord = jest.fn();
+  const findExchangeRecord = jest.fn();
   const purchaseInvoiceInfo = jest.fn();
   const readableCase = jest.fn();
   const findCurrency = jest.fn();
@@ -160,7 +162,10 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
       overrides: [
         { token: PurchaseInvoiceConfirmationService, useValue: { confirm, giveBack } },
         { token: InvoiceDiscrepancyClosureService, useValue: { close: closeCase } },
-        { token: PurchaseInvoiceRepo, useValue: { readableBy: readableInvoice, documentsOf, resubmittedAs } },
+        {
+          token: PurchaseInvoiceRepo,
+          useValue: { readableBy: readableInvoice, documentsOf, resubmittedAs, findDecisionRecord, findExchangeRecord },
+        },
         { token: InvoiceDiscrepancyRepo, useValue: { readableBy: readableCase } },
         { token: BudgetsApi, useValue: { purchaseInvoiceInfo } },
         { token: FinanceApi, useValue: { findCurrency } },
@@ -178,6 +183,8 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
     jest.resetAllMocks();
     documentsOf.mockResolvedValue(new Map());
     resubmittedAs.mockResolvedValue(new Map());
+    findDecisionRecord.mockResolvedValue(null);
+    findExchangeRecord.mockResolvedValue(null);
     findCurrency.mockImplementation((code: string) => Promise.resolve({ code, minorUnit: code === 'VND' ? 0 : 2 }));
     getItAdminScope.mockResolvedValue([]);
     confirm.mockResolvedValue(makePurchaseRow());

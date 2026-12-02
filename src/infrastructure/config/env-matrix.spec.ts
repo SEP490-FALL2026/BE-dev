@@ -118,6 +118,7 @@ describe('environment matrix by NODE_ENV (H6.3 characterization)', () => {
         'LICENSE_KEY_FINGERPRINT_PEPPER',
         'LICENSE_KEY_VAULT_KEY',
         'LICENSE_KEY_VAULT_KEY_ID',
+        'MAIL_ALLOWED_RECIPIENTS',
         'OUTBOX_PAYLOAD_KEY',
         'OUTBOX_PAYLOAD_KEY_ID',
         'REDIS_HOST',
