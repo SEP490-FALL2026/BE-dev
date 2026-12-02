@@ -279,7 +279,9 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
   của năm sau 00:00 giờ tổ chức giữ cho mỗi Request trả phí `K1`/`K2` đang chạy hoặc đã duyệt chi chưa cấp một khoản của năm mới (giá tháng của
   gói hiệu lực ngày 01/01 × 12 tháng cho quyền _Dùng lâu dài_; Request có _Thời gian dùng_ giữ **đúng số năm sau đã lưu lúc duyệt** của từng seat còn hiệu lực sau 31/12 — số của Request cá nhân, hàng `access_request_line_amounts` chưa giữ (`held = false`) của từng người trong Request nhóm, `QĐ-111ak`; seat đóng trước hạn trong năm mới giữ các tháng tới ngày đóng ở **giá lúc duyệt** của Request (đơn giá và chu kỳ của chính Request), không vượt số đã lưu; Request cũ không có số đã lưu thì đếm theo tháng tới ngày kết thúc seat; bằng đồng như giá ghi — không quy đổi, giá còn ở ngoại tệ ⟹ bỏ qua `NO_PRICE`; số đã lưu còn ở ngoại tệ (Request duyệt chi trước khi mọi giá về đồng) không được đọc như đồng: seat tính theo tháng × giá 01/01 và audit `BUDGET_COMMITMENT.YEAR_START_SAVED_AMOUNT_IGNORED` ghi lại), rồi ghi dấu `year_start_commitment_runs`; lượt sau trong năm không đọc gì. Seat đi theo chuỗi
   `predecessor_id` tới bản ghi đang chạy; Cost Center của phòng sở hữu bản ghi đó (tài khoản dịch vụ bàn giao sang phòng khác ⟹ phòng mới). Request
-  gia hạn (`RENEWAL`) giữ khoản của bản ghi kế tiếp nó tạo; Request cấp ban đầu không giữ phần đã được gia hạn. Mỗi bước (mở, mỗi lô) một
+  gia hạn (`RENEWAL`) giữ khoản của bản ghi kế tiếp nó tạo. Request cũ giữ phần đến ngày hết hạn cũ ngay cả khi record nối tiếp đã được tạo.
+  Với `K2`, nếu quyền cũ đã tính tháng chứa ngày hết hạn, Request tiếp tục tính từ tháng kế tiếp. Lượt 01/01 suy ngày tính tiền từ số đã lưu và bỏ qua
+  kỳ tiếp tục giá 0 đ. Mỗi bước (mở, mỗi lô) một
   transaction, trước hết `pg_try_advisory_xact_lock` theo (tổ chức, năm) — instance khác đang giữ thì bỏ lượt (`BUSY`); trong lô: khóa hàng Request
   `FOR UPDATE` theo id, đọc grant (không khóa), rồi khóa năm của Cost Center theo id — cùng thứ tự với mọi ghi ngân
   sách. Lượt lỗi giữa chừng: lượt sau đi tiếp sau `resume_after_id`, không ghi lại audit bỏ qua. Tổ chức chưa có dấu: lượt đầu chỉ đánh dấu khi chưa
