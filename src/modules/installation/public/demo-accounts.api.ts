@@ -7,7 +7,7 @@ import {
 } from '../inspect/inspection-facts.policy';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { randomUUID } from 'node:crypto';
+import { createDecipheriv, randomUUID } from 'node:crypto';
 import type { BusinessDate } from '../../../core/business-date';
 import type { DatabaseEnvironmentVariables } from '../../../infrastructure/config/env-schema';
 import { HeldSessionLock, trySessionAdvisoryLock } from '../../../infrastructure/database/session-advisory-lock';
@@ -116,6 +116,30 @@ export class DemoAccountsApi {
     return this.runner.run((tx) =>
       this.budgetCycles.markClosedSeatMonths(tx, organizationId, year, upToMonth, subscriptionIds),
     );
+  }
+
+  /**
+   * Reads the 6-digit OTP signing code for `challengeId` from `email_outbox` using `OUTBOX_PAYLOAD_KEY`
+   * so `ops:seed` can complete the real Finance OTP signing flow without sending mail (SPEC §12, D-44).
+   */
+  async readSigningCode(challengeId: string): Promise<string> {
+    const outbox = await this.runner.run(async (tx) => {
+      const challenge = await tx.purchaseInvoiceSigningChallenge.findUnique({
+        where: { id: challengeId },
+        select: { emailOutboxId: true },
+      });
+      if (!challenge) throw new Error(`Signing challenge ${challengeId} was not found.`);
+      const row = await tx.emailOutbox.findUnique({
+        where: { id: challenge.emailOutboxId },
+        select: { id: true, payloadKeyId: true, payloadCiphertext: true },
+      });
+      if (!row) throw new Error(`Outbox row ${challenge.emailOutboxId} was not found.`);
+      return row;
+    });
+    const payload = decryptOutboxPayload(outbox.id, outbox.payloadKeyId, Buffer.from(outbox.payloadCiphertext));
+    const code = typeof payload.code === 'string' ? payload.code : null;
+    if (!code || !/^\d{6}$/.test(code)) throw new Error('Outbox signing payload did not contain a 6-digit code.');
+    return code;
   }
 
   /**
@@ -314,4 +338,30 @@ export class DemoAccountsApi {
 /** The plan item of an account whose employee is not there: nothing to look up. */
 function absentEmployee(spec: DemoAccountSpec): DemoAccountPlanItem {
   return { employeeCode: spec.employeeCode, state: 'no-employee', employeeId: null, appUserId: null };
+}
+
+function loadOutboxKeys(): Map<string, Buffer> {
+  const keys = new Map<string, Buffer>();
+  const isTest = process.env.NODE_ENV === 'test';
+  const primaryId = process.env.OUTBOX_PAYLOAD_KEY_ID?.trim() || (isTest ? 'test' : '');
+  const primaryEncoded =
+    process.env.OUTBOX_PAYLOAD_KEY?.trim() || (isTest ? Buffer.alloc(32, 0x5a).toString('base64') : '');
+  if (primaryId && primaryEncoded) keys.set(primaryId, Buffer.from(primaryEncoded, 'base64'));
+  for (const entry of (process.env.OUTBOX_PAYLOAD_PREVIOUS_KEYS ?? '').split(',')) {
+    const sep = entry.indexOf(':');
+    if (sep > 0) keys.set(entry.slice(0, sep).trim(), Buffer.from(entry.slice(sep + 1).trim(), 'base64'));
+  }
+  return keys;
+}
+
+function decryptOutboxPayload(rowId: string, keyId: string, ciphertext: Buffer): Record<string, unknown> {
+  const key = loadOutboxKeys().get(keyId);
+  if (!key || key.length !== 32 || ciphertext.length < 28) {
+    throw new Error(`Cannot decrypt outbox row ${rowId}: missing or invalid OUTBOX_PAYLOAD_KEY for keyId "${keyId}".`);
+  }
+  const decipher = createDecipheriv('aes-256-gcm', key, ciphertext.subarray(0, 12));
+  decipher.setAAD(Buffer.from(`${rowId}|${keyId}`, 'utf8'));
+  decipher.setAuthTag(ciphertext.subarray(12, 28));
+  const plain = Buffer.concat([decipher.update(ciphertext.subarray(28)), decipher.final()]);
+  return JSON.parse(plain.toString('utf8')) as Record<string, unknown>;
 }

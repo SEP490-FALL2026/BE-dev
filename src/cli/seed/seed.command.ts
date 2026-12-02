@@ -1,3 +1,4 @@
+import { FinanceApi } from '../../modules/finance/public/finance.api';
 import { InstallationInspectionApi } from '../../modules/installation/public/installation-inspection.api';
 import { InstallationApi } from '../../modules/installation/public/installation.api';
 import { INSTALLATION, INSTALLATION_OPTIONS, installationWith } from './fixture/shared-demo-v5/installation';
@@ -56,6 +57,7 @@ export const seedCommand = defineCommand({
           args,
           secrets: passwords,
           accounts: app.get(DemoAccountsApi),
+          finance: app.get(FinanceApi),
           clock,
           bootstrap: () => bootstrap(args, passwords),
         });
