@@ -28,7 +28,11 @@ Bạn sửa các phát hiện của review bù PR #134 (đã merge vào `dev`, c
 4. **M-4** `beneficiaryCount` chỉ đếm dòng còn chờ cấp (không tính dòng bị từ chối/đã cấp/đã kết thúc) + test.
 5. **M-3** giảm tần suất quét: chỉ quét lời nhắc SLA cấp tối đa một lần mỗi giờ (giữ idempotent), không mỗi tick 10 s + unit test.
 
-**Không** làm M-5, M-6 (chờ Owner), M-7 (backfill — chờ Owner). Không đổi nghiệp vụ ngoài review.
+6. **M-6 (Owner 03/12 chốt):** **không nhắc IT** khi phần đang chờ không phải việc của IT (Request/dòng đang chờ phía nhân viên — xem đường kích hoạt trong review M-6);
+   chỉ nhắc khi việc đang nằm ở IT. Integration: Request chờ nhân viên ⟹ không có `GRANT_SLA_REMINDER`; quay lại IT ⟹ nhắc như cũ.
+
+**Không** làm M-5. **M-7 (Owner 03/12 chốt): không backfill `due_on`** cho tác vụ cũ (seed được reset khi deploy) — không viết migration/script backfill.
+Không đổi nghiệp vụ ngoài review.
 
 ## Luật
 
