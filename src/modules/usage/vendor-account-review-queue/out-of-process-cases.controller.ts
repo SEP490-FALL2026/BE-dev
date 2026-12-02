@@ -54,7 +54,7 @@ const CLOSE_ERROR_RESPONSES = [
   {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
     description:
-      'The note is missing (VALIDATION_ERROR); money is recorded with no proof of payment (OUT_OF_PROCESS_CASE.DOCUMENT_REQUIRED), with a file that is not a finished proof of payment of the person who closes it (OUT_OF_PROCESS_CASE.DOCUMENT_INVALID), without an amount or a Cost Center (OUT_OF_PROCESS_CASE.RECORD_FIELDS_MISSING) or with them on an outcome that records none (OUT_OF_PROCESS_CASE.RECORD_FIELDS_NOT_ALLOWED); the amount has digits after the point, is too large or is not above nothing (MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE); the software has no vendor (OUT_OF_PROCESS_CASE.NO_VENDOR); the Cost Center does not exist (OUT_OF_PROCESS_CASE.COST_CENTER_NOT_FOUND); or a revocation is of a case that is not on a company asset (OUT_OF_PROCESS_CASE.REVOKE_NOT_ALLOWED) or lacks the cancelled renewal and its proof (OUT_OF_PROCESS_CASE.REVOKE_EVIDENCE_MISSING); or a case whose money is recorded is called a false alarm (OUT_OF_PROCESS_CASE.SPEND_RECORDED).',
+      'The note is missing (VALIDATION_ERROR); money is recorded with no proof of payment (OUT_OF_PROCESS_CASE.DOCUMENT_REQUIRED), with an invalid proof of payment (OUT_OF_PROCESS_CASE.DOCUMENT_INVALID), without an amount or a Cost Center (OUT_OF_PROCESS_CASE.RECORD_FIELDS_MISSING) or with them on an outcome that records none (OUT_OF_PROCESS_CASE.RECORD_FIELDS_NOT_ALLOWED); the amount is invalid (MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE); the software has no vendor (OUT_OF_PROCESS_CASE.NO_VENDOR); the Cost Center does not exist (OUT_OF_PROCESS_CASE.COST_CENTER_NOT_FOUND); or revocation is not for a company asset (OUT_OF_PROCESS_CASE.REVOKE_NOT_ALLOWED), lacks confirmation that renewal was cancelled (OUT_OF_PROCESS_CASE.REVOKE_EVIDENCE_MISSING), or lacks proof files (EVIDENCE_FILE_REQUIRED). The case can hold 20 files total. A case whose money is recorded cannot be a false alarm (OUT_OF_PROCESS_CASE.SPEND_RECORDED).',
     examples: [
       VALIDATION_EXAMPLE,
       EXAMPLES.DOCUMENT_REQUIRED,
@@ -67,6 +67,7 @@ const CLOSE_ERROR_RESPONSES = [
       EXAMPLES.COST_CENTER_NOT_FOUND,
       EXAMPLES.REVOKE_NOT_ALLOWED,
       EXAMPLES.REVOKE_EVIDENCE_MISSING,
+      EXAMPLES.REVOKE_FILE_REQUIRED,
       EXAMPLES.SPEND_RECORDED,
     ],
   },

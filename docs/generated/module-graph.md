@@ -59,12 +59,12 @@ flowchart BT
   budgets -->|4| operating_parameters
   budgets -->|26| organization
   budgets -->|8| policies
-  catalog -->|37| audit
+  catalog -->|38| audit
   catalog -->|12| finance
   catalog -->|10| identity_access
   catalog -->|5| notifications
   catalog -->|4| operating_parameters
-  catalog -->|45| organization
+  catalog -->|46| organization
   dashboards -->|2| catalog
   dashboards -->|2| devices
   dashboards -->|4| identity_access
@@ -143,14 +143,14 @@ flowchart BT
   policies -->|7| organization
   requests -->|72| audit
   requests -->|42| budgets
-  requests -->|62| catalog
+  requests -->|65| catalog
   requests -->|2| devices
   requests -->|12| finance
-  requests -->|43| identity_access
-  requests -->|70| licensing
+  requests -->|44| identity_access
+  requests -->|69| licensing
   requests -->|15| notifications
   requests -->|14| operating_parameters
-  requests -->|116| organization
+  requests -->|117| organization
   requests -->|46| policies
   usage -->|10| audit
   usage -->|3| budgets

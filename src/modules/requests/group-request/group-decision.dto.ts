@@ -2,6 +2,7 @@ import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { z } from 'zod';
 import { checklistBodySchema } from '../../policies/public/policy-checklist.types';
 import { REASON_MAX_LENGTH, withdrawBodySchema } from '../access-request/access-request.dto';
+import { CANCEL_CAUSES, closingFields, transferNeedsReason } from '../request-end/cancellation-fields.dto';
 import { GROUP_HEAD_MAX } from './group-request.policy';
 
 const reason = z.string().trim().min(1).max(REASON_MAX_LENGTH);
@@ -94,17 +95,8 @@ export const lineSpendDecisionBodySchema = z
  * worked, and, for a transfer, the confirmation that they checked with the vendor and collected the invitation.
  */
 export const lineClosureBodySchema = z
-  .strictObject({
-    cause: z.enum(['BENEFICIARY_LEFT', 'BENEFICIARY_TRANSFERRED']),
-    note: reason.optional(),
-    evidence: reason.optional(),
-  })
-  .superRefine((body, ctx) => {
-    // A closing for a transfer gives its reason; `evidence` is the confirmation of the check with the vendor.
-    if (body.cause === 'BENEFICIARY_TRANSFERRED' && body.note === undefined) {
-      ctx.addIssue({ code: 'custom', path: ['note'], message: 'A closing for a transfer gives its reason.' });
-    }
-  })
+  .strictObject({ cause: z.enum(CANCEL_CAUSES), ...closingFields })
+  .superRefine(transferNeedsReason)
   .meta({ description: 'A closing for a transfer (cause BENEFICIARY_TRANSFERRED) gives its reason in note.' });
 
 export class LineNeedDecisionBodyDto extends createZodDto(lineNeedDecisionBodySchema) {}

@@ -84416,7 +84416,7 @@
             }
           },
           "422": {
-            "description": "The note is missing (VALIDATION_ERROR); money is recorded with no proof of payment (OUT_OF_PROCESS_CASE.DOCUMENT_REQUIRED), with a file that is not a finished proof of payment of the person who closes it (OUT_OF_PROCESS_CASE.DOCUMENT_INVALID), without an amount or a Cost Center (OUT_OF_PROCESS_CASE.RECORD_FIELDS_MISSING) or with them on an outcome that records none (OUT_OF_PROCESS_CASE.RECORD_FIELDS_NOT_ALLOWED); the amount has digits after the point, is too large or is not above nothing (MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE); the software has no vendor (OUT_OF_PROCESS_CASE.NO_VENDOR); the Cost Center does not exist (OUT_OF_PROCESS_CASE.COST_CENTER_NOT_FOUND); or a revocation is of a case that is not on a company asset (OUT_OF_PROCESS_CASE.REVOKE_NOT_ALLOWED) or lacks the cancelled renewal and its proof (OUT_OF_PROCESS_CASE.REVOKE_EVIDENCE_MISSING); or a case whose money is recorded is called a false alarm (OUT_OF_PROCESS_CASE.SPEND_RECORDED).",
+            "description": "The note is missing (VALIDATION_ERROR); money is recorded with no proof of payment (OUT_OF_PROCESS_CASE.DOCUMENT_REQUIRED), with an invalid proof of payment (OUT_OF_PROCESS_CASE.DOCUMENT_INVALID), without an amount or a Cost Center (OUT_OF_PROCESS_CASE.RECORD_FIELDS_MISSING) or with them on an outcome that records none (OUT_OF_PROCESS_CASE.RECORD_FIELDS_NOT_ALLOWED); the amount is invalid (MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE); the software has no vendor (OUT_OF_PROCESS_CASE.NO_VENDOR); the Cost Center does not exist (OUT_OF_PROCESS_CASE.COST_CENTER_NOT_FOUND); or revocation is not for a company asset (OUT_OF_PROCESS_CASE.REVOKE_NOT_ALLOWED), lacks confirmation that renewal was cancelled (OUT_OF_PROCESS_CASE.REVOKE_EVIDENCE_MISSING), or lacks proof files (EVIDENCE_FILE_REQUIRED). The case can hold 20 files total. A case whose money is recorded cannot be a false alarm (OUT_OF_PROCESS_CASE.SPEND_RECORDED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -84542,6 +84542,18 @@
                       "error": {
                         "code": "OUT_OF_PROCESS_CASE.REVOKE_EVIDENCE_MISSING",
                         "message": "The review of the accounts at the vendor refused: REVOKE_EVIDENCE_MISSING.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EVIDENCE_FILE_REQUIRED": {
+                    "summary": "At least one evidence file is required (at most 20).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EVIDENCE_FILE_REQUIRED",
+                        "message": "At least one evidence file is required (at most 20).",
+                        "details": { "field": "documentIds", "purpose": "PURCHASE_DOCUMENT", "maxFiles": 20 },
                         "requestId": "req_example"
                       }
                     }
@@ -91648,7 +91660,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR: a closing for a transfer gives its reason), or the task of the grant is open and no evidence says the work was undone (for a transfer: that the vendor was checked and the invitation collected) (ACCESS_REQUEST.EVIDENCE_REQUIRED). Nothing is saved.",
+            "description": "The body is invalid, a grant cancellation needs evidence files, or the evidence files are invalid or do not apply to this request.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -91665,13 +91677,30 @@
                       }
                     }
                   },
-                  "ACCESS_REQUEST.EVIDENCE_REQUIRED": {
-                    "summary": "The request cannot be closed because its beneficiary left: EVIDENCE_REQUIRED.",
+                  "EVIDENCE_FILE_REQUIRED": {
+                    "summary": "At least one evidence file is required (at most 3).",
                     "value": {
                       "success": false,
                       "error": {
-                        "code": "ACCESS_REQUEST.EVIDENCE_REQUIRED",
-                        "message": "The request cannot be closed because its beneficiary left: EVIDENCE_REQUIRED.",
+                        "code": "EVIDENCE_FILE_REQUIRED",
+                        "message": "At least one evidence file is required (at most 3).",
+                        "details": {
+                          "field": "evidenceDocumentIds",
+                          "purpose": "CANCELLATION_EVIDENCE",
+                          "maxFiles": 3
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EVIDENCE_FILE_INVALID": {
+                    "summary": "The evidence file is not valid (NOT_APPLICABLE).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EVIDENCE_FILE_INVALID",
+                        "message": "The evidence file is not valid (NOT_APPLICABLE).",
+                        "details": { "problem": "NOT_APPLICABLE" },
                         "requestId": "req_example"
                       }
                     }
@@ -106163,7 +106192,7 @@
             }
           },
           "422": {
-            "description": "The ids or the body are invalid (VALIDATION_ERROR: a closing for a transfer gives its reason), or the task of the grant is open and no evidence says the work was undone (for a transfer: that the vendor was checked and the invitation collected) (ACCESS_REQUEST.EVIDENCE_REQUIRED). Nothing is saved.",
+            "description": "The ids or the body are invalid, a grant cancellation needs evidence files, or the evidence files are invalid or do not apply to this line.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -106180,13 +106209,30 @@
                       }
                     }
                   },
-                  "ACCESS_REQUEST.EVIDENCE_REQUIRED": {
-                    "summary": "The request cannot be closed because its beneficiary left: EVIDENCE_REQUIRED.",
+                  "EVIDENCE_FILE_REQUIRED": {
+                    "summary": "At least one evidence file is required (at most 3).",
                     "value": {
                       "success": false,
                       "error": {
-                        "code": "ACCESS_REQUEST.EVIDENCE_REQUIRED",
-                        "message": "The request cannot be closed because its beneficiary left: EVIDENCE_REQUIRED.",
+                        "code": "EVIDENCE_FILE_REQUIRED",
+                        "message": "At least one evidence file is required (at most 3).",
+                        "details": {
+                          "field": "evidenceDocumentIds",
+                          "purpose": "CANCELLATION_EVIDENCE",
+                          "maxFiles": 3
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EVIDENCE_FILE_INVALID": {
+                    "summary": "The evidence file is not valid (NOT_APPLICABLE).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EVIDENCE_FILE_INVALID",
+                        "message": "The evidence file is not valid (NOT_APPLICABLE).",
+                        "details": { "problem": "NOT_APPLICABLE" },
                         "requestId": "req_example"
                       }
                     }
@@ -145117,8 +145163,7 @@
             "type": "boolean"
           },
           "documentIds": {
-            "description": "The proofs of payment of the company (RECORD_SPENT) or of the cancellation of the renewal or payment (REVOKED): finished uploads of purpose PURCHASE_DOCUMENT of the person who closes. Only for those two, and then at least one.",
-            "minItems": 1,
+            "description": "Proofs of payment (RECORD_SPENT) or of cancellation of the renewal or payment (REVOKED). Supply at least one finished PURCHASE_DOCUMENT upload owned by the caller for either outcome. The case can hold 20 files total, including files Finance already attached.",
             "maxItems": 20,
             "type": "array",
             "items": { "type": "string", "format": "uuid" }
@@ -149406,7 +149451,13 @@
         "properties": {
           "cause": { "type": "string", "enum": ["BENEFICIARY_LEFT", "BENEFICIARY_TRANSFERRED"] },
           "note": { "type": "string", "minLength": 1, "maxLength": 1000 },
-          "evidence": { "type": "string", "minLength": 1, "maxLength": 1000 }
+          "evidence": { "type": "string", "minLength": 1, "maxLength": 1000 },
+          "evidenceDocumentIds": {
+            "description": "IDs of uploaded CANCELLATION_EVIDENCE documents. Attach 1 to 3 files.",
+            "maxItems": 20,
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" }
+          }
         },
         "required": ["cause"],
         "description": "A closing for a transfer (cause BENEFICIARY_TRANSFERRED) gives its reason in note.",
@@ -157101,7 +157152,13 @@
         "properties": {
           "cause": { "type": "string", "enum": ["BENEFICIARY_LEFT", "BENEFICIARY_TRANSFERRED"] },
           "note": { "type": "string", "minLength": 1, "maxLength": 1000 },
-          "evidence": { "type": "string", "minLength": 1, "maxLength": 1000 }
+          "evidence": { "type": "string", "minLength": 1, "maxLength": 1000 },
+          "evidenceDocumentIds": {
+            "description": "IDs of uploaded CANCELLATION_EVIDENCE documents. Attach 1 to 3 files.",
+            "maxItems": 20,
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" }
+          }
         },
         "required": ["cause"],
         "description": "A closing for a transfer (cause BENEFICIARY_TRANSFERRED) gives its reason in note.",

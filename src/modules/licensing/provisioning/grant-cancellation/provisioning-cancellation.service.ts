@@ -21,6 +21,7 @@ export interface GrantCancelInput {
   cause?: GrantCancelCause;
   /** What the IT Admin did to undo a grant being worked (took the invitation back, stopped the work): kept in the audit event. */
   evidence?: string;
+  evidenceDocumentIds?: readonly string[];
 }
 
 /**
@@ -78,7 +79,7 @@ export class ProvisioningCancellationService {
     input: GrantCancelInput,
   ): Promise<GrantCancellation> {
     const cause = input.cause ?? 'REQUESTER_WITHDREW';
-    const action = grantCancelAction(task.status, cause, input.evidence !== undefined);
+    const action = grantCancelAction(task.status, cause, (input.evidenceDocumentIds?.length ?? 0) > 0);
     // An extension (`EXTEND`) that failed has nothing for the IT Admin to undo: the right was not extended and no seat was taken, and the
     // IT Admin cannot close it as cancelled (`ProvisioningDecisionService.cancel` is for a grant), so it is cancelled with the request.
     switch (task.kind === 'EXTEND' && action === 'WAIT_FOR_IT_ADMIN' ? 'CANCEL' : action) {
@@ -92,46 +93,55 @@ export class ProvisioningCancellationService {
         return { status: 'ENDED' };
       case 'WAIT_FOR_IT_ADMIN':
         return { status: 'FAILED', taskId: task.id };
-      case 'CANCEL': {
-        const reason = cancelReasonOf(cause);
-        // The assignment of an extension is the right itself, held before the renewal: it keeps its old end, only the task ends.
-        if (task.kind !== 'EXTEND') {
-          await this.assignments.cancel(tx, actor, {
-            organizationId: input.organizationId,
-            assignmentId: task.assignmentId,
-            requestId: input.requestId,
-            now: input.now,
-          });
-        }
-        await this.tasks.markCancelled(tx, task.id, actor.appUserId, reason, input.now);
-        await this.organization.endUnplacedWorkDesignations(tx, {
-          workKind: 'PROVISIONING_TASK',
-          workId: task.id,
-          endedByAppUserId: actor.appUserId,
-          endedAt: input.now,
-        });
-        await this.audit.record(
-          tx,
-          licensingAuditEvent(
-            actor,
-            input.organizationId,
-            'PROVISIONING_TASK.CANCELLED',
-            'ProvisioningTask',
-            task.id,
-            { status: task.status, attempts: task.attempts },
-            {
-              status: 'CANCELLED',
-              taskKind: task.kind,
-              requestId: input.requestId,
-              beneficiaryEmployeeId: task.assignment.employeeId,
-              closeReason: reason,
-              ...(input.evidence === undefined ? {} : { evidence: input.evidence }),
-            },
-          ),
-        );
-
+      case 'CANCEL':
+        await this.cancelTask(tx, actor, task, input, cause);
         return { status: 'CANCELLED', taskId: task.id, taskStatus: task.status };
-      }
     }
+  }
+
+  private async cancelTask(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    task: ProvisioningTaskRecord,
+    input: GrantCancelInput,
+    cause: GrantCancelCause,
+  ): Promise<void> {
+    const reason = cancelReasonOf(cause);
+    // An extension keeps its existing assignment and end date.
+    if (task.kind !== 'EXTEND') {
+      await this.assignments.cancel(tx, actor, {
+        organizationId: input.organizationId,
+        assignmentId: task.assignmentId,
+        requestId: input.requestId,
+        now: input.now,
+      });
+    }
+    await this.tasks.markCancelled(tx, task.id, actor.appUserId, reason, input.now);
+    await this.organization.endUnplacedWorkDesignations(tx, {
+      workKind: 'PROVISIONING_TASK',
+      workId: task.id,
+      endedByAppUserId: actor.appUserId,
+      endedAt: input.now,
+    });
+    await this.audit.record(
+      tx,
+      licensingAuditEvent(
+        actor,
+        input.organizationId,
+        'PROVISIONING_TASK.CANCELLED',
+        'ProvisioningTask',
+        task.id,
+        { status: task.status, attempts: task.attempts },
+        {
+          status: 'CANCELLED',
+          taskKind: task.kind,
+          requestId: input.requestId,
+          beneficiaryEmployeeId: task.assignment.employeeId,
+          closeReason: reason,
+          ...(input.evidence === undefined ? {} : { evidence: input.evidence }),
+          ...(input.evidenceDocumentIds?.length ? { evidenceDocumentIds: [...input.evidenceDocumentIds] } : {}),
+        },
+      ),
+    );
   }
 }
