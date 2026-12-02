@@ -1,6 +1,6 @@
-# Prompt code — gói "bằng chứng IT Admin có tệp" (it-evidence-file, SPEC/PLAN 2.2)
+# Prompt code — gói "bằng chứng IT Admin có tệp" (it-evidence-file, SPEC/PLAN 2.3)
 
-> Người nhận chưa định (Neon hoặc thành viên khác). Owner dán nguyên văn phần dưới.
+> **Người làm: Bảo (qua Neon hoặc công cụ riêng).** Owner dán nguyên văn phần dưới.
 
 ---
 
@@ -8,23 +8,33 @@ Bạn code gói **it-evidence-file** cho BE đồ án SaaS-Sentry (NestJS + Pris
 
 ## Đọc trước (đủ, theo thứ tự)
 
-Tất cả trong `docs/reviews/` của repo BE (bản trên `origin/dev` hoặc worktree `D:/FPT/FALL2026/Code/specs-1203`):
+Tài liệu **chỉ có trên nhánh `origin/docs/specs-2026-12-03`**, **không** có trên `origin/dev` (nên cũng không có trong worktree code). Đọc từ nhánh docs bằng một trong hai cách:
+
+- worktree chỉ để đọc: `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management fetch origin` rồi
+  `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management worktree add D:/FPT/FALL2026/Code/specs-read origin/docs/specs-2026-12-03` (detached; không sửa, không commit ở đây;
+  xóa khi xong bằng `git … worktree remove D:/FPT/FALL2026/Code/specs-read`);
+- hoặc từng file: `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management show origin/docs/specs-2026-12-03:docs/reviews/it-evidence-file-2026-12-03/SPEC.md`.
+
+Đường dẫn dưới tính từ `docs/reviews/` của nhánh docs:
 
 1. `coordinator-2026-12-03/DECISIONS.md` mục "Owner chốt 03/12 — bằng chứng IT Admin có tệp" (và `coordinator-2026-12-02/DECISIONS.md:141-150`).
-2. `it-evidence-file-2026-12-03/SPEC.md` **2.2**: bảng 31 chỗ / 25 route (§3.2), mã lỗi chung (§5), migration (§6), hành vi EF-xx (§7), test đỏ dự kiến (§11.2), phát hành (§12.1).
-3. `it-evidence-file-2026-12-03/PLAN.md` **2.2**: Global Constraints, Review Focus, T1–T23, checkpoint CK-1…CK-3.
-4. `it-evidence-file-2026-12-03/OPEN-QUESTIONS.md` (D-1…D-6 Owner chốt 03/12), `REVIEW-opus.md` (cả "Lượt 2"), `REVIEW-APPLIED.md`.
+2. `it-evidence-file-2026-12-03/SPEC.md` **2.3**: bảng 31 chỗ / 24 route (§3.2), mã lỗi chung (§5), migration (§6), hành vi EF-xx (§7), test đỏ dự kiến (§11.2), phát hành (§12.1).
+3. `it-evidence-file-2026-12-03/PLAN.md` **2.3**: Global Constraints, Review Focus, T1–T23, checkpoint CK-1…CK-3.
+4. `it-evidence-file-2026-12-03/OPEN-QUESTIONS.md` (D-1…D-6 Owner chốt 03/12), `REVIEW-opus.md` (đủ, gồm "Lượt 2" và "Lượt 3"), `REVIEW-APPLIED.md`.
 5. Skill: `superpowers:executing-plans`, `superpowers:test-driven-development`, `agent-skills:incremental-implementation`, `superpowers:systematic-debugging` khi đỏ lạ,
-   `superpowers:verification-before-completion`; migration theo `/create-migration`; kiểm nhanh theo skill `be-quick-check`. Đầu báo cáo liệt kê skill đã đọc/dùng.
+   `superpowers:verification-before-completion`; migration theo `/create-migration`; kiểm nhanh theo skill `be-quick-check`. Không dùng Claude Code thì đọc tay
+   `D:/FPT/FALL2026/Code/it-evidence-file/.claude/skills/create-migration/SKILL.md` và `…/.claude/skills/be-quick-check/SKILL.md`. Đầu báo cáo liệt kê skill đã đọc/dùng.
+
+**Phạm vi:** chỉ repo BE. **FE ngoài phạm vi** — không mở repo FE; T23 chỉ viết ghi chú FE trong nhánh code.
 
 ## Nhánh và worktree
 
 - Tạo worktree **riêng**, không đụng working tree chính `D:/FPT/FALL2026/Code/BE-dev-software-license-management` (Owner đang dùng nhánh khác):
   `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management fetch origin` rồi
-  `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management worktree add ../it-evidence-file -b feat/it-evidence-file-required origin/dev`.
+  `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management worktree add D:/FPT/FALL2026/Code/it-evidence-file -b feat/it-evidence-file-required origin/dev`. Mọi lệnh dưới chạy trong `D:/FPT/FALL2026/Code/it-evidence-file`.
 - PLAN ghi tên nhánh `feat/it-evidence-file`; **dùng tên `feat/it-evidence-file-required`** (chốt của điều phối).
-- Bước 0 của PLAN: `pnpm install --frozen-lockfile && pnpm typecheck` xanh trước khi sửa; ghi sha gốc + `ls prisma/migrations | tail -3` vào
-  `docs/reviews/it-evidence-file-2026-12-03/PROGRESS.md`. Migration cuối của `dev` mới hơn `20261222…` ⟹ đổi ngày migration, giữ hậu tố.
+- Bước 0 của PLAN: `pnpm install --frozen-lockfile && pnpm typecheck` xanh trước khi sửa; **tạo mới** `D:/FPT/FALL2026/Code/it-evidence-file/docs/reviews/it-evidence-file-2026-12-03/PROGRESS.md`
+  (thư mục chưa có trên nhánh code; chỉ tạo `PROGRESS.md` và `OVERNIGHT-DECISIONS.md` ở đây, **không** chép SPEC/PLAN sang) và ghi sha gốc + `ls prisma/migrations | tail -3`. Migration cuối của `dev` mới hơn `20261222…` ⟹ đổi ngày migration, giữ hậu tố.
 
 ## Cách làm
 
@@ -33,7 +43,7 @@ Tất cả trong `docs/reviews/` của repo BE (bản trên `origin/dev` hoặc 
 - **Guard rules:** không đổi nghiệp vụ ngoài SPEC; refactor giữ mọi kiểm tra cũ; spec đặt cạnh file; không xóa test — test cũ đỏ vì luật đổi thì **đổi kỳ vọng** theo SPEC §11.2.
 - **Quyết định Owner chốt 03/12 (làm đúng, không tự đổi):** D-1 một bộ tệp chung khi hoàn tất thu hồi; D-2 hẹp — đóng Request/dòng chỉ đòi tệp khi có tác vụ cấp cần
   hủy, không tác vụ + tệp ⟹ `EVIDENCE_FILE_INVALID` `NOT_APPLICABLE` (T7); D-3 — `deviceVoid`, `saasIssueMarkDuplicate`, `subscriptionLineSeatCorrection` **cũng bắt buộc tệp** (T12–T14);
-  D-4 lý do quyết định trong hệ thống và dừng thu thập không đổi; D-5 người báo SaaS xem tệp + câu chuẩn; D-6 hẹp — đọc tệp theo người phụ trách qua `EvidenceReadAccess`, ngoài phạm vi ⟹ 404 (T3).
+  D-4 lý do quyết định trong hệ thống và dừng thu thập không đổi; D-5 người báo SaaS xem tệp + câu chuẩn; D-6 hẹp — đọc tệp theo người phụ trách qua `EvidenceReadAccess`, ngoài phạm vi ⟹ 404 (T3); máy dùng `judgeDeviceActor` với người giữ hiện tại, máy trong kho ⟹ mọi IT Admin (T11).
 - Phát hành mặc định một đợt BE + FE: làm đủ các Step "bật". Code ghi `NULL` vào cột chữ chỉ ở Step "bật" (PLAN Global Constraints) để còn tách PR nếu điều phối yêu cầu.
 
 ## Kiểm tra
@@ -49,7 +59,7 @@ Tất cả trong `docs/reviews/` của repo BE (bản trên `origin/dev` hoặc 
 
 - Commit **nhỏ** theo task, message tiếng Anh, **không** dòng attribution/co-author. Ví dụ: `feat(evidence): shared EVIDENCE_FILE_REQUIRED error (it-evidence T1)`.
 - Push nhánh `feat/it-evidence-file-required`. **Không** mở PR, **không** merge/push `dev`/`main`, **không** deploy.
-- Quyết định tự chọn khi SPEC im lặng: chọn phương án an toàn nhất theo SPEC, ghi `docs/reviews/it-evidence-file-2026-12-03/OVERNIGHT-DECISIONS.md`. Dừng và hỏi nếu phải xóa test/code
+- Quyết định tự chọn khi SPEC im lặng: chọn phương án an toàn nhất theo SPEC, ghi `D:/FPT/FALL2026/Code/it-evidence-file/docs/reviews/it-evidence-file-2026-12-03/OVERNIGHT-DECISIONS.md` (tạo mới). Dừng và hỏi nếu phải xóa test/code
   chưa duyệt, đổi nghiệp vụ ngoài SPEC, hoặc phá dữ liệu.
 
 ## Báo cáo lại cho điều phối (Claude)
@@ -59,4 +69,4 @@ Theo **từng task** T1…T23: trạng thái (xong / dở / chặn), hash commit
 - Kết quả từng lần CI (link run, số job xanh/đỏ, spec đỏ còn lại + nguyên nhân).
 - Spec đỏ **ngoài** danh sách SPEC §11.2 và cách đã xử lý.
 - Seed thật: xanh/đỏ, thời gian chạy trước/sau.
-- Nội dung `OVERNIGHT-DECISIONS.md` và việc còn lại; `git -C ../it-evidence-file log --oneline origin/dev..HEAD`.
+- Nội dung `OVERNIGHT-DECISIONS.md` và việc còn lại; `git -C D:/FPT/FALL2026/Code/it-evidence-file log --oneline origin/dev..HEAD`.

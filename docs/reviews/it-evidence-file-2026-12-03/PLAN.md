@@ -1,4 +1,4 @@
-# PLAN 2.2 — Bằng chứng của IT Admin: tệp bắt buộc (it-evidence-file)
+# PLAN 2.3 — Bằng chứng của IT Admin: tệp bắt buộc (it-evidence-file)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: `superpowers:executing-plans` (một chat Sonnet tuần tự, memory `feedback_code_pipeline_sonnet`) hoặc
 > `superpowers:subagent-driven-development`; mỗi task code đọc `superpowers:test-driven-development` + `agent-skills:incremental-implementation`; migration theo
@@ -8,7 +8,7 @@
 > **Skill đã đọc khi viết:** `superpowers:writing-plans`, `agent-skills:planning-and-task-breakdown`, `agent-skills:spec-driven-development`,
 > `superpowers:verification-before-completion`. Bản 2.0 áp `REVIEW-opus.md` (xem `REVIEW-APPLIED.md`).
 
-**Goal:** 31 chỗ IT Admin ghi bằng chứng/kết quả (25 route) đòi ≥ 1 tệp, chữ tùy chọn, thiếu tệp trả `EVIDENCE_FILE_REQUIRED`.
+**Goal:** 31 chỗ IT Admin ghi bằng chứng/kết quả (24 route) đòi ≥ 1 tệp, chữ tùy chọn, thiếu tệp trả `EVIDENCE_FILE_REQUIRED`.
 
 **Architecture:** lỗi + hàm kiểm ở `src/core/evidence/`, ánh xạ ở `src/infrastructure/http/errors/evidence-errors.ts`; chủ tệp mới là cặp cột
 `evidence_owner_kind/evidence_owner_id` trên `document_attachments` với `CatalogApi.attachEvidence`; mỗi service gọi `requireEvidenceFiles` trong giao dịch sau
@@ -16,7 +16,7 @@ kiểm khung rồi gắn tệp; migration chỉ thêm và nới.
 
 **Tech Stack:** NestJS + zod, Prisma + SQL tay, Jest (unit/http/gates local; integration/e2e/flows trên CI GitHub).
 
-**Spec:** `SPEC.md` 2.2 cùng thư mục (áp `REVIEW-opus.md` lượt 1 + lượt 2). **Owner chốt 03/12** (`coordinator-2026-12-03/DECISIONS.md:41`): D-1, D-2 hẹp, D-5, D-6 hẹp; **D-3 đổi — sửa dữ liệu nhập sai cũng bắt buộc tệp**; task chịu ảnh hưởng ghi `[D-n]`.
+**Spec:** `SPEC.md` 2.3 cùng thư mục (áp `REVIEW-opus.md` lượt 1–3). **Owner chốt 03/12** (`coordinator-2026-12-03/DECISIONS.md:41`): D-1, D-2 hẹp, D-5, D-6 hẹp; **D-3 đổi — sửa dữ liệu nhập sai cũng bắt buộc tệp**; task chịu ảnh hưởng ghi `[D-n]`.
 
 ## Global Constraints
 
@@ -73,7 +73,7 @@ T4…T14 chỉ cần T1–T3; các nhánh song song được nếu hai người 
 ### T1: Mã lỗi chung + helper DTO + message (S, 1.5 h) — SPEC §5.1, §5.2, §5.4
 
 **Files:** Create `src/core/evidence/{evidence.errors.ts,evidence-files.policy.ts,evidence-files.policy.spec.ts}`, `src/infrastructure/http/errors/{evidence-errors.ts,evidence-errors.spec.ts}`,
-`src/infrastructure/http/dto/evidence-files.dto.ts`; Modify `src/app/messages/common-errors.messages.ts` (+ `EVIDENCE_FILE_REQUIRED`, `EVIDENCE_FILE_INVALID`, `SAAS_ISSUE.RESOLVED_DEFAULT_BODY`).
+`src/infrastructure/http/dto/evidence-files.dto.ts`; Modify `src/app/messages/common-errors.messages.ts` (+ `EVIDENCE_FILE_REQUIRED`, `EVIDENCE_FILE_INVALID`, `SAAS_ISSUE.RESOLVED_DEFAULT_BODY`, `SAAS_ISSUE.DUPLICATE_DEFAULT_BODY`).
 
 **Produces:** `EvidenceFileRequiredError(field: string, purpose: string, maxFiles: number)`; `EvidenceFileInvalidError(problem: string)`;
 `requireEvidenceFiles(ids: readonly string[] | undefined, spec: { field: string; purpose: string; maxFiles: number }): void`;
@@ -110,7 +110,7 @@ Create `src/modules/catalog/public/catalog.extension-points.ts` (hoặc thêm v�
 `@RequireRoles('IT_ADMIN','SUPER_ADMIN')`. `class EvidenceReadAccess extends Contributions<{ kind: EvidenceOwnerKind; canRead(actor: AuthenticatedPrincipal, ownerId: string, tx?: DbTx): Promise<boolean> }>`
 (khuôn `src/core/extension/contributions.ts`); route: Super Admin luôn đọc; IT Admin đọc khi contribution của `kind` trả `true`; không có contribution, `false`, hoặc chủ không tồn tại ⟹ **404**
 `EVIDENCE_FILE.NOT_FOUND`. Đăng ký ở task của chủ: `ACCESS_REQUEST` (T7), `OFFBOARDING_CASE` (T9), `SUBSCRIPTION_RENEWAL` (T10), `MANAGED_DEVICE` (T11), `SAAS_ISSUE` (T13),
-`LICENSE_KEY`/`SUBSCRIPTION_LINE` (T14). Luật: chủ gắn người ⟹ IT phụ trách phòng của người đó (khuôn `requireActingItAdmin`, `provisioning-task-frame.service.ts:146-186`); chủ thuê bao/key ⟹
+`LICENSE_KEY`/`SUBSCRIPTION_LINE` (T14). Luật: Request/hồ sơ nghỉ việc ⟹ IT phụ trách phòng của người đó; máy ⟹ `judgeDeviceActor` với người giữ hiện tại (không người giữ ⟹ mọi IT Admin, `QĐ-118i`) (khuôn `requireActingItAdmin`, `provisioning-task-frame.service.ts:146-186`); chủ thuê bao/key ⟹
 IT phụ trách thuê bao (`QĐ-118f`); SaaS ⟹ IT phụ trách như `saasIssueTransition`.
 
 - [ ] Test http đỏ: Employee/Manager/Finance 403; `ownerKind` lạ 422; `pageSize 101` 422. Unit: không contribution ⟹ 404; contribution `false` ⟹ 404; Super Admin ⟹ đọc. ⟹ code ⟹
@@ -201,7 +201,7 @@ ném `EvidenceFileRequiredError(...CANCELLATION_EVIDENCE_SPEC)`; (3) có tệp �
 `lifecycle.http-errors.ts:69,121`, `devices/return-task/device-return-task.dto.ts:31-52`, repo tương ứng; spec cạnh file.
 
 - [ ] Test đỏ: mỗi route không tệp ⟹ mã chung `DEVICE_EVIDENCE`; `NOT_REMOVABLE` không note + tệp ⟹ OK; `NOT_RECOVERED` không reason + tệp ⟹ OK; H3 tệp gắn máy cũ; audit có `evidenceDocumentIds`.
-- [ ] Code (chủ `MANAGED_DEVICE` sau khóa máy; đăng ký `EvidenceReadAccess`) ⟹ PASS ⟹ **Step "bật"** (bỏ `…SOFTWARE_REMOVAL_NOTE_REQUIRED`) ⟹ commit.
+- [ ] Code (chủ `MANAGED_DEVICE` sau khóa máy; đăng ký `EvidenceReadAccess` `MANAGED_DEVICE` dùng `judgeDeviceActor` (`devices/devices-custody.policy.ts:73-`) với người giữ **hiện tại** — không người giữ ⟹ mọi IT Admin, M3-2) ⟹ PASS ⟹ **Step "bật"** (bỏ `…SOFTWARE_REMOVAL_NOTE_REQUIRED`) ⟹ commit.
 
 ### T12: H5–H8 loại máy, đổi người giữ, tình trạng, hủy bản ghi nhập sai (M, 2.5 h) — SPEC H5–H8 [D-2, D-3]
 
@@ -212,12 +212,12 @@ ném `EvidenceFileRequiredError(...CANCELLATION_EVIDENCE_SPEC)`; (3) có tệp �
 
 ## SaaS, key/ghế
 
-### T13: S1 đóng phiếu SaaS + S2 đánh dấu trùng + người báo xem tệp + câu chuẩn (M, 3.5 h) — SPEC S1, S2, §5.4, EF-S, EF-S2 [D-3, D-5]
+### T13: S1 đóng phiếu SaaS + S2 đánh dấu trùng + người báo xem tệp + câu chuẩn (M, 4 h) — SPEC S1, S2, §5.4, EF-S, EF-S2 [D-3, D-5]
 
 **Files:** `licensing/saas-issue/saas-issue.dto.ts:45-51,109-130`, `saas-issue.policy.ts:105-120` (bỏ `RESOLUTION_REQUIRED`), `saas-issue-handling.service.ts:55-110` (`:77` đặt `resolvedAt/reopenUntil`
 không phụ thuộc `resolution`; `:85` thân `message ?? resolution ?? null`), `saas-issue.mapper.ts:48`, `saas-issue-view.service.ts` (câu chuẩn khi entry `RESOLVED` có `body null`),
 `saas-issue-sweep.service.ts:103-113` (spec với `resolution NULL`), `saas-issues.controller.ts:142-305` (+ 2 route đọc người báo), `saas-issue.http-errors.ts`, `saas-issue.repo.ts:84,219`; spec.
-`saasIssueMarkDuplicate` (`saas-issue.dto.ts:52`, service đánh dấu trùng, `saas-issues.controller.ts:311-347`) **bắt buộc tệp** [D-3], `reason` tùy chọn, purpose `SAAS_ISSUE_EVIDENCE`; thêm ca test: không tệp ⟹ mã chung; tệp không reason ⟹ `DUPLICATE`.
+`saasIssueMarkDuplicate` (`saas-issue.dto.ts:52`, service đánh dấu trùng, `saas-issues.controller.ts:311-347`) **bắt buộc tệp** [D-3], `reason` tùy chọn, purpose `SAAS_ISSUE_EVIDENCE`; thêm ca test: không tệp ⟹ mã chung; tệp không reason ⟹ `DUPLICATE`, entry `body null` đọc ra câu chuẩn `SAAS_ISSUE.DUPLICATE_DEFAULT_BODY` (vi/en). **Giữ** `SAAS_ISSUE.REASON_REQUIRED` cho mở lại phiếu (`saas-issue.service.ts:193`, `saas-issues.controller.ts:240-241`); chỉ bỏ kiểm `saas-issue-handling.service.ts:145` và ví dụ `:335-336`; spec `saas-issue-handling.service.spec.ts`. OpenAPI S2 nhắc không chụp dữ liệu người báo khác.
 
 - [ ] Test đỏ: không tệp ⟹ mã chung; có tệp không chữ ⟹ `RESOLVED`, `reopenUntil` đặt, entry `body null`; đọc entry `Accept-Language: vi` ⟹ câu vi, `en` ⟹ câu en; người báo list + link tệp OK, nhân viên khác 404; sweep đóng được.
 - [ ] Code (chủ `SAAS_ISSUE` sau khóa phiếu `issues.lock`; đăng ký `EvidenceReadAccess`) ⟹ PASS ⟹ **Step "bật"** ⟹ commit.
@@ -282,7 +282,7 @@ khi body không có trường này (có `[]` thì giữ `[]`). Kho nạp ngay kh
 
 **Files:** `test/integration/{personnel/it-evidence-offboarding,licensing/it-evidence-renewal,devices/it-evidence-devices,licensing/it-evidence-saas,licensing/it-evidence-keys-seats}.integration-spec.ts`.
 
-- [ ] Mỗi file: chỉ chữ ⟹ mã chung; có tệp không chữ ⟹ OK + cột chữ `NULL`; tệp sai mục đích ⟹ `EVIDENCE_FILE_INVALID PURPOSE_MISMATCH`; ca D-3 (void, trùng, sửa số ghế) đòi tệp như mọi chỗ. Commit.
+- [ ] Mỗi file: chỉ chữ ⟹ mã chung; có tệp không chữ ⟹ OK + cột chữ `NULL`; tệp sai mục đích ⟹ `EVIDENCE_FILE_INVALID PURPOSE_MISMATCH`; ca D-3 (void, trùng, sửa số ghế) đòi tệp như mọi chỗ. Thiết bị: trả máy về kho ⟹ IT vừa nhận (và IT Admin khác) đọc được tệp qua `/evidence-files`; máy còn người giữ ⟹ IT phòng khác 404 (M3-2). Commit.
 
 ### T22: Seed v5b (M, 3 h) — SPEC §10
 

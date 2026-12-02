@@ -1,4 +1,5 @@
 # Prompt cho Neon — chạy lại nhóm B của E2E AI với BE đã sửa (PR #133)
+> **Người làm: ĐÃ XONG 03/12 — thay bằng NEON-PROMPT-dept-equivalent-colleagues.md, không giao lại**
 
 > Owner dán nguyên văn phần dưới vào Neon. Cần bật **Docker Desktop** trước.
 
@@ -24,7 +25,7 @@ Bạn chạy lại **nhóm B** (thẻ phân tích AI cho trưởng phòng / Ngư
 4. Lỗi do harness (không phải model/BE) ⟹ sửa tối thiểu trong `w8/scripts`, ghi `RUN-LOG.md` (giờ, bước, lỗi, sửa gì), chạy lại bước đó. Nghi lỗi BE/AI ⟹ ghi bằng chứng vào `SUSPECTED-BE-AI-BUGS.md`, **không** sửa repo BE/AI.
 5. Dừng nếu số lần gọi model vượt ~120 (dự kiến 63–66).
 6. Viết `w8/RESULTS-B-2026-12-03.md`: chỉ số B (mẫu số 66+), `confidentWrong`, coverage, cổng cứng, từng ca sai + nguyên nhân; ghi rõ **N05 và X03 đã đổi kỳ vọng ngày 03/12** (đóng băng trước khi gọi model) và **không** chấm lại dữ liệu 02/12 bằng kỳ vọng mới.
-7. Dọn: dừng API/worker; `docker compose -p slm-e2e --profile storage down -v`; `git worktree remove ../e2e-run-b` (từ repo BE chính); xóa `w8/.env.seed.e2e`.
+7. Dọn: dừng API/worker; `docker compose -p slm-e2e --profile storage down -v`; `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management worktree remove D:/FPT/FALL2026/Code/e2e-run-b`; xóa `w8/.env.seed.e2e`.
 
 ## Ràng buộc
 

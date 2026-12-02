@@ -57,3 +57,15 @@
 
 - Mọi phần flow phụ **dính tool-vendor + MF-5** dồn vào gói **tool-vendor + MF-5** (Owner tự lo, sửa lại theo yêu cầu cô, ở chat điều phối sau): SBF-08 ô số tài khoản ở hãng (#5), SBF-08 `RE_EXECUTION` (#6), SBF-02 tạm dừng khuyến nghị khi nghỉ dài (#10), SBF-01 bước 5 checklist usage (#11a), O-1 job đối soát connector; phần MF-5 của #7 (hạn thu hồi do ghost seat).
 - **Gói flow phụ riêng giao Bảo:** bằng chứng IT có tệp (E, SPEC 2.2 sẵn), SBF-17/20 quyền theo vai (#1), SBF-10 dữ liệu cá nhân (#2), SBF-09 lỗi quyền gắn máy (#3), MF-3 thu máy PC khi điều chuyển (#4), SBF-03/18 hạn thu hồi thường + trần giữ quyền (#7 phần chung), SBF-17 nhắc/thu lời mời + SLA cấp (#8), SBF-11 chi phí phần mềm nội bộ (#9), SBF-01 cờ tài khoản máy (#11b), O-2, O-3. SPEC/PLAN các việc chưa có SPEC làm ở chat điều phối sau.
+
+## Chia việc (Owner 03/12)
+
+| Gói | Người làm | Prompt |
+| --- | --- | --- |
+| Bằng chứng IT có tệp (SPEC 2.3) | **Bảo** | `NEON-PROMPT-it-evidence-file.md` |
+| F-1 tháng ranh giới (SPEC 2.1) | **Bảo** | `NEON-PROMPT-f1-boundary.md` |
+| Hóa đơn một chạm + Finance ký OTP (SPEC 2.2) | **Owner** (Neon) | `NEON-PROMPT-invoice-one-touch.md` |
+| PR #133: S-5 + "phòng đã có" chỉ đếm đồng nghiệp + chạy lại B | **Owner** (Neon) | `NEON-PROMPT-dept-equivalent-colleagues.md` |
+| PR #132: `NO_PRICE` | **Owner** (Neon) | `NEON-PROMPT-no-price-zero.md` |
+| Đổi gói cùng phần mềm | **Owner** | prompt sau khi SPEC qua review |
+| OCR deskew | xong — PR AI-SERVICE #5 (Owner merge + `modal deploy`) | — |

@@ -1,4 +1,5 @@
 # Prompt cho Neon — gói chưa có giá trả 0 + cờ `NO_PRICE` (thêm vào PR #132)
+> **Người làm: Owner (qua Neon)**
 
 > Owner dán nguyên văn phần dưới vào Neon.
 
@@ -12,7 +13,7 @@ PR #132 (`fix/seed-v5-no-tax`) đã đổi "nhà cung cấp chưa có hồ sơ t
 
 ## Làm việc ở đâu
 
-Worktree `D:/FPT/FALL2026/Code/seed-notax` (nhánh `fix/seed-v5-no-tax`). `git pull` trước. Đọc `docs/reviews/no-tax-zero-2026-12-03/CHANGES.md` và `REVIEW-opus.md`.
+Worktree `D:/FPT/FALL2026/Code/seed-notax` (nhánh `fix/seed-v5-no-tax`). `git pull` trước. Đọc `D:/FPT/FALL2026/Code/seed-notax/docs/reviews/no-tax-zero-2026-12-03/CHANGES.md` và `REVIEW-opus.md`.
 
 ## Việc
 

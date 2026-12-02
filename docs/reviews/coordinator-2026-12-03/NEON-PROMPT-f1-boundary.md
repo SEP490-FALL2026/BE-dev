@@ -1,4 +1,5 @@
 # Prompt cho Neon — code gói F-1 tháng ranh giới (B1 có điều kiện) + F-2 + F-3 (BE)
+> **Người làm: Bảo**
 
 > Owner dán nguyên văn phần dưới vào Neon.
 
@@ -17,20 +18,24 @@ Bạn code gói **F-1 tháng ranh giới** cho BE đồ án SaaS-Sentry (NestJS 
 
 ## Đọc trước (đủ, theo thứ tự)
 
-Tất cả nằm trong worktree tài liệu `D:/FPT/FALL2026/Code/specs-1203` (nhánh `docs/specs-2026-12-03`). Thư mục gói: `docs/reviews/f1-boundary-month-2026-12-03/`.
+Tất cả nằm trong worktree tài liệu `D:/FPT/FALL2026/Code/specs-1203` (nhánh `docs/specs-2026-12-03`). Thư mục gói: `D:/FPT/FALL2026/Code/specs-1203/docs/reviews/f1-boundary-month-2026-12-03/`.
+Nếu máy không có worktree đó: tài liệu nằm trên nhánh `origin/docs/specs-2026-12-03` (**không** có trên `origin/dev`) — đọc bằng
+`git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management fetch origin` rồi
+`git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management worktree add D:/FPT/FALL2026/Code/specs-read origin/docs/specs-2026-12-03` (chỉ đọc), hoặc từng file bằng
+`git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management show origin/docs/specs-2026-12-03:docs/reviews/<đường dẫn>`.
 
 1. `SPEC.md` (2.1) — đặc biệt §3 bản đồ file:line, §4 luật, §5 F-2/F-3, §6 ca biên, §11 AC.
 2. `PLAN.md` (2.1) — 12 task. Thứ tự **T1 ⟹ T5 ⟹ T2 ⟹ T3 ⟹ T4 ⟹ CK-1 ⟹ T6 ⟹ T7 ⟹ T8a ⟹ T8b ⟹ CK-2 ⟹ T9 ⟹ T10 ⟹ CK-3 ⟹ T11**.
 3. `OPEN-QUESTIONS.md` — quyết định đã chốt Q-1…Q-9.
 4. `REVIEW-opus.md` (cả "Lượt 2") và `REVIEW-APPLIED.md`.
-5. `docs/reviews/coordinator-2026-12-02/DECISIONS.md:173-179` — gốc quyết định F-1.
+5. `D:/FPT/FALL2026/Code/specs-1203/docs/reviews/coordinator-2026-12-02/DECISIONS.md:173-179` — gốc quyết định F-1.
 
-Có điểm SPEC/PLAN mâu thuẫn hoặc không làm được ⟹ chọn cách an toàn nhất theo SPEC. Ghi lý do vào `docs/reviews/f1-boundary-month-2026-12-03/DECISIONS-CODER.md` trong nhánh code rồi làm tiếp. **Dừng hỏi** khi việc cần làm là: xóa test, đổi nghiệp vụ ngoài SPEC, thêm migration, hoặc đổi `openapi.json`.
+Có điểm SPEC/PLAN mâu thuẫn hoặc không làm được ⟹ chọn cách an toàn nhất theo SPEC. Ghi lý do vào `D:/FPT/FALL2026/Code/f1-boundary/docs/reviews/f1-boundary-month-2026-12-03/DECISIONS-CODER.md` (tạo mới trong nhánh code) rồi làm tiếp. **Dừng hỏi** khi việc cần làm là: xóa test, đổi nghiệp vụ ngoài SPEC, thêm migration, hoặc đổi `openapi.json`.
 
 ## Môi trường
 
 - Tạo worktree riêng từ repo BE chính:
-  `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management fetch origin && git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management worktree add -b fix/f1-boundary-month ../f1-boundary origin/dev`
+  `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management fetch origin && git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management worktree add -b fix/f1-boundary-month D:/FPT/FALL2026/Code/f1-boundary origin/dev`
   ⟹ làm việc trong `D:/FPT/FALL2026/Code/f1-boundary`; chạy `pnpm install` + `pnpm prisma generate` trong đó.
 - **Không** đụng working tree chính `Code/BE-dev-software-license-management` (Owner đang dùng nhánh khác) và **không** đụng `Code/specs-1203`.
 - Ghi hash `origin/dev` lúc tạo nhánh. SPEC đọc trên `2879dc1a5`; nếu file:line lệch vì `dev` đã đổi thì dò theo tên hàm và ghi vào báo cáo.

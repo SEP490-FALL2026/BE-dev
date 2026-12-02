@@ -335,3 +335,91 @@ Chấp nhận lệch đề xuất "cột riêng"; với cách dùng này cặp c
 1. Điều phối chốt mặc định hẹp cho D-6 (H2-1) và D-2 phần "không tác vụ" (H2-2), hoặc hỏi Owner một câu gộp; sửa R1 bỏ "chứng từ người nghỉ/chuyển".
 2. Sửa SPEC §6.1 theo M2-2 (giữ vế `retirement_kind`; bỏ "chưa xác minh" `license_keys`; đích `seat_changes_note_check`); quyết H8 (M2-1); TC-13 chọn phân trang.
 3. Thêm câu "ghi `NULL` chỉ ở Step bật" vào PLAN; bổ sung file L2-6 vào T19.
+
+---
+
+## Lượt 3 — chỉ phần đổi ở SPEC/PLAN 2.1 + 2.2 và prompt code (03/12)
+
+> Đọc: `REVIEW-APPLIED.md` (mục "Lượt 2" và "Owner chốt lần 2"), các đoạn đổi của `SPEC.md` 2.2 (§3.2 R1/R2, H, S, K; TC-8, TC-13, TC-14; §6.1 M3; EF-R1b, EF-H, EF-S2, EF-K;
+> §10; §11.2), `PLAN.md` 2.2 (T3, T7, T11–T14, Global Constraints, Tự rà), `../coordinator-2026-12-03/NEON-PROMPT-it-evidence-file.md`. Đối chiếu code/migration trên `2879dc1a5`;
+> `origin/dev` hiện `2eea160c7` (+2 commit, không file nào trong phạm vi gói — đã `git diff --name-only`). Không sửa file nào ngoài mục này.
+
+### Kết luận lượt 3
+
+**Giao code được.** Mọi điểm lượt 2 đã đóng đúng ý. Ba chỗ D-3 mới đúng hướng, CHECK nới đúng đích. Còn **2 Medium nên sửa trước khi gửi prompt**, mỗi cái một dòng:
+M3-1 (prompt trỏ tài liệu ở `origin/dev` nhưng SPEC/PLAN chỉ nằm trên nhánh `docs/specs-2026-12-03`) và M3-2 (quyền đọc tệp của máy **không còn người giữ** chưa định nghĩa, đụng
+H1/H5/H8). Các Low còn lại người code tự xử lý được theo ghi chú này. Nếu không kịp sửa SPEC, thêm 2 dòng vào prompt là đủ.
+
+### L3-1. Điểm lượt 2 — đã đóng chưa
+
+| Điểm lượt 2 | Trạng thái | Kiểm |
+| --- | --- | --- |
+| H2-1 D-6 hẹp | **Đóng** | TC-13 + PLAN T3: `EvidenceReadAccess` theo khuôn `Contributions`, Super Admin luôn đọc, không contribution / `false` / chủ không tồn tại ⟹ 404; mỗi task chủ đăng ký. Trừ chỗ hở M3-2 |
+| H2-2 D-2 hẹp | **Đóng** | R1/R2 chỉ đòi khi có tác vụ cấp cần hủy; `NOT_APPLICABLE` kiểm ở requests cho cả đơn lẻ lẫn dòng nhóm (R2 trong `GroupLineClosureService.close` trước mọi ghi); bỏ "chứng từ nhân sự"; seed `cancelForDeparture` không tải tệp (§10:317) |
+| L2-2 cặp cột | **Đóng** | TC-14 (khóa hàng chủ, `owner.id` từ hàng khóa), CHECK `kind ⟹ purpose ∈ 8`, index thêm `attached_at`, phân trang |
+| M2-1 H8 dừng thu thập | **Đóng** | Chuyển §3.4 (D-4); PLAN T12 "không đổi"; seed `device-stops` không tải |
+| M2-2 migration | **Đóng** | Giữ vế `retirement_kind`; `license_keys` không migration; `seat_changes_note_check` bỏ cả vế `refunded_seat_change_id` |
+| L2-3…L2-7 | **Đóng** | K3 = xác nhận đơn hàng; kho tệp nạp khi tạo tài khoản + lỗi rõ; ghi chú FE ảnh; file key/ghế thêm vào §11.2/T19; ghi `NULL` chỉ ở Step "bật" |
+
+### L3-2. Ba chỗ D-3 mới (`deviceVoid`, `saasIssueMarkDuplicate`, `subscriptionLineSeatCorrection`)
+
+- **CHECK nới đúng** — đối chiếu định nghĩa thật:
+  - `managed_devices_void_complete` hiện `(voided_at IS NULL) = (void_reason IS NULL) AND (voided_at IS NULL) = (voided_by_app_user_id IS NULL) AND NOT (voided_at IS NOT NULL AND retired_at IS NOT NULL)`
+    (`20261124100100_devices_register_lifecycle/migration.sql:115-117`); đích SPEC §6.1 chỉ đổi vế đầu, giữ hai vế sau — **đúng**. Không migration nào khác đụng `void_reason`.
+  - `saas_issues_duplicate_has_original` (`20261025000000_…:66-70`): đích bỏ vế `duplicate_reason` khác rỗng, giữ `duplicate_of_id IS NOT NULL AND <> id` — **đúng**; `duplicate_reason_bounds` (`:71`)
+    giữ được vì nó cho `NULL`.
+  - K4 ghi qua `seatLedger.recordVendor` (`subscription-line-correction.service.ts:107-117`) ⟹ hàng `source = 'VENDOR_RECORD'` ⟹ vướng `seat_changes_note_check`; vế đã bị bỏ ở M3 (M2-2) nên
+    K4 **không cần** migration thêm — SPEC ghi "đã nới" là đúng. Các CHECK khác của `seat_changes` (`20261203000100_…:103-125`) không đụng `note`.
+  - DTO đáp đã nullable: `voidReason` (`registry.dto.ts:120`), `duplicateReason` (`saas-issue.dto.ts:118`); `note` của seat change nullable (`subscription-line-correction.dto.ts:45`).
+- **Quyền đọc:** K4 ⟹ `SUBSCRIPTION_LINE` theo IT phụ trách thuê bao — khớp người được ghi. S2 ⟹ `SAAS_ISSUE`: tệp gắn **phiếu bị đánh dấu trùng**, người báo phiếu đó xem được
+  (D-5) — xem L3-4 về ảnh chứa phiếu của người khác. `deviceVoid` ⟹ xem **M3-2**.
+- **Seed `DUPLICATE`:** `saas-issues.steps.ts:121-129` (SPEC ghi `:125-128`, lệch 1–4 dòng, không sao) gọi bằng `admin` (IT) ⟹ tải `SAAS_ISSUE_EVIDENCE` cùng email được. Seed **không** gọi
+  `/voids` hay `/seat-corrections` (đã grep `src/cli/seed`) ⟹ D-3 chỉ thêm việc seed ở phiếu trùng — khớp §10.
+- **Test:** §11.2 (c) dòng 375 kê đủ nhóm D-3 (`seat-corrections` HTTP/integration, `device-retirement-void`, `void.service.spec.ts`, `subscription-line-correction.service.spec.ts`,
+  `saas-issue.service.spec.ts`); EF-H, EF-S2, EF-K có ca D-3. Thiếu `saas-issue-handling.service.spec.ts` (đánh dấu trùng nằm ở `saas-issue-handling.service.ts:140-175`, không phải `saas-issue.service.ts`) — Low, CI sẽ bắt.
+
+### M3-1 (Medium) — Prompt trỏ tài liệu ở `origin/dev`, nhưng SPEC/PLAN chỉ có trên nhánh `docs/specs-2026-12-03`
+
+- `git ls-tree origin/dev docs/reviews` không có `it-evidence-file-2026-12-03/` hay `coordinator-2026-12-03/`; hai thư mục chỉ nằm trên `origin/docs/specs-2026-12-03`. Prompt bảo tạo worktree code
+  từ `origin/dev` và đọc "bản trên `origin/dev` hoặc worktree `specs-1203`" ⟹ trong worktree code **không có** SPEC; prompt còn bảo ghi `PROGRESS.md`/`OVERNIGHT-DECISIONS.md` vào
+  `docs/reviews/it-evidence-file-2026-12-03/` của nhánh code — thư mục không tồn tại, và nếu tạo thì tách đôi với bản tài liệu.
+- **Sửa (1 dòng):** "Đọc SPEC/PLAN/REVIEW từ `origin/docs/specs-2026-12-03` (`git show origin/docs/specs-2026-12-03:docs/reviews/it-evidence-file-2026-12-03/SPEC.md`) hoặc worktree
+  `D:/FPT/FALL2026/Code/specs-1203`; `PROGRESS.md` và `OVERNIGHT-DECISIONS.md` tạo mới trong nhánh code ở `docs/reviews/it-evidence-file-2026-12-03/`, chỉ hai file này." Thêm "đọc cả
+  **Lượt 3**" ở mục Đọc trước số 4.
+
+### M3-2 (Medium) — Quyền đọc tệp chủ `MANAGED_DEVICE` khi máy **không còn người giữ** chưa định nghĩa
+
+- TC-13: `MANAGED_DEVICE` ⟹ "IT phụ trách phòng của **người giữ máy**". Sau H1 (trả về kho), H5 (loại), H8 `deviceVoid` (chỉ cho void máy **không** có đăng ký mở —
+  `void.service.ts:44-60` `assertMayVoid`), máy không có người giữ ⟹ theo chữ SPEC chỉ Super Admin đọc; chính IT vừa nhận/hủy máy nhận 404. Tệp thiết bị phần lớn sinh đúng lúc máy rời người giữ.
+- Luật ghi của thiết bị đã có câu trả lời: `judgeDeviceActor` (`devices-custody.policy.ts:67-97`, `QĐ-118i`) — có người giữ ⟹ IT phụ trách phòng người giữ; **không người giữ (trong kho)
+  ⟹ mọi IT Admin**, trừ khi có chỉ định việc không phòng.
+- **Sửa (1 câu ở TC-13 và T11):** contribution `MANAGED_DEVICE` dùng đúng `judgeDeviceActor` với người giữ **hiện tại** (không người giữ ⟹ mọi IT Admin, theo `QĐ-118i`). Hệ quả cần biết:
+  tệp bàn giao của người giữ cũ trở thành mọi IT đọc được khi máy về kho — nhất quán với luật ghi, chấp nhận được. Thêm ca test T21: trả máy về kho ⟹ IT đã nhận đọc được tệp.
+
+### L3-3 (Low) — `SAAS_ISSUE.REASON_REQUIRED` không được xóa toàn cục
+
+- Bỏ đòi `reason` của S2 nghĩa là bỏ dòng `saas-issue-handling.service.ts:145` (hiện kiểm **trước** khi khóa phiếu). Mã `REASON_REQUIRED` còn dùng cho **mở lại phiếu** của người báo
+  (`saas-issue.service.ts:193`, OpenAPI `saas-issues.controller.ts:240-241`) — phải giữ. Bỏ ví dụ `REASON_REQUIRED` chỉ ở route trùng (`:335-336`). TC-5 không liệt mã này (đúng); thêm một câu
+  vào T13 để người code không xóa nhầm.
+- Thân tin chuyển trạng thái `DUPLICATE` là `body: reason` (`saas-issue-handling.service.ts:166`). Không reason ⟹ `body NULL` — CHECK cho phép (`kind = 'TRANSITION'`, `20261025000000_…:92-95`),
+  nhưng §5.4 chỉ định câu chuẩn cho `RESOLVED`. Hoặc thêm câu chuẩn cho `DUPLICATE` ("Phiếu trùng với phiếu #…; xem tệp bằng chứng"), hoặc nói rõ để trống. Người code sẽ hỏi chỗ này.
+
+### L3-4 (Low) — Đếm route và vài nit
+
+- Cộng theo nhóm SPEC §3.2: P 3 + R 2 + O 1 + B 3 + G 2 + H 7 + S 2 + K 4 = **24 route**, không phải 25 (31 chỗ đúng). Sửa §3.2:154 và §13 để test "mỗi route" không đi tìm route thứ 25.
+- S2: ảnh bằng chứng trùng dễ chứa phiếu của **người báo khác**, mà người báo phiếu trùng xem được tệp (D-5) — ghi chú FE L2-5 đã phủ ("không chụp dữ liệu người khác"); nhắc thêm ở mô tả OpenAPI S2.
+- PLAN ≈ 65 h, 23 task, không task L: hợp lý. T13 (3.5 h) gánh S1 + S2 + 2 route người báo + câu chuẩn — sát; nếu L3-3 thêm câu chuẩn `DUPLICATE` thì cộng ~0.5 h.
+
+### L3-5. Prompt code — đủ để người khác làm không cần hỏi lại?
+
+Đủ, sau M3-1. Đã có: thứ tự đọc, quyết định Owner tóm tắt đúng (D-1…D-6 khớp SPEC 2.2), tên nhánh chốt (đè PLAN), worktree riêng, Bước 0, TDD + assert `error.code`, không chạy full suite local, CI
+theo checkpoint, seed thật ở CK-3, commit/push, không PR/merge/deploy, khi nào dừng hỏi, mẫu báo cáo theo task. Nit:
+- `git -C ../it-evidence-file log …` ở mục báo cáo phụ thuộc thư mục đang đứng — ghi đường dẫn tuyệt đối `D:/FPT/FALL2026/Code/it-evidence-file`.
+- Skill `/create-migration`, `be-quick-check` có trong repo (`.claude/skills/`) — nếu người nhận không dùng Claude Code, ghi đường dẫn `.claude/skills/<tên>/SKILL.md` để đọc tay.
+- Nói rõ FE **ngoài phạm vi** (T23 chỉ viết ghi chú FE) để người code không mở repo FE.
+
+### Việc trước khi gửi prompt
+
+1. Sửa prompt theo M3-1 (nguồn tài liệu + nơi ghi `PROGRESS.md`/`OVERNIGHT-DECISIONS.md` + đọc Lượt 3).
+2. Một câu TC-13/T11 theo M3-2 (máy không người giữ ⟹ `judgeDeviceActor`, `QĐ-118i`).
+3. Tùy chọn: L3-3 (giữ `REASON_REQUIRED` cho mở lại; câu chuẩn `DUPLICATE`), L3-4 (24 route).

@@ -1,4 +1,5 @@
 # Prompt code — gói "Hóa đơn một chạm + Finance ký có cam kết (OTP email) + nhắc Finance" (invoice-one-touch, SPEC/PLAN 2.2)
+> **Người làm: Owner (qua Neon)**
 
 > Owner dán nguyên văn **Phần (a)** cho Neon ngay. Owner đã trả mọi câu hỏi (Q-1…Q-14, "Owner chốt lần 2"). **Phần (b)** chỉ còn chờ PR #132 merge, CK-AI và nghiệm thu.
 
@@ -11,7 +12,13 @@ lệnh, commit message.
 
 ### Đọc trước (đủ, theo thứ tự)
 
-Tài liệu ở `D:/FPT/FALL2026/Code/specs-1203/docs/reviews/` (worktree tài liệu, **chưa có trên `origin/dev`** — đọc theo đường dẫn tuyệt đối):
+Tài liệu ở `D:/FPT/FALL2026/Code/specs-1203/docs/reviews/` (worktree tài liệu, **chưa có trên `origin/dev`** — đọc theo đường dẫn tuyệt đối).
+Nếu máy không có worktree đó: tài liệu nằm trên nhánh `origin/docs/specs-2026-12-03` (**không** có trên `origin/dev`) — đọc bằng
+`git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management fetch origin` rồi
+`git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management worktree add D:/FPT/FALL2026/Code/specs-read origin/docs/specs-2026-12-03` (chỉ đọc), hoặc từng file bằng
+`git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management show origin/docs/specs-2026-12-03:docs/reviews/<đường dẫn>`.
+
+Danh sách:
 
 1. `coordinator-2026-12-03/DECISIONS.md` mục "Owner chốt 03/12 — gói hóa đơn một chạm".
 2. `invoice-one-touch-2026-12-03/SPEC.md` **2.2** — đọc đủ; trọng tâm cho phần (a): §2 (giả định), §3.2 (AI), §3.3 (luật ô), §3.4 (đích), §3.6 (tỷ giá VCB), §3.7 (dạng hóa đơn), §4 (ký, OTP, thư, Audit), §5 (nhắc), §6 (migration), §10 (test), §15 (ranh giới).
@@ -25,7 +32,7 @@ Tài liệu ở `D:/FPT/FALL2026/Code/specs-1203/docs/reviews/` (worktree tài l
 
 - **BE:** worktree **riêng**, không đụng working tree chính:
   `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management fetch origin` rồi
-  `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management worktree add ../be-invoice-one-touch -b feat/invoice-one-touch origin/dev`.
+  `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management worktree add D:/FPT/FALL2026/Code/be-invoice-one-touch -b feat/invoice-one-touch origin/dev`.
   Chép SPEC/PLAN/REVIEW vào `docs/reviews/invoice-one-touch-2026-12-03/` của worktree (commit `docs(invoice): spec and plan 2.2`) để người review đọc cùng nhánh.
   Bước 0: `pnpm install --frozen-lockfile && pnpm typecheck` xanh; ghi sha gốc + `ls prisma/migrations | tail -3` vào `docs/reviews/invoice-one-touch-2026-12-03/PROGRESS.md`.
   Migration cuối của `dev` mới hơn `20261221…` ⟹ đổi ngày migration, giữ hậu tố.

@@ -410,3 +410,111 @@ phí thẻ ngoại tệ; nhiều dòng khớp gói với đích không phải th
 ### 7. Chưa xác minh
 
 Không chạy test. Hành vi DMARC của Gmail khi gửi qua Brevo chưa kiểm (R2-M1). Không đọc tài liệu billing của nhà cung cấp (dựa vào §3.7.1 của SPEC).
+
+---
+
+## Lượt 3 (SPEC/PLAN 2.2 — chỉ phần đổi từ 2.1)
+
+> **Skill:** như lượt 1–2. Một Opus, đọc tĩnh, không sửa SPEC/PLAN/prompt. **Đã đọc:** `coordinator-2026-12-03/DECISIONS.md` ("Owner chốt lần 2", "lần 3"), `REVIEW-APPLIED.md`
+> (lượt 2 + "Owner chốt lần 2"), SPEC 2.2 §3.5, §3.6, §3.7.3, §4.6, §4.7, §6, §12, §12.1; PLAN 2.2 B5, I1a, I1b, S1, S3, AI3, tổng; `NEON-PROMPT-invoice-one-touch.md`.
+> Code: `parameter-definitions.policy.ts:35-46`, `worker/nightly-maintenance.timer.ts`, `audit.types.ts:1`, `core/email.ts:17-25`; grep `saoviet\.example` trong BE (`src`, `test`) và Docs `API-Integration`.
+
+### Kết luận lượt 3
+
+**Gần giao trọn, còn 5 Important cần sửa chữ SPEC/PLAN/prompt (không đổi hướng), 1 câu Owner cần nói rõ (Q-1 lần 3).** Lượt 2 đã đóng (R2-C1, R2-I1…I6, R2-M1…M9 — đối chiếu
+`REVIEW-APPLIED.md` với SPEC 2.2, khớp).
+
+- **Dán phần (a) ngay được** cho: B1, B2, B3, B4, B7, B8, B9, B10*, B11, B12, S2, AI1–AI3 (*B10 sau B5).
+- **Sửa trước khi Neon làm:** B5 (R3-I1 seed `MANUAL` vs chọn nguồn `VCB`, R3-I2 tham số thập phân không có kiểu), S3 + I1a (R3-I3 thư dội về miền thật, R3-I4 phạm vi Docs thiếu CSV MF-5).
+- **Owner:** Q-1 lần 3 (R3-I5) — trước B6 (phần b).
+
+### 1. Job tỷ giá VCB — có hợp với "tỷ giá ≤ 7 ngày trước ngày hóa đơn" cho hóa đơn cũ không?
+
+**Hợp cho luồng thường, không hợp cho ba trường hợp** (đều chỉ làm ô VND trống ⟹ IT nhập — an toàn tiền, không sai số):
+
+1. Tỷ giá được **lưu vĩnh viễn theo ngày** (bảng bất biến), nên hóa đơn nộp muộn (5 ngày làm việc, kể cả hóa đơn seat xuất sau tới 95 ngày — `SEAT_PURCHASE_LATE_INVOICE_DAYS`) vẫn có
+   tỷ giá **nếu** job đã chạy trong 7 ngày trước `issuedOn`. Điều kiện đó đúng cho hóa đơn phát hành **sau** ngày job bắt đầu chạy.
+2. **Không hợp:** (a) hóa đơn phát hành **trước** ngày job chạy lần đầu (lúc go-live, hoặc sau khi VPS seed lại DB mới ⟹ bảng trống) — mọi hóa đơn ngoại tệ cũ không có tỷ giá;
+   (b) **worker tắt > 7 ngày** (VPS đồ án thường tắt giữa các buổi) ⟹ hóa đơn phát hành trong khoảng đó không có; (c) ngày đầu sau seed lại.
+3. **Đề xuất (Minor nếu Owner chấp nhận trống, Important nếu muốn demo một chạm ngoại tệ ổn định):** xác minh tham số `date` của JSON VCB (SPEC ghi **chưa xác minh**); nếu dùng được ⟹
+   lúc khởi động bù **tối đa 10 ngày thiếu gần nhất**, một request/5 phút, cùng luật an toàn và `ON CONFLICT DO NOTHING`. Không dùng được ⟹ giữ "không bù", ghi rõ ở QĐ-INV3 + README demo
+   ("hóa đơn phát hành trước ngày hệ thống bắt đầu lấy tỷ giá ⟹ IT nhập VND").
+
+### 2. Important
+
+#### R3-I1 — Seed ghi tỷ giá `MANUAL` nhưng luật chọn chỉ lấy nguồn `VCB` ⟹ demo quy đổi ngoại tệ **không chạy**
+
+- **Vị trí:** SPEC §3.6(4) "dòng `exchange_rates` cùng tổ chức (**nguồn `VCB`**)"; §12 hàng tỷ giá (`source = MANUAL`); PLAN S1 `finance.recordRates(rows, 'MANUAL')`.
+- **Kích hoạt (_hiện hành_):** VPS seed lại ⟹ bảng chỉ có dòng `MANUAL` của seed ⟹ `rateOn` không thấy ⟹ `W9-INV-12` và mọi PDF mẫu USD ra `EXCHANGE_RATE_MISSING`. Thêm: dòng seed
+  `(org, USD, hôm nay)` chiếm khóa duy nhất ⟹ job VCB cùng ngày `ON CONFLICT DO NOTHING` ⟹ ngày đó không bao giờ có số VCB.
+- **Sửa:** chọn tỷ giá theo **mọi nguồn** của bảng (ưu tiên `VCB` khi cùng ngày không xảy ra vì khóa duy nhất), bản ghi tỷ giá của hóa đơn ghi lại `exchange_rates.source`; seed chỉ ghi
+  ngày **trước hôm nay** (để job ghi được hôm nay). Không ghi seed là `VCB` (sai nguồn).
+
+#### R3-I2 — `FX_CARD_FEE_PERCENT` kiểu `decimal 0..5` **không có** trong hệ tham số
+
+- **Code:** `Shape` chỉ có `int`, `enum`, `int-list` (`parameter-definitions.policy.ts:35-46`); `ParameterValue = number | string | number[]` không kiểm số lẻ.
+- **Hệ quả:** B5 phải thêm kiểu tham số mới (kiểm, mô tả OpenAPI, màn tham số FE, registry) — ngoài ước lượng, dễ làm lệch hệ tham số.
+- **Sửa:** dùng `int` theo **điểm cơ bản**: `FX_CARD_FEE_BP` `0..500` (mặc định 0; 250 = 2,5 %), hoặc `int 0..50` theo phần mười %. `card_fee_percent numeric(5,2)` ở bản ghi giữ được.
+  Thân nộp `exchange.cardFeePercent` do client gửi: kiểm `0..5`, ghi đúng số đã dùng (IT sửa được, như tỷ giá `MANUAL`).
+
+#### R3-I3 — Đổi sang miền thật `@saoviet.novaproj.site` làm mất lớp chặn "miền dành riêng" ở **dev/staging**; dội thư về chính miền gửi của Resend
+
+- **Vị trí:** SPEC §4.6 "Chặn lộ thư" (`MAIL_ALLOWED_RECIPIENTS` bắt buộc **chỉ production**, dev/test "rỗng = mọi nơi" — PLAN I1a), §12.1.
+- **Kích hoạt (_hiện hành_ khi ai đó chạy local/staging với khóa Resend thật):** seed/flow gửi mời, đặt lại mật khẩu, mã ký tới ~40 địa chỉ `@saoviet.novaproj.site` — miền con của
+  `novaproj.site` (miền gửi của Resend). Không có MX ⟹ dội thư hàng loạt ⟹ tỷ lệ bounce cao làm Resend hạn chế/khóa tài khoản ⟹ **thư mã ký trên VPS ngừng** ⟹ Finance không ký được
+  (SPEC không có đường vòng). Có MX/catch-all ⟹ thư (gồm link đặt lại mật khẩu) rơi vào hộp người giữ miền. Trước đây `.example` tự bị hủy nên không có rủi ro này.
+- **Sửa:** bắt buộc `MAIL_ALLOWED_RECIPIENTS` (hoặc `_DOMAINS`) **mọi khi `SMTP_HOST` không phải máy cục bộ** (`localhost`, `127.0.0.1`, `mailpit`), không chỉ khi `NODE_ENV=production`;
+  hoặc mặc định luôn chặn `*.saoviet.novaproj.site` trừ địa chỉ trong danh sách. Thêm test env + dispatcher. Owner xác nhận `saoviet.novaproj.site` **không** có MX (ghi `NOTES.md`).
+
+#### R3-I4 — S3: phạm vi Docs thiếu bộ CSV usage MF-5 ⟹ demo MF-5 khớp danh tính sai
+
+- **Vị trí:** SPEC §12.1, PLAN S3, prompt (a) hàng S3 — Docs chỉ liệt kê `demo/{accounts,README}.md` và `examples/demo-import-vps/**`.
+- **Thực tế (grep):** Docs `API-Integration` có **151 lần / 27 tệp**, gồm `examples/mf5-usage-demo/*.csv` (~70 dòng: seat baseline, báo cáo usage Jira/M365/Figma, `make-mf5-demo.mjs`,
+  `expected-results.md`), `examples/seat-baseline-k2/seat-baseline-k2-sample.csv`, `flows/ai-assist.md` (6), `mobile-api-map.md`, `reference/auth-session.md`,
+  `tools/annotations/auth-session.md`. Usage/seat-baseline import **khớp danh tính theo email** (`licensing/public/account-identifier.policy.ts`, `usage/vendor-import/match/vendor-import-match.policy.ts`)
+  ⟹ seed đổi miền mà CSV giữ `.example` ⟹ mọi dòng thành "danh tính lạ" trong buổi demo MF-5.
+- BE: 19 tệp (SPEC ghi 18 — thiếu `shared-demo-v5/README.md`); `usage.ts:59` `saoviet-old.example` giữ nguyên là đúng (danh tính cũ cố ý lạ).
+- **Sửa:** S3 liệt kê đủ Docs trên (hoặc "mọi tệp trong `API-Integration` trừ `changes/` lịch sử"), sinh lại `make-mf5-demo.mjs` thay vì sửa tay CSV; ghi kiểm tra: import thử bộ MF-5 trên
+  DB seed mới ⟹ không dòng "lạ" ngoài dòng cố ý. Ngoài repo: dữ liệu e2e `NOTE MD/e2e-w5/**` và trang đăng nhập FE (nếu gợi ý tài khoản demo) cần điều phối soát. VPS: seed lại **trên DB trống**
+  (installation tìm Super Admin theo email cũ — chạy trên DB cũ sẽ xung đột).
+
+#### R3-I5 — Q-1 "Owner chốt lần 3" mâu thuẫn với luật thuế SPEC 2.2
+
+- **Vị trí:** DECISIONS "lần 3": "thuế in trên hóa đơn ⟹ không khấu trừ… (Owner: **không dùng khai báo hồ sơ thuế nhà cung cấp**, thuế chỉ tính sau hóa đơn)". SPEC §3.5 luật thuế vẫn có
+  bước 2–3 dùng hồ sơ đã khai (`TAX_PROFILE`, `TAX_PROFILE_UNMATCHED`) và câu "Finance khai hồ sơ là hết lệch"; OPEN-QUESTIONS Q-1 giữ chữ cũ; SPEC không nhắc "lần 3".
+- **Hệ quả:** hai cách đọc cho B6: (i) **luôn** không khấu trừ, bỏ bước 2–3 và `basis TAX_PROFILE`; (ii) giữ bước 2–3 khi có hồ sơ. Số tiền khác nhau (GTGT khấu trừ không vào thực chi).
+- **Sửa:** Owner nói rõ (i) hay (ii); khuyến nghị **(i)** đúng chữ Owner và đơn giản hơn (bỏ `invoice-tax-classification` bước 1–3, `classifyTaxes` không cần `profile`, xóa
+  "Finance khai hồ sơ là hết lệch"). Cập nhật SPEC §3.5, Q-1, QĐ-INV2, test 5 ca thuế. Chặn **B6** (phần b) — không chặn phần (a).
+
+### 3. Minor
+
+| # | Vị trí | Vấn đề ⟹ sửa |
+| - | ------ | ------------ |
+| R3-M1 | §3.6(1) "BullMQ thử lại 5 lần" + khuôn `nightly-maintenance` | Khuôn này là `setTimeout` trong tiến trình (`worker/nightly-maintenance.timer.ts`), không qua BullMQ; worker chạy chế độ poll (không Redis) thì không có retry BullMQ. Ghi rõ: retry trong tiến trình (10/20/40/80/160 phút), một lượt chạy tại một thời điểm |
+| R3-M2 | §3.6(1)(2) | JSON và XML ở **hai host khác** (`www.` và `portal.vietcombank.com.vn`) ⟹ "đúng host cấu hình" cần **hai** biến/host; "mỗi lượt một request" nhưng dự phòng XML là request thứ hai — ghi "tối đa một request mỗi nguồn". `fetch` mặc định theo chuyển hướng ⟹ đặt `redirect: 'error'`; giới hạn 64 KiB phải đọc theo luồng (dừng khi vượt), không đọc hết rồi đo |
+| R3-M3 | §3.6(2) XML `DateTime` | `12/2/2026 3:58:02 PM` là **M/d/yyyy** kiểu Mỹ — ghi rõ định dạng, nếu không parse nhầm ngày/tháng (an toàn vì lệch ⟹ bỏ cả lượt, nhưng sẽ hỏng âm thầm mỗi ngày) |
+| R3-M4 | §3.6(2) ±20 % | Mốc so là "VCB gần nhất đã lưu": nếu dòng đầu tiên sai (qua được khoảng 1–1 000 000) thì mọi số đúng sau đó bị từ chối mãi. So với **trung vị 5 dòng VCB gần nhất trong 30 ngày**; không có ⟹ chỉ áp khoảng; ≥ 3 lượt liền bị từ chối ⟹ Audit cảnh báo riêng |
+| R3-M5 | §3.6(1) | `exchange_rates.organization_id` bắt buộc: job ghi cho **mỗi** tổ chức (một bản cài có một tổ chức — ghi rõ lặp theo tổ chức, Audit `organizationId` theo tổ chức). Chạy lúc khởi động worker mỗi lần deploy/restart: tôn trọng 5 phút/lần bằng mốc lần gọi cuối (đọc từ Audit/bảng), tránh vòng restart |
+| R3-M6 | §12 hàng "Email demo thật" | Còn chữ "các tài khoản khác giữ `.example`" — mâu thuẫn §12.1 (đổi miền) |
+| R3-M7 | §3.7.3 EV-15…17, §3.2.3 | Mẫu dựng đánh `constructed: true`: báo cáo eval tách số liệu mẫu dựng khỏi mẫu giả lập/thật; ngưỡng deploy tính trên cả hai nhưng ghi riêng. PLAN S2 và §3.2.3 còn ghi "EV-01…EV-14"/"≥ 14" — cập nhật 17 |
+| R3-M8 | PLAN S1 Deps `I1b` | S1 chạy trên DB Docker tạm, không cần Owner cấu hình VPS ⟹ bỏ phụ thuộc I1b (giữ S3) để không chặn seed vì việc tay của Owner |
+| R3-M9 | PLAN ước lượng | B5 5 h thấp (job + timer + 2 parser an toàn + env + tham số + Audit + integration nguồn giả + migration enum) ⟹ ~7 h; tổng ~69 h |
+
+### 4. `MAIL_ALLOWED_RECIPIENTS` bắt buộc production; giữ Resend; Q-9 = C
+
+- Bắt buộc ở production: đúng (CI chạy `NODE_ENV: development`, `.github/workflows/ci.yml:159` ⟹ không làm đỏ CI). Lệnh CLI trên VPS (seed, migrate, `ops:*`) dùng cùng `.env.app` ⟹ phải có biến
+  trước khi chạy bất kỳ lệnh nào — ghi vào `containers.md` (I1b). Mở rộng điều kiện theo R3-I3.
+- Giữ Resend: hợp, không đổi code gửi. Hai hộp thật + allowlist địa chỉ ⟹ link đặt lại mật khẩu chỉ tới hai hộp demo; mọi tài khoản khác bị chặn trước khi gửi (không lộ).
+- Q-9 = C: SPEC §3.5 `servicePeriodMonth` đúng chữ Owner lần 3 (kỳ chờ sớm nhất ⟹ tháng ngày hóa đơn ⟹ luôn `CHECK`). Không có vấn đề mới.
+
+### 5. PLAN 24 task (~67 h) và prompt Neon
+
+- Ánh xạ đủ; thứ tự đúng (B10 sau B5 + B9; S2 sau B4; AI3 chép mẫu từ B4; CI bốn lượt hợp lý).
+- **Prompt (a):** thêm vào trước khi dán — (1) B5 dùng tham số `int` (R3-I2) và chọn tỷ giá mọi nguồn (R3-I1); (2) I1a điều kiện bắt buộc allowlist theo `SMTP_HOST` (R3-I3);
+  (3) S3 danh sách Docs đủ (R3-I4) — prompt hiện để Neon "ghi vào báo cáo để điều phối sửa" phần Docs: chấp nhận được, nhưng phải kèm danh sách 27 tệp và việc sinh lại MF-5.
+- **Prompt (b):** thêm điều kiện mở **B6**: Owner trả R3-I5 (Q-1 lần 3). S1: bỏ điều kiện I1b (R3-M8).
+
+### 6. Chưa xác minh
+
+Không gọi VCB (tham số `date`, `Content-Type`, giờ cập nhật dựa vào SPEC). Không kiểm DNS/MX của `saoviet.novaproj.site` và chính sách bounce của Resend (R3-I3 nêu theo hành vi
+thường gặp của nhà cung cấp thư). Không chạy test.

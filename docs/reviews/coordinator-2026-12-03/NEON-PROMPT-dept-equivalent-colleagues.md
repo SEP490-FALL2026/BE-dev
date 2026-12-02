@@ -1,4 +1,5 @@
 # Prompt cho Neon — PR #133 lượt 2: sửa S-5 + "phòng đã có" chỉ đếm đồng nghiệp + chạy lại nhóm B
+> **Người làm: Owner (qua Neon)**
 
 > Owner dán nguyên văn phần dưới vào Neon. Cần Docker Desktop cho phần chạy lại B. Thay cho bản trước của file này.
 
@@ -15,6 +16,7 @@ Làm trong worktree `D:/FPT/FALL2026/Code/ai-postcheck` (nhánh `fix/ai-dept-equ
 ## Việc 1 — sửa S-5 (commit riêng, TDD trước)
 
 `quotesTool` (`src/modules/ai-assist/decision-analysis*/analysis-tool-names.policy.ts`) so trên chuỗi đã bỏ dấu nên "gọi Teams"/"bạn team" khớp neo `goi Teams`/`ban Teams` của gói "Canva (plan: Teams)". Sửa **chỉ thân `quotesTool`**, giữ chữ ký:
+
 - tính bản giữ dấu thẳng hàng với `source`: `marked = fold(reason, true).replace(/[\p{Pd}\s]+/gu, ' ').trim()`;
 - neo có tên bắt đầu `goi ` hoặc `ban ` chỉ được chấp nhận khi `keepsPlanPrefix(marked.slice(index, end))` đúng (đoạn gốc là "gói"/"bản" có dấu); nếu `marked.length !== source.length` ⟹ bỏ mọi neo tiền tố;
 - neo khác giữ nguyên; `allowsAnchor` vẫn chạy trên `source`. Áp cho CONSISTENT và CONTRADICTS, mọi loại fact.
@@ -34,7 +36,7 @@ Kiểm nhanh: `pnpm typecheck`, eslint theo file đổi, `pnpm rules:check`, `pn
 
 1. `D:/FPT/FALL2026/NOTE MD/e2e-w5/w8/data/expect-lib.mjs`: kỳ vọng `DEPT_HAS_EQUIVALENT` theo luật đồng nghiệp; N02 và X09 nhận `CONSISTENT|SILENT` ở fact này (quyết định điều phối 03/12: dao động model 4B, quan hệ không hiện trên thẻ). Ghi vào README mục ghi chú 03/12 và vào báo cáo.
 2. Lưu trữ dữ liệu lượt 03/12 (`pre-w*`, `post-w*`, `expect-b*`, `state*`, `results-b*`) vào `data/archive-2026-12-03/` trước khi chạy.
-3. Chạy lại **chỉ nhóm B** đúng như `NEON-PROMPT-e2e-rerun-b.md` (cùng thư mục) — worktree mới từ tip PR #133, compose `slm-e2e` DB mới, seed v5b, `.env` từ BE chính (không in token), setup `--verify`, `predict-b --write`, 3 wave pre ⟹ freeze ⟹ MODEL ⟹ score, routes, B-seed. Không `--force`. Đọc `expect-b.drift.json` và liệt kê các ca đổi tập fact do luật đồng nghiệp (vd N03/X13).
+3. Chạy lại **chỉ nhóm B** đúng như `NEON-PROMPT-e2e-rerun-b.md` (trong `D:/FPT/FALL2026/Code/specs-1203/docs/reviews/coordinator-2026-12-03/`, hoặc `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management show origin/docs/specs-2026-12-03:docs/reviews/coordinator-2026-12-03/NEON-PROMPT-e2e-rerun-b.md`) — worktree mới từ tip PR #133, compose `slm-e2e` DB mới, seed v5b, `.env` từ BE chính (không in token), setup `--verify`, `predict-b --write`, 3 wave pre ⟹ freeze ⟹ MODEL ⟹ score, routes, B-seed. Không `--force`. Đọc `expect-b.drift.json` và liệt kê các ca đổi tập fact do luật đồng nghiệp (vd N03/X13).
 4. Viết `RESULTS-B-2026-12-03-r2.md` (chỉ số, cổng cứng, ca sai + nguyên nhân, số lần gọi model; dừng nếu > 120). Dọn: dừng API/worker, `docker compose -p slm-e2e --profile storage down -v`, gỡ worktree, xóa `.env.seed.e2e`.
 
 ## Báo cáo cho điều phối (Claude)
