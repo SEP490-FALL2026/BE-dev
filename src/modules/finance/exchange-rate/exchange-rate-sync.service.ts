@@ -282,6 +282,7 @@ export class ExchangeRateSyncService implements OnModuleDestroy {
       rateDate: parsed.rateDate,
       recorded,
       skipped,
+      recordedCurrencies: accepted.map((a) => a.currency).join(','),
     });
     return { recorded, skipped };
   }
@@ -318,7 +319,7 @@ export class ExchangeRateSyncService implements OnModuleDestroy {
         tx,
         organizationId,
         ['EXCHANGE_RATE.FETCH_REJECTED', 'EXCHANGE_RATE.FETCHED'],
-        { limit: 10 },
+        { limit: 50 },
       ),
     );
     let count = 0;
@@ -326,7 +327,8 @@ export class ExchangeRateSyncService implements OnModuleDestroy {
       if (row.action === 'EXCHANGE_RATE.FETCH_REJECTED') {
         if ((row.after as { currency?: unknown } | null)?.currency === currency) count += 1;
       } else {
-        break;
+        const recorded = (row.after as { recordedCurrencies?: unknown } | null)?.recordedCurrencies;
+        if (typeof recorded === 'string' && recorded.split(',').includes(currency)) break;
       }
     }
     return count;

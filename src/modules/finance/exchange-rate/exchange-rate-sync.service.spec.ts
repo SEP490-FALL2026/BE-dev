@@ -32,7 +32,6 @@ function makeHarness() {
   const recordedRows: Array<{ currency: string; rateDate: string; rate: string; source: string }> = [];
   const audits: Array<{ action: string; after: unknown }> = [];
   let recentVcb: Prisma.Decimal[] = [];
-  let consecutiveRejects = 0;
   let lastOutbound: Date | null = null;
   let existing = new Set<BusinessDate>();
   let notPublished = new Set<BusinessDate>();
@@ -64,12 +63,8 @@ function makeHarness() {
           [...notPublished].map((rateDate) => ({ action: 'EXCHANGE_RATE.NOT_PUBLISHED', after: { rateDate } })),
         );
       }
-      return Promise.resolve(
-        Array.from({ length: consecutiveRejects }, () => ({
-          action: 'EXCHANGE_RATE.FETCH_REJECTED',
-          after: { currency: 'USD' },
-        })),
-      );
+      const matching = [...audits].reverse().filter((a) => actions.includes(a.action));
+      return Promise.resolve(matching);
     }),
   } as unknown as AuditApi;
 
@@ -101,9 +96,6 @@ function makeHarness() {
     getNonWorkingDates,
     setRecentVcb: (vals: string[]) => {
       recentVcb = vals.map((v) => new Prisma.Decimal(v));
-    },
-    setConsecutiveRejects: (n: number) => {
-      consecutiveRejects = n;
     },
     setLastOutbound: (d: Date | null) => {
       lastOutbound = d;
@@ -217,25 +209,41 @@ describe('ExchangeRateSyncService', () => {
     expect(h.audits.map((a) => a.action)).toEqual(['EXCHANGE_RATE.FETCHED']);
   });
 
-  it('rejects >20% deviation and emits FETCH_REJECTED_REPEATEDLY on 3rd consecutive reject', async () => {
+  it('rejects >20% deviation and emits FETCH_REJECTED_REPEATEDLY on 3rd consecutive reject across FETCHED cycles (M-1)', async () => {
     const h = makeHarness();
     h.setRecentVcb(['25000', '25100', '25200', '25300', '25400']);
-    h.setConsecutiveRejects(3);
+    let day = 1;
     h.service.withDeps({
-      now: () => new Date('2026-12-02T10:00:00Z'),
+      now: () => new Date(`2026-12-0${day}T10:00:00Z`),
       fetchFn: () =>
         Promise.resolve(
-          makeResponse(JSON.stringify({ Date: '2026-12-02', Data: [{ currencyCode: 'USD', sell: '35,000.00' }] })),
+          makeResponse(
+            JSON.stringify({
+              Date: `2026-12-0${day}`,
+              Data: [
+                { currencyCode: 'USD', sell: '35,000.00' },
+                { currencyCode: 'EUR', sell: '28,100.00' },
+              ],
+            }),
+          ),
         ),
     });
 
-    const res = await h.service.syncDate(ORG_ID, '2026-12-02', 'DAILY');
-    expect(res).toEqual({ recorded: 0, skipped: 1 });
-    expect(h.audits.map((a) => a.action)).toEqual([
-      'EXCHANGE_RATE.FETCH_REJECTED',
-      'EXCHANGE_RATE.FETCH_REJECTED_REPEATEDLY',
-      'EXCHANGE_RATE.FETCHED',
-    ]);
+    await h.service.syncDate(ORG_ID, '2026-12-01', 'DAILY');
+    expect(h.audits.map((a) => a.action)).not.toContain('EXCHANGE_RATE.FETCH_REJECTED_REPEATEDLY');
+
+    day = 2;
+    await h.service.syncDate(ORG_ID, '2026-12-02', 'DAILY');
+    expect(h.audits.map((a) => a.action)).not.toContain('EXCHANGE_RATE.FETCH_REJECTED_REPEATEDLY');
+
+    day = 3;
+    const res = await h.service.syncDate(ORG_ID, '2026-12-03', 'DAILY');
+    expect(res).toEqual({ recorded: 1, skipped: 1 });
+    expect(h.audits.filter((a) => a.action === 'EXCHANGE_RATE.FETCH_REJECTED_REPEATEDLY')).toHaveLength(1);
+    expect(h.audits.find((a) => a.action === 'EXCHANGE_RATE.FETCH_REJECTED_REPEATEDLY')?.after).toEqual({
+      currency: 'USD',
+      count: 3,
+    });
   });
 
   it('falls back to XML on daily JSON failure', async () => {
