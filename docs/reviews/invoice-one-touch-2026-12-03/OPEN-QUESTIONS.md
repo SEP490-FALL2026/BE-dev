@@ -1,4 +1,4 @@
-# Câu hỏi Owner — gói invoice-one-touch 2.1
+# Câu hỏi Owner — gói invoice-one-touch 2.2
 
 ## Đã chốt (03/12/2026, `coordinator-2026-12-03/DECISIONS.md:15-20`)
 
@@ -14,7 +14,21 @@
 | Q-8 | Đếm hạn ký                            | **A:** tham số 5 ngày làm việc, không đếm ngày nộp, nhắc một lần                                                                                                                                                                                                                                                                                                                                                                                             |
 | Q-9 | Hóa đơn không in kỳ                   | **C (mới, theo review I7):** lấy **kỳ chưa có hóa đơn sớm nhất của đích**; không có thì tháng ngày hóa đơn; luôn tô kiểm (tránh hóa đơn tháng 12 xuất tháng 1 bị đẩy sang năm sau)                                                                                                                                                                                                                                                                           |
 
-## Còn mở (nhỏ, không chặn phần (a) của prompt code)
+## Owner chốt lần 2 (03/12 chiều, `coordinator-2026-12-03/DECISIONS.md` mục "Owner chốt lần 2") — thay các dòng trên khi mâu thuẫn
+
+| #          | Chốt                                                                                                                                                                                                                                                                                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q-2 + Q-10 | **Không ai nhập tỷ giá.** Job nền lấy tỷ giá **bán** công khai Vietcombank mỗi ngày vào `exchange_rates` (nguồn `VCB`); tỷ giá gần nhất ≤ 7 ngày trước ngày hóa đơn; không có ⟹ ô VND trống cho IT nhập; AI chọn sẵn loại tiền (IT sửa); hóa đơn ghi tỷ giá + nguồn + ngày. Không màn nhập tỷ giá cho Finance (nhập tay khi thiếu ngày là tùy chọn sau) — SPEC §3.6 |
+| Q-11       | Dựng mẫu Zoom/Canva/Adobe từ bố cục công khai cho eval (EV-15…17), ghi rõ **mẫu dựng**                                                                                                                                                                                                                                                                              |
+| Q-12       | **Giữ Resend** (`smtp.resend.com`, người gửi `@novaproj.site`, SPF/DKIM đã có), không đổi code gửi                                                                                                                                                                                                                                                                  |
+| Q-13       | Hai hộp thư thật khác nhau cho `NV-FIN1` (Owner giữ, 2FA) và `NV-ITA2`; `MAIL_ALLOWED_RECIPIENTS` đúng hai địa chỉ (bắt buộc ở production)                                                                                                                                                                                                                          |
+| Q-14       | **B:** `FX_CARD_FEE_PERCENT` (Finance, 0–5 %, mặc định 0) cộng vào số VND quy đổi; IT sửa được                                                                                                                                                                                                                                                                      |
+| Mới        | Đổi miền email seed demo `@saoviet.example` ⟹ `@saoviet.novaproj.site`; thư tới địa chỉ ngoài allowlist chặn trước khi gửi (PLAN S3)                                                                                                                                                                                                                                |
+
+**Không còn câu hỏi mở.** Ghi chú vận hành: `purchaseInvoiceConfirm` cần body ⟹ FE ký lên cùng đợt BE; thư không tới ⟹ Finance chưa ký được (không đường vòng); tham số `date` của API JSON VCB
+chưa xác minh với ngày quá khứ ⟹ job chỉ lấy "hôm nay", không bù ngày đã lỡ (thiếu ngày ⟹ dùng ngày gần nhất trong 7 ngày).
+
+## Lịch sử — câu đã mở ở bản 2.1 (đã trả lời ở bảng trên)
 
 **Xác nhận Q-2:** diễn giải "tự quy đổi theo bảng tỷ giá Finance nhập theo ngày (dùng lại bảng `exchange_rates`), tỷ giá ≤ 7 ngày trước ngày hóa đơn, `RATE_TABLE` phải đúng số bảng, IT sửa được" — Owner xác nhận khi đọc SPEC 2.1.
 

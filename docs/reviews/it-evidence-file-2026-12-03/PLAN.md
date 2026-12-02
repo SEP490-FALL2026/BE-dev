@@ -1,4 +1,4 @@
-# PLAN 2.1 — Bằng chứng của IT Admin: tệp bắt buộc (it-evidence-file)
+# PLAN 2.2 — Bằng chứng của IT Admin: tệp bắt buộc (it-evidence-file)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: `superpowers:executing-plans` (một chat Sonnet tuần tự, memory `feedback_code_pipeline_sonnet`) hoặc
 > `superpowers:subagent-driven-development`; mỗi task code đọc `superpowers:test-driven-development` + `agent-skills:incremental-implementation`; migration theo
@@ -8,7 +8,7 @@
 > **Skill đã đọc khi viết:** `superpowers:writing-plans`, `agent-skills:planning-and-task-breakdown`, `agent-skills:spec-driven-development`,
 > `superpowers:verification-before-completion`. Bản 2.0 áp `REVIEW-opus.md` (xem `REVIEW-APPLIED.md`).
 
-**Goal:** 28 chỗ IT Admin ghi bằng chứng/kết quả (22 route) đòi ≥ 1 tệp, chữ tùy chọn, thiếu tệp trả `EVIDENCE_FILE_REQUIRED`.
+**Goal:** 31 chỗ IT Admin ghi bằng chứng/kết quả (25 route) đòi ≥ 1 tệp, chữ tùy chọn, thiếu tệp trả `EVIDENCE_FILE_REQUIRED`.
 
 **Architecture:** lỗi + hàm kiểm ở `src/core/evidence/`, ánh xạ ở `src/infrastructure/http/errors/evidence-errors.ts`; chủ tệp mới là cặp cột
 `evidence_owner_kind/evidence_owner_id` trên `document_attachments` với `CatalogApi.attachEvidence`; mỗi service gọi `requireEvidenceFiles` trong giao dịch sau
@@ -16,7 +16,7 @@ kiểm khung rồi gắn tệp; migration chỉ thêm và nới.
 
 **Tech Stack:** NestJS + zod, Prisma + SQL tay, Jest (unit/http/gates local; integration/e2e/flows trên CI GitHub).
 
-**Spec:** `SPEC.md` 2.1 cùng thư mục (áp `REVIEW-opus.md` lượt 1 + lượt 2). **Mặc định chờ Owner xác nhận:** `OPEN-QUESTIONS.md` D-1…D-6 — task chịu ảnh hưởng ghi `[D-n]`.
+**Spec:** `SPEC.md` 2.2 cùng thư mục (áp `REVIEW-opus.md` lượt 1 + lượt 2). **Owner chốt 03/12** (`coordinator-2026-12-03/DECISIONS.md:41`): D-1, D-2 hẹp, D-5, D-6 hẹp; **D-3 đổi — sửa dữ liệu nhập sai cũng bắt buộc tệp**; task chịu ảnh hưởng ghi `[D-n]`.
 
 ## Global Constraints
 
@@ -96,7 +96,7 @@ T4…T14 chỉ cần T1–T3; các nhánh song song được nếu hai người 
 
 - [ ] Test đỏ (integration): cặp chủ phải cùng null/cùng có; `DEVICE_EVIDENCE` + kind `SAAS_ISSUE` ⟹ `23514`; mỗi CHECK nới ở SPEC §6.1 M3 nhận hàng chữ `NULL`, vẫn chặn chữ `'  '`.
 - [ ] Lấy văn bản `pg_get_constraintdef` thật trên DB tạm trước khi viết anchor (anchor bỏ vế `ALREADY_GONE` gồm `" AND "` đứng trước). `managed_devices_retired_complete`: **giữ** vế `retirement_kind`; `seat_changes_note_check`: bỏ **cả** vế
-      `(source <> 'VENDOR_RECORD' AND refunded_seat_change_id IS NULL) OR note IS NOT NULL` (SPEC §6.1). `license_keys` không có cột note ⟹ không migration cho K1. Thêm CHECK
+      `(source <> 'VENDOR_RECORD' AND refunded_seat_change_id IS NULL) OR note IS NOT NULL` (SPEC §6.1); thêm nới `saas_issues_duplicate_has_original` (giữ vế `duplicate_of_id`) và `managed_devices_void_complete` (giữ vế `voided_by_app_user_id` và vế loại trừ retired) [D-3]; purpose SaaS tên `SAAS_ISSUE_EVIDENCE`. `license_keys` không có cột note ⟹ không migration cho K1. Thêm CHECK
       `evidence_owner_kind IS NULL OR purpose IN (8 mục đích mới)`; index `(evidence_owner_kind, evidence_owner_id, attached_at)`.
 - [ ] Unit `contract.policy.spec.ts`: mục đích mới chỉ IT Admin, nhận WebP; `pnpm prisma generate && pnpm typecheck && pnpm test:gates`; commit.
 
@@ -203,32 +203,32 @@ ném `EvidenceFileRequiredError(...CANCELLATION_EVIDENCE_SPEC)`; (3) có tệp �
 - [ ] Test đỏ: mỗi route không tệp ⟹ mã chung `DEVICE_EVIDENCE`; `NOT_REMOVABLE` không note + tệp ⟹ OK; `NOT_RECOVERED` không reason + tệp ⟹ OK; H3 tệp gắn máy cũ; audit có `evidenceDocumentIds`.
 - [ ] Code (chủ `MANAGED_DEVICE` sau khóa máy; đăng ký `EvidenceReadAccess`) ⟹ PASS ⟹ **Step "bật"** (bỏ `…SOFTWARE_REMOVAL_NOTE_REQUIRED`) ⟹ commit.
 
-### T12: H5–H7 loại máy, đổi người giữ, tình trạng (M, 2 h) — SPEC H5–H7 [D-2]
+### T12: H5–H8 loại máy, đổi người giữ, tình trạng, hủy bản ghi nhập sai (M, 2.5 h) — SPEC H5–H8 [D-2, D-3]
 
-**Files:** `devices/lifecycle/{retirement,holder-change,condition}.service.ts`, `lifecycle.dto.ts:15-45`; spec. `deviceVoid` (`void.service.ts`) **không đổi** [D-3];
+**Files:** `devices/lifecycle/{retirement,holder-change,condition}.service.ts`, `lifecycle.dto.ts:15-45,78-80`, `void.service.ts` (`deviceVoid` **bắt buộc tệp** [D-3], `reason` tùy chọn); spec.
 `deviceStopRequestComplete` **không đổi** [D-4, M2-1].
 
-- [ ] Test đỏ: 3 route không tệp ⟹ mã chung; retire không reason + tệp ⟹ OK; void, dừng thu thập không đòi. Code ⟹ PASS ⟹ **Step "bật"** ⟹ commit.
+- [ ] Test đỏ: 4 route không tệp ⟹ mã chung; retire/void không reason + tệp ⟹ OK; dừng thu thập không đòi. Code ⟹ PASS ⟹ **Step "bật"** ⟹ commit.
 
 ## SaaS, key/ghế
 
-### T13: S1 đóng phiếu SaaS + người báo xem tệp + câu chuẩn (M, 3 h) — SPEC S1, §5.4, EF-S [D-5]
+### T13: S1 đóng phiếu SaaS + S2 đánh dấu trùng + người báo xem tệp + câu chuẩn (M, 3.5 h) — SPEC S1, S2, §5.4, EF-S, EF-S2 [D-3, D-5]
 
 **Files:** `licensing/saas-issue/saas-issue.dto.ts:45-51,109-130`, `saas-issue.policy.ts:105-120` (bỏ `RESOLUTION_REQUIRED`), `saas-issue-handling.service.ts:55-110` (`:77` đặt `resolvedAt/reopenUntil`
 không phụ thuộc `resolution`; `:85` thân `message ?? resolution ?? null`), `saas-issue.mapper.ts:48`, `saas-issue-view.service.ts` (câu chuẩn khi entry `RESOLVED` có `body null`),
 `saas-issue-sweep.service.ts:103-113` (spec với `resolution NULL`), `saas-issues.controller.ts:142-305` (+ 2 route đọc người báo), `saas-issue.http-errors.ts`, `saas-issue.repo.ts:84,219`; spec.
-`saasIssueMarkDuplicate` không đổi [D-3].
+`saasIssueMarkDuplicate` (`saas-issue.dto.ts:52`, service đánh dấu trùng, `saas-issues.controller.ts:311-347`) **bắt buộc tệp** [D-3], `reason` tùy chọn, purpose `SAAS_ISSUE_EVIDENCE`; thêm ca test: không tệp ⟹ mã chung; tệp không reason ⟹ `DUPLICATE`.
 
 - [ ] Test đỏ: không tệp ⟹ mã chung; có tệp không chữ ⟹ `RESOLVED`, `reopenUntil` đặt, entry `body null`; đọc entry `Accept-Language: vi` ⟹ câu vi, `en` ⟹ câu en; người báo list + link tệp OK, nhân viên khác 404; sweep đóng được.
 - [ ] Code (chủ `SAAS_ISSUE` sau khóa phiếu `issues.lock`; đăng ký `EvidenceReadAccess`) ⟹ PASS ⟹ **Step "bật"** ⟹ commit.
 
-### T14: K1–K3 key và ghế (M, 2 h) — SPEC K1–K3, EF-K [D-2]
+### T14: K1–K4 key và ghế (M, 2.5 h) — SPEC K1–K4, EF-K [D-2, D-3]
 
 **Files:** `licensing/license-key/{license-key.dto.ts:37-40,license-key.service.ts,license-keys.controller.ts:243-,license-key.http-errors.ts}`,
 `catalog/subscription-line/correction/{subscription-line-correction.dto.ts:26-32,subscription-line-correction.service.ts,subscription-line-seats.controller.ts:86-,subscription-line-correction.http-errors.ts}`,
-`licensing/seat-purchase/{seat-purchase.dto.ts:24-50,seat-purchase-route.service.ts:53-,seat-purchases.controller.ts:23-}`; spec. `subscriptionLineSeatCorrection` không đổi [D-3]. K3: mô tả OpenAPI "xác nhận đơn hàng của hãng, không phải hóa đơn" (L2-3). Đăng ký `EvidenceReadAccess` `LICENSE_KEY`, `SUBSCRIPTION_LINE`.
+`licensing/seat-purchase/{seat-purchase.dto.ts:24-50,seat-purchase-route.service.ts:53-,seat-purchases.controller.ts:23-}`; spec. `subscriptionLineSeatCorrection` (`subscription-line-correction.dto.ts:13-24`, `subscription-line-seats.controller.ts:33-`) **bắt buộc tệp** [D-3], `note` tùy chọn. K3: mô tả OpenAPI "xác nhận đơn hàng của hãng, không phải hóa đơn" (L2-3). Đăng ký `EvidenceReadAccess` `LICENSE_KEY`, `SUBSCRIPTION_LINE`.
 
-- [ ] Test đỏ: 3 route không tệp ⟹ mã chung (`LICENSE_KEY_EVIDENCE`, `SEAT_CHANGE_EVIDENCE`); có tệp không note ⟹ OK; correction không đòi. Code ⟹ PASS ⟹ **Step "bật"** ⟹ commit.
+- [ ] Test đỏ: 4 route không tệp ⟹ mã chung (`LICENSE_KEY_EVIDENCE`, `SEAT_CHANGE_EVIDENCE`); có tệp không note ⟹ OK. Code ⟹ PASS ⟹ **Step "bật"** ⟹ commit.
 
 ### Checkpoint CK-1
 
@@ -265,10 +265,11 @@ khi body không có trường này (có `[]` thì giữ `[]`). Kho nạp ngay kh
 
 - [ ] Như T17 cho danh sách nghỉ việc/gia hạn (gồm flows `mf2-*`, `mf5-rightsizing-edges`). Commit.
 
-### T19: Đổi kỳ vọng — thiết bị, SaaS, key/ghế (M, 4.5 h) — SPEC §11.2 (c)
+### T19: Đổi kỳ vọng — thiết bị, SaaS, key/ghế, sửa nhập sai (M, 7 h — có thể tách T19a/T19b nếu quá một phiên) — SPEC §11.2 (c)
 
 - [ ] Như T17 cho danh sách thiết bị/SaaS/key/ghế (gồm `mf3-transfer`, `devices-routes.http-spec`, `saas-issues.http-spec`, `seat-*`, và nhóm L2-6: `licensing/renewal-carry-purchase`,
-      `requests/invoice-discrepancy`, `usage/vendor-account-review`, `licensing/my-software-http`, các file catalog gọi `…/purchases`). Ước lượng 4.5 h. Commit.
+      `requests/invoice-discrepancy`, `usage/vendor-account-review`, `licensing/my-software-http`, các file catalog gọi `…/purchases`), và nhóm D-3 (SPEC §11.2 "Sửa nhập sai": `seat-corrections`, `/voids`, `/duplicate`,
+      gồm `organization/department-it-substitute`). Ước lượng 7 h. Commit.
 
 ### T20: Test mới — provisioning, đóng Request, ca ngoài quy trình, ràng buộc (M, 3 h) — SPEC §11.1, EF-01…06, EF-P, EF-R, EF-O
 
@@ -277,17 +278,17 @@ khi body không có trường này (có `[]` thì giữ `[]`). Kho nạp ngay kh
 - [ ] Mỗi route: chỉ chữ; `[]`; tệp không chữ; tác vụ không tồn tại không tệp ⟹ 404; tệp của IT khác ⟹ `EVIDENCE_FILE_INVALID NOT_FOUND`; 4 tệp ⟹ `TOO_MANY`; dữ liệu cũ đọc được.
       Đóng Request `PENDING`, dòng chưa `EXECUTING`, chuyển phòng `QUEUED` — không tệp ⟹ mã chung; có tệp ⟹ tệp `READY` chủ `ACCESS_REQUEST`, đọc bằng Super Admin qua `/evidence-files` (L-3). Commit.
 
-### T21: Test mới — nghỉ việc, gia hạn, thiết bị, SaaS, key/ghế (M, 3.5 h) — SPEC EF-B, EF-G, EF-H, EF-S, EF-K
+### T21: Test mới — nghỉ việc, gia hạn, thiết bị, SaaS, key/ghế (M, 4.5 h) — SPEC EF-B, EF-G, EF-H, EF-S, EF-S2, EF-K (gồm ca D-3)
 
 **Files:** `test/integration/{personnel/it-evidence-offboarding,licensing/it-evidence-renewal,devices/it-evidence-devices,licensing/it-evidence-saas,licensing/it-evidence-keys-seats}.integration-spec.ts`.
 
-- [ ] Mỗi file: chỉ chữ ⟹ mã chung; có tệp không chữ ⟹ OK + cột chữ `NULL`; tệp sai mục đích ⟹ `EVIDENCE_FILE_INVALID PURPOSE_MISMATCH`; ngoại lệ D-3 không đòi. Commit.
+- [ ] Mỗi file: chỉ chữ ⟹ mã chung; có tệp không chữ ⟹ OK + cột chữ `NULL`; tệp sai mục đích ⟹ `EVIDENCE_FILE_INVALID PURPOSE_MISMATCH`; ca D-3 (void, trùng, sửa số ghế) đòi tệp như mọi chỗ. Commit.
 
 ### T22: Seed v5b (M, 3 h) — SPEC §10
 
 **Files:** `src/cli/seed/steps/pdf-builders.ts` (`evidencePdf`), `file-kit.ts:40-56` (`uploadEvidence`, union purpose), `request-actions.ts:468-482` (`cancelForDeparture` `:531-536` **không đổi**), `returns.steps.ts:83-96`,
 `personnel.steps.ts:162-164`, `renewals.steps.ts:47-62`, `fixture/shared-demo-v5/service.ts:72-78`, `devices.steps.ts:241,248`, `device-new.steps.ts:97` (`device-stops.steps.ts:17` **không đổi**),
-`saas-issues.steps.ts:108-111`; spec seed tương ứng.
+`saas-issues.steps.ts:108-111,125-128` (S05 `RESOLVED` và phiếu `DUPLICATE`); spec seed tương ứng.
 
 **Produces:** `evidencePdf(spec: { marker: string; key: string; title: string; detail: string; on: string }): Promise<BuiltPdf>`;
 `uploadEvidence(ctx, email, purpose: EvidencePurposeName, spec): Promise<string>`.
@@ -308,16 +309,15 @@ khi body không có trường này (có `[]` thì giữ `[]`). Kho nạp ngay kh
 
 ## Rủi ro
 
-| Rủi ro                                               | Mức | Giảm                                                                                 |
-| ---------------------------------------------------- | --- | ------------------------------------------------------------------------------------ |
-| ~90 file test đỏ cùng lúc che lỗi thật               | Cao | T15 trước; CK-2 ghi danh sách đỏ, đối chiếu SPEC §11.2                               |
-| FE chưa xong 16 màn ⟹ IT không ghi được trên demo    | Cao | Mặc định cùng đợt; nếu chậm: expand-contract theo Step "bật" (Global Constraints)    |
-| Anchor CHECK khác văn bản chuẩn hóa ⟹ migration dừng | TB  | Lấy văn bản thật ở T2; đếm anchor = 1                                                |
-| Rollback app sau khi có purpose mới ⟹ 500            | TB  | Runbook §6.2: rollback kèm DB snapshot hoặc tiến                                     |
-| Owner đảo một mặc định D-n                           | TB  | Mỗi D-n khoanh trong task riêng (T5, T7, T12–T14), đảo = bỏ một Step "bật"/một route |
+| Rủi ro                                               | Mức | Giảm                                                                              |
+| ---------------------------------------------------- | --- | --------------------------------------------------------------------------------- |
+| ~90 file test đỏ cùng lúc che lỗi thật               | Cao | T15 trước; CK-2 ghi danh sách đỏ, đối chiếu SPEC §11.2                            |
+| FE chưa xong 16 màn ⟹ IT không ghi được trên demo    | Cao | Mặc định cùng đợt; nếu chậm: expand-contract theo Step "bật" (Global Constraints) |
+| Anchor CHECK khác văn bản chuẩn hóa ⟹ migration dừng | TB  | Lấy văn bản thật ở T2; đếm anchor = 1                                             |
+| Rollback app sau khi có purpose mới ⟹ 500            | TB  | Runbook §6.2: rollback kèm DB snapshot hoặc tiến                                  |
 
 ## Tự rà
 
 - **Phủ SPEC:** P ⟹ T4–T6; R ⟹ T7; O ⟹ T8; B ⟹ T9; G ⟹ T10; H ⟹ T11–T12; S ⟹ T13; K ⟹ T14; nền ⟹ T1–T3; test ⟹ T15–T21; seed ⟹ T22; FE/QĐ ⟹ T23.
 - **Tên nhất quán:** `requireEvidenceFiles`, `EvidenceFileRequiredError`, `EvidenceFileInvalidError`, `CatalogApi.attachEvidence`, `EvidenceOwner`, `EvidencePool.take`, 8 mục đích SPEC §6.1.
-- **Số task: 23** (T1–T23), không task L; giờ ước lượng ≈ 60 h (code ~35 h, test ~25 h). 2.1: T3 lên M (+1.5 h), T12 bớt H8 (−0.5 h), T19 +1.5 h.
+- **Số task: 23** (T1–T23), không task L; giờ ước lượng ≈ 65 h (code ~36.5 h, test ~28.5 h). 2.1: T3 lên M (+1.5 h), T12 bớt dừng thu thập (−0.5 h), T19 +1.5 h. 2.2 (D-3): T2, T12, T13, T14, T19 (+2.5 h test), T21, T22 ⟹ ≈ 65 h.

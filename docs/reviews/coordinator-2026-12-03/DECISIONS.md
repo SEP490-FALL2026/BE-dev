@@ -19,6 +19,28 @@
 - **Q-7 thư:** gửi **mail thật** (SMTP thật), không dùng Mailpit trên VPS.
 - Các câu còn lại: **theo khuyến nghị đã qua review Opus** (`REVIEW-opus.md`).
 
+### Owner chốt lần 2 (03/12, chiều) — thay các dòng Q-2/Q-7 ở trên khi mâu thuẫn
+
+- **Q-2 + Q-10 tỷ giá:** không ai nhập tỷ giá. AI tự chọn loại tiền từ hóa đơn (IT sửa nếu sai). **Job nền lấy tỷ giá bán công khai Vietcombank mỗi ngày** vào bảng `exchange_rates`; dùng tỷ giá gần nhất trong 7 ngày trước ngày hóa đơn; không có thì ô VND để trống cho IT nhập. Hóa đơn ghi tỷ giá + nguồn + ngày. Không có màn nhập tỷ giá cho Finance (chỉ nhập tay khi thiếu ngày là tùy chọn sau).
+- **Q-11:** dựng mẫu hóa đơn Zoom/Canva/Adobe từ bố cục công khai (ảnh/hướng dẫn trên trang hỗ trợ, diễn đàn) cho eval; ghi rõ là mẫu dựng.
+- **Q-12 SMTP:** **giữ Resend** đang dùng (`SMTP_HOST=smtp.resend.com`, người gửi `@novaproj.site`, nodemailer SMTP chung) — không đổi sang Brevo, không đổi code gửi.
+- **Q-13:** hai hộp thư thật khác nhau cho NV-FIN1 và NV-ITA2 (hộp Finance Owner giữ, 2FA). Người nhận phải là hộp thật; danh sách `MAIL_ALLOWED_RECIPIENTS` đúng địa chỉ.
+- **Domain email seed demo:** đổi `@saoviet.example` ⟹ `@saoviet.novaproj.site`. Thư chỉ gửi tới địa chỉ trong `MAIL_ALLOWED_RECIPIENTS`; mọi địa chỉ khác chặn trước khi gửi (không bounce).
+- **Q-14 phí thẻ:** tham số `FX_CARD_FEE_PERCENT` (Finance đặt 0–5 %, mặc định 0), cộng vào số VND quy đổi; IT sửa được.
+
+### Owner chốt lần 3 (03/12)
+
+- **Q-1 thuế khi nhà cung cấp chưa có hồ sơ:** thuế in trên hóa đơn ⟹ *không khấu trừ*, tô kiểm (Owner: không dùng khai báo hồ sơ thuế nhà cung cấp, thuế chỉ tính sau hóa đơn).
+- **Q-9 hóa đơn không in kỳ:** kỳ chưa có hóa đơn sớm nhất của đích; không có thì tháng ngày hóa đơn; luôn tô kiểm.
+- **Gói chưa có giá / phần mềm nội bộ (PR #132):** trả 0 + cờ `NO_PRICE` thay null ⟹ `NEON-PROMPT-no-price-zero.md`.
+
+## Owner chốt 03/12 — AI phân tích Request
+
+- Phủ định có phạm vi ("chưa dùng công cụ AI nào cho lập trình") **không** tính mâu thuẫn.
+- **`DEPT_HAS_EQUIVALENT` chỉ đếm ghế của đồng nghiệp** (không tính người xin) ⟹ `NEON-PROMPT-dept-equivalent-colleagues.md` (thêm vào PR #133, trước khi chạy lại nhóm B). Lý do Owner: AI chỉ rà và đề xuất, người duyệt quyết cuối.
+- Chấp nhận thẻ "đang phân tích" ~5 phút khi breaker mở.
+- F-1 seat nền: 1.800.000 (SPEC 2.0); giải thích flow ngân sách ghi ở Docs `Requiments/giai-thich-flow-ngan-sach.md` (Docs `04eadde`).
+
 ## Owner chốt 03/12 — F-1 phương án B (`../f1-boundary-month-2026-12-03/`)
 
 - Q-1…Q-7: **theo khuyến nghị**, sau khi Opus review xong SPEC (review đang chạy lại).
@@ -29,3 +51,4 @@
 - Q-1 `ALREADY_GONE`: bắt buộc tệp. Q-2 `CUT`: bắt buộc tệp. Q-3 khóa tài khoản/hộp thư: bắt buộc tệp. Q-4 gia hạn: bắt buộc tệp.
 - **Q-5 nhận máy và Q-6 đóng phiếu SaaS: cũng bắt buộc tệp** (đổi so với khuyến nghị "không đổi").
 - Ô chữ không bắt buộc ở mọi chỗ.
+- **Lần 2 (03/12, chiều) — sau review lượt 2:** D-1 một bộ tệp chung cho lần hoàn tất thu hồi (gồm cắt truy cập) ✔; D-2 bản hẹp — đóng Request/dòng chỉ đòi tệp khi có tác vụ cấp cần hủy ✔; **D-3 đổi: các thao tác sửa dữ liệu nhập sai (`deviceVoid`, `saasIssueMarkDuplicate`, `subscriptionLineSeatCorrection`) CŨNG bắt buộc tệp**; D-5 người báo SaaS xem tệp + câu chuẩn khi IT không ghi chữ ✔; D-6 bản hẹp — tệp do IT phụ trách chủ + Super Admin đọc ✔. F-1: cách xử lý seat nền của SPEC 2.0 (review lượt 2 xác nhận) — Owner không phản đối.

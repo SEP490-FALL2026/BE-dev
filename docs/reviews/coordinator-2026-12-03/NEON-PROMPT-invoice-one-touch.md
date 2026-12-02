@@ -1,6 +1,6 @@
-# Prompt code — gói "Hóa đơn một chạm + Finance ký có cam kết (OTP email) + nhắc Finance" (invoice-one-touch, SPEC/PLAN 2.1)
+# Prompt code — gói "Hóa đơn một chạm + Finance ký có cam kết (OTP email) + nhắc Finance" (invoice-one-touch, SPEC/PLAN 2.2)
 
-> Owner dán nguyên văn **Phần (a)** cho Neon ngay. **Phần (b)** chỉ dán khi điều phối báo các điều kiện mở đã đủ (Owner trả Q-2 xác nhận, Q-10…Q-14; PR #132 merge).
+> Owner dán nguyên văn **Phần (a)** cho Neon ngay. Owner đã trả mọi câu hỏi (Q-1…Q-14, "Owner chốt lần 2"). **Phần (b)** chỉ còn chờ PR #132 merge, CK-AI và nghiệm thu.
 
 ---
 
@@ -14,8 +14,8 @@ lệnh, commit message.
 Tài liệu ở `D:/FPT/FALL2026/Code/specs-1203/docs/reviews/` (worktree tài liệu, **chưa có trên `origin/dev`** — đọc theo đường dẫn tuyệt đối):
 
 1. `coordinator-2026-12-03/DECISIONS.md` mục "Owner chốt 03/12 — gói hóa đơn một chạm".
-2. `invoice-one-touch-2026-12-03/SPEC.md` **2.1** — đọc đủ; trọng tâm cho phần (a): §2 (giả định), §3.2 (AI), §3.3 (luật ô), §3.4 (đích), §4 (ký, OTP, thư, Audit), §5 (nhắc), §6 (migration), §10 (test), §15 (ranh giới).
-3. `invoice-one-touch-2026-12-03/PLAN.md` **2.1** — Global Constraints, Review Focus, task B1, B2, B3, B7, B8, B9, B11, B12, I1a, AI1, AI2.
+2. `invoice-one-touch-2026-12-03/SPEC.md` **2.2** — đọc đủ; trọng tâm cho phần (a): §2 (giả định), §3.2 (AI), §3.3 (luật ô), §3.4 (đích), §3.6 (tỷ giá VCB), §3.7 (dạng hóa đơn), §4 (ký, OTP, thư, Audit), §5 (nhắc), §6 (migration), §10 (test), §15 (ranh giới).
+3. `invoice-one-touch-2026-12-03/PLAN.md` **2.2** — Global Constraints, Review Focus, task B1, B2, B3, B4, B5, B7, B8, B9, B10, B11, B12, I1a, I1b (phần tài liệu), S2, S3, AI1, AI2, AI3 (phần mẫu).
 4. `invoice-one-touch-2026-12-03/REVIEW-opus.md` (cả "Lượt 2"), `REVIEW-APPLIED.md`, `OPEN-QUESTIONS.md`.
 5. Skill: `superpowers:executing-plans`, `superpowers:test-driven-development`, `agent-skills:incremental-implementation`, `superpowers:systematic-debugging` khi đỏ lạ,
    `superpowers:verification-before-completion`; migration theo `/create-migration`; kiểm nhanh theo skill `be-quick-check`; B8–B9 đọc thêm `agent-skills:security-and-hardening`.
@@ -26,7 +26,7 @@ Tài liệu ở `D:/FPT/FALL2026/Code/specs-1203/docs/reviews/` (worktree tài l
 - **BE:** worktree **riêng**, không đụng working tree chính:
   `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management fetch origin` rồi
   `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management worktree add ../be-invoice-one-touch -b feat/invoice-one-touch origin/dev`.
-  Chép SPEC/PLAN/REVIEW vào `docs/reviews/invoice-one-touch-2026-12-03/` của worktree (commit `docs(invoice): spec and plan 2.1`) để người review đọc cùng nhánh.
+  Chép SPEC/PLAN/REVIEW vào `docs/reviews/invoice-one-touch-2026-12-03/` của worktree (commit `docs(invoice): spec and plan 2.2`) để người review đọc cùng nhánh.
   Bước 0: `pnpm install --frozen-lockfile && pnpm typecheck` xanh; ghi sha gốc + `ls prisma/migrations | tail -3` vào `docs/reviews/invoice-one-touch-2026-12-03/PROGRESS.md`.
   Migration cuối của `dev` mới hơn `20261221…` ⟹ đổi ngày migration, giữ hậu tố.
 - **AI:** repo `D:/FPT/FALL2026/Code/AI-module-SEP`. **Cổng trước khi làm AI1–AI2:** `git fetch origin` rồi kiểm `origin/main` **còn `inv-prompt-v1`**
@@ -38,21 +38,28 @@ Tài liệu ở `D:/FPT/FALL2026/Code/specs-1203/docs/reviews/` (worktree tài l
 
 Theo thứ tự PLAN, **chỉ** các task sau:
 
-| Lane | Task | Ghi chú |
-| --- | --- | --- |
-| BE | **B1** hợp đồng `inv-schema-v1\|v2`, giả lập v2, golden v2 ở **ba** thư mục (giống từng byte), gate đếm theo thư mục | tạo golden ở đây; AI1 chép nguyên tệp |
-| BE | **B2** ô có lý do, giữ giá trị, số âm (cả nhánh VND `:154-155`), `taxTotal`, `taxLines`, hai kiểm thuế có dung sai | |
-| BE | **B3** đích khi đọc (`requestId?`, `licenseLotId?` — chỉ ràng hai khóa mới), gợi ý dòng | |
-| BE | **B7** migration ba bảng (mã OTP, bản ghi quyết định, bản ghi tỷ giá) + ma trận vai | bảng tỷ giá tạo luôn để không phải thêm migration sau; chưa dùng tới ở phần (a) |
-| BE | **B8** câu cam kết, mã OTP, route gửi mã (một giao dịch khóa hóa đơn), thư mã, helper `signPurchaseInvoice`, registry OpenAPI | |
-| BE | **B9** ký có body trong **một** giao dịch (giả mã SPEC §4.4), bản ghi bất biến, biên nhận, **chuyển 12 file test ký cũ cùng commit** | không commit đỏ |
-| BE | **B11** tham số `PURCHASE_INVOICE_CONFIRM_WORKING_DAYS` (nhóm `BUDGET`, Super Admin), luật hạn, `confirmDueOn`/`confirmOverdue` + lọc | |
-| BE | **B12** mã `PURCHASE_INVOICE_CONFIRM_OVERDUE` + quét theo giờ | |
-| BE | **I1a** lọc người nhận (`MAIL_ALLOWED_RECIPIENTS` / `_DOMAINS`, production bắt buộc một trong hai) + Mailpit local (`compose.yaml` profile `mail`) | **không** đụng VPS |
-| AI | **AI1** `inv-schema-v2` (`taxLines`, số âm/ngoặc, `INVOICE_MAX_TOKENS = 1800`), golden v2 chép từ BE B1 | sau cổng AI |
-| AI | **AI2** `inv-prompt-v3` (`invoice_extraction_v3.py`) gộp G5/A3 + luật `unitPrice` null + `taxLines` + dòng âm, hai ví dụ | sau cổng AI |
+| Lane  | Task                                                                                                                                                                                                      | Ghi chú                                                                         |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| BE    | **B1** hợp đồng `inv-schema-v1\|v2`, giả lập v2, golden v2 ở **ba** thư mục (giống từng byte), gate đếm theo thư mục                                                                                      | tạo golden ở đây; AI1 chép nguyên tệp                                           |
+| BE    | **B2** ô có lý do, giữ giá trị, số âm (cả nhánh VND `:154-155`), `taxTotal`, `taxLines`, hai kiểm thuế có dung sai                                                                                        |                                                                                 |
+| BE    | **B3** đích khi đọc (`requestId?`, `licenseLotId?` — chỉ ràng hai khóa mới), gợi ý dòng                                                                                                                   |                                                                                 |
+| BE    | **B7** migration ba bảng (mã OTP, bản ghi quyết định, bản ghi tỷ giá) + ma trận vai                                                                                                                       | bảng tỷ giá tạo luôn để không phải thêm migration sau; chưa dùng tới ở phần (a) |
+| BE    | **B8** câu cam kết, mã OTP, route gửi mã (một giao dịch khóa hóa đơn), thư mã, helper `signPurchaseInvoice`, registry OpenAPI                                                                             |                                                                                 |
+| BE    | **B9** ký có body trong **một** giao dịch (giả mã SPEC §4.4), bản ghi bất biến, biên nhận, **chuyển 12 file test ký cũ cùng commit**                                                                      | không commit đỏ                                                                 |
+| BE    | **B11** tham số `PURCHASE_INVOICE_CONFIRM_WORKING_DAYS` (nhóm `BUDGET`, Super Admin), luật hạn, `confirmDueOn`/`confirmOverdue` + lọc                                                                     |                                                                                 |
+| BE    | **B12** mã `PURCHASE_INVOICE_CONFIRM_OVERDUE` + quét theo giờ                                                                                                                                             |                                                                                 |
+| BE    | **I1a** lọc người nhận (`MAIL_ALLOWED_RECIPIENTS` **bắt buộc ở production**, chặn trước khi gửi; `_DOMAINS` chỉ dev/staging) + Mailpit local (`compose.yaml` profile `mail`)                              | **không** đụng VPS                                                              |
+| BE    | **B4** loại dòng (so khớp từ nguyên vẹn, **giữ dấu** tiếng Việt) + dạng hóa đơn + bộ mẫu chung `test/fixtures/invoice-samples/` có **đáp án JSON** (EV-01…EV-17, EV-15…17 là mẫu dựng)                    | test bắt buộc R2-C1                                                             |
+| BE    | **B5** tỷ giá VCB: migration enum `VCB` (riêng), job nền `exchange-rate-sync` (khuôn `nightly-maintenance`), parser JSON + XML dự phòng an toàn, route **chỉ đọc**, `FX_CARD_FEE_PERCENT`, `convertToVnd` | test **không** gọi VCB thật (nguồn giả)                                         |
+| BE    | **B10** khối `confirmation`/`returned`/`exchange` + `exchange` khi nộp (đối chiếu bảng, `netOriginal`, thứ tự kiểm SPEC §3.6(4))                                                                          | sau B5, B9                                                                      |
+| SEED  | **S3** đổi miền email seed `@saoviet.example` ⟹ `@saoviet.novaproj.site` (fixture, 18 tệp test/spec, `.env.seed*.example`, `docs/guides/seed.md`)                                                         | Docs repo (`demo/accounts.md`, CSV) ghi vào báo cáo để điều phối sửa            |
+| SEED  | **S2** xuất PDF mẫu từ bộ mẫu chung (`pnpm seed:invoice-samples`)                                                                                                                                         | sau B4                                                                          |
+| INFRA | **I1b** phần tài liệu: `docs/guides/containers.md` — VPS giữ **Resend**, `MAIL_ALLOWED_RECIPIENTS` bắt buộc, `EXCHANGE_RATE_SYNC_ENABLED`; **Owner** tự cấu hình `.env.app` và gửi thử                    | sau I1a, S3                                                                     |
+| AI    | **AI1** `inv-schema-v2` (`taxLines`, số âm/ngoặc, `INVOICE_MAX_TOKENS = 1800`), golden v2 chép từ BE B1                                                                                                   | sau cổng AI                                                                     |
+| AI    | **AI2** `inv-prompt-v3` (`invoice_extraction_v3.py`) gộp G5/A3 + luật `unitPrice` null + `taxLines` + dòng âm, hai ví dụ                                                                                  | sau cổng AI                                                                     |
+| AI    | **AI3** phần mẫu: chép bộ mẫu + đáp án từ BE B4 vào `tests/invoice_samples.py`, lệnh eval chấm theo đáp án                                                                                                | **Owner** chạy eval trên Modal; không deploy                                    |
 
-**Không** làm ở phần (a): B4, B5, B6, B10, B13, S1, S2, I1b, AI3, AI4, D1, D2. Không `modal deploy`.
+**Không** làm ở phần (a): B6, B13, S1, AI4, D1, D2. Không `modal deploy`.
 
 ### Cách làm
 
@@ -69,7 +76,7 @@ Theo thứ tự PLAN, **chỉ** các task sau:
 - Mỗi task BE: `pnpm typecheck` · `pnpm exec eslint <file đã đổi>` · `pnpm rules:check` · `pnpm arch:check` · `pnpm jest <spec unit liên quan>`; task có route ⟹
   `pnpm test:http -- <tên>`; task migration/gate ⟹ `pnpm test:gates`, `pnpm prisma:validate`, drift sạch theo `/create-migration`; đổi API ⟹ `pnpm openapi:export`.
 - **Không chạy full suite local** (integration/e2e/flows). Integration chạy trên **CI GitHub**: `gh workflow run ci.yml --ref feat/invoice-one-touch` sau B3 (lượt 1), sau B9 (lượt 2),
-  sau B12 + I1a (lượt 3, phải xanh mọi job).
+  sau B12 + I1a + S3 (lượt 3), sau B5 + B10 + B4 (lượt 4, phải xanh mọi job).
 - AI: `uv run pytest -q --basetemp=./.pytest_temp`, `ruff check`, `ruff format --check` mỗi task.
 - I1a: kiểm tay Mailpit local nhận thư đặt lại mật khẩu khi chạy worker (ghi `PROGRESS.md`).
 - Không in token/secret; không chép email/tên thật vào test/seed.
@@ -83,7 +90,7 @@ Theo thứ tự PLAN, **chỉ** các task sau:
 
 ### Báo cáo lại cho điều phối (Claude)
 
-Theo **từng task** (B1, B2, B3, B7, B8, B9, B11, B12, I1a, AI1, AI2): trạng thái (xong / dở / chặn + lý do), hash commit, file chính đã đổi, lệnh kiểm đã chạy + kết quả. Thêm:
+Theo **từng task** của phần (a): trạng thái (xong / dở / chặn + lý do), hash commit, file chính đã đổi, lệnh kiểm đã chạy + kết quả. Thêm:
 
 - Kết quả cổng AI (sha `origin/main`, `origin/fix/ocr-deskew`, `PROMPT_VERSION` thấy được) và gốc nhánh AI đã chọn.
 - Từng lượt CI (link run, số job xanh/đỏ, spec đỏ còn lại + nguyên nhân); test integration 10 lần sai song song và hai lần gửi mã song song: kết quả.
@@ -92,19 +99,13 @@ Theo **từng task** (B1, B2, B3, B7, B8, B9, B11, B12, I1a, AI1, AI2): trạng 
 
 ---
 
-## Phần (b) — chờ Owner / điều kiện mở
+## Phần (b) — còn chờ
 
-Dán khi điều phối xác nhận **điều kiện mở** của từng task. Cùng nhánh, cùng luật, cùng cách kiểm và báo cáo như phần (a).
+Dán khi điều phối xác nhận điều kiện. Cùng nhánh, cùng luật, cùng cách kiểm và báo cáo như phần (a).
 
-| Task | Điều kiện mở | Ghi chú |
-| --- | --- | --- |
-| **B4** loại dòng + dạng hóa đơn + bộ mẫu chung (`test/fixtures/invoice-samples/` có đáp án JSON) | Owner đọc SPEC 2.1 §3.7 (luật theo dạng) không phản đối; Q-11 không chặn (thiếu mẫu thật thì ghi "chưa phủ") | test bắt buộc R2-C1 (so khớp từ nguyên vẹn, giữ dấu) |
-| **B5** tỷ giá: bật `exchange_rates`, route, quy đổi + phí thẻ | Owner **xác nhận Q-2** (diễn giải tự quy đổi theo bảng tỷ giá Finance nhập) + trả **Q-10**, **Q-14** | Q-14 = A ⟹ bỏ tham số `FX_CARD_FEE_PERCENT` |
-| **B6** `prefill` | B4, B5 xong **và PR #132 (`fix/seed-v5-no-tax`) đã merge vào `dev`** ⟹ rebase `feat/invoice-one-touch` lên `origin/dev` trước | dùng hình `taxProfileOf` `MISSING` mới |
-| **B10** khối `confirmation`/`returned`/`exchange` + `exchange` khi nộp (đối chiếu bảng, `netOriginal`, thứ tự kiểm) | B5, B9 xong; Q-14 đã trả | |
-| **S2** xuất PDF mẫu EV từ bộ mẫu chung | B4 xong | |
-| **I1b** SMTP thật trên VPS (tài liệu + **Owner** cấu hình `.env.app`, gửi thử) | Owner trả **Q-12** (provider), **Q-13** (hai hộp thư thật khác nhau, hộp Finance có 2FA) | Neon chỉ viết tài liệu; Owner làm trên VPS |
-| **S1** seed v5b ký qua mã, tỷ giá, `W9-INV-11/12`, hai email demo (`SEED_DEMO_FINANCE_EMAIL`, `SEED_DEMO_IT_EMAIL`) | B6, B10, B12, I1b xong; Q-13 đã trả | **không** lùi `submitted_at`; seed thật hai lượt trên DB Docker tạm |
-| **AI3** bộ eval EV-01…EV-14 (+ mẫu thật Q-11) + báo cáo | AI2 + B4 (đáp án JSON) xong; **Owner chạy eval trên Modal** | ngưỡng SPEC §3.2.3 |
-| **AI4** deploy AI v3 | **CK-AI:** B1 đã merge + deploy **và** báo cáo AI3 đạt ngưỡng — chỉ Owner `modal deploy` | rollback: lùi AI về v1 trước khi lùi BE |
-| **B13** CI đủ + review Opus + nghiệm thu | mọi task trên xong | điều phối làm review |
+| Task                                                                                                                                       | Điều kiện mở                                                                                                                  | Ghi chú                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| **B6** `prefill`                                                                                                                           | B4, B5 xong **và PR #132 (`fix/seed-v5-no-tax`) đã merge vào `dev`** ⟹ rebase `feat/invoice-one-touch` lên `origin/dev` trước | dùng hình `taxProfileOf` `MISSING` mới                          |
+| **S1** seed v5b ký qua mã, tỷ giá (ghi trong tiến trình, không gọi mạng), `W9-INV-11/12`, `SEED_DEMO_FINANCE_EMAIL` / `SEED_DEMO_IT_EMAIL` | B6, B10, B12, I1b, S3 xong                                                                                                    | không lùi `submitted_at`; seed thật hai lượt trên DB Docker tạm |
+| **AI4** deploy AI v3                                                                                                                       | **CK-AI:** B1 đã merge + deploy **và** báo cáo eval AI3 đạt ngưỡng SPEC §3.2.3 — chỉ Owner `modal deploy`                     | rollback: lùi AI về v1 trước khi lùi BE                         |
+| **B13** CI đủ + review Opus + nghiệm thu                                                                                                   | mọi task trên xong                                                                                                            | điều phối review                                                |

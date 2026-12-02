@@ -1,4 +1,4 @@
-# PLAN 2.1 — gói "Hóa đơn một chạm + Finance ký có cam kết (OTP email) + nhắc Finance"
+# PLAN 2.2 — gói "Hóa đơn một chạm + Finance ký có cam kết (OTP email) + nhắc Finance"
 
 > **For agentic workers:** REQUIRED SUB-SKILL: `superpowers:subagent-driven-development` (khuyến nghị) hoặc `superpowers:executing-plans`. Bước dùng `- [ ]`.
 > **Skill khi viết:** `superpowers:writing-plans`, `agent-skills:planning-and-task-breakdown`, `agent-skills:spec-driven-development`, `superpowers:verification-before-completion`.
@@ -39,11 +39,11 @@ ký trong **một giao dịch** khóa hóa đơn ⟹ khóa mã; ba bảng chỉ 
 ```text
 LANE BE                                                            LANE AI                  INFRA/SEED            DOCS
 B0 ─┬─ B1 ─ B2 ─┬─ B4 ─┐                                            AI1 ─ AI2 ─ AI3 ─ AI4*   I1a (sau B0), I1b            D1, D2 (sau CK-FINAL)
-    ├─ B3 ──────┘      ├─ B6 ── CK-A                                (*deploy sau CK-AI)       S1 (sau B10, B12, B6, I1b)
+    ├─ B3 ──────┘      ├─ B6 ── CK-A                                (*deploy sau CK-AI)       S1 (sau B10, B12, B6, I1b, S3); S3
     ├─ B5 (tỷ giá) ────┘                                                                      S2 (sau B4)
     ├─ B7 ─ B8 ─ B9 ─ B10 ── CK-B
     └─ B11 ─ B12 ── CK-C
-CK-A + CK-B + CK-C + I1a + I1b + S1 ── B13 ── CK-FINAL
+CK-A + CK-B + CK-C + I1a + I1b + S1 + S3 ── B13 ── CK-FINAL
 ```
 
 - **CK-A:** B1–B6 xanh unit + một lượt CI; `openapi.json` có `prefill`, `exchange`, tỷ giá. **CK-B:** B7–B10 + CI (mọi spec ký qua helper). **CK-C:** B11–B12 + CI.
@@ -95,16 +95,19 @@ CK-A + CK-B + CK-C + I1a + I1b + S1 ── B13 ── CK-FINAL
 - [ ] Đỏ: một ca mỗi dạng D0–D8 theo EV-01…EV-14 (giá trị cụ thể trong spec), EV-06 tổ hợp, EV-05 ⟹ `SEAT_PURCHASE_LIKELY`, dòng thuế lạc trong `lines` ⟹ `TAX`.
 - [ ] Cài ⟹ xanh. Commit `(inv B4)`. **Deps:** B2, B3.
 
-### B5 — Tỷ giá: bật bảng `exchange_rates`, route, quy đổi + phí thẻ (M, 3.5 h) `[Q-10][Q-14]` — SPEC §3.6
+### B5 — Tỷ giá VCB: job nền, migration enum, route đọc, quy đổi + phí thẻ (M, 5 h) — SPEC §3.6
 
-**Files:** `src/modules/finance/finance.module.ts:11-14`, create `finance/exchange-rate/{exchange-rate.repo,exchange-rate.service,exchange-rates.controller,exchange-rate.dto,exchange-rate.errors,exchange-rate.http-errors}.ts`
-(+ spec), `finance/public/finance.api.ts` (`rateOn(currency, onOrBefore, lookbackDays=7)`), create `invoice-reading/prefill/invoice-fx.policy.ts` (+ spec), Audit catalog `EXCHANGE_RATE.RECORDED`,
-`database-role-judgement.ts` (kiểm `exchange_rates`), integration `test/integration/finance/exchange-rates-http.integration-spec.ts`.
-**Produces:** `convertToVnd(amountOriginal: string, rate: string, minorUnit: number): string` (làm tròn nửa lên tới đồng); `exchangeRateList`, `exchangeRateCreate`.
+**Files:** `prisma/migrations/20261221000100_exchange_rate_source_vcb/migration.sql` (chỉ `ALTER TYPE "ExchangeRateSource" ADD VALUE 'VCB'`), `prisma/models/finance.prisma:1-3`;
+`src/modules/finance/finance.module.ts:11-14`; create `finance/exchange-rate/{exchange-rate.repo,exchange-rate-sync.service,vcb-rate.parser,exchange-rates.controller,exchange-rate.dto}.ts` (+ spec);
+`finance/public/finance.api.ts` (`rateOn(currency, onOrBefore, lookbackDays=7)`, `recordRates(rows, source)` dùng chung cho job và seed); `src/infrastructure/queue/queue-registry.ts:3` (hàng `exchange-rate-sync`);
+create `src/worker/exchange-rate-sync.{job,timer}.ts` (khuôn `nightly-maintenance.{job,timer}.ts`), `worker.module.ts`; `env-schema.ts` (`EXCHANGE_RATE_SYNC_ENABLED`, `EXCHANGE_RATE_SOURCE_URL`, + spec);
+`parameter-definitions.policy.ts` (`FX_CARD_FEE_PERCENT`, nhóm `BUDGET`, Finance, `decimal 0..5`, mặc định 0); create `invoice-reading/prefill/invoice-fx.policy.ts` (+ spec); Audit catalog
+`EXCHANGE_RATE.FETCHED/FETCH_REJECTED/FETCH_FAILED`; integration `test/integration/finance/exchange-rate-sync.integration-spec.ts` (nguồn giả qua HTTP server cục bộ, **không** gọi VCB thật).
+**Produces:** `parseVcbJson(body: string): VcbRate[]`, `parseVcbXml(body: string): VcbRate[]`, `convertToVnd(amountOriginal, rate, minorUnit, cardFeePercent): string`; `exchangeRateList` (chỉ đọc). **Không** có route ghi.
 
-- [ ] Body `POST /exchange-rates` **không có `note`** (R2-I3). Tham số `FX_CARD_FEE_PERCENT` (`parameter-definitions.policy.ts`, nhóm `BUDGET`, Finance, `decimal 0..5`, mặc định 0) — bỏ nếu Owner chọn Q-14 = A.
-- [ ] Đỏ: ca SPEC §10.1 `invoice-fx` (Decimal, làm tròn từng ô, phí thẻ 2 %); route: trùng ngày ⟹ 409 `EXCHANGE_RATE.ALREADY_RECORDED`; VND ⟹ 422 `EXCHANGE_RATE.REPORTING_CURRENCY`; IT không ghi được (403).
-- [ ] Cài ⟹ xanh; `pnpm openapi:export`. Commit `(inv B5)`. **Deps:** B0.
+- [ ] Đỏ: các ca `exchange-rate-sync.service.spec.ts` và `invoice-fx.policy.spec.ts` ở SPEC §10.1 (zod strict, khoảng hợp lý 1–1 000 000 và ±20 %, `"0.00"`, ngày cũ, > 64 KiB, timeout, XML không phân giải DOCTYPE/entity, chạy lại no-op, phí thẻ 2 %).
+- [ ] Integration (CI): job ghi `VCB`; nguồn lỗi 5 lần ⟹ `FETCH_FAILED`, không ném ra ngoài; `exchangeRateList` cho `FINANCE`, `IT_ADMIN`; vai khác 403.
+- [ ] Cài ⟹ xanh; `pnpm openapi:export`. Commit `(inv B5)`. **Deps:** B0. **Không** cần PR #132.
 
 ### B6 — `prefill` trong `purchaseInvoiceReadingGet` (M, 5 h) — SPEC §3.5, §3.6
 
@@ -184,22 +187,32 @@ create `test/support/purchase-invoice-signing.ts` (`signPurchaseInvoice(h, id, a
 
 ---
 
-## LANE INFRA / SEED (3 task, ~8 giờ)
+## LANE INFRA / SEED (5 task, ~10 giờ)
 
 ### I1a — Lọc người nhận + Mailpit local (M, 2.5 h) — SPEC §4.6 — **giao ngay**
 
-**Files:** `src/infrastructure/config/env-schema.ts` (`MAIL_ALLOWED_RECIPIENTS`, `MAIL_ALLOWED_RECIPIENT_DOMAINS`; **production bắt buộc một trong hai**, dev/test mặc định rỗng = mọi nơi) (+ spec),
+**Files:** `src/infrastructure/config/env-schema.ts` (`MAIL_ALLOWED_RECIPIENTS`, `MAIL_ALLOWED_RECIPIENT_DOMAINS`; **production bắt buộc `MAIL_ALLOWED_RECIPIENTS`** (danh sách miền chỉ cho dev/staging), dev/test mặc định rỗng = mọi nơi) (+ spec),
 `.env.example`, `src/modules/notifications/email/email-dispatcher.service.ts` (+ spec: hủy `CANCELLED RECIPIENT_NOT_ALLOWED` cho miền dành riêng và người nhận ngoài danh sách; so địa chỉ sau
 `normalizeEmail`, miền so toàn miền), `compose.yaml` (Mailpit profile `mail`, image ghim phiên bản), `docs/guides/chay-local.md`, `README.md:86-90`, mọi spec env production phải đặt biến mới
 (`env-schema.spec.ts`, `env-matrix.spec.ts`, `worker.spec.ts`, `database-administration-credentials.spec.ts`, `test-environment-isolation.spec.ts` — kiểm bằng `grep -rln "SMTP_HOST" src test`).
 
-- [ ] Đỏ dispatcher: `.example` ⟹ hủy; địa chỉ ngoài `MAIL_ALLOWED_RECIPIENTS` cùng miền ⟹ hủy; trong danh sách ⟹ gửi; miền con không khớp; env production thiếu cả hai ⟹ không khởi động.
+- [ ] Đỏ dispatcher: `.example` ⟹ hủy; địa chỉ ngoài `MAIL_ALLOWED_RECIPIENTS` cùng miền ⟹ hủy; trong danh sách ⟹ gửi; miền con không khớp; env production thiếu `MAIL_ALLOWED_RECIPIENTS` ⟹ không khởi động; người nhận `@saoviet.novaproj.site` ngoài danh sách ⟹ chặn trước khi gửi.
 - [ ] Local: Mailpit nhận thư đặt lại mật khẩu khi chạy worker (ghi `NOTES.md`). Commit `chore(infra): recipient allowlist for outgoing mail; Mailpit for local (inv I1a)`. **Deps:** B0.
 
-### I1b — SMTP thật trên VPS (S, 1 h, Owner) — SPEC §4.6 `[Q-12][Q-13]` — **chờ Owner**
+### I1b — Thư trên VPS qua Resend (S, 0.5 h, Owner) — SPEC §4.6 — **giao được**
 
-- [ ] `docs/guides/containers.md` mục "SMTP thật trên VPS" (provider, SPF/DKIM/DMARC, `SMTP_FROM` miền riêng, biến, `MAIL_ALLOWED_RECIPIENTS` = hai hộp demo, `api` + `worker` cùng image, kiểm thử).
-- [ ] **Owner:** tạo tài khoản provider, xác thực người gửi/miền, điền `.env.app`; gửi thử đặt lại mật khẩu `NV-FIN1` ⟹ `email_outbox.status = SENT`, thư ở hộp đến (không spam). **Deps:** I1a, Q-12, Q-13.
+- [ ] `docs/guides/containers.md`: VPS **giữ Resend** (`SMTP_HOST=smtp.resend.com`, người gửi `@novaproj.site`, SPF/DKIM đã có), thêm `MAIL_ALLOWED_RECIPIENTS` = hai hộp demo (bắt buộc ở production),
+      `EXCHANGE_RATE_SYNC_ENABLED`; `api` + `worker` cùng image. Không đổi code gửi.
+- [ ] **Owner:** điền `.env.app`; gửi thử đặt lại mật khẩu `NV-FIN1` ⟹ `email_outbox.status = SENT`, thư ở hộp đến; thư tới địa chỉ ngoài danh sách ⟹ `CANCELLED RECIPIENT_NOT_ALLOWED`. **Deps:** I1a, S3.
+
+### S3 — Đổi miền email seed `@saoviet.example` ⟹ `@saoviet.novaproj.site` (S, 2 h) — SPEC §12.1 — **giao được**
+
+**Files:** `src/cli/seed/fixture/shared-demo-v5/{index,installation,usage}.ts` (`index.ts:30` `emailDomain`), 9 `src/cli/seed/steps/*.spec.ts`, `test/flows/{f0-auth-roles,mf1-group-request}.flow-spec.ts`,
+`test/integration/installation/{seed,seed-rerun}.integration-spec.ts`, `test/support/flows/{flow-annual-subscription,flow-people}.ts`, `.env.seed.example`, `.env.seed.local.example`, `docs/guides/seed.md`,
+fixture README v5; Docs repo `Figma UI-UX/API-Integration/demo/{accounts,README}.md`, `examples/demo-import-vps/**/*.csv`.
+
+- [ ] `grep -rn "saoviet\.example" src test docs .env*example` ⟹ 0 (trừ lịch sử `docs/reviews/`); `pnpm jest src/cli/seed` xanh; CI (flows, integration seed) xanh. Không đổi nghiệp vụ.
+- [ ] Commit `chore(seed): demo email domain saoviet.novaproj.site (inv S3)`. **Deps:** B0 (độc lập, làm trước I1a nếu muốn test allowlist với miền mới).
 
 ### S1 — Seed v5b: ký qua mã, tỷ giá, hóa đơn mới, hộp thư demo (M, 4 h) — SPEC §12
 
@@ -207,7 +220,7 @@ create `test/support/purchase-invoice-signing.ts` (`signPurchaseInvoice(h, id, a
 `steps/demo-documents.steps.ts:249-270`, `fixture/shared-demo-v5/{documents,finance}.ts` (tỷ giá, `W9-INV-11`, `W9-INV-12`), tham số `SEED_DEMO_FINANCE_EMAIL`, `SEED_DEMO_IT_EMAIL` (hai hộp **khác nhau**, không `+alias` — R2-I1; env seed + `seed.arguments.ts`),
 `steps/pdf-builders.ts`, `invoice-reading-kit.ts`, README v5 (kịch bản quá hạn bằng tham số, thư), `test/integration/installation/seed-rerun.integration-spec.ts`.
 
-- [ ] Không lùi `submitted_at` (I4). Seed hai lượt xanh trên DB Docker tạm; lượt 2 `present`, không gửi mã mới. Commit `(inv S1)`. **Deps:** B6, B10, B12, I1.
+- [ ] Không lùi `submitted_at` (I4). Seed hai lượt xanh trên DB Docker tạm; lượt 2 `present`, không gửi mã mới. Commit `(inv S1)`. **Deps:** B6, B10, B12, I1b, S3. Tỷ giá seed ghi qua `finance.recordRates(rows, 'MANUAL')` trong tiến trình (không gọi mạng; job VCB tắt khi seed).
 
 ### S2 — PDF mẫu EV-01…EV-14 (S, 1 h) — SPEC §3.7.3, §12
 
@@ -236,10 +249,10 @@ create `test/support/purchase-invoice-signing.ts` (`signPurchaseInvoice(h, id, a
 
 ### AI3 — Bộ eval EV-01…EV-14 + báo cáo (M, 3 h) — SPEC §3.2.3, §3.7.3
 
-**Files:** `tests/invoice_samples.py` (+ 14 mẫu), `eval/` (lệnh eval hóa đơn), `eval/reports/2026-12-xx-inv-v3.md`.
+**Files:** `tests/invoice_samples.py` (+ 17 mẫu: EV-01…EV-14 + EV-15…17 dựng), `eval/` (lệnh eval hóa đơn), `eval/reports/2026-12-xx-inv-v3.md`.
 
 - [ ] Mẫu + **đáp án JSON** chép từ BE `test/fixtures/invoice-samples/` (B4), chấm tự động theo đáp án.
-- [ ] pytest xanh; **Owner** chạy eval trên Modal (v1 vs v3): `VERIFIED` sai = 0, `taxLines` ≥ 90 %, thời gian p50/p90; mẫu thật Zoom/Canva/Adobe nếu Owner gửi (Q-11). Không đạt ⟹ dừng, `D-n`.
+- [ ] pytest xanh; **Owner** chạy eval trên Modal (v1 vs v3): `VERIFIED` sai = 0, `taxLines` ≥ 90 %, thời gian p50/p90; EV-15…17 Zoom/Canva/Adobe là **mẫu dựng** từ bố cục công khai (Q-11), đáp án `constructed: true`. Không đạt ⟹ dừng, `D-n`.
       **Deps:** AI2.
 
 ### AI4 — Deploy (S, 0.5 h)
@@ -275,4 +288,4 @@ create `test/support/purchase-invoice-signing.ts` (`signPurchaseInvoice(h, id, a
 | §13 QĐ                       | D2                   |
 | §14 nghiệm thu               | B13                  |
 
-**Tổng: 23 task** (BE 13, infra/seed 4 — I1a, I1b, S1, S2; AI 4; docs 2), ước **~63 giờ** (BE ~44, infra/seed ~8, AI ~8, docs ~3) — lượt 2 thêm: B4 +2 (phân loại từ tiếng Việt, bộ mẫu + đáp án), B6 +2, B5/B10 đối chiếu bảng + phí thẻ. Khuyến nghị **subagent-driven** cho BE (B7–B10 đụng tiền/xác thực).
+**Tổng: 24 task** (BE 13, infra/seed 5 — I1a, I1b, S1, S2, S3; AI 4; docs 2), ước **~67 giờ** (BE ~46, infra/seed ~10, AI ~8, docs ~3) — lần 2 Owner thêm: job VCB (+1,5 so bảng nhập tay), đổi miền seed (+2), mẫu dựng (+0,5). Khuyến nghị **subagent-driven** cho BE (B7–B10 đụng tiền/xác thực).
