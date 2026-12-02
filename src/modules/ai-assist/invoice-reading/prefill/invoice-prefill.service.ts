@@ -25,10 +25,12 @@ export class InvoicePrefillService {
     textSource: 'PDF_TEXT' | 'OCR' | null,
     target: InvoiceReadingTarget,
   ): Promise<InvoicePrefill> {
-    const [ctx, cardFeeRaw] = await Promise.all([
+    const [ctx, targetExists, cardFeeRaw] = await Promise.all([
       this.requests.prefillContext(organizationId, target, result.fields.vendorInvoiceNumber.value),
+      this.checkTargetExists(organizationId, target),
       this.operatingParameters.getValue('FX_CARD_FEE_BP'),
     ]);
+    const effectiveTarget: InvoiceReadingTarget = targetExists ? target : { kind: target.kind };
     const cardFeeBp = typeof cardFeeRaw === 'number' ? cardFeeRaw : Number(cardFeeRaw) || 0;
     const currency = result.fields.currency.value;
     const issuedOn = result.fields.issuedOn.value;
@@ -40,7 +42,7 @@ export class InvoicePrefillService {
     return buildInvoicePrefill({
       result,
       textSource,
-      target,
+      target: effectiveTarget,
       targetPlanName: ctx.targetPlanName,
       liveSubscriptionLineIds: ctx.liveSubscriptionLineIds,
       earliestDuePeriod: ctx.earliestDuePeriod,
@@ -50,5 +52,21 @@ export class InvoicePrefillService {
         : null,
       cardFeeBp,
     });
+  }
+
+  private checkTargetExists(organizationId: string, target: InvoiceReadingTarget): Promise<boolean> {
+    if (target.kind === 'REQUEST' && target.requestId) {
+      return this.requests.targetExists(organizationId, { kind: 'REQUEST', requestId: target.requestId });
+    }
+    if (target.kind === 'SUBSCRIPTION' && target.subscriptionId) {
+      return this.requests.targetExists(organizationId, {
+        kind: 'SUBSCRIPTION',
+        subscriptionId: target.subscriptionId,
+      });
+    }
+    if (target.kind === 'LICENSE_LOT' && target.licenseLotId) {
+      return this.requests.targetExists(organizationId, { kind: 'LICENSE_LOT', licenseLotId: target.licenseLotId });
+    }
+    return Promise.resolve(false);
   }
 }

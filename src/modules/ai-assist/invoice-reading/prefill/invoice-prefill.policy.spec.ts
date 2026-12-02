@@ -1,6 +1,10 @@
 import type { z } from 'zod';
 import type { invoiceFieldsSchema } from '../invoice-span.policy';
 import { buildInvoicePrefill } from './invoice-prefill.policy';
+import { InvoicePrefillService } from './invoice-prefill.service';
+import type { FinanceApi } from '../../../finance/public/finance.api';
+import type { OperatingParametersApi } from '../../../operating-parameters/public/operating-parameters.api';
+import type { RequestsPurchaseInvoiceReadApi } from '../../../requests/public/requests-purchase-invoice-read.api';
 
 type InvoiceFields = z.output<typeof invoiceFieldsSchema>;
 
@@ -243,5 +247,29 @@ describe('buildInvoicePrefill (SPEC §3.5)', () => {
     expect(out.cells.quantity.reasons).not.toContain('MIXED_LINES');
     expect(out.cells.unitPriceOriginal.reasons).not.toContain('MIXED_LINES');
     expect(out.missing).toEqual([]);
+  });
+
+  it('marks link as NONE/CHECK/LINK_UNKNOWN and omits body.link when targetExists returns false (M-2)', async () => {
+    const requests = {
+      prefillContext: jest.fn().mockResolvedValue({
+        targetPlanName: null,
+        liveSubscriptionLineIds: [],
+        earliestDuePeriod: null,
+        numberTaken: false,
+      }),
+      targetExists: jest.fn().mockResolvedValue(false),
+    } as unknown as RequestsPurchaseInvoiceReadApi;
+    const finance = { rateOn: jest.fn().mockResolvedValue(null) } as unknown as FinanceApi;
+    const operatingParameters = { getValue: jest.fn().mockResolvedValue(0) } as unknown as OperatingParametersApi;
+
+    const service = new InvoicePrefillService(requests, finance, operatingParameters);
+    const out = await service.compute('org-1', baseResult(), 'PDF_TEXT', {
+      kind: 'REQUEST',
+      requestId: '00000000-0000-4000-8000-000000000999',
+    });
+
+    expect(out.body.link).toBeUndefined();
+    expect(out.cells.link).toEqual({ origin: 'NONE', review: 'CHECK', reasons: ['LINK_UNKNOWN'] });
+    expect(out.missing).toContain('link');
   });
 });
