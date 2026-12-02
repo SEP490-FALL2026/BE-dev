@@ -4,7 +4,7 @@ import type { DbTx } from '../../../../infrastructure/database/transaction-runne
 import { SeatLedgerApi, type SubscriptionLineRecord } from '../../../catalog/public/seat-ledger.api';
 import { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
 import type { SubscriptionPurchaseFacts } from '../../../catalog/public/subscription-period.types';
-import { AssignmentSeatMonthRepo } from '../../assignment/assignment-seat-month.repo';
+import { AssignmentSeatMonthRepo } from '../../seat-history/assignment-seat-month.repo';
 import type { SeatOfMonth } from '../../public/licensing-seat-month.types';
 import { SubscriptionRenewalLinesService } from '../lines/subscription-renewal-lines.service';
 import type { SubscriptionLineTargetRecord } from '../lines/subscription-renewal-lines.types';

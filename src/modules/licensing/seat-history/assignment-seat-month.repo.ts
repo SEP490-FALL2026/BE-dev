@@ -37,6 +37,10 @@ export class AssignmentSeatMonthRepo {
     private readonly chains: AssignmentChainRepo,
   ) {}
 
+  async requestOfRecord(tx: DbTx, assignmentId: string): Promise<string | null> {
+    return (await this.chains.grantsOfChains(tx, [assignmentId])).get(assignmentId)?.requestId ?? null;
+  }
+
   /** The plans that have a seat on a subscription (or on `subscriptionId`, when given) touching `[start, nextStart)`, in one statement. */
   async planIdsTouching(
     start: BusinessDate,

@@ -1,8 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import { toDateColumn, type BusinessDate } from '../../../core/business-date';
+import type { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { PendingRenewal } from '../../licensing/public/licensing-renewal.types';
+import { YEAR_START_REQUEST_STATES } from '../year-start-commitments/year-start-commitments.policy';
+
+const previousRequestPricing = {
+  id: true,
+  type: true,
+  budgetYear: true,
+  termMonths: true,
+  amountMonths: true,
+  monthlyPriceMinor: true,
+  nextYearAmountMinor: true,
+  expectedEndDate: true,
+} satisfies Prisma.AccessRequestSelect;
+
+export type PreviousRequestPricing = Prisma.AccessRequestGetPayload<{ select: typeof previousRequestPricing }>;
 
 export interface NewRenewalDetail {
   requestId: string;
@@ -23,6 +38,19 @@ const ENDED_STATES = ['REJECTED', 'IT_REJECTED', 'COMPLETED', 'FAILED', 'WITHDRA
 @Injectable()
 export class RenewalRequestRepo {
   constructor(private readonly prisma: PrismaService) {}
+
+  async previousRenewalOf(tx: DbTx, assignmentId: string): Promise<PreviousRequestPricing | null> {
+    const renewal = await tx.accessRequestRenewal.findUnique({
+      where: { successorAssignmentId: assignmentId, request: { state: { in: [...YEAR_START_REQUEST_STATES] } } },
+      select: { request: { select: previousRequestPricing } },
+    });
+
+    return renewal?.request ?? null;
+  }
+
+  previousRequestOf(tx: DbTx, requestId: string): Promise<PreviousRequestPricing | null> {
+    return tx.accessRequest.findUnique({ where: { id: requestId }, select: previousRequestPricing });
+  }
 
   async insert(tx: DbTx, input: NewRenewalDetail): Promise<void> {
     await tx.accessRequestRenewal.create({
