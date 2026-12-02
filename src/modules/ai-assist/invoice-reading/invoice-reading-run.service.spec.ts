@@ -134,7 +134,8 @@ describe('invoice reading worker', () => {
   });
 
   it('uses the organization date when UTC is still on the previous day', async () => {
-    const parsed = fixture.parsed!;
+    if (fixture.schemaVersion !== 'inv-schema-v1' || !fixture.parsed) throw new Error('expected v1 fixture');
+    const parsed = fixture.parsed;
     const { service, finish, readInvoice } = setup({
       ...fixture,
       parsed: {
