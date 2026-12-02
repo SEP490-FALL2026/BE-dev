@@ -242,39 +242,47 @@ describe('the decision of the spending approver over PostgreSQL (US-06-01)', () 
       expect(trigger.rows[0].trigger).toBe('SPEND_DECISION');
     });
 
-    it('UT F06-UTCID02: recalculates amount on approval date (QĐ-109e): 300,000/month approved on 2026-05-03 with no end date holds 2,400,000 for 8 months', async () => {
+    it('UT F06-UTCID02: recalculates amount on approval date (QĐ-109e): 300,000/month approved on 05-03 with no end date holds 2,400,000 for 8 months', async () => {
+      const year = h.next;
       const u = await unit();
-      await h.budgetFor(u, { total: 100 * M, year: 2026 });
+      await h.budgetFor(u, { total: 100 * M, year });
       const monthlyPlan = await h.plan('K2');
       await declareSubscription(h.ctx, h.it1.accessToken, {
         planId: monthlyPlan,
         kind: 'TERM',
         billingCycle: 'MONTHLY',
-        startDate: '2026-01-05',
+        startDate: `${year}-01-05`,
         purchasedQuantity: 5,
         unitPrice: { amount: '300000', currency: 'VND' },
       });
 
-      const sent = await h.sent(u.member, monthlyPlan);
-      await h.decide(sent.id, { decision: 'APPROVE' }, u.head.account).expect(200);
-      await h.sendOn([sent.id], u.head.account).expect(201);
-
-      const clock = pretendBusinessToday(h.ctx.app, '2026-05-03');
+      let sentId: string;
+      const submitClock = pretendBusinessToday(h.ctx.app, `${year}-04-15`);
       try {
-        await approve(sent.id).expect(200);
+        const sent = await h.sent(u.member, monthlyPlan);
+        sentId = sent.id;
+        await h.decide(sentId, { decision: 'APPROVE' }, u.head.account).expect(200);
+        await h.sendOn([sentId], u.head.account).expect(201);
+      } finally {
+        submitClock.mockRestore();
+      }
+
+      const approveClock = pretendBusinessToday(h.ctx.app, `${year}-05-03`);
+      try {
+        await approve(sentId).expect(200);
 
         const commitment = await h.ctx.sql.query<{ amount_minor: string; year: number }>(
           `SELECT amount_minor, year FROM budget_commitments WHERE request_id = $1`,
-          [sent.id],
+          [sentId],
         );
         const reqRow = await h.ctx.sql.query<{ amount_minor: string; amount_months: number }>(
           `SELECT amount_minor, amount_months FROM access_requests WHERE id = $1`,
-          [sent.id],
+          [sentId],
         );
-        expect(commitment.rows).toEqual([{ amount_minor: '2400000', year: 2026 }]);
+        expect(commitment.rows).toEqual([{ amount_minor: '2400000', year }]);
         expect(reqRow.rows).toEqual([{ amount_minor: '2400000', amount_months: 8 }]);
       } finally {
-        clock.mockRestore();
+        approveClock.mockRestore();
       }
     });
 
