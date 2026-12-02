@@ -49,6 +49,7 @@ const PRODUCTION_ACTIVE = {
   SMTP_HOST: 'smtp.example.com',
   SMTP_FROM: 'no-reply@licenses.example.com',
   SMTP_TLS: 'true',
+  MAIL_ALLOWED_RECIPIENTS: 'fin@acme.vn',
   TRUST_PROXY_HOPS: '1',
   REDIS_HOST: 'redis.internal',
   REDIS_PASSWORD: 'matrix-redis-password',

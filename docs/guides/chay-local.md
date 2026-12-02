@@ -16,7 +16,7 @@ Cần Node.js 22 hoặc 24, pnpm 11.1.3 và Docker Compose. Mở terminal tại 
 4. Dùng một trong hai cách chuẩn bị dữ liệu PostgreSQL.
    - Tạo hệ thống mới bằng `pnpm ops:bootstrap --help`, rồi chạy lệnh với thông tin tổ chức của bạn. Kiểm tra trạng thái bằng `pnpm ops:inspect`.
    - Nạp dữ liệu demo bằng `pnpm seed:local` sau khi điền [.env.seed.local.example](../../.env.seed.local.example) vào `.env.seed.local`. Chạy khi API và worker đã dừng. Xem cách đăng nhập và các lựa chọn chạy lại trong [hướng dẫn seed](seed.md).
-5. Chạy `pnpm start:dev`. Kiểm tra `http://localhost:3000/api/v1/health/live` và `http://localhost:3000/api/v1/health/ready`. Chạy `pnpm start:worker` ở terminal riêng nếu cần gửi thư qua SMTP.
+5. Chạy `pnpm start:dev`. Kiểm tra `http://localhost:3000/api/v1/health/live` và `http://localhost:3000/api/v1/health/ready`. Chạy `pnpm start:worker` ở terminal riêng nếu cần gửi thư qua SMTP (thêm `--profile mail` khi khởi động Compose để mở Mailpit cục bộ tại `localhost:1025` / UI `http://localhost:8025`).
 
 Khi cập nhật code, giữ volume Docker hiện có và chạy `pnpm db:migrate:deploy` nếu có migration mới. `docker compose --profile storage down` dừng hạ tầng và giữ dữ liệu.
 

@@ -36,10 +36,80 @@ describe('validateEnvironment', () => {
     LICENSE_KEY_VAULT_KEY_ID: 'prod-vault-1',
     LICENSE_KEY_FINGERPRINT_PEPPER: 'production-fingerprint-pepper-0123',
     SMTP_HOST: 'smtp.example.com',
+    MAIL_ALLOWED_RECIPIENTS: 'finance@acme.vn,it@acme.vn',
     SMTP_FROM: 'no-reply@licenses.example.com',
     SMTP_TLS: 'true',
     TRUST_PROXY_HOPS: '1',
   };
+
+  it.each(['development', 'test', 'production'])('requires exact recipients for external SMTP in %s', (NODE_ENV) => {
+    expect(() =>
+      validateEnvironment({
+        ...productionInfrastructure,
+        NODE_ENV,
+        SMTP_HOST: 'smtp.resend.com',
+        MAIL_ALLOWED_RECIPIENTS: undefined,
+        MAIL_ALLOWED_RECIPIENT_DOMAINS: 'acme.vn',
+      }),
+    ).toThrow('MAIL_ALLOWED_RECIPIENTS');
+  });
+
+  it.each(['localhost', 'LOCALHOST.', '127.0.0.1', '::1', '[::1]', 'mailpit', 'MAILPIT.'])(
+    'accepts unauthenticated local SMTP %s without an allowlist',
+    (SMTP_HOST) => {
+      expect(() => validateEnvironment({ ...OWN_SECRETS, SMTP_HOST })).not.toThrow();
+    },
+  );
+
+  it.each(['127.0.0.2', 'localhost.evil.com', 'mailpit.evil.com', '[localhost]'])(
+    'requires exact recipients for nonlocal SMTP variant %s',
+    (SMTP_HOST) => {
+      expect(() => validateEnvironment({ ...OWN_SECRETS, SMTP_HOST })).toThrow('MAIL_ALLOWED_RECIPIENTS');
+    },
+  );
+
+  it.each([{ SMTP_USER: 'relay-user' }, { SMTP_PASSWORD: 'relay-password' }])(
+    'requires exact recipients for authenticated local SMTP (%j)',
+    (credentials) => {
+      expect(() => validateEnvironment({ ...OWN_SECRETS, SMTP_HOST: 'localhost', ...credentials })).toThrow(
+        'MAIL_ALLOWED_RECIPIENTS',
+      );
+    },
+  );
+
+  it('requires exact recipients in production even with a local host and domain list', () => {
+    expect(() =>
+      validateEnvironment({
+        ...productionInfrastructure,
+        NODE_ENV: 'production',
+        SMTP_HOST: 'localhost',
+        MAIL_ALLOWED_RECIPIENTS: '',
+        MAIL_ALLOWED_RECIPIENT_DOMAINS: 'acme.vn',
+      }),
+    ).toThrow('MAIL_ALLOWED_RECIPIENTS');
+  });
+
+  it.each(['not-an-address', 'finance@acme.vn,,it@acme.vn', ',', '*'])(
+    'rejects malformed recipient CSV without echoing it',
+    (MAIL_ALLOWED_RECIPIENTS) => {
+      const validate = () => validateEnvironment({ ...OWN_SECRETS, MAIL_ALLOWED_RECIPIENTS });
+      expect(validate).toThrow('MAIL_ALLOWED_RECIPIENTS');
+      try {
+        validate();
+      } catch (error) {
+        expect((error as Error).message).not.toContain(MAIL_ALLOWED_RECIPIENTS);
+      }
+    },
+  );
+
+  it.each(['*.acme.vn', 'acme.vn,,other.com', 'finance@acme.vn'])(
+    'rejects malformed domain CSV',
+    (MAIL_ALLOWED_RECIPIENT_DOMAINS) => {
+      expect(() => validateEnvironment({ ...OWN_SECRETS, MAIL_ALLOWED_RECIPIENT_DOMAINS })).toThrow(
+        'MAIL_ALLOWED_RECIPIENT_DOMAINS',
+      );
+    },
+  );
 
   it('applies safe development defaults', () => {
     const config = validateEnvironment(OWN_SECRETS);
@@ -244,6 +314,7 @@ describe('invitation email configuration', () => {
     SMTP_HOST: 'smtp.example.com',
     SMTP_FROM: 'no-reply@licenses.example.com',
     SMTP_TLS: 'true',
+    MAIL_ALLOWED_RECIPIENTS: 'fin@acme.vn',
   };
 
   it('defaults the invitation lifetime to 72 hours and polls the outbox every 3 seconds', () => {
@@ -480,6 +551,7 @@ describe('installation environment (database keys only)', () => {
     SMTP_HOST: 'smtp.example.com',
     SMTP_FROM: 'no-reply@licenses.example.com',
     SMTP_TLS: 'true',
+    MAIL_ALLOWED_RECIPIENTS: 'fin@acme.vn',
   };
 
   it('validates the installation config options with the installation validator (R-13)', () => {
