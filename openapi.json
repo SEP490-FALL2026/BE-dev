@@ -27797,7 +27797,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The estimated tax split into the deductible part and the real cost, and the estimated cost. basis and label say whether it comes from the vendor profile or the vendor has none (NO_PROFILE: group, every tax amount null and lines empty, only netAmount is answered). Nothing is stored; this is an estimate, not a tax payable.",
+            "description": "The estimated tax split into the deductible part and the real cost, and the estimated cost. basis and label say whether it comes from the vendor profile or the vendor has none (NO_PROFILE: group null, lines empty, every tax amount \"0\" and estimatedCost equal to netAmount; the FE shows the label \"no tax profile, estimate 0\"). Nothing is stored; this is an estimate, not a tax payable.",
             "content": {
               "application/json": {
                 "schema": {
@@ -126073,36 +126073,32 @@
               "basis": {
                 "type": "string",
                 "enum": ["PROFILE", "NO_PROFILE"],
-                "description": "PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so nothing is estimated."
+                "description": "PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so no tax is guessed and every tax amount is \"0\"."
               },
               "label": { "type": "string", "enum": ["ESTIMATE", "NO_PROFILE"] },
               "group": {
                 "type": "string",
                 "enum": ["T1", "T2", "T3", null],
-                "description": "The tax group of the profile; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
+                "description": "The tax group of the profile; null when the vendor has no tax profile (basis NO_PROFILE).",
                 "nullable": true
               },
               "currency": { "type": "string" },
               "netAmount": { "type": "string" },
               "taxAmount": {
-                "description": "The estimated tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
                 "type": "string",
-                "nullable": true
+                "description": "The estimated tax; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
               },
               "deductibleTaxAmount": {
-                "description": "The deductible part of the tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
                 "type": "string",
-                "nullable": true
+                "description": "The deductible part of the tax; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
               },
               "nonDeductibleTaxAmount": {
-                "description": "The part of the tax that is a real cost; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
                 "type": "string",
-                "nullable": true
+                "description": "The part of the tax that is a real cost; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
               },
               "estimatedCost": {
-                "description": "The price before tax plus the non-deductible tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
                 "type": "string",
-                "nullable": true
+                "description": "The price before tax plus the non-deductible tax; equal to netAmount when basis is NO_PROFILE."
               },
               "lines": {
                 "type": "array",
@@ -126367,34 +126363,30 @@
                         "basis": {
                           "type": "string",
                           "enum": ["PROFILE", "NO_PROFILE"],
-                          "description": "PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so nothing is estimated."
+                          "description": "PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so no tax is guessed and every tax amount is \"0\"."
                         },
                         "label": { "type": "string", "enum": ["ESTIMATE", "NO_PROFILE"] },
                         "group": {
                           "type": "string",
                           "enum": ["T1", "T2", "T3", null],
-                          "description": "The tax group of the profile; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
+                          "description": "The tax group of the profile; null when the vendor has no tax profile (basis NO_PROFILE).",
                           "nullable": true
                         },
                         "taxAmount": {
-                          "description": "The estimated tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
                           "type": "string",
-                          "nullable": true
+                          "description": "The estimated tax; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                         },
                         "deductibleTaxAmount": {
-                          "description": "The deductible part of the tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
                           "type": "string",
-                          "nullable": true
+                          "description": "The deductible part of the tax; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                         },
                         "nonDeductibleTaxAmount": {
-                          "description": "The part of the tax that is a real cost; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
                           "type": "string",
-                          "nullable": true
+                          "description": "The part of the tax that is a real cost; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                         },
                         "estimatedCost": {
-                          "description": "The price before tax plus the non-deductible tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
                           "type": "string",
-                          "nullable": true
+                          "description": "The price before tax plus the non-deductible tax; equal to the price when basis is NO_PROFILE."
                         }
                       },
                       "required": [
@@ -126847,34 +126839,30 @@
                   "basis": {
                     "type": "string",
                     "enum": ["PROFILE", "NO_PROFILE"],
-                    "description": "PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so nothing is estimated."
+                    "description": "PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so no tax is guessed and every tax amount is \"0\"."
                   },
                   "label": { "type": "string", "enum": ["ESTIMATE", "NO_PROFILE"] },
                   "group": {
                     "type": "string",
                     "enum": ["T1", "T2", "T3", null],
-                    "description": "The tax group of the profile; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
+                    "description": "The tax group of the profile; null when the vendor has no tax profile (basis NO_PROFILE).",
                     "nullable": true
                   },
                   "taxAmount": {
-                    "description": "The estimated tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
                     "type": "string",
-                    "nullable": true
+                    "description": "The estimated tax; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                   },
                   "deductibleTaxAmount": {
-                    "description": "The deductible part of the tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
                     "type": "string",
-                    "nullable": true
+                    "description": "The deductible part of the tax; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                   },
                   "nonDeductibleTaxAmount": {
-                    "description": "The part of the tax that is a real cost; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
                     "type": "string",
-                    "nullable": true
+                    "description": "The part of the tax that is a real cost; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                   },
                   "estimatedCost": {
-                    "description": "The price before tax plus the non-deductible tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
                     "type": "string",
-                    "nullable": true
+                    "description": "The price before tax plus the non-deductible tax; equal to the price when basis is NO_PROFILE."
                   }
                 },
                 "required": [
@@ -127647,34 +127635,30 @@
                   "basis": {
                     "type": "string",
                     "enum": ["PROFILE", "NO_PROFILE"],
-                    "description": "PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so nothing is estimated."
+                    "description": "PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so no tax is guessed and every tax amount is \"0\"."
                   },
                   "label": { "type": "string", "enum": ["ESTIMATE", "NO_PROFILE"] },
                   "group": {
                     "type": "string",
                     "enum": ["T1", "T2", "T3", null],
-                    "description": "The tax group of the profile; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
+                    "description": "The tax group of the profile; null when the vendor has no tax profile (basis NO_PROFILE).",
                     "nullable": true
                   },
                   "taxAmount": {
-                    "description": "The estimated tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
                     "type": "string",
-                    "nullable": true
+                    "description": "The estimated tax; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                   },
                   "deductibleTaxAmount": {
-                    "description": "The deductible part of the tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
                     "type": "string",
-                    "nullable": true
+                    "description": "The deductible part of the tax; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                   },
                   "nonDeductibleTaxAmount": {
-                    "description": "The part of the tax that is a real cost; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
                     "type": "string",
-                    "nullable": true
+                    "description": "The part of the tax that is a real cost; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                   },
                   "estimatedCost": {
-                    "description": "The price before tax plus the non-deductible tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
                     "type": "string",
-                    "nullable": true
+                    "description": "The price before tax plus the non-deductible tax; equal to the price when basis is NO_PROFILE."
                   }
                 },
                 "required": [
@@ -147541,10 +147525,10 @@
                       "basis": {
                         "type": "string",
                         "enum": ["PROFILE", "NO_PROFILE"],
-                        "description": "PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so nothing is estimated."
+                        "description": "PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so no tax is guessed and every tax amount is 0. Show the label \"no tax profile, estimate 0\"."
                       },
                       "taxGroup": {
-                        "description": "The tax group of the profile; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
+                        "description": "The tax group of the profile; null when the vendor has no tax profile (basis NO_PROFILE).",
                         "type": "string",
                         "nullable": true
                       },
@@ -147559,40 +147543,35 @@
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                         "required": ["amount", "currency"],
                         "additionalProperties": false,
-                        "description": "The estimated tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
-                        "nullable": true
+                        "description": "The estimated tax; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                       },
                       "deductibleTax": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                         "required": ["amount", "currency"],
                         "additionalProperties": false,
-                        "description": "The deductible part of the tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
-                        "nullable": true
+                        "description": "The deductible part of the tax; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                       },
                       "nonDeductibleTax": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                         "required": ["amount", "currency"],
                         "additionalProperties": false,
-                        "description": "The part of the tax that is a real cost; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
-                        "nullable": true
+                        "description": "The part of the tax that is a real cost; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                       },
                       "estimatedCost": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                         "required": ["amount", "currency"],
                         "additionalProperties": false,
-                        "description": "The price before tax plus the non-deductible tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
-                        "nullable": true
+                        "description": "The price before tax plus the non-deductible tax; equal to preTax when basis is NO_PROFILE."
                       },
                       "totalPayable": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                         "required": ["amount", "currency"],
                         "additionalProperties": false,
-                        "description": "The price before tax plus the estimated tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
-                        "nullable": true
+                        "description": "The price before tax plus the estimated tax; equal to preTax when basis is NO_PROFILE."
                       }
                     },
                     "required": [
@@ -149185,10 +149164,10 @@
                       "basis": {
                         "type": "string",
                         "enum": ["PROFILE", "NO_PROFILE"],
-                        "description": "PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so nothing is estimated."
+                        "description": "PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so no tax is guessed and every tax amount is 0. Show the label \"no tax profile, estimate 0\"."
                       },
                       "taxGroup": {
-                        "description": "The tax group of the profile; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
+                        "description": "The tax group of the profile; null when the vendor has no tax profile (basis NO_PROFILE).",
                         "type": "string",
                         "nullable": true
                       },
@@ -149203,40 +149182,35 @@
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                         "required": ["amount", "currency"],
                         "additionalProperties": false,
-                        "description": "The estimated tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
-                        "nullable": true
+                        "description": "The estimated tax; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                       },
                       "deductibleTax": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                         "required": ["amount", "currency"],
                         "additionalProperties": false,
-                        "description": "The deductible part of the tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
-                        "nullable": true
+                        "description": "The deductible part of the tax; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                       },
                       "nonDeductibleTax": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                         "required": ["amount", "currency"],
                         "additionalProperties": false,
-                        "description": "The part of the tax that is a real cost; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
-                        "nullable": true
+                        "description": "The part of the tax that is a real cost; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                       },
                       "estimatedCost": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                         "required": ["amount", "currency"],
                         "additionalProperties": false,
-                        "description": "The price before tax plus the non-deductible tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
-                        "nullable": true
+                        "description": "The price before tax plus the non-deductible tax; equal to preTax when basis is NO_PROFILE."
                       },
                       "totalPayable": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                         "required": ["amount", "currency"],
                         "additionalProperties": false,
-                        "description": "The price before tax plus the estimated tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
-                        "nullable": true
+                        "description": "The price before tax plus the estimated tax; equal to preTax when basis is NO_PROFILE."
                       }
                     },
                     "required": [
@@ -151719,10 +151693,10 @@
                       "basis": {
                         "type": "string",
                         "enum": ["PROFILE", "NO_PROFILE"],
-                        "description": "PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so nothing is estimated."
+                        "description": "PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so no tax is guessed and every tax amount is 0. Show the label \"no tax profile, estimate 0\"."
                       },
                       "taxGroup": {
-                        "description": "The tax group of the profile; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
+                        "description": "The tax group of the profile; null when the vendor has no tax profile (basis NO_PROFILE).",
                         "type": "string",
                         "nullable": true
                       },
@@ -151737,40 +151711,35 @@
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                         "required": ["amount", "currency"],
                         "additionalProperties": false,
-                        "description": "The estimated tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
-                        "nullable": true
+                        "description": "The estimated tax; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                       },
                       "deductibleTax": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                         "required": ["amount", "currency"],
                         "additionalProperties": false,
-                        "description": "The deductible part of the tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
-                        "nullable": true
+                        "description": "The deductible part of the tax; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                       },
                       "nonDeductibleTax": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                         "required": ["amount", "currency"],
                         "additionalProperties": false,
-                        "description": "The part of the tax that is a real cost; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
-                        "nullable": true
+                        "description": "The part of the tax that is a real cost; \"0\" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026)."
                       },
                       "estimatedCost": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                         "required": ["amount", "currency"],
                         "additionalProperties": false,
-                        "description": "The price before tax plus the non-deductible tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
-                        "nullable": true
+                        "description": "The price before tax plus the non-deductible tax; equal to preTax when basis is NO_PROFILE."
                       },
                       "totalPayable": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                         "required": ["amount", "currency"],
                         "additionalProperties": false,
-                        "description": "The price before tax plus the estimated tax; null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).",
-                        "nullable": true
+                        "description": "The price before tax plus the estimated tax; equal to preTax when basis is NO_PROFILE."
                       }
                     },
                     "required": [
