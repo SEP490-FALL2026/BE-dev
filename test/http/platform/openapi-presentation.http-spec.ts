@@ -303,11 +303,31 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
     it('QĐ-111an: says nothing of a rate, a conversion at a rate or a missing rate outside invoice-one-touch FX routes', () => {
       const STALE =
         /RATE_MISSING|NO_RATE|EXCHANGE_RATE|exchange rate|at the rate|rate entered|rate missing|no rate for/i;
-      const FX_ALLOWED =
-        /exchange-rates|ExchangeRate|purchase-invoices|PurchaseInvoice|invoice-readings|InvoiceReading/;
+      const FX_OPERATION_IDS = new Set([
+        'exchangeRateList',
+        'purchaseInvoicePreview',
+        'purchaseInvoiceSubmit',
+        'purchaseInvoiceResubmit',
+      ]);
+      const fxPathPrefixes = new Set<string>();
+      for (const [pathKey, item] of Object.entries(document.paths ?? {})) {
+        for (const [methodKey, op] of Object.entries((item ?? {}) as Record<string, { operationId?: string }>)) {
+          if (op?.operationId && FX_OPERATION_IDS.has(op.operationId)) {
+            fxPathPrefixes.add(`#/paths/${pathKey}/${methodKey}`);
+          }
+        }
+      }
+      const isAllowedFxNode = (at: string): boolean => {
+        for (const prefix of fxPathPrefixes) {
+          if (at === prefix || at.startsWith(`${prefix}/`)) return true;
+        }
+        return /#\/components\/schemas\/ExchangeRate|\/properties\/exchange(?:\/|$)|\/properties\/reasons\/items\/enum/.test(
+          at,
+        );
+      };
       const stale: string[] = [];
       visit(document, '#', (node, at) => {
-        if (FX_ALLOWED.test(at)) return;
+        if (isAllowedFxNode(at)) return;
         for (const [key, value] of Object.entries(node)) {
           if (typeof value === 'string' && STALE.test(value)) stale.push(`${at}/${key}`);
         }
