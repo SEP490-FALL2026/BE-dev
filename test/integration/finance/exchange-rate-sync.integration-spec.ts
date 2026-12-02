@@ -84,6 +84,12 @@ describe('Exchange rate VCB sync & read route (integration, PostgreSQL)', () => 
     expect(body.items[0]).toMatchObject({ currency: 'USD', rate: '25999', source: 'MANUAL' });
 
     await request(h.server()).get('/api/v1/exchange-rates').set(h.as(h.employee)).expect(403);
+
+    const invalidDate = await request(h.server())
+      .get('/api/v1/exchange-rates?from=2026-13-45')
+      .set(h.as(h.finance))
+      .expect(422);
+    expect((invalidDate.body as { error: { code: string } }).error.code).toBe('VALIDATION_ERROR');
   });
 
   it('backfills >=2 missing working days with real 5-min spacing, skips DB non_working_dates, and schedules timer retry on daily failure', async () => {

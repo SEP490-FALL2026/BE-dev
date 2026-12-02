@@ -1,13 +1,12 @@
 import { z } from 'zod';
+import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 
-const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-
 export const exchangeRateListQuerySchema = z.strictObject({
   currency: z.string().trim().toUpperCase().length(3).optional(),
-  from: dateStr.optional(),
-  to: dateStr.optional(),
+  from: businessDate.optional(),
+  to: businessDate.optional(),
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(100).default(20),
 });
@@ -17,7 +16,7 @@ export class ExchangeRateListQueryDto extends createZodDto(exchangeRateListQuery
 export const exchangeRateItemSchema = z.strictObject({
   id: z.uuid(),
   currency: z.string().length(3),
-  rateDate: dateStr,
+  rateDate: responseBusinessDate,
   rate: z.string(),
   source: z.enum(['MANUAL', 'VCB']),
 });
