@@ -38,7 +38,12 @@ export interface Person {
   lineState?: string;
   keptMinor?: bigint;
   /** The seat of the person in the grants of the pass: a task not cancelled; `granted` is whether the seat is in force (task completed). */
-  seat?: { granted: boolean; validUntil?: string | null };
+  seat?: {
+    granted: boolean;
+    validUntil?: string | null;
+    expectedEndDate?: string;
+    laterAssignmentIds?: string[];
+  };
 }
 export interface World {
   id: string;
@@ -47,6 +52,10 @@ export interface World {
   kind?: 'K1' | 'K2';
   nextYearAmountMinor: bigint;
   termMonths?: number | null;
+  amountMonths?: number;
+  monthlyPriceMinor?: bigint;
+  expectedEndDate?: string;
+  renewalPreviousEnd?: string;
   /** A single request has one seat (employee null here); a group has its people. */
   people: Person[];
   /** The record that follows the renewed one, for a renewal. */
@@ -81,13 +90,15 @@ function candidateOf(world: World): YearStartCandidate & { costCenterId: string 
     state: world.state,
     planId: world.kind === 'K1' ? 'plan-k1' : 'plan-k2',
     departmentId: 'dept-1',
-    expectedEndDate: null,
+    expectedEndDate: world.expectedEndDate ?? null,
     termMonths: world.termMonths ?? null,
+    amountMonths: world.amountMonths ?? null,
+    renewalPreviousEnd: world.renewalPreviousEnd ?? null,
     budgetYear: YEAR,
     nextYearAmountMinor: world.nextYearAmountMinor,
     amountCurrency: 'VND',
-    unitPriceMinor: 500_000n,
-    monthlyPriceMinor: 500_000n,
+    unitPriceMinor: world.monthlyPriceMinor ?? 500_000n,
+    monthlyPriceMinor: world.monthlyPriceMinor ?? 500_000n,
     billingCycle: 'MONTHLY',
     costCenterId: CC,
   };
@@ -123,12 +134,12 @@ export function build(input: {
             {
               requestId: world.id,
               rootAssignmentId: `a-${world.id}-${index}`,
-              laterAssignmentIds: [],
+              laterAssignmentIds: one.seat.laterAssignmentIds ?? [],
               assignmentId: `a-${world.id}-${index}`,
               employeeId: one.employeeId,
               planId: world.kind === 'K1' ? 'plan-k1' : 'plan-k2',
               owningDepartmentId: 'dept-1',
-              expectedEndDate: null,
+              expectedEndDate: one.seat.expectedEndDate ?? null,
               validUntil: one.seat.validUntil ?? null,
             },
           ],
@@ -178,7 +189,17 @@ export function build(input: {
         ),
       ),
     ),
-    renewalsThatBegan: jest.fn().mockResolvedValue(new Map()),
+    renewalsThatBegan: jest
+      .fn()
+      .mockResolvedValue(
+        new Map(
+          input.requests.flatMap((world) =>
+            world.renewalRecord && world.renewalPreviousEnd
+              ? [[world.renewalRecord, { requestId: world.id, previousExpectedEndDate: world.renewalPreviousEnd }]]
+              : [],
+          ),
+        ),
+      ),
   };
   const batches = new YearStartCommitmentsBatchService(
     repo as never,
@@ -275,7 +296,12 @@ export function build(input: {
     formatter: jest.fn().mockResolvedValue((minor: bigint) => ({ amount: minor.toString(), currency: 'VND' })),
   } as unknown as SpendWireViewService;
 
-  return new NextYearBudgetService(carried, new BudgetsReadApi(factsRepo, runningFacts), organizationReads, wireView);
+  return new NextYearBudgetService(
+    carried,
+    new BudgetsReadApi(factsRepo, runningFacts),
+    organizationReads,
+    wireView,
+  );
 }
 
 export const probe = {

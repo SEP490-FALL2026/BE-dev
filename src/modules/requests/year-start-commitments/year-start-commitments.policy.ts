@@ -1,4 +1,5 @@
-import { addDays, type BusinessDate } from '../../../core/business-date';
+import { addDays, monthBoundsOf, type BusinessDate } from '../../../core/business-date';
+import { addMonths } from '../../../core/fiscal-year';
 import { DONG, MAX_AMOUNT_MINOR, type Money } from '../../../core/money/money';
 import { roundHalfAway, seatLastDay } from '../../../core/seat-month-cost';
 import type { BillingCycleCode } from '../access-request/access-request.types';
@@ -29,6 +30,7 @@ export interface YearStartSeat {
   departmentId: string | null;
   /** The request asked for months of use (`QĐ-111i`): the seat is not a right with no end, even while it has no end day yet. */
   termLimited: boolean;
+  countsFrom?: BusinessDate | null;
   /** What the approval kept of this seat for the year that begins (`QĐ-111k`, M-13): null when it kept nothing (a request of an older release). */
   savedMinor: bigint | null;
   /**
@@ -76,8 +78,31 @@ export function lastDayOfSeat(seat: YearStartSeat): BusinessDate | null {
 /** Whether the seat still costs something on 01/01 of the year: one that ended on or before 31/12 does not (`BR-MF1-09e`). */
 export function seatCountsOn(seat: YearStartSeat, yearStart: BusinessDate): boolean {
   const last = lastDayOfSeat(seat);
+  const from = seat.countsFrom && seat.countsFrom > yearStart ? seat.countsFrom : yearStart;
 
-  return last === null || last >= yearStart;
+  return from.slice(0, 4) === yearStart.slice(0, 4) && (last === null || last >= from);
+}
+
+/** Reconstructs a finite K2 renewal's first charged day from its persisted pricing. */
+export function firstChargedDayOf(
+  candidate: {
+    expectedEndDate: BusinessDate | null;
+    amountMonths?: number | null;
+    nextYearAmountMinor: bigint | null;
+    monthlyPriceMinor?: bigint | null;
+  },
+  previousEnd: BusinessDate,
+): BusinessDate | null {
+  const { expectedEndDate, amountMonths, nextYearAmountMinor, monthlyPriceMinor } = candidate;
+  if (expectedEndDate === null || amountMonths == null || monthlyPriceMinor == null || monthlyPriceMinor <= 0n) {
+    return null;
+  }
+  const totalMonths = amountMonths + Number((nextYearAmountMinor ?? 0n) / monthlyPriceMinor);
+  if (totalMonths === 0) return addDays(expectedEndDate, 1);
+
+  const first = addMonths(monthBoundsOf(expectedEndDate).start, 1 - totalMonths);
+  const start = addDays(previousEnd, 1);
+  return first > start ? first : start;
 }
 
 /** The price of a month a right with no end was approved at, from what the approval kept of the year (twelve months, rounded half away from zero). */
@@ -196,6 +221,7 @@ export function keptAmountOf(seat: YearStartSeat, yearStart: BusinessDate): bigi
     beneficiaries: 1,
     checkDate: yearStart,
     endDate: closes,
+    ...(seat.countsFrom ? { from: seat.countsFrom, provisioningType: 'K2' as const } : {}),
   });
   if (monthsToClose.status === 'MISSING') return seat.savedMinor;
 
@@ -203,14 +229,24 @@ export function keptAmountOf(seat: YearStartSeat, yearStart: BusinessDate): bigi
 }
 
 type PricedByEnd = { ok: true; total: bigint } | { ok: false; reason: 'AMOUNT_TOO_LARGE' | 'NO_PRICE' };
+type SeatsByTerm = { from: BusinessDate | null; endDate: BusinessDate | null; beneficiaries: number };
+
+function groupSeatByTerm(seats: Map<string, SeatsByTerm>, seat: YearStartSeat): void {
+  const endDate = lastDayOfSeat(seat);
+  const from = seat.countsFrom ?? null;
+  const key = `${from ?? ''}:${endDate ?? ''}`;
+  const term = seats.get(key);
+  if (term) term.beneficiaries += 1;
+  else seats.set(key, { endDate, from, beneficiaries: 1 });
+}
 
 function priceSeatsByEnd(
-  seatsByEnd: ReadonlyMap<string | null, number>,
+  seatsByEnd: Iterable<SeatsByTerm>,
   price: YearStartPrice,
   yearStart: BusinessDate,
 ): PricedByEnd {
   let total = 0n;
-  for (const [endDate, beneficiaries] of seatsByEnd) {
+  for (const { endDate, from, beneficiaries } of seatsByEnd) {
     const priced = requestAmountOf({
       kind: 'RECURRING',
       unitPrice: price.unitPrice,
@@ -219,6 +255,7 @@ function priceSeatsByEnd(
       beneficiaries,
       checkDate: yearStart,
       endDate,
+      ...(from ? { from, provisioningType: 'K2' as const } : {}),
     });
     if (priced.status === 'MISSING') {
       return { ok: false, reason: priced.reason === 'AMOUNT_TOO_LARGE' ? 'AMOUNT_TOO_LARGE' : 'NO_PRICE' };
@@ -232,7 +269,7 @@ function priceSeatsByEnd(
 /** What the seats with no number kept cost at the price of 01/01, with the price of one month of it: asked only when something of the request needs that price. */
 function priceAtToday(
   price: YearStartPrice | null,
-  seatsByEnd: ReadonlyMap<string | null, number>,
+  seatsByEnd: Iterable<SeatsByTerm>,
   yearStart: BusinessDate,
 ): { ok: true; total: bigint; monthlyMinor: bigint } | { ok: false; reason: 'AMOUNT_TOO_LARGE' | 'NO_PRICE' } {
   if (!isRecurringPriceInDong(price)) return { ok: false, reason: 'NO_PRICE' };
@@ -261,8 +298,7 @@ export function yearStartAmountOf(input: {
   const counted = input.seats.filter((seat) => seatCountsOn(seat, yearStart));
   if (counted.length === 0) return { status: 'SKIPPED', reason: 'NO_SEAT' };
 
-  // Seats that end on the same day cost the same: one calculation for each end date, not for each seat.
-  const seatsByEnd = new Map<string | null, number>();
+  const seatsByTerm = new Map<string, SeatsByTerm>();
   let total = 0n;
   let savedMonthlyMinor: bigint | null = null;
   for (const seat of counted) {
@@ -272,20 +308,20 @@ export function yearStartAmountOf(input: {
       total += kept;
       continue;
     }
-    const last = lastDayOfSeat(seat);
-    seatsByEnd.set(last, (seatsByEnd.get(last) ?? 0) + 1);
+    groupSeatByTerm(seatsByTerm, seat);
   }
   // A seat the approval kept a number for is committed at that number, whatever the plan costs today (twelve months at the price of the approval): the price of
   // 01/01 is asked only for a seat with no number kept, and for the price of a month of a seat that has no monthly price of its own.
   let seatMonthlyMinor = savedMonthlyMinor;
-  if (seatsByEnd.size > 0 || seatMonthlyMinor === null) {
-    const today = priceAtToday(input.price, seatsByEnd, yearStart);
+  if (seatsByTerm.size > 0 || seatMonthlyMinor === null) {
+    const today = priceAtToday(input.price, seatsByTerm.values(), yearStart);
     if (!today.ok) return { status: 'SKIPPED', reason: today.reason };
     total += today.total;
     seatMonthlyMinor ??= today.monthlyMinor;
   }
   // Each end date is within the range, the seats of all of them together may not be.
   if (total > MAX_AMOUNT_MINOR) return { status: 'SKIPPED', reason: 'AMOUNT_TOO_LARGE' };
+  if (total === 0n) return { status: 'SKIPPED', reason: 'NO_SEAT' };
   if (seatMonthlyMinor === null) return { status: 'SKIPPED', reason: 'NO_PRICE' };
 
   return { status: 'PRICED', amountMinor: total, seatMonthlyMinor, currency: DONG };
@@ -373,7 +409,8 @@ export function yearStartMonthsOf(input: {
     const last = lastDayOfSeat(seat);
     const lastYear = last === null ? input.year + 1 : Number(last.slice(0, 4));
     const lastMonth = last === null || lastYear > input.year ? 12 : Number(last.slice(5, 7));
-    for (let m = 1; m <= lastMonth; m++) {
+    const first = seat.countsFrom && seat.countsFrom > yearStart ? seat.countsFrom : yearStart;
+    for (let m = Number(first.slice(5, 7)); m <= lastMonth; m++) {
       counts.set(m, (counts.get(m) ?? 0) + 1);
     }
   }
