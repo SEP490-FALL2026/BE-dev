@@ -30,16 +30,28 @@ describe('RequestsPurchaseInvoiceReadApi', () => {
 
   function setup(override: Partial<typeof invoice> = {}) {
     const find = jest.fn().mockResolvedValue({ ...invoice, ...override });
+    const requestFacts = jest.fn().mockResolvedValue(null);
+    const numberIsOpen = jest.fn().mockResolvedValue(false);
     const committedByRequests = jest.fn().mockResolvedValue([
       { requestId: 'request', amountMinor: 4000n, currency: 'VND', year: 2025 },
       { requestId: 'request', amountMinor: 3000n, currency: 'VND', year: 2026 },
     ]);
     const findCurrency = jest.fn().mockResolvedValue({ minorUnit: 2 });
+    const vendorIdOfPlan = jest.fn().mockResolvedValue(null);
+    const planNameOf = jest.fn().mockResolvedValue(null);
+    const findLot = jest.fn().mockResolvedValue(null);
     const api = new RequestsPurchaseInvoiceReadApi(
-      { find, documentsOf: jest.fn().mockResolvedValue(new Map()) } as unknown as PurchaseInvoiceRepo,
+      {
+        find,
+        documentsOf: jest.fn().mockResolvedValue(new Map()),
+        requestFacts,
+        numberIsOpen,
+      } as unknown as PurchaseInvoiceRepo,
       { committedByRequests } as unknown as BudgetsApi,
       { findCurrency } as unknown as FinanceApi,
       {
+        vendorIdOfPlan,
+        planNameOf,
         poolExpectationFactsOf: jest.fn().mockResolvedValue({
           isK2: true,
           source: { kind: 'SUBSCRIPTION', billingCycle: 'MONTHLY', purchasedQuantity: 1, monthlyPriceMinor: 1000n },
@@ -47,9 +59,9 @@ describe('RequestsPurchaseInvoiceReadApi', () => {
       } as unknown as PurchaseInvoicePlanService,
       { getValue: jest.fn().mockResolvedValue(5) } as unknown as OperatingParametersApi,
       { getPurchaseFacts: jest.fn().mockResolvedValue([]) } as unknown as SubscriptionPeriodApi,
-      { findLot: jest.fn().mockResolvedValue(null) } as unknown as LicenseLotApi,
+      { findLot } as unknown as LicenseLotApi,
     );
-    return { api, find, findCurrency, committedByRequests };
+    return { api, find, findCurrency, committedByRequests, requestFacts, findLot, planNameOf };
   }
 
   it('returns null for an unknown invoice before looking up commitments', async () => {
@@ -89,5 +101,18 @@ describe('RequestsPurchaseInvoiceReadApi', () => {
     const { api, findCurrency } = setup();
     findCurrency.mockResolvedValue(null);
     await expect(api.reconciliationSource('invoice')).rejects.toThrow('USD');
+  });
+
+  it('returns targetPlanName in prefillContext for REQUEST and LICENSE_LOT targets', async () => {
+    const { api, requestFacts, findLot, planNameOf } = setup();
+    requestFacts.mockResolvedValueOnce({ organizationId: 'org-1', planId: 'plan-m365' });
+    planNameOf.mockResolvedValueOnce('Microsoft 365 Business Standard');
+    const reqCtx = await api.prefillContext('org-1', { kind: 'REQUEST', requestId: 'req-1' }, null);
+    expect(reqCtx.targetPlanName).toBe('Microsoft 365 Business Standard');
+
+    findLot.mockResolvedValueOnce({ organizationId: 'org-1', planId: 'plan-visio' });
+    planNameOf.mockResolvedValueOnce('Visio Plan 2');
+    const lotCtx = await api.prefillContext('org-1', { kind: 'LICENSE_LOT', licenseLotId: 'lot-1' }, null);
+    expect(lotCtx.targetPlanName).toBe('Visio Plan 2');
   });
 });

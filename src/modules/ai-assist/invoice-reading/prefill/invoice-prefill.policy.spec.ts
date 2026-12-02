@@ -202,4 +202,46 @@ describe('buildInvoicePrefill (SPEC §3.5)', () => {
     expect(out.cells.issuedOn.review).toBe('CHECK');
     expect(out.warnings).toEqual(['LINE_AMOUNT_MISMATCH', 'FUTURE_ISSUE_DATE']);
   });
+
+  it('prefills EV-02 (>=2 PLAN lines) for REQUEST target using targetPlanName without MIXED_LINES', () => {
+    const ev02 = baseResult({
+      fields: {
+        ...baseResult().fields,
+        vendorInvoiceNumber: ok('HD-EV02'),
+        subtotal: ok('3800000'),
+        taxTotal: ok('304000'),
+        total: ok('4104000'),
+      },
+      lines: [
+        {
+          description: ok('Microsoft 365 Business Standard'),
+          quantity: ok('10'),
+          unitPrice: ok('300000'),
+          amount: ok('3000000'),
+          period: ok('2026-12'),
+        },
+        {
+          description: ok('Visio Plan 2'),
+          quantity: ok('2'),
+          unitPrice: ok('400000'),
+          amount: ok('800000'),
+          period: ok('2026-12'),
+        },
+      ],
+      taxLines: [{ label: ok('GTGT 8%'), rate: ok('8'), amount: ok('304000') }],
+    });
+    const out = buildInvoicePrefill({
+      result: ev02,
+      textSource: 'PDF_TEXT',
+      target: { kind: 'REQUEST', requestId: '00000000-0000-4000-8000-000000000010' },
+      targetPlanName: 'Microsoft 365 Business Standard',
+      cardFeeBp: 0,
+    });
+    expect(out.layout).toEqual(expect.arrayContaining(['D2', 'D6']));
+    expect(out.body.quantity).toBe(10);
+    expect(out.body.unitPriceOriginal).toEqual({ amount: '300000', currency: 'VND' });
+    expect(out.cells.quantity.reasons).not.toContain('MIXED_LINES');
+    expect(out.cells.unitPriceOriginal.reasons).not.toContain('MIXED_LINES');
+    expect(out.missing).toEqual([]);
+  });
 });

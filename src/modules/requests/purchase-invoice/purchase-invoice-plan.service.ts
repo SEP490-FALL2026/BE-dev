@@ -65,6 +65,11 @@ export class PurchaseInvoicePlanService {
     return this.catalog.getPlanVendorId(planId, tx);
   }
 
+  async planNameOf(planId: string, tx?: DbTx): Promise<string | null> {
+    const [summary] = await this.catalog.getPlanSummaries([planId], tx);
+    return summary?.planName ?? null;
+  }
+
   /**
    * Validates optional `exchange` block in SPEC §3.6(6) exact order:
    * currency match (!= VND) -> rateDate <= issuedOn -> RATE_TABLE exact lookup & Decimal equality -> netOriginal parse.
