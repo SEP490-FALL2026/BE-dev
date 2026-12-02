@@ -309,7 +309,7 @@ describe('requests over HTTP: the preview before sending (integration, real Post
         )
         .items.map((item) => item.id);
 
-    it('with no tax profile estimates nothing (Owner 02/12/2026), says so, still shows the price, and Finance sees the vendor to declare (AC-12)', async () => {
+    it('with no tax profile estimates zero tax (Owner 02/12/2026 and 03/12/2026), says so, still shows the price, and Finance sees the vendor to declare (AC-12)', async () => {
       // The amount is the price of the months left of the year, up to the 10 months asked for (`BR-MF1-06`).
       const net = String(1_000_000 * h.monthsOf(10));
       const preview = await h.previewed(designer, plan, { termMonths: 10 });
@@ -321,13 +321,13 @@ describe('requests over HTTP: the preview before sending (integration, real Post
         basis: 'NO_PROFILE',
         taxGroup: null,
         preTax: { amount: net, currency: 'VND' },
-        tax: null,
-        deductibleTax: null,
-        nonDeductibleTax: null,
-        estimatedCost: null,
-        totalPayable: null,
+        tax: { amount: '0', currency: 'VND' },
+        deductibleTax: { amount: '0', currency: 'VND' },
+        nonDeductibleTax: { amount: '0', currency: 'VND' },
+        estimatedCost: { amount: net, currency: 'VND' },
+        totalPayable: { amount: net, currency: 'VND' },
       });
-      expect(route).toMatchObject({ basis: 'NO_PROFILE', netAmount: net, taxAmount: null, estimatedCost: null });
+      expect(route).toMatchObject({ basis: 'NO_PROFILE', netAmount: net, taxAmount: '0', estimatedCost: net });
       expect(await missingForFinance()).toContain(vendor.id);
     });
 

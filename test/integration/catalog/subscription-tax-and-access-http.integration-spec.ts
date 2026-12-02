@@ -67,7 +67,7 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
         .expect(403);
     });
 
-    it('AC-11: a vendor with no profile: the price is stored, the tax is not estimated (NO_PROFILE, null group and amounts, Owner 02/12/2026), and Finance sees the vendor to declare', async () => {
+    it('AC-11: a vendor with no profile: the price is stored, the tax is estimated as 0 (NO_PROFILE, null group, every amount 0 and the cost equals the price, Owner 02/12/2026 and 03/12/2026), and Finance sees the vendor to declare', async () => {
       const { planId, vendorId } = await plan({ vendorName: 'Miro Inc' });
       today('2026-09-01');
 
@@ -84,10 +84,10 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
         basis: 'NO_PROFILE',
         label: 'NO_PROFILE',
         group: null,
-        taxAmount: null,
-        deductibleTaxAmount: null,
-        nonDeductibleTaxAmount: null,
-        estimatedCost: null,
+        taxAmount: '0',
+        deductibleTaxAmount: '0',
+        nonDeductibleTaxAmount: '0',
+        estimatedCost: '800000',
       });
       const missing = dataOf<{ items: Array<{ id: string }> }>(
         await request(server())

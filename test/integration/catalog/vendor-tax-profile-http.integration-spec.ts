@@ -230,7 +230,7 @@ describe('vendor tax profiles over HTTP (integration, real PostgreSQL)', () => {
       expect(codeOf(await estimate(id, '10', 'XYZ').expect(422))).toBe('CURRENCY_NOT_SUPPORTED');
     });
 
-    it('AC-8: a vendor with no profile shows MISSING with no default profile, is not estimated (NO_PROFILE, Owner 02/12/2026), and blocks nothing', async () => {
+    it('AC-8: a vendor with no profile shows MISSING with no default profile, estimates zero tax (NO_PROFILE, Owner 02/12/2026 and 03/12/2026), and blocks nothing', async () => {
       const id = await vendor('Miro Inc.');
 
       const shown = dataOf<{ vendorId: string; status: string; profile: unknown }>(
@@ -244,10 +244,10 @@ describe('vendor tax profiles over HTTP (integration, real PostgreSQL)', () => {
         group: null,
         currency: 'VND',
         netAmount: '20000000',
-        taxAmount: null,
-        deductibleTaxAmount: null,
-        nonDeductibleTaxAmount: null,
-        estimatedCost: null,
+        taxAmount: '0',
+        deductibleTaxAmount: '0',
+        nonDeductibleTaxAmount: '0',
+        estimatedCost: '20000000',
         lines: [],
       });
     });
