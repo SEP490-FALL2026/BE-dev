@@ -100,10 +100,8 @@ export class PurchaseInvoiceSigningService {
     const expiresAt = new Date(now.getTime() + SIGNING_CODE_TTL_MS);
     const resendAvailableAt = new Date(now.getTime() + SIGNING_CODE_RESEND_COOLDOWN_MS);
     const sentToMasked = maskEmail(email);
-    const [vendorName, org] = await Promise.all([
-      this.catalog ? this.catalog.getVendorName(row.vendorId) : Promise.resolve(null),
-      this.organizationReads ? this.organizationReads.getOrganization(tx) : Promise.resolve(null),
-    ]);
+    const vendorName = this.catalog ? await this.catalog.getVendorName(row.vendorId) : null;
+    const org = this.organizationReads ? await this.organizationReads.getOrganization(tx) : null;
 
     const { id: emailOutboxId } = await this.notifications.enqueueEmail(tx, {
       organizationId: row.organizationId,

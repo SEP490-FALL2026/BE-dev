@@ -64,9 +64,9 @@ export class PayloadCipher {
 }
 
 /** `id:base64` pairs separated by commas. */
-function parsePreviousKeys(value: string): Record<string, string> {
+function parsePreviousKeys(value: string | undefined): Record<string, string> {
   return Object.fromEntries(
-    value
+    (value ?? '')
       .split(',')
       .map((pair) => pair.trim())
       .filter(Boolean)
@@ -88,4 +88,22 @@ export const payloadCipherProvider: Provider = {
         [config.get('OUTBOX_PAYLOAD_KEY_ID', { infer: true })]: config.get('OUTBOX_PAYLOAD_KEY', { infer: true }),
       },
     }),
+};
+
+/** Optional variant for `SeedCliModule` where `InstallationConfigurationModule` only validates DB env vars. */
+export const optionalPayloadCipherProvider: Provider = {
+  provide: PayloadCipher,
+  inject: [ConfigService],
+  useFactory: (config: ConfigService): PayloadCipher | null => {
+    const keyId = config.get<string>('OUTBOX_PAYLOAD_KEY_ID')?.trim();
+    const key = config.get<string>('OUTBOX_PAYLOAD_KEY')?.trim();
+    if (!keyId || !key) return null;
+    return new PayloadCipher({
+      currentKeyId: keyId,
+      keys: {
+        ...parsePreviousKeys(config.get<string>('OUTBOX_PAYLOAD_PREVIOUS_KEYS')),
+        [keyId]: key,
+      },
+    });
+  },
 };

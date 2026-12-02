@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { LocalDemoOutboxRepo } from '../email/local-demo-outbox.repo';
 import { PayloadCipher } from '../email/payload-cipher.service';
 
@@ -7,10 +7,13 @@ import { PayloadCipher } from '../email/payload-cipher.service';
 export class LocalDemoOutboxReaderApi {
   constructor(
     private readonly outbox: LocalDemoOutboxRepo,
-    private readonly cipher: PayloadCipher,
+    @Optional() private readonly cipher: PayloadCipher | null = null,
   ) {}
 
   async readSigningCode(outboxId: string): Promise<string> {
+    if (!this.cipher) {
+      throw new Error('OUTBOX_PAYLOAD_KEY_ID and OUTBOX_PAYLOAD_KEY are required to decrypt signing codes.');
+    }
     const row = await this.outbox.findSealedPayload(outboxId);
     if (!row || !row.payloadKeyId || !row.payloadCiphertext) {
       throw new Error(`Outbox row ${outboxId} has no sealed payload.`);

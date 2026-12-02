@@ -7,8 +7,16 @@ import { RequestsPurchaseInvoiceReadApi } from '../../../requests/public/request
 import type { invoiceFieldsSchema } from '../invoice-span.policy';
 import type { InvoiceReadingTarget } from '../invoice-reading.types';
 import { buildInvoicePrefill } from './invoice-prefill.policy';
-export { classifyLine, type LineClassificationContext } from './invoice-layout.policy';
+import { classifyLine, type LineClassificationContext } from './invoice-layout.policy';
 import type { InvoicePrefill } from './invoice-prefill.types';
+
+/** Classifies a single extracted line via the prefill group's entry point. */
+export function classifyInvoiceLine(
+  line: Parameters<typeof classifyLine>[0],
+  ctx: LineClassificationContext,
+): ReturnType<typeof classifyLine> {
+  return classifyLine(line, ctx);
+}
 
 type InvoiceFields = z.output<typeof invoiceFieldsSchema>;
 

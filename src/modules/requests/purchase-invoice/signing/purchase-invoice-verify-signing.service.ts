@@ -200,16 +200,14 @@ export class PurchaseInvoiceSigningVerifyService {
     statement: string,
     decidedAt: Date,
   ): Promise<void> {
-    const [submitterEmail, vendorName, exchange, org] = await Promise.all([
-      this.identity.findLoginEmailOfEmployee(tx, row.submittedByEmployeeId),
-      this.catalog ? this.catalog.getVendorName(row.vendorId) : Promise.resolve(null),
-      typeof this.signing.findExchangeRecord === 'function'
-        ? this.signing.findExchangeRecord(row.id, tx)
-        : Promise.resolve(null),
+    const submitterEmail = await this.identity.findLoginEmailOfEmployee(tx, row.submittedByEmployeeId);
+    const vendorName = this.catalog ? await this.catalog.getVendorName(row.vendorId) : null;
+    const exchange =
+      typeof this.signing.findExchangeRecord === 'function' ? await this.signing.findExchangeRecord(row.id, tx) : null;
+    const org =
       typeof this.organizationReads.getOrganization === 'function'
-        ? this.organizationReads.getOrganization(tx)
-        : Promise.resolve(null),
-    ]);
+        ? await this.organizationReads.getOrganization(tx)
+        : null;
     const recipients = new Map<string, string>();
     recipients.set(challenge.sentTo.trim().toLowerCase(), challenge.sentTo);
     if (submitterEmail) {

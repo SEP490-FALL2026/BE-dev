@@ -88,9 +88,8 @@ export class RequestsPurchaseInvoiceReadApi {
     numberTaken: boolean;
   }> {
     const resolved = await this.resolvePrefillTarget(organizationId, target, tx);
-    const [vendorId, targetPlanName] = resolved.planId
-      ? await Promise.all([this.plans.vendorIdOfPlan(resolved.planId, tx), this.plans.planNameOf(resolved.planId, tx)])
-      : [null, null];
+    const vendorId = resolved.planId ? await this.plans.vendorIdOfPlan(resolved.planId, tx) : null;
+    const targetPlanName = resolved.planId ? await this.plans.planNameOf(resolved.planId, tx) : null;
     const numberTaken =
       vendorId !== null && invoiceNumber !== null && invoiceNumber.trim() !== ''
         ? await this.invoices.numberIsOpen(tx, organizationId, vendorId, invoiceNumber)

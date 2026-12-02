@@ -324,10 +324,12 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
 
   beforeAll(async () => {
     await seedStorage.start();
+    const outboxKeyId = 'seed-test';
+    const outboxKey = Buffer.alloc(32, 0x5a).toString('base64');
     ctx = await createHttpTestApp({
       providerOverrides: [seedStorage.override],
       // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
-      env: { AI_ANALYSIS_LOOP_ENABLED: '1' },
+      env: { AI_ANALYSIS_LOOP_ENABLED: '1', OUTBOX_PAYLOAD_KEY_ID: outboxKeyId, OUTBOX_PAYLOAD_KEY: outboxKey },
     });
     baseUrl = `http://127.0.0.1:${((ctx.app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;
 
@@ -339,12 +341,20 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     relayed.port = String(relay.port);
     // The command's graph validates its environment when it is imported: only it connects through the relay.
     const directUrl = process.env.TEST_DATABASE_URL;
+    const prevKeyId = process.env.OUTBOX_PAYLOAD_KEY_ID;
+    const prevKey = process.env.OUTBOX_PAYLOAD_KEY;
     process.env.TEST_DATABASE_URL = relayed.toString();
+    process.env.OUTBOX_PAYLOAD_KEY_ID = outboxKeyId;
+    process.env.OUTBOX_PAYLOAD_KEY = outboxKey;
     try {
       const { SeedCliModule } = await import('../../../src/modules/installation/seed/seed-cli.module');
       demo = await NestFactory.createApplicationContext(SeedCliModule, { logger: false });
     } finally {
       process.env.TEST_DATABASE_URL = directUrl;
+      if (prevKeyId === undefined) delete process.env.OUTBOX_PAYLOAD_KEY_ID;
+      else process.env.OUTBOX_PAYLOAD_KEY_ID = prevKeyId;
+      if (prevKey === undefined) delete process.env.OUTBOX_PAYLOAD_KEY;
+      else process.env.OUTBOX_PAYLOAD_KEY = prevKey;
     }
     // Installed after the command's graph: both graphs read the environment validated on first import, so importing the
     // installation module first would pin the command to the direct connection and the relay would see nothing.
