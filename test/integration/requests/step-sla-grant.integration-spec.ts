@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { assignmentIdOf, importSeats } from '../../support/builders/seat.builder';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { SlaHarness } from '../../support/sla-harness';
 import type { Unit } from '../../support/spend-harness';
@@ -284,8 +285,46 @@ describe('grant SLA reminders and task due_on over PostgreSQL (TC-1007)', () => 
 
   it('M-2: excludes RENEWAL and CANCELLED requests in SQL while still reminding EXECUTING requests', async () => {
     const unit = await scene(true);
-    const renewalId = await approvedAt(unit, at(0, '09:00'));
-    await h.ctx.sql.query(`UPDATE access_requests SET type = 'RENEWAL' WHERE id = $1`, [renewalId]);
+    await h.budgetFor(unit, { total: 100_000_000_000 });
+    await h.budgetFor(unit, { total: 100_000_000_000, year: h.next });
+
+    const { employee_code: memberCode } = (
+      await h.ctx.sql.query<{ employee_code: string }>(`SELECT employee_code FROM employees WHERE id = $1`, [
+        unit.member.employeeId,
+      ])
+    ).rows[0];
+    await importSeats(
+      h.ctx,
+      h.it1.accessToken,
+      { subscriptionId: paidSubId },
+      h.file([
+        {
+          employee_code: memberCode,
+          account_identifier: `${memberCode.toLowerCase()}@acme.vn`,
+          granted_on: h.today(),
+          expected_end_date: h.tomorrow(),
+        },
+      ]),
+    );
+    const assignmentId = await assignmentIdOf(h.ctx, { subscriptionId: paidSubId }, unit.member.employeeId);
+    if (!assignmentId) throw new Error(`missing seat for ${memberCode}`);
+
+    const renewalRes = await request(h.server())
+      .post('/api/v1/access-requests/renewals')
+      .set(h.as(unit.member.account))
+      .send({ assignmentId, extensionMonths: 3, businessReason: 'Grant SLA renewal exclusion test' })
+      .expect(201);
+    const renewalId = h.dataOf<{ request: { id: string } }>(renewalRes).request.id;
+    await h.decide(renewalId, { decision: 'APPROVE' }, unit.head.account).expect(200);
+    await h.setPayments(renewalId, { amount: 5_000_000 });
+    await h.sendOn([renewalId], unit.head.account).expect(201);
+    await h.decideSpend(renewalId, { decision: 'APPROVE' }, h.boss.account).expect(200);
+    expect(await h.state(renewalId)).toBe('AWAITING_EXECUTION');
+    await h.ctx.sql.query(`UPDATE access_requests SET submitted_at = $2 WHERE id = $1`, [renewalId, at(0, '09:00')]);
+    await h.ctx.sql.query(
+      `UPDATE access_request_steps SET decided_at = $2 WHERE request_id = $1 AND kind = 'SPEND_APPROVAL'`,
+      [renewalId, at(0, '09:00')],
+    );
 
     const cancelledId = await approvedAt(unit, at(0, '09:00'));
     await h.ctx.sql.query(`UPDATE access_requests SET state = 'CANCELLED' WHERE id = $1`, [cancelledId]);
