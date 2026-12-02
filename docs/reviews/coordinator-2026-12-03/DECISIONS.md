@@ -34,6 +34,11 @@
 - **Q-9 hóa đơn không in kỳ:** kỳ chưa có hóa đơn sớm nhất của đích; không có thì tháng ngày hóa đơn; luôn tô kiểm.
 - **Gói chưa có giá / phần mềm nội bộ (PR #132):** trả 0 + cờ `NO_PRICE` thay null ⟹ `NEON-PROMPT-no-price-zero.md`.
 
+### Owner chốt lần 4 (03/12, tối) — gói hóa đơn một chạm, sau review lượt 3
+
+1. **Thuế (R3-I5):** thuế AI đọc được trên hóa đơn **luôn** điền vào "không khấu trừ" + tô kiểm, **bất kể** hồ sơ thuế nhà cung cấp (bỏ bước dùng hồ sơ ở SPEC §3.5; bỏ câu "Finance khai hồ sơ là hết lệch"). B6 hết bị chặn bởi câu hỏi (chỉ còn chờ PR #132 merge).
+2. **Email seed demo:** **giữ `@saoviet.example`** — bỏ task S3 đổi miền. Chỉ `NV-FIN1`, `NV-ITA2` đổi sang hộp thư thật qua biến seed. Vẫn áp R3-I3: `MAIL_ALLOWED_RECIPIENTS` bắt buộc mỗi khi `SMTP_HOST` không phải máy cục bộ (không chỉ production); luật hủy `.example` là lớp chính. Thay dòng "Domain email seed demo" của lần 2.
+
 ## Owner chốt 03/12 — AI phân tích Request
 
 - Phủ định có phạm vi ("chưa dùng công cụ AI nào cho lập trình") **không** tính mâu thuẫn.

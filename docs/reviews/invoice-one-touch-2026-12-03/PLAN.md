@@ -1,4 +1,4 @@
-# PLAN 2.2 — gói "Hóa đơn một chạm + Finance ký có cam kết (OTP email) + nhắc Finance"
+# PLAN 2.3 — gói "Hóa đơn một chạm + Finance ký có cam kết (OTP email) + nhắc Finance"
 
 > **For agentic workers:** REQUIRED SUB-SKILL: `superpowers:subagent-driven-development` (khuyến nghị) hoặc `superpowers:executing-plans`. Bước dùng `- [ ]`.
 > **Skill khi viết:** `superpowers:writing-plans`, `agent-skills:planning-and-task-breakdown`, `agent-skills:spec-driven-development`, `superpowers:verification-before-completion`.
@@ -16,7 +16,7 @@ ký trong **một giao dịch** khóa hóa đơn ⟹ khóa mã; ba bảng chỉ 
 
 ## Global Constraints
 
-- BE: `feat/invoice-one-touch` từ `origin/dev` **sau khi PR #132 (`fix/seed-v5-no-tax`) merge** (B5 dùng hình `taxProfileOf` mới). AI: `feat/inv-prompt-v3` từ `main` **sau khi `fix/ocr-deskew` merge**.
+- BE: `feat/invoice-one-touch` từ `origin/dev` **sau khi PR #132 (`fix/seed-v5-no-tax`) merge** (B6 cần nhánh đã merge để rebase; luật thuế không còn đọc hồ sơ — R3-I5). AI: `feat/inv-prompt-v3` từ `main` **sau khi `fix/ocr-deskew` merge**.
   Push nhánh lane được; **không** push `dev`/`main`; **không** `modal deploy` trước CK-AI.
 - Commit: `feat(invoice): … (inv Bn)` · `feat(seed): … (inv Sn)` · `chore(infra): … (inv I1)` · AI `feat(invoice): … (inv AIn)`.
 - **LUẬT CỨNG:** không đổi nghiệp vụ ngoài SPEC (lệch ⟹ `D-n cần Owner` trong `NOTES.md`); refactor giữ mọi kiểm tra cũ của ký (khóa hàng, `NOT_SUBMITTED`, `SAME_PERSON`,
@@ -39,11 +39,11 @@ ký trong **một giao dịch** khóa hóa đơn ⟹ khóa mã; ba bảng chỉ 
 ```text
 LANE BE                                                            LANE AI                  INFRA/SEED            DOCS
 B0 ─┬─ B1 ─ B2 ─┬─ B4 ─┐                                            AI1 ─ AI2 ─ AI3 ─ AI4*   I1a (sau B0), I1b            D1, D2 (sau CK-FINAL)
-    ├─ B3 ──────┘      ├─ B6 ── CK-A                                (*deploy sau CK-AI)       S1 (sau B10, B12, B6, I1b, S3); S3
+    ├─ B3 ──────┘      ├─ B6 ── CK-A                                (*deploy sau CK-AI)       S1 (sau B10, B12, B6)
     ├─ B5 (tỷ giá) ────┘                                                                      S2 (sau B4)
     ├─ B7 ─ B8 ─ B9 ─ B10 ── CK-B
     └─ B11 ─ B12 ── CK-C
-CK-A + CK-B + CK-C + I1a + I1b + S1 + S3 ── B13 ── CK-FINAL
+CK-A + CK-B + CK-C + I1a + I1b + S1 ── B13 ── CK-FINAL
 ```
 
 - **CK-A:** B1–B6 xanh unit + một lượt CI; `openapi.json` có `prefill`, `exchange`, tỷ giá. **CK-B:** B7–B10 + CI (mọi spec ký qua helper). **CK-C:** B11–B12 + CI.
@@ -88,25 +88,28 @@ CK-A + CK-B + CK-C + I1a + I1b + S1 + S3 ── B13 ── CK-FINAL
 
 ### B4 — Loại dòng + dạng hóa đơn + bộ mẫu chung (M, 5 h) — SPEC §3.7.2, §3.7.3
 
-**Files:** create `test/fixtures/invoice-samples/` (văn bản EV-01…EV-14 + **đáp án JSON** từng mẫu — nguồn chung cho B6, S2, AI3; R2-M5, R2-M8), `invoice-reading/prefill/invoice-layout.policy.ts` (+ spec, so khớp **từ nguyên vẹn, giữ dấu** — R2-C1), `prefill/invoice-prefill.types.ts`.
+**Files:** create `test/fixtures/invoice-samples/` (văn bản EV-01…EV-17 — EV-15…17 mẫu dựng `constructed: true` — + **đáp án JSON** từng mẫu — nguồn chung cho B6, S2, AI3; R2-M5, R2-M8), `invoice-reading/prefill/invoice-layout.policy.ts` (+ spec, so khớp **từ nguyên vẹn, giữ dấu** — R2-C1), `prefill/invoice-prefill.types.ts`.
 **Produces:** `classifyLine(line, cycleMonths|null): LineKind`; `layoutOf(lines, target, suggestions): { layout: InvoiceLayout[]; quantity?: number; unitPrice?: {amount; currency}; reasons; warnings }`.
 
 - [ ] Đỏ R2-C1: "Phí thuê bao Microsoft 365", "Khoản phí dịch vụ", "Microsoft 365 (từ ngày 01/12 đến ngày 31/12)", "Monthly plan (30 days)" ⟹ `PLAN`; "Thuế GTGT 10%" có `amount = taxTotal` ⟹ `TAX`; "Tax" không thỏa số học ⟹ không chuyển; "Storage 5 GB" ⟹ `USAGE`, "GBP plan" ⟹ không. R2-I5: rebill kỳ trước ⟹ `ADJUSTMENT`; đích `REQUEST` hai dòng khớp ⟹ trống `MIXED_LINES`; `SEAT_PURCHASE_LIKELY` chỉ với `SUBSCRIPTION`.
-- [ ] Đỏ: một ca mỗi dạng D0–D8 theo EV-01…EV-14 (giá trị cụ thể trong spec), EV-06 tổ hợp, EV-05 ⟹ `SEAT_PURCHASE_LIKELY`, dòng thuế lạc trong `lines` ⟹ `TAX`.
+- [ ] Đỏ: một ca mỗi dạng D0–D8 theo EV-01…EV-17 (giá trị cụ thể trong spec), EV-06 tổ hợp, EV-05 ⟹ `SEAT_PURCHASE_LIKELY`, dòng thuế lạc trong `lines` ⟹ `TAX`.
 - [ ] Cài ⟹ xanh. Commit `(inv B4)`. **Deps:** B2, B3.
 
-### B5 — Tỷ giá VCB: job nền, migration enum, route đọc, quy đổi + phí thẻ (M, 5 h) — SPEC §3.6
+### B5 — Tỷ giá VCB: job trong tiến trình + bù 10 ngày, migration enum, route đọc, quy đổi + phí thẻ (M, 7 h) — SPEC §3.6
 
 **Files:** `prisma/migrations/20261221000100_exchange_rate_source_vcb/migration.sql` (chỉ `ALTER TYPE "ExchangeRateSource" ADD VALUE 'VCB'`), `prisma/models/finance.prisma:1-3`;
-`src/modules/finance/finance.module.ts:11-14`; create `finance/exchange-rate/{exchange-rate.repo,exchange-rate-sync.service,vcb-rate.parser,exchange-rates.controller,exchange-rate.dto}.ts` (+ spec);
-`finance/public/finance.api.ts` (`rateOn(currency, onOrBefore, lookbackDays=7)`, `recordRates(rows, source)` dùng chung cho job và seed); `src/infrastructure/queue/queue-registry.ts:3` (hàng `exchange-rate-sync`);
-create `src/worker/exchange-rate-sync.{job,timer}.ts` (khuôn `nightly-maintenance.{job,timer}.ts`), `worker.module.ts`; `env-schema.ts` (`EXCHANGE_RATE_SYNC_ENABLED`, `EXCHANGE_RATE_SOURCE_URL`, + spec);
-`parameter-definitions.policy.ts` (`FX_CARD_FEE_PERCENT`, nhóm `BUDGET`, Finance, `decimal 0..5`, mặc định 0); create `invoice-reading/prefill/invoice-fx.policy.ts` (+ spec); Audit catalog
-`EXCHANGE_RATE.FETCHED/FETCH_REJECTED/FETCH_FAILED`; integration `test/integration/finance/exchange-rate-sync.integration-spec.ts` (nguồn giả qua HTTP server cục bộ, **không** gọi VCB thật).
-**Produces:** `parseVcbJson(body: string): VcbRate[]`, `parseVcbXml(body: string): VcbRate[]`, `convertToVnd(amountOriginal, rate, minorUnit, cardFeePercent): string`; `exchangeRateList` (chỉ đọc). **Không** có route ghi.
+`src/modules/finance/finance.module.ts:11-14`; create `finance/exchange-rate/{exchange-rate.repo,exchange-rate-sync.service,vcb-json.parser,vcb-xml.parser,bounded-fetch,exchange-rates.controller,exchange-rate.dto}.ts` (+ spec);
+`finance/public/finance.api.ts` (`rateOn(currency, onOrBefore, lookbackDays=7)` — **mọi nguồn**, trả kèm `source`; `recordRates(rows, source)` dùng chung cho job và seed);
+create `src/worker/exchange-rate-sync.timer.ts` (khuôn **thật** `nightly-maintenance.timer.ts`: `setTimeout` trong tiến trình, không BullMQ — R3-M1), `worker.module.ts`;
+`env-schema.ts` (`EXCHANGE_RATE_SYNC_ENABLED`, `EXCHANGE_RATE_JSON_URL`, `EXCHANGE_RATE_XML_URL`, + spec); `parameter-definitions.policy.ts` (**`FX_CARD_FEE_BP`** `int 0..500`, nhóm `BUDGET`, Finance, mặc định 0 — R3-I2);
+create `invoice-reading/prefill/invoice-fx.policy.ts` (+ spec); Audit catalog `EXCHANGE_RATE.FETCHED/FETCH_REJECTED/FETCH_REJECTED_REPEATEDLY/FETCH_FAILED`;
+integration `test/integration/finance/exchange-rate-sync.integration-spec.ts` (nguồn giả qua HTTP server cục bộ, **không** gọi VCB thật).
+**Produces:** `parseVcbJson(body): VcbRate[]`, `parseVcbXml(body): VcbRate[]` (`DateTime` `M/d/yyyy h:mm:ss tt`), `boundedFetch(url, { maxBytes: 65536, timeoutMs: 10000 })` (`redirect: 'error'`, đọc luồng),
+`convertToVnd(amountOriginal, rate, minorUnit, cardFeeBp): string`; `exchangeRateList` (chỉ đọc). **Không** có route ghi.
 
-- [ ] Đỏ: các ca `exchange-rate-sync.service.spec.ts` và `invoice-fx.policy.spec.ts` ở SPEC §10.1 (zod strict, khoảng hợp lý 1–1 000 000 và ±20 %, `"0.00"`, ngày cũ, > 64 KiB, timeout, XML không phân giải DOCTYPE/entity, chạy lại no-op, phí thẻ 2 %).
-- [ ] Integration (CI): job ghi `VCB`; nguồn lỗi 5 lần ⟹ `FETCH_FAILED`, không ném ra ngoài; `exchangeRateList` cho `FINANCE`, `IT_ADMIN`; vai khác 403.
+- [ ] Đỏ: các ca `exchange-rate-sync.service.spec.ts` và `invoice-fx.policy.spec.ts` ở SPEC §10.1 (gồm phần "Thêm (R3)": chuyển hướng, luồng 64 KiB, ngày XML, trung vị ±20 %, bù 10 ngày cách ≥ 5 phút,
+      khởi động lại không gọi dày, chọn tỷ giá lấy được dòng `MANUAL`, phí thẻ 250 bp).
+- [ ] Integration (CI): job ghi `VCB`; bù ngày thiếu; nguồn lỗi hết lượt thử lại ⟹ `FETCH_FAILED`, không ném ra ngoài; `exchangeRateList` cho `FINANCE`, `IT_ADMIN`; vai khác 403.
 - [ ] Cài ⟹ xanh; `pnpm openapi:export`. Commit `(inv B5)`. **Deps:** B0. **Không** cần PR #132.
 
 ### B6 — `prefill` trong `purchaseInvoiceReadingGet` (M, 5 h) — SPEC §3.5, §3.6
@@ -114,8 +117,8 @@ create `src/worker/exchange-rate-sync.{job,timer}.ts` (khuôn `nightly-maintenan
 **Files:** create `prefill/invoice-prefill.policy.ts`, `invoice-tax-classification.policy.ts`, `invoice-prefill.service.ts` (+ spec); `invoice-reading.service.ts:103-124`, `invoice-reading.dto.ts:24-37`,
 `ai-assist.module.ts`, `requests-purchase-invoice-read.api.ts` (`vendorOfTarget`, `isNumberOpen`, `earliestDuePeriod(target)`), integration `invoice-reading.integration-spec.ts`.
 
-- [ ] Đỏ: R2-I6 `subtotal` ≤ 0 ⟹ `missing`, `CREDIT_NOTE`; R2-C1 lệch có dòng chuyển sang thuế ⟹ dùng `taxTotal`; ca C2 (3), I5 (2), I8 (1), Q-9 C (2), "giá gồm thuế", luật thuế 5 ca (hình `MISSING`), map kiểm ⟹ ô `CHECK`; integration: EV-01 giả lập ⟹ preview 200; JSON v1 lấy từ seed ⟹ có `prefill`.
-- [ ] Cài; `pnpm arch:check`; `pnpm openapi:export`. Commit `(inv B6)`. **Deps:** B4, B5.
+- [ ] Đỏ: R2-I6 `subtotal` ≤ 0 ⟹ `missing`, `CREDIT_NOTE`; R2-C1 lệch có dòng chuyển sang thuế ⟹ dùng `taxTotal`; ca C2 (3), I5 (2), I8 (1), Q-9 C (2), "giá gồm thuế", luật thuế: mọi thuế đọc được ⟹ không khấu trừ, không gọi hồ sơ (R3-I5), map kiểm ⟹ ô `CHECK`; integration: EV-01 giả lập ⟹ preview 200; JSON v1 lấy từ seed ⟹ có `prefill`.
+- [ ] Cài; `pnpm arch:check`; `pnpm openapi:export`. Commit `(inv B6)`. **Deps:** B4, B5, **PR #132 đã merge** (rebase trước). Không còn chờ câu hỏi Owner.
 
 ### Checkpoint CK-A.
 
@@ -187,32 +190,23 @@ create `test/support/purchase-invoice-signing.ts` (`signPurchaseInvoice(h, id, a
 
 ---
 
-## LANE INFRA / SEED (5 task, ~10 giờ)
+## LANE INFRA / SEED (4 task, ~8 giờ)
 
 ### I1a — Lọc người nhận + Mailpit local (M, 2.5 h) — SPEC §4.6 — **giao ngay**
 
-**Files:** `src/infrastructure/config/env-schema.ts` (`MAIL_ALLOWED_RECIPIENTS`, `MAIL_ALLOWED_RECIPIENT_DOMAINS`; **production bắt buộc `MAIL_ALLOWED_RECIPIENTS`** (danh sách miền chỉ cho dev/staging), dev/test mặc định rỗng = mọi nơi) (+ spec),
+**Files:** `src/infrastructure/config/env-schema.ts` (`MAIL_ALLOWED_RECIPIENTS`, `MAIL_ALLOWED_RECIPIENT_DOMAINS`; **`MAIL_ALLOWED_RECIPIENTS` bắt buộc mỗi khi `SMTP_HOST` không thuộc `localhost`/`127.0.0.1`/`::1`/`mailpit`** (mọi `NODE_ENV` — R3-I3); danh sách miền chỉ cho dev/staging) (+ spec),
 `.env.example`, `src/modules/notifications/email/email-dispatcher.service.ts` (+ spec: hủy `CANCELLED RECIPIENT_NOT_ALLOWED` cho miền dành riêng và người nhận ngoài danh sách; so địa chỉ sau
 `normalizeEmail`, miền so toàn miền), `compose.yaml` (Mailpit profile `mail`, image ghim phiên bản), `docs/guides/chay-local.md`, `README.md:86-90`, mọi spec env production phải đặt biến mới
 (`env-schema.spec.ts`, `env-matrix.spec.ts`, `worker.spec.ts`, `database-administration-credentials.spec.ts`, `test-environment-isolation.spec.ts` — kiểm bằng `grep -rln "SMTP_HOST" src test`).
 
-- [ ] Đỏ dispatcher: `.example` ⟹ hủy; địa chỉ ngoài `MAIL_ALLOWED_RECIPIENTS` cùng miền ⟹ hủy; trong danh sách ⟹ gửi; miền con không khớp; env production thiếu `MAIL_ALLOWED_RECIPIENTS` ⟹ không khởi động; người nhận `@saoviet.novaproj.site` ngoài danh sách ⟹ chặn trước khi gửi.
+- [ ] Đỏ dispatcher: `.example` ⟹ hủy; địa chỉ ngoài `MAIL_ALLOWED_RECIPIENTS` cùng miền ⟹ hủy; trong danh sách ⟹ gửi; miền con không khớp; `SMTP_HOST=smtp.resend.com` (kể cả `NODE_ENV=development`) thiếu `MAIL_ALLOWED_RECIPIENTS` ⟹ không khởi động; `SMTP_HOST=localhost`/`mailpit` ⟹ không bắt buộc; địa chỉ thật ngoài danh sách ⟹ chặn trước khi gửi. Luật hủy `.example` là **lớp chính** (giữ `@saoviet.example`).
 - [ ] Local: Mailpit nhận thư đặt lại mật khẩu khi chạy worker (ghi `NOTES.md`). Commit `chore(infra): recipient allowlist for outgoing mail; Mailpit for local (inv I1a)`. **Deps:** B0.
 
 ### I1b — Thư trên VPS qua Resend (S, 0.5 h, Owner) — SPEC §4.6 — **giao được**
 
-- [ ] `docs/guides/containers.md`: VPS **giữ Resend** (`SMTP_HOST=smtp.resend.com`, người gửi `@novaproj.site`, SPF/DKIM đã có), thêm `MAIL_ALLOWED_RECIPIENTS` = hai hộp demo (bắt buộc ở production),
+- [ ] `docs/guides/containers.md`: VPS **giữ Resend** (`SMTP_HOST=smtp.resend.com`, người gửi `@novaproj.site`, SPF/DKIM đã có), thêm `MAIL_ALLOWED_RECIPIENTS` = hai hộp demo (bắt buộc vì SMTP không phải máy cục bộ; mọi lệnh CLI trên VPS dùng cùng `.env.app` nên đặt trước khi chạy bất kỳ lệnh nào),
       `EXCHANGE_RATE_SYNC_ENABLED`; `api` + `worker` cùng image. Không đổi code gửi.
-- [ ] **Owner:** điền `.env.app`; gửi thử đặt lại mật khẩu `NV-FIN1` ⟹ `email_outbox.status = SENT`, thư ở hộp đến; thư tới địa chỉ ngoài danh sách ⟹ `CANCELLED RECIPIENT_NOT_ALLOWED`. **Deps:** I1a, S3.
-
-### S3 — Đổi miền email seed `@saoviet.example` ⟹ `@saoviet.novaproj.site` (S, 2 h) — SPEC §12.1 — **giao được**
-
-**Files:** `src/cli/seed/fixture/shared-demo-v5/{index,installation,usage}.ts` (`index.ts:30` `emailDomain`), 9 `src/cli/seed/steps/*.spec.ts`, `test/flows/{f0-auth-roles,mf1-group-request}.flow-spec.ts`,
-`test/integration/installation/{seed,seed-rerun}.integration-spec.ts`, `test/support/flows/{flow-annual-subscription,flow-people}.ts`, `.env.seed.example`, `.env.seed.local.example`, `docs/guides/seed.md`,
-fixture README v5; Docs repo `Figma UI-UX/API-Integration/demo/{accounts,README}.md`, `examples/demo-import-vps/**/*.csv`.
-
-- [ ] `grep -rn "saoviet\.example" src test docs .env*example` ⟹ 0 (trừ lịch sử `docs/reviews/`); `pnpm jest src/cli/seed` xanh; CI (flows, integration seed) xanh. Không đổi nghiệp vụ.
-- [ ] Commit `chore(seed): demo email domain saoviet.novaproj.site (inv S3)`. **Deps:** B0 (độc lập, làm trước I1a nếu muốn test allowlist với miền mới).
+- [ ] **Owner:** điền `.env.app`; gửi thử đặt lại mật khẩu `NV-FIN1` ⟹ `email_outbox.status = SENT`, thư ở hộp đến; thư tới địa chỉ ngoài danh sách ⟹ `CANCELLED RECIPIENT_NOT_ALLOWED`. **Deps:** I1a.
 
 ### S1 — Seed v5b: ký qua mã, tỷ giá, hóa đơn mới, hộp thư demo (M, 4 h) — SPEC §12
 
@@ -220,9 +214,9 @@ fixture README v5; Docs repo `Figma UI-UX/API-Integration/demo/{accounts,README}
 `steps/demo-documents.steps.ts:249-270`, `fixture/shared-demo-v5/{documents,finance}.ts` (tỷ giá, `W9-INV-11`, `W9-INV-12`), tham số `SEED_DEMO_FINANCE_EMAIL`, `SEED_DEMO_IT_EMAIL` (hai hộp **khác nhau**, không `+alias` — R2-I1; env seed + `seed.arguments.ts`),
 `steps/pdf-builders.ts`, `invoice-reading-kit.ts`, README v5 (kịch bản quá hạn bằng tham số, thư), `test/integration/installation/seed-rerun.integration-spec.ts`.
 
-- [ ] Không lùi `submitted_at` (I4). Seed hai lượt xanh trên DB Docker tạm; lượt 2 `present`, không gửi mã mới. Commit `(inv S1)`. **Deps:** B6, B10, B12, I1b, S3. Tỷ giá seed ghi qua `finance.recordRates(rows, 'MANUAL')` trong tiến trình (không gọi mạng; job VCB tắt khi seed).
+- [ ] Không lùi `submitted_at` (I4). Seed hai lượt xanh trên DB Docker tạm; lượt 2 `present`, không gửi mã mới. Commit `(inv S1)`. **Deps:** B6, B10, B12 (bỏ I1b — seed chạy trên DB Docker tạm, R3-M8). Tỷ giá seed ghi qua `finance.recordRates(rows, 'MANUAL')` trong tiến trình cho 10 ngày **trước hôm nay** (R3-I1; không gọi mạng; job VCB tắt khi seed). Email: mọi tài khoản giữ `@saoviet.example`, chỉ `NV-FIN1`, `NV-ITA2` đổi qua biến seed.
 
-### S2 — PDF mẫu EV-01…EV-14 (S, 1 h) — SPEC §3.7.3, §12
+### S2 — PDF mẫu EV-01…EV-17 (S, 1 h) — SPEC §3.7.3, §12
 
 **Files:** `scripts/dev/invoice-samples.mjs`, `package.json` (`seed:invoice-samples`). Mẫu dùng chung cho test BE (B4/B6) và tải lên demo ở `SIMULATED`.
 
@@ -247,7 +241,7 @@ fixture README v5; Docs repo `Figma UI-UX/API-Integration/demo/{accounts,README}
 - [ ] Đỏ: `PROMPT_VERSION == 'inv-prompt-v3'`; prompt có `taxLines`, luật dòng âm, `unitPrice` null khi chỉ có thành tiền, luật G5; hai ví dụ (GTGT 2 dòng + thuế; biên lai tiếng Anh gói + proration + credit âm + tax).
 - [ ] Xanh. Commit `(inv AI2)`. **Deps:** AI1.
 
-### AI3 — Bộ eval EV-01…EV-14 + báo cáo (M, 3 h) — SPEC §3.2.3, §3.7.3
+### AI3 — Bộ eval EV-01…EV-17 + báo cáo (tách số liệu mẫu dựng) (M, 3 h) — SPEC §3.2.3, §3.7.3
 
 **Files:** `tests/invoice_samples.py` (+ 17 mẫu: EV-01…EV-14 + EV-15…17 dựng), `eval/` (lệnh eval hóa đơn), `eval/reports/2026-12-xx-inv-v3.md`.
 
@@ -288,4 +282,4 @@ fixture README v5; Docs repo `Figma UI-UX/API-Integration/demo/{accounts,README}
 | §13 QĐ                       | D2                   |
 | §14 nghiệm thu               | B13                  |
 
-**Tổng: 24 task** (BE 13, infra/seed 5 — I1a, I1b, S1, S2, S3; AI 4; docs 2), ước **~67 giờ** (BE ~46, infra/seed ~10, AI ~8, docs ~3) — lần 2 Owner thêm: job VCB (+1,5 so bảng nhập tay), đổi miền seed (+2), mẫu dựng (+0,5). Khuyến nghị **subagent-driven** cho BE (B7–B10 đụng tiền/xác thực).
+**Tổng: 23 task** (BE 13, infra/seed 4 — I1a, I1b, S1, S2; AI 4; docs 2), ước **~67 giờ** (BE ~48, infra/seed ~8, AI ~8, docs ~3) — lượt 3: B5 5 ⟹ 7 h (bù ngày, đọc luồng, hai parser), bỏ S3 (−2 h, Owner giữ `@saoviet.example`). Khuyến nghị **subagent-driven** cho BE (B7–B10 đụng tiền/xác thực).
