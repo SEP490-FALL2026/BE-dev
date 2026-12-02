@@ -133,8 +133,10 @@ export class DemoAccountsApi {
         where: { id: challenge.emailOutboxId },
         select: { id: true, payloadKeyId: true, payloadCiphertext: true },
       });
-      if (!row) throw new Error(`Outbox row ${challenge.emailOutboxId} was not found.`);
-      return row;
+      if (!row || !row.payloadKeyId || !row.payloadCiphertext) {
+        throw new Error(`Outbox row ${challenge.emailOutboxId} has no sealed payload.`);
+      }
+      return { id: row.id, payloadKeyId: row.payloadKeyId, payloadCiphertext: row.payloadCiphertext };
     });
     const payload = decryptOutboxPayload(outbox.id, outbox.payloadKeyId, Buffer.from(outbox.payloadCiphertext));
     const code = typeof payload.code === 'string' ? payload.code : null;
