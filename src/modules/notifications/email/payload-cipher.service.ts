@@ -1,4 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import type { Provider } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { EnvironmentVariables } from '../../../infrastructure/config/env-schema';
 import { PayloadDecryptionError } from '../notifications.errors';
 
 export interface PayloadCipherConfig {
@@ -59,3 +62,30 @@ export class PayloadCipher {
     return Buffer.from(`${rowId}|${keyId}`, 'utf8');
   }
 }
+
+/** `id:base64` pairs separated by commas. */
+function parsePreviousKeys(value: string): Record<string, string> {
+  return Object.fromEntries(
+    value
+      .split(',')
+      .map((pair) => pair.trim())
+      .filter(Boolean)
+      .map((pair) => {
+        const separator = pair.indexOf(':');
+        return [pair.slice(0, separator), pair.slice(separator + 1)] as const;
+      }),
+  );
+}
+
+export const payloadCipherProvider: Provider = {
+  provide: PayloadCipher,
+  inject: [ConfigService],
+  useFactory: (config: ConfigService<EnvironmentVariables, true>) =>
+    new PayloadCipher({
+      currentKeyId: config.get('OUTBOX_PAYLOAD_KEY_ID', { infer: true }),
+      keys: {
+        ...parsePreviousKeys(config.get('OUTBOX_PAYLOAD_PREVIOUS_KEYS', { infer: true })),
+        [config.get('OUTBOX_PAYLOAD_KEY_ID', { infer: true })]: config.get('OUTBOX_PAYLOAD_KEY', { infer: true }),
+      },
+    }),
+};
