@@ -59,6 +59,7 @@ import { OffboardingEndings } from './offboarding/offboarding-endings.service';
 import { OffboardingFrame } from './offboarding/offboarding-frame.service';
 import { OffboardingHandoverService } from './offboarding/offboarding-handover.service';
 import { OffboardingLeftService } from './offboarding/offboarding-left.service';
+import { OffboardingEvidenceReadListener } from './offboarding/offboarding-evidence-read.listener';
 import { OffboardingListRepo } from './offboarding/offboarding-list.repo';
 import { OffboardingPeriodsService } from './offboarding/offboarding-periods.service';
 import { OffboardingPreconditions } from './offboarding/offboarding-preconditions.service';
@@ -260,6 +261,7 @@ import { ItHandoverViewService } from './it-handover/it-handover-view.service';
     OffboardingPeriodsService,
     OffboardingHandoverService,
     OffboardingLeftService,
+    OffboardingEvidenceReadListener,
     OffboardingPreconditions,
     OffboardingEndings,
     OffboardingCaseWriter,

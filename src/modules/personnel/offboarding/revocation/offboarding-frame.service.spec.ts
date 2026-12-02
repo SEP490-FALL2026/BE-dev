@@ -8,6 +8,7 @@ import { OffboardingCancelWriter } from '../change/offboarding-cancel-writer.ser
 import type { OffboardingAuditService } from '../offboarding-audit.service';
 import { OffboardingFrame } from '../offboarding-frame.service';
 import { OffboardingLeftService } from '../offboarding-left.service';
+import { MailboxLockService } from '../../departure-closure/mailbox-lock.service';
 import { OffboardingRefusedError } from '../offboarding.errors';
 import { toOffboardingApiException } from '../offboarding.http-errors';
 import type { OffboardingRepo } from '../offboarding.repo';
@@ -95,6 +96,7 @@ function frameHarness(options: {
   const guard = { requireWriter: jest.fn(), requireOperatorSubject: jest.fn() };
   const repo = { find: jest.fn().mockResolvedValue(held), lock: jest.fn().mockResolvedValue(held) };
   const identity = { findUsableItAdminEmployeeIds: jest.fn().mockResolvedValue(new Set(['emp-it'])) };
+  const catalog = { attachEvidence: jest.fn() };
 
   const frame = new OffboardingFrame(
     runner as never,
@@ -104,9 +106,10 @@ function frameHarness(options: {
     guard as never,
     repo as never,
     identity as never,
+    catalog as never,
   );
 
-  return { frame, guard, organizationReads };
+  return { frame, guard, organizationReads, catalog };
 }
 
 describe('OffboardingFrame.runTechnical (acting IT Admin & read scope)', () => {
@@ -218,13 +221,10 @@ describe('OffboardingFrame.runTechnical (acting IT Admin & read scope)', () => {
 describe('OffboardingLeftService.recordAccountLock (bySubstitute audit)', () => {
   it('records bySubstitute: true in audit after when frame passes bySubstitute: true', async () => {
     const tx = { tag: 'tx' };
-    const frame = {
-      runTechnical: jest.fn((_actor, _id, _opts, fn: (t: unknown, ctx: unknown) => Promise<unknown>) =>
-        fn(tx, { held: CASE, today: '2026-10-21', recordedOn: '2026-10-20', bySubstitute: true }),
-      ),
-    } as unknown as OffboardingFrame;
+    const { frame, catalog } = frameHarness({ acting: { actors: ['emp-sub'], substitute: 'emp-sub' } });
+    const recordAccountLock = jest.fn().mockResolvedValue(true);
     const repo = {
-      recordAccountLock: jest.fn().mockResolvedValue(true),
+      recordAccountLock,
       insertChange: jest.fn(),
       find: jest.fn().mockResolvedValue(CASE),
     } as unknown as OffboardingRepo;
@@ -244,7 +244,22 @@ describe('OffboardingLeftService.recordAccountLock (bySubstitute audit)', () => 
       {} as never,
     );
 
-    await service.recordAccountLock(actorOf('emp-sub'), 'case-1', { note: 'Locked by sub' });
+    await expect(
+      service.recordAccountLock(actorOf('emp-sub'), 'case-1', { note: 'Locked by sub' }),
+    ).rejects.toMatchObject({
+      code: 'EVIDENCE_FILE_REQUIRED',
+      field: 'evidenceDocumentIds',
+      purpose: 'ACCOUNT_LOCK_EVIDENCE',
+    });
+    expect(changed).not.toHaveBeenCalled();
+
+    await service.recordAccountLock(actorOf('emp-sub'), 'case-1', { evidenceDocumentIds: ['proof'] });
+    expect(recordAccountLock).toHaveBeenCalledWith(tx, CASE.id, { appUserId: 'app-emp-sub', note: null });
+    expect(catalog.attachEvidence).toHaveBeenCalledWith(tx, actorOf('emp-sub'), {
+      owner: { kind: 'OFFBOARDING_CASE', id: CASE.id },
+      purpose: 'ACCOUNT_LOCK_EVIDENCE',
+      documentIds: ['proof'],
+    });
 
     expect(changed).toHaveBeenCalledWith(
       tx,
@@ -258,6 +273,37 @@ describe('OffboardingLeftService.recordAccountLock (bySubstitute audit)', () => 
 });
 
 describe('Offboarding closure & cancellation close unplaced designations', () => {
+  it.each([false, true])(
+    'requires a file only for the first manual mailbox lock (already recorded: %s)',
+    async (recorded) => {
+      const at = new Date('2026-10-20T10:00:00Z');
+      const held = { ...CASE, accountLockAt: at, mailboxLockAt: recorded ? at : null };
+      const { frame, catalog } = frameHarness({ held, acting: { actors: ['emp-it'], substitute: null } });
+      const recordMailboxLock = jest.fn().mockResolvedValue(true);
+      const service = new MailboxLockService(
+        frame,
+        { find: jest.fn().mockResolvedValue(held), insertChange: jest.fn() } as never,
+        { recordMailboxLock } as never,
+        {
+          findDepartureBlock: jest.fn().mockResolvedValue({ sourceCaseId: CASE.id, blockedFrom: '2026-10-20' }),
+        } as never,
+        { countPersonalSeatsOfKindWithoutCompletedTask: jest.fn().mockResolvedValue(0) } as never,
+        { changed: jest.fn() } as never,
+        { closeIfDue: jest.fn() } as never,
+        {} as never,
+      );
+      const result = service.record(actorOf('emp-it'), CASE.id, {});
+      if (recorded) await expect(result).resolves.toEqual(held);
+      else
+        await expect(result).rejects.toMatchObject({
+          code: 'EVIDENCE_FILE_REQUIRED',
+          purpose: 'MAILBOX_LOCK_EVIDENCE',
+        });
+      expect(catalog.attachEvidence).not.toHaveBeenCalled();
+      expect(recordMailboxLock).not.toHaveBeenCalled();
+    },
+  );
+
   it('DepartureClosureService.closeIfDue closes active OFFBOARDING_CASE unplaced designations', async () => {
     const tx = { tag: 'tx' } as never;
     const endUnplacedWorkDesignations = jest.fn().mockResolvedValue(1);

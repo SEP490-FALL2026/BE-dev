@@ -112,9 +112,14 @@ export class OffboardingLeftService {
     actor: AuthenticatedPrincipal,
     record: OffboardingRecord,
     input: AccountLockInput,
-    options?: { bySubstitute?: boolean | undefined },
+    options?: { bySubstitute?: boolean | undefined; evidenceField?: string },
   ): Promise<void> {
-    const note = input.note.trim();
+    const evidenceDocumentIds = await this.frame.attachLockEvidence(tx, actor, record.id, {
+      purpose: 'ACCOUNT_LOCK_EVIDENCE',
+      field: options?.evidenceField ?? 'evidenceDocumentIds',
+      ids: input.evidenceDocumentIds,
+    });
+    const note = input.note?.trim() || null;
     if (!(await this.repo.recordAccountLock(tx, record.id, { appUserId: actor.appUserId, note })))
       throw new OffboardingRefusedError('ALREADY_RECORDED');
     await this.repo.insertChange(tx, {
@@ -127,6 +132,7 @@ export class OffboardingLeftService {
     await this.audit.changed(tx, userActor(actor), record, 'OFFBOARDING_CASE.ACCOUNT_LOCK_RECORDED', null, {
       employeeId: record.employeeId,
       urgent: record.accessBlockMode === 'BLOCK_NOW',
+      evidenceDocumentIds,
       ...(options?.bySubstitute ? { bySubstitute: true } : {}),
     });
   }

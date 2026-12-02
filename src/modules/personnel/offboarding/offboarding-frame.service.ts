@@ -1,8 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { businessDateAt, type BusinessDate } from '../../../core/business-date';
+import { EvidenceFileInvalidError } from '../../../core/evidence/evidence.errors';
+import { assertEvidenceFileList, requireEvidenceFiles } from '../../../core/evidence/evidence-files.policy';
 import { TransactionRunner, readSqlState, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import { isCheckViolation } from '../../../infrastructure/database/unique-violation';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { CatalogApi } from '../../catalog/public/catalog.api';
+import { DocumentAttachRefusedError } from '../../catalog/public/catalog.errors';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationHistoryApi } from '../../organization/public/organization-history.api';
 import { EmployeeNotFoundError, EmployeeNotStartedError } from '../../organization/public/organization.errors';
@@ -49,7 +53,31 @@ export class OffboardingFrame {
     private readonly guard: TransferGuardService,
     private readonly repo: OffboardingRepo,
     private readonly identity: IdentityAccessApi,
+    private readonly catalog: CatalogApi,
   ) {}
+
+  /** Attaches proof while the caller holds the case lock in the technical step's transaction. */
+  async attachLockEvidence(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    caseId: string,
+    input: { purpose: 'ACCOUNT_LOCK_EVIDENCE' | 'MAILBOX_LOCK_EVIDENCE'; field: string; ids?: readonly string[] },
+  ): Promise<string[]> {
+    const maxFiles = 3;
+    const documentIds = assertEvidenceFileList(input.ids, maxFiles);
+    requireEvidenceFiles(documentIds, { field: input.field, purpose: input.purpose, maxFiles });
+    try {
+      await this.catalog.attachEvidence(tx, actor, {
+        owner: { kind: 'OFFBOARDING_CASE', id: caseId },
+        purpose: input.purpose,
+        documentIds,
+      });
+    } catch (error) {
+      if (error instanceof DocumentAttachRefusedError) throw new EvidenceFileInvalidError(error.problem);
+      throw error;
+    }
+    return documentIds;
+  }
 
   /** An event of the person on a case. With `outer` it runs in the transaction of the caller (the controlled procedure). */
   runEvent<T>(

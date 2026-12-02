@@ -129,13 +129,13 @@ flowchart BT
   organization -->|17| audit
   organization -->|12| notifications
   personnel -->|24| audit
-  personnel -->|11| catalog
+  personnel -->|14| catalog
   personnel -->|3| devices
-  personnel -->|23| identity_access
+  personnel -->|24| identity_access
   personnel -->|32| licensing
   personnel -->|6| notifications
   personnel -->|8| operating_parameters
-  personnel -->|101| organization
+  personnel -->|103| organization
   personnel -->|8| requests
   policies -->|5| audit
   policies -->|4| identity_access

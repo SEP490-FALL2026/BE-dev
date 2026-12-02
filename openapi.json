@@ -14788,7 +14788,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid or the note is empty (VALIDATION_ERROR).",
+            "description": "The body is invalid, or the account lock proof files are missing or invalid.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -14801,6 +14801,34 @@
                         "code": "VALIDATION_ERROR",
                         "message": "Request validation failed.",
                         "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EVIDENCE_FILE_REQUIRED": {
+                    "summary": "At least one evidence file is required (at most 3).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EVIDENCE_FILE_REQUIRED",
+                        "message": "At least one evidence file is required (at most 3).",
+                        "details": {
+                          "field": "evidenceDocumentIds",
+                          "purpose": "ACCOUNT_LOCK_EVIDENCE",
+                          "maxFiles": 3
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EVIDENCE_FILE_INVALID": {
+                    "summary": "The evidence file is not valid (PURPOSE_MISMATCH).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EVIDENCE_FILE_INVALID",
+                        "message": "The evidence file is not valid (PURPOSE_MISMATCH).",
+                        "details": { "problem": "PURPOSE_MISMATCH" },
                         "requestId": "req_example"
                       }
                     }
@@ -15133,7 +15161,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid, such as one that still sends a count or a reason (VALIDATION_ERROR), or a seat named is not held by the person (ASSIGNMENT_NOT_AVAILABLE): nothing is made.",
+            "description": "The body is invalid, a seat is unavailable, or the account lock proof files are missing or invalid.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -15158,6 +15186,34 @@
                         "code": "OFFBOARDING_CASE.ASSIGNMENT_NOT_AVAILABLE",
                         "message": "The seat is not held by the person.",
                         "details": { "assignmentId": "<assignment-id>" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EVIDENCE_FILE_REQUIRED": {
+                    "summary": "At least one evidence file is required (at most 3).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EVIDENCE_FILE_REQUIRED",
+                        "message": "At least one evidence file is required (at most 3).",
+                        "details": {
+                          "field": "accountLock.evidenceDocumentIds",
+                          "purpose": "ACCOUNT_LOCK_EVIDENCE",
+                          "maxFiles": 3
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EVIDENCE_FILE_INVALID": {
+                    "summary": "The evidence file is not valid (PURPOSE_MISMATCH).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EVIDENCE_FILE_INVALID",
+                        "message": "The evidence file is not valid (PURPOSE_MISMATCH).",
+                        "details": { "problem": "PURPOSE_MISMATCH" },
                         "requestId": "req_example"
                       }
                     }
@@ -15464,7 +15520,7 @@
             }
           },
           "422": {
-            "description": "The id is not valid, or the body is invalid or the note is empty (VALIDATION_ERROR).",
+            "description": "The id or body is invalid, or a manual mailbox lock needs proof files that are missing or invalid.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -15477,6 +15533,34 @@
                         "code": "VALIDATION_ERROR",
                         "message": "Request validation failed.",
                         "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EVIDENCE_FILE_REQUIRED": {
+                    "summary": "At least one evidence file is required (at most 3).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EVIDENCE_FILE_REQUIRED",
+                        "message": "At least one evidence file is required (at most 3).",
+                        "details": {
+                          "field": "evidenceDocumentIds",
+                          "purpose": "MAILBOX_LOCK_EVIDENCE",
+                          "maxFiles": 3
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EVIDENCE_FILE_INVALID": {
+                    "summary": "The evidence file is not valid (PURPOSE_MISMATCH).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EVIDENCE_FILE_INVALID",
+                        "message": "The evidence file is not valid (PURPOSE_MISMATCH).",
+                        "details": { "problem": "PURPOSE_MISMATCH" },
                         "requestId": "req_example"
                       }
                     }
@@ -121979,7 +122063,7 @@
                 "properties": {
                   "recordedAt": { "type": "string", "format": "date-time" },
                   "recordedByAppUserId": { "type": "string", "format": "uuid" },
-                  "note": { "type": "string" }
+                  "note": { "type": "string", "nullable": true }
                 },
                 "required": ["recordedAt", "recordedByAppUserId", "note"],
                 "additionalProperties": false,
@@ -122845,8 +122929,15 @@
       },
       "RecordAccountLockBodyDto": {
         "type": "object",
-        "properties": { "note": { "type": "string", "minLength": 1, "maxLength": 1000 } },
-        "required": ["note"],
+        "properties": {
+          "note": { "type": "string", "maxLength": 1000 },
+          "evidenceDocumentIds": {
+            "description": "IDs of uploaded ACCOUNT_LOCK_EVIDENCE documents. Attach 1 to 3 files.",
+            "maxItems": 20,
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" }
+          }
+        },
         "additionalProperties": false
       },
       "OpenRevocationsBodyDto": {
@@ -122861,8 +122952,15 @@
           "note": { "type": "string", "minLength": 1, "maxLength": 1000 },
           "accountLock": {
             "type": "object",
-            "properties": { "note": { "type": "string", "minLength": 1, "maxLength": 1000 } },
-            "required": ["note"],
+            "properties": {
+              "note": { "type": "string", "maxLength": 1000 },
+              "evidenceDocumentIds": {
+                "description": "IDs of uploaded ACCOUNT_LOCK_EVIDENCE documents. Attach 1 to 3 files.",
+                "maxItems": 20,
+                "type": "array",
+                "items": { "type": "string", "format": "uuid" }
+              }
+            },
             "additionalProperties": false
           }
         },
@@ -122998,7 +123096,7 @@
                 "properties": {
                   "recordedAt": { "type": "string", "format": "date-time" },
                   "recordedByAppUserId": { "type": "string", "format": "uuid" },
-                  "note": { "type": "string" }
+                  "note": { "type": "string", "nullable": true }
                 },
                 "required": ["recordedAt", "recordedByAppUserId", "note"],
                 "additionalProperties": false,
@@ -123168,7 +123266,15 @@
       },
       "RecordMailboxLockBodyDto": {
         "type": "object",
-        "properties": { "note": { "type": "string", "minLength": 1, "maxLength": 1000 } },
+        "properties": {
+          "note": { "type": "string", "maxLength": 1000 },
+          "evidenceDocumentIds": {
+            "description": "IDs of uploaded MAILBOX_LOCK_EVIDENCE documents. Attach 1 to 3 files.",
+            "maxItems": 20,
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" }
+          }
+        },
         "additionalProperties": false
       },
       "ItHandoverBodyDto": {
