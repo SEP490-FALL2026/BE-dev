@@ -33,18 +33,14 @@ describe('grant-sla.policy (TC-1007)', () => {
       grantStartOf({
         requestState: 'AWAITING_EXECUTION',
         submittedAt,
-        grantCompletedAt: null,
         steps: [],
-        queueSentAt: null,
       }),
     ).toEqual(submittedAt);
     expect(
       grantStartOf({
         requestState: 'AWAITING_EXECUTION',
         submittedAt,
-        grantCompletedAt: null,
         steps: [{ kind: 'NEED', state: 'APPROVED', createdAt: submittedAt, decidedAt }],
-        queueSentAt: null,
       }),
     ).toEqual(decidedAt);
   });

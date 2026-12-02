@@ -1,11 +1,6 @@
-export type TimingStepKind = 'NEED' | 'IT_ASSESSMENT' | 'FINANCE_REVIEW' | 'SPEND_APPROVAL';
+import { approvedAtOf, type TimingStep, type TimingStepKind } from '../access-request/access-request.policy';
 
-export interface TimingStep {
-  kind: TimingStepKind;
-  state: string;
-  createdAt: Date;
-  decidedAt: Date | null;
-}
+export { approvedAtOf, type TimingStep, type TimingStepKind };
 
 /** What the time of a request is measured from: the moments the steps, the batch and the grant already keep. Nothing is stored for it. */
 export interface TimingFacts {
@@ -44,15 +39,6 @@ export interface RequestTimings {
   segments: TimingSegment[];
 }
 
-/** The states a request is in once every approval has been given. */
-const APPROVED_STATES: ReadonlySet<string> = new Set([
-  'AWAITING_EXECUTION',
-  'EXECUTING',
-  'COMPLETED',
-  'FAILED',
-  'AWAITING_IT_CLOSE',
-]);
-
 /** The kinds of step that end a stretch of waiting in the queue of the head: what the request waited for before it could be sent on. */
 const QUEUE_MARKER_KINDS: ReadonlySet<TimingStepKind> = new Set(['NEED', 'IT_ASSESSMENT', 'SPEND_APPROVAL']);
 
@@ -65,20 +51,6 @@ function segment(kind: SegmentKind, startedAt: Date, endedAt: Date | null): Timi
 /** The step of the kind that was made last: a request that went back to its head and was sent on again has more than one spend step. */
 function latest(steps: readonly TimingStep[], kind: TimingStepKind): TimingStep | null {
   return steps.filter((step) => step.kind === kind).at(-1) ?? null;
-}
-
-/** The last approval: the latest decision of a step that approved, or of the assessment that was completed. */
-export function approvedAtOf(facts: TimingFacts): Date | null {
-  if (!APPROVED_STATES.has(facts.requestState)) return null;
-  const decided = facts.steps
-    .filter(
-      (step) =>
-        step.decidedAt !== null &&
-        (step.state === 'APPROVED' || (step.kind === 'IT_ASSESSMENT' && step.state === 'COMPLETED')),
-    )
-    .map((step) => step.decidedAt as Date);
-
-  return decided.length === 0 ? null : new Date(Math.max(...decided.map((moment) => moment.getTime())));
 }
 
 /**

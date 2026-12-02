@@ -220,9 +220,7 @@ export class StepSlaService {
         grantStartOf({
           requestState: candidate.state,
           submittedAt: candidate.submittedAt,
-          grantCompletedAt: null,
           steps: candidate.steps,
-          queueSentAt: null,
         }),
       );
       const slaDays = await this.parameters.getValuesAt(GRANT_PARAMETER, starts);
@@ -253,9 +251,7 @@ export class StepSlaService {
       const startAt = grantStartOf({
         requestState: request.state,
         submittedAt: request.submittedAt,
-        grantCompletedAt: null,
         steps: request.steps,
-        queueSentAt: null,
       });
       const slaDays = (await this.parameters.getValuesAt(GRANT_PARAMETER, [startAt], tx))[0] as number;
       const startDay = wallClockAt(startAt, context.timeZone).date;

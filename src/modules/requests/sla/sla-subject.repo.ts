@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type BusinessDate } from '../../../core/business-date';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { TimingStep, TimingStepKind } from '../timing/request-timing.policy';
+import type { TimingStep, TimingStepKind } from '../access-request/access-request.policy';
 import type { SlaStepKind } from './step-sla.policy';
 
 /** A step a pass looks at before it takes the lock: enough to know whether it can be late. */

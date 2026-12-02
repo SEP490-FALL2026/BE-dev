@@ -17,7 +17,7 @@ import {
   type AccessRequestRecord,
   type CancellationRecord,
 } from './access-request.types';
-import type { TimingStep, TimingStepKind } from '../timing/request-timing.policy';
+import type { TimingStep, TimingStepKind } from './access-request.policy';
 
 /** The durable routing columns and policy come from the same need decision. */
 function routingColumns(step: NewNeedStep, policy: RequestPolicy) {

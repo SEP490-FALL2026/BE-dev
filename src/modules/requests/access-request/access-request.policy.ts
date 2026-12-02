@@ -287,3 +287,40 @@ export function replayOutcome(
 
   return { outcome: recorded, reason: 'ALREADY_DECIDED' };
 }
+
+export type TimingStepKind = 'NEED' | 'IT_ASSESSMENT' | 'FINANCE_REVIEW' | 'SPEND_APPROVAL';
+
+export interface TimingStep {
+  kind: TimingStepKind;
+  state: string;
+  createdAt: Date;
+  decidedAt: Date | null;
+}
+
+export interface ApprovalMomentFacts {
+  requestState: string;
+  steps: readonly TimingStep[];
+}
+
+/** The states a request is in once every approval has been given. */
+const APPROVED_STATES: ReadonlySet<string> = new Set([
+  'AWAITING_EXECUTION',
+  'EXECUTING',
+  'COMPLETED',
+  'FAILED',
+  'AWAITING_IT_CLOSE',
+]);
+
+/** The last approval: the latest decision of a step that approved, or of the assessment that was completed. */
+export function approvedAtOf(facts: ApprovalMomentFacts): Date | null {
+  if (!APPROVED_STATES.has(facts.requestState)) return null;
+  const decided = facts.steps
+    .filter(
+      (step) =>
+        step.decidedAt !== null &&
+        (step.state === 'APPROVED' || (step.kind === 'IT_ASSESSMENT' && step.state === 'COMPLETED')),
+    )
+    .map((step) => step.decidedAt as Date);
+
+  return decided.length === 0 ? null : new Date(Math.max(...decided.map((moment) => moment.getTime())));
+}

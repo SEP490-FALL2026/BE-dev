@@ -5,7 +5,7 @@ import {
   workingDaysBetween,
   type NonWorkingDates,
 } from '../../../core/working-days';
-import { approvedAtOf, type TimingFacts } from '../timing/request-timing.policy';
+import { approvedAtOf, type ApprovalMomentFacts } from '../access-request/access-request.policy';
 
 const GRANT_STATES: ReadonlySet<string> = new Set(['AWAITING_EXECUTION', 'EXECUTING']);
 const END_OF_DAY_MS = 23 * 3_600_000 + 59 * 60_000 + 59 * 1000 + 999;
@@ -22,7 +22,7 @@ export function isGrantSubject(state: string, type: string): boolean {
 }
 
 /** When the grant SLA clock starts: the final approval moment, or `submittedAt` for one-step internal-free requests. */
-export function grantStartOf(facts: TimingFacts): Date {
+export function grantStartOf(facts: ApprovalMomentFacts & { submittedAt: Date }): Date {
   return approvedAtOf(facts) ?? facts.submittedAt;
 }
 

@@ -140,6 +140,7 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
 
       expect(items.map((item) => item.key)).toEqual([
         'APPROVAL_SLA_WORKING_DAYS',
+        'GRANT_SLA_WORKING_DAYS',
         'BACKLOG_ALERT_THRESHOLD',
         'SPEND_SUBMISSION_WAIT_WORKING_DAYS',
         'REQUEST_OPEN_NEW_LIMIT',
@@ -597,7 +598,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       // then AI_PROVIDER_MODE (QĐ-102f), then the three of the invoice of a seat purchase of the shared pool (K2_INVOICE_VARIANCE_THRESHOLD_PERCENT,
       // SEAT_PURCHASE_INVOICE_DUE_WORKING_DAYS, SEAT_PURCHASE_LATE_INVOICE_DAYS: the three parameters of SPEC.md for the invoice of the pool).
       // Wave 5a B6 adds three AI switches.
-      expect(parameters.size).toBe(35);
+      // grant-sla-overdue (TC-1007) adds GRANT_SLA_WORKING_DAYS.
+      expect(parameters.size).toBe(36);
     });
 
     it('is 404 for a parameter that does not exist, the time zone included (AC-11)', async () => {

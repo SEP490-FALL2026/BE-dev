@@ -43,9 +43,7 @@ export class GrantSettlementService {
     const startAt = grantStartOf({
       requestState: request.state,
       submittedAt: request.submittedAt,
-      grantCompletedAt: null,
       steps,
-      queueSentAt: null,
     });
     const slaDays = (await this.parameters.getValuesAt('GRANT_SLA_WORKING_DAYS', [startAt], tx))[0] as number;
     const startDay = wallClockAt(startAt, organization.timeZone).date;
