@@ -21,8 +21,9 @@ model Currency {
   budgetCycles         BudgetCycle[]             @relation("BudgetCycleCurrency")
   budgetVersions       BudgetVersion[]           @relation("BudgetVersionCurrency")
   budgetCommitments    BudgetCommitment[]        @relation("BudgetCommitmentCurrency")
-  invoices             Invoice[]                 @relation("InvoiceCurrency")
-  organizations        Organization[]            @relation("OrganizationReportingCurrency")
+  invoices                     Invoice[]                       @relation("InvoiceCurrency")
+  organizations                Organization[]                  @relation("OrganizationReportingCurrency")
+  purchaseInvoiceExchangeRates PurchaseInvoiceExchangeRecord[] @relation("PurchaseInvoiceExchangeCurrency")
 
   @@map("currencies")
 }
@@ -38,9 +39,10 @@ model ExchangeRate {
   source         ExchangeRateSource @default(MANUAL)
   createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  organization  Organization   @relation(fields: [organizationId], references: [id])
-  currencyRef   Currency       @relation(fields: [currency], references: [code])
-  subscriptions Subscription[]
+  organization                 Organization                    @relation(fields: [organizationId], references: [id])
+  currencyRef                  Currency                        @relation(fields: [currency], references: [code])
+  subscriptions                Subscription[]
+  purchaseInvoiceExchangeRates PurchaseInvoiceExchangeRecord[]
 
   @@unique([organizationId, currency, rateDate])
   @@map("exchange_rates")
