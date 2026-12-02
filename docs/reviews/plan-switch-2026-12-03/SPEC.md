@@ -1,17 +1,17 @@
-# SPEC 1.0 — Đổi gói của một người: Request cấp mới "thay cho gói đang giữ" + tự mở thu hồi gói cũ (plan-switch)
+# SPEC 2.0 — Đổi gói của một người: Request cấp mới "thay cho gói đang giữ" + tự mở thu hồi gói cũ (plan-switch)
 
-> **Skill Preflight (đã đọc đủ `SKILL.md`):** `superpowers:brainstorming` (chỉ phần phân tích — đọc hiện trạng trước, tách ý Owner / đề xuất của người viết, không hỏi
-> tương tác), `agent-skills:spec-driven-development` (giả định → mục tiêu → ranh giới → tiêu chí đo được → câu hỏi mở), `superpowers:writing-plans` +
-> `agent-skills:planning-and-task-breakdown` (cho `PLAN.md`), `superpowers:verification-before-completion` (mọi `file:line` đọc bằng `git show origin/dev:` trong lượt này;
-> điều chưa chạy ghi **chưa xác minh**). Chỉ đọc tĩnh: không sửa code, không commit, không chạy test/DB.
+> **Skill Preflight (đã đọc đủ `SKILL.md`):** `superpowers:brainstorming` (chỉ phần phân tích), `agent-skills:spec-driven-development` (giả định → mục tiêu → ranh giới → tiêu chí đo
+> được → câu hỏi mở), `superpowers:writing-plans` + `agent-skills:planning-and-task-breakdown` (cho `PLAN.md`), `superpowers:receiving-code-review` (áp `REVIEW-opus.md`: kiểm từng
+> finding trên code trước khi nhận), `superpowers:verification-before-completion` (mọi `file:line` đọc bằng `git show origin/dev:` trong lượt này; điều chưa chạy ghi **chưa xác minh**).
+> Chỉ đọc tĩnh: không sửa code, không commit, không chạy test/DB.
 
-| Mục           | Giá trị                                                                                                                                                                          |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Gốc code      | `origin/dev` `2e27dfe6b` (đọc bằng `git -C BE-dev-software-license-management show origin/dev:<path>`)                                                                           |
-| Yêu cầu       | Owner 03/12: Request khác gói của cùng phần mềm hỏi "thay cho gói đang giữ?"; cấp xong hệ thống tự mở tác vụ thu hồi gói cũ; nghiên cứu "một email một gói" trước khi thiết kế   |
-| Nghiên cứu    | `RESEARCH.md` cùng thư mục                                                                                                                                                       |
-| Luật gốc      | BRD `FR-3.2`, `FR-1.12`(12), mục 3 dòng 216/223, bảng nhánh (b); `QĐ-115j`, `QĐ-90d`, `QĐ-103c` (GH-1), `QĐ-111h` (bỏ GH-3), `QĐ-116az`(1), `QĐ-110q` + R-49, `QĐ-94c`, `QĐ-64a` |
-| Câu hỏi Owner | `OPEN-QUESTIONS.md` (Q-1…Q-6). SPEC viết theo **khuyến nghị**; phương án khác ghi tác động                                                                                       |
+| Mục           | Giá trị                                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Thay thế      | SPEC 1.0 cùng thư mục. Bản 2.0 áp `REVIEW-opus.md` (bảng xử lý: `REVIEW-APPLIED.md`) và **Owner chốt 03/12 Q-1…Q-9** (`OPEN-QUESTIONS.md`, `coordinator-2026-12-03/DECISIONS.md:90-92`) |
+| Gốc code      | `origin/dev` `2eea160c7` (review đọc cùng sha; khác `2e27dfe6b` của bản 1.0 một commit #132 thuế, không đụng file gói này dựa vào)                                            |
+| Nghiên cứu    | `RESEARCH.md` cùng thư mục                                                                                                                                                 |
+| Luật gốc      | BRD `FR-3.2`, `FR-1.12`(12), dòng 216/223/779/836; `QĐ-115j`, `QĐ-90d`, `QĐ-94c`(5), `QĐ-103c` (GH-1), `QĐ-111h` (bỏ GH-3), `QĐ-116az`(1), `QĐ-110q` + R-49, `QĐ-104g`, `QĐ-64a` |
+| Thứ tự merge  | **Cuối** trong 4 gói 03/12: sau `it-evidence-file` (bằng chứng thu hồi bắt buộc tệp), `invoice-one-touch`, `f1-boundary-month` (REVIEW §3 câu 5)                          |
 
 ---
 
@@ -19,260 +19,293 @@
 
 ### 1.1. Hiện trạng (đã kiểm trên code)
 
-- **GH-1 so theo gói**: Request cấp mới bị chặn khi người thụ hưởng đang giữ **đúng gói đó** (`requireNotHeld`, `src/modules/requests/request-intake/access-request.service.ts:262-273`,
-  đọc `getSeatsHeldInPlans(employeeId, [planId])` ở `access-request/request-facts.service.ts:415-424`) hoặc có Request mở **đúng gói đó** (`request-limits/request-limits.service.ts:140-152`).
-  **Gói khác của cùng ứng dụng không bị hỏi gì** (`QĐ-116az`(1): "cùng ứng dụng khác loại seat thì cho").
-- **GH-3 đã bỏ** (`QĐ-111h`) ⟹ không "mở rộng GH-3"; luật mới mang ký hiệu mới **GH-4** (tránh nhầm lịch sử).
-- `QĐ-115j`/`FR-1.12`(12): đổi loại seat = Request cấp mới ở gói kia **rồi thu hồi quyền cũ** — nhưng không có gì nối thu hồi vào Request; nguồn thu hồi hiện có
-  (`REVOCATION_SOURCES`, `licensing/public/licensing.types.ts:281-299`) không có nguồn "đổi gói" ⟹ IT phải tự nhớ ⟹ người dùng giữ 2 gói, trả 2 lần.
-- Đã có cơ chế **gần giống** (R-49, MF-3 ân hạn điều chuyển): `access_requests.replaces_assignment_id` (migration `20261113002100_requests_replaces_assignment`,
-  CHECK chỉ cho phép khi `limit_exemption = 'TRANSFER_GRACE'`, dòng 31-35) và `license_assignments.replaces_assignment_id` (`20261113002200`). Khi cấp **trên cùng thuê bao**,
-  `AssignmentService.endReplacedByGrant` (`licensing/assignment/assignment.service.ts:317-370`) kết thúc quyền cũ **ngày ghi quyền mới**, **không** mở tác vụ thu hồi
-  (cùng tài khoản); cấp thất bại/hủy ⟹ `giveBackReplaced` mở lại quyền cũ (`:590-611`); tiền trả lại qua `reportRightReplaced` → `SeatReleaseService.afterRightReplaced`
-  (`requests/grant/seat-release.service.ts:125-176`). Ý nghĩa cột này là **"cùng phần mềm, cấp lại"**; người đọc khác dựa vào ý nghĩa đó: chuỗi `K1` năm ở lượt 01/01
-  (`requests/year-start-commitments/year-start-commitments.repo.ts:465-480`), `regrantedAmong` (`assignment.service.ts:388`), chuỗi chủ sở hữu ở
-  `provisioning/open-grants/open-grant-task.repo.ts:254-360`, `carriesOn: replaced !== null` (seat chạy tiếp, không lấy seat mới) và `k1TermsOfReplaced` ở
-  `provisioning/tasks/provisioning-grant-writer.service.ts:70-86` và `provisioning-replacement.service.ts:88-106`.
-- **`INV-02`**: một người không giữ hai quyền cá nhân chồng ngày trên **cùng một thuê bao** (hoặc cùng gói khi không có thuê bao) — exclusion constraint
-  `license_assignments_personal_no_overlap` theo `COALESCE(subscription_id, plan_id)` (`prisma/migrations/20261113000600_licensing_machine_account_flag/migration.sql:31-41`).
-  Thuê bao có **nhiều dòng gói** (`SubscriptionLine`, `@@unique([subscriptionId, planId])`, `prisma/models/catalog.prisma:675-706`).
-  ⟹ **Suy ra (chưa chạy):** "đổi loại seat" sang **dòng khác của cùng thuê bao** theo `QĐ-115j` hiện **không cấp được** — ghi quyền mới lúc quyền cũ còn mở ⟹ 23P01 ⟹
-  `AssignmentConflictError` OVERLAP. Nhãn khả năng xảy ra: **lý thuyết** (seed v5b không có thuê bao nhiều dòng của cùng ứng dụng), nhưng là đúng mô hình `QĐ-115j` dự định.
-- Seed v5b có **đúng ca Owner lo**: NV-ENG4 giữ `chatgpt-plus` (R39 `COMPLETED`) và gửi `chatgpt-team` (R49 `PENDING`, sau đó đóng vì nghỉ đột ngột)
-  (`src/cli/seed/fixture/shared-demo-v5/requests-extra.ts:79-89, 340-348`).
+- **GH-1 so theo gói**: Request cấp mới bị chặn khi người thụ hưởng đang giữ **đúng gói đó** (`requireNotHeld`, `src/modules/requests/request-intake/access-request.service.ts:260-273`,
+  đọc `getSeatsHeldInPlans(employeeId, [planId])` ở `access-request/request-facts.service.ts:415-424`) hoặc có Request mở **đúng gói đó** (`request-limits/request-limits.service.ts:142-152`).
+  Gói khác của cùng ứng dụng không bị hỏi gì (`QĐ-116az`(1)). **GH-3 đã bỏ** (`QĐ-111h`) ⟹ luật mới mang ký hiệu **GH-4**.
+- `QĐ-115j`/`FR-1.12`(12): đổi loại seat = Request cấp mới ở gói kia **rồi thu hồi quyền cũ** — không có gì nối thu hồi vào Request; `REVOCATION_SOURCES`
+  (`licensing/public/licensing.types.ts:281-297`, nơi liệt kê duy nhất trong `src`) không có nguồn "đổi gói" ⟹ IT phải tự nhớ ⟹ người dùng giữ 2 gói, trả 2 lần.
+- Cơ chế R-49 (MF-3 ân hạn): `access_requests.replaces_assignment_id` (CHECK chỉ cho phép khi `limit_exemption = 'TRANSFER_GRACE'`, `20261113002100_requests_replaces_assignment/migration.sql:31-35`)
+  mang nghĩa **"cùng phần mềm, cấp lại"**; người đọc dựa vào nghĩa đó: lượt 01/01 nối chuỗi `K1` năm (`year-start-commitments.repo.ts:465-480`), `GrantRequestAnswer.replacesAssignmentId`
+  (`requests/grant/grant.policy.ts:33,58`) ⟹ writer khóa thu hồi (`provisioning-grant-writer.service.ts:174-177`), `carriesOn` (`:83,103`), `k1GrantFields` → `k1TermsOfReplaced`
+  (`provisioning-replacement.service.ts:89-105`), `claimMatchesAnswer` (`provisioning-grant.policy.ts:45-51`) ⟹ **không dùng lại** cho đổi gói.
+- **`INV-02`** (`20261113000600_licensing_machine_account_flag/migration.sql:34-41`): một người không giữ hai quyền cá nhân chồng ngày trên cùng `COALESCE(subscription_id, plan_id)`.
+  Thuê bao có nhiều dòng gói (`SubscriptionLine`, `@@unique([subscriptionId, planId])`, `prisma/models/catalog.prisma:675-703`). ⟹ Ghi quyền `K2` mới trên **cùng thuê bao** với quyền cũ
+  còn mở ⟹ 23P01 ⟹ `AssignmentConflictError('OVERLAP')` (`provisioning-grant-writer.service.ts:151-161`, `assignment-conflicts.repo.ts:15-18`) — review xác nhận, **chưa chạy DB**.
+  `K1` không có thuê bao (`provisioning-grant-writer.service.ts:242`) ⟹ Plus (K1) ↔ Team (K2) không đụng `INV-02`.
+- Quyền theo vai (`QĐ-104g`: Super Admin, Người duyệt chi; IT ghi trực tiếp, không qua Request) **không có giá trị nguồn riêng** (`AssignmentSource`, `prisma/models/licensing.prisma:6-14`).
+  Nhận diện được gián tiếp: chuỗi quyền **không có Request** (`AssignmentChainRepo.grantsOfChains` "an assignment no request made (the baseline, a role) is not in the map",
+  `licensing/assignment/assignment-chain.repo.ts:37-41`) **và** người giữ đang mang vai `SUPER_ADMIN`/`SPENDING_APPROVER` (`IdentityAccessApi.getSpendingApproverEmployeeId`,
+  `findUsableSuperAdminEmployeeId`, `identity-access/public/identity-access.api.ts:227`). Hai vai này không gửi Request (`QĐ-104g`; `mayRequest`, `access-request.service.ts:113`).
+  Luồng thôi vai `QĐ-106f`/`QĐ-108c`: không thấy code đặt `ROLE_ENDED` (`git grep ROLE_ENDED` chỉ ra khai báo) — **chưa hiện thực**.
+- Seed v5b: NV-ENG4 giữ `chatgpt-plus` (R39 `COMPLETED`, nhóm `HOLDINGS`) và gửi `chatgpt-team` (R49 `PENDING`, nhóm `BEFORE_ABRUPT_DEPARTURE`)
+  (`src/cli/seed/fixture/shared-demo-v5/requests-extra.ts:17, 79-89, 328-348`). Không ai khác dính GH-4 (review §1.3).
 
 ### 1.2. Kết quả nghiên cứu dùng cho thiết kế (chi tiết `RESEARCH.md`)
 
-- Trong một workspace/tenant: hãng chỉ cho **một seat/người** (ChatGPT, Claude, Figma, Google, Zoom, gói nền M365; Slack/Jira một gói cả workspace/site) ⟹ khớp `INV-02`.
-- Giữa gói **cá nhân** và gói **tổ chức** trên cùng email: ChatGPT, Claude, Adobe **cho giữ song song, tính tiền riêng**; GitHub Copilot tự hủy gói cá nhân. ⟹ Hãng không bảo vệ
-  công ty khỏi trả hai lần ở ChatGPT — đúng ca Plus (K1) + Team (K2) của seed.
-- `K4` dưới cùng ứng dụng là **sản phẩm khác** (Office 2024, Visio 2024 bên cạnh M365 Business Standard) ⟹ ngoài luật.
+- Trong một workspace/tenant: hãng chỉ cho **một seat/người** (ChatGPT, Claude, Figma, Google — CT; Zoom, gói nền M365 — **TC**; Slack/Jira một gói cả workspace/site) ⟹ khớp `INV-02`.
+- Giữa gói **cá nhân** và gói **tổ chức** trên cùng email: ChatGPT, Claude (CT), Adobe (TC) **cho giữ song song, tính tiền riêng**; GitHub Copilot tự hủy gói cá nhân (CT). Plus trong hệ thống
+  là `K1` công ty trả, đăng ký **email công ty** (`K1_CHECKLIST_CODES` `COMPANY_EMAIL_REGISTERED`, `licensing.types.ts:321-331`) — vẫn là "workspace cá nhân" theo mô hình OpenAI.
+- `K4` dưới cùng ứng dụng là **sản phẩm khác** (Office/Visio 2024 bên M365 Business Standard) ⟹ ngoài luật.
 
 ### 1.3. Mục tiêu (đo bằng §11)
 
-- **G1 (GH-4).** Một người không **giữ** hoặc **đang xin** hai gói `K1`/`K2` của **cùng một ứng dụng** cùng lúc, trừ khi Request mới khai **thay cho** quyền đang giữ.
-- **G2 (đổi gói).** Request cấp mới mang `switchFromAssignmentId` (quyền cá nhân `K1`/`K2` của chính người thụ hưởng, cùng ứng dụng, khác gói). Người duyệt thấy gói cũ.
-  Cấp xong ⟹ **tự** có việc thu hồi gói cũ; Request rút/từ chối/cấp thất bại ⟹ quyền cũ **không** bị động tới.
-- **G3 (đổi tại chỗ).** Nếu quyền mới được cấp trên **cùng thuê bao** với quyền cũ ⟹ quyền cũ kết thúc đúng ngày ghi quyền mới (một thao tác ở hãng — "swap"/"change seat type"),
-  không mở tác vụ thu hồi, seat dòng cũ về _Trống_. Sửa luôn lỗi tiềm ẩn ở §1.1.
-- **G4.** Không đổi: GH-1, GH-2 (Request đổi gói **vẫn đếm** GH-2), công thức số tiền Request cấp mới (`QĐ-111j`, `QĐ-120f`), seat-tháng theo ngày, `KPI-4`, F-1
-  tháng ranh giới (chỉ áp Request tiếp tục), cơ chế R-49 hiện có (hành vi và người đọc của `replaces_assignment_id` giữ nguyên).
+- **G1 (GH-4).** Một người không **giữ** hoặc **đang xin** hai gói `K1`/`K2` của **cùng một ứng dụng** cùng lúc, trừ khi Request mới khai **thay cho** quyền đang giữ (Q-1). Quyền theo vai
+  không tính (Q-9).
+- **G2 (đổi gói).** Request cấp mới mang `switchFromAssignmentId`. Người duyệt thấy gói cũ (và "đã trả trước tới …" khi gói cũ là `K1` — Q-7). Cấp xong ⟹ **tự** có việc thu hồi gói cũ
+  (tác vụ mới, hoặc thêm lý do vào tác vụ đang có — Q-8); Request rút/từ chối/cấp thất bại ⟹ quyền cũ không bị động tới.
+- **G3 (đổi tại chỗ — hoãn, Q-6).** Cấp quyền mới trên **cùng thuê bao** với quyền cũ ⟹ từ chối rõ `PROVISIONING.SWITCH_SAME_SUBSCRIPTION` (409) thay cho 23P01.
+- **G4.** Không đổi: GH-1, GH-2 (Request đổi gói **vẫn đếm** GH-2), công thức số tiền Request cấp mới, seat-tháng theo ngày, `KPI-4`, F-1 (chỉ Request tiếp tục), R-49 (hành vi và người đọc
+  `replaces_assignment_id` giữ nguyên).
 
 ### 1.4. Ngoài phạm vi
 
-- Request nhóm đổi gói cho nhiều người (Q-4: dòng của người vi phạm GH-4 bị từ chối như GH-1); Request tiếp tục **đổi** gói (vẫn chỉ cùng gói, `QĐ-94c`).
-- `K3`, `K4`, `K5` và phần mềm miễn phí/nội bộ; quyền theo vai ngoài Request; seat cờ _máy_ (`is_machine_account`, R-9).
-- Đổi gói **cấp thuê bao** (thêm/bớt dòng, `REDUCE`/`TOP_UP` theo hóa đơn — `QĐ-115j` phần sau) — giữ nguyên.
-- Rà soát song song đã tồn tại trước gói này (không backfill, không báo cáo mới); đối soát bằng Tool/vendor export (`RESEARCH.md` §3) — tín hiệu phụ, gói sau.
-- `F-24` rà soát quyền định kỳ (vẫn chỉ đặc tả `QĐ-90d`).
+- Đổi **tại chỗ** cùng thuê bao (Q-6 hoãn; REVIEW H-3/M-3/M-4 hết đối tượng). Request nhóm đổi gói (Q-4). Request tiếp tục đổi gói (vẫn chỉ cùng gói, `QĐ-94c`).
+- `K3`/`K4`/`K5`, phần mềm miễn phí/nội bộ; seat cờ máy (`is_machine_account`, R-9).
+- Hoàn tiền của hãng cho `K1` đã trả trước (Q-7: ngoài hệ thống). Đổi gói cấp thuê bao (`REDUCE`/`TOP_UP`, `QĐ-115j` phần sau) giữ nguyên.
+- Rà soát song song đã tồn tại trước gói này (không backfill); đối soát bằng Tool/vendor export (`RESEARCH.md` §3); luồng thôi vai `QĐ-106f` (chưa có code).
 
 ---
 
-## 2. Giả định (đã kiểm trên `2e27dfe6b`)
+## 2. Giả định (đã kiểm trên `2eea160c7`)
 
-1. Request cá nhân, phiếu nhiều mục (mỗi mục là một `access_requests` có `ticketRef`) và nháp dùng chung `submitBodySchema`
-   (`requests/access-request/access-request.dto.ts:37-41`; nháp `draft/request-draft.dto.ts:15-18`; xem trước `request-submission/request-preview.dto.ts:19-22`).
-2. Kết quả cấp về module requests qua `GrantRequestGateHook.reportOutcome` (`provisioning/tasks/provisioning-grant-completion.service.ts:115-145` →
-   `requests/grant/access-request-grant.listener.ts:114-148`), **trong transaction hoàn tất tác vụ cấp** của licensing.
-3. Mở thu hồi từ module nguồn: `LicensingApi.openRevocation(tx, actor, OpenRevocationInput)` (`licensing/public/licensing.api.ts:56-78`; input `licensing.types.ts:349-376`:
-   `decision.referenceKind/referenceId`, `timing.dueOn/notBefore`, `notice.holder`). Một seat có **một** tác vụ thu hồi sống, lý do sau là dòng riêng (`QĐ-64a`,
-   migration `20261024080000_licensing_revocation_tasks`). `K3` bị từ chối `TYPE_NOT_SUPPORTED` (`provisioning/revocation.policy.ts:48`).
-4. Thu hồi hoàn tất ⟹ `SeatReleaseService.afterRevocation` trả tiền phần sau ngày hết (`seat-release.service.ts:51-86`); `K1` hoàn tất bằng `RENEWAL_CANCELLED` +
-   `paid_through_on` (dùng tới hết kỳ đã trả). Bằng chứng hoàn tất: **bắt buộc tệp** theo gói `it-evidence-file-2026-12-03` (đang làm).
-5. Request `K2` mới: số tiền tính tháng lịch từ ngày duyệt chi; cấp muộn trả lại phần trước ngày cấp (`M-10`, `seat-release.service.ts:232`). Quyền cũ trả theo ngày khi thu hồi
-   ⟹ tháng ranh giới giữa gói cũ và gói mới chỉ chồng **đúng số ngày** hai seat cùng sống (chi phí thật) — **không** cần luật F-1 mới.
-6. Lượt 01/01 tạo cam kết năm mới cho mọi quyền trả phí đang chạy có Request (`QĐ-109a`) — quyền cũ đang chờ thu hồi qua 01/01 vẫn có cam kết, trả lại khi thu hồi xong.
-7. Integration/http chỉ chạy trên CI GitHub (memory `feedback_ci_runs_full_tests`).
+1. Request cá nhân, mục phiếu và nháp dùng chung `submitBodySchema` (`requests/access-request/access-request.dto.ts:37-41`; nháp `draft/request-draft.dto.ts:15-18`; preview
+   `request-submission/request-preview.dto.ts:19-22`). Route: `POST /v1/access-requests`, `POST /v1/access-requests/preview`, `POST /v1/request-tickets`, `POST /v1/access-requests/renewals`
+   (`request-submission/access-requests.controller.ts:48,58,111`; `request-ticket-submission/request-tickets.controller.ts:25,29`; `renewal-request/renewal-requests.controller.ts:70,77`).
+2. Kết quả cấp về requests qua `GrantRequestGateHook.reportOutcome` (`provisioning/tasks/provisioning-grant-completion.service.ts:62-145` →
+   `requests/grant/access-request-grant.listener.ts:114-148`), trong transaction hoàn tất tác vụ cấp; `reportOutcome` khóa Request (`lockById`, `:121`).
+3. `LicensingApi.openRevocation(tx, actor, OpenRevocationInput)` (`licensing/public/licensing.api.ts:56-78`; input `licensing.types.ts:349-376`) — một seat có **một** tác vụ thu hồi sống,
+   lý do sau là dòng riêng (`QĐ-64a`), chống trùng theo nguồn + `referenceId` (`revocation.service.ts:65-66`). Ném: `RevocationRefusedError`, `AssignmentNotFoundError`,
+   `AssignmentNotOpenError`, `SeatTargetNotFoundError`, `EmployeeNotStartedError` (`licensing.api.ts:61-64`, `provisioning-revocation-open.service.ts:49-57`).
+4. `LicensingApi.listRightChainsOf` đi **lùi** (tổ tiên) (`assignment-chain.repo.ts:70-80`) — **không** dùng để tìm bản ghi sống sau `X` (REVIEW H-1). Bản ghi nối tiếp được tạo bởi
+   Request tiếp tục (`source 'REQUEST'`, `predecessor_id`) và **gia hạn thuê bao** (`RENEWAL_CARRY`, `assignment.service.ts:445` `carry`), bàn giao `HANDOVER` sang **người khác**.
+5. Thu hồi hoàn tất ⟹ `SeatReleaseService.afterRevocation` (`seat-release.service.ts:51-86`): `K2` trả phần sau ngày thu hồi; `K1` dùng tới `paid_through_on` (`RENEWAL_CANCELLED`); `K1`
+   12 tháng trả **0** cho mọi năm ≤ năm của `paid_through_on` (`:71-79`). Bằng chứng hoàn tất **bắt buộc tệp** (gói `it-evidence-file`, merge trước).
+6. Request `K2` mới: tháng lịch từ ngày duyệt chi; cấp muộn trả phần trước ngày cấp (`M-10`, `seat-release.service.ts:232`).
+7. Integration/http chỉ chạy trên CI GitHub.
 
 ---
 
 ## 3. Mô hình
 
-### 3.1. GH-4 — một người, một gói `K1`/`K2` của một ứng dụng (khuyến nghị Q-1: **chặn**, không cờ ngoại lệ)
+### 3.1. GH-4 — một người, một gói `K1`/`K2` của một ứng dụng (Owner Q-1: **chặn**, không cờ ngoại lệ)
 
-Khi gửi Request cấp mới gói `P` (ứng dụng `A`, kiểu `K1`/`K2`) cho người `E` (Request cá nhân, mục phiếu, dòng Request nhóm):
+"Quyền đang giữ" cho GH-4 = quyền `PERSONAL`, mở hôm nay (`valid_until` null hoặc > hôm nay, không `failed_at`/`cancelled_at`), không cờ máy, gói cùng `application_id` khác `plan_id`,
+cả hai gói `K1`/`K2`, **không phải quyền theo vai** (§3.6). Quyền đang có tác vụ thu hồi sống **vẫn tính** (Q-8).
 
-| Tình huống của `E` (cùng ứng dụng `A`, gói khác `P`, kiểu `K1`/`K2`)                          | Không khai thay                  | Khai `switchFromAssignmentId = X`                                                               |
-| --------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Không giữ, không có Request mở                                                                | gửi được                         | `422 SWITCH_SOURCE_INVALID` `NOT_HELD`                                                          |
-| Giữ đúng một quyền `X` (mở, cá nhân, không cờ máy)                                            | `409 HOLDS_OTHER_PLAN`           | gửi được                                                                                        |
-| Giữ hai quyền trở lên (dữ liệu cũ)                                                            | `409 HOLDS_OTHER_PLAN` (liệt kê) | gửi được nếu `X` là một trong số đó; các quyền còn lại **không** đổi (cảnh báo trong `details`) |
-| Có Request cấp mới **mở** gói khác `P'` của `A` (kể cả Request đổi gói khác)                  | `409 OTHER_PLAN_REQUEST_OPEN`    | `409 OTHER_PLAN_REQUEST_OPEN`                                                                   |
-| `X` đang có Request tiếp tục chờ / tác vụ thu hồi sống / là Request đổi gói khác đang mở nhắm | —                                | `409 SWITCH_SOURCE_INVALID` `RENEWAL_OPEN` / `REVOCATION_UNDER_WAY` / `ALREADY_BEING_SWITCHED`  |
+| Tình huống của người thụ hưởng `E`                                                     | Không khai thay                                  | Khai `switchFromAssignmentId = X`                                       |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------- |
+| Không giữ, không có Request mở gói khác                                                | gửi được                                         | `422 SWITCH_SOURCE_INVALID` `NOT_HELD`                                  |
+| Giữ đúng một quyền `X`                                                                 | `409 HOLDS_OTHER_PLAN`                           | gửi được (kể cả `X` đang có tác vụ thu hồi sống — Q-8)                  |
+| Giữ ≥ 2 quyền (dữ liệu cũ)                                                             | `409 HOLDS_OTHER_PLAN` (liệt kê)                 | gửi được nếu `X` là một trong số đó; quyền còn lại **không** đổi        |
+| Có Request cấp mới **mở** gói khác `P'` của cùng ứng dụng (kể cả Request đổi gói khác)   | `409 OTHER_PLAN_REQUEST_OPEN`                    | `409 OTHER_PLAN_REQUEST_OPEN`                                           |
+| `X` có Request tiếp tục chờ / đang là nguồn của Request đổi gói mở khác                 | —                                                | `409 SWITCH_SOURCE_BUSY` `RENEWAL_OPEN` / `ALREADY_BEING_SWITCHED`      |
+| `X` sai: người khác / khác ứng dụng / cùng gói / không phải `K1`/`K2` / tác vụ cấp của `X` chưa xong / quyền theo vai | —                   | `422 SWITCH_SOURCE_INVALID` `NOT_HELD` / `NOT_SAME_APPLICATION` / `SAME_PLAN` / `TYPE_NOT_SWITCHABLE` / `NOT_GRANTED` / `ROLE_RIGHT` |
 
-- Phạm vi "gói khác": `plans.application_id` bằng nhau, `provisioning_type ∈ {K1, K2}` ở **cả hai** gói. `K4`/`K5`/`K3` không tính, không được làm nguồn thay.
-- Thứ tự kiểm: GH-1 (cùng gói) trước, GH-4 sau, GH-2 cuối (giữ thông điệp cũ cho ca cùng gói).
-- Ân hạn điều chuyển (`QĐ-110q`) chỉ miễn GH-1/GH-2 cho **cùng gói**; GH-4 vẫn áp (xin gói khác trong ân hạn ⟹ phải khai thay).
-- Phiếu nhiều mục: hai mục cùng ứng dụng `K1`/`K2` ⟹ mục sau bị `DUPLICATE_APPLICATION_IN_TICKET` (sửa `QĐ-116az`(1)). Request nhóm: dòng vi phạm ⟹ lý do dòng `HOLDS_OTHER_PLAN`.
-- Không đổi luật cho Request đã gửi trước khi phát hành (chỉ kiểm lúc gửi/gửi lại).
-
-**Phương án khác (Q-1):** (B) chỉ cảnh báo — preview/duyệt hiện "đang giữ gói X", không chặn; (C) chặn + cờ `allowsParallelPlans` trên ứng dụng (IT bật). Khuyến nghị A vì:
-hãng không chặn ở đúng ca tốn tiền (ChatGPT/Claude/Adobe), không ca seed nào cần giữ song song, và ngoại lệ thật (sản phẩm khác) mô hình bằng **tách ứng dụng** trong danh mục
-(ví dụ "Codex" là ứng dụng riêng nếu công ty mua Codex seat riêng) — không thêm trường (memory `feedback_simple_fields_over_engineered`).
+- Thứ tự kiểm: GH-1 (cùng gói) → GH-4 → GH-2 (giữ thông điệp cũ cho ca cùng gói). Kiểm dưới khóa người thụ hưởng (như GH-1).
+- `NOT_GRANTED`: `X` có tác vụ `GRANT` chưa `COMPLETED` (quyền baseline không có tác vụ ⟹ hợp lệ).
+- Ân hạn điều chuyển (`QĐ-110q`) chỉ miễn GH-1/GH-2 cho **cùng gói**; GH-4 vẫn áp.
+- **Request tiếp tục trễ** (`renewal-request.service.ts:111-126` `redirect` ⟹ `submitWithin` có `toleratedSeatId`) **không** bị GH-4 (cùng gói đang giữ — REVIEW L-4).
+- Phiếu nhiều mục: hai mục cùng ứng dụng `K1`/`K2` ⟹ mục sau `DUPLICATE_APPLICATION_IN_TICKET` (sửa `QĐ-116az`(1)). Request nhóm: dòng vi phạm ⟹ lý do dòng `HOLDS_OTHER_PLAN`
+  (Owner Q-4; dòng nhóm không mang "thay cho").
+- Chỉ kiểm lúc gửi/gửi lại; Request đã gửi trước phát hành không bị đụng.
 
 ### 3.2. Request đổi gói = Request cấp mới + `switchFromAssignmentId`
 
-- **Không** thêm loại Request; `type` vẫn là cấp mới. Trường thân mới (Request cá nhân, mục phiếu, nháp): `switchFromAssignmentId?: uuid`.
-- Lưu ở cột **mới** `access_requests.switch_from_assignment_id` — **không** dùng lại `replaces_assignment_id` (§1.1: người đọc hiện có hiểu cột đó là "cùng phần mềm cấp lại";
-  dùng chung sẽ làm lượt 01/01 nối chuỗi `K1` năm sai gói, `carriesOn` không lấy seat mới, `k1TermsOfReplaced` chép kỳ hạn của gói cũ). CHECK: không cùng lúc có cả hai cột.
-- Gửi lại sau _Trả về_: không đổi được `switchFromAssignmentId` (muốn đổi ⟹ rút và gửi lại). Kiểm lại GH-4 và tính hợp lệ của `X` lúc gửi lại.
-- Kiểm hợp lệ `X` (lúc gửi, dưới khóa người thụ hưởng như GH-1): là quyền `PERSONAL` của chính người thụ hưởng; mở (`valid_until` null, không `failed_at`/`cancelled_at`);
-  không cờ máy; gói của `X` cùng ứng dụng, khác gói, kiểu `K1`/`K2`; không tác vụ thu hồi sống; không Request tiếp tục đang chờ cho chuỗi của `X`; không Request mở khác
-  đang `switch_from` cùng `X`.
+- Không thêm loại Request; `type = 'GRANT'`. Trường thân mới (Request cá nhân, mục phiếu, nháp `INDIVIDUAL`): `switchFromAssignmentId?: uuid`.
+- Cột **mới** `access_requests.switch_from_assignment_id` (không dùng `replaces_assignment_id` — §1.1). CHECK: không cùng lúc có cả hai cột; chỉ `type = 'GRANT'`.
+- Gửi lại sau *Trả về*: không đổi được `switchFromAssignmentId` (muốn đổi ⟹ rút và gửi lại); kiểm lại GH-4 và `X` lúc gửi lại.
+- Kiểm `X` như bảng §3.1 (cột phải).
 
-### 3.3. Cấp xong ⟹ tự mở thu hồi gói cũ (đổi **khác thuê bao** — Plus ↔ Team, hai thuê bao khác nhau)
+### 3.3. Cấp xong ⟹ tự mở/thêm lý do thu hồi gói cũ
 
-Trong `reportOutcome(COMPLETED)` của Request có `switch_from_assignment_id` (cùng transaction hoàn tất tác vụ cấp), module requests:
+**Tìm bản ghi sống (REVIEW H-1).** API mới `LicensingApi.liveSuccessorOf(tx, assignmentId, employeeId): Promise<string | null>`: CTE đi **tới** từ `X` theo `successor.predecessor_id = c.id`,
+chỉ bản ghi cùng `employee_id`, `kind = 'PERSONAL'`, không `failed_at`/`cancelled_at`; dừng khi sang người khác (`HANDOVER`); trả bản ghi **mở hôm nay** (`X` nếu `X` còn mở), null nếu không có.
+Bao `RENEWAL_CARRY` (gia hạn thuê bao giữa lúc gửi và lúc cấp) và record nối tiếp của Request tiếp tục.
 
-1. Tìm quyền **sống** ở đuôi chuỗi của `X` (`LicensingApi.listRightChainsOf`, theo `predecessor_id` — Request tiếp tục đã hoàn tất tạo record nối tiếp).
-2. Quyền đó còn mở ⟹ `openRevocation` với `source: 'PLAN_SWITCH'`, `decision: { decidedRole: 'SYSTEM', referenceKind: 'ACCESS_REQUEST', referenceId: <requestId> }`,
-   `timing: { dueOn: <ngày cấp + N ngày làm việc> }` (Q-3, khuyến nghị N = 2), `notice: { holder: true }`, actor hệ thống.
-   - Seat đã có tác vụ thu hồi sống (ghost seat, nghỉ việc…) ⟹ thêm lý do vào tác vụ đó (`QĐ-64a`), không mở tác vụ mới.
-   - Quyền đã hết/đã thu hồi ⟹ không mở gì; ghi Audit `ACCESS_REQUEST.PLAN_SWITCH_APPLIED` `{ mode: 'NOTHING_TO_REVOKE' }`.
-3. Ghi Audit `ACCESS_REQUEST.PLAN_SWITCH_APPLIED` `{ mode: 'REVOKE_AFTER_GRANT', switchFromAssignmentId, revocationTaskId }`.
-4. Tác vụ thu hồi là tác vụ thường: IT phụ trách phòng người giữ (`RevocationTaskFactory`, `revocation-open/provisioning-revocation-open.service.ts:24-90`), hoàn tất theo kiểu cấp
-   của **gói cũ** — `K2` gỡ tài khoản/seat, `K1` checklist hủy gia hạn (`RENEWAL_CANCELLED`, dùng tới `paid_through_on`), bằng chứng **có tệp**.
-   `PLAN_SWITCH` vào `REVOCATION_TASK_OPENED_SOURCES` (`:16-21`) ⟹ IT phụ trách được báo.
-5. Không ai rút được lý do `PLAN_SWITCH` (người dùng muốn giữ gói cũ ⟹ Request cấp mới gói cũ sau khi thu hồi xong). Thu hồi thất bại ⟹ luồng thất bại hiện có.
+**Thứ tự khóa (REVIEW M-1).** Chuẩn `docs/rules/database-business.md`: employee → revocation task → request → subscription → line → plan → assignment. Ở hoàn tất tác vụ cấp
+(`ProvisioningGrantCompletion.write`), **trước** `markCompleted` và trước `gate.reportOutcome` (nơi khóa Request): nếu Request có nguồn đổi gói (đọc qua `GrantRequestGateHook` — hàm đọc mới
+`switchSourceOf(tx, requestId): Promise<string | null>`, không khóa) ⟹ khóa người thụ hưởng `FOR SHARE` rồi `lockLiveRevocation(<bản ghi sống>)` (`provisioning-replacement.service.ts`,
+như writer `:174-177`). Sau đó `reportOutcome` → module requests gọi `openRevocation` trong cùng transaction (khóa đã giữ ⟹ không vòng chờ với MF-2 ghi nghỉ việc, vốn khóa tác vụ thu hồi
+rồi mới khóa Request). Nếu người code chứng minh được không giữ được thứ tự này ⟹ **dừng báo điều phối** (phương án dự phòng: job sau commit, idempotent theo `PLAN_SWITCH` + `referenceId`).
 
-Request rút / bị từ chối / tác vụ cấp đóng thất bại hoặc hủy ⟹ không có `COMPLETED` ⟹ không mở gì (không cần code riêng; có test).
+**Trong `reportOutcome(COMPLETED)`** của Request có `switch_from_assignment_id`, module requests (`PlanSwitchRevocationService.afterGrantCompleted`):
 
-### 3.4. Đổi **tại chỗ** (cùng thuê bao, dòng gói khác — "đổi loại seat" của `QĐ-115j`) — Q-6
+1. `liveSuccessorOf(X, beneficiary)`; null ⟹ Audit `ACCESS_REQUEST.PLAN_SWITCH_APPLIED` `{ mode: 'NOTHING_TO_REVOKE' }`, xong.
+2. Bản ghi sống là quyền theo vai (§3.6 — người giữ được trao vai sau khi gửi) ⟹ `{ mode: 'NOT_REVOKED', reason: 'ROLE_RIGHT' }`, xong.
+3. `openRevocation({ assignmentId: <sống>, source: 'PLAN_SWITCH', decision: { decidedRole: 'SYSTEM', referenceKind: 'ACCESS_REQUEST', referenceId: <requestId> }, timing: { dueOn: <ngày cấp + 2 ngày làm việc> }, notice: { holder: true } })`
+   với actor hệ thống. Seat đã có tác vụ thu hồi sống (ghost seat, hết hạn, giảm thuê bao, nghỉ việc…) ⟹ lý do `PLAN_SWITCH` thêm vào tác vụ đó (Q-8, `QĐ-64a`); `dueOn` theo luật gộp lý do hiện có.
+4. Audit `{ mode: 'REVOKE_AFTER_GRANT', switchFromAssignmentId, revokedAssignmentId, revocationTaskId, addedToExisting: boolean }`.
 
-Lúc ghi tác vụ cấp (`ProvisioningGrantWriter.write`), nếu thuê bao đích (`target.subscriptionId`) **bằng** thuê bao của quyền sống `X`:
+**Chính sách lỗi của `openRevocation` khi hoàn tất cấp (REVIEW M-1):**
 
-- Kết thúc `X` ngày ghi (như R-49) **bằng đường riêng** `AssignmentService.endSwitchedByGrant` — vì ghi quyền mới trước khi kết thúc sẽ vỡ `INV-02`. Ghi
-  `license_assignments.replaces_assignment_id = X` trên quyền mới (để `giveBackReplaced` mở lại `X` nếu cấp thất bại/hủy — `assignment.service.ts:590-611`),
-  Audit `LICENSE_ASSIGNMENT.ENDED` `{ planSwitchRequestId }`.
-- **Khác R-49:** `carriesOn = false` (lấy seat **mới** ở dòng gói mới; dòng cũ có seat _Trống_), dòng `MEMBERS` ghi `recordMember −1` ở dòng cũ cùng ngày, **không** gọi
-  `k1TermsOfReplaced`, tiền gói cũ trả lại theo `reportRightReplaced` (cùng phần chia như thu hồi ngày đó). `regrantedAmong` phải **bỏ** cặp khác gói (khác `plan_id`) để bức tranh
-  ân hạn điều chuyển không gọi nhầm là "cấp lại".
-- Không mở tác vụ thu hồi; hoàn tất cấp ghi Audit `ACCESS_REQUEST.PLAN_SWITCH_APPLIED` `{ mode: 'IN_PLACE' }`. IT làm **một** thao tác ở hãng (swap/change seat type).
-- Ghi sổ hóa đơn `REDUCE −1`/`TOP_UP +1` giữ nguyên `QĐ-115j` (khi hóa đơn hãng cho thấy).
+| Lỗi                                                    | Xử lý                                                                                                 |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `AssignmentNotOpenError` (quyền hết giữa chừng)         | nuốt; Audit `NOTHING_TO_REVOKE`                                                                       |
+| `RevocationRefusedError` (`TYPE_NOT_SUPPORTED`, `ASSIGNMENT_IS_SERVICE_ACCOUNT`, …) | nuốt; Audit `{ mode: 'NOT_REVOKED', reason: <problem> }`; thông báo IT phụ trách "cần thu hồi tay" (cùng kênh thông báo tác vụ thu hồi) |
+| `SeatTargetNotFoundError`                               | như dòng trên, `reason: 'SEAT_TARGET_NOT_FOUND'`                                                       |
+| `EmployeeNotStartedError`, `AssignmentNotFoundError`, lỗi khác | **ném lại** ⟹ hoàn tất cấp hỏng, IT thấy lỗi (không xảy ra với dữ liệu hợp lệ — lộ lỗi lập trình)      |
+
+Tác vụ thu hồi là tác vụ thường: IT phụ trách phòng người giữ (`RevocationTaskFactory`, `revocation-open/provisioning-revocation-open.service.ts:24-90`), hoàn tất theo kiểu cấp của **gói cũ**
+(`K2` gỡ seat; `K1` checklist hủy gia hạn), bằng chứng **có tệp**. `PLAN_SWITCH` vào `REVOCATION_TASK_OPENED_SOURCES` (`:17-21`). Lý do `PLAN_SWITCH` không rút được.
+
+Request rút / bị từ chối / tác vụ cấp đóng thất bại hoặc hủy ⟹ không `COMPLETED` ⟹ không mở gì (`access-request-grant.listener.ts:141-149`).
+
+### 3.4. Cùng thuê bao (Owner Q-6: hoãn)
+
+Ở `ProvisioningGrantWriter.write`, sau khi chọn và khóa thuê bao đích (`provisioning-grant-writer.service.ts:67-69`), **trước** `endReplacedRight`/ghi quyền: Request có nguồn đổi gói và
+`liveSuccessorOf(X)` nằm trên **cùng** `subscription_id` với đích ⟹ ném `ProvisioningSwitchSameSubscriptionError` ⟹ `409 PROVISIONING.SWITCH_SAME_SUBSCRIPTION`
+(`details: { subscriptionId, switchFromAssignmentId }`), không ghi gì. IT chọn thuê bao khác của gói mới (nếu có) hoặc đóng tác vụ thất bại; Request vẫn như hiện tại. Thông báo lỗi nói rõ
+"đổi loại seat trong cùng thuê bao chưa hỗ trợ: thu hồi gói cũ trước rồi cấp".
 
 ### 3.5. Quan hệ với luồng khác
 
-| Luồng                       | Quy tắc                                                                                                                                                                                                                                         |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Request tiếp tục (`QĐ-94c`) | Chuỗi của `X` có Request đổi gói **mở** ⟹ Request tiếp tục bị `409 RENEWAL_REQUEST.SWITCH_PENDING` (`details.requestId`). Ngược lại §3.2 (`RENEWAL_OPEN`). Quyền cũ có thời hạn hết trước khi cấp xong ⟹ §3.3 bước 2 "không còn gì để thu hồi". |
-| `MF-2` nghỉ việc            | Request đang mở bị hệ thống đóng như hiện tại ⟹ không mở `PLAN_SWITCH`. Đã có `PLAN_SWITCH` sống ⟹ nghỉ việc thêm lý do vào cùng tác vụ.                                                                                                        |
-| `MF-3` điều chuyển          | Ân hạn chỉ miễn cùng gói; khác gói ⟹ GH-4. Hai lý do (`TRANSFER`, `PLAN_SWITCH`) trên một seat ⟹ một tác vụ.                                                                                                                                    |
-| `MF-5` ghost seat           | Seat cũ đã có `GHOST_SEAT` ⟹ `PLAN_SWITCH` là lý do thêm. Gợi ý ghost seat cho seat đã có tác vụ thu hồi sống: như hiện tại.                                                                                                                    |
-| `F-16` / `QĐ-90d`           | Đề xuất QĐ mới: _đổi gói của một người_ **được hiện thực** dưới dạng Request cấp mới có "thay cho"; `QĐ-90d` sửa phần `F-16`, giữ `F-24` chỉ đặc tả (Q-5).                                                                                      |
-| F-1 tháng ranh giới         | Không áp (Request đổi gói là Request cấp mới).                                                                                                                                                                                                  |
-| AI phân tích (`DUP_HELD`)   | Không đổi; Request đổi gói vẫn có sự kiện `SAME_GROUP_HELD`. Lý do `DUP_HELD` không còn xuất hiện cho cùng ứng dụng vì GH-4 chặn (chỉ còn khác ứng dụng cùng nhóm).                                                                             |
+| Luồng                         | Quy tắc                                                                                                                                                                          |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Request tiếp tục (`QĐ-94c`)    | Chuỗi của `X` có Request đổi gói **mở** ⟹ Request tiếp tục `409 RENEWAL_REQUEST.SWITCH_PENDING` (`details.requestId`). Ngược lại §3.1 `SWITCH_SOURCE_BUSY RENEWAL_OPEN`. Request tiếp tục trễ (`redirect`) không bị GH-4 |
+| Gia hạn thuê bao (`RENEWAL_CARRY`) | Bản ghi kỳ mới là bản ghi sống ⟹ bị thu hồi (§3.3, AC-16)                                                                                                                  |
+| `MF-2` nghỉ việc               | Request mở bị hệ thống đóng như hiện tại ⟹ không mở `PLAN_SWITCH`. Đã có tác vụ sống ⟹ lý do thêm vào cùng tác vụ. Hoàn tất cấp ∥ ghi nghỉ việc không deadlock (§3.3)              |
+| `MF-3` điều chuyển             | Ân hạn chỉ miễn cùng gói; khác gói ⟹ GH-4. `TRANSFER` và `PLAN_SWITCH` cùng seat ⟹ một tác vụ; `givenAtTransfer` chặn trả tiền hai lần (`seat-release.service.ts:77`)              |
+| `MF-5` ghost seat              | Seat cũ đang `GHOST_SEAT` (kể cả trong ân hạn `notBefore`) vẫn làm nguồn thay (Q-8); cấp xong thêm lý do                                                                         |
+| `F-16` / `QĐ-90d`              | QĐ mới thay phần `F-16` (Owner Q-5); `F-24` giữ chỉ đặc tả                                                                                                                        |
+| F-1 tháng ranh giới            | Không áp (Request đổi gói là `GRANT`)                                                                                                                                            |
+| AI phân tích (`SAME_GROUP_HELD` / `DUP_HELD`) | Request có `planSwitch` ⟹ **loại `X`** khỏi danh sách gói đang giữ của dữ kiện `SAME_GROUP_HELD` (REVIEW L-3) để mô hình không gợi ý `DUP_HELD` cho chính gói sắp thay; gói khác cùng nhóm vẫn nêu |
+
+### 3.6. Quyền theo vai (Owner Q-9; REVIEW M-5)
+
+**Quyền theo vai** = quyền mà chuỗi không có Request (`grantsOfChains` không trả, §1.1) **và** người giữ hiện mang vai `SUPER_ADMIN` hoặc `SPENDING_APPROVER`.
+
+- Không tính vào "đang giữ" của GH-4; không được làm `X` (`ROLE_RIGHT`); không bị thu hồi bởi `PLAN_SWITCH` (§3.3 bước 2).
+- Thực tế hai vai này không gửi Request và dòng nhóm có họ bị chặn (`blockedBy SPENDING_APPROVER`) ⟹ luật chủ yếu bảo vệ ca biên (được trao vai sau khi gửi). **Giới hạn đã biết:** sau khi
+  thôi vai, quyền không Request của họ được tính như quyền thường (luồng `QĐ-106f` chưa có code để phân biệt "trong 5 ngày sau thôi vai") — ghi vào `DOCS-CHANGES.md`.
+- Quyền baseline của người **không** mang hai vai này là quyền thường (tính GH-4, thu hồi được).
 
 ---
 
 ## 4. Tiền
 
-- Request đổi gói: số tiền = giá gói **mới** × số tháng (công thức hiện có). Kiểm ngân sách theo **số gộp** (Q-2 khuyến nghị) — không trừ phần gói cũ sẽ trả lại.
-- Gói cũ dừng tính tiền theo ngày thu hồi (`K2`) hoặc hết kỳ đã trả (`K1`); cam kết của Request cũ trả lại phần sau ngày hết (đã có). Cam kết 01/01 của quyền cũ: như §2.6.
-- Màn Người duyệt chi và trưởng phòng hiện **gói cũ + giá tháng của nó** (chỉ để đọc). Không ghi "tiết kiệm" vào KPI (không phải ghost seat).
+- Request đổi gói: số tiền = giá gói **mới** × số tháng (công thức hiện có); kiểm ngân sách theo **toàn bộ** gói mới (Owner Q-2).
+- Gói cũ `K2`: dừng tính theo ngày thu hồi; cam kết Request cũ trả phần sau ngày thu hồi (đã có). Chồng = số ngày giữa cấp và thu hồi (hạn 2 ngày làm việc).
+- Gói cũ `K1` (REVIEW M-2, Owner Q-7): công ty đã trả trước ⟹ **trả song song** tới hết kỳ đã trả: `K1` tháng tới hết tháng đã trả; `K1` 12 tháng tới hết năm cam kết — `afterRevocation`
+  trả **0** cho các năm ≤ năm của `paid_through_on`. Hoàn tiền của hãng (nếu IT gộp workspace để OpenAI hoàn) **ngoài hệ thống**. Người duyệt (trưởng phòng, Người duyệt chi) thấy cảnh báo
+  **"Gói cũ đã trả trước tới dd/mm/yyyy"** (`planSwitch.fromPaidThroughOn`, tính bằng luật kỳ trả `K1` hiện có từ `billing_anchor_on` + `personal_commitment_months` của quyền cũ —
+  người code dùng hàm đang dùng cho `paid_through_on` mặc định của checklist `K1`, không tự viết).
+- Lượt 01/01: quyền cũ chờ thu hồi qua 01/01 vẫn có cam kết năm mới, trả lại khi thu hồi xong (`QĐ-109a`). Không ghi "tiết kiệm" vào KPI.
 
 ---
 
 ## 5. API (OpenAPI + mô tả API cho FE)
 
-| Route                                                                                    | Thay đổi                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /access-requests/preview`                                                          | Thêm `otherPlansHeld: { assignmentId, planId, planName, provisioningType, monthlyPrice: money \| null, validUntil \| expectedEndDate }[]` (cùng ứng dụng, `K1`/`K2`); `limits.refusal` thêm `HOLDS_OTHER_PLAN`, `OTHER_PLAN_REQUEST_OPEN` (cùng `openRequestId`). `canSubmit` = false khi có `otherPlansHeld` mà body chưa khai `switchFromAssignmentId`. Body preview nhận `switchFromAssignmentId` để kiểm. |
-| `POST /access-requests`, nháp `INDIVIDUAL`, mục phiếu `POST /request-tickets`            | Body thêm `switchFromAssignmentId?: uuid`.                                                                                                                                                                                                                                                                                                                                                                    |
-| Đọc Request (chi tiết, của tôi, hàng chờ trưởng phòng, Người duyệt chi, hàng chờ IT cấp) | Thêm `planSwitch: { fromAssignmentId, fromPlan: { id, name }, fromProvisioningType, fromMonthlyPrice: money \| null, outcome: null \| 'REVOKE_AFTER_GRANT' \| 'IN_PLACE' \| 'NOTHING_TO_REVOKE', revocationTaskId: uuid \| null } \| null`                                                                                                                                                                    |
-| Tác vụ thu hồi (danh sách/chi tiết IT)                                                   | `source` thêm `PLAN_SWITCH`; tham chiếu `ACCESS_REQUEST` + `requestId` (đã có dạng tham chiếu)                                                                                                                                                                                                                                                                                                                |
-| `POST /access-requests/renewals`                                                         | Lỗi mới `RENEWAL_REQUEST.SWITCH_PENDING`                                                                                                                                                                                                                                                                                                                                                                      |
-| Request nhóm                                                                             | Lý do dòng mới `HOLDS_OTHER_PLAN`                                                                                                                                                                                                                                                                                                                                                                             |
+| Route                                                                  | Thay đổi                                                                                                                                                                                                                                  |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /v1/access-requests/preview`                                     | Body nhận `switchFromAssignmentId?`. Thêm `otherPlansHeld: { assignmentId, planId, planName, provisioningType, monthlyPrice: money \| null, paidThroughOn: date \| null, revocationUnderWay: boolean }[]`; `limits.refusal` thêm `HOLDS_OTHER_PLAN`, `OTHER_PLAN_REQUEST_OPEN` (`openRequestId`); `canSubmit = false` khi có `otherPlansHeld` mà chưa khai |
+| `POST /v1/access-requests`, nháp `INDIVIDUAL`, mục `POST /v1/request-tickets` | Body thêm `switchFromAssignmentId?: uuid`                                                                                                                                                                                       |
+| Đọc Request (chi tiết, của tôi, hàng chờ trưởng phòng, Người duyệt chi, IT cấp) | `planSwitch: { fromAssignmentId, fromPlan: { id, name }, fromProvisioningType, fromMonthlyPrice: money \| null, fromPaidThroughOn: date \| null, outcome: null \| 'REVOKE_AFTER_GRANT' \| 'NOTHING_TO_REVOKE' \| 'NOT_REVOKED', revocationTaskId: uuid \| null } \| null` |
+| Tác vụ thu hồi (danh sách/chi tiết IT)                                 | `source` thêm `PLAN_SWITCH`; tham chiếu `ACCESS_REQUEST` + `requestId`                                                                                                                                                                    |
+| `POST /v1/access-requests/renewals`                                    | Lỗi mới `RENEWAL_REQUEST.SWITCH_PENDING`                                                                                                                                                                                                  |
+| Tác vụ cấp (ghi)                                                       | Lỗi mới `PROVISIONING.SWITCH_SAME_SUBSCRIPTION`                                                                                                                                                                                           |
+| Request nhóm                                                           | Lý do dòng mới `HOLDS_OTHER_PLAN`                                                                                                                                                                                                         |
 
-### 5.1. Mã lỗi
+### 5.1. Mã lỗi (REVIEW L-2: một mã một HTTP status)
 
-| Mã                                          | HTTP                    | Khi                                                             | `details`                                                                                                                                                              |
-| ------------------------------------------- | ----------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ACCESS_REQUEST.HOLDS_OTHER_PLAN`           | 409                     | GH-4: giữ gói khác `K1`/`K2` của cùng ứng dụng, không khai thay | `held: [{ assignmentId, planId, planName }]`                                                                                                                           |
-| `ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN`    | 409                     | GH-4: có Request mở gói khác cùng ứng dụng                      | `requestId`, `planId`                                                                                                                                                  |
-| `ACCESS_REQUEST.SWITCH_SOURCE_INVALID`      | 422/409                 | `X` không hợp lệ (§3.2)                                         | `reason ∈ NOT_HELD \| NOT_SAME_APPLICATION \| SAME_PLAN \| TYPE_NOT_SWITCHABLE \| REVOCATION_UNDER_WAY \| RENEWAL_OPEN \| ALREADY_BEING_SWITCHED` (409 cho 3 cái cuối) |
-| `RENEWAL_REQUEST.SWITCH_PENDING`            | 409                     | Request tiếp tục cho chuỗi đang có Request đổi gói mở           | `requestId`                                                                                                                                                            |
-| Mục phiếu `DUPLICATE_APPLICATION_IN_TICKET` | 422 (lỗi phiếu hiện có) | Hai mục `K1`/`K2` cùng ứng dụng                                 | `position`, `duplicateOfPosition`                                                                                                                                      |
+| Mã                                         | HTTP | Khi                                                              | `details`                                                                                       |
+| ------------------------------------------ | ---- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `ACCESS_REQUEST.HOLDS_OTHER_PLAN`           | 409  | GH-4: giữ gói khác, không khai thay                              | `held: [{ assignmentId, planId, planName }]`                                                    |
+| `ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN`    | 409  | GH-4: có Request mở gói khác cùng ứng dụng                       | `requestId`, `planId`                                                                           |
+| `ACCESS_REQUEST.SWITCH_SOURCE_INVALID`      | 422  | `X` sai                                                          | `reason ∈ NOT_HELD \| NOT_SAME_APPLICATION \| SAME_PLAN \| TYPE_NOT_SWITCHABLE \| NOT_GRANTED \| ROLE_RIGHT` |
+| `ACCESS_REQUEST.SWITCH_SOURCE_BUSY`         | 409  | `X` đang bận                                                     | `reason ∈ RENEWAL_OPEN \| ALREADY_BEING_SWITCHED`, `requestId`                                  |
+| `RENEWAL_REQUEST.SWITCH_PENDING`            | 409  | Request tiếp tục cho chuỗi đang có Request đổi gói mở             | `requestId`                                                                                     |
+| `PROVISIONING.SWITCH_SAME_SUBSCRIPTION`     | 409  | Cấp đổi gói trên cùng thuê bao với quyền cũ (Q-6)                 | `subscriptionId`, `switchFromAssignmentId`                                                      |
+| Mục phiếu `DUPLICATE_APPLICATION_IN_TICKET` | (lỗi phiếu hiện có) | Hai mục `K1`/`K2` cùng ứng dụng                    | `position`, `duplicateOfPosition`                                                               |
 
-Thông báo `vi`/`en` ở `src/app/messages/requests-need.messages.ts` (cạnh `ACCESS_REQUEST.ALREADY_HOLDS_ACCESS`, dòng 13-15).
+Thông báo `vi`/`en` ở `src/app/messages/requests-need.messages.ts` (cạnh `ACCESS_REQUEST.ALREADY_HOLDS_ACCESS`, `:13-15`; gói `it-evidence-file` sửa `:49-53` — rebase) và file message của
+renewal/provisioning hiện có.
 
 ---
 
-## 6. Migration (expand-only, chạy hai lần an toàn)
+## 6. Migration (expand-only, chạy hai lần an toàn — REVIEW L-1)
 
-1. `2026121x000100_requests_plan_switch`: `access_requests.switch_from_assignment_id UUID NULL` FK → `license_assignments(id)` `ON DELETE RESTRICT`; index;
+Ngày thư mục **≥ `20261223`** và lớn hơn migration cuối của `dev` lúc rebase (gói song song giữ `20261220…` tool-vendor, `20261221…` invoice-one-touch, `20261222…` it-evidence-file).
+
+1. `<ngày>000100_requests_plan_switch`: `access_requests.switch_from_assignment_id UUID NULL` FK → `license_assignments(id)` `ON DELETE RESTRICT` (khối `DO $$` như `20261113002100`); index;
    CHECK `num_nonnulls(replaces_assignment_id, switch_from_assignment_id) <= 1`; CHECK `switch_from_assignment_id IS NULL OR "type" = 'GRANT'` (enum `AccessRequestType`,
-   `prisma/models/requests.prisma:9-17`; `SERVICE_ACCOUNT`, `RENEWAL`, nhóm không được mang).
-2. `2026121x000200_licensing_revocation_source_plan_switch`: `ALTER TYPE "RevocationSource" ADD VALUE IF NOT EXISTS 'PLAN_SWITCH'` (**migration riêng**: giá trị enum mới không
-   dùng được trong cùng transaction thêm nó). Thêm vào `REVOCATION_SOURCES`.
-3. Không đổi `license_assignments` (cột `replaces_assignment_id` đã có, CHECK `source = 'REQUEST'` đã đúng cho đổi tại chỗ). Ngày thư mục: sau migration mới nhất của nhánh lúc code
-   (hiện `20261216000000_w8_invoice_reconciliation_snapshot`).
+   `prisma/models/requests.prisma:9-17`).
+2. `<ngày>000200_licensing_revocation_source_plan_switch`: chỉ `ALTER TYPE "RevocationSource" ADD VALUE IF NOT EXISTS 'PLAN_SWITCH'` — **migration riêng** (tiền lệ `20261113000000_mf23_values:5`).
+3. Không đổi `license_assignments`.
 
-## 7. Thông báo, Audit
+## 7. Thông báo, Audit (REVIEW M-6)
 
-- Thông báo: (1) IT phụ trách — "Tác vụ thu hồi mới: đổi gói" (qua `REVOCATION_TASK_OPENED_SOURCES`); (2) người giữ — `notice.holder`: "Gói _X_ sẽ được thu hồi vì bạn đã được cấp
-  gói _Y_" (nội dung theo bộ chữ của `notify-clarity-2026-12-02` nếu đã gộp). Không thông báo mới cho Người duyệt chi.
-- Audit: `ACCESS_REQUEST.SUBMITTED` chi tiết thêm `switchFromAssignmentId`; mới `ACCESS_REQUEST.PLAN_SWITCH_APPLIED` `{ mode, switchFromAssignmentId, revocationTaskId|null }`;
-  đổi tại chỗ: `LICENSE_ASSIGNMENT.ENDED` `{ validUntil, planSwitchRequestId }`; thất bại sau đổi tại chỗ: `LICENSE_ASSIGNMENT.END_REVERSED` (đã có).
+- IT phụ trách: "Tác vụ thu hồi mới — đổi gói" (qua `REVOCATION_TASK_OPENED_SOURCES`); "Cần thu hồi tay" khi `NOT_REVOKED` (§3.3).
+- Người giữ (`notice.holder`): chữ **theo nguồn** "Gói *X* sẽ được thu hồi vì bạn đã được cấp gói *Y* (hạn dd/mm)" — sửa bảng chữ thông báo (`notifications/public/notifications.types.ts`,
+  `notifications/inbox/notification-text/notification-texts-licensing.types.ts`). **Cùng file** gói `invoice-one-touch` (B12) sửa ⟹ rebase sau gói đó, giữ cả hai thay đổi.
+- Audit: `ACCESS_REQUEST.SUBMITTED` thêm `switchFromAssignmentId` (`submittedAuditDetail`, `request-intake/access-request-submission.mapper.ts:67`); mới `ACCESS_REQUEST.PLAN_SWITCH_APPLIED`
+  `{ mode, switchFromAssignmentId, revokedAssignmentId|null, revocationTaskId|null, addedToExisting|null, reason|null }`.
 
-## 8. Seed v5b
+## 8. Seed v5b (REVIEW L-5)
 
-- `DemoRequestScenario` thêm `switchFrom?: <key Request đã cấp>` (fixture → bước gửi truyền `switchFromAssignmentId` của quyền do Request đó tạo).
-- **R49** (NV-ENG4, `chatgpt-team`) khai `switchFrom: 'R39'` — nếu không, GH-4 làm seed đỏ. Vẫn đóng do nghỉ đột ngột ⟹ minh họa "đóng ⟹ không thu hồi".
-- Thêm **một** kịch bản hoàn tất: một người đang giữ `chatgpt-plus` đã cấp, Request `chatgpt-team` khai thay, đi tới `COMPLETED` ⟹ còn một tác vụ thu hồi `PLAN_SWITCH` (`K1`
-  checklist) chưa làm trên màn IT. Người code chọn nhân sự không dính MF-2/MF-3 của seed và kiểm số seat của thuê bao Team (`monthly('chatgpt', 'chatgpt-team', …, 2)` — cấp
-  `PURCHASE` nếu hết). Cập nhật `shared-demo-v5-requests.spec.ts` và README fixture.
-- Kiểm toàn seed: không Request nào khác vi phạm GH-4 (đã soát: chỉ ChatGPT có 2 gói `K1`/`K2`; M365 chỉ một gói `K2`).
+- `DemoRequestScenario` thêm `switchFrom?: <key Request đã cấp>`; bước gửi truyền `switchFromAssignmentId` của quyền do Request đó tạo. Bước gửi phải chạy **sau** khi Request nguồn đã tới
+  `COMPLETED`: R39 thuộc `HOLDINGS` (`requests-extra.ts:17`), R49 thuộc `BEFORE_ABRUPT_DEPARTURE` (`:328`) — người code xác minh thứ tự nhóm trong `shared-demo-v5/index.ts`/bước seed và
+  thêm assert trong spec seed (nguồn đứng trước).
+- **R49** (NV-ENG4, `chatgpt-team`) khai `switchFrom: 'R39'` (nếu không GH-4 làm seed đỏ); vẫn đóng do nghỉ đột ngột ⟹ minh họa "đóng ⟹ không thu hồi".
+- Kịch bản hoàn tất mới cho **NV-ENG5** (không dính MF-2/MF-3, chưa có Request ChatGPT): `R54` `chatgpt-plus` 3 tháng `COMPLETED` `grant: 'PURCHASE'` (nhóm `HOLDINGS`), `R55`
+  `chatgpt-team` `switchFrom: 'R54'` `COMPLETED` (nhóm sau `HOLDINGS`, ví dụ `GRANTS_AND_ENDS`) ⟹ còn một tác vụ thu hồi `PLAN_SWITCH` `K1` chưa làm trên màn IT. Thuê bao Team mua 2 seat,
+  baseline `NV-ITA1` giữ 1 (`seats.ts:34`) ⟹ còn 1 seat; các Request Team khác của seed (R23, R19, D01) chưa tới cấp ⟹ cấp từ kho được; nếu sai ⟹ `grant: 'PURCHASE'`.
+- Kiểm toàn seed: mỗi người × ứng dụng có ≤ 1 gói `K1`/`K2` giữ/mở, trừ Request có `switchFrom`.
 
 ## 9. Tác động FE và mô tả API
 
-- Form "Xin phần mềm": preview có `otherPlansHeld` ⟹ hiện "Bạn đang giữ gói _X_ của _A_. Gói mới sẽ **thay cho** gói này (gói cũ thu hồi sau khi cấp)". Một quyền ⟹ chọn sẵn, người
-  dùng xác nhận; nhiều quyền (dữ liệu cũ) ⟹ chọn một. Không có lựa chọn "giữ cả hai" (Q-1 A).
-- Chi tiết Request / hàng chờ trưởng phòng / Người duyệt chi / IT cấp: khối "Thay cho gói _X_ (giá …/tháng)"; IT thấy "Cấp xong hệ thống mở thu hồi gói cũ" hoặc "Đổi tại chỗ".
-- Màn tác vụ thu hồi: nhãn nguồn "Đổi gói", liên kết Request.
-- Mô tả API FE (`docs/api` sinh từ OpenAPI theo quy trình hiện có) + ví dụ lỗi mới; `/api-contract-sync` cho FE.
+- Form "Xin phần mềm": `otherPlansHeld` ⟹ "Bạn đang giữ gói *X* của *A*. Gói mới sẽ **thay cho** gói này (gói cũ thu hồi trong 2 ngày làm việc sau khi cấp)". Một quyền ⟹ chọn sẵn, người
+  dùng xác nhận; nhiều quyền ⟹ chọn một. Không có "giữ cả hai". `paidThroughOn` ⟹ dòng "Gói cũ đã trả trước tới …".
+- Chi tiết Request / hàng chờ trưởng phòng / Người duyệt chi / IT cấp: khối "Thay cho gói *X* (giá …/tháng; đã trả trước tới …)"; IT thấy "Cấp xong hệ thống mở thu hồi gói cũ".
+- Tác vụ thu hồi: nhãn nguồn "Đổi gói", liên kết Request. Lỗi `SWITCH_SAME_SUBSCRIPTION` hiện chữ hướng dẫn.
+- `openapi.json` + mô tả API FE theo quy trình hiện có; `/api-contract-sync`. FE ngoài phạm vi prompt code (chỉ ghi chú).
 
-## 10. Tài liệu / QĐ mới (đề xuất, số do Docs cấp — `QĐ-121` đã có người dùng trong các SPEC 03/12)
+## 10. Tài liệu / QĐ mới (số do Docs cấp — `QĐ-121` đã có người dùng) — REVIEW L-6
 
-- **QĐ mới — Đổi gói của một người:** (1) GH-4 như §3.1; (2) Request cấp mới có "thay cho" như §3.2–3.4; (3) sửa `QĐ-115j` (thu hồi quyền cũ **do hệ thống mở**),
-  `QĐ-116az`(1) (cùng ứng dụng `K1`/`K2` trong một phiếu là trùng), `QĐ-103c` (thêm GH-4), `QĐ-90d` (phần `F-16` hiện thực; `F-24` giữ); BRD `FR-3.2` (bỏ "đổi gói chỉ đặc tả",
-  thêm trường "thay cho"), `FR-1.12`(12), mục 3 dòng 216/223, mục (5) dòng 779; `US-05-16` từ `DEFERRED` ⟹ `BASELINED` (AC mới theo §11); `REVOCATION_SOURCES` trong ERD/Glossary.
-- Đồng bộ qua `docs-sync-check` sau khi Owner chốt.
+- **QĐ mới — Đổi gói của một người** (Owner Q-1…Q-9): GH-4 (§3.1); Request cấp mới có "thay cho" (§3.2–3.3); quyền đang thu hồi vẫn làm nguồn (Q-8); quyền theo vai ngoài luật (Q-9);
+  `K1` trả trước trả song song, hoàn tiền ngoài hệ thống (Q-7); đổi tại chỗ cùng thuê bao hoãn (Q-6).
+- Sửa: `QĐ-115j` (thu hồi quyền cũ **do hệ thống mở**; đổi loại seat cùng thuê bao chưa hỗ trợ), `QĐ-116az`(1), `QĐ-103c` (thêm GH-4), `QĐ-90d` (phần `F-16` hiện thực; `F-24` giữ),
+  `QĐ-94c`(5) ("quyền cũ đi tới ngày kết thúc" ⟹ thu hồi trong 2 ngày làm việc sau khi cấp gói mới); BRD `FR-3.2`, `FR-1.12`(12), dòng 216/223, mục (5) dòng 779, dòng 836 (`G5`);
+  `US-05-16` `DEFERRED` ⟹ `BASELINED`; `REVOCATION_SOURCES` trong ERD/Glossary. Đồng bộ qua `docs-sync-check`.
 
 ---
 
 ## 11. Tiêu chí chấp nhận (đo được)
 
-| #     | Given / When / Then                                                                                                                                                                                                                                               |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AC-1  | E giữ `chatgpt-plus`; gửi `chatgpt-team` không khai ⟹ 409 `ACCESS_REQUEST.HOLDS_OTHER_PLAN`, `details.held[0].assignmentId` = quyền Plus; không có hàng `access_requests` mới.                                                                                    |
-| AC-2  | Như AC-1 nhưng khai `switchFromAssignmentId` = quyền Plus ⟹ 201; `planSwitch.fromPlan.name = 'Plus'`; GH-2 tăng 1.                                                                                                                                                |
-| AC-3  | E có Request `chatgpt-team` mở; gửi `chatgpt-plus` (khai hay không) ⟹ 409 `OTHER_PLAN_REQUEST_OPEN` `details.requestId` đúng.                                                                                                                                     |
-| AC-4  | E giữ `m365-business-standard` (K2), gửi `m365-visio-2024` (K4) ⟹ không dính GH-4.                                                                                                                                                                                |
-| AC-5  | Khai `X` là quyền của người khác / gói khác ứng dụng / cùng gói / `K4` ⟹ `SWITCH_SOURCE_INVALID` với `reason` tương ứng.                                                                                                                                          |
-| AC-6  | Request AC-2 duyệt, IT cấp và hoàn tất ⟹ đúng **một** tác vụ `REVOKE` `source = PLAN_SWITCH` trên quyền Plus, `due_on` = ngày cấp + 2 ngày làm việc, IT phụ trách được báo, người giữ được báo; Audit `PLAN_SWITCH_APPLIED` `REVOKE_AFTER_GRANT`.                 |
-| AC-7  | Request AC-2 rút / bị từ chối / tác vụ cấp đóng thất bại ⟹ quyền Plus mở, không tác vụ thu hồi.                                                                                                                                                                   |
-| AC-8  | Quyền Plus đã có `GHOST_SEAT` sống ⟹ hoàn tất cấp thêm lý do `PLAN_SWITCH` vào cùng tác vụ (vẫn một tác vụ sống).                                                                                                                                                 |
-| AC-9  | Quyền cũ có thời hạn đã hết trước khi cấp xong ⟹ không tác vụ; Audit `NOTHING_TO_REVOKE`.                                                                                                                                                                         |
-| AC-10 | Có Request đổi gói mở cho chuỗi X ⟹ Request tiếp tục X bị 409 `RENEWAL_REQUEST.SWITCH_PENDING`; có Request tiếp tục chờ ⟹ đổi gói bị `RENEWAL_OPEN`.                                                                                                              |
-| AC-11 | Thuê bao S có dòng A1, A2 (cùng ứng dụng, K2); E giữ A1 trên S; Request A2 khai thay; IT cấp trên S ⟹ ghi tác vụ cấp **không** vỡ `INV-02`; quyền A1 `valid_until` = ngày ghi; seat A1 về Trống; không tác vụ thu hồi; cấp thất bại ⟹ A1 mở lại (`END_REVERSED`). |
-| AC-12 | Phiếu hai mục `chatgpt-team` + `chatgpt-plus` ⟹ mục 2 `DUPLICATE_APPLICATION_IN_TICKET`. Request nhóm có E (giữ Plus) gói Team ⟹ dòng E `HOLDS_OTHER_PLAN`.                                                                                                       |
-| AC-13 | R-49 không đổi: test hiện có của MF-3 ân hạn (cấp lại cùng gói) xanh nguyên; lượt 01/01 không nối chuỗi `K1` năm qua `switch_from_assignment_id`.                                                                                                                 |
-| AC-14 | Hoàn tất tác vụ `PLAN_SWITCH` `K1` ⟹ `RENEWAL_CANCELLED`, cam kết của Request Plus trả lại phần sau `paid_through_on` (số theo `afterRevocation` hiện có).                                                                                                        |
-| AC-15 | Seed v5b chạy xanh; R49 có `planSwitch`; có một tác vụ `PLAN_SWITCH` mở trên màn IT.                                                                                                                                                                              |
+| #     | Given / When / Then                                                                                                                                                                                 |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC-1  | E giữ `chatgpt-plus`; gửi `chatgpt-team` không khai ⟹ 409 `ACCESS_REQUEST.HOLDS_OTHER_PLAN`, `details.held[0].assignmentId` = quyền Plus; không có hàng `access_requests` mới.                         |
+| AC-2  | Như AC-1, khai `switchFromAssignmentId` = quyền Plus ⟹ 201; `planSwitch.fromPlan.name = 'Plus'`, `fromPaidThroughOn` khác null; GH-2 tăng 1.                                                        |
+| AC-3  | E có Request `chatgpt-team` mở; gửi `chatgpt-plus` (khai hay không) ⟹ 409 `OTHER_PLAN_REQUEST_OPEN`, `details.requestId` đúng.                                                                      |
+| AC-4  | E giữ `m365-business-standard` (K2), gửi `m365-visio-2024` (K4) ⟹ không dính GH-4.                                                                                                                  |
+| AC-5  | Khai `X` của người khác / khác ứng dụng / cùng gói / `K4` / tác vụ cấp chưa xong ⟹ 422 `SWITCH_SOURCE_INVALID` với `reason` tương ứng.                                                              |
+| AC-6  | AC-2 duyệt, IT cấp và hoàn tất ⟹ đúng một tác vụ `REVOKE` `source = PLAN_SWITCH` trên quyền Plus, `due_on` = ngày cấp + 2 ngày làm việc, IT phụ trách và người giữ được báo (chữ theo nguồn); Audit `REVOKE_AFTER_GRANT`. |
+| AC-7  | AC-2 rút / bị từ chối / tác vụ cấp đóng thất bại ⟹ quyền Plus mở, không tác vụ thu hồi.                                                                                                             |
+| AC-8  | Quyền Plus có `GHOST_SEAT` sống **trước** lúc gửi (trong ân hạn `notBefore`) ⟹ gửi khai thay được (201); cấp xong ⟹ vẫn một tác vụ sống, thêm lý do `PLAN_SWITCH`; Audit `addedToExisting: true`.     |
+| AC-9  | Quyền cũ có thời hạn đã hết trước khi cấp xong ⟹ không tác vụ; Audit `NOTHING_TO_REVOKE`.                                                                                                          |
+| AC-10 | Có Request đổi gói mở cho chuỗi X ⟹ Request tiếp tục X: 409 `RENEWAL_REQUEST.SWITCH_PENDING`; có Request tiếp tục chờ ⟹ đổi gói: 409 `SWITCH_SOURCE_BUSY` `RENEWAL_OPEN`.                           |
+| AC-11 | Thuê bao S có dòng A1, A2 (cùng ứng dụng, K2); E giữ A1 trên S; Request A2 khai thay; IT cấp trên S ⟹ 409 `PROVISIONING.SWITCH_SAME_SUBSCRIPTION`, không ghi quyền, không 23P01.                    |
+| AC-12 | Phiếu hai mục `chatgpt-team` + `chatgpt-plus` ⟹ mục 2 `DUPLICATE_APPLICATION_IN_TICKET`. Request nhóm có E (giữ Plus) gói Team ⟹ dòng E `HOLDS_OTHER_PLAN`.                                       |
+| AC-13 | R-49 không đổi: test MF-3 ân hạn hiện có xanh nguyên; lượt 01/01 không nối chuỗi `K1` năm qua `switch_from_assignment_id`.                                                                          |
+| AC-14 | Hoàn tất `PLAN_SWITCH` `K1` tháng (bằng chứng có tệp) ⟹ `RENEWAL_CANCELLED`, cam kết Request Plus trả phần sau `paid_through_on`; `K1` 12 tháng ⟹ trả 0 cho năm của `paid_through_on` (số theo `afterRevocation`). |
+| AC-15 | Seed v5b xanh; R49 có `planSwitch`; R55 để lại một tác vụ `PLAN_SWITCH` mở trên màn IT.                                                                                                             |
+| AC-16 | Request Plus khai thay Team; giữa lúc gửi và lúc cấp thuê bao Team gia hạn (`RENEWAL_CARRY`) ⟹ tác vụ thu hồi trên **bản ghi kỳ mới**, không `NOTHING_TO_REVOKE`.                                   |
+| AC-17 | Hoàn tất cấp đổi gói ∥ ghi nghỉ việc của chính người thụ hưởng (hai transaction song song, 10 lần) ⟹ không 40P01; kết quả: một tác vụ thu hồi sống trên quyền cũ.                                   |
+| AC-18 | Người giữ Team là Người duyệt chi, quyền không có Request ⟹ không tính GH-4; khai nó làm `X` ⟹ `SWITCH_SOURCE_INVALID` `ROLE_RIGHT`.                                                               |
+| AC-19 | Request tiếp tục trễ (`redirect`) của người đang giữ 2 gói cùng ứng dụng (dữ liệu cũ) ⟹ không bị GH-4.                                                                                             |
+| AC-20 | `openRevocation` ném `RevocationRefusedError` khi hoàn tất cấp ⟹ cấp vẫn `COMPLETED`; Audit `NOT_REVOKED` + `reason`; IT được báo "cần thu hồi tay".                                               |
 
 ## 12. Ranh giới
 
-- **Luôn:** mỗi luật mới có spec assert `error.code`/số; refactor giữ kiểm tra cũ; spec cạnh file; thứ tự khóa theo `docs/rules/database-business.md` (employee → revocation task →
-  request → subscription → line → plan → assignment); OpenAPI + mô tả API cập nhật cùng PR.
-- **Hỏi trước:** mọi thay đổi nghiệp vụ ngoài SPEC; đổi ý nghĩa `replaces_assignment_id`; bỏ/sửa test R-49; thêm tham số vận hành.
-- **Không:** push `dev`/`main`; xóa test cũ; backfill dữ liệu song song cũ; chặn Request đã gửi trước phát hành.
+- **Luôn:** mỗi luật mới có spec assert `error.code`/số; refactor giữ kiểm tra cũ; spec cạnh file; thứ tự khóa chuẩn; OpenAPI + mô tả API cùng PR.
+- **Hỏi trước:** thay đổi nghiệp vụ ngoài SPEC; đụng ý nghĩa `replaces_assignment_id`; sửa/bỏ test R-49; thêm tham số vận hành; chuyển mở thu hồi sang job sau commit.
+- **Không:** push `dev`/`main`; xóa test cũ; backfill dữ liệu song song cũ; chặn Request đã gửi trước phát hành; hiện thực đổi tại chỗ.
 
 ## 13. Rủi ro
 
-| Rủi ro                                                                                       | Mức  | Giảm                                                                                               |
-| -------------------------------------------------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------- |
-| Mở thu hồi trong transaction hoàn tất cấp khóa thêm thuê bao/quyền cũ ⟹ thứ tự khóa/deadlock | TB   | Khóa theo thứ tự chuẩn; integration hai giao dịch song song (cấp xong + MF-5 mở thu hồi cùng seat) |
-| Đổi tại chỗ đụng người đọc R-49 (`regrantedAmong`, chuỗi chủ sở hữu, `carriesOn`)            | Cao  | Đường riêng `endSwitchedByGrant`; lọc khác `plan_id`; test AC-11 + AC-13                           |
-| Dòng `MEMBERS` (Figma) không ghi −1 ở dòng cũ khi đổi tại chỗ                                | TB   | Bước riêng trong T6, assert sổ dòng                                                                |
-| Seed đỏ vì GH-4                                                                              | Thấp | T8 chạy seed spec; R49 khai thay                                                                   |
-| FE chưa có trường ⟹ người dùng bị 409 không hiểu                                             | TB   | Phát hành BE+FE cùng đợt; thông báo lỗi nói rõ "chọn thay cho gói đang giữ"                        |
+| Rủi ro                                                         | Mức | Giảm                                                                                     |
+| -------------------------------------------------------------- | --- | ---------------------------------------------------------------------------------------- |
+| Thứ tự khóa khi mở thu hồi trong hoàn tất cấp                   | TB  | Khóa employee + tác vụ thu hồi trước `reportOutcome` (§3.3); AC-17                         |
+| Bản ghi sống đổi giữa lúc gửi và lúc cấp                        | TB  | `liveSuccessorOf` đi tới; AC-9, AC-16                                                     |
+| File chung với gói song song (messages, notification texts, AI contract, seed, openapi) | TB | Merge cuối; rebase sau 3 gói; `pnpm openapi:export` lại                              |
+| Seed đỏ vì GH-4 hoặc thứ tự nhóm seed                           | Thấp | R49 khai thay; assert thứ tự                                                             |
+| FE chưa có trường                                               | TB  | Phát hành cùng đợt FE; chữ lỗi tự giải thích                                             |
