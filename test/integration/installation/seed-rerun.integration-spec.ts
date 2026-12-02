@@ -324,7 +324,7 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
 
   beforeAll(async () => {
     await seedStorage.start();
-    const outboxKeyId = 'seed-test';
+    const outboxKeyId = 'test';
     const outboxKey = Buffer.alloc(32, 0x5a).toString('base64');
     ctx = await createHttpTestApp({
       providerOverrides: [seedStorage.override],

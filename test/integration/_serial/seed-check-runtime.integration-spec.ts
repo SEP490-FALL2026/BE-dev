@@ -205,7 +205,7 @@ if (process.argv[2] === '--runtime-seed-driver') {
       cwd = cliWorkingDirectory('slm-seed-apply-runtime');
       database = await prepareRoleDatabase();
       const outboxKey = {
-        OUTBOX_PAYLOAD_KEY_ID: 'seed-test',
+        OUTBOX_PAYLOAD_KEY_ID: 'test',
         OUTBOX_PAYLOAD_KEY: Buffer.alloc(32, 0x5a).toString('base64'),
       };
       ctx = await createHttpTestApp({
@@ -232,7 +232,7 @@ if (process.argv[2] === '--runtime-seed-driver') {
           environment: {
             NODE_ENV: 'production',
             DATABASE_URL: database.runtime.url,
-            OUTBOX_PAYLOAD_KEY_ID: 'seed-test',
+            OUTBOX_PAYLOAD_KEY_ID: 'test',
             OUTBOX_PAYLOAD_KEY: Buffer.alloc(32, 0x5a).toString('base64'),
           },
           timeoutMs: 600000,
