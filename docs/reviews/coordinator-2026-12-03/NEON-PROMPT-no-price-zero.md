@@ -1,4 +1,4 @@
-# Prompt cho Neon — chưa có giá / phần mềm nội bộ trả 0 + cờ (thêm vào PR #132)
+# Prompt cho Neon — chưa có giá / phần mềm nội bộ trả 0 + cờ (nhánh mới từ `dev`, PR #132 đã merge)
 
 > **Người làm: Owner (qua Neon)**
 
@@ -15,7 +15,7 @@ PR #132 (`fix/seed-v5-no-tax`) đã đổi "nhà cung cấp chưa có hồ sơ t
 
 ## Làm việc ở đâu
 
-Worktree `D:/FPT/FALL2026/Code/seed-notax` (nhánh `fix/seed-v5-no-tax`, HEAD `d758d8888`). `git pull` trước. Đọc `D:/FPT/FALL2026/Code/seed-notax/docs/reviews/no-tax-zero-2026-12-03/CHANGES.md` và `REVIEW-opus.md`.
+PR #132 (`fix/seed-v5-no-tax`) **đã merge vào `dev`** (02/12). Tạo nhánh mới: `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management fetch origin` rồi `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management worktree add -b fix/no-price-zero D:/FPT/FALL2026/Code/no-price-zero origin/dev` (không đụng working tree chính BE). Đọc `docs/reviews/no-tax-zero-2026-12-03/CHANGES.md` và `REVIEW-opus.md` (đã có trên `dev`). Gỡ worktree cũ `D:/FPT/FALL2026/Code/seed-notax` nếu sạch (`git worktree remove`).
 
 ## Việc
 
@@ -26,11 +26,11 @@ Worktree `D:/FPT/FALL2026/Code/seed-notax` (nhánh `fix/seed-v5-no-tax`, HEAD `d
 4. TDD. Sửa đúng các test sau và chỉ các test này: unit `pricing-view.service.spec.ts` (ca null cả khối ⟹ 2 ca: `MISSING` ⟹ `NO_PRICE`, `NOT_APPLICABLE` ⟹ `NOT_APPLICABLE`, mỗi ca số 0, và assert `estimateTax` không được gọi), `spend-approval.mapper.spec.ts:164,202`; http `subscription-lines.http-spec.ts:109`, `subscription-workspace.http-spec.ts:110`; integration `subscription-tax-and-access-http.integration-spec.ts:107`, `access-request-preview.integration-spec.ts:130,373`. KHÔNG đổi các `cost: null` của `costViewSchema` (`access-request.mapper.spec.ts:48`, `access-request-get.http-spec.ts:47,98`, `group-line-closure.http-spec.ts:23`, `one-step-resubmission.http-spec.ts:50`). Thêm 1 unit: thuê bao `NO_PRICE` mà vendor có hồ sơ ⟹ `taxProfile.group` vẫn là nhóm đã khai.
 5. OpenAPI: bỏ `nullable` của khối (12 operation), mô tả từng giá trị `basis`; `pnpm openapi:export`, commit `openapi.json`. Cập nhật `CHANGES.md` (mục cho FE).
 6. Kiểm nhanh: typecheck, eslint theo file, `rules:check`, `arch:check`, `test:gates`, jest các spec liên quan. Không full suite local.
-7. Commit nhỏ tiếng Anh, không attribution; push nhánh (PR #132 tự cập nhật, CI chạy). Không merge.
+7. Commit nhỏ tiếng Anh, không attribution; push nhánh `fix/no-price-zero`. Không mở PR (điều phối mở sau review), không merge.
 
 ## Báo cáo cho điều phối (Claude)
 
-Hash, operation đổi, test đổi, kết quả kiểm, run CI PR #132. Kèm danh sách chỗ FE/Mobile đang dựa vào `null` (để ghi vào mô tả API):
+Hash, operation đổi, test đổi, kết quả kiểm, kết quả kiểm. Kèm danh sách chỗ FE/Mobile đang dựa vào `null` (để ghi vào mô tả API):
 
 - FE-web: `live-request-preview.tsx:27`, `manager-personal-request.tsx:222`, `spend-request-facts.tsx:55,273`, `assessment-financials.tsx:51`, `catalog-subscription-detail.tsx:118`
 - Mobile: `request-preview.tsx:137` (còn so `ESTIMATE_NO_PROFILE`, đã cũ từ PR #132)

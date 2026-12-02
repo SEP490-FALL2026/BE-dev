@@ -81,3 +81,8 @@
 - Hai cờ riêng: `NO_PRICE` (chưa có giá) và `NOT_APPLICABLE` (phần mềm nội bộ); mọi số = 0.
 - Thuê bao `unitPrice` trống nhưng dòng có giá ⟹ `NO_PRICE` + ghi chú "giá nằm ở `lines[]`".
 - ~~PR #132 chờ FE/Mobile~~ — **Owner 03/12: không chờ FE/Mobile**; họ sửa theo mô tả API. Điều phối phải viết **mô tả API kỹ** (Docs `Figma UI-UX/API-Integration/`) cho mọi thay đổi contract của các PR, kèm danh sách chỗ FE/Mobile đang dựa vào giá trị cũ.
+
+## Ghi chú 03/12 tối
+
+- **PR #132 đã merge vào `dev`** (02/12 09:24Z) ⟹ `NO_PRICE` làm trên nhánh mới `fix/no-price-zero` từ `dev`; hóa đơn một chạm B6 hết bị chặn.
+- PR #134 `feat/grant-sla-overdue` (nhắc SLA cấp + `due_on`, TC-1007) đang mở — trùng phạm vi việc #8 (SBF-17 SLA cấp) của gói flow phụ Bảo; điều phối review trước khi Owner accept.

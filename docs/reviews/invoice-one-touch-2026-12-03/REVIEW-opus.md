@@ -518,3 +518,79 @@ Không chạy test. Hành vi DMARC của Gmail khi gửi qua Brevo chưa kiểm 
 
 Không gọi VCB (tham số `date`, `Content-Type`, giờ cập nhật dựa vào SPEC). Không kiểm DNS/MX của `saoviet.novaproj.site` và chính sách bounce của Resend (R3-I3 nêu theo hành vi
 thường gặp của nhà cung cấp thư). Không chạy test.
+
+---
+
+## Lượt 4 (SPEC/PLAN 2.3 — chỉ phần đổi)
+
+> **Skill:** như các lượt trước. Một Opus, đọc tĩnh, không sửa file. **Đã đọc:** `REVIEW-APPLIED.md` (lượt 3 + Owner lần 4), `DECISIONS.md` "Owner chốt lần 4", SPEC 2.3 §3.5 luật thuế,
+> §3.6, §4.6, §10.1; PLAN 2.3 Global, Bước 0, B5, B6, I1a, I1b; `NEON-PROMPT-invoice-one-touch.md` (bản trên `docs/specs-2026-12-03` `75e27839b`, đã push); `NEON-PROMPT-no-price-zero.md`;
+> code `ai-assist/invoice-reconciliation/reconciliation.policy.ts:25-80`, `requests-invoice-reconciliation.types.ts:3-21`; `origin/fix/seed-v5-no-tax` (vẫn `d758d8888`).
+
+### Kết luận lượt 4
+
+**Phần (a) giao được ngay**, kèm hai dòng chỉnh trong prompt/PLAN (R4-I1). Không còn Critical. R3-I1…I5 và R3-M1…M9 đã đóng đúng (R3-I4 hết đối tượng do Owner giữ
+`@saoviet.example`). Còn 1 Important về thứ tự (R4-I1) và 1 Important nhỏ về job bù ngày (R4-I2); phần còn lại Minor, sửa chữ khi tiện.
+
+### 1. Đóng lượt 3
+
+| Finding | Đóng? | Ghi chú |
+| ------- | ----- | ------- |
+| R3-I1 | Đóng | §3.6(4) chọn **mọi nguồn**, bản ghi hóa đơn lưu `source`; seed `MANUAL` 10 ngày **trước hôm nay** |
+| R3-I2 | Đóng | `FX_CARD_FEE_BP` `int 0..500`, công thức `/10000` (xem R4-M3 về đơn vị thân nộp) |
+| R3-I3 | Đóng | allowlist bắt buộc khi `SMTP_HOST` không cục bộ, mọi `NODE_ENV`; test env có ca `smtp.resend.com` + `development` (xem R4-M1 về danh sách host) |
+| R3-I4 | Hết đối tượng | Owner lần 4 giữ `@saoviet.example`, bỏ S3 |
+| R3-I5 | Đóng | §3.5: thuế đọc được **luôn** `nonDeductibleTax`, không đọc `taxProfileOf`, `classifyTaxes(lines)` không nhận hồ sơ, test 4 ca; QĐ-INV2 đúng. Chữ cũ còn sót: R4-M2 |
+| R3 §1 | Đóng | `date` VCB đã kiểm (20/11, 02/11); bù tối đa 10 ngày lúc khởi động. Xem R4-I2 |
+| R3-M1…M9 | Đóng | khuôn `setTimeout` + retry trong tiến trình; hai host, `redirect: 'error'`, đọc luồng 64 KiB; `M/d/yyyy h:mm:ss tt`; trung vị 5 dòng/30 ngày + `FETCH_REJECTED_REPEATEDLY`; ghi theo tổ chức + mốc 5 phút từ Audit; §12; 17 mẫu; S1 bỏ phụ thuộc I1b; B5 7 h |
+
+### 2. Luật thuế mới — có mâu thuẫn chỗ khác không?
+
+- **Phiếu đối chiếu F5:** không mâu thuẫn. Cột _Tệp ghi_ của hai ô thuế luôn `null` (`fileColumns` không có thuế, `reconciliation.policy.ts:30-40`), cột _Đã duyệt_ thuế cũng `null` (`:58-60`)
+  ⟹ F5 chỉ hiện số IT nộp, không có cờ lệch thuế; luật "luôn không khấu trừ" không tạo cờ giả. `net` của tệp chỉ lấy ô `VERIFIED` (`verified(...)`) ⟹ ô `CHECK` giữ value của B2 không lọt vào F5.
+- **PR #132 với `NO_PRICE` / `NOT_APPLICABLE` (`NEON-PROMPT-no-price-zero.md`):** chỉ đổi khối hiển thị `costEstimate`/`cost`/`taxEstimate` của 12 operation; B6 không đọc các khối này
+  (đọc `vendorOfTarget`, `isNumberOpen`, `earliestDuePeriod`, tỷ giá) ⟹ không va chạm. Hệ quả cần ghi: Request `NO_PRICE` duyệt với ước tính 0 ⟹ hóa đơn một chạm luôn "vượt" về hiển thị — đúng
+  luật cũ (`OVER_APPROVED` so số đã duyệt), không đổi.
+- **Đoạn "Khoảng lệch duyệt ↔ hóa đơn"** (§3.5): nay lệch áp cho **mọi** nhà cung cấp, kể cả nhà cung cấp **đã khai** GTGT khấu trừ (lúc duyệt ước tính loại phần khấu trừ khỏi chi phí, hóa đơn
+  lại ghi toàn bộ thuế vào không khấu trừ). Chữ hiện chỉ nói "nhà cung cấp chưa khai hồ sơ" ⟹ R4-M2.
+
+### 3. Important
+
+#### R4-I1 — PLAN Bước 0/Global còn chặn cả nhánh BE chờ PR #132, mâu thuẫn prompt (a); và B6 không còn cần PR #132
+
+- **Vị trí:** PLAN Global `:19` ("`feat/invoice-one-touch` từ `origin/dev` **sau khi** PR #132 merge"), Bước 0 `:55` ("Xác nhận PR #132 đã merge"), B6 `:121` (Deps PR #132); SPEC `:12`
+  cùng ý. Prompt (a) `:36` tạo nhánh từ `origin/dev` **ngay** và bảo Neon đọc PLAN Global + Bước 0.
+- **Hệ quả:** Neon làm đúng PLAN sẽ **dừng ở Bước 0** (PR #132 chưa merge — `origin/fix/seed-v5-no-tax` vẫn `d758d8888`). Ngoài ra, từ Owner lần 4, B6 **không** đọc `taxProfileOf` nữa ⟹ lý do
+  duy nhất để B6 chờ PR #132 đã mất; giữ cổng chỉ làm B6 trễ theo lịch FE/Mobile của PR #132.
+- **Sửa:** PLAN Global/Bước 0 + SPEC `:12`: nhánh từ `origin/dev` hiện tại; rebase khi PR #132 merge (xung đột chỉ ở seed/finance, không ở tệp của gói). Bỏ "PR #132 đã merge" khỏi Deps B6 ⟹
+  chuyển **B6 vào phần (a)** (sau B4, B5). Nếu điều phối muốn giữ cổng vì lý do khác, ghi lý do vào PLAN; prompt (a) thêm câu "Bước 0 của PLAN về PR #132 **không** áp cho phần (a)".
+
+#### R4-I2 — Bù ngày: ngày nghỉ/cuối tuần làm lượt bù hỏng lặp lại ở mỗi lần khởi động; ngày lỡ giữa hai lần khởi động không được bù
+
+- **Vị trí:** SPEC §3.6(1) "Bù ngày lúc khởi động" + §3.6(2) "ngày nguồn phải **đúng ngày đã hỏi** (bù)… khác ⟹ bỏ cả lượt".
+- **Kích hoạt (_hiện hành_):** cửa sổ 10 ngày luôn chứa thứ Bảy/Chủ nhật/ngày lễ. **Chưa xác minh** VCB trả gì cho ngày không niêm yết: nếu trả `Date` = ngày làm việc trước ⟹ "khác ngày hỏi" ⟹ bỏ ⟹ ngày đó
+  **mãi thiếu** ⟹ mỗi lần worker khởi động lại hỏi lại các ngày đó (≥ 5 phút/request ⟹ tới ~50 phút gọi lặp, Audit `FETCH_REJECTED` nhiễu, có thể kích `FETCH_REJECTED_REPEATEDLY` giả).
+  Hiệu quả tiền: không sai (luật chọn lấy ngày gần nhất ≤ 7 ngày), chỉ tốn request và nhiễu Audit. Ngoài ra lượt hằng ngày hỏng hết 5 lần thử thì ngày đó chỉ được bù khi worker **khởi động lại**.
+- **Sửa:** bỏ qua thứ Bảy/Chủ nhật và ngày nghỉ của lịch (`getNonWorkingDates`) khi chọn ngày bù; nguồn trả `Date` < ngày hỏi (≤ 3 ngày) ⟹ coi là "không niêm yết", không Audit lỗi, không hỏi lại trong
+  lượt khởi động sau (đánh dấu bằng Audit `EXCHANGE_RATE.NOT_PUBLISHED` với `rateDate`, đọc lại cùng chỗ với mốc 5 phút). Lượt 17:00 hằng ngày cũng chạy phần bù (không chỉ lúc khởi động).
+  Thêm 2 ca test: ngày Chủ nhật; nguồn trả ngày trước ngày hỏi.
+
+### 4. Minor
+
+| # | Vị trí | Vấn đề ⟹ sửa |
+| - | ------ | ------------ |
+| R4-M1 | §4.6, PLAN I1a — host cục bộ `localhost`, `127.0.0.1`, `::1`, `mailpit` | So **sau chuẩn hóa** (chữ thường, bỏ dấu chấm cuối, bỏ `[...]` của IPv6) — biến thể không có trong danh sách (`127.0.0.2`, `host.docker.internal`) thì **bị đòi** allowlist (fail-closed, đúng). Chỗ lách duy nhất: host cục bộ là **relay chuyển tiếp ra ngoài** (postfix smarthost, tunnel tới Resend) ở môi trường không phải production. Thêm điều kiện: có `SMTP_USER`/`SMTP_PASSWORD` ⟹ cũng bắt buộc allowlist. Production vẫn bắt buộc bất kể host (test `:593` đã có) |
+| R4-M2 | SPEC §3.1 hàng thuế `:95` ("phân loại theo hồ sơ thuế, chưa khai ⟹ không khấu trừ (Q-1 = A)"), §3.5 `:173` ("hồ sơ thuế/tỷ giá mới nhập"), đoạn khoảng lệch `:251`; OPEN-QUESTIONS Q-1 `:7` ("Finance khai hồ sơ là hết lệch" ý cũ) | Chữ cũ trước Owner lần 4 — sửa cho khớp "luôn không khấu trừ, mọi nhà cung cấp" để Neon không cài lại bước hồ sơ |
+| R4-M3 | §3.6(6) `exchange.cardFeePercent` `0..5` vs tham số `FX_CARD_FEE_BP` `0..500` | Hai đơn vị cho một đại lượng ⟹ dễ lệch ×100. Thân nộp dùng `cardFeeBp` int `0..500`; cột `card_fee_percent numeric(5,2)` đổi `card_fee_bp smallint` |
+| R4-M4 | §4.6 hàng "Biến môi trường" `:504` | Còn `EXCHANGE_RATE_SOURCE_URL` — §3.6(1) đã đổi thành `EXCHANGE_RATE_JSON_URL` + `EXCHANGE_RATE_XML_URL` |
+| R4-M5 | §3.6(1) mốc 5 phút | Mốc phải tính **mọi** lần gọi ra ngoài (`FETCHED`, `FETCH_FAILED`, `FETCH_REJECTED`, `NOT_PUBLISHED`), không chỉ `FETCHED/FETCH_FAILED` — lượt bị từ chối vẫn là một request |
+
+### 5. Prompt `NEON-PROMPT-invoice-one-touch.md` phần (a)
+
+Giao được: đủ đường đọc (worktree hoặc nhánh `origin/docs/specs-2026-12-03`, đã có trên remote), cổng AI, danh sách task, luật cứng, CI bốn lượt, báo cáo. Thêm trước khi dán:
+(1) câu bỏ qua Bước 0 về PR #132 (R4-I1) — và nếu đồng ý, đưa **B6** vào (a); (2) B5 ghi R4-I2 (bỏ ngày nghỉ khi bù, `NOT_PUBLISHED`); (3) B10 dùng `cardFeeBp` (R4-M3);
+(4) I1a thêm điều kiện `SMTP_USER` (R4-M1). Các mục (2)–(4) cũng có thể để Neon tự áp nếu SPEC được sửa trước khi Neon tới B5/B10/I1a.
+
+### 6. Chưa xác minh
+
+Phản hồi của API VCB cho ngày cuối tuần/ngày lễ (R4-I2). Không chạy test.
