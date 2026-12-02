@@ -177,6 +177,30 @@ const summarySchema = planView.extend({
   confirmOverdue: z.boolean(),
 });
 
+const decisionActor = z.strictObject({
+  employeeId: z.uuid(),
+  fullName: z.string(),
+  employeeCode: z.string(),
+  role: z.string(),
+});
+
+const confirmationSchema = z.strictObject({
+  by: decisionActor,
+  snapshot: z.boolean(),
+  at: z.iso.datetime(),
+  statement: z.string().nullable(),
+  statementVersion: z.string().nullable(),
+  verifiedVia: z.enum(['EMAIL_OTP']).nullable(),
+  verifiedEmail: z.string().nullable(),
+});
+
+const returnedSchema = z.strictObject({
+  by: decisionActor,
+  snapshot: z.boolean(),
+  at: z.iso.datetime(),
+  reason: z.string().nullable(),
+});
+
 /** One purchase invoice with everything it says and what became of it. */
 const detailSchema = summarySchema.extend({
   provisioningTaskId: z.uuid().nullable(),
@@ -206,29 +230,8 @@ const detailSchema = summarySchema.extend({
       z.strictObject({ documentId: z.uuid(), position: z.number().int().min(1).max(PURCHASE_INVOICE_DOCUMENTS_MAX) }),
     )
     .max(PURCHASE_INVOICE_DOCUMENTS_MAX),
-  confirmation: z
-    .strictObject({
-      signerEmployeeId: z.uuid(),
-      signerFullName: z.string(),
-      signerEmployeeCode: z.string(),
-      confirmedAt: z.iso.datetime(),
-      statement: z.string().nullable(),
-      statementVersion: z.string().nullable(),
-      verifiedVia: z.enum(['EMAIL_OTP']).nullable(),
-      verifiedEmail: z.string().nullable(),
-      snapshot: z.boolean(),
-    })
-    .nullable(),
-  returned: z
-    .strictObject({
-      actorEmployeeId: z.uuid(),
-      actorFullName: z.string(),
-      actorEmployeeCode: z.string(),
-      returnedAt: z.iso.datetime(),
-      returnReason: z.string().nullable(),
-      snapshot: z.boolean(),
-    })
-    .nullable(),
+  confirmation: confirmationSchema.nullable(),
+  returned: returnedSchema.nullable(),
   exchange: z
     .strictObject({
       currency: z.string().length(3),

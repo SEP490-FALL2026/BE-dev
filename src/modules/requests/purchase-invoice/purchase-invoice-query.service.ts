@@ -122,6 +122,8 @@ export class PurchaseInvoiceQueryService {
         this.invoices.findExchangeRecord(row.id),
       ]);
 
+    const legacyActor = await this.resolveLegacyActor(row, decisionRecord);
+
     return toDetail(row, {
       documents: documents.get(row.id) ?? [],
       resubmittedAsId: resubmitted.get(row.id) ?? null,
@@ -129,8 +131,18 @@ export class PurchaseInvoiceQueryService {
       poolFigures: invoiceInfo?.poolFigures ?? null,
       confirmDue,
       decisionRecord,
+      legacyActor,
       exchangeRecord,
     });
+  }
+
+  private async resolveLegacyActor(
+    row: PurchaseInvoiceRow,
+    decisionRecord: unknown,
+  ): Promise<{ fullName: string; employeeCode: string } | null> {
+    if (decisionRecord !== null || row.state === 'SUBMITTED' || row.decidedByEmployeeId === null) return null;
+    const emp = await this.organizationReads.getEmployee(row.decidedByEmployeeId);
+    return emp ? { fullName: emp.fullName, employeeCode: emp.employeeCode } : null;
   }
 
   private async confirmDueContext() {

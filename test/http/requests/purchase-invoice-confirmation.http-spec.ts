@@ -169,7 +169,17 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
         { token: InvoiceDiscrepancyRepo, useValue: { readableBy: readableCase } },
         { token: BudgetsApi, useValue: { purchaseInvoiceInfo } },
         { token: FinanceApi, useValue: { findCurrency } },
-        { token: OrganizationReadApi, useValue: { getItAdminScope } },
+        {
+          token: OrganizationReadApi,
+          useValue: {
+            getItAdminScope,
+            getEmployee: jest.fn().mockResolvedValue({
+              id: FINANCE_ID,
+              fullName: 'Tran Thi Hoa',
+              employeeCode: 'NV-FIN1',
+            }),
+          },
+        },
         { token: IdentityAccessApi, useValue: { findUsableItAdminEmployeeIds: jest.fn().mockResolvedValue([]) } },
       ],
     });

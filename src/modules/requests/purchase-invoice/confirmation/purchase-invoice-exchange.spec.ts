@@ -146,6 +146,7 @@ describe('B10 exchange validation & detail mapping', () => {
       resubmittedAsId: null,
       originalMinorUnits: 2,
       decisionRecord: null,
+      legacyActor: { fullName: 'Tran Thi Hoa', employeeCode: 'NV-FIN1' },
       exchangeRecord: {
         id: '00000000-0000-4000-8000-000000000010',
         organizationId: baseRow.organizationId,
@@ -160,7 +161,20 @@ describe('B10 exchange validation & detail mapping', () => {
         createdAt: new Date('2026-12-01T10:00:00Z'),
       },
     });
-    expect(legacyDetail.confirmation).toMatchObject({ snapshot: false, verifiedVia: null });
+    expect(legacyDetail.confirmation).toEqual({
+      by: {
+        employeeId: '00000000-0000-4000-8000-000000000006',
+        fullName: 'Tran Thi Hoa',
+        employeeCode: 'NV-FIN1',
+        role: 'FINANCE',
+      },
+      snapshot: false,
+      at: '2026-12-02T10:00:00.000Z',
+      statement: null,
+      statementVersion: null,
+      verifiedVia: null,
+      verifiedEmail: null,
+    });
     expect(legacyDetail.returned).toBeNull();
     expect(legacyDetail.exchange).toMatchObject({
       currency: 'USD',
@@ -169,6 +183,46 @@ describe('B10 exchange validation & detail mapping', () => {
       source: 'RATE_TABLE',
       netOriginal: { amount: '100.00', currency: 'USD' },
       cardFeeBp: 250,
+    });
+
+    const snapshotReturned = toDetail(
+      { ...baseRow, state: 'RETURNED', returnReason: 'Wrong tax' } as unknown as PurchaseInvoiceRow,
+      {
+        documents: [],
+        resubmittedAsId: null,
+        originalMinorUnits: 2,
+        decisionRecord: {
+          id: '00000000-0000-4000-8000-000000000020',
+          organizationId: baseRow.organizationId,
+          purchaseInvoiceId: baseRow.id,
+          decision: 'RETURNED',
+          actorEmployeeId: '00000000-0000-4000-8000-000000000006',
+          actorAccountId: '00000000-0000-4000-8000-000000000099',
+          actorRole: 'FINANCE',
+          actorFullName: 'Tran Thi Hoa',
+          actorEmployeeCode: 'NV-FIN1',
+          decidedAt: new Date('2026-12-02T11:00:00Z'),
+          statement: null,
+          statementVersion: null,
+          signingChallengeId: null,
+          verifiedVia: null,
+          verifiedEmail: null,
+          returnReason: 'Wrong tax',
+          createdAt: new Date('2026-12-02T11:00:00Z'),
+        },
+      },
+    );
+    expect(snapshotReturned.confirmation).toBeNull();
+    expect(snapshotReturned.returned).toEqual({
+      by: {
+        employeeId: '00000000-0000-4000-8000-000000000006',
+        fullName: 'Tran Thi Hoa',
+        employeeCode: 'NV-FIN1',
+        role: 'FINANCE',
+      },
+      snapshot: true,
+      at: '2026-12-02T11:00:00.000Z',
+      reason: 'Wrong tax',
     });
   });
 });

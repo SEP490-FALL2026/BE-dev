@@ -155498,48 +155498,47 @@
               "confirmation": {
                 "type": "object",
                 "properties": {
-                  "signerEmployeeId": { "type": "string", "format": "uuid" },
-                  "signerFullName": { "type": "string" },
-                  "signerEmployeeCode": { "type": "string" },
-                  "confirmedAt": { "type": "string", "format": "date-time" },
+                  "by": {
+                    "type": "object",
+                    "properties": {
+                      "employeeId": { "type": "string", "format": "uuid" },
+                      "fullName": { "type": "string" },
+                      "employeeCode": { "type": "string" },
+                      "role": { "type": "string" }
+                    },
+                    "required": ["employeeId", "fullName", "employeeCode", "role"],
+                    "additionalProperties": false
+                  },
+                  "snapshot": { "type": "boolean" },
+                  "at": { "type": "string", "format": "date-time" },
                   "statement": { "type": "string", "nullable": true },
                   "statementVersion": { "type": "string", "nullable": true },
                   "verifiedVia": { "type": "string", "enum": ["EMAIL_OTP", null], "nullable": true },
-                  "verifiedEmail": { "type": "string", "nullable": true },
-                  "snapshot": { "type": "boolean" }
+                  "verifiedEmail": { "type": "string", "nullable": true }
                 },
-                "required": [
-                  "signerEmployeeId",
-                  "signerFullName",
-                  "signerEmployeeCode",
-                  "confirmedAt",
-                  "statement",
-                  "statementVersion",
-                  "verifiedVia",
-                  "verifiedEmail",
-                  "snapshot"
-                ],
+                "required": ["by", "snapshot", "at", "statement", "statementVersion", "verifiedVia", "verifiedEmail"],
                 "additionalProperties": false,
                 "nullable": true
               },
               "returned": {
                 "type": "object",
                 "properties": {
-                  "actorEmployeeId": { "type": "string", "format": "uuid" },
-                  "actorFullName": { "type": "string" },
-                  "actorEmployeeCode": { "type": "string" },
-                  "returnedAt": { "type": "string", "format": "date-time" },
-                  "returnReason": { "type": "string", "nullable": true },
-                  "snapshot": { "type": "boolean" }
+                  "by": {
+                    "type": "object",
+                    "properties": {
+                      "employeeId": { "type": "string", "format": "uuid" },
+                      "fullName": { "type": "string" },
+                      "employeeCode": { "type": "string" },
+                      "role": { "type": "string" }
+                    },
+                    "required": ["employeeId", "fullName", "employeeCode", "role"],
+                    "additionalProperties": false
+                  },
+                  "snapshot": { "type": "boolean" },
+                  "at": { "type": "string", "format": "date-time" },
+                  "reason": { "type": "string", "nullable": true }
                 },
-                "required": [
-                  "actorEmployeeId",
-                  "actorFullName",
-                  "actorEmployeeCode",
-                  "returnedAt",
-                  "returnReason",
-                  "snapshot"
-                ],
+                "required": ["by", "snapshot", "at", "reason"],
                 "additionalProperties": false,
                 "nullable": true
               },
