@@ -42133,7 +42133,7 @@
         },
         "responses": {
           "200": {
-            "description": "The task is completed under the name of this acting IT Admin for the task department. The evidence is a note of what was done, never a password or a key. A K4 grant names the free key of the store its seat is given (licenseKeyId; a key bought with the grant is imported into the store first): the key becomes ASSIGNED to the seat in the same transaction (LICENSE_KEY.ASSIGNED in the audit trail). A K2 or K4 grant taken from the pool with nothing bought records the cost it avoided; the request of a K4 grant taken from the pool gives back all of its commitment (GRANTED_FROM_POOL). A task of the kind EXTEND (the extension of a right whose renewal was approved) grants nothing: completing it writes the record that follows the renewed one and completes the renewal. The grant of a K1 seat is completed with k1Checklist: both steps of the card ticked (done true, each with the instant it was done, in the order of the card) and the evidence, written in k1Checklist.evidence or beside it; the steps are kept with the task and shown on its card. Another kind of grant, and an extension, take no k1Checklist.",
+            "description": "The task is completed under the name of this acting IT Admin for the task department. Attach 1 to 3 uploaded PROVISIONING_EVIDENCE files. The completion note is optional. A K4 grant names the free key of the store its seat is given (licenseKeyId; a key bought with the grant is imported into the store first): the key becomes ASSIGNED to the seat in the same transaction (LICENSE_KEY.ASSIGNED in the audit trail). A K2 or K4 grant taken from the pool with nothing bought records the cost it avoided; the request of a K4 grant taken from the pool gives back all of its commitment (GRANTED_FROM_POOL). A task of the kind EXTEND (the extension of a right whose renewal was approved) grants nothing: completing it writes the record that follows the renewed one and completes the renewal. The grant of a K1 seat is completed with k1Checklist: both steps of the card ticked (done true, each with the instant it was done, in the order of the card); an optional note may be written in k1Checklist.evidence or beside it; the steps are kept with the task and shown on its card. Another kind of grant, and an extension, take no k1Checklist.",
             "content": {
               "application/json": {
                 "schema": {
@@ -42403,7 +42403,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR), has no evidence (PROVISIONING_TASK.EVIDENCE_REQUIRED), a K4 grant names no key (PROVISIONING.KEY_REQUIRED) or a grant of another kind names one (PROVISIONING.KEY_NOT_APPLICABLE), or the checklist of a K1 grant is refused: a step missing, not ticked or with no time, or no evidence, or no checklist (PROVISIONING.K1_CHECKLIST_INCOMPLETE), a step timed before one that comes first (PROVISIONING.K1_CHECKLIST_OUT_OF_ORDER), a step the grant does not have or sent twice, or a checklist sent for a grant that takes none (PROVISIONING.K1_CHECKLIST_NOT_ALLOWED). A refused checklist of a K1 grant tells details.variant (GRANT) and details.codes, the steps expected in order. The task is unchanged. Invalid evidence files return PROVISIONING_TASK.EVIDENCE_FILE_INVALID with details.problem.",
+            "description": "The request is invalid (VALIDATION_ERROR), has no evidence files (EVIDENCE_FILE_REQUIRED), a K4 grant names no key (PROVISIONING.KEY_REQUIRED) or a grant of another kind names one (PROVISIONING.KEY_NOT_APPLICABLE), or the checklist of a K1 grant is refused: a step missing, not ticked or with no time, or no checklist (PROVISIONING.K1_CHECKLIST_INCOMPLETE), a step timed before one that comes first (PROVISIONING.K1_CHECKLIST_OUT_OF_ORDER), a step the grant does not have or sent twice, or a checklist sent for a grant that takes none (PROVISIONING.K1_CHECKLIST_NOT_ALLOWED). A refused checklist of a K1 grant tells details.variant (GRANT) and details.codes, the steps expected in order. The task is unchanged. Invalid evidence files return PROVISIONING_TASK.EVIDENCE_FILE_INVALID with details.problem.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -42432,13 +42432,18 @@
                       }
                     }
                   },
-                  "PROVISIONING_TASK.EVIDENCE_REQUIRED": {
-                    "summary": "The completion of a task needs the evidence of what was done.",
+                  "EVIDENCE_FILE_REQUIRED": {
+                    "summary": "At least one evidence file is required (at most 3).",
                     "value": {
                       "success": false,
                       "error": {
-                        "code": "PROVISIONING_TASK.EVIDENCE_REQUIRED",
-                        "message": "The completion of a task needs the evidence of what was done.",
+                        "code": "EVIDENCE_FILE_REQUIRED",
+                        "message": "At least one evidence file is required (at most 3).",
+                        "details": {
+                          "field": "evidenceDocumentIds",
+                          "purpose": "PROVISIONING_EVIDENCE",
+                          "maxFiles": 3
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -43951,7 +43956,7 @@
         },
         "responses": {
           "200": {
-            "description": "The only end of a revocation that gives the seat back. K2 is completed as ACCOUNT_REMOVED with evidence, or as ALREADY_GONE with a note when the person removed the account themselves; K5 as OFF_SYSTEM_REVOKED with evidence; K4 as KEY_DEACTIVATED with evidence, and the IT Admin must say where its key goes (keyDisposition, required for K4): back to the store (RETURN_TO_STORE) or back and withdrawn from it at once (WITHDRAW, with a withdrawalReason: a key that may not move to another device), with LICENSE_KEY.RETURNED_TO_STORE (and LICENSE_KEY.WITHDRAWN) in the audit trail; K1 as RENEWAL_CANCELLED with the day the paid period ends (paidThroughOn), what is known of the access (UNTIL_PAID_END, or CUT with the day accessCutOn and its accessEvidence) and the checklist of the card (k1Checklist, required: the steps of the variant the card tells, DEPARTURE or STILL_EMPLOYED, each { code, done: true, doneAt } with doneAt not falling as the steps go (the same instant is in order; a step may be timed before the task was made), and the evidence in k1Checklist.evidence, or in evidence when the checklist has none; k1Checklist is refused for any other kind of grant). The assignment ends the same day for K2, K4 and K5, and for K1 at the end of the paid period or the day the access was cut, whichever is earlier; a K1 seat whose access runs on is reported as terminating. The completion writes no saving, invoice, contract or budget.",
+            "description": "Attach 1 to 3 uploaded PROVISIONING_EVIDENCE files to complete the revocation. Notes are optional. K2 uses ACCOUNT_REMOVED or ALREADY_GONE, K5 uses OFF_SYSTEM_REVOKED, and K4 uses KEY_DEACTIVATED, and the IT Admin must say where its key goes (keyDisposition, required for K4): back to the store (RETURN_TO_STORE) or back and withdrawn from it at once (WITHDRAW, with a withdrawalReason: a key that may not move to another device), with LICENSE_KEY.RETURNED_TO_STORE (and LICENSE_KEY.WITHDRAWN) in the audit trail; K1 as RENEWAL_CANCELLED with the day the paid period ends (paidThroughOn), what is known of the access (UNTIL_PAID_END, or CUT with the day accessCutOn and an optional accessEvidence note) and the checklist of the card (k1Checklist, required: the steps of the variant the card tells, DEPARTURE or STILL_EMPLOYED, each { code, done: true, doneAt } with doneAt not falling as the steps go (the same instant is in order; a step may be timed before the task was made), and an optional note in k1Checklist.evidence or evidence; k1Checklist is refused for any other kind of grant). The assignment ends the same day for K2, K4 and K5, and for K1 at the end of the paid period or the day the access was cut, whichever is earlier; a K1 seat whose access runs on is reported as terminating. The completion writes no saving, invoice, contract or budget.",
             "content": {
               "application/json": {
                 "schema": {
@@ -44167,7 +44172,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR), evidence files are invalid (PROVISIONING_TASK.EVIDENCE_FILE_INVALID, details.problem), or the completion is refused and nothing is stored: REVOCATION.COMPLETION_NOT_ALLOWED (the way does not fit the kind of grant), NOTE_REQUIRED, PAID_THROUGH_REQUIRED, ACCESS_STATE_REQUIRED, ACCESS_STATE_INVALID, KEY_DISPOSITION_REQUIRED (a K4 completion without keyDisposition), WITHDRAWAL_REASON_REQUIRED (a K4 key withdrawn with no reason; keyDisposition or withdrawalReason on another kind is COMPLETION_NOT_ALLOWED), no evidence (PROVISIONING_TASK.EVIDENCE_REQUIRED), or a K1 checklist that is not valid: a step missing, not ticked or ticked with no time, or no evidence (K1_CHECKLIST_INCOMPLETE), steps ticked out of their order, a step timed earlier than the one that comes before it in the list, such as the lock of the mailbox before the sign-out of the sessions (K1_CHECKLIST_OUT_OF_ORDER), or a step the variant does not have, sent twice or sent for a kind that has no checklist (COMPLETION_NOT_ALLOWED). A refusal of the checklist of a K1 task carries details { variant, codes }: the variant the server worked out and the steps it expects of this task, in order; MAILBOX_LOCKED is among them only when no other K1 revocation of the person is still to do.",
+            "description": "The request is invalid (VALIDATION_ERROR), evidence files are invalid (PROVISIONING_TASK.EVIDENCE_FILE_INVALID, details.problem), or the completion is refused and nothing is stored: REVOCATION.COMPLETION_NOT_ALLOWED (the way does not fit the kind of grant), PAID_THROUGH_REQUIRED, ACCESS_STATE_REQUIRED, ACCESS_STATE_INVALID, KEY_DISPOSITION_REQUIRED (a K4 completion without keyDisposition), WITHDRAWAL_REASON_REQUIRED (a K4 key withdrawn with no reason; keyDisposition or withdrawalReason on another kind is COMPLETION_NOT_ALLOWED), missing evidence files (EVIDENCE_FILE_REQUIRED), or a K1 checklist that is not valid: a step missing, not ticked or ticked with no time, or no checklist (K1_CHECKLIST_INCOMPLETE), steps ticked out of their order, a step timed earlier than the one that comes before it in the list, such as the lock of the mailbox before the sign-out of the sessions (K1_CHECKLIST_OUT_OF_ORDER), or a step the variant does not have, sent twice or sent for a kind that has no checklist (COMPLETION_NOT_ALLOWED). A refusal of the checklist of a K1 task carries details { variant, codes }: the variant the server worked out and the steps it expects of this task, in order; MAILBOX_LOCKED is among them only when no other K1 revocation of the person is still to do.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -44191,17 +44196,6 @@
                       "error": {
                         "code": "REVOCATION.COMPLETION_NOT_ALLOWED",
                         "message": "The completion of the revocation is not valid: COMPLETION_NOT_ALLOWED.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "REVOCATION.NOTE_REQUIRED": {
-                    "summary": "The completion of the revocation is not valid: NOTE_REQUIRED.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "REVOCATION.NOTE_REQUIRED",
-                        "message": "The completion of the revocation is not valid: NOTE_REQUIRED.",
                         "requestId": "req_example"
                       }
                     }
@@ -44261,13 +44255,18 @@
                       }
                     }
                   },
-                  "PROVISIONING_TASK.EVIDENCE_REQUIRED": {
-                    "summary": "The completion of a task needs the evidence of what was done.",
+                  "EVIDENCE_FILE_REQUIRED": {
+                    "summary": "At least one evidence file is required (at most 3).",
                     "value": {
                       "success": false,
                       "error": {
-                        "code": "PROVISIONING_TASK.EVIDENCE_REQUIRED",
-                        "message": "The completion of a task needs the evidence of what was done.",
+                        "code": "EVIDENCE_FILE_REQUIRED",
+                        "message": "At least one evidence file is required (at most 3).",
+                        "details": {
+                          "field": "evidenceDocumentIds",
+                          "purpose": "PROVISIONING_EVIDENCE",
+                          "maxFiles": 3
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -44607,7 +44606,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR), evidence files are invalid (PROVISIONING_TASK.EVIDENCE_FILE_INVALID, details.problem), the day is ahead (REVOCATION.ACCESS_STATE_INVALID) or there is no evidence (PROVISIONING_TASK.EVIDENCE_REQUIRED): nothing changes.",
+            "description": "The request is invalid (VALIDATION_ERROR), evidence files are invalid (PROVISIONING_TASK.EVIDENCE_FILE_INVALID, details.problem), the day is ahead (REVOCATION.ACCESS_STATE_INVALID) or there is missing evidence files (EVIDENCE_FILE_REQUIRED): nothing changes.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -44635,13 +44634,14 @@
                       }
                     }
                   },
-                  "PROVISIONING_TASK.EVIDENCE_REQUIRED": {
-                    "summary": "The completion of a task needs the evidence of what was done.",
+                  "EVIDENCE_FILE_REQUIRED": {
+                    "summary": "At least one evidence file is required (at most 3).",
                     "value": {
                       "success": false,
                       "error": {
-                        "code": "PROVISIONING_TASK.EVIDENCE_REQUIRED",
-                        "message": "The completion of a task needs the evidence of what was done.",
+                        "code": "EVIDENCE_FILE_REQUIRED",
+                        "message": "At least one evidence file is required (at most 3).",
+                        "details": { "field": "evidenceDocumentIds", "purpose": "ACCESS_CUT_EVIDENCE", "maxFiles": 3 },
                         "requestId": "req_example"
                       }
                     }
@@ -131859,12 +131859,12 @@
         "type": "object",
         "properties": {
           "evidenceDocumentIds": {
-            "description": "At most 3 uploaded evidence files with purpose PROVISIONING_EVIDENCE. Optional; the evidence note remains required.",
+            "description": "IDs of uploaded PROVISIONING_EVIDENCE documents. Attach 1 to 3 files.",
             "maxItems": 20,
             "type": "array",
             "items": { "type": "string", "format": "uuid" }
           },
-          "evidence": { "default": "", "type": "string", "maxLength": 2000 },
+          "evidence": { "default": "", "description": "Optional note.", "type": "string", "maxLength": 2000 },
           "licenseKeyId": { "type": "string", "format": "uuid" },
           "k1Checklist": {
             "type": "object",
@@ -131918,7 +131918,7 @@
         "type": "object",
         "properties": {
           "evidenceDocumentIds": {
-            "description": "At most 3 uploaded evidence files with purpose PROVISIONING_EVIDENCE. Optional; text evidence rules are unchanged.",
+            "description": "IDs of uploaded PROVISIONING_EVIDENCE documents. Attach 1 to 3 files.",
             "maxItems": 20,
             "type": "array",
             "items": { "type": "string", "format": "uuid" }
@@ -131927,8 +131927,8 @@
             "type": "string",
             "enum": ["ACCOUNT_REMOVED", "ALREADY_GONE", "RENEWAL_CANCELLED", "OFF_SYSTEM_REVOKED", "KEY_DEACTIVATED"]
           },
-          "evidence": { "default": "", "type": "string", "maxLength": 2000 },
-          "note": { "type": "string", "maxLength": 1000 },
+          "evidence": { "default": "", "description": "Optional note.", "type": "string", "maxLength": 2000 },
+          "note": { "description": "Optional confirmation note.", "type": "string", "maxLength": 1000 },
           "paidThroughOn": {
             "type": "string",
             "format": "date",
@@ -131940,7 +131940,7 @@
             "format": "date",
             "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
           },
-          "accessEvidence": { "type": "string", "maxLength": 2000 },
+          "accessEvidence": { "description": "Optional access cut note.", "type": "string", "maxLength": 2000 },
           "keyDisposition": { "type": "string", "enum": ["RETURN_TO_STORE", "WITHDRAW"] },
           "withdrawalReason": { "type": "string", "maxLength": 500 },
           "k1Checklist": {
@@ -131985,7 +131985,7 @@
         "type": "object",
         "properties": {
           "evidenceDocumentIds": {
-            "description": "At most 3 uploaded evidence files with purpose ACCESS_CUT_EVIDENCE. Optional; the evidence note remains required.",
+            "description": "IDs of uploaded ACCESS_CUT_EVIDENCE documents. Attach 1 to 3 files.",
             "maxItems": 20,
             "type": "array",
             "items": { "type": "string", "format": "uuid" }
@@ -131995,7 +131995,7 @@
             "format": "date",
             "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
           },
-          "evidence": { "default": "", "type": "string", "maxLength": 2000 }
+          "evidence": { "default": "", "description": "Optional note.", "type": "string", "maxLength": 2000 }
         },
         "required": ["accessCutOn"],
         "additionalProperties": false

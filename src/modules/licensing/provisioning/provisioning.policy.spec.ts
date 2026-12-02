@@ -1,6 +1,5 @@
 import {
   ProvisioningAccountIdentifierRequiredError,
-  ProvisioningEvidenceRequiredError,
   ProvisioningPersonalAccountError,
   ProvisioningReasonRequiredError,
   ProvisioningSubscriptionError,
@@ -22,7 +21,7 @@ import {
   assertSubscriptionChoice,
   chooseAccount,
   chooseServiceIdentifier,
-  cleanEvidence,
+  noteOrNull,
   cleanFailureReason,
   doneWhenFor,
   nextStatus,
@@ -159,9 +158,9 @@ describe('the account of a grant is the company account (US-07-01 AC-9, FR-2.9)'
 
 describe('the evidence and the reason (US-07-02 AC-5, AC-6)', () => {
   it('keeps a note trimmed and refuses a blank one', () => {
-    expect(cleanEvidence('  đã mua gói, biên lai số 12  ')).toBe('đã mua gói, biên lai số 12');
-    expect(() => cleanEvidence('')).toThrow(ProvisioningEvidenceRequiredError);
-    expect(() => cleanEvidence(' \n\t ')).toThrow(ProvisioningEvidenceRequiredError);
+    expect(noteOrNull('  đã mua gói, biên lai số 12  ')).toBe('đã mua gói, biên lai số 12');
+    expect(noteOrNull('')).toBeNull();
+    expect(noteOrNull(' \n\t ')).toBeNull();
   });
 
   it('keeps the reason of a failure trimmed and refuses a blank one', () => {

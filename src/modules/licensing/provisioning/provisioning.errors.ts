@@ -29,7 +29,7 @@ export class ProvisioningKeyError extends Error {
 }
 
 export type ProvisioningK1ChecklistProblem =
-  /** A step of the checklist is missing (not ticked, or ticked with no time), or there is no evidence, or the checklist is not sent. */
+  /** The checklist or a required step and its completion time are missing. */
   | 'K1_CHECKLIST_INCOMPLETE'
   /** A step is timed before one that comes first in the list. */
   | 'K1_CHECKLIST_OUT_OF_ORDER'
