@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ThrottlerStorage } from '@nestjs/throttler';
 
 export interface AccountRateLimitInput {
@@ -10,7 +10,15 @@ export interface AccountRateLimitInput {
 
 @Injectable()
 export class AccountRateLimiter {
-  constructor(@Optional() @Inject(ThrottlerStorage) private readonly storage?: ThrottlerStorage) {}
+  private readonly logger = new Logger(AccountRateLimiter.name);
+
+  constructor(@Optional() @Inject(ThrottlerStorage) private readonly storage?: ThrottlerStorage) {
+    if (!this.storage) {
+      this.logger.warn(
+        'ThrottlerStorage is not registered in this module graph; AccountRateLimiter is running fail-open (non-HTTP CLI graph only).',
+      );
+    }
+  }
 
   async consume(input: AccountRateLimitInput): Promise<{ allowed: boolean; retryAfterMs: number }> {
     if (!this.storage) return { allowed: true, retryAfterMs: 0 };
