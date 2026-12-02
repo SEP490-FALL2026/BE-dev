@@ -86,3 +86,7 @@
 
 - **PR #132 đã merge vào `dev`** (02/12 09:24Z) ⟹ `NO_PRICE` làm trên nhánh mới `fix/no-price-zero` từ `dev`; hóa đơn một chạm B6 hết bị chặn.
 - PR #134 `feat/grant-sla-overdue` (nhắc SLA cấp + `due_on`, TC-1007) đang mở — trùng phạm vi việc #8 (SBF-17 SLA cấp) của gói flow phụ Bảo; điều phối review trước khi Owner accept.
+
+## Owner chốt 03/12 — đổi gói cùng phần mềm (`../plan-switch-2026-12-03/`)
+
+Q-1 chặn (GH-4), bắt khai "thay cho", không cờ ngoại lệ · Q-2 kiểm ngân sách theo toàn bộ gói mới · Q-3 hạn thu hồi gói cũ 2 ngày làm việc · Q-4 dòng Request nhóm bị từ chối `HOLDS_OTHER_PLAN` · Q-5 QĐ mới thay phần F-16 của QĐ-90d (giữ F-24) · **Q-6 hoãn đổi tại chỗ cùng thuê bao** (lỗi rõ `PROVISIONING.SWITCH_SAME_SUBSCRIPTION`) · Q-7 K1 trả trước: trả song song, cảnh báo người duyệt, hoàn tiền ngoài hệ thống · Q-8 ghế đang thu hồi vẫn làm "thay cho" (thêm lý do vào tác vụ đang có) · Q-9 quyền theo vai không tính GH-4, không bị thu hồi qua đổi gói.

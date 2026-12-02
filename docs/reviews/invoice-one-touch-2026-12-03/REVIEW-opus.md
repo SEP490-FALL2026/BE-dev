@@ -549,8 +549,7 @@ thường gặp của nhà cung cấp thư). Không chạy test.
 - **Phiếu đối chiếu F5:** không mâu thuẫn. Cột _Tệp ghi_ của hai ô thuế luôn `null` (`fileColumns` không có thuế, `reconciliation.policy.ts:30-40`), cột _Đã duyệt_ thuế cũng `null` (`:58-60`)
   ⟹ F5 chỉ hiện số IT nộp, không có cờ lệch thuế; luật "luôn không khấu trừ" không tạo cờ giả. `net` của tệp chỉ lấy ô `VERIFIED` (`verified(...)`) ⟹ ô `CHECK` giữ value của B2 không lọt vào F5.
 - **PR #132 với `NO_PRICE` / `NOT_APPLICABLE` (`NEON-PROMPT-no-price-zero.md`):** chỉ đổi khối hiển thị `costEstimate`/`cost`/`taxEstimate` của 12 operation; B6 không đọc các khối này
-  (đọc `vendorOfTarget`, `isNumberOpen`, `earliestDuePeriod`, tỷ giá) ⟹ không va chạm. Hệ quả cần ghi: Request `NO_PRICE` duyệt với ước tính 0 ⟹ hóa đơn một chạm luôn "vượt" về hiển thị — đúng
-  luật cũ (`OVER_APPROVED` so số đã duyệt), không đổi.
+  (đọc `vendorOfTarget`, `isNumberOpen`, `earliestDuePeriod`, tỷ giá) ⟹ không va chạm (số 0 của PR #132 chỉ để hiển thị, không vào kiểm ngân sách hay hóa đơn — theo phạm vi ghi trong prompt đó).
 - **Đoạn "Khoảng lệch duyệt ↔ hóa đơn"** (§3.5): nay lệch áp cho **mọi** nhà cung cấp, kể cả nhà cung cấp **đã khai** GTGT khấu trừ (lúc duyệt ước tính loại phần khấu trừ khỏi chi phí, hóa đơn
   lại ghi toàn bộ thuế vào không khấu trừ). Chữ hiện chỉ nói "nhà cung cấp chưa khai hồ sơ" ⟹ R4-M2.
 

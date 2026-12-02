@@ -1,4 +1,4 @@
-# PLAN 2.3 — gói "Hóa đơn một chạm + Finance ký có cam kết (OTP email) + nhắc Finance"
+# PLAN 2.4 — gói "Hóa đơn một chạm + Finance ký có cam kết (OTP email) + nhắc Finance"
 
 > **For agentic workers:** REQUIRED SUB-SKILL: `superpowers:subagent-driven-development` (khuyến nghị) hoặc `superpowers:executing-plans`. Bước dùng `- [ ]`.
 > **Skill khi viết:** `superpowers:writing-plans`, `agent-skills:planning-and-task-breakdown`, `agent-skills:spec-driven-development`, `superpowers:verification-before-completion`.
@@ -16,7 +16,7 @@ ký trong **một giao dịch** khóa hóa đơn ⟹ khóa mã; ba bảng chỉ 
 
 ## Global Constraints
 
-- BE: `feat/invoice-one-touch` từ `origin/dev` **sau khi PR #132 (`fix/seed-v5-no-tax`) merge** (B6 cần nhánh đã merge để rebase; luật thuế không còn đọc hồ sơ — R3-I5). AI: `feat/inv-prompt-v3` từ `main` **sau khi `fix/ocr-deskew` merge**.
+- BE: `feat/invoice-one-touch` từ `origin/dev` **hiện tại** (PR #132 đã merge vào `dev` 02/12 09:24Z — R4-I1). AI: `feat/inv-prompt-v3` từ `main` **sau khi `fix/ocr-deskew` merge**.
   Push nhánh lane được; **không** push `dev`/`main`; **không** `modal deploy` trước CK-AI.
 - Commit: `feat(invoice): … (inv Bn)` · `feat(seed): … (inv Sn)` · `chore(infra): … (inv I1)` · AI `feat(invoice): … (inv AIn)`.
 - **LUẬT CỨNG:** không đổi nghiệp vụ ngoài SPEC (lệch ⟹ `D-n cần Owner` trong `NOTES.md`); refactor giữ mọi kiểm tra cũ của ký (khóa hàng, `NOT_SUBMITTED`, `SAME_PERSON`,
@@ -52,7 +52,7 @@ CK-A + CK-B + CK-C + I1a + I1b + S1 ── B13 ── CK-FINAL
 
 ## Bước 0
 
-- [ ] Xác nhận PR #132 đã merge; `git switch -c feat/invoice-one-touch origin/dev`; ghi sha + `ls prisma/migrations | tail -3` vào `NOTES.md`.
+- [ ] `git fetch && git switch -c feat/invoice-one-touch origin/dev` (đã gồm PR #132); ghi sha + `ls prisma/migrations | tail -3` vào `NOTES.md`.
 - [ ] `pnpm install --frozen-lockfile && pnpm typecheck` xanh trước khi sửa.
 - [ ] AI: xác nhận `fix/ocr-deskew` đã merge, `main` còn `inv-prompt-v1`; `git switch -c feat/inv-prompt-v3 main`; pytest xanh.
 
@@ -102,15 +102,15 @@ CK-A + CK-B + CK-C + I1a + I1b + S1 ── B13 ── CK-FINAL
 `finance/public/finance.api.ts` (`rateOn(currency, onOrBefore, lookbackDays=7)` — **mọi nguồn**, trả kèm `source`; `recordRates(rows, source)` dùng chung cho job và seed);
 create `src/worker/exchange-rate-sync.timer.ts` (khuôn **thật** `nightly-maintenance.timer.ts`: `setTimeout` trong tiến trình, không BullMQ — R3-M1), `worker.module.ts`;
 `env-schema.ts` (`EXCHANGE_RATE_SYNC_ENABLED`, `EXCHANGE_RATE_JSON_URL`, `EXCHANGE_RATE_XML_URL`, + spec); `parameter-definitions.policy.ts` (**`FX_CARD_FEE_BP`** `int 0..500`, nhóm `BUDGET`, Finance, mặc định 0 — R3-I2);
-create `invoice-reading/prefill/invoice-fx.policy.ts` (+ spec); Audit catalog `EXCHANGE_RATE.FETCHED/FETCH_REJECTED/FETCH_REJECTED_REPEATEDLY/FETCH_FAILED`;
+create `invoice-reading/prefill/invoice-fx.policy.ts` (+ spec); Audit catalog `EXCHANGE_RATE.FETCHED/FETCH_REJECTED/FETCH_REJECTED_REPEATEDLY/FETCH_FAILED/NOT_PUBLISHED`;
 integration `test/integration/finance/exchange-rate-sync.integration-spec.ts` (nguồn giả qua HTTP server cục bộ, **không** gọi VCB thật).
 **Produces:** `parseVcbJson(body): VcbRate[]`, `parseVcbXml(body): VcbRate[]` (`DateTime` `M/d/yyyy h:mm:ss tt`), `boundedFetch(url, { maxBytes: 65536, timeoutMs: 10000 })` (`redirect: 'error'`, đọc luồng),
 `convertToVnd(amountOriginal, rate, minorUnit, cardFeeBp): string`; `exchangeRateList` (chỉ đọc). **Không** có route ghi.
 
 - [ ] Đỏ: các ca `exchange-rate-sync.service.spec.ts` và `invoice-fx.policy.spec.ts` ở SPEC §10.1 (gồm phần "Thêm (R3)": chuyển hướng, luồng 64 KiB, ngày XML, trung vị ±20 %, bù 10 ngày cách ≥ 5 phút,
-      khởi động lại không gọi dày, chọn tỷ giá lấy được dòng `MANUAL`, phí thẻ 250 bp).
+      khởi động lại không gọi dày, **R4-I2** ngày Chủ nhật/ngày nghỉ không hỏi, nguồn trả ngày sớm hơn ⟹ `NOT_PUBLISHED` không hỏi lại, lượt 17:00 cũng bù, mốc 5 phút tính mọi lần gọi (R4-M5), chọn tỷ giá lấy được dòng `MANUAL`, phí thẻ 250 bp).
 - [ ] Integration (CI): job ghi `VCB`; bù ngày thiếu; nguồn lỗi hết lượt thử lại ⟹ `FETCH_FAILED`, không ném ra ngoài; `exchangeRateList` cho `FINANCE`, `IT_ADMIN`; vai khác 403.
-- [ ] Cài ⟹ xanh; `pnpm openapi:export`. Commit `(inv B5)`. **Deps:** B0. **Không** cần PR #132.
+- [ ] Cài ⟹ xanh; `pnpm openapi:export`. Commit `(inv B5)`. **Deps:** B0.
 
 ### B6 — `prefill` trong `purchaseInvoiceReadingGet` (M, 5 h) — SPEC §3.5, §3.6
 
@@ -118,7 +118,7 @@ integration `test/integration/finance/exchange-rate-sync.integration-spec.ts` (n
 `ai-assist.module.ts`, `requests-purchase-invoice-read.api.ts` (`vendorOfTarget`, `isNumberOpen`, `earliestDuePeriod(target)`), integration `invoice-reading.integration-spec.ts`.
 
 - [ ] Đỏ: R2-I6 `subtotal` ≤ 0 ⟹ `missing`, `CREDIT_NOTE`; R2-C1 lệch có dòng chuyển sang thuế ⟹ dùng `taxTotal`; ca C2 (3), I5 (2), I8 (1), Q-9 C (2), "giá gồm thuế", luật thuế: mọi thuế đọc được ⟹ không khấu trừ, không gọi hồ sơ (R3-I5), map kiểm ⟹ ô `CHECK`; integration: EV-01 giả lập ⟹ preview 200; JSON v1 lấy từ seed ⟹ có `prefill`.
-- [ ] Cài; `pnpm arch:check`; `pnpm openapi:export`. Commit `(inv B6)`. **Deps:** B4, B5, **PR #132 đã merge** (rebase trước). Không còn chờ câu hỏi Owner.
+- [ ] Cài; `pnpm arch:check`; `pnpm openapi:export`. Commit `(inv B6)`. **Deps:** B4, B5. Không còn cổng PR #132 (đã merge) hay câu hỏi Owner.
 
 ### Checkpoint CK-A.
 
@@ -159,7 +159,7 @@ create `test/support/purchase-invoice-signing.ts` (`signPurchaseInvoice(h, id, a
 **Files:** `purchase-invoice.dto.ts:72-191`, `purchase-invoice.mapper.ts`, `purchase-invoice-query.service.ts:70-84`, `purchase-invoice-submission.service.ts:85-130` (ghi bản ghi tỷ giá cùng giao dịch),
 `purchase-invoice.errors.ts` (`EXCHANGE_CURRENCY_MISMATCH`).
 
-- [ ] Thân `exchange` có `netOriginal { amount }` (parse theo `minorUnit`), `cardFeePercent`; bản ghi tỷ giá ghi `net_original_minor`, `card_fee_percent`, `exchange_rate_id` **tra từ bảng** (R2-I3).
+- [ ] Thân `exchange` có `netOriginal { amount }` (parse theo `minorUnit`), `cardFeeBp` (`int 0..500`, R4-M3); bản ghi tỷ giá ghi `net_original_minor`, `card_fee_bp`, `exchange_rate_id` **tra từ bảng** (R2-I3).
 - [ ] Thứ tự kiểm (SPEC §3.6(4)): DTO ⟹ link/plan ⟹ `EXCHANGE_CURRENCY_MISMATCH` ⟹ `EXCHANGE_RATE_AFTER_ISSUE` ⟹ `RATE_TABLE` tra bảng + so Decimal ⟹ `EXCHANGE_RATE_NOT_IN_TABLE` ⟹ tiền ⟹ `NUMBER_TAKEN`; ghi vào `@ApiErrorResponses`.
 - [ ] Đỏ: `snapshot` true/false; `exchange` VND ⟹ null; `RATE_TABLE` với rate khác số bảng ⟹ 422 `EXCHANGE_RATE_NOT_IN_TABLE`; `rateDate > issuedOn` ⟹ 422 `EXCHANGE_RATE_AFTER_ISSUE`; nộp `exchange.currency ≠ unitPriceOriginal.currency` ⟹ 422; `RATE_TABLE` không có dòng bảng ⟹ 422 `VALIDATION_ERROR` (path `exchange.rateDate`).
 - [ ] Cài; `pnpm openapi:export`. Commit `(inv B10)`. **Deps:** B9, B5.
@@ -194,12 +194,12 @@ create `test/support/purchase-invoice-signing.ts` (`signPurchaseInvoice(h, id, a
 
 ### I1a — Lọc người nhận + Mailpit local (M, 2.5 h) — SPEC §4.6 — **giao ngay**
 
-**Files:** `src/infrastructure/config/env-schema.ts` (`MAIL_ALLOWED_RECIPIENTS`, `MAIL_ALLOWED_RECIPIENT_DOMAINS`; **`MAIL_ALLOWED_RECIPIENTS` bắt buộc mỗi khi `SMTP_HOST` không thuộc `localhost`/`127.0.0.1`/`::1`/`mailpit`** (mọi `NODE_ENV` — R3-I3); danh sách miền chỉ cho dev/staging) (+ spec),
+**Files:** `src/infrastructure/config/env-schema.ts` (`MAIL_ALLOWED_RECIPIENTS`, `MAIL_ALLOWED_RECIPIENT_DOMAINS`; **`MAIL_ALLOWED_RECIPIENTS` bắt buộc mỗi khi `SMTP_HOST` không thuộc `localhost`/`127.0.0.1`/`::1`/`mailpit`** (so sau chuẩn hóa host; **hoặc khi có `SMTP_USER`/`SMTP_PASSWORD`** — R4-M1; mọi `NODE_ENV` — R3-I3); danh sách miền chỉ cho dev/staging) (+ spec),
 `.env.example`, `src/modules/notifications/email/email-dispatcher.service.ts` (+ spec: hủy `CANCELLED RECIPIENT_NOT_ALLOWED` cho miền dành riêng và người nhận ngoài danh sách; so địa chỉ sau
 `normalizeEmail`, miền so toàn miền), `compose.yaml` (Mailpit profile `mail`, image ghim phiên bản), `docs/guides/chay-local.md`, `README.md:86-90`, mọi spec env production phải đặt biến mới
 (`env-schema.spec.ts`, `env-matrix.spec.ts`, `worker.spec.ts`, `database-administration-credentials.spec.ts`, `test-environment-isolation.spec.ts` — kiểm bằng `grep -rln "SMTP_HOST" src test`).
 
-- [ ] Đỏ dispatcher: `.example` ⟹ hủy; địa chỉ ngoài `MAIL_ALLOWED_RECIPIENTS` cùng miền ⟹ hủy; trong danh sách ⟹ gửi; miền con không khớp; `SMTP_HOST=smtp.resend.com` (kể cả `NODE_ENV=development`) thiếu `MAIL_ALLOWED_RECIPIENTS` ⟹ không khởi động; `SMTP_HOST=localhost`/`mailpit` ⟹ không bắt buộc; địa chỉ thật ngoài danh sách ⟹ chặn trước khi gửi. Luật hủy `.example` là **lớp chính** (giữ `@saoviet.example`).
+- [ ] Đỏ dispatcher: `.example` ⟹ hủy; địa chỉ ngoài `MAIL_ALLOWED_RECIPIENTS` cùng miền ⟹ hủy; trong danh sách ⟹ gửi; miền con không khớp; `SMTP_HOST=smtp.resend.com` (kể cả `NODE_ENV=development`) thiếu `MAIL_ALLOWED_RECIPIENTS` ⟹ không khởi động; `SMTP_HOST=localhost`/`mailpit` không user ⟹ không bắt buộc; `SMTP_HOST=LOCALHOST.` ⟹ coi là cục bộ; `127.0.0.2` ⟹ bắt buộc; `localhost` + `SMTP_USER` ⟹ bắt buộc; địa chỉ thật ngoài danh sách ⟹ chặn trước khi gửi. Luật hủy `.example` là **lớp chính** (giữ `@saoviet.example`).
 - [ ] Local: Mailpit nhận thư đặt lại mật khẩu khi chạy worker (ghi `NOTES.md`). Commit `chore(infra): recipient allowlist for outgoing mail; Mailpit for local (inv I1a)`. **Deps:** B0.
 
 ### I1b — Thư trên VPS qua Resend (S, 0.5 h, Owner) — SPEC §4.6 — **giao được**
