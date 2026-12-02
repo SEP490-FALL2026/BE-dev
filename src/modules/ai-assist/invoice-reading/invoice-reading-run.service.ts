@@ -6,6 +6,7 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
+import { classifyLine, type LineClassificationContext } from './prefill/invoice-layout.policy';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import {
@@ -303,19 +304,40 @@ export class InvoiceReadingRunService {
     );
     const exactNames = new Map(plans.map((plan) => [plan.planId, fold(plan.planName, true).trim()]));
     const foldedNames = new Map(plans.map((plan) => [plan.planId, stripMarks(fold(plan.planName, true)).trim()]));
-    const assignedCount = new Map<string, number>();
-    for (const line of fields.lines) {
+    const ctx = this.classificationContextOf(fields);
+    const kinds = fields.lines.map((line) => classifyLine(line, ctx));
+    const planAssignedCount = new Map<string, number>();
+
+    fields.lines.forEach((line, idx) => {
+      const kind = kinds[idx];
+      if (kind !== 'PLAN' && kind !== 'PRORATION') return;
       const candidate = this.matchSubscriptionLine(line, lines, exactNames, foldedNames);
-      if (candidate) {
-        line.subscriptionLineId = candidate;
-        assignedCount.set(candidate, (assignedCount.get(candidate) ?? 0) + 1);
-      }
-    }
-    for (const line of fields.lines) {
-      if (line.subscriptionLineId && (assignedCount.get(line.subscriptionLineId) ?? 0) > 1) {
+      if (!candidate) return;
+      line.subscriptionLineId = candidate;
+      if (kind === 'PLAN') planAssignedCount.set(candidate, (planAssignedCount.get(candidate) ?? 0) + 1);
+    });
+
+    fields.lines.forEach((line, idx) => {
+      if (
+        kinds[idx] === 'PLAN' &&
+        line.subscriptionLineId &&
+        (planAssignedCount.get(line.subscriptionLineId) ?? 0) > 1
+      ) {
         delete line.subscriptionLineId;
       }
-    }
+    });
+  }
+
+  private classificationContextOf(fields: ReturnType<typeof emptyInvoice>): LineClassificationContext {
+    const periods = fields.lines.map((l) => l.period.value).filter((p): p is string => p !== null);
+    return {
+      subtotal: fields.fields.subtotal?.value ?? fields.fields.netAmount.value,
+      taxTotal: fields.fields.taxTotal?.value ?? null,
+      total: fields.fields.total?.value ?? null,
+      taxLineAmounts: (fields.taxLines ?? []).flatMap((t) => (t.amount.value ? [t.amount.value] : [])),
+      primaryPeriod: periods.sort().at(-1) ?? null,
+      cycleMonths: 1,
+    };
   }
 
   private matchSubscriptionLine(

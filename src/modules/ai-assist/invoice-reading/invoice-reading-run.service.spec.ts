@@ -254,4 +254,61 @@ describe('invoice reading worker', () => {
     expect(fields.lines[2].subscriptionLineId).toBeUndefined();
     expect(fields.lines[3].subscriptionLineId).toBeUndefined();
   });
+
+  it('dedupes subscriptionLineId only across PLAN lines so PLAN + PRORATION both keep suggestions (M-8)', async () => {
+    const linesOfSubscription = jest
+      .fn()
+      .mockResolvedValue([{ id: 'line-slack', organizationId: 'org', planId: 'plan-slack', closedOn: null }]);
+    const getPlanSummaries = jest.fn().mockResolvedValue([{ planId: 'plan-slack', planName: 'Slack Pro' }]);
+    const service = new InvoiceReadingRunService(
+      { getPlanSummaries } as unknown as CatalogApi,
+      {} as unknown as IdentityAccessApi,
+      {} as unknown as OperatingParametersApi,
+      {} as unknown as ProviderModeService,
+      {} as unknown as InvoiceReadingRepo,
+      {} as unknown as AiServiceClients,
+      {} as unknown as InvoiceReadingInvocationService,
+      { linesOfSubscription } as unknown as SubscriptionPeriodApi,
+    );
+
+    const fields = {
+      fields: {
+        netAmount: { status: 'VERIFIED', value: '100' },
+        subtotal: { status: 'VERIFIED', value: '100' },
+        taxTotal: { status: 'NOT_FOUND', value: null },
+        total: { status: 'VERIFIED', value: '100' },
+      },
+      lines: [
+        {
+          description: { status: 'VERIFIED', value: 'Slack Pro' },
+          quantity: { status: 'VERIFIED', value: '10' },
+          unitPrice: { status: 'VERIFIED', value: '8.75' },
+          amount: { status: 'VERIFIED', value: '87.50' },
+          period: { status: 'VERIFIED', value: '2026-12' },
+        },
+        {
+          description: { status: 'VERIFIED', value: 'Slack Pro (prorated)' },
+          quantity: { status: 'VERIFIED', value: '1' },
+          unitPrice: { status: 'NOT_FOUND', value: null },
+          amount: { status: 'VERIFIED', value: '12.50' },
+          period: { status: 'VERIFIED', value: '2026-12' },
+        },
+        {
+          description: { status: 'VERIFIED', value: 'Slack Pro storage 5 GB' },
+          quantity: { status: 'VERIFIED', value: '5' },
+          unitPrice: { status: 'VERIFIED', value: '1' },
+          amount: { status: 'VERIFIED', value: '5' },
+          period: { status: 'VERIFIED', value: '2026-12' },
+        },
+      ],
+      taxLines: [],
+      checks: [],
+      textTruncated: false,
+    } as Parameters<InvoiceReadingRunService['addSubscriptionSuggestions']>[2];
+
+    await service.addSubscriptionSuggestions('org', 'sub-1', fields);
+    expect(fields.lines[0].subscriptionLineId).toBe('line-slack');
+    expect(fields.lines[1].subscriptionLineId).toBe('line-slack');
+    expect(fields.lines[2].subscriptionLineId).toBeUndefined();
+  });
 });
