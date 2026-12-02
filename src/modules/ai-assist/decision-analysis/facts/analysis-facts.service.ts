@@ -30,7 +30,7 @@ function fact(code: AnalysisFactCode, source: string, label: string, observedAt:
 
 type FactSources = {
   fetchedAt: string;
-  equivalents: readonly string[];
+  equivalents: ReadonlyMap<string, readonly string[]>;
   stock: number | undefined;
   balance: Balance | undefined;
   unused: readonly Unused[];
@@ -142,7 +142,8 @@ function budgetFacts(row: RequestSource, { balance, fetchedAt }: FactSources): A
 function inventoryFacts(row: RequestSource, { equivalents, stock, unused, fetchedAt }: FactSources): AnalysisFact[] {
   const facts: AnalysisFact[] = [];
   for (const candidate of row.similarPlans) {
-    if (equivalents.includes(candidate.planId))
+    const holders = equivalents.get(candidate.planId);
+    if (holders?.some((holder) => holder !== row.employeeId))
       facts.push({
         ...fact('DEPT_HAS_EQUIVALENT', 'licensing', candidate.applicationName, fetchedAt),
         planId: candidate.planId,
@@ -193,7 +194,7 @@ export class AnalysisFactsService {
     return rows.map((row) =>
       this.toFacts(row, {
         fetchedAt: now.toISOString(),
-        equivalents: equivalents.get(row.departmentId) ?? [],
+        equivalents: equivalents.get(row.departmentId) ?? new Map(),
         stock: row.planId === null ? undefined : stock.get(row.planId)?.free,
         balance:
           row.costCenterId !== null && row.budgetYear !== null

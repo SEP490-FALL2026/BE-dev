@@ -7,7 +7,9 @@ import { questionCandidatesOf } from '../decision-analysis/decision-analysis-que
 import { modelToolLabel } from '../decision-analysis/analysis-tool-names.policy';
 
 // The fingerprint covers both the model input and the rules that interpret its answers.
-export const ANALYSIS_CONTEXT_VERSION = 'analysis-context-v4';
+// v5: the post-check downgrades a CONSISTENT on a plan-less department-equivalent fact that repeats the requested
+// application, so cards stored under v4 are recomputed (one model call each) the next time they are opened.
+export const ANALYSIS_CONTEXT_VERSION = 'analysis-context-v5';
 const quoteableFacts = ['SAME_GROUP_HELD', 'DEPT_HAS_EQUIVALENT', 'EQUIVALENT_ASSESSED'] as const;
 const questionCodes = [
   'DUP_HELD',
