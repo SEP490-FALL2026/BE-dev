@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ThrottlerStorage } from '@nestjs/throttler';
 
 export interface AccountRateLimitInput {
@@ -10,9 +10,10 @@ export interface AccountRateLimitInput {
 
 @Injectable()
 export class AccountRateLimiter {
-  constructor(@Inject(ThrottlerStorage) private readonly storage: ThrottlerStorage) {}
+  constructor(@Optional() @Inject(ThrottlerStorage) private readonly storage?: ThrottlerStorage) {}
 
   async consume(input: AccountRateLimitInput): Promise<{ allowed: boolean; retryAfterMs: number }> {
+    if (!this.storage) return { allowed: true, retryAfterMs: 0 };
     const record = await this.storage.increment(
       `ai:${input.bucket}:${input.appUserId}`,
       input.windowMs,

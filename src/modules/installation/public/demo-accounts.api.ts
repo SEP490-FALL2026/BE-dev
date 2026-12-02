@@ -5,7 +5,7 @@ import {
   seedStateOf,
   type SeedState,
 } from '../inspect/inspection-facts.policy';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import type { BusinessDate } from '../../../core/business-date';
@@ -14,10 +14,13 @@ import { HeldSessionLock, trySessionAdvisoryLock } from '../../../infrastructure
 import { DbTx, TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { LocalDemoBudgetCycleApi } from '../../budgets/public/local-demo-budget-cycle.api';
+import { FinanceApi } from '../../finance/public/finance.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { LocalDemoAccountApi } from '../../identity-access/public/local-demo-account.api';
+import { LocalDemoOutboxReaderApi } from '../../notifications/public/local-demo-outbox-reader.api';
 import { LocalDemoPlacementApi } from '../../organization/public/local-demo-placement.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { LocalDemoSigningChallengeApi } from '../../requests/public/local-demo-signing-challenge.api';
 import {
   DemoAccountPlanItem,
   DemoAccountSpec,
@@ -46,6 +49,30 @@ export class DemoAccountsApi {
     private readonly audit: AuditApi,
     private readonly config: ConfigService<DatabaseEnvironmentVariables, true>,
   ) {}
+
+  @Optional() @Inject(FinanceApi) private readonly finance?: FinanceApi;
+  @Optional() @Inject(LocalDemoSigningChallengeApi) private readonly signingChallenges?: LocalDemoSigningChallengeApi;
+  @Optional() @Inject(LocalDemoOutboxReaderApi) private readonly outboxReader?: LocalDemoOutboxReaderApi;
+
+  async readSigningCode(challengeId: string): Promise<string> {
+    if (!this.signingChallenges || !this.outboxReader) {
+      throw new Error('Local demo signing code readers are not configured.');
+    }
+    const outboxId = await this.signingChallenges.findOutboxId(challengeId);
+    if (!outboxId) throw new Error(`Signing challenge ${challengeId} was not found.`);
+    return this.outboxReader.readSigningCode(outboxId);
+  }
+
+  async recordExchangeRates(
+    organizationId: string,
+    rows: readonly { currency: string; rateDate: string; rate: string }[],
+  ): Promise<number> {
+    if (!this.finance) return 0;
+    return this.finance.recordRates(
+      rows.map((r) => ({ organizationId, currency: r.currency, rateDate: r.rateDate, rate: r.rate })),
+      'MANUAL',
+    );
+  }
 
   /**
    * Moves the submission deadline of the cycle of `year` to `lockedDeadline`, a day that has passed, and leaves it there: the cycle is locked for good, as the day

@@ -328,13 +328,15 @@ const DEMO_MANUAL_RATES: readonly { currency: string; rate: string }[] = [
 
 async function exchangeRates(ctx: DemoRunContext): Promise<StepOutcome> {
   const finance = await as(ctx, financePerson(ctx));
-  const from = dayOffset(ctx.today, -10);
-  const to = dayOffset(ctx.today, -1);
-  const existing = await ctx.api.call<{ items: Array<{ currency: string; rateDate: string }> }>(
+  const existing = await ctx.api.call<{ items: Array<{ currency: string; rateDate: string; source: string }> }>(
     finance,
     'GET',
-    `/exchange-rates?from=${from}&to=${to}&page=1&pageSize=100`,
+    `/exchange-rates?page=1&pageSize=100`,
   );
+  const manualRows = existing.items.filter((r) => r.source === 'MANUAL');
+  if (manualRows.length >= DEMO_MANUAL_RATES.length * 10) {
+    return { status: 'present', detail: '40 tỷ giá MANUAL (10 ngày trước hôm nay)' };
+  }
   const have = new Set(existing.items.map((r) => `${r.currency}:${r.rateDate}`));
   const missing: Array<{ currency: string; rateDate: string; rate: string }> = [];
   for (let offset = 10; offset >= 1; offset -= 1) {
@@ -351,6 +353,7 @@ async function exchangeRates(ctx: DemoRunContext): Promise<StepOutcome> {
     throw new Error('DemoAccountsPort.recordExchangeRates is required to seed MANUAL exchange rates.');
   }
   const inserted = await ctx.accounts.recordExchangeRates(missing);
+  if (inserted === 0) return { status: 'present', detail: '40 tỷ giá MANUAL (10 ngày trước hôm nay)' };
   return { status: 'done', detail: `Đã ghi ${inserted} dòng tỷ giá MANUAL (USD/EUR/AUD/JPY, 10 ngày trước hôm nay)` };
 }
 

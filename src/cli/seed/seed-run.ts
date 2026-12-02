@@ -261,12 +261,12 @@ function context(
       markClosedSeatMonths: (year, upToMonth, subscriptionIds) =>
         input.accounts.markClosedSeatMonths(facts.organizationId, year, upToMonth, subscriptionIds),
       readSigningCode: async (challengeId) => {
-        if (!input.signingChallenges || !input.outboxReader) {
-          throw new Error('Local demo signing code readers are not configured.');
+        if (input.signingChallenges && input.outboxReader) {
+          const outboxId = await input.signingChallenges.findOutboxId(challengeId);
+          if (!outboxId) throw new Error(`Signing challenge ${challengeId} was not found.`);
+          return input.outboxReader.readSigningCode(outboxId);
         }
-        const outboxId = await input.signingChallenges.findOutboxId(challengeId);
-        if (!outboxId) throw new Error(`Signing challenge ${challengeId} was not found.`);
-        return input.outboxReader.readSigningCode(outboxId);
+        return input.accounts.readSigningCode(challengeId);
       },
       recordExchangeRates: (rows) =>
         input.finance
@@ -279,7 +279,7 @@ function context(
               })),
               'MANUAL',
             )
-          : Promise.resolve(0),
+          : input.accounts.recordExchangeRates(facts.organizationId, rows),
     },
   };
 }
