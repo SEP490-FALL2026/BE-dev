@@ -69,6 +69,13 @@ describe('ghost seat decision route (no database)', () => {
     expect(decisions.decide).not.toHaveBeenCalled();
   });
 
+  it('UT F20-UTCID12: turns away a reason shorter than 3 characters ("ok") with 422 VALIDATION_ERROR before the use case', async () => {
+    const response = await post({ ...BODY, reason: 'ok' }).expect(422);
+
+    expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+    expect(decisions.decide).not.toHaveBeenCalled();
+  });
+
   it('answers a No that locks keeping with 422 POLICY.CHECKLIST_HAS_NO and the questions, and a version left behind with 409', async () => {
     decisions.decide.mockRejectedValueOnce(
       new PolicyChecklistHasNoError('5.4', [{ code: '5.4-02', text: 'The seat is used by the holder' }]),
