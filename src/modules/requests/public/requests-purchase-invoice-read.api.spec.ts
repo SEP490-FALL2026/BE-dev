@@ -1,4 +1,6 @@
-﻿import { FinanceApi } from '../../finance/public/finance.api';
+﻿import { LicenseLotApi } from '../../catalog/public/license-lot.api';
+import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
+import { FinanceApi } from '../../finance/public/finance.api';
 import { BudgetsApi } from '../../budgets/public/budgets.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { PurchaseInvoicePlanService } from '../purchase-invoice/purchase-invoice-plan.service';
@@ -44,6 +46,8 @@ describe('RequestsPurchaseInvoiceReadApi', () => {
         }),
       } as unknown as PurchaseInvoicePlanService,
       { getValue: jest.fn().mockResolvedValue(5) } as unknown as OperatingParametersApi,
+      { getPurchaseFacts: jest.fn().mockResolvedValue([]) } as unknown as SubscriptionPeriodApi,
+      { findLot: jest.fn().mockResolvedValue(null) } as unknown as LicenseLotApi,
     );
     return { api, find, findCurrency, committedByRequests };
   }

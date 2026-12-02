@@ -145562,7 +145562,9 @@
         "properties": {
           "documentId": { "type": "string", "format": "uuid" },
           "kind": { "type": "string", "enum": ["REQUEST", "SUBSCRIPTION", "LICENSE_LOT"] },
-          "subscriptionId": { "type": "string", "format": "uuid" }
+          "subscriptionId": { "type": "string", "format": "uuid" },
+          "requestId": { "type": "string", "format": "uuid" },
+          "licenseLotId": { "type": "string", "format": "uuid" }
         },
         "required": ["documentId", "kind"],
         "additionalProperties": false
@@ -145623,7 +145625,20 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145635,7 +145650,20 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145647,7 +145675,20 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145659,7 +145700,20 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145671,7 +145725,20 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145683,7 +145750,20 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145695,7 +145775,45 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "taxTotal": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145707,7 +145825,20 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145719,7 +145850,20 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145731,7 +145875,20 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145764,7 +145921,20 @@
                                   "type": "string",
                                   "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                                 },
-                                "value": { "type": "string", "nullable": true }
+                                "value": { "type": "string", "nullable": true },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VERBATIM",
+                                    "AMBIGUOUS",
+                                    "FUTURE_DATE",
+                                    "SUM_MISMATCH",
+                                    "OCR",
+                                    "MULTI_LINE",
+                                    "FOREIGN_CURRENCY",
+                                    "ALWAYS_MANUAL"
+                                  ]
+                                }
                               },
                               "required": ["status", "value"],
                               "additionalProperties": false
@@ -145776,7 +145946,20 @@
                                   "type": "string",
                                   "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                                 },
-                                "value": { "type": "string", "nullable": true }
+                                "value": { "type": "string", "nullable": true },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VERBATIM",
+                                    "AMBIGUOUS",
+                                    "FUTURE_DATE",
+                                    "SUM_MISMATCH",
+                                    "OCR",
+                                    "MULTI_LINE",
+                                    "FOREIGN_CURRENCY",
+                                    "ALWAYS_MANUAL"
+                                  ]
+                                }
                               },
                               "required": ["status", "value"],
                               "additionalProperties": false
@@ -145788,7 +145971,20 @@
                                   "type": "string",
                                   "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                                 },
-                                "value": { "type": "string", "nullable": true }
+                                "value": { "type": "string", "nullable": true },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VERBATIM",
+                                    "AMBIGUOUS",
+                                    "FUTURE_DATE",
+                                    "SUM_MISMATCH",
+                                    "OCR",
+                                    "MULTI_LINE",
+                                    "FOREIGN_CURRENCY",
+                                    "ALWAYS_MANUAL"
+                                  ]
+                                }
                               },
                               "required": ["status", "value"],
                               "additionalProperties": false
@@ -145800,7 +145996,20 @@
                                   "type": "string",
                                   "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                                 },
-                                "value": { "type": "string", "nullable": true }
+                                "value": { "type": "string", "nullable": true },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VERBATIM",
+                                    "AMBIGUOUS",
+                                    "FUTURE_DATE",
+                                    "SUM_MISMATCH",
+                                    "OCR",
+                                    "MULTI_LINE",
+                                    "FOREIGN_CURRENCY",
+                                    "ALWAYS_MANUAL"
+                                  ]
+                                }
                               },
                               "required": ["status", "value"],
                               "additionalProperties": false
@@ -145812,7 +146021,20 @@
                                   "type": "string",
                                   "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                                 },
-                                "value": { "type": "string", "nullable": true }
+                                "value": { "type": "string", "nullable": true },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VERBATIM",
+                                    "AMBIGUOUS",
+                                    "FUTURE_DATE",
+                                    "SUM_MISMATCH",
+                                    "OCR",
+                                    "MULTI_LINE",
+                                    "FOREIGN_CURRENCY",
+                                    "ALWAYS_MANUAL"
+                                  ]
+                                }
                               },
                               "required": ["status", "value"],
                               "additionalProperties": false
@@ -145823,12 +146045,105 @@
                           "additionalProperties": false
                         }
                       },
+                      "taxLines": {
+                        "maxItems": 3,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "label": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                                },
+                                "value": { "type": "string", "nullable": true },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VERBATIM",
+                                    "AMBIGUOUS",
+                                    "FUTURE_DATE",
+                                    "SUM_MISMATCH",
+                                    "OCR",
+                                    "MULTI_LINE",
+                                    "FOREIGN_CURRENCY",
+                                    "ALWAYS_MANUAL"
+                                  ]
+                                }
+                              },
+                              "required": ["status", "value"],
+                              "additionalProperties": false
+                            },
+                            "rate": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                                },
+                                "value": { "type": "string", "nullable": true },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VERBATIM",
+                                    "AMBIGUOUS",
+                                    "FUTURE_DATE",
+                                    "SUM_MISMATCH",
+                                    "OCR",
+                                    "MULTI_LINE",
+                                    "FOREIGN_CURRENCY",
+                                    "ALWAYS_MANUAL"
+                                  ]
+                                }
+                              },
+                              "required": ["status", "value"],
+                              "additionalProperties": false
+                            },
+                            "amount": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                                },
+                                "value": { "type": "string", "nullable": true },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VERBATIM",
+                                    "AMBIGUOUS",
+                                    "FUTURE_DATE",
+                                    "SUM_MISMATCH",
+                                    "OCR",
+                                    "MULTI_LINE",
+                                    "FOREIGN_CURRENCY",
+                                    "ALWAYS_MANUAL"
+                                  ]
+                                }
+                              },
+                              "required": ["status", "value"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": ["label", "rate", "amount"],
+                          "additionalProperties": false
+                        }
+                      },
                       "checks": {
-                        "maxItems": 4,
+                        "maxItems": 6,
                         "type": "array",
                         "items": {
                           "type": "string",
-                          "enum": ["LINE_AMOUNT_MISMATCH", "SUBTOTAL_MISMATCH", "TOTAL_MISMATCH", "FUTURE_ISSUE_DATE"]
+                          "enum": [
+                            "LINE_AMOUNT_MISMATCH",
+                            "SUBTOTAL_MISMATCH",
+                            "TOTAL_MISMATCH",
+                            "FUTURE_ISSUE_DATE",
+                            "TAX_TOTAL_MISMATCH",
+                            "TAX_RATE_MISMATCH"
+                          ]
                         }
                       },
                       "textTruncated": { "type": "boolean" }

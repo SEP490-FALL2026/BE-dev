@@ -3,6 +3,8 @@ import { fromDateColumn } from '../../../core/business-date';
 import { formatAmount } from '../../../core/money/money';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { BudgetsApi } from '../../budgets/public/budgets.api';
+import { LicenseLotApi } from '../../catalog/public/license-lot.api';
+import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import { FinanceApi } from '../../finance/public/finance.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { evaluatePoolInvoiceExpectation } from '../purchase-invoice/pool-expectation/purchase-invoice-pool-expectation.policy';
@@ -42,7 +44,31 @@ export class RequestsPurchaseInvoiceReadApi {
     private readonly finance: FinanceApi,
     private readonly plans: PurchaseInvoicePlanService,
     private readonly operatingParameters: OperatingParametersApi,
+    private readonly subscriptions: SubscriptionPeriodApi,
+    private readonly lots: LicenseLotApi,
   ) {}
+
+  async targetExists(
+    organizationId: string,
+    target:
+      | { kind: 'REQUEST'; requestId: string }
+      | { kind: 'SUBSCRIPTION'; subscriptionId: string }
+      | { kind: 'LICENSE_LOT'; licenseLotId: string },
+    tx?: DbTx,
+  ): Promise<boolean> {
+    if (target.kind === 'REQUEST') {
+      const request = await this.invoices.requestFacts(target.requestId, tx);
+      return request !== null && request.organizationId === organizationId;
+    }
+    if (target.kind === 'SUBSCRIPTION') {
+      const [subscription] = await this.subscriptions.getPurchaseFacts([target.subscriptionId], tx);
+      if (subscription === undefined) return false;
+      const lines = await this.subscriptions.linesOfSubscription(target.subscriptionId, tx);
+      return lines.length === 0 || lines.some((line) => line.organizationId === organizationId);
+    }
+    const lot = await this.lots.findLot(target.licenseLotId, tx);
+    return lot !== null && lot.organizationId === organizationId;
+  }
 
   async reconciliationSource(
     id: string,

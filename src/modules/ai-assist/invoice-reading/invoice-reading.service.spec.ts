@@ -5,8 +5,10 @@ import type { CatalogApi } from '../../catalog/public/catalog.api';
 import type { AiServiceClients } from '../ai-service/ai-service-clients.service';
 import type { InvoiceReadingRepo } from '../invocation/invoice-reading.repo';
 import type { InvoiceReadingRunService } from './invoice-reading-run.service';
+import { InvoiceReadingBodyDto } from './invoice-reading.dto';
 import { InvoiceReadingService } from './invoice-reading.service';
 import { emptyInvoice } from './invoice-span.policy';
+import { fieldsOf, targetOf } from './invoice-reading.types';
 
 const actor = { appUserId: 'it' } as AuthenticatedPrincipal;
 const input = { documentId: 'document', kind: 'REQUEST' as const };
@@ -146,6 +148,40 @@ describe('invoice reading admission', () => {
     });
     expect(consume).not.toHaveBeenCalled();
     expect(insertPending).not.toHaveBeenCalled();
+  });
+
+  it('validates requestId and licenseLotId against kind while keeping subscriptionId backward-compatible', () => {
+    const docId = '00000000-0000-4000-8000-000000000001';
+    const otherId = '00000000-0000-4000-8000-000000000002';
+    expect(
+      InvoiceReadingBodyDto.schema.safeParse({ documentId: docId, kind: 'REQUEST', licenseLotId: otherId }).success,
+    ).toBe(false);
+    expect(
+      InvoiceReadingBodyDto.schema.safeParse({ documentId: docId, kind: 'LICENSE_LOT', requestId: otherId }).success,
+    ).toBe(false);
+    expect(
+      InvoiceReadingBodyDto.schema.safeParse({ documentId: docId, kind: 'REQUEST', subscriptionId: otherId }).success,
+    ).toBe(true);
+    expect(
+      InvoiceReadingBodyDto.schema.safeParse({ documentId: docId, kind: 'REQUEST', requestId: otherId }).success,
+    ).toBe(true);
+    expect(
+      InvoiceReadingBodyDto.schema.safeParse({ documentId: docId, kind: 'LICENSE_LOT', licenseLotId: otherId }).success,
+    ).toBe(true);
+  });
+
+  it('extracts targetOf and strips requestId and licenseLotId in fieldsOf', () => {
+    const base = emptyInvoice();
+    const row = { kind: 'REQUEST', fields: { ...base, requestId: 'req-1' } } as unknown as Parameters<
+      typeof targetOf
+    >[0];
+    expect(targetOf(row)).toEqual({ kind: 'REQUEST', requestId: 'req-1' });
+    expect(fieldsOf(row)).toEqual(base);
+    const lotRow = { kind: 'LICENSE_LOT', fields: { ...base, licenseLotId: 'lot-1' } } as unknown as Parameters<
+      typeof targetOf
+    >[0];
+    expect(targetOf(lotRow)).toEqual({ kind: 'LICENSE_LOT', licenseLotId: 'lot-1' });
+    expect(fieldsOf(lotRow)).toEqual(base);
   });
 
   it('keeps showing the original retry after a new submission of the same document', async () => {

@@ -19,8 +19,11 @@ import {
   INVOICE_READING_HOURLY_LIMIT,
   INVOICE_READING_RATE_WINDOW_MS,
   isTransientInvoiceReadingError,
-  subscriptionOf,
+  sameTarget,
+  targetFieldsOf,
+  targetOf,
   textSourceOf,
+  type InvoiceReadingTarget,
 } from './invoice-reading.types';
 
 @Injectable()
@@ -36,7 +39,13 @@ export class InvoiceReadingService {
 
   async create(
     actor: AuthenticatedPrincipal,
-    body: { documentId: string; kind: NewInvoiceReading['kind']; subscriptionId?: string },
+    body: {
+      documentId: string;
+      kind: NewInvoiceReading['kind'];
+      subscriptionId?: string;
+      requestId?: string;
+      licenseLotId?: string;
+    },
   ) {
     const document = await this.catalog.readPurchaseDocument(actor.appUserId, body.documentId);
     if (!document) throw new InvoiceReadingError('DOCUMENT_NOT_FOUND');
@@ -81,22 +90,30 @@ export class InvoiceReadingService {
     });
   }
 
+  private targetFromInput(input: NewInvoiceReading): InvoiceReadingTarget {
+    if (input.kind === 'SUBSCRIPTION') return { kind: 'SUBSCRIPTION', subscriptionId: input.subscriptionId };
+    if (input.kind === 'LICENSE_LOT') return { kind: 'LICENSE_LOT', licenseLotId: input.licenseLotId };
+    return { kind: 'REQUEST', requestId: input.requestId };
+  }
+
   private async reuse(input: NewInvoiceReading, tx: Parameters<InvoiceReadingRepo['lockDocument']>[0]) {
     const row = await this.readings.findLive(input, tx);
-    const subscriptionId = input.kind === 'SUBSCRIPTION' ? input.subscriptionId : undefined;
-    if (!row || row.status === 'NOT_READABLE' || (row.kind === input.kind && subscriptionOf(row) === subscriptionId)) {
+    const nextTarget = this.targetFromInput(input);
+    if (!row || row.status === 'NOT_READABLE' || sameTarget(targetOf(row), nextTarget)) {
       return row;
     }
-    const target = subscriptionId === undefined ? null : { subscriptionId };
+    const targetFields = targetFieldsOf(nextTarget);
+    const target = Object.keys(targetFields).length > 0 ? targetFields : null;
     if (row.status !== 'COMPLETED') return this.readings.retarget(tx, row.id, input.kind, target);
     const fields = fieldsOf(row);
     if (!fields) return row;
+    const subscriptionId = nextTarget.kind === 'SUBSCRIPTION' ? nextTarget.subscriptionId : undefined;
     await this.queue.addSubscriptionSuggestions(row.organizationId, subscriptionId, fields, tx);
     const textSource = textSourceOf(row);
     return this.readings.retarget(tx, row.id, input.kind, {
       ...fields,
       ...(textSource ? { textSource } : {}),
-      ...(subscriptionId === undefined ? {} : { subscriptionId }),
+      ...targetFields,
     });
   }
 

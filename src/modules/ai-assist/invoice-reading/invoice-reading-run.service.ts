@@ -5,7 +5,7 @@ import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
-import { fold } from '../invocation/text-fold.policy';
+import { fold, stripMarks } from '../invocation/text-fold.policy';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import {
@@ -301,12 +301,40 @@ export class InvoiceReadingRunService {
       lines.map((line) => line.planId),
       tx,
     );
-    const names = new Map(plans.map((plan) => [plan.planId, fold(plan.planName, true).trim()]));
+    const exactNames = new Map(plans.map((plan) => [plan.planId, fold(plan.planName, true).trim()]));
+    const foldedNames = new Map(plans.map((plan) => [plan.planId, stripMarks(fold(plan.planName, true)).trim()]));
+    const assignedCount = new Map<string, number>();
     for (const line of fields.lines) {
-      if (!line.description.value) continue;
-      const description = fold(line.description.value, true).trim();
-      const matches = lines.filter((item) => names.get(item.planId) === description);
-      if (matches.length === 1) line.subscriptionLineId = matches[0].id;
+      const candidate = this.matchSubscriptionLine(line, lines, exactNames, foldedNames);
+      if (candidate) {
+        line.subscriptionLineId = candidate;
+        assignedCount.set(candidate, (assignedCount.get(candidate) ?? 0) + 1);
+      }
     }
+    for (const line of fields.lines) {
+      if (line.subscriptionLineId && (assignedCount.get(line.subscriptionLineId) ?? 0) > 1) {
+        delete line.subscriptionLineId;
+      }
+    }
+  }
+
+  private matchSubscriptionLine(
+    line: ReturnType<typeof emptyInvoice>['lines'][number],
+    openLines: ReadonlyArray<{ id: string; planId: string }>,
+    exactNames: ReadonlyMap<string, string>,
+    foldedNames: ReadonlyMap<string, string>,
+  ): string | null {
+    if (!line.description.value) return null;
+    if (line.amount.value !== null && Number(line.amount.value) <= 0) return null;
+    const description = fold(line.description.value, true).trim();
+    const exact = openLines.filter((item) => exactNames.get(item.planId) === description);
+    if (exact.length === 1) return exact[0].id;
+    const foldedDesc = stripMarks(description);
+    if (!foldedDesc) return null;
+    const contained = openLines.filter((item) => {
+      const name = foldedNames.get(item.planId);
+      return Boolean(name) && (foldedDesc.includes(name!) || name!.includes(foldedDesc));
+    });
+    return contained.length === 1 ? contained[0].id : null;
   }
 }

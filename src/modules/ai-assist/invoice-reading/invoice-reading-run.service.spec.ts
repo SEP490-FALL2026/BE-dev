@@ -179,4 +179,79 @@ describe('invoice reading worker', () => {
     await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
     expect(readInvoice).not.toHaveBeenCalled();
   });
+
+  it('suggests subscription lines by accent-folded containment and drops duplicate plan matches', async () => {
+    const linesOfSubscription = jest.fn().mockResolvedValue([
+      { id: 'line-1', organizationId: 'org', planId: 'plan-1', closedOn: null },
+      { id: 'line-2', organizationId: 'org', planId: 'plan-2', closedOn: null },
+    ]);
+    const getPlanSummaries = jest.fn().mockResolvedValue([
+      { planId: 'plan-1', planName: 'Gói Standard' },
+      { planId: 'plan-2', planName: 'Visio' },
+    ]);
+    const service = new InvoiceReadingRunService(
+      { getPlanSummaries } as unknown as CatalogApi,
+      {} as unknown as IdentityAccessApi,
+      {} as unknown as OperatingParametersApi,
+      {} as unknown as ProviderModeService,
+      {} as unknown as InvoiceReadingRepo,
+      {} as unknown as AiServiceClients,
+      {} as unknown as InvoiceReadingInvocationService,
+      { linesOfSubscription } as unknown as SubscriptionPeriodApi,
+    );
+    const fields = {
+      fields: {
+        vendorInvoiceNumber: { status: 'NOT_FOUND', value: null },
+        issuedOn: { status: 'NOT_FOUND', value: null },
+        servicePeriodMonth: { status: 'NOT_FOUND', value: null },
+        quantity: { status: 'NOT_FOUND', value: null },
+        unitPriceOriginal: { status: 'NOT_FOUND', value: null },
+        currency: { status: 'NOT_FOUND', value: null },
+        netAmount: { status: 'NOT_FOUND', value: null },
+        taxTotal: { status: 'NOT_FOUND', value: null },
+        deductibleTax: { status: 'MANUAL_ONLY', value: null },
+        nonDeductibleTax: { status: 'MANUAL_ONLY', value: null },
+        paymentSource: { status: 'MANUAL_ONLY', value: null },
+      },
+      lines: [
+        {
+          description: { status: 'VERIFIED', value: 'Phi Goi Standard (10 seats)' },
+          quantity: { status: 'VERIFIED', value: '10' },
+          unitPrice: { status: 'VERIFIED', value: '12' },
+          amount: { status: 'VERIFIED', value: '120' },
+          period: { status: 'NOT_FOUND', value: null },
+        },
+        {
+          description: { status: 'VERIFIED', value: 'Visio Plan 1' },
+          quantity: { status: 'VERIFIED', value: '2' },
+          unitPrice: { status: 'VERIFIED', value: '5' },
+          amount: { status: 'VERIFIED', value: '10' },
+          period: { status: 'NOT_FOUND', value: null },
+        },
+        {
+          description: { status: 'VERIFIED', value: 'Visio extra seat' },
+          quantity: { status: 'VERIFIED', value: '1' },
+          unitPrice: { status: 'VERIFIED', value: '5' },
+          amount: { status: 'VERIFIED', value: '5' },
+          period: { status: 'NOT_FOUND', value: null },
+        },
+        {
+          description: { status: 'VERIFIED', value: 'Goi Standard credit' },
+          quantity: { status: 'NOT_FOUND', value: null },
+          unitPrice: { status: 'NOT_FOUND', value: null },
+          amount: { status: 'VERIFIED', value: '-12' },
+          period: { status: 'NOT_FOUND', value: null },
+        },
+      ],
+      taxLines: [],
+      checks: [],
+      textTruncated: false,
+    } as Parameters<InvoiceReadingRunService['addSubscriptionSuggestions']>[2];
+
+    await service.addSubscriptionSuggestions('org', 'sub-1', fields);
+    expect(fields.lines[0].subscriptionLineId).toBe('line-1');
+    expect(fields.lines[1].subscriptionLineId).toBeUndefined();
+    expect(fields.lines[2].subscriptionLineId).toBeUndefined();
+    expect(fields.lines[3].subscriptionLineId).toBeUndefined();
+  });
 });
