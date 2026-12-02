@@ -149,7 +149,7 @@ flowchart BT
   requests -->|43| identity_access
   requests -->|70| licensing
   requests -->|15| notifications
-  requests -->|14| operating_parameters
+  requests -->|15| operating_parameters
   requests -->|116| organization
   requests -->|46| policies
   usage -->|10| audit

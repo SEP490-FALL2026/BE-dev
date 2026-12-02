@@ -125,6 +125,12 @@ describe('operating parameter definitions (US-01-04)', () => {
 
   it('knows its own keys and nothing else', () => {
     expect(definitionOf('APPROVAL_SLA_WORKING_DAYS')?.unit).toBe('working days');
+    expect(definitionOf('GRANT_SLA_WORKING_DAYS')).toMatchObject({
+      group: 'WORKFLOW',
+      default: 2,
+      unit: 'working days',
+      shape: { kind: 'int', min: 1, max: 30 },
+    });
     expect(definitionOf('TIME_ZONE')).toBeUndefined();
     expect(validateParameterValue('TIME_ZONE', 'UTC', defaultValues())).toEqual({ ok: false, reason: 'UNKNOWN_KEY' });
   });
@@ -144,6 +150,7 @@ const OPTION_LABELS: Record<string, Record<string, string>> = {
 
 const EXPECTED_KEYS = [
   'APPROVAL_SLA_WORKING_DAYS',
+  'GRANT_SLA_WORKING_DAYS',
   'BACKLOG_ALERT_THRESHOLD',
   'SPEND_SUBMISSION_WAIT_WORKING_DAYS',
   'REQUEST_OPEN_NEW_LIMIT',
@@ -233,6 +240,7 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
 
     expect(table).toEqual([
       'APPROVAL_SLA_WORKING_DAYS | Hạn xử lý một bước phê duyệt | WORKFLOW | working days | ngày làm việc',
+      'GRANT_SLA_WORKING_DAYS | Hạn cấp quyền sau khi phê duyệt | WORKFLOW | working days | ngày làm việc',
       'BACKLOG_ALERT_THRESHOLD | Ngưỡng tồn đọng bước phê duyệt | WORKFLOW | steps | bước',
       'SPEND_SUBMISSION_WAIT_WORKING_DAYS | Hạn chờ trình duyệt chi | WORKFLOW | working days | ngày làm việc',
       'REQUEST_OPEN_NEW_LIMIT | Số Request cấp mới tối đa mỗi tuần của một người | WORKFLOW | requests | Request',

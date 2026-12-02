@@ -29,6 +29,7 @@ interface Domain {
 const VARIANT_DOMAINS: Readonly<Record<string, Domain>> = {
   'DEPARTMENT_SOFTWARE_PROPOSAL_DECIDED.decision': { values: ['ACCEPTED', 'REJECTED'] },
   'DEPARTURE_ACCESS_BLOCKED.audience': { values: ['SUPER_ADMIN', 'IT_ADMIN', 'SUPER_ADMIN_AND_IT_ADMIN'] },
+  'GRANT_SLA_REMINDER.cause': { values: ['NO_HOLDER'] },
   'GRANT_TASK_CANCELLED.audience': { values: ['IT_ADMIN', 'SUPER_ADMIN'], viaOtherwise: ['IT_ADMIN'] },
   'IT_ADMIN_SELF_EXECUTED.taskKind': { values: ['GRANT', 'REVOKE', 'EXTEND'] },
   'LICENSE_EXPIRY_REMINDER.audience': { values: ['EMPLOYEE', 'HEAD', 'IT_ADMIN'] },

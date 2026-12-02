@@ -17,7 +17,7 @@ import {
 export const SLA_STEP_KINDS = ['NEED', 'IT_ASSESSMENT', 'SPEND_APPROVAL'] as const;
 export type SlaStepKind = (typeof SLA_STEP_KINDS)[number];
 
-export type SlaSubjectKind = 'STEP' | 'SPEND_QUEUE';
+export type SlaSubjectKind = 'STEP' | 'SPEND_QUEUE' | 'GRANT';
 /** `REQUESTER` is told with the holder of a need step that is late (`QĐ-100j`); `FINANCE_QUESTION` is read from reminders of before. */
 export type SlaReminderRole = 'HOLDER' | 'SUPERIOR' | 'REQUESTER' | 'SUPER_ADMIN';
 
@@ -178,11 +178,31 @@ export function queueRecipientsOf(facts: QueueRecipientFacts): Recipient[] {
     : [{ employeeId: facts.superAdminEmployeeId, role: 'SUPER_ADMIN', cause: 'NO_HOLDER' }];
 }
 
+/** Who may be told that a grant is overdue (`TC-1007`): acting IT Admins of the department, or the Super Admin. */
+export interface GrantRecipientFacts {
+  itAdminEmployeeIds: readonly string[];
+  superAdminEmployeeId: string | null;
+}
+
+/** Acting IT Admins of the department as `HOLDER`, or the Super Admin as `SUPER_ADMIN` with `NO_HOLDER`. */
+export function grantRecipientsOf(facts: GrantRecipientFacts): Recipient[] {
+  if (facts.itAdminEmployeeIds.length > 0) {
+    return withoutRepeats(
+      facts.itAdminEmployeeIds.map((employeeId) => ({ employeeId, role: 'HOLDER' as const, cause: null })),
+    );
+  }
+
+  return facts.superAdminEmployeeId === null
+    ? []
+    : [{ employeeId: facts.superAdminEmployeeId, role: 'SUPER_ADMIN', cause: 'NO_HOLDER' }];
+}
+
 /** The code of the notice a part of a reminder gives. */
 export type ReminderNoticeCode =
-  'STEP_SLA_REMINDER' | 'STEP_SLA_ESCALATION' | 'STEP_SLA_NO_SUPERIOR' | 'SPEND_QUEUE_REMINDER';
+  'STEP_SLA_REMINDER' | 'STEP_SLA_ESCALATION' | 'STEP_SLA_NO_SUPERIOR' | 'SPEND_QUEUE_REMINDER' | 'GRANT_SLA_REMINDER';
 
 export function noticeCodeOf(subject: SlaSubjectKind, role: SlaReminderRole): ReminderNoticeCode {
+  if (subject === 'GRANT') return 'GRANT_SLA_REMINDER';
   if (subject === 'SPEND_QUEUE') return 'SPEND_QUEUE_REMINDER';
   if (role === 'HOLDER' || role === 'REQUESTER') return 'STEP_SLA_REMINDER';
 
@@ -197,6 +217,9 @@ export interface ReminderNoticeFacts {
   ageWorkingDays: number;
   overdueWorkingDays: number;
   holderEmployeeId: string | null;
+  dueOn?: BusinessDate;
+  departmentId?: string;
+  beneficiaryCount?: number;
 }
 
 /**
@@ -235,6 +258,16 @@ export function noticeParamsOf(
       };
     case 'SPEND_QUEUE_REMINDER':
       return { requestId: facts.requestId, ...numbers, cause };
+    case 'GRANT_SLA_REMINDER':
+      return {
+        requestId: facts.requestId,
+        dueOn: facts.dueOn ?? null,
+        overdueWorkingDays: facts.overdueWorkingDays,
+        reminderNumber: facts.reminderNumber,
+        departmentId: facts.departmentId ?? null,
+        beneficiaryCount: facts.beneficiaryCount ?? 1,
+        cause,
+      };
   }
 }
 

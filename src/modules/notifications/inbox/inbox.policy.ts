@@ -84,6 +84,15 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   STEP_SLA_ESCALATION: [...STEP, ...REMINDER_NUMBERS, 'holderEmployeeId'],
   STEP_SLA_NO_SUPERIOR: [...STEP, ...REMINDER_NUMBERS, 'holderEmployeeId', 'cause'],
   SPEND_QUEUE_REMINDER: ['requestId', ...REMINDER_NUMBERS, 'cause'],
+  GRANT_SLA_REMINDER: [
+    'requestId',
+    'dueOn',
+    'overdueWorkingDays',
+    'reminderNumber',
+    'departmentId',
+    'beneficiaryCount',
+    'cause',
+  ],
   FINANCE_QUESTION_REMINDER: [...STEP, 'questionId', ...REMINDER_NUMBERS],
   STEP_BACKLOG_ALERT: ['holderEmployeeId', 'openCount', 'threshold', 'oldestAgeWorkingDays'],
   // A step of a request, or a budget version or a renewal that waits for the spending approver (`D-S16`): ids and the year only.

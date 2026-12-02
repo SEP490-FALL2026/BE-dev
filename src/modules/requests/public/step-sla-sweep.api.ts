@@ -8,6 +8,7 @@ export interface StepSlaSweepResult {
   workingDay: boolean;
   stepsReminded: number;
   queueReminded: number;
+  grantsReminded: number;
   backlogAlerts: number;
   failed: number;
 }
@@ -31,7 +32,7 @@ export class StepSlaSweepApi {
     const reminders = await this.steps.sweep(now).catch((error: unknown) => {
       failure = error;
 
-      return { workingDay: false, stepsReminded: 0, queueReminded: 0, failed: 0 };
+      return { workingDay: false, stepsReminded: 0, queueReminded: 0, grantsReminded: 0, failed: 0 };
     });
     const alerts = await this.backlog.alert(now).catch((error: unknown) => {
       failure ??= error;
@@ -44,6 +45,7 @@ export class StepSlaSweepApi {
       workingDay: reminders.workingDay,
       stepsReminded: reminders.stepsReminded,
       queueReminded: reminders.queueReminded,
+      grantsReminded: reminders.grantsReminded,
       backlogAlerts: alerts.alerted,
       failed: reminders.failed + alerts.failed,
     };
