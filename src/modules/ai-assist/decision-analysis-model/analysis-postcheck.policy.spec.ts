@@ -1,4 +1,5 @@
 import type { AnalysisContextV2, AnalysisParsedV2 } from '../ai-service/ai-contract-v2.types';
+import { findingsOf } from '../decision-analysis/rules/analysis-findings.policy';
 import { postCheck } from './analysis-postcheck.policy';
 
 const wire: AnalysisContextV2 = {
@@ -464,5 +465,116 @@ describe('analysis postcheck', () => {
       pairs: { P01: { relation: 'DISTINCT', quoteA, quoteB } },
     });
     expect(result?.pairs.P01).toEqual({ relation: 'ONE_MISSING', quoteA, quoteB });
+  });
+
+  describe('plan-prefix anchors in model CONSISTENT and CONTRADICTS readings', () => {
+    const check = (
+      softwareName: string,
+      planName: string,
+      label: string,
+      reason: string,
+      relation: 'CONSISTENT' | 'CONTRADICTS',
+      quote: string,
+    ) => {
+      const context: AnalysisContextV2 = {
+        ...wire,
+        requests: [{ ...wire.requests[0], softwareName, planName, reason }],
+        facts: [{ ...wire.facts[0], label }],
+      };
+      return postCheck(context, {
+        ...fixture,
+        relations: { R001_F01: { relation, quote } },
+      })?.relations.R001_F01;
+    };
+
+    it('drops CONSISTENT for X08 "gọi Teams" so DUP_HELD stays ASK_MORE', () => {
+      const reason = 'Em có gọi Teams với khách hàng nhưng cần Figma để dựng wireframe cho cổng nội bộ.';
+      const reading = check('Figma', 'Professional', 'Canva (plan: Teams)', reason, 'CONSISTENT', reason);
+      expect(reading).toEqual({ relation: 'SILENT', quote: null });
+
+      const findings = findingsOf(
+        {
+          requestId: 'r-x08',
+          stepId: 's-x08',
+          role: 'NEED',
+          ticketId: null,
+          employeeId: 'ito1',
+          subjectKind: 'REQUEST',
+          planId: 'figma',
+          planName: 'Professional',
+          softwareName: 'Figma',
+          businessReason: reason,
+          replyNote: null,
+          quantity: 1,
+          facts: [
+            {
+              code: 'SAME_GROUP_HELD',
+              source: 'system',
+              label: 'Teams',
+              toolName: 'Canva',
+              observedAt: '2026-12-03T00:00:00Z',
+            },
+          ],
+          policyChecks: [],
+        },
+        { facts: [{ factCode: 'SAME_GROUP_HELD', relation: reading!.relation }] },
+      );
+      expect(findings.find((item) => item.code === 'DUP_HELD')?.level).toBe('ASK_MORE');
+    });
+
+    it('drops CONSISTENT for X02 "bạn team lead"', () => {
+      const reason = 'Em có bạn team lead đã dùng Jira nên cần để phối hợp xử lý sự cố.';
+      expect(check('Jira', 'Standard', 'GitHub (plan: Team)', reason, 'CONSISTENT', reason)).toEqual({
+        relation: 'SILENT',
+        quote: null,
+      });
+    });
+
+    it('keeps CONSISTENT for accented "gói Teams" (NFC and NFD)', () => {
+      const nfc = 'Em đang có gói Teams nhưng cần Figma để vẽ wireframe.';
+      const nfd = nfc.normalize('NFD');
+      expect(check('Figma', 'Professional', 'Canva (plan: Teams)', nfc, 'CONSISTENT', 'gói Teams')).toEqual({
+        relation: 'CONSISTENT',
+        quote: 'gói Teams',
+      });
+      expect(
+        check('Figma', 'Professional', 'Canva (plan: Teams)', nfd, 'CONSISTENT', 'gói Teams'.normalize('NFD')),
+      ).toEqual({
+        relation: 'CONSISTENT',
+        quote: 'gói Teams'.normalize('NFD'),
+      });
+    });
+
+    it('keeps CONSISTENT for accented "bản Team"', () => {
+      const reason = 'Em đang có bản Team của GitHub nhưng cần Jira để quản lý backlog.';
+      expect(check('Jira', 'Standard', 'GitHub (plan: Team)', reason, 'CONSISTENT', 'bản Team')).toEqual({
+        relation: 'CONSISTENT',
+        quote: 'bản Team',
+      });
+    });
+
+    it('drops CONSISTENT for unaccented "goi Teams"', () => {
+      const reason = 'Em dang co goi Teams nhung can Figma de ve wireframe.';
+      expect(check('Figma', 'Professional', 'Canva (plan: Teams)', reason, 'CONSISTENT', 'goi Teams')).toEqual({
+        relation: 'SILENT',
+        quote: null,
+      });
+    });
+
+    it('drops CONTRADICTS when the quote only matches unaccented "gọi Teams"', () => {
+      const reason = 'Em có gọi Teams với khách hàng nhưng không dùng công cụ thiết kế nào.';
+      expect(check('Figma', 'Professional', 'Canva (plan: Teams)', reason, 'CONTRADICTS', 'Em có gọi Teams')).toEqual({
+        relation: 'SILENT',
+        quote: null,
+      });
+    });
+
+    it('keeps CONSISTENT for non-prefix anchor "Canva Teams"', () => {
+      const reason = 'Em đang dùng Canva Teams nhưng cần Figma để dựng prototype.';
+      expect(check('Figma', 'Professional', 'Canva (plan: Teams)', reason, 'CONSISTENT', 'Canva Teams')).toEqual({
+        relation: 'CONSISTENT',
+        quote: 'Canva Teams',
+      });
+    });
   });
 });
