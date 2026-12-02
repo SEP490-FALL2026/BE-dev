@@ -295,15 +295,19 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 483 with the Finance reconciliation route (W5a B8) and the three decision-analysis routes (W5a B7), minus the three legacy summary operations (W5a T6): 482 + 1.
       // 484 with decision-analysis feedback (W5a B9).
       // 486 with two invoice-reading routes (W5a B11): 482 + 4 in all for wave 5.
-      expect(operations).toHaveLength(486);
+      // 488 with invoice-one-touch: purchaseInvoiceConfirmationChallengeCreate (B8) and exchangeRateList (B5).
+      expect(operations).toHaveLength(488);
       expect(missing).toEqual([]);
     });
 
-    it('QĐ-111an: says nothing of a rate, a conversion at a rate or a missing rate: every amount is in dong and nothing is converted', () => {
+    it('QĐ-111an: says nothing of a rate, a conversion at a rate or a missing rate outside invoice-one-touch FX routes', () => {
       const STALE =
         /RATE_MISSING|NO_RATE|EXCHANGE_RATE|exchange rate|at the rate|rate entered|rate missing|no rate for/i;
+      const FX_ALLOWED =
+        /exchange-rates|ExchangeRate|purchase-invoices|PurchaseInvoice|invoice-readings|InvoiceReading/;
       const stale: string[] = [];
       visit(document, '#', (node, at) => {
+        if (FX_ALLOWED.test(at)) return;
         for (const [key, value] of Object.entries(node)) {
           if (typeof value === 'string' && STALE.test(value)) stale.push(`${at}/${key}`);
         }

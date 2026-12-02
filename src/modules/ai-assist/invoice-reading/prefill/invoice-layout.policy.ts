@@ -126,7 +126,7 @@ function resolveSubscriptionD2(planLines: readonly ReadingLine[], currency: stri
   }
   const qtys = planLines.map((l) => positiveIntOf(l.quantity.value));
   if (qtys.some((q) => q === undefined)) return { mixed: true };
-  const sum = qtys.reduce((acc, q) => acc + q!, 0);
+  const sum = qtys.reduce<number>((acc, q) => acc + (q ?? 0), 0);
   return { quantity: sum, unitPrice: firstPrice, mixed: false };
 }
 

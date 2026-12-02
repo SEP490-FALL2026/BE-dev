@@ -7,6 +7,7 @@ import {
   GUARDED_SERVICE_UNAVAILABLE_RESPONSE,
   UNAUTHENTICATED_RESPONSE,
   VALIDATION_EXAMPLE,
+  fallbackExample,
 } from '../../../infrastructure/http/decorators/api-error-responses.decorator';
 import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-success-response.decorator';
 import { RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
@@ -83,8 +84,10 @@ export class PurchaseInvoiceDecisionsController {
     },
     {
       status: HttpStatus.TOO_MANY_REQUESTS,
-      description: 'Resend cooldown (60 s), per-invoice hourly limit (5), or per-account hourly limit (20) exceeded.',
-      examples: [EXAMPLES.SIGNING_CODE_RATE_LIMITED],
+      description:
+        'Resend cooldown (60 s), per-invoice hourly limit (5), or per-account hourly limit (20) exceeded (PURCHASE_INVOICE.SIGNING_CODE_RATE_LIMITED). ' +
+        'Too many requests to this route from this address also answer 429 (HTTP_TOO_MANY_REQUESTS).',
+      examples: [EXAMPLES.SIGNING_CODE_RATE_LIMITED, fallbackExample(HttpStatus.TOO_MANY_REQUESTS)],
     },
   )
   async createConfirmationChallenge(

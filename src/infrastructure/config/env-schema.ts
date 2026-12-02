@@ -76,6 +76,9 @@ export interface EnvironmentVariables
   SMTP_TLS: boolean;
   MAIL_ALLOWED_RECIPIENTS: string;
   MAIL_ALLOWED_RECIPIENT_DOMAINS: string;
+  EXCHANGE_RATE_SYNC_ENABLED: boolean;
+  EXCHANGE_RATE_JSON_URL: string;
+  EXCHANGE_RATE_XML_URL: string;
 }
 
 // Key order is the order Joi reports missing keys in, so it stays stable.
@@ -138,8 +141,25 @@ const environmentKeysSchema = Joi.object({
     otherwise: Joi.string().default('no-reply@localhost'),
   }),
   SMTP_TLS: Joi.boolean().default(false),
-  MAIL_ALLOWED_RECIPIENTS: Joi.string().trim().allow('').default(''),
+  MAIL_ALLOWED_RECIPIENTS: Joi.string()
+    .trim()
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.string().trim().min(1).required(),
+      otherwise: Joi.string().trim().allow('').default(''),
+    }),
   MAIL_ALLOWED_RECIPIENT_DOMAINS: Joi.string().trim().allow('').default(''),
+  EXCHANGE_RATE_SYNC_ENABLED: Joi.boolean().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.boolean().default(true),
+    otherwise: Joi.boolean().default(false),
+  }),
+  EXCHANGE_RATE_JSON_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('https://www.vietcombank.com.vn/api/exchangerates'),
+  EXCHANGE_RATE_XML_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx'),
 }).unknown(true);
 const environmentSchema = withRedisHostValidation(environmentKeysSchema);
 

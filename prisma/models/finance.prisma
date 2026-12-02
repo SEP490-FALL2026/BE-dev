@@ -1,5 +1,6 @@
 enum ExchangeRateSource {
   MANUAL
+  VCB
 }
 
 // Reference data: the currencies the system can price in, with their minor digits (ADR-0007). Seeded by migration.

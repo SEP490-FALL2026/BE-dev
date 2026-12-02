@@ -47,4 +47,17 @@ export const BUDGET_PARAMETER_DEFINITIONS = [
       'Working days after submission (excluding the submission day) that Finance has to confirm or return a purchase invoice before an overdue reminder fires.',
     source: 'QĐ-INV7',
   },
+  {
+    key: 'FX_CARD_FEE_BP',
+    label: 'Phí giao dịch ngoại tệ thẻ công ty',
+    group: 'BUDGET',
+    shape: { kind: 'int', min: 0, max: 500 },
+    default: 0,
+    unit: 'basis points',
+    unitLabel: 'điểm cơ bản',
+    description:
+      'Card foreign-exchange fee in basis points (0..500, e.g. 250 = 2.5%) added to converted VND prefill estimates for foreign-currency invoices.',
+    source: 'QĐ-INV3',
+    owner: 'FINANCE',
+  },
 ] as const;

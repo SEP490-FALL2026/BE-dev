@@ -7,11 +7,13 @@ import { QueueInfrastructureModule } from '../infrastructure/queue/queue-infrast
 import { RELAY_SOURCES, type RelaySource } from '../infrastructure/queue/relay-source.types';
 import { EmailDispatchLoop } from './email-dispatch.job';
 import { EmailQueueConsumer } from './email-queue.job';
+import { ExchangeRateSyncTimer } from './exchange-rate-sync.timer';
 import { NightlyMaintenanceScheduler } from './nightly-maintenance.job';
 import { NightlyMaintenanceRunner } from './nightly-maintenance.runner';
 import { NightlyMaintenanceTimer } from './nightly-maintenance.timer';
 import { OutboxRelayLoop } from './outbox-relay.job';
 import { RequestWorkLoop } from './request-work.job';
+import { FinanceModule } from '../modules/finance/finance.module';
 import { IdentityAccessFacadeModule } from '../modules/identity-access/identity-access-facade.module';
 import { IdentityAccessHousekeepingFacadeModule } from '../modules/identity-access/identity-access-housekeeping-facade.module';
 import { NotificationsModule } from '../modules/notifications/notifications.module';
@@ -24,6 +26,7 @@ const workerImports = [
   DatabaseModule,
   RuntimeDatabaseRoleModule,
   NotificationsModule,
+  FinanceModule,
   IdentityAccessFacadeModule,
   IdentityAccessHousekeepingFacadeModule,
   RequestsWorkFacadeModule,
@@ -34,7 +37,13 @@ class BullmqWorkerModule {}
 
 @Module({
   imports: workerImports,
-  providers: [EmailDispatchLoop, RequestWorkLoop, NightlyMaintenanceRunner, NightlyMaintenanceTimer],
+  providers: [
+    EmailDispatchLoop,
+    RequestWorkLoop,
+    NightlyMaintenanceRunner,
+    NightlyMaintenanceTimer,
+    ExchangeRateSyncTimer,
+  ],
 })
 export class WorkerModule {
   static forTransport(transport: 'bullmq' | 'poll'): DynamicModule {
@@ -48,6 +57,7 @@ export class WorkerModule {
         EmailQueueConsumer,
         NightlyMaintenanceRunner,
         NightlyMaintenanceScheduler,
+        ExchangeRateSyncTimer,
         RequestWorkLoop,
         {
           provide: RELAY_SOURCES,
