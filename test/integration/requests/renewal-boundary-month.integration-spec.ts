@@ -1,7 +1,12 @@
+import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { SeatMonthService } from '../../../src/modules/budgets/seat-month/seat-month.service';
+import { SubscriptionPeriodApi } from '../../../src/modules/catalog/public/subscription-period.api';
 import { LicensingSeatMonthApi } from '../../../src/modules/licensing/public/licensing-seat-month.api';
 import { StockSummaryQueryService } from '../../../src/modules/licensing/stock-summary/stock-summary-query.service';
+import { SubscriptionRenewalKpiService } from '../../../src/modules/licensing/subscription-renewal/kpi/subscription-renewal-kpi.service';
+import { SubscriptionLineTargetRepo } from '../../../src/modules/licensing/subscription-renewal/lines/subscription-line-target.repo';
 import { YearStartCommitmentsService } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.service';
+import { principalOf } from '../../support/builders/account.builder';
 import { enterEmployee } from '../../support/builders/organization.builder';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { ReturnHarness } from '../../support/return-harness';
@@ -24,13 +29,45 @@ function on(date: string): void {
   clock.mockResolvedValue(date);
 }
 
-async function newPool(): Promise<Pool> {
-  const subscriptionId = await h.subscription(20, 'K2', { startDate: '2026-09-01', monthlyPrice: COST });
+async function newPool(previousTarget?: number): Promise<Pool> {
+  const firstPeriod = await h.subscription(20, 'K2', {
+    startDate: previousTarget === undefined ? '2026-09-01' : '2026-08-01',
+    ...(previousTarget === undefined ? {} : { endDate: '2026-08-31' }),
+    monthlyPrice: COST,
+  });
+  const subscriptionId = previousTarget === undefined ? firstPeriod : await continuePool(firstPeriod, previousTarget);
   const planId = await h.planOf(subscriptionId);
   await h
     .declareTaxProfile((await h.vendorOf(planId)).id, [{ taxType: 'GTGT', ratePercent: '10', deductible: true }])
     .expect(200);
   return { subscriptionId, planId };
+}
+
+async function continuePool(previousSubscriptionId: string, target: number): Promise<string> {
+  const actor = await principalOf(h.ctx, h.it1.accessToken);
+  const periods = h.ctx.app.get(SubscriptionPeriodApi, { strict: false });
+  const targets = h.ctx.app.get(SubscriptionLineTargetRepo, { strict: false });
+  const [previous] = await periods.linesOfSubscription(previousSubscriptionId);
+  const startDate = '2026-09-01';
+  const next = await h.ctx.app.get(TransactionRunner, { strict: false }).run(async (tx) => {
+    await targets.lockOnce(tx, {
+      subscriptionLineId: previous.id,
+      renewalOn: startDate,
+      seatsNeeded: target,
+      target,
+      lockedBy: 'IT_ADMIN',
+      lockedAt: new Date('2026-08-30T10:00:00Z'),
+    });
+    return periods.recordNextPeriod(tx, actor, {
+      previousSubscriptionId,
+      lines: [{ previousLineId: previous.id, quantity: 20 }],
+      billingCycle: 'MONTHLY',
+      startDate,
+      autoRenew: false,
+      allowsMidTermReduction: false,
+    });
+  });
+  return next.subscriptionId;
 }
 
 async function unitOf(code: string): Promise<Unit> {
@@ -142,7 +179,7 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
     annual = h.ctx.app.get(YearStartCommitmentsService, { strict: false });
     await annual.run();
     pool = await newPool();
-    isolatedPool = await newPool();
+    isolatedPool = await newPool(0);
     sameMonth = await unitOf('F1-S1');
     late = await unitOf('F1-S5');
     crossing = await unitOf('F1-S2');
@@ -207,6 +244,27 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
     ]);
   });
 
+  it.each(['reject', 'withdraw'] as const)(
+    'keeps the original March slice when the continuation is %s',
+    async (action) => {
+      on('2027-02-25');
+      const { request } = await h.renewed(sameMonth.member.account, {
+        assignmentId: s1.assignmentId,
+        extensionMonths: 3,
+        businessReason: REASON,
+      });
+      if (action === 'reject') {
+        await h
+          .decide(request.id, { decision: 'REJECT', reason: 'No longer needed' }, sameMonth.head.account)
+          .expect(200);
+      } else {
+        await h.withdrawRequest(request.id, {}, sameMonth.member.account).expect(200);
+      }
+      expect(await commitmentsOf(request.id, 2027)).toEqual([]);
+      expect(await slicesOf(s1.requestId, 2027)).toContainEqual({ month: '2027-03-01', share: COST, applied: '0' });
+    },
+  );
+
   it('charges both parts of March to the original request and moves April to the renewal', async () => {
     on('2027-02-25');
     const renewed = await renew(sameMonth, s1.assignmentId);
@@ -224,6 +282,11 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
     expect(stock.items.map(({ stock: entry }) => entry)).toEqual([
       { kind: 'SEATS', purchased: 20, assigned: 1, free: 19, revoking: 0 },
     ]);
+    const kpi = await h.ctx.app
+      .get(SubscriptionRenewalKpiService, { strict: false })
+      .kpi4ForSubscription(isolatedPool.subscriptionId, ['2027-04-01']);
+    expect(kpi).toMatchObject({ totalSeatMonths: 19, totalAmountMinor: 19n * 600_000n });
+    expect(kpi.lines[0]).toMatchObject({ missedSeats: 20, months: [{ month: '2027-04-01', missedIdleSeatDays: 570 }] });
     expect(await charge('2027-03-01', isolatedPool.subscriptionId)).toEqual([
       { request_id: s1.requestId, amount: '270968', applied: '270968' },
       { request_id: s1.requestId, amount: '329032', applied: '329032' },
