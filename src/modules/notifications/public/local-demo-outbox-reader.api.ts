@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { LocalDemoOutboxRepo } from '../email/local-demo-outbox.repo';
 import { PayloadCipher } from '../email/payload-cipher.service';
 
@@ -7,7 +7,7 @@ import { PayloadCipher } from '../email/payload-cipher.service';
 export class LocalDemoOutboxReaderApi {
   constructor(
     private readonly outbox: LocalDemoOutboxRepo,
-    @Optional() private readonly cipher: PayloadCipher | null = null,
+    @Optional() @Inject(PayloadCipher) private readonly cipher: PayloadCipher | null = null,
   ) {}
 
   async readSigningCode(outboxId: string): Promise<string> {
