@@ -128645,6 +128645,14 @@
                             "IMPORT_SOURCE",
                             "PROVISIONING_EVIDENCE",
                             "ACCESS_CUT_EVIDENCE",
+                            "CANCELLATION_EVIDENCE",
+                            "ACCOUNT_LOCK_EVIDENCE",
+                            "MAILBOX_LOCK_EVIDENCE",
+                            "RENEWAL_EVIDENCE",
+                            "DEVICE_EVIDENCE",
+                            "SAAS_ISSUE_EVIDENCE",
+                            "LICENSE_KEY_EVIDENCE",
+                            "SEAT_CHANGE_EVIDENCE",
                             "COST_STATEMENT"
                           ]
                         },
@@ -128835,7 +128843,15 @@
               "SIGNATURE_RECORD",
               "IMPORT_SOURCE",
               "PROVISIONING_EVIDENCE",
-              "ACCESS_CUT_EVIDENCE"
+              "ACCESS_CUT_EVIDENCE",
+              "CANCELLATION_EVIDENCE",
+              "ACCOUNT_LOCK_EVIDENCE",
+              "MAILBOX_LOCK_EVIDENCE",
+              "RENEWAL_EVIDENCE",
+              "DEVICE_EVIDENCE",
+              "SAAS_ISSUE_EVIDENCE",
+              "LICENSE_KEY_EVIDENCE",
+              "SEAT_CHANGE_EVIDENCE"
             ]
           }
         },
@@ -128865,6 +128881,14 @@
                       "IMPORT_SOURCE",
                       "PROVISIONING_EVIDENCE",
                       "ACCESS_CUT_EVIDENCE",
+                      "CANCELLATION_EVIDENCE",
+                      "ACCOUNT_LOCK_EVIDENCE",
+                      "MAILBOX_LOCK_EVIDENCE",
+                      "RENEWAL_EVIDENCE",
+                      "DEVICE_EVIDENCE",
+                      "SAAS_ISSUE_EVIDENCE",
+                      "LICENSE_KEY_EVIDENCE",
+                      "SEAT_CHANGE_EVIDENCE",
                       "COST_STATEMENT"
                     ]
                   },
@@ -128942,6 +128966,14 @@
                       "IMPORT_SOURCE",
                       "PROVISIONING_EVIDENCE",
                       "ACCESS_CUT_EVIDENCE",
+                      "CANCELLATION_EVIDENCE",
+                      "ACCOUNT_LOCK_EVIDENCE",
+                      "MAILBOX_LOCK_EVIDENCE",
+                      "RENEWAL_EVIDENCE",
+                      "DEVICE_EVIDENCE",
+                      "SAAS_ISSUE_EVIDENCE",
+                      "LICENSE_KEY_EVIDENCE",
+                      "SEAT_CHANGE_EVIDENCE",
                       "COST_STATEMENT"
                     ]
                   },

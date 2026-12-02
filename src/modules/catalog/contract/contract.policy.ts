@@ -1,5 +1,11 @@
 import { pictureKindOf } from '../../../infrastructure/object-storage/picture-image';
-import { PROVISIONING_EVIDENCE_PURPOSES, type ProvisioningEvidencePurpose } from '../public/catalog.types';
+import {
+  IT_EVIDENCE_PURPOSES,
+  PROVISIONING_EVIDENCE_PURPOSES,
+  type EvidenceOwnerKind,
+  type EvidencePurpose,
+  type ProvisioningEvidencePurpose,
+} from '../public/catalog.types';
 import {
   ContractNameRequiredError,
   DocumentAlreadyAttachedError,
@@ -21,6 +27,7 @@ export const NEW_DOCUMENT_PURPOSES = [
   'SIGNATURE_RECORD',
   'IMPORT_SOURCE',
   ...PROVISIONING_EVIDENCE_PURPOSES,
+  ...IT_EVIDENCE_PURPOSES,
 ] as const;
 export type NewDocumentPurpose = (typeof NEW_DOCUMENT_PURPOSES)[number];
 /** The purposes a stored file has: `COST_STATEMENT` stays only so that a file kept before is still read; the database keeps the value. */
@@ -43,6 +50,14 @@ const PURPOSE_ROLES: Record<DocumentPurpose, readonly string[]> = {
   COST_STATEMENT: ['FINANCE'],
   PROVISIONING_EVIDENCE: ['IT_ADMIN'],
   ACCESS_CUT_EVIDENCE: ['IT_ADMIN'],
+  CANCELLATION_EVIDENCE: ['IT_ADMIN'],
+  ACCOUNT_LOCK_EVIDENCE: ['IT_ADMIN'],
+  MAILBOX_LOCK_EVIDENCE: ['IT_ADMIN'],
+  RENEWAL_EVIDENCE: ['IT_ADMIN'],
+  DEVICE_EVIDENCE: ['IT_ADMIN'],
+  SAAS_ISSUE_EVIDENCE: ['IT_ADMIN'],
+  LICENSE_KEY_EVIDENCE: ['IT_ADMIN'],
+  SEAT_CHANGE_EVIDENCE: ['IT_ADMIN'],
 };
 
 /** The purposes whose file is attached to a contract. */
@@ -54,7 +69,25 @@ const ATTACHES_TO_SIGNER: ReadonlySet<DocumentPurpose> = new Set(['SIGNATURE_REC
 /** A purchase document may also belong to the purchase invoice it came with (`PI-1`). */
 const ATTACHES_TO_PURCHASE_INVOICE: ReadonlySet<DocumentPurpose> = new Set(['PURCHASE_DOCUMENT']);
 
-const EVIDENCE_PURPOSES: ReadonlySet<DocumentPurpose> = new Set(PROVISIONING_EVIDENCE_PURPOSES);
+const EVIDENCE_PURPOSES: ReadonlySet<DocumentPurpose> = new Set([
+  ...PROVISIONING_EVIDENCE_PURPOSES,
+  ...IT_EVIDENCE_PURPOSES,
+]);
+
+const EVIDENCE_OWNER: Record<EvidencePurpose, EvidenceOwnerKind> = {
+  CANCELLATION_EVIDENCE: 'ACCESS_REQUEST',
+  ACCOUNT_LOCK_EVIDENCE: 'OFFBOARDING_CASE',
+  MAILBOX_LOCK_EVIDENCE: 'OFFBOARDING_CASE',
+  RENEWAL_EVIDENCE: 'SUBSCRIPTION_RENEWAL',
+  DEVICE_EVIDENCE: 'MANAGED_DEVICE',
+  SAAS_ISSUE_EVIDENCE: 'SAAS_ISSUE',
+  LICENSE_KEY_EVIDENCE: 'LICENSE_KEY',
+  SEAT_CHANGE_EVIDENCE: 'SUBSCRIPTION_LINE',
+};
+
+export function assertEvidenceOwnerPurpose(kind: EvidenceOwnerKind, purpose: EvidencePurpose): void {
+  if (EVIDENCE_OWNER[purpose] !== kind) throw new DocumentPurposeMismatchError();
+}
 
 /** What is kept: each type with the extensions that go with it. A name that says otherwise is refused. */
 const ALLOWED_TYPES = {

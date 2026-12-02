@@ -4,6 +4,9 @@ import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import {
   PROVISIONING_EVIDENCE_PURPOSES,
   PROVISIONING_EVIDENCE_LIST_MAX,
+  IT_EVIDENCE_PURPOSES,
+  type EvidenceOwner,
+  type EvidenceFile,
   type ProvisioningEvidenceFile,
 } from '../public/catalog.types';
 import type { DocumentPurpose, DocumentStatus } from './contract.policy';
@@ -151,6 +154,32 @@ export class DocumentRepo {
     await tx.documentAttachment.update({
       where: { id },
       data: { status: 'READY', provisioningTaskId, attachedAt: now },
+    });
+  }
+
+  async markAttachedToEvidenceOwner(tx: DbTx, id: string, owner: EvidenceOwner, now: Date): Promise<void> {
+    await tx.documentAttachment.update({
+      where: { id },
+      data: { status: 'READY', evidenceOwnerKind: owner.kind, evidenceOwnerId: owner.id, attachedAt: now },
+    });
+  }
+
+  async listReadyOfEvidenceOwner(owner: EvidenceOwner, tx?: DbTx): Promise<EvidenceFile[]> {
+    const rows = await (tx ?? this.prisma).documentAttachment.findMany({
+      where: { evidenceOwnerKind: owner.kind, evidenceOwnerId: owner.id, status: 'READY' },
+      select: { id: true, purpose: true, fileName: true, contentType: true, sizeBytes: true, attachedAt: true },
+      orderBy: [{ attachedAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(({ purpose, attachedAt, ...file }) => {
+      const evidencePurpose = IT_EVIDENCE_PURPOSES.find((value) => value === purpose);
+      if (!evidencePurpose || !attachedAt) throw new Error('Invalid READY evidence document');
+      return { ...file, purpose: evidencePurpose, attachedAt };
+    });
+  }
+
+  findReadyOfEvidenceOwner(owner: EvidenceOwner, id: string): Promise<DocumentRecord | null> {
+    return this.prisma.documentAttachment.findFirst({
+      where: { id, evidenceOwnerKind: owner.kind, evidenceOwnerId: owner.id, status: 'READY' },
     });
   }
 

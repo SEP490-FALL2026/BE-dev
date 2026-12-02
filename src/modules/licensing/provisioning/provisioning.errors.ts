@@ -1,3 +1,4 @@
+import { EvidenceFileInvalidError } from '../../../core/evidence/evidence.errors';
 import type { DocumentAttachProblem } from '../../catalog/public/catalog.errors';
 import type { K1ChecklistExpectation } from '../public/licensing.types';
 
@@ -61,9 +62,9 @@ export class ProvisioningNotInChargeError extends Error {
 }
 
 export type ProvisioningEvidenceFileProblem = 'TOO_MANY' | 'DUPLICATE' | DocumentAttachProblem;
-export class ProvisioningEvidenceFileInvalidError extends Error {
-  constructor(readonly problem: ProvisioningEvidenceFileProblem) {
-    super(`The evidence file is not valid (${problem}).`);
+export class ProvisioningEvidenceFileInvalidError extends EvidenceFileInvalidError<ProvisioningEvidenceFileProblem> {
+  constructor(problem: ProvisioningEvidenceFileProblem) {
+    super(problem, 'PROVISIONING_TASK.EVIDENCE_FILE_INVALID');
     this.name = 'ProvisioningEvidenceFileInvalidError';
   }
 }

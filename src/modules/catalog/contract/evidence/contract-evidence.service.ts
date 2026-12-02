@@ -1,0 +1,64 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { assertEvidenceFileList } from '../../../../core/evidence/evidence-files.policy';
+import { TransactionRunner, type DbTx } from '../../../../infrastructure/database/transaction-runner';
+import { OBJECT_STORAGE, type ObjectStoragePort } from '../../../../infrastructure/object-storage/object-storage.port';
+import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
+import { AuditApi } from '../../../audit/public/audit.api';
+import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
+import { catalogAuditEvent } from '../../catalog-audit-event.mapper';
+import type { EvidenceOwner, EvidencePurpose } from '../../public/catalog.types';
+import { DocumentPurposeMismatchError } from '../contract.errors';
+import { assertEvidenceOwnerPurpose } from '../contract.policy';
+import { attachDocumentsInOrder, requireDocumentOrganization, signDocumentLink } from '../document-attach-link.service';
+import { DocumentRepo } from '../document.repo';
+
+@Injectable()
+export class EvidenceDocumentService {
+  constructor(
+    private readonly documents: DocumentRepo,
+    private readonly organizationReads: OrganizationReadApi,
+    private readonly audit: AuditApi,
+    private readonly runner: TransactionRunner,
+    @Inject(OBJECT_STORAGE) private readonly storage: ObjectStoragePort,
+  ) {}
+
+  async attach(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    input: { owner: EvidenceOwner; purpose: EvidencePurpose; documentIds: readonly string[]; now?: Date },
+  ): Promise<void> {
+    assertEvidenceOwnerPurpose(input.owner.kind, input.purpose);
+    const documentIds = assertEvidenceFileList(input.documentIds, 3);
+    const organization = await requireDocumentOrganization(this.organizationReads, tx);
+    const now = input.now ?? new Date();
+    await attachDocumentsInOrder(tx, actor, this.documents, this.audit, {
+      organizationId: organization.id,
+      documentIds,
+      assertPurpose: (purpose) => {
+        if (purpose !== input.purpose) throw new DocumentPurposeMismatchError();
+      },
+      attach: (document) => this.documents.markAttachedToEvidenceOwner(tx, document.id, input.owner, now),
+      after: { evidenceOwnerKind: input.owner.kind, evidenceOwnerId: input.owner.id },
+    });
+  }
+
+  list(owner: EvidenceOwner, tx?: DbTx) {
+    return this.documents.listReadyOfEvidenceOwner(owner, tx);
+  }
+
+  async issueLink(actor: AuthenticatedPrincipal, input: { owner: EvidenceOwner; documentId: string }) {
+    const document = await this.documents.findReadyOfEvidenceOwner(input.owner, input.documentId);
+    if (!document) return null;
+    const organization = await requireDocumentOrganization(this.organizationReads);
+    const link = await signDocumentLink(this.storage, document);
+    await this.runner.run((tx) =>
+      this.audit.record(
+        tx,
+        catalogAuditEvent(actor, organization.id, 'DOCUMENT.LINK_ISSUED', 'DocumentAttachment', document.id, null, {
+          expiresAt: link.expiresAt.toISOString(),
+        }),
+      ),
+    );
+    return link;
+  }
+}

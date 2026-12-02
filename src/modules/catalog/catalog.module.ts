@@ -63,6 +63,7 @@ import { RequestableSoftwareController } from './requestable-software/requestabl
 import { RequestableSoftwareRepo } from './requestable-software/requestable-software.repo';
 import { RequestableSoftwareService } from './requestable-software/requestable-software.service';
 import { ProvisioningEvidenceDocumentService } from './contract/provisioning-evidence-document.service';
+import { EvidenceDocumentService } from './contract/evidence/contract-evidence.service';
 import { SeatTargetService } from './subscription/seat-target.service';
 import { SubscriptionFactsService } from './subscription/subscription-facts.service';
 import { SubscriptionNoticeService } from './subscription/subscription-notice.service';
@@ -251,6 +252,7 @@ import { WorkspacesController } from './workspace/workspaces.controller';
     SubscriptionPeriodService,
     SeatTargetService,
     ProvisioningEvidenceDocumentService,
+    EvidenceDocumentService,
     SeatOccupancyHook,
     SeatBaselinePhaseHook,
     ContractRepo,
