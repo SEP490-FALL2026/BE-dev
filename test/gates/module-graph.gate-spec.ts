@@ -75,6 +75,8 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'BudgetsModule: PendingSpendContributions',
   // QĐ-111ac: what a Cost Center carries into the year, added by the requests context from a dry run of the pass of 01/01.
   'BudgetsModule: CarriedOverContributions',
+  // Redesign W8 B1 (QĐ-104a): what an approval kept of the year after, bound by the requests context in every graph that reads the running cost of that year.
+  'BudgetsReadFacadeModule: NextYearKeptContributions',
   'BudgetsModule: CommitmentReleaseGuardHook',
   'BudgetsModule: CommitmentRequestFactsHook',
   // PI-1.7: the purchase invoice behind an invoice of a commitment (its label and how it was paid), bound by the requests context.

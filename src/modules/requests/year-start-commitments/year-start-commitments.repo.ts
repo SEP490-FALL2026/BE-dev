@@ -4,7 +4,7 @@ import { fromDateColumn, type BusinessDate } from '../../../core/business-date';
 import { DONG } from '../../../core/money/money';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { BillingCycleCode } from '../access-request/access-request.types';
-import { YEAR_START_REQUEST_STATES } from './year-start-commitments.policy';
+import { YEAR_START_REQUEST_STATES, isStalePerpetualGroup } from './year-start-commitments.policy';
 
 /** A request the pass may commit for, as it stands now (its row is locked until the transaction ends). */
 export interface YearStartCandidate {
@@ -219,6 +219,65 @@ export class YearStartCommitmentsRepo {
       monthlyPriceMinor: row.amount_currency === DONG ? row.monthly_price_minor : null,
       billingCycle: row.billing_cycle,
     }));
+  }
+
+  /**
+   * These requests as the pass would judge them, with the Cost Center each was approved in, read as they stand and locked by nobody: the paid ones
+   * approved as spend and not ended (the same rows `batchAfter` reads). A request that is not one is not in the answer.
+   */
+  async candidatesOfRequests(
+    tx: DbTx,
+    requestIds: readonly string[],
+  ): Promise<(YearStartCandidate & { costCenterId: string | null })[]> {
+    if (requestIds.length === 0) return [];
+    const rows = await tx.accessRequest.findMany({
+      where: {
+        id: { in: [...new Set(requestIds)] },
+        type: { in: ['GRANT', 'SERVICE_ACCOUNT', 'GROUP_GRANT', 'RENEWAL'] },
+        branch: { in: ['PAID_IN_CATALOG', 'NEW_SOFTWARE'] },
+        state: { in: [...YEAR_START_REQUEST_STATES] },
+        planId: { not: null },
+      },
+      select: {
+        id: true,
+        type: true,
+        state: true,
+        planId: true,
+        departmentId: true,
+        expectedEndDate: true,
+        termMonths: true,
+        budgetYear: true,
+        nextYearAmountMinor: true,
+        amountCurrency: true,
+        unitPriceMinor: true,
+        monthlyPriceMinor: true,
+        billingCycle: true,
+        costCenterId: true,
+      },
+    });
+
+    return rows.flatMap((row) =>
+      row.planId === null
+        ? []
+        : [
+            {
+              id: row.id,
+              type: row.type,
+              state: row.state as YearStartCandidate['state'],
+              planId: row.planId,
+              departmentId: row.departmentId,
+              expectedEndDate: row.expectedEndDate ? fromDateColumn(row.expectedEndDate) : null,
+              termMonths: row.termMonths,
+              budgetYear: row.budgetYear,
+              nextYearAmountMinor: row.nextYearAmountMinor,
+              amountCurrency: row.amountCurrency,
+              unitPriceMinor: row.unitPriceMinor,
+              monthlyPriceMinor: row.amountCurrency === DONG ? row.monthlyPriceMinor : null,
+              billingCycle: row.billingCycle,
+              costCenterId: row.costCenterId,
+            },
+          ],
+    );
   }
 
   /**
@@ -437,4 +496,28 @@ export class YearStartCommitmentsRepo {
       row.successorAssignmentId === null ? [] : [{ requestId: row.requestId, assignmentId: row.successorAssignmentId }],
     );
   }
+}
+
+/**
+ * What the approval kept of `year` for each person of the groups among these requests, in dong: the unheld lines of `year`, and for a group with no end
+ * approved before the year before, the latest unheld line of every earlier year. The one read of the pass of 01/01 and of the running cost of the year after.
+ */
+export async function keptLinesOfGroups(
+  repo: Pick<YearStartCommitmentsRepo, 'keptNextYearOfLines' | 'keptPerpetualLines'>,
+  tx: DbTx,
+  candidates: readonly YearStartCandidate[],
+  year: number,
+): Promise<Map<string, Map<string, bigint>>> {
+  const groups = candidates.filter((candidate) => candidate.type === 'GROUP_GRANT');
+  const kept = await repo.keptNextYearOfLines(
+    tx,
+    groups.map((group) => group.id),
+    year,
+  );
+  const stale = groups.filter((group) => isStalePerpetualGroup(group, year)).map((group) => group.id);
+  if (stale.length > 0) {
+    for (const [requestId, lines] of await repo.keptPerpetualLines(tx, stale, year)) kept.set(requestId, lines);
+  }
+
+  return kept;
 }

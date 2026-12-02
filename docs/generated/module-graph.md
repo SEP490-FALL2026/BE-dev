@@ -142,7 +142,7 @@ flowchart BT
   policies -->|2| notifications
   policies -->|7| organization
   requests -->|72| audit
-  requests -->|39| budgets
+  requests -->|42| budgets
   requests -->|62| catalog
   requests -->|2| devices
   requests -->|12| finance
