@@ -1,10 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { fromDateColumn } from '../../../../core/business-date';
 import { formatAmount } from '../../../../core/money/money';
 import type { EnvironmentVariables } from '../../../../infrastructure/config/env-schema';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../../audit/public/audit.api';
+import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
 import { NotificationsApi } from '../../../notifications/public/notifications.api';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
@@ -41,6 +43,7 @@ export class PurchaseInvoiceSigningVerifyService {
     private readonly notifications: NotificationsApi,
     private readonly audit: AuditApi,
     private readonly config: ConfigService<EnvironmentVariables, true>,
+    @Optional() private readonly catalog?: CatalogApi,
   ) {}
 
   async verifyChallenge(
@@ -197,7 +200,16 @@ export class PurchaseInvoiceSigningVerifyService {
     statement: string,
     decidedAt: Date,
   ): Promise<void> {
-    const submitterEmail = await this.identity.findLoginEmailOfEmployee(tx, row.submittedByEmployeeId);
+    const [submitterEmail, vendorName, exchange, org] = await Promise.all([
+      this.identity.findLoginEmailOfEmployee(tx, row.submittedByEmployeeId),
+      this.catalog ? this.catalog.getVendorName(row.vendorId) : Promise.resolve(null),
+      typeof this.signing.findExchangeRecord === 'function'
+        ? this.signing.findExchangeRecord(row.id, tx)
+        : Promise.resolve(null),
+      typeof this.organizationReads.getOrganization === 'function'
+        ? this.organizationReads.getOrganization(tx)
+        : Promise.resolve(null),
+    ]);
     const recipients = new Map<string, string>();
     recipients.set(challenge.sentTo.trim().toLowerCase(), challenge.sentTo);
     if (submitterEmail) {
@@ -207,7 +219,9 @@ export class PurchaseInvoiceSigningVerifyService {
     const payload = {
       purchaseInvoiceId: row.id,
       vendorInvoiceNumber: row.number,
+      vendorName: vendorName ?? '',
       netAmountVnd: formatAmount(row.netMinor, 0),
+      exchangeSummary: formatExchangeSummary(exchange),
       statement,
       statementVersion: challenge.statementVersion,
       signerFullName: signer.fullName,
@@ -215,6 +229,7 @@ export class PurchaseInvoiceSigningVerifyService {
       signerRole: 'FINANCE',
       verifiedEmail: challenge.sentTo,
       decidedAt: decidedAt.toISOString(),
+      timeZone: org?.timeZone ?? 'Asia/Ho_Chi_Minh',
     };
     for (const recipient of recipients.values()) {
       await this.notifications.enqueueEmail(tx, {
@@ -227,4 +242,18 @@ export class PurchaseInvoiceSigningVerifyService {
       });
     }
   }
+}
+
+function formatExchangeSummary(
+  exchange: {
+    currency: string;
+    rate: { toFixed(): string };
+    rateDate: Date;
+    source: string;
+    cardFeeBp: number;
+  } | null,
+): string {
+  if (!exchange) return '';
+  const feeSuffix = exchange.cardFeeBp > 0 ? `, +${(exchange.cardFeeBp / 100).toFixed(2)}%` : '';
+  return `${exchange.currency.trim()} ${exchange.rate.toFixed()} (${fromDateColumn(exchange.rateDate)}, ${exchange.source}${feeSuffix})`;
 }

@@ -8,6 +8,11 @@ import type { NotificationsApi } from '../../../notifications/public/notificatio
 import type { PurchaseInvoiceRepo } from '../purchase-invoice.repo';
 import type { PurchaseInvoiceSigningRepo } from './purchase-invoice-signing.repo';
 import { PurchaseInvoiceSigningService } from './purchase-invoice-signing.service';
+import { Prisma } from '../../../../generated/prisma/client';
+import type { CatalogApi } from '../../../catalog/public/catalog.api';
+import type { OrganizationReadApi } from '../../../organization/public/organization-read.api';
+import type { PurchaseInvoiceRow } from '../purchase-invoice.repo';
+import { PurchaseInvoiceSigningVerifyService } from './purchase-invoice-verify-signing.service';
 import { CURRENT_SIGNING_STATEMENT_VERSION, SIGNING_STATEMENTS } from './signing-statement.policy';
 
 const actor = {
@@ -131,5 +136,70 @@ describe('PurchaseInvoiceSigningService', () => {
       version: CURRENT_SIGNING_STATEMENT_VERSION,
       text: SIGNING_STATEMENTS[CURRENT_SIGNING_STATEMENT_VERSION],
     });
+  });
+
+  it('includes vendorName and exchangeSummary in signing code and signed receipt email payloads (M-6)', async () => {
+    const { service, enqueueEmail } = setup({
+      invoice: { ...submittedInvoice, vendorId: 'vendor-1' } as typeof submittedInvoice & { vendorId: string },
+    });
+    const catalog = { getVendorName: jest.fn().mockResolvedValue('Microsoft Vietnam') } as unknown as CatalogApi;
+    Object.assign(service, { catalog });
+
+    await service.issueChallenge(actor, 'inv-1');
+    expect(enqueueEmail.mock.calls[0][1].payload).toMatchObject({
+      vendorName: 'Microsoft Vietnam',
+      timeZone: 'Asia/Ho_Chi_Minh',
+    });
+
+    const receiptEnqueue = jest.fn().mockResolvedValue({ id: 'outbox-2' });
+    const verifyService = new PurchaseInvoiceSigningVerifyService(
+      {
+        createDecisionRecord: jest.fn().mockResolvedValue({ id: 'dec-1' }),
+        markConsumed: jest.fn().mockResolvedValue(undefined),
+        findExchangeRecord: jest.fn().mockResolvedValue({
+          currency: 'USD',
+          rate: new Prisma.Decimal('26350'),
+          rateDate: new Date(Date.UTC(2026, 11, 1)),
+          source: 'RATE_TABLE',
+          cardFeeBp: 250,
+        }),
+      } as unknown as PurchaseInvoiceSigningRepo,
+      {
+        getEmployee: jest.fn().mockResolvedValue({ fullName: 'Tran Thi Hoa', employeeCode: 'NV-FIN1' }),
+        getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }),
+      } as unknown as OrganizationReadApi,
+      { findLoginEmailOfEmployee: jest.fn().mockResolvedValue('it@acme.vn') } as unknown as IdentityAccessApi,
+      { enqueueEmail: receiptEnqueue } as unknown as NotificationsApi,
+      { record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditApi,
+      { get: () => 'test-pepper' } as unknown as ConfigService<EnvironmentVariables, true>,
+      catalog,
+    );
+
+    await verifyService.recordConfirmedDecision(
+      {} as never,
+      actor,
+      {
+        id: 'inv-1',
+        organizationId: 'org-1',
+        vendorId: 'vendor-1',
+        number: 'INV-2026-01',
+        netMinor: 2_635_000n,
+        submittedByEmployeeId: 'emp-it',
+      } as unknown as PurchaseInvoiceRow,
+      { id: 'chal-1', statementVersion: CURRENT_SIGNING_STATEMENT_VERSION, sentTo: 'finance@acme.vn' },
+      new Date('2026-12-02T10:00:00Z'),
+    );
+
+    expect(receiptEnqueue).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        template: 'PURCHASE_INVOICE_SIGNED_RECEIPT',
+        payload: expect.objectContaining({
+          vendorName: 'Microsoft Vietnam',
+          exchangeSummary: 'USD 26350 (2026-12-01, RATE_TABLE, +2.50%)',
+          timeZone: 'Asia/Ho_Chi_Minh',
+        }) as Record<string, unknown>,
+      }),
+    );
   });
 });

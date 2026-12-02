@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import { formatAmount } from '../../../../core/money/money';
@@ -7,8 +7,10 @@ import { TransactionRunner } from '../../../../infrastructure/database/transacti
 import { AccountRateLimiter } from '../../../../infrastructure/security/account-rate-limit';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../../audit/public/audit.api';
+import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
 import { NotificationsApi } from '../../../notifications/public/notifications.api';
+import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import { PurchaseInvoiceRefusedError } from '../purchase-invoice.errors';
 import { PurchaseInvoiceRepo } from '../purchase-invoice.repo';
 import { PurchaseInvoiceSigningRepo } from './purchase-invoice-signing.repo';
@@ -37,6 +39,14 @@ export interface IssuedSigningChallenge {
 
 @Injectable()
 export class PurchaseInvoiceSigningService {
+  @Optional()
+  @Inject(CatalogApi)
+  private readonly catalog?: CatalogApi;
+
+  @Optional()
+  @Inject(OrganizationReadApi)
+  private readonly organizationReads?: OrganizationReadApi;
+
   constructor(
     private readonly runner: TransactionRunner,
     private readonly invoices: PurchaseInvoiceRepo,
@@ -77,7 +87,7 @@ export class PurchaseInvoiceSigningService {
   private async createAndNotifyChallenge(
     tx: Parameters<PurchaseInvoiceSigningRepo['createChallenge']>[0],
     actor: AuthenticatedPrincipal,
-    row: { id: string; organizationId: string; number: string; netMinor: bigint },
+    row: { id: string; organizationId: string; vendorId: string; number: string; netMinor: bigint },
     pepper: string,
     now: Date,
   ): Promise<IssuedSigningChallenge> {
@@ -90,6 +100,10 @@ export class PurchaseInvoiceSigningService {
     const expiresAt = new Date(now.getTime() + SIGNING_CODE_TTL_MS);
     const resendAvailableAt = new Date(now.getTime() + SIGNING_CODE_RESEND_COOLDOWN_MS);
     const sentToMasked = maskEmail(email);
+    const [vendorName, org] = await Promise.all([
+      this.catalog ? this.catalog.getVendorName(row.vendorId) : Promise.resolve(null),
+      this.organizationReads ? this.organizationReads.getOrganization(tx) : Promise.resolve(null),
+    ]);
 
     const { id: emailOutboxId } = await this.notifications.enqueueEmail(tx, {
       organizationId: row.organizationId,
@@ -101,7 +115,9 @@ export class PurchaseInvoiceSigningService {
         code,
         expiresAt: expiresAt.toISOString(),
         vendorInvoiceNumber: row.number,
+        vendorName: vendorName ?? '',
         netAmountVnd: formatAmount(row.netMinor, 0),
+        timeZone: org?.timeZone ?? 'Asia/Ho_Chi_Minh',
         purchaseInvoiceId: row.id,
       },
     });
