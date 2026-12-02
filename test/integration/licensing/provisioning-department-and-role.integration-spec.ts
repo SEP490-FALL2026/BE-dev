@@ -246,7 +246,12 @@ describe('the grant of a seat and the work on a task: the department of the seat
       }
       const told = await notices(task.id);
       expect(told).toHaveLength(1);
-      expect(told[0].params).toEqual({ taskId: task.id, employeeId: selfEmployee });
+      expect(told[0].params).toEqual({
+        taskId: task.id,
+        employeeId: selfEmployee,
+        taskKind: 'GRANT',
+        planId: foreignSubscription.planId,
+      });
       expect(told[0].recipient_employee_id).toBe(h.seed.superAdmin.employeeId);
     });
   });

@@ -91,7 +91,9 @@ export class RenewalRecordTrail {
         subscriptionId: recorded.subscriptionId,
         choice: recorded.proposedChoice,
         quantity: recorded.proposedQuantity,
+        previousQuantity: period.purchasedQuantity,
         outcome: recorded.outcome?.kind ?? input.outcome,
+        renewalOn: recorded.proposedChoice === 'CANCEL' ? null : adjustment.end,
         nextSubscriptionId: recorded.outcome?.nextSubscriptionId ?? null,
         substitute: who.substitute,
       },
@@ -110,7 +112,14 @@ export class RenewalRecordTrail {
       recipients: [approver, await this.parties.itAdminOf(period, tx), finance].filter((person) => person !== null),
       code: 'SUBSCRIPTION_AUTO_RENEWAL_INCIDENT',
       subject: { type: 'SUBSCRIPTION', id: recorded.subscriptionId },
-      params: { subscriptionId: recorded.subscriptionId, baseDate: adjustment.end, renewalId: recorded.id },
+      params: {
+        subscriptionId: recorded.subscriptionId,
+        baseDate: adjustment.end,
+        renewalId: recorded.id,
+        purchasedQuantity: period.purchasedQuantity,
+        chosenQuantity: recorded.proposedQuantity,
+        responsibleItAdminEmployeeId: period.responsibleItAdminEmployeeId,
+      },
       eventKey: `subscription-incident:${recorded.id}`,
     });
   }

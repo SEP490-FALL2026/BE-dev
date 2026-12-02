@@ -260,14 +260,14 @@ describe('unplaced-work IT Admin designations across offboarding, revocation, re
       'UNPLACED_WORK_WAITING',
       `unplacedWork:PROVISIONING_TASK:${revTaskId}`,
     );
-    expect(taskWaiting).toEqual([
-      expect.objectContaining({
-        recipient_employee_id: h.sa.employeeId,
-        subject_type: null,
-        subject_id: null,
-        params: { workKind: 'PROVISIONING_TASK', workId: revTaskId, employeeId: binh.employeeId },
-      }),
-    ]);
+    expect(taskWaiting).toHaveLength(1);
+    expect(taskWaiting[0]).toMatchObject({
+      recipient_employee_id: h.sa.employeeId,
+      subject_type: null,
+      subject_id: null,
+      params: { workKind: 'PROVISIONING_TASK', workId: revTaskId, employeeId: binh.employeeId },
+    });
+    expect(typeof taskWaiting[0].params.planId).toBe('string');
 
     // Before designation for the revocation task, IT B cannot see it in MINE or claim/complete it.
     expect(

@@ -73,6 +73,7 @@ export const IN_APP_NOTIFICATION_CODES = [
   'STEP_SLA_ESCALATION',
   'STEP_SLA_NO_SUPERIOR',
   'SPEND_QUEUE_REMINDER',
+  // Read only — nothing writes it any more.
   'FINANCE_QUESTION_REMINDER',
   'STEP_BACKLOG_ALERT',
   'CONTROLLED_WAIT_ALERT',
@@ -170,11 +171,14 @@ export const IN_APP_NOTIFICATION_CODES = [
   // The revocation of a seat that is coming, told to the person who holds it, and one that no longer applies (`BR-MF5-04`, `US-10-06` AC-2).
   'REVOCATION_UPCOMING',
   'REVOCATION_CANCELLED',
+  // A new revocation task opened by a return or a ghost-seat reclaim, told to the acting IT Admins of the holder's department (or Super Admin fallback).
+  'REVOCATION_TASK_OPENED',
   // The renewal of a subscription (EP-11): the point of adjustment and its red alert, the quality of the contract data, the case and its deadline.
   'SUBSCRIPTION_RENEWAL_ALERT',
   'SUBSCRIPTION_RENEWAL_RED_ALERT',
   'SUBSCRIPTION_RENEWAL_KEPT',
   'SUBSCRIPTION_RENEWAL_DATA_QUALITY',
+  // Read only — nothing writes these any more (`QĐ-113g`, `QĐ-94c`).
   'SUBSCRIPTION_RENEWAL_PROPOSED',
   'SUBSCRIPTION_RENEWAL_DECIDED',
   'SUBSCRIPTION_RENEWAL_LATE',
@@ -205,6 +209,7 @@ export const IN_APP_NOTIFICATION_CODES = [
   'PURCHASE_INVOICE_RETURNED',
   'DEPARTMENT_SOFTWARE_PROPOSED',
   'DEPARTMENT_SOFTWARE_PROPOSAL_DECIDED',
+  // Read only — nothing writes it any more.
   'VENDOR_ADMINS_BELOW_MINIMUM',
   'WORKSPACE_ADMIN_NOT_WORKING',
   'DEPARTMENT_WITHOUT_HEAD',

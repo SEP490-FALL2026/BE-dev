@@ -1,5 +1,5 @@
 import type { NotificationIntent, StatusRule } from '../request-status.types';
-import { goneNotice, outcomeRecipients, requestOf, text } from './status-rule.policy';
+import { goneNotice, outcomeRecipients, requestOf, requestPeopleParams, text } from './status-rule.policy';
 
 /**
  * What became of one person of a request for a group, told to the requester and to that person alone (`US-05-15` AC-9): the events of
@@ -116,15 +116,21 @@ export const GROUP_RULES: Readonly<Record<string, StatusRule>> = {
   // The grant of this person had failed and they were withdrawn: the IT Admin has a task to close.
   'ACCESS_REQUEST.LINE_WITHDRAWAL_REQUESTED': {
     subject: 'ACCESS_REQUEST',
-    needs: ['REQUEST', 'IT_ADMIN'],
+    needs: ['REQUEST', 'IT_ADMIN', 'SUPER_ADMIN'],
     build: (event, facts): NotificationIntent[] => {
       const request = requestOf(facts);
+      const audience = facts.itAdminEmployeeId !== null ? 'IT_ADMIN' : 'SUPER_ADMIN';
 
       return [
         {
-          recipients: [facts.itAdminEmployeeId],
+          recipients: [facts.itAdminEmployeeId ?? facts.superAdminEmployeeId],
           code: 'WITHDRAWAL_AWAITING_IT_CLOSE',
-          params: { requestId: request.id, taskId: text(event.after, 'taskId') },
+          params: {
+            requestId: request.id,
+            taskId: text(event.after, 'taskId'),
+            ...requestPeopleParams(event, request),
+            audience,
+          },
         },
       ];
     },

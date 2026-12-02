@@ -1,6 +1,8 @@
 import {
+  DEPARTMENT_ID,
   PEOPLE,
   REQUEST_ID,
+  SELF_REQUEST_PEOPLE,
   delegatedFacts,
   event,
   facts,
@@ -26,7 +28,12 @@ describe('what the inbox tells the holder of a step that was opened again or ask
       );
 
       expect(told(planned)).toEqual([`${PEOPLE.itAdmin}:STEP_ASSIGNED`]);
-      expect(planned[0].params).toEqual({ requestId: REQUEST_ID, stepKind: 'IT_ASSESSMENT', cause: 'RESUBMITTED' });
+      expect(planned[0].params).toEqual({
+        requestId: REQUEST_ID,
+        stepKind: 'IT_ASSESSMENT',
+        cause: 'RESUBMITTED',
+        ...SELF_REQUEST_PEOPLE,
+      });
     });
 
     it('tells nobody of an assessment step that nobody holds', () => {
@@ -56,7 +63,12 @@ describe('what the inbox tells the holder of a step that was opened again or ask
       );
 
       expect(told(planned)).toEqual([`${PEOPLE.head}:STEP_ASSIGNED`, `${OTHER_HEAD}:STEP_ASSIGNED`]);
-      expect(planned[0].params).toEqual({ requestId: REQUEST_ID, stepKind: 'NEED', cause: 'RESUBMITTED' });
+      expect(planned[0].params).toEqual({
+        requestId: REQUEST_ID,
+        stepKind: 'NEED',
+        cause: 'RESUBMITTED',
+        ...SELF_REQUEST_PEOPLE,
+      });
     });
 
     it('does not tell the person who sent it again, even when they hold the step, and tells nobody of a step nobody holds', () => {
@@ -86,7 +98,15 @@ describe('what the inbox tells the holder of a step that was opened again or ask
       );
 
       expect(told(planned)).toEqual([`${PEOPLE.itAdmin}:STEP_ASSIGNED`]);
-      expect(planned[0].params).toEqual({ requestId: REQUEST_ID, stepKind: 'IT_ASSESSMENT', cause: 'SUBMITTED' });
+      expect(planned[0].params).toEqual({
+        requestId: REQUEST_ID,
+        stepKind: 'IT_ASSESSMENT',
+        cause: 'SUBMITTED',
+        requesterEmployeeId: PEOPLE.head,
+        beneficiaryEmployeeId: PEOPLE.requester,
+        moreBeneficiaries: 0,
+        departmentId: DEPARTMENT_ID,
+      });
     });
 
     it('says nothing when the assessment was asked for by the approval of the need, which already tells the IT Admin (row 2)', () => {

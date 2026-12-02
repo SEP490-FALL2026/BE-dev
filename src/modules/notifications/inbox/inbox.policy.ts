@@ -33,7 +33,15 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   REQUEST_RETURNED: ['requestId', 'by', 'reason'],
   REQUEST_IT_REJECTED: ['requestId', 'kind', 'reason', 'alternativePlanId', 'alternativeNote', 'noAlternative'],
   REQUEST_SPEND_APPROVED: ['requestId'],
-  REQUEST_READY_FOR_GRANT: ['requestId', 'beneficiaryCount'],
+  REQUEST_READY_FOR_GRANT: [
+    'requestId',
+    'beneficiaryCount',
+    'requesterEmployeeId',
+    'beneficiaryEmployeeId',
+    'moreBeneficiaries',
+    'departmentId',
+    'audience',
+  ],
   REQUEST_GRANTED: ['requestId', 'accessGuide', 'homepageUrl'],
   REQUEST_FAILED: ['requestId', 'contact'],
   REQUEST_WITHDRAWN: ['requestId', 'byRequester', 'reason'],
@@ -41,11 +49,35 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   REQUEST_CANCELLED: ['requestId', 'reasonKind'],
   REQUEST_WAITING_CONTROLLED: STEP,
   REQUEST_WAITING_ENDED: STEP,
-  STEP_ASSIGNED: ['requestId', 'stepKind', 'cause'],
-  STEP_CLOSED_BY_WITHDRAWAL: STEP,
-  WITHDRAWAL_AWAITING_IT_CLOSE: ['requestId', 'taskId'],
+  STEP_ASSIGNED: [
+    'requestId',
+    'stepKind',
+    'cause',
+    'requesterEmployeeId',
+    'beneficiaryEmployeeId',
+    'moreBeneficiaries',
+    'departmentId',
+  ],
+  STEP_CLOSED_BY_WITHDRAWAL: ['requestId', 'stepKind', 'requesterEmployeeId'],
+  WITHDRAWAL_AWAITING_IT_CLOSE: [
+    'requestId',
+    'taskId',
+    'requesterEmployeeId',
+    'beneficiaryEmployeeId',
+    'moreBeneficiaries',
+    'departmentId',
+    'audience',
+  ],
   COMMITMENT_RELEASED_BY_WITHDRAWAL: ['requestId'],
-  GRANT_TASK_CANCELLED: ['requestId', 'taskId'],
+  GRANT_TASK_CANCELLED: [
+    'requestId',
+    'taskId',
+    'requesterEmployeeId',
+    'beneficiaryEmployeeId',
+    'moreBeneficiaries',
+    'departmentId',
+    'audience',
+  ],
   // The reminders of a late step and of the queue of the head, and the alert of a backlog (`g5-step-sla-and-alerts`): ids, the kind
   // of step, how many reminders, how old and how late in working days, and the cause when the Super Admin is told. No figure of money.
   STEP_SLA_REMINDER: [...STEP, ...REMINDER_NUMBERS, 'recipientRole'],
@@ -81,7 +113,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   ABRUPT_DEPARTURE_RECORDED: ['employeeId', 'departmentId', 'effectiveOn'],
   ROLE_HOLDER_LEAVING: ['employeeId', 'departmentId', 'roleFlag', 'effectiveOn'],
   TRANSFER_REVIEW_DUE: ['employeeId', 'departmentId', 'dueOn'],
-  IT_ADMIN_SELF_EXECUTED: ['taskId', 'employeeId'],
+  IT_ADMIN_SELF_EXECUTED: ['taskId', 'employeeId', 'taskKind', 'planId'],
   // The budget loops: ids, the fiscal year, the decision and the reason already shown on the version or the request.
   // No key says a figure (the words of FIGURE_WORDS are refused for every code).
   BUDGET_VERSION_AWAITING_DECISION: ['versionId', 'costCenterId', 'year'],
@@ -131,7 +163,14 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   BUDGET_ADJUSTMENT_DECIDED: ['adjustmentId', 'year', 'kind', 'decision', 'costCenterId'],
   // The alerts of the rights (`a03-license-inbox-alerts`): the right, the person, the day and the role asked; never a key, an
   // account identifier, a price or the text of a note.
-  LICENSE_EXPIRY_REMINDER: ['assignmentId', 'holderEmployeeId', 'planId', 'expectedEndDate', 'audience'],
+  LICENSE_EXPIRY_REMINDER: [
+    'assignmentId',
+    'holderEmployeeId',
+    'planId',
+    'expectedEndDate',
+    'audience',
+    'departmentId',
+  ],
   RENEWAL_WINDOW_OPENED: ['assignmentId', 'holderEmployeeId', 'planId', 'expectedEndDate', 'opensOn', 'audience'],
   HANDOVER_CONFIRMATION_DUE: HANDOVER,
   HANDOVER_CONFIRMATION_OVERDUE: HANDOVER,
@@ -144,7 +183,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
     'fileId',
     'dueOn',
   ],
-  LEAVER_K1_ACCESS_RUNS_ON: ['taskId', 'assignmentId', 'employeeId', 'planId', 'accessUntil'],
+  LEAVER_K1_ACCESS_RUNS_ON: ['taskId', 'assignmentId', 'employeeId', 'planId', 'accessUntil', 'departmentId'],
   GHOST_SEAT_G2_DETECTED: ['recommendationId', 'employeeId', 'applicationId'],
   // Ids and a day only (the interface turns ids into names): the week key makes the notice one a week for each recipient.
   GHOST_SEAT_NEW: ['recommendationId', 'departmentId', 'weekKey'],
@@ -155,6 +194,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   GHOST_SEAT_EXEMPTION_ENDING: ['recommendationId', 'employeeId', 'applicationId', 'exemptUntil'],
   REVOCATION_UPCOMING: ['taskId', 'planId', 'applicationId', 'source', 'notBefore'],
   REVOCATION_CANCELLED: ['planId', 'applicationId', 'source'],
+  REVOCATION_TASK_OPENED: ['taskId', 'employeeId', 'planId', 'departmentId', 'source', 'notBefore', 'audience'],
   // The renewal of a subscription: ids, the milestone and where it comes from, the choice and when it is carried out. The
   // usage of the seats is only said to be available or not; no figure of money, no person but the recipient.
   // The point of adjustment (`SBF-20` §4.5): `baseDate` is the deadline of the period, `renewalOn` the day the next one begins, `commitment` MONTHLY or ANNUAL;
@@ -166,6 +206,9 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
     'renewalOn',
     'seatsNeeded',
     'commitment',
+    'purchasedQuantity',
+    'workspaceId',
+    'responsibleItAdminEmployeeId',
     'milestoneDays',
     'noticeBasis',
     'audience',
@@ -174,8 +217,17 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
     'usageData',
   ],
   // The red alert of a plan by the year with no outcome near its deadline, and the seats a plan by the month keeps when nothing was recorded before its payment day (`QĐ-103e`).
-  SUBSCRIPTION_RENEWAL_RED_ALERT: ['subscriptionId', 'baseDate', 'renewalOn', 'seatsNeeded'],
-  SUBSCRIPTION_RENEWAL_KEPT: ['subscriptionId', 'renewalOn', 'purchasedQuantity', 'seatsNeeded'],
+  SUBSCRIPTION_RENEWAL_RED_ALERT: [
+    'subscriptionId',
+    'baseDate',
+    'renewalOn',
+    'seatsNeeded',
+    'audience',
+    'purchasedQuantity',
+    'workspaceId',
+    'responsibleItAdminEmployeeId',
+  ],
+  SUBSCRIPTION_RENEWAL_KEPT: ['subscriptionId', 'renewalOn', 'purchasedQuantity', 'seatsNeeded', 'workspaceId'],
   SUBSCRIPTION_RENEWAL_DATA_QUALITY: ['subscriptionId', 'problem'],
   SUBSCRIPTION_RENEWAL_PROPOSED: ['renewalId', 'subscriptionId', 'choice'],
   SUBSCRIPTION_RENEWAL_DECIDED: ['renewalId', 'subscriptionId', 'choice', 'executionPoint'],
@@ -186,26 +238,35 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
     'subscriptionId',
     'choice',
     'quantity',
+    'previousQuantity',
     'outcome',
+    'renewalOn',
     'nextSubscriptionId',
     'substitute',
   ],
   // `renewalId` is the case that chose a smaller period when the vendor renewed more (`QĐ-106i`(4)); null when the sweep found it.
-  SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: ['subscriptionId', 'baseDate', 'renewalId'],
-  SUBSCRIPTION_EXPIRY_MARKED: ['subscriptionId', 'baseDate', 'endDate'],
+  SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: [
+    'subscriptionId',
+    'baseDate',
+    'renewalId',
+    'purchasedQuantity',
+    'chosenQuantity',
+    'responsibleItAdminEmployeeId',
+  ],
+  SUBSCRIPTION_EXPIRY_MARKED: ['subscriptionId', 'baseDate', 'endDate', 'responsibleItAdminEmployeeId'],
   // What the person is told before the usage of an application they hold is written (`US-08-05` AC-2): the application by id (the interface turns it into a name), what counts as activity,
   // the kinds of data, why, how long the usage is kept, and where to read it. Words and one number; never a name or a figure of money.
   USAGE_TRACKING_NOTICE: ['applicationId', 'activityDefinition', 'dataKinds', 'purpose', 'retentionMonths', 'viewPath'],
   // The application by id (the interface turns it into a name: no key may be a name), the source by its label, the last day the source covers and how old it is: words and days, no person.
-  USAGE_SOURCE_STALE: ['applicationId', 'source', 'coverageTo', 'freshnessDays'],
+  USAGE_SOURCE_STALE: ['applicationId', 'source', 'coverageTo', 'freshnessDays', 'audience'],
   // MF-2 (`QĐ-110b`–`QĐ-110e`): the people and the days of a departure, how many rights wait. `DEPARTURE_ACCESS_BLOCKED` is told at the block moment, once for
   // each `audience`: `SUPER_ADMIN` to mark the person as left; `IT_ADMIN` to **block** the company account (item 1a of `BM-08`: reset the password of the
   // mailbox and sign out every session; the mailbox is not locked yet, that is item 1b) and to open the revocation by `revocationDueOn`;
   // `SUPER_ADMIN_AND_IT_ADMIN` is the one notice of a Super Admin who must do both (no IT Admin of the department can act). `blockedOn` is the
   // first day the person is refused. `ACCOUNT_LOCK_OVERDUE` says item 1a of a departure blocked now was still not recorded at the end of the day `blockedOn`.
-  REVOCATION_OVERDUE: ['caseId', 'employeeId', 'dueOn', 'rightCount'],
+  REVOCATION_OVERDUE: ['caseId', 'employeeId', 'dueOn', 'rightCount', 'departmentId'],
   DEPARTURE_ACCESS_BLOCKED: ['caseId', 'employeeId', 'departmentId', 'blockedOn', 'revocationDueOn', 'audience'],
-  ACCOUNT_LOCK_OVERDUE: ['caseId', 'employeeId', 'blockedOn'],
+  ACCOUNT_LOCK_OVERDUE: ['caseId', 'employeeId', 'blockedOn', 'departmentId'],
   // MF-3 (`QĐ-110p`): the grace of a transfer; `audience` is the mover, a head or an IT Admin of one of the two departments.
   TRANSFER_GRACE_STARTED: ['transferId', 'employeeId', 'fromDepartmentId', 'toDepartmentId', 'graceEndsOn', 'audience'],
   TRANSFER_GRACE_ENDING: ['transferId', 'employeeId', 'graceEndsOn'],
@@ -213,7 +274,13 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   // A request closed because its beneficiary left or moved (`QĐ-110d`, `QĐ-110o`): `reasonKind` is DEPARTURE or TRANSFER.
   REQUEST_CANCELLED_BENEFICIARY_GONE: ['requestId', 'beneficiaryEmployeeId', 'reasonKind'],
   // The same, for the request the system left to the IT Admin because its grant is being carried out (`QĐ-110d`).
-  REQUEST_BENEFICIARY_GONE_IT_CHECK: ['requestId', 'beneficiaryEmployeeId', 'reasonKind'],
+  REQUEST_BENEFICIARY_GONE_IT_CHECK: [
+    'requestId',
+    'beneficiaryEmployeeId',
+    'reasonKind',
+    'departmentId',
+    'requesterEmployeeId',
+  ],
   // The purchase invoices of PI-1: the invoice is the subject; the request or subscription it is for tells where to read it.
   PURCHASE_INVOICE_SUBMITTED: ['purchaseInvoiceId', 'linkKind', 'servicePeriodMonth'],
   PURCHASE_INVOICE_CONFIRMED: ['purchaseInvoiceId', 'linkKind', 'servicePeriodMonth'],
@@ -282,7 +349,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   DEVICE_RETURN_OVERDUE: ['taskId', 'deviceId', 'assetCode', 'employeeId', 'dueOn'],
   DEVICE_RETURN_WAITING: ['taskId', 'deviceId', 'assetCode', 'employeeId', 'departmentId', 'dueOn'],
   // Unplaced-work IT Admin designations: waiting work for Super Admin and appointed notice for designee.
-  UNPLACED_WORK_WAITING: ['workKind', 'workId', 'employeeId'],
+  UNPLACED_WORK_WAITING: ['workKind', 'workId', 'employeeId', 'planId'],
   UNPLACED_WORK_DESIGNATED: ['designationId', 'workKind', 'workId', 'employeeId'],
 };
 

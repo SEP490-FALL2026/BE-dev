@@ -237,6 +237,7 @@ export const CODE_LABELS = {
         vi: 'chưa có IT Admin phụ trách phòng',
         en: 'no IT Admin is in charge of the department',
       },
+      // Legacy, read only (`QĐ-113g`).
       NO_HEAD: {
         vi: 'phòng sở hữu thuê bao chưa có trưởng phòng',
         en: 'the department that owns the subscription has no head',
@@ -373,6 +374,19 @@ export const CODE_LABELS = {
       IN_CHARGE_NOT_USABLE: {
         vi: 'IT Admin phụ trách hiện không thể xử lý công việc',
         en: 'the IT Admin in charge cannot currently act',
+      },
+    },
+  },
+  REVOCATION_TASK_OPENED: {
+    source: {
+      RETURN: { vi: 'nhân viên trả quyền', en: 'the holder returned it' },
+      MANAGER_NOT_NEEDED: {
+        vi: 'trưởng phòng xác nhận không còn cần',
+        en: 'the head confirmed it is no longer needed',
+      },
+      GHOST_SEAT: {
+        vi: 'trưởng phòng quyết thu hồi chỗ ít được sử dụng',
+        en: 'the head decided to reclaim a rarely used seat',
       },
     },
   },

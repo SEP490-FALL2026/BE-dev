@@ -71,12 +71,12 @@ export const MF1_SLA_TEXTS = {
     vi: {
       title: 'Bước quá hạn cần Super Admin xử lý',
       message:
-        'Bước {stepKind:enum} của yêu cầu {requestId:name} đã quá hạn[ {overdueWorkingDays} ngày làm việc] (nhắc lần {reminderNumber}): {cause:enum}.',
+        'Bước {stepKind:enum} của yêu cầu {requestId:name}[ do {holderEmployeeId:name} phụ trách] đã quá hạn[ {overdueWorkingDays} ngày làm việc] (nhắc lần {reminderNumber}): {cause:enum}.',
     },
     en: {
       title: 'Overdue step needs the Super Admin',
       message:
-        'The {stepKind:enum} step of request {requestId:name} is overdue[ by {overdueWorkingDays} working days] (reminder {reminderNumber}): {cause:enum}.',
+        'The {stepKind:enum} step of request {requestId:name}[, held by {holderEmployeeId:name},] is overdue[ by {overdueWorkingDays} working days] (reminder {reminderNumber}): {cause:enum}.',
     },
   },
   SPEND_QUEUE_REMINDER: {

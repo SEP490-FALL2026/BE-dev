@@ -96,7 +96,7 @@ describe('LicensingAlerts', () => {
     expect(findUsableSuperAdminEmployeeId).not.toHaveBeenCalled();
   });
 
-  it('resolves placement across dates and delegates to itAdminOfDepartment in itAdminOfPerson', async () => {
+  it('resolves placement across dates and delegates to itAdminOfDepartment in placementOf', async () => {
     const { alerts, getEmployeePlacement } = setup({
       inCharge: 'it-1',
       substitute: 'sub-1',
@@ -104,7 +104,10 @@ describe('LicensingAlerts', () => {
       placements: { '2026-11-01': 'dept-1' },
     });
 
-    await expect(alerts.itAdminOfPerson('emp-1', ['2026-11-02', '2026-11-01'], TX)).resolves.toBe('sub-1');
+    await expect(alerts.placementOf('emp-1', ['2026-11-02', '2026-11-01'], TX)).resolves.toEqual({
+      departmentId: 'dept-1',
+      itAdminEmployeeId: 'sub-1',
+    });
     expect(getEmployeePlacement).toHaveBeenNthCalledWith(1, 'emp-1', '2026-11-02', TX);
     expect(getEmployeePlacement).toHaveBeenNthCalledWith(2, 'emp-1', '2026-11-01', TX);
   });

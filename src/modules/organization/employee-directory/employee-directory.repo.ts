@@ -117,6 +117,22 @@ export class EmployeeDirectoryRepo {
     return new Map(rows.map((row) => [row.id, row.fullName]));
   }
 
+  /** Full name with employee code (`Full Name (Code)`) for IT-facing notices, in one read; blank code falls back to full name. */
+  async labelsOf(ids: readonly string[], tx?: DbTx): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await (tx ?? this.prisma).employee.findMany({
+      where: { id: { in: [...ids] } },
+      select: { id: true, fullName: true, employeeCode: true },
+    });
+
+    return new Map(
+      rows.map((row) => {
+        const code = row.employeeCode.trim();
+        return [row.id, code ? `${row.fullName} (${code})` : row.fullName];
+      }),
+    );
+  }
+
   /**
    * Reads a page of employees and the total count inside a single RepeatableRead snapshot (API-LIST-DETAIL.1).
    */

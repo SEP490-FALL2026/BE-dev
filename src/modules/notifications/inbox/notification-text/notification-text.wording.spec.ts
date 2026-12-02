@@ -4,6 +4,8 @@ import {
   NOTIFICATION_TEXTS,
   renderNotificationText,
   renderTemplate,
+  templateBranches,
+  templateSyntaxIssues,
   templateVariables,
 } from './inbox-notification-text.policy';
 import type { NotificationLocale, NotificationTexts, TextTemplate } from './notification-text.types';
@@ -16,9 +18,6 @@ const ctx = (locale: NotificationLocale, params: Record<string, unknown>) => ({
   names: new Map<string, string>(),
   labelOf: () => undefined,
 });
-
-const branchesOf = (template: TextTemplate): string[] =>
-  typeof template === 'string' ? [template] : [...Object.values(template.cases), template.otherwise];
 
 type Labels = Record<string, Record<string, Record<NotificationLocale, string>>>;
 const sharedLabels = SHARED_LABELS as unknown as Labels;
@@ -52,7 +51,7 @@ describe('notification sentences: wording', () => {
     for (const [code, texts] of Object.entries(NOTIFICATION_TEXTS) as [string, NotificationTexts][]) {
       for (const locale of ['vi', 'en'] as const) {
         for (const part of ['title', 'message'] as const) {
-          for (const branch of branchesOf(texts[locale][part])) {
+          for (const branch of templateBranches(texts[locale][part])) {
             for (const sentence of expanded(branch, code, locale)) {
               // Only the English sentences have articles and a word that must not repeat (`\w` does not see Vietnamese letters).
               for (const [name, pattern] of BAD) {
@@ -110,5 +109,70 @@ describe('notification sentences: wording', () => {
     );
     expect(viLegacy.message).toContain('CC Engineering');
     expect(enLegacy.message).toContain('CC Engineering');
+  });
+
+  it('renders a variant nested in a case, and the outer otherwise when the outer key is absent', () => {
+    const nested: TextTemplate = {
+      by: 'commitment',
+      cases: {
+        MONTHLY: {
+          by: 'audience',
+          cases: { SUPER_ADMIN: 'SA {a} {b}' },
+          otherwise: 'IT {a}',
+        },
+      },
+      otherwise: 'Legacy {c}',
+    };
+
+    expect(renderTemplate(nested, ctx('en', { commitment: 'MONTHLY', audience: 'SUPER_ADMIN', a: '1', b: '2' }))).toBe(
+      'SA 1 2',
+    );
+    expect(renderTemplate(nested, ctx('en', { commitment: 'MONTHLY', audience: 'IT_ADMIN', a: '1' }))).toBe('IT 1');
+    expect(renderTemplate(nested, ctx('en', { commitment: 'MONTHLY', a: '1' }))).toBe('IT 1');
+    expect(renderTemplate(nested, ctx('en', { audience: 'SUPER_ADMIN', c: '3' }))).toBe('Legacy 3');
+  });
+
+  it('lists the variables of every leaf of a nested variant', () => {
+    const nested: TextTemplate = {
+      by: 'commitment',
+      cases: {
+        MONTHLY: {
+          by: 'audience',
+          cases: { SUPER_ADMIN: 'SA {a} {b}' },
+          otherwise: 'IT {a}',
+        },
+      },
+      otherwise: 'Legacy {c}',
+    };
+
+    expect(templateVariables(nested).map((v) => v.key)).toEqual(['a', 'b', 'a', 'c']);
+  });
+
+  it('refuses a variant nested deeper than one level', () => {
+    const tooDeep: TextTemplate = {
+      by: 'x',
+      cases: {
+        A: {
+          by: 'y',
+          cases: {
+            B: {
+              by: 'z',
+              cases: { C: 'deep' },
+              otherwise: 'd',
+            },
+          },
+          otherwise: 'e',
+        },
+      },
+      otherwise: 'f',
+    };
+
+    expect(templateSyntaxIssues(tooDeep).length).toBeGreaterThan(0);
+    for (const texts of Object.values(NOTIFICATION_TEXTS) as NotificationTexts[]) {
+      for (const locale of ['vi', 'en'] as const) {
+        expect(templateSyntaxIssues(texts[locale].title)).toEqual([]);
+        expect(templateSyntaxIssues(texts[locale].message)).toEqual([]);
+      }
+    }
   });
 });

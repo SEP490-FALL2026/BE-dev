@@ -130,13 +130,27 @@ export const LICENSING_TEXTS = {
   USAGE_SOURCE_STALE: {
     vi: {
       title: 'Báo cáo sử dụng đã cũ',
-      message:
-        'Nguồn "{source}" của {applicationId:name} chỉ có dữ liệu đến {coverageTo:date} (cũ {freshnessDays} ngày), nên chưa thể xác định chỗ nào không được dùng. Vui lòng nhập báo cáo mới.',
+      message: {
+        by: 'audience',
+        cases: {
+          SUPER_ADMIN:
+            'Nguồn "{source}" của {applicationId:name} chỉ có dữ liệu đến {coverageTo:date} (cũ {freshnessDays} ngày) và ứng dụng chưa có IT Admin phụ trách dùng được. Vui lòng đổi IT Admin phụ trách ứng dụng để người đó nhập báo cáo mới.',
+        },
+        otherwise:
+          'Nguồn "{source}" của {applicationId:name} chỉ có dữ liệu đến {coverageTo:date} (cũ {freshnessDays} ngày), nên chưa thể xác định chỗ nào không được dùng. Vui lòng nhập báo cáo mới.',
+      },
     },
     en: {
       title: 'Usage report is out of date',
-      message:
-        'The source "{source}" for {applicationId:name} only covers data up to {coverageTo:date} ({freshnessDays} days old), so unused seats cannot be determined yet. Please import a newer report.',
+      message: {
+        by: 'audience',
+        cases: {
+          SUPER_ADMIN:
+            'The source "{source}" for {applicationId:name} only covers data up to {coverageTo:date} ({freshnessDays} days old) and the application has no usable IT Admin in charge. Please change the IT Admin in charge of the application so they import a newer report.',
+        },
+        otherwise:
+          'The source "{source}" for {applicationId:name} only covers data up to {coverageTo:date} ({freshnessDays} days old), so unused seats cannot be determined yet. Please import a newer report.',
+      },
     },
   },
   LICENSE_EXPIRY_REMINDER: {
@@ -147,9 +161,9 @@ export const LICENSING_TEXTS = {
         cases: {
           EMPLOYEE:
             'Quyền dùng {planId:name} của bạn sẽ hết hạn vào {expectedEndDate:date}. Hãy gửi yêu cầu gia hạn nếu bạn vẫn cần dùng.',
-          HEAD: 'Quyền {planId:name} của {holderEmployeeId:name} sẽ hết hạn vào {expectedEndDate:date}.',
+          HEAD: 'Quyền {planId:name} của {holderEmployeeId:name} sẽ hết hạn vào {expectedEndDate:date}. Nếu nhân viên vẫn cần dùng, hãy nhắc nhân viên gửi Request tiếp tục sử dụng.',
           IT_ADMIN:
-            'Quyền {planId:name} của {holderEmployeeId:name} sẽ hết hạn vào {expectedEndDate:date}; quyền sẽ được thu hồi nếu không gia hạn.',
+            'Quyền {planId:name} của {holderEmployeeId:person}[, phòng {departmentId:name},] sẽ hết hạn vào {expectedEndDate:date}; quyền sẽ được thu hồi nếu không gia hạn.',
         },
         otherwise: 'Quyền {planId:name} của {holderEmployeeId:name} sẽ hết hạn vào {expectedEndDate:date}.',
       },
@@ -161,9 +175,9 @@ export const LICENSING_TEXTS = {
         cases: {
           EMPLOYEE:
             'Your access to {planId:name} ends on {expectedEndDate:date}. Send a renewal request if you still need it.',
-          HEAD: "{holderEmployeeId:name}'s access to {planId:name} ends on {expectedEndDate:date}.",
+          HEAD: "{holderEmployeeId:name}'s access to {planId:name} ends on {expectedEndDate:date}. If they still need it, remind them to send a request to continue using it.",
           IT_ADMIN:
-            "{holderEmployeeId:name}'s access to {planId:name} ends on {expectedEndDate:date}; it will be revoked unless renewed.",
+            "{holderEmployeeId:person}'s access to {planId:name}[ (department {departmentId:name})] ends on {expectedEndDate:date}; it will be revoked unless renewed.",
         },
         otherwise: "{holderEmployeeId:name}'s access to {planId:name} ends on {expectedEndDate:date}.",
       },
@@ -177,7 +191,7 @@ export const LICENSING_TEXTS = {
         cases: {
           EMPLOYEE:
             'Quyền dùng {planId:name} của bạn sẽ kết thúc vào {expectedEndDate:date}. Bạn có thể gửi yêu cầu gia hạn từ {opensOn:date}.',
-          HEAD: 'Quyền {planId:name} của {holderEmployeeId:name} sẽ kết thúc vào {expectedEndDate:date}; cửa sổ gửi yêu cầu gia hạn mở từ {opensOn:date}.',
+          HEAD: 'Quyền {planId:name} của {holderEmployeeId:name} sẽ kết thúc vào {expectedEndDate:date}; cửa sổ gửi yêu cầu gia hạn mở từ {opensOn:date}. Nếu nhân viên vẫn cần dùng, hãy nhắc nhân viên gửi Request tiếp tục sử dụng.',
         },
         otherwise:
           'Quyền {planId:name} của {holderEmployeeId:name} sẽ kết thúc vào {expectedEndDate:date}; cửa sổ gửi yêu cầu gia hạn mở từ {opensOn:date}.',
@@ -190,7 +204,7 @@ export const LICENSING_TEXTS = {
         cases: {
           EMPLOYEE:
             'Your access to {planId:name} ends on {expectedEndDate:date}. You can send a renewal request from {opensOn:date}.',
-          HEAD: "{holderEmployeeId:name}'s access to {planId:name} ends on {expectedEndDate:date}; the window to send a renewal request opens on {opensOn:date}.",
+          HEAD: "{holderEmployeeId:name}'s access to {planId:name} ends on {expectedEndDate:date}; the window to send a renewal request opens on {opensOn:date}. If they still need it, remind them to send a request to continue using it.",
         },
         otherwise:
           "{holderEmployeeId:name}'s access to {planId:name} ends on {expectedEndDate:date}; the window to send a renewal request opens on {opensOn:date}.",

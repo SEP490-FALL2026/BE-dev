@@ -106,7 +106,7 @@ flowchart BT
   licensing -->|21| identity_access
   licensing -->|13| notifications
   licensing -->|6| operating_parameters
-  licensing -->|73| organization
+  licensing -->|74| organization
   licensing -->|4| policies
   onboarding -->|2| catalog
   onboarding -->|2| data_import
@@ -117,7 +117,7 @@ flowchart BT
   operating_parameters -->|4| audit
   operating_parameters -->|6| organization
   optimization -->|7| audit
-  optimization -->|8| catalog
+  optimization -->|9| catalog
   optimization -->|9| identity_access
   optimization -->|25| licensing
   optimization -->|7| notifications

@@ -67,12 +67,13 @@ describe('RequestStatusRecipientsService acting IT Admin resolution (criterion (
     const holders = await service.holdersOf(['GRANT_IT_ADMINS'], request, '2026-11-24');
 
     expect(holders.grantItAdminEmployeeIds).toEqual(['it-1', 'it-sub']);
+    expect(holders.grantAudience).toBe('IT_ADMIN');
     expect(findUsableSuperAdminEmployeeId).not.toHaveBeenCalled();
     expect(findAllUsableItAdminEmployeeIds).not.toHaveBeenCalled();
   });
 
   it('falls back to Super Admin for GRANT_IT_ADMINS when no acting IT Admin exists', async () => {
-    const { service, findUsableSuperAdminEmployeeId, findAllUsableItAdminEmployeeIds } = setup({
+    const { service, itAdminsActingFor, findUsableSuperAdminEmployeeId, findAllUsableItAdminEmployeeIds } = setup({
       acting: { inCharge: null, substitute: null, defaultAssignee: null, actors: [] },
       superAdmin: 'sa-1',
     });
@@ -80,6 +81,8 @@ describe('RequestStatusRecipientsService acting IT Admin resolution (criterion (
     const holders = await service.holdersOf(['GRANT_IT_ADMINS'], request, '2026-11-24');
 
     expect(holders.grantItAdminEmployeeIds).toEqual(['sa-1']);
+    expect(holders.grantAudience).toBe('SUPER_ADMIN');
+    expect(itAdminsActingFor).toHaveBeenCalledWith([request.departmentId], expect.any(Function));
     expect(findUsableSuperAdminEmployeeId).toHaveBeenCalledTimes(1);
     expect(findAllUsableItAdminEmployeeIds).not.toHaveBeenCalled();
   });

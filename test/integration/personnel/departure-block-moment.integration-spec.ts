@@ -378,7 +378,9 @@ describe('the block moment of a departure (integration, real PostgreSQL)', () =>
     };
 
     it('tells the IT Admin and the Super Admin from the day after the block when the lock is not written, once for the case', async () => {
-      const wire = await blockedNow();
+      const u = await example();
+      const wire = await h.recordedCase(u.leaver, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: undefined });
+      await h.ctx.sql.query('UPDATE offboarding_cases SET block_announced_at = now() WHERE id = $1', [wire.id]);
 
       await lockPassAt(h.today());
       expect(await noticesOf(wire.id, 'ACCOUNT_LOCK_OVERDUE')).toEqual([]);
@@ -394,7 +396,12 @@ describe('the block moment of a departure (integration, real PostgreSQL)', () =>
           [h.sa.employeeId, `ACCOUNT_LOCK_OVERDUE:${wire.id}`],
         ].sort(),
       );
-      expect(told[0].params).toEqual({ caseId: wire.id, employeeId: wire.employee.id, blockedOn: h.today() });
+      expect(told[0].params).toEqual({
+        caseId: wire.id,
+        employeeId: wire.employee.id,
+        blockedOn: h.today(),
+        departmentId: u.department.id,
+      });
       expect(
         (await auditOf(wire.id, 'OFFBOARDING_CASE.ACCOUNT_LOCK_OVERDUE')).map((event) => event.actor_kind),
       ).toEqual(['SYSTEM']);
