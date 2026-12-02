@@ -1,6 +1,8 @@
 import { Prisma } from '../../../generated/prisma/client';
+import type { PrismaService } from '../../../infrastructure/database/prisma.service';
 import { AssignmentConflictError, SeatBaselineClosedError } from '../public/licensing.errors';
 import { toAssignmentFailure } from './assignment-conflicts.repo';
+import { AssignmentDepartmentRepo } from './assignment-department.repo';
 
 /** A refusal of the database as Prisma reports it: the SQLSTATE nested in the driver adapter error. */
 const refusal = (state: string, message: string, constraint?: string) =>
@@ -73,5 +75,25 @@ describe('toAssignmentFailure (what the database said about an assignment it ref
     expect(toAssignmentFailure(refusal('23514', 'some other check'), 0)).toBeNull();
     expect(toAssignmentFailure(refusal('23503', 'foreign key'), 0)).toBeNull();
     expect(toAssignmentFailure(new Error('boom'), 0)).toBeNull();
+  });
+});
+
+describe('AssignmentDepartmentRepo.equivalentPlansOf', () => {
+  it('returns holder keys per department and plan, tagging unassigned department seats', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      { id: 'seat-1', planId: 'plan-a', owningDepartmentId: null, employeeId: 'emp-1' },
+      { id: 'seat-2', planId: 'plan-a', owningDepartmentId: 'dept-1', employeeId: 'emp-2' },
+      { id: 'seat-3', planId: 'plan-a', owningDepartmentId: 'dept-1', employeeId: null },
+      { id: 'seat-4', planId: 'plan-b', owningDepartmentId: null, employeeId: 'head-1' },
+    ]);
+    const repo = new AssignmentDepartmentRepo({ licenseAssignment: { findMany } } as unknown as PrismaService);
+
+    const result = await repo.equivalentPlansOf(
+      [{ departmentId: 'dept-1', planIds: ['plan-a', 'plan-b'], memberIds: ['emp-1', 'head-1'] }],
+      '2026-12-03',
+    );
+
+    expect(result.get('dept-1')?.get('plan-a')).toEqual(['emp-1', 'emp-2', 'dept-seat:seat-3']);
+    expect(result.get('dept-1')?.get('plan-b')).toEqual(['head-1']);
   });
 });
