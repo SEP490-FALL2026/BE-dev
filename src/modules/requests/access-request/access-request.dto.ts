@@ -5,6 +5,7 @@ import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-
 import { READABLE_CANCEL_CAUSES } from './group-request.types';
 import { checklistBodySchema } from '../../policies/public/policy-checklist.types';
 import { LIMIT_EXEMPTIONS, MAX_CROSS_CHECK_CANDIDATES } from './access-request.types';
+import { NO_PROFILE_NULL, NO_PROFILE_ZERO } from '../../../infrastructure/http/dto/no-tax-profile-docs';
 
 /**
  * Why a request was left out of the limits (`QĐ-110q`: `TRANSFER_GRACE`, the person asked again in the grace of a transfer for software they hold: left out of
@@ -114,8 +115,6 @@ export const moneySchema = z.strictObject({ amount: z.string(), currency: z.stri
  * profile is not estimated by a guessed profile (Owner 02/12/2026, replaces part of `QĐ-60b`) and shows zero tax (Owner 03/12/2026): `label` and
  * `basis` are `NO_PROFILE`, `taxGroup` is null, every tax amount is "0" and `estimatedCost` and `totalPayable` equal `preTax`.
  */
-const noProfile = 'null when the vendor has no tax profile (basis NO_PROFILE).';
-const zeroNoProfile = '"0" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026).';
 export const costEstimateSchema = z.strictObject({
   label: z.enum(['ESTIMATE', 'NO_PROFILE']),
   basis: z.enum(['PROFILE', 'NO_PROFILE']).meta({
@@ -125,11 +124,11 @@ export const costEstimateSchema = z.strictObject({
   taxGroup: z
     .string()
     .nullable()
-    .meta({ description: `The tax group of the profile; ${noProfile}` }),
+    .meta({ description: `The tax group of the profile; ${NO_PROFILE_NULL}` }),
   preTax: moneySchema,
-  tax: moneySchema.meta({ description: `The estimated tax; ${zeroNoProfile}` }),
-  deductibleTax: moneySchema.meta({ description: `The deductible part of the tax; ${zeroNoProfile}` }),
-  nonDeductibleTax: moneySchema.meta({ description: `The part of the tax that is a real cost; ${zeroNoProfile}` }),
+  tax: moneySchema.meta({ description: `The estimated tax; ${NO_PROFILE_ZERO}` }),
+  deductibleTax: moneySchema.meta({ description: `The deductible part of the tax; ${NO_PROFILE_ZERO}` }),
+  nonDeductibleTax: moneySchema.meta({ description: `The part of the tax that is a real cost; ${NO_PROFILE_ZERO}` }),
   estimatedCost: moneySchema.meta({
     description: 'The price before tax plus the non-deductible tax; equal to preTax when basis is NO_PROFILE.',
   }),

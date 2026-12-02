@@ -40,10 +40,10 @@ export interface SubscriptionWire {
     basis: string;
     label: string;
     group: string | null;
-    taxAmount: string | null;
-    deductibleTaxAmount: string | null;
-    nonDeductibleTaxAmount: string | null;
-    estimatedCost: string | null;
+    taxAmount: string;
+    deductibleTaxAmount: string;
+    nonDeductibleTaxAmount: string;
+    estimatedCost: string;
   } | null;
   updatedAt: string;
 }

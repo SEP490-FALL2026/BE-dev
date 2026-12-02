@@ -3,7 +3,7 @@ import { VendorTaxService } from './vendor-tax.service';
 
 /**
  * The estimate route of a vendor (US-12-09). A vendor with no tax profile is not estimated (Owner 02/12/2026, replaces
- * part of `QĐ-60b`): only `netAmount` is answered; a vendor with a profile is estimated as before.
+ * part of `QĐ-60b`): the answer has no group, no lines and zero tax, and the estimated cost equals `netAmount` (Owner 03/12/2026); a vendor with a profile is estimated as before.
  */
 describe('VendorTaxService', () => {
   const finance = {

@@ -14,6 +14,21 @@ chưa thuế; giá âm hoặc quá lớn vẫn là `MONEY_OUT_OF_RANGE`).
 - Vẫn `null` cả object (không đổi): `taxEstimate` của thuê bao khi chưa có giá; `costEstimate`/`cost` khi yêu cầu chưa có giá hoặc
   phần mềm nội bộ không có nhà cung cấp.
 
+## Thay đổi contract so với `origin/dev` (để làm mô tả PR và đồng bộ FE/Mobile)
+
+Bảng "Field đổi" bên dưới so với commit `null` trước đó của nhánh. FE/Mobile đang chạy theo `dev` sẽ nhận toàn bộ delta sau:
+
+- `basis`: `DEFAULT_NO_PROFILE` đổi thành `NO_PROFILE`. `label`: `ESTIMATE_NO_PROFILE` đổi thành `NO_PROFILE`. Mọi chỗ FE đang so sánh chuỗi
+  cũ phải đổi.
+- `group` (route ước tính, `taxEstimate` thuê bao) và `taxGroup` (`costEstimate`/`cost`) trở thành `nullable`: `null` khi `NO_PROFILE`
+  (dev luôn trả `"T2"`).
+- Giá trị số thuế khi chưa có hồ sơ: dev trả thuế theo hồ sơ mặc định T2 (GTGT 10% khấu trừ, TNDN nhà thầu 5% không khấu trừ); nhánh này
+  trả `"0"`, `estimatedCost`/`totalPayable` bằng giá trước thuế. Kiểu dữ liệu của các số tiền không đổi (vẫn non-null).
+- Route ước tính khi `NO_PROFILE`: `lines` là `[]` (dev trả hai dòng mặc định).
+- `GET /api/v1/vendors/{id}/tax-profile` (`vendorTaxProfileGet`): bỏ field `defaultProfile`; `status: "MISSING"` đi với `profile: null`.
+- `assessment` của `accessRequestAssessmentGet/Save` dùng chung `costEstimateSchema` (cùng hình dạng với preview và spend approval).
+- Hồ sơ đã khai nhưng không có dòng thuế (`PROFILE`, thuế 0) và `NO_PROFILE` (thuế 0) có cùng các số tiền: FE phân biệt bằng `basis`/`label`.
+
 ## Field đổi (non-null khi NO_PROFILE)
 
 | Schema                                    | Field                                                        | Trước  | Sau (NO_PROFILE)                                  |
@@ -62,6 +77,15 @@ Yêu cầu truy cập (`costEstimate` / `cost`):
 - `src/modules/requests/request-view/pricing-view.service.ts`, `access-request/access-request.dto.ts` (`costEstimateSchema` dùng chung cho preview, assessment, spend approval): tiền thuế là object tiền, không nullable.
 - Chú thích/README: `src/modules/catalog/README.md`, `src/modules/finance/README.md`, fixture `shared-demo-v5/finance.ts`.
 - `openapi.json` export lại.
+
+## Sửa theo review Opus (`REVIEW-opus.md`)
+
+- F-1: AC-11 kỳ vọng `estimatedCost: '800004'` (giá năm lưu là 12 tháng x giá tháng làm tròn) và so thêm với `created.unitPrice.amount`.
+- F-2: bỏ `| null` ở type `EstimateWire` và `SubscriptionWire.taxEstimate`.
+- F-3: sửa chú thích đầu 2 file unit spec.
+- F-4: gom hai chuỗi mô tả vào `src/infrastructure/http/dto/no-tax-profile-docs.ts`; JSDoc `costEstimateSchema` đặt đúng chỗ.
+- F-5: thêm ca "shows zero tax labelled NO_PROFILE" vào `spend-approval.integration-spec.ts` (đọc `spendApprovalGet`; ca AC-13 của
+  new-software dừng trước bước duyệt chi nên không đọc được route này).
 
 ## Merge `origin/dev`
 

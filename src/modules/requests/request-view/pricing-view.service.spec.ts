@@ -3,7 +3,7 @@ import { PricingViewService } from './pricing-view.service';
 
 /**
  * The tax estimate block of a request (`FR-5.13`, `QĐ-60a`). A vendor with no tax profile is not estimated (Owner
- * 02/12/2026, replaces part of `QĐ-60b`): the block keeps the price before tax and nulls the rest.
+ * 02/12/2026, replaces part of `QĐ-60b`): the block has no group, zero tax and the estimated cost and the total payable equal to the price before tax (Owner 03/12/2026).
  */
 describe('PricingViewService.costEstimate', () => {
   const dong = (amountMinor: bigint) => ({ amountMinor, currency: 'VND' });

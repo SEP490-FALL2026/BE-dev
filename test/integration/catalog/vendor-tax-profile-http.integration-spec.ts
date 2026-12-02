@@ -31,10 +31,10 @@ interface EstimateWire {
   group: string | null;
   currency: string;
   netAmount: string;
-  taxAmount: string | null;
-  deductibleTaxAmount: string | null;
-  nonDeductibleTaxAmount: string | null;
-  estimatedCost: string | null;
+  taxAmount: string;
+  deductibleTaxAmount: string;
+  nonDeductibleTaxAmount: string;
+  estimatedCost: string;
   lines: Array<LineWire & { taxAmount: string }>;
 }
 

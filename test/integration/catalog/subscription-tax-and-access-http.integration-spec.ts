@@ -87,8 +87,10 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
         taxAmount: '0',
         deductibleTaxAmount: '0',
         nonDeductibleTaxAmount: '0',
-        estimatedCost: '800000',
+        // The price of the year is kept as 12 months of the rounded monthly price (66.667 x 12 = 800.004), and the cost after tax is that price.
+        estimatedCost: '800004',
       });
+      expect(created.taxEstimate?.estimatedCost).toBe(created.unitPrice?.amount);
       const missing = dataOf<{ items: Array<{ id: string }> }>(
         await request(server())
           .get('/api/v1/vendors')
