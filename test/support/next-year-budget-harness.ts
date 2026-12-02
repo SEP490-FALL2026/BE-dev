@@ -296,12 +296,7 @@ export function build(input: {
     formatter: jest.fn().mockResolvedValue((minor: bigint) => ({ amount: minor.toString(), currency: 'VND' })),
   } as unknown as SpendWireViewService;
 
-  return new NextYearBudgetService(
-    carried,
-    new BudgetsReadApi(factsRepo, runningFacts),
-    organizationReads,
-    wireView,
-  );
+  return new NextYearBudgetService(carried, new BudgetsReadApi(factsRepo, runningFacts), organizationReads, wireView);
 }
 
 export const probe = {

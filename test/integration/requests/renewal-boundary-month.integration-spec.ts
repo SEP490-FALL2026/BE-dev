@@ -1,5 +1,6 @@
 import { SeatMonthService } from '../../../src/modules/budgets/seat-month/seat-month.service';
 import { LicensingSeatMonthApi } from '../../../src/modules/licensing/public/licensing-seat-month.api';
+import { StockSummaryQueryService } from '../../../src/modules/licensing/stock-summary/stock-summary-query.service';
 import { YearStartCommitmentsService } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.service';
 import { enterEmployee } from '../../support/builders/organization.builder';
 import { pretendBusinessToday } from '../../support/pretend-today';
@@ -217,6 +218,12 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
     ]);
 
     on('2027-04-01');
+    const stock = await h.ctx.app
+      .get(StockSummaryQueryService, { strict: false })
+      .list({ planId: isolatedPool.planId, page: 1, pageSize: 10 }, h.it1.employeeId);
+    expect(stock.items.map(({ stock: entry }) => entry)).toEqual([
+      { kind: 'SEATS', purchased: 20, assigned: 1, free: 19, revoking: 0 },
+    ]);
     expect(await charge('2027-03-01', isolatedPool.subscriptionId)).toEqual([
       { request_id: s1.requestId, amount: '270968', applied: '270968' },
       { request_id: s1.requestId, amount: '329032', applied: '329032' },
