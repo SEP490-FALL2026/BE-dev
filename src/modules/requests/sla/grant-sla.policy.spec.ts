@@ -73,12 +73,14 @@ describe('grant-sla.policy (TC-1007)', () => {
   });
 
   it('T4: only AWAITING_EXECUTION and EXECUTING non-RENEWAL requests are grant SLA subjects', () => {
-    expect(isGrantSubject('AWAITING_EXECUTION', 'NEW_ACCESS')).toBe(true);
+    expect(isGrantSubject('AWAITING_EXECUTION', 'GRANT')).toBe(true);
     expect(isGrantSubject('EXECUTING', 'GROUP_GRANT')).toBe(true);
     expect(isGrantSubject('AWAITING_EXECUTION', 'SERVICE_ACCOUNT')).toBe(true);
-    expect(isGrantSubject('COMPLETED', 'NEW_ACCESS')).toBe(false);
-    expect(isGrantSubject('FAILED', 'NEW_ACCESS')).toBe(false);
-    expect(isGrantSubject('AWAITING_IT_CLOSE', 'NEW_ACCESS')).toBe(false);
+    expect(isGrantSubject('COMPLETED', 'GRANT')).toBe(false);
+    expect(isGrantSubject('FAILED', 'GRANT')).toBe(false);
+    expect(isGrantSubject('CANCELLED', 'GRANT')).toBe(false);
+    expect(isGrantSubject('AWAITING_REQUESTER_REVISION', 'GRANT')).toBe(false);
+    expect(isGrantSubject('AWAITING_IT_CLOSE', 'GRANT')).toBe(false);
     expect(isGrantSubject('AWAITING_EXECUTION', 'RENEWAL')).toBe(false);
     expect(isGrantSubject('EXECUTING', 'RENEWAL')).toBe(false);
   });

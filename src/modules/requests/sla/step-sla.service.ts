@@ -6,7 +6,13 @@ import { TransactionRunner } from '../../../infrastructure/database/transaction-
 import { describeForOperator, traceForOperator } from '../../../infrastructure/observability/operator-error';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { grantDueAt, grantDueOn, grantStanding, grantStartOf } from '../access-request/access-request.policy';
+import {
+  grantDueAt,
+  grantDueOn,
+  grantStanding,
+  grantStartOf,
+  isGrantSubject,
+} from '../access-request/access-request.policy';
 import { ReminderWriter } from './reminder-writer.service';
 import { SlaRecipientFactsService } from './sla-recipient-facts.service';
 import { SlaSubjectRepo, type CandidateCursor } from './sla-subject.repo';
@@ -247,7 +253,7 @@ export class StepSlaService {
   private async remindGrant(requestId: string, calendar: SlaCalendar, context: PassContext): Promise<boolean> {
     return this.runner.run(async (tx) => {
       const request = await this.subjects.lockGrantRequest(tx, requestId);
-      if (!request) return false;
+      if (!request || !isGrantSubject(request.state, request.type)) return false;
       const startAt = grantStartOf({
         requestState: request.state,
         submittedAt: request.submittedAt,

@@ -24,12 +24,17 @@ const at = (offset: number, localTime: string): Date => new Date(`${day(offset)}
 
 describe('grant SLA reminders and task due_on over PostgreSQL (TC-1007)', () => {
   let freePlan: string;
+  let paidSubId: string;
+  let paidPlan: string;
   let superAdmin: string;
   let counter = 0;
 
   beforeAll(async () => {
     await h.start();
+    await h.withApprover();
     freePlan = await h.plan('K5');
+    paidSubId = await h.subscription(50);
+    paidPlan = await h.planOf(paidSubId);
     superAdmin = (
       await h.ctx.sql.query<{ employee_id: string }>(
         `SELECT u.employee_id FROM app_users u JOIN role_grants g ON g.app_user_id = u.id
@@ -275,5 +280,159 @@ describe('grant SLA reminders and task due_on over PostgreSQL (TC-1007)', () => 
     const reminders = await h.remindersOf(sent.id);
     expect(reminders).toHaveLength(1);
     expect(reminders[0].overdue_working_days).toBe(1);
+  });
+
+  it('M-2: excludes RENEWAL and CANCELLED requests in SQL while still reminding EXECUTING requests', async () => {
+    const unit = await scene(true);
+    const renewalId = await approvedAt(unit, at(0, '09:00'));
+    await h.ctx.sql.query(`UPDATE access_requests SET type = 'RENEWAL' WHERE id = $1`, [renewalId]);
+
+    const cancelledId = await approvedAt(unit, at(0, '09:00'));
+    await h.ctx.sql.query(`UPDATE access_requests SET state = 'CANCELLED' WHERE id = $1`, [cancelledId]);
+
+    const executingId = await approvedAt(unit, at(0, '09:00'));
+    await createGrantTask(executingId).expect(201);
+    expect(await h.state(executingId)).toBe('EXECUTING');
+
+    await sweepOn(3, '10:00');
+
+    expect(await h.remindersOf(renewalId)).toEqual([]);
+    expect(await h.remindersOf(cancelledId)).toEqual([]);
+    expect(await h.remindersOf(executingId)).toHaveLength(1);
+  });
+
+  it('M-2: skips sweeping on an organization holiday and shifts dueOn across the holiday', async () => {
+    const unit = await scene(true);
+    const holiday = day(7); // Next Monday
+    await h.dayOff(holiday, 'Org Holiday');
+    try {
+      // Approved Friday (day 4) with N=2: Monday (day 7) is a holiday -> Tue (day 8), Wed (day 9) = dueOn.
+      const id = await approvedAt(unit, at(4, '09:00'));
+
+      const holidaySweep = await sweepOn(7, '10:00');
+      expect(holidaySweep.workingDay).toBe(false);
+      expect(await h.remindersOf(id)).toEqual([]);
+
+      await sweepOn(9, '15:00'); // Wednesday = dueOn -> not overdue yet
+      expect(await h.remindersOf(id)).toEqual([]);
+
+      await sweepOn(10, '10:00'); // Thursday = 1 working day overdue
+      const [notice] = (await h.noticesOf(h.it1.employeeId, 'GRANT_SLA_REMINDER')).filter((n) => n.subject_id === id);
+      expect(notice.params).toMatchObject({
+        requestId: id,
+        dueOn: day(9),
+        overdueWorkingDays: 1,
+      });
+    } finally {
+      await h.ctx.sql.query(`DELETE FROM non_working_dates WHERE date = $1::date`, [holiday]);
+    }
+  });
+
+  it('M-2 & M-4: writes one reminder for GROUP_GRANT and counts only pending-grant lines in beneficiaryCount', async () => {
+    const unit = await scene(true);
+    await h.budgetFor(unit, { total: 100_000_000_000 });
+    await h.budgetFor(unit, { total: 100_000_000_000, year: h.next });
+    const p1 = await h.staff(unit.department, `GS-G1-${counter}`);
+    const p2 = await h.staff(unit.department, `GS-G2-${counter}`);
+    const p3 = await h.staff(unit.department, `GS-G3-${counter}`);
+    await h.ctx.sql.query(`UPDATE employees SET hire_date = current_date WHERE id = ANY($1::uuid[])`, [
+      [p1.employeeId, p2.employeeId, p3.employeeId],
+    ]);
+
+    const sent = h.dataOf<{ request: { id: string } }>(
+      await request(h.server())
+        .post('/api/v1/group-requests')
+        .set(h.as(unit.head.account))
+        .send({
+          planId: paidPlan,
+          lines: [{ employeeId: p1.employeeId }, { employeeId: p2.employeeId }, { employeeId: p3.employeeId }],
+          businessReason: 'Group grant SLA test',
+        })
+        .expect(201),
+    ).request;
+    await h.sendOn([sent.id], unit.head.account).expect(201);
+    await request(h.server())
+      .post(`/api/v1/access-requests/${sent.id}/line-spend-decisions`)
+      .set(h.as(h.boss.account))
+      .send(
+        h.checklists.withYes('1.7', {
+          lines: [
+            { employeeId: p1.employeeId, decision: 'APPROVE' },
+            { employeeId: p2.employeeId, decision: 'APPROVE' },
+            { employeeId: p3.employeeId, decision: 'REJECT', reason: 'Not needed' },
+          ],
+        }),
+      )
+      .expect(200);
+    expect(await h.state(sent.id)).toBe('AWAITING_EXECUTION');
+
+    // Complete p1's grant task so only p2 remains awaiting grant (p1=COMPLETED, p2=APPROVED, p3=SPEND_REJECTED).
+    const created = await request(h.server())
+      .post('/api/v1/provisioning-tasks')
+      .set(h.as(h.it1))
+      .send({ requestId: sent.id, beneficiaryEmployeeId: p1.employeeId, subscriptionId: paidSubId })
+      .expect(201);
+    await completeGrantTask(h.dataOf<{ task: { id: string } }>(created).task.id).expect(200);
+    expect(await h.state(sent.id)).toBe('EXECUTING');
+
+    await h.ctx.sql.query(`UPDATE access_requests SET submitted_at = $2 WHERE id = $1`, [sent.id, at(0, '09:00')]);
+    await h.ctx.sql.query(
+      `UPDATE access_request_steps SET decided_at = $2 WHERE request_id = $1 AND kind = 'SPEND_APPROVAL'`,
+      [sent.id, at(0, '09:00')],
+    );
+
+    await sweepOn(3, '10:00'); // Thursday: 1 working day overdue
+
+    const reminders = await h.remindersOf(sent.id);
+    expect(reminders).toHaveLength(1);
+    const [notice] = (await h.noticesOf(h.it1.employeeId, 'GRANT_SLA_REMINDER')).filter(
+      (n) => n.subject_id === sent.id,
+    );
+    expect(notice.params).toMatchObject({
+      requestId: sent.id,
+      dueOn: day(2),
+      overdueWorkingDays: 1,
+      beneficiaryCount: 1,
+    });
+  });
+
+  it('M-6: does not send GRANT_SLA_REMINDER while waiting on employee revision, and reminds once back at IT', async () => {
+    const unit = await scene(true);
+    const sent = await h.sent(unit.member, freePlan);
+    await h.decide(sent.id, { decision: 'RETURN', reason: 'Clarify scope' }, unit.head.account).expect(200);
+    expect(await h.state(sent.id)).toBe('AWAITING_REQUESTER_REVISION');
+
+    await h.ctx.sql.query(`UPDATE access_requests SET submitted_at = $2 WHERE id = $1`, [sent.id, at(0, '09:00')]);
+
+    // Waiting on employee (requester) -> no GRANT_SLA_REMINDER even past 2 working days from submission.
+    await sweepOn(3, '10:00');
+    expect(await h.remindersOf(sent.id)).toEqual([]);
+
+    // Employee resubmits and head approves -> back at IT (AWAITING_EXECUTION).
+    await request(h.server())
+      .post(`/api/v1/access-requests/${sent.id}/resubmission`)
+      .set(h.as(unit.member.account))
+      .send({ replyNote: 'Updated project scope' })
+      .expect(200);
+    await h.decide(sent.id, { decision: 'APPROVE' }, unit.head.account).expect(200);
+    expect(await h.state(sent.id)).toBe('AWAITING_EXECUTION');
+
+    // Approved on Thursday (day 3) -> due Monday (day 7); Tuesday (day 8) is 1 working day overdue.
+    await h.ctx.sql.query(
+      `UPDATE access_request_steps SET decided_at = $2 WHERE request_id = $1 AND kind = 'NEED' AND state = 'APPROVED'`,
+      [sent.id, at(3, '09:00')],
+    );
+
+    await sweepOn(8, '10:00');
+    const reminders = await h.remindersOf(sent.id);
+    expect(reminders).toHaveLength(1);
+    const [notice] = (await h.noticesOf(h.it1.employeeId, 'GRANT_SLA_REMINDER')).filter(
+      (n) => n.subject_id === sent.id,
+    );
+    expect(notice.params).toMatchObject({
+      requestId: sent.id,
+      dueOn: day(7),
+      overdueWorkingDays: 1,
+    });
   });
 });

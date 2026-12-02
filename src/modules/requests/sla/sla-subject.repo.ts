@@ -51,6 +51,7 @@ export interface LockedGrantRequest {
   requestId: string;
   organizationId: string;
   departmentId: string;
+  type: string;
   state: string;
   submittedAt: Date;
   beneficiaryCount: number;
@@ -194,6 +195,13 @@ export class SlaSubjectRepo {
         FROM access_requests r
        WHERE r.state IN ('AWAITING_EXECUTION', 'EXECUTING')
          AND r.type <> 'RENEWAL'
+         AND (
+           r.type <> 'GROUP_GRANT'
+           OR EXISTS (
+             SELECT 1 FROM access_request_lines l
+              WHERE l.request_id = r.id AND l.state IN ('APPROVED', 'EXECUTING')
+           )
+         )
          AND (${after?.at ?? null}::timestamptz IS NULL OR (r.submitted_at, r.id) > (${after?.at ?? null}::timestamptz, ${after?.id ?? null}::uuid))
          AND NOT EXISTS (
            SELECT 1 FROM step_sla_reminders x
@@ -221,17 +229,31 @@ export class SlaSubjectRepo {
         id: string;
         organization_id: string;
         department_id: string;
+        type: string;
         state: string;
         submitted_at: Date;
         beneficiary_count: number;
       }[]
     >`
-      SELECT r.id, r.organization_id, r.department_id, r.state::text AS state, r.submitted_at,
-             GREATEST(1, (SELECT COUNT(*)::int FROM access_request_beneficiaries b WHERE b.request_id = r.id)) AS beneficiary_count
+      SELECT r.id, r.organization_id, r.department_id, r.type::text AS type, r.state::text AS state, r.submitted_at,
+             CASE
+               WHEN r.type = 'GROUP_GRANT' THEN
+                 (SELECT COUNT(*)::int FROM access_request_lines l
+                   WHERE l.request_id = r.id AND l.state IN ('APPROVED', 'EXECUTING'))
+               ELSE
+                 GREATEST(1, (SELECT COUNT(*)::int FROM access_request_beneficiaries b WHERE b.request_id = r.id))
+             END AS beneficiary_count
         FROM access_requests r
        WHERE r.id = ${requestId}::uuid
          AND r.state IN ('AWAITING_EXECUTION', 'EXECUTING')
          AND r.type <> 'RENEWAL'
+         AND (
+           r.type <> 'GROUP_GRANT'
+           OR EXISTS (
+             SELECT 1 FROM access_request_lines l
+              WHERE l.request_id = r.id AND l.state IN ('APPROVED', 'EXECUTING')
+           )
+         )
          FOR UPDATE SKIP LOCKED`;
     const row = rows[0];
     if (!row) return null;
@@ -241,6 +263,7 @@ export class SlaSubjectRepo {
       requestId: row.id,
       organizationId: row.organization_id,
       departmentId: row.department_id,
+      type: row.type,
       state: row.state,
       submittedAt: row.submitted_at,
       beneficiaryCount: row.beneficiary_count,
