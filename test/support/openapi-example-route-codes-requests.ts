@@ -357,6 +357,11 @@ export const ROUTE_ERROR_CODES_REQUESTS: Readonly<
   purchaseInvoiceGet: {
     '404': ['PURCHASE_INVOICE.NOT_FOUND'],
   },
+  purchaseInvoiceConfirmationChallengeCreate: {
+    '404': ['PURCHASE_INVOICE.NOT_FOUND'],
+    '409': ['PURCHASE_INVOICE.NOT_SUBMITTED', 'PURCHASE_INVOICE.SAME_PERSON'],
+    '429': ['PURCHASE_INVOICE.SIGNING_CODE_RATE_LIMITED'],
+  },
   purchaseInvoiceConfirm: {
     '404': ['PURCHASE_INVOICE.NOT_FOUND'],
     '409': [

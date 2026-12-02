@@ -158,6 +158,18 @@ export const REQUEST_STEP_AND_BILLING_AUDIT_ACTIONS: readonly AuditActionEntry[]
     resourceTypes: ['PURCHASE_INVOICE'],
   },
   {
+    action: 'PURCHASE_INVOICE.SIGNING_CODE_REJECTED',
+    label: 'Nhập sai mã xác thực ký hóa đơn',
+    module: 'requests',
+    resourceTypes: ['PURCHASE_INVOICE'],
+  },
+  {
+    action: 'PURCHASE_INVOICE.SIGNING_CODE_SENT',
+    label: 'Gửi mã xác thực ký hóa đơn qua email',
+    module: 'requests',
+    resourceTypes: ['PURCHASE_INVOICE'],
+  },
+  {
     action: 'PURCHASE_INVOICE.SUBMITTED',
     label: 'Nộp hóa đơn mua bản quyền chờ đối soát',
     module: 'requests',

@@ -22,7 +22,17 @@ export type PurchaseInvoiceRefusal =
   | 'NO_PLACE'
   | 'NOT_RESPONSIBLE'
   | 'ISSUED_IN_FUTURE'
-  | 'SERVICE_MONTH_OUT_OF_RANGE';
+  | 'SERVICE_MONTH_OUT_OF_RANGE'
+  | 'STATEMENT_NOT_ACCEPTED'
+  | 'STATEMENT_OUTDATED'
+  | 'SIGNING_CODE_REQUIRED'
+  | 'SIGNING_CODE_INVALID'
+  | 'SIGNING_CODE_EXPIRED'
+  | 'SIGNING_CODE_LOCKED'
+  | 'SIGNING_CODE_RATE_LIMITED'
+  | 'EXCHANGE_CURRENCY_MISMATCH'
+  | 'EXCHANGE_RATE_AFTER_ISSUE'
+  | 'EXCHANGE_RATE_NOT_IN_TABLE';
 
 export interface PurchaseInvoiceRefusalExtra {
   readonly seatPurchaseIds?: readonly string[];
@@ -32,6 +42,13 @@ export interface PurchaseInvoiceRefusalExtra {
   readonly servicePeriodMonth?: string;
   readonly earliest?: string;
   readonly latest?: string;
+  readonly currentVersion?: string;
+  readonly attemptsLeft?: number;
+  readonly retryAfterSeconds?: number;
+  readonly currency?: string;
+  readonly invoiceCurrency?: string;
+  readonly rateDate?: string;
+  readonly tableRate?: string | null;
 }
 
 export class PurchaseInvoiceRefusedError extends Error {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
 /** Why Finance returns the invoice: what the IT Admin reads to put it right before submitting it again. */
@@ -12,3 +13,27 @@ export const purchaseInvoiceReturnSchema = z.strictObject({
 });
 
 export class PurchaseInvoiceReturnBodyDto extends createZodDto(purchaseInvoiceReturnSchema) {}
+
+export const purchaseInvoiceConfirmSchema = z.strictObject({
+  challengeId: z.uuid().optional(),
+  code: z.string().trim().min(1).max(16).optional(),
+  statementVersion: z.string().trim().min(1).max(64).optional(),
+  statementAccepted: z.boolean().optional(),
+});
+
+export class PurchaseInvoiceConfirmBodyDto extends createZodDto(purchaseInvoiceConfirmSchema) {}
+
+export const purchaseInvoiceSigningChallengeSchema = z.strictObject({
+  challengeId: z.uuid(),
+  expiresAt: z.iso.datetime(),
+  resendAvailableAt: z.iso.datetime(),
+  sentTo: z.string(),
+  statement: z.strictObject({
+    version: z.string(),
+    text: z.string(),
+  }),
+});
+
+export class PurchaseInvoiceSigningChallengeResponseDto extends createZodDto(
+  successEnvelopeSchema(purchaseInvoiceSigningChallengeSchema),
+) {}
