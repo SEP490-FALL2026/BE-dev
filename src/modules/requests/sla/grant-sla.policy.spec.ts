@@ -1,4 +1,10 @@
-import { grantDueAt, grantDueOn, grantStanding, grantStartOf, isGrantSubject } from './grant-sla.policy';
+import {
+  grantDueAt,
+  grantDueOn,
+  grantStanding,
+  grantStartOf,
+  isGrantSubject,
+} from '../access-request/access-request.policy';
 
 const NONE = new Set<string>();
 

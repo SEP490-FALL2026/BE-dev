@@ -6,7 +6,7 @@ import { TransactionRunner } from '../../../infrastructure/database/transaction-
 import { describeForOperator, traceForOperator } from '../../../infrastructure/observability/operator-error';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { grantDueAt, grantDueOn, grantStanding, grantStartOf } from './grant-sla.policy';
+import { grantDueAt, grantDueOn, grantStanding, grantStartOf } from '../access-request/access-request.policy';
 import { ReminderWriter } from './reminder-writer.service';
 import { SlaRecipientFactsService } from './sla-recipient-facts.service';
 import { SlaSubjectRepo, type CandidateCursor } from './sla-subject.repo';
