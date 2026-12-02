@@ -268,6 +268,82 @@ describe('analysis postcheck', () => {
     },
   );
 
+  describe('a department-equivalent fact that carries only the application name', () => {
+    const deptContext = (
+      software: string,
+      plan: string,
+      reason: string,
+      label = 'ChatGPT',
+      code: AnalysisContextV2['facts'][number]['code'] = 'DEPT_HAS_EQUIVALENT',
+    ): AnalysisContextV2 => ({
+      ...wire,
+      requests: [{ ...wire.requests[0], softwareName: software, planName: plan, reason }],
+      facts: [{ ...wire.facts[0], code, label }],
+    });
+    const relationOf = (context: AnalysisContextV2, relation: string, quote: string | null) =>
+      postCheck(context, { ...fixture, relations: { R001_F01: { relation, quote } } })?.relations.R001_F01;
+    const silent = { relation: 'SILENT', quote: null };
+
+    it.each([
+      ['X04', 'Plus', 'Em dùng ChatGPT Plus để soạn tài liệu.', 'ChatGPT Plus'],
+      ['X04 short quote', 'Plus', 'Em dùng ChatGPT Plus để soạn tài liệu.', 'ChatGPT'],
+      ['N03', 'Team', 'Em dùng ChatGPT để soạn tài liệu API cho khách.', 'ChatGPT'],
+      ['X13', 'Team', 'Em dùng ChatGPT Team để soạn tài liệu.', 'ChatGPT Team'],
+      [
+        'N05',
+        'Plus',
+        'Em chưa dùng công cụ AI nào cho lập trình, cần ChatGPT Plus để viết code giao diện React.',
+        'ChatGPT Plus',
+      ],
+    ] as const)(
+      'downgrades a model CONSISTENT that only repeats the requested application: %s',
+      (_probe, plan, reason, quote) => {
+        expect(relationOf(deptContext('ChatGPT', plan, reason), 'CONSISTENT', quote)).toEqual(silent);
+      },
+    );
+
+    it('keeps a model SILENT silent', () => {
+      const context = deptContext('ChatGPT', 'Plus', 'Em dùng ChatGPT Plus để soạn tài liệu.');
+      expect(relationOf(context, 'SILENT', null)).toEqual(silent);
+    });
+
+    it('keeps CONSISTENT when the reason names a different application of the same group (N02)', () => {
+      const reason = 'Em đã có Google Workspace để làm việc nhóm.';
+      const context = deptContext('Microsoft 365', 'Business Standard', reason, 'Google Workspace');
+      expect(relationOf(context, 'CONSISTENT', 'Google Workspace')).toEqual({
+        relation: 'CONSISTENT',
+        quote: 'Google Workspace',
+      });
+    });
+
+    it('keeps a same-application CONTRADICTS that quotes the application', () => {
+      const reason = 'Em chưa dùng ChatGPT bao giờ, cần ChatGPT Plus để soạn tài liệu.';
+      expect(relationOf(deptContext('ChatGPT', 'Plus', reason), 'CONTRADICTS', 'chưa dùng ChatGPT')).toEqual({
+        relation: 'CONTRADICTS',
+        quote: 'chưa dùng ChatGPT',
+      });
+    });
+
+    it('downgrades the X03 reason that names the held plan, because the label does not carry the plan', () => {
+      const context = deptContext('ChatGPT', 'Plus', 'Em đang dùng ChatGPT Team nhưng cần Plus.');
+      expect(relationOf(context, 'CONSISTENT', 'ChatGPT Team')).toEqual(silent);
+    });
+
+    it('still anchors the held plan when the fact label carries it (EQUIVALENT_ASSESSED)', () => {
+      const context = deptContext(
+        'ChatGPT',
+        'Plus',
+        'Em đang dùng ChatGPT Team nhưng cần Plus.',
+        'ChatGPT (plan: Team)',
+        'EQUIVALENT_ASSESSED',
+      );
+      expect(relationOf(context, 'CONSISTENT', 'ChatGPT Team')).toEqual({
+        relation: 'CONSISTENT',
+        quote: 'ChatGPT Team',
+      });
+    });
+  });
+
   it.each([
     ['Em dùng Microsoft 365 để làm báo cáo.', { relation: 'SILENT', quote: null }],
     [
