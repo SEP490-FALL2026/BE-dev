@@ -294,6 +294,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   PURCHASE_INVOICE_SUBMITTED: ['purchaseInvoiceId', 'linkKind', 'servicePeriodMonth'],
   PURCHASE_INVOICE_CONFIRMED: ['purchaseInvoiceId', 'linkKind', 'servicePeriodMonth'],
   PURCHASE_INVOICE_RETURNED: ['purchaseInvoiceId', 'linkKind', 'servicePeriodMonth'],
+  PURCHASE_INVOICE_CONFIRM_OVERDUE: ['purchaseInvoiceId', 'linkKind', 'servicePeriodMonth', 'dueOn'],
   // The list of software of a department (`QĐ-110s`, `QĐ-110t`).
   DEPARTMENT_SOFTWARE_PROPOSED: ['proposalId', 'departmentId', 'applicationId', 'planId'],
   DEPARTMENT_SOFTWARE_PROPOSAL_DECIDED: ['proposalId', 'departmentId', 'applicationId', 'planId', 'decision', 'reason'],
