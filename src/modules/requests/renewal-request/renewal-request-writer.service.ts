@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { CatalogPricingApi } from '../../catalog/public/catalog-pricing.api';
+import { CatalogApi } from '../../catalog/public/catalog.api';
 import type { AssignmentFacts } from '../../licensing/public/licensing-renewal.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { AccessRequestTermRefusedError } from '../access-request/access-request.errors';
@@ -36,7 +36,7 @@ export class RenewalRequestWriter {
     private readonly assessment: RequestFactsService,
     private readonly organizationReads: OrganizationReadApi,
     private readonly trail: RenewalRequestTrail,
-    private readonly catalog: CatalogPricingApi,
+    private readonly catalog: CatalogApi,
     private readonly boundary: RenewalBoundaryService,
   ) {}
 
