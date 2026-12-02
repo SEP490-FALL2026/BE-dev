@@ -13,7 +13,7 @@ import { OrganizationReadApi } from '../../organization/public/organization-read
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import { LineAmountRepo } from '../group-request/line-amount.repo';
-import { grantDueOn, grantStartOf } from '../sla/grant-sla.policy';
+import { grantDueOn, grantStartOf } from '../access-request/access-request.policy';
 import { shareToRelease } from '../spend/line-allocation.policy';
 import { avoidedCostForPoolGrant, releasesAllOnPoolGrant } from './pool-grant-release.policy';
 
