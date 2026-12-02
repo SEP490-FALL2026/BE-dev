@@ -1,0 +1,49 @@
+# Câu hỏi Owner — gói it-evidence-file 2.1
+
+## Đã chốt (Owner 03/12, `coordinator-2026-12-03/DECISIONS.md:26-31`)
+
+Mọi chỗ IT Admin ghi bằng chứng bắt buộc tệp, không chia pha; Q-1 `ALREADY_GONE`, Q-3 khóa tài khoản/hộp thư, Q-4 gia hạn, Q-5 nhận máy, Q-6 đóng phiếu SaaS: bắt buộc tệp;
+ô chữ không bắt buộc ở mọi chỗ.
+
+## Mặc định điều phối 03/12 — **chờ Owner xác nhận**
+
+2.1 (review lượt 2): D-2 và D-6 đổi sang bản **hẹp**; dừng thu thập (H8) chuyển sang D-4. Owner muốn rộng thì nới sau (cách ở cột cuối).
+
+SPEC/PLAN 2.1 viết theo các mặc định dưới. Không mục nào chặn code. Mỗi mục có cách đảo ngược khoanh trong task nêu.
+
+| #   | Câu hỏi                                                                                          | Mặc định điều phối (đang theo)                                                                                                                                                                                                                                                                                                                                                                 | Cách đảo ngược                                                                                                                                                                              |
+| --- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-1 | Q-2 `CUT` lúc hoàn tất thu hồi: bộ tệp riêng cho việc cắt truy cập?                              | **Một bộ tệp chung** (≤ 3) của lần hoàn tất phủ cả tắt gia hạn và cắt truy cập; không thêm `ACCESS_CUT_EVIDENCE` vào route hoàn tất. Cắt **sau đó** qua `access-cut` vẫn có bộ riêng                                                                                                                                                                                                           | T5: thêm trường `accessEvidenceDocumentIds` (purpose `ACCESS_CUT_EVIDENCE`, ≥ 1 khi `CUT`); FE thêm một ô tệp                                                                               |
+| D-2 | Q-5b: mọi thao tác IT ghi **kết quả thực tế** đòi tệp? (danh sách từng ô dưới)                   | **Có**, trừ D-3/D-4. Riêng đóng Request/dòng khi người nghỉ/chuyển: **bản hẹp** — chỉ đòi khi có tác vụ cấp cần hủy (người nghỉ + `IN_PROGRESS`; chuyển phòng + tác vụ mở mọi trạng thái, gồm `QUEUED`); không tác vụ thì không đòi, gửi tệp ⟹ 422 `EVIDENCE_FILE_INVALID` `NOT_APPLICABLE`. Tệp là ảnh thu lời mời/dừng việc/xác nhận với hãng, **không** phải chứng từ nhân sự (`QĐ-87b`(4)) | Đóng Request luôn đòi tệp: bỏ nhánh `NOT_APPLICABLE` ở T7, thêm `requireEvidenceFiles` cho ca không tác vụ, ghi rõ IT nộp gì ở ca `PENDING`. Bỏ ô khác: bỏ Step "bật" + trường tệp của ô đó |
+| D-3 | Thao tác chỉ sửa dữ liệu nhập sai có đòi tệp?                                                    | **Không**: `deviceVoid` (bản ghi máy nhập sai), `saasIssueMarkDuplicate` (phiếu trùng), `subscriptionLineSeatCorrection` (sửa số ghế nhập sai)                                                                                                                                                                                                                                                 | Thêm tệp như K2 (T12/T13/T14)                                                                                                                                                               |
+| D-4 | Ô **lý do một quyết định trong hệ thống** có đòi tệp/bỏ bắt buộc chữ?                            | **Không đổi**: lý do thất bại/đóng thất bại, `licenseKeyWithdraw.reason`, thu hồi credential, quyết định chênh lệch tài khoản, đánh dấu tài khoản máy, trả khuyến nghị ghost seat, `note` mở thu hồi nghỉ việc, `note` (lý do) ca ngoài quy trình mọi outcome; khối `purchase` khi cấp (tệp ở lúc hoàn tất P1 phủ)                                                                             | Thêm route vào §3.2 + một task S mỗi route                                                                                                                                                  |
+| D-5 | SaaS: người báo có xem tệp? Chữ trống thì tin gửi người báo nói gì?                              | **Người báo xem được** (list + link riêng ở `/saas-issues/{id}/evidence-files`). Chữ trống ⟹ câu chuẩn vi `IT đã xử lý xong yêu cầu; xem tệp bằng chứng trong phiếu.` · en `IT has resolved the request; see the evidence files in the report.` (render khi đọc, không lưu DB)                                                                                                                 | Không cho người báo xem: bỏ 2 route người báo (T13). Đổi câu: sửa message key `SAAS_ISSUE.RESOLVED_DEFAULT_BODY` (không migration)                                                          |
+| D-6 | Ai đọc tệp của chủ mới (Request, hồ sơ nghỉ việc, gia hạn, máy, phiếu SaaS, key, dòng thuê bao)? | **Bản hẹp**: Super Admin + **IT phụ trách chủ** theo luật của module chủ (giữ `QĐ-118`/Q-EV4): chủ gắn người ⟹ IT phụ trách phòng của người đó; thuê bao/key ⟹ IT phụ trách thuê bao (`QĐ-118f`); SaaS ⟹ IT phụ trách phiếu. Qua extension point `EvidenceReadAccess`; ngoài phạm vi ⟹ 404. Người báo SaaS đọc qua route riêng (D-5)                                                           | Mở cho mọi IT Admin: route chung bỏ kiểm contribution (T3, giảm ~1.5 h); ghi là ngoại lệ có chủ ý của `QĐ-118` trong QĐ-EVf                                                                 |
+
+### D-2 — danh sách từng ô (Q-5b)
+
+| Ô                                                                                              | Quyết định mặc định                                                   | Task     |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------- |
+| Đóng Request đơn lẻ khi người nghỉ/chuyển **không có tác vụ** (`PENDING`)                      | **Không đòi**; gửi tệp ⟹ `NOT_APPLICABLE` (D-2 hẹp)                   | T7       |
+| Đóng dòng nhóm khi dòng **chưa `EXECUTING`**                                                   | **Không đòi**; gửi tệp ⟹ `NOT_APPLICABLE` (vá M-1)                    | T7       |
+| Chuyển phòng + tác vụ cấp `QUEUED` chưa ai làm (review M-4); người nghỉ + tác vụ `IN_PROGRESS` | Bắt buộc tệp                                                          | T7       |
+| `licenseKeyUpdate.note` (nâng trần kích hoạt)                                                  | Bắt buộc tệp                                                          | T14      |
+| `subscriptionLineSeatReduction` (hãng hoàn ghế)                                                | Bắt buộc tệp                                                          | T14      |
+| `subscriptionLineSeatPurchase` (mua ghế)                                                       | Bắt buộc tệp                                                          | T14      |
+| `saasIssueMarkDuplicate`                                                                       | **Không** (D-3)                                                       | —        |
+| `deviceReturnTaskComplete` `NOT_RECOVERED`                                                     | Bắt buộc tệp                                                          | T11      |
+| `deviceRetire` `DISPOSED`/`LOST`                                                               | Bắt buộc tệp                                                          | T12      |
+| `deviceHolderChange`                                                                           | Bắt buộc tệp                                                          | T12      |
+| `deviceConditionChange`                                                                        | Bắt buộc tệp                                                          | T12      |
+| `deviceVoid`                                                                                   | **Không** (D-3)                                                       | —        |
+| `deviceStopRequestComplete`                                                                    | **Không** (D-4: việc trong hệ thống, server thôi nhận dữ liệu; M2-1)  | —        |
+| `softwareRemoval` (gỡ phần mềm khi nhận/đổi máy)                                               | Phủ bởi tệp của lần nhận/đổi máy; note `NOT_REMOVABLE` thành tùy chọn | T11, T12 |
+| `subscriptionLineSeatCorrection`                                                               | **Không** (D-3)                                                       | —        |
+| `licenseKeyWithdraw.reason`                                                                    | **Không** (D-4)                                                       | —        |
+
+## Triển khai (sửa theo review M-5)
+
+- FE đã có ô tệp ở 3 màn provisioning ⟹ các màn đó không gãy nếu IT đính tệp. Gãy thật: đóng Request/dòng (DTO `strictObject`, FE không thể gửi trước), hồ sơ nghỉ việc, gia hạn, thiết bị,
+  SaaS, key/ghế.
+- **Mặc định: BE + FE cùng đợt.** Nếu FE chậm: **expand-contract 2 bước, không cờ** — bước 1 BE nhận trường tệp + route đọc (luật cũ giữ), FE lên; bước 2 BE bật bắt buộc + nới chữ.
+- Rollback app sau migration cần DB snapshot (Prisma client cũ không đọc được purpose mới) — SPEC §6.2.
