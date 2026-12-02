@@ -52,15 +52,15 @@ describe('PricingViewService.costEstimate', () => {
     });
   });
 
-  it('answers NO_PROFILE with the price before tax and every other amount and the group null when the vendor has no profile', async () => {
+  it('answers NO_PROFILE with the group null and zero tax, the estimated cost and the total payable equal to the price when the vendor has no profile', async () => {
     estimateTax.mockResolvedValue({
       basis: 'NO_PROFILE',
       group: null,
       lines: [],
-      taxMinor: null,
-      deductibleMinor: null,
-      nonDeductibleMinor: null,
-      estimatedCostMinor: null,
+      taxMinor: 0n,
+      deductibleMinor: 0n,
+      nonDeductibleMinor: 0n,
+      estimatedCostMinor: 1000000n,
     });
 
     await expect(service.costEstimate(pricing(), 'vendor-1')).resolves.toEqual({
@@ -68,11 +68,11 @@ describe('PricingViewService.costEstimate', () => {
       basis: 'NO_PROFILE',
       taxGroup: null,
       preTax: { amount: '1000000', currency: 'VND' },
-      tax: null,
-      deductibleTax: null,
-      nonDeductibleTax: null,
-      estimatedCost: null,
-      totalPayable: null,
+      tax: { amount: '0', currency: 'VND' },
+      deductibleTax: { amount: '0', currency: 'VND' },
+      nonDeductibleTax: { amount: '0', currency: 'VND' },
+      estimatedCost: { amount: '1000000', currency: 'VND' },
+      totalPayable: { amount: '1000000', currency: 'VND' },
     });
   });
 

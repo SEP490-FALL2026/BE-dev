@@ -51,15 +51,15 @@ describe('estimateByProfile (Owner 02/12/2026, replaces part of QĐ-60b: no prof
     });
   });
 
-  it('estimates nothing without a profile: NO_PROFILE, no group, no lines and every tax amount null', () => {
+  it('estimates zero tax without a profile: NO_PROFILE, no group, no lines, every tax amount 0 and the total after tax equals the price', () => {
     expect(estimateByProfile(null, 100000n)).toEqual({
       basis: 'NO_PROFILE',
       group: null,
       lines: [],
-      taxMinor: null,
-      deductibleMinor: null,
-      nonDeductibleMinor: null,
-      estimatedCostMinor: null,
+      taxMinor: 0n,
+      deductibleMinor: 0n,
+      nonDeductibleMinor: 0n,
+      estimatedCostMinor: 100000n,
     });
   });
 });

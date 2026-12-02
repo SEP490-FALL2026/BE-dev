@@ -213,10 +213,10 @@ describe('SubscriptionViewService lines & D-18 (W3-15)', () => {
             basis: 'NO_PROFILE',
             group: null,
             lines: [],
-            taxMinor: null,
-            deductibleMinor: null,
-            nonDeductibleMinor: null,
-            estimatedCostMinor: null,
+            taxMinor: 0n,
+            deductibleMinor: 0n,
+            nonDeductibleMinor: 0n,
+            estimatedCostMinor: 375_000n,
           },
         ]),
       } as unknown as FinanceApi,
@@ -293,10 +293,10 @@ describe('SubscriptionViewService lines & D-18 (W3-15)', () => {
             basis: 'NO_PROFILE',
             group: null,
             lines: [],
-            taxMinor: null,
-            deductibleMinor: null,
-            nonDeductibleMinor: null,
-            estimatedCostMinor: null,
+            taxMinor: 0n,
+            deductibleMinor: 0n,
+            nonDeductibleMinor: 0n,
+            estimatedCostMinor: 375_000n,
           },
         ]),
       } as unknown as FinanceApi,
@@ -344,15 +344,15 @@ describe('SubscriptionViewService lines & D-18 (W3-15)', () => {
 
     const [view] = await service.viewAll([activeRenewal]);
     expect(view.purchasedQuantity).toBe(10);
-    // No tax profile (Owner 02/12/2026): the price is there, the tax is not estimated.
+    // No tax profile (Owner 02/12/2026, zero tax Owner 03/12/2026): the tax is 0 and the cost after tax is the price.
     expect(view.taxEstimate).toEqual({
       basis: 'NO_PROFILE',
       label: 'NO_PROFILE',
       group: null,
-      taxAmount: null,
-      deductibleTaxAmount: null,
-      nonDeductibleTaxAmount: null,
-      estimatedCost: null,
+      taxAmount: '0',
+      deductibleTaxAmount: '0',
+      nonDeductibleTaxAmount: '0',
+      estimatedCost: '375000',
     });
     expect(view.taxProfile).toEqual({ status: 'MISSING', group: null });
   });

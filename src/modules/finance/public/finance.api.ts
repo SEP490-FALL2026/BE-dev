@@ -72,8 +72,8 @@ export class FinanceApi {
 
   /**
    * The estimated tax on a price before tax, split into the deductible part and the real cost, from the vendor's tax
-   * profile. A vendor with none is not estimated: `basis` is `NO_PROFILE`, `group` null and every amount null (Owner
-   * 02/12/2026, replaces part of `QĐ-60b`). An estimate for display: the system does not compute a tax payable or decide
+   * profile. A vendor with none is not estimated: `basis` is `NO_PROFILE`, `group` null and every tax amount 0 (Owner
+   * 02/12/2026 and 03/12/2026, replaces part of `QĐ-60b`). An estimate for display: the system does not compute a tax payable or decide
    * a deduction.
    */
   estimateTax(vendorId: string, netMinor: bigint, tx?: DbTx): Promise<TaxEstimateResult> {

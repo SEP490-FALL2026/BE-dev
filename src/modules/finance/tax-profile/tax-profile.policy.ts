@@ -23,24 +23,15 @@ export function payerOfGroup(group: TaxGroup): TaxPayer {
 }
 
 /**
- * The tax on a price before tax by the profile a vendor declared. A vendor with no profile is not estimated at all
- * (Owner 02/12/2026, replaces part of `QĐ-60b`: the default T2 profile is gone): the answer says `NO_PROFILE` with no
- * group, no lines and no tax amounts, so a reader never takes a guess for the vendor's tax.
+ * The tax on a price before tax by the profile a vendor declared. A vendor with no profile is not estimated by any guessed
+ * profile (Owner 02/12/2026, replaces part of `QĐ-60b`: the default T2 profile is gone) and answers zero tax (Owner
+ * 03/12/2026): `NO_PROFILE` with no group, no lines, every tax amount 0 and the total after tax equal to the price, so a
+ * reader never takes a guess for the vendor's tax and needs no null check.
  */
 export function estimateByProfile(current: TaxProfileContent | null, netMinor: bigint): TaxEstimateResult {
   if (!current) {
-    // No tax is estimated, but the price is still judged as before: a negative or too large one is `MONEY_OUT_OF_RANGE`.
-    estimateTax(netMinor, []);
-
-    return {
-      basis: 'NO_PROFILE',
-      group: null,
-      lines: [],
-      taxMinor: null,
-      deductibleMinor: null,
-      nonDeductibleMinor: null,
-      estimatedCostMinor: null,
-    };
+    // The price is still judged as before: a negative or too large one is `MONEY_OUT_OF_RANGE` (inside `estimateTax`).
+    return { ...estimateTax(netMinor, []), basis: 'NO_PROFILE', group: null };
   }
 
   return { ...estimateTax(netMinor, current.lines), basis: 'PROFILE', group: current.group };

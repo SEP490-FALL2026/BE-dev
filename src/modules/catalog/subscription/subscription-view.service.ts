@@ -288,29 +288,17 @@ export class SubscriptionViewService {
         const units = await minorUnitOf(record.unitPrice.currency);
         unitPrice = { amount: formatAmount(record.unitPrice.amountMinor, units), currency: record.unitPrice.currency };
         const estimate = estimates.get(record.id) as TaxEstimateResult;
-        if (estimate.basis === 'PROFILE') {
-          group = estimate.group;
-          taxEstimate = {
-            basis: 'PROFILE',
-            label: 'ESTIMATE',
-            group: estimate.group,
-            taxAmount: formatAmount(estimate.taxMinor, units),
-            deductibleTaxAmount: formatAmount(estimate.deductibleMinor, units),
-            nonDeductibleTaxAmount: formatAmount(estimate.nonDeductibleMinor, units),
-            estimatedCost: formatAmount(estimate.estimatedCostMinor, units),
-          };
-        } else {
-          group = null;
-          taxEstimate = {
-            basis: 'NO_PROFILE',
-            label: 'NO_PROFILE',
-            group: null,
-            taxAmount: null,
-            deductibleTaxAmount: null,
-            nonDeductibleTaxAmount: null,
-            estimatedCost: null,
-          };
-        }
+        // No profile (`NO_PROFILE`): no group, tax 0 and the cost after tax is the price (Owner 03/12/2026).
+        group = estimate.group;
+        taxEstimate = {
+          basis: estimate.basis,
+          label: estimate.basis === 'PROFILE' ? 'ESTIMATE' : 'NO_PROFILE',
+          group: estimate.group,
+          taxAmount: formatAmount(estimate.taxMinor, units),
+          deductibleTaxAmount: formatAmount(estimate.deductibleMinor, units),
+          nonDeductibleTaxAmount: formatAmount(estimate.nonDeductibleMinor, units),
+          estimatedCost: formatAmount(estimate.estimatedCostMinor, units),
+        };
       }
       if (record.originalPrice) {
         const originalUnits = await minorUnitOf(record.originalPrice.currency);

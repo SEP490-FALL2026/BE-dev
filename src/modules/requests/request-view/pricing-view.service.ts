@@ -81,32 +81,21 @@ export interface CostView {
 /**
  * The four numbers a reader sees of the tax on a price (`FR-5.13`, `QĐ-60a`): the price before tax, the tax with the
  * part that is deducted and the part that is a real cost, the cost estimated from them, and what is payable in all. All
- * are estimates. A vendor with no tax profile is not estimated (Owner 02/12/2026, replaces part of `QĐ-60b`): `NO_PROFILE`
- * keeps the price before tax and nulls the group and every other amount.
+ * are estimates. A vendor with no tax profile is not estimated by a guessed profile (Owner 02/12/2026, replaces part of
+ * `QĐ-60b`): `NO_PROFILE` has no group, every tax amount is 0 and both the estimated cost and the total payable equal the
+ * price before tax (Owner 03/12/2026).
  */
-export type CostEstimateView =
-  | {
-      label: 'ESTIMATE';
-      basis: 'PROFILE';
-      taxGroup: TaxGroup;
-      preTax: MoneyView;
-      tax: MoneyView;
-      deductibleTax: MoneyView;
-      nonDeductibleTax: MoneyView;
-      estimatedCost: MoneyView;
-      totalPayable: MoneyView;
-    }
-  | {
-      label: 'NO_PROFILE';
-      basis: 'NO_PROFILE';
-      taxGroup: null;
-      preTax: MoneyView;
-      tax: null;
-      deductibleTax: null;
-      nonDeductibleTax: null;
-      estimatedCost: null;
-      totalPayable: null;
-    };
+export interface CostEstimateView {
+  label: 'ESTIMATE' | 'NO_PROFILE';
+  basis: 'PROFILE' | 'NO_PROFILE';
+  taxGroup: TaxGroup | null;
+  preTax: MoneyView;
+  tax: MoneyView;
+  deductibleTax: MoneyView;
+  nonDeductibleTax: MoneyView;
+  estimatedCost: MoneyView;
+  totalPayable: MoneyView;
+}
 
 /** Writes the money and the estimated tax of a request for a reader; one read of the currencies, never one per amount. */
 @Injectable()
@@ -190,7 +179,7 @@ export class PricingViewService {
 
   /**
    * The estimated tax of a priced request, or null when it has no amount or the software has no vendor to hold a tax
-   * profile; a vendor with a price but no profile answers `NO_PROFILE`, not an estimate. Nothing is stored: the estimate is read again from the profile the vendor has when it is asked for.
+   * profile; a vendor with a price but no profile answers `NO_PROFILE` with zero tax. Nothing is stored: the estimate is read again from the profile the vendor has when it is asked for.
    */
   async costEstimate(pricing: PricingRecord, vendorId: string | null, tx?: DbTx): Promise<CostEstimateView | null> {
     if (pricing.status !== 'PRICED' || pricing.amount === null || vendorId === null) return null;
@@ -200,23 +189,9 @@ export class PricingViewService {
     const units = await this.minorUnits(net.currency);
     const show = (minor: bigint): MoneyView => ({ amount: formatAmount(minor, units), currency: net.currency });
 
-    if (estimate.basis === 'NO_PROFILE') {
-      return {
-        label: 'NO_PROFILE',
-        basis: 'NO_PROFILE',
-        taxGroup: null,
-        preTax: show(net.amountMinor),
-        tax: null,
-        deductibleTax: null,
-        nonDeductibleTax: null,
-        estimatedCost: null,
-        totalPayable: null,
-      };
-    }
-
     return {
-      label: 'ESTIMATE',
-      basis: 'PROFILE',
+      label: estimate.basis === 'PROFILE' ? 'ESTIMATE' : 'NO_PROFILE',
+      basis: estimate.basis,
       taxGroup: estimate.group,
       preTax: show(net.amountMinor),
       tax: show(estimate.taxMinor),

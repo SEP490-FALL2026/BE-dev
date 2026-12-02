@@ -50,15 +50,13 @@ export interface ProfileTaxEstimate extends TaxEstimate {
   basis: 'PROFILE';
   group: TaxGroup;
 }
-/** A vendor with no profile is not estimated (Owner 02/12/2026, replaces part of `QĐ-60b`): no group, no lines, no amounts. */
-export interface NoProfileTaxEstimate {
+/**
+ * A vendor with no profile is not estimated by a guessed profile (Owner 02/12/2026, replaces part of `QĐ-60b`) and answers zero
+ * tax (Owner 03/12/2026): no group, no lines, every tax amount 0, `estimatedCostMinor` equal to the price before tax.
+ */
+export interface NoProfileTaxEstimate extends TaxEstimate {
   basis: 'NO_PROFILE';
   group: null;
-  lines: [];
-  taxMinor: null;
-  deductibleMinor: null;
-  nonDeductibleMinor: null;
-  estimatedCostMinor: null;
 }
 /** Discriminated by `basis`: narrow on it before reading an amount. */
 export type TaxEstimateResult = ProfileTaxEstimate | NoProfileTaxEstimate;

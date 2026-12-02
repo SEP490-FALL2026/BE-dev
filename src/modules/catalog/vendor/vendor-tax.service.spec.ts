@@ -53,15 +53,15 @@ describe('VendorTaxService', () => {
     });
   });
 
-  it('answers NO_PROFILE with only netAmount: group and every tax amount null, no lines', async () => {
+  it('answers NO_PROFILE with zero tax: group null, no lines, every tax amount 0 and the estimated cost equals netAmount', async () => {
     finance.estimateTax.mockResolvedValue({
       basis: 'NO_PROFILE',
       group: null,
       lines: [],
-      taxMinor: null,
-      deductibleMinor: null,
-      nonDeductibleMinor: null,
-      estimatedCostMinor: null,
+      taxMinor: 0n,
+      deductibleMinor: 0n,
+      nonDeductibleMinor: 0n,
+      estimatedCostMinor: 100000n,
     });
 
     await expect(service.estimate('v-1', { netAmount: '100000', currency: 'VND' })).resolves.toEqual({
@@ -70,10 +70,10 @@ describe('VendorTaxService', () => {
       group: null,
       currency: 'VND',
       netAmount: '100000',
-      taxAmount: null,
-      deductibleTaxAmount: null,
-      nonDeductibleTaxAmount: null,
-      estimatedCost: null,
+      taxAmount: '0',
+      deductibleTaxAmount: '0',
+      nonDeductibleTaxAmount: '0',
+      estimatedCost: '100000',
       lines: [],
     });
   });

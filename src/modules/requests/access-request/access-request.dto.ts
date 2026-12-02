@@ -111,32 +111,31 @@ export const moneySchema = z.strictObject({ amount: z.string(), currency: z.stri
 
 /**
  * What a request costs, estimated before tax and after, as the preview and the approver's card show it. A vendor with no tax
- * profile is not estimated (Owner 02/12/2026, replaces part of `QĐ-60b`): `label` and `basis` are `NO_PROFILE`, `taxGroup`
- * and every amount but `preTax` are null.
+ * profile is not estimated by a guessed profile (Owner 02/12/2026, replaces part of `QĐ-60b`) and shows zero tax (Owner 03/12/2026): `label` and
+ * `basis` are `NO_PROFILE`, `taxGroup` is null, every tax amount is "0" and `estimatedCost` and `totalPayable` equal `preTax`.
  */
-const noProfile = 'null when the vendor has no tax profile: it is not estimated (Owner 02/12/2026).';
+const noProfile = 'null when the vendor has no tax profile (basis NO_PROFILE).';
+const zeroNoProfile = '"0" when the vendor has no tax profile (basis NO_PROFILE, Owner 03/12/2026).';
 export const costEstimateSchema = z.strictObject({
   label: z.enum(['ESTIMATE', 'NO_PROFILE']),
   basis: z.enum(['PROFILE', 'NO_PROFILE']).meta({
     description:
-      'PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so nothing is estimated.',
+      'PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so no tax is guessed and every tax amount is 0. Show the label "no tax profile, estimate 0".',
   }),
   taxGroup: z
     .string()
     .nullable()
     .meta({ description: `The tax group of the profile; ${noProfile}` }),
   preTax: moneySchema,
-  tax: moneySchema.nullable().meta({ description: `The estimated tax; ${noProfile}` }),
-  deductibleTax: moneySchema.nullable().meta({ description: `The deductible part of the tax; ${noProfile}` }),
-  nonDeductibleTax: moneySchema
-    .nullable()
-    .meta({ description: `The part of the tax that is a real cost; ${noProfile}` }),
-  estimatedCost: moneySchema
-    .nullable()
-    .meta({ description: `The price before tax plus the non-deductible tax; ${noProfile}` }),
-  totalPayable: moneySchema
-    .nullable()
-    .meta({ description: `The price before tax plus the estimated tax; ${noProfile}` }),
+  tax: moneySchema.meta({ description: `The estimated tax; ${zeroNoProfile}` }),
+  deductibleTax: moneySchema.meta({ description: `The deductible part of the tax; ${zeroNoProfile}` }),
+  nonDeductibleTax: moneySchema.meta({ description: `The part of the tax that is a real cost; ${zeroNoProfile}` }),
+  estimatedCost: moneySchema.meta({
+    description: 'The price before tax plus the non-deductible tax; equal to preTax when basis is NO_PROFILE.',
+  }),
+  totalPayable: moneySchema.meta({
+    description: 'The price before tax plus the estimated tax; equal to preTax when basis is NO_PROFILE.',
+  }),
 });
 /**
  * What a request costs by the year, before tax (`QĐ-111j`, `QĐ-111k`): the months that begin in the year it is judged in, and the part of

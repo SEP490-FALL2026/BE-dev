@@ -18,14 +18,16 @@ import { VendorQueryService } from './vendor-query.service';
 export interface TaxEstimateView {
   basis: TaxEstimateBasis;
   label: 'ESTIMATE' | 'NO_PROFILE';
-  /** Null, like every tax amount and `lines`, when the vendor has no tax profile (Owner 02/12/2026). */
+  /** Null, and `lines` empty, when the vendor has no tax profile (Owner 02/12/2026). */
   group: TaxGroup | null;
   currency: string;
   netAmount: string;
-  taxAmount: string | null;
-  deductibleTaxAmount: string | null;
-  nonDeductibleTaxAmount: string | null;
-  estimatedCost: string | null;
+  /** '0' when `basis` is `NO_PROFILE` (Owner 03/12/2026); so are the two amounts below. */
+  taxAmount: string;
+  deductibleTaxAmount: string;
+  nonDeductibleTaxAmount: string;
+  /** Equal to `netAmount` when `basis` is `NO_PROFILE`. */
+  estimatedCost: string;
   lines: Array<{ taxType: string; ratePercent: string; deductible: boolean; payer: TaxPayer; taxAmount: string }>;
 }
 
@@ -70,8 +72,8 @@ export class VendorTaxService {
 
   /**
    * Throws VendorNotFoundError, CurrencyNotSupportedError and the money errors of `core/money` (a negative price is out
-   * of range). The answer says whether it came from the vendor's profile or the vendor has none (`NO_PROFILE`: nothing is
-   * estimated, Owner 02/12/2026, replaces part of `QĐ-60b`).
+   * of range). The answer says whether it came from the vendor's profile or the vendor has none (`NO_PROFILE`: no tax
+   * is guessed, every tax amount is 0 and the cost equals the net price, Owner 02/12/2026 and 03/12/2026).
    */
   async estimate(vendorId: string, input: { netAmount: string; currency: string }): Promise<TaxEstimateView> {
     await this.vendors.require(vendorId);
@@ -86,25 +88,12 @@ export class VendorTaxService {
     const estimate = await withMoneyPath('netAmount', () => this.finance.estimateTax(vendorId, money.amountMinor));
     const show = (minor: bigint): string => formatAmount(minor, currency.minorUnit);
 
-    if (estimate.basis === 'NO_PROFILE') {
-      return {
-        basis: 'NO_PROFILE',
-        label: 'NO_PROFILE',
-        group: null,
-        currency: currency.code,
-        netAmount: show(money.amountMinor),
-        taxAmount: null,
-        deductibleTaxAmount: null,
-        nonDeductibleTaxAmount: null,
-        estimatedCost: null,
-        lines: [],
-      };
-    }
+    // No profile: no group and no lines, so no payer is read; every tax amount is 0 and the cost equals the net price.
     const payer: TaxPayer = estimate.group === 'T2' ? 'BUYER_REMITS' : 'VENDOR_COLLECTS';
 
     return {
-      basis: 'PROFILE',
-      label: 'ESTIMATE',
+      basis: estimate.basis,
+      label: estimate.basis === 'PROFILE' ? 'ESTIMATE' : 'NO_PROFILE',
       group: estimate.group,
       currency: currency.code,
       netAmount: show(money.amountMinor),

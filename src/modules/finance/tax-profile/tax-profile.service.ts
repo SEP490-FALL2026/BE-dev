@@ -106,7 +106,7 @@ export class TaxProfileService {
 
   /**
    * What the tax on a price before tax is estimated to be for this vendor, from its newest declaration. A vendor with
-   * none is not estimated: `basis` is `NO_PROFILE` and every tax amount is null (Owner 02/12/2026, replaces part of `QĐ-60b`).
+   * none is not estimated: `basis` is `NO_PROFILE` and every tax amount is 0 (Owner 02/12/2026 and 03/12/2026, replaces part of `QĐ-60b`).
    */
   async estimate(vendorId: string, netMinor: bigint, tx?: DbTx): Promise<TaxEstimateResult> {
     return estimateByProfile(await this.repo.readCurrent(vendorId, tx), netMinor);

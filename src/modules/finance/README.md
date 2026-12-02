@@ -14,7 +14,7 @@ catalog, installation, requests ([module-graph](../../../docs/generated/module-g
   - `parseMoney` — đọc `{ amount: "1200.50", currency }` thành minor units theo tiền tệ đó.
   - `snapshotMoney` — snapshot đồng nhất của một số tiền cùng tiền tệ báo cáo (tỷ giá 1, `SAME_CURRENCY`), đóng băng để bên
     gọi lưu; tiền tệ khác tiền tệ báo cáo là lỗi lập trình (không quy đổi).
-  - `estimateTax`, `estimateTaxMany` — ước tính thuế từ hồ sơ thuế NCC; chỉ để hiển thị. NCC chưa có hồ sơ thì không ước tính: `basis: 'NO_PROFILE'`, `group` và mọi số tiền thuế `null`, `lines` rỗng (Owner 02/12/2026, thay một phần `QĐ-60b`; không còn hồ sơ mặc định T2). Kiểu `TaxEstimateResult` là union theo `basis`.
+  - `estimateTax`, `estimateTaxMany` — ước tính thuế từ hồ sơ thuế NCC; chỉ để hiển thị. NCC chưa có hồ sơ thì không ước tính: `basis: 'NO_PROFILE'`, `group` `null`, `lines` rỗng, mọi số tiền thuế `0` và `estimatedCostMinor` bằng giá trước thuế (Owner 02/12/2026 và 03/12/2026, thay một phần `QĐ-60b`; không còn hồ sơ mặc định T2). Kiểu `TaxEstimateResult` là union theo `basis`.
   - `taxProfileOf`, `declareTaxProfile`, `taxProfileHistory`, `taxProfileGroups`, `declaredTaxProfileVendorIds` — hồ sơ
     thuế NCC.
 - `public/finance.types.ts` — `CurrencyRecord`, `ConversionSnapshot`, …
