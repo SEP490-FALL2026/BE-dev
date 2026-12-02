@@ -1,4 +1,4 @@
-import type { ParsedVcbRates } from './vcb-json.parser';
+import type { ParsedVcbRates } from './vcb-json-parser.policy';
 
 const RATE_NUMBER = /^\d{1,7}(?:\.\d{1,4})?$/;
 const DATE_TIME_TAG =

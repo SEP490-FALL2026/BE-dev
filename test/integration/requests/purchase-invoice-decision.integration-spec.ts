@@ -118,6 +118,12 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
 
     return h.dataOf<Wire>(response);
   };
+  const dummyConfirm = () => ({
+    challengeId: randomUUID(),
+    code: '000000',
+    statementVersion: 'PI-SIGN-1',
+    statementAccepted: true,
+  });
   const confirmRaw = (id: string, account: ApiAccount = h.finance) => api('post', `/${id}/confirmation`, account);
   const confirm = (id: string, account: ApiAccount = h.finance) => ({
     expect: async (status: number) => {
@@ -428,7 +434,7 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
       [own, `OWN-${numbers}`, h.finance.employeeId, purchase.id],
     );
 
-    expect(code(await confirmRaw(own).expect(409))).toBe('PURCHASE_INVOICE.SAME_PERSON');
+    expect(code(await confirmRaw(own).send(dummyConfirm()).expect(409))).toBe('PURCHASE_INVOICE.SAME_PERSON');
     expect(await invoiceOf(own)).toEqual([]);
     expect((await h.ctx.sql.query(`SELECT state::text FROM purchase_invoices WHERE id = $1`, [own])).rows[0]).toEqual({
       state: 'SUBMITTED',
@@ -472,7 +478,7 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
     expect(await invoiceOf(purchase.id)).toEqual([]);
     expect((await commitmentOf(requestId)).applied_minor).toBe('0');
     expect(await notices(purchase.id, 'PURCHASE_INVOICE_RETURNED', h.it1.employeeId)).toBe(1);
-    expect(code(await confirmRaw(purchase.id).expect(409))).toBe('PURCHASE_INVOICE.NOT_SUBMITTED');
+    expect(code(await confirmRaw(purchase.id).send(dummyConfirm()).expect(409))).toBe('PURCHASE_INVOICE.NOT_SUBMITTED');
     expect(code(await giveBack(purchase.id).expect(409))).toBe('PURCHASE_INVOICE.NOT_SUBMITTED');
     await api('post', `/${purchase.id}/resubmission`, h.it1)
       .send({
@@ -496,7 +502,7 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
     await giveBack(purchase.id, {}).expect(422);
     await confirmRaw(purchase.id, h.it1).expect(403);
     await giveBack(purchase.id, { reason: 'x' }, h.it1).expect(403);
-    expect(code(await confirmRaw(randomUUID()).expect(404))).toBe('PURCHASE_INVOICE.NOT_FOUND');
+    expect(code(await confirmRaw(randomUUID()).send(dummyConfirm()).expect(404))).toBe('PURCHASE_INVOICE.NOT_FOUND');
     expect(code(await giveBack(randomUUID()).expect(404))).toBe('PURCHASE_INVOICE.NOT_FOUND');
     expect(
       (await h.ctx.sql.query(`SELECT state::text FROM purchase_invoices WHERE id = $1`, [purchase.id])).rows[0],

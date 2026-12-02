@@ -1,3 +1,5 @@
+import { BoundedFetchError } from './exchange-rate.errors';
+
 export interface BoundedFetchOptions {
   expectedHost: string;
   expectedContentTypes: readonly string[];
@@ -5,16 +7,6 @@ export interface BoundedFetchOptions {
   timeoutMs?: number;
   allowHttp?: boolean;
   fetchFn?: typeof fetch;
-}
-
-export class BoundedFetchError extends Error {
-  constructor(
-    readonly code: 'INVALID_URL' | 'REDIRECT_REFUSED' | 'HTTP_STATUS' | 'CONTENT_TYPE' | 'SIZE_EXCEEDED' | 'NETWORK',
-    message: string,
-  ) {
-    super(message);
-    this.name = 'BoundedFetchError';
-  }
 }
 
 const DEFAULT_MAX_BYTES = 65_536;
@@ -90,7 +82,7 @@ async function readBoundedStream(response: Response, maxBytes: number): Promise<
       total += value.byteLength;
       if (total > maxBytes) {
         await reader.cancel();
-        throw new BoundedFetchError('SIZE_EXCEEDED', `Response stream exceeded ${maxBytes} bytes`);
+        throw new BoundedFetchError('SIZE_EXCEEDED', `Response stream exceeds ${maxBytes} bytes`);
       }
       chunks.push(value);
     }

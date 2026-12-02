@@ -2,6 +2,8 @@ import { INSTALLATION } from './fixture/shared-demo-v5/installation';
 import { seedSecretsProblem } from './seed-secrets';
 import type { FinanceApi } from '../../modules/finance/public/finance.api';
 import type { DemoAccountsApi } from '../../modules/installation/public/demo-accounts.api';
+import type { LocalDemoOutboxReaderApi } from '../../modules/notifications/public/local-demo-outbox-reader.api';
+import type { LocalDemoSigningChallengeApi } from '../../modules/requests/public/local-demo-signing-challenge.api';
 import type { SeedCommandArguments } from './seed.arguments';
 import { DemoApiClient, DemoApiError, DemoApiUnreachableError, FetchLike } from './demo-api-client';
 import { businessYearOf, calendarRefusal } from './seed-calendar';
@@ -24,6 +26,8 @@ export interface DemoRunInput {
   secrets: DemoSecrets;
   accounts: DemoAccountsApi;
   finance?: FinanceApi;
+  signingChallenges?: LocalDemoSigningChallengeApi;
+  outboxReader?: LocalDemoOutboxReaderApi;
   fetch?: FetchLike;
   /** Told each phase as the run enters it, so a failure line can place it (demo-failure.ts). */
   clock?: Pick<DemoRunClock, 'enter'>;
@@ -256,7 +260,14 @@ function context(
         input.accounts.backdatePlacement(facts.organizationId, employeeCode, days, attribution),
       markClosedSeatMonths: (year, upToMonth, subscriptionIds) =>
         input.accounts.markClosedSeatMonths(facts.organizationId, year, upToMonth, subscriptionIds),
-      readSigningCode: (challengeId) => input.accounts.readSigningCode(challengeId),
+      readSigningCode: async (challengeId) => {
+        if (!input.signingChallenges || !input.outboxReader) {
+          throw new Error('Local demo signing code readers are not configured.');
+        }
+        const outboxId = await input.signingChallenges.findOutboxId(challengeId);
+        if (!outboxId) throw new Error(`Signing challenge ${challengeId} was not found.`);
+        return input.outboxReader.readSigningCode(outboxId);
+      },
       recordExchangeRates: (rows) =>
         input.finance
           ? input.finance.recordRates(

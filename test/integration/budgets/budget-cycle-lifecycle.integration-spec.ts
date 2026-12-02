@@ -459,6 +459,7 @@ describe('the budget cycle: draft, open, locked (integration, real PostgreSQL)',
       // The variance threshold of the invoice of the pool is a parameter Finance sets (`owner: 'FINANCE'`, SPEC.md operating-parameters row).
       expect(await keysOf(h.as(h.finance))).toEqual([
         'BUDGET_RESERVE_DEFAULT_PERCENT',
+        'FX_CARD_FEE_BP',
         'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT',
       ]);
       expect(await keysOf(asToken(h.admin))).toEqual(

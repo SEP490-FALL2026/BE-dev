@@ -465,7 +465,7 @@ export class PurchaseInvoiceRepo {
     return this.prisma.purchaseInvoice.findFirst({ where: { AND: [{ id }, scopeWhere(scope)] } });
   }
 
-  /** Submitted invoices of an organization ordered oldest-first, for the overdue confirmation sweeper (B12). */
+  /** Submitted purchase-invoice rows of an organization ordered oldest-first, for the overdue confirmation sweeper (B12). */
   listSubmitted(organizationId: string, tx?: DbTx): Promise<PurchaseInvoiceRow[]> {
     return (tx ?? this.prisma).purchaseInvoice.findMany({
       where: { organizationId, state: 'SUBMITTED' },

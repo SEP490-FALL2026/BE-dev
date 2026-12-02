@@ -1,6 +1,8 @@
 import { FinanceApi } from '../../modules/finance/public/finance.api';
 import { InstallationInspectionApi } from '../../modules/installation/public/installation-inspection.api';
 import { InstallationApi } from '../../modules/installation/public/installation.api';
+import { LocalDemoOutboxReaderApi } from '../../modules/notifications/public/local-demo-outbox-reader.api';
+import { LocalDemoSigningChallengeApi } from '../../modules/requests/public/local-demo-signing-challenge.api';
 import { INSTALLATION, INSTALLATION_OPTIONS, installationWith } from './fixture/shared-demo-v5/installation';
 import type { SeedCommandArguments } from './seed.arguments';
 import type { DemoSecrets } from './seed-secrets';
@@ -58,6 +60,8 @@ export const seedCommand = defineCommand({
           secrets: passwords,
           accounts: app.get(DemoAccountsApi),
           finance: app.get(FinanceApi),
+          signingChallenges: app.get(LocalDemoSigningChallengeApi),
+          outboxReader: app.get(LocalDemoOutboxReaderApi),
           clock,
           bootstrap: () => bootstrap(args, passwords),
         });

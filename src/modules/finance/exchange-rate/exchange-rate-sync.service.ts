@@ -8,10 +8,10 @@ import type { EnvironmentVariables } from '../../../infrastructure/config/env-sc
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { boundedFetch } from './bounded-fetch';
+import { boundedFetch } from './bounded-fetch.policy';
 import { ExchangeRateRepo } from './exchange-rate.repo';
-import { parseVcbJson, type ParsedVcbRates } from './vcb-json.parser';
-import { parseVcbXml } from './vcb-xml.parser';
+import { parseVcbJson, type ParsedVcbRates } from './vcb-json-parser.policy';
+import { parseVcbXml } from './vcb-xml-parser.policy';
 
 export const MIN_VND_RATE = new Prisma.Decimal(1);
 export const MAX_VND_RATE = new Prisma.Decimal(1_000_000);
@@ -86,7 +86,7 @@ export class ExchangeRateSyncService {
     targetDate: BusinessDate,
     mode: 'DAILY' | 'BACKFILL',
   ): Promise<{ recorded: number; skipped: number }> {
-    const lastCall = await this.repo.lastOutboundCallAt(organizationId);
+    const lastCall = await this.lastOutboundCallAt(organizationId);
     if (lastCall && this.now().getTime() - lastCall.getTime() < MIN_CALL_SPACING_MS) {
       return { recorded: 0, skipped: 1 };
     }
@@ -113,7 +113,7 @@ export class ExchangeRateSyncService {
     const to = addDays(today, -1);
     const [existing, notPublished, nonWorking] = await Promise.all([
       this.repo.existingDates(organizationId, from, to),
-      this.repo.notPublishedDates(organizationId, new Date(this.now().getTime() - 30 * 86_400_000)),
+      this.notPublishedDates(organizationId, new Date(this.now().getTime() - 30 * 86_400_000)),
       this.deps.nonWorkingDates ? this.deps.nonWorkingDates(from, to) : Promise.resolve(new Set<BusinessDate>()),
     ]);
 
@@ -128,7 +128,7 @@ export class ExchangeRateSyncService {
     let recorded = 0;
     let skipped = 0;
     for (const day of missing.slice(0, BACKFILL_DAYS)) {
-      const lastCall = await this.repo.lastOutboundCallAt(organizationId);
+      const lastCall = await this.lastOutboundCallAt(organizationId);
       if (lastCall) {
         const waitMs = lastCall.getTime() + MIN_CALL_SPACING_MS - this.now().getTime();
         if (waitMs > 0) {
@@ -229,7 +229,7 @@ export class ExchangeRateSyncService {
           currency: item.currency,
           reason: check.reason,
         });
-        const consecutive = await this.repo.consecutiveRejections(organizationId, item.currency);
+        const consecutive = await this.consecutiveRejections(organizationId, item.currency);
         if (consecutive >= 3) {
           await this.auditSystem(organizationId, 'EXCHANGE_RATE.FETCH_REJECTED_REPEATEDLY', {
             currency: item.currency,
@@ -250,9 +250,57 @@ export class ExchangeRateSyncService {
     return { recorded, skipped };
   }
 
+  private lastOutboundCallAt(organizationId: string): Promise<Date | null> {
+    return this.runner.run((tx) =>
+      this.audit.latestActionAt(tx, organizationId, [
+        'EXCHANGE_RATE.FETCHED',
+        'EXCHANGE_RATE.FETCH_FAILED',
+        'EXCHANGE_RATE.FETCH_REJECTED',
+        'EXCHANGE_RATE.NOT_PUBLISHED',
+      ]),
+    );
+  }
+
+  private async notPublishedDates(organizationId: string, since: Date): Promise<Set<BusinessDate>> {
+    const rows = await this.runner.run((tx) =>
+      this.audit.recentOrganizationActions(tx, organizationId, ['EXCHANGE_RATE.NOT_PUBLISHED'], { since, limit: 100 }),
+    );
+    const dates = new Set<BusinessDate>();
+    for (const row of rows) {
+      const d = (row.after as { rateDate?: unknown } | null)?.rateDate;
+      if (typeof d === 'string') dates.add(d);
+    }
+    return dates;
+  }
+
+  private async consecutiveRejections(organizationId: string, currency: string): Promise<number> {
+    const rows = await this.runner.run((tx) =>
+      this.audit.recentOrganizationActions(
+        tx,
+        organizationId,
+        ['EXCHANGE_RATE.FETCH_REJECTED', 'EXCHANGE_RATE.FETCHED'],
+        { limit: 10 },
+      ),
+    );
+    let count = 0;
+    for (const row of rows) {
+      if (row.action === 'EXCHANGE_RATE.FETCH_REJECTED') {
+        if ((row.after as { currency?: unknown } | null)?.currency === currency) count += 1;
+      } else {
+        break;
+      }
+    }
+    return count;
+  }
+
   private async auditSystem(
     organizationId: string,
-    action: string,
+    action:
+      | 'EXCHANGE_RATE.FETCHED'
+      | 'EXCHANGE_RATE.FETCH_FAILED'
+      | 'EXCHANGE_RATE.FETCH_REJECTED'
+      | 'EXCHANGE_RATE.FETCH_REJECTED_REPEATEDLY'
+      | 'EXCHANGE_RATE.NOT_PUBLISHED',
     after: Record<string, string | number | boolean>,
   ): Promise<void> {
     await this.runner.run((tx) =>

@@ -133,6 +133,56 @@ export const REQUESTS_SPEND_ERROR_MESSAGES: Readonly<Record<string, UserMessageE
     en: 'The service period month ({servicePeriodMonth}) must be between {earliest} and {latest}.',
     rawEnDefaults: ['The purchase invoice was refused: SERVICE_MONTH_OUT_OF_RANGE.'],
   },
+  'PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH': {
+    vi: 'Loại tiền tệ tỷ giá không khớp với loại tiền tệ gốc của hóa đơn hoặc là VND.',
+    en: 'Exchange currency must match the invoice original currency and cannot be VND.',
+    rawEnDefaults: ['The purchase invoice was refused: EXCHANGE_CURRENCY_MISMATCH.'],
+  },
+  'PURCHASE_INVOICE.EXCHANGE_RATE_AFTER_ISSUE': {
+    vi: 'Ngày tỷ giá không được sau ngày phát hành hóa đơn.',
+    en: 'Exchange rate date cannot be after the invoice issue date.',
+    rawEnDefaults: ['The purchase invoice was refused: EXCHANGE_RATE_AFTER_ISSUE.'],
+  },
+  'PURCHASE_INVOICE.EXCHANGE_RATE_NOT_IN_TABLE': {
+    vi: 'Tỷ giá và ngày tỷ giá không khớp với bảng tỷ giá đã ghi nhận.',
+    en: 'Exchange rate and rate date do not match the recorded rate table.',
+    rawEnDefaults: ['The purchase invoice was refused: EXCHANGE_RATE_NOT_IN_TABLE.'],
+  },
+  'PURCHASE_INVOICE.STATEMENT_NOT_ACCEPTED': {
+    vi: 'Cần xác nhận đồng ý câu cam kết trước khi ký hóa đơn.',
+    en: 'The signing commitment statement must be accepted before confirming.',
+    rawEnDefaults: ['The purchase invoice was refused: STATEMENT_NOT_ACCEPTED.'],
+  },
+  'PURCHASE_INVOICE.STATEMENT_OUTDATED': {
+    vi: 'Phiên bản câu cam kết đã thay đổi; vui lòng tải lại và gửi mã xác thực mới.',
+    en: 'The signing commitment statement version is outdated; please request a new code.',
+    rawEnDefaults: ['The purchase invoice was refused: STATEMENT_OUTDATED.'],
+  },
+  'PURCHASE_INVOICE.SIGNING_CODE_REQUIRED': {
+    vi: 'Cần nhập mã xác thực 6 chữ số đã gửi qua email để ký hóa đơn.',
+    en: 'A 6-digit email verification code is required to sign the invoice.',
+    rawEnDefaults: ['The purchase invoice was refused: SIGNING_CODE_REQUIRED.'],
+  },
+  'PURCHASE_INVOICE.SIGNING_CODE_INVALID': {
+    vi: 'Mã xác thực ký hóa đơn không đúng.',
+    en: 'The invoice signing verification code is invalid.',
+    rawEnDefaults: ['The purchase invoice was refused: SIGNING_CODE_INVALID.'],
+  },
+  'PURCHASE_INVOICE.SIGNING_CODE_EXPIRED': {
+    vi: 'Mã xác thực ký hóa đơn đã hết hạn hoặc đã được thay thế; vui lòng gửi mã mới.',
+    en: 'The invoice signing verification code has expired or been superseded.',
+    rawEnDefaults: ['The purchase invoice was refused: SIGNING_CODE_EXPIRED.'],
+  },
+  'PURCHASE_INVOICE.SIGNING_CODE_LOCKED': {
+    vi: 'Mã xác thực đã bị khóa do nhập sai quá số lần cho phép; vui lòng gửi mã mới.',
+    en: 'The invoice signing verification code is locked after too many failed attempts.',
+    rawEnDefaults: ['The purchase invoice was refused: SIGNING_CODE_LOCKED.'],
+  },
+  'PURCHASE_INVOICE.SIGNING_CODE_RATE_LIMITED': {
+    vi: 'Bạn đã yêu cầu gửi mã xác thực quá nhanh hoặc vượt giới hạn; vui lòng thử lại sau.',
+    en: 'Too many signing verification code requests; please wait before trying again.',
+    rawEnDefaults: ['The purchase invoice was refused: SIGNING_CODE_RATE_LIMITED.'],
+  },
   'RENEWAL_REQUEST.ALREADY_REQUESTED': {
     vi: 'Quyền sử dụng này đã có yêu cầu gia hạn đang mở.',
     en: 'A renewal request is already open for this assignment.',

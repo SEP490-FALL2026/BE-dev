@@ -21,9 +21,9 @@ describe('Purchase invoice OTP signing concurrency and append-only guards (integ
   async function submitInvoice() {
     const docId = randomUUID();
     await h.ctx.sql.query(
-      `INSERT INTO document_attachments (id, organization_id, uploaded_by_app_user_id, purpose, file_name, media_type, size_bytes, status, final_object_key)
-       VALUES ($1, $2, $3, 'PURCHASE_DOCUMENT', 'inv.pdf', 'application/pdf', 1024, 'COMPLETED', $4)`,
-      [docId, h.seed.organizationId, h.it1.appUserId, `documents/${docId}.pdf`],
+      `INSERT INTO document_attachments (id, organization_id, uploaded_by_app_user_id, purpose, file_name, content_type, size_bytes, status, object_key, final_object_key)
+       VALUES ($1, $2, $3, 'PURCHASE_DOCUMENT', 'inv.pdf', 'application/pdf', 1024, 'PENDING_ATTACH', $4, $5)`,
+      [docId, h.seed.organizationId, h.it1.appUserId, `documents/pd/${docId}.pdf`, `documents/pd/${docId}.pdf`],
     );
     const res = await request(h.server())
       .post('/api/v1/purchase-invoices')

@@ -299,7 +299,7 @@ async function oneInvoice(
     await ctx.api.call(finance, 'POST', `/purchase-invoices/${row.id}/confirmation`, {
       challengeId: challenge.challengeId,
       code,
-      acceptedStatement: true,
+      statementAccepted: true,
       statementVersion: challenge.statementVersion,
     });
   }

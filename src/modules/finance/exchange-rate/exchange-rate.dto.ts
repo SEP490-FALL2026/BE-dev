@@ -26,9 +26,12 @@ export class ExchangeRateListResponseDto extends createZodDto(
   successEnvelopeSchema(
     z.strictObject({
       items: z.array(exchangeRateItemSchema),
-      page: z.number().int().positive(),
-      pageSize: z.number().int().positive(),
-      total: z.number().int().nonnegative(),
+      pagination: z.strictObject({
+        page: z.number().int().positive(),
+        pageSize: z.number().int().positive(),
+        totalItems: z.number().int().nonnegative(),
+        totalPages: z.number().int().nonnegative(),
+      }),
     }),
   ),
 ) {}

@@ -1,9 +1,9 @@
-import { Prisma } from '../../../generated/prisma/client';
-import type { FinanceApi } from '../../finance/public/finance.api';
-import { PurchaseInvoicePlanService } from './purchase-invoice-plan.service';
-import { PurchaseInvoiceRefusedError } from './purchase-invoice.errors';
-import { toDetail } from './purchase-invoice.mapper';
-import type { PurchaseInvoiceRow } from './purchase-invoice.repo';
+import { Prisma } from '../../../../generated/prisma/client';
+import type { FinanceApi } from '../../../finance/public/finance.api';
+import { PurchaseInvoicePlanService } from '../purchase-invoice-plan.service';
+import { PurchaseInvoiceRefusedError } from '../purchase-invoice.errors';
+import { toDetail } from '../purchase-invoice.mapper';
+import type { PurchaseInvoiceRow } from '../purchase-invoice.repo';
 
 function makePlanService(exactRate: { id: string; rate: string } | null) {
   const finance = {

@@ -120,6 +120,12 @@ export class PurchaseInvoiceSigningRepo {
     return tx.purchaseInvoiceExchangeRecord.create({ data });
   }
 
+  findChallengeOutboxId(challengeId: string, tx?: DbTx): Promise<string | null> {
+    return (tx ?? this.prisma).purchaseInvoiceSigningChallenge
+      .findUnique({ where: { id: challengeId }, select: { emailOutboxId: true } })
+      .then((row) => row?.emailOutboxId ?? null);
+  }
+
   findExchangeRecord(purchaseInvoiceId: string, tx?: DbTx): Promise<PurchaseInvoiceExchangeRecord | null> {
     return (tx ?? this.prisma).purchaseInvoiceExchangeRecord.findUnique({ where: { purchaseInvoiceId } });
   }

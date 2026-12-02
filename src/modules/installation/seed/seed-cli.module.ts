@@ -7,8 +7,10 @@ import { BudgetsLocalSeedFacadeModule } from '../../budgets/budgets-local-seed-f
 import { FinanceModule } from '../../finance/finance.module';
 import { IdentityAccessFacadeModule } from '../../identity-access/identity-access-facade.module';
 import { IdentityAccessLocalSeedFacadeModule } from '../../identity-access/identity-access-local-seed-facade.module';
+import { NotificationsLocalSeedFacadeModule } from '../../notifications/notifications-local-seed-facade.module';
 import { OrganizationLocalSeedFacadeModule } from '../../organization/organization-local-seed-facade.module';
 import { OrganizationModule } from '../../organization/organization.module';
+import { RequestsLocalSeedFacadeModule } from '../../requests/requests-local-seed-facade.module';
 import { DemoAccountsApi } from '../public/demo-accounts.api';
 
 /**
@@ -30,6 +32,8 @@ import { DemoAccountsApi } from '../public/demo-accounts.api';
     OrganizationLocalSeedFacadeModule,
     IdentityAccessFacadeModule,
     IdentityAccessLocalSeedFacadeModule,
+    RequestsLocalSeedFacadeModule,
+    NotificationsLocalSeedFacadeModule,
   ],
   providers: [DemoAccountsApi],
   exports: [DemoAccountsApi],

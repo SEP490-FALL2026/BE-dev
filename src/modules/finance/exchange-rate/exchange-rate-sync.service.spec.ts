@@ -5,11 +5,12 @@ import type { EnvironmentVariables } from '../../../infrastructure/config/env-sc
 import type { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import type { AuditApi } from '../../audit/public/audit.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { boundedFetch, type BoundedFetchError } from './bounded-fetch';
+import { boundedFetch } from './bounded-fetch.policy';
+import type { BoundedFetchError } from './exchange-rate.errors';
 import type { ExchangeRateRepo } from './exchange-rate.repo';
 import { ExchangeRateSyncService, isRateWithinBounds, medianOf } from './exchange-rate-sync.service';
-import { parseVcbJson } from './vcb-json.parser';
-import { parseVcbXml } from './vcb-xml.parser';
+import { parseVcbJson } from './vcb-json-parser.policy';
+import { parseVcbXml } from './vcb-xml-parser.policy';
 
 const ORG_ID = '00000000-0000-4000-8000-000000000001';
 const JSON_URL = 'https://www.vietcombank.com.vn/api/exchangerates';
@@ -39,10 +40,7 @@ function makeHarness() {
   const repo = {
     supportedCurrencies: jest.fn(() => Promise.resolve(new Set(['VND', 'USD', 'EUR', 'AUD', 'JPY']))),
     recentVcbRates: jest.fn(() => Promise.resolve(recentVcb)),
-    consecutiveRejections: jest.fn(() => Promise.resolve(consecutiveRejects)),
-    lastOutboundCallAt: jest.fn(() => Promise.resolve(lastOutbound)),
     existingDates: jest.fn(() => Promise.resolve(existing)),
-    notPublishedDates: jest.fn(() => Promise.resolve(notPublished)),
     recordRates: jest.fn(
       (rows: Array<{ currency: string; rateDate: BusinessDate; rate: Prisma.Decimal }>, source: string) => {
         for (const r of rows) {
@@ -57,6 +55,20 @@ function makeHarness() {
     record: jest.fn((_tx: unknown, input: { action: string; after: unknown }) => {
       audits.push({ action: input.action, after: input.after });
       return Promise.resolve();
+    }),
+    latestActionAt: jest.fn(() => Promise.resolve(lastOutbound)),
+    recentOrganizationActions: jest.fn((_tx: unknown, _org: string, actions: readonly string[]) => {
+      if (actions.includes('EXCHANGE_RATE.NOT_PUBLISHED')) {
+        return Promise.resolve(
+          [...notPublished].map((rateDate) => ({ action: 'EXCHANGE_RATE.NOT_PUBLISHED', after: { rateDate } })),
+        );
+      }
+      return Promise.resolve(
+        Array.from({ length: consecutiveRejects }, () => ({
+          action: 'EXCHANGE_RATE.FETCH_REJECTED',
+          after: { currency: 'USD' },
+        })),
+      );
     }),
   } as unknown as AuditApi;
 
