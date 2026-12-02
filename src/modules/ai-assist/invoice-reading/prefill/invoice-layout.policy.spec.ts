@@ -1,6 +1,7 @@
 import { loadInvoiceSamples } from '../../../../../test/fixtures/invoice-samples';
 import { mapInvoice } from '../invoice-span.policy';
 import { classifyLine, layoutOf } from './invoice-layout.policy';
+import { buildInvoicePrefill } from './invoice-prefill.policy';
 
 const f = (value: string | null) => ({
   status: value === null ? ('NOT_FOUND' as const) : ('VERIFIED' as const),
@@ -106,6 +107,19 @@ describe('invoice-layout.policy (B4)', () => {
       expect(res.classified.map((c) => c.kind)).toEqual(sample.expected.lineKinds);
       expect(res.layout).toEqual(sample.expected.layouts);
       expect(res.warnings).toEqual(sample.expected.warnings);
+      if (sample.expected.prefillBody) {
+        const prefill = buildInvoicePrefill({
+          result: mapped,
+          textSource: sample.textSource,
+          target: { kind: 'SUBSCRIPTION', subscriptionId: '00000000-0000-4000-8000-000000000020' },
+          cardFeeBp: 0,
+        });
+        expect(prefill.body).toMatchObject(sample.expected.prefillBody);
+      }
     }
+    const diacriticSamples = samples.filter((s) =>
+      /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(s.text),
+    );
+    expect(diacriticSamples.length).toBeGreaterThanOrEqual(2);
   });
 });

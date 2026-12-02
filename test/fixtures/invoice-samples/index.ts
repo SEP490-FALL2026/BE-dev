@@ -27,6 +27,7 @@ export interface InvoiceSampleFixture {
     taxTotal: string | null;
     total: string | null;
     warnings: PrefillWarning[];
+    prefillBody?: Record<string, unknown>;
   };
 }
 

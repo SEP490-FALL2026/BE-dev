@@ -2,65 +2,99 @@
   {
     "id": "EV-01",
     "constructed": false,
-    "vendor": "Dai Ly VN",
-    "description": "D1+D6 VND GTGT 10% one line with amount in words",
-    "text": "HOA DON GIA TRI GIA TANG\nSo: HD-EV01\nNgay 01 thang 12 nam 2026\nDon vi ban: Cong ty Dai Ly VN\nDon vi tien te: VND\nMicrosoft 365 Business Standard | 10 | 300.000 | 3.000.000 | Thang 12/2026\nCong tien hang: 3.000.000\nTien thue GTGT 10%: 300.000\nTong cong tien thanh toan: 3.300.000\nSo tien viet bang chu: Ba trieu ba tram nghin dong chan",
+    "vendor": "Đại Lý VN",
+    "description": "D1+D6 VND GTGT 10% one line with amount in words (Vietnamese diacritics)",
+    "text": "HÓA ĐƠN GIÁ TRỊ GIA TĂNG\nSố: HD-EV01\nNgày 01 tháng 12 năm 2026\nĐơn vị bán: Công ty Đại Lý VN\nĐơn vị tiền tệ: VND\nMicrosoft 365 Business Standard | 10 | 300.000 | 3.000.000 | Tháng 12/2026\nCộng tiền hàng: 3.000.000\nTiền thuế GTGT 10%: 300.000\nTổng cộng tiền thanh toán: 3.300.000\nSố tiền viết bằng chữ: Ba triệu ba trăm nghìn đồng chẵn",
     "locale": "vi",
     "textSource": "PDF_TEXT",
     "parsed": {
-      "sourceText": "HOA DON GIA TRI GIA TANG\nSo: HD-EV01\nNgay 01 thang 12 nam 2026\nDon vi ban: Cong ty Dai Ly VN\nDon vi tien te: VND\nMicrosoft 365 Business Standard | 10 | 300.000 | 3.000.000 | Thang 12/2026\nCong tien hang: 3.000.000\nTien thue GTGT 10%: 300.000\nTong cong tien thanh toan: 3.300.000\nSo tien viet bang chu: Ba trieu ba tram nghin dong chan",
+      "sourceText": "HÓA ĐƠN GIÁ TRỊ GIA TĂNG\nSố: HD-EV01\nNgày 01 tháng 12 năm 2026\nĐơn vị bán: Công ty Đại Lý VN\nĐơn vị tiền tệ: VND\nMicrosoft 365 Business Standard | 10 | 300.000 | 3.000.000 | Tháng 12/2026\nCộng tiền hàng: 3.000.000\nTiền thuế GTGT 10%: 300.000\nTổng cộng tiền thanh toán: 3.300.000\nSố tiền viết bằng chữ: Ba triệu ba trăm nghìn đồng chẵn",
       "textTruncated": false,
       "pageCount": 1,
       "header": {
         "vendorInvoiceNumber": { "text": "HD-EV01" },
-        "issuedOn": { "text": "Ngay 01 thang 12 nam 2026" },
-        "sellerName": { "text": "Cong ty Dai Ly VN" },
+        "issuedOn": { "text": "Ngày 01 tháng 12 năm 2026" },
+        "sellerName": { "text": "Công ty Đại Lý VN" },
         "currency": { "text": "VND" },
         "subtotal": { "text": "3.000.000" },
         "taxTotal": { "text": "300.000" },
         "total": { "text": "3.300.000" },
-        "taxLines": [{ "label": { "text": "Tien thue GTGT 10%" }, "rate": { "text": "10" }, "amount": { "text": "300.000" } }]
+        "taxLines": [{ "label": { "text": "Tiền thuế GTGT 10%" }, "rate": { "text": "10" }, "amount": { "text": "300.000" } }]
       },
       "lines": [
         {
           "description": { "text": "Microsoft 365 Business Standard" },
           "quantity": { "text": "10" },
           "unitPrice": { "text": "300.000" },
-          "period": { "text": "Thang 12/2026" },
+          "period": { "text": "Tháng 12/2026" },
           "amount": { "text": "3.000.000" }
         }
       ]
     },
-    "expected": { "layouts": ["D1", "D6"], "lineKinds": ["PLAN"], "currency": "VND", "subtotal": "3000000", "taxTotal": "300000", "total": "3300000", "warnings": [] }
+    "expected": {
+      "layouts": ["D1", "D6"],
+      "lineKinds": ["PLAN"],
+      "currency": "VND",
+      "subtotal": "3000000",
+      "taxTotal": "300000",
+      "total": "3300000",
+      "warnings": [],
+      "prefillBody": {
+        "vendorInvoiceNumber": "HD-EV01",
+        "issuedOn": "2026-12-01",
+        "servicePeriodMonth": "2026-12",
+        "quantity": 10,
+        "unitPriceOriginal": { "amount": "300000", "currency": "VND" },
+        "netAmount": { "amount": "3000000" },
+        "nonDeductibleTax": { "amount": "300000" },
+        "paymentSource": "COMPANY_CARD"
+      }
+    }
   },
   {
     "id": "EV-02",
     "constructed": false,
-    "vendor": "Dai Ly VN",
-    "description": "D2+D6 VND GTGT 8% two plans",
-    "text": "HD-EV02 2026-12-01 VND Dai Ly VN\nMicrosoft 365 Business Standard 10 300.000 3.000.000 2026-12\nVisio Plan 2 2 400.000 800.000 2026-12\nCong tien hang 3.800.000\nThue GTGT 8% 304.000\nTong cong 4.104.000",
+    "vendor": "Đại Lý VN",
+    "description": "D2+D6 VND GTGT 8% two plans (Vietnamese diacritics)",
+    "text": "HÓA ĐƠN GIÁ TRỊ GIA TĂNG\nSố: HD-EV02\nNgày 01 tháng 12 năm 2026\nĐơn vị bán: Công ty Đại Lý VN\nTiền tệ: VND\nMicrosoft 365 Business Standard 10 300.000 3.000.000 2026-12\nVisio Plan 2 2 400.000 800.000 2026-12\nCộng tiền hàng 3.800.000\nTiền thuế GTGT 8% 304.000\nTổng cộng tiền thanh toán 4.104.000",
     "locale": "vi",
     "textSource": "PDF_TEXT",
     "parsed": {
-      "sourceText": "HD-EV02 2026-12-01 VND Dai Ly VN\nMicrosoft 365 Business Standard 10 300.000 3.000.000 2026-12\nVisio Plan 2 2 400.000 800.000 2026-12\nCong tien hang 3.800.000\nThue GTGT 8% 304.000\nTong cong 4.104.000",
+      "sourceText": "HÓA ĐƠN GIÁ TRỊ GIA TĂNG\nSố: HD-EV02\nNgày 01 tháng 12 năm 2026\nĐơn vị bán: Công ty Đại Lý VN\nTiền tệ: VND\nMicrosoft 365 Business Standard 10 300.000 3.000.000 2026-12\nVisio Plan 2 2 400.000 800.000 2026-12\nCộng tiền hàng 3.800.000\nTiền thuế GTGT 8% 304.000\nTổng cộng tiền thanh toán 4.104.000",
       "textTruncated": false,
       "pageCount": 1,
       "header": {
         "vendorInvoiceNumber": { "text": "HD-EV02" },
-        "issuedOn": { "text": "2026-12-01" },
-        "sellerName": { "text": "Dai Ly VN" },
+        "issuedOn": { "text": "Ngày 01 tháng 12 năm 2026" },
+        "sellerName": { "text": "Công ty Đại Lý VN" },
         "currency": { "text": "VND" },
         "subtotal": { "text": "3.800.000" },
         "taxTotal": { "text": "304.000" },
         "total": { "text": "4.104.000" },
-        "taxLines": [{ "label": { "text": "Thue GTGT 8%" }, "rate": { "text": "8" }, "amount": { "text": "304.000" } }]
+        "taxLines": [{ "label": { "text": "Tiền thuế GTGT 8%" }, "rate": { "text": "8" }, "amount": { "text": "304.000" } }]
       },
       "lines": [
         { "description": { "text": "Microsoft 365 Business Standard" }, "quantity": { "text": "10" }, "unitPrice": { "text": "300.000" }, "period": { "text": "2026-12" }, "amount": { "text": "3.000.000" } },
         { "description": { "text": "Visio Plan 2" }, "quantity": { "text": "2" }, "unitPrice": { "text": "400.000" }, "period": { "text": "2026-12" }, "amount": { "text": "800.000" } }
       ]
     },
-    "expected": { "layouts": ["D2", "D6"], "lineKinds": ["PLAN", "PLAN"], "currency": "VND", "subtotal": "3800000", "taxTotal": "304000", "total": "4104000", "warnings": [] }
+    "expected": {
+      "layouts": ["D2", "D6"],
+      "lineKinds": ["PLAN", "PLAN"],
+      "currency": "VND",
+      "subtotal": "3800000",
+      "taxTotal": "304000",
+      "total": "4104000",
+      "warnings": [],
+      "prefillBody": {
+        "vendorInvoiceNumber": "HD-EV02",
+        "issuedOn": "2026-12-01",
+        "servicePeriodMonth": "2026-12",
+        "netAmount": { "amount": "3800000" },
+        "nonDeductibleTax": { "amount": "304000" },
+        "paymentSource": "COMPANY_CARD"
+      }
+    }
   },
   {
     "id": "EV-03",
@@ -88,7 +122,23 @@
         { "description": { "text": "Slack Pro" }, "quantity": { "text": "10" }, "unitPrice": { "text": "8.75" }, "period": { "text": "2026-12" }, "amount": { "text": "87.50" } }
       ]
     },
-    "expected": { "layouts": ["D1", "D8"], "lineKinds": ["PLAN"], "currency": "USD", "subtotal": "87.5", "taxTotal": null, "total": "87.5", "warnings": [] }
+    "expected": {
+      "layouts": ["D1", "D8"],
+      "lineKinds": ["PLAN"],
+      "currency": "USD",
+      "subtotal": "87.5",
+      "taxTotal": null,
+      "total": "87.5",
+      "warnings": [],
+      "prefillBody": {
+        "vendorInvoiceNumber": "EV-03",
+        "issuedOn": "2026-12-01",
+        "servicePeriodMonth": "2026-12",
+        "quantity": 10,
+        "unitPriceOriginal": { "amount": "8.75", "currency": "USD" },
+        "paymentSource": "COMPANY_CARD"
+      }
+    }
   },
   {
     "id": "EV-04",
@@ -206,7 +256,23 @@
         { "description": { "text": "Discount -10%" }, "quantity": null, "unitPrice": null, "period": null, "amount": { "text": "-12.00" } }
       ]
     },
-    "expected": { "layouts": ["D1", "D5", "D8"], "lineKinds": ["PLAN", "DISCOUNT"], "currency": "AUD", "subtotal": "108", "taxTotal": null, "total": "108", "warnings": [] }
+    "expected": {
+      "layouts": ["D1", "D5", "D8"],
+      "lineKinds": ["PLAN", "DISCOUNT"],
+      "currency": "AUD",
+      "subtotal": "108",
+      "taxTotal": null,
+      "total": "108",
+      "warnings": [],
+      "prefillBody": {
+        "vendorInvoiceNumber": "ATL-EV07",
+        "issuedOn": "2026-12-01",
+        "servicePeriodMonth": "2026-12",
+        "quantity": 10,
+        "unitPriceOriginal": { "amount": "12", "currency": "AUD" },
+        "paymentSource": "COMPANY_CARD"
+      }
+    }
   },
   {
     "id": "EV-08",
@@ -355,30 +421,48 @@
   {
     "id": "EV-13",
     "constructed": false,
-    "vendor": "Dai Ly VN",
-    "description": "OCR photo of EV-01",
-    "text": "HD-EV13 2026-12-01 VND Dai Ly VN\nMicrosoft 365 Business Standard 10 300.000 3.000.000 2026-12\nCong tien hang 3.000.000\nThue GTGT 10% 300.000\nTong cong 3.300.000",
+    "vendor": "Đại Lý VN",
+    "description": "OCR photo of EV-01 (Vietnamese diacritics)",
+    "text": "HÓA ĐƠN GIÁ TRỊ GIA TĂNG\nSố: HD-EV13\nNgày 01 tháng 12 năm 2026\nĐơn vị bán: Công ty Đại Lý VN\nTiền tệ: VND\nMicrosoft 365 Business Standard 10 300.000 3.000.000 2026-12\nCộng tiền hàng 3.000.000\nTiền thuế GTGT 10% 300.000\nTổng cộng tiền thanh toán 3.300.000",
     "locale": "vi",
     "textSource": "OCR",
     "parsed": {
-      "sourceText": "HD-EV13 2026-12-01 VND Dai Ly VN\nMicrosoft 365 Business Standard 10 300.000 3.000.000 2026-12\nCong tien hang 3.000.000\nThue GTGT 10% 300.000\nTong cong 3.300.000",
+      "sourceText": "HÓA ĐƠN GIÁ TRỊ GIA TĂNG\nSố: HD-EV13\nNgày 01 tháng 12 năm 2026\nĐơn vị bán: Công ty Đại Lý VN\nTiền tệ: VND\nMicrosoft 365 Business Standard 10 300.000 3.000.000 2026-12\nCộng tiền hàng 3.000.000\nTiền thuế GTGT 10% 300.000\nTổng cộng tiền thanh toán 3.300.000",
       "textTruncated": false,
       "pageCount": 1,
       "header": {
         "vendorInvoiceNumber": { "text": "HD-EV13" },
-        "issuedOn": { "text": "2026-12-01" },
-        "sellerName": { "text": "Dai Ly VN" },
+        "issuedOn": { "text": "Ngày 01 tháng 12 năm 2026" },
+        "sellerName": { "text": "Công ty Đại Lý VN" },
         "currency": { "text": "VND" },
         "subtotal": { "text": "3.000.000" },
         "taxTotal": { "text": "300.000" },
         "total": { "text": "3.300.000" },
-        "taxLines": [{ "label": { "text": "Thue GTGT 10%" }, "rate": { "text": "10" }, "amount": { "text": "300.000" } }]
+        "taxLines": [{ "label": { "text": "Tiền thuế GTGT 10%" }, "rate": { "text": "10" }, "amount": { "text": "300.000" } }]
       },
       "lines": [
         { "description": { "text": "Microsoft 365 Business Standard" }, "quantity": { "text": "10" }, "unitPrice": { "text": "300.000" }, "period": { "text": "2026-12" }, "amount": { "text": "3.000.000" } }
       ]
     },
-    "expected": { "layouts": ["D1", "D6"], "lineKinds": ["PLAN"], "currency": "VND", "subtotal": "3000000", "taxTotal": "300000", "total": "3300000", "warnings": [] }
+    "expected": {
+      "layouts": ["D1", "D6"],
+      "lineKinds": ["PLAN"],
+      "currency": "VND",
+      "subtotal": "3000000",
+      "taxTotal": "300000",
+      "total": "3300000",
+      "warnings": [],
+      "prefillBody": {
+        "vendorInvoiceNumber": "HD-EV13",
+        "issuedOn": "2026-12-01",
+        "servicePeriodMonth": "2026-12",
+        "quantity": 10,
+        "unitPriceOriginal": { "amount": "300000", "currency": "VND" },
+        "netAmount": { "amount": "3000000" },
+        "nonDeductibleTax": { "amount": "300000" },
+        "paymentSource": "COMPANY_CARD"
+      }
+    }
   },
   {
     "id": "EV-14",
