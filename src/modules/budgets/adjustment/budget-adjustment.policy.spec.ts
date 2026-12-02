@@ -58,26 +58,62 @@ describe('a supplement and a reduction of the ceiling take from what is not allo
   });
 });
 
-describe('a return and the source of a transfer keep the forecast of the end of the year (R-40)', () => {
-  it('moves 20 tr from Hành chính: 160 + 18 = 178 tr is not below the forecast of 110 tr (the old 80 + 110 = 190 tr refused it wrongly)', () => {
+describe('a return and the source of a transfer keep the forecast of the end of the year on the base alone (QĐ-116ao, R-40)', () => {
+  it('moves 20 tr from Hành chính: 160 tr base is not below the forecast of 110 tr', () => {
     expect(judge('TRANSFER', 20n).kind).toBe('OK');
     expect(judge('RETURN', 20n).kind).toBe('OK');
   });
 
-  it('refuses 90 tr: 90 + 18 = 108 tr is below the forecast of 110 tr, and says by how much', () => {
+  it('refuses 90 tr: 90 tr base is below the forecast of 110 tr, and says by how much', () => {
     for (const kind of ['TRANSFER', 'RETURN'] as const) {
       expect(judge(kind, 90n)).toEqual({
         kind: 'BELOW_FORECAST_FLOOR',
         costCenterId: A,
         floorMinor: 110n * M,
-        afterMinor: 108n * M,
+        afterMinor: 90n * M,
       });
     }
   });
 
-  it('keeps the edge: 88 tr leaves exactly 110 tr and passes, 89 tr leaves 109 tr and does not', () => {
-    expect(judge('TRANSFER', 88n).kind).toBe('OK');
-    expect(judge('TRANSFER', 89n).kind).toBe('BELOW_FORECAST_FLOOR');
+  it('keeps the edge at one dong on the base: 70 tr leaves exactly 110 tr and passes, 70 tr + 1 dong leaves 109.999.999 and does not', () => {
+    const judgeDong = (kind: AdjustmentKind, amountMinor: bigint) =>
+      judgeAdjustment({
+        shape: {
+          kind,
+          amountMinor,
+          fromCostCenterId: A,
+          toCostCenterId: kind === 'TRANSFER' ? B : null,
+          transferReason: null,
+        },
+        unallocatedMinor: 29n * M,
+        from: admin,
+      });
+
+    expect(judgeDong('TRANSFER', 70n * M).kind).toBe('OK');
+    expect(judgeDong('RETURN', 70n * M).kind).toBe('OK');
+    expect(judgeDong('TRANSFER', 70n * M + 1n)).toEqual({
+      kind: 'BELOW_FORECAST_FLOOR',
+      costCenterId: A,
+      floorMinor: 110n * M,
+      afterMinor: 110n * M - 1n,
+    });
+    expect(judge('TRANSFER', 71n)).toEqual({
+      kind: 'BELOW_FORECAST_FLOOR',
+      costCenterId: A,
+      floorMinor: 110n * M,
+      afterMinor: 109n * M,
+    });
+  });
+
+  it('does not let the reserve rescue the floor: 88 tr would leave 92 tr base + 18 tr reserve = 110 tr, still refused at 92 tr', () => {
+    for (const kind of ['TRANSFER', 'RETURN'] as const) {
+      expect(judge(kind, 88n)).toEqual({
+        kind: 'BELOW_FORECAST_FLOOR',
+        costCenterId: A,
+        floorMinor: 110n * M,
+        afterMinor: 92n * M,
+      });
+    }
   });
 
   it('a Cost Center with no budget has nothing to give', () => {

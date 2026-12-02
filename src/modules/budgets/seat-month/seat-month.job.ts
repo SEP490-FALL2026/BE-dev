@@ -75,15 +75,17 @@ export class SeatMonthSweeper implements OnApplicationBootstrap, OnModuleDestroy
       if (await this.seatMonths.isMonthSettlingReady(organization.id, month)) readyMonths.push(month);
     }
     const priorDec: ReturnType<typeof endedMonthsOf>[number] = `${fiscalYearOf(today) - 1}-12-01`;
-    const priorDecemberReady = readyMonths.includes(priorDec)
-      ? true
-      : await this.seatMonths.isMonthSettlingReady(organization.id, priorDec);
+    const priorDecemberMissingSubscriptionIds = readyMonths.includes(priorDec)
+      ? []
+      : await this.seatMonths.missingSubscriptionIdsForMonth(organization.id, priorDec);
+    const priorDecemberReady = priorDecemberMissingSubscriptionIds.length === 0;
     const settled = await this.settlements.runPass({
       organizationId: organization.id,
       today,
       now,
       readyMonths,
       priorDecemberReady,
+      priorDecemberMissingSubscriptionIds,
     });
     if (settled.settledCommitments > 0 || settled.sweptCommitments > 0) {
       this.logger.log(

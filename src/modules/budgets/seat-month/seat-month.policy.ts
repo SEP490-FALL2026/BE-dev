@@ -100,13 +100,18 @@ export function commitmentApplication(input: {
 }
 
 /**
- * The months that have ended as of `today` and are still worth charging: the months of this year before the month of `today`, and December
- * of the year before while `today` is in January. Each is the first day of a month, the earliest first.
+ * The months that have ended as of `today` and are still worth charging: December of the year before (so any
+ * subscription that failed in January is retried until marked), followed by the months of this year before the
+ * month of `today`. Each is the first day of a month, the earliest first, with no duplicates.
  */
 export function endedMonthsOf(today: BusinessDate): BusinessDate[] {
   const year = Number(today.slice(0, 4));
   const month = Number(today.slice(5, 7));
-  if (month === 1) return [`${year - 1}-12-01`];
+  const priorDecember: BusinessDate = `${year - 1}-12-01`;
+  const currentYearMonths = Array.from(
+    { length: month - 1 },
+    (_, index) => `${year}-${String(index + 1).padStart(2, '0')}-01`,
+  );
 
-  return Array.from({ length: month - 1 }, (_, index) => `${year}-${String(index + 1).padStart(2, '0')}-01`);
+  return [priorDecember, ...currentYearMonths];
 }

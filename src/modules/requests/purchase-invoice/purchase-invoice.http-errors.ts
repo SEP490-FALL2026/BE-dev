@@ -27,6 +27,8 @@ const STATUS: Record<PurchaseInvoiceRefusal, HttpStatus> = {
   NOT_SUBMITTED: HttpStatus.CONFLICT,
   NO_PLACE: HttpStatus.CONFLICT,
   NOT_RESPONSIBLE: HttpStatus.FORBIDDEN,
+  ISSUED_IN_FUTURE: HttpStatus.UNPROCESSABLE_ENTITY,
+  SERVICE_MONTH_OUT_OF_RANGE: HttpStatus.UNPROCESSABLE_ENTITY,
 };
 
 /**
@@ -40,6 +42,11 @@ export function toPurchaseInvoiceApiException(error: unknown): unknown {
       ...(error.problem ? { reason: error.problem } : {}),
       ...(error.seatPurchaseIds ? { seatPurchaseIds: error.seatPurchaseIds } : {}),
       ...(error.lineIds ? { lineIds: error.lineIds } : {}),
+      ...(error.extra?.issuedOn ? { issuedOn: error.extra.issuedOn } : {}),
+      ...(error.extra?.today ? { today: error.extra.today } : {}),
+      ...(error.extra?.servicePeriodMonth ? { servicePeriodMonth: error.extra.servicePeriodMonth } : {}),
+      ...(error.extra?.earliest ? { earliest: error.extra.earliest } : {}),
+      ...(error.extra?.latest ? { latest: error.extra.latest } : {}),
     };
 
     return new ApiException(STATUS[error.reason], {
@@ -77,6 +84,16 @@ export const PURCHASE_INVOICE_ERROR_EXAMPLES = {
   NOT_SUBMITTED: example(new PurchaseInvoiceRefusedError('NOT_SUBMITTED')),
   NO_PLACE: example(new PurchaseInvoiceRefusedError('NO_PLACE')),
   NOT_RESPONSIBLE: example(new PurchaseInvoiceRefusedError('NOT_RESPONSIBLE')),
+  ISSUED_IN_FUTURE: example(
+    new PurchaseInvoiceRefusedError('ISSUED_IN_FUTURE', undefined, { issuedOn: '2026-01-02', today: '2026-01-01' }),
+  ),
+  SERVICE_MONTH_OUT_OF_RANGE: example(
+    new PurchaseInvoiceRefusedError('SERVICE_MONTH_OUT_OF_RANGE', undefined, {
+      servicePeriodMonth: '2024-01',
+      earliest: '2025-01',
+      latest: '2027-01',
+    }),
+  ),
   MONEY_SCALE_EXCEEDED: example(new MoneyScaleExceededError(0, 'netAmount')),
   MONEY_OUT_OF_RANGE: example(new MoneyOutOfRangeError('netAmount')),
   CURRENCY_NOT_SUPPORTED: example(new CurrencyNotSupportedError('ZZZ', 'unitPriceOriginal')),

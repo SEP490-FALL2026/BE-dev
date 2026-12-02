@@ -119,13 +119,13 @@ describe('Finance asks for an adjustment of the budget and the spending approver
     );
   });
 
-  it('T-AD1: Hành chính (base 180, reserve 18, forecast 110) gives 20 tr (178 is not below 110) and not 90 tr (108 is), and a return follows the same floor', async () => {
+  it('T-AD1: Hành chính (base 180, reserve 18, forecast 110) gives 20 tr (160 is not below 110) and not 90 tr (90 is), and a return follows the same floor', async () => {
     expect(await made(transfer(admin, sales, 20))).toMatchObject({ kind: 'TRANSFER', state: 'PENDING' });
     const below = await transfer(admin, sales, 90).expect(422);
     expect(code(below)).toBe('BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR');
     expect((below.body as { error: { details: Record<string, string> } }).error.details).toMatchObject({
       floorMinor: String(110 * M),
-      afterMinor: String(108 * M),
+      afterMinor: String(90 * M),
     });
     expect(
       code(

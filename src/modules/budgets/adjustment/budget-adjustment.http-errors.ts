@@ -98,7 +98,7 @@ export const BUDGET_ADJUSTMENT_ERROR_EXAMPLES = {
   NOT_FOUND: example(new BudgetAdjustmentNotFoundError()),
   INVALID_SHAPE: example(new BudgetAdjustmentShapeError('TO_REQUIRED')),
   OVER_UNALLOCATED: example(new BudgetAdjustmentOverUnallocatedError(29_000_000n, 30_000_000n)),
-  BELOW_FORECAST_FLOOR: example(new BudgetAdjustmentBelowForecastError(COST_CENTER, 110_000_000n, 108_000_000n)),
+  BELOW_FORECAST_FLOOR: example(new BudgetAdjustmentBelowForecastError(COST_CENTER, 110_000_000n, 90_000_000n)),
   OVER_BASE: example(new BudgetAdjustmentOverBaseError(COST_CENTER, 180_000_000n)),
   OVER_REMAINING: example(new BudgetAdjustmentOverRemainingError(COST_CENTER, 88_000_000n, 110_000_000n)),
   NO_BUDGET: example(new BudgetAdjustmentNoBudgetError(COST_CENTER)),
