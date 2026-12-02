@@ -121,6 +121,7 @@ export const purchaseInvoiceListQuerySchema = z.strictObject({
   subscriptionId: z.uuid().optional(),
   requestId: z.uuid().optional(),
   servicePeriodMonth: serviceMonth.optional(),
+  confirmOverdue: z.enum(['true', 'false']).optional(),
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(100).default(20),
 });
@@ -157,6 +158,8 @@ const summarySchema = planView.extend({
   submittedBy: personRef,
   submittedAt: z.iso.datetime(),
   decidedAt: z.iso.datetime().nullable(),
+  confirmDueOn: responseBusinessDate.nullable(),
+  confirmOverdue: z.boolean(),
 });
 
 /** One purchase invoice with everything it says and what became of it. */

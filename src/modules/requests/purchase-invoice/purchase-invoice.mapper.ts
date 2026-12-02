@@ -15,7 +15,10 @@ export const dongView = (minor: bigint) => ({ amount: formatAmount(minor, 0), cu
 
 const monthOf = (day: string): string => day.slice(0, 7);
 
-export function toSummary(row: PurchaseInvoiceRow): PurchaseInvoiceSummaryWire {
+export function toSummary(
+  row: PurchaseInvoiceRow,
+  confirmDue: { confirmDueOn: string | null; confirmOverdue: boolean } = { confirmDueOn: null, confirmOverdue: false },
+): PurchaseInvoiceSummaryWire {
   return {
     id: row.id,
     state: row.state,
@@ -37,6 +40,8 @@ export function toSummary(row: PurchaseInvoiceRow): PurchaseInvoiceSummaryWire {
     submittedBy: { employeeId: row.submittedByEmployeeId },
     submittedAt: row.submittedAt.toISOString(),
     decidedAt: row.decidedAt?.toISOString() ?? null,
+    confirmDueOn: confirmDue.confirmDueOn,
+    confirmOverdue: confirmDue.confirmOverdue,
   };
 }
 
@@ -47,9 +52,10 @@ export function toDetail(
     resubmittedAsId: string | null;
     originalMinorUnits: number;
     poolFigures?: { expectedMinor: bigint | null; varianceMinor: bigint } | null;
+    confirmDue?: { confirmDueOn: string | null; confirmOverdue: boolean };
   },
 ): PurchaseInvoiceDetailWire {
-  const summary = toSummary(row);
+  const summary = toSummary(row, extra.confirmDue);
   const poolFigures = extra.poolFigures ?? null;
   const flags =
     poolFigures !== null && poolFigures.expectedMinor === null && !summary.flags.includes('NO_EXPECTED_AMOUNT')

@@ -99937,6 +99937,12 @@
             "schema": { "type": "string" }
           },
           {
+            "name": "confirmOverdue",
+            "required": false,
+            "in": "query",
+            "schema": { "type": "string", "enum": ["true", "false"] }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -154791,6 +154797,13 @@
               },
               "submittedAt": { "type": "string", "format": "date-time" },
               "decidedAt": { "type": "string", "format": "date-time", "nullable": true },
+              "confirmDueOn": {
+                "type": "string",
+                "format": "date",
+                "description": "A calendar date as YYYY-MM-DD.",
+                "nullable": true
+              },
+              "confirmOverdue": { "type": "boolean" },
               "provisioningTaskId": { "type": "string", "format": "uuid", "nullable": true },
               "seatPurchaseId": { "type": "string", "format": "uuid", "nullable": true },
               "licenseLotId": { "type": "string", "format": "uuid", "nullable": true },
@@ -154885,6 +154898,8 @@
               "submittedBy",
               "submittedAt",
               "decidedAt",
+              "confirmDueOn",
+              "confirmOverdue",
               "provisioningTaskId",
               "seatPurchaseId",
               "licenseLotId",
@@ -155047,7 +155062,14 @@
                       "additionalProperties": false
                     },
                     "submittedAt": { "type": "string", "format": "date-time" },
-                    "decidedAt": { "type": "string", "format": "date-time", "nullable": true }
+                    "decidedAt": { "type": "string", "format": "date-time", "nullable": true },
+                    "confirmDueOn": {
+                      "type": "string",
+                      "format": "date",
+                      "description": "A calendar date as YYYY-MM-DD.",
+                      "nullable": true
+                    },
+                    "confirmOverdue": { "type": "boolean" }
                   },
                   "required": [
                     "label",
@@ -155069,7 +155091,9 @@
                     "paymentSource",
                     "submittedBy",
                     "submittedAt",
-                    "decidedAt"
+                    "decidedAt",
+                    "confirmDueOn",
+                    "confirmOverdue"
                   ],
                   "additionalProperties": false
                 }

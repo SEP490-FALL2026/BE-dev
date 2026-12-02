@@ -6,7 +6,14 @@ import { LicenseLotApi } from '../../catalog/public/license-lot.api';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import { FinanceApi } from '../../finance/public/finance.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
+import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import {
+  confirmDueSummaryOf,
+  nonWorkingBoundsAround,
+  overdueCutoffUtc,
+  PURCHASE_INVOICE_CONFIRM_WORKING_DAYS_PARAM,
+} from './confirm-due/purchase-invoice-confirm-due.policy';
 import { PurchaseInvoiceRefusedError } from './purchase-invoice.errors';
 import type { PurchaseInvoiceDetailWire, PurchaseInvoiceSummaryWire } from './purchase-invoice.dto';
 import { toDetail, toSummary } from './purchase-invoice.mapper';
@@ -26,6 +33,7 @@ export class PurchaseInvoiceQueryService {
     private readonly budgets: BudgetsApi,
     private readonly subscriptions: SubscriptionPeriodApi,
     private readonly lots: LicenseLotApi,
+    private readonly operatingParameters: OperatingParametersApi,
   ) {}
 
   async page(
@@ -37,10 +45,24 @@ export class PurchaseInvoiceQueryService {
       subscriptionId?: string;
       requestId?: string;
       servicePeriodMonth?: string;
+      confirmOverdue?: 'true' | 'false';
       page: number;
       pageSize: number;
     },
   ): Promise<Page<PurchaseInvoiceSummaryWire>> {
+    const dueContext = await this.confirmDueContext();
+    const confirmOverdue =
+      query.confirmOverdue !== undefined
+        ? {
+            overdue: query.confirmOverdue === 'true',
+            cutoffUtc: overdueCutoffUtc(
+              dueContext.today,
+              dueContext.workingDays,
+              dueContext.nonWorking,
+              dueContext.timeZone,
+            ),
+          }
+        : undefined;
     const { rows, total } = await this.invoices.page(
       {
         state: query.state,
@@ -49,13 +71,30 @@ export class PurchaseInvoiceQueryService {
         subscriptionId: query.subscriptionId,
         requestId: query.requestId,
         serviceMonth: query.servicePeriodMonth ? `${query.servicePeriodMonth}-01` : undefined,
+        confirmOverdue,
       },
       await this.scopeOf(actor),
       (query.page - 1) * query.pageSize,
       query.pageSize,
     );
 
-    return pageOf(rows.map(toSummary), total, query.page, query.pageSize);
+    return pageOf(
+      rows.map((row) =>
+        toSummary(
+          row,
+          confirmDueSummaryOf(
+            row,
+            dueContext.workingDays,
+            dueContext.nonWorking,
+            dueContext.timeZone,
+            dueContext.today,
+          ),
+        ),
+      ),
+      total,
+      query.page,
+      query.pageSize,
+    );
   }
 
   /** Throws PurchaseInvoiceRefusedError('NOT_FOUND') for an invoice that is not there or not the person's to read. */
@@ -68,11 +107,16 @@ export class PurchaseInvoiceQueryService {
 
   /** One invoice with its files and what was submitted in its place, as the detail shows it. */
   async detailOf(row: PurchaseInvoiceRow): Promise<PurchaseInvoiceDetailWire> {
-    const [documents, resubmitted, currency, invoiceInfo] = await Promise.all([
+    const [documents, resubmitted, currency, invoiceInfo, confirmDue] = await Promise.all([
       this.invoices.documentsOf([row.id]),
       row.state === 'RETURNED' ? this.invoices.resubmittedAs([row.id]) : Promise.resolve(new Map<string, string>()),
       this.finance.findCurrency(row.unitPriceOriginalCurrency),
       row.state === 'CONFIRMED' ? this.budgets.purchaseInvoiceInfo(row.id) : Promise.resolve(null),
+      row.state === 'SUBMITTED'
+        ? this.confirmDueContext().then((ctx) =>
+            confirmDueSummaryOf(row, ctx.workingDays, ctx.nonWorking, ctx.timeZone, ctx.today),
+          )
+        : Promise.resolve({ confirmDueOn: null, confirmOverdue: false }),
     ]);
 
     return toDetail(row, {
@@ -80,7 +124,20 @@ export class PurchaseInvoiceQueryService {
       resubmittedAsId: resubmitted.get(row.id) ?? null,
       originalMinorUnits: currency?.minorUnit ?? 2,
       poolFigures: invoiceInfo?.poolFigures ?? null,
+      confirmDue,
     });
+  }
+
+  private async confirmDueContext() {
+    const [org, workingDaysRaw] = await Promise.all([
+      this.organizationReads.getOrganization(),
+      this.operatingParameters.getValue(PURCHASE_INVOICE_CONFIRM_WORKING_DAYS_PARAM),
+    ]);
+    const workingDays = Number(workingDaysRaw);
+    const today = await this.organizationReads.businessToday();
+    const { from, to } = nonWorkingBoundsAround(today, workingDays);
+    const nonWorking = await this.operatingParameters.getNonWorkingDates(from, to);
+    return { workingDays, timeZone: org?.timeZone ?? 'Asia/Ho_Chi_Minh', today, nonWorking };
   }
 
   private async scopeOf(actor: AuthenticatedPrincipal): Promise<PurchaseInvoiceScope> {

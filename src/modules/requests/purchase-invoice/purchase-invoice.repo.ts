@@ -83,6 +83,7 @@ export interface PurchaseInvoiceFilter {
   subscriptionId?: string;
   requestId?: string;
   serviceMonth?: BusinessDate;
+  confirmOverdue?: { overdue: boolean; cutoffUtc: Date };
 }
 
 /**
@@ -433,6 +434,14 @@ export class PurchaseInvoiceRepo {
           ...(filter.subscriptionId ? { subscriptionId: filter.subscriptionId } : {}),
           ...(filter.requestId ? { requestId: filter.requestId } : {}),
           ...(filter.serviceMonth ? { serviceMonth: toDateColumn(filter.serviceMonth) } : {}),
+          ...(filter.confirmOverdue
+            ? {
+                state: filter.state && filter.state !== 'SUBMITTED' ? { in: [] } : 'SUBMITTED',
+                submittedAt: filter.confirmOverdue.overdue
+                  ? { lt: filter.confirmOverdue.cutoffUtc }
+                  : { gte: filter.confirmOverdue.cutoffUtc },
+              }
+            : {}),
         },
       ],
     };
@@ -454,6 +463,14 @@ export class PurchaseInvoiceRepo {
   /** Whether the invoice may be read by the scope: the same rule as the list, for one id. */
   async readableBy(id: string, scope: PurchaseInvoiceScope): Promise<PurchaseInvoiceRow | null> {
     return this.prisma.purchaseInvoice.findFirst({ where: { AND: [{ id }, scopeWhere(scope)] } });
+  }
+
+  /** Submitted invoices of an organization ordered oldest-first, for the overdue confirmation sweeper (B12). */
+  listSubmitted(organizationId: string, tx?: DbTx): Promise<PurchaseInvoiceRow[]> {
+    return (tx ?? this.prisma).purchaseInvoice.findMany({
+      where: { organizationId, state: 'SUBMITTED' },
+      orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
+    });
   }
 
   /** The files of each invoice, in order, in one read. */
