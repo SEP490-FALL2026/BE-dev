@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { EnvironmentVariables } from '../infrastructure/config/env-schema';
 import { describeForOperator } from '../infrastructure/observability/operator-error';
 import { FinanceApi } from '../modules/finance/public/finance.api';
+import { OperatingParametersApi } from '../modules/operating-parameters/public/operating-parameters.api';
 
 const BOOT_DELAY_MS = 60_000;
 const RETRY_DELAYS_MS = [10, 20, 40, 80, 160].map((m) => m * 60_000);
@@ -40,6 +41,7 @@ export class ExchangeRateSyncTimer implements OnApplicationBootstrap, OnModuleDe
 
   constructor(
     private readonly finance: FinanceApi,
+    private readonly operatingParameters: OperatingParametersApi,
     private readonly config: ConfigService<EnvironmentVariables, true>,
   ) {}
 
@@ -68,7 +70,7 @@ export class ExchangeRateSyncTimer implements OnApplicationBootstrap, OnModuleDe
   private trigger(attempt: number): void {
     if (this.destroyed || this.active) return;
     this.active = this.finance
-      .syncDailyAndBackfill()
+      .syncDailyAndBackfill((from, to) => this.operatingParameters.getNonWorkingDates(from, to))
       .then(() => undefined)
       .catch((error: unknown) => {
         this.logger.error(`Exchange rate sync failed: ${describeForOperator(error)}`);

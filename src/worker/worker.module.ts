@@ -18,6 +18,7 @@ import { IdentityAccessFacadeModule } from '../modules/identity-access/identity-
 import { IdentityAccessHousekeepingFacadeModule } from '../modules/identity-access/identity-access-housekeeping-facade.module';
 import { NotificationsModule } from '../modules/notifications/notifications.module';
 import { EmailDeliveryApi } from '../modules/notifications/public/email-delivery.api';
+import { OperatingParametersModule } from '../modules/operating-parameters/operating-parameters.module';
 import { RequestsWorkFacadeModule } from '../modules/requests/requests-work-facade.module';
 
 const workerImports = [
@@ -26,6 +27,7 @@ const workerImports = [
   DatabaseModule,
   RuntimeDatabaseRoleModule,
   NotificationsModule,
+  OperatingParametersModule,
   FinanceModule,
   IdentityAccessFacadeModule,
   IdentityAccessHousekeepingFacadeModule,

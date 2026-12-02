@@ -36,6 +36,7 @@ function makeHarness() {
   let lastOutbound: Date | null = null;
   let existing = new Set<BusinessDate>();
   let notPublished = new Set<BusinessDate>();
+  let nonWorking = new Set<BusinessDate>();
 
   const repo = {
     supportedCurrencies: jest.fn(() => Promise.resolve(new Set(['VND', 'USD', 'EUR', 'AUD', 'JPY']))),
@@ -80,6 +81,8 @@ function makeHarness() {
     getOrganization: jest.fn(() => Promise.resolve({ id: ORG_ID, timeZone: 'Asia/Ho_Chi_Minh' })),
   } as unknown as OrganizationReadApi;
 
+  const getNonWorkingDates = jest.fn(() => Promise.resolve(nonWorking));
+
   const config = {
     get: jest.fn((key: string) => {
       if (key === 'EXCHANGE_RATE_JSON_URL') return JSON_URL;
@@ -95,6 +98,7 @@ function makeHarness() {
     repo,
     audits,
     recordedRows,
+    getNonWorkingDates,
     setRecentVcb: (vals: string[]) => {
       recentVcb = vals.map((v) => new Prisma.Decimal(v));
     },
@@ -109,6 +113,9 @@ function makeHarness() {
     },
     setNotPublished: (dates: BusinessDate[]) => {
       notPublished = new Set(dates);
+    },
+    setNonWorking: (dates: BusinessDate[]) => {
+      nonWorking = new Set(dates);
     },
   };
 }
@@ -278,26 +285,49 @@ describe('ExchangeRateSyncService', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('backfill skips weekends, holidays, existing dates, and NOT_PUBLISHED dates', async () => {
+  it('syncDailyAndBackfill waits real 5-minute spacing via setTimeout, skips holidays from OperatingParametersApi, and backfills after daily', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-02T10:00:00Z') });
+    try {
+      const h = makeHarness();
+      const queried: Array<{ date: string; atMs: number }> = [];
+      h.setExisting(['2026-11-23', '2026-11-24', '2026-11-25']);
+      h.setNotPublished(['2026-11-26']);
+      h.setNonWorking(['2026-11-27']);
+      h.service.withDeps({
+        fetchFn: (url) => {
+          const date = new URL(urlOf(url)).searchParams.get('date')!;
+          queried.push({ date, atMs: Date.now() });
+          h.setLastOutbound(new Date());
+          return Promise.resolve(
+            makeResponse(JSON.stringify({ Date: date, Data: [{ currencyCode: 'USD', sell: '26,300.00' }] })),
+          );
+        },
+      });
+
+      const pending = h.service.syncDailyAndBackfill(h.getNonWorkingDates);
+      // Daily runs immediately, then backfill sleeps 5 min for 2026-11-30 and 5 min for 2026-12-01.
+      await jest.advanceTimersByTimeAsync(5 * 60_000);
+      await jest.advanceTimersByTimeAsync(5 * 60_000);
+      const res = await pending;
+
+      expect(queried.map((q) => q.date)).toEqual(['2026-12-02', '2026-11-30', '2026-12-01']);
+      expect(queried[1].atMs - queried[0].atMs).toBeGreaterThanOrEqual(5 * 60_000);
+      expect(queried[2].atMs - queried[1].atMs).toBeGreaterThanOrEqual(5 * 60_000);
+      expect(h.getNonWorkingDates).toHaveBeenCalledWith('2026-11-22', '2026-12-01');
+      expect(res.recorded).toBe(3);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('throws on daily network failure (JSON + XML both fail) so worker timer schedules retries', async () => {
     const h = makeHarness();
-    const queried: string[] = [];
-    h.setExisting(['2026-11-23', '2026-11-24', '2026-11-25']);
-    h.setNotPublished(['2026-11-26']);
     h.service.withDeps({
       now: () => new Date('2026-12-02T10:00:00Z'),
-      sleep: () => Promise.resolve(),
-      nonWorkingDates: () => Promise.resolve(new Set(['2026-11-27'])),
-      fetchFn: (url) => {
-        const date = new URL(urlOf(url)).searchParams.get('date')!;
-        queried.push(date);
-        return Promise.resolve(
-          makeResponse(JSON.stringify({ Date: date, Data: [{ currencyCode: 'USD', sell: '26,300.00' }] })),
-        );
-      },
+      fetchFn: () => Promise.resolve(makeResponse('down', { status: 503 })),
     });
 
-    const res = await h.service.backfillMissing(ORG_ID, '2026-12-02');
-    expect(queried).toEqual(['2026-11-30', '2026-12-01']);
-    expect(res.recorded).toBe(2);
+    await expect(h.service.syncDailyAndBackfill()).rejects.toThrow();
+    expect(h.audits.map((a) => a.action)).toContain('EXCHANGE_RATE.FETCH_FAILED');
   });
 });

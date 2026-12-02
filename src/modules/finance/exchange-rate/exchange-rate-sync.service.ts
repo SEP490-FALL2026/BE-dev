@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { addDays, businessDateAt, type BusinessDate } from '../../../core/business-date';
 import { isWorkingDay, type NonWorkingDates } from '../../../core/working-days';
@@ -42,17 +42,20 @@ export function isRateWithinBounds(
   return { ok: true };
 }
 
+export type NonWorkingDatesReader = (from: BusinessDate, to: BusinessDate) => Promise<NonWorkingDates>;
+
 export interface ExchangeRateSyncDeps {
   fetchFn?: typeof fetch;
   now?: () => Date;
-  sleep?: (ms: number) => Promise<void>;
-  nonWorkingDates?: (from: BusinessDate, to: BusinessDate) => Promise<NonWorkingDates>;
 }
 
 @Injectable()
-export class ExchangeRateSyncService {
+export class ExchangeRateSyncService implements OnModuleDestroy {
   private readonly logger = new Logger(ExchangeRateSyncService.name);
   private readonly deps: ExchangeRateSyncDeps = {};
+  private lastCallAt: Date | null = null;
+  private destroyed = false;
+  private pendingSleep?: { timer: NodeJS.Timeout; resolve: () => void };
 
   constructor(
     private readonly runner: TransactionRunner,
@@ -62,9 +65,20 @@ export class ExchangeRateSyncService {
     private readonly config: ConfigService<EnvironmentVariables, true>,
   ) {}
 
+  onModuleDestroy(): void {
+    this.destroyed = true;
+    if (this.pendingSleep) {
+      clearTimeout(this.pendingSleep.timer);
+      const { resolve } = this.pendingSleep;
+      this.pendingSleep = undefined;
+      resolve();
+    }
+  }
+
   /** For unit/integration tests injecting a fake HTTP fetch or clock. */
   withDeps(deps: ExchangeRateSyncDeps): this {
     Object.assign(this.deps, deps);
+    this.lastCallAt = null;
     return this;
   }
 
@@ -72,12 +86,25 @@ export class ExchangeRateSyncService {
     return this.deps.now ? this.deps.now() : new Date();
   }
 
-  async syncDailyAndBackfill(): Promise<{ recorded: number; skipped: number }> {
+  private sleep(ms: number): Promise<void> {
+    if (this.destroyed || ms <= 0) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        this.pendingSleep = undefined;
+        resolve();
+      }, ms);
+      this.pendingSleep = { timer, resolve };
+    });
+  }
+
+  async syncDailyAndBackfill(
+    getNonWorkingDates?: NonWorkingDatesReader,
+  ): Promise<{ recorded: number; skipped: number }> {
     const org = await this.organizationReads.getOrganization();
     if (!org) return { recorded: 0, skipped: 0 };
     const today = businessDateAt(this.now(), org.timeZone);
     const daily = await this.syncDate(org.id, today, 'DAILY');
-    const backfill = await this.backfillMissing(org.id, today);
+    const backfill = await this.backfillMissing(org.id, today, getNonWorkingDates);
     return { recorded: daily.recorded + backfill.recorded, skipped: daily.skipped + backfill.skipped };
   }
 
@@ -108,13 +135,17 @@ export class ExchangeRateSyncService {
     return this.persistValidatedRates(organizationId, parsed);
   }
 
-  async backfillMissing(organizationId: string, today: BusinessDate): Promise<{ recorded: number; skipped: number }> {
+  async backfillMissing(
+    organizationId: string,
+    today: BusinessDate,
+    getNonWorkingDates?: NonWorkingDatesReader,
+  ): Promise<{ recorded: number; skipped: number }> {
     const from = addDays(today, -BACKFILL_DAYS);
     const to = addDays(today, -1);
     const [existing, notPublished, nonWorking] = await Promise.all([
       this.repo.existingDates(organizationId, from, to),
       this.notPublishedDates(organizationId, new Date(this.now().getTime() - 30 * 86_400_000)),
-      this.deps.nonWorkingDates ? this.deps.nonWorkingDates(from, to) : Promise.resolve(new Set<BusinessDate>()),
+      getNonWorkingDates ? getNonWorkingDates(from, to) : Promise.resolve(new Set<BusinessDate>()),
     ]);
 
     const missing: BusinessDate[] = [];
@@ -128,12 +159,13 @@ export class ExchangeRateSyncService {
     let recorded = 0;
     let skipped = 0;
     for (const day of missing.slice(0, BACKFILL_DAYS)) {
+      if (this.destroyed) break;
       const lastCall = await this.lastOutboundCallAt(organizationId);
       if (lastCall) {
         const waitMs = lastCall.getTime() + MIN_CALL_SPACING_MS - this.now().getTime();
         if (waitMs > 0) {
-          if (this.deps.sleep) await this.deps.sleep(waitMs);
-          else break;
+          await this.sleep(waitMs);
+          if (this.destroyed) break;
         }
       }
       const res = await this.syncDate(organizationId, day, 'BACKFILL');
@@ -163,9 +195,11 @@ export class ExchangeRateSyncService {
         allowHttp,
         fetchFn: this.deps.fetchFn,
       });
+      this.lastCallAt = this.now();
       return parseVcbJson(body);
     } catch (jsonErr) {
       if (mode === 'BACKFILL') {
+        this.lastCallAt = this.now();
         await this.auditSystem(organizationId, 'EXCHANGE_RATE.FETCH_FAILED', {
           rateDate: targetDate,
           code: jsonErr instanceof Error ? jsonErr.name : 'FETCH_ERROR',
@@ -179,14 +213,16 @@ export class ExchangeRateSyncService {
           allowHttp,
           fetchFn: this.deps.fetchFn,
         });
+        this.lastCallAt = this.now();
         return parseVcbXml(xmlBody);
       } catch (xmlErr) {
+        this.lastCallAt = this.now();
         this.logger.warn(`VCB daily fetch failed (JSON + XML fallback) for ${targetDate}`);
         await this.auditSystem(organizationId, 'EXCHANGE_RATE.FETCH_FAILED', {
           rateDate: targetDate,
           code: xmlErr instanceof Error ? xmlErr.name : 'FETCH_ERROR',
         });
-        return null;
+        throw xmlErr;
       }
     }
   }
@@ -250,8 +286,8 @@ export class ExchangeRateSyncService {
     return { recorded, skipped };
   }
 
-  private lastOutboundCallAt(organizationId: string): Promise<Date | null> {
-    return this.runner.run((tx) =>
+  private async lastOutboundCallAt(organizationId: string): Promise<Date | null> {
+    const dbLast = await this.runner.run((tx) =>
       this.audit.latestActionAt(tx, organizationId, [
         'EXCHANGE_RATE.FETCHED',
         'EXCHANGE_RATE.FETCH_FAILED',
@@ -259,6 +295,9 @@ export class ExchangeRateSyncService {
         'EXCHANGE_RATE.NOT_PUBLISHED',
       ]),
     );
+    if (!dbLast) return this.lastCallAt;
+    if (!this.lastCallAt) return dbLast;
+    return dbLast.getTime() >= this.lastCallAt.getTime() ? dbLast : this.lastCallAt;
   }
 
   private async notPublishedDates(organizationId: string, since: Date): Promise<Set<BusinessDate>> {

@@ -9,7 +9,8 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { CurrencyService } from '../currency/currency.service';
 import { ExchangeRateRepo } from '../exchange-rate/exchange-rate.repo';
-import { ExchangeRateSyncService } from '../exchange-rate/exchange-rate-sync.service';
+import { ExchangeRateSyncService, type NonWorkingDatesReader } from '../exchange-rate/exchange-rate-sync.service';
+export type { NonWorkingDatesReader };
 import type {
   ConversionSnapshot,
   CurrencyRecord,
@@ -161,7 +162,7 @@ export class FinanceApi {
   }
 
   /** Runs daily VCB exchange-rate sync + missing working-day backfill (invoked by worker timer). */
-  syncDailyAndBackfill(): Promise<{ recorded: number; skipped: number }> {
-    return this.exchangeRateSync.syncDailyAndBackfill();
+  syncDailyAndBackfill(getNonWorkingDates?: NonWorkingDatesReader): Promise<{ recorded: number; skipped: number }> {
+    return this.exchangeRateSync.syncDailyAndBackfill(getNonWorkingDates);
   }
 }
