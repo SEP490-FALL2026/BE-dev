@@ -43,4 +43,5 @@ Nhánh `fix/f1-boundary-month` bắt đầu tại `origin/dev` `88a57068`. SPEC 
 - 2.587 test ở 242 suite của các module liên quan và 371 static gate đã qua trước các thay đổi cuối về fixture tích hợp.
 - Chạy tích hợp chọn lọc trên PostgreSQL 17 dùng riêng ở localhost để xác minh lỗi fixture báo trong vòng CI ban đầu. Suite mới qua 7 ca. Lần chạy lại `renewal-request`, `seat-month` và `year-start-commitments-renewal` qua 36 ca. `renewal-term-end` qua ở lần chạy đầu.
 - [CI `46916641437`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46916641437) trên `575ba390` báo lỗi format của `test/support/next-year-budget-harness.ts`. Commit `caf25eb8` sửa format và `bcb4b52e` sửa ngày cấp trước ngày vào làm trong fixture tích hợp cũ.
-- [CI `46918542122`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46918542122) chạy lại trên `bcb4b52e`.
+- [CI `46918542122`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46918542122) trên `bcb4b52e` qua 1.039 suite unit và 19 suite gate. `capability-graph.test.mjs` báo README xếp `renewal-apply` và `repricing` vào sai tầng. Bảng đã cập nhật theo đồ thị, lần chạy lại script qua 28 ca.
+- [CI `46921519798`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46921519798) chạy trên `1f7eb37a`, gồm test KPI-4 và từ chối/rút gia hạn qua API.
