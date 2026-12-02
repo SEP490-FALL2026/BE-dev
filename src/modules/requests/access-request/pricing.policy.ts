@@ -225,13 +225,24 @@ function recurringAmountOf(
   const monthsOf = (inYear: number): number =>
     input.endDate === null && inYear > startYear ? 12 : countMonths(inYear);
 
+  if (
+    input.provisioningType === 'K2' &&
+    input.from !== undefined &&
+    input.endDate !== null &&
+    input.from > input.endDate
+  ) {
+    return priced({ amountMinor: 0n, cycle: billingCycle, months: 0, nextYearAmountMinor: null });
+  }
+
   // A right that begins in a year after the check date costs nothing in this one; its first year is shown, never held (`QĐ-109b`).
   if (startYear > year) {
     return priced({
       amountMinor: 0n,
       cycle: billingCycle,
       months: 0,
-      nextYearAmountMinor: costOf(Math.max(1, countMonths(startYear))),
+      nextYearAmountMinor: costOf(
+        input.provisioningType === 'K2' && input.endDate === null ? 12 : Math.max(1, countMonths(startYear)),
+      ),
     });
   }
 
