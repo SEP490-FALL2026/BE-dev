@@ -23,6 +23,32 @@ describe('the two Requests blocked by the cap of the reserve (budget-lite H2, SP
     }
   });
 
+  // They are registered beside the fixture, so the cap of the week the dataset holds every person to is asked of them together with its own; their plan is
+  // one the sender neither holds nor has a Request still open for (a FAILED Request has ended: NV-DES2 asks Jira again after R45).
+  it('keep their senders within 8 Requests of the week and ask no plan the sender holds or has open (SEED-TABLE §0, §3.1)', () => {
+    const scenarios = withCap.requests.filter((request) => !request.phase);
+    const planOf = (subscription: string) => F.subscriptions.find((s) => s.key === subscription)?.plan;
+    const taken = F.seats.map((seat) => `${seat.holder}:${planOf(seat.subscription)}`);
+    const named = new Map<string, number>();
+    for (const scenario of scenarios) {
+      for (const person of scenario.beneficiaries ?? [scenario.requester])
+        named.set(person, (named.get(person) ?? 0) + 1);
+    }
+    for (const scenario of BUDGET_LITE_CAP_REQUESTS) {
+      expect({ person: scenario.requester, within: named.get(scenario.requester)! <= 8 }).toEqual({
+        person: scenario.requester,
+        within: true,
+      });
+      const id = `${scenario.requester}:${scenario.plan}`;
+      const asked = scenarios.filter(
+        (other) =>
+          other.target !== 'FAILED' &&
+          (other.beneficiaries ?? [other.requester]).some((person) => `${person}:${other.plan}` === id),
+      );
+      expect({ id, held: taken.includes(id), asked: asked.length }).toEqual({ id, held: false, asked: 1 });
+    }
+  });
+
   it('take more of the reserve than its cap on every day of the year, the first item of the ticket within it, none over the reserve', () => {
     for (const today of days) {
       const plan = tightPlanFor(F, 'DES', today)!;

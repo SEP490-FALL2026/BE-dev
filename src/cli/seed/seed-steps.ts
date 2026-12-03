@@ -126,7 +126,7 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     ...budgetSteps(),
     ...requestSteps(fixture.requests.filter((request) => request.target !== 'CANCELLED')),
     // budget-lite H2: the two Requests blocked by the cap of the reserve are judged on what the Requests above left of DES, before anything moves its
-    // figures (returns, departures, the transfer of the adjustments) and before NV-DES3 is recorded as leaving.
+    // figures (returns, departures, the transfer of the adjustments).
     ...budgetLiteCapSteps(),
     ...RETURN_STEPS,
     ...SAAS_ISSUE_STEPS,

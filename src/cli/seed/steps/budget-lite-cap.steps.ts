@@ -20,7 +20,7 @@ export const BUDGET_LITE_CAP_REQUESTS: readonly DemoRequestScenario[] = [
   },
   {
     key: 'RC2',
-    requester: 'NV-DES3',
+    requester: 'NV-DES2',
     plan: 'github-team',
     termMonths: null,
     target: 'AWAITING_SPEND_DECISION',
@@ -31,7 +31,7 @@ export const BUDGET_LITE_CAP_REQUESTS: readonly DemoRequestScenario[] = [
   },
   {
     key: 'RC3',
-    requester: 'NV-DES3',
+    requester: 'NV-DES2',
     plan: 'jira-standard',
     termMonths: null,
     target: 'BLOCKED',

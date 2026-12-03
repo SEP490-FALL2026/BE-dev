@@ -14,7 +14,7 @@ describe('the steps of the shared dataset', () => {
   });
 
   // budget-lite join: the two Requests blocked by the cap of the reserve are sent while DES holds what the fixture's Requests left it (the transfer of the
-  // adjustments would give it room), and before the departure of NV-DES3 is recorded; the stock tasks read what the dataset holds at the end.
+  // adjustments would give it room), and before the events of the personnel; the stock tasks read what the dataset holds at the end.
   it('registers the budget-lite steps: the cap Requests after the Requests that fill DES and before what moves its figures, the stock tasks at the end', () => {
     const at = (key: string) => keys.indexOf(key);
     for (const key of ['requests.RC1', 'requests.RC2', 'requests.RC3']) {
