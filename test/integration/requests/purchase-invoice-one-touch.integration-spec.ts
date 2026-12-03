@@ -238,20 +238,22 @@ describe('Purchase invoice one-touch FX, prefill, empty-body confirm, and confir
       .get(`/api/v1/purchase-invoice-readings/${readingId}`)
       .set(h.as(h.it1))
       .expect(200);
-    const data = h.dataOf<{
-      prefill: {
-        body: { netAmount?: { amount: string }; exchange?: Record<string, unknown> };
-        exchange: Record<string, unknown> | null;
+    const { reading } = h.dataOf<{
+      reading: {
+        prefill: {
+          body: { netAmount?: { amount: string }; exchange?: Record<string, unknown> };
+          exchange: Record<string, unknown> | null;
+        };
       };
     }>(res);
-    expect(data.prefill.exchange).toMatchObject({
+    expect(reading.prefill.exchange).toMatchObject({
       currency: 'USD',
       rate: '26350',
       rateDate: today,
       source: 'RATE_TABLE',
     });
-    expect(data.prefill.body.netAmount).toEqual({ amount: '2635000' });
-    expect(data.prefill.body.exchange).toMatchObject({
+    expect(reading.prefill.body.netAmount).toEqual({ amount: '2635000' });
+    expect(reading.prefill.body.exchange).toMatchObject({
       currency: 'USD',
       rate: '26350',
       rateDate: today,
