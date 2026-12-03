@@ -44,8 +44,9 @@ describe('shared dataset v5: machines, reports of errors, returns and renewal (S
     for (const d of F.devices.filter((candidate) => candidate.tools)) expect(d.tools).toEqual(['CODEX']);
   });
 
-  it('reports five errors of SaaS: two new, one in progress, one waiting for the vendor, one resolved; each on a seat the reporter holds', () => {
+  it('reports SaaS errors and a duplicate, each on a seat the reporter holds', () => {
     expect(F.saasIssues.map((issue) => issue.end).sort()).toEqual([
+      'DUPLICATE',
       'IN_PROGRESS',
       'NEW',
       'NEW',

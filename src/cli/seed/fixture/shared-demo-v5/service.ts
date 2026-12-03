@@ -42,6 +42,14 @@ export const SERVICE_V5: Pick<DemoFixture, 'saasIssues' | 'returns' | 'renewals'
       description: 'Không gửi được thư từ hộp thư công ty, báo lỗi xác thực.',
       end: 'RESOLVED',
     },
+    {
+      key: 'S06',
+      reporter: 'NV-ENG1',
+      plan: 'slack-pro',
+      description: 'Lời mời Slack vẫn báo hết hạn khi mở lại.',
+      end: 'DUPLICATE',
+      duplicateOf: 'S01',
+    },
   ],
   // FIN2 returns his baseline Slack seat and IT has taken it away; ENG1 and ENG2 return the seats the Requests granted and IT has not yet.
   returns: [

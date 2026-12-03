@@ -3,9 +3,25 @@ import { emptyIds, type DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 as fixture } from '../fixture/shared-demo-v5';
 import { contractBody, invoiceBody, invoiceMove } from './demo-documents.steps';
 import { readPageOf, readingDays } from './invoice-reading-kit';
-import { invoicePdf } from './pdf-builders';
+import { evidencePdf, invoicePdf } from './pdf-builders';
 
 const TODAY = '2026-12-01';
+
+it('builds a small Vietnamese evidence PDF identifying the demo step and what IT recorded', async () => {
+  const pdf = await evidencePdf({
+    marker: 'DEMO',
+    key: 'R01',
+    title: 'Xác nhận cấp quyền',
+    detail: 'Đã xác nhận quyền truy cập.',
+    on: TODAY,
+  });
+  expect(pdf.contentType).toBe('application/pdf');
+  expect(pdf.fileName).toBe('DEMO-R01.pdf');
+  expect(Buffer.from(pdf.bytes).subarray(0, 5).toString()).toBe('%PDF-');
+  expect(pdf.bytes.length).toBeLessThan(50000);
+  expect(pdf.lines.join(' ')).toContain('Đã xác nhận quyền truy cập.');
+  expect(pdf.lines.join(' ')).toContain(TODAY);
+});
 
 function context() {
   const ids = emptyIds();

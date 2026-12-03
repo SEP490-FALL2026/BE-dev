@@ -5,14 +5,16 @@ import { issueCommands } from './saas-issues.steps';
 describe('SaaS issue scenarios', () => {
   const transition = (to: string) => ({ kind: 'TRANSITION', to });
 
-  it('reports five errors on seats the reporters hold: two new, one in progress, one waiting for the vendor, one resolved', () => {
+  it('includes reports on assigned seats, with one resolved issue and a duplicate from the original reporter', () => {
     expect(fixture.saasIssues.map(({ key, reporter, plan, end }) => [key, reporter, plan, end])).toEqual([
       ['S01', 'NV-ENG1', 'slack-pro', 'NEW'],
       ['S02', 'NV-DES1', 'figma-professional', 'NEW'],
       ['S03', 'NV-ENG2', 'jira-standard', 'IN_PROGRESS'],
       ['S04', 'NV-FINH', 'figma-professional', 'WAITING_PROVIDER'],
       ['S05', 'NV-ENG3', 'm365-business-standard', 'RESOLVED'],
+      ['S06', 'NV-ENG1', 'slack-pro', 'DUPLICATE'],
     ]);
+    expect(fixture.saasIssues.find(({ key }) => key === 'S06')?.duplicateOf).toBe('S01');
   });
 
   it('starts handling before waiting for the provider, and resumes after partial progress', () => {
