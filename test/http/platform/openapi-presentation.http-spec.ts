@@ -294,8 +294,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 482 with accessRequestTimingSummaryGet (KPI-2 median summary).
       // 483 with the Finance reconciliation route (W5a B8) and the three decision-analysis routes (W5a B7), minus the three legacy summary operations (W5a T6): 482 + 1.
       // 484 with decision-analysis feedback (W5a B9).
-      // 486 with two invoice-reading routes (W5a B11): 482 + 4 in all for wave 5.
-      expect(operations).toHaveLength(486);
+      // 486 existing operations plus four evidence-file reads.
+      expect(operations).toHaveLength(490);
       expect(missing).toEqual([]);
     });
 
