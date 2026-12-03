@@ -97,10 +97,13 @@ describe('Exchange rate VCB sync & read route (integration, PostgreSQL)', () => 
 
     // Mark 2026-12-04 (Fri) as a real organization non-working date in PostgreSQL.
     const holiday = '2026-12-04';
+    await h.ctx.sql.query('DELETE FROM non_working_dates WHERE organization_id = $1 AND date = $2::date', [
+      h.seed.organizationId,
+      holiday,
+    ]);
     await h.ctx.sql.query(
-      `INSERT INTO non_working_dates (date, reason) VALUES ($1::date, $2)
-       ON CONFLICT (date) DO UPDATE SET reason = EXCLUDED.reason`,
-      [holiday, 'Test holiday for I-1 backfill'],
+      `INSERT INTO non_working_dates (id, organization_id, date, reason) VALUES (gen_random_uuid(), $1, $2::date, $3)`,
+      [h.seed.organizationId, holiday, 'Test holiday for I-1 backfill'],
     );
 
     // Pre-seed earlier working days in the 10-day window (2026-11-29..2026-12-08) so only 12-07 & 12-08 remain missing
