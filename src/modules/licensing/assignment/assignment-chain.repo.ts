@@ -150,4 +150,41 @@ export class AssignmentChainRepo {
 
     return rows[0]?.id ?? null;
   }
+
+  /**
+   * Forward CTE from `assignmentId` along `successor.predecessor_id = c.id` for `employeeId` (PERSONAL, not failed/cancelled).
+   * Returns every distinct non-null `subscription_id` still held on or after `today` (`valid_until IS NULL OR valid_until > today`, R2-5).
+   */
+  async forwardSubscriptionsHeldFrom(
+    tx: DbTx,
+    assignmentId: string,
+    employeeId: string,
+    today: BusinessDate,
+  ): Promise<string[]> {
+    const rows = await tx.$queryRaw<{ subscription_id: string }[]>`
+      WITH RECURSIVE forward AS (
+        SELECT "id", "subscription_id", "valid_until", 0 AS depth
+          FROM "license_assignments"
+         WHERE "id" = ${assignmentId}::uuid
+           AND "employee_id" = ${employeeId}::uuid
+           AND "kind" = 'PERSONAL'
+           AND "failed_at" IS NULL
+           AND "cancelled_at" IS NULL
+        UNION ALL
+        SELECT a."id", a."subscription_id", a."valid_until", f.depth + 1
+          FROM "license_assignments" a
+          JOIN forward f ON a."predecessor_id" = f."id"
+         WHERE a."employee_id" = ${employeeId}::uuid
+           AND a."kind" = 'PERSONAL'
+           AND a."failed_at" IS NULL
+           AND a."cancelled_at" IS NULL
+           AND f.depth < 64
+      )
+      SELECT DISTINCT "subscription_id"::text AS subscription_id
+        FROM forward
+       WHERE "subscription_id" IS NOT NULL
+         AND ("valid_until" IS NULL OR "valid_until" > ${today}::date)`;
+
+    return rows.map((row) => row.subscription_id);
+  }
 }

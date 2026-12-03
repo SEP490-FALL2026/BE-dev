@@ -31,6 +31,8 @@ export function grantAnswerFor(
     serviceAccount: ServiceAccountRecord | null;
     /** The right of the person this request replaces (R-49); only a request of one person sent in the grace of a transfer has one. */
     replacesAssignmentId?: string | null;
+    /** Plan switch (GH-4): the old right of another K1/K2 plan of the same application being replaced. */
+    switchFromAssignmentId?: string | null;
     lines?: readonly { employeeId: string; state: LineState; expectedEndDate: string | null }[];
   },
   employeeId?: string,
@@ -56,6 +58,7 @@ export function grantAnswerFor(
           // named (`QĐ-111i`); free internal software takes months too (K5 asks 1 to 12), and with none it has no end.
           termBound: expectedEndDate !== null || (request.termMonths ?? 0) > 0,
           replacesAssignmentId: request.replacesAssignmentId ?? null,
+          ...(request.switchFromAssignmentId ? { switchFromAssignmentId: request.switchFromAssignmentId } : {}),
         };
       }
       if (serviceAccount.boundaryState !== 'ACCEPTED') return { status: 'BOUNDARY_NOT_CHECKED' };

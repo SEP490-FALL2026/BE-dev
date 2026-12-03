@@ -66,6 +66,9 @@ export class ProvisioningGrantWriter {
     );
     await this.requireGrantable(tx, plan, input.subscriptionId, today);
     const target = await this.lockTarget(tx, plan, subscriptionId, today);
+    if (claimed.seat === 'PERSONAL' && claimed.switchFromAssignmentId) {
+      await this.replacements.assertNotSameSwitchSubscriptionForClaim(tx, claimed, target, today);
+    }
     await this.assertLockedK4Grantable(tx, plan, target, input.requestId);
     const replaced = await this.replacements.endReplacedRight(tx, actor, {
       claimed,

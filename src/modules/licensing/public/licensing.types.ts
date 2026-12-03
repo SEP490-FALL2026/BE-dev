@@ -217,6 +217,8 @@ export type GrantRequestAnswer =
        * is given when it lands on the same subscription. Absent for every other request.
        */
       replacesAssignmentId?: string | null;
+      /** Plan switch (GH-4, SPEC §3.4): the old right being replaced, used only for the same-subscription guard. */
+      switchFromAssignmentId?: string | null;
       /** Business date the grant task is due on (`TC-1007`, `GRANT_SLA_WORKING_DAYS`); set by `claimForGrant`. */
       grantDueOn?: BusinessDate;
     }

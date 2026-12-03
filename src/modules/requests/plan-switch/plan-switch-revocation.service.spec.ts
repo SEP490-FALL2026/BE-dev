@@ -179,7 +179,7 @@ describe('PlanSwitchRevocationService.afterGrantCompleted (T5b)', () => {
 
   it('swallows SeatTargetNotFoundError, audits NOT_REVOKED SEAT_TARGET_NOT_FOUND, and notifies IT Admin', async () => {
     const f = buildSut();
-    f.licensing.openRevocation.mockRejectedValue(new SeatTargetNotFoundError('plan-plus'));
+    f.licensing.openRevocation.mockRejectedValue(new SeatTargetNotFoundError('PLAN'));
 
     const result = await f.service.afterGrantCompleted(tx, REQ, '2026-12-03', NOW);
 
