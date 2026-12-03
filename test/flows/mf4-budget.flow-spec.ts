@@ -1,14 +1,17 @@
 import type { Response } from 'supertest';
 import { sendingCycleLock } from '../support/budget-files';
+import { confirmationBody, decryptConfirmationCode } from '../support/confirmation-challenge';
 import { bm10Body, budgetFile } from '../support/flows/flow-budget';
 import { appointHead } from '../support/flows/flow-people';
 import { FlowWorld } from '../support/flows/flow-world';
+import type { IssuedConfirmation } from '../../src/modules/identity-access/public/confirmation.types';
 
 /**
  * MF-4 (`QĐ-111z`…`QĐ-111ad`, BG-1/BG-2, test-plan section 6): Finance makes a cycle a draft and opens it, each head sends `BM-10` (one amount
  * and its files) while it is open, the cycle locks the day after its deadline, Finance builds each version (from `BM-10`, or from the baseline
  * for a department that sent nothing) with the reserve Finance types as an amount (0 when none is typed), sends it with a file of its own,
- * and the spending approver approves it or returns it with a reason. Real sign-in, the seeded dataset, the bytes of the files through the
+ * and the spending approver approves it or returns it with a reason. An approved version is the current budget once Finance issues it with
+ * the code of its mail (budget-review-v2 R5). Real sign-in, the seeded dataset, the bytes of the files through the
  * fake object storage, a clock the test moves, and nothing else replaced.
  *
  * The dataset (`shared-demo-v5`): the cycles of the year and of the next one are locked (their versions were sent) and every Cost Center holds
@@ -51,6 +54,19 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
   const versionState = async (id: string) =>
     (await world.facts.one<{ state: string }>(`SELECT state::text FROM budget_versions WHERE id = $1`, [id])).state;
 
+  /** Finance issues approved versions: asks for the code, reads it from the mail, and signs the issuing with it. */
+  const issue = async (versionIds: string[]) => {
+    const asked = await call().post('NV-FIN1', '/budget-version-issuances/confirmation-challenges', { versionIds });
+    expect(asked.status).toBe(201);
+    const challenge = call().data<IssuedConfirmation>(asked);
+    const code = await decryptConfirmationCode(world.ctx, challenge.challengeId);
+    const issued = await call().post('NV-FIN1', '/budget-version-issuances', {
+      versionIds,
+      ...confirmationBody(challenge, code),
+    });
+    expect(issued.status).toBe(200);
+  };
+
   beforeAll(async () => {
     world = await FlowWorld.open();
     year = Number(call().today().slice(0, 4)) + 2;
@@ -62,7 +78,7 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
   });
 
   describe('F4-01 đề xuất chỉ có số tiền và tệp; không nhập dự phòng thì dự phòng 0 @MF4 @D1', () => {
-    it('phòng Thiết kế có đề xuất bị Finance trả về: trưởng phòng sửa và gửi lại, Finance lập, Người duyệt chi duyệt #14 12b @B2', async () => {
+    it('phòng Thiết kế có đề xuất bị Finance trả về: trưởng phòng sửa và gửi lại, Finance lập, Người duyệt chi duyệt, Finance ban hành #14 12b @B2', async () => {
       // The dataset left Design's BM-10 of the year given back by Finance; its head sends it again (a proposal is sent again while its cycle is open).
       const given = await world.facts.one<{ id: string }>(
         `SELECT p.id FROM budget_proposals p JOIN cost_centers c ON c.id = p.cost_center_id
@@ -104,6 +120,11 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
       expect(
         (await call().post('NV-CEO', `/budget-versions/${version.id}/decision`, { decision: 'APPROVE' })).status,
       ).toBe(200);
+      expect(await versionState(version.id)).toBe('APPROVED_AWAITING_ISSUE');
+      expect(wire(await call().get('NV-DESH', `/budgets/mine?year=${year}`)).budget).toMatchObject({
+        status: 'NO_ACTIVE_BUDGET',
+      });
+      await issue([version.id]);
       expect(await versionState(version.id)).toBe('APPROVED');
 
       const mine = await call().get('NV-DESH', `/budgets/mine?year=${year}`);
@@ -293,7 +314,7 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
     });
   });
   describe('F4-04 vòng đời kỳ: nháp → mở → BM-10 → chốt sau hạn → phiên bản từ BM-10 hoặc số liệu nền → duyệt/trả về @MF4 @D1', () => {
-    it('kỳ nháp không nhận BM-10; Finance dời hạn (nháp không cần lý do) rồi mở; trưởng phòng nộp; sau hạn kỳ khóa; Finance lập và gửi; Người duyệt chi duyệt một, trả về một #14 @B2', async () => {
+    it('kỳ nháp không nhận BM-10; Finance dời hạn (nháp không cần lý do) rồi mở; trưởng phòng nộp; sau hạn kỳ khóa; Finance lập và gửi; Người duyệt chi duyệt một, trả về một; Finance ban hành bản đã duyệt #14 @B2', async () => {
       // The dataset has no draft cycle left, so Finance makes one for the year after the open one.
       const draftYear = year + 1;
       const made = await call().post('NV-FIN1', '/budget-cycles', {
@@ -362,6 +383,8 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
       expect(
         (await call().post('NV-CEO', `/budget-versions/${approveId}/decision`, { decision: 'APPROVE' })).status,
       ).toBe(200);
+      expect(await versionState(approveId)).toBe('APPROVED_AWAITING_ISSUE');
+      await issue([approveId]);
       expect(await versionState(approveId)).toBe('APPROVED');
 
       const back = await call().post('NV-FIN1', '/budget-versions', {

@@ -300,7 +300,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 495 with four evidence-file reads.
       // 497 with budget-review-v2 L2: budgetReviewFiguresGet and budgetReviewPeriodSignChallengeCreate.
       // 501 with budget-review-v2 L3: budgetAdjustmentRequestCreate, budgetAdjustmentRequestList, budgetAdjustmentRequestDecline, budgetAdjustmentTransferChallengeCreate.
-      expect(operations).toHaveLength(501);
+      // 503 with budget-review-v2 L4: budgetVersionIssueChallengeCreate and budgetVersionIssue.
+      expect(operations).toHaveLength(503);
       expect(missing).toEqual([]);
     });
 

@@ -129,6 +129,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   BUDGET_PROPOSAL_SUBMITTED: ['proposalId', 'costCenterId', 'year'],
   BUDGET_PROPOSAL_RETURNED: ['proposalId', 'costCenterId', 'year', 'reason'],
   BUDGET_VERSION_DECIDED: ['versionId', 'costCenterId', 'year', 'decision', 'reason'],
+  BUDGET_VERSION_ISSUED: ['versionId', 'costCenterId', 'year'],
   REQUEST_FINANCE_REVIEW_OPENED: ['requestId', 'stepKind'],
   REQUEST_RETURNED_BY_FINANCE: ['requestId', 'reason'],
   REQUEST_AWAITING_BUDGET: ['requestId', 'costCenterId', 'year'],

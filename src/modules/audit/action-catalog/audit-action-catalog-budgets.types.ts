@@ -196,6 +196,12 @@ export const BUDGET_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     resourceTypes: ['BUDGET_VERSION'],
   },
   {
+    action: 'BUDGET_VERSION.ISSUED',
+    label: 'Tài chính ban hành phiên bản ngân sách đã duyệt',
+    module: 'budgets',
+    resourceTypes: ['BUDGET_VERSION'],
+  },
+  {
     action: 'BUDGET_VERSION.CHANGES_REQUESTED',
     label: 'Trả lại phiên bản ngân sách để Tài chính chỉnh sửa',
     module: 'budgets',

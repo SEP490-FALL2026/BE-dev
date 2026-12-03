@@ -283,10 +283,11 @@ export const CODE_LABELS = {
   },
   BUDGET_VERSION_DECIDED: {
     decision: {
-      APPROVED: { vi: 'phê duyệt', en: 'approved' },
+      // An approval does not make the budget current any more: Finance issues it (budget-review-v2 R5).
+      APPROVED: { vi: 'phê duyệt, chờ Finance ban hành', en: 'approved and waits for Finance to issue it' },
       REJECTED: { vi: 'từ chối', en: 'rejected' },
       CHANGES_REQUESTED: { vi: 'yêu cầu xem lại', en: 'sent back for changes' },
-      APPROVE: { vi: 'phê duyệt', en: 'approved' },
+      APPROVE: { vi: 'phê duyệt, chờ Finance ban hành', en: 'approved and waits for Finance to issue it' },
       REJECT: { vi: 'từ chối', en: 'rejected' },
     },
   },

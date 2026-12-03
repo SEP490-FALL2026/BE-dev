@@ -121,6 +121,17 @@ export class BudgetVersionNotEditableError extends Error {
   }
 }
 
+/** Only a version the spending approver approved and Finance has not issued yet is issued (budget-review-v2 R5). */
+export class BudgetVersionNotAwaitingIssueError extends Error {
+  constructor(
+    readonly versionId: string,
+    readonly state: string,
+  ) {
+    super(`The version is ${state}, so it does not wait to be issued.`);
+    this.name = 'BudgetVersionNotAwaitingIssueError';
+  }
+}
+
 /** The Cost Center and year already have a version being built or waiting for a decision. */
 export class BudgetVersionInFlightError extends Error {
   constructor(

@@ -21,7 +21,7 @@ export const DYNAMIC_ACTION_FAMILIES: readonly DynamicActionFamily[] = [
     prefix: 'PURCHASE_INVOICE.',
     source: 'modules/requests/purchase-invoice/confirmation/purchase-invoice-confirmation.service.ts:216',
   },
-  { prefix: 'BUDGET_VERSION.', source: 'modules/budgets/version/version-decision-writer.service.ts:63' },
+  { prefix: 'BUDGET_VERSION.', source: 'modules/budgets/version/version-decision-writer.service.ts:61' },
   { prefix: 'PROVISIONING_TASK.', source: 'modules/licensing/provisioning/provisioning-task-frame.service.ts:117' },
 ];
 

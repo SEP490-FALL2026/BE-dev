@@ -9,6 +9,7 @@ import { VersionRepo } from '../../../src/modules/budgets/budget/version.repo';
 import { VersionService } from '../../../src/modules/budgets/version/version.service';
 import { BudgetsApi } from '../../../src/modules/budgets/public/budgets.api';
 import { BudgetHarness, type ProposalWire, type VersionWire } from '../../support/budget-harness';
+import { preparedIssuance } from '../../support/budget-issuance';
 import { waitForLockWaiters } from '../../support/lock-wait';
 import type { Person } from '../../support/request-harness';
 
@@ -126,32 +127,33 @@ describe('the guards of the budget lifecycle (integration, real PostgreSQL)', ()
         )
       ).rows;
     /**
-     * The hold of a commitment and the decision of `versionId` meet at the lock of the Cost Center and year, and run in the order they
-     * arrived: the holder keeps the lock, the two queue one by one, and both must finish (no deadlock, both answered).
+     * The hold of a commitment and the issuing of the approved `versionId` (what makes it current, budget-review-v2 R5) meet at the lock
+     * of the Cost Center and year, and run in the order they arrived: the holder keeps the lock, the two queue one by one, and both must
+     * finish (no deadlock, both answered).
      */
-    const queueBoth = async (first: 'HOLD' | 'DECISION', costCenterId: string, versionId: string) => {
+    const queueBoth = async (first: 'HOLD' | 'ISSUING', costCenterId: string, versionId: string) => {
       const input = await heldFor(costCenterId);
       const runner = h.ctx.app.get(TransactionRunner, { strict: false });
       const budgets = h.ctx.app.get(BudgetsApi, { strict: false });
-      // A hold that arrives before any version of the year is approved is refused (FR-5.8a): it answers the error, it does not hang.
+      // A hold that arrives before any version of the year is current is refused (FR-5.8a): it answers the error, it does not hang.
       const hold = () =>
         runner
           .run((tx) => budgets.holdForRequest(tx, h.principalOf(h.finance, ['FINANCE']), input))
           .catch((error: unknown) => error);
-      const decide = () =>
-        h.decideVersion(versionId, { decision: 'APPROVE' }, boss.account).then((response) => response);
+      const issuing = await preparedIssuance(h.ctx, h.finance, [versionId]);
+      const issue = () => issuing().then((response) => response);
       const holder = new Client({ connectionString: h.ctx.database.url });
       await holder.connect();
       await holder.query('BEGIN');
       await holder.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
         budgetYearLockKey(costCenterId, h.year),
       ]);
-      const started: Partial<Record<'HOLD' | 'DECISION', Promise<unknown>>> = {};
-      const second = first === 'HOLD' ? 'DECISION' : 'HOLD';
+      const started: Partial<Record<'HOLD' | 'ISSUING', Promise<unknown>>> = {};
+      const second = first === 'HOLD' ? 'ISSUING' : 'HOLD';
       try {
-        started[first] = first === 'HOLD' ? hold() : decide();
+        started[first] = first === 'HOLD' ? hold() : issue();
         await waitForLockWaiters(h.ctx.sql, 1);
-        started[second] = second === 'HOLD' ? hold() : decide();
+        started[second] = second === 'HOLD' ? hold() : issue();
         await waitForLockWaiters(h.ctx.sql, 2);
       } finally {
         await holder.query('COMMIT');
@@ -159,27 +161,30 @@ describe('the guards of the budget lifecycle (integration, real PostgreSQL)', ()
       }
       await Promise.all(Object.values(started));
 
-      return { requestId: input.requestId, decisionStatus: ((await started.DECISION) as { status: number }).status };
+      expect(((await started.ISSUING) as { status: number }).status).toBe(200);
+
+      return { requestId: input.requestId };
     };
-    /** The hold and the decision of a FIRST version meet at the lock of the Cost Center and year. */
-    const meet = async (first: 'HOLD' | 'DECISION') => {
+    /** The hold and the issuing of an approved FIRST version meet at the lock of the Cost Center and year. */
+    const meet = async (first: 'HOLD' | 'ISSUING') => {
       const w = await waiting(undefined, h.year);
       const version = await h.built(w.proposal.id);
       await h.sendVersion(version.id).expect(200);
+      await h.decideVersion(version.id, { decision: 'APPROVE' }, boss.account).expect(200);
 
       return { version, requestId: (await queueBoth(first, w.department.unitId, version.id)).requestId };
     };
 
-    // Rewritten for FR-5.8a: a commitment is never made without an approved version, so a hold that comes first is refused and writes
-    // nothing (it used to wait for a budget and be attached by the decision). The decision still goes through.
-    it('FR-5.8a: a hold that comes before the decision is refused and writes nothing: no commitment waits for a budget', async () => {
+    // Rewritten for FR-5.8a: a commitment is never made without a current version, so a hold that comes first is refused and writes
+    // nothing (it used to wait for a budget and be attached). The issuing still goes through.
+    it('FR-5.8a: a hold that comes before the issuing is refused and writes nothing: no commitment waits for a budget', async () => {
       const { requestId } = await meet('HOLD');
 
       expect(await attachedTo(requestId)).toEqual([]);
     });
 
-    it('FR-5.8: decides first and the commitment is held at once on the approved version', async () => {
-      const { version, requestId } = await meet('DECISION');
+    it('FR-5.8: issues first and the commitment is held at once on the issued version', async () => {
+      const { version, requestId } = await meet('ISSUING');
 
       expect(await attachedTo(requestId)).toEqual([{ attached_version_id: version.id, unattached_reason: null }]);
     });

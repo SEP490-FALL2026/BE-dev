@@ -225,6 +225,8 @@ Find a route, open its controller, then the service it calls. Module of a file =
 | PUT | `/budget-versions/{id}` | [budgets/version/budget-versions.controller.ts](../../src/modules/budgets/version/budget-versions.controller.ts) → `update` | [VersionService](../../src/modules/budgets/version/version.service.ts) |
 | POST | `/budget-versions/{id}/submission` | [budgets/version/budget-versions.controller.ts](../../src/modules/budgets/version/budget-versions.controller.ts) → `send` | [VersionService](../../src/modules/budgets/version/version.service.ts) |
 | POST | `/budget-versions/{id}/decision` | [budgets/version/budget-versions.controller.ts](../../src/modules/budgets/version/budget-versions.controller.ts) → `decide` | [VersionDecisionService](../../src/modules/budgets/version/version-decision.service.ts) |
+| POST | `/budget-version-issuances/confirmation-challenges` | [budgets/version/version-issuance.controller.ts](../../src/modules/budgets/version/version-issuance.controller.ts) → `challenge` | [VersionIssuanceService](../../src/modules/budgets/version/issuance/version-issuance.service.ts) |
+| POST | `/budget-version-issuances` | [budgets/version/version-issuance.controller.ts](../../src/modules/budgets/version/version-issuance.controller.ts) → `issue` | [VersionIssuanceService](../../src/modules/budgets/version/issuance/version-issuance.service.ts) |
 | GET | `/budgets/mine` | [budgets/budget-view/budgets.controller.ts](../../src/modules/budgets/budget-view/budgets.controller.ts) → `mine` | [BudgetViewService](../../src/modules/budgets/budget-view/budget-view.service.ts) |
 | GET | `/budgets/mine/versions` | [budgets/budget-view/budgets.controller.ts](../../src/modules/budgets/budget-view/budgets.controller.ts) → `mineVersions` | [BudgetViewService](../../src/modules/budgets/budget-view/budget-view.service.ts) |
 | GET | `/budgets/summary` | [budgets/budget-view/budgets.controller.ts](../../src/modules/budgets/budget-view/budgets.controller.ts) → `summary` | [BudgetViewService](../../src/modules/budgets/budget-view/budget-view.service.ts) |
@@ -507,4 +509,4 @@ Find a route, open its controller, then the service it calls. Module of a file =
 | GET | `/dashboards/super-admin` | [dashboards/super-admin/super-admin-dashboard.controller.ts](../../src/modules/dashboards/super-admin/super-admin-dashboard.controller.ts) → `get` | [SuperAdminDashboardService](../../src/modules/dashboards/super-admin/super-admin-dashboard.service.ts) |
 | GET | `/reports/revocation-sla` | [dashboards/revocation-sla/revocation-sla.controller.ts](../../src/modules/dashboards/revocation-sla/revocation-sla.controller.ts) → `get` | [RevocationSlaQueryService](../../src/modules/dashboards/revocation-sla/revocation-sla-query.service.ts) |
 
-501 operations.
+503 operations.

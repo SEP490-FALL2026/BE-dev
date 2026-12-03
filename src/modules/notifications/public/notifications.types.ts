@@ -106,6 +106,8 @@ export const IN_APP_NOTIFICATION_CODES = [
   'BUDGET_PROPOSAL_SUBMITTED',
   'BUDGET_PROPOSAL_RETURNED',
   'BUDGET_VERSION_DECIDED',
+  // Finance issued an approved version: the head of the department is told (budget-review-v2 R5).
+  'BUDGET_VERSION_ISSUED',
   // Not given any more (Finance has no review of a request, `QĐ-97c`): the codes stay so that a notice already in an inbox still reads.
   'REQUEST_FINANCE_REVIEW_OPENED',
   'REQUEST_RETURNED_BY_FINANCE',

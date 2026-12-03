@@ -78,6 +78,8 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
   BUDGET_QUARTER_REVIEW_HEAD: route('budgetMine'),
   BUDGET_SHARED_POOL_OVER_RESERVE: route('budgetSummary'),
   BUDGET_THRESHOLD_REACHED: route('budgetTable'),
+  // The head of the department reads the budget of their department, not the version.
+  BUDGET_VERSION_ISSUED: route('budgetMine'),
   BUDGET_ADJUSTMENT_REQUESTED: route('budgetAdjustmentList'),
   BUDGET_ADJUSTMENT_DECIDED: route('budgetAdjustmentList'),
   BUDGET_ADJUSTMENT_TRANSFERRED: route('budgetAdjustmentList'),

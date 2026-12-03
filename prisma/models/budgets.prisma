@@ -62,6 +62,8 @@ enum BudgetVersionState {
   // Closed when its fiscal year ended (QĐ-91c): a current version stays as the reference budget of the year; one that never
   // became current is marked `neverCurrent`.
   EXPIRED
+  // The spending approver approved it and Finance has not issued it yet (budget-review-v2 R5): not a budget in force.
+  APPROVED_AWAITING_ISSUE
 }
 
 // What a head of department asks for one Cost Center and one fiscal year (BM-10, US-06-10). A proposal is never edited
