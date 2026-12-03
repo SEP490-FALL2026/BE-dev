@@ -1,6 +1,7 @@
 import { Client } from 'pg';
 import request from 'supertest';
 import { Barrier } from '../../support/concurrency-harness';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { waitForLockWaiters } from '../../support/lock-wait';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { RevocationHarness } from '../../support/revocation-harness';
@@ -59,13 +60,23 @@ describe('the seats of a line never fall below the seats taken (integration, rea
         [subscriptionId, TODAY],
       )
     ).rows[0].taken;
-  const correct = (line: LineRow, delta: number) =>
-    request(h.server()).post(`/api/v1/subscription-lines/${line.id}/seat-corrections`).set(h.as(h.it1)).send({
-      delta,
-      effectiveOn: TODAY,
-      note: 'vendor changed the seats',
-      expectedUpdatedAt: line.updated_at.toISOString(),
-    });
+  const correct = async (line: LineRow, delta: number) =>
+    request(h.server())
+      .post(`/api/v1/subscription-lines/${line.id}/seat-corrections`)
+      .set(h.as(h.it1))
+      .send({
+        delta,
+        effectiveOn: TODAY,
+        note: 'vendor changed the seats',
+        evidenceDocumentIds: [
+          await insertPendingEvidence(h.ctx.sql, {
+            organizationId: h.seed.organizationId,
+            appUserId: h.it1.appUserId,
+            purpose: 'SEAT_CHANGE_EVIDENCE',
+          }),
+        ],
+        expectedUpdatedAt: line.updated_at.toISOString(),
+      });
 
   it('refuses 409 SEAT_LEDGER.BELOW_OCCUPANCY a correction that leaves fewer seats than the seats taken, and writes nothing', async () => {
     const subscriptionId = await h.subscription(3, 'K2');

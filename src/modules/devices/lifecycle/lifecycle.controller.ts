@@ -69,12 +69,13 @@ const REPLACE_ERRORS = [
   {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
     description:
-      'The request is invalid, source and replacement match, removal note is missing, or a listed activation cannot move (VALIDATION_ERROR, DEVICE.SAME_DEVICE, DEVICE.HOLDER_NOT_FOUND, DEVICE.SOFTWARE_REMOVAL_NOTE_REQUIRED, DEVICE_ACTIVATION.NOT_ON_DEVICE, DEVICE_ACTIVATION.NOT_MOVABLE).',
+      'The request is invalid (VALIDATION_ERROR), source and replacement match (DEVICE.SAME_DEVICE), the holder does not exist (DEVICE.HOLDER_NOT_FOUND), proof for the old device is missing or invalid (EVIDENCE_FILE_REQUIRED, EVIDENCE_FILE_INVALID), or a listed activation cannot move (DEVICE_ACTIVATION.NOT_ON_DEVICE, DEVICE_ACTIVATION.NOT_MOVABLE).',
     examples: [
       VALIDATION_EXAMPLE,
       EXAMPLES.SAME_DEVICE,
       EXAMPLES.HOLDER_NOT_FOUND,
-      EXAMPLES.SOFTWARE_REMOVAL_NOTE_REQUIRED,
+      EXAMPLES.FILE_REQUIRED,
+      EXAMPLES.FILE_INVALID,
       EXAMPLES.ACTIVATION_NOT_ON_DEVICE,
       EXAMPLES.ACTIVATION_NOT_MOVABLE,
     ],
@@ -131,11 +132,12 @@ export class LifecycleController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The request is invalid (VALIDATION_ERROR), software removal confirmation is required (DEVICE.SOFTWARE_REMOVAL_REQUIRED), a removal note is required (DEVICE.SOFTWARE_REMOVAL_NOTE_REQUIRED), or the holder does not exist (DEVICE.HOLDER_NOT_FOUND).',
+        'The request is invalid (VALIDATION_ERROR), software removal confirmation is missing (DEVICE.SOFTWARE_REMOVAL_REQUIRED), handover proof files are missing or invalid (EVIDENCE_FILE_REQUIRED, EVIDENCE_FILE_INVALID), or the holder does not exist (DEVICE.HOLDER_NOT_FOUND).',
       examples: [
         VALIDATION_EXAMPLE,
         EXAMPLES.SOFTWARE_REMOVAL_REQUIRED,
-        EXAMPLES.SOFTWARE_REMOVAL_NOTE_REQUIRED,
+        EXAMPLES.FILE_REQUIRED,
+        EXAMPLES.FILE_INVALID,
         EXAMPLES.HOLDER_NOT_FOUND,
       ],
     },
@@ -208,9 +210,8 @@ export class LifecycleController {
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description:
-        'The request is invalid (VALIDATION_ERROR) or a note explaining non-removable software is required (DEVICE.SOFTWARE_REMOVAL_NOTE_REQUIRED).',
-      examples: [VALIDATION_EXAMPLE, EXAMPLES.SOFTWARE_REMOVAL_NOTE_REQUIRED],
+      description: 'The request is invalid, or collection proof files are missing or invalid.',
+      examples: [VALIDATION_EXAMPLE, EXAMPLES.FILE_REQUIRED, EXAMPLES.FILE_INVALID],
     },
   )
   async returnToStock(
@@ -256,8 +257,8 @@ export class LifecycleController {
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description: 'The request is invalid (VALIDATION_ERROR).',
-      examples: [VALIDATION_EXAMPLE],
+      description: 'The request is invalid or the condition proof files are missing or invalid.',
+      examples: [VALIDATION_EXAMPLE, EXAMPLES.FILE_REQUIRED, EXAMPLES.FILE_INVALID],
     },
   )
   async changeCondition(
@@ -300,8 +301,14 @@ export class LifecycleController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The request is invalid or activation release decisions do not match open keyed activations on the machine (VALIDATION_ERROR, DEVICE_ACTIVATION.NOT_ON_DEVICE, DEVICE_ACTIVATION.RELEASE_NOT_APPLICABLE).',
-      examples: [VALIDATION_EXAMPLE, EXAMPLES.ACTIVATION_NOT_ON_DEVICE, EXAMPLES.ACTIVATION_RELEASE_NOT_APPLICABLE],
+        'The request or activation release decisions are invalid, or retirement proof files are missing or invalid.',
+      examples: [
+        VALIDATION_EXAMPLE,
+        EXAMPLES.ACTIVATION_NOT_ON_DEVICE,
+        EXAMPLES.ACTIVATION_RELEASE_NOT_APPLICABLE,
+        EXAMPLES.FILE_REQUIRED,
+        EXAMPLES.FILE_INVALID,
+      ],
     },
   )
   async retire(
@@ -310,11 +317,7 @@ export class LifecycleController {
     @Body() body: RetirementBodyDto,
   ) {
     try {
-      await this.retirements.retire(actor, params.id, {
-        retirementKind: body.retirementKind,
-        reason: body.reason,
-        activationDecisions: body.activationDecisions,
-      });
+      await this.retirements.retire(actor, params.id, body);
 
       return await this.queries.get(params.id);
     } catch (error) {
@@ -345,8 +348,8 @@ export class LifecycleController {
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description: 'The request is invalid (VALIDATION_ERROR).',
-      examples: [VALIDATION_EXAMPLE],
+      description: 'The request is invalid or the files showing the incorrect record are missing or invalid.',
+      examples: [VALIDATION_EXAMPLE, EXAMPLES.FILE_REQUIRED, EXAMPLES.FILE_INVALID],
     },
   )
   async voidDevice(
@@ -355,7 +358,7 @@ export class LifecycleController {
     @Body() body: DeviceVoidBodyDto,
   ) {
     try {
-      await this.voids.voidDevice(actor, params.id, body.reason);
+      await this.voids.voidDevice(actor, params.id, body);
 
       return await this.queries.get(params.id);
     } catch (error) {

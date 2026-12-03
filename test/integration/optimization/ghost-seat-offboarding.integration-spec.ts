@@ -3,6 +3,7 @@ import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { GhostSeatRepo } from '../../../src/modules/optimization/ghost-seat/ghost-seat.repo';
 import { BlockAnnouncementService } from '../../../src/modules/personnel/departure-deadline/block-announcement.service';
+import { insertPendingEvidence, type EvidenceFixturePurpose } from '../../support/evidence-file';
 import { GhostSeatWorld } from '../../support/ghost-seat-world';
 
 const w = new GhostSeatWorld();
@@ -10,6 +11,23 @@ const post = (path: string, token = w.worldItAdmin.account.accessToken) =>
   request(w.server())
     .post(path)
     .set({ Authorization: `Bearer ${token}` });
+
+const evidenceFor = (purpose: EvidenceFixturePurpose) =>
+  insertPendingEvidence(w.ctx.sql, {
+    organizationId: w.seed.organizationId,
+    appUserId: w.worldItAdmin.account.appUserId,
+    purpose,
+  });
+
+const openRevocations = (caseId: string, accountLockEvidenceId: string) =>
+  post(`/api/v1/offboarding-cases/${caseId}/revocations`)
+    .send({
+      accountLock: {
+        note: 'Đã khóa tài khoản công ty',
+        evidenceDocumentIds: [accountLockEvidenceId],
+      },
+    })
+    .expect(200);
 
 const openG2 = async (code: string) => {
   const employeeId = await w.personIn(code, w.worldDepartment);
@@ -46,9 +64,8 @@ describe('G2 follows tasks opened by an offboarding case (integration, real Post
     const caseId = await recordDeparture(seat.employeeId);
     expect((await w.ghostRows('id = $1', [seat.id]))[0]).toMatchObject({ state: 'OPEN', revocation_task_id: null });
 
-    await post(`/api/v1/offboarding-cases/${caseId}/revocations`)
-      .send({ accountLock: { note: 'Đã khóa tài khoản công ty' } })
-      .expect(200);
+    const accountLockEvidenceId = await evidenceFor('ACCOUNT_LOCK_EVIDENCE');
+    await openRevocations(caseId, accountLockEvidenceId);
     const [task] = await w.revocationTasksOf(seat.assignmentId);
 
     expect(task).toMatchObject({ status: 'QUEUED' });
@@ -69,7 +86,15 @@ describe('G2 follows tasks opened by an offboarding case (integration, real Post
 
     await w.claim(task.id, w.worldItAdmin.account).expect(200);
     await w
-      .revoked(task.id, { completion: 'ACCOUNT_REMOVED', evidence: 'Đã gỡ tài khoản SaaS' }, w.worldItAdmin.account)
+      .revoked(
+        task.id,
+        {
+          completion: 'ACCOUNT_REMOVED',
+          evidence: 'Đã gỡ tài khoản SaaS',
+          evidenceDocumentIds: [await evidenceFor('PROVISIONING_EVIDENCE')],
+        },
+        w.worldItAdmin.account,
+      )
       .expect(200);
 
     expect((await w.ghostRows('id = $1', [seat.id]))[0]).toMatchObject({
@@ -80,8 +105,18 @@ describe('G2 follows tasks opened by an offboarding case (integration, real Post
     expect(await candidatesOf(seat.assignmentId)).toEqual([]);
     // Closure waits for the block announcement, whose effects must run before the case can be closed (audit A-1).
     expect(await w.ctx.app.get(BlockAnnouncementService).announce()).toEqual({ announced: 1, failed: 0 });
-    const closed = await post(`/api/v1/offboarding-cases/${caseId}/mailbox-lock`).send({}).expect(200);
+    const mailboxLockEvidenceId = await evidenceFor('MAILBOX_LOCK_EVIDENCE');
+    const closed = await post(`/api/v1/offboarding-cases/${caseId}/mailbox-lock`)
+      .send({ evidenceDocumentIds: [mailboxLockEvidenceId] })
+      .expect(200);
     expect(w.dataOf<{ closed: boolean }>(closed).closed).toBe(true);
+    const lockEvents = await w.auditOf('OffboardingCase', caseId);
+    expect(lockEvents.find((event) => event.action === 'OFFBOARDING_CASE.ACCOUNT_LOCK_RECORDED')?.after).toMatchObject({
+      evidenceDocumentIds: [accountLockEvidenceId],
+    });
+    expect(lockEvents.find((event) => event.action === 'OFFBOARDING_CASE.MAILBOX_LOCK_RECORDED')?.after).toMatchObject({
+      evidenceDocumentIds: [mailboxLockEvidenceId],
+    });
   });
 
   it('board reclaim still records exactly one RECLAIM_OPENED audit with byInCharge, then CLOSED_FAILED reopens the G2', async () => {
@@ -112,9 +147,8 @@ describe('G2 follows tasks opened by an offboarding case (integration, real Post
     const id = await w.seedRecommendation({ group, state: 'OPEN', tier: 'ACTION', assignmentId });
     const caseId = await recordDeparture(employeeId);
 
-    await post(`/api/v1/offboarding-cases/${caseId}/revocations`)
-      .send({ accountLock: { note: 'Đã khóa tài khoản công ty' } })
-      .expect(200);
+    const accountLockEvidenceId = await evidenceFor('ACCOUNT_LOCK_EVIDENCE');
+    await openRevocations(caseId, accountLockEvidenceId);
 
     expect((await w.ghostRows('id = $1', [id]))[0]).toMatchObject({ group, state: 'OPEN', revocation_task_id: null });
     expect(

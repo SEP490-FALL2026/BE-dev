@@ -157,6 +157,7 @@ describe('MF-2 nghỉ việc có ngày cuối @MF2 @D1', () => {
 
       // Until the block takes effect the IT Admin can lock nothing and revoke nothing.
       const lock = await call().post('NV-ITA1', `/offboarding-cases/${caseId}/account-lock`, {
+        evidenceDocumentIds: [await world.evidence('NV-ITA1', 'ACCOUNT_LOCK_EVIDENCE')],
         note: 'Khóa tài khoản',
       });
       const revoke = await call().post('NV-ITA1', `/offboarding-cases/${caseId}/revocations`, {});
@@ -205,6 +206,7 @@ describe('MF-2 nghỉ việc có ngày cuối @MF2 @D1', () => {
       const withoutLock = await call().post('NV-ITA1', `/offboarding-cases/${caseId}/revocations`, {});
       expect(call().codeOf(withoutLock)).toBe('OFFBOARDING_CASE.ACCOUNT_LOCK_NOT_RECORDED');
       const lock = await call().post('NV-ITA1', `/offboarding-cases/${caseId}/account-lock`, {
+        evidenceDocumentIds: [await world.evidence('NV-ITA1', 'ACCOUNT_LOCK_EVIDENCE')],
         note: 'Đã khóa tài khoản công ty',
       });
       expect(lock.status).toBe(200);

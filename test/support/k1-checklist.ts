@@ -23,6 +23,7 @@ export interface K1ChecklistCardWire {
 
 export interface K1ChecklistBody {
   items: { code: K1ChecklistCode; done: boolean; doneAt?: string }[];
+  /** Optional note. The task's evidenceDocumentIds belong on the enclosing completion body. */
   evidence?: string;
 }
 

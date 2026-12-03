@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { requireEvidenceFiles } from '../../../../core/evidence/evidence-files.policy';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import { CatalogApi } from '../../../catalog/public/catalog.api';
@@ -15,7 +16,7 @@ import {
   ProvisioningEvidenceFileInvalidError,
 } from '../provisioning.errors';
 import { assertItAdmin } from '../provisioning.policy';
-import { assertEvidenceFileList } from './provisioning-evidence-files.policy';
+import { EVIDENCE_FILES_MAX, assertEvidenceFileList } from './provisioning-evidence-files.policy';
 
 @Injectable()
 export class ProvisioningEvidenceFilesService {
@@ -33,8 +34,16 @@ export class ProvisioningEvidenceFilesService {
     ids: readonly string[] | undefined,
     purpose: ProvisioningEvidencePurpose,
     now: Date = new Date(),
+    options: { required: boolean; field?: string } = { required: false },
   ): Promise<string[]> {
     const documentIds = assertEvidenceFileList(ids);
+    if (options.required) {
+      requireEvidenceFiles(documentIds, {
+        field: options.field ?? 'evidenceDocumentIds',
+        purpose,
+        maxFiles: EVIDENCE_FILES_MAX,
+      });
+    }
     if (documentIds.length === 0) return [];
     try {
       await this.catalog.attachProvisioningEvidence(tx, actor, {

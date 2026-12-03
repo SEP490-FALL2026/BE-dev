@@ -424,7 +424,9 @@ describe('unplaced employee offboarding and first placement (integration, real P
 
       expect(await h.workState(person.employeeId)).toBe('ACTIVE/HANDING_OVER');
       await h.leaveOnLastDay(wire.id).expect(200);
-      await h.lockAccount(wire.id, LOCK).expect(200);
+      await h
+        .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+        .expect(200);
       expect(h.dataOf<CaseWire>(await h.readCase(wire.id).expect(200)).accountLock).toMatchObject({ note: LOCK.note });
       const opened = h.dataOf<CaseWire>(await h.revokeRights(wire.id, {}).expect(200));
       expect(opened.revocations).toEqual({ created: 1, reasonAdded: 0 });
@@ -442,7 +444,11 @@ describe('unplaced employee offboarding and first placement (integration, real P
       // Every revocation is completed; the system closes the case when the lock of the mailbox is written (QĐ-110e), once the hourly
       // pass of the block moment has run (audit A-1).
       await h.blockPass();
-      const closed = h.dataOf<CaseWire>(await h.lockMailbox(wire.id, {}).expect(200));
+      const closed = h.dataOf<CaseWire>(
+        await h
+          .lockMailbox(wire.id, { ...{}, evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+          .expect(200),
+      );
       expect(closed.closed).toBe(true);
       expect(await h.workState(person.employeeId)).toBe('TERMINATED/LEFT');
     });
@@ -456,7 +462,11 @@ describe('unplaced employee offboarding and first placement (integration, real P
       expect(wire).not.toHaveProperty('abrupt');
       expect(await h.count('handover_duties')).toBe(0);
       await designateIt(person.employeeId, [{ workKind: 'OFFBOARDING_CASE', workId: wire.id }]);
-      await h.revokeRights(wire.id, { accountLock: LOCK }).expect(200);
+      await h
+        .revokeRights(wire.id, {
+          accountLock: { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] },
+        })
+        .expect(200);
       const [right] = await rightsOf(wire.id);
       expect(right.revocation?.source).toBe('ABRUPT_DEPARTURE');
       expect(await h.count('handover_duties')).toBe(0);
@@ -465,7 +475,13 @@ describe('unplaced employee offboarding and first placement (integration, real P
       await h.claim(taskId).expect(200);
       await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'đã xóa tài khoản' }).expect(200);
       await h.blockPass();
-      expect(h.dataOf<CaseWire>(await h.lockMailbox(wire.id, {}).expect(200)).closed).toBe(true);
+      expect(
+        h.dataOf<CaseWire>(
+          await h
+            .lockMailbox(wire.id, { ...{}, evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+            .expect(200),
+        ).closed,
+      ).toBe(true);
     });
 
     it('9. refuses a last working day equal to validFrom (D-S28), keeps the placement, and from validFrom on records the normal flow', async () => {

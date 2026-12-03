@@ -342,7 +342,7 @@ describe('the register of machines after the migrations of wave 2 (integration, 
         (
           await refusal(
             sql,
-            `UPDATE device_registrations SET ${ending}, software_removal = 'NOT_REMOVABLE' WHERE id = $1`,
+            `UPDATE device_registrations SET ${ending}, software_removal = 'NOT_REMOVABLE', software_removal_note = ' ' WHERE id = $1`,
             [id],
           )
         )?.constraint,
@@ -350,7 +350,7 @@ describe('the register of machines after the migrations of wave 2 (integration, 
       expect(
         await refusal(
           sql,
-          `UPDATE device_registrations SET ${ending}, software_removal = 'NOT_REMOVABLE', software_removal_note = 'Disk dead' WHERE id = $1`,
+          `UPDATE device_registrations SET ${ending}, software_removal = 'NOT_REMOVABLE' WHERE id = $1`,
           [id],
         ),
       ).toBeNull();
@@ -449,11 +449,20 @@ describe('the register of machines after the migrations of wave 2 (integration, 
         (
           await refusal(
             sql,
-            `UPDATE device_return_tasks SET state = 'NOT_RECOVERED', handled_at = now(), handled_by_app_user_id = $2 WHERE id = $1`,
+            `UPDATE device_return_tasks SET state = 'NOT_RECOVERED', handled_at = now(), handled_by_app_user_id = $2,
+               outcome_note = ' ' WHERE id = $1`,
             [id, user],
           )
         )?.constraint,
       ).toBe('device_return_tasks_outcome');
+      const notRecovered = await job();
+      expect(
+        await refusal(
+          sql,
+          `UPDATE device_return_tasks SET state = 'NOT_RECOVERED', handled_at = now(), handled_by_app_user_id = $2 WHERE id = $1`,
+          [notRecovered.id, user],
+        ),
+      ).toBeNull();
       expect(await refusal(sql, received, [id, user])).toBeNull();
       expect(
         (await refusal(sql, `UPDATE device_return_tasks SET outcome_note = 'changed my mind' WHERE id = $1`, [id]))

@@ -96,7 +96,7 @@ describe('the routes of the review of the accounts at the vendors (e2e, no datab
     ['an outcome the case does not have', closing({ outcome: 'EXPLAINED' })],
     ['no note', closing({ note: undefined })],
     ['a blank note', closing({ note: '  ' })],
-    ['no file in a list of files', closing({ documentIds: [] })],
+    ['null instead of a list of files', closing({ documentIds: null })],
     ['a file that is not an id', closing({ documentIds: ['hoa-don'] })],
     ['twenty-one files', closing({ documentIds: Array.from({ length: 21 }, () => FILE) })],
     ['an amount that carries a currency', closing({ amount: { amount: '1', currency: 'VND' } })],

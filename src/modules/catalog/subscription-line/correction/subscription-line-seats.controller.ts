@@ -7,6 +7,7 @@ import {
   UNAUTHENTICATED_RESPONSE,
   VALIDATION_EXAMPLE,
 } from '../../../../infrastructure/http/decorators/api-error-responses.decorator';
+import { evidenceWriteExamples, toEvidenceApiException } from '../../../../infrastructure/http/errors/evidence-errors';
 import { ApiSuccessResponse } from '../../../../infrastructure/http/decorators/api-success-response.decorator';
 import { RequireRoles } from '../../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../../infrastructure/security/models/current-principal';
@@ -24,6 +25,11 @@ import {
 import { SubscriptionLineCorrectionService } from './subscription-line-correction.service';
 
 const AUTH_ERRORS = [UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE] as const;
+const CORRECTION_VALIDATION_EXAMPLES = [
+  VALIDATION_EXAMPLE,
+  EXAMPLES.EFFECTIVE_IN_CLOSED_MONTH,
+  ...evidenceWriteExamples('SEAT_CHANGE_EVIDENCE'),
+] as const;
 
 @ApiTags('subscription-lines')
 @Controller({ path: 'subscription-lines', version: '1' })
@@ -62,7 +68,7 @@ export class SubscriptionLineSeatsController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description: 'Validation failed or effective date falls in a closed month.',
-      examples: [VALIDATION_EXAMPLE, EXAMPLES.EFFECTIVE_IN_CLOSED_MONTH],
+      examples: CORRECTION_VALIDATION_EXAMPLES,
     },
   )
   async recordCorrection(
@@ -75,11 +81,12 @@ export class SubscriptionLineSeatsController {
         delta: body.delta,
         effectiveOn: body.effectiveOn,
         note: body.note,
+        evidenceDocumentIds: body.evidenceDocumentIds,
         basis: body.basis,
         expectedUpdatedAt: new Date(body.expectedUpdatedAt),
       });
     } catch (error) {
-      throw toSeatCorrectionApiException(error);
+      throw toEvidenceApiException(toSeatCorrectionApiException(error));
     }
   }
 
@@ -122,7 +129,7 @@ export class SubscriptionLineSeatsController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description: 'Validation failed, invalid refund target, or effective date falls in a closed month.',
-      examples: [VALIDATION_EXAMPLE, EXAMPLES.EFFECTIVE_IN_CLOSED_MONTH],
+      examples: CORRECTION_VALIDATION_EXAMPLES,
     },
   )
   async recordReduction(
@@ -136,10 +143,11 @@ export class SubscriptionLineSeatsController {
         quantity: body.quantity,
         effectiveOn: body.effectiveOn,
         note: body.note,
+        evidenceDocumentIds: body.evidenceDocumentIds,
         expectedUpdatedAt: new Date(body.expectedUpdatedAt),
       });
     } catch (error) {
-      throw toSeatCorrectionApiException(error);
+      throw toEvidenceApiException(toSeatCorrectionApiException(error));
     }
   }
 }

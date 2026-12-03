@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { Barrier } from '../../support/concurrency-harness';
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import { RenewalHarness } from '../../support/renewal-harness';
 
 const h = new RenewalHarness();
@@ -42,10 +43,7 @@ describe('completing a revocation while the result of the renewal of the same su
     return { subscriptionId, leaving, staying, taskId };
   };
   const complete = (taskId: string) =>
-    request(h.server())
-      .post(`/api/v1/provisioning-tasks/${taskId}/revocation-completion`)
-      .set(h.as(h.it1))
-      .send({ completion: 'ACCOUNT_REMOVED', evidence: 'account removed from the workspace' });
+    h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'account removed from the workspace' });
   const renew = (subscriptionId: string) =>
     h.propose({
       subscriptionId,
@@ -99,16 +97,14 @@ describe('completing a revocation while the result of the renewal of the same su
       const [leaving, staying] = seats;
       const { taskId } = await h.openRevocation(leaving);
       await request(h.server()).post(`/api/v1/provisioning-tasks/${taskId}/claim`).set(h.as(h.it1)).expect(200);
+      const evidenceDocumentIds = [await insertProvisioningEvidenceFor(h, h.it1)];
       const barrier = new Barrier(2);
 
       const [revoked, renewed] = await Promise.all([
         (async () => {
           await barrier.wait();
 
-          return request(h.server())
-            .post(`/api/v1/provisioning-tasks/${taskId}/revocation-completion`)
-            .set(h.as(h.it1))
-            .send({ completion: 'ACCOUNT_REMOVED', evidence: 'account removed from the workspace' });
+          return h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidenceDocumentIds });
         })(),
         (async () => {
           await barrier.wait();

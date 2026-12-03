@@ -145,7 +145,10 @@ describe('the departure of a person, the revocations and the closing (integratio
 
       const opened = h.dataOf<CaseWire>(
         await h
-          .revokeRights(wire.id, { note: 'Người dùng đã nghỉ việc, thu hồi mọi quyền', accountLock: LOCK })
+          .revokeRights(wire.id, {
+            note: 'Người dùng đã nghỉ việc, thu hồi mọi quyền',
+            accountLock: { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] },
+          })
           .expect(200),
       );
 
@@ -196,7 +199,11 @@ describe('the departure of a person, the revocations and the closing (integratio
       const { person } = await leaver();
       const wire = await h.recordedCase(person);
       await h.leaveOnLastDay(wire.id).expect(200);
-      const lockedFirst = h.dataOf<CaseWire>(await h.lockAccount(wire.id, LOCK).expect(200));
+      const lockedFirst = h.dataOf<CaseWire>(
+        await h
+          .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+          .expect(200),
+      );
       expect(lockedFirst.accountLock).toMatchObject({ note: LOCK.note });
       await h.revokeRights(wire.id, {}).expect(200);
       const held = await rightsOf(wire.id);
@@ -222,7 +229,11 @@ describe('the departure of a person, the revocations and the closing (integratio
       });
 
       await h.blockPass();
-      const closed = h.dataOf<CaseWire>(await h.lockMailbox(wire.id, {}).expect(200));
+      const closed = h.dataOf<CaseWire>(
+        await h
+          .lockMailbox(wire.id, { ...{}, evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+          .expect(200),
+      );
 
       expect(closed).toMatchObject({ closed: true, blockers: {} });
       expect(closed.closure).toMatchObject({ closedByAppUserId: null, closedBySystem: true });
@@ -254,6 +265,26 @@ describe('the departure of a person, the revocations and the closing (integratio
     });
   });
 
+  it.each([
+    ['record account lock', 'evidenceDocumentIds', false],
+    ['record lock while opening revocations', 'accountLock.evidenceDocumentIds', true],
+  ] as const)('requires account-lock evidence to %s', async (_name, field, withRevocations) => {
+    const { person } = await leaver([figma]);
+    const wire = await h.recordedCase(person);
+    await h.leaveOnLastDay(wire.id).expect(200);
+    const submit = (accountLock: { note?: string; evidenceDocumentIds: string[] }) =>
+      withRevocations ? h.revokeRights(wire.id, { accountLock }) : h.lockAccount(wire.id, accountLock);
+    const missing = await submit({ note: 'Locked', evidenceDocumentIds: [] }).expect(422);
+    expect(h.codeOf(missing)).toBe('EVIDENCE_FILE_REQUIRED');
+    expect(h.detailsOf(missing)).toEqual({ field, purpose: 'ACCOUNT_LOCK_EVIDENCE', maxFiles: 3 });
+    const wrong = await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE');
+    const mismatch = await submit({ evidenceDocumentIds: [wrong] }).expect(422);
+    expect(h.codeOf(mismatch)).toBe('EVIDENCE_FILE_INVALID');
+    expect(h.detailsOf(mismatch)).toEqual({ problem: 'PURPOSE_MISMATCH' });
+    await submit({ evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] }).expect(200);
+    expect(h.dataOf<CaseWire>(await h.readCase(wire.id).expect(200))).toMatchObject({ accountLock: { note: null } });
+  });
+
   describe('the kinds of provisioning (AC-16, AC-21)', () => {
     it('refuses a seat that has no revocation as a whole command, skips it by default and keeps a K1 whose access runs on', async () => {
       const k1 = await h.subscription(60, 'K1');
@@ -275,7 +306,9 @@ describe('the departure of a person, the revocations and the closing (integratio
       seats.push(k4Seat);
       const wire = await h.recordedCase(person);
       await h.leaveOnLastDay(wire.id).expect(200);
-      await h.lockAccount(wire.id, LOCK).expect(200);
+      await h
+        .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+        .expect(200);
       const tasks = await h.taskCount();
       const [k2Seat, k1Seat] = seats;
 
@@ -330,7 +363,13 @@ describe('the departure of a person, the revocations and the closing (integratio
       const { person, seats } = await leaver([canva, chatgpt]);
       const wire = await h.recordedCase(person, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: h.today() });
 
-      const opened = h.dataOf<CaseWire>(await h.revokeRights(wire.id, { accountLock: LOCK }).expect(200));
+      const opened = h.dataOf<CaseWire>(
+        await h
+          .revokeRights(wire.id, {
+            accountLock: { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] },
+          })
+          .expect(200),
+      );
 
       expect(opened.revocations).toEqual({ created: 2, reasonAdded: 0 });
       const rights = await rightsOf(wire.id);

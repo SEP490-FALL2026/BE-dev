@@ -9,6 +9,7 @@ import { OrganizationReadApi } from '../../../src/modules/organization/public/or
 import { PolicyChecklistApi } from '../../../src/modules/policies/public/policy-checklist.api';
 import { PolicyCrossCheckService } from '../../../src/modules/requests/policy-cross-check/policy-cross-check.service';
 import { declareApplication, declarePlan } from '../../support/builders/catalog.builder';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { RequestHarness, type Person } from '../../support/request-harness';
 
 describe('W5a cross-check sources (integration, real PostgreSQL; no AI)', () => {
@@ -112,6 +113,13 @@ describe('W5a cross-check sources (integration, real PostgreSQL; no AI)', () => 
       .send({
         condition: 'USABLE',
         softwareRemoval: { outcome: 'REMOVED' },
+        evidenceDocumentIds: [
+          await insertPendingEvidence(h.ctx.sql, {
+            organizationId: h.seed.organizationId,
+            appUserId: h.it1.appUserId,
+            purpose: 'DEVICE_EVIDENCE',
+          }),
+        ],
       })
       .expect(201);
     const day = await h.ctx.app.get(OrganizationReadApi).businessToday();

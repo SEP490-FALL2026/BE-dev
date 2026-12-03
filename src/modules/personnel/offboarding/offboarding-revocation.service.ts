@@ -74,7 +74,12 @@ export class OffboardingRevocationService {
       if (refusal) throw new OffboardingRefusedError(refusal.code, refusal.details);
 
       // The lock of the company account goes first, or with the revocations, in the same transaction (`QĐ-77i`).
-      if (input.accountLock) await this.left.writeAccountLock(tx, actor, held, input.accountLock, { bySubstitute });
+      if (input.accountLock) {
+        await this.left.writeAccountLock(tx, actor, held, input.accountLock, {
+          bySubstitute,
+          evidenceField: 'accountLock.evidenceDocumentIds',
+        });
+      }
       const note = input.note?.trim();
       const reason = note ? `${DEPARTURE_REVOCATION}: ${note}` : DEPARTURE_REVOCATION;
       let created = 0;

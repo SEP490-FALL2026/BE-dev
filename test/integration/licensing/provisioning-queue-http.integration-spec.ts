@@ -143,8 +143,8 @@ describe('the queue of provisioning tasks over HTTP (integration, real PostgreSQ
     const { task: made } = await taken();
 
     for (const body of [{}, { evidence: '' }, { evidence: ' \n\t ' }]) {
-      const refused = await h.complete(made.id, body).expect(422);
-      expect(h.codeOf(refused)).toBe('PROVISIONING_TASK.EVIDENCE_REQUIRED');
+      const refused = await h.complete(made.id, { ...body, evidenceDocumentIds: [] }).expect(422);
+      expect(h.codeOf(refused)).toBe('EVIDENCE_FILE_REQUIRED');
     }
     expect(await task(made.id)).toMatchObject({ status: 'IN_PROGRESS', evidence: null, completedBy: null });
     expect((await h.auditEvents('ProvisioningTask', made.id)).map((event) => event.action)).toEqual([
@@ -475,7 +475,7 @@ describe('the queue of provisioning tasks over HTTP (integration, real PostgreSQ
       expect(h.codeOf(await h.list({}, account).expect(403))).toBe('AUTHORIZATION.FORBIDDEN');
       expect(h.codeOf(await h.getTask(made.id, account).expect(403))).toBe('AUTHORIZATION.FORBIDDEN');
       expect(h.codeOf(await h.claim(made.id, account).expect(403))).toBe('AUTHORIZATION.FORBIDDEN');
-      expect(h.codeOf(await h.complete(made.id, { evidence: 'x' }, account).expect(403))).toBe(
+      expect(h.codeOf(await h.complete(made.id, { evidence: 'x', evidenceDocumentIds: [] }, account).expect(403))).toBe(
         'AUTHORIZATION.FORBIDDEN',
       );
       expect(h.codeOf(await h.fail(made.id, { reason: 'x' }, account).expect(403))).toBe('AUTHORIZATION.FORBIDDEN');

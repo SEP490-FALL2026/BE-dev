@@ -1,3 +1,4 @@
+import { uploadEvidence } from './file-kit';
 import { addWorkingDays } from '../../../core/working-days';
 import { dayOffset } from '../demo-dates';
 import { as, listAll, summarize } from '../demo-step-kit';
@@ -158,9 +159,17 @@ async function openAbruptRevocations(ctx: DemoRunContext): Promise<StepOutcome> 
   const open = rights.filter((right) => right.revocation !== null).length;
   if (open > 0) return { status: 'present', detail: `${open} tác vụ thu hồi đã mở` };
   if (ctx.mode === 'plan') return { status: 'planned', detail: 'ghi khóa tài khoản và mở thu hồi' };
+  const documentId = await uploadEvidence(ctx, email, 'ACCOUNT_LOCK_EVIDENCE', {
+    key: event.employee,
+    title: 'Xác nhận khóa tài khoản',
+    detail: 'Đã đặt lại mật khẩu và đăng xuất mọi phiên.',
+  });
   await ctx.api.call(email, 'POST', `/offboarding-cases/${cases[0].id}/revocations`, {
     note: `${ctx.fixture.marker}-QD-${event.employee}: nghỉ đột ngột, thu hồi mọi quyền đang giữ.`,
-    accountLock: { note: 'Đã đặt lại mật khẩu hộp thư và đăng xuất mọi phiên của người nghỉ việc.' },
+    accountLock: {
+      evidenceDocumentIds: [documentId],
+      note: 'Đã đặt lại mật khẩu hộp thư và đăng xuất mọi phiên của người nghỉ việc.',
+    },
   });
 
   return { status: 'done', detail: `${rights.length} quyền được mở thu hồi` };

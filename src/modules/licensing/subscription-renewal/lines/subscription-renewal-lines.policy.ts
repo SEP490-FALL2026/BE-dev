@@ -50,6 +50,7 @@ export type LineProposalVerdict =
         totalQuantity: number;
         totalSeatsToday: number;
         lineDecisions: LineProposalDecision[];
+        minimumEvidenceRequired: boolean;
       };
     };
 
@@ -162,10 +163,6 @@ function validateLateAnnualProposal(
   return violations.length > 0 ? { problem: 'REDUCTION_AFTER_DEADLINE', details: { lines: violations } } : null;
 }
 
-function hasText(value: string | null | undefined): boolean {
-  return (value ?? '').trim() !== '';
-}
-
 function findLineMismatches(
   targets: readonly ComputedLineTarget[],
   byId: ReadonlyMap<string, number>,
@@ -189,26 +186,16 @@ function validateBeforeDeadlineProposal(input: {
   shortfall: number;
   byId: ReadonlyMap<string, number>;
   minimumTotalHolderLineId?: string | null;
-  minimumTotalNote?: string | null;
-  note?: string | null;
 }): RecordRefusal | null {
   if (input.shortfall > 0) {
     const holderValid = Boolean(input.minimumTotalHolderLineId && input.byId.has(input.minimumTotalHolderLineId));
-    if (!holderValid || !(hasText(input.minimumTotalNote) || hasText(input.note))) {
+    if (!holderValid) {
       return { problem: 'VENDOR_MINIMUM_EVIDENCE_REQUIRED', details: { shortfall: input.shortfall } };
     }
   }
 
   const mismatches = findLineMismatches(input.targets, input.byId, input.shortfall, input.minimumTotalHolderLineId);
   if (mismatches.length > 0) return { problem: 'LINE_QUANTITY_NOT_TARGET', details: { lines: mismatches } };
-
-  const minLine = input.targets.find((line) => line.target > line.need);
-  if (minLine && !hasText(input.note) && !hasText(input.minimumTotalNote)) {
-    return {
-      problem: 'VENDOR_MINIMUM_EVIDENCE_REQUIRED',
-      details: { subscriptionLineId: minLine.subscriptionLineId, need: minLine.need, target: minLine.target },
-    };
-  }
 
   return null;
 }
@@ -221,13 +208,12 @@ export function validateProposeLines(input: {
   today: BusinessDate;
   proposedLines: readonly ProposedLineItem[];
   minimumTotalHolderLineId?: string | null;
-  minimumTotalNote?: string | null;
-  note?: string | null;
 }): LineProposalVerdict {
   const byId = mapProposedByLine(input.targets, input.proposedLines);
   if (!byId) return { refusal: { problem: 'QUANTITY_INVALID' } };
 
-  const refusal = isLateAnnualProposal(input.adjustment, input.today)
+  const late = isLateAnnualProposal(input.adjustment, input.today);
+  const refusal = late
     ? validateLateAnnualProposal(input.targets, byId)
     : validateBeforeDeadlineProposal({ ...input, byId });
   if (refusal) return { refusal };
@@ -247,7 +233,9 @@ export function validateProposeLines(input: {
   const totalQuantity = lineDecisions.reduce((sum, line) => sum + line.recordedQuantity, 0);
   const { choice, quantity } = deriveChoiceFromTotals(totalQuantity, totalSeatsToday);
 
-  return { accepted: { choice, quantity, totalQuantity, totalSeatsToday, lineDecisions } };
+  const minimumEvidenceRequired =
+    !late && (input.shortfall > 0 || input.targets.some((line) => line.target > line.need));
+  return { accepted: { choice, quantity, totalQuantity, totalSeatsToday, lineDecisions, minimumEvidenceRequired } };
 }
 
 /** Validates outcome `nextPeriod.lines` quantities against proposed per-line quantities (`422 QUANTITY_INVALID`). */

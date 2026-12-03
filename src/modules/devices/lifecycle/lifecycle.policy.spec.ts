@@ -91,12 +91,12 @@ describe('lifecycle.policy', () => {
       {
         hasCurrentHolder: true,
         softwareRemoval: { outcome: 'NOT_REMOVABLE' as const, note: '   ' },
-        expected: 'NOTE_REQUIRED',
+        expected: 'OK',
       },
       {
         hasCurrentHolder: true,
         softwareRemoval: { outcome: 'NOT_REMOVABLE' as const, note: null },
-        expected: 'NOTE_REQUIRED',
+        expected: 'OK',
       },
       {
         hasCurrentHolder: true,

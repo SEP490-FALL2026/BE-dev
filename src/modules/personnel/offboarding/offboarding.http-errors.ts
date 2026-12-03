@@ -1,4 +1,6 @@
 import { HttpStatus } from '@nestjs/common';
+import { EvidenceFileInvalidError, EvidenceFileRequiredError } from '../../../core/evidence/evidence.errors';
+import { toEvidenceApiException } from '../../../infrastructure/http/errors/evidence-errors';
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import { toUnavailableApiException } from '../../../infrastructure/http/errors/service-unavailable';
 import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examples';
@@ -94,7 +96,8 @@ export function toOffboardingApiException(error: unknown): unknown {
   }
   const refused = toPersonnelAccessApiException(error);
   if (refused) return refused;
-  if (!(error instanceof OffboardingRefusedError)) return toUnavailableApiException(error) ?? error;
+  if (!(error instanceof OffboardingRefusedError))
+    return toEvidenceApiException(toUnavailableApiException(error) ?? error);
   // The same word for a departure and a transfer, so it is not prefixed `OFFBOARDING_CASE.` (`QĐ-110h`).
   if (error.code === 'SUCCESSOR_REQUIRED') return successorRequiredException(error.details);
   const status = STATUS[error.code];
@@ -114,6 +117,16 @@ const example = (error: Error) => errorExampleOf(toOffboardingApiException(error
  * have the shape of the site that throws the code (the policy, or the service where the policy does not judge it).
  */
 export const OFFBOARDING_ERROR_EXAMPLES = {
+  ACCOUNT_LOCK_FILES_REQUIRED: example(
+    new EvidenceFileRequiredError('evidenceDocumentIds', 'ACCOUNT_LOCK_EVIDENCE', 3),
+  ),
+  REVOCATIONS_ACCOUNT_LOCK_FILES_REQUIRED: example(
+    new EvidenceFileRequiredError('accountLock.evidenceDocumentIds', 'ACCOUNT_LOCK_EVIDENCE', 3),
+  ),
+  MAILBOX_LOCK_FILES_REQUIRED: example(
+    new EvidenceFileRequiredError('evidenceDocumentIds', 'MAILBOX_LOCK_EVIDENCE', 3),
+  ),
+  LOCK_FILES_INVALID: example(new EvidenceFileInvalidError('PURPOSE_MISMATCH')),
   NOT_FOUND: example(new OffboardingRefusedError('NOT_FOUND')),
   NOT_IN_CHARGE: example(new OffboardingRefusedError('NOT_IN_CHARGE')),
   EMPLOYEE_NOT_FOUND: example(new OffboardingRefusedError('EMPLOYEE_NOT_FOUND')),

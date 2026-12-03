@@ -218,6 +218,3 @@ export class CreateDocumentResponseDto extends createZodDto(
     }),
   ),
 ) {}
-export class DocumentLinkResponseDto extends createZodDto(
-  successEnvelopeSchema(z.strictObject({ url: z.string(), expiresAt: z.iso.datetime() })),
-) {}

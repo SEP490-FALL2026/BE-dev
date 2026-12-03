@@ -3,6 +3,7 @@ import type { TransactionRunner, DbTx } from '../../../infrastructure/database/t
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditApi } from '../../audit/public/audit.api';
+import { DeviceEvidenceTrail } from '../evidence/device-evidence-trail.service';
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { EmployeeNotStartedError } from '../../organization/public/organization.errors';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
@@ -12,7 +13,6 @@ import {
   DeviceReturnTaskAlreadyClosedError,
   DeviceReturnTaskNotFoundError,
   DeviceReturnTaskOutcomeFieldsInvalidError,
-  DeviceReturnTaskSoftwareRemovalNoteRequiredError,
 } from '../return-task/device-return-task.errors';
 import { toDeviceReturnTaskApiException } from '../return-task/device-return-task.http-errors';
 import type { DeviceReturnTaskRepo } from '../return-task/device-return-task.repo';
@@ -97,7 +97,10 @@ function setup(
     findUsableItAdminEmployeeIds: jest.fn().mockResolvedValue(new Set(actors)),
   } as unknown as IdentityAccessApi;
   const auditRecord = jest.fn().mockResolvedValue(undefined);
-  const audit = { record: auditRecord } as unknown as AuditApi;
+  const audit = new DeviceEvidenceTrail(
+    { record: auditRecord } as unknown as AuditApi,
+    { attachEvidence: jest.fn() } as never,
+  );
   const runner = {
     run: jest.fn().mockImplementation((work: (t: DbTx) => Promise<unknown>) => work(tx)),
   } as unknown as TransactionRunner;
@@ -131,14 +134,15 @@ describe('ReturnTaskCompletionService', () => {
         outcome: 'RECEIVED',
         condition: 'USABLE',
         conditionNote: 'Clean',
-        softwareRemoval: { outcome: 'REMOVED' },
+        softwareRemoval: { outcome: 'NOT_REMOVABLE' },
+        evidenceDocumentIds: ['proof'],
       },
       now,
     );
 
     expect(markReceived).toHaveBeenCalledWith(tx, 'task-1', {
       conditionOnReceipt: 'USABLE',
-      softwareRemoval: 'REMOVED',
+      softwareRemoval: 'NOT_REMOVABLE',
       softwareRemovalNote: null,
       handledByAppUserId: 'user-it-sub',
       handledAt: now,
@@ -155,20 +159,24 @@ describe('ReturnTaskCompletionService', () => {
   it('completes NOT_RECOVERED by marking task and retiring device with LOST kind', async () => {
     const { service, tx, markNotRecovered, retireInTx } = setup();
     const now = new Date('2026-11-25T10:00:00.000Z');
+    await expect(service.complete(actor('it-1'), 'task-1', { outcome: 'NOT_RECOVERED' }, now)).rejects.toMatchObject({
+      code: 'EVIDENCE_FILE_REQUIRED',
+      purpose: 'DEVICE_EVIDENCE',
+    });
 
     await service.complete(
       actor('it-1'),
       'task-1',
       {
         outcome: 'NOT_RECOVERED',
-        reason: 'Lost by departed staff',
+        evidenceDocumentIds: ['proof'],
         activationDecisions: [{ activationId: 'act-1', licenseRelease: 'LOST_WITH_DEVICE' }],
       },
       now,
     );
 
     expect(markNotRecovered).toHaveBeenCalledWith(tx, 'task-1', {
-      outcomeNote: 'Lost by departed staff',
+      outcomeNote: null,
       handledByAppUserId: 'user-it-1',
       handledAt: now,
     });
@@ -179,11 +187,15 @@ describe('ReturnTaskCompletionService', () => {
       'dev-1',
       {
         retirementKind: 'LOST',
-        reason: 'Lost by departed staff',
+        reason: null,
         activationDecisions: [{ activationId: 'act-1', licenseRelease: 'LOST_WITH_DEVICE' }],
       },
       now,
-      { preAuthorized: { open: { id: 'reg-1' }, today: '2026-11-25', bySubstitute: false }, returnTaskId: 'task-1' },
+      {
+        preAuthorized: { open: { id: 'reg-1' }, today: '2026-11-25', bySubstitute: false },
+        returnTaskId: 'task-1',
+        attachedEvidenceDocumentIds: ['proof'],
+      },
     );
   });
 
@@ -198,7 +210,7 @@ describe('ReturnTaskCompletionService', () => {
         condition: 'USABLE',
         softwareRemoval: { outcome: 'NOT_REMOVABLE' },
       }),
-    ).rejects.toBeInstanceOf(DeviceReturnTaskSoftwareRemovalNoteRequiredError);
+    ).rejects.toMatchObject({ code: 'EVIDENCE_FILE_REQUIRED', purpose: 'DEVICE_EVIDENCE' });
 
     await expect(
       setup(null).service.complete(actor(), 'task-1', { outcome: 'NOT_RECOVERED', reason: 'Missing' }),
@@ -238,7 +250,12 @@ describe('ReturnTaskCompletionService', () => {
     await ok.service.complete(
       actor('it-des'),
       'task-1',
-      { outcome: 'RECEIVED', condition: 'USABLE', softwareRemoval: { outcome: 'REMOVED' } },
+      {
+        outcome: 'RECEIVED',
+        condition: 'USABLE',
+        softwareRemoval: { outcome: 'REMOVED' },
+        evidenceDocumentIds: ['proof'],
+      },
       now,
     );
 

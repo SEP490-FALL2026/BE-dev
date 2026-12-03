@@ -2,7 +2,7 @@ import { DemoApiError } from '../demo-api-client';
 import { as, listAll, person, summarize } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoDevice } from '../fixture/demo-fixture.types';
-import { uploadDocument } from './file-kit';
+import { uploadDocument, uploadEvidence } from './file-kit';
 import { signaturePdf } from './pdf-builders';
 
 export interface DeviceWire {
@@ -238,14 +238,29 @@ async function writeRegistry(
     const holderEmployeeId = ctx.ids.employees.get(spec.changeTo);
     if (!holderEmployeeId) return { status: 'conflict', label: `${spec.assetCode}: new holder absent` };
     // An assigned machine changes hands with the word of IT on the software of the one who gives it up; the collector of the new holder is not on it yet.
+    const documentId = await uploadEvidence(ctx, email, 'DEVICE_EVIDENCE', {
+      key: spec.assetCode,
+      title: 'Biên bản bàn giao thiết bị',
+      detail: 'Đã gỡ phần mềm của người giữ trước khi bàn giao.',
+    });
     await ctx.api.call(email, 'POST', `/devices/${device.id}/holder-changes`, {
+      evidenceDocumentIds: [documentId],
       holderEmployeeId,
       collectorInstalled: false,
       softwareRemoval: { outcome: 'REMOVED', note: '[SV] Software of the former holder removed' },
     });
   }
-  if (spec.retire && device.state !== 'RETIRED')
-    await ctx.api.call(email, 'POST', `/devices/${device.id}/retirements`, { reason: '[SV] Demo machine retired' });
+  if (spec.retire && device.state !== 'RETIRED') {
+    const documentId = await uploadEvidence(ctx, email, 'DEVICE_EVIDENCE', {
+      key: spec.assetCode,
+      title: 'Biên bản loại thiết bị',
+      detail: 'Đã xác nhận đưa thiết bị ra khỏi sử dụng.',
+    });
+    await ctx.api.call(email, 'POST', `/devices/${device.id}/retirements`, {
+      reason: '[SV] Demo machine retired',
+      evidenceDocumentIds: [documentId],
+    });
+  }
   return { status: 'done', label: spec.assetCode };
 }
 

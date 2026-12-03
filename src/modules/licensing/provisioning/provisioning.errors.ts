@@ -1,3 +1,4 @@
+import { EvidenceFileInvalidError } from '../../../core/evidence/evidence.errors';
 import type { DocumentAttachProblem } from '../../catalog/public/catalog.errors';
 import type { K1ChecklistExpectation } from '../public/licensing.types';
 
@@ -28,7 +29,7 @@ export class ProvisioningKeyError extends Error {
 }
 
 export type ProvisioningK1ChecklistProblem =
-  /** A step of the checklist is missing (not ticked, or ticked with no time), or there is no evidence, or the checklist is not sent. */
+  /** The checklist or a required step and its completion time are missing. */
   | 'K1_CHECKLIST_INCOMPLETE'
   /** A step is timed before one that comes first in the list. */
   | 'K1_CHECKLIST_OUT_OF_ORDER'
@@ -61,9 +62,9 @@ export class ProvisioningNotInChargeError extends Error {
 }
 
 export type ProvisioningEvidenceFileProblem = 'TOO_MANY' | 'DUPLICATE' | DocumentAttachProblem;
-export class ProvisioningEvidenceFileInvalidError extends Error {
-  constructor(readonly problem: ProvisioningEvidenceFileProblem) {
-    super(`The evidence file is not valid (${problem}).`);
+export class ProvisioningEvidenceFileInvalidError extends EvidenceFileInvalidError<ProvisioningEvidenceFileProblem> {
+  constructor(problem: ProvisioningEvidenceFileProblem) {
+    super(problem, 'PROVISIONING_TASK.EVIDENCE_FILE_INVALID');
     this.name = 'ProvisioningEvidenceFileInvalidError';
   }
 }

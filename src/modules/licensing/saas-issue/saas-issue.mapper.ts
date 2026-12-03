@@ -1,4 +1,7 @@
 import type { BusinessDate } from '../../../core/business-date';
+import type { RequestLocaleValue } from '../../../infrastructure/http/decorators/request-locale.decorator';
+import { interpolateMessage } from '../../../infrastructure/http/user-messages';
+import { SAAS_ISSUE_ENTRY_MESSAGES } from '../public/saas-issue-entry.policy';
 import type { SaasIssueEntryWire, SaasIssueSummaryWire, SaasIssueWire } from './saas-issue.dto';
 import { isResponseOverdue, issueTitleOf } from './saas-issue.policy';
 import type { EntryRecord, SaasIssueRecord } from './saas-issue.repo';
@@ -64,16 +67,28 @@ export function toDetail(record: SaasIssueRecord, names: IssueNames): SaasIssueW
   };
 }
 
-export function toEntry(record: EntryRecord, employee: (id: string) => Brief): SaasIssueEntryWire {
+export function toEntry(
+  record: EntryRecord,
+  employee: (id: string) => Brief,
+  locale: RequestLocaleValue,
+  ofIssueCode: string | null,
+): SaasIssueEntryWire {
   return {
     id: record.id,
     kind: record.kind,
     authorRole: record.authorRole,
     author: record.authorEmployeeId ? employee(record.authorEmployeeId) : null,
-    body: record.body,
+    body: bodyOf(record, locale, ofIssueCode),
     fromState: record.fromState,
     toState: record.toState,
     onBehalfOf: record.onBehalfOfEmployeeId ? employee(record.onBehalfOfEmployeeId) : null,
     createdAt: record.createdAt.toISOString(),
   };
+}
+
+function bodyOf(record: EntryRecord, locale: RequestLocaleValue, ofIssueCode: string | null): string | null {
+  if (record.body !== null || record.kind !== 'TRANSITION') return record.body;
+  if (record.toState === 'RESOLVED') return SAAS_ISSUE_ENTRY_MESSAGES['SAAS_ISSUE.RESOLVED_DEFAULT_BODY'][locale];
+  if (record.toState !== 'DUPLICATE' || ofIssueCode === null) return null;
+  return interpolateMessage(SAAS_ISSUE_ENTRY_MESSAGES['SAAS_ISSUE.DUPLICATE_DEFAULT_BODY'][locale], { ofIssueCode });
 }

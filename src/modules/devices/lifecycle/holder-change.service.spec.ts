@@ -3,6 +3,7 @@ import type { TransactionRunner, DbTx } from '../../../infrastructure/database/t
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditApi } from '../../audit/public/audit.api';
+import { DeviceEvidenceTrail } from '../evidence/device-evidence-trail.service';
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { EmployeeNotStartedError } from '../../organization/public/organization.errors';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
@@ -20,7 +21,6 @@ import { toLifecycleApiException } from './lifecycle.http-errors';
 import {
   DeviceAwaitingReturnError,
   DeviceNotUsableError,
-  DeviceSoftwareRemovalNoteRequiredError,
   DeviceSoftwareRemovalRequiredError,
   DeviceVoidedError,
 } from './lifecycle.errors';
@@ -129,7 +129,14 @@ describe('HolderChangeService', () => {
       run: jest.fn().mockImplementation((work: (tx: DbTx) => Promise<unknown>) => work(tx)),
     } as unknown as TransactionRunner;
 
-    const service = new HolderChangeService(repo, ending, organizationReads, identity, audit, runner);
+    const service = new HolderChangeService(
+      repo,
+      ending,
+      organizationReads,
+      identity,
+      new DeviceEvidenceTrail(audit, { attachEvidence: jest.fn() } as never),
+      runner,
+    );
 
     return { service, repo, ending, audit };
   }
@@ -149,7 +156,12 @@ describe('HolderChangeService', () => {
     await service.changeHolder(
       actor('it-sub'),
       'dev-1',
-      { holderEmployeeId: 'emp-new', collectorInstalled: false, softwareRemoval: { outcome: 'REMOVED' } },
+      {
+        holderEmployeeId: 'emp-new',
+        collectorInstalled: false,
+        softwareRemoval: { outcome: 'REMOVED' },
+        evidenceDocumentIds: ['proof'],
+      },
       now,
     );
 
@@ -163,11 +175,12 @@ describe('HolderChangeService', () => {
       registrationId: 'reg-new',
       validFrom: '2026-11-24',
       collectorInstalled: false,
+      evidenceDocumentIds: ['proof'],
       bySubstitute: true,
     });
   });
 
-  it('requires softwareRemoval (and note for NOT_REMOVABLE) when reassigning an ASSIGNED device', async () => {
+  it('requires softwareRemoval and evidence files when reassigning an ASSIGNED device', async () => {
     const missingRemoval = setup({
       openRegistration: { holderEmployeeId: 'emp-old' },
       workDepartments: new Map([
@@ -185,7 +198,7 @@ describe('HolderChangeService', () => {
       ),
     ).rejects.toBeInstanceOf(DeviceSoftwareRemovalRequiredError);
 
-    const missingNote = setup({
+    const missingProof = setup({
       openRegistration: { holderEmployeeId: 'emp-old' },
       workDepartments: new Map([
         ['emp-old', 'dept-1'],
@@ -194,7 +207,7 @@ describe('HolderChangeService', () => {
       actingByDepartment: new Map([['dept-1', { inCharge: 'it-1', substitute: null, actors: ['it-1'] }]]),
     });
     await expect(
-      missingNote.service.changeHolder(
+      missingProof.service.changeHolder(
         actor(),
         'dev-1',
         {
@@ -204,7 +217,7 @@ describe('HolderChangeService', () => {
         },
         now,
       ),
-    ).rejects.toBeInstanceOf(DeviceSoftwareRemovalNoteRequiredError);
+    ).rejects.toMatchObject({ code: 'EVIDENCE_FILE_REQUIRED', purpose: 'DEVICE_EVIDENCE' });
 
     const valid = setup({
       openRegistration: { holderEmployeeId: 'emp-old' },
@@ -217,7 +230,12 @@ describe('HolderChangeService', () => {
     await valid.service.changeHolder(
       actor(),
       'dev-1',
-      { holderEmployeeId: 'emp-new', collectorInstalled: true, softwareRemoval: { outcome: 'REMOVED' } },
+      {
+        holderEmployeeId: 'emp-new',
+        collectorInstalled: true,
+        softwareRemoval: { outcome: 'REMOVED' },
+        evidenceDocumentIds: ['proof'],
+      },
       now,
     );
     expect((valid.ending as unknown as { end: jest.Mock }).end).toHaveBeenCalledWith(
@@ -301,6 +319,7 @@ describe('HolderChangeService', () => {
       holderEmployeeId: 'emp-new',
       collectorInstalled: true,
       softwareRemoval: { outcome: 'REMOVED' as const },
+      evidenceDocumentIds: ['proof'],
     };
     const partial = setup({
       openRegistration: { holderEmployeeId: 'emp-old' },

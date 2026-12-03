@@ -1,3 +1,4 @@
+import { uploadEvidence } from './file-kit';
 import { z } from 'zod';
 import { DemoApiError } from '../demo-api-client';
 import { as, listAll, tag } from '../demo-step-kit';
@@ -474,7 +475,13 @@ async function completeTask(ctx: DemoRunContext, scenario: DemoRequestScenario, 
   for (const task of open) {
     if (task.status === 'QUEUED') await ctx.api.call(email, 'POST', `/provisioning-tasks/${task.id}/claim`);
     const licenseKeyId = await k4LicenseKeyId(ctx, email, scenario, request);
+    const documentId = await uploadEvidence(ctx, email, 'PROVISIONING_EVIDENCE', {
+      key: scenario.key,
+      title: 'Xác nhận cấp quyền',
+      detail: 'Đã cấp quyền cho người dùng.',
+    });
     await ctx.api.call(email, 'POST', `/provisioning-tasks/${task.id}/complete`, {
+      evidenceDocumentIds: [documentId],
       evidence: `${tag(ctx, scenario.key)} Đã cấp quyền cho người dùng.`,
       ...(licenseKeyId ? { licenseKeyId } : {}),
       ...grantChecklistBody(type, Date.now()),

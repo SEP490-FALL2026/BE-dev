@@ -1,3 +1,5 @@
+import request from 'supertest';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { GroupHarness } from '../../support/group-harness';
 import type { Person } from '../../support/request-harness';
 import type { Unit } from '../../support/spend-harness';
@@ -11,6 +13,12 @@ import { liftWithdrawalAfterDecisionRefusal } from '../../support/withdrawal-aft
  * that is done is not undone here. Over HTTP, on real PostgreSQL.
  */
 const h = new GroupHarness();
+const cancellationFile = () =>
+  insertPendingEvidence(h.ctx.sql, {
+    organizationId: h.seed.organizationId,
+    appUserId: h.it1.appUserId,
+    purpose: 'CANCELLATION_EVIDENCE',
+  });
 const M = 1_000_000;
 
 interface RequestWire {
@@ -178,13 +186,34 @@ describe('closing a request because its person was transferred (integration, rea
 
       const refused = await h.closeForDeparture(id, reason, h.it1).expect(422);
 
-      expect(h.codeOf(refused)).toBe('ACCESS_REQUEST.EVIDENCE_REQUIRED');
+      expect(h.codeOf(refused)).toBe('EVIDENCE_FILE_REQUIRED');
+      expect(h.detailsOf(refused)).toEqual({
+        field: 'evidenceDocumentIds',
+        purpose: 'CANCELLATION_EVIDENCE',
+        maxFiles: 3,
+      });
       expect(await h.state(id)).toBe('EXECUTING');
       expect(await taskOf(id)).toMatchObject({ status: 'IN_PROGRESS' });
 
+      const documentId = await cancellationFile();
       await h
-        .closeForDeparture(id, { ...reason, evidence: 'Checked with the vendor and collected the invitation' }, h.it1)
+        .closeForDeparture(
+          id,
+          {
+            ...reason,
+            evidenceDocumentIds: [documentId],
+          },
+          h.it1,
+        )
         .expect(200);
+      const evidence = await request(h.server())
+        .get('/api/v1/evidence-files')
+        .query({ ownerKind: 'ACCESS_REQUEST', ownerId: id })
+        .set({ Authorization: 'Bearer ' + h.admin })
+        .expect(200);
+      expect(h.dataOf<{ items: Array<{ id: string; purpose: string }> }>(evidence).items).toMatchObject([
+        { id: documentId, purpose: 'CANCELLATION_EVIDENCE' },
+      ]);
 
       expect(await h.state(id)).toBe('CANCELLED');
       expect(await taskOf(id)).toMatchObject({ status: 'CANCELLED' });
@@ -202,12 +231,25 @@ describe('closing a request because its person was transferred (integration, rea
 
       const refused = await h.closeForDeparture(id, reason, h.it1).expect(422);
 
-      expect(h.codeOf(refused)).toBe('ACCESS_REQUEST.EVIDENCE_REQUIRED');
+      expect(h.codeOf(refused)).toBe('EVIDENCE_FILE_REQUIRED');
+      expect(h.detailsOf(refused)).toEqual({
+        field: 'evidenceDocumentIds',
+        purpose: 'CANCELLATION_EVIDENCE',
+        maxFiles: 3,
+      });
       expect(await taskOf(id)).toMatchObject({ status: 'FAILED' });
       expect(await h.state(id)).toBe('EXECUTING');
 
       await h
-        .closeForDeparture(id, { ...reason, evidence: 'Checked with the vendor and collected the invitation' }, h.it1)
+        .closeForDeparture(
+          id,
+          {
+            ...reason,
+            evidence: 'Checked with the vendor and collected the invitation',
+            evidenceDocumentIds: [await cancellationFile()],
+          },
+          h.it1,
+        )
         .expect(200);
 
       expect(await h.state(id)).toBe('CANCELLED');
@@ -316,10 +358,20 @@ describe('closing a request because its person was transferred (integration, rea
       const refused = await h.closeLineForDeparture(id, e1.employeeId, reason, h.it1).expect(422);
       const finished = await h.closeLineForDeparture(id, e2.employeeId, reason, h.it1).expect(409);
 
-      expect(h.codeOf(refused)).toBe('ACCESS_REQUEST.EVIDENCE_REQUIRED');
+      expect(h.codeOf(refused)).toBe('EVIDENCE_FILE_REQUIRED');
+      expect(h.detailsOf(refused)).toEqual({
+        field: 'evidenceDocumentIds',
+        purpose: 'CANCELLATION_EVIDENCE',
+        maxFiles: 3,
+      });
       expect(h.codeOf(finished)).toBe('ACCESS_REQUEST.ALREADY_ENDED');
       await h
-        .closeLineForDeparture(id, e1.employeeId, { ...reason, evidence: 'Checked with the vendor' }, h.it1)
+        .closeLineForDeparture(
+          id,
+          e1.employeeId,
+          { ...reason, evidence: 'Checked with the vendor', evidenceDocumentIds: [await cancellationFile()] },
+          h.it1,
+        )
         .expect(200);
       expect(await h.lineStates(id)).toEqual(['CANCELLED', 'COMPLETED']);
     });

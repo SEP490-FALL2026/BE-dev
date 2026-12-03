@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { EvidenceFileRequiredError } from '../../../core/evidence/evidence.errors';
 import { businessDateAt } from '../../../core/business-date';
 import { MoneyOutOfRangeError } from '../../../core/money/money.errors';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
@@ -183,6 +184,9 @@ export class OutOfProcessCaseClosureService {
       companyAsset: locked.companyAsset,
       renewalCancelled: input.renewalCancelled,
     });
+    if (refusal === 'DOCUMENT_MISSING') {
+      throw new EvidenceFileRequiredError('documentIds', 'PURCHASE_DOCUMENT', OUT_OF_PROCESS_DOCUMENTS_MAX);
+    }
     if (refusal) throw new VendorAccountReviewRefusedError(refusal);
 
     return amountMinor;
@@ -209,6 +213,9 @@ export class OutOfProcessCaseClosureService {
           amountMinor: closed.amountMinor === null ? null : closed.amountMinor.toString(),
           costCenterId: closed.costCenterId,
           documentCount: input.documentIds.length,
+          ...(input.outcome === 'REVOKED'
+            ? { evidenceDocumentIds: input.documentIds.map((id) => id.toLowerCase()).sort() }
+            : {}),
         },
       ),
     );

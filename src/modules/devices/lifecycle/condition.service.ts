@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { AuditApi } from '../../audit/public/audit.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { byUser, devicesEvent } from '../devices-audit-event.mapper';
 import { custodyOf, type DeviceCondition } from '../devices-custody.policy';
+import { DeviceEvidenceTrail } from '../evidence/device-evidence-trail.service';
 import { DeviceNotFoundError } from '../public/devices.errors';
 import { DeviceAlreadyRetiredError } from '../registry/registry.errors';
 import { RegistryRepo } from '../registry/registry.repo';
@@ -16,6 +16,7 @@ import { judgeConditionChange } from './lifecycle.policy';
 export interface ConditionChangeInput {
   condition: DeviceCondition;
   note?: string | undefined;
+  evidenceDocumentIds?: string[];
 }
 
 /**
@@ -29,7 +30,7 @@ export class ConditionService {
     private readonly repo: RegistryRepo,
     private readonly organizationReads: OrganizationReadApi,
     private readonly identity: IdentityAccessApi,
-    private readonly audit: AuditApi,
+    private readonly audit: DeviceEvidenceTrail,
     private readonly runner: TransactionRunner,
   ) {}
 
@@ -57,6 +58,7 @@ export class ConditionService {
       this.assertMayChangeCondition(custody, device.condition, input.condition);
 
       const bySubstitute = await this.authorizeChange(tx, actor, deviceId, open, returnTask, now);
+      const evidenceDocumentIds = await this.audit.attach(tx, actor, deviceId, input.evidenceDocumentIds);
 
       const conditionNote = input.note ?? null;
       await this.repo.updateCondition(tx, deviceId, input.condition, conditionNote);
@@ -69,7 +71,12 @@ export class ConditionService {
           'ManagedDevice',
           deviceId,
           { condition: device.condition, conditionNote: device.conditionNote },
-          { condition: input.condition, conditionNote, ...(bySubstitute ? { bySubstitute: true } : {}) },
+          {
+            condition: input.condition,
+            conditionNote,
+            evidenceDocumentIds,
+            ...(bySubstitute ? { bySubstitute: true } : {}),
+          },
         ),
       );
     });

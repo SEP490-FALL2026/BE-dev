@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { assignmentIdOf, importSeats } from '../../support/builders/seat.builder';
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { SlaHarness } from '../../support/sla-harness';
 import type { Unit } from '../../support/spend-harness';
@@ -84,11 +85,12 @@ describe('grant SLA reminders and task due_on over PostgreSQL (TC-1007)', () => 
   const createGrantTask = (requestId: string) =>
     request(h.server()).post('/api/v1/provisioning-tasks').set(h.as(h.it1)).send({ requestId });
 
-  const completeGrantTask = (taskId: string) =>
+  const completeGrantTask = async (taskId: string) =>
     request(h.server())
       .post(`/api/v1/provisioning-tasks/${taskId}/complete`)
       .set(h.as(h.it1))
-      .send({ evidence: 'Done' });
+      .send({ evidence: 'Done', evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, h.it1)] })
+      .expect(200);
 
   it('T5: reminds the department IT Admin on the first overdue working day, writes GRANT reminder + audit, and sends no mail', async () => {
     const unit = await scene(true);
@@ -177,7 +179,7 @@ describe('grant SLA reminders and task due_on over PostgreSQL (TC-1007)', () => 
 
     const created = await createGrantTask(id).expect(201);
     const taskId = h.dataOf<{ task: { id: string } }>(created).task.id;
-    await completeGrantTask(taskId).expect(200);
+    await completeGrantTask(taskId);
     expect(await h.state(id)).toBe('COMPLETED');
 
     await sweepOn(3, '10:00');
@@ -414,7 +416,7 @@ describe('grant SLA reminders and task due_on over PostgreSQL (TC-1007)', () => 
       .set(h.as(h.it1))
       .send({ requestId: sent.id, beneficiaryEmployeeId: p1.employeeId, subscriptionId: paidSubId })
       .expect(201);
-    await completeGrantTask(h.dataOf<{ task: { id: string } }>(created).task.id).expect(200);
+    await completeGrantTask(h.dataOf<{ task: { id: string } }>(created).task.id);
     expect(await h.state(sent.id)).toBe('EXECUTING');
 
     await h.ctx.sql.query(`UPDATE access_requests SET submitted_at = $2 WHERE id = $1`, [sent.id, at(0, '09:00')]);

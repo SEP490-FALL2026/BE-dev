@@ -246,3 +246,9 @@ export class ContractSubscriptionNotK2Error extends Error {
     this.name = 'ContractSubscriptionNotK2Error';
   }
 }
+export class EvidenceFileNotFoundError extends Error {
+  readonly code = 'EVIDENCE_FILE.NOT_FOUND';
+  constructor() {
+    super('The evidence file or its owner could not be found.');
+  }
+}

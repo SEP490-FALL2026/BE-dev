@@ -130,7 +130,7 @@ export class SeatLedgerService {
       changes.push(await this.insertLedgerRow(tx, row));
     }
 
-    await this.auditPurchase(tx, options.actor, line.organizationId, purchase);
+    await this.auditPurchase(tx, options.actor, line.organizationId, purchase, options.evidenceDocumentIds);
 
     return { purchase, changes };
   }
@@ -201,7 +201,7 @@ export class SeatLedgerService {
     const nextMinimumSeats = (locked.minimumSeats ?? 0) + input.tierStepSeats;
     await this.lines.update(tx, locked.id, { minimumSeats: nextMinimumSeats });
     if (result.purchase) {
-      await this.auditPurchase(tx, input.actor, locked.organizationId, result.purchase);
+      await this.auditPurchase(tx, input.actor, locked.organizationId, result.purchase, input.evidenceDocumentIds);
     }
 
     return result;
@@ -451,6 +451,7 @@ export class SeatLedgerService {
     actor: BuyForItemsOptions['actor'],
     organizationId: string,
     purchase: SeatPurchaseRecord,
+    evidenceDocumentIds?: readonly string[],
   ): Promise<void> {
     return this.audit.record(
       tx,
@@ -462,6 +463,7 @@ export class SeatLedgerService {
         purchasedOn: purchase.purchasedOn,
         invoiceObligation: purchase.invoiceObligation,
         invoiceDueOn: purchase.invoiceDueOn,
+        ...(evidenceDocumentIds ? { evidenceDocumentIds: [...evidenceDocumentIds] } : {}),
       }),
     );
   }

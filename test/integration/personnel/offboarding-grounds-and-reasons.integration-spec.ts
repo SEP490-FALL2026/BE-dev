@@ -127,7 +127,12 @@ describe('the basis and the reasons of a departure (integration, real PostgreSQL
       await h.seatOf(person, { subscriptionId: figma }, employeeCode);
       const wire = await h.recordedCase(person);
       await h.leaveOnLastDay(wire.id).expect(200);
-      await h.lockAccount(wire.id, { note: 'Đã khóa tài khoản' }).expect(200);
+      await h
+        .lockAccount(wire.id, {
+          ...{ note: 'Đã khóa tài khoản' },
+          evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')],
+        })
+        .expect(200);
       const opened = h.dataOf<CaseWire>(
         await h.revokeRights(wire.id, withNote ? { note: 'Xuất dữ liệu trước' } : {}).expect(200),
       );

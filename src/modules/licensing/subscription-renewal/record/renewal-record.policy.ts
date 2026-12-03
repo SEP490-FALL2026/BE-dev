@@ -102,7 +102,7 @@ export function preflightOf(input: {
  */
 export function countsRefusal(
   counts: SeatsNeededCounts,
-  input: { choice: RenewalChoice; quantity: number | null; note: string | null },
+  input: { choice: RenewalChoice; quantity: number | null },
 ): RecordRefusal | null {
   const problem = choiceProblem(counts, input);
   if (problem === null) return null;
@@ -119,19 +119,15 @@ export function countsRefusal(
       },
     };
   }
-  if (problem === 'QUANTITY_NOT_SEATS_NEEDED') {
-    return {
-      problem,
-      details: {
-        seatsNeeded: counts.seatsNeeded,
-        vendorMinimumSeats: counts.vendorMinimumSeats,
-        target: counts.target,
-        quantity: input.quantity,
-      },
-    };
-  }
-
-  return { problem, details: { seatsNeeded: counts.seatsNeeded, vendorMinimumSeats: counts.vendorMinimumSeats } };
+  return {
+    problem,
+    details: {
+      seatsNeeded: counts.seatsNeeded,
+      vendorMinimumSeats: counts.vendorMinimumSeats,
+      target: counts.target,
+      quantity: input.quantity,
+    },
+  };
 }
 
 /**

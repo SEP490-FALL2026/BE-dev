@@ -195,7 +195,7 @@ export class LicenseKeyService {
   async raiseMaxActivations(
     actor: AuthenticatedPrincipal,
     id: string,
-    input: { maxActivations: number; note: string; expectedUpdatedAt: Date },
+    input: { maxActivations: number; note?: string; expectedUpdatedAt: Date; evidenceDocumentIds?: readonly string[] },
   ): Promise<LicenseKeyView> {
     const organization = await this.organizationReads.getOrganization();
     if (!organization) throw new Error('A license key was changed before installation');
@@ -208,6 +208,11 @@ export class LicenseKeyService {
       if (!key) throw new LicenseKeyNotFoundError();
       if (key.updatedAt.getTime() !== input.expectedUpdatedAt.getTime()) throw new LicenseKeyStaleError(key.updatedAt);
       assertMaxActivationsRaised(key.maxActivations, input.maxActivations);
+      const evidenceDocumentIds = await this.catalog.attachRequiredEvidence(tx, actor, {
+        owner: { kind: 'LICENSE_KEY', id },
+        purpose: 'LICENSE_KEY_EVIDENCE',
+        documentIds: input.evidenceDocumentIds,
+      });
       const listed = await this.repo.raiseMaxActivations(tx, id, input.maxActivations);
       await this.audit.record(
         tx,
@@ -218,7 +223,7 @@ export class LicenseKeyService {
           'LicenseKey',
           id,
           { maxActivations: key.maxActivations },
-          { maxActivations: input.maxActivations, note: input.note.trim() },
+          { maxActivations: input.maxActivations, note: input.note?.trim() ?? null, evidenceDocumentIds },
         ),
       );
 

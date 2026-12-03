@@ -121,14 +121,11 @@ describe('planK1GrantChecklist: the checklist that completes the grant of a K1 s
       expect(refusalOf(() => plan(claim))).toMatchObject({ problem: 'K1_CHECKLIST_INCOMPLETE', expected: EXPECTED });
     });
 
-    it('both steps ticked and no evidence, in the checklist or beside it', () => {
-      expect(refusalOf(() => plan(claimOf(null)))).toMatchObject({
-        problem: 'K1_CHECKLIST_INCOMPLETE',
-        expected: EXPECTED,
-      });
-      expect(refusalOf(() => plan(claimOf('   '), { evidence: '  ' }))).toMatchObject({
-        problem: 'K1_CHECKLIST_INCOMPLETE',
-      });
+    it('keeps both valid steps when the optional note is missing or whitespace', () => {
+      const result = plan(claimOf(null));
+      expect(result?.evidence).toBeNull();
+      expect(result?.items).toHaveLength(2);
+      expect(plan(claimOf('   '), { evidence: '  ' })).toMatchObject({ evidence: null });
     });
   });
 

@@ -193,7 +193,7 @@ Tổng khuyến nghị: G1 ×10, G2 ×5 (3 của ENG4 đã quyết thu hồi, 2 
 ## 9. Thiết bị, báo lỗi SaaS, hoàn trả, gia hạn, thông báo, danh sách phần mềm, chính sách
 
 - **Thiết bị (10):** `ACTIVE` đã ký/xác nhận 2 (SV-LT-001, SV-LT-002; Office chạy bằng khóa), chờ xác nhận 1 (SV-LT-003 DES1), yêu cầu dừng `OPEN` 1 (SV-LT-004 DES3), kho 2 (LAP-26-0001, LAP-26-0002, một chạy Office), hỏng còn người giữ 1 (LAP-26-0003 DES2), chờ thu 2 (LAP-26-0004 ENG4, LAP-26-0005 ENG6; hostname SV-NEW-0004 và SV-NEW-0005), `RETIRED` 1 (SV-LT-005); 4 kích hoạt khóa Office, 3 tác vụ trả máy mở. Request K4 máy (R36) không dựng được (`PLAN_BOUND_TO_DEVICE`, D-27): khóa chạy qua kích hoạt thiết bị.
-- **Báo lỗi SaaS (8):** `NEW` 2 (S01 ENG1·Slack, S02 DES1·Figma), `IN_PROGRESS` 2 (S03 ENG2·Jira, S06 DES2·Slack), `WAITING_PROVIDER` 1 (S04 FINH·Figma), `RESOLVED` 2 (S05 ENG3·M365, S07 ENG2·Slack), `DUPLICATE` 1 (S08 ENG1·Slack, trùng S01).
+- **Báo lỗi SaaS (9):** `NEW` 2 (S01 ENG1·Slack, S02 DES1·Figma), `IN_PROGRESS` 2 (S03 ENG2·Jira, S06 DES2·Slack), `WAITING_PROVIDER` 1 (S04 FINH·Figma), `RESOLVED` 2 (S05 ENG3·M365, S07 ENG2·Slack), `DUPLICATE` 2 (S08 ENG1·Slack, trùng S01 và S09 DES1·Figma, trùng S02).
 - **Hoàn trả ghế:** chờ thu hồi 2 (T01 ENG1·Slack, T02 ENG2·Jira), hoàn tất 1 (T03 FIN2·Slack).
 - **Gia hạn SBF-20:** 1 kết quả `OUTCOME_RECORDED` (Zoom, nhà cung cấp từ chối, D-29); các thuê bao khác có điểm điều chỉnh ở D0+13, cửa sổ chưa mở.
 - **Thông báo nhân sự (BM-09, 4):** `PENDING_VERIFICATION` 2 (N01 ENG5 nghỉ dài, N04 DES2 dự kiến nghỉ việc D0+10), N02 DES4 điều chuyển `RECORDED`, N03 DES3 nghỉ việc `REJECTED`. N04 chưa được ghi nhận nên chưa tạo hồ sơ nghỉ việc hay thay đổi quyền của DES2.

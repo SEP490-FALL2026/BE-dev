@@ -1,3 +1,4 @@
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
 import { decisionDueOn } from '../../../src/modules/optimization/decision/decision-routing.policy';
@@ -230,7 +231,17 @@ describe('the return of the IT Admin and the end of a reclaim the head decided (
     const notBefore = (await w.ghostRows('id = $1', [rec]))[0].revocation_not_before ?? '';
     const pretend = pretendBusinessToday(w.ctx.app, notBefore);
     await w.claim(taskId, w.worldItAdmin.account).expect(200);
-    await w.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'đã gỡ' }, w.worldItAdmin.account).expect(200);
+    await w
+      .revoked(
+        taskId,
+        {
+          completion: 'ACCOUNT_REMOVED',
+          evidence: 'đã gỡ',
+          evidenceDocumentIds: [await insertProvisioningEvidenceFor(w, w.worldItAdmin.account)],
+        },
+        w.worldItAdmin.account,
+      )
+      .expect(200);
     pretend.mockRestore();
 
     expect((await w.ghostRows('id = $1', [rec]))[0]).toMatchObject({ state: 'CLOSED', close_reason: 'ACCEPTED' });

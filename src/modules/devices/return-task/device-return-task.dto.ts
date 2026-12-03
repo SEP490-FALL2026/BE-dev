@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
+import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evidence-files.dto';
 import { DEVICE_CONDITIONS } from '../devices-custody.policy';
 import { OPEN_RETURN_TASK_ACTING_IT_ADMINS_MAX } from '../registry/registry.dto';
 
@@ -39,6 +40,7 @@ export const deviceReturnTaskCompleteBodySchema = z.strictObject({
     })
     .optional(),
   reason: z.string().trim().min(1).max(1000).optional(),
+  evidenceDocumentIds: evidenceDocumentIdsField('DEVICE_EVIDENCE', 3),
   activationDecisions: z
     .array(
       z.strictObject({

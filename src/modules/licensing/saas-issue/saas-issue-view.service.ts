@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { pageOf, type Page } from '../../../core/application/pagination';
+import type { RequestLocaleValue } from '../../../infrastructure/http/decorators/request-locale.decorator';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
@@ -142,6 +143,22 @@ export class SaasIssueViewService {
     return (await this.wireOf([record]))[0];
   }
 
+  async evidenceFiles(actor: AuthenticatedPrincipal, id: string, query: { page: number; pageSize: number }) {
+    await this.visible(actor, id);
+    const result = await this.catalog.pageEvidence({ kind: 'SAAS_ISSUE', id }, query);
+    return {
+      items: result.items.map(({ attachedAt, ...file }) => ({ ...file, attachedAt: attachedAt.toISOString() })),
+      pagination: result.pagination,
+    };
+  }
+
+  async evidenceLink(actor: AuthenticatedPrincipal, id: string, documentId: string) {
+    await this.visible(actor, id);
+    const link = await this.catalog.issueEvidenceLink(actor, { owner: { kind: 'SAAS_ISSUE', id }, documentId });
+    if (!link) throw new SaasIssueError('NOT_FOUND');
+    return { url: link.url, expiresAt: link.expiresAt.toISOString() };
+  }
+
   /** The reports as they are answered in detail, in the order they were given. */
   async wireOf(records: readonly SaasIssueRecord[]): Promise<SaasIssueWire[]> {
     const names = await this.namesOf(records, await this.organizationReads.businessToday());
@@ -153,8 +170,9 @@ export class SaasIssueViewService {
     actor: AuthenticatedPrincipal,
     id: string,
     query: { page: number; pageSize: number },
+    locale: RequestLocaleValue = 'vi',
   ): Promise<Page<SaasIssueEntryWire>> {
-    await this.visible(actor, id);
+    const issue = await this.visible(actor, id);
     const { items, total } = await this.issues.entriesPage(id, {
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
@@ -164,9 +182,14 @@ export class SaasIssueViewService {
     ]);
     const byId = new Map(people.map((person) => [person.id, person]));
     const employee = (employeeId: string) => briefOf(byId.get(employeeId), employeeId);
+    const originalId = issue.duplicateOfId;
+    const original =
+      originalId && items.some((item) => item.toState === 'DUPLICATE' && item.body === null)
+        ? await this.issues.find(originalId)
+        : null;
 
     return pageOf(
-      items.map((item) => toEntry(item, employee)),
+      items.map((item) => toEntry(item, employee, locale, original?.code ?? originalId)),
       total,
       query.page,
       query.pageSize,

@@ -1,4 +1,6 @@
 import { Client } from 'pg';
+import request from 'supertest';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { DevicesHarness, type DeviceWire } from '../../support/devices-harness';
 import { createDepartment, enterEmployee } from '../../support/builders/organization.builder';
 
@@ -39,6 +41,28 @@ describe('device lifecycle: handover, holder change, and return to stock (integr
     await h.stop();
   });
 
+  it.each([
+    ['retirements', { reason: 'End of service' }],
+    ['condition-changes', { condition: 'BROKEN', note: 'Screen broken' }],
+    ['voids', { reason: 'Duplicate register entry' }],
+  ])('requires device evidence for %s', async (operation, body) => {
+    const machine = h.dataOf<DeviceWire>(
+      await h.createDevice({ deviceType: 'LAP', hostname: `LC-PROOF-${operation}`, os: 'Windows 11' }).expect(201),
+    );
+    const response = await request(h.server())
+      .post(`/api/v1/devices/${machine.id}/${operation}`)
+      .set(h.as(h.it1))
+      .send({ ...body, evidenceDocumentIds: [] })
+      .expect(422);
+
+    expect(h.codeOf(response)).toBe('EVIDENCE_FILE_REQUIRED');
+    expect(h.detailsOf(response)).toMatchObject({
+      field: 'evidenceDocumentIds',
+      purpose: 'DEVICE_EVIDENCE',
+      maxFiles: 3,
+    });
+  });
+
   it('W2-06 (a)-(e): assigns from stock without tick, requires softwareRemoval on transfer, blocks NOT_USABLE & AWAITING_RETURN', async () => {
     const [an, binh, chi] = [await placedInSeed('AN'), await placedInSeed('BI'), await placedInSeed('CH')];
 
@@ -56,14 +80,16 @@ describe('device lifecycle: handover, holder change, and return to stock (integr
       .changeHolderRaw(inStock.id, { holderEmployeeId: an, collectorInstalled: true })
       .expect(422);
     expect(h.codeOf(missingRemoval)).toBe('DEVICE.SOFTWARE_REMOVAL_REQUIRED');
-    const missingNote = await h
+    const missingEvidence = await h
       .changeHolderRaw(inStock.id, {
         holderEmployeeId: an,
         collectorInstalled: true,
         softwareRemoval: { outcome: 'NOT_REMOVABLE', note: '   ' },
+        evidenceDocumentIds: [],
       })
       .expect(422);
-    expect(h.codeOf(missingNote)).toBe('DEVICE.SOFTWARE_REMOVAL_NOTE_REQUIRED');
+    expect(h.codeOf(missingEvidence)).toBe('EVIDENCE_FILE_REQUIRED');
+    expect(h.detailsOf(missingEvidence)).toMatchObject({ purpose: 'DEVICE_EVIDENCE' });
 
     // (a) Handover An -> Binh with REMOVED -> old reg ended HOLDER_CHANGED + REMOVED, new reg collectorInstalled.
     const first = await h.registered(an);
@@ -111,18 +137,20 @@ describe('device lifecycle: handover, holder change, and return to stock (integr
     expect(h.codeOf(awaitingRes)).toBe('DEVICE.AWAITING_RETURN');
   });
 
-  it('W2-08 (a)-(c): returns assigned device to stock, rejects missing note and IN_STOCK machine', async () => {
+  it('W2-08 (a)-(c): returns the device to stock and rejects a missing file or an in-stock machine', async () => {
     const an = await placedInSeed('RET-AN');
     const machine = await h.registered(an);
 
-    // (b) NOT_REMOVABLE without note -> 422 DEVICE.SOFTWARE_REMOVAL_NOTE_REQUIRED.
-    const noNote = await h
+    // A software-removal outcome still needs a file.
+    const noFile = await h
       .returnDevice(machine.id, {
         condition: 'USABLE',
         softwareRemoval: { outcome: 'NOT_REMOVABLE' },
+        evidenceDocumentIds: [],
       })
       .expect(422);
-    expect(h.codeOf(noNote)).toBe('DEVICE.SOFTWARE_REMOVAL_NOTE_REQUIRED');
+    expect(h.codeOf(noFile)).toBe('EVIDENCE_FILE_REQUIRED');
+    expect(h.detailsOf(noFile)).toMatchObject({ purpose: 'DEVICE_EVIDENCE' });
 
     // (a) Return to stock -> registration RETURNED + REMOVED, custody = IN_STOCK, condition updated.
     const returned = h.dataOf<DeviceWire>(
@@ -206,6 +234,34 @@ describe('device lifecycle: handover, holder change, and return to stock (integr
     const back = h.dataOf<DeviceWire>(await h.changeHolder(machine.id, anSeed, {}, h.it1).expect(201));
     expect(back.holder?.id).toBe(anSeed);
     expect((await holderChangedAudit())?.bySubstitute).toBe(true);
+  });
+
+  it('lets IT in another department read the evidence once a return puts the machine back in stock', async () => {
+    const otherIt = await createItInDept(dept2Code, 'EV');
+    const machine = await h.registered(await placedInSeed('RETURN-EV'));
+    const listFiles = (account: typeof h.it1) =>
+      request(h.server())
+        .get('/api/v1/evidence-files')
+        .query({ ownerKind: 'MANAGED_DEVICE', ownerId: machine.id })
+        .set(h.as(account));
+    await listFiles(otherIt.account).expect(404);
+
+    const options = { organizationId: h.seed.organizationId, appUserId: h.it1.appUserId };
+    const wrong = await insertPendingEvidence(h.ctx.sql, { ...options, purpose: 'RENEWAL_EVIDENCE' });
+    const body = { condition: 'USABLE', softwareRemoval: { outcome: 'NOT_REMOVABLE' } };
+    const refused = await h.returnDevice(machine.id, { ...body, evidenceDocumentIds: [wrong] }).expect(422);
+    expect(h.codeOf(refused)).toBe('EVIDENCE_FILE_INVALID');
+    expect(h.detailsOf(refused)).toEqual({ problem: 'PURPOSE_MISMATCH' });
+
+    const fileId = await insertPendingEvidence(h.ctx.sql, { ...options, purpose: 'DEVICE_EVIDENCE' });
+    const after = h.dataOf<DeviceWire>(
+      await h.returnDevice(machine.id, { ...body, evidenceDocumentIds: [fileId] }).expect(201),
+    );
+    expect(after).toMatchObject({ custody: 'IN_STOCK', holder: null });
+    for (const account of [h.it1, otherIt.account]) {
+      const response = await listFiles(account).expect(200);
+      expect(h.dataOf<{ items: Array<{ id: string }> }>(response).items).toMatchObject([{ id: fileId }]);
+    }
   });
 
   it('W2-09 (a)-(b) & H17: updates condition preserving holder, enforces condition unchanged, and guards retirement', async () => {

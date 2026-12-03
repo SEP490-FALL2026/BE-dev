@@ -103,7 +103,9 @@ describe('a departure from the record to the closing, with the real sweepers (in
     expect(await wireOf(wire.id)).toMatchObject({ state: 'HANDING_OVER', accessBlocked: true, closed: false });
 
     // The IT Admin blocks the company account (1a) and opens the revocation of both seats.
-    await h.lockAccount(wire.id, LOCK).expect(200);
+    await h
+      .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+      .expect(200);
     const opened = h.dataOf<CaseWire>(await h.revokeRights(wire.id, {}).expect(200));
     expect(opened.revocations).toEqual({ created: 2, reasonAdded: 0 });
     const [k1Task, k2Task] = [await taskOf(wire.id, k1Seat), await taskOf(wire.id, k2Seat)];
@@ -167,8 +169,14 @@ describe('a departure from the record to the closing, with the real sweepers (in
     expect(await h.changeKinds(wire.id)).toEqual(['RECORDED', 'ACCESS_BLOCKED']);
 
     // Right after (1a) a person with no K1 locks the mailbox: nothing waits for a K1 revocation.
-    await h.lockAccount(wire.id, LOCK).expect(200);
-    const locked = h.dataOf<CaseWire>(await h.lockMailbox(wire.id, MAILBOX).expect(200));
+    await h
+      .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+      .expect(200);
+    const locked = h.dataOf<CaseWire>(
+      await h
+        .lockMailbox(wire.id, { ...MAILBOX, evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+        .expect(200),
+    );
     expect(locked).toMatchObject({
       state: 'HANDING_OVER',
       closed: false,
@@ -204,7 +212,9 @@ describe('a departure from the record to the closing, with the real sweepers (in
     await timePasses(wire, person);
     await blockMoment();
     await h.markLeft(wire.id).expect(200);
-    await h.lockAccount(wire.id, LOCK).expect(200);
+    await h
+      .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+      .expect(200);
     await h.revokeRights(wire.id, {}).expect(200);
     const task = await taskOf(wire.id, seats[0]);
 
@@ -215,7 +225,9 @@ describe('a departure from the record to the closing, with the real sweepers (in
       blockers: { MAILBOX_LOCK_NOT_RECORDED: 1, PERSONAL_RIGHTS_OPEN: 1 },
     });
     // (1b) is written but a seat has no completed task.
-    await h.lockMailbox(wire.id, {}).expect(200);
+    await h
+      .lockMailbox(wire.id, { ...{}, evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+      .expect(200);
     await closing();
     expect(await wireOf(wire.id)).toMatchObject({ closed: false, blockers: { PERSONAL_RIGHTS_OPEN: 1 } });
     // The last revocation is completed: the closing needs no pass and no click.
@@ -227,8 +239,12 @@ describe('a departure from the record to the closing, with the real sweepers (in
     const wire = await h.recordedCase(person);
     await timePasses(wire, person);
     await blockMoment();
-    await h.lockAccount(wire.id, LOCK).expect(200);
-    await h.lockMailbox(wire.id, MAILBOX).expect(200);
+    await h
+      .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+      .expect(200);
+    await h
+      .lockMailbox(wire.id, { ...MAILBOX, evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+      .expect(200);
 
     const cancelled = h.dataOf<CaseWire>(await h.cancelCase(wire.id, { reason: 'Người ở lại làm việc' }).expect(200));
 

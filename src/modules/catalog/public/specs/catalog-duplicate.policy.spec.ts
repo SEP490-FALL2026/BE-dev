@@ -3,10 +3,10 @@ import {
   DocumentPurposeMismatchError,
   DocumentAlreadyAttachedError,
   DocumentNotReadyToAttachError,
-} from '../contract/contract.errors';
-import { duplicateOf, type CatalogEntryFacts } from './catalog-duplicate.policy';
-import { CatalogApi } from './catalog.api';
-import { DocumentAttachRefusedError } from './catalog.errors';
+} from '../../contract/contract.errors';
+import { duplicateOf, type CatalogEntryFacts } from '../catalog-duplicate.policy';
+import { CatalogApi } from '../catalog.api';
+import { DocumentAttachRefusedError } from '../catalog.errors';
 const makeApi = (evidence: object = {}) =>
   new CatalogApi(
     {} as never,

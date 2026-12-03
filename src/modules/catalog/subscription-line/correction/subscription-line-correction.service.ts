@@ -6,6 +6,7 @@ import type { AuthenticatedPrincipal } from '../../../../infrastructure/security
 import { AuditApi } from '../../../audit/public/audit.api';
 import { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
 import { NotificationsApi } from '../../../notifications/public/notifications.api';
+import { EvidenceDocumentService } from '../../contract/contract-evidence.service';
 import { catalogAuditEvent } from '../../catalog-audit-event.mapper';
 import { SeatLedgerService } from '../ledger/seat-ledger.service';
 import type { SeatChangeRecord } from '../ledger/seat-ledger.types';
@@ -22,7 +23,8 @@ import {
 export interface RecordCorrectionInput {
   delta: number;
   effectiveOn: BusinessDate;
-  note: string;
+  note?: string;
+  evidenceDocumentIds?: readonly string[];
   basis?: { requestId: string; beneficiaryEmployeeId: string };
   expectedUpdatedAt: Date;
 }
@@ -31,7 +33,8 @@ export interface RecordReductionInput {
   refundedSeatChangeId: string;
   quantity: number;
   effectiveOn: BusinessDate;
-  note: string;
+  note?: string;
+  evidenceDocumentIds?: readonly string[];
   expectedUpdatedAt: Date;
 }
 
@@ -85,6 +88,7 @@ export class SubscriptionLineCorrectionService {
     private readonly identity: IdentityAccessApi,
     private readonly notifications: NotificationsApi,
     private readonly audit: AuditApi,
+    private readonly evidence: EvidenceDocumentService,
   ) {}
 
   async recordCorrection(
@@ -103,11 +107,11 @@ export class SubscriptionLineCorrectionService {
         commitmentTermMonths: context.period.commitmentTermMonths,
         allowsMidTermReduction: context.period.allowsMidTermReduction,
       });
-
+      const evidenceDocumentIds = await this.attachSeatEvidence(tx, actor, lockedLine.id, input.evidenceDocumentIds);
       const { change } = await this.seatLedger.recordVendor(tx, lockedLine, {
         delta: input.delta,
         effectiveOn: input.effectiveOn,
-        note: input.note,
+        note: input.note ?? null,
         actor,
         requestId: input.basis?.requestId ?? null,
         beneficiaryEmployeeId: input.basis?.beneficiaryEmployeeId ?? null,
@@ -130,6 +134,7 @@ export class SubscriptionLineCorrectionService {
             delta: change.delta,
             reason: change.reason,
             effectiveOn: change.effectiveOn,
+            evidenceDocumentIds,
             outOfProcess: change.outOfProcess,
           },
         ),
@@ -167,10 +172,11 @@ export class SubscriptionLineCorrectionService {
         requestedQuantity: input.quantity,
       });
 
+      const evidenceDocumentIds = await this.attachSeatEvidence(tx, actor, lockedLine.id, input.evidenceDocumentIds);
       const { change } = await this.seatLedger.recordVendor(tx, lockedLine, {
         delta: -input.quantity,
         effectiveOn: input.effectiveOn,
-        note: input.note,
+        note: input.note ?? null,
         actor,
         refundedSeatChangeId: input.refundedSeatChangeId,
         outOfProcess: false,
@@ -192,11 +198,20 @@ export class SubscriptionLineCorrectionService {
             refundedSeatChangeId: input.refundedSeatChangeId,
             delta: change.delta,
             effectiveOn: change.effectiveOn,
+            evidenceDocumentIds,
           },
         ),
       );
 
       return toWire(change);
+    });
+  }
+
+  private attachSeatEvidence(tx: DbTx, actor: AuthenticatedPrincipal, lineId: string, documentIds?: readonly string[]) {
+    return this.evidence.attachRequired(tx, actor, {
+      owner: { kind: 'SUBSCRIPTION_LINE', id: lineId },
+      purpose: 'SEAT_CHANGE_EVIDENCE',
+      documentIds,
     });
   }
 

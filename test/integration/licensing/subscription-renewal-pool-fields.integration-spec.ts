@@ -70,11 +70,12 @@ describe('the pool fields of the period a renewal records (integration, real Pos
 
     return subscriptionId;
   };
-  const body = (subscriptionId: string, nextPeriod: object) => ({
+  const body = async (subscriptionId: string, nextPeriod: object) => ({
     subscriptionId,
     choice: 'INCREASE',
     proposedQuantity: 5,
     note: 'The vendor sells nothing under five seats (contract 4.2).',
+    evidenceDocumentIds: [await h.renewalEvidence()],
     outcome: 'AS_DECIDED',
     nextPeriod,
   });
@@ -84,7 +85,7 @@ describe('the pool fields of the period a renewal records (integration, real Pos
     const before = await rowOf(subscriptionId);
     expect(before).toMatchObject({ commitment: 12, minimum: 5, primary: true });
 
-    const { nextSubscriptionId: next } = await h.recordedRenewal(body(subscriptionId, nextYear('ANNUAL')));
+    const { nextSubscriptionId: next } = await h.recordedRenewal(await body(subscriptionId, nextYear('ANNUAL')));
 
     expect(await rowOf(next as string)).toMatchObject({
       commitment: 12,
@@ -102,7 +103,7 @@ describe('the pool fields of the period a renewal records (integration, real Pos
   it('leaves a new period without the flag when the old one had none', async () => {
     const subscriptionId = await period({ primary: false });
 
-    const { nextSubscriptionId: next } = await h.recordedRenewal(body(subscriptionId, nextYear('ANNUAL')));
+    const { nextSubscriptionId: next } = await h.recordedRenewal(await body(subscriptionId, nextYear('ANNUAL')));
 
     expect(await rowOf(next as string)).toMatchObject({ commitment: 12, minimum: 5, primary: false });
     expect((await rowOf(subscriptionId)).primary).toBe(false);
@@ -114,7 +115,7 @@ describe('the pool fields of the period a renewal records (integration, real Pos
     const cases = await h.count('subscription_renewals');
 
     const response = await h.propose(
-      body(subscriptionId, { ...nextYear('ANNUAL'), unitPrice: { amount: '40.00', currency: 'USD' } }),
+      await body(subscriptionId, { ...nextYear('ANNUAL'), unitPrice: { amount: '40.00', currency: 'USD' } }),
     );
 
     expect(response.status).toBe(409);
@@ -123,7 +124,7 @@ describe('the pool fields of the period a renewal records (integration, real Pos
     expect(await h.count('subscriptions')).toBe(periods);
     // The case is written with its outcome in one transaction: the refusal leaves nothing, so the IT Admin writes again.
     expect(await h.count('subscription_renewals')).toBe(cases);
-    await h.propose(body(subscriptionId, nextYear('ANNUAL'))).expect(201);
+    await h.propose(await body(subscriptionId, nextYear('ANNUAL'))).expect(201);
   });
 
   it('refuses a new period paid by the year when the commitment it inherits is one month (R-G01, F-002), and writes nothing', async () => {
@@ -133,7 +134,7 @@ describe('the pool fields of the period a renewal records (integration, real Pos
     const cases = await h.count('subscription_renewals');
 
     const response = await h.propose(
-      body(subscriptionId, { ...nextYear('ANNUAL'), startDate: h.inDays(5), endDate: h.inDays(369) }),
+      await body(subscriptionId, { ...nextYear('ANNUAL'), startDate: h.inDays(5), endDate: h.inDays(369) }),
     );
 
     expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.PERIOD_REFUSED');

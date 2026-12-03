@@ -138,7 +138,7 @@ export class RegistryRepo {
     tx: DbTx,
     id: string,
     retiredAt: Date,
-    reason: string,
+    reason: string | null,
     kind: 'DISPOSED' | 'LOST' = 'DISPOSED',
   ): Promise<void> {
     await tx.managedDevice.update({
@@ -151,7 +151,7 @@ export class RegistryRepo {
   async voidDevice(
     tx: DbTx,
     id: string,
-    input: { voidedAt: Date; voidReason: string; voidedByAppUserId: string },
+    input: { voidedAt: Date; voidReason: string | null; voidedByAppUserId: string },
   ): Promise<void> {
     await tx.managedDevice.update({
       where: { id },

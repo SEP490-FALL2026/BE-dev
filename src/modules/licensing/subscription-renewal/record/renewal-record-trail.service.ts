@@ -1,3 +1,5 @@
+import { assertEvidenceFileList } from '../../../../core/evidence/evidence-files.policy';
+import { RENEWAL_EVIDENCE_SPEC } from '../outcome/renewal-outcome.policy';
 import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -38,7 +40,9 @@ export class RenewalRecordTrail {
     proposed: RenewalRecord,
     counts: SeatsNeededCounts,
     who: RecordedBy,
+    ids?: readonly string[],
   ): Promise<void> {
+    const evidenceDocumentIds = assertEvidenceFileList(ids, RENEWAL_EVIDENCE_SPEC.maxFiles);
     await this.audit.record(
       tx,
       licensingAuditEvent(
@@ -59,6 +63,7 @@ export class RenewalRecordTrail {
           pendingContinuations: counts.pendingContinuations,
           approvedAwaitingGrant: counts.approvedAwaitingGrant,
           vendorMinimumApplied: counts.target > counts.seatsNeeded,
+          ...(evidenceDocumentIds.length ? { evidenceDocumentIds } : {}),
           substitute: who.substitute,
           responsibleItAdminEmployeeId: who.responsibleItAdminEmployeeId,
         },

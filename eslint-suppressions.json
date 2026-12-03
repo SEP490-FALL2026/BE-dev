@@ -235,14 +235,6 @@
       "count": 2
     }
   },
-  "src/modules/requests/cancellation/departure-cancellation.service.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/modules/requests/grant/grant.policy.ts": {
     "complexity": {
       "count": 1

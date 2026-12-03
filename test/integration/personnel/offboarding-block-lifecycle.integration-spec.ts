@@ -65,7 +65,9 @@ describe('the block of a departure over its life (integration, real PostgreSQL)'
     const person = await leaver();
     const wire = await h.recordedCase(person);
     await pastLastDay(wire, person);
-    await h.lockAccount(wire.id, LOCK).expect(200);
+    await h
+      .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+      .expect(200);
     await h.cancelCase(wire.id, { reason: 'Ở lại' }).expect(200);
 
     return { person, wire };
@@ -86,7 +88,9 @@ describe('the block of a departure over its life (integration, real PostgreSQL)'
       const person = await leaver();
       const wire = await h.recordedCase(person);
       await pastLastDay(wire, person);
-      await h.lockAccount(wire.id, LOCK).expect(200);
+      await h
+        .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+        .expect(200);
 
       const attempt = async (sql: string): Promise<string | null> => {
         try {

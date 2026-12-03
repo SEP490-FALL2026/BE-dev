@@ -5,7 +5,7 @@ import { issueCommands } from './saas-issues.steps';
 describe('SaaS issue scenarios', () => {
   const transition = (to: string) => ({ kind: 'TRANSITION', to });
 
-  it('reports eight errors on held seats: two new, two in progress, one waiting for the vendor, two resolved, one duplicate', () => {
+  it('reports nine SaaS issues on held seats with the expected states', () => {
     expect(fixture.saasIssues.map(({ key, reporter, plan, end }) => [key, reporter, plan, end])).toEqual([
       ['S01', 'NV-ENG1', 'slack-pro', 'NEW'],
       ['S02', 'NV-DES1', 'figma-professional', 'NEW'],
@@ -15,16 +15,20 @@ describe('SaaS issue scenarios', () => {
       ['S06', 'NV-DES2', 'slack-pro', 'IN_PROGRESS'],
       ['S07', 'NV-ENG2', 'slack-pro', 'RESOLVED'],
       ['S08', 'NV-ENG1', 'slack-pro', 'DUPLICATE'],
+      ['S09', 'NV-DES1', 'figma-professional', 'DUPLICATE'],
     ]);
   });
 
-  it('marks S08 as a duplicate of the same reporter and plan in S01, with an existing earlier original', () => {
-    const duplicate = fixture.saasIssues.find((issue) => issue.key === 'S08')!;
+  it.each([
+    ['S08', 'S01'],
+    ['S09', 'S02'],
+  ])('marks %s as a duplicate of the earlier issue %s for the same reporter and plan', (key, originalKey) => {
+    const duplicate = fixture.saasIssues.find((issue) => issue.key === key)!;
     const originalIndex = fixture.saasIssues.findIndex((issue) => issue.key === duplicate.duplicateOf);
     expect(originalIndex).toBeGreaterThanOrEqual(0);
     expect(originalIndex).toBeLessThan(fixture.saasIssues.indexOf(duplicate));
     expect(fixture.saasIssues[originalIndex]).toMatchObject({
-      key: 'S01',
+      key: originalKey,
       reporter: duplicate.reporter,
       plan: duplicate.plan,
       end: 'NEW',

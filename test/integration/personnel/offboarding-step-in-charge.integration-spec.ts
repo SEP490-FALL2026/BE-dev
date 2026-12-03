@@ -90,7 +90,16 @@ describe('offboarding technical steps acting IT Admin (H12) and Super Admin IT h
       }
 
       // Usable in-charge itA succeeds and audit has no bySubstitute
-      await h.lockAccount(caze.id, { note: 'locked by itA' }, itA.account).expect(200);
+      await h
+        .lockAccount(
+          caze.id,
+          {
+            note: 'locked by itA',
+            evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE', itA.account)],
+          },
+          itA.account,
+        )
+        .expect(200);
       await h.revokeRights(caze.id, { assignmentIds: [seatId], note: 'revoked by itA' }, itA.account).expect(200);
 
       const events = await h.auditEvents('OffboardingCase', caze.id);
@@ -115,7 +124,16 @@ describe('offboarding technical steps acting IT Admin (H12) and Super Admin IT h
       const subRes = await appointSubstitute(dept.id, itSub.employeeId, 'Out of office').expect(201);
       const subId = h.dataOf<{ substitute: { id: string } }>(subRes).substitute.id;
       try {
-        await h.lockAccount(caze.id, { note: 'locked by sub' }, itSub.account).expect(200);
+        await h
+          .lockAccount(
+            caze.id,
+            {
+              note: 'locked by sub',
+              evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE', itSub.account)],
+            },
+            itSub.account,
+          )
+          .expect(200);
         await h.revokeRights(caze.id, { assignmentIds: [seatId], note: 'revoked by sub' }, itSub.account).expect(200);
 
         const events = await h.auditEvents('OffboardingCase', caze.id);

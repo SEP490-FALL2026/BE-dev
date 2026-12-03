@@ -289,7 +289,12 @@ describe('departure device return tasks and cancellation lock ordering (integrat
         worker.employeeId,
         h.day(-1),
       ]);
-      await h.lockAccount(wire.id, { note: 'Locked' }).expect(200);
+      await h
+        .lockAccount(wire.id, {
+          ...{ note: 'Locked' },
+          evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')],
+        })
+        .expect(200);
       await h.revokeRights(wire.id, {}).expect(200);
 
       const [cancelRes, deactivateRes] = await Promise.all([

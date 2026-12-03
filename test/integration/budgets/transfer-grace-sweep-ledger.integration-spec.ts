@@ -1,3 +1,4 @@
+import { insertPendingEvidence } from '../../support/evidence-file';
 import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
@@ -134,7 +135,17 @@ describe('the revocation the sweep opens and the commitment of the old right (in
     await request(h.server())
       .post(`/api/v1/provisioning-tasks/${task}/revocation-completion`)
       .set(h.as(it2))
-      .send({ completion: 'ACCOUNT_REMOVED', evidence: 'Removed from the workspace' })
+      .send({
+        evidenceDocumentIds: [
+          await insertPendingEvidence(h.ctx.sql, {
+            organizationId: h.seed.organizationId,
+            appUserId: it2.appUserId,
+            purpose: 'PROVISIONING_EVIDENCE',
+          }),
+        ],
+        completion: 'ACCOUNT_REMOVED',
+        evidence: 'Removed from the workspace',
+      })
       .expect(200);
 
     return task;

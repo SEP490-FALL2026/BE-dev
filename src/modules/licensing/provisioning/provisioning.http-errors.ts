@@ -1,4 +1,6 @@
 import { HttpStatus } from '@nestjs/common';
+import { EvidenceFileRequiredError } from '../../../core/evidence/evidence.errors';
+import { toEvidenceApiException } from '../../../infrastructure/http/errors/evidence-errors';
 import { FORBIDDEN_ERROR } from '../../../infrastructure/http/errors/access-errors';
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examples';
@@ -16,7 +18,6 @@ import {
   ProvisioningBeneficiaryDepartedError,
   ProvisioningBeneficiaryNotStartedError,
   ProvisioningContractEndedError,
-  ProvisioningEvidenceRequiredError,
   ProvisioningPersonalAccountError,
   ProvisioningPlanBoundToDeviceError,
   ProvisioningReasonRequiredError,
@@ -66,6 +67,8 @@ const CONFLICT = HttpStatus.CONFLICT;
  * database) to the licensing mapper.
  */
 export function toProvisioningApiException(error: unknown): unknown {
+  const evidence = toEvidenceApiException(error);
+  if (evidence !== error) return evidence;
   if (error instanceof ApiException) return error;
   if (error instanceof ProvisioningEvidenceFileNotFoundError)
     return refuse(HttpStatus.NOT_FOUND, 'PROVISIONING_TASK.EVIDENCE_FILE_NOT_FOUND', error.message);
@@ -150,9 +153,6 @@ export function toProvisioningApiException(error: unknown): unknown {
   }
   if (error instanceof ProvisioningTaskStateError) {
     return refuse(CONFLICT, `PROVISIONING_TASK.${error.problem}`, error.message);
-  }
-  if (error instanceof ProvisioningEvidenceRequiredError) {
-    return refuse(UNPROCESSABLE, 'PROVISIONING_TASK.EVIDENCE_REQUIRED', error.message);
   }
   if (error instanceof ProvisioningReasonRequiredError) {
     return refuse(UNPROCESSABLE, 'PROVISIONING_TASK.REASON_REQUIRED', error.message);
@@ -252,7 +252,8 @@ export const PROVISIONING_ERROR_EXAMPLES = {
   EVIDENCE_FILE_INVALID: example(new ProvisioningEvidenceFileInvalidError('PURPOSE_MISMATCH')),
   REQUEST_NOT_FOUND: example(new GrantRequestRefusedError('NOT_FOUND')),
   TASK_NOT_FOUND: example(new ProvisioningTaskNotFoundError()),
-  EVIDENCE_REQUIRED: example(new ProvisioningEvidenceRequiredError()),
+  COMPLETION_FILES_REQUIRED: example(new EvidenceFileRequiredError('evidenceDocumentIds', 'PROVISIONING_EVIDENCE', 3)),
+  ACCESS_CUT_FILES_REQUIRED: example(new EvidenceFileRequiredError('evidenceDocumentIds', 'ACCESS_CUT_EVIDENCE', 3)),
   REASON_REQUIRED: example(new ProvisioningReasonRequiredError()),
   ANOTHER_IT_ADMIN_NEEDED: example(new ProvisioningAnotherItAdminNeededError()),
   NOT_IN_CHARGE: example(new ProvisioningNotInChargeError()),
@@ -269,7 +270,6 @@ export const PROVISIONING_ERROR_EXAMPLES = {
   ALREADY_MANUAL: example(new ProvisioningTaskAlreadyManualError()),
   BENEFICIARY_DEPARTED: example(new ProvisioningBeneficiaryDepartedError('<request-id>')),
   COMPLETION_NOT_ALLOWED: example(new RevocationCompletionError('COMPLETION_NOT_ALLOWED')),
-  NOTE_REQUIRED: example(new RevocationCompletionError('NOTE_REQUIRED')),
   PAID_THROUGH_REQUIRED: example(new RevocationCompletionError('PAID_THROUGH_REQUIRED')),
   ACCESS_STATE_REQUIRED: example(new RevocationCompletionError('ACCESS_STATE_REQUIRED')),
   ACCESS_STATE_INVALID: example(new RevocationCompletionError('ACCESS_STATE_INVALID')),

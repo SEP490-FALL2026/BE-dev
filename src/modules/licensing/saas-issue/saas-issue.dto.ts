@@ -1,4 +1,5 @@
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
+import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evidence-files.dto';
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import {
@@ -46,11 +47,21 @@ const transitionBodySchema = z.strictObject({
   to: state,
   message: text.optional(),
   resolution: text.optional(),
+  evidenceDocumentIds: evidenceDocumentIdsField(
+    'SAAS_ISSUE_EVIDENCE',
+    3,
+    'to is RESOLVED. Omit this field for other transitions',
+  ),
   vendorTicketRef: z.string().max(100).optional(),
   linkedWork: linkedWorkBodySchema.optional(),
 });
-const duplicateBodySchema = z.strictObject({ ofIssueId: z.uuid(), reason: z.string().max(1000) });
+const duplicateBodySchema = z.strictObject({
+  ofIssueId: z.uuid(),
+  reason: z.string().max(1000).optional(),
+  evidenceDocumentIds: evidenceDocumentIdsField('SAAS_ISSUE_EVIDENCE', 3),
+});
 const idParamSchema = z.strictObject({ id: z.uuid() });
+const issueEvidenceFileParamSchema = idParamSchema.extend({ fileId: z.uuid() });
 const pageOnlyQuerySchema = z.strictObject(pageQuery);
 const listQuerySchema = z.strictObject({
   scope: z.enum(['mine', 'assigned', 'all']).optional(),
@@ -163,6 +174,7 @@ export class SaasIssueReopenBodyDto extends createZodDto(reopenBodySchema) {}
 export class SaasIssueTransitionBodyDto extends createZodDto(transitionBodySchema) {}
 export class SaasIssueDuplicateBodyDto extends createZodDto(duplicateBodySchema) {}
 export class SaasIssueIdParamDto extends createZodDto(idParamSchema) {}
+export class SaasIssueEvidenceFileParamDto extends createZodDto(issueEvidenceFileParamSchema) {}
 export class SaasIssuePageQueryDto extends createZodDto(pageOnlyQuerySchema) {}
 export class ListSaasIssuesQueryDto extends createZodDto(listQuerySchema) {}
 export class SaasIssueResponseDto extends createZodDto(successEnvelopeSchema(saasIssueSchema)) {}
