@@ -216,12 +216,24 @@ export const BUDGET_TEXTS = {
   },
   BUDGET_REVIEW_DUE: {
     vi: {
-      title: 'Đến hạn chốt chi phí tháng {month}/{year}',
-      message: 'Vui lòng chốt chi phí tháng {month}/{year} để có số liệu rà soát ngân sách.',
+      title: 'Đến hạn đóng kỳ rà soát {month:quarter}/{year}',
+      message: 'Vui lòng đóng kỳ rà soát {month:quarter}/{year} để có số liệu rà soát ngân sách.',
     },
     en: {
-      title: 'Month {month}/{year} close is due',
-      message: 'Please close the costs of {month}/{year} so the budget review can proceed.',
+      title: '{month:quarter}/{year} review close is due',
+      message: 'Please close the quarterly review {month:quarter}/{year} so the budget review can proceed.',
+    },
+  },
+  BUDGET_QUARTER_REVIEW_HEAD: {
+    vi: {
+      title: 'Xem ngân sách phòng sau {month:quarter}/{year}',
+      message:
+        'Đã hết {month:quarter}/{year}: vui lòng xem ngân sách của {costCenterId:name}. Cần chuyển phần dư hoặc xin thêm thì gửi đề nghị chuyển.',
+    },
+    en: {
+      title: 'Review your budget after {month:quarter}/{year}',
+      message:
+        '{month:quarter}/{year} has ended: please review the budget of {costCenterId:name}. To hand over what is left or to ask for more, send a transfer request.',
     },
   },
   BUDGET_REVIEW_SUMMARY: {

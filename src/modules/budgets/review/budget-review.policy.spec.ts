@@ -1,5 +1,6 @@
 import {
   forecastOfYear,
+  isQuarterMonth,
   knownPriceIncrease,
   lightOf,
   paceOf,
@@ -330,18 +331,31 @@ describe('the review of the budget of a Cost Center at the close of a month (RV-
       expect(reviewedMonthHasEnded(2026, 12, '2027-01-01')).toBe(true);
     });
 
-    it('asks Finance on the fifth working day of the month for the month before, and on no other day', () => {
+    it('only March, June and September are closed (budget-review-v2 R1)', () => {
+      expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter(isQuarterMonth)).toEqual([3, 6, 9]);
+    });
+
+    it('asks on the fifth working day of April, July and October for the quarter that ended, and on no other day', () => {
       const none = new Set<string>();
       // 01/10/2026 is a Thursday: working days 01, 02, 05, 06, 07, so the fifth is Wednesday 07/10.
       expect(reviewReminderFor('2026-10-07', none)).toEqual({ year: 2026, month: 9 });
       expect(reviewReminderFor('2026-10-06', none)).toBeNull();
       expect(reviewReminderFor('2026-10-08', none)).toBeNull();
+      expect(reviewReminderFor('2026-04-07', none)).toEqual({ year: 2026, month: 3 });
+      expect(reviewReminderFor('2026-07-07', none)).toEqual({ year: 2026, month: 6 });
     });
 
-    it('counts a public holiday as no working day, and January asks for December of the year before', () => {
-      // 01/01/2027 is a Friday and a holiday: working days 04, 05, 06, 07, 08, so the fifth is Friday 08/01.
-      expect(reviewReminderFor('2027-01-08', new Set(['2027-01-01']))).toEqual({ year: 2026, month: 12 });
-      expect(reviewReminderFor('2027-01-07', new Set(['2027-01-01']))).toBeNull();
+    it.each(['2026-02-06', '2026-05-07', '2026-11-06', '2027-01-07'])(
+      'asks nothing on %s, a fifth working day after a month that closes no quarter',
+      (today) => {
+        expect(reviewReminderFor(today, new Set())).toBeNull();
+      },
+    );
+
+    it('counts a public holiday as no working day', () => {
+      // 01/04/2027 is a Thursday made a holiday: working days 02, 05, 06, 07, 08, so the fifth is Thursday 08/04.
+      expect(reviewReminderFor('2027-04-08', new Set(['2027-04-01']))).toEqual({ year: 2027, month: 3 });
+      expect(reviewReminderFor('2027-04-07', new Set(['2027-04-01']))).toBeNull();
     });
   });
   describe('the line of the shared pool against its reserve (QĐ-104i, MG-03)', () => {

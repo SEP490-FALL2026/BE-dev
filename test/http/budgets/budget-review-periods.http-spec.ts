@@ -46,6 +46,18 @@ describe('the routes of the close of a month (e2e, no database)', () => {
     }
   });
 
+  it('refuses to close a month that closes no quarter, before anything is read and before whether it has ended (budget-review-v2 AC-3)', async () => {
+    // 2099: no month has ended, and the answer is still that the month closes no quarter, not that it has not ended.
+    for (const month of [1, 2, 4, 5, 7, 8, 10, 11, 12]) {
+      const response = await close({ year: 2099, month }).expect(422);
+
+      expect(bodyOf(response).error).toMatchObject({
+        code: 'BUDGET_REVIEW.NOT_A_QUARTER_MONTH',
+        details: { month, quarterMonths: [3, 6, 9] },
+      });
+    }
+  });
+
   it('lets Finance, the spending approver and the manager of a department read the periods, and nobody else', async () => {
     for (const roles of [['EMPLOYEE'], ['IT_ADMIN'], ['SUPER_ADMIN']]) {
       expect(bodyOf(await list({}, roles).expect(403)).error.code).toBe('AUTHORIZATION.FORBIDDEN');

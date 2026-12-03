@@ -138,9 +138,16 @@ export function reviewFiguresOf(input: ReviewInput): ReviewFigures {
   };
 }
 
-/** March, June and September are the quarterly review (`QĐ-111ae`); the other months only close the month. */
+/** The months a review is closed for (budget-review-v2 R1): the last month of the first three quarters; the year itself is closed on 01/01. */
+export const QUARTER_MONTHS = [3, 6, 9] as const;
+
+export function isQuarterMonth(month: number): boolean {
+  return (QUARTER_MONTHS as readonly number[]).includes(month);
+}
+
+/** March, June and September are the quarterly review (`QĐ-111ae`); `MONTH` is what the periods of the other months, closed before, are. */
 export function reviewKindOf(month: number): ReviewKind {
-  return month === 3 || month === 6 || month === 9 ? 'QUARTER' : 'MONTH';
+  return isQuarterMonth(month) ? 'QUARTER' : 'MONTH';
 }
 
 /** Whether the month has ended on `today`: a month is closed from the day after its last day. */
@@ -151,8 +158,8 @@ export function reviewedMonthHasEnded(year: number, month: number, today: Busine
 }
 
 /**
- * The month Finance is asked to close on `today` (`R-47`): on the fifth working day of a month, the month before it. On any other day there is nothing
- * to ask; whether the month was closed already is for the service to say.
+ * The quarter asked for on `today` (`R-47`, budget-review-v2 R1): on the fifth working day of April, July and October, the quarter that ended, named by
+ * its last month. On any other day there is nothing to ask; whether the quarter was closed already is for the service to say.
  */
 export function reviewReminderFor(
   today: BusinessDate,
@@ -160,10 +167,10 @@ export function reviewReminderFor(
 ): { year: number; month: number } | null {
   const first = `${today.slice(0, 7)}-01`;
   if (nthWorkingDayFrom(first, WORKING_DAY_OF_THE_CLOSE, nonWorkingDates) !== today) return null;
-  const year = Number(today.slice(0, 4));
-  const month = Number(today.slice(5, 7));
+  // January is never after a quarter that is closed, so the month before is always one of the same year.
+  const month = Number(today.slice(5, 7)) - 1;
 
-  return month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
+  return isQuarterMonth(month) ? { year: Number(today.slice(0, 4)), month } : null;
 }
 
 /**

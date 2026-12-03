@@ -75,6 +75,7 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
   // Budgets: the screens that list, where the subject is not one record to read.
   BUDGET_NEXT_YEAR_MISSING: route('budgetTable'),
   BUDGET_REVIEW_DUE: route('budgetReviewPeriodList'),
+  BUDGET_QUARTER_REVIEW_HEAD: route('budgetMine'),
   BUDGET_SHARED_POOL_OVER_RESERVE: route('budgetSummary'),
   BUDGET_THRESHOLD_REACHED: route('budgetTable'),
   BUDGET_ADJUSTMENT_REQUESTED: route('budgetAdjustmentList'),

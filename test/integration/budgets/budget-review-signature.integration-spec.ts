@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { addDays } from '../../../src/core/business-date';
 import { nthWorkingDayFrom } from '../../../src/core/working-days';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import {
@@ -31,9 +32,9 @@ interface NoticeRow {
 }
 
 /**
- * The signature of a month closed and the reminders of the close (`RV-1.4`, `QĐ-111ae`, R-47, `QĐ-104i`): only Finance signs, once, and the spending approver is told
- * the table of lights; on the fifth working day Finance is asked for the month before when it is not closed; the shared pool above its reserve is warned
- * about once for each month.
+ * The signature of a period closed and the reminders of the close (`RV-1.4`, `QĐ-111ae`, R-47, `QĐ-104i`, budget-review-v2 R1): only Finance signs, once, and the
+ * spending approver is told the table of lights; on the fifth working day after a quarter Finance is asked for it when it is not closed and the heads are
+ * asked to review their budget; the shared pool above its reserve is warned about once for each month.
  */
 describe('Finance signs a month closed and is reminded to close the next (integration; RV-1.4)', () => {
   let a: Unit;
@@ -68,8 +69,8 @@ describe('Finance signs a month closed and is reminded to close the next (integr
     await h.stop();
   });
 
-  it('Finance signs a month: who, when and the note are kept, the period is signed for good, and the spending approver is told how many Cost Centers have each light', async () => {
-    const month = await closed(4);
+  it('Finance signs a period: who, when and the note are kept, the period is signed for good, and the spending approver is told how many Cost Centers have each light', async () => {
+    const month = await closed(3);
 
     const signed = h.dataOf<PeriodWire>(
       await signing(month.id, h.finance, { note: 'Reviewed on the figures' }).expect(200),
@@ -84,7 +85,7 @@ describe('Finance signs a month closed and is reminded to close the next (integr
     const told = (await noticesOf('BUDGET_REVIEW_SUMMARY')).filter((row) => row.params.periodId === month.id);
     expect(told).toHaveLength(1);
     expect(told[0].recipient_employee_id).toBe(h.deciderOf().employeeId);
-    expect(told[0].params).toMatchObject({ year: year(), month: 4, kind: 'MONTH' });
+    expect(told[0].params).toMatchObject({ year: year(), month: 3, kind: 'QUARTER' });
     expect(
       Number(told[0].params.greenCount) +
         Number(told[0].params.yellowCount) +
@@ -95,7 +96,7 @@ describe('Finance signs a month closed and is reminded to close the next (integr
   });
 
   it('signs once: a second signature is a 409 and the first stays, and the period does not change', async () => {
-    const month = await closed(5);
+    const month = await closed(6);
     const first = h.dataOf<PeriodWire>(await signing(month.id).expect(200));
 
     const again = await signing(month.id, h.finance, { note: 'Again' }).expect(409);
@@ -113,7 +114,7 @@ describe('Finance signs a month closed and is reminded to close the next (integr
   });
 
   it('QĐ-111ae: only Finance signs, not the spending approver, not a manager, and an id that is not a period is a 404', async () => {
-    const month = await closed(6);
+    const month = await closed(9);
 
     await signing(month.id, h.deciderOf()).expect(403);
     await signing(month.id, a.head.account).expect(403);
@@ -121,37 +122,64 @@ describe('Finance signs a month closed and is reminded to close the next (integr
     expect(h.dataOf<PeriodWire>(await signing(month.id).expect(200)).kind).toBe('QUARTER');
   });
 
-  it('asks Finance for the month before on the fifth working day, once, not on another day, and not when the month is closed', async () => {
-    const parameters = h.ctx.app.get(OperatingParametersApi, { strict: false });
-    const first = `${afterYear()}-02-01`;
-    const nonWorking = await parameters.getNonWorkingDates(first, `${afterYear()}-03-01`);
-    const fifth = nthWorkingDayFrom(first, 5, nonWorking);
-
-    pretendBusinessToday(
-      h.ctx.app,
-      fifth.replace(/-\d\d$/, (day) => `-${String(Number(day.slice(1)) - 1).padStart(2, '0')}`),
+  /** The fifth working day of the month, the day the quarter before it is asked for. */
+  const fifthWorkingDayOf = async (first: string): Promise<string> =>
+    nthWorkingDayFrom(
+      first,
+      5,
+      await h.ctx.app
+        .get(OperatingParametersApi, { strict: false })
+        .getNonWorkingDates(first, `${first.slice(0, 8)}28`),
     );
-    await reminders().noticeDue(new Date());
-    expect((await noticesOf('BUDGET_REVIEW_DUE')).filter((row) => row.params.year === h.year + 1)).toEqual([]);
+  const dueOf = async (reviewed: number): Promise<NoticeRow[]> =>
+    (await noticesOf('BUDGET_REVIEW_DUE')).filter((row) => row.params.year === reviewed);
 
-    pretendBusinessToday(h.ctx.app, fifth);
+  it('AC-4: asks Finance for the quarter on the fifth working day after it, once, not on another day, not after another month, and not when the quarter is closed', async () => {
+    const april = await fifthWorkingDayOf(`${afterYear()}-04-01`);
+
+    pretendBusinessToday(h.ctx.app, addDays(april, -1));
+    await reminders().noticeDue(new Date());
+    // The fifth working day of February comes after a month that closes no quarter.
+    pretendBusinessToday(h.ctx.app, await fifthWorkingDayOf(`${afterYear()}-02-01`));
+    await reminders().noticeDue(new Date());
+    expect(await dueOf(h.year + 1)).toEqual([]);
+
+    pretendBusinessToday(h.ctx.app, april);
     await reminders().noticeDue(new Date());
     await reminders().noticeDue(new Date());
-    const asked = (await noticesOf('BUDGET_REVIEW_DUE')).filter((row) => row.params.year === h.year + 1);
+    const asked = await dueOf(h.year + 1);
     expect(asked).toHaveLength(1);
     expect(asked[0]).toMatchObject({
       recipient_employee_id: h.finance.employeeId,
-      params: { year: h.year + 1, month: 1 },
+      params: { year: h.year + 1, month: 3 },
     });
 
-    // January of the year after is the fifth working day of February; December of the year closed is the fifth of January, and it is not asked when it is closed.
-    pretendBusinessToday(h.ctx.app, `${afterYear()}-01-10`);
-    await closed(12);
-    const january = `${afterYear()}-01-01`;
-    const fifthOfJanuary = nthWorkingDayFrom(january, 5, await parameters.getNonWorkingDates(january, first));
-    pretendBusinessToday(h.ctx.app, fifthOfJanuary);
+    // September of the year was closed and signed above: Finance is not asked for it.
+    pretendBusinessToday(h.ctx.app, await fifthWorkingDayOf(`${year()}-10-01`));
     await reminders().noticeDue(new Date());
-    expect((await noticesOf('BUDGET_REVIEW_DUE')).filter((row) => row.params.year === h.year)).toEqual([]);
+    expect(await dueOf(h.year)).toEqual([]);
+  });
+
+  it('AC-4: the head of today of a Cost Center with a budget of the year is asked to review it once a quarter, whatever Finance closed', async () => {
+    // The head was named when the test began: they joined and took the department long before, so they head it on the day of the notice.
+    await h.ctx.sql.query(`UPDATE employees SET hire_date = '2020-01-01' WHERE id = $1`, [a.head.employeeId]);
+    await h.ctx.sql.query(`UPDATE employee_placements SET valid_from = '2020-01-01' WHERE employee_id = $1`, [
+      a.head.employeeId,
+    ]);
+    await h.ctx.sql.query(`UPDATE department_head_periods SET valid_from = '2020-01-01' WHERE department_id = $1`, [
+      a.department.id,
+    ]);
+    pretendBusinessToday(h.ctx.app, await fifthWorkingDayOf(`${year()}-07-01`));
+
+    await reminders().noticeDue(new Date());
+    await reminders().noticeDue(new Date());
+
+    const asked = (await noticesOf('BUDGET_QUARTER_REVIEW_HEAD')).filter(
+      (row) => row.recipient_employee_id === a.head.employeeId && row.params.month === 6,
+    );
+    expect(asked).toHaveLength(1);
+    expect(asked[0].params).toEqual({ costCenterId: a.department.unitId, year: year(), month: 6 });
+    expect(asked[0].event_key).toBe(`budgetQuarterReviewHead:${a.department.unitId}:${year()}-06`);
   });
 
   it('QĐ-104i: warns Finance once for each month the line of the shared pool is above its reserve, and never when it is not or there is no reserve', async () => {

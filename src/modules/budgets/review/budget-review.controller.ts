@@ -35,7 +35,7 @@ const NOT_FOUND = {
 } as const;
 
 /**
- * The close of a month (`RV-1`, `QĐ-111ae`): Finance closes a month that has ended and the system keeps a picture of every Cost Center with a budget of the year
+ * The quarterly review (`RV-1`, `QĐ-111ae`, budget-review-v2 R1): Finance closes a quarter that has ended and the system keeps a picture of every Cost Center with a budget of the year
  * (what it spent, holds and has waiting, the forecast of the end of the year and the light); the picture is never changed and the data is never locked. Finance
  * and the spending approver read every period; a manager reads the line of the Cost Center of their own department.
  */
@@ -50,12 +50,12 @@ export class BudgetReviewController {
 
   @Post()
   @RequireRoles('FINANCE')
-  @ApiOperation({ operationId: 'budgetReviewPeriodClose', summary: 'Close a month that has ended' })
+  @ApiOperation({ operationId: 'budgetReviewPeriodClose', summary: 'Close a quarter that has ended' })
   @ApiSuccessResponse(ReviewPeriodResponseDto, {
     status: HttpStatus.CREATED,
     message: 'BUDGET_REVIEW.CLOSED',
     description:
-      'The seat-months of the month are worked out and the picture of the month is kept: for every Cost Center with an effective budget of the year its budget, what it spent, holds and has waiting, what is left, the difference k of its invoices, the price increase already known, the forecast of the end of the year, the pace and the light, and the figures of the company with the line of the shared pool against its reserve. March, June and September are the quarterly review. The picture is never changed; an invoice that comes later is read in the next month.',
+      'Only a quarter is reviewed: `month` is its last month, 3, 6 or 9 (December is not closed here: the year is closed on 01/01). The seat-months of the three months of the quarter are worked out again and the picture is kept as of the end of that month: for every Cost Center with an effective budget of the year its budget, what it spent, holds and has waiting, what is left, the difference k of its invoices, the price increase already known, the forecast of the end of the year, the pace and the light, and the figures of the company with the line of the shared pool against its reserve. The period is of kind QUARTER and waits for the explanations of the departments. The picture is never changed; an invoice that comes later is read in the next quarter. Between two quarters, GET /budget-review-figures reads the figures and the lights at any time.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
@@ -67,14 +67,19 @@ export class BudgetReviewController {
     {
       status: HttpStatus.CONFLICT,
       description:
-        'The month was closed already (BUDGET_REVIEW.PERIOD_EXISTS), or its seat-months could not all be worked out and nothing was closed (BUDGET_REVIEW.SEAT_MONTHS_NOT_READY).',
+        'The month was closed already (BUDGET_REVIEW.PERIOD_EXISTS), or the seat-months of the three months could not all be worked out and nothing was closed (BUDGET_REVIEW.SEAT_MONTHS_NOT_READY, `details.subscriptionIds` when they are known).',
       examples: [EXAMPLES.PERIOD_EXISTS, EXAMPLES.SEAT_MONTHS_NOT_READY],
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The body is invalid (VALIDATION_ERROR), the month has not ended (BUDGET_REVIEW.MONTH_NOT_ENDED), or the year has no effective budget to review (BUDGET_REVIEW.NO_BUDGET_FOR_YEAR).',
-      examples: [VALIDATION_EXAMPLE, EXAMPLES.MONTH_NOT_ENDED, EXAMPLES.NO_BUDGET_FOR_YEAR],
+        'The body is invalid (VALIDATION_ERROR), the month closes no quarter (BUDGET_REVIEW.NOT_A_QUARTER_MONTH, `details.month` and `details.quarterMonths`; checked first), the month has not ended (BUDGET_REVIEW.MONTH_NOT_ENDED), or the year has no effective budget to review (BUDGET_REVIEW.NO_BUDGET_FOR_YEAR).',
+      examples: [
+        VALIDATION_EXAMPLE,
+        EXAMPLES.NOT_A_QUARTER_MONTH,
+        EXAMPLES.MONTH_NOT_ENDED,
+        EXAMPLES.NO_BUDGET_FOR_YEAR,
+      ],
     },
   )
   async close(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Body() body: CreateReviewPeriodBodyDto) {
