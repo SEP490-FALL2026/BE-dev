@@ -29,3 +29,6 @@ Tiếp theo `../coordinator-2026-12-04/DECISIONS.md`. Nghiên cứu: Docs `Resea
   trước demo đã merge). Khác Prompt 4+6 (sau demo, audit đủ ma trận ca): gói này tập trung **đường demo** (happy case của MF-1…MF-5 + flow phụ dùng trong demo)
   và **tính nhất quán seed `shared-demo-v5`** với code `dev` sau merge. Lỗi tìm được ⟹ prompt sửa cho coder ⟹ CI ⟹ PR ⟹ deploy + `seed:reset`.
 - Lane coder: Neon = đổi gói; Codex hoặc Claude Code Sonnet = ngân sách gọn; lane còn lại dự phòng.
+- **Ngân sách gọn — sửa (Owner 03/12):** H5 **bỏ điều kiện seat Trống > 30 ngày**; việc kho cho IT chỉ sinh khi **tỷ lệ chi phí seat/khóa Trống > 10 %**
+  (`QĐ-103k`), giữ cảnh báo Finance khi dòng kho vượt Dự phòng kho. **Không cắt khối lượng SPEC**: Owner chạy 2–3 chat Neon song song ⟹ PLAN chia lane không
+  trùng file.
