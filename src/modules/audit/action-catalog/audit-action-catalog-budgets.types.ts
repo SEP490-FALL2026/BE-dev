@@ -211,4 +211,16 @@ export const BUDGET_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     module: 'budgets',
     resourceTypes: ['SUBSCRIPTION'],
   },
+  {
+    action: 'STOCK_IDLE_TASK.DONE',
+    label: 'Ghi kết quả việc kho chi phí trống',
+    module: 'budgets',
+    resourceTypes: ['STOCK_IDLE_TASK'],
+  },
+  {
+    action: 'STOCK_IDLE_TASK.OPENED',
+    label: 'Mở việc kho do chi phí trống vượt ngưỡng',
+    module: 'budgets',
+    resourceTypes: ['STOCK_IDLE_TASK'],
+  },
 ];

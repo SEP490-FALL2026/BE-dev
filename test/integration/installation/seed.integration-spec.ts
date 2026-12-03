@@ -9,6 +9,7 @@ import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
 import type { FetchLike } from '../../../src/cli/seed/demo-api-client';
 import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
+import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
 import { R52_STATES, requestStatesWithoutR52, SHARED_DEMO_V5_REQUEST_STATES } from '../../support/seed-demo-v5-states';
@@ -44,6 +45,7 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
       args: args(mode, options.args),
       secrets,
       accounts: demo.get(DemoAccountsApi),
+      stockTasks: demo.get(LocalDemoStockIdleTaskApi),
       fetch: options.fetch,
     });
   const refusalOf = (outcome: DemoRunOutcome): string => ('refused' in outcome ? outcome.refused : 'not refused');
@@ -129,6 +131,7 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
       args: args('apply'),
       secrets: { ...secrets, superAdminPassword: 'not the super admin password' },
       accounts: demo.get(DemoAccountsApi),
+      stockTasks: demo.get(LocalDemoStockIdleTaskApi),
     });
     expect(refusalOf(wrongPassword)).toContain('refused the Super Admin password');
     expect(refusalOf(await run('apply', { args: { fixture: 'shared-demo-v9' } }))).toContain('Unknown fixture');

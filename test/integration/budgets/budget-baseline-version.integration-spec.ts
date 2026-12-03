@@ -90,7 +90,7 @@ describe('a version built from the baseline (integration, real PostgreSQL)', () 
     await h.stop();
   });
 
-  it('builds the version from the baseline with one figure for the year: the base is what the Cost Center carries into it, the reserve its share, and no line (QĐ-111bb, T-BG2)', async () => {
+  it('builds the version from the baseline with one figure for the year: the base is what the Cost Center carries into it, a reserve of 0 when Finance types none, and no line (QĐ-111bb, T-BG2; budget-lite H1)', async () => {
     const department = await headless();
     await holdSeats(department, 6);
     carriedOver.set(department.unitId, 10n * 1_000_000n * 12n + 3_000_000n);
@@ -101,7 +101,7 @@ describe('a version built from the baseline (integration, real PostgreSQL)', () 
       origin: 'BASELINE_NO_PROPOSAL',
       proposalId: null,
       base: { amount: '123000000' },
-      reserve: { amount: '12300000' },
+      reserve: { amount: '0' },
       carriedOverNextYear: { amount: '123000000' },
       belowCarriedOver: false,
       carriedOverShortfall: { amount: '0' },
@@ -118,7 +118,7 @@ describe('a version built from the baseline (integration, real PostgreSQL)', () 
       await create({
         ...baselineBody(department),
         base: h.money(40_000_000),
-        reservePercent: 5,
+        reserve: h.money(2_000_000),
         reserveReason: 'A lean year',
       }).expect(201),
     ).version;
@@ -164,7 +164,9 @@ describe('a version built from the baseline (integration, real PostgreSQL)', () 
       carriedOver.set(department.unitId, 900_000_000n);
 
       const made = h.dataOf<VersionBody>(
-        await create({ ...baselineBody(department), base: h.money(850_000_000), reservePercent: 10 }).expect(201),
+        await create({ ...baselineBody(department), base: h.money(850_000_000), reserve: h.money(85_000_000) }).expect(
+          201,
+        ),
       ).version;
 
       expect(made.reserve.amount).toBe('85000000');
@@ -179,7 +181,9 @@ describe('a version built from the baseline (integration, real PostgreSQL)', () 
       carriedOver.set(department.unitId, 900_000_000n);
 
       const made = h.dataOf<VersionBody>(
-        await create({ ...baselineBody(department), base: h.money(800_000_000), reservePercent: 10 }).expect(201),
+        await create({ ...baselineBody(department), base: h.money(800_000_000), reserve: h.money(80_000_000) }).expect(
+          201,
+        ),
       ).version;
 
       expect(made).toMatchObject({ belowCarriedOver: true, carriedOverShortfall: { amount: '20000000' } });
@@ -424,12 +428,12 @@ describe('a version built from the baseline (integration, real PostgreSQL)', () 
     const bodies: [object, string, string][] = [
       [{ source: 'BASELINE', costCenterId: department.unitId }, 'invalid_type', 'year'],
       [{ ...baselineBody(department), proposalId }, 'unrecognized_keys', ''],
-      // The figures are Finance's to give on either source (QĐ-111ac); the reserve is an amount or a share, not both.
-      [{ ...baselineBody(department), reserve: h.money(1), reservePercent: 10 }, 'custom', 'reservePercent'],
+      // The figures are Finance's to give on either source (QĐ-111ac); the reserve is an amount, a share is no field any more (budget-lite H1).
+      [{ ...baselineBody(department), reserve: h.money(1), reservePercent: 10 }, 'unrecognized_keys', ''],
       [{ ...baselineBody(department), quarters: null }, 'unrecognized_keys', ''],
       [{ proposalId, base: h.money(1), year: h.year }, 'unrecognized_keys', ''],
       [{ proposalId, base: h.money(1), costCenterId: department.unitId }, 'unrecognized_keys', ''],
-      [{ proposalId, base: h.money(1), reservePercent: 101 }, 'too_big', 'reservePercent'],
+      [{ proposalId, base: h.money(1), reservePercent: 101 }, 'unrecognized_keys', ''],
       [{ source: 'OTHER', proposalId, base: h.money(1) }, 'invalid_union', 'source'],
     ];
 

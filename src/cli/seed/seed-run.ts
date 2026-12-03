@@ -1,3 +1,7 @@
+import type {
+  LocalDemoStockIdleTask,
+  LocalDemoStockIdleTaskApi,
+} from '../../modules/budgets/public/local-demo-stock-idle-task.api';
 import { INSTALLATION } from './fixture/shared-demo-v5/installation';
 import { seedSecretsProblem } from './seed-secrets';
 import type { FinanceApi } from '../../modules/finance/public/finance.api';
@@ -26,6 +30,8 @@ export interface DemoRunInput {
   secrets: DemoSecrets;
   accounts: DemoAccountsApi;
   finance?: FinanceApi;
+  /** Opens the stock idle tasks of the dataset; absent in a run that has no such writer. */
+  stockTasks?: LocalDemoStockIdleTaskApi;
   signingChallenges?: LocalDemoSigningChallengeApi;
   outboxReader?: LocalDemoOutboxReaderApi;
   fetch?: FetchLike;
@@ -229,6 +235,11 @@ async function proveSameInstallation(
   }
 }
 
+const stockTaskWriter =
+  (writer: LocalDemoStockIdleTaskApi, organizationId: string) =>
+  (task: LocalDemoStockIdleTask): Promise<boolean> =>
+    writer.open(organizationId, task);
+
 function context(
   input: DemoRunInput,
   fixture: DemoFixture,
@@ -260,6 +271,7 @@ function context(
         input.accounts.backdatePlacement(facts.organizationId, employeeCode, days, attribution),
       markClosedSeatMonths: (year, upToMonth, subscriptionIds) =>
         input.accounts.markClosedSeatMonths(facts.organizationId, year, upToMonth, subscriptionIds),
+      ...(input.stockTasks ? { openStockIdleTask: stockTaskWriter(input.stockTasks, facts.organizationId) } : {}),
       readSigningCode: async (challengeId) => {
         if (input.signingChallenges && input.outboxReader) {
           const outboxId = await input.signingChallenges.findOutboxId(challengeId);

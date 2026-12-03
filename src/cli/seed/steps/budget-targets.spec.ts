@@ -222,7 +222,7 @@ describe('the base counted for the light a department must show (baseFor, SPEC S
   it('asks the reserve the fixture names for Finance and the default for the others, and asks nothing of a department without a light', () => {
     expect(baseFor(LIGHTS, 'FIN', '2026-11-17')).toMatchObject({ reservePercent: 60 });
     expect(baseFor(LIGHTS, 'ENG', '2026-11-17')).toMatchObject({ reservePercent: 10 });
-    expect(baseFor(F, 'ITO', '2026-11-17')).toMatchObject({ reservePercent: 10 });
+    expect(baseFor(F, 'ITO', '2026-11-17')).toMatchObject({ reservePercent: 0 });
     for (const department of ['ENG', 'DES', 'FIN']) expect(baseFor(F, department, '2026-11-17')).toBeNull();
   });
 
@@ -287,7 +287,7 @@ describe('the base counted for the light a department must show (baseFor, SPEC S
         const chosen = tight?.base ?? baseFor(F, entry.department, today)?.base ?? Number(entry.base);
         const pct = tight?.reservePercent ?? entry.reserve?.percent ?? 10;
 
-        return sum + BigInt(chosen) + (BigInt(chosen) * BigInt(pct)) / 100n;
+        return sum + BigInt(chosen) + (BigInt(chosen) * BigInt(Math.round(pct * 100))) / 10_000n;
       }, 0n);
       expect(totalWithReserve).toBeLessThanOrEqual(BigInt(F.cycle.annualCeiling) - BigInt(F.cycle.sharedPoolReserve));
     }

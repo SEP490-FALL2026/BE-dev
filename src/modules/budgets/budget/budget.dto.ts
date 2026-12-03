@@ -69,30 +69,15 @@ const versionFigures = {
   }),
   reserve: money.meta({
     description:
-      'The reserve as an amount; not with reservePercent. An amount that is not the default share of the base asks a reason when the version is sent.',
+      'The reserve as an amount. A version made without one has a reserve of 0: the department then has no reserve and a request over its base is blocked (OVER_RESERVE). An edit that leaves it out keeps the reserve.',
   }),
-  reservePercent: z.number().int().min(0).max(100).meta({
-    description:
-      'The reserve as a share of the base, in whole percent; not with reserve. The default share when neither is given. A share that is not the default asks reserveReason when the version is sent.',
-  }),
-  /** Why the reserve is not the default share of the base; asked when the version is sent (`US-06-09` AC-30). */
+  /** An optional note on the reserve; never required (budget-lite H1). */
   reserveReason: text(REASON_MAX),
-};
-/** The reserve is an amount or a share, not both (`QĐ-111ac`). */
-const oneReserve = (body: { reserve?: unknown; reservePercent?: unknown }, ctx: z.RefinementCtx) => {
-  if (body.reserve !== undefined && body.reservePercent !== undefined) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['reservePercent'],
-      message: 'Give the reserve as an amount or as a share, not both.',
-    });
-  }
 };
 /** The figures Finance may give when a version is made: all optional, the base filled in with what is carried over. */
 const newVersionFigures = {
   base: versionFigures.base.optional(),
   reserve: versionFigures.reserve.optional(),
-  reservePercent: versionFigures.reservePercent.optional(),
   reserveReason: versionFigures.reserveReason.optional(),
 };
 /** A first version from the proposal that waits for Finance (`source` PROPOSAL, the default). */
@@ -113,22 +98,18 @@ const baselineVersionBody = z.strictObject({
  * baseline when the department has no proposal at the deadline (`source` BASELINE, `QĐ-111bb`). A field of the other source is a 422
  * `unrecognized_keys`.
  */
-export const versionBodySchema = z
-  .discriminatedUnion('source', [proposalVersionBody, baselineVersionBody])
-  .superRefine(oneReserve);
+export const versionBodySchema = z.discriminatedUnion('source', [proposalVersionBody, baselineVersionBody]);
 export const versionPatchSchema = z
   .strictObject({
     base: versionFigures.base,
     /** Why the base is changed: required when `base` differs from the one the draft has (`QĐ-100v`). */
     baseReason: text(REASON_MAX),
     reserve: versionFigures.reserve,
-    reservePercent: versionFigures.reservePercent,
-    /** `null` takes the reason away: the reserve is the default share again, or is sent with another reason. */
+    /** `null` takes the note away. */
     reserveReason: versionFigures.reserveReason.nullable(),
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, { message: 'Give at least one field.' })
-  .superRefine(oneReserve)
   .meta({ minProperties: 1, description: 'Give at least one field.' });
 
 export const pageQuery = {
@@ -226,10 +207,8 @@ const versionSchema = z.strictObject({
   /** Where the version came from: the head's proposal, or the baseline Finance built when nobody headed the department (`QĐ-100h`). */
   origin: z.enum(['PROPOSAL', 'BASELINE_NO_HEAD', 'BASELINE_NO_PROPOSAL', 'ADJUSTMENT']),
   reserve: moneyView,
-  /** The share of the base the reserve was made with: the default of the organization, or the share Finance chose; null for a version made before `QĐ-98`. */
+  /** The share of the base the reserve was made with, kept for the versions written before budget-lite H1; null for every new version. */
   reservePercent: z.number().int().nullable(),
-  /** The reserve the default share of the organization gives for the base now; Finance sees it and may differ, with a reason (asked when the version is sent). */
-  defaultReserve: moneyView.nullable(),
   reserveReason: z.string().nullable(),
   total: moneyView,
   reason: z.string().nullable(),

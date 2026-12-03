@@ -296,8 +296,9 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 484 with decision-analysis feedback (W5a B9).
       // 486 with two invoice-reading routes (W5a B11): 482 + 4 in all for wave 5.
       // 488 with invoice-one-touch: purchaseInvoiceConfirmationChallengeCreate (B8) and exchangeRateList (B5).
-      // 492 with four evidence-file reads.
-      expect(operations).toHaveLength(492);
+      // 491 with budget-lite stock: stockReviewList, stockIdleTaskList, stockIdleTaskOutcome.
+      // 495 with four evidence-file reads.
+      expect(operations).toHaveLength(495);
       expect(missing).toEqual([]);
     });
 

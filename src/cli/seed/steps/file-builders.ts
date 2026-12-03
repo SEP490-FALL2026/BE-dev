@@ -58,7 +58,7 @@ export interface Bm10Header {
   preparedOn: string;
   /** The amount the head asks for the year: the total of the table is this number. */
   requestedAmount: number;
-  /** The default share of reserve (`BUDGET_RESERVE_DEFAULT_PERCENT`), read from the API, never guessed. */
+  /** The share of reserve the head proposes in the file (the seed's own share: the system has no default, budget-lite H1). */
   reservePercent: number;
 }
 
@@ -186,7 +186,7 @@ export interface VersionFigures {
   year: number;
   versionNumber: number;
   proposedBase: number;
-  /** The default share the proposal's reserve was worked out with (`BUDGET_RESERVE_DEFAULT_PERCENT`). */
+  /** The share the proposal's reserve was worked out with. */
   proposedPercent: number;
   /** What `GET /budget-versions/{id}` says right before the file is built. */
   agreedBase: number;

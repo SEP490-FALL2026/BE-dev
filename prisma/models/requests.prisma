@@ -712,11 +712,13 @@ model RequestBudgetCheck {
   offPlan           Boolean            @map("off_plan")
   // What the check says (BR-MF1-06g); null only for a check made before (read from its code), never null for a new one (CHECK).
   outcome           BudgetCheckOutcome?
-  // Why it is blocked: OVER_RESERVE, NO_APPROVED_BUDGET, PRICE_EXPIRED; every reason that applies (US-06-12 AC-9).
+  // Why it is blocked: OVER_RESERVE, NO_APPROVED_BUDGET, PRICE_EXPIRED, RESERVE_DRAW_OVER_CAP; every reason that applies (US-06-12 AC-9).
   blockReasons      String[]           @default([]) @map("block_reasons")
   // How much the cost is over what is left of the base (uses the reserve, or blocked for being over the reserve); how much over the reserve.
   overBaseByMinor   BigInt?            @map("over_base_by_minor")
   overByMinor       BigInt?            @map("over_by_minor")
+  // What the first check (trigger SUBMISSION) took from the reserve; null on a check made again, which never judges the cap (budget-lite H2).
+  reserveDrawMinor  BigInt?            @map("reserve_draw_minor")
   // The Cost Center the check read: the current one of the department (M-12). Null for a check made before.
   costCenterId      String?            @map("cost_center_id") @db.Uuid
   currency          String             @db.Char(3)

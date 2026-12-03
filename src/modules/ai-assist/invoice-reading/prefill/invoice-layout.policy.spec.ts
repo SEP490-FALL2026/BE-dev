@@ -137,6 +137,11 @@ describe('invoice-layout.policy (B4)', () => {
       expect(res.classified.map((c) => c.kind)).toEqual(sample.expected.lineKinds);
       expect(res.layout).toEqual(sample.expected.layouts);
       expect(res.warnings).toEqual(sample.expected.warnings);
+      if (sample.id === 'EV-11') {
+        expect(mapped.fields.currency).toEqual({ value: 'CAD', status: 'VERIFIED' });
+        expect(res.layout).toEqual(['D1', 'D8']);
+        expect(res.warnings).toEqual([]);
+      }
       if (sample.expected.prefillBody) {
         const prefill = buildInvoicePrefill({
           result: mapped,

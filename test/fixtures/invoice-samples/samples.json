@@ -366,7 +366,7 @@
     "id": "EV-11",
     "constructed": false,
     "vendor": "Ambiguous Currency Vendor",
-    "description": "D1 ambiguous $ with CAD -> CURRENCY_UNKNOWN",
+    "description": "D1+D8 CAD explicitly printed beside $",
     "text": "AMB-EV11 2026-12-01 Currency CAD $ 50.00\nTeam Plan 5 10.00 50.00 2026-12",
     "locale": "en",
     "textSource": "PDF_TEXT",
@@ -378,7 +378,7 @@
         "vendorInvoiceNumber": { "text": "AMB-EV11" },
         "issuedOn": { "text": "2026-12-01" },
         "sellerName": null,
-        "currency": { "text": "$" },
+        "currency": { "text": "CAD" },
         "subtotal": { "text": "50.00" },
         "taxTotal": null,
         "total": { "text": "50.00" },
@@ -388,7 +388,7 @@
         { "description": { "text": "Team Plan" }, "quantity": { "text": "5" }, "unitPrice": { "text": "10.00" }, "period": { "text": "2026-12" }, "amount": { "text": "50.00" } }
       ]
     },
-    "expected": { "layouts": ["D1"], "lineKinds": ["PLAN"], "currency": null, "subtotal": "50", "taxTotal": null, "total": "50", "warnings": [] }
+    "expected": { "layouts": ["D1", "D8"], "lineKinds": ["PLAN"], "currency": "CAD", "subtotal": "50", "taxTotal": null, "total": "50", "warnings": [] }
   },
   {
     "id": "EV-12",

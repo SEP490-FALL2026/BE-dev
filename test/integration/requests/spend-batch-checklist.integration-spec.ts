@@ -128,7 +128,7 @@ describe('the checklist of the reserve confirmed in a batch (integration, real P
     it('keeps the answers once for each request whose confirmation was applied, and none for one that was ignored', async () => {
       const { u } = await unit();
       const within = await h.paidRequest(u, plan, { amount: 5 * M });
-      const reserve = await h.paidRequest(u, plan, { amount: 45 * M });
+      const reserve = await h.paidRequest(u, plan, { amount: 37 * M });
 
       const response = await h
         .sendOn([within, reserve], u.head.account, [
@@ -155,7 +155,7 @@ describe('the checklist of the reserve confirmed in a batch (integration, real P
     it('keeps one set of answers for each request confirmed, the same answers in each', async () => {
       const { u } = await unit();
       const first = await h.paidRequest(u, plan, { amount: 41 * M });
-      const second = await h.paidRequest(u, plan, { amount: 3 * M });
+      const second = await h.paidRequest(u, plan, { amount: 2 * M });
 
       const response = await h
         .sendOn([first, second], u.head.account, [
@@ -173,7 +173,7 @@ describe('the checklist of the reserve confirmed in a batch (integration, real P
   describe('the reserve confirmed on its own route (step 1.6)', () => {
     /** A request that uses the reserve, sent on without a line of reason: it waits in the queue of its head. */
     const usingReserve = async (u: Unit): Promise<string> => {
-      const id = await h.paidRequest(u, plan, { amount: 45 * M });
+      const id = await h.paidRequest(u, plan, { amount: 42 * M });
       const [item] = results(await h.sendOn([id], u.head.account).expect(201));
       expect(item.outcome).toBe('AWAITING_RESERVE_CONFIRMATION');
 

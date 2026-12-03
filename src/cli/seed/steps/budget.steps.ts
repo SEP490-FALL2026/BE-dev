@@ -4,7 +4,14 @@ import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoBudget } from '../fixture/demo-fixture.types';
 import { yesChecklist } from './checklist-kit';
 import { proposalFile, versionFile } from './budget-files';
-import { baseFor, lastClosedMonth, nextYearBaselineAmount, tightBaseFor, tightPlanFor } from './budget-targets';
+import {
+  DEFAULT_RESERVE_PERCENT,
+  baseFor,
+  lastClosedMonth,
+  nextYearBaselineAmount,
+  tightBaseFor,
+  tightPlanFor,
+} from './budget-targets';
 import { subscriptionPrimaryPlan } from './catalog.steps';
 import { uploadBudgetFile } from './file-kit';
 import { financePerson, money } from './finance-kit';
@@ -131,13 +138,16 @@ async function prepareTurn(ctx: DemoRunContext, finance: string, plan: YearPlanE
   if (plan.stage === 'PROPOSAL_SUBMITTED') return { done: true, action: null };
   if (proposal.state !== 'SUBMITTED') return { done: false, action: null };
 
+  // The reserve is typed as an amount (budget-lite H1): the share the plan fixes (tight or lit), else the fixture's own, else the seed's.
+  const share = plan.reserve ?? ctx.fixture.budgets.find((entry) => entry.department === plan.department)?.reserve;
+  const reserve = Math.round((Number(plan.base) * (share?.percent ?? DEFAULT_RESERVE_PERCENT)) / 100);
+
   return act(ctx, 'Finance lập phiên bản', () =>
     ctx.api.call(finance, 'POST', '/budget-versions', {
       proposalId: proposal.id,
       base: money(plan.base),
-      ...(plan.reserve
-        ? { reservePercent: plan.reserve.percent, reserveReason: `${tag(ctx, 'RESERVE')} ${plan.reserve.reason}` }
-        : {}),
+      reserve: money(String(reserve)),
+      ...(share ? { reserveReason: `${tag(ctx, 'RESERVE')} ${share.reason}` } : {}),
     }),
   );
 }

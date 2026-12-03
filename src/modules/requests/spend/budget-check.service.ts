@@ -106,7 +106,7 @@ export class BudgetCheckService {
 
     const costCenter = await this.costCenterOf(tx, request, trigger);
     if (costCenter.id !== null) await this.checks.lockBudgetYears(tx, costCenter.id, this.bindingYears(request));
-    const computed = await this.computeOn(tx, request, today, costCenter, scope);
+    const computed = await this.computeOn(tx, request, today, costCenter, trigger, scope);
     if (computed.status === 'NOT_CHECKABLE') return computed;
 
     const { result } = computed;
@@ -120,6 +120,7 @@ export class BudgetCheckService {
       blockReasons: result.blockReasons,
       overBaseByMinor: result.overBaseByMinor,
       overByMinor: result.overByMinor,
+      reserveDrawMinor: result.reserveDrawMinor,
       costCenterId: computed.costCenterId,
       currency: computed.currency,
       bindingTotalMinor: computed.bindingTotalMinor,
@@ -148,7 +149,7 @@ export class BudgetCheckService {
     if (repriced === null) return { status: 'NOT_CHECKABLE', reason: 'PRICE_MISSING' };
     const costCenter = await this.costCenterOf(tx, request, trigger);
 
-    return this.computeOn(tx, { ...request, pricing: repriced }, today, costCenter, scope);
+    return this.computeOn(tx, { ...request, pricing: repriced }, today, costCenter, trigger, scope);
   }
 
   /**
@@ -274,6 +275,7 @@ export class BudgetCheckService {
     request: AccessRequestRecord,
     today: BusinessDate,
     costCenter: CostCenterRead,
+    trigger: CheckTrigger,
     scope?: CheckScope,
   ): Promise<Computed> {
     const { pricing } = request;
@@ -295,6 +297,7 @@ export class BudgetCheckService {
     const result = checkBudget({
       slice: { year, costMinor, budget, pendingMinor },
       priceExpired: quoteValidUntil !== null && quoteValidUntil < today,
+      ...(await this.reserveCapOf(tx, request, trigger, costCenter.id, year, today)),
     });
 
     return {
@@ -303,6 +306,35 @@ export class BudgetCheckService {
       currency: cost.currency,
       bindingTotalMinor: costMinor,
       costCenterId: costCenter.id,
+    };
+  }
+
+  /**
+   * Whether this check judges the cap of the reserve (Owner 03/12, Q-9 = B and Q-10 = B): only the first check of a request, a submission of
+   * one that never passed a submission; a check made again never does. When it does, the earlier items of its ticket count too. Called
+   * after the lock of the Cost Center and the year, so two requests sent at once are judged one after the other.
+   */
+  private async reserveCapOf(
+    tx: DbTx,
+    request: AccessRequestRecord,
+    trigger: CheckTrigger,
+    costCenterId: string | null,
+    year: number,
+    today: BusinessDate,
+  ): Promise<{ applyReserveCap: boolean; earlierTicketCostMinor?: bigint }> {
+    const applyReserveCap = trigger === 'SUBMISSION' && !(await this.checks.hasPassedSubmission(tx, request.id));
+    if (!applyReserveCap || !request.ticket || costCenterId === null) return { applyReserveCap };
+
+    return {
+      applyReserveCap,
+      earlierTicketCostMinor: await this.checks.earlierTicketCost(tx, {
+        requestId: request.id,
+        ticketId: request.ticket.id,
+        position: request.ticket.position,
+        costCenterId,
+        year,
+        currentYear: fiscalYearOf(today),
+      }),
     };
   }
 

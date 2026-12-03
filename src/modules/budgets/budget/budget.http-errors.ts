@@ -332,7 +332,6 @@ export const BUDGET_ERROR_EXAMPLES = {
   CYCLE_NOT_OPEN: example(new BudgetCycleNotOpenError(2027)),
   CYCLE_NOT_LOCKED: example(new BudgetCycleNotLockedError(2027)),
   CURRENCY_NOT_REPORTING: example(new BudgetCurrencyError('USD', 'VND')),
-  RESERVE_REASON_REQUIRED: example(new BudgetReasonRequiredError('RESERVE')),
   // Not shown yet: two writers at once answer the same code with the message given for the unique index above.
   PROPOSAL_ALREADY_OPEN: example(new BudgetProposalOpenError('<proposal-id>')),
   PROPOSAL_CANNOT_WITHDRAW: example(new BudgetProposalStateError('WITHDRAW', 'REVIEWED')),

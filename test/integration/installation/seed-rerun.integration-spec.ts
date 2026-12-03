@@ -10,7 +10,9 @@ import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
 import type { FetchLike } from '../../../src/cli/seed/demo-api-client';
 import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
+import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
 import { UsageRulesSweeper } from '../../../src/modules/optimization/usage-rules/usage-rules.job';
+import { BudgetReviewSweeper } from '../../../src/modules/budgets/review/budget-review.job';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
 import { PgRelay } from '../../support/pg-relay';
@@ -38,8 +40,9 @@ const EXPECTED_COUNTS = {
     WAITING_CONTROLLED: 3,
     AWAITING_IT_ASSESSMENT: 2,
     IT_REJECTED: 2,
-    AWAITING_SPEND_SUBMISSION: 7,
-    AWAITING_SPEND_DECISION: 3,
+    // budget-lite H2: RC1 and RC3 blocked by the cap of the reserve stay with their head, RC2 waits for the spending approver.
+    AWAITING_SPEND_SUBMISSION: 9,
+    AWAITING_SPEND_DECISION: 4,
     AWAITING_EXECUTION: 5,
     EXECUTING: 2,
     COMPLETED: 9,
@@ -50,8 +53,11 @@ const EXPECTED_COUNTS = {
   },
   groupRequests: { COMPLETED: 1, AWAITING_SPEND_SUBMISSION: 1, AWAITING_SPEND_DECISION: 1 },
   drafts: { GRANT: 2, GROUP_GRANT: 1 },
-  tickets: { tickets: 3, items: 6 },
-  spendQueue: { NONE: 3, USES_RESERVE: 2, BLOCKED: 2 },
+  tickets: { tickets: 4, items: 8 },
+  spendQueue: { NONE: 3, USES_RESERVE: 2, BLOCKED: 4 },
+  blockedByTheReserveCap: 2,
+  // budget-lite H5: the stock tasks of the month that ended, one of the two open past its due day.
+  stockIdleTasks: { OPEN: 2, DONE: 2 },
   overrides: 5,
   revocationsOfTheLeaver: 3,
   retiredApplications: 1,
@@ -134,7 +140,13 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     secretsStdin: true,
   });
   const run = (mode: 'plan' | 'apply', fetch?: FetchLike): Promise<DemoRunOutcome> =>
-    runSeed({ args: args(mode), secrets, accounts: demo.get(DemoAccountsApi), fetch });
+    runSeed({
+      args: args(mode),
+      secrets,
+      accounts: demo.get(DemoAccountsApi),
+      stockTasks: demo.get(LocalDemoStockIdleTaskApi),
+      fetch,
+    });
   const reportOf = (outcome: DemoRunOutcome) => {
     if ('refused' in outcome) throw new Error(`refused: ${outcome.refused}`);
     return outcome.report;
@@ -226,6 +238,13 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
            LEFT JOIN LATERAL (SELECT c.outcome FROM request_budget_checks c WHERE c.request_id = r.id ORDER BY c.number DESC LIMIT 1) o ON true
           WHERE r.state = 'AWAITING_SPEND_SUBMISSION' AND r.type <> 'GROUP_GRANT' GROUP BY 1`,
       ),
+      // The Requests blocked by nothing but the cap of the reserve (budget-lite H2): the amount itself the reserve could hold.
+      blockedByTheReserveCap: await one(
+        `SELECT count(*) AS n FROM access_requests r
+           JOIN LATERAL (SELECT c.block_reasons FROM request_budget_checks c WHERE c.request_id = r.id ORDER BY c.number DESC LIMIT 1) last ON true
+          WHERE last.block_reasons::text = '{RESERVE_DRAW_OVER_CAP}'`,
+      ),
+      stockIdleTasks: await grouped(`SELECT state::text AS k, count(*) AS n FROM stock_idle_tasks GROUP BY 1`),
       overrides: await one(
         `SELECT count(*) AS n FROM audit_events WHERE action = 'ACCESS_REQUEST.CROSS_CHECK_OVERRIDDEN'`,
       ),
@@ -328,8 +347,12 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     const outboxKeyId = 'test';
     const outboxKey = Buffer.alloc(32, 0x5a).toString('base64');
     ctx = await createHttpTestApp({
-      // The five-minute sweep must not rewrite seat snapshots between seed reruns; the seed still runs the real rules via API.
-      providerOverrides: [seedStorage.override, { token: UsageRulesSweeper, useValue: {} }],
+      // The five-minute sweeps must not rewrite seat snapshots or open stock tasks between seed reruns; the seed still runs the real rules via API.
+      providerOverrides: [
+        seedStorage.override,
+        { token: UsageRulesSweeper, useValue: {} },
+        { token: BudgetReviewSweeper, useValue: {} },
+      ],
       // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
       env: { AI_ANALYSIS_LOOP_ENABLED: '1', OUTBOX_PAYLOAD_KEY_ID: outboxKeyId, OUTBOX_PAYLOAD_KEY: outboxKey },
     });

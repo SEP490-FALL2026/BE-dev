@@ -5,6 +5,8 @@ import { SHARED_DEMO_V5 } from './fixture/shared-demo-v5';
 import { ASSET_STEPS } from './steps/assets.steps';
 import { BASELINE_STEPS } from './steps/baseline.steps';
 import { BUDGET_ADJUSTMENT_STEPS } from './steps/budget-adjustments.steps';
+import { budgetLiteCapSteps } from './steps/budget-lite-cap.steps';
+import { BUDGET_LITE_STOCK_STEPS } from './steps/budget-lite-stock.steps';
 import { budgetSteps } from './steps/budget.steps';
 import { CATALOG_EXTRA_STEPS } from './steps/catalog-extra.steps';
 import { CATALOG_STEPS } from './steps/catalog.steps';
@@ -123,6 +125,9 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     pick('budget.cycles'),
     ...budgetSteps(),
     ...requestSteps(fixture.requests.filter((request) => request.target !== 'CANCELLED')),
+    // budget-lite H2: the two Requests blocked by the cap of the reserve are judged on what the Requests above left of DES, before anything moves its
+    // figures (returns, departures, the transfer of the adjustments).
+    ...budgetLiteCapSteps(),
     ...RETURN_STEPS,
     ...SAAS_ISSUE_STEPS,
     ...draftSteps(),
@@ -144,6 +149,8 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     // again changes the version every checklist answers, so it comes after every decision of the dataset.
     ...DEMO_DOCUMENT_STEPS,
     ...afterRequests([...BUDGET_ADJUSTMENT_STEPS, ...DEMO_STEPS], fixture),
+    // budget-lite H4, H5: the stock review and the stock tasks read what the dataset holds at the end.
+    ...BUDGET_LITE_STOCK_STEPS,
     ...POLICY_ACK_STEPS,
   ];
 }

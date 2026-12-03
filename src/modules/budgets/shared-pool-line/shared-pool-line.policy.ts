@@ -81,6 +81,43 @@ export function heldSeatDaysOf(
   return BigInt(total);
 }
 
+/** Seats held on `day`: from `heldFrom` and before `heldUntil`. Pure. */
+export function countHeldOnDay(seats: readonly HeldSeatInterval[], day: BusinessDate): number {
+  let count = 0;
+  for (const seat of seats) {
+    if (seat.heldFrom <= day && (seat.heldUntil === null || day < seat.heldUntil)) {
+      count += 1;
+    }
+  }
+
+  return count;
+}
+
+/** One line of a subscription on the days of a month: what it bought each day, its vendor minimum, and the seats held on its plan. */
+export interface VacancyLine {
+  purchasedOn: (day: BusinessDate) => number | null;
+  minimumSeats: number | null;
+  held: readonly HeldSeatInterval[];
+}
+
+/** Days in a row up to the last day of the month with at least one seat free beyond the vendor minimum, over every line. `days` ascending. Pure. */
+export function trailingVacantDays(days: readonly BusinessDate[], lines: readonly VacancyLine[]): number {
+  let count = 0;
+  for (let i = days.length - 1; i >= 0; i -= 1) {
+    const day = days[i];
+    let free = 0;
+    for (const line of lines) {
+      const bought = line.purchasedOn(day);
+      if (bought === null) continue;
+      free += Math.max(0, bought - Math.max(countHeldOnDay(line.held, day), line.minimumSeats ?? 0));
+    }
+    if (free < 1) break;
+    count += 1;
+  }
+
+  return count;
+}
+
 /** Number of days in the calendar month containing `month`. */
 export function daysInCalendarMonth(month: BusinessDate): number {
   const { start, nextStart } = monthBoundsOf(month);

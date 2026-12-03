@@ -29,7 +29,7 @@ describe('BR-MF1-02 one-step reserve, supplementary files and a price left outsi
 
   it('BR-MF1-02 opens spend immediately when the first submission uses reserve, with no confirmation', async () => {
     const u = await unit();
-    await h.budgetFor(u, { total: M / 2, reserve: M });
+    await h.budgetFor(u, { total: M / 2, reserve: 3 * M });
     const sent = await h.sent(u.head, plan, { termMonths: 1 });
     expect(sent.state).toBe('AWAITING_SPEND_DECISION');
     expect(sent.needStep.state).toBe('NOT_REQUIRED');

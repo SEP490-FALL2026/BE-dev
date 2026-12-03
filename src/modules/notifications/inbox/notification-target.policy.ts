@@ -124,6 +124,9 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
   UNPLACED_WORK_WAITING: route('unplacedWorkDesignationList'),
   UNPLACED_WORK_DESIGNATED: route('unplacedWorkDesignationList'),
   WORKSPACE_ADMIN_NOT_WORKING: route('workspaceGet', { id: 'workspaceId' }),
+  // The stock tasks of idle cost (budget-lite H5): the list, which names the subjects.
+  STOCK_IDLE_TASK_OPENED: route('stockIdleTaskList'),
+  STOCK_IDLE_TASK_OVERDUE: route('stockIdleTaskList'),
 };
 
 /**
@@ -161,6 +164,7 @@ export const ROUTE_READERS: Readonly<Record<string, readonly string[]>> = {
   provisioningTaskGet: ['IT_ADMIN'],
   purchaseInvoiceGet: ['IT_ADMIN', 'FINANCE'],
   stepCongestionList: ['SUPER_ADMIN'],
+  stockIdleTaskList: ['IT_ADMIN', 'FINANCE', 'SUPER_ADMIN'],
   subscriptionDeadlineEventList: ['IT_ADMIN', 'FINANCE', 'SPENDING_APPROVER', 'SUPER_ADMIN'],
   subscriptionGet: ['IT_ADMIN', 'FINANCE'],
   subscriptionRenewalGet: ['IT_ADMIN', 'FINANCE', 'MANAGER'], // service: the IT Admin, Finance and the head of the owning department

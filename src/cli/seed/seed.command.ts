@@ -1,3 +1,4 @@
+import { LocalDemoStockIdleTaskApi } from '../../modules/budgets/public/local-demo-stock-idle-task.api';
 import { FinanceApi } from '../../modules/finance/public/finance.api';
 import { InstallationInspectionApi } from '../../modules/installation/public/installation-inspection.api';
 import { InstallationApi } from '../../modules/installation/public/installation.api';
@@ -60,6 +61,7 @@ export const seedCommand = defineCommand({
           secrets: passwords,
           accounts: app.get(DemoAccountsApi),
           finance: app.get(FinanceApi),
+          stockTasks: app.get(LocalDemoStockIdleTaskApi),
           signingChallenges: app.get(LocalDemoSigningChallengeApi),
           outboxReader: app.get(LocalDemoOutboxReaderApi),
           clock,

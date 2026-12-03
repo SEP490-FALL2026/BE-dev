@@ -167,6 +167,7 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   // H6.2: the local demo account and budget cycle contracts of `ops:seed`, declared only in the seed graph.
   'IdentityAccessLocalSeedFacadeModule: LocalDemoAccountApi',
   'BudgetsLocalSeedFacadeModule: LocalDemoBudgetCycleApi',
+  'BudgetsLocalSeedFacadeModule: LocalDemoStockIdleTaskApi',
   'RequestsLocalSeedFacadeModule: LocalDemoSigningChallengeApi',
   'NotificationsLocalSeedFacadeModule: LocalDemoOutboxReaderApi',
   // The placement of the demo dataset: the start of one person's only placement moved one day back, declared only in the seed graph.
