@@ -41,3 +41,7 @@ Gói của Bảo: review và mở PR **riêng từng gói**; thời điểm merg
 - **Bỏ `SBF-11` C2 — khoản chi phí phần mềm nội bộ do Finance ghi** (`QĐ-49g`, việc #9 của `SBF-REMAINING`): ra khỏi gói flow phụ của Bảo và khỏi mẫu số
   (`SBF11-H-009`). Phần mềm nội bộ vẫn là đối tượng quản lý (`QĐ-49a`: danh mục, cấp/thu hồi, `NOT_APPLICABLE` ở ước tính chi phí) nhưng không có chi phí trong
   ngân sách/ảnh chụp tháng. Đồng bộ tài liệu ở lượt QĐ-121+: `QĐ-49g`, `QĐ-99h`, BRD `FR-5.14` và mục chi phí nội bộ, `SBF-11` §4.2/§4.5, `PP`/`KPI` nếu nhắc tới.
+- **Q-B01 = B (Owner 03/12, sau nghiên cứu Docs `Research-AI/device-transfer-2026-12-03/`):** điều chuyển phòng ⟹ hệ thống kiểm máy người đó đang giữ, báo và
+  **tạo việc thu máy cho IT Admin** (việc #4 vào gói flow phụ; cần `QĐ-121` sửa `QĐ-115x`). Chi tiết (loại máy, thời điểm, IT nào, hạn, quyền gắn máy) — chờ Owner.
+- Ngân sách: Owner mô tả mô hình mới (Trần ⟹ chia phòng, không chia kho; cơ sở + dự phòng nhập số; "vượt 20 % không cho vì còn thuế"; kho chỉ lưu bằng chứng;
+  thu hồi gói dài hạn/gói hủy được; rà soát tháng/quý Manager + Finance cùng rà). Opus đang làm gap analysis ở Docs `Research-AI/budget-owner-model-2026-12-03/`.
