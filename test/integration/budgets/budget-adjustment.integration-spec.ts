@@ -1,6 +1,8 @@
+import { Client } from 'pg';
 import request from 'supertest';
 import { adjustmentCalls, type AdjustmentWire } from '../../support/adjustment-calls';
 import { InvoiceHarness } from '../../support/invoice-harness';
+import { waitForLockWaiters } from '../../support/lock-wait';
 import type { Unit } from '../../support/spend-harness';
 
 const h = new InvoiceHarness();
@@ -29,6 +31,7 @@ describe('Finance transfers budget between Cost Centers, and the kinds and the d
   let sales: Unit;
   let fresh: Unit;
   let moved: Unit;
+  let raced: Unit;
 
   beforeAll(async () => {
     await h.start();
@@ -37,9 +40,11 @@ describe('Finance transfers budget between Cost Centers, and the kinds and the d
     sales = await h.departmentWithHead('P-AD1S');
     fresh = await h.departmentWithHead('P-AD1N');
     moved = await h.departmentWithHead('P-AD1M');
+    raced = await h.departmentWithHead('P-AD1T');
     await h.budgetFor(admin, { total: 180 * M, reserve: 18 * M, spent: 80 * M, held: 30 * M });
     await h.budgetFor(sales, { total: 100 * M });
     await h.budgetFor(moved, { total: 180 * M, reserve: 18 * M, spent: 80 * M, held: 30 * M });
+    await h.budgetFor(raced, { total: 180 * M, reserve: 18 * M, spent: 80 * M, held: 30 * M });
     await c.ceilingLeaving(29);
     await h.lockedCycle();
   }, 300000);
@@ -148,6 +153,51 @@ describe('Finance transfers budget between Cost Centers, and the kinds and the d
         'AUTHORIZATION.FORBIDDEN',
       ]);
     }
+  });
+
+  /** Sends the calls while another connection holds the cycle of the year, so that both stand at the first lock of a transfer before either goes on. */
+  const atOnce = async (calls: () => request.Test[]) => {
+    const holder = new Client({ connectionString: h.ctx.database.url });
+    await holder.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT id FROM budget_cycles WHERE year = $1 FOR UPDATE', [h.year]);
+      const sent = calls().map((call) => call.then((response) => response));
+      await waitForLockWaiters(h.ctx.sql, sent.length);
+      await holder.query('COMMIT');
+
+      return await Promise.all(sent);
+    } finally {
+      await holder.query('ROLLBACK').catch(() => undefined);
+      await holder.end();
+    }
+  };
+  const answersOf = (responses: readonly { status: number; body: unknown }[]) =>
+    responses.map((response) => (response.status === 201 ? '201' : c.code(response))).sort();
+
+  it('two transfers made at once never take the same surplus of the source: the same code sent twice makes one transfer, and of two codes only the later one still stands', async () => {
+    // Base 180 tr, forecast 110 tr: 70 tr can leave, so one transfer of 40 tr fits and two do not.
+    const ready = await c.coded(c.transferBody(raced, sales, 40));
+
+    const twice = await atOnce(() => [c.confirm(ready), c.confirm(ready)]);
+
+    expect(answersOf(twice)).toEqual(['201', 'CONFIRMATION.CODE_EXPIRED']);
+    expect((await c.facts(raced))?.baseMinor).toBe(BigInt(140 * M));
+
+    // 30 tr can still leave: each of two transfers of 20 tr fits alone, together they would go below the forecast. The second code closes the first.
+    const earlier = await c.coded(c.transferBody(raced, sales, 20));
+    const later = await c.coded(c.transferBody(raced, admin, 20));
+
+    const both = await atOnce(() => [c.confirm(earlier), c.confirm(later)]);
+
+    expect(both.map((response) => response.status)).toEqual([422, 201]);
+    expect(c.code(both[0])).toBe('CONFIRMATION.CODE_EXPIRED');
+    expect((await c.facts(raced))?.baseMinor).toBe(BigInt(120 * M));
+    const taken = await h.ctx.sql.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM budget_adjustments WHERE from_cost_center_id = $1`,
+      [raced.department.unitId],
+    );
+    expect(taken.rows[0].n).toBe(2);
   });
 
   it('R-48: a Cost Center with no version is given an approved version of origin ADJUSTMENT with the amount as its base and no reserve, and the amount is counted once', async () => {
