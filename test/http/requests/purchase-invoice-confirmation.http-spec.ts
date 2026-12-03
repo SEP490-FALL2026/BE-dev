@@ -150,6 +150,8 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
   const readableInvoice = jest.fn();
   const documentsOf = jest.fn();
   const resubmittedAs = jest.fn();
+  const findDecisionRecord = jest.fn();
+  const findExchangeRecord = jest.fn();
   const purchaseInvoiceInfo = jest.fn();
   const readableCase = jest.fn();
   const findCurrency = jest.fn();
@@ -160,11 +162,24 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
       overrides: [
         { token: PurchaseInvoiceConfirmationService, useValue: { confirm, giveBack } },
         { token: InvoiceDiscrepancyClosureService, useValue: { close: closeCase } },
-        { token: PurchaseInvoiceRepo, useValue: { readableBy: readableInvoice, documentsOf, resubmittedAs } },
+        {
+          token: PurchaseInvoiceRepo,
+          useValue: { readableBy: readableInvoice, documentsOf, resubmittedAs, findDecisionRecord, findExchangeRecord },
+        },
         { token: InvoiceDiscrepancyRepo, useValue: { readableBy: readableCase } },
         { token: BudgetsApi, useValue: { purchaseInvoiceInfo } },
         { token: FinanceApi, useValue: { findCurrency } },
-        { token: OrganizationReadApi, useValue: { getItAdminScope } },
+        {
+          token: OrganizationReadApi,
+          useValue: {
+            getItAdminScope,
+            getEmployee: jest.fn().mockResolvedValue({
+              id: FINANCE_ID,
+              fullName: 'Tran Thi Hoa',
+              employeeCode: 'NV-FIN1',
+            }),
+          },
+        },
         { token: IdentityAccessApi, useValue: { findUsableItAdminEmployeeIds: jest.fn().mockResolvedValue([]) } },
       ],
     });
@@ -178,6 +193,8 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
     jest.resetAllMocks();
     documentsOf.mockResolvedValue(new Map());
     resubmittedAs.mockResolvedValue(new Map());
+    findDecisionRecord.mockResolvedValue(null);
+    findExchangeRecord.mockResolvedValue(null);
     findCurrency.mockImplementation((code: string) => Promise.resolve({ code, minorUnit: code === 'VND' ? 0 : 2 }));
     getItAdminScope.mockResolvedValue([]);
     confirm.mockResolvedValue(makePurchaseRow());
@@ -208,6 +225,12 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
     const ok = await request(app.getHttpServer())
       .post(`/api/v1/purchase-invoices/${PI_ID}/confirmation`)
       .set('Authorization', bearer(principal(['FINANCE'], { employeeId: FINANCE_ID })))
+      .send({
+        challengeId: '99999999-9999-4999-8999-999999999999',
+        code: '123456',
+        statementVersion: 'PI-SIGN-1',
+        statementAccepted: true,
+      })
       .expect(201);
     const body = ok.body as PurchaseInvoiceDetailBody;
     expect(body.success).toBe(true);

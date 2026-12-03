@@ -60,3 +60,20 @@ export interface NoProfileTaxEstimate extends TaxEstimate {
 }
 /** Discriminated by `basis`: narrow on it before reading an amount. */
 export type TaxEstimateResult = ProfileTaxEstimate | NoProfileTaxEstimate;
+
+export type ExchangeRateSource = 'MANUAL' | 'VCB';
+
+export interface ExchangeRateView {
+  id: string;
+  currency: string;
+  rateDate: BusinessDate;
+  rate: string;
+  source: ExchangeRateSource;
+}
+
+export interface RecordExchangeRateInput {
+  organizationId: string;
+  currency: string;
+  rateDate: BusinessDate;
+  rate: string;
+}

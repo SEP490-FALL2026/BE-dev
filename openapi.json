@@ -76576,6 +76576,197 @@
         "tags": ["currencies"]
       }
     },
+    "/api/v1/exchange-rates": {
+      "get": {
+        "operationId": "exchangeRateList",
+        "parameters": [
+          {
+            "name": "currency",
+            "required": false,
+            "in": "query",
+            "schema": { "minLength": 3, "maxLength": 3, "type": "string" }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused).",
+            "schema": { "format": "date", "type": "string" }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused).",
+            "schema": { "format": "date", "type": "string" }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 9007199254740991,
+              "exclusiveMinimum": true,
+              "default": 1,
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": { "maximum": 100, "exclusiveMinimum": true, "default": 20, "type": "integer", "minimum": 0 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated daily exchange rates recorded for the organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ExchangeRateListResponseDto" },
+                    { "properties": { "message": { "example": "EXCHANGE_RATE.LISTED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance and IT Admin may read exchange rates.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid query parameters.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "List recorded daily exchange rates (read-only)",
+        "tags": ["exchange-rates"]
+      }
+    },
     "/api/v1/collector-allowlist-versions": {
       "post": {
         "operationId": "collectorAllowlistVersionCreate",
@@ -99284,7 +99475,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR).",
+            "description": "The form is invalid (VALIDATION_ERROR), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -99392,6 +99583,42 @@
                       "error": {
                         "code": "PURCHASE_INVOICE.INVALID_LINE_SELECTION",
                         "message": "The purchase invoice was refused: INVALID_LINE_SELECTION.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_CURRENCY_MISMATCH.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH",
+                        "message": "The purchase invoice was refused: EXCHANGE_CURRENCY_MISMATCH.",
+                        "details": { "currency": "EUR", "invoiceCurrency": "USD" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_RATE_AFTER_ISSUE": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_RATE_AFTER_ISSUE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_RATE_AFTER_ISSUE",
+                        "message": "The purchase invoice was refused: EXCHANGE_RATE_AFTER_ISSUE.",
+                        "details": { "issuedOn": "2026-12-01", "rateDate": "2026-12-05" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_RATE_NOT_IN_TABLE": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_RATE_NOT_IN_TABLE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_RATE_NOT_IN_TABLE",
+                        "message": "The purchase invoice was refused: EXCHANGE_RATE_NOT_IN_TABLE.",
+                        "details": { "currency": "USD", "rateDate": "2026-12-01", "tableRate": "26370.0000000000" },
                         "requestId": "req_example"
                       }
                     }
@@ -99709,7 +99936,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
+            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -99817,6 +100044,42 @@
                       "error": {
                         "code": "PURCHASE_INVOICE.INVALID_LINE_SELECTION",
                         "message": "The purchase invoice was refused: INVALID_LINE_SELECTION.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_CURRENCY_MISMATCH.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH",
+                        "message": "The purchase invoice was refused: EXCHANGE_CURRENCY_MISMATCH.",
+                        "details": { "currency": "EUR", "invoiceCurrency": "USD" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_RATE_AFTER_ISSUE": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_RATE_AFTER_ISSUE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_RATE_AFTER_ISSUE",
+                        "message": "The purchase invoice was refused: EXCHANGE_RATE_AFTER_ISSUE.",
+                        "details": { "issuedOn": "2026-12-01", "rateDate": "2026-12-05" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_RATE_NOT_IN_TABLE": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_RATE_NOT_IN_TABLE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_RATE_NOT_IN_TABLE",
+                        "message": "The purchase invoice was refused: EXCHANGE_RATE_NOT_IN_TABLE.",
+                        "details": { "currency": "USD", "rateDate": "2026-12-01", "tableRate": "26370.0000000000" },
                         "requestId": "req_example"
                       }
                     }
@@ -99935,6 +100198,12 @@
             "in": "query",
             "description": "A calendar month as YYYY-MM.",
             "schema": { "type": "string" }
+          },
+          {
+            "name": "confirmOverdue",
+            "required": false,
+            "in": "query",
+            "schema": { "type": "string", "enum": ["true", "false"] }
           },
           {
             "name": "page",
@@ -100377,7 +100646,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
+            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -100485,6 +100754,42 @@
                       "error": {
                         "code": "PURCHASE_INVOICE.INVALID_LINE_SELECTION",
                         "message": "The purchase invoice was refused: INVALID_LINE_SELECTION.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_CURRENCY_MISMATCH.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH",
+                        "message": "The purchase invoice was refused: EXCHANGE_CURRENCY_MISMATCH.",
+                        "details": { "currency": "EUR", "invoiceCurrency": "USD" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_RATE_AFTER_ISSUE": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_RATE_AFTER_ISSUE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_RATE_AFTER_ISSUE",
+                        "message": "The purchase invoice was refused: EXCHANGE_RATE_AFTER_ISSUE.",
+                        "details": { "issuedOn": "2026-12-01", "rateDate": "2026-12-05" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.EXCHANGE_RATE_NOT_IN_TABLE": {
+                    "summary": "The purchase invoice was refused: EXCHANGE_RATE_NOT_IN_TABLE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.EXCHANGE_RATE_NOT_IN_TABLE",
+                        "message": "The purchase invoice was refused: EXCHANGE_RATE_NOT_IN_TABLE.",
+                        "details": { "currency": "USD", "rateDate": "2026-12-01", "tableRate": "26370.0000000000" },
                         "requestId": "req_example"
                       }
                     }
@@ -100921,12 +101226,237 @@
         "tags": ["purchase-invoices"]
       }
     },
+    "/api/v1/purchase-invoices/{id}/confirmation-challenges": {
+      "post": {
+        "operationId": "purchaseInvoiceConfirmationChallengeCreate",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
+        ],
+        "responses": {
+          "201": {
+            "description": "Issues a 6-digit OTP challenge bound to this invoice, Finance signer, login email and current statement version, enqueues the email in the same transaction, and supersedes any prior open challenge.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/PurchaseInvoiceSigningChallengeResponseDto" },
+                    { "properties": { "message": { "example": "PURCHASE_INVOICE.SIGNING_CODE_SENT" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance signs or returns a purchase invoice.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The invoice does not exist (PURCHASE_INVOICE.NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "PURCHASE_INVOICE.NOT_FOUND": {
+                    "summary": "The purchase invoice was refused: NOT_FOUND.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.NOT_FOUND",
+                        "message": "The purchase invoice was refused: NOT_FOUND.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The invoice was decided already (PURCHASE_INVOICE.NOT_SUBMITTED) or the caller submitted it (PURCHASE_INVOICE.SAME_PERSON).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "PURCHASE_INVOICE.NOT_SUBMITTED": {
+                    "summary": "The purchase invoice was refused: NOT_SUBMITTED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.NOT_SUBMITTED",
+                        "message": "The purchase invoice was refused: NOT_SUBMITTED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.SAME_PERSON": {
+                    "summary": "The purchase invoice was refused: SAME_PERSON.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.SAME_PERSON",
+                        "message": "The purchase invoice was refused: SAME_PERSON.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The id is not an id (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Resend cooldown (60 s), per-invoice hourly limit (5), or per-account hourly limit (20) exceeded (PURCHASE_INVOICE.SIGNING_CODE_RATE_LIMITED). Too many requests to this route from this address also answer 429 (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "PURCHASE_INVOICE.SIGNING_CODE_RATE_LIMITED": {
+                    "summary": "The purchase invoice was refused: SIGNING_CODE_RATE_LIMITED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.SIGNING_CODE_RATE_LIMITED",
+                        "message": "The purchase invoice was refused: SIGNING_CODE_RATE_LIMITED.",
+                        "details": { "retryAfterSeconds": 60 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Send a 6-digit email verification code to sign a purchase invoice",
+        "tags": ["purchase-invoices"]
+      }
+    },
     "/api/v1/purchase-invoices/{id}/confirmation": {
       "post": {
         "operationId": "purchaseInvoiceConfirm",
         "parameters": [
           { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PurchaseInvoiceConfirmBodyDto" } }
+          }
+        },
         "responses": {
           "201": {
             "description": "Finance signs: the signer and the time are kept and the one invoice of the purchase is written, booked to the month and the year of the period (into the commitment of the request when the department that bears it is its own, as an expense of that department otherwise, as a line of the subscription for a renewal). The IT Admin who submitted it is told. Never signed by the person who submitted it.",
@@ -100937,6 +101467,27 @@
                     { "$ref": "#/components/schemas/PurchaseInvoiceResponseDto" },
                     { "properties": { "message": { "example": "PURCHASE_INVOICE.CONFIRMED" } } }
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -101080,8 +101631,50 @@
               }
             }
           },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
           "422": {
-            "description": "The id is not an id (VALIDATION_ERROR).",
+            "description": "Validation failed or signing statement / OTP verification was refused (STATEMENT_NOT_ACCEPTED, STATEMENT_OUTDATED, SIGNING_CODE_REQUIRED, SIGNING_CODE_INVALID, SIGNING_CODE_EXPIRED, SIGNING_CODE_LOCKED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -101094,6 +101687,74 @@
                         "code": "VALIDATION_ERROR",
                         "message": "Request validation failed.",
                         "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.STATEMENT_NOT_ACCEPTED": {
+                    "summary": "The purchase invoice was refused: STATEMENT_NOT_ACCEPTED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.STATEMENT_NOT_ACCEPTED",
+                        "message": "The purchase invoice was refused: STATEMENT_NOT_ACCEPTED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.STATEMENT_OUTDATED": {
+                    "summary": "The purchase invoice was refused: STATEMENT_OUTDATED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.STATEMENT_OUTDATED",
+                        "message": "The purchase invoice was refused: STATEMENT_OUTDATED.",
+                        "details": { "currentVersion": "PI-SIGN-1" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.SIGNING_CODE_REQUIRED": {
+                    "summary": "The purchase invoice was refused: SIGNING_CODE_REQUIRED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.SIGNING_CODE_REQUIRED",
+                        "message": "The purchase invoice was refused: SIGNING_CODE_REQUIRED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.SIGNING_CODE_INVALID": {
+                    "summary": "The purchase invoice was refused: SIGNING_CODE_INVALID.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.SIGNING_CODE_INVALID",
+                        "message": "The purchase invoice was refused: SIGNING_CODE_INVALID.",
+                        "details": { "attemptsLeft": 4 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.SIGNING_CODE_EXPIRED": {
+                    "summary": "The purchase invoice was refused: SIGNING_CODE_EXPIRED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.SIGNING_CODE_EXPIRED",
+                        "message": "The purchase invoice was refused: SIGNING_CODE_EXPIRED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.SIGNING_CODE_LOCKED": {
+                    "summary": "The purchase invoice was refused: SIGNING_CODE_LOCKED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.SIGNING_CODE_LOCKED",
+                        "message": "The purchase invoice was refused: SIGNING_CODE_LOCKED.",
                         "requestId": "req_example"
                       }
                     }
@@ -142129,6 +142790,55 @@
         "required": ["success", "message", "messageText", "data"],
         "additionalProperties": false
       },
+      "ExchangeRateListResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+                    "rateDate": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." },
+                    "rate": { "type": "string" },
+                    "source": { "type": "string", "enum": ["MANUAL", "VCB"] }
+                  },
+                  "required": ["id", "currency", "rateDate", "rate", "source"],
+                  "additionalProperties": false
+                }
+              },
+              "pagination": {
+                "type": "object",
+                "properties": {
+                  "page": { "type": "integer", "exclusiveMinimum": true, "maximum": 9007199254740991, "minimum": 0 },
+                  "pageSize": {
+                    "type": "integer",
+                    "exclusiveMinimum": true,
+                    "maximum": 9007199254740991,
+                    "minimum": 0
+                  },
+                  "totalItems": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "totalPages": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                },
+                "required": ["page", "pageSize", "totalItems", "totalPages"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["items", "pagination"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
       "AllowlistVersionBodyDto": {
         "type": "object",
         "properties": {
@@ -145559,7 +146269,9 @@
         "properties": {
           "documentId": { "type": "string", "format": "uuid" },
           "kind": { "type": "string", "enum": ["REQUEST", "SUBSCRIPTION", "LICENSE_LOT"] },
-          "subscriptionId": { "type": "string", "format": "uuid" }
+          "subscriptionId": { "type": "string", "format": "uuid" },
+          "requestId": { "type": "string", "format": "uuid" },
+          "licenseLotId": { "type": "string", "format": "uuid" }
         },
         "required": ["documentId", "kind"],
         "additionalProperties": false
@@ -145620,7 +146332,20 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145632,7 +146357,20 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145644,7 +146382,20 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145656,7 +146407,20 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145668,7 +146432,20 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145680,7 +146457,70 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "subtotal": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "total": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145692,7 +146532,45 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "taxTotal": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145704,7 +146582,20 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145716,7 +146607,20 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145728,7 +146632,20 @@
                                 "type": "string",
                                 "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                               },
-                              "value": { "type": "string", "nullable": true }
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
                             },
                             "required": ["status", "value"],
                             "additionalProperties": false
@@ -145761,7 +146678,20 @@
                                   "type": "string",
                                   "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                                 },
-                                "value": { "type": "string", "nullable": true }
+                                "value": { "type": "string", "nullable": true },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VERBATIM",
+                                    "AMBIGUOUS",
+                                    "FUTURE_DATE",
+                                    "SUM_MISMATCH",
+                                    "OCR",
+                                    "MULTI_LINE",
+                                    "FOREIGN_CURRENCY",
+                                    "ALWAYS_MANUAL"
+                                  ]
+                                }
                               },
                               "required": ["status", "value"],
                               "additionalProperties": false
@@ -145773,7 +146703,20 @@
                                   "type": "string",
                                   "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                                 },
-                                "value": { "type": "string", "nullable": true }
+                                "value": { "type": "string", "nullable": true },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VERBATIM",
+                                    "AMBIGUOUS",
+                                    "FUTURE_DATE",
+                                    "SUM_MISMATCH",
+                                    "OCR",
+                                    "MULTI_LINE",
+                                    "FOREIGN_CURRENCY",
+                                    "ALWAYS_MANUAL"
+                                  ]
+                                }
                               },
                               "required": ["status", "value"],
                               "additionalProperties": false
@@ -145785,7 +146728,20 @@
                                   "type": "string",
                                   "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                                 },
-                                "value": { "type": "string", "nullable": true }
+                                "value": { "type": "string", "nullable": true },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VERBATIM",
+                                    "AMBIGUOUS",
+                                    "FUTURE_DATE",
+                                    "SUM_MISMATCH",
+                                    "OCR",
+                                    "MULTI_LINE",
+                                    "FOREIGN_CURRENCY",
+                                    "ALWAYS_MANUAL"
+                                  ]
+                                }
                               },
                               "required": ["status", "value"],
                               "additionalProperties": false
@@ -145797,7 +146753,20 @@
                                   "type": "string",
                                   "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                                 },
-                                "value": { "type": "string", "nullable": true }
+                                "value": { "type": "string", "nullable": true },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VERBATIM",
+                                    "AMBIGUOUS",
+                                    "FUTURE_DATE",
+                                    "SUM_MISMATCH",
+                                    "OCR",
+                                    "MULTI_LINE",
+                                    "FOREIGN_CURRENCY",
+                                    "ALWAYS_MANUAL"
+                                  ]
+                                }
                               },
                               "required": ["status", "value"],
                               "additionalProperties": false
@@ -145809,7 +146778,20 @@
                                   "type": "string",
                                   "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
                                 },
-                                "value": { "type": "string", "nullable": true }
+                                "value": { "type": "string", "nullable": true },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VERBATIM",
+                                    "AMBIGUOUS",
+                                    "FUTURE_DATE",
+                                    "SUM_MISMATCH",
+                                    "OCR",
+                                    "MULTI_LINE",
+                                    "FOREIGN_CURRENCY",
+                                    "ALWAYS_MANUAL"
+                                  ]
+                                }
                               },
                               "required": ["status", "value"],
                               "additionalProperties": false
@@ -145820,12 +146802,105 @@
                           "additionalProperties": false
                         }
                       },
+                      "taxLines": {
+                        "maxItems": 3,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "label": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                                },
+                                "value": { "type": "string", "nullable": true },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VERBATIM",
+                                    "AMBIGUOUS",
+                                    "FUTURE_DATE",
+                                    "SUM_MISMATCH",
+                                    "OCR",
+                                    "MULTI_LINE",
+                                    "FOREIGN_CURRENCY",
+                                    "ALWAYS_MANUAL"
+                                  ]
+                                }
+                              },
+                              "required": ["status", "value"],
+                              "additionalProperties": false
+                            },
+                            "rate": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                                },
+                                "value": { "type": "string", "nullable": true },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VERBATIM",
+                                    "AMBIGUOUS",
+                                    "FUTURE_DATE",
+                                    "SUM_MISMATCH",
+                                    "OCR",
+                                    "MULTI_LINE",
+                                    "FOREIGN_CURRENCY",
+                                    "ALWAYS_MANUAL"
+                                  ]
+                                }
+                              },
+                              "required": ["status", "value"],
+                              "additionalProperties": false
+                            },
+                            "amount": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                                },
+                                "value": { "type": "string", "nullable": true },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VERBATIM",
+                                    "AMBIGUOUS",
+                                    "FUTURE_DATE",
+                                    "SUM_MISMATCH",
+                                    "OCR",
+                                    "MULTI_LINE",
+                                    "FOREIGN_CURRENCY",
+                                    "ALWAYS_MANUAL"
+                                  ]
+                                }
+                              },
+                              "required": ["status", "value"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": ["label", "rate", "amount"],
+                          "additionalProperties": false
+                        }
+                      },
                       "checks": {
-                        "maxItems": 4,
+                        "maxItems": 6,
                         "type": "array",
                         "items": {
                           "type": "string",
-                          "enum": ["LINE_AMOUNT_MISMATCH", "SUBTOTAL_MISMATCH", "TOTAL_MISMATCH", "FUTURE_ISSUE_DATE"]
+                          "enum": [
+                            "LINE_AMOUNT_MISMATCH",
+                            "SUBTOTAL_MISMATCH",
+                            "TOTAL_MISMATCH",
+                            "FUTURE_ISSUE_DATE",
+                            "TAX_TOTAL_MISMATCH",
+                            "TAX_RATE_MISMATCH"
+                          ]
                         }
                       },
                       "textTruncated": { "type": "boolean" }
@@ -145833,9 +146908,188 @@
                     "required": ["fields", "lines", "checks", "textTruncated"],
                     "additionalProperties": false,
                     "nullable": true
+                  },
+                  "prefill": {
+                    "type": "object",
+                    "properties": {
+                      "body": { "type": "object", "additionalProperties": {} },
+                      "layout": {
+                        "maxItems": 9,
+                        "type": "array",
+                        "items": { "type": "string", "enum": ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8"] }
+                      },
+                      "cells": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "properties": {
+                            "origin": { "type": "string", "enum": ["READ", "DERIVED", "DEFAULT", "CONVERTED", "NONE"] },
+                            "review": { "type": "string", "enum": ["OK", "CHECK"] },
+                            "reasons": {
+                              "maxItems": 12,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "FROM_DUE_PERIOD",
+                                  "FROM_ISSUE_DATE",
+                                  "MIXED_PERIODS",
+                                  "MIXED_LINES",
+                                  "PRORATION",
+                                  "CREDIT_LINES",
+                                  "USAGE_LINES",
+                                  "LINES_NOT_MATCHED",
+                                  "CURRENCY_UNKNOWN",
+                                  "FX_CONVERTED",
+                                  "EXCHANGE_RATE_MISSING",
+                                  "TAX_NOT_DEDUCTIBLE_DEFAULT",
+                                  "TAX_ARITHMETIC",
+                                  "TAX_NOT_FOUND",
+                                  "TAX_MISMATCH",
+                                  "LEGACY_READING",
+                                  "CREDIT_NOTE",
+                                  "FX_CARD_FEE",
+                                  "LINK_UNKNOWN",
+                                  "DEFAULT_PAYMENT_SOURCE"
+                                ]
+                              }
+                            }
+                          },
+                          "required": ["origin", "review", "reasons"],
+                          "additionalProperties": false
+                        },
+                        "required": [
+                          "link",
+                          "vendorInvoiceNumber",
+                          "issuedOn",
+                          "servicePeriodMonth",
+                          "quantity",
+                          "unitPriceOriginal",
+                          "netAmount",
+                          "deductibleTax",
+                          "nonDeductibleTax",
+                          "paymentSource",
+                          "exchange"
+                        ]
+                      },
+                      "missing": {
+                        "maxItems": 11,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "link",
+                            "vendorInvoiceNumber",
+                            "issuedOn",
+                            "servicePeriodMonth",
+                            "quantity",
+                            "unitPriceOriginal",
+                            "netAmount",
+                            "deductibleTax",
+                            "nonDeductibleTax",
+                            "paymentSource",
+                            "exchange"
+                          ]
+                        }
+                      },
+                      "lines": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": ["TAX", "CREDIT", "DISCOUNT", "ADJUSTMENT", "PRORATION", "USAGE", "PLAN"]
+                            },
+                            "description": { "type": "string", "nullable": true },
+                            "quantity": { "type": "string", "nullable": true },
+                            "unitPrice": { "type": "string", "nullable": true },
+                            "amount": { "type": "string", "nullable": true },
+                            "servicePeriodMonth": { "type": "string", "nullable": true },
+                            "subscriptionLineId": { "type": "string", "format": "uuid", "nullable": true },
+                            "review": { "type": "string", "enum": ["OK", "CHECK"] }
+                          },
+                          "required": [
+                            "kind",
+                            "description",
+                            "quantity",
+                            "unitPrice",
+                            "amount",
+                            "servicePeriodMonth",
+                            "subscriptionLineId",
+                            "review"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "taxes": {
+                        "maxItems": 4,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "label": { "type": "string", "nullable": true },
+                            "ratePercent": { "type": "string", "nullable": true },
+                            "amountOriginal": { "type": "string" },
+                            "amountVnd": { "type": "string", "nullable": true },
+                            "deductible": { "type": "boolean" },
+                            "basis": { "type": "string", "enum": ["SAFE_DEFAULT"] },
+                            "review": { "type": "string", "enum": ["OK", "CHECK"] }
+                          },
+                          "required": [
+                            "label",
+                            "ratePercent",
+                            "amountOriginal",
+                            "amountVnd",
+                            "deductible",
+                            "basis",
+                            "review"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "exchange": {
+                        "type": "object",
+                        "properties": {
+                          "currency": { "type": "string" },
+                          "rate": { "type": "string" },
+                          "rateDate": { "type": "string" },
+                          "source": { "type": "string", "enum": ["RATE_TABLE"] }
+                        },
+                        "required": ["currency", "rate", "rateDate", "source"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "warnings": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "NUMBER_TAKEN",
+                            "SEAT_PURCHASE_LIKELY",
+                            "LINE_AMOUNT_MISMATCH",
+                            "SUBTOTAL_MISMATCH",
+                            "TOTAL_MISMATCH",
+                            "FUTURE_ISSUE_DATE",
+                            "TAX_TOTAL_MISMATCH",
+                            "TAX_RATE_MISMATCH"
+                          ]
+                        }
+                      }
+                    },
+                    "required": ["body", "layout", "cells", "missing", "lines", "taxes", "exchange", "warnings"],
+                    "additionalProperties": false,
+                    "nullable": true
                   }
                 },
-                "required": ["id", "documentId", "status", "simulated", "errorCode", "textSource", "result"],
+                "required": ["id", "documentId", "status", "simulated", "errorCode", "textSource", "result", "prefill"],
                 "additionalProperties": false
               }
             },
@@ -153862,7 +155116,29 @@
             "additionalProperties": false,
             "description": "Tax that cannot be deducted: an expense. Nothing when left out."
           },
-          "paymentSource": { "type": "string", "enum": ["COMPANY_CARD", "IT_ADVANCE"] }
+          "paymentSource": { "type": "string", "enum": ["COMPANY_CARD", "IT_ADVANCE"] },
+          "exchange": {
+            "type": "object",
+            "properties": {
+              "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+              "rate": { "type": "string", "maxLength": 20 },
+              "rateDate": {
+                "type": "string",
+                "format": "date",
+                "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+              },
+              "source": { "type": "string", "enum": ["RATE_TABLE", "MANUAL"] },
+              "netOriginal": {
+                "type": "object",
+                "properties": { "amount": { "type": "string", "maxLength": 40 } },
+                "required": ["amount"],
+                "additionalProperties": false
+              },
+              "cardFeeBp": { "default": 0, "type": "integer", "minimum": 0, "maximum": 500 }
+            },
+            "required": ["currency", "rate", "rateDate", "source", "netOriginal"],
+            "additionalProperties": false
+          }
         },
         "required": [
           "link",
@@ -154042,6 +155318,28 @@
             "description": "Tax that cannot be deducted: an expense. Nothing when left out."
           },
           "paymentSource": { "type": "string", "enum": ["COMPANY_CARD", "IT_ADVANCE"] },
+          "exchange": {
+            "type": "object",
+            "properties": {
+              "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+              "rate": { "type": "string", "maxLength": 20 },
+              "rateDate": {
+                "type": "string",
+                "format": "date",
+                "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+              },
+              "source": { "type": "string", "enum": ["RATE_TABLE", "MANUAL"] },
+              "netOriginal": {
+                "type": "object",
+                "properties": { "amount": { "type": "string", "maxLength": 40 } },
+                "required": ["amount"],
+                "additionalProperties": false
+              },
+              "cardFeeBp": { "default": 0, "type": "integer", "minimum": 0, "maximum": 500 }
+            },
+            "required": ["currency", "rate", "rateDate", "source", "netOriginal"],
+            "additionalProperties": false
+          },
           "documentIds": {
             "minItems": 1,
             "maxItems": 20,
@@ -154117,6 +155415,13 @@
               },
               "submittedAt": { "type": "string", "format": "date-time" },
               "decidedAt": { "type": "string", "format": "date-time", "nullable": true },
+              "confirmDueOn": {
+                "type": "string",
+                "format": "date",
+                "description": "A calendar date as YYYY-MM-DD.",
+                "nullable": true
+              },
+              "confirmOverdue": { "type": "boolean" },
               "provisioningTaskId": { "type": "string", "format": "uuid", "nullable": true },
               "seatPurchaseId": { "type": "string", "format": "uuid", "nullable": true },
               "licenseLotId": { "type": "string", "format": "uuid", "nullable": true },
@@ -154188,6 +155493,73 @@
                   "required": ["documentId", "position"],
                   "additionalProperties": false
                 }
+              },
+              "confirmation": {
+                "type": "object",
+                "properties": {
+                  "by": {
+                    "type": "object",
+                    "properties": {
+                      "employeeId": { "type": "string", "format": "uuid" },
+                      "fullName": { "type": "string" },
+                      "employeeCode": { "type": "string" },
+                      "role": { "type": "string", "enum": ["FINANCE"] }
+                    },
+                    "required": ["employeeId", "fullName", "employeeCode", "role"],
+                    "additionalProperties": false
+                  },
+                  "snapshot": { "type": "boolean" },
+                  "at": { "type": "string", "format": "date-time" },
+                  "statement": { "type": "string", "nullable": true },
+                  "statementVersion": { "type": "string", "nullable": true },
+                  "verifiedVia": { "type": "string", "enum": ["EMAIL_OTP", null], "nullable": true },
+                  "verifiedEmail": { "type": "string", "nullable": true }
+                },
+                "required": ["by", "snapshot", "at", "statement", "statementVersion", "verifiedVia", "verifiedEmail"],
+                "additionalProperties": false,
+                "nullable": true
+              },
+              "returned": {
+                "type": "object",
+                "properties": {
+                  "by": {
+                    "type": "object",
+                    "properties": {
+                      "employeeId": { "type": "string", "format": "uuid" },
+                      "fullName": { "type": "string" },
+                      "employeeCode": { "type": "string" },
+                      "role": { "type": "string", "enum": ["FINANCE"] }
+                    },
+                    "required": ["employeeId", "fullName", "employeeCode", "role"],
+                    "additionalProperties": false
+                  },
+                  "snapshot": { "type": "boolean" },
+                  "at": { "type": "string", "format": "date-time" },
+                  "reason": { "type": "string", "nullable": true }
+                },
+                "required": ["by", "snapshot", "at", "reason"],
+                "additionalProperties": false,
+                "nullable": true
+              },
+              "exchange": {
+                "type": "object",
+                "properties": {
+                  "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+                  "rate": { "type": "string" },
+                  "rateDate": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." },
+                  "source": { "type": "string", "enum": ["RATE_TABLE", "MANUAL"] },
+                  "exchangeRateId": { "type": "string", "format": "uuid", "nullable": true },
+                  "netOriginal": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false
+                  },
+                  "cardFeeBp": { "type": "integer", "minimum": 0, "maximum": 500 }
+                },
+                "required": ["currency", "rate", "rateDate", "source", "exchangeRateId", "netOriginal", "cardFeeBp"],
+                "additionalProperties": false,
+                "nullable": true
               }
             },
             "required": [
@@ -154211,6 +155583,8 @@
               "submittedBy",
               "submittedAt",
               "decidedAt",
+              "confirmDueOn",
+              "confirmOverdue",
               "provisioningTaskId",
               "seatPurchaseId",
               "licenseLotId",
@@ -154225,7 +155599,10 @@
               "invoiceId",
               "poolExpected",
               "poolVariance",
-              "documents"
+              "documents",
+              "confirmation",
+              "returned",
+              "exchange"
             ],
             "additionalProperties": false,
             "nullable": true
@@ -154290,6 +155667,28 @@
             "description": "Tax that cannot be deducted: an expense. Nothing when left out."
           },
           "paymentSource": { "type": "string", "enum": ["COMPANY_CARD", "IT_ADVANCE"] },
+          "exchange": {
+            "type": "object",
+            "properties": {
+              "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+              "rate": { "type": "string", "maxLength": 20 },
+              "rateDate": {
+                "type": "string",
+                "format": "date",
+                "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+              },
+              "source": { "type": "string", "enum": ["RATE_TABLE", "MANUAL"] },
+              "netOriginal": {
+                "type": "object",
+                "properties": { "amount": { "type": "string", "maxLength": 40 } },
+                "required": ["amount"],
+                "additionalProperties": false
+              },
+              "cardFeeBp": { "default": 0, "type": "integer", "minimum": 0, "maximum": 500 }
+            },
+            "required": ["currency", "rate", "rateDate", "source", "netOriginal"],
+            "additionalProperties": false
+          },
           "documentIds": {
             "minItems": 1,
             "maxItems": 20,
@@ -154373,7 +155772,14 @@
                       "additionalProperties": false
                     },
                     "submittedAt": { "type": "string", "format": "date-time" },
-                    "decidedAt": { "type": "string", "format": "date-time", "nullable": true }
+                    "decidedAt": { "type": "string", "format": "date-time", "nullable": true },
+                    "confirmDueOn": {
+                      "type": "string",
+                      "format": "date",
+                      "description": "A calendar date as YYYY-MM-DD.",
+                      "nullable": true
+                    },
+                    "confirmOverdue": { "type": "boolean" }
                   },
                   "required": [
                     "label",
@@ -154395,7 +155801,9 @@
                     "paymentSource",
                     "submittedBy",
                     "submittedAt",
-                    "decidedAt"
+                    "decidedAt",
+                    "confirmDueOn",
+                    "confirmOverdue"
                   ],
                   "additionalProperties": false
                 }
@@ -154527,6 +155935,45 @@
           }
         },
         "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "PurchaseInvoiceSigningChallengeResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "challengeId": { "type": "string", "format": "uuid" },
+              "expiresAt": { "type": "string", "format": "date-time" },
+              "resendAvailableAt": { "type": "string", "format": "date-time" },
+              "sentTo": { "type": "string" },
+              "statement": {
+                "type": "object",
+                "properties": { "version": { "type": "string" }, "text": { "type": "string" } },
+                "required": ["version", "text"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["challengeId", "expiresAt", "resendAvailableAt", "sentTo", "statement"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "PurchaseInvoiceConfirmBodyDto": {
+        "type": "object",
+        "properties": {
+          "challengeId": { "type": "string", "format": "uuid" },
+          "code": { "type": "string", "minLength": 1, "maxLength": 16 },
+          "statementVersion": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "statementAccepted": { "type": "boolean" }
+        },
+        "default": {},
         "additionalProperties": false
       },
       "PurchaseInvoiceReturnBodyDto": {

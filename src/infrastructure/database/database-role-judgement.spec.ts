@@ -126,6 +126,38 @@ describe('judgeSeparation', () => {
         },
       ]);
     }
+    // Invoice signing, decision, exchange records and exchange rates (invoice-one-touch B7).
+    for (const name of [
+      'purchase_invoice_decision_records',
+      'purchase_invoice_exchange_records',
+      'exchange_rates',
+    ] as const) {
+      expect(RUNTIME_TABLE_EXCEPTIONS[name]).toEqual(['INSERT', 'SELECT']);
+      const withTable = (privileges: string[]): SeparationFacts => ({
+        ...healthy(),
+        tables: [...healthy().tables, { name, privileges }],
+      });
+      expect(judgeSeparation(withTable(['INSERT', 'SELECT']))).toEqual([]);
+      expect(judgeSeparation(withTable([...DML]))).toEqual([
+        {
+          code: 'RUNTIME_TABLE_PRIVILEGES',
+          subject: `${name}: expected INSERT, SELECT, has DELETE, INSERT, SELECT, UPDATE`,
+        },
+      ]);
+    }
+    expect(RUNTIME_TABLE_EXCEPTIONS['purchase_invoice_signing_challenges']).toEqual(['INSERT', 'SELECT', 'UPDATE']);
+    const withChallenges = (privileges: string[]): SeparationFacts => ({
+      ...healthy(),
+      tables: [...healthy().tables, { name: 'purchase_invoice_signing_challenges', privileges }],
+    });
+    expect(judgeSeparation(withChallenges(['INSERT', 'SELECT', 'UPDATE']))).toEqual([]);
+    expect(judgeSeparation(withChallenges([...DML]))).toEqual([
+      {
+        code: 'RUNTIME_TABLE_PRIVILEGES',
+        subject:
+          'purchase_invoice_signing_challenges: expected INSERT, SELECT, UPDATE, has DELETE, INSERT, SELECT, UPDATE',
+      },
+    ]);
     expect(codes(tables({ app_users: [...DML, 'TRUNCATE'] }))).toEqual(['RUNTIME_TABLE_PRIVILEGES']);
     expect(codes(tables({ app_users: ['SELECT'] }))).toEqual(['RUNTIME_TABLE_PRIVILEGES']);
   });

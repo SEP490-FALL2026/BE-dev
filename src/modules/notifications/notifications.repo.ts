@@ -170,8 +170,8 @@ export class NotificationsRepo {
     return this.finish(id, leaseId, { status: 'SENT', sentAt: now, lastErrorCode: null });
   }
 
-  async markCancelled(id: string, leaseId: string): Promise<boolean> {
-    return this.finish(id, leaseId, { status: 'CANCELLED' });
+  async markCancelled(id: string, leaseId: string, errorCode?: string): Promise<boolean> {
+    return this.finish(id, leaseId, { status: 'CANCELLED', lastErrorCode: errorCode });
   }
 
   async markFailed(id: string, leaseId: string, errorCode: string): Promise<boolean> {

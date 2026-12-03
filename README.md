@@ -83,11 +83,12 @@ có migration/schema khác; tạo DB mới hoặc lập migration chuyển đổ
 | http://localhost:3000/api/v1/health/ready | Kiểm tra kết nối PostgreSQL                                                    |
 | http://localhost:3000/api/docs            | Swagger khi SWAGGER_ENABLED=true                                               |
 | http://localhost:9001                     | MinIO console (chỉ với `--profile storage`); bucket theo OBJECT_STORAGE_BUCKET |
+| http://localhost:8025                     | Mailpit UI (chỉ local với `--profile mail`; SMTP `localhost:1025`)             |
 
 Worker: `pnpm start:worker` chạy `EmailDispatchLoop`, thăm dò outbox PostgreSQL và gửi thư qua SMTP.
 Gửi thư không dùng BullMQ/Redis; worker không mount queue, chưa có queue/processor nào được đăng ký.
-Compose chưa cung cấp SMTP sink: cấu hình `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` và các biến SMTP
-trong `env-schema.ts` cho dịch vụ thư local (mặc định `localhost:1025`, `SMTP_TLS=false`).
+Compose có Mailpit cục bộ (`docker compose --profile mail up -d`, SMTP `localhost:1025`, UI `http://localhost:8025`) — chỉ dùng local, không dùng trên VPS.
+Cấu hình `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` và `MAIL_ALLOWED_RECIPIENTS` (bắt buộc khi production, SMTP ngoài máy cục bộ, hoặc có `SMTP_USER`/`SMTP_PASSWORD`) trong `env-schema.ts`.
 `SMTP_TLS` chỉ điều khiển `requireTLS` (`true` = bắt buộc STARTTLS); TLS ngay khi kết nối chỉ do
 `SMTP_PORT=465` quyết định. Với `SMTP_TLS=false`, Nodemailer vẫn có thể nâng lên STARTTLS nếu máy chủ
 quảng bá hỗ trợ, và chứng chỉ không tin cậy sẽ làm gửi thất bại. Không dùng cấu hình này để suy ra

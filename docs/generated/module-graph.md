@@ -44,12 +44,13 @@ flowchart BT
   ai_assist -->|8| audit
   ai_assist -->|2| budgets
   ai_assist -->|4| catalog
+  ai_assist -->|2| finance
   ai_assist -->|2| identity_access
   ai_assist -->|2| licensing
-  ai_assist -->|6| operating_parameters
+  ai_assist -->|7| operating_parameters
   ai_assist -->|2| optimization
   ai_assist -->|4| organization
-  ai_assist -->|12| requests
+  ai_assist -->|13| requests
   budgets -->|28| audit
   budgets -->|22| catalog
   budgets -->|2| finance
@@ -88,18 +89,20 @@ flowchart BT
   devices -->|3| notifications
   devices -->|3| operating_parameters
   devices -->|61| organization
-  finance -->|3| audit
-  finance -->|3| organization
+  finance -->|4| audit
+  finance -->|6| organization
   identity_access -->|20| audit
   identity_access -->|12| notifications
   identity_access -->|44| organization
   installation -->|6| audit
   installation -->|2| budgets
   installation -->|2| catalog
-  installation -->|2| finance
+  installation -->|4| finance
   installation -->|11| identity_access
+  installation -->|2| notifications
   installation -->|10| organization
   installation -->|2| policies
+  installation -->|2| requests
   licensing -->|37| audit
   licensing -->|115| catalog
   licensing -->|2| finance
@@ -141,16 +144,16 @@ flowchart BT
   policies -->|4| identity_access
   policies -->|2| notifications
   policies -->|7| organization
-  requests -->|72| audit
+  requests -->|74| audit
   requests -->|42| budgets
-  requests -->|62| catalog
+  requests -->|66| catalog
   requests -->|2| devices
   requests -->|12| finance
-  requests -->|43| identity_access
+  requests -->|46| identity_access
   requests -->|70| licensing
-  requests -->|15| notifications
-  requests -->|15| operating_parameters
-  requests -->|116| organization
+  requests -->|17| notifications
+  requests -->|17| operating_parameters
+  requests -->|119| organization
   requests -->|46| policies
   usage -->|10| audit
   usage -->|3| budgets
@@ -166,4 +169,4 @@ flowchart BT
   usage -->|4| requests
 ```
 
-123 module edges.
+126 module edges.

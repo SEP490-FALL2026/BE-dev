@@ -157,4 +157,33 @@ export class AuditRepo {
 
     return new Map(groups.map((group) => [group.action, group._count._all]));
   }
+
+  /** Latest occurredAt among the named actions for an organization (used by VCB rate-sync spacing). */
+  async latestActionAt(tx: DbTx, organizationId: string, actions: readonly string[]): Promise<Date | null> {
+    const row = await tx.auditEvent.findFirst({
+      where: { organizationId, action: { in: [...actions] } },
+      orderBy: [{ occurredAt: 'desc' }],
+      select: { occurredAt: true },
+    });
+    return row?.occurredAt ?? null;
+  }
+
+  /** Recent events of the named actions for an organization, newest first, up to `limit` (optional `since`). */
+  async recentOrganizationActions(
+    tx: DbTx,
+    organizationId: string,
+    actions: readonly string[],
+    options: { since?: Date; limit: number },
+  ): Promise<Array<{ action: string; after: unknown }>> {
+    return tx.auditEvent.findMany({
+      where: {
+        organizationId,
+        action: { in: [...actions] },
+        ...(options.since ? { occurredAt: { gte: options.since } } : {}),
+      },
+      orderBy: [{ occurredAt: 'desc' }],
+      take: options.limit,
+      select: { action: true, after: true },
+    });
+  }
 }

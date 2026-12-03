@@ -148,6 +148,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         'FORECAST_ERROR_THRESHOLD_PERCENT',
         'BUDGET_RESERVE_DEFAULT_PERCENT',
         'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT',
+        'PURCHASE_INVOICE_CONFIRM_WORKING_DAYS',
+        'FX_CARD_FEE_BP',
         'PERSONNEL_NOTICE_REVIEW_WORKING_DAYS',
         'DEPARTURE_REVOCATION_WORKING_DAYS',
         'TRANSFER_GRACE_WORKING_DAYS',
@@ -599,7 +601,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       // SEAT_PURCHASE_INVOICE_DUE_WORKING_DAYS, SEAT_PURCHASE_LATE_INVOICE_DAYS: the three parameters of SPEC.md for the invoice of the pool).
       // Wave 5a B6 adds three AI switches.
       // grant-sla-overdue (TC-1007) adds GRANT_SLA_WORKING_DAYS.
-      expect(parameters.size).toBe(36);
+      // invoice-one-touch adds PURCHASE_INVOICE_CONFIRM_WORKING_DAYS and FX_CARD_FEE_BP.
+      expect(parameters.size).toBe(38);
     });
 
     it('is 404 for a parameter that does not exist, the time zone included (AC-11)', async () => {

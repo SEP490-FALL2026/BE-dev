@@ -28,9 +28,48 @@ export type InvoiceCallSource = {
   actor: { appUserId: string; employeeId: string; roles: string[]; sessionId: string };
 };
 
-export function subscriptionOf(row: InvoiceReadingRecord): string | undefined {
-  const subscriptionId = row.fields?.subscriptionId;
-  return row.kind === 'SUBSCRIPTION' && typeof subscriptionId === 'string' ? subscriptionId : undefined;
+export type InvoiceReadingTarget =
+  | { kind: 'REQUEST'; requestId?: string }
+  | { kind: 'SUBSCRIPTION'; subscriptionId?: string }
+  | { kind: 'LICENSE_LOT'; licenseLotId?: string };
+
+export function targetOf(row: Pick<InvoiceReadingRecord, 'kind' | 'fields'>): InvoiceReadingTarget {
+  if (row.kind === 'SUBSCRIPTION') {
+    const subscriptionId = row.fields?.subscriptionId;
+    return typeof subscriptionId === 'string' ? { kind: 'SUBSCRIPTION', subscriptionId } : { kind: 'SUBSCRIPTION' };
+  }
+  if (row.kind === 'LICENSE_LOT') {
+    const licenseLotId = row.fields?.licenseLotId;
+    return typeof licenseLotId === 'string' ? { kind: 'LICENSE_LOT', licenseLotId } : { kind: 'LICENSE_LOT' };
+  }
+  const requestId = row.fields?.requestId;
+  return typeof requestId === 'string' ? { kind: 'REQUEST', requestId } : { kind: 'REQUEST' };
+}
+
+export function targetFieldsOf(target: InvoiceReadingTarget): Record<string, string> {
+  if (target.kind === 'SUBSCRIPTION' && target.subscriptionId !== undefined) {
+    return { subscriptionId: target.subscriptionId };
+  }
+  if (target.kind === 'REQUEST' && target.requestId !== undefined) {
+    return { requestId: target.requestId };
+  }
+  if (target.kind === 'LICENSE_LOT' && target.licenseLotId !== undefined) {
+    return { licenseLotId: target.licenseLotId };
+  }
+  return {};
+}
+
+export function sameTarget(a: InvoiceReadingTarget, b: InvoiceReadingTarget): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === 'SUBSCRIPTION' && b.kind === 'SUBSCRIPTION') return a.subscriptionId === b.subscriptionId;
+  if (a.kind === 'REQUEST' && b.kind === 'REQUEST') return a.requestId === b.requestId;
+  if (a.kind === 'LICENSE_LOT' && b.kind === 'LICENSE_LOT') return a.licenseLotId === b.licenseLotId;
+  return false;
+}
+
+export function subscriptionOf(row: Pick<InvoiceReadingRecord, 'kind' | 'fields'>): string | undefined {
+  const target = targetOf(row);
+  return target.kind === 'SUBSCRIPTION' ? target.subscriptionId : undefined;
 }
 
 export function textSourceOf(row: Pick<InvoiceReadingRecord, 'fields'>): InvoiceTextSource | undefined {
@@ -41,6 +80,8 @@ export function fieldsOf(row: Pick<InvoiceReadingRecord, 'fields'>): ReturnType<
   if (!row.fields) return null;
   const fields = { ...row.fields };
   delete fields.subscriptionId;
+  delete fields.requestId;
+  delete fields.licenseLotId;
   delete fields.textSource;
   const checked = invoiceFieldsSchema.safeParse(fields);
   return checked.success ? checked.data : null;

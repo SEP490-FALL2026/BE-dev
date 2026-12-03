@@ -12,7 +12,7 @@ import {
   type NewInvoiceReading,
 } from '../invocation/invoice-reading.repo';
 import { InvoiceReadingClaimLost } from './invoice-reading.errors';
-import { subscriptionOf } from './invoice-reading.types';
+import { targetFieldsOf, targetOf } from './invoice-reading.types';
 import {
   INVOICE_READING_FEATURE,
   isTransientInvoiceReadingError,
@@ -125,11 +125,11 @@ export class InvoiceReadingInvocationService {
   ) {
     const { fields, state, outcome, textSource } = result;
     if (fields) await addSuggestions(latest, fields, tx);
-    const subscriptionId = subscriptionOf(latest);
+    const targetFields = targetFieldsOf(targetOf(latest));
     const stored = fields
       ? {
           ...fields,
-          ...(subscriptionId === undefined ? {} : { subscriptionId }),
+          ...targetFields,
           ...(textSource ? { textSource } : {}),
         }
       : null;
@@ -161,8 +161,16 @@ export class InvoiceReadingInvocationService {
 
   private async retry(row: InvoiceReadingRecord, code: string, tx: DbTx) {
     if (row.attempt === 1 && isTransientInvoiceReadingError(code)) {
+      const target = targetOf(row);
       await this.readings.insertPending(
-        { ...row, kind: row.kind as NewInvoiceReading['kind'], attempt: 2, subscriptionId: subscriptionOf(row) },
+        {
+          ...row,
+          kind: row.kind as NewInvoiceReading['kind'],
+          attempt: 2,
+          ...(target.kind === 'SUBSCRIPTION' ? { subscriptionId: target.subscriptionId } : {}),
+          ...(target.kind === 'REQUEST' ? { requestId: target.requestId } : {}),
+          ...(target.kind === 'LICENSE_LOT' ? { licenseLotId: target.licenseLotId } : {}),
+        },
         tx,
       );
     }

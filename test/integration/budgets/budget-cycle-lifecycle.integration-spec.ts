@@ -460,6 +460,7 @@ describe('the budget cycle: draft, open, locked (integration, real PostgreSQL)',
       expect(await keysOf(h.as(h.finance))).toEqual([
         'BUDGET_RESERVE_DEFAULT_PERCENT',
         'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT',
+        'FX_CARD_FEE_BP',
       ]);
       expect(await keysOf(asToken(h.admin))).toEqual(
         expect.arrayContaining(['BUDGET_RESERVE_DEFAULT_PERCENT', 'FORECAST_ERROR_THRESHOLD_PERCENT']),

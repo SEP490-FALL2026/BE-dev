@@ -29,6 +29,7 @@
     "ops:db-roles": "node dist/cli db-roles",
     "ops:seed": "node dist/cli seed",
     "seed:local": "node scripts/dev/seed-local.mjs",
+    "seed:invoice-samples": "node scripts/dev/invoice-samples.mjs",
     "seed:reset": "node scripts/dev/seed-local.mjs --reset",
     "lint": "eslint \"{src,test,scripts}/**/*.ts\"",
     "lint:prune": "eslint \"{src,test,scripts}/**/*.ts\" --prune-suppressions",

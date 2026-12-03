@@ -5,7 +5,8 @@ import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
-import { fold } from '../invocation/text-fold.policy';
+import { fold, stripMarks } from '../invocation/text-fold.policy';
+import { classifyInvoiceLine } from './prefill/invoice-prefill.service';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import {
@@ -301,12 +302,61 @@ export class InvoiceReadingRunService {
       lines.map((line) => line.planId),
       tx,
     );
-    const names = new Map(plans.map((plan) => [plan.planId, fold(plan.planName, true).trim()]));
-    for (const line of fields.lines) {
-      if (!line.description.value) continue;
-      const description = fold(line.description.value, true).trim();
-      const matches = lines.filter((item) => names.get(item.planId) === description);
-      if (matches.length === 1) line.subscriptionLineId = matches[0].id;
-    }
+    const exactNames = new Map(plans.map((plan) => [plan.planId, fold(plan.planName, true).trim()]));
+    const foldedNames = new Map(plans.map((plan) => [plan.planId, stripMarks(fold(plan.planName, true)).trim()]));
+    const ctx = this.classificationContextOf(fields);
+    const kinds = fields.lines.map((line) => classifyInvoiceLine(line, ctx));
+    const planAssignedCount = new Map<string, number>();
+
+    fields.lines.forEach((line, idx) => {
+      const kind = kinds[idx];
+      if (kind !== 'PLAN' && kind !== 'PRORATION') return;
+      const candidate = this.matchSubscriptionLine(line, lines, exactNames, foldedNames);
+      if (!candidate) return;
+      line.subscriptionLineId = candidate;
+      if (kind === 'PLAN') planAssignedCount.set(candidate, (planAssignedCount.get(candidate) ?? 0) + 1);
+    });
+
+    fields.lines.forEach((line, idx) => {
+      if (
+        kinds[idx] === 'PLAN' &&
+        line.subscriptionLineId &&
+        (planAssignedCount.get(line.subscriptionLineId) ?? 0) > 1
+      ) {
+        delete line.subscriptionLineId;
+      }
+    });
+  }
+
+  private classificationContextOf(fields: ReturnType<typeof emptyInvoice>) {
+    const periods = fields.lines.map((l) => l.period.value).filter((p): p is string => p !== null);
+    return {
+      subtotal: fields.fields.subtotal?.value ?? fields.fields.netAmount.value,
+      taxTotal: fields.fields.taxTotal?.value ?? null,
+      total: fields.fields.total?.value ?? null,
+      taxLineAmounts: (fields.taxLines ?? []).flatMap((t) => (t.amount.value ? [t.amount.value] : [])),
+      primaryPeriod: periods.sort().at(-1) ?? null,
+      cycleMonths: 1,
+    };
+  }
+
+  private matchSubscriptionLine(
+    line: ReturnType<typeof emptyInvoice>['lines'][number],
+    openLines: ReadonlyArray<{ id: string; planId: string }>,
+    exactNames: ReadonlyMap<string, string>,
+    foldedNames: ReadonlyMap<string, string>,
+  ): string | null {
+    if (!line.description.value) return null;
+    if (line.amount.value !== null && Number(line.amount.value) <= 0) return null;
+    const description = fold(line.description.value, true).trim();
+    const exact = openLines.filter((item) => exactNames.get(item.planId) === description);
+    if (exact.length === 1) return exact[0].id;
+    const foldedDesc = stripMarks(description);
+    if (!foldedDesc) return null;
+    const contained = openLines.filter((item) => {
+      const name = foldedNames.get(item.planId);
+      return Boolean(name) && (foldedDesc.includes(name!) || name!.includes(foldedDesc));
+    });
+    return contained.length === 1 ? contained[0].id : null;
   }
 }

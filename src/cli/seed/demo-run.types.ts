@@ -37,6 +37,10 @@ export interface DemoAccountsPort {
   backdatePlacement(employeeCode: string, days: number): Promise<void>;
   /** Records idempotent `seat_month_runs` marks for closed months `1..upToMonth` before request spend checks. */
   markClosedSeatMonths?(year: number, upToMonth: number, subscriptionIds: readonly string[]): Promise<number>;
+  /** Reads and decrypts the 6-digit OTP code from `email_outbox` for a signing challenge (SPEC §12). */
+  readSigningCode?(challengeId: string): Promise<string>;
+  /** Records idempotent `MANUAL` exchange rates for demo days before today via `FinanceApi.recordRates` (SPEC §12). */
+  recordExchangeRates?(rows: readonly { currency: string; rateDate: string; rate: string }[]): Promise<number>;
 }
 
 /** The ids the steps find or create, by the fixture's keys and codes. */
@@ -65,6 +69,8 @@ export interface DemoRunContext {
   superAdminEmail: string;
   /** The password the operator chose for every demo account (stdin only). */
   demoPassword: string;
+  /** Optional real mailboxes for NV-FIN1 and NV-ITA2 (SEED_DEMO_FINANCE_EMAIL / SEED_DEMO_IT_EMAIL, Q-13). */
+  demoEmails?: { finance?: string; itAdmin?: string };
   accounts: DemoAccountsPort;
   ids: DemoIds;
 }

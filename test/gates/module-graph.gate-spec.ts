@@ -34,6 +34,8 @@ import { SuperAdminEventCliModule } from '../../src/modules/personnel/super-admi
 import { RecordSuperAdminEventCliModule } from '../../src/cli/record-super-admin-event/record-super-admin-event-cli.module';
 import { IdentityAccessLocalSeedFacadeModule } from '../../src/modules/identity-access/identity-access-local-seed-facade.module';
 import { BudgetsLocalSeedFacadeModule } from '../../src/modules/budgets/budgets-local-seed-facade.module';
+import { NotificationsLocalSeedFacadeModule } from '../../src/modules/notifications/notifications-local-seed-facade.module';
+import { RequestsLocalSeedFacadeModule } from '../../src/modules/requests/requests-local-seed-facade.module';
 import { OrganizationLocalSeedFacadeModule } from '../../src/modules/organization/organization-local-seed-facade.module';
 import { IdentityAccessInspectionFacadeModule } from '../../src/modules/identity-access/identity-access-inspection-facade.module';
 import { IdentityAccessHousekeepingFacadeModule } from '../../src/modules/identity-access/identity-access-housekeeping-facade.module';
@@ -163,6 +165,8 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   // H6.2: the local demo account and budget cycle contracts of `ops:seed`, declared only in the seed graph.
   'IdentityAccessLocalSeedFacadeModule: LocalDemoAccountApi',
   'BudgetsLocalSeedFacadeModule: LocalDemoBudgetCycleApi',
+  'RequestsLocalSeedFacadeModule: LocalDemoSigningChallengeApi',
+  'NotificationsLocalSeedFacadeModule: LocalDemoOutboxReaderApi',
   // The placement of the demo dataset: the start of one person's only placement moved one day back, declared only in the seed graph.
   'OrganizationLocalSeedFacadeModule: LocalDemoPlacementApi',
   'IdentityAccessModule: Symbol(ACCESS_TOKEN_VERIFIER)', // port of src/infrastructure/security
@@ -648,6 +652,8 @@ describe('operational command graphs (docs/rules/operational-commands.md)', () =
           IdentityAccessInspectionFacadeModule,
           SeedCliModule,
           BudgetsLocalSeedFacadeModule,
+          RequestsLocalSeedFacadeModule,
+          NotificationsLocalSeedFacadeModule,
           OrganizationLocalSeedFacadeModule,
           IdentityAccessLocalSeedFacadeModule,
           MigrationPreflightCliModule,

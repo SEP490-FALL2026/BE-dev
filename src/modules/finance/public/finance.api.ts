@@ -8,7 +8,19 @@ import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { CurrencyService } from '../currency/currency.service';
-import type { ConversionSnapshot, CurrencyRecord, TaxEstimateResult, TaxGroup, TaxLineInput } from './finance.types';
+import { ExchangeRateRepo } from '../exchange-rate/exchange-rate.repo';
+import { ExchangeRateSyncService, type NonWorkingDatesReader } from '../exchange-rate/exchange-rate-sync.service';
+export type { NonWorkingDatesReader };
+import type {
+  ConversionSnapshot,
+  CurrencyRecord,
+  ExchangeRateSource,
+  ExchangeRateView,
+  RecordExchangeRateInput,
+  TaxEstimateResult,
+  TaxGroup,
+  TaxLineInput,
+} from './finance.types';
 import { TaxProfileService } from '../tax-profile/tax-profile.service';
 
 const RATE_ONE: ScaledRate = 10n ** BigInt(RATE_DECIMALS);
@@ -23,6 +35,8 @@ export class FinanceApi {
     private readonly currencies: CurrencyService,
     private readonly organizationReads: OrganizationReadApi,
     private readonly taxProfiles: TaxProfileService,
+    private readonly exchangeRates: ExchangeRateRepo,
+    private readonly exchangeRateSync: ExchangeRateSyncService,
   ) {}
 
   findCurrency(code: string, tx?: DbTx): Promise<CurrencyRecord | null> {
@@ -121,5 +135,39 @@ export class FinanceApi {
   /** The ids of every vendor that has a declared tax profile. */
   declaredTaxProfileVendorIds(): Promise<string[]> {
     return this.taxProfiles.declaredVendorIds();
+  }
+
+  /** Latest recorded VND rate of any source (VCB or MANUAL) on or before `onOrBefore` within `lookbackDays`. */
+  async rateOn(
+    currency: string,
+    onOrBefore: BusinessDate,
+    lookbackDays = 7,
+    tx?: DbTx,
+  ): Promise<ExchangeRateView | null> {
+    const org = await this.organizationReads.getOrganization(tx);
+    if (!org) return null;
+    return this.exchangeRates.rateOn(org.id, currency.toUpperCase(), onOrBefore, lookbackDays, tx);
+  }
+
+  /** Exact recorded VND rate on `rateDate` (for `RATE_TABLE` validation on invoice submit). */
+  async findExactRate(currency: string, rateDate: BusinessDate, tx?: DbTx): Promise<ExchangeRateView | null> {
+    const org = await this.organizationReads.getOrganization(tx);
+    if (!org) return null;
+    return this.exchangeRates.findExact(org.id, currency.toUpperCase(), rateDate, tx);
+  }
+
+  /** Idempotently records exchange rates for the given source (`ON CONFLICT DO NOTHING`, never overwrites existing). */
+  recordRates(rows: readonly RecordExchangeRateInput[], source: ExchangeRateSource, tx?: DbTx): Promise<number> {
+    return this.exchangeRates.recordRates(rows, source, tx);
+  }
+
+  /** Runs daily VCB exchange-rate sync + missing working-day backfill (invoked by worker timer). */
+  syncDailyAndBackfill(getNonWorkingDates?: NonWorkingDatesReader): Promise<{ recorded: number; skipped: number }> {
+    return this.exchangeRateSync.syncDailyAndBackfill(getNonWorkingDates);
+  }
+
+  /** Cancels any pending backfill sleep so worker shutdown finishes within the grace period. */
+  cancelExchangeRateSync(): void {
+    this.exchangeRateSync.cancel();
   }
 }
