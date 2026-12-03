@@ -4,19 +4,19 @@ Nhánh `fix/f1-boundary-month` bắt đầu tại `origin/dev` `88a57068`. SPEC 
 
 ## Task và commit
 
-| Task     | Commit                                         | Bằng chứng chính                                                                                                                          |
-| -------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| T1       | `49d2e257`                                     | `renewal-charged-from.spec.ts` kiểm ngày bắt đầu và ranh giới 31/12.                                                                      |
-| T2       | `0edaa67b`, `2e3d5457`                         | `renewal-boundary.service.spec.ts` kiểm lát cam kết, giá đã giữ và trường hợp thiếu dữ liệu. Đã khởi tạo AppModule qua lệnh xuất OpenAPI. |
-| T3       | `a158f24f`                                     | `pricing.policy.spec.ts`, `renewal-request-writer.service.spec.ts` và test tính lại kiểm giá từ ngày bắt đầu tính tiền.                   |
-| T4       | `83a6f485`                                     | Test lát cam kết theo ngày bắt đầu tính tiền, gồm trường hợp năm hiện tại bằng 0.                                                         |
-| T5       | `36bc84e4`                                     | Test chuỗi bàn giao, Request cấp mới và record do tiếp tục tạo.                                                                           |
-| T6       | `10d36b5b`                                     | Test áp seat-tháng vào lát cũ, giới hạn bởi số dư lát.                                                                                    |
-| T7       | `a3b2ea92`                                     | Test chi phí đang chạy với dữ liệu thiếu cam kết, ghế nền và Cost Center.                                                                 |
-| T8a, T8b | `65899262`                                     | Test lượt 01/01, cam kết bằng 0 và cách tách số của Request đang xét khỏi số của các Request khác.                                        |
-| T9       | `3a648e88`, `caf25eb8`, `bcb4b52e`, `c8e894be` | `renewal-boundary-month.integration-spec.ts`, `renewal-request.integration-spec.ts`, `renewal-term-end.integration-spec.ts`.              |
-| T10      | `575ba390`                                     | README ba module, sơ đồ module và [ghi chú hợp đồng API cho điều phối](API-DOCS-CHANGES.md). OpenAPI đã xuất lại và khớp bản gốc.         |
-| T11      | Đang xác minh                                  | CI toàn nhánh, seed v5b và review độc lập.                                                                                                |
+| Task     | Commit                                                     | Bằng chứng chính                                                                                                                          |
+| -------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| T1       | `49d2e257`                                                 | `renewal-charged-from.spec.ts` kiểm ngày bắt đầu và ranh giới 31/12.                                                                      |
+| T2       | `0edaa67b`, `2e3d5457`                                     | `renewal-boundary.service.spec.ts` kiểm lát cam kết, giá đã giữ và trường hợp thiếu dữ liệu. Đã khởi tạo AppModule qua lệnh xuất OpenAPI. |
+| T3       | `a158f24f`                                                 | `pricing.policy.spec.ts`, `renewal-request-writer.service.spec.ts` và test tính lại kiểm giá từ ngày bắt đầu tính tiền.                   |
+| T4       | `83a6f485`                                                 | Test lát cam kết theo ngày bắt đầu tính tiền, gồm trường hợp năm hiện tại bằng 0.                                                         |
+| T5       | `36bc84e4`                                                 | Test chuỗi bàn giao, Request cấp mới và record do tiếp tục tạo.                                                                           |
+| T6       | `10d36b5b`                                                 | Test áp seat-tháng vào lát cũ, giới hạn bởi số dư lát.                                                                                    |
+| T7       | `a3b2ea92`                                                 | Test chi phí đang chạy với dữ liệu thiếu cam kết, ghế nền và Cost Center.                                                                 |
+| T8a, T8b | `65899262`                                                 | Test lượt 01/01, cam kết bằng 0 và cách tách số của Request đang xét khỏi số của các Request khác.                                        |
+| T9       | `3a648e88`, `caf25eb8`, `bcb4b52e`, `c8e894be`, `2a622d5b` | `renewal-boundary-month.integration-spec.ts`, `renewal-request.integration-spec.ts`, `renewal-term-end.integration-spec.ts`.              |
+| T10      | `575ba390`                                                 | README ba module, sơ đồ module và [ghi chú hợp đồng API cho điều phối](API-DOCS-CHANGES.md). OpenAPI đã xuất lại và khớp bản gốc.         |
+| T11      | CI và seed đã qua                                          | Chờ review Opus độc lập và Owner duyệt PR.                                                                                                |
 
 ## Kiểm tra tiêu chí chấp nhận
 
@@ -24,8 +24,8 @@ Nhánh `fix/f1-boundary-month` bắt đầu tại `origin/dev` `88a57068`. SPEC 
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | AC-1     | S1 qua tích hợp. 1.800.000, 3 tháng, lát tháng 4–6.                                                                                                                                            |
 | AC-2     | S5 qua tích hợp. Giá 2.400.000, lát tháng 3–6. Lát tháng 3 của Request cấp muộn có giá trị 0.                                                                                                  |
-| AC-3     | S2 qua tích hợp sau khi hoàn tất `EXTEND`. 01/01 ghi 600.000 cho Request cũ và 1.800.000 cho Request mới. Đã thêm cùng kịch bản khi `EXTEND` vẫn mở, chờ CI xác minh.                          |
-| AC-4     | Đã kiểm logic phân tách số qua unit. Ca HTTP mới kiểm 600.000 của R1 trong phần đã giữ và 1.800.000 của R2 trên màn duyệt chi, chờ CI xác minh.                                                |
+| AC-3     | S2 qua tích hợp sau khi hoàn tất `EXTEND`. 01/01 ghi 600.000 cho Request cũ và 1.800.000 cho Request mới. Cùng kịch bản khi `EXTEND` vẫn mở đã qua CI.                                         |
+| AC-4     | Đã kiểm logic phân tách số qua unit. Ca HTTP mới kiểm 600.000 của R1 trong phần đã giữ và 1.800.000 của R2 trên màn duyệt chi đã qua CI.                                                       |
 | AC-5     | Qua tích hợp. Gia hạn bắt đầu năm sau có giá năm hiện tại bằng 0 và audit `NO_CURRENT_YEAR_COMMITMENT`. Ca số chi phí đang chạy theo tháng được kiểm ở policy.                                 |
 | AC-6     | Đã kiểm qua `running-uncommitted.policy.spec.ts` và test policy lượt 01/01.                                                                                                                    |
 | AC-6b    | S9 qua tích hợp. 01/01 ghi 600.000 và 1.800.000. Chính sách loại trừ lát cấp nhóm được kiểm bằng unit test.                                                                                    |
@@ -36,7 +36,7 @@ Nhánh `fix/f1-boundary-month` bắt đầu tại `origin/dev` `88a57068`. SPEC 
 | AC-11    | Qua unit và tích hợp. Lượt 01/01 hoàn tất và chỉ các Request có giá dương được ghi cam kết.                                                                                                    |
 | AC-12    | Qua tích hợp. Tháng 4 có 1 ghế bận, 19 ghế trống và 570 ghế-ngày trống của KPI-4 trên 20 ghế. Lát và ghế được tạo qua nghiệp vụ thật. Mức tối thiểu lịch sử được khóa qua repository sản xuất. |
 | AC-13    | Seat nhập nền qua tích hợp. Chuỗi tiếp tục rồi bàn giao qua unit test.                                                                                                                         |
-| AC-14    | OpenAPI khớp byte và các kiểm tra local theo phạm vi đã qua. CI toàn nhánh, seed v5b và review độc lập đang chờ xác nhận.                                                                      |
+| AC-14    | OpenAPI khớp byte và các kiểm tra local theo phạm vi đã qua. CI toàn nhánh và seed v5b đã qua. Chờ review Opus độc lập.                                                                        |
 
 ## Lần chạy kiểm chứng
 
@@ -45,5 +45,7 @@ Nhánh `fix/f1-boundary-month` bắt đầu tại `origin/dev` `88a57068`. SPEC 
 - [CI `46916641437`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46916641437) trên `575ba390` báo lỗi format của `test/support/next-year-budget-harness.ts`. Commit `caf25eb8` sửa format và `bcb4b52e` sửa ngày cấp trước ngày vào làm trong fixture tích hợp cũ.
 - [CI `46918542122`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46918542122) trên `bcb4b52e` qua 1.039 suite unit và 19 suite gate. `capability-graph.test.mjs` báo README xếp `renewal-apply` và `repricing` vào sai tầng. Bảng đã cập nhật theo đồ thị, lần chạy lại script qua 28 ca.
 - [CI `46921519798`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/46921519798) chạy trên `1f7eb37a`, gồm test KPI-4 và từ chối/rút gia hạn qua API.
-- Worktree hiện tại qua `pnpm typecheck` và 58 test của `pricing.policy.spec.ts` và `running-uncommitted.policy.spec.ts`. `git diff origin/dev...HEAD -- openapi.json` rỗng. Các ca tích hợp mới nằm trong `renewal-boundary-month.integration-spec.ts` và chưa có run CI cho thay đổi này.
-- Rà soát Codex tái hiện chuỗi R1 → R2 → R3 có thể tính lại tháng 2 nếu R2 bắt đầu tính từ tháng 2 và lượt 01/01 chưa tạo lát. Test hồi quy thất bại với `2027-02-16` trước khi sửa và qua với `2027-03-01` sau khi sửa. Cả ba suite liên quan qua 72 test. [Quyết định triển khai](DECISIONS-CODER.md).
+- Kiểm tra cục bộ qua `pnpm typecheck`, ESLint theo file, `pnpm rules:check`, `pnpm arch:check` và `pnpm arch:docs:check`. `git diff origin/dev...HEAD -- openapi.json` rỗng.
+- `65a85573` sửa chuỗi R1 → R2 → R3 có thể tính lại tháng 2 nếu R2 bắt đầu tính từ tháng 2 và lượt 01/01 chưa tạo lát. Test hồi quy thất bại với `2027-02-16` trước khi sửa và qua với `2027-03-01` sau khi sửa. Cả ba suite liên quan qua 72 test. [Quyết định triển khai](DECISIONS-CODER.md).
+- `2a622d5b` bổ sung kiểm lượt 01/01 khi `EXTEND` còn mở và ngữ cảnh duyệt chi theo AC-3, AC-4. CI đã qua quality, HTTP, integration ba nhóm, integration tuần tự và E2E. `renewal-boundary-month` và bốn spec seed đã qua. [GitHub CI trên `2a622d5b`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47050488897).
+- Seed v5b trên PostgreSQL, Redis và MinIO tạm trả mã 0, 107 bước ghi và 6 bước đã có. Thời gian từ lúc gọi wrapper đến khi CLI in kết quả là khoảng 445 giây, gồm cả build và chờ job nền. Đã dọn tài nguyên tạm sau lượt chạy.
