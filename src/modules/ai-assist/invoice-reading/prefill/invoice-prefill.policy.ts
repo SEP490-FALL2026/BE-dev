@@ -375,7 +375,11 @@ function resolveQtyAndPriceCells(
   }
   if (layout.unitPrice !== undefined) {
     body.unitPriceOriginal = { amount: layout.unitPrice.amount, currency: layout.unitPrice.currency };
-    const check = layout.unitPrice.derived || layout.reasons.length > 0 || currencyField.status === 'NEEDS_CHECK';
+    const check =
+      layout.unitPrice.needsCheck ||
+      layout.unitPrice.derived ||
+      layout.reasons.length > 0 ||
+      currencyField.status === 'NEEDS_CHECK';
     cells.unitPriceOriginal = makeCell(
       layout.unitPrice.derived ? 'DERIVED' : 'READ',
       check ? 'CHECK' : 'OK',

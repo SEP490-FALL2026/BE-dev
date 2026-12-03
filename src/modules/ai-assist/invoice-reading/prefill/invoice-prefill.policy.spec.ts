@@ -50,6 +50,32 @@ function baseResult(overrides: Partial<InvoiceFields> = {}): InvoiceFields {
 }
 
 describe('buildInvoicePrefill (SPEC §3.5)', () => {
+  it.each(['PLAN', 'PRORATION', 'D2'] as const)('keeps a NEEDS_CHECK source unit price at CHECK for %s', (kind) => {
+    const result = baseResult();
+    const line = result.lines[0];
+    line.description = ok(kind === 'PRORATION' ? 'Prorated seat' : 'Microsoft 365 Business');
+    line.unitPrice = chk('1000000', 'AMBIGUOUS');
+    if (kind === 'D2') {
+      line.subscriptionLineId = 'line-1';
+      result.lines.push({ ...line, subscriptionLineId: 'line-2' });
+      line.unitPrice = ok('1000000');
+    }
+    const input = {
+      result,
+      textSource: 'PDF_TEXT' as const,
+      target: { kind: 'SUBSCRIPTION' as const, subscriptionId: '00000000-0000-4000-8000-000000000020' },
+      cardFeeBp: 0,
+    };
+    const out = buildInvoicePrefill(input);
+    expect(out.body.unitPriceOriginal).toEqual({ amount: '1000000', currency: 'VND' });
+    expect(out.cells.unitPriceOriginal.review).toBe('CHECK');
+    if (kind !== 'PRORATION') {
+      result.lines.forEach((item) => {
+        item.unitPrice = ok('1000000');
+      });
+      expect(buildInvoicePrefill(input).cells.unitPriceOriginal.review).toBe('OK');
+    }
+  });
   it('prefills a clean VND invoice with GTGT 10% as non-deductible SAFE_DEFAULT CHECK', () => {
     const out = buildInvoicePrefill({
       result: baseResult(),

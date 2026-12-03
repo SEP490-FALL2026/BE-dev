@@ -38,7 +38,7 @@ import { InvoiceSourceUnavailable } from './invoice-reading.errors';
 import { subscriptionOf } from './invoice-reading.types';
 import { emptyInvoice, mapInvoice, spanToValue } from './invoice-span.policy';
 
-function invoiceLocale(parsed: InvoiceParsedV2 | null): InvoiceExtractionRequestV2['locale'] {
+export function invoiceLocale(parsed: InvoiceParsedV2 | null): InvoiceExtractionRequestV2['locale'] {
   if (!parsed) return 'vi';
   const currency = spanToValue(parsed.header.currency, 'currency', 'vi', parsed.sourceText);
   return currency.status === 'VERIFIED' && currency.value !== 'VND' ? 'en' : 'vi';
@@ -346,7 +346,7 @@ export class InvoiceReadingRunService {
     exactNames: ReadonlyMap<string, string>,
     foldedNames: ReadonlyMap<string, string>,
   ): string | null {
-    if (!line.description.value) return null;
+    if (!line.description.value || line.description.reason === 'AMBIGUOUS') return null;
     if (line.amount.value !== null && Number(line.amount.value) <= 0) return null;
     const description = fold(line.description.value, true).trim();
     const exact = openLines.filter((item) => exactNames.get(item.planId) === description);

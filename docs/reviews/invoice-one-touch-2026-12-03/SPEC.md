@@ -375,7 +375,7 @@ hóa đơn**, nên hóa đơn đúng với thuê bao sẽ `MATCHED`, hóa đơn 
 | EV-08    | D6 nhiều dòng  | GST 5 % + PST 7 % (USD)                                                                                                                                                                               |
 | EV-09    | D1+D6-0        | ChatGPT Business, mã số thuế, VAT 0 / không dòng thuế                                                                                                                                                 |
 | EV-10    | D2+D7          | GitHub Team + Actions minutes (usage, số lượng không nguyên)                                                                                                                                          |
-| EV-11    | D8 nhập nhằng  | ký hiệu `$` có thêm chữ "CAD" ⟹ tiền tệ trống ⟹ `CURRENCY_UNKNOWN`                                                                                                                                    |
+| EV-11    | D1+D8 CAD      | chữ `CAD` chỉ rõ tiền tệ bên cạnh `$` ⟹ `CAD`, D8 (D-1 được Owner duyệt 03/12)                                                                                                                        |
 | EV-12    | D1+D6 EUR      | VAT 21 %, EUR                                                                                                                                                                                         |
 | EV-13    | OCR            | ảnh chụp nghiêng của EV-01                                                                                                                                                                            |
 | EV-14    | D3 Figma       | seat thêm giữa kỳ "$1.50 – 3 days" + credit nâng loại seat                                                                                                                                            |
@@ -657,7 +657,7 @@ VPS: deploy ⟹ seed lại; bật SMTP theo §4.6.
 
 1. EV-01 (`PDF_TEXT`): `prefill.missing = []`, preview 200 không sửa.
 2. Job VCB (nguồn giả lập trong test) ghi tỷ giá `VCB`; EV-03 ⟹ `netAmount` quy đổi đúng, `exchange.source = RATE_TABLE`; không tỷ giá trong 7 ngày ⟹ `missing ['netAmount']`; phản hồi ngoài khoảng hợp lý ⟹ không ghi, Audit `FETCH_REJECTED`.
-3. EV-05 ⟹ `SEAT_PURCHASE_LIKELY`; EV-06 ⟹ số lượng chỉ từ New charges; EV-11 ⟹ `CURRENCY_UNKNOWN`.
+3. EV-05 ⟹ `SEAT_PURCHASE_LIKELY`; EV-06 ⟹ số lượng chỉ từ New charges; EV-11 ⟹ D8, `CAD` (D-1 được Owner duyệt 03/12).
 4. Schema v1 và v2 đều parse; eval v3 đạt ngưỡng §3.2.3 (**chưa xác minh** tới khi có báo cáo).
 5. Ký không body ⟹ 422 `STATEMENT_NOT_ACCEPTED`; 10 sai song song không vượt 5, không 500; ký đúng ⟹ `confirmation` đủ + `verifiedEmail`.
 6. VPS: thư mã + biên nhận tới hộp thư demo (`email_outbox.status = SENT`); thư tới `.example` `CANCELLED`.
