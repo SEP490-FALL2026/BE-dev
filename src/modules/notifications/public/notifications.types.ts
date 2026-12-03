@@ -156,6 +156,8 @@ export const IN_APP_NOTIFICATION_CODES = [
   // An adjustment of the budget in the year (`QĐ-111ag`): the spending approver is asked to decide it; Finance who made it and the head of each Cost Center it concerns are told how it was decided. The id, the year and the kind, never a figure.
   'BUDGET_ADJUSTMENT_REQUESTED',
   'BUDGET_ADJUSTMENT_DECIDED',
+  // budget-review-v2 R3: Finance transferred budget between two Cost Centers; the spending approver and both heads are told. Ids and the year, never a figure.
+  'BUDGET_ADJUSTMENT_TRANSFERRED',
   // budget-review-v2 R2: Finance is told of a transfer a head proposes; the head who sent it is told how it was answered. Ids, the year, the direction and the answer.
   'BUDGET_ADJUSTMENT_REQUEST_SUBMITTED',
   'BUDGET_ADJUSTMENT_REQUEST_ANSWERED',

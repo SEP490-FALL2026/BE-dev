@@ -172,6 +172,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   // An adjustment of the budget in the year (`QĐ-111ag`): asked of the spending approver, and decided for Finance and the head of a Cost Center it concerns; the id, the year, the kind and the decision, never a figure.
   BUDGET_ADJUSTMENT_REQUESTED: ['adjustmentId', 'year', 'kind'],
   BUDGET_ADJUSTMENT_DECIDED: ['adjustmentId', 'year', 'kind', 'decision', 'costCenterId'],
+  BUDGET_ADJUSTMENT_TRANSFERRED: ['adjustmentId', 'year', 'fromCostCenterId', 'toCostCenterId'],
   BUDGET_ADJUSTMENT_REQUEST_SUBMITTED: ['adjustmentRequestId', 'costCenterId', 'year', 'direction'],
   BUDGET_ADJUSTMENT_REQUEST_ANSWERED: [
     'adjustmentRequestId',

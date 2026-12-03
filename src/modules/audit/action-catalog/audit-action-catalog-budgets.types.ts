@@ -14,6 +14,8 @@ export const BUDGET_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     label: 'Tạo đề nghị điều chỉnh ngân sách',
     module: 'budgets',
     resourceTypes: ['BUDGET_ADJUSTMENT'],
+    // Written when Finance asked for an adjustment the spending approver then decided: kept to read the trail of before.
+    exemptFromWriterCheck: true,
   },
   {
     action: 'BUDGET_ADJUSTMENT.PENDING',
@@ -30,6 +32,12 @@ export const BUDGET_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     resourceTypes: ['BUDGET_ADJUSTMENT'],
     // Written only by the decision of an adjustment, which is retired: kept to read the trail of before.
     exemptFromWriterCheck: true,
+  },
+  {
+    action: 'BUDGET_ADJUSTMENT.TRANSFERRED',
+    label: 'Finance chuyển ngân sách giữa hai Cost Center (xác nhận bằng mã email)',
+    module: 'budgets',
+    resourceTypes: ['BUDGET_ADJUSTMENT'],
   },
   {
     action: 'BUDGET_ADJUSTMENT_REQUEST.DECLINED',

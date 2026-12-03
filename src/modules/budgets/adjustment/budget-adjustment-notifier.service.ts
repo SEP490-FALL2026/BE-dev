@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { NotificationsApi } from '../../notifications/public/notifications.api';
 import { BudgetFactsService } from '../budget/budget-facts.service';
@@ -6,8 +7,9 @@ import type { AdjustmentRequestRecord } from './budget-adjustment-request.repo';
 import type { AdjustmentRecord } from './budget-adjustment.repo';
 
 /**
- * Who hears of an adjustment of the budget in the year, in the transaction that made it (`QĐ-111ag`): the spending approver is told when Finance makes it. The notices say the
- * adjustment, the year and the kind, never a figure; one for each person and adjustment.
+ * Who hears of an adjustment of the budget in the year, in the transaction that made it: of a transfer, the spending approver and the heads of both Cost Centers
+ * (budget-review-v2 R3). A request of a head is told to Finance when it is sent, and the head who sent it is told how Finance answered it (R2). The notices say ids, the year
+ * and what was asked or done, never a figure; one for each person and event.
  */
 @Injectable()
 export class BudgetAdjustmentNotifierService {
@@ -16,18 +18,33 @@ export class BudgetAdjustmentNotifierService {
     private readonly facts: BudgetFactsService,
   ) {}
 
-  /** The spending approver who works is asked to decide; nobody is told when nobody holds the role (the adjustment waits for one). */
-  async requested(tx: DbTx, adjustment: AdjustmentRecord): Promise<void> {
-    const approver = await this.facts.usableSpendingApproverEmployeeId(tx);
-    if (approver === null) return;
-    await this.notifications.notifyInApp(tx, {
-      organizationId: adjustment.organizationId,
-      recipientEmployeeId: approver,
-      code: 'BUDGET_ADJUSTMENT_REQUESTED',
-      subject: { type: 'BUDGET_ADJUSTMENT', id: adjustment.id },
-      params: { adjustmentId: adjustment.id, year: adjustment.year, kind: adjustment.kind },
-      eventKey: `budgetAdjustmentRequested:${adjustment.id}`,
-    });
+  /** The spending approver who works, who decides nothing, and the head of each of the two Cost Centers are told of a transfer Finance made; one notice for each person. */
+  async transferred(tx: DbTx, transfer: AdjustmentRecord, today: BusinessDate): Promise<void> {
+    const costCenterIds = [transfer.fromCostCenterId, transfer.toCostCenterId].filter(
+      (id): id is string => id !== null,
+    );
+    const departments = await this.facts.departmentsOf(costCenterIds, tx);
+    const recipients = new Set<string | null>([await this.facts.usableSpendingApproverEmployeeId(tx)]);
+    for (const costCenterId of costCenterIds) {
+      const departmentId = departments.get(costCenterId);
+      recipients.add(departmentId === undefined ? null : await this.facts.currentHeadOf(departmentId, today, tx));
+    }
+    for (const recipientEmployeeId of recipients) {
+      if (recipientEmployeeId === null) continue;
+      await this.notifications.notifyInApp(tx, {
+        organizationId: transfer.organizationId,
+        recipientEmployeeId,
+        code: 'BUDGET_ADJUSTMENT_TRANSFERRED',
+        subject: { type: 'BUDGET_ADJUSTMENT', id: transfer.id },
+        params: {
+          adjustmentId: transfer.id,
+          year: transfer.year,
+          fromCostCenterId: transfer.fromCostCenterId,
+          toCostCenterId: transfer.toCostCenterId,
+        },
+        eventKey: `budgetAdjustmentTransferred:${transfer.id}:${recipientEmployeeId}`,
+      });
+    }
   }
 
   /** Finance who works is told of a request a head sends; nobody is told when nobody holds the role. */

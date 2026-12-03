@@ -63389,7 +63389,7 @@
         },
         "responses": {
           "201": {
-            "description": "Finance asks, with the reason, to move money between two Cost Centers (TRANSFER, with COST_CENTER_CHANGE when a department changed its Cost Center); the other kinds are retired (BUDGET_ADJUSTMENT.KIND_RETIRED). The Cost Center that gives is never left with less than the forecast of the end of its year and never gives more than its base; a transfer for COST_CENTER_CHANGE is not held to the forecast but moves only what is left of the budget of the old Cost Center after what it used (BUDGET_ADJUSTMENT.OVER_REMAINING). The spending approver is told; nothing in the budget changes until the adjustment is approved.",
+            "description": "Finance makes the transfer at once, with the reason and the code sent by budgetAdjustmentTransferChallengeCreate for exactly this content: it is APPROVED as it is made, decided by Finance. Only TRANSFER is made (with COST_CENTER_CHANGE when a department changed its Cost Center). The Cost Center that gives is never left with less than the forecast of the end of its year and never gives more than its base; a transfer for COST_CENTER_CHANGE is not held to the forecast but moves only what is left of the budget of the old Cost Center after what it used. A Cost Center that receives and has no budget of the year is given the approved version of origin ADJUSTMENT. With adjustmentRequestId the request of the head becomes TRANSFERRED. The spending approver and the head of each of the two Cost Centers are told.",
             "content": {
               "application/json": {
                 "schema": {
@@ -63455,7 +63455,7 @@
             }
           },
           "403": {
-            "description": "Only Finance asks for an adjustment.",
+            "description": "Only Finance makes a transfer.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -63476,7 +63476,7 @@
             }
           },
           "404": {
-            "description": "A Cost Center the adjustment names does not exist (BUDGET.COST_CENTER_NOT_FOUND).",
+            "description": "A Cost Center the transfer names does not exist (BUDGET.COST_CENTER_NOT_FOUND) or the request it answers does not (BUDGET_ADJUSTMENT_REQUEST.NOT_FOUND).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -63491,13 +63491,24 @@
                         "requestId": "req_example"
                       }
                     }
+                  },
+                  "BUDGET_ADJUSTMENT_REQUEST.NOT_FOUND": {
+                    "summary": "The request for a transfer does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT_REQUEST.NOT_FOUND",
+                        "message": "The request for a transfer does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
                   }
                 }
               }
             }
           },
           "409": {
-            "description": "The budget cycle of the year is not open yet (BUDGET_CYCLE.NOT_OPEN) or still takes proposals, so no budget of the year is made to adjust (BUDGET_ADJUSTMENT.CYCLE_NOT_LOCKED: asked once the cycle is locked, the day after its submission deadline); the Cost Center that receives was retired (FINANCE.SETUP_INCOMPLETE), has a version of the year still being decided (BUDGET_ADJUSTMENT.VERSION_IN_FLIGHT) or a proposal that waits for its version (BUDGET_ADJUSTMENT.BUDGET_IN_PREPARATION).",
+            "description": "The budget cycle of the year is not open yet (BUDGET_CYCLE.NOT_OPEN) or still takes proposals, so no budget of the year is made to adjust (BUDGET_ADJUSTMENT.CYCLE_NOT_LOCKED: asked once the cycle is locked, the day after its submission deadline); the Cost Center that receives was retired (FINANCE.SETUP_INCOMPLETE), has a version of the year still being decided (BUDGET_ADJUSTMENT.VERSION_IN_FLIGHT) or a proposal that waits for its version (BUDGET_ADJUSTMENT.BUDGET_IN_PREPARATION); or the request it answers was answered already (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN, details.state).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -63561,6 +63572,18 @@
                         "requestId": "req_example"
                       }
                     }
+                  },
+                  "BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN": {
+                    "summary": "The request for a transfer was answered already.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN",
+                        "message": "The request for a transfer was answered already.",
+                        "details": { "state": "DECLINED" },
+                        "requestId": "req_example"
+                      }
+                    }
                   }
                 }
               }
@@ -63609,7 +63632,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is not TRANSFER (BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer does not name two different Cost Centers or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET).",
+            "description": "The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is not TRANSFER (BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer does not name two different Cost Centers or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET). Or the code does not confirm the transfer: the statement is not accepted (CONFIRMATION.STATEMENT_NOT_ACCEPTED) or has changed (CONFIRMATION.STATEMENT_OUTDATED), the code is wrong (CONFIRMATION.CODE_INVALID, details.attemptsLeft), locked after 5 wrong attempts (CONFIRMATION.CODE_LOCKED), no longer usable (CONFIRMATION.CODE_EXPIRED) or sent for another content (CONFIRMATION.SUBJECT_MISMATCH).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -63686,6 +63709,18 @@
                       }
                     }
                   },
+                  "BUDGET_ADJUSTMENT_REQUEST.MISMATCH": {
+                    "summary": "The transfer is not the one the request asks for.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT_REQUEST.MISMATCH",
+                        "message": "The transfer is not the one the request asks for.",
+                        "details": { "field": "fromCostCenterId" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
                   "BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR": {
                     "summary": "The Cost Center would be left with less than it is forecast to spend by the end of the year.",
                     "value": {
@@ -63738,6 +63773,74 @@
                         "code": "BUDGET_ADJUSTMENT.NO_BUDGET",
                         "message": "The Cost Center has no budget of the year to give from.",
                         "details": { "costCenterId": "cost-center-1" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CONFIRMATION.STATEMENT_NOT_ACCEPTED": {
+                    "summary": "The statement has to be accepted.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.STATEMENT_NOT_ACCEPTED",
+                        "message": "The statement has to be accepted.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CONFIRMATION.STATEMENT_OUTDATED": {
+                    "summary": "The statement has changed since the code was sent. Ask for a new code.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.STATEMENT_OUTDATED",
+                        "message": "The statement has changed since the code was sent. Ask for a new code.",
+                        "details": { "currentVersion": "BT-EXEC-1" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CONFIRMATION.CODE_INVALID": {
+                    "summary": "The code is wrong.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.CODE_INVALID",
+                        "message": "The code is wrong.",
+                        "details": { "attemptsLeft": 4 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CONFIRMATION.CODE_LOCKED": {
+                    "summary": "The code is locked after 5 wrong attempts. Ask for a new code.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.CODE_LOCKED",
+                        "message": "The code is locked after 5 wrong attempts. Ask for a new code.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CONFIRMATION.CODE_EXPIRED": {
+                    "summary": "The code can no longer be used: it expired, was used or was replaced, or it is not for this act. Ask for a new code.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.CODE_EXPIRED",
+                        "message": "The code can no longer be used: it expired, was used or was replaced, or it is not for this act. Ask for a new code.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CONFIRMATION.SUBJECT_MISMATCH": {
+                    "summary": "What is confirmed has changed since the code was sent. Ask for a new code.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.SUBJECT_MISMATCH",
+                        "message": "What is confirmed has changed since the code was sent. Ask for a new code.",
                         "requestId": "req_example"
                       }
                     }
@@ -63801,7 +63904,7 @@
           }
         },
         "security": [{ "bearer": [] }],
-        "summary": "Ask for an adjustment of the budget of the year",
+        "summary": "Transfer budget between two Cost Centers",
         "tags": ["budget-adjustments"]
       },
       "get": {
@@ -63990,6 +64093,490 @@
         },
         "security": [{ "bearer": [] }],
         "summary": "List the adjustments of the budget",
+        "tags": ["budget-adjustments"]
+      }
+    },
+    "/api/v1/budget-adjustments/confirmation-challenges": {
+      "post": {
+        "operationId": "budgetAdjustmentTransferChallengeCreate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TransferChallengeBodyDto" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "The body is the transfer without the code fields. Everything budgetAdjustmentCreate checks is checked, and no adjustment is written; then a 6-digit code bound to this exact content is sent to the login email of Finance, with the statement to accept. A new code closes the one sent before.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/TransferChallengeResponseDto" },
+                    { "properties": { "message": { "example": "BUDGET_ADJUSTMENT.TRANSFER_CODE_SENT" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance makes a transfer.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A Cost Center the transfer names does not exist (BUDGET.COST_CENTER_NOT_FOUND) or the request it answers does not (BUDGET_ADJUSTMENT_REQUEST.NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET.COST_CENTER_NOT_FOUND": {
+                    "summary": "The Cost Center does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.COST_CENTER_NOT_FOUND",
+                        "message": "The Cost Center does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ADJUSTMENT_REQUEST.NOT_FOUND": {
+                    "summary": "The request for a transfer does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT_REQUEST.NOT_FOUND",
+                        "message": "The request for a transfer does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The budget cycle of the year is not open yet (BUDGET_CYCLE.NOT_OPEN) or still takes proposals, so no budget of the year is made to adjust (BUDGET_ADJUSTMENT.CYCLE_NOT_LOCKED: asked once the cycle is locked, the day after its submission deadline); the Cost Center that receives was retired (FINANCE.SETUP_INCOMPLETE), has a version of the year still being decided (BUDGET_ADJUSTMENT.VERSION_IN_FLIGHT) or a proposal that waits for its version (BUDGET_ADJUSTMENT.BUDGET_IN_PREPARATION); or the request it answers was answered already (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN, details.state); or Finance has no login email (CONFIRMATION.NO_LOGIN_EMAIL).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET_CYCLE.NOT_OPEN": {
+                    "summary": "The budget cycle of 2026 is not open yet.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_CYCLE.NOT_OPEN",
+                        "message": "The budget cycle of 2026 is not open yet.",
+                        "details": { "year": 2026 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ADJUSTMENT.CYCLE_NOT_LOCKED": {
+                    "summary": "The budget cycle of the year still takes proposals: an adjustment is made once it is locked.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT.CYCLE_NOT_LOCKED",
+                        "message": "The budget cycle of the year still takes proposals: an adjustment is made once it is locked.",
+                        "details": { "year": 2026, "submissionDeadline": "2026-11-30" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "FINANCE.SETUP_INCOMPLETE": {
+                    "summary": "The department has no Cost Center in use yet: Finance has to create one for it first.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "FINANCE.SETUP_INCOMPLETE",
+                        "message": "The department has no Cost Center in use yet: Finance has to create one for it first.",
+                        "details": { "departmentId": "<department-id>" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ADJUSTMENT.VERSION_IN_FLIGHT": {
+                    "summary": "The Cost Center has a version of the year that is still being decided.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT.VERSION_IN_FLIGHT",
+                        "message": "The Cost Center has a version of the year that is still being decided.",
+                        "details": { "costCenterId": "cost-center-1" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ADJUSTMENT.BUDGET_IN_PREPARATION": {
+                    "summary": "The budget of the Cost Center is still being prepared: a proposal waits for Finance to build its version.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT.BUDGET_IN_PREPARATION",
+                        "message": "The budget of the Cost Center is still being prepared: a proposal waits for Finance to build its version.",
+                        "details": { "costCenterId": "cost-center-1" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN": {
+                    "summary": "The request for a transfer was answered already.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN",
+                        "message": "The request for a transfer was answered already.",
+                        "details": { "state": "DECLINED" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CONFIRMATION.NO_LOGIN_EMAIL": {
+                    "summary": "Your account has no login email to send a code to.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.NO_LOGIN_EMAIL",
+                        "message": "Your account has no login email to send a code to.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is not TRANSFER (BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer does not name two different Cost Centers or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ADJUSTMENT.KIND_RETIRED": {
+                    "summary": "Only a transfer between two Cost Centers is made: this kind of adjustment is retired.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT.KIND_RETIRED",
+                        "message": "Only a transfer between two Cost Centers is made: this kind of adjustment is retired.",
+                        "details": { "kind": "SUPPLEMENT" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "MONEY_SCALE_EXCEEDED": {
+                    "summary": "This currency allows at most 0 decimal digit(s).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "MONEY_SCALE_EXCEEDED",
+                        "message": "This currency allows at most 0 decimal digit(s).",
+                        "details": { "allowedDecimals": 0, "path": "amount" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "MONEY_OUT_OF_RANGE": {
+                    "summary": "The amount is outside the range a money value may hold.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "MONEY_OUT_OF_RANGE",
+                        "message": "The amount is outside the range a money value may hold.",
+                        "details": { "path": "amount" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET.YEAR_ENDED": {
+                    "summary": "The year 2025 has ended.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET.YEAR_ENDED",
+                        "message": "The year 2025 has ended.",
+                        "details": { "year": 2025 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ADJUSTMENT.INVALID_SHAPE": {
+                    "summary": "The adjustment is not made as its kind is meant (TO_REQUIRED).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT.INVALID_SHAPE",
+                        "message": "The adjustment is not made as its kind is meant (TO_REQUIRED).",
+                        "details": { "refusal": "TO_REQUIRED" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ADJUSTMENT_REQUEST.MISMATCH": {
+                    "summary": "The transfer is not the one the request asks for.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT_REQUEST.MISMATCH",
+                        "message": "The transfer is not the one the request asks for.",
+                        "details": { "field": "fromCostCenterId" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR": {
+                    "summary": "The Cost Center would be left with less than it is forecast to spend by the end of the year.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR",
+                        "message": "The Cost Center would be left with less than it is forecast to spend by the end of the year.",
+                        "details": {
+                          "costCenterId": "cost-center-1",
+                          "floorMinor": "110000000",
+                          "afterMinor": "90000000"
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ADJUSTMENT.OVER_BASE": {
+                    "summary": "The amount is more than the base of the Cost Center.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT.OVER_BASE",
+                        "message": "The amount is more than the base of the Cost Center.",
+                        "details": { "costCenterId": "cost-center-1", "baseMinor": "180000000" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ADJUSTMENT.OVER_REMAINING": {
+                    "summary": "The amount is more than what is left of the budget of the Cost Center after what it used.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT.OVER_REMAINING",
+                        "message": "The amount is more than what is left of the budget of the Cost Center after what it used.",
+                        "details": {
+                          "costCenterId": "cost-center-1",
+                          "remainingMinor": "88000000",
+                          "usedMinor": "110000000"
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "BUDGET_ADJUSTMENT.NO_BUDGET": {
+                    "summary": "The Cost Center has no budget of the year to give from.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_ADJUSTMENT.NO_BUDGET",
+                        "message": "The Cost Center has no budget of the year to give from.",
+                        "details": { "costCenterId": "cost-center-1" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Resend cooldown (60 s), the hourly limit of codes of one transfer (5) or of the account (20) (CONFIRMATION.RATE_LIMITED, details.retryAfterSeconds). Too many requests to this route from this address also answer 429 (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "CONFIRMATION.RATE_LIMITED": {
+                    "summary": "Too many codes were asked. Try again later.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.RATE_LIMITED",
+                        "message": "Too many codes were asked. Try again later.",
+                        "details": { "retryAfterSeconds": 60 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Send the email code of a transfer",
         "tags": ["budget-adjustments"]
       }
     },
@@ -142189,12 +142776,12 @@
             "description": "Only TRANSFER (money moves from one Cost Center to another) is made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
           },
           "fromCostCenterId": {
-            "description": "The Cost Center that gives: required for TRANSFER and RETURN, not allowed for the other two kinds.",
+            "description": "The Cost Center that gives; a transfer names it.",
             "type": "string",
             "format": "uuid"
           },
           "toCostCenterId": {
-            "description": "The Cost Center that receives: required for SUPPLEMENT and TRANSFER, not allowed for the other two kinds.",
+            "description": "The Cost Center that receives; a transfer names it.",
             "type": "string",
             "format": "uuid"
           },
@@ -142210,9 +142797,36 @@
             "description": "Only for TRANSFER: the department changed its Cost Center in the year and what is left moves to the new one; such a transfer is not held to the forecast of the end of the year, and takes at most what is left of the budget of the old Cost Center after what it used.",
             "type": "string",
             "enum": ["COST_CENTER_CHANGE"]
-          }
+          },
+          "adjustmentRequestId": {
+            "description": "The request of a head the transfer is made from: it must still wait (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN), be of the same year, and name as its Cost Center the one that gives (GIVE) or receives (ASK) (BUDGET_ADJUSTMENT_REQUEST.MISMATCH); the other Cost Center and the amount are Finance's. Making the transfer answers the request and tells the head.",
+            "type": "string",
+            "format": "uuid"
+          },
+          "challengeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The challenge the code was asked with."
+          },
+          "code": { "type": "string", "pattern": "^\\d{6}$", "description": "The 6-digit code of the mail." },
+          "statementVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "The version of the statement that was shown (from the challenge)."
+          },
+          "statementAccepted": { "type": "boolean", "description": "True when the person accepts the statement." }
         },
-        "required": ["year", "kind", "amount", "reason"],
+        "required": [
+          "year",
+          "kind",
+          "amount",
+          "reason",
+          "challengeId",
+          "code",
+          "statementVersion",
+          "statementAccepted"
+        ],
         "additionalProperties": false
       },
       "AdjustmentResponseDto": {
@@ -142294,6 +142908,12 @@
                 "format": "uuid",
                 "description": "The version of the budget made for the Cost Center that received money when it had none; null otherwise.",
                 "nullable": true
+              },
+              "adjustmentRequestId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The request of a head the transfer answers; null for one Finance made on its own.",
+                "nullable": true
               }
             },
             "required": [
@@ -142311,8 +142931,92 @@
               "decidedBy",
               "decidedAt",
               "decisionReason",
-              "createdVersionId"
+              "createdVersionId",
+              "adjustmentRequestId"
             ],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "TransferChallengeBodyDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "minimum": 2000,
+            "maximum": 2999,
+            "description": "The fiscal year whose budget is adjusted, as YYYY."
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["SUPPLEMENT", "TRANSFER", "RETURN", "CEILING_REDUCTION"],
+            "description": "Only TRANSFER (money moves from one Cost Center to another) is made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered)."
+          },
+          "fromCostCenterId": {
+            "description": "The Cost Center that gives; a transfer names it.",
+            "type": "string",
+            "format": "uuid"
+          },
+          "toCostCenterId": {
+            "description": "The Cost Center that receives; a transfer names it.",
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "object",
+            "properties": { "amount": { "type": "string", "maxLength": 40 } },
+            "required": ["amount"],
+            "additionalProperties": false,
+            "description": "The amount, above nothing, in the reporting currency of the organization."
+          },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 1000 },
+          "transferReason": {
+            "description": "Only for TRANSFER: the department changed its Cost Center in the year and what is left moves to the new one; such a transfer is not held to the forecast of the end of the year, and takes at most what is left of the budget of the old Cost Center after what it used.",
+            "type": "string",
+            "enum": ["COST_CENTER_CHANGE"]
+          },
+          "adjustmentRequestId": {
+            "description": "The request of a head the transfer is made from: it must still wait (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN), be of the same year, and name as its Cost Center the one that gives (GIVE) or receives (ASK) (BUDGET_ADJUSTMENT_REQUEST.MISMATCH); the other Cost Center and the amount are Finance's. Making the transfer answers the request and tells the head.",
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": ["year", "kind", "amount", "reason"],
+        "additionalProperties": false
+      },
+      "TransferChallengeResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "challengeId": { "type": "string", "format": "uuid" },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "The code is refused from this instant."
+              },
+              "resendAvailableAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Another code for the same act can be asked from this instant."
+              },
+              "sentTo": { "type": "string", "description": "The address the code was sent to, masked." },
+              "statement": {
+                "type": "object",
+                "properties": { "version": { "type": "string" }, "text": { "type": "string" } },
+                "required": ["version", "text"],
+                "additionalProperties": false,
+                "description": "The sentence to show and to accept; send its version back with the code."
+              }
+            },
+            "required": ["challengeId", "expiresAt", "resendAvailableAt", "sentTo", "statement"],
             "additionalProperties": false,
             "nullable": true
           }
@@ -142404,6 +143108,12 @@
                       "format": "uuid",
                       "description": "The version of the budget made for the Cost Center that received money when it had none; null otherwise.",
                       "nullable": true
+                    },
+                    "adjustmentRequestId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The request of a head the transfer answers; null for one Finance made on its own.",
+                      "nullable": true
                     }
                   },
                   "required": [
@@ -142421,7 +143131,8 @@
                     "decidedBy",
                     "decidedAt",
                     "decisionReason",
-                    "createdVersionId"
+                    "createdVersionId",
+                    "adjustmentRequestId"
                   ],
                   "additionalProperties": false
                 }

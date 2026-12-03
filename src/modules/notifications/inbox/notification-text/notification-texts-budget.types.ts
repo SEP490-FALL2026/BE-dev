@@ -302,6 +302,17 @@ export const BUDGET_TEXTS = {
       message: 'The {kind:enum} adjustment for {year}[ — {costCenterId:name}] was {decision:enum}.',
     },
   },
+  BUDGET_ADJUSTMENT_TRANSFERRED: {
+    vi: {
+      title: 'Finance đã chuyển ngân sách',
+      message:
+        'Finance đã chuyển ngân sách năm {year} từ Cost Center {fromCostCenterId:name} sang Cost Center {toCostCenterId:name}.',
+    },
+    en: {
+      title: 'Budget transferred',
+      message: 'Finance transferred budget for {year} from {fromCostCenterId:name} to {toCostCenterId:name}.',
+    },
+  },
   BUDGET_ADJUSTMENT_REQUEST_SUBMITTED: {
     vi: {
       title: 'Trưởng phòng đề nghị chuyển ngân sách',

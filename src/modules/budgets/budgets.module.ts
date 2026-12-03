@@ -119,6 +119,7 @@ import { BudgetAdjustmentRequestController } from './adjustment-request/budget-a
 import { BudgetAdjustmentRequestService } from './adjustment-request/budget-adjustment-request.service';
 import { BudgetAdjustmentRequestLinkService } from './adjustment/budget-adjustment-request-link.service';
 import { BudgetAdjustmentRequestRepo } from './adjustment/budget-adjustment-request.repo';
+import { BudgetTransferConfirmationService } from './adjustment/budget-transfer-confirmation.service';
 import { VersionAdjustmentCreationService } from './version/version-adjustment-creation.service';
 import { BudgetAdjustmentRepo } from './adjustment/budget-adjustment.repo';
 import { BudgetReviewRepo } from './review/budget-review.repo';
@@ -255,6 +256,7 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     BudgetAdjustmentRequestRepo,
     BudgetAdjustmentRequestLinkService,
     BudgetAdjustmentRequestService,
+    BudgetTransferConfirmationService,
     VersionAdjustmentCreationService,
     BudgetReviewRepo,
     BudgetReviewPriceService,

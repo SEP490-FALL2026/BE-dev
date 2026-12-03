@@ -1,17 +1,18 @@
-import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { BudgetFactsRepo } from '../../../src/modules/budgets/budget/budget-facts.repo';
 import { BudgetsApi } from '../../../src/modules/budgets/public/budgets.api';
 import { ThresholdRepo } from '../../../src/modules/budgets/threshold/threshold.repo';
+import { adjustmentCalls } from '../../support/adjustment-calls';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import type { Unit } from '../../support/spend-harness';
 
 const h = new InvoiceHarness();
 const M = 1_000_000;
+const c = adjustmentCalls(h);
 
 /**
  * The alert of 80 and 100 percent of the base (`RV-2`, `T-RV2`, `QĐ-111af`, R-28, MAJ-10), through the real writes: an invoice booked to the Cost Center, the commitment a decision of the spending approver
- * holds, and an adjustment of the budget. The base is 120 tr: 96 tr used tells 80 percent, 100 tr tells nothing new, 120 tr tells 100 percent; an adjustment of 8 tr raises the base to 128 tr and tells
+ * holds, and a transfer of budget. The base is 120 tr: 96 tr used tells 80 percent, 100 tr tells nothing new, 120 tr tells 100 percent; a transfer of 8 tr into it raises the base to 128 tr and tells
  * nothing by itself, 128 tr used tells 100 percent once more and does not tell 80 percent again. The head of the department and Finance hear each alert once.
  */
 describe('the use of a budget tells 80 and 100 percent of its base once each time it goes over (integration; RV-2, T-RV2)', () => {
@@ -67,19 +68,9 @@ describe('the use of a budget tells 80 and 100 percent of its base once each tim
       )
     ).rows.map((row) => row.recipient_employee_id);
   const headAndFinance = (unit: Unit): string[] => [unit.head.employeeId, h.finance.employeeId].sort();
-  /** The annual ceiling leaves 29 tr, so that a supplement of 8 tr fits. */
-  const ceilingLeaving = async (leftTr: number): Promise<void> => {
-    const allocated = await h.ctx.app
-      .get(BudgetFactsRepo, { strict: false })
-      .allocatedOfYear(h.seed.organizationId, h.year);
-    await h.ctx.sql.query(`UPDATE budget_cycles SET annual_ceiling_minor = $2 WHERE year = $1`, [
-      h.year,
-      (allocated + BigInt(leftTr * M)).toString(),
-    ]);
-  };
-
-  it('T-RV2: base 120 tr: 96 tr used tells 80 percent, 100 tr tells nothing new, 120 tr tells 100 percent; +8 tr of adjustment tells nothing, 128 tr used tells 100 percent again and not 80 percent', async () => {
+  it('T-RV2: base 120 tr: 96 tr used tells 80 percent, 100 tr tells nothing new, 120 tr tells 100 percent; a transfer of 8 tr into it tells nothing, 128 tr used tells 100 percent again and not 80 percent', async () => {
     const unit = await department(120);
+    const giver = await department(100);
 
     await spend(unit, 90);
     expect(await alerts(unit)).toEqual([]);
@@ -101,27 +92,9 @@ describe('the use of a budget tells 80 and 100 percent of its base once each tim
     await spend(unit, 1);
     expect(await alerts(unit)).toHaveLength(2);
 
-    // The adjustment raises the base to 128 tr and moves no use, so it tells nothing (R-28).
-    await ceilingLeaving(29);
+    // The transfer raises the base to 128 tr and moves no use, so it tells nothing (R-28).
     await h.withLockedCycle(async () => {
-      const asked = h.dataOf<{ id: string }>(
-        await request(h.server())
-          .post('/api/v1/budget-adjustments')
-          .set(h.as(h.finance))
-          .send({
-            year: h.year,
-            kind: 'SUPPLEMENT',
-            toCostCenterId: unit.department.unitId,
-            amount: h.money(8 * M),
-            reason: 'Điều chỉnh trong năm',
-          })
-          .expect(201),
-      );
-      await request(h.server())
-        .post(`/api/v1/budget-adjustments/${asked.id}/decision`)
-        .set(h.as(h.deciderOf()))
-        .send({ decision: 'APPROVE' })
-        .expect(200);
+      await c.made(c.transfer(giver, unit, 8));
     });
     const facts = (
       await h.ctx.app.get(BudgetFactsRepo, { strict: false }).yearFacts(unit.department.unitId, [h.year])
@@ -233,33 +206,15 @@ describe('the use of a budget tells 80 and 100 percent of its base once each tim
     expect(next).toEqual([{ ...alert, episode: 2 }]);
   }, 120000);
 
-  describe('base drops triggered by approved adjustments', () => {
-    const approveAdjustment = async (body: object) => {
-      await h.withLockedCycle(async () => {
-        const asked = h.dataOf<{ id: string }>(
-          await request(h.server()).post('/api/v1/budget-adjustments').set(h.as(h.finance)).send(body).expect(201),
-        );
-        await request(h.server())
-          .post(`/api/v1/budget-adjustments/${asked.id}/decision`)
-          .set(h.as(h.deciderOf()))
-          .send({ decision: 'APPROVE' })
-          .expect(200);
-      });
-    };
-
-    it('emits 80% threshold alert when an approved TRANSFER lowers the source base from 75% to 85% used', async () => {
+  describe('base drops triggered by transfers', () => {
+    it('emits 80% threshold alert when a TRANSFER lowers the source base from 75% to 85% used', async () => {
       const source = await department(100, 20);
       const receiver = await department(50);
       await spend(source, 75);
       expect(await alerts(source)).toEqual([]);
 
-      await approveAdjustment({
-        year: h.year,
-        kind: 'TRANSFER',
-        fromCostCenterId: source.department.unitId,
-        toCostCenterId: receiver.department.unitId,
-        amount: h.money(12 * M),
-        reason: 'Reallocate unused capacity',
+      await h.withLockedCycle(async () => {
+        await c.made(c.transfer(source, receiver, 12));
       });
 
       expect(await alerts(source)).toEqual([[80, BigInt(88 * M)]]);
@@ -268,17 +223,14 @@ describe('the use of a budget tells 80 and 100 percent of its base once each tim
       expect(await alerts(receiver)).toEqual([]);
     }, 120000);
 
-    it('emits both 80% and 100% alerts when an approved RETURN lowers the source base from 75% to 100% used, and ignores CEILING_REDUCTION', async () => {
+    it('emits both 80% and 100% alerts when a TRANSFER lowers the source base from 75% to 100% used, and a reduction of the ceiling, retired, tells nothing', async () => {
       const source = await department(100, 30);
+      const receiver = await department(50);
       await spend(source, 75);
       expect(await alerts(source)).toEqual([]);
 
-      await approveAdjustment({
-        year: h.year,
-        kind: 'RETURN',
-        fromCostCenterId: source.department.unitId,
-        amount: h.money(25 * M),
-        reason: 'Return unspent allocation',
+      await h.withLockedCycle(async () => {
+        await c.made(c.transfer(source, receiver, 25));
       });
 
       expect(await alerts(source)).toEqual([
@@ -288,12 +240,11 @@ describe('the use of a budget tells 80 and 100 percent of its base once each tim
       expect(await told(source, 80)).toEqual(headAndFinance(source));
       expect(await told(source, 100)).toEqual(headAndFinance(source));
 
-      await ceilingLeaving(10);
-      await approveAdjustment({
-        year: h.year,
-        kind: 'CEILING_REDUCTION',
-        amount: h.money(5 * M),
-        reason: 'Lower annual ceiling',
+      await h.withLockedCycle(async () => {
+        expect(await c.refused(c.ask({ kind: 'CEILING_REDUCTION', amount: h.money(5 * M) }))).toEqual([
+          422,
+          'BUDGET_ADJUSTMENT.KIND_RETIRED',
+        ]);
       });
       expect(await alerts(source)).toHaveLength(2);
     }, 120000);

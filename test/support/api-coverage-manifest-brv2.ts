@@ -8,6 +8,7 @@ const L3_TRANSFER: readonly string[] = [
   'POST /api/v1/budget-adjustment-requests',
   'GET /api/v1/budget-adjustment-requests',
   'POST /api/v1/budget-adjustment-requests/{id}/decline',
+  'POST /api/v1/budget-adjustments/confirmation-challenges',
 ];
 
 // L4 issue
