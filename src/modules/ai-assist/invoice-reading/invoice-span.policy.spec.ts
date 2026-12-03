@@ -176,6 +176,31 @@ describe('invoice PDF spans', () => {
     }
   });
 
+  it.each([
+    ['Tax 10', '10', 'Tax'],
+    ['VAT 21', '21', 'VAT'],
+    ['Tiền thuế GTGT 8%', '8', 'Tiền thuế GTGT'],
+    ['Sample Tax1 (4.70%)', '4.70', 'Sample Tax1'],
+    ['VAT 210', '21', 'VAT 210'],
+    ['VAT 10', '21', 'VAT 10'],
+    ['Tax1', null, 'Tax1'],
+  ])('R4 removes only the matching tax-rate suffix from %s', (label, rate, expected) => {
+    const reading = mapInvoice(
+      {
+        ...parsed,
+        sourceText: `${label} ${rate ?? ''} 18.88`,
+        header: {
+          ...parsed.header,
+          taxLines: [{ label: span(label), rate: rate ? span(rate) : null, amount: span('18.88') }],
+        },
+        lines: [],
+      },
+      'en',
+      today,
+    );
+    expect(reading.taxLines?.[0].label).toEqual({ status: 'VERIFIED', value: expected });
+  });
+
   it('prefills one line and leaves foreign VND conversion to IT', () => {
     const reading = mapInvoice(parsed, 'en', today);
     expect(reading.fields.quantity).toEqual({ status: 'VERIFIED', value: '2' });

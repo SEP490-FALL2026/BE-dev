@@ -379,6 +379,13 @@ function netAmountOf(currency: Field, subtotal: Field, checks: Check[]): Field {
 const singleLineField = (lines: Line[], pick: (line: Line) => Field): Field =>
   lines.length === 1 ? pick(lines[0]) : lines.length > 1 ? manualOf('MULTI_LINE') : missing;
 
+function taxLabelOf(label: Field, rate: Field, locale: InvoiceLocale): Field {
+  if (label.value === null || rate.value === null) return label;
+  const suffix = /\s*\(?(\d+(?:[.,]\d+)?)\s*%?\)?$/u.exec(label.value);
+  if (!suffix || numberOf(suffix[1], locale, false) !== rate.value) return label;
+  return { ...label, value: label.value.slice(0, suffix.index).trimEnd() };
+}
+
 function truncatedDescription(line: Parsed['lines'][number], sourceText: string): boolean {
   if (!line.description) return false;
   const description = fold(line.description.text.trim(), true);
@@ -454,6 +461,7 @@ export function mapInvoice(
     rate: read(t.rate, 'number'),
     amount: money(t.amount, false),
   }));
+  for (const line of taxLines) line.label = taxLabelOf(line.label, line.rate, locale);
   const date = read(header.issuedOn, 'date');
   const checks = checksOf(lines, taxLines, amounts, date, businessDate, currency.value);
   return {
