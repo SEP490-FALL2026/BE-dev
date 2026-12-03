@@ -72,7 +72,7 @@ const nextPeriodSchema = z
 export const recordOutcomeBodySchema = z.strictObject({
   outcome,
   note: text.optional(),
-  evidenceDocumentIds: evidenceDocumentIdsField('RENEWAL_EVIDENCE', 3),
+  evidenceDocumentIds: evidenceDocumentIdsField('RENEWAL_EVIDENCE', 3, 'outcome is VENDOR_REFUSED or DIFFERENT'),
   nextPeriod: nextPeriodSchema.optional(),
 });
 
@@ -136,7 +136,11 @@ export const proposeRenewalBodySchema = z
     minimumTotalNote: text.optional(),
     /** Optional description to keep with the vendor minimum. */
     note: text.optional(),
-    evidenceDocumentIds: evidenceDocumentIdsField('RENEWAL_EVIDENCE', 3),
+    evidenceDocumentIds: evidenceDocumentIdsField(
+      'RENEWAL_EVIDENCE',
+      3,
+      'a vendor minimum requires more seats than needed or outcome is VENDOR_REFUSED or DIFFERENT',
+    ),
     outcome: writtenOutcome,
     outcomeNote: text.optional(),
     nextPeriod: nextPeriodSchema.optional(),

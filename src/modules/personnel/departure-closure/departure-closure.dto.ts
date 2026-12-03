@@ -5,7 +5,7 @@ import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evide
 /** Proof of a manual mailbox lock with an optional note. */
 const mailboxLockBodySchema = z.strictObject({
   note: z.string().trim().max(1000).optional(),
-  evidenceDocumentIds: evidenceDocumentIdsField('MAILBOX_LOCK_EVIDENCE', 3),
+  evidenceDocumentIds: evidenceDocumentIdsField('MAILBOX_LOCK_EVIDENCE', 3, 'the mailbox lock has yet to be recorded'),
 });
 
 export class RecordMailboxLockBodyDto extends createZodDto(mailboxLockBodySchema) {}

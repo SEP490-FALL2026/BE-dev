@@ -1,5 +1,11 @@
 import { addDays, type BusinessDate } from '../../../core/business-date';
 import {
+  addWorkingDays,
+  instantAtWallClock,
+  workingDaysBetween,
+  type NonWorkingDates,
+} from '../../../core/working-days';
+import {
   K1_ANNUAL_COMMITMENT_MONTHS,
   k1PaidThroughOn,
   k1RemainingBillingStart,
@@ -286,4 +292,104 @@ export function replayOutcome(
   if (recorded !== RECORDED_AS[asked]) return null;
 
   return { outcome: recorded, reason: 'ALREADY_DECIDED' };
+}
+
+export type TimingStepKind = 'NEED' | 'IT_ASSESSMENT' | 'FINANCE_REVIEW' | 'SPEND_APPROVAL';
+
+export interface TimingStep {
+  kind: TimingStepKind;
+  state: string;
+  createdAt: Date;
+  decidedAt: Date | null;
+}
+
+export interface ApprovalMomentFacts {
+  requestState: string;
+  steps: readonly TimingStep[];
+}
+
+/** The states a request is in once every approval has been given. */
+const APPROVED_STATES: ReadonlySet<string> = new Set([
+  'AWAITING_EXECUTION',
+  'EXECUTING',
+  'COMPLETED',
+  'FAILED',
+  'AWAITING_IT_CLOSE',
+]);
+
+/** The last approval: the latest decision of a step that approved, or of the assessment that was completed. */
+export function approvedAtOf(facts: ApprovalMomentFacts): Date | null {
+  if (!APPROVED_STATES.has(facts.requestState)) return null;
+  const decided = facts.steps
+    .filter(
+      (step) =>
+        step.decidedAt !== null &&
+        (step.state === 'APPROVED' || (step.kind === 'IT_ASSESSMENT' && step.state === 'COMPLETED')),
+    )
+    .map((step) => step.decidedAt as Date);
+
+  return decided.length === 0 ? null : new Date(Math.max(...decided.map((moment) => moment.getTime())));
+}
+
+const GRANT_SLA_STATES: ReadonlySet<string> = new Set(['AWAITING_EXECUTION', 'EXECUTING']);
+const END_OF_DAY_MS = 23 * 3_600_000 + 59 * 60_000 + 59 * 1000 + 999;
+
+export interface GrantStanding {
+  dueOn: BusinessDate;
+  late: boolean;
+  overdueWorkingDays: number;
+}
+
+/** Whether a request is waiting for or undergoing provisioning and eligible for a grant SLA reminder. */
+export function isGrantSubject(state: string, type: string): boolean {
+  return GRANT_SLA_STATES.has(state) && type !== 'RENEWAL';
+}
+
+/**
+ * When the grant SLA clock starts: the final approval moment, else when a need step ended `NOT_REQUIRED` after submission,
+ * else `submittedAt` for requests born one-step internal-free.
+ */
+export function grantStartOf(facts: ApprovalMomentFacts & { submittedAt: Date }): Date {
+  const approved = approvedAtOf(facts);
+  if (approved !== null) return approved;
+  const endedNotRequired = facts.steps
+    .filter((step) => step.state === 'NOT_REQUIRED' && step.decidedAt !== null)
+    .map((step) => step.decidedAt as Date);
+  if (endedNotRequired.length > 0) {
+    return new Date(Math.max(...endedNotRequired.map((moment) => moment.getTime())));
+  }
+
+  return facts.submittedAt;
+}
+
+/** The business date the grant is due on, counted in working days after `startDay`. */
+export function grantDueOn(
+  startDay: BusinessDate,
+  slaWorkingDays: number,
+  nonWorkingDates: NonWorkingDates,
+): BusinessDate {
+  return addWorkingDays(startDay, slaWorkingDays, nonWorkingDates);
+}
+
+/** Date-based standing of a grant against `today`: `dueOn` itself is on time; strictly after `dueOn` is late. */
+export function grantStanding(
+  dueOn: BusinessDate,
+  today: BusinessDate,
+  nonWorkingDates: NonWorkingDates,
+): GrantStanding {
+  const late = today > dueOn;
+
+  return {
+    dueOn,
+    late,
+    overdueWorkingDays: late ? workingDaysBetween(dueOn, today, nonWorkingDates) : 0,
+  };
+}
+
+/**
+ * End-of-day instant of `dueOn` in the organization's time zone, stored in `step_sla_reminders.due_at` (NOT NULL)
+ * because grant SLA is evaluated by business date rather than wall-clock time-of-day.
+ */
+export function grantDueAt(dueOn: BusinessDate, timeZone: string): Date {
+  return instantAtWallClock({ date: dueOn, msOfDay: END_OF_DAY_MS }, timeZone);
 }

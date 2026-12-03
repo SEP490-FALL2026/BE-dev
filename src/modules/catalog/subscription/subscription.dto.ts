@@ -144,22 +144,25 @@ export const listSubscriptionsQuerySchema = z.strictObject({
 export const subscriptionIdParamSchema = z.strictObject({ id: z.uuid() });
 
 const taxEstimate = z.strictObject({
-  basis: z.enum(['PROFILE', 'NO_PROFILE']).meta({
+  basis: z.enum(['PROFILE', 'NO_PROFILE', 'NO_PRICE']).meta({
     description:
-      'PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so no tax is guessed and every tax amount is "0".',
+      'PROFILE: estimated by the profile Finance declared. NO_PROFILE: vendor has no tax profile, tax amounts are "0" and estimatedCost equals unitPrice. NO_PRICE: subscription has no unitPrice so every amount is "0" (including multi-line subscriptions whose prices live on lines[]; check missing to see whether a price is actually missing).',
   }),
-  label: z.enum(['ESTIMATE', 'NO_PROFILE']),
+  label: z.enum(['ESTIMATE', 'NO_PROFILE', 'NO_PRICE']),
   group: z
     .enum(['T1', 'T2', 'T3'])
     .nullable()
-    .meta({ description: `The tax group of the profile; ${NO_PROFILE_NULL}` }),
-  taxAmount: z.string().meta({ description: `The estimated tax; ${NO_PROFILE_ZERO}` }),
-  deductibleTaxAmount: z.string().meta({ description: `The deductible part of the tax; ${NO_PROFILE_ZERO}` }),
-  nonDeductibleTaxAmount: z
-    .string()
-    .meta({ description: `The part of the tax that is a real cost; ${NO_PROFILE_ZERO}` }),
+    .meta({ description: `The tax group of the profile; ${NO_PROFILE_NULL} Also null when basis is NO_PRICE.` }),
+  taxAmount: z.string().meta({ description: `The estimated tax; ${NO_PROFILE_ZERO} Also "0" when basis is NO_PRICE.` }),
+  deductibleTaxAmount: z.string().meta({
+    description: `The deductible part of the tax; ${NO_PROFILE_ZERO} Also "0" when basis is NO_PRICE.`,
+  }),
+  nonDeductibleTaxAmount: z.string().meta({
+    description: `The part of the tax that is a real cost; ${NO_PROFILE_ZERO} Also "0" when basis is NO_PRICE.`,
+  }),
   estimatedCost: z.string().meta({
-    description: 'The price before tax plus the non-deductible tax; equal to the price when basis is NO_PROFILE.',
+    description:
+      'The price before tax plus the non-deductible tax; equal to unitPrice when basis is NO_PROFILE, and "0" when basis is NO_PRICE.',
   }),
 });
 const subscriptionLineSummarySchema = z.strictObject({
@@ -268,7 +271,7 @@ const subscriptionBaseFields = {
   /** The plan needs admins at the vendor and no email of the company account is recorded: a flag, never a refusal. */
   ownerAccountEmailMissing: z.boolean(),
   taxProfile: z.strictObject({ status: z.enum(['DECLARED', 'MISSING']), group: z.enum(['T1', 'T2', 'T3']).nullable() }),
-  taxEstimate: taxEstimate.nullable(),
+  taxEstimate,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 };

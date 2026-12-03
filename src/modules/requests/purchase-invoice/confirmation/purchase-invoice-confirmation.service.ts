@@ -5,7 +5,6 @@ import type { AuthenticatedPrincipal } from '../../../../infrastructure/security
 import { AuditApi } from '../../../audit/public/audit.api';
 import { BudgetsApi } from '../../../budgets/public/budgets.api';
 import { PurchaseInvoiceRecordRefusedError } from '../../../budgets/public/budgets.errors';
-import { NotificationsApi } from '../../../notifications/public/notifications.api';
 import type { PurchaseInvoiceRecordInput } from '../../../budgets/public/budgets.types';
 import { OperatingParametersApi } from '../../../operating-parameters/public/operating-parameters.api';
 import type { PurchaseInvoiceReconciliationSnapshotHook } from '../../public/requests.extension-points';
@@ -17,7 +16,19 @@ import {
 import { PurchaseInvoicePlanService } from '../purchase-invoice-plan.service';
 import { PurchaseInvoiceRefusedError } from '../purchase-invoice.errors';
 import { PurchaseInvoiceRepo, type PurchaseInvoiceRow } from '../purchase-invoice.repo';
+import {
+  PurchaseInvoiceSigningVerifyService,
+  type PurchaseInvoiceConfirmInput,
+  type VerifiedSigningChallenge,
+} from '../signing/purchase-invoice-verify-signing.service';
 import { ConfirmationSettlementService } from './confirmation-settlement.service';
+
+export type { PurchaseInvoiceConfirmInput };
+
+type ConfirmOutcome =
+  | { kind: 'REFUSE'; error: PurchaseInvoiceRefusedError }
+  | { kind: 'WRONG'; attemptsLeft: number }
+  | { kind: 'SIGNED'; row: PurchaseInvoiceRow };
 
 const VARIANCE_THRESHOLD_PARAM = 'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT';
 
@@ -36,48 +47,84 @@ export class PurchaseInvoiceConfirmationService {
     private readonly runner: TransactionRunner,
     private readonly invoices: PurchaseInvoiceRepo,
     private readonly budgets: BudgetsApi,
-    private readonly notifications: NotificationsApi,
     private readonly audit: AuditApi,
     private readonly settlement: ConfirmationSettlementService,
     private readonly plans: PurchaseInvoicePlanService,
     private readonly operatingParameters: OperatingParametersApi,
+    private readonly signingVerify: PurchaseInvoiceSigningVerifyService,
   ) {}
 
-  /** Throws PurchaseInvoiceRefusedError (NOT_FOUND, NOT_SUBMITTED, SAME_PERSON, NUMBER_TAKEN, NO_PLACE). */
+  /**
+   * Confirms a submitted purchase invoice in a single transaction (lock invoice -> lock challenge -> verify -> sign).
+   * Wrong OTP attempts commit their counter increment and audit row before throwing.
+   */
   async confirm(
     actor: AuthenticatedPrincipal,
     id: string,
+    body: PurchaseInvoiceConfirmInput,
     reconciliation: PurchaseInvoiceReconciliationSnapshotHook,
   ): Promise<PurchaseInvoiceRow> {
-    return this.runner.run(async (tx) => {
+    const outcome = await this.runner.run<ConfirmOutcome>(async (tx) => {
       const row = await this.submitted(tx, id);
       if (row.submittedByEmployeeId === actor.employeeId) throw new PurchaseInvoiceRefusedError('SAME_PERSON');
       const now = new Date();
-      const poolFacts = await this.plans.poolExpectationFactsOf(row, tx);
-      const poolExpectation = await this.evaluatePoolExpectation(tx, row, poolFacts, now);
-      const poolSubscriptionId = row.linkKind === 'REQUEST' && poolFacts.isK2 ? poolFacts.poolSubscriptionId : null;
-      const k1Annual = await this.plans.k1AnnualAllocationFactsOf(row, tx);
-      const lotContext = await this.resolveLotContext(tx, row, now);
-      const recorded = await this.record(tx, actor, row, now, {
-        poolSubscriptionId,
-        poolFigures: poolExpectation?.poolFigures ?? null,
-        k1Annual,
-        lotContext,
-      });
-      const snapshot = await reconciliation.get().snapshotOf(tx, id);
-      if (!(await this.invoices.markConfirmed(tx, id, actor.employeeId, now, recorded.invoiceId, snapshot))) {
-        throw new PurchaseInvoiceRefusedError('NOT_SUBMITTED');
-      }
-      await this.trail(tx, actor, row, 'CONFIRMED', {
-        invoiceId: recorded.invoiceId,
-        booking: recorded.booking,
-        ...(await this.selfSigned(tx, actor, row)),
-      });
-      await this.settlement.settle(tx, actor, row, recorded.invoiceId, poolExpectation?.exceedsThreshold ?? false, now);
-      await this.tell(tx, row, 'PURCHASE_INVOICE_CONFIRMED');
-
-      return (await this.invoices.find(id, tx)) as PurchaseInvoiceRow;
+      const verified = await this.signingVerify.verifyChallenge(tx, actor, row, body, now);
+      if (verified.kind !== 'OK') return verified;
+      const signed = await this.completeConfirm(tx, actor, row, verified.challenge, now, reconciliation);
+      return { kind: 'SIGNED', row: signed };
     });
+    if (outcome.kind === 'REFUSE') throw outcome.error;
+    if (outcome.kind === 'WRONG') {
+      throw outcome.attemptsLeft > 0
+        ? new PurchaseInvoiceRefusedError('SIGNING_CODE_INVALID', undefined, { attemptsLeft: outcome.attemptsLeft })
+        : new PurchaseInvoiceRefusedError('SIGNING_CODE_LOCKED');
+    }
+    return outcome.row;
+  }
+
+  private async completeConfirm(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    row: PurchaseInvoiceRow,
+    challenge: VerifiedSigningChallenge,
+    now: Date,
+    reconciliation: PurchaseInvoiceReconciliationSnapshotHook,
+  ): Promise<PurchaseInvoiceRow> {
+    const poolFacts = await this.plans.poolExpectationFactsOf(row, tx);
+    const poolExpectation = await this.evaluatePoolExpectation(tx, row, poolFacts, now);
+    const poolSubscriptionId = row.linkKind === 'REQUEST' && poolFacts.isK2 ? poolFacts.poolSubscriptionId : null;
+    const k1Annual = await this.plans.k1AnnualAllocationFactsOf(row, tx);
+    const lotContext = await this.resolveLotContext(tx, row, now);
+    const recorded = await this.record(tx, actor, row, now, {
+      poolSubscriptionId,
+      poolFigures: poolExpectation?.poolFigures ?? null,
+      k1Annual,
+      lotContext,
+    });
+    const snapshot = await reconciliation.get().snapshotOf(tx, row.id);
+    if (!(await this.invoices.markConfirmed(tx, row.id, actor.employeeId, now, recorded.invoiceId, snapshot))) {
+      throw new PurchaseInvoiceRefusedError('NOT_SUBMITTED');
+    }
+    const { decisionRecordId, statement } = await this.signingVerify.recordConfirmedDecision(
+      tx,
+      actor,
+      row,
+      challenge,
+      now,
+    );
+    await this.trail(tx, actor, row, 'CONFIRMED', {
+      invoiceId: recorded.invoiceId,
+      booking: recorded.booking,
+      decisionRecordId,
+      statementVersion: challenge.statementVersion,
+      statement,
+      verifiedVia: 'EMAIL_OTP',
+      challengeId: challenge.id,
+      ...(await this.selfSigned(tx, actor, row)),
+    });
+    await this.settlement.settle(tx, actor, row, recorded.invoiceId, poolExpectation?.exceedsThreshold ?? false, now);
+    await this.tell(tx, row, 'PURCHASE_INVOICE_CONFIRMED');
+    return (await this.invoices.find(row.id, tx)) as PurchaseInvoiceRow;
   }
 
   private async evaluatePoolExpectation(
@@ -103,10 +150,12 @@ export class PurchaseInvoiceConfirmationService {
   async giveBack(actor: AuthenticatedPrincipal, id: string, reason: string): Promise<PurchaseInvoiceRow> {
     return this.runner.run(async (tx) => {
       const row = await this.submitted(tx, id);
-      if (!(await this.invoices.markReturned(tx, id, actor.employeeId, new Date(), reason))) {
+      const now = new Date();
+      if (!(await this.invoices.markReturned(tx, id, actor.employeeId, now, reason))) {
         throw new PurchaseInvoiceRefusedError('NOT_SUBMITTED');
       }
-      await this.trail(tx, actor, row, 'RETURNED', { reason });
+      const { decisionRecordId } = await this.signingVerify.recordReturnedDecision(tx, actor, row, reason, now);
+      await this.trail(tx, actor, row, 'RETURNED', { reason, decisionRecordId });
       await this.tell(tx, row, 'PURCHASE_INVOICE_RETURNED');
 
       return (await this.invoices.find(id, tx)) as PurchaseInvoiceRow;
@@ -234,7 +283,7 @@ export class PurchaseInvoiceConfirmationService {
     row: PurchaseInvoiceRow,
     code: 'PURCHASE_INVOICE_CONFIRMED' | 'PURCHASE_INVOICE_RETURNED',
   ): Promise<void> {
-    await this.notifications.notifyInApp(tx, {
+    await this.signingVerify.notifyInApp(tx, {
       organizationId: row.organizationId,
       recipientEmployeeId: await this.plans.recipientOf(row, tx),
       code,

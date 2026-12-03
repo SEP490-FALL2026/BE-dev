@@ -96,6 +96,21 @@ const invoiceFields = {
     .meta({ description: 'Tax that cannot be deducted: an expense. Nothing when left out.' })
     .optional(),
   paymentSource,
+  exchange: z
+    .strictObject({
+      currency: z.string().trim().toUpperCase().length(3),
+      rate: z
+        .string()
+        .max(20)
+        .refine((v) => /^\d{1,7}(?:\.\d{1,10})?$/.test(v) && Number(v) > 0, {
+          message: 'Must be a positive decimal rate.',
+        }),
+      rateDate: businessDate,
+      source: z.enum(['RATE_TABLE', 'MANUAL']),
+      netOriginal: z.strictObject({ amount: z.string().max(40) }),
+      cardFeeBp: z.number().int().min(0).max(500).default(0),
+    })
+    .optional(),
 };
 
 /** The form without files: what the preview reads. */
@@ -121,6 +136,7 @@ export const purchaseInvoiceListQuerySchema = z.strictObject({
   subscriptionId: z.uuid().optional(),
   requestId: z.uuid().optional(),
   servicePeriodMonth: serviceMonth.optional(),
+  confirmOverdue: z.enum(['true', 'false']).optional(),
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(100).default(20),
 });
@@ -157,6 +173,32 @@ const summarySchema = planView.extend({
   submittedBy: personRef,
   submittedAt: z.iso.datetime(),
   decidedAt: z.iso.datetime().nullable(),
+  confirmDueOn: responseBusinessDate.nullable(),
+  confirmOverdue: z.boolean(),
+});
+
+const decisionActor = z.strictObject({
+  employeeId: z.uuid(),
+  fullName: z.string(),
+  employeeCode: z.string(),
+  role: z.enum(['FINANCE']),
+});
+
+const confirmationSchema = z.strictObject({
+  by: decisionActor,
+  snapshot: z.boolean(),
+  at: z.iso.datetime(),
+  statement: z.string().nullable(),
+  statementVersion: z.string().nullable(),
+  verifiedVia: z.enum(['EMAIL_OTP']).nullable(),
+  verifiedEmail: z.string().nullable(),
+});
+
+const returnedSchema = z.strictObject({
+  by: decisionActor,
+  snapshot: z.boolean(),
+  at: z.iso.datetime(),
+  reason: z.string().nullable(),
 });
 
 /** One purchase invoice with everything it says and what became of it. */
@@ -188,6 +230,19 @@ const detailSchema = summarySchema.extend({
       z.strictObject({ documentId: z.uuid(), position: z.number().int().min(1).max(PURCHASE_INVOICE_DOCUMENTS_MAX) }),
     )
     .max(PURCHASE_INVOICE_DOCUMENTS_MAX),
+  confirmation: confirmationSchema.nullable(),
+  returned: returnedSchema.nullable(),
+  exchange: z
+    .strictObject({
+      currency: z.string().length(3),
+      rate: z.string(),
+      rateDate: responseBusinessDate,
+      source: z.enum(['RATE_TABLE', 'MANUAL']),
+      exchangeRateId: z.uuid().nullable(),
+      netOriginal: moneyView,
+      cardFeeBp: z.number().int().min(0).max(500),
+    })
+    .nullable(),
 });
 
 /** A period of a right paid by the month or the year whose invoice has not come past its due day. */

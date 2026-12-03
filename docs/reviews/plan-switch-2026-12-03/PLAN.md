@@ -1,4 +1,4 @@
-# PLAN 2.1 — Đổi gói của một người (GH-4 + "thay cho" + tự mở thu hồi) — Implementation Plan
+# PLAN 2.2 — Đổi gói của một người (GH-4 + "thay cho" + tự mở thu hồi) — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: `superpowers:executing-plans` (một chat làm tuần tự). Mỗi task: `superpowers:test-driven-development` +
 > `agent-skills:incremental-implementation`; kiểm nhanh BE: skill `be-quick-check`; migration: `/create-migration` (+ agent `prisma-migration-reviewer` nếu có); API:
@@ -16,7 +16,7 @@ employee + tác vụ thu hồi của bản ghi sống **trước** `reportOutcom
 
 **Tech Stack:** NestJS + Prisma + PostgreSQL, Zod DTO, Jest (unit local; integration/http trên CI GitHub).
 
-**Spec:** `SPEC.md` 2.1 · **Nghiên cứu:** `RESEARCH.md` · **Quyết định:** `OPEN-QUESTIONS.md` (Owner chốt 03/12).
+**Spec:** `SPEC.md` 2.2 (2.2 chỉ sửa AC-18 theo Q-A1) · **Nghiên cứu:** `RESEARCH.md` · **Quyết định:** `OPEN-QUESTIONS.md` (Owner chốt 03/12).
 
 ## Global Constraints
 
@@ -134,7 +134,7 @@ API mới (R2-6): `LicensingApi.hasPendingGrantTask(tx: DbTx, assignmentId: stri
 `status NOT IN ('COMPLETED','CANCELLED','CLOSED_FAILED')`; spec repo kèm (thêm file `licensing/public/licensing.api.ts` + repo tác vụ vào Files của T3a).
 Lỗi: `AccessRequestHoldsOtherPlanError(held)`, `AccessRequestOtherPlanRequestOpenError(requestId, planId)`, `AccessRequestSwitchSourceInvalidError(reason)`, `AccessRequestSwitchSourceBusyError(reason, requestId)`.
 
-- [ ] Test unit: AC-1, AC-2 (cột + Audit), AC-3, AC-4, AC-5 (mỗi `reason`), AC-8 nửa gửi, AC-18 (cả ca Người duyệt chi gửi `chatgpt-plus` không khai ⟹ 201), AC-19, `NOT_GRANTED` qua `hasPendingGrantTask`; GH-1 cùng gói vẫn `ALREADY_HOLDS_ACCESS` trước GH-4; ân hạn cùng gói không dính GH-4;
+- [ ] Test unit: AC-1, AC-2 (cột + Audit), AC-3, AC-4, AC-5 (mỗi `reason`), AC-8 nửa gửi, AC-18 (ca Người duyệt chi gửi Request ⟹ 422 `REQUEST_PARTY.INELIGIBLE`, assert `error.code`; SPEC 2.2), AC-19, `NOT_GRANTED` qua `hasPendingGrantTask`; GH-1 cùng gói vẫn `ALREADY_HOLDS_ACCESS` trước GH-4; ân hạn cùng gói không dính GH-4;
       gửi lại khi quyền cũ đã hết ⟹ `NOT_HELD`; seat cờ máy không tính.
 - [ ] Integration (CI): AC-1, AC-2 qua HTTP; hai lần gửi song song Team/Plus cho một người ⟹ một 201, một 409.
 - [ ] Commit.

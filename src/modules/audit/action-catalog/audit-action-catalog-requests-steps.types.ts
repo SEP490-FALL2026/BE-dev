@@ -92,6 +92,12 @@ export const REQUEST_STEP_AND_BILLING_AUDIT_ACTIONS: readonly AuditActionEntry[]
     resourceTypes: ['ACCESS_REQUEST_STEP', 'ACCESS_REQUEST'],
   },
   {
+    action: 'ACCESS_REQUEST.GRANT_SLA_REMINDED',
+    label: 'Nhắc cấp quyền quá hạn',
+    module: 'requests',
+    resourceTypes: ['ACCESS_REQUEST'],
+  },
+  {
     action: 'ACCESS_REQUEST.STEP_WAITING',
     label: 'Chuyển bước duyệt sang trạng thái chờ có trưởng bộ phận',
     module: 'requests',
@@ -148,6 +154,18 @@ export const REQUEST_STEP_AND_BILLING_AUDIT_ACTIONS: readonly AuditActionEntry[]
   {
     action: 'PURCHASE_INVOICE.RETURNED',
     label: 'Trả lại hóa đơn mua bản quyền để điều chỉnh',
+    module: 'requests',
+    resourceTypes: ['PURCHASE_INVOICE'],
+  },
+  {
+    action: 'PURCHASE_INVOICE.SIGNING_CODE_REJECTED',
+    label: 'Nhập sai mã xác thực ký hóa đơn',
+    module: 'requests',
+    resourceTypes: ['PURCHASE_INVOICE'],
+  },
+  {
+    action: 'PURCHASE_INVOICE.SIGNING_CODE_SENT',
+    label: 'Gửi mã xác thực ký hóa đơn qua email',
     module: 'requests',
     resourceTypes: ['PURCHASE_INVOICE'],
   },

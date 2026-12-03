@@ -1,17 +1,18 @@
-# SPEC 2.1 — Đổi gói của một người: Request cấp mới "thay cho gói đang giữ" + tự mở thu hồi gói cũ (plan-switch)
+# SPEC 2.2 — Đổi gói của một người: Request cấp mới "thay cho gói đang giữ" + tự mở thu hồi gói cũ (plan-switch)
 
 > **Skill Preflight (đã đọc đủ `SKILL.md`):** `superpowers:brainstorming` (chỉ phần phân tích), `agent-skills:spec-driven-development` (giả định → mục tiêu → ranh giới → tiêu chí đo
 > được → câu hỏi mở), `superpowers:writing-plans` + `agent-skills:planning-and-task-breakdown` (cho `PLAN.md`), `superpowers:receiving-code-review` (áp `REVIEW-opus.md`: kiểm từng
 > finding trên code trước khi nhận), `superpowers:verification-before-completion` (mọi `file:line` đọc bằng `git show origin/dev:` trong lượt này; điều chưa chạy ghi **chưa xác minh**).
 > Chỉ đọc tĩnh: không sửa code, không commit, không chạy test/DB.
 
-| Mục          | Giá trị                                                                                                                                                                                                                              |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Thay thế     | SPEC 2.0 (+ vá review lượt 2 R2-1…R2-6, `REVIEW-opus.md` "Lượt 2"). Bản 2.0 áp `REVIEW-opus.md` (bảng xử lý: `REVIEW-APPLIED.md`) và **Owner chốt 03/12 Q-1…Q-9** (`OPEN-QUESTIONS.md`, `coordinator-2026-12-03/DECISIONS.md:90-92`) |
-| Gốc code     | `origin/dev` `2eea160c7` (review đọc cùng sha; khác `2e27dfe6b` của bản 1.0 một commit #132 thuế, không đụng file gói này dựa vào)                                                                                                   |
-| Nghiên cứu   | `RESEARCH.md` cùng thư mục                                                                                                                                                                                                           |
-| Luật gốc     | BRD `FR-3.2`, `FR-1.12`(12), dòng 216/223/779/836; `QĐ-115j`, `QĐ-90d`, `QĐ-94c`(5), `QĐ-103c` (GH-1), `QĐ-111h` (bỏ GH-3), `QĐ-116az`(1), `QĐ-110q` + R-49, `QĐ-104g`, `QĐ-64a`                                                     |
-| Thứ tự merge | **Cuối** trong 4 gói 03/12: sau `it-evidence-file` (bằng chứng thu hồi bắt buộc tệp), `invoice-one-touch`, `f1-boundary-month` (REVIEW §3 câu 5)                                                                                     |
+| Mục          | Giá trị                                                                                                                                                                                                                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sửa 2.2      | Owner 03/12 chốt **Q-A1 = A** (`coordinator-2026-12-03b/DECISIONS.md`): Người duyệt chi **không** gửi Request (`QĐ-103b`, `QĐ-104g`, `QĐ-93d`, `US-05-02` AC-13/AC-21; code `dev` chặn bằng `RequestPartyEligibilityApi` ⟹ 422 `REQUEST_PARTY.INELIGIBLE`) — sửa §1.1 và AC-18; còn lại giữ 2.1 |
+| Thay thế     | SPEC 2.0 (+ vá review lượt 2 R2-1…R2-6, `REVIEW-opus.md` "Lượt 2"). Bản 2.0 áp `REVIEW-opus.md` (bảng xử lý: `REVIEW-APPLIED.md`) và **Owner chốt 03/12 Q-1…Q-9** (`OPEN-QUESTIONS.md`, `coordinator-2026-12-03/DECISIONS.md:90-92`)                                                           |
+| Gốc code     | `origin/dev` `2eea160c7` (review đọc cùng sha; khác `2e27dfe6b` của bản 1.0 một commit #132 thuế, không đụng file gói này dựa vào)                                                                                                                                                             |
+| Nghiên cứu   | `RESEARCH.md` cùng thư mục                                                                                                                                                                                                                                                                     |
+| Luật gốc     | BRD `FR-3.2`, `FR-1.12`(12), dòng 216/223/779/836; `QĐ-115j`, `QĐ-90d`, `QĐ-94c`(5), `QĐ-103c` (GH-1), `QĐ-111h` (bỏ GH-3), `QĐ-116az`(1), `QĐ-110q` + R-49, `QĐ-104g`, `QĐ-64a`                                                                                                               |
+| Thứ tự merge | **Cuối** trong 4 gói 03/12: sau `it-evidence-file` (bằng chứng thu hồi bắt buộc tệp), `invoice-one-touch`, `f1-boundary-month` (REVIEW §3 câu 5)                                                                                                                                               |
 
 ---
 
@@ -35,8 +36,8 @@
 - Quyền theo vai (`QĐ-104g`: Super Admin, Người duyệt chi; IT ghi trực tiếp, không qua Request) **không có giá trị nguồn riêng** (`AssignmentSource`, `prisma/models/licensing.prisma:6-14`).
   Nhận diện được gián tiếp: chuỗi quyền **không có Request** (`AssignmentChainRepo.grantsOfChains` "an assignment no request made (the baseline, a role) is not in the map",
   `licensing/assignment/assignment-chain.repo.ts:37-41`) **và** người giữ đang mang vai `SUPER_ADMIN`/`SPENDING_APPROVER` (`IdentityAccessApi.getSpendingApproverEmployeeId`,
-  `findUsableSuperAdminEmployeeId`, `identity-access/public/identity-access.api.ts:227`). Super Admin không gửi Request (`mayRequest`, `access-request.policy.ts:102`); Người duyệt chi **gửi được** — quyền theo vai của họ không tính GH-4 nên họ có thể giữ quyền vai
-  và xin gói khác cùng ứng dụng mà không phải khai thay (Q-9 chấp nhận).
+  `findUsableSuperAdminEmployeeId`, `identity-access/public/identity-access.api.ts:227`). Super Admin không gửi Request (`mayRequest`, `access-request.policy.ts:102`); Người duyệt chi **cũng không gửi được** — cổng riêng `RequestPartyEligibilityApi` ⟹ 422 `REQUEST_PARTY.INELIGIBLE` (`QĐ-103b`, `QĐ-104g`; Q-A1 = A, SPEC 2.2).
+  Quyền theo vai của họ vẫn không tính GH-4 (Q-9) — chỉ có ý nghĩa khi người khác khai nó làm `X`.
   Luồng thôi vai `QĐ-106f`/`QĐ-108c`: không thấy code đặt `ROLE_ENDED` (`git grep ROLE_ENDED` chỉ ra khai báo) — **chưa hiện thực**.
 - Seed v5b: NV-ENG4 giữ `chatgpt-plus` (R39 `COMPLETED`, nhóm `HOLDINGS`) và gửi `chatgpt-team` (R49 `PENDING`, nhóm `BEFORE_ABRUPT_DEPARTURE`)
   (`src/cli/seed/fixture/shared-demo-v5/requests-extra.ts:17, 79-89, 328-348`). Không ai khác dính GH-4 (review §1.3).
@@ -180,8 +181,8 @@ Request rút / bị từ chối / tác vụ cấp đóng thất bại hoặc h�
 **Quyền theo vai** = quyền mà chuỗi không có Request (`grantsOfChains` không trả, §1.1) **và** người giữ hiện mang vai `SUPER_ADMIN` hoặc `SPENDING_APPROVER`.
 
 - Không tính vào "đang giữ" của GH-4; không được làm `X` (`ROLE_RIGHT`); không bị thu hồi bởi `PLAN_SWITCH` (§3.3 bước 2).
-- Super Admin không gửi Request (`access-request.policy.ts:102`); Người duyệt chi **gửi được** — quyền theo vai của họ không tính GH-4 nên họ có thể giữ quyền vai và xin gói khác cùng
-  ứng dụng mà không phải khai thay (Q-9 chấp nhận; R2-3). **Giới hạn đã biết:** sau khi
+- Super Admin không gửi Request (`access-request.policy.ts:102`); Người duyệt chi **cũng không gửi** (422 `REQUEST_PARTY.INELIGIBLE`, Q-A1 = A, SPEC 2.2); quyền theo vai của họ không tính GH-4
+  (Q-9; R2-3) và vế `ROLE_RIGHT` của `SWITCH_SOURCE_INVALID` giữ làm chặn phòng hờ. **Giới hạn đã biết:** sau khi
   thôi vai, quyền không Request của họ được tính như quyền thường (luồng `QĐ-106f` chưa có code để phân biệt "trong 5 ngày sau thôi vai") — ghi vào `DOCS-CHANGES.md`.
 - Quyền baseline của người **không** mang hai vai này là quyền thường (tính GH-4, thu hồi được).
 
@@ -296,7 +297,7 @@ Ngày thư mục **≥ `20261223`** và lớn hơn migration cuối của `dev` 
 | AC-15 | Seed v5b xanh; R49 có `planSwitch`; R55 để lại một tác vụ `PLAN_SWITCH` mở trên màn IT.                                                                                                                                                                                                  |
 | AC-16 | Request Plus khai thay Team; giữa lúc gửi và lúc cấp, gia hạn thuê bao Team được **ghi trước kỳ** (bản ghi kỳ mới `valid_from` > hôm nay, `X.valid_until` = ngày đó) ⟹ tác vụ thu hồi trên **bản ghi kỳ mới**; và ca kỳ mới đã bắt đầu ⟹ cũng bản ghi kỳ mới; không `NOTHING_TO_REVOKE`. |
 | AC-17 | Hoàn tất cấp đổi gói ∥ ghi nghỉ việc của chính người thụ hưởng (hai transaction song song, 10 lần) ⟹ không 40P01; kết quả: một tác vụ thu hồi sống trên quyền cũ.                                                                                                                        |
-| AC-18 | Người giữ Team là Người duyệt chi, quyền không có Request ⟹ không tính GH-4; khai nó làm `X` ⟹ `SWITCH_SOURCE_INVALID` `ROLE_RIGHT`; Người duyệt chi đó gửi `chatgpt-plus` không khai ⟹ 201.                                                                                             |
+| AC-18 | Người giữ Team là Người duyệt chi, quyền không có Request ⟹ không tính GH-4; khai nó làm `X` ⟹ `SWITCH_SOURCE_INVALID` `ROLE_RIGHT`; Người duyệt chi đó gửi bất kỳ Request ⟹ 422 `REQUEST_PARTY.INELIGIBLE` (cổng có sẵn, gói này không đổi; SPEC 2.2).                                  |
 | AC-19 | Request tiếp tục trễ (`redirect`) của người đang giữ 2 gói cùng ứng dụng (dữ liệu cũ) ⟹ không bị GH-4.                                                                                                                                                                                   |
 | AC-20 | `openRevocation` ném `RevocationRefusedError` khi hoàn tất cấp ⟹ cấp vẫn `COMPLETED`; Audit `NOT_REVOKED` + `reason`; IT được báo "cần thu hồi tay".                                                                                                                                     |
 

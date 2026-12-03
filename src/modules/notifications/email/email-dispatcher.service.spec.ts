@@ -9,7 +9,7 @@ import type { PayloadCipher } from './payload-cipher.service';
 
 const email: ClaimedEmail = {
   id: '4939703a-6752-4e49-9cb2-c15e2d3b6cc1',
-  recipient: 'fixture@example.test',
+  recipient: 'fixture@acme.vn',
   template: 'ACCOUNT_INVITATION',
   locale: 'vi',
   actionTokenHash: null,
@@ -18,7 +18,7 @@ const email: ClaimedEmail = {
   payloadKeyId: 'fixture',
 };
 
-function fixture(claimed: ClaimedEmail | 'EXHAUSTED' | null) {
+function fixture(claimed: ClaimedEmail | 'EXHAUSTED' | null, environment: Record<string, string> = {}) {
   const repo = {
     claimById: jest.fn().mockResolvedValue(claimed),
     markCancelled: jest.fn().mockResolvedValue(true),
@@ -30,7 +30,13 @@ function fixture(claimed: ClaimedEmail | 'EXHAUSTED' | null) {
   const runner = { run: <T>(work: (tx: DbTx) => Promise<T>) => work({} as DbTx) };
   const transport = { send: jest.fn().mockResolvedValue(undefined) };
   const cipher = { decrypt: jest.fn().mockReturnValue({ token: 'fixture', fullName: 'Fixture User' }) };
-  const config = new ConfigService<EnvironmentVariables, true>({ APP_PUBLIC_URL: 'https://example.test' });
+  const config = new ConfigService<EnvironmentVariables, true>({
+    APP_PUBLIC_URL: 'https://example.test',
+    NODE_ENV: 'test',
+    MAIL_ALLOWED_RECIPIENTS: 'fixture@acme.vn',
+    MAIL_ALLOWED_RECIPIENT_DOMAINS: '',
+    ...environment,
+  });
   const dispatcher = new EmailDispatcher(
     repo as unknown as NotificationsRepo,
     runner as TransactionRunner,
@@ -42,6 +48,70 @@ function fixture(claimed: ClaimedEmail | 'EXHAUSTED' | null) {
 }
 
 describe('EmailDispatcher.deliverOne', () => {
+  it.each(['saoviet.example', 'mail.test', 'mail.invalid', 'mail.localhost'])(
+    'cancels reserved-domain mail to %s even when explicitly allowlisted',
+    async (domain) => {
+      const recipient = `finance@${domain}`;
+      const { dispatcher, repo, transport } = fixture(
+        { ...email, recipient, payloadKeyId: null },
+        { MAIL_ALLOWED_RECIPIENTS: recipient },
+      );
+      await expect(dispatcher.deliverOne(email.id, () => Promise.resolve(true))).resolves.toEqual({
+        outcome: 'CANCELLED',
+        failureCode: 'RECIPIENT_NOT_ALLOWED',
+      });
+      expect(repo.markCancelled).toHaveBeenCalledWith(email.id, expect.any(String), 'RECIPIENT_NOT_ALLOWED');
+      expect(transport.send).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['another address on the same domain', 'other@acme.vn', {}, 'CANCELLED'],
+    ['normalized address', ' Fixture+demo@ACME.vn ', {}, 'SENT'],
+    ['normalized allowlist', 'fixture@acme.vn', { MAIL_ALLOWED_RECIPIENTS: ' FIXTURE+demo@ACME.vn ' }, 'SENT'],
+    [
+      'domain cannot widen an address list',
+      'other@acme.vn',
+      { MAIL_ALLOWED_RECIPIENT_DOMAINS: 'acme.vn' },
+      'CANCELLED',
+    ],
+    [
+      'exact domain in development',
+      'other@acme.vn',
+      { MAIL_ALLOWED_RECIPIENTS: '', MAIL_ALLOWED_RECIPIENT_DOMAINS: 'ACME.vn' },
+      'SENT',
+    ],
+    [
+      'subdomain is not implicitly allowed',
+      'other@sub.acme.vn',
+      { MAIL_ALLOWED_RECIPIENTS: '', MAIL_ALLOWED_RECIPIENT_DOMAINS: 'acme.vn' },
+      'CANCELLED',
+    ],
+    [
+      'domain does not apply in production',
+      'other@acme.vn',
+      { NODE_ENV: 'production', MAIL_ALLOWED_RECIPIENTS: '', MAIL_ALLOWED_RECIPIENT_DOMAINS: 'acme.vn' },
+      'CANCELLED',
+    ],
+    ['local development without a list', 'other@acme.vn', { MAIL_ALLOWED_RECIPIENTS: '' }, 'SENT'],
+    ['invalid recipient', 'not-an-email', {}, 'CANCELLED'],
+  ] as const)('%s', async (_name, recipient, environment, outcome) => {
+    const { dispatcher, transport } = fixture({ ...email, recipient }, environment);
+    await expect(dispatcher.deliverOne(email.id, () => Promise.resolve(true))).resolves.toEqual(
+      outcome === 'CANCELLED' ? { outcome, failureCode: 'RECIPIENT_NOT_ALLOWED' } : { outcome },
+    );
+    expect(transport.send).toHaveBeenCalledTimes(outcome === 'SENT' ? 1 : 0);
+  });
+
+  it('reports a lost cancellation lease without sending', async () => {
+    const { dispatcher, repo, transport } = fixture({ ...email, recipient: 'other@acme.vn' });
+    repo.markCancelled.mockResolvedValue(false);
+    await expect(dispatcher.deliverOne(email.id, () => Promise.resolve(true))).resolves.toEqual({
+      outcome: 'LEASE_LOST_BEFORE_SEND',
+    });
+    expect(transport.send).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['send', email, true, true, true, undefined, { outcome: 'SENT' }, 1],
     [

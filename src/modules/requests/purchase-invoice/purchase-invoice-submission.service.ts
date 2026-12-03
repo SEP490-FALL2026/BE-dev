@@ -43,8 +43,10 @@ export class PurchaseInvoiceSubmissionService {
   ) {}
 
   /** What the invoice would be, with nothing kept (the form without files). Throws PurchaseInvoiceRefusedError. */
-  preview(actor: AuthenticatedPrincipal, form: PurchaseInvoiceFormInput): Promise<PurchaseInvoicePlan> {
-    return this.plans.plan(actor, form);
+  async preview(actor: AuthenticatedPrincipal, form: PurchaseInvoiceFormInput): Promise<PurchaseInvoicePlan> {
+    const plan = await this.plans.plan(actor, form);
+    await this.plans.validateExchange(form);
+    return plan;
   }
 
   /** Throws PurchaseInvoiceRefusedError (LINK_NOT_FOUND, REQUEST_NOT_PURCHASABLE, NO_VENDOR, NUMBER_TAKEN, DOCUMENT_INVALID) and the money errors. */
@@ -94,6 +96,7 @@ export class PurchaseInvoiceSubmissionService {
       throw new PurchaseInvoiceRefusedError('DOCUMENT_INVALID', 'DUPLICATE');
     }
     const plan = await this.plans.plan(actor, input, tx);
+    const exchange = await this.plans.validateExchange(input, tx);
     const money = await this.plans.moneyOf(input, tx);
     if (await this.invoices.numberIsOpen(tx, plan.organizationId, plan.vendorId, input.vendorInvoiceNumber)) {
       throw new PurchaseInvoiceRefusedError('NUMBER_TAKEN');
@@ -129,6 +132,13 @@ export class PurchaseInvoiceSubmissionService {
     // The files are judged first: a file already attached to another invoice is refused here, not by the unique index of the link.
     await this.attach(tx, actor, input.documentIds, row.id);
     await this.invoices.linkDocuments(tx, row.id, input.documentIds);
+    if (exchange) {
+      await this.invoices.createExchangeRecord(tx, {
+        organizationId: plan.organizationId,
+        purchaseInvoiceId: row.id,
+        ...exchange,
+      });
+    }
     await this.record(tx, actor, row, plan);
     await this.tellFinance(tx, row);
 

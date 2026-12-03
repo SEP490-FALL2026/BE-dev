@@ -7,7 +7,11 @@ export const CANCEL_CAUSES = ['BENEFICIARY_LEFT', 'BENEFICIARY_TRANSFERRED'] as 
 export const closingFields = {
   note: z.string().trim().min(1).max(1000).optional(),
   evidence: z.string().trim().min(1).max(1000).optional(),
-  evidenceDocumentIds: evidenceDocumentIdsField('CANCELLATION_EVIDENCE', 3),
+  evidenceDocumentIds: evidenceDocumentIdsField(
+    'CANCELLATION_EVIDENCE',
+    3,
+    'a grant task must be cancelled. Omit this field when no grant task needs cancellation',
+  ),
 };
 
 export const transferNeedsReason = (

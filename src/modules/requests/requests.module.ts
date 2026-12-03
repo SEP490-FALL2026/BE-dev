@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../infrastructure/database/database.module';
+import { AccountRateLimitModule } from '../../infrastructure/security/account-rate-limit.module';
 import { AuditModule } from '../audit/audit.module';
 import { BudgetsModule } from '../budgets/budgets.module';
 import { PoliciesChecklistFacadeModule } from '../policies/policies-checklist-facade.module';
@@ -209,6 +210,12 @@ import { PurchaseInvoiceMissingPeriodsQueryService } from './purchase-invoice/pu
 import { PurchaseInvoiceQueryService } from './purchase-invoice/purchase-invoice-query.service';
 import { ConfirmationSettlementService } from './purchase-invoice/confirmation/confirmation-settlement.service';
 import { PurchaseInvoiceConfirmationService } from './purchase-invoice/confirmation/purchase-invoice-confirmation.service';
+import { PurchaseInvoiceSigningMailService } from './purchase-invoice/signing/purchase-invoice-signing-mail.service';
+import { PurchaseInvoiceSigningRepo } from './purchase-invoice/signing/purchase-invoice-signing.repo';
+import { PurchaseInvoiceSigningService } from './purchase-invoice/signing/purchase-invoice-signing.service';
+import { PurchaseInvoiceSigningVerifyService } from './purchase-invoice/signing/purchase-invoice-verify-signing.service';
+import { PurchaseInvoiceConfirmOverdueJob } from './purchase-invoice/confirm-due/purchase-invoice-confirm-overdue.job';
+import { PurchaseInvoiceConfirmOverdueService } from './purchase-invoice/confirm-due/purchase-invoice-confirm-overdue.service';
 import { PurchaseInvoiceRepo } from './purchase-invoice/purchase-invoice.repo';
 import { PurchaseInvoiceSubmissionService } from './purchase-invoice/purchase-invoice-submission.service';
 
@@ -253,6 +260,12 @@ const HTTP_FACING_SERVICES = [
   PricingViewService,
   ProposalService,
   PurchaseInvoiceConfirmationService,
+  PurchaseInvoiceSigningMailService,
+  PurchaseInvoiceSigningRepo,
+  PurchaseInvoiceSigningService,
+  PurchaseInvoiceSigningVerifyService,
+  PurchaseInvoiceConfirmOverdueService,
+  PurchaseInvoiceConfirmOverdueJob,
   PurchaseInvoiceMissingPeriodsQueryService,
   PurchaseInvoiceQueryService,
   PurchaseInvoiceSubmissionService,
@@ -291,6 +304,7 @@ const HTTP_FACING_SERVICES = [
   imports: [
     RequestsRoutingFacadeModule,
     DatabaseModule,
+    AccountRateLimitModule,
     AuditModule,
     // The inbox notice to the IT Admin for a request the system left to them (`BeneficiaryGoneItNotice`).
     NotificationsModule,

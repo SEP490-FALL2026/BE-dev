@@ -10,6 +10,6 @@ export type DeliveryOutcome =
 
 export interface DeliveryResult {
   outcome: DeliveryOutcome;
-  /** The original code written to the outbox when delivery fails or is rescheduled. */
+  /** The original code written to the outbox when delivery is cancelled, fails or is rescheduled. */
   failureCode?: string;
 }

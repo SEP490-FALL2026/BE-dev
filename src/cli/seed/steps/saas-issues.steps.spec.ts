@@ -12,9 +12,9 @@ describe('SaaS issue scenarios', () => {
       ['S03', 'NV-ENG2', 'jira-standard', 'IN_PROGRESS'],
       ['S04', 'NV-FINH', 'figma-professional', 'WAITING_PROVIDER'],
       ['S05', 'NV-ENG3', 'm365-business-standard', 'RESOLVED'],
-      ['S06', 'NV-ENG1', 'slack-pro', 'DUPLICATE'],
+      ['S09', 'NV-DES1', 'figma-professional', 'DUPLICATE'],
     ]);
-    expect(fixture.saasIssues.find(({ key }) => key === 'S06')?.duplicateOf).toBe('S01');
+    expect(fixture.saasIssues.find(({ key }) => key === 'S09')?.duplicateOf).toBe('S02');
   });
 
   it('starts handling before waiting for the provider, and resumes after partial progress', () => {

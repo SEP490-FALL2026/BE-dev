@@ -41,6 +41,28 @@ describe('device lifecycle: handover, holder change, and return to stock (integr
     await h.stop();
   });
 
+  it.each([
+    ['retirements', { reason: 'End of service' }],
+    ['condition-changes', { condition: 'BROKEN', note: 'Screen broken' }],
+    ['voids', { reason: 'Duplicate register entry' }],
+  ])('requires device evidence for %s', async (operation, body) => {
+    const machine = h.dataOf<DeviceWire>(
+      await h.createDevice({ deviceType: 'LAP', hostname: `LC-PROOF-${operation}`, os: 'Windows 11' }).expect(201),
+    );
+    const response = await request(h.server())
+      .post(`/api/v1/devices/${machine.id}/${operation}`)
+      .set(h.as(h.it1))
+      .send({ ...body, evidenceDocumentIds: [] })
+      .expect(422);
+
+    expect(h.codeOf(response)).toBe('EVIDENCE_FILE_REQUIRED');
+    expect(h.detailsOf(response)).toMatchObject({
+      field: 'evidenceDocumentIds',
+      purpose: 'DEVICE_EVIDENCE',
+      maxFiles: 3,
+    });
+  });
+
   it('W2-06 (a)-(e): assigns from stock without tick, requires softwareRemoval on transfer, blocks NOT_USABLE & AWAITING_RETURN', async () => {
     const [an, binh, chi] = [await placedInSeed('AN'), await placedInSeed('BI'), await placedInSeed('CH')];
 

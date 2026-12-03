@@ -69,7 +69,7 @@ const REPLACE_ERRORS = [
   {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
     description:
-      'The request is invalid, source and replacement match, proof for the old device is missing or invalid, or a listed activation cannot move.',
+      'The request is invalid (VALIDATION_ERROR), source and replacement match (DEVICE.SAME_DEVICE), the holder does not exist (DEVICE.HOLDER_NOT_FOUND), a removal note is missing (DEVICE.SOFTWARE_REMOVAL_NOTE_REQUIRED), proof for the old device is missing or invalid (EVIDENCE_FILE_REQUIRED, EVIDENCE_FILE_INVALID), or a listed activation cannot move (DEVICE_ACTIVATION.NOT_ON_DEVICE, DEVICE_ACTIVATION.NOT_MOVABLE).',
     examples: [
       VALIDATION_EXAMPLE,
       EXAMPLES.SAME_DEVICE,
@@ -132,7 +132,7 @@ export class LifecycleController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The request is invalid, software removal confirmation is missing, handover proof files are missing or invalid, or the holder does not exist.',
+        'The request is invalid (VALIDATION_ERROR), software removal confirmation or its note is missing (DEVICE.SOFTWARE_REMOVAL_REQUIRED, DEVICE.SOFTWARE_REMOVAL_NOTE_REQUIRED), handover proof files are missing or invalid (EVIDENCE_FILE_REQUIRED, EVIDENCE_FILE_INVALID), or the holder does not exist (DEVICE.HOLDER_NOT_FOUND).',
       examples: [
         VALIDATION_EXAMPLE,
         EXAMPLES.SOFTWARE_REMOVAL_REQUIRED,

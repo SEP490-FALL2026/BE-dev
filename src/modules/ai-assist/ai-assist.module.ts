@@ -8,6 +8,7 @@ import { AuditModule } from '../audit/audit.module';
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
 import { OrganizationModule } from '../organization/organization.module';
 import { BudgetsReadFacadeModule } from '../budgets/budgets-read-facade.module';
+import { FinanceModule } from '../finance/finance.module';
 import { LicensingModule } from '../licensing/licensing.module';
 import { OptimizationDecisionFactsFacadeModule } from '../optimization/optimization-decision-facts-facade.module';
 import { RequestsModule } from '../requests/requests.module';
@@ -31,6 +32,7 @@ import { AnalysisFactsService } from './decision-analysis/facts/analysis-facts.s
 import { InvoiceReadingInvocationService } from './invoice-reading/invoice-reading-invocation.service';
 import { InvoiceReadingRunService } from './invoice-reading/invoice-reading-run.service';
 import { InvoiceReadingService } from './invoice-reading/invoice-reading.service';
+import { InvoicePrefillService } from './invoice-reading/prefill/invoice-prefill.service';
 import { InvoiceReconciliationService } from './invoice-reconciliation/invoice-reconciliation.service';
 import { InvoiceReconciliationSnapshotListener } from './invoice-reconciliation/invoice-reconciliation-snapshot.listener';
 import { InvocationContentQueryService } from './invocation-content/invocation-content-query.service';
@@ -52,6 +54,7 @@ import { InvoiceReadingRepo } from './invocation/invoice-reading.repo';
     OperatingParametersModule,
     OrganizationModule,
     RequestsModule,
+    FinanceModule,
     BudgetsReadFacadeModule,
     LicensingModule,
     OptimizationDecisionFactsFacadeModule,
@@ -63,6 +66,7 @@ import { InvoiceReadingRepo } from './invocation/invoice-reading.repo';
     InvoiceReadingRepo,
     InvoiceReadingInvocationService,
     InvoiceReadingRunService,
+    InvoicePrefillService,
     InvoiceReadingService,
     { provide: InvoiceWorkConsumer, useExisting: InvoiceReadingRunService },
     AiInvocationContentRepo,

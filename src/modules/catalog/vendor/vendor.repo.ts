@@ -101,8 +101,8 @@ export class VendorRepo {
   }
 
   /** An unlocked read of one vendor, or null. */
-  async findPublic(id: string): Promise<VendorRow | null> {
-    const row = await this.prisma.vendor.findUnique({ where: { id } });
+  async findPublic(id: string, tx?: DbTx): Promise<VendorRow | null> {
+    const row = await (tx ?? this.prisma).vendor.findUnique({ where: { id } });
 
     return row ? toRow(row) : null;
   }

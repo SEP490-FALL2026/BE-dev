@@ -95,6 +95,7 @@ describe('recovery command (integration, spawned process)', () => {
         OBJECT_STORAGE_BUCKET: 'recovery-bucket',
         OBJECT_STORAGE_ACCESS_KEY_ID: 'recovery-access',
         OBJECT_STORAGE_SECRET_ACCESS_KEY: 'recovery-secret',
+        MAIL_ALLOWED_RECIPIENTS: 'ops@acme.vn',
       });
 
       expect(result).toEqual({

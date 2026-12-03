@@ -47,7 +47,11 @@ const transitionBodySchema = z.strictObject({
   to: state,
   message: text.optional(),
   resolution: text.optional(),
-  evidenceDocumentIds: evidenceDocumentIdsField('SAAS_ISSUE_EVIDENCE', 3),
+  evidenceDocumentIds: evidenceDocumentIdsField(
+    'SAAS_ISSUE_EVIDENCE',
+    3,
+    'to is RESOLVED. Omit this field for other transitions',
+  ),
   vendorTicketRef: z.string().max(100).optional(),
   linkedWork: linkedWorkBodySchema.optional(),
 });

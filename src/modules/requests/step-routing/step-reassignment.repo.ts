@@ -341,10 +341,18 @@ export class StepReassignmentRepo {
     stepId: string,
     routingRow: number,
     oneStepReason: NeedNotRequiredReason,
+    decidedAt: Date,
   ): Promise<void> {
     await tx.accessRequestStep.update({
       where: { id: stepId },
-      data: { state: 'NOT_REQUIRED', assigneeEmployeeId: null, assignedAt: null, waitingReason: null, routingRow },
+      data: {
+        state: 'NOT_REQUIRED',
+        assigneeEmployeeId: null,
+        assignedAt: null,
+        waitingReason: null,
+        routingRow,
+        decidedAt,
+      },
     });
     await markRequestOneStep(tx, requestId, oneStepReason);
   }

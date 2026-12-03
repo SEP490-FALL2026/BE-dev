@@ -334,8 +334,8 @@ export class CatalogApi {
   }
 
   /** The name of the vendor, or null when there is none: for the assessment of software that is not in the catalog. */
-  async getVendorName(id: string): Promise<string | null> {
-    return this.vendors.nameOf(id);
+  async getVendorName(id: string, tx?: DbTx): Promise<string | null> {
+    return this.vendors.nameOf(id, tx);
   }
 
   /** How the seats of these plans are taken away, in one read: the kind of provisioning, the note and the loss of data on removal. */

@@ -139,9 +139,7 @@ describe('Seat purchase concurrency (integration, real PostgreSQL, W3-18)', () =
     await h.stop();
   });
 
-  it('20x barrier: 2 concurrent POST /subscription-lines/:id/purchases on same line never hit 40P01', async () => {
-    pretendBusinessToday(h.ctx.app, TODAY);
-
+  const openLineWithoutStock = async () => {
     const subId = await h.subscription(0, 'K2');
     const planId = await h.planOf(subId);
     await h.ctx.sql.query(
@@ -161,6 +159,36 @@ describe('Seat purchase concurrency (integration, real PostgreSQL, W3-18)', () =
       quantity: 0,
       monthlyUnitPriceMinor: 500000,
     });
+
+    return { lineId, planId };
+  };
+
+  it('requires evidence for a regular seat purchase', async () => {
+    const clock = pretendBusinessToday(h.ctx.app, TODAY);
+    try {
+      const { lineId, planId } = await openLineWithoutStock();
+      const beneficiaryEmployeeId = nextPerson();
+      const { requestId, taskId } = await seedPendingK2GrantItem(planId, beneficiaryEmployeeId);
+      const response = await request(h.server())
+        .post(`/api/v1/subscription-lines/${lineId}/purchases`)
+        .set(h.as(h.it1))
+        .send({ purchasedOn: TODAY, items: [{ requestId, beneficiaryEmployeeId, taskId }], evidenceDocumentIds: [] })
+        .expect(422);
+
+      expect(h.codeOf(response)).toBe('EVIDENCE_FILE_REQUIRED');
+      expect(h.detailsOf(response)).toMatchObject({
+        field: 'evidenceDocumentIds',
+        purpose: 'SEAT_CHANGE_EVIDENCE',
+        maxFiles: 3,
+      });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('20x barrier: 2 concurrent POST /subscription-lines/:id/purchases on same line never hit 40P01', async () => {
+    pretendBusinessToday(h.ctx.app, TODAY);
+    const { lineId, planId } = await openLineWithoutStock();
 
     for (let round = 0; round < 20; round += 1) {
       const empA = nextPerson();

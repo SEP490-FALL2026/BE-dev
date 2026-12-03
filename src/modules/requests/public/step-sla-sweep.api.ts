@@ -8,6 +8,7 @@ export interface StepSlaSweepResult {
   workingDay: boolean;
   stepsReminded: number;
   queueReminded: number;
+  grantsReminded: number;
   backlogAlerts: number;
   failed: number;
 }
@@ -26,12 +27,12 @@ export class StepSlaSweepApi {
   ) {}
 
   /** One pass at `now`. The alerts run even when the reminders failed, and the first failure is raised after both have run. */
-  async sweep(now: Date = new Date()): Promise<StepSlaSweepResult> {
+  async sweep(now: Date = new Date(), options?: { includeGrants?: boolean }): Promise<StepSlaSweepResult> {
     let failure: unknown = null;
-    const reminders = await this.steps.sweep(now).catch((error: unknown) => {
+    const reminders = await this.steps.sweep(now, options).catch((error: unknown) => {
       failure = error;
 
-      return { workingDay: false, stepsReminded: 0, queueReminded: 0, failed: 0 };
+      return { workingDay: false, stepsReminded: 0, queueReminded: 0, grantsReminded: 0, failed: 0 };
     });
     const alerts = await this.backlog.alert(now).catch((error: unknown) => {
       failure ??= error;
@@ -44,6 +45,7 @@ export class StepSlaSweepApi {
       workingDay: reminders.workingDay,
       stepsReminded: reminders.stepsReminded,
       queueReminded: reminders.queueReminded,
+      grantsReminded: reminders.grantsReminded,
       backlogAlerts: alerts.alerted,
       failed: reminders.failed + alerts.failed,
     };

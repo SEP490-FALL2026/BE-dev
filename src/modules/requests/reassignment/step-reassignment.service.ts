@@ -435,7 +435,7 @@ export class StepReassignmentService {
     context: { trigger: ReassignmentTrigger; correlationId: string; now: Date; operator?: OperatorAuditActor },
   ): Promise<void> {
     const { trigger, correlationId, now, operator } = context;
-    await this.repo.endNeedStepNotRequired(tx, request.id, step.id, decision.routingRow, decision.oneStepReason);
+    await this.repo.endNeedStepNotRequired(tx, request.id, step.id, decision.routingRow, decision.oneStepReason, now);
     await this.heads.record(tx, request, {
       cause: { kind: 'SYSTEM', trigger: trigger.kind, correlationId, ...(operator ? { operator } : {}) },
       oneStepReason: decision.oneStepReason,

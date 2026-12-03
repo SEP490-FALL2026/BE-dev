@@ -233,7 +233,7 @@ const approvalDetailSchema = z.strictObject({
     .strictObject({ decidedBy: employeeRef, decidedAt: z.iso.datetime(), reason: z.string().nullable() })
     .nullable(),
   /** The cost with the tax that is deducted and the part that is not, as an estimate. */
-  cost: costEstimateSchema.nullable(),
+  cost: costEstimateSchema,
   /**
    * The cost by the year before tax, with the part of the year after, which is an estimate the approval keeps (`QĐ-111k`): the months that
    * begin this year, those that begin the year after (twelve for a right with no end), the months that have begun by the end of the term and

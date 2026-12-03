@@ -1,11 +1,13 @@
-import { Body, Controller, HttpStatus, Param, Post } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, HttpStatus, Param, Post, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ApiErrorResponses,
   FORBIDDEN_EXAMPLE,
   GUARDED_SERVICE_UNAVAILABLE_RESPONSE,
   UNAUTHENTICATED_RESPONSE,
   VALIDATION_EXAMPLE,
+  fallbackExample,
 } from '../../../infrastructure/http/decorators/api-error-responses.decorator';
 import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-success-response.decorator';
 import { RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
@@ -13,13 +15,19 @@ import { CurrentPrincipal } from '../../../infrastructure/security/models/curren
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { PurchaseInvoiceReconciliationSnapshotHook } from '../public/requests.extension-points';
 import { PurchaseInvoiceConfirmationService } from './confirmation/purchase-invoice-confirmation.service';
-import { PurchaseInvoiceReturnBodyDto } from './purchase-invoice-decision.dto';
+import {
+  PurchaseInvoiceConfirmBodyDto,
+  PurchaseInvoiceReturnBodyDto,
+  PurchaseInvoiceSigningChallengeResponseDto,
+} from './purchase-invoice-decision.dto';
 import { PurchaseInvoiceIdParamDto, PurchaseInvoiceResponseDto } from './purchase-invoice.dto';
+import { PurchaseInvoiceRefusedError } from './purchase-invoice.errors';
 import {
   PURCHASE_INVOICE_ERROR_EXAMPLES as EXAMPLES,
   toPurchaseInvoiceApiException,
 } from './purchase-invoice.http-errors';
 import { PurchaseInvoiceQueryService } from './purchase-invoice-query.service';
+import { PurchaseInvoiceSigningService } from './signing/purchase-invoice-signing.service';
 
 const AUTH_ERRORS = [UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE] as const;
 const FINANCE_ONLY = {
@@ -42,13 +50,69 @@ const NOT_FOUND = {
 export class PurchaseInvoiceDecisionsController {
   constructor(
     private readonly decisions: PurchaseInvoiceConfirmationService,
+    private readonly signing: PurchaseInvoiceSigningService,
     private readonly queries: PurchaseInvoiceQueryService,
     private readonly reconciliation: PurchaseInvoiceReconciliationSnapshotHook,
   ) {}
 
+  @Post(':id/confirmation-challenges')
+  @RequireRoles('FINANCE')
+  @ApiOperation({
+    operationId: 'purchaseInvoiceConfirmationChallengeCreate',
+    summary: 'Send a 6-digit email verification code to sign a purchase invoice',
+  })
+  @ApiSuccessResponse(PurchaseInvoiceSigningChallengeResponseDto, {
+    status: HttpStatus.CREATED,
+    message: 'PURCHASE_INVOICE.SIGNING_CODE_SENT',
+    description:
+      'Issues a 6-digit OTP challenge bound to this invoice, Finance signer, login email and current statement version, enqueues the email in the same transaction, and supersedes any prior open challenge.',
+  })
+  @ApiErrorResponses(
+    ...AUTH_ERRORS,
+    FINANCE_ONLY,
+    NOT_FOUND,
+    {
+      status: HttpStatus.CONFLICT,
+      description:
+        'The invoice was decided already (PURCHASE_INVOICE.NOT_SUBMITTED) or the caller submitted it (PURCHASE_INVOICE.SAME_PERSON).',
+      examples: [EXAMPLES.NOT_SUBMITTED, EXAMPLES.SAME_PERSON],
+    },
+    {
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      description: 'The id is not an id (VALIDATION_ERROR).',
+      examples: [VALIDATION_EXAMPLE],
+    },
+    {
+      status: HttpStatus.TOO_MANY_REQUESTS,
+      description:
+        'Resend cooldown (60 s), per-invoice hourly limit (5), or per-account hourly limit (20) exceeded (PURCHASE_INVOICE.SIGNING_CODE_RATE_LIMITED). ' +
+        'Too many requests to this route from this address also answer 429 (HTTP_TOO_MANY_REQUESTS).',
+      examples: [EXAMPLES.SIGNING_CODE_RATE_LIMITED, fallbackExample(HttpStatus.TOO_MANY_REQUESTS)],
+    },
+  )
+  async createConfirmationChallenge(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: PurchaseInvoiceIdParamDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    try {
+      return await this.signing.issueChallenge(actor, params.id);
+    } catch (error) {
+      if (
+        error instanceof PurchaseInvoiceRefusedError &&
+        error.reason === 'SIGNING_CODE_RATE_LIMITED' &&
+        error.extra?.retryAfterSeconds !== undefined
+      ) {
+        res.setHeader('Retry-After', String(error.extra.retryAfterSeconds));
+      }
+      throw toPurchaseInvoiceApiException(error);
+    }
+  }
+
   @Post(':id/confirmation')
   @RequireRoles('FINANCE')
   @ApiOperation({ operationId: 'purchaseInvoiceConfirm', summary: 'Sign the money out for a purchase invoice' })
+  @ApiBody({ type: PurchaseInvoiceConfirmBodyDto, required: false })
   @ApiSuccessResponse(PurchaseInvoiceResponseDto, {
     status: HttpStatus.CREATED,
     message: 'PURCHASE_INVOICE.CONFIRMED',
@@ -73,13 +137,26 @@ export class PurchaseInvoiceDecisionsController {
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description: 'The id is not an id (VALIDATION_ERROR).',
-      examples: [VALIDATION_EXAMPLE],
+      description:
+        'Validation failed or signing statement / OTP verification was refused (STATEMENT_NOT_ACCEPTED, STATEMENT_OUTDATED, SIGNING_CODE_REQUIRED, SIGNING_CODE_INVALID, SIGNING_CODE_EXPIRED, SIGNING_CODE_LOCKED).',
+      examples: [
+        VALIDATION_EXAMPLE,
+        EXAMPLES.STATEMENT_NOT_ACCEPTED,
+        EXAMPLES.STATEMENT_OUTDATED,
+        EXAMPLES.SIGNING_CODE_REQUIRED,
+        EXAMPLES.SIGNING_CODE_INVALID,
+        EXAMPLES.SIGNING_CODE_EXPIRED,
+        EXAMPLES.SIGNING_CODE_LOCKED,
+      ],
     },
   )
-  async confirm(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: PurchaseInvoiceIdParamDto) {
+  async confirm(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: PurchaseInvoiceIdParamDto,
+    @Body() body: PurchaseInvoiceConfirmBodyDto,
+  ) {
     try {
-      return await this.queries.detailOf(await this.decisions.confirm(actor, params.id, this.reconciliation));
+      return await this.queries.detailOf(await this.decisions.confirm(actor, params.id, body, this.reconciliation));
     } catch (error) {
       throw toPurchaseInvoiceApiException(error);
     }

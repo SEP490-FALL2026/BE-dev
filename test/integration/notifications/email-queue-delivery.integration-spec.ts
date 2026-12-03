@@ -21,7 +21,7 @@ import { fakeSmtpEnvironment, listenOnLoopback } from '../../support/fake-smtp';
 import { createHttpTestApp, seedInstallation } from '../../support/http-test-app';
 import { keysUnder, redisTestSettings, withRedisPrefix } from '../../support/redis-harness';
 
-const RECIPIENT = 'mail-fixture@example.test';
+const RECIPIENT = 'mail-fixture@acme.vn';
 const TOKEN = 'fixture-only-private-payload';
 
 @Module({})

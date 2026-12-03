@@ -16,7 +16,7 @@ import { SUMMARY_SELECT, WITH_ASSIGNMENT, toRecord, type ProvisioningTaskRecord 
 export interface TaskPageFilter {
   channel?: ProvisioningChannel;
   status?: ProvisioningTaskStatus;
-  /** `true`: only the revocations that may be taken today (no day not before, or it has come), and every grant; `false`: only those still in their grace. */
+  /** `true`: only the revocations that may be taken today (no day not before, or it has come), and every grant/extend; `false`: only those still in their grace. */
   claimableOn?: { today: BusinessDate; claimable: boolean };
   /** `true`: only the tasks past their due day that are not over (completed, cancelled or closed as failed); `false`: all the others. */
   overdueOn?: { today: BusinessDate; overdue: boolean };
@@ -32,8 +32,8 @@ export interface TaskPageFilter {
 const OVER = ['COMPLETED', 'CANCELLED', 'CLOSED_FAILED'] as const;
 
 /**
- * Late (`QĐ-110c`): a due day before today on a task that is not over. The others are written out, not negated, so a task with no due day
- * (every grant, a revocation nobody gave one) is among them: a negation would drop the row whose due day is NULL.
+ * Late (`QĐ-110c`, `TC-1007`): a due day before today on a task that is not over. The others are written out, not negated, so a task with no due day
+ * (an older grant without `due_on`, an extension, or a revocation nobody gave one) is among them: a negation would drop the row whose due day is NULL.
  */
 function overdueWhere(overdue: { today: BusinessDate; overdue: boolean }): Prisma.ProvisioningTaskWhereInput {
   const today = toDateColumn(overdue.today);
@@ -121,13 +121,17 @@ export class ProvisioningTaskRepo {
       purchase?: { kind: 'POOL_TOP_UP' | 'KEY_PURCHASE' | 'K1_SUBSCRIPTION'; reason: string | null; purchasedAt: Date };
       /** A grant unless said: the extension of a right whose renewal was approved answers for its request the same way. */
       kind?: 'GRANT' | 'EXTEND';
+      /** SLA due date for `GRANT` tasks (`TC-1007`); ignored for `EXTEND`. */
+      dueOn?: BusinessDate;
     },
   ): Promise<ProvisioningTaskRecord> {
-    const { purchase, kind, ...task } = input;
+    const { purchase, kind, dueOn, ...task } = input;
+    const resolvedKind = kind ?? 'GRANT';
     const row = await tx.provisioningTask.create({
       data: {
         ...task,
-        kind: kind ?? 'GRANT',
+        kind: resolvedKind,
+        ...(dueOn && resolvedKind === 'GRANT' ? { dueOn: toDateColumn(dueOn) } : {}),
         ...(purchase && {
           purchaseKind: purchase.kind,
           purchaseReason: purchase.reason,

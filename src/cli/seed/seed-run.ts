@@ -1,6 +1,9 @@
 import { INSTALLATION } from './fixture/shared-demo-v5/installation';
 import { seedSecretsProblem } from './seed-secrets';
+import type { FinanceApi } from '../../modules/finance/public/finance.api';
 import type { DemoAccountsApi } from '../../modules/installation/public/demo-accounts.api';
+import type { LocalDemoOutboxReaderApi } from '../../modules/notifications/public/local-demo-outbox-reader.api';
+import type { LocalDemoSigningChallengeApi } from '../../modules/requests/public/local-demo-signing-challenge.api';
 import type { SeedCommandArguments } from './seed.arguments';
 import { DemoApiClient, DemoApiError, DemoApiUnreachableError, FetchLike } from './demo-api-client';
 import { businessYearOf, calendarRefusal } from './seed-calendar';
@@ -22,6 +25,9 @@ export interface DemoRunInput {
   args: SeedCommandArguments;
   secrets: DemoSecrets;
   accounts: DemoAccountsApi;
+  finance?: FinanceApi;
+  signingChallenges?: LocalDemoSigningChallengeApi;
+  outboxReader?: LocalDemoOutboxReaderApi;
   fetch?: FetchLike;
   /** Told each phase as the run enters it, so a failure line can place it (demo-failure.ts). */
   clock?: Pick<DemoRunClock, 'enter'>;
@@ -241,6 +247,7 @@ function context(
     today: facts.today,
     superAdminEmail: facts.superAdmin?.loginEmail ?? '',
     demoPassword: input.secrets.demoAccountPassword,
+    demoEmails: parseDemoMailboxOverrides(process.env),
     ids: emptyIds(),
     accounts: {
       findEmployees: (codes) => input.accounts.findEmployees(codes),
@@ -253,6 +260,45 @@ function context(
         input.accounts.backdatePlacement(facts.organizationId, employeeCode, days, attribution),
       markClosedSeatMonths: (year, upToMonth, subscriptionIds) =>
         input.accounts.markClosedSeatMonths(facts.organizationId, year, upToMonth, subscriptionIds),
+      readSigningCode: async (challengeId) => {
+        if (input.signingChallenges && input.outboxReader) {
+          const outboxId = await input.signingChallenges.findOutboxId(challengeId);
+          if (!outboxId) throw new Error(`Signing challenge ${challengeId} was not found.`);
+          return input.outboxReader.readSigningCode(outboxId);
+        }
+        return input.accounts.readSigningCode(challengeId);
+      },
+      recordExchangeRates: (rows) =>
+        input.finance
+          ? input.finance.recordRates(
+              rows.map((r) => ({
+                organizationId: facts.organizationId,
+                currency: r.currency,
+                rateDate: r.rateDate,
+                rate: r.rate,
+              })),
+              'MANUAL',
+            )
+          : input.accounts.recordExchangeRates(facts.organizationId, rows),
     },
   };
+}
+
+function validatePlainMailbox(name: string, addr: string): void {
+  const at = addr.indexOf('@');
+  if (at <= 0 || at !== addr.lastIndexOf('@') || addr.slice(0, at).includes('+')) {
+    throw new Error(`${name} must be a plain email address without +alias.`);
+  }
+}
+
+function parseDemoMailboxOverrides(env: NodeJS.ProcessEnv): { finance?: string; itAdmin?: string } | undefined {
+  const finance = env.SEED_DEMO_FINANCE_EMAIL?.trim().toLowerCase() || undefined;
+  const itAdmin = env.SEED_DEMO_IT_EMAIL?.trim().toLowerCase() || undefined;
+  if (!finance && !itAdmin) return undefined;
+  if (finance) validatePlainMailbox('SEED_DEMO_FINANCE_EMAIL', finance);
+  if (itAdmin) validatePlainMailbox('SEED_DEMO_IT_EMAIL', itAdmin);
+  if (finance && itAdmin && finance === itAdmin) {
+    throw new Error('SEED_DEMO_FINANCE_EMAIL and SEED_DEMO_IT_EMAIL must be two distinct mailboxes.');
+  }
+  return { finance, itAdmin };
 }

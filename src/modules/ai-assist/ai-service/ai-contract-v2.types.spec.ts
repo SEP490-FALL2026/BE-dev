@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   accessRequestAnalysisRequestV2Schema,
@@ -21,6 +21,7 @@ describe('AI contract v2', () => {
     ['analysis.response.invalid-json.json', accessRequestAnalysisResponseV2Schema],
     ['invoice.request.json', invoiceExtractionRequestV2Schema],
     ['invoice.response.ok.json', invoiceExtractionResponseV2Schema],
+    ['invoice.response.ok.v2.json', invoiceExtractionResponseV2Schema],
   ])('reads the golden %s without discarding fields', (name, schema) => {
     expect(schema.parse(read(name))).toEqual(read(name));
   });
@@ -29,7 +30,9 @@ describe('AI contract v2', () => {
     'keeps every golden byte at the published SHA-256, including service refusals: %s',
     (root) => {
       const entries = readFileSync(join(root, 'MANIFEST.sha256'), 'utf8').trim().split('\n');
-      expect(entries).toHaveLength(15);
+      const files = readdirSync(root).filter((name) => name.endsWith('.json'));
+      expect(entries).toHaveLength(files.length);
+      expect(entries.map((entry) => entry.split('  ')[1]).sort()).toEqual(files.sort());
       for (const entry of entries) {
         const [digest, name] = entry.split('  ');
         expect(
@@ -44,6 +47,34 @@ describe('AI contract v2', () => {
       }
     },
   );
+
+  it('accepts up to three tax lines in v2 and retains the strict v1 contract', () => {
+    const legacy = invoiceExtractionResponseV2Schema.parse(read('invoice.response.ok.json'));
+    const parsed = legacy.parsed!;
+    const tax = { label: { text: 'VAT' }, rate: { text: '10' }, amount: { text: '12.00' } };
+    const withTaxes = (taxLines: unknown[]) => ({
+      ...legacy,
+      schemaVersion: 'inv-schema-v2',
+      parsed: { ...parsed, header: { ...parsed.header, taxLines } },
+    });
+    expect(invoiceExtractionResponseV2Schema.safeParse(withTaxes([tax, tax, tax])).success).toBe(true);
+    expect(invoiceExtractionResponseV2Schema.safeParse(withTaxes([tax, tax, tax, tax])).success).toBe(false);
+    expect(invoiceExtractionResponseV2Schema.safeParse({ ...legacy, schemaVersion: 'inv-schema-v2' }).success).toBe(
+      false,
+    );
+    expect(
+      invoiceExtractionResponseV2Schema.safeParse({ ...withTaxes([]), schemaVersion: 'inv-schema-v1' }).success,
+    ).toBe(false);
+    expect(invoiceExtractionResponseV2Schema.parse(legacy)).toEqual(legacy);
+  });
+
+  it('keeps the two BE golden v2 files byte-identical', () => {
+    expect(readFileSync(join(fixtures, 'invoice.response.ok.v2.json'))).toEqual(
+      readFileSync(
+        join(process.cwd(), 'docs/reviews/redesign-w5-ai-2026-11-29/contract-v2/invoice.response.ok.v2.json'),
+      ),
+    );
+  });
 
   it('counts non-BMP characters as code points and refuses one character over the limit', () => {
     const input = analysis();

@@ -198,6 +198,7 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   employeeCreate: 'EMPLOYEE.CREATED',
   employeeDashboardGet: 'DASHBOARD.EMPLOYEE_RETRIEVED',
   employeeFirstPlacement: 'EMPLOYEE.FIRST_PLACED',
+  exchangeRateList: 'EXCHANGE_RATE.LISTED',
   employeeGet: 'EMPLOYEE.FETCHED',
   employeeImportCancel: 'EMPLOYEE_IMPORT.CANCELLED',
   employeeImportConfirm: 'EMPLOYEE_IMPORT.CONFIRMED',

@@ -111,29 +111,39 @@ export const moneySchema = z.strictObject({ amount: z.string(), currency: z.stri
 /** What the request costs: no amount for internal software, a priced amount, or a missing price with its reason. */
 
 /**
- * What a request costs, estimated before tax and after, as the preview and the approver's card show it. A vendor with no tax
- * profile is not estimated by a guessed profile (Owner 02/12/2026, replaces part of `QĐ-60b`) and shows zero tax (Owner 03/12/2026): `label` and
- * `basis` are `NO_PROFILE`, `taxGroup` is null, every tax amount is "0" and `estimatedCost` and `totalPayable` equal `preTax`.
+ * What a request costs, estimated before tax and after, as the preview, assessment and approver's card show it.
+ * Always present (Owner 03/12/2026): `NO_PROFILE` has zero tax and totals equal to `preTax`; `NO_PRICE` (missing price)
+ * and `NOT_APPLICABLE` (internal software) have `taxGroup: null` and every amount `"0"` in VND.
  */
 export const costEstimateSchema = z.strictObject({
-  label: z.enum(['ESTIMATE', 'NO_PROFILE']),
-  basis: z.enum(['PROFILE', 'NO_PROFILE']).meta({
+  label: z.enum(['ESTIMATE', 'NO_PROFILE', 'NO_PRICE', 'NOT_APPLICABLE']),
+  basis: z.enum(['PROFILE', 'NO_PROFILE', 'NO_PRICE', 'NOT_APPLICABLE']).meta({
     description:
-      'PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so no tax is guessed and every tax amount is 0. Show the label "no tax profile, estimate 0".',
+      'PROFILE: estimated by the profile Finance declared. NO_PROFILE: vendor has no tax profile, tax amounts are "0" and estimatedCost/totalPayable equal preTax (show "no tax profile, estimate 0"). NO_PRICE: request has no price yet (pricing.status = MISSING), every amount is "0" (show "no price", never "0 ₫"). NOT_APPLICABLE: internal software (pricing.status = NOT_APPLICABLE), every amount is "0" (show "internal software, no cost").',
   }),
   taxGroup: z
     .string()
     .nullable()
-    .meta({ description: `The tax group of the profile; ${NO_PROFILE_NULL}` }),
-  preTax: moneySchema,
-  tax: moneySchema.meta({ description: `The estimated tax; ${NO_PROFILE_ZERO}` }),
-  deductibleTax: moneySchema.meta({ description: `The deductible part of the tax; ${NO_PROFILE_ZERO}` }),
-  nonDeductibleTax: moneySchema.meta({ description: `The part of the tax that is a real cost; ${NO_PROFILE_ZERO}` }),
+    .meta({
+      description: `The tax group of the profile; ${NO_PROFILE_NULL} Also null when basis is NO_PRICE or NOT_APPLICABLE.`,
+    }),
+  preTax: moneySchema.meta({ description: 'The price before tax; "0" VND when basis is NO_PRICE or NOT_APPLICABLE.' }),
+  tax: moneySchema.meta({
+    description: `The estimated tax; ${NO_PROFILE_ZERO} Also "0" when basis is NO_PRICE or NOT_APPLICABLE.`,
+  }),
+  deductibleTax: moneySchema.meta({
+    description: `The deductible part of the tax; ${NO_PROFILE_ZERO} Also "0" when basis is NO_PRICE or NOT_APPLICABLE.`,
+  }),
+  nonDeductibleTax: moneySchema.meta({
+    description: `The part of the tax that is a real cost; ${NO_PROFILE_ZERO} Also "0" when basis is NO_PRICE or NOT_APPLICABLE.`,
+  }),
   estimatedCost: moneySchema.meta({
-    description: 'The price before tax plus the non-deductible tax; equal to preTax when basis is NO_PROFILE.',
+    description:
+      'The price before tax plus the non-deductible tax; equal to preTax when basis is NO_PROFILE, and "0" VND when basis is NO_PRICE or NOT_APPLICABLE.',
   }),
   totalPayable: moneySchema.meta({
-    description: 'The price before tax plus the estimated tax; equal to preTax when basis is NO_PROFILE.',
+    description:
+      'The price before tax plus the estimated tax; equal to preTax when basis is NO_PROFILE, and "0" VND when basis is NO_PRICE or NOT_APPLICABLE.',
   }),
 });
 /**

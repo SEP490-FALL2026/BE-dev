@@ -43,12 +43,12 @@ export const SERVICE_V5: Pick<DemoFixture, 'saasIssues' | 'returns' | 'renewals'
       end: 'RESOLVED',
     },
     {
-      key: 'S06',
-      reporter: 'NV-ENG1',
-      plan: 'slack-pro',
-      description: 'Lời mời Slack vẫn báo hết hạn khi mở lại.',
+      key: 'S09',
+      reporter: 'NV-DES1',
+      plan: 'figma-professional',
+      description: 'Mở lại tệp thiết kế trên Figma vẫn báo thiếu quyền chỉnh sửa.',
       end: 'DUPLICATE',
-      duplicateOf: 'S01',
+      duplicateOf: 'S02',
     },
   ],
   // FIN2 returns his baseline Slack seat and IT has taken it away; ENG1 and ENG2 return the seats the Requests granted and IT has not yet.

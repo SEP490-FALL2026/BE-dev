@@ -103,6 +103,7 @@ export class ProvisioningGrantWriter {
       carriesOn: replaced !== null,
       selfExecuted: holder.selfExecuted,
       bySubstitute,
+      ...(claimed.grantDueOn ? { dueOn: claimed.grantDueOn } : {}),
     });
   }
 

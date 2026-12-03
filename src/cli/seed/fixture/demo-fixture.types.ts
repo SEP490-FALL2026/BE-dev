@@ -311,6 +311,15 @@ export interface DemoInvoice {
   target: 'SUBMITTED' | 'CONFIRMED' | 'RETURNED';
   /** The IT Admin who sends it, when it is not the one who answers for the subscription or the lot. */
   responsible?: string;
+  /** Optional non-deductible tax in VND (e.g., GTGT 10% on W9-INV-11). */
+  nonDeductibleTaxAmount?: string;
+  /** Optional foreign-currency exchange block (e.g., USD on W9-INV-12 using seeded MANUAL rate table). */
+  exchange?: {
+    currency: string;
+    rate: string;
+    unitPriceAmount: string;
+    netOriginalAmount: string;
+  };
   /** What the reader finds: none ⟹ the PDF is read by nobody (no reading is asked). */
   reading?: DemoInvoiceReading;
 }

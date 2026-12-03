@@ -77,6 +77,36 @@ export const CORE_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   // finance
   {
+    action: 'EXCHANGE_RATE.FETCHED',
+    label: 'Đồng bộ tỷ giá bán ngoại tệ từ Vietcombank',
+    module: 'finance',
+    resourceTypes: ['EXCHANGE_RATE'],
+  },
+  {
+    action: 'EXCHANGE_RATE.FETCH_FAILED',
+    label: 'Lỗi kết nối khi đồng bộ tỷ giá Vietcombank',
+    module: 'finance',
+    resourceTypes: ['EXCHANGE_RATE'],
+  },
+  {
+    action: 'EXCHANGE_RATE.FETCH_REJECTED',
+    label: 'Từ chối tỷ giá ngoài khoảng hợp lý khi đồng bộ',
+    module: 'finance',
+    resourceTypes: ['EXCHANGE_RATE'],
+  },
+  {
+    action: 'EXCHANGE_RATE.FETCH_REJECTED_REPEATEDLY',
+    label: 'Cảnh báo tỷ giá bị từ chối nhiều lượt liên tiếp',
+    module: 'finance',
+    resourceTypes: ['EXCHANGE_RATE'],
+  },
+  {
+    action: 'EXCHANGE_RATE.NOT_PUBLISHED',
+    label: 'Ghi nhận ngày không có niêm yết tỷ giá Vietcombank',
+    module: 'finance',
+    resourceTypes: ['EXCHANGE_RATE'],
+  },
+  {
     action: 'VENDOR_TAX_PROFILE.DECLARED',
     label: 'Khai báo hồ sơ thuế nhà cung cấp',
     module: 'finance',

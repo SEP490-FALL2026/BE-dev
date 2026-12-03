@@ -249,7 +249,7 @@ export class SubscriptionRenewalsController {
   @ApiSuccessResponse(SubscriptionRenewalResponseDto, {
     message: 'SUBSCRIPTION_RENEWAL.OUTCOME_RECORDED',
     description:
-      'Legacy: only for a case a head decided before the one-write renewal (state DECIDED). A vendor refusal or different outcome requires proof files and may include a note. A new period the vendor confirmed is recorded as the continuation of the old one, once, and the seats held on its first day carry to it. A cancellation as decided requires every seat taken back first. Nothing creates a budget commitment.',
+      'Legacy: only for a case a head decided before the one-write renewal (state DECIDED). Record a new result with POST /subscription-renewals. The IT Admin records what happened outside the system. A vendor refusal or different outcome requires proof files and may include a note. Vendor outcomes that differ from the decision or are still unconfirmed leave a follow-up open. A confirmed new period continues the old one once and carries the seats held on its first day. The system refuses the continuation while more seats are held than the new period buys. A cancellation as decided requires every seat taken back first. The system records savings for an outcome as decided when the new period has the same length and costs less in total. Nothing creates a budget commitment.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
@@ -269,7 +269,7 @@ export class SubscriptionRenewalsController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'A field is invalid, an outcome does not match the decision, proof files are missing or invalid, or the price of the new period is invalid.',
+        'A field is invalid (VALIDATION_ERROR), an outcome as decided fails to match the decision (SUBSCRIPTION_RENEWAL.OUTCOME_MISMATCH), proof files are missing or invalid (EVIDENCE_FILE_REQUIRED, EVIDENCE_FILE_INVALID), or the price of the new period has decimals (MONEY_SCALE_EXCEEDED, details.allowedDecimals 0) or is out of range (MONEY_OUT_OF_RANGE). Both money errors identify nextPeriod.unitPrice in details.path.',
       examples: [
         VALIDATION_EXAMPLE,
         EXAMPLES.OUTCOME_MISMATCH,
