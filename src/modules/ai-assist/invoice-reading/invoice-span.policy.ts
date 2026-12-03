@@ -195,6 +195,11 @@ const parse = (
   }
 };
 
+function numberPattern(text: string): RegExp {
+  const escaped = fold(text, true).replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+  return new RegExp(`(?<![\\w.,])${escaped}(?![\\w]|[.,]\\d)`, 'gu');
+}
+
 export function spanToValue(
   span: { text: string } | null,
   kind: Kind,
@@ -205,7 +210,15 @@ export function spanToValue(
 ): Field {
   if (!span) return missing;
   const text = span.text.trim();
-  if (text === '' || !fold(sourceText, true).includes(fold(text, true))) return checkOf('NOT_VERBATIM');
+  const source = fold(sourceText, true);
+  const { unsigned, negative } = stripSign(text);
+  const equivalentNegative =
+    kind === 'number' &&
+    allowNegative &&
+    negative &&
+    [`-${unsigned}`, `\u2212${unsigned}`, `(${unsigned})`].some((form) => numberPattern(form).test(source));
+  const verbatim = kind === 'number' ? numberPattern(text).test(source) : source.includes(fold(text, true));
+  if (text === '' || (!verbatim && !equivalentNegative)) return checkOf('NOT_VERBATIM');
   const value = parse(text, kind, locale, sourceText, vndAmount, allowNegative);
   return value === null ? checkOf('AMBIGUOUS') : { status: 'VERIFIED', value };
 }
@@ -374,6 +387,88 @@ function netAmountOf(currency: Field, subtotal: Field, checks: Check[]): Field {
 const singleLineField = (lines: Line[], pick: (line: Line) => Field): Field =>
   lines.length === 1 ? pick(lines[0]) : lines.length > 1 ? manualOf('MULTI_LINE') : missing;
 
+function taxLabelOf(label: Field, rate: Field, locale: InvoiceLocale): Field {
+  if (label.value === null || rate.value === null) return label;
+  const suffix = /(?:\s+\(?|\()\s*(\d+(?:[.,]\d+)?)\s*%?\)?$/u.exec(label.value);
+  if (!suffix || numberOf(suffix[1], locale, false) !== rate.value) return label;
+  return { ...label, value: label.value.slice(0, suffix.index).trimEnd() };
+}
+
+const contentTokens = (text: string): string[] =>
+  text
+    .trim()
+    .split(/\s+/u)
+    .filter((token) => token && !/^[\p{P}\p{S}]+$/u.test(token) && currencyOf(token, '') === null);
+
+function firstLineMoney(line: Parsed['lines'][number], source: string, after: number): number | undefined {
+  const matches = (span: { text: string } | null) =>
+    span?.text.trim()
+      ? [...source.matchAll(numberPattern(span.text.trim()))].filter((match) => match.index >= after)
+      : [];
+  const amounts = matches(line.amount);
+  const prices = matches(line.unitPrice);
+  for (const amount of [...amounts].reverse()) {
+    const price = prices.filter((match) => match.index + match[0].length <= amount.index).at(-1);
+    if (price && contentTokens(source.slice(price.index + price[0].length, amount.index)).length === 0)
+      return price.index;
+  }
+  // shortcut: one money column cannot disambiguate numeric names; upgrade with reliable column coordinates.
+  return amounts[0]?.index ?? prices[0]?.index;
+}
+
+function truncatedDescription(line: Parsed['lines'][number], sourceText: string): boolean {
+  if (!line.description) return false;
+  const description = fold(line.description.text.trim(), true);
+  if (!description) return false;
+  return sourceText.split(/\r?\n/u).some((sourceLine) => {
+    const source = fold(sourceLine, true);
+    const start = source.indexOf(description);
+    if (start < 0) return false;
+    const end = start + description.length;
+    const firstMoney = firstLineMoney(line, source, end);
+    if (firstMoney === undefined) return false;
+    if (/[\p{L}\p{N}_]/u.test(source[start - 1] ?? '') || /[\p{L}\p{N}_]/u.test(source[end] ?? '')) return true;
+    const tokens = contentTokens(source.slice(end, firstMoney));
+    const quantity = line.quantity ? tokens.indexOf(fold(line.quantity.text.trim(), true)) : -1;
+    if (quantity >= 0) {
+      const multiplication = quantity === tokens.length - 2 && tokens.at(-1) === 'x';
+      tokens.splice(quantity, multiplication ? 2 : 1);
+    }
+    return tokens.length > 0;
+  });
+}
+
+function applyLineEvidence(lines: Line[], parsed: Parsed): void {
+  const { header } = parsed;
+  const rawTaxLines = 'taxLines' in header ? header.taxLines : [];
+  const moneySpans = [
+    header.subtotal,
+    header.taxTotal,
+    header.total,
+    ...rawTaxLines.map((line) => line.amount),
+    ...parsed.lines.flatMap((line) => [line.unitPrice, line.amount]),
+  ];
+  for (const [index, line] of lines.entries()) {
+    if (line.description.value !== null && truncatedDescription(parsed.lines[index], parsed.sourceText)) {
+      line.description = checkOf('AMBIGUOUS', line.description.value);
+    }
+    const text = parsed.lines[index].unitPrice?.text.trim();
+    if (line.unitPrice.status !== 'VERIFIED' || !text || text !== parsed.lines[index].amount?.text.trim()) continue;
+    const printed = [...fold(parsed.sourceText, true).matchAll(numberPattern(text))].length;
+    const others = moneySpans.filter((span) => span?.text.trim() === text).length - 1;
+    if (printed <= others) line.unitPrice = checkOf('AMBIGUOUS', line.unitPrice.value);
+  }
+}
+
+function removeAggregateTaxLine(taxLines: TaxLine[]): void {
+  if (taxLines.length >= 3) {
+    const sum = taxSumOf(taxLines);
+    const aggregate =
+      sum === null ? -1 : taxLines.findIndex((line) => new Prisma.Decimal(line.amount.value!).times(2).equals(sum));
+    if (aggregate >= 0) taxLines.splice(aggregate, 1);
+  }
+}
+
 export function mapInvoice(
   parsed: Parsed,
   locale: InvoiceLocale,
@@ -393,6 +488,7 @@ export function mapInvoice(
     tax: money(header.taxTotal, false),
     total: money(header.total, true),
   };
+  const rawTaxLines = 'taxLines' in header ? header.taxLines : [];
   const lines = parsed.lines.map((line) => ({
     description: read(line.description, 'text'),
     quantity: read(line.quantity, 'number'),
@@ -400,12 +496,14 @@ export function mapInvoice(
     amount: money(line.amount, true),
     period: read(line.period, 'period'),
   }));
-  const rawTaxLines = 'taxLines' in header ? header.taxLines : [];
+  applyLineEvidence(lines, parsed);
   const taxLines = rawTaxLines.map((t) => ({
     label: read(t.label, 'text'),
     rate: read(t.rate, 'number'),
     amount: money(t.amount, false),
   }));
+  removeAggregateTaxLine(taxLines);
+  for (const line of taxLines) line.label = taxLabelOf(line.label, line.rate, locale);
   const date = read(header.issuedOn, 'date');
   const checks = checksOf(lines, taxLines, amounts, date, businessDate, currency.value);
   return {
