@@ -116,6 +116,9 @@ describe('lock order in ProvisioningGrantWriter and ProvisioningHolderService', 
       {} as unknown as ProvisioningTaskFrame,
       {} as unknown as RequestPartyEligibilityApi,
       {} as unknown as IdentityAccessApi,
+      {} as never,
+      {} as never,
+      {} as never,
     );
 
     await service.lockPersonalEmployee(tx as never, 'emp-1');

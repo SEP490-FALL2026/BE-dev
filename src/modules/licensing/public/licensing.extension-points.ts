@@ -93,6 +93,8 @@ export interface GrantRequestGate {
   ): Promise<Map<string, { beneficiaries: number; chargedExcess: number }>>;
   /** Whether the lot already has at least one `license_lot_charges` row. */
   hasLotCharges(lotId: string, tx?: DbTx): Promise<boolean>;
+  /** Unlocked read of `switch_from_assignment_id` on a request (used in `beforeLock` of `ProvisioningService.complete`, R2-2). */
+  switchSourceOf(tx: DbTx, requestId: string): Promise<string | null>;
 }
 
 /** The one gate of requests the provisioning asks (bound by requests; every graph that loads licensing loads it). */

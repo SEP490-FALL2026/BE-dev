@@ -347,4 +347,9 @@ export class LicensingApi {
   findAssignmentsByIds(ids: readonly string[], tx?: DbTx): Promise<AssignmentRecord[]> {
     return this.assignments.findByIds(ids, tx);
   }
+
+  /** Forward chain lookup for the last open (`valid_until IS NULL`) personal assignment of `employeeId` starting at `assignmentId`. */
+  liveSuccessorOf(tx: DbTx, assignmentId: string, employeeId: string): Promise<string | null> {
+    return this.revocationView.liveSuccessorOf(tx, assignmentId, employeeId);
+  }
 }

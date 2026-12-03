@@ -180,4 +180,8 @@ export class RevocationViewService {
   liveRevocationAssignmentIds(tx: DbTx, assignmentIds: readonly string[]): Promise<Set<string>> {
     return this.reads.liveRevocationAssignmentIds(tx, assignmentIds);
   }
+
+  liveSuccessorOf(tx: DbTx, assignmentId: string, employeeId: string): Promise<string | null> {
+    return this.chains.liveSuccessorOf(tx, assignmentId, employeeId);
+  }
 }

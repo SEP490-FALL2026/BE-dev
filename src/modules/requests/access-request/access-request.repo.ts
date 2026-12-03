@@ -70,6 +70,16 @@ const exemptionColumns = (input: NewAccessRequest) => ({
 export class AccessRequestRepo {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Lightweight unlocked read of `switch_from_assignment_id` for lock-order preparation before task completion. */
+  async findSwitchSourceById(tx: DbTx, requestId: string): Promise<string | null> {
+    const row = await tx.accessRequest.findUnique({
+      where: { id: requestId },
+      select: { switchFromAssignmentId: true },
+    });
+
+    return row?.switchFromAssignmentId ?? null;
+  }
+
   /**
    * Writes the request, the people it is for and its need step together, and returns its id and the id of its need step. A request
    * made from a draft (`draftId`) is the draft row itself, given its Cost Center, its price, its policy and the moment it was sent in

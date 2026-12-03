@@ -115,4 +115,39 @@ export class AssignmentChainRepo {
       billingAnchorOn: row.anchor,
     };
   }
+
+  /**
+   * Forward CTE from `assignmentId` along `successor.predecessor_id = c.id` for the same `employeeId`,
+   * PERSONAL kind, not failed/cancelled (stops automatically if HANDOVER changes employee_id).
+   * Returns the last record in the chain with `valid_until IS NULL` (including future `valid_from`
+   * from ahead-of-period RENEWAL_CARRY, SPEC §3.3 R2-1), or null if none.
+   */
+  async liveSuccessorOf(tx: DbTx, assignmentId: string, employeeId: string): Promise<string | null> {
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      WITH RECURSIVE forward AS (
+        SELECT "id", "valid_until", 0 AS depth
+          FROM "license_assignments"
+         WHERE "id" = ${assignmentId}::uuid
+           AND "employee_id" = ${employeeId}::uuid
+           AND "kind" = 'PERSONAL'
+           AND "failed_at" IS NULL
+           AND "cancelled_at" IS NULL
+        UNION ALL
+        SELECT a."id", a."valid_until", f.depth + 1
+          FROM "license_assignments" a
+          JOIN forward f ON a."predecessor_id" = f."id"
+         WHERE a."employee_id" = ${employeeId}::uuid
+           AND a."kind" = 'PERSONAL'
+           AND a."failed_at" IS NULL
+           AND a."cancelled_at" IS NULL
+           AND f.depth < 64
+      )
+      SELECT "id"::text AS id
+        FROM forward
+       WHERE "valid_until" IS NULL
+       ORDER BY depth DESC, "id" DESC
+       LIMIT 1`;
+
+    return rows[0]?.id ?? null;
+  }
 }
