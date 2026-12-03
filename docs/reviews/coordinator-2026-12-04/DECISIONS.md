@@ -22,3 +22,14 @@ Gói của Bảo: review và mở PR **riêng từng gói**; thời điểm merg
 - Phạm vi: **5 main flow (MF-1…MF-5) + các flow phụ đã chốt**; không thêm tính năng mới ngoài danh sách này.
 - Chất lượng: **100 % happy case** và **≥ 90 % exception case** của phạm vi trên xử lý đúng.
 - Cần phân tích/brainstorm/research kỹ bộ ca (happy + exception) cho từng flow — làm **trước** hoặc như phần đầu của Prompt 4+6, để Prompt 4+6 audit code theo bộ ca đó.
+
+## Owner 03/12 (chat điều phối 03/12 lượt 3)
+
+- **Q-A1 = A:** Người duyệt chi **không** gửi Request (giữ `QĐ-103b`, `QĐ-104g`, `QĐ-93d`; code `dev` đã chặn `REQUEST_PARTY.INELIGIBLE`). Đã sửa gói đổi gói lên **SPEC/PLAN 2.2**
+  (§1.1, §3.6, AC-18 ⟹ 422) và prompt `coordinator-2026-12-03/NEON-PROMPT-plan-switch.md`.
+- PR #138 (no-price-zero) và #137 (grant-sla-followup) đã merge (`dev` `c788d6d2f`); Docs `9086745` đã push.
+- **Mô tả API**: viết **sau khi xong hết các gói Neon** (gộp một lượt), không viết theo từng PR.
+- **Gói tool-vendor/MF-5 (Owner)**: làm sau khi các gói Neon đang chạy xong.
+- **Câu hỏi exception case** (Q-A3…A7, Q-B04…B15 trừ B01/B13, M-A, R2-M1 dùng mặc định A của prompt): **tạm hoãn** tới khi xong các gói, hỏi lại trước Prompt 4+6.
+- Q-B01 (thu máy PC khi điều chuyển) và Q-B13 (hồ sơ bẫy TC-2): Owner yêu cầu phân tích lại nghiệp vụ trước khi chọn — chưa chốt.
+- Bảo: chưa xong F-1 và bằng chứng IT.
