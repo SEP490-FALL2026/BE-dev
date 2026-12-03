@@ -8,6 +8,7 @@ import type { DemoFixture } from '../demo-fixture.types';
  * - 01, 07: figures that differ from what IT enters (the reconciliation shows the difference; 01 was confirmed, so Finance's sheet is the snapshot of
  *   that day); 08: the service is unavailable ⟹ the reading fails; 03: the PDF cannot be read ⟹ `NOT_READABLE`; 09, 10: nobody asked for a reading.
  * An invoice that pays for seats bought one by one (SEED-TABLE "mua seat") is an invoice of the period here: no Request of the dataset buys seats.
+ * W9-INV-11/12 wait for the one-touch demo without a mismatch; W9-INV-13 is confirmed with one deliberate quantity discrepancy (SBF-11a).
  */
 export const DOCUMENTS_V5: Pick<DemoFixture, 'contracts' | 'invoices'> = {
   contracts: [
@@ -174,5 +175,7 @@ export const DOCUMENTS_V5: Pick<DemoFixture, 'contracts' | 'invoices'> = {
         amount: '30.00',
       },
     },
+    // SBF-11a: the first invoice of this pool deliberately bills one seat more than bought.
+    { number: 'W9-INV-13', subscription: 'google-workspace', quantity: 11, target: 'CONFIRMED' },
   ],
 };

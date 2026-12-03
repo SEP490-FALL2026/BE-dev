@@ -61,9 +61,9 @@ const EXPECTED_COUNTS = {
   budgetVersionsOfTheYear: { APPROVED: 4 },
   // Owner 02/12/2026 (Y4): the next year holds the BM-10 of the three heads and no version.
   nextYearBudget: { versions: 0, proposals: { SUBMITTED: 3 } },
-  personnelNotices: { PENDING_VERIFICATION: 1, RECORDED: 1, REJECTED: 1 },
+  personnelNotices: { PENDING_VERIFICATION: 2, RECORDED: 1, REJECTED: 1 },
   softwareProposals: { PENDING: 2, ACCEPTED: 2, REJECTED: 1 },
-  saasIssues: { NEW: 2, IN_PROGRESS: 1, WAITING_PROVIDER: 1, RESOLVED: 1 },
+  saasIssues: { NEW: 2, IN_PROGRESS: 2, WAITING_PROVIDER: 1, RESOLVED: 2, DUPLICATE: 1 },
   returns: { AWAITING_REVOCATION: 2, COMPLETED: 1 },
   renewals: { OUTCOME_RECORDED: 1 },
   // SEED-TABLE §6 rows S0–S3 make: the devices by state, the questions of POL-MF1, the reply of R06, the weekly cap, and the floor of the end dates.
@@ -96,11 +96,11 @@ const EXPECTED_COUNTS = {
   seatStates: { ACTIVE: 8, INACTIVE: 5, NO_DATA: 15, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 6, EXCLUDED: 20 },
   vendorAccountReview: { 'COLLECTOR_UNLISTED:OPEN': 1, 'NO_ASSIGNMENT:OPEN': 1, 'UNMATCHED_IDENTITY:OPEN': 1 },
   collectedUsageByTool: { CODEX: 2 },
-  // S4 (SEED-TABLE §3.12, §3.14) + invoice-one-touch S1 (W9-INV-11, W9-INV-12): the contracts, 12 invoices by state, what the simulated reader made of each file, the snapshots kept at confirmation.
+  // S4 (SEED-TABLE §3.12, §3.14) + invoice-one-touch S1 + pre-demo pass 1: 13 invoices; W9-INV-13 deliberately differs in quantity.
   contracts: 5,
-  purchaseInvoices: { CONFIRMED: 4, SUBMITTED: 6, RETURNED: 2 },
+  purchaseInvoices: { CONFIRMED: 5, SUBMITTED: 6, RETURNED: 2 },
   invoiceReadingsByFile: { COMPLETED: 8, FAILED: 1, NOT_READABLE: 1 },
-  invoicesWithSnapshot: 4,
+  invoicesWithSnapshot: 5,
 };
 
 /** At most this many new Requests a person is named in during the week of the seed (the cap of the system is 10, SEED-TABLE §0). */
@@ -423,6 +423,40 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       expect(await datasetCounts()).toEqual(EXPECTED_COUNTS);
     }
   }, 600000);
+
+  it('keeps exactly one deliberate quantity-discrepancy case after signing and reruns, with the one-touch invoices matched', async () => {
+    const deliberate = await ctx.sql.query<{
+      state: string;
+      match_result: string;
+      mismatches: string[];
+      case_state: string;
+    }>(
+      `SELECT i.state::text, i.match_result::text, c.mismatches, c.state::text AS case_state
+         FROM purchase_invoices i JOIN invoice_discrepancy_cases c ON c.purchase_invoice_id = i.id
+        WHERE i.number = $1`,
+      ['W9-INV-13'],
+    );
+    expect(deliberate.rows).toEqual([
+      {
+        state: 'CONFIRMED',
+        match_result: 'PRICE_QUANTITY_EXCEPTION',
+        mismatches: ['QUANTITY', 'EXPECTED_AMOUNT'],
+        case_state: 'OPEN',
+      },
+    ]);
+    const oneTouch = await ctx.sql.query<{ number: string; match_result: string; flags: string[]; cases: number }>(
+      `SELECT i.number, i.match_result::text, i.flags,
+              (SELECT count(*)::int FROM invoice_discrepancy_cases c WHERE c.purchase_invoice_id = i.id) AS cases
+         FROM purchase_invoices i WHERE i.number IN ($1, $2) ORDER BY i.number`,
+      ['W9-INV-11', 'W9-INV-12'],
+    );
+    expect(oneTouch.rows).toHaveLength(2);
+    for (const row of oneTouch.rows) {
+      expect(row.match_result).toBe('MATCHED');
+      expect(row.flags).not.toContain('OVER_APPROVED');
+      expect(row.cases).toBe(0);
+    }
+  });
 
   it('keeps the report of a run whose lock connection broke half-way (the server already released the lock)', async () => {
     relay.delay(0);
