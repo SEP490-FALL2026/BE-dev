@@ -183,23 +183,7 @@ export class PlanSwitchRevocationService {
   }
 
   private async notifyItManualRevoke(tx: DbTx, request: PlanSwitchCompletedRequest, now: Date): Promise<void> {
-    const today = await this.organizationReads.businessToday(now, tx);
-    const unit = (await this.organizationReads.getOwningUnits([request.beneficiaryEmployeeId], today, tx)).get(
-      request.beneficiaryEmployeeId,
-    );
-    const acting = unit
-      ? await this.organizationReads.itAdminsActingFor(
-          [unit.departmentId],
-          (ids) => this.identity.findUsableItAdminEmployeeIds(ids, tx),
-          tx,
-        )
-      : undefined;
-    const actors = unit ? (acting?.get(unit.departmentId)?.actors ?? []) : [];
-    const defaultAssignee = unit ? (acting?.get(unit.departmentId)?.defaultAssignee ?? null) : null;
-    const itRecipients = actors.length > 0 ? actors : defaultAssignee ? [defaultAssignee] : [];
-    const candidates: readonly (string | null)[] =
-      itRecipients.length > 0 ? itRecipients : [await this.identity.findUsableSuperAdminEmployeeId(tx)];
-    const recipients = candidates.filter((id): id is string => id !== null);
+    const recipients = await this.resolveManualRevokeRecipients(tx, request.beneficiaryEmployeeId, now);
     for (const recipientEmployeeId of recipients) {
       await this.notifications.notifyInApp(tx, {
         organizationId: request.organizationId,
@@ -210,6 +194,24 @@ export class PlanSwitchRevocationService {
         eventKey: `PLAN_SWITCH_MANUAL_REVOKE:${request.id}:${recipientEmployeeId}`,
       });
     }
+  }
+
+  private async resolveManualRevokeRecipients(tx: DbTx, employeeId: string, now: Date): Promise<string[]> {
+    const today = await this.organizationReads.businessToday(now, tx);
+    const unit = (await this.organizationReads.getOwningUnits([employeeId], today, tx)).get(employeeId);
+    const entry = unit
+      ? (
+          await this.organizationReads.itAdminsActingFor(
+            [unit.departmentId],
+            (ids) => this.identity.findUsableItAdminEmployeeIds(ids, tx),
+            tx,
+          )
+        ).get(unit.departmentId)
+      : undefined;
+    const itRecipients = entry?.actors?.length ? entry.actors : entry?.defaultAssignee ? [entry.defaultAssignee] : [];
+    if (itRecipients.length > 0) return [...itRecipients];
+    const superAdmin = await this.identity.findUsableSuperAdminEmployeeId(tx);
+    return superAdmin ? [superAdmin] : [];
   }
 
   private recordApplied(

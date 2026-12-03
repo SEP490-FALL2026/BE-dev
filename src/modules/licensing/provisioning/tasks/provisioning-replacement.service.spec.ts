@@ -221,6 +221,7 @@ describe('ProvisioningReplacementService', () => {
         { withdraw: jest.fn() } as unknown as ForRevocationWithdrawalService,
         { canEndReplacedByGrant: jest.fn(() => Promise.resolve(true)) } as unknown as AssignmentService,
         { get: jest.fn() } as unknown as GrantRequestGateHook,
+        {} as unknown as AssignmentChainRepo,
       );
 
       let caught: unknown;
