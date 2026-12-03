@@ -44,6 +44,8 @@ Mỗi mục: quyết định, lý do, cách lùi. **Cần Owner** = đụng các
 - Ba Request `RC1` (DES1, gửi một mình, bị trần), `RC2`/`RC3` (DES3, phiếu `T04`: mục 1 dùng dự phòng trong trần và được xác nhận, mục 2 bị trần). Spec quét 365 ngày theo số của fixture.
 - **J cần làm:** đăng ký `budgetLiteCapSteps()` sau các bước Request; cập nhật `EXPECTED_COUNTS` (`singleRequests`, `tickets`, `spendQueue`), README seed §5; chạy seed trên CI — bước này
   **chưa** chạy trên DB thật nào (giới hạn GH, trần tuần chỉ kiểm được khi chạy).
+- **J (review I-2):** driver seed chỉ đọc trạng thái `BLOCKED`, không phân biệt lý do ⟹ J phải khẳng định `block_reasons = {RESERVE_DRAW_OVER_CAP}` cho `RC1`/`RC3`; README seed
+  `shared-demo-v5/README.md` còn ghi `R18` Google Workspace, `R20` GitHub (đã đổi chỗ ở D-5) — J sửa cùng §5.
 
 ## D-7 — Không có `budget-check.service.spec.ts`
 
@@ -58,3 +60,19 @@ Mỗi mục: quyết định, lý do, cách lùi. **Cần Owner** = đụng các
 - Các integration spec dùng dự phòng quá 20 % ở lần kiểm đầu được chỉnh số (tăng dự phòng hoặc giảm số tiền, giữ ý test): `spend-budget-check`, `spend-reserve-confirmation`,
   `spend-approval`, `spend-review-flows`, `spend-batch-checklist`, `spend-batch-notifications`, `spend-batches`, `spend-batch-ticket-order`, `request-ticket-head`,
   `requester-became-head`, `one-step-supplement-rate`, `request-single-characterization`, `budget-mine`, `request-status-projection`.
+
+## D-10 — Sửa dữ liệu giả của một HTTP contract spec
+
+- `test/http/requests/one-step-resubmission.http-spec.ts`: view giả thêm `reserveDraw`, `reserveDrawCap` (hai trường mới bắt buộc của `spend`, SPEC §6). CI đầu tiên đỏ đúng chỗ này.
+
+## D-11 — `seed-rerun` `seatStates` chập chờn, không do lane A
+
+- CI lane A đầu tiên đỏ `ops:seed reruns` (`EXCLUDED` 22 thay 20, `INACTIVE` 3 thay 5). Lane B (chỉ B1, không có code lane A) đỏ **đúng y hệt** ở lần chạy đầu của run
+  `47070644218` rồi xanh khi chạy lại ⟹ flaky có sẵn (nợ test đã ghi), chạy lại job, không sửa kỳ vọng.
+
+## Điểm nhỏ review để lại (không sửa)
+
+- `request-single-characterization`: Request Miro bị chặn vì trần thay vì `OVER_RESERVE`; test chỉ khẳng định `BLOCKED`.
+- Xem trước hàng chờ trưởng phòng có lý do `RESERVE_DRAW_OVER_CAP` nhưng `reserveDraw` null cho Request chưa trình (số đọc từ kiểm đã lưu — SPEC §6).
+- `earlierTicketCost` bỏ kiểm cũ `outcome IS NULL` (dữ liệu cũ) và `AWAITING_IT_CLOSE` (lý thuyết, nghiêng dễ dãi).
+- `GET` một Request đọc trưởng phòng hai lần (thêm một truy vấn).

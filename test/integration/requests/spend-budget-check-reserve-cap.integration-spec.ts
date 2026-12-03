@@ -1,8 +1,5 @@
-import { createCostCenter, createDepartment } from '../../support/builders/organization.builder';
-import { approvedBudget } from '../../support/builders/budget.builder';
 import { buildTicketWorld, submitTicket, type TicketWorld } from '../../support/request-ticket-harness';
 import { SpendHarness, type Unit } from '../../support/spend-harness';
-import type { VersionWire } from '../../support/budget-harness';
 
 const h = new SpendHarness();
 const M = 1_000_000;
@@ -65,6 +62,15 @@ describe('the cap of the reserve on the first check of a request (integration, r
         [requestId],
       )
     ).rows.map((row) => row.stop_reason);
+  /** What the request screen of `account` shows of the first check (SPEC §3.2): the draw and the cap. */
+  const shown = async (requestId: string, account: Parameters<typeof h.fetch>[1]) => {
+    const { spend } = h.dataOf<{ request: { spend: { reserveDraw: unknown; reserveDrawCap: unknown } } }>(
+      await h.fetch(requestId, account).expect(200),
+    ).request;
+
+    return [spend.reserveDraw, spend.reserveDrawCap];
+  };
+  const dong = (amount: number) => ({ amount: String(amount), currency: 'VND' });
   const route = async (requestId: string, u: Unit) => {
     const routed = await h.route(requestId, u.head.account);
     if (routed.status !== 'ROUTED') throw new Error(`not checkable: ${routed.reason}`);
@@ -123,6 +129,9 @@ describe('the cap of the reserve on the first check of a request (integration, r
     // 5 left of the base now, 7 over it: more than the cap of 4, not judged.
     expect(await route(id, u)).toBe('USES_RESERVE');
     expect(await lastCheck(id)).toMatchObject({ trigger: 'SUBMISSION', block_reasons: [], reserve_draw_minor: null });
+    // What the first check took is still what the screen shows, to the one who asked and not to an IT Admin (INF-06).
+    expect(await shown(id, u.member.account)).toEqual([dong(2 * M), dong(4 * M)]);
+    expect(await shown(id, h.it1)).toEqual([null, null]);
 
     // Over base and reserve together is still blocked.
     await h.setPayments(id, { amount: 26 * M });
@@ -163,6 +172,7 @@ describe('the cap of the reserve on the first check of a request (integration, r
       [a],
     );
     expect(committed.rows).toEqual([{ amount_minor: String(12 * M) }]);
+    expect(await shown(a, u.head.account)).toEqual([dong(2 * M), dong(4 * M)]);
   });
 
   it('AC-7 case i: the decision still refuses what is over the reserve', async () => {
@@ -179,40 +189,10 @@ describe('the cap of the reserve on the first check of a request (integration, r
 
   /** A department of its own with base 200, reserve 20 and 190 spent, and a ticket of two items approved by its head. */
   const ticketOfTwo = async () => {
-    counter += 1;
-    const code = `P-CAPT${counter}`;
-    const department = await createDepartment(h.ctx, h.admin, {
-      code,
-      name: code,
-      itAdminEmployeeId: h.it1.employeeId,
-    });
-    const costCenter = await createCostCenter(h.ctx, h.finance.accessToken, {
-      code: `CC-${code}`,
-      name: code,
-      kind: 'UNIT',
-      departmentId: department.id,
-    });
-    const place = { ...department, unitId: costCenter.id };
-    const member = await h.staff(place, `${code}-E`);
-    const head = await h.staff(place, `${code}-H`);
-    await h.makeHead(place, head);
-    await h.setItAdminInCharge(place, { employeeId: h.it1.employeeId, account: h.it1 });
-    const version = await approvedBudget<VersionWire>(h.ctx, {
-      headToken: head.account.accessToken,
-      financeToken: h.finance.accessToken,
-      deciderToken: h.deciderOf().accessToken,
-      proposal: { year: h.year, requestedAmount: { amount: String(220 * M) } },
-      version: {
-        base: { amount: String(200 * M) },
-        reserve: { amount: String(20 * M) },
-        reserveReason: 'Fixture reserve for the cap',
-      },
-    });
-    const u: Unit = { department: place, head, member };
-    await h.commit(u, version.id, h.year, 190 * M, 'EXPENSED');
+    const { u } = await unit();
     const {
       items: [{ requestId: first }, { requestId: second }],
-    } = await submitTicket(h, member, [
+    } = await submitTicket(h, u.member, [
       h.form(w.plans.miro, { termMonths: 1 }),
       h.form(w.plans.notion, { termMonths: 1 }),
     ]);
@@ -220,7 +200,7 @@ describe('the cap of the reserve on the first check of a request (integration, r
       [first, 13 * M],
       [second, 2 * M],
     ] as const) {
-      await h.decide(id, { decision: 'APPROVE' }, head.account).expect(200);
+      await h.decide(id, { decision: 'APPROVE' }, u.head.account).expect(200);
       await h.setPayments(id, { amount });
     }
 

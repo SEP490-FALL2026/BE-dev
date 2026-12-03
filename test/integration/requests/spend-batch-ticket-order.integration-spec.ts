@@ -115,7 +115,7 @@ describe('ticket order in spend batches (integration, real PostgreSQL)', () => {
     await h.decide(notionId, { decision: 'APPROVE' }, headB.account).expect(200);
 
     // #1 Miro (2.5M) uses reserve without confirmation -> AWAITING_RESERVE_CONFIRMATION (does not deduct base).
-    // #2 Notion (1.5M) fits in 2.0M base -> SENT_TO_APPROVER.
+    // #2 Notion (1.5M) fits in 2.3M base -> SENT_TO_APPROVER.
     const submitted = h.dataOf<{
       results: Array<{ requestId: string; outcome: string; stopReason: string | null }>;
     }>(await h.sendOn([miroId, notionId], headB.account).expect(201));

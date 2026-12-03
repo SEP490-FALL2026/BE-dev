@@ -291,6 +291,8 @@ describe('the check of the budget of a request over PostgreSQL (US-06-12, BR-MF1
         blockedReasons: ['PRICE_EXPIRED'],
         overBy: null,
         refusalReason: null,
+        reserveDraw: null,
+        reserveDrawCap: null,
       });
       await h.checkOf(id, u.head.account).expect(404);
     });
