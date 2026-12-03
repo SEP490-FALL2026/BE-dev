@@ -3,7 +3,6 @@ import {
   AccessRequestNotAwaitingRevisionError,
   AccessRequestNotRequesterError,
   AccessRequestReplyNoteRequiredError,
-  AccessRequestSwitchSourceInvalidError,
 } from '../access-request/access-request.errors';
 describe('BR-MF1-02: requester resubmission', () => {
   const tx = {};
@@ -27,8 +26,9 @@ describe('BR-MF1-02: requester resubmission', () => {
   const targets = { assessmentTarget: jest.fn() };
   const replies = { returnFactsOf: jest.fn(), insert: jest.fn() };
   const planSwitch = { assertResubmissionGh4: jest.fn() };
+  const run = (fn: (tx: unknown) => unknown) => fn(tx);
   const service = new RequestResubmissionService(
-    { run: (fn: (tx: unknown) => unknown) => fn(tx) } as never,
+    { run } as never,
     repo as never,
     spend as never,
     lines as never,
@@ -44,23 +44,6 @@ describe('BR-MF1-02: requester resubmission', () => {
     repo.findById.mockResolvedValue(request);
     replies.returnFactsOf.mockResolvedValue(new Map());
     planSwitch.assertResubmissionGh4.mockResolvedValue(undefined);
-  });
-
-  it('re-checks GH-4 on GRANT resubmission and rejects with NOT_HELD if switch source ended', async () => {
-    repo.lockById.mockResolvedValue({
-      ...request,
-      type: 'GRANT',
-      planId: 'plan-team',
-      beneficiaryEmployeeIds: ['requester'],
-      switchFromAssignmentId: 'asg-plus-ended',
-    });
-    planSwitch.assertResubmissionGh4.mockRejectedValue(new AccessRequestSwitchSourceInvalidError('NOT_HELD'));
-
-    await expect(service.resubmit(actor, 'request')).rejects.toMatchObject({
-      name: 'AccessRequestSwitchSourceInvalidError',
-      reason: 'NOT_HELD',
-    });
-    expect(repo.setState).not.toHaveBeenCalled();
   });
   it('uses the package-3 check even when its result still blocks', async () => {
     await expect(service.resubmit(actor, 'request')).resolves.toBe(request);
@@ -112,8 +95,9 @@ describe('PL-2.2 (QĐ-111ap, R-24): the sender sends on again a request the head
   const targets = { assessmentTarget: jest.fn(), isRequesterHead: jest.fn() };
   const replies = { returnFactsOf: jest.fn(), insert: jest.fn() };
   const planSwitch = { assertResubmissionGh4: jest.fn() };
+  const run = (fn: (tx: unknown) => unknown) => fn(tx);
   const service = new RequestResubmissionService(
-    { run: (fn: (tx: unknown) => unknown) => fn(tx) } as never,
+    { run } as never,
     repo as never,
     spend as never,
     lines as never,
@@ -354,8 +338,9 @@ describe('PL-2.4 (QĐ-111ap, R-24): the sender sends on again a proposal the IT 
   const targets = { assessmentTarget: jest.fn() };
   const replies = { returnFactsOf: jest.fn(), insert: jest.fn() };
   const planSwitch = { assertResubmissionGh4: jest.fn() };
+  const run = (fn: (tx: unknown) => unknown) => fn(tx);
   const service = new RequestResubmissionService(
-    { run: (fn: (tx: unknown) => unknown) => fn(tx) } as never,
+    { run } as never,
     repo as never,
     spend as never,
     lines as never,

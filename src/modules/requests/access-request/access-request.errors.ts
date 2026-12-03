@@ -2,7 +2,11 @@ import type { BusinessDate } from '../../../core/business-date';
 import type { TermKind, TermRefusal } from '../../../core/term-limit';
 import type { WithdrawalRefusal } from './withdrawal.policy';
 import type { CancellationRefusal, HeldAccess } from './access-request.types';
-import type { Gh4Verdict, SwitchSourceBusy, SwitchSourceInvalid } from '../plan-switch/plan-switch.policy';
+
+export type SwitchSourceInvalidReason =
+  'NOT_HELD' | 'NOT_SAME_APPLICATION' | 'SAME_PLAN' | 'TYPE_NOT_SWITCHABLE' | 'NOT_GRANTED' | 'ROLE_RIGHT';
+
+export type SwitchSourceBusyReason = 'RENEWAL_OPEN' | 'ALREADY_BEING_SWITCHED';
 
 /** The request does not exist, or the caller has no part in it: the two answer alike so a request cannot be probed. */
 export class AccessRequestNotFoundError extends Error {
@@ -245,7 +249,7 @@ export class AccessRequestOtherPlanRequestOpenError extends Error {
 
 /** GH-4: the switchFromAssignmentId named in the request is not a valid switch source. */
 export class AccessRequestSwitchSourceInvalidError extends Error {
-  constructor(readonly reason: SwitchSourceInvalid) {
+  constructor(readonly reason: SwitchSourceInvalidReason) {
     super(`The switch source assignment is invalid: ${reason}.`);
     this.name = 'AccessRequestSwitchSourceInvalidError';
   }
@@ -254,26 +258,10 @@ export class AccessRequestSwitchSourceInvalidError extends Error {
 /** GH-4: the switchFromAssignmentId named in the request already has a pending renewal or another open plan-switch request. */
 export class AccessRequestSwitchSourceBusyError extends Error {
   constructor(
-    readonly reason: SwitchSourceBusy,
+    readonly reason: SwitchSourceBusyReason,
     readonly requestId: string,
   ) {
     super(`The switch source assignment is busy: ${reason}.`);
     this.name = 'AccessRequestSwitchSourceBusyError';
   }
-}
-
-export function throwGh4Refusal(verdict: Gh4Verdict): void {
-  if (verdict.ok) return;
-  if (verdict.code === 'HOLDS_OTHER_PLAN') {
-    throw new AccessRequestHoldsOtherPlanError(
-      verdict.held.map(({ assignmentId, planId, planName }) => ({ assignmentId, planId, planName })),
-    );
-  }
-  if (verdict.code === 'OTHER_PLAN_REQUEST_OPEN') {
-    throw new AccessRequestOtherPlanRequestOpenError(verdict.requestId, verdict.planId);
-  }
-  if (verdict.code === 'SWITCH_SOURCE_INVALID') {
-    throw new AccessRequestSwitchSourceInvalidError(verdict.reason);
-  }
-  throw new AccessRequestSwitchSourceBusyError(verdict.reason, verdict.requestId);
 }

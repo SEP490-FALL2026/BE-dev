@@ -28,11 +28,6 @@ import { pricingRecordFor, type RequestPriceInput } from './pricing.policy';
 import { RoutingFactsService, type GatheredRouting } from './routing-facts.service';
 import { routeNeedStep, requestRoutingOf, type RoutingDecision } from './routing.policy';
 import { TransferGraceHoldContributions, type TransferGraceHolding } from '../public/requests.extension-points';
-import {
-  PlanSwitchFactsService,
-  type OtherPlanFactsInput,
-  type OtherPlanFactsResult,
-} from '../plan-switch/plan-switch-facts.service';
 
 /** The parameter that says how long an approval step may wait; read when a request is sent and fixed in its policy. */
 const APPROVAL_SLA_PARAMETER = 'APPROVAL_SLA_WORKING_DAYS';
@@ -137,7 +132,6 @@ export class RequestFactsService {
     private readonly parameters: OperatingParametersApi,
     private readonly licensing: LicensingApi,
     private readonly graceHolds: TransferGraceHoldContributions,
-    private readonly planSwitchFacts: PlanSwitchFactsService,
   ) {}
 
   /** Read before the transaction opens, so a slow parameter read never holds a lock. */
@@ -446,10 +440,5 @@ export class RequestFactsService {
    */
   async priceFor(tx: DbTx, input: RequestPriceInput): Promise<PricingRecord> {
     return pricingRecordFor(input, input.free ? null : await this.catalog.getPlanPrice(input.planId, tx));
-  }
-
-  /** GH-4 (plan-switch): delegates to `PlanSwitchFactsService`. */
-  otherPlanFacts(tx: DbTx, input: OtherPlanFactsInput): Promise<OtherPlanFactsResult> {
-    return this.planSwitchFacts.otherPlanFacts(tx, input);
   }
 }

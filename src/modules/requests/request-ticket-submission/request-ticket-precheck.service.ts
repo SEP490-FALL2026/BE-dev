@@ -44,7 +44,7 @@ function mapTermRefusal(position: number, planId: string, error: AccessRequestTe
   return { position, planId, reason: error.reason, ...(details ?? {}) };
 }
 
-function mapGh4ItemError(position: number, planId: string, error: ItemRefusalError): TicketItemRefusal | null {
+function mapItemError(position: number, planId: string, error: ItemRefusalError): TicketItemRefusal {
   if (error instanceof AccessRequestHoldsOtherPlanError) return { position, planId, reason: 'HOLDS_OTHER_PLAN' };
   if (error instanceof AccessRequestOtherPlanRequestOpenError) {
     return { position, planId, reason: 'OTHER_PLAN_REQUEST_OPEN', openRequestId: error.requestId };
@@ -55,12 +55,6 @@ function mapGh4ItemError(position: number, planId: string, error: ItemRefusalErr
   if (error instanceof AccessRequestSwitchSourceBusyError) {
     return { position, planId, reason: 'SWITCH_SOURCE_BUSY', openRequestId: error.requestId };
   }
-  return null;
-}
-
-function mapItemError(position: number, planId: string, error: ItemRefusalError): TicketItemRefusal {
-  const gh4 = mapGh4ItemError(position, planId, error);
-  if (gh4 !== null) return gh4;
   if (error instanceof AccessRequestPlanNotFoundError) return { position, planId, reason: 'PLAN_NOT_FOUND' };
   if (error instanceof AccessRequestApplicationRetiredError) return { position, planId, reason: 'APPLICATION_RETIRED' };
   if (error instanceof AccessRequestPlanBoundToDeviceError) return { position, planId, reason: 'PLAN_BOUND_TO_DEVICE' };

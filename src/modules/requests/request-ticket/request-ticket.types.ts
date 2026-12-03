@@ -48,9 +48,14 @@ export type TicketItemRefusalReason =
   | 'NOT_PRICEABLE'
   | 'NOT_PAID_IN_CATALOG'
   | 'HAS_ACCESS'
+  | 'HOLDS_OTHER_PLAN'
+  | 'OTHER_PLAN_REQUEST_OPEN'
+  | 'SWITCH_SOURCE_INVALID'
+  | 'SWITCH_SOURCE_BUSY'
   | TermRefusal
   | 'HAS_OPEN_REQUEST'
   | 'DUPLICATE_IN_TICKET'
+  | 'DUPLICATE_APPLICATION_IN_TICKET'
   | 'OPEN_LIMIT_REACHED';
 
 export interface TicketItemRefusal {

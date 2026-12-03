@@ -6,17 +6,39 @@ import { IdentityAccessApi } from '../../identity-access/public/identity-access.
 import { LicensingApi } from '../../licensing/public/licensing.api';
 import type { AssignmentRecord } from '../../licensing/public/licensing.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { throwGh4Refusal } from '../access-request/access-request.errors';
+import {
+  AccessRequestHoldsOtherPlanError,
+  AccessRequestOtherPlanRequestOpenError,
+  AccessRequestSwitchSourceBusyError,
+  AccessRequestSwitchSourceInvalidError,
+} from '../access-request/access-request.errors';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import { RenewalRequestRepo } from '../renewal-apply/renewal-request.repo';
 import { RequestLimitsRepo } from '../request-limits/request-limits.repo';
 import {
   isSwitchableProvisioningType,
   judgeGh4,
+  type Gh4Verdict,
   type HeldOtherPlan,
   type OtherPlanFacts,
   type SwitchSourceInvalid,
 } from './plan-switch.policy';
+
+export function throwGh4Refusal(verdict: Gh4Verdict): void {
+  if (verdict.ok) return;
+  if (verdict.code === 'HOLDS_OTHER_PLAN') {
+    throw new AccessRequestHoldsOtherPlanError(
+      verdict.held.map(({ assignmentId, planId, planName }) => ({ assignmentId, planId, planName })),
+    );
+  }
+  if (verdict.code === 'OTHER_PLAN_REQUEST_OPEN') {
+    throw new AccessRequestOtherPlanRequestOpenError(verdict.requestId, verdict.planId);
+  }
+  if (verdict.code === 'SWITCH_SOURCE_INVALID') {
+    throw new AccessRequestSwitchSourceInvalidError(verdict.reason);
+  }
+  throw new AccessRequestSwitchSourceBusyError(verdict.reason, verdict.requestId);
+}
 
 export interface OtherPlanFactsInput {
   employeeId: string;
@@ -104,20 +126,24 @@ export class PlanSwitchFactsService {
     };
   }
 
+  /** Evaluates GH-4 for a single submission or ticket item and throws the matching refusal error if blocked. */
+  async assertGh4(tx: DbTx, input: OtherPlanFactsInput): Promise<void> {
+    const gh4 = await this.otherPlanFacts(tx, input);
+    throwGh4Refusal(judgeGh4(gh4.facts, input.switchFromAssignmentId, gh4.invalidSource));
+  }
+
   /** Re-checks GH-4 on resubmission of a GRANT request using its stored `switchFromAssignmentId`. */
   async assertResubmissionGh4(tx: DbTx, request: AccessRequestRecord, now: Date): Promise<void> {
     if (request.type !== 'GRANT' || request.planId == null) return;
     const beneficiaryId = request.beneficiaryEmployeeIds?.[0] ?? request.requesterEmployeeId;
     const today = await this.organizationReads.businessToday(now, tx);
-    const switchFrom = request.switchFromAssignmentId ?? null;
-    const gh4 = await this.otherPlanFacts(tx, {
+    await this.assertGh4(tx, {
       employeeId: beneficiaryId,
       planId: request.planId,
       today,
-      switchFromAssignmentId: switchFrom,
+      switchFromAssignmentId: request.switchFromAssignmentId ?? null,
       excludeRequestId: request.id,
     });
-    throwGh4Refusal(judgeGh4(gh4.facts, switchFrom, gh4.invalidSource));
   }
 
   private async otherSwitchablePlansOf(tx: DbTx, applicationId: string, planId: string): Promise<SwitchablePlan[]> {
@@ -142,11 +168,10 @@ export class PlanSwitchFactsService {
   }
 
   private async isRoleHolder(tx: DbTx, employeeId: string): Promise<boolean> {
-    const [spendingApproverId, superAdminId] = await Promise.all([
-      this.identity.getSpendingApproverEmployeeId(tx),
-      this.identity.findUsableSuperAdminEmployeeId(tx),
-    ]);
-    return employeeId === spendingApproverId || employeeId === superAdminId;
+    const spendingApproverId = await this.identity.getSpendingApproverEmployeeId(tx);
+    if (employeeId === spendingApproverId) return true;
+    const superAdminId = await this.identity.findUsableSuperAdminEmployeeId(tx);
+    return employeeId === superAdminId;
   }
 
   private async readEligibleSeats(
@@ -185,11 +210,9 @@ export class PlanSwitchFactsService {
   ): Promise<HeldOtherPlan[]> {
     const eligibleIds = eligibleSeats.map((seat) => seat.id);
     if (eligibleIds.length === 0) return [];
-    const [liveRevocations, pendingRenewals, openSwitches] = await Promise.all([
-      this.licensing.listLiveRevocationAssignmentIds(tx, eligibleIds),
-      this.renewalsRepo.pendingOf(eligibleIds, tx),
-      this.limitsRepo.openSwitchRequestsOf(tx, eligibleIds, excludeRequestId),
-    ]);
+    const liveRevocations = await this.licensing.listLiveRevocationAssignmentIds(tx, eligibleIds);
+    const pendingRenewals = await this.renewalsRepo.pendingOf(eligibleIds, tx);
+    const openSwitches = await this.limitsRepo.openSwitchRequestsOf(tx, eligibleIds, excludeRequestId);
 
     return eligibleSeats.flatMap((seat) => {
       const plan = otherPlanById.get(seat.planId);

@@ -17,7 +17,7 @@ import { annualVendorAmountOf } from '../access-request/pricing.policy';
 import { RequestLimitsService } from '../request-limits/request-limits.service';
 import type { LimitVerdict } from '../request-limits/request-limits.policy';
 import { judgeGh4, type Gh4Verdict } from '../plan-switch/plan-switch.policy';
-import type { OtherPlanFactsResult } from '../plan-switch/plan-switch-facts.service';
+import { PlanSwitchFactsService, type OtherPlanFactsResult } from '../plan-switch/plan-switch-facts.service';
 import type { AssignmentRecord } from '../../licensing/public/licensing.types';
 
 type PreviewLimitRefusal = 'HAS_OPEN_REQUEST' | 'OPEN_LIMIT_REACHED' | 'HOLDS_OTHER_PLAN' | 'OTHER_PLAN_REQUEST_OPEN';
@@ -94,6 +94,7 @@ export class RequestPreviewService {
     private readonly pricing: PricingViewService,
     private readonly requestParties: RequestPartyEligibilityApi,
     private readonly limits: RequestLimitsService,
+    private readonly planSwitch: PlanSwitchFactsService,
   ) {}
 
   /** Throws RequestPartyIneligibleError (only `UNPLACED`), AccessRequestNoDepartmentError, AccessRequestPlanNotFoundError, AccessRequestApplicationRetiredError and AccessRequestSpendDateNotAllowedError. */
@@ -193,7 +194,7 @@ export class RequestPreviewService {
         settings: limitSettings,
         exemptions: assessed.graceHold ? new Map([[actor.employeeId, 'TRANSFER_GRACE' as const]]) : undefined,
       });
-      const gh4 = await this.assessment.otherPlanFacts(tx, {
+      const gh4 = await this.planSwitch.otherPlanFacts(tx, {
         employeeId: actor.employeeId,
         planId: body.planId,
         today: assessed.today,
@@ -218,19 +219,21 @@ export class RequestPreviewService {
     gh4: OtherPlanFactsResult,
   ): Promise<Map<string, { amountMinor: bigint; currency: string } | null>> {
     const planIds = [...new Set(gh4.facts.held.map((item) => item.planId))];
-    const entries = await Promise.all(
-      planIds.map(async (planId) => {
-        const quote = await this.catalog.getPlanPrice(planId, tx);
-        if (!quote || quote.kind !== 'RECURRING' || !quote.unitPrice) return [planId, null] as const;
-        const divisor = quote.billingCycle === 'ANNUAL' ? 12n : quote.billingCycle === 'QUARTERLY' ? 3n : 1n;
-        return [
-          planId,
-          { amountMinor: quote.unitPrice.amountMinor / divisor, currency: quote.unitPrice.currency },
-        ] as const;
-      }),
-    );
+    const prices = new Map<string, { amountMinor: bigint; currency: string } | null>();
+    for (const planId of planIds) {
+      const quote = await this.catalog.getPlanPrice(planId, tx);
+      if (!quote || quote.kind !== 'RECURRING' || !quote.unitPrice) {
+        prices.set(planId, null);
+        continue;
+      }
+      const divisor = quote.billingCycle === 'ANNUAL' ? 12n : quote.billingCycle === 'QUARTERLY' ? 3n : 1n;
+      prices.set(planId, {
+        amountMinor: quote.unitPrice.amountMinor / divisor,
+        currency: quote.unitPrice.currency,
+      });
+    }
 
-    return new Map(entries);
+    return prices;
   }
 
   private async buildOtherPlansHeld(

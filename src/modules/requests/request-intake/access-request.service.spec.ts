@@ -60,16 +60,14 @@ function build() {
   };
   const routing = { start: jest.fn() };
   const runner = { run: (work: (client: DbTx) => unknown) => work(tx) };
-  const sender = { lockEligible: jest.fn().mockResolvedValue({ organizationId: 'organization' }) };
+  const sender = {
+    lockEligible: jest.fn().mockResolvedValue({ organizationId: 'organization' }),
+    assertGh4: jest.fn().mockResolvedValue(undefined),
+  };
   const assessment = {
     settings: jest.fn().mockResolvedValue({ slaWorkingDays: 2 }),
     assess: jest.fn().mockResolvedValue(assessed),
     assessParty: jest.fn().mockResolvedValue({ today: '2026-06-01', unit: assessed.unit }),
-    otherPlanFacts: jest.fn().mockResolvedValue({
-      facts: { targetType: 'K2', held: [], openOtherPlanRequest: null },
-      invalidSource: null,
-      heldSeats: [],
-    }),
   };
   const audit = { record: jest.fn() };
   const limits = {
@@ -179,25 +177,11 @@ describe('AccessRequestService single submission', () => {
 
   it('AC-1: refuses HOLDS_OTHER_PLAN before limits check when holding another plan without switchFromAssignmentId', async () => {
     const f = build();
-    f.assessment.otherPlanFacts.mockResolvedValue({
-      facts: {
-        targetType: 'K2',
-        held: [
-          {
-            assignmentId: 'asg-plus',
-            planId: 'plan-plus',
-            planName: 'ChatGPT Plus',
-            provisioningType: 'K1',
-            revocationUnderWay: false,
-            renewalOpenRequestId: null,
-            beingSwitchedByRequestId: null,
-          },
-        ],
-        openOtherPlanRequest: null,
-      },
-      invalidSource: null,
-      heldSeats: [],
-    });
+    f.sender.assertGh4.mockRejectedValue(
+      new AccessRequestHoldsOtherPlanError([
+        { assignmentId: 'asg-plus', planId: 'plan-plus', planName: 'ChatGPT Plus' },
+      ]),
+    );
 
     await expect(f.service.submit(actor, body)).rejects.toBeInstanceOf(AccessRequestHoldsOtherPlanError);
     expect(f.limits.requireForOne).not.toHaveBeenCalled();
@@ -207,27 +191,9 @@ describe('AccessRequestService single submission', () => {
   it('AC-2: persists switchFromAssignmentId, audits it, and still checks GH-2 limits', async () => {
     const f = build();
     const switchFromAssignmentId = '11111111-1111-4111-8111-111111111111';
-    f.assessment.otherPlanFacts.mockResolvedValue({
-      facts: {
-        targetType: 'K2',
-        held: [
-          {
-            assignmentId: switchFromAssignmentId,
-            planId: 'plan-plus',
-            planName: 'ChatGPT Plus',
-            provisioningType: 'K1',
-            revocationUnderWay: false,
-            renewalOpenRequestId: null,
-            beingSwitchedByRequestId: null,
-          },
-        ],
-        openOtherPlanRequest: null,
-      },
-      invalidSource: null,
-      heldSeats: [],
-    });
 
     await expect(f.service.submit(actor, { ...body, switchFromAssignmentId })).resolves.toBe(f.stored);
+    expect(f.sender.assertGh4).toHaveBeenCalledWith(tx, expect.objectContaining({ switchFromAssignmentId }));
     expect(f.limits.requireForOne).toHaveBeenCalledTimes(1);
     expect(f.repo.insert).toHaveBeenCalledWith(tx, expect.objectContaining({ switchFromAssignmentId }));
     expect(f.audit.record).toHaveBeenCalledWith(
@@ -245,13 +211,13 @@ describe('AccessRequestService single submission', () => {
       new RequestPartyIneligibleError({ reason: 'SPENDING_APPROVER', party: 'REQUESTER', employeeIds: ['approver'] }),
     );
     await expect(f.service.submit(actor, body)).rejects.toBeInstanceOf(RequestPartyIneligibleError);
-    expect(f.assessment.otherPlanFacts).not.toHaveBeenCalled();
+    expect(f.sender.assertGh4).not.toHaveBeenCalled();
   });
 
   it('AC-19: skips GH-4 for late renewal redirects (toleratedSeatId present)', async () => {
     const f = build();
     await expect(f.service.submit(actor, body, { toleratedSeatId: 'asg-old' })).resolves.toBe(f.stored);
-    expect(f.assessment.otherPlanFacts).not.toHaveBeenCalled();
+    expect(f.sender.assertGh4).not.toHaveBeenCalled();
   });
 });
 

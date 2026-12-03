@@ -12,6 +12,7 @@ import type { PricingRecord } from '../access-request/access-request.types';
 import { RequestFactsService, type Assessment, type RequestSettings } from '../access-request/request-facts.service';
 import type { LimitVerdict } from '../request-limits/request-limits.policy';
 import { RequestLimitsService, type LimitSettings } from '../request-limits/request-limits.service';
+import { PlanSwitchFactsService } from '../plan-switch/plan-switch-facts.service';
 import {
   checkGroupPlan,
   checkLineCount,
@@ -89,6 +90,7 @@ export class GroupSubmissionFactsService {
     private readonly requests: AccessRequestRepo,
     private readonly requestParties: RequestPartyEligibilityApi,
     private readonly limits: RequestLimitsService,
+    private readonly planSwitch: PlanSwitchFactsService,
   ) {}
 
   /**
@@ -240,7 +242,7 @@ export class GroupSubmissionFactsService {
   }
 
   private async holdsOtherPlan(tx: DbTx, employeeId: string, planId: string, today: BusinessDate): Promise<boolean> {
-    const { facts } = await this.assessment.otherPlanFacts(tx, {
+    const { facts } = await this.planSwitch.otherPlanFacts(tx, {
       employeeId,
       planId,
       today,

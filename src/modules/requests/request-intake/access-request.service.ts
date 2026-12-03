@@ -18,9 +18,7 @@ import {
   AccessRequestSwitchSourceBusyError,
   AccessRequestSwitchSourceInvalidError,
   AccessRequestTermRefusedError,
-  throwGh4Refusal,
 } from '../access-request/access-request.errors';
-import { judgeGh4 } from '../plan-switch/plan-switch.policy';
 import { mayRequest } from '../access-request/access-request.policy';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
@@ -240,13 +238,12 @@ export class AccessRequestService {
     this.requireNotHeld(assessed, options.toleratedSeatId);
     // GH-4 (plan-switch): late renewals (`toleratedSeatId`) ask for the same plan and bypass GH-4 (REVIEW L-4, AC-19).
     if (!options.toleratedSeatId) {
-      const gh4 = await this.assessment.otherPlanFacts(tx, {
+      await this.sender.assertGh4(tx, {
         employeeId: actor.employeeId,
         planId: body.planId,
         today: assessed.today,
         switchFromAssignmentId: body.switchFromAssignmentId ?? null,
       });
-      throwGh4Refusal(judgeGh4(gh4.facts, body.switchFromAssignmentId ?? null, gh4.invalidSource));
     }
     if (assessed.termRefusal !== null) {
       throw new AccessRequestTermRefusedError(

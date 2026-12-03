@@ -58,6 +58,8 @@ function buildPreviewSut() {
   const assessment = {
     settings: jest.fn().mockResolvedValue({ slaWorkingDays: 2 }),
     assess: jest.fn().mockResolvedValue(assessed),
+  };
+  const planSwitch = {
     otherPlanFacts: jest.fn().mockResolvedValue({
       facts: { targetType: 'K2', held: [], openOtherPlanRequest: null },
       invalidSource: null,
@@ -105,15 +107,16 @@ function buildPreviewSut() {
     pricing as never,
     requestParties as never,
     limits as never,
+    planSwitch as never,
   );
 
-  return { service, assessment, limits, catalog };
+  return { service, assessment, planSwitch, limits, catalog };
 }
 
 describe('RequestPreviewService — plan-switch (T3b)', () => {
   it('returns otherPlansHeld with paidThroughOn, refusal HOLDS_OTHER_PLAN, and canSubmit false when not declared', async () => {
     const f = buildPreviewSut();
-    f.assessment.otherPlanFacts.mockResolvedValue({
+    f.planSwitch.otherPlanFacts.mockResolvedValue({
       facts: {
         targetType: 'K2',
         held: [
@@ -157,7 +160,7 @@ describe('RequestPreviewService — plan-switch (T3b)', () => {
 
   it('allows canSubmit true and refusal null when switchFromAssignmentId is provided (including revocationUnderWay)', async () => {
     const f = buildPreviewSut();
-    f.assessment.otherPlanFacts.mockResolvedValue({
+    f.planSwitch.otherPlanFacts.mockResolvedValue({
       facts: {
         targetType: 'K2',
         held: [
@@ -190,7 +193,7 @@ describe('RequestPreviewService — plan-switch (T3b)', () => {
 
   it('returns OTHER_PLAN_REQUEST_OPEN and openRequestId when an open request for another plan exists', async () => {
     const f = buildPreviewSut();
-    f.assessment.otherPlanFacts.mockResolvedValue({
+    f.planSwitch.otherPlanFacts.mockResolvedValue({
       facts: {
         targetType: 'K2',
         held: [],

@@ -1,5 +1,5 @@
-import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { RevocationReadRepo } from './revocation-read.repo';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import { RevocationReadRepo } from '../revocation-read.repo';
 
 describe('RevocationReadRepo.hasPendingGrantTask', () => {
   it('returns true when an open GRANT task exists for the assignment', async () => {

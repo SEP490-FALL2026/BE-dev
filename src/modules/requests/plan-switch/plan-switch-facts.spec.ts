@@ -279,6 +279,27 @@ describe('RequestFactsService.otherPlanFacts', () => {
       ).invalidSource,
     ).toBe('TYPE_NOT_SWITCHABLE');
   });
+
+  it('re-checks GH-4 on resubmission and rejects with NOT_HELD if switch source ended', async () => {
+    const f = buildFactsSut();
+    await expect(
+      f.service.assertResubmissionGh4(
+        tx,
+        {
+          id: 'req-1',
+          type: 'GRANT',
+          planId: 'plan-team',
+          requesterEmployeeId: 'emp-1',
+          beneficiaryEmployeeIds: ['emp-1'],
+          switchFromAssignmentId: 'asg-plus-ended',
+        } as never,
+        new Date('2026-12-03T08:00:00Z'),
+      ),
+    ).rejects.toMatchObject({
+      name: 'AccessRequestSwitchSourceInvalidError',
+      reason: 'NOT_HELD',
+    });
+  });
 });
 
 describe('GH-4 HTTP error mappings', () => {
