@@ -157,6 +157,8 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   BUDGET_NEXT_YEAR_MISSING: ['costCenterId', 'year', 'costCenterCount'],
   // The close of a month (`QĐ-111ae`, `QĐ-104i`): the year and month, and for the summary the period and how many Cost Centers have each light; never a figure.
   BUDGET_REVIEW_DUE: ['year', 'month'],
+  // The head of a department is asked to review the budget of their Cost Center after a quarter (budget-review-v2 R1); never a figure.
+  BUDGET_QUARTER_REVIEW_HEAD: ['costCenterId', 'year', 'month'],
   BUDGET_REVIEW_SUMMARY: ['periodId', 'year', 'month', 'kind', 'greenCount', 'yellowCount', 'redCount', 'underCount'],
   BUDGET_SHARED_POOL_OVER_RESERVE: ['year', 'month'],
   IDLE_SEAT_COST_RATIO_HIGH: ['subscriptionId', 'month', 'ratioPercent'],

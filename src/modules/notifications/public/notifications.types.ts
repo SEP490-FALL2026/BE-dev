@@ -140,6 +140,8 @@ export const IN_APP_NOTIFICATION_CODES = [
   // the month, the summary with the table of lights (the number of Cost Centers of each light, never a figure); Finance is warned when the line of the shared pool is above its
   // reserve (`QĐ-104i`). The year and month, the period and the counts only.
   'BUDGET_REVIEW_DUE',
+  // The fifth working day after a quarter (budget-review-v2 R1): the head of today of every Cost Center with a budget of the year is asked to review it. The Cost Center, year and month only.
+  'BUDGET_QUARTER_REVIEW_HEAD',
   'BUDGET_REVIEW_SUMMARY',
   'BUDGET_SHARED_POOL_OVER_RESERVE',
   'IDLE_SEAT_COST_RATIO_HIGH',

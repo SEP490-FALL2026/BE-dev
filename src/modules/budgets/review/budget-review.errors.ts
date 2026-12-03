@@ -1,3 +1,11 @@
+/** The month asked for closes no quarter: only March, June and September are reviewed (budget-review-v2 R1). */
+export class BudgetReviewNotQuarterError extends Error {
+  constructor(readonly month: number) {
+    super(`The month ${month} does not close a quarter: only March, June and September are reviewed.`);
+    this.name = 'BudgetReviewNotQuarterError';
+  }
+}
+
 /** The month asked for has not ended: a month is closed from the day after its last day (`QĐ-111ae`). */
 export class BudgetReviewMonthNotEndedError extends Error {
   constructor(

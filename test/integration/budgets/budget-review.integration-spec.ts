@@ -155,29 +155,46 @@ describe('Finance closes a month and the picture of each Cost Center is kept (in
     expect(BigInt(view.period.company?.spent.amount ?? '0')).toBeGreaterThanOrEqual(BigInt(168 * M));
   });
 
-  it('refuses a month that has not ended, and closes a month once: the second answer is a 409 and the picture is the first', async () => {
-    const early = await closing({ year: h.year + 1, month: 1 }).expect(422);
+  it('AC-3: a month that closes no quarter is refused whether it has ended or not, December too, and nothing is written', async () => {
+    for (const body of [
+      { year: h.year, month: 5 },
+      { year: h.year, month: 12 },
+      { year: h.year + 1, month: 1 },
+    ]) {
+      const refused = await closing(body).expect(422);
+
+      expect((refused.body as { error: unknown }).error).toMatchObject({
+        code: 'BUDGET_REVIEW.NOT_A_QUARTER_MONTH',
+        details: { month: body.month, quarterMonths: [3, 6, 9] },
+      });
+    }
+    const written = await h.ctx.sql.query(`SELECT id FROM budget_review_periods WHERE month IN (5, 12, 1)`);
+    expect(written.rows).toEqual([]);
+  });
+
+  it('refuses a quarter that has not ended, and closes a quarter once: the second answer is a 409 and the picture is the first', async () => {
+    const early = await closing({ year: h.year + 1, month: 3 }).expect(422);
     const again = await closing({ year: h.year, month: 6 }).expect(409);
 
     expect((early.body as { error: { code: string } }).error.code).toBe('BUDGET_REVIEW.MONTH_NOT_ENDED');
     expect((again.body as { error: { code: string } }).error.code).toBe('BUDGET_REVIEW.PERIOD_EXISTS');
   });
 
-  it('R-2: an invoice that comes after the close is a change after the picture, the picture does not move and the next month shows it', async () => {
+  it('R-2: an invoice that comes after the close is a change after the picture, the picture does not move and the next quarter shows it', async () => {
     const before = lineOf(await detail(closed.id), a);
     const version = await h.ctx.sql.query<{ id: string }>(
       `SELECT id FROM budget_versions WHERE cost_center_id = $1 AND year = $2 AND state = 'APPROVED'`,
       [a.department.unitId, h.year],
     );
     await expense(a, version.rows[0].id, 10 * M, 0, `${h.year}-05-01`);
-    const next = h.dataOf<PeriodWire>(await closing({ year: h.year, month: 7 }).expect(201));
+    const next = h.dataOf<PeriodWire>(await closing({ year: h.year, month: 9 }).expect(201));
 
     // The picture keeps every figure it was written with; the only thing that moved is what the line says changed after it (`RV1-06`).
     expect(lineOf(await detail(closed.id), a)).toEqual({
       ...before,
       changedAfterSnapshot: { ...before?.changedAfterSnapshot, amount: String(10 * M) },
     });
-    expect(next).toMatchObject({ month: 7, kind: 'MONTH' });
+    expect(next).toMatchObject({ month: 9, kind: 'QUARTER' });
     expect(lineOf(await detail(next.id), a)).toMatchObject({ spent: { amount: String(178 * M) } });
   });
 

@@ -298,7 +298,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 488 with invoice-one-touch: purchaseInvoiceConfirmationChallengeCreate (B8) and exchangeRateList (B5).
       // 491 with budget-lite stock: stockReviewList, stockIdleTaskList, stockIdleTaskOutcome.
       // 495 with four evidence-file reads.
-      expect(operations).toHaveLength(495);
+      // 497 with budget-review-v2 L2: budgetReviewFiguresGet and budgetReviewPeriodSignChallengeCreate.
+      expect(operations).toHaveLength(497);
       expect(missing).toEqual([]);
     });
 

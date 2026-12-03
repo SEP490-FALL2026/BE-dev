@@ -60,7 +60,7 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     },
     budgetReviewPeriodClose: {
       '409': ['BUDGET_REVIEW.PERIOD_EXISTS', 'BUDGET_REVIEW.SEAT_MONTHS_NOT_READY'],
-      '422': ['BUDGET_REVIEW.MONTH_NOT_ENDED', 'BUDGET_REVIEW.NO_BUDGET_FOR_YEAR'],
+      '422': ['BUDGET_REVIEW.NOT_A_QUARTER_MONTH', 'BUDGET_REVIEW.MONTH_NOT_ENDED', 'BUDGET_REVIEW.NO_BUDGET_FOR_YEAR'],
     },
     budgetAdjustmentCreate: {
       '404': ['BUDGET.COST_CENTER_NOT_FOUND'],
@@ -116,6 +116,14 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     budgetReviewPeriodSign: {
       '404': ['BUDGET_REVIEW.NOT_FOUND'],
       '409': ['BUDGET_REVIEW.ALREADY_SIGNED'],
+      '422': [
+        'CONFIRMATION.STATEMENT_NOT_ACCEPTED',
+        'CONFIRMATION.STATEMENT_OUTDATED',
+        'CONFIRMATION.CODE_INVALID',
+        'CONFIRMATION.CODE_EXPIRED',
+        'CONFIRMATION.CODE_LOCKED',
+        'CONFIRMATION.SUBJECT_MISMATCH',
+      ],
     },
     budgetCycleDelete: {
       '404': ['BUDGET.CYCLE_NOT_FOUND'],

@@ -11,9 +11,11 @@ import {
   BudgetReviewNotAskedError,
   BudgetReviewNotAwaitingError,
   BudgetReviewNotFoundError,
+  BudgetReviewNotQuarterError,
   BudgetReviewSeatMonthsError,
   BudgetReviewSignedError,
 } from './budget-review.errors';
+import { QUARTER_MONTHS } from './budget-review.policy';
 
 const refuse = (
   status: HttpStatus,
@@ -26,6 +28,12 @@ const refuse = (
 export function toBudgetReviewApiException(error: unknown): unknown {
   if (error instanceof BudgetReviewNotFoundError) {
     return refuse(HttpStatus.NOT_FOUND, 'BUDGET_REVIEW.NOT_FOUND', error.message);
+  }
+  if (error instanceof BudgetReviewNotQuarterError) {
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET_REVIEW.NOT_A_QUARTER_MONTH', error.message, {
+      month: error.month,
+      quarterMonths: [...QUARTER_MONTHS],
+    });
   }
   if (error instanceof BudgetReviewMonthNotEndedError) {
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET_REVIEW.MONTH_NOT_ENDED', error.message, {
@@ -77,9 +85,10 @@ const example = (error: Error) => errorExampleOf(toBudgetReviewApiException(erro
 /** The answers above as OpenAPI examples, each produced by the mapper that gives it at runtime (OPENAPI-EXAMPLE.1). */
 export const BUDGET_REVIEW_ERROR_EXAMPLES = {
   NOT_FOUND: example(new BudgetReviewNotFoundError()),
-  MONTH_NOT_ENDED: example(new BudgetReviewMonthNotEndedError(2026, 11)),
+  NOT_A_QUARTER_MONTH: example(new BudgetReviewNotQuarterError(5)),
+  MONTH_NOT_ENDED: example(new BudgetReviewMonthNotEndedError(2026, 9)),
   NO_BUDGET_FOR_YEAR: example(new BudgetReviewNoBudgetError(2025)),
-  PERIOD_EXISTS: example(new BudgetReviewExistsError(2026, 10)),
+  PERIOD_EXISTS: example(new BudgetReviewExistsError(2026, 9)),
   ALREADY_SIGNED: example(new BudgetReviewSignedError()),
   SEAT_MONTHS_NOT_READY: example(new BudgetReviewSeatMonthsError(undefined, ['<subscription-id>'])),
   NOT_AWAITING_EXPLANATIONS: example(new BudgetReviewNotAwaitingError('SIGNED')),
