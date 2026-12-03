@@ -61,7 +61,7 @@ export const BUSINESS_PATTERNS = [
   '^[A-Z0-9-]{3,30}$',
   // The logo of an application is an https link with no blank in it (CT-1.L1).
   String.raw`^https:\/\/\S+$`,
-  // The six digits of a confirmation code sent by email (budget-review-v2).
+  // The 6-digit code of the mail that confirms an act (budget-review-v2, `confirmationFieldsShape`).
   String.raw`^\d{6}$`,
 ];
 
