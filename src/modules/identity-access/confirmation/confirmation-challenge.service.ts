@@ -134,9 +134,20 @@ export class ConfirmationChallengeService {
       : new ConfirmationRefusedError('CODE_LOCKED');
   }
 
-  /** The quota of the account for every act together, then the cooldown and the hourly limit of this one act. */
+  /**
+   * The cooldown and the hourly limit of this one act, then the quota of the account for every act together: a code refused for the first
+   * costs nothing of the second, so asking again too soon cannot lock the account out (review R-3).
+   */
   private async enforceLimits(tx: DbTx, input: IssueConfirmationInput): Promise<void> {
     const { actor, purpose, subjectKey, now } = input;
+    await this.challenges.lockActorPurpose(tx, actor.employeeId, purpose);
+    const since = new Date(now.getTime() - CONFIRMATION_CODE_HOURLY_WINDOW_MS);
+    const recent = await this.challenges.findRecent(tx, actor.employeeId, purpose, subjectKey, since);
+    const retryAfterSeconds = resendWaitSeconds(
+      recent.map((challenge) => challenge.createdAt),
+      now,
+    );
+    if (retryAfterSeconds > 0) throw new ConfirmationRefusedError('RATE_LIMITED', { retryAfterSeconds });
     const quota = await this.rateLimiter.consume({
       bucket: 'confirmation-code',
       appUserId: actor.appUserId,
@@ -148,14 +159,6 @@ export class ConfirmationChallengeService {
         retryAfterSeconds: Math.max(1, Math.ceil(quota.retryAfterMs / 1000)),
       });
     }
-    await this.challenges.lockActorPurpose(tx, actor.employeeId, purpose);
-    const since = new Date(now.getTime() - CONFIRMATION_CODE_HOURLY_WINDOW_MS);
-    const recent = await this.challenges.findRecent(tx, actor.employeeId, purpose, subjectKey, since);
-    const retryAfterSeconds = resendWaitSeconds(
-      recent.map((challenge) => challenge.createdAt),
-      now,
-    );
-    if (retryAfterSeconds > 0) throw new ConfirmationRefusedError('RATE_LIMITED', { retryAfterSeconds });
   }
 
   private async mail(

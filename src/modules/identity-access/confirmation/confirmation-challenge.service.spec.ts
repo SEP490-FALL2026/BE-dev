@@ -151,15 +151,15 @@ async function refusalOf(work: Promise<unknown>): Promise<ConfirmationRefusedErr
 }
 
 describe('ConfirmationChallengeService.issue', () => {
-  it('counts the account quota first, then locks, limits, supersedes, mails, stores and audits (SPEC 3.0)', async () => {
+  it('locks, limits the act, counts the account quota, then supersedes, mails, stores and audits (SPEC 3.0, R-3)', async () => {
     const h = setup();
 
     const issued = await h.service.issue(tx, issueInput);
 
     expect(h.calls).toEqual([
-      'consume',
       'lockActorPurpose',
       'findRecent',
+      'consume',
       'findLoginEmail',
       'supersedeOpen',
       'enqueueEmail',
@@ -256,6 +256,7 @@ describe('ConfirmationChallengeService.issue', () => {
     const error = await refusalOf(h.service.issue(tx, issueInput));
 
     expect([error.reason, error.details]).toEqual(['RATE_LIMITED', { retryAfterSeconds }]);
+    expect(h.consume).toHaveBeenCalledTimes('retryAfterMs' in options ? 1 : 0); // review R-3: a refused resend costs no quota
     expect(h.enqueueEmail).not.toHaveBeenCalled();
     expect(h.repo.supersedeOpen).not.toHaveBeenCalled();
     expect(h.repo.create).not.toHaveBeenCalled();
