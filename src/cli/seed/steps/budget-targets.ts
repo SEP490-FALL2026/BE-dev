@@ -21,8 +21,8 @@ type Day = string;
 type Basis = Pick<DemoFixture, 'applications' | 'subscriptions' | 'seats' | 'people' | 'requests' | 'budgets'>;
 export type ReviewLight = 'RED' | 'YELLOW' | 'UNDER' | 'GREEN';
 
-/** The default share of the reserve (`BUDGET_RESERVE_DEFAULT_PERCENT`); the lights of RED are the only ones that read it. */
-const DEFAULT_RESERVE_PERCENT = 10;
+/** The share of the base the seed types as the reserve of a department when the fixture names none (the system has no default share, budget-lite H1). */
+export const DEFAULT_RESERVE_PERCENT = 10;
 /** The latest month the dataset closes (`demo.budget-reviews`). */
 const LAST_MONTH = 10;
 /** The smallest base worth asking for (a year-end day leaves a request only a month of cost). */

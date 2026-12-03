@@ -146,7 +146,6 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         'REQUEST_OPEN_NEW_LIMIT',
         'RENEWAL_WINDOW_DAYS',
         'FORECAST_ERROR_THRESHOLD_PERCENT',
-        'BUDGET_RESERVE_DEFAULT_PERCENT',
         'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT',
         'PURCHASE_INVOICE_CONFIRM_WORKING_DAYS',
         'FX_CARD_FEE_BP',
@@ -535,6 +534,42 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       expect(rows.every((row) => row.valid_to !== null)).toBe(true);
     });
 
+    it('has no default share of the reserve any more, and the migration closes a stored value without deleting it (budget-lite H1, AC-3)', async () => {
+      await ctx.sql.query(
+        `INSERT INTO parameter_values (id, organization_id, key, value, valid_from)
+         VALUES (gen_random_uuid(), $1, 'BUDGET_RESERVE_DEFAULT_PERCENT', '12'::jsonb, now() - interval '1 day')`,
+        [seed.organizationId],
+      );
+      const migration = readFileSync(
+        join(
+          __dirname,
+          '..',
+          '..',
+          '..',
+          'prisma',
+          'migrations',
+          '20261224000100_budget_lite_drop_reserve_default_parameter',
+          'migration.sql',
+        ),
+        'utf8',
+      );
+
+      await ctx.sql.query(migration);
+      await ctx.sql.query(migration);
+
+      expect((await list()).has('BUDGET_RESERVE_DEFAULT_PERCENT')).toBe(false);
+      expect(errorOf(await setParameter('BUDGET_RESERVE_DEFAULT_PERCENT', 12).expect(404)).code).toBe(
+        'PARAMETER.NOT_FOUND',
+      );
+      const rows = (
+        await ctx.sql.query<{ valid_to: Date | null }>(
+          `SELECT valid_to FROM parameter_values WHERE key = 'BUDGET_RESERVE_DEFAULT_PERCENT'`,
+        )
+      ).rows;
+      expect(rows).toHaveLength(1);
+      expect(rows[0].valid_to).not.toBeNull();
+    });
+
     it('starts the source of the AI answers at the simulation, lets the Super Admin choose the model with an audit, and takes nothing else', async () => {
       const key = 'AI_PROVIDER_MODE';
 
@@ -602,7 +637,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       // Wave 5a B6 adds three AI switches.
       // grant-sla-overdue (TC-1007) adds GRANT_SLA_WORKING_DAYS.
       // invoice-one-touch adds PURCHASE_INVOICE_CONFIRM_WORKING_DAYS and FX_CARD_FEE_BP.
-      expect(parameters.size).toBe(38);
+      // budget-lite H1 takes away BUDGET_RESERVE_DEFAULT_PERCENT.
+      expect(parameters.size).toBe(37);
     });
 
     it('is 404 for a parameter that does not exist, the time zone included (AC-11)', async () => {

@@ -143,9 +143,9 @@ export class BudgetCurrentExistsError extends Error {
   }
 }
 
-/** A reason is needed: to send a reserve that is not the default share of the base, or to change a line that adjusts the proposal (`US-06-09` AC-14, AC-30). */
+/** A reason is needed to refuse an adjustment of the budget (`US-06-09` AC-14). */
 export class BudgetReasonRequiredError extends Error {
-  constructor(readonly what: 'ADJUSTMENT' | 'RESERVE') {
+  constructor(readonly what: 'ADJUSTMENT') {
     super(`A reason is required for the ${what.toLowerCase()}.`);
     this.name = 'BudgetReasonRequiredError';
   }

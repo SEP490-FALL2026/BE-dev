@@ -52986,7 +52986,7 @@
         },
         "responses": {
           "201": {
-            "description": "A draft with one figure for the year and no line: the base Finance gives, or what the Cost Center carries into the year when it gives none (carriedOverNextYear), and the reserve as a share (reservePercent, the default share when nothing is given) or as an amount with its reason; the proposal itself is not changed. Saving a draft is never refused for its figures. A proposal whose latest version was refused is made again the same way: the new draft points at the refused one (rejectedPredecessorId). With source BASELINE (costCenterId and year, no proposal) the draft is built after the deadline for a department that has no proposal (a head that sent none, or a department made after the deadline), the same way; origin is BASELINE_NO_PROPOSAL and noProposalSubmitted is true.",
+            "description": "A draft with one figure for the year and no line: the base Finance gives, or what the Cost Center carries into the year when it gives none (carriedOverNextYear), and the reserve as an amount, 0 when none is given (the department then has no reserve and a request over its base is blocked); reserveReason is an optional note; the proposal itself is not changed. Saving a draft is never refused for its figures. A proposal whose latest version was refused is made again the same way: the new draft points at the refused one (rejectedPredecessorId). With source BASELINE (costCenterId and year, no proposal) the draft is built after the deadline for a department that has no proposal (a head that sent none, or a department made after the deadline), the same way; origin is BASELINE_NO_PROPOSAL and noProposalSubmitted is true.",
             "content": {
               "application/json": {
                 "schema": {
@@ -53217,7 +53217,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR: the reserve given both as an amount and as a share) or the year has ended (BUDGET.YEAR_ENDED).",
+            "description": "The body is invalid (VALIDATION_ERROR, a field it does not take included) or the year has ended (BUDGET.YEAR_ENDED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -53919,7 +53919,7 @@
         },
         "responses": {
           "200": {
-            "description": "The base, and the reserve as a share (reservePercent) or as an amount with its reason, not both; the total is the base and the reserve, one amount for the whole year. A reserve that is still its share of the base follows the base. A draft is saved whatever its figures: the ceiling is checked when it is sent.",
+            "description": "The base and the reserve, each as an amount; the total is the base and the reserve, one amount for the whole year. The reserve changes only when it is given: moving the base leaves it as it is. reserveReason is an optional note. A draft is saved whatever its figures: the ceiling is checked when it is sent.",
             "content": {
               "application/json": {
                 "schema": {
@@ -54250,7 +54250,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The version waits for the spending approver. It is sent with one file at least that explains it, and a reserve that is not its share of the base with its reason. The versions of the year (this one in the place of the one of its own Cost Center) must add up to no more than the annual ceiling less the shared-pool reserve of the budget cycle (BUDGET_VERSION.OVER_CEILING, details.overBy).",
+            "description": "The version waits for the spending approver. It is sent with one file at least that explains it; no reserve asks a reason. The versions of the year (this one in the place of the one of its own Cost Center) must add up to no more than the annual ceiling less the shared-pool reserve of the budget cycle (BUDGET_VERSION.OVER_CEILING, details.overBy).",
             "content": {
               "application/json": {
                 "schema": {
@@ -54419,7 +54419,7 @@
             }
           },
           "422": {
-            "description": "The version has no file that explains it (BUDGET_VERSION.ATTACHMENT_REQUIRED), a reserve that is not the default share of the organization has no reason (BUDGET.RESERVE_REASON_REQUIRED) or the year has ended (BUDGET.YEAR_ENDED).",
+            "description": "The version has no file that explains it (BUDGET_VERSION.ATTACHMENT_REQUIRED) or the year has ended (BUDGET.YEAR_ENDED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -54443,17 +54443,6 @@
                       "error": {
                         "code": "BUDGET_VERSION.ATTACHMENT_REQUIRED",
                         "message": "A version is sent with one file at least that explains it.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "BUDGET.RESERVE_REASON_REQUIRED": {
-                    "summary": "A reason is required for the reserve.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "BUDGET.RESERVE_REASON_REQUIRED",
-                        "message": "A reason is required for the reserve.",
                         "requestId": "req_example"
                       }
                     }
@@ -135154,13 +135143,7 @@
                 "properties": { "amount": { "type": "string", "maxLength": 40 } },
                 "required": ["amount"],
                 "additionalProperties": false,
-                "description": "The reserve as an amount; not with reservePercent. An amount that is not the default share of the base asks a reason when the version is sent."
-              },
-              "reservePercent": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100,
-                "description": "The reserve as a share of the base, in whole percent; not with reserve. The default share when neither is given. A share that is not the default asks reserveReason when the version is sent."
+                "description": "The reserve as an amount. A version made without one has a reserve of 0: the department then has no reserve and a request over its base is blocked (OVER_RESERVE). An edit that leaves it out keeps the reserve."
               },
               "reserveReason": { "type": "string", "minLength": 1, "maxLength": 1000 }
             },
@@ -135185,13 +135168,7 @@
                 "properties": { "amount": { "type": "string", "maxLength": 40 } },
                 "required": ["amount"],
                 "additionalProperties": false,
-                "description": "The reserve as an amount; not with reservePercent. An amount that is not the default share of the base asks a reason when the version is sent."
-              },
-              "reservePercent": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100,
-                "description": "The reserve as a share of the base, in whole percent; not with reserve. The default share when neither is given. A share that is not the default asks reserveReason when the version is sent."
+                "description": "The reserve as an amount. A version made without one has a reserve of 0: the department then has no reserve and a request over its base is blocked (OVER_RESERVE). An edit that leaves it out keeps the reserve."
               },
               "reserveReason": { "type": "string", "minLength": 1, "maxLength": 1000 }
             },
@@ -135252,13 +135229,6 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991,
-                    "nullable": true
-                  },
-                  "defaultReserve": {
-                    "type": "object",
-                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
-                    "required": ["amount", "currency"],
-                    "additionalProperties": false,
                     "nullable": true
                   },
                   "reserveReason": { "type": "string", "nullable": true },
@@ -135344,7 +135314,6 @@
                   "origin",
                   "reserve",
                   "reservePercent",
-                  "defaultReserve",
                   "reserveReason",
                   "total",
                   "reason",
@@ -135578,13 +135547,7 @@
             "properties": { "amount": { "type": "string", "maxLength": 40 } },
             "required": ["amount"],
             "additionalProperties": false,
-            "description": "The reserve as an amount; not with reservePercent. An amount that is not the default share of the base asks a reason when the version is sent."
-          },
-          "reservePercent": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 100,
-            "description": "The reserve as a share of the base, in whole percent; not with reserve. The default share when neither is given. A share that is not the default asks reserveReason when the version is sent."
+            "description": "The reserve as an amount. A version made without one has a reserve of 0: the department then has no reserve and a request over its base is blocked (OVER_RESERVE). An edit that leaves it out keeps the reserve."
           },
           "reserveReason": { "type": "string", "minLength": 1, "maxLength": 1000, "nullable": true }
         },
