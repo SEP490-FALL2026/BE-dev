@@ -37,3 +37,7 @@ Tiếp theo `../coordinator-2026-12-03b/DECISIONS.md`. Nghiên cứu: Docs `Rese
   (Cost Center, năm) sẵn có ⟹ hai Request gửi cùng lúc của một phòng được tuần tự hóa; có test integration.
 - **E2E AI + BE trước demo (Owner 03/12):** một agent Sonnet chạy eval AI v3 trên Modal, `modal deploy` bản mới (AI-SERVICE `main` sau #6), rồi chạy đủ bộ E2E AI + BE với dữ
   liệu thật (hóa đơn thật, Request thật) — harness `NOTE MD/e2e-w5/w8/`; mục tiêu ≥ 90 % mỗi nhóm; ngân sách Modal theo `project_ai_service` (hỏi Owner khi tới $15).
+- **MF-4 giữ như hiện hành (Owner 03/12):** (1) trưởng phòng không xem/phản hồi phiên bản Finance chốt trước khi Người duyệt chi duyệt — trao đổi ngoài hệ thống ở B4;
+  (2) Finance chỉ trả lại đề xuất `BM-10` trước hạn nộp, sau khóa kỳ Finance tự chốt số; (3) Người duyệt chi chỉ _Duyệt_ / _Trả về sửa_, không _Từ chối_.
+- **Q-10 = B (mặc định điều phối, Owner giao "đề xuất nào ổn thì lấy"):** Request đã từng qua trần 20 % ở lần kiểm `SUBMISSION` không bị kiểm trần lại khi trình lại
+  sau _Trả về_; Request từng bị chặn vì trần thì mỗi lần gửi/trình lại vẫn kiểm trần.
