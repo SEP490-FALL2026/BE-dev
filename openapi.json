@@ -101452,7 +101452,7 @@
           { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
         ],
         "requestBody": {
-          "required": true,
+          "required": false,
           "content": {
             "application/json": { "schema": { "$ref": "#/components/schemas/PurchaseInvoiceConfirmBodyDto" } }
           }
@@ -155506,7 +155506,7 @@
                       "employeeId": { "type": "string", "format": "uuid" },
                       "fullName": { "type": "string" },
                       "employeeCode": { "type": "string" },
-                      "role": { "type": "string" }
+                      "role": { "type": "string", "enum": ["FINANCE"] }
                     },
                     "required": ["employeeId", "fullName", "employeeCode", "role"],
                     "additionalProperties": false
@@ -155531,7 +155531,7 @@
                       "employeeId": { "type": "string", "format": "uuid" },
                       "fullName": { "type": "string" },
                       "employeeCode": { "type": "string" },
-                      "role": { "type": "string" }
+                      "role": { "type": "string", "enum": ["FINANCE"] }
                     },
                     "required": ["employeeId", "fullName", "employeeCode", "role"],
                     "additionalProperties": false

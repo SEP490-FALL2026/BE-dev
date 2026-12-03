@@ -1,6 +1,6 @@
 import { Body, Controller, HttpStatus, Param, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ApiErrorResponses,
   FORBIDDEN_EXAMPLE,
@@ -112,6 +112,7 @@ export class PurchaseInvoiceDecisionsController {
   @Post(':id/confirmation')
   @RequireRoles('FINANCE')
   @ApiOperation({ operationId: 'purchaseInvoiceConfirm', summary: 'Sign the money out for a purchase invoice' })
+  @ApiBody({ type: PurchaseInvoiceConfirmBodyDto, required: false })
   @ApiSuccessResponse(PurchaseInvoiceResponseDto, {
     status: HttpStatus.CREATED,
     message: 'PURCHASE_INVOICE.CONFIRMED',

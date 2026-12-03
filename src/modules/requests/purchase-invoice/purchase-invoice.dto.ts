@@ -181,7 +181,7 @@ const decisionActor = z.strictObject({
   employeeId: z.uuid(),
   fullName: z.string(),
   employeeCode: z.string(),
-  role: z.string(),
+  role: z.enum(['FINANCE']),
 });
 
 const confirmationSchema = z.strictObject({
