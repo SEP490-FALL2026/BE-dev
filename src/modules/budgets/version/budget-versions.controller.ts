@@ -132,7 +132,7 @@ export class BudgetVersionsController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The body is invalid (VALIDATION_ERROR: the reserve given both as an amount and as a share) or the year has ended (BUDGET.YEAR_ENDED).',
+        'The body is invalid (VALIDATION_ERROR, a field it does not take included) or the year has ended (BUDGET.YEAR_ENDED).',
       examples: [VALIDATION_EXAMPLE, EXAMPLES.YEAR_ENDED, ...MONEY_EXAMPLES],
     },
   )
