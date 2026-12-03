@@ -6,6 +6,7 @@ import type { AuditApi } from '../../../audit/public/audit.api';
 import type { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
 import type { NotificationsApi } from '../../../notifications/public/notifications.api';
 import type { PurchaseInvoiceRepo } from '../purchase-invoice.repo';
+import { PurchaseInvoiceSigningMailService } from './purchase-invoice-signing-mail.service';
 import type { PurchaseInvoiceSigningRepo } from './purchase-invoice-signing.repo';
 import { PurchaseInvoiceSigningService } from './purchase-invoice-signing.service';
 import { Prisma } from '../../../../generated/prisma/client';
@@ -25,6 +26,7 @@ const actor = {
 const submittedInvoice = {
   id: 'inv-1',
   organizationId: 'org-1',
+  vendorId: 'vendor-1',
   state: 'SUBMITTED',
   submittedByEmployeeId: 'emp-it',
   number: 'INV-2026-01',
@@ -36,6 +38,7 @@ function setup(
     invoice?: typeof submittedInvoice | null;
     recent?: { createdAt: Date }[];
     quotaAllowed?: boolean;
+    vendorName?: string | null;
   } = {},
 ) {
   const lock = jest.fn().mockResolvedValue(overrides.invoice === undefined ? submittedInvoice : overrides.invoice);
@@ -52,19 +55,30 @@ function setup(
     .mockResolvedValue(
       overrides.quotaAllowed === false ? { allowed: false, retryAfterMs: 120_000 } : { allowed: true, retryAfterMs: 0 },
     );
-  const runner = { run: jest.fn((fn: (tx: object) => Promise<unknown>) => fn({})) } as unknown as TransactionRunner;
+  const getVendorName = jest
+    .fn()
+    .mockResolvedValue(overrides.vendorName === undefined ? 'Vendor Demo' : overrides.vendorName);
+  const getOrganization = jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' });
+  const txObj = {};
+  const runner = { run: jest.fn((fn: (tx: object) => Promise<unknown>) => fn(txObj)) } as unknown as TransactionRunner;
+  const signingMail = new PurchaseInvoiceSigningMailService(
+    { enqueueEmail } as unknown as NotificationsApi,
+    { getVendorName } as unknown as CatalogApi,
+    { getOrganization } as unknown as OrganizationReadApi,
+  );
   const service = new PurchaseInvoiceSigningService(
     runner,
     { lock } as unknown as PurchaseInvoiceRepo,
     { findRecentForInvoiceActor, supersedeOpen, createChallenge } as unknown as PurchaseInvoiceSigningRepo,
     { findLoginEmailOfEmployee } as unknown as IdentityAccessApi,
-    { enqueueEmail } as unknown as NotificationsApi,
+    signingMail,
     { record: auditRecord } as unknown as AuditApi,
     { consume },
     { get: () => 'test-pepper' } as unknown as ConfigService<EnvironmentVariables, true>,
   );
   return {
     service,
+    txObj,
     lock,
     findRecentForInvoiceActor,
     supersedeOpen,
@@ -72,6 +86,8 @@ function setup(
     enqueueEmail,
     auditRecord,
     consume,
+    getVendorName,
+    getOrganization,
   };
 }
 
@@ -139,19 +155,21 @@ describe('PurchaseInvoiceSigningService', () => {
   });
 
   it('includes vendorName and exchangeSummary in signing code and signed receipt email payloads (M-6)', async () => {
-    const { service, enqueueEmail } = setup({
-      invoice: { ...submittedInvoice, vendorId: 'vendor-1' } as typeof submittedInvoice & { vendorId: string },
+    const { service, enqueueEmail, getVendorName, txObj } = setup({
+      vendorName: 'Microsoft Vietnam',
     });
-    const catalog = { getVendorName: jest.fn().mockResolvedValue('Microsoft Vietnam') } as unknown as CatalogApi;
-    Object.assign(service, { catalog });
 
     await service.issueChallenge(actor, 'inv-1');
+    expect(getVendorName).toHaveBeenCalledWith('vendor-1', txObj);
     expect(enqueueEmail.mock.calls[0][1].payload).toMatchObject({
       vendorName: 'Microsoft Vietnam',
       timeZone: 'Asia/Ho_Chi_Minh',
     });
 
+    const verifyGetVendorName = jest.fn().mockResolvedValue('Microsoft Vietnam');
+    const catalog = { getVendorName: verifyGetVendorName } as unknown as CatalogApi;
     const receiptEnqueue = jest.fn().mockResolvedValue({ id: 'outbox-2' });
+    const verifyTx = {} as never;
     const verifyService = new PurchaseInvoiceSigningVerifyService(
       {
         createDecisionRecord: jest.fn().mockResolvedValue({ id: 'dec-1' }),
@@ -176,7 +194,7 @@ describe('PurchaseInvoiceSigningService', () => {
     );
 
     await verifyService.recordConfirmedDecision(
-      {} as never,
+      verifyTx,
       actor,
       {
         id: 'inv-1',
@@ -190,6 +208,7 @@ describe('PurchaseInvoiceSigningService', () => {
       new Date('2026-12-02T10:00:00Z'),
     );
 
+    expect(verifyGetVendorName).toHaveBeenCalledWith('vendor-1', verifyTx);
     expect(receiptEnqueue).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({

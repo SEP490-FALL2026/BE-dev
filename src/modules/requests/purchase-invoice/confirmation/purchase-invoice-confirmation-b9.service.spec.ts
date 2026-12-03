@@ -183,12 +183,19 @@ function build(
       recordFailedAttempt,
       markConsumed,
       createDecisionRecord,
+      findExchangeRecord: jest.fn().mockResolvedValue(null),
     } as unknown as PurchaseInvoiceSigningRepo,
-    { getEmployee } as unknown as OrganizationReadApi,
+    {
+      getEmployee,
+      getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }),
+    } as unknown as OrganizationReadApi,
     { findLoginEmailOfEmployee } as unknown as IdentityAccessApi,
     { notifyInApp: jest.fn().mockResolvedValue(true), enqueueEmail } as unknown as NotificationsApi,
     { record: auditRecord } as unknown as AuditApi,
     { get: () => TEST_PEPPER } as unknown as ConfigService<EnvironmentVariables, true>,
+    {
+      getVendorName: jest.fn().mockResolvedValue('Vendor Demo'),
+    } as unknown as import('../../../catalog/public/catalog.api').CatalogApi,
   );
 
   const service = new PurchaseInvoiceConfirmationService(

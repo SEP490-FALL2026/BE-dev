@@ -208,6 +208,7 @@ import { PurchaseInvoiceMissingPeriodsQueryService } from './purchase-invoice/pu
 import { PurchaseInvoiceQueryService } from './purchase-invoice/purchase-invoice-query.service';
 import { ConfirmationSettlementService } from './purchase-invoice/confirmation/confirmation-settlement.service';
 import { PurchaseInvoiceConfirmationService } from './purchase-invoice/confirmation/purchase-invoice-confirmation.service';
+import { PurchaseInvoiceSigningMailService } from './purchase-invoice/signing/purchase-invoice-signing-mail.service';
 import { PurchaseInvoiceSigningRepo } from './purchase-invoice/signing/purchase-invoice-signing.repo';
 import { PurchaseInvoiceSigningService } from './purchase-invoice/signing/purchase-invoice-signing.service';
 import { PurchaseInvoiceSigningVerifyService } from './purchase-invoice/signing/purchase-invoice-verify-signing.service';
@@ -257,6 +258,7 @@ const HTTP_FACING_SERVICES = [
   PricingViewService,
   ProposalService,
   PurchaseInvoiceConfirmationService,
+  PurchaseInvoiceSigningMailService,
   PurchaseInvoiceSigningRepo,
   PurchaseInvoiceSigningService,
   PurchaseInvoiceSigningVerifyService,

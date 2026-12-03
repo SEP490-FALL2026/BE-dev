@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { fromDateColumn } from '../../../../core/business-date';
 import { formatAmount } from '../../../../core/money/money';
@@ -43,7 +43,7 @@ export class PurchaseInvoiceSigningVerifyService {
     private readonly notifications: NotificationsApi,
     private readonly audit: AuditApi,
     private readonly config: ConfigService<EnvironmentVariables, true>,
-    @Optional() private readonly catalog?: CatalogApi,
+    private readonly catalog: CatalogApi,
   ) {}
 
   async verifyChallenge(
@@ -201,13 +201,9 @@ export class PurchaseInvoiceSigningVerifyService {
     decidedAt: Date,
   ): Promise<void> {
     const submitterEmail = await this.identity.findLoginEmailOfEmployee(tx, row.submittedByEmployeeId);
-    const vendorName = this.catalog ? await this.catalog.getVendorName(row.vendorId) : null;
-    const exchange =
-      typeof this.signing.findExchangeRecord === 'function' ? await this.signing.findExchangeRecord(row.id, tx) : null;
-    const org =
-      typeof this.organizationReads.getOrganization === 'function'
-        ? await this.organizationReads.getOrganization(tx)
-        : null;
+    const vendorName = await this.catalog.getVendorName(row.vendorId, tx);
+    const exchange = await this.signing.findExchangeRecord(row.id, tx);
+    const org = await this.organizationReads.getOrganization(tx);
     const recipients = new Map<string, string>();
     recipients.set(challenge.sentTo.trim().toLowerCase(), challenge.sentTo);
     if (submitterEmail) {
