@@ -7,9 +7,9 @@ Bạn sửa các lỗi của lượt 1 rà soát trước demo. Trả lời ti�
 
 ## Đọc trước
 
-1. Báo cáo: `docs/reviews/pre-demo-audit-2026-12-03/AUDIT-PASS1.md` trên nhánh `origin/docs/coordinator-2026-12-03c`
+1. Báo cáo: `docs/reviews/pre-demo-audit-2026-12-03/AUDIT-PASS1.md` trên nhánh `origin/dev` (sau khi PR tài liệu merge)
    (`git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management fetch origin` rồi
-   `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management show origin/docs/coordinator-2026-12-03c:docs/reviews/pre-demo-audit-2026-12-03/AUDIT-PASS1.md`).
+   `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management show origin/dev:docs/reviews/pre-demo-audit-2026-12-03/AUDIT-PASS1.md`).
    Mục §3 (phát hiện, file:line) và §4 (bảng seed).
 2. Luật repo: `AGENTS.md`, `docs/rules/module-structure.md`, `docs/rules/operational-commands.md` (seed), `test/README.md`.
 3. Skill: `superpowers:executing-plans`, `superpowers:test-driven-development`, `superpowers:systematic-debugging` khi đỏ lạ, `superpowers:verification-before-completion`; repo skill `be-quick-check`.

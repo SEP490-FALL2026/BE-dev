@@ -10,7 +10,7 @@
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `origin/dev` | `aa533e6ea51a8e907d54f8644cfa34ca612a557f` (sau #140; gồm #139 hóa đơn một chạm `ebdb12c55`)                                                                |
 | Ma trận ca   | `docs/reviews/case-matrix-2026-12-03/CASE-MATRIX-A.md` (SBF-19, SBF-11a), `CASE-MATRIX-B.md` (MF-2, MF-3, MF-5, SBF-01/01a/02/04/04a/05/05a/09/10/13/16/18) |
-| Quyết định   | `coordinator-2026-12-03b/DECISIONS.md` (`origin/dev`), `coordinator-2026-12-03c/DECISIONS.md` (`origin/docs/coordinator-2026-12-03c`)                        |
+| Quyết định   | `coordinator-2026-12-03b/DECISIONS.md` (`origin/dev`), `coordinator-2026-12-03c/DECISIONS.md` (`origin/dev`)                        |
 | Seed         | `src/cli/seed/fixture/shared-demo-v5/` + `README.md` (đo 01/12/2026)                                                                                        |
 
 ## 2. Phạm vi đã đọc / chưa đọc
