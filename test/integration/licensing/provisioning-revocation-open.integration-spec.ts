@@ -96,7 +96,7 @@ describe('opening the revocation of a seat, the one gate of every source (integr
       expect(JSON.stringify(events)).not.toContain('vì ');
       expect(JSON.stringify(events)).not.toContain('@acme.vn');
     }
-    expect(opened).toHaveLength(14);
+    expect(opened).toHaveLength(15);
   }, 300000);
 
   it('opens the task in the queue of the IT Admin in charge of the department of the holder today', async () => {

@@ -62,8 +62,15 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
       pricingModel: 'PER_SEAT',
       controlLevel: 'FULL',
     });
+    const l1MonthlyApp = await declareApplication(h.ctx, world.it1.accessToken, {
+      name: 'Figma L1 Monthly',
+      kind: 'SAAS',
+      vendorName: 'Figma L1 Monthly',
+      dataSensitivity: 'LOW',
+      communication: NO,
+    });
     k2MonthlyPlan = await declarePlan(h.ctx, world.it1.accessToken, {
-      applicationId: l1App,
+      applicationId: l1MonthlyApp,
       name: 'Figma L1 — Monthly',
       provisioningType: 'K2',
       pricingModel: 'PER_SEAT',

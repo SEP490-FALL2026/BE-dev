@@ -38,7 +38,7 @@ describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () =
     });
 
   const grantSwitch = async (requestId: string, subscriptionId: string): Promise<TaskWire> =>
-    h.dataOf<TaskWire>(await h.grant({ requestId, subscriptionId }).expect(201));
+    h.dataOf<{ task: TaskWire }>(await h.grant({ requestId, subscriptionId }).expect(201)).task;
 
   const revocationsOf = (assignmentId: string) =>
     h.ctx.sql.query<{ id: string; status: string; due_on: string | null; sources: string[] }>(
