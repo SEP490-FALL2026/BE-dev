@@ -63,8 +63,11 @@ export class FakeGrantGate implements GrantRequestGate {
     return Promise.resolve();
   }
 
-  switchSourceOf(): Promise<string | null> {
-    return Promise.resolve(null);
+  switchSourceOf(_tx: DbTx, requestId: string): Promise<string | null> {
+    const answer = this.answers.get(requestId);
+    return Promise.resolve(
+      answer?.status === 'GRANTABLE' && answer.seat === 'PERSONAL' ? (answer.switchFromAssignmentId ?? null) : null,
+    );
   }
 
   reportRightReplaced(): Promise<void> {
