@@ -26,7 +26,14 @@ export type ProposalState = 'SUBMITTED' | 'WITHDRAWN' | 'RETURNED' | 'REVIEWED' 
 
 /** `EXPIRED` is written by the year-end closure only (`QĐ-91c`): the reference budget of the year, or a version that never became current. */
 export type VersionStateName =
-  'DRAFT' | 'SENT' | 'APPROVED' | 'REJECTED' | 'CHANGES_REQUESTED' | 'SUPERSEDED' | 'EXPIRED';
+  | 'DRAFT'
+  | 'SENT'
+  | 'APPROVED_AWAITING_ISSUE'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'CHANGES_REQUESTED'
+  | 'SUPERSEDED'
+  | 'EXPIRED';
 
 /** A proposal can be taken back until Finance has sent a version made from it (`US-06-10` AC-4). */
 export const canWithdraw = (state: ProposalState): boolean => state === 'SUBMITTED';
@@ -102,12 +109,15 @@ export const yearHasEnded = (year: number, today: BusinessDate): boolean => !yea
 
 /**
  * What a version becomes when its fiscal year ends (`QĐ-91c`, `QĐ-91e`): the current one stays as the reference budget of the
- * year, one that was being built or waited for a decision is closed as one that never became current; the others are left.
+ * year, one that was being built, waited for a decision or waited to be issued is closed as one that never became current; the
+ * others are left.
  */
 export function yearEndOfVersion(state: VersionStateName): { neverCurrent: boolean } | null {
   if (state === 'APPROVED') return { neverCurrent: false };
 
-  return state === 'DRAFT' || state === 'SENT' || state === 'CHANGES_REQUESTED' ? { neverCurrent: true } : null;
+  return state === 'DRAFT' || state === 'SENT' || state === 'CHANGES_REQUESTED' || state === 'APPROVED_AWAITING_ISSUE'
+    ? { neverCurrent: true }
+    : null;
 }
 
 /** A proposal that was sent or given back and not yet used for a version is closed when its year ends (`QĐ-91e`). */

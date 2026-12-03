@@ -59,9 +59,18 @@ describe('what can be done to a proposal that was sent (US-06-10 AC-4, AC-5, AC-
 
   it('a version is changed by Finance only while it is a draft or was sent back to them', () => {
     expect(
-      (['DRAFT', 'SENT', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'SUPERSEDED', 'EXPIRED'] as const).filter(
-        (state) => isEditable(state),
-      ),
+      (
+        [
+          'DRAFT',
+          'SENT',
+          'APPROVED_AWAITING_ISSUE',
+          'APPROVED',
+          'REJECTED',
+          'CHANGES_REQUESTED',
+          'SUPERSEDED',
+          'EXPIRED',
+        ] as const
+      ).filter((state) => isEditable(state)),
     ).toEqual(['DRAFT', 'CHANGES_REQUESTED']);
   });
 
@@ -81,10 +90,17 @@ describe('the year that has ended (F62, QĐ-91c)', () => {
 
   it('keeps the current version as the reference budget and closes the ones that never became current', () => {
     expect(yearEndOfVersion('APPROVED')).toEqual({ neverCurrent: false });
-    expect((['DRAFT', 'SENT', 'CHANGES_REQUESTED'] as const).map((state) => [state, yearEndOfVersion(state)])).toEqual([
+    // A version the approver approved and Finance did not issue never became current (budget-review-v2, ST-5).
+    expect(
+      (['DRAFT', 'SENT', 'CHANGES_REQUESTED', 'APPROVED_AWAITING_ISSUE'] as const).map((state) => [
+        state,
+        yearEndOfVersion(state),
+      ]),
+    ).toEqual([
       ['DRAFT', { neverCurrent: true }],
       ['SENT', { neverCurrent: true }],
       ['CHANGES_REQUESTED', { neverCurrent: true }],
+      ['APPROVED_AWAITING_ISSUE', { neverCurrent: true }],
     ]);
     expect((['REJECTED', 'SUPERSEDED', 'EXPIRED'] as const).map((state) => yearEndOfVersion(state))).toEqual([
       null,
@@ -122,7 +138,15 @@ describe('what a version waits for (US-06-11 AC-12)', () => {
 
   it('waits for nothing when somebody holds the role, or when it is not waiting for a decision', () => {
     expect(versionWaitingReason('SENT', 'approver')).toBeNull();
-    for (const state of ['DRAFT', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'SUPERSEDED', 'EXPIRED'] as const) {
+    for (const state of [
+      'DRAFT',
+      'APPROVED_AWAITING_ISSUE',
+      'APPROVED',
+      'REJECTED',
+      'CHANGES_REQUESTED',
+      'SUPERSEDED',
+      'EXPIRED',
+    ] as const) {
       expect(versionWaitingReason(state, null)).toBeNull();
     }
   });
@@ -168,7 +192,7 @@ describe('who may decide a version, and when (US-06-11 AC-7, AC-8, SoD-8)', () =
     actorEmployeeId: 'c1',
     createdByEmployeeId: 'f1',
     sentByEmployeeId: 'f1' as string | null,
-    state: 'SENT' as 'DRAFT' | 'SENT' | 'APPROVED' | 'REJECTED' | 'CHANGES_REQUESTED' | 'SUPERSEDED',
+    state: 'SENT' as VersionStateName,
   };
 
   it('is the spending approver, on a version that was sent and is not theirs', () => {
@@ -194,7 +218,7 @@ describe('who may decide a version, and when (US-06-11 AC-7, AC-8, SoD-8)', () =
     expect(checkVersionDecision({ ...facts, sentByEmployeeId: 'c1' })).toBe('OWN_VERSION');
   });
 
-  it.each(['DRAFT', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'SUPERSEDED'] as const)(
+  it.each(['DRAFT', 'APPROVED_AWAITING_ISSUE', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'SUPERSEDED'] as const)(
     'is not a version that is %s',
     (state) => {
       expect(checkVersionDecision({ ...facts, state })).toBe('NOT_SENT');

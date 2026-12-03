@@ -45,7 +45,11 @@ function departmentOf(
           }
         : null,
     version:
-      version && (version.state === 'SENT' || version.state === 'CHANGES_REQUESTED' || version.state === 'APPROVED')
+      version &&
+      (version.state === 'SENT' ||
+        version.state === 'CHANGES_REQUESTED' ||
+        version.state === 'APPROVED_AWAITING_ISSUE' ||
+        version.state === 'APPROVED')
         ? {
             id: version.id,
             base: format(version.baseMinor),

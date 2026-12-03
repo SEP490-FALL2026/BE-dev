@@ -54349,7 +54349,15 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["DRAFT", "SENT", "APPROVED", "REJECTED", "CHANGES_REQUESTED", "EXPIRED"]
+              "enum": [
+                "DRAFT",
+                "SENT",
+                "APPROVED_AWAITING_ISSUE",
+                "APPROVED",
+                "REJECTED",
+                "CHANGES_REQUESTED",
+                "EXPIRED"
+              ]
             }
           },
           {
@@ -137180,7 +137188,15 @@
                   "number": { "type": "integer", "exclusiveMinimum": true, "maximum": 9007199254740991, "minimum": 0 },
                   "state": {
                     "type": "string",
-                    "enum": ["DRAFT", "SENT", "APPROVED", "REJECTED", "CHANGES_REQUESTED", "EXPIRED"]
+                    "enum": [
+                      "DRAFT",
+                      "SENT",
+                      "APPROVED_AWAITING_ISSUE",
+                      "APPROVED",
+                      "REJECTED",
+                      "CHANGES_REQUESTED",
+                      "EXPIRED"
+                    ]
                   },
                   "proposalId": { "type": "string", "format": "uuid", "nullable": true },
                   "rejectedPredecessorId": { "type": "string", "format": "uuid", "nullable": true },
@@ -137351,7 +137367,15 @@
                     },
                     "state": {
                       "type": "string",
-                      "enum": ["DRAFT", "SENT", "APPROVED", "REJECTED", "CHANGES_REQUESTED", "EXPIRED"]
+                      "enum": [
+                        "DRAFT",
+                        "SENT",
+                        "APPROVED_AWAITING_ISSUE",
+                        "APPROVED",
+                        "REJECTED",
+                        "CHANGES_REQUESTED",
+                        "EXPIRED"
+                      ]
                     },
                     "total": {
                       "type": "object",
@@ -137420,7 +137444,16 @@
                     },
                     "versionState": {
                       "type": "string",
-                      "enum": ["DRAFT", "SENT", "APPROVED", "REJECTED", "CHANGES_REQUESTED", "SUPERSEDED", "EXPIRED"]
+                      "enum": [
+                        "DRAFT",
+                        "SENT",
+                        "APPROVED_AWAITING_ISSUE",
+                        "APPROVED",
+                        "REJECTED",
+                        "CHANGES_REQUESTED",
+                        "SUPERSEDED",
+                        "EXPIRED"
+                      ]
                     },
                     "position": {
                       "type": "integer",
@@ -137803,7 +137836,14 @@
                     },
                     "state": {
                       "type": "string",
-                      "enum": ["SENT", "APPROVED", "REJECTED", "CHANGES_REQUESTED", "EXPIRED"]
+                      "enum": [
+                        "SENT",
+                        "APPROVED_AWAITING_ISSUE",
+                        "APPROVED",
+                        "REJECTED",
+                        "CHANGES_REQUESTED",
+                        "EXPIRED"
+                      ]
                     },
                     "sentAt": { "type": "string", "format": "date-time" },
                     "base": {
@@ -139451,7 +139491,10 @@
                           "required": ["amount", "currency"],
                           "additionalProperties": false
                         },
-                        "state": { "type": "string", "enum": ["SENT", "CHANGES_REQUESTED", "APPROVED"] },
+                        "state": {
+                          "type": "string",
+                          "enum": ["SENT", "CHANGES_REQUESTED", "APPROVED_AWAITING_ISSUE", "APPROVED"]
+                        },
                         "origin": {
                           "type": "string",
                           "enum": ["PROPOSAL", "BASELINE_NO_HEAD", "BASELINE_NO_PROPOSAL", "ADJUSTMENT"]
