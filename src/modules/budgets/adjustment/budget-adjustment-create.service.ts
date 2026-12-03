@@ -8,6 +8,7 @@ import { budgetAuditEvent, BudgetFactsService } from '../budget/budget-facts.ser
 import type { AdjustmentWire, CreateAdjustmentBodyDto } from './budget-adjustment.dto';
 import { BudgetAdjustmentLockService } from './budget-adjustment-lock.service';
 import { BudgetAdjustmentJudgeService } from './budget-adjustment-judge.service';
+import { BudgetAdjustmentKindRetiredError } from './budget-adjustment.errors';
 import { BudgetAdjustmentNotifierService } from './budget-adjustment-notifier.service';
 import { BudgetAdjustmentQueryService } from './budget-adjustment-query.service';
 import { BudgetAdjustmentRepo, type AdjustmentRecord } from './budget-adjustment.repo';
@@ -28,10 +29,12 @@ export class BudgetAdjustmentCreateService {
   ) {}
 
   /**
-   * Throws BudgetNotFinanceError, BudgetYearEndedError, BudgetCycleNotOpenError, BudgetCostCenterNotFoundError and every refusal of `BudgetAdjustmentJudgeService.require`.
+   * Throws BudgetNotFinanceError, BudgetAdjustmentKindRetiredError, BudgetYearEndedError, BudgetCycleNotOpenError, BudgetCostCenterNotFoundError and every refusal of
+   * `BudgetAdjustmentJudgeService.require`.
    */
   async create(actor: AuthenticatedPrincipal, body: CreateAdjustmentBodyDto): Promise<AdjustmentWire> {
     this.facts.requireFinance(actor);
+    if (body.kind !== 'TRANSFER') throw new BudgetAdjustmentKindRetiredError(body.kind);
     const amountMinor = await this.facts.money(body.amount, await this.facts.reportingCurrency(), 'amount');
     const shape: AdjustmentShape = {
       kind: body.kind,

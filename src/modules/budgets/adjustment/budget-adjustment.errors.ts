@@ -1,10 +1,10 @@
-import type { ShapeRefusal } from './budget-adjustment.types';
+import type { AdjustmentKind, ShapeRefusal } from './budget-adjustment.types';
 
-/** The adjustment does not exist, or none of its Cost Centers is the caller's to read: the two answer alike so that one cannot be probed. */
-export class BudgetAdjustmentNotFoundError extends Error {
-  constructor() {
-    super('The adjustment does not exist.');
-    this.name = 'BudgetAdjustmentNotFoundError';
+/** Only transfers are made (budget-review-v2): a supplement, a return and a reduction of the ceiling are kinds of the adjustments made before. */
+export class BudgetAdjustmentKindRetiredError extends Error {
+  constructor(readonly kind: AdjustmentKind) {
+    super('Only a transfer between two Cost Centers is made: this kind of adjustment is retired.');
+    this.name = 'BudgetAdjustmentKindRetiredError';
   }
 }
 
@@ -70,11 +70,11 @@ export class BudgetAdjustmentNoBudgetError extends Error {
   }
 }
 
-/** The adjustment was decided already: it is decided once. */
-export class BudgetAdjustmentDecidedError extends Error {
+/** Nobody decides an adjustment any more (budget-review-v2): Finance makes a transfer at once and the spending approver is only told. */
+export class BudgetAdjustmentDecisionRetiredError extends Error {
   constructor() {
-    super('The adjustment was decided already.');
-    this.name = 'BudgetAdjustmentDecidedError';
+    super('Adjustments are no longer decided: Finance makes a transfer at once and the spending approver is told.');
+    this.name = 'BudgetAdjustmentDecisionRetiredError';
   }
 }
 

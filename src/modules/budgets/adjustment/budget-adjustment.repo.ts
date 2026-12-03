@@ -86,15 +86,6 @@ export class BudgetAdjustmentRepo {
     return row ? toRecord(row) : null;
   }
 
-  /** The adjustment with its row locked until the transaction ends: what two decisions of one adjustment take turns on. */
-  async lockById(tx: DbTx, id: string): Promise<AdjustmentRecord | null> {
-    const locked = await tx.$queryRaw<
-      { id: string }[]
-    >`SELECT id FROM budget_adjustments WHERE id = ${id}::uuid FOR UPDATE`;
-
-    return locked.length === 0 ? null : this.findById(id, tx);
-  }
-
   /** Writes the decision of a pending adjustment; false when it was decided already (the database refuses a second change). */
   async decide(tx: DbTx, id: string, decision: AdjustmentDecision): Promise<boolean> {
     const done = await tx.budgetAdjustment.updateMany({

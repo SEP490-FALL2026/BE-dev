@@ -30,15 +30,14 @@ import { BudgetAdjustmentQueryService } from './budget-adjustment-query.service'
 const AUTH_ERRORS = [UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE] as const;
 const DECIDER_ONLY = {
   status: HttpStatus.FORBIDDEN,
-  description:
-    'Only the spending approver decides: a caller without the role is refused first (AUTHORIZATION.FORBIDDEN), then one who is not the spending approver in use (BUDGET.NOT_SPENDING_APPROVER) or who asked for the adjustment (BUDGET.CONFLICT_OF_INTEREST).',
-  examples: [FORBIDDEN_EXAMPLE, EXAMPLES.NOT_SPENDING_APPROVER, EXAMPLES.CONFLICT_OF_INTEREST],
+  description: 'Only the spending approver reaches this route (AUTHORIZATION.FORBIDDEN).',
+  examples: [FORBIDDEN_EXAMPLE],
 } as const;
 
 /**
- * The adjustments of the budget in the year: Finance makes one on any day with the reason, the spending approver approves or refuses it, and what the budget of a Cost Center
- * is from then on is its approved version with what was adjusted (the effective budget). Finance and the spending approver read every adjustment; a manager reads the ones
- * that give to or take from the Cost Center of their own department.
+ * The adjustments of the budget in the year: Finance transfers money between two Cost Centers on any day with the reason, and what the budget of a Cost Center is from then on
+ * is its approved version with what was adjusted (the effective budget). Finance and the spending approver read every adjustment; a manager reads the ones that give to or
+ * take from the Cost Center of their own department.
  */
 @ApiTags('budget-adjustments')
 @Controller({ path: 'budget-adjustments', version: '1' })
@@ -56,7 +55,7 @@ export class BudgetAdjustmentController {
     status: HttpStatus.CREATED,
     message: 'BUDGET_ADJUSTMENT.CREATED',
     description:
-      'Finance asks, with the reason, to give a Cost Center money from what is not allocated under the annual ceiling (SUPPLEMENT), to move money between two Cost Centers (TRANSFER, with COST_CENTER_CHANGE when a department changed its Cost Center), to give money back (RETURN), or to lower the annual ceiling (CEILING_REDUCTION). A supplement and a reduction of the ceiling cannot be more than what is not allocated; a return and the Cost Center that gives in a transfer are never left with less than the forecast of the end of their year and never give more than their base; a transfer for COST_CENTER_CHANGE is not held to the forecast but moves only what is left of the budget of the old Cost Center after what it used (BUDGET_ADJUSTMENT.OVER_REMAINING). The spending approver is asked to decide; nothing in the budget changes until then.',
+      'Finance asks, with the reason, to move money between two Cost Centers (TRANSFER, with COST_CENTER_CHANGE when a department changed its Cost Center); the other kinds are retired (BUDGET_ADJUSTMENT.KIND_RETIRED). The Cost Center that gives is never left with less than the forecast of the end of its year and never gives more than its base; a transfer for COST_CENTER_CHANGE is not held to the forecast but moves only what is left of the budget of the old Cost Center after what it used (BUDGET_ADJUSTMENT.OVER_REMAINING). The spending approver is told; nothing in the budget changes until the adjustment is approved.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
@@ -85,14 +84,14 @@ export class BudgetAdjustmentController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the adjustment is not made as its kind is meant, which includes an amount of nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE, refusal AMOUNT_NOT_POSITIVE), it is more than what is not allocated (BUDGET_ADJUSTMENT.OVER_UNALLOCATED), it would leave a Cost Center below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET).',
+        'The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is not TRANSFER (BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer does not name two different Cost Centers or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET).',
       examples: [
         VALIDATION_EXAMPLE,
+        EXAMPLES.KIND_RETIRED,
         EXAMPLES.MONEY_SCALE_EXCEEDED,
         EXAMPLES.MONEY_OUT_OF_RANGE,
         EXAMPLES.YEAR_ENDED,
         EXAMPLES.INVALID_SHAPE,
-        EXAMPLES.OVER_UNALLOCATED,
         EXAMPLES.BELOW_FORECAST_FLOOR,
         EXAMPLES.OVER_BASE,
         EXAMPLES.OVER_REMAINING,
@@ -139,56 +138,35 @@ export class BudgetAdjustmentController {
 
   @Post(':id/decision')
   @RequireRoles('SPENDING_APPROVER')
-  @ApiOperation({ operationId: 'budgetAdjustmentDecide', summary: 'Approve or refuse an adjustment of the budget' })
+  @ApiOperation({
+    operationId: 'budgetAdjustmentDecide',
+    summary: 'Retired: adjustments are no longer decided',
+    deprecated: true,
+  })
   @ApiSuccessResponse(AdjustmentResponseDto, {
     message: 'BUDGET_ADJUSTMENT.DECIDED',
     description:
-      'The spending approver approves or refuses an adjustment, once; the one who asked cannot decide it. Every condition is looked at again on the figures of today. An approval adds to or takes from the base of the Cost Centers it names, the reserve staying as it is, makes the approved version of a Cost Center that receives money and had no budget of the year (with the amount as its base and no reserve), and lowers the annual ceiling for a reduction of the ceiling. A refusal needs a reason and changes nothing.',
+      'Never answered: Finance makes a transfer at once and the spending approver is only told of it, so every call is refused (BUDGET_ADJUSTMENT.DECISION_RETIRED). The route is kept so that a client that still calls it is told why.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
     DECIDER_ONLY,
     {
-      status: HttpStatus.NOT_FOUND,
-      description: 'The adjustment does not exist (BUDGET_ADJUSTMENT.NOT_FOUND).',
-      examples: [EXAMPLES.NOT_FOUND],
-    },
-    {
       status: HttpStatus.CONFLICT,
-      description:
-        'The adjustment was decided already (BUDGET_ADJUSTMENT.ALREADY_DECIDED), the cycle of the year does not stand locked (BUDGET_CYCLE.NOT_OPEN, BUDGET_ADJUSTMENT.CYCLE_NOT_LOCKED), or the Cost Center that receives was retired (FINANCE.SETUP_INCOMPLETE), has a version of the year still being decided (BUDGET_ADJUSTMENT.VERSION_IN_FLIGHT) or a proposal that waits for its version (BUDGET_ADJUSTMENT.BUDGET_IN_PREPARATION).',
-      examples: [
-        EXAMPLES.ALREADY_DECIDED,
-        EXAMPLES.CYCLE_NOT_OPEN,
-        EXAMPLES.CYCLE_NOT_LOCKED,
-        EXAMPLES.FINANCE_SETUP_INCOMPLETE,
-        EXAMPLES.VERSION_IN_FLIGHT,
-        EXAMPLES.BUDGET_IN_PREPARATION,
-      ],
+      description: 'Adjustments are no longer decided (BUDGET_ADJUSTMENT.DECISION_RETIRED).',
+      examples: [EXAMPLES.DECISION_RETIRED],
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description:
-        "The body or the id is invalid (VALIDATION_ERROR), a refusal has no reason (BUDGET.ADJUSTMENT_REASON_REQUIRED), the year has ended so that an approval is no longer possible (BUDGET.YEAR_ENDED; a refusal still is), or a condition no longer holds on today's figures (BUDGET_ADJUSTMENT.OVER_UNALLOCATED, BELOW_FORECAST_FLOOR, OVER_BASE, OVER_REMAINING, NO_BUDGET).",
-      examples: [
-        VALIDATION_EXAMPLE,
-        EXAMPLES.ADJUSTMENT_REASON_REQUIRED,
-        EXAMPLES.YEAR_ENDED,
-        EXAMPLES.OVER_UNALLOCATED,
-        EXAMPLES.BELOW_FORECAST_FLOOR,
-        EXAMPLES.OVER_BASE,
-        EXAMPLES.OVER_REMAINING,
-        EXAMPLES.NO_BUDGET,
-      ],
+      description: 'The body or the id is invalid (VALIDATION_ERROR).',
+      examples: [VALIDATION_EXAMPLE],
     },
   )
-  async decide(
-    @CurrentPrincipal() actor: AuthenticatedPrincipal,
-    @Param() params: AdjustmentIdParamDto,
-    @Body() body: DecideAdjustmentBodyDto,
-  ) {
+  // The id and the body are still declared, so that the pipe validates them and the contract of the retired route reads as before; nothing reads them.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  async decide(@Param() _params: AdjustmentIdParamDto, @Body() _body: DecideAdjustmentBodyDto) {
     try {
-      return await this.decisions.decide(actor, params.id, body);
+      return await this.decisions.decide();
     } catch (error) {
       throw toBudgetAdjustmentApiException(error);
     }

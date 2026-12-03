@@ -55,6 +55,21 @@ describe('the routes of the adjustments of the budget (e2e, no database)', () =>
     }
   });
 
+  it('makes only transfers: a supplement, a return and a reduction of the ceiling are 422 BUDGET_ADJUSTMENT.KIND_RETIRED, before anything is read (AC-7)', async () => {
+    for (const kind of ['SUPPLEMENT', 'RETURN', 'CEILING_REDUCTION']) {
+      expect(bodyOf(await create({ ...supplement, kind }).expect(422)).error).toMatchObject({
+        code: 'BUDGET_ADJUSTMENT.KIND_RETIRED',
+        details: { kind },
+      });
+    }
+  });
+
+  it('refuses every decision of the spending approver as 409 BUDGET_ADJUSTMENT.DECISION_RETIRED (AC-7)', async () => {
+    for (const body of [{ decision: 'APPROVE' }, { decision: 'REJECT' }, { decision: 'REJECT', reason: 'x' }]) {
+      expect(bodyOf(await decide(ID, body).expect(409)).error.code).toBe('BUDGET_ADJUSTMENT.DECISION_RETIRED');
+    }
+  });
+
   it('lets Finance, the spending approver and the manager of a department read the adjustments, and nobody else', async () => {
     for (const roles of [['EMPLOYEE'], ['IT_ADMIN'], ['SUPER_ADMIN']]) {
       expect(bodyOf(await list({}, roles).expect(403)).error.code).toBe('AUTHORIZATION.FORBIDDEN');
