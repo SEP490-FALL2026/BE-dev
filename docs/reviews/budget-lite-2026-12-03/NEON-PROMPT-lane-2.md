@@ -55,7 +55,7 @@ typecheck xanh (truyền tạm `applyReserveCap: false` ở service).
 - `computeOn` nhận `trigger`; **một** quy tắc `applyReserveCap = trigger === 'SUBMISSION' && !passedBefore` (`passedBefore` = `BudgetCheckRepo.hasPassedSubmission`: đã có kiểm
   `SUBMISSION` ra `WITHIN_BASE`/`USES_RESERVE`). Lần đầu: trình lô, gửi Request một bước, kế nhiệm, sau IT đánh giá, xem trước hàng chờ trưởng phòng (`spend-queue-outcome.service.ts:35`);
   gửi/trình lại sau _Trả về_ chỉ khi chưa từng qua. Lần lại: xác nhận dự phòng, duyệt (từng mục, hàng loạt, theo người nhóm), màn Người duyệt chi (SPEC §1 bảng). **Không** sửa
-  các file gọi — chỉ `budget-check.service.ts` + `budget-check.repo.ts`. Nếu Owner chọn Q-10 = A: điều phối báo, chỉ bỏ vế `!passedBefore`.
+  các file gọi — chỉ `budget-check.service.ts` + `budget-check.repo.ts`.
 - `earlierTicketCost` (Σ `cost_minor` mục trước cùng phiếu đã qua, mọi kết quả, năm theo `GREATEST(y.year, currentYear)` như `queryPending`; **không** đọc `over_base_by_minor` — C-1);
   `latestSubmissionDraws`; ghi `reserve_draw_minor` chỉ khi đã kiểm trần.
 - Migration `20261224000200_budget_lite_reserve_draw_cap` (SQL đủ ở PLAN, gồm CHECK `reserve_draw_first_check`); Prisma `reserveDrawMinor`.

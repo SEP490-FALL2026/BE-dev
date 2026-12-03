@@ -16,7 +16,7 @@ module `licensing`.
 
 **Tech Stack:** NestJS + Prisma + PostgreSQL, Zod DTO, Jest (unit local; integration/http/flows trên CI GitHub).
 
-**Spec:** `SPEC.md` 1.1 (mọi §, AC-n dưới đây là của SPEC). Q-9 Owner chốt B. **Q-10 mở** — A-T2 code theo Q-10 = B (mặc định điều phối); Owner chọn A thì điều phối báo sửa. Lượt 2 review: `REVIEW-APPLIED.md` "Lượt 2".
+**Spec:** `SPEC.md` 1.1 (mọi §, AC-n dưới đây là của SPEC). Q-9 Owner chốt B. Q-10 Owner chốt B (03/12) — A-T2 code theo Q-10 = B. Lượt 2 review: `REVIEW-APPLIED.md` "Lượt 2".
 
 ## Global Constraints
 
@@ -333,7 +333,7 @@ async earlierTicketCost(
   return row?.total ?? 0n;
 }
 
-/** Whether the request already passed a first check (Owner Q-10 = B, default): a request sent again after a return is not judged on the cap again. */
+/** Whether the request already passed a first check (Owner Q-10 = B): a request sent again after a return is not judged on the cap again. */
 async hasPassedSubmission(tx: DbTx, requestId: string): Promise<boolean> {
   const [row] = await tx.$queryRaw<{ passed: boolean }[]>`
     SELECT EXISTS (
@@ -344,7 +344,7 @@ async hasPassedSubmission(tx: DbTx, requestId: string): Promise<boolean> {
 }
 ```
 
-- [ ] **Service (code theo Q-10 = B; nếu Owner chọn A, điều phối báo sửa — bỏ `hasPassedSubmission`):** `computeOn(tx, request, today, costCenter, trigger, scope?)`:
+- [ ] **Service (code theo Q-10 = B, Owner chốt 03/12):** `computeOn(tx, request, today, costCenter, trigger, scope?)`:
       `const applyReserveCap = trigger === 'SUBMISSION' && !(await this.checks.hasPassedSubmission(tx, request.id))`; nếu `applyReserveCap && request.ticket &&
   costCenter.id !== null` ⟹ `earlierTicketCostMinor = await this.checks.earlierTicketCost(tx, { …, year, currentYear: fiscalYearOf(today) })`. `run` ghi `reserveDrawMinor: result.reserveDrawMinor`. **Không** thêm khóa:
       `run` đã `lockBudgetYears` (:108, `pg_advisory_xact_lock`, `budget-check.repo.ts:158-165`) trước khi đọc ⟹ hai lần đầu cùng (CC, năm) tuần tự (AC-20).
