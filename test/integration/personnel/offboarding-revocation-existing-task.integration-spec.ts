@@ -92,7 +92,9 @@ describe('offboarding revocations when seats already hold an open task (integrat
       decision: { decidedRole: 'OFFBOARDING_PROCESS', referenceKind: 'OFFBOARDING_CASE', referenceId: wire.id },
     });
 
-    const again = await h.revokeRights(wire.id, { accountLock: LOCK });
+    const again = await h.revokeRights(wire.id, {
+      accountLock: { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] },
+    });
 
     expect([again.status, h.codeOf(again)]).toEqual([409, 'OFFBOARDING_CASE.NOTHING_TO_REVOKE']);
     expect((await h.caseRow(wire.id)).account_lock_at).toBeNull();

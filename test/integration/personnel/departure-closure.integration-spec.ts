@@ -204,21 +204,23 @@ describe('the end of a departure: the lock of the mailbox and the closing of the
       await leaver([k1]);
       const { wire } = await lockedLeaver([k2]);
 
-      const done = await h.lockMailbox(wire.id, {});
+      const done = await h.lockMailbox(wire.id, {
+        evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')],
+      });
 
       expect(done.status).toBe(200);
     });
 
     it.each([
-      ['a blank note', { note: '   ' }],
-      ['a note over 1000 characters', { note: 'a'.repeat(1001) }],
-      ['a field the route does not know', { reason: 'x' }],
-    ])('refuses %s with 422 before any work', async (_name, body) => {
+      ['a blank note with no file', { note: '   ' }, 'EVIDENCE_FILE_REQUIRED'],
+      ['a note over 1000 characters', { note: 'a'.repeat(1001) }, 'VALIDATION_ERROR'],
+      ['a field the route does not know', { reason: 'x' }, 'VALIDATION_ERROR'],
+    ])('refuses %s with 422 before any work', async (_name, body, code) => {
       const { wire } = await lockedLeaver();
 
       const response = await h.lockMailbox(wire.id, body);
 
-      expect(refused(response)).toEqual([422, 'VALIDATION_ERROR']);
+      expect(refused(response)).toEqual([422, code]);
       expect((await h.caseRow(wire.id)).mailbox_lock_at).toBeNull();
     });
 

@@ -28,7 +28,7 @@ describe('provisioning evidence fixtures (integration, real PostgreSQL)', () => 
     const excess = await h
       .complete(task.id, { evidenceDocumentIds: Array.from({ length: 4 }, () => randomUUID()) })
       .expect(422);
-    expect(h.codeOf(excess)).toBe('EVIDENCE_FILE_INVALID');
+    expect(h.codeOf(excess)).toBe('PROVISIONING_TASK.EVIDENCE_FILE_INVALID');
     expect(h.detailsOf(excess)).toEqual({ problem: 'TOO_MANY' });
     const wrongPurpose = await insertPendingEvidence(h.ctx.sql, {
       organizationId: h.seed.organizationId,
@@ -36,7 +36,7 @@ describe('provisioning evidence fixtures (integration, real PostgreSQL)', () => 
       purpose: 'DEVICE_EVIDENCE',
     });
     const mismatch = await h.complete(task.id, { evidenceDocumentIds: [wrongPurpose] }).expect(422);
-    expect(h.codeOf(mismatch)).toBe('EVIDENCE_FILE_INVALID');
+    expect(h.codeOf(mismatch)).toBe('PROVISIONING_TASK.EVIDENCE_FILE_INVALID');
     expect(h.detailsOf(mismatch)).toEqual({ problem: 'PURPOSE_MISMATCH' });
 
     await h.complete(task.id, {}).expect(200);

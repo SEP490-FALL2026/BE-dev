@@ -2,6 +2,7 @@ import { TransactionRunner } from '../../../src/infrastructure/database/transact
 import type { AuthenticatedPrincipal } from '../../../src/infrastructure/security/tokens/access-token-verifier.port';
 import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
 import type { GrantCancelCause } from '../../../src/modules/licensing/public/licensing-open-grants.types';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { ProvisioningHarness } from '../../support/provisioning-harness';
 
 const h = new ProvisioningHarness();
@@ -26,16 +27,28 @@ describe('cancelling the grant of a request for a beneficiary who was transferre
     directRoles: ['IT_ADMIN'],
     roles: ['IT_ADMIN'],
   });
-  const cancel = (requestId: string, cause: GrantCancelCause, evidence?: string) =>
-    h.ctx.app.get(TransactionRunner).run((tx) =>
+  const cancel = async (requestId: string, cause: GrantCancelCause, evidence?: string) => {
+    const evidenceDocumentIds =
+      evidence === undefined
+        ? []
+        : [
+            await insertPendingEvidence(h.ctx.sql, {
+              organizationId: h.seed.organizationId,
+              appUserId: h.it1.appUserId,
+              purpose: 'CANCELLATION_EVIDENCE',
+            }),
+          ];
+    return h.ctx.app.get(TransactionRunner).run((tx) =>
       h.ctx.app.get(LicensingApi).cancelGrantOfRequest(tx, actor(), {
         organizationId: h.seed.organizationId,
         requestId,
         now: new Date(),
         cause,
+        evidenceDocumentIds,
         ...(evidence === undefined ? {} : { evidence }),
       }),
     );
+  };
   const granted = async () => h.granted(await h.person(`E-TR${(counter += 1)}`), planId, { subscriptionId });
   /** A task nobody has worked: the grant takes the work for whoever presses it, so it is one put back in the queue after a failure. */
   const queued = async () => h.unclaimed((await granted()).id);

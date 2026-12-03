@@ -145,12 +145,14 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       await unchanged(assignmentId, taskId);
     });
 
-    it('AC-4: an account the person removed themselves is completed with the note of who confirmed it, never without', async () => {
+    it('AC-4: an account the person removed themselves still needs a file and keeps the optional confirmation note', async () => {
       const subscriptionId = await h.subscription(1, 'K2');
       const { assignmentId, taskId } = await taken({ subscriptionId });
 
       for (const body of [{ completion: 'ALREADY_GONE' }, { completion: 'ALREADY_GONE', note: '   ', evidence: 'x' }]) {
-        expect(h.codeOf(await h.revoked(taskId, body).expect(422))).toBe('REVOCATION.NOTE_REQUIRED');
+        expect(h.codeOf(await h.revoked(taskId, { ...body, evidenceDocumentIds: [] }).expect(422))).toBe(
+          'EVIDENCE_FILE_REQUIRED',
+        );
       }
       await unchanged(assignmentId, taskId);
       expect(await h.freeSeats(subscriptionId)).toBe(0);
@@ -258,11 +260,11 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       await unchanged(assignmentId, taskId);
     });
 
-    it('refuses a cut with no day, no evidence or a day that is ahead, and a run-on access with a cut day', async () => {
+    it('refuses a cut with no day, no file or a future day, and a run-on access with a cut day', async () => {
       const { assignmentId, taskId } = await taken({ subscriptionId: await h.subscription(3, 'K1') });
       const cases: [object, string][] = [
         [{ accessState: 'CUT', accessEvidence: 'x' }, 'REVOCATION.ACCESS_STATE_REQUIRED'],
-        [{ accessState: 'CUT', accessCutOn: h.today() }, 'REVOCATION.ACCESS_STATE_REQUIRED'],
+        [{ accessState: 'CUT', accessCutOn: h.today(), evidenceDocumentIds: [] }, 'EVIDENCE_FILE_REQUIRED'],
         [{ accessState: 'CUT', accessCutOn: h.inDays(1), accessEvidence: 'x' }, 'REVOCATION.ACCESS_STATE_INVALID'],
         [{ accessState: 'UNTIL_PAID_END', accessCutOn: h.today() }, 'REVOCATION.ACCESS_STATE_INVALID'],
       ];

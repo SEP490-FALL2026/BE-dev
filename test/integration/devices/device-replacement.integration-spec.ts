@@ -4,6 +4,7 @@ import type { ApiAccount } from '../../support/api-accounts';
 import { declareApplication } from '../../support/builders/catalog.builder';
 import { createDepartment, enterEmployee } from '../../support/builders/organization.builder';
 import { DevicesHarness, type DeviceWire } from '../../support/devices-harness';
+import { insertPendingEvidence } from '../../support/evidence-file';
 
 interface ReplacementResponseWire {
   returnedDeviceId: string;
@@ -363,6 +364,11 @@ describe('device replacement (integration, real PostgreSQL)', () => {
     ).activation.id;
 
     for (let i = 0; i < 20; i += 1) {
+      const fileId = await insertPendingEvidence(h.ctx.sql, {
+        organizationId: h.seed.organizationId,
+        appUserId: h.it1.appUserId,
+        purpose: 'DEVICE_EVIDENCE',
+      });
       const [repRes, moveRes] = await Promise.all([
         h.replaceDevice(heldId, {
           replacementDeviceId: stockId,
@@ -370,6 +376,7 @@ describe('device replacement (integration, real PostgreSQL)', () => {
           softwareRemoval: { outcome: 'REMOVED' },
           collectorInstalled: false,
           activations: [{ activationId: actOnHeld, action: 'MOVE' }],
+          evidenceDocumentIds: [fileId],
         }),
         moveActivation(actOnOther, stockId),
       ]);

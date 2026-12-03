@@ -116,7 +116,8 @@ describe('handling a report of an error in a SaaS right (integration, real Postg
     });
     const response = await h.issueEvidence(issue.id, member.account).expect(200);
     expect(h.dataOf<{ items: Array<{ id: string }> }>(response).items).toMatchObject([{ id: documentId }]);
-    await h.issueEvidence(issue.id, it2.account).expect(404);
+    const { member: anotherReporter } = await fresh();
+    await h.issueEvidence(issue.id, anotherReporter.account).expect(404);
   });
 
   it('keeps the vendor ticket as it was typed, with no sign that anything was sent (US-07-11 AC-3)', async () => {
