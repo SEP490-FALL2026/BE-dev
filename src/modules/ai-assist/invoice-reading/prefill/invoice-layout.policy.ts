@@ -23,7 +23,7 @@ export interface LayoutResult {
   layout: InvoiceLayout[];
   classified: Array<{ line: ReadingLine; kind: LineKind }>;
   quantity?: number;
-  unitPrice?: { amount: string; currency: string; derived: boolean };
+  unitPrice?: { amount: string; currency: string; derived: boolean; needsCheck?: boolean };
   reasons: PrefillReason[];
   warnings: PrefillWarning[];
 }
@@ -170,11 +170,14 @@ function minorScaleOf(currency: string): number {
   }
 }
 
-function deriveUnitPrice(
-  line: ReadingLine,
-  currency: string,
-): { amount: string; currency: string; derived: boolean } | undefined {
-  if (line.unitPrice.value !== null) return { amount: line.unitPrice.value, currency, derived: false };
+function deriveUnitPrice(line: ReadingLine, currency: string): LayoutResult['unitPrice'] {
+  if (line.unitPrice.value !== null)
+    return {
+      amount: line.unitPrice.value,
+      currency,
+      derived: false,
+      needsCheck: line.unitPrice.status === 'NEEDS_CHECK',
+    };
   const qty = parseDecimal(line.quantity.value);
   const amt = parseDecimal(line.amount.value);
   if (qty === null || amt === null || qty.lessThanOrEqualTo(0)) return undefined;
@@ -200,7 +203,7 @@ function resolveSubscriptionD2(planLines: readonly ReadingLine[], currency: stri
   const qtys = planLines.map((l) => positiveIntOf(l.quantity.value));
   if (qtys.some((q) => q === undefined)) return { mixed: true };
   const sum = qtys.reduce<number>((acc, q) => acc + (q ?? 0), 0);
-  return { quantity: sum, unitPrice: firstPrice, mixed: false };
+  return { quantity: sum, unitPrice: { ...firstPrice, needsCheck: prices.some((p) => p?.needsCheck) }, mixed: false };
 }
 
 function resolveTargetD2(
@@ -262,7 +265,7 @@ function resolveQuantityAndPrice(
   currency: string | null,
   reasons: PrefillReason[],
   warnings: PrefillWarning[],
-): { quantity?: number; unitPrice?: { amount: string; currency: string; derived: boolean } } {
+): Pick<LayoutResult, 'quantity' | 'unitPrice'> {
   if (planLines.length === 1) {
     const [only] = planLines;
     if (!isValidPlanLine(only)) return {};
@@ -286,7 +289,12 @@ function resolveQuantityAndPrice(
       quantity: positiveIntOf(first.quantity.value),
       unitPrice:
         currency && first.unitPrice.value !== null
-          ? { amount: first.unitPrice.value, currency, derived: false }
+          ? {
+              amount: first.unitPrice.value,
+              currency,
+              derived: false,
+              needsCheck: first.unitPrice.status === 'NEEDS_CHECK',
+            }
           : undefined,
     };
   }
