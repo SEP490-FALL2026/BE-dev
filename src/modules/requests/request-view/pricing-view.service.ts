@@ -3,7 +3,7 @@ import { DONG, formatAmount } from '../../../core/money/money';
 import { calendarMonthsIn, monthsBeginningIn, type TermRun } from '../../../core/term-limit';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { FinanceApi } from '../../finance/public/finance.api';
-import type { TaxEstimateBasis, TaxGroup } from '../../finance/public/finance.types';
+import type { TaxGroup } from '../../finance/public/finance.types';
 import { LicensingPoolStockApi } from '../../licensing/public/licensing-pool-stock.api';
 import type { PricingRecord } from '../access-request/access-request.types';
 import { monthlyPriceOf } from '../access-request/pricing.policy';
@@ -81,12 +81,14 @@ export interface CostView {
 /**
  * The four numbers a reader sees of the tax on a price (`FR-5.13`, `QĐ-60a`): the price before tax, the tax with the
  * part that is deducted and the part that is a real cost, the cost estimated from them, and what is payable in all. All
- * are estimates, and the label says whether the vendor has a tax profile or the default stood in for it (`QĐ-60b`).
+ * are estimates. A vendor with no tax profile answers `NO_PROFILE` with zero tax and totals equal to `preTax`; a request
+ * with no price (`MISSING`) answers `NO_PRICE` and internal software (`NOT_APPLICABLE`) answers `NOT_APPLICABLE`, both
+ * with every amount `"0"` in VND (Owner 03/12/2026).
  */
 export interface CostEstimateView {
-  label: 'ESTIMATE' | 'ESTIMATE_NO_PROFILE';
-  basis: TaxEstimateBasis;
-  taxGroup: TaxGroup;
+  label: 'ESTIMATE' | 'NO_PROFILE' | 'NO_PRICE' | 'NOT_APPLICABLE';
+  basis: 'PROFILE' | 'NO_PROFILE' | 'NO_PRICE' | 'NOT_APPLICABLE';
+  taxGroup: TaxGroup | null;
   preTax: MoneyView;
   tax: MoneyView;
   deductibleTax: MoneyView;
@@ -94,6 +96,20 @@ export interface CostEstimateView {
   estimatedCost: MoneyView;
   totalPayable: MoneyView;
 }
+
+const ZERO_DONG: MoneyView = { amount: '0', currency: DONG };
+
+const zeroCostEstimate = (flag: 'NO_PRICE' | 'NOT_APPLICABLE'): CostEstimateView => ({
+  label: flag,
+  basis: flag,
+  taxGroup: null,
+  preTax: ZERO_DONG,
+  tax: ZERO_DONG,
+  deductibleTax: ZERO_DONG,
+  nonDeductibleTax: ZERO_DONG,
+  estimatedCost: ZERO_DONG,
+  totalPayable: ZERO_DONG,
+});
 
 /** Writes the money and the estimated tax of a request for a reader; one read of the currencies, never one per amount. */
 @Injectable()
@@ -176,19 +192,38 @@ export class PricingViewService {
   }
 
   /**
-   * The estimated tax of a priced request, or null when it has no amount or the software has no vendor to hold a tax
-   * profile. Nothing is stored: the estimate is read again from the profile the vendor has when it is asked for.
+   * The estimated tax of a request: `NOT_APPLICABLE` for internal software and `NO_PRICE` when unpriced (every amount 0,
+   * finance is not called); `NO_PROFILE` with zero tax when a priced request has no vendor or the vendor has no profile.
+   * Nothing is stored: the estimate is read again from the profile the vendor has when it is asked for.
    */
-  async costEstimate(pricing: PricingRecord, vendorId: string | null, tx?: DbTx): Promise<CostEstimateView | null> {
-    if (pricing.status !== 'PRICED' || pricing.amount === null || vendorId === null) return null;
+  async costEstimate(pricing: PricingRecord, vendorId: string | null, tx?: DbTx): Promise<CostEstimateView> {
+    if (pricing.status === 'NOT_APPLICABLE') return zeroCostEstimate('NOT_APPLICABLE');
+    if (pricing.status !== 'PRICED' || pricing.amount === null) return zeroCostEstimate('NO_PRICE');
 
     const net = pricing.amount;
-    const estimate = await this.finance.estimateTax(vendorId, net.amountMinor, tx);
     const units = await this.minorUnits(net.currency);
     const show = (minor: bigint): MoneyView => ({ amount: formatAmount(minor, units), currency: net.currency });
+    if (vendorId === null) {
+      const preTax = show(net.amountMinor);
+      const zero = show(0n);
+
+      return {
+        label: 'NO_PROFILE',
+        basis: 'NO_PROFILE',
+        taxGroup: null,
+        preTax,
+        tax: zero,
+        deductibleTax: zero,
+        nonDeductibleTax: zero,
+        estimatedCost: preTax,
+        totalPayable: preTax,
+      };
+    }
+
+    const estimate = await this.finance.estimateTax(vendorId, net.amountMinor, tx);
 
     return {
-      label: estimate.basis === 'PROFILE' ? 'ESTIMATE' : 'ESTIMATE_NO_PROFILE',
+      label: estimate.basis === 'PROFILE' ? 'ESTIMATE' : 'NO_PROFILE',
       basis: estimate.basis,
       taxGroup: estimate.group,
       preTax: show(net.amountMinor),

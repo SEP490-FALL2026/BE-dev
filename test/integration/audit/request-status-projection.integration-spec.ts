@@ -479,7 +479,7 @@ describe('the projection of the audit events into the inbox over PostgreSQL (US-
 
     it('BR-MF1-06h: tells the head to confirm a request that uses the reserve, with no figure, and never Finance', async () => {
       const u = await reserveUnit();
-      const id = await h.paidRequest(u, plan, { amount: 45 * M });
+      const id = await h.paidRequest(u, plan, { amount: 42 * M });
       // The check is made by somebody other than the head (a request the head cannot send on), so the head is told.
       await h.route(id, h.boss.account, ['SPENDING_APPROVER']);
       await h.project();

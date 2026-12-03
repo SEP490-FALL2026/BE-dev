@@ -21,6 +21,7 @@ const MAX_CHAIN_DEPTH = 64;
 interface HeldSeatRow {
   request_id: string;
   root_id: string;
+  root_valid_from: Date;
   later: string[];
   assignment_id: string;
   employee_id: string;
@@ -214,14 +215,17 @@ export class OpenGrantTaskRepo {
           JOIN "license_assignments" a ON a."id" = c."id"
          ORDER BY c."request_id", c."root_id", c."depth" DESC, a."valid_from" DESC, a."id" DESC
       )
-      SELECT * FROM "tails"
-       WHERE ("valid_until" IS NULL OR "valid_until" > ${onDate}::date)
-         AND ("expected_end_date" IS NULL OR "expected_end_date" >= ${onDate}::date)
-       ORDER BY "request_id", "root_id"`;
+      SELECT t.*, root."valid_from" AS "root_valid_from"
+        FROM "tails" t
+        JOIN "license_assignments" root ON root."id" = t."root_id"
+       WHERE (t."valid_until" IS NULL OR t."valid_until" > ${onDate}::date)
+         AND (t."expected_end_date" IS NULL OR t."expected_end_date" >= ${onDate}::date)
+       ORDER BY t."request_id", t."root_id"`;
 
     return rows.map((row) => ({
       requestId: row.request_id,
       rootAssignmentId: row.root_id,
+      rootValidFrom: fromDateColumn(row.root_valid_from),
       laterAssignmentIds: row.later,
       assignmentId: row.assignment_id,
       employeeId: row.employee_id,
@@ -412,8 +416,10 @@ export class OpenGrantTaskRepo {
       )
       SELECT t."request_id", t."root_id", t."later", t."assignment_id", t."employee_id", t."plan_id",
              t."owning_department_id", t."expected_end_date", t."valid_until",
+             root."valid_from" AS "root_valid_from",
              to_char(t."billing_anchor_on", 'YYYY-MM-DD') AS "billing_anchor_on"
         FROM "tails" t
+        JOIN "license_assignments" root ON root."id" = t."root_id"
        WHERE t."personal_commitment_months" = 12 AND t."billing_anchor_on" IS NOT NULL
          AND t."valid_until" IS NOT NULL AND t."valid_until" <= ${onDate}::date
          AND NOT EXISTS (
@@ -448,6 +454,7 @@ const toHolderSegment = (row: TimelineRow): K1AnnualHolderSegment => ({
 const toPaidSeat = (row: HeldSeatRow & { billing_anchor_on: string }): K1AnnualPaidSeat => ({
   requestId: row.request_id,
   rootAssignmentId: row.root_id,
+  rootValidFrom: fromDateColumn(row.root_valid_from),
   laterAssignmentIds: row.later,
   assignmentId: row.assignment_id,
   employeeId: row.employee_id,

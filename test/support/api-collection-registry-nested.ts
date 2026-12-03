@@ -9,6 +9,7 @@ import { NESTED_ARRAYS_W5A_B7 } from './api-collection-registry-nested-w5a-b7';
 import { NESTED_ARRAYS_W5A_B8 } from './api-collection-registry-nested-w5a-b8';
 
 import { NESTED_ARRAYS_W5A_B11 } from './api-collection-registry-nested-w5a-b11';
+import { NESTED_ARRAYS_BUDGET_LITE_STOCK } from './api-collection-registry-nested-budget-lite-stock';
 
 /** The second half of NESTED_ARRAYS, in the order of the recursive inventory. */
 const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
@@ -49,15 +50,6 @@ const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
     removeWhen: 'Review when MAX_LINES or the declaration path changes.',
   },
   {
-    key: 'vendorTaxProfileGet#defaultProfile.lines',
-    classification: 'bounded',
-    findings: [],
-    owner: 'g3-vendor-tax-profile',
-    businessMaximum: { maxItems: 2, source: 'DEFAULT_TAX_PROFILE in tax-profile.policy.ts has 2 lines' },
-    rationale: 'The tax lines of the default profile.',
-    removeWhen: 'Review when DEFAULT_TAX_PROFILE changes.',
-  },
-  {
     key: 'vendorTaxProfileHistory#lines',
     classification: 'bounded',
     findings: [],
@@ -76,10 +68,11 @@ const NESTED_ARRAYS_SECOND_HALF: readonly NestedArrayEntry[] = [
     owner: 'g3-vendor-tax-profile',
     businessMaximum: {
       maxItems: 20,
-      source: 'estimateTax maps the vendor profile lines (MAX_LINES) or the 2 default lines one to one',
+      source:
+        'estimateByProfile maps the vendor profile lines (MAX_LINES) one to one; a vendor with no profile answers none',
     },
     rationale: 'One estimated amount per tax line.',
-    removeWhen: 'Review when MAX_LINES, DEFAULT_TAX_PROFILE or estimateTax changes.',
+    removeWhen: 'Review when MAX_LINES or estimateByProfile changes.',
   },
   {
     key: 'subscriptionList#missing',
@@ -370,4 +363,5 @@ export const NESTED_ARRAYS: readonly NestedArrayEntry[] = [
   ...NESTED_ARRAYS_W5A_B7,
   ...NESTED_ARRAYS_W5A_B8,
   ...NESTED_ARRAYS_W5A_B11,
+  ...NESTED_ARRAYS_BUDGET_LITE_STOCK,
 ];

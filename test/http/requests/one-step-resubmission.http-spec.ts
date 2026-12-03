@@ -34,7 +34,14 @@ const view = {
   serviceAccount: null,
   renewal: null,
   limitExemption: null,
-  spend: { stage: 'RETURNED_TO_REQUESTER', blockedReasons: ['PRICE_MISSING'], overBy: null, refusalReason: null },
+  spend: {
+    stage: 'RETURNED_TO_REQUESTER',
+    blockedReasons: ['PRICE_MISSING'],
+    overBy: null,
+    refusalReason: null,
+    reserveDraw: null,
+    reserveDrawCap: null,
+  },
   budgetYear: 2026,
   pricing: {
     status: 'MISSING',

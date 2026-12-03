@@ -127,7 +127,17 @@ describe('requests over HTTP: the preview before sending (integration, real Post
       expect(preview).toMatchObject({
         branch: 'INTERNAL_FREE',
         pricing: { status: 'NOT_APPLICABLE', amount: null },
-        costEstimate: null,
+        costEstimate: {
+          label: 'NOT_APPLICABLE',
+          basis: 'NOT_APPLICABLE',
+          taxGroup: null,
+          preTax: { amount: '0', currency: 'VND' },
+          tax: { amount: '0', currency: 'VND' },
+          deductibleTax: { amount: '0', currency: 'VND' },
+          nonDeductibleTax: { amount: '0', currency: 'VND' },
+          estimatedCost: { amount: '0', currency: 'VND' },
+          totalPayable: { amount: '0', currency: 'VND' },
+        },
         budgetYear: null,
         spendSubmission: 'NOT_NEEDED',
       });
@@ -309,20 +319,25 @@ describe('requests over HTTP: the preview before sending (integration, real Post
         )
         .items.map((item) => item.id);
 
-    it('with no tax profile uses the default, says so, still shows the price, and Finance sees the vendor to declare (AC-12)', async () => {
+    it('with no tax profile estimates zero tax (Owner 02/12/2026 and 03/12/2026), says so, still shows the price, and Finance sees the vendor to declare (AC-12)', async () => {
       // The amount is the price of the months left of the year, up to the 10 months asked for (`BR-MF1-06`).
       const net = String(1_000_000 * h.monthsOf(10));
       const preview = await h.previewed(designer, plan, { termMonths: 10 });
-      const route = h.dataOf<Record<string, string>>(await estimateRoute(net).expect(200));
+      const route = h.dataOf<Record<string, unknown>>(await estimateRoute(net).expect(200));
 
       expect(preview.pricing).toMatchObject({ status: 'PRICED', amount: { amount: net } });
-      expect(preview.costEstimate).toMatchObject({
-        label: 'ESTIMATE_NO_PROFILE',
-        basis: 'DEFAULT_NO_PROFILE',
+      expect(preview.costEstimate).toEqual({
+        label: 'NO_PROFILE',
+        basis: 'NO_PROFILE',
+        taxGroup: null,
         preTax: { amount: net, currency: 'VND' },
-        tax: { amount: route.taxAmount },
-        estimatedCost: { amount: route.estimatedCost },
+        tax: { amount: '0', currency: 'VND' },
+        deductibleTax: { amount: '0', currency: 'VND' },
+        nonDeductibleTax: { amount: '0', currency: 'VND' },
+        estimatedCost: { amount: net, currency: 'VND' },
+        totalPayable: { amount: net, currency: 'VND' },
       });
+      expect(route).toMatchObject({ basis: 'NO_PROFILE', netAmount: net, taxAmount: '0', estimatedCost: net });
       expect(await missingForFinance()).toContain(vendor.id);
     });
 
@@ -365,7 +380,17 @@ describe('requests over HTTP: the preview before sending (integration, real Post
 
       expect(preview).toMatchObject({
         pricing: { status: 'MISSING', missingReason: 'NO_PRICED_SUBSCRIPTION', amount: null },
-        costEstimate: null,
+        costEstimate: {
+          label: 'NO_PRICE',
+          basis: 'NO_PRICE',
+          taxGroup: null,
+          preTax: { amount: '0', currency: 'VND' },
+          tax: { amount: '0', currency: 'VND' },
+          deductibleTax: { amount: '0', currency: 'VND' },
+          nonDeductibleTax: { amount: '0', currency: 'VND' },
+          estimatedCost: { amount: '0', currency: 'VND' },
+          totalPayable: { amount: '0', currency: 'VND' },
+        },
         spendSubmission: 'BLOCKED_UNTIL_PRICED',
         canSubmit: true,
       });

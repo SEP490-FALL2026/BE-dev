@@ -28,7 +28,7 @@ interface ProfileWire {
 interface EstimateWire {
   basis: string;
   label: string;
-  group: string;
+  group: string | null;
   currency: string;
   netAmount: string;
   taxAmount: string;
@@ -230,28 +230,25 @@ describe('vendor tax profiles over HTTP (integration, real PostgreSQL)', () => {
       expect(codeOf(await estimate(id, '10', 'XYZ').expect(422))).toBe('CURRENCY_NOT_SUPPORTED');
     });
 
-    it('AC-8: a vendor with no profile shows MISSING with the default, estimates by it with its own label, and blocks nothing', async () => {
+    it('AC-8: a vendor with no profile shows MISSING with no default profile, estimates zero tax (NO_PROFILE, Owner 02/12/2026 and 03/12/2026), and blocks nothing', async () => {
       const id = await vendor('Miro Inc.');
 
-      const shown = dataOf<{ status: string; profile: unknown; defaultProfile: { group: string; lines: LineWire[] } }>(
+      const shown = dataOf<{ vendorId: string; status: string; profile: unknown }>(
         await request(server()).get(`/api/v1/vendors/${id}/tax-profile`).set(as(finance)).expect(200),
       );
-      expect(shown.status).toBe('MISSING');
-      expect(shown.profile).toBeNull();
-      expect(shown.defaultProfile).toEqual({
-        group: 'T2',
-        lines: [
-          { taxType: 'GTGT', ratePercent: '10', deductible: true, payer: 'BUYER_REMITS' },
-          { taxType: 'TNDN nhà thầu', ratePercent: '5', deductible: false, payer: 'BUYER_REMITS' },
-        ],
-      });
-      expect(dataOf<EstimateWire>(await estimate(id, '20000000', 'VND').expect(200))).toMatchObject({
-        basis: 'DEFAULT_NO_PROFILE',
-        label: 'ESTIMATE_NO_PROFILE',
-        taxAmount: '3000000',
-        deductibleTaxAmount: '2000000',
-        nonDeductibleTaxAmount: '1000000',
-        estimatedCost: '21000000',
+      expect(shown).toEqual({ vendorId: id, status: 'MISSING', profile: null });
+      expect(shown).not.toHaveProperty('defaultProfile');
+      expect(dataOf<EstimateWire>(await estimate(id, '20000000', 'VND').expect(200))).toEqual({
+        basis: 'NO_PROFILE',
+        label: 'NO_PROFILE',
+        group: null,
+        currency: 'VND',
+        netAmount: '20000000',
+        taxAmount: '0',
+        deductibleTaxAmount: '0',
+        nonDeductibleTaxAmount: '0',
+        estimatedCost: '20000000',
+        lines: [],
       });
     });
 

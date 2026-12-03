@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import {
   REASON_MAX_LENGTH,
+  costEstimateSchema,
   employeeRef,
   moneySchema,
   pricingSchema,
@@ -257,19 +258,7 @@ const assessmentSchema = z.strictObject({
   complete: z.boolean(),
   /** What the request costs now: missing until the assessment is completed with a quote in force. */
   pricing: pricingSchema,
-  costEstimate: z
-    .strictObject({
-      label: z.enum(['ESTIMATE', 'ESTIMATE_NO_PROFILE']),
-      basis: z.enum(['PROFILE', 'DEFAULT_NO_PROFILE']),
-      taxGroup: z.string(),
-      preTax: moneySchema,
-      tax: moneySchema,
-      deductibleTax: moneySchema,
-      nonDeductibleTax: moneySchema,
-      estimatedCost: moneySchema,
-      totalPayable: moneySchema,
-    })
-    .nullable(),
+  costEstimate: costEstimateSchema,
   completedBy: employeeRef.nullable(),
   completedAt: z.iso.datetime().nullable(),
   /** The refusal at the gate, with the reason and the alternative; null unless the IT Admin refused. */

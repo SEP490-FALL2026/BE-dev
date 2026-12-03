@@ -14,7 +14,7 @@ describe('single requests on the Wave 3 baseline', () => {
 
   beforeAll(async () => {
     await h.start();
-    w = await buildTicketWorld(h, { budget: { baseMinor: 2_000_000n, reserveMinor: 1_000_000n } });
+    w = await buildTicketWorld(h, { budget: { baseMinor: 2_000_000n, reserveMinor: 2_000_000n } });
   }, 240000);
 
   afterAll(async () => {

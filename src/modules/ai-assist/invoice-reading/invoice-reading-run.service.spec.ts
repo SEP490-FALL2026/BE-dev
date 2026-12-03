@@ -14,6 +14,7 @@ import { InvoiceReadingRepo, type InvoiceReadingRecord } from '../invocation/inv
 import type { ProviderModeService } from '../invocation/provider-mode.service';
 import type { InvoiceReadingInvocationService } from './invoice-reading-invocation.service';
 import { InvoiceReadingRunService } from './invoice-reading-run.service';
+import { emptyInvoice } from './invoice-span.policy';
 
 const fixture = invoiceExtractionResponseV2Schema.parse(
   JSON.parse(readFileSync('test/fixtures/ai-contract-v2/invoice.response.ok.json', 'utf8')),
@@ -64,6 +65,43 @@ function setup(response = fixture, timeoutMs = 120_000, mediaType = 'application
 }
 
 describe('invoice reading worker', () => {
+  it.each(['PDF_TEXT', 'OCR'] as const)(
+    'does not suggest a subscription for an AMBIGUOUS description from %s',
+    async (source) => {
+      const service = new InvoiceReadingRunService(
+        {
+          getPlanSummaries: () => Promise.resolve([{ planId: 'plan', planName: 'Visio Plan 1' }]),
+        } as unknown as CatalogApi,
+        {} as IdentityAccessApi,
+        {} as OperatingParametersApi,
+        {} as ProviderModeService,
+        {} as InvoiceReadingRepo,
+        {} as AiServiceClients,
+        {} as InvoiceReadingInvocationService,
+        {
+          linesOfSubscription: () =>
+            Promise.resolve([{ id: 'line', planId: 'plan', organizationId: 'org', closedOn: null }]),
+        } as unknown as SubscriptionPeriodApi,
+      );
+      const fields = emptyInvoice();
+      fields.lines.push({
+        description: { value: 'Visio Plan', status: 'NEEDS_CHECK', reason: 'AMBIGUOUS' },
+        quantity: { value: '2', status: 'VERIFIED' },
+        unitPrice: { value: '10', status: 'VERIFIED' },
+        amount: { value: '20', status: 'VERIFIED' },
+        period: { value: null, status: 'NOT_FOUND' },
+      });
+      await service.addSubscriptionSuggestions('org', 'sub', fields);
+      expect(fields.lines[0].subscriptionLineId).toBeUndefined();
+
+      fields.lines[0].description =
+        source === 'OCR'
+          ? { value: 'Visio Plan 1', status: 'NEEDS_CHECK', reason: 'OCR' }
+          : { value: 'Visio Plan 1', status: 'VERIFIED' };
+      await service.addSubscriptionSuggestions('org', 'sub', fields);
+      expect(fields.lines[0].subscriptionLineId).toBe('line');
+    },
+  );
   it('records AI.PROVIDER_TIMEOUT when the invoice deadline aborts a hanging provider', async () => {
     const { service, readInvoice, finish } = setup(fixture, 10);
     const client = new HttpAiServiceClient(
@@ -134,7 +172,8 @@ describe('invoice reading worker', () => {
   });
 
   it('uses the organization date when UTC is still on the previous day', async () => {
-    const parsed = fixture.parsed!;
+    if (fixture.schemaVersion !== 'inv-schema-v1' || !fixture.parsed) throw new Error('expected v1 fixture');
+    const parsed = fixture.parsed;
     const { service, finish, readInvoice } = setup({
       ...fixture,
       parsed: {
@@ -177,5 +216,137 @@ describe('invoice reading worker', () => {
     today.mockRejectedValueOnce(new Error('date unavailable'));
     await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
     expect(readInvoice).not.toHaveBeenCalled();
+  });
+
+  it('suggests subscription lines by accent-folded containment and drops duplicate plan matches', async () => {
+    const linesOfSubscription = jest.fn().mockResolvedValue([
+      { id: 'line-1', organizationId: 'org', planId: 'plan-1', closedOn: null },
+      { id: 'line-2', organizationId: 'org', planId: 'plan-2', closedOn: null },
+    ]);
+    const getPlanSummaries = jest.fn().mockResolvedValue([
+      { planId: 'plan-1', planName: 'Gói Standard' },
+      { planId: 'plan-2', planName: 'Visio' },
+    ]);
+    const service = new InvoiceReadingRunService(
+      { getPlanSummaries } as unknown as CatalogApi,
+      {} as unknown as IdentityAccessApi,
+      {} as unknown as OperatingParametersApi,
+      {} as unknown as ProviderModeService,
+      {} as unknown as InvoiceReadingRepo,
+      {} as unknown as AiServiceClients,
+      {} as unknown as InvoiceReadingInvocationService,
+      { linesOfSubscription } as unknown as SubscriptionPeriodApi,
+    );
+    const fields = {
+      fields: {
+        vendorInvoiceNumber: { status: 'NOT_FOUND', value: null },
+        issuedOn: { status: 'NOT_FOUND', value: null },
+        servicePeriodMonth: { status: 'NOT_FOUND', value: null },
+        quantity: { status: 'NOT_FOUND', value: null },
+        unitPriceOriginal: { status: 'NOT_FOUND', value: null },
+        currency: { status: 'NOT_FOUND', value: null },
+        netAmount: { status: 'NOT_FOUND', value: null },
+        taxTotal: { status: 'NOT_FOUND', value: null },
+        deductibleTax: { status: 'MANUAL_ONLY', value: null },
+        nonDeductibleTax: { status: 'MANUAL_ONLY', value: null },
+        paymentSource: { status: 'MANUAL_ONLY', value: null },
+      },
+      lines: [
+        {
+          description: { status: 'VERIFIED', value: 'Phi Goi Standard (10 seats)' },
+          quantity: { status: 'VERIFIED', value: '10' },
+          unitPrice: { status: 'VERIFIED', value: '12' },
+          amount: { status: 'VERIFIED', value: '120' },
+          period: { status: 'NOT_FOUND', value: null },
+        },
+        {
+          description: { status: 'VERIFIED', value: 'Visio Plan 1' },
+          quantity: { status: 'VERIFIED', value: '2' },
+          unitPrice: { status: 'VERIFIED', value: '5' },
+          amount: { status: 'VERIFIED', value: '10' },
+          period: { status: 'NOT_FOUND', value: null },
+        },
+        {
+          description: { status: 'VERIFIED', value: 'Visio extra seat' },
+          quantity: { status: 'VERIFIED', value: '1' },
+          unitPrice: { status: 'VERIFIED', value: '5' },
+          amount: { status: 'VERIFIED', value: '5' },
+          period: { status: 'NOT_FOUND', value: null },
+        },
+        {
+          description: { status: 'VERIFIED', value: 'Goi Standard credit' },
+          quantity: { status: 'NOT_FOUND', value: null },
+          unitPrice: { status: 'NOT_FOUND', value: null },
+          amount: { status: 'VERIFIED', value: '-12' },
+          period: { status: 'NOT_FOUND', value: null },
+        },
+      ],
+      taxLines: [],
+      checks: [],
+      textTruncated: false,
+    } as Parameters<InvoiceReadingRunService['addSubscriptionSuggestions']>[2];
+
+    await service.addSubscriptionSuggestions('org', 'sub-1', fields);
+    expect(fields.lines[0].subscriptionLineId).toBe('line-1');
+    expect(fields.lines[1].subscriptionLineId).toBeUndefined();
+    expect(fields.lines[2].subscriptionLineId).toBeUndefined();
+    expect(fields.lines[3].subscriptionLineId).toBeUndefined();
+  });
+
+  it('dedupes subscriptionLineId only across PLAN lines so PLAN + PRORATION both keep suggestions (M-8)', async () => {
+    const linesOfSubscription = jest
+      .fn()
+      .mockResolvedValue([{ id: 'line-slack', organizationId: 'org', planId: 'plan-slack', closedOn: null }]);
+    const getPlanSummaries = jest.fn().mockResolvedValue([{ planId: 'plan-slack', planName: 'Slack Pro' }]);
+    const service = new InvoiceReadingRunService(
+      { getPlanSummaries } as unknown as CatalogApi,
+      {} as unknown as IdentityAccessApi,
+      {} as unknown as OperatingParametersApi,
+      {} as unknown as ProviderModeService,
+      {} as unknown as InvoiceReadingRepo,
+      {} as unknown as AiServiceClients,
+      {} as unknown as InvoiceReadingInvocationService,
+      { linesOfSubscription } as unknown as SubscriptionPeriodApi,
+    );
+
+    const fields = {
+      fields: {
+        netAmount: { status: 'VERIFIED', value: '100' },
+        subtotal: { status: 'VERIFIED', value: '100' },
+        taxTotal: { status: 'NOT_FOUND', value: null },
+        total: { status: 'VERIFIED', value: '100' },
+      },
+      lines: [
+        {
+          description: { status: 'VERIFIED', value: 'Slack Pro' },
+          quantity: { status: 'VERIFIED', value: '10' },
+          unitPrice: { status: 'VERIFIED', value: '8.75' },
+          amount: { status: 'VERIFIED', value: '87.50' },
+          period: { status: 'VERIFIED', value: '2026-12' },
+        },
+        {
+          description: { status: 'VERIFIED', value: 'Slack Pro (prorated)' },
+          quantity: { status: 'VERIFIED', value: '1' },
+          unitPrice: { status: 'NOT_FOUND', value: null },
+          amount: { status: 'VERIFIED', value: '12.50' },
+          period: { status: 'VERIFIED', value: '2026-12' },
+        },
+        {
+          description: { status: 'VERIFIED', value: 'Slack Pro storage 5 GB' },
+          quantity: { status: 'VERIFIED', value: '5' },
+          unitPrice: { status: 'VERIFIED', value: '1' },
+          amount: { status: 'VERIFIED', value: '5' },
+          period: { status: 'VERIFIED', value: '2026-12' },
+        },
+      ],
+      taxLines: [],
+      checks: [],
+      textTruncated: false,
+    } as unknown as Parameters<InvoiceReadingRunService['addSubscriptionSuggestions']>[2];
+
+    await service.addSubscriptionSuggestions('org', 'sub-1', fields);
+    expect(fields.lines[0].subscriptionLineId).toBe('line-slack');
+    expect(fields.lines[1].subscriptionLineId).toBe('line-slack');
+    expect(fields.lines[2].subscriptionLineId).toBeUndefined();
   });
 });

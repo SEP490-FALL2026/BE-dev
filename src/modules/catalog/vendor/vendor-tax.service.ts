@@ -7,7 +7,6 @@ import { formatRatePercent } from '../../../core/money/tax-estimate';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { FinanceApi } from '../../finance/public/finance.api';
 import type {
-  DefaultTaxProfileView,
   TaxEstimateBasis,
   TaxGroup,
   TaxLineInput,
@@ -18,13 +17,16 @@ import { VendorQueryService } from './vendor-query.service';
 
 export interface TaxEstimateView {
   basis: TaxEstimateBasis;
-  label: 'ESTIMATE' | 'ESTIMATE_NO_PROFILE';
-  group: TaxGroup;
+  label: 'ESTIMATE' | 'NO_PROFILE';
+  /** Null, and `lines` empty, when the vendor has no tax profile (Owner 02/12/2026). */
+  group: TaxGroup | null;
   currency: string;
   netAmount: string;
+  /** '0' when `basis` is `NO_PROFILE` (Owner 03/12/2026); so are the two amounts below. */
   taxAmount: string;
   deductibleTaxAmount: string;
   nonDeductibleTaxAmount: string;
+  /** Equal to `netAmount` when `basis` is `NO_PROFILE`. */
   estimatedCost: string;
   lines: Array<{ taxType: string; ratePercent: string; deductible: boolean; payer: TaxPayer; taxAmount: string }>;
 }
@@ -45,7 +47,6 @@ export class VendorTaxService {
     vendorId: string;
     status: 'DECLARED' | 'MISSING';
     profile: TaxProfileView | null;
-    defaultProfile: DefaultTaxProfileView;
   }> {
     await this.vendors.require(vendorId);
 
@@ -71,7 +72,8 @@ export class VendorTaxService {
 
   /**
    * Throws VendorNotFoundError, CurrencyNotSupportedError and the money errors of `core/money` (a negative price is out
-   * of range). The answer says whether it came from the vendor's profile or from the default one.
+   * of range). The answer says whether it came from the vendor's profile or the vendor has none (`NO_PROFILE`: no tax
+   * is guessed, every tax amount is 0 and the cost equals the net price, Owner 02/12/2026 and 03/12/2026).
    */
   async estimate(vendorId: string, input: { netAmount: string; currency: string }): Promise<TaxEstimateView> {
     await this.vendors.require(vendorId);
@@ -85,11 +87,13 @@ export class VendorTaxService {
     // A negative price is refused by the estimate itself: it is the same field of the query.
     const estimate = await withMoneyPath('netAmount', () => this.finance.estimateTax(vendorId, money.amountMinor));
     const show = (minor: bigint): string => formatAmount(minor, currency.minorUnit);
+
+    // No profile: no group and no lines, so no payer is read; every tax amount is 0 and the cost equals the net price.
     const payer: TaxPayer = estimate.group === 'T2' ? 'BUYER_REMITS' : 'VENDOR_COLLECTS';
 
     return {
       basis: estimate.basis,
-      label: estimate.basis === 'PROFILE' ? 'ESTIMATE' : 'ESTIMATE_NO_PROFILE',
+      label: estimate.basis === 'PROFILE' ? 'ESTIMATE' : 'NO_PROFILE',
       group: estimate.group,
       currency: currency.code,
       netAmount: show(money.amountMinor),

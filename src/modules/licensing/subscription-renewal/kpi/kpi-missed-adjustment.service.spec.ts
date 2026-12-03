@@ -2,7 +2,7 @@ import { addDays } from '../../../../core/business-date';
 import type { SeatLedgerApi, SubscriptionLineRecord } from '../../../catalog/public/seat-ledger.api';
 import type { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
 import type { SubscriptionPurchaseFacts } from '../../../catalog/public/subscription-period.types';
-import type { AssignmentSeatMonthRepo } from '../../assignment/assignment-seat-month.repo';
+import type { AssignmentSeatMonthRepo } from '../../seat-history/assignment-seat-month.repo';
 import type { SeatOfMonth } from '../../public/licensing-seat-month.types';
 import type { SubscriptionRenewalLinesService } from '../lines/subscription-renewal-lines.service';
 import { KpiMissedAdjustmentService } from './kpi-missed-adjustment.service';
@@ -60,6 +60,8 @@ const held = (count: number, heldFrom: string, heldUntil: string | null = null):
     heldFrom,
     heldUntil,
     requestId: null,
+    previousRequestId: null,
+    renewedEnd: null,
   }));
 
 describe('KpiMissedAdjustmentService', () => {

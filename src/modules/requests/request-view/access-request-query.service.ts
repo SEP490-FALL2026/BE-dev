@@ -11,7 +11,7 @@ import {
 import { RequestCostViewService } from './request-cost-view.service';
 import type { BlockReason } from '../spend/budget-check.policy';
 import type { SpendStage } from '../access-request/access-request.types';
-import { SpendStatusService, type SpendStatusView } from '../spend/spend-status.service';
+import { SpendStatusService, type SpendStatusReader, type SpendStatusView } from '../spend/spend-status.service';
 import { AccessRequestNotFoundError } from '../access-request/access-request.errors';
 import { viewFactsOf, hasSpendStep } from '../access-request/access-request.policy';
 import { AccessRequestViewFactsService } from './access-request-view-facts.service';
@@ -53,6 +53,9 @@ export interface SpendView {
   /** How far over the base (waiting for the reserve to be confirmed) or over the reserve (blocked for that); null otherwise. */
   overBy: MoneyView | null;
   refusalReason: string | null;
+  /** What the first check took from the reserve, with its cap (budget-lite H2); null when it took nothing. */
+  reserveDraw: MoneyView | null;
+  reserveDrawCap: MoneyView | null;
 }
 
 /** A request as a reader sees it: the record with the names of the people, the plan, the department and the Cost Center. */
@@ -176,7 +179,9 @@ export class AccessRequestQueryService {
     const access = record && (await this.readAccess.accessOf(actor, this.subjectOf(record)));
     if (!record || !access?.read) throw new AccessRequestNotFoundError();
 
-    return this.view(record);
+    const headsRequestDepartment = await this.readAccess.heads(actor, record.departmentId);
+
+    return this.view(record, { employeeId: actor.employeeId, roles: actor.roles, headsRequestDepartment });
   }
 
   private subjectOf(record: AccessRequestRecord) {
@@ -189,7 +194,7 @@ export class AccessRequestQueryService {
   }
 
   /** The record with its names, read in the calls of the facades of the other modules (one read each, not one per row). */
-  async view(record: AccessRequestRecord): Promise<AccessRequestView> {
+  async view(record: AccessRequestRecord, reader?: SpendStatusReader): Promise<AccessRequestView> {
     const { needStep } = record;
     const beneficiaryId = record.type === 'GROUP_GRANT' ? null : record.beneficiaryEmployeeIds[0];
     const peopleIds = [
@@ -209,7 +214,7 @@ export class AccessRequestQueryService {
     const [{ people, plans, department, costCenters, proposal, latestReply }, spend, vendorChargeUntilRenewal] =
       await Promise.all([
         this.facts.load(record, peopleIds),
-        this.spendStatus.of(record),
+        this.spendStatus.of(record, reader),
         record.branch === 'INTERNAL_FREE' || record.pricing.status === 'NOT_APPLICABLE'
           ? Promise.resolve(undefined)
           : this.pricing.vendorChargeUntilRenewalOf(record.planId),
@@ -309,13 +314,16 @@ export class AccessRequestQueryService {
   }
 
   private async spendViewOf(status: SpendStatusView): Promise<SpendView> {
+    const money = async (of: SpendStatusView['overBy']) =>
+      of && (await this.pricing.moneyView({ amountMinor: of.minor, currency: of.currency }));
+
     return {
       stage: status.stage,
       blockedReasons: status.blockedReasons,
-      overBy:
-        status.overBy &&
-        (await this.pricing.moneyView({ amountMinor: status.overBy.minor, currency: status.overBy.currency })),
+      overBy: await money(status.overBy),
       refusalReason: status.refusalReason,
+      reserveDraw: await money(status.reserveDraw),
+      reserveDrawCap: await money(status.reserveDrawCap),
     };
   }
 

@@ -1,4 +1,10 @@
-import { heldPlanOf, keepsPlanPrefix, toolNamesOf, withoutRequestedNames } from './analysis-tool-names.policy';
+import {
+  heldPlanOf,
+  keepsPlanPrefix,
+  quotesTool,
+  toolNamesOf,
+  withoutRequestedNames,
+} from './analysis-tool-names.policy';
 
 describe('analysis tool names', () => {
   it('names a plan made only of tier words by the application and by an explicit plan prefix', () => {
@@ -55,5 +61,17 @@ describe('analysis tool names', () => {
   it('keeps the application name when the request is for another application', () => {
     const names = toolNamesOf('GitHub (plan: Team)');
     expect(withoutRequestedNames(names, ['Jira', 'Standard', 'Jira Standard'], 'Team')).toEqual(names);
+  });
+
+  it.each([
+    ['Em có gọi Teams với khách hàng nhưng cần Figma để dựng wireframe.', 'Canva (plan: Teams)', false],
+    ['Em có bạn team lead đã dùng Jira nên cần để phối hợp.', 'GitHub (plan: Team)', false],
+    ['Em dang co goi Teams nhung can Figma.', 'Canva (plan: Teams)', false],
+    ['Em đang có gói Teams nhưng cần Figma để vẽ wireframe.', 'Canva (plan: Teams)', true],
+    ['Em đang có gói Teams nhưng cần Figma để vẽ wireframe.'.normalize('NFD'), 'Canva (plan: Teams)', true],
+    ['Em đang có bản Team của GitHub nhưng cần Jira.', 'GitHub (plan: Team)', true],
+    ['Em đang dùng Canva Teams nhưng cần Figma.', 'Canva (plan: Teams)', true],
+  ])('matches plan-prefix anchors in quotesTool only when accented: %s', (reason, label, expected) => {
+    expect(quotesTool(reason, reason, toolNamesOf(label))).toBe(expected);
   });
 });

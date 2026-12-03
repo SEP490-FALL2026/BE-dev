@@ -30,7 +30,7 @@ export interface VersionRecord {
   /** Kept for the versions written before `QĐ-97c`; no version sets a threshold now. */
   highValuePercent: number | null;
   highValueAmountMinor: bigint | null;
-  /** The share of the base the reserve defaulted to when the version was made; null before `QĐ-98`. */
+  /** The share of the base the reserve defaulted to when a version made before budget-lite H1 was made; null for every new one. */
   reservePercent: number | null;
   reserveReason: string | null;
   reason: string | null;
@@ -72,8 +72,6 @@ export interface VersionPatch {
   baseMinor?: bigint;
   baseReason?: string | null;
   reserveMinor?: bigint;
-  /** The share of the base the reserve is, when Finance chose one (`QĐ-111ac`). */
-  reservePercent?: number;
   reserveReason?: string | null;
   reason?: string | null;
 }
@@ -402,7 +400,6 @@ export class VersionRepo {
         totalMinor: nextTotal,
         ...(nextTotal !== current.totalMinor ? { q1Minor: null, q2Minor: null, q3Minor: null, q4Minor: null } : {}),
         ...(patch.reserveReason !== undefined ? { reserveReason: patch.reserveReason } : {}),
-        ...(patch.reservePercent !== undefined ? { reservePercent: patch.reservePercent } : {}),
         ...(patch.baseReason !== undefined ? { baseReason: patch.baseReason } : {}),
       },
     });

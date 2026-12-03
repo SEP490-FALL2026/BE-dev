@@ -82,7 +82,7 @@ file thuần xuống tầng thấp, hoặc đưa dịch vụ điều phối lên
 
 - `vendor-dictionary/` — từ điển vendor dùng chung, gợi ý/chuẩn hóa, đề xuất (US-04-07);
   `vendor-dictionary.controller.ts`; `VendorDictionaryService`, `VendorRecognitionService`, `VendorProposalService`.
-- `vendor/` — danh sách vendor, hồ sơ thuế và ước tính thuế (US-12-09, dữ liệu qua `FinanceApi`);
+- `vendor/` — danh sách vendor, hồ sơ thuế và ước tính thuế (US-12-09, dữ liệu qua `FinanceApi`); NCC chưa có hồ sơ thì route ước tính và `taxEstimate` của thuê bao trả `NO_PROFILE` với số thuế `"0"` (Owner 03/12/2026), `vendorTaxProfileGet` không còn `defaultProfile` (Owner 02/12/2026, thay một phần `QĐ-60b`);
   `vendors.controller.ts`; `VendorQueryService`, `VendorTaxService`.
 - `catalog-entry/` — ứng dụng (US-04-01; `logoUrl` là một link `https://` ≤ 500 ký tự, CHECK ở DB, `null` khi sửa là xóa — đọc cùng câu truy vấn ở danh sách/chi tiết ứng dụng, `requestable-software`, gói và, qua `CatalogApi`, ở `licensing`: phần mềm của tôi, danh sách phần mềm của phòng), IT Admin phụ trách (`QĐ-111g`: người tạo, đọc `responsibleItAdmin`/`needsResponsible`), gợi ý K2 (`k2-recommendation.policy.ts`);
   `applications.controller.ts`; `ApplicationService` (phần kiểm trước khi ghi ở

@@ -123,8 +123,19 @@ describe('operating parameter definitions (US-01-04)', () => {
     }
   });
 
+  it('has no default share of the reserve any more: Finance types the reserve as an amount (budget-lite H1)', () => {
+    expect(defaultValues()).not.toHaveProperty('BUDGET_RESERVE_DEFAULT_PERCENT');
+    expect(definitionOf('BUDGET_RESERVE_DEFAULT_PERCENT')).toBeUndefined();
+  });
+
   it('knows its own keys and nothing else', () => {
     expect(definitionOf('APPROVAL_SLA_WORKING_DAYS')?.unit).toBe('working days');
+    expect(definitionOf('GRANT_SLA_WORKING_DAYS')).toMatchObject({
+      group: 'WORKFLOW',
+      default: 2,
+      unit: 'working days',
+      shape: { kind: 'int', min: 1, max: 30 },
+    });
     expect(definitionOf('TIME_ZONE')).toBeUndefined();
     expect(validateParameterValue('TIME_ZONE', 'UTC', defaultValues())).toEqual({ ok: false, reason: 'UNKNOWN_KEY' });
   });
@@ -144,13 +155,15 @@ const OPTION_LABELS: Record<string, Record<string, string>> = {
 
 const EXPECTED_KEYS = [
   'APPROVAL_SLA_WORKING_DAYS',
+  'GRANT_SLA_WORKING_DAYS',
   'BACKLOG_ALERT_THRESHOLD',
   'SPEND_SUBMISSION_WAIT_WORKING_DAYS',
   'REQUEST_OPEN_NEW_LIMIT',
   'RENEWAL_WINDOW_DAYS',
   'FORECAST_ERROR_THRESHOLD_PERCENT',
-  'BUDGET_RESERVE_DEFAULT_PERCENT',
   'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT',
+  'PURCHASE_INVOICE_CONFIRM_WORKING_DAYS',
+  'FX_CARD_FEE_BP',
   'PERSONNEL_NOTICE_REVIEW_WORKING_DAYS',
   'DEPARTURE_REVOCATION_WORKING_DAYS',
   'TRANSFER_GRACE_WORKING_DAYS',
@@ -233,13 +246,15 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
 
     expect(table).toEqual([
       'APPROVAL_SLA_WORKING_DAYS | Hạn xử lý một bước phê duyệt | WORKFLOW | working days | ngày làm việc',
+      'GRANT_SLA_WORKING_DAYS | Hạn cấp quyền sau khi phê duyệt | WORKFLOW | working days | ngày làm việc',
       'BACKLOG_ALERT_THRESHOLD | Ngưỡng tồn đọng bước phê duyệt | WORKFLOW | steps | bước',
       'SPEND_SUBMISSION_WAIT_WORKING_DAYS | Hạn chờ trình duyệt chi | WORKFLOW | working days | ngày làm việc',
       'REQUEST_OPEN_NEW_LIMIT | Số Request cấp mới tối đa mỗi tuần của một người | WORKFLOW | requests | Request',
       'RENEWAL_WINDOW_DAYS | Cửa sổ gửi Request tiếp tục trước ngày kết thúc | WORKFLOW | days | ngày',
       'FORECAST_ERROR_THRESHOLD_PERCENT | Ngưỡng sai số dự báo chi phí | BUDGET | percent | %',
-      'BUDGET_RESERVE_DEFAULT_PERCENT | Tỷ lệ dự phòng mặc định của ngân sách năm | BUDGET | percent | %',
       'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT | Ngưỡng lệch hóa đơn kho | BUDGET | percent | %',
+      'PURCHASE_INVOICE_CONFIRM_WORKING_DAYS | Hạn Finance ký hóa đơn mua hàng | BUDGET | working days | ngày làm việc',
+      'FX_CARD_FEE_BP | Phí giao dịch ngoại tệ thẻ công ty | BUDGET | basis points | điểm cơ bản',
       'PERSONNEL_NOTICE_REVIEW_WORKING_DAYS | Hạn xử lý thông báo biến động nhân sự | PERSONNEL | working days | ngày làm việc',
       'DEPARTURE_REVOCATION_WORKING_DAYS | Hạn thu hồi quyền sau khi chặn người nghỉ việc | PERSONNEL | working days | ngày làm việc',
       'TRANSFER_GRACE_WORKING_DAYS | Thời gian ân hạn quyền cũ sau điều chuyển | PERSONNEL | working days | ngày làm việc',

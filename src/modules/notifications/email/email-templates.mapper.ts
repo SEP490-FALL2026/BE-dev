@@ -39,6 +39,10 @@ export function renderEmail(
       return renderLoginEmailChangedNotice(english, greeting, payload);
     case 'ACCOUNT_INVITATION':
       return renderInvitation(english, greeting, payload, appPublicUrl);
+    case 'PURCHASE_INVOICE_SIGNING_CODE':
+      return renderPurchaseInvoiceSigningCode(english, greeting, payload);
+    case 'PURCHASE_INVOICE_SIGNED_RECEIPT':
+      return renderPurchaseInvoiceSignedReceipt(english, greeting, payload, appPublicUrl);
     default:
       throw new UnknownEmailTemplateError(String(template));
   }
@@ -223,5 +227,82 @@ function renderLoginEmailChangedNotice(
       'do quản trị viên cập nhật hồ sơ của bạn.\n' +
       'Từ nay hãy đăng nhập bằng địa chỉ mới; mật khẩu và các phiên đang mở của bạn không đổi.' +
       (toPrevious ? '\n\nNếu bạn không yêu cầu thay đổi này, hãy liên hệ quản trị viên.' : ''),
+  };
+}
+
+function str(payload: Record<string, unknown>, key: string): string {
+  return typeof payload[key] === 'string' ? payload[key] : '';
+}
+
+function renderPurchaseInvoiceSigningCode(
+  english: boolean,
+  greeting: string,
+  payload: Record<string, unknown>,
+): RenderedEmail {
+  const code = str(payload, 'code');
+  const number = str(payload, 'vendorInvoiceNumber');
+  const vendor = str(payload, 'vendorName');
+  const amount = str(payload, 'netAmountVnd');
+  const expiresAt = localTime(payload.expiresAt, payload.timeZone, english);
+  if (english) {
+    return {
+      subject: `Verification code to sign invoice ${number}`,
+      text:
+        `${greeting}Your 6-digit verification code to confirm purchase invoice ${number}` +
+        `${vendor ? ` (${vendor})` : ''}${amount ? `, net ${amount} VND` : ''} is: ${code}\n` +
+        `${expiresAt ? `This code expires at ${expiresAt}.\n` : ''}` +
+        'Do not share this code with anyone.',
+    };
+  }
+  return {
+    subject: `Mã xác thực ký hóa đơn ${number}`,
+    text:
+      `${greeting}Mã xác thực 6 số để ký xác nhận hóa đơn ${number}` +
+      `${vendor ? ` (${vendor})` : ''}${amount ? `, số tiền trước thuế ${amount} VND` : ''} là: ${code}\n` +
+      `${expiresAt ? `Mã có hiệu lực đến ${expiresAt}.\n` : ''}` +
+      'Không chia sẻ mã này cho bất kỳ ai.',
+  };
+}
+
+function renderPurchaseInvoiceSignedReceipt(
+  english: boolean,
+  greeting: string,
+  payload: Record<string, unknown>,
+  appPublicUrl: string,
+): RenderedEmail {
+  const invoiceId = str(payload, 'purchaseInvoiceId');
+  const number = str(payload, 'vendorInvoiceNumber');
+  const vendor = str(payload, 'vendorName');
+  const amount = str(payload, 'netAmountVnd');
+  const exchangeSummary = str(payload, 'exchangeSummary');
+  const statement = str(payload, 'statement');
+  const statementVersion = str(payload, 'statementVersion');
+  const signerName = str(payload, 'signerFullName');
+  const signerCode = str(payload, 'signerEmployeeCode');
+  const signerRole = str(payload, 'signerRole') || 'FINANCE';
+  const verifiedEmail = str(payload, 'verifiedEmail');
+  const at = localTime(payload.decidedAt, payload.timeZone, english);
+  const link = `${baseUrl(appPublicUrl)}/purchase-invoices/${encodeURIComponent(invoiceId)}`;
+  if (english) {
+    return {
+      subject: `Signed receipt for purchase invoice ${number}`,
+      text:
+        `${greeting}Purchase invoice ${number}${vendor ? ` (${vendor})` : ''}${amount ? ` — ${amount} VND` : ''} has been confirmed.\n` +
+        `${exchangeSummary ? `Exchange: ${exchangeSummary}\n` : ''}` +
+        `Signer: ${signerName} (${signerCode}, ${signerRole})${at ? ` at ${at}` : ''}\n` +
+        `Statement (${statementVersion}): ${statement}\n` +
+        `Verification code was sent to ${verifiedEmail}.\n` +
+        `View invoice: ${link}`,
+    };
+  }
+  return {
+    subject: `Biên nhận ký xác nhận hóa đơn ${number}`,
+    text:
+      `${greeting}Hóa đơn mua hàng ${number}${vendor ? ` (${vendor})` : ''}${amount ? ` — ${amount} VND` : ''} đã được ký xác nhận.\n` +
+      `${exchangeSummary ? `Tỷ giá: ${exchangeSummary}\n` : ''}` +
+      `Người ký: ${signerName} (${signerCode}, ${signerRole})${at ? ` lúc ${at}` : ''}\n` +
+      `Cam kết (${statementVersion}): ${statement}\n` +
+      `Mã xác thực đã gửi tới ${verifiedEmail}.\n` +
+      `Xem hóa đơn: ${link}`,
   };
 }

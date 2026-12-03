@@ -55,6 +55,7 @@ dựng lại và `scripts/ops/seed.sh` thay mọi nơi gọi chúng. Alias của
   `DEMO_DATASET.PLACEMENT_BACKDATED`): lùi **một ngày** ngày bắt đầu của placement duy nhất của **một** nhân viên dataset (`NV-ITO1`), để điều chuyển ITO → ENG hiệu lực
   ngay ngày seed; từ chối khi nhân viên có nhiều hơn một placement, placement không bắt đầu hôm nay hoặc `days ≠ 1` — Owner duyệt 02/12/2026 (O-4). Module facade
   `OrganizationLocalSeedFacadeModule` chỉ đồ thị seed nạp (gate `module-graph`, `operational-commands`).
+  Với gói `invoice-one-touch` (SPEC §12, D-44): `DemoAccountsApi.readSigningCode(challengeId)` đọc và giải mã mã OTP 6 số từ `email_outbox` bằng `OUTBOX_PAYLOAD_KEY` để seed hoàn tất luồng ký thật qua API mà không gửi thư ra ngoài; và `FinanceApi.recordRates(rows, 'MANUAL')` nạp tỷ giá tham chiếu `MANUAL` cho 10 ngày trước hôm nay (không ghi ngày hôm nay để job VCB ghi được).
 
 **Sai:**
 

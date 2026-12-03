@@ -84,6 +84,15 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   STEP_SLA_ESCALATION: [...STEP, ...REMINDER_NUMBERS, 'holderEmployeeId'],
   STEP_SLA_NO_SUPERIOR: [...STEP, ...REMINDER_NUMBERS, 'holderEmployeeId', 'cause'],
   SPEND_QUEUE_REMINDER: ['requestId', ...REMINDER_NUMBERS, 'cause'],
+  GRANT_SLA_REMINDER: [
+    'requestId',
+    'dueOn',
+    'overdueWorkingDays',
+    'reminderNumber',
+    'departmentId',
+    'beneficiaryCount',
+    'cause',
+  ],
   FINANCE_QUESTION_REMINDER: [...STEP, 'questionId', ...REMINDER_NUMBERS],
   STEP_BACKLOG_ALERT: ['holderEmployeeId', 'openCount', 'threshold', 'oldestAgeWorkingDays'],
   // A step of a request, or a budget version or a renewal that waits for the spending approver (`D-S16`): ids and the year only.
@@ -152,6 +161,8 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   BUDGET_SHARED_POOL_OVER_RESERVE: ['year', 'month'],
   IDLE_SEAT_COST_RATIO_HIGH: ['subscriptionId', 'month', 'ratioPercent'],
   LICENSE_LOT_IDLE_COST_HIGH: ['lotId', 'month', 'ratioPercent'],
+  STOCK_IDLE_TASK_OPENED: ['taskId', 'subjectKind', 'subjectId', 'month', 'dueOn', 'ratioPercent'],
+  STOCK_IDLE_TASK_OVERDUE: ['taskId', 'subjectKind', 'subjectId', 'month', 'dueOn'],
   // The use of the budget of a Cost Center reached 80 or 100 percent of its base (`QĐ-111af`, RV-2): the Cost Center, the year and the threshold, never a figure.
   BUDGET_THRESHOLD_REACHED: ['costCenterId', 'year', 'threshold'],
   // The head of a department is reminded to explain a Cost Center of a quarterly review (`QĐ-111ah`, B-7): on the due day and every Monday until they explain or Finance signs.
@@ -285,6 +296,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   PURCHASE_INVOICE_SUBMITTED: ['purchaseInvoiceId', 'linkKind', 'servicePeriodMonth'],
   PURCHASE_INVOICE_CONFIRMED: ['purchaseInvoiceId', 'linkKind', 'servicePeriodMonth'],
   PURCHASE_INVOICE_RETURNED: ['purchaseInvoiceId', 'linkKind', 'servicePeriodMonth'],
+  PURCHASE_INVOICE_CONFIRM_OVERDUE: ['purchaseInvoiceId', 'linkKind', 'servicePeriodMonth', 'dueOn'],
   // The list of software of a department (`QĐ-110s`, `QĐ-110t`).
   DEPARTMENT_SOFTWARE_PROPOSED: ['proposalId', 'departmentId', 'applicationId', 'planId'],
   DEPARTMENT_SOFTWARE_PROPOSAL_DECIDED: ['proposalId', 'departmentId', 'applicationId', 'planId', 'decision', 'reason'],

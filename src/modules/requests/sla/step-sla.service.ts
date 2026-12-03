@@ -1,15 +1,23 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { type BusinessDate } from '../../../core/business-date';
-import { isWorkingDay, wallClockAt } from '../../../core/working-days';
+import { isWorkingDay, wallClockAt, workingDaysBetween } from '../../../core/working-days';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import { describeForOperator, traceForOperator } from '../../../infrastructure/observability/operator-error';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import {
+  grantDueAt,
+  grantDueOn,
+  grantStanding,
+  grantStartOf,
+  isGrantSubject,
+} from '../access-request/access-request.policy';
 import { ReminderWriter } from './reminder-writer.service';
 import { SlaRecipientFactsService } from './sla-recipient-facts.service';
 import { SlaSubjectRepo, type CandidateCursor } from './sla-subject.repo';
 import {
+  grantRecipientsOf,
   isReminderDue,
   queueRecipientsOf,
   recipientsOf,
@@ -24,12 +32,14 @@ export interface SlaSweepResult {
   workingDay: boolean;
   stepsReminded: number;
   queueReminded: number;
+  grantsReminded: number;
   failed: number;
 }
 
 /** How many candidates a page of a pass reads. */
 const PAGE = 200;
 const QUEUE_PARAMETER = 'SPEND_SUBMISSION_WAIT_WORKING_DAYS';
+const GRANT_PARAMETER = 'GRANT_SLA_WORKING_DAYS';
 
 /**
  * The reminders of the steps and of the queue of the head, one pass (`US-05-09`, `US-05-06` AC-10, `FR-3.8`, `FR-3.21`). On a
@@ -52,8 +62,14 @@ export class StepSlaService {
     private readonly parameters: OperatingParametersApi,
   ) {}
 
-  async sweep(now: Date = new Date()): Promise<SlaSweepResult> {
-    const result: SlaSweepResult = { workingDay: false, stepsReminded: 0, queueReminded: 0, failed: 0 };
+  async sweep(now: Date = new Date(), options?: { includeGrants?: boolean }): Promise<SlaSweepResult> {
+    const result: SlaSweepResult = {
+      workingDay: false,
+      stepsReminded: 0,
+      queueReminded: 0,
+      grantsReminded: 0,
+      failed: 0,
+    };
     const organization = await this.organizationReads.getOrganization();
     if (!organization) return result;
     const today = await this.organizationReads.businessToday(now);
@@ -64,12 +80,14 @@ export class StepSlaService {
     const context = { now, today, timeZone: organization.timeZone, correlationId };
     const steps = await this.sweepSteps(context);
     const queue = await this.sweepQueue(context);
+    const grants = options?.includeGrants === false ? { reminded: 0, failed: 0 } : await this.sweepGrants(context);
 
     return {
       workingDay: true,
       stepsReminded: steps.reminded,
       queueReminded: queue.reminded,
-      failed: steps.failed + queue.failed,
+      grantsReminded: grants.reminded,
+      failed: steps.failed + queue.failed + grants.failed,
     };
   }
 
@@ -191,6 +209,85 @@ export class StepSlaService {
         standing,
         recipients: queueRecipientsOf(people),
         correlationId: context.correlationId,
+      });
+    });
+  }
+
+  private async sweepGrants(context: PassContext): Promise<{ reminded: number; failed: number }> {
+    let reminded = 0;
+    let failed = 0;
+    let calendar: SlaCalendar | null = null;
+    let after: CandidateCursor | null = null;
+    for (;;) {
+      const page = await this.subjects.grantCandidates(context.today, after, PAGE);
+      if (page.length === 0) return { reminded, failed };
+      calendar ??= await this.calendarFrom(page[0].submittedAt, context);
+      const starts = page.map((candidate) =>
+        grantStartOf({
+          requestState: candidate.state,
+          submittedAt: candidate.submittedAt,
+          steps: candidate.steps,
+        }),
+      );
+      const slaDays = await this.parameters.getValuesAt(GRANT_PARAMETER, starts);
+      for (const [index, candidate] of page.entries()) {
+        const startDay = wallClockAt(starts[index], context.timeZone).date;
+        const dueOn = grantDueOn(startDay, slaDays[index] as number, calendar.nonWorkingDates);
+        const standing = grantStanding(dueOn, context.today, calendar.nonWorkingDates);
+        if (!standing.late) continue;
+        try {
+          if (await this.remindGrant(candidate.requestId, calendar, context)) reminded += 1;
+        } catch (error) {
+          failed += 1;
+          this.logger.error(
+            `The reminder of an overdue grant failed (request ${candidate.requestId}): ${describeForOperator(error)}`,
+            traceForOperator(error),
+          );
+        }
+      }
+      const last = page[page.length - 1];
+      after = { at: last.submittedAt, id: last.requestId };
+    }
+  }
+
+  private async remindGrant(requestId: string, calendar: SlaCalendar, context: PassContext): Promise<boolean> {
+    return this.runner.run(async (tx) => {
+      const request = await this.subjects.lockGrantRequest(tx, requestId);
+      if (!request || !isGrantSubject(request.state, request.type)) return false;
+      const startAt = grantStartOf({
+        requestState: request.state,
+        submittedAt: request.submittedAt,
+        steps: request.steps,
+      });
+      const slaDays = (await this.parameters.getValuesAt(GRANT_PARAMETER, [startAt], tx))[0] as number;
+      const startDay = wallClockAt(startAt, context.timeZone).date;
+      const dueOn = grantDueOn(startDay, slaDays, calendar.nonWorkingDates);
+      const standing = grantStanding(dueOn, context.today, calendar.nonWorkingDates);
+      if (!standing.late || !isWorkingDay(context.today, calendar.nonWorkingDates)) return false;
+
+      const people = await this.facts.forGrant(tx, { departmentId: request.departmentId });
+
+      return this.writer.write(tx, {
+        organizationId: request.organizationId,
+        requestId: request.requestId,
+        subjectKind: 'GRANT',
+        subjectId: request.requestId,
+        stepKind: null,
+        today: context.today,
+        holderEmployeeId: null,
+        standing: {
+          dueAt: grantDueAt(dueOn, context.timeZone),
+          ageWorkingDays: workingDaysBetween(startDay, context.today, calendar.nonWorkingDates),
+          overdueWorkingDays: standing.overdueWorkingDays,
+          overdue: true,
+        },
+        recipients: grantRecipientsOf(people),
+        correlationId: context.correlationId,
+        grant: {
+          dueOn,
+          departmentId: request.departmentId,
+          beneficiaryCount: request.beneficiaryCount,
+        },
       });
     });
   }

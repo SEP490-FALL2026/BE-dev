@@ -104,7 +104,11 @@ const page = <T extends z.ZodType>(item: T) =>
 
 const stageSchema = z.enum(['NOT_SUBMITTED', 'RESERVE_CONFIRMATION', 'BLOCKED']);
 const budgetOutcomeSchema = z.enum(['WITHIN_BASE', 'USES_RESERVE', 'BLOCKED']);
-const blockReasonSchema = z.enum(['PRICE_EXPIRED', 'NO_APPROVED_BUDGET', 'OVER_RESERVE']);
+const blockReasonSchema = z
+  .enum(['PRICE_EXPIRED', 'NO_APPROVED_BUDGET', 'OVER_RESERVE', 'RESERVE_DRAW_OVER_CAP'])
+  .describe(
+    'RESERVE_DRAW_OVER_CAP: the part taken from the reserve is over 20 % of it. Judged only on the first check of a request (submission, batch; sent again after a return only if it never passed one), never on a decision or a confirmation.',
+  );
 
 /** A request waiting in the queue of the head: what it is, what it costs, and why it is not yet sent, never a budget figure. */
 export const queueItemSchema = z.strictObject({
@@ -128,6 +132,14 @@ export const queueItemSchema = z.strictObject({
   blockedReasons: z.array(blockReasonSchema).max(3),
   /** How much it is over the base (uses the reserve) or over the reserve (blocked for that), in the reporting currency; never what is left. */
   overBy: money.nullable(),
+  reserveDraw: money
+    .nullable()
+    .describe(
+      'What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did.',
+    ),
+  reserveDrawCap: money
+    .nullable()
+    .describe('20 % of the reserve that first check read, rounded down to the minor unit; null when reserveDraw is.'),
   /** The price is there: it can be sent on. */
   readyToSubmit: z.boolean(),
   updatedAt: z.iso.datetime(),
@@ -157,7 +169,14 @@ export const submitResultSchema = z.strictObject({
   requestId: z.uuid(),
   outcome: z.enum(['SENT_TO_APPROVER', 'AWAITING_RESERVE_CONFIRMATION', 'STOPPED']),
   stopReason: z
-    .enum(['PRICE_EXPIRED', 'NO_APPROVED_BUDGET', 'OVER_RESERVE', 'PRICE_MISSING', 'REPLY_NOTE_REQUIRED'])
+    .enum([
+      'PRICE_EXPIRED',
+      'NO_APPROVED_BUDGET',
+      'OVER_RESERVE',
+      'RESERVE_DRAW_OVER_CAP',
+      'PRICE_MISSING',
+      'REPLY_NOTE_REQUIRED',
+    ])
     .nullable(),
   /** `APPLIED`: the confirmation was kept and the spend step opened; `IGNORED`: it was given for a request that does not use the reserve; `NOT_GIVEN`. */
   reserveConfirmation: z.enum(['APPLIED', 'IGNORED', 'NOT_GIVEN']),
@@ -186,6 +205,7 @@ export const batchItemSchema = z.strictObject({
       'PRICE_EXPIRED',
       'NO_APPROVED_BUDGET',
       'OVER_RESERVE',
+      'RESERVE_DRAW_OVER_CAP',
       'PRICE_MISSING',
       'STALE_COST_EVIDENCE',
       'CLOSED_OR_EXPIRED_BUDGET_PERIOD',

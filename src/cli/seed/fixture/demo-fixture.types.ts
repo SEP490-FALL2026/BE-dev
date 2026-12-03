@@ -230,7 +230,7 @@ export interface DemoCycle {
 export interface DemoBudget {
   department: string;
   /**
-   * The amount of `BM-10` and the base of the version; the reserve is the default share of it (10 %) the server works out. For a department with
+   * The amount of `BM-10` and the base of the version; the seed types the reserve as an amount, the share `reserve` names or 10 % of the base. For a department with
    * a `light` it is only the value the day does not decide: the base is counted from the day of the seed (`baseFor`, SPEC S24).
    */
   base: string;
@@ -241,7 +241,7 @@ export interface DemoBudget {
    * department, in the order the fixture sends them, gets the outcome its target names (within the base, using the reserve, blocked).
    */
   tight?: true;
-  /** Finance sets the reserve to this share of the base (default: the server's) and gives the reason, which carries the tag of the dataset. */
+  /** Finance types the reserve as this share of the base (default: the seed's 10 %) and gives the reason, which carries the tag of the dataset. A department whose version is built from the baseline types none: 0. */
   reserve?: { percent: number; reason: string };
   note?: string;
 }
@@ -311,6 +311,15 @@ export interface DemoInvoice {
   target: 'SUBMITTED' | 'CONFIRMED' | 'RETURNED';
   /** The IT Admin who sends it, when it is not the one who answers for the subscription or the lot. */
   responsible?: string;
+  /** Optional non-deductible tax in VND (e.g., GTGT 10% on W9-INV-11). */
+  nonDeductibleTaxAmount?: string;
+  /** Optional foreign-currency exchange block (e.g., USD on W9-INV-12 using seeded MANUAL rate table). */
+  exchange?: {
+    currency: string;
+    rate: string;
+    unitPriceAmount: string;
+    netOriginalAmount: string;
+  };
   /** What the reader finds: none ⟹ the PDF is read by nobody (no reading is asked). */
   reading?: DemoInvoiceReading;
 }

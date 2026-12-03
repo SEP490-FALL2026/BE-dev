@@ -5,6 +5,7 @@ import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-
 import { READABLE_CANCEL_CAUSES } from './group-request.types';
 import { checklistBodySchema } from '../../policies/public/policy-checklist.types';
 import { LIMIT_EXEMPTIONS, MAX_CROSS_CHECK_CANDIDATES } from './access-request.types';
+import { NO_PROFILE_NULL, NO_PROFILE_ZERO } from '../../../infrastructure/http/dto/no-tax-profile-docs';
 
 /**
  * Why a request was left out of the limits (`QĐ-110q`: `TRANSFER_GRACE`, the person asked again in the grace of a transfer for software they hold: left out of
@@ -109,17 +110,41 @@ const needDecisionSchema = z.strictObject({
 export const moneySchema = z.strictObject({ amount: z.string(), currency: z.string() });
 /** What the request costs: no amount for internal software, a priced amount, or a missing price with its reason. */
 
-/** What a request costs, estimated before tax and after, as the preview and the approver's card show it. */
+/**
+ * What a request costs, estimated before tax and after, as the preview, assessment and approver's card show it.
+ * Always present (Owner 03/12/2026): `NO_PROFILE` has zero tax and totals equal to `preTax`; `NO_PRICE` (missing price)
+ * and `NOT_APPLICABLE` (internal software) have `taxGroup: null` and every amount `"0"` in VND.
+ */
 export const costEstimateSchema = z.strictObject({
-  label: z.enum(['ESTIMATE', 'ESTIMATE_NO_PROFILE']),
-  basis: z.enum(['PROFILE', 'DEFAULT_NO_PROFILE']),
-  taxGroup: z.string(),
-  preTax: moneySchema,
-  tax: moneySchema,
-  deductibleTax: moneySchema,
-  nonDeductibleTax: moneySchema,
-  estimatedCost: moneySchema,
-  totalPayable: moneySchema,
+  label: z.enum(['ESTIMATE', 'NO_PROFILE', 'NO_PRICE', 'NOT_APPLICABLE']),
+  basis: z.enum(['PROFILE', 'NO_PROFILE', 'NO_PRICE', 'NOT_APPLICABLE']).meta({
+    description:
+      'PROFILE: estimated by the profile Finance declared. NO_PROFILE: vendor has no tax profile, tax amounts are "0" and estimatedCost/totalPayable equal preTax (show "no tax profile, estimate 0"). NO_PRICE: request has no price yet (pricing.status = MISSING), every amount is "0" (show "no price", never "0 ₫"). NOT_APPLICABLE: internal software (pricing.status = NOT_APPLICABLE), every amount is "0" (show "internal software, no cost").',
+  }),
+  taxGroup: z
+    .string()
+    .nullable()
+    .meta({
+      description: `The tax group of the profile; ${NO_PROFILE_NULL} Also null when basis is NO_PRICE or NOT_APPLICABLE.`,
+    }),
+  preTax: moneySchema.meta({ description: 'The price before tax; "0" VND when basis is NO_PRICE or NOT_APPLICABLE.' }),
+  tax: moneySchema.meta({
+    description: `The estimated tax; ${NO_PROFILE_ZERO} Also "0" when basis is NO_PRICE or NOT_APPLICABLE.`,
+  }),
+  deductibleTax: moneySchema.meta({
+    description: `The deductible part of the tax; ${NO_PROFILE_ZERO} Also "0" when basis is NO_PRICE or NOT_APPLICABLE.`,
+  }),
+  nonDeductibleTax: moneySchema.meta({
+    description: `The part of the tax that is a real cost; ${NO_PROFILE_ZERO} Also "0" when basis is NO_PRICE or NOT_APPLICABLE.`,
+  }),
+  estimatedCost: moneySchema.meta({
+    description:
+      'The price before tax plus the non-deductible tax; equal to preTax when basis is NO_PROFILE, and "0" VND when basis is NO_PRICE or NOT_APPLICABLE.',
+  }),
+  totalPayable: moneySchema.meta({
+    description:
+      'The price before tax plus the estimated tax; equal to preTax when basis is NO_PROFILE, and "0" VND when basis is NO_PRICE or NOT_APPLICABLE.',
+  }),
 });
 /**
  * What a request costs by the year, before tax (`QĐ-111j`, `QĐ-111k`): the months that begin in the year it is judged in, and the part of
@@ -272,11 +297,29 @@ export const requestSchema = z.strictObject({
         'REFUSED',
       ]),
       /** Why the request is blocked, every reason that applies; empty unless the stage is `BLOCKED`. */
-      blockedReasons: z.array(z.enum(['PRICE_EXPIRED', 'NO_APPROVED_BUDGET', 'OVER_RESERVE', 'PRICE_MISSING'])).max(3),
+      blockedReasons: z
+        .array(
+          z
+            .enum(['PRICE_EXPIRED', 'NO_APPROVED_BUDGET', 'OVER_RESERVE', 'RESERVE_DRAW_OVER_CAP', 'PRICE_MISSING'])
+            .describe(
+              'RESERVE_DRAW_OVER_CAP: the part taken from the reserve is over 20 % of it. Judged only on the first check of a request (submission, batch; sent again after a return only if it never passed one), never on a decision or a confirmation.',
+            ),
+        )
+        .max(3),
       /** How far over the base (it waits for the reserve to be confirmed) or over the reserve (blocked for that); null otherwise. */
       overBy: moneySchema.nullable(),
       /** What the spending approver wrote when they refused the request. */
       refusalReason: z.string().nullable(),
+      reserveDraw: moneySchema
+        .nullable()
+        .describe(
+          'What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did. Given on the read of one request to the one who asked, the head, the spending approver and Finance; null to anyone else (an IT Admin never reads a figure of a budget) and in the answer of an action.',
+        ),
+      reserveDrawCap: moneySchema
+        .nullable()
+        .describe(
+          '20 % of the reserve that first check read, rounded down to the minor unit; null when reserveDraw is.',
+        ),
     })
     .nullable(),
   /** The fiscal year the cost is charged to: a provisional year from today until the spend is decided; null for internal software. */

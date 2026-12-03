@@ -49,6 +49,7 @@ describe('budgets over HTTP: the versions Finance builds (integration, real Post
 
       const version = h.dataOf<{ version: VersionWire }>(response).version;
       expect(version).not.toHaveProperty('kind');
+      expect(version).not.toHaveProperty('defaultReserve');
       expect(version).toMatchObject({
         state: 'DRAFT',
         number: 1,
@@ -56,8 +57,7 @@ describe('budgets over HTTP: the versions Finance builds (integration, real Post
         base: { amount: '60000000' },
         reserve: { amount: '20000000' },
         total: { amount: '80000000' },
-        reservePercent: 10,
-        defaultReserve: { amount: '6000000' },
+        reservePercent: null,
         reserveReason: 'The plan buys more in the autumn',
         costCenter: { id: department.unitId },
       });
@@ -121,6 +121,45 @@ describe('budgets over HTTP: the versions Finance builds (integration, real Post
       expect(h.codeOf(missing)).toBe('BUDGET.PROPOSAL_NOT_FOUND');
       expect(h.codeOf(noProposal)).toBe('VALIDATION_ERROR');
     });
+
+    it('UT F16-UTCID07: refuses creating a version with 409 FINANCE.SETUP_INCOMPLETE when the Cost Center is retired, and writes nothing', async () => {
+      const { proposal, department } = await waiting();
+      await request(h.server())
+        .post(`/api/v1/cost-centers/${department.unitId}/deactivate`)
+        .set(h.as(h.finance))
+        .expect(200);
+      const before = await h.budgetRows('budget_versions');
+
+      const refused = await h
+        .createVersion({
+          proposalId: proposal.id,
+          base: h.money(1),
+          reserve: h.money(0),
+          reserveReason: 'Retired center',
+        })
+        .expect(409);
+
+      expect(h.codeOf(refused)).toBe('FINANCE.SETUP_INCOMPLETE');
+      expect(await h.budgetRows('budget_versions')).toBe(before);
+    });
+
+    it('UT F16-UTCID08: refuses creating a baseline version with 404 BUDGET.COST_CENTER_NOT_FOUND when costCenterId does not exist, and writes nothing', async () => {
+      const before = await h.budgetRows('budget_versions');
+
+      const refused = await h
+        .createVersion({
+          source: 'BASELINE',
+          costCenterId: '00000000-0000-4000-8000-000000000000',
+          year: h.next,
+          base: h.money(1),
+          reserve: h.money(0),
+          reserveReason: 'Unknown cost center',
+        })
+        .expect(404);
+
+      expect(h.codeOf(refused)).toBe('BUDGET.COST_CENTER_NOT_FOUND');
+      expect(await h.budgetRows('budget_versions')).toBe(before);
+    });
   });
 
   describe('one amount for the whole year (QĐ-111ac)', () => {
@@ -164,67 +203,49 @@ describe('budgets over HTTP: the versions Finance builds (integration, real Post
   });
 
   describe('the figures, the files and the ceiling of a version (QĐ-111ac, T-BG2)', () => {
-    it('fills the base in with what is carried over (zero while nothing tells it) and takes the reserve as a share or an amount, not both', async () => {
+    it('fills the base in with what is carried over (zero while nothing tells it) and leaves a reserve of 0 when none is typed; a share is no field any more (budget-lite H1, AC-1, AC-2)', async () => {
       const { proposal } = await waiting();
 
-      const both = await h
-        .createVersion({ proposalId: proposal.id, reserve: h.money(1), reservePercent: 10 })
-        .expect(422);
+      const shared = await h.createVersion({ proposalId: proposal.id, reservePercent: 10 }).expect(422);
       const filled = h.dataOf<{ version: VersionWire & { carriedOverNextYear: { amount: string } } }>(
-        await h.createVersion({ proposalId: proposal.id, reservePercent: 15 }).expect(201),
+        await h.createVersion({ proposalId: proposal.id }).expect(201),
       ).version;
-      const shared = h.dataOf<{ version: VersionWire }>(
-        await h.updateVersion(filled.id, { base: h.money(1_000_000), reservePercent: 20 }).expect(200),
-      ).version;
+      const edited = await h.updateVersion(filled.id, { reservePercent: 20 }).expect(422);
 
-      expect(h.codeOf(both)).toBe('VALIDATION_ERROR');
-      expect(filled).toMatchObject({ base: { amount: '0' }, carriedOverNextYear: { amount: '0' }, reservePercent: 15 });
-      // The share Finance chose is told back as it was given, and the default reserve is the one of the organization (10 %), not the chosen one.
-      expect(shared).toMatchObject({
-        reserve: { amount: '200000' },
-        reservePercent: 20,
-        defaultReserve: { amount: '100000' },
-        reserveReason: null,
+      expect(h.codeOf(shared)).toBe('VALIDATION_ERROR');
+      expect(h.codeOf(edited)).toBe('VALIDATION_ERROR');
+      expect(filled).toMatchObject({
+        base: { amount: '0' },
+        carriedOverNextYear: { amount: '0' },
+        reserve: { amount: '0' },
+        reservePercent: null,
       });
+      expect(filled).not.toHaveProperty('defaultReserve');
     });
 
-    it('asks a reason when the share of the reserve is not the default of the organization, however it was chosen: sending 20 % with none is 422 BUDGET.RESERVE_REASON_REQUIRED, and nothing is written (QĐ-100h, FR-5.15(2); FIX-LB3 LBG-02)', async () => {
+    it('sends a reserve of any amount with no reason: 30 million on a base of 200 million (budget-lite H1, AC-1)', async () => {
       const { proposal } = await waiting();
       const version = h.dataOf<{ version: VersionWire }>(
-        await h.createVersion({ proposalId: proposal.id, base: h.money(1_000_000), reservePercent: 15 }).expect(201),
+        await h
+          .createVersion({ proposalId: proposal.id, base: h.money(200_000_000), reserve: h.money(30_000_000) })
+          .expect(201),
       ).version;
-      await h.updateVersion(version.id, { reservePercent: 20 }).expect(200);
 
-      const refused = await h.sendVersion(version.id).expect(422);
+      const sent = h.dataOf<{ version: VersionWire }>(await h.sendVersion(version.id).expect(200)).version;
 
-      expect(h.codeOf(refused)).toBe('BUDGET.RESERVE_REASON_REQUIRED');
-      expect(await stateOf(version.id)).toBe('DRAFT');
-      expect(await proposalState(proposal.id)).toBe('SUBMITTED');
-      await h.updateVersion(version.id, { reserveReason: 'The plan buys more in the autumn' }).expect(200);
-      expect(h.dataOf<{ version: VersionWire }>(await h.sendVersion(version.id).expect(200)).version).toMatchObject({
-        state: 'SENT',
-        reserve: { amount: '200000' },
-        reserveReason: 'The plan buys more in the autumn',
-      });
+      expect(sent).toMatchObject({ state: 'SENT', reserve: { amount: '30000000' }, reserveReason: null });
     });
 
-    it('asks a reason at the creation too, and none when the share given is the default itself', async () => {
-      const unshared = await waiting();
-      const atDefault = await waiting();
-      const different = h.dataOf<{ version: VersionWire }>(
-        await h
-          .createVersion({ proposalId: unshared.proposal.id, base: h.money(2_000_000), reservePercent: 15 })
-          .expect(201),
-      ).version;
-      const same = h.dataOf<{ version: VersionWire }>(
-        await h
-          .createVersion({ proposalId: atDefault.proposal.id, base: h.money(2_000_000), reservePercent: 10 })
-          .expect(201),
+    it('sends a version with no reserve at all: the department then has none (budget-lite H1)', async () => {
+      const { proposal } = await waiting();
+      const version = h.dataOf<{ version: VersionWire }>(
+        await h.createVersion({ proposalId: proposal.id, base: h.money(2_000_000) }).expect(201),
       ).version;
 
-      expect(h.codeOf(await h.sendVersion(different.id).expect(422))).toBe('BUDGET.RESERVE_REASON_REQUIRED');
-      expect(same).toMatchObject({ reserve: { amount: '200000' }, defaultReserve: { amount: '200000' } });
-      await h.sendVersion(same.id).expect(200);
+      expect(version).toMatchObject({ reserve: { amount: '0' }, total: { amount: '2000000' } });
+      expect(h.dataOf<{ version: VersionWire }>(await h.sendVersion(version.id).expect(200)).version.state).toBe(
+        'SENT',
+      );
     });
 
     it('saves a draft with no file, and sends it only with one: 422 BUDGET_VERSION.ATTACHMENT_REQUIRED, nothing is written', async () => {
@@ -277,25 +298,120 @@ describe('budgets over HTTP: the versions Finance builds (integration, real Post
         );
       }
     });
+
+    it('UT F16-UTCID05: sends a version with 200 (SENT) when the sum of versions in the year equals the exact available ceiling', async () => {
+      const year = h.next + 3;
+      await h.openedCycle(year);
+      await h.ctx.sql.query(
+        `UPDATE budget_cycles SET annual_ceiling_minor = 2000000000, shared_pool_reserve_minor = 200000000 WHERE year = $1`,
+        [year],
+      );
+      try {
+        const first = await waiting(undefined, year);
+        const firstVersion = h.dataOf<{ version: VersionWire }>(
+          await h
+            .createVersion({
+              proposalId: first.proposal.id,
+              base: h.money(700_000_000),
+              reserve: h.money(100_000_000),
+              reserveReason: 'First unit',
+            })
+            .expect(201),
+        ).version;
+        await h.sendVersion(firstVersion.id).expect(200);
+
+        const second = await waiting(undefined, year);
+        const secondVersion = h.dataOf<{ version: VersionWire }>(
+          await h
+            .createVersion({
+              proposalId: second.proposal.id,
+              base: h.money(900_000_000),
+              reserve: h.money(100_000_000),
+              reserveReason: 'Exact available ceiling',
+            })
+            .expect(201),
+        ).version;
+
+        const sent = h.dataOf<{ version: VersionWire }>(await h.sendVersion(secondVersion.id).expect(200)).version;
+
+        expect(sent.state).toBe('SENT');
+        expect(await stateOf(secondVersion.id)).toBe('SENT');
+      } finally {
+        await h.ctx.sql.query(
+          `UPDATE budget_cycles SET annual_ceiling_minor = 100000000000000, shared_pool_reserve_minor = 0 WHERE year = $1`,
+          [year],
+        );
+      }
+    });
+
+    it('UT F16-UTCID06: refuses sending a version with 409 BUDGET_VERSION.OVER_CEILING when over the available ceiling by 1 minor unit, leaving it DRAFT and writing nothing', async () => {
+      const year = h.next + 4;
+      await h.openedCycle(year);
+      await h.ctx.sql.query(
+        `UPDATE budget_cycles SET annual_ceiling_minor = 2000000000, shared_pool_reserve_minor = 200000000 WHERE year = $1`,
+        [year],
+      );
+      try {
+        const first = await waiting(undefined, year);
+        const firstVersion = h.dataOf<{ version: VersionWire }>(
+          await h
+            .createVersion({
+              proposalId: first.proposal.id,
+              base: h.money(700_000_000),
+              reserve: h.money(100_000_000),
+              reserveReason: 'First unit',
+            })
+            .expect(201),
+        ).version;
+        await h.sendVersion(firstVersion.id).expect(200);
+
+        const second = await waiting(undefined, year);
+        const secondVersion = h.dataOf<{ version: VersionWire }>(
+          await h
+            .createVersion({
+              proposalId: second.proposal.id,
+              base: h.money(900_000_001),
+              reserve: h.money(100_000_000),
+              reserveReason: 'Over by 1 minor unit',
+            })
+            .expect(201),
+        ).version;
+
+        const refused = await h.sendVersion(secondVersion.id).expect(409);
+
+        expect(h.codeOf(refused)).toBe('BUDGET_VERSION.OVER_CEILING');
+        expect(h.detailsOf(refused)).toMatchObject({ overBy: '1', availableMinor: '1800000000' });
+        expect(await stateOf(secondVersion.id)).toBe('DRAFT');
+        expect(await proposalState(second.proposal.id)).toBe('SUBMITTED');
+      } finally {
+        await h.ctx.sql.query(
+          `UPDATE budget_cycles SET annual_ceiling_minor = 100000000000000, shared_pool_reserve_minor = 0 WHERE year = $1`,
+          [year],
+        );
+      }
+    });
   });
 
-  describe('the reserve that is the default share of the base (B-M3)', () => {
-    it('follows the base when only the base is changed, so it stays the default and asks for no reason', async () => {
+  describe('the reserve Finance types stays when the base moves (budget-lite H1, AC-2)', () => {
+    it('keeps 30 million when the base goes from 200 to 220 million', async () => {
       const { proposal } = await waiting();
-      const made = await h.createVersion({ proposalId: proposal.id, base: h.money(60_000_000) }).expect(201);
-      const version = h.dataOf<{ version: VersionWire }>(made).version;
-      const before = BigInt(version.reserve.amount);
-      expect(before).toBe((BigInt(version.base.amount) * BigInt(version.reservePercent)) / 100n);
+      const version = h.dataOf<{ version: VersionWire }>(
+        await h
+          .createVersion({ proposalId: proposal.id, base: h.money(200_000_000), reserve: h.money(30_000_000) })
+          .expect(201),
+      ).version;
 
-      const response = await h.updateVersion(version.id, { base: h.money(50_000_000) }).expect(200);
+      const response = await h.updateVersion(version.id, { base: h.money(220_000_000) }).expect(200);
 
-      const after = h.dataOf<{ version: VersionWire }>(response).version;
-      expect(BigInt(after.reserve.amount)).toBe((50_000_000n * BigInt(after.reservePercent)) / 100n);
-      expect(after.reserveReason).toBeNull();
+      expect(h.dataOf<{ version: VersionWire }>(response).version).toMatchObject({
+        base: { amount: '220000000' },
+        reserve: { amount: '30000000' },
+        total: { amount: '250000000' },
+      });
       await h.sendVersion(version.id).expect(200);
     });
 
-    it('stays as it was when it is not the default, and when the reserve is given together with the base', async () => {
+    it('stays as it was, and changes when the reserve is given together with the base', async () => {
       const { proposal } = await waiting();
       const version = await h.built(proposal.id);
 

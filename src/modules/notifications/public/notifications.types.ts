@@ -1,5 +1,10 @@
 export type EmailTemplate =
-  'ACCOUNT_INVITATION' | 'PASSWORD_RESET' | 'PASSWORD_CHANGED_NOTICE' | 'LOGIN_EMAIL_CHANGED_NOTICE';
+  | 'ACCOUNT_INVITATION'
+  | 'PASSWORD_RESET'
+  | 'PASSWORD_CHANGED_NOTICE'
+  | 'LOGIN_EMAIL_CHANGED_NOTICE'
+  | 'PURCHASE_INVOICE_SIGNING_CODE'
+  | 'PURCHASE_INVOICE_SIGNED_RECEIPT';
 export type EmailOutboxStatus = 'PENDING' | 'SENDING' | 'SENT' | 'FAILED' | 'CANCELLED';
 
 export interface EnqueueEmailInput {
@@ -73,6 +78,7 @@ export const IN_APP_NOTIFICATION_CODES = [
   'STEP_SLA_ESCALATION',
   'STEP_SLA_NO_SUPERIOR',
   'SPEND_QUEUE_REMINDER',
+  'GRANT_SLA_REMINDER',
   // Read only — nothing writes it any more.
   'FINANCE_QUESTION_REMINDER',
   'STEP_BACKLOG_ALERT',
@@ -137,6 +143,9 @@ export const IN_APP_NOTIFICATION_CODES = [
   'BUDGET_SHARED_POOL_OVER_RESERVE',
   'IDLE_SEAT_COST_RATIO_HIGH',
   'LICENSE_LOT_IDLE_COST_HIGH',
+  // The idle cost of an ended month over 10 percent opened a stock task for the IT Admin who answers (budget-lite H5), or the open task is past its due day: the task, the subject, the month, the due day and the share; never a figure of money.
+  'STOCK_IDLE_TASK_OPENED',
+  'STOCK_IDLE_TASK_OVERDUE',
   // The use of the budget of a Cost Center reached 80 or 100 percent of its base (`QĐ-111af`, RV-2): told once each time to the head of the department and Finance; the Cost Center, the year and the threshold, never a figure.
   'BUDGET_THRESHOLD_REACHED',
   // The head of a department is reminded to explain a Cost Center of a quarterly review (`QĐ-111ah`, B-7): on the due day and every Monday until they explain or Finance signs; the period, the Cost Center and the due day, never a figure.
@@ -207,6 +216,7 @@ export const IN_APP_NOTIFICATION_CODES = [
   'PURCHASE_INVOICE_SUBMITTED',
   'PURCHASE_INVOICE_CONFIRMED',
   'PURCHASE_INVOICE_RETURNED',
+  'PURCHASE_INVOICE_CONFIRM_OVERDUE',
   'DEPARTMENT_SOFTWARE_PROPOSED',
   'DEPARTMENT_SOFTWARE_PROPOSAL_DECIDED',
   // Read only — nothing writes it any more.

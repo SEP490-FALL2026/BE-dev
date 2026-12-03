@@ -1,3 +1,4 @@
+import type { PurchaseInvoiceDecisionRecord, PurchaseInvoiceExchangeRecord } from '../../../generated/prisma/client';
 import { fromDateColumn } from '../../../core/business-date';
 import { DONG, formatAmount } from '../../../core/money/money';
 import type { PurchaseInvoiceFlag } from './labels/purchase-invoice-labels.policy';
@@ -15,7 +16,10 @@ export const dongView = (minor: bigint) => ({ amount: formatAmount(minor, 0), cu
 
 const monthOf = (day: string): string => day.slice(0, 7);
 
-export function toSummary(row: PurchaseInvoiceRow): PurchaseInvoiceSummaryWire {
+export function toSummary(
+  row: PurchaseInvoiceRow,
+  confirmDue: { confirmDueOn: string | null; confirmOverdue: boolean } = { confirmDueOn: null, confirmOverdue: false },
+): PurchaseInvoiceSummaryWire {
   return {
     id: row.id,
     state: row.state,
@@ -37,6 +41,8 @@ export function toSummary(row: PurchaseInvoiceRow): PurchaseInvoiceSummaryWire {
     submittedBy: { employeeId: row.submittedByEmployeeId },
     submittedAt: row.submittedAt.toISOString(),
     decidedAt: row.decidedAt?.toISOString() ?? null,
+    confirmDueOn: confirmDue.confirmDueOn,
+    confirmOverdue: confirmDue.confirmOverdue,
   };
 }
 
@@ -47,14 +53,17 @@ export function toDetail(
     resubmittedAsId: string | null;
     originalMinorUnits: number;
     poolFigures?: { expectedMinor: bigint | null; varianceMinor: bigint } | null;
+    confirmDue?: { confirmDueOn: string | null; confirmOverdue: boolean };
+    decisionRecord?: PurchaseInvoiceDecisionRecord | null;
+    legacyActor?: { fullName: string; employeeCode: string } | null;
+    exchangeRecord?: PurchaseInvoiceExchangeRecord | null;
   },
 ): PurchaseInvoiceDetailWire {
-  const summary = toSummary(row);
+  const summary = toSummary(row, extra.confirmDue);
   const poolFigures = extra.poolFigures ?? null;
-  const flags =
-    poolFigures !== null && poolFigures.expectedMinor === null && !summary.flags.includes('NO_EXPECTED_AMOUNT')
-      ? ([...summary.flags, 'NO_EXPECTED_AMOUNT'] as PurchaseInvoiceFlag[])
-      : summary.flags;
+  const flags = detailFlagsOf(summary.flags, poolFigures);
+  const decisionRecord = extra.decisionRecord ?? null;
+  const legacyActor = extra.legacyActor ?? null;
 
   return {
     ...summary,
@@ -77,6 +86,108 @@ export function toDetail(
     poolExpected: poolFigures?.expectedMinor != null ? dongView(poolFigures.expectedMinor) : null,
     poolVariance: poolFigures !== null ? dongView(poolFigures.varianceMinor) : null,
     documents: extra.documents,
+    confirmation: mapConfirmationBlock(row, decisionRecord, legacyActor),
+    returned: mapReturnedBlock(row, decisionRecord, legacyActor),
+    exchange: mapExchangeBlock(extra.exchangeRecord ?? null, extra.originalMinorUnits),
+  };
+}
+
+function detailFlagsOf(
+  flags: PurchaseInvoiceFlag[],
+  poolFigures: { expectedMinor: bigint | null; varianceMinor: bigint } | null,
+): PurchaseInvoiceFlag[] {
+  if (poolFigures !== null && poolFigures.expectedMinor === null && !flags.includes('NO_EXPECTED_AMOUNT')) {
+    return [...flags, 'NO_EXPECTED_AMOUNT'];
+  }
+  return flags;
+}
+
+function mapConfirmationBlock(
+  row: PurchaseInvoiceRow,
+  record: PurchaseInvoiceDecisionRecord | null,
+  legacyActor: { fullName: string; employeeCode: string } | null,
+): PurchaseInvoiceDetailWire['confirmation'] {
+  if (row.state !== 'CONFIRMED') return null;
+  if (record && record.decision === 'CONFIRMED') {
+    return {
+      by: {
+        employeeId: record.actorEmployeeId,
+        fullName: record.actorFullName,
+        employeeCode: record.actorEmployeeCode,
+        role: record.actorRole as 'FINANCE',
+      },
+      snapshot: true,
+      at: record.decidedAt.toISOString(),
+      statement: record.statement,
+      statementVersion: record.statementVersion,
+      verifiedVia: record.verifiedVia === 'EMAIL_OTP' ? 'EMAIL_OTP' : null,
+      verifiedEmail: record.verifiedEmail,
+    };
+  }
+  if (!row.decidedByEmployeeId || !row.decidedAt) return null;
+  return {
+    by: {
+      employeeId: row.decidedByEmployeeId,
+      fullName: legacyActor?.fullName ?? '',
+      employeeCode: legacyActor?.employeeCode ?? '',
+      role: 'FINANCE',
+    },
+    snapshot: false,
+    at: row.decidedAt.toISOString(),
+    statement: null,
+    statementVersion: null,
+    verifiedVia: null,
+    verifiedEmail: null,
+  };
+}
+
+function mapReturnedBlock(
+  row: PurchaseInvoiceRow,
+  record: PurchaseInvoiceDecisionRecord | null,
+  legacyActor: { fullName: string; employeeCode: string } | null,
+): PurchaseInvoiceDetailWire['returned'] {
+  if (row.state !== 'RETURNED') return null;
+  if (record && record.decision === 'RETURNED') {
+    return {
+      by: {
+        employeeId: record.actorEmployeeId,
+        fullName: record.actorFullName,
+        employeeCode: record.actorEmployeeCode,
+        role: record.actorRole as 'FINANCE',
+      },
+      snapshot: true,
+      at: record.decidedAt.toISOString(),
+      reason: record.returnReason,
+    };
+  }
+  if (!row.decidedByEmployeeId || !row.decidedAt) return null;
+  return {
+    by: {
+      employeeId: row.decidedByEmployeeId,
+      fullName: legacyActor?.fullName ?? '',
+      employeeCode: legacyActor?.employeeCode ?? '',
+      role: 'FINANCE',
+    },
+    snapshot: false,
+    at: row.decidedAt.toISOString(),
+    reason: row.returnReason,
+  };
+}
+
+function mapExchangeBlock(
+  record: PurchaseInvoiceExchangeRecord | null,
+  minorUnit: number,
+): PurchaseInvoiceDetailWire['exchange'] {
+  if (!record) return null;
+  const currency = record.currency.trim();
+  return {
+    currency,
+    rate: record.rate.toFixed(),
+    rateDate: fromDateColumn(record.rateDate),
+    source: record.source,
+    exchangeRateId: record.exchangeRateId,
+    netOriginal: { amount: formatAmount(record.netOriginalMinor, minorUnit), currency },
+    cardFeeBp: record.cardFeeBp,
   };
 }
 

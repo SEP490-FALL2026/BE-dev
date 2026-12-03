@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../../audit/public/audit.api';
@@ -34,6 +35,7 @@ export class ProvisioningGrantTaskService {
       carriesOn: boolean;
       selfExecuted: boolean | null;
       bySubstitute?: boolean;
+      dueOn?: BusinessDate;
     },
   ): Promise<ProvisioningTaskRecord> {
     const bought = grantPurchaseOf(facts.provisioningType, facts.purchase, new Date(), facts.carriesOn);
@@ -46,6 +48,7 @@ export class ProvisioningGrantTaskService {
       createdByAppUserId: actor.appUserId,
       maxAttempts: facts.maxAttempts,
       ...(bought && { purchase: bought }),
+      ...(facts.dueOn && { dueOn: facts.dueOn }),
     });
 
     await this.audit.record(

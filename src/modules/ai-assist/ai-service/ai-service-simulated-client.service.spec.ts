@@ -44,6 +44,18 @@ describe('SimulatedAiServiceClient v2', () => {
     await expect(client.readInvoice(invalid, signal)).resolves.toMatchObject({ parsed: { sourceText: '', lines: [] } });
   });
 
+  it('preserves tax lines and negative credit spans in a v2 marker', async () => {
+    const expected = fixture('invoice.response.ok.v2.json') as { parsed: unknown };
+    const { client } = instantClient(0, 1);
+    const answer = await client.readInvoice(
+      await invoiceWithMarker({ outcome: 'OK', parsed: expected.parsed }),
+      new AbortController().signal,
+    );
+    expect(answer.schemaVersion).toBe('inv-schema-v2');
+    expect(answer.parsed).toEqual(expected.parsed);
+    expect(invoiceExtractionResponseV2Schema.parse(answer)).toEqual(answer);
+  });
+
   it.each([
     ['UNAVAILABLE', AiServiceUnavailableError],
     ['UNREADABLE', AiServiceDocumentUnreadableError],
@@ -136,6 +148,7 @@ describe('SimulatedAiServiceClient v2', () => {
         subtotal: null,
         taxTotal: null,
         total: null,
+        taxLines: [],
       },
       lines: [],
     });

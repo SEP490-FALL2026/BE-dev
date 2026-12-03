@@ -28,6 +28,10 @@ export const SHARED_LABELS = {
       en: 'the department has no approved budget for this year',
     },
     OVER_RESERVE: { vi: 'vượt cả quỹ dự phòng', en: 'it exceeds even the reserve' },
+    RESERVE_DRAW_OVER_CAP: {
+      vi: 'phần lấy từ dự phòng vượt 20 % dự phòng của phòng',
+      en: 'the part taken from the reserve is over 20 % of the department reserve',
+    },
     PRICE_MISSING: { vi: 'chưa có giá để kiểm', en: 'there is no price to check against' },
   },
   eventKind: {

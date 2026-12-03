@@ -144,7 +144,7 @@ export class AssignmentService {
     pairs: readonly { departmentId: string; planIds: readonly string[] }[],
     day: BusinessDate,
     tx?: DbTx,
-  ): Promise<Map<string, string[]>> {
+  ): Promise<Map<string, Map<string, string[]>>> {
     if (pairs.length === 0) return new Map();
     const memberIds = await this.organizationReads.getMemberIdsOfDepartments(
       pairs.map((pair) => pair.departmentId),

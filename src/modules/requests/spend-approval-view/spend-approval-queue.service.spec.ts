@@ -50,7 +50,10 @@ const makeRow = (requestId: string, stepId: string): OpenSpendRow =>
 
 function createHarness() {
   const steps = { pageOpenSpendOf: jest.fn() };
-  const checks = { latestOf: jest.fn().mockResolvedValue(new Map()) };
+  const checks = {
+    latestOf: jest.fn().mockResolvedValue(new Map()),
+    latestSubmissionDraws: jest.fn().mockResolvedValue(new Map()),
+  };
   const batches = { latestBatchOf: jest.fn().mockResolvedValue(new Map()) };
   const catalog = {
     getPlanSummaries: jest.fn().mockResolvedValue([{ planId: 'plan-1', planName: 'Team', applicationName: 'Tool' }]),

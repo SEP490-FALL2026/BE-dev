@@ -113,11 +113,6 @@ export class BudgetFactsService {
     throw new BudgetNotAReaderError();
   }
 
-  /** The share of the base a new version sets aside as its reserve when Finance gives none (`QĐ-98`); read before a transaction opens. */
-  async reserveDefaultPercent(): Promise<number> {
-    return Number(await this.parameters.getValue('BUDGET_RESERVE_DEFAULT_PERCENT'));
-  }
-
   today(now: Date, tx?: DbTx): Promise<BusinessDate> {
     return this.organizationReads.businessToday(now, tx);
   }

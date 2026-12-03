@@ -29,7 +29,38 @@ const STATUS: Record<PurchaseInvoiceRefusal, HttpStatus> = {
   NOT_RESPONSIBLE: HttpStatus.FORBIDDEN,
   ISSUED_IN_FUTURE: HttpStatus.UNPROCESSABLE_ENTITY,
   SERVICE_MONTH_OUT_OF_RANGE: HttpStatus.UNPROCESSABLE_ENTITY,
+  STATEMENT_NOT_ACCEPTED: HttpStatus.UNPROCESSABLE_ENTITY,
+  STATEMENT_OUTDATED: HttpStatus.UNPROCESSABLE_ENTITY,
+  SIGNING_CODE_REQUIRED: HttpStatus.UNPROCESSABLE_ENTITY,
+  SIGNING_CODE_INVALID: HttpStatus.UNPROCESSABLE_ENTITY,
+  SIGNING_CODE_EXPIRED: HttpStatus.UNPROCESSABLE_ENTITY,
+  SIGNING_CODE_LOCKED: HttpStatus.UNPROCESSABLE_ENTITY,
+  SIGNING_CODE_RATE_LIMITED: HttpStatus.TOO_MANY_REQUESTS,
+  EXCHANGE_CURRENCY_MISMATCH: HttpStatus.UNPROCESSABLE_ENTITY,
+  EXCHANGE_RATE_AFTER_ISSUE: HttpStatus.UNPROCESSABLE_ENTITY,
+  EXCHANGE_RATE_NOT_IN_TABLE: HttpStatus.UNPROCESSABLE_ENTITY,
 };
+
+function detailsOfRefusal(error: PurchaseInvoiceRefusedError): Record<string, unknown> {
+  const extra = error.extra;
+  return {
+    ...(error.problem ? { reason: error.problem } : {}),
+    ...(error.seatPurchaseIds ? { seatPurchaseIds: error.seatPurchaseIds } : {}),
+    ...(error.lineIds ? { lineIds: error.lineIds } : {}),
+    ...(extra?.issuedOn !== undefined ? { issuedOn: extra.issuedOn } : {}),
+    ...(extra?.today !== undefined ? { today: extra.today } : {}),
+    ...(extra?.servicePeriodMonth !== undefined ? { servicePeriodMonth: extra.servicePeriodMonth } : {}),
+    ...(extra?.earliest !== undefined ? { earliest: extra.earliest } : {}),
+    ...(extra?.latest !== undefined ? { latest: extra.latest } : {}),
+    ...(extra?.currentVersion !== undefined ? { currentVersion: extra.currentVersion } : {}),
+    ...(extra?.attemptsLeft !== undefined ? { attemptsLeft: extra.attemptsLeft } : {}),
+    ...(extra?.retryAfterSeconds !== undefined ? { retryAfterSeconds: extra.retryAfterSeconds } : {}),
+    ...(extra?.currency !== undefined ? { currency: extra.currency } : {}),
+    ...(extra?.invoiceCurrency !== undefined ? { invoiceCurrency: extra.invoiceCurrency } : {}),
+    ...(extra?.rateDate !== undefined ? { rateDate: extra.rateDate } : {}),
+    ...(extra?.tableRate !== undefined ? { tableRate: extra.tableRate } : {}),
+  };
+}
 
 /**
  * Maps the refusals of the routes of purchase invoices to their HTTP answers, an amount or a currency that cannot be read to the shared 422 of
@@ -38,17 +69,7 @@ const STATUS: Record<PurchaseInvoiceRefusal, HttpStatus> = {
 export function toPurchaseInvoiceApiException(error: unknown): unknown {
   if (error instanceof ApiException) return error;
   if (error instanceof PurchaseInvoiceRefusedError) {
-    const details = {
-      ...(error.problem ? { reason: error.problem } : {}),
-      ...(error.seatPurchaseIds ? { seatPurchaseIds: error.seatPurchaseIds } : {}),
-      ...(error.lineIds ? { lineIds: error.lineIds } : {}),
-      ...(error.extra?.issuedOn ? { issuedOn: error.extra.issuedOn } : {}),
-      ...(error.extra?.today ? { today: error.extra.today } : {}),
-      ...(error.extra?.servicePeriodMonth ? { servicePeriodMonth: error.extra.servicePeriodMonth } : {}),
-      ...(error.extra?.earliest ? { earliest: error.extra.earliest } : {}),
-      ...(error.extra?.latest ? { latest: error.extra.latest } : {}),
-    };
-
+    const details = detailsOfRefusal(error);
     return new ApiException(STATUS[error.reason], {
       code: `PURCHASE_INVOICE.${error.reason}`,
       message: error.message,
@@ -92,6 +113,38 @@ export const PURCHASE_INVOICE_ERROR_EXAMPLES = {
       servicePeriodMonth: '2024-01',
       earliest: '2025-01',
       latest: '2027-01',
+    }),
+  ),
+  STATEMENT_NOT_ACCEPTED: example(new PurchaseInvoiceRefusedError('STATEMENT_NOT_ACCEPTED')),
+  STATEMENT_OUTDATED: example(
+    new PurchaseInvoiceRefusedError('STATEMENT_OUTDATED', undefined, { currentVersion: 'PI-SIGN-1' }),
+  ),
+  SIGNING_CODE_REQUIRED: example(new PurchaseInvoiceRefusedError('SIGNING_CODE_REQUIRED')),
+  SIGNING_CODE_INVALID: example(
+    new PurchaseInvoiceRefusedError('SIGNING_CODE_INVALID', undefined, { attemptsLeft: 4 }),
+  ),
+  SIGNING_CODE_EXPIRED: example(new PurchaseInvoiceRefusedError('SIGNING_CODE_EXPIRED')),
+  SIGNING_CODE_LOCKED: example(new PurchaseInvoiceRefusedError('SIGNING_CODE_LOCKED')),
+  SIGNING_CODE_RATE_LIMITED: example(
+    new PurchaseInvoiceRefusedError('SIGNING_CODE_RATE_LIMITED', undefined, { retryAfterSeconds: 60 }),
+  ),
+  EXCHANGE_CURRENCY_MISMATCH: example(
+    new PurchaseInvoiceRefusedError('EXCHANGE_CURRENCY_MISMATCH', undefined, {
+      currency: 'EUR',
+      invoiceCurrency: 'USD',
+    }),
+  ),
+  EXCHANGE_RATE_AFTER_ISSUE: example(
+    new PurchaseInvoiceRefusedError('EXCHANGE_RATE_AFTER_ISSUE', undefined, {
+      rateDate: '2026-12-05',
+      issuedOn: '2026-12-01',
+    }),
+  ),
+  EXCHANGE_RATE_NOT_IN_TABLE: example(
+    new PurchaseInvoiceRefusedError('EXCHANGE_RATE_NOT_IN_TABLE', undefined, {
+      currency: 'USD',
+      rateDate: '2026-12-01',
+      tableRate: '26370.0000000000',
     }),
   ),
   MONEY_SCALE_EXCEEDED: example(new MoneyScaleExceededError(0, 'netAmount')),

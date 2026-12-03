@@ -95,7 +95,7 @@ export const AUDIT_ACTION_CALLEES: readonly AuditActionCallee[] = [
     actionParamIndex: 2,
   },
   { file: 'installation/public/installation.api.ts', name: 'record', line: 83, actionParamIndex: 2 },
-  { file: 'installation/public/demo-accounts.api.ts', name: 'record', line: 293, actionParamIndex: 1 },
+  { file: 'installation/public/demo-accounts.api.ts', name: 'record', line: 320, actionParamIndex: 1 },
   { file: 'operating-parameters/non-working-dates.service.ts', name: 'record', line: 134, actionParamIndex: 4 },
   {
     file: 'optimization/usage-rules/threshold/usage-rules-threshold.service.ts',
@@ -103,7 +103,7 @@ export const AUDIT_ACTION_CALLEES: readonly AuditActionCallee[] = [
     line: 111,
     actionParamIndex: 4,
   },
-  { file: 'requests/grant/access-request-grant.listener.ts', name: 'record', line: 230, actionParamIndex: 3 },
+  { file: 'requests/grant/access-request-grant.listener.ts', name: 'record', line: 232, actionParamIndex: 3 },
   { file: 'requests/group-request/group-grant.service.ts', name: 'record', line: 113, actionParamIndex: 3 },
   { file: 'requests/group-request/group-resolution-ending.service.ts', name: 'event', line: 86, actionParamIndex: 3 },
   {

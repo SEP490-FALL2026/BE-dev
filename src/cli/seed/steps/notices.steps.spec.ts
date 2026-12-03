@@ -7,12 +7,21 @@ const ctx = { fixture, today: '2026-11-18' } as unknown as DemoRunContext;
 const spec = (key: string) => fixture.notices.find((notice) => notice.key === key)!;
 
 describe('personnel notices', () => {
-  it('sends a notice that waits, one that is linked to the transfer already recorded, and one that is rejected', () => {
+  it('sends two notices that wait, one linked to the transfer already recorded, and one rejected', () => {
     expect(fixture.notices.map(({ key, sender, employee, handling }) => [key, sender, employee, handling])).toEqual([
       ['N01', 'NV-ENGH', 'NV-ENG5', undefined],
       ['N02', 'NV-DESH', 'NV-DES4', 'LINK'],
       ['N03', 'NV-DESH', 'NV-DES3', 'REJECT'],
+      ['N04', 'NV-DESH', 'NV-DES2', undefined],
     ]);
+  });
+  it('leaves the extra departure notice pending with a date relative to the seed day', () => {
+    expect(noticeBody(ctx, spec('N04'), 'e-des2')).toMatchObject({
+      employeeId: 'e-des2',
+      kind: 'DEPARTURE',
+      proposedOn: '2026-11-28',
+    });
+    expect(noticeMove(spec('N04'), 'PENDING_VERIFICATION')).toBe('PRESENT');
   });
   it('links to the real event, records verification, and tags a rejection', () => {
     const link = linkingBody(ctx, spec('N02'), 'transfer-1');

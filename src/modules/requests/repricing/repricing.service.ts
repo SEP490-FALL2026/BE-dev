@@ -11,6 +11,7 @@ import { priceFromQuote, pricingRecordOfQuote } from './quote-pricing.policy';
 import { pricingRecordFor } from '../access-request/pricing.policy';
 import { CatalogPricingApi } from '../../catalog/public/catalog-pricing.api';
 import { RequestTermEndsService } from './request-term-ends.service';
+import { RenewalBoundaryService } from './renewal-boundary.service';
 
 /** The people a request is priced for: all of them, and for a group those who have not been refused, withdrawn or left out. */
 const peopleOf = (request: AccessRequestRecord): number =>
@@ -30,6 +31,7 @@ export class RepricingService {
     private readonly catalog: CatalogPricingApi,
     private readonly assessments: AssessmentReadRepo,
     private readonly termEnds: RequestTermEndsService,
+    private readonly boundary: RenewalBoundaryService,
   ) {}
 
   /** Throws AccessRequestNotPriceableError when the request has no price for that day. `asOf` is the day the amount is worked out on. */
@@ -41,6 +43,14 @@ export class RepricingService {
       // A request that keeps its months of use is worked out from the day it is checked on, each person for their own end (`QĐ-111i`, R-38).
       const ends = await this.termEnds.of(tx, request, asOf);
       const price = await this.catalog.getPlanPrice(request.planId, tx);
+      const from = renewal
+        ? await this.boundary.chargedFromOf(tx, {
+            assignmentId: renewal.assignmentId,
+            previousEnd: renewal.previousExpectedEndDate,
+            start: renewalStartOf({ previousEnd: renewal.previousExpectedEndDate, today: asOf }),
+            kind: price?.provisioningType,
+          })
+        : undefined;
 
       return pricingRecordFor(
         {
@@ -51,7 +61,7 @@ export class RepricingService {
           checkDate: asOf,
           endDate: renewal ? renewal.newExpectedEndDate : request.expectedEndDate,
           ...(ends === null ? {} : { endsByPerson: ends, endIsDerived: true }),
-          from: renewal ? renewalStartOf({ previousEnd: renewal.previousExpectedEndDate, today: asOf }) : undefined,
+          from,
         },
         price,
       );

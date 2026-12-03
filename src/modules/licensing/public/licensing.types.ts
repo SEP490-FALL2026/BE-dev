@@ -217,6 +217,8 @@ export type GrantRequestAnswer =
        * is given when it lands on the same subscription. Absent for every other request.
        */
       replacesAssignmentId?: string | null;
+      /** Business date the grant task is due on (`TC-1007`, `GRANT_SLA_WORKING_DAYS`); set by `claimForGrant`. */
+      grantDueOn?: BusinessDate;
     }
   | {
       status: 'GRANTABLE';
@@ -229,6 +231,8 @@ export type GrantRequestAnswer =
       /** A service account has no end by term. */
       termBound: false;
       serviceAccount: ServiceAccountGrant;
+      /** Business date the grant task is due on (`TC-1007`, `GRANT_SLA_WORKING_DAYS`); set by `claimForGrant`. */
+      grantDueOn?: BusinessDate;
     }
   | {
       status:

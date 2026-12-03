@@ -26,6 +26,11 @@ export class BudgetsReadApi {
     private readonly runningUncommitted: RunningUncommittedFactsService,
   ) {}
 
+  /** The last month with a positive priced share per request. Missing commitments are absent from the map. */
+  pricedMonthsOf(requestIds: readonly string[], year: number, tx?: DbTx): Promise<Map<string, number | null>> {
+    return this.facts.pricedMonthsOf(requestIds, year, tx);
+  }
+
   async yearFacts(costCenterId: string, years: readonly number[], tx?: DbTx): Promise<Map<number, YearBudgetFacts>> {
     const facts = await this.facts.yearFacts(costCenterId, years, tx);
     if (facts.size === 0) return facts;

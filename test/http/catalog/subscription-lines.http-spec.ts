@@ -106,7 +106,15 @@ const subscriptionView = {
   vendorAdminsBelowMinimum: false,
   ownerAccountEmailMissing: false,
   taxProfile: { status: 'MISSING', group: null },
-  taxEstimate: null,
+  taxEstimate: {
+    basis: 'NO_PRICE',
+    label: 'NO_PRICE',
+    group: null,
+    taxAmount: '0',
+    deductibleTaxAmount: '0',
+    nonDeductibleTaxAmount: '0',
+    estimatedCost: '0',
+  },
   createdAt: TS,
   updatedAt: TS,
 };

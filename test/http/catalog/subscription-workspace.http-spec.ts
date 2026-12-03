@@ -107,7 +107,15 @@ describe('W3-11, W3-12, W3-14 workspace & seat-counting subscription HTTP contra
       vendorAdminsBelowMinimum: false,
       ownerAccountEmailMissing: false,
       taxProfile: { status: 'MISSING', group: null },
-      taxEstimate: null,
+      taxEstimate: {
+        basis: 'NO_PRICE',
+        label: 'NO_PRICE',
+        group: null,
+        taxAmount: '0',
+        deductibleTaxAmount: '0',
+        nonDeductibleTaxAmount: '0',
+        estimatedCost: '0',
+      },
       createdAt: new Date('2026-11-01T00:00:00.000Z'),
       updatedAt: new Date('2026-11-01T00:00:00.000Z'),
     });

@@ -30,6 +30,7 @@ export class SeatMonthSeatFactsService {
     month: BusinessDate,
     seats: readonly SeatOfMonth[],
     commitmentOf: ReadonlyMap<string, LockedCommitmentOfRequest>,
+    monthlySliceByCommitment: ReadonlyMap<string, bigint | null>,
     linePriceByPlan?: ReadonlyMap<string, bigint | null>,
   ): Promise<SeatToCharge[]> {
     const { start, nextStart } = monthBoundsOf(month);
@@ -48,7 +49,11 @@ export class SeatMonthSeatFactsService {
     }
 
     return seats.map((seat) => {
-      const commitment = seat.requestId === null ? undefined : commitmentOf.get(seat.requestId);
+      const current = seat.requestId === null ? undefined : commitmentOf.get(seat.requestId);
+      const previous = seat.previousRequestId === null ? undefined : commitmentOf.get(seat.previousRequestId);
+      const currentSlice = current ? monthlySliceByCommitment.get(current.id) : null;
+      const previousSlice = previous ? monthlySliceByCommitment.get(previous.id) : null;
+      const commitment = currentSlice == null && previousSlice != null ? previous : current;
 
       return {
         assignmentId: seat.assignmentId,

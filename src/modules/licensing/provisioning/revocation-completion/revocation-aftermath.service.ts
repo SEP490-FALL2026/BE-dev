@@ -6,7 +6,7 @@ import type { AuthenticatedPrincipal } from '../../../../infrastructure/security
 import { CatalogApi } from '../../../catalog/public/catalog.api';
 import type { PlanRevocationInfo } from '../../../catalog/public/catalog.types';
 import { SeatLedgerApi } from '../../../catalog/public/seat-ledger.api';
-import { AssignmentChainRepo } from '../../assignment/assignment-chain.repo';
+import { AssignmentChainRepo } from '../../seat-history/assignment-chain.repo';
 import { LicenseKeyAssignmentService } from '../../license-key/license-key-assignment.service';
 import { SeatTargetNotFoundError } from '../../public/licensing.errors';
 import type { RevocationCompletedFacts, AccessState, ProvisioningKind } from '../../public/licensing.types';

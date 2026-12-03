@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
+import { InvalidEmailError, normalizeEmail } from '../../../core/email';
 import { EnvironmentVariables } from '../../../infrastructure/config/env-schema';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import { MailSendError, MailTransport } from '../../../infrastructure/mail/mail-transport';
@@ -83,6 +84,12 @@ export class EmailDispatcher {
   }
 
   private async deliver(email: ClaimedEmail, leaseId: string, isUsable: TokenUsability): Promise<DeliveryResult> {
+    if (!this.recipientAllowed(email.recipient)) {
+      return (await this.repo.markCancelled(email.id, leaseId, 'RECIPIENT_NOT_ALLOWED'))
+        ? { outcome: 'CANCELLED', failureCode: 'RECIPIENT_NOT_ALLOWED' }
+        : { outcome: 'LEASE_LOST_BEFORE_SEND' };
+    }
+
     let payload: Record<string, unknown>;
     try {
       if (!email.payloadCiphertext || !email.payloadKeyId) throw new PayloadDecryptionError();
@@ -136,6 +143,22 @@ export class EmailDispatcher {
     return (await this.repo.markFailed(id, leaseId, failureCode))
       ? { outcome: 'FAILED', failureCode }
       : { outcome: 'LEASE_LOST_BEFORE_SEND' };
+  }
+
+  private recipientAllowed(recipient: string): boolean {
+    try {
+      const address = normalizeEmail(recipient);
+      const domain = address.split('@')[1];
+      if (/\.(example|test|invalid|localhost)$/.test(domain)) return false;
+      const recipients = this.config.get('MAIL_ALLOWED_RECIPIENTS', { infer: true }) ?? '';
+      if (recipients) return recipients.split(',').map(normalizeEmail).includes(address);
+      if (this.config.get('NODE_ENV', { infer: true }) === 'production') return false;
+      const domains = this.config.get('MAIL_ALLOWED_RECIPIENT_DOMAINS', { infer: true }) ?? '';
+      return !domains || domains.split(',').some((allowed) => allowed.trim().toLowerCase() === domain);
+    } catch (error) {
+      if (!(error instanceof InvalidEmailError)) throw error;
+      return false;
+    }
   }
 
   private async recordSendFailure(email: ClaimedEmail, leaseId: string, error: unknown): Promise<DeliveryResult> {

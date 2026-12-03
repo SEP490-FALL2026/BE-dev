@@ -1,3 +1,4 @@
+import type { BusinessDate } from '../../../core/business-date';
 import type { ProvisioningChannel, ProvisioningTaskStatus } from './licensing.types';
 
 /**
@@ -35,6 +36,8 @@ export interface GrantedSeatOfRequest {
   requestId: string;
   /** The record the request made or named: the one of its grant, or the one that follows the renewed record. */
   rootAssignmentId: string;
+  /** When the request's own assignment began, before any handover or continuation. */
+  rootValidFrom: BusinessDate;
   /** The records that followed the root, in order, up to the one that runs now; empty when the root is the one that runs. */
   laterAssignmentIds: string[];
   /** The record that runs now: the last of the chain. */

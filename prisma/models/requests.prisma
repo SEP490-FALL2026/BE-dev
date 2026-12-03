@@ -712,11 +712,13 @@ model RequestBudgetCheck {
   offPlan           Boolean            @map("off_plan")
   // What the check says (BR-MF1-06g); null only for a check made before (read from its code), never null for a new one (CHECK).
   outcome           BudgetCheckOutcome?
-  // Why it is blocked: OVER_RESERVE, NO_APPROVED_BUDGET, PRICE_EXPIRED; every reason that applies (US-06-12 AC-9).
+  // Why it is blocked: OVER_RESERVE, NO_APPROVED_BUDGET, PRICE_EXPIRED, RESERVE_DRAW_OVER_CAP; every reason that applies (US-06-12 AC-9).
   blockReasons      String[]           @default([]) @map("block_reasons")
   // How much the cost is over what is left of the base (uses the reserve, or blocked for being over the reserve); how much over the reserve.
   overBaseByMinor   BigInt?            @map("over_base_by_minor")
   overByMinor       BigInt?            @map("over_by_minor")
+  // What the first check (trigger SUBMISSION) took from the reserve; null on a check made again, which never judges the cap (budget-lite H2).
+  reserveDrawMinor  BigInt?            @map("reserve_draw_minor")
   // The Cost Center the check read: the current one of the department (M-12). Null for a check made before.
   costCenterId      String?            @map("cost_center_id") @db.Uuid
   currency          String             @db.Char(3)
@@ -1128,6 +1130,7 @@ model RequestStatusCursor {
 enum SlaSubjectKind {
   STEP
   SPEND_QUEUE
+  GRANT
 }
 
 enum SlaReminderRole {
@@ -1314,8 +1317,11 @@ model PurchaseInvoice {
   resubmission    PurchaseInvoice?          @relation("PurchaseInvoiceResubmission")
   documents       PurchaseInvoiceDocument[]
   discrepancyCase InvoiceDiscrepancyCase?
-  seatPurchase    SeatPurchase?             @relation(fields: [seatPurchaseId], references: [id], onDelete: Restrict)
-  licenseLot      LicenseLot?               @relation(fields: [licenseLotId], references: [id], onDelete: Restrict)
+  seatPurchase      SeatPurchase?                    @relation(fields: [seatPurchaseId], references: [id], onDelete: Restrict)
+  licenseLot        LicenseLot?                      @relation(fields: [licenseLotId], references: [id], onDelete: Restrict)
+  signingChallenges PurchaseInvoiceSigningChallenge[]
+  decisionRecord    PurchaseInvoiceDecisionRecord?
+  exchangeRecord    PurchaseInvoiceExchangeRecord?
 
   // The partial unique index of the open number, the checks and the trigger are SQL in the migration (ADR-0005).
   @@index([requestId, serviceMonth], map: "purchase_invoices_request_service_month_idx")
@@ -1334,6 +1340,89 @@ model PurchaseInvoiceDocument {
 
   @@id([purchaseInvoiceId, documentId])
   @@map("purchase_invoice_documents")
+}
+
+enum PurchaseInvoiceDecision {
+  CONFIRMED
+  RETURNED
+}
+
+enum PurchaseInvoiceExchangeSource {
+  RATE_TABLE
+  MANUAL
+}
+
+// One emailed 6-digit OTP challenge issued to a Finance signer for a submitted purchase invoice (SPEC §4.3, §6).
+model PurchaseInvoiceSigningChallenge {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  organizationId    String    @map("organization_id") @db.Uuid
+  purchaseInvoiceId String    @map("purchase_invoice_id") @db.Uuid
+  actorEmployeeId   String    @map("actor_employee_id") @db.Uuid
+  actorAppUserId    String    @map("actor_app_user_id") @db.Uuid
+  sentTo            String    @map("sent_to")
+  codeHash          String    @map("code_hash")
+  statementVersion  String    @map("statement_version")
+  emailOutboxId     String    @map("email_outbox_id") @db.Uuid
+  attempts          Int       @default(0) @db.SmallInt
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt        DateTime? @map("consumed_at") @db.Timestamptz(3)
+  supersededAt      DateTime? @map("superseded_at") @db.Timestamptz(3)
+  lockedAt          DateTime? @map("locked_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  purchaseInvoice PurchaseInvoice                @relation(fields: [purchaseInvoiceId], references: [id], onDelete: Restrict)
+  decisionRecords PurchaseInvoiceDecisionRecord[]
+
+  @@index([purchaseInvoiceId, actorEmployeeId, createdAt], map: "pi_signing_challenges_invoice_actor_created_idx")
+  @@index([organizationId, purchaseInvoiceId], map: "pi_signing_challenges_org_invoice_idx")
+  @@map("purchase_invoice_signing_challenges")
+}
+
+// Immutable record of Finance's confirmation (with commitment statement + verified email OTP) or return (SPEC §4.5, §6).
+model PurchaseInvoiceDecisionRecord {
+  id                 String                  @id @default(uuid(7)) @db.Uuid
+  organizationId     String                  @map("organization_id") @db.Uuid
+  purchaseInvoiceId  String                  @unique(map: "pi_decision_records_invoice_key") @map("purchase_invoice_id") @db.Uuid
+  decision           PurchaseInvoiceDecision
+  actorEmployeeId    String                  @map("actor_employee_id") @db.Uuid
+  actorAppUserId     String                  @map("actor_app_user_id") @db.Uuid
+  actorRole          String                  @map("actor_role")
+  actorFullName      String                  @map("actor_full_name")
+  actorEmployeeCode  String                  @map("actor_employee_code")
+  decidedAt          DateTime                @map("decided_at") @db.Timestamptz(3)
+  statement          String?
+  statementVersion   String?                 @map("statement_version")
+  signingChallengeId String?                 @map("signing_challenge_id") @db.Uuid
+  verifiedVia        String?                 @map("verified_via")
+  verifiedEmail      String?                 @map("verified_email")
+  returnReason       String?                 @map("return_reason")
+  createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  purchaseInvoice  PurchaseInvoice                  @relation(fields: [purchaseInvoiceId], references: [id], onDelete: Restrict)
+  signingChallenge PurchaseInvoiceSigningChallenge? @relation(fields: [signingChallengeId], references: [id], onDelete: Restrict)
+
+  @@map("purchase_invoice_decision_records")
+}
+
+// Append-only FX conversion evidence for a foreign-currency purchase invoice (SPEC §3.6, §6).
+model PurchaseInvoiceExchangeRecord {
+  id                String                        @id @default(uuid(7)) @db.Uuid
+  organizationId    String                        @map("organization_id") @db.Uuid
+  purchaseInvoiceId String                        @unique(map: "pi_exchange_records_invoice_key") @map("purchase_invoice_id") @db.Uuid
+  currency          String                        @db.Char(3)
+  rate              Decimal                       @db.Decimal(20, 10)
+  rateDate          DateTime                      @map("rate_date") @db.Date
+  source            PurchaseInvoiceExchangeSource
+  exchangeRateId    String?                       @map("exchange_rate_id") @db.Uuid
+  netOriginalMinor  BigInt                        @map("net_original_minor")
+  cardFeeBp         Int                           @default(0) @map("card_fee_bp") @db.SmallInt
+  createdAt         DateTime                      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  purchaseInvoice PurchaseInvoice @relation(fields: [purchaseInvoiceId], references: [id], onDelete: Restrict)
+  currencyRef     Currency        @relation("PurchaseInvoiceExchangeCurrency", fields: [currency], references: [code], onDelete: Restrict)
+  exchangeRate    ExchangeRate?   @relation(fields: [exchangeRateId], references: [id], onDelete: Restrict)
+
+  @@map("purchase_invoice_exchange_records")
 }
 
 enum InvoiceDiscrepancyState {

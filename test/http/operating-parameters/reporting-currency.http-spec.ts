@@ -52,13 +52,11 @@ describe('reporting currency route (e2e, no database)', () => {
     }
   });
 
-  it('QĐ-111an: has no route of exchange rates: 404 for the list and for a new rate', async () => {
-    for (const method of ['get', 'post'] as const) {
-      const response = await request(app.getHttpServer())
-        [method]('/api/v1/exchange-rates')
-        .set('Authorization', bearer(principal(['FINANCE', 'SUPER_ADMIN'])))
-        .expect(404);
-      expect(bodyOf(response).error.code).toBe('HTTP_NOT_FOUND');
-    }
+  it('QĐ-111an / invoice-one-touch: has no write route for exchange rates (POST returns 404; GET is read-only)', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/exchange-rates')
+      .set('Authorization', bearer(principal(['FINANCE', 'SUPER_ADMIN'])))
+      .expect(404);
+    expect(bodyOf(response).error.code).toBe('HTTP_NOT_FOUND');
   });
 });

@@ -34,6 +34,7 @@ describe('worker bootstrap in production (second read of the Nest-written proces
     SMTP_HOST: 'smtp.example.com',
     SMTP_FROM: 'no-reply@licenses.example.com',
     SMTP_TLS: 'true',
+    MAIL_ALLOWED_RECIPIENTS: 'fin@acme.vn',
     TRUST_PROXY_HOPS: '1',
   };
 

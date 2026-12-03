@@ -439,11 +439,11 @@ describe('the budget cycle: draft, open, locked (integration, real PostgreSQL)',
         .set(typeof account === 'string' ? asToken(account) : h.as(account))
         .send({ value, reason: 'test change' });
 
-    it('lets Finance set the default reserve and the Super Admin set the others, and neither the other way round', async () => {
-      await set('BUDGET_RESERVE_DEFAULT_PERCENT', 12, h.finance).expect(200);
-      await set('BUDGET_RESERVE_DEFAULT_PERCENT', 13, h.admin).expect(403);
-      await set('BUDGET_RESERVE_DEFAULT_PERCENT', 13, boss.account).expect(403);
-      await set('BUDGET_RESERVE_DEFAULT_PERCENT', 13, h.it1).expect(403);
+    it('lets Finance set its own parameter and the Super Admin set the others, and neither the other way round', async () => {
+      await set('K2_INVOICE_VARIANCE_THRESHOLD_PERCENT', 12, h.finance).expect(200);
+      await set('K2_INVOICE_VARIANCE_THRESHOLD_PERCENT', 13, h.admin).expect(403);
+      await set('K2_INVOICE_VARIANCE_THRESHOLD_PERCENT', 13, boss.account).expect(403);
+      await set('K2_INVOICE_VARIANCE_THRESHOLD_PERCENT', 13, h.it1).expect(403);
       await set('FORECAST_ERROR_THRESHOLD_PERCENT', 20, h.admin).expect(200);
       await set('FORECAST_ERROR_THRESHOLD_PERCENT', 20, h.finance).expect(403);
     });
@@ -457,12 +457,9 @@ describe('the budget cycle: draft, open, locked (integration, real PostgreSQL)',
           .items.map((item) => item.key);
 
       // The variance threshold of the invoice of the pool is a parameter Finance sets (`owner: 'FINANCE'`, SPEC.md operating-parameters row).
-      expect(await keysOf(h.as(h.finance))).toEqual([
-        'BUDGET_RESERVE_DEFAULT_PERCENT',
-        'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT',
-      ]);
+      expect(await keysOf(h.as(h.finance))).toEqual(['K2_INVOICE_VARIANCE_THRESHOLD_PERCENT', 'FX_CARD_FEE_BP']);
       expect(await keysOf(asToken(h.admin))).toEqual(
-        expect.arrayContaining(['BUDGET_RESERVE_DEFAULT_PERCENT', 'FORECAST_ERROR_THRESHOLD_PERCENT']),
+        expect.arrayContaining(['K2_INVOICE_VARIANCE_THRESHOLD_PERCENT', 'FORECAST_ERROR_THRESHOLD_PERCENT']),
       );
       await request(h.server())
         .get('/api/v1/operating-parameters/FORECAST_ERROR_THRESHOLD_PERCENT/history')

@@ -287,6 +287,46 @@ export const SUBSCRIPTION_TEXTS = {
       message: 'The idle license cost of lot {lotId:name} in {month} is {ratioPercent} %, exceeding 10 %.',
     },
   },
+  STOCK_IDLE_TASK_OPENED: {
+    vi: {
+      title: 'Việc kho mới: chi phí trống vượt 10 %',
+      message: {
+        by: 'subjectKind',
+        cases: {
+          LICENSE_LOT: 'Chi phí license trống tháng {month} là {ratioPercent} %. Ghi kết quả trước {dueOn:date}.',
+        },
+        otherwise: 'Chi phí seat trống tháng {month} là {ratioPercent} %. Ghi kết quả trước {dueOn:date}.',
+      },
+    },
+    en: {
+      title: 'New stock task: idle cost over 10 %',
+      message: {
+        by: 'subjectKind',
+        cases: {
+          LICENSE_LOT: 'The idle license cost of {month} is {ratioPercent} %. Record the outcome by {dueOn:date}.',
+        },
+        otherwise: 'The idle seat cost of {month} is {ratioPercent} %. Record the outcome by {dueOn:date}.',
+      },
+    },
+  },
+  STOCK_IDLE_TASK_OVERDUE: {
+    vi: {
+      title: 'Việc kho quá hạn',
+      message: {
+        by: 'subjectKind',
+        cases: { LICENSE_LOT: 'Việc về license trống tháng {month} đã quá hạn ({dueOn:date}).' },
+        otherwise: 'Việc về seat trống tháng {month} đã quá hạn ({dueOn:date}).',
+      },
+    },
+    en: {
+      title: 'Stock task overdue',
+      message: {
+        by: 'subjectKind',
+        cases: { LICENSE_LOT: 'The task on the idle licenses of {month} is past its due day ({dueOn:date}).' },
+        otherwise: 'The task on the idle seats of {month} is past its due day ({dueOn:date}).',
+      },
+    },
+  },
   SUBSCRIPTION_PRICE_REVIEW: {
     vi: {
       title: 'Cần cập nhật giá tháng thuê bao',

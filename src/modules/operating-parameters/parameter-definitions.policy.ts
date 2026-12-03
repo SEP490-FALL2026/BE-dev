@@ -3,6 +3,8 @@ export type ParameterValue = number | string | number[];
 export type ParameterValues = Record<string, ParameterValue>;
 
 /** The groups the screen sorts the parameters into, in the order it shows them. */
+import { BUDGET_PARAMETER_DEFINITIONS } from './parameter-definitions-budget.types';
+
 export const PARAMETER_GROUPS = [
   'WORKFLOW',
   'BUDGET',
@@ -89,6 +91,18 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     source: 'FR-3.8, OI-14a',
   },
   {
+    key: 'GRANT_SLA_WORKING_DAYS',
+    label: 'Hạn cấp quyền sau khi phê duyệt',
+    group: 'WORKFLOW',
+    shape: { kind: 'int', min: 1, max: 30 },
+    default: 2,
+    unit: 'working days',
+    unitLabel: 'ngày làm việc',
+    description:
+      'How long an approved access request may wait to finish provisioning before the IT Admin in charge is reminded, counted in working days.',
+    source: 'FR-8.2, FR-2.5, QĐ-94j',
+  },
+  {
     key: 'BACKLOG_ALERT_THRESHOLD',
     label: 'Ngưỡng tồn đọng bước phê duyệt',
     group: 'WORKFLOW',
@@ -134,42 +148,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
       'How many days before the approved end of a right with an end date its holder may ask to go on using it; a window already open keeps the value it opened with.',
     source: 'BR-MF1-08a, QĐ-108b',
   },
-  {
-    key: 'FORECAST_ERROR_THRESHOLD_PERCENT',
-    label: 'Ngưỡng sai số dự báo chi phí',
-    group: 'BUDGET',
-    shape: { kind: 'int', min: 10, max: 40 },
-    default: 25,
-    unit: 'percent',
-    unitLabel: '%',
-    description: 'The error a cost forecast may show on back-testing before it is withheld.',
-    source: 'FR-5.7, OQ-09',
-  },
-  {
-    key: 'BUDGET_RESERVE_DEFAULT_PERCENT',
-    label: 'Tỷ lệ dự phòng mặc định của ngân sách năm',
-    group: 'BUDGET',
-    shape: { kind: 'int', min: 0, max: 100 },
-    default: 10,
-    unit: 'percent',
-    unitLabel: '%',
-    description: 'The share of the base budget a new version sets aside as its reserve when Finance gives none.',
-    source: 'QĐ-98, US-06-09 AC-30',
-    owner: 'FINANCE',
-  },
-  {
-    key: 'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT',
-    label: 'Ngưỡng lệch hóa đơn kho',
-    group: 'BUDGET',
-    shape: { kind: 'int', min: 1, max: 50 },
-    default: 5,
-    unit: 'percent',
-    unitLabel: '%',
-    description:
-      'Allowed percent difference between a monthly pooled-quota seat-purchase invoice amount and the expected pool amount before a discrepancy case opens.',
-    source: 'QĐ-116ak',
-    owner: 'FINANCE',
-  },
+  ...BUDGET_PARAMETER_DEFINITIONS,
   {
     key: 'PERSONNEL_NOTICE_REVIEW_WORKING_DAYS',
     label: 'Hạn xử lý thông báo biến động nhân sự',

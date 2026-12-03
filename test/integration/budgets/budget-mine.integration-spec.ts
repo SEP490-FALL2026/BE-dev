@@ -27,7 +27,8 @@ describe('BR-MF4-05 budgetMine over PostgreSQL', () => {
 
   it('BR-MF1-06f / BR-MF4-05 shares pending reserve/unconfirmed and blocked rules, with the exact remaining boundary', async () => {
     const u = await unit();
-    await h.budgetFor(u, { total: 100 * M, reserve: 20 * M, held: 30 * M, spent: 10 * M });
+    // A reserve of 75 (cap 15) lets the 55 take its 15 on its first check (budget-lite H2).
+    const version = await h.budgetFor(u, { total: 100 * M, reserve: 75 * M, held: 30 * M, spent: 10 * M });
     const waiting = await h.paidRequest(u, plan, { amount: 20 * M });
     const reserve = await h.paidRequest(u, plan, { amount: 55 * M });
     const blocked = await h.paidRequest(u, plan, { amount: 500 * M });
@@ -36,12 +37,12 @@ describe('BR-MF4-05 budgetMine over PostgreSQL', () => {
     expect(view).toMatchObject({
       status: 'ACTIVE',
       base: { amount: String(100 * M) },
-      reserve: { amount: String(20 * M) },
+      reserve: { amount: String(75 * M) },
       committed: { amount: String(30 * M) },
       spent: { amount: String(10 * M) },
       pendingSpend: { amount: String(75 * M) },
       remainingBase: { amount: String(-15 * M) },
-      remainingWithReserve: { amount: String(5 * M) },
+      remainingWithReserve: { amount: String(60 * M) },
       overBudget: false,
     });
     const pairs = [{ costCenterId: u.department.unitId, year: h.year }];
@@ -49,8 +50,10 @@ describe('BR-MF4-05 budgetMine over PostgreSQL', () => {
     const pending = h.ctx.app.get(PendingSpendContributions, { strict: false });
     expect(await pending.totals(pairs)).toEqual(await checks.pendingMany(pairs, h.year));
     expect(await checks.pendingFor(u.department.unitId, h.year, null, h.year)).toBe(BigInt(75 * M));
-    const tooMuch = await h.paidRequest(u, plan, { amount: 5 * M + 1 });
-    const exact = await h.paidRequest(u, plan, { amount: 5 * M });
+    // 45 more are held: 60 over the base and 15 left with the reserve, which the edge takes whole.
+    await h.commit(u, version.id, h.year, 45 * M, 'HELD');
+    const tooMuch = await h.paidRequest(u, plan, { amount: 15 * M + 1 });
+    const exact = await h.paidRequest(u, plan, { amount: 15 * M });
     expect(await h.route(tooMuch, u.head.account)).toMatchObject({ status: 'ROUTED', outcome: 'BLOCKED' });
     expect(await h.route(exact, u.head.account)).toMatchObject({ status: 'ROUTED', outcome: 'USES_RESERVE' });
   });

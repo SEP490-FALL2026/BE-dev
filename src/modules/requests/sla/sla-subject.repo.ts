@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type BusinessDate } from '../../../core/business-date';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import type { TimingStep, TimingStepKind } from '../access-request/access-request.policy';
 import type { SlaStepKind } from './step-sla.policy';
 
 /** A step a pass looks at before it takes the lock: enough to know whether it can be late. */
@@ -36,6 +37,25 @@ export interface LockedQueueRequest {
   organizationId: string;
   departmentId: string;
   queuedAt: Date;
+}
+
+/** A request waiting for or undergoing provisioning, before and after the lock (`TC-1007`). */
+export interface GrantCandidate {
+  requestId: string;
+  state: string;
+  submittedAt: Date;
+  steps: readonly TimingStep[];
+}
+
+export interface LockedGrantRequest {
+  requestId: string;
+  organizationId: string;
+  departmentId: string;
+  type: string;
+  state: string;
+  submittedAt: Date;
+  beneficiaryCount: number;
+  steps: readonly TimingStep[];
 }
 
 /** Where a page of candidates stops: the next page starts after this step or request. */
@@ -163,5 +183,112 @@ export class SlaSubjectRepo {
           queuedAt: row.spend_queued_at,
         }
       : null;
+  }
+
+  /**
+   * Approved non-renewal requests still waiting for or undergoing provisioning that have no `GRANT` reminder for `today`,
+   * oldest submitted first after the cursor (`TC-1007`).
+   */
+  async grantCandidates(today: BusinessDate, after: CandidateCursor | null, limit: number): Promise<GrantCandidate[]> {
+    const rows = await this.prisma.$queryRaw<{ id: string; state: string; submitted_at: Date }[]>`
+      SELECT r.id, r.state::text AS state, r.submitted_at
+        FROM access_requests r
+       WHERE r.state IN ('AWAITING_EXECUTION', 'EXECUTING')
+         AND r.type <> 'RENEWAL'
+         AND (
+           r.type <> 'GROUP_GRANT'
+           OR EXISTS (
+             SELECT 1 FROM access_request_lines l
+              WHERE l.request_id = r.id AND l.state IN ('APPROVED', 'EXECUTING')
+           )
+         )
+         AND (${after?.at ?? null}::timestamptz IS NULL OR (r.submitted_at, r.id) > (${after?.at ?? null}::timestamptz, ${after?.id ?? null}::uuid))
+         AND NOT EXISTS (
+           SELECT 1 FROM step_sla_reminders x
+            WHERE x.subject_kind = 'GRANT' AND x.subject_id = r.id AND x.business_date = ${today}::date)
+       ORDER BY r.submitted_at, r.id
+       LIMIT ${limit}`;
+    if (rows.length === 0) return [];
+    const stepsByRequest = await this.timingStepsOf(
+      this.prisma,
+      rows.map((row) => row.id),
+    );
+
+    return rows.map((row) => ({
+      requestId: row.id,
+      state: row.state,
+      submittedAt: row.submitted_at,
+      steps: stepsByRequest.get(row.id) ?? [],
+    }));
+  }
+
+  /** Takes the lock on a request still waiting for or undergoing provisioning; null when closed or held by another worker. */
+  async lockGrantRequest(tx: DbTx, requestId: string): Promise<LockedGrantRequest | null> {
+    const rows = await tx.$queryRaw<
+      {
+        id: string;
+        organization_id: string;
+        department_id: string;
+        type: string;
+        state: string;
+        submitted_at: Date;
+        beneficiary_count: number;
+      }[]
+    >`
+      SELECT r.id, r.organization_id, r.department_id, r.type::text AS type, r.state::text AS state, r.submitted_at,
+             CASE
+               WHEN r.type = 'GROUP_GRANT' THEN
+                 (SELECT COUNT(*)::int FROM access_request_lines l
+                   WHERE l.request_id = r.id AND l.state IN ('APPROVED', 'EXECUTING'))
+               ELSE
+                 GREATEST(1, (SELECT COUNT(*)::int FROM access_request_beneficiaries b WHERE b.request_id = r.id))
+             END AS beneficiary_count
+        FROM access_requests r
+       WHERE r.id = ${requestId}::uuid
+         AND r.state IN ('AWAITING_EXECUTION', 'EXECUTING')
+         AND r.type <> 'RENEWAL'
+         AND (
+           r.type <> 'GROUP_GRANT'
+           OR EXISTS (
+             SELECT 1 FROM access_request_lines l
+              WHERE l.request_id = r.id AND l.state IN ('APPROVED', 'EXECUTING')
+           )
+         )
+         FOR UPDATE SKIP LOCKED`;
+    const row = rows[0];
+    if (!row) return null;
+    const stepsByRequest = await this.timingStepsOf(tx, [row.id]);
+
+    return {
+      requestId: row.id,
+      organizationId: row.organization_id,
+      departmentId: row.department_id,
+      type: row.type,
+      state: row.state,
+      submittedAt: row.submitted_at,
+      beneficiaryCount: row.beneficiary_count,
+      steps: stepsByRequest.get(row.id) ?? [],
+    };
+  }
+
+  private async timingStepsOf(
+    client: Pick<PrismaService, '$queryRaw'>,
+    requestIds: readonly string[],
+  ): Promise<Map<string, TimingStep[]>> {
+    const rows = await client.$queryRaw<
+      { request_id: string; kind: TimingStepKind; state: string; created_at: Date; decided_at: Date | null }[]
+    >`
+      SELECT request_id, kind::text AS kind, state::text AS state, created_at, decided_at
+        FROM access_request_steps
+       WHERE request_id = ANY(${requestIds}::uuid[])
+       ORDER BY created_at, id`;
+    const grouped = new Map<string, TimingStep[]>();
+    for (const row of rows) {
+      const list = grouped.get(row.request_id) ?? [];
+      list.push({ kind: row.kind, state: row.state, createdAt: row.created_at, decidedAt: row.decided_at });
+      grouped.set(row.request_id, list);
+    }
+
+    return grouped;
   }
 }

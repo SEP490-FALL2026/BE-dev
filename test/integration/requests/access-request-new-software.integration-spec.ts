@@ -671,7 +671,7 @@ describe('requests over HTTP: software that is not in the catalog (integration, 
       });
     });
 
-    it('shows the spending approver the estimated tax by the default profile, blocks nothing, and Finance sees the vendor to declare (AC-13)', async () => {
+    it('shows the spending approver zero tax for a vendor with no profile (NO_PROFILE, Owner 02/12/2026 and 03/12/2026), blocks nothing, and Finance sees the vendor to declare (AC-13)', async () => {
       const proposed = await awaiting();
       const vendor = await h.vendorOf(await h.plan('K2'));
       await save(proposed.id, h.assessmentBody({ vendorId: vendor.id })).expect(200);
@@ -686,10 +686,16 @@ describe('requests over HTTP: software that is not in the catalog (integration, 
           .set(h.as(h.finance))
           .expect(200),
       ).items;
-      expect(seen.costEstimate).toMatchObject({
-        label: 'ESTIMATE_NO_PROFILE',
-        basis: 'DEFAULT_NO_PROFILE',
+      expect(seen.costEstimate).toEqual({
+        label: 'NO_PROFILE',
+        basis: 'NO_PROFILE',
+        taxGroup: null,
         preTax: { amount: `${200000 * h.monthsOf(12)}`, currency: 'VND' },
+        tax: { amount: '0', currency: 'VND' },
+        deductibleTax: { amount: '0', currency: 'VND' },
+        nonDeductibleTax: { amount: '0', currency: 'VND' },
+        estimatedCost: { amount: `${200000 * h.monthsOf(12)}`, currency: 'VND' },
+        totalPayable: { amount: `${200000 * h.monthsOf(12)}`, currency: 'VND' },
       });
       expect(missing.map((item) => item.id)).toContain(vendor.id);
       expect(await stateOf(proposed.id)).toBe('AWAITING_SPEND_SUBMISSION');

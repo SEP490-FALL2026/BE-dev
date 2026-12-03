@@ -79,7 +79,7 @@ describe('what follows the check of the budget over PostgreSQL (BR-MF1-06g, BR-M
     });
 
     it('BR-MF1-06h: uses the reserve when it is over the base but not over the reserve: no step, it stays in the queue of its head', async () => {
-      const u = await budgeted(10 * M);
+      const u = await budgeted(25 * M);
       const id = await h.paidRequest(u, plan, { amount: 45 * M });
 
       const routed = await h.route(id, u.head.account);
@@ -157,7 +157,7 @@ describe('what follows the check of the budget over PostgreSQL (BR-MF1-06g, BR-M
 
   describe('DA3-01: the confirmation checks the request again for the day of the confirmation', () => {
     it('makes a check of its own (RESERVE_CONFIRMATION) and opens the step with the confirmation kept on it', async () => {
-      const u = await budgeted(10 * M);
+      const u = await budgeted(25 * M);
       const id = await h.paidRequest(u, plan, { amount: 45 * M });
       await h.route(id, u.head.account);
 
@@ -171,7 +171,7 @@ describe('what follows the check of the budget over PostgreSQL (BR-MF1-06g, BR-M
     });
 
     it('BR-MF1-06h: answers 200 with BLOCKED and opens nothing when the check made again blocks the request', async () => {
-      const u = await budgeted(10 * M);
+      const u = await budgeted(25 * M);
       const id = await h.paidRequest(u, plan, { amount: 45 * M });
       await h.route(id, u.head.account);
       // Something else was approved meanwhile: the request is over the reserve now.

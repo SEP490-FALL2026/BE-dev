@@ -57,6 +57,7 @@ export class SpendApprovalSnapshotService {
       confirmedByEmployeeId: confirmation.confirmedByEmployeeId,
       confirmedAt: confirmation.confirmedAt,
     };
+    const draw = (await this.checkRepo.latestSubmissionDraws([request.id])).get(request.id) ?? null;
     if (of.decisionCheckId !== null) {
       const check = await this.checkRepo.findById(of.decisionCheckId);
       const [year] = check?.years ?? [];
@@ -68,6 +69,7 @@ export class SpendApprovalSnapshotService {
         blockReasons: check.blockReasons,
         overBaseByMinor: check.overBaseByMinor,
         overByMinor: check.overByMinor,
+        draw,
         decisionCheckId: check.id,
         computedAt: check.ranAt,
         confirmation: kept,
@@ -87,6 +89,7 @@ export class SpendApprovalSnapshotService {
       blockReasons: result.blockReasons,
       overBaseByMinor: result.overBaseByMinor,
       overByMinor: result.overByMinor,
+      draw,
       decisionCheckId: null,
       computedAt: new Date(),
       confirmation: kept,

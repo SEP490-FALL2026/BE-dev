@@ -1,3 +1,4 @@
+import { isOverReserveDrawCap, reserveDrawOf } from '../../../core/reserve-draw';
 import { monthCostBefore } from '../../../core/seat-month-cost';
 import { addMonths, dayOffset, daysBetween } from '../demo-dates';
 import type { DemoFixture, DemoRequestScenario, DemoSubscription } from '../fixture/demo-fixture.types';
@@ -21,8 +22,8 @@ type Day = string;
 type Basis = Pick<DemoFixture, 'applications' | 'subscriptions' | 'seats' | 'people' | 'requests' | 'budgets'>;
 export type ReviewLight = 'RED' | 'YELLOW' | 'UNDER' | 'GREEN';
 
-/** The default share of the reserve (`BUDGET_RESERVE_DEFAULT_PERCENT`); the lights of RED are the only ones that read it. */
-const DEFAULT_RESERVE_PERCENT = 10;
+/** The share of the base the seed types as the reserve of a department when the fixture names none (the system has no default share, budget-lite H1). */
+export const DEFAULT_RESERVE_PERCENT = 10;
 /** The latest month the dataset closes (`demo.budget-reviews`). */
 const LAST_MONTH = 10;
 /** The smallest base worth asking for (a year-end day leaves a request only a month of cost). */
@@ -444,6 +445,9 @@ export interface Check {
   wanted: Wanted;
   /** What stays counted against the budget after the check (held or waiting); negative for the second moment that releases it. */
   stays: number;
+  /** The ticket the request is an item of, and whether this check passes it on (within the base, or the reserve confirmed). */
+  ticket?: string;
+  passes?: boolean;
 }
 
 const wantedOf = (request: DemoRequestScenario): Wanted =>
@@ -467,7 +471,11 @@ function checkOf(fixture: Basis, today: Day, request: DemoRequestScenario): Chec
   // What stays held once the seats are granted is the cost less the days of the month of the grant that came before it (the check itself saw the whole cost).
   const held = Math.max(0, cost - releasedOnGrant(fixture, today, request));
 
-  return { key: request.key, cost, wanted, stays: !released || waits ? held : 0 };
+  const ticketOf = request.ticket
+    ? { ticket: request.ticket, passes: wanted === 'WITHIN' || !!request.confirmReserve }
+    : {};
+
+  return { key: request.key, cost, wanted, stays: !released || waits ? held : 0, ...ticketOf };
 }
 
 /** The checks of the requests of a department, in the order the fixture sends them: what each costs, the outcome it must get, what it leaves counted. */
@@ -490,14 +498,35 @@ export function checksOf(fixture: Basis, today: Day, department: string): Check[
   return checks;
 }
 
-/** Whether every check gets the outcome it wants with `room` left of the base and `reserve` beside it. */
+/**
+ * Whether the check takes more of the reserve than its cap on the first check of the request (budget-lite H2): how far over the base the
+ * request is with `used`, never more than what it and the earlier passed items of its ticket (`ofTicket`) cost.
+ */
+function takesOverCap(figures: {
+  used: number;
+  room: number;
+  reserve: number;
+  cost: number;
+  ofTicket: number;
+}): boolean {
+  if (figures.used <= figures.room) return false;
+  const draw = reserveDrawOf(BigInt(figures.cost + figures.ofTicket), BigInt(figures.used - figures.room));
+
+  return isOverReserveDrawCap(draw, BigInt(figures.reserve));
+}
+
+/** Whether every check gets the outcome it wants with `room` left of the base and `reserve` beside it, none blocked by the cap. */
 function satisfies(checks: readonly Check[], room: number, reserve: number): boolean {
   let counted = 0;
+  const passed = new Map<string, number>();
   for (const check of checks) {
     if (check.cost > 0) {
       const used = counted + check.cost;
       const outcome: Wanted = used <= room ? 'WITHIN' : used <= room + reserve ? 'USES' : 'BLOCKED';
       if (outcome !== check.wanted) return false;
+      const ofTicket = (check.ticket && passed.get(check.ticket)) || 0;
+      if (outcome === 'USES' && takesOverCap({ used, room, reserve, cost: check.cost, ofTicket })) return false;
+      if (check.ticket && check.passes) passed.set(check.ticket, ofTicket + check.cost);
     }
     counted += check.stays;
   }
@@ -515,6 +544,28 @@ function candidateRooms(checks: readonly Check[]): number[] {
 }
 
 /**
+ * The shares of reserve tried, the round ones first; then steps of a quarter from 2 to 15, which the cap of the reserve needs on the days
+ * where a round share is too coarse (budget-lite H2: the reserve is both five times a draw at least, and short of the request that is over it).
+ */
+const RESERVE_PERCENTS: readonly number[] = [
+  10,
+  8,
+  12,
+  6,
+  15,
+  5,
+  20,
+  4,
+  25,
+  3,
+  30,
+  40,
+  50,
+  60,
+  ...Array.from({ length: 53 }, (_, index) => 2 + index * 0.25),
+];
+
+/**
  * The base and the share of reserve that give every check of a tight department the outcome it wants, in the order the checks come: the base is the
  * cost of its seats plus the room the checks need (null for a department that is not tight or when no base does it).
  */
@@ -527,7 +578,7 @@ export function tightPlanFor(
   const checks = checksOf(fixture, today, department);
   const expected = expectedOf(fixture, department, today);
   const seats = expected.spentThrough + expected.runningUncommitted;
-  for (const percent of [10, 8, 12, 6, 15, 5, 20, 4, 25, 3, 30, 40, 50, 60]) {
+  for (const percent of RESERVE_PERCENTS) {
     for (const room of candidateRooms(checks)) {
       const base = seats + room;
       if (satisfies(checks, room, Math.round((base * percent) / 100))) return { base, reservePercent: percent };

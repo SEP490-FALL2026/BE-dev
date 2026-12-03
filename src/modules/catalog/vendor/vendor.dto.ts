@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { normalizeDisplayName } from '../../../core/display-name';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
+import { NO_PROFILE_NULL, NO_PROFILE_ZERO } from '../../../infrastructure/http/dto/no-tax-profile-docs';
 
 /**
  * The shape and the sizes the profile policy keeps (at most twenty lines, a name of at most 100 characters, counted as the
@@ -82,19 +83,27 @@ const taxProfileResponseSchema = z.strictObject({
   vendorId: z.uuid(),
   status: z.enum(['DECLARED', 'MISSING']),
   profile: profileSchema.nullable(),
-  defaultProfile: z.strictObject({ group, lines: z.array(lineSchema) }),
 });
 const estimateSchema = z.strictObject({
-  basis: z.enum(['PROFILE', 'DEFAULT_NO_PROFILE']),
-  label: z.enum(['ESTIMATE', 'ESTIMATE_NO_PROFILE']),
-  group,
+  basis: z.enum(['PROFILE', 'NO_PROFILE']).meta({
+    description:
+      'PROFILE: estimated by the profile Finance declared. NO_PROFILE: the vendor has none, so no tax is guessed and every tax amount is "0".',
+  }),
+  label: z.enum(['ESTIMATE', 'NO_PROFILE']),
+  group: group.nullable().meta({ description: `The tax group of the profile; ${NO_PROFILE_NULL}` }),
   currency: z.string(),
   netAmount: z.string(),
-  taxAmount: z.string(),
-  deductibleTaxAmount: z.string(),
-  nonDeductibleTaxAmount: z.string(),
-  estimatedCost: z.string(),
-  lines: z.array(lineSchema.extend({ taxAmount: z.string() })),
+  taxAmount: z.string().meta({ description: `The estimated tax; ${NO_PROFILE_ZERO}` }),
+  deductibleTaxAmount: z.string().meta({ description: `The deductible part of the tax; ${NO_PROFILE_ZERO}` }),
+  nonDeductibleTaxAmount: z
+    .string()
+    .meta({ description: `The part of the tax that is a real cost; ${NO_PROFILE_ZERO}` }),
+  estimatedCost: z.string().meta({
+    description: `The price before tax plus the non-deductible tax; equal to netAmount when basis is NO_PROFILE.`,
+  }),
+  lines: z
+    .array(lineSchema.extend({ taxAmount: z.string() }))
+    .meta({ description: 'Empty when the vendor has no tax profile.' }),
 });
 
 export class DeclareTaxProfileBodyDto extends createZodDto(declareTaxProfileBodySchema) {}

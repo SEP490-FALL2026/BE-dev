@@ -26,6 +26,8 @@ dashboards; gốc `src/app/app.module.ts`.
     - `listPersonalSeatsOf`, `countPersonalSeatsOf`, `getSeatsHeldInPlans(…, tx?)`, `listTerminatingAccess`,
       `listRevocationsOpenedFor`, `listTransferIdsWithFailedRevocation`, `listRightChainsOf` — đọc ghế của người và tác vụ thu hồi điều chuyển đóng thất bại; `selfExecutionMode` — đánh dấu tự thực hiện khi acting IT Admin làm tác vụ cho chính mình (cho phép, ghi `selfExecuted` và báo Super Admin một lần); `recordAvoidedCost` — ghi nhận tiết kiệm tránh chi từ kho một lần theo tác vụ cấp; `recordRealisedSaving` — ghi nhận tiết kiệm thực tế gia hạn một lần khi Finance xác nhận hóa đơn đầu kỳ mới (hoặc đóng case sai lệch).
   - `LicensingSeatMonthApi` ([public/licensing-seat-month.api.ts](public/licensing-seat-month.api.ts)) — facade cho `budgets`: `getSeatsOfMonth`, `getSeatsInForceOn` (seat `K2` còn hiệu lực tại ngày `day` cho `runningUncommitted`), `getUnrequestedK1SeatsInForceOn` (quyền `K1` không Request kèm giá tham chiếu tháng VND của gói), `getPriorLineTargets` (mục tiêu dòng đã khóa của kỳ trước ở `subscription_line_targets` cho nhãn `(1)`), `getNextPeriodQuantities`.
+    - `requestOfRecord` dùng cùng luật với seat-tháng. Record nối tiếp thuộc Request của tác vụ `EXTEND` đã hoàn tất. Kết quả đọc seat tháng
+      kèm Request trước và ngày hết hạn cũ để ngân sách chọn lát cam kết tháng ranh giới.
     - `pageHeldSoftwareOf` — phần mềm người đó đang giữ hôm nay (ghế cá nhân đã bắt đầu, chưa hỏng/hủy/hết), một trang và
       tổng, cùng snapshot `RepeatableRead`, 3 câu lệnh dù bao nhiêu ghế; trưởng phòng đọc một thành viên
       (`personnel/department-member`).
