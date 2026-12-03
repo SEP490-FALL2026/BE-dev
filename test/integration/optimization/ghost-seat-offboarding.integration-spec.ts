@@ -19,12 +19,12 @@ const evidenceFor = (purpose: EvidenceFixturePurpose) =>
     purpose,
   });
 
-const openRevocations = async (caseId: string) =>
+const openRevocations = (caseId: string, accountLockEvidenceId: string) =>
   post(`/api/v1/offboarding-cases/${caseId}/revocations`)
     .send({
       accountLock: {
         note: 'Đã khóa tài khoản công ty',
-        evidenceDocumentIds: [await evidenceFor('ACCOUNT_LOCK_EVIDENCE')],
+        evidenceDocumentIds: [accountLockEvidenceId],
       },
     })
     .expect(200);
@@ -64,7 +64,8 @@ describe('G2 follows tasks opened by an offboarding case (integration, real Post
     const caseId = await recordDeparture(seat.employeeId);
     expect((await w.ghostRows('id = $1', [seat.id]))[0]).toMatchObject({ state: 'OPEN', revocation_task_id: null });
 
-    await openRevocations(caseId);
+    const accountLockEvidenceId = await evidenceFor('ACCOUNT_LOCK_EVIDENCE');
+    await openRevocations(caseId, accountLockEvidenceId);
     const [task] = await w.revocationTasksOf(seat.assignmentId);
 
     expect(task).toMatchObject({ status: 'QUEUED' });
@@ -104,10 +105,18 @@ describe('G2 follows tasks opened by an offboarding case (integration, real Post
     expect(await candidatesOf(seat.assignmentId)).toEqual([]);
     // Closure waits for the block announcement, whose effects must run before the case can be closed (audit A-1).
     expect(await w.ctx.app.get(BlockAnnouncementService).announce()).toEqual({ announced: 1, failed: 0 });
+    const mailboxLockEvidenceId = await evidenceFor('MAILBOX_LOCK_EVIDENCE');
     const closed = await post(`/api/v1/offboarding-cases/${caseId}/mailbox-lock`)
-      .send({ evidenceDocumentIds: [await evidenceFor('MAILBOX_LOCK_EVIDENCE')] })
+      .send({ evidenceDocumentIds: [mailboxLockEvidenceId] })
       .expect(200);
     expect(w.dataOf<{ closed: boolean }>(closed).closed).toBe(true);
+    const lockEvents = await w.auditOf('OffboardingCase', caseId);
+    expect(lockEvents.find((event) => event.action === 'OFFBOARDING_CASE.ACCOUNT_LOCK_RECORDED')?.after).toMatchObject({
+      evidenceDocumentIds: [accountLockEvidenceId],
+    });
+    expect(lockEvents.find((event) => event.action === 'OFFBOARDING_CASE.MAILBOX_LOCK_RECORDED')?.after).toMatchObject({
+      evidenceDocumentIds: [mailboxLockEvidenceId],
+    });
   });
 
   it('board reclaim still records exactly one RECLAIM_OPENED audit with byInCharge, then CLOSED_FAILED reopens the G2', async () => {
@@ -138,7 +147,8 @@ describe('G2 follows tasks opened by an offboarding case (integration, real Post
     const id = await w.seedRecommendation({ group, state: 'OPEN', tier: 'ACTION', assignmentId });
     const caseId = await recordDeparture(employeeId);
 
-    await openRevocations(caseId);
+    const accountLockEvidenceId = await evidenceFor('ACCOUNT_LOCK_EVIDENCE');
+    await openRevocations(caseId, accountLockEvidenceId);
 
     expect((await w.ghostRows('id = $1', [id]))[0]).toMatchObject({ group, state: 'OPEN', revocation_task_id: null });
     expect(
