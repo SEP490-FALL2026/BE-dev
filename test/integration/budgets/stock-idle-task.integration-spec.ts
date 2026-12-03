@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { addWorkingDays } from '../../../src/core/working-days';
 import { SharedPoolLineAlertService } from '../../../src/modules/budgets/shared-pool-line/shared-pool-line-alert.service';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { SpendHarness, type Unit } from '../../support/spend-harness';
@@ -70,8 +71,9 @@ describe('stock idle tasks of the shared pool (integration, real PostgreSQL)', (
     ]);
     firstPlan = (await h.ctx.sql.query<{ plan_id: string }>(`SELECT plan_id FROM subscriptions WHERE id = $1`, [first]))
       .rows[0].plan_id;
-    await seat(first, unit.member.account.employeeId);
-    await seat(second, unit.head.account.employeeId);
+    // The member sends the request of the last case for the plan of the first subscription, so the seat of that one is the head's.
+    await seat(first, unit.head.account.employeeId);
+    await seat(second, unit.member.account.employeeId);
   }, 120_000);
 
   afterAll(async () => {
@@ -84,6 +86,9 @@ describe('stock idle tasks of the shared pool (integration, real PostgreSQL)', (
     const opened = await tasks();
     expect(opened.map((task) => task.subject_id).sort()).toEqual([first, second].sort());
     expect(opened.every((task) => task.state === 'OPEN' && task.assignee_employee_id === h.it1.employeeId)).toBe(true);
+    // Five working days after the day of the pass (the harness sets no holiday).
+    const dueOn = addWorkingDays(`${h.year}-03-10`, 5, new Set());
+    expect(opened.map((task) => task.due_on)).toEqual([dueOn, dueOn]);
     expect(await noticesOf('STOCK_IDLE_TASK_OPENED')).toBe(2);
     expect(await noticesOf('IDLE_SEAT_COST_RATIO_HIGH')).toBe(0);
 

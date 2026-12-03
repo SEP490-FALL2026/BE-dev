@@ -1,10 +1,11 @@
 import type { DemoRunContext } from '../demo-run.types';
+import { emailOf } from '../demo-step-kit';
 import { SHARED_DEMO_V5 as F } from '../fixture/shared-demo-v5';
 import { BUDGET_LITE_STOCK_STEPS } from './budget-lite-stock.steps';
-import { catalogAdmin } from './catalog.steps';
 
 const step = BUDGET_LITE_STOCK_STEPS[0];
-const ADMIN = catalogAdmin({ fixture: F } as unknown as DemoRunContext);
+// The IT Admin who answers for most subscriptions of the dataset; the catalog is written by another one (the one of the IT department).
+const RESPONSIBLE = { employeeId: 'emp-ita1', employeeCode: 'NV-ITA1' };
 
 interface Task {
   id: string;
@@ -12,18 +13,24 @@ interface Task {
   month: string;
   state: string;
   overdue: boolean;
+  assignee: { employeeCode: string };
 }
 
 const row = (id: string) => ({
   subject: { kind: 'SUBSCRIPTION', id },
-  responsibleItAdmin: { employeeId: 'emp-admin', employeeCode: ADMIN },
+  responsibleItAdmin: RESPONSIBLE,
   vacantSeats: 3,
   exceedsIdleRatio: true,
   ratioPercent: '30.00',
 });
 
 /** A context whose API keeps the review rows and the tasks; `existing` are the tasks the hourly pass made before the step ran. */
-function contextWith(subjects: string[], existing: Task[] = [], mode: 'plan' | 'apply' = 'apply') {
+function contextWith(
+  subjects: string[],
+  existing: Task[] = [],
+  mode: 'plan' | 'apply' = 'apply',
+  options: { minimumTakes?: boolean } = {},
+) {
   const review = subjects.map(row);
   const tasks = [...existing];
   const patches: { path: string; body: unknown }[] = [];
@@ -42,7 +49,7 @@ function contextWith(subjects: string[], existing: Task[] = [], mode: 'plan' | '
     if (method === 'PATCH') {
       patches.push({ path, body });
       const found = review.find((one) => path.endsWith(one.subject.id));
-      if (found) found.exceedsIdleRatio = false;
+      if (found && (options.minimumTakes ?? true)) found.exceedsIdleRatio = false;
 
       return Promise.resolve({});
     }
@@ -57,6 +64,7 @@ function contextWith(subjects: string[], existing: Task[] = [], mode: 'plan' | '
       month: task.month,
       state: 'OPEN',
       overdue: task.dueOn < today,
+      assignee: RESPONSIBLE,
     });
 
     return Promise.resolve(true);
@@ -70,7 +78,7 @@ function contextWith(subjects: string[], existing: Task[] = [], mode: 'plan' | '
     demoPassword: 'x',
   } as unknown as DemoRunContext;
 
-  return { ctx, tasks, patches, openStockIdleTask };
+  return { ctx, tasks, patches, openStockIdleTask, call };
 }
 
 const SUBJECTS = ['a', 'b', 'c', 'd', 'e'];
@@ -107,6 +115,7 @@ describe('the stock tasks of the demo dataset (budget-lite C-T4)', () => {
       month: '2026-04-01',
       state: 'OPEN',
       overdue: false,
+      assignee: RESPONSIBLE,
     }));
     const { ctx, tasks } = contextWith(SUBJECTS, made);
 
@@ -121,5 +130,21 @@ describe('the stock tasks of the demo dataset (budget-lite C-T4)', () => {
     expect(planned.openStockIdleTask).not.toHaveBeenCalled();
 
     await expect(step.run(contextWith(['a']).ctx)).resolves.toMatchObject({ status: 'conflict' });
+  });
+
+  it('records each outcome signed in as the assignee of the task', async () => {
+    const { ctx, call } = contextWith(SUBJECTS);
+
+    await step.run(ctx);
+
+    const outcomes = call.mock.calls.filter((args) => args[1] === 'POST').map((args) => args[0]);
+    expect(outcomes).toHaveLength(2);
+    expect(outcomes).toEqual(Array(2).fill(emailOf(ctx, 'NV-ITA1')));
+  });
+
+  it('is a conflict when no subject ends under the threshold', async () => {
+    const { ctx } = contextWith(SUBJECTS, [], 'apply', { minimumTakes: false });
+
+    await expect(step.run(ctx)).resolves.toMatchObject({ status: 'conflict' });
   });
 });
