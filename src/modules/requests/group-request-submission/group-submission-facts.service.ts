@@ -172,6 +172,7 @@ export class GroupSubmissionFactsService {
         hireDate: person?.hireDate ?? today,
         holdsAccess: person ? await this.holds(tx, line.employeeId, input.planId) : false,
         hasOpenRequest: open.has(line.employeeId) || verdict?.refusal === 'HAS_OPEN_REQUEST',
+        holdsOtherPlan: person ? await this.holdsOtherPlan(tx, line.employeeId, input.planId, today) : false,
         openLimitReached: verdict?.refusal === 'OPEN_LIMIT_REACHED',
         isDepartmentHead: headEmployeeId !== null && line.employeeId === headEmployeeId,
         termRefusal: personTermRefusal(
@@ -236,5 +237,16 @@ export class GroupSubmissionFactsService {
     const { total } = await this.licensing.getSeatsHeldInPlans(employeeId, [planId], { skip: 0, take: 1 }, tx);
 
     return total > 0;
+  }
+
+  private async holdsOtherPlan(tx: DbTx, employeeId: string, planId: string, today: BusinessDate): Promise<boolean> {
+    const { facts } = await this.assessment.otherPlanFacts(tx, {
+      employeeId,
+      planId,
+      today,
+      switchFromAssignmentId: null,
+    });
+
+    return facts.held.length > 0 || facts.openOtherPlanRequest !== null;
   }
 }

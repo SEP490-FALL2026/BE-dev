@@ -6,10 +6,14 @@ import { OrganizationReadApi } from '../../organization/public/organization-read
 import {
   AccessRequestAlreadyHoldsAccessError,
   AccessRequestApplicationRetiredError,
+  AccessRequestHoldsOtherPlanError,
   AccessRequestNoDepartmentError,
   AccessRequestNotPriceableError,
+  AccessRequestOtherPlanRequestOpenError,
   AccessRequestPlanBoundToDeviceError,
   AccessRequestPlanNotFoundError,
+  AccessRequestSwitchSourceBusyError,
+  AccessRequestSwitchSourceInvalidError,
   AccessRequestTermRefusedError,
 } from '../access-request/access-request.errors';
 import type { Assessment } from '../access-request/request-facts.service';
@@ -53,7 +57,7 @@ const party: TicketPartyCheck = {
 
 function okCheck(
   planId: string,
-  options: { branch?: 'PAID_IN_CATALOG' | 'INTERNAL_FREE'; grace?: boolean } = {},
+  options: { branch?: 'PAID_IN_CATALOG' | 'INTERNAL_FREE'; grace?: boolean; applicationId?: string } = {},
 ): ItemCheck {
   const assessed = {
     unit: party.facts.unit,
@@ -66,7 +70,7 @@ function okCheck(
     pricing: { status: 'PRICED' },
     routing: { decision: { outcome: 'ASSIGNED', row: 1, role: 'MANAGER', assigneeEmployeeId: 'h1' } },
     term: { start: '2026-06-01', months: 6, end: '2026-11-30', cutAt: null, startedMonths: 6 },
-    target: { provisioningType: 'K2' as TermKind },
+    target: { provisioningType: 'K2' as TermKind, applicationId: options.applicationId ?? `app-${planId}` },
     heldAccess: null,
     graceHold: options.grace ? { transferId: 'tr-1', assignmentId: 'seat-old' } : null,
     termRefusal: null,
@@ -351,5 +355,60 @@ describe('RequestTicketPrecheckService (item refusals and priority)', () => {
     expect(result.refusals).toEqual([{ position: 1, planId: DEVICE_PLAN, reason: 'PLAN_BOUND_TO_DEVICE' }]);
     expect(openNewRequestsOf).toHaveBeenCalledTimes(1);
     expect(openNewRequestsOf).toHaveBeenCalledWith(tx, [EMP]);
+  });
+
+  it('AC-12: refuses the second item of the same application (K1/K2) with DUPLICATE_APPLICATION_IN_TICKET', async () => {
+    const { service } = build({
+      checkMap: {
+        [FIGMA]: okCheck(FIGMA, { applicationId: 'app-chatgpt' }),
+        [MIRO]: okCheck(MIRO, { applicationId: 'app-chatgpt' }),
+      },
+    });
+
+    const result = await service.precheck(
+      tx,
+      actor,
+      party,
+      [
+        { planId: FIGMA, businessReason: 'Team' },
+        { planId: MIRO, businessReason: 'Plus' },
+      ],
+      { weeklyLimit: 10 },
+    );
+
+    expect(result.refusals).toEqual([
+      { position: 2, planId: MIRO, reason: 'DUPLICATE_APPLICATION_IN_TICKET', duplicateOfPosition: 1 },
+    ]);
+  });
+
+  it('maps all four GH-4 item refusal errors in ticket precheck', async () => {
+    const { service } = build({
+      checkMap: {
+        [FIGMA]: { ok: false, error: new AccessRequestHoldsOtherPlanError([]) },
+        [MIRO]: { ok: false, error: new AccessRequestOtherPlanRequestOpenError(OPEN_REQ, NOTION) },
+        [NOTION]: { ok: false, error: new AccessRequestSwitchSourceInvalidError('NOT_HELD') },
+        [K1_ANNUAL]: { ok: false, error: new AccessRequestSwitchSourceBusyError('RENEWAL_OPEN', OPEN_REQ) },
+      },
+    });
+
+    const result = await service.precheck(
+      tx,
+      actor,
+      party,
+      [
+        { planId: FIGMA, businessReason: 'A' },
+        { planId: MIRO, businessReason: 'B' },
+        { planId: NOTION, businessReason: 'C' },
+        { planId: K1_ANNUAL, businessReason: 'D' },
+      ],
+      { weeklyLimit: 10 },
+    );
+
+    expect(result.refusals).toEqual([
+      { position: 1, planId: FIGMA, reason: 'HOLDS_OTHER_PLAN' },
+      { position: 2, planId: MIRO, reason: 'OTHER_PLAN_REQUEST_OPEN', openRequestId: OPEN_REQ },
+      { position: 3, planId: NOTION, reason: 'SWITCH_SOURCE_INVALID' },
+      { position: 4, planId: K1_ANNUAL, reason: 'SWITCH_SOURCE_BUSY', openRequestId: OPEN_REQ },
+    ]);
   });
 });
