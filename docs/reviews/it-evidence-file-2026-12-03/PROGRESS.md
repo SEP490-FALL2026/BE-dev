@@ -13,25 +13,33 @@ Nhánh `feat/it-evidence-file-required` bắt đầu từ `88a57068c1243191d324f
 
 ## Đối chiếu phần còn lại của PLAN 2.3
 
-| Task    | Trạng thái triển khai | Bằng chứng và phần chờ                                                                                                                                                       |
-| ------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| T1      | `e7166431`            | Helper, mã lỗi và bộ chuyển lỗi dùng chung.                                                                                                                                  |
-| T2      | `cb48ec15`            | Migration M1–M3 và ràng buộc cặp chủ–mục đích.                                                                                                                               |
-| T3      | `5a29692e`            | Endpoint và điểm mở để mỗi module xác định người đọc.                                                                                                                        |
-| T4–T6   | `0b7c3fb0`            | Luồng hoàn tất cấp, thu hồi và cắt truy cập.                                                                                                                                 |
-| T7–T8   | `e7ad8fb8`            | Đóng Request/dòng và ca ngoài quy trình.                                                                                                                                     |
-| T9      | `6b697f04`            | Khóa tài khoản và hộp thư khi nghỉ việc.                                                                                                                                     |
-| T10     | `445578b6`            | Ngoại lệ gia hạn và mức ghế tối thiểu.                                                                                                                                       |
-| T11–T13 | `db0a50d6`            | Thiết bị, trả máy, trạng thái SaaS và quyền người báo đọc tệp. Có kiểm tra unit và HTTP.                                                                                     |
-| T14     | `db0a50d6`            | Nâng trần key, hoàn ghế, mua ghế, sửa số ghế. Gắn tệp trong giao dịch nghiệp vụ. Có unit cho lỗi thiếu tệp, ca chỉ gửi tệp và quyền đọc.                                     |
-| T15     | `96b19b7a`            | Kho tệp đính kèm cho harness và ca cấp quyền qua HTTP. Chờ integration trên CI.                                                                                              |
-| T16     | `96b19b7a`            | Đã bổ sung fixture cho các lời gọi provisioning trực tiếp trong flow, ngân sách, licensing, nhân sự và ticket Request. Chờ integration và flows trên CI.                     |
-| T17–T19 | Đang đối chiếu        | `96b19b7a` cập nhật các kỳ vọng cho provisioning, đóng Request, nghỉ việc, gia hạn, thiết bị, SaaS và cạnh tranh mua ghế. Cần rà toàn bộ danh sách SPEC §11.2 và kết quả CI. |
-| T20–T21 | Đang đối chiếu        | `96b19b7a` có ca thiếu tệp, quá số tệp, sai mục đích và người báo SaaS đọc tệp đã gắn. Còn chờ chứng cứ tích hợp cho đủ route và ca biên trong PLAN.                         |
-| T22     | `4f2c61fc`            | Seed tải tệp PDF mô phỏng qua API trước thao tác nghiệp vụ. Thêm kịch bản SaaS `S06` cho `DUPLICATE` theo SPEC §10. Unit seed và lượt seed v5b đã qua.                       |
-| T23     | Đã soạn               | [Hợp đồng API cho FE và phát hành](API-CHANGES-FE.md).                                                                                                                       |
+| Task | Commit                                         | Bằng chứng chính                                                                                                                      |
+| ---- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| T1   | `e7166431`                                     | Helper, mã lỗi và bộ chuyển lỗi dùng chung.                                                                                           |
+| T2   | `cb48ec15`                                     | Migration M1–M3 và ràng buộc cặp chủ–mục đích.                                                                                        |
+| T3   | `5a29692e`                                     | Route đọc chung và điểm mở để mỗi module xác định người đọc.                                                                          |
+| T4   | `0b7c3fb0`                                     | Hoàn tất cấp quyền và kiểm checklist K1.                                                                                              |
+| T5   | `0b7c3fb0`                                     | Hoàn tất thu hồi và ghi nhận cắt truy cập.                                                                                            |
+| T6   | `0b7c3fb0`                                     | Mã lỗi và OpenAPI của ba route provisioning.                                                                                          |
+| T7   | `e7ad8fb8`, `6f569ac1`                         | Đóng Request hoặc dòng theo trạng thái tác vụ cấp.                                                                                    |
+| T8   | `e7ad8fb8`, `6f569ac1`                         | Tệp chứng từ và audit khi ca ngoài quy trình ghi thu hồi.                                                                             |
+| T9   | `6b697f04`                                     | Khóa tài khoản và hộp thư khi nghỉ việc.                                                                                              |
+| T10  | `445578b6`, `6f569ac1`                         | Ngoại lệ gia hạn, mức ghế tối thiểu và audit của đề xuất.                                                                             |
+| T11  | `db0a50d6`                                     | Hoàn tất nhận lại máy, tác vụ trả máy và thay máy.                                                                                    |
+| T12  | `db0a50d6`                                     | Loại máy, bàn giao, đổi tình trạng và hủy bản ghi nhập sai.                                                                           |
+| T13  | `db0a50d6`, `6f569ac1`                         | Giải quyết phiếu SaaS, đánh dấu trùng, đọc tệp theo quyền và audit.                                                                   |
+| T14  | `db0a50d6`                                     | Nâng trần key, hoàn ghế, mua ghế, sửa số ghế. Tệp được gắn trong giao dịch nghiệp vụ.                                                 |
+| T15  | `96b19b7a`                                     | Kho tệp cho harness và ca cấp quyền qua HTTP.                                                                                         |
+| T16  | `96b19b7a`, `faaf214f`                         | Fixture cho các lời gọi provisioning trực tiếp từ integration và flow.                                                                |
+| T17  | `96b19b7a`, `2dc14481`, `64572303`             | Kỳ vọng và fixture cho provisioning, đóng Request và ca ngoài quy trình.                                                              |
+| T18  | `96b19b7a`, `faaf214f`, `64572303`             | Kỳ vọng và fixture cho nghỉ việc, gia hạn.                                                                                            |
+| T19  | `96b19b7a`, `faaf214f`, `64572303`, `2df6b51c` | Kỳ vọng và fixture cho thiết bị, SaaS, key, ghế và sửa nhập sai.                                                                      |
+| T20  | `96b19b7a`, `7727286c`                         | Ca tích hợp cho cấp, thu hồi, cắt truy cập và đóng Request. Có kiểm mã lỗi thiếu tệp, quá số lượng, sai chủ và không tìm thấy tác vụ. |
+| T21  | `96b19b7a`, `7727286c`                         | Ca kiểm tệp trên tài khoản, gia hạn, thiết bị, SaaS, key và ghế. Có kiểm quyền người báo, phạm vi IT khác phòng và sai mục đích.      |
+| T22  | `4f2c61fc`, `64572303`                         | Seed tải PDF qua API và bổ sung SaaS S06 cho DUPLICATE. Seed thật và đọc lại tệp đã qua.                                              |
+| T23  | `45aa81b4`, `f0d0dd7b`                         | [Hợp đồng API cho FE và phát hành](API-CHANGES-FE.md) cùng các quyết định chuyển cho điều phối.                                       |
 
-Danh sách lỗi của CI lần đầu được ghi ở CK-2 bên dưới. CK-3 chờ kết quả CI sau khi cập nhật các ca này. Review Opus độc lập và duyệt PR thuộc bước bàn giao Owner.
+Danh sách lỗi của CI lần đầu được ghi ở CK-2 bên dưới. Backend CI và seed v5b của CK-3 đã qua. Review Opus độc lập và duyệt PR thuộc bước bàn giao Owner.
 
 ## Kết quả kiểm chứng trong worktree
 
@@ -56,6 +64,14 @@ Danh sách lỗi của CI lần đầu được ghi ở CK-2 bên dưới. CK-3 
 - Integration nhóm 1 báo lỗi fixture hoặc kỳ vọng ở `role-duties`, `provisioning-revocation-complete`, `transfer-grace-closure`, `provisioning-k1-checklist`, `revocation-sla`, `unplaced-work-designation`, `provisioning-k1-grant-checklist`, `license-lot-request-race`, `seat-guards-http`, `offboarding-integrity`, `offboarding-step-in-charge`, `provisioning-grant-cancellation-transfer`, `saas-issue-integrity`, `cross-check-device-bound`, `seat-ledger-below-occupancy`, `subscription-renewal-pool-fields` và `it-evidence-helper`.
 - Integration nhóm 2 báo lỗi ở `departure-closure`, `devices-register-schema`, `saas-issue-handling`, `offboarding-departure`, `seed-rerun`, `device-replacement`, `provisioning-task-constraints`, `usage-device-scope`, `subscription-owner-department`, `revocation-renewal-lock-order`, `offboarding-revocation-existing-task` và `harness-seat-ledger`. Đã cập nhật kỳ vọng dữ liệu lịch sử, số phiếu `DUPLICATE` của seed, tệp trong các vòng cạnh tranh và ca đọc phiếu SaaS theo §5.4.
 - `89207e35` chứa các cập nhật từ cả ba nhóm integration. [Backend CI trên `89207e35`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47054760654).
+- Trên `89207e35`, integration nhóm 2 và 3 đã qua. Nhóm 1 còn hai ca. `2df6b51c` cập nhật kỳ vọng `evidence: null` khi chỉ có `completionNote` của `ALREADY_GONE` và thêm tệp biên bản trả máy cho IT Admin được chỉ định ở `unplaced-work-designation`. [Backend CI trên `2df6b51c`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47059123142).
+- `7727286c` bổ sung kiểm 404 khi thiếu tác vụ và tệp, tệp của IT khác, quá số lượng khi thu hồi hoặc cắt truy cập, sai mục đích khi gia hạn và xử lý phiếu SaaS. [Backend CI trên `f0d0dd7b`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47056653058).
+- `seed-rerun` lần chạy thứ hai trên `f0d0dd7b` và trên bản gốc `88a57068` đều trả `EXCLUDED` 22 và `INACTIVE` 3, trong khi spec kỳ vọng 20 và 5. `seed-rerun` đã qua trên `89207e35`. [Log đối chứng trên bản gốc](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47051386855/job/144063915953).
+
+## Kết quả CK-3
+
+- CI trên `2df6b51c` kết thúc thành công. `quality`, HTTP contract, ba nhóm integration, integration tuần tự và E2E đều xanh. Nhóm integration 2 qua 2.170 test, gồm `seed-rerun` và `saas-issue-handling`. [Backend CI trên `2df6b51c`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47059123142).
+- Seed thật thành công và đọc lại 18 tệp bằng API. Checklist T20–T21 dùng các spec tích hợp hiện có để kiểm các tình huống đã ghi trong bảng, cùng các ca bổ sung ở `7727286c`.
 
 ## Phát hành và quay lui
 
