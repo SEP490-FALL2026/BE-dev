@@ -407,13 +407,13 @@ function firstLineMoney(line: Parsed['lines'][number], source: string, after: nu
       : [];
   const amounts = matches(line.amount);
   const prices = matches(line.unitPrice);
-  for (const amount of amounts.toReversed()) {
-    const price = prices.findLast((match) => match.index + match[0].length <= amount.index);
+  for (const amount of [...amounts].reverse()) {
+    const price = prices.filter((match) => match.index + match[0].length <= amount.index).at(-1);
     if (price && contentTokens(source.slice(price.index + price[0].length, amount.index)).length === 0)
       return price.index;
   }
   const amount = amounts.at(-1)?.index;
-  return prices.findLast((match) => match.index < (amount ?? source.length))?.index ?? amount;
+  return prices.filter((match) => match.index < (amount ?? source.length)).at(-1)?.index ?? amount;
 }
 
 function truncatedDescription(line: Parsed['lines'][number], sourceText: string): boolean {
@@ -433,6 +433,37 @@ function truncatedDescription(line: Parsed['lines'][number], sourceText: string)
     if (quantity >= 0) tokens.splice(quantity, 1);
     return tokens.length > 0;
   });
+}
+
+function applyLineEvidence(lines: Line[], parsed: Parsed): void {
+  const { header } = parsed;
+  const rawTaxLines = 'taxLines' in header ? header.taxLines : [];
+  const moneySpans = [
+    header.subtotal,
+    header.taxTotal,
+    header.total,
+    ...rawTaxLines.map((line) => line.amount),
+    ...parsed.lines.flatMap((line) => [line.unitPrice, line.amount]),
+  ];
+  for (const [index, line] of lines.entries()) {
+    if (line.description.value !== null && truncatedDescription(parsed.lines[index], parsed.sourceText)) {
+      line.description = checkOf('AMBIGUOUS', line.description.value);
+    }
+    const text = parsed.lines[index].unitPrice?.text.trim();
+    if (line.unitPrice.status !== 'VERIFIED' || !text || text !== parsed.lines[index].amount?.text.trim()) continue;
+    const printed = [...fold(parsed.sourceText, true).matchAll(numberPattern(text))].length;
+    const others = moneySpans.filter((span) => span?.text.trim() === text).length - 1;
+    if (printed <= others) line.unitPrice = checkOf('AMBIGUOUS', line.unitPrice.value);
+  }
+}
+
+function removeAggregateTaxLine(taxLines: TaxLine[]): void {
+  if (taxLines.length >= 3) {
+    const sum = taxSumOf(taxLines);
+    const aggregate =
+      sum === null ? -1 : taxLines.findIndex((line) => new Prisma.Decimal(line.amount.value!).times(2).equals(sum));
+    if (aggregate >= 0) taxLines.splice(aggregate, 1);
+  }
 }
 
 export function mapInvoice(
@@ -455,13 +486,6 @@ export function mapInvoice(
     total: money(header.total, true),
   };
   const rawTaxLines = 'taxLines' in header ? header.taxLines : [];
-  const moneySpans = [
-    header.subtotal,
-    header.taxTotal,
-    header.total,
-    ...rawTaxLines.map((line) => line.amount),
-    ...parsed.lines.flatMap((line) => [line.unitPrice, line.amount]),
-  ];
   const lines = parsed.lines.map((line) => ({
     description: read(line.description, 'text'),
     quantity: read(line.quantity, 'number'),
@@ -469,27 +493,13 @@ export function mapInvoice(
     amount: money(line.amount, true),
     period: read(line.period, 'period'),
   }));
-  for (const [index, line] of lines.entries()) {
-    if (line.description.value !== null && truncatedDescription(parsed.lines[index], parsed.sourceText)) {
-      line.description = checkOf('AMBIGUOUS', line.description.value);
-    }
-    const text = parsed.lines[index].unitPrice?.text.trim();
-    if (line.unitPrice.status !== 'VERIFIED' || !text || text !== parsed.lines[index].amount?.text.trim()) continue;
-    const printed = [...fold(parsed.sourceText, true).matchAll(numberPattern(text))].length;
-    const others = moneySpans.filter((span) => span?.text.trim() === text).length - 1;
-    if (printed <= others) line.unitPrice = checkOf('AMBIGUOUS', line.unitPrice.value);
-  }
+  applyLineEvidence(lines, parsed);
   const taxLines = rawTaxLines.map((t) => ({
     label: read(t.label, 'text'),
     rate: read(t.rate, 'number'),
     amount: money(t.amount, false),
   }));
-  if (taxLines.length >= 3) {
-    const sum = taxSumOf(taxLines);
-    const aggregate =
-      sum === null ? -1 : taxLines.findIndex((line) => new Prisma.Decimal(line.amount.value!).times(2).equals(sum));
-    if (aggregate >= 0) taxLines.splice(aggregate, 1);
-  }
+  removeAggregateTaxLine(taxLines);
   for (const line of taxLines) line.label = taxLabelOf(line.label, line.rate, locale);
   const date = read(header.issuedOn, 'date');
   const checks = checksOf(lines, taxLines, amounts, date, businessDate, currency.value);
