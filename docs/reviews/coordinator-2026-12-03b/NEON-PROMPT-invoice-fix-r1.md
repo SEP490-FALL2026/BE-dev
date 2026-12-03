@@ -6,8 +6,8 @@ Bạn sửa gói **invoice-one-touch** theo review độc lập. Trả lời ti�
 
 ## Đọc trước
 
-1. Review: `docs/reviews/coordinator-2026-12-04/REVIEW-CODE-invoice-one-touch-opus.md` (nhánh `origin/docs/coordinator-2026-12-04`; đọc bằng
-   `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management show origin/docs/coordinator-2026-12-04:docs/reviews/coordinator-2026-12-04/REVIEW-CODE-invoice-one-touch-opus.md`).
+1. Review: `docs/reviews/coordinator-2026-12-03b/REVIEW-CODE-invoice-one-touch-opus.md` (nhánh `origin/docs/coordinator-2026-12-03b`; đọc bằng
+   `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management show origin/docs/coordinator-2026-12-03b:docs/reviews/coordinator-2026-12-03b/REVIEW-CODE-invoice-one-touch-opus.md`).
    Bảng §2 có `file:line`, đường kích hoạt, đề xuất sửa cho từng mã.
 2. SPEC/PLAN 2.4 `docs/reviews/invoice-one-touch-2026-12-03/` và mọi luật của `docs/reviews/coordinator-2026-12-03/NEON-PROMPT-invoice-one-touch.md` (LUẬT CỨNG, TDD,
    kiểm nhanh, commit nhỏ, không attribution, không PR, không push `dev`/`main`, không deploy) — **giữ nguyên**.

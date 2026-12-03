@@ -1,6 +1,6 @@
 # Quyết định điều phối 03/12/2026 (chat điều phối thứ hai trong ngày)
 
-> Thư mục `coordinator-2026-12-04` do chat trước đặt sẵn tên; các quyết định dưới đây là của ngày **03/12/2026**.
+> Quyết định của chat điều phối 03/12/2026 lượt 2 (thư mục cũ `coordinator-2026-12-04` đổi tên thành `coordinator-2026-12-03b` cho đúng ngày).
 
 ## Thứ tự gói (Owner 03/12)
 

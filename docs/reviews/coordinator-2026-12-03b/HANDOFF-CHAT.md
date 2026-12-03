@@ -1,8 +1,8 @@
 # HANDOFF — chat điều phối 03/12/2026 (lượt 2) → chat điều phối sau
 
-> Chat này bắt đầu 03/12/2026, kế thừa `../coordinator-2026-12-04/HANDOFF-CHAT.md` (thư mục `coordinator-2026-12-04` do chat trước **đặt sẵn tên**; mọi
-> review/prompt/quyết định của chat này nằm trong đó). Tất cả ở nhánh BE `origin/docs/coordinator-2026-12-04` (**chưa PR vào `dev`**), worktree `D:/FPT/FALL2026/Code/coord-1204`.
-> Đọc theo thứ tự: file này ⟹ `../coordinator-2026-12-04/DECISIONS.md` ⟹ memory `MEMORY.md` (đã được dọn 03/12, 29 file).
+> Chat này bắt đầu 03/12/2026, kế thừa `../coordinator-2026-12-03/HANDOFF-CHAT.md` (thư mục `coordinator-2026-12-03b` do chat trước **đặt sẵn tên**; mọi
+> review/prompt/quyết định của chat này nằm trong đó). Tất cả ở nhánh BE `origin/docs/coordinator-2026-12-03b` (**chưa PR vào `dev`**), worktree `D:/FPT/FALL2026/Code/coord-1204`.
+> Đọc theo thứ tự: file này ⟹ `../coordinator-2026-12-03b/DECISIONS.md` ⟹ memory `MEMORY.md` (đã được dọn 03/12, 29 file).
 
 ## 1. Cách làm (không đổi)
 
@@ -55,7 +55,7 @@ Chi tiết nguồn hai bên: mục "Câu hỏi Owner" + "Review độc lập" cu
 3. Hỏi Owner các câu §4 ⟹ ghi quyết định.
 4. Mô tả API cho hóa đơn + grant-sla-followup khi merge.
 5. SPEC/PLAN gói flow phụ cho Bảo (trừ SLA cấp đã làm ở #134, bỏ lời mời, việc #4 theo Q-B01).
-6. Mở PR nhánh `docs/coordinator-2026-12-04` vào `dev` (tài liệu điều phối + ma trận ca) khi Owner đồng ý.
+6. Mở PR nhánh `docs/coordinator-2026-12-03b` vào `dev` (tài liệu điều phối + ma trận ca) khi Owner đồng ý.
 
 ## 6. Brief mẫu review hóa đơn lượt 2 (Owner dừng trước khi chạy — dùng lại)
 
@@ -68,8 +68,8 @@ thay đổi contract (hình `confirmation.by{…role}`). Đầu ra `REVIEW-CODE-
 ## 7. Prompt mở chat điều phối mới (Owner dán)
 
 > Bạn là chat điều phối mới của đồ án SaaS-Sentry (SEP), kế thừa chat 03/12 lượt 2. Trả lời tiếng Việt, Skill Preflight trước khi hành động (bảng skill ở `D:/FPT/FALL2026/CLAUDE.md`).
-> Đọc trước: BE `docs/reviews/coordinator-2026-12-03b/HANDOFF-CHAT.md` trên nhánh `origin/docs/coordinator-2026-12-04` (worktree `D:/FPT/FALL2026/Code/coord-1204`; chưa vào `dev`),
-> rồi `docs/reviews/coordinator-2026-12-04/DECISIONS.md` cùng nhánh, rồi memory `MEMORY.md` (mọi `feedback_*`). Kiểm bằng git/gh: `origin/dev`, CI `47018955160` (no-price-zero),
+> Đọc trước: BE `docs/reviews/coordinator-2026-12-03b/HANDOFF-CHAT.md` trên nhánh `origin/docs/coordinator-2026-12-03b` (worktree `D:/FPT/FALL2026/Code/coord-1204`; chưa vào `dev`),
+> rồi `docs/reviews/coordinator-2026-12-03b/DECISIONS.md` cùng nhánh, rồi memory `MEMORY.md` (mọi `feedback_*`). Kiểm bằng git/gh: `origin/dev`, CI `47018955160` (no-price-zero),
 > nhánh `feat/invoice-one-touch`, `fix/grant-sla-followup`, `fix/f1-boundary-month`. Vai trò: **chỉ review/verify/audit code + SPEC/PLAN + đồng bộ tài liệu; code giao Neon/Bảo bằng prompt**;
 > PR không chờ FE. Mở đầu bằng tóm tắt trạng thái 5 dòng, rồi làm §5 theo thứ tự: mở PR no-price-zero nếu CI xanh, chạy 2 review Opus (hóa đơn lượt 2, grant-sla-followup),
 > và hỏi Owner các câu §4 (mỗi câu giải thích ngắn + phương án A/B).

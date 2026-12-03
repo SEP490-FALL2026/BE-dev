@@ -7,9 +7,9 @@ Bạn sửa gói **invoice-one-touch** theo review lượt 2. Trả lời tiến
 
 ## Đọc trước
 
-1. Review lượt 2: `docs/reviews/coordinator-2026-12-04/REVIEW-CODE-invoice-r2-opus.md` trên nhánh `origin/docs/coordinator-2026-12-04`
+1. Review lượt 2: `docs/reviews/coordinator-2026-12-03b/REVIEW-CODE-invoice-r2-opus.md` trên nhánh `origin/docs/coordinator-2026-12-03b`
    (`git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management fetch origin` rồi
-   `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management show origin/docs/coordinator-2026-12-04:docs/reviews/coordinator-2026-12-04/REVIEW-CODE-invoice-r2-opus.md`).
+   `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management show origin/docs/coordinator-2026-12-03b:docs/reviews/coordinator-2026-12-03b/REVIEW-CODE-invoice-r2-opus.md`).
    Mục §3 có `file:line`, đường kích hoạt, đề xuất sửa cho R2-I1, R2-I2, R2-M1…M3.
 2. Mọi luật của prompt gốc `docs/reviews/coordinator-2026-12-03/NEON-PROMPT-invoice-one-touch.md` và prompt lượt 1 `NEON-PROMPT-invoice-fix-r1.md` (cùng nhánh) — **giữ nguyên**.
 3. Skill: `superpowers:receiving-code-review`, `superpowers:test-driven-development`, `superpowers:systematic-debugging` khi đỏ lạ, `superpowers:verification-before-completion`.

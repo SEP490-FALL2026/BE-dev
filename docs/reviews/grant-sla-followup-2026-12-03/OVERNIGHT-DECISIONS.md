@@ -2,7 +2,7 @@
 
 ## D-1 (M-6): Scope of "waiting on employee" exclusion without invitation-acceptance schema
 
-- **Context:** Review M-6 raised two cases: (a) a future vendor-invitation `pending acceptance` status in `ProvisioningTaskStatus` (not yet in schema), and (b) `NEW_SOFTWARE` with `planId = null` waiting to be linked to the catalog (`SBF-15`, which is IT's work). In `coordinator-2026-12-04/DECISIONS.md` (Owner 03/12), Owner explicitly dropped the unaccepted-invitation feature ("Không đổi schema 'chờ chấp nhận'").
+- **Context:** Review M-6 raised two cases: (a) a future vendor-invitation `pending acceptance` status in `ProvisioningTaskStatus` (not yet in schema), and (b) `NEW_SOFTWARE` with `planId = null` waiting to be linked to the catalog (`SBF-15`, which is IT's work). In `coordinator-2026-12-03b/DECISIONS.md` (Owner 03/12), Owner explicitly dropped the unaccepted-invitation feature ("Không đổi schema 'chờ chấp nhận'").
 - **Decision (safest option):**
   1. Do not add any new `ProvisioningTaskStatus` enum value or migration.
   2. Keep `r.state IN ('AWAITING_EXECUTION', 'EXECUTING')` so requests waiting on the employee (`AWAITING_REQUESTER_REVISION`) never receive `GRANT_SLA_REMINDER`, and resume reminding once returned to IT (`AWAITING_EXECUTION`).

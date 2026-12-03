@@ -6,7 +6,7 @@ Bạn sửa các phát hiện của review bù PR #134 (đã merge vào `dev`, c
 
 ## Đọc trước
 
-- Review: `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management show origin/docs/coordinator-2026-12-04:docs/reviews/coordinator-2026-12-04/REVIEW-CODE-pr134-opus.md`
+- Review: `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management show origin/docs/coordinator-2026-12-03b:docs/reviews/coordinator-2026-12-03b/REVIEW-CODE-pr134-opus.md`
   (bảng §2 có `file:line`, đường kích hoạt, đề xuất sửa).
 - Skill: `superpowers:receiving-code-review`, `superpowers:test-driven-development`, `superpowers:verification-before-completion`; kiểm nhanh theo skill `be-quick-check`;
   migration/gate theo `/create-migration`.
