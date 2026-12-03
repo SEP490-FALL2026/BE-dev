@@ -5,6 +5,7 @@ import type {
 import { INSTALLATION } from './fixture/shared-demo-v5/installation';
 import { seedSecretsProblem } from './seed-secrets';
 import type { FinanceApi } from '../../modules/finance/public/finance.api';
+import type { LocalDemoConfirmationChallengeApi } from '../../modules/identity-access/public/local-demo-confirmation-challenge.api';
 import type { DemoAccountsApi } from '../../modules/installation/public/demo-accounts.api';
 import type { LocalDemoOutboxReaderApi } from '../../modules/notifications/public/local-demo-outbox-reader.api';
 import type { LocalDemoSigningChallengeApi } from '../../modules/requests/public/local-demo-signing-challenge.api';
@@ -33,6 +34,7 @@ export interface DemoRunInput {
   /** Opens the stock idle tasks of the dataset; absent in a run that has no such writer. */
   stockTasks?: LocalDemoStockIdleTaskApi;
   signingChallenges?: LocalDemoSigningChallengeApi;
+  confirmationChallenges?: LocalDemoConfirmationChallengeApi;
   outboxReader?: LocalDemoOutboxReaderApi;
   fetch?: FetchLike;
   /** Told each phase as the run enters it, so a failure line can place it (demo-failure.ts). */
@@ -235,6 +237,16 @@ async function proveSameInstallation(
   }
 }
 
+/** The code of a confirmation, from the outbox row of its challenge; a run without the readers asks the demo account contract. */
+const confirmationCodeReader =
+  ({ confirmationChallenges, outboxReader, accounts }: DemoRunInput) =>
+  async (challengeId: string): Promise<string> => {
+    if (!confirmationChallenges || !outboxReader) return accounts.readConfirmationCode(challengeId);
+    const outboxId = await confirmationChallenges.findOutboxId(challengeId);
+    if (!outboxId) throw new Error(`Confirmation challenge ${challengeId} was not found.`);
+    return outboxReader.readSigningCode(outboxId);
+  };
+
 const stockTaskWriter =
   (writer: LocalDemoStockIdleTaskApi, organizationId: string) =>
   (task: LocalDemoStockIdleTask): Promise<boolean> =>
@@ -280,6 +292,7 @@ function context(
         }
         return input.accounts.readSigningCode(challengeId);
       },
+      readConfirmationCode: confirmationCodeReader(input),
       recordExchangeRates: (rows) =>
         input.finance
           ? input.finance.recordRates(

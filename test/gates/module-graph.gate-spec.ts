@@ -166,6 +166,8 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'IdentityAccessInspectionFacadeModule: IdentityAccessInspectionApi',
   // H6.2: the local demo account and budget cycle contracts of `ops:seed`, declared only in the seed graph.
   'IdentityAccessLocalSeedFacadeModule: LocalDemoAccountApi',
+  // budget-review-v2: where the code of a confirmation the seed asks for was queued, declared only in the seed graph.
+  'IdentityAccessLocalSeedFacadeModule: LocalDemoConfirmationChallengeApi',
   'BudgetsLocalSeedFacadeModule: LocalDemoBudgetCycleApi',
   'BudgetsLocalSeedFacadeModule: LocalDemoStockIdleTaskApi',
   'RequestsLocalSeedFacadeModule: LocalDemoSigningChallengeApi',
