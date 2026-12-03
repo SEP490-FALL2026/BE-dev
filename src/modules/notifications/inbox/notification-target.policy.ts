@@ -79,6 +79,8 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
   BUDGET_THRESHOLD_REACHED: route('budgetTable'),
   BUDGET_ADJUSTMENT_REQUESTED: route('budgetAdjustmentList'),
   BUDGET_ADJUSTMENT_DECIDED: route('budgetAdjustmentList'),
+  BUDGET_ADJUSTMENT_REQUEST_SUBMITTED: route('budgetAdjustmentRequestList'),
+  BUDGET_ADJUSTMENT_REQUEST_ANSWERED: route('budgetAdjustmentRequestList'),
   // MF-5: the queue, not the one recommendation that happened to start the notice; the rights of the holder.
   GHOST_SEAT_NEW: route('ghostSeatQueueList'),
   GHOST_SEAT_WAITING_FOR_HEAD: route('departmentWarningList'),
@@ -136,6 +138,7 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
  */
 export const ROUTE_READERS: Readonly<Record<string, readonly string[]>> = {
   budgetAdjustmentList: ['FINANCE', 'SPENDING_APPROVER', 'MANAGER'],
+  budgetAdjustmentRequestList: ['FINANCE', 'MANAGER'],
   budgetCycleGet: ['FINANCE', 'SPENDING_APPROVER'],
   budgetMine: ['MANAGER'],
   budgetMineVersionList: ['MANAGER'],

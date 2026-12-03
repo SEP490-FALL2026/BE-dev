@@ -4,7 +4,11 @@
 const L2_REVIEW: readonly string[] = [];
 
 // L3 transfer
-const L3_TRANSFER: readonly string[] = [];
+const L3_TRANSFER: readonly string[] = [
+  'POST /api/v1/budget-adjustment-requests',
+  'GET /api/v1/budget-adjustment-requests',
+  'POST /api/v1/budget-adjustment-requests/{id}/decline',
+];
 
 // L4 issue
 const L4_ISSUE: readonly string[] = [];

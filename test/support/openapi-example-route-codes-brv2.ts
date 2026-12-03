@@ -11,7 +11,31 @@ type RouteCodes = Readonly<Record<string, Partial<Record<RouteErrorStatus, reado
 const L2_REVIEW: RouteCodes = {};
 
 // L3 transfer
-const L3_TRANSFER: RouteCodes = {};
+const L3_TRANSFER: RouteCodes = {
+  budgetAdjustmentRequestCreate: {
+    '403': ['BUDGET_ADJUSTMENT_REQUEST.NOT_HEAD'],
+    '404': ['BUDGET.COST_CENTER_NOT_FOUND'],
+    '409': [
+      'BUDGET_CYCLE.NOT_OPEN',
+      'BUDGET_ADJUSTMENT.CYCLE_NOT_LOCKED',
+      'FINANCE.SETUP_INCOMPLETE',
+      'BUDGET_ADJUSTMENT.VERSION_IN_FLIGHT',
+      'BUDGET_ADJUSTMENT.BUDGET_IN_PREPARATION',
+      'BUDGET_ADJUSTMENT_REQUEST.OPEN_EXISTS',
+    ],
+    '422': [
+      'MONEY_OUT_OF_RANGE',
+      'MONEY_SCALE_EXCEEDED',
+      'BUDGET.YEAR_ENDED',
+      'BUDGET_ADJUSTMENT.INVALID_SHAPE',
+      'BUDGET_ADJUSTMENT.NO_BUDGET',
+    ],
+  },
+  budgetAdjustmentRequestDecline: {
+    '404': ['BUDGET_ADJUSTMENT_REQUEST.NOT_FOUND'],
+    '409': ['BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN'],
+  },
+};
 
 // L4 issue
 const L4_ISSUE: RouteCodes = {};

@@ -78,9 +78,10 @@ export class BudgetAdjustmentJudgeService {
    * The Cost Center that receives is one in use (`QĐ-87d`(1), `FIX-AD1` AD1-04): money given to a retired one sits where no Request is charged; the one that gives may be retired, since
    * it is what a department that changed its Cost Center gives from. A Cost Center that receives money and has no budget of the year is given the version of origin `ADJUSTMENT` when
    * the adjustment is approved (`R-48`): that is for a Cost Center that has nothing in the making. One whose version is being decided waits for that decision, and one whose `BM-10` waits for Finance gets its version from the proposal; an
-   * adjustment that made the version first would leave the proposal with nothing to be built into (`BUDGET.CURRENT_EXISTS` for the whole year, `FIX-AD1` AD1-01).
+   * adjustment that made the version first would leave the proposal with nothing to be built into (`BUDGET.CURRENT_EXISTS` for the whole year, `FIX-AD1` AD1-01). A head who
+   * asks to receive for a Cost Center with no budget is held to the same (budget-review-v2 R2).
    */
-  private async requireReceiverReady(tx: DbTx, year: number, costCenterId: string | null): Promise<void> {
+  async requireReceiverReady(tx: DbTx, year: number, costCenterId: string | null): Promise<void> {
     if (costCenterId === null) return;
     await this.facts.costCenterInUse(costCenterId, tx);
     if ((await this.versions.reference(costCenterId, year, tx)) !== null) return;

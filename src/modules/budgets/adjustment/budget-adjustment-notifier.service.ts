@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { NotificationsApi } from '../../notifications/public/notifications.api';
 import { BudgetFactsService } from '../budget/budget-facts.service';
+import type { AdjustmentRequestRecord } from './budget-adjustment-request.repo';
 import type { AdjustmentRecord } from './budget-adjustment.repo';
 
 /**
@@ -28,4 +29,41 @@ export class BudgetAdjustmentNotifierService {
       eventKey: `budgetAdjustmentRequested:${adjustment.id}`,
     });
   }
+
+  /** Finance who works is told of a request a head sends; nobody is told when nobody holds the role. */
+  async requestSubmitted(tx: DbTx, request: AdjustmentRequestRecord): Promise<void> {
+    const finance = await this.facts.financeEmployeeId(tx);
+    if (finance === null) return;
+    await this.notifications.notifyInApp(tx, {
+      organizationId: request.organizationId,
+      recipientEmployeeId: finance,
+      code: 'BUDGET_ADJUSTMENT_REQUEST_SUBMITTED',
+      subject: { type: 'BUDGET_ADJUSTMENT_REQUEST', id: request.id },
+      params: paramsOf(request),
+      eventKey: `budgetAdjustmentRequestSubmitted:${request.id}`,
+    });
+  }
+
+  /** The head who sent the request is told how Finance answered it. */
+  async requestAnswered(tx: DbTx, request: AdjustmentRequestRecord): Promise<void> {
+    await this.notifications.notifyInApp(tx, {
+      organizationId: request.organizationId,
+      recipientEmployeeId: request.requestedByEmployeeId,
+      code: 'BUDGET_ADJUSTMENT_REQUEST_ANSWERED',
+      subject: { type: 'BUDGET_ADJUSTMENT_REQUEST', id: request.id },
+      params: {
+        ...paramsOf(request),
+        answer: request.state,
+        ...(request.adjustmentId === null ? {} : { adjustmentId: request.adjustmentId }),
+      },
+      eventKey: `budgetAdjustmentRequestAnswered:${request.id}`,
+    });
+  }
 }
+
+const paramsOf = (request: AdjustmentRequestRecord) => ({
+  adjustmentRequestId: request.id,
+  costCenterId: request.costCenterId,
+  year: request.year,
+  direction: request.direction,
+});

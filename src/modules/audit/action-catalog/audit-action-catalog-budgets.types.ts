@@ -32,6 +32,24 @@ export const BUDGET_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     exemptFromWriterCheck: true,
   },
   {
+    action: 'BUDGET_ADJUSTMENT_REQUEST.DECLINED',
+    label: 'Từ chối đề nghị chuyển ngân sách của trưởng phòng',
+    module: 'budgets',
+    resourceTypes: ['BUDGET_ADJUSTMENT_REQUEST'],
+  },
+  {
+    action: 'BUDGET_ADJUSTMENT_REQUEST.SUBMITTED',
+    label: 'Trưởng phòng gửi đề nghị chuyển ngân sách',
+    module: 'budgets',
+    resourceTypes: ['BUDGET_ADJUSTMENT_REQUEST'],
+  },
+  {
+    action: 'BUDGET_ADJUSTMENT_REQUEST.TRANSFERRED',
+    label: 'Chuyển ngân sách theo đề nghị của trưởng phòng',
+    module: 'budgets',
+    resourceTypes: ['BUDGET_ADJUSTMENT_REQUEST'],
+  },
+  {
     action: 'BUDGET_ATTACHMENT.ATTACHED',
     label: 'Đính kèm tài liệu chứng từ vào ngân sách',
     module: 'budgets',

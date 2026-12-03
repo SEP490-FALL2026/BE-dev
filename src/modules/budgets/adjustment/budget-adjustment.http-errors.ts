@@ -14,6 +14,9 @@ import {
   BudgetAdjustmentOverBaseError,
   BudgetAdjustmentOverRemainingError,
   BudgetAdjustmentOverUnallocatedError,
+  BudgetAdjustmentRequestMismatchError,
+  BudgetAdjustmentRequestNotFoundError,
+  BudgetAdjustmentRequestNotOpenError,
   BudgetAdjustmentShapeError,
   BudgetAdjustmentVersionInFlightError,
 } from './budget-adjustment.errors';
@@ -88,6 +91,18 @@ export function toBudgetAdjustmentApiException(error: unknown): unknown {
     });
   }
 
+  if (error instanceof BudgetAdjustmentRequestNotFoundError) {
+    return refuse(HttpStatus.NOT_FOUND, 'BUDGET_ADJUSTMENT_REQUEST.NOT_FOUND', error.message);
+  }
+  if (error instanceof BudgetAdjustmentRequestNotOpenError) {
+    return refuse(HttpStatus.CONFLICT, 'BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN', error.message, { state: error.state });
+  }
+  if (error instanceof BudgetAdjustmentRequestMismatchError) {
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET_ADJUSTMENT_REQUEST.MISMATCH', error.message, {
+      field: error.field,
+    });
+  }
+
   return toBudgetApiException(error);
 }
 
@@ -113,4 +128,7 @@ export const BUDGET_ADJUSTMENT_ERROR_EXAMPLES = {
   YEAR_ENDED: BUDGET_ERROR_EXAMPLES.YEAR_ENDED,
   CYCLE_NOT_LOCKED: example(new BudgetAdjustmentCycleNotLockedError(2026, '2026-11-30')),
   BUDGET_IN_PREPARATION: example(new BudgetAdjustmentBudgetInPreparationError(COST_CENTER)),
+  REQUEST_NOT_FOUND: example(new BudgetAdjustmentRequestNotFoundError()),
+  REQUEST_NOT_OPEN: example(new BudgetAdjustmentRequestNotOpenError('DECLINED')),
+  REQUEST_MISMATCH: example(new BudgetAdjustmentRequestMismatchError('fromCostCenterId')),
 } as const;

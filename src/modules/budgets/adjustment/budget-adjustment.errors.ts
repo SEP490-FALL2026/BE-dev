@@ -1,4 +1,4 @@
-import type { AdjustmentKind, ShapeRefusal } from './budget-adjustment.types';
+import type { AdjustmentKind, AdjustmentRequestState, RequestMismatch, ShapeRefusal } from './budget-adjustment.types';
 
 /** Only transfers are made (budget-review-v2): a supplement, a return and a reduction of the ceiling are kinds of the adjustments made before. */
 export class BudgetAdjustmentKindRetiredError extends Error {
@@ -102,5 +102,29 @@ export class BudgetAdjustmentVersionInFlightError extends Error {
   constructor(readonly costCenterId: string) {
     super('The Cost Center has a version of the year that is still being decided.');
     this.name = 'BudgetAdjustmentVersionInFlightError';
+  }
+}
+
+/** The request of a head does not exist. */
+export class BudgetAdjustmentRequestNotFoundError extends Error {
+  constructor() {
+    super('The request for a transfer does not exist.');
+    this.name = 'BudgetAdjustmentRequestNotFoundError';
+  }
+}
+
+/** The request was answered already: it is answered once, by a transfer or by declining it. */
+export class BudgetAdjustmentRequestNotOpenError extends Error {
+  constructor(readonly state: AdjustmentRequestState) {
+    super('The request for a transfer was answered already.');
+    this.name = 'BudgetAdjustmentRequestNotOpenError';
+  }
+}
+
+/** A transfer made from a request is not of its year, or does not give from (GIVE) or to (ASK) the Cost Center of the head. */
+export class BudgetAdjustmentRequestMismatchError extends Error {
+  constructor(readonly field: RequestMismatch) {
+    super('The transfer is not the one the request asks for.');
+    this.name = 'BudgetAdjustmentRequestMismatchError';
   }
 }
