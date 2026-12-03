@@ -37,3 +37,7 @@ Gói của Bảo: review và mở PR **riêng từng gói**; thời điểm merg
   không hoạt động; một quyền cấp sau khi cửa sổ dữ liệu bắt đầu, đủ 14 ngày, bao phủ dưới ngưỡng) và sửa lời kể demo về ENG5 (hoặc Super Admin xác minh thông báo N01 trong demo).
   Mỗi bẫy phải ra **0 khuyến nghị**; code lọc sai ⟹ lỗi của gói.
 - Q-B01: Owner yêu cầu nghiên cứu thực tế doanh nghiệp (PC khi điều chuyển) — Opus đang nghiên cứu, kết quả ở Docs `Research-AI/device-transfer-2026-12-03/`.
+- **O-2 = A:** bỏ bản tóm tắt hằng tháng cho Người duyệt chi (`FR-5.14`, `SBF-11` §4.5) khỏi phạm vi; Người duyệt chi xem số qua ảnh chụp tháng + biên bản quý.
+- **Bỏ `SBF-11` C2 — khoản chi phí phần mềm nội bộ do Finance ghi** (`QĐ-49g`, việc #9 của `SBF-REMAINING`): ra khỏi gói flow phụ của Bảo và khỏi mẫu số
+  (`SBF11-H-009`). Phần mềm nội bộ vẫn là đối tượng quản lý (`QĐ-49a`: danh mục, cấp/thu hồi, `NOT_APPLICABLE` ở ước tính chi phí) nhưng không có chi phí trong
+  ngân sách/ảnh chụp tháng. Đồng bộ tài liệu ở lượt QĐ-121+: `QĐ-49g`, `QĐ-99h`, BRD `FR-5.14` và mục chi phí nội bộ, `SBF-11` §4.2/§4.5, `PP`/`KPI` nếu nhắc tới.
