@@ -1,0 +1,24 @@
+# Quyết định điều phối 03/12/2026 (lượt 3, sau PR #140)
+
+Tiếp theo `../coordinator-2026-12-04/DECISIONS.md`. Nghiên cứu: Docs `Research-AI/device-transfer-2026-12-03/`, `budget-stock-contingency-2026-12-03/`,
+`budget-owner-model-2026-12-03/` (`GAP-ANALYSIS.md`, `IMPACT.md`).
+
+## Ngân sách (Owner 03/12)
+
+- **Giữ flow cũ** để kịp lịch: `QĐ-104i` (thu hồi seat `K2` ⟹ giải phóng cam kết phòng, seat Trống vào kho), tháng thu hồi tính theo ngày, Dự phòng kho dùng chung
+  giữ như hiện hành. **Bỏ** gói "tiền seat" (phòng cũ chịu tới hết kỳ, trọn tháng).
+- **Gói ngân sách gọn (gói mới):**
+  1. Dự phòng của phòng Finance **nhập số tự do**, bỏ mặc định 10 % và bỏ bắt lý do khi khác mặc định (MF-4 B4).
+  2. **Trần 20 % dự phòng mỗi Request** (MF-1, SBF-03): cơ sở đã hết, **phần Request (giá chưa thuế) phải lấy từ dự phòng** vượt **20 % dự phòng ban đầu** của
+     phòng (số Finance chốt) ⟹ **chặn** và báo; Request nhóm / phiếu nhiều mục **cộng cả Request**. (Mặc định điều phối đề xuất; Owner chưa phản đối.)
+  3. Hằng tháng hệ thống **báo cả Manager và Finance** rà ngân sách; **Manager gửi đề nghị điều chỉnh** (số + lý do) ⟹ Finance lập điều chỉnh ⟹ Người duyệt chi
+     duyệt (SBF-11). Rà soát quý giữ như hiện hành.
+  4. **Rà soát kho** trong kỳ chốt tháng/quý: mỗi thuê bao/lô — số seat Trống, số ngày trống, chi phí, nhãn, điểm điều chỉnh kế, seat đến từ phòng nào.
+  5. **Ngưỡng kho = A:** thuê bao có seat Trống **> 30 ngày** hoặc tỷ lệ chi phí seat Trống **> 10 %** ⟹ **tạo việc cho IT Admin phụ trách thuê bao** (cấp lại
+     hoặc giảm ở điểm điều chỉnh kế), có hạn, nhắc khi quá hạn, đóng khi IT ghi kết quả; cảnh báo Finance giữ nguyên. Không chặn mua (giữ `QĐ-116bg`).
+
+## Lịch (Owner 03/12) — demo 07/12/2026
+
+- **Trước demo:** Neon gói đổi gói (plan-switch 2.2); Bảo F-1 + bằng chứng IT có tệp; gói ngân sách gọn; gói tool-vendor/MF-5 (gồm 3 hồ sơ bẫy TC-2 — Q-B13);
+  **đồng bộ toàn bộ tài liệu** (QĐ-121+).
+- **Sau demo:** gói flow phụ (Bảo, gồm thu PC khi điều chuyển — Q-B01), gói xử lý exception case (các câu Q-A3…, Q-B04…), Prompt 4+6.
