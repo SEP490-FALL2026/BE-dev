@@ -40762,6 +40762,21 @@
                       }
                     }
                   },
+                  "PROVISIONING.SWITCH_SAME_SUBSCRIPTION": {
+                    "summary": "Switching seat types within the same subscription is not supported yet: revoke the old plan first, then grant.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.SWITCH_SAME_SUBSCRIPTION",
+                        "message": "Switching seat types within the same subscription is not supported yet: revoke the old plan first, then grant.",
+                        "details": {
+                          "subscriptionId": "<subscription-id>",
+                          "switchFromAssignmentId": "<assignment-id>"
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
                   "EMPLOYEE.NOT_STARTED": {
                     "summary": "The employee has not started working in a department yet.",
                     "value": {
@@ -122521,7 +122536,8 @@
                             "NOT_LEGALIZED",
                             "RE_EXECUTION",
                             "POST_SETUP_REVIEW",
-                            "TRANSFER"
+                            "TRANSFER",
+                            "PLAN_SWITCH"
                           ]
                         }
                       },
@@ -131090,7 +131106,8 @@
                           "NOT_LEGALIZED",
                           "RE_EXECUTION",
                           "POST_SETUP_REVIEW",
-                          "TRANSFER"
+                          "TRANSFER",
+                          "PLAN_SWITCH"
                         ]
                       },
                       "reasonCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
@@ -131490,7 +131507,8 @@
                             "NOT_LEGALIZED",
                             "RE_EXECUTION",
                             "POST_SETUP_REVIEW",
-                            "TRANSFER"
+                            "TRANSFER",
+                            "PLAN_SWITCH"
                           ]
                         },
                         "reasonCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
@@ -131760,7 +131778,8 @@
                           "NOT_LEGALIZED",
                           "RE_EXECUTION",
                           "POST_SETUP_REVIEW",
-                          "TRANSFER"
+                          "TRANSFER",
+                          "PLAN_SWITCH"
                         ]
                       },
                       "reasonCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
@@ -147115,6 +147134,7 @@
                 "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
                 "nullable": true
               },
+              "switchFromAssignmentId": { "type": "string", "format": "uuid" },
               "kind": { "type": "string", "enum": ["INDIVIDUAL"] }
             },
             "required": ["planId", "businessReason", "kind"],
@@ -147432,6 +147452,44 @@
                     "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
                     "nullable": true
                   },
+                  "planSwitch": {
+                    "type": "object",
+                    "properties": {
+                      "fromAssignmentId": { "type": "string", "format": "uuid" },
+                      "fromPlan": {
+                        "type": "object",
+                        "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                        "required": ["id", "name"],
+                        "additionalProperties": false
+                      },
+                      "fromProvisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                      "fromMonthlyPrice": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "fromPaidThroughOn": { "type": "string", "nullable": true },
+                      "outcome": {
+                        "type": "string",
+                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", null],
+                        "nullable": true
+                      },
+                      "revocationTaskId": { "type": "string", "format": "uuid", "nullable": true }
+                    },
+                    "required": [
+                      "fromAssignmentId",
+                      "fromPlan",
+                      "fromProvisioningType",
+                      "fromMonthlyPrice",
+                      "fromPaidThroughOn",
+                      "outcome",
+                      "revocationTaskId"
+                    ],
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
                   "renewal": {
                     "type": "object",
                     "properties": {
@@ -147839,6 +147897,7 @@
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
+                  "planSwitch",
                   "renewal",
                   "spend",
                   "budgetYear",
@@ -147875,7 +147934,8 @@
             "maximum": 9007199254740991,
             "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
             "nullable": true
-          }
+          },
+          "switchFromAssignmentId": { "type": "string", "format": "uuid" }
         },
         "required": ["planId", "businessReason"],
         "additionalProperties": false
@@ -148070,6 +148130,44 @@
                     "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
                     "nullable": true
                   },
+                  "planSwitch": {
+                    "type": "object",
+                    "properties": {
+                      "fromAssignmentId": { "type": "string", "format": "uuid" },
+                      "fromPlan": {
+                        "type": "object",
+                        "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                        "required": ["id", "name"],
+                        "additionalProperties": false
+                      },
+                      "fromProvisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                      "fromMonthlyPrice": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "fromPaidThroughOn": { "type": "string", "nullable": true },
+                      "outcome": {
+                        "type": "string",
+                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", null],
+                        "nullable": true
+                      },
+                      "revocationTaskId": { "type": "string", "format": "uuid", "nullable": true }
+                    },
+                    "required": [
+                      "fromAssignmentId",
+                      "fromPlan",
+                      "fromProvisioningType",
+                      "fromMonthlyPrice",
+                      "fromPaidThroughOn",
+                      "outcome",
+                      "revocationTaskId"
+                    ],
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
                   "renewal": {
                     "type": "object",
                     "properties": {
@@ -148477,6 +148575,7 @@
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
+                  "planSwitch",
                   "renewal",
                   "spend",
                   "budgetYear",
@@ -148512,7 +148611,8 @@
             "maximum": 9007199254740991,
             "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
             "nullable": true
-          }
+          },
+          "switchFromAssignmentId": { "type": "string", "format": "uuid" }
         },
         "required": ["planId"],
         "additionalProperties": false
@@ -148600,6 +148700,37 @@
                     "additionalProperties": false,
                     "nullable": true
                   },
+                  "otherPlansHeld": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "assignmentId": { "type": "string", "format": "uuid" },
+                        "planId": { "type": "string", "format": "uuid" },
+                        "planName": { "type": "string" },
+                        "provisioningType": { "type": "string", "enum": ["K1", "K2"] },
+                        "monthlyPrice": {
+                          "type": "object",
+                          "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                          "required": ["amount", "currency"],
+                          "additionalProperties": false,
+                          "nullable": true
+                        },
+                        "paidThroughOn": { "type": "string", "nullable": true },
+                        "revocationUnderWay": { "type": "boolean" }
+                      },
+                      "required": [
+                        "assignmentId",
+                        "planId",
+                        "planName",
+                        "provisioningType",
+                        "monthlyPrice",
+                        "paidThroughOn",
+                        "revocationUnderWay"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
                   "blockedBy": {
                     "type": "object",
                     "properties": {
@@ -148624,7 +148755,13 @@
                       "resetsOn": { "type": "string" },
                       "refusal": {
                         "type": "string",
-                        "enum": ["HAS_OPEN_REQUEST", "OPEN_LIMIT_REACHED", null],
+                        "enum": [
+                          "HAS_OPEN_REQUEST",
+                          "OPEN_LIMIT_REACHED",
+                          "HOLDS_OTHER_PLAN",
+                          "OTHER_PLAN_REQUEST_OPEN",
+                          null
+                        ],
                         "nullable": true
                       },
                       "openRequestId": { "type": "string", "format": "uuid", "nullable": true }
@@ -148918,6 +149055,7 @@
                   "costCenter",
                   "annualVendorAmount",
                   "existingAccess",
+                  "otherPlansHeld",
                   "blockedBy",
                   "limits",
                   "limitExemption",
@@ -149138,6 +149276,47 @@
                       "limitExemption": {
                         "type": "string",
                         "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
+                        "nullable": true
+                      },
+                      "planSwitch": {
+                        "type": "object",
+                        "properties": {
+                          "fromAssignmentId": { "type": "string", "format": "uuid" },
+                          "fromPlan": {
+                            "type": "object",
+                            "properties": {
+                              "id": { "type": "string", "format": "uuid" },
+                              "name": { "type": "string" }
+                            },
+                            "required": ["id", "name"],
+                            "additionalProperties": false
+                          },
+                          "fromProvisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                          "fromMonthlyPrice": {
+                            "type": "object",
+                            "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                            "required": ["amount", "currency"],
+                            "additionalProperties": false,
+                            "nullable": true
+                          },
+                          "fromPaidThroughOn": { "type": "string", "nullable": true },
+                          "outcome": {
+                            "type": "string",
+                            "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", null],
+                            "nullable": true
+                          },
+                          "revocationTaskId": { "type": "string", "format": "uuid", "nullable": true }
+                        },
+                        "required": [
+                          "fromAssignmentId",
+                          "fromPlan",
+                          "fromProvisioningType",
+                          "fromMonthlyPrice",
+                          "fromPaidThroughOn",
+                          "outcome",
+                          "revocationTaskId"
+                        ],
+                        "additionalProperties": false,
                         "nullable": true
                       },
                       "renewal": {
@@ -149563,6 +149742,7 @@
                       "expectedEndDate",
                       "serviceAccount",
                       "limitExemption",
+                      "planSwitch",
                       "renewal",
                       "spend",
                       "budgetYear",
@@ -149633,7 +149813,8 @@
                   "maximum": 9007199254740991,
                   "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
                   "nullable": true
-                }
+                },
+                "switchFromAssignmentId": { "type": "string", "format": "uuid" }
               },
               "required": ["planId", "businessReason"],
               "additionalProperties": false
@@ -151013,6 +151194,44 @@
                     "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
                     "nullable": true
                   },
+                  "planSwitch": {
+                    "type": "object",
+                    "properties": {
+                      "fromAssignmentId": { "type": "string", "format": "uuid" },
+                      "fromPlan": {
+                        "type": "object",
+                        "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                        "required": ["id", "name"],
+                        "additionalProperties": false
+                      },
+                      "fromProvisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                      "fromMonthlyPrice": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "fromPaidThroughOn": { "type": "string", "nullable": true },
+                      "outcome": {
+                        "type": "string",
+                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", null],
+                        "nullable": true
+                      },
+                      "revocationTaskId": { "type": "string", "format": "uuid", "nullable": true }
+                    },
+                    "required": [
+                      "fromAssignmentId",
+                      "fromPlan",
+                      "fromProvisioningType",
+                      "fromMonthlyPrice",
+                      "fromPaidThroughOn",
+                      "outcome",
+                      "revocationTaskId"
+                    ],
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
                   "renewal": {
                     "type": "object",
                     "properties": {
@@ -151420,6 +151639,7 @@
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
+                  "planSwitch",
                   "renewal",
                   "spend",
                   "budgetYear",
@@ -154590,6 +154810,44 @@
                     "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
                     "nullable": true
                   },
+                  "planSwitch": {
+                    "type": "object",
+                    "properties": {
+                      "fromAssignmentId": { "type": "string", "format": "uuid" },
+                      "fromPlan": {
+                        "type": "object",
+                        "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                        "required": ["id", "name"],
+                        "additionalProperties": false
+                      },
+                      "fromProvisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                      "fromMonthlyPrice": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "fromPaidThroughOn": { "type": "string", "nullable": true },
+                      "outcome": {
+                        "type": "string",
+                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", null],
+                        "nullable": true
+                      },
+                      "revocationTaskId": { "type": "string", "format": "uuid", "nullable": true }
+                    },
+                    "required": [
+                      "fromAssignmentId",
+                      "fromPlan",
+                      "fromProvisioningType",
+                      "fromMonthlyPrice",
+                      "fromPaidThroughOn",
+                      "outcome",
+                      "revocationTaskId"
+                    ],
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
                   "renewal": {
                     "type": "object",
                     "properties": {
@@ -154997,6 +155255,7 @@
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
+                  "planSwitch",
                   "renewal",
                   "spend",
                   "budgetYear",
@@ -156934,6 +157193,7 @@
                         "EMAIL_REQUIRED",
                         "HAS_ACCESS",
                         "HAS_OPEN_REQUEST",
+                        "HOLDS_OTHER_PLAN",
                         "TERM_REQUIRED",
                         "TERM_LONG_TERM_NOT_ALLOWED",
                         "TERM_CONTRACT_ENDED",
@@ -157222,6 +157482,44 @@
                   "limitExemption": {
                     "type": "string",
                     "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
+                    "nullable": true
+                  },
+                  "planSwitch": {
+                    "type": "object",
+                    "properties": {
+                      "fromAssignmentId": { "type": "string", "format": "uuid" },
+                      "fromPlan": {
+                        "type": "object",
+                        "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                        "required": ["id", "name"],
+                        "additionalProperties": false
+                      },
+                      "fromProvisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                      "fromMonthlyPrice": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "fromPaidThroughOn": { "type": "string", "nullable": true },
+                      "outcome": {
+                        "type": "string",
+                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", null],
+                        "nullable": true
+                      },
+                      "revocationTaskId": { "type": "string", "format": "uuid", "nullable": true }
+                    },
+                    "required": [
+                      "fromAssignmentId",
+                      "fromPlan",
+                      "fromProvisioningType",
+                      "fromMonthlyPrice",
+                      "fromPaidThroughOn",
+                      "outcome",
+                      "revocationTaskId"
+                    ],
+                    "additionalProperties": false,
                     "nullable": true
                   },
                   "renewal": {
@@ -157631,6 +157929,7 @@
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
+                  "planSwitch",
                   "renewal",
                   "spend",
                   "budgetYear",

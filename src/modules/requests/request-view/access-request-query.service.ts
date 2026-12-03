@@ -14,7 +14,11 @@ import type { SpendStage } from '../access-request/access-request.types';
 import { SpendStatusService, type SpendStatusView } from '../spend/spend-status.service';
 import { AccessRequestNotFoundError } from '../access-request/access-request.errors';
 import { viewFactsOf, hasSpendStep } from '../access-request/access-request.policy';
-import { AccessRequestViewFactsService } from './access-request-view-facts.service';
+import {
+  AccessRequestViewFactsService,
+  type PlanSwitchOutcome,
+  type PlanSwitchRawView,
+} from './access-request-view-facts.service';
 import { RequestReadAccessService } from './request-read-access.service';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type {
@@ -55,11 +59,22 @@ export interface SpendView {
   refusalReason: string | null;
 }
 
+export interface PlanSwitchView {
+  fromAssignmentId: string;
+  fromPlan: { id: string; name: string };
+  fromProvisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  fromMonthlyPrice: MoneyView | null;
+  fromPaidThroughOn: string | null;
+  outcome: PlanSwitchOutcome | null;
+  revocationTaskId: string | null;
+}
+
 /** A request as a reader sees it: the record with the names of the people, the plan, the department and the Cost Center. */
 export interface AccessRequestView extends Omit<
   AccessRequestRecord,
   | 'organizationId'
   | 'oneStepBlockedReason'
+  | 'switchFromAssignmentId'
   | 'planId'
   | 'departmentId'
   | 'costCenterId'
@@ -113,6 +128,7 @@ export interface AccessRequestView extends Omit<
   serviceAccount: ServiceAccountView | null;
   /** Why the request was left out of GH-1/GH-2 when it was sent (`QĐ-110q`); null for every other request. */
   limitExemption: LimitExemption | null;
+  planSwitch: PlanSwitchView | null;
   /** Ticket membership reference when submitted inside a ticket; null for standalone requests. */
   ticketRef: TicketRef | null;
   /** Latest human resubmission reply attached to this request; null when none exists. */
@@ -206,14 +222,17 @@ export class AccessRequestQueryService {
         ].filter((v) => v !== null),
       ),
     ];
-    const [{ people, plans, department, costCenters, proposal, latestReply }, spend, vendorChargeUntilRenewal] =
-      await Promise.all([
-        this.facts.load(record, peopleIds),
-        this.spendStatus.of(record),
-        record.branch === 'INTERNAL_FREE' || record.pricing.status === 'NOT_APPLICABLE'
-          ? Promise.resolve(undefined)
-          : this.pricing.vendorChargeUntilRenewalOf(record.planId),
-      ]);
+    const [
+      { people, plans, department, costCenters, proposal, latestReply, planSwitch },
+      spend,
+      vendorChargeUntilRenewal,
+    ] = await Promise.all([
+      this.facts.load(record, peopleIds),
+      this.spendStatus.of(record),
+      record.branch === 'INTERNAL_FREE' || record.pricing.status === 'NOT_APPLICABLE'
+        ? Promise.resolve(undefined)
+        : this.pricing.vendorChargeUntilRenewalOf(record.planId),
+    ]);
     const spendView = spend && (await this.spendViewOf(spend));
     const person = (id: string): EmployeeRefView => {
       const found = people.find((candidate) => candidate.id === id);
@@ -289,6 +308,7 @@ export class AccessRequestQueryService {
             },
       serviceAccount: this.serviceAccountOf(record.serviceAccount, person),
       limitExemption: record.limitExemption ?? null,
+      planSwitch: await this.planSwitchViewOf(planSwitch),
       renewal: this.renewalOf(record.renewal),
       needStep: {
         ...step,
@@ -305,6 +325,14 @@ export class AccessRequestQueryService {
               reason: decision.reason,
               decidedAt: decision.decidedAt,
             },
+    };
+  }
+
+  private async planSwitchViewOf(raw: PlanSwitchRawView | null | undefined): Promise<PlanSwitchView | null> {
+    if (!raw) return null;
+    return {
+      ...raw,
+      fromMonthlyPrice: raw.fromMonthlyPrice ? await this.pricing.moneyView(raw.fromMonthlyPrice) : null,
     };
   }
 
