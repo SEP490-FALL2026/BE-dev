@@ -5,6 +5,7 @@ import { API_COVERAGE_PURCHASE } from './api-coverage-manifest-purchase';
 import { API_COVERAGE_REVIEW } from './api-coverage-manifest-review';
 import { POLICY_AND_PROFILE_OPERATIONS } from './api-coverage-manifest-policies';
 import { API_COVERAGE_BUDGET_LITE_STOCK } from './api-coverage-manifest-budget-lite-stock';
+import { API_COVERAGE_BRV2 } from './api-coverage-manifest-brv2';
 
 /** Inventory of exported HTTP operations. Add entries and HTTP tests together. */
 export const API_COVERAGE_MANIFEST: readonly string[] = [
@@ -394,4 +395,5 @@ export const API_COVERAGE_MANIFEST: readonly string[] = [
   'GET /api/v1/me/devices/{id}/usage',
   'GET /api/v1/me/devices/{id}/tool-status',
   ...API_COVERAGE_BUDGET_LITE_STOCK,
+  ...API_COVERAGE_BRV2,
 ];

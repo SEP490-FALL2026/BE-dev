@@ -54,7 +54,7 @@ flowchart BT
   budgets -->|30| audit
   budgets -->|29| catalog
   budgets -->|2| finance
-  budgets -->|6| identity_access
+  budgets -->|7| identity_access
   budgets -->|11| licensing
   budgets -->|13| notifications
   budgets -->|5| operating_parameters
@@ -91,14 +91,14 @@ flowchart BT
   devices -->|61| organization
   finance -->|4| audit
   finance -->|6| organization
-  identity_access -->|20| audit
-  identity_access -->|12| notifications
-  identity_access -->|44| organization
+  identity_access -->|22| audit
+  identity_access -->|14| notifications
+  identity_access -->|46| organization
   installation -->|6| audit
   installation -->|2| budgets
   installation -->|2| catalog
   installation -->|4| finance
-  installation -->|11| identity_access
+  installation -->|12| identity_access
   installation -->|2| notifications
   installation -->|10| organization
   installation -->|2| policies
