@@ -45,6 +45,7 @@ export const NAME_KIND_BY_KEY: Readonly<Record<string, NameKind>> = {
   costCenterId: 'COST_CENTER',
   applicationId: 'APPLICATION',
   planId: 'PLAN',
+  newPlanId: 'PLAN',
   suggestedPlanId: 'PLAN',
   alternativePlanId: 'PLAN',
   subscriptionId: 'SUBSCRIPTION',
