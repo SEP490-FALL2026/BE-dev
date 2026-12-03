@@ -243,6 +243,38 @@ describe('invoice PDF spans', () => {
     expect(reading.taxLines?.map((line) => line.amount.value)).toEqual(expected);
   });
 
+  it.each([
+    ['-15.00', '(15.00)', '-15'],
+    ['(15.00)', '-15.00', '-15'],
+    ['-30.000', '(30.000)', '-30000'],
+    ['-15.00', '15.00', null],
+    ['-15.00', '(115.00)', null],
+    ['-15.00', '(15.00)2', null],
+    ['(15.00)', '1-15.00', null],
+  ])('R6 accepts equivalent negative notation %s only with exact numeric evidence in %s', (text, sourceText, value) => {
+    expect(spanToValue(span(text), 'number', 'en', sourceText, text.includes('30.000'), true)).toEqual(
+      value === null ? { status: 'NEEDS_CHECK', value: null, reason: 'NOT_VERBATIM' } : { status: 'VERIFIED', value },
+    );
+  });
+
+  it('R6 still rejects negative quantities and tax amounts', () => {
+    expect(spanToValue(span('-15.00'), 'number', 'en', '(15.00)')).toEqual({
+      status: 'NEEDS_CHECK',
+      value: null,
+      reason: 'NOT_VERBATIM',
+    });
+    const reading = mapInvoice(
+      {
+        ...parsed,
+        sourceText: 'USD Credit (15.00)',
+        lines: [{ ...parsed.lines[0], description: span('Credit'), amount: span('-15.00'), unitPrice: null }],
+      },
+      'en',
+      today,
+    );
+    expect(reading.lines[0].amount).toEqual({ status: 'VERIFIED', value: '-15' });
+  });
+
   it('prefills one line and leaves foreign VND conversion to IT', () => {
     const reading = mapInvoice(parsed, 'en', today);
     expect(reading.fields.quantity).toEqual({ status: 'VERIFIED', value: '2' });

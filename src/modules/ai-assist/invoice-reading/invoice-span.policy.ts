@@ -210,7 +210,14 @@ export function spanToValue(
 ): Field {
   if (!span) return missing;
   const text = span.text.trim();
-  if (text === '' || !fold(sourceText, true).includes(fold(text, true))) return checkOf('NOT_VERBATIM');
+  const source = fold(sourceText, true);
+  const { unsigned, negative } = stripSign(text);
+  const equivalentNegative =
+    kind === 'number' &&
+    allowNegative &&
+    negative &&
+    [`-${unsigned}`, `\u2212${unsigned}`, `(${unsigned})`].some((form) => numberPattern(form).test(source));
+  if (text === '' || (!source.includes(fold(text, true)) && !equivalentNegative)) return checkOf('NOT_VERBATIM');
   const value = parse(text, kind, locale, sourceText, vndAmount, allowNegative);
   return value === null ? checkOf('AMBIGUOUS') : { status: 'VERIFIED', value };
 }
