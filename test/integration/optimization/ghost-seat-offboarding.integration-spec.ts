@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { GhostSeatRepo } from '../../../src/modules/optimization/ghost-seat/ghost-seat.repo';
+import { BlockAnnouncementService } from '../../../src/modules/personnel/departure-deadline/block-announcement.service';
 import { GhostSeatWorld } from '../../support/ghost-seat-world';
 
 const w = new GhostSeatWorld();
@@ -77,6 +78,8 @@ describe('G2 follows tasks opened by an offboarding case (integration, real Post
       revocation_task_id: task.id,
     });
     expect(await candidatesOf(seat.assignmentId)).toEqual([]);
+    // Closure waits for the block announcement, whose effects must run before the case can be closed (audit A-1).
+    expect(await w.ctx.app.get(BlockAnnouncementService).announce()).toEqual({ announced: 1, failed: 0 });
     const closed = await post(`/api/v1/offboarding-cases/${caseId}/mailbox-lock`).send({}).expect(200);
     expect(w.dataOf<{ closed: boolean }>(closed).closed).toBe(true);
   });

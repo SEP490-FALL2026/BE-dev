@@ -10,6 +10,7 @@ import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
 import type { FetchLike } from '../../../src/cli/seed/demo-api-client';
 import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
+import { UsageRulesSweeper } from '../../../src/modules/optimization/usage-rules/usage-rules.job';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
 import { PgRelay } from '../../support/pg-relay';
@@ -327,7 +328,8 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     const outboxKeyId = 'test';
     const outboxKey = Buffer.alloc(32, 0x5a).toString('base64');
     ctx = await createHttpTestApp({
-      providerOverrides: [seedStorage.override],
+      // The five-minute sweep must not rewrite seat snapshots between seed reruns; the seed still runs the real rules via API.
+      providerOverrides: [seedStorage.override, { token: UsageRulesSweeper, useValue: {} }],
       // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
       env: { AI_ANALYSIS_LOOP_ENABLED: '1', OUTBOX_PAYLOAD_KEY_ID: outboxKeyId, OUTBOX_PAYLOAD_KEY: outboxKey },
     });

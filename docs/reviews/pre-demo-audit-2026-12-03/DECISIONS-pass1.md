@@ -20,6 +20,10 @@ Phạm vi: F1–F4 của [PROMPT-fix-pass1.md](PROMPT-fix-pass1.md), đối chi�
 
 ## Số đếm F4
 
+D-16 — CI `47056970834` đo đúng các số F4 ở lượt seed đầu và test phiếu lệch riêng đã pass, nhưng lượt chạy lại trôi `INACTIVE` 5 → 3, `EXCLUDED` 20 → 22 khi `UsageRulesSweeper` chạy sau 5 phút. Manual first-run tạo snapshot trước quyết định miễn trừ/thu hồi; lượt cron sau đó áp exemption/live revocation mới. Giữ nguyên hai số kỳ vọng và mọi assert; chỉ thay provider timer `UsageRulesSweeper` bằng provider rỗng **trong đúng test seed-rerun**, theo mẫu test flow hiện có. HTTP seed vẫn gọi service luật thật; production không đổi. Đây là cô lập tác vụ nền ngoài điều đang đo, không nới gate/timeout hay bỏ test. Cách lùi: revert phần setup test; không đổi số đếm để che drift.
+
+D-17 — CI `47056970834` xác nhận F2 gắn và đóng G2, board audit, `CLOSED_FAILED`, G3/G4 và khóa đều đúng; assertion hồ sơ đóng còn đỏ vì setup thiếu bước thông báo mốc chặn. Thêm gọi `BlockAnnouncementService.announce()` thật và assert `{ announced: 1, failed: 0 }` trước mailbox lock, như integration offboarding hiện có; giữ `closed === true` và guard `blockAnnouncedAt` của production. Cách lùi: revert riêng bước setup thêm; không bỏ assertion hay sửa nghiệp vụ.
+
 D-15 — Thêm `test/support/purchase-invoice-policy-harness.ts` (chỉ export hai policy thật cho test) vì `composition-root-public-door` áp cả spec trong `cli/`. Giữ spec cạnh fixture, không DB, không chuyển assert vào support; không sửa policy, public API hay gate. Đây là hạ tầng tối thiểu cho test F1 được yêu cầu; cách lùi là chuyển test khi repo cho phép spec CLI nhìn policy private, không hạ gate trong lượt này.
 
 D-12 — Giữ W9-INV-13 đúng ví dụ được giao (Google Workspace 11 so với 10), không đổi policy/ngưỡng. Một phiếu lệch có **hai lý do** `QUANTITY` và `EXPECTED_AMOUNT`: net 3.960.000 VND so với kỳ vọng 3.600.000 VND, lệch 10% vượt ngưỡng mặc định 5%; xác nhận ghi chênh lệch kho 360.000 VND. Test integration mới kiểm đúng một phiếu và đúng hai lý do, thay giả định ban đầu chỉ có `QUANTITY`. Yêu cầu không giới hạn phiếu chỉ một lý do; cách lùi là bỏ hóa đơn thêm, không sửa nghiệp vụ để ép số kỳ vọng.
