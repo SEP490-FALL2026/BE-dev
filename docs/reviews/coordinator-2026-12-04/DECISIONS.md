@@ -33,3 +33,7 @@ Gói của Bảo: review và mở PR **riêng từng gói**; thời điểm merg
 - **Câu hỏi exception case** (Q-A3…A7, Q-B04…B15 trừ B01/B13, M-A, R2-M1 dùng mặc định A của prompt): **tạm hoãn** tới khi xong các gói, hỏi lại trước Prompt 4+6.
 - Q-B01 (thu máy PC khi điều chuyển) và Q-B13 (hồ sơ bẫy TC-2): Owner yêu cầu phân tích lại nghiệp vụ trước khi chọn — chưa chốt.
 - Bảo: chưa xong F-1 và bằng chứng IT.
+- **Q-B13 = A:** gói tool-vendor/MF-5 thêm 3 hồ sơ bẫy `TC-2` vào seed (seat cờ _tài khoản máy_ không hoạt động ≥ 90 ngày; một người **đã ghi** nghỉ dài có seat ≥ 90 ngày
+  không hoạt động; một quyền cấp sau khi cửa sổ dữ liệu bắt đầu, đủ 14 ngày, bao phủ dưới ngưỡng) và sửa lời kể demo về ENG5 (hoặc Super Admin xác minh thông báo N01 trong demo).
+  Mỗi bẫy phải ra **0 khuyến nghị**; code lọc sai ⟹ lỗi của gói.
+- Q-B01: Owner yêu cầu nghiên cứu thực tế doanh nghiệp (PC khi điều chuyển) — Opus đang nghiên cứu, kết quả ở Docs `Research-AI/device-transfer-2026-12-03/`.
