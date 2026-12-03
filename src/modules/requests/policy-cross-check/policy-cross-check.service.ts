@@ -53,7 +53,7 @@ export class PolicyCrossCheckService {
         ? [{ key: item.key, employeeId: item.employeeId, planIds: candidate.planIds }]
         : [];
     });
-    const held = await this.heldPlansOf(tx, pairs, day);
+    const held = await this.excludeSwitchPlans(tx, targets, await this.heldPlansOf(tx, pairs, day));
     const heldIds = [...new Set([...held.values()].flat())];
     const summaries = heldIds.length > 0 ? await this.catalog.getPlanSummaries(heldIds, tx) : [];
     const names = new Map(summaries.map((item) => [item.planId, item.planName]));
@@ -95,8 +95,32 @@ export class PolicyCrossCheckService {
         planId: request.planId,
         employeeId,
         key: crossCheckKey(item.requestId, item.lineEmployeeId),
+        switchFromAssignmentId: request.switchFromAssignmentId ?? null,
       };
     });
+  }
+
+  private async excludeSwitchPlans(
+    tx: DbTx,
+    targets: readonly CrossCheckTarget[],
+    held: Map<string, string[]>,
+  ): Promise<Map<string, string[]>> {
+    const switchIds = [
+      ...new Set(targets.flatMap((t) => (t.switchFromAssignmentId ? [t.switchFromAssignmentId] : []))),
+    ];
+    if (switchIds.length === 0) return held;
+    const rows = await this.licensing.findAssignmentsByIds(switchIds, tx);
+    const planByAssignment = new Map(rows.map((r) => [r.id, r.planId]));
+    const next = new Map(held);
+    for (const target of targets) {
+      const excluded = target.switchFromAssignmentId ? planByAssignment.get(target.switchFromAssignmentId) : undefined;
+      if (!excluded) continue;
+      next.set(
+        target.key,
+        (next.get(target.key) ?? []).filter((id) => id !== excluded),
+      );
+    }
+    return next;
   }
 
   private async heldPlansOf(
