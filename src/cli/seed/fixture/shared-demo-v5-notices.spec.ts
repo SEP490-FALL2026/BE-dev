@@ -1,11 +1,12 @@
 import { SHARED_DEMO_V5 as F } from './shared-demo-v5';
 
 describe('shared dataset v5: notices, software lists and the policy (SEED-TABLE §3.15)', () => {
-  it('sends three notices BM-09: one waits for verification, one is linked and recorded, one is rejected', () => {
+  it('sends four notices BM-09: two wait for verification, one linked and recorded, one rejected', () => {
     expect(F.notices.map((notice) => [notice.employee, notice.kind, notice.handling])).toEqual([
       ['NV-ENG5', 'LONG_LEAVE', undefined],
       ['NV-DES4', 'DEPARTMENT_TRANSFER_OUT', 'LINK'],
       ['NV-DES3', 'DEPARTURE', 'REJECT'],
+      ['NV-DES2', 'DEPARTURE', undefined],
     ]);
     for (const notice of F.notices) {
       const sender = F.people.find((person) => person.code === notice.sender)!;
