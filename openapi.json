@@ -62942,7 +62942,7 @@
             }
           },
           "429": {
-            "description": "Too many codes were asked (CONFIRMATION.RATE_LIMITED, `details.retryAfterSeconds`).",
+            "description": "Too many codes were asked: the 60 seconds between two codes, 5 an hour for the period or 20 an hour for the account (CONFIRMATION.RATE_LIMITED, `details.retryAfterSeconds`). Too many requests to this route from this address also answer 429 (HTTP_TOO_MANY_REQUESTS).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },

@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpStatus, Param, Post, Query } from '@nestjs/c
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ApiErrorResponses,
+  fallbackExample,
   FORBIDDEN_EXAMPLE,
   GUARDED_SERVICE_UNAVAILABLE_RESPONSE,
   UNAUTHENTICATED_RESPONSE,
@@ -191,8 +192,10 @@ export class BudgetReviewController {
     },
     {
       status: HttpStatus.TOO_MANY_REQUESTS,
-      description: 'Too many codes were asked (CONFIRMATION.RATE_LIMITED, `details.retryAfterSeconds`).',
-      examples: [CONFIRMATION_ERROR_EXAMPLES.RATE_LIMITED],
+      description:
+        'Too many codes were asked: the 60 seconds between two codes, 5 an hour for the period or 20 an hour for the account (CONFIRMATION.RATE_LIMITED, `details.retryAfterSeconds`). ' +
+        'Too many requests to this route from this address also answer 429 (HTTP_TOO_MANY_REQUESTS).',
+      examples: [CONFIRMATION_ERROR_EXAMPLES.RATE_LIMITED, fallbackExample(HttpStatus.TOO_MANY_REQUESTS)],
     },
   )
   async issueSigningCode(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: ReviewPeriodIdParamDto) {
