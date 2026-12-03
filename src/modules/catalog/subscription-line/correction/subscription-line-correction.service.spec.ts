@@ -16,6 +16,8 @@ import {
   SeatLedgerMidTermReductionNotAllowedError,
   SeatLedgerReductionExceedsPurchaseError,
 } from './subscription-line-correction.errors';
+import type { EvidenceDocumentService } from '../../contract/contract-evidence.service';
+import { requireEvidenceFiles } from '../../../../core/evidence/evidence-files.policy';
 import { SubscriptionLineCorrectionService } from './subscription-line-correction.service';
 
 const TS = new Date('2027-03-03T00:00:00.000Z');
@@ -97,7 +99,7 @@ function build(
           input: {
             delta: number;
             effectiveOn: string;
-            note: string;
+            note: string | null;
             outOfProcess?: boolean;
             refundedSeatChangeId?: string | null;
           },
@@ -147,17 +149,46 @@ function build(
     recordVendor,
     notifyInApp,
     audit,
-    service: new SubscriptionLineCorrectionService(runner, lines, seatLedger, identity, notifications, audit),
+    service: new SubscriptionLineCorrectionService(runner, lines, seatLedger, identity, notifications, audit, {
+      attachRequired: jest.fn(
+        (_tx: unknown, _actor: unknown, input: { purpose: string; documentIds?: readonly string[] }) => {
+          requireEvidenceFiles(input.documentIds, {
+            field: 'evidenceDocumentIds',
+            purpose: input.purpose,
+            maxFiles: 3,
+          });
+          return Promise.resolve([...(input.documentIds ?? [])]);
+        },
+      ),
+    } as unknown as EvidenceDocumentService),
   };
 }
 
 describe('SubscriptionLineCorrectionService (W3-19)', () => {
+  it('requires evidence for corrections and vendor refunds, including when a note is supplied', async () => {
+    const { service } = build({
+      allowsMidTermReduction: true,
+      refunded: { id: 'buy', subscriptionLineId: 'line-1', reason: 'TOP_UP', delta: 2 },
+    });
+    const common = { effectiveOn: '2027-03-06', note: 'Paid', expectedUpdatedAt: TS };
+    const required = {
+      code: 'EVIDENCE_FILE_REQUIRED',
+      field: 'evidenceDocumentIds',
+      purpose: 'SEAT_CHANGE_EVIDENCE',
+      maxFiles: 3,
+    };
+    await expect(service.recordCorrection(actor, 'line-1', { ...common, delta: 1 })).rejects.toMatchObject(required);
+    await expect(
+      service.recordReduction(actor, 'line-1', { ...common, refundedSeatChangeId: 'buy', quantity: 1 }),
+    ).rejects.toMatchObject(required);
+  });
+
   it('Ca 2: FIXED +1 without basis marks outOfProcess=true and notifies Finance (+R1)', async () => {
     const { service, recordVendor, notifyInApp, tx } = build();
     const res = await service.recordCorrection(actor, 'line-1', {
       delta: 1,
       effectiveOn: '2027-03-06',
-      note: 'Vendor added 1 seat in SBF-08',
+      evidenceDocumentIds: ['proof'],
       expectedUpdatedAt: TS,
     });
 
@@ -183,6 +214,7 @@ describe('SubscriptionLineCorrectionService (W3-19)', () => {
       delta: 1,
       effectiveOn: '2027-03-06',
       note: 'Vendor reconciliation',
+      evidenceDocumentIds: ['proof'],
       expectedUpdatedAt: TS,
     });
 
@@ -202,6 +234,7 @@ describe('SubscriptionLineCorrectionService (W3-19)', () => {
         delta: 1,
         effectiveOn: '2027-03-06',
         note: 'x',
+        evidenceDocumentIds: ['proof'],
         expectedUpdatedAt: TS,
       }),
     ).rejects.toBeInstanceOf(SubscriptionLineNotResponsibleError);
@@ -213,6 +246,7 @@ describe('SubscriptionLineCorrectionService (W3-19)', () => {
         delta: 1,
         effectiveOn: '2027-03-06',
         note: 'x',
+        evidenceDocumentIds: ['proof'],
         expectedUpdatedAt: TS,
       }),
     ).rejects.toBeInstanceOf(SubscriptionLineNotFoundError);
@@ -222,6 +256,7 @@ describe('SubscriptionLineCorrectionService (W3-19)', () => {
         delta: 1,
         effectiveOn: '2027-03-06',
         note: 'x',
+        evidenceDocumentIds: ['proof'],
         expectedUpdatedAt: new Date('2027-03-01T00:00:00.000Z'),
       }),
     ).rejects.toBeInstanceOf(SubscriptionLineStaleError);
@@ -231,6 +266,7 @@ describe('SubscriptionLineCorrectionService (W3-19)', () => {
         delta: -1,
         effectiveOn: '2027-03-06',
         note: 'x',
+        evidenceDocumentIds: ['proof'],
         expectedUpdatedAt: TS,
       }),
     ).rejects.toBeInstanceOf(SeatLedgerBelowOccupancyError);
@@ -239,7 +275,7 @@ describe('SubscriptionLineCorrectionService (W3-19)', () => {
       build({ recordVendorError: new SeatLedgerEffectiveInClosedMonthError('2027-03-01') }).service.recordCorrection(
         actor,
         'line-1',
-        { delta: -1, effectiveOn: '2027-02-28', note: 'x', expectedUpdatedAt: TS },
+        { delta: -1, effectiveOn: '2027-02-28', note: 'x', evidenceDocumentIds: ['proof'], expectedUpdatedAt: TS },
       ),
     ).rejects.toBeInstanceOf(SeatLedgerEffectiveInClosedMonthError);
   });
@@ -251,6 +287,7 @@ describe('SubscriptionLineCorrectionService (W3-19)', () => {
         quantity: 1,
         effectiveOn: '2027-03-06',
         note: 'reduce',
+        evidenceDocumentIds: ['proof'],
         expectedUpdatedAt: TS,
       }),
     ).rejects.toBeInstanceOf(SeatLedgerMidTermReductionNotAllowedError);
@@ -265,6 +302,7 @@ describe('SubscriptionLineCorrectionService (W3-19)', () => {
         quantity: 3,
         effectiveOn: '2027-03-06',
         note: 'exceed',
+        evidenceDocumentIds: ['proof'],
         expectedUpdatedAt: TS,
       }),
     ).rejects.toBeInstanceOf(SeatLedgerReductionExceedsPurchaseError);
@@ -278,7 +316,7 @@ describe('SubscriptionLineCorrectionService (W3-19)', () => {
       refundedSeatChangeId: 'chg-buy',
       quantity: 2,
       effectiveOn: '2027-03-06',
-      note: 'boundary 1+2=3',
+      evidenceDocumentIds: ['proof'],
       expectedUpdatedAt: TS,
     });
     expect(reduced.delta).toBe(-2);
@@ -291,6 +329,7 @@ describe('SubscriptionLineCorrectionService (W3-19)', () => {
       delta: -1,
       effectiveOn: '2027-03-06',
       note: 'Vendor reduced without mid-term clause',
+      evidenceDocumentIds: ['proof'],
       expectedUpdatedAt: TS,
     });
     expect(res1.outOfProcess).toBe(true);
@@ -307,6 +346,7 @@ describe('SubscriptionLineCorrectionService (W3-19)', () => {
       delta: -1,
       effectiveOn: '2027-03-06',
       note: 'Allowed mid-term reduction',
+      evidenceDocumentIds: ['proof'],
       expectedUpdatedAt: TS,
     });
     expect(res2.outOfProcess).toBe(false);

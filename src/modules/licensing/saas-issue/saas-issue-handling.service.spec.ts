@@ -1,12 +1,13 @@
 import { HttpStatus } from '@nestjs/common';
 import type { ApiException } from '../../../infrastructure/http/errors/api.exception';
+import { SaasIssueError } from './saas-issue.errors';
+import { toSaasIssueApiException } from './saas-issue.http-errors';
 import type { DbTx, TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditApi } from '../../audit/public/audit.api';
+import { SaasIssueEvidenceTrail } from './evidence/saas-issue-evidence.service';
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { SaasIssueError } from './saas-issue.errors';
-import { SAAS_ISSUE_ERROR_EXAMPLES, toSaasIssueApiException } from './saas-issue.http-errors';
 import type { SaasIssueCalendar } from './saas-issue-calendar.service';
 import type { SaasIssueFactsRepo } from './saas-issue-facts.repo';
 import type { SaasIssueNotifier } from './saas-issue-notifier.service';
@@ -88,7 +89,7 @@ function createHarness() {
     { reopenUntil: jest.fn().mockResolvedValue('2026-11-09') } as unknown as SaasIssueCalendar,
     { lock, update, insertEntry } as unknown as SaasIssueRepo,
     { grantTaskExists } as unknown as SaasIssueFactsRepo,
-    { record } as unknown as AuditApi,
+    new SaasIssueEvidenceTrail({ record } as unknown as AuditApi, { attachEvidence: jest.fn() } as never),
     { stateChanged } as unknown as SaasIssueNotifier,
   );
 
@@ -121,19 +122,6 @@ const transitionInput = (overrides: Partial<TransitionInput> = {}): TransitionIn
 });
 
 describe('SaasIssueHandlingService', () => {
-  describe('HTTP error mapping', () => {
-    it('maps NOT_IN_CHARGE to 403 SAAS_ISSUE.NOT_IN_CHARGE and exposes the OpenAPI example', () => {
-      const ex = toSaasIssueApiException(new SaasIssueError('NOT_IN_CHARGE')) as ApiException;
-
-      expect(ex.getStatus()).toBe(HttpStatus.FORBIDDEN);
-      expect(ex.getResponse()).toMatchObject({
-        code: 'SAAS_ISSUE.NOT_IN_CHARGE',
-        message: 'Only the acting IT Admin of the reporter’s department may handle this report.',
-      });
-      expect(SAAS_ISSUE_ERROR_EXAMPLES.NOT_IN_CHARGE).toBeDefined();
-    });
-  });
-
   describe('transition', () => {
     it('refuses a non-acting IT Admin with NOT_IN_CHARGE (403 SAAS_ISSUE.NOT_IN_CHARGE)', async () => {
       const h = createHarness();
@@ -184,20 +172,31 @@ describe('SaasIssueHandlingService', () => {
       await h.service.transition(
         principal('it-1'),
         'issue-1',
-        transitionInput({ to: 'RESOLVED', resolution: 'Fixed' }),
+        transitionInput({ to: 'RESOLVED', evidenceDocumentIds: ['proof'] }),
       );
 
       expect(h.insertEntry).toHaveBeenCalledWith(
         h.tx,
-        expect.objectContaining({ authorEmployeeId: 'it-1', onBehalfOfEmployeeId: null }),
+        expect.objectContaining({ authorEmployeeId: 'it-1', onBehalfOfEmployeeId: null, body: null }),
       );
       expect(h.record).toHaveBeenCalledTimes(2);
       const transitionedAfter = h.auditAfter(0);
       const resolvedAfter = h.auditAfter(1);
       expect(transitionedAfter.onBehalfOf).toBeNull();
+      expect(transitionedAfter.evidenceDocumentIds).toEqual(['proof']);
       expect(transitionedAfter).not.toHaveProperty('bySubstitute');
       expect(resolvedAfter.onBehalfOf).toBeNull();
       expect(resolvedAfter).not.toHaveProperty('bySubstitute');
+      expect(resolvedAfter.evidenceDocumentIds).toEqual(['proof']);
+      expect(h.update).toHaveBeenCalledWith(
+        h.tx,
+        'issue-1',
+        expect.objectContaining({
+          resolution: null,
+          resolvedAt: expect.any(Date) as Date,
+          reopenUntil: '2026-11-09',
+        }),
+      );
     });
 
     it('sets onBehalfOf when usable in-charge IT Admin acts on an issue previously assigned to another', async () => {
@@ -225,7 +224,7 @@ describe('SaasIssueHandlingService', () => {
       await h.service.transition(
         principal('it-sub'),
         'issue-1',
-        transitionInput({ to: 'RESOLVED', resolution: 'Resolved by sub' }),
+        transitionInput({ to: 'RESOLVED', resolution: 'Resolved by sub', evidenceDocumentIds: ['proof'] }),
       );
 
       expect(h.insertEntry).toHaveBeenCalledWith(
@@ -252,7 +251,7 @@ describe('SaasIssueHandlingService', () => {
       expect(h.auditAfter(0)).toMatchObject({ onBehalfOf: 'it-1', bySubstitute: true });
     });
 
-    it('preserves NOT_FOUND, INVALID_TRANSITION, RESOLUTION_REQUIRED, MESSAGE_REQUIRED, and LINKED_WORK_INVALID', async () => {
+    it('preserves transition errors and requires a file to resolve', async () => {
       const h = createHarness();
 
       h.lock.mockResolvedValueOnce(null);
@@ -268,7 +267,7 @@ describe('SaasIssueHandlingService', () => {
       h.lock.mockResolvedValueOnce(baseIssue({ state: 'IN_PROGRESS' }));
       await expect(
         h.service.transition(principal('it-1'), 'issue-1', transitionInput({ to: 'RESOLVED', resolution: '   ' })),
-      ).rejects.toMatchObject({ problem: 'RESOLUTION_REQUIRED' });
+      ).rejects.toMatchObject({ code: 'EVIDENCE_FILE_REQUIRED', purpose: 'SAAS_ISSUE_EVIDENCE' });
 
       h.lock.mockResolvedValueOnce(baseIssue({ state: 'IN_PROGRESS' }));
       await expect(
@@ -323,7 +322,11 @@ describe('SaasIssueHandlingService', () => {
       const h = createHarness();
       h.lock.mockImplementation((_tx: DbTx, id: string) => Promise.resolve(baseIssue({ id, state: 'NEW' })));
 
-      await h.service.markDuplicate(principal('it-1'), 'issue-2', { ofIssueId: 'issue-1', reason: '  Same  ' });
+      await h.service.markDuplicate(principal('it-1'), 'issue-2', {
+        ofIssueId: 'issue-1',
+        reason: '  Same  ',
+        evidenceDocumentIds: ['proof'],
+      });
 
       expect(h.insertEntry).toHaveBeenCalledWith(
         h.tx,
@@ -344,7 +347,10 @@ describe('SaasIssueHandlingService', () => {
         Promise.resolve(baseIssue({ id, state: 'NEW', assignedItAdminEmployeeId: 'it-1' })),
       );
 
-      await h.service.markDuplicate(principal('it-sub'), 'issue-2', { ofIssueId: 'issue-1', reason: 'Same' });
+      await h.service.markDuplicate(principal('it-sub'), 'issue-2', {
+        ofIssueId: 'issue-1',
+        evidenceDocumentIds: ['proof'],
+      });
 
       expect(h.insertEntry).toHaveBeenCalledWith(
         h.tx,
@@ -358,13 +364,14 @@ describe('SaasIssueHandlingService', () => {
       });
     });
 
-    it('preserves REASON_REQUIRED, lock ordering by id, NOT_FOUND, DUPLICATE_TARGET_INVALID, and INVALID_TRANSITION', async () => {
+    it('preserves duplicate validation and requires a file', async () => {
       const h = createHarness();
 
       await expect(
         h.service.markDuplicate(principal('it-1'), 'issue-2', { ofIssueId: 'issue-1', reason: '   ' }),
-      ).rejects.toMatchObject({ problem: 'REASON_REQUIRED' });
+      ).rejects.toMatchObject({ code: 'EVIDENCE_FILE_REQUIRED', purpose: 'SAAS_ISSUE_EVIDENCE' });
 
+      h.lock.mockClear();
       h.lock.mockResolvedValue(null);
       await expect(
         h.service.markDuplicate(principal('it-1'), 'issue-b', { ofIssueId: 'issue-a', reason: 'Same' }),

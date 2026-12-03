@@ -1,11 +1,11 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { EvidenceReadAccess, type EvidenceOwnerReader } from '../../catalog/public/catalog.extension-points';
-import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
-import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { unplacedWorkKey } from '../../organization/public/organization.types';
-import { OffboardingRepo } from './offboarding.repo';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
+import { EvidenceReadAccess, type EvidenceOwnerReader } from '../../../catalog/public/catalog.extension-points';
+import { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
+import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
+import { unplacedWorkKey } from '../../../organization/public/organization.types';
+import { OffboardingRepo } from '../offboarding.repo';
 
 @Injectable()
 export class OffboardingEvidenceReadListener implements EvidenceOwnerReader, OnModuleInit {

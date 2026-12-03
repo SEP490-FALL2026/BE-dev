@@ -2,6 +2,7 @@ import type { TransactionRunner, DbTx } from '../../../infrastructure/database/t
 import type { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditApi } from '../../audit/public/audit.api';
+import { DeviceEvidenceTrail } from '../evidence/device-evidence-trail.service';
 import type { LicensingDeviceActivationApi } from '../../licensing/public/licensing-device-activation.api';
 import type { OrganizationApi } from '../../organization/public/organization.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
@@ -92,7 +93,10 @@ describe('VoidService', () => {
       businessToday: jest.fn().mockResolvedValue('2026-11-24'),
     } as unknown as OrganizationReadApi;
     const auditRecord = jest.fn().mockResolvedValue(undefined);
-    const audit = { record: auditRecord } as unknown as AuditApi;
+    const audit = new DeviceEvidenceTrail(
+      { record: auditRecord } as unknown as AuditApi,
+      { attachEvidence: jest.fn() } as never,
+    );
     const runner = {
       run: jest.fn().mockImplementation((work: (tx: DbTx) => Promise<unknown>) => work(tx)),
     } as unknown as TransactionRunner;
@@ -124,7 +128,13 @@ describe('VoidService', () => {
   it('voids an untouched in-stock machine, closes bundled activations with DEVICE_VOIDED, and audits DEVICE.VOIDED', async () => {
     const { service, mocks } = setup();
 
-    await service.voidDevice(actor, 'dev-1', 'Entered twice by mistake', now);
+    await expect(service.voidDevice(actor, 'dev-1', { reason: 'Entered twice by mistake' }, now)).rejects.toMatchObject(
+      {
+        code: 'EVIDENCE_FILE_REQUIRED',
+        purpose: 'DEVICE_EVIDENCE',
+      },
+    );
+    await service.voidDevice(actor, 'dev-1', { evidenceDocumentIds: ['proof'] }, now);
 
     expect(mocks.closeAllOfDevice).toHaveBeenCalledWith(tx, {
       deviceId: 'dev-1',
@@ -141,7 +151,7 @@ describe('VoidService', () => {
     });
     expect(mocks.voidDeviceMock).toHaveBeenCalledWith(tx, 'dev-1', {
       voidedAt: now,
-      voidReason: 'Entered twice by mistake',
+      voidReason: null,
       voidedByAppUserId: 'user-it-1',
     });
     expect(mocks.endUnplacedWorkDesignations).toHaveBeenCalledWith(tx, {
@@ -155,53 +165,58 @@ describe('VoidService', () => {
       expect.objectContaining({
         action: 'DEVICE.VOIDED',
         resourceId: 'dev-1',
-        after: { reason: 'Entered twice by mistake' },
+        after: { reason: null, evidenceDocumentIds: ['proof'] },
       }),
     );
   });
 
   it('rejects missing, already voided, retired, or history-blocked devices with exact error codes and reasons', async () => {
     await expectErrorCode(
-      setup({ device: null }).service.voidDevice(actor, 'dev-1', 'x', now),
+      setup({ device: null }).service.voidDevice(actor, 'dev-1', { reason: 'x' }, now),
       DeviceNotFoundError,
       'DEVICE.NOT_FOUND',
     );
     await expectErrorCode(
-      setup({ device: { voidedAt: now } }).service.voidDevice(actor, 'dev-1', 'x', now),
+      setup({ device: { voidedAt: now } }).service.voidDevice(actor, 'dev-1', { reason: 'x' }, now),
       DeviceVoidedError,
       'DEVICE.VOIDED',
     );
     await expectErrorCode(
-      setup({ device: { retiredAt: now } }).service.voidDevice(actor, 'dev-1', 'x', now),
+      setup({ device: { retiredAt: now } }).service.voidDevice(actor, 'dev-1', { reason: 'x' }, now),
       DeviceAlreadyRetiredError,
       'DEVICE.ALREADY_RETIRED',
     );
     await expectErrorCode(
-      setup({ hasOpenReturnTask: true }).service.voidDevice(actor, 'dev-1', 'x', now),
+      setup({ hasOpenReturnTask: true }).service.voidDevice(actor, 'dev-1', { reason: 'x' }, now),
       DeviceVoidRefusedError,
       'DEVICE.VOID_REFUSED',
       'AWAITING_RETURN',
     );
     await expectErrorCode(
-      setup({ openRegistration: { holderEmployeeId: 'emp-1' } }).service.voidDevice(actor, 'dev-1', 'x', now),
+      setup({ openRegistration: { holderEmployeeId: 'emp-1' } }).service.voidDevice(
+        actor,
+        'dev-1',
+        { reason: 'x' },
+        now,
+      ),
       DeviceVoidRefusedError,
       'DEVICE.VOID_REFUSED',
       'HELD',
     );
     await expectErrorCode(
-      setup({ hasSignatureRecord: true }).service.voidDevice(actor, 'dev-1', 'x', now),
+      setup({ hasSignatureRecord: true }).service.voidDevice(actor, 'dev-1', { reason: 'x' }, now),
       DeviceVoidRefusedError,
       'DEVICE.VOID_REFUSED',
       'SIGNATURE_RECORDED',
     );
     await expectErrorCode(
-      setup({ hasCredential: true }).service.voidDevice(actor, 'dev-1', 'x', now),
+      setup({ hasCredential: true }).service.voidDevice(actor, 'dev-1', { reason: 'x' }, now),
       DeviceVoidRefusedError,
       'DEVICE.VOID_REFUSED',
       'CREDENTIAL_ISSUED',
     );
     await expectErrorCode(
-      setup({ hasKeyActivationHistory: true }).service.voidDevice(actor, 'dev-1', 'x', now),
+      setup({ hasKeyActivationHistory: true }).service.voidDevice(actor, 'dev-1', { reason: 'x' }, now),
       DeviceVoidRefusedError,
       'DEVICE.VOID_REFUSED',
       'KEY_ACTIVATION',

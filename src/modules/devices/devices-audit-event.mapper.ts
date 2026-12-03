@@ -15,15 +15,15 @@ export type DevicesActor =
 export const byUser = (principal: AuthenticatedPrincipal): DevicesActor => ({ kind: 'USER', principal });
 
 /** The audit event of a change; a person is correlated by their session, the system by what it was reacting to. */
-export function devicesEvent(
+export function devicesEvent<Action extends string>(
   by: DevicesActor,
   organizationId: string,
-  action: string,
+  action: Action,
   resourceType: string,
   resourceId: string,
   before: Snapshot,
   after: Snapshot,
-): AuditEventInput {
+): AuditEventInput<Action> {
   if (by.kind === 'DEVICE') {
     return {
       organizationId,

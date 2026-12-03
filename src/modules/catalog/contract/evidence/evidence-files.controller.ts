@@ -11,15 +11,10 @@ import { ApiSuccessResponse } from '../../../../infrastructure/http/decorators/a
 import { RequireRoles } from '../../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
-import { DocumentLinkResponseDto } from '../contract.dto';
+import { DocumentLinkResponseDto, EvidenceFilePageResponseDto } from '../../public/evidence-files.dto';
 import { CONTRACT_ERROR_EXAMPLES, toContractApiException } from '../contract.http-errors';
 import { EvidenceFileQueryService } from './contract-evidence-query.service';
-import {
-  EvidenceFileIdDto,
-  EvidenceFileListQueryDto,
-  EvidenceFilePageResponseDto,
-  EvidenceOwnerQueryDto,
-} from './contract-evidence.dto';
+import { EvidenceFileIdDto, EvidenceFileListQueryDto, EvidenceOwnerQueryDto } from './contract-evidence.dto';
 
 const ERRORS = [
   UNAUTHENTICATED_RESPONSE,

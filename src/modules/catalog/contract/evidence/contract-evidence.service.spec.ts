@@ -1,7 +1,7 @@
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import { DocumentNotFoundError, DocumentPurposeMismatchError } from '../contract.errors';
-import { EvidenceDocumentService } from './contract-evidence.service';
+import { EvidenceDocumentService } from '../contract-evidence.service';
 
 const tx = {} as DbTx;
 const actor: AuthenticatedPrincipal = {

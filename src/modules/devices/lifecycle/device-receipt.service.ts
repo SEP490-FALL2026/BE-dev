@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { AuditApi } from '../../audit/public/audit.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationApi } from '../../organization/public/organization.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
@@ -12,19 +11,21 @@ import { RegistrationEndService } from '../registry/registration-end.service';
 import { DeviceAlreadyRetiredError } from '../registry/registry.errors';
 import { RegistryRepo, type RegistrationRecord } from '../registry/registry.repo';
 import { DeviceReturnTaskRepo } from '../return-task/device-return-task.repo';
-import { DeviceNotHeldError, DeviceSoftwareRemovalNoteRequiredError, DeviceVoidedError } from './lifecycle.errors';
+import { DeviceNotHeldError, DeviceVoidedError } from './lifecycle.errors';
+import { DeviceEvidenceTrail } from '../evidence/device-evidence-trail.service';
 import {
   normalizeSoftwareRemoval,
   requireLifecycleActor,
   requireReturnTaskActor,
   type NormalizedSoftwareRemoval,
 } from './lifecycle.mapper';
-import { judgeReturn, judgeSoftwareRemoval, type SoftwareRemovalInput } from './lifecycle.policy';
+import { judgeReturn, type SoftwareRemovalInput } from './lifecycle.policy';
 
 export interface DeviceReturnInput {
   condition: DeviceCondition;
   conditionNote?: string | undefined;
   softwareRemoval: SoftwareRemovalInput;
+  evidenceDocumentIds?: string[];
 }
 
 /**
@@ -42,7 +43,7 @@ export class DeviceReceiptService {
     private readonly organization: OrganizationApi,
     private readonly organizationReads: OrganizationReadApi,
     private readonly identity: IdentityAccessApi,
-    private readonly audit: AuditApi,
+    private readonly audit: DeviceEvidenceTrail,
     private readonly runner: TransactionRunner,
   ) {}
 
@@ -79,9 +80,10 @@ export class DeviceReceiptService {
       }),
     );
 
-    const removal = this.assertRemovalValid(input.softwareRemoval);
+    const removal = normalizeSoftwareRemoval(input.softwareRemoval);
     const today = await this.organizationReads.businessToday(now, tx);
     const bySubstitute = await this.authorizeReturn(tx, actor, deviceId, today, open, returnTask);
+    const evidenceDocumentIds = await this.audit.attach(tx, actor, deviceId, input.evidenceDocumentIds);
     if (returnTask) {
       await this.returnTasks.markReceived(tx, returnTask.id, {
         conditionOnReceipt: input.condition,
@@ -104,19 +106,17 @@ export class DeviceReceiptService {
       bySubstitute,
       returnTaskId: returnTask?.id ?? null,
       recordAudit: true,
+      evidenceDocumentIds,
     });
 
     if (returnTask) {
-      await this.auditTaskCompleted(
-        tx,
-        organizationId,
-        actor,
-        returnTask.id,
+      await this.auditTaskCompleted(tx, organizationId, actor, returnTask.id, {
         deviceId,
-        input.condition,
-        removal,
+        condition: input.condition,
+        softwareRemoval: removal,
         bySubstitute,
-      );
+        evidenceDocumentIds,
+      });
     }
   }
 
@@ -125,11 +125,15 @@ export class DeviceReceiptService {
     organizationId: string,
     actor: AuthenticatedPrincipal,
     taskId: string,
-    deviceId: string,
-    condition: DeviceCondition,
-    softwareRemoval: NormalizedSoftwareRemoval,
-    bySubstitute: boolean,
+    details: {
+      deviceId: string;
+      condition: DeviceCondition;
+      softwareRemoval: NormalizedSoftwareRemoval;
+      bySubstitute: boolean;
+      evidenceDocumentIds: string[];
+    },
   ): Promise<void> {
+    const { deviceId, condition, softwareRemoval, bySubstitute, evidenceDocumentIds } = details;
     await this.audit.record(
       tx,
       devicesEvent(byUser(actor), organizationId, 'DEVICE_RETURN_TASK.COMPLETED', 'DeviceReturnTask', taskId, null, {
@@ -138,6 +142,7 @@ export class DeviceReceiptService {
         condition,
         softwareRemoval,
         viaDeviceReturn: true,
+        evidenceDocumentIds,
         ...(bySubstitute ? { bySubstitute: true } : {}),
       }),
     );
@@ -194,6 +199,7 @@ export class DeviceReceiptService {
       bySubstitute?: boolean;
       returnTaskId?: string | null;
       recordAudit?: boolean;
+      evidenceDocumentIds?: string[];
     },
   ): Promise<void> {
     if (input.returnTaskId) {
@@ -229,6 +235,7 @@ export class DeviceReceiptService {
             conditionNote: input.conditionNote,
             endedRegistrationId: input.openRegistration?.id ?? null,
             softwareRemoval: input.softwareRemoval,
+            ...(input.evidenceDocumentIds?.length ? { evidenceDocumentIds: input.evidenceDocumentIds } : {}),
             ...(input.returnTaskId ? { returnTaskId: input.returnTaskId } : {}),
             ...(input.bySubstitute ? { bySubstitute: true } : {}),
           },
@@ -248,13 +255,6 @@ export class DeviceReceiptService {
       case 'NOT_HELD':
         throw new DeviceNotHeldError();
     }
-  }
-
-  private assertRemovalValid(softwareRemoval: SoftwareRemovalInput): NormalizedSoftwareRemoval {
-    const verdict = judgeSoftwareRemoval({ hasCurrentHolder: true, softwareRemoval });
-    if (verdict === 'NOTE_REQUIRED') throw new DeviceSoftwareRemovalNoteRequiredError();
-
-    return normalizeSoftwareRemoval(softwareRemoval);
   }
 
   private async requireOrganization() {

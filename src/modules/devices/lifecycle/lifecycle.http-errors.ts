@@ -1,4 +1,6 @@
 import { HttpStatus } from '@nestjs/common';
+import { EvidenceFileInvalidError, EvidenceFileRequiredError } from '../../../core/evidence/evidence.errors';
+import { toEvidenceApiException } from '../../../infrastructure/http/errors/evidence-errors';
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import { toUnavailableApiException } from '../../../infrastructure/http/errors/service-unavailable';
 import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examples';
@@ -30,7 +32,6 @@ import {
   DeviceReplacementNotInStockError,
   DeviceReturnTaskNotInChargeError,
   DeviceSameDeviceError,
-  DeviceSoftwareRemovalNoteRequiredError,
   DeviceSoftwareRemovalRequiredError,
   DeviceVoidedError,
   DeviceVoidRefusedError,
@@ -66,7 +67,6 @@ const ERROR_MAPPINGS: ReadonlyArray<readonly [new () => Error, HttpStatus, strin
   [DeviceActivationPurchaseNotActiveError, CONFLICT, 'DEVICE_ACTIVATION.PURCHASE_NOT_ACTIVE'],
   [DeviceHolderNotFoundError, UNPROCESSABLE, 'DEVICE.HOLDER_NOT_FOUND'],
   [DeviceSoftwareRemovalRequiredError, UNPROCESSABLE, 'DEVICE.SOFTWARE_REMOVAL_REQUIRED'],
-  [DeviceSoftwareRemovalNoteRequiredError, UNPROCESSABLE, 'DEVICE.SOFTWARE_REMOVAL_NOTE_REQUIRED'],
   [DeviceSameDeviceError, UNPROCESSABLE, 'DEVICE.SAME_DEVICE'],
   [DeviceActivationNotOnDeviceError, UNPROCESSABLE, 'DEVICE_ACTIVATION.NOT_ON_DEVICE'],
   [DeviceActivationNotMovableError, UNPROCESSABLE, 'DEVICE_ACTIVATION.NOT_MOVABLE'],
@@ -90,12 +90,14 @@ export function toLifecycleApiException(error: unknown): unknown {
     if (error instanceof ErrorType) return refuse(status, code, error.message);
   }
 
-  return toUnavailableApiException(error) ?? error;
+  return toEvidenceApiException(toUnavailableApiException(error) ?? error);
 }
 
 const example = (error: Error) => errorExampleOf(toLifecycleApiException(error));
 
 export const LIFECYCLE_ERROR_EXAMPLES = {
+  FILE_REQUIRED: example(new EvidenceFileRequiredError('evidenceDocumentIds', 'DEVICE_EVIDENCE', 3)),
+  FILE_INVALID: example(new EvidenceFileInvalidError('PURPOSE_MISMATCH')),
   NOT_IN_CHARGE: example(new DeviceNotInChargeError()),
   RETURN_TASK_NOT_IN_CHARGE: example(new DeviceReturnTaskNotInChargeError()),
   DEVICE_NOT_FOUND: example(new DeviceNotFoundError()),
@@ -118,7 +120,6 @@ export const LIFECYCLE_ERROR_EXAMPLES = {
   ACTIVATION_PURCHASE_NOT_ACTIVE: example(new DeviceActivationPurchaseNotActiveError()),
   HOLDER_NOT_FOUND: example(new DeviceHolderNotFoundError()),
   SOFTWARE_REMOVAL_REQUIRED: example(new DeviceSoftwareRemovalRequiredError()),
-  SOFTWARE_REMOVAL_NOTE_REQUIRED: example(new DeviceSoftwareRemovalNoteRequiredError()),
   SAME_DEVICE: example(new DeviceSameDeviceError()),
   ACTIVATION_NOT_ON_DEVICE: example(new DeviceActivationNotOnDeviceError()),
   ACTIVATION_NOT_MOVABLE: example(new DeviceActivationNotMovableError()),

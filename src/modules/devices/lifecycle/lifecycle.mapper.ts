@@ -21,7 +21,7 @@ export function normalizeSoftwareRemoval(input: SoftwareRemovalInput): Normalize
 }
 
 async function resolveUnplacedDeviceDesignee(
-  tx: DbTx,
+  tx: DbTx | undefined,
   deps: { organizationReads: OrganizationReadApi; identity: IdentityAccessApi },
   input: { deviceId?: string | undefined; employeeIds: readonly string[] },
 ): Promise<string | null> {
@@ -41,7 +41,7 @@ async function resolveUnplacedDeviceDesignee(
  * Returns whether a substitute acting appointment authorized the action.
  */
 export async function requireLifecycleActor(
-  tx: DbTx,
+  tx: DbTx | undefined,
   deps: { organizationReads: OrganizationReadApi; identity: IdentityAccessApi },
   input: {
     actorEmployeeId: string;

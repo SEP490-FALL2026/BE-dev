@@ -206,7 +206,7 @@ describe('seat-ledger policy — 4 doors validation', () => {
     ).toThrow(SeatLedgerInvalidEntryError);
   });
 
-  it('builds VENDOR_RECORD with trimmed non-empty note and enforces tier/refund rules', () => {
+  it('builds VENDOR_RECORD with an optional trimmed note and enforces tier/refund rules', () => {
     expect(
       buildSeatChangeForDoor({
         ...base,
@@ -223,14 +223,10 @@ describe('seat-ledger policy — 4 doors validation', () => {
       refundedSeatChangeId: 'chg-1',
     });
 
-    expect(() =>
-      buildSeatChangeForDoor({
-        ...base,
-        source: 'VENDOR_RECORD',
-        delta: 1,
-        note: '   ',
-      }),
-    ).toThrow(SeatLedgerInvalidEntryError);
+    expect(buildSeatChangeForDoor({ ...base, source: 'VENDOR_RECORD', delta: 1, note: null }).note).toBeNull();
+    expect(() => buildSeatChangeForDoor({ ...base, source: 'VENDOR_RECORD', delta: 1, note: '   ' })).toThrow(
+      SeatLedgerInvalidEntryError,
+    );
 
     expect(() =>
       buildSeatChangeForDoor({

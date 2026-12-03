@@ -12,7 +12,7 @@ import {
 } from '../contract/contract.errors';
 import { DocumentService } from '../contract/document.service';
 import { ProvisioningEvidenceDocumentService } from '../contract/provisioning-evidence-document.service';
-import { EvidenceDocumentService } from '../contract/evidence/contract-evidence.service';
+import { EvidenceDocumentService } from '../contract/contract-evidence.service';
 import {
   InternalSoftwareRegistrationService,
   type InternalRegistration,
@@ -423,8 +423,20 @@ export class CatalogApi {
     }
   }
 
+  attachRequiredEvidence(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    input: { owner: EvidenceOwner; purpose: EvidencePurpose; documentIds?: readonly string[]; now?: Date },
+  ): Promise<string[]> {
+    return this.ownerEvidence.attachRequired(tx, actor, input);
+  }
+
   listEvidence(owner: EvidenceOwner, tx?: DbTx) {
     return this.ownerEvidence.list(owner, tx);
+  }
+
+  pageEvidence(owner: EvidenceOwner, query: { page: number; pageSize: number }) {
+    return this.ownerEvidence.page(owner, query);
   }
 
   issueEvidenceLink(actor: AuthenticatedPrincipal, input: { owner: EvidenceOwner; documentId: string }) {

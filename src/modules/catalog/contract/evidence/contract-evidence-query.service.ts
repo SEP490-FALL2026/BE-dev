@@ -3,7 +3,7 @@ import type { AuthenticatedPrincipal } from '../../../../infrastructure/security
 import { EvidenceReadAccess } from '../../public/catalog.extension-points';
 import type { EvidenceOwner } from '../../public/catalog.types';
 import { EvidenceFileNotFoundError } from '../contract.errors';
-import { EvidenceDocumentService } from './contract-evidence.service';
+import { EvidenceDocumentService } from '../contract-evidence.service';
 
 @Injectable()
 export class EvidenceFileQueryService {

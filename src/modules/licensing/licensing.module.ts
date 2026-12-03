@@ -62,6 +62,8 @@ import { ProvisioningExtensionService } from './provisioning/tasks/provisioning-
 import { LicensingAlerts } from './licensing-alerts.service';
 import { LicenseKeyCipher, parsePreviousVaultKeys } from './license-key/license-key-cipher.service';
 import { LicenseKeyRepo } from './license-key/license-key.repo';
+import { LicenseKeyEvidenceReadListener } from './license-key/license-key-evidence-read.listener';
+import { SeatPurchaseEvidenceReadListener } from './seat-purchase/seat-purchase-evidence-read.listener';
 import { LicenseKeyAssignmentService } from './license-key/license-key-assignment.service';
 import { LicenseKeyRevealQuotaRepo } from './license-key/license-key-reveal-quota.repo';
 import { LicenseKeyImportSettingsService } from './license-key/license-key-import-settings.service';
@@ -134,6 +136,8 @@ import { SaasIssueCalendar } from './saas-issue/saas-issue-calendar.service';
 import { SaasIssueOpenWorkReader } from './saas-issue/department-open-work.listener';
 import { SaasIssueFactsRepo } from './saas-issue/saas-issue-facts.repo';
 import { SaasIssueHandlingService } from './saas-issue/saas-issue-handling.service';
+import { SaasIssueEvidenceTrail } from './saas-issue/evidence/saas-issue-evidence.service';
+import { SaasIssueEvidenceReadListener } from './saas-issue/evidence/saas-issue-evidence-read.listener';
 import { SaasIssueNotifier } from './saas-issue/saas-issue-notifier.service';
 import { SaasIssueRepo } from './saas-issue/saas-issue.repo';
 import { SaasIssueService } from './saas-issue/saas-issue.service';
@@ -309,6 +313,8 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     SaasIssueNotifier,
     SaasIssueService,
     SaasIssueHandlingService,
+    SaasIssueEvidenceTrail,
+    SaasIssueEvidenceReadListener,
     SaasIssueViewService,
     SaasIssueSweepService,
     SaasIssueSweeper,
@@ -345,6 +351,8 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     LicenseKeyRepo,
     LicenseKeyRevealQuotaRepo,
     LicenseKeyService,
+    LicenseKeyEvidenceReadListener,
+    SeatPurchaseEvidenceReadListener,
     LicenseLotKeyImportService,
     LicenseLotCreateService,
     LicenseKeyImportSettingsService,

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
+import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evidence-files.dto';
 import { DEVICE_CONDITIONS } from '../devices-custody.policy';
 import { deviceDetailSchema } from '../registry/registry.dto';
 
@@ -16,22 +17,26 @@ export const holderChangeBodySchema = z.strictObject({
   holderEmployeeId: z.uuid(),
   collectorInstalled: z.boolean(),
   softwareRemoval: softwareRemovalSchema.optional(),
+  evidenceDocumentIds: evidenceDocumentIdsField('DEVICE_EVIDENCE', 3),
 });
 
 export const deviceReturnBodySchema = z.strictObject({
   condition: z.enum(DEVICE_CONDITIONS),
   conditionNote: z.string().trim().min(1).max(1000).optional(),
   softwareRemoval: softwareRemovalSchema,
+  evidenceDocumentIds: evidenceDocumentIdsField('DEVICE_EVIDENCE', 3),
 });
 
 export const conditionChangeBodySchema = z.strictObject({
   condition: z.enum(DEVICE_CONDITIONS),
   note: z.string().trim().min(1).max(1000).optional(),
+  evidenceDocumentIds: evidenceDocumentIdsField('DEVICE_EVIDENCE', 3),
 });
 
 export const retirementBodySchema = z.strictObject({
   retirementKind: z.enum(['DISPOSED', 'LOST']).optional().default('DISPOSED'),
-  reason: z.string().trim().min(1).max(1000),
+  reason: z.string().trim().min(1).max(1000).optional(),
+  evidenceDocumentIds: evidenceDocumentIdsField('DEVICE_EVIDENCE', 3),
   activationDecisions: z
     .array(
       z.strictObject({
@@ -49,6 +54,7 @@ export const deviceReplacementBodySchema = z.strictObject({
   condition: z.enum(DEVICE_CONDITIONS),
   conditionNote: z.string().trim().min(1).max(1000).optional(),
   softwareRemoval: softwareRemovalSchema,
+  evidenceDocumentIds: evidenceDocumentIdsField('DEVICE_EVIDENCE', 3),
   collectorInstalled: z.boolean(),
   activations: z
     .array(
@@ -76,7 +82,8 @@ export const deviceReplacementResponseSchema = successEnvelopeSchema(
 );
 
 export const deviceVoidBodySchema = z.strictObject({
-  reason: z.string().trim().min(1).max(1000),
+  reason: z.string().trim().min(1).max(1000).optional(),
+  evidenceDocumentIds: evidenceDocumentIdsField('DEVICE_EVIDENCE', 3),
 });
 
 export class HolderChangeBodyDto extends createZodDto(holderChangeBodySchema) {}

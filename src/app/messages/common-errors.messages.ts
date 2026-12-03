@@ -1,4 +1,5 @@
 import type { UserMessageEntry } from '../../infrastructure/http/user-messages.port';
+import { SAAS_ISSUE_ENTRY_MESSAGES } from '../../modules/licensing/public/saas-issue-entry.policy';
 
 /** Localized messages for cross-cutting HTTP, auth, validation, and availability error codes. */
 export const COMMON_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
@@ -14,14 +15,7 @@ export const COMMON_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> =
     vi: 'Tệp bằng chứng không hợp lệ ({problem}).',
     en: 'The evidence file is not valid ({problem}).',
   },
-  'SAAS_ISSUE.RESOLVED_DEFAULT_BODY': {
-    vi: 'IT đã xử lý xong yêu cầu; xem tệp bằng chứng trong phiếu.',
-    en: 'IT has resolved the request; see the evidence files in the report.',
-  },
-  'SAAS_ISSUE.DUPLICATE_DEFAULT_BODY': {
-    vi: 'Phiếu này trùng với phiếu {ofIssueCode}; xem tệp bằng chứng trong phiếu.',
-    en: 'This report duplicates report {ofIssueCode}; see the evidence files in the report.',
-  },
+  ...SAAS_ISSUE_ENTRY_MESSAGES,
   INTERNAL_SERVER_ERROR: {
     vi: 'Đã xảy ra lỗi trong quá trình xử lý yêu cầu.',
     en: 'An unexpected error occurred.',

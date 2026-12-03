@@ -20,6 +20,7 @@ import {
   type SeatPurchaseRecord,
   type SeatPurchaseRefItem,
 } from '../../catalog/public/seat-ledger.api';
+import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { ProvisioningNotInChargeError } from '../provisioning/provisioning.errors';
 import { ProvisioningTaskFrame } from '../provisioning/provisioning-task-frame.service';
@@ -48,6 +49,7 @@ export class SeatPurchaseRouteService {
     private readonly gate: GrantRequestGateHook,
     private readonly sharedPool: SharedPoolService,
     private readonly organizationReads: OrganizationReadApi,
+    private readonly catalog: CatalogApi,
   ) {}
 
   async purchase(actor: AuthenticatedPrincipal, lineId: string, input: SeatPurchaseBody): Promise<SeatPurchaseWire> {
@@ -82,11 +84,21 @@ export class SeatPurchaseRouteService {
 
     await this.validatePurchase(tx, actor, context, lockedLine, input, now, today);
 
+    const evidenceDocumentIds = await this.attachEvidence(tx, actor, lockedLine.id, input, now);
     if (input.tierStepSeats !== undefined) {
-      return this.executeTierStep(tx, actor, context, lockedLine, input, input.tierStepSeats, today);
+      return this.executeTierStep(
+        tx,
+        actor,
+        context,
+        lockedLine,
+        input,
+        input.tierStepSeats,
+        today,
+        evidenceDocumentIds,
+      );
     }
 
-    return this.executeStandard(tx, actor, context, lockedLine, input, today);
+    return this.executeStandard(tx, actor, context, lockedLine, input, today, evidenceDocumentIds);
   }
 
   private async validatePurchase(
@@ -121,13 +133,14 @@ export class SeatPurchaseRouteService {
     lockedLine: LockedLine,
     input: SeatPurchaseBody,
     today: BusinessDate,
+    evidenceDocumentIds: readonly string[],
   ): Promise<SeatPurchaseWire> {
     const { purchase, changes } = await this.seatLedger.buyForItems(
       tx,
       lockedLine,
       input.items.map(({ requestId, beneficiaryEmployeeId }) => ({ requestId, beneficiaryEmployeeId })),
       input.purchasedOn,
-      { actor, alreadyLocked: true, checkClosedMonth: false, today },
+      { actor, alreadyLocked: true, checkClosedMonth: false, today, evidenceDocumentIds },
     );
     await this.notifyBought(tx, actor, context, lockedLine.id, purchase);
     const expectedMinor = seatPurchaseExpectedAmount({
@@ -150,10 +163,12 @@ export class SeatPurchaseRouteService {
     input: SeatPurchaseBody,
     tierStepSeats: number,
     today: BusinessDate,
+    evidenceDocumentIds: readonly string[],
   ): Promise<SeatPurchaseWire> {
     const item = input.items[0];
     const { purchase, change } = await this.seatLedger.recordTierStep(tx, lockedLine, {
       tierStepSeats,
+      evidenceDocumentIds,
       effectiveOn: input.purchasedOn,
       note: `Tier step +${tierStepSeats} seat(s)`,
       requestId: item.requestId,
@@ -217,6 +232,7 @@ export class SeatPurchaseRouteService {
 
     await this.validateSwitchPurchase(tx, actor, { newContext, oldContext, lockedNew, lockedOld, input, now, today });
 
+    const evidenceDocumentIds = await this.attachEvidence(tx, actor, lockedNew.id, input, now);
     const reduced = await this.seatLedger.recordVendor(tx, lockedOld, {
       delta: -1,
       effectiveOn: input.purchasedOn,
@@ -232,7 +248,7 @@ export class SeatPurchaseRouteService {
       lockedNew,
       [{ requestId: item.requestId, beneficiaryEmployeeId: item.beneficiaryEmployeeId }],
       input.purchasedOn,
-      { actor, alreadyLocked: true, checkClosedMonth: false, today },
+      { actor, alreadyLocked: true, checkClosedMonth: false, today, evidenceDocumentIds },
     );
     await this.notifyBought(tx, actor, newContext, lockedNew.id, bought.purchase);
 
@@ -245,6 +261,15 @@ export class SeatPurchaseRouteService {
     );
 
     return this.toWire(bought.purchase, [reduced.change, ...bought.changes], expectedMinor);
+  }
+
+  private attachEvidence(tx: DbTx, actor: AuthenticatedPrincipal, lineId: string, input: SeatPurchaseBody, now: Date) {
+    return this.catalog.attachRequiredEvidence(tx, actor, {
+      owner: { kind: 'SUBSCRIPTION_LINE', id: lineId },
+      purpose: 'SEAT_CHANGE_EVIDENCE',
+      documentIds: input.evidenceDocumentIds,
+      now,
+    });
   }
 
   private switchExpectedAmount(

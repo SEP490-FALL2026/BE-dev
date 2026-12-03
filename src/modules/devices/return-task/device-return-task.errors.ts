@@ -24,12 +24,3 @@ export class DeviceReturnTaskOutcomeFieldsInvalidError extends Error {
     this.name = 'DeviceReturnTaskOutcomeFieldsInvalidError';
   }
 }
-
-export class DeviceReturnTaskSoftwareRemovalNoteRequiredError extends Error {
-  readonly code = 'DEVICE_RETURN_TASK.SOFTWARE_REMOVAL_NOTE_REQUIRED';
-
-  constructor() {
-    super('A note explaining why software is not removable is required.');
-    this.name = 'DeviceReturnTaskSoftwareRemovalNoteRequiredError';
-  }
-}

@@ -7,6 +7,7 @@ import {
   UNAUTHENTICATED_RESPONSE,
   VALIDATION_EXAMPLE,
 } from '../../../infrastructure/http/decorators/api-error-responses.decorator';
+import { evidenceWriteExamples, toEvidenceApiException } from '../../../infrastructure/http/errors/evidence-errors';
 import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-success-response.decorator';
 import { GLOBAL_RATE_LIMIT_DESCRIPTION } from '../../../infrastructure/http/openapi-rate-limit';
 import { RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
@@ -265,8 +266,12 @@ export class LicenseKeysController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The request is invalid (VALIDATION_ERROR: a note of 1 to 500 characters, a cap of 1 to 100000 and expectedUpdatedAt are required) or the cap is not above the current one (LICENSE_KEY.MAX_ACTIVATIONS_NOT_RAISED, details.current).',
-      examples: [VALIDATION_EXAMPLE, LICENSE_KEY_ERROR_EXAMPLES.MAX_ACTIVATIONS_NOT_RAISED],
+        'The request is invalid (VALIDATION_ERROR: a cap of 1 to 100000 and expectedUpdatedAt are required, and a note may be up to 500 characters) or the cap is not above the current one (LICENSE_KEY.MAX_ACTIVATIONS_NOT_RAISED, details.current).',
+      examples: [
+        VALIDATION_EXAMPLE,
+        LICENSE_KEY_ERROR_EXAMPLES.MAX_ACTIVATIONS_NOT_RAISED,
+        ...evidenceWriteExamples('LICENSE_KEY_EVIDENCE'),
+      ],
     },
   )
   async update(
@@ -278,12 +283,13 @@ export class LicenseKeysController {
       const key = await this.keys.raiseMaxActivations(actor, params.id, {
         maxActivations: body.maxActivations,
         note: body.note,
+        evidenceDocumentIds: body.evidenceDocumentIds,
         expectedUpdatedAt: new Date(body.expectedUpdatedAt),
       });
 
       return { key: wireOf(key) };
     } catch (error) {
-      throw toLicenseKeyApiException(error);
+      throw toEvidenceApiException(toLicenseKeyApiException(error));
     }
   }
 }

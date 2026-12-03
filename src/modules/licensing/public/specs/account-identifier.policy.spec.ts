@@ -4,7 +4,7 @@ import {
   isCompanyAccount,
   looksLikeSecret,
   normalizeAccountIdentifier,
-} from './account-identifier.policy';
+} from '../account-identifier.policy';
 
 describe('normalizeAccountIdentifier (QĐ-43c: the same account whatever its case and spaces)', () => {
   it('trims and lower-cases, so " CI-Bot " is ci-bot', () => {

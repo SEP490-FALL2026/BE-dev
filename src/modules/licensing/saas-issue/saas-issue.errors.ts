@@ -8,7 +8,6 @@ export type SaasIssueProblem =
   /** No IT Admin can take the report. */
   | 'NO_IT_ADMIN'
   | 'INVALID_TRANSITION'
-  | 'RESOLUTION_REQUIRED'
   | 'MESSAGE_REQUIRED'
   | 'DUPLICATE_TARGET_INVALID'
   | 'REASON_REQUIRED'

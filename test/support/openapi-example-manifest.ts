@@ -195,8 +195,6 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   documentCreate: 'DOCUMENT.CREATED',
   documentGet: 'DOCUMENT.FETCHED',
   documentLink: 'DOCUMENT.LINK_ISSUED',
-  evidenceFileLink: 'EVIDENCE_FILE.LINK_ISSUED',
-  evidenceFileList: 'EVIDENCE_FILE.LISTED',
   employeeCreate: 'EMPLOYEE.CREATED',
   employeeDashboardGet: 'DASHBOARD.EMPLOYEE_RETRIEVED',
   employeeFirstPlacement: 'EMPLOYEE.FIRST_PLACED',

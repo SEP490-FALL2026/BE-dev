@@ -121,7 +121,7 @@ describe('SaaS issue routes (e2e, no database)', () => {
 
     it.each([
       ['a duplicate with no other report', '/duplicate', { reason: 'Same' }],
-      ['a duplicate with no reason', '/duplicate', { ofIssueId: OTHER }],
+      ['a duplicate with a non-string reason', '/duplicate', { ofIssueId: OTHER, reason: null }],
       ['a duplicate of something that is not an id', '/duplicate', { ofIssueId: 'P1', reason: 'Same' }],
       ['a reopening with no reason', '/reopening', {}],
       ['a message with no text', '/messages', {}],
@@ -169,8 +169,8 @@ describe('SaaS issue routes (e2e, no database)', () => {
       .filter(([path]) => path.startsWith('/api/v1/saas-issues'))
       .flatMap(([path, methods]) => Object.values(methods).map((operation) => ({ path, operation })));
 
-    it('publishes nine operations, none of them for mobile, and says each is for the web client only', () => {
-      expect(operations).toHaveLength(9);
+    it('publishes eleven operations and marks each as web client only', () => {
+      expect(operations).toHaveLength(11);
       for (const { path, operation } of operations) {
         expect({ path, mobile: /mobile/i.test(`${path}${operation.operationId}`) }).toEqual({ path, mobile: false });
         const described = Object.values(operation.responses).some((response) =>

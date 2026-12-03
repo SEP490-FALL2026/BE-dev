@@ -2,11 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { readSqlState, TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import { isUniqueViolation } from '../../../infrastructure/database/unique-violation';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { AuditApi } from '../../audit/public/audit.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { byUser, devicesEvent } from '../devices-audit-event.mapper';
 import { custodyOf } from '../devices-custody.policy';
+import { DeviceEvidenceTrail } from '../evidence/device-evidence-trail.service';
 import { DeviceNotFoundError } from '../public/devices.errors';
 import { RegistrationEndService } from '../registry/registration-end.service';
 import {
@@ -21,7 +21,6 @@ import { RegistryRepo, type RegistrationRecord } from '../registry/registry.repo
 import {
   DeviceAwaitingReturnError,
   DeviceNotUsableError,
-  DeviceSoftwareRemovalNoteRequiredError,
   DeviceSoftwareRemovalRequiredError,
   DeviceVoidedError,
 } from './lifecycle.errors';
@@ -32,6 +31,7 @@ export interface HolderChangeInput {
   holderEmployeeId: string;
   collectorInstalled: boolean;
   softwareRemoval?: SoftwareRemovalInput | undefined;
+  evidenceDocumentIds?: string[];
 }
 
 /**
@@ -46,7 +46,7 @@ export class HolderChangeService {
     private readonly ending: RegistrationEndService,
     private readonly organizationReads: OrganizationReadApi,
     private readonly identity: IdentityAccessApi,
-    private readonly audit: AuditApi,
+    private readonly audit: DeviceEvidenceTrail,
     private readonly runner: TransactionRunner,
   ) {}
 
@@ -88,6 +88,7 @@ export class HolderChangeService {
           recipientEmployeeId: validatedHolder.id,
         },
       );
+      const evidenceDocumentIds = await this.audit.attach(tx, actor, deviceId, input.evidenceDocumentIds);
 
       if (open && removal) {
         await this.ending.end(tx, open, { at: now, cause: 'HOLDER_CHANGED', softwareRemoval: removal }, byUser(actor));
@@ -103,6 +104,7 @@ export class HolderChangeService {
         collectorInstalled: input.collectorInstalled,
         removal,
         bySubstitute,
+        evidenceDocumentIds,
       });
     });
   }
@@ -136,6 +138,7 @@ export class HolderChangeService {
       collectorInstalled: boolean;
       removal: ReturnType<HolderChangeService['assertSoftwareRemoval']>;
       bySubstitute: boolean;
+      evidenceDocumentIds: string[];
     },
   ): Promise<void> {
     await this.audit.record(
@@ -152,6 +155,7 @@ export class HolderChangeService {
           registrationId: details.registrationId,
           validFrom: details.validFrom,
           collectorInstalled: details.collectorInstalled,
+          evidenceDocumentIds: details.evidenceDocumentIds,
           ...(details.removal ? { softwareRemoval: details.removal } : {}),
           ...(details.bySubstitute ? { bySubstitute: true } : {}),
         },
@@ -187,8 +191,6 @@ export class HolderChangeService {
         return null;
       case 'REQUIRED':
         throw new DeviceSoftwareRemovalRequiredError();
-      case 'NOTE_REQUIRED':
-        throw new DeviceSoftwareRemovalNoteRequiredError();
       case 'OK':
         return normalizeSoftwareRemoval(softwareRemoval!);
     }

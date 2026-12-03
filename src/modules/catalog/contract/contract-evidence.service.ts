@@ -1,17 +1,23 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { assertEvidenceFileList } from '../../../../core/evidence/evidence-files.policy';
-import { pageOf } from '../../../../core/application/pagination';
-import { TransactionRunner, type DbTx } from '../../../../infrastructure/database/transaction-runner';
-import { OBJECT_STORAGE, type ObjectStoragePort } from '../../../../infrastructure/object-storage/object-storage.port';
-import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
-import { AuditApi } from '../../../audit/public/audit.api';
-import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
-import { catalogAuditEvent } from '../../catalog-audit-event.mapper';
-import type { EvidenceOwner, EvidencePurpose } from '../../public/catalog.types';
-import { DocumentPurposeMismatchError } from '../contract.errors';
-import { assertEvidenceOwnerPurpose } from '../contract.policy';
-import { attachDocumentsInOrder, requireDocumentOrganization, signDocumentLink } from '../document-attach-link.service';
-import { DocumentRepo } from '../document.repo';
+import { EvidenceFileInvalidError } from '../../../core/evidence/evidence.errors';
+import { assertEvidenceFileList, requireEvidenceFiles } from '../../../core/evidence/evidence-files.policy';
+import { pageOf } from '../../../core/application/pagination';
+import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
+import { OBJECT_STORAGE, type ObjectStoragePort } from '../../../infrastructure/object-storage/object-storage.port';
+import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { AuditApi } from '../../audit/public/audit.api';
+import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { catalogAuditEvent } from '../catalog-audit-event.mapper';
+import type { EvidenceOwner, EvidencePurpose } from '../public/catalog.types';
+import {
+  DocumentAlreadyAttachedError,
+  DocumentNotFoundError,
+  DocumentNotReadyToAttachError,
+  DocumentPurposeMismatchError,
+} from './contract.errors';
+import { assertEvidenceOwnerPurpose } from './contract.policy';
+import { attachDocumentsInOrder, requireDocumentOrganization, signDocumentLink } from './document-attach-link.service';
+import { DocumentRepo } from './document.repo';
 
 @Injectable()
 export class EvidenceDocumentService {
@@ -41,6 +47,25 @@ export class EvidenceDocumentService {
       attach: (document) => this.documents.markAttachedToEvidenceOwner(tx, document.id, input.owner, now),
       after: { evidenceOwnerKind: input.owner.kind, evidenceOwnerId: input.owner.id },
     });
+  }
+
+  async attachRequired(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    input: { owner: EvidenceOwner; purpose: EvidencePurpose; documentIds?: readonly string[]; now?: Date },
+  ): Promise<string[]> {
+    const documentIds = assertEvidenceFileList(input.documentIds, 3);
+    requireEvidenceFiles(documentIds, { field: 'evidenceDocumentIds', purpose: input.purpose, maxFiles: 3 });
+    try {
+      await this.attach(tx, actor, { ...input, documentIds });
+    } catch (error) {
+      if (error instanceof DocumentNotFoundError) throw new EvidenceFileInvalidError('NOT_FOUND');
+      if (error instanceof DocumentAlreadyAttachedError) throw new EvidenceFileInvalidError('ALREADY_ATTACHED');
+      if (error instanceof DocumentNotReadyToAttachError) throw new EvidenceFileInvalidError('NOT_READY_TO_ATTACH');
+      if (error instanceof DocumentPurposeMismatchError) throw new EvidenceFileInvalidError('PURPOSE_MISMATCH');
+      throw error;
+    }
+    return documentIds;
   }
 
   list(owner: EvidenceOwner, tx?: DbTx) {

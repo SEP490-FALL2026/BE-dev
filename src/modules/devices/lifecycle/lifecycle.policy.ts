@@ -23,11 +23,10 @@ export interface SoftwareRemovalInput {
   note?: string | null;
 }
 
-export type SoftwareRemovalVerdict = 'OK' | 'NOT_NEEDED' | 'REQUIRED' | 'NOTE_REQUIRED';
+export type SoftwareRemovalVerdict = 'OK' | 'NOT_NEEDED' | 'REQUIRED';
 
 /**
- * Software removal confirmation is mandatory whenever taking a device back from a holder, and a non-removable
- * outcome must explain why so the next audit trail stays actionable.
+ * Software removal confirmation is required when taking a device back from a holder.
  */
 export function judgeSoftwareRemoval(facts: {
   hasCurrentHolder: boolean;
@@ -35,10 +34,6 @@ export function judgeSoftwareRemoval(facts: {
 }): SoftwareRemovalVerdict {
   if (!facts.hasCurrentHolder) return 'NOT_NEEDED';
   if (!facts.softwareRemoval) return 'REQUIRED';
-  if (facts.softwareRemoval.outcome === 'NOT_REMOVABLE' && !(facts.softwareRemoval.note ?? '').trim()) {
-    return 'NOTE_REQUIRED';
-  }
-
   return 'OK';
 }
 

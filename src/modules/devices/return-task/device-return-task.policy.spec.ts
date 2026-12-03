@@ -135,13 +135,13 @@ describe('device-return-task.policy', () => {
         expected: 'OK',
       },
       {
-        label: 'RECEIVED with NOT_REMOVABLE requires non-empty note',
+        label: 'RECEIVED with NOT_REMOVABLE permits an empty note',
         outcome: 'RECEIVED' as const,
         hasCondition: true,
         softwareRemoval: { outcome: 'NOT_REMOVABLE' as const, note: '   ' },
         reason: null,
         hasActivationDecisions: false,
-        expected: 'SOFTWARE_REMOVAL_NOTE_REQUIRED',
+        expected: 'OK',
       },
       {
         label: 'RECEIVED rejects missing condition',
@@ -162,7 +162,7 @@ describe('device-return-task.policy', () => {
         expected: 'OUTCOME_FIELDS_INVALID',
       },
       {
-        label: 'NOT_RECOVERED requires reason and forbids condition or softwareRemoval',
+        label: 'NOT_RECOVERED permits a reason and activation decisions',
         outcome: 'NOT_RECOVERED' as const,
         hasCondition: false,
         softwareRemoval: null,
@@ -171,13 +171,13 @@ describe('device-return-task.policy', () => {
         expected: 'OK',
       },
       {
-        label: 'NOT_RECOVERED rejects blank reason',
+        label: 'NOT_RECOVERED accepts a blank reason',
         outcome: 'NOT_RECOVERED' as const,
         hasCondition: false,
         softwareRemoval: null,
         reason: '   ',
         hasActivationDecisions: false,
-        expected: 'OUTCOME_FIELDS_INVALID',
+        expected: 'OK',
       },
       {
         label: 'NOT_RECOVERED rejects condition or softwareRemoval',

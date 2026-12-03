@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ApiErrorResponses,
@@ -8,13 +8,19 @@ import {
   VALIDATION_EXAMPLE,
 } from '../../../infrastructure/http/decorators/api-error-responses.decorator';
 import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-success-response.decorator';
+import {
+  RequestLocale,
+  type RequestLocaleValue,
+} from '../../../infrastructure/http/decorators/request-locale.decorator';
 import { AuthenticatedOnly, RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { DocumentLinkResponseDto, EvidenceFilePageResponseDto } from '../../catalog/public/evidence-files.dto';
 import {
   ListSaasIssuesQueryDto,
   SaasIssueDuplicateBodyDto,
   SaasIssueEntryPageResponseDto,
+  SaasIssueEvidenceFileParamDto,
   SaasIssueIdParamDto,
   SaasIssueMessageBodyDto,
   SaasIssueOptionsResponseDto,
@@ -38,6 +44,15 @@ const NOT_FOUND = {
   examples: [EXAMPLES.NOT_FOUND],
 } as const;
 const WEB_ONLY = ' This operation is for the web client only; there is no separate operation for mobile.';
+const EVIDENCE_READ_ERRORS = [
+  ...AUTH_ERRORS,
+  NOT_FOUND,
+  {
+    status: HttpStatus.UNPROCESSABLE_ENTITY,
+    description: 'An id or pagination is invalid.',
+    examples: [VALIDATION_EXAMPLE],
+  },
+] as const;
 
 /**
  * The reports of an error in a SaaS right (`BM-11`): any signed-in person reports on a right that is granted to them and follows the
@@ -175,9 +190,54 @@ export class SaasIssuesController {
     @CurrentPrincipal() actor: AuthenticatedPrincipal,
     @Param() params: SaasIssueIdParamDto,
     @Query() query: SaasIssuePageQueryDto,
+    @RequestLocale() locale: RequestLocaleValue,
   ) {
     try {
-      return await this.views.entries(actor, params.id, query);
+      return await this.views.entries(actor, params.id, query, locale);
+    } catch (error) {
+      throw toSaasIssueApiException(error);
+    }
+  }
+
+  @Get(':id/evidence-files')
+  @AuthenticatedOnly()
+  @ApiOperation({ operationId: 'saasIssueEvidenceFileList', summary: 'List the proof files attached to a report' })
+  @ApiSuccessResponse(EvidenceFilePageResponseDto, {
+    message: 'EVIDENCE_FILE.LISTED',
+    description: `The reporter and anyone who can read the report can see its evidence files.${WEB_ONLY}`,
+  })
+  @ApiErrorResponses(...EVIDENCE_READ_ERRORS)
+  async evidenceFiles(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: SaasIssueIdParamDto,
+    @Query() query: SaasIssuePageQueryDto,
+  ) {
+    try {
+      return await this.views.evidenceFiles(actor, params.id, query);
+    } catch (error) {
+      throw toSaasIssueApiException(error);
+    }
+  }
+
+  @Post(':id/evidence-files/:fileId/links')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @AuthenticatedOnly()
+  @ApiOperation({
+    operationId: 'saasIssueEvidenceFileLink',
+    summary: 'Issue a temporary download link for a report file',
+  })
+  @ApiSuccessResponse(DocumentLinkResponseDto, {
+    message: 'EVIDENCE_FILE.LINK_ISSUED',
+    description: `The link is valid for five minutes and is issued only for a file attached to this report.${WEB_ONLY}`,
+  })
+  @ApiErrorResponses(...EVIDENCE_READ_ERRORS)
+  async evidenceLink(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: SaasIssueEvidenceFileParamDto,
+  ) {
+    try {
+      return await this.views.evidenceLink(actor, params.id, params.fileId);
     } catch (error) {
       throw toSaasIssueApiException(error);
     }
@@ -279,10 +339,11 @@ export class SaasIssuesController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The request is invalid (VALIDATION_ERROR), the result is missing (SAAS_ISSUE.RESOLUTION_REQUIRED), the question is missing (SAAS_ISSUE.MESSAGE_REQUIRED) or a grant task named does not exist (SAAS_ISSUE.LINKED_WORK_INVALID). Nothing is written.',
+        'The request is invalid, proof files for resolution are missing or invalid, a question is missing, or a grant task does not exist.',
       examples: [
         VALIDATION_EXAMPLE,
-        EXAMPLES.RESOLUTION_REQUIRED,
+        EXAMPLES.FILE_REQUIRED,
+        EXAMPLES.FILE_INVALID,
         EXAMPLES.MESSAGE_REQUIRED,
         EXAMPLES.LINKED_WORK_INVALID,
       ],
@@ -300,6 +361,7 @@ export class SaasIssuesController {
         resolution: body.resolution ?? null,
         vendorTicketRef: body.vendorTicketRef ?? null,
         linkedWork: body.linkedWork ?? null,
+        evidenceDocumentIds: body.evidenceDocumentIds,
       });
 
       return (await this.views.wireOf([issue]))[0];
@@ -313,7 +375,7 @@ export class SaasIssuesController {
   @ApiOperation({ operationId: 'saasIssueMarkDuplicate', summary: 'Mark a report as a duplicate of another' })
   @ApiSuccessResponse(SaasIssueResponseDto, {
     message: 'SAAS_ISSUE.DUPLICATED',
-    description: `Only an acting IT Admin of the reporter’s work department marks a report that is still open as a duplicate of another report, with the reason. The reporter sees the state, the link and the reason. A duplicate is final.${WEB_ONLY}`,
+    description: `An acting IT Admin can mark an open report as a duplicate with proof files and an optional reason. The reporter can see the attached files. Keep other reporters' personal data and reports out of the attachments.${WEB_ONLY}`,
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
@@ -332,8 +394,8 @@ export class SaasIssuesController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The request is invalid or lacks the other report (VALIDATION_ERROR), has no reason (SAAS_ISSUE.REASON_REQUIRED), or the other report is the same one, a duplicate itself or does not exist (SAAS_ISSUE.DUPLICATE_TARGET_INVALID). Nothing is written.',
-      examples: [VALIDATION_EXAMPLE, EXAMPLES.REASON_REQUIRED, EXAMPLES.DUPLICATE_TARGET_INVALID],
+        'The request is invalid, proof files are missing or invalid, or the original report is missing, is this report, or is itself a duplicate.',
+      examples: [VALIDATION_EXAMPLE, EXAMPLES.FILE_REQUIRED, EXAMPLES.FILE_INVALID, EXAMPLES.DUPLICATE_TARGET_INVALID],
     },
   )
   async markDuplicate(

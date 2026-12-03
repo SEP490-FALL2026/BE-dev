@@ -81,13 +81,13 @@ flowchart BT
   data_import -->|2| notifications
   data_import -->|11| organization
   data_import -->|5| policies
-  devices -->|26| audit
-  devices -->|8| catalog
-  devices -->|19| identity_access
+  devices -->|21| audit
+  devices -->|11| catalog
+  devices -->|20| identity_access
   devices -->|18| licensing
   devices -->|3| notifications
   devices -->|3| operating_parameters
-  devices -->|61| organization
+  devices -->|63| organization
   finance -->|3| audit
   finance -->|3| organization
   identity_access -->|20| audit
@@ -100,13 +100,13 @@ flowchart BT
   installation -->|11| identity_access
   installation -->|10| organization
   installation -->|2| policies
-  licensing -->|38| audit
-  licensing -->|119| catalog
+  licensing -->|39| audit
+  licensing -->|129| catalog
   licensing -->|2| finance
   licensing -->|21| identity_access
   licensing -->|13| notifications
   licensing -->|6| operating_parameters
-  licensing -->|74| organization
+  licensing -->|75| organization
   licensing -->|4| policies
   onboarding -->|2| catalog
   onboarding -->|2| data_import
