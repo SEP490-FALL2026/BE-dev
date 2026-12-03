@@ -35,7 +35,7 @@ describe('shared dataset v5: the Requests (SEED-TABLE §3.1–§3.4)', () => {
       AWAITING_SPEND_DECISION: 3,
       AWAITING_EXECUTION: 6,
       EXECUTING: 2,
-      COMPLETED: 9,
+      COMPLETED: 11,
       REJECTED: 2,
       WITHDRAWN: 2,
       FAILED: 2,
@@ -139,6 +139,45 @@ describe('shared dataset v5: the Requests (SEED-TABLE §3.1–§3.4)', () => {
       F.requests.findIndex((scenario) => scenario.key === key && scenario.phase === phase);
     expect(order('R41')).toBeLessThan(order('R19'));
     expect(order('R19')).toBeLessThan(order('R41', 2));
+  });
+
+  it('declares switchFrom on R49 (from R39) and R55 (from R54) after their source Requests, and obeys GH-4 across the seed', () => {
+    const order = (key: string) => F.requests.findIndex((scenario) => scenario.key === key);
+    const byKey = (key: string) => F.requests.find((scenario) => scenario.key === key)!;
+    expect(byKey('R49').switchFrom).toBe('R39');
+    expect(byKey('R55').switchFrom).toBe('R54');
+    expect(order('R39')).toBeLessThan(order('R49'));
+    expect(order('R54')).toBeLessThan(order('R55'));
+
+    const planMeta = new Map(
+      F.applications.flatMap((app) =>
+        app.plans.map((plan) => [plan.key, { app: app.key, type: plan.provisioningType }]),
+      ),
+    );
+    const planOfSub = (subKey: string) => F.subscriptions.find((s) => s.key === subKey)?.plan;
+    const heldPaidByPersonApp = new Set<string>();
+    for (const seat of F.seats) {
+      const meta = planMeta.get(planOfSub(seat.subscription) ?? '');
+      if (meta && (meta.type === 'K1' || meta.type === 'K2')) {
+        const key = `${seat.holder}:${meta.app}`;
+        expect({ key, duplicate: heldPaidByPersonApp.has(key) }).toEqual({ key, duplicate: false });
+        heldPaidByPersonApp.add(key);
+      }
+    }
+    for (const scenario of finalScenarios()) {
+      if (!scenario.plan || scenario.switchFrom) continue;
+      const meta = planMeta.get(scenario.plan);
+      if (!meta || (meta.type !== 'K1' && meta.type !== 'K2')) continue;
+      for (const person of scenario.beneficiaries ?? [scenario.requester]) {
+        const key = `${person}:${meta.app}`;
+        expect({ key, scenario: scenario.key, duplicate: heldPaidByPersonApp.has(key) }).toEqual({
+          key,
+          scenario: scenario.key,
+          duplicate: false,
+        });
+        heldPaidByPersonApp.add(key);
+      }
+    }
   });
 
   it.each(['2026-03-10', '2026-07-01', '2026-11-18', '2026-12-01'])(

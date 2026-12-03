@@ -438,6 +438,8 @@ export interface DemoRequestScenario {
   replyNote?: string;
   /** The requests of one requester that are sent in one ticket (`POST /request-tickets`) share this key; each is then driven on its own. */
   ticket?: string;
+  /** The completed Request whose granted seat this Request replaces (GH-4 plan switch). */
+  switchFrom?: string;
   /** A scenario that must run in two moments (another request is decided between them) is two entries with the same `key`, the second with `phase: 2`. */
   phase?: number;
   /** A note for the developer (README, report, step title); never sent to the API. */
