@@ -69,6 +69,16 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
       dataSensitivity: 'LOW',
       communication: NO,
     });
+    const monthlyAppRow = h.dataOf<{ vendor: { id: string; name: string } | null }>(
+      await request(h.server()).get(`/api/v1/applications/${l1MonthlyApp}`).set(h.as(world.it1)).expect(200),
+    );
+    const monthlyWorkspaceId = h.dataOf<{ id: string }>(
+      await request(h.server())
+        .post('/api/v1/workspaces')
+        .set(h.as(world.it1))
+        .send({ vendorId: monthlyAppRow.vendor!.id, name: monthlyAppRow.vendor!.name })
+        .expect(201),
+    ).id;
     k2MonthlyPlan = await declarePlan(h.ctx, world.it1.accessToken, {
       applicationId: l1MonthlyApp,
       name: 'Figma L1 — Monthly',
@@ -88,7 +98,7 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
     });
     await declareSubscription(h.ctx, world.it1.accessToken, {
       planId: k2MonthlyPlan,
-      workspaceId,
+      workspaceId: monthlyWorkspaceId,
       kind: 'TERM',
       billingCycle: 'MONTHLY',
       purchasedQuantity: 20,
