@@ -12,21 +12,21 @@
 
 ## 2. Trạng thái các gói của chat này
 
-| Gói | SPEC/PLAN | Review | Code | PR |
-| --- | --- | --- | --- | --- |
-| Thuế 0 `NO_PROFILE` | — | ✅ | ✅ | **#132 merged** |
-| OCR deskew (AI-SERVICE) | — | ✅ 2 lượt (Docker Tesseract) | ✅ Neon | **AI-SERVICE #5** chờ Owner merge + `modal deploy` (prompt giữ `inv-prompt-v1`) |
-| Hậu kiểm AI: DEPT lặp tên ứng dụng | — | ✅ | ✅ `a9f406ef7` | **#133** mở; còn lượt 2 (S-5 + đồng nghiệp + chạy lại B) |
-| PR #133 lượt 2 — S-5 `quotesTool` + `DEPT_HAS_EQUIVALENT` chỉ đếm đồng nghiệp + chạy lại nhóm B | prompt | ✅ prompt review lượt 4 | ⏳ Owner giao Neon | #133 |
-| `NO_PRICE` / `NOT_APPLICABLE` | prompt | ✅ prompt review | ⏳ Owner | nhánh mới `fix/no-price-zero` |
-| F-1 tháng ranh giới (B1 có điều kiện + F-2, F-3) | 2.1 | ✅ 2 lượt | ⏳ **Bảo** | — |
-| Bằng chứng IT có tệp (31 chỗ/24 route) | 2.3 | ✅ 3 lượt | ⏳ **Bảo** | — |
-| Hóa đơn một chạm + Finance ký OTP email + nhắc + tỷ giá VCB | 2.4 | ✅ 4 lượt | ⏳ Owner (phần a) | — |
-| Đổi gói cùng phần mềm (GH-4 + tự thu hồi) | 2.0 + prompt `NEON-PROMPT-plan-switch.md` | ✅ lượt 1 (1.0); ✅ lượt 2 (2.0) ⟹ đã áp thành **2.1** (R2-1…R2-6) — giao được | chưa | merge **cuối** trong 4 gói |
-| Docs: SPEC/review/prompt/quyết định | — | — | — | nhánh `docs/specs-2026-12-03` ⟹ PR vào `dev` (xem §4) |
-| Docs repo `main` | — | — | — | `04eadde` giải thích flow ngân sách; 6 commit mô tả API #122–#127 — **Owner push** |
+| Gói                                                                                             | SPEC/PLAN                                 | Review                                                                         | Code               | PR                                                                                 |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------ | ------------------ | ---------------------------------------------------------------------------------- |
+| Thuế 0 `NO_PROFILE`                                                                             | —                                         | ✅                                                                             | ✅                 | **#132 merged**                                                                    |
+| OCR deskew (AI-SERVICE)                                                                         | —                                         | ✅ 2 lượt (Docker Tesseract)                                                   | ✅ Neon            | **AI-SERVICE #5** chờ Owner merge + `modal deploy` (prompt giữ `inv-prompt-v1`)    |
+| Hậu kiểm AI: DEPT lặp tên ứng dụng                                                              | —                                         | ✅                                                                             | ✅ `a9f406ef7`     | **#133** mở; còn lượt 2 (S-5 + đồng nghiệp + chạy lại B)                           |
+| PR #133 lượt 2 — S-5 `quotesTool` + `DEPT_HAS_EQUIVALENT` chỉ đếm đồng nghiệp + chạy lại nhóm B | prompt                                    | ✅ prompt review lượt 4                                                        | ⏳ Owner giao Neon | #133                                                                               |
+| `NO_PRICE` / `NOT_APPLICABLE`                                                                   | prompt                                    | ✅ prompt review                                                               | ⏳ Owner           | nhánh mới `fix/no-price-zero`                                                      |
+| F-1 tháng ranh giới (B1 có điều kiện + F-2, F-3)                                                | 2.1                                       | ✅ 2 lượt                                                                      | ⏳ **Bảo**         | —                                                                                  |
+| Bằng chứng IT có tệp (31 chỗ/24 route)                                                          | 2.3                                       | ✅ 3 lượt                                                                      | ⏳ **Bảo**         | —                                                                                  |
+| Hóa đơn một chạm + Finance ký OTP email + nhắc + tỷ giá VCB                                     | 2.4                                       | ✅ 4 lượt                                                                      | ⏳ Owner (phần a)  | —                                                                                  |
+| Đổi gói cùng phần mềm (GH-4 + tự thu hồi)                                                       | 2.0 + prompt `NEON-PROMPT-plan-switch.md` | ✅ lượt 1 (1.0); ✅ lượt 2 (2.0) ⟹ đã áp thành **2.1** (R2-1…R2-6) — giao được | chưa               | merge **cuối** trong 4 gói                                                         |
+| Docs: SPEC/review/prompt/quyết định                                                             | —                                         | —                                                                              | —                  | nhánh `docs/specs-2026-12-03` ⟹ PR vào `dev` (xem §4)                              |
+| Docs repo `main`                                                                                | —                                         | —                                                                              | —                  | `04eadde` giải thích flow ngân sách; 6 commit mô tả API #122–#127 — **Owner push** |
 
-E2E AI (BE local + Modal thật): lượt 02/12 B 93,9 % (trượt cổng do S-2 BE), C 100 %, C-OCR 90,5 %, D 100 %, E 92,7 %; lượt 03/12 (PR #133) B 97 %, trượt 1 ca X08 do S-5 ⟹ sửa ở lượt 2. Harness `D:/FPT/FALL2026/NOTE MD/e2e-w5/w8/` (README, RESULTS-*, REVIEW-*-opus.md).
+E2E AI (BE local + Modal thật): lượt 02/12 B 93,9 % (trượt cổng do S-2 BE), C 100 %, C-OCR 90,5 %, D 100 %, E 92,7 %; lượt 03/12 (PR #133) B 97 %, trượt 1 ca X08 do S-5 ⟹ sửa ở lượt 2. Harness `D:/FPT/FALL2026/NOTE MD/e2e-w5/w8/` (README, RESULTS-_, REVIEW-_-opus.md).
 
 ## 3. Việc của chat sau (thứ tự)
 
@@ -34,7 +34,7 @@ E2E AI (BE local + Modal thật): lượt 02/12 B 93,9 % (trượt cổng do S-2
    - Owner (song song): `NEON-PROMPT-dept-equivalent-colleagues.md` (PR #133 lượt 2 + chạy lại B), `NEON-PROMPT-no-price-zero.md`, `NEON-PROMPT-invoice-one-touch.md` phần (a); sau 3 gói kia: `NEON-PROMPT-plan-switch.md` (SPEC 2.1).
    - Bảo (song song): `NEON-PROMPT-f1-boundary.md`, `NEON-PROMPT-it-evidence-file.md` (giao việc ở `D:/FPT/FALL2026/NOTE MD/tasks.md`).
    - Không giao lại: `NEON-PROMPT-ocr-deskew.md`, `NEON-PROMPT-e2e-rerun-b.md` (đã xong).
-   SPEC đổi gói 2.1 đã qua review lượt 2 và áp đủ (giao được, merge cuối).
+     SPEC đổi gói 2.1 đã qua review lượt 2 và áp đủ (giao được, merge cuối).
 2. Nhận báo cáo Neon/Bảo từng gói ⟹ 1 Opus review code mỗi gói ⟹ PR vào `dev`. Thứ tự merge gợi ý: #133 lượt 2 ⟹ `no-price-zero` ⟹ F-1 ⟹ it-evidence-file ⟹ invoice-one-touch ⟹ plan-switch (cuối). Rebase theo `dev` khi đụng seed/`requests.prisma`/file thông báo/`openapi.json`.
 3. Review **PR #134** `feat/grant-sla-overdue` (người khác mở, trùng việc #8 flow phụ của Bảo) trước khi Owner accept.
 4. **Mô tả API cho FE** theo từng PR merge (Docs `API-Integration/changes/`), 1 Opus review, commit Docs `main` (Owner push; không `git add -A` vì `Research-AI/archive/*` đang xóa dở của Owner).
