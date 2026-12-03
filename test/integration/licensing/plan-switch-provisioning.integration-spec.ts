@@ -210,7 +210,7 @@ describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () =
          (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
           account_identifier, normalized_account_identifier, valid_from, valid_from_basis, created_by_app_user_id)
        VALUES
-         (gen_random_uuid(), $1, 'PERSONAL', 'BASELINE', $2, $3, $4,
+         (gen_random_uuid(), $1, 'PERSONAL', 'REQUEST', $2, $3, $4,
           'psp-ac11@acme.vn', 'psp-ac11@acme.vn', '2026-01-10'::date, 'ACTUAL', $5)
        RETURNING id`,
       [h.seed.organizationId, planA1, subMultiId, emp.employeeId, h.it1.appUserId],
@@ -269,12 +269,12 @@ describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () =
       await request(h.server())
         .post(`/api/v1/offboarding-cases/${caseId}/revocations`)
         .set(h.as(h.it1))
-        .send({})
+        .send({ accountLock: { note: `AC-17 lock ${i}` } })
         .expect(200);
 
       const revTasks = await revocationsOf(oldAssignmentId);
       expect(revTasks.rows).toHaveLength(1);
-      expect(revTasks.rows[0]?.sources).toContain('DEPARTURE');
+      expect(revTasks.rows[0]?.sources).toContain('ABRUPT_DEPARTURE');
     }
   }, 120000);
 });

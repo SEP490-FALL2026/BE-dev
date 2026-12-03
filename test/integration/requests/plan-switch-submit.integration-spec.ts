@@ -97,7 +97,7 @@ describe('plan-switch submit, preview & concurrency (integration, PostgreSQL)', 
           account_identifier, normalized_account_identifier, valid_from, valid_from_basis,
           billing_anchor_on, personal_commitment_months, created_by_app_user_id)
        VALUES
-         (gen_random_uuid(), $1, 'PERSONAL', 'BASELINE', $2, $3, $4,
+         (gen_random_uuid(), $1, 'PERSONAL', 'REQUEST', $2, $3, $4,
           'psw-e3@acme.vn', 'psw-e3@acme.vn', '2026-01-05'::date, 'ACTUAL',
           '2026-01-05'::date, 1, $5)`,
       [h.seed.organizationId, planPlusK1, subPlusK1, emp3.employeeId, h.it1.appUserId],
