@@ -14,6 +14,7 @@ import { InvoiceReadingRepo, type InvoiceReadingRecord } from '../invocation/inv
 import type { ProviderModeService } from '../invocation/provider-mode.service';
 import type { InvoiceReadingInvocationService } from './invoice-reading-invocation.service';
 import { InvoiceReadingRunService } from './invoice-reading-run.service';
+import { emptyInvoice } from './invoice-span.policy';
 
 const fixture = invoiceExtractionResponseV2Schema.parse(
   JSON.parse(readFileSync('test/fixtures/ai-contract-v2/invoice.response.ok.json', 'utf8')),
@@ -64,6 +65,43 @@ function setup(response = fixture, timeoutMs = 120_000, mediaType = 'application
 }
 
 describe('invoice reading worker', () => {
+  it.each(['PDF_TEXT', 'OCR'] as const)(
+    'does not suggest a subscription for an AMBIGUOUS description from %s',
+    async (source) => {
+      const service = new InvoiceReadingRunService(
+        {
+          getPlanSummaries: () => Promise.resolve([{ planId: 'plan', planName: 'Visio Plan 1' }]),
+        } as unknown as CatalogApi,
+        {} as IdentityAccessApi,
+        {} as OperatingParametersApi,
+        {} as ProviderModeService,
+        {} as InvoiceReadingRepo,
+        {} as AiServiceClients,
+        {} as InvoiceReadingInvocationService,
+        {
+          linesOfSubscription: () =>
+            Promise.resolve([{ id: 'line', planId: 'plan', organizationId: 'org', closedOn: null }]),
+        } as unknown as SubscriptionPeriodApi,
+      );
+      const fields = emptyInvoice();
+      fields.lines.push({
+        description: { value: 'Visio Plan', status: 'NEEDS_CHECK', reason: 'AMBIGUOUS' },
+        quantity: { value: '2', status: 'VERIFIED' },
+        unitPrice: { value: '10', status: 'VERIFIED' },
+        amount: { value: '20', status: 'VERIFIED' },
+        period: { value: null, status: 'NOT_FOUND' },
+      });
+      await service.addSubscriptionSuggestions('org', 'sub', fields);
+      expect(fields.lines[0].subscriptionLineId).toBeUndefined();
+
+      fields.lines[0].description =
+        source === 'OCR'
+          ? { value: 'Visio Plan 1', status: 'NEEDS_CHECK', reason: 'OCR' }
+          : { value: 'Visio Plan 1', status: 'VERIFIED' };
+      await service.addSubscriptionSuggestions('org', 'sub', fields);
+      expect(fields.lines[0].subscriptionLineId).toBe('line');
+    },
+  );
   it('records AI.PROVIDER_TIMEOUT when the invoice deadline aborts a hanging provider', async () => {
     const { service, readInvoice, finish } = setup(fixture, 10);
     const client = new HttpAiServiceClient(
