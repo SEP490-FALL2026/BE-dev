@@ -18,6 +18,13 @@ interface RenewalBoundary {
 
 const monthOf = (date: BusinessDate): number => Number(date.slice(5, 7));
 
+function pricingEndMonthInYear(end: Date, year: number): number {
+  const day = fromDateColumn(end);
+  const endYear = fiscalYearOf(day);
+  if (endYear < year) return 0;
+  return endYear === year ? monthOf(day) : 12;
+}
+
 @Injectable()
 export class RenewalBoundaryService {
   constructor(
@@ -79,22 +86,22 @@ export class RenewalBoundaryService {
   }
 
   private savedLastMonthOf(previous: PreviousRequestPricing, year: number): number {
-    const { budgetYear, nextYearAmountMinor, monthlyPriceMinor, amountMonths, expectedEndDate } = previous;
-    if (
-      budgetYear === year - 1 &&
-      nextYearAmountMinor !== null &&
-      monthlyPriceMinor !== null &&
-      monthlyPriceMinor > 0n
-    ) {
-      return Number(nextYearAmountMinor / monthlyPriceMinor);
-    }
+    const { budgetYear, amountMonths, expectedEndDate } = previous;
+    if (budgetYear === year - 1) return this.lastMonthFromNextYearPrice(previous, year);
     if (budgetYear !== year || !amountMonths || expectedEndDate === null) return 0;
 
-    const pricingEnd = fromDateColumn(expectedEndDate);
-    const pricingEndYear = fiscalYearOf(pricingEnd);
-    if (pricingEndYear < year) return 0;
-
-    const lastMonth = pricingEndYear > year ? 12 : monthOf(pricingEnd);
+    const lastMonth = pricingEndMonthInYear(expectedEndDate, year);
     return lastMonth >= amountMonths ? lastMonth : 0;
+  }
+
+  private lastMonthFromNextYearPrice(previous: PreviousRequestPricing, year: number): number {
+    const { nextYearAmountMinor, monthlyPriceMinor, expectedEndDate } = previous;
+    if (nextYearAmountMinor === null || monthlyPriceMinor === null || monthlyPriceMinor <= 0n) return 0;
+    const months = Number(nextYearAmountMinor / monthlyPriceMinor);
+    // A finite renewal can skip January when its predecessor already paid for that month.
+    if (months > 0 && previous.type === 'RENEWAL' && previous.termMonths !== null && expectedEndDate !== null) {
+      return pricingEndMonthInYear(expectedEndDate, year);
+    }
+    return months;
   }
 }

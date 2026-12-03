@@ -77,6 +77,23 @@ describe('RenewalBoundaryService', () => {
     },
   );
 
+  it('preserves a preceding renewal that starts charging in February before January commitments exist', async () => {
+    const { service, previousRenewalOf } = build();
+    previousRenewalOf.mockResolvedValue({
+      ...previous,
+      type: 'RENEWAL',
+      budgetYear: 2026,
+      termMonths: 1,
+      amountMonths: 0,
+      nextYearAmountMinor: 600_000n,
+      expectedEndDate: new Date('2027-02-15'),
+    });
+
+    await expect(service.chargedFromOf(tx, { ...seat, previousEnd: '2027-02-15', start: '2027-02-16' })).resolves.toBe(
+      '2027-03-01',
+    );
+  });
+
   it('can recover the last priced month from a known end and a stored same-year duration', async () => {
     const { service, previousRequestOf } = build();
     previousRequestOf.mockResolvedValue({ ...previous, expectedEndDate: new Date('2027-03-15') });
