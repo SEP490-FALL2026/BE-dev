@@ -66146,7 +66146,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR), software removal confirmation or its note is missing (DEVICE.SOFTWARE_REMOVAL_REQUIRED, DEVICE.SOFTWARE_REMOVAL_NOTE_REQUIRED), handover proof files are missing or invalid (EVIDENCE_FILE_REQUIRED, EVIDENCE_FILE_INVALID), or the holder does not exist (DEVICE.HOLDER_NOT_FOUND).",
+            "description": "The request is invalid (VALIDATION_ERROR), software removal confirmation is missing (DEVICE.SOFTWARE_REMOVAL_REQUIRED), handover proof files are missing or invalid (EVIDENCE_FILE_REQUIRED, EVIDENCE_FILE_INVALID), or the holder does not exist (DEVICE.HOLDER_NOT_FOUND).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -66598,7 +66598,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR), source and replacement match (DEVICE.SAME_DEVICE), the holder does not exist (DEVICE.HOLDER_NOT_FOUND), a removal note is missing (DEVICE.SOFTWARE_REMOVAL_NOTE_REQUIRED), proof for the old device is missing or invalid (EVIDENCE_FILE_REQUIRED, EVIDENCE_FILE_INVALID), or a listed activation cannot move (DEVICE_ACTIVATION.NOT_ON_DEVICE, DEVICE_ACTIVATION.NOT_MOVABLE).",
+            "description": "The request is invalid (VALIDATION_ERROR), source and replacement match (DEVICE.SAME_DEVICE), the holder does not exist (DEVICE.HOLDER_NOT_FOUND), proof for the old device is missing or invalid (EVIDENCE_FILE_REQUIRED, EVIDENCE_FILE_INVALID), or a listed activation cannot move (DEVICE_ACTIVATION.NOT_ON_DEVICE, DEVICE_ACTIVATION.NOT_MOVABLE).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
