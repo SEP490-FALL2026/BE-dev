@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
+import type { BusinessDate } from '../../../core/business-date';
+import { k1PaidThroughOn } from '../../../core/term-limit';
+import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { RequestPartyIneligibleError } from '../../identity-access/public/request-party.errors';
@@ -14,18 +16,68 @@ import type { PricingRecord } from '../access-request/access-request.types';
 import { annualVendorAmountOf } from '../access-request/pricing.policy';
 import { RequestLimitsService } from '../request-limits/request-limits.service';
 import type { LimitVerdict } from '../request-limits/request-limits.policy';
+import { judgeGh4, type Gh4Verdict } from '../plan-switch/plan-switch.policy';
+import type { OtherPlanFactsResult } from '../plan-switch/plan-switch-facts.service';
+import type { AssignmentRecord } from '../../licensing/public/licensing.types';
+
+type PreviewLimitRefusal = 'HAS_OPEN_REQUEST' | 'OPEN_LIMIT_REACHED' | 'HOLDS_OTHER_PLAN' | 'OTHER_PLAN_REQUEST_OPEN';
+
+function mergeLimitRefusal(
+  limits: Pick<LimitVerdict, 'refusal' | 'openRequestId'>,
+  gh4Verdict: Gh4Verdict,
+): { refusal: PreviewLimitRefusal | null; openRequestId: string | null } {
+  if (limits.refusal === 'HAS_OPEN_REQUEST')
+    return { refusal: 'HAS_OPEN_REQUEST', openRequestId: limits.openRequestId };
+  if (!gh4Verdict.ok) {
+    if (gh4Verdict.code === 'OTHER_PLAN_REQUEST_OPEN') {
+      return { refusal: 'OTHER_PLAN_REQUEST_OPEN', openRequestId: gh4Verdict.requestId };
+    }
+    if (gh4Verdict.code === 'HOLDS_OTHER_PLAN') return { refusal: 'HOLDS_OTHER_PLAN', openRequestId: null };
+  }
+  return { refusal: limits.refusal, openRequestId: limits.openRequestId };
+}
+
+function paidThroughForHeld(seat: AssignmentRecord | undefined, today: BusinessDate): BusinessDate | null {
+  if (!seat || !seat.billingAnchorOn || !seat.personalCommitmentMonths) return null;
+  return k1PaidThroughOn(seat.billingAnchorOn, today, seat.personalCommitmentMonths);
+}
+
+function limitsWireOf(
+  limits: LimitVerdict,
+  limitSettings: { weeklyLimit: number },
+  gh4Verdict: Gh4Verdict,
+): PreviewWire['limits'] {
+  const merged = mergeLimitRefusal(limits, gh4Verdict);
+  return {
+    openNewCount: limits.sentThisWeek,
+    openNewMax: limitSettings.weeklyLimit,
+    resetsOn: limits.resetsOn,
+    refusal: merged.refusal,
+    openRequestId: merged.openRequestId,
+  };
+}
+
+const costTermInput = (
+  pricing: PricingRecord,
+  assessed: { term: Parameters<typeof costTermOf>[0]; target: { provisioningType: Parameters<typeof costTermOf>[3] } },
+) =>
+  pricing.budgetYear === null
+    ? null
+    : costTermOf(assessed.term, pricing.budgetYear, pricing.amountMonths, assessed.target.provisioningType);
 
 /** The request can be sent as it is: nobody holds it already, nothing blocks the parties, and the time of use is one the plan takes (`FR-2.8`, `QĐ-111i`). */
 const canSubmitOf = (
   assessed: { heldAccess: unknown; graceHold: unknown; termRefusal: string | null },
   blockedBy: unknown,
-  limits: Pick<LimitVerdict, 'refusal'>,
+  limits: { refusal: PreviewLimitRefusal | null },
+  gh4Verdict: Gh4Verdict,
 ): boolean =>
   // A right held from before a transfer in its grace does not stop the person asking for it again (`QĐ-110q`).
   (assessed.heldAccess === null || assessed.graceHold !== null) &&
   blockedBy === null &&
   assessed.termRefusal === null &&
-  limits.refusal === null;
+  limits.refusal === null &&
+  gh4Verdict.ok;
 
 /**
  * What a person is shown before they send a request (`US-05-01`): the cost with its estimated tax, the chain of people who
@@ -46,19 +98,20 @@ export class RequestPreviewService {
 
   /** Throws RequestPartyIneligibleError (only `UNPLACED`), AccessRequestNoDepartmentError, AccessRequestPlanNotFoundError, AccessRequestApplicationRetiredError and AccessRequestSpendDateNotAllowedError. */
   async preview(actor: AuthenticatedPrincipal, body: PreviewBodyDto): Promise<PreviewWire> {
-    const { assessed, vendorId, blockedBy, limits, limitSettings } = await this.read(actor, body);
+    const { assessed, vendorId, blockedBy, limits, limitSettings, gh4, otherPlanPrices } = await this.read(actor, body);
     const { unit, target, policy, pricing, routing } = assessed;
     // A plan of the catalog is always one of the first two branches; only a proposal takes the third.
     if (policy.branch === 'NEW_SOFTWARE') throw new Error('A plan of the catalog cannot be a proposal.');
     const chain = buildChain(policy, routing.decision, routing.facts);
     const peopleIds = [...new Set(chain.flatMap((step) => (step.assigneeEmployeeId ? [step.assigneeEmployeeId] : [])))];
 
-    const [department, costCenters, people, priceView, costEstimate] = await Promise.all([
+    const [department, costCenters, people, priceView, costEstimate, otherPlansHeld] = await Promise.all([
       this.organizationReads.getDepartmentBrief(unit.departmentId),
       unit.costCenter ? this.organizationReads.costCentersByIds([unit.costCenter.id]) : Promise.resolve([]),
       this.organizationReads.getEmployees(peopleIds),
       this.pricing.view(pricing),
       this.pricing.costEstimate(pricing, vendorId),
+      this.buildOtherPlansHeld(gh4, otherPlanPrices, assessed.today),
     ]);
     const costCenter = costCenters[0] ?? null;
     if (!department || (unit.costCenter && !costCenter)) throw new AccessRequestNoDepartmentError();
@@ -67,6 +120,8 @@ export class RequestPreviewService {
 
       return found ? { employeeId: found.id, employeeCode: found.employeeCode, fullName: found.fullName } : null;
     };
+    const gh4Verdict = judgeGh4(gh4.facts, body.switchFromAssignmentId ?? null, gh4.invalidSource);
+    const limitsWire = limitsWireOf(limits, limitSettings, gh4Verdict);
 
     return {
       plan: {
@@ -82,25 +137,15 @@ export class RequestPreviewService {
       costCenter: costCenter && { id: costCenter.id, code: costCenter.code, name: costCenter.name },
       annualVendorAmount: await this.annualVendorAmountOf(pricing),
       existingAccess: assessed.heldAccess,
+      otherPlansHeld,
       blockedBy,
-      limits: {
-        openNewCount: limits.sentThisWeek,
-        openNewMax: limitSettings.weeklyLimit,
-        resetsOn: limits.resetsOn,
-        refusal: limits.refusal,
-        openRequestId: limits.openRequestId,
-      },
+      limits: limitsWire,
       limitExemption: assessed.graceHold ? ('TRANSFER_GRACE' as const) : null,
-      canSubmit: canSubmitOf(assessed, blockedBy, limits),
+      canSubmit: canSubmitOf(assessed, blockedBy, limitsWire, gh4Verdict),
       budgetYear: pricing.budgetYear,
       pricing: priceView,
       priceSource: pricing.status === 'PRICED' ? (pricing.priceSource ?? null) : null,
-      cost: await this.pricing.costView(
-        pricing,
-        pricing.budgetYear === null
-          ? null
-          : costTermOf(assessed.term, pricing.budgetYear, pricing.amountMonths, target.provisioningType),
-      ),
+      cost: await this.pricing.costView(pricing, costTermInput(pricing, assessed)),
       costEstimate,
       spendSubmission: spendSubmissionOf(policy, pricing.status),
       chain: chain.map(({ assigneeEmployeeId, ...step }) => ({ ...step, assignee: person(assigneeEmployeeId) })),
@@ -148,14 +193,67 @@ export class RequestPreviewService {
         settings: limitSettings,
         exemptions: assessed.graceHold ? new Map([[actor.employeeId, 'TRANSFER_GRACE' as const]]) : undefined,
       });
+      const gh4 = await this.assessment.otherPlanFacts(tx, {
+        employeeId: actor.employeeId,
+        planId: body.planId,
+        today: assessed.today,
+        switchFromAssignmentId: body.switchFromAssignmentId ?? null,
+      });
+      const otherPlanPrices = await this.readOtherPlanPrices(tx, gh4);
 
       return {
         blockedBy,
         assessed,
         limits,
         limitSettings,
+        gh4,
+        otherPlanPrices,
         vendorId: await this.catalog.getPlanVendorId(body.planId, tx),
       };
     });
+  }
+
+  private async readOtherPlanPrices(
+    tx: DbTx,
+    gh4: OtherPlanFactsResult,
+  ): Promise<Map<string, { amountMinor: bigint; currency: string } | null>> {
+    const planIds = [...new Set(gh4.facts.held.map((item) => item.planId))];
+    const entries = await Promise.all(
+      planIds.map(async (planId) => {
+        const quote = await this.catalog.getPlanPrice(planId, tx);
+        if (!quote || quote.kind !== 'RECURRING' || !quote.unitPrice) return [planId, null] as const;
+        const divisor = quote.billingCycle === 'ANNUAL' ? 12n : quote.billingCycle === 'QUARTERLY' ? 3n : 1n;
+        return [
+          planId,
+          { amountMinor: quote.unitPrice.amountMinor / divisor, currency: quote.unitPrice.currency },
+        ] as const;
+      }),
+    );
+
+    return new Map(entries);
+  }
+
+  private async buildOtherPlansHeld(
+    gh4: OtherPlanFactsResult,
+    prices: ReadonlyMap<string, { amountMinor: bigint; currency: string } | null>,
+    today: BusinessDate,
+  ): Promise<PreviewWire['otherPlansHeld']> {
+    const seatById = new Map(gh4.heldSeats.map((seat) => [seat.id, seat]));
+
+    return Promise.all(
+      gh4.facts.held.map(async (item) => {
+        const monthly = prices.get(item.planId) ?? null;
+        return {
+          assignmentId: item.assignmentId,
+          planId: item.planId,
+          planName: item.planName,
+          provisioningType: item.provisioningType,
+          monthlyPrice: monthly ? await this.pricing.moneyView(monthly) : null,
+          paidThroughOn:
+            item.provisioningType === 'K1' ? paidThroughForHeld(seatById.get(item.assignmentId), today) : null,
+          revocationUnderWay: item.revocationUnderWay,
+        };
+      }),
+    );
   }
 }
