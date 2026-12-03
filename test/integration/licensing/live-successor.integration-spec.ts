@@ -175,12 +175,14 @@ describe('AssignmentChainRepo.liveSuccessorOf (AC-16, integration, PostgreSQL)',
     await insertSeat({
       employeeId: emp1.employeeId,
       validFrom: '2026-02-10',
+      validUntil: '2026-02-10',
       predecessorId: xOpen,
       failedAt: new Date(),
     });
     await insertSeat({
       employeeId: emp1.employeeId,
       validFrom: '2026-02-10',
+      validUntil: '2026-02-10',
       predecessorId: xOpen,
       cancelledAt: new Date(),
     });
@@ -191,12 +193,14 @@ describe('AssignmentChainRepo.liveSuccessorOf (AC-16, integration, PostgreSQL)',
     await insertSeat({
       employeeId: emp2.employeeId,
       validFrom: '2026-02-10',
+      validUntil: '2026-02-10',
       predecessorId: xEnded,
       failedAt: new Date(),
     });
     await insertSeat({
       employeeId: emp2.employeeId,
       validFrom: '2026-02-10',
+      validUntil: '2026-02-10',
       predecessorId: xEnded,
       cancelledAt: new Date(),
     });
