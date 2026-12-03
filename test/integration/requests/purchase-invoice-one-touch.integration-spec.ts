@@ -229,8 +229,8 @@ describe('Purchase invoice one-touch FX, prefill, empty-body confirm, and confir
     const storedFields = { ...result, subscriptionId };
     await h.ctx.sql.query(
       `INSERT INTO purchase_invoice_readings
-         (id, organization_id, document_id, requested_by_app_user_id, kind, provider_mode, status, text_source, fields, created_at, finished_at)
-       VALUES ($1, $2, $3, $4, 'SUBSCRIPTION', 'SIMULATED', 'COMPLETED', 'PDF_TEXT', $5, now(), now())`,
+         (id, organization_id, document_id, requested_by_app_user_id, kind, provider_mode, status, fields, created_at, finished_at)
+       VALUES ($1, $2, $3, $4, 'SUBSCRIPTION', 'SIMULATED', 'COMPLETED', $5, now(), now())`,
       [readingId, h.seed.organizationId, docId, h.it1.appUserId, storedFields],
     );
 
@@ -317,7 +317,7 @@ describe('Purchase invoice one-touch FX, prefill, empty-body confirm, and confir
         h.server(),
         { Authorization: `Bearer ${h.admin}` },
         'PURCHASE_INVOICE_CONFIRM_WORKING_DAYS',
-        '1',
+        1,
       ).expect(200);
 
       expect((await listIds('true')).find((i) => i.id === overdueInvoiceId)?.confirmOverdue).toBe(true);
@@ -342,7 +342,7 @@ describe('Purchase invoice one-touch FX, prefill, empty-body confirm, and confir
         h.server(),
         { Authorization: `Bearer ${h.admin}` },
         'PURCHASE_INVOICE_CONFIRM_WORKING_DAYS',
-        '5',
+        5,
       );
     }
   });

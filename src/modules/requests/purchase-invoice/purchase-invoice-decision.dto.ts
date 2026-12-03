@@ -14,12 +14,15 @@ export const purchaseInvoiceReturnSchema = z.strictObject({
 
 export class PurchaseInvoiceReturnBodyDto extends createZodDto(purchaseInvoiceReturnSchema) {}
 
-export const purchaseInvoiceConfirmSchema = z.strictObject({
-  challengeId: z.uuid().optional(),
-  code: z.string().trim().min(1).max(16).optional(),
-  statementVersion: z.string().trim().min(1).max(64).optional(),
-  statementAccepted: z.boolean().optional(),
-});
+export const purchaseInvoiceConfirmSchema = z
+  .strictObject({
+    challengeId: z.uuid().optional(),
+    code: z.string().trim().min(1).max(16).optional(),
+    statementVersion: z.string().trim().min(1).max(64).optional(),
+    statementAccepted: z.boolean().optional(),
+  })
+  .optional()
+  .default({});
 
 export class PurchaseInvoiceConfirmBodyDto extends createZodDto(purchaseInvoiceConfirmSchema) {}
 

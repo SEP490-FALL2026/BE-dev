@@ -155976,6 +155976,7 @@
           "statementVersion": { "type": "string", "minLength": 1, "maxLength": 64 },
           "statementAccepted": { "type": "boolean" }
         },
+        "default": {},
         "additionalProperties": false
       },
       "PurchaseInvoiceReturnBodyDto": {

@@ -94,8 +94,6 @@ describe('Exchange rate VCB sync & read route (integration, PostgreSQL)', () => 
 
   it('backfills >=2 missing working days with real 5-min spacing, skips DB non_working_dates, and schedules timer retry on daily failure', async () => {
     const operatingParameters = h.ctx.app.get(OperatingParametersApi);
-    // Clear prior exchange rates so backfill inspects a clean 10-day window before 2026-12-09 (Wed).
-    await h.ctx.sql.query('DELETE FROM exchange_rates WHERE organization_id = $1', [h.seed.organizationId]);
 
     // Mark 2026-12-04 (Fri) as a real organization non-working date in PostgreSQL.
     const holiday = '2026-12-04';
