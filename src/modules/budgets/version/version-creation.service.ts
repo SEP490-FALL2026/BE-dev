@@ -46,8 +46,6 @@ export class VersionCreationService {
     body: Extract<VersionBodyDto, { proposalId: string }>,
   ): Promise<VersionWire> {
     this.facts.requireFinance(actor);
-    const defaultPercent = await this.facts.reserveDefaultPercent();
-
     return this.runner.run(async (tx) => {
       // The proposal row is locked first, as the head's successor and the sending of a version lock it, so they queue.
       const proposal = await this.proposals.lockById(tx, body.proposalId);
@@ -65,7 +63,7 @@ export class VersionCreationService {
       if (inFlight) throw new BudgetVersionInFlightError(inFlight.id);
 
       const carriedOverMinor = await this.figures.carriedOverOf(proposal.costCenterId, proposal.year, tx);
-      const figures = await this.figures.figures(tx, proposal.currency, { ...body, defaultPercent, carriedOverMinor });
+      const figures = await this.figures.figures(tx, proposal.currency, { ...body, carriedOverMinor });
 
       const id = await this.versions.insert(tx, {
         organizationId: proposal.organizationId,

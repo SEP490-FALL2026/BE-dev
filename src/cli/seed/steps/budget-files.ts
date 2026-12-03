@@ -1,30 +1,7 @@
 import type { DemoRunContext } from '../demo-run.types';
 import { person } from '../demo-step-kit';
+import { DEFAULT_RESERVE_PERCENT } from './budget-targets';
 import { type BudgetLine, type BuiltFile, bm10Workbook, versionWorkbook } from './file-builders';
-
-const RESERVE_KEY = 'BUDGET_RESERVE_DEFAULT_PERCENT';
-const reserveOfRun = new WeakMap<DemoRunContext, number>();
-
-/**
- * The default share of reserve the proposal of a head states (`BUDGET_RESERVE_DEFAULT_PERCENT`): read once a run from the operating parameters
- * (Super Admin), never guessed (SPEC S23 section 2, Q-E).
- */
-export async function reservePercentOf(ctx: DemoRunContext): Promise<number> {
-  const known = reserveOfRun.get(ctx);
-  if (known !== undefined) return known;
-  const { items } = await ctx.api.call<{ items: { key: string; value: unknown }[] }>(
-    ctx.superAdminEmail,
-    'GET',
-    '/operating-parameters',
-  );
-  const raw = items.find((item) => item.key === RESERVE_KEY)?.value;
-  const percent = typeof raw === 'number' || typeof raw === 'string' ? Number(raw) : Number.NaN;
-  if (!Number.isFinite(percent) || raw === '')
-    throw new Error(`The operating parameter ${RESERVE_KEY} has no numeric value`);
-  reserveOfRun.set(ctx, percent);
-
-  return percent;
-}
 
 const departmentOf = (ctx: DemoRunContext, code: string) =>
   ctx.fixture.departments.find((candidate) => candidate.code === code);
@@ -73,11 +50,14 @@ export async function proposalFile(
       preparedBy: person(ctx, head).fullName,
       preparedOn: ctx.today,
       requestedAmount: Number(plan.amount),
-      reservePercent: await reservePercentOf(ctx),
+      reservePercent: DEFAULT_RESERVE_PERCENT,
     },
     `BM-10-${plan.department}-${year}.xlsx`,
   );
 }
+
+/** The share of the base a reserve amount is, to one decimal, for the explaining file (a version records no share). */
+const shareOf = (reserve: number, base: number): number => (base === 0 ? 0 : Math.round((reserve * 1000) / base) / 10);
 
 interface Money {
   amount: string;
@@ -90,7 +70,6 @@ interface VersionView {
   proposalId: string | null;
   base: Money;
   reserve: Money;
-  reservePercent: number;
   reserveReason: string | null;
   baseReason: string | null;
 }
@@ -125,10 +104,10 @@ export async function versionFile(
       year: version.year,
       versionNumber: version.number,
       proposedBase: requested,
-      proposedPercent: await reservePercentOf(ctx),
+      proposedPercent: DEFAULT_RESERVE_PERCENT,
       agreedBase,
       agreedReserve: Number(version.reserve.amount),
-      agreedPercent: version.reservePercent,
+      agreedPercent: shareOf(Number(version.reserve.amount), agreedBase),
       reason: version.reserveReason ?? version.baseReason ?? 'Số đã chốt đi theo đề xuất của trưởng phòng.',
     },
     fileName,

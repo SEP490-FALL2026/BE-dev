@@ -123,6 +123,11 @@ describe('operating parameter definitions (US-01-04)', () => {
     }
   });
 
+  it('has no default share of the reserve any more: Finance types the reserve as an amount (budget-lite H1)', () => {
+    expect(defaultValues()).not.toHaveProperty('BUDGET_RESERVE_DEFAULT_PERCENT');
+    expect(definitionOf('BUDGET_RESERVE_DEFAULT_PERCENT')).toBeUndefined();
+  });
+
   it('knows its own keys and nothing else', () => {
     expect(definitionOf('APPROVAL_SLA_WORKING_DAYS')?.unit).toBe('working days');
     expect(definitionOf('GRANT_SLA_WORKING_DAYS')).toMatchObject({
@@ -156,7 +161,6 @@ const EXPECTED_KEYS = [
   'REQUEST_OPEN_NEW_LIMIT',
   'RENEWAL_WINDOW_DAYS',
   'FORECAST_ERROR_THRESHOLD_PERCENT',
-  'BUDGET_RESERVE_DEFAULT_PERCENT',
   'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT',
   'PURCHASE_INVOICE_CONFIRM_WORKING_DAYS',
   'FX_CARD_FEE_BP',
@@ -248,7 +252,6 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
       'REQUEST_OPEN_NEW_LIMIT | Số Request cấp mới tối đa mỗi tuần của một người | WORKFLOW | requests | Request',
       'RENEWAL_WINDOW_DAYS | Cửa sổ gửi Request tiếp tục trước ngày kết thúc | WORKFLOW | days | ngày',
       'FORECAST_ERROR_THRESHOLD_PERCENT | Ngưỡng sai số dự báo chi phí | BUDGET | percent | %',
-      'BUDGET_RESERVE_DEFAULT_PERCENT | Tỷ lệ dự phòng mặc định của ngân sách năm | BUDGET | percent | %',
       'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT | Ngưỡng lệch hóa đơn kho | BUDGET | percent | %',
       'PURCHASE_INVOICE_CONFIRM_WORKING_DAYS | Hạn Finance ký hóa đơn mua hàng | BUDGET | working days | ngày làm việc',
       'FX_CARD_FEE_BP | Phí giao dịch ngoại tệ thẻ công ty | BUDGET | basis points | điểm cơ bản',
