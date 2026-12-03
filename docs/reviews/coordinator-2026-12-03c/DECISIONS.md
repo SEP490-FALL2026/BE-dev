@@ -32,3 +32,8 @@ Tiếp theo `../coordinator-2026-12-04/DECISIONS.md`. Nghiên cứu: Docs `Resea
 - **Ngân sách gọn — sửa (Owner 03/12):** H5 **bỏ điều kiện seat Trống > 30 ngày**; việc kho cho IT chỉ sinh khi **tỷ lệ chi phí seat/khóa Trống > 10 %**
   (`QĐ-103k`), giữ cảnh báo Finance khi dòng kho vượt Dự phòng kho. **Không cắt khối lượng SPEC**: Owner chạy 2–3 chat Neon song song ⟹ PLAN chia lane không
   trùng file.
+- **Q-9 = B (Owner 03/12):** trần 20 % dự phòng chỉ kiểm ở **lần kiểm đầu** (gửi / trình lô / Request tiếp tục / đổi gói); các lần **kiểm lại** (duyệt, duyệt hàng loạt,
+  xác nhận dự phòng, `QĐ-82l(12)`) không kiểm lại trần, vẫn kiểm vượt dự phòng/thiếu ngân sách. Đồng thời: lần kiểm đầu chạy trong khóa `pg_advisory_xact_lock` theo
+  (Cost Center, năm) sẵn có ⟹ hai Request gửi cùng lúc của một phòng được tuần tự hóa; có test integration.
+- **E2E AI + BE trước demo (Owner 03/12):** một agent Sonnet chạy eval AI v3 trên Modal, `modal deploy` bản mới (AI-SERVICE `main` sau #6), rồi chạy đủ bộ E2E AI + BE với dữ
+  liệu thật (hóa đơn thật, Request thật) — harness `NOTE MD/e2e-w5/w8/`; mục tiêu ≥ 90 % mỗi nhóm; ngân sách Modal theo `project_ai_service` (hỏi Owner khi tới $15).
