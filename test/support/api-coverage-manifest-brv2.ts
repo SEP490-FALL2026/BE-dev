@@ -1,7 +1,7 @@
 /** The new operations of budget-review-v2. One block for each lane: a lane writes into its own block only. */
 
 // L2 review
-const L2_REVIEW: readonly string[] = [];
+const L2_REVIEW: readonly string[] = ['GET /api/v1/budget-review-figures'];
 
 // L3 transfer
 const L3_TRANSFER: readonly string[] = [];

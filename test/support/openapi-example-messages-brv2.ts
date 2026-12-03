@@ -4,7 +4,9 @@
  */
 
 // L2 review
-const L2_REVIEW: Readonly<Record<string, string>> = {};
+const L2_REVIEW: Readonly<Record<string, string>> = {
+  budgetReviewFiguresGet: 'BUDGET_REVIEW.FIGURES_RETRIEVED',
+};
 
 // L3 transfer
 const L3_TRANSFER: Readonly<Record<string, string>> = {};

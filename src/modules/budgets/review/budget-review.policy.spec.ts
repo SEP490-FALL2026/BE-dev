@@ -1,4 +1,5 @@
 import {
+  asOfMonthOf,
   forecastOfYear,
   isQuarterMonth,
   knownPriceIncrease,
@@ -351,6 +352,14 @@ describe('the review of the budget of a Cost Center at the close of a month (RV-
         expect(reviewReminderFor(today, new Set())).toBeNull();
       },
     );
+
+    it('reads the figures of a year as of the month that ended last, of a year to come as of January and of a year gone as of December (ST-1)', () => {
+      expect(asOfMonthOf(2026, '2026-10-20')).toBe(9);
+      expect(asOfMonthOf(2026, '2026-01-05')).toBe(1);
+      expect(asOfMonthOf(2026, '2026-02-01')).toBe(1);
+      expect(asOfMonthOf(2027, '2026-10-20')).toBe(1);
+      expect(asOfMonthOf(2025, '2026-01-05')).toBe(12);
+    });
 
     it('counts a public holiday as no working day', () => {
       // 01/04/2027 is a Thursday made a holiday: working days 02, 05, 06, 07, 08, so the fifth is Thursday 08/04.

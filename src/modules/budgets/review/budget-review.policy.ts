@@ -158,6 +158,17 @@ export function reviewedMonthHasEnded(year: number, month: number, today: Busine
 }
 
 /**
+ * The month the figures of `year` are read as of, between two reviews (budget-review-v2 ST-1): in the running year the month before this one, the last that
+ * has ended (January in January); of a year to come January, with nothing spent; of a year gone December.
+ */
+export function asOfMonthOf(year: number, today: BusinessDate): number {
+  const current = Number(today.slice(0, 4));
+  if (year < current) return 12;
+
+  return year > current ? 1 : Math.max(1, Number(today.slice(5, 7)) - 1);
+}
+
+/**
  * The quarter asked for on `today` (`R-47`, budget-review-v2 R1): on the fifth working day of April, July and October, the quarter that ended, named by
  * its last month. On any other day there is nothing to ask; whether the quarter was closed already is for the service to say.
  */
