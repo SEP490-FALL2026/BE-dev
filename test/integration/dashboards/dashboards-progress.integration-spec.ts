@@ -177,12 +177,16 @@ describe('progress of the departures and the transfers on the overviews (integra
         accessBlockMode: 'BLOCK_NOW',
         lastWorkingDay: h.today(),
       });
-      await h.lockAccount(gone.id, LOCK).expect(200);
+      await h
+        .lockAccount(gone.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+        .expect(200);
       const waiting = (await progressOf(OVERVIEW_PATHS.superAdmin, h.sa)).sections.departures;
       expect(waiting.mailboxLockPending.count).toBe((before.mailboxLockPending.count ?? 0) + 1);
 
       await announce();
-      await h.lockMailbox(gone.id, {}).expect(200);
+      await h
+        .lockMailbox(gone.id, { evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+        .expect(200);
       await closing().sweep();
       const closed = (await progressOf(OVERVIEW_PATHS.superAdmin, h.sa)).sections.departures;
       expect(closed.mailboxLockPending.count).toBe(before.mailboxLockPending.count);
@@ -265,7 +269,9 @@ describe('progress of the departures and the transfers on the overviews (integra
       const before = (await progressOf(OVERVIEW_PATHS.itAdmin, it1)).sections.seatsReturned;
       const beforeIt2 = (await progressOf(OVERVIEW_PATHS.itAdmin, it2.account)).sections.seatsReturned;
       const wire = await h.recordedCase(leaver, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: h.today() });
-      await h.lockAccount(wire.id, LOCK).expect(200);
+      await h
+        .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+        .expect(200);
       await h.revokeRights(wire.id, {}).expect(200);
       const rights = h.dataOf<{ items: { assignmentId: string; revocation: { taskId: string } | null }[] }>(
         await h.rightsOf(wire.id, '?pageSize=100').expect(200),

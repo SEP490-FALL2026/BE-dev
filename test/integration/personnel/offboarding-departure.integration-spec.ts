@@ -145,7 +145,10 @@ describe('the departure of a person, the revocations and the closing (integratio
 
       const opened = h.dataOf<CaseWire>(
         await h
-          .revokeRights(wire.id, { note: 'Người dùng đã nghỉ việc, thu hồi mọi quyền', accountLock: LOCK })
+          .revokeRights(wire.id, {
+            note: 'Người dùng đã nghỉ việc, thu hồi mọi quyền',
+            accountLock: { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] },
+          })
           .expect(200),
       );
 
