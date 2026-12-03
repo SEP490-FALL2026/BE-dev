@@ -115,6 +115,11 @@ import { BudgetAdjustmentJudgeService } from './adjustment/budget-adjustment-jud
 import { BudgetAdjustmentLockService } from './adjustment/budget-adjustment-lock.service';
 import { BudgetAdjustmentNotifierService } from './adjustment/budget-adjustment-notifier.service';
 import { BudgetAdjustmentQueryService } from './adjustment/budget-adjustment-query.service';
+import { BudgetAdjustmentRequestController } from './adjustment-request/budget-adjustment-request.controller';
+import { BudgetAdjustmentRequestService } from './adjustment-request/budget-adjustment-request.service';
+import { BudgetAdjustmentRequestLinkService } from './adjustment/budget-adjustment-request-link.service';
+import { BudgetAdjustmentRequestRepo } from './adjustment/budget-adjustment-request.repo';
+import { BudgetTransferConfirmationService } from './adjustment/budget-transfer-confirmation.service';
 import { VersionAdjustmentCreationService } from './version/version-adjustment-creation.service';
 import { BudgetAdjustmentRepo } from './adjustment/budget-adjustment.repo';
 import { BudgetReviewRepo } from './review/budget-review.repo';
@@ -189,6 +194,7 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     BudgetReviewExplanationController,
     BudgetReviewFiguresController,
     BudgetAdjustmentController,
+    BudgetAdjustmentRequestController,
   ],
   providers: [
     BudgetProposalTemplateListener,
@@ -251,6 +257,10 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     BudgetAdjustmentLockService,
     BudgetAdjustmentNotifierService,
     BudgetAdjustmentQueryService,
+    BudgetAdjustmentRequestRepo,
+    BudgetAdjustmentRequestLinkService,
+    BudgetAdjustmentRequestService,
+    BudgetTransferConfirmationService,
     VersionAdjustmentCreationService,
     BudgetReviewRepo,
     BudgetReviewPriceService,

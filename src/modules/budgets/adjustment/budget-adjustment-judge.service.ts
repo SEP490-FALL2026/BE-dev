@@ -21,9 +21,10 @@ import { judgeAdjustment, shapeRefusalOf, unallocatedOf } from './budget-adjustm
 import type { AdjustmentShape, CostCenterPosition } from './budget-adjustment.types';
 
 /**
- * Whether an adjustment may be made on the figures of now, asked when Finance makes it and again when the spending approver decides it, so that what was true on the first
- * day is not taken for granted on the second (`QĐ-111ag`). The figures are read in the transaction of the caller, which holds the lock of the cycle and of the year of each
- * Cost Center the adjustment names; the rules are the pure ones of `budget-adjustment.policy.ts`, and the forecast of the end of the year is the one of the review (`RV-1`).
+ * Whether an adjustment may be made on the figures of now, asked when Finance asks for the code of a transfer and again when it makes it, so that what was true when the code
+ * was sent is not taken for granted (`QĐ-111ag`, budget-review-v2 R3). The figures are read in the transaction of the caller, which holds the lock of the cycle and of the
+ * year of each Cost Center the adjustment names; the rules are the pure ones of `budget-adjustment.policy.ts`, and the forecast of the end of the year is the one of the
+ * review (`RV-1`).
  */
 @Injectable()
 export class BudgetAdjustmentJudgeService {
@@ -78,9 +79,10 @@ export class BudgetAdjustmentJudgeService {
    * The Cost Center that receives is one in use (`QĐ-87d`(1), `FIX-AD1` AD1-04): money given to a retired one sits where no Request is charged; the one that gives may be retired, since
    * it is what a department that changed its Cost Center gives from. A Cost Center that receives money and has no budget of the year is given the version of origin `ADJUSTMENT` when
    * the adjustment is approved (`R-48`): that is for a Cost Center that has nothing in the making. One whose version is being decided waits for that decision, and one whose `BM-10` waits for Finance gets its version from the proposal; an
-   * adjustment that made the version first would leave the proposal with nothing to be built into (`BUDGET.CURRENT_EXISTS` for the whole year, `FIX-AD1` AD1-01).
+   * adjustment that made the version first would leave the proposal with nothing to be built into (`BUDGET.CURRENT_EXISTS` for the whole year, `FIX-AD1` AD1-01). A head who
+   * asks to receive for a Cost Center with no budget is held to the same (budget-review-v2 R2).
    */
-  private async requireReceiverReady(tx: DbTx, year: number, costCenterId: string | null): Promise<void> {
+  async requireReceiverReady(tx: DbTx, year: number, costCenterId: string | null): Promise<void> {
     if (costCenterId === null) return;
     await this.facts.costCenterInUse(costCenterId, tx);
     if ((await this.versions.reference(costCenterId, year, tx)) !== null) return;

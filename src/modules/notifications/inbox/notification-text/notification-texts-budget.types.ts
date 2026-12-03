@@ -314,4 +314,35 @@ export const BUDGET_TEXTS = {
       message: 'The {kind:enum} adjustment for {year}[ — {costCenterId:name}] was {decision:enum}.',
     },
   },
+  BUDGET_ADJUSTMENT_TRANSFERRED: {
+    vi: {
+      title: 'Finance đã chuyển ngân sách',
+      message:
+        'Finance đã chuyển ngân sách năm {year} từ Cost Center {fromCostCenterId:name} sang Cost Center {toCostCenterId:name}.',
+    },
+    en: {
+      title: 'Budget transferred',
+      message: 'Finance transferred budget for {year} from {fromCostCenterId:name} to {toCostCenterId:name}.',
+    },
+  },
+  BUDGET_ADJUSTMENT_REQUEST_SUBMITTED: {
+    vi: {
+      title: 'Trưởng phòng đề nghị chuyển ngân sách',
+      message: 'Cost Center {costCenterId:name} đề nghị {direction:enum} ngân sách năm {year}.',
+    },
+    en: {
+      title: 'A head proposes a budget transfer',
+      message: '{costCenterId:name} proposes to {direction:enum} budget for {year}.',
+    },
+  },
+  BUDGET_ADJUSTMENT_REQUEST_ANSWERED: {
+    vi: {
+      title: 'Đề nghị chuyển ngân sách đã được trả lời',
+      message: 'Đề nghị {direction:enum} ngân sách năm {year} của Cost Center {costCenterId:name} {answer:enum}.',
+    },
+    en: {
+      title: 'Your budget transfer proposal was answered',
+      message: 'The proposal of {costCenterId:name} to {direction:enum} budget for {year} {answer:enum}.',
+    },
+  },
 } satisfies Partial<Record<InAppNotificationCode, NotificationTexts>>;

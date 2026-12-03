@@ -10,7 +10,12 @@ const L2_REVIEW: Readonly<Record<string, string>> = {
 };
 
 // L3 transfer
-const L3_TRANSFER: Readonly<Record<string, string>> = {};
+const L3_TRANSFER: Readonly<Record<string, string>> = {
+  budgetAdjustmentRequestCreate: 'BUDGET_ADJUSTMENT_REQUEST.SUBMITTED',
+  budgetAdjustmentRequestDecline: 'BUDGET_ADJUSTMENT_REQUEST.DECLINED',
+  budgetAdjustmentRequestList: 'BUDGET_ADJUSTMENT_REQUEST.LISTED',
+  budgetAdjustmentTransferChallengeCreate: 'BUDGET_ADJUSTMENT.TRANSFER_CODE_SENT',
+};
 
 // L4 issue
 const L4_ISSUE: Readonly<Record<string, string>> = {};

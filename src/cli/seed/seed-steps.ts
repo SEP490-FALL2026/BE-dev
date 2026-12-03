@@ -4,6 +4,7 @@ import { blockedToday } from './fixture/personnel-facts';
 import { SHARED_DEMO_V5 } from './fixture/shared-demo-v5';
 import { ASSET_STEPS } from './steps/assets.steps';
 import { BASELINE_STEPS } from './steps/baseline.steps';
+import { BUDGET_ADJUSTMENT_REQUEST_STEPS } from './steps/budget-adjustment-requests.steps';
 import { BUDGET_ADJUSTMENT_STEPS } from './steps/budget-adjustments.steps';
 import { budgetLiteCapSteps } from './steps/budget-lite-cap.steps';
 import { BUDGET_LITE_STOCK_STEPS } from './steps/budget-lite-stock.steps';
@@ -50,6 +51,7 @@ const AFTER_EVERY_REQUEST: ReadonlySet<string> = new Set([
   'renewals.adjustments',
   'demo.budget-reviews',
   'demo.budget-adjustments',
+  'demo.budget-adjustment-requests',
   'demo.purchase-invoices',
 ]);
 
@@ -148,7 +150,7 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     // Last: the invoices, the closes of the months and the adjustments read what the requests and seats above hold; the policy published
     // again changes the version every checklist answers, so it comes after every decision of the dataset.
     ...DEMO_DOCUMENT_STEPS,
-    ...afterRequests([...BUDGET_ADJUSTMENT_STEPS, ...DEMO_STEPS], fixture),
+    ...afterRequests([...BUDGET_ADJUSTMENT_STEPS, ...BUDGET_ADJUSTMENT_REQUEST_STEPS, ...DEMO_STEPS], fixture),
     // budget-lite H4, H5: the stock review and the stock tasks read what the dataset holds at the end.
     ...BUDGET_LITE_STOCK_STEPS,
     ...POLICY_ACK_STEPS,

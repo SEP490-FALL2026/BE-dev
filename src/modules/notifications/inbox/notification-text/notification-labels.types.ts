@@ -81,6 +81,12 @@ const ADJUSTMENT_KIND: LabelTable = {
   CEILING_REDUCTION: { vi: 'giảm trần ngân sách năm', en: 'ceiling reduction' },
 };
 
+/** `BUDGET_ADJUSTMENT_REQUEST_SUBMITTED` and `_ANSWERED` name the direction of a proposal the same way. */
+const ADJUSTMENT_DIRECTION: LabelTable = {
+  GIVE: { vi: 'chuyển bớt', en: 'give' },
+  ASK: { vi: 'nhận thêm', en: 'receive' },
+};
+
 /** `REVOCATION_UPCOMING` and `REVOCATION_CANCELLED` name the source of a revocation the same way. */
 const REVOCATION_SOURCE: LabelTable = {
   GHOST_SEAT: { vi: 'chỗ ít được sử dụng', en: 'rarely used seat' },
@@ -306,6 +312,14 @@ export const CODE_LABELS = {
       REJECT: { vi: 'từ chối', en: 'rejected' },
       APPROVED: { vi: 'phê duyệt', en: 'approved' },
       REJECTED: { vi: 'từ chối', en: 'rejected' },
+    },
+  },
+  BUDGET_ADJUSTMENT_REQUEST_SUBMITTED: { direction: ADJUSTMENT_DIRECTION },
+  BUDGET_ADJUSTMENT_REQUEST_ANSWERED: {
+    direction: ADJUSTMENT_DIRECTION,
+    answer: {
+      TRANSFERRED: { vi: 'đã được Finance thực hiện chuyển', en: 'was carried out by Finance' },
+      DECLINED: { vi: 'đã bị Finance từ chối', en: 'was declined by Finance' },
     },
   },
   REVOCATION_UPCOMING: { source: REVOCATION_SOURCE },

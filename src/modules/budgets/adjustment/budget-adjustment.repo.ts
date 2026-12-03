@@ -26,9 +26,11 @@ export interface AdjustmentRecord extends NewAdjustment {
   decidedAt: Date | null;
   decisionReason: string | null;
   createdVersionId: string | null;
+  /** The request of a head the transfer was made from (budget-review-v2 R2); null for one Finance made on its own. */
+  adjustmentRequestId: string | null;
 }
 
-/** The decision of the spending approver, with the version the approval made for a Cost Center that had none (R-48). */
+/** The approval of an adjustment, with the version it made for a Cost Center that had none (R-48); Finance makes it with the transfer (budget-review-v2 R3). */
 export interface AdjustmentDecision {
   state: 'APPROVED' | 'REJECTED';
   decidedByEmployeeId: string;
@@ -47,7 +49,11 @@ export interface AdjustmentFilter {
   take: number;
 }
 
-const toRecord = (row: Prisma.BudgetAdjustmentGetPayload<object>): AdjustmentRecord => ({
+const WITH_REQUEST = { request: { select: { id: true } } } as const;
+
+const toRecord = (
+  row: Prisma.BudgetAdjustmentGetPayload<object> & { request?: { id: string } | null },
+): AdjustmentRecord => ({
   id: row.id,
   organizationId: row.organizationId,
   year: row.year,
@@ -65,9 +71,10 @@ const toRecord = (row: Prisma.BudgetAdjustmentGetPayload<object>): AdjustmentRec
   decidedAt: row.decidedAt,
   decisionReason: row.decisionReason,
   createdVersionId: row.createdVersionId,
+  adjustmentRequestId: row.request?.id ?? null,
 });
 
-/** All the SQL of the adjustments of the budget in the year (`AD-1`): what Finance asks for is written once and never edited, and is decided once. */
+/** All the SQL of the adjustments of the budget in the year (`AD-1`): what Finance writes is never edited, and is approved once. */
 @Injectable()
 export class BudgetAdjustmentRepo {
   constructor(private readonly prisma: PrismaService) {}
@@ -81,18 +88,9 @@ export class BudgetAdjustmentRepo {
   }
 
   async findById(id: string, tx?: DbTx): Promise<AdjustmentRecord | null> {
-    const row = await (tx ?? this.prisma).budgetAdjustment.findUnique({ where: { id } });
+    const row = await (tx ?? this.prisma).budgetAdjustment.findUnique({ where: { id }, include: WITH_REQUEST });
 
     return row ? toRecord(row) : null;
-  }
-
-  /** The adjustment with its row locked until the transaction ends: what two decisions of one adjustment take turns on. */
-  async lockById(tx: DbTx, id: string): Promise<AdjustmentRecord | null> {
-    const locked = await tx.$queryRaw<
-      { id: string }[]
-    >`SELECT id FROM budget_adjustments WHERE id = ${id}::uuid FOR UPDATE`;
-
-    return locked.length === 0 ? null : this.findById(id, tx);
   }
 
   /** Writes the decision of a pending adjustment; false when it was decided already (the database refuses a second change). */
@@ -129,6 +127,7 @@ export class BudgetAdjustmentRepo {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.budgetAdjustment.findMany({
         where,
+        include: WITH_REQUEST,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: filter.skip,
         take: filter.take,
