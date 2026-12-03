@@ -91,8 +91,8 @@ describe('the issuing of approved budget versions (integration, real PostgreSQL)
       h.ctx.sql.query(
         `INSERT INTO budget_versions (id, organization_id, cost_center_id, year, number, kind, origin, state,
            base_minor, reserve_minor, total_minor, currency, created_by_employee_id)
-         SELECT gen_random_uuid(), organization_id, cost_center_id, year, number + 1, kind, 'ADJUSTMENT', 'DRAFT',
-                1, 0, 1, currency, created_by_employee_id
+         SELECT gen_random_uuid(), organization_id, cost_center_id, year, number + 1, kind,
+                'ADJUSTMENT'::"BudgetVersionOrigin", 'DRAFT'::"BudgetVersionState", 1, 0, 1, currency, created_by_employee_id
            FROM budget_versions WHERE id = $1`,
         [a.version.id],
       ),
