@@ -58,20 +58,22 @@ describe('ExchangeRateSyncTimer', () => {
     jest.useFakeTimers({ now: new Date('2026-12-02T10:30:00Z') });
     let resolveActive!: () => void;
     const events: string[] = [];
+    const syncDailyAndBackfill = jest.fn(
+      () =>
+        new Promise<{ recorded: number; skipped: number }>((resolve) => {
+          resolveActive = () => {
+            events.push('active-resolved');
+            resolve({ recorded: 1, skipped: 0 });
+          };
+        }),
+    );
+    const cancelExchangeRateSync = jest.fn(() => {
+      events.push('cancel-called');
+      resolveActive();
+    });
     const finance = {
-      syncDailyAndBackfill: jest.fn(
-        () =>
-          new Promise<{ recorded: number; skipped: number }>((resolve) => {
-            resolveActive = () => {
-              events.push('active-resolved');
-              resolve({ recorded: 1, skipped: 0 });
-            };
-          }),
-      ),
-      cancelExchangeRateSync: jest.fn(() => {
-        events.push('cancel-called');
-        resolveActive();
-      }),
+      syncDailyAndBackfill,
+      cancelExchangeRateSync,
     } as unknown as FinanceApi;
     const operatingParameters = {
       getNonWorkingDates: jest.fn(() => Promise.resolve(new Set())),
@@ -82,10 +84,10 @@ describe('ExchangeRateSyncTimer', () => {
     timer.onApplicationBootstrap();
 
     await jest.advanceTimersByTimeAsync(60_000);
-    expect(finance.syncDailyAndBackfill).toHaveBeenCalledTimes(1);
+    expect(syncDailyAndBackfill).toHaveBeenCalledTimes(1);
 
     await timer.onModuleDestroy();
-    expect(finance.cancelExchangeRateSync).toHaveBeenCalledTimes(1);
+    expect(cancelExchangeRateSync).toHaveBeenCalledTimes(1);
     expect(events).toEqual(['cancel-called', 'active-resolved']);
   });
 });

@@ -189,10 +189,7 @@ function primaryPeriodOf(lines: readonly ReadingLine[]): string | null {
 }
 
 function resolveSubscriptionD2(planLines: readonly ReadingLine[], currency: string | null) {
-  if (
-    !currency ||
-    planLines.some((l) => l.subscriptionLineId === undefined || !isValidPlanLine(l))
-  ) {
+  if (!currency || planLines.some((l) => l.subscriptionLineId === undefined || !isValidPlanLine(l))) {
     return { mixed: true };
   }
   const prices = planLines.map((l) => deriveUnitPrice(l, currency));
