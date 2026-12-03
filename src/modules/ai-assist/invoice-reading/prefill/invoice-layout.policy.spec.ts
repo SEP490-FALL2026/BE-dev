@@ -44,19 +44,49 @@ describe('invoice-layout.policy (B4)', () => {
     expect(classifyLine(mkLine('Storage 5 GB'), baseCtx)).toBe('USAGE');
     expect(classifyLine(mkLine('Hoàn tiền seat'), baseCtx)).toBe('CREDIT');
 
-    // TAX requires arithmetic match AND null quantity/unitPrice; non-matching null-qty line is not TAX and not PLAN
+    // TAX requires arithmetic match AND null quantity/unitPrice; non-matching line stays PLAN (R2-M1)
     expect(classifyLine(mkLine('Thuế GTGT 10%', { qty: null, unit: null, amount: '100' }), baseCtx)).toBe('TAX');
-    expect(classifyLine(mkLine('Tax', { qty: null, unit: null, amount: '55' }), baseCtx)).toBe('USAGE');
+    expect(classifyLine(mkLine('Tax', { qty: null, unit: null, amount: '55' }), baseCtx)).toBe('PLAN');
 
-    // M-9: DISCOUNT beats amount < 0, short period (<28 days) -> PRORATION, PLAN requires int qty >= 1 and amount > 0
+    // M-9 / R2-M1: DISCOUNT beats amount < 0, short period (<28 days) -> PRORATION; invalid-qty/amount lines stay PLAN
     expect(classifyLine(mkLine('Discount -10%', { qty: null, unit: null, amount: '-12.00' }), baseCtx)).toBe(
       'DISCOUNT',
     );
     expect(classifyLine(mkLine('Seat fee', { period: 'May 15 - May 31' }), baseCtx)).toBe('PRORATION');
     expect(classifyLine(mkLine('Seat fee', { period: '2026-12-15 - 2026-12-31' }), baseCtx)).toBe('PRORATION');
     expect(classifyLine(mkLine('Seat fee', { period: '01/12/2026 - 31/12/2026' }), baseCtx)).toBe('PLAN');
-    expect(classifyLine(mkLine('Zero qty line', { qty: '0', amount: '100' }), baseCtx)).toBe('USAGE');
-    expect(classifyLine(mkLine('Zero amount line', { qty: '1', amount: '0' }), baseCtx)).toBe('USAGE');
+    expect(classifyLine(mkLine('Zero qty line', { qty: '0', amount: '100' }), baseCtx)).toBe('PLAN');
+    expect(classifyLine(mkLine('Zero amount line', { qty: '1', amount: '0' }), baseCtx)).toBe('PLAN');
+  });
+
+  it('R2-M1: keeps invalid-arithmetic lines as PLAN without USAGE_LINES and leaves quantity/unitPrice empty', () => {
+    // Receipt with only total ("Canva Teams 300.000₫", quantity NOT_FOUND)
+    const receiptOnlyTotal = [mkLine('Canva Teams 300.000₫', { qty: null, unit: null, amount: '300000' })];
+    const receiptLayout = layoutOf(
+      receiptOnlyTotal,
+      { kind: 'SUBSCRIPTION' },
+      { ...baseCtx, currency: 'VND', hasTax: false },
+    );
+    expect(receiptLayout.classified.map((c) => c.kind)).toEqual(['PLAN']);
+    expect(receiptLayout.layout).toEqual(['D1']);
+    expect(receiptLayout.reasons).not.toContain('USAGE_LINES');
+    expect(receiptLayout.quantity).toBeUndefined();
+    expect(receiptLayout.unitPrice).toBeUndefined();
+
+    // Subscription D2 with one valid PLAN and one invalid PLAN -> MIXED_LINES, empty quantity/unitPrice
+    const subMixed = layoutOf(
+      [
+        mkLine('Canva Teams', { qty: '5', unit: '300000', amount: '1500000', subLineId: 'line-1' }),
+        mkLine('Zero qty line', { qty: '0', unit: '300000', amount: '300000', subLineId: 'line-2' }),
+      ],
+      { kind: 'SUBSCRIPTION' },
+      { ...baseCtx, currency: 'VND', hasTax: false },
+    );
+    expect(subMixed.layout).toContain('D2');
+    expect(subMixed.reasons).toContain('MIXED_LINES');
+    expect(subMixed.reasons).not.toContain('USAGE_LINES');
+    expect(subMixed.quantity).toBeUndefined();
+    expect(subMixed.unitPrice).toBeUndefined();
   });
 
   it('R2-I5: classifies previous-period rebill as ADJUSTMENT, handles REQUEST D2 ambiguity, and scopes SEAT_PURCHASE_LIKELY to SUBSCRIPTION', () => {

@@ -25,6 +25,8 @@ No out-of-scope business change was authorized or implemented. Every decision be
   - *Cách lùi:* Revert commit M-2 (`8b31248d0`).
 - **D-10 (I-1 wire `OperatingParametersApi.getNonWorkingDates` tại `WorkerModule`/`ExchangeRateSyncTimer`):** Luật kiến trúc `same-tier-finance` (`.dependency-cruiser.cjs`) cấm `finance` import `operating-parameters` cùng tier. Vì vậy `WorkerModule` nạp `OperatingParametersModule` và `ExchangeRateSyncTimer` truyền `(from, to) => this.operatingParameters.getNonWorkingDates(from, to)` qua `FinanceApi.syncDailyAndBackfill`, còn `ExchangeRateSyncService` dùng `setTimeout` thật có `onModuleDestroy` và ném lỗi khi lượt hằng ngày thất bại cả JSON + XML để timer lên lịch thử lại 10/20/40/80/160 phút.
   - *Cách lùi:* Revert commit I-1 (`d13eb7367`).
+- **D-11 (R2-M1 phương án A — giữ loại `PLAN` cho dòng không đạt điều kiện số học):** SPEC §3.7.2 định nghĩa `USAGE` hẹp (số lượng không nguyên hoặc từ khóa đo lường) và không có loại riêng cho dòng còn lại không đủ số lượng/thành tiền dương. Do đó `classifyLine` giữ loại `PLAN` thay vì đẩy sang `USAGE`, nhưng `resolveQuantityAndPrice` / `resolveSubscriptionD2` / `resolveTargetD2` kiểm `isValidPlanLine` và bỏ trống `quantity`/`unitPrice` khi dòng không đạt điều kiện (không phát sinh lý do sai `USAGE_LINES`, và đích `SUBSCRIPTION` có ≥ 2 dòng PLAN vẫn ra `MIXED_LINES`). Không đổi đáp án của bất kỳ mẫu EV-01..EV-17 nào.
+  - *Cách lùi:* Revert commit R2-M1 trong `invoice-layout.policy.ts`.
 
 ## Nợ test (Pre-existing test debt trên `dev` — không sửa theo chỉ đạo điều phối)
 

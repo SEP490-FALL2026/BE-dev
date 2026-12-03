@@ -159,7 +159,7 @@ export function classifyLine(line: ReadingLine, ctx: LineClassificationContext):
   if (isEarlierPeriod(line.period.value, ctx.primaryPeriod)) return 'ADJUSTMENT';
   if (isProrationLine(line, desc)) return 'PRORATION';
   if (isUsageLine(line, desc)) return 'USAGE';
-  return isValidPlanLine(line) ? 'PLAN' : 'USAGE';
+  return 'PLAN';
 }
 
 function minorScaleOf(currency: string): number {
@@ -189,7 +189,12 @@ function primaryPeriodOf(lines: readonly ReadingLine[]): string | null {
 }
 
 function resolveSubscriptionD2(planLines: readonly ReadingLine[], currency: string | null) {
-  if (!currency || planLines.some((l) => l.subscriptionLineId === undefined)) return { mixed: true };
+  if (
+    !currency ||
+    planLines.some((l) => l.subscriptionLineId === undefined || !isValidPlanLine(l))
+  ) {
+    return { mixed: true };
+  }
   const prices = planLines.map((l) => deriveUnitPrice(l, currency));
   const firstPrice = prices[0];
   if (!firstPrice || prices.some((p) => !p || !new Prisma.Decimal(p.amount).equals(firstPrice.amount))) {
@@ -214,6 +219,7 @@ function resolveTargetD2(
   });
   if (matches.length !== 1) return { mixed: true };
   const [only] = matches;
+  if (!isValidPlanLine(only)) return { mixed: false };
   return {
     quantity: positiveIntOf(only.quantity.value),
     unitPrice: currency ? deriveUnitPrice(only, currency) : undefined,
@@ -262,6 +268,7 @@ function resolveQuantityAndPrice(
 ): { quantity?: number; unitPrice?: { amount: string; currency: string; derived: boolean } } {
   if (planLines.length === 1) {
     const [only] = planLines;
+    if (!isValidPlanLine(only)) return {};
     return {
       quantity: positiveIntOf(only.quantity.value),
       unitPrice: currency ? deriveUnitPrice(only, currency) : undefined,
