@@ -38,6 +38,7 @@ Nhánh `feat/it-evidence-file-required` bắt đầu từ `88a57068c1243191d324f
 - `pnpm typecheck`, `pnpm arch:check`, `pnpm arch:docs:check` và `pnpm rules:check` đã qua. OpenAPI đã xuất bằng Node 22 và đối chiếu được cả 24 `operationId` trong ghi chú FE.
 - Lượt unit theo phạm vi qua 844 test ở 91 suite, gồm unit seed. Chạy lại 6 suite liên quan đến các lần chỉnh cấu trúc và import sau đó qua 79 test. Hai suite HTTP thiết bị và SaaS chạy lại qua 159 test. Chín suite HTTP còn lại đã qua trong lượt đối chiếu đầu.
 - Sau khi sửa các phát hiện rà soát, 86 unit test thuộc 7 suite và 150 HTTP test thuộc 4 suite đã qua. Hai nhóm kiểm tra có thể trùng với các lượt trước.
+- Chạy lại toàn bộ 19 static gate trên `45aa81b4` qua 371 test.
 - Seed v5b ngày 03/12/2026 trên PostgreSQL, Redis và MinIO của project Docker cô lập `slm-itevidence-verify` báo mã 0, 107 bước ghi và 6 bước đã có. Đọc lại qua API 18 tệp trạng thái `READY`: 12 provisioning, 1 khóa tài khoản, 2 thiết bị, 2 SaaS và 1 gia hạn. Fixture hiện tại không có `changeTo`, nên lượt chạy xác minh loại máy và đổi tình trạng. Không có số thời gian baseline để so sánh trước/sau.
 
 ## Rà soát
@@ -45,6 +46,11 @@ Nhánh `feat/it-evidence-file-required` bắt đầu từ `88a57068c1243191d324f
 - Các sửa đổi sau rà soát nằm trong `6f569ac1`.
 - Đường hủy Request kiểm tra tác vụ cấp hoặc `EXTEND` đã khóa. `AWAITING_EXECUTION` vẫn có thể đi cùng tác vụ đang thực hiện, vì vậy xét tác vụ thực tế để chấp nhận tệp. Quy tắc đòi tệp theo trạng thái tác vụ giữ theo `grantCancelAction`.
 - Bổ sung ID tệp đã sắp xếp vào `OUT_OF_PROCESS_CASE.CLOSED` khi thu hồi, `SUBSCRIPTION_RENEWAL.PROPOSED` và `SAAS_ISSUE.TRANSITIONED` khi giải quyết phiếu.
+
+## Kết quả CK-2
+
+- CI trên `45aa81b4` báo `offboarding-revocation.e2e-spec.ts` thiếu tệp khóa tài khoản và hai spec HTTP về danh mục API chưa nhận bốn route đọc. `faaf214f` bổ sung fixture nghỉ việc và sửa ghế, `745f2ba3` cập nhật danh mục API. Chạy lại hai spec HTTP theo phạm vi qua 26 test. [Backend CI lần đầu](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47050495673).
+- Nightly trên `45aa81b4` tái hiện thiếu tệp cấp quyền trong `mf1-request-contract` và kỳ vọng cũ cho kết quả nhà cung cấp từ chối trong `mf5-rightsizing-edges`. `faaf214f` cập nhật hai ca này. Kết quả về fixture ngân sách của `mf4-budget` và `mf1-request-contract` đang được đối chứng trên `88a57068`. [Nightly lần đầu](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47050659499) · [Nightly đối chứng](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47051386855) · [Nightly sau khi cập nhật fixture](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47051527105).
 
 ## Phát hành và quay lui
 
