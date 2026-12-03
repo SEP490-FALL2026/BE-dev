@@ -118,6 +118,13 @@ describe('Exchange rate VCB sync & read route (integration, PostgreSQL)', () => 
       'MANUAL',
     );
 
+    const realSetTimeout = globalThis.setTimeout;
+    const waitReal = (ms: number) => new Promise<void>((resolve) => realSetTimeout(resolve, ms));
+    const waitUntil = async (cond: () => boolean) => {
+      for (let i = 0; i < 100 && !cond(); i += 1) await waitReal(50);
+      await waitReal(250);
+    };
+
     jest.useFakeTimers({
       now: new Date('2026-12-09T10:30:00Z'),
       doNotFake: ['nextTick', 'setImmediate'],
@@ -143,8 +150,11 @@ describe('Exchange rate VCB sync & read route (integration, PostgreSQL)', () => 
       });
 
       const pending = financeApi.syncDailyAndBackfill((from, to) => operatingParameters.getNonWorkingDates(from, to));
+      await waitUntil(() => queried.length >= 1);
       await jest.advanceTimersByTimeAsync(MIN_CALL_SPACING_MS);
+      await waitUntil(() => queried.length >= 2);
       await jest.advanceTimersByTimeAsync(MIN_CALL_SPACING_MS);
+      await waitUntil(() => queried.length >= 3);
       const res = await pending;
 
       expect(res.recorded).toBe(3);
@@ -171,8 +181,10 @@ describe('Exchange rate VCB sync & read route (integration, PostgreSQL)', () => 
 
       // Boot trigger at +1 min (attempts JSON + XML = 2 calls), then retry at +10 min (+2 calls).
       await jest.advanceTimersByTimeAsync(60_000);
+      await waitUntil(() => dailyAttempts >= 2);
       expect(dailyAttempts).toBe(2);
       await jest.advanceTimersByTimeAsync(10 * 60_000);
+      await waitUntil(() => dailyAttempts >= 4);
       expect(dailyAttempts).toBe(4);
       await timer.onModuleDestroy();
     } finally {
