@@ -24,6 +24,21 @@ Tiếp theo `../coordinator-2026-12-03c/DECISIONS.md`.
 - **Dự phòng kho = A (giữ như code hiện tại):** Finance nhập Dự phòng kho cùng Trần năm khi mở kỳ, sửa được (kèm lý do) tới hạn nộp, sau khóa kỳ không sửa;
   Người duyệt chi chỉ duyệt phiên bản ngân sách **phòng**; R5 (Finance ký OTP ban hành) chỉ áp phiên bản phòng. Không thêm duyệt/ký cho số kho.
 
+## Tool-vendor / MF-5 v2 (Owner 03/12 khuya, trả lời `tool-vendor-2026-12-02/v2/REVIEW-READINESS-opus.md` §2)
+
+- **Q-T1 = B có điều kiện:** làm **đủ** SPEC 2.0 trước demo (không cắt P0/P1/P2), nhưng **hỏi đáp từng phần với Owner trước** rồi mới viết SPEC 2.1 và giao code.
+- **Q-T2 = A:** giữ N01 của ENG5 chờ xác minh; lời kể demo "nghỉ dài chưa ghi ⟹ luật vẫn xét"; bẫy nghỉ dài **đã ghi** là người khác.
+- **Q-2' = A:** ghế ChatGPT Team demo G4 = người ngoài ENG có ghế nền, G3 = người chưa vào workspace; mua thêm để còn 1 ghế dư sau R55.
+- **Q-1 = A:** cho Leaderboard P&N khi ghép Members cùng ngày (LOOSE, định nghĩa ghi rõ); dữ liệu thật chỉ bật sau thử U15.
+- **Q-7 = A:** sửa ngay trong gói (ghế K1 không nhận kết luận vắng từ nguồn `ACTIVE_IN_WINDOW`).
+- **Q-6 = A:** không cột cửa sổ mới; FE ghi chú theo `rowMeaning`.
+- **Q-B08 = A:** không code job đối soát connector; ghi giới hạn "đối soát qua file nhập tay".
+- **Phần C (#5, QĐ-116k) = A:** giữ thiết kế SPEC (ô số tài khoản ở hãng + gợi ý từ Members + hồ sơ `ACCOUNT_COUNT` SBF-08 mức dòng).
+- **Q-9 = A:** phát hành thông báo có cờ `includesAccountIdentity` cùng đợt deploy; chấp nhận mọi máy dừng tới khi xác nhận lại.
+- **Q-5 = A:** cho Tool lưu thêm `workspace_ref`, `user_ref` của Codex (ngoại lệ hẹp của "không sửa phần bắt usage").
+- **Q-8 = A:** tín hiệu SBF-08 từ kênh tài khoản để sau demo.
+- Còn hỏi: #6 `RE_EXECUTION`, #10 tạm dừng khuyến nghị khi nghỉ dài, #11a checklist usage SBF-01 bước 5, phần MF-5 của #7, Q-3, Q-4, Phần E (Tool) và F (seed); hóa đơn từng kỳ (tác vụ IT mỗi kỳ).
+
 ## Việc giao
 
 - Codex: `pre-demo-audit-2026-12-03/PROMPT-codex-fix-I1.md` (Phần 1 sửa I-1 + CI; Phần 2 sau khi BE merge: chấm lại trên `dev` + deploy app demo AI từ `d3f6db1`).
