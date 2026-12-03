@@ -258,7 +258,7 @@ describe('Purchase invoice one-touch FX, prefill, empty-body confirm, and confir
       rate: '26350',
       rateDate: today,
       source: 'RATE_TABLE',
-      netOriginal: { amount: '100.00' },
+      netOriginal: { amount: '100' },
     });
   });
 
