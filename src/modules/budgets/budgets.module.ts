@@ -40,6 +40,8 @@ import { CommitmentMonthSettlementService } from './commitment/month/commitment-
 import { CommitmentMonthFacadeService } from './commitment/commitment-month-facade.service';
 import { CommitmentService } from './commitment/commitment.service';
 import { SharedPoolLineAlertService } from './shared-pool-line/shared-pool-line-alert.service';
+import { StockReviewController } from './stock-review/stock-review.controller';
+import { StockReviewService } from './stock-review/stock-review.service';
 import { SharedPoolLineFactsService } from './shared-pool-line/shared-pool-line-facts.service';
 import { LicenseLotChargeRepo } from './shared-pool-line/license-lot-charge.repo';
 import { LicenseLotCostService } from './shared-pool-line/license-lot-cost.service';
@@ -170,6 +172,7 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     BudgetAttachmentUploadsController,
     BudgetAttachmentReadsController,
     SeatMonthChargesController,
+    StockReviewController,
     BudgetReviewController,
     BudgetReviewExplanationController,
     BudgetAdjustmentController,
@@ -279,6 +282,7 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     K1YearStartApplicationService,
     SharedPoolLineFactsService,
     SharedPoolLineAlertService,
+    StockReviewService,
     InvoiceService,
     PurchaseInvoiceRecorderService,
     OutOfProcessSpendRecorderService,

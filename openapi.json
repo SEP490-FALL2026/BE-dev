@@ -60508,6 +60508,191 @@
         "tags": ["seat-month-charges"]
       }
     },
+    "/api/v1/stock-reviews": {
+      "get": {
+        "operationId": "stockReviewList",
+        "parameters": [
+          {
+            "name": "year",
+            "required": true,
+            "in": "query",
+            "description": "The year of the month, as YYYY.",
+            "schema": { "minimum": 2000, "maximum": 2100, "type": "integer" }
+          },
+          {
+            "name": "month",
+            "required": true,
+            "in": "query",
+            "description": "The month, 1 to 12; it has to be over.",
+            "schema": { "minimum": 1, "maximum": 12, "type": "integer" }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 9007199254740991,
+              "exclusiveMinimum": true,
+              "default": 1,
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": { "maximum": 100, "exclusiveMinimum": true, "default": 20, "type": "integer", "minimum": 0 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the subscriptions of the shared pool with a line in the month and of the account lots with a free key on its last day, over the 10 percent threshold first and then by idle cost. Each row says how many seats are free, for how many days, what they cost, when the next point of adjustment is, which departments the free seats came from and the stock task of the subject. It is read when asked and writes nothing; it names no seat holder.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/StockReviewListResponseDto" },
+                    { "properties": { "message": { "example": "STOCK_REVIEW.LISTED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance and the IT Admins review the stock.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The query is invalid, or the month has not ended (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Review the unused stock of an ended month",
+        "tags": ["stock-reviews"]
+      }
+    },
     "/api/v1/budget-review-periods": {
       "post": {
         "operationId": "budgetReviewPeriodClose",
@@ -138179,6 +138364,199 @@
               }
             },
             "required": ["items", "pagination", "poolLines"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "StockReviewListResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "subject": {
+                      "type": "object",
+                      "properties": {
+                        "kind": { "type": "string", "enum": ["SUBSCRIPTION", "LICENSE_LOT"] },
+                        "id": { "type": "string", "format": "uuid" },
+                        "applicationName": { "type": "string", "nullable": true },
+                        "planName": { "type": "string", "nullable": true }
+                      },
+                      "required": ["kind", "id", "applicationName", "planName"],
+                      "additionalProperties": false
+                    },
+                    "responsibleItAdmin": {
+                      "type": "object",
+                      "properties": {
+                        "employeeId": { "type": "string", "format": "uuid" },
+                        "employeeCode": { "type": "string" },
+                        "fullName": { "type": "string" }
+                      },
+                      "required": ["employeeId", "employeeCode", "fullName"],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "vacantSeats": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Seats (of a subscription, over every line) or license keys (of a lot) free on the last day of the month."
+                    },
+                    "vendorMinimumSeats": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "The vendor minimums of the lines together; empty when no line has one, and for a lot.",
+                      "nullable": true
+                    },
+                    "vacantDays": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Days in a row up to the last day of the month with at least one seat free beyond the vendor minimum (within the month only, for reading); empty for a lot.",
+                      "nullable": true
+                    },
+                    "idleCost": {
+                      "type": "object",
+                      "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false,
+                      "description": "What the idle seats cost in the month (a subscription), or the free keys times the price of a license (a lot); empty when the price or the seats bought are not known.",
+                      "nullable": true
+                    },
+                    "paid": {
+                      "type": "object",
+                      "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false,
+                      "description": "What the seats paid for cost in the month; empty for a lot.",
+                      "nullable": true
+                    },
+                    "ratioPercent": {
+                      "description": "The share of the cost that is idle beyond the vendor minimum; for a lot the lot rule, only when its invoice falls in the month, else empty.",
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "exceedsIdleRatio": {
+                      "type": "boolean",
+                      "description": "Whether that share is over 10 percent: such a row opens a task for the IT Admin."
+                    },
+                    "labels": {
+                      "type": "object",
+                      "properties": {
+                        "missedAdjustment": {
+                          "type": "object",
+                          "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                          "required": ["amount", "currency"],
+                          "additionalProperties": false
+                        },
+                        "reducible": {
+                          "type": "object",
+                          "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                          "required": ["amount", "currency"],
+                          "additionalProperties": false
+                        },
+                        "lockedUntil": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                            "required": ["amount", "currency"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["missedAdjustment", "reducible", "lockedUntil"],
+                      "additionalProperties": false,
+                      "description": "The idle cost of a subscription by adjustment-window label; empty for a lot.",
+                      "nullable": true
+                    },
+                    "nextAdjustmentOn": {
+                      "type": "string",
+                      "format": "date",
+                      "description": "The deadline of the point of adjustment of the period the subscription runs in today; empty with none, and for a lot.",
+                      "nullable": true
+                    },
+                    "vacatedFrom": {
+                      "maxItems": 100,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "assignmentId": { "type": "string", "format": "uuid" },
+                          "departmentId": { "type": "string", "format": "uuid", "nullable": true },
+                          "departmentName": { "type": "string", "nullable": true },
+                          "endedOn": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "The first day the seat was no longer held."
+                          }
+                        },
+                        "required": ["assignmentId", "departmentId", "departmentName", "endedOn"],
+                        "additionalProperties": false
+                      },
+                      "description": "The departments the free seats came from: seats that ended within the vacant days (the whole month when there is none), latest first, at most the free seats. The department is the one of the latest seat-month of the right; no name of a person."
+                    },
+                    "task": {
+                      "type": "object",
+                      "properties": {
+                        "id": { "type": "string", "format": "uuid" },
+                        "state": { "type": "string", "enum": ["OPEN", "DONE"] },
+                        "dueOn": { "type": "string", "format": "date" }
+                      },
+                      "required": ["id", "state", "dueOn"],
+                      "additionalProperties": false,
+                      "description": "The stock task of the subject that is open, else the one of the month; empty when none.",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "subject",
+                    "responsibleItAdmin",
+                    "vacantSeats",
+                    "vendorMinimumSeats",
+                    "vacantDays",
+                    "idleCost",
+                    "paid",
+                    "ratioPercent",
+                    "exceedsIdleRatio",
+                    "labels",
+                    "nextAdjustmentOn",
+                    "vacatedFrom",
+                    "task"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "pagination": {
+                "type": "object",
+                "properties": {
+                  "page": { "type": "integer", "exclusiveMinimum": true, "maximum": 9007199254740991, "minimum": 0 },
+                  "pageSize": {
+                    "type": "integer",
+                    "exclusiveMinimum": true,
+                    "maximum": 9007199254740991,
+                    "minimum": 0
+                  },
+                  "totalItems": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "totalPages": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                },
+                "required": ["page", "pageSize", "totalItems", "totalPages"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["items", "pagination"],
             "additionalProperties": false,
             "nullable": true
           }

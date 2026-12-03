@@ -309,7 +309,14 @@ describe('trailingVacantDays (budget-lite H4, AC-14)', () => {
   });
 
   it('counts over every line: one line frees a seat from 21/04, the other is full', () => {
-    const a = line(5, null, seats([[4, '2026-01-01', null], [1, '2026-01-01', '2026-04-21']]));
+    const a = line(
+      5,
+      null,
+      seats([
+        [4, '2026-01-01', null],
+        [1, '2026-01-01', '2026-04-21'],
+      ]),
+    );
     const b = line(3, null, seats([[3, '2026-01-01', null]]));
 
     expect(trailingVacantDays(april, [a, b])).toBe(10);

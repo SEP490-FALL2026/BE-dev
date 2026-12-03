@@ -75,7 +75,7 @@ describe('SharedPoolLineFactsService: vacancy of a line (budget-lite H4)', () =>
   it('reads the Claude Team example of April: 3 free at month end, 30 days vacant, idle cost 1.5m, 25 %', async () => {
     const seats = [...Array.from({ length: 7 }, (_, i) => seat(i)), seat(7, '2026-04-16')];
 
-    const [line] = await build(seats).linesOfMonth('2026-04-01');
+    const [line] = await build(seats).reviewLinesOfMonth('2026-04-01');
 
     expect(line).toMatchObject({
       planId: 'plan-1',
@@ -92,7 +92,7 @@ describe('SharedPoolLineFactsService: vacancy of a line (budget-lite H4)', () =>
   it('counts a seat held until the first day of the next month as held all month', async () => {
     const seats = Array.from({ length: 10 }, (_, i) => seat(i, '2026-05-01'));
 
-    const [line] = await build(seats).linesOfMonth('2026-04-01');
+    const [line] = await build(seats).reviewLinesOfMonth('2026-04-01');
 
     expect(line).toMatchObject({ vacantSeatsAtMonthEnd: 0, trailingVacantDays: 0, endedSeats: [] });
   });
