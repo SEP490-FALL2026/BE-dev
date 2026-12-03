@@ -1,3 +1,4 @@
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import request from 'supertest';
 import { ProvisioningDecisionService } from '../../../src/modules/licensing/provisioning/tasks/provisioning-decision.service';
 import { ProvisioningGrantService } from '../../../src/modules/licensing/provisioning/tasks/provisioning-grant.service';
@@ -242,7 +243,16 @@ describe('the grant of a seat and the work on a task: the department of the seat
           (event) => event.action === 'PROVISIONING_TASK.CLAIMED' && event.actor_app_user_id === selfAccount.appUserId,
         );
         expect(claimed?.after).toMatchObject({ selfExecuted: true });
-        await h.complete(task.id, { evidence: 'đã làm cho chính mình' }, selfAccount).expect(200);
+        await h
+          .complete(
+            task.id,
+            {
+              evidence: 'đã làm cho chính mình',
+              evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, selfAccount)],
+            },
+            selfAccount,
+          )
+          .expect(200);
       } finally {
         await putInCharge(h, h.seed.departmentId);
       }

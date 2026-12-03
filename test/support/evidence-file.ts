@@ -28,6 +28,17 @@ export async function insertPendingEvidence(sql: Client, input: PendingEvidence)
   return (await insertPendingFiles(sql, input, 1))[0];
 }
 
+export function insertProvisioningEvidenceFor(
+  harness: { ctx: { sql: Client }; seed: { organizationId: string } },
+  account: Account,
+): Promise<string> {
+  return insertPendingEvidence(harness.ctx.sql, {
+    organizationId: harness.seed.organizationId,
+    appUserId: account.appUserId,
+    purpose: 'PROVISIONING_EVIDENCE',
+  });
+}
+
 /** Each test database owns its pool. Refills replace only the IDs handed out since the last test. */
 export class EvidencePool {
   private readonly accounts = new Map<string, Map<EvidenceFixturePurpose, string[]>>();

@@ -1,3 +1,4 @@
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
@@ -523,7 +524,17 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
 
       await putInCharge(h, h.seed.departmentId, ownEmployee);
       try {
-        await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'x' }, own).expect(200);
+        await h
+          .revoked(
+            taskId,
+            {
+              completion: 'ACCOUNT_REMOVED',
+              evidence: 'x',
+              evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, own)],
+            },
+            own,
+          )
+          .expect(200);
       } finally {
         await putInCharge(h, h.seed.departmentId);
       }

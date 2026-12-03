@@ -1,3 +1,4 @@
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
 import { nthWorkingDayFrom } from '../../../src/core/working-days';
@@ -79,7 +80,17 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
     ).rows.map((row) => row.id);
   const finish = async (taskId: string, by: ApiAccount): Promise<void> => {
     await h.claim(taskId, by).expect(200);
-    await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'đã xóa tài khoản' }, by).expect(200);
+    await h
+      .revoked(
+        taskId,
+        {
+          completion: 'ACCOUNT_REMOVED',
+          evidence: 'đã xóa tài khoản',
+          evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, by)],
+        },
+        by,
+      )
+      .expect(200);
   };
 
   /** A departure blocked now whose person holds a K2 seat, the account locked and the rights opened for the IT Admin: the tasks exist and wait. */

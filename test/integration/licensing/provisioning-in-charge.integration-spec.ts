@@ -1,3 +1,4 @@
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
@@ -121,7 +122,13 @@ describe('provisioning in-charge, substitute, self-execution, and scope rules (i
         });
 
         await h.claim(created.id, itB).expect(200);
-        await h.complete(created.id, { evidence: 'Done by substitute' }, itB).expect(200);
+        await h
+          .complete(
+            created.id,
+            { evidence: 'Done by substitute', evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, itB)] },
+            itB,
+          )
+          .expect(200);
         const events = await h.auditEvents('ProvisioningTask', created.id);
         expect(events.at(-1)?.after).toMatchObject({ status: 'COMPLETED', bySubstitute: true });
       } finally {
@@ -211,7 +218,13 @@ describe('provisioning in-charge, substitute, self-execution, and scope rules (i
         departmentId: selfDept.id,
       });
 
-      await h.complete(task.id, { evidence: 'Self provisioned' }, selfAccount).expect(200);
+      await h
+        .complete(
+          task.id,
+          { evidence: 'Self provisioned', evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, selfAccount)] },
+          selfAccount,
+        )
+        .expect(200);
       const events = await h.auditEvents('ProvisioningTask', task.id);
       expect(events.at(-1)?.after).toMatchObject({ status: 'COMPLETED', selfExecuted: true });
 
@@ -241,7 +254,13 @@ describe('provisioning in-charge, substitute, self-execution, and scope rules (i
       });
       // H18: defaultResponsibleEmployeeId prefers substitute over inCharge
       expect(grantTask.defaultResponsibleEmployeeId).toBe(minhEmployee);
-      await h.complete(grantTask.id, { evidence: 'Granted before leaving' }, ha).expect(200);
+      await h
+        .complete(
+          grantTask.id,
+          { evidence: 'Granted before leaving', evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, ha)] },
+          ha,
+        )
+        .expect(200);
 
       // Leaver no longer has placement on today (closed before today)
       await h.ctx.sql.query(
@@ -320,7 +339,15 @@ describe('provisioning in-charge, substitute, self-execution, and scope rules (i
 
     const takenByHa = taskOf(await h.claim(task.id, ha).expect(200));
     expect(takenByHa.claimedBy).toBe(ha.appUserId);
-    const done = taskOf(await h.complete(task.id, { evidence: 'Completed by Ha' }, ha).expect(200));
+    const done = taskOf(
+      await h
+        .complete(
+          task.id,
+          { evidence: 'Completed by Ha', evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, ha)] },
+          ha,
+        )
+        .expect(200),
+    );
     expect(done.status).toBe('COMPLETED');
   });
 });

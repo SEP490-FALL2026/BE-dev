@@ -1,3 +1,4 @@
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { ItCoverageSweepService } from '../../../src/modules/identity-access/it-coverage/it-coverage-sweep.service';
@@ -305,7 +306,17 @@ describe('unplaced-work IT Admin designations across offboarding, revocation, re
     ).toContain(revTaskId);
 
     await h.claim(revTaskId, itB.account).expect(200);
-    await h.revoked(revTaskId, { completion: 'ACCOUNT_REMOVED', evidence: 'Seat removed' }, itB.account).expect(200);
+    await h
+      .revoked(
+        revTaskId,
+        {
+          completion: 'ACCOUNT_REMOVED',
+          evidence: 'Seat removed',
+          evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, itB.account)],
+        },
+        itB.account,
+      )
+      .expect(200);
     const revAudit = await h.auditEvents('ProvisioningTask', revTaskId);
     expect(revAudit.at(-1)?.after).toMatchObject({ status: 'COMPLETED', bySubstitute: true });
     expect(await designationEndCause(revDesignation.id)).toMatchObject({ end_cause: 'WORK_CLOSED' });
