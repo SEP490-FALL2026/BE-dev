@@ -233,19 +233,19 @@ export const SPEND_STATES: DemoRequestScenario[] = [
   r({
     key: 'R18',
     requester: 'NV-DES1',
-    plan: 'gws-business-standard',
+    plan: 'github-team',
     termMonths: null,
     target: 'RESERVE_UNCONFIRMED',
-    reason: 'Dùng chung lịch và tài liệu với đối tác bên ngoài trong dự án thiết kế chung.',
+    reason: 'Lưu mã nguồn mẫu giao diện và phiên bản tài nguyên thiết kế của phòng.',
     summary: 'Dùng dự phòng, chờ trưởng phòng xác nhận.',
   }),
   r({
     key: 'R20',
     requester: 'NV-DES2',
-    plan: 'github-team',
+    plan: 'gws-business-standard',
     termMonths: null,
     target: 'BLOCKED',
-    reason: 'Lưu mã nguồn mẫu giao diện và phiên bản tài nguyên thiết kế của phòng.',
+    reason: 'Dùng chung lịch và tài liệu với đối tác bên ngoài trong dự án thiết kế chung.',
     summary: 'Kiểm ngân sách BLOCKED (vượt dự phòng): Request ở lại hàng của trưởng phòng.',
   }),
   r({
