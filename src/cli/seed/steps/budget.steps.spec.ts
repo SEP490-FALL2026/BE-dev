@@ -70,17 +70,22 @@ describe('budget.year and budget.next-year (T9b)', () => {
     return posts.find((post) => post.path === '/budget-versions')!.body;
   };
 
-  it('asks Finance for the reserve a tight department needs, with a reason that starts with the tag of the dataset; ENG asks none', async () => {
+  it('types the reserve of a version as an amount: a tight department at its own share, ENG at the share its fixture names, both with a reason that starts with the tag of the dataset (budget-lite H1)', async () => {
     const fin = await run('FIN');
     const plan = tightPlanFor(F, 'FIN', '2026-11-17')!;
 
-    expect(fin).toMatchObject({ proposalId: 'proposal-1', reservePercent: plan.reservePercent });
+    expect(fin).toMatchObject({
+      proposalId: 'proposal-1',
+      reserve: { amount: String(Math.round((plan.base * plan.reservePercent) / 100)) },
+    });
+    expect(fin).not.toHaveProperty('reservePercent');
     expect(String(fin.reserveReason).startsWith('[W8-RESERVE]')).toBe(true);
     expect(fin.base).toEqual({ amount: String(plan.base) });
     const eng = await run('ENG');
 
+    expect(eng).toMatchObject({ reserve: { amount: '6300000' } });
     expect(eng).not.toHaveProperty('reservePercent');
-    expect(eng).not.toHaveProperty('reserveReason');
+    expect(String(eng.reserveReason).startsWith('[W8-RESERVE]')).toBe(true);
   });
 
   it('submits all proposals and drafts across departments while OPEN, locks the cycle once and for good before the drafts are sent, then decides in the cycle that stays locked', async () => {

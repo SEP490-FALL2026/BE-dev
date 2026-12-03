@@ -21,6 +21,7 @@ import { OrganizationChangeSweeper } from '../../../src/modules/organization/cha
 import { LeaveReturnSweeper } from '../../../src/modules/personnel/leave/leave-return.job';
 import { NoticeOverdueSweeper } from '../../../src/modules/personnel/notice/notice-overdue.job';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
+import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
 import {
   adminUrl,
@@ -121,6 +122,7 @@ async function seedInto(database: DisposableDatabase): Promise<void> {
       },
       secrets: { superAdminPassword: SEED_PASSWORD, demoAccountPassword: FLOW_DEMO_PASSWORD },
       accounts: demo.get(DemoAccountsApi),
+      stockTasks: demo.get(LocalDemoStockIdleTaskApi),
     });
     if ('refused' in outcome) throw new Error(`The seed was refused: ${outcome.refused}`);
     const problems = outcome.report.steps.filter((step) => step.status !== 'done' && step.status !== 'present');

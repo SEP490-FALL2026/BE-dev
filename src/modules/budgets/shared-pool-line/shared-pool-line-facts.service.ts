@@ -4,6 +4,7 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { SeatLedgerApi, type SubscriptionLineRecord } from '../../catalog/public/seat-ledger.api';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import type { PoolAdjustmentWindows, SubscriptionPurchaseFacts } from '../../catalog/public/subscription-period.types';
+import { adjustmentPointOf } from '../../catalog/public/subscription-obligation.policy';
 import { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-month.api';
 import type { PriorLineLockedTarget, SeatOfMonth } from '../../licensing/public/licensing-seat-month.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
@@ -15,11 +16,15 @@ import {
   type IdleCostByLabel,
 } from './shared-pool-line-label.policy';
 import {
+  activeMonthDates,
+  countHeldOnDay,
   isEligiblePoolPeriod,
   poolPeriodMonthCost,
+  trailingVacantDays,
   unallocatedMinorOf,
   type PoolLineFlag,
   type PoolPeriodSpec,
+  type VacancyLine,
 } from './shared-pool-line.policy';
 import { SharedPoolLineRepo, type SubscriptionInvoiceVariance } from './shared-pool-line.repo';
 
@@ -43,6 +48,21 @@ export interface SharedPoolLineDetail {
   flags: PoolLineFlag[];
   ratioPercent: string;
   exceedsIdleRatioThreshold: boolean;
+}
+
+/** A pool line with what the stock review of a month adds (budget-lite H4). */
+export interface SharedPoolReviewLine extends SharedPoolLineDetail {
+  planId: string;
+  /** Seats bought and not held on the last day of the month, over every line. */
+  vacantSeatsAtMonthEnd: number;
+  /** Days in a row up to the last day of the month with a seat free beyond the vendor minimum; within the month only. */
+  trailingVacantDays: number;
+  /** The vendor minimums of the lines together; null when no line has one. */
+  vendorMinimumSeats: number | null;
+  /** The deadline of the point of adjustment of the period running today. */
+  nextAdjustmentOn: BusinessDate | null;
+  /** The seats of the subscription that ended within the month, `endedOn` being the first day no longer held. */
+  endedSeats: { assignmentId: string; endedOn: BusinessDate }[];
 }
 
 export interface YearSharedPoolFigures {
@@ -113,6 +133,58 @@ function resolveLineQNext(input: PeriodCostInput, line: SubscriptionLineRecord, 
   return hasRenewedSibling ? 0 : null;
 }
 
+function effectiveMinimumOf(input: PeriodCostInput, line: SubscriptionLineRecord, singleLine: boolean): number | null {
+  return line.minimumSeats ?? (singleLine ? input.fact.vendorMinimumSeats : null);
+}
+
+function vacancyLineOf(period: PoolPeriodSpec, minimumSeats: number | null, held: readonly SeatOfMonth[]): VacancyLine {
+  return {
+    purchasedOn: (day) =>
+      (period.startDate !== null && day < period.startDate) ||
+      (period.endExclusive !== null && day >= period.endExclusive)
+        ? null
+        : (period.dailySeats?.get(day) ?? period.purchasedQuantity),
+    minimumSeats,
+    held,
+  };
+}
+
+function vacancyOf(input: PeriodCostInput & { today: BusinessDate }) {
+  const activeLines = input.lines.filter((line) => line.closedReason !== 'REMOVED');
+  const lines =
+    activeLines.length === 0
+      ? [vacancyLineOf(input.fact, input.fact.vendorMinimumSeats, input.seats)]
+      : activeLines.map((line) =>
+          vacancyLineOf(
+            {
+              ...input.fact,
+              endExclusive: lineEndExclusiveOf(input.fact, line),
+              dailySeats: input.seatsMap.get(line.id),
+            },
+            effectiveMinimumOf(input, line, activeLines.length === 1),
+            input.seats.filter((seat) => seat.planId === line.planId),
+          ),
+        );
+  const days = activeMonthDates(input.month, null, null);
+  const lastDay = days[days.length - 1];
+  const minimums = lines.flatMap((line) => (line.minimumSeats === null ? [] : [line.minimumSeats]));
+
+  return {
+    vacantSeatsAtMonthEnd: lines.reduce(
+      (sum, line) => sum + Math.max(0, (line.purchasedOn(lastDay) ?? 0) - countHeldOnDay(line.held, lastDay)),
+      0,
+    ),
+    trailingVacantDays: trailingVacantDays(days, lines),
+    nextAdjustmentOn: adjustmentPointOf(input.fact, input.today, input.windows)?.deadline ?? null,
+    vendorMinimumSeats: minimums.length === 0 ? null : minimums.reduce((sum, seats) => sum + seats, 0),
+    endedSeats: input.seats.flatMap((seat) =>
+      seat.heldUntil !== null && seat.heldUntil <= lastDay
+        ? [{ assignmentId: seat.assignmentId, endedOn: seat.heldUntil }]
+        : [],
+    ),
+  };
+}
+
 function evaluateSingleLine(input: PeriodCostInput, line: SubscriptionLineRecord, singleLine: boolean) {
   const dailySeats = input.seatsMap.get(line.id);
   const linePeriod: PoolPeriodSpec = {
@@ -138,7 +210,7 @@ function evaluateSingleLine(input: PeriodCostInput, line: SubscriptionLineRecord
     {
       ...input.fact,
       ...linePeriod,
-      vendorMinimumSeats: line.minimumSeats ?? (singleLine ? input.fact.vendorMinimumSeats : null),
+      vendorMinimumSeats: effectiveMinimumOf(input, line, singleLine),
       qNext: resolveLineQNext(input, line, singleLine),
       windows: input.windows,
       missedSeats,
@@ -188,7 +260,8 @@ function buildLineDetail(input: {
   seatsMap: ReadonlyMap<string, ReadonlyMap<BusinessDate, number | null>>;
   priorTargets: readonly PriorLineLockedTarget[];
   nextLineQNextMap: ReadonlyMap<string, number>;
-}): SharedPoolLineDetail {
+  today: BusinessDate;
+}): SharedPoolReviewLine {
   const { fact, figure, variance } = input;
   const evaluated = evaluatePeriodCosts(input);
   const invoicedMinor = figure?.invoicedMinor ?? 0n;
@@ -200,6 +273,7 @@ function buildLineDetail(input: {
 
   return {
     subscriptionId: fact.subscriptionId,
+    planId: fact.planId,
     responsibleItAdminEmployeeId: fact.responsibleItAdminEmployeeId,
     paidMinor: evaluated.paidMinor,
     invoicedMinor,
@@ -223,6 +297,7 @@ function buildLineDetail(input: {
     flags: evaluated.flags,
     ratioPercent: evaluated.label.ratioPercent,
     exceedsIdleRatioThreshold: evaluated.label.exceedsIdleRatioThreshold,
+    ...vacancyOf(input),
   };
 }
 
@@ -242,7 +317,17 @@ export class SharedPoolLineFactsService {
   ) {}
 
   /** Shared-pool lines for `month`, sorted by subscription id, up to `limit`. */
-  async linesOfMonth(month: BusinessDate, only?: string, limit = 100, tx?: DbTx): Promise<SharedPoolLineDetail[]> {
+  linesOfMonth(month: BusinessDate, only?: string, limit = 100, tx?: DbTx): Promise<SharedPoolLineDetail[]> {
+    return this.reviewLinesOfMonth(month, only, limit, tx);
+  }
+
+  /** The same lines with the vacancy, the ends and the next point of adjustment the stock review reads. */
+  async reviewLinesOfMonth(
+    month: BusinessDate,
+    only?: string,
+    limit = 100,
+    tx?: DbTx,
+  ): Promise<SharedPoolReviewLine[]> {
     const { start, nextStart } = monthBoundsOf(month);
     const seatsOfMonth = await this.licensing.getSeatsOfMonth(month, tx, only);
     const org = await this.organizationReads.getOrganization(tx);
@@ -255,17 +340,8 @@ export class SharedPoolLineFactsService {
     const variances = org ? await this.poolRepo.invoiceVariancesBySubscriptionMonth(org.id, month, tx) : [];
     const candidateIds = collectCandidateIds(seatsOfMonth, chargeTotals, variances, only);
     if (candidateIds.length === 0) return [];
-    const candidateSet = new Set(candidateIds);
 
-    const eligible = (await this.periods.getPurchaseFacts(candidateIds, tx))
-      .filter(
-        (fact) =>
-          candidateSet.has(fact.subscriptionId) &&
-          isEligiblePoolPeriod({ ...fact, hasSeatOrRun: true }) &&
-          (only === undefined || fact.subscriptionId === only),
-      )
-      .sort((a, b) => a.subscriptionId.localeCompare(b.subscriptionId))
-      .slice(0, limit);
+    const eligible = await this.eligibleFacts(candidateIds, only, limit, tx);
     if (eligible.length === 0) return [];
 
     const eligibleIds = eligible.map((fact) => fact.subscriptionId);
@@ -288,6 +364,7 @@ export class SharedPoolLineFactsService {
     const seatsBySub = groupSeatsBySubscription(seatsOfMonth);
     const figureBySub = new Map(figures.map((row) => [row.subscriptionId, row]));
     const varianceBySub = new Map(variances.map((row) => [row.subscriptionId, row]));
+    const today = await this.organizationReads.businessToday(new Date(), tx);
 
     return eligible.map((fact) =>
       buildLineDetail({
@@ -302,8 +379,29 @@ export class SharedPoolLineFactsService {
         seatsMap,
         priorTargets,
         nextLineQNextMap,
+        today,
       }),
     );
+  }
+
+  /** The purchase facts of the candidates that belong in the pool lines, by subscription id, up to `limit`. */
+  private async eligibleFacts(
+    candidateIds: readonly string[],
+    only: string | undefined,
+    limit: number,
+    tx?: DbTx,
+  ): Promise<SubscriptionPurchaseFacts[]> {
+    const candidates = new Set(candidateIds);
+
+    return (await this.periods.getPurchaseFacts(candidateIds, tx))
+      .filter(
+        (fact) =>
+          candidates.has(fact.subscriptionId) &&
+          isEligiblePoolPeriod({ ...fact, hasSeatOrRun: true }) &&
+          (only === undefined || fact.subscriptionId === only),
+      )
+      .sort((a, b) => a.subscriptionId.localeCompare(b.subscriptionId))
+      .slice(0, limit);
   }
 
   private async readLineLedgerAndTargets(

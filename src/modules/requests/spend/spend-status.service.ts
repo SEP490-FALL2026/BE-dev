@@ -21,6 +21,9 @@ export interface SpendStatusView {
   overBy: { minor: bigint; currency: string } | null;
   /** What the spending approver wrote when they refused it. */
   refusalReason: string | null;
+  /** What the first check took from the reserve, with the cap it was judged against (budget-lite H2); null when it took nothing. */
+  reserveDraw: { minor: bigint; currency: string } | null;
+  reserveDrawCap: { minor: bigint; currency: string } | null;
 }
 
 export type QueuedCheck = Pick<
@@ -33,6 +36,8 @@ const status = (stage: SpendStage, rest: Partial<SpendStatusView> = {}): SpendSt
   blockedReasons: [],
   overBy: null,
   refusalReason: null,
+  reserveDraw: null,
+  reserveDrawCap: null,
   ...rest,
 });
 
@@ -71,6 +76,26 @@ export function queuedStatusFor(check: QueuedCheck | null, latestSpendReturnAt: 
   return queuedStatus(check, returnedAfterCheck);
 }
 
+/** Who a view of a request is made for. */
+export interface SpendStatusReader {
+  employeeId: string;
+  roles: readonly string[];
+  /** The reader heads the department the request was sent from. */
+  headsRequestDepartment?: boolean;
+}
+
+const BUDGET_ROLES: readonly string[] = ['SPENDING_APPROVER', 'FINANCE'];
+
+/**
+ * Who reads what a request takes from the reserve and its cap on the request itself (budget-lite SPEC §3.2): the one who asked, the head of
+ * its department, the spending approver and Finance. Not an IT Admin, who never reads a figure of a budget (`QĐ-82m` `INF-06`), nor a
+ * person the request is for, whatever other department they head.
+ */
+const readsReserveFigures = (reader: SpendStatusReader, request: Pick<AccessRequestRecord, 'requesterEmployeeId'>) =>
+  reader.employeeId === request.requesterEmployeeId ||
+  reader.headsRequestDepartment === true ||
+  reader.roles.some((role) => BUDGET_ROLES.includes(role));
+
 @Injectable()
 export class SpendStatusService {
   constructor(
@@ -89,7 +114,21 @@ export class SpendStatusService {
     });
   }
 
-  async of(request: AccessRequestRecord): Promise<SpendStatusView | null> {
+  /** `reader` is who the view is made for; without one (a view after an action, or only the stage) no figure of the reserve is read. */
+  async of(request: AccessRequestRecord, reader?: SpendStatusReader): Promise<SpendStatusView | null> {
+    const view = await this.stageOf(request);
+    if (!view || !reader || !readsReserveFigures(reader, request)) return view;
+    const draw = (await this.checks.latestSubmissionDraws([request.id])).get(request.id);
+    if (!draw) return view;
+
+    return {
+      ...view,
+      reserveDraw: { minor: draw.drawMinor, currency: draw.currency },
+      reserveDrawCap: { minor: draw.capMinor, currency: draw.currency },
+    };
+  }
+
+  private async stageOf(request: AccessRequestRecord): Promise<SpendStatusView | null> {
     if (!hasSpendStep(request.policy)) return null;
 
     switch (request.state) {

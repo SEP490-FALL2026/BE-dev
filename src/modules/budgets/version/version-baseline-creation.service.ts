@@ -40,8 +40,6 @@ export class VersionBaselineCreationService {
     input: Extract<VersionBodyDto, { source: 'BASELINE' }>,
   ): Promise<VersionWire> {
     this.facts.requireFinance(actor);
-    const defaultPercent = await this.facts.reserveDefaultPercent();
-
     return this.runner.run(async (tx) => {
       // One day for the whole use case: the check and the lines must not see two days if the transaction crosses midnight.
       const today = await this.facts.today(new Date(), tx);
@@ -55,7 +53,7 @@ export class VersionBaselineCreationService {
       if (inFlight) throw new BudgetVersionInFlightError(inFlight.id);
 
       const carriedOverMinor = await this.figures.carriedOverOf(input.costCenterId, input.year, tx);
-      const figures = await this.figures.figures(tx, allowed.currency, { ...input, defaultPercent, carriedOverMinor });
+      const figures = await this.figures.figures(tx, allowed.currency, { ...input, carriedOverMinor });
       const organizationId = await this.facts.organizationId(tx);
       const id = await this.versions.insert(tx, {
         organizationId,

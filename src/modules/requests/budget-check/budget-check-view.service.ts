@@ -71,6 +71,7 @@ export class BudgetCheckViewService {
   private async checkWire(check: CheckRecord, nextYearBudget: CheckWire['nextYearBudget']): Promise<CheckWire> {
     const money = await this.formatter(check.currency);
     const optional = (minor: bigint | null) => (minor === null ? null : money(minor));
+    const draw = (await this.checks.latestSubmissionDraws([check.requestId])).get(check.requestId);
     // A check made before the three outcomes says only its code: within the budget, or not.
     const outcome =
       check.outcome ??
@@ -85,6 +86,8 @@ export class BudgetCheckViewService {
       blockedReasons: check.blockReasons,
       overBaseBy: optional(check.overBaseByMinor),
       overBy: optional(check.overByMinor),
+      reserveDraw: optional(draw?.drawMinor ?? null),
+      reserveDrawCap: optional(draw?.capMinor ?? null),
       primaryCode: codesOf(check)[0] ?? null,
       bindingTotal: money(check.bindingTotalMinor),
       yearCount: check.years.length,

@@ -29,8 +29,9 @@ export class SpendApprovalQueueFactsService {
   async load(rows: OpenSpendRows): Promise<QueueLookups> {
     const requestIds = rows.map((row) => row.requestId);
     const planIds = [...new Set(rows.map((row) => row.request.planId).filter((id): id is string => id !== null))];
-    const [checks, batches, plans, people, units, centers, due, nextYear, ticketRefs] = await Promise.all([
+    const [checks, draws, batches, plans, people, units, centers, due, nextYear, ticketRefs] = await Promise.all([
       this.checks.latestOf(requestIds),
+      this.checks.latestSubmissionDraws(requestIds),
       this.batches.latestBatchOf(requestIds),
       planIds.length === 0 ? Promise.resolve([]) : this.catalog.getPlanSummaries(planIds),
       this.wireView.people(
@@ -59,6 +60,6 @@ export class SpendApprovalQueueFactsService {
       this.tickets.refsOf(requestIds),
     ]);
 
-    return { checks, batches, plans, people, units, centers, due, nextYear, ticketRefs };
+    return { checks, draws, batches, plans, people, units, centers, due, nextYear, ticketRefs };
   }
 }

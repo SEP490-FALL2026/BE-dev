@@ -72,6 +72,14 @@ export class RequestReadAccessService {
     });
   }
 
+  /** Whether the caller heads the department today (a head reads figures of the budget of their own department only). */
+  async heads(actor: AuthenticatedPrincipal, departmentId: string): Promise<boolean> {
+    if (!actor.roles.includes('MANAGER')) return false;
+    const headed = await this.organizationReads.getHeadedDepartment(actor.employeeId);
+
+    return headed?.departmentId === departmentId;
+  }
+
   /** Returns the IDs of the records visible to `actor` under `accessOf`. */
   async visibleItemIds(
     actor: AuthenticatedPrincipal,

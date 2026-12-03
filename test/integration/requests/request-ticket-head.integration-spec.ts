@@ -135,8 +135,8 @@ describe('POST /api/v1/request-tickets head one-step routing (§7.3 & §11.3 #4,
     expect(Number(rows[0].count)).toBe(0);
   });
 
-  it('§7.3 F: base 2M + reserve 1.5M passes #1 in base, #2 using reserve, and blocks #3 Slack (500k)', async () => {
-    const { head } = await fundedHeadUnit(2_000_000n, 1_500_000n);
+  it('§7.3 F: base 3.4M + reserve 0.5M passes #1 in base, #2 using the reserve within its cap, and blocks #3 Slack (500k)', async () => {
+    const { head } = await fundedHeadUnit(3_400_000n, 500_000n);
 
     const resF = await postTicket(head.account, [
       { planId: world.plans.miro, businessReason: 'Miro 2M base', termMonths: 4 },

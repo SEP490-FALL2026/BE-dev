@@ -3,7 +3,7 @@ import { Page, pageOf } from '../../../core/application/pagination';
 import { formatAmount as formatMinor } from '../../../core/money/money';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { CatalogApi } from '../../catalog/public/catalog.api';
-import { BudgetCheckRepo } from '../spend/budget-check.repo';
+import { BudgetCheckRepo, type SubmissionDraw } from '../spend/budget-check.repo';
 import { SpendQueueOutcomeService } from './spend-queue-outcome.service';
 import { SlaQueueAgeService } from '../sla/sla-queue-age.service';
 import { SpendHeadService } from './spend-head.service';
@@ -41,8 +41,9 @@ export class SpendQueueService {
     const { rows, total } = await this.found.queuePage(departmentId, (query.page - 1) * query.pageSize, query.pageSize);
     const ids = rows.map((row) => row.id);
     const planIds = [...new Set(rows.map((row) => row.planId).filter((id): id is string => id !== null))];
-    const [checks, plans, people, units, ages, expected, replyAndReturnFacts] = await Promise.all([
+    const [checks, draws, plans, people, units, ages, expected, replyAndReturnFacts] = await Promise.all([
       this.checks.latestOf(ids),
+      this.checks.latestSubmissionDraws(ids),
       planIds.length === 0 ? Promise.resolve([]) : this.catalog.getPlanSummaries(planIds),
       this.wireView.people(
         rows.flatMap((row) => [
@@ -85,6 +86,7 @@ export class SpendQueueService {
           now?.overByMinor == null
             ? null
             : { amount: formatMinor(now.overByMinor, units.get(now.currency) ?? 2), currency: now.currency },
+        ...queueReserveDrawFields(draws.get(row.id), units),
         readyToSubmit: priced,
         updatedAt: row.updatedAt.toISOString(),
         queuedAt: row.spendQueuedAt?.toISOString() ?? null,
@@ -101,6 +103,19 @@ export class SpendQueueService {
 
 function queueSpendStatus(check: QueuedCheck | null, requestId: string, latestSpendReturns: ReadonlyMap<string, Date>) {
   return queuedStatusFor(check, latestSpendReturns.get(requestId) ?? null);
+}
+
+function queueReserveDrawFields(
+  draw: SubmissionDraw | undefined,
+  units: ReadonlyMap<string, number>,
+): Pick<QueueItemWire, 'reserveDraw' | 'reserveDrawCap'> {
+  if (!draw) return { reserveDraw: null, reserveDrawCap: null };
+  const money = (minor: bigint) => ({
+    amount: formatMinor(minor, units.get(draw.currency) ?? 2),
+    currency: draw.currency,
+  });
+
+  return { reserveDraw: money(draw.drawMinor), reserveDrawCap: money(draw.capMinor) };
 }
 
 function queueTicketAndReplyFields(

@@ -6,6 +6,7 @@ import { runSeed } from '../../../src/cli/seed/seed-run';
 import type { SeedCommandArguments } from '../../../src/cli/seed/seed.arguments';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
+import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, type HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
 
@@ -48,6 +49,7 @@ describe('seed bootstrap from an empty database (integration, real API and Postg
       args: args(allowBootstrap),
       secrets: { ...secrets, superAdminPassword: password },
       accounts: demo.get(DemoAccountsApi),
+      stockTasks: demo.get(LocalDemoStockIdleTaskApi),
       bootstrap,
     });
 
