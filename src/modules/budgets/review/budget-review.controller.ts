@@ -11,6 +11,10 @@ import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-
 import { RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import {
+  CONFIRMATION_ERROR_EXAMPLES,
+  toConfirmationApiException,
+} from '../../identity-access/public/confirmation.http-errors';
 import { BudgetReviewQueryService } from './budget-review-query.service';
 import { BudgetReviewSignatureService } from './budget-review-signature.service';
 import { BudgetReviewSnapshotService } from './budget-review-snapshot.service';
@@ -22,6 +26,7 @@ import {
   ReviewPeriodListResponseDto,
   ReviewPeriodQueryDto,
   ReviewPeriodResponseDto,
+  ReviewSigningChallengeResponseDto,
   SignReviewPeriodBodyDto,
 } from './budget-review.dto';
 import { BUDGET_REVIEW_ERROR_EXAMPLES as EXAMPLES, toBudgetReviewApiException } from './budget-review.http-errors';
@@ -152,13 +157,59 @@ export class BudgetReviewController {
       throw toBudgetReviewApiException(error);
     }
   }
+
+  @Post(':id/confirmation-challenges')
+  @RequireRoles('FINANCE')
+  @ApiOperation({
+    operationId: 'budgetReviewPeriodSignChallengeCreate',
+    summary: 'Send the code that signs a review period',
+  })
+  @ApiSuccessResponse(ReviewSigningChallengeResponseDto, {
+    status: HttpStatus.CREATED,
+    message: 'BUDGET_REVIEW.SIGNING_CODE_SENT',
+    description:
+      'First step of signing, with no body: a 6-digit code is sent to the login email of the Finance who asks, for this period only. Show `statement.text` with a box to accept it and the field for the code, then call POST /budget-review-periods/{id}/signature with `challengeId`, `code`, `statementVersion` (`statement.version`) and `statementAccepted: true`. The code is good until `expiresAt` (10 minutes) and for 5 attempts; another one can be asked from `resendAvailableAt` (60 seconds, at most 5 an hour for the period and 20 an hour for the account), and it replaces the one before.',
+  })
+  @ApiErrorResponses(
+    ...AUTH_ERRORS,
+    {
+      status: HttpStatus.FORBIDDEN,
+      description: 'Only Finance signs a review period.',
+      examples: [FORBIDDEN_EXAMPLE],
+    },
+    NOT_FOUND,
+    {
+      status: HttpStatus.CONFLICT,
+      description:
+        'The period was signed already (BUDGET_REVIEW.ALREADY_SIGNED), or the account has no login email to send a code to (CONFIRMATION.NO_LOGIN_EMAIL).',
+      examples: [EXAMPLES.ALREADY_SIGNED, CONFIRMATION_ERROR_EXAMPLES.NO_LOGIN_EMAIL],
+    },
+    {
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      description: 'The id is invalid (VALIDATION_ERROR).',
+      examples: [VALIDATION_EXAMPLE],
+    },
+    {
+      status: HttpStatus.TOO_MANY_REQUESTS,
+      description: 'Too many codes were asked (CONFIRMATION.RATE_LIMITED, `details.retryAfterSeconds`).',
+      examples: [CONFIRMATION_ERROR_EXAMPLES.RATE_LIMITED],
+    },
+  )
+  async issueSigningCode(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: ReviewPeriodIdParamDto) {
+    try {
+      return await this.signatures.issueSigningCode(actor, params.id);
+    } catch (error) {
+      throw toConfirmationApiException(error) ?? toBudgetReviewApiException(error);
+    }
+  }
+
   @Post(':id/signature')
   @RequireRoles('FINANCE')
-  @ApiOperation({ operationId: 'budgetReviewPeriodSign', summary: 'Sign a month that was closed' })
+  @ApiOperation({ operationId: 'budgetReviewPeriodSign', summary: 'Sign a period that was closed with the code' })
   @ApiSuccessResponse(ReviewPeriodResponseDto, {
     message: 'BUDGET_REVIEW.SIGNED',
     description:
-      'Finance signs the period: who and when are kept and the period never changes again. Only Finance signs, not the spending approver. Signing locks no data: an invoice that comes later is read in the next month. The spending approver is told the summary of the month with how many Cost Centers have each light.',
+      'Finance signs the period with the code of POST /budget-review-periods/{id}/confirmation-challenges and the statement accepted: who and when are kept and the period never changes again. Only Finance signs, not the spending approver. Signing locks no data: an invoice that comes later is read in the next quarter. The spending approver is told the summary of the period with how many Cost Centers have each light. A refused signature signs nothing; a wrong code counts as one of its 5 attempts.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
@@ -175,8 +226,17 @@ export class BudgetReviewController {
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description: 'The id or the body is invalid (VALIDATION_ERROR).',
-      examples: [VALIDATION_EXAMPLE],
+      description:
+        'The id or the body is invalid, a field of the confirmation missing too (VALIDATION_ERROR); or the code does not sign: the statement is not accepted (CONFIRMATION.STATEMENT_NOT_ACCEPTED) or has changed (CONFIRMATION.STATEMENT_OUTDATED, `details.currentVersion`), the code is wrong (CONFIRMATION.CODE_INVALID, `details.attemptsLeft`), can no longer be used (CONFIRMATION.CODE_EXPIRED), is locked after 5 wrong attempts (CONFIRMATION.CODE_LOCKED) or was asked for another period (CONFIRMATION.SUBJECT_MISMATCH).',
+      examples: [
+        VALIDATION_EXAMPLE,
+        CONFIRMATION_ERROR_EXAMPLES.STATEMENT_NOT_ACCEPTED,
+        CONFIRMATION_ERROR_EXAMPLES.STATEMENT_OUTDATED,
+        CONFIRMATION_ERROR_EXAMPLES.CODE_INVALID,
+        CONFIRMATION_ERROR_EXAMPLES.CODE_EXPIRED,
+        CONFIRMATION_ERROR_EXAMPLES.CODE_LOCKED,
+        CONFIRMATION_ERROR_EXAMPLES.SUBJECT_MISMATCH,
+      ],
     },
   )
   async sign(
@@ -187,7 +247,7 @@ export class BudgetReviewController {
     try {
       return await this.signatures.sign(actor, params.id, body);
     } catch (error) {
-      throw toBudgetReviewApiException(error);
+      throw toConfirmationApiException(error) ?? toBudgetReviewApiException(error);
     }
   }
 }

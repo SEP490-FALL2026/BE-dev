@@ -2,12 +2,14 @@ import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
 import { nthWorkingDayFrom } from '../../../src/core/working-days';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
+import { BudgetReviewRepo } from '../../../src/modules/budgets/review/budget-review.repo';
 import {
   BudgetReviewPoolWatchService,
   type SharedPoolFigures,
 } from '../../../src/modules/budgets/review/budget-review-pool-watch.service';
 import { BudgetReviewReminderService } from '../../../src/modules/budgets/review/reminder/budget-review-reminder.service';
 import { OperatingParametersApi } from '../../../src/modules/operating-parameters/public/operating-parameters.api';
+import { reviewSigningFields } from '../../support/budget-review-signing';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import type { Unit } from '../../support/spend-harness';
@@ -42,10 +44,48 @@ describe('Finance signs a month closed and is reminded to close the next (integr
   const afterYear = () => `${h.year + 1}`;
   const closing = (body: Record<string, unknown>) =>
     request(h.server()).post('/api/v1/budget-review-periods').set(h.as(h.finance)).send(body);
-  const signing = (id: string, account: Parameters<typeof h.as>[0] = h.finance, body: Record<string, unknown> = {}) =>
+  const signing = (id: string, account: Parameters<typeof h.as>[0] = h.finance, body: object = {}) =>
     request(h.server()).post(`/api/v1/budget-review-periods/${id}/signature`).set(h.as(account)).send(body);
   const closed = async (month: number): Promise<PeriodWire> =>
     h.dataOf<PeriodWire>(await closing({ year: year(), month }).expect(201));
+  const askingCode = (id: string, account: Parameters<typeof h.as>[0] = h.finance) =>
+    request(h.server()).post(`/api/v1/budget-review-periods/${id}/confirmation-challenges`).set(h.as(account));
+  const errorOf = (response: { body: unknown }) =>
+    (response.body as { error: { code: string; details?: Record<string, unknown> } }).error;
+  const stateOf = async (id: string): Promise<string> =>
+    (await h.ctx.sql.query<{ state: string }>(`SELECT state FROM budget_review_periods WHERE id = $1`, [id])).rows[0]
+      .state;
+  const usedAt = async (challengeId: string): Promise<Date | null> =>
+    (
+      await h.ctx.sql.query<{ consumed_at: Date | null }>(
+        `SELECT consumed_at FROM confirmation_challenges WHERE id = $1`,
+        [challengeId],
+      )
+    ).rows[0].consumed_at;
+  /** A period of a month that is no quarter, as they were closed before only quarters were reviewed: it is signed with a code the same way. */
+  const monthClosedBefore = (month: number) => {
+    const repo = h.ctx.app.get(BudgetReviewRepo, { strict: false });
+
+    return h.ctx.app.get(TransactionRunner, { strict: false }).run((tx) =>
+      repo.insert(
+        tx,
+        {
+          organizationId: h.seed.organizationId,
+          year: year(),
+          month,
+          kind: 'MONTH',
+          currency: h.reporting,
+          snapshotByEmployeeId: h.finance.employeeId,
+          snapshotAt: new Date(),
+          companySpentMinor: 0n,
+          sharedPoolUnallocatedMinor: 0n,
+          sharedPoolReserveMinor: null,
+          annualCeilingMinor: null,
+        },
+        [],
+      ),
+    );
+  };
   const noticesOf = async (code: string): Promise<NoticeRow[]> =>
     (
       await h.ctx.sql.query<NoticeRow>(
@@ -71,9 +111,10 @@ describe('Finance signs a month closed and is reminded to close the next (integr
 
   it('Finance signs a period: who, when and the note are kept, the period is signed for good, and the spending approver is told how many Cost Centers have each light', async () => {
     const month = await closed(3);
+    const confirmation = await reviewSigningFields(h, month.id);
 
     const signed = h.dataOf<PeriodWire>(
-      await signing(month.id, h.finance, { note: 'Reviewed on the figures' }).expect(200),
+      await signing(month.id, h.finance, { note: 'Reviewed on the figures', ...confirmation }).expect(200),
     );
 
     expect(signed).toMatchObject({
@@ -93,15 +134,38 @@ describe('Finance signs a month closed and is reminded to close the next (integr
         Number(told[0].params.underCount),
     ).toBe(Object.values(month.lightCounts).reduce((sum, count) => sum + count, 0));
     expect(Object.keys(told[0].params).join(' ')).not.toMatch(/amount|budget|remaining/i);
+    const audit = await h.ctx.sql.query<{ after: Record<string, unknown> }>(
+      `SELECT after FROM audit_events WHERE action = 'BUDGET_REVIEW.PERIOD_SIGNED' AND resource_id = $1`,
+      [month.id],
+    );
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0].after).toMatchObject({ state: 'SIGNED', challengeId: confirmation.challengeId });
+    expect(String(audit.rows[0].after.verifiedEmail)).toContain('***@');
+    expect(await usedAt(confirmation.challengeId)).not.toBeNull();
   });
 
-  it('signs once: a second signature is a 409 and the first stays, and the period does not change', async () => {
+  it('AC-5: a wrong code signs nothing and its attempt is kept; the right one signs once, and a signed period asks for no other code', async () => {
     const month = await closed(6);
-    const first = h.dataOf<PeriodWire>(await signing(month.id).expect(200));
+    const confirmation = await reviewSigningFields(h, month.id);
+    const wrong = confirmation.code === '000000' ? '000001' : '000000';
 
-    const again = await signing(month.id, h.finance, { note: 'Again' }).expect(409);
+    const refused = await signing(month.id, h.finance, { ...confirmation, code: wrong }).expect(422);
 
-    expect((again.body as { error: { code: string } }).error.code).toBe('BUDGET_REVIEW.ALREADY_SIGNED');
+    expect(errorOf(refused)).toMatchObject({ code: 'CONFIRMATION.CODE_INVALID', details: { attemptsLeft: 4 } });
+    expect(await stateOf(month.id)).toBe('AWAITING_EXPLANATIONS');
+    const kept = await h.ctx.sql.query<{ attempts: number }>(
+      `SELECT attempts FROM confirmation_challenges WHERE id = $1`,
+      [confirmation.challengeId],
+    );
+    expect(kept.rows[0].attempts).toBe(1);
+    const notAccepted = await signing(month.id, h.finance, { ...confirmation, statementAccepted: false }).expect(422);
+    expect(errorOf(notAccepted).code).toBe('CONFIRMATION.STATEMENT_NOT_ACCEPTED');
+
+    const first = h.dataOf<PeriodWire>(await signing(month.id, h.finance, confirmation).expect(200));
+    const again = await signing(month.id, h.finance, { note: 'Again', ...confirmation }).expect(422);
+
+    expect(errorOf(again).code).toBe('CONFIRMATION.CODE_EXPIRED');
+    expect(errorOf(await askingCode(month.id).expect(409)).code).toBe('BUDGET_REVIEW.ALREADY_SIGNED');
     const row = await h.ctx.sql.query<{ note: string | null; signed_at: Date }>(
       `SELECT note, signed_at FROM budget_review_periods WHERE id = $1`,
       [month.id],
@@ -113,13 +177,44 @@ describe('Finance signs a month closed and is reminded to close the next (integr
     );
   });
 
-  it('QĐ-111ae: only Finance signs, not the spending approver, not a manager, and an id that is not a period is a 404', async () => {
+  it('QĐ-111ae, AC-5: only Finance signs, an id that is not a period is a 404, and the code of one period signs no other', async () => {
     const month = await closed(9);
+    const unknown = '00000000-0000-4000-8000-000000000000';
 
-    await signing(month.id, h.deciderOf()).expect(403);
-    await signing(month.id, a.head.account).expect(403);
-    await signing('00000000-0000-4000-8000-000000000000').expect(404);
-    expect(h.dataOf<PeriodWire>(await signing(month.id).expect(200)).kind).toBe('QUARTER');
+    for (const account of [h.deciderOf(), a.head.account]) {
+      await askingCode(month.id, account).expect(403);
+      await signing(month.id, account).expect(403);
+    }
+    expect(errorOf(await askingCode(unknown).expect(404)).code).toBe('BUDGET_REVIEW.NOT_FOUND');
+    const confirmation = await reviewSigningFields(h, month.id);
+    expect(errorOf(await signing(unknown, h.finance, confirmation).expect(404)).code).toBe('BUDGET_REVIEW.NOT_FOUND');
+    const june = await h.ctx.sql.query<{ id: string }>(
+      `SELECT id FROM budget_review_periods WHERE year = $1 AND month = 6`,
+      [year()],
+    );
+    const other = await signing(june.rows[0].id, h.finance, confirmation).expect(422);
+    expect(errorOf(other).code).toBe('CONFIRMATION.SUBJECT_MISMATCH');
+    expect(await stateOf(month.id)).toBe('AWAITING_EXPLANATIONS');
+
+    expect(h.dataOf<PeriodWire>(await signing(month.id, h.finance, confirmation).expect(200)).kind).toBe('QUARTER');
+  });
+
+  it('a month closed before is signed with a code the same way; a period signed in between is a 409 and the code is not used up', async () => {
+    const april = await monthClosedBefore(4);
+    const signed = await signing(april.id, h.finance, await reviewSigningFields(h, april.id)).expect(200);
+    expect(h.dataOf<PeriodWire>(signed)).toMatchObject({ kind: 'MONTH', state: 'SIGNED' });
+
+    const may = await monthClosedBefore(5);
+    const confirmation = await reviewSigningFields(h, may.id);
+    const repo = h.ctx.app.get(BudgetReviewRepo, { strict: false });
+    await h.ctx.app
+      .get(TransactionRunner, { strict: false })
+      .run((tx) => repo.sign(tx, may.id, { employeeId: h.finance.employeeId, at: new Date(), note: null }));
+
+    const late = await signing(may.id, h.finance, confirmation).expect(409);
+
+    expect(errorOf(late).code).toBe('BUDGET_REVIEW.ALREADY_SIGNED');
+    expect(await usedAt(confirmation.challengeId)).toBeNull();
   });
 
   /** The fifth working day of the month, the day the quarter before it is asked for. */

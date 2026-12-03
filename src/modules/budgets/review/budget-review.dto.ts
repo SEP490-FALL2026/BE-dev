@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { confirmationChallengeSchema, confirmationFieldsShape } from '../../identity-access/public/confirmation.types';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
@@ -45,6 +46,7 @@ export const signReviewPeriodBodySchema = z.strictObject({
     .max(2000)
     .optional()
     .meta({ description: 'What Finance writes on the minutes when it signs; optional.' }),
+  ...confirmationFieldsShape,
 });
 
 const person = z.strictObject({ employeeId: z.uuid(), employeeCode: z.string(), fullName: z.string() });
@@ -176,6 +178,9 @@ export class ReviewPeriodIdParamDto extends createZodDto(reviewPeriodIdParamSche
 export class SignReviewPeriodBodyDto extends createZodDto(signReviewPeriodBodySchema) {}
 
 export class ReviewPeriodResponseDto extends createZodDto(successEnvelopeSchema(periodSchema)) {}
+export class ReviewSigningChallengeResponseDto extends createZodDto(
+  successEnvelopeSchema(confirmationChallengeSchema),
+) {}
 export class ReviewPeriodListResponseDto extends createZodDto(
   successEnvelopeSchema(z.strictObject({ items: z.array(periodSchema), pagination })),
 ) {}

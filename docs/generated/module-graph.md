@@ -54,7 +54,7 @@ flowchart BT
   budgets -->|30| audit
   budgets -->|29| catalog
   budgets -->|2| finance
-  budgets -->|7| identity_access
+  budgets -->|11| identity_access
   budgets -->|11| licensing
   budgets -->|13| notifications
   budgets -->|5| operating_parameters

@@ -8,7 +8,13 @@ type RouteCodes = Readonly<Record<string, Partial<Record<RouteErrorStatus, reado
  */
 
 // L2 review
-const L2_REVIEW: RouteCodes = {};
+const L2_REVIEW: RouteCodes = {
+  budgetReviewPeriodSignChallengeCreate: {
+    '404': ['BUDGET_REVIEW.NOT_FOUND'],
+    '409': ['BUDGET_REVIEW.ALREADY_SIGNED', 'CONFIRMATION.NO_LOGIN_EMAIL'],
+    '429': ['CONFIRMATION.RATE_LIMITED'],
+  },
+};
 
 // L3 transfer
 const L3_TRANSFER: RouteCodes = {};

@@ -6,6 +6,7 @@ import { TransactionRunner } from '../../../src/infrastructure/database/transact
 import { BudgetReviewExplanationReminderService } from '../../../src/modules/budgets/review/budget-review-explanation-reminder.service';
 import { BudgetReviewRepo } from '../../../src/modules/budgets/review/budget-review.repo';
 import { OperatingParametersApi } from '../../../src/modules/operating-parameters/public/operating-parameters.api';
+import { reviewSigningFields } from '../../support/budget-review-signing';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import type { Unit } from '../../support/spend-harness';
@@ -319,7 +320,7 @@ describe('the heads of departments explain a quarterly review and Finance signs 
     await request(h.server())
       .post(`/api/v1/budget-review-periods/${quarter.id}/signature`)
       .set(h.as(h.finance))
-      .send({})
+      .send(await reviewSigningFields(h, quarter.id))
       .expect(200);
     const signed = await detail();
 

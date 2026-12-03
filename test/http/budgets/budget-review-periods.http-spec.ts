@@ -95,17 +95,48 @@ describe('the routes of the close of a month (e2e, no database)', () => {
       expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
     }
   });
+
+  /** The four fields of a confirmation, well formed: what they say is judged only once the database is read. */
+  const confirmation = { challengeId: ID, code: '123456', statementVersion: 'BR-SIGN-1', statementAccepted: true };
+  const askCode = (id: string, roles: string[] = ['FINANCE']) =>
+    request(app.getHttpServer()).post(`${PATH}/${id}/confirmation-challenges`).set('Authorization', as(roles));
+
   it('lets only Finance sign, and refuses an id that is not one, an empty note and a key it does not know, before reading anything', async () => {
     for (const roles of [['EMPLOYEE'], ['SPENDING_APPROVER'], ['MANAGER'], ['IT_ADMIN'], ['SUPER_ADMIN']]) {
       expect(bodyOf(await sign(ID, {}, roles).expect(403)).error.code).toBe('AUTHORIZATION.FORBIDDEN');
     }
     for (const response of [
-      await sign('not-an-id').expect(422),
-      await sign(ID, { note: '' }).expect(422),
-      await sign(ID, { note: 'x'.repeat(2001) }).expect(422),
-      await sign(ID, { unknown: 'x' }).expect(422),
+      await sign('not-an-id', confirmation).expect(422),
+      await sign(ID, { ...confirmation, note: '' }).expect(422),
+      await sign(ID, { ...confirmation, note: 'x'.repeat(2001) }).expect(422),
+      await sign(ID, { ...confirmation, unknown: 'x' }).expect(422),
     ]) {
       expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
     }
+  });
+
+  it('refuses a signature that misses a field of the confirmation or writes one badly (budget-review-v2 R4a)', async () => {
+    for (const body of [
+      {},
+      { note: 'Reviewed' },
+      { ...confirmation, challengeId: undefined },
+      { ...confirmation, code: undefined },
+      { ...confirmation, statementVersion: undefined },
+      { ...confirmation, statementAccepted: undefined },
+      { ...confirmation, challengeId: 'not-an-id' },
+      { ...confirmation, code: '12345' },
+      { ...confirmation, code: 'abcdef' },
+      { ...confirmation, statementAccepted: 'yes' },
+    ]) {
+      expect(bodyOf(await sign(ID, body).expect(422)).error.code).toBe('VALIDATION_ERROR');
+    }
+  });
+
+  it('lets only Finance ask for the code of a signature, and refuses an id that is not one', async () => {
+    await request(app.getHttpServer()).post(`${PATH}/${ID}/confirmation-challenges`).expect(401);
+    for (const roles of [['EMPLOYEE'], ['SPENDING_APPROVER'], ['MANAGER'], ['IT_ADMIN'], ['SUPER_ADMIN']]) {
+      expect(bodyOf(await askCode(ID, roles).expect(403)).error.code).toBe('AUTHORIZATION.FORBIDDEN');
+    }
+    expect(bodyOf(await askCode('not-an-id').expect(422)).error.code).toBe('VALIDATION_ERROR');
   });
 });

@@ -62793,6 +62793,225 @@
         "tags": ["budget-review-periods"]
       }
     },
+    "/api/v1/budget-review-periods/{id}/confirmation-challenges": {
+      "post": {
+        "operationId": "budgetReviewPeriodSignChallengeCreate",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
+        ],
+        "responses": {
+          "201": {
+            "description": "First step of signing, with no body: a 6-digit code is sent to the login email of the Finance who asks, for this period only. Show `statement.text` with a box to accept it and the field for the code, then call POST /budget-review-periods/{id}/signature with `challengeId`, `code`, `statementVersion` (`statement.version`) and `statementAccepted: true`. The code is good until `expiresAt` (10 minutes) and for 5 attempts; another one can be asked from `resendAvailableAt` (60 seconds, at most 5 an hour for the period and 20 an hour for the account), and it replaces the one before.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ReviewSigningChallengeResponseDto" },
+                    { "properties": { "message": { "example": "BUDGET_REVIEW.SIGNING_CODE_SENT" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance signs a review period.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The review period does not exist, or none of its Cost Centers is in the scope of the caller (BUDGET_REVIEW.NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET_REVIEW.NOT_FOUND": {
+                    "summary": "The review period does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_REVIEW.NOT_FOUND",
+                        "message": "The review period does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The period was signed already (BUDGET_REVIEW.ALREADY_SIGNED), or the account has no login email to send a code to (CONFIRMATION.NO_LOGIN_EMAIL).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "BUDGET_REVIEW.ALREADY_SIGNED": {
+                    "summary": "The review period was signed already.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "BUDGET_REVIEW.ALREADY_SIGNED",
+                        "message": "The review period was signed already.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CONFIRMATION.NO_LOGIN_EMAIL": {
+                    "summary": "Your account has no login email to send a code to.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.NO_LOGIN_EMAIL",
+                        "message": "Your account has no login email to send a code to.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The id is invalid (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many codes were asked (CONFIRMATION.RATE_LIMITED, `details.retryAfterSeconds`).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "CONFIRMATION.RATE_LIMITED": {
+                    "summary": "Too many codes were asked. Try again later.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.RATE_LIMITED",
+                        "message": "Too many codes were asked. Try again later.",
+                        "details": { "retryAfterSeconds": 60 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Send the code that signs a review period",
+        "tags": ["budget-review-periods"]
+      }
+    },
     "/api/v1/budget-review-periods/{id}/signature": {
       "post": {
         "operationId": "budgetReviewPeriodSign",
@@ -62805,7 +63024,7 @@
         },
         "responses": {
           "200": {
-            "description": "Finance signs the period: who and when are kept and the period never changes again. Only Finance signs, not the spending approver. Signing locks no data: an invoice that comes later is read in the next month. The spending approver is told the summary of the month with how many Cost Centers have each light.",
+            "description": "Finance signs the period with the code of POST /budget-review-periods/{id}/confirmation-challenges and the statement accepted: who and when are kept and the period never changes again. Only Finance signs, not the spending approver. Signing locks no data: an invoice that comes later is read in the next quarter. The spending approver is told the summary of the period with how many Cost Centers have each light. A refused signature signs nothing; a wrong code counts as one of its 5 attempts.",
             "content": {
               "application/json": {
                 "schema": {
@@ -62976,7 +63195,7 @@
             }
           },
           "422": {
-            "description": "The id or the body is invalid (VALIDATION_ERROR).",
+            "description": "The id or the body is invalid, a field of the confirmation missing too (VALIDATION_ERROR); or the code does not sign: the statement is not accepted (CONFIRMATION.STATEMENT_NOT_ACCEPTED) or has changed (CONFIRMATION.STATEMENT_OUTDATED, `details.currentVersion`), the code is wrong (CONFIRMATION.CODE_INVALID, `details.attemptsLeft`), can no longer be used (CONFIRMATION.CODE_EXPIRED), is locked after 5 wrong attempts (CONFIRMATION.CODE_LOCKED) or was asked for another period (CONFIRMATION.SUBJECT_MISMATCH).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -62989,6 +63208,74 @@
                         "code": "VALIDATION_ERROR",
                         "message": "Request validation failed.",
                         "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CONFIRMATION.STATEMENT_NOT_ACCEPTED": {
+                    "summary": "The statement has to be accepted.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.STATEMENT_NOT_ACCEPTED",
+                        "message": "The statement has to be accepted.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CONFIRMATION.STATEMENT_OUTDATED": {
+                    "summary": "The statement has changed since the code was sent. Ask for a new code.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.STATEMENT_OUTDATED",
+                        "message": "The statement has changed since the code was sent. Ask for a new code.",
+                        "details": { "currentVersion": "BT-EXEC-1" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CONFIRMATION.CODE_INVALID": {
+                    "summary": "The code is wrong.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.CODE_INVALID",
+                        "message": "The code is wrong.",
+                        "details": { "attemptsLeft": 4 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CONFIRMATION.CODE_EXPIRED": {
+                    "summary": "The code can no longer be used: it expired, was used or was replaced, or it is not for this act. Ask for a new code.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.CODE_EXPIRED",
+                        "message": "The code can no longer be used: it expired, was used or was replaced, or it is not for this act. Ask for a new code.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CONFIRMATION.CODE_LOCKED": {
+                    "summary": "The code is locked after 5 wrong attempts. Ask for a new code.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.CODE_LOCKED",
+                        "message": "The code is locked after 5 wrong attempts. Ask for a new code.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "CONFIRMATION.SUBJECT_MISMATCH": {
+                    "summary": "What is confirmed has changed since the code was sent. Ask for a new code.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "CONFIRMATION.SUBJECT_MISMATCH",
+                        "message": "What is confirmed has changed since the code was sent. Ask for a new code.",
                         "requestId": "req_example"
                       }
                     }
@@ -63052,7 +63339,7 @@
           }
         },
         "security": [{ "bearer": [] }],
-        "summary": "Sign a month that was closed",
+        "summary": "Sign a period that was closed with the code",
         "tags": ["budget-review-periods"]
       }
     },
@@ -141576,6 +141863,43 @@
         "required": ["success", "message", "messageText", "data"],
         "additionalProperties": false
       },
+      "ReviewSigningChallengeResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "challengeId": { "type": "string", "format": "uuid" },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "The code is refused from this instant."
+              },
+              "resendAvailableAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Another code for the same act can be asked from this instant."
+              },
+              "sentTo": { "type": "string", "description": "The address the code was sent to, masked." },
+              "statement": {
+                "type": "object",
+                "properties": { "version": { "type": "string" }, "text": { "type": "string" } },
+                "required": ["version", "text"],
+                "additionalProperties": false,
+                "description": "The sentence to show and to accept; send its version back with the code."
+              }
+            },
+            "required": ["challengeId", "expiresAt", "resendAvailableAt", "sentTo", "statement"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
       "SignReviewPeriodBodyDto": {
         "type": "object",
         "properties": {
@@ -141584,8 +141908,22 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 2000
-          }
+          },
+          "challengeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The challenge the code was asked with."
+          },
+          "code": { "type": "string", "pattern": "^\\d{6}$", "description": "The 6-digit code of the mail." },
+          "statementVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "The version of the statement that was shown (from the challenge)."
+          },
+          "statementAccepted": { "type": "boolean", "description": "True when the person accepts the statement." }
         },
+        "required": ["challengeId", "code", "statementVersion", "statementAccepted"],
         "additionalProperties": false
       },
       "ExplainLineBodyDto": {

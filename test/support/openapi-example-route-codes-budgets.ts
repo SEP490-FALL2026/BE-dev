@@ -116,6 +116,14 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     budgetReviewPeriodSign: {
       '404': ['BUDGET_REVIEW.NOT_FOUND'],
       '409': ['BUDGET_REVIEW.ALREADY_SIGNED'],
+      '422': [
+        'CONFIRMATION.STATEMENT_NOT_ACCEPTED',
+        'CONFIRMATION.STATEMENT_OUTDATED',
+        'CONFIRMATION.CODE_INVALID',
+        'CONFIRMATION.CODE_EXPIRED',
+        'CONFIRMATION.CODE_LOCKED',
+        'CONFIRMATION.SUBJECT_MISMATCH',
+      ],
     },
     budgetCycleDelete: {
       '404': ['BUDGET.CYCLE_NOT_FOUND'],
