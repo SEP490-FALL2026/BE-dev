@@ -12,7 +12,13 @@ import type { ProvisioningTaskRepo } from '../provisioning-task.repo';
 import type { RevocationReadRepo } from '../revocation-read.repo';
 import type { RevocationRecorder } from '../revocation-recorder.service';
 import { RevocationService } from '../revocation.service';
-import { RevocationTaskFactory } from './provisioning-revocation-open.service';
+import { REVOCATION_TASK_OPENED_SOURCES, RevocationTaskFactory } from './provisioning-revocation-open.service';
+
+describe('REVOCATION_TASK_OPENED_SOURCES', () => {
+  it('includes PLAN_SWITCH so IT Admins are notified when a plan-switch revocation opens', () => {
+    expect(REVOCATION_TASK_OPENED_SOURCES.has('PLAN_SWITCH')).toBe(true);
+  });
+});
 
 describe('RevocationService.open (noReopenAfterFailure)', () => {
   const tx = {} as DbTx;
