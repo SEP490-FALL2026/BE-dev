@@ -1,4 +1,5 @@
 import { DONG, type Money } from '../../../core/money/money';
+import { isOverReserveDrawCap, reserveDrawOf } from '../../../core/reserve-draw';
 
 /**
  * The check of the budget of a request (`US-06-12`, `FR-3.20`, `BR-MF1-06e..g`), as a pure judgement. It reads the figures it is given and
@@ -23,7 +24,7 @@ export type BudgetOutcome = 'WITHIN_BASE' | 'USES_RESERVE' | 'BLOCKED';
  * Why a request is blocked: every reason that applies is kept (`US-06-12` AC-9). The price is the quote of the proposal only: the plans have
  * no end date of their price in the model (S1-08), so `PRICE_EXPIRED` is about a quote that is no longer valid.
  */
-export type BlockReason = 'PRICE_EXPIRED' | 'NO_APPROVED_BUDGET' | 'OVER_RESERVE';
+export type BlockReason = 'PRICE_EXPIRED' | 'NO_APPROVED_BUDGET' | 'OVER_RESERVE' | 'RESERVE_DRAW_OVER_CAP';
 
 /** Where the request goes next: nowhere (blocked), or to the spending approver. `FINANCE_REVIEW` is read from checks made before. */
 export type CheckRoute = 'BLOCKED' | 'FINANCE_REVIEW' | 'SPEND_APPROVAL';
@@ -74,6 +75,10 @@ export interface CheckInput {
   slice: YearSlice;
   /** The quote the cost is taken from is no longer valid. */
   priceExpired: boolean;
+  /** The first check of a request (trigger SUBMISSION) judges the cap of the reserve; a check made again never does (Owner 03/12, Q-9 = B). */
+  applyReserveCap: boolean;
+  /** What the earlier items of the same ticket that passed cost in the year; 0 outside a ticket. */
+  earlierTicketCostMinor?: bigint;
 }
 
 export interface YearResult {
@@ -106,6 +111,8 @@ export interface CheckResult {
   overBaseByMinor: bigint | null;
   /** How much the cost is over what is left with the reserve; set when `OVER_RESERVE` is a reason. */
   overByMinor: bigint | null;
+  /** What the request takes from the reserve, judged on the first check only; set when it uses the reserve or is over the cap. */
+  reserveDrawMinor: bigint | null;
   staleCostEvidence: boolean;
   route: CheckRoute;
 }
@@ -174,9 +181,14 @@ function judgeYear(slice: YearSlice, budget: YearBudget): YearResult {
 export function checkBudget(input: CheckInput): CheckResult {
   const { slice } = input;
   const year = slice.budget ? judgeYear(slice, slice.budget) : withoutBudget(slice);
-  const blockReasons = blockReasonsOf(year, input.priceExpired);
   // A cost of nothing is over nothing, whatever is left.
   const overBase = over(slice.costMinor, year.remainingBaseMinor);
+  const draw =
+    input.applyReserveCap && overBase !== null && year.code === 'BUDGET_OK'
+      ? reserveDrawOf(slice.costMinor + (input.earlierTicketCostMinor ?? 0n), overBase)
+      : null;
+  const overCap = draw !== null && year.reserveMinor !== null && isOverReserveDrawCap(draw, year.reserveMinor);
+  const blockReasons = blockReasonsOf(year, input.priceExpired, overCap);
   const outcome: BudgetOutcome =
     blockReasons.length > 0 ? 'BLOCKED' : overBase !== null ? 'USES_RESERVE' : 'WITHIN_BASE';
 
@@ -186,6 +198,7 @@ export function checkBudget(input: CheckInput): CheckResult {
     blockReasons,
     overBaseByMinor: overBase,
     overByMinor: blockReasons.includes('OVER_RESERVE') ? over(slice.costMinor, year.remainingWithReserveMinor) : null,
+    reserveDrawMinor: outcome === 'USES_RESERVE' || overCap ? draw : null,
     staleCostEvidence: input.priceExpired,
     route: outcome === 'BLOCKED' ? 'BLOCKED' : 'SPEND_APPROVAL',
   };
@@ -197,11 +210,12 @@ function over(cost: bigint, left: bigint | null): bigint | null {
 }
 
 /** Every reason the request is blocked, the data (the quote) first, then the budget. */
-function blockReasonsOf(year: YearResult, priceExpired: boolean): BlockReason[] {
+function blockReasonsOf(year: YearResult, priceExpired: boolean, overCap: boolean): BlockReason[] {
   const reasons: BlockReason[] = [];
   if (priceExpired) reasons.push('PRICE_EXPIRED');
   if (year.code === 'NO_ACTIVE_BUDGET') reasons.push('NO_APPROVED_BUDGET');
   if (year.code === 'INSUFFICIENT_BUDGET') reasons.push('OVER_RESERVE');
+  else if (overCap) reasons.push('RESERVE_DRAW_OVER_CAP');
 
   return reasons;
 }

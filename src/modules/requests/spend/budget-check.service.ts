@@ -295,6 +295,7 @@ export class BudgetCheckService {
     const result = checkBudget({
       slice: { year, costMinor, budget, pendingMinor },
       priceExpired: quoteValidUntil !== null && quoteValidUntil < today,
+      applyReserveCap: false,
     });
 
     return {

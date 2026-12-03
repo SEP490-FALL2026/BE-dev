@@ -97,7 +97,7 @@ const codeSchema = z.enum([
   'STALE_COST_EVIDENCE',
 ]);
 const budgetOutcomeSchema = z.enum(['WITHIN_BASE', 'USES_RESERVE', 'BLOCKED']);
-const blockReasonSchema = z.enum(['PRICE_EXPIRED', 'NO_APPROVED_BUDGET', 'OVER_RESERVE']);
+const blockReasonSchema = z.enum(['PRICE_EXPIRED', 'NO_APPROVED_BUDGET', 'OVER_RESERVE', 'RESERVE_DRAW_OVER_CAP']);
 
 /**
  * The budget of the Cost Center of the request as the spending approver reads it (`BR-MF1-06e`, `BR-MF1-07b`): the base and the reserve of
