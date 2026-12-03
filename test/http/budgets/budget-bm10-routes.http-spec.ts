@@ -102,4 +102,45 @@ describe('the routes of the budget lines (HTTP contract, no database)', () => {
       expect(bodyOf(await decide(body)).error?.code).not.toBe('VALIDATION_ERROR');
     });
   });
+
+  describe('budgetVersionIssueChallengeCreate and budgetVersionIssue are Finance only and name each version once (budget-review-v2 R5)', () => {
+    const challenge = '/api/v1/budget-version-issuances/confirmation-challenges';
+    const issuing = '/api/v1/budget-version-issuances';
+    const confirmation = { challengeId: ID, code: '042719', statementVersion: 'BV-ISSUE-1', statementAccepted: true };
+    const send = (path: string, body: object, role = 'FINANCE') =>
+      request(app.getHttpServer())
+        .post(path)
+        .set('Authorization', bearer(principal([role])))
+        .send(body);
+
+    it.each(['EMPLOYEE', 'MANAGER', 'IT_ADMIN', 'SUPER_ADMIN'])('refuses %s with 403', async (role) => {
+      await send(challenge, { versionIds: [ID] }, role).expect(403);
+      await send(issuing, { versionIds: [ID], ...confirmation }, role).expect(403);
+    });
+
+    it.each([
+      ['no version', { versionIds: [] }],
+      ['no list', { versionIds: undefined }],
+      ['fifty-one versions', { versionIds: ids(51) }],
+      ['the same version twice', { versionIds: [ID, ID.toUpperCase()] }],
+      ['an id that is not one', { versionIds: ['x'] }],
+      ['a field it does not take', { versionIds: [ID], note: 'x' }],
+    ] as const)('turns away %s with 422', async (_name, body) => {
+      for (const response of [await send(challenge, body), await send(issuing, { ...confirmation, ...body })]) {
+        expect([response.status, bodyOf(response).error.code]).toEqual([422, 'VALIDATION_ERROR']);
+      }
+    });
+
+    it('turns away an issuing with no confirmation, or with a code that is not six digits, with 422', async () => {
+      for (const body of [{ versionIds: [ID] }, { versionIds: [ID], ...confirmation, code: '12345' }]) {
+        const response = await send(issuing, body).expect(422);
+
+        expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+      }
+    });
+
+    it('takes fifty versions: the next error is not a validation one', async () => {
+      expect(bodyOf(await send(challenge, { versionIds: ids(50) })).error?.code).not.toBe('VALIDATION_ERROR');
+    });
+  });
 });

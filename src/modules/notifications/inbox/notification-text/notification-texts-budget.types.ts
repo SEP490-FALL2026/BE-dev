@@ -48,6 +48,16 @@ export const BUDGET_TEXTS = {
       message: 'The {year} budget version of {costCenterId:name} was {decision:enum}.[ Reason: {reason}.]',
     },
   },
+  BUDGET_VERSION_ISSUED: {
+    vi: {
+      title: 'Ngân sách đã được ban hành',
+      message: 'Finance đã ban hành ngân sách năm {year} của {costCenterId:name}. Đây là ngân sách hiện hành.',
+    },
+    en: {
+      title: 'Budget issued',
+      message: 'Finance has issued the {year} budget of {costCenterId:name}. It is now the current budget.',
+    },
+  },
   BUDGET_VERSION_CLOSED_UNAPPROVED: {
     vi: {
       title: 'Phiên bản ngân sách đã bị đóng',

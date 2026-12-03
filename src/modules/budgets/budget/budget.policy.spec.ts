@@ -228,7 +228,8 @@ describe('who may decide a version, and when (US-06-11 AC-7, AC-8, SoD-8)', () =
 
 describe('what the decision of the spending approver on a version of a budget records (US-06-11, F63)', () => {
   it('maps each decision to what the record says and the state the version goes to: approve, or return it to Finance (QĐ-111ad)', () => {
-    expect(decisionOutcomeOf('APPROVE')).toEqual({ decision: 'APPROVED', state: 'APPROVED' });
+    // An approved version waits for Finance to issue it before it is the current budget (budget-review-v2 R5).
+    expect(decisionOutcomeOf('APPROVE')).toEqual({ decision: 'APPROVED', state: 'APPROVED_AWAITING_ISSUE' });
     expect(decisionOutcomeOf('RETURN')).toEqual({ decision: 'CHANGES_REQUESTED', state: 'CHANGES_REQUESTED' });
   });
 

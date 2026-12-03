@@ -10,6 +10,9 @@ const L2_REVIEW: Readonly<Record<string, string>> = {};
 const L3_TRANSFER: Readonly<Record<string, string>> = {};
 
 // L4 issue
-const L4_ISSUE: Readonly<Record<string, string>> = {};
+const L4_ISSUE: Readonly<Record<string, string>> = {
+  budgetVersionIssueChallengeCreate: 'BUDGET_VERSION.ISSUE_CODE_SENT',
+  budgetVersionIssue: 'BUDGET_VERSION.ISSUED',
+};
 
 export const SUCCESS_MESSAGES_BRV2: Readonly<Record<string, string>> = { ...L2_REVIEW, ...L3_TRANSFER, ...L4_ISSUE };

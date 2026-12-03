@@ -7,6 +7,9 @@ const L2_REVIEW: readonly string[] = [];
 const L3_TRANSFER: readonly string[] = [];
 
 // L4 issue
-const L4_ISSUE: readonly string[] = [];
+const L4_ISSUE: readonly string[] = [
+  'POST /api/v1/budget-version-issuances/confirmation-challenges',
+  'POST /api/v1/budget-version-issuances',
+];
 
 export const API_COVERAGE_BRV2: readonly string[] = [...L2_REVIEW, ...L3_TRANSFER, ...L4_ISSUE];

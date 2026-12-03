@@ -205,7 +205,7 @@ const versionState = z.enum([
   'CHANGES_REQUESTED',
   'EXPIRED',
 ]);
-const versionSchema = z.strictObject({
+export const versionSchema = z.strictObject({
   id: z.uuid(),
   costCenter: costCenterRef,
   year: z.number().int(),

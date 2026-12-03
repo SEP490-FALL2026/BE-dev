@@ -82,6 +82,9 @@ import { VersionHistoryService } from './version/version-history.service';
 import { VersionHistoryViewService } from './version/version-history-view.service';
 import { VersionDecisionJudge } from './version/version-decision-judge.service';
 import { VersionDecisionWriter } from './version/version-decision-writer.service';
+import { VersionIssuanceController } from './version/version-issuance.controller';
+import { VersionIssuanceService } from './version/issuance/version-issuance.service';
+import { VersionIssuanceWriter } from './version/issuance/version-issuance-writer.service';
 import { PoliciesChecklistFacadeModule } from '../policies/policies-checklist-facade.module';
 import { VersionDecisionService } from './version/version-decision.service';
 import { VersionRepo } from './budget/version.repo';
@@ -173,6 +176,7 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
   controllers: [
     BudgetProposalsController,
     BudgetVersionsController,
+    VersionIssuanceController,
     BudgetsController,
     BudgetCommitmentsController,
     BudgetInvoicesController,
@@ -209,6 +213,8 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     VersionService,
     VersionDecisionJudge,
     VersionDecisionWriter,
+    VersionIssuanceService,
+    VersionIssuanceWriter,
     VersionDecisionService,
     BudgetYearEndService,
     BudgetYearEndSweeper,

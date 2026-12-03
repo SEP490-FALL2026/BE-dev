@@ -51,10 +51,10 @@ flowchart BT
   ai_assist -->|2| optimization
   ai_assist -->|4| organization
   ai_assist -->|13| requests
-  budgets -->|30| audit
+  budgets -->|31| audit
   budgets -->|29| catalog
   budgets -->|2| finance
-  budgets -->|7| identity_access
+  budgets -->|11| identity_access
   budgets -->|11| licensing
   budgets -->|13| notifications
   budgets -->|5| operating_parameters

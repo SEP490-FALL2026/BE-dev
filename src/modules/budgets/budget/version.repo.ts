@@ -215,6 +215,23 @@ export class VersionRepo {
     return rows.map(toRecord);
   }
 
+  /**
+   * Locks every version of every (Cost Center, year) the named versions belong to, in one statement and in the order of their ids
+   * (`lockAllOfYear` over several pairs at once), and reads them: what the issuing of versions holds before it takes any year lock.
+   * A named version that does not exist is not among them.
+   */
+  async lockAwaitingIssue(tx: DbTx, versionIds: readonly string[]): Promise<VersionRecord[]> {
+    const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM budget_versions
+       WHERE (cost_center_id, year) IN (SELECT cost_center_id, year FROM budget_versions WHERE id = ANY(${[...versionIds]}::uuid[]))
+       ORDER BY id FOR NO KEY UPDATE`;
+    const rows = await tx.budgetVersion.findMany({
+      where: { id: { in: locked.map((row) => row.id) } },
+      orderBy: { id: 'asc' },
+    });
+
+    return rows.map(toRecord);
+  }
+
   /** Every version that was sent and waits for a decision, in the order of their ids (what a stretch of waiting for the approver tells). */
   async sentOnes(tx: DbTx): Promise<VersionRecord[]> {
     const rows = await tx.budgetVersion.findMany({ where: { state: 'SENT' }, orderBy: { id: 'asc' } });

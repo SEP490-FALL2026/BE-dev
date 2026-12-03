@@ -1,5 +1,6 @@
-import type request from 'supertest';
+import request from 'supertest';
 import { BudgetHarness } from '../../support/budget-harness';
+import { preparedIssuance } from '../../support/budget-issuance';
 import type { Person } from '../../support/request-harness';
 
 const h = new BudgetHarness();
@@ -59,6 +60,25 @@ describe('writes on a year that has ended, before the closure has run (integrati
     const before = await fingerprint();
 
     await refusedAsEnded(await h.decideVersion(version.id, { decision: 'APPROVE' }, boss.account), before);
+  });
+
+  it('does not issue a version that was approved and waits for it, nor send a code for it (budget-review-v2 R5)', async () => {
+    const w = await waiting();
+    const version = await h.built(w.proposal.id);
+    await h.sendVersion(version.id).expect(200);
+    await h.decideVersion(version.id, { decision: 'APPROVE' }, boss.account).expect(200);
+    const issuing = await preparedIssuance(h.ctx, h.finance, [version.id]);
+    await h.moveYear(w.department.unitId, h.next, ended);
+    const before = await fingerprint();
+
+    await refusedAsEnded(await issuing(), before);
+    await refusedAsEnded(
+      await request(h.server())
+        .post('/api/v1/budget-version-issuances/confirmation-challenges')
+        .set(h.as(h.finance))
+        .send({ versionIds: [version.id] }),
+      before,
+    );
   });
 
   it('does not change or send a draft', async () => {

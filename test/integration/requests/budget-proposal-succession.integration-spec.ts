@@ -1,5 +1,6 @@
 import type request from 'supertest';
 import { BudgetHarness, type ProposalWire, type VersionWire } from '../../support/budget-harness';
+import { issueVersions } from '../../support/budget-issuance';
 import { waitForLockWaiters } from '../../support/lock-wait';
 import type { Person } from '../../support/request-harness';
 
@@ -244,6 +245,11 @@ describe('the version after a refusal and the successor of a proposal (integrati
 
       await h.sendVersion(draft.id).expect(200);
       await h.decideVersion(draft.id, { decision: 'APPROVE' }, boss.account).expect(200);
+      expect(await h.budgetRows(`budget_versions WHERE id = '${draft.id}' AND state = 'APPROVED_AWAITING_ISSUE'`)).toBe(
+        1,
+      );
+      // Finance issues it with nobody to tell: the department has no head (budget-review-v2 R5).
+      await issueVersions(h.ctx, h.finance, [draft.id]);
 
       expect(await h.budgetRows(`budget_versions WHERE id = '${draft.id}' AND state = 'APPROVED'`)).toBe(1);
     });

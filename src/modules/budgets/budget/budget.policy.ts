@@ -147,11 +147,12 @@ export const proposalIsSucceedable = (
 /** What each decision of the spending approver on a version is recorded as, and the state the version goes to (`US-06-11`). */
 export function decisionOutcomeOf(decision: 'APPROVE' | 'RETURN'): {
   decision: 'APPROVED' | 'CHANGES_REQUESTED';
-  state: 'APPROVED' | 'CHANGES_REQUESTED';
+  state: 'APPROVED_AWAITING_ISSUE' | 'CHANGES_REQUESTED';
 } {
-  // A version returned to Finance is changed and sent again (`QĐ-111ad`): the state it has always had for that, CHANGES_REQUESTED.
+  // An approved version is the current budget only once Finance issues it (budget-review-v2 R5). A version returned to Finance is
+  // changed and sent again (`QĐ-111ad`): the state it has always had for that, CHANGES_REQUESTED.
   return decision === 'APPROVE'
-    ? { decision: 'APPROVED', state: 'APPROVED' }
+    ? { decision: 'APPROVED', state: 'APPROVED_AWAITING_ISSUE' }
     : { decision: 'CHANGES_REQUESTED', state: 'CHANGES_REQUESTED' };
 }
 

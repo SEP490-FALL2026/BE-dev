@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { BudgetHarness, Pageable, VersionWire } from '../../support/budget-harness';
+import { issueVersions } from '../../support/budget-issuance';
 import { waitForLockWaiters } from '../../support/lock-wait';
 import type { Person } from '../../support/request-harness';
 
@@ -34,6 +35,8 @@ describe('budgets over HTTP: the decision of the spending approver (integration,
   const stateOf = async (id: string) =>
     (await h.ctx.sql.query<{ state: string }>(`SELECT state FROM budget_versions WHERE id = $1`, [id])).rows[0].state;
   const approve = (id: string, account = boss.account) => h.decideVersion(id, { decision: 'APPROVE' }, account);
+  /** Finance issues an approved version: it is the current budget from this moment (budget-review-v2 R5). */
+  const issue = (id: string) => issueVersions(h.ctx, h.finance, [id]);
   /**
    * Sends the requests one by one behind the row of a version held in another connection. A decision locks the versions of the
    * Cost Center and the year by id first (`VersionRepo.lockAllOfYear`, `FOR UPDATE`), so each request is waiting for that lock
@@ -88,15 +91,18 @@ describe('budgets over HTTP: the decision of the spending approver (integration,
       .items.find((row) => row.costCenter.id === costCenterId);
 
   describe('approving (US-06-11 AC-1)', () => {
-    it('makes the version the current budget, and writes the record of the decision', async () => {
+    it('leaves the version waiting to be issued and writes the record of the decision; issued, it is the current budget', async () => {
       const { version, head, department } = await sent();
 
       const response = await approve(version.id).expect(200);
 
       expect(h.dataOf<{ version: VersionWire }>(response).version).toMatchObject({
-        state: 'APPROVED',
+        state: 'APPROVED_AWAITING_ISSUE',
         decision: { decision: 'APPROVED', reason: null, by: { employeeId: boss.employeeId } },
       });
+      const before = h.dataOf<{ budget: { status: string } }>(await h.mine(head.account, h.next).expect(200)).budget;
+      expect(before.status).toBe('NO_ACTIVE_BUDGET');
+      await issue(version.id);
       const mine = h.dataOf<{ budget: { status: string; total: { amount: string }; version: { number: number } } }>(
         await h.mine(head.account, h.next).expect(200),
       ).budget;
@@ -145,7 +151,7 @@ describe('budgets over HTTP: the decision of the spending approver (integration,
       expect(first.status).toBe(200);
       expect(second.status).toBe(409);
       expect(h.codeOf(second)).toBe('BUDGET.VERSION_NOT_SENT');
-      expect(await stateOf(version.id)).toBe('APPROVED');
+      expect(await stateOf(version.id)).toBe('APPROVED_AWAITING_ISSUE');
       const decisions = await h.ctx.sql.query(`SELECT 1 FROM budget_version_decisions WHERE version_id = $1`, [
         version.id,
       ]);
@@ -331,11 +337,13 @@ describe('budgets over HTTP: the decision of the spending approver (integration,
   });
 
   describe('commitments that wait for a budget (US-06-07 AC-3, AC-4, AC-6; US-06-11 AC-9)', () => {
-    it('are attached to the version when it is approved, with an event for each, and the remaining goes below nothing', async () => {
+    it('are attached to the version when Finance issues it, with an event for each, and the remaining goes below nothing', async () => {
       const { version, department } = await sent(h.year, { base: h.money(20_000_000), reserve: h.money(0) });
       const waiting = await commit(department.unitId, h.year, 30_000_000);
 
       await approve(version.id).expect(200);
+      expect(await attachedTo(waiting)).toEqual({ attached_version_id: null, unattached_reason: 'NO_BUDGET' });
+      await issue(version.id);
 
       expect(await attachedTo(waiting)).toEqual({ attached_version_id: version.id, unattached_reason: null });
       const row = await rowOf(department.unitId, h.year);
@@ -355,6 +363,7 @@ describe('budgets over HTTP: the decision of the spending approver (integration,
       const nextYear = await commit(department.unitId, h.next, 2_400_000);
 
       await approve(version.id).expect(200);
+      await issue(version.id);
 
       expect(await attachedTo(thisYear)).toEqual({ attached_version_id: null, unattached_reason: 'NO_BUDGET' });
       expect(await attachedTo(nextYear)).toMatchObject({ attached_version_id: version.id });
@@ -367,27 +376,31 @@ describe('budgets over HTTP: the decision of the spending approver (integration,
       const waiting = await commit(stranger, h.next, 1_000_000);
 
       await approve(version.id).expect(200);
+      await issue(version.id);
 
       expect(await attachedTo(waiting)).toEqual({ attached_version_id: null, unattached_reason: 'NO_BUDGET' });
     });
 
-    it('stay unattached while the version waits, was sent back or was refused, and the year still has no budget', async () => {
+    it('stay unattached while the version waits for a decision or to be issued, was sent back or was refused, and the year still has no budget', async () => {
       const waiting = await sent();
+      const approved = await sent();
       const sentBack = await sent();
       const refused = await sent();
       const first = await commit(waiting.department.unitId, h.next, 5_000_000);
       const second = await commit(sentBack.department.unitId, h.next, 5_000_000);
       const third = await commit(refused.department.unitId, h.next, 5_000_000);
+      const fourth = await commit(approved.department.unitId, h.next, 5_000_000);
+      await approve(approved.version.id).expect(200);
 
       await h.decideVersion(sentBack.version.id, { decision: 'RETURN', reason: 'Again' }, boss.account).expect(200);
       // A refusal is no decision any more (QĐ-111ad): a version refused before is what older data holds.
       await h.refusedBefore(refused.version.id, boss.account, 'No');
 
-      for (const id of [first, second, third]) {
+      for (const id of [first, second, third, fourth]) {
         expect(await attachedTo(id)).toEqual({ attached_version_id: null, unattached_reason: 'NO_BUDGET' });
       }
       // MF4-C: the table lists a Cost Center that holds commitments even with no approved version; such a row has no version and no base.
-      for (const unit of [waiting, sentBack, refused]) {
+      for (const unit of [waiting, approved, sentBack, refused]) {
         const row = (await rowOf(unit.department.unitId, h.next)) as { number?: unknown; base?: unknown } | undefined;
         expect(row === undefined ? null : { number: row.number, base: row.base }).toEqual(
           row === undefined ? null : { number: null, base: null },
