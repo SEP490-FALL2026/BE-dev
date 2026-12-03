@@ -101,13 +101,13 @@ async function resolveSwitchFromAssignmentId(
   if (!sourcePlanId || !planId) {
     throw new Error(`The switch source ${scenario.switchFrom} for ${scenario.key} has no plan id`);
   }
-  const preview = await ctx.api.call<{ otherPlansHeld?: { assignmentId: string; planId: string }[] }>(
+  const data = await ctx.api.call<{ preview?: { otherPlansHeld?: { assignmentId: string; planId: string }[] } }>(
     requester,
     'POST',
     '/access-requests/preview',
     { planId },
   );
-  const match = preview.otherPlansHeld?.find((item) => item.planId === sourcePlanId);
+  const match = data.preview?.otherPlansHeld?.find((item) => item.planId === sourcePlanId);
   if (!match) {
     throw new Error(`The switch source ${scenario.switchFrom} for ${scenario.key} is not held in preview`);
   }

@@ -147462,7 +147462,11 @@
                         "required": ["id", "name"],
                         "additionalProperties": false
                       },
-                      "fromProvisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                      "fromProvisioningType": {
+                        "type": "string",
+                        "enum": ["K1", "K2", "K3", "K4", "K5"],
+                        "description": "Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired."
+                      },
                       "fromMonthlyPrice": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -148140,7 +148144,11 @@
                         "required": ["id", "name"],
                         "additionalProperties": false
                       },
-                      "fromProvisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                      "fromProvisioningType": {
+                        "type": "string",
+                        "enum": ["K1", "K2", "K3", "K4", "K5"],
+                        "description": "Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired."
+                      },
                       "fromMonthlyPrice": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -149291,7 +149299,11 @@
                             "required": ["id", "name"],
                             "additionalProperties": false
                           },
-                          "fromProvisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                          "fromProvisioningType": {
+                            "type": "string",
+                            "enum": ["K1", "K2", "K3", "K4", "K5"],
+                            "description": "Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired."
+                          },
                           "fromMonthlyPrice": {
                             "type": "object",
                             "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -151204,7 +151216,11 @@
                         "required": ["id", "name"],
                         "additionalProperties": false
                       },
-                      "fromProvisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                      "fromProvisioningType": {
+                        "type": "string",
+                        "enum": ["K1", "K2", "K3", "K4", "K5"],
+                        "description": "Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired."
+                      },
                       "fromMonthlyPrice": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -154820,7 +154836,11 @@
                         "required": ["id", "name"],
                         "additionalProperties": false
                       },
-                      "fromProvisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                      "fromProvisioningType": {
+                        "type": "string",
+                        "enum": ["K1", "K2", "K3", "K4", "K5"],
+                        "description": "Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired."
+                      },
                       "fromMonthlyPrice": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -157494,7 +157514,11 @@
                         "required": ["id", "name"],
                         "additionalProperties": false
                       },
-                      "fromProvisioningType": { "type": "string", "enum": ["K1", "K2", "K3", "K4", "K5"] },
+                      "fromProvisioningType": {
+                        "type": "string",
+                        "enum": ["K1", "K2", "K3", "K4", "K5"],
+                        "description": "Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired."
+                      },
                       "fromMonthlyPrice": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },

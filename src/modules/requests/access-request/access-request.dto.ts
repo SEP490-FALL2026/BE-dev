@@ -205,7 +205,11 @@ export const planSwitchViewSchema = z
   .strictObject({
     fromAssignmentId: z.uuid(),
     fromPlan: z.strictObject({ id: z.uuid(), name: z.string() }),
-    fromProvisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']),
+    fromProvisioningType: z
+      .enum(['K1', 'K2', 'K3', 'K4', 'K5'])
+      .describe(
+        'Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired.',
+      ),
     fromMonthlyPrice: moneySchema.nullable(),
     fromPaidThroughOn: z.string().nullable(),
     outcome: z.enum(['REVOKE_AFTER_GRANT', 'NOTHING_TO_REVOKE', 'NOT_REVOKED']).nullable(),

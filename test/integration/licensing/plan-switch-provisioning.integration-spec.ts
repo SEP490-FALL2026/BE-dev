@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
-import { ProvisioningHarness } from '../../support/provisioning-harness';
+import { ProvisioningHarness, type TaskWire } from '../../support/provisioning-harness';
 
 const h = new ProvisioningHarness();
+const SYSTEM = { kind: 'SYSTEM' as const, correlationId: randomUUID() };
 
 describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () => {
   let subOld: string;
@@ -36,6 +37,20 @@ describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () =
       switchFromAssignmentId,
     });
 
+  const grantSwitch = async (requestId: string, subscriptionId: string): Promise<TaskWire> =>
+    h.dataOf<TaskWire>(await h.grant({ requestId, subscriptionId }).expect(201));
+
+  const revocationsOf = (assignmentId: string) =>
+    h.ctx.sql.query<{ id: string; status: string; due_on: string | null; sources: string[] }>(
+      `SELECT pt.id, pt.status, pt.due_on::text,
+              array_agg(pr.source::text ORDER BY pr.source) AS sources
+         FROM provisioning_tasks pt
+         JOIN provisioning_task_reasons pr ON pr.task_id = pt.id
+        WHERE pt.assignment_id = $1 AND pt.kind = 'REVOKE'
+        GROUP BY pt.id`,
+      [assignmentId],
+    );
+
   it('AC-6 & AC-14: opens one PLAN_SWITCH revocation task with due_on and writes audit after grant completes', async () => {
     const emp = await h.person('PS-AC6');
     const oldGrant = await h.granted(emp, planOld, { subscriptionId: subOld });
@@ -43,25 +58,15 @@ describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () =
     await h.complete(oldGrant.id, { evidence: 'old granted' }).expect(200);
 
     const switchReqId = switchRequest(emp, planNew, oldGrant.assignmentId);
-    const newGrant = await h.granted(emp, planNew, { subscriptionId: subNew, requestId: switchReqId });
+    const newGrant = await grantSwitch(switchReqId, subNew);
     await h.claim(newGrant.id).expect(200);
     await h.complete(newGrant.id, { evidence: 'new granted' }).expect(200);
 
-    const revTasks = await h.ctx.sql.query<{
-      id: string;
-      status: string;
-      due_on: string | null;
-      revocation_sources: string[];
-    }>(
-      `SELECT id, status, due_on::text, revocation_sources::text[]
-         FROM provisioning_tasks
-        WHERE assignment_id = $1 AND kind = 'REVOCATION'`,
-      [oldGrant.assignmentId],
-    );
+    const revTasks = await revocationsOf(oldGrant.assignmentId);
     expect(revTasks.rows).toHaveLength(1);
     expect(revTasks.rows[0]?.status).toBe('QUEUED');
     expect(revTasks.rows[0]?.due_on).not.toBeNull();
-    expect(revTasks.rows[0]?.revocation_sources).toContain('PLAN_SWITCH');
+    expect(revTasks.rows[0]?.sources).toContain('PLAN_SWITCH');
 
     const audits = await h.ctx.sql.query<{ after: { mode?: string; revocationTaskId?: string } }>(
       `SELECT "after" FROM audit_events WHERE resource_id = $1 AND action = 'ACCESS_REQUEST.PLAN_SWITCH_APPLIED'`,
@@ -81,28 +86,22 @@ describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () =
     const licensing = h.ctx.app.get(LicensingApi);
     const runner = h.ctx.app.get(TransactionRunner);
     await runner.run((tx) =>
-      licensing.openRevocation(tx, {
+      licensing.openRevocation(tx, SYSTEM, {
         assignmentId: oldGrant.assignmentId,
         source: 'VOLUNTARY_RETURN',
-        referenceId: randomUUID(),
-        dueOn: h.today(),
-        correlationId: randomUUID(),
+        decision: { decidedRole: 'SYSTEM', referenceKind: 'RETURN_REQUEST', referenceId: randomUUID() },
+        timing: { dueOn: h.today() },
       }),
     );
 
     const switchReqId = switchRequest(emp, planNew, oldGrant.assignmentId);
-    const newGrant = await h.granted(emp, planNew, { subscriptionId: subNew, requestId: switchReqId });
+    const newGrant = await grantSwitch(switchReqId, subNew);
     await h.claim(newGrant.id).expect(200);
     await h.complete(newGrant.id, { evidence: 'new granted' }).expect(200);
 
-    const revTasks = await h.ctx.sql.query<{ id: string; revocation_sources: string[] }>(
-      `SELECT id, revocation_sources::text[]
-         FROM provisioning_tasks
-        WHERE assignment_id = $1 AND kind = 'REVOCATION'`,
-      [oldGrant.assignmentId],
-    );
+    const revTasks = await revocationsOf(oldGrant.assignmentId);
     expect(revTasks.rows).toHaveLength(1);
-    expect(revTasks.rows[0]?.revocation_sources).toEqual(expect.arrayContaining(['VOLUNTARY_RETURN', 'PLAN_SWITCH']));
+    expect(revTasks.rows[0]?.sources).toEqual(expect.arrayContaining(['VOLUNTARY_RETURN', 'PLAN_SWITCH']));
   });
 
   it('AC-11: refuses granting a plan switch onto the same subscription as the source right (409)', async () => {
@@ -128,18 +127,17 @@ describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () =
       await h.complete(oldGrant.id, { evidence: `old-${i}` }).expect(200);
 
       const switchReqId = switchRequest(emp, planNew, oldGrant.assignmentId);
-      const newGrant = await h.granted(emp, planNew, { subscriptionId: subNew, requestId: switchReqId });
+      const newGrant = await grantSwitch(switchReqId, subNew);
       await h.claim(newGrant.id).expect(200);
 
       const [grantResult, departureResult] = await Promise.all([
         h.complete(newGrant.id, { evidence: `new-${i}` }),
         runner.run((tx) =>
-          licensing.openRevocation(tx, {
+          licensing.openRevocation(tx, SYSTEM, {
             assignmentId: oldGrant.assignmentId,
             source: 'DEPARTURE',
-            referenceId: randomUUID(),
-            dueOn: h.today(),
-            correlationId: randomUUID(),
+            decision: { decidedRole: 'SYSTEM', referenceKind: 'DEPARTURE', referenceId: randomUUID() },
+            timing: { dueOn: h.today() },
           }),
         ),
       ]);
@@ -147,14 +145,9 @@ describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () =
       expect(grantResult.status).toBe(200);
       expect(departureResult.taskId).toBeTruthy();
 
-      const revTasks = await h.ctx.sql.query<{ id: string; revocation_sources: string[] }>(
-        `SELECT id, revocation_sources::text[]
-           FROM provisioning_tasks
-          WHERE assignment_id = $1 AND kind = 'REVOCATION'`,
-        [oldGrant.assignmentId],
-      );
+      const revTasks = await revocationsOf(oldGrant.assignmentId);
       expect(revTasks.rows).toHaveLength(1);
-      expect(revTasks.rows[0]?.revocation_sources).toEqual(expect.arrayContaining(['DEPARTURE', 'PLAN_SWITCH']));
+      expect(revTasks.rows[0]?.sources).toEqual(expect.arrayContaining(['DEPARTURE', 'PLAN_SWITCH']));
     }
   }, 120000);
 });

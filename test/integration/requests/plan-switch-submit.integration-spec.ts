@@ -85,9 +85,11 @@ describe('plan-switch submit, preview & concurrency (integration, PostgreSQL)', 
       .send({ planId: planTeam, termMonths: 6 })
       .expect(200);
     const preview = h.dataOf<{
-      canSubmit: boolean;
-      otherPlansHeld: { assignmentId: string; planId: string }[];
-    }>(previewRes);
+      preview: {
+        canSubmit: boolean;
+        otherPlansHeld: { assignmentId: string; planId: string }[];
+      };
+    }>(previewRes).preview;
     expect(preview.canSubmit).toBe(false);
     expect(preview.otherPlansHeld).toHaveLength(1);
     const sourceAssignmentId = preview.otherPlansHeld[0].assignmentId;
