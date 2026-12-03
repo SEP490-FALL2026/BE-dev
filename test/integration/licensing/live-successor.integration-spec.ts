@@ -61,27 +61,32 @@ describe('AssignmentChainRepo.liveSuccessorOf (AC-16, integration, PostgreSQL)',
     predecessorId?: string | null;
     failedAt?: Date | null;
     cancelledAt?: Date | null;
+    source?: 'REQUEST' | 'RENEWAL_CARRY' | 'HANDOVER';
   }): Promise<string> => {
     seq += 1;
+    const email = `lsuc-${seq}@acme.vn`;
     const { rows } = await h.ctx.sql.query<{ id: string }>(
       `INSERT INTO license_assignments
-         (id, organization_id, kind, plan_id, subscription_id, employee_id, account_identifier,
-          valid_from, valid_until, predecessor_id, failed_at, cancelled_at, updated_at)
+         (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
+          account_identifier, normalized_account_identifier, valid_from, valid_from_basis,
+          valid_until, predecessor_id, failed_at, cancelled_at, created_by_app_user_id)
        VALUES
-         (gen_random_uuid(), $1, 'PERSONAL', $2, $3, $4, $5,
-          $6::date, $7::date, $8::uuid, $9, $10, NOW())
+         (gen_random_uuid(), $1, 'PERSONAL', $2::"AssignmentSource", $3, $4, $5,
+          $6, $6, $7::date, 'ACTUAL', $8::date, $9::uuid, $10, $11, $12)
        RETURNING id`,
       [
         h.seed.organizationId,
+        input.source ?? 'REQUEST',
         planId,
         subId,
         input.employeeId,
-        `lsuc-${seq}@acme.vn`,
+        email,
         input.validFrom,
         input.validUntil ?? null,
         input.predecessorId ?? null,
         input.failedAt ?? null,
         input.cancelledAt ?? null,
+        h.it1.appUserId,
       ],
     );
     return rows[0].id;

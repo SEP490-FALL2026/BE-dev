@@ -91,12 +91,16 @@ describe('plan-switch submit, preview & concurrency (integration, PostgreSQL)', 
       { employee_code: 'PSW-E1', account_identifier: 'psw-e1@acme.vn' },
       { employee_code: 'PSW-E4', account_identifier: 'psw-e4@acme.vn' },
     ]);
-    await h.written({ subscriptionId: subPlusK1 }, [{ employee_code: 'PSW-E3', account_identifier: 'psw-e3@acme.vn' }]);
     await h.ctx.sql.query(
-      `UPDATE license_assignments
-          SET billing_anchor_on = '2026-01-05'::date, personal_commitment_months = 1
-        WHERE employee_id = $1 AND plan_id = $2`,
-      [emp3.employeeId, planPlusK1],
+      `INSERT INTO license_assignments
+         (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
+          account_identifier, normalized_account_identifier, valid_from, valid_from_basis,
+          billing_anchor_on, personal_commitment_months, created_by_app_user_id)
+       VALUES
+         (gen_random_uuid(), $1, 'PERSONAL', 'BASELINE', $2, $3, $4,
+          'psw-e3@acme.vn', 'psw-e3@acme.vn', '2026-01-05'::date, 'ACTUAL',
+          '2026-01-05'::date, 1, $5)`,
+      [h.seed.organizationId, planPlusK1, subPlusK1, emp3.employeeId, h.it1.appUserId],
     );
   }, 240000);
 

@@ -205,18 +205,15 @@ describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () =
     const subMultiId = h.dataOf<{ id: string }>(subMultiRes).id;
 
     const emp = await h.staff(dept, 'PSP-AC11');
-    const { rows: lineRows } = await h.ctx.sql.query<{ id: string }>(
-      `SELECT id FROM subscription_lines WHERE subscription_id = $1 AND plan_id = $2 LIMIT 1`,
-      [subMultiId, planA1],
-    );
     const { rows: seatRows } = await h.ctx.sql.query<{ id: string }>(
       `INSERT INTO license_assignments
-         (id, organization_id, kind, plan_id, subscription_id, subscription_line_id, employee_id,
-          account_identifier, valid_from, updated_at)
+         (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
+          account_identifier, normalized_account_identifier, valid_from, valid_from_basis, created_by_app_user_id)
        VALUES
-         (gen_random_uuid(), $1, 'PERSONAL', $2, $3, $4, $5, 'psp-ac11@acme.vn', '2026-01-10'::date, NOW())
+         (gen_random_uuid(), $1, 'PERSONAL', 'BASELINE', $2, $3, $4,
+          'psp-ac11@acme.vn', 'psp-ac11@acme.vn', '2026-01-10'::date, 'ACTUAL', $5)
        RETURNING id`,
-      [h.seed.organizationId, planA1, subMultiId, lineRows[0].id, emp.employeeId],
+      [h.seed.organizationId, planA1, subMultiId, emp.employeeId, h.it1.appUserId],
     );
     const oldA1Id = seatRows[0].id;
 

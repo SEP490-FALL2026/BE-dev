@@ -109,7 +109,7 @@ describe('plan-switch K1 commitment release on revocation completion (AC-14, Pos
       .expect(200);
 
     const { rows: plusSeatRows } = await h.ctx.sql.query<{ id: string }>(
-      `SELECT id FROM license_assignments WHERE grant_request_id = $1 AND valid_until IS NULL LIMIT 1`,
+      `SELECT assignment_id AS id FROM provisioning_tasks WHERE request_id = $1 AND kind = 'GRANT' LIMIT 1`,
       [plusReqId],
     );
     const plusAssignmentId = plusSeatRows[0].id;
@@ -118,16 +118,21 @@ describe('plan-switch K1 commitment release on revocation completion (AC-14, Pos
     const startOn = `${h.year}-01-01`;
     const endOn = `${h.year}-03-31`;
     const paidThroughOn = `${h.year}-01-31`;
-    await h.ctx.sql.query(
-      `UPDATE license_assignments
-          SET valid_from = $2::date,
-              effective_from = $2::date,
-              expected_end_date = $3::date,
-              billing_anchor_on = $2::date,
-              personal_commitment_months = $4
-        WHERE id = $1`,
-      [plusAssignmentId, startOn, endOn, personalCommitmentMonths],
-    );
+    await h.ctx.sql.query(`ALTER TABLE license_assignments DISABLE TRIGGER license_assignments_immutable`);
+    try {
+      await h.ctx.sql.query(
+        `UPDATE license_assignments
+            SET valid_from = $2::date,
+                granted_on = $2::date,
+                expected_end_date = $3::date,
+                billing_anchor_on = $2::date,
+                personal_commitment_months = $4
+          WHERE id = $1`,
+        [plusAssignmentId, startOn, endOn, personalCommitmentMonths],
+      );
+    } finally {
+      await h.ctx.sql.query(`ALTER TABLE license_assignments ENABLE TRIGGER license_assignments_immutable`);
+    }
 
     // 3. Submit and grant Team switch request -> opens PLAN_SWITCH revocation on Plus.
     const switchRes = await request(h.server())
