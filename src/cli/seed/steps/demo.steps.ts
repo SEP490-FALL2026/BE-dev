@@ -3,7 +3,7 @@ import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import { financePerson, money } from './finance-kit';
 
 /*
- * The data of the council demo that is not a Request: the months of the year closed with a quarter waiting for explanations (it waits for
+ * The data of the council demo that is not a Request: the quarters of the year closed with the latest one waiting for explanations (it waits for
  * the invoices of S4) and a policy published again that people must acknowledge. Each step reads what is there first and writes only what is
  * missing, through the routes and roles the screens use. The adjustments of the year are in `budget-adjustments.steps.ts`.
  */
@@ -23,6 +23,11 @@ interface PeriodRow {
 interface PeriodLine {
   costCenter: { id: string; code: string } | null;
   explanationStatus: string;
+}
+
+/** The quarters of the year of `today` that have ended, each by its last month: only a quarter is closed (budget-review-v2 R1). */
+export function quartersToClose(today: string): number[] {
+  return [3, 6, 9].filter((month) => month < Number(today.slice(5, 7)));
 }
 
 export function quartersToSign(periods: readonly PeriodRow[]): PeriodRow[] {
@@ -45,34 +50,33 @@ export function explanationMove(
 }
 
 /**
- * DEMO-12/13: Finance closes the months of the year that have ended, up to October (a quarter month opens explanations); in the last
- * quarter closed two heads explain and at least one waits; Finance signs every older quarter.
+ * DEMO-12/13: Finance closes the quarters of the year that have ended (each opens explanations); in the last one closed two heads explain
+ * and at least one waits; Finance signs every older quarter with the code mailed to them.
  */
 async function reviews(ctx: DemoRunContext): Promise<StepOutcome> {
   const finance = await as(ctx, financePerson(ctx));
   const year = yearOf(ctx).year;
-  const last = Math.min(10, Number(ctx.today.slice(5, 7)) - 1);
-  if (last < 1) return { status: 'present', detail: 'chưa có tháng nào của năm đã hết' };
+  const ended = quartersToClose(ctx.today);
+  if (ended.length === 0) return { status: 'present', detail: 'chưa có quý nào của năm đã hết' };
   const closed = await listAll<PeriodRow>(ctx, finance, `/budget-review-periods?year=${year}`);
   const results: Result[] = [];
-  for (let month = 1; month <= last; month++) {
+  for (const month of ended) {
+    const label = `quý kết thúc tháng ${month}`;
     if (closed.some((period) => period.month === month)) {
-      results.push({ status: 'present', label: `tháng ${month}` });
+      results.push({ status: 'present', label });
       continue;
     }
     if (ctx.mode === 'plan') {
-      results.push({ status: 'planned', label: `tháng ${month}` });
+      results.push({ status: 'planned', label });
       continue;
     }
     closed.push(await ctx.api.call<PeriodRow>(finance, 'POST', '/budget-review-periods', { year, month }));
-    results.push({ status: 'done', label: `tháng ${month}` });
+    results.push({ status: 'done', label });
   }
   for (const quarter of quartersToSign(closed)) {
     if (ctx.mode === 'plan') results.push({ status: 'planned', label: `ký quý tháng ${quarter.month}` });
     else {
-      await ctx.api.call(finance, 'POST', `/budget-review-periods/${quarter.id}/signature`, {
-        note: `${tag(ctx, 'REVIEW')} Ký kỳ quý đã qua.`,
-      });
+      await signQuarter(ctx, finance, quarter.id);
       quarter.state = 'SIGNED';
       results.push({ status: 'done', label: `ký quý tháng ${quarter.month}` });
     }
@@ -83,6 +87,26 @@ async function reviews(ctx: DemoRunContext): Promise<StepOutcome> {
   if (quarter) results.push(await explainOne(ctx, finance, quarter));
 
   return summarize(results);
+}
+
+/** The signature of a quarter: Finance asks for the code, the run reads it from the mail, and signs with the statement accepted. */
+async function signQuarter(ctx: DemoRunContext, finance: string, id: string): Promise<void> {
+  const challenge = await ctx.api.call<{ challengeId: string; statement: { version: string } }>(
+    finance,
+    'POST',
+    `/budget-review-periods/${id}/confirmation-challenges`,
+  );
+  if (!ctx.accounts.readConfirmationCode) {
+    throw new Error('DemoAccountsPort.readConfirmationCode is required to sign a quarterly review.');
+  }
+  const code = await ctx.accounts.readConfirmationCode(challenge.challengeId);
+  await ctx.api.call(finance, 'POST', `/budget-review-periods/${id}/signature`, {
+    note: `${tag(ctx, 'REVIEW')} Ký kỳ quý đã qua.`,
+    challengeId: challenge.challengeId,
+    code,
+    statementVersion: challenge.statement.version,
+    statementAccepted: true,
+  });
 }
 
 async function explainOne(ctx: DemoRunContext, finance: string, quarter: PeriodRow): Promise<Result> {
@@ -151,7 +175,7 @@ export const DEMO_STEPS: readonly DemoStep[] = [
   },
   {
     key: 'demo.budget-reviews',
-    title: 'Chốt tháng, ký quý cũ và hai giải trình ở quý mới nhất (Finance, trưởng phòng)',
+    title: 'Đóng kỳ rà soát các quý đã hết, ký quý cũ bằng mã và hai giải trình ở quý mới nhất (Finance, trưởng phòng)',
     needs: ['budget.year', 'demo.purchase-invoices'],
     run: reviews,
   },
