@@ -87,6 +87,21 @@ ca cần ngân sách hiện hành sau duyệt ⟹ thêm ban hành; ca chỉ ki�
 và ban hành vẫn tới đích (không `conflict`). Ca cuối `budget.steps.spec.ts`: "đang chờ ban hành ⟹ ban hành", "đã `APPROVED` ⟹ present". Seed-rerun `budgetVersionsOfTheYear: { APPROVED: 4 }` phải giữ.
 Không đụng `prepareTurn` (B1), bước năm sau, phần của A. Năm sau giữ ở đề xuất (Q-5 = A). Sinh + commit file sinh, đồng bộ, push `feat/brv2-issue`, CI xanh ⟹ báo điều phối (CP-2).
 
+### L4-T4 — chữ chính sách `POL-MF4` theo luật đang chạy (thêm 03/12 sau review gói gọn I-1)
+
+Chỉ sửa **chữ** trong `src/modules/policies/initial/pol-mf4.types.ts` (văn bản này được ghi vào CSDL lúc cài đặt và `seed:reset` — Người duyệt chi trả lời checklist
+theo nó khi demo). Không đổi cấu trúc, mã bước, mã checklist (`4.7-05` giữ mã), số bước; không đụng file policy khác.
+
+1. **B1 (gói gọn, D-6):** bỏ mọi câu "dự phòng mặc định 10 %" / "khác mặc định có lý do" (Quy định mục 1 khoảng dòng 24, đoạn khoảng dòng 32, checklist `4.7-05`
+   khoảng dòng 66). `4.7-05` ⟹ "Dự phòng hợp lý với rủi ro của phòng (Finance nhập số; không có mặc định)".
+2. **R3/R4 (lane 3):** Finance "lập điều chỉnh (không quyết)" ⟹ Finance **thực hiện** điều chỉnh _Chuyển_ bằng OTP; Người duyệt chi **không** duyệt điều chỉnh, chỉ xem và nhận
+   thông báo; bỏ _Bổ sung_ / _Trả lại_ / _Giảm Trần năm_ khỏi chữ (đoạn "Ngoại lệ" "lãnh đạo lấy bớt tiền sau khóa kỳ ⟹ _Giảm Trần năm_…" ⟹ ghi là ngoài hệ thống; tổng
+   ngân sách không đổi trong năm).
+3. **R1 (lane 2):** "chốt tháng" ⟹ chỉ rà soát **quý** (tháng 3/6/9; tháng 12 là đóng năm 01/01), ký biên bản quý bằng OTP.
+4. **R5 (lane này):** Người duyệt chi _Duyệt_ ⟹ phiên bản **chờ ban hành**; Finance ký ban hành bằng OTP thì mới hiện hành.
+5. Spec có sẵn của policy (`initial-policies.policy.spec.ts` hoặc tương đương) — chỉ sửa chuỗi mong đợi nếu spec so nguyên văn; không xóa ca. Thêm 1 assert: chữ `POL-MF4` không
+   còn chứa `mặc định 10`. Commit riêng `docs(policies): POL-MF4 text follows budget-lite and budget-review-v2 (L4-T4)`.
+
 ## Phối hợp
 
 - **Neo** (PLAN §Neo, cột L4, theo tên): mã sau `'BUDGET_VERSION_DECIDED'` ở `notifications.types.ts`/`inbox.policy.ts`; target sau `BUDGET_THRESHOLD_REACHED` ở `notification-target.policy.ts`; chữ ở khối

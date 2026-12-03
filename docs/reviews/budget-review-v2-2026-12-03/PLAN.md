@@ -366,6 +366,8 @@ nếu cần), `test/flows/mf4-budget.flow-spec.ts`, `test/http/budgets/budget-bm
 
 ### L4-T3 — seed ban hành (S)
 
+(L4-T4 thêm 03/12: chữ `POL-MF4` theo B1 + R1/R3/R4/R5 — xem `NEON-PROMPT-lane-4.md` L4-T4; nguồn `budget-lite-2026-12-03/REVIEW-PACKAGE-opus.md` I-1.)
+
 - [ ] `budget.steps.ts`: `approve` giữ chỉ duyệt; hàm mới `issue(ctx, versionId)` = Finance (`as(ctx, financePerson(ctx))`) `POST /budget-version-issuances/confirmation-challenges {versionIds:[id]}` ⟹
       `ctx.accounts.readConfirmationCode` ⟹ `POST /budget-version-issuances`; **`versionTurn`** thêm nhánh `version.state === 'APPROVED_AWAITING_ISSUE' && stage === 'APPROVED'` ⟹
       `act(ctx, 'Finance ban hành phiên bản', () => issue(ctx, version.id))` (chạy lại sau lỗi giữa duyệt và ban hành vẫn tới đích — I-10). Kiểu `Row` thêm trạng thái mới nếu khai. Ca cuối
