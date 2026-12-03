@@ -14,6 +14,7 @@ import type {
 import type { ApiAccount } from './api-accounts';
 import { buildActivatedAccount } from './builders/account.builder';
 import { createDepartment, enterEmployee } from './builders/organization.builder';
+import { activeEvidencePools, EvidencePool, type EvidenceFixturePurpose } from './evidence-file';
 import { StandInGrantRequestGateHook } from './grant-gate-stand-in';
 import { realRequestId, seatsBought, secondWorkspaceFor, type RealRequestState } from './provisioning-real-requests';
 import { SeatHarness } from './seat-baseline-harness';
@@ -177,6 +178,28 @@ export interface TaskWire {
 /** The seat harness with a gate for requests that the test controls, and the people and departments a queue needs. */
 export class ProvisioningHarness extends SeatHarness {
   readonly gate = new FakeGrantGate();
+  protected readonly evidencePurposes: readonly EvidenceFixturePurpose[] = ['PROVISIONING_EVIDENCE'];
+  protected evidencePool!: EvidencePool;
+
+  constructor(private readonly evidenceCapacity = 8) {
+    super();
+  }
+
+  protected async startEvidencePool(): Promise<void> {
+    this.evidencePool = new EvidencePool(
+      this.ctx.sql,
+      this.seed.organizationId,
+      this.evidencePurposes,
+      this.evidenceCapacity,
+    );
+    await this.evidencePool.add(this.it1);
+    activeEvidencePools.add(this.evidencePool);
+  }
+
+  override async stop(): Promise<void> {
+    activeEvidencePools.delete(this.evidencePool);
+    await super.stop();
+  }
 
   override async start(options: Parameters<SeatHarness['start']>[0] = {}): Promise<void> {
     await super.start({
@@ -186,6 +209,7 @@ export class ProvisioningHarness extends SeatHarness {
         ...(options.providerOverrides ?? []),
       ],
     });
+    await this.startEvidencePool();
     this.gate.defaultDepartmentId = this.seed.departmentId;
   }
 
@@ -228,13 +252,15 @@ export class ProvisioningHarness extends SeatHarness {
   }
 
   /** An activated account of the employee holding `roles`, signed in (T2.2: built, not invited through HTTP). */
-  account(code: string, employeeId: string, role = 'EMPLOYEE'): Promise<ApiAccount> {
-    return buildActivatedAccount(this.ctx, this.seed, {
+  async account(code: string, employeeId: string, role = 'EMPLOYEE'): Promise<ApiAccount> {
+    const account = await buildActivatedAccount(this.ctx, this.seed, {
       code,
       email: `${code.toLowerCase()}@acme.vn`,
       role,
       employeeId,
     });
+    if (role === 'IT_ADMIN') await this.evidencePool.add(account);
+    return account;
   }
 
   grant = (body: object, account: ApiAccount = this.it1) =>
@@ -242,7 +268,10 @@ export class ProvisioningHarness extends SeatHarness {
   claim = (id: string, account: ApiAccount = this.it1) =>
     request(this.server()).post(`/api/v1/provisioning-tasks/${id}/claim`).set(this.as(account));
   complete = (id: string, body: object, account: ApiAccount = this.it1) =>
-    request(this.server()).post(`/api/v1/provisioning-tasks/${id}/complete`).set(this.as(account)).send(body);
+    request(this.server())
+      .post(`/api/v1/provisioning-tasks/${id}/complete`)
+      .set(this.as(account))
+      .send(this.evidencePool.withFiles(body, account, 'PROVISIONING_EVIDENCE'));
   fail = (id: string, body: object, account: ApiAccount = this.it1) =>
     request(this.server()).post(`/api/v1/provisioning-tasks/${id}/report-failure`).set(this.as(account)).send(body);
   getTask = (id: string, account: ApiAccount = this.it1) =>

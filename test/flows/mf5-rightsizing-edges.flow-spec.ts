@@ -231,6 +231,7 @@ describe('MF-5 ghi kết quả điều chỉnh: các biên của F5-02 @MF5 @D1'
       for (const task of tasks) {
         expect((await call().post('NV-ITA2', `/provisioning-tasks/${task.id}/claim`)).status).toBe(200);
         const done = await call().post('NV-ITA2', `/provisioning-tasks/${task.id}/revocation-completion`, {
+          evidenceDocumentIds: [await world.evidence('NV-ITA2', 'PROVISIONING_EVIDENCE')],
           completion: 'ACCOUNT_REMOVED',
           evidence: 'đã gỡ tài khoản',
         });

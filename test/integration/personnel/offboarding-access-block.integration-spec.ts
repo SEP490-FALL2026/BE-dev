@@ -183,13 +183,21 @@ describe('the block of the access from the day after the last working day (integ
 
       await lastDayWasAgo(wire, person, 2);
 
-      const locked = h.dataOf<CaseWire>(await h.lockAccount(wire.id, LOCK).expect(200));
+      const locked = h.dataOf<CaseWire>(
+        await h
+          .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+          .expect(200),
+      );
       expect(locked).toMatchObject({ state: 'HANDING_OVER', accountLock: { note: LOCK.note } });
       // Nothing is held, so there is nothing to take away: the answer comes from the selection, not from the state of the case.
       const empty = await h.revokeRights(wire.id, {});
       expect([empty.status, h.codeOf(empty)]).toEqual([409, 'OFFBOARDING_CASE.NOTHING_TO_REVOKE']);
       // The lock of the mailbox is written the same way, but the system closes the case only once the person has been marked left (QĐ-110e).
-      const mailbox = h.dataOf<CaseWire>(await h.lockMailbox(wire.id, {}).expect(200));
+      const mailbox = h.dataOf<CaseWire>(
+        await h
+          .lockMailbox(wire.id, { ...{}, evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+          .expect(200),
+      );
       expect(mailbox).toMatchObject({ state: 'HANDING_OVER', closed: false, mailboxLock: { recordedBySystem: false } });
     });
 
@@ -232,7 +240,9 @@ describe('the block of the access from the day after the last working day (integ
       await me(person.account.accessToken).expect(401);
       await login(person).expect(401);
       // The IT Admin locks the company account and opens the revocations at once; a person with no seat has nothing to take away.
-      await h.lockAccount(wire.id, LOCK).expect(200);
+      await h
+        .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+        .expect(200);
       const empty = await h.revokeRights(wire.id, {});
       expect([empty.status, h.codeOf(empty)]).toEqual([409, 'OFFBOARDING_CASE.NOTHING_TO_REVOKE']);
     });

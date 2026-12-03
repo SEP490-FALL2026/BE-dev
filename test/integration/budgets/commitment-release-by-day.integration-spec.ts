@@ -1,3 +1,4 @@
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { addMonths } from '../../../src/core/fiscal-year';
@@ -177,7 +178,17 @@ describe('the money held for a seat goes back by the day (RV-07, M-06, M-10; int
     await request(h.server())
       .post(`/api/v1/provisioning-tasks/${opened.taskId}/revocation-completion`)
       .set(h.as(h.it1))
-      .send({ completion: 'ACCOUNT_REMOVED', evidence: 'Removed from the workspace' })
+      .send({
+        evidenceDocumentIds: [
+          await insertPendingEvidence(h.ctx.sql, {
+            organizationId: h.seed.organizationId,
+            appUserId: h.it1.appUserId,
+            purpose: 'PROVISIONING_EVIDENCE',
+          }),
+        ],
+        completion: 'ACCOUNT_REMOVED',
+        evidence: 'Removed from the workspace',
+      })
       .expect(200);
     const endsOn = (
       await h.ctx.sql.query<{ valid_until: string }>(

@@ -49,7 +49,9 @@ describe('the end of a departure: the lock of the mailbox and the closing of the
     await h.leaveOnLastDay(wire.id).expect(200);
     // The hourly pass of the block moment runs before anything closes the case (audit A-1).
     await h.blockPass();
-    await h.lockAccount(wire.id, LOCK).expect(200);
+    await h
+      .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+      .expect(200);
 
     return { person, seats, wire };
   };
@@ -86,7 +88,11 @@ describe('the end of a departure: the lock of the mailbox and the closing of the
     it('is written by the IT Admin right after (1a) for a person who holds no K1, once, with the words they add', async () => {
       const { wire } = await lockedLeaver([k2]);
 
-      const done = h.dataOf<CaseWire>(await h.lockMailbox(wire.id, MAILBOX).expect(200));
+      const done = h.dataOf<CaseWire>(
+        await h
+          .lockMailbox(wire.id, { ...MAILBOX, evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+          .expect(200),
+      );
 
       expect(done.mailboxLock).toMatchObject({
         recordedByAppUserId: h.it1.appUserId,
@@ -116,7 +122,21 @@ describe('the end of a departure: the lock of the mailbox and the closing of the
     it('needs no words, and the person is shown with (1b) on the detail the IT Admin and the Super Admin read', async () => {
       const { wire } = await lockedLeaver();
 
-      await h.lockMailbox(wire.id, {}).expect(200);
+      const missing = await h.lockMailbox(wire.id, { note: 'Manually locked', evidenceDocumentIds: [] }).expect(422);
+      expect(h.codeOf(missing)).toBe('EVIDENCE_FILE_REQUIRED');
+      expect(h.detailsOf(missing)).toEqual({
+        field: 'evidenceDocumentIds',
+        purpose: 'MAILBOX_LOCK_EVIDENCE',
+        maxFiles: 3,
+      });
+      const wrong = await h
+        .lockMailbox(wire.id, { evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+        .expect(422);
+      expect(h.codeOf(wrong)).toBe('EVIDENCE_FILE_INVALID');
+      expect(h.detailsOf(wrong)).toEqual({ problem: 'PURPOSE_MISMATCH' });
+      await h
+        .lockMailbox(wire.id, { evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+        .expect(200);
 
       const asSuperAdmin = h.dataOf<CaseWire>(await h.readCase(wire.id).expect(200));
       expect(asSuperAdmin.mailboxLock).toMatchObject({ note: null, recordedBySystem: false });
@@ -172,7 +192,11 @@ describe('the end of a departure: the lock of the mailbox and the closing of the
         })
         .expect(200);
 
-      const done = h.dataOf<CaseWire>(await h.lockMailbox(wire.id, MAILBOX).expect(200));
+      const done = h.dataOf<CaseWire>(
+        await h
+          .lockMailbox(wire.id, { ...MAILBOX, evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+          .expect(200),
+      );
       expect(done.mailboxLock).not.toBeNull();
     });
 
@@ -250,7 +274,11 @@ describe('the end of a departure: the lock of the mailbox and the closing of the
       const [event] = await h.auditEventsOf('OFFBOARDING_CASE.MAILBOX_LOCK_RECORDED', wire.id);
       expect(event).toMatchObject({ actor_kind: 'SYSTEM', actor_app_user_id: null, after: { by: 'SYSTEM' } });
 
-      const again = h.dataOf<CaseWire>(await h.lockMailbox(wire.id, MAILBOX).expect(200));
+      const again = h.dataOf<CaseWire>(
+        await h
+          .lockMailbox(wire.id, { ...MAILBOX, evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+          .expect(200),
+      );
       expect(again.mailboxLock).toEqual(written.mailboxLock);
       expect(await mailboxLines(wire.id)).toHaveLength(1);
     });
@@ -316,9 +344,16 @@ describe('the end of a departure: the lock of the mailbox and the closing of the
       // A pass that comes again finds it written: nothing more, and the route answers as it was.
       await settlement().settle();
       expect((await h.changeKinds(wire.id)).filter((kind) => kind === 'MAILBOX_LOCKED')).toHaveLength(1);
-      expect(h.dataOf<CaseWire>(await h.lockMailbox(wire.id, MAILBOX).expect(200)).mailboxLock).toEqual(
-        settled.mailboxLock,
-      );
+      expect(
+        h.dataOf<CaseWire>(
+          await h
+            .lockMailbox(wire.id, {
+              ...MAILBOX,
+              evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')],
+            })
+            .expect(200),
+        ).mailboxLock,
+      ).toEqual(settled.mailboxLock);
     }, 60_000);
   });
 
@@ -356,7 +391,11 @@ describe('the end of a departure: the lock of the mailbox and the closing of the
       await removeK2(await taskOf(wire.id, seats[0]));
       expect(await wireOf(wire.id)).toMatchObject({ closed: false, blockers: { MAILBOX_LOCK_NOT_RECORDED: 1 } });
 
-      const done = h.dataOf<CaseWire>(await h.lockMailbox(wire.id, MAILBOX).expect(200));
+      const done = h.dataOf<CaseWire>(
+        await h
+          .lockMailbox(wire.id, { ...MAILBOX, evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+          .expect(200),
+      );
 
       expect(done).toMatchObject({ closed: true, blockers: {} });
       expect(done.closure).toMatchObject({ closedByAppUserId: null, closedBySystem: true });
@@ -385,7 +424,9 @@ describe('the end of a departure: the lock of the mailbox and the closing of the
         changedBySystem: false,
       });
       // Closed once: asking for (1b) again answers 200 with the case as it is and writes nothing more.
-      await h.lockMailbox(wire.id, {}).expect(200);
+      await h
+        .lockMailbox(wire.id, { ...{}, evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+        .expect(200);
       expect(await h.auditEventsOf('OFFBOARDING_CASE.CLOSED', wire.id)).toHaveLength(1);
     });
 
@@ -431,7 +472,11 @@ describe('the end of a departure: the lock of the mailbox and the closing of the
       expect(await closing().sweep()).toMatchObject({ failed: 0 });
       expect((await h.caseRow(wire.id)).closed_at).toBeNull();
 
-      const done = h.dataOf<CaseWire>(await h.lockMailbox(wire.id, {}).expect(200));
+      const done = h.dataOf<CaseWire>(
+        await h
+          .lockMailbox(wire.id, { ...{}, evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+          .expect(200),
+      );
 
       expect(done).toMatchObject({ closed: true, mailboxLock: { recordedBySystem: false } });
     }, 60_000);
@@ -460,7 +505,11 @@ describe('the end of a departure: the lock of the mailbox and the closing of the
       await h.claim(failed).expect(200);
       await h.fail(failed, { reason: 'Cổng quản trị từ chối xóa tài khoản' }).expect(200);
 
-      const written = h.dataOf<CaseWire>(await h.lockMailbox(wire.id, {}).expect(200));
+      const written = h.dataOf<CaseWire>(
+        await h
+          .lockMailbox(wire.id, { ...{}, evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+          .expect(200),
+      );
 
       expect(written).toMatchObject({ closed: false, mailboxLock: { recordedBySystem: false } });
       expect(written.blockers).toEqual({ PERSONAL_RIGHTS_OPEN: 1 });
@@ -486,10 +535,16 @@ describe('the end of a departure: the lock of the mailbox and the closing of the
         made.person.employeeId,
         h.day(-1),
       ]);
-      await h.lockAccount(wire.id, LOCK).expect(200);
+      await h
+        .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+        .expect(200);
       await h.revokeRights(wire.id, {}).expect(200);
       await removeK2(await taskOf(wire.id, made.seats[0]));
-      const locked = h.dataOf<CaseWire>(await h.lockMailbox(wire.id, {}).expect(200));
+      const locked = h.dataOf<CaseWire>(
+        await h
+          .lockMailbox(wire.id, { ...{}, evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+          .expect(200),
+      );
       expect(locked).toMatchObject({ state: 'HANDING_OVER', closed: false });
       expect(await closing().sweep()).toMatchObject({ closed: 0 });
 

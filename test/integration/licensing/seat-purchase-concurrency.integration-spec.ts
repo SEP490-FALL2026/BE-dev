@@ -1,3 +1,4 @@
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
@@ -178,11 +179,16 @@ describe('Seat purchase concurrency (integration, real PostgreSQL, W3-18)', () =
       const before = await ledgerOf();
       const barrier = new Barrier(2);
       const postPurchase = async (item: { requestId: string; beneficiaryEmployeeId: string; taskId: string }) => {
+        const documentId = await insertPendingEvidence(h.ctx.sql, {
+          organizationId: h.seed.organizationId,
+          appUserId: h.it1.appUserId,
+          purpose: 'SEAT_CHANGE_EVIDENCE',
+        });
         await barrier.wait();
         return request(h.server())
           .post(`/api/v1/subscription-lines/${lineId}/purchases`)
           .set(h.as(h.it1))
-          .send({ purchasedOn: TODAY, items: [item] });
+          .send({ purchasedOn: TODAY, items: [item], evidenceDocumentIds: [documentId] });
       };
 
       const [resA, resB] = await Promise.allSettled([

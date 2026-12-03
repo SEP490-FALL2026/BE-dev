@@ -11,3 +11,8 @@ process.env.DB_TRANSACTION_MAX_WAIT_MS ??= '15000';
 process.env.DB_QUERY_TIMEOUT_MS ??= '30000';
 // The background loop of the AI work is on by default in the application; suites switch it off unless they test it.
 process.env.AI_ANALYSIS_LOOP_ENABLED ??= '0';
+
+const { activeEvidencePools } = require('../support/evidence-file');
+beforeEach(async () => {
+  for (const pool of activeEvidencePools) await pool.refill();
+});

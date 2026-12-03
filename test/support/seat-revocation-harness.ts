@@ -80,7 +80,7 @@ export class SeatRevocationHarness extends TransferHarness {
     request(this.server())
       .post(`/api/v1/provisioning-tasks/${id}/revocation-completion`)
       .set(this.as(account))
-      .send(body);
+      .send(this.evidencePool.withFiles(body, account, 'PROVISIONING_EVIDENCE'));
 
   /** The task a seat has and is alive (not closed as failed, not cancelled), or null. */
   async liveTaskOf(assignmentId: string): Promise<string | null> {

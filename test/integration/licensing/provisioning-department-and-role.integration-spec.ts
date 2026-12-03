@@ -191,7 +191,9 @@ describe('the grant of a seat and the work on a task: the department of the seat
         await h.claim(id).expect(200);
 
         for (const body of [{}, { evidence: '   ' }]) {
-          expect(h.codeOf(await h.complete(id, body).expect(422))).toBe('PROVISIONING_TASK.EVIDENCE_REQUIRED');
+          expect(h.codeOf(await h.complete(id, { ...body, evidenceDocumentIds: [] }).expect(422))).toBe(
+            'EVIDENCE_FILE_REQUIRED',
+          );
         }
         expect(await taskStatus(id)).toBe('IN_PROGRESS');
 

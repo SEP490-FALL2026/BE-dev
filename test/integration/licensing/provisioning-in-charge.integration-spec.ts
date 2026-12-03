@@ -4,9 +4,10 @@ import { TransactionRunner } from '../../../src/infrastructure/database/transact
 import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
 import { ProvisioningExtensionService } from '../../../src/modules/licensing/provisioning/tasks/provisioning-extension.service';
 import type { ApiAccount } from '../../support/api-accounts';
-import { ProvisioningHarness, type TaskWire } from '../../support/provisioning-harness';
+import type { TaskWire } from '../../support/provisioning-harness';
+import { RevocationHarness } from '../../support/revocation-harness';
 
-const h = new ProvisioningHarness();
+const h = new RevocationHarness();
 
 describe('provisioning in-charge, substitute, self-execution, and scope rules (integration, real PostgreSQL)', () => {
   let title: string;
@@ -34,14 +35,8 @@ describe('provisioning in-charge, substitute, self-execution, and scope rules (i
       .set({ Authorization: `Bearer ${h.admin}` })
       .send();
 
-  const completeRevocation = (taskId: string, body: object, account: ApiAccount) =>
-    request(h.server())
-      .post(`/api/v1/provisioning-tasks/${taskId}/revocation-completion`)
-      .set(h.as(account))
-      .send(body);
-
-  const recordAccessCut = (taskId: string, body: object, account: ApiAccount) =>
-    request(h.server()).post(`/api/v1/provisioning-tasks/${taskId}/access-cut`).set(h.as(account)).send(body);
+  const completeRevocation = h.revoked;
+  const recordAccessCut = h.accessCut;
 
   const taskOf = (res: request.Response) => h.dataOf<{ task: TaskWire }>(res).task;
   const listItems = (res: request.Response) => h.dataOf<{ items: TaskWire[] }>(res).items;

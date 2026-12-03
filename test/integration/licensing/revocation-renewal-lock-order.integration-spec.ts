@@ -42,10 +42,7 @@ describe('completing a revocation while the result of the renewal of the same su
     return { subscriptionId, leaving, staying, taskId };
   };
   const complete = (taskId: string) =>
-    request(h.server())
-      .post(`/api/v1/provisioning-tasks/${taskId}/revocation-completion`)
-      .set(h.as(h.it1))
-      .send({ completion: 'ACCOUNT_REMOVED', evidence: 'account removed from the workspace' });
+    h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'account removed from the workspace' });
   const renew = (subscriptionId: string) =>
     h.propose({
       subscriptionId,
@@ -105,10 +102,7 @@ describe('completing a revocation while the result of the renewal of the same su
         (async () => {
           await barrier.wait();
 
-          return request(h.server())
-            .post(`/api/v1/provisioning-tasks/${taskId}/revocation-completion`)
-            .set(h.as(h.it1))
-            .send({ completion: 'ACCOUNT_REMOVED', evidence: 'account removed from the workspace' });
+          return h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'account removed from the workspace' });
         })(),
         (async () => {
           await barrier.wait();

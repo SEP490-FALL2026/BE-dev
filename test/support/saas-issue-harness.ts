@@ -78,6 +78,7 @@ export const MONDAY = '2026-12-07';
  * assertion lives here.
  */
 export class SaasIssueHarness extends ExpiryHarness {
+  protected override readonly evidencePurposes = ['PROVISIONING_EVIDENCE', 'SAAS_ISSUE_EVIDENCE'] as const;
   issueOptions = (account: ApiAccount, query = '') =>
     request(this.server()).get(`/api/v1/saas-issues/options${query}`).set(this.as(account));
   submitIssue = (body: object, account: ApiAccount) =>
@@ -93,9 +94,22 @@ export class SaasIssueHarness extends ExpiryHarness {
   reopenIssue = (id: string, body: object, account: ApiAccount) =>
     request(this.server()).post(`/api/v1/saas-issues/${id}/reopening`).set(this.as(account)).send(body);
   moveIssue = (id: string, body: object, account: ApiAccount = this.it1) =>
-    request(this.server()).post(`/api/v1/saas-issues/${id}/transitions`).set(this.as(account)).send(body);
+    request(this.server())
+      .post(`/api/v1/saas-issues/${id}/transitions`)
+      .set(this.as(account))
+      .send(
+        'to' in body && body.to === 'RESOLVED'
+          ? this.evidencePool.withFiles(body, account, 'SAAS_ISSUE_EVIDENCE')
+          : body,
+      );
   duplicateIssue = (id: string, body: object, account: ApiAccount = this.it1) =>
-    request(this.server()).post(`/api/v1/saas-issues/${id}/duplicate`).set(this.as(account)).send(body);
+    request(this.server())
+      .post(`/api/v1/saas-issues/${id}/duplicate`)
+      .set(this.as(account))
+      .send(this.evidencePool.withFiles(body, account, 'SAAS_ISSUE_EVIDENCE'));
+
+  issueEvidence = (id: string, account: ApiAccount) =>
+    request(this.server()).get(`/api/v1/saas-issues/${id}/evidence-files`).set(this.as(account));
 
   /** The body of a report with the usual values; `extra` overrides. */
   issueBody = (assignmentId: string, extra: Record<string, unknown> = {}) => ({

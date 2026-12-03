@@ -44,7 +44,12 @@ describe('offboarding revocations when seats already hold an open task (integrat
 
     // Selecting both named and unnamed when one seat already has QUEUED RETURN task opens K2 and adds DEPARTURE to K1.
     const opened = h.dataOf<CaseWire>(
-      await h.revokeRights(wire.id, { assignmentIds: [k1Seat, k2Seat], accountLock: LOCK }).expect(200),
+      await h
+        .revokeRights(wire.id, {
+          assignmentIds: [k1Seat, k2Seat],
+          accountLock: { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] },
+        })
+        .expect(200),
     );
     expect(opened.revocations).toEqual({ created: 1, reasonAdded: 1 });
     expect(await h.taskCount()).toBe(tasksBefore + 1);

@@ -1,8 +1,14 @@
-import { randomUUID } from 'node:crypto';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import request from 'supertest';
 import { SeatHarness } from '../../support/seat-baseline-harness';
 
 const h = new SeatHarness();
+const correctionFile = () =>
+  insertPendingEvidence(h.ctx.sql, {
+    organizationId: h.seed.organizationId,
+    appUserId: h.it1.appUserId,
+    purpose: 'SEAT_CHANGE_EVIDENCE',
+  });
 
 describe('subscription quantity change rules (real PostgreSQL)', () => {
   const patch = (subscriptionId: string, body: object) =>
@@ -66,7 +72,7 @@ describe('subscription quantity change rules (real PostgreSQL)', () => {
       .send({
         delta: 3,
         effectiveOn: lineRow.today,
-        note: 'New onboarding cohort',
+        evidenceDocumentIds: [await correctionFile()],
         expectedUpdatedAt: lineRow.updated_at.toISOString(),
       })
       .expect(201);
@@ -108,7 +114,7 @@ describe('subscription quantity change rules (real PostgreSQL)', () => {
       .send({
         delta: 1,
         effectiveOn: lineRow.today,
-        note: 'First vendor adjustment',
+        evidenceDocumentIds: [await correctionFile()],
         expectedUpdatedAt: seen,
       })
       .expect(201);
@@ -150,7 +156,7 @@ describe('subscription quantity change rules (real PostgreSQL)', () => {
       .send({
         delta: -1,
         effectiveOn: blockedLine.today,
-        note: 'Vendor reduced without clause',
+        evidenceDocumentIds: [await correctionFile()],
         expectedUpdatedAt: blockedLine.updated_at.toISOString(),
       })
       .expect(201);
@@ -178,14 +184,14 @@ describe('subscription quantity change rules (real PostgreSQL)', () => {
       .send({
         delta: -1,
         effectiveOn: allowedLine.today,
-        note: 'Allowed mid-term reduction',
+        evidenceDocumentIds: [await correctionFile()],
         expectedUpdatedAt: allowedLine.updated_at.toISOString(),
       })
       .expect(201);
     expect(h.dataOf<{ outOfProcess: boolean }>(res2).outOfProcess).toBe(false);
   });
 
-  it('R-3: refuses missing or blank note on seat-corrections and seat-reductions with 422 VALIDATION_ERROR', async () => {
+  it('requires evidence for seat corrections and keeps validation for blank notes', async () => {
     const id = await h.subscription(10, 'K2');
     await h.ctx.sql.query(
       `UPDATE subscriptions
@@ -203,6 +209,10 @@ describe('subscription quantity change rules (real PostgreSQL)', () => {
       )
     ).rows[0];
     const lineUpdatedAt = lineRow.updated_at.toISOString();
+    const initial = await h.ctx.sql.query<{ id: string }>(
+      "SELECT id FROM seat_changes WHERE subscription_line_id = $1 AND reason = 'INITIAL'",
+      [lineRow.id],
+    );
 
     for (const badNote of [undefined, '', '   ']) {
       const corrRes = await request(h.server())
@@ -215,26 +225,36 @@ describe('subscription quantity change rules (real PostgreSQL)', () => {
           expectedUpdatedAt: lineUpdatedAt,
         })
         .expect(422);
-      expect(h.codeOf(corrRes)).toBe('VALIDATION_ERROR');
-      const corrIssues = h.detailsOf(corrRes).issues as Array<{ path: string }>;
-      expect(corrIssues.length).toBeGreaterThan(0);
-      expect(corrIssues.every((issue) => issue.path === 'note')).toBe(true);
+      if (badNote === undefined) {
+        expect(h.codeOf(corrRes)).toBe('EVIDENCE_FILE_REQUIRED');
+        expect(h.detailsOf(corrRes)).toMatchObject({ purpose: 'SEAT_CHANGE_EVIDENCE' });
+      } else {
+        expect(h.codeOf(corrRes)).toBe('VALIDATION_ERROR');
+        const corrIssues = h.detailsOf(corrRes).issues as Array<{ path: string }>;
+        expect(corrIssues.length).toBeGreaterThan(0);
+        expect(corrIssues.every((issue) => issue.path === 'note')).toBe(true);
+      }
 
       const redRes = await request(h.server())
         .post(`/api/v1/subscription-lines/${lineRow.id}/seat-reductions`)
         .set(h.as(h.it1))
         .send({
-          refundedSeatChangeId: randomUUID(),
+          refundedSeatChangeId: initial.rows[0].id,
           quantity: 1,
           effectiveOn: lineRow.today,
           ...(badNote === undefined ? {} : { note: badNote }),
           expectedUpdatedAt: lineUpdatedAt,
         })
         .expect(422);
-      expect(h.codeOf(redRes)).toBe('VALIDATION_ERROR');
-      const redIssues = h.detailsOf(redRes).issues as Array<{ path: string }>;
-      expect(redIssues.length).toBeGreaterThan(0);
-      expect(redIssues.every((issue) => issue.path === 'note')).toBe(true);
+      if (badNote === undefined) {
+        expect(h.codeOf(redRes)).toBe('EVIDENCE_FILE_REQUIRED');
+        expect(h.detailsOf(redRes)).toMatchObject({ purpose: 'SEAT_CHANGE_EVIDENCE' });
+      } else {
+        expect(h.codeOf(redRes)).toBe('VALIDATION_ERROR');
+        const redIssues = h.detailsOf(redRes).issues as Array<{ path: string }>;
+        expect(redIssues.length).toBeGreaterThan(0);
+        expect(redIssues.every((issue) => issue.path === 'note')).toBe(true);
+      }
     }
   });
 

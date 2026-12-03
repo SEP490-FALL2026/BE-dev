@@ -246,10 +246,7 @@ describe('REQUEST license-lot creation vs request cancellation race (integration
   }
 
   const completeGrant = (taskId: string, licenseKeyId: string) =>
-    request(h.server())
-      .post(`/api/v1/provisioning-tasks/${taskId}/complete`)
-      .set(h.as(h.it1))
-      .send({ evidence: 'Assigned key for grant', licenseKeyId });
+    h.complete(taskId, { evidence: 'Assigned key for grant', licenseKeyId });
 
   it('H-8 / F11 barrier x20: two key completions competing for 1 excess slot on K4 REQUEST lot -> [200, 409] LICENSE_LOT.RESERVED_FOR_REQUEST', async () => {
     for (let i = 0; i < 20; i += 1) {

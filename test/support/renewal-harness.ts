@@ -1,3 +1,4 @@
+import { insertPendingEvidence } from './evidence-file';
 import request from 'supertest';
 import { TransactionRunner } from '../../src/infrastructure/database/transaction-runner';
 import { LicensingApi } from '../../src/modules/licensing/public/licensing.api';
@@ -55,6 +56,14 @@ export class RenewalHarness extends ExpiryHarness {
   ranking = (id: string, account: ApiAccount = this.it1, query = '') =>
     request(this.server()).get(`/api/v1/subscription-renewals/${id}/seat-ranking${query}`).set(this.as(account));
   /** The one write of the result at the point of adjustment (`SBF-20` §4.4): the case, its decision and its outcome in one transaction. */
+  renewalEvidence(account = this.it1): Promise<string> {
+    return insertPendingEvidence(this.ctx.sql, {
+      organizationId: this.seed.organizationId,
+      appUserId: account.appUserId,
+      purpose: 'RENEWAL_EVIDENCE',
+    });
+  }
+
   propose = (body: object, account: ApiAccount = this.it1) =>
     request(this.server()).post('/api/v1/subscription-renewals').set(this.as(account)).send(body);
   /** The adjustment of a subscription as the IT Admin or Finance reads it before recording (`GET /subscription-renewals/adjustment`). */

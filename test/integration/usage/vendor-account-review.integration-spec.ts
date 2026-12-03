@@ -630,7 +630,7 @@ describe('the review of the accounts at the vendors over PostgreSQL (integration
       expect(code(await revoke(itAdmin, { amount: { amount: '1000' } }).then((r) => r))).toBe(
         'OUT_OF_PROCESS_CASE.RECORD_FIELDS_NOT_ALLOWED',
       );
-      const done = await revoke(itAdmin);
+      const done = await revoke(itAdmin, {}, 2);
       expect(done.status).toBe(201);
       const closed = h.dataOf<CaseWire>(done);
 
@@ -642,7 +642,12 @@ describe('the review of the accounts at the vendors over PostgreSQL (integration
         amount: null,
         costCenterId: null,
       });
-      expect(closed.documentIds).toHaveLength(1);
+      expect(closed.documentIds).toHaveLength(2);
+      const { rows } = await h.ctx.sql.query<{ after: unknown }>(
+        "SELECT after FROM audit_events WHERE action = 'OUT_OF_PROCESS_CASE.CLOSED' AND resource_id = $1",
+        [caseId],
+      );
+      expect(rows[0].after).toMatchObject({ evidenceDocumentIds: [...closed.documentIds].sort(), documentCount: 2 });
       expect(await rowsOfCase(caseId)).toEqual([]);
       // A personal account is only recorded: it cannot be revoked through the case.
       const personal = await opened();

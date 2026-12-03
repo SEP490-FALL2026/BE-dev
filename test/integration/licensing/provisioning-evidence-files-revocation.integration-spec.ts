@@ -19,26 +19,45 @@ describe('evidence of K1 revocation and access cut (integration, real PostgreSQL
     const assignmentId = await h.seat({ planId }, 'E-EV-K1');
     const { taskId } = await h.open(assignmentId, 'ABRUPT_DEPARTURE');
     await h.claim(taskId).expect(200);
+    const completion = {
+      completion: 'RENEWAL_CANCELLED',
+      k1Checklist: k1Checklist('DEPARTURE'),
+      paidThroughOn: h.inDays(36),
+      accessState: 'UNTIL_PAID_END',
+    };
+    const missingCompletion = await h
+      .revoked(taskId, { ...completion, evidence: 'Renewal cancelled', evidenceDocumentIds: [] })
+      .expect(422);
+    expect(h.codeOf(missingCompletion)).toBe('EVIDENCE_FILE_REQUIRED');
+    expect(h.detailsOf(missingCompletion)).toEqual({
+      field: 'evidenceDocumentIds',
+      purpose: 'PROVISIONING_EVIDENCE',
+      maxFiles: 3,
+    });
     const pdf = await h.uploaded();
     await h
       .revoked(taskId, {
-        completion: 'RENEWAL_CANCELLED',
-        evidence: 'Renewal cancelled',
-        k1Checklist: k1Checklist('DEPARTURE'),
-        paidThroughOn: h.inDays(36),
-        accessState: 'UNTIL_PAID_END',
+        ...completion,
         evidenceDocumentIds: [pdf.id],
       })
       .expect(200);
+    const accessCutOn = h.inDays(-3);
+    const missingCut = await h
+      .accessCut(taskId, { accessCutOn, evidence: 'Account locked', evidenceDocumentIds: [] })
+      .expect(422);
+    expect(h.codeOf(missingCut)).toBe('EVIDENCE_FILE_REQUIRED');
+    expect(h.detailsOf(missingCut)).toEqual({
+      field: 'evidenceDocumentIds',
+      purpose: 'ACCESS_CUT_EVIDENCE',
+      maxFiles: 3,
+    });
     const image = await h.uploaded(h.it1, {
       purpose: 'ACCESS_CUT_EVIDENCE',
       fileName: 'cut.png',
       contentType: 'image/png',
       sizeBytes: 2048,
     });
-    await h
-      .accessCut(taskId, { accessCutOn: h.inDays(-3), evidence: 'Account locked', evidenceDocumentIds: [image.id] })
-      .expect(200);
+    await h.accessCut(taskId, { accessCutOn, evidenceDocumentIds: [image.id] }).expect(200);
     const response = await request(h.server())
       .get(`/api/v1/provisioning-tasks/${taskId}/evidence-files`)
       .set(h.as(h.it1))

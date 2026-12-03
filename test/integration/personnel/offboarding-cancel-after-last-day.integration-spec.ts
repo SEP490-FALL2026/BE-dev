@@ -157,7 +157,9 @@ describe('cancelling a handover after its last working day (integration, real Po
       const wire = await h.recordedCase(person);
       const ghost = await h.open(c, 'GHOST_SEAT');
       await pastLastDay(wire, person);
-      await h.lockAccount(wire.id, LOCK).expect(200);
+      await h
+        .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+        .expect(200);
       await h.revokeRights(wire.id, {}).expect(200);
       await h.open(c, 'DEPARTURE', {
         decision: { decidedRole: 'OFFBOARDING_PROCESS', referenceKind: 'OFFBOARDING_CASE', referenceId: wire.id },
@@ -253,7 +255,9 @@ describe('cancelling a handover after its last working day (integration, real Po
       ];
       const wire = await h.recordedCase(person);
       await pastLastDay(wire, person);
-      await h.lockAccount(wire.id, LOCK).expect(200);
+      await h
+        .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+        .expect(200);
       await h.revokeRights(wire.id, {}).expect(200);
 
       return { person, wire, seats: { waiting, runsOn, done } };
@@ -342,7 +346,9 @@ describe('cancelling a handover after its last working day (integration, real Po
         const seat = await h.seatOf(person, { subscriptionId: subscriptions[2] }, code);
         const wire = await h.recordedCase(person);
         await pastLastDay(wire, person);
-        await h.lockAccount(wire.id, LOCK).expect(200);
+        await h
+          .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+          .expect(200);
         await h.revokeRights(wire.id, {}).expect(200);
         await h.claim((await h.liveTaskOf(seat)) as string).expect(200);
 
@@ -419,7 +425,9 @@ describe('cancelling a handover after its last working day (integration, real Po
       const registration = await machineOf(person.employeeId);
       const wire = await h.recordedCase(person);
       await h.leaveOnLastDay(wire.id).expect(200);
-      await h.lockAccount(wire.id, LOCK).expect(200);
+      await h
+        .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+        .expect(200);
       await h.revokeRights(wire.id, {}).expect(200);
       const tasks = await h.taskCount();
 
@@ -454,7 +462,12 @@ describe('cancelling a handover after its last working day (integration, real Po
         lastWorkingDay: h.day(12),
       });
       await pastLastDay({ id: recorded.recordId } as CaseWire, { employeeId: h.sa.employeeId } as Person);
-      await h.lockAccount(recorded.recordId, LOCK).expect(200);
+      await h
+        .lockAccount(recorded.recordId, {
+          ...LOCK,
+          evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')],
+        })
+        .expect(200);
       await h.revokeRights(recorded.recordId, {}).expect(200);
       const task = (await h.liveTaskOf(seat)) as string;
 

@@ -113,6 +113,7 @@ describe('the outcome of a case decided before the one-write rule (integration, 
     const renewal = await recorded(id, {
       outcome: 'DIFFERENT',
       note: 'The vendor renewed the ten seats',
+      evidenceDocumentIds: [await h.renewalEvidence()],
       nextPeriod: nextYear(10, '900000'),
     });
 
@@ -132,16 +133,20 @@ describe('the outcome of a case decided before the one-write rule (integration, 
     expect((await h.caseRow(id)).state).toBe('DECIDED');
   });
 
-  it('asks the note of an outcome that is not the decision, the reason and the evidence, and not of the others (QĐ-96i)', async () => {
+  it('requires files for a vendor refusal and a different outcome (QĐ-96i)', async () => {
     const refused = await legacy('RENEW', undefined, 0);
     const different = await legacy('RENEW', undefined, 0);
     const open = await legacy('RENEW', undefined, 0);
 
-    expect(h.codeOf(await h.outcome(refused.id, { outcome: 'VENDOR_REFUSED' }).expect(422))).toBe('VALIDATION_ERROR');
-    expect(h.codeOf(await h.outcome(different.id, { outcome: 'DIFFERENT' }).expect(422))).toBe('VALIDATION_ERROR');
+    const missing = await h.outcome(refused.id, { outcome: 'VENDOR_REFUSED', evidenceDocumentIds: [] }).expect(422);
+    expect(h.codeOf(missing)).toBe('EVIDENCE_FILE_REQUIRED');
+    expect(h.detailsOf(missing)).toEqual({ field: 'evidenceDocumentIds', purpose: 'RENEWAL_EVIDENCE', maxFiles: 3 });
+    expect(h.codeOf(await h.outcome(different.id, { outcome: 'DIFFERENT', evidenceDocumentIds: [] }).expect(422))).toBe(
+      'EVIDENCE_FILE_REQUIRED',
+    );
     expect((await h.caseRow(refused.id)).state).toBe('DECIDED');
     await h
-      .outcome(refused.id, { outcome: 'VENDOR_REFUSED', note: 'The vendor will not renew; e-mail of 05/11' })
+      .outcome(refused.id, { outcome: 'VENDOR_REFUSED', evidenceDocumentIds: [await h.renewalEvidence()] })
       .expect(200);
     await h.outcome(open.id, { outcome: 'UNCONFIRMED' }).expect(200);
   });

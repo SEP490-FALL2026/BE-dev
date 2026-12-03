@@ -300,11 +300,12 @@ describe('device replacement (integration, real PostgreSQL)', () => {
             replacementDeviceId: goodStock.id,
             condition: 'USABLE',
             softwareRemoval: { outcome: 'NOT_REMOVABLE', note: '   ' },
+            evidenceDocumentIds: [],
             collectorInstalled: true,
           })
           .expect(422),
       ),
-    ).toBe('DEVICE.SOFTWARE_REMOVAL_NOTE_REQUIRED');
+    ).toBe('EVIDENCE_FILE_REQUIRED');
 
     expect(
       h.codeOf(
