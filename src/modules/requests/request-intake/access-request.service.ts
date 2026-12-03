@@ -14,7 +14,9 @@ import {
   AccessRequestPlanNotFoundError,
   AccessRequestSuperAdminCannotRequestError,
   AccessRequestTermRefusedError,
+  throwGh4Refusal,
 } from '../access-request/access-request.errors';
+import { judgeGh4 } from '../plan-switch/plan-switch.policy';
 import { mayRequest } from '../access-request/access-request.policy';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
@@ -189,8 +191,17 @@ export class AccessRequestService {
       if (!isItemRefusal(error)) throw error;
       return { ok: false, error };
     }
-    // The single submission judges its limits here. Tickets judge them across all their items together.
+    // The single submission judges GH-4 and its limits here. Tickets judge them across all their items together.
     if (party.mode === 'SINGLE') {
+      if (!options.toleratedSeatId) {
+        const gh4 = await this.assessment.otherPlanFacts(tx, {
+          employeeId: actor.employeeId,
+          planId: body.planId,
+          today: assessed.today,
+          switchFromAssignmentId: body.switchFromAssignmentId ?? null,
+        });
+        throwGh4Refusal(judgeGh4(gh4.facts, body.switchFromAssignmentId ?? null, gh4.invalidSource));
+      }
       await this.limits.requireForOne(tx, {
         employeeId: actor.employeeId,
         planId: body.planId,

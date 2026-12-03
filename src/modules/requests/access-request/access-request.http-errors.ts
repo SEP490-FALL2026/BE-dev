@@ -10,6 +10,10 @@ import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examp
 import { termDetailsOf } from './access-request.policy';
 import {
   AccessRequestAlreadyHoldsAccessError,
+  AccessRequestHoldsOtherPlanError,
+  AccessRequestOtherPlanRequestOpenError,
+  AccessRequestSwitchSourceBusyError,
+  AccessRequestSwitchSourceInvalidError,
   AccessRequestOpenLimitReachedError,
   AccessRequestOpenRequestExistsError,
   AccessRequestEmployeeRequiredError,
@@ -113,6 +117,34 @@ export function toAccessRequestApiException(error: unknown): unknown {
       code: 'ACCESS_REQUEST.ALREADY_HOLDS_ACCESS',
       message: error.message,
       details: { assignment: error.held },
+    });
+  }
+  if (error instanceof AccessRequestHoldsOtherPlanError) {
+    return new ApiException(HttpStatus.CONFLICT, {
+      code: 'ACCESS_REQUEST.HOLDS_OTHER_PLAN',
+      message: error.message,
+      details: { held: error.held },
+    });
+  }
+  if (error instanceof AccessRequestOtherPlanRequestOpenError) {
+    return new ApiException(HttpStatus.CONFLICT, {
+      code: 'ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN',
+      message: error.message,
+      details: { requestId: error.requestId, planId: error.planId },
+    });
+  }
+  if (error instanceof AccessRequestSwitchSourceInvalidError) {
+    return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, {
+      code: 'ACCESS_REQUEST.SWITCH_SOURCE_INVALID',
+      message: error.message,
+      details: { reason: error.reason },
+    });
+  }
+  if (error instanceof AccessRequestSwitchSourceBusyError) {
+    return new ApiException(HttpStatus.CONFLICT, {
+      code: 'ACCESS_REQUEST.SWITCH_SOURCE_BUSY',
+      message: error.message,
+      details: { reason: error.reason, requestId: error.requestId },
     });
   }
   if (error instanceof AccessRequestOpenRequestExistsError) {
@@ -224,6 +256,14 @@ export const ACCESS_REQUEST_ERROR_EXAMPLES = {
       validUntil: null,
     }),
   ),
+  HOLDS_OTHER_PLAN: example(
+    new AccessRequestHoldsOtherPlanError([
+      { assignmentId: '<assignment-id>', planId: '<plan-id>', planName: 'ChatGPT Plus' },
+    ]),
+  ),
+  OTHER_PLAN_REQUEST_OPEN: example(new AccessRequestOtherPlanRequestOpenError('<request-id>', '<plan-id>')),
+  SWITCH_SOURCE_INVALID: example(new AccessRequestSwitchSourceInvalidError('NOT_HELD')),
+  SWITCH_SOURCE_BUSY: example(new AccessRequestSwitchSourceBusyError('RENEWAL_OPEN', '<request-id>')),
   OPEN_REQUEST_EXISTS: example(new AccessRequestOpenRequestExistsError('<request-id>')),
   OPEN_LIMIT_REACHED: example(new AccessRequestOpenLimitReachedError(10, '2026-11-16')),
   NOT_ASSIGNEE: example(new AccessRequestNotAssigneeError()),

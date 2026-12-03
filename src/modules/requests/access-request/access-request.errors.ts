@@ -2,6 +2,7 @@ import type { BusinessDate } from '../../../core/business-date';
 import type { TermKind, TermRefusal } from '../../../core/term-limit';
 import type { WithdrawalRefusal } from './withdrawal.policy';
 import type { CancellationRefusal, HeldAccess } from './access-request.types';
+import type { Gh4Verdict, SwitchSourceBusy, SwitchSourceInvalid } from '../plan-switch/plan-switch.policy';
 
 /** The request does not exist, or the caller has no part in it: the two answer alike so a request cannot be probed. */
 export class AccessRequestNotFoundError extends Error {
@@ -219,4 +220,60 @@ export class AccessRequestReplyNoteRequiredError extends Error {
     super('A reply note is required when resubmitting after a human return.');
     this.name = 'AccessRequestReplyNoteRequiredError';
   }
+}
+
+/** GH-4: the beneficiary already holds another K1/K2 plan of the same application and did not name it as switch source. */
+export class AccessRequestHoldsOtherPlanError extends Error {
+  constructor(readonly held: readonly { assignmentId: string; planId: string; planName: string }[]) {
+    super(
+      'The person already holds another paid plan of this application. Specify switchFromAssignmentId to switch plans.',
+    );
+    this.name = 'AccessRequestHoldsOtherPlanError';
+  }
+}
+
+/** GH-4: the beneficiary already has an open request for another K1/K2 plan of the same application. */
+export class AccessRequestOtherPlanRequestOpenError extends Error {
+  constructor(
+    readonly requestId: string,
+    readonly planId: string,
+  ) {
+    super('The person already has an open request for another paid plan of this application.');
+    this.name = 'AccessRequestOtherPlanRequestOpenError';
+  }
+}
+
+/** GH-4: the switchFromAssignmentId named in the request is not a valid switch source. */
+export class AccessRequestSwitchSourceInvalidError extends Error {
+  constructor(readonly reason: SwitchSourceInvalid) {
+    super(`The switch source assignment is invalid: ${reason}.`);
+    this.name = 'AccessRequestSwitchSourceInvalidError';
+  }
+}
+
+/** GH-4: the switchFromAssignmentId named in the request already has a pending renewal or another open plan-switch request. */
+export class AccessRequestSwitchSourceBusyError extends Error {
+  constructor(
+    readonly reason: SwitchSourceBusy,
+    readonly requestId: string,
+  ) {
+    super(`The switch source assignment is busy: ${reason}.`);
+    this.name = 'AccessRequestSwitchSourceBusyError';
+  }
+}
+
+export function throwGh4Refusal(verdict: Gh4Verdict): void {
+  if (verdict.ok) return;
+  if (verdict.code === 'HOLDS_OTHER_PLAN') {
+    throw new AccessRequestHoldsOtherPlanError(
+      verdict.held.map(({ assignmentId, planId, planName }) => ({ assignmentId, planId, planName })),
+    );
+  }
+  if (verdict.code === 'OTHER_PLAN_REQUEST_OPEN') {
+    throw new AccessRequestOtherPlanRequestOpenError(verdict.requestId, verdict.planId);
+  }
+  if (verdict.code === 'SWITCH_SOURCE_INVALID') {
+    throw new AccessRequestSwitchSourceInvalidError(verdict.reason);
+  }
+  throw new AccessRequestSwitchSourceBusyError(verdict.reason, verdict.requestId);
 }

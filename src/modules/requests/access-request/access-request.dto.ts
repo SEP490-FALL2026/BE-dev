@@ -38,6 +38,7 @@ export const submitBodySchema = z.strictObject({
   planId: z.uuid(),
   businessReason: z.string().trim().min(1).max(REASON_MAX_LENGTH),
   termMonths: termMonthsSchema.optional(),
+  switchFromAssignmentId: z.uuid().optional(),
 });
 /**
  * The decision of the need step: a refusal gives its reason (`BR-07.5`), and nothing else is accepted: there is no signature or certificate to attach

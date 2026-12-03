@@ -314,4 +314,33 @@ export class RevocationReadRepo {
 
     return new Set(rows.map((row) => row.transfer_id));
   }
+
+  /** Whether the assignment has a GRANT task still open (not COMPLETED, CANCELLED, or CLOSED_FAILED). */
+  async hasPendingGrantTask(tx: DbTx, assignmentId: string): Promise<boolean> {
+    const count = await tx.provisioningTask.count({
+      where: {
+        assignmentId,
+        kind: 'GRANT',
+        status: { notIn: ['COMPLETED', 'CANCELLED', 'CLOSED_FAILED'] },
+      },
+    });
+
+    return count > 0;
+  }
+
+  /** Which of these assignments currently have a live REVOKE task with at least one active reason. */
+  async liveRevocationAssignmentIds(tx: DbTx, assignmentIds: readonly string[]): Promise<Set<string>> {
+    if (assignmentIds.length === 0) return new Set();
+    const rows = await tx.provisioningTask.findMany({
+      where: {
+        assignmentId: { in: [...assignmentIds] },
+        kind: 'REVOKE',
+        status: { notIn: ['COMPLETED', 'CLOSED_FAILED', 'CANCELLED'] },
+        reasons: { some: { withdrawnAt: null } },
+      },
+      select: { assignmentId: true },
+    });
+
+    return new Set(rows.map((row) => row.assignmentId));
+  }
 }

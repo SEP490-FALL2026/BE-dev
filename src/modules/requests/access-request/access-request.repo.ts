@@ -58,6 +58,13 @@ function ticketColumns(ticket?: { id: string; position: number }) {
 
 const NEED_SEQUENCE = 1;
 
+const exemptionColumns = (input: NewAccessRequest) => ({
+  ...(input.limitExemption
+    ? { limitExemption: input.limitExemption, replacesAssignmentId: input.replacesAssignmentId ?? null }
+    : {}),
+  ...(input.switchFromAssignmentId ? { switchFromAssignmentId: input.switchFromAssignmentId } : {}),
+});
+
 /** The one writer of `access_requests`, `access_request_beneficiaries` and `access_request_steps`, and the read of a request. */
 @Injectable()
 export class AccessRequestRepo {
@@ -89,9 +96,7 @@ export class AccessRequestRepo {
       costCenterId: input.costCenterId,
       businessReason: input.businessReason,
       termMonths: input.termMonths,
-      ...(input.limitExemption
-        ? { limitExemption: input.limitExemption, replacesAssignmentId: input.replacesAssignmentId ?? null }
-        : {}),
+      ...exemptionColumns(input),
       ...pricingColumns(input.pricing),
       // The end the request names itself (a free request, a renewal) wins over the one its pricing carries.
       ...(input.expectedEndDate === undefined

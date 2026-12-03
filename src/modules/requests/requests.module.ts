@@ -15,6 +15,7 @@ import { OperatingParametersModule } from '../operating-parameters/operating-par
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OrganizationModule } from '../organization/organization.module';
 import { RequestFactsService } from './access-request/request-facts.service';
+import { PlanSwitchFactsService } from './plan-switch/plan-switch-facts.service';
 import { PendingSpendListener } from './spend/pending-spend.listener';
 import { RequestsRoutingFacadeModule } from './requests-routing-facade.module';
 import { RequestsDashboardApi } from './public/requests-dashboard.api';
@@ -323,6 +324,7 @@ const HTTP_FACING_SERVICES = [
     PolicyCrossCheckService,
     DecisionFactsRepo,
     RequestFactsService,
+    PlanSwitchFactsService,
     PendingSpendListener,
     AssessmentRepo,
     AssessmentStepRepo,

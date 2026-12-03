@@ -14,6 +14,22 @@ export const REQUESTS_NEED_ERROR_MESSAGES: Readonly<Record<string, UserMessageEn
     vi: 'Nhân sự này hiện đã có quyền sử dụng gói phần mềm được chọn.',
     en: 'The person already holds access to the plan.',
   },
+  'ACCESS_REQUEST.HOLDS_OTHER_PLAN': {
+    vi: 'Nhân sự này đang giữ một gói trả phí khác của cùng ứng dụng. Vui lòng chọn quyền cũ cần thay thế khi gửi yêu cầu.',
+    en: 'The person already holds another paid plan of this application. Specify the seat to switch from.',
+  },
+  'ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN': {
+    vi: 'Nhân sự này đã có một yêu cầu đang mở cho gói trả phí khác của cùng ứng dụng.',
+    en: 'The person already has an open request for another paid plan of this application.',
+  },
+  'ACCESS_REQUEST.SWITCH_SOURCE_BUSY': {
+    vi: 'Quyền gói cũ đang có yêu cầu gia hạn hoặc yêu cầu đổi gói khác đang mở.',
+    en: 'The switch source seat already has an open renewal or plan-switch request.',
+  },
+  'ACCESS_REQUEST.SWITCH_SOURCE_INVALID': {
+    vi: 'Quyền gói cũ được chọn để thay thế không hợp lệ.',
+    en: 'The selected switch source assignment is not valid.',
+  },
   'ACCESS_REQUEST.APPLICATION_RETIRED': {
     vi: 'Ứng dụng của gói này đã ngừng sử dụng nên không thể gửi yêu cầu cấp quyền.',
     en: 'The application of the plan is retired: no access is asked for it.',

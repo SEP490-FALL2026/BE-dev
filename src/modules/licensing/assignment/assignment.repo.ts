@@ -94,9 +94,9 @@ export class AssignmentRepo {
   }
 
   /** These assignments in one statement (the rows a list names). */
-  async findByIds(ids: readonly string[]): Promise<AssignmentRecord[]> {
+  async findByIds(ids: readonly string[], tx?: DbTx): Promise<AssignmentRecord[]> {
     if (ids.length === 0) return [];
-    const rows = await this.prisma.licenseAssignment.findMany({
+    const rows = await (tx ?? this.prisma).licenseAssignment.findMany({
       where: { id: { in: [...ids] } },
       select: RECORD_SELECT,
     });

@@ -139,6 +139,16 @@ export class CatalogApi {
     return this.plans.summaries(ids, tx);
   }
 
+  /** All plans belonging to an application (for GH-4 same-application plan-switch checks). */
+  async getPlansOfApplication(
+    applicationId: string,
+    tx?: DbTx,
+  ): Promise<{ id: string; name: string; provisioningType: string }[]> {
+    const plans = await this.plans.plansOfApplication(applicationId, tx);
+
+    return plans.map((plan) => ({ id: plan.id, name: plan.name, provisioningType: plan.provisioningType }));
+  }
+
   /** The same with the logo of the application of each plan (the https link the IT Admin pasted, or null), in the same read. */
   getPlanSummariesWithLogo(ids: readonly string[], tx?: DbTx): Promise<PlanSummaryWithLogo[]> {
     return this.plans.summariesWithLogo(ids, tx);
