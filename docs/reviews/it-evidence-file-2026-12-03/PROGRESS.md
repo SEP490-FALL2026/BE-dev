@@ -39,7 +39,8 @@ Danh sách lỗi của CI lần đầu được ghi ở CK-2 bên dưới. CK-3 
 - Lượt unit theo phạm vi qua 844 test ở 91 suite, gồm unit seed. Chạy lại 6 suite liên quan đến các lần chỉnh cấu trúc và import sau đó qua 79 test. Hai suite HTTP thiết bị và SaaS chạy lại qua 159 test. Chín suite HTTP còn lại đã qua trong lượt đối chiếu đầu.
 - Sau khi sửa các phát hiện rà soát, 86 unit test thuộc 7 suite và 150 HTTP test thuộc 4 suite đã qua. Hai nhóm kiểm tra có thể trùng với các lượt trước.
 - Chạy lại toàn bộ 19 static gate trên `45aa81b4` qua 371 test.
-- Seed v5b ngày 03/12/2026 trên PostgreSQL, Redis và MinIO của project Docker cô lập `slm-itevidence-verify` báo mã 0, 107 bước ghi và 6 bước đã có. Đọc lại qua API 18 tệp trạng thái `READY`: 12 provisioning, 1 khóa tài khoản, 2 thiết bị, 2 SaaS và 1 gia hạn. Fixture hiện tại không có `changeTo`, nên lượt chạy xác minh loại máy và đổi tình trạng. Không có số thời gian baseline để so sánh trước/sau.
+- Seed v5b ngày 03/12/2026 trên PostgreSQL, Redis và MinIO của project Docker cô lập `slm-itevidence-verify` báo mã 0, 107 bước ghi và 6 bước đã có. Đọc lại qua API 18 tệp trạng thái `READY`: 12 provisioning, 1 khóa tài khoản, 2 thiết bị, 2 SaaS và 1 gia hạn. Fixture hiện tại không có `changeTo`, nên lượt chạy xác minh loại máy và đổi tình trạng.
+- Hai lượt đo trên cùng máy và các cổng loopback riêng dùng khoảng 445 giây trên nhánh F-1 với seed chưa yêu cầu tệp của gói IT, và 502 giây trên nhánh IT với `S06`. Cả hai CLI seed trả mã 0. Mốc đo gồm build và thời gian đợi job nền nên ghi nhận thời gian toàn lượt. Lượt IT thứ hai cũng ghi 18 tệp `READY`. Đã dọn các tài nguyên Docker, cấu hình và tiến trình tạm.
 
 ## Rà soát
 
@@ -54,6 +55,7 @@ Danh sách lỗi của CI lần đầu được ghi ở CK-2 bên dưới. CK-3 
 - Integration nhóm 3 trên `45aa81b4` báo lỗi fixture ở `transfer-grace-regrant`, `dashboards-progress` và `offboarding-self`, cùng kỳ vọng cũ trong `provisioning-revocation-constraints` và `seat-ledger-constraints`. Các cập nhật nằm trong `faaf214f` và `2dc14481`. `quality`, `integration-inband` đã qua trong lần chạy đầu. [CI trên `a25e60fa`, E2E đã qua](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47052131805).
 - Integration nhóm 1 báo lỗi fixture hoặc kỳ vọng ở `role-duties`, `provisioning-revocation-complete`, `transfer-grace-closure`, `provisioning-k1-checklist`, `revocation-sla`, `unplaced-work-designation`, `provisioning-k1-grant-checklist`, `license-lot-request-race`, `seat-guards-http`, `offboarding-integrity`, `offboarding-step-in-charge`, `provisioning-grant-cancellation-transfer`, `saas-issue-integrity`, `cross-check-device-bound`, `seat-ledger-below-occupancy`, `subscription-renewal-pool-fields` và `it-evidence-helper`.
 - Integration nhóm 2 báo lỗi ở `departure-closure`, `devices-register-schema`, `saas-issue-handling`, `offboarding-departure`, `seed-rerun`, `device-replacement`, `provisioning-task-constraints`, `usage-device-scope`, `subscription-owner-department`, `revocation-renewal-lock-order`, `offboarding-revocation-existing-task` và `harness-seat-ledger`. Đã cập nhật kỳ vọng dữ liệu lịch sử, số phiếu `DUPLICATE` của seed, tệp trong các vòng cạnh tranh và ca đọc phiếu SaaS theo §5.4.
+- `89207e35` chứa các cập nhật từ cả ba nhóm integration. [Backend CI trên `89207e35`](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47054760654).
 
 ## Phát hành và quay lui
 
