@@ -13,7 +13,7 @@ import { pretendBusinessToday } from '../../support/pretend-today';
 import { ReturnHarness } from '../../support/return-harness';
 import type { Unit } from '../../support/spend-harness';
 
-const h = new ReturnHarness();
+const h = new ReturnHarness(24);
 const COST = '600000';
 const REASON = 'Continue running the project';
 type Pool = { subscriptionId: string; planId: string };
