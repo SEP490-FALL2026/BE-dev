@@ -55,12 +55,26 @@ const checkSchema = z.strictObject({
   outcome: z.enum(['WITHIN_BASE', 'USES_RESERVE', 'BLOCKED']),
   /** Every reason the request is blocked (the quote is no longer valid, no approved budget, over the reserve); empty unless blocked. */
   blockedReasons: z
-    .array(z.enum(['PRICE_EXPIRED', 'NO_APPROVED_BUDGET', 'OVER_RESERVE', 'RESERVE_DRAW_OVER_CAP']))
+    .array(
+      z
+        .enum(['PRICE_EXPIRED', 'NO_APPROVED_BUDGET', 'OVER_RESERVE', 'RESERVE_DRAW_OVER_CAP'])
+        .describe(
+          'RESERVE_DRAW_OVER_CAP: the part taken from the reserve is over 20 % of it. Judged only on the first check of a request (submission, batch; sent again after a return only if it never passed one), never on a decision or a confirmation.',
+        ),
+    )
     .max(3),
   /** How much the cost is over what is left of the base; null when it is not over. */
   overBaseBy: money.nullable(),
   /** How much the cost is over what is left with the reserve; null unless blocked for being over it. */
   overBy: money.nullable(),
+  reserveDraw: money
+    .nullable()
+    .describe(
+      'What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did.',
+    ),
+  reserveDrawCap: money
+    .nullable()
+    .describe('20 % of the reserve that first check read, rounded down to the minor unit; null when reserveDraw is.'),
   primaryCode: codeSchema.nullable(),
   /** What binds the company in all, in the reporting currency; it is never compared with the budget of one year. */
   bindingTotal: money,

@@ -21,6 +21,9 @@ export interface SpendStatusView {
   overBy: { minor: bigint; currency: string } | null;
   /** What the spending approver wrote when they refused it. */
   refusalReason: string | null;
+  /** What the first check took from the reserve, with the cap it was judged against (budget-lite H2); null when it took nothing. */
+  reserveDraw: { minor: bigint; currency: string } | null;
+  reserveDrawCap: { minor: bigint; currency: string } | null;
 }
 
 export type QueuedCheck = Pick<
@@ -33,6 +36,8 @@ const status = (stage: SpendStage, rest: Partial<SpendStatusView> = {}): SpendSt
   blockedReasons: [],
   overBy: null,
   refusalReason: null,
+  reserveDraw: null,
+  reserveDrawCap: null,
   ...rest,
 });
 
@@ -90,6 +95,19 @@ export class SpendStatusService {
   }
 
   async of(request: AccessRequestRecord): Promise<SpendStatusView | null> {
+    const view = await this.stageOf(request);
+    if (!view) return null;
+    const draw = (await this.checks.latestSubmissionDraws([request.id])).get(request.id);
+    if (!draw) return view;
+
+    return {
+      ...view,
+      reserveDraw: { minor: draw.drawMinor, currency: draw.currency },
+      reserveDrawCap: { minor: draw.capMinor, currency: draw.currency },
+    };
+  }
+
+  private async stageOf(request: AccessRequestRecord): Promise<SpendStatusView | null> {
     if (!hasSpendStep(request.policy)) return null;
 
     switch (request.state) {

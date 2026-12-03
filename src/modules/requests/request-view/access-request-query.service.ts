@@ -53,6 +53,9 @@ export interface SpendView {
   /** How far over the base (waiting for the reserve to be confirmed) or over the reserve (blocked for that); null otherwise. */
   overBy: MoneyView | null;
   refusalReason: string | null;
+  /** What the first check took from the reserve, with its cap (budget-lite H2); null when it took nothing. */
+  reserveDraw: MoneyView | null;
+  reserveDrawCap: MoneyView | null;
 }
 
 /** A request as a reader sees it: the record with the names of the people, the plan, the department and the Cost Center. */
@@ -309,13 +312,16 @@ export class AccessRequestQueryService {
   }
 
   private async spendViewOf(status: SpendStatusView): Promise<SpendView> {
+    const money = async (of: SpendStatusView['overBy']) =>
+      of && (await this.pricing.moneyView({ amountMinor: of.minor, currency: of.currency }));
+
     return {
       stage: status.stage,
       blockedReasons: status.blockedReasons,
-      overBy:
-        status.overBy &&
-        (await this.pricing.moneyView({ amountMinor: status.overBy.minor, currency: status.overBy.currency })),
+      overBy: await money(status.overBy),
       refusalReason: status.refusalReason,
+      reserveDraw: await money(status.reserveDraw),
+      reserveDrawCap: await money(status.reserveDrawCap),
     };
   }
 

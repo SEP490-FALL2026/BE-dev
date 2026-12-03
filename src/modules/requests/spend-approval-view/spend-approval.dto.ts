@@ -97,7 +97,21 @@ const codeSchema = z.enum([
   'STALE_COST_EVIDENCE',
 ]);
 const budgetOutcomeSchema = z.enum(['WITHIN_BASE', 'USES_RESERVE', 'BLOCKED']);
-const blockReasonSchema = z.enum(['PRICE_EXPIRED', 'NO_APPROVED_BUDGET', 'OVER_RESERVE', 'RESERVE_DRAW_OVER_CAP']);
+const blockReasonSchema = z
+  .enum(['PRICE_EXPIRED', 'NO_APPROVED_BUDGET', 'OVER_RESERVE', 'RESERVE_DRAW_OVER_CAP'])
+  .describe(
+    'RESERVE_DRAW_OVER_CAP: the part taken from the reserve is over 20 % of it. Judged only on the first check of a request (submission, batch; sent again after a return only if it never passed one), never on a decision or a confirmation.',
+  );
+const reserveDrawFields = {
+  reserveDraw: money
+    .nullable()
+    .describe(
+      'What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did.',
+    ),
+  reserveDrawCap: money
+    .nullable()
+    .describe('20 % of the reserve that first check read, rounded down to the minor unit; null when reserveDraw is.'),
+};
 
 /**
  * The budget of the Cost Center of the request as the spending approver reads it (`BR-MF1-06e`, `BR-MF1-07b`): the base and the reserve of
@@ -121,6 +135,7 @@ const budgetSnapshotSchema = z.strictObject({
   blockedReasons: z.array(blockReasonSchema).max(3),
   overBaseBy: money.nullable(),
   overBy: money.nullable(),
+  ...reserveDrawFields,
   /** The confirmation of the head that opened this step, when the request uses the reserve. */
   reserveConfirmation: z
     .strictObject({ reason: z.string(), confirmedBy: employeeRef, confirmedAt: z.iso.datetime() })
@@ -176,6 +191,7 @@ const approvalSummarySchema = z.strictObject({
   outcome: budgetOutcomeSchema.nullable(),
   /** The part of the year after of the request against the approved budget of that year; null when it keeps nothing of it. */
   nextYearBudget: nextYearBudgetSchema,
+  ...reserveDrawFields,
   /** The batch it was last sent in, when it was sent in one. */
   batchId: z.uuid().nullable(),
   ticketRef: ticketRefSchema.nullable(),

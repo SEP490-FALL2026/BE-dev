@@ -91,7 +91,8 @@ export function toSpendApiException(error: unknown): unknown {
 /**
  * The answer of a spend decision that was checked again and went back to the head instead of being decided: the check now blocks the request
  * (`OVER_RESERVE`, `NO_APPROVED_BUDGET` — also when the Cost Center changed — `PRICE_EXPIRED`), or it uses the reserve and the head has not
- * confirmed it (`RESERVE_UNCONFIRMED`). Nothing was decided; the requester and the head are told.
+ * confirmed it (`RESERVE_UNCONFIRMED`). A decision never judges the cap of the
+ * reserve (`RESERVE_DRAW_OVER_CAP` is a reason of a first check only). Nothing was decided; the requester and the head are told.
  */
 export function toRecheckedApiException(
   reasons: readonly ReturnReason[],

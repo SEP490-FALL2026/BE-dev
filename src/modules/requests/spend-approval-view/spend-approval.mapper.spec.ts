@@ -50,6 +50,7 @@ const lookups = (extra: Partial<QueueLookups> = {}): QueueLookups => ({
   due: new Map([['step-1', '2026-10-05']]),
   nextYear: new Map(),
   ticketRefs: new Map(),
+  draws: new Map(),
   ...extra,
 });
 
@@ -324,6 +325,7 @@ describe('BR-MF1-07b: the budget snapshot of the spending approver', () => {
       blockReasons: [],
       overBaseByMinor: 5n,
       overByMinor: null,
+      draw: null,
       decisionCheckId: null,
       computedAt: new Date('2026-10-05T01:00:00Z'),
       confirmation: {
@@ -376,6 +378,7 @@ describe('BR-MF1-07b: the budget snapshot of the spending approver', () => {
       blockReasons: ['NO_APPROVED_BUDGET'],
       overBaseByMinor: null,
       overByMinor: null,
+      draw: null,
       decisionCheckId: 'check-1',
       computedAt: new Date('2026-10-05T01:00:00Z'),
       confirmation: null,

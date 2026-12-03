@@ -131,7 +131,12 @@ describe('SpendQueueService.page (§7.4 ticketRef & §7.10 replyNoteRequired)', 
     const service = new SpendQueueService(
       { departmentOf: jest.fn().mockResolvedValue(DEP) } as unknown as SpendHeadService,
       { queuePage: jest.fn().mockResolvedValue({ rows, total: 2 }) } as unknown as SpendRequestRepo,
-      { latestOf: jest.fn().mockResolvedValue(latestChecks) } as unknown as BudgetCheckRepo,
+      {
+        latestOf: jest.fn().mockResolvedValue(latestChecks),
+        latestSubmissionDraws: jest
+          .fn()
+          .mockResolvedValue(new Map([[REQ_2, { drawMinor: 500_000n, capMinor: 800_000n, currency: 'VND' }]])),
+      } as unknown as BudgetCheckRepo,
       { expectedFor: jest.fn().mockResolvedValue(new Map()) } as unknown as SpendQueueOutcomeService,
       { getPlanSummaries: jest.fn().mockResolvedValue([]) } as unknown as CatalogApi,
       {
@@ -163,6 +168,9 @@ describe('SpendQueueService.page (§7.4 ticketRef & §7.10 replyNoteRequired)', 
       stage: 'RESERVE_CONFIRMATION',
       ticketRef: null,
       replyNoteRequired: false,
+      reserveDraw: { amount: '500000', currency: 'VND' },
+      reserveDrawCap: { amount: '800000', currency: 'VND' },
     });
+    expect(result.items[0]).toMatchObject({ reserveDraw: null, reserveDrawCap: null });
   });
 });

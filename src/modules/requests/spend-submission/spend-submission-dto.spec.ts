@@ -44,6 +44,15 @@ describe('spend-submission DTOs (Trọng tâm 5 & §8.3)', () => {
     ).toBe(true);
 
     expect(
+      submitResultSchema.safeParse({
+        requestId: REQ_1,
+        outcome: 'STOPPED',
+        stopReason: 'RESERVE_DRAW_OVER_CAP',
+        reserveConfirmation: 'NOT_GIVEN',
+      }).success,
+    ).toBe(true);
+
+    expect(
       batchItemSchema.safeParse({
         requestId: REQ_1,
         position: 1,
@@ -70,6 +79,8 @@ describe('spend-submission DTOs (Trọng tâm 5 & §8.3)', () => {
         budgetOutcome: null,
         blockedReasons: [],
         overBy: null,
+        reserveDraw: null,
+        reserveDrawCap: null,
         readyToSubmit: false,
         updatedAt: '2026-06-01T00:00:00.000Z',
         queuedAt: '2026-06-01T00:00:00.000Z',

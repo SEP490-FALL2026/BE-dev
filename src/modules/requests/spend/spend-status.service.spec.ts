@@ -3,6 +3,7 @@ import type { AccessRequestRecord } from '../access-request/access-request.types
 describe('BR-MF1-02: a revision uses current missing-data reasons', () => {
   const checks = {
     latest: jest.fn().mockResolvedValue({ blockReasons: ['OVER_RESERVE'], overByMinor: 99n, currency: 'VND' }),
+    latestSubmissionDraws: jest.fn().mockResolvedValue(new Map()),
   };
   const service = new SpendStatusService(checks as never, {} as never, {} as never);
   const base = { id: 'request', state: 'AWAITING_REQUESTER_REVISION', policy: { chain: ['SPEND_APPROVAL'] } };
@@ -14,6 +15,8 @@ describe('BR-MF1-02: a revision uses current missing-data reasons', () => {
       blockedReasons: [reason],
       overBy: null,
       refusalReason: null,
+      reserveDraw: null,
+      reserveDrawCap: null,
     });
     expect(checks.latest).not.toHaveBeenCalled();
   });
@@ -48,11 +51,16 @@ describe('QĐ-117k(2): queuedStatus & SpendStatusService after approver RETURN',
       blockedReasons: [],
       overBy: null,
       refusalReason: null,
+      reserveDraw: null,
+      reserveDrawCap: null,
     });
   });
 
   it('SpendStatusService.of checks latestSpendReturnAt relative to check.ranAt when AWAITING_SPEND_SUBMISSION', async () => {
-    const checks = { latest: jest.fn().mockResolvedValue(reserveCheck) };
+    const checks = {
+      latest: jest.fn().mockResolvedValue(reserveCheck),
+      latestSubmissionDraws: jest.fn().mockResolvedValue(new Map()),
+    };
     const decisions = { latestSpendReturnAt: jest.fn() };
     const service = new SpendStatusService(checks as never, {} as never, decisions as never);
     const queuedReq = {
@@ -78,7 +86,10 @@ describe('QĐ-117k(2): queuedStatus & SpendStatusService after approver RETURN',
       overBy: { minor: 5_000_000n, currency: 'VND' },
     });
 
-    const checks = { latest: jest.fn().mockResolvedValue(reserveCheck) };
+    const checks = {
+      latest: jest.fn().mockResolvedValue(reserveCheck),
+      latestSubmissionDraws: jest.fn().mockResolvedValue(new Map()),
+    };
     const decisions = { latestSpendReturnAt: jest.fn().mockResolvedValueOnce(checkAt) };
     const service = new SpendStatusService(checks as never, {} as never, decisions as never);
     const queuedReq = {
@@ -88,5 +99,23 @@ describe('QĐ-117k(2): queuedStatus & SpendStatusService after approver RETURN',
     } as unknown as AccessRequestRecord;
 
     await expect(service.of(queuedReq)).resolves.toMatchObject({ stage: 'RESERVE_CONFIRMATION' });
+  });
+});
+
+describe('budget-lite H2: the part of the reserve a request took on its first check, with the cap it was judged against', () => {
+  it('is read from that first check whatever the stage is now', async () => {
+    const checks = {
+      latestSubmissionDraws: jest
+        .fn()
+        .mockResolvedValue(new Map([['req-1', { drawMinor: 2n, capMinor: 4n, currency: 'VND' }]])),
+    };
+    const service = new SpendStatusService(checks as never, {} as never, {} as never);
+    const waiting = { id: 'req-1', state: 'AWAITING_SPEND_DECISION', policy: { chain: ['SPEND_APPROVAL'] } };
+
+    await expect(service.of(waiting as unknown as AccessRequestRecord)).resolves.toMatchObject({
+      stage: 'WAITING_SPEND_DECISION',
+      reserveDraw: { minor: 2n, currency: 'VND' },
+      reserveDrawCap: { minor: 4n, currency: 'VND' },
+    });
   });
 });
