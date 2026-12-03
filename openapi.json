@@ -60708,7 +60708,7 @@
             "required": false,
             "in": "query",
             "description": "Only the tasks of this month, as YYYY-MM.",
-            "schema": { "pattern": "^\\d{4}-(0[1-9]|1[0-2])$", "type": "string" }
+            "schema": { "type": "string" }
           },
           {
             "name": "mine",

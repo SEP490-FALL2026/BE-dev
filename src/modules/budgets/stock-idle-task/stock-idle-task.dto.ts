@@ -12,7 +12,8 @@ export const stockIdleTaskQuerySchema = z.strictObject({
   state: stateSchema.optional(),
   month: z
     .string()
-    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+    // A check, not a `pattern` of the contract: the contract keeps the short list of business patterns.
+    .refine((value) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value), 'A month is written YYYY-MM.')
     .optional()
     .meta({ description: 'Only the tasks of this month, as YYYY-MM.' }),
   mine: z
