@@ -160,6 +160,8 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   // source from a `*.listener.ts`, so the point the facade holds is injected by it.
   'IdentityAccessFacadeModule: PendingPolicyAcknowledgements',
   'IdentityAccessFacadeModule: RoleGrantService',
+  // budget-review-v2: the codes by email that confirm an act of Finance, one facade for the modules above (budgets).
+  'IdentityAccessConfirmationFacadeModule: ConfirmationChallengesApi',
   // H6.1: the read-only account contract of `ops:inspect`, declared only in the inspection graph.
   'IdentityAccessInspectionFacadeModule: IdentityAccessInspectionApi',
   // H6.2: the local demo account and budget cycle contracts of `ops:seed`, declared only in the seed graph.

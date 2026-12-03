@@ -7,6 +7,7 @@ import { CatalogModule } from '../catalog/catalog.module';
 import { FinanceModule } from '../finance/finance.module';
 import { LicensingModule } from '../licensing/licensing.module';
 import { IdentityAccessFacadeModule } from '../identity-access/identity-access-facade.module';
+import { IdentityAccessConfirmationFacadeModule } from '../identity-access/identity-access-confirmation-facade.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
 import { OrganizationModule } from '../organization/organization.module';
@@ -161,6 +162,7 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     AuditModule,
     OrganizationModule,
     IdentityAccessFacadeModule,
+    IdentityAccessConfirmationFacadeModule,
     FinanceModule,
     CatalogModule,
     LicensingModule,

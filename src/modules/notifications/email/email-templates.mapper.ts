@@ -43,6 +43,8 @@ export function renderEmail(
       return renderPurchaseInvoiceSigningCode(english, greeting, payload);
     case 'PURCHASE_INVOICE_SIGNED_RECEIPT':
       return renderPurchaseInvoiceSignedReceipt(english, greeting, payload, appPublicUrl);
+    case 'CONFIRMATION_CODE':
+      return renderConfirmationCode(english, greeting, payload);
     default:
       throw new UnknownEmailTemplateError(String(template));
   }
@@ -304,5 +306,59 @@ function renderPurchaseInvoiceSignedReceipt(
       `Cam kết (${statementVersion}): ${statement}\n` +
       `Mã xác thực đã gửi tới ${verifiedEmail}.\n` +
       `Xem hóa đơn: ${link}`,
+  };
+}
+
+/** The code that confirms an act (budget-review-v2): what it is for, the lines of the caller, the statement the person will accept. No link. */
+function renderConfirmationCode(english: boolean, greeting: string, payload: Record<string, unknown>): RenderedEmail {
+  const code = str(payload, 'code');
+  const title = str(payload, 'title');
+  const statement = str(payload, 'statement');
+  const expiresAt = expiry(payload, english);
+  const lines = Array.isArray(payload.lines)
+    ? payload.lines
+        .map(
+          (line) => `${String(line)}
+`,
+        )
+        .join('')
+    : '';
+  if (english) {
+    return {
+      subject: `SaaS-Sentry confirmation code: ${title}`,
+      text:
+        `${greeting}Your 6-digit confirmation code is: ${code}
+` +
+        `${
+          expiresAt
+            ? `This code expires at ${expiresAt}.
+`
+            : ''
+        }
+${lines}
+` +
+        `Statement: ${statement}
+
+` +
+        'Do not share this code with anyone.',
+    };
+  }
+  return {
+    subject: `Mã xác nhận SaaS-Sentry: ${title}`,
+    text:
+      `${greeting}Mã xác nhận 6 số của bạn là: ${code}
+` +
+      `${
+        expiresAt
+          ? `Mã có hiệu lực đến ${expiresAt}.
+`
+          : ''
+      }
+${lines}
+` +
+      `Cam kết: ${statement}
+
+` +
+      'Không chia sẻ mã này cho bất kỳ ai.',
   };
 }
