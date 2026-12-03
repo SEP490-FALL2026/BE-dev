@@ -96,7 +96,7 @@ describe('AccessRequestQueryService', () => {
   const costs = { of: jest.fn() };
   const assessments = { findProposal: jest.fn() };
   const spendStatus = { of: jest.fn() };
-  const readAccess = { accessOf: jest.fn() };
+  const readAccess = { accessOf: jest.fn(), heads: jest.fn().mockResolvedValue(false) };
   const replies = { latestOf: jest.fn() };
 
   let service: AccessRequestQueryService;

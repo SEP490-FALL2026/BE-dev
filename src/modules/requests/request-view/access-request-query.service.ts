@@ -11,7 +11,7 @@ import {
 import { RequestCostViewService } from './request-cost-view.service';
 import type { BlockReason } from '../spend/budget-check.policy';
 import type { SpendStage } from '../access-request/access-request.types';
-import { SpendStatusService, type SpendStatusView } from '../spend/spend-status.service';
+import { SpendStatusService, type SpendStatusReader, type SpendStatusView } from '../spend/spend-status.service';
 import { AccessRequestNotFoundError } from '../access-request/access-request.errors';
 import { viewFactsOf, hasSpendStep } from '../access-request/access-request.policy';
 import { AccessRequestViewFactsService } from './access-request-view-facts.service';
@@ -179,7 +179,9 @@ export class AccessRequestQueryService {
     const access = record && (await this.readAccess.accessOf(actor, this.subjectOf(record)));
     if (!record || !access?.read) throw new AccessRequestNotFoundError();
 
-    return this.view(record, actor);
+    const headsRequestDepartment = await this.readAccess.heads(actor, record.departmentId);
+
+    return this.view(record, { employeeId: actor.employeeId, roles: actor.roles, headsRequestDepartment });
   }
 
   private subjectOf(record: AccessRequestRecord) {
@@ -192,7 +194,7 @@ export class AccessRequestQueryService {
   }
 
   /** The record with its names, read in the calls of the facades of the other modules (one read each, not one per row). */
-  async view(record: AccessRequestRecord, reader?: AuthenticatedPrincipal): Promise<AccessRequestView> {
+  async view(record: AccessRequestRecord, reader?: SpendStatusReader): Promise<AccessRequestView> {
     const { needStep } = record;
     const beneficiaryId = record.type === 'GROUP_GRANT' ? null : record.beneficiaryEmployeeIds[0];
     const peopleIds = [

@@ -80,17 +80,21 @@ export function queuedStatusFor(check: QueuedCheck | null, latestSpendReturnAt: 
 export interface SpendStatusReader {
   employeeId: string;
   roles: readonly string[];
+  /** The reader heads the department the request was sent from. */
+  headsRequestDepartment?: boolean;
 }
 
-const RESERVE_FIGURE_ROLES: readonly string[] = ['MANAGER', 'SPENDING_APPROVER', 'FINANCE'];
+const BUDGET_ROLES: readonly string[] = ['SPENDING_APPROVER', 'FINANCE'];
 
 /**
- * Who reads what a request takes from the reserve and its cap on the request itself (budget-lite SPEC §3.2): the one who asked, the head,
- * the spending approver and Finance. Not an IT Admin, who never reads a figure of a budget (`QĐ-82m` `INF-06`), nor a person the request
- * is for.
+ * Who reads what a request takes from the reserve and its cap on the request itself (budget-lite SPEC §3.2): the one who asked, the head of
+ * its department, the spending approver and Finance. Not an IT Admin, who never reads a figure of a budget (`QĐ-82m` `INF-06`), nor a
+ * person the request is for, whatever other department they head.
  */
 const readsReserveFigures = (reader: SpendStatusReader, request: Pick<AccessRequestRecord, 'requesterEmployeeId'>) =>
-  reader.employeeId === request.requesterEmployeeId || reader.roles.some((role) => RESERVE_FIGURE_ROLES.includes(role));
+  reader.employeeId === request.requesterEmployeeId ||
+  reader.headsRequestDepartment === true ||
+  reader.roles.some((role) => BUDGET_ROLES.includes(role));
 
 @Injectable()
 export class SpendStatusService {
