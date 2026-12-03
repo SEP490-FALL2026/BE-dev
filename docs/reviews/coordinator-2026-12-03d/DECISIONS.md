@@ -21,6 +21,9 @@ Tiếp theo `../coordinator-2026-12-03c/DECISIONS.md`.
 - **O-4 = A:** phòng **chưa có** ngân sách hiện hành **được** gửi đề nghị `ASK` (xin nhận phần dư); Finance quyết và _Chuyển_ như thường; vẫn chặn khi phiên bản đang làm.
 - **O-5 = B:** bỏ D-12 sau R1 — seed không tạo thông báo rà soát quý; demo giải thích bằng lời.
 
+- **Dự phòng kho = A (giữ như code hiện tại):** Finance nhập Dự phòng kho cùng Trần năm khi mở kỳ, sửa được (kèm lý do) tới hạn nộp, sau khóa kỳ không sửa;
+  Người duyệt chi chỉ duyệt phiên bản ngân sách **phòng**; R5 (Finance ký OTP ban hành) chỉ áp phiên bản phòng. Không thêm duyệt/ký cho số kho.
+
 ## Việc giao
 
 - Codex: `pre-demo-audit-2026-12-03/PROMPT-codex-fix-I1.md` (Phần 1 sửa I-1 + CI; Phần 2 sau khi BE merge: chấm lại trên `dev` + deploy app demo AI từ `d3f6db1`).
