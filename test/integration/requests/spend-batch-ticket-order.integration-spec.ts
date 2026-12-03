@@ -92,7 +92,7 @@ describe('ticket order in spend batches (integration, real PostgreSQL)', () => {
       deciderToken: w.c1.account.accessToken,
       proposal: { year: h.year, requestedAmount: { amount: '3000000' } },
       version: {
-        base: { amount: '2000000' },
+        base: { amount: '2300000' },
         reserve: { amount: '1000000' },
         reserveReason: 'Fixture reserve for order test',
       },
@@ -204,7 +204,7 @@ describe('ticket order in spend batches (integration, real PostgreSQL)', () => {
       deciderToken: w.c1.account.accessToken,
       proposal: { year: h.year, requestedAmount: { amount: '3000000' } },
       version: {
-        base: { amount: '1500000' },
+        base: { amount: '1700000' },
         reserve: { amount: '1500000' },
         reserveReason: 'Fixture reserve for U1 standalone pending test',
       },

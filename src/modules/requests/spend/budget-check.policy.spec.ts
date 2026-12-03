@@ -171,128 +171,50 @@ describe('the check of the budget of a request (BR-MF1-06e..g)', () => {
 });
 
 describe('budget-lite H2 (Owner 03/12, Q-9 = B): on its first check a request takes at most 20 % of the reserve', () => {
-  const MILLION = 1_000_000n;
-  /** Base 200, reserve 20 (cap 4), spent `used`; everything in millions. */
+  const M = 1_000_000n;
+  /** Base 200, reserve 20 (cap 4), nothing held or waiting; money in millions unless written whole. */
   const first = (
     used: bigint,
     costMinor: bigint,
-    over: { reserve?: bigint; earlier?: bigint; priceExpired?: boolean; applyReserveCap?: boolean } = {},
+    over: Partial<{ reserve: bigint; earlier: bigint; quote: boolean; judged: boolean }> = {},
   ) =>
     checkBudget({
       slice: {
         year: 2026,
         costMinor,
         pendingMinor: 0n,
-        budget: budget({
-          baseMinor: 200n * MILLION,
-          reserveMinor: over.reserve ?? 20n * MILLION,
-          spentMinor: used,
-          heldMinor: 0n,
-        }),
+        budget: budget({ baseMinor: 200n * M, reserveMinor: over.reserve ?? 20n * M, spentMinor: used, heldMinor: 0n }),
       },
-      priceExpired: over.priceExpired ?? false,
-      applyReserveCap: over.applyReserveCap ?? true,
+      priceExpired: over.quote ?? false,
+      applyReserveCap: over.judged ?? true,
       earlierTicketCostMinor: over.earlier,
     });
 
-  it('case a: within the base takes nothing from the reserve', () => {
-    expect(first(190n * MILLION, 8n * MILLION)).toMatchObject({
-      outcome: 'WITHIN_BASE',
-      blockReasons: [],
-      reserveDrawMinor: null,
-    });
+  const CAP = ['RESERVE_DRAW_OVER_CAP'];
+  const OVER = ['OVER_RESERVE'];
+
+  // Cases a to g of SPEC §3.2; in g the 13 of the earlier item are already in what is left of the base: 200 - 190 - 13.
+  it.each([
+    ['case a: within the base', 190n * M, 8n * M, {}, 'WITHIN_BASE', [], null],
+    ['case b: within the cap', 190n * M, 12n * M, {}, 'USES_RESERVE', [], 2n * M],
+    ['case c: over the cap', 190n * M, 15n * M, {}, 'BLOCKED', CAP, 5n * M],
+    ['case d: over the reserve, not the cap too', 190n * M, 35n * M, {}, 'BLOCKED', OVER, null],
+    ['case e: base already over', 203n * M, 2n * M, {}, 'USES_RESERVE', [], 2n * M],
+    ['case f: base already over, over the cap', 203n * M, 4_500_000n, {}, 'BLOCKED', CAP, 4_500_000n],
+    ['case g: earlier ticket items count', 203n * M, 2n * M, { earlier: 13n * M }, 'BLOCKED', CAP, 5n * M],
+    ['a check made again', 190n * M, 15n * M, { judged: false }, 'USES_RESERVE', [], null],
+    ['a reserve of nothing', 190n * M, 11n * M, { reserve: 0n }, 'BLOCKED', OVER, null],
+    ['the whole cap, odd reserve', 200n * M, 4n * M, { reserve: 20_000_003n }, 'USES_RESERVE', [], 4n * M],
+    ['one over the cap, odd reserve', 200n * M, 4_000_001n, { reserve: 20_000_003n }, 'BLOCKED', CAP, 4_000_001n],
+    ['quote and cap', 190n * M, 15n * M, { quote: true }, 'BLOCKED', ['PRICE_EXPIRED', ...CAP], 5n * M],
+    ['quote only keeps no draw', 190n * M, 12n * M, { quote: true }, 'BLOCKED', ['PRICE_EXPIRED'], null],
+    ['a cost of nothing', 250n * M, 0n, {}, 'WITHIN_BASE', [], null],
+  ] as const)('%s', (_, used, cost, over, outcome, blockReasons, reserveDrawMinor) => {
+    expect(first(used, cost, over)).toMatchObject({ outcome, blockReasons, reserveDrawMinor });
   });
 
-  it('case b: 2 over the base is within the cap and uses the reserve', () => {
-    expect(first(190n * MILLION, 12n * MILLION)).toMatchObject({
-      outcome: 'USES_RESERVE',
-      blockReasons: [],
-      reserveDrawMinor: 2n * MILLION,
-      overBaseByMinor: 2n * MILLION,
-    });
-  });
-
-  it('case c: 5 over the base is over the cap and is blocked, not over the reserve', () => {
-    expect(first(190n * MILLION, 15n * MILLION)).toMatchObject({
-      outcome: 'BLOCKED',
-      blockReasons: ['RESERVE_DRAW_OVER_CAP'],
-      reserveDrawMinor: 5n * MILLION,
-      overBaseByMinor: 5n * MILLION,
-      overByMinor: null,
-      route: 'BLOCKED',
-    });
-  });
-
-  it('case d: over base and reserve together is blocked for the reserve only, never also for the cap', () => {
-    expect(first(190n * MILLION, 35n * MILLION)).toMatchObject({
-      outcome: 'BLOCKED',
-      blockReasons: ['OVER_RESERVE'],
-      reserveDrawMinor: null,
-      overByMinor: 5n * MILLION,
-    });
-  });
-
-  it('case e: with the base already over, only the cost of the request is taken', () => {
-    expect(first(203n * MILLION, 2n * MILLION)).toMatchObject({
-      outcome: 'USES_RESERVE',
-      reserveDrawMinor: 2n * MILLION,
-    });
-  });
-
-  it('case f: with the base already over, a cost over the cap is blocked although the reserve could hold it', () => {
-    expect(first(203n * MILLION, 4_500_000n)).toMatchObject({
-      outcome: 'BLOCKED',
-      blockReasons: ['RESERVE_DRAW_OVER_CAP'],
-      reserveDrawMinor: 4_500_000n,
-      overByMinor: null,
-    });
-  });
-
-  it('case g: the earlier items of the ticket that passed count, up to how far the ticket is over the base', () => {
-    // The 13 of the earlier item are already in what is left of the base: 200 - 190 - 13 = -3.
-    expect(first(203n * MILLION, 2n * MILLION, { earlier: 13n * MILLION })).toMatchObject({
-      outcome: 'BLOCKED',
-      blockReasons: ['RESERVE_DRAW_OVER_CAP'],
-      reserveDrawMinor: 5n * MILLION,
-    });
-  });
-
-  it('a check made again never judges the cap and keeps no draw', () => {
-    expect(first(190n * MILLION, 15n * MILLION, { applyReserveCap: false })).toMatchObject({
-      outcome: 'USES_RESERVE',
-      blockReasons: [],
-      reserveDrawMinor: null,
-    });
-  });
-
-  it('a reserve of nothing gives the reason of the reserve only', () => {
-    expect(first(190n * MILLION, 11n * MILLION, { reserve: 0n })).toMatchObject({
-      blockReasons: ['OVER_RESERVE'],
-      reserveDrawMinor: null,
-    });
-  });
-
-  it('the edge of the cap: the whole cap passes, one more is blocked, on a reserve that does not divide', () => {
-    const reserve = 20_000_003n;
-    expect(first(200n * MILLION, 4_000_000n, { reserve })).toMatchObject({ outcome: 'USES_RESERVE' });
-    expect(first(200n * MILLION, 4_000_001n, { reserve })).toMatchObject({
-      blockReasons: ['RESERVE_DRAW_OVER_CAP'],
-    });
-  });
-
-  it('keeps the quote first, then the cap', () => {
-    expect(first(190n * MILLION, 15n * MILLION, { priceExpired: true }).blockReasons).toEqual([
-      'PRICE_EXPIRED',
-      'RESERVE_DRAW_OVER_CAP',
-    ]);
-  });
-
-  it('keeps no draw when only the quote blocks, and none for a request that costs nothing', () => {
-    expect(first(190n * MILLION, 12n * MILLION, { priceExpired: true })).toMatchObject({
-      blockReasons: ['PRICE_EXPIRED'],
-      reserveDrawMinor: null,
-    });
-    expect(first(250n * MILLION, 0n)).toMatchObject({ outcome: 'WITHIN_BASE', reserveDrawMinor: null });
+  it('says how far over the base, never over the reserve, when only the cap blocks', () => {
+    expect(first(190n * M, 15n * M)).toMatchObject({ overBaseByMinor: 5n * M, overByMinor: null, route: 'BLOCKED' });
   });
 });
 

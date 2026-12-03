@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
+import { reserveDrawCapOf } from '../../../core/reserve-draw';
 import { budgetYearLockKey } from '../../budgets/public/budget-year-lock-key.policy';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { BlockReason, BudgetOutcome, CheckRoute, YearResult } from './budget-check.policy';
@@ -30,6 +31,8 @@ export interface CheckRecord {
   blockReasons: BlockReason[];
   overBaseByMinor: bigint | null;
   overByMinor: bigint | null;
+  /** What the check took from the reserve; kept only by a first check, which alone judges the cap of the reserve (budget-lite H2). */
+  reserveDrawMinor: bigint | null;
   /** The Cost Center the check read; null for a check made before it was kept. */
   costCenterId: string | null;
   currency: string;
@@ -49,12 +52,20 @@ export interface NewCheck {
   blockReasons: readonly BlockReason[];
   overBaseByMinor: bigint | null;
   overByMinor: bigint | null;
+  reserveDrawMinor: bigint | null;
   costCenterId: string | null;
   currency: string;
   bindingTotalMinor: bigint;
   years: readonly YearResult[];
   ranByEmployeeId: string | null;
   now: Date;
+}
+
+/** What the newest first check of a request that took from the reserve took, with the cap of the reserve it was judged against. */
+export interface SubmissionDraw {
+  drawMinor: bigint;
+  capMinor: bigint;
+  currency: string;
 }
 
 const WITH_YEARS = { yearResults: { orderBy: { year: 'asc' } } } as const satisfies Prisma.RequestBudgetCheckInclude;
@@ -92,6 +103,7 @@ const toRecord = (row: CheckRow): CheckRecord => ({
   blockReasons: row.blockReasons as BlockReason[],
   overBaseByMinor: row.overBaseByMinor,
   overByMinor: row.overByMinor,
+  reserveDrawMinor: row.reserveDrawMinor,
   costCenterId: row.costCenterId,
   currency: row.currency,
   bindingTotalMinor: row.bindingTotalMinor,
@@ -125,6 +137,7 @@ export class BudgetCheckRepo {
         blockReasons: [...input.blockReasons],
         overBaseByMinor: input.overBaseByMinor,
         overByMinor: input.overByMinor,
+        reserveDrawMinor: input.reserveDrawMinor,
         costCenterId: input.costCenterId,
         currency: input.currency,
         bindingTotalMinor: input.bindingTotalMinor,
@@ -282,6 +295,75 @@ export class BudgetCheckRepo {
        GROUP BY COALESCE(latest.cost_center_id, r.cost_center_id), GREATEST(y.year, cur.year)`;
 
     return new Map(rows.map((row) => [`${row.cost_center_id}:${row.year}`, row.total]));
+  }
+
+  /**
+   * What the earlier items of the ticket that passed cost in the year (`QĐ-117k`(1)): whatever their outcome, they are already in what is
+   * left of the base of this one. Passed means sent to be decided or beyond: waiting for the approver (or for one to exist), approved,
+   * granted. The year is read as `queryPending` reads it: an item still waiting from an earlier year is carried into the current one.
+   */
+  async earlierTicketCost(
+    tx: DbTx,
+    input: {
+      requestId: string;
+      ticketId: string;
+      position: number;
+      costCenterId: string;
+      year: number;
+      currentYear: number;
+    },
+  ): Promise<bigint> {
+    const [row] = await tx.$queryRaw<{ total: bigint }[]>`
+      SELECT COALESCE(SUM(y.cost_minor), 0)::bigint AS total
+        FROM access_requests r
+        JOIN LATERAL (
+          SELECT c.id, c.outcome, c.cost_center_id FROM request_budget_checks c WHERE c.request_id = r.id ORDER BY c.number DESC LIMIT 1
+        ) latest ON true
+        JOIN request_budget_check_years y ON y.check_id = latest.id
+       WHERE r.ticket_id = ${input.ticketId}::uuid AND r.ticket_position < ${input.position}::int AND r.id <> ${input.requestId}::uuid
+         AND (r.state IN ('AWAITING_SPEND_DECISION', 'AWAITING_EXECUTION', 'EXECUTING', 'COMPLETED')
+              OR (r.state = 'WAITING_CONTROLLED' AND EXISTS (
+                    SELECT 1 FROM access_request_steps s
+                     WHERE s.request_id = r.id AND s.kind = 'SPEND_APPROVAL' AND s.state IN ('PENDING', 'WAITING'))))
+         AND latest.outcome IN ('WITHIN_BASE', 'USES_RESERVE')
+         AND COALESCE(latest.cost_center_id, r.cost_center_id) = ${input.costCenterId}::uuid
+         AND GREATEST(y.year, ${input.currentYear}::int) = ${input.year}::int`;
+
+    return row?.total ?? 0n;
+  }
+
+  /** Whether the request already passed a first check (Owner Q-10 = B): a request sent again after a return is not judged on the cap again. */
+  async hasPassedSubmission(tx: DbTx, requestId: string): Promise<boolean> {
+    const found = await tx.requestBudgetCheck.findFirst({
+      where: { requestId, trigger: 'SUBMISSION', outcome: { in: ['WITHIN_BASE', 'USES_RESERVE'] } },
+      select: { id: true },
+    });
+
+    return found !== null;
+  }
+
+  /** What each request's newest first check that took from the reserve took, with the cap it was judged against; none for the others. */
+  async latestSubmissionDraws(requestIds: readonly string[], tx?: DbTx): Promise<Map<string, SubmissionDraw>> {
+    if (requestIds.length === 0) return new Map();
+    const rows = await (tx ?? this.prisma).requestBudgetCheck.findMany({
+      where: { requestId: { in: [...requestIds] }, trigger: 'SUBMISSION', reserveDrawMinor: { not: null } },
+      orderBy: [{ requestId: 'asc' }, { number: 'desc' }],
+      distinct: ['requestId'],
+      include: WITH_YEARS,
+    });
+
+    const draws = new Map<string, SubmissionDraw>();
+    for (const row of rows) {
+      const reserveMinor = row.yearResults[0]?.reserveMinor;
+      if (row.reserveDrawMinor === null || reserveMinor === null || reserveMinor === undefined) continue;
+      draws.set(row.requestId, {
+        drawMinor: row.reserveDrawMinor,
+        capMinor: reserveDrawCapOf(reserveMinor),
+        currency: row.currency,
+      });
+    }
+
+    return draws;
   }
 
   /** One page of the years of a check, oldest year first. */

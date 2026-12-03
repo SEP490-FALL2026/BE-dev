@@ -183,11 +183,7 @@ export function checkBudget(input: CheckInput): CheckResult {
   const year = slice.budget ? judgeYear(slice, slice.budget) : withoutBudget(slice);
   // A cost of nothing is over nothing, whatever is left.
   const overBase = over(slice.costMinor, year.remainingBaseMinor);
-  const draw =
-    input.applyReserveCap && overBase !== null && year.code === 'BUDGET_OK'
-      ? reserveDrawOf(slice.costMinor + (input.earlierTicketCostMinor ?? 0n), overBase)
-      : null;
-  const overCap = draw !== null && year.reserveMinor !== null && isOverReserveDrawCap(draw, year.reserveMinor);
+  const { draw, overCap } = judgeReserveCap(input, year, overBase);
   const blockReasons = blockReasonsOf(year, input.priceExpired, overCap);
   const outcome: BudgetOutcome =
     blockReasons.length > 0 ? 'BLOCKED' : overBase !== null ? 'USES_RESERVE' : 'WITHIN_BASE';
@@ -202,6 +198,14 @@ export function checkBudget(input: CheckInput): CheckResult {
     staleCostEvidence: input.priceExpired,
     route: outcome === 'BLOCKED' ? 'BLOCKED' : 'SPEND_APPROVAL',
   };
+}
+
+/** What the first check takes from the reserve and whether that is over the cap; nothing when the cap is not judged. */
+function judgeReserveCap(input: CheckInput, year: YearResult, overBase: bigint | null) {
+  if (!input.applyReserveCap || overBase === null || year.code !== 'BUDGET_OK') return { draw: null, overCap: false };
+  const draw = reserveDrawOf(input.slice.costMinor + (input.earlierTicketCostMinor ?? 0n), overBase);
+
+  return { draw, overCap: year.reserveMinor !== null && isOverReserveDrawCap(draw, year.reserveMinor) };
 }
 
 /** How much `cost` is over `left`; null when it is not over, when nothing is left to compare with, and always for a cost of nothing. */

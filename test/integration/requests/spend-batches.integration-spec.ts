@@ -263,11 +263,11 @@ describe('sending requests on in a batch over PostgreSQL (US-06-14)', () => {
 
   describe('BR-MF1-06h, RV-11: a request that uses the reserve waits for the line of reason of the head', () => {
     let counter = 0;
-    /** 100 base and 50 reserve: a request of 120 uses the reserve, one of 10 is within the base. */
+    /** 100 base and 150 reserve (cap 30, budget-lite H2): a request of 120 uses the reserve, one of 10 is within the base. */
     const reserveUnit = async (): Promise<Unit> => {
       counter += 1;
       const unit = await h.departmentWithHead(`P-RS${counter}`);
-      await h.budgetFor(unit, { total: 100 * M, reserve: 50 * M });
+      await h.budgetFor(unit, { total: 100 * M, reserve: 150 * M });
 
       return unit;
     };
@@ -382,7 +382,7 @@ describe('sending requests on in a batch over PostgreSQL (US-06-14)', () => {
     it('M-11: the confirmation stays when the head changes, and a request not yet confirmed goes to the successor', async () => {
       const unit = await reserveUnit();
       const confirmed = await waiting(120 * M, unit);
-      const waitingOne = await waiting(25 * M, unit); // 150 in all less the 120 that wait: it still uses the reserve
+      const waitingOne = await waiting(25 * M, unit); // 250 in all less the 120 that wait: it still uses the reserve
       await submit(unit, [confirmed], [{ requestId: confirmed, reason: 'Kept through the change' }]);
       await submit(unit, [waitingOne]);
       counter += 1;
