@@ -10,3 +10,42 @@ Nhánh `feat/it-evidence-file-required` bắt đầu từ `88a57068c1243191d324f
 - T2 đã lấy văn bản thật của 14 CHECK từ PostgreSQL 17 cô lập mạng, sau khi áp migration gốc. M1, M2 và M3 đã áp thành công. Trong một giao dịch thử rồi rollback, PostgreSQL trả `23514` khi gắn `DEVICE_EVIDENCE` vào `SAAS_ISSUE` và cho gắn vào `MANAGED_DEVICE`.
 - T2 có 9 test policy đỏ trước khi thêm 8 mục đích và một spec service đỏ khi còn thiếu module. Sau khi triển khai, 108 test thuộc 4 spec catalog chạy xanh. Prisma validate và generate chạy thành công. Spec integration mới dành cho CI.
 - T2 qua typecheck, eslint theo file, rules, arch và toàn bộ 371 kiểm tra trong 19 gate. Bộ xuất OpenAPI của repo chạy thành công bằng Node 22.15.0. Node 24.0.2 trên Windows gặp lỗi phân giải module khi khởi tạo toàn bộ ứng dụng.
+
+## Đối chiếu phần còn lại của PLAN 2.3
+
+| Task    | Trạng thái triển khai | Bằng chứng và phần chờ                                                                                                                                                       |
+| ------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T1      | `e7166431`            | Helper, mã lỗi và bộ chuyển lỗi dùng chung.                                                                                                                                  |
+| T2      | `cb48ec15`            | Migration M1–M3 và ràng buộc cặp chủ–mục đích.                                                                                                                               |
+| T3      | `5a29692e`            | Endpoint và điểm mở để mỗi module xác định người đọc.                                                                                                                        |
+| T4–T6   | `0b7c3fb0`            | Luồng hoàn tất cấp, thu hồi và cắt truy cập.                                                                                                                                 |
+| T7–T8   | `e7ad8fb8`            | Đóng Request/dòng và ca ngoài quy trình.                                                                                                                                     |
+| T9      | `6b697f04`            | Khóa tài khoản và hộp thư khi nghỉ việc.                                                                                                                                     |
+| T10     | `445578b6`            | Ngoại lệ gia hạn và mức ghế tối thiểu.                                                                                                                                       |
+| T11–T13 | `db0a50d6`            | Thiết bị, trả máy, trạng thái SaaS và quyền người báo đọc tệp. Có kiểm tra unit và HTTP.                                                                                     |
+| T14     | `db0a50d6`            | Nâng trần key, hoàn ghế, mua ghế, sửa số ghế. Gắn tệp trong giao dịch nghiệp vụ. Có unit cho lỗi thiếu tệp, ca chỉ gửi tệp và quyền đọc.                                     |
+| T15     | `96b19b7a`            | Kho tệp đính kèm cho harness và ca cấp quyền qua HTTP. Chờ integration trên CI.                                                                                              |
+| T16     | `96b19b7a`            | Đã bổ sung fixture cho các lời gọi provisioning trực tiếp trong flow, ngân sách, licensing, nhân sự và ticket Request. Chờ integration và flows trên CI.                     |
+| T17–T19 | Đang đối chiếu        | `96b19b7a` cập nhật các kỳ vọng cho provisioning, đóng Request, nghỉ việc, gia hạn, thiết bị, SaaS và cạnh tranh mua ghế. Cần rà toàn bộ danh sách SPEC §11.2 và kết quả CI. |
+| T20–T21 | Đang đối chiếu        | `96b19b7a` có ca thiếu tệp, quá số tệp, sai mục đích và người báo SaaS đọc tệp đã gắn. Còn chờ chứng cứ tích hợp cho đủ route và ca biên trong PLAN.                         |
+| T22     | `4f2c61fc`            | Seed tải tệp PDF mô phỏng qua API trước thao tác nghiệp vụ. Thêm kịch bản SaaS `S06` cho `DUPLICATE` theo SPEC §10. Unit seed và lượt seed v5b đã qua.                       |
+| T23     | Đã soạn               | [Hợp đồng API cho FE và phát hành](API-CHANGES-FE.md).                                                                                                                       |
+
+`CK-2` và đối chiếu CI theo tên spec còn chờ xác minh. Review Opus độc lập và duyệt PR thuộc bước bàn giao Owner.
+
+## Kết quả kiểm chứng trong worktree
+
+- `pnpm typecheck`, `pnpm arch:check`, `pnpm arch:docs:check` và `pnpm rules:check` đã qua. OpenAPI đã xuất bằng Node 22 và đối chiếu được cả 24 `operationId` trong ghi chú FE.
+- Lượt unit theo phạm vi qua 844 test ở 91 suite, gồm unit seed. Chạy lại 6 suite liên quan đến các lần chỉnh cấu trúc và import sau đó qua 79 test. Hai suite HTTP thiết bị và SaaS chạy lại qua 159 test. Chín suite HTTP còn lại đã qua trong lượt đối chiếu đầu.
+- Sau khi sửa các phát hiện rà soát, 86 unit test thuộc 7 suite và 150 HTTP test thuộc 4 suite đã qua. Hai nhóm kiểm tra có thể trùng với các lượt trước.
+- Seed v5b ngày 03/12/2026 trên PostgreSQL, Redis và MinIO của project Docker cô lập `slm-itevidence-verify` báo mã 0, 107 bước ghi và 6 bước đã có. Đọc lại qua API 18 tệp trạng thái `READY`: 12 provisioning, 1 khóa tài khoản, 2 thiết bị, 2 SaaS và 1 gia hạn. Fixture hiện tại không có `changeTo`, nên lượt chạy xác minh loại máy và đổi tình trạng. Không có số thời gian baseline để so sánh trước/sau.
+
+## Rà soát
+
+- Các sửa đổi sau rà soát nằm trong `6f569ac1`.
+- Đường hủy Request kiểm tra tác vụ cấp hoặc `EXTEND` đã khóa. `AWAITING_EXECUTION` vẫn có thể đi cùng tác vụ đang thực hiện, vì vậy xét tác vụ thực tế để chấp nhận tệp. Quy tắc đòi tệp theo trạng thái tác vụ giữ theo `grantCancelAction`.
+- Bổ sung ID tệp đã sắp xếp vào `OUT_OF_PROCESS_CASE.CLOSED` khi thu hồi, `SUBSCRIPTION_RENEWAL.PROPOSED` và `SAAS_ISSUE.TRANSITIONED` khi giải quyết phiếu.
+
+## Phát hành và quay lui
+
+Phát hành BE và FE cùng đợt. Nếu tách đợt, áp M1–M2 và mở khả năng gửi/đọc tệp với luật hiện hành trước. Áp M3 và bật yêu cầu tệp sau khi FE đã gửi được. Sau khi dữ liệu có mục đích hoặc chủ mới, quay lui ứng dụng cùng snapshot DB tương ứng hoặc triển khai bản sửa tiến theo SPEC §6.2.
