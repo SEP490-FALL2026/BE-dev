@@ -46,3 +46,10 @@ Giới hạn này có `shortcut:` trong code; chỉ mở rộng khi có tọa đ
 Kiểm tra schema thật cho thấy `textSource` là optional ở cả nhánh v1/v2; worker mặc định `PDF_TEXT` khi thiếu và giữ `OCR` khi được khai báo.
 Giữ default tương ứng của scorer, không siết hoặc đổi wire contract. Thêm characterization cho response thiếu provenance và mẫu OCR rõ ràng.
 Không coi giả thuyết ban đầu rằng schema bắt buộc `textSource` là một bug đã được xác nhận.
+
+## D-9 — Printed multiplication operator is not a truncated description
+
+Golden có `Canva Pro 10 x 12.00 = 120.00`: `x` ngay sau quantity và ngay trước cột tiền là dấu nhân, không phải token cuối bị mất của tên.
+R2 bỏ cặp quantity/`x` chỉ trong vị trí đó; `Plan X 2 10 20` vẫn `AMBIGUOUS` nếu AI chỉ chép `Plan`.
+Regression golden cho PDF_TEXT/OCR và các ca đối chứng đã đỏ trước sửa (3 lỗi), sau sửa cả năm file unit liên quan đạt 145/145.
+Đây là sửa false downgrade trong R2 đã duyệt; CI phải chạy lại trên commit cuối, không dùng kết luận CI của SHA trước để mở live eval.

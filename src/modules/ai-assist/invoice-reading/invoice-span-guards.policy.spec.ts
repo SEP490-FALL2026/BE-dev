@@ -1,4 +1,6 @@
 import { mapInvoice, spanToValue } from './invoice-span.policy';
+import { readFileSync } from 'node:fs';
+import { invoiceExtractionResponseV2Schema } from '../ai-service/ai-contract-v2.types';
 
 const span = (text: string) => ({ text });
 const today = '2026-11-30';
@@ -58,6 +60,9 @@ describe('invoice span evidence guards', () => {
     ['XVisio Plan 2 400.00 800.00', 'Visio Plan', true],
     ['Visio Plan 2 2 400.00 800.00', 'Visio Plan 2', false],
     ['Visio Plan | 2 | USD $ 400.00 800.00', 'Visio Plan', false],
+    ['Plan 2 x 400.00 800.00', 'Plan', false],
+    ['Plan X 2 400.00 800.00', 'Plan', true],
+    ['Plan 2 x extra 400.00 800.00', 'Plan', true],
     ['Visio Plan\n2 400.00 800.00', 'Visio Plan', false],
     ['400.00 800.00\nVisio Plan', 'Visio Plan', false],
   ] as const)('R2 checks truncated descriptions on the same source line: %s', (sourceText, description, truncated) => {
@@ -83,6 +88,21 @@ describe('invoice span evidence guards', () => {
       );
     }
   });
+
+  it.each(['PDF_TEXT', 'OCR'] as const)(
+    'R2 preserves the full golden description before a multiplication sign for %s',
+    (source) => {
+      const fixture = invoiceExtractionResponseV2Schema.parse(
+        JSON.parse(readFileSync('test/fixtures/ai-contract-v2/invoice.response.ok.v2.json', 'utf8')),
+      );
+      const result = mapInvoice(fixture.parsed!, 'en', '2026-12-15', source);
+      expect(result.lines[0].description).toEqual(
+        source === 'OCR'
+          ? { value: 'Canva Pro', status: 'NEEDS_CHECK', reason: 'OCR' }
+          : { value: 'Canva Pro', status: 'VERIFIED' },
+      );
+    },
+  );
 
   it.each([
     ['VNĐ', 'Team Plan', false],

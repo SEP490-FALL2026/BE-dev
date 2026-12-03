@@ -430,7 +430,10 @@ function truncatedDescription(line: Parsed['lines'][number], sourceText: string)
     if (/[\p{L}\p{N}_]/u.test(source[start - 1] ?? '') || /[\p{L}\p{N}_]/u.test(source[end] ?? '')) return true;
     const tokens = contentTokens(source.slice(end, firstMoney));
     const quantity = line.quantity ? tokens.indexOf(fold(line.quantity.text.trim(), true)) : -1;
-    if (quantity >= 0) tokens.splice(quantity, 1);
+    if (quantity >= 0) {
+      const multiplication = quantity === tokens.length - 2 && tokens.at(-1) === 'x';
+      tokens.splice(quantity, multiplication ? 2 : 1);
+    }
     return tokens.length > 0;
   });
 }
