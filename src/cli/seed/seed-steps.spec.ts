@@ -13,6 +13,19 @@ describe('the steps of the shared dataset', () => {
     });
   });
 
+  // budget-lite join: the two Requests blocked by the cap of the reserve are sent while DES holds what the fixture's Requests left it (the transfer of the
+  // adjustments would give it room), and before the departure of NV-DES3 is recorded; the stock tasks read what the dataset holds at the end.
+  it('registers the budget-lite steps: the cap Requests after the Requests that fill DES and before what moves its figures, the stock tasks at the end', () => {
+    const at = (key: string) => keys.indexOf(key);
+    for (const key of ['requests.RC1', 'requests.RC2', 'requests.RC3']) {
+      expect(at(key)).toBeGreaterThan(at('requests.R20'));
+      expect(at(key)).toBeLessThan(at('personnel.events'));
+      expect(at(key)).toBeLessThan(at('demo.budget-adjustments'));
+    }
+    expect(at('demo.budget-lite-stock')).toBeGreaterThan(at('demo.budget-adjustments'));
+    expect(keys).not.toContain('demo.budget-lite-adjustment');
+  });
+
   it('has no step for the exchange rates: the price of a plan is written in dong and the route of the rates is gone (FX-2)', () => {
     expect(keys).not.toContain('finance.exchange-rates');
     for (const step of steps) expect(step.needs).not.toContain('finance.exchange-rates');

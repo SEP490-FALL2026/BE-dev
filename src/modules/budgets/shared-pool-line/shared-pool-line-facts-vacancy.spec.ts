@@ -41,6 +41,8 @@ const seat = (n: number, heldUntil: string | null = null): SeatOfMonth => ({
   heldFrom: '2026-01-01',
   heldUntil,
   requestId: null,
+  previousRequestId: null,
+  renewedEnd: null,
 });
 
 const build = (seats: SeatOfMonth[]) => {
