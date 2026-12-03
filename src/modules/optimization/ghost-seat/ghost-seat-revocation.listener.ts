@@ -39,29 +39,7 @@ export class GhostSeatRevocationListener implements OnModuleInit {
   }
 
   private async heard(tx: DbTx, event: RevocationEvent): Promise<void> {
-    if (event.moment === 'OPENED') {
-      const today = await this.organizationReads.businessToday(event.now, tx);
-      const seats = await this.licensing.listSeatsForRules({ asOf: today, employeeIds: [event.task.employeeId] }, tx);
-      const seat = seats.find((candidate) => candidate.assignmentId === event.task.assignmentId);
-      if (!seat) return;
-      // Match board reclaim's reference without importing the board capability back into its dependency.
-      const referencedIds = new Set(
-        event.reasons
-          .filter((reason) => reason.referenceKind === 'GHOST_SEAT_RECOMMENDATION')
-          .map((reason) => reason.referenceId),
-      );
-      const records = await this.repo.lockUnclosedG2OfChain(tx, seat.chainRootId);
-      for (const record of records) {
-        if (referencedIds.has(record.id)) continue;
-        await this.ghostSeats.markReclaimDecided(
-          tx,
-          record,
-          event.task.id,
-          event.actor ? { kind: 'USER', principal: event.actor } : { kind: 'SYSTEM' },
-        );
-      }
-      return;
-    }
+    if (event.moment === 'OPENED') return this.linkOpenedG2(tx, event);
     if (event.moment === 'AFTER_WORK' && event.task.status !== 'COMPLETED') return;
     if (event.moment !== 'AFTER_WORK' && event.moment !== 'CLOSED_FAILED') return;
     const records = (await this.repo.lockUnclosedOfTask(tx, event.task.id)).filter((record) => record.group !== 'G1');
@@ -82,6 +60,29 @@ export class GhostSeatRevocationListener implements OnModuleInit {
         },
         { kind: 'USER', principal: event.actor },
         event.now,
+      );
+    }
+  }
+
+  private async linkOpenedG2(tx: DbTx, event: Extract<RevocationEvent, { moment: 'OPENED' }>): Promise<void> {
+    const today = await this.organizationReads.businessToday(event.now, tx);
+    const seats = await this.licensing.listSeatsForRules({ asOf: today, employeeIds: [event.task.employeeId] }, tx);
+    const seat = seats.find((candidate) => candidate.assignmentId === event.task.assignmentId);
+    if (!seat) return;
+    // Match board reclaim's reference without importing the board capability back into its dependency.
+    const referencedIds = new Set(
+      event.reasons
+        .filter((reason) => reason.referenceKind === 'GHOST_SEAT_RECOMMENDATION')
+        .map((reason) => reason.referenceId),
+    );
+    const records = await this.repo.lockUnclosedG2OfChain(tx, seat.chainRootId);
+    for (const record of records) {
+      if (referencedIds.has(record.id)) continue;
+      await this.ghostSeats.markReclaimDecided(
+        tx,
+        record,
+        event.task.id,
+        event.actor ? { kind: 'USER', principal: event.actor } : { kind: 'SYSTEM' },
       );
     }
   }
