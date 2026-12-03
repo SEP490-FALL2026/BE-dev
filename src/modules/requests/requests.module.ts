@@ -16,6 +16,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { OrganizationModule } from '../organization/organization.module';
 import { RequestFactsService } from './access-request/request-facts.service';
 import { PlanSwitchFactsService } from './plan-switch/plan-switch-facts.service';
+import { PlanSwitchRevocationService } from './plan-switch/plan-switch-revocation.service';
 import { PendingSpendListener } from './spend/pending-spend.listener';
 import { RequestsRoutingFacadeModule } from './requests-routing-facade.module';
 import { RequestsDashboardApi } from './public/requests-dashboard.api';
@@ -325,6 +326,7 @@ const HTTP_FACING_SERVICES = [
     DecisionFactsRepo,
     RequestFactsService,
     PlanSwitchFactsService,
+    PlanSwitchRevocationService,
     PendingSpendListener,
     AssessmentRepo,
     AssessmentStepRepo,
