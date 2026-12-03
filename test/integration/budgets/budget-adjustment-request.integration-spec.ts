@@ -1,7 +1,9 @@
+import { Client } from 'pg';
 import request from 'supertest';
 import { adjustmentCalls } from '../../support/adjustment-calls';
 import type { ApiAccount } from '../../support/api-accounts';
 import { InvoiceHarness } from '../../support/invoice-harness';
+import { waitForLockWaiters } from '../../support/lock-wait';
 import type { Unit } from '../../support/spend-harness';
 
 const h = new InvoiceHarness();
@@ -131,5 +133,68 @@ describe('the requests of the heads for an adjustment of the budget (integration
       declineReason: 'Không còn phần chưa phân bổ',
       adjustmentId: null,
     });
+  });
+
+  /** Holds a row in a connection of its own until the `waiting` calls queue behind a lock, then lets them go: a deterministic race, never a sleep. */
+  const behindTheLock = async <T>(hold: string, params: unknown[], waiting: () => Promise<T>[]): Promise<T[]> => {
+    const holder = new Client({ connectionString: h.ctx.database.url });
+    await holder.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query(hold, params);
+      const calls = waiting();
+      await waitForLockWaiters(h.ctx.sql, calls.length);
+      await holder.query('COMMIT');
+
+      return await Promise.all(calls);
+    } finally {
+      await holder.query('ROLLBACK').catch(() => undefined);
+      await holder.end();
+    }
+  };
+
+  it('two requests of one Cost Center sent at once take turns on the cycle: one waits, the other is 409 OPEN_EXISTS, no deadlock', async () => {
+    const answers = await behindTheLock('SELECT id FROM budget_cycles WHERE year = $1 FOR UPDATE', [h.year], () =>
+      [1, 2].map(() => send(other).then((response) => response)),
+    );
+
+    expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409]);
+    expect(c.code(answers.find((answer) => answer.status === 409)!)).toBe('BUDGET_ADJUSTMENT_REQUEST.OPEN_EXISTS');
+    const waiting = await h.ctx.sql.query(
+      `SELECT id FROM budget_adjustment_requests WHERE cost_center_id = $1 AND state = 'SUBMITTED'`,
+      [other.department.unitId],
+    );
+    expect(waiting.rows).toHaveLength(1);
+  });
+
+  it('an adjustment made from a request and a refusal of it at once take turns on the request: one answers it, the other is 409 NOT_OPEN, no deadlock', async () => {
+    const waiting = await sent(mine, { amount: h.money(M) });
+
+    const answers = await behindTheLock(
+      'SELECT id FROM budget_adjustment_requests WHERE id = $1 FOR UPDATE',
+      [waiting.id],
+      () => [
+        c
+          .ask({
+            kind: 'SUPPLEMENT',
+            toCostCenterId: mine.department.unitId,
+            amount: h.money(M),
+            adjustmentRequestId: waiting.id,
+          })
+          .then((response) => response),
+        decline(waiting.id).then((response) => response),
+      ],
+    );
+
+    expect(answers.filter((answer) => answer.status === 409).map((answer) => c.code(answer))).toEqual([
+      'BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN',
+    ]);
+    expect(answers.filter((answer) => answer.status < 300)).toHaveLength(1);
+    const made = await h.ctx.sql.query<{ state: string; adjustments: number }>(
+      `SELECT r.state, (SELECT count(*)::int FROM budget_adjustments a WHERE a.id = r.adjustment_id) AS adjustments
+         FROM budget_adjustment_requests r WHERE r.id = $1`,
+      [waiting.id],
+    );
+    expect(made.rows[0].adjustments).toBe(made.rows[0].state === 'ADJUSTMENT_CREATED' ? 1 : 0);
   });
 });

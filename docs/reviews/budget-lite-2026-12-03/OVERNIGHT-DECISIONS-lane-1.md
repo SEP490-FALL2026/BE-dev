@@ -37,3 +37,7 @@ Mỗi dòng: quyết định — lý do — cách lùi.
 - **D-14** Message của 6 route điều chỉnh (3 cũ + 3 mới) chuyển sang `test/support/openapi-example-messages-budget-adjustment.ts`, manifest chỉ còn một spread. —
   `openapi-example-manifest.ts` vượt trần 400 dòng của gate `test-support-structure` (và lane C còn thêm 2 dòng); không nới gate. — Gộp lại.
 - **D-15** Khai `BudgetAdjustmentRequest: 'budgets'` trong bảng chủ sở hữu model của gate `architecture-boundaries`. — Đăng ký model mới, không nới luật.
+- **D-16** Sau review B2: ca `TRUNCATE` của `budget-adjustment-table` liệt kê thêm `budget_adjustment_requests` (PostgreSQL chặn `TRUNCATE` bảng bị FK tham chiếu trước khi trigger
+  chạy; assert giữ nguyên); thêm 2 ca đồng thời (gửi/gửi, lập từ đề nghị/từ chối) và hàng 11 trong bảng thứ tự khóa (`database-business.md`). — Luật repo đòi test đồng thời cho luồng mới.
+- **D-17 (cần điều phối)** Nhắc trưởng phòng dùng `currentHeadOf` (đúng PLAN/SPEC §1): phòng chưa có trưởng hôm nay nhưng đã có người sắp nhận thì người đó được báo. — Giữ theo SPEC/PLAN. —
+  Đổi sang chỉ đọc trưởng phòng đang tại chức nếu Owner muốn đúng chữ "hiện tại".
