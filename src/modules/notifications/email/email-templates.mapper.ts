@@ -315,50 +315,23 @@ function renderConfirmationCode(english: boolean, greeting: string, payload: Rec
   const title = str(payload, 'title');
   const statement = str(payload, 'statement');
   const expiresAt = expiry(payload, english);
-  const lines = Array.isArray(payload.lines)
-    ? payload.lines
-        .map(
-          (line) => `${String(line)}
-`,
-        )
-        .join('')
-    : '';
+  const lines = Array.isArray(payload.lines) ? payload.lines.map((line) => `${String(line)}\n`).join('') : '';
   if (english) {
     return {
       subject: `SaaS-Sentry confirmation code: ${title}`,
       text:
-        `${greeting}Your 6-digit confirmation code is: ${code}
-` +
-        `${
-          expiresAt
-            ? `This code expires at ${expiresAt}.
-`
-            : ''
-        }
-${lines}
-` +
-        `Statement: ${statement}
-
-` +
+        `${greeting}Your 6-digit confirmation code is: ${code}\n` +
+        `${expiresAt ? `This code expires at ${expiresAt}.\n` : ''}\n${lines}\n` +
+        `Statement: ${statement}\n\n` +
         'Do not share this code with anyone.',
     };
   }
   return {
     subject: `Mã xác nhận SaaS-Sentry: ${title}`,
     text:
-      `${greeting}Mã xác nhận 6 số của bạn là: ${code}
-` +
-      `${
-        expiresAt
-          ? `Mã có hiệu lực đến ${expiresAt}.
-`
-          : ''
-      }
-${lines}
-` +
-      `Cam kết: ${statement}
-
-` +
+      `${greeting}Mã xác nhận 6 số của bạn là: ${code}\n` +
+      `${expiresAt ? `Mã có hiệu lực đến ${expiresAt}.\n` : ''}\n${lines}\n` +
+      `Cam kết: ${statement}\n\n` +
       'Không chia sẻ mã này cho bất kỳ ai.',
   };
 }
