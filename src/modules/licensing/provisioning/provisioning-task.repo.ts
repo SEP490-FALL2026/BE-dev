@@ -217,7 +217,7 @@ export class ProvisioningTaskRepo {
     });
   }
 
-  async markCompleted(tx: DbTx, id: string, appUserId: string, evidence: string, now: Date): Promise<void> {
+  async markCompleted(tx: DbTx, id: string, appUserId: string, evidence: string | null, now: Date): Promise<void> {
     await tx.provisioningTask.update({
       where: { id },
       data: {
@@ -430,7 +430,7 @@ export class ProvisioningTaskRepo {
     appUserId: string,
     input: {
       completion: RevocationCompletion;
-      evidence: string;
+      evidence: string | null;
       note: string | null;
       paidThroughOn: BusinessDate | null;
       accessState: AccessState | null;
@@ -460,7 +460,7 @@ export class ProvisioningTaskRepo {
   async markAccessCut(
     tx: DbTx,
     id: string,
-    input: { accessCutOn: BusinessDate; accessEvidence: string },
+    input: { accessCutOn: BusinessDate; accessEvidence: string | null },
   ): Promise<void> {
     await tx.provisioningTask.update({
       where: { id },

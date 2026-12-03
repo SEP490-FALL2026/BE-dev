@@ -1,3 +1,4 @@
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
 import { nthWorkingDayFrom } from '../../../src/core/working-days';
@@ -79,7 +80,17 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
     ).rows.map((row) => row.id);
   const finish = async (taskId: string, by: ApiAccount): Promise<void> => {
     await h.claim(taskId, by).expect(200);
-    await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'đã xóa tài khoản' }, by).expect(200);
+    await h
+      .revoked(
+        taskId,
+        {
+          completion: 'ACCOUNT_REMOVED',
+          evidence: 'đã xóa tài khoản',
+          evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, by)],
+        },
+        by,
+      )
+      .expect(200);
   };
 
   /** A departure blocked now whose person holds a K2 seat, the account locked and the rights opened for the IT Admin: the tasks exist and wait. */
@@ -87,7 +98,13 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
     const leaver = await person(department);
     await h.rightOf(leaver, leaver.code, { subscriptionId: pool });
     const wire = await h.recordedCase(leaver, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: today() });
-    await h.lockAccount(wire.id, LOCK, by).expect(200);
+    await h
+      .lockAccount(
+        wire.id,
+        { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE', by)] },
+        by,
+      )
+      .expect(200);
     await h.revokeRights(wire.id, {}, by).expect(200);
 
     return { leaver, id: wire.id, tasks: await taskIdsOf(wire.id) };
@@ -361,7 +378,9 @@ describe('the report of the SLA of the revocations (integration, real PostgreSQL
     await h.rightOf(leaver, leaver.code, { subscriptionId: secondPool });
     const before = await report(h.sa);
     const wire = await h.recordedCase(leaver, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: today() });
-    await h.lockAccount(wire.id, LOCK).expect(200);
+    await h
+      .lockAccount(wire.id, { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+      .expect(200);
     // The IT Admin opens a task for one of the two rights only, and completes it.
     await h.revokeRights(wire.id, { assignmentIds: [first] }).expect(200);
     const firstTasks = await taskIdsOf(wire.id);

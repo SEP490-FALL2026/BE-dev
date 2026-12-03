@@ -1,3 +1,4 @@
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
@@ -138,9 +139,7 @@ describe('Seat purchase concurrency (integration, real PostgreSQL, W3-18)', () =
     await h.stop();
   });
 
-  it('20x barrier: 2 concurrent POST /subscription-lines/:id/purchases on same line never hit 40P01', async () => {
-    pretendBusinessToday(h.ctx.app, TODAY);
-
+  const openLineWithoutStock = async () => {
     const subId = await h.subscription(0, 'K2');
     const planId = await h.planOf(subId);
     await h.ctx.sql.query(
@@ -161,6 +160,36 @@ describe('Seat purchase concurrency (integration, real PostgreSQL, W3-18)', () =
       monthlyUnitPriceMinor: 500000,
     });
 
+    return { lineId, planId };
+  };
+
+  it('requires evidence for a regular seat purchase', async () => {
+    const clock = pretendBusinessToday(h.ctx.app, TODAY);
+    try {
+      const { lineId, planId } = await openLineWithoutStock();
+      const beneficiaryEmployeeId = nextPerson();
+      const { requestId, taskId } = await seedPendingK2GrantItem(planId, beneficiaryEmployeeId);
+      const response = await request(h.server())
+        .post(`/api/v1/subscription-lines/${lineId}/purchases`)
+        .set(h.as(h.it1))
+        .send({ purchasedOn: TODAY, items: [{ requestId, beneficiaryEmployeeId, taskId }], evidenceDocumentIds: [] })
+        .expect(422);
+
+      expect(h.codeOf(response)).toBe('EVIDENCE_FILE_REQUIRED');
+      expect(h.detailsOf(response)).toMatchObject({
+        field: 'evidenceDocumentIds',
+        purpose: 'SEAT_CHANGE_EVIDENCE',
+        maxFiles: 3,
+      });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('20x barrier: 2 concurrent POST /subscription-lines/:id/purchases on same line never hit 40P01', async () => {
+    pretendBusinessToday(h.ctx.app, TODAY);
+    const { lineId, planId } = await openLineWithoutStock();
+
     for (let round = 0; round < 20; round += 1) {
       const empA = nextPerson();
       const empB = nextPerson();
@@ -178,11 +207,16 @@ describe('Seat purchase concurrency (integration, real PostgreSQL, W3-18)', () =
       const before = await ledgerOf();
       const barrier = new Barrier(2);
       const postPurchase = async (item: { requestId: string; beneficiaryEmployeeId: string; taskId: string }) => {
+        const documentId = await insertPendingEvidence(h.ctx.sql, {
+          organizationId: h.seed.organizationId,
+          appUserId: h.it1.appUserId,
+          purpose: 'SEAT_CHANGE_EVIDENCE',
+        });
         await barrier.wait();
         return request(h.server())
           .post(`/api/v1/subscription-lines/${lineId}/purchases`)
           .set(h.as(h.it1))
-          .send({ purchasedOn: TODAY, items: [item] });
+          .send({ purchasedOn: TODAY, items: [item], evidenceDocumentIds: [documentId] });
       };
 
       const [resA, resB] = await Promise.allSettled([

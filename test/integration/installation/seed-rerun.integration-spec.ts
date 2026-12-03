@@ -70,7 +70,7 @@ const EXPECTED_COUNTS = {
   nextYearBudget: { versions: 0, proposals: { SUBMITTED: 3 } },
   personnelNotices: { PENDING_VERIFICATION: 2, RECORDED: 1, REJECTED: 1 },
   softwareProposals: { PENDING: 2, ACCEPTED: 2, REJECTED: 1 },
-  saasIssues: { NEW: 2, IN_PROGRESS: 2, WAITING_PROVIDER: 1, RESOLVED: 2, DUPLICATE: 1 },
+  saasIssues: { NEW: 2, IN_PROGRESS: 2, WAITING_PROVIDER: 1, RESOLVED: 2, DUPLICATE: 2 },
   returns: { AWAITING_REVOCATION: 2, COMPLETED: 1 },
   renewals: { OUTCOME_RECORDED: 1 },
   // SEED-TABLE §6 rows S0–S3 make: the devices by state, the questions of POL-MF1, the reply of R06, the weekly cap, and the floor of the end dates.

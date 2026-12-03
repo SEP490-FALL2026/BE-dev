@@ -1,3 +1,4 @@
+import { uploadEvidence } from './file-kit';
 import { as, listAll, person, summarize, tag } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoSaasIssue } from '../fixture/demo-fixture.types';
@@ -108,7 +109,18 @@ async function execute(
       await ctx.api.call(admin, 'POST', `${path}/transitions`, {
         to: command.to,
         ...(command.to === 'IN_PROGRESS' ? { message: `${marker} IT đã nhận và đang kiểm tra.` } : {}),
-        ...(command.to === 'RESOLVED' ? { resolution: `${marker} Đã cấp lại lời mời và kiểm tra truy cập.` } : {}),
+        ...(command.to === 'RESOLVED'
+          ? {
+              resolution: `${marker} Đã cấp lại lời mời và kiểm tra truy cập.`,
+              evidenceDocumentIds: [
+                await uploadEvidence(ctx, admin, 'SAAS_ISSUE_EVIDENCE', {
+                  key: spec.key,
+                  title: 'Xác nhận xử lý sự cố SaaS',
+                  detail: 'Đã cấp lại lời mời và kiểm tra truy cập.',
+                }),
+              ],
+            }
+          : {}),
         ...(command.to === 'WAITING_PROVIDER' ? { vendorTicketRef: `${marker} VND-005` } : {}),
       });
       break;
@@ -122,7 +134,13 @@ async function execute(
       const originalSpec = ctx.fixture.saasIssues.find((candidate) => candidate.key === spec.duplicateOf);
       const original = originalSpec ? await findIssue(ctx, admin, originalSpec) : undefined;
       if (!original) throw new Error(`${spec.key}: original issue is missing`);
+      const documentId = await uploadEvidence(ctx, admin, 'SAAS_ISSUE_EVIDENCE', {
+        key: spec.key,
+        title: 'Xác nhận sự cố SaaS trùng',
+        detail: 'Cùng sự cố với ' + spec.duplicateOf + '.',
+      });
       await ctx.api.call(admin, 'POST', `${path}/duplicate`, {
+        evidenceDocumentIds: [documentId],
         ofIssueId: original.id,
         reason: `${marker} Cùng sự cố đã báo trước đó.`,
       });

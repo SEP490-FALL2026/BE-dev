@@ -2,6 +2,7 @@ import request from 'supertest';
 import { SeatLedgerApi } from '../../src/modules/catalog/public/seat-ledger.api';
 import { OrganizationReadApi } from '../../src/modules/organization/public/organization-read.api';
 import type { ApiAccount } from './api-accounts';
+import { insertPendingEvidence } from './evidence-file';
 import type { SeatHarness } from './seat-baseline-harness';
 
 export async function changeSeatsFixture(
@@ -50,6 +51,13 @@ export async function changeSeatsViaLedger(
         delta,
         effectiveOn: today,
         note: 'Fixture seat adjustment',
+        evidenceDocumentIds: [
+          await insertPendingEvidence(h.ctx.sql, {
+            organizationId: h.seed.organizationId,
+            appUserId: account.appUserId,
+            purpose: 'SEAT_CHANGE_EVIDENCE',
+          }),
+        ],
         expectedUpdatedAt: line.updatedAt.toISOString(),
       });
     if (correction.status !== 201) return correction;

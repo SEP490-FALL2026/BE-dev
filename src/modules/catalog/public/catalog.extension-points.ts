@@ -1,8 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { Hook } from '../../../core/extension/hook';
+import { Contributions } from '../../../core/extension/contributions';
+import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { OpenSeatHoldings } from './catalog.types';
+import type { EvidenceOwnerKind, OpenSeatHoldings } from './catalog.types';
+
+/** The owning module checks existence and current responsibility, including Super Admin access to existing owners. */
+export interface EvidenceOwnerReader {
+  kind: EvidenceOwnerKind;
+  canRead(actor: AuthenticatedPrincipal, ownerId: string, tx?: DbTx): Promise<boolean>;
+}
+
+@Injectable()
+export class EvidenceReadAccess extends Contributions<EvidenceOwnerReader> {
+  constructor() {
+    super('catalog.evidence-read-access');
+  }
+}
 
 // The points the catalog opens for the modules above it (`core/extension`): they bind them from a `*.listener.ts` when their
 // module starts, so the catalog never imports them. One instance of each per application.

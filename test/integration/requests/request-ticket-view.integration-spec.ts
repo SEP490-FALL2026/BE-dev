@@ -57,11 +57,7 @@ describe('GET /request-tickets/:id and GET /access-requests/:id ticketRef/latest
         .send({ requestId, subscriptionId })
         .expect(201),
     );
-    await request(h.server())
-      .post('/api/v1/provisioning-tasks/' + task.id + '/complete')
-      .set(h.as(world.it1))
-      .send({ evidence: 'Invited to the design workspace' })
-      .expect(200);
+    await h.complete(task.id, { evidence: 'Invited to the design workspace' }, world.it1).expect(200);
   };
 
   it('returns visible ticket items, ticket-wide IN_PROGRESS/DONE status, latestReply, and ticketRef on accessRequestGet', async () => {

@@ -71,8 +71,8 @@ export class CancellationController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The body is invalid (VALIDATION_ERROR: a closing for a transfer gives its reason), or the task of the grant is open and no evidence says the work was undone (for a transfer: that the vendor was checked and the invitation collected) (ACCESS_REQUEST.EVIDENCE_REQUIRED). Nothing is saved.',
-      examples: [VALIDATION_EXAMPLE, EXAMPLES.EVIDENCE_REQUIRED],
+        'The body is invalid, a grant cancellation needs evidence files, or the evidence files are invalid or do not apply to this request.',
+      examples: [VALIDATION_EXAMPLE, EXAMPLES.CANCELLATION_FILES_REQUIRED, EXAMPLES.CANCELLATION_FILES_INVALID],
     },
     GUARDED_SERVICE_UNAVAILABLE_RESPONSE,
   )

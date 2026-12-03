@@ -46,11 +46,6 @@ export const REQUESTS_NEED_ERROR_MESSAGES: Readonly<Record<string, UserMessageEn
     en: 'A request for a group is checked for one person at a time: name the employee.',
     rawEnDefaults: ['A request for a group is read for one person at a time: name the person.'],
   },
-  'ACCESS_REQUEST.EVIDENCE_REQUIRED': {
-    vi: 'Cần đính kèm bằng chứng xác nhận trước khi đóng yêu cầu.',
-    en: 'Confirmation evidence is required before closing the request.',
-    rawEnDefaults: ['The request cannot be closed because its beneficiary left: EVIDENCE_REQUIRED.'],
-  },
   'ACCESS_REQUEST.GRANT_COMPLETED': {
     vi: 'Không thể rút yêu cầu vì quyền phần mềm đã được cấp xong.',
     en: 'The request cannot be withdrawn because provisioning has already completed.',

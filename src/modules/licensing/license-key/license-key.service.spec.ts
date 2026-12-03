@@ -1,6 +1,7 @@
 import type { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditApi } from '../../audit/public/audit.api';
+import { requireEvidenceFiles } from '../../../core/evidence/evidence-files.policy';
 import type { CatalogApi } from '../../catalog/public/catalog.api';
 import type { LicenseLotApi } from '../../catalog/public/license-lot.api';
 import type { LicenseLotView } from '../../catalog/public/license-lot.types';
@@ -40,6 +41,10 @@ function lotOf(changes: Partial<LicenseLotView> = {}): LicenseLotView {
 
 function setup(held: LicenseLotView | null = lotOf()) {
   const repo = {
+    subscriptionOf: jest.fn().mockResolvedValue('lot-1'),
+    lock: jest.fn().mockResolvedValue({ maxActivations: 1, updatedAt: new Date(0) }),
+    raiseMaxActivations: jest.fn().mockResolvedValue({ maxActivations: 2, initialActivationsUsed: 0 }),
+    activationCountsOf: jest.fn().mockResolvedValue(new Map()),
     countUsable: jest.fn().mockResolvedValue(0),
     countAssigned: jest.fn().mockResolvedValue(0),
     deviceOccupiedOf: jest.fn().mockResolvedValue(0),
@@ -60,7 +65,16 @@ function setup(held: LicenseLotView | null = lotOf()) {
   };
   const organizationReads = { getOrganization: jest.fn().mockResolvedValue({ id: 'org-1' }) };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
-  const catalog = { findSeatTarget: jest.fn().mockResolvedValue(null), lockSeatTarget: jest.fn() };
+  const catalog = {
+    findSeatTarget: jest.fn().mockResolvedValue(null),
+    lockSeatTarget: jest.fn(),
+    attachRequiredEvidence: jest.fn(
+      (_tx: unknown, _actor: unknown, input: { purpose: string; documentIds?: readonly string[] }) => {
+        requireEvidenceFiles(input.documentIds, { field: 'evidenceDocumentIds', purpose: input.purpose, maxFiles: 3 });
+        return Promise.resolve([...(input.documentIds ?? [])]);
+      },
+    ),
+  };
   const lotKeys = new LicenseLotKeyImportService(
     repo as unknown as LicenseKeyRepo,
     cipher as unknown as LicenseKeyCipher,
@@ -82,7 +96,7 @@ function setup(held: LicenseLotView | null = lotOf()) {
     runner,
   );
 
-  return { service };
+  return { service, audit, catalog };
 }
 
 async function expectErrorCode(
@@ -135,5 +149,31 @@ describe('LicenseKeyService.import (legacy import route)', () => {
     await expect(service.import(actor, { subscriptionId: 'lot-1', keys: ['AAAA-0001'] })).resolves.toMatchObject({
       imported: 1,
     });
+  });
+});
+
+describe('LicenseKeyService.raiseMaxActivations', () => {
+  it('raises the cap with vendor evidence and without a note', async () => {
+    const { service, catalog } = setup();
+    await service.raiseMaxActivations(actor, 'key-1', {
+      expectedUpdatedAt: new Date(0),
+      maxActivations: 2,
+      evidenceDocumentIds: ['proof'],
+    });
+    expect(catalog.attachRequiredEvidence).toHaveBeenCalledWith(expect.anything(), actor, {
+      owner: { kind: 'LICENSE_KEY', id: 'key-1' },
+      purpose: 'LICENSE_KEY_EVIDENCE',
+      documentIds: ['proof'],
+    });
+  });
+
+  it('requires vendor evidence after checking the key and its version', async () => {
+    await expect(
+      setup().service.raiseMaxActivations(actor, 'key-1', {
+        expectedUpdatedAt: new Date(0),
+        maxActivations: 2,
+        note: 'Vendor approved',
+      }),
+    ).rejects.toMatchObject({ code: 'EVIDENCE_FILE_REQUIRED', purpose: 'LICENSE_KEY_EVIDENCE' });
   });
 });

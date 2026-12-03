@@ -1,7 +1,21 @@
 import type { UserMessageEntry } from '../../infrastructure/http/user-messages.port';
+import { SAAS_ISSUE_ENTRY_MESSAGES } from '../../modules/licensing/public/saas-issue-entry.policy';
 
 /** Localized messages for cross-cutting HTTP, auth, validation, and availability error codes. */
 export const COMMON_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
+  'EVIDENCE_FILE.NOT_FOUND': {
+    vi: 'Không tìm thấy tệp bằng chứng hoặc hồ sơ chứa tệp.',
+    en: 'The evidence file or its owner could not be found.',
+  },
+  EVIDENCE_FILE_REQUIRED: {
+    vi: 'Cần đính kèm ít nhất một tệp bằng chứng (tối đa {maxFiles} tệp).',
+    en: 'At least one evidence file is required (at most {maxFiles}).',
+  },
+  EVIDENCE_FILE_INVALID: {
+    vi: 'Tệp bằng chứng không hợp lệ ({problem}).',
+    en: 'The evidence file is not valid ({problem}).',
+  },
+  ...SAAS_ISSUE_ENTRY_MESSAGES,
   INTERNAL_SERVER_ERROR: {
     vi: 'Đã xảy ra lỗi trong quá trình xử lý yêu cầu.',
     en: 'An unexpected error occurred.',

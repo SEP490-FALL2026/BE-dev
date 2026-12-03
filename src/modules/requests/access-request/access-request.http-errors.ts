@@ -1,4 +1,6 @@
 import { HttpStatus } from '@nestjs/common';
+import { EvidenceFileInvalidError, EvidenceFileRequiredError } from '../../../core/evidence/evidence.errors';
+import { toEvidenceApiException } from '../../../infrastructure/http/errors/evidence-errors';
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import { toUnavailableApiException } from '../../../infrastructure/http/errors/service-unavailable';
 import {
@@ -157,11 +159,7 @@ export function toAccessRequestApiException(error: unknown): unknown {
     });
   }
   if (error instanceof AccessRequestCancellationRefusedError) {
-    return refuse(
-      error.reason === 'EVIDENCE_REQUIRED' ? HttpStatus.UNPROCESSABLE_ENTITY : HttpStatus.CONFLICT,
-      `ACCESS_REQUEST.${error.reason}`,
-      error.message,
-    );
+    return refuse(HttpStatus.CONFLICT, `ACCESS_REQUEST.${error.reason}`, error.message);
   }
   if (error instanceof AccessRequestGroupUsesLinesError) {
     return refuse(HttpStatus.CONFLICT, 'ACCESS_REQUEST.GROUP_USES_LINES', error.message);
@@ -173,7 +171,7 @@ export function toAccessRequestApiException(error: unknown): unknown {
     return refuse(HttpStatus.CONFLICT, 'ACCESS_REQUEST.NOT_PRICEABLE', error.message);
   }
 
-  return toUnavailableApiException(error) ?? error;
+  return toEvidenceApiException(toUnavailableApiException(error) ?? error);
 }
 
 const example = (error: Error) => errorExampleOf(toAccessRequestApiException(error));
@@ -251,7 +249,10 @@ export const ACCESS_REQUEST_ERROR_EXAMPLES = {
   GROUP_REQUEST_UNSUPPORTED: cancellation('GROUP_REQUEST_UNSUPPORTED'),
   BENEFICIARY_NOT_LEFT: cancellation('BENEFICIARY_NOT_LEFT'),
   BENEFICIARY_NOT_TRANSFERRED: cancellation('BENEFICIARY_NOT_TRANSFERRED'),
-  EVIDENCE_REQUIRED: cancellation('EVIDENCE_REQUIRED'),
+  CANCELLATION_FILES_REQUIRED: example(
+    new EvidenceFileRequiredError('evidenceDocumentIds', 'CANCELLATION_EVIDENCE', 3),
+  ),
+  CANCELLATION_FILES_INVALID: example(new EvidenceFileInvalidError('NOT_APPLICABLE')),
 } as const;
 
 /** The refused-term error examples for the routes that judge a request term (`QĐ-111i`, `INV-07`). */

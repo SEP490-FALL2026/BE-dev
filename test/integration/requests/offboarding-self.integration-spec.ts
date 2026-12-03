@@ -70,7 +70,13 @@ describe('who writes the departure of a person, and the one about an IT Admin (i
         .expect(200)
         .then((response) => h.dataOf<{ items: unknown[] }>(response).items),
     ).toHaveLength(1);
-    const byItAdmin = h.dataOf<CaseWire>(await h.revokeRights(wire.id, { accountLock: { note: 'khóa' } }).expect(200));
+    const byItAdmin = h.dataOf<CaseWire>(
+      await h
+        .revokeRights(wire.id, {
+          accountLock: { note: 'khóa', evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] },
+        })
+        .expect(200),
+    );
 
     expect(byItAdmin.revocations?.created).toBe(1);
     // No duty of a handover is made for any departure recorded on the seat in this suite (QĐ-110g).

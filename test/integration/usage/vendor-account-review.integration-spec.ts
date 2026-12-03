@@ -580,7 +580,7 @@ describe('the review of the accounts at the vendors over PostgreSQL (integration
       expect(await rowsOfCase(caseId)).toHaveLength(1);
       const other = await opened();
       await cases('post', `/${other.caseId}/closure`, itAdmin)
-        .send({ outcome: 'FALSE_ALARM', note: 'Báo nhầm' })
+        .send({ outcome: 'FALSE_ALARM', note: 'Báo nhầm', documentIds: [] })
         .expect(201);
     });
 
@@ -622,11 +622,16 @@ describe('the review of the accounts at the vendors over PostgreSQL (integration
       expect(code(await revoke(itAdmin, { renewalCancelled: false }).then((r) => r))).toBe(
         'OUT_OF_PROCESS_CASE.REVOKE_EVIDENCE_MISSING',
       );
-      expect(code(await revoke(itAdmin, {}, 0).then((r) => r))).toBe('OUT_OF_PROCESS_CASE.REVOKE_EVIDENCE_MISSING');
+      for (const body of [{}, { documentIds: [] }]) {
+        const missing = await revoke(itAdmin, body, 0);
+        expect(missing.status).toBe(422);
+        expect(code(missing)).toBe('EVIDENCE_FILE_REQUIRED');
+        expect(h.detailsOf(missing)).toEqual({ field: 'documentIds', purpose: 'PURCHASE_DOCUMENT', maxFiles: 20 });
+      }
       expect(code(await revoke(itAdmin, { amount: { amount: '1000' } }).then((r) => r))).toBe(
         'OUT_OF_PROCESS_CASE.RECORD_FIELDS_NOT_ALLOWED',
       );
-      const done = await revoke(itAdmin);
+      const done = await revoke(itAdmin, {}, 2);
       expect(done.status).toBe(201);
       const closed = h.dataOf<CaseWire>(done);
 
@@ -638,7 +643,12 @@ describe('the review of the accounts at the vendors over PostgreSQL (integration
         amount: null,
         costCenterId: null,
       });
-      expect(closed.documentIds).toHaveLength(1);
+      expect(closed.documentIds).toHaveLength(2);
+      const { rows } = await h.ctx.sql.query<{ after: unknown }>(
+        "SELECT after FROM audit_events WHERE action = 'OUT_OF_PROCESS_CASE.CLOSED' AND resource_id = $1",
+        [caseId],
+      );
+      expect(rows[0].after).toMatchObject({ evidenceDocumentIds: [...closed.documentIds].sort(), documentCount: 2 });
       expect(await rowsOfCase(caseId)).toEqual([]);
       // A personal account is only recorded: it cannot be revoked through the case.
       const personal = await opened();

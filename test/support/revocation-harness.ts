@@ -63,6 +63,8 @@ export interface OpenOptions {
  * assertion lives here.
  */
 export class RevocationHarness extends ProvisioningHarness {
+  protected override readonly evidencePurposes = ['PROVISIONING_EVIDENCE', 'ACCESS_CUT_EVIDENCE'] as const;
+
   /** The caller as a source module has it: an account with the roles it holds. */
   actorOf(account: ApiAccount, roles: string[] = ['IT_ADMIN']): AuthenticatedPrincipal {
     return {
@@ -144,9 +146,12 @@ export class RevocationHarness extends ProvisioningHarness {
     request(this.server())
       .post(`/api/v1/provisioning-tasks/${id}/revocation-completion`)
       .set(this.as(account))
-      .send(body);
+      .send(this.evidencePool.withFiles(body, account, 'PROVISIONING_EVIDENCE'));
   accessCut = (id: string, body: object, account: ApiAccount = this.it1) =>
-    request(this.server()).post(`/api/v1/provisioning-tasks/${id}/access-cut`).set(this.as(account)).send(body);
+    request(this.server())
+      .post(`/api/v1/provisioning-tasks/${id}/access-cut`)
+      .set(this.as(account))
+      .send(this.evidencePool.withFiles(body, account, 'ACCESS_CUT_EVIDENCE'));
 
   async revocationOf(id: string): Promise<RevocationTaskWire> {
     return this.dataOf<{ task: RevocationTaskWire }>(await this.getTask(id).expect(200)).task;

@@ -1,7 +1,9 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { EvidenceFileInvalidError } from '../../../src/core/evidence/evidence.errors';
 import { GroupLineQueryService } from '../../../src/modules/requests/group-line-decisions/group-line-query.service';
+import { GroupLineClosureService } from '../../../src/modules/requests/line-closure/group-line-closure.service';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
 
@@ -62,6 +64,24 @@ describe('removing a person who left from a request for a group (e2e, no databas
 
   afterAll(async () => {
     await app?.close();
+  });
+
+  it('returns the shared error for a file sent for a line with no executing grant', async () => {
+    const close = jest.spyOn(app.get(GroupLineClosureService), 'close');
+    close.mockRejectedValueOnce(new EvidenceFileInvalidError('NOT_APPLICABLE'));
+    try {
+      const response = await request(app.getHttpServer())
+        .post(URL)
+        .set('Authorization', bearer(principal(['IT_ADMIN'])))
+        .send({ cause: 'BENEFICIARY_LEFT', evidenceDocumentIds: [ID] })
+        .expect(422);
+      expect(bodyOf(response).error).toMatchObject({
+        code: 'EVIDENCE_FILE_INVALID',
+        details: { problem: 'NOT_APPLICABLE' },
+      });
+    } finally {
+      close.mockRestore();
+    }
   });
 
   it('needs a token (US-03-04 AC-25)', async () => {

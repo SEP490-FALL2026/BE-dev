@@ -234,6 +234,7 @@ describe('the outcome of a renewal and the chain of periods (integration, real P
       ...body,
       outcome: 'DIFFERENT',
       outcomeNote: 'The vendor renewed the ten seats',
+      evidenceDocumentIds: [await h.renewalEvidence()],
       nextPeriod: nextYear(10, '900000'),
     });
 
@@ -263,6 +264,7 @@ describe('the outcome of a renewal and the chain of periods (integration, real P
       choice: 'CANCEL',
       outcome: 'VENDOR_REFUSED',
       outcomeNote: 'The contract cannot be cancelled this year',
+      evidenceDocumentIds: [await h.renewalEvidence()],
     };
     expect(h.codeOf(await refuse(bare, 422))).toBe('SUBSCRIPTION_RENEWAL.NEXT_PERIOD_REQUIRED');
     const renewal = await record({ ...bare, nextPeriod: nextYear(10) });

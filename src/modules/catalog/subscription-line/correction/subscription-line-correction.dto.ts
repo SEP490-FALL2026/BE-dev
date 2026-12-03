@@ -1,3 +1,4 @@
+import { evidenceDocumentIdsField } from '../../../../infrastructure/http/dto/evidence-files.dto';
 import { z } from 'zod';
 import { businessDate, responseBusinessDate } from '../../../../infrastructure/http/dto/business-date.dto';
 import { successEnvelopeSchema } from '../../../../infrastructure/http/dto/success-envelope.dto';
@@ -18,7 +19,8 @@ export const seatCorrectionBodySchema = z.strictObject({
     .max(10_000)
     .refine((value) => value !== 0, { message: 'delta must not be zero.' }),
   effectiveOn: businessDate,
-  note: z.string().trim().min(1).max(500),
+  note: z.string().trim().min(1).max(500).optional(),
+  evidenceDocumentIds: evidenceDocumentIdsField('SEAT_CHANGE_EVIDENCE', 3),
   basis: correctionBasisSchema.optional(),
   expectedUpdatedAt: z.iso.datetime(),
 });
@@ -27,7 +29,8 @@ export const seatReductionBodySchema = z.strictObject({
   refundedSeatChangeId: z.uuid(),
   quantity: z.number().int().positive().max(10_000),
   effectiveOn: businessDate,
-  note: z.string().trim().min(1).max(500),
+  note: z.string().trim().min(1).max(500).optional(),
+  evidenceDocumentIds: evidenceDocumentIdsField('SEAT_CHANGE_EVIDENCE', 3),
   expectedUpdatedAt: z.iso.datetime(),
 });
 

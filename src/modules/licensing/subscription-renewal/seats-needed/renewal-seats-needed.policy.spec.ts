@@ -74,46 +74,39 @@ describe('the seats a subscription needs for its next period (QĐ-103e, QĐ-104d
       choiceProblem(counts({ heldPastRenewal: 6, activeSeatsToday: 6, ...extra }), input);
 
     it('accepts a renewal, a reduction or an increase that names exactly the target', () => {
-      expect(choice({ choice: 'RENEW', quantity: 6, note: null })).toBeNull();
-      expect(choice({ choice: 'REDUCE', quantity: 6, note: null })).toBeNull();
-      expect(choice({ choice: 'INCREASE', quantity: 6, note: null })).toBeNull();
+      expect(choice({ choice: 'RENEW', quantity: 6 })).toBeNull();
+      expect(choice({ choice: 'REDUCE', quantity: 6 })).toBeNull();
+      expect(choice({ choice: 'INCREASE', quantity: 6 })).toBeNull();
     });
 
     it('refuses a quantity other than the target', () => {
-      expect(choice({ choice: 'RENEW', quantity: 7, note: null })).toBe('QUANTITY_NOT_SEATS_NEEDED');
-      expect(choice({ choice: 'REDUCE', quantity: 5, note: null })).toBe('QUANTITY_NOT_SEATS_NEEDED');
+      expect(choice({ choice: 'RENEW', quantity: 7 })).toBe('QUANTITY_NOT_SEATS_NEEDED');
+      expect(choice({ choice: 'REDUCE', quantity: 5 })).toBe('QUANTITY_NOT_SEATS_NEEDED');
     });
 
-    it('asks for the vendor minimum as the quantity and for a note as its evidence', () => {
+    it('judges the vendor minimum as the quantity', () => {
       const belowMinimum = { vendorMinimumSeats: 10 };
-      expect(choice({ choice: 'RENEW', quantity: 6, note: 'seats' }, belowMinimum)).toBe('QUANTITY_NOT_SEATS_NEEDED');
-      expect(choice({ choice: 'RENEW', quantity: 10, note: null }, belowMinimum)).toBe(
-        'VENDOR_MINIMUM_EVIDENCE_REQUIRED',
-      );
-      expect(choice({ choice: 'RENEW', quantity: 10, note: '   ' }, belowMinimum)).toBe(
-        'VENDOR_MINIMUM_EVIDENCE_REQUIRED',
-      );
-      expect(choice({ choice: 'RENEW', quantity: 10, note: 'Quote: min 10 seats' }, belowMinimum)).toBeNull();
+      expect(choice({ choice: 'RENEW', quantity: 6 }, belowMinimum)).toBe('QUANTITY_NOT_SEATS_NEEDED');
+      expect(choice({ choice: 'RENEW', quantity: 10 }, belowMinimum)).toBeNull();
+      expect(choice({ choice: 'RENEW', quantity: 10 }, belowMinimum)).toBeNull();
+      expect(choice({ choice: 'RENEW', quantity: 10 }, belowMinimum)).toBeNull();
     });
 
-    it('needs no note when the vendor minimum is not above the need', () => {
-      expect(choice({ choice: 'RENEW', quantity: 6, note: null }, { vendorMinimumSeats: 6 })).toBeNull();
+    it('accepts the target when the vendor minimum is not above the need', () => {
+      expect(choice({ choice: 'RENEW', quantity: 6 }, { vendorMinimumSeats: 6 })).toBeNull();
     });
 
     it('refuses any choice but the cancellation when nothing is needed, the next period must be cancelled', () => {
       const nothing = { heldPastRenewal: 0, activeSeatsToday: 0 };
-      expect(choice({ choice: 'RENEW', quantity: 1, note: null }, nothing)).toBe('QUANTITY_NOT_SEATS_NEEDED');
-      expect(choice({ choice: 'REDUCE', quantity: 0, note: null }, nothing)).toBe('QUANTITY_NOT_SEATS_NEEDED');
-      expect(choice({ choice: 'CANCEL', quantity: null, note: null }, nothing)).toBeNull();
+      expect(choice({ choice: 'RENEW', quantity: 1 }, nothing)).toBe('QUANTITY_NOT_SEATS_NEEDED');
+      expect(choice({ choice: 'REDUCE', quantity: 0 }, nothing)).toBe('QUANTITY_NOT_SEATS_NEEDED');
+      expect(choice({ choice: 'CANCEL', quantity: null }, nothing)).toBeNull();
     });
 
     it('judges a cancellation by the three conditions of cancelProblem, not by a quantity', () => {
-      expect(choice({ choice: 'CANCEL', quantity: null, note: null })).toBe('CANCEL_NOT_ALLOWED');
+      expect(choice({ choice: 'CANCEL', quantity: null })).toBe('CANCEL_NOT_ALLOWED');
       expect(
-        choice(
-          { choice: 'CANCEL', quantity: null, note: null },
-          { heldPastRenewal: 0, activeSeatsToday: 0, openRequests: 2 },
-        ),
+        choice({ choice: 'CANCEL', quantity: null }, { heldPastRenewal: 0, activeSeatsToday: 0, openRequests: 2 }),
       ).toBe('CANCEL_NOT_ALLOWED');
     });
   });

@@ -2,7 +2,10 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { createOpenApiDocument } from '../../../src/app/configure-application';
+import { requireEvidenceFiles } from '../../../src/core/evidence/evidence-files.policy';
 import { ProvisioningEvidenceFilesService } from '../../../src/modules/licensing/provisioning/evidence-files/provisioning-evidence-files.service';
+import { RevocationCompletionService } from '../../../src/modules/licensing/provisioning/revocation-completion/revocation-completion.service';
+import { ProvisioningService } from '../../../src/modules/licensing/provisioning/tasks/provisioning.service';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
 import { OPENAPI_DOCUMENT_BUDGET_MS } from '../../support/openapi-document-budget';
@@ -11,12 +14,25 @@ const ID = '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11';
 const BASE = '/api/v1/provisioning-tasks';
 const LIST = `${BASE}/${ID}/evidence-files`;
 const LINK = `${LIST}/${ID}/links`;
+const needsFiles =
+  (purpose: string) =>
+  (...args: [unknown, string, { evidenceDocumentIds?: string[] }]) => {
+    requireEvidenceFiles(args[2].evidenceDocumentIds, { purpose, field: 'evidenceDocumentIds', maxFiles: 3 });
+  };
 
 describe('provisioning evidence HTTP contracts (no database)', () => {
   let app: INestApplication<App>;
   beforeAll(async () => {
     app = await createHttpContractApp({
       overrides: [
+        { token: ProvisioningService, useValue: { complete: needsFiles('PROVISIONING_EVIDENCE') } },
+        {
+          token: RevocationCompletionService,
+          useValue: {
+            complete: needsFiles('PROVISIONING_EVIDENCE'),
+            recordAccessCut: needsFiles('ACCESS_CUT_EVIDENCE'),
+          },
+        },
         {
           token: ProvisioningEvidenceFilesService,
           useValue: {
@@ -90,6 +106,24 @@ describe('provisioning evidence HTTP contracts (no database)', () => {
     },
   );
 
+  it.each([
+    ['complete', {}, 'PROVISIONING_EVIDENCE'],
+    ['revocation-completion', { completion: 'ACCOUNT_REMOVED' }, 'PROVISIONING_EVIDENCE'],
+    ['access-cut', { accessCutOn: '2026-11-28' }, 'ACCESS_CUT_EVIDENCE'],
+  ] as const)('handles required and malformed evidence on %s', async (route, body, purpose) => {
+    const post = (evidenceDocumentIds: unknown) =>
+      request(app.getHttpServer())
+        .post(`${BASE}/${ID}/${route}`)
+        .set('Authorization', bearer(principal(['IT_ADMIN'])))
+        .send({ ...body, evidenceDocumentIds });
+    const absent = bodyOf(await post([]).expect(422)).error;
+    expect(absent).toMatchObject({
+      code: 'EVIDENCE_FILE_REQUIRED',
+      details: { field: 'evidenceDocumentIds', purpose, maxFiles: 3 },
+    });
+    expect(bodyOf(await post(null).expect(422)).error.code).toBe('VALIDATION_ERROR');
+  });
+
   it(
     'documents evidence refusal examples for all writes and missing-file examples for links',
     () => {
@@ -98,6 +132,8 @@ describe('provisioning evidence HTTP contracts (no database)', () => {
         const response = paths[`${BASE}/{id}/${route}`]?.post?.responses['422'];
         expect(JSON.stringify(response)).toContain('"code":"PROVISIONING_TASK.EVIDENCE_FILE_INVALID"');
         expect(JSON.stringify(response)).toContain('"problem":"PURPOSE_MISMATCH"');
+        expect(JSON.stringify(response)).toContain('"code":"EVIDENCE_FILE_REQUIRED"');
+        expect(JSON.stringify(response)).not.toContain('"code":"PROVISIONING_TASK.EVIDENCE_REQUIRED"');
       }
       expect(JSON.stringify(paths[`${BASE}/{id}/evidence-files/{fileId}/links`]?.post?.responses['404'])).toContain(
         '"code":"PROVISIONING_TASK.EVIDENCE_FILE_NOT_FOUND"',

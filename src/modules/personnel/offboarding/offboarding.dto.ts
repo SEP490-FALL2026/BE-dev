@@ -1,4 +1,5 @@
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
+import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evidence-files.dto';
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { REVOCATION_SOURCES } from '../../licensing/public/licensing.types';
@@ -14,7 +15,10 @@ const successorBodySchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('NONE') }),
 ]);
 
-const accountLockBodySchema = z.strictObject({ note: z.string().trim().min(1).max(1000) });
+const accountLockBodySchema = z.strictObject({
+  note: z.string().trim().max(1000).optional(),
+  evidenceDocumentIds: evidenceDocumentIdsField('ACCOUNT_LOCK_EVIDENCE', 3),
+});
 
 const recordBodySchema = z.strictObject({
   employeeId: z.uuid(),
@@ -192,7 +196,7 @@ export const offboardingDetailSchema = offboardingSummarySchema.extend({
     })
     .nullable(),
   accountLock: z
-    .strictObject({ recordedAt: z.iso.datetime(), recordedByAppUserId: z.uuid(), note: z.string() })
+    .strictObject({ recordedAt: z.iso.datetime(), recordedByAppUserId: z.uuid(), note: z.string().nullable() })
     .nullable(),
   /**
    * Item (1b) of `BM-08`, the lock of the mailbox for good (`B-1`): written once after (1a), by an IT Admin or by the system when the IT Admin

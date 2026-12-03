@@ -1,4 +1,5 @@
 import { SubscriptionRenewalRepo } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal.repo';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { RenewalHarness } from '../../support/renewal-harness';
 import { handOthersToSecondItAdmin } from '../../support/second-it-admin';
 import { takeOwnerOff } from '../../support/shared-pool-subscription';
@@ -41,7 +42,13 @@ describe('the one-write renewal at the point of adjustment (integration, real Po
     await h.stop();
   });
 
-  const record = (body: Record<string, unknown>, account = h.it1) => h.propose(body, account);
+  const record = async (body: Record<string, unknown>, account = h.it1) => {
+    const adverse = ['VENDOR_REFUSED', 'DIFFERENT'].includes(String(body.outcome));
+    if (adverse && !('evidenceDocumentIds' in body)) {
+      return h.propose({ ...body, evidenceDocumentIds: [await h.renewalEvidence(account)] }, account);
+    }
+    return h.propose(body, account);
+  };
   const detailsOf = (response: { body: unknown }) =>
     (response.body as { error: { details?: Record<string, unknown> } }).error.details;
 
@@ -614,17 +621,40 @@ describe('the one-write renewal at the point of adjustment (integration, real Po
     const { subscriptionId } = await h.termWithSeats(unit, 20, { quantity: 3, ...year() });
     await h.ctx.sql.query(`UPDATE subscriptions SET vendor_minimum_seats = 5 WHERE id = $1`, [subscriptionId]);
 
-    const response = await record({
+    const input = {
       subscriptionId,
       choice: 'INCREASE',
       proposedQuantity: 5,
-      note: 'The vendor sells nothing under five seats (contract 4.2).',
       outcome: 'AS_DECIDED',
       nextPeriod: nextYear(5),
+    };
+    const missing = await record({
+      ...input,
+      note: 'The vendor sells nothing under five seats (contract 4.2).',
+      evidenceDocumentIds: [],
     });
+    expect(missing.status).toBe(422);
+    expect(h.codeOf(missing)).toBe('EVIDENCE_FILE_REQUIRED');
+    expect(detailsOf(missing)).toEqual({ field: 'evidenceDocumentIds', purpose: 'RENEWAL_EVIDENCE', maxFiles: 3 });
+    const wrongPurpose = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'DEVICE_EVIDENCE',
+    });
+    const mismatched = await record({ ...input, evidenceDocumentIds: [wrongPurpose] });
+    expect(mismatched.status).toBe(422);
+    expect(h.codeOf(mismatched)).toBe('EVIDENCE_FILE_INVALID');
+    expect(detailsOf(mismatched)).toEqual({ problem: 'PURPOSE_MISMATCH' });
+    const fileIds = [await h.renewalEvidence(), await h.renewalEvidence()].sort().reverse();
+    const response = await record({ ...input, evidenceDocumentIds: fileIds });
 
     expect(response.status).toBe(201);
-    expect(h.dataOf<{ renewal: CaseWire }>(response).renewal).toMatchObject({
+    const renewal = h.dataOf<{ renewal: CaseWire }>(response).renewal;
+    const proposal = (await h.auditOf('SubscriptionRenewal', renewal.id)).find(
+      (event) => event.action === 'SUBSCRIPTION_RENEWAL.PROPOSED',
+    );
+    expect(proposal?.after).toMatchObject({ evidenceDocumentIds: [...fileIds].sort() });
+    expect(renewal).toMatchObject({
       state: 'OUTCOME_RECORDED',
       proposal: { choice: 'INCREASE', quantity: 5, seatsNeeded: 2 },
       decision: { choice: 'INCREASE' },

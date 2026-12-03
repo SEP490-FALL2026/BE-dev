@@ -1,3 +1,4 @@
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import request from 'supertest';
 import { ProvisioningDecisionService } from '../../../src/modules/licensing/provisioning/tasks/provisioning-decision.service';
 import { ProvisioningGrantService } from '../../../src/modules/licensing/provisioning/tasks/provisioning-grant.service';
@@ -191,7 +192,9 @@ describe('the grant of a seat and the work on a task: the department of the seat
         await h.claim(id).expect(200);
 
         for (const body of [{}, { evidence: '   ' }]) {
-          expect(h.codeOf(await h.complete(id, body).expect(422))).toBe('PROVISIONING_TASK.EVIDENCE_REQUIRED');
+          expect(h.codeOf(await h.complete(id, { ...body, evidenceDocumentIds: [] }).expect(422))).toBe(
+            'EVIDENCE_FILE_REQUIRED',
+          );
         }
         expect(await taskStatus(id)).toBe('IN_PROGRESS');
 
@@ -240,7 +243,16 @@ describe('the grant of a seat and the work on a task: the department of the seat
           (event) => event.action === 'PROVISIONING_TASK.CLAIMED' && event.actor_app_user_id === selfAccount.appUserId,
         );
         expect(claimed?.after).toMatchObject({ selfExecuted: true });
-        await h.complete(task.id, { evidence: 'đã làm cho chính mình' }, selfAccount).expect(200);
+        await h
+          .complete(
+            task.id,
+            {
+              evidence: 'đã làm cho chính mình',
+              evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, selfAccount)],
+            },
+            selfAccount,
+          )
+          .expect(200);
       } finally {
         await putInCharge(h, h.seed.departmentId);
       }

@@ -71,8 +71,8 @@ export class MailboxLockController {
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description: 'The id is not valid, or the body is invalid or the note is empty (VALIDATION_ERROR).',
-      examples: [VALIDATION_EXAMPLE],
+      description: 'The id or body is invalid, or a manual mailbox lock needs proof files that are missing or invalid.',
+      examples: [VALIDATION_EXAMPLE, E.MAILBOX_LOCK_FILES_REQUIRED, E.LOCK_FILES_INVALID],
     },
   )
   async recordMailboxLock(

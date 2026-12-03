@@ -96,6 +96,8 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'CatalogModule: SeatOccupancyHook',
   // The phase of the seat baseline licensing binds, so the rule against a second K2 or K4 subscription knows whether it is closed.
   'CatalogModule: SeatBaselinePhaseHook',
+  // Each module contributes the read scope for the owners of evidence files it manages.
+  'CatalogModule: EvidenceReadAccess',
   'CatalogModule: SubscriptionPeriodApi',
   // Redesign wave 3 (W3-24): licensing reads and locks the lots of licenses of a K4 plan (a grant, a key given to a person, an activation of a machine) through this facade.
   'CatalogModule: LicenseLotApi',

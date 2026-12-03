@@ -132,17 +132,17 @@ describe('the checklist of the grant of a K1 seat, over HTTP (integration, real 
     it('both steps ticked and no evidence, in the checklist or beside it: refused', async () => {
       const task = await k1Grant();
 
-      const refused = await complete(task, { k1Checklist: k1Checklist('GRANT') }).expect(422);
+      const refused = await complete(task, { k1Checklist: k1Checklist('GRANT'), evidenceDocumentIds: [] }).expect(422);
 
-      expect(h.codeOf(refused)).toBe('PROVISIONING.K1_CHECKLIST_INCOMPLETE');
-      expect(detailsOf(refused)?.variant).toBe('GRANT');
+      expect(h.codeOf(refused)).toBe('EVIDENCE_FILE_REQUIRED');
+      expect(detailsOf(refused)).toMatchObject({ purpose: 'PROVISIONING_EVIDENCE' });
       expect(await storedOf(task.id)).toMatchObject({ k1_checklist: null, status: 'IN_PROGRESS' });
     });
 
-    it('no checklist and no evidence is the answer it always was: PROVISIONING_TASK.EVIDENCE_REQUIRED', async () => {
+    it('no checklist and no evidence is the answer it always was: EVIDENCE_FILE_REQUIRED', async () => {
       const task = await k1Grant();
 
-      expect(h.codeOf(await complete(task, {}).expect(422))).toBe('PROVISIONING_TASK.EVIDENCE_REQUIRED');
+      expect(h.codeOf(await complete(task, { evidenceDocumentIds: [] }).expect(422))).toBe('EVIDENCE_FILE_REQUIRED');
     });
   });
 

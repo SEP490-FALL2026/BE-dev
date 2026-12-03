@@ -280,14 +280,14 @@ describe('offboarding case routes (e2e, no database)', () => {
             .send({ assignmentIds: ['seat'] }),
       ],
       [
-        'a lock of the account with an empty note',
+        'a lock of the account with a non-string note',
         'POST /offboarding-cases/{id}/account-lock',
-        (server: App) => request(server).post(`/api/v1/offboarding-cases/${ID}/account-lock`).send({ note: '  ' }),
+        (server: App) => request(server).post(`/api/v1/offboarding-cases/${ID}/account-lock`).send({ note: null }),
       ],
       [
-        'a lock of the mailbox with an empty note',
+        'a lock of the mailbox with a non-string note',
         'POST /offboarding-cases/{id}/mailbox-lock',
-        (server: App) => request(server).post(`/api/v1/offboarding-cases/${ID}/mailbox-lock`).send({ note: '  ' }),
+        (server: App) => request(server).post(`/api/v1/offboarding-cases/${ID}/mailbox-lock`).send({ note: null }),
       ],
       [
         'a lock of the mailbox with a field the route does not know',

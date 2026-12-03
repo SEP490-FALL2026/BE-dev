@@ -27,6 +27,16 @@ import {
 } from './contract.policy';
 
 const MB = 1024 * 1024;
+const itEvidencePurposes = [
+  'CANCELLATION_EVIDENCE',
+  'ACCOUNT_LOCK_EVIDENCE',
+  'MAILBOX_LOCK_EVIDENCE',
+  'RENEWAL_EVIDENCE',
+  'DEVICE_EVIDENCE',
+  'SAAS_ISSUE_EVIDENCE',
+  'LICENSE_KEY_EVIDENCE',
+  'SEAT_CHANGE_EVIDENCE',
+] as const;
 const pdf = { fileName: 'hop-dong-k1.pdf', contentType: 'application/pdf', sizeBytes: 2 * MB, maxBytes: 10 * MB };
 
 describe('who chooses which purpose of a file (US-04-04 AC-6, AC-9)', () => {
@@ -80,12 +90,28 @@ describe('the purposes a new file may be declared with', () => {
       'IMPORT_SOURCE',
       'PROVISIONING_EVIDENCE',
       'ACCESS_CUT_EVIDENCE',
+      ...itEvidencePurposes,
     ]);
     expect(NEW_DOCUMENT_PURPOSES).not.toContain('COST_STATEMENT');
   });
 });
 
 describe('the purposes that have somewhere to be attached today', () => {
+  it.each(itEvidencePurposes)(
+    'allows IT to upload PDFs and images for %s and protects attached evidence',
+    (purpose) => {
+      expect(() => assertMayChoosePurpose(purpose, ['IT_ADMIN'])).not.toThrow();
+      for (const role of ['SUPER_ADMIN', 'FINANCE', 'EMPLOYEE']) {
+        expect(() => assertMayChoosePurpose(purpose, [role])).toThrow(DocumentPurposeForbiddenError);
+      }
+      expect(() => assertPurposeAvailable(purpose)).not.toThrow();
+      expect(() => assertFileAllowed({ ...pdf, purpose, fileName: 'a.webp', contentType: 'image/webp' })).not.toThrow();
+      expect(
+        mayOpen({ purpose, status: 'READY', uploaderAppUserId: 'u', actorAppUserId: 'u', roles: ['IT_ADMIN'] }),
+      ).toBe('HIDDEN');
+    },
+  );
+
   it('are the two that attach to a contract and the signed record that attaches to its signer', () => {
     expect(() => {
       assertPurposeAvailable('CONTRACT_ATTACHMENT');

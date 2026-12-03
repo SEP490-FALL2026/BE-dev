@@ -1,6 +1,7 @@
 import type { TransactionRunner, DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditApi } from '../../audit/public/audit.api';
+import { DeviceEvidenceTrail } from '../evidence/device-evidence-trail.service';
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { DeviceNotFoundError, DeviceNotInChargeError } from '../public/devices.errors';
@@ -104,7 +105,13 @@ describe('ConditionService', () => {
       run: jest.fn().mockImplementation((work: (tx: DbTx) => Promise<unknown>) => work(tx)),
     } as unknown as TransactionRunner;
 
-    const service = new ConditionService(repo, organizationReads, identity, audit, runner);
+    const service = new ConditionService(
+      repo,
+      organizationReads,
+      identity,
+      new DeviceEvidenceTrail(audit, { attachEvidence: jest.fn() } as never),
+      runner,
+    );
 
     return { service, repo, audit };
   }
@@ -122,7 +129,7 @@ describe('ConditionService', () => {
     await service.changeCondition(
       actor('it-other'),
       'dev-1',
-      { condition: 'IN_REPAIR', note: 'Screen hinge broken' },
+      { condition: 'IN_REPAIR', note: 'Screen hinge broken', evidenceDocumentIds: ['proof'] },
       now,
     );
 
@@ -149,10 +156,16 @@ describe('ConditionService', () => {
       inCharge: 'it-1',
       substitute: 'it-sub',
     });
-    await assignedSub.service.changeCondition(actor('it-sub'), 'dev-1', { condition: 'IN_REPAIR' }, now);
+    await assignedSub.service.changeCondition(
+      actor('it-sub'),
+      'dev-1',
+      { condition: 'IN_REPAIR', evidenceDocumentIds: ['proof'] },
+      now,
+    );
     expect(firstAudit(assignedSub.audit).after).toEqual({
       condition: 'IN_REPAIR',
       conditionNote: null,
+      evidenceDocumentIds: ['proof'],
       bySubstitute: true,
     });
 
@@ -173,10 +186,16 @@ describe('ConditionService', () => {
       awaitingDeparting.service.changeCondition(actor('it-ret'), 'dev-1', { condition: 'BROKEN' }, now),
     ).rejects.toBeInstanceOf(DeviceNotInChargeError);
 
-    await awaitingDeparting.service.changeCondition(actor('it-sub'), 'dev-1', { condition: 'BROKEN' }, now);
+    await awaitingDeparting.service.changeCondition(
+      actor('it-sub'),
+      'dev-1',
+      { condition: 'BROKEN', evidenceDocumentIds: ['proof'] },
+      now,
+    );
     expect(firstAudit(awaitingDeparting.audit).after).toEqual({
       condition: 'BROKEN',
       conditionNote: null,
+      evidenceDocumentIds: ['proof'],
       bySubstitute: true,
     });
   });

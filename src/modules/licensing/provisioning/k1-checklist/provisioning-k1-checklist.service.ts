@@ -88,7 +88,7 @@ export class ProvisioningK1Checklist {
       assignmentId: string;
       assignment: { employeeId: string };
     },
-    input: { type: ProvisioningKind; claim: K1ChecklistClaim | undefined; evidence: string },
+    input: { type: ProvisioningKind; claim: K1ChecklistClaim | undefined; evidence: string | null },
   ): Promise<K1ChecklistPlan | null> {
     if (input.type !== 'K1') return planK1Checklist({ ...input, sources: [], lastOfPerson: true });
 
@@ -108,7 +108,7 @@ export class ProvisioningK1Checklist {
   planGrant(input: {
     type: ProvisioningKind;
     claim: K1ChecklistClaim | undefined;
-    evidence: string;
+    evidence: string | null;
   }): K1ChecklistPlan | null {
     return planK1GrantChecklist(input);
   }

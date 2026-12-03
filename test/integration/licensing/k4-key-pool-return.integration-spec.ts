@@ -169,7 +169,12 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
       .expect(422);
     const otherWay = await h.revoked(seat.taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'x' }).expect(422);
     const noEvidence = await h
-      .revoked(seat.taskId, { completion: 'KEY_DEACTIVATED', evidence: ' ', keyDisposition: 'RETURN_TO_STORE' })
+      .revoked(seat.taskId, {
+        completion: 'KEY_DEACTIVATED',
+        evidence: ' ',
+        evidenceDocumentIds: [],
+        keyDisposition: 'RETURN_TO_STORE',
+      })
       .expect(422);
     // QĐ-111p: a K4 completion must say where the key goes; it is no longer put back by default.
     const noDisposition = await h.revoked(seat.taskId, { completion: 'KEY_DEACTIVATED', evidence: 'x' }).expect(422);
@@ -177,7 +182,7 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
     expect([noReason, otherWay, noEvidence, noDisposition].map((response) => h.codeOf(response))).toEqual([
       'REVOCATION.WITHDRAWAL_REASON_REQUIRED',
       'REVOCATION.COMPLETION_NOT_ALLOWED',
-      'PROVISIONING_TASK.EVIDENCE_REQUIRED',
+      'EVIDENCE_FILE_REQUIRED',
       'REVOCATION.KEY_DISPOSITION_REQUIRED',
     ]);
     expect((await keysOf(seat.subscriptionId)).find((key) => key.id === seat.keyId)).toMatchObject({

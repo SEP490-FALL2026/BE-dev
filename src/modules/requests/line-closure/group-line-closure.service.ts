@@ -3,11 +3,7 @@ import { TransactionRunner } from '../../../infrastructure/database/transaction-
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import { accessRequestAuditEvent } from '../access-request/access-request-audit-event.mapper';
-import {
-  AccessRequestCancellationRefusedError,
-  AccessRequestNotFoundError,
-  AccessRequestRoleRequiredError,
-} from '../access-request/access-request.errors';
+import { AccessRequestNotFoundError, AccessRequestRoleRequiredError } from '../access-request/access-request.errors';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import type { LineCancelCause } from '../access-request/group-request.types';
@@ -17,7 +13,7 @@ import { holdsMoney } from '../group-request/group-withdrawal.policy';
 import { RequestLineRepo } from '../group-request/request-line.repo';
 import { RequestOutcomeService } from '../outcome/request-outcome.service';
 import { GroupLineCloser } from './group-line-closer.service';
-import { lineCancelledDetail, needsEvidenceAtOnce } from './group-line-closure.policy';
+import { lineCancelledDetail } from './group-line-closure.policy';
 
 /**
  * What the IT Admin says when they remove a person who left or was transferred: why, a note to keep (the reason of a closing for a
@@ -27,6 +23,7 @@ export interface LineClosureInput {
   cause: LineCancelCause;
   note?: string;
   evidence?: string;
+  evidenceDocumentIds?: string[];
 }
 
 /**
@@ -70,16 +67,13 @@ export class GroupLineClosureService {
       if (!line) throw new AccessRequestNotFoundError();
 
       await this.closer.requireClosable(tx, request, line, input.cause);
-      if (needsEvidenceAtOnce(input.cause, line.state, input.evidence)) {
-        throw new AccessRequestCancellationRefusedError('EVIDENCE_REQUIRED');
-      }
-
       const now = new Date();
       const task = await this.closer.cancelTask(tx, actor, request, {
         lineState: line.state,
         employeeId,
         cause: input.cause,
         evidence: input.evidence,
+        evidenceDocumentIds: input.evidenceDocumentIds,
         now,
       });
       await this.lines.move(tx, requestId, employeeId, {
@@ -101,12 +95,15 @@ export class GroupLineClosureService {
           'ACCESS_REQUEST.LINE_CANCELLED',
           'ACCESS_REQUEST',
           request.id,
-          lineCancelledDetail(
-            request,
-            { employeeId, from: line.state, cause: input.cause, actorEmployeeId: actor.employeeId },
-            task,
-            released,
-          ),
+          {
+            ...lineCancelledDetail(
+              request,
+              { employeeId, from: line.state, cause: input.cause, actorEmployeeId: actor.employeeId },
+              task,
+              released,
+            ),
+            ...(task?.evidenceDocumentIds.length ? { evidenceDocumentIds: task.evidenceDocumentIds } : {}),
+          },
         ),
       );
       await this.outcomes.ended(tx, request, [employeeId], now);

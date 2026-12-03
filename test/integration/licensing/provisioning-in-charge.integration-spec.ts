@@ -1,12 +1,14 @@
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
 import { ProvisioningExtensionService } from '../../../src/modules/licensing/provisioning/tasks/provisioning-extension.service';
 import type { ApiAccount } from '../../support/api-accounts';
-import { ProvisioningHarness, type TaskWire } from '../../support/provisioning-harness';
+import type { TaskWire } from '../../support/provisioning-harness';
+import { RevocationHarness } from '../../support/revocation-harness';
 
-const h = new ProvisioningHarness();
+const h = new RevocationHarness();
 
 describe('provisioning in-charge, substitute, self-execution, and scope rules (integration, real PostgreSQL)', () => {
   let title: string;
@@ -34,14 +36,8 @@ describe('provisioning in-charge, substitute, self-execution, and scope rules (i
       .set({ Authorization: `Bearer ${h.admin}` })
       .send();
 
-  const completeRevocation = (taskId: string, body: object, account: ApiAccount) =>
-    request(h.server())
-      .post(`/api/v1/provisioning-tasks/${taskId}/revocation-completion`)
-      .set(h.as(account))
-      .send(body);
-
-  const recordAccessCut = (taskId: string, body: object, account: ApiAccount) =>
-    request(h.server()).post(`/api/v1/provisioning-tasks/${taskId}/access-cut`).set(h.as(account)).send(body);
+  const completeRevocation = h.revoked;
+  const recordAccessCut = h.accessCut;
 
   const taskOf = (res: request.Response) => h.dataOf<{ task: TaskWire }>(res).task;
   const listItems = (res: request.Response) => h.dataOf<{ items: TaskWire[] }>(res).items;
@@ -126,7 +122,13 @@ describe('provisioning in-charge, substitute, self-execution, and scope rules (i
         });
 
         await h.claim(created.id, itB).expect(200);
-        await h.complete(created.id, { evidence: 'Done by substitute' }, itB).expect(200);
+        await h
+          .complete(
+            created.id,
+            { evidence: 'Done by substitute', evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, itB)] },
+            itB,
+          )
+          .expect(200);
         const events = await h.auditEvents('ProvisioningTask', created.id);
         expect(events.at(-1)?.after).toMatchObject({ status: 'COMPLETED', bySubstitute: true });
       } finally {
@@ -216,7 +218,13 @@ describe('provisioning in-charge, substitute, self-execution, and scope rules (i
         departmentId: selfDept.id,
       });
 
-      await h.complete(task.id, { evidence: 'Self provisioned' }, selfAccount).expect(200);
+      await h
+        .complete(
+          task.id,
+          { evidence: 'Self provisioned', evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, selfAccount)] },
+          selfAccount,
+        )
+        .expect(200);
       const events = await h.auditEvents('ProvisioningTask', task.id);
       expect(events.at(-1)?.after).toMatchObject({ status: 'COMPLETED', selfExecuted: true });
 
@@ -246,7 +254,13 @@ describe('provisioning in-charge, substitute, self-execution, and scope rules (i
       });
       // H18: defaultResponsibleEmployeeId prefers substitute over inCharge
       expect(grantTask.defaultResponsibleEmployeeId).toBe(minhEmployee);
-      await h.complete(grantTask.id, { evidence: 'Granted before leaving' }, ha).expect(200);
+      await h
+        .complete(
+          grantTask.id,
+          { evidence: 'Granted before leaving', evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, ha)] },
+          ha,
+        )
+        .expect(200);
 
       // Leaver no longer has placement on today (closed before today)
       await h.ctx.sql.query(
@@ -325,7 +339,15 @@ describe('provisioning in-charge, substitute, self-execution, and scope rules (i
 
     const takenByHa = taskOf(await h.claim(task.id, ha).expect(200));
     expect(takenByHa.claimedBy).toBe(ha.appUserId);
-    const done = taskOf(await h.complete(task.id, { evidence: 'Completed by Ha' }, ha).expect(200));
+    const done = taskOf(
+      await h
+        .complete(
+          task.id,
+          { evidence: 'Completed by Ha', evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, ha)] },
+          ha,
+        )
+        .expect(200),
+    );
     expect(done.status).toBe('COMPLETED');
   });
 });

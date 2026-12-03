@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { ApiAccount } from '../../support/api-accounts';
 import { createDepartment, enterEmployee } from '../../support/builders/organization.builder';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { withSubstitute } from '../../support/it-substitute';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { USAGE_TODAY, UsageOverviewHarness } from '../../support/usage-overview-harness';
@@ -80,7 +81,18 @@ describe('the usage of a machine by department of the IT Admin (integration, rea
     await request(h.server())
       .post(`/api/v1/devices/${shared.deviceId}/holder-changes`)
       .set(h.as(h.it1))
-      .send({ holderEmployeeId: p2, collectorInstalled: true, softwareRemoval: { outcome: 'REMOVED' } })
+      .send({
+        holderEmployeeId: p2,
+        collectorInstalled: true,
+        softwareRemoval: { outcome: 'REMOVED' },
+        evidenceDocumentIds: [
+          await insertPendingEvidence(h.ctx.sql, {
+            organizationId: h.seed.organizationId,
+            appUserId: h.it1.appUserId,
+            purpose: 'DEVICE_EVIDENCE',
+          }),
+        ],
+      })
       .expect(201);
     pretendBusinessToday(h.ctx.app, USAGE_TODAY);
     const current = await h.ctx.sql.query<{ id: string }>(

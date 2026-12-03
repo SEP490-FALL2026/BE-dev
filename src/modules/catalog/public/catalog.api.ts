@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { searchKey } from '../../../core/search-key';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
@@ -12,6 +12,7 @@ import {
 } from '../contract/contract.errors';
 import { DocumentService } from '../contract/document.service';
 import { ProvisioningEvidenceDocumentService } from '../contract/provisioning-evidence-document.service';
+import { EvidenceDocumentService } from '../contract/contract-evidence.service';
 import {
   InternalSoftwareRegistrationService,
   type InternalRegistration,
@@ -39,6 +40,8 @@ import type {
   SeatTarget,
   SeatTargetRef,
   ProvisioningEvidencePurpose,
+  EvidenceOwner,
+  EvidencePurpose,
 } from './catalog.types';
 
 /**
@@ -47,6 +50,9 @@ import type {
  */
 @Injectable()
 export class CatalogApi {
+  @Inject(EvidenceDocumentService)
+  private readonly ownerEvidence!: EvidenceDocumentService;
+
   constructor(
     private readonly seatTargets: SeatTargetService,
     private readonly evidence: ProvisioningEvidenceDocumentService,
@@ -399,6 +405,42 @@ export class CatalogApi {
 
   listProvisioningEvidence(taskId: string, tx?: DbTx) {
     return this.evidence.list(taskId, tx);
+  }
+
+  async attachEvidence(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    input: { owner: EvidenceOwner; purpose: EvidencePurpose; documentIds: readonly string[]; now?: Date },
+  ): Promise<void> {
+    try {
+      await this.ownerEvidence.attach(tx, actor, input);
+    } catch (error) {
+      if (error instanceof DocumentNotFoundError) throw new DocumentAttachRefusedError('NOT_FOUND');
+      if (error instanceof DocumentAlreadyAttachedError) throw new DocumentAttachRefusedError('ALREADY_ATTACHED');
+      if (error instanceof DocumentNotReadyToAttachError) throw new DocumentAttachRefusedError('NOT_READY_TO_ATTACH');
+      if (error instanceof DocumentPurposeMismatchError) throw new DocumentAttachRefusedError('PURPOSE_MISMATCH');
+      throw error;
+    }
+  }
+
+  attachRequiredEvidence(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    input: { owner: EvidenceOwner; purpose: EvidencePurpose; documentIds?: readonly string[]; now?: Date },
+  ): Promise<string[]> {
+    return this.ownerEvidence.attachRequired(tx, actor, input);
+  }
+
+  listEvidence(owner: EvidenceOwner, tx?: DbTx) {
+    return this.ownerEvidence.list(owner, tx);
+  }
+
+  pageEvidence(owner: EvidenceOwner, query: { page: number; pageSize: number }) {
+    return this.ownerEvidence.page(owner, query);
+  }
+
+  issueEvidenceLink(actor: AuthenticatedPrincipal, input: { owner: EvidenceOwner; documentId: string }) {
+    return this.ownerEvidence.issueLink(actor, input);
   }
 
   issueProvisioningEvidenceLink(

@@ -1,3 +1,4 @@
+import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evidence-files.dto';
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
@@ -36,7 +37,8 @@ export const importBodySchema = z.strictObject({
 /** Raising the cap of activations of a key: only up, with a note, on the version of the key the caller read. */
 export const updateBodySchema = z.strictObject({
   maxActivations: z.number().int().min(1).max(MAX_ACTIVATIONS_LIMIT),
-  note: z.string().trim().min(1).max(WITHDRAWAL_REASON_MAX_LENGTH),
+  note: z.string().trim().min(1).max(WITHDRAWAL_REASON_MAX_LENGTH).optional(),
+  evidenceDocumentIds: evidenceDocumentIdsField('LICENSE_KEY_EVIDENCE', 3),
   expectedUpdatedAt: z.iso.datetime().meta({ description: 'The updatedAt of the key as the caller read it.' }),
 });
 

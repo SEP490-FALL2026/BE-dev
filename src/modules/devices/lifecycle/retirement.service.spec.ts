@@ -2,6 +2,7 @@ import type { TransactionRunner, DbTx } from '../../../infrastructure/database/t
 import type { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditApi } from '../../audit/public/audit.api';
+import { DeviceEvidenceTrail } from '../evidence/device-evidence-trail.service';
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import type { LicensingDeviceActivationApi } from '../../licensing/public/licensing-device-activation.api';
 import type { OrganizationApi } from '../../organization/public/organization.api';
@@ -117,7 +118,7 @@ describe('RetirementService', () => {
       organization,
       organizationReads,
       identity,
-      audit,
+      new DeviceEvidenceTrail(audit, { attachEvidence: jest.fn() } as never),
       runner,
     );
 
@@ -150,7 +151,7 @@ describe('RetirementService', () => {
       closedActivations: [{ id: 'act-1', licenseReleased: true }],
     });
 
-    await service.retire(actor('it-other'), 'dev-1', { reason: 'Disk failed' }, now);
+    await service.retire(actor('it-other'), 'dev-1', { evidenceDocumentIds: ['proof'] }, now);
 
     expect((ending as unknown as { end: jest.Mock }).end).not.toHaveBeenCalled();
     expect((activations as unknown as { closeAllOfDevice: jest.Mock }).closeAllOfDevice).toHaveBeenCalledWith(tx, {
@@ -171,11 +172,12 @@ describe('RetirementService', () => {
       tx,
       'dev-1',
       now,
-      'Disk failed',
+      null,
       'DISPOSED',
     );
     expect(firstAuditAfter(audit)).toEqual({
-      reason: 'Disk failed',
+      reason: null,
+      evidenceDocumentIds: ['proof'],
       retirementKind: 'DISPOSED',
       endedRegistrationId: null,
       activationDecisions: [{ activationId: 'act-1', licenseReleased: true }],
@@ -202,6 +204,7 @@ describe('RetirementService', () => {
       {
         retirementKind: 'LOST',
         reason: 'Stolen in transit',
+        evidenceDocumentIds: ['proof'],
         activationDecisions: [{ activationId: 'act-key-1', licenseRelease: 'LOST_WITH_DEVICE' }],
       },
       now,
@@ -237,6 +240,7 @@ describe('RetirementService', () => {
     });
     expect(firstAuditAfter(bySub.audit)).toEqual({
       reason: 'Stolen in transit',
+      evidenceDocumentIds: ['proof'],
       retirementKind: 'LOST',
       endedRegistrationId: 'reg-1',
       activationDecisions: [{ activationId: 'act-key-1', licenseReleased: false }],
@@ -251,7 +255,11 @@ describe('RetirementService', () => {
       'dev-1',
       { retirementKind: 'LOST', reason: 'Not recovered' },
       now,
-      { preAuthorized: { open: null, today: '2026-11-24', bySubstitute: true }, returnTaskId: 'task-9' },
+      {
+        preAuthorized: { open: null, today: '2026-11-24', bySubstitute: true },
+        returnTaskId: 'task-9',
+        attachedEvidenceDocumentIds: ['proof'],
+      },
     );
     expect(withReturnTask.endUnplacedWorkDesignations).toHaveBeenCalledWith(tx, {
       workKind: 'DEVICE_RETURN_TASK',

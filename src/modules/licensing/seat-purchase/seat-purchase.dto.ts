@@ -1,3 +1,4 @@
+import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evidence-files.dto';
 import { z } from 'zod';
 import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
@@ -33,6 +34,10 @@ export const seatPurchaseBodySchema = z
         { message: 'Each (requestId, beneficiaryEmployeeId) pair may appear only once.' },
       )
       .meta({ description: 'Unique pending request items receiving newly bought seats.' }),
+    evidenceDocumentIds: evidenceDocumentIdsField('SEAT_CHANGE_EVIDENCE', 3).meta({
+      description:
+        'Attach 1 to 3 SEAT_CHANGE_EVIDENCE files showing vendor order confirmation. Submit the invoice separately as a PURCHASE_DOCUMENT.',
+    }),
     purchasedOn: businessDate.meta({
       description: 'Business date when the seats are purchased from the vendor; it must exist (2026-02-30 is refused).',
     }),

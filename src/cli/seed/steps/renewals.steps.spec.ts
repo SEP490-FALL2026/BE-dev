@@ -106,11 +106,14 @@ describe('the recorded subscription adjustments', () => {
     const keys = demoSteps(fixture).map(({ key }) => key);
     expect(keys.indexOf(RENEWAL_STEPS[0].key)).toBeGreaterThan(keys.indexOf('ghost.decisions'));
 
-    const call = jest
-      .fn()
-      .mockImplementation((_email: string, method: string) =>
-        Promise.resolve(method === 'GET' ? { items: [], adjustment } : {}),
-      );
+    const call = jest.fn().mockImplementation((_email: string, method: string, path: string) => {
+      if (path === '/documents')
+        return Promise.resolve({
+          document: { id: 'renewal-proof' },
+          upload: { url: 'https://files.example/upload', headers: {} },
+        });
+      return Promise.resolve(method === 'GET' ? { items: [], adjustment } : {});
+    });
     const zoomSub = fixture.subscriptions.find((row) => row.key === 'zoom')!;
     const ctx = {
       fixture: {
@@ -119,11 +122,25 @@ describe('the recorded subscription adjustments', () => {
         renewals: [{ ...spec('zoom'), by: 'NV-ITA2' }],
       },
       mode: 'apply',
+      today: '2026-12-03',
       ids: { subscriptions: new Map([['zoom', 'zoom-id']]), plans: new Map([['zoom-workplace-pro', 'plan-z']]) },
-      api: { call, signIn: jest.fn().mockResolvedValue(undefined) },
+      api: { call, putFile: jest.fn().mockResolvedValue(undefined), signIn: jest.fn().mockResolvedValue(undefined) },
     } as unknown as DemoRunContext;
     await expect(RENEWAL_STEPS[0].run(ctx)).resolves.toMatchObject({ status: 'done' });
-    expect(call).toHaveBeenCalledWith('rang.mai@saoviet.example', 'POST', '/subscription-renewals', expect.anything());
+    const admin = fixture.people.find((person) => person.code === zoomSub.responsible)!;
+    const email = `${admin.email}@${fixture.emailDomain}`;
+    expect(call).toHaveBeenCalledWith(
+      email,
+      'POST',
+      '/documents',
+      expect.objectContaining({ purpose: 'RENEWAL_EVIDENCE' }),
+    );
+    expect(call).toHaveBeenCalledWith(
+      email,
+      'POST',
+      '/subscription-renewals',
+      expect.objectContaining({ evidenceDocumentIds: ['renewal-proof'] }),
+    );
   });
   it('leaves already recorded periods alone', async () => {
     const call = jest.fn().mockResolvedValue({ items: [{ id: 'renewal-1' }] });

@@ -1,4 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
+import { EvidenceFileInvalidError, EvidenceFileRequiredError } from '../../../core/evidence/evidence.errors';
 import { MoneyOutOfRangeError, MoneyScaleExceededError } from '../../../core/money/money.errors';
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import { toMoneyApiException } from '../../../infrastructure/http/errors/money-errors';
@@ -46,7 +47,7 @@ const ANSWERS: Readonly<Record<RenewalProblem, { status: HttpStatus; message: st
   },
   VENDOR_MINIMUM_EVIDENCE_REQUIRED: {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
-    message: 'The seats are the vendor minimum above the need: the note must give the evidence for it.',
+    message: 'Choose a valid subscription line to carry the vendor minimum above the required seats.',
   },
   QUANTITY_INVALID: {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
@@ -115,6 +116,8 @@ const renewal = (problem: RenewalProblem, details?: Record<string, unknown>) =>
 
 /** The answers above as OpenAPI examples, each produced by the mapper that gives it at runtime (OPENAPI-EXAMPLE.1). */
 export const RENEWAL_ERROR_EXAMPLES = {
+  FILE_REQUIRED: example(new EvidenceFileRequiredError('evidenceDocumentIds', 'RENEWAL_EVIDENCE', 3)),
+  FILE_INVALID: example(new EvidenceFileInvalidError('PURPOSE_MISMATCH')),
   NOT_FOUND: renewal('NOT_FOUND'),
   READ_FORBIDDEN: renewal('READ_FORBIDDEN'),
   NOT_RESPONSIBLE: renewal('NOT_RESPONSIBLE'),

@@ -1,3 +1,4 @@
+import { uploadEvidence } from './file-kit';
 import { as, listAll, person, summarize } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoNewDevice } from '../fixture/demo-fixture.types';
@@ -94,7 +95,13 @@ async function oneNewDevice(ctx: DemoRunContext, spec: DemoNewDevice): Promise<R
     wrote ||= key === 'done';
   }
   if (spec.condition && device.condition !== spec.condition && ctx.mode !== 'plan') {
+    const documentId = await uploadEvidence(ctx, email, 'DEVICE_EVIDENCE', {
+      key: spec.hostname,
+      title: 'Biên bản tình trạng thiết bị',
+      detail: 'Màn hình hỏng, đang chờ nhà cung cấp.',
+    });
     await ctx.api.call(email, 'POST', `/devices/${device.id}/condition-changes`, {
+      evidenceDocumentIds: [documentId],
       condition: spec.condition,
       note: '[SV] Screen broken, waiting for the vendor',
     });

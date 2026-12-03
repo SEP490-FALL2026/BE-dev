@@ -1,3 +1,4 @@
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
 import { addMonths } from '../../../src/core/fiscal-year';
@@ -95,7 +96,17 @@ describe('the decision of the head on a recommendation (integration, real Postgr
 
     const pretend = pretendBusinessToday(w.ctx.app, notBefore);
     await w.claim(taskId, w.worldItAdmin.account).expect(200);
-    await w.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'đã gỡ' }, w.worldItAdmin.account).expect(200);
+    await w
+      .revoked(
+        taskId,
+        {
+          completion: 'ACCOUNT_REMOVED',
+          evidence: 'đã gỡ',
+          evidenceDocumentIds: [await insertProvisioningEvidenceFor(w, w.worldItAdmin.account)],
+        },
+        w.worldItAdmin.account,
+      )
+      .expect(200);
     pretend.mockRestore();
 
     expect((await w.ghostRows('id = $1', [rec]))[0]).toMatchObject({ state: 'CLOSED', close_reason: 'ACCEPTED' });

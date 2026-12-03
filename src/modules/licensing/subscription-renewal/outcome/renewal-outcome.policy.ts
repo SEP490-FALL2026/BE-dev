@@ -1,6 +1,15 @@
 import type { RenewalProblem } from '../subscription-renewal.errors';
 import type { RenewalChoice, RenewalOutcomeKind } from '../subscription-renewal.types';
 
+export const RENEWAL_EVIDENCE_SPEC = {
+  field: 'evidenceDocumentIds',
+  purpose: 'RENEWAL_EVIDENCE',
+  maxFiles: 3,
+} as const;
+
+export const requiresOutcomeEvidence = (outcome: RenewalOutcomeKind): boolean =>
+  outcome === 'VENDOR_REFUSED' || outcome === 'DIFFERENT';
+
 /**
  * Whether the outcome fits the decision (`US-11-03` AC-15, AC-18, `US-11-05` AC-11, AC-12): an outcome as decided records the new
  * period a renewal, a reduction or a raise makes, with the number of seats decided, and no period for a cancellation. A renewal as

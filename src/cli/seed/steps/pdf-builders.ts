@@ -182,3 +182,25 @@ export function signaturePdf(spec: SignatureSpec): Promise<BuiltPdf> {
     footer: DEMO_NOTE,
   });
 }
+
+export interface EvidencePdfSpec {
+  marker: string;
+  key: string;
+  title: string;
+  detail: string;
+  on: string;
+}
+
+export function evidencePdf(spec: EvidencePdfSpec): Promise<BuiltPdf> {
+  return render({
+    date: spec.on,
+    number: spec.key,
+    fileName: (spec.marker + '-' + spec.key).replace(/[^a-zA-Z0-9_-]+/g, '-') + '.pdf',
+    heading: spec.title,
+    rows: [
+      ['Ngày ghi nhận', spec.on],
+      ['Nội dung', spec.detail],
+    ],
+    footer: DEMO_NOTE,
+  });
+}

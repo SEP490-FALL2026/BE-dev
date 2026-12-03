@@ -7,6 +7,7 @@ import {
   UNAUTHENTICATED_RESPONSE,
   VALIDATION_EXAMPLE,
 } from '../../../infrastructure/http/decorators/api-error-responses.decorator';
+import { evidenceWriteExamples, toEvidenceApiException } from '../../../infrastructure/http/errors/evidence-errors';
 import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-success-response.decorator';
 import { RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
@@ -65,6 +66,7 @@ export class SeatPurchasesController {
         SEAT_PURCHASE_ERROR_EXAMPLES.EFFECTIVE_IN_CLOSED_MONTH,
         SEAT_PURCHASE_ERROR_EXAMPLES.ITEM_NOT_PENDING,
         SEAT_PURCHASE_ERROR_EXAMPLES.TIER_STEP_ONE_ITEM,
+        ...evidenceWriteExamples('SEAT_CHANGE_EVIDENCE'),
       ],
     },
   )
@@ -76,7 +78,7 @@ export class SeatPurchasesController {
     try {
       return await this.seatPurchases.purchase(actor, params.id, body);
     } catch (error) {
-      throw toSeatPurchaseApiException(error);
+      throw toEvidenceApiException(toSeatPurchaseApiException(error));
     }
   }
 }

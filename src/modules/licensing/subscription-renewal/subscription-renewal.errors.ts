@@ -19,7 +19,7 @@ export type RenewalProblem =
   | 'QUANTITY_NOT_SEATS_NEEDED'
   /** A cancellation while seats are in effect or a request for the plan is open, or while seats are needed (`QĐ-104d`(2)). */
   | 'CANCEL_NOT_ALLOWED'
-  /** The seats are the vendor minimum above the need and the note gives no evidence for it (`QĐ-104d`(1)). */
+  /** The proposed holder of the seats needed to meet the overall vendor minimum is missing or invalid. */
   | 'VENDOR_MINIMUM_EVIDENCE_REQUIRED'
   /** The case is not waiting for its outcome (not decided yet, or recorded already). */
   | 'NOT_AWAITING_OUTCOME'

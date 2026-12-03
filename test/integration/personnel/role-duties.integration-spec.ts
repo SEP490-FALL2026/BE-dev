@@ -336,7 +336,12 @@ describe('the roles of a person who leaves and the duties of a workspace (integr
       expect(flagsOf(second as FlaggedCase)).toEqual(['WORKSPACE_OWNER']);
 
       await h.leaveOnLastDay(wire.id).expect(200);
-      await h.lockAccount(wire.id, { note: 'Đã khóa tài khoản công ty' }).expect(200);
+      await h
+        .lockAccount(wire.id, {
+          note: 'Đã khóa tài khoản công ty',
+          evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')],
+        })
+        .expect(200);
       const events = await flaggedEvents(wire.id);
       expect(events.map((event) => [event.after.stage, event.after.priority, event.after.workspacesLoseOwner])).toEqual(
         [
@@ -359,7 +364,11 @@ describe('the roles of a person who leaves and the duties of a workspace (integr
       expect(Object.keys(left.warnings.workspaces)).toEqual([planId]);
 
       await h.blockPass();
-      const closed = h.dataOf<FlaggedCase>(await h.lockMailbox(wire.id, {}).expect(200));
+      const closed = h.dataOf<FlaggedCase>(
+        await h
+          .lockMailbox(wire.id, { evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+          .expect(200),
+      );
       expect(closed).toMatchObject({ closed: true, blockers: {} });
       expect(Object.keys(closed.warnings.workspaces)).toEqual([planId]);
     });
@@ -430,9 +439,18 @@ describe('the roles of a person who leaves and the duties of a workspace (integr
       expect(flagsOf(bystander as FlaggedCase)).toEqual([]);
       for (const wire of [financeCase, bossCase]) {
         await h.leaveOnLastDay(wire.id).expect(200);
-        await h.lockAccount(wire.id, { note: 'Đã khóa tài khoản công ty' }).expect(200);
+        await h
+          .lockAccount(wire.id, {
+            note: 'Đã khóa tài khoản công ty',
+            evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')],
+          })
+          .expect(200);
         await h.blockPass();
-        const closed = h.dataOf<FlaggedCase>(await h.lockMailbox(wire.id, {}).expect(200));
+        const closed = h.dataOf<FlaggedCase>(
+          await h
+            .lockMailbox(wire.id, { evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+            .expect(200),
+        );
         expect(closed.closed).toBe(true);
         expect((await flaggedEvents(wire.id)).map((event) => event.after.stage)).toEqual(['RECORDED']);
       }

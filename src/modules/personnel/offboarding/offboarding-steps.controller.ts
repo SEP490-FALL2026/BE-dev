@@ -77,8 +77,8 @@ export class OffboardingStepsController {
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description: 'The body is invalid or the note is empty (VALIDATION_ERROR).',
-      examples: [VALIDATION_EXAMPLE],
+      description: 'The body is invalid, or the account lock proof files are missing or invalid.',
+      examples: [VALIDATION_EXAMPLE, E.ACCOUNT_LOCK_FILES_REQUIRED, E.LOCK_FILES_INVALID],
     },
   )
   async recordAccountLock(
@@ -119,8 +119,13 @@ export class OffboardingStepsController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The body is invalid, such as one that still sends a count or a reason (VALIDATION_ERROR), or a seat named is not held by the person (ASSIGNMENT_NOT_AVAILABLE): nothing is made.',
-      examples: [VALIDATION_EXAMPLE, E.ASSIGNMENT_NOT_AVAILABLE],
+        'The body is invalid, a seat is unavailable, or the account lock proof files are missing or invalid.',
+      examples: [
+        VALIDATION_EXAMPLE,
+        E.ASSIGNMENT_NOT_AVAILABLE,
+        E.REVOCATIONS_ACCOUNT_LOCK_FILES_REQUIRED,
+        E.LOCK_FILES_INVALID,
+      ],
     },
   )
   async openRevocations(

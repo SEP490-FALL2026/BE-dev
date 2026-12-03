@@ -1,3 +1,4 @@
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
@@ -125,7 +126,9 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       const { assignmentId, taskId } = await taken({ subscriptionId: await h.subscription(5, 'K2') });
 
       for (const body of [{ completion: 'ACCOUNT_REMOVED' }, { completion: 'ACCOUNT_REMOVED', evidence: '  ' }]) {
-        expect(h.codeOf(await h.revoked(taskId, body).expect(422))).toBe('PROVISIONING_TASK.EVIDENCE_REQUIRED');
+        expect(h.codeOf(await h.revoked(taskId, { ...body, evidenceDocumentIds: [] }).expect(422))).toBe(
+          'EVIDENCE_FILE_REQUIRED',
+        );
       }
       for (const completion of ['OFF_SYSTEM_REVOKED', 'RENEWAL_CANCELLED']) {
         expect(h.codeOf(await h.revoked(taskId, { completion, evidence: 'x' }).expect(422))).toBe(
@@ -142,12 +145,14 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       await unchanged(assignmentId, taskId);
     });
 
-    it('AC-4: an account the person removed themselves is completed with the note of who confirmed it, never without', async () => {
+    it('AC-4: an account the person removed themselves still needs a file and keeps the optional confirmation note', async () => {
       const subscriptionId = await h.subscription(1, 'K2');
       const { assignmentId, taskId } = await taken({ subscriptionId });
 
       for (const body of [{ completion: 'ALREADY_GONE' }, { completion: 'ALREADY_GONE', note: '   ', evidence: 'x' }]) {
-        expect(h.codeOf(await h.revoked(taskId, body).expect(422))).toBe('REVOCATION.NOTE_REQUIRED');
+        expect(h.codeOf(await h.revoked(taskId, { ...body, evidenceDocumentIds: [] }).expect(422))).toBe(
+          'EVIDENCE_FILE_REQUIRED',
+        );
       }
       await unchanged(assignmentId, taskId);
       expect(await h.freeSeats(subscriptionId)).toBe(0);
@@ -158,7 +163,7 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
 
       expect(done).toMatchObject({
         status: 'COMPLETED',
-        evidence: 'người dùng tự xóa tài khoản',
+        evidence: null,
         revocation: { completion: 'ALREADY_GONE', completionNote: 'người dùng tự xóa tài khoản' },
       });
       expect(await h.freeSeats(subscriptionId)).toBe(1);
@@ -192,9 +197,9 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       expect(h.codeOf(await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'x' }).expect(422))).toBe(
         'REVOCATION.COMPLETION_NOT_ALLOWED',
       );
-      expect(h.codeOf(await h.revoked(taskId, { completion: 'OFF_SYSTEM_REVOKED' }).expect(422))).toBe(
-        'PROVISIONING_TASK.EVIDENCE_REQUIRED',
-      );
+      expect(
+        h.codeOf(await h.revoked(taskId, { completion: 'OFF_SYSTEM_REVOKED', evidenceDocumentIds: [] }).expect(422)),
+      ).toBe('EVIDENCE_FILE_REQUIRED');
       await unchanged(assignmentId, taskId);
 
       const done = taskOf(
@@ -255,11 +260,11 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       await unchanged(assignmentId, taskId);
     });
 
-    it('refuses a cut with no day, no evidence or a day that is ahead, and a run-on access with a cut day', async () => {
+    it('refuses a cut with no day, no file or a future day, and a run-on access with a cut day', async () => {
       const { assignmentId, taskId } = await taken({ subscriptionId: await h.subscription(3, 'K1') });
       const cases: [object, string][] = [
         [{ accessState: 'CUT', accessEvidence: 'x' }, 'REVOCATION.ACCESS_STATE_REQUIRED'],
-        [{ accessState: 'CUT', accessCutOn: h.today() }, 'REVOCATION.ACCESS_STATE_REQUIRED'],
+        [{ accessState: 'CUT', accessCutOn: h.today(), evidenceDocumentIds: [] }, 'EVIDENCE_FILE_REQUIRED'],
         [{ accessState: 'CUT', accessCutOn: h.inDays(1), accessEvidence: 'x' }, 'REVOCATION.ACCESS_STATE_INVALID'],
         [{ accessState: 'UNTIL_PAID_END', accessCutOn: h.today() }, 'REVOCATION.ACCESS_STATE_INVALID'],
       ];
@@ -321,8 +326,8 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       expect(h.codeOf(await h.accessCut(taskId, { accessCutOn: h.inDays(1), evidence: 'x' }).expect(422))).toBe(
         'REVOCATION.ACCESS_STATE_INVALID',
       );
-      expect(h.codeOf(await h.accessCut(taskId, { accessCutOn: h.today() }).expect(422))).toBe(
-        'PROVISIONING_TASK.EVIDENCE_REQUIRED',
+      expect(h.codeOf(await h.accessCut(taskId, { accessCutOn: h.today(), evidenceDocumentIds: [] }).expect(422))).toBe(
+        'EVIDENCE_FILE_REQUIRED',
       );
       expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: x() });
     });
@@ -489,10 +494,18 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
 
       for (const account of [h.finance, h.employee, superAdmin]) {
         expect(
-          h.codeOf(await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'x' }, account).expect(403)),
+          h.codeOf(
+            await h
+              .revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'x', evidenceDocumentIds: [] }, account)
+              .expect(403),
+          ),
         ).toBe('AUTHORIZATION.FORBIDDEN');
         expect(
-          h.codeOf(await h.accessCut(taskId, { accessCutOn: h.today(), evidence: 'x' }, account).expect(403)),
+          h.codeOf(
+            await h
+              .accessCut(taskId, { accessCutOn: h.today(), evidence: 'x', evidenceDocumentIds: [] }, account)
+              .expect(403),
+          ),
         ).toBe('AUTHORIZATION.FORBIDDEN');
       }
       await unchanged(assignmentId, taskId);
@@ -513,7 +526,17 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
 
       await putInCharge(h, h.seed.departmentId, ownEmployee);
       try {
-        await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'x' }, own).expect(200);
+        await h
+          .revoked(
+            taskId,
+            {
+              completion: 'ACCOUNT_REMOVED',
+              evidence: 'x',
+              evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, own)],
+            },
+            own,
+          )
+          .expect(200);
       } finally {
         await putInCharge(h, h.seed.departmentId);
       }

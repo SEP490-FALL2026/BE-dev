@@ -2,6 +2,8 @@ import type { TransactionRunner, DbTx } from '../../../infrastructure/database/t
 import type { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditApi } from '../../audit/public/audit.api';
+import { EvidenceFileRequiredError } from '../../../core/evidence/evidence.errors';
+import { DeviceEvidenceTrail } from '../evidence/device-evidence-trail.service';
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import type { LicensingDeviceActivationApi } from '../../licensing/public/licensing-device-activation.api';
 import {
@@ -23,7 +25,6 @@ import {
   DeviceNotUsableError,
   DeviceReplacementNotInStockError,
   DeviceSameDeviceError,
-  DeviceSoftwareRemovalNoteRequiredError,
   DeviceVoidedError,
 } from './lifecycle.errors';
 import { toLifecycleApiException } from './lifecycle.http-errors';
@@ -174,7 +175,8 @@ describe('ReplacementService', () => {
       findUsableItAdminEmployeeIds: jest.fn().mockResolvedValue(new Set(actors)),
     } as unknown as IdentityAccessApi;
     const auditRecord = jest.fn().mockResolvedValue(undefined);
-    const audit = { record: auditRecord } as unknown as AuditApi;
+    const attachEvidence = jest.fn();
+    const audit = new DeviceEvidenceTrail({ record: auditRecord } as unknown as AuditApi, { attachEvidence } as never);
     const runner = {
       run: jest.fn().mockImplementation((work: (tx: DbTx) => Promise<unknown>) => work(tx)),
     } as unknown as TransactionRunner;
@@ -183,7 +185,7 @@ describe('ReplacementService', () => {
 
     return {
       service,
-      mocks: { insertRegistration, lockDevices, receive, move, lockEmployeeForShare, auditRecord },
+      mocks: { insertRegistration, lockDevices, receive, move, lockEmployeeForShare, auditRecord, attachEvidence },
     };
   }
 
@@ -230,6 +232,7 @@ describe('ReplacementService', () => {
         condition: 'IN_REPAIR',
         conditionNote: 'Fan noisy',
         softwareRemoval: { outcome: 'REMOVED' },
+        evidenceDocumentIds: ['proof'],
         collectorInstalled: true,
         activations: [
           { activationId: 'act-b', action: 'MOVE' },
@@ -241,6 +244,11 @@ describe('ReplacementService', () => {
     );
 
     expect(callOrder).toEqual(['tier1:emp', 'tier2b:devices']);
+    expect(mocks.attachEvidence).toHaveBeenCalledWith(tx, actor('it-sub'), {
+      owner: { kind: 'MANAGED_DEVICE', id: 'dev-old' },
+      purpose: 'DEVICE_EVIDENCE',
+      documentIds: ['proof'],
+    });
     expect(mocks.receive).toHaveBeenCalledWith(
       tx,
       expect.objectContaining({
@@ -370,8 +378,8 @@ describe('ReplacementService', () => {
         {},
         { softwareRemoval: { outcome: 'NOT_REMOVABLE', note: ' ' } },
         'it-1',
-        DeviceSoftwareRemovalNoteRequiredError,
-        'DEVICE.SOFTWARE_REMOVAL_NOTE_REQUIRED',
+        EvidenceFileRequiredError,
+        'EVIDENCE_FILE_REQUIRED',
       ],
       [{ inCharge: 'it-1' }, {}, 'it-other', DeviceNotInChargeError, 'DEVICE.NOT_IN_CHARGE'],
     ];

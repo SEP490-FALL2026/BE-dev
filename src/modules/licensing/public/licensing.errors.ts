@@ -269,14 +269,6 @@ export class ProvisioningTaskStateError extends Error {
   }
 }
 
-/** A task is completed with a note of what was done, never without one (`US-07-02` AC-5, `OQ-D-02`). */
-export class ProvisioningEvidenceRequiredError extends Error {
-  constructor() {
-    super('The completion of a task needs the evidence of what was done.');
-    this.name = 'ProvisioningEvidenceRequiredError';
-  }
-}
-
 export class ProvisioningReasonRequiredError extends Error {
   constructor() {
     super('A task that could not be done needs the reason.');
@@ -382,7 +374,6 @@ export class ProvisioningTaskNotBeforeError extends Error {
 
 export type RevocationCompletionProblem =
   | 'COMPLETION_NOT_ALLOWED'
-  | 'NOTE_REQUIRED'
   | 'PAID_THROUGH_REQUIRED'
   | 'ACCESS_STATE_REQUIRED'
   | 'ACCESS_STATE_INVALID'

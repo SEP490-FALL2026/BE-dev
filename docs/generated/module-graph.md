@@ -60,12 +60,12 @@ flowchart BT
   budgets -->|5| operating_parameters
   budgets -->|27| organization
   budgets -->|8| policies
-  catalog -->|37| audit
+  catalog -->|38| audit
   catalog -->|12| finance
   catalog -->|10| identity_access
   catalog -->|5| notifications
   catalog -->|4| operating_parameters
-  catalog -->|45| organization
+  catalog -->|46| organization
   dashboards -->|2| catalog
   dashboards -->|2| devices
   dashboards -->|4| identity_access
@@ -82,13 +82,13 @@ flowchart BT
   data_import -->|2| notifications
   data_import -->|11| organization
   data_import -->|5| policies
-  devices -->|26| audit
-  devices -->|8| catalog
-  devices -->|19| identity_access
+  devices -->|21| audit
+  devices -->|11| catalog
+  devices -->|20| identity_access
   devices -->|18| licensing
   devices -->|3| notifications
   devices -->|3| operating_parameters
-  devices -->|61| organization
+  devices -->|63| organization
   finance -->|4| audit
   finance -->|6| organization
   identity_access -->|22| audit
@@ -103,13 +103,13 @@ flowchart BT
   installation -->|10| organization
   installation -->|2| policies
   installation -->|2| requests
-  licensing -->|37| audit
-  licensing -->|115| catalog
+  licensing -->|39| audit
+  licensing -->|129| catalog
   licensing -->|2| finance
   licensing -->|21| identity_access
   licensing -->|13| notifications
   licensing -->|6| operating_parameters
-  licensing -->|74| organization
+  licensing -->|75| organization
   licensing -->|4| policies
   onboarding -->|2| catalog
   onboarding -->|2| data_import
@@ -132,13 +132,13 @@ flowchart BT
   organization -->|17| audit
   organization -->|12| notifications
   personnel -->|24| audit
-  personnel -->|11| catalog
+  personnel -->|14| catalog
   personnel -->|3| devices
-  personnel -->|23| identity_access
+  personnel -->|24| identity_access
   personnel -->|32| licensing
   personnel -->|6| notifications
   personnel -->|8| operating_parameters
-  personnel -->|101| organization
+  personnel -->|103| organization
   personnel -->|8| requests
   policies -->|5| audit
   policies -->|4| identity_access
@@ -146,14 +146,14 @@ flowchart BT
   policies -->|7| organization
   requests -->|74| audit
   requests -->|43| budgets
-  requests -->|67| catalog
+  requests -->|70| catalog
   requests -->|2| devices
   requests -->|12| finance
-  requests -->|46| identity_access
-  requests -->|73| licensing
+  requests -->|47| identity_access
+  requests -->|72| licensing
   requests -->|17| notifications
   requests -->|17| operating_parameters
-  requests -->|119| organization
+  requests -->|120| organization
   requests -->|46| policies
   usage -->|10| audit
   usage -->|3| budgets

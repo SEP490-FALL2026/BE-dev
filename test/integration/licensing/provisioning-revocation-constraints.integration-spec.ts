@@ -323,12 +323,12 @@ describe('the tasks of a revocation (integration, PostgreSQL constraints)', () =
       ).toBe('23514');
     });
 
-    it('needs a note of who confirmed it when the account was already gone', async () => {
+    it('allows an absent completion note and refuses blank text when the account was already gone', async () => {
       const blank = await claimed();
       const noted = await claimed();
 
-      expect(await complete(blank, { completion: 'ALREADY_GONE' })).toBe('23514');
       expect(await complete(blank, { completion: 'ALREADY_GONE', completion_note: '  ' })).toBe('23514');
+      expect(await complete(blank, { completion: 'ALREADY_GONE' })).toBeNull();
       expect(await complete(noted, { completion: 'ALREADY_GONE', completion_note: 'người dùng tự xóa' })).toBeNull();
     });
 
@@ -344,20 +344,26 @@ describe('the tasks of a revocation (integration, PostgreSQL constraints)', () =
       ).toBeNull();
     });
 
-    it('needs the day and the evidence when the access was cut, and neither when it runs on', async () => {
+    it('needs the cut day and accepts an absent note when access was cut', async () => {
       const base = { completion: 'RENEWAL_CANCELLED', paid_through_on: '2026-11-30' };
       const id = await claimed();
+      const noted = await claimed();
 
       expect(await complete(id, { ...base, access_state: 'CUT' })).toBe('23514');
-      expect(await complete(id, { ...base, access_state: 'CUT', access_cut_on: '2026-10-20' })).toBe('23514');
       expect(
         await complete(id, { ...base, access_state: 'CUT', access_cut_on: '2026-10-20', access_evidence: ' ' }),
       ).toBe('23514');
       expect(await complete(id, { ...base, access_state: 'UNTIL_PAID_END', access_cut_on: '2026-10-20' })).toBe(
         '23514',
       );
+      expect(await complete(id, { ...base, access_state: 'CUT', access_cut_on: '2026-10-20' })).toBeNull();
       expect(
-        await complete(id, { ...base, access_state: 'CUT', access_cut_on: '2026-10-20', access_evidence: 'đã khóa' }),
+        await complete(noted, {
+          ...base,
+          access_state: 'CUT',
+          access_cut_on: '2026-10-20',
+          access_evidence: 'đã khóa',
+        }),
       ).toBeNull();
     });
 

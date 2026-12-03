@@ -224,7 +224,7 @@ export class DeviceReturnTaskRepo {
   async markNotRecovered(
     tx: DbTx,
     id: string,
-    input: { outcomeNote: string; handledByAppUserId: string; handledAt: Date },
+    input: { outcomeNote: string | null; handledByAppUserId: string; handledAt: Date },
   ): Promise<void> {
     await tx.deviceReturnTask.update({
       where: { id },

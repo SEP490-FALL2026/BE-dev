@@ -67,6 +67,7 @@ export interface SeatPurchaseItemInput {
 }
 
 export interface BuyForItemsOptions {
+  evidenceDocumentIds?: readonly string[];
   actor: AuthenticatedPrincipal;
   alreadyLocked?: boolean;
   /** True by default for manual purchases; false for system renewal-carry purchases. */
@@ -82,7 +83,7 @@ export interface BuyForItemsResult {
 export interface RecordVendorInput {
   delta: number;
   effectiveOn: BusinessDate;
-  note: string;
+  note: string | null;
   actor: AuthenticatedPrincipal;
   requestId?: string | null;
   beneficiaryEmployeeId?: string | null;
@@ -100,6 +101,7 @@ export interface RecordVendorResult {
 }
 
 export interface RecordTierStepInput {
+  evidenceDocumentIds?: readonly string[];
   tierStepSeats: number;
   effectiveOn: BusinessDate;
   note: string;

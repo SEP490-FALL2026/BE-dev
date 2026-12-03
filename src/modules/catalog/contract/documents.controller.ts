@@ -1,3 +1,4 @@
+import { DocumentLinkResponseDto } from '../public/evidence-files.dto';
 import { Body, Controller, Header, Get, HttpStatus, Param, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
@@ -15,7 +16,6 @@ import {
   AttachDocumentBodyDto,
   CreateDocumentBodyDto,
   CreateDocumentResponseDto,
-  DocumentLinkResponseDto,
   DocumentResponseDto,
   IdParamDto,
 } from './contract.dto';

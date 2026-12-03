@@ -15,7 +15,7 @@ import { ProvisioningTaskRepo } from '../provisioning-task.repo';
 import type { ProvisioningTaskRecord } from '../provisioning-task.types';
 
 interface GrantCompletionInput {
-  evidence: string;
+  evidence: string | null;
   licenseKeyId?: string | undefined;
   k1Checklist?: K1ChecklistClaim | undefined;
   evidenceDocumentIds?: readonly string[] | undefined;
@@ -72,6 +72,7 @@ export class ProvisioningGrantCompletion {
       input.evidenceDocumentIds,
       'PROVISIONING_EVIDENCE',
       context.now,
+      { required: true },
     );
     const { task, now, organizationId } = context;
     if (task.kind === 'EXTEND' && task.requestId !== null) {

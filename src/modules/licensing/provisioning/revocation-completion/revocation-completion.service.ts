@@ -49,7 +49,7 @@ export class RevocationCompletionService {
   /**
    * Completes the revocation the IT Admin took, the way its kind of provisioning says, and ends the assignment. Throws
    * ProvisioningTaskNotFoundError, ProvisioningTaskStateError, ProvisioningTaskNotManualError,
-   * ProvisioningTaskNotBeforeError, ProvisioningAnotherItAdminNeededError, RevocationCompletionError, ProvisioningEvidenceRequiredError, whatever the hook
+   * ProvisioningTaskNotBeforeError, ProvisioningAnotherItAdminNeededError, RevocationCompletionError, EvidenceFileRequiredError, whatever the hook
    * throws and AssignmentNotOpenError.
    */
   async complete(actor: AuthenticatedPrincipal, id: string, input: EvidenceCompletionInput): Promise<TaskView> {
@@ -60,6 +60,8 @@ export class RevocationCompletionService {
         nextStatus(locked.status, 'COMPLETE', locked.channel);
       },
       write: async ({ tx, task: locked, organizationId, now }) => {
+        const today = await this.organizationReads.businessToday(now, tx);
+        assertNotBefore(locked.notBefore, today);
         const fileIds = await this.files.attach(
           tx,
           actor,
@@ -67,11 +69,9 @@ export class RevocationCompletionService {
           input.evidenceDocumentIds,
           'PROVISIONING_EVIDENCE',
           now,
+          { required: true },
         );
         const facts = toRevocationFacts(locked);
-        const today = await this.organizationReads.businessToday(now, tx);
-        // The day not before may have moved back to a later day when a reason with no grace was withdrawn: the work is not done before it.
-        assertNotBefore(locked.notBefore, today);
         await this.revocation.emit(tx, { moment: 'BEFORE_WORK', task: facts, now });
         const plan = await this.aftermath.planOf(tx, locked.assignment.planId);
         await this.aftermath.lockLine(tx, locked);
@@ -121,7 +121,7 @@ export class RevocationCompletionService {
    * Cuts the access of a K1 seat whose renewal was cancelled and whose access was left to run to the end of the paid period:
    * once, on a day that is not ahead, with the evidence. The seat ends that day when that is sooner than it ended. Throws
    * ProvisioningTaskNotFoundError, ProvisioningTaskStateError (`NOT_REVOCATION`, `NOT_TERMINATING`),
-   * ProvisioningAnotherItAdminNeededError, RevocationCompletionError and ProvisioningEvidenceRequiredError.
+   * ProvisioningAnotherItAdminNeededError, RevocationCompletionError and EvidenceFileRequiredError.
    */
   async recordAccessCut(
     actor: AuthenticatedPrincipal,
@@ -144,6 +144,7 @@ export class RevocationCompletionService {
           input.evidenceDocumentIds,
           'ACCESS_CUT_EVIDENCE',
           now,
+          { required: true },
         );
         const assignment = await this.ending.lock(tx, locked.assignmentId);
         if (assignment.validUntil === null) throw new AssignmentNotOpenError();
