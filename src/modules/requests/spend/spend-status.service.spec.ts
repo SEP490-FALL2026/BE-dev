@@ -103,19 +103,45 @@ describe('QĐ-117k(2): queuedStatus & SpendStatusService after approver RETURN',
 });
 
 describe('budget-lite H2: the part of the reserve a request took on its first check, with the cap it was judged against', () => {
-  it('is read from that first check whatever the stage is now', async () => {
+  const build = () => {
     const checks = {
       latestSubmissionDraws: jest
         .fn()
         .mockResolvedValue(new Map([['req-1', { drawMinor: 2n, capMinor: 4n, currency: 'VND' }]])),
     };
-    const service = new SpendStatusService(checks as never, {} as never, {} as never);
-    const waiting = { id: 'req-1', state: 'AWAITING_SPEND_DECISION', policy: { chain: ['SPEND_APPROVAL'] } };
 
-    await expect(service.of(waiting as unknown as AccessRequestRecord)).resolves.toMatchObject({
+    return { checks, service: new SpendStatusService(checks as never, {} as never, {} as never) };
+  };
+  const waiting = {
+    id: 'req-1',
+    requesterEmployeeId: 'asker',
+    state: 'AWAITING_SPEND_DECISION',
+    policy: { chain: ['SPEND_APPROVAL'] },
+  } as unknown as AccessRequestRecord;
+
+  it.each([
+    ['the one who asked', 'asker', []],
+    ['the head', 'head', ['MANAGER']],
+    ['the spending approver', 'boss', ['SPENDING_APPROVER']],
+    ['Finance', 'fin', ['FINANCE']],
+  ])('is read from that first check by %s, whatever the stage is now', async (_, employeeId, roles) => {
+    const { service } = build();
+
+    await expect(service.of(waiting, { employeeId, roles })).resolves.toMatchObject({
       stage: 'WAITING_SPEND_DECISION',
       reserveDraw: { minor: 2n, currency: 'VND' },
       reserveDrawCap: { minor: 4n, currency: 'VND' },
     });
+  });
+
+  it.each([
+    ['an IT Admin, who never reads a figure of a budget (INF-06)', { employeeId: 'it', roles: ['IT_ADMIN'] }],
+    ['a person the request is for who did not send it', { employeeId: 'member', roles: ['EMPLOYEE'] }],
+    ['a view made after an action, with no reader', undefined],
+  ])('is not given to %s', async (_, reader) => {
+    const { service, checks } = build();
+
+    await expect(service.of(waiting, reader)).resolves.toMatchObject({ reserveDraw: null, reserveDrawCap: null });
+    expect(checks.latestSubmissionDraws).not.toHaveBeenCalled();
   });
 });

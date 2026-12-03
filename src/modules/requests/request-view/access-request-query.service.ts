@@ -179,7 +179,7 @@ export class AccessRequestQueryService {
     const access = record && (await this.readAccess.accessOf(actor, this.subjectOf(record)));
     if (!record || !access?.read) throw new AccessRequestNotFoundError();
 
-    return this.view(record);
+    return this.view(record, actor);
   }
 
   private subjectOf(record: AccessRequestRecord) {
@@ -192,7 +192,7 @@ export class AccessRequestQueryService {
   }
 
   /** The record with its names, read in the calls of the facades of the other modules (one read each, not one per row). */
-  async view(record: AccessRequestRecord): Promise<AccessRequestView> {
+  async view(record: AccessRequestRecord, reader?: AuthenticatedPrincipal): Promise<AccessRequestView> {
     const { needStep } = record;
     const beneficiaryId = record.type === 'GROUP_GRANT' ? null : record.beneficiaryEmployeeIds[0];
     const peopleIds = [
@@ -212,7 +212,7 @@ export class AccessRequestQueryService {
     const [{ people, plans, department, costCenters, proposal, latestReply }, spend, vendorChargeUntilRenewal] =
       await Promise.all([
         this.facts.load(record, peopleIds),
-        this.spendStatus.of(record),
+        this.spendStatus.of(record, reader),
         record.branch === 'INTERNAL_FREE' || record.pricing.status === 'NOT_APPLICABLE'
           ? Promise.resolve(undefined)
           : this.pricing.vendorChargeUntilRenewalOf(record.planId),

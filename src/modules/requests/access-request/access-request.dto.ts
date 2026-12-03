@@ -313,7 +313,7 @@ export const requestSchema = z.strictObject({
       reserveDraw: moneySchema
         .nullable()
         .describe(
-          'What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did.',
+          'What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did. Given on the read of one request to the one who asked, the head, the spending approver and Finance; null to anyone else (an IT Admin never reads a figure of a budget) and in the answer of an action.',
         ),
       reserveDrawCap: moneySchema
         .nullable()
