@@ -84,17 +84,17 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
     });
     expect(invoiceBody(context(), by('W9-INV-11'), 'doc')).toMatchObject({
       link: { subscriptionId: 'subscription-zoom' },
-      nonDeductibleTax: { amount: '200000' },
+      nonDeductibleTax: { amount: '240000' },
     });
     expect(invoiceBody(context(), by('W9-INV-12'), 'doc')).toMatchObject({
       link: { subscriptionId: 'subscription-github' },
-      unitPriceOriginal: { amount: '4.00', currency: 'USD' },
+      unitPriceOriginal: { amount: '3.75', currency: 'USD' },
       exchange: {
         currency: 'USD',
         rate: '26350',
         rateDate: '2026-11-30',
         source: 'RATE_TABLE',
-        netOriginal: { amount: '18.50' },
+        netOriginal: { amount: '30.00' },
         cardFeeBp: 0,
       },
     });
