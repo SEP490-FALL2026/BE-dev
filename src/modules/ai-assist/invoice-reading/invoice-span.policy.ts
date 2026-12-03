@@ -389,7 +389,7 @@ const singleLineField = (lines: Line[], pick: (line: Line) => Field): Field =>
 
 function taxLabelOf(label: Field, rate: Field, locale: InvoiceLocale): Field {
   if (label.value === null || rate.value === null) return label;
-  const suffix = /\s*\(?(\d+(?:[.,]\d+)?)\s*%?\)?$/u.exec(label.value);
+  const suffix = /(?:\s+\(?|\()\s*(\d+(?:[.,]\d+)?)\s*%?\)?$/u.exec(label.value);
   if (!suffix || numberOf(suffix[1], locale, false) !== rate.value) return label;
   return { ...label, value: label.value.slice(0, suffix.index).trimEnd() };
 }

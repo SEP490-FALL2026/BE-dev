@@ -259,6 +259,10 @@ describe('invoice PDF spans', () => {
     ['VAT 210', '21', 'VAT 210'],
     ['VAT 10', '21', 'VAT 10'],
     ['Tax1', null, 'Tax1'],
+    ['Sample Tax1', '1', 'Sample Tax1'],
+    ['Tax10', '10', 'Tax10'],
+    ['Tax(10%)', '10', 'Tax'],
+    ['Tax (10%)', '10', 'Tax'],
   ])('R4 removes only the matching tax-rate suffix from %s', (label, rate, expected) => {
     const reading = mapInvoice(
       {
