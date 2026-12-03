@@ -52,7 +52,7 @@ E2E AI (BE local + Modal thật): lượt 02/12 B 93,9 % (trượt cổng do S-2
 ## 5. Prompt mở chat điều phối mới (Owner dán)
 
 > Bạn là chat điều phối mới của đồ án SaaS-Sentry (SEP), kế thừa chat 02–03/12. Trả lời tiếng Việt, Skill Preflight trước khi hành động (bảng skill ở
-> `D:/FPT/FALL2026/CLAUDE.md`). Đọc trước: BE `docs/reviews/coordinator-2026-12-04/HANDOFF-CHAT.md` (trên `dev` nếu PR docs đã merge, nếu chưa thì nhánh
+> `D:/FPT/FALL2026/CLAUDE.md`). Đọc trước: BE `docs/reviews/coordinator-2026-12-03/HANDOFF-CHAT.md` (trên `dev` nếu PR docs đã merge, nếu chưa thì nhánh
 > `origin/docs/specs-2026-12-03`), rồi `docs/reviews/coordinator-2026-12-03/DECISIONS.md`, rồi memory `MEMORY.md` (mọi `feedback_*`). Kiểm bằng git/gh:
 > `origin/dev`, PR đang mở (#133, #134, PR docs), AI-SERVICE #5, CD gần nhất. Vai trò: **chỉ review/verify/audit code + SPEC/PLAN + đồng bộ tài liệu; code giao Neon/Bảo
 > bằng prompt**; PR không chờ FE (viết mô tả API kỹ). Mở đầu bằng tóm tắt trạng thái 5 dòng, rồi hỏi Owner ưu tiên giữa: (1) review code Neon/Bảo vừa báo,

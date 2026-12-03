@@ -1,6 +1,6 @@
 # Quyết định điều phối 03/12/2026 (lượt 3, sau PR #140)
 
-Tiếp theo `../coordinator-2026-12-04/DECISIONS.md`. Nghiên cứu: Docs `Research-AI/device-transfer-2026-12-03/`, `budget-stock-contingency-2026-12-03/`,
+Tiếp theo `../coordinator-2026-12-03b/DECISIONS.md`. Nghiên cứu: Docs `Research-AI/device-transfer-2026-12-03/`, `budget-stock-contingency-2026-12-03/`,
 `budget-owner-model-2026-12-03/` (`GAP-ANALYSIS.md`, `IMPACT.md`).
 
 ## Ngân sách (Owner 03/12)
