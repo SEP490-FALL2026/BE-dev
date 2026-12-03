@@ -1,4 +1,6 @@
-import { ThrottlerStorageService, type ThrottlerStorage } from '@nestjs/throttler';
+import { Logger } from '@nestjs/common';
+import { ThrottlerModule, ThrottlerStorageService, type ThrottlerStorage } from '@nestjs/throttler';
+import { Test } from '@nestjs/testing';
 import { AccountRateLimiter } from './account-rate-limit';
 import { FallbackThrottlerStorage } from './fallback-throttler.storage';
 
@@ -59,5 +61,69 @@ describe('AccountRateLimiter', () => {
     } finally {
       await storage.onApplicationShutdown();
     }
+  });
+});
+
+describe('AccountRateLimiter (M-4)', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('logs a startup warning once when ThrottlerStorage is absent and fails open', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const limiter = new AccountRateLimiter(undefined);
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain('ThrottlerStorage');
+
+    await expect(
+      limiter.consume({ bucket: 'purchase-invoice-signing-code', appUserId: 'u-1', limit: 20, windowMs: 3_600_000 }),
+    ).resolves.toEqual({ allowed: true, retryAfterMs: 0 });
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('resolves ThrottlerStorage when ThrottlerModule is mounted (HTTP graph) and enforces limits without warning', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const mod = await Test.createTestingModule({
+      imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }])],
+      providers: [AccountRateLimiter],
+    }).compile();
+
+    const limiter = mod.get(AccountRateLimiter);
+    expect(warn).not.toHaveBeenCalled();
+
+    const first = await limiter.consume({
+      bucket: 'purchase-invoice-signing-code',
+      appUserId: 'u-2',
+      limit: 1,
+      windowMs: 60_000,
+    });
+    const second = await limiter.consume({
+      bucket: 'purchase-invoice-signing-code',
+      appUserId: 'u-2',
+      limit: 1,
+      windowMs: 60_000,
+    });
+    expect(first.allowed).toBe(true);
+    expect(second.allowed).toBe(false);
+    expect(second.retryAfterMs).toBeGreaterThan(0);
+
+    await mod.close();
+  });
+
+  it('enforces limits with an explicit ThrottlerStorage mock', async () => {
+    const storage = {
+      increment: jest.fn().mockResolvedValue({
+        totalHits: 21,
+        timeToExpire: 42,
+        isBlocked: true,
+        timeToBlockExpire: 42,
+      }),
+    } as unknown as ThrottlerStorage;
+
+    const limiter = new AccountRateLimiter(storage);
+    await expect(
+      limiter.consume({ bucket: 'purchase-invoice-signing-code', appUserId: 'u-3', limit: 20, windowMs: 3_600_000 }),
+    ).resolves.toEqual({ allowed: false, retryAfterMs: 42_000 });
   });
 });

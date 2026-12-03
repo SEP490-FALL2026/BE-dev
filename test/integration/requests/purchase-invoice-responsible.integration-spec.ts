@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { createActivatedAccount, type ApiAccount } from '../../support/api-accounts';
 import { InvoiceHarness } from '../../support/invoice-harness';
+import { signPurchaseInvoice } from '../../support/purchase-invoice-signing';
 import { handOthersToSecondItAdmin } from '../../support/second-it-admin';
 import type { Unit } from '../../support/spend-harness';
 
@@ -220,7 +221,7 @@ describe('purchase invoice responsibility over PostgreSQL (integration; QĐ-118d
           .expect(201),
       );
       await changeResponsible('subscriptions', owned, it2);
-      await api('post', `/${kept.id}/confirmation`, h.finance).expect(201);
+      expect((await signPurchaseInvoice(h, kept.id, h.finance)).status).toBe(201);
 
       expect(await notices(kept.id, it2.employeeId, 'PURCHASE_INVOICE_CONFIRMED')).toBe(1);
       expect(await notices(kept.id, h.it1.employeeId, 'PURCHASE_INVOICE_CONFIRMED')).toBe(0);

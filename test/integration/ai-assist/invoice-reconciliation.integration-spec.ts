@@ -3,6 +3,7 @@ import request from 'supertest';
 import { emptyInvoice } from '../../../src/modules/ai-assist/invoice-reading/invoice-span.policy';
 import { PurchaseInvoiceReconciliationSnapshotHook } from '../../../src/modules/requests/public/requests.extension-points';
 import { InvoiceHarness } from '../../support/invoice-harness';
+import { issueSigningChallenge } from '../../support/purchase-invoice-signing';
 import { putOperatingParameter } from '../../support/operating-parameter-http';
 
 const h = new InvoiceHarness();
@@ -76,7 +77,14 @@ describe('purchase invoice reconciliation over PostgreSQL', () => {
         },
       ]),
     );
-    const confirm = () => request(h.server()).post(`/api/v1/purchase-invoices/${id}/confirmation`).set(h.as(h.finance));
+    const issued = await issueSigningChallenge(h, id, h.finance);
+    const confirm = () =>
+      request(h.server()).post(`/api/v1/purchase-invoices/${id}/confirmation`).set(h.as(h.finance)).send({
+        challengeId: issued.challengeId,
+        code: issued.code,
+        statementVersion: issued.statement.version,
+        statementAccepted: true,
+      });
     const hook = h.ctx.app.get(PurchaseInvoiceReconciliationSnapshotHook, { strict: false });
     const capture = jest.spyOn(hook.get(), 'snapshotOf').mockRejectedValueOnce(new Error('W8 snapshot failure'));
     try {

@@ -6,6 +6,7 @@ import { VendorAccountEvidenceRetentionService } from '../../../src/modules/usag
 import { VendorAccountIntakeService } from '../../../src/modules/usage/vendor-account-review/vendor-account-intake.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { InvoiceHarness } from '../../support/invoice-harness';
+import { signPurchaseInvoice } from '../../support/purchase-invoice-signing';
 import { PgRelay } from '../../support/pg-relay';
 import { dataStatements, QueryCounter } from '../../support/query-count';
 
@@ -261,7 +262,7 @@ describe('the review of the accounts at the vendors over PostgreSQL (integration
         });
         expect(sent.status).toBe(201);
         const id = h.dataOf<{ id: string }>(sent).id;
-        await purchases('post', `/${id}/confirmation`, h.finance).expect(201);
+        expect((await signPurchaseInvoice(h, id, h.finance)).status).toBe(201);
 
         return (
           await h.ctx.sql.query<{ id: string }>(

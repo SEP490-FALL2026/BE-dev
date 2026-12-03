@@ -238,4 +238,12 @@ export const REQUESTS_SUCCESS_MESSAGES: Readonly<Record<string, UserMessageEntry
     vi: 'Đã ghi nhận sự cố ùn tắc bước xử lý.',
     en: 'Recorded the step congestion incident.',
   },
+  'PURCHASE_INVOICE.SIGNING_CODE_SENT': {
+    vi: 'Đã gửi mã xác thực 6 chữ số tới email đăng nhập để ký hóa đơn.',
+    en: 'Sent a 6-digit signing verification code to your login email.',
+  },
+  'EXCHANGE_RATE.LISTED': {
+    vi: 'Đã lấy danh sách tỷ giá ngoại tệ đã ghi nhận.',
+    en: 'Listed recorded daily exchange rates.',
+  },
 };

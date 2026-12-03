@@ -101,10 +101,18 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
       expect(missing).toContain(vendorId);
     });
 
-    it('shows no tax estimate for a subscription that has no price yet', async () => {
+    it('shows NO_PRICE with zero amounts for a subscription that has no price yet', async () => {
       const { planId } = await plan();
 
-      expect((await subscription(planId)).taxEstimate).toBeNull();
+      expect((await subscription(planId)).taxEstimate).toEqual({
+        basis: 'NO_PRICE',
+        label: 'NO_PRICE',
+        group: null,
+        taxAmount: '0',
+        deductibleTaxAmount: '0',
+        nonDeductibleTaxAmount: '0',
+        estimatedCost: '0',
+      });
     });
   });
 

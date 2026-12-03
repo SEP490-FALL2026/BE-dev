@@ -126,6 +126,7 @@ describe('the test environment reads no .env file (H7-VRF-01)', () => {
       LICENSE_KEY_VAULT_KEY: Buffer.alloc(32, 4).toString('base64'),
       LICENSE_KEY_VAULT_KEY_ID: 'isolation-vault-1',
       LICENSE_KEY_FINGERPRINT_PEPPER: 'isolation-spec-fingerprint-pepper',
+      MAIL_ALLOWED_RECIPIENTS: 'fin@acme.vn',
     });
     const config = await configurationOf('./configuration.module', 'ConfigurationModule');
 

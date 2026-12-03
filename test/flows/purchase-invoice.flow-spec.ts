@@ -1,4 +1,5 @@
 import { FlowWorld } from '../support/flows/flow-world';
+import { decryptSigningCode } from '../support/purchase-invoice-signing';
 
 const PDF = 'application/pdf';
 
@@ -12,6 +13,19 @@ describe('Mua/chứng từ: nộp hóa đơn → ký → thực chi tháng kỳ 
   let world: FlowWorld;
   const call = () => world.calls;
   const wire = <T>(response: { body: unknown }) => (response.body as { data: T }).data;
+
+  const sign = async (actorCode: string, invoiceId: string) => {
+    const ch = await call().post(actorCode, `/purchase-invoices/${invoiceId}/confirmation-challenges`);
+    expect(ch.status).toBe(201);
+    const data = wire<{ challengeId: string; statement: { version: string } }>(ch);
+    const { code } = await decryptSigningCode(world.ctx, data.challengeId);
+    return call().post(actorCode, `/purchase-invoices/${invoiceId}/confirmation`, {
+      challengeId: data.challengeId,
+      code,
+      statementVersion: data.statement.version,
+      statementAccepted: true,
+    });
+  };
 
   /** A purchase document as the screen uploads it: declare, put the bytes, complete. */
   const document = async (code: string): Promise<string> => {
@@ -73,7 +87,7 @@ describe('Mua/chứng từ: nộp hóa đơn → ký → thực chi tháng kỳ 
 
     // Only Finance signs (the IT Admin who sent it is refused by role), and the signature writes the spending of the month of service.
     expect((await call().post('NV-ITA2', `/purchase-invoices/${id}/confirmation`)).status).toBe(403);
-    const signed = await call().post('NV-FIN1', `/purchase-invoices/${id}/confirmation`);
+    const signed = await sign('NV-FIN1', id);
     expect(signed.status).toBe(201);
     expect(await stateOf(id)).toBe('CONFIRMED');
     const spent = await world.facts.one<{ month: string; net: string; unit: string | null }>(
@@ -109,7 +123,7 @@ describe('Mua/chứng từ: nộp hóa đơn → ký → thực chi tháng kỳ 
     expect(again.status).toBe(201);
     const resent = wire<{ id: string }>(again).id;
     expect(await stateOf(resent)).toBe('SUBMITTED');
-    expect((await call().post('NV-FIN1', `/purchase-invoices/${resent}/confirmation`)).status).toBe(201);
+    expect((await sign('NV-FIN1', resent)).status).toBe(201);
     expect(await stateOf(resent)).toBe('CONFIRMED');
   });
 
@@ -126,7 +140,7 @@ describe('Mua/chứng từ: nộp hóa đơn → ký → thực chi tháng kỳ 
     );
     expect(sent.status).toBe(201);
     const id = wire<{ id: string }>(sent).id;
-    expect((await call().post('NV-FIN1', `/purchase-invoices/${id}/confirmation`)).status).toBe(201);
+    expect((await sign('NV-FIN1', id)).status).toBe(201);
     const spent = await world.facts.one<{ month: string; unit: string }>(
       `SELECT to_char(i.service_month, 'YYYY-MM-DD') AS month, c.code AS unit
          FROM invoices i JOIN budget_commitments m ON m.id = i.commitment_id JOIN cost_centers c ON c.id = m.cost_center_id

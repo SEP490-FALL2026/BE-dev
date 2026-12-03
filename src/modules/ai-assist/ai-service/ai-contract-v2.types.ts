@@ -153,34 +153,61 @@ export const invoiceExtractionRequestV2Schema = z.strictObject({
 });
 export type InvoiceExtractionRequestV2 = z.output<typeof invoiceExtractionRequestV2Schema>;
 const span = z.strictObject({ text: text(200, 1) }).nullable();
-export const invoiceParsedV2Schema = z.strictObject({
+const invoiceHeaderBase = {
+  vendorInvoiceNumber: span,
+  issuedOn: span,
+  sellerName: span,
+  currency: span,
+  subtotal: span,
+  taxTotal: span,
+  total: span,
+};
+export const invoiceTaxLineV2Schema = z.strictObject({
+  label: span,
+  rate: span,
+  amount: span,
+});
+export type InvoiceTaxLineV2 = z.output<typeof invoiceTaxLineV2Schema>;
+const invoiceLinesSchema = z
+  .array(z.strictObject({ description: span, quantity: span, unitPrice: span, period: span, amount: span }))
+  .max(10);
+export const invoiceParsedV1Schema = z.strictObject({
+  sourceText: text(12000),
+  textTruncated: z.boolean(),
+  pageCount: z.number().int().min(1).max(3),
+  header: z.strictObject(invoiceHeaderBase),
+  lines: invoiceLinesSchema,
+});
+export const invoiceParsedV2BodySchema = z.strictObject({
   sourceText: text(12000),
   textTruncated: z.boolean(),
   pageCount: z.number().int().min(1).max(3),
   header: z.strictObject({
-    vendorInvoiceNumber: span,
-    issuedOn: span,
-    sellerName: span,
-    currency: span,
-    subtotal: span,
-    taxTotal: span,
-    total: span,
+    ...invoiceHeaderBase,
+    taxLines: z.array(invoiceTaxLineV2Schema).max(3),
   }),
-  lines: z
-    .array(z.strictObject({ description: span, quantity: span, unitPrice: span, period: span, amount: span }))
-    .max(10),
+  lines: invoiceLinesSchema,
 });
+export const invoiceParsedV2Schema = z.union([invoiceParsedV2BodySchema, invoiceParsedV1Schema]);
 export type InvoiceParsedV2 = z.output<typeof invoiceParsedV2Schema>;
 export const invoiceTextSourceSchema = z.enum(['PDF_TEXT', 'OCR']);
 export type InvoiceTextSource = z.output<typeof invoiceTextSourceSchema>;
 
 export const invoiceExtractionResponseV2Schema = z
-  .strictObject({
-    ...responseFields,
-    schemaVersion: z.literal('inv-schema-v1'),
-    textSource: invoiceTextSourceSchema.optional(),
-    parsed: invoiceParsedV2Schema.nullable(),
-  })
+  .discriminatedUnion('schemaVersion', [
+    z.strictObject({
+      ...responseFields,
+      schemaVersion: z.literal('inv-schema-v1'),
+      textSource: invoiceTextSourceSchema.optional(),
+      parsed: invoiceParsedV1Schema.nullable(),
+    }),
+    z.strictObject({
+      ...responseFields,
+      schemaVersion: z.literal('inv-schema-v2'),
+      textSource: invoiceTextSourceSchema.optional(),
+      parsed: invoiceParsedV2BodySchema.nullable(),
+    }),
+  ])
   .refine(parsedMatchesStatus, { message: 'parsed is present exactly when parseStatus is OK' });
 export type InvoiceExtractionResponseV2 = z.output<typeof invoiceExtractionResponseV2Schema>;
 export const aiServiceErrorV2Schema = z.strictObject({

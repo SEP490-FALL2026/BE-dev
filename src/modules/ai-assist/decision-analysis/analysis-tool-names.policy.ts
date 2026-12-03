@@ -52,11 +52,20 @@ export function quotesTool(
   allowsAnchor: (source: string, start: number, end: number) => boolean = () => true,
 ): boolean {
   const source = normalizedToolName(reason);
+  const marked = fold(reason, true)
+    .replace(/[\p{Pd}\s]+/gu, ' ')
+    .trim();
+  const aligned = marked.length === source.length;
   const quoted = normalizedToolName(quote);
   if (!quoted) return false;
   const anchors = names
     .filter((name) => normalizedToolName(name))
-    .flatMap((name) => [...source.matchAll(namePattern(name))]);
+    .flatMap((name) => {
+      const hasPrefix = /^(?:goi|ban) /u.test(normalizedToolName(name));
+      return [...source.matchAll(namePattern(name))].filter(
+        (match) => !hasPrefix || (aligned && keepsPlanPrefix(marked.slice(match.index, match.index + match[0].length))),
+      );
+    });
   for (let at = source.indexOf(quoted); at >= 0; at = source.indexOf(quoted, at + 1)) {
     if (
       anchors.some((name) => {

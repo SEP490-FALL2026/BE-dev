@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import { InvalidEmailError, normalizeEmail } from '../../core/email';
 import {
   assertProductionQueueBoard,
   assertProductionRedisPassword,
@@ -73,6 +74,11 @@ export interface EnvironmentVariables
   SMTP_PASSWORD: string;
   SMTP_FROM: string;
   SMTP_TLS: boolean;
+  MAIL_ALLOWED_RECIPIENTS: string;
+  MAIL_ALLOWED_RECIPIENT_DOMAINS: string;
+  EXCHANGE_RATE_SYNC_ENABLED: boolean;
+  EXCHANGE_RATE_JSON_URL: string;
+  EXCHANGE_RATE_XML_URL: string;
 }
 
 // Key order is the order Joi reports missing keys in, so it stays stable.
@@ -135,8 +141,73 @@ const environmentKeysSchema = Joi.object({
     otherwise: Joi.string().default('no-reply@localhost'),
   }),
   SMTP_TLS: Joi.boolean().default(false),
+  MAIL_ALLOWED_RECIPIENTS: Joi.string()
+    .trim()
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.string().trim().min(1).required(),
+      otherwise: Joi.string().trim().allow('').default(''),
+    }),
+  MAIL_ALLOWED_RECIPIENT_DOMAINS: Joi.string().trim().allow('').default(''),
+  EXCHANGE_RATE_SYNC_ENABLED: Joi.boolean().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.boolean().default(true),
+    otherwise: Joi.boolean().default(false),
+  }),
+  EXCHANGE_RATE_JSON_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('https://www.vietcombank.com.vn/api/exchangerates'),
+  EXCHANGE_RATE_XML_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx'),
 }).unknown(true);
 const environmentSchema = withRedisHostValidation(environmentKeysSchema);
+
+const LOCAL_SMTP_HOSTS = new Set(['localhost', '127.0.0.1', '::1', 'mailpit']);
+const DOMAIN_SHAPE = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i;
+
+function assertMailAllowlist(
+  result: Pick<
+    EnvironmentVariables,
+    | 'NODE_ENV'
+    | 'SMTP_HOST'
+    | 'SMTP_USER'
+    | 'SMTP_PASSWORD'
+    | 'MAIL_ALLOWED_RECIPIENTS'
+    | 'MAIL_ALLOWED_RECIPIENT_DOMAINS'
+  >,
+): void {
+  const smtpHost = result.SMTP_HOST.trim()
+    .toLowerCase()
+    .replace(/\.+$/, '')
+    .replace(/^\[([0-9a-f:]+)\]$/, '$1');
+  const requiresAllowlist =
+    result.NODE_ENV === 'production' ||
+    !LOCAL_SMTP_HOSTS.has(smtpHost) ||
+    Boolean(result.SMTP_USER) ||
+    Boolean(result.SMTP_PASSWORD);
+  if (requiresAllowlist && !result.MAIL_ALLOWED_RECIPIENTS) {
+    throw new EnvironmentValidationError(
+      'Environment validation failed: MAIL_ALLOWED_RECIPIENTS is required for production, external or authenticated SMTP',
+    );
+  }
+  try {
+    if (result.MAIL_ALLOWED_RECIPIENTS) result.MAIL_ALLOWED_RECIPIENTS.split(',').forEach(normalizeEmail);
+  } catch (error) {
+    if (!(error instanceof InvalidEmailError)) throw error;
+    throw new EnvironmentValidationError(
+      'Environment validation failed: MAIL_ALLOWED_RECIPIENTS must contain comma-separated email addresses',
+    );
+  }
+  if (
+    result.MAIL_ALLOWED_RECIPIENT_DOMAINS &&
+    result.MAIL_ALLOWED_RECIPIENT_DOMAINS.split(',').some((domain) => !DOMAIN_SHAPE.test(domain.trim()))
+  ) {
+    throw new EnvironmentValidationError(
+      'Environment validation failed: MAIL_ALLOWED_RECIPIENT_DOMAINS must contain comma-separated domains',
+    );
+  }
+}
 
 /** Validates the environment of the API, the worker and the recovery command. */
 export function validateEnvironment(input: Record<string, unknown>): EnvironmentVariables {
@@ -162,6 +233,7 @@ export function validateEnvironment(input: Record<string, unknown>): Environment
   }
 
   assertSecrets(result);
+  assertMailAllowlist(result);
 
   if (result.NODE_ENV === 'production') {
     assertNoDatabaseAdministrationCredentials(input);

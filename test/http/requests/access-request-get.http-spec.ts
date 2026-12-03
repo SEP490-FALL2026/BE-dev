@@ -14,6 +14,18 @@ const STEP_ID = '66666666-6666-4666-8666-666666666666';
 const TS = new Date('2026-11-21T00:00:00.000Z');
 
 const empRef = { employeeId: EMP_ID, employeeCode: 'EMP-01', fullName: 'Nguyen Van A' };
+const zeroVnd = { amount: '0', currency: 'VND' };
+const noPriceCostEstimate = {
+  label: 'NO_PRICE',
+  basis: 'NO_PRICE',
+  taxGroup: null,
+  preTax: zeroVnd,
+  tax: zeroVnd,
+  deductibleTax: zeroVnd,
+  nonDeductibleTax: zeroVnd,
+  estimatedCost: zeroVnd,
+  totalPayable: zeroVnd,
+};
 
 const baseRequestView = (over: Record<string, unknown> = {}) => ({
   id: REQ_ID,
@@ -95,7 +107,7 @@ const baseApprovalDetail = (over: Record<string, unknown> = {}) => ({
     budgetYear: 2026,
   },
   need: null,
-  cost: null,
+  cost: noPriceCostEstimate,
   termCost: null,
   assessment: null,
   decision: null,

@@ -112,8 +112,8 @@ const previewSchema = z.strictObject({
    * see what is left of a budget, never here (`S-3`). Null when nothing is priced by the month.
    */
   cost: costViewSchema.nullable(),
-  /** The estimated tax of a priced request; null with no price or no vendor. Never a budget figure. */
-  costEstimate: costEstimateSchema.nullable(),
+  /** The estimated tax of the request (always present; basis is NO_PRICE when unpriced and NOT_APPLICABLE for internal software). Never a budget figure. */
+  costEstimate: costEstimateSchema,
   /** Whether the request can go on to be decided as spend once the need is approved. */
   spendSubmission: z.enum(['NOT_NEEDED', 'ALLOWED', 'BLOCKED_UNTIL_PRICED']),
   chain: z.array(chainStepSchema),

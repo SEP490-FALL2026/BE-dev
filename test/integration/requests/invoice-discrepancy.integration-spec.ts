@@ -6,6 +6,7 @@ import {
   type InvoiceDiscrepancyReferral,
 } from '../../../src/modules/requests/public/requests.extension-points';
 import { InvoiceHarness } from '../../support/invoice-harness';
+import { signPurchaseInvoice } from '../../support/purchase-invoice-signing';
 import { PgRelay } from '../../support/pg-relay';
 import { dataStatements, QueryCounter } from '../../support/query-count';
 import { handOthersToSecondItAdmin } from '../../support/second-it-admin';
@@ -165,7 +166,8 @@ describe('cases of invoices that differ over PostgreSQL (integration; RC-1.1, T-
     return h.dataOf<PurchaseWire>(response).id;
   };
   const signed = async (id: string): Promise<string> => {
-    await purchases('post', `/${id}/confirmation`, h.finance).expect(201);
+    const res = await signPurchaseInvoice(h, id, h.finance);
+    expect(res.status).toBe(201);
 
     return id;
   };

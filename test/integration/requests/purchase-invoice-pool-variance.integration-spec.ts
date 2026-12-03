@@ -6,6 +6,7 @@ import { SharedPoolLineFactsService } from '../../../src/modules/budgets/shared-
 import { SharedPoolLineRepo } from '../../../src/modules/budgets/shared-pool-line/shared-pool-line.repo';
 import type { ApiAccount } from '../../support/api-accounts';
 import { InvoiceHarness } from '../../support/invoice-harness';
+import { signPurchaseInvoice } from '../../support/purchase-invoice-signing';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { handOthersToSecondItAdmin } from '../../support/second-it-admin';
 import { takeOwnerOff } from '../../support/shared-pool-subscription';
@@ -201,9 +202,9 @@ describe('K2 pool expected figures & SBF-11a variance over PostgreSQL (integrati
         })
         .expect(201),
     );
-    const confirmed = h.dataOf<PurchaseWire>(
-      await api('post', `/${periodPurchase.id}/confirmation`, h.finance).expect(201),
-    );
+    const confirmedRes = await signPurchaseInvoice(h, periodPurchase.id, h.finance);
+    expect(confirmedRes.status).toBe(201);
+    const confirmed = h.dataOf<PurchaseWire>(confirmedRes);
     expect(confirmed.poolExpected).toEqual({ amount: '10000000', currency: 'VND' });
     expect(confirmed.poolVariance).toEqual({ amount: '2200000', currency: 'VND' });
 
@@ -321,9 +322,9 @@ describe('K2 pool expected figures & SBF-11a variance over PostgreSQL (integrati
           })
           .expect(201),
       );
-      const confirmedK2 = h.dataOf<PurchaseWire>(
-        await api('post', `/${reqPurchase.id}/confirmation`, h.finance).expect(201),
-      );
+      const confirmedK2Res = await signPurchaseInvoice(h, reqPurchase.id, h.finance);
+      expect(confirmedK2Res.status).toBe(201);
+      const confirmedK2 = h.dataOf<PurchaseWire>(confirmedK2Res);
       expect(confirmedK2.poolExpected).toEqual({ amount: '333333', currency: 'VND' });
       expect(confirmedK2.poolVariance).toEqual({ amount: '0', currency: 'VND' });
 
@@ -345,9 +346,9 @@ describe('K2 pool expected figures & SBF-11a variance over PostgreSQL (integrati
           })
           .expect(201),
       );
-      const confirmedK1 = h.dataOf<PurchaseWire>(
-        await api('post', `/${k1Purchase.id}/confirmation`, h.finance).expect(201),
-      );
+      const confirmedK1Res = await signPurchaseInvoice(h, k1Purchase.id, h.finance);
+      expect(confirmedK1Res.status).toBe(201);
+      const confirmedK1 = h.dataOf<PurchaseWire>(confirmedK1Res);
       expect(confirmedK1.poolExpected).toBeNull();
       expect(confirmedK1.poolVariance).toBeNull();
     } finally {

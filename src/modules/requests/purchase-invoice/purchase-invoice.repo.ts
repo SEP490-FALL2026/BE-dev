@@ -83,6 +83,7 @@ export interface PurchaseInvoiceFilter {
   subscriptionId?: string;
   requestId?: string;
   serviceMonth?: BusinessDate;
+  confirmOverdue?: { overdue: boolean; cutoffUtc: Date };
 }
 
 /**
@@ -193,8 +194,8 @@ export class PurchaseInvoiceRepo {
    * in any case. The key is the expression of the unique index `purchase_invoices_number_open_normalized_key`, written the same way: the class of white space is
    * `[[:space:]]` and never a backslash class, which a JavaScript template would lose on the way.
    */
-  async numberIsOpen(tx: DbTx, organizationId: string, vendorId: string, number: string): Promise<boolean> {
-    const rows = await tx.$queryRaw<{ found: boolean }[]>`
+  async numberIsOpen(tx: DbTx | undefined, organizationId: string, vendorId: string, number: string): Promise<boolean> {
+    const rows = await (tx ?? this.prisma).$queryRaw<{ found: boolean }[]>`
       SELECT EXISTS (
         SELECT 1 FROM purchase_invoices
          WHERE organization_id = ${organizationId}::uuid
@@ -433,6 +434,14 @@ export class PurchaseInvoiceRepo {
           ...(filter.subscriptionId ? { subscriptionId: filter.subscriptionId } : {}),
           ...(filter.requestId ? { requestId: filter.requestId } : {}),
           ...(filter.serviceMonth ? { serviceMonth: toDateColumn(filter.serviceMonth) } : {}),
+          ...(filter.confirmOverdue
+            ? {
+                state: filter.state && filter.state !== 'SUBMITTED' ? { in: [] } : 'SUBMITTED',
+                submittedAt: filter.confirmOverdue.overdue
+                  ? { lt: filter.confirmOverdue.cutoffUtc }
+                  : { gte: filter.confirmOverdue.cutoffUtc },
+              }
+            : {}),
         },
       ],
     };
@@ -454,6 +463,14 @@ export class PurchaseInvoiceRepo {
   /** Whether the invoice may be read by the scope: the same rule as the list, for one id. */
   async readableBy(id: string, scope: PurchaseInvoiceScope): Promise<PurchaseInvoiceRow | null> {
     return this.prisma.purchaseInvoice.findFirst({ where: { AND: [{ id }, scopeWhere(scope)] } });
+  }
+
+  /** Submitted purchase-invoice rows of an organization ordered oldest-first, for the overdue confirmation sweeper (B12). */
+  listSubmitted(organizationId: string, tx?: DbTx): Promise<PurchaseInvoiceRow[]> {
+    return (tx ?? this.prisma).purchaseInvoice.findMany({
+      where: { organizationId, state: 'SUBMITTED' },
+      orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
+    });
   }
 
   /** The files of each invoice, in order, in one read. */
@@ -483,5 +500,30 @@ export class PurchaseInvoiceRepo {
     });
 
     return new Map(rows.flatMap((row) => (row.resubmissionOfId ? [[row.resubmissionOfId, row.id] as const] : [])));
+  }
+
+  findDecisionRecord(purchaseInvoiceId: string, tx?: DbTx) {
+    return (tx ?? this.prisma).purchaseInvoiceDecisionRecord.findUnique({ where: { purchaseInvoiceId } });
+  }
+
+  findExchangeRecord(purchaseInvoiceId: string, tx?: DbTx) {
+    return (tx ?? this.prisma).purchaseInvoiceExchangeRecord.findUnique({ where: { purchaseInvoiceId } });
+  }
+
+  createExchangeRecord(
+    tx: DbTx,
+    data: {
+      organizationId: string;
+      purchaseInvoiceId: string;
+      currency: string;
+      rate: Prisma.Decimal;
+      rateDate: Date;
+      source: 'RATE_TABLE' | 'MANUAL';
+      exchangeRateId: string | null;
+      netOriginalMinor: bigint;
+      cardFeeBp: number;
+    },
+  ) {
+    return tx.purchaseInvoiceExchangeRecord.create({ data });
   }
 }

@@ -21,6 +21,8 @@ export interface NewInvoiceReading {
   providerMode: AiProviderMode;
   attempt: 1 | 2;
   subscriptionId?: string;
+  requestId?: string;
+  licenseLotId?: string;
 }
 export type InvoiceReadingRecord = Omit<PurchaseInvoiceReading, 'fields'> & { fields: CheckedAiPayload | null };
 const liveStatuses = ['PENDING', 'RUNNING', 'COMPLETED', 'NOT_READABLE'];
@@ -51,7 +53,11 @@ export class InvoiceReadingRepo {
   }
 
   async insertPending(input: NewInvoiceReading, tx?: DbTx): Promise<InvoiceReadingRecord | null> {
-    const fields = input.subscriptionId ? JSON.stringify({ subscriptionId: input.subscriptionId }) : null;
+    const initial: Record<string, string> = {};
+    if (input.kind === 'SUBSCRIPTION' && input.subscriptionId) initial.subscriptionId = input.subscriptionId;
+    if (input.kind === 'REQUEST' && input.requestId) initial.requestId = input.requestId;
+    if (input.kind === 'LICENSE_LOT' && input.licenseLotId) initial.licenseLotId = input.licenseLotId;
+    const fields = Object.keys(initial).length > 0 ? JSON.stringify(initial) : null;
     await (tx ?? this.prisma)
       .$executeRaw`INSERT INTO purchase_invoice_readings (id, organization_id, document_id, requested_by_app_user_id, kind, provider_mode, attempt, not_before, status, fields)
       VALUES (${randomUUID()}::uuid, ${input.organizationId}::uuid, ${input.documentId}::uuid, ${input.requestedByAppUserId}::uuid, ${input.kind}, ${input.providerMode}::"AiProviderMode", ${input.attempt}::smallint, ${notBeforeSql(input.attempt)}, 'PENDING', ${fields}::jsonb)

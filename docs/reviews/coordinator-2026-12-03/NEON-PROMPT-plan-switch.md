@@ -1,4 +1,4 @@
-# Prompt code — gói "Đổi gói của một người: GH-4 + thay cho + tự mở thu hồi" (plan-switch, SPEC/PLAN 2.1)
+# Prompt code — gói "Đổi gói của một người: GH-4 + thay cho + tự mở thu hồi" (plan-switch, SPEC/PLAN 2.2)
 
 > **Người làm: Owner (qua Neon)**
 
@@ -20,9 +20,9 @@ Tài liệu **chỉ có trên nhánh `origin/docs/specs-2026-12-03`**, không c�
 Đường dẫn dưới tính từ `docs/reviews/` của nhánh docs:
 
 1. `coordinator-2026-12-03/DECISIONS.md` mục "Owner chốt 03/12 — đổi gói cùng phần mềm".
-2. `plan-switch-2026-12-03/SPEC.md` **2.1**: GH-4 (§3.1), cột mới (§3.2), cấp xong ⟹ thu hồi + thứ tự khóa + chính sách lỗi (§3.3), cùng thuê bao (§3.4), quyền theo vai (§3.6), tiền (§4),
+2. `plan-switch-2026-12-03/SPEC.md` **2.2**: GH-4 (§3.1), cột mới (§3.2), cấp xong ⟹ thu hồi + thứ tự khóa + chính sách lỗi (§3.3), cùng thuê bao (§3.4), quyền theo vai (§3.6), tiền (§4),
    API + mã lỗi (§5), migration (§6), thông báo/Audit (§7), seed (§8), AC-1…AC-20 (§11).
-3. `plan-switch-2026-12-03/PLAN.md` **2.1**: Global Constraints, Review Focus, T1…T10, CK-1…CK-3.
+3. `plan-switch-2026-12-03/PLAN.md` **2.2**: Global Constraints, Review Focus, T1…T10, CK-1…CK-3.
 4. `plan-switch-2026-12-03/OPEN-QUESTIONS.md` (Owner chốt 03/12), `REVIEW-opus.md` (đủ, gồm "Lượt 2"), `REVIEW-APPLIED.md`, `RESEARCH.md` (§1–§2, để hiểu vì sao).
 5. Skill: `superpowers:executing-plans`, `superpowers:test-driven-development`, `agent-skills:incremental-implementation`, `superpowers:systematic-debugging` khi đỏ lạ,
    `superpowers:verification-before-completion`; migration theo `/create-migration`; kiểm nhanh theo skill `be-quick-check`. Không dùng Claude Code thì đọc tay
@@ -57,7 +57,7 @@ Tài liệu **chỉ có trên nhánh `origin/docs/specs-2026-12-03`**, không c�
 - **Điểm dễ sai (đọc kỹ SPEC):** tìm bản ghi sống bằng API **đi tới** `liveSuccessorOf` (không dùng `listRightChainsOf` — đi lùi), trả bản ghi cuối chuỗi `valid_until IS NULL` **kể cả `valid_from` tương lai**
   (gia hạn thuê bao ghi trước kỳ); khóa người thụ hưởng + tác vụ thu hồi của bản ghi sống ở móc **`beforeLock`** của `ProvisioningService.complete` (trước khi tác vụ cấp bị khóa; mẫu `claim`) —
   **không** khóa trong `ProvisioningGrantCompletion.write` (T5a) — không giữ được thứ tự này thì **dừng và báo**, không tự chuyển sang job sau commit; bảng chính sách lỗi `openRevocation` SPEC §3.3; Request tiếp tục trễ
-  (`redirect`, có `toleratedSeatId`) không bị GH-4; Người duyệt chi gửi được Request (chỉ Super Admin bị chặn); T6 so đích với **mọi** bản ghi chuỗi đi tới còn giữ;
+  (`redirect`, có `toleratedSeatId`) không bị GH-4; Người duyệt chi **không** gửi Request (422 `REQUEST_PARTY.INELIGIBLE`, cổng có sẵn — không nới); T6 so đích với **mọi** bản ghi chuỗi đi tới còn giữ;
   `NOT_GRANTED` đọc qua `LicensingApi.hasPendingGrantTask`; dùng đúng `k1PaidThroughOn` (`src/core/term-limit.ts:282-292`) và `addWorkingDays` (`src/core/working-days.ts:29`).
 
 ## Kiểm tra

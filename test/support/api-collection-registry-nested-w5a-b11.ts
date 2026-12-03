@@ -8,8 +8,39 @@ const bounds = [
   ],
   [
     'purchaseInvoiceReadingGet#reading.result.checks',
+    6,
+    'The deterministic invoice policy carries six possible checks (including tax total and tax rate checks).',
+  ],
+  [
+    'purchaseInvoiceReadingGet#reading.result.taxLines',
+    3,
+    'The inv-schema-v2 contract permits up to three tax lines per invoice.',
+  ],
+  ['purchaseInvoiceReadingGet#reading.prefill.layout', 9, 'Invoice layout tags are bounded to the nine values D0..D8.'],
+  [
+    'purchaseInvoiceReadingGet#reading.prefill.cells.{}.reasons',
+    12,
+    'Prefill cell reasons are bounded to max(12) by prefillCellSchema.',
+  ],
+  [
+    'purchaseInvoiceReadingGet#reading.prefill.missing',
+    11,
+    'Prefill missing field names are bounded to the 11 prefill fields.',
+  ],
+  [
+    'purchaseInvoiceReadingGet#reading.prefill.lines',
+    10,
+    'Prefill classified lines mirror the extraction cap of ten lines.',
+  ],
+  [
+    'purchaseInvoiceReadingGet#reading.prefill.taxes',
     4,
-    'The deterministic invoice policy carries four possible checks.',
+    'Prefill classified taxes are bounded to max(4) by invoicePrefillSchema.',
+  ],
+  [
+    'purchaseInvoiceReadingGet#reading.prefill.warnings',
+    10,
+    'Prefill warnings are bounded to max(10) by invoicePrefillSchema.',
   ],
 ] as const;
 

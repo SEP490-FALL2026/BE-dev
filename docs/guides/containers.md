@@ -65,8 +65,12 @@ fails takes its copy back (P28-11). The one case that can leave a copy under `do
 database that cannot even be read after that failure: compare `documents/` with `document_attachments.final_object_key`
 before deleting anything there by hand.
 Authentication also requires AUTH_ACCESS_TOKEN_SECRET and AUTH_THROTTLE_PEPPER;
-invitation delivery requires HTTPS APP_PUBLIC_URL, OUTBOX_PAYLOAD_KEY (base64 of 32 bytes), OUTBOX_PAYLOAD_KEY_ID,
+invitation and invoice-signing delivery requires HTTPS APP_PUBLIC_URL, OUTBOX_PAYLOAD_KEY (base64 of 32 bytes), OUTBOX_PAYLOAD_KEY_ID,
 SMTP_HOST, SMTP_FROM and SMTP_TLS=true, plus the provider's port/auth settings.
+On the VPS, keep Resend (`SMTP_HOST=smtp.resend.com`, sender on `@novaproj.site` with SPF/DKIM already verified; no Mailpit on VPS).
+Set `MAIL_ALLOWED_RECIPIENTS` (comma-separated exact demo mailboxes, e.g. `NV-FIN1` and `NV-ITA2`) in `.env.app` **before** running any API, worker, or CLI command — it is required whenever `SMTP_HOST` is external or authenticated, or in production, and any other recipient (including `@saoviet.example`) is cancelled as `RECIPIENT_NOT_ALLOWED` before SMTP delivery.
+Optionally set `EXCHANGE_RATE_SYNC_ENABLED` (default on in production, off in test/seed) and `EXCHANGE_RATE_JSON_URL` / `EXCHANGE_RATE_XML_URL` (defaults point to Vietcombank public endpoints).
+Always deploy `api` and `worker` from the **same image** so the worker recognizes every newly added email template.
 The license key vault requires LICENSE_KEY_VAULT_KEY (base64 of 32 bytes, never the same bytes as OUTBOX_PAYLOAD_KEY or
 any previous key of either purpose, however written; standard padded base64 only, SEC-05),
 LICENSE_KEY_VAULT_KEY_ID and LICENSE_KEY_FINGERPRINT_PEPPER; LICENSE_KEY_VAULT_PREVIOUS_KEYS (`id:base64` pairs) keeps

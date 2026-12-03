@@ -161,6 +161,33 @@ function relationToolNames(
   return names.filter((name) => !ambiguous.has(normalizedToolName(name)));
 }
 
+// A fact that names only an application (no held plan) cannot be told apart from the requested software when both
+// carry the same name, so a reason that merely names the requested tool says nothing about the department's tool.
+function repeatsRequestedApplication(fact: WireFact, context: AnalysisContextV2): boolean {
+  if (fact.code === 'SAME_GROUP_HELD' || heldPlanOf(fact.label) !== undefined) return false;
+  const request = context.requests.find((item) => item.ref === fact.requestRef);
+  return (
+    request !== undefined && normalizedToolName(toolNamesOf(fact.label)[0]) === normalizedToolName(request.softwareName)
+  );
+}
+
+function checkedRelation(
+  value: AnalysisParsedV2['relations'][string],
+  fact: WireFact,
+  context: AnalysisContextV2,
+  reason: string,
+  factPeople?: ReadonlyMap<string, string>,
+): AnalysisParsedV2['relations'][string] | null {
+  if (value.relation === 'CONSISTENT' && repeatsRequestedApplication(fact, context))
+    return { relation: 'SILENT', quote: null };
+  return correctedRelation(
+    value,
+    reason,
+    relationToolNames(fact, context, factPeople),
+    fact.code === 'SAME_GROUP_HELD',
+  );
+}
+
 export function postCheck(
   context: AnalysisContextV2,
   result: unknown,
@@ -184,11 +211,12 @@ export function postCheck(
   for (const task of context.relationTasks) {
     const fact = context.facts.find((entry) => entry.id === task.factId);
     if (!fact) continue;
-    const checked = correctedRelation(
+    const checked = checkedRelation(
       parsed.relations[task.key],
+      fact,
+      context,
       reasons.get(task.requestRef) ?? '',
-      relationToolNames(fact, context, factPeople),
-      fact.code === 'SAME_GROUP_HELD',
+      factPeople,
     );
     if (checked) relations[task.key] = checked;
   }

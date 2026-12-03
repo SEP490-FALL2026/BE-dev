@@ -5,6 +5,7 @@ import type { LicenseLotApi } from '../../catalog/public/license-lot.api';
 import type { LicensingApi } from '../../licensing/public/licensing.api';
 import type { GrantRequestGateHook } from '../../licensing/public/licensing.extension-points';
 import type { GrantOutcomeFacts } from '../../licensing/public/licensing.types';
+import type { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
@@ -97,6 +98,10 @@ function build(
       findById: jest.fn().mockResolvedValue(null),
       findByIds: jest.fn().mockResolvedValue([]),
     } as unknown as AccessRequestRepo,
+    {
+      getValuesAt: jest.fn().mockResolvedValue([2]),
+      getNonWorkingDates: jest.fn().mockResolvedValue(new Set()),
+    } as unknown as OperatingParametersApi,
   );
   const gate = new AccessRequestGrantGate(
     { lockById, setGrantOutcome } as unknown as AccessRequestRepo,

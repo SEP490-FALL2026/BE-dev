@@ -125,6 +125,8 @@ describe('a row of the queue of the spending approver (US-06-01 AC-1)', () => {
 });
 
 describe('the spend step of one request and what surrounds it (US-06-01 AC-3, AC-9, AC-10, AC-14)', () => {
+  const z = { amount: '0', currency: 'VND' };
+  const zc = { preTax: z, tax: z, deductibleTax: z, nonDeductibleTax: z, estimatedCost: z, totalPayable: z };
   const facts = (extra: Record<string, unknown> = {}): DetailFacts =>
     ({
       requestId: 'req-1',
@@ -161,7 +163,7 @@ describe('the spend step of one request and what surrounds it (US-06-01 AC-3, AC
       ],
       person,
       center: { id: 'cc-1', code: 'CC-01' },
-      cost: null,
+      cost: { label: 'NO_PRICE', basis: 'NO_PRICE', taxGroup: null, ...zc },
       budgetSnapshot: null,
       nextYearBudget: null,
       annualVendorAmount: null,
@@ -199,7 +201,7 @@ describe('the spend step of one request and what surrounds it (US-06-01 AC-3, AC
     const wire = approvalDetailOf(facts({ termCost }));
 
     expect(wire.termCost).toEqual(termCost);
-    expect(wire.cost).toBeNull();
+    expect(wire.cost).toMatchObject({ basis: 'NO_PRICE', label: 'NO_PRICE', taxGroup: null });
   });
 
   it('QĐ-111al: carries the budget of the year after beside the budget snapshot, as it is given', () => {

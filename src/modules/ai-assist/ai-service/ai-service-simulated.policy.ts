@@ -1,5 +1,5 @@
 import { decodeSimInvoiceMarker } from '../../../core/simulated-invoice-marker';
-import { invoiceParsedV2Schema } from './ai-contract-v2.types';
+import { invoiceParsedV1Schema, invoiceParsedV2BodySchema } from './ai-contract-v2.types';
 import type {
   AccessRequestAnalysisRequestV2,
   AccessRequestAnalysisResponseV2,
@@ -73,6 +73,38 @@ export function simulatedAnalysisAnswer(
   };
 }
 
+function resolveSimulatedInvoice(
+  marker: ReturnType<typeof decodeSimInvoiceMarker>,
+):
+  | { schemaVersion: 'inv-schema-v1'; parsed: ReturnType<typeof invoiceParsedV1Schema.parse> }
+  | { schemaVersion: 'inv-schema-v2'; parsed: ReturnType<typeof invoiceParsedV2BodySchema.parse> } {
+  if (marker?.outcome === 'OK') {
+    const markedV2 = invoiceParsedV2BodySchema.safeParse(marker.parsed);
+    if (markedV2.success) return { schemaVersion: 'inv-schema-v2', parsed: markedV2.data };
+    const markedV1 = invoiceParsedV1Schema.safeParse(marker.parsed);
+    if (markedV1.success) return { schemaVersion: 'inv-schema-v1', parsed: markedV1.data };
+  }
+  return {
+    schemaVersion: 'inv-schema-v2',
+    parsed: {
+      sourceText: '',
+      textTruncated: false,
+      pageCount: 1,
+      header: {
+        vendorInvoiceNumber: null,
+        issuedOn: null,
+        sellerName: null,
+        currency: null,
+        subtotal: null,
+        taxTotal: null,
+        total: null,
+        taxLines: [],
+      },
+      lines: [],
+    },
+  };
+}
+
 export function simulatedInvoiceAnswer(
   request: InvoiceExtractionRequestV2,
   elapsedMs: number,
@@ -80,29 +112,15 @@ export function simulatedInvoiceAnswer(
   const marker = decodeSimInvoiceMarker(Buffer.from(request.document.contentBase64, 'base64'));
   if (marker?.outcome === 'UNAVAILABLE') throw new AiServiceUnavailableError(null, null);
   if (marker?.outcome === 'UNREADABLE') throw new AiServiceDocumentUnreadableError();
-  const marked = marker?.outcome === 'OK' ? invoiceParsedV2Schema.safeParse(marker.parsed) : null;
-  const parsed = marked?.data ?? {
-    sourceText: '',
-    textTruncated: false,
-    pageCount: 1,
-    header: {
-      vendorInvoiceNumber: null,
-      issuedOn: null,
-      sellerName: null,
-      currency: null,
-      subtotal: null,
-      taxTotal: null,
-      total: null,
-    },
-    lines: [],
-  };
-  return {
+  const resolved = resolveSimulatedInvoice(marker);
+  const base = {
     ...simulatedV2Envelope(request.invocationId, elapsedMs),
-    schemaVersion: 'inv-schema-v1',
-    textSource: request.document.mediaType === 'application/pdf' ? 'PDF_TEXT' : 'OCR',
-    parsed,
-    rawResponse: JSON.stringify(parsed),
+    textSource: request.document.mediaType === 'application/pdf' ? ('PDF_TEXT' as const) : ('OCR' as const),
+    rawResponse: JSON.stringify(resolved.parsed),
   };
+  return resolved.schemaVersion === 'inv-schema-v1'
+    ? { ...base, schemaVersion: 'inv-schema-v1', parsed: resolved.parsed }
+    : { ...base, schemaVersion: 'inv-schema-v2', parsed: resolved.parsed };
 }
 
 function simulatedV2Envelope(invocationId: string, elapsedMs: number) {

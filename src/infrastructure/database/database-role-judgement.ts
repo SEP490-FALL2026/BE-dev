@@ -46,6 +46,12 @@ export const RUNTIME_TABLE_EXCEPTIONS: Readonly<Record<string, readonly string[]
   request_tickets: ['INSERT', 'SELECT'],
   // Reply notes on resubmission (QĐ-114q, QĐ-116f): append-only (its trigger refuses UPDATE/DELETE first).
   access_request_replies: ['INSERT', 'SELECT'],
+  // Exchange rates are immutable history; signing decision and exchange records are append-only evidence.
+  exchange_rates: ['INSERT', 'SELECT'],
+  purchase_invoice_decision_records: ['INSERT', 'SELECT'],
+  purchase_invoice_exchange_records: ['INSERT', 'SELECT'],
+  // Signing challenges are never deleted; updates only advance attempts or set one terminal timestamp.
+  purchase_invoice_signing_challenges: ['INSERT', 'SELECT', 'UPDATE'],
 };
 
 /** Sequence privileges the runtime role holds on every sequence of `public`: drawing numbers (`nextval`) and `currval`. */

@@ -72,7 +72,7 @@ export class AssignmentDepartmentRepo {
     pairs: readonly { departmentId: string; planIds: readonly string[]; memberIds: readonly string[] }[],
     day: BusinessDate,
     tx?: DbTx,
-  ): Promise<Map<string, string[]>> {
+  ): Promise<Map<string, Map<string, string[]>>> {
     if (pairs.length === 0) return new Map();
     const date = toDateColumn(day);
     const rows = await (tx ?? this.prisma).licenseAssignment.findMany({
@@ -91,20 +91,27 @@ export class AssignmentDepartmentRepo {
           },
         ],
       },
-      select: { planId: true, owningDepartmentId: true, employeeId: true },
+      select: { id: true, planId: true, owningDepartmentId: true, employeeId: true },
       distinct: ['planId', 'owningDepartmentId', 'employeeId'],
       orderBy: { planId: 'asc' },
     });
     const departmentByMember = new Map(pairs.flatMap((pair) => pair.memberIds.map((id) => [id, pair.departmentId])));
-    const plansByDepartment = new Map<string, Set<string>>();
+    const holdersByDepartment = new Map<string, Map<string, Set<string>>>();
     for (const row of rows) {
       const departmentId =
         row.owningDepartmentId ?? (row.employeeId ? departmentByMember.get(row.employeeId) : undefined);
       if (departmentId === undefined) continue;
-      const plans = plansByDepartment.get(departmentId) ?? new Set<string>();
-      plans.add(row.planId);
-      plansByDepartment.set(departmentId, plans);
+      const byPlan = holdersByDepartment.get(departmentId) ?? new Map<string, Set<string>>();
+      const holders = byPlan.get(row.planId) ?? new Set<string>();
+      holders.add(row.employeeId ?? `dept-seat:${row.id}`);
+      byPlan.set(row.planId, holders);
+      holdersByDepartment.set(departmentId, byPlan);
     }
-    return new Map([...plansByDepartment].map(([departmentId, plans]) => [departmentId, [...plans]]));
+    return new Map(
+      [...holdersByDepartment].map(([departmentId, byPlan]) => [
+        departmentId,
+        new Map([...byPlan].map(([planId, holders]) => [planId, [...holders]])),
+      ]),
+    );
   }
 }

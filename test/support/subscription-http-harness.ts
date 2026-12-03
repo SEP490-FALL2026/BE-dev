@@ -44,7 +44,7 @@ export interface SubscriptionWire {
     deductibleTaxAmount: string;
     nonDeductibleTaxAmount: string;
     estimatedCost: string;
-  } | null;
+  };
   updatedAt: string;
 }
 

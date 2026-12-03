@@ -325,7 +325,7 @@ export class LicensingApi {
     pairs: readonly { departmentId: string; planIds: readonly string[] }[],
     day: BusinessDate,
     tx?: DbTx,
-  ): Promise<Map<string, string[]>> {
+  ): Promise<Map<string, Map<string, string[]>>> {
     return this.assignments.departmentEquivalentsOf(pairs, day, tx);
   }
 

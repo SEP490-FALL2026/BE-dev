@@ -9,7 +9,17 @@ describe('AuditApi', () => {
   const readSince = jest.fn().mockResolvedValue([]);
   const firstAfterField = jest.fn().mockResolvedValue('SHARED');
   const pageOfResources = jest.fn().mockResolvedValue({ rows: [], total: 0 });
-  const service = new AuditApi({ insert, countByAction, readSince, firstAfterField, pageOfResources });
+  const latestActionAt = jest.fn().mockResolvedValue(null);
+  const recentOrganizationActions = jest.fn().mockResolvedValue([]);
+  const service = new AuditApi({
+    insert,
+    countByAction,
+    readSince,
+    firstAfterField,
+    pageOfResources,
+    latestActionAt,
+    recentOrganizationActions,
+  });
   const tx = {} as DbTx;
   const base: AuditEventInput = {
     organizationId: '11111111-1111-4111-8111-111111111111',

@@ -81,11 +81,13 @@ export class AccessRequestGrantGate implements GrantRequestGate, OnModuleInit {
     if (!request) return { status: 'NOT_FOUND' };
     const answer = grantAnswerFor(request, employeeId);
     if (answer.status !== 'GRANTABLE') return answer;
+    const dueOn = await this.settlement.grantDueOnFor(tx, request);
+    const grantable = { ...answer, ...(dueOn ? { grantDueOn: dueOn } : {}) };
     // A request for a group is carried out for one person at a time: the line of the person is what is claimed.
     if (request.type === 'GROUP_GRANT') {
       await this.group.claim(tx, request, answer.employeeId);
 
-      return answer;
+      return grantable;
     }
 
     await this.repo.setState(tx, request.id, 'EXECUTING');
@@ -95,7 +97,7 @@ export class AccessRequestGrantGate implements GrantRequestGate, OnModuleInit {
       to: 'EXECUTING',
     });
 
-    return answer;
+    return grantable;
   }
 
   reportRightReplaced(

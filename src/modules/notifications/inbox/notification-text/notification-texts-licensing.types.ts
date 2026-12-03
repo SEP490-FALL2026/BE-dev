@@ -293,6 +293,18 @@ export const LICENSING_TEXTS = {
         'Finance returned your purchase invoice {linkKind:enum}, service month {servicePeriodMonth}. Open it to read the reason, fix it and submit it again.',
     },
   },
+  PURCHASE_INVOICE_CONFIRM_OVERDUE: {
+    vi: {
+      title: 'Hóa đơn chờ ký quá hạn',
+      message:
+        'Hóa đơn mua hàng {linkKind:enum} kỳ {servicePeriodMonth} đã quá hạn ký xác nhận chi ({dueOn:date}). Vui lòng đối chiếu và ký hoặc trả lại.',
+    },
+    en: {
+      title: 'Purchase invoice overdue for signing',
+      message:
+        'Purchase invoice {linkKind:enum}, service month {servicePeriodMonth}, is overdue for confirmation ({dueOn:date}). Please reconcile and confirm or return it.',
+    },
+  },
   DEPARTMENT_SOFTWARE_PROPOSED: {
     vi: {
       title: 'Có đề xuất thêm phần mềm cho phòng',
