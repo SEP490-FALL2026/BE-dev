@@ -69,7 +69,7 @@ describe('ParameterChangeService & setParameterBodySchema (W6-10)', () => {
         .fn()
         .mockResolvedValue([
           view,
-          { ...view, key: 'BUDGET_RESERVE_DEFAULT_PERCENT', group: 'BUDGET', value: 15, default: 10 },
+          { ...view, key: 'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT', group: 'BUDGET', value: 15, default: 5 },
         ]),
     } as unknown as OperatingParametersApi;
     const organizationReads = {
@@ -137,12 +137,12 @@ describe('ParameterChangeService & setParameterBodySchema (W6-10)', () => {
   it('E: lets Finance change a Finance-owned parameter with reason', async () => {
     const { service, replaceCurrent, auditRecord, tx } = makeHarness();
 
-    await service.set(FINANCE, 'BUDGET_RESERVE_DEFAULT_PERCENT', 15, 'Annual reserve policy');
+    await service.set(FINANCE, 'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT', 15, 'Annual reserve policy');
 
     expect(replaceCurrent).toHaveBeenCalledWith(
       tx,
       expect.objectContaining({
-        key: 'BUDGET_RESERVE_DEFAULT_PERCENT',
+        key: 'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT',
         value: 15,
         changedBy: FINANCE.appUserId,
         reason: 'Annual reserve policy',

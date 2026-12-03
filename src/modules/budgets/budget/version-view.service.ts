@@ -3,13 +3,7 @@ import { Page, pageOf } from '../../../core/application/pagination';
 
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { BudgetCostCenterNotFoundError, BudgetVersionNotFoundError } from './budget.errors';
-import {
-  belowCarriedOver,
-  carriedOverShortfall,
-  defaultReserveOf,
-  versionWaitingReason,
-  type VersionStateName,
-} from './budget.policy';
+import { belowCarriedOver, carriedOverShortfall, versionWaitingReason, type VersionStateName } from './budget.policy';
 import { BudgetFactsService } from './budget-facts.service';
 import { DecisionRepo, type DecisionRecord } from './decision.repo';
 import { CarriedOverContributions } from '../public/budgets.extension-points';
@@ -72,8 +66,6 @@ export class VersionViewService {
       ...[...latest.values()].map((decision) => decision.decidedByEmployeeId),
     ]);
     const carriedOver = await this.carriedOverOf(versions);
-    // The reserve the default share of the organization gives, which a reserve that differs from asks its reason when sent.
-    const defaultPercent = await this.facts.reserveDefaultPercent();
 
     return Promise.all(
       versions.map(async (version) => {
@@ -92,8 +84,6 @@ export class VersionViewService {
           base: money(version.baseMinor),
           reserve: money(version.reserveMinor),
           reservePercent: version.reservePercent,
-          defaultReserve:
-            version.reservePercent === null ? null : money(defaultReserveOf(version.baseMinor, defaultPercent)),
           carriedOverNextYear: money(carriedOver(version)),
           belowCarriedOver: belowCarriedOver(version, carriedOver(version)),
           carriedOverShortfall: money(carriedOverShortfall(version, carriedOver(version))),

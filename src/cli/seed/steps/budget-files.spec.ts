@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import type { DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
 import { fakeBm10Template } from './bm10-template.fake';
-import { fitLines, proposalFile, reservePercentOf, versionFile } from './budget-files';
+import { fitLines, proposalFile, versionFile } from './budget-files';
 
 /** A client that answers by "METHOD path" and remembers what it was asked. */
 function fakeContext(answers: Record<string, unknown>, bytes?: Uint8Array) {
@@ -28,34 +28,43 @@ function fakeContext(answers: Record<string, unknown>, bytes?: Uint8Array) {
   return { ctx, asked };
 }
 
-const parameters = {
-  items: [
-    { key: 'OTHER', value: 1 },
-    { key: 'BUDGET_RESERVE_DEFAULT_PERCENT', value: 10 },
-  ],
-};
+describe('the share of reserve the files state (budget-lite H1)', () => {
+  it('is the seed own share: the system has no default, and no operating parameter is read', async () => {
+    const { ctx, asked } = fakeContext({}, await fakeBm10Template());
 
-describe('the default share of reserve the files state', () => {
-  it('is read from the operating parameters once in a run, as the Super Admin', async () => {
-    const { ctx, asked } = fakeContext({ 'GET /operating-parameters': parameters });
+    const file = await proposalFile(ctx, 'cuong.le@saoviet.example', { department: 'ENG', amount: '600000000' }, 2026);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(Buffer.from(file.bytes) as unknown as ExcelJS.Buffer);
 
-    await expect(reservePercentOf(ctx)).resolves.toBe(10);
-    await expect(reservePercentOf(ctx)).resolves.toBe(10);
-    expect(asked).toEqual(['GET /operating-parameters']);
+    expect(asked.filter((question) => question.includes('operating-parameters'))).toEqual([]);
+    expect(JSON.stringify(book.worksheets[0].getSheetValues())).toContain('Dự phòng đề xuất (10 %)');
   });
 
-  it('is never guessed: a parameter without a number is a failure', async () => {
-    const { ctx } = fakeContext({
-      'GET /operating-parameters': { items: [{ key: 'BUDGET_RESERVE_DEFAULT_PERCENT', value: null }] },
-    });
+  it('writes the share the agreed reserve is of the agreed base into the file of a version', async () => {
+    const version = {
+      costCenter: { code: 'CC-FIN' },
+      year: 2026,
+      number: 1,
+      proposalId: null,
+      base: { amount: '48000000' },
+      reserve: { amount: '3600000' },
+      reservePercent: null,
+      reserveReason: null,
+      baseReason: null,
+    };
+    const { ctx } = fakeContext({ 'GET /budget-versions/v-1': { version } });
 
-    await expect(reservePercentOf(ctx)).rejects.toThrow(/BUDGET_RESERVE_DEFAULT_PERCENT/);
+    const file = await versionFile(ctx, 'ngoc.phan@saoviet.example', 'v-1', 'phien-ban-FIN-2026.xlsx');
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(Buffer.from(file.bytes) as unknown as ExcelJS.Buffer);
+
+    expect(JSON.stringify(book.worksheets[0].getSheetValues())).toContain('7.5');
   });
 });
 
 describe('the BM-10 a head sends', () => {
-  it('is the template the head downloads, in the name of the head, with the lines of the fixture and the share read from the API', async () => {
-    const { ctx, asked } = fakeContext({ 'GET /operating-parameters': parameters }, await fakeBm10Template());
+  it('is the template the head downloads, in the name of the head, with the lines of the fixture and the share of the seed', async () => {
+    const { ctx, asked } = fakeContext({}, await fakeBm10Template());
     const file = await proposalFile(ctx, 'cuong.le@saoviet.example', { department: 'ENG', amount: '600000000' }, 2026);
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(Buffer.from(file.bytes) as unknown as ExcelJS.Buffer);
@@ -79,12 +88,11 @@ describe('the file Finance attaches to a version', () => {
       proposalId: 'p-1',
       base: { amount: '48000000' },
       reserve: { amount: '4800000' },
-      reservePercent: 10,
+      reservePercent: null,
       reserveReason: null,
       baseReason: null,
     };
     const { ctx, asked } = fakeContext({
-      'GET /operating-parameters': parameters,
       'GET /budget-versions/v-1': { version },
       'GET /budget-proposals/p-1': { proposal: { requestedAmount: { amount: '50000000' } } },
     });

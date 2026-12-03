@@ -19,7 +19,7 @@ export interface FigureFacts {
   baseMinor: bigint;
   reserveMinor: bigint;
   totalMinor: bigint;
-  /** Why the reserve is not the default share of the base. */
+  /** The note on the reserve, when Finance gave one. */
   reserveReason: string | null;
   /** Why Finance moved the base (`QĐ-100v`). */
   baseReason?: string | null;
