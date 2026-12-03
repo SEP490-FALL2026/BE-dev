@@ -159,8 +159,14 @@ describe('the cap of the reserve on the first check of a request (integration, r
     const { u } = await unit();
     const a = await waitingOnApprover(u);
 
-    await h.decideSpend(a, { decision: 'APPROVE' }, h.deciderOf()).expect(200);
+    const approved = await h.decideSpend(a, { decision: 'APPROVE' }, h.deciderOf()).expect(200);
 
+    // The request screen has no spend block once approved; the approver and Finance still read what the first check took.
+    const kept = { reserveDraw: dong(2 * M), reserveDrawCap: dong(4 * M) };
+    expect(
+      h.dataOf<{ spendApproval: { budgetSnapshot: object } }>(approved).spendApproval.budgetSnapshot,
+    ).toMatchObject(kept);
+    expect(h.dataOf<{ budgetCheck: object }>(await h.checkOf(a).expect(200)).budgetCheck).toMatchObject(kept);
     expect(await lastCheck(a)).toEqual({
       trigger: 'SPEND_DECISION',
       outcome: 'USES_RESERVE',
@@ -172,7 +178,6 @@ describe('the cap of the reserve on the first check of a request (integration, r
       [a],
     );
     expect(committed.rows).toEqual([{ amount_minor: String(12 * M) }]);
-    expect(await shown(a, u.head.account)).toEqual([dong(2 * M), dong(4 * M)]);
   });
 
   it('AC-7 case i: the decision still refuses what is over the reserve', async () => {

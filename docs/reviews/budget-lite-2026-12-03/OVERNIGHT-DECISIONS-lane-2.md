@@ -70,6 +70,9 @@ Mỗi mục: quyết định, lý do, cách lùi. **Cần Owner** = đụng các
 - CI lane A đầu tiên đỏ `ops:seed reruns` (`EXCLUDED` 22 thay 20, `INACTIVE` 3 thay 5). Lane B (chỉ B1, không có code lane A) đỏ **đúng y hệt** ở lần chạy đầu của run
   `47070644218` rồi xanh khi chạy lại ⟹ flaky có sẵn (nợ test đã ghi), chạy lại job, không sửa kỳ vọng.
 
+- **Bổ sung:** cùng lỗi, cùng số, ở `feat/budget-lite-b2` (run `47079153139` và `47080527321`) và `feat/budget-lite-c` (run `47079779898`, không có code B1 hay A) ⟹ lỗi có
+  sẵn của `seed-rerun` ngày 03/12, ngoài phạm vi lane A. Điều phối/J xử lý.
+
 ## Điểm nhỏ review để lại (không sửa)
 
 - `request-single-characterization`: Request Miro bị chặn vì trần thay vì `OVER_RESERVE`; test chỉ khẳng định `BLOCKED`.
