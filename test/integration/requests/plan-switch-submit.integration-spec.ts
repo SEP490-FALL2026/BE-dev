@@ -11,9 +11,14 @@ describe('plan-switch submit, preview & concurrency (integration, PostgreSQL)', 
   let boss: Person;
   let emp1: Person;
   let emp2: Person;
+  let emp3: Person;
+  let emp4: Person;
   let planPlus: string;
+  let planPlusK1: string;
+  let planPlusK1Name: string;
   let planTeam: string;
   let subPlus: string;
+  let subPlusK1: string;
 
   beforeAll(async () => {
     await h.start();
@@ -23,6 +28,8 @@ describe('plan-switch submit, preview & concurrency (integration, PostgreSQL)', 
     boss = await h.staff(exec, 'PSX-C1');
     emp1 = await h.staff(dept, 'PSW-E1');
     emp2 = await h.staff(dept, 'PSW-E2');
+    emp3 = await h.staff(dept, 'PSW-E3');
+    emp4 = await h.staff(dept, 'PSW-E4');
     await h.makeHead(dept, head);
     await h.makeHead(exec, await h.staff(exec, 'PSX-H1'));
     await h.setRole('SPENDING_APPROVER', boss);
@@ -38,6 +45,14 @@ describe('plan-switch submit, preview & concurrency (integration, PostgreSQL)', 
       applicationId: appId,
       name: h.unique('Plus'),
       provisioningType: 'K2',
+      pricingModel: 'PER_SEAT',
+      controlLevel: 'FULL',
+    });
+    planPlusK1Name = h.unique('PlusK1');
+    planPlusK1 = await declarePlan(h.ctx, h.it1.accessToken, {
+      applicationId: appId,
+      name: planPlusK1Name,
+      provisioningType: 'K1',
       pricingModel: 'PER_SEAT',
       controlLevel: 'FULL',
     });
@@ -64,7 +79,25 @@ describe('plan-switch submit, preview & concurrency (integration, PostgreSQL)', 
       startDate: '2026-01-05',
       purchasedQuantity: 10,
     });
-    await h.written({ subscriptionId: subPlus }, [{ employee_code: 'PSW-E1', account_identifier: 'psw-e1@acme.vn' }]);
+    subPlusK1 = await declareSubscription(h.ctx, h.it1.accessToken, {
+      planId: planPlusK1,
+      kind: 'TERM',
+      billingCycle: 'MONTHLY',
+      unitPrice: { amount: '500000', currency: 'VND' },
+      startDate: '2026-01-05',
+      purchasedQuantity: 10,
+    });
+    await h.written({ subscriptionId: subPlus }, [
+      { employee_code: 'PSW-E1', account_identifier: 'psw-e1@acme.vn' },
+      { employee_code: 'PSW-E4', account_identifier: 'psw-e4@acme.vn' },
+    ]);
+    await h.written({ subscriptionId: subPlusK1 }, [{ employee_code: 'PSW-E3', account_identifier: 'psw-e3@acme.vn' }]);
+    await h.ctx.sql.query(
+      `UPDATE license_assignments
+          SET billing_anchor_on = '2026-01-05'::date, personal_commitment_months = 1
+        WHERE employee_id = $1 AND plan_id = $2`,
+      [emp3.employeeId, planPlusK1],
+    );
   }, 240000);
 
   afterAll(async () => {
@@ -134,5 +167,77 @@ describe('plan-switch submit, preview & concurrency (integration, PostgreSQL)', 
     expect(statuses).toEqual([201, 409]);
     const conflict = first.status === 409 ? first : second;
     expect(h.codeOf(conflict)).toBe('ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN');
+  });
+
+  it('AC-2 (K1): exposes planSwitch.fromPlan.name and non-null fromPaidThroughOn for K1 source right', async () => {
+    const { rows } = await h.ctx.sql.query<{ id: string }>(
+      `SELECT id FROM license_assignments WHERE employee_id = $1 AND plan_id = $2 AND valid_until IS NULL LIMIT 1`,
+      [emp3.employeeId, planPlusK1],
+    );
+    const k1SourceId = rows[0].id;
+
+    const createdRes = await request(h.server())
+      .post('/api/v1/access-requests')
+      .set(h.as(emp3.account))
+      .send({
+        planId: planTeam,
+        businessReason: 'Switch from K1 Plus to Team',
+        termMonths: 6,
+        switchFromAssignmentId: k1SourceId,
+      })
+      .expect(201);
+    const createdId = h.dataOf<{ request: { id: string } }>(createdRes).request.id;
+
+    const detailRes = await request(h.server())
+      .get(`/api/v1/access-requests/${createdId}`)
+      .set(h.as(emp3.account))
+      .expect(200);
+    const detail = h.dataOf<{
+      request: {
+        planSwitch: {
+          fromAssignmentId: string;
+          fromPlan: { id: string; name: string };
+          fromPaidThroughOn: string | null;
+        } | null;
+      };
+    }>(detailRes).request;
+
+    expect(detail.planSwitch?.fromAssignmentId).toBe(k1SourceId);
+    expect(detail.planSwitch?.fromPlan.name).toBe(planPlusK1Name);
+    expect(detail.planSwitch?.fromPaidThroughOn).not.toBeNull();
+  });
+
+  it('AC-7: rejecting a plan-switch request leaves the source Plus right open with 0 revocation tasks', async () => {
+    const { rows: seatRows } = await h.ctx.sql.query<{ id: string }>(
+      `SELECT id FROM license_assignments WHERE employee_id = $1 AND plan_id = $2 AND valid_until IS NULL LIMIT 1`,
+      [emp4.employeeId, planPlus],
+    );
+    const plusAssignmentId = seatRows[0].id;
+
+    const createdRes = await request(h.server())
+      .post('/api/v1/access-requests')
+      .set(h.as(emp4.account))
+      .send({
+        planId: planTeam,
+        businessReason: 'Switch request to be rejected',
+        termMonths: 6,
+        switchFromAssignmentId: plusAssignmentId,
+      })
+      .expect(201);
+    const reqId = h.dataOf<{ request: { id: string } }>(createdRes).request.id;
+
+    await h.decide(reqId, { decision: 'REJECT', reason: 'Keep current plan' }, head.account).expect(200);
+
+    const { rows: afterSeat } = await h.ctx.sql.query<{ valid_until: string | null }>(
+      `SELECT valid_until::text FROM license_assignments WHERE id = $1`,
+      [plusAssignmentId],
+    );
+    expect(afterSeat[0]?.valid_until).toBeNull();
+
+    const { rows: revTasks } = await h.ctx.sql.query<{ id: string }>(
+      `SELECT id FROM provisioning_tasks WHERE assignment_id = $1 AND kind = 'REVOKE'`,
+      [plusAssignmentId],
+    );
+    expect(revTasks).toHaveLength(0);
   });
 });

@@ -38,27 +38,27 @@
 | T10  | xong       | (commit hiện tại) | Cập nhật `requests/README.md`, `licensing/README.md`, tạo `FE-NOTES.md`, `DOCS-CHANGES.md`, cập nhật `PROGRESS.md` & `OVERNIGHT-DECISIONS.md` |
 | CK-3 | đang làm   | — | Rebase check, CI #3 full green, Docker seed v5b thật |
 
-## Bảng ánh xạ AC-1…AC-20 ⟹ Test
+## Bảng ánh xạ AC-1…AC-20 (theo đúng số SPEC 2.2 §11) ⟹ Test
 
-| AC    | Nội dung chính                                                   | Test kiểm chứng |
-| ----- | ---------------------------------------------------------------- | --------------- |
-| AC-1  | Chặn gửi Request gói khác cùng app khi không có `switchFromAssignmentId` (`409 HOLDS_OTHER_PLAN`) | `plan-switch.policy.spec.ts`, `plan-switch-submit.integration-spec.ts` |
-| AC-2  | Chấp nhận gửi Request có `switchFromAssignmentId` hợp lệ, lưu & đọc `planSwitch` | `plan-switch.policy.spec.ts`, `access-request-query.service.spec.ts`, `plan-switch-submit.integration-spec.ts` |
-| AC-3  | Chặn mở song song 2 gói khác cùng app (`409 OTHER_PLAN_REQUEST_OPEN`) kể cả gửi đồng thời | `plan-switch.policy.spec.ts`, `plan-switch-submit.integration-spec.ts` |
-| AC-4  | Từ chối `switchFromAssignmentId` không hợp lệ (`422 SWITCH_SOURCE_INVALID` với `reason`, gồm `NOT_GRANTED`) | `plan-switch.policy.spec.ts`, `has-pending-grant-task.spec.ts` |
-| AC-5  | Chặn 2 Request cùng trỏ 1 quyền nguồn (`409 SWITCH_SOURCE_BUSY`) | `plan-switch.policy.spec.ts` |
-| AC-6  | Cấp xong đổi gói ⟹ tự mở thu hồi `PLAN_SWITCH`, hạn +2 ngày làm việc | `plan-switch-revocation.service.spec.ts`, `plan-switch-provisioning.integration-spec.ts` |
-| AC-7  | Quyền cũ đã có tác vụ thu hồi mở ⟹ chỉ thêm nguồn `PLAN_SWITCH`, không mở tác vụ thứ 2 (Q-8) | `plan-switch-revocation.service.spec.ts`, `plan-switch-provisioning.integration-spec.ts` |
-| AC-8  | Quyền nguồn đi qua gia hạn (`predecessor_id`, kể cả `valid_from` tương lai) ⟹ tìm bản ghi sống cuối chuỗi | `live-successor.repo.spec.ts`, `plan-switch-revocation.service.spec.ts` |
-| AC-9  | Quyền cũ đã kết thúc trước khi cấp xong ⟹ `NOTHING_TO_REVOKE`, không mở thu hồi | `plan-switch-revocation.service.spec.ts` |
-| AC-10 | Chính sách lỗi `openRevocation` (§3.3): lỗi dự kiến ⟹ `NOT_REVOKED` + `PLAN_SWITCH_MANUAL_REVOKE`; lỗi hạ tầng ⟹ rollback | `plan-switch-revocation.service.spec.ts` |
-| AC-11 | Cấp đổi gói vào cùng thuê bao với quyền nguồn / chuỗi tiến ⟹ `409 PROVISIONING.SWITCH_SAME_SUBSCRIPTION` (Q-6) | `provisioning-switch-same-sub.spec.ts`, `plan-switch-provisioning.integration-spec.ts` |
-| AC-12 | Preview trả `otherPlansHeld` (giá/tháng, `paidThroughOn` K1, `revocationUnderWay`) & `canSubmit` | `request-preview-plan-switch.service.spec.ts`, `plan-switch-submit.integration-spec.ts` |
-| AC-13 | Gia hạn quyền đang có Request đổi gói mở ⟹ `409 RENEWAL_REQUEST.SWITCH_PENDING` | `renewal-request-plan-switch.service.spec.ts` |
-| AC-14 | Audit `ACCESS_REQUEST.PLAN_SWITCH_APPLIED` & thông báo `PLAN_SWITCH_OLD_PLAN_REVOKING` / `PLAN_SWITCH_MANUAL_REVOKE` | `plan-switch-revocation.service.spec.ts`, `notification-texts-licensing.types.spec.ts`, `plan-switch-provisioning.integration-spec.ts` |
-| AC-15 | Request nhóm: dòng người giữ gói khác bị từ chối `HOLDS_OTHER_PLAN`; Phiếu chặn trùng app `DUPLICATE_APPLICATION_IN_TICKET` | `request-ticket-plan-switch.service.spec.ts`, `group-submission-facts.service.spec.ts` |
-| AC-16 | Cross-check AI `SAME_GROUP_HELD` loại gói nguồn `switchFromAssignmentId` | `policy-cross-check-plan-switch.service.spec.ts` |
-| AC-17 | Thứ tự khóa `beforeLock` (`holdBeneficiaryOfTask → lockLiveRevocation → repo.lock`) chịu 10x song song cấp đổi gói \|\| nghỉ việc, 0 `40P01` | `provisioning-complete-lock.service.spec.ts`, `plan-switch-provisioning.integration-spec.ts` |
-| AC-18 | Quyền theo vai (Super Admin / Người duyệt chi, không Request) ngoài GH-4 & không bị thu hồi; Người duyệt chi bị chặn gửi Request (`422 REQUEST_PARTY.INELIGIBLE` theo SPEC 2.2) | `plan-switch.policy.spec.ts`, `plan-switch-revocation.service.spec.ts` |
-| AC-19 | Request tiếp tục trễ (`toleratedSeatId`) không bị GH-4; nộp lại sau khi bị trả về kiểm tra lại GH-4 | `plan-switch.policy.spec.ts`, `request-resubmission.service.spec.ts` |
-| AC-20 | Seed v5b hợp lệ (R49 `switchFrom: 'R39'`, R55 `switchFrom: 'R54'`), kiểm toàn seed ≤ 1 gói `K1`/`K2` mỗi người × app trừ `switchFrom` | `shared-demo-v5-requests.spec.ts` + chạy seed Docker thật ở CK-3 |
+| AC    | Trạng thái | Nội dung SPEC 2.2 §11 | Test kiểm chứng |
+| ----- | ---------- | --------------------- | --------------- |
+| AC-1  | Đạt        | Giữ gói khác cùng app, gửi không khai ⟹ `409 ACCESS_REQUEST.HOLDS_OTHER_PLAN` | `access-request.service.spec.ts`, `plan-switch.policy.spec.ts`, `plan-switch-submit.integration-spec.ts` |
+| AC-2  | Đạt        | Khai `switchFromAssignmentId` hợp lệ ⟹ 201, `planSwitch.fromPlan.name` & `fromPaidThroughOn` (K1) khác null, GH-2 +1 | `access-request.service.spec.ts`, `plan-switch-submit.integration-spec.ts` (K2 + K1) |
+| AC-3  | Đạt        | Gửi song song 2 gói khác cùng app ⟹ `409 OTHER_PLAN_REQUEST_OPEN` | `plan-switch.policy.spec.ts`, `plan-switch-submit.integration-spec.ts` |
+| AC-4  | Đạt (unit) | Đích không K1/K2 (vd. K4) ⟹ không dính GH-4 | `plan-switch.policy.spec.ts` |
+| AC-5  | Đạt (unit) | Khai `X` sai (6 reason) ⟹ `422 SWITCH_SOURCE_INVALID` với `reason` tương ứng | `plan-switch-facts.spec.ts`, `has-pending-grant-task.spec.ts` |
+| AC-6  | Đạt        | Cấp xong đổi gói ⟹ 1 tác vụ `REVOKE` `PLAN_SWITCH`, `due_on` = ngày cấp + 2 ngày làm việc, thông báo + Audit `REVOKE_AFTER_GRANT` | `plan-switch-revocation.service.spec.ts`, `plan-switch-provisioning.integration-spec.ts` |
+| AC-7  | Đạt        | Rút / từ chối Request đổi gói ⟹ quyền Plus còn mở, 0 tác vụ thu hồi | `plan-switch-submit.integration-spec.ts` |
+| AC-8  | Đạt        | Quyền cũ đã có tác vụ thu hồi sống ⟹ giữ 1 tác vụ, thêm lý do `PLAN_SWITCH` | `plan-switch-revocation.service.spec.ts`, `plan-switch-provisioning.integration-spec.ts` |
+| AC-9  | Đạt (unit) | Quyền cũ đã hết trước khi cấp xong ⟹ `NOTHING_TO_REVOKE`, không mở thu hồi | `plan-switch-revocation.service.spec.ts` |
+| AC-10 | Đạt (unit) | Đổi gói mở ⟹ gia hạn `409 RENEWAL_REQUEST.SWITCH_PENDING`; gia hạn chờ ⟹ đổi gói `409 SWITCH_SOURCE_BUSY RENEWAL_OPEN` | `renewal-switch-pending.service.spec.ts`, `plan-switch.policy.spec.ts` |
+| AC-11 | Đạt        | Một thuê bao 2 dòng A1/A2; cấp đổi gói A2 trên cùng thuê bao ⟹ `409 PROVISIONING.SWITCH_SAME_SUBSCRIPTION`, 0 quyền mới | `provisioning-switch-same-sub.service.spec.ts`, `plan-switch-provisioning.integration-spec.ts` |
+| AC-12 | Đạt (unit) | Phiếu trùng app ⟹ `DUPLICATE_APPLICATION_IN_TICKET` (và `SWITCH_SOURCE_INVALID` giữ `details.reason`); Request nhóm ⟹ `HOLDS_OTHER_PLAN` | `request-ticket-plan-switch.service.spec.ts`, `group-submission-facts.service.spec.ts` |
+| AC-13 | Đạt        | R-49 không đổi: test MF-3 ân hạn nguyên vẹn; không đọc/ghi `replaces_assignment_id` cho đổi gói | Các spec R-49/MF-3 hiện có giữ nguyên |
+| AC-14 | Đạt        | Hoàn tất thu hồi `PLAN_SWITCH` K1 qua route thật (`RENEWAL_CANCELLED`, `STILL_EMPLOYED`): K1 tháng trả 1.000.000 (1 dòng `REVOKED`); K1 12 tháng trả 0 (0 dòng `REVOKED`) | `plan-switch-k1-commitment-release.integration-spec.ts` |
+| AC-15 | Đạt        | Seed v5b xanh; R49 có `planSwitch`; R55 mở tác vụ `PLAN_SWITCH` | `shared-demo-v5-requests.spec.ts`, `seed-demo-v5-states.integration-spec.ts`, `seed-rerun.integration-spec.ts` |
+| AC-16 | Đạt        | `liveSuccessorOf` đi tới trên DB thật (7 ca gồm `RENEWAL_CARRY` `valid_from` tương lai, đã bắt đầu, chuỗi nối, `HANDOVER`, hết hạn, failed/cancelled) | `live-successor.integration-spec.ts`, `live-successor.repo.spec.ts` |
+| AC-17 | Đạt        | 10x song song hoàn tất cấp đổi gói ∥ luồng ghi nghỉ việc MF-2 thật (`BLOCK_NOW`), 0 `40P01`, còn 1 tác vụ thu hồi sống | `provisioning-complete-lock.service.spec.ts`, `plan-switch-provisioning.integration-spec.ts` |
+| AC-18 | Đạt (unit) | Quyền theo vai (Super Admin / Người duyệt chi, không Request) ngoài GH-4 & `ROLE_RIGHT`; Người duyệt chi gửi Request ⟹ `422 REQUEST_PARTY.INELIGIBLE` | `access-request.service.spec.ts`, `plan-switch-facts.spec.ts`, `plan-switch-revocation.service.spec.ts` |
+| AC-19 | Đạt (unit) | Request tiếp tục trễ (`redirect`, `toleratedSeatId`) miễn GH-4 (ca gửi lại sau Trả về xem D-6) | `access-request.service.spec.ts` |
+| AC-20 | Đạt (unit) | `openRevocation` ném `RevocationRefusedError` ⟹ cấp vẫn `COMPLETED`, Audit `NOT_REVOKED`, báo IT (hoặc Super Admin nếu phòng không có IT) | `plan-switch-revocation.service.spec.ts` |

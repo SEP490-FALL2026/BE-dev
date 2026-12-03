@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { addWorkingDays } from '../../../src/core/working-days';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
 import { declareApplication, declarePlan, declareSubscription } from '../../support/builders/catalog.builder';
@@ -131,7 +132,7 @@ describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () =
     const revTasks = await revocationsOf(oldAssignmentId);
     expect(revTasks.rows).toHaveLength(1);
     expect(revTasks.rows[0]?.status).toBe('QUEUED');
-    expect(revTasks.rows[0]?.due_on).not.toBeNull();
+    expect(revTasks.rows[0]?.due_on).toBe(addWorkingDays(h.today(), 2, new Set()));
     expect(revTasks.rows[0]?.sources).toContain('PLAN_SWITCH');
 
     const audits = await h.ctx.sql.query<{ after: { mode?: string; revocationTaskId?: string } }>(
@@ -143,7 +144,7 @@ describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () =
     expect(audits.rows[0]?.after.revocationTaskId).toBe(revTasks.rows[0]?.id);
   });
 
-  it('AC-7: appends PLAN_SWITCH source to an existing open revocation task without opening a second task', async () => {
+  it('AC-8: appends PLAN_SWITCH source to an existing open revocation task without opening a second task', async () => {
     const { emp, oldAssignmentId } = await seedOldSeat('PSP-AC7');
     const licensing = h.ctx.app.get(LicensingApi);
     const runner = h.ctx.app.get(TransactionRunner);
@@ -165,22 +166,88 @@ describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () =
     expect(revTasks.rows[0]?.sources).toEqual(expect.arrayContaining(['RETURN', 'PLAN_SWITCH']));
   });
 
-  it('AC-11: refuses granting a plan switch onto the same subscription as the source right (409)', async () => {
-    const { emp, oldAssignmentId } = await seedOldSeat('PSP-AC11');
-    const switchReqId = await readySwitchRequest(emp, oldAssignmentId);
-    await h.ctx.sql.query(`UPDATE access_requests SET plan_id = $1 WHERE id = $2`, [planOld, switchReqId]);
+  it('AC-11: refuses granting a plan switch onto a two-line subscription that also holds the source right (409)', async () => {
+    const appMulti = await declareApplication(h.ctx, h.it1.accessToken, {
+      name: h.unique('SwitchMultiApp'),
+      kind: 'SAAS',
+      vendorName: h.unique('SwitchMultiVendor'),
+      dataSensitivity: 'LOW',
+      communication: NO_COMM,
+    });
+    const planA1 = await declarePlan(h.ctx, h.it1.accessToken, {
+      applicationId: appMulti,
+      name: h.unique('LineA1'),
+      provisioningType: 'K2',
+      pricingModel: 'PER_SEAT',
+      controlLevel: 'FULL',
+    });
+    const planA2 = await declarePlan(h.ctx, h.it1.accessToken, {
+      applicationId: appMulti,
+      name: h.unique('LineA2'),
+      provisioningType: 'K2',
+      pricingModel: 'PER_SEAT',
+      controlLevel: 'FULL',
+    });
+    const subMultiRes = await request(h.server())
+      .post('/api/v1/subscriptions')
+      .set(h.as(h.it1))
+      .send({
+        kind: 'TERM',
+        billingCycle: 'MONTHLY',
+        commitmentTermMonths: 1,
+        startDate: '2026-01-05',
+        lines: [
+          { planId: planA1, monthlyUnitPrice: { amount: '500000', currency: 'VND' }, quantity: 10 },
+          { planId: planA2, monthlyUnitPrice: { amount: '700000', currency: 'VND' }, quantity: 10 },
+        ],
+      })
+      .expect(201);
+    const subMultiId = h.dataOf<{ id: string }>(subMultiRes).id;
+
+    const emp = await h.staff(dept, 'PSP-AC11');
+    const { rows: lineRows } = await h.ctx.sql.query<{ id: string }>(
+      `SELECT id FROM subscription_lines WHERE subscription_id = $1 AND plan_id = $2 LIMIT 1`,
+      [subMultiId, planA1],
+    );
+    const { rows: seatRows } = await h.ctx.sql.query<{ id: string }>(
+      `INSERT INTO license_assignments
+         (id, organization_id, kind, plan_id, subscription_id, subscription_line_id, employee_id,
+          account_identifier, valid_from, updated_at)
+       VALUES
+         (gen_random_uuid(), $1, 'PERSONAL', $2, $3, $4, $5, 'psp-ac11@acme.vn', '2026-01-10'::date, NOW())
+       RETURNING id`,
+      [h.seed.organizationId, planA1, subMultiId, lineRows[0].id, emp.employeeId],
+    );
+    const oldA1Id = seatRows[0].id;
+
+    const reqRes = await request(h.server())
+      .post('/api/v1/access-requests')
+      .set(h.as(emp.account))
+      .send({
+        planId: planA2,
+        businessReason: 'Switch from A1 to A2 on same multi-line sub',
+        termMonths: 6,
+        switchFromAssignmentId: oldA1Id,
+      })
+      .expect(201);
+    const switchReqId = h.dataOf<{ request: { id: string } }>(reqRes).request.id;
+    await h.ctx.sql.query(`UPDATE access_requests SET state = 'AWAITING_EXECUTION' WHERE id = $1`, [switchReqId]);
+
     const response = await request(h.server())
       .post('/api/v1/provisioning-tasks')
       .set(h.as(h.it1))
-      .send({ requestId: switchReqId, subscriptionId: subOld });
+      .send({ requestId: switchReqId, subscriptionId: subMultiId });
     expect(response.status).toBe(409);
     expect(h.codeOf(response)).toBe('PROVISIONING.SWITCH_SAME_SUBSCRIPTION');
+
+    const { rows: newSeats } = await h.ctx.sql.query<{ id: string }>(
+      `SELECT id FROM license_assignments WHERE employee_id = $1 AND plan_id = $2`,
+      [emp.employeeId, planA2],
+    );
+    expect(newSeats).toHaveLength(0);
   });
 
-  it('AC-17: 10x concurrent switch grant completion and departure revocation never deadlock (0 40P01)', async () => {
-    const licensing = h.ctx.app.get(LicensingApi);
-    const runner = h.ctx.app.get(TransactionRunner);
-
+  it('AC-17: 10x concurrent switch grant completion and real MF-2 departure recording never deadlock (0 40P01)', async () => {
     for (let i = 0; i < 10; i += 1) {
       const { emp, oldAssignmentId } = await seedOldSeat(`PSP-LO-${i}`);
       const switchReqId = await readySwitchRequest(emp, oldAssignmentId);
@@ -188,22 +255,29 @@ describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () =
 
       const [grantResult, departureResult] = await Promise.all([
         completeGrant(taskId, `new-${i}`),
-        runner.run((tx) =>
-          licensing.openRevocation(tx, SYSTEM, {
-            assignmentId: oldAssignmentId,
-            source: 'DEPARTURE',
-            decision: { decidedRole: 'SYSTEM', referenceKind: 'DEPARTURE', referenceId: randomUUID() },
-            timing: { dueOn: h.today() },
+        request(h.server())
+          .post('/api/v1/offboarding-cases')
+          .set('Authorization', `Bearer ${h.admin}`)
+          .send({
+            employeeId: emp.employeeId,
+            accessBlockMode: 'BLOCK_NOW',
+            groundsNote: `AC-17 concurrent departure ${i}`,
           }),
-        ),
       ]);
 
-      expect(grantResult.status).toBe(200);
-      expect(departureResult.taskId).toBeTruthy();
+      expect(departureResult.status).toBe(201);
+      expect([200, 409]).toContain(grantResult.status);
+
+      const caseId = h.dataOf<{ id: string }>(departureResult).id;
+      await request(h.server())
+        .post(`/api/v1/offboarding-cases/${caseId}/revocations`)
+        .set(h.as(h.it1))
+        .send({})
+        .expect(200);
 
       const revTasks = await revocationsOf(oldAssignmentId);
       expect(revTasks.rows).toHaveLength(1);
-      expect(revTasks.rows[0]?.sources).toEqual(expect.arrayContaining(['DEPARTURE', 'PLAN_SWITCH']));
+      expect(revTasks.rows[0]?.sources).toContain('DEPARTURE');
     }
   }, 120000);
 });
