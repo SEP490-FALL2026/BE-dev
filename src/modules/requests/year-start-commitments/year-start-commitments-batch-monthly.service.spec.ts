@@ -22,6 +22,7 @@ const candidate = (patch: Partial<YearStartCandidate> & { id: string }): YearSta
 
 const heldSeat = (patch: Partial<GrantedSeatOfRequest> & { requestId: string }): GrantedSeatOfRequest => ({
   rootAssignmentId: `root-${patch.requestId}`,
+  rootValidFrom: '2026-11-01',
   laterAssignmentIds: [],
   assignmentId: `root-${patch.requestId}`,
   employeeId: 'e-1',
@@ -35,12 +36,20 @@ const heldSeat = (patch: Partial<GrantedSeatOfRequest> & { requestId: string }):
 describe('YearStartCommitmentsBatchService W3-07: monthlyPriceMinor pass-through & K2 monthly slices', () => {
   it('passes monthlyPriceMinor from getPlanPrice and emits months 1..last for K2 while omitting for K1', async () => {
     const repo = {
-      lockBatch: jest
-        .fn()
-        .mockResolvedValue([
-          candidate({ id: 'r-k2', planId: 'plan-k2' }),
-          candidate({ id: 'r-k1', planId: 'plan-k1' }),
-        ]),
+      lockBatch: jest.fn().mockResolvedValue([
+        candidate({ id: 'r-k2', planId: 'plan-k2' }),
+        candidate({ id: 'r-k1', planId: 'plan-k1' }),
+        candidate({
+          id: 'r-k2-zero',
+          type: 'RENEWAL',
+          planId: 'plan-k2',
+          expectedEndDate: '2027-01-25',
+          termMonths: 1,
+          amountMonths: 0,
+          monthlyPriceMinor: 600_000n,
+          renewalPreviousEnd: '2027-01-15',
+        }),
+      ]),
       unclaimedSeats: jest.fn().mockResolvedValue(new Map()),
       keptNextYearOfLines: jest.fn().mockResolvedValue(new Map()),
       foreignKeptNextYearOfLines: jest.fn().mockResolvedValue([]),
@@ -82,6 +91,7 @@ describe('YearStartCommitmentsBatchService W3-07: monthlyPriceMinor pass-through
         .mockResolvedValue([
           heldSeat({ requestId: 'r-k2', expectedEndDate: '2027-03-10' }),
           heldSeat({ requestId: 'r-k1', expectedEndDate: '2027-03-10' }),
+          heldSeat({ requestId: 'r-k2-zero', expectedEndDate: '2027-01-25' }),
         ]),
     };
     const organization = {

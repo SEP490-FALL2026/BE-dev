@@ -35,8 +35,7 @@
 - **G1.** Với `K2`, mỗi tháng lịch của một chuỗi quyền (R1 → R2 → …) có trong số tiền/cam kết của **đúng một** Request ở: số tiền Request tiếp tục, khoản cam kết
   năm nay và lát tháng, số năm sau đã lưu, lượt 01/01, màn Người duyệt chi, chi phí đang chạy năm nay. **Ngoại lệ:** bảng Y+1 (`budgetTable?year=` năm sau) vẫn
   thiếu R2 chưa có cam kết năm sau — nợ M1 đã hoãn sang Prompt 4+6 (`HANDOFF-CHAT.md:12`).
-- **G2.** Không đổi **công thức** của Request cấp mới, `K1`/`K4`/`K5`, seat-tháng theo ngày, `KPI-4`, dòng kho, hóa đơn. **Số** seat-tháng, dòng kho và `KPI-4`
-  **có đổi** — do sửa F-2 (seat đã tiếp tục nay được đếm), không do B1 (§5.1, H-2).
+- **G2.** Giữ công thức định giá khi duyệt Request cấp mới và `K1`/`K4`/`K5`, cách tính seat-tháng theo ngày, `KPI-4`, dòng kho, hóa đơn. F-2 thay đổi số seat-tháng, dòng kho và `KPI-4` vì tính cả seat đã tiếp tục (§5.1, H-2). Lượt 01/01 của `K1` khi thiếu số năm sau đã lưu áp quy tắc ở §6.4.
 - **G3.** Sửa F-2 và F-3 trong cùng gói (quyết định kỹ thuật, §5).
 
 ### 1.3. Ngoài phạm vi
@@ -249,6 +248,7 @@ Record R1 giữ 01–14/03, record R2 từ 15/03 (giả định 2): 600.000 × 1
 - Bắt buộc khi có B1: R2 bỏ T1 (vì R1 đã tính) mà R1 bị loại ⟹ T1 không ai tính.
 - Sửa: seat bị Request khác gia hạn vẫn là seat của R1 với `expectedEndDate` = `previousExpectedEndDate` của lần gia hạn đầu tiên bởi Request khác trên chuỗi sau seat đó,
   `validUntil = null`, `savedMinor` của R1; `renewalsThatBegan` trả thêm `previousExpectedEndDate`.
+- Áp dụng F-3 cho cả `K1` và `K2`. Với seat `K1` thiếu số đã lưu, đếm tháng cuốn theo §6.4 trong phần kỳ của từng Request.
 
 ---
 
@@ -285,13 +285,13 @@ Record R1 giữ 01–14/03, record R2 từ 15/03 (giả định 2): 600.000 × 1
 
 ### 6.4. Theo loại
 
-| Loại       | Request tiếp tục         | 2.0                                                                                             |
-| ---------- | ------------------------ | ----------------------------------------------------------------------------------------------- |
-| `K2`       | có                       | §4                                                                                              |
-| `K1` tháng | có (≤ 9)                 | không đổi; `countsFrom` null ⟹ lượt 01/01 không đổi số `K1` (M-1, AC-9)                         |
-| `K1` năm   | có (đúng 12)             | không đổi                                                                                       |
-| `K4`       | không (`TERM_NOT_ASKED`) | —                                                                                               |
-| `K5`       | có                       | không đổi; không có lượt 01/01 (`YEAR_START_PLAN_KINDS`, `year-start-commitments.policy.ts:19`) |
+| Loại       | Request tiếp tục         | 2.0                                                                                                                                                  |
+| ---------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `K2`       | có                       | §4                                                                                                                                                   |
+| `K1` tháng | có (≤ 9)                 | F-3 giữ kỳ cũ. Nếu seat đã cấp thiếu số năm sau đã lưu, lượt 01/01 đếm ngày bắt đầu tháng cuốn theo mốc cấp hoặc mốc tính tiền của Request tiếp tục. |
+| `K1` năm   | có (đúng 12)             | Giữ số năm sau đã lưu. Khi thiếu số đã lưu, dùng cùng quy tắc tháng cuốn theo mốc seat.                                                              |
+| `K4`       | không (`TERM_NOT_ASKED`) | —                                                                                                                                                    |
+| `K5`       | có                       | không đổi; không có lượt 01/01 (`YEAR_START_PLAN_KINDS`, `year-start-commitments.policy.ts:19`)                                                      |
 
 ### 6.5. Từ chối / rút / thất bại / thu hồi
 
@@ -380,9 +380,9 @@ gh workflow run ci.yml --ref fix/f1-boundary-month    # integration/http chỉ t
 ```
 
 - **Đơn vị:** `renewalChargedFrom` (§6.1), `RenewalBoundaryService` (S1, S5, S6, S7, S8, không đọc được ⟹ false), `recurringAmountOf` (thứ tự luật (a), (b)),
-  `firstChargedDayOf`, `seatCountsOn`/`yearStartMonthsOf`/`priceSeatsByEnd` (H-1, `K1` null), F-3, `grantsOfChains` (§6.8), áp seat-tháng theo lát (Q-8), U2.
+  `firstChargedDayOf`, `seatCountsOn`/`yearStartMonthsOf`/`priceSeatsByEnd` (H-1, mốc tháng cuốn của seat `K1` khi thiếu số đã lưu), F-3, `grantsOfChains` (§6.8), áp seat-tháng theo lát (Q-8), U2.
 - **Integration (CI, ghim ngày, dữ liệu qua API, không tắt trigger):** S1, S5 (cấp muộn), S2 + 01/01, §6.2, lượt 01/01 có R2 = 0 (H-1), dòng kho + `KPI-4` sau tiếp tục
-  (H-2), tiếp tục seat nền, chuỗi tiếp tục rồi bàn giao, từ chối/rút, `K1` không đổi.
+  (H-2), tiếp tục seat nền, chuỗi tiếp tục rồi bàn giao, từ chối/rút, `K1` đã cấp từ 16/11 giữ đúng một tháng ở lượt 01/01 khi thiếu số đã lưu.
 - **Test cũ đổi số có chủ đích:** `renewal-term-end.integration-spec.ts:273-289` (2026 = 1 tháng), `renewal-request.integration-spec.ts:168-181` (ghim ngày),
   `year-start-commitments-batch.service.spec.ts:107` (F-3). Không xóa test.
 - **Luôn:** mọi số trong test lấy từ SPEC. **Hỏi trước:** đổi ngoài §3, migration. **Không:** đổi Request cấp mới/`K1`/`K4`/`K5`, đổi `seatLastDay`, ghi `granted_on`
@@ -390,23 +390,23 @@ gh workflow run ci.yml --ref fix/f1-boundary-month    # integration/http chỉ t
 
 ## 11. Tiêu chí hoàn thành
 
-| AC    | Điều kiện                                                                                                                                            | Đo           |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| AC-1  | S1: R2 `amount` 1.800.000, `months` 3, lát T4–T6                                                                                                     | unit + integ |
-| AC-2  | S5 (cấp muộn): R2 2.400.000, lát T3–T6; chuỗi T12…T6 mỗi tháng đúng một lần                                                                          | unit + integ |
-| AC-3  | S2: lượt 01/01/2027 = 2.400.000 (R1 600.000 + R2 1.800.000) cả khi R2 chưa áp lẫn đã áp; lát R2 từ T2                                                | unit + integ |
-| AC-4  | Màn NDC khi duyệt R2 (S2): `thisMinor` 1.800.000; R1 có trong `keptByOthers`                                                                         | unit + integ |
-| AC-5  | §6.2: R2 năm 2026 = 0, audit `NO_CURRENT_YEAR_COMMITMENT`; chi phí đang chạy 2026 không đếm record R2                                                | unit + integ |
-| AC-6  | §6.3 + S7 + S6: không hở tháng ở chi phí đang chạy và 01/01; S6 `today '2027-03-20'` ⟹ chi phí đang chạy đếm T3 của record R2 (U2b)                  | unit         |
-| AC-6b | S9: R2 1.800.000 (T2–T4); lượt 01/01/2027 = R1 600.000 + R2 1.800.000; `GROUP_GRANT` trước ⟹ như A                                                   | unit + integ |
-| AC-7  | F-2 + Q-8: seat-tháng T3 = 270.968 (R1) + 329.032 (R2), cả hai áp vào lát T3 của R1 (không trả); T4 600.000 áp vào lát T4 của R2                     | integ        |
-| AC-8  | Chi phí đang chạy không đếm record R2 khi R2 hoặc Request trước có cam kết `HELD` cùng Cost Center                                                   | unit         |
-| AC-9  | `K1`, `K5`, Request cấp mới `K2`: số tiền và số 01/01 không đổi so với `2879dc1a5`                                                                   | unit         |
-| AC-10 | Từ chối/rút R2: R1 không trả lát tháng ranh giới; R2 không cam kết                                                                                   | integ        |
-| AC-11 | H-1: lượt 01/01 có R2 = 0 chạy xong, R2 `NOTHING`, không `NOT_POSITIVE`; `recurringAmountOf` ranh 12→01 = 0, `nextYearAmount` null                   | unit + integ |
-| AC-12 | H-2: sau `EXTEND`, dòng kho tháng sau đếm seat R2 là bận; `KPI-4` seat-ngày gồm seat R2                                                              | integ        |
-| AC-13 | §6.8: tiếp tục seat nền quy về R2 (unit + integ); chuỗi tiếp tục rồi bàn giao quy về R2, `previousRequestId` R1 (**chỉ unit**, theory)               | unit + integ |
-| AC-14 | `openapi.json` không đổi; `pnpm check` xanh; mọi job `ci.yml` xanh (trừ danh sách đỏ theo ngày của `dev`, so tên test); seed v5b số README không đổi | CI           |
+| AC    | Điều kiện                                                                                                                                                                                                      | Đo           |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| AC-1  | S1: R2 `amount` 1.800.000, `months` 3, lát T4–T6                                                                                                                                                               | unit + integ |
+| AC-2  | S5 (cấp muộn): R2 2.400.000, lát T3–T6; chuỗi T12…T6 mỗi tháng đúng một lần                                                                                                                                    | unit + integ |
+| AC-3  | S2: lượt 01/01/2027 = 2.400.000 (R1 600.000 + R2 1.800.000) cả khi R2 chưa áp lẫn đã áp; lát R2 từ T2                                                                                                          | unit + integ |
+| AC-4  | Màn NDC khi duyệt R2 (S2): `thisMinor` 1.800.000; R1 có trong `keptByOthers`                                                                                                                                   | unit + integ |
+| AC-5  | §6.2: R2 năm 2026 = 0, audit `NO_CURRENT_YEAR_COMMITMENT`; chi phí đang chạy 2026 không đếm record R2                                                                                                          | unit + integ |
+| AC-6  | §6.3 + S7 + S6: không hở tháng ở chi phí đang chạy và 01/01; S6 `today '2027-03-20'` ⟹ chi phí đang chạy đếm T3 của record R2 (U2b)                                                                            | unit         |
+| AC-6b | S9: R2 1.800.000 (T2–T4); lượt 01/01/2027 = R1 600.000 + R2 1.800.000; `GROUP_GRANT` trước ⟹ như A                                                                                                             | unit + integ |
+| AC-7  | F-2 + Q-8: seat-tháng T3 = 270.968 (R1) + 329.032 (R2), cả hai áp vào lát T3 của R1 (không trả); T4 600.000 áp vào lát T4 của R2                                                                               | integ        |
+| AC-8  | Chi phí đang chạy không đếm record R2 khi R2 hoặc Request trước có cam kết `HELD` cùng Cost Center                                                                                                             | unit         |
+| AC-9  | `K5`, Request cấp mới `K2`: giữ số so với `2879dc1a5`. `K1`: giữ định giá khi duyệt và số năm sau đã lưu, áp F-3 cho kỳ cũ. Lượt 01/01 khi thiếu số đã lưu đếm tháng cuốn bắt đầu trong năm theo mốc của seat. | unit + integ |
+| AC-10 | Từ chối/rút R2: R1 không trả lát tháng ranh giới; R2 không cam kết                                                                                                                                             | integ        |
+| AC-11 | H-1: lượt 01/01 có R2 = 0 chạy xong, R2 `NOTHING`, không `NOT_POSITIVE`; `recurringAmountOf` ranh 12→01 = 0, `nextYearAmount` null                                                                             | unit + integ |
+| AC-12 | H-2: sau `EXTEND`, dòng kho tháng sau đếm seat R2 là bận; `KPI-4` seat-ngày gồm seat R2                                                                                                                        | integ        |
+| AC-13 | §6.8: tiếp tục seat nền quy về R2 (unit + integ); chuỗi tiếp tục rồi bàn giao quy về R2, `previousRequestId` R1 (**chỉ unit**, theory)                                                                         | unit + integ |
+| AC-14 | `openapi.json` không đổi; `pnpm check` xanh; mọi job `ci.yml` xanh (trừ danh sách đỏ theo ngày của `dev`, so tên test); seed v5b số README không đổi                                                           | CI           |
 
 ## 12. Rủi ro
 

@@ -173,7 +173,6 @@ import { SpendRequestRepo } from './spend/spend-request.repo';
 import { SpendStatusService } from './spend/spend-status.service';
 import { RenewalApplyService } from './renewal-apply/renewal-apply.service';
 import { RenewalHoldReader } from './renewal-request/renewal-hold.listener';
-import { RenewalRequestRepo } from './renewal-apply/renewal-request.repo';
 import { RenewalRequestTrail } from './renewal-request/renewal-request-trail.service';
 import { RenewalSeatFactsService } from './renewal-request/renewal-seat-facts.service';
 import { RenewalRequestWriter } from './renewal-request/renewal-request-writer.service';
@@ -403,7 +402,6 @@ const HTTP_FACING_SERVICES = [
     ReturnRequestRepo,
     ReturnSeatGate,
     ReturnRevocationHook,
-    RenewalRequestRepo,
     RenewalRequestWriter,
     RenewalSeatFactsService,
     PurchaseInvoiceRepo,

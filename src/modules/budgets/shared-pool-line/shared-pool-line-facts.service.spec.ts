@@ -42,6 +42,8 @@ const seat = (subscriptionId: string, heldFrom = '2026-11-01', heldUntil: string
   heldFrom,
   heldUntil,
   requestId: null,
+  previousRequestId: null,
+  renewedEnd: null,
 });
 
 describe('SharedPoolLineFactsService', () => {

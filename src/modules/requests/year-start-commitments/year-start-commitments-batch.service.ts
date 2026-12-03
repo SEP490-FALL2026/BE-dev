@@ -8,12 +8,14 @@ import { BudgetsApi } from '../../budgets/public/budgets.api';
 import type { YearStartHoldInput } from '../../budgets/public/budgets.types';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { LicensingOpenGrantsApi } from '../../licensing/public/licensing-open-grants.api';
+import type { K1AnnualPaidSeat } from '../../licensing/public/licensing-open-grants.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
 import { YearStartCommitmentsRepo, keptLinesOfGroups, type YearStartCandidate } from './year-start-commitments.repo';
 import {
   YEAR_START_PLAN_KINDS,
   approvalPriceOfRequest,
+  firstChargedDayOf,
   isPerpetualRequest,
   isStalePerpetualGroup,
   keptNumberOf,
@@ -58,6 +60,17 @@ interface IgnoredSaved {
   savedMinor: bigint;
 }
 type LeftOut = { requestId: string; reason: YearStartSkipReason };
+
+function annualPaidThroughOn(seat: K1AnnualPaidSeat): BusinessDate {
+  const asOf =
+    seat.validUntil && seat.validUntil > seat.billingAnchorOn ? addDays(seat.validUntil, -1) : seat.billingAnchorOn;
+  return k1PaidThroughOn(seat.billingAnchorOn, asOf, 12);
+}
+
+function rollingMonthStartOf(rootValidFrom: BusinessDate, previousEnd?: BusinessDate | null): BusinessDate {
+  // A renewal prices the period beginning the day after the previous term ends, even if EXTEND completes later.
+  return previousEnd ? addDays(previousEnd, 1) : rootValidFrom;
+}
 
 /** What the paid requests of a batch hold on 01/01, judged: the commitments to make, the requests left out and why, and the numbers the approval kept in another currency. */
 export interface YearStartJudgedBatch {
@@ -251,7 +264,7 @@ export class YearStartCommitmentsBatchService {
     confirmedInvoices?: ReadonlyMap<string, string[]>,
   ): Promise<YearStartJudgedBatch> {
     const yearStart: BusinessDate = `${pass.year}-01-01`;
-    const { seats, ignored } = await this.seatsOf(tx, candidates, pass.year, confirmedInvoices);
+    const { seats, ignored } = await this.seatsOf(tx, candidates, pass.year, kindsByPlan, confirmedInvoices);
     const bearing = new Map(
       candidates.map((candidate) => [
         candidate.id,
@@ -330,7 +343,7 @@ export class YearStartCommitmentsBatchService {
 
   /**
    * The seats of each request that cost something on 01/01: those approved and not yet granted, and those granted that still run, each
-   * followed along its chain to the record that runs now. A seat that a renewal by another request extended is that request's, not this one's.
+   * followed along its chain to the record that runs now. A renewal starts a new portion of that chain at the original end.
    * Each seat carries what its approval kept of the year that begins (`QĐ-111k`): the request's own number for one person, the row of the
    * person for a group, nothing when it kept none (a request of an older release) or kept it for another year.
    */
@@ -338,17 +351,25 @@ export class YearStartCommitmentsBatchService {
     tx: DbTx,
     candidates: readonly YearStartCandidate[],
     year: number,
+    kindsByPlan: ReadonlyMap<string, string>,
     confirmedInvoices?: ReadonlyMap<string, string[]>,
   ): Promise<{ seats: Map<string, YearStartSeat[]>; ignored: IgnoredSaved[] }> {
     const { keptOf, ignored } = await this.keptNumbersOf(tx, candidates, year);
     const priceOf = approvalPriceOf(candidates);
+    const chargedFromByRequest = new Map<string, BusinessDate | null>();
+    for (const candidate of candidates) {
+      if (candidate.type === 'RENEWAL' && kindsByPlan.get(candidate.planId) === 'K2' && candidate.renewalPreviousEnd) {
+        chargedFromByRequest.set(candidate.id, firstChargedDayOf(candidate, candidate.renewalPreviousEnd));
+      }
+    }
     const seats = new Map<string, YearStartSeat[]>();
     for (const [requestId, seat] of [
       ...(await this.unclaimedSeatsOf(tx, candidates, year, keptOf)),
-      ...(await this.grantedSeatsOf(tx, candidates, year, keptOf, confirmedInvoices)),
+      ...(await this.grantedSeatsOf(tx, candidates, year, keptOf, kindsByPlan, confirmedInvoices)),
     ]) {
       const approvalPrice = seatApprovalPrice(seat, priceOf(requestId));
-      seats.set(requestId, [...(seats.get(requestId) ?? []), { ...seat, approvalPrice }]);
+      const countsFrom = chargedFromByRequest.get(requestId) ?? null;
+      seats.set(requestId, [...(seats.get(requestId) ?? []), { ...seat, approvalPrice, countsFrom }]);
     }
 
     return { seats, ignored };
@@ -440,15 +461,16 @@ export class YearStartCommitmentsBatchService {
     return seats;
   }
 
-  /** The seats granted that still run on 01/01, along their chains; a seat a renewal by another request extended is not this request's. */
+  /** The seats granted that still run on 01/01, including the original term of each seat extended by another request. */
   private async grantedSeatsOf(
     tx: DbTx,
     candidates: readonly YearStartCandidate[],
     year: number,
     keptOf: KeptOf,
+    kindsByPlan: ReadonlyMap<string, string>,
     confirmedInvoices?: ReadonlyMap<string, string[]>,
   ): Promise<[string, YearStartSeat][]> {
-    const termOf = new Map(candidates.map((candidate) => [candidate.id, candidate.termMonths]));
+    const candidateById = new Map(candidates.map((candidate) => [candidate.id, candidate]));
     const roots = {
       grantRequestIds: candidates.filter((candidate) => candidate.type !== 'RENEWAL').map((candidate) => candidate.id),
       namedRoots: await this.repo.renewalSuccessors(tx, candidates),
@@ -463,10 +485,7 @@ export class YearStartCommitmentsBatchService {
     const extraPaid = closedPaid.filter((seat) => {
       if (seenRoots.has(`${seat.requestId}:${seat.rootAssignmentId}`)) return false;
       if ((confirmedInvoices?.get(seat.requestId)?.length ?? 0) === 0) return false;
-      const asOf =
-        seat.validUntil && seat.validUntil > seat.billingAnchorOn ? addDays(seat.validUntil, -1) : seat.billingAnchorOn;
-
-      return k1PaidThroughOn(seat.billingAnchorOn, asOf, 12) >= yearStart;
+      return annualPaidThroughOn(seat) >= yearStart;
     });
     const combined = [...granted, ...extraPaid];
     const renewedBy = await this.repo.renewalsThatBegan(
@@ -475,33 +494,30 @@ export class YearStartCommitmentsBatchService {
     );
     const paidSeatByKey = new Map(extraPaid.map((seat) => [`${seat.requestId}:${seat.rootAssignmentId}`, seat]));
 
-    return combined
-      .filter((seat) => !seat.laterAssignmentIds.some((id) => (renewedBy.get(id) ?? seat.requestId) !== seat.requestId))
-      .map((seat): [string, YearStartSeat] => {
-        const paidSeat = paidSeatByKey.get(`${seat.requestId}:${seat.rootAssignmentId}`);
-        const isPaidRevoked = paidSeat !== undefined;
-        const paidThrough = paidSeat
-          ? k1PaidThroughOn(
-              paidSeat.billingAnchorOn,
-              paidSeat.validUntil && paidSeat.validUntil > paidSeat.billingAnchorOn
-                ? addDays(paidSeat.validUntil, -1)
-                : paidSeat.billingAnchorOn,
-              12,
-            )
-          : null;
+    return combined.map((seat): [string, YearStartSeat] => {
+      const candidate = candidateById.get(seat.requestId);
+      const nextRenewal = seat.laterAssignmentIds
+        .map((id) => renewedBy.get(id))
+        .find((renewal) => renewal !== undefined && renewal.requestId !== seat.requestId);
+      const paidSeat = paidSeatByKey.get(`${seat.requestId}:${seat.rootAssignmentId}`);
+      const paidThrough = paidSeat ? annualPaidThroughOn(paidSeat) : null;
 
-        return [
-          seat.requestId,
-          {
-            expectedEndDate: seat.expectedEndDate ?? paidThrough,
-            validUntil: isPaidRevoked ? null : seat.validUntil,
-            departmentId: seat.owningDepartmentId,
-            termLimited: (termOf.get(seat.requestId) ?? null) !== null || seat.expectedEndDate !== null,
-            savedMinor: keptOf(seat.requestId, seat.employeeId),
-            approvalPrice: null,
-          },
-        ];
-      });
+      return [
+        seat.requestId,
+        {
+          expectedEndDate: nextRenewal?.previousExpectedEndDate ?? seat.expectedEndDate ?? paidThrough,
+          validUntil: nextRenewal || paidSeat ? null : seat.validUntil,
+          departmentId: seat.owningDepartmentId,
+          termLimited: nextRenewal !== undefined || candidate?.termMonths != null || seat.expectedEndDate !== null,
+          rollingMonthAnchor:
+            kindsByPlan.get(seat.planId) === 'K1'
+              ? rollingMonthStartOf(seat.rootValidFrom, candidate?.renewalPreviousEnd)
+              : undefined,
+          savedMinor: keptOf(seat.requestId, seat.employeeId),
+          approvalPrice: null,
+        },
+      ];
+    });
   }
 
   /** The price of each plan on 01/01 (`BR-MF1-09e`), whatever day the pass runs: the main subscription of the plan, never a department's (`S1-02`). */

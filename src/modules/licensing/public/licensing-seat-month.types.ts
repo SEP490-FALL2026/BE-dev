@@ -17,8 +17,11 @@ export interface SeatOfMonth {
   heldFrom: BusinessDate;
   /** The first day the seat is no longer held; null while it is open. */
   heldUntil: BusinessDate | null;
-  /** The request whose grant made the seat; null for a seat of the baseline or one no grant task made. */
+  /** The request whose grant or extension made the seat; null for a seat no request made. */
   requestId: string | null;
+  previousRequestId: string | null;
+  /** The preceding seat's expected last day when the latest task was an extension. */
+  renewedEnd: BusinessDate | null;
 }
 
 export type SeatInForceSource = 'BASELINE' | 'HANDOVER' | 'REQUEST' | 'RENEWAL_CARRY' | 'MACHINE_ACCOUNT_CONVERSION';
@@ -32,6 +35,8 @@ export interface SeatInForce {
   subscriptionId: string;
   planId: string;
   requestId: string | null;
+  previousRequestId: string | null;
+  renewedEnd: BusinessDate | null;
   source: SeatInForceSource;
   kind: 'PERSONAL' | 'SERVICE';
   employeeId: string;

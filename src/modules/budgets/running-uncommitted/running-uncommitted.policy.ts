@@ -8,6 +8,8 @@ export interface RunningUncommittedSeat {
   /** The plan of the seat: the line of the period that serves this plan prices it. */
   planId: string;
   requestId: string | null;
+  previousRequestId?: string | null;
+  renewedEnd?: BusinessDate | null;
   source: 'BASELINE' | 'HANDOVER' | 'REQUEST' | 'RENEWAL_CARRY' | 'MACHINE_ACCOUNT_CONVERSION';
   costCenterId: string | null;
   heldFrom: BusinessDate;
@@ -85,7 +87,9 @@ function isUncommittedSeat(
   commitmentByRequest: ReadonlyMap<string, RunningUncommittedCommitment>,
 ): boolean {
   if (seat.requestId === null) return true;
-  const commitment = commitmentByRequest.get(seat.requestId);
+  const commitment =
+    commitmentByRequest.get(seat.requestId) ??
+    (seat.previousRequestId ? commitmentByRequest.get(seat.previousRequestId) : undefined);
   if (!commitment) return true;
 
   return commitment.state !== 'HELD' || commitment.costCenterId !== seat.costCenterId;
@@ -136,24 +140,41 @@ function lastHeldDayOf(seat: RunningUncommittedSeat): BusinessDate | null {
   return seatLastDay({ heldUntil: seat.heldUntil, expectedEndOn: seat.expectedEndOn ?? null });
 }
 
-/** A seat that is in force today, has a Cost Center, is not read apart, and is not held by a HELD commitment of its request. */
-function isCountedSeat(
+/** A seat that is in force today, has a Cost Center, and is not priced separately by the caller. */
+function isEligibleSeat(
   seat: RunningUncommittedSeat,
   input: RunningUncommittedInput,
 ): seat is RunningUncommittedSeat & { costCenterId: string } {
-  if (seat.costCenterId === null || !isInForceOn(seat, input.today)) return false;
-  if (seat.requestId !== null && input.exceptRequestIds?.has(seat.requestId)) return false;
-
-  return isUncommittedSeat(seat, input.commitmentByRequest);
+  return (
+    seat.costCenterId !== null &&
+    isInForceOn(seat, input.today) &&
+    (seat.requestId === null || !input.exceptRequestIds?.has(seat.requestId))
+  );
 }
 
-function seatUncommittedCost(seat: RunningUncommittedSeat, input: RunningUncommittedInput): bigint {
+function seatUncommittedCost(seat: RunningUncommittedSeat, input: RunningUncommittedInput, covered: boolean): bigint {
   const period = input.periodBySubscriptionPlan.get(periodKeyOf(seat.subscriptionId, seat.planId));
   if (!period || period.monthlyPriceMinor === null || period.monthlyPriceMinor <= 0n) return 0n;
 
   const runMonths = input.runMonthsBySubscription.get(seat.subscriptionId) ?? EMPTY_MONTHS;
-  const monthsLeft = seatMonthsLeft(input.year, seat, lastHeldDayOf(seat), period.startDate, runMonths);
+  const monthsLeft = covered
+    ? remainingBaselineBoundaryMonth(seat, input.year, period.startDate, runMonths)
+    : seatMonthsLeft(input.year, seat, lastHeldDayOf(seat), period.startDate, runMonths);
   return monthsLeft > 0 ? period.monthlyPriceMinor * BigInt(monthsLeft) : 0n;
+}
+
+/** A baseline seat covered by a renewal still has one unpaid boundary month until the seat-month run charges it. */
+function remainingBaselineBoundaryMonth(
+  seat: RunningUncommittedSeat,
+  year: number,
+  periodStart: BusinessDate | null,
+  runMonths: ReadonlySet<number>,
+): number {
+  const { requestId, previousRequestId, renewedEnd } = seat;
+  if (requestId === null || previousRequestId || !renewedEnd || renewedEnd.endsWith('-01')) return 0;
+  if (Number(renewedEnd.slice(0, 4)) !== year || (periodStart !== null && periodStart > renewedEnd)) return 0;
+
+  return runMonths.has(Number(renewedEnd.slice(5, 7))) ? 0 : 1;
 }
 
 /**
@@ -179,15 +200,16 @@ function keptOfSeat(seat: RunningUncommittedSeat, input: RunningUncommittedInput
  */
 function accumulateSeats(input: RunningUncommittedInput, totals: Map<string, bigint>): void {
   for (const seat of input.seats) {
-    if (!isCountedSeat(seat, input)) continue;
-    const kept = keptOfSeat(seat, input);
+    if (!isEligibleSeat(seat, input)) continue;
+    const covered = !isUncommittedSeat(seat, input.commitmentByRequest);
+    const kept = covered ? undefined : keptOfSeat(seat, input);
     if (kept !== undefined) {
       if (isHeldForRequest(seat, input)) continue;
       if (kept.amountMinor > 0n)
         totals.set(kept.costCenterId, (totals.get(kept.costCenterId) ?? 0n) + kept.amountMinor);
       continue;
     }
-    const cost = seatUncommittedCost(seat, input);
+    const cost = seatUncommittedCost(seat, input, covered);
     if (cost > 0n) totals.set(seat.costCenterId, (totals.get(seat.costCenterId) ?? 0n) + cost);
   }
 }

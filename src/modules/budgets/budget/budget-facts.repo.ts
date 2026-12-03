@@ -177,6 +177,21 @@ export class BudgetFactsRepo {
     return adjustmentDeltasOf(rows, versionIdOf);
   }
 
+  async pricedMonthsOf(requestIds: readonly string[], year: number, tx?: DbTx): Promise<Map<string, number | null>> {
+    if (requestIds.length === 0) return new Map();
+    const rows = await (tx ?? this.prisma).budgetCommitment.findMany({
+      where: { requestId: { in: [...requestIds] }, year },
+      select: {
+        requestId: true,
+        months: { where: { shareMinor: { gt: 0n } }, orderBy: { month: 'desc' }, take: 1, select: { month: true } },
+      },
+    });
+
+    return new Map(
+      rows.map(({ requestId, months }) => [requestId, months[0] ? months[0].month.getUTCMonth() + 1 : null]),
+    );
+  }
+
   /** Years strictly before `beforeYear` that still have at least one HELD commitment in the organization. */
   async listHeldYearsBefore(organizationId: string, beforeYear: number, tx?: DbTx): Promise<number[]> {
     const db = tx ?? this.prisma;
