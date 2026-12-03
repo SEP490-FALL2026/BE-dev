@@ -8,7 +8,7 @@ Bạn làm lane **A** của gói ngân sách gọn: luật trần 20 % dự phò
 
 ## Đọc trước
 
-1. `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management fetch origin`, rồi đọc trên nhánh `origin/docs/coordinator-2026-12-03c` (nếu chưa có trên remote: thư mục
+1. `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management fetch origin`, rồi đọc trên nhánh `origin/dev` (sau khi PR tài liệu merge) (nếu chưa có trên remote: thư mục
    `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/budget-lite-2026-12-03/`):
    - `SPEC.md` 1.1 — §1 H2 (**bảng chỗ gọi lần đầu/lần lại**), §2 giả định 4–5, **§3.2 toàn bộ** (công thức, khi nào kiểm trần, `passedBefore`, đồng thời, ví dụ a–j), §6, §7 mục 2,
      §9 A, §10 AC-4…AC-9, AC-19, AC-20, §12, §16 Q-9, Q-10.

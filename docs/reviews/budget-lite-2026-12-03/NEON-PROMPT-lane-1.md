@@ -7,7 +7,7 @@ Bạn làm lane **B** của gói ngân sách gọn: **B1** (H1) rồi **B2** (H3
 
 ## Đọc trước
 
-1. `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management fetch origin`, rồi đọc trên nhánh `origin/docs/coordinator-2026-12-03c` (nếu chưa có trên remote: thư mục
+1. `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management fetch origin`, rồi đọc trên nhánh `origin/dev` (sau khi PR tài liệu merge) (nếu chưa có trên remote: thư mục
    `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/budget-lite-2026-12-03/`):
    - `SPEC.md` 1.1 — §1 (H1, H3), §3.1, §3.3, §6, §6.1, §7 mục 1 và 3, §8 (dòng B2), §9 (B1, B2, J), §10 AC-1…AC-3, AC-10…AC-12, AC-18, §12.
    - `PLAN.md` 1.1 — Global Constraints, **§Neo**, Thứ tự/checkpoint, **Lane B** (B1-T1, B2-T1, B2-T2, J).

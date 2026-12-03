@@ -7,7 +7,7 @@ Bạn làm lane **C** của gói ngân sách gọn: H4 rà soát kho, H5 việc 
 
 ## Đọc trước
 
-1. `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management fetch origin`, rồi đọc trên nhánh `origin/docs/coordinator-2026-12-03c` (nếu chưa có trên remote: thư mục
+1. `git -C D:/FPT/FALL2026/Code/BE-dev-software-license-management fetch origin`, rồi đọc trên nhánh `origin/dev` (sau khi PR tài liệu merge) (nếu chưa có trên remote: thư mục
    `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/budget-lite-2026-12-03/`):
    - `SPEC.md` 1.1 — §1 H4/H5, §3.4, §3.5, §6 (3 route kho), §6.1 (`STOCK_IDLE_TASK.*`), §7 mục 4, §8 (dòng C), §9 C, §10 AC-13…AC-17, §12.
    - `PLAN.md` 1.1 — Global Constraints, §Neo, Thứ tự/checkpoint, **Lane C** (C-T1…C-T4, có code mẫu).
