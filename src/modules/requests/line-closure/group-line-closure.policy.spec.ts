@@ -86,7 +86,7 @@ describe('removing a person who was transferred from a request for a group (F29,
 
 describe('what closing the line of a person asks for at once, and what it records (US-03-04 AC-25, QĐ-77f)', () => {
   it('asks for the confirmation of the check with the vendor when a transfer closes a line that is being carried out', () => {
-    expect(needsEvidenceAtOnce('BENEFICIARY_TRANSFERRED', 'EXECUTING', 0)).toBe(true);
+    expect(needsEvidenceAtOnce('BENEFICIARY_TRANSFERRED', true, 0)).toBe(true);
   });
 
   it.each([
@@ -94,7 +94,7 @@ describe('what closing the line of a person asks for at once, and what it record
     ['the line is not being carried out', 'BENEFICIARY_TRANSFERRED', 'APPROVED', 0],
     ['the person left', 'BENEFICIARY_LEFT', 'EXECUTING', 0],
   ] as const)('asks for nothing at once when %s', (_label, cause, lineState, fileCount) => {
-    expect(needsEvidenceAtOnce(cause, lineState, fileCount)).toBe(false);
+    expect(needsEvidenceAtOnce(cause, lineState === 'EXECUTING', fileCount)).toBe(false);
   });
 
   it('records the line as cancelled, from the state it was in, with the cause, the hand, the task cancelled with it and what went back', () => {

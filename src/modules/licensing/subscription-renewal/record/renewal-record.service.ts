@@ -315,7 +315,7 @@ export class RenewalRecordService {
     });
     // The lock of the period serializes two IT Admins; the unique index of the period is the last word all the same.
     if (!proposed) throw new RenewalError('ALREADY_PROPOSED');
-    await this.trail.proposed(tx, actor, proposed, counts, who);
+    await this.trail.proposed(tx, actor, proposed, counts, who, input.evidenceDocumentIds);
     const record = await this.repo.recordDecision(tx, proposed.id, {
       choice,
       quantity,

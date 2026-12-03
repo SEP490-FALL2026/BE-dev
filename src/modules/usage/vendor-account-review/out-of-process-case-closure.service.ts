@@ -213,6 +213,9 @@ export class OutOfProcessCaseClosureService {
           amountMinor: closed.amountMinor === null ? null : closed.amountMinor.toString(),
           costCenterId: closed.costCenterId,
           documentCount: input.documentIds.length,
+          ...(input.outcome === 'REVOKED'
+            ? { evidenceDocumentIds: input.documentIds.map((id) => id.toLowerCase()).sort() }
+            : {}),
         },
       ),
     );

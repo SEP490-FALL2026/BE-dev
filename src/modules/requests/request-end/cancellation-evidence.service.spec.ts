@@ -22,7 +22,7 @@ function setup() {
 describe('files for cancelling a grant', () => {
   it('refuses files for a request or line that has no executing grant', async () => {
     const { service, attachEvidence } = setup();
-    await expect(service.attach(TX, ACTOR, 'request', 'PENDING', 'BENEFICIARY_LEFT', ['a'])).rejects.toMatchObject({
+    await expect(service.attach(TX, ACTOR, 'request', false, 'BENEFICIARY_LEFT', ['a'])).rejects.toMatchObject({
       code: 'EVIDENCE_FILE_INVALID',
       problem: 'NOT_APPLICABLE',
     });
@@ -31,9 +31,7 @@ describe('files for cancelling a grant', () => {
 
   it('requires a file to cancel an open grant after a transfer', async () => {
     const { service, attachEvidence } = setup();
-    await expect(
-      service.attach(TX, ACTOR, 'request', 'EXECUTING', 'BENEFICIARY_TRANSFERRED', []),
-    ).rejects.toMatchObject({
+    await expect(service.attach(TX, ACTOR, 'request', true, 'BENEFICIARY_TRANSFERRED', [])).rejects.toMatchObject({
       code: 'EVIDENCE_FILE_REQUIRED',
       purpose: 'CANCELLATION_EVIDENCE',
     });
@@ -42,7 +40,7 @@ describe('files for cancelling a grant', () => {
 
   it('attaches files to the locked request, including for group-line closure', async () => {
     const { service, attachEvidence } = setup();
-    await expect(service.attach(TX, ACTOR, 'request', 'EXECUTING', 'BENEFICIARY_LEFT', ['B', 'a'])).resolves.toEqual([
+    await expect(service.attach(TX, ACTOR, 'request', true, 'BENEFICIARY_LEFT', ['B', 'a'])).resolves.toEqual([
       'a',
       'b',
     ]);

@@ -15,9 +15,9 @@ export const CANCELLATION_EVIDENCE_SPEC = {
 
 export const needsEvidenceAtOnce = (
   cause: 'BENEFICIARY_LEFT' | 'BENEFICIARY_TRANSFERRED',
-  state: string,
+  hasCancelableGrant: boolean,
   fileCount: number,
-): boolean => cause === 'BENEFICIARY_TRANSFERRED' && state === 'EXECUTING' && fileCount === 0;
+): boolean => cause === 'BENEFICIARY_TRANSFERRED' && hasCancelableGrant && fileCount === 0;
 
 @Injectable()
 export class CancellationEvidenceService {
@@ -26,7 +26,7 @@ export class CancellationEvidenceService {
     private readonly licensing: LicensingApi,
   ) {}
 
-  lockGrantOfRequest(tx: DbTx, requestId: string, employeeId?: string): Promise<void> {
+  lockGrantOfRequest(tx: DbTx, requestId: string, employeeId?: string): Promise<boolean> {
     return this.licensing.lockGrantOfRequest(tx, requestId, employeeId);
   }
 
@@ -45,13 +45,13 @@ export class CancellationEvidenceService {
     tx: DbTx,
     actor: AuthenticatedPrincipal,
     requestId: string,
-    state: string,
+    hasCancelableGrant: boolean,
     cause: 'BENEFICIARY_LEFT' | 'BENEFICIARY_TRANSFERRED',
     ids: readonly string[] | undefined,
   ): Promise<string[]> {
-    if (state !== 'EXECUTING' && ids?.length) throw new EvidenceFileInvalidError('NOT_APPLICABLE');
+    if (!hasCancelableGrant && ids?.length) throw new EvidenceFileInvalidError('NOT_APPLICABLE');
     const documentIds = assertEvidenceFileList(ids, CANCELLATION_EVIDENCE_SPEC.maxFiles);
-    if (needsEvidenceAtOnce(cause, state, documentIds.length)) {
+    if (needsEvidenceAtOnce(cause, hasCancelableGrant, documentIds.length)) {
       requireEvidenceFiles(documentIds, CANCELLATION_EVIDENCE_SPEC);
     }
     if (!documentIds.length) return documentIds;

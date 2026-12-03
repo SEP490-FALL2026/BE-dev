@@ -49,8 +49,9 @@ export class ProvisioningCancellationService {
    * Locks the grant task of the request, if it has one, before the lock of the request itself; the task of one person of a
    * request for a group when `employeeId` names them.
    */
-  async lockGrantOf(tx: DbTx, requestId: string, employeeId?: string): Promise<void> {
-    await this.tasks.lockGrantOfRequest(tx, requestId, employeeId);
+  async lockGrantOf(tx: DbTx, requestId: string, employeeId?: string): Promise<boolean> {
+    const task = await this.tasks.lockGrantOfRequest(tx, requestId, employeeId);
+    return task !== null && grantCancelAction(task.status, 'BENEFICIARY_LEFT', true) === 'CANCEL';
   }
 
   /** The seat the grant of the request made, when that grant is done; null for a request that has no grant or whose grant is not done. */

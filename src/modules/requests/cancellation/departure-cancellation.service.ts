@@ -78,7 +78,7 @@ export class DepartureCancellationService {
 
     return this.runner.run(async (tx) => {
       // The task of the grant is locked before the request, as the IT Admin who works the task locks them.
-      await this.grantCancellation.lockGrantOfRequest(tx, requestId);
+      const hasCancelableGrant = await this.grantCancellation.lockGrantOfRequest(tx, requestId);
       const request = await this.repo.lockById(tx, requestId);
       if (!request) throw new AccessRequestNotFoundError();
 
@@ -88,7 +88,7 @@ export class DepartureCancellationService {
         tx,
         actor,
         request.id,
-        request.state,
+        hasCancelableGrant,
         input.cause,
         input.evidenceDocumentIds,
       );

@@ -28,8 +28,8 @@ export class GroupLineCloser {
   ) {}
 
   /** Locks the task of the grant of the person before the request is locked, as the IT Admin who works the task locks them. */
-  lockTask(tx: DbTx, requestId: string, employeeId: string): Promise<void> {
-    return this.grantCancellation.lockGrantOfRequest(tx, requestId, employeeId);
+  async lockTask(tx: DbTx, requestId: string, employeeId: string): Promise<void> {
+    await this.grantCancellation.lockGrantOfRequest(tx, requestId, employeeId);
   }
 
   /** Throws AccessRequestCancellationRefusedError when the person did not leave, or was not transferred, or the line is not live. */
@@ -68,7 +68,7 @@ export class GroupLineCloser {
       tx,
       actor,
       request.id,
-      closing.lineState,
+      closing.lineState === 'EXECUTING',
       closing.cause,
       closing.evidenceDocumentIds,
     );
