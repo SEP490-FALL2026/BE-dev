@@ -42,12 +42,17 @@ duy nhất được phép). Được dùng bởi: budgets, catalog, installation
 - `IdentityAccessInspectionApi` — chỉ `pnpm ops:inspect`; `LocalDemoAccountApi` — chỉ `pnpm ops:seed` (qua `DemoAccountsApi` của installation).
 - `it-admin-directory/` — `GET /it-admins`: IT Admin đang làm việc (phân trang, `search`) để chọn người nhận ứng dụng (`QĐ-111g`);
   `ItAdminQueryService` đọc `AccountRecordService` và `OrganizationReadApi`.
+- `ConfirmationChallengesApi` ([public/confirmation-challenges.api.ts](public/confirmation-challenges.api.ts), qua
+  `IdentityAccessConfirmationFacadeModule`) — mã xác nhận gửi email cho một việc (`budget-review-v2`): `issue`, `verify`, `refusalOf` chạy trong
+  transaction của bên gọi; `WRONG` được trả về để số lần sai commit. Bên gọi giữ mục đích, subject key, câu cam kết và dòng mô tả trong mail.
+  Body/response ở `public/confirmation.types.ts`, lỗi `ConfirmationRefusedError`, mapper `toConfirmationApiException`. `verifiedEmail` đã che.
+  `LocalDemoConfirmationChallengeApi` — chỉ `pnpm ops:seed`.
 - Type/lỗi: `identity-access.types.ts`, `identity-access.errors.ts`, `recovery.types.ts`, `recovery.errors.ts`.
 
 ## Bảng sở hữu
 
 - `app_users`, `password_credentials`, `role_grants`, `auth_sessions`, `refresh_tokens`, `login_throttles`,
-  `account_action_tokens`, `recovery_tickets`, `employee_access_blocks`; bảng `approval_role_holders` đã gỡ (migration `…_identity_drop_approval_role_holders`,
+  `account_action_tokens`, `recovery_tickets`, `employee_access_blocks`, `confirmation_challenges`; bảng `approval_role_holders` đã gỡ (migration `…_identity_drop_approval_role_holders`,
   QĐ-93c; chỉ `migration-preflight.repo.ts` còn đọc nó, khi có, cho DB cũ)
   ([prisma/models/identity-access.prisma](../../../prisma/models/identity-access.prisma)).
 
@@ -94,8 +99,11 @@ Không vòng (`pnpm arch:capabilities --module identity-access`, gate `capabilit
   `ItCoverageSweepService`, `ItCoverageNotifier`: kiểm tra các phòng đang hoạt động (trừ phòng khởi tạo) không có acting IT Admin
   ⟹ báo `DEPARTMENT_IT_COVERAGE_MISSING` tới Super Admin một lần mỗi ngày, và kiểm tra các chỉ định việc chưa xếp phòng có người
   được chỉ định không còn là IT Admin dùng được ⟹ báo `UNPLACED_WORK_WAITING` tới Super Admin một lần mỗi ngày.
+- `confirmation/` — `confirmation-challenge.service.ts` (phát và kiểm mã), `confirmation-code.policy.ts` (hash, thứ tự kiểm, hạn mức),
+  `confirmation-challenge.repo.ts`; không controller, chỉ đọc email đăng nhập qua `accounts/`. Hóa đơn (`requests`) còn giữ mã ký riêng.
 - Nest: `identity-access.module.ts` (API: controller, JWT), `identity-access-facade.module.ts` (facade, mọi graph),
-  `identity-access-recovery-cli.module.ts`, `identity-access-inspection-facade.module.ts`, `identity-access-local-seed-facade.module.ts`.
+  `identity-access-recovery-cli.module.ts`, `identity-access-inspection-facade.module.ts`, `identity-access-local-seed-facade.module.ts`,
+  `identity-access-confirmation-facade.module.ts`.
 
 ## Bất biến quan trọng
 

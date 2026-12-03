@@ -4,7 +4,8 @@ export type EmailTemplate =
   | 'PASSWORD_CHANGED_NOTICE'
   | 'LOGIN_EMAIL_CHANGED_NOTICE'
   | 'PURCHASE_INVOICE_SIGNING_CODE'
-  | 'PURCHASE_INVOICE_SIGNED_RECEIPT';
+  | 'PURCHASE_INVOICE_SIGNED_RECEIPT'
+  | 'CONFIRMATION_CODE';
 export type EmailOutboxStatus = 'PENDING' | 'SENDING' | 'SENT' | 'FAILED' | 'CANCELLED';
 
 export interface EnqueueEmailInput {

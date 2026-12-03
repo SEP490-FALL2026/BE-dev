@@ -267,4 +267,17 @@ export const IDENTITY_AND_ORG_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     module: 'organization',
     resourceTypes: ['UnplacedWorkItDesignation'],
   },
+  // identity-access: the codes by email that confirm an act (budget-review-v2).
+  {
+    action: 'CONFIRMATION.CODE_REJECTED',
+    label: 'Nhập sai mã xác nhận gửi qua email',
+    module: 'identity-access',
+    resourceTypes: ['CONFIRMATION_CHALLENGE'],
+  },
+  {
+    action: 'CONFIRMATION.CODE_SENT',
+    label: 'Gửi mã xác nhận qua email',
+    module: 'identity-access',
+    resourceTypes: ['CONFIRMATION_CHALLENGE'],
+  },
 ];
