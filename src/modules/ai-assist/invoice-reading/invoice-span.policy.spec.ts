@@ -143,6 +143,39 @@ describe('invoice PDF spans', () => {
     expect(reading.fields.unitPriceOriginal).toEqual(reading.lines[0].unitPrice);
   });
 
+  it.each([
+    ['Visio Plan 2 2 400.00 800.00', 'Visio Plan', true],
+    ['Discount applied 2 400.00 800.00', 'Discount', true],
+    ['Visio Plan2 2 400.00 800.00', 'Visio Plan', true],
+    ['XVisio Plan 2 400.00 800.00', 'Visio Plan', true],
+    ['Visio Plan 2 2 400.00 800.00', 'Visio Plan 2', false],
+    ['Visio Plan | 2 | USD $ 400.00 800.00', 'Visio Plan', false],
+    ['Visio Plan\n2 400.00 800.00', 'Visio Plan', false],
+    ['400.00 800.00\nVisio Plan', 'Visio Plan', false],
+  ] as const)('R2 checks truncated descriptions on the same source line: %s', (sourceText, description, truncated) => {
+    for (const textSource of ['PDF_TEXT', 'OCR'] as const) {
+      const reading = mapInvoice(
+        {
+          ...parsed,
+          sourceText,
+          lines: [
+            { ...parsed.lines[0], description: span(description), unitPrice: span('400.00'), amount: span('800.00') },
+          ],
+        },
+        'en',
+        today,
+        textSource,
+      );
+      expect(reading.lines[0].description).toEqual(
+        truncated
+          ? { status: 'NEEDS_CHECK', value: description, reason: 'AMBIGUOUS' }
+          : textSource === 'OCR'
+            ? { status: 'NEEDS_CHECK', value: description, reason: 'OCR' }
+            : { status: 'VERIFIED', value: description },
+      );
+    }
+  });
+
   it('prefills one line and leaves foreign VND conversion to IT', () => {
     const reading = mapInvoice(parsed, 'en', today);
     expect(reading.fields.quantity).toEqual({ status: 'VERIFIED', value: '2' });

@@ -379,6 +379,32 @@ function netAmountOf(currency: Field, subtotal: Field, checks: Check[]): Field {
 const singleLineField = (lines: Line[], pick: (line: Line) => Field): Field =>
   lines.length === 1 ? pick(lines[0]) : lines.length > 1 ? manualOf('MULTI_LINE') : missing;
 
+function truncatedDescription(line: Parsed['lines'][number], sourceText: string): boolean {
+  if (!line.description) return false;
+  const description = fold(line.description.text.trim(), true);
+  if (!description) return false;
+  const money = [line.unitPrice, line.amount].flatMap((span) => (span?.text.trim() ? [span.text.trim()] : []));
+  return sourceText.split(/\r?\n/u).some((sourceLine) => {
+    const source = fold(sourceLine, true);
+    const start = source.indexOf(description);
+    if (start < 0) return false;
+    const end = start + description.length;
+    const positions = money.flatMap((text) =>
+      [...source.matchAll(numberPattern(text))].filter((match) => match.index >= end).map((match) => match.index),
+    );
+    if (positions.length === 0) return false;
+    if (/[\p{L}\p{N}_]/u.test(source[start - 1] ?? '') || /[\p{L}\p{N}_]/u.test(source[end] ?? '')) return true;
+    const tokens = source
+      .slice(end, Math.min(...positions))
+      .trim()
+      .split(/\s+/u)
+      .filter((token) => token && !/^[\p{P}\p{S}]+$/u.test(token) && !currencyCodes.has(token.toUpperCase()));
+    const quantity = line.quantity ? tokens.indexOf(fold(line.quantity.text.trim(), true)) : -1;
+    if (quantity >= 0) tokens.splice(quantity, 1);
+    return tokens.length > 0;
+  });
+}
+
 export function mapInvoice(
   parsed: Parsed,
   locale: InvoiceLocale,
@@ -414,6 +440,9 @@ export function mapInvoice(
     period: read(line.period, 'period'),
   }));
   for (const [index, line] of lines.entries()) {
+    if (line.description.value !== null && truncatedDescription(parsed.lines[index], parsed.sourceText)) {
+      line.description = checkOf('AMBIGUOUS', line.description.value);
+    }
     const text = parsed.lines[index].unitPrice?.text.trim();
     if (line.unitPrice.status !== 'VERIFIED' || !text || text !== parsed.lines[index].amount?.text.trim()) continue;
     const printed = [...fold(parsed.sourceText, true).matchAll(numberPattern(text))].length;
