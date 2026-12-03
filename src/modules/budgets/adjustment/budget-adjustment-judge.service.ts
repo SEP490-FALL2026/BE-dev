@@ -21,9 +21,10 @@ import { judgeAdjustment, shapeRefusalOf, unallocatedOf } from './budget-adjustm
 import type { AdjustmentShape, CostCenterPosition } from './budget-adjustment.types';
 
 /**
- * Whether an adjustment may be made on the figures of now, asked when Finance makes it and again when the spending approver decides it, so that what was true on the first
- * day is not taken for granted on the second (`QĐ-111ag`). The figures are read in the transaction of the caller, which holds the lock of the cycle and of the year of each
- * Cost Center the adjustment names; the rules are the pure ones of `budget-adjustment.policy.ts`, and the forecast of the end of the year is the one of the review (`RV-1`).
+ * Whether an adjustment may be made on the figures of now, asked when Finance asks for the code of a transfer and again when it makes it, so that what was true when the code
+ * was sent is not taken for granted (`QĐ-111ag`, budget-review-v2 R3). The figures are read in the transaction of the caller, which holds the lock of the cycle and of the
+ * year of each Cost Center the adjustment names; the rules are the pure ones of `budget-adjustment.policy.ts`, and the forecast of the end of the year is the one of the
+ * review (`RV-1`).
  */
 @Injectable()
 export class BudgetAdjustmentJudgeService {
