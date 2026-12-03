@@ -152,6 +152,8 @@ export const IN_APP_NOTIFICATION_CODES = [
   // An adjustment of the budget in the year (`QĐ-111ag`): the spending approver is asked to decide it; Finance who made it and the head of each Cost Center it concerns are told how it was decided. The id, the year and the kind, never a figure.
   'BUDGET_ADJUSTMENT_REQUESTED',
   'BUDGET_ADJUSTMENT_DECIDED',
+  // budget-lite H3: the head is asked to review the month of their Cost Center. The Cost Center, the year and the month, never a figure.
+  'BUDGET_MONTHLY_REVIEW_HEAD',
   // The alerts of the rights (`a03-license-inbox-alerts`, `FR-5.14`): a right about to end, a handover not confirmed, a service
   // account whose person leaves, a person who left and keeps a K1 access to the end of the paid period. Ids, codes and days only.
   // The codes of the handover and of the service account are read only (`QĐ-110g`, `QĐ-110m`): nothing writes one any more, a row of

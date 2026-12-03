@@ -302,4 +302,14 @@ export const BUDGET_TEXTS = {
       message: 'The {kind:enum} adjustment for {year}[ — {costCenterId:name}] was {decision:enum}.',
     },
   },
+  BUDGET_MONTHLY_REVIEW_HEAD: {
+    vi: {
+      title: 'Rà soát ngân sách tháng {month}/{year}',
+      message: 'Vui lòng rà soát chi phí tháng {month}/{year} của Cost Center {costCenterId:name}.',
+    },
+    en: {
+      title: 'Review the budget of {month}/{year}',
+      message: 'Please review the costs of {month}/{year} for {costCenterId:name}.',
+    },
+  },
 } satisfies Partial<Record<InAppNotificationCode, NotificationTexts>>;

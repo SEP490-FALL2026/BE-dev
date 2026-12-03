@@ -120,6 +120,7 @@ import { BudgetReviewPriceService } from './review/budget-review-price.service';
 import { BudgetReviewQueryService } from './review/budget-review-query.service';
 import { BudgetReviewSnapshotService } from './review/budget-review-snapshot.service';
 import { BudgetReviewSignatureService } from './review/budget-review-signature.service';
+import { BudgetReviewMonthAskService } from './review/reminder/budget-review-month-ask.service';
 import { BudgetReviewReminderService } from './review/reminder/budget-review-reminder.service';
 import { BudgetReviewSweeper } from './review/budget-review.job';
 import { SeatMonthChargesController } from './seat-month/seat-month-charges.controller';
@@ -235,6 +236,7 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     BudgetAdjustmentLockService,
     BudgetAdjustmentNotifierService,
     BudgetAdjustmentQueryService,
+    BudgetReviewMonthAskService,
     VersionAdjustmentCreationService,
     BudgetReviewRepo,
     BudgetReviewPriceService,
