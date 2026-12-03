@@ -94,7 +94,8 @@ Cost Center nào cũng có phiên bản `APPROVED` của năm hiện hành (Y), 
 | Y+1                                                    | ITO         | **không có đề xuất** (phòng không trưởng phòng): Finance dựng phiên bản từ baseline khi demo | —                                                                                                            |
 
 - Dự phòng là số tiền Finance nhập (budget-lite H1): seed gửi `reserve`, không có mức mặc định của hệ thống.
-- Điều chỉnh ngân sách trong năm (SBF-11, kỳ Y đã khóa): bổ sung cho ENG 5.000.000 chờ Người duyệt chi (`PENDING`); chuyển ENG → DES 5.000.000 đã duyệt (`APPROVED`). Không còn trạng thái `DRAFT`.
+- Điều chỉnh ngân sách trong năm (SBF-11, kỳ Y đã khóa): chỉ còn _Chuyển_, Finance thực hiện bằng mã email (budget-review-v2). Năm chuyển `APPROVED`: ENG → DES 5.000.000, FIN → DES 200.000, ENG → FIN 500.000 và hai chuyển làm từ đề nghị của trưởng phòng. Đề nghị của trưởng phòng (`budget_adjustment_requests`): 2 `SUBMITTED` (một `GIVE`, một `ASK`), 2 `TRANSFERRED`, 2 `DECLINED`. Không còn điều chỉnh `PENDING`.
+- Phiên bản ngân sách năm Y đi hết MF-4: Người duyệt chi duyệt rồi Finance ban hành bằng mã email. Seed v5 không đóng kỳ rà soát nào (D-37).
 - Không có dữ liệu ngoài quy trình: không hóa đơn/biên nhận/ca ngoài quy trình, không số ngân sách nào ghi ngoài chu trình đề xuất → phiên bản → duyệt (D-44). Hai điểm ghi qua đường hợp đồng vẫn có: ngày chốt kỳ (`lockBudgetCycle`, cần để gửi phiên bản) và dấu tháng đã đóng (`seat_month_runs`, ngoại lệ đã duyệt của SPEC); cả hai không ghi tiền.
 
 ## 6. Request (MF-1): 53 đơn lẻ + 3 nhóm + 3 nháp, 4 phiếu
