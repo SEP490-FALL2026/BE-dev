@@ -99,6 +99,20 @@ test('invoice scorer reports wrong, extra, missing, downgraded cells, locale dro
   assert.ok(report.outsideSpans.some((entry) => entry.case === 'EV-17' && entry.cell === 'header.sellerName'));
 });
 
+test('invoice scorer fails the gate when one of 17 otherwise correct responses is dropped by locale', () => {
+  const rows = oracleRows();
+  rows.find((row) => row.case === 'EV-11').answer.parsed.header.currency = null;
+  const { status, report } = score(rows);
+  assert.equal(report.gate.completeCases, true);
+  assert.equal(report.http200ParseOk, 17);
+  assert.equal(report.verifiedWrong, 0);
+  assert.equal(report.downgradedCorrect, 0);
+  assert.equal(report.taxLines.correct, 6);
+  assert.equal(report.droppedByLocale.length, 1);
+  assert.equal(report.gate.passed, false);
+  assert.equal(status, 1);
+});
+
 test('invoice scorer keeps the complete gate for partial files and rejects duplicate sample IDs', () => {
   for (const rows of [oracleRows().slice(0, 1), [...oracleRows().slice(0, 16), oracleRows()[0]]]) {
     const { status, report } = score(rows);

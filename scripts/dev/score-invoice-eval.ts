@@ -175,6 +175,7 @@ function main() {
     http200ParseOk === 17 &&
     verifiedWrong.length === 0 &&
     downgradedCorrect.length === 0 &&
+    droppedByLocale.length === 0 &&
     taxCorrect === 6 &&
     maxSeconds !== null &&
     maxSeconds < 100;
