@@ -41,3 +41,4 @@ Mỗi dòng: quyết định — lý do — cách lùi.
   chạy; assert giữ nguyên); thêm 2 ca đồng thời (gửi/gửi, lập từ đề nghị/từ chối) và hàng 11 trong bảng thứ tự khóa (`database-business.md`). — Luật repo đòi test đồng thời cho luồng mới.
 - **D-17 (cần điều phối)** Nhắc trưởng phòng dùng `currentHeadOf` (đúng PLAN/SPEC §1): phòng chưa có trưởng hôm nay nhưng đã có người sắp nhận thì người đó được báo. — Giữ theo SPEC/PLAN. —
   Đổi sang chỉ đọc trưởng phòng đang tại chức nếu Owner muốn đúng chữ "hiện tại".
+- **D-18** Số route của `openapi-presentation.http-spec.ts` 488 ⟹ 491 (3 route đề nghị điều chỉnh). — CI `http-contract` đếm route. **J:** lane C thêm route thì tăng tiếp.
