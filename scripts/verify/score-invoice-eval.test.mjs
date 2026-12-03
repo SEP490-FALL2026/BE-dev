@@ -108,3 +108,15 @@ test('invoice scorer keeps the complete gate for partial files and rejects dupli
     assert.equal(report.taxLines.required, 6);
   }
 });
+
+test('invoice scorer defaults missing textSource to PDF_TEXT while preserving explicit OCR', () => {
+  const rows = oracleRows();
+  delete rows[0].answer.textSource;
+  const { status, report } = score(rows);
+  assert.equal(status, 0);
+  assert.equal(report.gate.passed, true);
+  assert.equal(report.verifiedWrong, 0);
+  assert.equal(report.downgradedCorrect, 0);
+  assert.ok(report.cases.find((row) => row.case === 'EV-01').oracleVerified > 0);
+  assert.equal(report.cases.find((row) => row.case === 'EV-13').oracleVerified, 0);
+});
