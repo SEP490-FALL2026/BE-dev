@@ -287,7 +287,7 @@ describe('the base counted for the light a department must show (baseFor, SPEC S
         const chosen = tight?.base ?? baseFor(F, entry.department, today)?.base ?? Number(entry.base);
         const pct = tight?.reservePercent ?? entry.reserve?.percent ?? 10;
 
-        return sum + BigInt(chosen) + (BigInt(chosen) * BigInt(pct)) / 100n;
+        return sum + BigInt(chosen) + (BigInt(chosen) * BigInt(Math.round(pct * 100))) / 10_000n;
       }, 0n);
       expect(totalWithReserve).toBeLessThanOrEqual(BigInt(F.cycle.annualCeiling) - BigInt(F.cycle.sharedPoolReserve));
     }

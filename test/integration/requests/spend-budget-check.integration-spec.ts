@@ -131,9 +131,10 @@ describe('the check of the budget of a request over PostgreSQL (US-06-12, BR-MF1
       // Two Cost Centers: what waits to be decided in one is deducted from the other (BR-MF1-06f).
       const u = await unit();
       const v = await unit();
-      await example(u);
+      // The first check takes at most 20 % of the reserve (budget-lite H2): with the base already 8 over, the edge takes 2 of the cap of 2.
+      await example(u, { held: 68 * M });
       await example(v);
-      const edge = await h.paidRequest(u, plan, { amount: 50 * M });
+      const edge = await h.paidRequest(u, plan, { amount: 2 * M });
       const over = await h.paidRequest(v, plan, { amount: 50 * M + 1 });
 
       expect((await checked(edge, u)).outcome).toBe('USES_RESERVE');
@@ -177,10 +178,10 @@ describe('the check of the budget of a request over PostgreSQL (US-06-12, BR-MF1
       const u = await unit();
       await example(u); // 40 left of the base
       const first = await h.paidRequest(u, plan, { amount: 30 * M });
-      const second = await h.paidRequest(u, plan, { amount: 15 * M });
+      const second = await h.paidRequest(u, plan, { amount: 12 * M });
 
       expect((await checked(first, u)).outcome).toBe('WITHIN_BASE');
-      // 30 now waits: 10 is left of the base (20 with the reserve) for the second, which is 15 and therefore uses the reserve.
+      // 30 now waits: 10 is left of the base (20 with the reserve) for the second, which is 12 and therefore uses the reserve.
       expect((await checked(second, u)).outcome).toBe('USES_RESERVE');
       expect((await years(second))[0]).toMatchObject({
         pending: { amount: String(30 * M) },
@@ -290,6 +291,8 @@ describe('the check of the budget of a request over PostgreSQL (US-06-12, BR-MF1
         blockedReasons: ['PRICE_EXPIRED'],
         overBy: null,
         refusalReason: null,
+        reserveDraw: null,
+        reserveDrawCap: null,
       });
       await h.checkOf(id, u.head.account).expect(404);
     });

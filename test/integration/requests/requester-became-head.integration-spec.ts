@@ -240,7 +240,7 @@ describe('W1-17: when a requester becomes head, individual paid requests convert
     });
 
     it('(c) moves a request waiting on reserve confirmation straight to SPEND_APPROVAL where approver sees reserve use and approves', async () => {
-      const u = await unit(20 * M);
+      const u = await unit(50 * M);
       const id = await h.paidRequest(u, paid, { amount: 110 * M });
       const sentOn = await h.sendOn([id], u.head.account).expect(201);
       expect(h.dataOf<{ results: Array<{ outcome: string }> }>(sentOn).results[0].outcome).toBe(

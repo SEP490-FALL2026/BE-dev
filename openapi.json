@@ -96636,7 +96636,7 @@
             }
           },
           "409": {
-            "description": "The request has no spend step open (SPEND.NO_SPEND_STEP), the step is decided (SPEND.STEP_NOT_PENDING), the request cannot be checked now (SPEND.NOT_CHECKABLE), or it was checked again and went back to its head (SPEND.RECHECKED_RETURNED_TO_HEAD or SPEND.RECHECKED_RETURNED_TO_REQUESTER for a one-step request, with the reasons: OVER_RESERVE, NO_APPROVED_BUDGET, PRICE_EXPIRED, RESERVE_UNCONFIRMED), or the commitment of the approval could not be held (BUDGET.COMMITMENT_NOT_HOLDABLE, BUDGET.COMMITMENT_EXISTS: a safety net after the check of the budget; nothing was decided).",
+            "description": "The request has no spend step open (SPEND.NO_SPEND_STEP), the step is decided (SPEND.STEP_NOT_PENDING), the request cannot be checked now (SPEND.NOT_CHECKABLE), or it was checked again and went back to its head (SPEND.RECHECKED_RETURNED_TO_HEAD or SPEND.RECHECKED_RETURNED_TO_REQUESTER for a one-step request, with the reasons: OVER_RESERVE, NO_APPROVED_BUDGET, PRICE_EXPIRED, RESERVE_UNCONFIRMED; never RESERVE_DRAW_OVER_CAP, the cap of the reserve is judged on a first check only), or the commitment of the approval could not be held (BUDGET.COMMITMENT_NOT_HOLDABLE, BUDGET.COMMITMENT_EXISTS: a safety net after the check of the budget; nothing was decided).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -105583,7 +105583,7 @@
             }
           },
           "409": {
-            "description": "The request has no spend step open (SPEND.NO_SPEND_STEP), the step is decided (SPEND.STEP_NOT_PENDING), the request cannot be checked now (SPEND.NOT_CHECKABLE), or it was checked again on the people approved and went back to its head (SPEND.RECHECKED_RETURNED_TO_HEAD or SPEND.RECHECKED_RETURNED_TO_REQUESTER for a one-step request, with the reasons: OVER_RESERVE, NO_APPROVED_BUDGET, PRICE_EXPIRED, RESERVE_UNCONFIRMED), or the commitment of the approval could not be held (BUDGET.COMMITMENT_NOT_HOLDABLE, BUDGET.COMMITMENT_EXISTS: a safety net after the check of the budget; nothing was decided).",
+            "description": "The request has no spend step open (SPEND.NO_SPEND_STEP), the step is decided (SPEND.STEP_NOT_PENDING), the request cannot be checked now (SPEND.NOT_CHECKABLE), or it was checked again on the people approved and went back to its head (SPEND.RECHECKED_RETURNED_TO_HEAD or SPEND.RECHECKED_RETURNED_TO_REQUESTER for a one-step request, with the reasons: OVER_RESERVE, NO_APPROVED_BUDGET, PRICE_EXPIRED, RESERVE_UNCONFIRMED; never RESERVE_DRAW_OVER_CAP, the cap of the reserve is judged on a first check only), or the commitment of the approval could not be held (BUDGET.COMMITMENT_NOT_HOLDABLE, BUDGET.COMMITMENT_EXISTS: a safety net after the check of the budget; nothing was decided).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -147447,7 +147447,14 @@
                         "type": "array",
                         "items": {
                           "type": "string",
-                          "enum": ["PRICE_EXPIRED", "NO_APPROVED_BUDGET", "OVER_RESERVE", "PRICE_MISSING"]
+                          "enum": [
+                            "PRICE_EXPIRED",
+                            "NO_APPROVED_BUDGET",
+                            "OVER_RESERVE",
+                            "RESERVE_DRAW_OVER_CAP",
+                            "PRICE_MISSING"
+                          ],
+                          "description": "RESERVE_DRAW_OVER_CAP: the part taken from the reserve is over 20 % of it. Judged only on the first check of a request (submission, batch; sent again after a return only if it never passed one), never on a decision or a confirmation."
                         }
                       },
                       "overBy": {
@@ -147457,9 +147464,25 @@
                         "additionalProperties": false,
                         "nullable": true
                       },
-                      "refusalReason": { "type": "string", "nullable": true }
+                      "refusalReason": { "type": "string", "nullable": true },
+                      "reserveDraw": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "description": "What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did. Given on the read of one request to the one who asked, the head, the spending approver and Finance; null to anyone else (an IT Admin never reads a figure of a budget) and in the answer of an action.",
+                        "nullable": true
+                      },
+                      "reserveDrawCap": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "description": "20 % of the reserve that first check read, rounded down to the minor unit; null when reserveDraw is.",
+                        "nullable": true
+                      }
                     },
-                    "required": ["stage", "blockedReasons", "overBy", "refusalReason"],
+                    "required": ["stage", "blockedReasons", "overBy", "refusalReason", "reserveDraw", "reserveDrawCap"],
                     "additionalProperties": false,
                     "nullable": true
                   },
@@ -148085,7 +148108,14 @@
                         "type": "array",
                         "items": {
                           "type": "string",
-                          "enum": ["PRICE_EXPIRED", "NO_APPROVED_BUDGET", "OVER_RESERVE", "PRICE_MISSING"]
+                          "enum": [
+                            "PRICE_EXPIRED",
+                            "NO_APPROVED_BUDGET",
+                            "OVER_RESERVE",
+                            "RESERVE_DRAW_OVER_CAP",
+                            "PRICE_MISSING"
+                          ],
+                          "description": "RESERVE_DRAW_OVER_CAP: the part taken from the reserve is over 20 % of it. Judged only on the first check of a request (submission, batch; sent again after a return only if it never passed one), never on a decision or a confirmation."
                         }
                       },
                       "overBy": {
@@ -148095,9 +148125,25 @@
                         "additionalProperties": false,
                         "nullable": true
                       },
-                      "refusalReason": { "type": "string", "nullable": true }
+                      "refusalReason": { "type": "string", "nullable": true },
+                      "reserveDraw": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "description": "What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did. Given on the read of one request to the one who asked, the head, the spending approver and Finance; null to anyone else (an IT Admin never reads a figure of a budget) and in the answer of an action.",
+                        "nullable": true
+                      },
+                      "reserveDrawCap": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "description": "20 % of the reserve that first check read, rounded down to the minor unit; null when reserveDraw is.",
+                        "nullable": true
+                      }
                     },
-                    "required": ["stage", "blockedReasons", "overBy", "refusalReason"],
+                    "required": ["stage", "blockedReasons", "overBy", "refusalReason", "reserveDraw", "reserveDrawCap"],
                     "additionalProperties": false,
                     "nullable": true
                   },
@@ -149155,7 +149201,14 @@
                             "type": "array",
                             "items": {
                               "type": "string",
-                              "enum": ["PRICE_EXPIRED", "NO_APPROVED_BUDGET", "OVER_RESERVE", "PRICE_MISSING"]
+                              "enum": [
+                                "PRICE_EXPIRED",
+                                "NO_APPROVED_BUDGET",
+                                "OVER_RESERVE",
+                                "RESERVE_DRAW_OVER_CAP",
+                                "PRICE_MISSING"
+                              ],
+                              "description": "RESERVE_DRAW_OVER_CAP: the part taken from the reserve is over 20 % of it. Judged only on the first check of a request (submission, batch; sent again after a return only if it never passed one), never on a decision or a confirmation."
                             }
                           },
                           "overBy": {
@@ -149165,9 +149218,32 @@
                             "additionalProperties": false,
                             "nullable": true
                           },
-                          "refusalReason": { "type": "string", "nullable": true }
+                          "refusalReason": { "type": "string", "nullable": true },
+                          "reserveDraw": {
+                            "type": "object",
+                            "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                            "required": ["amount", "currency"],
+                            "additionalProperties": false,
+                            "description": "What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did. Given on the read of one request to the one who asked, the head, the spending approver and Finance; null to anyone else (an IT Admin never reads a figure of a budget) and in the answer of an action.",
+                            "nullable": true
+                          },
+                          "reserveDrawCap": {
+                            "type": "object",
+                            "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                            "required": ["amount", "currency"],
+                            "additionalProperties": false,
+                            "description": "20 % of the reserve that first check read, rounded down to the minor unit; null when reserveDraw is.",
+                            "nullable": true
+                          }
                         },
-                        "required": ["stage", "blockedReasons", "overBy", "refusalReason"],
+                        "required": [
+                          "stage",
+                          "blockedReasons",
+                          "overBy",
+                          "refusalReason",
+                          "reserveDraw",
+                          "reserveDrawCap"
+                        ],
                         "additionalProperties": false,
                         "nullable": true
                       },
@@ -151028,7 +151104,14 @@
                         "type": "array",
                         "items": {
                           "type": "string",
-                          "enum": ["PRICE_EXPIRED", "NO_APPROVED_BUDGET", "OVER_RESERVE", "PRICE_MISSING"]
+                          "enum": [
+                            "PRICE_EXPIRED",
+                            "NO_APPROVED_BUDGET",
+                            "OVER_RESERVE",
+                            "RESERVE_DRAW_OVER_CAP",
+                            "PRICE_MISSING"
+                          ],
+                          "description": "RESERVE_DRAW_OVER_CAP: the part taken from the reserve is over 20 % of it. Judged only on the first check of a request (submission, batch; sent again after a return only if it never passed one), never on a decision or a confirmation."
                         }
                       },
                       "overBy": {
@@ -151038,9 +151121,25 @@
                         "additionalProperties": false,
                         "nullable": true
                       },
-                      "refusalReason": { "type": "string", "nullable": true }
+                      "refusalReason": { "type": "string", "nullable": true },
+                      "reserveDraw": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "description": "What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did. Given on the read of one request to the one who asked, the head, the spending approver and Finance; null to anyone else (an IT Admin never reads a figure of a budget) and in the answer of an action.",
+                        "nullable": true
+                      },
+                      "reserveDrawCap": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "description": "20 % of the reserve that first check read, rounded down to the minor unit; null when reserveDraw is.",
+                        "nullable": true
+                      }
                     },
-                    "required": ["stage", "blockedReasons", "overBy", "refusalReason"],
+                    "required": ["stage", "blockedReasons", "overBy", "refusalReason", "reserveDraw", "reserveDrawCap"],
                     "additionalProperties": false,
                     "nullable": true
                   },
@@ -151446,7 +151545,11 @@
                   "blockedReasons": {
                     "maxItems": 3,
                     "type": "array",
-                    "items": { "type": "string", "enum": ["PRICE_EXPIRED", "NO_APPROVED_BUDGET", "OVER_RESERVE"] }
+                    "items": {
+                      "type": "string",
+                      "enum": ["PRICE_EXPIRED", "NO_APPROVED_BUDGET", "OVER_RESERVE", "RESERVE_DRAW_OVER_CAP"],
+                      "description": "RESERVE_DRAW_OVER_CAP: the part taken from the reserve is over 20 % of it. Judged only on the first check of a request (submission, batch; sent again after a return only if it never passed one), never on a decision or a confirmation."
+                    }
                   },
                   "overBaseBy": {
                     "type": "object",
@@ -151460,6 +151563,22 @@
                     "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                     "required": ["amount", "currency"],
                     "additionalProperties": false,
+                    "nullable": true
+                  },
+                  "reserveDraw": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false,
+                    "description": "What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did.",
+                    "nullable": true
+                  },
+                  "reserveDrawCap": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false,
+                    "description": "20 % of the reserve that first check read, rounded down to the minor unit; null when reserveDraw is.",
                     "nullable": true
                   },
                   "primaryCode": {
@@ -151529,6 +151648,8 @@
                   "blockedReasons",
                   "overBaseBy",
                   "overBy",
+                  "reserveDraw",
+                  "reserveDrawCap",
                   "primaryCode",
                   "bindingTotal",
                   "yearCount",
@@ -151788,13 +151909,33 @@
                     "blockedReasons": {
                       "maxItems": 3,
                       "type": "array",
-                      "items": { "type": "string", "enum": ["PRICE_EXPIRED", "NO_APPROVED_BUDGET", "OVER_RESERVE"] }
+                      "items": {
+                        "type": "string",
+                        "enum": ["PRICE_EXPIRED", "NO_APPROVED_BUDGET", "OVER_RESERVE", "RESERVE_DRAW_OVER_CAP"],
+                        "description": "RESERVE_DRAW_OVER_CAP: the part taken from the reserve is over 20 % of it. Judged only on the first check of a request (submission, batch; sent again after a return only if it never passed one), never on a decision or a confirmation."
+                      }
                     },
                     "overBy": {
                       "type": "object",
                       "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                       "required": ["amount", "currency"],
                       "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "reserveDraw": {
+                      "type": "object",
+                      "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false,
+                      "description": "What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did.",
+                      "nullable": true
+                    },
+                    "reserveDrawCap": {
+                      "type": "object",
+                      "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false,
+                      "description": "20 % of the reserve that first check read, rounded down to the minor unit; null when reserveDraw is.",
                       "nullable": true
                     },
                     "readyToSubmit": { "type": "boolean" },
@@ -151829,6 +151970,8 @@
                     "budgetOutcome",
                     "blockedReasons",
                     "overBy",
+                    "reserveDraw",
+                    "reserveDrawCap",
                     "readyToSubmit",
                     "updatedAt",
                     "queuedAt",
@@ -151988,6 +152131,7 @@
                         "PRICE_EXPIRED",
                         "NO_APPROVED_BUDGET",
                         "OVER_RESERVE",
+                        "RESERVE_DRAW_OVER_CAP",
                         "PRICE_MISSING",
                         "REPLY_NOTE_REQUIRED",
                         null
@@ -152061,7 +152205,11 @@
                   "blockedReasons": {
                     "maxItems": 3,
                     "type": "array",
-                    "items": { "type": "string", "enum": ["PRICE_EXPIRED", "NO_APPROVED_BUDGET", "OVER_RESERVE"] }
+                    "items": {
+                      "type": "string",
+                      "enum": ["PRICE_EXPIRED", "NO_APPROVED_BUDGET", "OVER_RESERVE", "RESERVE_DRAW_OVER_CAP"],
+                      "description": "RESERVE_DRAW_OVER_CAP: the part taken from the reserve is over 20 % of it. Judged only on the first check of a request (submission, batch; sent again after a return only if it never passed one), never on a decision or a confirmation."
+                    }
                   },
                   "confirmationKept": { "type": "boolean" }
                 },
@@ -152238,6 +152386,7 @@
                         "PRICE_EXPIRED",
                         "NO_APPROVED_BUDGET",
                         "OVER_RESERVE",
+                        "RESERVE_DRAW_OVER_CAP",
                         "PRICE_MISSING",
                         "STALE_COST_EVIDENCE",
                         "CLOSED_OR_EXPIRED_BUDGET_PERIOD",
@@ -152679,6 +152828,22 @@
                       "additionalProperties": false,
                       "nullable": true
                     },
+                    "reserveDraw": {
+                      "type": "object",
+                      "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false,
+                      "description": "What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did.",
+                      "nullable": true
+                    },
+                    "reserveDrawCap": {
+                      "type": "object",
+                      "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false,
+                      "description": "20 % of the reserve that first check read, rounded down to the minor unit; null when reserveDraw is.",
+                      "nullable": true
+                    },
                     "batchId": { "type": "string", "format": "uuid", "nullable": true },
                     "ticketRef": {
                       "type": "object",
@@ -152710,6 +152875,8 @@
                     "primaryCode",
                     "outcome",
                     "nextYearBudget",
+                    "reserveDraw",
+                    "reserveDrawCap",
                     "batchId",
                     "ticketRef"
                   ],
@@ -153146,7 +153313,11 @@
                       "blockedReasons": {
                         "maxItems": 3,
                         "type": "array",
-                        "items": { "type": "string", "enum": ["PRICE_EXPIRED", "NO_APPROVED_BUDGET", "OVER_RESERVE"] }
+                        "items": {
+                          "type": "string",
+                          "enum": ["PRICE_EXPIRED", "NO_APPROVED_BUDGET", "OVER_RESERVE", "RESERVE_DRAW_OVER_CAP"],
+                          "description": "RESERVE_DRAW_OVER_CAP: the part taken from the reserve is over 20 % of it. Judged only on the first check of a request (submission, batch; sent again after a return only if it never passed one), never on a decision or a confirmation."
+                        }
                       },
                       "overBaseBy": {
                         "type": "object",
@@ -153160,6 +153331,22 @@
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                         "required": ["amount", "currency"],
                         "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "reserveDraw": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "description": "What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did.",
+                        "nullable": true
+                      },
+                      "reserveDrawCap": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "description": "20 % of the reserve that first check read, rounded down to the minor unit; null when reserveDraw is.",
                         "nullable": true
                       },
                       "reserveConfirmation": {
@@ -153198,6 +153385,8 @@
                       "blockedReasons",
                       "overBaseBy",
                       "overBy",
+                      "reserveDraw",
+                      "reserveDrawCap",
                       "reserveConfirmation",
                       "decisionSnapshotCheckId",
                       "computedAt"
@@ -154605,7 +154794,14 @@
                         "type": "array",
                         "items": {
                           "type": "string",
-                          "enum": ["PRICE_EXPIRED", "NO_APPROVED_BUDGET", "OVER_RESERVE", "PRICE_MISSING"]
+                          "enum": [
+                            "PRICE_EXPIRED",
+                            "NO_APPROVED_BUDGET",
+                            "OVER_RESERVE",
+                            "RESERVE_DRAW_OVER_CAP",
+                            "PRICE_MISSING"
+                          ],
+                          "description": "RESERVE_DRAW_OVER_CAP: the part taken from the reserve is over 20 % of it. Judged only on the first check of a request (submission, batch; sent again after a return only if it never passed one), never on a decision or a confirmation."
                         }
                       },
                       "overBy": {
@@ -154615,9 +154811,25 @@
                         "additionalProperties": false,
                         "nullable": true
                       },
-                      "refusalReason": { "type": "string", "nullable": true }
+                      "refusalReason": { "type": "string", "nullable": true },
+                      "reserveDraw": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "description": "What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did. Given on the read of one request to the one who asked, the head, the spending approver and Finance; null to anyone else (an IT Admin never reads a figure of a budget) and in the answer of an action.",
+                        "nullable": true
+                      },
+                      "reserveDrawCap": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "description": "20 % of the reserve that first check read, rounded down to the minor unit; null when reserveDraw is.",
+                        "nullable": true
+                      }
                     },
-                    "required": ["stage", "blockedReasons", "overBy", "refusalReason"],
+                    "required": ["stage", "blockedReasons", "overBy", "refusalReason", "reserveDraw", "reserveDrawCap"],
                     "additionalProperties": false,
                     "nullable": true
                   },
@@ -157239,7 +157451,14 @@
                         "type": "array",
                         "items": {
                           "type": "string",
-                          "enum": ["PRICE_EXPIRED", "NO_APPROVED_BUDGET", "OVER_RESERVE", "PRICE_MISSING"]
+                          "enum": [
+                            "PRICE_EXPIRED",
+                            "NO_APPROVED_BUDGET",
+                            "OVER_RESERVE",
+                            "RESERVE_DRAW_OVER_CAP",
+                            "PRICE_MISSING"
+                          ],
+                          "description": "RESERVE_DRAW_OVER_CAP: the part taken from the reserve is over 20 % of it. Judged only on the first check of a request (submission, batch; sent again after a return only if it never passed one), never on a decision or a confirmation."
                         }
                       },
                       "overBy": {
@@ -157249,9 +157468,25 @@
                         "additionalProperties": false,
                         "nullable": true
                       },
-                      "refusalReason": { "type": "string", "nullable": true }
+                      "refusalReason": { "type": "string", "nullable": true },
+                      "reserveDraw": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "description": "What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did. Given on the read of one request to the one who asked, the head, the spending approver and Finance; null to anyone else (an IT Admin never reads a figure of a budget) and in the answer of an action.",
+                        "nullable": true
+                      },
+                      "reserveDrawCap": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "description": "20 % of the reserve that first check read, rounded down to the minor unit; null when reserveDraw is.",
+                        "nullable": true
+                      }
                     },
-                    "required": ["stage", "blockedReasons", "overBy", "refusalReason"],
+                    "required": ["stage", "blockedReasons", "overBy", "refusalReason", "reserveDraw", "reserveDrawCap"],
                     "additionalProperties": false,
                     "nullable": true
                   },

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { isOverReserveDrawCap, reserveDrawOf } from '../../../../core/reserve-draw';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import { BudgetsReadApi } from '../../../budgets/public/budgets-read.api';
 import { LicensingApi } from '../../../licensing/public/licensing.api';
@@ -14,10 +15,13 @@ type Unused = Awaited<ReturnType<OptimizationDecisionFactsApi['unusedSeatsAwaiti
 
 function estimate(row: RequestSource, balance: Balance | undefined): string | undefined {
   if (!balance || row.amountMinor === null || row.amountCurrency !== balance.currency) return undefined;
-  const after =
-    balance.baseMinor - balance.spentMinor - balance.heldMinor - balance.runningUncommittedMinor - row.amountMinor;
-  if (after >= 0n) return 'WITHIN_BASE';
-  return after + balance.reserveMinor >= 0n ? 'USES_RESERVE' : 'BLOCKED';
+  const remainingBase = balance.baseMinor - balance.spentMinor - balance.heldMinor - balance.runningUncommittedMinor;
+  if (row.amountMinor <= remainingBase) return 'WITHIN_BASE';
+  if (row.amountMinor > remainingBase + balance.reserveMinor) return 'BLOCKED';
+  // An estimate before the first check: the earlier items of a ticket are not summed here (the real check does).
+  return isOverReserveDrawCap(reserveDrawOf(row.amountMinor, row.amountMinor - remainingBase), balance.reserveMinor)
+    ? 'BLOCKED'
+    : 'USES_RESERVE';
 }
 
 function budgetKey(year: number, costCenterId: string): string {
