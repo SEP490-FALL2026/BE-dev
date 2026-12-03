@@ -461,6 +461,12 @@ export function mapInvoice(
     rate: read(t.rate, 'number'),
     amount: money(t.amount, false),
   }));
+  if (taxLines.length >= 3) {
+    const sum = taxSumOf(taxLines);
+    const aggregate =
+      sum === null ? -1 : taxLines.findIndex((line) => new Prisma.Decimal(line.amount.value!).times(2).equals(sum));
+    if (aggregate >= 0) taxLines.splice(aggregate, 1);
+  }
   for (const line of taxLines) line.label = taxLabelOf(line.label, line.rate, locale);
   const date = read(header.issuedOn, 'date');
   const checks = checksOf(lines, taxLines, amounts, date, businessDate, currency.value);

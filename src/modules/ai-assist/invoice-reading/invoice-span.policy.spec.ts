@@ -201,6 +201,48 @@ describe('invoice PDF spans', () => {
     expect(reading.taxLines?.[0].label).toEqual({ status: 'VERIFIED', value: expected });
   });
 
+  it.each([
+    [
+      ['5.00', '7.00', '12.00'],
+      ['5', '7'],
+    ],
+    [
+      ['12.00', '5.00', '7.00'],
+      ['5', '7'],
+    ],
+    [
+      ['0.10', '0.20', '0.30'],
+      ['0.1', '0.2'],
+    ],
+    [
+      ['5.00', '7.00', '9.00'],
+      ['5', '7', '9'],
+    ],
+    [
+      ['5.00', '5.00'],
+      ['5', '5'],
+    ],
+    [
+      ['5.00', '7.00', null],
+      ['5', '7', null],
+    ],
+  ])('R5 removes an aggregate tax row only with at least three known amounts: %s', (amounts, expected) => {
+    const reading = mapInvoice(
+      {
+        ...parsed,
+        sourceText: `Tax ${amounts.join(' ')}`,
+        header: {
+          ...parsed.header,
+          taxLines: amounts.map((amount) => ({ label: span('Tax'), rate: null, amount: amount ? span(amount) : null })),
+        },
+        lines: [],
+      },
+      'en',
+      today,
+    );
+    expect(reading.taxLines?.map((line) => line.amount.value)).toEqual(expected);
+  });
+
   it('prefills one line and leaves foreign VND conversion to IT', () => {
     const reading = mapInvoice(parsed, 'en', today);
     expect(reading.fields.quantity).toEqual({ status: 'VERIFIED', value: '2' });
