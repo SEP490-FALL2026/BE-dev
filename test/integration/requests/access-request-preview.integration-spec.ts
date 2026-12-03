@@ -127,7 +127,17 @@ describe('requests over HTTP: the preview before sending (integration, real Post
       expect(preview).toMatchObject({
         branch: 'INTERNAL_FREE',
         pricing: { status: 'NOT_APPLICABLE', amount: null },
-        costEstimate: null,
+        costEstimate: {
+          label: 'NOT_APPLICABLE',
+          basis: 'NOT_APPLICABLE',
+          taxGroup: null,
+          preTax: { amount: '0', currency: 'VND' },
+          tax: { amount: '0', currency: 'VND' },
+          deductibleTax: { amount: '0', currency: 'VND' },
+          nonDeductibleTax: { amount: '0', currency: 'VND' },
+          estimatedCost: { amount: '0', currency: 'VND' },
+          totalPayable: { amount: '0', currency: 'VND' },
+        },
         budgetYear: null,
         spendSubmission: 'NOT_NEEDED',
       });
@@ -370,7 +380,17 @@ describe('requests over HTTP: the preview before sending (integration, real Post
 
       expect(preview).toMatchObject({
         pricing: { status: 'MISSING', missingReason: 'NO_PRICED_SUBSCRIPTION', amount: null },
-        costEstimate: null,
+        costEstimate: {
+          label: 'NO_PRICE',
+          basis: 'NO_PRICE',
+          taxGroup: null,
+          preTax: { amount: '0', currency: 'VND' },
+          tax: { amount: '0', currency: 'VND' },
+          deductibleTax: { amount: '0', currency: 'VND' },
+          nonDeductibleTax: { amount: '0', currency: 'VND' },
+          estimatedCost: { amount: '0', currency: 'VND' },
+          totalPayable: { amount: '0', currency: 'VND' },
+        },
         spendSubmission: 'BLOCKED_UNTIL_PRICED',
         canSubmit: true,
       });

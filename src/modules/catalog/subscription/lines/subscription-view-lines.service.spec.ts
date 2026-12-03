@@ -182,6 +182,17 @@ describe('SubscriptionViewService lines & D-18 (W3-15)', () => {
         updatedAt: baseDate.toISOString(),
       },
     ]);
+    // Header unitPrice = null with priced lines[] still yields NO_PRICE taxEstimate (zeros), while missing omits UNIT_PRICE.
+    expect(k2View.taxEstimate).toEqual({
+      basis: 'NO_PRICE',
+      label: 'NO_PRICE',
+      group: null,
+      taxAmount: '0',
+      deductibleTaxAmount: '0',
+      nonDeductibleTaxAmount: '0',
+      estimatedCost: '0',
+    });
+    expect(k2View.missing).not.toContain('UNIT_PRICE');
     expect(k1View.seats).toBeNull();
     expect(k1View.lines).toEqual([]);
     expect(k1View.lineCount).toBe(0);

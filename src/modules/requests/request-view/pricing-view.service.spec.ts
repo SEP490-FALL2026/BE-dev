@@ -76,9 +76,50 @@ describe('PricingViewService.costEstimate', () => {
     });
   });
 
-  it('answers null as a whole, without asking finance, when nothing is priced or the software has no vendor', async () => {
-    await expect(service.costEstimate(pricing({ status: 'MISSING', amount: null }), 'vendor-1')).resolves.toBeNull();
-    await expect(service.costEstimate(pricing(), null)).resolves.toBeNull();
+  const zeroMoney = { amount: '0', currency: 'VND' };
+
+  it('answers NO_PRICE with every amount 0, without asking finance, when the request has no price yet', async () => {
+    await expect(service.costEstimate(pricing({ status: 'MISSING', amount: null }), 'vendor-1')).resolves.toEqual({
+      label: 'NO_PRICE',
+      basis: 'NO_PRICE',
+      taxGroup: null,
+      preTax: zeroMoney,
+      tax: zeroMoney,
+      deductibleTax: zeroMoney,
+      nonDeductibleTax: zeroMoney,
+      estimatedCost: zeroMoney,
+      totalPayable: zeroMoney,
+    });
+    expect(estimateTax).not.toHaveBeenCalled();
+  });
+
+  it('answers NOT_APPLICABLE with every amount 0, without asking finance, for internal software', async () => {
+    await expect(service.costEstimate(pricing({ status: 'NOT_APPLICABLE', amount: null }), null)).resolves.toEqual({
+      label: 'NOT_APPLICABLE',
+      basis: 'NOT_APPLICABLE',
+      taxGroup: null,
+      preTax: zeroMoney,
+      tax: zeroMoney,
+      deductibleTax: zeroMoney,
+      nonDeductibleTax: zeroMoney,
+      estimatedCost: zeroMoney,
+      totalPayable: zeroMoney,
+    });
+    expect(estimateTax).not.toHaveBeenCalled();
+  });
+
+  it('answers NO_PROFILE with the real preTax and zero tax, without asking finance, when a priced request has no vendor', async () => {
+    await expect(service.costEstimate(pricing(), null)).resolves.toEqual({
+      label: 'NO_PROFILE',
+      basis: 'NO_PROFILE',
+      taxGroup: null,
+      preTax: { amount: '1000000', currency: 'VND' },
+      tax: zeroMoney,
+      deductibleTax: zeroMoney,
+      nonDeductibleTax: zeroMoney,
+      estimatedCost: { amount: '1000000', currency: 'VND' },
+      totalPayable: { amount: '1000000', currency: 'VND' },
+    });
     expect(estimateTax).not.toHaveBeenCalled();
   });
 });

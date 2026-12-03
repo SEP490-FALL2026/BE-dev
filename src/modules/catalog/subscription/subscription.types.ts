@@ -145,13 +145,12 @@ export interface SubscriptionListFilter {
 export type SubscriptionListScope = Omit<SubscriptionListFilter, 'skip' | 'take' | 'ids'>;
 
 /**
- * The estimated tax of a priced subscription. A vendor with no tax profile is not estimated by a guessed profile (Owner
- * 02/12/2026, replaces part of `QĐ-60b`) and shows zero tax (Owner 03/12/2026): `NO_PROFILE` carries no group, every
- * tax amount is `"0"` and `estimatedCost` equals the price.
+ * The estimated tax of a subscription. A vendor with no tax profile answers `NO_PROFILE` with zero tax and `estimatedCost`
+ * equal to the unit price; a subscription with no `unitPrice` answers `NO_PRICE` with every amount `"0"` (Owner 03/12/2026).
  */
 export interface TaxEstimateSummary {
-  basis: 'PROFILE' | 'NO_PROFILE';
-  label: 'ESTIMATE' | 'NO_PROFILE';
+  basis: 'PROFILE' | 'NO_PROFILE' | 'NO_PRICE';
+  label: 'ESTIMATE' | 'NO_PROFILE' | 'NO_PRICE';
   group: 'T1' | 'T2' | 'T3' | null;
   taxAmount: string;
   deductibleTaxAmount: string;
@@ -239,7 +238,7 @@ export interface SubscriptionView {
   vendorAdminsBelowMinimum: boolean;
   ownerAccountEmailMissing: boolean;
   taxProfile: { status: 'DECLARED' | 'MISSING'; group: 'T1' | 'T2' | 'T3' | null };
-  taxEstimate: TaxEstimateSummary | null;
+  taxEstimate: TaxEstimateSummary;
   createdAt: Date;
   updatedAt: Date;
 }

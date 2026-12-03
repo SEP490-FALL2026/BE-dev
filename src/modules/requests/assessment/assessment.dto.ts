@@ -258,7 +258,7 @@ const assessmentSchema = z.strictObject({
   complete: z.boolean(),
   /** What the request costs now: missing until the assessment is completed with a quote in force. */
   pricing: pricingSchema,
-  costEstimate: costEstimateSchema.nullable(),
+  costEstimate: costEstimateSchema,
   completedBy: employeeRef.nullable(),
   completedAt: z.iso.datetime().nullable(),
   /** The refusal at the gate, with the reason and the alternative; null unless the IT Admin refused. */

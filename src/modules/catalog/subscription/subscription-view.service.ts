@@ -281,7 +281,15 @@ export class SubscriptionViewService {
         hasPrice: isPricedInDong(record) || hasPricedLine,
       });
       let group: TaxEstimateResult['group'] | null = groups.get(record.vendor.id)?.group ?? null;
-      let taxEstimate: TaxEstimateSummary | null = null;
+      let taxEstimate: TaxEstimateSummary = {
+        basis: 'NO_PRICE',
+        label: 'NO_PRICE',
+        group: null,
+        taxAmount: '0',
+        deductibleTaxAmount: '0',
+        nonDeductibleTaxAmount: '0',
+        estimatedCost: '0',
+      };
       let unitPrice: SubscriptionView['unitPrice'] = null;
       let originalPrice: SubscriptionView['originalPrice'] = null;
       if (record.unitPrice) {
