@@ -59,16 +59,9 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
     // FIN asks for what its baseline seats cost for a year (`fromBaselineSeats`), so approving next year never shows a negative remaining by construction.
     { department: 'FIN', requestedAmount: '0', base: '0', stage: 'PROPOSAL_SUBMITTED', fromBaselineSeats: true },
   ],
-  // SBF-11 (SEED-TABLE §3.9, ENG and DES): the supplement waits for the spending approver; the transfer was approved. There is no draft of an adjustment
-  // any more (asking sends it), so the row "DRAFT" of the table has no state to stand for.
+  // SBF-11 (budget-review-v2): three transfers Finance made with the code of the mail. ENG has the room; FIN is tight and gives only what its room covers. No department
+  // changed its Cost Center, so none is for that reason. The two transfers made from the requests of the heads are in `budget-adjustment-requests.steps.ts`.
   budgetAdjustments: [
-    {
-      key: 'ADJ-ENG',
-      kind: 'SUPPLEMENT',
-      to: 'ENG',
-      amount: '5000000',
-      reason: 'Bổ sung cho gia hạn Jira và GitHub của phòng Kỹ thuật.',
-    },
     {
       key: 'ADJ-DES',
       kind: 'TRANSFER',
@@ -76,7 +69,22 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
       to: 'DES',
       amount: '5000000',
       reason: 'Chuyển phần Kỹ thuật chưa dùng sang phòng Thiết kế cho gói Adobe.',
-      decision: 'APPROVE',
+    },
+    {
+      key: 'ADJ-FIN',
+      kind: 'TRANSFER',
+      from: 'FIN',
+      to: 'DES',
+      amount: '200000',
+      reason: 'Chuyển phần Tài chính chưa dùng sang phòng Thiết kế cho gói Canva.',
+    },
+    {
+      key: 'ADJ-ENG',
+      kind: 'TRANSFER',
+      from: 'ENG',
+      to: 'FIN',
+      amount: '500000',
+      reason: 'Chuyển từ phòng Kỹ thuật cho công cụ đối soát của phòng Tài chính.',
     },
   ],
   budgetLines: {
