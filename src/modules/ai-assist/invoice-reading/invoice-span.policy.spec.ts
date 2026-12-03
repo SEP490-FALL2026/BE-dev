@@ -177,6 +177,81 @@ describe('invoice PDF spans', () => {
   });
 
   it.each([
+    ['VNĐ', 'Team Plan', false],
+    ['đ', 'Team Plan', false],
+    ['Đ', 'Team Plan', false],
+    ['VNĐ', 'Team', true],
+    ['đ', 'Team', true],
+  ] as const)(
+    'R2 ignores supported currency symbol %s without hiding a truncated name',
+    (symbol, description, truncated) => {
+      const reading = mapInvoice(
+        {
+          ...parsed,
+          sourceText: `VND\nTeam Plan 1 ${symbol} 100000 100000`,
+          header: { ...parsed.header, currency: span('VND') },
+          lines: [
+            {
+              ...parsed.lines[0],
+              description: span(description),
+              quantity: span('1'),
+              unitPrice: span('100000'),
+              amount: span('100000'),
+            },
+          ],
+        },
+        'vi',
+        today,
+      );
+      expect(reading.lines[0].description).toEqual(
+        truncated
+          ? { status: 'NEEDS_CHECK', value: description, reason: 'AMBIGUOUS' }
+          : { status: 'VERIFIED', value: description },
+      );
+    },
+  );
+
+  it.each([
+    ['Product 2 2 2 4', 'Product', '4', true],
+    ['Product 2 2 4', 'Product', '4', false],
+    ['Product 2 2 2 4', 'Product 2', '4', false],
+    ['Product 2 2 2 2', 'Product', '2', true],
+    ['Product 2 2 2', 'Product', '2', false],
+    ['Product\n2 2 2 4', 'Product', '4', false],
+  ] as const)(
+    'R2 locates money columns after repeated product and quantity numbers: %s',
+    (sourceText, description, amount, truncated) => {
+      for (const textSource of ['PDF_TEXT', 'OCR'] as const) {
+        const reading = mapInvoice(
+          {
+            ...parsed,
+            sourceText,
+            lines: [
+              {
+                ...parsed.lines[0],
+                description: span(description),
+                quantity: span('2'),
+                unitPrice: span('2'),
+                amount: span(amount),
+              },
+            ],
+          },
+          'en',
+          today,
+          textSource,
+        );
+        expect(reading.lines[0].description).toEqual(
+          truncated
+            ? { status: 'NEEDS_CHECK', value: description, reason: 'AMBIGUOUS' }
+            : textSource === 'OCR'
+              ? { status: 'NEEDS_CHECK', value: description, reason: 'OCR' }
+              : { status: 'VERIFIED', value: description },
+        );
+      }
+    },
+  );
+
+  it.each([
     ['Tax 10', '10', 'Tax'],
     ['VAT 21', '21', 'VAT'],
     ['Tiền thuế GTGT 8%', '8', 'Tiền thuế GTGT'],

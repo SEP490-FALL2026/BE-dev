@@ -398,22 +398,27 @@ function truncatedDescription(line: Parsed['lines'][number], sourceText: string)
   if (!line.description) return false;
   const description = fold(line.description.text.trim(), true);
   if (!description) return false;
-  const money = [line.unitPrice, line.amount].flatMap((span) => (span?.text.trim() ? [span.text.trim()] : []));
   return sourceText.split(/\r?\n/u).some((sourceLine) => {
     const source = fold(sourceLine, true);
     const start = source.indexOf(description);
     if (start < 0) return false;
     const end = start + description.length;
-    const positions = money.flatMap((text) =>
-      [...source.matchAll(numberPattern(text))].filter((match) => match.index >= end).map((match) => match.index),
-    );
-    if (positions.length === 0) return false;
+    const lastMoney = (span: { text: string } | null, before = source.length): number | undefined => {
+      const text = span?.text.trim();
+      return text
+        ? [...source.matchAll(numberPattern(text))].filter((match) => match.index >= end && match.index < before).at(-1)
+            ?.index
+        : undefined;
+    };
+    const amount = lastMoney(line.amount);
+    const firstMoney = lastMoney(line.unitPrice, amount) ?? amount;
+    if (firstMoney === undefined) return false;
     if (/[\p{L}\p{N}_]/u.test(source[start - 1] ?? '') || /[\p{L}\p{N}_]/u.test(source[end] ?? '')) return true;
     const tokens = source
-      .slice(end, Math.min(...positions))
+      .slice(end, firstMoney)
       .trim()
       .split(/\s+/u)
-      .filter((token) => token && !/^[\p{P}\p{S}]+$/u.test(token) && !currencyCodes.has(token.toUpperCase()));
+      .filter((token) => token && !/^[\p{P}\p{S}]+$/u.test(token) && currencyOf(token, '') === null);
     const quantity = line.quantity ? tokens.indexOf(fold(line.quantity.text.trim(), true)) : -1;
     if (quantity >= 0) tokens.splice(quantity, 1);
     return tokens.length > 0;
