@@ -195,6 +195,11 @@ const parse = (
   }
 };
 
+function numberPattern(text: string): RegExp {
+  const escaped = fold(text, true).replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+  return new RegExp(`(?<![\\w.,])${escaped}(?![\\w]|[.,]\\d)`, 'gu');
+}
+
 export function spanToValue(
   span: { text: string } | null,
   kind: Kind,
@@ -393,6 +398,14 @@ export function mapInvoice(
     tax: money(header.taxTotal, false),
     total: money(header.total, true),
   };
+  const rawTaxLines = 'taxLines' in header ? header.taxLines : [];
+  const moneySpans = [
+    header.subtotal,
+    header.taxTotal,
+    header.total,
+    ...rawTaxLines.map((line) => line.amount),
+    ...parsed.lines.flatMap((line) => [line.unitPrice, line.amount]),
+  ];
   const lines = parsed.lines.map((line) => ({
     description: read(line.description, 'text'),
     quantity: read(line.quantity, 'number'),
@@ -400,7 +413,13 @@ export function mapInvoice(
     amount: money(line.amount, true),
     period: read(line.period, 'period'),
   }));
-  const rawTaxLines = 'taxLines' in header ? header.taxLines : [];
+  for (const [index, line] of lines.entries()) {
+    const text = parsed.lines[index].unitPrice?.text.trim();
+    if (line.unitPrice.status !== 'VERIFIED' || !text || text !== parsed.lines[index].amount?.text.trim()) continue;
+    const printed = [...fold(parsed.sourceText, true).matchAll(numberPattern(text))].length;
+    const others = moneySpans.filter((span) => span?.text.trim() === text).length - 1;
+    if (printed <= others) line.unitPrice = checkOf('AMBIGUOUS', line.unitPrice.value);
+  }
   const taxLines = rawTaxLines.map((t) => ({
     label: read(t.label, 'text'),
     rate: read(t.rate, 'number'),

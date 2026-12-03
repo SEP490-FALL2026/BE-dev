@@ -119,6 +119,30 @@ describe('invoice PDF spans', () => {
     });
   });
 
+  it.each([
+    ['Prorated seat 1 6.25 2026-12', null, 'NEEDS_CHECK'],
+    ['Prorated seat 1 6.25 16.25 6.250', null, 'NEEDS_CHECK'],
+    ['Rebill 1 6.25 6.25', null, 'VERIFIED'],
+    ['Rebill 1 6.25 6.25\nSubtotal 6.25', '6.25', 'VERIFIED'],
+    ['Prorated seat 1 6.25\nSubtotal 6.25', '6.25', 'NEEDS_CHECK'],
+  ] as const)('R1 requires a separately printed unit price in %s', (sourceText, subtotal, status) => {
+    const reading = mapInvoice(
+      {
+        ...parsed,
+        sourceText,
+        header: { ...parsed.header, subtotal: subtotal ? span(subtotal) : null, taxTotal: null, total: null },
+        lines: [{ ...parsed.lines[0], unitPrice: span('6.25'), amount: span('6.25') }],
+      },
+      'en',
+      today,
+    );
+    expect(reading.lines[0].unitPrice).toEqual(
+      status === 'VERIFIED' ? { status, value: '6.25' } : { status, value: '6.25', reason: 'AMBIGUOUS' },
+    );
+    expect(reading.lines[0].amount).toEqual({ status: 'VERIFIED', value: '6.25' });
+    expect(reading.fields.unitPriceOriginal).toEqual(reading.lines[0].unitPrice);
+  });
+
   it('prefills one line and leaves foreign VND conversion to IT', () => {
     const reading = mapInvoice(parsed, 'en', today);
     expect(reading.fields.quantity).toEqual({ status: 'VERIFIED', value: '2' });
