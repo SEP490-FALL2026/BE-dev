@@ -25,6 +25,8 @@ describe('provisioning evidence fixtures (integration, real PostgreSQL)', () => 
       .complete(task.id, { evidence: 'Checked the workspace', evidenceDocumentIds: [] })
       .expect(422);
     expect(h.codeOf(notesOnly)).toBe('EVIDENCE_FILE_REQUIRED');
+    const notFound = await h.complete(randomUUID(), { evidenceDocumentIds: [] }).expect(404);
+    expect(h.codeOf(notFound)).toBe('PROVISIONING_TASK.NOT_FOUND');
     const excess = await h
       .complete(task.id, { evidenceDocumentIds: Array.from({ length: 4 }, () => randomUUID()) })
       .expect(422);

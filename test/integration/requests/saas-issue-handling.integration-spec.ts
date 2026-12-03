@@ -105,6 +105,14 @@ describe('handling a report of an error in a SaaS right (integration, real Postg
     expect(await h.issueRow(issue.id)).toMatchObject({ state: 'IN_PROGRESS', resolution: null, reopen_until: null });
     expect(await h.count('saas_issue_entries')).toBe(entriesBefore);
     expect(await h.issueEvents('SAAS_ISSUE.RESOLVED', issue.id)).toEqual([]);
+    const wrongPurpose = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'DEVICE_EVIDENCE',
+    });
+    const mismatched = await h.moveIssue(issue.id, { to: 'RESOLVED', evidenceDocumentIds: [wrongPurpose] });
+    refused(mismatched, 422, 'EVIDENCE_FILE_INVALID');
+    expect(h.detailsOf(mismatched)).toEqual({ problem: 'PURPOSE_MISMATCH' });
     const documentId = await insertPendingEvidence(h.ctx.sql, {
       organizationId: h.seed.organizationId,
       appUserId: h.it1.appUserId,

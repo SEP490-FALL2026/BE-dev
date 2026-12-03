@@ -1,18 +1,41 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import type { ApiAccount } from '../../support/api-accounts';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { k1Checklist } from '../../support/k1-checklist';
 import { ProvisioningEvidenceHarness } from '../../support/provisioning-evidence-harness';
 
 const h = new ProvisioningEvidenceHarness();
 
 describe('evidence of K1 revocation and access cut (integration, real PostgreSQL)', () => {
+  let anotherIt: ApiAccount;
+
   beforeAll(async () => {
     await h.start();
     await h.ctx.sql.query(`UPDATE departments SET it_admin_employee_id = $2 WHERE id = $1`, [
       h.seed.departmentId,
       h.it1.employeeId,
     ]);
+    anotherIt = await h.account('E-EVK-IT2', await h.person('E-EVK-IT2'), 'IT_ADMIN');
   }, 240000);
   afterAll(() => h.stop());
+
+  const checkFileErrors = async (
+    submit: (ids: string[]) => request.Test,
+    purpose: 'PROVISIONING_EVIDENCE' | 'ACCESS_CUT_EVIDENCE',
+  ) => {
+    const unknown = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: anotherIt.appUserId,
+      purpose,
+    });
+    const foreignFile = await submit([unknown]).expect(422);
+    expect(h.codeOf(foreignFile)).toBe('PROVISIONING_TASK.EVIDENCE_FILE_INVALID');
+    expect(h.detailsOf(foreignFile)).toEqual({ problem: 'NOT_FOUND' });
+    const tooMany = await submit(Array.from({ length: 4 }, () => randomUUID())).expect(422);
+    expect(h.codeOf(tooMany)).toBe('PROVISIONING_TASK.EVIDENCE_FILE_INVALID');
+    expect(h.detailsOf(tooMany)).toEqual({ problem: 'TOO_MANY' });
+  };
 
   it('SPEC case 6: keeps completion and access-cut files on the same K1 task', async () => {
     const planId = await h.plan('K1');
@@ -34,6 +57,12 @@ describe('evidence of K1 revocation and access cut (integration, real PostgreSQL
       purpose: 'PROVISIONING_EVIDENCE',
       maxFiles: 3,
     });
+    const revocationNotFound = await h.revoked(randomUUID(), { ...completion, evidenceDocumentIds: [] }).expect(404);
+    expect(h.codeOf(revocationNotFound)).toBe('PROVISIONING_TASK.NOT_FOUND');
+    await checkFileErrors(
+      (evidenceDocumentIds) => h.revoked(taskId, { ...completion, evidenceDocumentIds }),
+      'PROVISIONING_EVIDENCE',
+    );
     const pdf = await h.uploaded();
     await h
       .revoked(taskId, {
@@ -51,6 +80,12 @@ describe('evidence of K1 revocation and access cut (integration, real PostgreSQL
       purpose: 'ACCESS_CUT_EVIDENCE',
       maxFiles: 3,
     });
+    const cutNotFound = await h.accessCut(randomUUID(), { accessCutOn, evidenceDocumentIds: [] }).expect(404);
+    expect(h.codeOf(cutNotFound)).toBe('PROVISIONING_TASK.NOT_FOUND');
+    await checkFileErrors(
+      (evidenceDocumentIds) => h.accessCut(taskId, { accessCutOn, evidenceDocumentIds }),
+      'ACCESS_CUT_EVIDENCE',
+    );
     const image = await h.uploaded(h.it1, {
       purpose: 'ACCESS_CUT_EVIDENCE',
       fileName: 'cut.png',

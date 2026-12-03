@@ -1,4 +1,5 @@
 import { SubscriptionRenewalRepo } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal.repo';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { RenewalHarness } from '../../support/renewal-harness';
 import { handOthersToSecondItAdmin } from '../../support/second-it-admin';
 import { takeOwnerOff } from '../../support/shared-pool-subscription';
@@ -635,6 +636,15 @@ describe('the one-write renewal at the point of adjustment (integration, real Po
     expect(missing.status).toBe(422);
     expect(h.codeOf(missing)).toBe('EVIDENCE_FILE_REQUIRED');
     expect(detailsOf(missing)).toEqual({ field: 'evidenceDocumentIds', purpose: 'RENEWAL_EVIDENCE', maxFiles: 3 });
+    const wrongPurpose = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'DEVICE_EVIDENCE',
+    });
+    const mismatched = await record({ ...input, evidenceDocumentIds: [wrongPurpose] });
+    expect(mismatched.status).toBe(422);
+    expect(h.codeOf(mismatched)).toBe('EVIDENCE_FILE_INVALID');
+    expect(detailsOf(mismatched)).toEqual({ problem: 'PURPOSE_MISMATCH' });
     const fileIds = [await h.renewalEvidence(), await h.renewalEvidence()].sort().reverse();
     const response = await record({ ...input, evidenceDocumentIds: fileIds });
 
