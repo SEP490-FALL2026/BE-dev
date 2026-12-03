@@ -45,3 +45,10 @@ Gói của Bảo: review và mở PR **riêng từng gói**; thời điểm merg
   **tạo việc thu máy cho IT Admin** (việc #4 vào gói flow phụ; cần `QĐ-121` sửa `QĐ-115x`). Chi tiết (loại máy, thời điểm, IT nào, hạn, quyền gắn máy) — chờ Owner.
 - Ngân sách: Owner mô tả mô hình mới (Trần ⟹ chia phòng, không chia kho; cơ sở + dự phòng nhập số; "vượt 20 % không cho vì còn thuế"; kho chỉ lưu bằng chứng;
   thu hồi gói dài hạn/gói hủy được; rà soát tháng/quý Manager + Finance cùng rà). Opus đang làm gap analysis ở Docs `Research-AI/budget-owner-model-2026-12-03/`.
+- **Q-B01 chi tiết = A hết (Owner 03/12):** (1) chỉ máy `PC` sinh việc thu; `LAP`/`OTH` đi theo người, chỉ liệt kê trong thông báo; (2) sinh việc ở **ngày điều
+  chuyển có hiệu lực** (hủy/đổi ngày trước hiệu lực ⟹ không sinh/đổi hạn); (3) **IT Admin phụ trách phòng cũ** thu (ngoại lệ `QĐ-118i`); (4) hạn 1 ngày làm việc
+  sau ngày hiệu lực, quá hạn cảnh báo; (5) quyền gắn máy ở lại trên máy, về kho cùng máy (`QĐ-115v`). Kết quả _Đã nhận_ / _Không thu được_, không chặn đóng điều
+  chuyển (như `QĐ-115w`). ⟹ `QĐ-121` sửa `QĐ-115x`; SPEC flow phụ việc #4.
+- **Trần dự phòng mỗi Request (Owner 03/12):** Request trả phí (giá **chưa thuế**) mà phần phải lấy từ dự phòng (cơ sở đã hết) **vượt 20 % dự phòng của phòng** ⟹
+  **chặn** và báo, vì thuế còn trừ thêm khi có hóa đơn. Chi tiết cách tính (phần lấy từ dự phòng hay cả Request; 20 % dự phòng gốc hay còn lại) — đề xuất mặc định
+  ở chat, chờ Owner; gộp vào gói ngân sách sau gap analysis.
