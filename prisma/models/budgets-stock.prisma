@@ -1,0 +1,25 @@
+// The stock idle tasks of the budgets context (budget-lite H5): what the IT Admin who answers for a subscription or a lot is
+// asked to act on when the share of its idle cost is over the threshold. No relation to another model: the subject and the
+// people are values of other contexts.
+
+/// One task for a subject and a month; a subject with an OPEN task gets no other (partial unique index of the migration).
+model StockIdleTask {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  organizationId     String    @map("organization_id") @db.Uuid
+  subjectKind        String    @map("subject_kind")
+  subjectId          String    @map("subject_id") @db.Uuid
+  month              DateTime  @db.Date
+  ratioPercent       Decimal   @map("ratio_percent") @db.Decimal(7, 2)
+  assigneeEmployeeId String    @map("assignee_employee_id") @db.Uuid
+  dueOn              DateTime  @map("due_on") @db.Date
+  state              String    @default("OPEN")
+  outcome            String?
+  note               String?
+  doneByEmployeeId   String?   @map("done_by_employee_id") @db.Uuid
+  doneAt             DateTime? @map("done_at") @db.Timestamptz(3)
+  createdAt          DateTime  @map("created_at") @db.Timestamptz(3)
+
+  @@unique([subjectKind, subjectId, month])
+  @@index([assigneeEmployeeId, state])
+  @@map("stock_idle_tasks")
+}

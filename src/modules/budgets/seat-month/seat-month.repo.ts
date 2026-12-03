@@ -262,6 +262,22 @@ export class SeatMonthRepo {
     };
   }
 
+  /** The department of the latest seat-month of each of these rights up to `month`: where a seat that ended came from. */
+  async lastDepartmentOfAssignments(
+    assignmentIds: readonly string[],
+    month: BusinessDate,
+  ): Promise<Map<string, string>> {
+    if (assignmentIds.length === 0) return new Map();
+    const rows = await this.prisma.seatMonthCharge.findMany({
+      where: { assignmentId: { in: [...assignmentIds] }, month: { lte: toDateColumn(month) } },
+      orderBy: [{ assignmentId: 'asc' }, { month: 'desc' }, { computedAt: 'desc' }, { departmentId: 'asc' }],
+      distinct: ['assignmentId'],
+      select: { assignmentId: true, departmentId: true },
+    });
+
+    return new Map(rows.map((row) => [row.assignmentId, row.departmentId]));
+  }
+
   /** How many rows a month has, in all: a month with none was never charged, or had no seat to charge. */
   countOfMonth(month: BusinessDate, tx?: DbTx): Promise<number> {
     return (tx ?? this.prisma).seatMonthCharge.count({ where: { month: toDateColumn(month) } });

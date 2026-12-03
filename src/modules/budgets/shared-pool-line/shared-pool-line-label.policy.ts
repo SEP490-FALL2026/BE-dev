@@ -7,7 +7,12 @@ import {
   type AdjustmentInput,
   type AdjustmentWindows,
 } from '../../catalog/public/subscription-obligation.policy';
-import { activeMonthDates, poolPeriodMonthCost, type HeldSeatInterval } from './shared-pool-line.policy';
+import {
+  activeMonthDates,
+  countHeldOnDay,
+  poolPeriodMonthCost,
+  type HeldSeatInterval,
+} from './shared-pool-line.policy';
 
 export interface LabelClassificationInput extends AdjustmentInput {
   subscriptionId: string;
@@ -71,17 +76,6 @@ function pushSegment(segments: Segment[], kind: Segment['kind'], until: Business
     return;
   }
   segments.push({ kind, until, seatDays });
-}
-
-function countHeldOnDay(seats: readonly HeldSeatInterval[], day: BusinessDate): number {
-  let count = 0;
-  for (const seat of seats) {
-    if (seat.heldFrom <= day && (seat.heldUntil === null || day < seat.heldUntil)) {
-      count += 1;
-    }
-  }
-
-  return count;
 }
 
 function formatRatioPercent(numerator: bigint, denominator: bigint): string {

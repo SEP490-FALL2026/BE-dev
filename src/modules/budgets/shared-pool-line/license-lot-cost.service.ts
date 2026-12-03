@@ -14,6 +14,10 @@ export interface LotIdleAlertCandidate {
   readonly ratioPercent: string;
 }
 
+export interface LotIdleRatio extends LotIdleAlertCandidate {
+  readonly exceedsThreshold: boolean;
+}
+
 @Injectable()
 export class LicenseLotCostService {
   constructor(
@@ -87,6 +91,17 @@ export class LicenseLotCostService {
 
   /** Returns `REQUEST` lots invoiced in `month` whose pre-tax idle ratio exceeds 10% (`K-A8`, `F14b`). */
   async idleAlertsForMonth(organizationId: string, month: BusinessDate, tx?: DbTx): Promise<LotIdleAlertCandidate[]> {
+    return (await this.idleRatiosForMonth(organizationId, month, tx))
+      .filter((lot) => lot.exceedsThreshold)
+      .map(({ lotId, responsibleItAdminEmployeeId, ratioPercent }) => ({
+        lotId,
+        responsibleItAdminEmployeeId,
+        ratioPercent,
+      }));
+  }
+
+  /** The pre-tax idle ratio of every `REQUEST` lot invoiced in `month`, over the threshold or not. */
+  async idleRatiosForMonth(organizationId: string, month: BusinessDate, tx?: DbTx): Promise<LotIdleRatio[]> {
     const lotIds = await this.lotCharges.invoicedLotIdsInMonth(organizationId, month, tx);
     if (lotIds.length === 0) return [];
     const lotsMap = await this.lots.findLotsByIds(lotIds, tx);
@@ -103,8 +118,7 @@ export class LicenseLotCostService {
       tx,
     );
 
-    const candidates: LotIdleAlertCandidate[] = [];
-    for (const lot of requestLots) {
+    return requestLots.map((lot) => {
       const m = lot.requestId ? (reqFacts.get(lot.requestId)?.beneficiaryCount ?? 1) : 1;
       const chargedBeforeOrSameMonth = charges.filter(
         (charge) => charge.licenseLotId === lot.id && charge.month <= month,
@@ -117,16 +131,14 @@ export class LicenseLotCostService {
           unitPriceMinor: lot.unitPriceMinor,
         },
       ]);
-      if (stats.exceedsThreshold) {
-        candidates.push({
-          lotId: lot.id,
-          responsibleItAdminEmployeeId: lot.responsibleItAdminEmployeeId,
-          ratioPercent: stats.ratioPercent,
-        });
-      }
-    }
 
-    return candidates;
+      return {
+        lotId: lot.id,
+        responsibleItAdminEmployeeId: lot.responsibleItAdminEmployeeId,
+        ratioPercent: stats.ratioPercent,
+        exceedsThreshold: stats.exceedsThreshold,
+      };
+    });
   }
 
   private async settleExcessGrantCommitment(
