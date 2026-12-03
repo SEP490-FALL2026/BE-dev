@@ -22,3 +22,10 @@ Tiếp theo `../coordinator-2026-12-04/DECISIONS.md`. Nghiên cứu: Docs `Resea
 - **Trước demo:** Neon gói đổi gói (plan-switch 2.2); Bảo F-1 + bằng chứng IT có tệp; gói ngân sách gọn; gói tool-vendor/MF-5 (gồm 3 hồ sơ bẫy TC-2 — Q-B13);
   **đồng bộ toàn bộ tài liệu** (QĐ-121+).
 - **Sau demo:** gói flow phụ (Bảo, gồm thu PC khi điều chuyển — Q-B01), gói xử lý exception case (các câu Q-A3…, Q-B04…), Prompt 4+6.
+
+## Gói rà soát trước demo (Owner 03/12)
+
+- Thêm **gói Opus rà toàn bộ flow + dữ liệu seed hiện có** để tìm và sửa lỗi logic ngầm **trước demo**, chạy **sau khi gói tool-vendor/MF-5 xong** (và sau các gói
+  trước demo đã merge). Khác Prompt 4+6 (sau demo, audit đủ ma trận ca): gói này tập trung **đường demo** (happy case của MF-1…MF-5 + flow phụ dùng trong demo)
+  và **tính nhất quán seed `shared-demo-v5`** với code `dev` sau merge. Lỗi tìm được ⟹ prompt sửa cho coder ⟹ CI ⟹ PR ⟹ deploy + `seed:reset`.
+- Lane coder: Neon = đổi gói; Codex hoặc Claude Code Sonnet = ngân sách gọn; lane còn lại dự phòng.
