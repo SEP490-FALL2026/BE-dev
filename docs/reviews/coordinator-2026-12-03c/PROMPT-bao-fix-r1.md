@@ -52,9 +52,16 @@ Trả lời tiếng Việt; giữ tiếng Anh cho tên file, hàm, lệnh, commi
    file, thêm 2 spec cạnh repo thành 27 ⟹ phải chuyển. Ghi D-n kèm bằng chứng này vào `DECISIONS-CODER.md`; **không** làm file re-export. Trong báo cáo liệt kê 3 chỗ trên
    `feat/plan-switch` sẽ gãy khi gộp: `provisioning-holder.service.ts:18`, `provisioning-replacement.service.ts:6`, `revocation-open/live-successor.repo.spec.ts:2`
    (điều phối báo Neon).
-2. **I-2 `grantedSeatsOf` áp cho `K1`:** **Owner chưa chốt A/B; làm theo A** (khuyến nghị review): giữ code, sửa chữ AC-9/§6.4 trong SPEC của gói cho đúng hành vi; thêm
-   **1 unit test `K1`**: R1 `K1` có lưu số năm sau (cấp 16/11 + 3 tháng), R2 Request tiếp tục áp `EXTEND` tháng 12 ⟹ lượt 01/01 giữ R1 tới `previousExpectedEndDate`.
-   Nếu Owner chọn B (điều phối báo): lọc `kindsByPlan.get(seat.planId) === 'K2'` và đảo kỳ vọng test.
+2. **I-2 `grantedSeatsOf` áp cho `K1` — Owner chốt sửa trọn (phương án C, 03/12):** giữ F-3 cho cả `K1` (sửa chữ AC-9/§6.4 cho đúng) **và** sửa luôn lỗi chung "lượt 01/01
+   giữ thừa 1 tháng `K1`": với seat `K1` **không có số năm sau đã lưu**, `priceSeatsByEnd`/`requestAmountOf` hiện đếm tháng cuốn **từ 01/01** tới ngày hết
+   (`monthsBeginningIn({ start: 01/01, end })`) nên tháng cuốn đã tính ở năm cũ bị giữ lại. Đúng là: đếm các **tháng cuốn neo theo ngày bắt đầu tính tiền của seat** (ngày cấp/ngày
+   R1 bắt đầu tính) mà **ngày bắt đầu của tháng cuốn rơi vào năm mới** và trước ngày hết. Ví dụ giá 600.000/tháng: (1) R1 cấp 16/11, 3 tháng (tháng cuốn 16/11, 16/12, 16/01) ⟹
+   01/01 giữ **600.000**; (2) R1 cấp 16/10, 3 tháng, hết 15/01 (tháng cuốn 16/10, 16/11, 16/12) ⟹ 01/01 giữ **0**; (3) `K1` không gia hạn, cấp 20/12 không ngày hết ⟹ đếm tháng
+   cuốn bắt đầu từ 20/01 trong năm mới như luật hiện hành của `K1` không thời hạn (kiểm lại với `QĐ-104a`/`QĐ-111ak`, không đổi số của ca này nếu luật đã đúng).
+   Dùng hàm tháng cuốn sẵn có trong `src/core/term-limit.ts` (thêm tham số neo nếu cần), áp **chung** cho seat `K1` tiếp tục và không tiếp tục; `K2` giữ nguyên.
+   Test: unit cho 3 ca trên + ca R2 Request tiếp tục áp `EXTEND` tháng 12 với R1 có lưu số năm sau ⟹ 01/01 giữ R1 tới `previousExpectedEndDate`; integration 1 ca lượt 01/01 thật.
+   Test cũ đổi số vì sửa lỗi này: ghi từng test + lý do trong `PROGRESS.md`. Nếu dữ liệu seat **không có** ngày neo tháng cuốn (cần thêm cột/migration) ⟹ **dừng mục này**, ghi
+   D-n, làm phương án A (giữ code, sửa chữ AC-9, 1 unit test) và báo điều phối.
 3. **AC-5:** thêm integration kiểm audit `NO_CURRENT_YEAR_COMMITMENT` và chi phí đang chạy năm hiện hành trong suite F-1.
 4. **AC-6:** thêm ca §6.3 (quyền cũ hết 01/04 ⟹ lượt 01/01 tính tới tháng 4).
 5. **M-1/M-2:** sửa `PROGRESS.md` (tên file test đúng; AC-5 ghi đúng sau khi thêm test) và ghi **danh sách test cũ bị đổi + lý do** (thay cho phần mô tả commit còn thiếu, dùng làm
