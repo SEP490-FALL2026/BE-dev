@@ -166,6 +166,8 @@ describe('invoice span evidence guards', () => {
     ['Product Pro 1 100 100 Subtotal 100', '100', true],
     ['Product 1 100', '100', false],
     ['Product 1 100', null, false],
+    ['Product 1 100 Subtotal 100', null, false],
+    ['Product 1 100 Subtotal 100', '100', false],
     ['Product\n1 100 100', '100', false],
   ] as const)('R2 keeps money columns separate from same-line footer text: %s', (sourceText, unitPrice, truncated) => {
     for (const textSource of ['PDF_TEXT', 'OCR'] as const) {
@@ -193,6 +195,34 @@ describe('invoice span evidence guards', () => {
           : textSource === 'OCR'
             ? { status: 'NEEDS_CHECK', value: 'Product', reason: 'OCR' }
             : { status: 'VERIFIED', value: 'Product' },
+      );
+    }
+  });
+
+  it('R2 preserves the first unit-price evidence when amount is missing beside footer text', () => {
+    for (const textSource of ['PDF_TEXT', 'OCR'] as const) {
+      const reading = mapInvoice(
+        {
+          ...parsed,
+          sourceText: 'Product 1 100 Subtotal 100',
+          lines: [
+            {
+              ...parsed.lines[0],
+              description: span('Product'),
+              quantity: span('1'),
+              unitPrice: span('100'),
+              amount: null,
+            },
+          ],
+        },
+        'en',
+        today,
+        textSource,
+      );
+      expect(reading.lines[0].description).toEqual(
+        textSource === 'OCR'
+          ? { status: 'NEEDS_CHECK', value: 'Product', reason: 'OCR' }
+          : { status: 'VERIFIED', value: 'Product' },
       );
     }
   });

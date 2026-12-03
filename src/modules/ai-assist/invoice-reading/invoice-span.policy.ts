@@ -412,8 +412,8 @@ function firstLineMoney(line: Parsed['lines'][number], source: string, after: nu
     if (price && contentTokens(source.slice(price.index + price[0].length, amount.index)).length === 0)
       return price.index;
   }
-  const amount = amounts.at(-1)?.index;
-  return prices.filter((match) => match.index < (amount ?? source.length)).at(-1)?.index ?? amount;
+  // shortcut: one money column cannot disambiguate numeric names; upgrade with reliable column coordinates.
+  return amounts[0]?.index ?? prices[0]?.index;
 }
 
 function truncatedDescription(line: Parsed['lines'][number], sourceText: string): boolean {
