@@ -270,7 +270,7 @@ describe('the end of the time of use and the renewal of the right (T-RQ3, integr
     expect(request.pricing).toMatchObject({ months: 2, nextYearAmount: { amount: String(7 * M) } });
   });
 
-  it('a right with no end (K2, Dùng lâu dài): no end on the request or on the record that follows, 2 months of 2026 held and twelve of 2027 kept (R-46)', async () => {
+  it('a right with no end (K2, Dùng lâu dài): no end, one month of 2026 held and twelve of 2027 kept (R-46)', async () => {
     const { unit, assignmentId } = await holder(k2);
     on('2026-10-05');
 
@@ -285,7 +285,7 @@ describe('the end of the time of use and the renewal of the right (T-RQ3, integr
     on('2026-11-01');
     await approvedAndPaid(request.id, unit);
     expect(await requestRow(request.id)).toMatchObject({
-      amount_minor: String(2 * M),
+      amount_minor: String(M),
       next_year_amount_minor: String(12 * M),
       term_months: null,
       expected_end_date: null,

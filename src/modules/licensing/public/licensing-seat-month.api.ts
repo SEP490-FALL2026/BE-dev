@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { addDays, monthBoundsOf, type BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogPricingApi } from '../../catalog/public/catalog-pricing.api';
-import { AssignmentSeatMonthRepo } from '../assignment/assignment-seat-month.repo';
+import { AssignmentSeatMonthRepo } from '../seat-history/assignment-seat-month.repo';
 import { SubscriptionLineTargetRepo } from '../subscription-renewal/lines/subscription-line-target.repo';
 import { SubscriptionRenewalRepo } from '../subscription-renewal/subscription-renewal.repo';
 import type {
@@ -25,6 +25,11 @@ export class LicensingSeatMonthApi {
     private readonly renewals: SubscriptionRenewalRepo,
     private readonly lineTargets: SubscriptionLineTargetRepo,
   ) {}
+
+  /** The grant or renewal that made this record, using the same chain as seat-month accounting. */
+  requestOfRecord(tx: DbTx, assignmentId: string): Promise<string | null> {
+    return this.seats.requestOfRecord(tx, assignmentId);
+  }
 
   /** Locked target snapshots of prior lines (`subscription_line_targets`). */
   async getPriorLineTargets(priorLineIds: readonly string[], tx?: DbTx): Promise<PriorLineLockedTarget[]> {

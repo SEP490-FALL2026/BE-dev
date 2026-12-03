@@ -23,6 +23,7 @@ const candidate = (patch: Partial<YearStartCandidate> & { id: string }): YearSta
 
 const heldSeat = (patch: Partial<GrantedSeatOfRequest> & { requestId: string }): GrantedSeatOfRequest => ({
   rootAssignmentId: `root-${patch.requestId}`,
+  rootValidFrom: '2026-11-05',
   laterAssignmentIds: [],
   assignmentId: `root-${patch.requestId}`,
   employeeId: 'e-1',
@@ -154,6 +155,7 @@ describe('YearStartCommitmentsBatchService W3-23 K1 annual (K-A1, F9(a), F9(c))'
       {
         requestId: 'r-revoked',
         rootAssignmentId: 'asg-rev',
+        rootValidFrom: '2026-11-05',
         laterAssignmentIds: [],
         assignmentId: 'asg-rev',
         employeeId: 'e-1',

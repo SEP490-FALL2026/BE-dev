@@ -17,6 +17,8 @@ const seatOn = (subscriptionId: string): SeatOfMonth => ({
   heldFrom: '2026-01-01',
   heldUntil: null,
   requestId: null,
+  previousRequestId: null,
+  renewedEnd: null,
 });
 
 /**

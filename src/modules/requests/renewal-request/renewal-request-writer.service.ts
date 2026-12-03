@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { CatalogApi } from '../../catalog/public/catalog.api';
 import type { AssignmentFacts } from '../../licensing/public/licensing-renewal.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { AccessRequestTermRefusedError } from '../access-request/access-request.errors';
@@ -14,6 +15,7 @@ import type { RenewalBodyDto } from './renewal-request.dto';
 import { monthsBetween, renewalTermMonthsOf } from './renewal-request.policy';
 import { renewalRequestOf, type RenewalSubmission, type RenewedSeat } from './renewal-request-submission.mapper';
 import { RenewalRequestTrail } from './renewal-request-trail.service';
+import { RenewalBoundaryService } from '../repricing/renewal-boundary.service';
 
 export interface RenewalSubmitted {
   /** The renewal was requested, or the right had ended and what was made is a request like any other. */
@@ -34,6 +36,8 @@ export class RenewalRequestWriter {
     private readonly assessment: RequestFactsService,
     private readonly organizationReads: OrganizationReadApi,
     private readonly trail: RenewalRequestTrail,
+    private readonly catalog: CatalogApi,
+    private readonly boundary: RenewalBoundaryService,
   ) {}
 
   /**
@@ -57,6 +61,7 @@ export class RenewalRequestWriter {
   ): Promise<RenewalSubmitted> {
     const { body, facts, now } = input;
     const rawTermMonths = renewalTermMonthsOf(body);
+    const renewalChargedFrom = await this.chargedFromOf(tx, facts, input.previousEnd, input.termStart);
 
     const assessed = await this.assessment.assess(tx, {
       employeeId: facts.employeeId,
@@ -64,6 +69,7 @@ export class RenewalRequestWriter {
       planId: facts.planId,
       termMonths: body.longTerm !== true && body.extensionMonths === undefined ? undefined : rawTermMonths,
       termStart: input.termStart,
+      renewalChargedFrom,
       now,
       settings: input.settings,
       lockDepartment: true,
@@ -102,6 +108,17 @@ export class RenewalRequestWriter {
     if (!final) throw new Error(`The request ${created.id} was not found after it was written.`);
 
     return { outcome: 'RENEWAL_REQUESTED', record: final };
+  }
+
+  private async chargedFromOf(
+    tx: DbTx,
+    { planId, assignmentId }: AssignmentFacts,
+    previousEnd: BusinessDate,
+    start: BusinessDate,
+  ): Promise<BusinessDate> {
+    const price = await this.catalog.getPlanPrice(planId, tx);
+
+    return this.boundary.chargedFromOf(tx, { assignmentId, previousEnd, start, kind: price?.provisioningType });
   }
 
   /** The request, its detail (the seat and the ends) and its audit events. */

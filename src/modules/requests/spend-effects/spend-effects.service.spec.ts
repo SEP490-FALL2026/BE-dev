@@ -20,6 +20,7 @@ function makeService(
     reloadedRequest?: AccessRequestRecord;
     yearCostMinor?: bigint;
     checkYear?: number;
+    renewalChargedFrom?: string;
   } = {},
 ) {
   const holdForRequest = jest.fn<Promise<unknown[]>, [unknown, unknown, CommitmentHoldInput]>().mockResolvedValue([]);
@@ -38,15 +39,14 @@ function makeService(
       ],
     }),
   };
-  const catalog = {
-    getPlanPrice: jest.fn().mockResolvedValue({
-      kind: overrides.provisioningType === 'K4' ? 'ONE_TIME' : 'RECURRING',
-      provisioningType: overrides.provisioningType ?? 'K2',
-      unitPrice: { amountMinor: 500_000n, currency: 'VND' },
-      monthlyPriceMinor: overrides.monthlyPriceMinor ?? 500_000n,
-      billingCycle: 'MONTHLY',
-    }),
-    getPlanRevocationInfo: jest.fn().mockResolvedValue([]),
+  const boundary = {
+    firstSliceDayOf: jest
+      .fn()
+      .mockResolvedValue(
+        (overrides.provisioningType ?? 'K2') === 'K2'
+          ? (overrides.renewalChargedFrom ?? overrides.today ?? '2026-11-15')
+          : null,
+      ),
   };
   const organizationReads = {
     businessToday: jest.fn().mockResolvedValue(overrides.today ?? '2026-11-15'),
@@ -57,7 +57,7 @@ function makeService(
     {} as never,
     checkRepo as never,
     { holdForRequest } as never,
-    catalog as never,
+    boundary as never,
     { record: jest.fn() } as never,
     {} as never,
     organizationReads as never,
@@ -112,6 +112,44 @@ function baseRequest(over: Partial<AccessRequestRecord> = {}): AccessRequestReco
 }
 
 describe('SpendEffectsService (W3-07 monthly slicing on hold)', () => {
+  it.each([
+    ['2027-03-15', '2027-04-01', '2027-06-15', ['2027-04-01', '2027-05-01', '2027-06-01']],
+    ['2027-03-01', '2027-03-02', '2027-06-01', ['2027-03-01', '2027-04-01', '2027-05-01', '2027-06-01']],
+  ] as const)(
+    'holds monthly slices from %s according to the charge date %s',
+    async (previousEnd, from, end, months) => {
+      const { service, holdForRequest } = makeService({
+        today: '2027-02-25',
+        checkYear: 2027,
+        yearCostMinor: 600_000n * BigInt(months.length),
+        renewalChargedFrom: from,
+      });
+      const request = baseRequest({
+        type: 'RENEWAL',
+        termMonths: 3,
+        expectedEndDate: end,
+        renewal: {
+          assignmentId: 'old-seat',
+          previousExpectedEndDate: previousEnd,
+          newExpectedEndDate: end,
+          consecutiveMonths: 6,
+          successorAssignmentId: null,
+          appliedAt: null,
+        },
+        pricing: {
+          ...baseRequest().pricing,
+          budgetYear: 2027,
+          amountMonths: months.length,
+          monthlyPriceMinor: 600_000n,
+        },
+      });
+
+      await service.hold(TX, ACTOR, request, 'chk-1', NOW);
+
+      expect(holdForRequest.mock.calls[0][2].months).toEqual(months.map((month) => ({ month, seatCount: 1 })));
+    },
+  );
+
   it('forwards an optional cross-check flag without changing the amount or monthly slices', async () => {
     const f = makeService();
     await f.service.hold(TX, ACTOR, baseRequest(), 'chk-1', NOW, undefined, ['APPROVED_DESPITE_CROSS_CHECK']);

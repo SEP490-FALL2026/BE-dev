@@ -42,6 +42,36 @@ describe('NextYearBudgetService: what other requests hold is what the pass of 01
   });
 
   describe('a request approved and not ended holds its part whatever the stage of its grant (FR-5.8(6), BRD 708)', () => {
+    it('includes January of the original right plus February through April of the applied renewal', async () => {
+      const oldEnd = `${NEXT}-01-15`;
+      const newEnd = `${NEXT}-04-15`;
+      const service = build({
+        requests: [
+          single(
+            { id: 'req-original', termMonths: 3, monthlyPriceMinor: 600_000n },
+            { granted: true, expectedEndDate: newEnd, laterAssignmentIds: ['a-new'] },
+            600_000n,
+          ),
+          single(
+            {
+              id: 'req-continued',
+              type: 'RENEWAL',
+              termMonths: 3,
+              amountMonths: 0,
+              monthlyPriceMinor: 600_000n,
+              renewalPreviousEnd: oldEnd,
+              expectedEndDate: newEnd,
+              renewalRecord: 'a-new',
+            },
+            { granted: true, expectedEndDate: newEnd },
+            1_800_000n,
+          ),
+        ],
+      });
+
+      expect(await remainingOf(service)).toBe('27600000');
+    });
+
     it('R-1 not yet granted: a single one waiting for the IT Admin 6.000.000 and the two people of a group whose line is approved 2 x 6.000.000 = 18.000.000, so 12.000.000 left', async () => {
       const service = build({
         requests: [

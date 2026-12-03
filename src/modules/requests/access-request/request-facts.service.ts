@@ -106,6 +106,8 @@ export interface AssessmentInput {
    * refused (it has no end to move), and the end is kept as the end of the new period; a start in a year after today costs nothing in this one.
    */
   termStart?: BusinessDate;
+  /** The first charged day of a renewal when its service starts before the first charged month. */
+  renewalChargedFrom?: BusinessDate;
   now: Date;
   settings: RequestSettings;
   /** Sending locks the department of the sender against change until commit; showing a preview locks nothing. */
@@ -266,7 +268,7 @@ export class RequestFactsService {
       checkDate: today,
       endDate: k1Transfer?.chargeThrough ?? term.end,
       endIsDerived: !renewing,
-      from: k1Transfer?.chargeFrom ?? input.termStart,
+      from: k1Transfer?.chargeFrom ?? input.renewalChargedFrom ?? input.termStart,
     });
 
     return { heldAccess, graceHold, judged, term, pricing };

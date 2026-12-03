@@ -1,106 +1,4 @@
-import type { GrantedSeatOfRequest } from '../../licensing/public/licensing-open-grants.types';
-import { YearStartCommitmentsBatchService, type YearStartPassContext } from './year-start-commitments-batch.service';
-import type { YearStartCandidate } from './year-start-commitments.repo';
-
-const tx = { tx: true };
-const PASS: YearStartPassContext = { organizationId: 'org-1', year: 2027, now: new Date(), today: '2027-01-05' };
-/** 1 000 000 VND a month, the plan of every request unless a test says otherwise. */
-const vnd = (monthly: bigint) => ({
-  kind: 'RECURRING',
-  unitPrice: { amountMinor: monthly, currency: 'VND' },
-  monthlyPriceMinor: monthly,
-  billingCycle: 'MONTHLY',
-});
-const VND_PRICE = vnd(1_000_000n);
-
-const candidate = (patch: Partial<YearStartCandidate> & { id: string }): YearStartCandidate => ({
-  type: 'GRANT',
-  state: 'COMPLETED',
-  planId: 'plan-1',
-  departmentId: 'dep-request',
-  expectedEndDate: null,
-  termMonths: null,
-  budgetYear: 2026,
-  nextYearAmountMinor: null,
-  amountCurrency: 'VND',
-  unitPriceMinor: null,
-  billingCycle: null,
-  ...patch,
-});
-const heldSeat = (patch: Partial<GrantedSeatOfRequest> & { requestId: string }): GrantedSeatOfRequest => ({
-  rootAssignmentId: `root-${patch.requestId}`,
-  laterAssignmentIds: [],
-  assignmentId: `root-${patch.requestId}`,
-  employeeId: 'e-1',
-  planId: 'plan-1',
-  owningDepartmentId: 'dep-request',
-  expectedEndDate: null,
-  validUntil: null,
-  ...patch,
-});
-
-/** The batch over stand-ins (requests, seats along the chains, price, Cost Centers); nothing is converted (`QĐ-111an`). */
-function setup(input: {
-  candidates: YearStartCandidate[];
-  seats?: GrantedSeatOfRequest[];
-  renewals?: { requestId: string; assignmentId: string }[];
-  renewalsThatBegan?: Map<string, string>;
-  price?: object | null;
-  /** The seats nobody holds yet, by request, and what the approval kept of each person of a group, by request and person. */
-  unclaimed?: Map<string, { expectedEndDate: string | null; employeeId: string | null }[]>;
-  kept?: Map<string, Map<string, bigint>>;
-}) {
-  const repo = {
-    lockBatch: jest.fn().mockResolvedValue(input.candidates),
-    unclaimedSeats: jest.fn().mockResolvedValue(input.unclaimed ?? new Map()),
-    keptNextYearOfLines: jest.fn().mockResolvedValue(input.kept ?? new Map()),
-    foreignKeptNextYearOfLines: jest.fn().mockResolvedValue([]),
-    renewalSuccessors: jest.fn().mockResolvedValue(input.renewals ?? []),
-    renewalsThatBegan: jest.fn().mockResolvedValue(input.renewalsThatBegan ?? new Map()),
-    confirmedInvoiceIdsByRequests: jest.fn().mockResolvedValue(new Map()),
-  };
-  const budgets = {
-    listRequestsHoldingYear: jest.fn().mockResolvedValue(new Set()),
-    yearStartFlagsOf: jest.fn().mockResolvedValue(new Map()),
-    holdYearStart: jest.fn((_tx: unknown, hold: { items: { requestId: string; costCenterId: string }[] }) =>
-      Promise.resolve({
-        created: hold.items.map((item) => ({ ...item, commitmentId: `c-${item.requestId}`, attachedVersionId: null })),
-        alreadyHeld: [],
-        refused: [],
-      }),
-    ),
-  };
-  const catalog = {
-    getPlanRevocationInfo: jest.fn().mockResolvedValue([{ planId: 'plan-1', provisioningType: 'K2' }]),
-    findPlanSeatTargets: jest.fn().mockResolvedValue([]),
-    getPlanPrice: jest.fn().mockResolvedValue(input.price === undefined ? VND_PRICE : input.price),
-  };
-  const grants = { listHeldSeatsOfRequests: jest.fn().mockResolvedValue(input.seats ?? []) };
-  const organization = {
-    getUnitCostCenterIds: jest.fn((ids: string[]) => Promise.resolve(new Map(ids.map((id) => [id, `cc-${id}`])))),
-  };
-  const audit = { record: jest.fn().mockResolvedValue(undefined) };
-  const service = new YearStartCommitmentsBatchService(
-    repo as never,
-    budgets as never,
-    catalog as never,
-    grants as never,
-    organization as never,
-    audit as never,
-    { confirmedCrossCheckRequests: jest.fn().mockResolvedValue(new Set()) } as never,
-  );
-  const held = () => (budgets.holdYearStart.mock.calls[0]?.[1] as { items: object[] } | undefined)?.items ?? [];
-  const skipped = () =>
-    audit.record.mock.calls.map(
-      (call: unknown[]) => (call[1] as { after: { requestId: string; reason: string } }).after,
-    );
-
-  return { service, repo, budgets, catalog, grants, organization, held, skipped };
-}
-
-/** What the approval of a request for a group kept of the year for each person: `{ person: amount }`. */
-const keptBy = (requestId: string, amounts: Record<string, bigint>) =>
-  new Map([[requestId, new Map(Object.entries(amounts))]]);
+import { tx, PASS, vnd, candidate, heldSeat, setup, keptBy } from '../../../../test/support/year-start-batch-harness';
 
 describe('YearStartCommitmentsBatchService (BR-MF1-09e, FR-5.8(6): one batch of the pass of 01/01)', () => {
   describe('a right a renewal extended is the renewal’s', () => {
@@ -126,7 +24,7 @@ describe('YearStartCommitmentsBatchService (BR-MF1-09e, FR-5.8(6): one batch of 
             expectedEndDate: '2027-06-30',
           }),
         ],
-        renewalsThatBegan: new Map([['a-2', 'r-renewal']]),
+        renewalsThatBegan: new Map([['a-2', { requestId: 'r-renewal', previousExpectedEndDate: '2026-12-31' }]]),
       });
 
       expect(await service.commitBatch(tx as never, PASS, null)).toEqual({
@@ -150,6 +48,62 @@ describe('YearStartCommitmentsBatchService (BR-MF1-09e, FR-5.8(6): one batch of 
       ]);
       // Nothing of the grant is left out with an event: it has nothing to commit.
       expect(skipped()).toEqual([]);
+    });
+
+    it.each([false, true])('keeps the old portions when renewals have begun (third renewal: %s)', async (hasThird) => {
+      const payment = {
+        type: 'RENEWAL' as const,
+        termMonths: 3,
+        amountMonths: 0,
+        nextYearAmountMinor: 1_800_000n,
+        monthlyPriceMinor: 600_000n,
+      };
+      const grant = candidate({ id: 'r1', termMonths: 3, nextYearAmountMinor: 600_000n });
+      const r2 = candidate({
+        ...payment,
+        id: 'r2',
+        expectedEndDate: '2027-04-15',
+        renewalPreviousEnd: '2027-01-15',
+      });
+      const r3 = candidate({
+        ...payment,
+        id: 'r3',
+        expectedEndDate: '2027-07-15',
+        renewalPreviousEnd: '2027-04-15',
+      });
+      const tail = hasThird
+        ? { assignmentId: 'a3', expectedEndDate: r3.expectedEndDate }
+        : {
+            assignmentId: 'a2',
+            expectedEndDate: r2.expectedEndDate,
+          };
+      const { service } = setup({
+        candidates: [grant, r2, ...(hasThird ? [r3] : [])],
+        price: vnd(600_000n),
+        seats: [
+          heldSeat({ requestId: 'r1', laterAssignmentIds: hasThird ? ['a2', 'a3'] : ['a2'], ...tail }),
+          heldSeat({ requestId: 'r2', laterAssignmentIds: hasThird ? ['a3'] : [], ...tail }),
+          ...(hasThird ? [heldSeat({ requestId: 'r3', ...tail })] : []),
+        ],
+        renewalsThatBegan: new Map([
+          ['a2', { requestId: 'r2', previousExpectedEndDate: '2027-01-15' }],
+          ['a3', { requestId: 'r3', previousExpectedEndDate: '2027-04-15' }],
+        ]),
+      });
+
+      const batch = await service.judgeBatch(tx as never, PASS, [grant, r2, ...(hasThird ? [r3] : [])]);
+
+      expect(
+        batch?.items.map(({ requestId, amountMinor, months }) => [
+          requestId,
+          amountMinor,
+          months?.map((month) => month.month),
+        ]),
+      ).toEqual([
+        ['r1', 600_000n, ['2027-01-01']],
+        ['r2', 1_800_000n, ['2027-02-01', '2027-03-01', '2027-04-01']],
+        ...(hasThird ? [['r3', 1_800_000n, ['2027-05-01', '2027-06-01', '2027-07-01']]] : []),
+      ]);
     });
 
     it('QĐ-109b: a renewal whose new term begins on 01/01 holds the months of the new term in the new year', async () => {

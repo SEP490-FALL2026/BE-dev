@@ -145,12 +145,12 @@ flowchart BT
   policies -->|2| notifications
   policies -->|7| organization
   requests -->|74| audit
-  requests -->|42| budgets
-  requests -->|69| catalog
+  requests -->|43| budgets
+  requests -->|70| catalog
   requests -->|2| devices
   requests -->|12| finance
   requests -->|47| identity_access
-  requests -->|69| licensing
+  requests -->|72| licensing
   requests -->|17| notifications
   requests -->|17| operating_parameters
   requests -->|120| organization
