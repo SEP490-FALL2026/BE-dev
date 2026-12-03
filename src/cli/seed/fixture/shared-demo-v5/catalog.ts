@@ -88,7 +88,11 @@ const SUBSCRIPTIONS: DemoSubscription[] = [
     invoicedLater: true,
   },
   { ...monthly('canva', 'canva-teams', '250000', 'NV-ITA2', 3), renewalInDays: 20 },
-  { ...monthly('github', 'github-team', '100000', 'NV-ITA1', 4), renewalInDays: 20 },
+  {
+    ...monthly('github', 'github-team', '100000', 'NV-ITA1', 4),
+    originalPrice: { amount: '3.75', currency: 'USD' },
+    renewalInDays: 20,
+  },
   { ...monthly('adobe', 'adobe-cc-all-apps', '1500000', 'NV-ITA2', 2), renewalInDays: 20 },
   { ...monthly('jira', 'jira-standard', '190000', 'NV-ITA1', 4), renewalInDays: 20 },
   { ...monthly('chatgpt', 'chatgpt-team', '625000', 'NV-ITA1', 2), renewalInDays: 20 },
