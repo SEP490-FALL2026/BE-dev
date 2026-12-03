@@ -77,9 +77,13 @@ async function unitOf(code: string): Promise<Unit> {
   return unit;
 }
 
-async function approveRequest(unit: Unit, id: string): Promise<void> {
+async function sendForSpend(unit: Unit, id: string): Promise<void> {
   await h.decide(id, { decision: 'APPROVE' }, unit.head.account).expect(200);
   await h.sendOn([id], unit.head.account).expect(201);
+}
+
+async function approveRequest(unit: Unit, id: string): Promise<void> {
+  await sendForSpend(unit, id);
   await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(200);
 }
 
@@ -109,8 +113,13 @@ async function grant(
   return { requestId: id, assignmentId: result.rows[0].assignment_id };
 }
 
-async function renew(unit: Unit, assignmentId: string, extensionMonths = 3) {
+async function submitRenewal(unit: Unit, assignmentId: string, extensionMonths = 3) {
   const { request } = await h.renewed(unit.member.account, { assignmentId, extensionMonths, businessReason: REASON });
+  return request;
+}
+
+async function renew(unit: Unit, assignmentId: string, extensionMonths = 3) {
+  const request = await submitRenewal(unit, assignmentId, extensionMonths);
   await approveRequest(unit, request.id);
   const result = await h.ctx.sql.query<{ id: string }>(
     "SELECT id FROM provisioning_tasks WHERE request_id = $1 AND kind = 'EXTEND'",
@@ -153,6 +162,7 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
   let sameMonth: Unit;
   let late: Unit;
   let crossing: Unit;
+  let crossingWhileOpen: Unit;
   let missingKept: Unit;
   let yearEnd: Unit;
   let short: Unit;
@@ -160,10 +170,13 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
   let s1: Right;
   let s5: Right;
   let s2: Right;
+  let s2WhileOpen: Right;
   let s9: Right;
   let december: Right;
   let shortRight: Right;
   let renewedAcrossYear: string;
+  let openRenewal: string;
+  let approvalPreview: unknown;
   let renewedMissingKept: string;
   let renewedDecember: string;
   let freeRenewal: string;
@@ -183,6 +196,8 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
     sameMonth = await unitOf('F1-S1');
     late = await unitOf('F1-S5');
     crossing = await unitOf('F1-S2');
+    crossingWhileOpen = await unitOf('F1-S2-OPEN');
+    await h.budgetFor(crossingWhileOpen, { total: 100_000_000, year: 2027 });
     missingKept = await unitOf('F1-S9');
     yearEnd = await unitOf('F1-DEC');
     baseline = await unitOf('F1-S6');
@@ -199,12 +214,18 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
     short.member = { employeeId: id, account: await h.account('F1-INTERN', id) };
     s9 = await grant(missingKept, pool, 3, '2026-09-28', '2026-10-02');
     s2 = await grant(crossing, pool, 3, '2026-10-16');
+    s2WhileOpen = await grant(crossingWhileOpen, pool, 3, '2026-10-16');
     shortRight = await grant(short, pool, 3, '2026-10-16');
     december = await grant(yearEnd, pool, 2, '2026-10-31');
     s5 = await grant(late, pool, 3, '2026-11-28', '2026-12-02');
     s1 = await grant(sameMonth, isolatedPool, 3, '2026-12-16');
     on('2026-12-20');
     renewedAcrossYear = (await renew(crossing, s2.assignmentId)).id;
+    openRenewal = (await submitRenewal(crossingWhileOpen, s2WhileOpen.assignmentId)).id;
+    await sendForSpend(crossingWhileOpen, openRenewal);
+    const approval = await h.approvalOf(openRenewal, h.boss.account).expect(200);
+    approvalPreview = h.dataOf<{ spendApproval: { nextYearBudget: unknown } }>(approval).spendApproval.nextYearBudget;
+    await h.decideSpend(openRenewal, { decision: 'APPROVE' }, h.boss.account).expect(200);
     renewedMissingKept = (await renew(missingKept, s9.assignmentId)).id;
     renewedDecember = (await renew(yearEnd, december.assignmentId)).id;
     freeRenewal = (await renew(short, shortRight.assignmentId)).id;
@@ -221,6 +242,7 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
   it('keeps the old January even for a late grant, and leaves the zero-cost renewal without a commitment', async () => {
     for (const [original, renewed] of [
       [s2, renewedAcrossYear],
+      [s2WhileOpen, openRenewal],
       [s9, renewedMissingKept],
     ] as const) {
       expect(await commitmentsOf(original.requestId, 2027)).toEqual([COST]);
@@ -232,6 +254,15 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
       ]);
     }
     expect(await commitmentsOf(freeRenewal, 2027)).toEqual([]);
+  });
+
+  it('shows the old January and the renewal separately to the spend approver', () => {
+    expect(approvalPreview).toMatchObject({
+      year: 2027,
+      approved: { amount: '100000000', currency: 'VND' },
+      remaining: { amount: '99400000', currency: 'VND' },
+      remainingAfter: { amount: '97600000', currency: 'VND' },
+    });
   });
 
   it('starts a December continuation on the new year without a December commitment', async () => {
