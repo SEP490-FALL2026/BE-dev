@@ -1,4 +1,4 @@
-import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
+import { insertPendingEvidence, insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { ItCoverageSweepService } from '../../../src/modules/identity-access/it-coverage/it-coverage-sweep.service';
@@ -324,7 +324,18 @@ describe('unplaced-work IT Admin designations across offboarding, revocation, re
     // IT B completes the device return task -> audit bySubstitute: true and designation closes WORK_CLOSED.
     await completeReturnTask(
       returnTask!.id,
-      { outcome: 'RECEIVED', condition: 'USABLE', softwareRemoval: { outcome: 'REMOVED' } },
+      {
+        outcome: 'RECEIVED',
+        condition: 'USABLE',
+        softwareRemoval: { outcome: 'REMOVED' },
+        evidenceDocumentIds: [
+          await insertPendingEvidence(h.ctx.sql, {
+            organizationId: h.seed.organizationId,
+            appUserId: itB.account.appUserId,
+            purpose: 'DEVICE_EVIDENCE',
+          }),
+        ],
+      },
       itB.account,
     ).expect(201);
     const returnAudit = await h.auditEventsOf('DEVICE_RETURN_TASK.COMPLETED', returnTask!.id);

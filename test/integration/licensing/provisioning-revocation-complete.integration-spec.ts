@@ -163,7 +163,7 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
 
       expect(done).toMatchObject({
         status: 'COMPLETED',
-        evidence: 'người dùng tự xóa tài khoản',
+        evidence: null,
         revocation: { completion: 'ALREADY_GONE', completionNote: 'người dùng tự xóa tài khoản' },
       });
       expect(await h.freeSeats(subscriptionId)).toBe(1);
