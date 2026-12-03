@@ -312,4 +312,54 @@ export const BUDGET_TEXTS = {
       message: 'Please review the costs of {month}/{year} for {costCenterId:name}.',
     },
   },
+  BUDGET_ADJUSTMENT_REQUEST_SUBMITTED: {
+    vi: {
+      title: 'Trưởng phòng đề nghị điều chỉnh ngân sách',
+      message: {
+        by: 'kind',
+        cases: {
+          SUPPLEMENT: 'Cost Center {costCenterId:name} đề nghị bổ sung ngân sách năm {year}.',
+          RETURN: 'Cost Center {costCenterId:name} đề nghị hoàn trả ngân sách năm {year}.',
+        },
+        otherwise: 'Cost Center {costCenterId:name} đề nghị điều chỉnh ngân sách năm {year}.',
+      },
+    },
+    en: {
+      title: 'A head asks for a budget adjustment',
+      message: {
+        by: 'kind',
+        cases: {
+          SUPPLEMENT: '{costCenterId:name} asks for more budget for {year}.',
+          RETURN: '{costCenterId:name} gives budget back for {year}.',
+        },
+        otherwise: '{costCenterId:name} asks for a budget adjustment for {year}.',
+      },
+    },
+  },
+  BUDGET_ADJUSTMENT_REQUEST_ANSWERED: {
+    vi: {
+      title: 'Đề nghị điều chỉnh ngân sách đã được trả lời',
+      message: {
+        by: 'answer',
+        cases: {
+          ADJUSTMENT_CREATED:
+            'Finance đã lập điều chỉnh theo đề nghị của Cost Center {costCenterId:name} năm {year}; đang chờ Người duyệt chi.',
+          DECLINED: 'Finance từ chối đề nghị điều chỉnh của Cost Center {costCenterId:name} năm {year}.',
+        },
+        otherwise: 'Đề nghị điều chỉnh của Cost Center {costCenterId:name} năm {year} đã được trả lời.',
+      },
+    },
+    en: {
+      title: 'Your budget adjustment request was answered',
+      message: {
+        by: 'answer',
+        cases: {
+          ADJUSTMENT_CREATED:
+            'Finance made an adjustment from the request of {costCenterId:name} for {year}; the spending approver decides it.',
+          DECLINED: 'Finance declined the request of {costCenterId:name} for {year}.',
+        },
+        otherwise: 'The request of {costCenterId:name} for {year} was answered.',
+      },
+    },
+  },
 } satisfies Partial<Record<InAppNotificationCode, NotificationTexts>>;

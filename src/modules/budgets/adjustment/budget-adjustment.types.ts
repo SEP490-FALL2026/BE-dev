@@ -15,6 +15,14 @@ export interface AdjustmentShape {
   transferReason: TransferReason | null;
 }
 
+/** A request of a head for an adjustment (budget-lite H3): only money given to or given back by their Cost Center. */
+export type AdjustmentRequestKind = 'SUPPLEMENT' | 'RETURN';
+
+export type AdjustmentRequestState = 'SUBMITTED' | 'ADJUSTMENT_CREATED' | 'DECLINED';
+
+/** What differs between a request and the adjustment made from it. */
+export type RequestMismatch = 'year' | 'kind' | 'costCenterId';
+
 /** Why the shape of an adjustment is not one of the four kinds. */
 export type ShapeRefusal =
   | 'FROM_REQUIRED'

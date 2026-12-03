@@ -14,3 +14,22 @@ Mỗi dòng: quyết định — lý do — cách lùi.
 - **D-4** Sửa chú thích `demo-fixture.types.ts` (ngoài danh sách file) cho khớp H1. — Chỉ chú thích. — Hoàn nguyên chú thích.
 - **D-5** Ca test đổi theo H1, không xóa ca: tham số của Finance dùng làm ví dụ chuyển sang `K2_INVOICE_VARIANCE_THRESHOLD_PERCENT`; thân có `reservePercent` nay là
   `unrecognized_keys`; số tham số 38 ⟹ 37. — SPEC §3.1/§11. — Hoàn nguyên cùng code H1.
+
+## B2
+
+- **D-8** Bố cục file khác PLAN B2-T2: `requestMismatchOf` (PLAN: `matchOf`), repo và lỗi `NOT_FOUND`/`NOT_OPEN`/`MISMATCH` của đề nghị nằm ở capability `budgets/adjustment/`
+  (cùng `budget-adjustment-request-link.service.ts`); `budgets/adjustment-request/` giữ controller, service, dto, lỗi `NOT_HEAD`/`OPEN_EXISTS`. — Lập điều chỉnh phải trả lời đề nghị
+  trong cùng transaction; đặt ngược lại tạo vòng capability (gate `capability-graph`). — Chuyển file và đảo chiều import.
+- **D-9** Tách `BudgetReviewMonthAskService` (nhắc Finance chốt + nhắc trưởng phòng) khỏi `BudgetReviewReminderService`. — Constructor quá 8 tham số (lint `max-params`);
+  giữ nguyên mọi kiểm cũ của `askToClose`. — Gộp lại và bớt phụ thuộc khác.
+- **D-10** `OPEN_EXISTS` phát hiện bằng đọc đề nghị đang chờ dưới khóa kỳ `FOR UPDATE` (hai lượt gửi cùng phòng/năm xếp hàng), không bắt `23505`; unique index vẫn giữ. — Cùng
+  kết quả, trả được `details.requestId`. — Thêm bắt `23505` quanh insert.
+- **D-11** Số tiền đề nghị bằng 0 ⟹ 422 `BUDGET_ADJUSTMENT.INVALID_SHAPE` (`AMOUNT_NOT_POSITIVE`). — SPEC §6.1 không có mã riêng; dùng đúng mã điều chỉnh đang trả. — Đổi mã.
+- **D-12 (cần điều phối)** Bước seed `budget-lite-adjustment` chỉ tạo đề nghị (2/2/2), **chưa gọi `noticeDue(now)`**: bước seed chỉ đi qua HTTP API và cổng in-process tối thiểu
+  (`DemoAccountsApi` → `BudgetsLocalSeedFacadeModule`); gọi được cần nối cả `BudgetFactsService`/thông báo vào graph seed, ngoài danh sách file của gói. Thông báo
+  `BUDGET_MONTHLY_REVIEW_HEAD` do job của API sinh vào ngày làm việc thứ 5 (giống các thông báo theo job khác của dataset). — Nếu cần có sẵn trong demo: thêm cổng seed ở một việc riêng.
+- **D-13** Chữ thông báo phân biệt loại/câu trả lời bằng biến thể `by: kind|answer`, không thêm nhãn ở `notification-labels.types.ts` (file lane A). — Tránh đụng file lane khác.
+  — Chuyển sang nhãn enum sau J.
+- **D-14** Message của 6 route điều chỉnh (3 cũ + 3 mới) chuyển sang `test/support/openapi-example-messages-budget-adjustment.ts`, manifest chỉ còn một spread. —
+  `openapi-example-manifest.ts` vượt trần 400 dòng của gate `test-support-structure` (và lane C còn thêm 2 dòng); không nới gate. — Gộp lại.
+- **D-15** Khai `BudgetAdjustmentRequest: 'budgets'` trong bảng chủ sở hữu model của gate `architecture-boundaries`. — Đăng ký model mới, không nới luật.

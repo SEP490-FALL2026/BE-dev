@@ -99,6 +99,10 @@ import { BudgetAttachmentExpiryService } from './attachment/budget-attachment-ex
 import { BudgetAttachmentExpirySweeper } from './attachment/budget-attachment-expiry.job';
 import { SeatMonthRepo } from './seat-month/seat-month.repo';
 import { BudgetAdjustmentApplyService } from './adjustment/budget-adjustment-apply.service';
+import { BudgetAdjustmentRequestController } from './adjustment-request/budget-adjustment-request.controller';
+import { BudgetAdjustmentRequestService } from './adjustment-request/budget-adjustment-request.service';
+import { BudgetAdjustmentRequestLinkService } from './adjustment/budget-adjustment-request-link.service';
+import { BudgetAdjustmentRequestRepo } from './adjustment/budget-adjustment-request.repo';
 import { BudgetAdjustmentController } from './adjustment/budget-adjustment.controller';
 import { BudgetAdjustmentCreateService } from './adjustment/budget-adjustment-create.service';
 import { BudgetAdjustmentDecisionService } from './adjustment/budget-adjustment-decision.service';
@@ -174,6 +178,7 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     BudgetReviewController,
     BudgetReviewExplanationController,
     BudgetAdjustmentController,
+    BudgetAdjustmentRequestController,
   ],
   providers: [
     BudgetProposalTemplateListener,
@@ -236,6 +241,9 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     BudgetAdjustmentLockService,
     BudgetAdjustmentNotifierService,
     BudgetAdjustmentQueryService,
+    BudgetAdjustmentRequestRepo,
+    BudgetAdjustmentRequestLinkService,
+    BudgetAdjustmentRequestService,
     BudgetReviewMonthAskService,
     VersionAdjustmentCreationService,
     BudgetReviewRepo,

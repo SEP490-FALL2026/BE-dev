@@ -1,0 +1,152 @@
+import { Body, Controller, Get, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiErrorResponses,
+  FORBIDDEN_EXAMPLE,
+  GUARDED_SERVICE_UNAVAILABLE_RESPONSE,
+  UNAUTHENTICATED_RESPONSE,
+  VALIDATION_EXAMPLE,
+} from '../../../infrastructure/http/decorators/api-error-responses.decorator';
+import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-success-response.decorator';
+import { RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
+import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
+import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { BUDGET_ADJUSTMENT_ERROR_EXAMPLES as ADJUSTMENT } from '../adjustment/budget-adjustment.http-errors';
+import {
+  AdjustmentRequestIdParamDto,
+  AdjustmentRequestListResponseDto,
+  AdjustmentRequestQueryDto,
+  AdjustmentRequestResponseDto,
+  CreateAdjustmentRequestBodyDto,
+  DeclineAdjustmentRequestBodyDto,
+} from './budget-adjustment-request.dto';
+import {
+  BUDGET_ADJUSTMENT_REQUEST_ERROR_EXAMPLES as EXAMPLES,
+  toBudgetAdjustmentRequestApiException,
+} from './budget-adjustment-request.http-errors';
+import { BudgetAdjustmentRequestService } from './budget-adjustment-request.service';
+
+const AUTH_ERRORS = [UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE] as const;
+
+/** The requests of the heads for an adjustment of the budget of their Cost Center (budget-lite H3). */
+@ApiTags('budget-adjustment-requests')
+@Controller({ path: 'budget-adjustment-requests', version: '1' })
+export class BudgetAdjustmentRequestController {
+  constructor(private readonly requests: BudgetAdjustmentRequestService) {}
+
+  @Post()
+  @RequireRoles('MANAGER')
+  @ApiOperation({
+    operationId: 'budgetAdjustmentRequestCreate',
+    summary: 'Ask Finance to adjust the budget of your Cost Center',
+  })
+  @ApiSuccessResponse(AdjustmentRequestResponseDto, {
+    status: HttpStatus.CREATED,
+    message: 'BUDGET_ADJUSTMENT_REQUEST.SUBMITTED',
+    description:
+      'A head asks, with the reason, for more money (SUPPLEMENT) or gives money back (RETURN) for the Cost Center of a department they head, for a year that has not ended, whose budget cycle is locked and whose budget is approved. One request waits for each Cost Center and year. It changes no budget: Finance is told, and makes an adjustment from it (budgetAdjustmentCreate with adjustmentRequestId) or declines it.',
+  })
+  @ApiErrorResponses(
+    ...AUTH_ERRORS,
+    {
+      status: HttpStatus.FORBIDDEN,
+      description:
+        'Only the manager of a department asks (AUTHORIZATION.FORBIDDEN), and only for the Cost Center of a department they head (BUDGET_ADJUSTMENT_REQUEST.NOT_HEAD).',
+      examples: [FORBIDDEN_EXAMPLE, EXAMPLES.NOT_HEAD],
+    },
+    {
+      status: HttpStatus.CONFLICT,
+      description:
+        'The budget cycle of the year is not open (BUDGET_CYCLE.NOT_OPEN) or still takes proposals (BUDGET_ADJUSTMENT.CYCLE_NOT_LOCKED), or a request of the Cost Center and year already waits (BUDGET_ADJUSTMENT_REQUEST.OPEN_EXISTS, details.requestId).',
+      examples: [ADJUSTMENT.CYCLE_NOT_OPEN, ADJUSTMENT.CYCLE_NOT_LOCKED, EXAMPLES.OPEN_EXISTS],
+    },
+    {
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      description:
+        'The body is invalid (VALIDATION_ERROR), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED), is too large (MONEY_OUT_OF_RANGE) or is not above nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), the year has ended (BUDGET.YEAR_ENDED) or the Cost Center has no approved budget of the year (BUDGET_ADJUSTMENT.NO_BUDGET).',
+      examples: [
+        VALIDATION_EXAMPLE,
+        ADJUSTMENT.MONEY_SCALE_EXCEEDED,
+        ADJUSTMENT.MONEY_OUT_OF_RANGE,
+        ADJUSTMENT.INVALID_SHAPE,
+        ADJUSTMENT.YEAR_ENDED,
+        ADJUSTMENT.NO_BUDGET,
+      ],
+    },
+  )
+  async create(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Body() body: CreateAdjustmentRequestBodyDto) {
+    try {
+      return await this.requests.submit(actor, body);
+    } catch (error) {
+      throw toBudgetAdjustmentRequestApiException(error);
+    }
+  }
+
+  @Get()
+  @RequireRoles('FINANCE', 'MANAGER')
+  @ApiOperation({ operationId: 'budgetAdjustmentRequestList', summary: 'List the requests for an adjustment' })
+  @ApiSuccessResponse(AdjustmentRequestListResponseDto, {
+    message: 'BUDGET_ADJUSTMENT_REQUEST.LISTED',
+    description:
+      'A page of the requests, the latest first. Finance reads every request; a manager reads those of the Cost Centers of the departments they head, and a department with no Cost Center reads none.',
+  })
+  @ApiErrorResponses(
+    ...AUTH_ERRORS,
+    {
+      status: HttpStatus.FORBIDDEN,
+      description: 'Only Finance and the manager of a department read the requests.',
+      examples: [FORBIDDEN_EXAMPLE],
+    },
+    {
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      description: 'The query is invalid (VALIDATION_ERROR).',
+      examples: [VALIDATION_EXAMPLE],
+    },
+  )
+  async list(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Query() query: AdjustmentRequestQueryDto) {
+    try {
+      return await this.requests.list(actor, query);
+    } catch (error) {
+      throw toBudgetAdjustmentRequestApiException(error);
+    }
+  }
+
+  @Post(':id/decline')
+  @RequireRoles('FINANCE')
+  @ApiOperation({ operationId: 'budgetAdjustmentRequestDecline', summary: 'Decline a request for an adjustment' })
+  @ApiSuccessResponse(AdjustmentRequestResponseDto, {
+    message: 'BUDGET_ADJUSTMENT_REQUEST.DECLINED',
+    description:
+      'Finance declines a request that waits, with the reason; the head who sent it is told. Nothing in the budget changes.',
+  })
+  @ApiErrorResponses(
+    ...AUTH_ERRORS,
+    { status: HttpStatus.FORBIDDEN, description: 'Only Finance declines.', examples: [FORBIDDEN_EXAMPLE] },
+    {
+      status: HttpStatus.NOT_FOUND,
+      description: 'The request does not exist (BUDGET_ADJUSTMENT_REQUEST.NOT_FOUND).',
+      examples: [ADJUSTMENT.REQUEST_NOT_FOUND],
+    },
+    {
+      status: HttpStatus.CONFLICT,
+      description: 'The request was answered already (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN, details.state).',
+      examples: [ADJUSTMENT.REQUEST_NOT_OPEN],
+    },
+    {
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      description: 'The body or the id is invalid (VALIDATION_ERROR).',
+      examples: [VALIDATION_EXAMPLE],
+    },
+  )
+  async decline(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: AdjustmentRequestIdParamDto,
+    @Body() body: DeclineAdjustmentRequestBodyDto,
+  ) {
+    try {
+      return await this.requests.decline(actor, params.id, body);
+    } catch (error) {
+      throw toBudgetAdjustmentRequestApiException(error);
+    }
+  }
+}

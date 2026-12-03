@@ -26,6 +26,24 @@ export const BUDGET_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     resourceTypes: ['BUDGET_ADJUSTMENT'],
   },
   {
+    action: 'BUDGET_ADJUSTMENT_REQUEST.ADJUSTMENT_CREATED',
+    label: 'Lập điều chỉnh theo đề nghị của trưởng phòng',
+    module: 'budgets',
+    resourceTypes: ['BUDGET_ADJUSTMENT_REQUEST'],
+  },
+  {
+    action: 'BUDGET_ADJUSTMENT_REQUEST.DECLINED',
+    label: 'Từ chối đề nghị điều chỉnh của trưởng phòng',
+    module: 'budgets',
+    resourceTypes: ['BUDGET_ADJUSTMENT_REQUEST'],
+  },
+  {
+    action: 'BUDGET_ADJUSTMENT_REQUEST.SUBMITTED',
+    label: 'Trưởng phòng gửi đề nghị điều chỉnh ngân sách',
+    module: 'budgets',
+    resourceTypes: ['BUDGET_ADJUSTMENT_REQUEST'],
+  },
+  {
     action: 'BUDGET_ATTACHMENT.ATTACHED',
     label: 'Đính kèm tài liệu chứng từ vào ngân sách',
     module: 'budgets',

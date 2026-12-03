@@ -6,20 +6,20 @@ import { BudgetYearEndedError } from '../budget/budget.errors';
 import { yearHasEnded } from '../budget/budget.policy';
 import { budgetAuditEvent, BudgetFactsService } from '../budget/budget-facts.service';
 import type { AdjustmentWire, CreateAdjustmentBodyDto } from './budget-adjustment.dto';
-import { BudgetAdjustmentLockService } from './budget-adjustment-lock.service';
+import { BudgetAdjustmentRequestLinkService } from './budget-adjustment-request-link.service';
 import { BudgetAdjustmentJudgeService } from './budget-adjustment-judge.service';
 import { BudgetAdjustmentNotifierService } from './budget-adjustment-notifier.service';
 import { BudgetAdjustmentQueryService } from './budget-adjustment-query.service';
 import { BudgetAdjustmentRepo, type AdjustmentRecord } from './budget-adjustment.repo';
 import type { AdjustmentShape } from './budget-adjustment.types';
 
-/** Finance makes an adjustment of the budget of the year: any day, with the reason, checked on the figures of that day; the spending approver is asked to decide it (`QĐ-111ag`). */
+/** Finance makes an adjustment of the budget of the year: any day, with the reason, checked on the figures of that day; the spending approver is asked to decide it (`QĐ-111ag`). It may answer the request of a head (budget-lite H3). */
 @Injectable()
 export class BudgetAdjustmentCreateService {
   constructor(
     private readonly runner: TransactionRunner,
     private readonly facts: BudgetFactsService,
-    private readonly locks: BudgetAdjustmentLockService,
+    private readonly links: BudgetAdjustmentRequestLinkService,
     private readonly judge: BudgetAdjustmentJudgeService,
     private readonly repo: BudgetAdjustmentRepo,
     private readonly notifier: BudgetAdjustmentNotifierService,
@@ -28,7 +28,8 @@ export class BudgetAdjustmentCreateService {
   ) {}
 
   /**
-   * Throws BudgetNotFinanceError, BudgetYearEndedError, BudgetCycleNotOpenError, BudgetCostCenterNotFoundError and every refusal of `BudgetAdjustmentJudgeService.require`.
+   * Throws BudgetNotFinanceError, BudgetYearEndedError, BudgetCostCenterNotFoundError, every refusal of `BudgetAdjustmentRequestLinkService.lock` and of
+   * `BudgetAdjustmentJudgeService.require`.
    */
   async create(actor: AuthenticatedPrincipal, body: CreateAdjustmentBodyDto): Promise<AdjustmentWire> {
     this.facts.requireFinance(actor);
@@ -44,11 +45,9 @@ export class BudgetAdjustmentCreateService {
       const today = await this.facts.today(new Date(), tx);
       if (yearHasEnded(body.year, today)) throw new BudgetYearEndedError(body.year);
       const organizationId = await this.facts.organizationId(tx);
-      const cycle = await this.locks.lock(
+      const { cycle, request } = await this.links.lock(
         tx,
-        organizationId,
-        body.year,
-        [shape.fromCostCenterId, shape.toCostCenterId],
+        { organizationId, year: body.year, shape, requestId: body.adjustmentRequestId },
         today,
       );
       for (const id of [shape.fromCostCenterId, shape.toCostCenterId]) {
@@ -76,8 +75,10 @@ export class BudgetAdjustmentCreateService {
         ),
       );
       await this.notifier.requested(tx, record);
+      if (request === null) return record;
+      await this.links.answeredBy(tx, actor, request, record);
 
-      return record;
+      return { ...record, adjustmentRequestId: request.id };
     });
 
     return (await this.queries.wires([made]))[0];

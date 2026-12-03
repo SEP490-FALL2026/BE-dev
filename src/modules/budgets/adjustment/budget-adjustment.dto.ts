@@ -30,6 +30,10 @@ export const createAdjustmentBodySchema = z.strictObject({
     description: 'The amount, above nothing, in the reporting currency of the organization.',
   }),
   reason: z.string().trim().min(1).max(1000),
+  adjustmentRequestId: z.uuid().optional().meta({
+    description:
+      'The request of a head the adjustment is made from: it must still wait (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN) and be of the same year, kind and Cost Center (BUDGET_ADJUSTMENT_REQUEST.MISMATCH); the amount may differ. Making the adjustment answers the request and tells the head.',
+  }),
   transferReason: z.enum(['COST_CENTER_CHANGE']).optional().meta({
     description:
       'Only for TRANSFER: the department changed its Cost Center in the year and what is left moves to the new one; such a transfer is not held to the forecast of the end of the year, and takes at most what is left of the budget of the old Cost Center after what it used.',
@@ -80,6 +84,10 @@ const adjustmentSchema = z.strictObject({
     description:
       'The version of the budget made for the Cost Center that received money when it had none; null otherwise.',
   }),
+  adjustmentRequestId: z
+    .uuid()
+    .nullable()
+    .meta({ description: 'The request of a head the adjustment answers; null for one Finance made on its own.' }),
 });
 
 const pagination = z.strictObject({

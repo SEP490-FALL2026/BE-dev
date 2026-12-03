@@ -22,4 +22,7 @@ export const API_COVERAGE_REVIEW: readonly string[] = [
   'POST /api/v1/budget-adjustments',
   'GET /api/v1/budget-adjustments',
   'POST /api/v1/budget-adjustments/{id}/decision',
+  'POST /api/v1/budget-adjustment-requests',
+  'GET /api/v1/budget-adjustment-requests',
+  'POST /api/v1/budget-adjustment-requests/{id}/decline',
 ];

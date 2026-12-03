@@ -1,4 +1,4 @@
-import type { ShapeRefusal } from './budget-adjustment.types';
+import type { RequestMismatch, ShapeRefusal } from './budget-adjustment.types';
 
 /** The adjustment does not exist, or none of its Cost Centers is the caller's to read: the two answer alike so that one cannot be probed. */
 export class BudgetAdjustmentNotFoundError extends Error {
@@ -102,5 +102,29 @@ export class BudgetAdjustmentVersionInFlightError extends Error {
   constructor(readonly costCenterId: string) {
     super('The Cost Center has a version of the year that is still being decided.');
     this.name = 'BudgetAdjustmentVersionInFlightError';
+  }
+}
+
+/** The request of a head does not exist. */
+export class BudgetAdjustmentRequestNotFoundError extends Error {
+  constructor() {
+    super('The request for an adjustment does not exist.');
+    this.name = 'BudgetAdjustmentRequestNotFoundError';
+  }
+}
+
+/** The request was answered already: it is answered once, by an adjustment or by declining it. */
+export class BudgetAdjustmentRequestNotOpenError extends Error {
+  constructor(readonly state: string) {
+    super('The request for an adjustment was answered already.');
+    this.name = 'BudgetAdjustmentRequestNotOpenError';
+  }
+}
+
+/** An adjustment made from a request is not of the year, the kind or the Cost Center the head asked for. */
+export class BudgetAdjustmentRequestMismatchError extends Error {
+  constructor(readonly field: RequestMismatch) {
+    super('The adjustment is not the one the request asks for.');
+    this.name = 'BudgetAdjustmentRequestMismatchError';
   }
 }

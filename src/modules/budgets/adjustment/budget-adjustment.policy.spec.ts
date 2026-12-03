@@ -1,4 +1,4 @@
-import { judgeAdjustment, shapeRefusalOf, unallocatedOf } from './budget-adjustment.policy';
+import { judgeAdjustment, requestMismatchOf, shapeRefusalOf, unallocatedOf } from './budget-adjustment.policy';
 import type { AdjustmentKind, CostCenterPosition } from './budget-adjustment.types';
 
 const M = 1_000_000n;
@@ -249,5 +249,35 @@ describe('the shape of an adjustment (C-1)', () => {
     );
     expect(shape({ amountMinor: 0n })).toBe('AMOUNT_NOT_POSITIVE');
     expect(shape({ amountMinor: -1n })).toBe('AMOUNT_NOT_POSITIVE');
+  });
+});
+
+describe('an adjustment made from the request of a head matches it (budget-lite H3, AC-12)', () => {
+  const asked = { year: 2026, kind: 'SUPPLEMENT' as const, costCenterId: A };
+  const made = (over: Partial<Parameters<typeof requestMismatchOf>[1]> = {}) => ({
+    year: 2026,
+    kind: 'SUPPLEMENT' as const,
+    fromCostCenterId: null,
+    toCostCenterId: A,
+    ...over,
+  });
+
+  it('matches a supplement to its Cost Center and a return from it', () => {
+    expect(requestMismatchOf(asked, made())).toBeNull();
+    expect(
+      requestMismatchOf(
+        { ...asked, kind: 'RETURN' },
+        made({ kind: 'RETURN', fromCostCenterId: A, toCostCenterId: null }),
+      ),
+    ).toBeNull();
+  });
+
+  it('names the year, the kind or the Cost Center that differs, in that order; a transfer is never what a head asks', () => {
+    expect(requestMismatchOf(asked, made({ year: 2027, toCostCenterId: B }))).toBe('year');
+    expect(requestMismatchOf(asked, made({ kind: 'TRANSFER', fromCostCenterId: B }))).toBe('kind');
+    expect(requestMismatchOf(asked, made({ toCostCenterId: B }))).toBe('costCenterId');
+    expect(
+      requestMismatchOf({ ...asked, kind: 'RETURN' }, made({ kind: 'RETURN', fromCostCenterId: B, toCostCenterId: A })),
+    ).toBe('costCenterId');
   });
 });

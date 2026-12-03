@@ -171,6 +171,8 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   BUDGET_ADJUSTMENT_REQUESTED: ['adjustmentId', 'year', 'kind'],
   BUDGET_ADJUSTMENT_DECIDED: ['adjustmentId', 'year', 'kind', 'decision', 'costCenterId'],
   BUDGET_MONTHLY_REVIEW_HEAD: ['costCenterId', 'year', 'month'],
+  BUDGET_ADJUSTMENT_REQUEST_SUBMITTED: ['adjustmentRequestId', 'costCenterId', 'year', 'kind'],
+  BUDGET_ADJUSTMENT_REQUEST_ANSWERED: ['adjustmentRequestId', 'costCenterId', 'year', 'kind', 'answer', 'adjustmentId'],
   // The alerts of the rights (`a03-license-inbox-alerts`): the right, the person, the day and the role asked; never a key, an
   // account identifier, a price or the text of a note.
   LICENSE_EXPIRY_REMINDER: [

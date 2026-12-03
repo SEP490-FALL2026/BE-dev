@@ -14,6 +14,7 @@ import { SUCCESS_MESSAGES_PROVISIONING_EVIDENCE } from './openapi-example-messag
  */
 import { BODYLESS_RESPONSES_REDESIGN_W6 } from './openapi-example-bodyless-redesign-w6';
 import { ROUTE_ERROR_CODES_REDESIGN_PARTS, SUCCESS_MESSAGES_REDESIGN } from './openapi-example-manifest-redesign';
+import { SUCCESS_MESSAGES_BUDGET_ADJUSTMENT } from './openapi-example-messages-budget-adjustment';
 import { SUCCESS_MESSAGES_ORGANIZATION } from './openapi-example-messages-organization';
 import { SUCCESS_MESSAGES_POLICIES } from './openapi-example-messages-policies';
 import { ROUTE_ERROR_CODES_AI_ASSIST } from './openapi-example-route-codes-ai-assist';
@@ -120,9 +121,7 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   budgetReviewPeriodList: 'BUDGET_REVIEW.LISTED',
   budgetReviewPeriodSign: 'BUDGET_REVIEW.SIGNED',
   budgetReviewLineExplain: 'BUDGET_REVIEW.LINE_EXPLAINED',
-  budgetAdjustmentCreate: 'BUDGET_ADJUSTMENT.CREATED',
-  budgetAdjustmentDecide: 'BUDGET_ADJUSTMENT.DECIDED',
-  budgetAdjustmentList: 'BUDGET_ADJUSTMENT.LISTED',
+  ...SUCCESS_MESSAGES_BUDGET_ADJUSTMENT,
   budgetCycleDelete: 'BUDGET_CYCLE.DELETED',
   budgetCycleOpen: 'BUDGET_CYCLE.OPENED',
   budgetCycleUpdate: 'BUDGET_CYCLE.UPDATED',

@@ -26,6 +26,8 @@ export interface AdjustmentRecord extends NewAdjustment {
   decidedAt: Date | null;
   decisionReason: string | null;
   createdVersionId: string | null;
+  /** The request of a head the adjustment was made from (budget-lite H3); null for one Finance made on its own. */
+  adjustmentRequestId: string | null;
 }
 
 /** The decision of the spending approver, with the version the approval made for a Cost Center that had none (R-48). */
@@ -47,7 +49,11 @@ export interface AdjustmentFilter {
   take: number;
 }
 
-const toRecord = (row: Prisma.BudgetAdjustmentGetPayload<object>): AdjustmentRecord => ({
+const WITH_REQUEST = { request: { select: { id: true } } } as const;
+
+const toRecord = (
+  row: Prisma.BudgetAdjustmentGetPayload<object> & { request?: { id: string } | null },
+): AdjustmentRecord => ({
   id: row.id,
   organizationId: row.organizationId,
   year: row.year,
@@ -65,6 +71,7 @@ const toRecord = (row: Prisma.BudgetAdjustmentGetPayload<object>): AdjustmentRec
   decidedAt: row.decidedAt,
   decisionReason: row.decisionReason,
   createdVersionId: row.createdVersionId,
+  adjustmentRequestId: row.request?.id ?? null,
 });
 
 /** All the SQL of the adjustments of the budget in the year (`AD-1`): what Finance asks for is written once and never edited, and is decided once. */
@@ -81,7 +88,7 @@ export class BudgetAdjustmentRepo {
   }
 
   async findById(id: string, tx?: DbTx): Promise<AdjustmentRecord | null> {
-    const row = await (tx ?? this.prisma).budgetAdjustment.findUnique({ where: { id } });
+    const row = await (tx ?? this.prisma).budgetAdjustment.findUnique({ where: { id }, include: WITH_REQUEST });
 
     return row ? toRecord(row) : null;
   }
@@ -129,6 +136,7 @@ export class BudgetAdjustmentRepo {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.budgetAdjustment.findMany({
         where,
+        include: WITH_REQUEST,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: filter.skip,
         take: filter.take,
