@@ -610,15 +610,15 @@ export class AssignmentService {
     );
   }
 
+  findByIds(ids: readonly string[], tx?: DbTx): Promise<AssignmentRecord[]> {
+    return this.repo.findByIds(ids, tx);
+  }
+
   /**
    * The task of the grant is completed on `grantedOn`: that is the day the right begins, and the end it asked for is cut to a year from
    * it at the latest (`BR-MF1-06a`, `QĐ-106b`). A seat with no end asked for keeps none. `valid_from` is not touched (the database keeps it).
    * Returns the day the seat began and the end it has from then on, null when it has none.
    */
-  findByIds(ids: readonly string[], tx?: DbTx): Promise<AssignmentRecord[]> {
-    return this.repo.findByIds(ids, tx);
-  }
-
   async recordGranted(
     tx: DbTx,
     assignmentId: string,

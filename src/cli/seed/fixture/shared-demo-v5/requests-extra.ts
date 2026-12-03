@@ -105,7 +105,7 @@ export const HOLDINGS: DemoRequestScenario[] = [
     target: 'COMPLETED',
     grant: 'PURCHASE',
     reason: 'Tra cứu tài liệu kỹ thuật và hỗ trợ phân tích lỗi phần mềm trong ba tháng.',
-    summary: 'Gói K1 mua khi cấp cho ENG5; làm quyền nguồn cho kịch bản đổi gói sang Team (R55).',
+    summary: 'Gói K1 mua khi cấp cho NV-ENGH; làm quyền nguồn cho kịch bản đổi gói sang Team (R55).',
   }),
   r({
     key: 'G01',

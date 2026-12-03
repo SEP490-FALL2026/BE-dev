@@ -50,7 +50,7 @@ function mapItemError(position: number, planId: string, error: ItemRefusalError)
     return { position, planId, reason: 'OTHER_PLAN_REQUEST_OPEN', openRequestId: error.requestId };
   }
   if (error instanceof AccessRequestSwitchSourceInvalidError) {
-    return { position, planId, reason: 'SWITCH_SOURCE_INVALID' };
+    return { position, planId, reason: 'SWITCH_SOURCE_INVALID', details: { reason: error.reason } };
   }
   if (error instanceof AccessRequestSwitchSourceBusyError) {
     return { position, planId, reason: 'SWITCH_SOURCE_BUSY', openRequestId: error.requestId };

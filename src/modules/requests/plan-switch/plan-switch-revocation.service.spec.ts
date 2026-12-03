@@ -190,6 +190,24 @@ describe('PlanSwitchRevocationService.afterGrantCompleted (T5b)', () => {
     );
   });
 
+  it('M-2: falls back to Super Admin for PLAN_SWITCH_MANUAL_REVOKE when department has no IT Admin', async () => {
+    const f = buildSut();
+    f.licensing.openRevocation.mockRejectedValue(new RevocationRefusedError('TYPE_NOT_SUPPORTED'));
+    f.organizationReads.itAdminsActingFor.mockResolvedValue(new Map([['dept-1', { actors: [], defaultAssignee: null }]]));
+    f.identity.findUsableSuperAdminEmployeeId.mockResolvedValue('sa-1');
+
+    const result = await f.service.afterGrantCompleted(tx, REQ, '2026-12-03', NOW);
+
+    expect(result).toEqual({ mode: 'NOT_REVOKED', revocationTaskId: null, reason: 'TYPE_NOT_SUPPORTED' });
+    expect(f.notifications.notifyInApp).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        recipientEmployeeId: 'sa-1',
+        code: 'PLAN_SWITCH_MANUAL_REVOKE',
+      }),
+    );
+  });
+
   it.each([
     ['EmployeeNotStartedError', new EmployeeNotStartedError('emp-1')],
     ['AssignmentNotFoundError', new AssignmentNotFoundError()],

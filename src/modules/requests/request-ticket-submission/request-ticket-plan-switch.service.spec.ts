@@ -123,7 +123,7 @@ describe('RequestTicketPrecheckService — plan-switch (T4)', () => {
     expect(result.refusals).toEqual([
       { position: 1, planId: TEAM, reason: 'HOLDS_OTHER_PLAN' },
       { position: 2, planId: PLUS, reason: 'OTHER_PLAN_REQUEST_OPEN', openRequestId: OPEN_REQ },
-      { position: 3, planId: P3, reason: 'SWITCH_SOURCE_INVALID' },
+      { position: 3, planId: P3, reason: 'SWITCH_SOURCE_INVALID', details: { reason: 'NOT_HELD' } },
       { position: 4, planId: P4, reason: 'SWITCH_SOURCE_BUSY', openRequestId: OPEN_REQ },
     ]);
   });

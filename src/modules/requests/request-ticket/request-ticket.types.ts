@@ -1,5 +1,6 @@
 import type { BusinessDate } from '../../../core/business-date';
 import type { TermKind, TermRefusal } from '../../../core/term-limit';
+import type { SwitchSourceInvalidReason } from '../access-request/access-request.errors';
 import type { AccessRequestState } from '../access-request/access-request.types';
 import type { LatestReply, LatestReplyRow } from '../request-reply/request-reply.types';
 
@@ -68,4 +69,5 @@ export interface TicketItemRefusal {
   contractEndDate?: BusinessDate | null;
   maxMonths?: number;
   provisioningType?: TermKind;
+  details?: { reason: SwitchSourceInvalidReason };
 }

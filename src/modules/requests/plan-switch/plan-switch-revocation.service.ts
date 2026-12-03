@@ -194,8 +194,12 @@ export class PlanSwitchRevocationService {
           tx,
         )
       : undefined;
+    const actors = unit ? (acting?.get(unit.departmentId)?.actors ?? []) : [];
     const defaultAssignee = unit ? (acting?.get(unit.departmentId)?.defaultAssignee ?? null) : null;
-    const recipients = defaultAssignee ? [defaultAssignee] : [];
+    const itRecipients = actors.length > 0 ? actors : defaultAssignee ? [defaultAssignee] : [];
+    const candidates: readonly (string | null)[] =
+      itRecipients.length > 0 ? itRecipients : [await this.identity.findUsableSuperAdminEmployeeId(tx)];
+    const recipients = candidates.filter((id): id is string => id !== null);
     for (const recipientEmployeeId of recipients) {
       await this.notifications.notifyInApp(tx, {
         organizationId: request.organizationId,

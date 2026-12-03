@@ -26,7 +26,7 @@ export class ProvisioningReplacementService {
     private readonly withdrawals: ForRevocationWithdrawalService,
     private readonly assignments: AssignmentService,
     private readonly gate: GrantRequestGateHook,
-    private readonly chains?: AssignmentChainRepo,
+    private readonly chains: AssignmentChainRepo,
   ) {}
 
   /**
@@ -59,7 +59,6 @@ export class ProvisioningReplacementService {
       today: BusinessDate;
     },
   ): Promise<void> {
-    if (!this.chains) return;
     const heldSubs = await this.chains.forwardSubscriptionsHeldFrom(
       tx,
       input.switchFromAssignmentId,

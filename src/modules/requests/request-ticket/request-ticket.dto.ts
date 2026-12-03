@@ -59,6 +59,11 @@ export const ticketItemRefusalSchema = z.strictObject({
     description:
       'Plan provisioning type on a refusal; K3 only appears for existing legacy records created before it was retired.',
   }),
+  details: z
+    .strictObject({
+      reason: z.enum(['NOT_HELD', 'NOT_SAME_APPLICATION', 'SAME_PLAN', 'TYPE_NOT_SWITCHABLE', 'NOT_GRANTED', 'ROLE_RIGHT']),
+    })
+    .optional(),
 });
 
 export const ticketRefSchema = z.strictObject({

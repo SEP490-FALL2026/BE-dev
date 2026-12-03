@@ -1,5 +1,6 @@
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { SeatTarget } from '../../../catalog/public/catalog.types';
+import type { AssignmentChainRepo } from '../../assignment/assignment-chain.repo';
 import type { AssignmentService } from '../../assignment/assignment.service';
 import { AssignmentConflictError } from '../../public/licensing.errors';
 import type { GrantRequestGateHook } from '../../public/licensing.extension-points';
@@ -48,6 +49,7 @@ describe('ProvisioningReplacementService', () => {
       {} as unknown as ForRevocationWithdrawalService,
       { canEndReplacedByGrant: jest.fn(() => Promise.resolve(false)) } as unknown as AssignmentService,
       { get: jest.fn() } as unknown as GrantRequestGateHook,
+      {} as unknown as AssignmentChainRepo,
     );
 
     const result = await service.endReplacedRight(tx, actor, {
@@ -75,6 +77,7 @@ describe('ProvisioningReplacementService', () => {
         endReplacedByGrant,
       } as unknown as AssignmentService,
       { get: () => ({ reportRightReplaced }) } as unknown as GrantRequestGateHook,
+      {} as unknown as AssignmentChainRepo,
     );
 
     const attempt = service.endReplacedRight(tx, actor, {
@@ -104,6 +107,7 @@ describe('ProvisioningReplacementService', () => {
         endReplacedByGrant,
       } as unknown as AssignmentService,
       { get: () => ({ reportRightReplaced }) } as unknown as GrantRequestGateHook,
+      {} as unknown as AssignmentChainRepo,
     );
 
     const result = await service.endReplacedRight(tx, actor, {
@@ -147,6 +151,7 @@ describe('ProvisioningReplacementService', () => {
         endReplacedByGrant,
       } as unknown as AssignmentService,
       { get: () => ({ reportRightReplaced }) } as unknown as GrantRequestGateHook,
+      {} as unknown as AssignmentChainRepo,
     );
 
     const result = await service.endReplacedRight(tx, actor, {
@@ -184,6 +189,7 @@ describe('ProvisioningReplacementService', () => {
       { withdraw } as unknown as ForRevocationWithdrawalService,
       { canEndReplacedByGrant: jest.fn(() => Promise.resolve(true)) } as unknown as AssignmentService,
       { get: jest.fn() } as unknown as GrantRequestGateHook,
+      {} as unknown as AssignmentChainRepo,
     );
 
     await expect(
@@ -252,6 +258,7 @@ describe('ProvisioningReplacementService', () => {
       {} as unknown as ForRevocationWithdrawalService,
       { findRecord } as unknown as AssignmentService,
       { get: jest.fn() } as unknown as GrantRequestGateHook,
+      {} as unknown as AssignmentChainRepo,
     );
 
     expect(
