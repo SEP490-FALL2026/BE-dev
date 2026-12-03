@@ -43,6 +43,28 @@ export const SERVICE_V5: Pick<DemoFixture, 'saasIssues' | 'returns' | 'renewals'
       end: 'RESOLVED',
     },
     {
+      key: 'S06',
+      reporter: 'NV-DES2',
+      plan: 'slack-pro',
+      description: 'Không tải được lịch sử kênh Slack của dự án, IT đang kiểm tra quyền truy cập.',
+      end: 'IN_PROGRESS',
+    },
+    {
+      key: 'S07',
+      reporter: 'NV-ENG2',
+      plan: 'slack-pro',
+      description: 'Không nhận được thông báo ở kênh Slack của dự án, IT đã cấp lại lời mời và kiểm tra truy cập.',
+      end: 'RESOLVED',
+    },
+    {
+      key: 'S08',
+      reporter: 'NV-ENG1',
+      plan: 'slack-pro',
+      description: 'Báo lại sự cố lời mời Slack hết hạn, trùng với phiếu đã gửi trước đó.',
+      end: 'DUPLICATE',
+      duplicateOf: 'S01',
+    },
+    {
       key: 'S09',
       reporter: 'NV-DES1',
       plan: 'figma-professional',

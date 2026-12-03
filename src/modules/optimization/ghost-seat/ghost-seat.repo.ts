@@ -224,6 +224,19 @@ export class GhostSeatRepo {
     return rows.map(toRecord);
   }
 
+  /** The OPEN, unlinked G2 of a seat chain, without waiting on a recommendation while licensing holds the task (DA6-23). */
+  async lockUnclosedG2OfChain(tx: DbTx, chainId: string): Promise<GhostSeatRecord[]> {
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "ghost_seat_recommendations"
+       WHERE "seat_chain_id" = ${chainId}::uuid AND "group" = 'G2'
+         AND "state" = 'OPEN' AND "revocation_task_id" IS NULL
+       ORDER BY "id" FOR UPDATE SKIP LOCKED`;
+    if (locked.length === 0) return [];
+    const rows = await tx.ghostSeatRecommendation.findMany({ where: { id: { in: locked.map((row) => row.id) } } });
+
+    return rows.map(toRecord);
+  }
+
   /** The recommendations with these ids, unlocked, by id order. */
   async findMany(ids: readonly string[], tx?: DbTx): Promise<GhostSeatRecord[]> {
     if (ids.length === 0) return [];

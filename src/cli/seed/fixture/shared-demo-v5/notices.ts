@@ -1,7 +1,7 @@
 import type { DemoFixture } from '../demo-fixture.types';
 
 /*
- * The notices (BM-09) the heads send to the Super Admin (SEED-TABLE §3.15): one waits to be verified, one is recorded, one is rejected. The person of the
+ * The notices (BM-09) the heads send to the Super Admin (SEED-TABLE §3.15, pre-demo pass 1): two wait to be verified, one is recorded, one is rejected. The person of the
  * rejected one has a notice of departure already recorded by the Super Admin (S3a), so the notice has no basis left to be recorded on.
  * ENG5 is on a long leave from today and his account is locked (SEED-TABLE §1); two people have not read the policy republished for re-acknowledgement.
  */
@@ -33,6 +33,14 @@ export const NOTICES_V5: Pick<DemoFixture, 'notices' | 'policyUnacknowledged'> =
       proposedInDays: 3,
       note: 'Nhân viên báo nghỉ việc, đề nghị ghi nhận ngày cuối là ngày làm việc thứ ba.',
       handling: 'REJECT',
+    },
+    {
+      key: 'N04',
+      sender: 'NV-DESH',
+      employee: 'NV-DES2',
+      kind: 'DEPARTURE',
+      proposedInDays: 10,
+      note: 'Nhân viên dự kiến nghỉ việc sau mười ngày, chờ phòng Nhân sự xác minh ngày làm việc cuối.',
     },
   ],
   policyUnacknowledged: ['NV-ENG1', 'NV-DES1'],

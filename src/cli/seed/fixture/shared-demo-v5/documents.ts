@@ -8,6 +8,7 @@ import type { DemoFixture } from '../demo-fixture.types';
  * - 01, 07: figures that differ from what IT enters (the reconciliation shows the difference; 01 was confirmed, so Finance's sheet is the snapshot of
  *   that day); 08: the service is unavailable ⟹ the reading fails; 03: the PDF cannot be read ⟹ `NOT_READABLE`; 09, 10: nobody asked for a reading.
  * An invoice that pays for seats bought one by one (SEED-TABLE "mua seat") is an invoice of the period here: no Request of the dataset buys seats.
+ * W9-INV-11/12 wait for the one-touch demo without a mismatch; W9-INV-13 is confirmed with one deliberate quantity discrepancy (SBF-11a).
  */
 export const DOCUMENTS_V5: Pick<DemoFixture, 'contracts' | 'invoices'> = {
   contracts: [
@@ -139,41 +140,42 @@ export const DOCUMENTS_V5: Pick<DemoFixture, 'contracts' | 'invoices'> = {
     {
       number: 'W9-INV-11',
       subscription: 'zoom',
-      quantity: 5,
+      quantity: 6,
       target: 'SUBMITTED',
-      nonDeductibleTaxAmount: '200000',
+      nonDeductibleTaxAmount: '240000',
       reading: {
         outcome: 'OK',
         currency: 'VND',
         issuedOn: '{today}',
         period: '{month}',
-        quantity: '5',
+        quantity: '6',
         unitPrice: '400.000',
-        amount: '2.000.000',
-        note: 'Thuế GTGT 10%: 200.000 đ; Tổng cộng: 2.200.000 đ',
+        amount: '2.400.000',
+        note: 'Thuế GTGT 10%: 240.000 đ; Tổng cộng: 2.640.000 đ',
       },
     },
     {
       number: 'W9-INV-12',
       subscription: 'github',
-      quantity: 4,
+      quantity: 8,
       target: 'SUBMITTED',
       exchange: {
         currency: 'USD',
         rate: '26350',
-        unitPriceAmount: '4.00',
-        netOriginalAmount: '18.50',
+        unitPriceAmount: '3.75',
+        netOriginalAmount: '30.00',
       },
       reading: {
         outcome: 'OK',
         currency: 'USD',
         issuedOn: '{today}',
         period: '{month}',
-        quantity: '4',
-        unitPrice: '4.00',
-        amount: '16.00',
-        note: 'Proration 1 seat (15 days): $2.50; Subtotal: $18.50',
+        quantity: '8',
+        unitPrice: '3.75',
+        amount: '30.00',
       },
     },
+    // SBF-11a: the first invoice of this pool deliberately bills one seat more than bought.
+    { number: 'W9-INV-13', subscription: 'google-workspace', quantity: 11, target: 'CONFIRMED' },
   ],
 };
