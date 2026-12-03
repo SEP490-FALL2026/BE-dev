@@ -275,6 +275,30 @@ describe('invoice PDF spans', () => {
     expect(reading.lines[0].amount).toEqual({ status: 'VERIFIED', value: '-15' });
   });
 
+  it.each([
+    ['20', '2026', null],
+    ['20', '120', null],
+    ['20', '20.00', null],
+    ['20', '20,000', null],
+    ['2', 'Plan2', null],
+    ['20', '20USD', null],
+    ['20.00', '120.00', null],
+    ['20.00', '20x00', null],
+    ['20', '20.', '20'],
+    ['20', '$20', '20'],
+    ['20', '(20)', '20'],
+    ['20.00', 'USD 20.00, tax', '20'],
+    ['20', '2026 20', '20'],
+  ])('R7 requires numeric token boundaries for %s in %s', (text, sourceText, value) => {
+    expect(spanToValue(span(text), 'number', 'en', sourceText)).toEqual(
+      value === null ? { status: 'NEEDS_CHECK', value: null, reason: 'NOT_VERBATIM' } : { status: 'VERIFIED', value },
+    );
+  });
+
+  it('R7 preserves text substring matching for nonnumeric fields', () => {
+    expect(spanToValue(span('Plan'), 'text', 'en', 'Plan2')).toEqual({ status: 'VERIFIED', value: 'Plan' });
+  });
+
   it('prefills one line and leaves foreign VND conversion to IT', () => {
     const reading = mapInvoice(parsed, 'en', today);
     expect(reading.fields.quantity).toEqual({ status: 'VERIFIED', value: '2' });

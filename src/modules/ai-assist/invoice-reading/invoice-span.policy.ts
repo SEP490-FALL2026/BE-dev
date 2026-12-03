@@ -217,7 +217,8 @@ export function spanToValue(
     allowNegative &&
     negative &&
     [`-${unsigned}`, `\u2212${unsigned}`, `(${unsigned})`].some((form) => numberPattern(form).test(source));
-  if (text === '' || (!source.includes(fold(text, true)) && !equivalentNegative)) return checkOf('NOT_VERBATIM');
+  const verbatim = kind === 'number' ? numberPattern(text).test(source) : source.includes(fold(text, true));
+  if (text === '' || (!verbatim && !equivalentNegative)) return checkOf('NOT_VERBATIM');
   const value = parse(text, kind, locale, sourceText, vndAmount, allowNegative);
   return value === null ? checkOf('AMBIGUOUS') : { status: 'VERIFIED', value };
 }
