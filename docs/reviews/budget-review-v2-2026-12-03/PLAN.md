@@ -2,14 +2,16 @@
 
 > **Lịch sử:** 1.0 (03/12 tối). **1.1 (03/12 khuya)** — áp `REVIEW-SPEC-opus.md` (I-1…I-11, M-1…M-9, N-1…N-3) và O-1…O-5 của
 > `docs/reviews/coordinator-2026-12-03d/DECISIONS.md`; gốc `origin/feat/budget-lite` `8a768eaf13af0fa4de96dbb7f3c78f9877084226` (đã có B1, A, C). Neo **theo tên**, số dòng chỉ tham khảo.
+> **1.1 (bổ sung 03/12 đêm, Owner):** giao bằng **một** prompt `PROMPT-orchestrator.md` cho **một chat điều phối** — chat đó chia subagent song song theo lane, tự review và merge lane vào nhánh
+> tích hợp, tự làm J; thay 4 prompt lane cũ (đã xóa). Thêm L4-T4 (chữ `POL-MF4`). Nội dung task không đổi.
 
-> **For agentic workers:** REQUIRED SUB-SKILL: `superpowers:executing-plans` (mỗi chat làm tuần tự lane của mình). Mỗi task: `superpowers:test-driven-development` +
+> **For agentic workers:** chat điều phối: `superpowers:dispatching-parallel-agents` + `superpowers:subagent-driven-development`; mỗi subagent lane: `superpowers:executing-plans` (làm tuần tự lane của mình). Mỗi task: `superpowers:test-driven-development` +
 > `agent-skills:incremental-implementation`; API: `agent-skills:api-and-interface-design`; migration: skill repo `create-migration`; kiểm nhanh: skill repo `be-quick-check`; đỏ lạ:
 > `superpowers:systematic-debugging`; cuối lane: `superpowers:verification-before-completion`. Bước dùng `- [ ]`.
 >
 > **Skill đã đọc khi viết PLAN:** `superpowers:writing-plans`, `agent-skills:planning-and-task-breakdown`, `agent-skills:spec-driven-development`, `superpowers:verification-before-completion`.
 
-**Goal:** R1–R5 của SPEC 1.0 trong một đêm, 4 chat song song + bước ghép J.
+**Goal:** R1–R5 của SPEC 1.1 trong một đêm: một chat điều phối, L1 trước rồi 3 subagent L2–L4 song song, chat điều phối ghép (J).
 
 **Architecture:** Lõi OTP dùng chung ở `identity-access` (T2) với cửa `public/` (`ConfirmationChallengesApi`, zod, lỗi, mapper HTTP) — budgets (T5) gọi, requests không đổi. R1/R4a trong
 `budgets/review/`; R2/R3/R4b trong `budgets/adjustment/` + `budgets/adjustment-request/` (port B2); R5 trong `budgets/version/` + `budgets/budget/` (trạng thái `APPROVED_AWAITING_ISSUE`).
@@ -21,37 +23,36 @@
 ## Global Constraints
 
 - **Repo gốc:** `D:/FPT/FALL2026/Code/BE-dev-software-license-management`. Worktree mỗi lane `D:/FPT/FALL2026/Code/brv2-<otp|review|transfer|issue>`; J: `D:/FPT/FALL2026/Code/brv2-j`.
-- Lane push **nhánh của mình**; không PR (điều phối review + mở PR lane → `feat/budget-review-v2`, **Owner merge**); không push `dev`/`main`/`feat/budget-lite`/`feat/budget-review-v2` — trừ J.
-  Đồng bộ bằng `git merge --no-edit origin/feat/budget-review-v2` (không rebase nhánh đã push, không force push). Lane **được** tự merge `origin/feat/brv2-otp` vào nhánh mình (§Nhánh, CP-1).
+- Subagent lane push **nhánh lane của mình**; không push `feat/budget-review-v2`. **Chat điều phối** review diff từng lane theo SPEC rồi **tự merge** lane vào `feat/budget-review-v2` và push nhánh
+  đó; không push `dev`/`main`/`feat/budget-lite`; không mở PR (điều phối Claude mở PR `feat/budget-review-v2` → `dev` sau review; Owner merge PR đó). Không rebase nhánh đã push, không force push.
 - Commit `feat(budgets|identity-access|notifications): … (brv2 L<n>-T<m>)` · `test(...)` · `docs: …`. Không dòng co-author/AI.
 - Mã đúng chữ (SPEC §3, §6.1, §8): purpose `BUDGET_REVIEW_SIGN`/`BUDGET_TRANSFER`/`BUDGET_VERSION_ISSUE`; statement `BR-SIGN-1`/`BT-EXEC-1`/`BV-ISSUE-1`; trạng thái `APPROVED_AWAITING_ISSUE`,
   `SUBMITTED|TRANSFERRED|DECLINED`, `GIVE|ASK`; lỗi `CONFIRMATION.*`, `BUDGET_REVIEW.NOT_A_QUARTER_MONTH`, `BUDGET_ADJUSTMENT.{KIND_RETIRED,DECISION_RETIRED}`,
   `BUDGET_ADJUSTMENT_REQUEST.{NOT_HEAD,OPEN_EXISTS,NOT_FOUND,NOT_OPEN,MISMATCH}`, `BUDGET_VERSION.NOT_AWAITING_ISSUE`; operationId SPEC §6.
 - **Migration** (SPEC §7): L1 `20261225000100`, L3 `20261225000200`, L4 `20261225000300` + `20261225000400`; L2 không. **Không** đổi số giữa lane; chỉ J đổi tên nếu `dev` đã có số lớn hơn.
-- **File sinh** (`openapi.json`, `docs/generated/*`): mỗi lane sinh và **commit** (`pnpm openapi:export && pnpm arch:routes && pnpm arch:graph`). Trước mỗi lần báo xong:
-  `git fetch origin && git merge --no-edit origin/feat/budget-review-v2`; xung đột **chỉ** ở file sinh ⟹ `git checkout --theirs openapi.json docs/generated`, chạy lại 3 lệnh, `git add`, kết thúc
+- **File sinh** (`openapi.json`, `docs/generated/*`): mỗi lane sinh và **commit** (`pnpm openapi:export && pnpm arch:routes && pnpm arch:graph`). Khi chat điều phối merge lane vào tích hợp
+  (hoặc merge `dev`/`feat/budget-lite` mới): xung đột **chỉ** ở file sinh ⟹ `git checkout --theirs openapi.json docs/generated`, chạy lại 3 lệnh, `git add`, kết thúc
   merge. Xung đột ở **file đăng ký chung** (bảng §Neo) mà cả hai phía **chỉ thêm dòng** ⟹ giữ cả hai, ghi D-n. **Xung đột số route** ở
   `test/http/platform/openapi-presentation.http-spec.ts` (`expect(operations).toHaveLength(N)`) ⟹ tự giải: N = số của `origin/feat/budget-review-v2` + số route **mới của lane mình**
-  (L1 +0, L2 +2, L3 +4, L4 +2; gốc 491, sau ghép đủ **499**), ghi D-n, không dừng. Xung đột khác ⟹ dừng, báo. CI lane **xanh mọi job**.
+  (L1 +0, L2 +2, L3 +4, L4 +2; gốc 491, sau ghép đủ **499**), ghi D-n, không dừng. Xung đột khác ⟹ chat điều phối sửa tối thiểu, ghi D-n. CI lane **xanh mọi job** trước khi merge.
 - **Neo:** mỗi lane chỉ chèn ngay sau mục neo của mình (§Neo), không sắp lại, không sửa dòng lane khác. Neo **theo tên** (hàm/khóa/mục), không theo số dòng.
 - **Trần 400 dòng `test/support`** (`test/gates/test-support-structure.gate-spec.ts`): không thêm vào `openapi-example-manifest.ts` (398), `api-coverage-manifest.ts` (397),
-  `api-collection-registry-nested.ts` (367), `budget-harness.ts` (394). Mỗi lane ghi vào file support **của lane** (§Neo); L1 tạo sẵn file + dòng spread ở CP-1.
+  `api-collection-registry-nested.ts` (367), `budget-harness.ts` (394). Mỗi lane ghi vào file support **của lane** (§Neo); L1 tạo sẵn file + dòng spread (Pha 1).
 - **Gate audit** kiểm đúng số dòng callee (`budget-facts.service.ts` `budgetAuditEvent`): hàm mới của `BudgetFactsService` chỉ thêm **cuối class**.
 - ADR-0019: `budgets` **không** import `requests`; `identity-access` không import `budgets`; budgets dùng lõi OTP **chỉ** qua `identity-access/public/*` + `IdentityAccessConfirmationFacadeModule`.
 - Error test assert `error.code`. Luật tiền + OTP có integration DB thật. **Không xóa test** — sửa theo SPEC §11. Máy: chỉ `be-quick-check`.
-- Lane 2–4 dùng **interface chốt** SPEC §3.0; trước CP-1 không gọi `ConfirmationChallengesApi` (chưa có) — làm task không OTP trước, rồi theo **điều kiện CP-1 đo được** (§Nhánh).
+- Lane 2–4 dùng **interface chốt** SPEC §3.0; nhánh lane tạo **sau khi** L1 đã ở nhánh tích hợp (Pha 2) nên `ConfirmationChallengesApi` đã có từ đầu.
+- Không 2 subagent sửa cùng file nghiệp vụ; file đăng ký chung (§Neo) mỗi lane chỉ thêm dòng ở neo riêng. Subagent không chạy test cần DB (không dùng chung DB test). D-n do subagent trả về, chat điều phối ghi một file `OVERNIGHT-DECISIONS.md`.
 
-## Nhánh
+## Nhánh (một chat điều phối)
 
-- Điều phối tạo **`feat/budget-review-v2`** từ tip `origin/feat/budget-lite` **sau khi gói gọn CI 8/8** (chứa `8a768eaf1` + sửa seed `peopleOverTheWeeklyCap` của J — run `47118103083` đỏ đúng ca này) (đã có B1, A, C + J gói gọn) **trước khi phát prompt**. **J chỉ chạy khi:** L1–L4 đã merge vào
-  `feat/budget-review-v2` (Owner merge).
-- Lane: `feat/brv2-otp` (L1, chat 1), `feat/brv2-review` (L2, chat 2), `feat/brv2-transfer` (L3, chat 3), `feat/brv2-issue` (L4, chat 4) — đều từ `origin/feat/budget-review-v2`.
-- **CP-1 đo được (L2–L4 tự kiểm, không chờ ai báo):** xong các task không OTP ⟹ mỗi 20' `git fetch origin`, theo thứ tự:
-  1. `git cat-file -e origin/feat/budget-review-v2:src/modules/identity-access/public/confirmation-challenges.api.ts` thành công ⟹ `git merge --no-edit origin/feat/budget-review-v2`.
-  2. Không thì: `git log origin/feat/brv2-otp --grep "brv2 L1-T3" --oneline` có commit **và** `gh run list --branch feat/brv2-otp --workflow ci.yml --limit 1 --json conclusion,headSha` cho
-     `conclusion = success` với `headSha` = tip `origin/feat/brv2-otp` ⟹ `git merge --no-edit origin/feat/brv2-otp` (ghi D-n kèm SHA). Kiểm đã có: `git merge-base --is-ancestor <SHA> HEAD`.
-  3. Chưa đủ cả hai ⟹ chờ tiếp (không chép tay code L1, không tự viết lõi OTP). Quá 6 giờ từ lúc bắt đầu ⟹ ghi D-n "chặn CP-1", dừng phần OTP, báo.
-     Khi L1 vào `feat/budget-review-v2` sau đó, đồng bộ bình thường (merge lại không xung đột vì cùng commit).
+- **Nhánh tích hợp `feat/budget-review-v2`** đã tạo từ `c19dfbcaa` (tip `feat/budget-lite`, gói gọn CI 8/8; chứa `8a768eaf1` + sửa seed `peopleOverTheWeeklyCap` của J gói gọn). Chat điều phối sở
+  hữu nhánh này; `origin/dev` / `origin/feat/budget-lite` đi tiếp (PR gói gọn #152 chờ Owner) ⟹ chat điều phối merge vào.
+- Nhánh lane (subagent, worktree riêng): `feat/brv2-otp` (L1), `feat/brv2-review` (L2), `feat/brv2-transfer` (L3), `feat/brv2-issue` (L4).
+- **Pha 1:** L1 tạo từ tip tích hợp ⟹ quick check + CI xanh ⟹ chat điều phối review diff, merge L1 vào tích hợp, push.
+- **Pha 2:** **sau khi** L1 đã ở tích hợp, tạo 3 nhánh L2, L3, L4 từ tip tích hợp, 3 subagent chạy song song (không cần chờ/đồng bộ trong lúc làm). Lane xong (quick check + CI xanh nhánh lane) ⟹ chat
+  điều phối review diff, merge **lần lượt, xong trước vào trước**, sau mỗi merge sinh lại file sinh + quick check + push.
+- **Pha 3:** J do chat điều phối (§J) ⟹ CI toàn bộ `feat/budget-review-v2` 8/8 ⟹ báo cáo `D:/FPT/FALL2026/NOTE MD/logs-brv2.txt`.
 
 ## Neo (file đăng ký chung)
 
@@ -87,32 +88,32 @@
 
 ## Thứ tự, checkpoint
 
-| Chat | Lane | Task                                                                                   | Cỡ  | Phụ thuộc   | AC                  |
-| ---- | ---- | -------------------------------------------------------------------------------------- | --- | ----------- | ------------------- |
-| 1    | L1   | L1-T1 bảng + repo + policy mã                                                          | M   | —           | AC-2                |
-| 1    | L1   | L1-T2 service + `public/` + facade module + email + audit                              | M   | T1          | —                   |
-| 1    | L1   | L1-T3 seed reader + test support + integration lõi ⟹ **CP-1**                          | M   | T2          | AC-1, AC-14         |
-| 2    | L2   | L2-T1 chỉ quý (đóng kỳ + nhắc Finance/trưởng phòng)                                    | M   | —           | AC-3, AC-4          |
-| 2    | L2   | L2-T2 `GET /budget-review-figures`                                                     | M   | —           | AC-6                |
-| 2    | L2   | L2-T3 ký quý bằng OTP                                                                  | M   | CP-1        | AC-5                |
-| 2    | L2   | L2-T4 seed rà soát (chỉ hàm `reviews` + spec; v5 không chạy, O-3)                      | S   | T3          | —                   |
-| 3    | L3   | L3-T1 chỉ _Chuyển_ + `DECISION_RETIRED` + sửa test loại cũ                             | M   | —           | AC-7                |
-| 3    | L3   | L3-T2 đề nghị GIVE/ASK (migration, repo, capability, link)                             | M   | T1          | một phần AC-10      |
-| 3    | L3   | L3-T3 thực hiện _Chuyển_ bằng OTP                                                      | M   | CP-1, T2    | AC-8, AC-9, AC-10   |
-| 3    | L3   | L3-T4 seed chuyển + đề nghị                                                            | M   | T3          | một phần AC-13      |
-| 4    | L4   | L4-T1 trạng thái mới: migration + mọi danh sách trạng thái (chưa đổi hành vi duyệt)    | M   | —           | AC-12               |
-| 4    | L4   | L4-T2 duyệt ⟹ chờ ban hành + ban hành OTP + helper test                                | M   | CP-1, T1    | AC-11               |
-| 4    | L4   | L4-T3 seed ban hành                                                                    | S   | T2          | một phần AC-13      |
-| 1    | J    | J ghép: kiểm đăng ký seed + số seed-rerun, file sinh, README, DOCS-CHANGES, CI toàn bộ | S   | L1–L4 merge | AC-13 (kiểm), AC-14 |
+| Pha | Lane | Task                                                                                   | Cỡ  | Phụ thuộc   | AC                  |
+| --- | ---- | -------------------------------------------------------------------------------------- | --- | ----------- | ------------------- |
+| 1   | L1   | L1-T1 bảng + repo + policy mã                                                          | M   | —           | AC-2                |
+| 1   | L1   | L1-T2 service + `public/` + facade module + email + audit                              | M   | T1          | —                   |
+| 1   | L1   | L1-T3 seed reader + test support + integration lõi ⟹ **CP-1**                          | M   | T2          | AC-1, AC-14         |
+| 2   | L2   | L2-T1 chỉ quý (đóng kỳ + nhắc Finance/trưởng phòng)                                    | M   | —           | AC-3, AC-4          |
+| 2   | L2   | L2-T2 `GET /budget-review-figures`                                                     | M   | —           | AC-6                |
+| 2   | L2   | L2-T3 ký quý bằng OTP                                                                  | M   | CP-1        | AC-5                |
+| 2   | L2   | L2-T4 seed rà soát (chỉ hàm `reviews` + spec; v5 không chạy, O-3)                      | S   | T3          | —                   |
+| 2   | L3   | L3-T1 chỉ _Chuyển_ + `DECISION_RETIRED` + sửa test loại cũ                             | M   | —           | AC-7                |
+| 2   | L3   | L3-T2 đề nghị GIVE/ASK (migration, repo, capability, link)                             | M   | T1          | một phần AC-10      |
+| 2   | L3   | L3-T3 thực hiện _Chuyển_ bằng OTP                                                      | M   | CP-1, T2    | AC-8, AC-9, AC-10   |
+| 2   | L3   | L3-T4 seed chuyển + đề nghị                                                            | M   | T3          | một phần AC-13      |
+| 2   | L4   | L4-T1 trạng thái mới: migration + mọi danh sách trạng thái (chưa đổi hành vi duyệt)    | M   | —           | AC-12               |
+| 2   | L4   | L4-T2 duyệt ⟹ chờ ban hành + ban hành OTP + helper test                                | M   | CP-1, T1    | AC-11               |
+| 2   | L4   | L4-T3 seed ban hành                                                                    | S   | T2          | một phần AC-13      |
+| 2   | L4   | L4-T4 chữ `POL-MF4` theo B1 + R1/R3/R4/R5 (chỉ chữ, `pol-mf4.types.ts`)                | S   | —           | —                   |
+| 3   | J    | J ghép: kiểm đăng ký seed + số seed-rerun, file sinh, README, DOCS-CHANGES, CI toàn bộ | S   | L1–L4 merge | AC-13 (kiểm), AC-14 |
 
-- **CP-1 (~3 giờ sau khi bắt đầu):** L1 push `feat/brv2-otp` với commit `(brv2 L1-T3)` + CI xanh ⟹ điều phối review nhanh, mở PR `feat/brv2-otp` → `feat/budget-review-v2`, **Owner merge**.
-  L2–L4 **không chờ báo**: tự kiểm điều kiện đo được ở §Nhánh và tự merge `origin/feat/brv2-otp` nếu tích hợp chưa có.
-- **CP-2:** mỗi lane L2–L4 xong task OTP + seed, đồng bộ, CI xanh ⟹ điều phối PR lane → `feat/budget-review-v2` (L3, L4 review Opus riêng — lane tiền/quyền), Owner merge theo thứ tự xong trước.
-- **CP-3:** J trên `feat/budget-review-v2` ⟹ CI toàn bộ ⟹ điều phối mở PR `feat/budget-review-v2` → `dev`.
+- **CP-1 (cuối Pha 1):** L1 push `feat/brv2-otp` (commit cuối tag `(brv2 L1-T3)`) + CI xanh ⟹ chat điều phối review diff, merge vào `feat/budget-review-v2`, push. Chỉ sau đó mới tạo nhánh L2–L4.
+- **CP-2 (Pha 2):** mỗi lane L2–L4 xong task + seed, CI nhánh lane xanh ⟹ chat điều phối review diff, merge lần lượt vào tích hợp.
+- **CP-3 (Pha 3):** J trên `feat/budget-review-v2` ⟹ CI toàn bộ 8/8 ⟹ báo cáo. Điều phối Claude review (L3, L4 kỹ — lane tiền/quyền) rồi mở PR `feat/budget-review-v2` → `dev`; Owner merge.
 
 ---
 
-## Lane 1 (chat 1) — lõi OTP `identity-access/confirmation`
+## Lane 1 (subagent L1) — lõi OTP `identity-access/confirmation`
 
 **Files:**
 
@@ -176,11 +177,11 @@
 - [ ] Tạo 4 file support `…-brv2.ts` (ba khối rỗng `// L2 review`, `// L3 transfer`, `// L4 issue`) + một dòng spread/đăng ký ở mỗi file gốc; gate `test-support-structure` + các gate
       manifest xanh với khối rỗng.
 - [ ] Sinh + commit file sinh; đồng bộ `origin/feat/budget-review-v2`; commit cuối mang tag `(brv2 L1-T3)`; push `feat/brv2-otp`; `gh workflow run ci.yml --ref feat/brv2-otp` — mọi job xanh ⟹
-      ghi SHA tip + link CI vào log ⟹ **CP-1** (L2–L4 tự phát hiện theo §Nhánh).
+      trả SHA tip + run id CI cho chat điều phối ⟹ **CP-1** (chat điều phối merge vào tích hợp).
 
 ---
 
-## Lane 2 (chat 2) — R1 chỉ quý + R4a ký quý OTP + đèn xem lúc nào cũng được
+## Lane 2 (subagent L2) — R1 chỉ quý + R4a ký quý OTP + đèn xem lúc nào cũng được
 
 **Files:** `src/modules/budgets/review/` — `budget-review.policy.ts`(+spec), `budget-review-snapshot.service.ts`, `budget-review.errors.ts`, `budget-review.http-errors.ts`, `budget-review.dto.ts`,
 `budget-review.controller.ts`, `budget-review-signature.service.ts`, `reminder/budget-review-reminder.service.ts`(+spec), **mới** `reminder/budget-review-quarter-ask.service.ts`(+spec),
@@ -221,7 +222,7 @@
 
 ### L2-T3 — ký quý bằng OTP (M, sau CP-1)
 
-- [ ] `git merge --no-edit origin/feat/budget-review-v2` (có L1).
+- [ ] (Nhánh lane tạo từ tích hợp sau CP-1 ⟹ L1 đã có; không cần đồng bộ.)
 - [ ] Hằng `BUDGET_REVIEW_SIGN_STATEMENT = { version: 'BR-SIGN-1', text: '…' }` (SPEC §3.0) trong `budget-review-signature.service.ts` (hoặc `budget-review.policy.ts`).
 - [ ] `issueSignCode(actor, id)`: `requireFinance`; tx: `findExclusiveLocked` (404), `state === 'SIGNED'` ⟹ `BudgetReviewSignedError`; `confirmations.issue(tx, { purpose: 'BUDGET_REVIEW_SIGN',
 subjectKey: id, statement, mail: { title: 'Ký biên bản rà soát quý', lines: [`Kỳ tháng ${month}/${year}`] }, … })`.
@@ -241,7 +242,7 @@ subjectKey: id, statement, mail: { title: 'Ký biên bản rà soát quý', line
 
 ---
 
-## Lane 3 (chat 3) — R2/R3 chỉ _Chuyển_, Finance thực hiện bằng OTP, đề nghị hai chiều
+## Lane 3 (subagent L3) — R2/R3 chỉ _Chuyển_, Finance thực hiện bằng OTP, đề nghị hai chiều
 
 **Files:** `src/modules/budgets/adjustment/` — `budget-adjustment.controller.ts`, `.dto.ts`, `.errors.ts`, `.http-errors.ts`, `.types.ts`, `.policy.ts`(+spec: chỉ **thêm** ca),
 `budget-adjustment-create.service.ts`, `budget-adjustment-decision.service.ts`, `budget-adjustment-notifier.service.ts`, `budget-adjustment-query.service.ts`, `budget-adjustment.repo.ts`,
@@ -289,7 +290,7 @@ merge nhánh B2, không lấy `budget-review-month-ask.service.ts` — của L2)
 
 ### L3-T3 — thực hiện _Chuyển_ bằng OTP (M, sau CP-1)
 
-- [ ] Đồng bộ `origin/feat/budget-review-v2` (có L1).
+- [ ] (Nhánh lane tạo từ tích hợp sau CP-1 ⟹ L1 đã có; không cần đồng bộ.)
 - [ ] `budget-transfer.policy.ts`: `transferSubjectKey({ year, fromCostCenterId, toCostCenterId, amountMinor, transferReason, adjustmentRequestId, reason })` = `createHash('sha256')
 .update(JSON.stringify([year, from, to, amountMinor.toString(), transferReason ?? null, adjustmentRequestId ?? null, reason])).digest('hex')`; hằng `BUDGET_TRANSFER_STATEMENT` (`BT-EXEC-1`). Spec: đổi
       một trường ⟹ key khác.
@@ -323,7 +324,7 @@ decidedByEmployeeId: actor.employeeId, decidedAt: now })` (sửa `repo.insert` n
 
 ---
 
-## Lane 4 (chat 4) — R5 MF-4 chờ ban hành + Finance ban hành OTP
+## Lane 4 (subagent L4) — R5 MF-4 chờ ban hành + Finance ban hành OTP
 
 **Files:** migrations `20261225000300_brv2_version_awaiting_issue_value`, `20261225000400_brv2_version_awaiting_issue_index`; `prisma/models/budgets.prisma` (chỉ enum); `src/modules/budgets/budget/`
 — `budget.policy.ts` (`VersionState`, `decisionOutcomeOf`, hàm `neverCurrent`), `version.repo.ts` (hai truy vấn in-flight, `countedInYear`, truy vấn đóng năm + `lockAwaitingIssue`),
@@ -345,7 +346,7 @@ nếu cần), `test/flows/mf4-budget.flow-spec.ts`, `test/http/budgets/budget-bm
 
 ### L4-T2 — duyệt ⟹ chờ ban hành; ban hành bằng OTP (M, sau CP-1)
 
-- [ ] Đồng bộ `origin/feat/budget-review-v2` (có L1).
+- [ ] (Nhánh lane tạo từ tích hợp sau CP-1 ⟹ L1 đã có; không cần đồng bộ.)
 - [ ] `decisionOutcomeOf('APPROVE')` ⟹ `{ decision: 'APPROVED', state: 'APPROVED_AWAITING_ISSUE' }` (spec cập nhật). `VersionDecisionWriter.write`: bỏ `attachWaiting` (chuyển sang service ban hành, giữ
       nguyên thân hàm + audit `BUDGET_COMMITMENT.ATTACHED` + ngưỡng).
 - [ ] `version-issuance.service.ts`: hằng `BUDGET_VERSION_ISSUE_STATEMENT` (`BV-ISSUE-1`); `subjectKeyOf(ids)` (sắp, nối `,`, sha256); `issueCode(actor, ids)` và `issue(actor, body)` theo SPEC §3.5
@@ -366,7 +367,7 @@ nếu cần), `test/flows/mf4-budget.flow-spec.ts`, `test/http/budgets/budget-bm
 
 ### L4-T3 — seed ban hành (S)
 
-(L4-T4 thêm 03/12: chữ `POL-MF4` theo B1 + R1/R3/R4/R5 — xem `NEON-PROMPT-lane-4.md` L4-T4; nguồn `budget-lite-2026-12-03/REVIEW-PACKAGE-opus.md` I-1.)
+(L4-T4 thêm 03/12: chữ `POL-MF4` theo B1 + R1/R3/R4/R5 — xem `PROMPT-orchestrator.md` Brief L4, L4-T4; nguồn `budget-lite-2026-12-03/REVIEW-PACKAGE-opus.md` I-1.)
 
 - [ ] `budget.steps.ts`: `approve` giữ chỉ duyệt; hàm mới `issue(ctx, versionId)` = Finance (`as(ctx, financePerson(ctx))`) `POST /budget-version-issuances/confirmation-challenges {versionIds:[id]}` ⟹
       `ctx.accounts.readConfirmationCode` ⟹ `POST /budget-version-issuances`; **`versionTurn`** thêm nhánh `version.state === 'APPROVED_AWAITING_ISSUE' && stage === 'APPROVED'` ⟹
@@ -376,7 +377,7 @@ nếu cần), `test/flows/mf4-budget.flow-spec.ts`, `test/http/budgets/budget-bm
 
 ---
 
-## J — ghép (chat 1, chỉ khi điều kiện §Nhánh đủ)
+## J — ghép (chat điều phối, Pha 3)
 
 1. Worktree `D:/FPT/FALL2026/Code/brv2-j` trên `feat/budget-review-v2` (`pull --ff-only`); `git merge-base --is-ancestor 8a768eaf1 HEAD` (gói gọn) và `git log --oneline origin/dev..HEAD` đủ commit
    B1, A, C, L1–L4.
@@ -387,14 +388,14 @@ nếu cần), `test/flows/mf4-budget.flow-spec.ts`, `test/http/budgets/budget-bm
 4. `pnpm openapi:export && pnpm arch:routes && pnpm arch:graph`; `git diff --stat origin/dev -- openapi.json` chỉ gồm SPEC §6 (+ budget-lite). `src/modules/budgets/README.md`, `src/modules/identity-access/README.md`.
 5. `docs/reviews/budget-review-v2-2026-12-03/DOCS-CHANGES.md` (SPEC §12 + §10 theo code thật, gồm mô tả FE cần viết), `PROGRESS.md` (lane, hash, CI).
 6. `be-quick-check` đủ; commit; **push `feat/budget-review-v2`** (chỉ bước này); `gh workflow run ci.yml --ref feat/budget-review-v2`; mọi job xanh (unit, integration, http, flows, gates, seed v5).
-   Đỏ ⟹ sửa tối thiểu, ghi lỗi thuộc lane nào. Báo điều phối mở PR vào `dev` (Owner merge); sau merge: deploy + `seed:reset`.
+   Đỏ ⟹ sửa tối thiểu, ghi lỗi thuộc lane nào. Ghi báo cáo; điều phối Claude review rồi mở PR vào `dev` (Owner merge); sau merge: deploy + `seed:reset`.
 
 ## Risks and Mitigations
 
 | Rủi ro                                                                             | Mức  | Giảm                                                                                                                                                             |
 | ---------------------------------------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | L4 đổi nghĩa "duyệt" ⟹ suite dựng ngân sách qua route quyết định đỏ diện rộng      | Cao  | Helper `approvedBudget` + `issueVersions`; 14 suite `decideVersion` (SPEC §11); `rg "decideVersion\(\|budget-versions/.*/decision"`; CI flows + integration ở L4 |
-| CP-1 trễ / không ai merge lúc đêm ⟹ L2–L4 chờ                                      | Vừa  | L2–L4 làm T1/T2 không OTP trước; điều kiện CP-1 đo được + tự merge `origin/feat/brv2-otp` (§Nhánh)                                                               |
+| CP-1 trễ ⟹ L2–L4 chưa bắt đầu                                                      | Vừa  | L1 nhỏ, làm trước, chat điều phối tự merge ngay khi CI xanh (không chờ người)                                                                                    |
 | Trigger/CHECK `budget_adjustments` khi chèn thẳng `APPROVED` kèm phiên bản tạo mới | Vừa  | L3-T3 chọn thứ tự tạo phiên bản trước hoặc PENDING→decide trong cùng tx; integration AC-9                                                                        |
 | Xung đột neo đăng ký chung                                                         | Thấp | Neo riêng mỗi lane (cả dòng `import`); chỉ-thêm-dòng ⟹ giữ cả hai                                                                                                |
 | Trần 400 dòng `test/support`                                                       | Cao  | File support `…-brv2.ts` do L1 tạo, mỗi lane một khối (§Neo)                                                                                                     |
