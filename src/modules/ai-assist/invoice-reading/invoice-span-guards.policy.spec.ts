@@ -160,6 +160,44 @@ describe('invoice span evidence guards', () => {
   );
 
   it.each([
+    ['Product 1 100 100 Subtotal 100', '100', false],
+    ['Product 1 100 | USD $ 100 Total 100', '100', false],
+    ['Product 1 50 100 Invoice summary 100', '50', false],
+    ['Product Pro 1 100 100 Subtotal 100', '100', true],
+    ['Product 1 100', '100', false],
+    ['Product 1 100', null, false],
+    ['Product\n1 100 100', '100', false],
+  ] as const)('R2 keeps money columns separate from same-line footer text: %s', (sourceText, unitPrice, truncated) => {
+    for (const textSource of ['PDF_TEXT', 'OCR'] as const) {
+      const reading = mapInvoice(
+        {
+          ...parsed,
+          sourceText,
+          lines: [
+            {
+              ...parsed.lines[0],
+              description: span('Product'),
+              quantity: span('1'),
+              unitPrice: unitPrice ? span(unitPrice) : null,
+              amount: span('100'),
+            },
+          ],
+        },
+        'en',
+        today,
+        textSource,
+      );
+      expect(reading.lines[0].description).toEqual(
+        truncated
+          ? { status: 'NEEDS_CHECK', value: 'Product', reason: 'AMBIGUOUS' }
+          : textSource === 'OCR'
+            ? { status: 'NEEDS_CHECK', value: 'Product', reason: 'OCR' }
+            : { status: 'VERIFIED', value: 'Product' },
+      );
+    }
+  });
+
+  it.each([
     ['Tax 10', '10', 'Tax'],
     ['VAT 21', '21', 'VAT'],
     ['Tiền thuế GTGT 8%', '8', 'Tiền thuế GTGT'],

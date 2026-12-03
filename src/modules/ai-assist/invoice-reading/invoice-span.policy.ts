@@ -394,6 +394,28 @@ function taxLabelOf(label: Field, rate: Field, locale: InvoiceLocale): Field {
   return { ...label, value: label.value.slice(0, suffix.index).trimEnd() };
 }
 
+const contentTokens = (text: string): string[] =>
+  text
+    .trim()
+    .split(/\s+/u)
+    .filter((token) => token && !/^[\p{P}\p{S}]+$/u.test(token) && currencyOf(token, '') === null);
+
+function firstLineMoney(line: Parsed['lines'][number], source: string, after: number): number | undefined {
+  const matches = (span: { text: string } | null) =>
+    span?.text.trim()
+      ? [...source.matchAll(numberPattern(span.text.trim()))].filter((match) => match.index >= after)
+      : [];
+  const amounts = matches(line.amount);
+  const prices = matches(line.unitPrice);
+  for (const amount of amounts.toReversed()) {
+    const price = prices.findLast((match) => match.index + match[0].length <= amount.index);
+    if (price && contentTokens(source.slice(price.index + price[0].length, amount.index)).length === 0)
+      return price.index;
+  }
+  const amount = amounts.at(-1)?.index;
+  return prices.findLast((match) => match.index < (amount ?? source.length))?.index ?? amount;
+}
+
 function truncatedDescription(line: Parsed['lines'][number], sourceText: string): boolean {
   if (!line.description) return false;
   const description = fold(line.description.text.trim(), true);
@@ -403,22 +425,10 @@ function truncatedDescription(line: Parsed['lines'][number], sourceText: string)
     const start = source.indexOf(description);
     if (start < 0) return false;
     const end = start + description.length;
-    const lastMoney = (span: { text: string } | null, before = source.length): number | undefined => {
-      const text = span?.text.trim();
-      return text
-        ? [...source.matchAll(numberPattern(text))].filter((match) => match.index >= end && match.index < before).at(-1)
-            ?.index
-        : undefined;
-    };
-    const amount = lastMoney(line.amount);
-    const firstMoney = lastMoney(line.unitPrice, amount) ?? amount;
+    const firstMoney = firstLineMoney(line, source, end);
     if (firstMoney === undefined) return false;
     if (/[\p{L}\p{N}_]/u.test(source[start - 1] ?? '') || /[\p{L}\p{N}_]/u.test(source[end] ?? '')) return true;
-    const tokens = source
-      .slice(end, firstMoney)
-      .trim()
-      .split(/\s+/u)
-      .filter((token) => token && !/^[\p{P}\p{S}]+$/u.test(token) && currencyOf(token, '') === null);
+    const tokens = contentTokens(source.slice(end, firstMoney));
     const quantity = line.quantity ? tokens.indexOf(fold(line.quantity.text.trim(), true)) : -1;
     if (quantity >= 0) tokens.splice(quantity, 1);
     return tokens.length > 0;
