@@ -31,7 +31,7 @@ Nhánh `feat/it-evidence-file-required` bắt đầu từ `88a57068c1243191d324f
 | T22     | `4f2c61fc`            | Seed tải tệp PDF mô phỏng qua API trước thao tác nghiệp vụ. Thêm kịch bản SaaS `S06` cho `DUPLICATE` theo SPEC §10. Unit seed và lượt seed v5b đã qua.                       |
 | T23     | Đã soạn               | [Hợp đồng API cho FE và phát hành](API-CHANGES-FE.md).                                                                                                                       |
 
-`CK-2` và đối chiếu CI theo tên spec còn chờ xác minh. Review Opus độc lập và duyệt PR thuộc bước bàn giao Owner.
+Danh sách lỗi của CI lần đầu được ghi ở CK-2 bên dưới. CK-3 chờ kết quả CI sau khi cập nhật các ca này. Review Opus độc lập và duyệt PR thuộc bước bàn giao Owner.
 
 ## Kết quả kiểm chứng trong worktree
 
@@ -50,7 +50,10 @@ Nhánh `feat/it-evidence-file-required` bắt đầu từ `88a57068c1243191d324f
 ## Kết quả CK-2
 
 - CI trên `45aa81b4` báo `offboarding-revocation.e2e-spec.ts` thiếu tệp khóa tài khoản và hai spec HTTP về danh mục API chưa nhận bốn route đọc. `faaf214f` bổ sung fixture nghỉ việc và sửa ghế, `745f2ba3` cập nhật danh mục API. Chạy lại hai spec HTTP theo phạm vi qua 26 test. [Backend CI lần đầu](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47050495673).
-- Nightly trên `45aa81b4` tái hiện thiếu tệp cấp quyền trong `mf1-request-contract` và kỳ vọng cũ cho kết quả nhà cung cấp từ chối trong `mf5-rightsizing-edges`. `faaf214f` cập nhật hai ca này. Kết quả về fixture ngân sách của `mf4-budget` và `mf1-request-contract` đang được đối chứng trên `88a57068`. [Nightly lần đầu](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47050659499) · [Nightly đối chứng](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47051386855) · [Nightly sau khi cập nhật fixture](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47051527105).
+- Nightly trên `45aa81b4` tái hiện thiếu tệp cấp quyền trong `mf1-request-contract` và kỳ vọng cũ cho kết quả nhà cung cấp từ chối trong `mf5-rightsizing-edges`. Sau `faaf214f`, nightly còn 7 lỗi ngân sách ở `mf4-budget` và `mf1-request-contract`, trùng với đợt chạy đối chứng trên `88a57068`. Job mutation cũng lỗi trên bản gốc. [Nightly lần đầu](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47050659499) · [Nightly đối chứng](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47051386855) · [Nightly sau khi cập nhật fixture](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47051527105).
+- Integration nhóm 3 trên `45aa81b4` báo lỗi fixture ở `transfer-grace-regrant`, `dashboards-progress` và `offboarding-self`, cùng kỳ vọng cũ trong `provisioning-revocation-constraints` và `seat-ledger-constraints`. Các cập nhật nằm trong `faaf214f` và `2dc14481`. `quality`, `integration-inband` đã qua trong lần chạy đầu. [CI trên `a25e60fa`, E2E đã qua](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/47052131805).
+- Integration nhóm 1 báo lỗi fixture hoặc kỳ vọng ở `role-duties`, `provisioning-revocation-complete`, `transfer-grace-closure`, `provisioning-k1-checklist`, `revocation-sla`, `unplaced-work-designation`, `provisioning-k1-grant-checklist`, `license-lot-request-race`, `seat-guards-http`, `offboarding-integrity`, `offboarding-step-in-charge`, `provisioning-grant-cancellation-transfer`, `saas-issue-integrity`, `cross-check-device-bound`, `seat-ledger-below-occupancy`, `subscription-renewal-pool-fields` và `it-evidence-helper`.
+- Integration nhóm 2 báo lỗi ở `departure-closure`, `devices-register-schema`, `saas-issue-handling`, `offboarding-departure`, `seed-rerun`, `device-replacement`, `provisioning-task-constraints`, `usage-device-scope`, `subscription-owner-department`, `revocation-renewal-lock-order`, `offboarding-revocation-existing-task` và `harness-seat-ledger`. Đã cập nhật kỳ vọng dữ liệu lịch sử, số phiếu `DUPLICATE` của seed, tệp trong các vòng cạnh tranh và ca đọc phiếu SaaS theo §5.4.
 
 ## Phát hành và quay lui
 
