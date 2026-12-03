@@ -345,9 +345,21 @@ export function isGrantSubject(state: string, type: string): boolean {
   return GRANT_SLA_STATES.has(state) && type !== 'RENEWAL';
 }
 
-/** When the grant SLA clock starts: the final approval moment, or `submittedAt` for one-step internal-free requests. */
+/**
+ * When the grant SLA clock starts: the final approval moment, else when a need step ended `NOT_REQUIRED` after submission,
+ * else `submittedAt` for requests born one-step internal-free.
+ */
 export function grantStartOf(facts: ApprovalMomentFacts & { submittedAt: Date }): Date {
-  return approvedAtOf(facts) ?? facts.submittedAt;
+  const approved = approvedAtOf(facts);
+  if (approved !== null) return approved;
+  const endedNotRequired = facts.steps
+    .filter((step) => step.state === 'NOT_REQUIRED' && step.decidedAt !== null)
+    .map((step) => step.decidedAt as Date);
+  if (endedNotRequired.length > 0) {
+    return new Date(Math.max(...endedNotRequired.map((moment) => moment.getTime())));
+  }
+
+  return facts.submittedAt;
 }
 
 /** The business date the grant is due on, counted in working days after `startDay`. */
