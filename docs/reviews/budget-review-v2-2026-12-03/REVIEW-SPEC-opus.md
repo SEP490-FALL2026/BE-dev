@@ -163,3 +163,8 @@ Nguồn: §5 của file này + O-1 = A, O-2 = A, O-3 = A, O-4 = A, O-5 = B (`doc
 
 **Còn mở:** không câu Owner nào. Điều chưa xác minh giữ ở SPEC §14 (có đường khác tự tính lại seat-tháng cũ không; DI của facade OTP do L1 kiểm). Điều phối cần: tạo
 `feat/budget-review-v2` từ `8a768eaf1` trước khi phát prompt; review nhanh PR L1 khi có tag `(brv2 L1-T3)` + CI xanh; Owner merge.
+
+## 7. Sau 1.1 — đổi cách giao (Owner, 03/12 đêm)
+
+Bốn prompt lane được thay bằng **một** `PROMPT-orchestrator.md` (một chat điều phối, subagent song song, tự merge lane vào `feat/budget-review-v2`, tự làm J). I-7 (CP-1 qua đêm) không còn cần điều
+kiện chờ/đường lùi: L2–L4 chỉ bắt đầu sau khi L1 đã ở nhánh tích hợp. Mọi luật khác của §6 giữ nguyên trong prompt mới; thêm L4-T4 (chữ `POL-MF4`).

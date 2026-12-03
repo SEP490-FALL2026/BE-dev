@@ -16,7 +16,7 @@
 | Gốc code | `origin/feat/budget-lite` `8a768eaf1` (đã có B1, A, C + J của gói gọn). B2 `origin/feat/budget-lite-b2` `cff440a6c` bị giữ: v2 **tái dùng có chọn lọc** phần đề nghị + báo |
 | Thay B2  | B2 (báo trưởng phòng hằng tháng, đề nghị `SUPPLEMENT`/`RETURN`) **không** merge; v2 làm lại theo R1–R4 (quý; đề nghị _Chuyển_ hai chiều)                                   |
 | Nhánh    | Tích hợp `feat/budget-review-v2` (PLAN §Nhánh); 4 lane + bước ghép J                                                                                                       |
-| Hạn      | Code xong đêm 03/12 (nhiều chat song song); demo 07/12                                                                                                                     |
+| Hạn      | Code xong đêm 03/12 (một chat điều phối + subagent song song, `PROMPT-orchestrator.md`); demo 07/12                                                                        |
 | Câu hỏi  | §15 — mỗi câu có khuyến nghị; **PLAN code theo khuyến nghị**, Owner đổi thì sửa task tương ứng                                                                             |
 
 ---
