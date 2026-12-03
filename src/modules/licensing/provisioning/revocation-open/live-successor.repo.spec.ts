@@ -1,5 +1,5 @@
-import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { AssignmentChainRepo } from './assignment-chain.repo';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import { AssignmentChainRepo } from '../../assignment/assignment-chain.repo';
 
 describe('AssignmentChainRepo.liveSuccessorOf (T5a)', () => {
   it('returns the last open personal assignment in the forward chain for the same employee', async () => {

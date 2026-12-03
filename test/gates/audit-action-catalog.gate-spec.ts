@@ -103,7 +103,7 @@ export const AUDIT_ACTION_CALLEES: readonly AuditActionCallee[] = [
     line: 111,
     actionParamIndex: 4,
   },
-  { file: 'requests/grant/access-request-grant.listener.ts', name: 'record', line: 232, actionParamIndex: 3 },
+  { file: 'requests/grant/access-request-grant.listener.ts', name: 'record', line: 236, actionParamIndex: 3 },
   { file: 'requests/group-request/group-grant.service.ts', name: 'record', line: 113, actionParamIndex: 3 },
   { file: 'requests/group-request/group-resolution-ending.service.ts', name: 'event', line: 86, actionParamIndex: 3 },
   {

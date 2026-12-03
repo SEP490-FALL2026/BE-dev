@@ -4,6 +4,30 @@ import {
   AccessRequestNotRequesterError,
   AccessRequestReplyNoteRequiredError,
 } from '../access-request/access-request.errors';
+function makeService(
+  tx: unknown,
+  deps: {
+    repo: unknown;
+    spend: unknown;
+    lines: unknown;
+    audit: unknown;
+    targets: unknown;
+    replies: unknown;
+    planSwitch: unknown;
+  },
+) {
+  return new RequestResubmissionService(
+    { run: (fn: (t: unknown) => unknown) => fn(tx) } as never,
+    deps.repo as never,
+    deps.spend as never,
+    deps.lines as never,
+    deps.audit as never,
+    deps.targets as never,
+    deps.replies as never,
+    deps.planSwitch as never,
+  );
+}
+
 describe('BR-MF1-02: requester resubmission', () => {
   const tx = {};
   const request = {
@@ -26,17 +50,7 @@ describe('BR-MF1-02: requester resubmission', () => {
   const targets = { assessmentTarget: jest.fn() };
   const replies = { returnFactsOf: jest.fn(), insert: jest.fn() };
   const planSwitch = { assertResubmissionGh4: jest.fn() };
-  const run = (fn: (tx: unknown) => unknown) => fn(tx);
-  const service = new RequestResubmissionService(
-    { run } as never,
-    repo as never,
-    spend as never,
-    lines as never,
-    audit as never,
-    targets as never,
-    replies as never,
-    planSwitch as never,
-  );
+  const service = makeService(tx, { repo, spend, lines, audit, targets, replies, planSwitch });
   const actor = { employeeId: 'requester' } as never;
   beforeEach(() => {
     jest.resetAllMocks();
@@ -95,17 +109,7 @@ describe('PL-2.2 (QĐ-111ap, R-24): the sender sends on again a request the head
   const targets = { assessmentTarget: jest.fn(), isRequesterHead: jest.fn() };
   const replies = { returnFactsOf: jest.fn(), insert: jest.fn() };
   const planSwitch = { assertResubmissionGh4: jest.fn() };
-  const run = (fn: (tx: unknown) => unknown) => fn(tx);
-  const service = new RequestResubmissionService(
-    { run } as never,
-    repo as never,
-    spend as never,
-    lines as never,
-    audit as never,
-    targets as never,
-    replies as never,
-    planSwitch as never,
-  );
+  const service = makeService(tx, { repo, spend, lines, audit, targets, replies, planSwitch });
   const actor = { employeeId: 'requester' } as never;
   beforeEach(() => {
     jest.resetAllMocks();
@@ -338,17 +342,7 @@ describe('PL-2.4 (QĐ-111ap, R-24): the sender sends on again a proposal the IT 
   const targets = { assessmentTarget: jest.fn() };
   const replies = { returnFactsOf: jest.fn(), insert: jest.fn() };
   const planSwitch = { assertResubmissionGh4: jest.fn() };
-  const run = (fn: (tx: unknown) => unknown) => fn(tx);
-  const service = new RequestResubmissionService(
-    { run } as never,
-    repo as never,
-    spend as never,
-    lines as never,
-    audit as never,
-    targets as never,
-    replies as never,
-    planSwitch as never,
-  );
+  const service = makeService(tx, { repo, spend, lines, audit, targets, replies, planSwitch });
   const actor = { employeeId: 'requester' } as never;
   beforeEach(() => {
     jest.resetAllMocks();
