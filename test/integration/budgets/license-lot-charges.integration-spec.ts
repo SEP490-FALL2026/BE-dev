@@ -544,10 +544,16 @@ describe('W3-25 P20: license-lot charges, 3-order allocation invariant (= A), an
       .get(SharedPoolLineAlertService, { strict: false })
       .warnIdleRatioForMonth('2027-05-01');
     expect(alerts).toBeGreaterThanOrEqual(1);
-    const { rows: notices } = await h.ctx.sql.query<{ code: string }>(
-      `SELECT code FROM in_app_notifications WHERE code = 'LICENSE_LOT_IDLE_COST_HIGH'`,
+    // The IT notice of the lot is replaced 1:1 by a stock idle task and its notice (budget-lite H5).
+    const { rows: lotTasks } = await h.ctx.sql.query<{ id: string }>(
+      `SELECT id FROM stock_idle_tasks WHERE subject_kind = 'LICENSE_LOT' AND month = '2027-05-01' AND state = 'OPEN'`,
     );
-    expect(notices.length).toBeGreaterThanOrEqual(1);
+    expect(lotTasks.length).toBeGreaterThanOrEqual(1);
+    const { rows: notices } = await h.ctx.sql.query<{ code: string }>(
+      `SELECT code FROM in_app_notifications WHERE code IN ('STOCK_IDLE_TASK_OPENED', 'LICENSE_LOT_IDLE_COST_HIGH')`,
+    );
+    expect(notices.map((notice) => notice.code)).toContain('STOCK_IDLE_TASK_OPENED');
+    expect(notices.map((notice) => notice.code)).not.toContain('LICENSE_LOT_IDLE_COST_HIGH');
 
     let figures: Awaited<ReturnType<SharedPoolLineFactsService['yearFigures']>>;
     const clock = pretendBusinessToday(h.ctx.app, '2028-01-01');

@@ -40,7 +40,13 @@ import { CommitmentMonthSettlementService } from './commitment/month/commitment-
 import { CommitmentMonthFacadeService } from './commitment/commitment-month-facade.service';
 import { CommitmentService } from './commitment/commitment.service';
 import { SharedPoolLineAlertService } from './shared-pool-line/shared-pool-line-alert.service';
+import { StockIdleTaskController } from './stock-idle-task/stock-idle-task.controller';
+import { StockIdleTaskOpeningService } from './stock-idle-task/stock-idle-task-opening.service';
+import { StockIdleTaskRepo } from './stock-idle-task/stock-idle-task.repo';
+import { StockIdleTaskService } from './stock-idle-task/stock-idle-task.service';
+import { StockSubjectService } from './stock-idle-task/stock-subject.service';
 import { StockReviewController } from './stock-review/stock-review.controller';
+import { StockReviewLotRowsService } from './stock-review/stock-review-lot-rows.service';
 import { StockReviewService } from './stock-review/stock-review.service';
 import { SharedPoolLineFactsService } from './shared-pool-line/shared-pool-line-facts.service';
 import { LicenseLotChargeRepo } from './shared-pool-line/license-lot-charge.repo';
@@ -173,6 +179,7 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     BudgetAttachmentReadsController,
     SeatMonthChargesController,
     StockReviewController,
+    StockIdleTaskController,
     BudgetReviewController,
     BudgetReviewExplanationController,
     BudgetAdjustmentController,
@@ -282,7 +289,12 @@ import { BudgetProposalTemplateListener } from './proposal/budget-proposal-templ
     K1YearStartApplicationService,
     SharedPoolLineFactsService,
     SharedPoolLineAlertService,
+    StockReviewLotRowsService,
     StockReviewService,
+    StockIdleTaskRepo,
+    StockIdleTaskOpeningService,
+    StockIdleTaskService,
+    StockSubjectService,
     InvoiceService,
     PurchaseInvoiceRecorderService,
     OutOfProcessSpendRecorderService,

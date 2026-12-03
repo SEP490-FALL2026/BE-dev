@@ -4,12 +4,14 @@ import type { LicenseLotStockApi } from '../../catalog/public/license-lot-stock.
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { BudgetFactsService } from '../budget/budget-facts.service';
 import type { SeatMonthRepo } from '../seat-month/seat-month.repo';
+import type { StockIdleTaskRepo } from '../stock-idle-task/stock-idle-task.repo';
 import type { LicenseLotCostService } from '../shared-pool-line/license-lot-cost.service';
 import type {
   SharedPoolReviewLine,
   SharedPoolLineFactsService,
 } from '../shared-pool-line/shared-pool-line-facts.service';
 import { StockReviewMonthNotEndedError } from './stock-review.errors';
+import { StockReviewLotRowsService } from './stock-review-lot-rows.service';
 import { StockReviewService } from './stock-review.service';
 
 const line = (extra: Partial<SharedPoolReviewLine>): SharedPoolReviewLine =>
@@ -51,18 +53,23 @@ const build = (lines: SharedPoolReviewLine[]) => {
       .fn()
       .mockResolvedValue([{ planId: 'plan-claude', planName: 'Team', applicationName: 'Claude' }]),
   };
+  const tasks = { currentOfSubjects: jest.fn().mockResolvedValue(new Map()) };
   const service = new StockReviewService(
     facts as unknown as BudgetFactsService,
     pool as unknown as SharedPoolLineFactsService,
     seatMonths as unknown as SeatMonthRepo,
     organization as unknown as OrganizationReadApi,
-    lotStock as unknown as LicenseLotStockApi,
-    lots as unknown as LicenseLotApi,
-    lotCosts as unknown as LicenseLotCostService,
+    new StockReviewLotRowsService(
+      facts as unknown as BudgetFactsService,
+      lotStock as unknown as LicenseLotStockApi,
+      lots as unknown as LicenseLotApi,
+      lotCosts as unknown as LicenseLotCostService,
+    ),
     catalog as unknown as CatalogApi,
+    tasks as unknown as StockIdleTaskRepo,
   );
 
-  return { service, pool, lotStock, lots, lotCosts, seatMonths };
+  return { service, pool, lotStock, lots, lotCosts, seatMonths, tasks };
 };
 
 const april = { year: 2026, month: 4, page: 1, pageSize: 20 };
@@ -170,6 +177,18 @@ describe('StockReviewService (budget-lite H4)', () => {
 
     expect(page.items.map((item) => item.subject.id)).toEqual(['under']);
     expect(page.pagination).toEqual({ page: 2, pageSize: 2, totalItems: 3, totalPages: 2 });
+  });
+
+  it('shows the stock task of a subject', async () => {
+    const { service, tasks } = build([line({})]);
+    tasks.currentOfSubjects.mockResolvedValue(
+      new Map([['sub-claude', { id: 'task-1', state: 'OPEN', dueOn: '2026-05-11', assigneeEmployeeId: 'it-1' }]]),
+    );
+
+    const page = await service.list(april);
+
+    expect(tasks.currentOfSubjects).toHaveBeenCalledWith(['sub-claude'], '2026-04-01');
+    expect(page.items[0].task).toEqual({ id: 'task-1', state: 'OPEN', dueOn: '2026-05-11' });
   });
 
   it('refuses a month that has not ended', async () => {
