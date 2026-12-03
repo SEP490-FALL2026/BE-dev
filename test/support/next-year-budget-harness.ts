@@ -134,6 +134,7 @@ export function build(input: {
             {
               requestId: world.id,
               rootAssignmentId: `a-${world.id}-${index}`,
+              rootValidFrom: '2026-11-01',
               laterAssignmentIds: one.seat.laterAssignmentIds ?? [],
               assignmentId: `a-${world.id}-${index}`,
               employeeId: one.employeeId,

@@ -41,6 +41,8 @@ export interface PricingInput {
    * start in a year after the check date counts as no month in this year.
    */
   from?: BusinessDate;
+  /** When a granted seat's rolling billing months began, if pricing a later year without a saved amount. */
+  rollingMonthAnchor?: BusinessDate;
   /** The last day of the right; null when it has no end (_Dùng lâu dài_): the part of next year is then twelve months (R-46). */
   endDate: BusinessDate | null;
 }
@@ -187,9 +189,16 @@ export function requestAmountOf(input: PricingInput): Pricing {
   return recurringAmountOf({ ...input, unitPrice }, input.billingCycle, priced);
 }
 
+function pricedMonthsInYear(input: PricingInput, start: BusinessDate, year: number): number {
+  if (input.provisioningType === 'K2') return calendarMonthsIn({ start, lastHeldOn: input.endDate, year });
+
+  return monthsBeginningIn({ start: input.rollingMonthAnchor ?? start, end: input.endDate, year });
+}
+
 /**
  * The months of the check year and next year (`calendarMonthsIn` for `K2`, `monthsBeginningIn` for `K1`/others), priced directly by
  * `monthlyPriceMinor` when provided (`QĐ-111j`, `QĐ-111k`, `QĐ-104k`(1), `QĐ-116an`, R-46).
+ * A right with no end holds twelve months in the year after (R-46).
  */
 function recurringAmountOf(
   input: PricingInput & { unitPrice: Money },
@@ -217,13 +226,11 @@ function recurringAmountOf(
   };
   const start = input.from !== undefined && input.from > input.checkDate ? input.from : input.checkDate;
   const startYear = fiscalYearOf(start);
-  const countMonths = (inYear: number): number =>
-    input.provisioningType === 'K2'
-      ? calendarMonthsIn({ start, lastHeldOn: input.endDate, year: inYear })
-      : monthsBeginningIn({ start, end: input.endDate, year: inYear });
-  // A right with no end holds twelve months of the year after, whatever day it begins (R-46); one with an end, the months in that year.
-  const monthsOf = (inYear: number): number =>
-    input.endDate === null && inYear > startYear ? 12 : countMonths(inYear);
+  const monthsOf = (inYear: number): number => {
+    if (input.endDate === null && inYear > startYear) return 12;
+    const minimum = inYear === year && input.rollingMonthAnchor === undefined ? 1 : 0;
+    return Math.max(minimum, pricedMonthsInYear(input, start, inYear));
+  };
 
   if (
     input.provisioningType === 'K2' &&
@@ -241,12 +248,14 @@ function recurringAmountOf(
       cycle: billingCycle,
       months: 0,
       nextYearAmountMinor: costOf(
-        input.provisioningType === 'K2' && input.endDate === null ? 12 : Math.max(1, countMonths(startYear)),
+        input.provisioningType === 'K2' && input.endDate === null
+          ? 12
+          : Math.max(1, pricedMonthsInYear(input, start, startYear)),
       ),
     });
   }
 
-  const months = Math.max(1, monthsOf(year));
+  const months = monthsOf(year);
   const nextMonths = monthsOf(year + 1);
 
   return priced({

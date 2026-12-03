@@ -33,6 +33,7 @@ const candidate = (patch: Partial<YearStartCandidate> = {}): YearStartCandidate 
 const seat = (validUntil: string | null): GrantedSeatOfRequest => ({
   requestId: 'r-1',
   rootAssignmentId: 'a-1',
+  rootValidFrom: '2026-11-01',
   laterAssignmentIds: [],
   assignmentId: 'a-1',
   employeeId: 'e-1',

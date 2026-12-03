@@ -1,4 +1,5 @@
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
+import { RunningUncommittedFactsService } from '../../../src/modules/budgets/running-uncommitted/running-uncommitted-facts.service';
 import { SeatMonthService } from '../../../src/modules/budgets/seat-month/seat-month.service';
 import { SubscriptionPeriodApi } from '../../../src/modules/catalog/public/subscription-period.api';
 import { LicensingSeatMonthApi } from '../../../src/modules/licensing/public/licensing-seat-month.api';
@@ -179,6 +180,8 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
   let approvalPreview: unknown;
   let renewedMissingKept: string;
   let renewedDecember: string;
+  let decemberRunningCost: { before: bigint; after: bigint };
+  let decemberSuccessorInForce: boolean;
   let freeRenewal: string;
 
   beforeAll(async () => {
@@ -227,7 +230,15 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
     approvalPreview = h.dataOf<{ spendApproval: { nextYearBudget: unknown } }>(approval).spendApproval.nextYearBudget;
     await h.decideSpend(openRenewal, { decision: 'APPROVE' }, h.boss.account).expect(200);
     renewedMissingKept = (await renew(missingKept, s9.assignmentId)).id;
+    const runningCost = h.ctx.app.get(RunningUncommittedFactsService, { strict: false });
+    const lastDay = '2026-12-31';
+    const decemberCost = async () => (await runningCost.ofYear(2026, lastDay)).get(yearEnd.department.unitId) ?? 0n;
+    const before = await decemberCost();
     renewedDecember = (await renew(yearEnd, december.assignmentId)).id;
+    decemberRunningCost = { before, after: await decemberCost() };
+    const { successor_assignment_id: decemberSuccessor } = await h.renewalOf(renewedDecember);
+    const decemberSeats = await h.ctx.app.get(LicensingSeatMonthApi, { strict: false }).getSeatsInForceOn(lastDay);
+    decemberSuccessorInForce = decemberSeats.some(({ assignmentId }) => assignmentId === decemberSuccessor);
     freeRenewal = (await renew(short, shortRight.assignmentId)).id;
     on('2027-01-01');
     await expect(annual.run()).resolves.toMatchObject({ status: 'COMPLETED', year: 2027 });
@@ -267,11 +278,42 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
 
   it('starts a December continuation on the new year without a December commitment', async () => {
     expect(await commitmentsOf(renewedDecember, 2026)).toEqual([]);
+    const audit = await h.ctx.sql.query<{ after: { requestId: string; year: number } }>(
+      "SELECT after FROM audit_events WHERE action = 'ACCESS_REQUEST.NO_CURRENT_YEAR_COMMITMENT' AND resource_id = $1",
+      [renewedDecember],
+    );
+    expect(audit.rows.map(({ after }) => ({ year: after.year, requestId: after.requestId }))).toEqual([
+      { year: 2026, requestId: renewedDecember },
+    ]);
+    expect(decemberSuccessorInForce).toBe(true);
+    expect(decemberRunningCost).toEqual({ before: 0n, after: 0n });
     expect(await commitmentsOf(renewedDecember, 2027)).toEqual(['1800000']);
     expect((await slicesOf(renewedDecember, 2027)).map(({ month }) => month)).toEqual([
       '2027-01-01',
       '2027-02-01',
       '2027-03-01',
+    ]);
+  });
+
+  it('starts the third request in July when its predecessor already committed June (S8)', async () => {
+    on('2026-12-20');
+    const unit = await unitOf('F1-S8');
+    await h.budgetFor(unit, { total: 100_000_000, year: 2027 });
+    const first = await grant(unit, pool, 2, '2027-01-16');
+
+    on('2027-03-01');
+    const second = await renew(unit, first.assignmentId);
+    expect(await slicesOf(second.id, 2027)).toContainEqual({ month: '2027-06-01', share: COST, applied: '0' });
+    const { successor_assignment_id: successorId } = await h.renewalOf(second.id);
+    if (!successorId) throw new Error('The second request did not create a successor assignment');
+
+    on('2027-06-01');
+    const third = await renew(unit, successorId);
+    expect(await commitmentsOf(third.id, 2027)).toEqual(['1800000']);
+    expect((await slicesOf(third.id, 2027)).map(({ month }) => month)).toEqual([
+      '2027-07-01',
+      '2027-08-01',
+      '2027-09-01',
     ]);
   });
 

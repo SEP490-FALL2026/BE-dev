@@ -31,6 +31,7 @@ const grant = (over: Partial<TermGrantFacts> = {}): TermGrantFacts => ({
 const seat = (requestId: string, over: Partial<GrantedSeatOfRequest> = {}): GrantedSeatOfRequest => ({
   requestId,
   rootAssignmentId: 'a-1',
+  rootValidFrom: '2026-11-01',
   laterAssignmentIds: [],
   assignmentId: 'a-1',
   employeeId: 'e-1',

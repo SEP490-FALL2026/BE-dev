@@ -22,6 +22,7 @@ const candidate = (patch: Partial<YearStartCandidate> & { id: string }): YearSta
 
 const heldSeat = (patch: Partial<GrantedSeatOfRequest> & { requestId: string }): GrantedSeatOfRequest => ({
   rootAssignmentId: `root-${patch.requestId}`,
+  rootValidFrom: '2026-11-01',
   laterAssignmentIds: [],
   assignmentId: `root-${patch.requestId}`,
   employeeId: 'e-1',

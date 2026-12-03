@@ -31,6 +31,8 @@ export interface YearStartSeat {
   /** The request asked for months of use (`QĐ-111i`): the seat is not a right with no end, even while it has no end day yet. */
   termLimited: boolean;
   countsFrom?: BusinessDate | null;
+  /** Start of the K1 seat's rolling billing months, for seats with no saved amount. */
+  rollingMonthAnchor?: BusinessDate;
   /** What the approval kept of this seat for the year that begins (`QĐ-111k`, M-13): null when it kept nothing (a request of an older release). */
   savedMinor: bigint | null;
   /**
@@ -229,15 +231,21 @@ export function keptAmountOf(seat: YearStartSeat, yearStart: BusinessDate): bigi
 }
 
 type PricedByEnd = { ok: true; total: bigint } | { ok: false; reason: 'AMOUNT_TOO_LARGE' | 'NO_PRICE' };
-type SeatsByTerm = { from: BusinessDate | null; endDate: BusinessDate | null; beneficiaries: number };
+type SeatsByTerm = {
+  from: BusinessDate | null;
+  endDate: BusinessDate | null;
+  rollingMonthAnchor?: BusinessDate;
+  beneficiaries: number;
+};
 
 function groupSeatByTerm(seats: Map<string, SeatsByTerm>, seat: YearStartSeat): void {
   const endDate = lastDayOfSeat(seat);
   const from = seat.countsFrom ?? null;
-  const key = `${from ?? ''}:${endDate ?? ''}`;
+  const { rollingMonthAnchor } = seat;
+  const key = `${from ?? ''}:${endDate ?? ''}:${rollingMonthAnchor ?? ''}`;
   const term = seats.get(key);
   if (term) term.beneficiaries += 1;
-  else seats.set(key, { endDate, from, beneficiaries: 1 });
+  else seats.set(key, { endDate, from, rollingMonthAnchor, beneficiaries: 1 });
 }
 
 function priceSeatsByEnd(
@@ -246,7 +254,7 @@ function priceSeatsByEnd(
   yearStart: BusinessDate,
 ): PricedByEnd {
   let total = 0n;
-  for (const { endDate, from, beneficiaries } of seatsByEnd) {
+  for (const { endDate, from, rollingMonthAnchor, beneficiaries } of seatsByEnd) {
     const priced = requestAmountOf({
       kind: 'RECURRING',
       unitPrice: price.unitPrice,
@@ -255,6 +263,7 @@ function priceSeatsByEnd(
       beneficiaries,
       checkDate: yearStart,
       endDate,
+      rollingMonthAnchor,
       ...(from ? { from, provisioningType: 'K2' as const } : {}),
     });
     if (priced.status === 'MISSING') {
