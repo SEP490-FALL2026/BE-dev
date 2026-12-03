@@ -20,6 +20,7 @@ describe('ExchangeRateSyncTimer', () => {
         callTimes.push(Date.now());
         return Promise.reject(new Error('VCB unavailable'));
       }),
+      cancelExchangeRateSync: jest.fn(),
     } as unknown as FinanceApi;
     const getNonWorkingDates = jest.fn(() => Promise.resolve(new Set(['2026-11-27'])));
     const operatingParameters = { getNonWorkingDates } as unknown as OperatingParametersApi;
@@ -51,5 +52,40 @@ describe('ExchangeRateSyncTimer', () => {
     expect(callTimes).toHaveLength(6);
 
     await timer.onModuleDestroy();
+  });
+
+  it('calls FinanceApi.cancelExchangeRateSync before awaiting active sync on shutdown (R2-I1)', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-02T10:30:00Z') });
+    let resolveActive!: () => void;
+    const events: string[] = [];
+    const finance = {
+      syncDailyAndBackfill: jest.fn(
+        () =>
+          new Promise<{ recorded: number; skipped: number }>((resolve) => {
+            resolveActive = () => {
+              events.push('active-resolved');
+              resolve({ recorded: 1, skipped: 0 });
+            };
+          }),
+      ),
+      cancelExchangeRateSync: jest.fn(() => {
+        events.push('cancel-called');
+        resolveActive();
+      }),
+    } as unknown as FinanceApi;
+    const operatingParameters = {
+      getNonWorkingDates: jest.fn(() => Promise.resolve(new Set())),
+    } as unknown as OperatingParametersApi;
+    const config = { get: jest.fn(() => true) } as unknown as ConfigService<EnvironmentVariables, true>;
+
+    const timer = new ExchangeRateSyncTimer(finance, operatingParameters, config);
+    timer.onApplicationBootstrap();
+
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(finance.syncDailyAndBackfill).toHaveBeenCalledTimes(1);
+
+    await timer.onModuleDestroy();
+    expect(finance.cancelExchangeRateSync).toHaveBeenCalledTimes(1);
+    expect(events).toEqual(['cancel-called', 'active-resolved']);
   });
 });

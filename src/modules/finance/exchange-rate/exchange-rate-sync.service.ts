@@ -65,7 +65,7 @@ export class ExchangeRateSyncService implements OnModuleDestroy {
     private readonly config: ConfigService<EnvironmentVariables, true>,
   ) {}
 
-  onModuleDestroy(): void {
+  cancel(): void {
     this.destroyed = true;
     if (this.pendingSleep) {
       clearTimeout(this.pendingSleep.timer);
@@ -73,6 +73,10 @@ export class ExchangeRateSyncService implements OnModuleDestroy {
       this.pendingSleep = undefined;
       resolve();
     }
+  }
+
+  onModuleDestroy(): void {
+    this.cancel();
   }
 
   /** For unit/integration tests injecting a fake HTTP fetch or clock. */
@@ -100,10 +104,12 @@ export class ExchangeRateSyncService implements OnModuleDestroy {
   async syncDailyAndBackfill(
     getNonWorkingDates?: NonWorkingDatesReader,
   ): Promise<{ recorded: number; skipped: number }> {
+    if (this.destroyed) return { recorded: 0, skipped: 0 };
     const org = await this.organizationReads.getOrganization();
-    if (!org) return { recorded: 0, skipped: 0 };
+    if (!org || this.destroyed) return { recorded: 0, skipped: 0 };
     const today = businessDateAt(this.now(), org.timeZone);
     const daily = await this.syncDate(org.id, today, 'DAILY');
+    if (this.destroyed) return daily;
     const backfill = await this.backfillMissing(org.id, today, getNonWorkingDates);
     return { recorded: daily.recorded + backfill.recorded, skipped: daily.skipped + backfill.skipped };
   }

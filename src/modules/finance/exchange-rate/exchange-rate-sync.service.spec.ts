@@ -338,4 +338,35 @@ describe('ExchangeRateSyncService', () => {
     await expect(h.service.syncDailyAndBackfill()).rejects.toThrow();
     expect(h.audits.map((a) => a.action)).toContain('EXCHANGE_RATE.FETCH_FAILED');
   });
+
+  it('exits backfill sleep immediately on cancel() without advancing timers or calling fetch again (R2-I1)', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-02T10:00:00Z') });
+    try {
+      const h = makeHarness();
+      const fetchFn = jest.fn((url: RequestInfo | URL) => {
+        const date = new URL(urlOf(url)).searchParams.get('date')!;
+        h.setLastOutbound(new Date());
+        return Promise.resolve(
+          makeResponse(JSON.stringify({ Date: date, Data: [{ currencyCode: 'USD', sell: '26,300.00' }] })),
+        );
+      });
+      h.service.withDeps({ fetchFn });
+
+      const pending = h.service.syncDailyAndBackfill(h.getNonWorkingDates);
+      // Let daily sync finish and backfill enter its 5-minute sleep (no fake-timer advancement).
+      for (let i = 0; i < 20; i += 1) {
+        await Promise.resolve();
+      }
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+
+      h.service.cancel();
+      const res = await pending;
+
+      expect(res).toEqual({ recorded: 1, skipped: 0 });
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+      expect(h.audits.map((a) => a.action)).not.toContain('EXCHANGE_RATE.FETCH_FAILED');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

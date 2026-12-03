@@ -56,6 +56,7 @@ export class ExchangeRateSyncTimer implements OnApplicationBootstrap, OnModuleDe
     clearTimeout(this.bootTimer);
     clearTimeout(this.dailyTimer);
     clearTimeout(this.retryTimer);
+    this.finance.cancelExchangeRateSync();
     await this.active;
   }
 

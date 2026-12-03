@@ -165,4 +165,9 @@ export class FinanceApi {
   syncDailyAndBackfill(getNonWorkingDates?: NonWorkingDatesReader): Promise<{ recorded: number; skipped: number }> {
     return this.exchangeRateSync.syncDailyAndBackfill(getNonWorkingDates);
   }
+
+  /** Cancels any pending backfill sleep so worker shutdown finishes within the grace period. */
+  cancelExchangeRateSync(): void {
+    this.exchangeRateSync.cancel();
+  }
 }
