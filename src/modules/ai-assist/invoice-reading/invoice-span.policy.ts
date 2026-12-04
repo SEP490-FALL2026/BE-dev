@@ -395,13 +395,25 @@ function taxLabelOf(label: Field, rate: Field, locale: InvoiceLocale): Field {
   return { ...label, value: label.value.slice(0, suffix.index).trimEnd() };
 }
 
-const contentTokens = (text: string): string[] =>
+const contentTokens = (text: string, sourceLine: string): string[] =>
   text
     .trim()
     .split(/\s+/u)
-    .filter((token) => token && !/^[\p{P}\p{S}]+$/u.test(token) && currencyOf(token, '') === null);
+    .filter(
+      (token) =>
+        token &&
+        !/^[\p{P}\p{S}]+$/u.test(token) &&
+        (currencyOf(token, '') === null ||
+          (/^[a-z]{3}$/u.test(token) &&
+            !new RegExp(`(?<![\\p{L}\\p{N}_])${token.toUpperCase()}(?![\\p{L}\\p{N}_])`, 'u').test(sourceLine))),
+    );
 
-function firstLineMoney(line: Parsed['lines'][number], source: string, after: number): number | undefined {
+function firstLineMoney(
+  line: Parsed['lines'][number],
+  source: string,
+  after: number,
+  sourceLine: string,
+): number | undefined {
   const matches = (span: { text: string } | null) =>
     span?.text.trim()
       ? [...source.matchAll(numberPattern(span.text.trim()))].filter((match) => match.index >= after)
@@ -410,7 +422,7 @@ function firstLineMoney(line: Parsed['lines'][number], source: string, after: nu
   const prices = matches(line.unitPrice);
   for (const amount of [...amounts].reverse()) {
     const price = prices.filter((match) => match.index + match[0].length <= amount.index).at(-1);
-    if (price && contentTokens(source.slice(price.index + price[0].length, amount.index)).length === 0)
+    if (price && contentTokens(source.slice(price.index + price[0].length, amount.index), sourceLine).length === 0)
       return price.index;
   }
   // shortcut: one money column cannot disambiguate numeric names; upgrade with reliable column coordinates.
@@ -449,11 +461,11 @@ function truncatedDescription(line: Parsed['lines'][number], sourceText: string,
     const start = source.indexOf(description);
     if (start < 0) return false;
     const end = start + description.length;
-    const firstMoney = firstLineMoney(line, source, end);
+    const firstMoney = firstLineMoney(line, source, end, sourceLine);
     if (firstMoney === undefined) return false;
     if (/[\p{L}\p{N}_]/u.test(source[start - 1] ?? '') || /[\p{L}\p{N}_]/u.test(source[end] ?? '')) return true;
     const gap = source.slice(end, firstMoney);
-    const tokens = contentTokens(gap);
+    const tokens = contentTokens(gap, sourceLine);
     const quantity = line.quantity ? tokens.indexOf(fold(line.quantity.text.trim(), true)) : -1;
     const periodText = period.status === 'VERIFIED' && line.period ? fold(line.period.text.trim(), true) : '';
     const isPeriod = (remaining: string[]) => remaining.join(' ') === periodText && gap.includes(periodText);

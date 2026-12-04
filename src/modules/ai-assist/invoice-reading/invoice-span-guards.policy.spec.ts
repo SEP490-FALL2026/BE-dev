@@ -276,6 +276,46 @@ describe('invoice span evidence guards', () => {
   );
 
   it.each([
+    ['Office All 2 5.00 10.00', '2', '10.00', true],
+    ['Office top 2 5.00 10.00', '2', '10.00', true],
+    ['Office Cup 2 5.00 10.00', '2', '10.00', true],
+    ['Office Try 2 5.00 10.00', '2', '10.00', true],
+    ['Office php 2 5.00 10.00', '2', '10.00', true],
+    ['Office Pen 2 5.00 10.00', '2', '10.00', true],
+    ['ALL\nOffice All 2 5.00 10.00', '2', '10.00', true],
+    ['Office 10 USD 5.00 50.00', '10', '50.00', false],
+    ['Office 10 usd 5.00 50.00', '10', '50.00', true],
+    ['Office 10 USD_extra 5.00 50.00', '10', '50.00', true],
+  ] as const)(
+    'M-4 ignores a currency code only when uppercase on its original source line: %s',
+    (sourceText, quantity, amount, ambiguous) => {
+      const reading = mapInvoice(
+        {
+          ...parsed,
+          sourceText,
+          lines: [
+            {
+              ...parsed.lines[0],
+              description: span('Office'),
+              quantity: span(quantity),
+              unitPrice: span('5.00'),
+              amount: span(amount),
+              period: null,
+            },
+          ],
+        },
+        'en',
+        today,
+      );
+      expect(reading.lines[0].description).toEqual(
+        ambiguous
+          ? { status: 'NEEDS_CHECK', value: 'Office', reason: 'AMBIGUOUS' }
+          : { status: 'VERIFIED', value: 'Office' },
+      );
+    },
+  );
+
+  it.each([
     ['Product 2 2 2 4', 'Product', '4', true],
     ['Product 2 2 4', 'Product', '4', false],
     ['Product 2 2 2 4', 'Product 2', '4', false],
