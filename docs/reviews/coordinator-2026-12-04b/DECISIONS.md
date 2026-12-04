@@ -174,3 +174,18 @@ bằng so danh sách thành viên ở hãng với quyền đã ghi.
 - **Q-5 = A:** quyền/Request K1 năm cũ chạy tiếp như lịch sử; chỉ chặn khai gói K1 năm mới.
 - **Q-6 = A:** I-2 áp mọi chu kỳ tháng/quý/năm.
 - **Q-8 = A:** Request K1 nhóm: một tác vụ mỗi Request mỗi tháng.
+
+## Verify nghiệp vụ + hiện trạng code tool-vendor (Owner 04/12 tối, `tool-vendor-2026-12-02/v2/VERIFY-BUSINESS.md` — 1 C · 8 I · 9 M)
+
+Điều phối tự kiểm C-1 (`usage/vendor-account-review/vendor-account-decision.service.ts` chỉ chặn NOT_FOUND/ALREADY_DECIDED, không kiểm người quyết ≠ người bị phát hiện)
+và I-3 (`usage-evidence.repo.ts` `unmatched` đọc cả `DISMISSED`) — đúng.
+
+- **Q-V1 (C-1 + I-4) = A:** cấm IT tự quyết hồ sơ `NO_ASSIGNMENT` về chính mình (IT khác quyết); mở hồ sơ về một IT Admin ⟹ báo Super Admin; Super Admin xem được hàng hồ sơ;
+  bật cờ "tài khoản máy" ⟹ báo Super Admin (mẫu `IT_ADMIN_SELF_EXECUTED`). ~3–4 giờ, không migration. Vào SPEC 2.1.
+- **Q-V2 (I-2) = A:** danh sách thành viên (Members / mọi nguồn danh sách thành viên) mà không có ghế ⟹ mở `NO_ASSIGNMENT` "là thành viên ngày dd/mm"; QĐ làm rõ FR-4.8. ~2–3 giờ.
+- **Q-V4 (I-3) = A:** chỉ định danh chưa khớp còn `OPEN` mới chặn G3; `DISMISSED` không chặn. ~1–1,5 giờ + test.
+- **Q-V5 (I-6) = A:** chữ Tool "Xác nhận tự gửi" / "Tắt tự gửi" (giữ QĐ-58f "xác nhận đã biết rõ", không "đồng ý"); câu minh bạch giữ nội dung.
+- **Đóng hồ sơ `NO_ASSIGNMENT` = dùng kết cục có sẵn** ("đã gỡ khỏi workspace" đi qua kết cục thu hồi hiện có + tệp bằng chứng; FE đổi nhãn đúng nghĩa); không migration.
+- **Q-V6 = A:** seed ChatGPT có ENG1 (Members + Leaderboard, không ghế) để demo `NO_ASSIGNMENT` — thay dòng "không đưa ENG1" ở mục lượt 2.
+- Còn để SPEC 2.1 xử lý theo báo cáo: I-5 (Tokens có thể chỉ đếm Codex — ghi giới hạn + runbook), I-8 (bẫy TC-2 số 3 cho người đó sự kiện `Signed in` để dừng đúng cổng độ phủ),
+  I-9, M-9…M-11.
