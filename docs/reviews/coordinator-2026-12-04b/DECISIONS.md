@@ -151,3 +151,14 @@ bằng so danh sách thành viên ở hãng với quyền đã ghi.
   `pdf-lib` + `@pdf-lib/fontkit` (đã có trong BE) với font tiếng Việt giấy phép mở; nội dung như bản HTML (tiêu đề, phiên bản, ngày hiệu lực, các mục, checklist từng bước);
   cùng audit `POLICY.DOCUMENT_DOWNLOADED`; OpenAPI + mô tả FE. ~5–7 giờ. Làm trong gói trước demo (lane riêng, module `policies`).
 - Sửa chính sách: Super Admin dùng luồng có sẵn (nháp ⟹ xuất bản kèm căn cứ ban hành); không cần code mới.
+
+## Review tiền K2/K1/K4 (Owner 04/12 tối, `invoice-period-2026-12-04/REVIEW-MONEY-K2-K1-K4.md` — 0 C · 4 I · 5 M)
+
+Điều phối tự kiểm I-2 (`purchase-invoice-pool-expectation.service.ts:226` `billingDay = serviceMonth`) và I-3 (`seat-month.repo.ts:241-256` tổng công ty theo hóa đơn) — đúng.
+
+- **I-3 trước demo** (gói hóa đơn kỳ): dòng đối chiếu để tổng các phòng + chưa phân bổ + dòng đối chiếu = tổng chi công ty (FR-5.1(1)). ~2–3 giờ.
+- **I-2 trước demo** (gói hóa đơn kỳ): số kỳ vọng hóa đơn kỳ tháng K2 lấy số seat ở **ngày thanh toán**, không phải ngày 1. ~1–2 giờ.
+- **I-1 trước demo** (Owner chọn, khuyến nghị điều phối là sau): giá dòng có **ngày hiệu lực**; chi phí seat Trống tháng cũ giữ giá cũ. ~4–6 giờ, có migration.
+- **I-4 + M-1:** trước demo chỉ ghi tài liệu bảo vệ (thuế/phí K2 ở kho; credit trừ vào hóa đơn sau); sau demo: dòng "thuế/phí ước tính của kho" trong gợi ý Dự phòng (~2 giờ),
+  ghi credit memo (~3–4 giờ).
+- M-2…M-5, Nit: sau demo.
