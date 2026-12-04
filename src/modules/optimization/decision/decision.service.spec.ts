@@ -8,7 +8,7 @@ import type { GhostSeatRepo } from '../ghost-seat/ghost-seat.repo';
 import type { GhostSeatService } from '../ghost-seat/ghost-seat.service';
 import type { GhostSeatRecord } from '../ghost-seat/ghost-seat.types';
 import type { DecisionReclaimService } from './decision-reclaim.service';
-import type { DecisionTransferService } from './decision-transfer.service';
+import type { DecisionFollowUpService } from './decision-follow-up.service';
 import { DecisionService } from './decision.service';
 
 describe('DecisionService batch reclaim processing order', () => {
@@ -63,7 +63,7 @@ describe('DecisionService batch reclaim processing order', () => {
         businessToday: jest.fn(() => Promise.resolve('2026-11-23')),
         getHeadedDepartment: jest.fn(() => Promise.resolve({ departmentId: 'dept-1' })),
       } as unknown as OrganizationReadApi,
-      { pauseIfTransferred: jest.fn() } as unknown as DecisionTransferService,
+      { pauseBeforeDecision: jest.fn() } as unknown as DecisionFollowUpService,
       {
         openSeatsOf: jest.fn(() => Promise.resolve(seats)),
         graceDays: jest.fn(() => Promise.resolve(7)),
@@ -115,7 +115,7 @@ describe('DecisionService batch reclaim processing order', () => {
       { insertDecision: jest.fn(() => Promise.resolve({ id: 'dec-1' })) } as unknown as GhostSeatDecisionRepo,
       { transition: jest.fn() } as unknown as GhostSeatService,
       organizationReads,
-      { pauseIfTransferred: jest.fn() } as unknown as DecisionTransferService,
+      { pauseBeforeDecision: jest.fn() } as unknown as DecisionFollowUpService,
       reclaims,
       {
         judge: jest.fn(() => Promise.resolve({ verdict: 'OK' })),

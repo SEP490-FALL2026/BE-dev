@@ -23,6 +23,7 @@ import { DecisionReclaimService } from './decision/decision-reclaim.service';
 import { DecisionReturnService } from './decision/decision-return.service';
 import { DecisionService } from './decision/decision.service';
 import { DecisionFollowUpService } from './decision/decision-follow-up.service';
+import { DecisionLeaveService } from './decision/decision-leave.service';
 import { DecisionFollowUpSweeper } from './decision/decision-follow-up.job';
 import { DecisionRoutingService } from './decision/decision-routing.service';
 import { DecisionTransferService } from './decision/decision-transfer.service';
@@ -99,6 +100,7 @@ import { UsageRulesService } from './usage-rules/usage-rules.service';
     DecisionRoutingService,
     DecisionTransferService,
     DecisionFollowUpService,
+    DecisionLeaveService,
     DecisionFollowUpSweeper,
     DecisionQueueService,
     DecisionReclaimService,
