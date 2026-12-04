@@ -124,6 +124,7 @@ function scheduleOf(row: PaidTermRow): PaymentScheduleFacts | null {
     endDate: row.endDate ? fromDateColumn(row.endDate) : null,
     renewalDate: row.renewalDate ? fromDateColumn(row.renewalDate) : null,
     autoRenew: row.autoRenew,
+    endsOn: row.endsOn,
     recordedAt: row.createdAt,
   };
 }

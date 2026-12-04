@@ -177,6 +177,32 @@ describe('the period that has no invoice (QĐ-111x, R-30, C-2)', () => {
 
       expect(periods.map((period) => period.paymentDate)).toEqual(['2026-01-05', '2026-02-05', '2026-03-05']);
     });
+
+    it('stops after endsOn when all lines are closed (F-4, AC-2.1)', () => {
+      const periods = subscriptionPaymentPeriods({
+        ...base,
+        startDate: '2026-01-27',
+        renewalDate: '2026-12-27',
+        notBefore: '2026-10-01',
+        until: '2027-01-31',
+        endsOn: '2026-11-30',
+      });
+
+      expect(periods.map((period) => period.paymentDate)).toEqual(['2026-10-27', '2026-11-27']);
+    });
+
+    it('continues generating periods when endsOn is null', () => {
+      const periods = subscriptionPaymentPeriods({
+        ...base,
+        startDate: '2026-01-27',
+        renewalDate: '2026-12-27',
+        notBefore: '2026-10-01',
+        until: '2026-12-31',
+        endsOn: null,
+      });
+
+      expect(periods.map((period) => period.paymentDate)).toEqual(['2026-10-27', '2026-11-27', '2026-12-27']);
+    });
   });
 
   describe('the months a payment pays for', () => {

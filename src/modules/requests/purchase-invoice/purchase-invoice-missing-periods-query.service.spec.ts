@@ -57,6 +57,7 @@ const schedule = (over: Partial<PaymentScheduleFacts> = {}): PaymentScheduleFact
   endDate: null,
   renewalDate: null,
   autoRenew: true,
+  endsOn: null,
   recordedAt: new Date('2026-10-01T03:00:00Z'),
   ...over,
 });

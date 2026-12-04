@@ -98,6 +98,7 @@ export function subscriptionPaymentPeriods(input: {
   endDate: BusinessDate | null;
   renewalDate: BusinessDate | null;
   autoRenew: boolean;
+  endsOn?: BusinessDate | null;
   notBefore: BusinessDate;
   until: BusinessDate;
 }): PaymentPeriod[] {
@@ -110,7 +111,13 @@ export function subscriptionPaymentPeriods(input: {
   const periods: PaymentPeriod[] = [];
   for (; ; at += 1) {
     const paymentDate = addMonths(anchor, at * months);
-    if (paymentDate > input.until || (stopsAt !== null && paymentDate >= stopsAt)) break;
+    if (
+      paymentDate > input.until ||
+      (stopsAt !== null && paymentDate >= stopsAt) ||
+      (input.endsOn != null && paymentDate > input.endsOn)
+    ) {
+      break;
+    }
     periods.push({ paymentDate, serviceMonth: firstOfMonth(paymentDate), months, sequence: null });
   }
 
