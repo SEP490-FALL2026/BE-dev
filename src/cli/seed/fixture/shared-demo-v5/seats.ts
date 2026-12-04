@@ -33,6 +33,6 @@ export const SEATS_V5: DemoSeat[] = [
   // P11 Jira: bought 8, 5 baseline; ITA1 flags ITA2's seat as a machine account before the rules run.
   ...seat('jira', ['NV-ENG5', 'NV-ITA1', 'NV-ENGH', 'NV-FIN1']),
   ...seat('jira', ['NV-ITA2']),
-  // P12 ChatGPT Team: bought 3, 1 baseline.
-  ...seat('chatgpt', ['NV-ITA1']),
+  // P12 ChatGPT Team: bought 5, 3 baseline; R55 grants one more, leaving one free.
+  ...seat('chatgpt', ['NV-ITA1', 'NV-FIN1', 'NV-DES1']),
 ];

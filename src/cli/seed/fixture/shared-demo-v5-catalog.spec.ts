@@ -87,7 +87,7 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
       'github-team': 8,
       'adobe-cc-all-apps': 4,
       'jira-standard': 8,
-      'chatgpt-team': 3,
+      'chatgpt-team': 5,
     };
     for (const [plan, quantity] of Object.entries(bought)) {
       const s = C.subscriptions.find((candidate) => candidate.plan === plan)!;

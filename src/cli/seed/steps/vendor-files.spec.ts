@@ -1,6 +1,7 @@
 import type { DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 as F } from '../fixture/shared-demo-v5';
 import { vendorFileOf } from './vendor-files';
+import type { DemoUsageSource } from '../fixture/demo-fixture.types';
 
 const ctx = { fixture: F, today: '2026-12-01' } as unknown as DemoRunContext;
 const fileOf = (application: string) =>
@@ -12,6 +13,22 @@ const header = (application: string) => fileOf(application).content.split('\n')[
 const body = (application: string) => fileOf(application).content.split('\n').slice(1);
 
 describe('the usage files of the vendors (research 02/12, section 3)', () => {
+  it('writes the exact ChatGPT Leaderboard header and declares Tokens as window activity', () => {
+    const spec = {
+      ...F.usageSources.find((source) => source.profile === 'CHATGPT_MEMBERS')!,
+      profile: 'CHATGPT_LEADERBOARD',
+      rows: [{ identifier: 'demo@saoviet.example', lastActivityDaysAgo: null, activityAmount: 1840000 }],
+    } as DemoUsageSource;
+    const file = vendorFileOf(ctx, spec);
+    expect(file.content.split('\n')[0]).toBe(
+      'Rank,User ID,Name,Email,Credits,Estimated costs,Estimated cost currency,Tokens,Lines of code',
+    );
+    expect(file.template.columns).toEqual({ identifier: 'Email', activityAmount: 'Tokens' });
+    expect(file.template.activityThreshold).toBe(0);
+    expect(file.evidenceDirection).toBe('POSITIVE_AND_NEGATIVE');
+    expect(file.capabilities).toEqual({ memberList: false, lastActivity: false, eventDetail: false });
+    expect(file.content.split('\n')[1].split(',')[7]).toBe('1840000');
+  });
   it('writes the 24 columns of the Microsoft 365 report and reads Exchange Last Activity Date of the User Principal Name', () => {
     const file = fileOf('m365');
     expect(header('m365')).toHaveLength(24);

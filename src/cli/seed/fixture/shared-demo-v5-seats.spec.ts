@@ -14,7 +14,7 @@ const TABLE: Record<string, { bought: number; held: number; free: number; comple
   github: { bought: 8, held: 4, free: 4, completed: 0, returned: 0 },
   adobe: { bought: 4, held: 3, free: 1, completed: 1, returned: 0 },
   jira: { bought: 8, held: 6, free: 2, completed: 1, returned: 0 },
-  chatgpt: { bought: 3, held: 1, free: 2, completed: 0, returned: 0 },
+  chatgpt: { bought: 5, held: 4, free: 1, completed: 1, returned: 0 },
 };
 
 describe('shared dataset v5: the baseline seats (SEED-TABLE §2, §3.10)', () => {

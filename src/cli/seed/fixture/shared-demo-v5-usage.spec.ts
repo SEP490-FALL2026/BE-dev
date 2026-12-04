@@ -8,7 +8,7 @@ const subscriptionOf = (application: string) =>
   F.subscriptions.find((subscription) => subscription.key === application)!;
 
 describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-TABLE §3.7, §3.8, §3.10)', () => {
-  it('reports six sources in the formats the vendors give (a communication application takes none, Canva has none), each by the IT Admin who answers for the application', () => {
+  it('reports seven sources including paired ChatGPT files, each by the usable subscription responsible IT Admin', () => {
     expect(F.usageSources.map((source) => [source.application, source.profile])).toEqual([
       ['figma', 'FIGMA_ACTIVITY_LOG'],
       ['m365', 'M365_ACTIVE_USERS'],
@@ -16,6 +16,7 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
       ['adobe', 'ADOBE_ADMIN_USERS'],
       ['github', 'GITHUB_MEMBERS'],
       ['chatgpt', 'CHATGPT_MEMBERS'],
+      ['chatgpt', 'CHATGPT_LEADERBOARD'],
     ]);
     for (const source of F.usageSources) {
       expect(F.applications.some((application) => application.key === source.application)).toBe(true);
