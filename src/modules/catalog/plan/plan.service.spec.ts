@@ -170,12 +170,27 @@ describe('SPEC S6: new K1 plans are monthly only', () => {
   it.each([
     [{ provisioningType: 'K1', referenceCommitmentMonths: 1 }, { referenceCommitmentMonths: 12 }],
     [{ provisioningType: 'K2', referenceCommitmentMonths: 12 }, { provisioningType: 'K1' }],
-    [{ provisioningType: 'K1', referenceCommitmentMonths: 12 }, { name: 'Renamed annual' }],
-  ] as const)('refuses a merged K1 annual state: %p -> %p', async (current, input) => {
+  ] as const)('refuses transitioning into K1 annual state: %p -> %p (F-6)', async (current, input) => {
     const { service } = setup(current);
     const result = await service.update(ACTOR, 'plan-1', input).catch((error: unknown) => toPlanApiException(error));
 
     expect(result).toMatchObject(refusal);
+  });
+
+  it('allows updating name, note, or price on a legacy K1 annual plan without forcing commitment change (F-6)', async () => {
+    const { service } = setup({ provisioningType: 'K1', referenceCommitmentMonths: 12 });
+
+    await expect(
+      service.update(ACTOR, 'plan-1', {
+        name: 'Renamed annual',
+        revocationNote: 'Legacy annual note',
+        referencePrice: { amount: '1200000', currency: 'VND' },
+      }),
+    ).resolves.toMatchObject({
+      name: 'Renamed annual',
+      provisioningType: 'K1',
+      referenceCommitmentMonths: 12,
+    });
   });
 
   it('keeps K2 annual declarations and updates available', async () => {

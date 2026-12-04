@@ -10,7 +10,7 @@ describe('K1 term-refusal localization', () => {
     const error = new AccessRequestTermRefusedError('TERM_MONTHS_OUT_OF_RANGE', null, 'K1');
 
     expect(messages.isDefaultErrorMessage(code, error.message)).toBe(true);
-    expect(messages.error(code, 'en')).toContain('1 to 12 for a monthly plan');
-    expect(messages.error(code, 'vi')).toContain('1 đến 12 với gói mua theo tháng');
+    expect(messages.error(code, 'en')).toBe('The time of use must be a whole number of months from 1 to 12.');
+    expect(messages.error(code, 'vi')).toBe('Số tháng sử dụng phải là số nguyên từ 1 đến 12.');
   });
 });

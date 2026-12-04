@@ -241,7 +241,8 @@ export class PlanService {
         assertReferencePrice(next.provisioningType, next.referencePrice);
         assertReferenceCommitmentMonths(next.provisioningType, next.referenceCommitmentMonths);
         assertDeviceBundledShape(next.keyBinding, next.referencePrice, next.hasAdminConsole);
-        assertK1MonthlyOnly(next.provisioningType, next.referenceCommitmentMonths);
+        if (current.provisioningType !== 'K1' || current.referenceCommitmentMonths !== 12)
+          assertK1MonthlyOnly(next.provisioningType, next.referenceCommitmentMonths);
         if (
           next.provisioningType !== current.provisioningType &&
           next.provisioningType !== 'K2' &&
