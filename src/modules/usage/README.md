@@ -11,6 +11,8 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
 
 ## Public API
 
+- `UsageSetupApi.hasUsage` — checklist khởi tạo: có import `COMPLETED` hoặc dòng collector `ai_usage_days`.
+
 - `UsageEvidenceApi` ([public/usage-evidence.api.ts](public/usage-evidence.api.ts), kiểu ở `usage-evidence.types.ts`) — bằng chứng usage của một
   ứng dụng cho các rule lãng phí ghế, đọc qua **một** cửa:
   - `evidenceFor({ applicationId, employeeIds, asOf })` — nguồn nhà cung cấp (mọi nguồn có lần nhập `COMPLETED`: cửa sổ bao phủ hợp
