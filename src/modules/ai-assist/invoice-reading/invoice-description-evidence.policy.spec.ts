@@ -29,6 +29,59 @@ const parsed = {
 };
 
 describe('invoice span evidence guards', () => {
+  it.each(['hrs', 'Người dùng'])('R3 accepts adjacent %s when the verified period is printed elsewhere', (unit) => {
+    for (const suffix of [`${unit} 10`, `10 ${unit}`]) {
+      const reading = mapInvoice(
+        {
+          ...parsed,
+          sourceText: `Service period Dec 2026\nConsulting ${suffix} 150.00 1500.00`,
+          lines: [
+            {
+              ...parsed.lines[0],
+              description: span('Consulting'),
+              quantity: span('10'),
+              unitPrice: span('150.00'),
+              amount: span('1500.00'),
+              period: span('Dec 2026'),
+            },
+          ],
+        },
+        'en',
+        today,
+      );
+      expect(reading.lines[0].period).toEqual({ status: 'VERIFIED', value: '2026-12' });
+      expect(reading.lines[0].description).toEqual({ status: 'VERIFIED', value: 'Consulting' });
+    }
+  });
+
+  it.each(['Cài', 'Nằm', 'Bỏ'])('R3 preserves accented description content distinct from a unit: %s', (word) => {
+    for (const suffix of [`${word} 2`, `2 ${word}`]) {
+      const reading = mapInvoice(
+        {
+          ...parsed,
+          sourceText: `Phần mềm Kế toán ${suffix} 500.000 1.000.000`,
+          lines: [
+            {
+              ...parsed.lines[0],
+              description: span('Phần mềm Kế toán'),
+              quantity: span('2'),
+              unitPrice: span('500.000'),
+              amount: span('1.000.000'),
+              period: null,
+            },
+          ],
+        },
+        'vi',
+        today,
+      );
+      expect(reading.lines[0].description).toEqual({
+        status: 'NEEDS_CHECK',
+        value: 'Phần mềm Kế toán',
+        reason: 'AMBIGUOUS',
+      });
+    }
+  });
+
   it.each([
     'người dùng',
     'tháng',

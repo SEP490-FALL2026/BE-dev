@@ -21,7 +21,7 @@ const INVOICE_UNIT_PHRASES = [
   'years',
   'hr',
   'hrs',
-].map((phrase) => stripMarks(fold(phrase, true)).split(' '));
+].map((phrase) => fold(phrase, true).split(' '));
 
 export function isInvoiceContentToken(token: string, currency: string | null, sourceLine: string): boolean {
   return (
@@ -41,7 +41,8 @@ export function hasExtraDescriptionTokens(
 ): boolean {
   const quantity = quantityText === null ? -1 : tokens.indexOf(fold(quantityText.trim(), true));
   const periodText = verifiedPeriodText === null ? '' : fold(verifiedPeriodText.trim(), true);
-  const isPeriod = (remaining: string[]) => remaining.join(' ') === periodText && gap.includes(periodText);
+  const isPeriod = (remaining: string[]) =>
+    remaining.length === 0 || (periodText !== '' && remaining.join(' ') === periodText && gap.includes(periodText));
   if (quantity >= 0) {
     const multiplication = quantity === tokens.length - 2 && tokens.at(-1) === 'x';
     tokens.splice(quantity, multiplication ? 2 : 1);
@@ -54,7 +55,10 @@ export function hasExtraDescriptionTokens(
         [quantity - phrase.length, quantity].some(
           (start) =>
             start >= 0 &&
-            phrase.every((word, offset) => stripMarks(tokens[start + offset] ?? '') === word) &&
+            phrase.every((word, offset) => {
+              const token = tokens[start + offset] ?? '';
+              return token === word || (stripMarks(token) === token && stripMarks(word) === token);
+            }) &&
             isPeriod([...tokens.slice(0, start), ...tokens.slice(start + phrase.length)]),
         ),
       )
