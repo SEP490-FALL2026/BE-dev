@@ -6,6 +6,7 @@ import { IdentityRepo } from '../../identity/identity.repo';
 import { NoAssignmentFindingRepo } from '../../identity/no-assignment-finding.repo';
 import type { SourceRecord } from '../../vendor-source/vendor-source.types';
 import type { StoredRow } from '../vendor-import.types';
+import { memberFindingOf } from './vendor-import-people.policy';
 import {
   mappingToWrite,
   rangeCovered,
@@ -52,6 +53,7 @@ export class VendorImportPeopleService {
       importId: string;
       actorAppUserId: string;
       now: Date;
+      today: BusinessDate;
       /** The window the report covers: activity with no seat is looked for in it only. */
       window: { from: BusinessDate; to: BusinessDate };
     },
@@ -61,7 +63,55 @@ export class VendorImportPeopleService {
     await this.queueUnmatched(tx, input, rows);
     const { opened, closed } = await this.judgeSeats(tx, input, rows);
 
-    return { mappingsCreated, findingsOpened: opened, findingsClosed: closed };
+    const membersOpened = await this.openMemberFindings(tx, input, rows);
+    return { mappingsCreated, findingsOpened: opened + membersOpened, findingsClosed: closed };
+  }
+
+  private async openMemberFindings(
+    tx: DbTx,
+    input: { source: SourceRecord; importId: string; today: BusinessDate; window: ActivitySpan },
+    rows: readonly StoredRow[],
+  ): Promise<number> {
+    if (!input.source.capabilities.memberList) return 0;
+    const people = new Map(
+      rows.flatMap((row) =>
+        row.outcome === 'MATCHED' && row.employeeId && row.matchMethod && row.matchMethod !== 'ALIAS_RULE'
+          ? [[row.employeeId, row.matchMethod] as const]
+          : [],
+      ),
+    );
+    if (people.size === 0) return 0;
+    const seats = await this.licensingUsage.listAssignmentIntervals(
+      {
+        applicationId: input.source.applicationId,
+        employeeIds: [...people.keys()],
+        from: input.window.to,
+        to: input.today,
+      },
+      tx,
+    );
+    const covered = new Set(seats.map((seat) => seat.employeeId));
+    let opened = 0;
+    for (const [employeeId, matchedBy] of people) {
+      const member = memberFindingOf({
+        capMemberList: true,
+        matchedBy,
+        windowTo: input.window.to,
+        coveredFromWindowToToday: covered.has(employeeId),
+      });
+      if (!member) continue;
+      const inserted = await this.findings.openOrWiden(tx, {
+        ...member,
+        organizationId: input.source.organizationId,
+        applicationId: input.source.applicationId,
+        employeeId,
+        firstActivityDate: member.memberOn,
+        lastActivityDate: member.memberOn,
+        importId: input.importId,
+      });
+      if (inserted) opened += 1;
+    }
+    return opened;
   }
 
   private async writeMappings(
@@ -195,6 +245,7 @@ export class VendorImportPeopleService {
       );
       if (gap === null) continue;
       const inserted = await this.findings.openOrWiden(tx, {
+        kind: 'ACTIVITY',
         organizationId: input.source.organizationId,
         applicationId: input.source.applicationId,
         employeeId,

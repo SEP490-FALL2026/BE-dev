@@ -103,6 +103,7 @@ export class VendorImportWriteService {
         importId: current.id,
         actorAppUserId: actor.appUserId,
         now,
+        today,
         window: { from: current.coverageFrom, to: current.coverageTo },
       },
       fresh,
@@ -115,10 +116,8 @@ export class VendorImportWriteService {
       ambiguous: count('AMBIGUOUS'),
       notAPerson: count('NOT_A_PERSON'),
       invalid: count('INVALID'),
-      mappingsCreated: people.mappingsCreated,
       daysSuperseded,
-      findingsOpened: people.findingsOpened,
-      findingsClosed: people.findingsClosed,
+      ...people,
       noticesSent,
     };
     await this.repo.markCompleted(tx, current.id, {

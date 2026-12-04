@@ -117,7 +117,7 @@ const SOURCES: DemoUsageSource[] = [
       '[W8] GitHub — danh sách thành viên tổ chức, xuất 10 ngày trước',
       'NV-ITA1',
       'Có tên trong tổ chức GitHub (chỉ danh sách thành viên; cấu trúc tệp suy từ mô tả của hãng).',
-      [row('NV-ENGH', null), row('NV-ENG4', null), row('NV-ITA1', null), row('NV-ENG5', null), row('NV-ENG2', null)],
+      [row('NV-ENGH', null), row('NV-ENG4', null), row('NV-ITA1', null), row('NV-ENG5', null)],
       { windowFromDaysAgo: 100, windowToDaysAgo: 10, notice: 'SYSTEM_SENT' },
     ),
     profile: 'GITHUB_MEMBERS',
