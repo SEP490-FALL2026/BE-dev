@@ -9,7 +9,10 @@ describe('applicationKindOf (QĐ-111d: Internal comes from the kind of provision
 });
 
 it('documents the K1 annual refusal when creating an application with its first plan', () => {
-  const responses = Reflect.getMetadata('swagger/apiResponse', ApplicationIntakeController.prototype.create) as {
+  const responses = Reflect.getMetadata(
+    'swagger/apiResponse',
+    Object.getOwnPropertyDescriptor(ApplicationIntakeController.prototype, 'create')?.value as object,
+  ) as {
     422: { examples: Record<string, unknown> };
   };
 

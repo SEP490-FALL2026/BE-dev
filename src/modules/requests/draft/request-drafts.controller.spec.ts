@@ -1,7 +1,10 @@
 import { RequestDraftsController } from './request-drafts.controller';
 
 it('documents the 12-month monthly-plan limit when a saved draft is sent', () => {
-  const responses = Reflect.getMetadata('swagger/apiResponse', RequestDraftsController.prototype.submit) as {
+  const responses = Reflect.getMetadata(
+    'swagger/apiResponse',
+    Object.getOwnPropertyDescriptor(RequestDraftsController.prototype, 'submit')?.value as object,
+  ) as {
     422: { description: string };
   };
 

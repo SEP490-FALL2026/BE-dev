@@ -206,10 +206,10 @@ describe('SPEC S6: new K1 plans are monthly only', () => {
   });
 
   it.each(['declare', 'update'] as const)('documents the 422 refusal on plan %s', (method) => {
-    const responses = Reflect.getMetadata('swagger/apiResponse', PlansController.prototype[method]) as Record<
-      string,
-      { examples: Record<string, unknown> }
-    >;
+    const responses = Reflect.getMetadata(
+      'swagger/apiResponse',
+      Object.getOwnPropertyDescriptor(PlansController.prototype, method)?.value as object,
+    ) as Record<string, { examples: Record<string, unknown> }>;
 
     expect(responses['422'].examples['PLAN.K1_ANNUAL_NOT_OFFERED']).toMatchObject({
       value: { error: { code: 'PLAN.K1_ANNUAL_NOT_OFFERED' } },

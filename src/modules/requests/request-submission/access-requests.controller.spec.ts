@@ -23,7 +23,10 @@ const DRAFT = {
  * else the one answer of a request that does not exist. Only a miss reaches for the draft; any other failure is not a miss.
  */
 it('documents the 12-month limit of a monthly-plan request', () => {
-  const responses = Reflect.getMetadata('swagger/apiResponse', AccessRequestsController.prototype.submit) as {
+  const responses = Reflect.getMetadata(
+    'swagger/apiResponse',
+    Object.getOwnPropertyDescriptor(AccessRequestsController.prototype, 'submit')?.value as object,
+  ) as {
     422: { description: string };
   };
 

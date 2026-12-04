@@ -1,7 +1,10 @@
 import { ProposalsController } from './proposals.controller';
 
 it('documents the monthly-plan 12-month limit and the refusal example for assessment completion', () => {
-  const responses = Reflect.getMetadata('swagger/apiResponse', ProposalsController.prototype.completeAssessment) as {
+  const responses = Reflect.getMetadata(
+    'swagger/apiResponse',
+    Object.getOwnPropertyDescriptor(ProposalsController.prototype, 'completeAssessment')?.value as object,
+  ) as {
     422: { description: string; examples: Record<string, { value: unknown }> };
   };
 
