@@ -3,6 +3,8 @@ import {
   invoiceDueDate,
   lacksInvoice,
   lastDayOfSeats,
+  liveLineIdsOn,
+  periodCoverage,
   requestPaymentPeriods,
   subscriptionPaymentPeriods,
 } from './purchase-invoice-missing-periods.policy';
@@ -223,6 +225,74 @@ describe('the period that has no invoice (QĐ-111x, R-30, C-2)', () => {
           { expectedEndDate: null, validUntil: null },
         ]),
       ).toBeNull();
+    });
+  });
+
+  describe('periodCoverage and liveLineIdsOn (S2.1, F-2, F-3)', () => {
+    it('returns false when there are no matching invoices in the period months', () => {
+      expect(
+        periodCoverage({
+          months: ['2026-11'],
+          invoices: [{ serviceMonth: '2026-10', subscriptionLineIds: [] }],
+          liveLineIds: ['l-1'],
+        }),
+      ).toBe(false);
+    });
+
+    it('treats a whole-period invoice (empty subscriptionLineIds) as covering all live lines', () => {
+      expect(
+        periodCoverage({
+          months: ['2026-11'],
+          invoices: [{ serviceMonth: '2026-11', subscriptionLineIds: [] }],
+          liveLineIds: ['l-1', 'l-2'],
+        }),
+      ).toBe(true);
+    });
+
+    it('requires all live lines to be covered across split invoices (F-3)', () => {
+      expect(
+        periodCoverage({
+          months: ['2026-11'],
+          invoices: [{ serviceMonth: '2026-11', subscriptionLineIds: ['l-1'] }],
+          liveLineIds: ['l-1', 'l-2'],
+        }),
+      ).toBe(false);
+      expect(
+        periodCoverage({
+          months: ['2026-11'],
+          invoices: [
+            { serviceMonth: '2026-11', subscriptionLineIds: ['l-1'] },
+            { serviceMonth: '2026-11', subscriptionLineIds: ['l-2'] },
+          ],
+          liveLineIds: ['l-1', 'l-2'],
+        }),
+      ).toBe(true);
+    });
+
+    it('covers a subscription with no live lines using any matching period invoice', () => {
+      expect(
+        periodCoverage({
+          months: ['2026-11'],
+          invoices: [{ serviceMonth: '2026-11', subscriptionLineIds: ['l-1'] }],
+          liveLineIds: [],
+        }),
+      ).toBe(true);
+    });
+
+    it('filters live lines on paymentDate: excludes REMOVED, closed before, or opened after paymentDate', () => {
+      expect(
+        liveLineIdsOn(
+          [
+            { id: 'live-open', closedReason: null, ledgerOpenedOn: '2026-10-01', closedOn: null },
+            { id: 'live-null-open', closedReason: null, ledgerOpenedOn: null, closedOn: null },
+            { id: 'live-closes-on-day', closedReason: 'ENDED', ledgerOpenedOn: '2026-10-01', closedOn: '2026-11-05' },
+            { id: 'removed', closedReason: 'REMOVED', ledgerOpenedOn: '2026-10-01', closedOn: null },
+            { id: 'closed-before', closedReason: 'ENDED', ledgerOpenedOn: '2026-10-01', closedOn: '2026-11-04' },
+            { id: 'opened-after', closedReason: null, ledgerOpenedOn: '2026-11-06', closedOn: null },
+          ],
+          '2026-11-05',
+        ),
+      ).toEqual(['live-open', 'live-null-open', 'live-closes-on-day']);
     });
   });
 });

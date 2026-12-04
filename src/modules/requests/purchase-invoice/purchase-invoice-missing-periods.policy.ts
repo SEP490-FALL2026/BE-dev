@@ -127,3 +127,40 @@ export function coveredMonthsOf(period: Pick<PaymentPeriod, 'serviceMonth' | 'mo
     return `${String(Math.floor(index / 12)).padStart(4, '0')}-${String((index % 12) + 1).padStart(2, '0')}`;
   });
 }
+
+/** A line of a subscription that is live on `paymentDate`: not REMOVED, opened on or before the day, and not closed before it (S2.1, F-3). */
+export function liveLineIdsOn(
+  lines: readonly {
+    id: string;
+    closedReason: string | null;
+    ledgerOpenedOn: BusinessDate | null;
+    closedOn: BusinessDate | null;
+  }[],
+  paymentDate: BusinessDate,
+): string[] {
+  return lines
+    .filter(
+      (line) =>
+        line.closedReason !== 'REMOVED' &&
+        (line.ledgerOpenedOn === null || line.ledgerOpenedOn <= paymentDate) &&
+        (line.closedOn === null || line.closedOn >= paymentDate),
+    )
+    .map((line) => line.id);
+}
+
+/** Whether non-returned period invoices cover a subscription period: whole-period invoice or union covering every live line (S2.1, F-2, F-3). */
+export function periodCoverage(input: {
+  months: string[];
+  invoices: { serviceMonth: string; subscriptionLineIds: string[] }[];
+  liveLineIds: string[];
+}): boolean {
+  const monthSet = new Set(input.months);
+  const matching = input.invoices.filter((invoice) => monthSet.has(invoice.serviceMonth.slice(0, 7)));
+  if (matching.length === 0) return false;
+  if (input.liveLineIds.length === 0 || matching.some((invoice) => invoice.subscriptionLineIds.length === 0)) {
+    return true;
+  }
+  const covered = new Set(matching.flatMap((invoice) => invoice.subscriptionLineIds));
+
+  return input.liveLineIds.every((id) => covered.has(id));
+}

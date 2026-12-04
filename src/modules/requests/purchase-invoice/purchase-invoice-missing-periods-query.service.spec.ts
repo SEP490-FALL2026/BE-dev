@@ -1,12 +1,19 @@
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { CatalogApi } from '../../catalog/public/catalog.api';
+import type { LicenseLotApi } from '../../catalog/public/license-lot.api';
+import type { LicenseLotView } from '../../catalog/public/license-lot.types';
 import type { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
-import type { PaymentScheduleFacts } from '../../catalog/public/subscription-period.types';
+import type { PaymentScheduleFacts, SubscriptionPurchaseFacts } from '../../catalog/public/subscription-period.types';
+import type { SubscriptionLineRecord } from '../../catalog/subscription-line/subscription-line.types';
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import type { LicensingOpenGrantsApi } from '../../licensing/public/licensing-open-grants.api';
 import type { GrantedSeatOfRequest } from '../../licensing/public/licensing-open-grants.types';
 import type { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import type {
+  PurchaseInvoiceCoverageRepo,
+  SubscriptionPeriodInvoiceFact,
+} from './purchase-invoice-coverage.repo';
 import { PurchaseInvoiceMissingPeriodsQueryService } from './purchase-invoice-missing-periods-query.service';
 import type { OpenServiceMonths, PurchaseInvoiceRepo, TermGrantFacts } from './purchase-invoice.repo';
 
@@ -61,6 +68,11 @@ interface World {
   kinds?: Record<string, 'K1' | 'K2'>;
   seats?: GrantedSeatOfRequest[];
   schedules?: PaymentScheduleFacts[];
+  subscriptionLines?: Record<string, Partial<SubscriptionLineRecord>[]>;
+  subscriptionInvoices?: Record<string, SubscriptionPeriodInvoiceFact[]>;
+  purchaseFacts?: SubscriptionPurchaseFacts[];
+  lots?: LicenseLotView[];
+  coveredLots?: string[];
   months?: OpenServiceMonths;
   nonWorking?: string[];
   organization?: { timeZone: string } | null;
@@ -70,6 +82,33 @@ interface World {
 function serviceIn(world: World) {
   const completedTermGrants = jest.fn().mockResolvedValue(world.grants ?? []);
   const openServiceMonths = jest.fn().mockResolvedValue(world.months ?? none());
+  const subscriptionPeriodInvoices = jest.fn((ids: readonly string[]) => {
+    const map = new Map<string, SubscriptionPeriodInvoiceFact[]>();
+    for (const id of ids) {
+      if (world.subscriptionInvoices && id in world.subscriptionInvoices) {
+        map.set(id, world.subscriptionInvoices[id]);
+      } else {
+        const legacyMonths = world.months?.bySubscription.get(id);
+        if (legacyMonths) {
+          map.set(
+            id,
+            [...legacyMonths].map((serviceMonth) => ({ serviceMonth, subscriptionLineIds: [] })),
+          );
+        }
+      }
+    }
+
+    return Promise.resolve(map);
+  });
+  const coveredLotIds = jest.fn().mockResolvedValue(new Set(world.coveredLots ?? []));
+  const requestFactsByIds = jest.fn((ids: readonly string[]) => {
+    const map = new Map<string, TermGrantFacts>();
+    for (const g of world.grants ?? []) {
+      if (ids.includes(g.id)) map.set(g.id, g);
+    }
+
+    return Promise.resolve(map);
+  });
   const findPlanSeatTargets = jest.fn((planIds: readonly string[]) =>
     Promise.resolve(planIds.map((planId) => ({ planId, provisioningType: world.kinds?.[planId] ?? 'K1' }))),
   );
@@ -84,13 +123,83 @@ function serviceIn(world: World) {
     ),
   );
   const listPaymentSchedules = jest.fn().mockResolvedValue(world.schedules ?? []);
+  const linesOfSubscriptions = jest.fn((ids: readonly string[]) => {
+    const map = new Map<string, SubscriptionLineRecord[]>();
+    for (const id of ids) {
+      const raw = world.subscriptionLines?.[id];
+      if (raw) {
+        map.set(
+          id,
+          raw.map((line, i) => ({
+            id: line.id ?? `line-${i + 1}`,
+            organizationId: 'org-1',
+            subscriptionId: id,
+            workspaceId: 'ws-1',
+            planId: 'plan-k2',
+            monthlyUnitPriceMinor: 100000n,
+            minimumSeats: null,
+            ledgerOpenedOn: line.ledgerOpenedOn ?? null,
+            renewedFromLineId: null,
+            closedOn: line.closedOn ?? null,
+            closedReason: line.closedReason ?? null,
+            createdAt: new Date('2026-01-01T00:00:00Z'),
+            updatedAt: new Date('2026-01-01T00:00:00Z'),
+          })),
+        );
+      }
+    }
+
+    return Promise.resolve(map);
+  });
+  const getPurchaseFacts = jest.fn((ids: readonly string[]) => {
+    if (world.purchaseFacts) {
+      return Promise.resolve(world.purchaseFacts.filter((f) => ids.includes(f.subscriptionId)));
+    }
+
+    return Promise.resolve(
+      (world.schedules ?? [])
+        .filter((s) => ids.includes(s.subscriptionId))
+        .map((s) => ({
+          subscriptionId: s.subscriptionId,
+          planId: s.planId,
+          responsibleItAdminEmployeeId: s.responsibleItAdminEmployeeId,
+          kind: 'TERM' as const,
+          status: 'ACTIVE' as const,
+          provisioningType: 'K2' as const,
+          commitmentTermMonths: 1 as const,
+          billingCycle: s.billingCycle,
+          purchasedQuantity: 10,
+          monthlyPriceMinor: 100000n,
+          cycleMonths: s.billingCycle === 'MONTHLY' ? 1 : s.billingCycle === 'QUARTERLY' ? 3 : 12,
+          startDate: s.startDate,
+          endDate: s.endDate,
+          endExclusive: null,
+          renewalDate: s.renewalDate,
+          noticeDeadline: null,
+          noticePeriodDays: null,
+          autoRenew: s.autoRenew,
+          vendorMinimumSeats: null,
+          nextPeriodPurchasedQuantity: null,
+        })),
+    );
+  });
+  const findLotsByIds = jest.fn((ids: readonly string[]) => {
+    const map = new Map<string, LicenseLotView>();
+    for (const lot of world.lots ?? []) {
+      if (ids.includes(lot.id)) map.set(lot.id, lot);
+    }
+
+    return Promise.resolve(map);
+  });
   const listHeldSeatsOfRequests = jest.fn().mockResolvedValue(world.seats ?? []);
   const getNonWorkingDates = jest.fn().mockResolvedValue(new Set(world.nonWorking ?? []));
   const getItAdminScope = jest.fn().mockResolvedValue(world.scope ?? ['d-1']);
   const service = new PurchaseInvoiceMissingPeriodsQueryService(
     { completedTermGrants, openServiceMonths } as unknown as PurchaseInvoiceRepo,
+    { subscriptionPeriodInvoices, coveredLotIds, requestFactsByIds } as unknown as PurchaseInvoiceCoverageRepo,
     { findPlanSeatTargets, getPlanSummariesWithLogo } as unknown as CatalogApi,
-    { listPaymentSchedules } as unknown as SubscriptionPeriodApi,
+    { listPaymentSchedules, linesOfSubscriptions, getPurchaseFacts } as unknown as SubscriptionPeriodApi,
+    { findLotsByIds } as unknown as LicenseLotApi,
     { listHeldSeatsOfRequests } as unknown as LicensingOpenGrantsApi,
     {
       getOrganization: () =>
@@ -108,8 +217,11 @@ function serviceIn(world: World) {
     service,
     completedTermGrants,
     openServiceMonths,
+    subscriptionPeriodInvoices,
+    coveredLotIds,
     findPlanSeatTargets,
     listPaymentSchedules,
+    linesOfSubscriptions,
     listHeldSeatsOfRequests,
     getNonWorkingDates,
     getItAdminScope,
@@ -380,6 +492,113 @@ describe('PurchaseInvoiceMissingPeriodsQueryService (PI-2, QĐ-111x, R-30)', () 
       const empty = serviceIn({ today: '2026-11-16', grants: [grant()], seats: [seat('r-1')] });
 
       expect((await empty.service.pageFor(finance, all)).pagination.totalItems).toBe(0);
+    });
+  });
+
+  describe('unpaidPeriods and periodStates (HD-1, S2.1, F-2, F-3)', () => {
+    it('unpaidPeriods returns periods with paymentDate <= today even before dueDate, while missing filters to overdue', async () => {
+      const world = serviceIn({
+        grants: [grant()],
+        seats: [seat('r-1')],
+        today: '2026-11-10',
+      });
+
+      const unpaid = await world.service.unpaidPeriods();
+      const missing = await world.service.pageFor(finance, all);
+
+      expect(unpaid).toEqual([
+        expect.objectContaining({
+          kind: 'REQUEST',
+          subjectId: 'r-1',
+          paymentDate: '2026-11-10',
+          serviceMonth: '2026-11-01',
+          months: 1,
+          dueDate: '2026-11-16',
+        }),
+      ]);
+      expect(missing.items).toEqual([]);
+    });
+
+    it('requires all live lines to be invoiced for multi-line subscription coverage (F-3)', async () => {
+      const sub = schedule({ recordedAt: new Date('2026-11-01T00:00:00Z') });
+      const lines = [
+        { id: 'l-1', ledgerOpenedOn: '2026-10-01', closedOn: null, closedReason: null },
+        { id: 'l-2', ledgerOpenedOn: '2026-10-01', closedOn: null, closedReason: null },
+      ];
+      const oneLineOnly = serviceIn({
+        schedules: [sub],
+        subscriptionLines: { 's-1': lines },
+        subscriptionInvoices: { 's-1': [{ serviceMonth: '2026-11', subscriptionLineIds: ['l-1'] }] },
+        today: '2026-11-20',
+      });
+      const bothLines = serviceIn({
+        schedules: [sub],
+        subscriptionLines: { 's-1': lines },
+        subscriptionInvoices: {
+          's-1': [
+            { serviceMonth: '2026-11', subscriptionLineIds: ['l-1'] },
+            { serviceMonth: '2026-11', subscriptionLineIds: ['l-2'] },
+          ],
+        },
+        today: '2026-11-20',
+      });
+
+      expect((await oneLineOnly.service.unpaidPeriods()).map((p) => p.paymentDate)).toEqual(['2026-11-05']);
+      expect(await bothLines.service.unpaidPeriods()).toEqual([]);
+    });
+
+    it('periodStates evaluates SUBSCRIPTION, REQUEST, and LICENSE_LOT (STOCK & REQUEST) coverage', async () => {
+      const sub = schedule({ recordedAt: new Date('2026-10-01T00:00:00Z') });
+      const stockLot = {
+        id: 'lot-stock',
+        purpose: 'STOCK',
+        requestId: null,
+        purchasedOn: '2026-10-15',
+      } as unknown as LicenseLotView;
+      const reqLot = {
+        id: 'lot-req',
+        purpose: 'REQUEST',
+        requestId: 'r-lot',
+        purchasedOn: '2026-10-16',
+      } as unknown as LicenseLotView;
+      const unpaidLot = {
+        id: 'lot-unpaid',
+        purpose: 'STOCK',
+        requestId: null,
+        purchasedOn: '2026-10-17',
+      } as unknown as LicenseLotView;
+      const { service } = serviceIn({
+        schedules: [sub],
+        subscriptionLines: {
+          's-1': [
+            { id: 'l-1', ledgerOpenedOn: '2026-10-01', closedOn: null, closedReason: null },
+            { id: 'l-2', ledgerOpenedOn: '2026-10-01', closedOn: null, closedReason: null },
+          ],
+        },
+        subscriptionInvoices: {
+          's-1': [
+            { serviceMonth: '2026-10', subscriptionLineIds: ['l-1', 'l-2'] },
+            { serviceMonth: '2026-11', subscriptionLineIds: ['l-1'] },
+          ],
+        },
+        lots: [stockLot, reqLot, unpaidLot],
+        coveredLots: ['lot-stock', 'lot-req'],
+        today: '2026-11-20',
+      });
+
+      const states = await service.periodStates([
+        { kind: 'SUBSCRIPTION', subjectId: 's-1', paymentDate: '2026-10-05' },
+        { kind: 'SUBSCRIPTION', subjectId: 's-1', paymentDate: '2026-11-05' },
+        { kind: 'LICENSE_LOT', subjectId: 'lot-stock', paymentDate: '2026-10-15' },
+        { kind: 'LICENSE_LOT', subjectId: 'lot-req', paymentDate: '2026-10-16' },
+        { kind: 'LICENSE_LOT', subjectId: 'lot-unpaid', paymentDate: '2026-10-17' },
+      ]);
+
+      expect(states.get('SUBSCRIPTION:s-1:2026-10-05')).toBe('COVERED');
+      expect(states.get('SUBSCRIPTION:s-1:2026-11-05')).toBe('UNPAID');
+      expect(states.get('LICENSE_LOT:lot-stock:2026-10-15')).toBe('COVERED');
+      expect(states.get('LICENSE_LOT:lot-req:2026-10-16')).toBe('COVERED');
+      expect(states.get('LICENSE_LOT:lot-unpaid:2026-10-17')).toBe('UNPAID');
     });
   });
 });
