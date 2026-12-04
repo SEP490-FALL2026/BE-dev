@@ -11,9 +11,26 @@ Thứ tự merge (điều phối, Owner bấm): L3 ⟹ L2 ⟹ L5A ⟹ L1a ⟹ **
 
 **Mỗi lane một nhánh, một worktree, một log** — không gộp hai lane vào một nhánh.
 
-## 1. Tài liệu (đọc trên đĩa bằng đường dẫn tuyệt đối; KHÔNG checkout nhánh điều phối, KHÔNG sửa gì trong `coord-1204`)
+## 0a. Chạy trên máy của Bảo — đổi đường dẫn (thắng mọi đường dẫn trong các file dưới)
 
-Thư mục: `D:/FPT/FALL2026/Code/coord-1204/docs/reviews/tool-vendor-2026-12-02/v2/`
+Các file prompt/ERRATA viết theo máy điều phối. Trên máy bạn, đổi như sau:
+
+| Trong tài liệu ghi | Trên máy bạn |
+| --- | --- |
+| `D:/FPT/FALL2026/Code/coord-1204/` (tài liệu SPEC/PLAN/ERRATA/prompt) | `<worktree lane>/` — các file đó đã có trên `origin/dev` (PR #166) nên worktree tạo từ `origin/dev` chứa sẵn. **Chỉ đọc**, không sửa (trừ `PROGRESS-*`, `OVERNIGHT-DECISIONS-*`, `LOG-*` của bạn) |
+| `D:/FPT/FALL2026/Code/BE-dev-software-license-management` | bản clone repo BE của bạn (`<clone>`) |
+| `D:/FPT/FALL2026/Code/tv-a`, `tv-c` | thư mục cạnh `<clone>`: `<clone>/../tv-a`, `<clone>/../tv-c` |
+| `C:/Users/Asus/.claude/plugins/cache/...SKILL.md` | gọi skill **theo tên** bằng Skill tool; không có ⟹ tìm `SKILL.md` cùng tên trong `~/.claude/plugins/cache/`; không cài ⟹ làm theo cột "Tóm tắt" của bảng skill và ghi "skill X không có, theo tóm tắt" vào log. Skill repo (`be-quick-check`, `create-migration`) ở `<worktree>/.claude/skills/` |
+| `D:/FPT/FALL2026/NOTE MD/logs-tool-vendor-tv-a.txt` / `-tv-c.txt` | **`docs/reviews/tool-vendor-2026-12-02/v2/LOG-tv-a.md`** / **`LOG-tv-c.md`** trong worktree lane, **commit + push cùng nhánh lane** ở mỗi mốc (`HD1-READY`, `WAITING …`, `LANE … DONE`). Điều phối đọc bằng `git fetch` |
+| `D:/FPT/FALL2026/NOTE MD/logs-invoice-chat-C.txt` (cách L3 xử lý P3006) | không có trên máy bạn ⟹ gặp P3006 ⟹ ghi `WAITING TV-x for P3006`, push log, báo Owner |
+| `.env` của `BE-dev-software-license-management` | `.env` của `<clone>` của bạn (chép, không mở/in/commit) |
+
+- Bắt đầu **sau khi** `git fetch origin` thấy `docs/reviews/tool-vendor-2026-12-02/v2/PROMPT-TV-BAO.md` trên `origin/dev` (Owner merge PR #166). Chưa có ⟹ báo Owner, không làm.
+- Mỗi lần ghi `WAITING` ⟹ commit + push log ngay rồi nhắn Owner một dòng (điều phối không thấy máy bạn).
+
+## 1. Tài liệu (KHÔNG checkout nhánh điều phối; chỉ đọc)
+
+Thư mục (theo §0a): `<worktree lane>/docs/reviews/tool-vendor-2026-12-02/v2/`
 
 1. **`ERRATA-2.3.md` — đọc trước tiên, thắng mọi file dưới.** Phần của bạn: E-0, E-1 (luật người nhập "ứng dụng HOẶC thuê bao", AC A9/A10 mới), E-2 (bỏ dòng GitHub ENG2 cùng commit A8),
    M-3 (không lộ `memberOn`/`activitySeen` ra DTO finding), M-4 (operationId), M-5, M-6, M-7, M-14.
