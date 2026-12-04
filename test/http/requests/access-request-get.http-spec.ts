@@ -65,6 +65,7 @@ const baseRequestView = (over: Record<string, unknown> = {}) => ({
   cancellation: null,
   serviceAccount: null,
   limitExemption: null,
+  planSwitch: null,
   renewal: null,
   needStep: {
     id: STEP_ID,

@@ -6,7 +6,9 @@ export type RenewalRefusal =
   | 'ASSIGNMENT_NOT_FOUND'
   | 'ASSIGNMENT_NOT_RENEWABLE'
   /** The seat already has a request for its renewal that waits for its decision. */
-  | 'ALREADY_REQUESTED';
+  | 'ALREADY_REQUESTED'
+  /** The seat chain already has an open plan-switch request replacing it (SPEC §3.5, AC-10). */
+  | 'SWITCH_PENDING';
 
 /** The window of the renewal is not open yet (`BR-MF1-08a`): it opens `windowDays` days before the approved end, on `opensOn`. */
 export class RenewalWindowNotOpenError extends Error {

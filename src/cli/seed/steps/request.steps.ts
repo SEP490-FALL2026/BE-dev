@@ -89,6 +89,31 @@ async function submitTicket(ctx: DemoRunContext, scenario: DemoRequestScenario):
   return (await ctx.api.call<{ request: RequestWire }>(requester, 'GET', `/access-requests/${id}`)).request;
 }
 
+async function resolveSwitchFromAssignmentId(
+  ctx: DemoRunContext,
+  requester: string,
+  planId: string | undefined,
+  scenario: DemoRequestScenario,
+): Promise<string | undefined> {
+  if (!scenario.switchFrom) return undefined;
+  const source = ctx.fixture.requests.find((candidate) => candidate.key === scenario.switchFrom && !candidate.phase);
+  const sourcePlanId = ctx.ids.plans.get(source?.plan ?? '');
+  if (!sourcePlanId || !planId) {
+    throw new Error(`The switch source ${scenario.switchFrom} for ${scenario.key} has no plan id`);
+  }
+  const data = await ctx.api.call<{ preview?: { otherPlansHeld?: { assignmentId: string; planId: string }[] } }>(
+    requester,
+    'POST',
+    '/access-requests/preview',
+    { planId },
+  );
+  const match = data.preview?.otherPlansHeld?.find((item) => item.planId === sourcePlanId);
+  if (!match) {
+    throw new Error(`The switch source ${scenario.switchFrom} for ${scenario.key} is not held in preview`);
+  }
+  return match.assignmentId;
+}
+
 async function submit(ctx: DemoRunContext, scenario: DemoRequestScenario): Promise<RequestWire> {
   if (scenario.ticket) return submitTicket(ctx, scenario);
   const requester = await as(ctx, scenario.requester);
@@ -111,9 +136,11 @@ async function submit(ctx: DemoRunContext, scenario: DemoRequestScenario): Promi
       ...termBody(scenario.termMonths),
     });
   } else {
+    const switchFromAssignmentId = await resolveSwitchFromAssignmentId(ctx, requester, planId, scenario);
     created = await ctx.api.call(requester, 'POST', '/access-requests', {
       planId,
       businessReason: text,
+      ...(switchFromAssignmentId ? { switchFromAssignmentId } : {}),
       ...termBody(scenario.termMonths),
     });
   }
@@ -240,6 +267,7 @@ export function requestSteps(scenarios: readonly DemoRequestScenario[]): DemoSte
       'budget.year',
       ...BASE_NEEDS,
       ...(scenario.phase && scenario.phase > 1 ? [`requests.${scenario.key}`] : []),
+      ...(scenario.switchFrom ? [`requests.${scenario.switchFrom}`] : []),
       // A request closed because its beneficiary left waits for the departure to be recorded.
       ...(scenario.target === 'CANCELLED' ? ['personnel.abrupt-departure'] : []),
     ],

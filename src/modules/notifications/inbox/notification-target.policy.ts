@@ -54,6 +54,8 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
     by: 'audience',
     cases: { SUPER_ADMIN: route('departmentItSubstituteList') },
   },
+  PLAN_SWITCH_OLD_PLAN_REVOKING: null,
+  PLAN_SWITCH_MANUAL_REVOKE: route('accessRequestGet', { id: 'requestId' }),
   REQUEST_RESERVE_CONFIRMATION_NEEDED: route('budgetCheckGet', { id: 'subject' }),
   RETURN_REQUESTED: route('returnRequestGet', { id: 'subject' }),
   RETURN_COMPLETED: route('returnRequestGet', { id: 'subject' }),

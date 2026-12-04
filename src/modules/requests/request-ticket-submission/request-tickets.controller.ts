@@ -58,7 +58,7 @@ export class RequestTicketsController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'Invalid input shape (VALIDATION_ERROR), more than 6 items (REQUEST_TICKET.TOO_MANY_ITEMS), an ineligible party such as a spending approver (REQUEST_PARTY.INELIGIBLE), or at least one refused item (REQUEST_TICKET.ITEMS_REFUSED). Nothing is written.',
+        'Invalid input shape (VALIDATION_ERROR), more than 6 items (REQUEST_TICKET.TOO_MANY_ITEMS), an ineligible party such as a spending approver (REQUEST_PARTY.INELIGIBLE), or at least one refused item (REQUEST_TICKET.ITEMS_REFUSED, including GH-4 item reasons HOLDS_OTHER_PLAN, OTHER_PLAN_REQUEST_OPEN, SWITCH_SOURCE_INVALID with details.reason, SWITCH_SOURCE_BUSY, and DUPLICATE_APPLICATION_IN_TICKET with duplicateOfPosition). Nothing is written.',
       examples: [
         VALIDATION_EXAMPLE,
         TICKET_EXAMPLES.TOO_MANY_ITEMS,

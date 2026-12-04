@@ -7,12 +7,16 @@ import { accessRequestAuditEvent } from '../access-request/access-request-audit-
 import {
   AccessRequestAlreadyHoldsAccessError,
   AccessRequestApplicationRetiredError,
+  AccessRequestHoldsOtherPlanError,
   AccessRequestNotDraftError,
   AccessRequestNotFoundError,
   AccessRequestNotPriceableError,
+  AccessRequestOtherPlanRequestOpenError,
   AccessRequestPlanBoundToDeviceError,
   AccessRequestPlanNotFoundError,
   AccessRequestSuperAdminCannotRequestError,
+  AccessRequestSwitchSourceBusyError,
+  AccessRequestSwitchSourceInvalidError,
   AccessRequestTermRefusedError,
 } from '../access-request/access-request.errors';
 import { mayRequest } from '../access-request/access-request.policy';
@@ -74,15 +78,26 @@ export interface ItemFacts {
 export type ItemRefusalError =
   | AccessRequestAlreadyHoldsAccessError
   | AccessRequestApplicationRetiredError
+  | AccessRequestHoldsOtherPlanError
   | AccessRequestNotPriceableError
+  | AccessRequestOtherPlanRequestOpenError
   | AccessRequestPlanBoundToDeviceError
   | AccessRequestPlanNotFoundError
+  | AccessRequestSwitchSourceBusyError
+  | AccessRequestSwitchSourceInvalidError
   | AccessRequestTermRefusedError;
 
 export type ItemCheck = { ok: true; facts: ItemFacts } | { ok: false; error: ItemRefusalError };
 
+const isGh4Refusal = (error: unknown): boolean =>
+  error instanceof AccessRequestHoldsOtherPlanError ||
+  error instanceof AccessRequestOtherPlanRequestOpenError ||
+  error instanceof AccessRequestSwitchSourceInvalidError ||
+  error instanceof AccessRequestSwitchSourceBusyError;
+
 function isItemRefusal(error: unknown): error is ItemRefusalError {
   return (
+    isGh4Refusal(error) ||
     error instanceof AccessRequestAlreadyHoldsAccessError ||
     error instanceof AccessRequestApplicationRetiredError ||
     error instanceof AccessRequestNotPriceableError ||
@@ -221,6 +236,15 @@ export class AccessRequestService {
     // Ticket precheck refuses non-paid plans (`NOT_PAID_IN_CATALOG`) before `HAS_ACCESS` or term checks.
     if (party.mode === 'TICKET' && assessed.policy.branch !== 'PAID_IN_CATALOG') return assessed;
     this.requireNotHeld(assessed, options.toleratedSeatId);
+    // GH-4 (plan-switch): late renewals (`toleratedSeatId`) ask for the same plan and bypass GH-4 (REVIEW L-4, AC-19).
+    if (!options.toleratedSeatId) {
+      await this.sender.assertGh4(tx, {
+        employeeId: actor.employeeId,
+        planId: body.planId,
+        today: assessed.today,
+        switchFromAssignmentId: body.switchFromAssignmentId ?? null,
+      });
+    }
     if (assessed.termRefusal !== null) {
       throw new AccessRequestTermRefusedError(
         assessed.termRefusal,

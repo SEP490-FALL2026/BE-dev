@@ -203,6 +203,15 @@ export const REQUESTS_SPEND_ERROR_MESSAGES: Readonly<Record<string, UserMessageE
     en: 'Only the holder of the assignment may request renewal.',
     rawEnDefaults: ['The renewal is refused: NOT_HOLDER.'],
   },
+  'RENEWAL_REQUEST.SWITCH_PENDING': {
+    vi: 'Quyền sử dụng này đang có yêu cầu đổi gói đang mở nên không thể gửi yêu cầu gia hạn.',
+    en: 'This seat already has an open plan-switch request and cannot be renewed.',
+    rawEnDefaults: ['The renewal is refused: SWITCH_PENDING.'],
+  },
+  'PROVISIONING.SWITCH_SAME_SUBSCRIPTION': {
+    vi: 'Đổi loại seat trong cùng thuê bao chưa được hỗ trợ: vui lòng thu hồi gói cũ trước rồi cấp gói mới.',
+    en: 'Switching seat types within the same subscription is not supported yet: revoke the old plan first, then grant.',
+  },
   'RENEWAL_REQUEST.WINDOW_NOT_OPEN': {
     vi: 'Chưa đến cửa sổ thời gian cho phép gửi yêu cầu gia hạn.',
     en: 'The renewal can only be sent once its renewal window opens.',

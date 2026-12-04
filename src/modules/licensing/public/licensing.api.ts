@@ -332,4 +332,24 @@ export class LicensingApi {
   freeSeatsOfPlans(planIds: readonly string[], today: BusinessDate) {
     return this.sharedPool.stockOfPlans(planIds, today);
   }
+
+  /** Whether the assignment has a GRANT task still open (not COMPLETED, CANCELLED, or CLOSED_FAILED). */
+  hasPendingGrantTask(tx: DbTx, assignmentId: string): Promise<boolean> {
+    return this.revocationView.hasPendingGrantTask(tx, assignmentId);
+  }
+
+  /** Which of these assignments currently have a live revocation task. */
+  listLiveRevocationAssignmentIds(tx: DbTx, assignmentIds: readonly string[]): Promise<Set<string>> {
+    return this.revocationView.liveRevocationAssignmentIds(tx, assignmentIds);
+  }
+
+  /** Looks up assignments by id in one statement. */
+  findAssignmentsByIds(ids: readonly string[], tx?: DbTx): Promise<AssignmentRecord[]> {
+    return this.assignments.findByIds(ids, tx);
+  }
+
+  /** Forward chain lookup for the last open (`valid_until IS NULL`) personal assignment of `employeeId` starting at `assignmentId`. */
+  liveSuccessorOf(tx: DbTx, assignmentId: string, employeeId: string): Promise<string | null> {
+    return this.revocationView.liveSuccessorOf(tx, assignmentId, employeeId);
+  }
 }

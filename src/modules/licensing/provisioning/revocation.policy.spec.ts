@@ -42,8 +42,9 @@ describe('the source of a revocation (US-07-05 AC-3, AC-11)', () => {
     expect(problemOf(() => assertRevocationSource(source))).toBe('SOURCE_REQUIRED');
   });
 
-  it('accepts each of the fourteen sources and no other', () => {
-    expect(REVOCATION_SOURCES).toHaveLength(14);
+  it('accepts each of the fifteen sources (including PLAN_SWITCH) and no other', () => {
+    expect(REVOCATION_SOURCES).toHaveLength(15);
+    expect(REVOCATION_SOURCES).toContain('PLAN_SWITCH');
     for (const source of REVOCATION_SOURCES) expect(assertRevocationSource(source)).toBe(source);
   });
 });

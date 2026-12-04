@@ -54,6 +54,8 @@ export const SHARED_DEMO_V5_REQUEST_STATES: Record<string, string> = {
   // ENG6 leaves suddenly (MF-2) and ITO1 transfers today (MF-3): R51 is complete, R53 was closed by the system when the transfer took effect. R52 is not here: see below.
   R51: 'COMPLETED',
   R53: 'CANCELLED',
+  R54: 'COMPLETED',
+  R55: 'COMPLETED',
   G01: 'COMPLETED',
   G02: 'AWAITING_SPEND_SUBMISSION',
   G03: 'AWAITING_SPEND_DECISION',

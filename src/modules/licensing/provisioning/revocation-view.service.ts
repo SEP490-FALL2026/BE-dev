@@ -172,4 +172,16 @@ export class RevocationViewService {
   transferIdsWithFailedRevocation(transferIds: readonly string[], tx?: DbTx): Promise<Set<string>> {
     return this.reads.listTransferIdsWithFailedRevocation(transferIds, tx);
   }
+
+  hasPendingGrantTask(tx: DbTx, assignmentId: string): Promise<boolean> {
+    return this.reads.hasPendingGrantTask(tx, assignmentId);
+  }
+
+  liveRevocationAssignmentIds(tx: DbTx, assignmentIds: readonly string[]): Promise<Set<string>> {
+    return this.reads.liveRevocationAssignmentIds(tx, assignmentIds);
+  }
+
+  liveSuccessorOf(tx: DbTx, assignmentId: string, employeeId: string): Promise<string | null> {
+    return this.chains.liveSuccessorOf(tx, assignmentId, employeeId);
+  }
 }

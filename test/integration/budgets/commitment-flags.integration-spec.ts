@@ -20,12 +20,11 @@ describe('W5a M2 commitment flags (PostgreSQL; no AI)', () => {
     await h.start();
     await h.withApprover();
     planId = await h.planOf(await h.subscription(100));
-    const plan = await db().plan.findUniqueOrThrow({ where: { id: planId } });
-    heldPlanId = (
-      await db().plan.create({
-        data: { ...plan, id: randomUUID(), name: 'W5a flagged editor', normalizedName: 'w5a flagged editor' },
-      })
-    ).id;
+    heldPlanId = await h.plan('K2');
+    await db().plan.update({
+      where: { id: heldPlanId },
+      data: { name: 'W5a flagged editor', normalizedName: 'w5a flagged editor' },
+    });
     await h.groupTogether([planId, heldPlanId]);
   }, 300_000);
   afterAll(() => h.stop());

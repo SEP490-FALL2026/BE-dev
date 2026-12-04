@@ -105,6 +105,10 @@ export class RenewalRequestService {
     if (problem || facts.expectedEndDate === null) {
       throw new RenewalRequestRefusedError('ASSIGNMENT_NOT_RENEWABLE', problem ?? 'NO_END_DATE');
     }
+    const pendingSwitchId = await this.seatFacts.findPendingSwitchRequestId(tx, body.assignmentId);
+    if (pendingSwitchId !== null) {
+      throw new RenewalRequestRefusedError('SWITCH_PENDING', null, pendingSwitchId);
+    }
     return { facts, previousEnd: facts.expectedEndDate };
   }
 

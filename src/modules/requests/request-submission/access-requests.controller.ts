@@ -75,7 +75,7 @@ export class AccessRequestsController {
     {
       status: HttpStatus.CONFLICT,
       description:
-        'The application of the plan is retired (ACCESS_REQUEST.APPLICATION_RETIRED), the sender has not started working in a department yet (EMPLOYEE.NOT_STARTED), the sender belongs to no department (ACCESS_REQUEST.NO_DEPARTMENT), the department has no Cost Center in use yet (FINANCE.SETUP_INCOMPLETE) or the sender already holds a seat of the plan (ACCESS_REQUEST.ALREADY_HOLDS_ACCESS, with the seat in details). A request for new access is refused when the person already has one of the plan open (ACCESS_REQUEST.OPEN_REQUEST_EXISTS, details.requestId; GH-1, BR-MF1-01e).',
+        'The application of the plan is retired (ACCESS_REQUEST.APPLICATION_RETIRED), the sender has not started working in a department yet (EMPLOYEE.NOT_STARTED), the sender belongs to no department (ACCESS_REQUEST.NO_DEPARTMENT), the department has no Cost Center in use yet (FINANCE.SETUP_INCOMPLETE) or the sender already holds a seat of the plan (ACCESS_REQUEST.ALREADY_HOLDS_ACCESS, with the seat in details). A request for new access is refused when the person already has one of the plan open (ACCESS_REQUEST.OPEN_REQUEST_EXISTS, details.requestId; GH-1, BR-MF1-01e), holds another paid plan of the same application without naming it as switchFromAssignmentId (ACCESS_REQUEST.HOLDS_OTHER_PLAN, details.held; GH-4), already has an open request for another paid plan of the same application (ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN, details.requestId and details.planId; GH-4), or names a switch source already tied to an open renewal or plan-switch request (ACCESS_REQUEST.SWITCH_SOURCE_BUSY, details.reason and details.requestId).',
       examples: [
         EXAMPLES.APPLICATION_RETIRED,
         EXAMPLES.EMPLOYEE_NOT_STARTED,
@@ -83,17 +83,21 @@ export class AccessRequestsController {
         EXAMPLES.FINANCE_SETUP_INCOMPLETE,
         EXAMPLES.ALREADY_HOLDS_ACCESS,
         EXAMPLES.OPEN_REQUEST_EXISTS,
+        EXAMPLES.HOLDS_OTHER_PLAN,
+        EXAMPLES.OTHER_PLAN_REQUEST_OPEN,
+        EXAMPLES.SWITCH_SOURCE_BUSY,
       ],
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The form is incomplete or invalid (VALIDATION_ERROR): the reason and the term are required. The sender is the spending approver (REQUEST_PARTY.INELIGIBLE, with the sender in details.employeeIds). A device-bound plan cannot be requested through an access request (ACCESS_REQUEST.PLAN_BOUND_TO_DEVICE). A person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). The time of use follows the kind of the plan: 1 to 9 months for a plan bought by the month (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE, TERM_REQUIRED when none is given), 1 to 12 for the others, none for a plan bought once (ACCESS_REQUEST.TERM_NOT_ASKED); a contractor, a freelancer or an intern gives the months and never a right with no end (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED), and one whose contract ended before today gets no access (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Nothing is written.',
+        'The form is incomplete or invalid (VALIDATION_ERROR): the reason and the term are required. The sender is the spending approver (REQUEST_PARTY.INELIGIBLE, with the sender in details.employeeIds). A device-bound plan cannot be requested through an access request (ACCESS_REQUEST.PLAN_BOUND_TO_DEVICE). A switchFromAssignmentId that does not point to a switchable paid right held by the sender for another plan of the same application is refused (ACCESS_REQUEST.SWITCH_SOURCE_INVALID, details.reason: NOT_HELD, NOT_SAME_APPLICATION, SAME_PLAN, TYPE_NOT_SWITCHABLE, NOT_GRANTED, or ROLE_RIGHT). A person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). The time of use follows the kind of the plan: 1 to 9 months for a plan bought by the month (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE, TERM_REQUIRED when none is given), 1 to 12 for the others, none for a plan bought once (ACCESS_REQUEST.TERM_NOT_ASKED); a contractor, a freelancer or an intern gives the months and never a right with no end (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED), and one whose contract ended before today gets no access (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Nothing is written.',
       examples: [
         VALIDATION_EXAMPLE,
         EXAMPLES.PLAN_BOUND_TO_DEVICE,
         EXAMPLES.REQUEST_PARTY_INELIGIBLE,
         EXAMPLES.OPEN_LIMIT_REACHED,
+        EXAMPLES.SWITCH_SOURCE_INVALID,
         ...TERM_ERROR_EXAMPLES,
       ],
     },
@@ -165,14 +169,20 @@ export class AccessRequestsController {
     },
     {
       status: HttpStatus.CONFLICT,
-      description: 'The request is not waiting for revision (ACCESS_REQUEST.NOT_AWAITING_REVISION).',
-      examples: [EXAMPLES.NOT_AWAITING_REVISION],
+      description:
+        'The request is not waiting for revision (ACCESS_REQUEST.NOT_AWAITING_REVISION), or GH-4 now refuses resubmission because the requester holds another paid plan of the same application (ACCESS_REQUEST.HOLDS_OTHER_PLAN, details.held), has another open request for another paid plan of the same application (ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN, details.requestId and details.planId), or the switch source is busy (ACCESS_REQUEST.SWITCH_SOURCE_BUSY, details.reason and details.requestId).',
+      examples: [
+        EXAMPLES.NOT_AWAITING_REVISION,
+        EXAMPLES.HOLDS_OTHER_PLAN,
+        EXAMPLES.OTHER_PLAN_REQUEST_OPEN,
+        EXAMPLES.SWITCH_SOURCE_BUSY,
+      ],
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The id or body is invalid (VALIDATION_ERROR), or a reply note is required because the request was returned by a person and has not been answered yet (ACCESS_REQUEST.REPLY_NOTE_REQUIRED, details.returnedStepId).',
-      examples: [VALIDATION_EXAMPLE, EXAMPLES.REPLY_NOTE_REQUIRED],
+        'The id or body is invalid (VALIDATION_ERROR), a reply note is required because the request was returned by a person and has not been answered yet (ACCESS_REQUEST.REPLY_NOTE_REQUIRED, details.returnedStepId), or the stored switchFromAssignmentId is no longer valid (ACCESS_REQUEST.SWITCH_SOURCE_INVALID, details.reason).',
+      examples: [VALIDATION_EXAMPLE, EXAMPLES.REPLY_NOTE_REQUIRED, EXAMPLES.SWITCH_SOURCE_INVALID],
     },
   )
   async resubmit(

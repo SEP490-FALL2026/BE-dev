@@ -19,6 +19,7 @@ const STATUS: Record<RenewalRefusal, HttpStatus> = {
   ASSIGNMENT_NOT_FOUND: HttpStatus.NOT_FOUND,
   ASSIGNMENT_NOT_RENEWABLE: HttpStatus.CONFLICT,
   ALREADY_REQUESTED: HttpStatus.CONFLICT,
+  SWITCH_PENDING: HttpStatus.CONFLICT,
 };
 
 /** The reason a seat cannot be renewed, or the request that already waits (nothing when the error knows neither). */
@@ -61,6 +62,7 @@ export const RENEWAL_ERROR_EXAMPLES = {
   ASSIGNMENT_NOT_FOUND: example(new RenewalRequestRefusedError('ASSIGNMENT_NOT_FOUND')),
   ASSIGNMENT_NOT_RENEWABLE: example(new RenewalRequestRefusedError('ASSIGNMENT_NOT_RENEWABLE', 'NOT_OPEN')),
   ALREADY_REQUESTED: example(new RenewalRequestRefusedError('ALREADY_REQUESTED', null, '<request-id>')),
+  SWITCH_PENDING: example(new RenewalRequestRefusedError('SWITCH_PENDING', null, '<request-id>')),
   WINDOW_NOT_OPEN: example(new RenewalWindowNotOpenError('2026-12-01', 30)),
   APPLICATION_RETIRED: example(new AccessRequestApplicationRetiredError()),
   ALREADY_HOLDS_ACCESS: example(

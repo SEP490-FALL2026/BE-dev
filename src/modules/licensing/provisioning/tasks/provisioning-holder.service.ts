@@ -14,9 +14,13 @@ import {
   ProvisioningResponsibleNotInDepartmentError,
 } from '../../public/licensing.errors';
 import type { AssignmentHolder, ServiceAccountGrant } from '../../public/licensing.types';
+import { GrantRequestGateHook } from '../../public/licensing.extension-points';
+import { AssignmentChainRepo } from '../../seat-history/assignment-chain.repo';
 import { chooseAccount } from '../provisioning.policy';
 import { beneficiaryGrantRefusal } from './provisioning-grant.policy';
 import { ProvisioningTaskFrame } from '../provisioning-task-frame.service';
+import { ProvisioningTaskRepo } from '../provisioning-task.repo';
+import type { ProvisioningTaskRecord } from '../provisioning-task.types';
 
 /** The holder of the assignment of a grant, and whether the IT Admin who grants answers for it themselves (null: the rule does not apply). */
 export interface GrantHolder extends AssignmentHolder {
@@ -36,7 +40,24 @@ export class ProvisioningHolderService {
     private readonly frame: ProvisioningTaskFrame,
     private readonly requestParties: RequestPartyEligibilityApi,
     private readonly identity: IdentityAccessApi,
+    private readonly grants: GrantRequestGateHook,
+    private readonly chains: AssignmentChainRepo,
+    private readonly tasks: ProvisioningTaskRepo,
   ) {}
+
+  /**
+   * Lock-order preparation for `ProvisioningService.complete` (SPEC §3.3 R2-2):
+   * before the grant task is locked, if its request is a plan switch, lock employee (`FOR SHARE`) then the live
+   * revocation task of the old right (`FOR UPDATE`) so completion matches departure lock order.
+   */
+  async lockPlanSwitchSource(tx: DbTx, probe: ProvisioningTaskRecord): Promise<void> {
+    if (probe.kind !== 'GRANT' || !probe.requestId) return;
+    const switchSourceId = await this.grants.get().switchSourceOf(tx, probe.requestId);
+    if (!switchSourceId) return;
+    await this.holdBeneficiaryOfTask(tx, probe.assignment.employeeId);
+    const liveId = await this.chains.liveSuccessorOf(tx, switchSourceId, probe.assignment.employeeId);
+    if (liveId) await this.tasks.lockLiveRevocation(tx, liveId);
+  }
 
   /**
    * Holds the beneficiary employee `FOR SHARE` before locking the request,

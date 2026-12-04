@@ -18,6 +18,7 @@ export const REVOCATION_TASK_OPENED_SOURCES: ReadonlySet<RevocationSource> = new
   'RETURN',
   'MANAGER_NOT_NEEDED',
   'GHOST_SEAT',
+  'PLAN_SWITCH',
 ]);
 
 /** The task a seat did not have yet: manual, queued for the IT Admin in charge of the holder's department today. */

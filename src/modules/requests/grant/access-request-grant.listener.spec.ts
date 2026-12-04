@@ -102,6 +102,7 @@ function build(
       getValuesAt: jest.fn().mockResolvedValue([2]),
       getNonWorkingDates: jest.fn().mockResolvedValue(new Set()),
     } as unknown as OperatingParametersApi,
+    { afterGrantCompleted: jest.fn().mockResolvedValue(undefined) } as never,
   );
   const gate = new AccessRequestGrantGate(
     { lockById, setGrantOutcome } as unknown as AccessRequestRepo,

@@ -407,6 +407,10 @@ export const CODE_LABELS = {
         vi: 'trưởng phòng quyết thu hồi chỗ ít được sử dụng',
         en: 'the head decided to reclaim a rarely used seat',
       },
+      PLAN_SWITCH: {
+        vi: 'đổi gói cùng ứng dụng',
+        en: 'switching to another plan of the same application',
+      },
     },
   },
 } satisfies Partial<Record<InAppNotificationCode, LabelsByKey>>;

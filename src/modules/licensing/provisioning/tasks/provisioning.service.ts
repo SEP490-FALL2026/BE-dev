@@ -173,7 +173,7 @@ export class ProvisioningService {
     },
   ): Promise<TaskView> {
     const task = await this.frame.work(actor, id, {
-      beforeLock: null,
+      beforeLock: (tx, probe) => this.holders.lockPlanSwitchSource(tx, probe),
       check: (locked) => {
         assertNotRevocationTask(locked.kind);
         nextStatus(locked.status, 'COMPLETE', locked.channel);

@@ -1,138 +1,14 @@
-import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import type { DbTx } from '../../src/infrastructure/database/transaction-runner';
 import { LicensingApi } from '../../src/modules/licensing/public/licensing.api';
-import {
-  GrantRequestGateHook,
-  type GrantRequestGate,
-} from '../../src/modules/licensing/public/licensing.extension-points';
-import type {
-  GrantOutcome,
-  GrantRequestAnswer,
-  ProvisioningFailureKind,
-} from '../../src/modules/licensing/public/licensing.types';
+import { GrantRequestGateHook } from '../../src/modules/licensing/public/licensing.extension-points';
+import type { ProvisioningFailureKind } from '../../src/modules/licensing/public/licensing.types';
 import type { ApiAccount } from './api-accounts';
 import { buildActivatedAccount } from './builders/account.builder';
 import { createDepartment, enterEmployee } from './builders/organization.builder';
 import { activeEvidencePools, EvidencePool, type EvidenceFixturePurpose } from './evidence-file';
-import { StandInGrantRequestGateHook } from './grant-gate-stand-in';
+import { FakeGrantGate, StandInGrantRequestGateHook } from './grant-gate-stand-in';
 import { realRequestId, seatsBought, secondWorkspaceFor, type RealRequestState } from './provisioning-real-requests';
 import { SeatHarness } from './seat-baseline-harness';
-
-/** What the module of requests will answer, as the test decides: the request by id, and what it may be granted for. */
-export class FakeGrantGate implements GrantRequestGate {
-  private readonly answers = new Map<string, GrantRequestAnswer>();
-
-  /** The department a request is of unless the test names one: the department of the seeded installation (set when the harness starts). */
-  defaultDepartmentId = '';
-
-  /** The requests that share one lock, as the persons of one request for a group do: the lock the real gate takes on the request row. */
-  private readonly lockKeys = new Map<string, string>();
-
-  /** Makes these requests one request for the locks: whoever touches one of them waits for whoever holds the lock of any of them. */
-  shareLock(key: string, ...requestIds: string[]): void {
-    for (const requestId of requestIds) this.lockKeys.set(requestId, key);
-  }
-
-  private async lock(tx: DbTx, requestId: string): Promise<void> {
-    const key = this.lockKeys.get(requestId);
-    if (key !== undefined) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
-  }
-
-  check(requestId: string): Promise<GrantRequestAnswer> {
-    return Promise.resolve(this.answers.get(requestId) ?? { status: 'NOT_FOUND' });
-  }
-
-  /** What licensing told this gate about how a request ended, in order. */
-  readonly outcomes: { requestId: string; outcome: GrantOutcome }[] = [];
-
-  async claimForGrant(tx: DbTx, requestId: string): Promise<GrantRequestAnswer> {
-    await this.lock(tx, requestId);
-
-    return this.check(requestId);
-  }
-
-  isWithdrawing(): Promise<boolean> {
-    return Promise.resolve(false);
-  }
-
-  reportExtended(): Promise<void> {
-    return Promise.resolve();
-  }
-
-  reportExtensionFailed(): Promise<void> {
-    return Promise.resolve();
-  }
-
-  reportRightReplaced(): Promise<void> {
-    return Promise.resolve();
-  }
-
-  reportCancelled(): Promise<boolean> {
-    return Promise.resolve(false);
-  }
-
-  async reportOutcome(tx: DbTx, requestId: string, outcome: GrantOutcome): Promise<void> {
-    await this.lock(tx, requestId);
-    this.outcomes.push({ requestId, outcome });
-  }
-
-  checkSeatPurchaseItems(
-    _tx: DbTx,
-    items: readonly { requestId: string; beneficiaryEmployeeId: string }[],
-    expectedPlanId: string,
-  ): Promise<Set<string>> {
-    const valid = new Set<string>();
-    for (const item of items) {
-      const answer = this.answers.get(item.requestId);
-      if (
-        answer?.status === 'GRANTABLE' &&
-        answer.planId === expectedPlanId &&
-        answer.employeeId === item.beneficiaryEmployeeId
-      ) {
-        valid.add(`${item.requestId}:${item.beneficiaryEmployeeId}`);
-      }
-    }
-
-    return Promise.resolve(valid);
-  }
-
-  reservedForRequestLots(): Promise<Map<string, { beneficiaries: number; chargedExcess: number }>> {
-    return Promise.resolve(new Map<string, { beneficiaries: number; chargedExcess: number }>());
-  }
-
-  hasLotCharges(): Promise<boolean> {
-    return Promise.resolve(false);
-  }
-
-  /** A request that is approved enough and not ended, for this person and plan, of this department (the seed one by default). */
-  grantable(
-    employeeId: string,
-    planId: string,
-    departmentId: string = this.defaultDepartmentId,
-    requestId?: string,
-  ): string {
-    return this.answer(
-      {
-        status: 'GRANTABLE',
-        seat: 'PERSONAL',
-        employeeId,
-        planId,
-        departmentId,
-        expectedEndDate: null,
-        termMonths: 6,
-        termBound: true,
-      },
-      requestId,
-    );
-  }
-
-  answer(answer: GrantRequestAnswer, id: string = randomUUID()): string {
-    this.answers.set(id, answer);
-
-    return id;
-  }
-}
 
 export interface TaskWire {
   id: string;

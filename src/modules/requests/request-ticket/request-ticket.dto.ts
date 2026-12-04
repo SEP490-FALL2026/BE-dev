@@ -33,9 +33,14 @@ export const TICKET_ITEM_REASONS = [
   'NOT_PRICEABLE',
   'NOT_PAID_IN_CATALOG',
   'HAS_ACCESS',
+  'HOLDS_OTHER_PLAN',
+  'OTHER_PLAN_REQUEST_OPEN',
+  'SWITCH_SOURCE_INVALID',
+  'SWITCH_SOURCE_BUSY',
   ...TERM_REFUSAL_REASONS,
   'HAS_OPEN_REQUEST',
   'DUPLICATE_IN_TICKET',
+  'DUPLICATE_APPLICATION_IN_TICKET',
   'OPEN_LIMIT_REACHED',
 ] as const;
 
@@ -54,6 +59,18 @@ export const ticketItemRefusalSchema = z.strictObject({
     description:
       'Plan provisioning type on a refusal; K3 only appears for existing legacy records created before it was retired.',
   }),
+  details: z
+    .strictObject({
+      reason: z.enum([
+        'NOT_HELD',
+        'NOT_SAME_APPLICATION',
+        'SAME_PLAN',
+        'TYPE_NOT_SWITCHABLE',
+        'NOT_GRANTED',
+        'ROLE_RIGHT',
+      ]),
+    })
+    .optional(),
 });
 
 export const ticketRefSchema = z.strictObject({

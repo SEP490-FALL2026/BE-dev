@@ -45,7 +45,7 @@ const EXPECTED_COUNTS = {
     AWAITING_SPEND_DECISION: 4,
     AWAITING_EXECUTION: 5,
     EXECUTING: 2,
-    COMPLETED: 9,
+    COMPLETED: 11,
     REJECTED: 2,
     WITHDRAWN: 2,
     FAILED: 2,
@@ -101,7 +101,7 @@ const EXPECTED_COUNTS = {
     'G4:CLOSED': 1,
     'G4:RECLAIM_DECIDED': 1,
   },
-  seatStates: { ACTIVE: 8, INACTIVE: 5, NO_DATA: 15, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 6, EXCLUDED: 20 },
+  seatStates: { ACTIVE: 8, INACTIVE: 5, NO_DATA: 15, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 6, EXCLUDED: 22 },
   vendorAccountReview: { 'COLLECTOR_UNLISTED:OPEN': 1, 'NO_ASSIGNMENT:OPEN': 1, 'UNMATCHED_IDENTITY:OPEN': 1 },
   collectedUsageByTool: { CODEX: 2 },
   // S4 (SEED-TABLE §3.12, §3.14) + invoice-one-touch S1 + pre-demo pass 1: 13 invoices; W9-INV-13 deliberately differs in quantity.

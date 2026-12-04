@@ -126,6 +126,8 @@ export interface NewAccessRequest {
   limitExemption?: LimitExemption | null;
   /** The old right of the person, held from before a transfer, that this request replaces (R-49): only beside the exemption of the grace. */
   replacesAssignmentId?: string | null;
+  /** Plan switch (GH-4): the open right of another K1/K2 plan of the same application that this GRANT request replaces. */
+  switchFromAssignmentId?: string | null;
   /**
    * The draft this request is made from: the row of the draft becomes the request, so it is the same request from the
    * day it was saved. Absent for a request written new. The caller holds the lock of the draft (`RequestDraftRepo.lock`).
@@ -208,6 +210,8 @@ export interface AccessRequestRecord {
   routing?: import('./routing.policy').RequestRouting;
   /** Why the request was left out of GH-1/GH-2 when it was sent (`QĐ-110q`: `TRANSFER_GRACE`); null (or absent) when it was not. */
   limitExemption?: LimitExemption | null;
+  /** Plan switch (GH-4): the open right of another K1/K2 plan of the same application that this GRANT request replaces. */
+  switchFromAssignmentId?: string | null;
   /** The old right of the person this request replaces (R-49); internal, never on the wire. */
   replacesAssignmentId?: string | null;
   oneStepBlockedReason?: 'PRICE_MISSING' | null;

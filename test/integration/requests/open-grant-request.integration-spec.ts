@@ -148,12 +148,12 @@ describe('the Request of a person for the software of a case outside the process
     const sibling = await declarePlan(h.ctx, h.it1.accessToken, {
       applicationId: paid.applicationId,
       name: h.unique('Plan'),
-      provisioningType: 'K2',
+      provisioningType: 'K4',
       pricingModel: 'PER_SEAT',
       controlLevel: 'FULL',
     });
-    const first = await sentBy(who);
-    const second = await sentBy(who, { planId: sibling, applicationId: paid.applicationId });
+    const first = (await h.sent(who, sibling, { termMonths: null })).id;
+    const second = await sentBy(who);
     await stateOf(second, 'AWAITING_SPEND_DECISION');
     const waiting = await sentBy(near);
 

@@ -5,6 +5,7 @@ import { EmployeeNotStartedError, FinanceSetupIncompleteError } from '../../orga
 import {
   AccessRequestAlreadyHoldsAccessError,
   AccessRequestApplicationRetiredError,
+  AccessRequestHoldsOtherPlanError,
   AccessRequestNoDepartmentError,
   AccessRequestNotPriceableError,
   AccessRequestOpenLimitReachedError,
@@ -14,6 +15,7 @@ import {
   AccessRequestSuperAdminCannotRequestError,
   AccessRequestTermRefusedError,
 } from '../access-request/access-request.errors';
+import { RequestPartyIneligibleError } from '../../identity-access/public/request-party.errors';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import { AccessRequestService } from './access-request.service';
 
@@ -39,6 +41,7 @@ const termRefusals: TermRefusal[] = [
 
 function build() {
   const assessed = {
+    today: '2026-06-01',
     unit: { departmentId: 'dept', costCenter: { id: 'cc' } },
     policy: { branch: 'PAID_IN_CATALOG', version: 1, slaWorkingDays: 2, chain: ['NEED', 'SPEND_APPROVAL'] },
     pricing: { status: 'COMPUTED', amount: { amountMinor: 200n, currency: 'VND' }, budgetYear: 2026 },
@@ -57,7 +60,10 @@ function build() {
   };
   const routing = { start: jest.fn() };
   const runner = { run: (work: (client: DbTx) => unknown) => work(tx) };
-  const sender = { lockEligible: jest.fn().mockResolvedValue({ organizationId: 'organization' }) };
+  const sender = {
+    lockEligible: jest.fn().mockResolvedValue({ organizationId: 'organization' }),
+    assertGh4: jest.fn().mockResolvedValue(undefined),
+  };
   const assessment = {
     settings: jest.fn().mockResolvedValue({ slaWorkingDays: 2 }),
     assess: jest.fn().mockResolvedValue(assessed),
@@ -167,6 +173,51 @@ describe('AccessRequestService single submission', () => {
       tx,
       expect.objectContaining({ branch: 'INTERNAL_FREE', costCenterId: null }),
     );
+  });
+
+  it('AC-1: refuses HOLDS_OTHER_PLAN before limits check when holding another plan without switchFromAssignmentId', async () => {
+    const f = build();
+    f.sender.assertGh4.mockRejectedValue(
+      new AccessRequestHoldsOtherPlanError([
+        { assignmentId: 'asg-plus', planId: 'plan-plus', planName: 'ChatGPT Plus' },
+      ]),
+    );
+
+    await expect(f.service.submit(actor, body)).rejects.toBeInstanceOf(AccessRequestHoldsOtherPlanError);
+    expect(f.limits.requireForOne).not.toHaveBeenCalled();
+    expect(f.repo.insert).not.toHaveBeenCalled();
+  });
+
+  it('AC-2: persists switchFromAssignmentId, audits it, and still checks GH-2 limits', async () => {
+    const f = build();
+    const switchFromAssignmentId = '11111111-1111-4111-8111-111111111111';
+
+    await expect(f.service.submit(actor, { ...body, switchFromAssignmentId })).resolves.toBe(f.stored);
+    expect(f.sender.assertGh4).toHaveBeenCalledWith(tx, expect.objectContaining({ switchFromAssignmentId }));
+    expect(f.limits.requireForOne).toHaveBeenCalledTimes(1);
+    expect(f.repo.insert).toHaveBeenCalledWith(tx, expect.objectContaining({ switchFromAssignmentId }));
+    expect(f.audit.record).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        action: 'ACCESS_REQUEST.SUBMITTED',
+        after: expect.objectContaining({ switchFromAssignmentId }) as unknown,
+      }),
+    );
+  });
+
+  it('AC-18 (SPEC 2.2): refuses Spending Approver via RequestPartyIneligibleError before GH-4', async () => {
+    const f = build();
+    f.sender.lockEligible.mockRejectedValue(
+      new RequestPartyIneligibleError({ reason: 'SPENDING_APPROVER', party: 'REQUESTER', employeeIds: ['approver'] }),
+    );
+    await expect(f.service.submit(actor, body)).rejects.toBeInstanceOf(RequestPartyIneligibleError);
+    expect(f.sender.assertGh4).not.toHaveBeenCalled();
+  });
+
+  it('AC-19: skips GH-4 for late renewal redirects (toleratedSeatId present)', async () => {
+    const f = build();
+    await expect(f.service.submit(actor, body, { toleratedSeatId: 'asg-old' })).resolves.toBe(f.stored);
+    expect(f.sender.assertGh4).not.toHaveBeenCalled();
   });
 });
 

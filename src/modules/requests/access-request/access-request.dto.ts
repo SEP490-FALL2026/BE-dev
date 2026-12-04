@@ -38,6 +38,7 @@ export const submitBodySchema = z.strictObject({
   planId: z.uuid(),
   businessReason: z.string().trim().min(1).max(REASON_MAX_LENGTH),
   termMonths: termMonthsSchema.optional(),
+  switchFromAssignmentId: z.uuid().optional(),
 });
 /**
  * The decision of the need step: a refusal gives its reason (`BR-07.5`), and nothing else is accepted: there is no signature or certificate to attach
@@ -200,6 +201,22 @@ export const requestStateSchema = z.enum([
   'CANCELLED',
 ]);
 
+export const planSwitchViewSchema = z
+  .strictObject({
+    fromAssignmentId: z.uuid(),
+    fromPlan: z.strictObject({ id: z.uuid(), name: z.string() }),
+    fromProvisioningType: z
+      .enum(['K1', 'K2', 'K3', 'K4', 'K5'])
+      .describe(
+        'Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired.',
+      ),
+    fromMonthlyPrice: moneySchema.nullable(),
+    fromPaidThroughOn: z.string().nullable(),
+    outcome: z.enum(['REVOKE_AFTER_GRANT', 'NOTHING_TO_REVOKE', 'NOT_REVOKED']).nullable(),
+    revocationTaskId: z.uuid().nullable(),
+  })
+  .nullable();
+
 export const requestSchema = z.strictObject({
   id: z.uuid(),
   type: z
@@ -268,6 +285,8 @@ export const requestSchema = z.strictObject({
     .nullable(),
   /** Why the request was left out of the count of the limits when it was sent (`TRANSFER_GRACE` is not left out of the duplicate of GH-1); null for every other request (P10, `QĐ-110q`). */
   limitExemption: limitExemptionSchema.nullable(),
+  /** Plan-switch context when this GRANT request replaces an existing K1/K2 seat of the same application (SPEC §5). */
+  planSwitch: planSwitchViewSchema,
   /**
    * What a request for the renewal of a right adds: the seat it renews, the end it had, the end it asks for, the months the right
    * would run on without a break and, once approved, the record that follows the old one. Null for any other request.

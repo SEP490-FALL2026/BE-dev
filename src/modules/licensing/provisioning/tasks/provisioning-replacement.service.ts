@@ -3,8 +3,9 @@ import type { BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { SeatTarget } from '../../../catalog/public/catalog.types';
+import { AssignmentChainRepo } from '../../seat-history/assignment-chain.repo';
 import { AssignmentService } from '../../assignment/assignment.service';
-import { AssignmentConflictError } from '../../public/licensing.errors';
+import { AssignmentConflictError, ProvisioningSwitchSameSubscriptionError } from '../../public/licensing.errors';
 import { GrantRequestGateHook } from '../../public/licensing.extension-points';
 import { NO_LONGER_APPLIES, type GrantRequestAnswer } from '../../public/licensing.types';
 import { ProvisioningTaskReasonRepo } from '../provisioning-task-reason.repo';
@@ -25,7 +26,49 @@ export class ProvisioningReplacementService {
     private readonly withdrawals: ForRevocationWithdrawalService,
     private readonly assignments: AssignmentService,
     private readonly gate: GrantRequestGateHook,
+    private readonly chains: AssignmentChainRepo,
   ) {}
+
+  /**
+   * Plan-switch same-subscription guard (Owner Q-6, SPEC §3.4, R2-5): refuses granting on any subscription
+   * still held from `today` by any assignment in the forward chain of `switchFromAssignmentId`.
+   */
+  assertNotSameSwitchSubscriptionForClaim(
+    tx: DbTx,
+    claimed: Extract<GrantRequestAnswer, { status: 'GRANTABLE' }>,
+    target: SeatTarget,
+    today: BusinessDate,
+  ): Promise<void> {
+    if (claimed.seat !== 'PERSONAL' || !claimed.switchFromAssignmentId || !target.subscriptionId) {
+      return Promise.resolve();
+    }
+    return this.assertNotSameSwitchSubscription(tx, {
+      switchFromAssignmentId: claimed.switchFromAssignmentId,
+      employeeId: claimed.employeeId,
+      targetSubscriptionId: target.subscriptionId,
+      today,
+    });
+  }
+
+  async assertNotSameSwitchSubscription(
+    tx: DbTx,
+    input: {
+      switchFromAssignmentId: string;
+      employeeId: string;
+      targetSubscriptionId: string;
+      today: BusinessDate;
+    },
+  ): Promise<void> {
+    const heldSubs = await this.chains.forwardSubscriptionsHeldFrom(
+      tx,
+      input.switchFromAssignmentId,
+      input.employeeId,
+      input.today,
+    );
+    if (heldSubs.includes(input.targetSubscriptionId)) {
+      throw new ProvisioningSwitchSameSubscriptionError(input.targetSubscriptionId, input.switchFromAssignmentId);
+    }
+  }
 
   lockLiveRevocation(tx: DbTx, assignmentId: string): Promise<ProvisioningTaskRecord | null> {
     return this.tasks.lockLiveRevocation(tx, assignmentId);

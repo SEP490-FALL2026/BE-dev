@@ -3,10 +3,12 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { RequestPartyEligibilityApi } from '../../identity-access/public/request-party-eligibility.api';
 import { AssignmentNotFoundError } from '../../licensing/public/licensing.errors';
 import { LicensingRenewalApi } from '../../licensing/public/licensing-renewal.api';
+import { LicensingApi } from '../../licensing/public/licensing.api';
 import type { AssignmentFacts } from '../../licensing/public/licensing-renewal.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import type { BusinessDate } from '../../../core/business-date';
+import { RequestLimitsRepo } from '../request-limits/request-limits.repo';
 import { RenewalRequestRefusedError } from './renewal-request.errors';
 
 /**
@@ -21,7 +23,22 @@ export class RenewalSeatFactsService {
     private readonly organizationReads: OrganizationReadApi,
     private readonly requestParties: RequestPartyEligibilityApi,
     private readonly parameters: OperatingParametersApi,
+    private readonly licensing: LicensingApi,
+    private readonly limitsRepo: RequestLimitsRepo,
   ) {}
+
+  /** Returns the id of an open plan-switch GRANT request replacing any assignment in the chain of `assignmentId`, or null. */
+  async findPendingSwitchRequestId(tx: DbTx, assignmentId: string): Promise<string | null> {
+    const [chain] = await this.licensing.listRightChainsOf(tx, [assignmentId]);
+    const chainIds = chain?.chainAssignmentIds ?? [assignmentId];
+    const openSwitches = await this.limitsRepo.openSwitchRequestsOf(tx, chainIds);
+    for (const id of chainIds) {
+      const requestId = openSwitches.get(id);
+      if (requestId) return requestId;
+    }
+
+    return null;
+  }
 
   /**
    * The days of the window of the renewal of the right ending on `previousEnd` (`QĐ-108b`): those it was recorded with when it opened, or

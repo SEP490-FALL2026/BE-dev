@@ -24,6 +24,7 @@ import {
   ProvisioningResponsibleInvalidError,
   ProvisioningResponsibleNotInDepartmentError,
   ProvisioningSubscriptionError,
+  ProvisioningSwitchSameSubscriptionError,
   ProvisioningTaskAlreadyManualError,
   ProvisioningTaskNotBeforeError,
   ProvisioningTaskNotFoundError,
@@ -74,6 +75,12 @@ export function toProvisioningApiException(error: unknown): unknown {
     return refuse(HttpStatus.NOT_FOUND, 'PROVISIONING_TASK.EVIDENCE_FILE_NOT_FOUND', error.message);
   if (error instanceof ProvisioningEvidenceFileInvalidError) {
     return refuse(UNPROCESSABLE, 'PROVISIONING_TASK.EVIDENCE_FILE_INVALID', error.message, { problem: error.problem });
+  }
+  if (error instanceof ProvisioningSwitchSameSubscriptionError) {
+    return refuse(CONFLICT, 'PROVISIONING.SWITCH_SAME_SUBSCRIPTION', error.message, {
+      subscriptionId: error.subscriptionId,
+      switchFromAssignmentId: error.switchFromAssignmentId,
+    });
   }
 
   if (error instanceof GrantRequestRefusedError) {
@@ -316,6 +323,7 @@ export const PROVISIONING_GRANT_EXAMPLES = {
     example(new PurchaseNotAllowedError(2, ['<subscription-id>'])),
     example(new ProvisioningPlanBoundToDeviceError()),
     example(new LicenseLotReservedForRequestError('<license-lot-id>')),
+    example(new ProvisioningSwitchSameSubscriptionError('<subscription-id>', '<assignment-id>')),
     example(new EmployeeNotStartedError()),
   ],
   UNPROCESSABLE: [

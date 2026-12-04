@@ -19,6 +19,17 @@ import {
 export const previewBodySchema = submitBodySchema.pick({
   planId: true,
   termMonths: true,
+  switchFromAssignmentId: true,
+});
+
+const heldOtherPlanSchema = z.strictObject({
+  assignmentId: z.uuid(),
+  planId: z.uuid(),
+  planName: z.string(),
+  provisioningType: z.enum(['K1', 'K2']),
+  monthlyPrice: moneySchema.nullable(),
+  paidThroughOn: z.string().nullable(),
+  revocationUnderWay: z.boolean(),
 });
 
 const chainStepSchema = z.strictObject({
@@ -71,6 +82,8 @@ const previewSchema = z.strictObject({
   existingAccess: z
     .strictObject({ assignmentId: z.uuid(), effectiveFrom: z.string(), validUntil: z.string().nullable() })
     .nullable(),
+  /** Other K1/K2 plans of the same application currently held by the requester (GH-4 plan-switch). */
+  otherPlansHeld: z.array(heldOtherPlanSchema),
   /**
    * Why the request cannot be sent whoever sends it: the first side and reason that apply, with every person of the request that has
    * them (`D-S21`). Null when nobody is refused; the rest of the preview is then what sending would fix, as for anybody else.
@@ -92,7 +105,9 @@ const previewSchema = z.strictObject({
     openNewMax: z.number().int().positive(),
     /** The Monday, as YYYY-MM-DD, the count of GH-2 starts again. */
     resetsOn: z.string(),
-    refusal: z.enum(['HAS_OPEN_REQUEST', 'OPEN_LIMIT_REACHED']).nullable(),
+    refusal: z
+      .enum(['HAS_OPEN_REQUEST', 'OPEN_LIMIT_REACHED', 'HOLDS_OTHER_PLAN', 'OTHER_PLAN_REQUEST_OPEN'])
+      .nullable(),
     openRequestId: z.uuid().nullable(),
   }),
   /**

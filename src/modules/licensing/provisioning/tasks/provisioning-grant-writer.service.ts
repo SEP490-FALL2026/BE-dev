@@ -64,8 +64,7 @@ export class ProvisioningGrantWriter {
       input.requestId,
       input.purchase !== undefined,
     );
-    await this.requireGrantable(tx, plan, input.subscriptionId, today);
-    const target = await this.lockTarget(tx, plan, subscriptionId, today);
+    const target = await this.lockGrantTarget(tx, plan, subscriptionId, input.subscriptionId, claimed, today);
     await this.assertLockedK4Grantable(tx, plan, target, input.requestId);
     const replaced = await this.replacements.endReplacedRight(tx, actor, {
       claimed,
@@ -105,6 +104,22 @@ export class ProvisioningGrantWriter {
       bySubstitute,
       ...(claimed.grantDueOn ? { dueOn: claimed.grantDueOn } : {}),
     });
+  }
+
+  private async lockGrantTarget(
+    tx: DbTx,
+    plan: Planned['plan'],
+    subscriptionId: string | undefined,
+    requestedSubscriptionId: string | undefined,
+    claimed: Awaited<ReturnType<ProvisioningGrantWriter['claimGrantableRequest']>>,
+    today: Planned['today'],
+  ) {
+    await this.requireGrantable(tx, plan, requestedSubscriptionId, today);
+    const target = await this.lockTarget(tx, plan, subscriptionId, today);
+    if (claimed.seat === 'PERSONAL' && claimed.switchFromAssignmentId) {
+      await this.replacements.assertNotSameSwitchSubscriptionForClaim(tx, claimed, target, today);
+    }
+    return target;
   }
 
   private async claimGrantableRequest(tx: DbTx, input: GrantInput, answer: Planned['answer'], plan: Planned['plan']) {

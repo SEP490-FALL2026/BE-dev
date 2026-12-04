@@ -156,6 +156,19 @@ export class ProvisioningSubscriptionError extends Error {
   }
 }
 
+/** Plan switch on the same subscription is deferred (Owner Q-6, SPEC §3.4): revoke the old plan first, then grant. */
+export class ProvisioningSwitchSameSubscriptionError extends Error {
+  constructor(
+    readonly subscriptionId: string,
+    readonly switchFromAssignmentId: string,
+  ) {
+    super(
+      'Switching seat types within the same subscription is not supported yet: revoke the old plan first, then grant.',
+    );
+    this.name = 'ProvisioningSwitchSameSubscriptionError';
+  }
+}
+
 /** The account is not an address of a company domain: a paid right is never granted to a personal account (`FR-2.9`). */
 export class ProvisioningPersonalAccountError extends Error {
   constructor() {

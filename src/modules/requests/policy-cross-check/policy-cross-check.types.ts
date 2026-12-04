@@ -53,6 +53,7 @@ export interface CrossCheckTarget {
   planId: string | null;
   employeeId: string;
   key: string;
+  switchFromAssignmentId?: string | null;
 }
 
 export interface SimilarPlanCandidates {

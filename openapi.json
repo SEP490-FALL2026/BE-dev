@@ -41131,7 +41131,7 @@
             }
           },
           "409": {
-            "description": "PROVISIONING.REQUEST_NOT_APPROVED, REQUEST_ENDED (the request was refused, withdrawn, cancelled or closed as failed; a request that was granted answers with its task instead, 201), REQUEST_NOT_IN_CATALOG (the software is not registered in the catalog yet), REQUEST_BOUNDARY_NOT_CHECKED and RESPONSIBLE_NOT_IN_DEPARTMENT (only for a request for a service account kept from the earlier releases: its boundary was not accepted, or the person who answers for it left its department or the company), TYPE_NOT_SUPPORTED (K3), PLAN_BOUND_TO_DEVICE (the K4 plan moved from ACCOUNT to a device-bound mode after the Request was submitted), BENEFICIARY_DEPARTED (the person has left, or a departure has blocked their access from today though they are not marked left yet: details.cause LEFT or ACCESS_BLOCKED, details.nextStep CANCEL_REQUEST), BENEFICIARY_NOT_STARTED (details.startsOn: the person joins later), EMPLOYEE.NOT_STARTED (the beneficiary has not started working in a department yet), CONTRACT_ENDED (details.contractEndDate: the contract of a contractor, freelancer or intern ended before today, so no seat is granted), PURCHASE_NOT_ALLOWED (a `purchase` was sent while the shared pool for the plan still has a free seat: details.freeSeats and details.subscriptionIds), SEAT_TARGET.APPLICATION_RETIRED, or LICENSE_ASSIGNMENT.SEAT_CAPACITY (the subscription has no free seat and no `purchase` was sent: details.freeSeatsInPool is how many seats the other subscriptions of the plan hold free). A refused purchase is kept in the audit trail with the free seats (PROVISIONING_TASK.PURCHASE_REFUSED).",
+            "description": "PROVISIONING.REQUEST_NOT_APPROVED, REQUEST_ENDED (the request was refused, withdrawn, cancelled or closed as failed; a request that was granted answers with its task instead, 201), REQUEST_NOT_IN_CATALOG (the software is not registered in the catalog yet), REQUEST_BOUNDARY_NOT_CHECKED and RESPONSIBLE_NOT_IN_DEPARTMENT (only for a request for a service account kept from the earlier releases: its boundary was not accepted, or the person who answers for it left its department or the company), TYPE_NOT_SUPPORTED (K3), PLAN_BOUND_TO_DEVICE (the K4 plan moved from ACCOUNT to a device-bound mode after the Request was submitted), BENEFICIARY_DEPARTED (the person has left, or a departure has blocked their access from today though they are not marked left yet: details.cause LEFT or ACCESS_BLOCKED, details.nextStep CANCEL_REQUEST), BENEFICIARY_NOT_STARTED (details.startsOn: the person joins later), EMPLOYEE.NOT_STARTED (the beneficiary has not started working in a department yet), CONTRACT_ENDED (details.contractEndDate: the contract of a contractor, freelancer or intern ended before today, so no seat is granted), PURCHASE_NOT_ALLOWED (a `purchase` was sent while the shared pool for the plan still has a free seat: details.freeSeats and details.subscriptionIds), SWITCH_SAME_SUBSCRIPTION (a plan-switch grant targets a subscription still held by the switch source or its forward chain: details.subscriptionId and details.switchFromAssignmentId), SEAT_TARGET.APPLICATION_RETIRED, or LICENSE_ASSIGNMENT.SEAT_CAPACITY (the subscription has no free seat and no `purchase` was sent: details.freeSeatsInPool is how many seats the other subscriptions of the plan hold free). A refused purchase is kept in the audit trail with the free seats (PROVISIONING_TASK.PURCHASE_REFUSED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -41293,6 +41293,21 @@
                         "code": "LICENSE_LOT.RESERVED_FOR_REQUEST",
                         "message": "The remaining free licenses of this lot are reserved for its owning request.",
                         "details": { "lotId": "<license-lot-id>" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.SWITCH_SAME_SUBSCRIPTION": {
+                    "summary": "Switching seat types within the same subscription is not supported yet: revoke the old plan first, then grant.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.SWITCH_SAME_SUBSCRIPTION",
+                        "message": "Switching seat types within the same subscription is not supported yet: revoke the old plan first, then grant.",
+                        "details": {
+                          "subscriptionId": "<subscription-id>",
+                          "switchFromAssignmentId": "<assignment-id>"
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -91256,7 +91271,7 @@
             }
           },
           "409": {
-            "description": "The request was sent already (ACCESS_REQUEST.NOT_DRAFT), the department has no Cost Center in use yet (FINANCE.SETUP_INCOMPLETE), the application of the plan is retired (ACCESS_REQUEST.APPLICATION_RETIRED), the sender or a group line has not started working in a department yet (EMPLOYEE.NOT_STARTED), the sender belongs to no department (ACCESS_REQUEST.NO_DEPARTMENT) or already holds a seat of the plan (ACCESS_REQUEST.ALREADY_HOLDS_ACCESS). A request for new access is refused when the person already has one of the plan open (ACCESS_REQUEST.OPEN_REQUEST_EXISTS, details.requestId; GH-1, BR-MF1-01). The refusals particular to a group are those of its own operation.",
+            "description": "The request was sent already (ACCESS_REQUEST.NOT_DRAFT), the department has no Cost Center in use yet (FINANCE.SETUP_INCOMPLETE), the application of the plan is retired (ACCESS_REQUEST.APPLICATION_RETIRED), the sender or a group line has not started working in a department yet (EMPLOYEE.NOT_STARTED), the sender belongs to no department (ACCESS_REQUEST.NO_DEPARTMENT) or already holds a seat of the plan (ACCESS_REQUEST.ALREADY_HOLDS_ACCESS). A request for new access is refused when the person already has one of the plan open (ACCESS_REQUEST.OPEN_REQUEST_EXISTS, details.requestId; GH-1, BR-MF1-01), holds another paid plan of the same application without switchFromAssignmentId (ACCESS_REQUEST.HOLDS_OTHER_PLAN, details.held; GH-4), has an open request for another paid plan of the same application (ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN, details.requestId and details.planId; GH-4), or names a busy switch source (ACCESS_REQUEST.SWITCH_SOURCE_BUSY, details.reason and details.requestId). The refusals particular to a group are those of its own operation.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -91346,6 +91361,46 @@
                         "requestId": "req_example"
                       }
                     }
+                  },
+                  "ACCESS_REQUEST.HOLDS_OTHER_PLAN": {
+                    "summary": "The person already holds another paid plan of this application. Specify switchFromAssignmentId to switch plans.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.HOLDS_OTHER_PLAN",
+                        "message": "The person already holds another paid plan of this application. Specify switchFromAssignmentId to switch plans.",
+                        "details": {
+                          "held": [
+                            { "assignmentId": "<assignment-id>", "planId": "<plan-id>", "planName": "ChatGPT Plus" }
+                          ]
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN": {
+                    "summary": "The person already has an open request for another paid plan of this application.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN",
+                        "message": "The person already has an open request for another paid plan of this application.",
+                        "details": { "requestId": "<request-id>", "planId": "<plan-id>" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ACCESS_REQUEST.SWITCH_SOURCE_BUSY": {
+                    "summary": "The switch source assignment is busy: RENEWAL_OPEN.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.SWITCH_SOURCE_BUSY",
+                        "message": "The switch source assignment is busy: RENEWAL_OPEN.",
+                        "details": { "reason": "RENEWAL_OPEN", "requestId": "<request-id>" },
+                        "requestId": "req_example"
+                      }
+                    }
                   }
                 }
               }
@@ -91394,7 +91449,7 @@
             }
           },
           "422": {
-            "description": "The id is invalid (VALIDATION_ERROR), the sender is the spending approver (REQUEST_PARTY.INELIGIBLE), or the time of use the draft was saved with is refused: ACCESS_REQUEST.TERM_REQUIRED (a plan bought by the month, or a contractor, freelancer or intern, with no months), TERM_MONTHS_OUT_OF_RANGE (1 to 9 for a plan bought by the month, 1 to 12 for the others), TERM_NOT_ASKED (a plan bought once takes none) TERM_LONG_TERM_NOT_ALLOWED (no end for a contractor, freelancer or intern; for a group, that person is named on their own line) or TERM_CONTRACT_ENDED (the contract of a contractor, freelancer or intern ended before today, details.contractEndDate; for a group, on their own line). A group draft with fewer than two different people is refused as GROUP_REQUEST.TOO_FEW_LINES. A person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). Nothing changes: the draft stays, to be saved again with another time of use.",
+            "description": "The id is invalid (VALIDATION_ERROR), the sender is the spending approver (REQUEST_PARTY.INELIGIBLE), the saved switchFromAssignmentId is invalid (ACCESS_REQUEST.SWITCH_SOURCE_INVALID, details.reason), or the time of use the draft was saved with is refused: ACCESS_REQUEST.TERM_REQUIRED (a plan bought by the month, or a contractor, freelancer or intern, with no months), TERM_MONTHS_OUT_OF_RANGE (1 to 9 for a plan bought by the month, 1 to 12 for the others), TERM_NOT_ASKED (a plan bought once takes none) TERM_LONG_TERM_NOT_ALLOWED (no end for a contractor, freelancer or intern; for a group, that person is named on their own line) or TERM_CONTRACT_ENDED (the contract of a contractor, freelancer or intern ended before today, details.contractEndDate; for a group, on their own line). A group draft with fewer than two different people is refused as GROUP_REQUEST.TOO_FEW_LINES. A person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). Nothing changes: the draft stays, to be saved again with another time of use.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -91434,6 +91489,18 @@
                           "party": "REQUESTER",
                           "employeeIds": ["<employee-id>"]
                         },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ACCESS_REQUEST.SWITCH_SOURCE_INVALID": {
+                    "summary": "The switch source assignment is invalid: NOT_HELD.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.SWITCH_SOURCE_INVALID",
+                        "message": "The switch source assignment is invalid: NOT_HELD.",
+                        "details": { "reason": "NOT_HELD" },
                         "requestId": "req_example"
                       }
                     }
@@ -91919,7 +91986,7 @@
             }
           },
           "409": {
-            "description": "The application of the plan is retired (ACCESS_REQUEST.APPLICATION_RETIRED), the sender has not started working in a department yet (EMPLOYEE.NOT_STARTED), the sender belongs to no department (ACCESS_REQUEST.NO_DEPARTMENT), the department has no Cost Center in use yet (FINANCE.SETUP_INCOMPLETE) or the sender already holds a seat of the plan (ACCESS_REQUEST.ALREADY_HOLDS_ACCESS, with the seat in details). A request for new access is refused when the person already has one of the plan open (ACCESS_REQUEST.OPEN_REQUEST_EXISTS, details.requestId; GH-1, BR-MF1-01e).",
+            "description": "The application of the plan is retired (ACCESS_REQUEST.APPLICATION_RETIRED), the sender has not started working in a department yet (EMPLOYEE.NOT_STARTED), the sender belongs to no department (ACCESS_REQUEST.NO_DEPARTMENT), the department has no Cost Center in use yet (FINANCE.SETUP_INCOMPLETE) or the sender already holds a seat of the plan (ACCESS_REQUEST.ALREADY_HOLDS_ACCESS, with the seat in details). A request for new access is refused when the person already has one of the plan open (ACCESS_REQUEST.OPEN_REQUEST_EXISTS, details.requestId; GH-1, BR-MF1-01e), holds another paid plan of the same application without naming it as switchFromAssignmentId (ACCESS_REQUEST.HOLDS_OTHER_PLAN, details.held; GH-4), already has an open request for another paid plan of the same application (ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN, details.requestId and details.planId; GH-4), or names a switch source already tied to an open renewal or plan-switch request (ACCESS_REQUEST.SWITCH_SOURCE_BUSY, details.reason and details.requestId).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -91998,6 +92065,46 @@
                         "requestId": "req_example"
                       }
                     }
+                  },
+                  "ACCESS_REQUEST.HOLDS_OTHER_PLAN": {
+                    "summary": "The person already holds another paid plan of this application. Specify switchFromAssignmentId to switch plans.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.HOLDS_OTHER_PLAN",
+                        "message": "The person already holds another paid plan of this application. Specify switchFromAssignmentId to switch plans.",
+                        "details": {
+                          "held": [
+                            { "assignmentId": "<assignment-id>", "planId": "<plan-id>", "planName": "ChatGPT Plus" }
+                          ]
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN": {
+                    "summary": "The person already has an open request for another paid plan of this application.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN",
+                        "message": "The person already has an open request for another paid plan of this application.",
+                        "details": { "requestId": "<request-id>", "planId": "<plan-id>" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ACCESS_REQUEST.SWITCH_SOURCE_BUSY": {
+                    "summary": "The switch source assignment is busy: RENEWAL_OPEN.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.SWITCH_SOURCE_BUSY",
+                        "message": "The switch source assignment is busy: RENEWAL_OPEN.",
+                        "details": { "reason": "RENEWAL_OPEN", "requestId": "<request-id>" },
+                        "requestId": "req_example"
+                      }
+                    }
                   }
                 }
               }
@@ -92046,7 +92153,7 @@
             }
           },
           "422": {
-            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the reason and the term are required. The sender is the spending approver (REQUEST_PARTY.INELIGIBLE, with the sender in details.employeeIds). A device-bound plan cannot be requested through an access request (ACCESS_REQUEST.PLAN_BOUND_TO_DEVICE). A person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). The time of use follows the kind of the plan: 1 to 9 months for a plan bought by the month (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE, TERM_REQUIRED when none is given), 1 to 12 for the others, none for a plan bought once (ACCESS_REQUEST.TERM_NOT_ASKED); a contractor, a freelancer or an intern gives the months and never a right with no end (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED), and one whose contract ended before today gets no access (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Nothing is written.",
+            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the reason and the term are required. The sender is the spending approver (REQUEST_PARTY.INELIGIBLE, with the sender in details.employeeIds). A device-bound plan cannot be requested through an access request (ACCESS_REQUEST.PLAN_BOUND_TO_DEVICE). A switchFromAssignmentId that does not point to a switchable paid right held by the sender for another plan of the same application is refused (ACCESS_REQUEST.SWITCH_SOURCE_INVALID, details.reason: NOT_HELD, NOT_SAME_APPLICATION, SAME_PLAN, TYPE_NOT_SWITCHABLE, NOT_GRANTED, or ROLE_RIGHT). A person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). The time of use follows the kind of the plan: 1 to 9 months for a plan bought by the month (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE, TERM_REQUIRED when none is given), 1 to 12 for the others, none for a plan bought once (ACCESS_REQUEST.TERM_NOT_ASKED); a contractor, a freelancer or an intern gives the months and never a right with no end (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED), and one whose contract ended before today gets no access (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Nothing is written.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -92098,6 +92205,18 @@
                         "code": "ACCESS_REQUEST.OPEN_LIMIT_REACHED",
                         "message": "The person was already named in as many requests for new access this week as they may.",
                         "details": { "limit": 10, "resetsOn": "2026-11-16" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ACCESS_REQUEST.SWITCH_SOURCE_INVALID": {
+                    "summary": "The switch source assignment is invalid: NOT_HELD.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.SWITCH_SOURCE_INVALID",
+                        "message": "The switch source assignment is invalid: NOT_HELD.",
+                        "details": { "reason": "NOT_HELD" },
                         "requestId": "req_example"
                       }
                     }
@@ -92886,7 +93005,7 @@
             }
           },
           "409": {
-            "description": "The request is not waiting for revision (ACCESS_REQUEST.NOT_AWAITING_REVISION).",
+            "description": "The request is not waiting for revision (ACCESS_REQUEST.NOT_AWAITING_REVISION), or GH-4 now refuses resubmission because the requester holds another paid plan of the same application (ACCESS_REQUEST.HOLDS_OTHER_PLAN, details.held), has another open request for another paid plan of the same application (ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN, details.requestId and details.planId), or the switch source is busy (ACCESS_REQUEST.SWITCH_SOURCE_BUSY, details.reason and details.requestId).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -92898,6 +93017,46 @@
                       "error": {
                         "code": "ACCESS_REQUEST.NOT_AWAITING_REVISION",
                         "message": "The request is not waiting for its requester to revise and send it again.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ACCESS_REQUEST.HOLDS_OTHER_PLAN": {
+                    "summary": "The person already holds another paid plan of this application. Specify switchFromAssignmentId to switch plans.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.HOLDS_OTHER_PLAN",
+                        "message": "The person already holds another paid plan of this application. Specify switchFromAssignmentId to switch plans.",
+                        "details": {
+                          "held": [
+                            { "assignmentId": "<assignment-id>", "planId": "<plan-id>", "planName": "ChatGPT Plus" }
+                          ]
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN": {
+                    "summary": "The person already has an open request for another paid plan of this application.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN",
+                        "message": "The person already has an open request for another paid plan of this application.",
+                        "details": { "requestId": "<request-id>", "planId": "<plan-id>" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ACCESS_REQUEST.SWITCH_SOURCE_BUSY": {
+                    "summary": "The switch source assignment is busy: RENEWAL_OPEN.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.SWITCH_SOURCE_BUSY",
+                        "message": "The switch source assignment is busy: RENEWAL_OPEN.",
+                        "details": { "reason": "RENEWAL_OPEN", "requestId": "<request-id>" },
                         "requestId": "req_example"
                       }
                     }
@@ -92949,7 +93108,7 @@
             }
           },
           "422": {
-            "description": "The id or body is invalid (VALIDATION_ERROR), or a reply note is required because the request was returned by a person and has not been answered yet (ACCESS_REQUEST.REPLY_NOTE_REQUIRED, details.returnedStepId).",
+            "description": "The id or body is invalid (VALIDATION_ERROR), a reply note is required because the request was returned by a person and has not been answered yet (ACCESS_REQUEST.REPLY_NOTE_REQUIRED, details.returnedStepId), or the stored switchFromAssignmentId is no longer valid (ACCESS_REQUEST.SWITCH_SOURCE_INVALID, details.reason).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -92974,6 +93133,18 @@
                         "code": "ACCESS_REQUEST.REPLY_NOTE_REQUIRED",
                         "message": "A reply note is required when resubmitting after a human return.",
                         "details": { "returnedStepId": "<returned-step-id>" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ACCESS_REQUEST.SWITCH_SOURCE_INVALID": {
+                    "summary": "The switch source assignment is invalid: NOT_HELD.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.SWITCH_SOURCE_INVALID",
+                        "message": "The switch source assignment is invalid: NOT_HELD.",
+                        "details": { "reason": "NOT_HELD" },
                         "requestId": "req_example"
                       }
                     }
@@ -93378,7 +93549,7 @@
             }
           },
           "422": {
-            "description": "Invalid input shape (VALIDATION_ERROR), more than 6 items (REQUEST_TICKET.TOO_MANY_ITEMS), an ineligible party such as a spending approver (REQUEST_PARTY.INELIGIBLE), or at least one refused item (REQUEST_TICKET.ITEMS_REFUSED). Nothing is written.",
+            "description": "Invalid input shape (VALIDATION_ERROR), more than 6 items (REQUEST_TICKET.TOO_MANY_ITEMS), an ineligible party such as a spending approver (REQUEST_PARTY.INELIGIBLE), or at least one refused item (REQUEST_TICKET.ITEMS_REFUSED, including GH-4 item reasons HOLDS_OTHER_PLAN, OTHER_PLAN_REQUEST_OPEN, SWITCH_SOURCE_INVALID with details.reason, SWITCH_SOURCE_BUSY, and DUPLICATE_APPLICATION_IN_TICKET with duplicateOfPosition). Nothing is written.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -103054,7 +103225,7 @@
             }
           },
           "409": {
-            "description": "The seat cannot be renewed (RENEWAL_REQUEST.ASSIGNMENT_NOT_RENEWABLE, with the reason in details: it is a service account, another record follows it, it has ended, it has no end date, its grant is not done, or it is being revoked), it already has a renewal waiting (RENEWAL_REQUEST.ALREADY_REQUESTED), the application is retired (ACCESS_REQUEST.APPLICATION_RETIRED), the holder has not started working in a department yet (EMPLOYEE.NOT_STARTED) or, after the end, the person holds another seat of the tool (ACCESS_REQUEST.ALREADY_HOLDS_ACCESS). After the end the ask is a request for new access, so GH-1 judges it too (ACCESS_REQUEST.OPEN_REQUEST_EXISTS). Nothing is written.",
+            "description": "The seat cannot be renewed (RENEWAL_REQUEST.ASSIGNMENT_NOT_RENEWABLE, with the reason in details: it is a service account, another record follows it, it has ended, it has no end date, its grant is not done, or it is being revoked), it already has a renewal waiting (RENEWAL_REQUEST.ALREADY_REQUESTED), its chain already has an open plan-switch request (RENEWAL_REQUEST.SWITCH_PENDING, details.requestId), the application is retired (ACCESS_REQUEST.APPLICATION_RETIRED), the holder has not started working in a department yet (EMPLOYEE.NOT_STARTED) or, after the end, the person holds another seat of the tool (ACCESS_REQUEST.ALREADY_HOLDS_ACCESS). After the end the ask is a request for new access, so GH-1 judges it too (ACCESS_REQUEST.OPEN_REQUEST_EXISTS). Nothing is written.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -103078,6 +103249,18 @@
                       "error": {
                         "code": "RENEWAL_REQUEST.ALREADY_REQUESTED",
                         "message": "The renewal is refused: ALREADY_REQUESTED.",
+                        "details": { "requestId": "<request-id>" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "RENEWAL_REQUEST.SWITCH_PENDING": {
+                    "summary": "The renewal is refused: SWITCH_PENDING.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "RENEWAL_REQUEST.SWITCH_PENDING",
+                        "message": "The renewal is refused: SWITCH_PENDING.",
                         "details": { "requestId": "<request-id>" },
                         "requestId": "req_example"
                       }
@@ -126696,7 +126879,8 @@
                             "NOT_LEGALIZED",
                             "RE_EXECUTION",
                             "POST_SETUP_REVIEW",
-                            "TRANSFER"
+                            "TRANSFER",
+                            "PLAN_SWITCH"
                           ]
                         }
                       },
@@ -135399,7 +135583,8 @@
                           "NOT_LEGALIZED",
                           "RE_EXECUTION",
                           "POST_SETUP_REVIEW",
-                          "TRANSFER"
+                          "TRANSFER",
+                          "PLAN_SWITCH"
                         ]
                       },
                       "reasonCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
@@ -135799,7 +135984,8 @@
                             "NOT_LEGALIZED",
                             "RE_EXECUTION",
                             "POST_SETUP_REVIEW",
-                            "TRANSFER"
+                            "TRANSFER",
+                            "PLAN_SWITCH"
                           ]
                         },
                         "reasonCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
@@ -136069,7 +136255,8 @@
                           "NOT_LEGALIZED",
                           "RE_EXECUTION",
                           "POST_SETUP_REVIEW",
-                          "TRANSFER"
+                          "TRANSFER",
+                          "PLAN_SWITCH"
                         ]
                       },
                       "reasonCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
@@ -152755,6 +152942,7 @@
                 "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
                 "nullable": true
               },
+              "switchFromAssignmentId": { "type": "string", "format": "uuid" },
               "kind": { "type": "string", "enum": ["INDIVIDUAL"] }
             },
             "required": ["planId", "businessReason", "kind"],
@@ -153072,6 +153260,48 @@
                     "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
                     "nullable": true
                   },
+                  "planSwitch": {
+                    "type": "object",
+                    "properties": {
+                      "fromAssignmentId": { "type": "string", "format": "uuid" },
+                      "fromPlan": {
+                        "type": "object",
+                        "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                        "required": ["id", "name"],
+                        "additionalProperties": false
+                      },
+                      "fromProvisioningType": {
+                        "type": "string",
+                        "enum": ["K1", "K2", "K3", "K4", "K5"],
+                        "description": "Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired."
+                      },
+                      "fromMonthlyPrice": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "fromPaidThroughOn": { "type": "string", "nullable": true },
+                      "outcome": {
+                        "type": "string",
+                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", null],
+                        "nullable": true
+                      },
+                      "revocationTaskId": { "type": "string", "format": "uuid", "nullable": true }
+                    },
+                    "required": [
+                      "fromAssignmentId",
+                      "fromPlan",
+                      "fromProvisioningType",
+                      "fromMonthlyPrice",
+                      "fromPaidThroughOn",
+                      "outcome",
+                      "revocationTaskId"
+                    ],
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
                   "renewal": {
                     "type": "object",
                     "properties": {
@@ -153502,6 +153732,7 @@
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
+                  "planSwitch",
                   "renewal",
                   "spend",
                   "budgetYear",
@@ -153538,7 +153769,8 @@
             "maximum": 9007199254740991,
             "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
             "nullable": true
-          }
+          },
+          "switchFromAssignmentId": { "type": "string", "format": "uuid" }
         },
         "required": ["planId", "businessReason"],
         "additionalProperties": false
@@ -153733,6 +153965,48 @@
                     "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
                     "nullable": true
                   },
+                  "planSwitch": {
+                    "type": "object",
+                    "properties": {
+                      "fromAssignmentId": { "type": "string", "format": "uuid" },
+                      "fromPlan": {
+                        "type": "object",
+                        "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                        "required": ["id", "name"],
+                        "additionalProperties": false
+                      },
+                      "fromProvisioningType": {
+                        "type": "string",
+                        "enum": ["K1", "K2", "K3", "K4", "K5"],
+                        "description": "Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired."
+                      },
+                      "fromMonthlyPrice": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "fromPaidThroughOn": { "type": "string", "nullable": true },
+                      "outcome": {
+                        "type": "string",
+                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", null],
+                        "nullable": true
+                      },
+                      "revocationTaskId": { "type": "string", "format": "uuid", "nullable": true }
+                    },
+                    "required": [
+                      "fromAssignmentId",
+                      "fromPlan",
+                      "fromProvisioningType",
+                      "fromMonthlyPrice",
+                      "fromPaidThroughOn",
+                      "outcome",
+                      "revocationTaskId"
+                    ],
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
                   "renewal": {
                     "type": "object",
                     "properties": {
@@ -154163,6 +154437,7 @@
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
+                  "planSwitch",
                   "renewal",
                   "spend",
                   "budgetYear",
@@ -154198,7 +154473,8 @@
             "maximum": 9007199254740991,
             "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
             "nullable": true
-          }
+          },
+          "switchFromAssignmentId": { "type": "string", "format": "uuid" }
         },
         "required": ["planId"],
         "additionalProperties": false
@@ -154286,6 +154562,37 @@
                     "additionalProperties": false,
                     "nullable": true
                   },
+                  "otherPlansHeld": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "assignmentId": { "type": "string", "format": "uuid" },
+                        "planId": { "type": "string", "format": "uuid" },
+                        "planName": { "type": "string" },
+                        "provisioningType": { "type": "string", "enum": ["K1", "K2"] },
+                        "monthlyPrice": {
+                          "type": "object",
+                          "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                          "required": ["amount", "currency"],
+                          "additionalProperties": false,
+                          "nullable": true
+                        },
+                        "paidThroughOn": { "type": "string", "nullable": true },
+                        "revocationUnderWay": { "type": "boolean" }
+                      },
+                      "required": [
+                        "assignmentId",
+                        "planId",
+                        "planName",
+                        "provisioningType",
+                        "monthlyPrice",
+                        "paidThroughOn",
+                        "revocationUnderWay"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
                   "blockedBy": {
                     "type": "object",
                     "properties": {
@@ -154310,7 +154617,13 @@
                       "resetsOn": { "type": "string" },
                       "refusal": {
                         "type": "string",
-                        "enum": ["HAS_OPEN_REQUEST", "OPEN_LIMIT_REACHED", null],
+                        "enum": [
+                          "HAS_OPEN_REQUEST",
+                          "OPEN_LIMIT_REACHED",
+                          "HOLDS_OTHER_PLAN",
+                          "OTHER_PLAN_REQUEST_OPEN",
+                          null
+                        ],
                         "nullable": true
                       },
                       "openRequestId": { "type": "string", "format": "uuid", "nullable": true }
@@ -154604,6 +154917,7 @@
                   "costCenter",
                   "annualVendorAmount",
                   "existingAccess",
+                  "otherPlansHeld",
                   "blockedBy",
                   "limits",
                   "limitExemption",
@@ -154824,6 +155138,51 @@
                       "limitExemption": {
                         "type": "string",
                         "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
+                        "nullable": true
+                      },
+                      "planSwitch": {
+                        "type": "object",
+                        "properties": {
+                          "fromAssignmentId": { "type": "string", "format": "uuid" },
+                          "fromPlan": {
+                            "type": "object",
+                            "properties": {
+                              "id": { "type": "string", "format": "uuid" },
+                              "name": { "type": "string" }
+                            },
+                            "required": ["id", "name"],
+                            "additionalProperties": false
+                          },
+                          "fromProvisioningType": {
+                            "type": "string",
+                            "enum": ["K1", "K2", "K3", "K4", "K5"],
+                            "description": "Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired."
+                          },
+                          "fromMonthlyPrice": {
+                            "type": "object",
+                            "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                            "required": ["amount", "currency"],
+                            "additionalProperties": false,
+                            "nullable": true
+                          },
+                          "fromPaidThroughOn": { "type": "string", "nullable": true },
+                          "outcome": {
+                            "type": "string",
+                            "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", null],
+                            "nullable": true
+                          },
+                          "revocationTaskId": { "type": "string", "format": "uuid", "nullable": true }
+                        },
+                        "required": [
+                          "fromAssignmentId",
+                          "fromPlan",
+                          "fromProvisioningType",
+                          "fromMonthlyPrice",
+                          "fromPaidThroughOn",
+                          "outcome",
+                          "revocationTaskId"
+                        ],
+                        "additionalProperties": false,
                         "nullable": true
                       },
                       "renewal": {
@@ -155279,6 +155638,7 @@
                       "expectedEndDate",
                       "serviceAccount",
                       "limitExemption",
+                      "planSwitch",
                       "renewal",
                       "spend",
                       "budgetYear",
@@ -155349,7 +155709,8 @@
                   "maximum": 9007199254740991,
                   "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
                   "nullable": true
-                }
+                },
+                "switchFromAssignmentId": { "type": "string", "format": "uuid" }
               },
               "required": ["planId", "businessReason"],
               "additionalProperties": false
@@ -156735,6 +157096,48 @@
                     "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
                     "nullable": true
                   },
+                  "planSwitch": {
+                    "type": "object",
+                    "properties": {
+                      "fromAssignmentId": { "type": "string", "format": "uuid" },
+                      "fromPlan": {
+                        "type": "object",
+                        "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                        "required": ["id", "name"],
+                        "additionalProperties": false
+                      },
+                      "fromProvisioningType": {
+                        "type": "string",
+                        "enum": ["K1", "K2", "K3", "K4", "K5"],
+                        "description": "Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired."
+                      },
+                      "fromMonthlyPrice": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "fromPaidThroughOn": { "type": "string", "nullable": true },
+                      "outcome": {
+                        "type": "string",
+                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", null],
+                        "nullable": true
+                      },
+                      "revocationTaskId": { "type": "string", "format": "uuid", "nullable": true }
+                    },
+                    "required": [
+                      "fromAssignmentId",
+                      "fromPlan",
+                      "fromProvisioningType",
+                      "fromMonthlyPrice",
+                      "fromPaidThroughOn",
+                      "outcome",
+                      "revocationTaskId"
+                    ],
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
                   "renewal": {
                     "type": "object",
                     "properties": {
@@ -157165,6 +157568,7 @@
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
+                  "planSwitch",
                   "renewal",
                   "spend",
                   "budgetYear",
@@ -160425,6 +160829,48 @@
                     "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
                     "nullable": true
                   },
+                  "planSwitch": {
+                    "type": "object",
+                    "properties": {
+                      "fromAssignmentId": { "type": "string", "format": "uuid" },
+                      "fromPlan": {
+                        "type": "object",
+                        "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                        "required": ["id", "name"],
+                        "additionalProperties": false
+                      },
+                      "fromProvisioningType": {
+                        "type": "string",
+                        "enum": ["K1", "K2", "K3", "K4", "K5"],
+                        "description": "Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired."
+                      },
+                      "fromMonthlyPrice": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "fromPaidThroughOn": { "type": "string", "nullable": true },
+                      "outcome": {
+                        "type": "string",
+                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", null],
+                        "nullable": true
+                      },
+                      "revocationTaskId": { "type": "string", "format": "uuid", "nullable": true }
+                    },
+                    "required": [
+                      "fromAssignmentId",
+                      "fromPlan",
+                      "fromProvisioningType",
+                      "fromMonthlyPrice",
+                      "fromPaidThroughOn",
+                      "outcome",
+                      "revocationTaskId"
+                    ],
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
                   "renewal": {
                     "type": "object",
                     "properties": {
@@ -160855,6 +161301,7 @@
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
+                  "planSwitch",
                   "renewal",
                   "spend",
                   "budgetYear",
@@ -162792,6 +163239,7 @@
                         "EMAIL_REQUIRED",
                         "HAS_ACCESS",
                         "HAS_OPEN_REQUEST",
+                        "HOLDS_OTHER_PLAN",
                         "TERM_REQUIRED",
                         "TERM_LONG_TERM_NOT_ALLOWED",
                         "TERM_CONTRACT_ENDED",
@@ -163080,6 +163528,48 @@
                   "limitExemption": {
                     "type": "string",
                     "enum": ["TRANSFER_GRACE", "ROLE_ENDED", null],
+                    "nullable": true
+                  },
+                  "planSwitch": {
+                    "type": "object",
+                    "properties": {
+                      "fromAssignmentId": { "type": "string", "format": "uuid" },
+                      "fromPlan": {
+                        "type": "object",
+                        "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                        "required": ["id", "name"],
+                        "additionalProperties": false
+                      },
+                      "fromProvisioningType": {
+                        "type": "string",
+                        "enum": ["K1", "K2", "K3", "K4", "K5"],
+                        "description": "Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired."
+                      },
+                      "fromMonthlyPrice": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "fromPaidThroughOn": { "type": "string", "nullable": true },
+                      "outcome": {
+                        "type": "string",
+                        "enum": ["REVOKE_AFTER_GRANT", "NOTHING_TO_REVOKE", "NOT_REVOKED", null],
+                        "nullable": true
+                      },
+                      "revocationTaskId": { "type": "string", "format": "uuid", "nullable": true }
+                    },
+                    "required": [
+                      "fromAssignmentId",
+                      "fromPlan",
+                      "fromProvisioningType",
+                      "fromMonthlyPrice",
+                      "fromPaidThroughOn",
+                      "outcome",
+                      "revocationTaskId"
+                    ],
+                    "additionalProperties": false,
                     "nullable": true
                   },
                   "renewal": {
@@ -163512,6 +164002,7 @@
                   "expectedEndDate",
                   "serviceAccount",
                   "limitExemption",
+                  "planSwitch",
                   "renewal",
                   "spend",
                   "budgetYear",
