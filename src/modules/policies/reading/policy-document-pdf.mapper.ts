@@ -15,17 +15,25 @@ function plainText(text: string): string {
 
 function wrap(text: string, font: PDFFont, size: number, width: number): string[] {
   const lines: string[] = [];
+  // Repeated candidates need not repeat expensive font shaping within the same paragraph.
+  const widths = new Map<string, number>();
+  const widthOf = (value: string): number => {
+    const measured = widths.get(value) ?? font.widthOfTextAtSize(value, size);
+    widths.set(value, measured);
+
+    return measured;
+  };
   let line = '';
   for (const word of text.split(/\s+/u)) {
     const next = line ? `${line} ${word}` : word;
-    if (font.widthOfTextAtSize(next, size) <= width) {
+    if (widthOf(next) <= width) {
       line = next;
       continue;
     }
     if (line) lines.push(line);
     line = '';
     for (const character of word) {
-      if (line && font.widthOfTextAtSize(line + character, size) > width) {
+      if (line && widthOf(line + character) > width) {
         lines.push(line);
         line = '';
       }
