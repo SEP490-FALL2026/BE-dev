@@ -6,4 +6,6 @@
 - P3006 do 20261029100800 JOIN _prisma_migrations; tạo bảng metadata rỗng trong template1 của container tv-a; không đổi migration cũ.
 - A1: đã tạo bằng create-only, đổi đúng tên và áp lần lượt **20261228000000_tv_usage_window_enum** và **20261228000100_tv_usage_window_roster**. Prisma validate, Prisma generate và 6 ca gate thứ tự migration đều qua.
 - Ca integration A1 đã thêm vào vendor-usage-migration.integration-spec.ts và chờ CI theo quy trình của lane.
-- A2–A10 và TV-C chưa bắt đầu.
+- A1: commit `126b2932`. Bộ gate chạy sau A1 qua 19 suite, 371 ca.
+- A2: nguồn Leaderboard có amount, threshold và row meaning. Thay đổi row meaning hoặc chiều bằng chứng theo quy tắc IN_USE khi nguồn đã có import xác nhận. 25 ca unit qua, typecheck và lint các tệp A2 qua. Ca HTTP integration chờ CI.
+- A3 đang triển khai. A4–A10 và TV-C chưa bắt đầu.

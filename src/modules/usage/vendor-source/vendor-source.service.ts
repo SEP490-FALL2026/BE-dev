@@ -6,7 +6,7 @@ import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { usageAuditEvent } from '../usage-audit-event.mapper';
 import { UsageSourceRefusedError } from './vendor-source.errors';
-import { judgeSourceApplication, judgeTemplate } from './vendor-source.policy';
+import { judgeSourceApplication, judgeTemplate, rowMeaningOf } from './vendor-source.policy';
 import { VendorSourceRepo } from './vendor-source.repo';
 import type { NewSource, SourceRecord } from './vendor-source.types';
 
@@ -42,6 +42,19 @@ function merged(before: SourceRecord, change: SourceChange): SourceInput {
     evidenceDirection: change.evidenceDirection ?? before.evidenceDirection,
     capabilities: change.capabilities ?? before.capabilities,
   };
+}
+
+function lockedFieldsOf(before: SourceRecord, next: SourceInput): string[] {
+  const fields: string[] = [];
+  const beforeMeaning = rowMeaningOf(before.reportShape, before.template, before.capabilities);
+  const nextMeaning = rowMeaningOf(next.reportShape, next.template, next.capabilities);
+  if (before.identifierType !== next.identifierType) fields.push('identifierType');
+  if (beforeMeaning !== nextMeaning) fields.push('template');
+  if (beforeMeaning === 'ACTIVE_IN_WINDOW' && before.evidenceDirection !== next.evidenceDirection) {
+    fields.push('evidenceDirection');
+  }
+
+  return fields;
 }
 
 /**
@@ -97,8 +110,9 @@ export class VendorSourceService {
       const before = await this.repo.lock(tx, id);
       if (!before) throw new UsageSourceRefusedError('NOT_FOUND');
       const next = merged(before, change);
-      if (next.identifierType !== before.identifierType && (await this.repo.hasCompletedImport(id, tx))) {
-        throw new UsageSourceRefusedError('IN_USE', { fields: ['identifierType'] });
+      const lockedFields = lockedFieldsOf(before, next);
+      if (lockedFields.length > 0 && (await this.repo.hasCompletedImport(id, tx))) {
+        throw new UsageSourceRefusedError('IN_USE', { fields: lockedFields });
       }
       this.requireTemplate(next);
       if (

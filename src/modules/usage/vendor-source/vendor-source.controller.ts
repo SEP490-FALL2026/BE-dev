@@ -66,6 +66,7 @@ const toWire = (view: SourceView) => ({
   evidenceDirection: view.evidenceDirection,
   capabilities: view.capabilities,
   detectableGroups: view.detectableGroups,
+  rowMeaning: view.rowMeaning,
   limitation: view.limitation,
   canConcludeAbsence: view.canConcludeAbsence,
   createdAt: view.createdAt.toISOString(),

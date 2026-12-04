@@ -3,7 +3,13 @@ import { pageOf, type Page } from '../../../core/application/pagination';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { CatalogContractApi } from '../../catalog/public/catalog-contract.api';
 import { UsageSourceRefusedError } from './vendor-source.errors';
-import { canConcludeAbsence, detectableGroups, limitationOf, sourceStatusOf } from './vendor-source.policy';
+import {
+  canConcludeAbsence,
+  detectableGroups,
+  limitationOf,
+  rowMeaningOf,
+  sourceStatusOf,
+} from './vendor-source.policy';
 import { VendorSourceRepo } from './vendor-source.repo';
 import type { ContractSourceView, SourceRecord, SourceView } from './vendor-source.types';
 
@@ -75,12 +81,18 @@ export class VendorSourceQueryService {
   private async views(sources: readonly SourceRecord[]): Promise<SourceView[]> {
     const names = await this.applicationNames(sources);
 
-    return sources.map((source) => ({
-      ...source,
-      applicationName: names.get(source.applicationId) ?? '',
-      detectableGroups: detectableGroups(source.capabilities),
-      limitation: limitationOf(source.capabilities, source.evidenceDirection),
-      canConcludeAbsence: canConcludeAbsence(source.evidenceDirection, source.capabilities),
-    }));
+    return sources.map((source) => {
+      const { capabilities, evidenceDirection, reportShape, template } = source;
+      const rowMeaning = rowMeaningOf(reportShape, template, capabilities);
+
+      return {
+        ...source,
+        applicationName: names.get(source.applicationId) ?? '',
+        rowMeaning,
+        detectableGroups: detectableGroups(capabilities, evidenceDirection, rowMeaning),
+        limitation: limitationOf(capabilities, evidenceDirection, rowMeaning),
+        canConcludeAbsence: canConcludeAbsence(evidenceDirection, capabilities, rowMeaning),
+      };
+    });
   }
 }

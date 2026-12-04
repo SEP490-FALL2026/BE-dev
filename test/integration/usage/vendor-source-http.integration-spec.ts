@@ -59,6 +59,37 @@ describe('the usage sources over HTTP (integration, real PostgreSQL)', () => {
   });
 
   describe('FR-4.4, US-08-01 AC-2: what a source can tell', () => {
+    it('accepts positive-and-negative leaderboard sources and rejects invalid window templates', async () => {
+      const { applicationId } = await h.usageApp();
+      const leaderboard = {
+        template: { columns: { identifier: 'Email', activityAmount: 'Tokens' }, activityThreshold: 0 },
+        capabilities: { memberList: false, lastActivity: false, eventDetail: false },
+        evidenceDirection: 'POSITIVE_AND_NEGATIVE',
+      };
+
+      expect(await h.source(applicationId, leaderboard)).toMatchObject({
+        rowMeaning: 'ACTIVE_IN_WINDOW',
+        detectableGroups: ['G1', 'G2', 'G3', 'G4'],
+        canConcludeAbsence: true,
+      });
+
+      const badShape = await h
+        .createSource(h.sourceBody(applicationId, { ...leaderboard, reportShape: 'EVENT' }))
+        .expect(422);
+      expect(h.codeOf(badShape)).toBe('USAGE_SOURCE.TEMPLATE_INVALID');
+      expect(h.detailsOf(badShape)).toEqual({ reason: 'ACTIVE_IN_WINDOW_SHAPE' });
+
+      const badCapabilities = await h
+        .createSource(
+          h.sourceBody(applicationId, {
+            ...leaderboard,
+            capabilities: { ...leaderboard.capabilities, memberList: true },
+          }),
+        )
+        .expect(422);
+      expect(h.codeOf(badCapabilities)).toBe('USAGE_SOURCE.TEMPLATE_CAPABILITY_MISMATCH');
+      expect(h.detailsOf(badCapabilities)).toEqual({ reason: 'CAPABILITY_MISMATCH' });
+    });
     it('a source that only lists members detects G1 and G2, says so, and never concludes an absence', async () => {
       const { applicationId } = await h.usageApp();
 

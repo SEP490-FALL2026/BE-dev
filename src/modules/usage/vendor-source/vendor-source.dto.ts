@@ -3,7 +3,7 @@ import { isValidTimeZone } from '../../../core/business-date';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { sourceTemplateSchema } from './vendor-source-template.json';
-import { IDENTIFIER_TYPES, MAX_DETECTABLE_GROUPS, REPORT_SHAPES } from './vendor-source.types';
+import { IDENTIFIER_TYPES, MAX_DETECTABLE_GROUPS, REPORT_SHAPES, ROW_MEANINGS } from './vendor-source.types';
 
 const capabilitiesSchema = z.strictObject({
   memberList: z.boolean(),
@@ -65,6 +65,7 @@ const sourceSchema = z.strictObject({
   evidenceDirection: z.enum(['POSITIVE_ONLY', 'POSITIVE_AND_NEGATIVE']),
   capabilities: capabilitiesSchema,
   detectableGroups: z.array(z.enum(['G1', 'G2', 'G3', 'G4'])).max(MAX_DETECTABLE_GROUPS),
+  rowMeaning: z.enum(ROW_MEANINGS),
   limitation: z.string().nullable(),
   canConcludeAbsence: z.boolean(),
   createdAt: z.iso.datetime(),

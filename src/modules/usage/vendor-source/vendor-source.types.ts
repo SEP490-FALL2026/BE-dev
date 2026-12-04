@@ -10,6 +10,9 @@ export type EventClassMapping = (typeof EVENT_CLASS_MAPPINGS)[number];
 export type DefinitionStrictness = 'STRICT' | 'LOOSE';
 export type EvidenceDirection = 'POSITIVE_ONLY' | 'POSITIVE_AND_NEGATIVE';
 
+export const ROW_MEANINGS = ['EVENT_LOG', 'LAST_ACTIVITY', 'ACTIVE_DATES', 'ACTIVE_IN_WINDOW', 'MEMBER_LIST'] as const;
+export type RowMeaning = (typeof ROW_MEANINGS)[number];
+
 /**
  * How the columns of a vendor CSV report (and the fields of a JSON one) are read: the name of the column of each thing the import needs.
  * `AGGREGATE` reads the days the person was active (`activeDates`) or the last one (`lastActivityDate`); `EVENT` reads one event on each
@@ -22,8 +25,11 @@ export interface SourceTemplate {
     lastActivityDate?: string;
     date?: string;
     eventType?: string;
+    activityAmount?: string;
   };
   eventClasses: Record<string, EventClassMapping>;
+  /** A reported amount must exceed this threshold to count as activity. Defaults to zero. */
+  activityThreshold?: number;
   /** How a date with slashes is read (`FR-4.2`); absent: dates are `YYYY-MM-DD`, with or without a time. */
   dateFormat?: DateFormat;
 }
@@ -81,6 +87,7 @@ export interface NewSource {
 
 export interface SourceView extends SourceRecord {
   applicationName: string;
+  rowMeaning: RowMeaning;
   detectableGroups: DetectableGroup[];
   limitation: string | null;
   canConcludeAbsence: boolean;
