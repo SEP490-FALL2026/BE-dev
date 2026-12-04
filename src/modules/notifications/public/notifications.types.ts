@@ -274,6 +274,7 @@ export const IN_APP_NOTIFICATION_CODES = [
   // Unplaced-work IT Admin designations: waiting for Super Admin designation and designee notification.
   'UNPLACED_WORK_WAITING',
   'UNPLACED_WORK_DESIGNATED',
+  'GHOST_SEAT_REVOCATION_OVERDUE',
 ] as const;
 
 export type InAppNotificationCode = (typeof IN_APP_NOTIFICATION_CODES)[number];

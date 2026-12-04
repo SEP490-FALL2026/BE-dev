@@ -131,6 +131,7 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
   DEVICE_RETURN_WAITING: route('deviceReturnTaskList'),
   UNPLACED_WORK_WAITING: route('unplacedWorkDesignationList'),
   UNPLACED_WORK_DESIGNATED: route('unplacedWorkDesignationList'),
+  GHOST_SEAT_REVOCATION_OVERDUE: route('provisioningTaskList'),
   WORKSPACE_ADMIN_NOT_WORKING: route('workspaceGet', { id: 'workspaceId' }),
   // The stock tasks of idle cost (budget-lite H5): the list, which names the subjects.
   STOCK_IDLE_TASK_OPENED: route('stockIdleTaskList'),
@@ -181,6 +182,7 @@ export const ROUTE_READERS: Readonly<Record<string, readonly string[]>> = {
   usageSourceList: ['IT_ADMIN'],
   vendorAccountDiscrepancyList: ['IT_ADMIN'],
   workspaceGet: ['IT_ADMIN', 'FINANCE', 'SUPER_ADMIN'],
+  provisioningTaskList: ['IT_ADMIN'],
 };
 
 /** Where a reader who may not read a route goes instead, tried in order; `selfOnly` is for a notice about the reader (their own record). */

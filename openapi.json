@@ -121124,12 +121124,12 @@
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
                 "examples": {
                   "GHOST_SEAT.PAUSED": {
-                    "summary": "The recommendation is paused while its holder is in a transfer.",
+                    "summary": "The recommendation is paused while its holder is in a transfer or on long leave.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "GHOST_SEAT.PAUSED",
-                        "message": "The recommendation is paused while its holder is in a transfer.",
+                        "message": "The recommendation is paused while its holder is in a transfer or on long leave.",
                         "details": { "items": [{ "recommendationId": "recommendation-id", "code": "PAUSED" }] },
                         "requestId": "req_example"
                       }

@@ -369,4 +369,16 @@ export const LICENSING_TEXTS = {
       },
     },
   },
+  GHOST_SEAT_REVOCATION_OVERDUE: {
+    vi: {
+      title: 'Quá hạn thu hồi chỗ phần mềm',
+      message:
+        'Tác vụ thu hồi chỗ {applicationId:name} của {employeeId:name} đã quá hạn ({dueOn:date}). Vui lòng mở danh sách tác vụ để xử lý.',
+    },
+    en: {
+      title: 'Seat revocation overdue',
+      message:
+        'The task to reclaim the {applicationId:name} seat held by {employeeId:name} is past its due date ({dueOn:date}). Open the task list to act.',
+    },
+  },
 } satisfies Partial<Record<InAppNotificationCode, NotificationTexts>>;
