@@ -4,6 +4,9 @@
   "sourceRoot": "src",
   "compilerOptions": {
     "deleteOutDir": true,
-    "assets": [{ "include": "cli/seed/assets/fonts/*", "outDir": "dist" }]
+    "assets": [
+      { "include": "cli/seed/assets/fonts/*", "outDir": "dist" },
+      { "include": "infrastructure/pdf/fonts/*", "outDir": "dist" }
+    ]
   }
 }

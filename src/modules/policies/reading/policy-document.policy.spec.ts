@@ -132,7 +132,7 @@ describe('policy-document.policy', () => {
     });
 
     it.each([
-      ['unsupported format pdf', { format: 'pdf' }],
+      ['unsupported format docx', { format: 'docx' }],
       ['non-positive version', { version: '0' }],
       ['non-numeric version', { version: 'abc' }],
       ['unknown query parameter', { extra: '1' }],
