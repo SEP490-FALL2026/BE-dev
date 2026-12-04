@@ -38,6 +38,12 @@ Ghi chú cần kiểm khi viết SPEC 2.1:
 
 - **Gộp lượt #160 (đổi gói) vào lượt review #157/#158**: review r3 liệt kê luôn việc phải viết cho #160 (BE `39be2d8d5`), Sonnet sửa + viết một lượt, rồi review nhỏ.
 
+## Cách làm 2 gói (Owner 04/12 trưa)
+
+Tool-vendor/MF-5 v2 và hóa đơn từng kỳ: **trước hết review + verify luồng nghiệp vụ từng gói để Owner hiểu** (`FLOWS-WALKTHROUGH.md` mỗi gói:
+hôm nay hệ thống làm gì ⟹ gói định đổi gì ⟹ ví dụ dữ liệu demo ⟹ điểm cần chốt F-n/P-n), rồi đi cùng Owner map và sửa dần từng điểm, **sau cùng** mới
+cập nhật thành 2 SPEC (tool-vendor SPEC 2.1, hóa đơn kỳ SPEC 1.0) ⟹ review độc lập ⟹ prompt coder.
+
 ## Rủi ro lịch (đã báo Owner)
 
 Tổng code trước demo ≈ 54,5 giờ (SPEC 2.0) + 14,5 giờ (#6, #10, #11a, #7 MF-5) + ~2 giờ (Q-3a). Sau gói này mới tới làm lại seed gọn, lượt 2 rà soát, deploy 06/12, `seed:reset` sáng 07/12.
