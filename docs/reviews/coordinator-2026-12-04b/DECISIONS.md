@@ -117,3 +117,10 @@ không lọc lần mua seat), F-10 (`subscription-period.service.ts:128` `record
   và kỹ chưa rồi mới ra chính thức.
 - **Điểm nhỏ để sau demo:** AI hóa đơn R3-M1 (mẫu trống), R3-M2 (`incl. GST`), R3-M3 (`pcs.`/cột thuế suất); các Minor khác cùng loại.
 - **Hai gói vẫn làm đủ trước demo** (Owner giữ quyết định sáng; điều phối khuyến nghị chỉ phần tối thiểu, Owner không chọn). Rủi ro lịch: lượt 2 + seed dồn sang 06/12.
+
+## Verify K1/K2/K4 (Owner 04/12 chiều, `invoice-period-2026-12-04/VERIFY-K1-K2-K4.md`)
+
+- **K1 chỉ còn gói tháng** (bỏ K1 năm; muốn rẻ hơn ⟹ K2). Cần QĐ mới + sửa BRD FR-1.3(7), FR-5.8, `QĐ-116ad`/`QĐ-116al` thành lịch sử. ~2–3 giờ code.
+- **K1 tháng: tác vụ nộp hóa đơn mỗi tháng** cho IT phụ trách phòng của người dùng, dùng chung cơ chế tác vụ kỳ của gói hóa đơn kỳ (mở rộng P-1). ~+1 ngày.
+- **K2 hóa đơn lần mua thêm seat = chỉ IT phụ trách thuê bao nộp**; bỏ người ghi lần mua khỏi nhắc quá hạn. IT phụ trách phòng ghi lần mua, hoàn tất tác vụ cấp kèm tệp bằng chứng (#157), không nộp hóa đơn. ~1–1,5 giờ, không đổi API.
+- Luồng tiền khi cấp từ kho (mục D): khớp BRD, không sửa.
