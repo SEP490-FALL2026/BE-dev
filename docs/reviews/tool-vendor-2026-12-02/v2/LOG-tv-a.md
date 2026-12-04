@@ -8,4 +8,6 @@ Mốc gốc `bfb8901d`. Tài liệu áp dụng gồm SPEC 2.2, PLAN 2.2, ERRATA 
 - A7–A9 `2adcb0e0`, `563acbb3`, `61541371`. Hiển thị cửa sổ, finding thành viên và quyền IT theo ứng dụng hoặc thuê bao.
 - A10. OpenAPI đã sinh lại và đối chiếu phần A/N. `usageNoAssignmentFindingList` giữ nguyên. Unit theo phạm vi qua 164 ca. `arch:check` và `rules:check` qua. Sau khi bổ sung giới hạn 20 của `activeWindows` vào sổ API và dùng import type trực tiếp, hai suite gate chạy lại đều qua.
 
-Integration và `pnpm check` chạy trên GitHub CI. Mốc CI sẽ ghi ở lượt xác nhận kết quả workflow.
+Integration và `pnpm check` chạy trên GitHub CI.
+
+- CI `47344999561` của `9d039f3c` đã qua 371 static gate trong job quality, rồi dừng ở kiểm tra drift `docs/generated/module-graph.md`. Đã sinh lại graph, routes và chạy `arch:docs:check` thành công. Diff graph chỉ đổi số tham chiếu của module usage tới catalog, identity access và organization do A9.
