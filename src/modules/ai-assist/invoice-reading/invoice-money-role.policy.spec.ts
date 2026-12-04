@@ -27,6 +27,22 @@ const invoice = (sourceText: string, amount: string | null = '160.00'): InvoiceP
 });
 
 describe('invoice money column roles', () => {
+  it('accepts the matching row without using another row with the same description to downgrade it', () => {
+    const raw = invoice('USD\nMasala chai 2 40.00 80.00\nMasala chai 4 40.00 160.00', '80.00');
+    raw.lines[0].unitPrice = span('40.00');
+    const mapped = mapInvoice(raw, 'en', '2026-12-15');
+    expect(mapped.lines[0].unitPrice).toEqual({ status: 'VERIFIED', value: '40' });
+    expect(mapped.lines[0].amount).toEqual({ status: 'VERIFIED', value: '80' });
+  });
+
+  it.each(['-80.00', '−80.00', '(80.00)'])('preserves equivalent negative evidence in paired columns: %s', (amount) => {
+    const raw = invoice('USD\nCredit service 2 (40.00) (80.00)', amount);
+    raw.lines[0] = { ...raw.lines[0], description: span('Credit service'), unitPrice: span('(40.00)') };
+    const mapped = mapInvoice(raw, 'en', '2026-12-15');
+    expect(mapped.lines[0].unitPrice).toEqual({ status: 'VERIFIED', value: '-40' });
+    expect(mapped.lines[0].amount).toEqual({ status: 'VERIFIED', value: '-80' });
+  });
+
   it.each([
     ['2 x Masala chai 80.00', '160.00'],
     ['Masala chai x2 80.00', '160.00'],
