@@ -22,7 +22,7 @@ Các file prompt/ERRATA viết theo máy điều phối. Trên máy bạn, đổ
 | `D:/FPT/FALL2026/Code/tv-a`, `tv-c` | thư mục cạnh `<clone>`: `<clone>/../tv-a`, `<clone>/../tv-c` |
 | `C:/Users/Asus/.claude/plugins/cache/...SKILL.md` | gọi skill **theo tên** bằng Skill tool; không có ⟹ tìm `SKILL.md` cùng tên trong `~/.claude/plugins/cache/`; không cài ⟹ làm theo cột "Tóm tắt" của bảng skill và ghi "skill X không có, theo tóm tắt" vào log. Skill repo (`be-quick-check`, `create-migration`) ở `<worktree>/.claude/skills/` |
 | `D:/FPT/FALL2026/NOTE MD/logs-tool-vendor-tv-a.txt` / `-tv-c.txt` | **`docs/reviews/tool-vendor-2026-12-02/v2/LOG-tv-a.md`** / **`LOG-tv-c.md`** trong worktree lane, **commit + push cùng nhánh lane** ở mỗi mốc (`HD1-READY`, `WAITING …`, `LANE … DONE`). Điều phối đọc bằng `git fetch` |
-| `D:/FPT/FALL2026/NOTE MD/logs-invoice-chat-C.txt` (cách L3 xử lý P3006) | không có trên máy bạn ⟹ gặp P3006 ⟹ ghi `WAITING TV-x for P3006`, push log, báo Owner |
+| `D:/FPT/FALL2026/NOTE MD/logs-invoice-chat-C.txt` (cách L3 xử lý P3006) | không cần: cách xử lý P3006 đã chép đủ ở ERRATA E-8 (bảng metadata rỗng trong `template1` của container mình); vẫn lỗi ⟹ `WAITING TV-x for P3006`, push log, báo Owner |
 | `.env` của `BE-dev-software-license-management` | `.env` của `<clone>` của bạn (chép, không mở/in/commit) |
 
 - Bắt đầu **sau khi** `git fetch origin` thấy `docs/reviews/tool-vendor-2026-12-02/v2/PROMPT-TV-BAO.md` trên `origin/dev` (Owner merge PR #166). Chưa có ⟹ báo Owner, không làm.
