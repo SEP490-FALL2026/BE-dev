@@ -217,8 +217,8 @@ import { PurchaseInvoiceSigningService } from './purchase-invoice/signing/purcha
 import { PurchaseInvoiceSigningVerifyService } from './purchase-invoice/signing/purchase-invoice-verify-signing.service';
 import { PurchaseInvoiceConfirmOverdueJob } from './purchase-invoice/confirm-due/purchase-invoice-confirm-overdue.job';
 import { PurchaseInvoiceConfirmOverdueService } from './purchase-invoice/confirm-due/purchase-invoice-confirm-overdue.service';
-import { PurchaseInvoiceCoverageRepo } from './purchase-invoice/coverage/purchase-invoice-coverage.repo';
-import { PurchaseInvoiceCoverageService } from './purchase-invoice/coverage/purchase-invoice-coverage.service';
+import { PurchaseInvoiceCoverageRepo } from './purchase-invoice/period-coverage/purchase-invoice-period-coverage.repo';
+import { PurchaseInvoiceCoverageService } from './purchase-invoice/period-coverage/purchase-invoice-period-coverage.service';
 import { PurchaseInvoiceRepo } from './purchase-invoice/purchase-invoice.repo';
 import { PurchaseInvoiceSubmissionService } from './purchase-invoice/purchase-invoice-submission.service';
 
