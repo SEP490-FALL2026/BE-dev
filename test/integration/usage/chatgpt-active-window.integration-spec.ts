@@ -77,6 +77,34 @@ describe('confirmation of leaderboard activity windows', () => {
     expect(findings.rows).toEqual([{ first: '2026-06-01', last: '2026-06-30' }]);
   });
 
+  it('shows a leaderboard window separately from dated activity', async () => {
+    const { applicationId, subscriptionId } = await h.usageApp();
+    if (subscriptionId === null) throw new Error('Expected a subscription for the leaderboard application');
+    await h.seatsOn(subscriptionId, [{ code: 'WINDOWVIEW' }]);
+    const employeeId = await h.person('WINDOWVIEW');
+    const source = await h.source(applicationId, {
+      template: { columns: { identifier: 'Email', activityAmount: 'Tokens' } },
+      capabilities: { memberList: false, lastActivity: false, eventDetail: false },
+    });
+    const dates = { from: '2026-06-01', to: '2026-06-30' };
+    await h.confirmed(source.id, h.report(['Email', 'Tokens'], [['windowview@acme.vn', '120']]), {
+      coverageFrom: dates.from,
+      coverageTo: dates.to,
+    });
+
+    const result = await request(h.server())
+      .get(`/api/v1/employees/${employeeId}/usage-software/${applicationId}`)
+      .query(dates)
+      .set(h.as(h.it1))
+      .expect(200);
+    expect(h.dataOf(result)).toMatchObject({
+      activeDays: 0,
+      activeWindows: [dates],
+      lastActiveWindow: dates,
+      vendorSources: [{ sourceId: source.id, rowMeaning: 'ACTIVE_IN_WINDOW', activeDates: [], activeDays: 0 }],
+    });
+  });
+
   it('requires the right roster at preview and checks its state again at confirmation', async () => {
     const { applicationId } = await h.usageApp();
     const members = await h.source(applicationId, {
