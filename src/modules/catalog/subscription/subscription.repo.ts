@@ -55,7 +55,7 @@ export type PaidTermRow = Prisma.SubscriptionGetPayload<{
     autoRenew: true;
     invoicedLater: true;
     createdAt: true;
-    lines: { select: { closedOn: true } };
+    lines: { select: { closedOn: true; closedReason: true } };
   };
 }>;
 /** A subscription that runs a period (`QĐ-111o`): not a purchase made once, not a draft, not a period a later one continues. */
@@ -547,7 +547,7 @@ export class SubscriptionRepo {
         autoRenew: true,
         invoicedLater: true,
         createdAt: true,
-        lines: { select: { closedOn: true } },
+        lines: { select: { closedOn: true, closedReason: true } },
       },
       orderBy: { id: 'asc' },
     });

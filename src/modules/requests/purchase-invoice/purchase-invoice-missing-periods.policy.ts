@@ -21,6 +21,8 @@ const MONTHS_OF_CYCLE: Readonly<Record<PaymentCycle, number>> = { MONTHLY: 1, QU
 /** One payment of a right and the months it pays for. */
 export interface PaymentPeriod {
   paymentDate: BusinessDate;
+  /** The next payment date on the subscription grid (`addMonths(anchor, (at + 1) * months)`); null for a request (M-L2-1). */
+  nextPaymentDate: BusinessDate | null;
   /** The first day of the month the payment begins to pay for: the month an invoice of the period names. */
   serviceMonth: BusinessDate;
   /** How many months the payment pays for: the months of the cycle. */
@@ -42,6 +44,7 @@ export function invoiceDueDate(paymentDate: BusinessDate, nonWorkingDates: NonWo
  */
 export function periodDueDate(input: {
   paymentDate: BusinessDate;
+  nextPaymentDate?: BusinessDate | null;
   billingCycle?: PaymentCycle;
   invoicedLater?: boolean;
   lateInvoiceDays: number;
@@ -49,7 +52,8 @@ export function periodDueDate(input: {
 }): BusinessDate {
   if (!input.invoicedLater) return invoiceDueDate(input.paymentDate, input.nonWorkingDates);
   if (input.billingCycle === 'ANNUAL') return addDays(input.paymentDate, input.lateInvoiceDays);
-  const nextPeriodDay = addMonths(input.paymentDate, input.billingCycle === 'QUARTERLY' ? 3 : 1);
+  const nextPeriodDay =
+    input.nextPaymentDate ?? addMonths(input.paymentDate, input.billingCycle === 'QUARTERLY' ? 3 : 1);
 
   return invoiceDueDate(nextPeriodDay, input.nonWorkingDates);
 }
@@ -106,7 +110,13 @@ export function requestPaymentPeriods(input: {
   for (let at = 0; at < input.termMonths; at += 1) {
     const paymentDate = addMonths(input.grantDay, at);
     if (input.lastDay !== null && paymentDate > input.lastDay) break;
-    periods.push({ paymentDate, serviceMonth: firstOfMonth(paymentDate), months: 1, sequence: at + 1 });
+    periods.push({
+      paymentDate,
+      nextPaymentDate: null,
+      serviceMonth: firstOfMonth(paymentDate),
+      months: 1,
+      sequence: at + 1,
+    });
   }
 
   return periods;
@@ -143,7 +153,13 @@ export function subscriptionPaymentPeriods(input: {
     ) {
       break;
     }
-    periods.push({ paymentDate, serviceMonth: firstOfMonth(paymentDate), months, sequence: null });
+    periods.push({
+      paymentDate,
+      nextPaymentDate: addMonths(anchor, (at + 1) * months),
+      serviceMonth: firstOfMonth(paymentDate),
+      months,
+      sequence: null,
+    });
   }
 
   return periods;

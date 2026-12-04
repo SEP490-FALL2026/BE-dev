@@ -1,3 +1,5 @@
+import { K1_TERM_LIMIT_MONTHS } from '../../../../core/term-limit';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { CatalogApi } from '../../../catalog/public/catalog.api';
 import type { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
@@ -85,7 +87,6 @@ function buildService(world: World) {
     for (const id of ids) {
       if (world.subscriptionInvoices && id in world.subscriptionInvoices) map.set(id, world.subscriptionInvoices[id]);
     }
-
     return Promise.resolve(map);
   });
   const lotCoverage = jest.fn((ids: readonly string[]) =>
@@ -94,14 +95,9 @@ function buildService(world: World) {
       coveredIds: new Set(world.coveredLots ?? []),
     }),
   );
-  const requestFactsByIds = jest.fn((ids: readonly string[]) => {
-    const map = new Map<string, TermGrantFacts>();
-    for (const g of world.grants ?? []) {
-      if (ids.includes(g.id)) map.set(g.id, g);
-    }
-
-    return Promise.resolve(map);
-  });
+  const requestFactsByIds = jest.fn((ids: readonly string[]) =>
+    Promise.resolve(new Map((world.grants ?? []).filter((g) => ids.includes(g.id)).map((g) => [g.id, g]))),
+  );
   const findPlanSeatTargets = jest.fn((planIds: readonly string[]) =>
     Promise.resolve(
       planIds.map((planId) => ({
@@ -126,28 +122,26 @@ function buildService(world: World) {
     const map = new Map<string, SubscriptionLineRecord[]>();
     for (const id of ids) {
       const raw = world.subscriptionLines?.[id];
-      if (raw) {
-        map.set(
-          id,
-          raw.map((line, i) => ({
-            id: line.id ?? `line-${i + 1}`,
-            organizationId: 'org-1',
-            subscriptionId: id,
-            workspaceId: 'ws-1',
-            planId: 'plan-k2',
-            monthlyUnitPriceMinor: 100000n,
-            minimumSeats: null,
-            ledgerOpenedOn: line.ledgerOpenedOn ?? null,
-            renewedFromLineId: null,
-            closedOn: line.closedOn ?? null,
-            closedReason: line.closedReason ?? null,
-            createdAt: new Date('2026-01-01T00:00:00Z'),
-            updatedAt: new Date('2026-01-01T00:00:00Z'),
-          })),
-        );
-      }
+      if (!raw) continue;
+      map.set(
+        id,
+        raw.map((line, i) => ({
+          id: line.id ?? `line-${i + 1}`,
+          organizationId: 'org-1',
+          subscriptionId: id,
+          workspaceId: 'ws-1',
+          planId: 'plan-k2',
+          monthlyUnitPriceMinor: 100000n,
+          minimumSeats: null,
+          ledgerOpenedOn: line.ledgerOpenedOn ?? null,
+          renewedFromLineId: null,
+          closedOn: line.closedOn ?? null,
+          closedReason: line.closedReason ?? null,
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+          updatedAt: new Date('2026-01-01T00:00:00Z'),
+        })),
+      );
     }
-
     return Promise.resolve(map);
   });
   const getPurchaseFacts = jest.fn((ids: readonly string[]) =>
@@ -198,7 +192,7 @@ function buildService(world: World) {
     } as unknown as OperatingParametersApi,
   );
 
-  return { service, listHeldSeatsOfRequests };
+  return { service, listHeldSeatsOfRequests, completedTermGrants };
 }
 
 describe('PurchaseInvoiceMissingPeriodsQueryService HD-1, coverage, invoicedLater, NOT_OWED, K1 annual', () => {
@@ -347,27 +341,36 @@ describe('PurchaseInvoiceMissingPeriodsQueryService HD-1, coverage, invoicedLate
     expect(states.get('LICENSE_LOT:lot-missing:2026-11-05')).toBe('NOT_OWED');
   });
 
-  it('K1 N-3: NOT_OWED when request missing or readable lastDay < paymentDate, but UNPAID when seat already revoked (R54)', async () => {
-    const { service } = buildService({
+  it('K1 N-3: NOT_OWED when request missing or readable lastDay < paymentDate, UNPAID when seat revoked (R54), forwards tx (M-L2-2)', async () => {
+    const tx = { __tag: 'tx' } as unknown as DbTx;
+    const { service, listHeldSeatsOfRequests } = buildService({
       grants: [grant({ id: 'r-ended' }), grant({ id: 'r-r54' })],
       seats: [seat('r-ended', { expectedEndDate: '2026-12-09' })],
       today: '2026-12-20',
     });
 
-    const states = await service.periodStates([
-      { kind: 'REQUEST', subjectId: 'r-missing', paymentDate: '2026-12-10' },
-      { kind: 'REQUEST', subjectId: 'r-ended', paymentDate: '2026-12-10' },
-      { kind: 'REQUEST', subjectId: 'r-r54', paymentDate: '2026-11-10' },
-    ]);
+    const states = await service.periodStates(
+      [
+        { kind: 'REQUEST', subjectId: 'r-missing', paymentDate: '2026-12-10' },
+        { kind: 'REQUEST', subjectId: 'r-ended', paymentDate: '2026-12-10' },
+        { kind: 'REQUEST', subjectId: 'r-r54', paymentDate: '2026-11-10' },
+      ],
+      tx,
+    );
 
     expect(states.get('REQUEST:r-missing:2026-12-10')).toBe('NOT_OWED');
     expect(states.get('REQUEST:r-ended:2026-12-10')).toBe('NOT_OWED');
     expect(states.get('REQUEST:r-r54:2026-11-10')).toBe('UNPAID');
+    expect(listHeldSeatsOfRequests).toHaveBeenCalledWith(
+      { grantRequestIds: ['r-ended', 'r-r54'], namedRoots: [] },
+      '2026-12-20',
+      tx,
+    );
   });
 
   it('excludes K1 plans with referenceCommitmentMonths = 12 regardless of termMonths (9 or 12) and keeps K1 monthly (S2.4, HD-7)', async () => {
     for (const termMonths of [9, 12]) {
-      const { service, listHeldSeatsOfRequests } = buildService({
+      const { service, listHeldSeatsOfRequests, completedTermGrants } = buildService({
         grants: [grant({ id: 'r-annual', planId: 'plan-k1-annual', termMonths })],
         kinds: { 'plan-k1-annual': 'K1' },
         commitments: { 'plan-k1-annual': 12 },
@@ -376,6 +379,9 @@ describe('PurchaseInvoiceMissingPeriodsQueryService HD-1, coverage, invoicedLate
       });
 
       expect(await service.unpaidPeriods()).toEqual([]);
+      expect(completedTermGrants).toHaveBeenCalledWith(
+        expect.objectContaining({ maxTermMonths: K1_TERM_LIMIT_MONTHS }),
+      );
       expect(listHeldSeatsOfRequests).not.toHaveBeenCalled();
     }
 

@@ -324,64 +324,45 @@ describe('the period that has no invoice (QĐ-111x, R-30, C-2)', () => {
   });
 
   describe('periodDueDate with invoicedLater (F-7, T-3, AC-2.3)', () => {
+    const due = (
+      over: Partial<Parameters<typeof periodDueDate>[0]> & {
+        paymentDate: Parameters<typeof periodDueDate>[0]['paymentDate'];
+      },
+    ) => periodDueDate({ invoicedLater: true, lateInvoiceDays: 95, nonWorkingDates: none, ...over });
+
     it('monthly invoicedLater counts 5 working days from next month paymentDate (27/11 -> from 27/12; 31/01 -> from 28/02)', () => {
-      // 2026-12-27 is Sunday -> 5 working days from Mon 28/12: 28, 29, 30, 31, 01/01
-      expect(
-        periodDueDate({
-          paymentDate: '2026-11-27',
-          billingCycle: 'MONTHLY',
-          invoicedLater: true,
-          lateInvoiceDays: 95,
-          nonWorkingDates: none,
-        }),
-      ).toBe('2027-01-01');
-      // 2027-01-31 + 1 month = 2027-02-28 (Sunday) -> Mon 01/03..Fri 05/03
-      expect(
-        periodDueDate({
-          paymentDate: '2027-01-31',
-          billingCycle: 'MONTHLY',
-          invoicedLater: true,
-          lateInvoiceDays: 95,
-          nonWorkingDates: none,
-        }),
-      ).toBe('2027-03-05');
+      expect(due({ paymentDate: '2026-11-27', billingCycle: 'MONTHLY' })).toBe('2027-01-01');
+      expect(due({ paymentDate: '2027-01-31', billingCycle: 'MONTHLY' })).toBe('2027-03-05');
+    });
+
+    it('monthly invoicedLater uses grid nextPaymentDate on short months (anchor 31/01, period 28/02 -> due from 31/03)', () => {
+      const periods = subscriptionPaymentPeriods({
+        billingCycle: 'MONTHLY',
+        startDate: '2027-01-31',
+        endDate: null,
+        renewalDate: '2027-01-31',
+        autoRenew: true,
+        notBefore: '2027-01-31',
+        until: '2027-02-28',
+      });
+      const feb = periods.find((p) => p.paymentDate === '2027-02-28');
+      expect(feb?.nextPaymentDate).toBe('2027-03-31');
+      expect(due({ paymentDate: '2027-02-28', nextPaymentDate: feb?.nextPaymentDate, billingCycle: 'MONTHLY' })).toBe(
+        '2027-04-06',
+      );
     });
 
     it('quarterly invoicedLater counts 5 working days from paymentDate + 3 months', () => {
-      // 2026-11-10 + 3 months = 2027-02-10 (Wed) -> 10, 11, 12, 15, 16
-      expect(
-        periodDueDate({
-          paymentDate: '2026-11-10',
-          billingCycle: 'QUARTERLY',
-          invoicedLater: true,
-          lateInvoiceDays: 95,
-          nonWorkingDates: none,
-        }),
-      ).toBe('2027-02-16');
+      expect(due({ paymentDate: '2026-11-10', billingCycle: 'QUARTERLY' })).toBe('2027-02-16');
     });
 
     it('annual invoicedLater adds SEAT_PURCHASE_LATE_INVOICE_DAYS calendar days', () => {
-      expect(
-        periodDueDate({
-          paymentDate: '2026-11-01',
-          billingCycle: 'ANNUAL',
-          invoicedLater: true,
-          lateInvoiceDays: 95,
-          nonWorkingDates: none,
-        }),
-      ).toBe('2027-02-04');
+      expect(due({ paymentDate: '2026-11-01', billingCycle: 'ANNUAL' })).toBe('2027-02-04');
     });
 
     it('pushes dueDate when a non-working date falls after today (R-6)', () => {
-      // 2026-12-27 (Sun) -> Mon 28, Tue 29, Wed 30, Thu 31, holiday Fri 01/01 -> Mon 04/01
       expect(
-        periodDueDate({
-          paymentDate: '2026-11-27',
-          billingCycle: 'MONTHLY',
-          invoicedLater: true,
-          lateInvoiceDays: 95,
-          nonWorkingDates: new Set(['2027-01-01']),
-        }),
+        due({ paymentDate: '2026-11-27', billingCycle: 'MONTHLY', nonWorkingDates: new Set(['2027-01-01']) }),
       ).toBe('2027-01-04');
     });
   });

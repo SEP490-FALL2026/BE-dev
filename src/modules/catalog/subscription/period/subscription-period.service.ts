@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { addDays, fromDateColumn, type BusinessDate } from '../../../../core/business-date';
+import { endsOnOfSubscriptionLines } from '../../../../core/subscription-line-ends';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../../audit/public/audit.api';
 import { catalogAuditEvent } from '../../catalog-audit-event.mapper';
@@ -110,17 +111,16 @@ function factsOf(
   };
 }
 
-/** Max `closedOn` when the subscription has >=1 line and every line is closed; null otherwise (F-4, S2.2). */
-export function endsOnOfPaidTermLines(lines: readonly { closedOn: Date | null }[]): BusinessDate | null {
-  if (lines.length === 0) return null;
-  let latest: BusinessDate | null = null;
-  for (const line of lines) {
-    if (line.closedOn === null) return null;
-    const day = fromDateColumn(line.closedOn);
-    if (latest === null || day > latest) latest = day;
-  }
-
-  return latest;
+/** Max `closedOn` when the subscription has >=1 non-REMOVED line and every non-REMOVED line is closed; null otherwise (F-4, S2.2, M-L2-3). */
+export function endsOnOfPaidTermLines(
+  lines: readonly { closedOn: Date | null; closedReason?: string | null }[],
+): BusinessDate | null {
+  return endsOnOfSubscriptionLines(
+    lines.map((line) => ({
+      closedOn: line.closedOn ? fromDateColumn(line.closedOn) : null,
+      closedReason: line.closedReason ?? null,
+    })),
+  );
 }
 
 /** The payment schedule of a row that has what one needs (a cycle and a start day); a row that lacks one has no payment day. */

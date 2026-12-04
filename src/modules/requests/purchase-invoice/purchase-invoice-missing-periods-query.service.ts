@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { pageOf, type Page } from '../../../core/application/pagination';
 import { businessDateAt, type BusinessDate } from '../../../core/business-date';
 import { addMonths } from '../../../core/fiscal-year';
+import { endsOnOfSubscriptionLines } from '../../../core/subscription-line-ends';
 import { K1_TERM_LIMIT_MONTHS } from '../../../core/term-limit';
 import { instantAtWallClock } from '../../../core/working-days';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
@@ -60,6 +61,7 @@ type PeriodLine =
 /** Internal rich unpaid row carrying both HD-1 fields and MissingInvoicePeriod display fields (PR-6). */
 interface RichUnpaidPeriod extends Omit<MissingInvoicePeriod, 'dueDate'> {
   months: number;
+  nextPaymentDate?: BusinessDate | null;
   billingCycle?: PaymentCycle;
   invoicedLater?: boolean;
 }
@@ -78,10 +80,7 @@ function stateOfSubscriptionPeriod(
   if (sub.billingCycle !== 'MONTHLY' && sub.billingCycle !== 'QUARTERLY' && sub.billingCycle !== 'ANNUAL') {
     return 'NOT_OWED';
   }
-  const endsOn =
-    lines.length > 0 && lines.every((line) => line.closedOn !== null)
-      ? lines.reduce<BusinessDate>((max, line) => (line.closedOn! > max ? line.closedOn! : max), lines[0].closedOn!)
-      : null;
+  const endsOn = endsOnOfSubscriptionLines(lines);
   const matched = subscriptionPaymentPeriods({
     billingCycle: sub.billingCycle,
     startDate: sub.startDate,
@@ -237,9 +236,13 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
     scope: MissingInvoiceScope,
     tx?: DbTx,
   ): Promise<{ today: BusinessDate | null; periods: Array<RichUnpaidPeriod & { dueDate: BusinessDate }> }> {
-    const organization = await this.organizationReads.getOrganization();
+    const organization = tx
+      ? await this.organizationReads.getOrganization(tx)
+      : await this.organizationReads.getOrganization();
     if (!organization) return { today: null, periods: [] };
-    const today = await this.organizationReads.businessToday();
+    const today = tx
+      ? await this.organizationReads.businessToday(new Date(), tx)
+      : await this.organizationReads.businessToday();
     const departmentIds = scope.kind === 'ALL' ? null : scope.departmentIds;
     const running = await this.runningGrants(departmentIds, today, organization.timeZone, tx);
     const allSchedules = tx
@@ -296,6 +299,7 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
       ...row,
       dueDate: periodDueDate({
         paymentDate: row.paymentDate,
+        nextPaymentDate: row.nextPaymentDate,
         billingCycle: row.billingCycle,
         invoicedLater: row.invoicedLater,
         lateInvoiceDays,
@@ -335,10 +339,17 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
     const reqIds = [...new Set(keys.map((k) => k.subjectId))];
     const reqMap = await this.coverage.requestFactsByIds(reqIds, tx);
     const existingIds = [...reqMap.keys()];
-    const today = existingIds.length > 0 ? await this.organizationReads.businessToday() : null;
+    const today =
+      existingIds.length > 0
+        ? tx
+          ? await this.organizationReads.businessToday(new Date(), tx)
+          : await this.organizationReads.businessToday()
+        : null;
     const heldSeats =
       existingIds.length > 0 && today !== null
-        ? await this.grants.listHeldSeatsOfRequests({ grantRequestIds: existingIds, namedRoots: [] }, today)
+        ? tx
+          ? await this.grants.listHeldSeatsOfRequests({ grantRequestIds: existingIds, namedRoots: [] }, today, tx)
+          : await this.grants.listHeldSeatsOfRequests({ grantRequestIds: existingIds, namedRoots: [] }, today)
         : [];
     const months =
       existingIds.length > 0
@@ -391,7 +402,10 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
       ? await this.invoices.completedTermGrants(query, tx)
       : await this.invoices.completedTermGrants(query);
     if (completed.length === 0) return [];
-    const targets = await this.catalog.findPlanSeatTargets([...new Set(completed.map((grant) => grant.planId))]);
+    const planIds = [...new Set(completed.map((grant) => grant.planId))];
+    const targets = tx
+      ? await this.catalog.findPlanSeatTargets(planIds, tx)
+      : await this.catalog.findPlanSeatTargets(planIds);
     const k1Plans = new Set(
       targets
         .filter((target) => target.provisioningType === 'K1' && target.referenceCommitmentMonths !== 12)
@@ -399,10 +413,10 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
     );
     const k1 = completed.filter((grant) => k1Plans.has(grant.planId));
     if (k1.length === 0) return [];
-    const seats = await this.grants.listHeldSeatsOfRequests(
-      { grantRequestIds: k1.map((grant) => grant.id), namedRoots: [] },
-      today,
-    );
+    const seatRoots = { grantRequestIds: k1.map((grant) => grant.id), namedRoots: [] };
+    const seats = tx
+      ? await this.grants.listHeldSeatsOfRequests(seatRoots, today, tx)
+      : await this.grants.listHeldSeatsOfRequests(seatRoots, today);
     const seatsOf = new Map<string, typeof seats>();
     for (const seat of seats) seatsOf.set(seat.requestId, [...(seatsOf.get(seat.requestId) ?? []), seat]);
 
@@ -473,6 +487,7 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
         periodCount: null,
         serviceMonth: period.serviceMonth,
         paymentDate: period.paymentDate,
+        nextPaymentDate: period.nextPaymentDate,
         months: period.months,
         billingCycle: schedule.billingCycle,
         invoicedLater: schedule.invoicedLater,
