@@ -48,7 +48,8 @@ import { VendorImportService } from './vendor-import.service';
 import { MAX_REPORT_BYTES, type ImportListItem, type ImportView, type StoredRow } from './vendor-import.types';
 
 /** One file and three short fields, nothing else, of no more than the size of a report (`SEC-06`). */
-const UPLOAD_LIMITS = { fileSize: MAX_REPORT_BYTES, files: 1, fields: 3, fieldSize: 64, parts: 4 };
+// Busboy reaches its part limit at the closing boundary. Allow four fields and one file.
+const UPLOAD_LIMITS = { fileSize: MAX_REPORT_BYTES, files: 1, fields: 4, fieldSize: 64, parts: 6 };
 const UPLOAD_LIMIT_ERRORS = [
   {
     status: HttpStatus.BAD_REQUEST,

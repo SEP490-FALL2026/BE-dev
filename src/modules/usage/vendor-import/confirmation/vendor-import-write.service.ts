@@ -5,7 +5,7 @@ import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import { UsageImportListeners } from '../../public/usage.extension-points';
 import { UsageSourceRefusedError } from '../../vendor-source/vendor-source.errors';
-import { judgeSourceApplication } from '../../vendor-source/vendor-source.policy';
+import { judgeSourceApplication, rowMeaningOf } from '../../vendor-source/vendor-source.policy';
 import type { SourceRecord } from '../../vendor-source/vendor-source.types';
 import { VendorImportPreviewService, sameJudgement } from '../preview/vendor-import-preview.service';
 import {
@@ -57,6 +57,11 @@ export class VendorImportWriteService {
     const [application] = await this.catalog.getCollectorApplications([source.applicationId], tx);
     const problem = judgeSourceApplication(application);
     if (problem) throw new UsageSourceRefusedError(problem);
+
+    const rowMeaning = rowMeaningOf(source.reportShape, source.template, source.capabilities);
+    if (current.summary.rowMeaning !== undefined && current.summary.rowMeaning !== rowMeaning) {
+      throw new UsageImportPreviewStaleError(current.previewVersion, []);
+    }
 
     await this.previews.requireRoster(
       { source, rosterImportId: current.rosterImportId, coverageTo: current.coverageTo },

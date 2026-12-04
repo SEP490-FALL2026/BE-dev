@@ -19,7 +19,7 @@ import {
   type ImportListRow,
   type ImportRecord,
   type ImportResult,
-  type ImportSummary,
+  type StoredImportSummary,
   type NoticeMode,
   type RosterCandidate,
   type ActivityBasis,
@@ -125,7 +125,7 @@ export class VendorImportRepo {
       format: ImportFormat;
       window: { from: BusinessDate; to: BusinessDate; basis: CoverageBasis };
       contentHash: string;
-      summary: ImportSummary;
+      summary: StoredImportSummary;
       expiresAt: Date;
       uploadedByAppUserId: string;
       rows: readonly StoredRow[];

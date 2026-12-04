@@ -221,6 +221,7 @@ describe('the evidence of the usage of an application, vendors and collector thr
             'employees',
             'kind',
             'name',
+            'rowMeaning',
             'sourceId',
             'stale',
             'strictness',

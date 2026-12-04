@@ -11,3 +11,4 @@ Mốc gốc `bfb8901d`. Tài liệu áp dụng gồm SPEC 2.2, PLAN 2.2, ERRATA 
 Integration và `pnpm check` chạy trên GitHub CI.
 
 - CI `47344999561` của `9d039f3c` đã qua 371 static gate trong job quality, rồi dừng ở kiểm tra drift `docs/generated/module-graph.md`. Đã sinh lại graph, routes và chạy `arch:docs:check` thành công. Diff graph chỉ đổi số tham chiếu của module usage tới catalog, identity access và organization do A9.
+- CI `47344999561` phát hiện hai vấn đề khi chạy integration. Bổ sung `rowMeaning` vào danh sách trường được phép trong ca kiểm tra bằng chứng. Mở giới hạn multipart cho đúng bốn trường và một file để upload có cả roster và khoảng ngày. Rà soát cũng bổ sung kiểm tra bản xem trước cũ khi loại hàng của nguồn thay đổi.

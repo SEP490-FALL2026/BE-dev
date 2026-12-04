@@ -8,3 +8,5 @@
 - D-6. Owner cho phép TV-A bổ sung `rowMeaning` vào hai fixture `usage-gates.policy.spec.ts` và `usage-evidence-snapshot.policy.spec.ts` để kiểm tra hợp đồng HĐ-1.
 - D-7. OpenAPI được sinh bằng script của repo từ ổ `T:` tạm trỏ vào worktree để tránh lỗi phân giải module Windows. Đã gỡ ánh xạ sau khi export.
 - D-8. Ca `contract-usage-sources.integration-spec.ts` kiểm tra trường `rowMeaning` theo SPEC §14.1. Nội dung template vẫn nằm ở route chi tiết nguồn.
+- D-9. Ca kiểm tra danh sách trường ở `usage-evidence.integration-spec.ts` bổ sung đúng `rowMeaning` theo HĐ-1. Các kiểm tra dữ liệu nhạy cảm vẫn áp dụng.
+- D-10. Lưu `rowMeaning` trong bản xem trước mới để từ chối xác nhận khi nguồn đã đổi cách đọc hàng. Trường lưu nội bộ tương thích bản xem trước cũ và không xuất hiện trong API import.

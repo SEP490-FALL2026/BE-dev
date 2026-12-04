@@ -27,28 +27,32 @@ import {
   MAX_REPORT_BYTES,
   type ImportFormat,
   type ImportRecord,
-  type ImportSummary,
   type ImportView,
+  type StoredImportSummary,
 } from './vendor-import.types';
 
 /** A preview that is not confirmed goes stale on its own after this long. */
 export const PREVIEW_TTL_MS = 24 * 60 * 60 * 1000;
 
-export const toImportView = (record: ImportRecord): ImportView => ({
-  id: record.id,
-  sourceId: record.sourceId,
-  rosterImportId: record.rosterImportId,
-  format: record.format,
-  status: record.status,
-  previewVersion: record.previewVersion,
-  summary: record.summary,
-  result: record.result,
-  noticeMode: record.noticeMode,
-  createdAt: record.createdAt,
-  expiresAt: record.expiresAt,
-  confirmedAt: record.confirmedAt,
-  cancelledAt: record.cancelledAt,
-});
+export function toImportView(record: ImportRecord): ImportView {
+  const summary = { ...record.summary };
+  delete summary.rowMeaning;
+  return {
+    id: record.id,
+    sourceId: record.sourceId,
+    rosterImportId: record.rosterImportId,
+    format: record.format,
+    status: record.status,
+    previewVersion: record.previewVersion,
+    summary,
+    result: record.result,
+    noticeMode: record.noticeMode,
+    createdAt: record.createdAt,
+    expiresAt: record.expiresAt,
+    confirmedAt: record.confirmedAt,
+    cancelledAt: record.cancelledAt,
+  };
+}
 
 /** The text of the file, or why it cannot be one: UTF-8 with or without a BOM, nothing else (`US-08-02`). */
 function textOf(bytes: Buffer): string {
@@ -160,7 +164,11 @@ export class VendorImportService {
    * file. It is a warning, not a refusal: a file that was corrected is another file, and one that was not changes no day (a day is binary and a
    * later report only covers it again).
    */
-  private async warnOfDuplicate(summary: ImportSummary, sourceId: string, contentHash: string): Promise<ImportSummary> {
+  private async warnOfDuplicate(
+    summary: StoredImportSummary,
+    sourceId: string,
+    contentHash: string,
+  ): Promise<StoredImportSummary> {
     const earlier = await this.repo.findConfirmedWithHash(sourceId, contentHash);
 
     return earlier

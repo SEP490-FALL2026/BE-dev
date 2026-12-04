@@ -14,6 +14,31 @@ describe('confirmation of leaderboard activity windows', () => {
   });
   afterAll(async () => h.stop());
 
+  it('requires a fresh preview after the source changes how its rows are interpreted', async () => {
+    const { applicationId } = await h.usageApp();
+    const source = await h.source(applicationId, {
+      template: { columns: { identifier: 'Email', activityAmount: 'Tokens' } },
+      capabilities: { memberList: false, lastActivity: false, eventDetail: false },
+    });
+    const preview = await h.previewReport(source.id, h.report(['Email', 'Tokens'], [['active@acme.vn', '120']]), {
+      coverageFrom: '2026-06-01',
+      coverageTo: '2026-06-30',
+    });
+    expect(preview.summary).not.toHaveProperty('rowMeaning');
+
+    await request(h.server())
+      .patch(`/api/v1/usage-sources/${source.id}`)
+      .set(h.as(h.it1))
+      .send({
+        template: { columns: { identifier: 'Email', lastActivityDate: 'Date' } },
+        capabilities: { memberList: false, lastActivity: true, eventDetail: false },
+      })
+      .expect(200);
+    const refused = await h.confirmReport(preview.id, preview.previewVersion, { notice: 'SYSTEM_SENT' }).expect(409);
+    expect(refused.body).toMatchObject({ error: { code: 'USAGE_IMPORT.PREVIEW_STALE' } });
+    expect(await h.days(preview.id)).toEqual([]);
+  });
+
   it('supersedes fully contained activity windows and preserves partially overlapping ones', async () => {
     const { applicationId } = await h.usageApp();
     const source = await h.source(applicationId, {

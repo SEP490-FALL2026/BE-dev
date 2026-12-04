@@ -90,6 +90,10 @@ export interface ImportSummary {
   duplicateOfImportId?: string;
 }
 
+export interface StoredImportSummary extends ImportSummary {
+  rowMeaning?: RowMeaning;
+}
+
 export interface ImportResult {
   daysWritten: number;
   matched: number;
@@ -137,7 +141,7 @@ export interface ImportRecord {
   coverageBasis: CoverageBasis;
   contentHash: string;
   previewVersion: number;
-  summary: ImportSummary;
+  summary: StoredImportSummary;
   result: ImportResult | null;
   confirmKey: string | null;
   noticeMode: NoticeMode | null;

@@ -9,7 +9,7 @@ import { VendorImportMatchService, type RowJudgement } from '../match/vendor-imp
 import type { ParsedReport } from '../parse/vendor-import-parse.types';
 import { UsageImportFileError } from '../vendor-import.errors';
 import { VendorImportRepo } from '../vendor-import.repo';
-import type { ImportSummary, ReportRow, StoredRow } from '../vendor-import.types';
+import type { ReportRow, StoredImportSummary, StoredRow } from '../vendor-import.types';
 
 const toStored = (row: ReportRow, judgement: RowJudgement): StoredRow => ({
   lineNumber: row.lineNumber,
@@ -71,7 +71,7 @@ export class VendorImportPreviewService {
   async preview(
     input: { source: SourceRecord; parsed: ParsedReport; today: BusinessDate; trackingNoticeRequired: boolean },
     tx?: DbTx,
-  ): Promise<{ rows: StoredRow[]; summary: ImportSummary }> {
+  ): Promise<{ rows: StoredRow[]; summary: StoredImportSummary }> {
     const { source, parsed } = input;
     const judgements = await this.matches.judge(
       { applicationId: source.applicationId, identifierType: source.identifierType },
@@ -124,8 +124,9 @@ export class VendorImportPreviewService {
       rows: StoredRow[];
     },
     tx?: DbTx,
-  ): Promise<ImportSummary> {
+  ): Promise<StoredImportSummary> {
     const { source, parsed, rows } = input;
+    const rowMeaning = rowMeaningOf(source.reportShape, source.template, source.capabilities);
     const count = (outcome: StoredRow['outcome']) => rows.filter((row) => row.outcome === outcome).length;
     const byCode: Record<string, number> = {};
     for (const row of rows) for (const error of row.errors) byCode[error.code] = (byCode[error.code] ?? 0) + 1;
@@ -158,11 +159,8 @@ export class VendorImportPreviewService {
         rows.filter((row) => row.outcome !== 'INVALID').map((row) => row.identifierNormalized),
       ).size,
       affectedSeats: new Set(seats.map((seat) => seat.chainRootId)).size,
-      detectableGroups: detectableGroups(
-        source.capabilities,
-        source.evidenceDirection,
-        rowMeaningOf(source.reportShape, source.template, source.capabilities),
-      ),
+      rowMeaning,
+      detectableGroups: detectableGroups(source.capabilities, source.evidenceDirection, rowMeaning),
       activityDefinition: source.activityDefinition,
       warnings: parsed.warnings,
       unmappedEventTypes: parsed.unmappedEventTypes,
