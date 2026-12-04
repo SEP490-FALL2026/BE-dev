@@ -48,3 +48,22 @@ cập nhật thành 2 SPEC (tool-vendor SPEC 2.1, hóa đơn kỳ SPEC 1.0) ⟹ 
 
 Tổng code trước demo ≈ 54,5 giờ (SPEC 2.0) + 14,5 giờ (#6, #10, #11a, #7 MF-5) + ~2 giờ (Q-3a). Sau gói này mới tới làm lại seed gọn, lượt 2 rà soát, deploy 06/12, `seed:reset` sáng 07/12.
 Hướng giảm rủi ro: 3–4 lane song song không chồng file; contract BE (CK-1) sớm cho Tool; seed bắt đầu S0 (bẫy TC-2) ngay trên `dev`.
+
+## Đi qua luồng tool-vendor — lượt 1 (Owner 04/12 chiều, `tool-vendor-2026-12-02/v2/FLOWS-WALKTHROUGH.md`)
+
+Điều phối đã tự kiểm 4 khẳng định nặng của walkthrough (collector chỉ là bằng chứng dương `usage-gates.policy.ts:107`; cổng thu hồi chặn quyền đã kết thúc
+`revocation.policy.ts:47`; `onboarding`/`usage` cùng tầng `scripts/arch/tiers.cjs`; `COLLECTOR_UNLISTED` theo allowlist hiện hành lúc nhận lô `ai-usage-batch.service.ts:88-101`) — đúng.
+Đính chính: phương án Q-3b lượt trước ghi "ENG1 ⟹ G4 từ collector" là **sai** (collector không kết luận vắng).
+
+- **BỎ HẲN SHADOW IT KHỎI PHẠM VI (Owner 04/12, lý do: "khó control"):** PP-4, FR-6 (BRD §5.6 _Đối soát chi phí phần mềm_), `SBF-08` (đối soát tài khoản ở hãng:
+  `NO_ASSIGNMENT`, `UNMATCHED_IDENTITY`, `COLLECTOR_UNLISTED`, ô QĐ-116k/`ACCOUNT_COUNT`), `SBF-07a` (hồ sơ ngoài quy trình). Cần QĐ mới + sửa BRD/Scope/sơ đồ;
+  cần chuẩn bị lời giải thích cho hội đồng (PP-4 có trong bản đăng ký đồ án — BRD Phụ lục C).
+  - **Trước demo = xóa khỏi seed, giữ code:** gói làm lại seed gọn không tạo hồ sơ `SBF-08`/`SBF-07a`, không có công cụ ngoài allowlist. Code/route để nguyên;
+    gỡ bằng gói deprecation sau demo (`agent-skills:deprecation-and-migration`).
+  - **KPI-1 giữ cho PP-3** (tỷ lệ chi tiêu khớp danh mục, từ chi tiêu đã ghi); bỏ phần "chi ngoài quy trình do phát hiện". Kiểm code KPI-1 có phụ thuộc `SBF-07a` không.
+  - **Claude Code bỏ khỏi seed:** collector chỉ Codex + agy (đều trong allowlist). **Q-3 = bỏ Claude Team** (thay quyết định trưa), không allowlist v2 (Q-3a hết hiệu lực).
+  - Hết hiệu lực trong gói tool-vendor: **#6 `RE_EXECUTION`** (F-13/F-14 vừa chọn "chỉ Thu hồi lại" — nay bỏ), **Phần C/#5 ô QĐ-116k**, Q-B08, F-2, F-4…F-8, F-15, F-27, F-28;
+    ca `NO_ASSIGNMENT` (ENG1 ChatGPT) trong luồng 1.
+  - Cần xem lại khi đi qua gói hóa đơn: `SBF-11a` (lệch hóa đơn so với cam kết) và phần "đối soát hóa đơn" của FR-6.4 có thuộc phần bỏ không.
+- **F-21 = A:** thêm cạnh `onboarding → usage` vào `SAME_TIER` (`scripts/arch/tiers.cjs`), đọc qua facade công khai của `usage`; ghi lý do ở `docs/rules`.
+- **F-23 = A:** hạn thu hồi thường 5 ngày LV (QĐ-116q) cho tác vụ thu hồi nguồn MF-5 tính **từ ngày IT được làm** (hết ân hạn 7 ngày) — QĐ mới làm rõ.
