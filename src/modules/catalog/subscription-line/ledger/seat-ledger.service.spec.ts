@@ -104,6 +104,13 @@ function makeHarness(
 describe('SeatLedgerService', () => {
   const tx = { kind: 'tx' } as unknown as DbTx;
 
+  it('reads historical monthly prices from catalog in the caller transaction', async () => {
+    const pricesOfMonth = jest.fn().mockResolvedValue(new Map([['line-1', 100_000n]]));
+    const { service } = makeHarness({ lines: { pricesOfMonth } });
+    expect(await service.pricesOfMonth(['line-1'], '2026-11-01', tx)).toEqual(new Map([['line-1', 100_000n]]));
+    expect(pricesOfMonth).toHaveBeenCalledWith(['line-1'], '2026-11-01', tx);
+  });
+
   it('openLines locks lines in id order, opens ledger for all, and inserts INITIAL only when quantity > 0', async () => {
     const lockOrder: string[] = [];
     const { service, lines, ledger } = makeHarness({

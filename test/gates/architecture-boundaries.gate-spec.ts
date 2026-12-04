@@ -232,6 +232,7 @@ const PRISMA_MODEL_OWNER: Readonly<Record<string, string>> = {
   EmployeeImport: 'data-import',
   EmployeeImportRow: 'data-import',
   NonWorkingDate: 'operating-parameters',
+  SubscriptionLinePrice: 'catalog',
 };
 
 interface PrismaModelTable {

@@ -259,8 +259,12 @@ export class SeatLedgerService {
     return this.ledger.listPagedByLine(lineId, page, pageSize);
   }
 
-  businessToday(): Promise<BusinessDate> {
-    return this.organizationReads.businessToday();
+  businessToday(now?: Date, tx?: DbTx): Promise<BusinessDate> {
+    return this.organizationReads.businessToday(now, tx);
+  }
+
+  pricesOfMonth(lineIds: readonly string[], month: BusinessDate, tx?: DbTx): Promise<Map<string, bigint>> {
+    return this.lines.pricesOfMonth(lineIds, month, tx);
   }
 
   async seatsOnDays(

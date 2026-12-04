@@ -83,6 +83,7 @@ function makeSut(overrides: Record<string, unknown> = {}) {
   } as unknown as TransactionRunner;
   const insert = res(makeLine());
   const update = res(makeLine({ monthlyUnitPriceMinor: 420_000n }));
+  const recordPriceChange = res(undefined);
   const lines = {
     readPeriodWorkspace: res('ws-1'),
     lockPeriod: seq('lockPeriod', makePeriod()),
@@ -92,6 +93,7 @@ function makeSut(overrides: Record<string, unknown> = {}) {
     lock: seq('lockLine', makeLine()),
     find: seq('findLine', makeLine()),
     update,
+    recordPriceChange,
     ...(overrides.lines as object),
   } as unknown as SubscriptionLineRepo;
   const openLines = res(undefined);
@@ -132,7 +134,7 @@ function makeSut(overrides: Record<string, unknown> = {}) {
     audit,
     runner,
   );
-  return { service, insert, update, openLines, auditRecord, order };
+  return { service, insert, update, recordPriceChange, openLines, auditRecord, order };
 }
 
 describe('SubscriptionLineService (W3-15)', () => {
@@ -303,6 +305,91 @@ describe('SubscriptionLineService (W3-15)', () => {
 
   describe('updateLine', () => {
     const updBody = { monthlyUnitPrice: { amount: '400000', currency: 'VND' }, expectedUpdatedAt: updatedAt };
+
+    it.each(['120000', '0'])(
+      'records changed price %s from the business month with audit effectiveMonth',
+      async (amount) => {
+        const { service, recordPriceChange, auditRecord } = makeSut({
+          seatLedger: { businessToday: res('2026-12-05') },
+        });
+        await service.updateLine(actor, 'line-1', {
+          monthlyUnitPrice: { amount, currency: 'VND' },
+          expectedUpdatedAt: updatedAt,
+        });
+        expect(recordPriceChange).toHaveBeenCalledWith(
+          expect.anything(),
+          makeLine(),
+          '2026-12-01',
+          BigInt(amount),
+          '2026-11-01',
+        );
+        expect(auditRecord.mock.calls[0][1]).toHaveProperty('after.effectiveMonth', '2026-12-01');
+      },
+    );
+
+    it('anchors creation in the business month across a UTC month boundary', async () => {
+      const createdAt = new Date('2026-10-31T18:00:00Z');
+      const current = makeLine({ ledgerOpenedOn: null, createdAt });
+      const businessToday = jest
+        .fn()
+        .mockImplementation((now?: Date) => Promise.resolve(now === createdAt ? '2026-11-01' : '2026-12-05'));
+      const { service, recordPriceChange } = makeSut({ lines: { lock: res(current) }, seatLedger: { businessToday } });
+      await service.updateLine(actor, 'line-1', {
+        monthlyUnitPrice: { amount: '120000', currency: 'VND' },
+        expectedUpdatedAt: updatedAt,
+      });
+      expect(recordPriceChange).toHaveBeenCalledWith(expect.anything(), current, '2026-12-01', 120_000n, '2026-11-01');
+      expect(businessToday).toHaveBeenCalledWith(createdAt, expect.anything());
+    });
+
+    it('does not create history when only minimum seats or an unchanged price is submitted', async () => {
+      const { service, recordPriceChange } = makeSut();
+      await service.updateLine(actor, 'line-1', { minimumSeats: 7, expectedUpdatedAt: updatedAt });
+      await service.updateLine(actor, 'line-1', {
+        monthlyUnitPrice: { amount: '375000', currency: 'VND' },
+        expectedUpdatedAt: updatedAt,
+      });
+      expect(recordPriceChange).not.toHaveBeenCalled();
+    });
+
+    it('preserves the old-price month before a converted line ledger opened', async () => {
+      const current = makeLine({ monthlyUnitPriceMinor: 100_000n, ledgerOpenedOn: '2026-12-01' });
+      const { service, recordPriceChange } = makeSut({
+        lines: { lock: res(current), lockPeriod: res(makePeriod({ startDate: '2026-11-01' })) },
+        seatLedger: { businessToday: res('2026-12-05') },
+      });
+      await service.updateLine(actor, 'line-1', {
+        monthlyUnitPrice: { amount: '120000', currency: 'VND' },
+        expectedUpdatedAt: updatedAt,
+      });
+      expect(recordPriceChange).toHaveBeenCalledWith(expect.anything(), current, '2026-12-01', 120_000n, '2026-11-01');
+    });
+
+    it('does not leave an old-price baseline after the new price for a future period', async () => {
+      const current = makeLine({ monthlyUnitPriceMinor: 100_000n, ledgerOpenedOn: '2027-01-01' });
+      const { service, recordPriceChange } = makeSut({
+        lines: { lock: res(current), lockPeriod: res(makePeriod({ startDate: '2027-01-01' })) },
+        seatLedger: { businessToday: res('2026-12-05') },
+      });
+      await service.updateLine(actor, 'line-1', {
+        monthlyUnitPrice: { amount: '120000', currency: 'VND' },
+        expectedUpdatedAt: updatedAt,
+      });
+      expect(recordPriceChange).toHaveBeenCalledWith(expect.anything(), current, '2026-12-01', 120_000n, '2026-12-01');
+    });
+
+    it('keeps draft price updates without recording history before activation', async () => {
+      const { service, recordPriceChange, update, auditRecord } = makeSut({
+        lines: { lockPeriod: res(makePeriod({ status: 'DRAFT' })) },
+      });
+      await service.updateLine(actor, 'line-1', {
+        monthlyUnitPrice: { amount: '120000', currency: 'VND' },
+        expectedUpdatedAt: updatedAt,
+      });
+      expect(update).toHaveBeenCalledWith(expect.anything(), 'line-1', { monthlyUnitPriceMinor: 120_000n });
+      expect(recordPriceChange).not.toHaveBeenCalled();
+      expect(auditRecord.mock.calls[0][1]).not.toHaveProperty('after.effectiveMonth');
+    });
 
     it.each([
       [

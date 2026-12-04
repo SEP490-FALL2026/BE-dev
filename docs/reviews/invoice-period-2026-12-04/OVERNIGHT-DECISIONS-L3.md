@@ -1,0 +1,12 @@
+# L3 overnight decisions
+
+- Ruling: Parallelize only file-disjoint T3.2/T3.3/T3.4 under user authorization — root retains migration, Git, OpenAPI and final verification ownership — if interference appears, serialize affected operations.
+- Ruling: Follow SPEC/PLAN 1.3 and PLAN's 1.3a migration procedure as read on disk — current coordinator documents are binding — recheck revisions before handoff.
+- Ruling: Record T3.3 spent/scope findings before implementation — summary is company-wide without department filtering — revisit null guard if the route gains a scope predicate.
+- Ruling: Use an owned Docker PostgreSQL at 127.0.0.1:55433 with explicit process URL override for every migration — no running local DB existed, and copied .env remains unopened — remove only the named container after evidence/approval if cleanup is later requested.
+- Ruling: Bootstrap empty migration metadata in template1 of that dedicated container — an immutable historical migration requires it in newly created shadow databases — this is local environment setup only, not a production migration or fix to historical files.
+- Ruling: Preserve the prescribed baseline and draft-writing algorithm until Owner resolves D-2/D-3 — replacing it silently would violate explicit SPEC and file ownership — AC-4.1 remains unconditionally unverified even though its normal numeric examples pass.
+- Ruling: Use organization calendar for creation month and caller transaction — createdAt is a timestamp, not a date column — avoids baseline shifts around UTC month boundaries.
+- Owner resolved D-2/D-3: allow earliest baseline to retain AC-4.1, and write monthly history only for ACTIVE periods. This supersedes the earlier waiting ruling. No activation or other lane file changed. Reversal requires restoring the prescribed initial baseline and unconditional history write, accepting the documented regressions.
+- Ruling: Set process-only NODE_OPTIONS=--max-old-space-size=6144 for full quick checks after the default ~4GB lint OOM — this matches the existing CI quality-step setting — same commands/rules/files remain required, and no repository configuration changes.
+- Ruling: Overlap the authorized feature-branch CI with remaining local quick checks after task unit verification and scoped commits — the laptop's full lint is slow and the two verification environments are independent — keep the L3 completion/L4-start gate closed until both are satisfactory, and dispatch again after any further source fix.
