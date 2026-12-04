@@ -5,7 +5,8 @@ import { invoiceParsedV2Schema } from '../ai-service/ai-contract-v2.types';
 import { z } from 'zod';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 import { hasExtraDescriptionTokens, isInvoiceContentToken } from './invoice-description-evidence.policy';
-import { applyMoneyRoleEvidence } from './invoice-money-role.policy';
+import { applyMoneyRoleEvidence, numberPattern } from './invoice-money-role.policy';
+import { taxLabelOf } from './invoice-tax-label.policy';
 
 type Parsed = z.output<typeof invoiceParsedV2Schema>;
 type Kind = 'text' | 'date' | 'number' | 'currency' | 'period';
@@ -32,7 +33,6 @@ const missing: Field = { status: 'NOT_FOUND', value: null };
 const manualOf = (reason: FieldReason): Field => ({ status: 'MANUAL_ONLY', value: null, reason });
 const checkOf = (reason: FieldReason, value: string | null = null): Field => ({ status: 'NEEDS_CHECK', value, reason });
 const currencyCodes = new Set(Intl.supportedValuesOf('currency'));
-const currencyCodePattern = [...currencyCodes].map((code) => fold(code, true)).join('|');
 const currencySymbols = new Map([
   ['€', 'EUR'],
   ['$', 'USD'],
@@ -197,11 +197,6 @@ const parse = (
       return periodOf(value);
   }
 };
-
-function numberPattern(text: string): RegExp {
-  const escaped = fold(text, true).replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-  return new RegExp(`(?<![\\w.,])${escaped}(?=(?:${currencyCodePattern})(?![\\p{L}\\p{N}_])|(?![\\w]|[.,]\\d))`, 'gu');
-}
 
 export function spanToValue(
   span: { text: string } | null,
@@ -390,15 +385,6 @@ function netAmountOf(currency: Field, subtotal: Field, checks: Check[]): Field {
 const singleLineField = (lines: Line[], pick: (line: Line) => Field): Field =>
   lines.length === 1 ? pick(lines[0]) : lines.length > 1 ? manualOf('MULTI_LINE') : missing;
 
-function taxLabelOf(label: Field, rate: Field, locale: InvoiceLocale): Field {
-  if (label.value === null || rate.value === null) return label;
-  const value = label.value.replace(/[\s:：;,]+$/u, '');
-  const suffix = /(?:\s+\(?|\()\s*(\d+(?:[.,]\d+)?)\s*%?\)?$/u.exec(value);
-  const name = suffix && numberOf(suffix[1], locale, false) === rate.value ? value.slice(0, suffix.index) : value;
-  // shortcut: normalize display punctuation only; a qualifier omitted by AI (incl.) cannot be reconstructed here.
-  return { ...label, value: name.replace(/(?:\s+(?:at|@))?[\s:：;,]*$/iu, '') };
-}
-
 const contentTokens = (text: string, sourceLine: string): string[] =>
   text
     .trim()
@@ -460,7 +446,7 @@ function applyLineEvidence(lines: Line[], parsed: Parsed): void {
     if (line.description.value !== null && truncatedDescription(parsed.lines[index], parsed.sourceText, line.period)) {
       line.description = checkOf('AMBIGUOUS', line.description.value);
     }
-    applyMoneyRoleEvidence(parsed.lines[index], line, parsed.sourceText, numberPattern);
+    applyMoneyRoleEvidence(parsed.lines[index], line, parsed.sourceText);
     const text = parsed.lines[index].unitPrice?.text.trim();
     if (line.unitPrice.status !== 'VERIFIED' || !text || text !== parsed.lines[index].amount?.text.trim()) continue;
     const printed = [...fold(parsed.sourceText, true).matchAll(numberPattern(text))].length;
@@ -519,7 +505,8 @@ export function mapInvoice(
     amount: money(t.amount, false),
   }));
   removeAggregateTaxLine(taxLines, amounts.tax.value);
-  for (const line of taxLines) line.label = taxLabelOf(line.label, line.rate, locale);
+  for (const line of taxLines)
+    line.label = taxLabelOf(line.label, line.rate, (value) => numberOf(value, locale, false));
   const date = read(header.issuedOn, 'date');
   const checks = checksOf(lines, taxLines, amounts, date, businessDate, currency.value);
   return {
