@@ -413,7 +413,12 @@ function firstLineMoney(line: Parsed['lines'][number], sourceLine: string, after
   const prices = matches(line.unitPrice);
   for (const amount of [...amounts].reverse()) {
     const price = prices.filter((match) => match.index + match[0].length <= amount.index).at(-1);
-    if (price && contentTokens(source.slice(price.index + price[0].length, amount.index), sourceLine).length === 0)
+    if (
+      price &&
+      contentTokens(source.slice(price.index + price[0].length, amount.index), sourceLine).every(
+        (token) => currencyOf(token, '') !== null,
+      )
+    )
       return price.index;
   }
   // shortcut: one money column cannot disambiguate numeric names; upgrade with reliable column coordinates.

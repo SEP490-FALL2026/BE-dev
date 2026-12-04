@@ -27,6 +27,19 @@ const parsed = {
 };
 
 describe('invoice span evidence guards', () => {
+  it('keeps legacy currency filtering only between money columns (M-2)', () => {
+    const reading = mapInvoice(
+      {
+        ...parsed,
+        sourceText: 'Plan 50.00 2 5.00 all 50.00',
+        lines: [{ ...parsed.lines[0], description: span('Plan'), unitPrice: span('5.00'), amount: span('50.00') }],
+      },
+      'en',
+      today,
+    );
+    expect(reading.lines[0].description).toEqual({ status: 'NEEDS_CHECK', value: 'Plan', reason: 'AMBIGUOUS' });
+  });
+
   it.each([
     ['Prorated seat 1 6.25 2026-12', null, 'NEEDS_CHECK'],
     ['Prorated seat 1 6.25 16.25 6.250', null, 'NEEDS_CHECK'],
