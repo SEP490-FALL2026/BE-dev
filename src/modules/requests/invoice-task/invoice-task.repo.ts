@@ -114,6 +114,39 @@ export class InvoiceTaskRepo {
     return row === null ? null : toRow(row);
   }
 
+  /** Department id for each given AccessRequest id (within the requests context). */
+  async requestDepartments(requestIds: readonly string[], tx?: DbTx): Promise<Map<string, string>> {
+    if (requestIds.length === 0) return new Map();
+    const rows = await this.db(tx).accessRequest.findMany({
+      where: { id: { in: [...requestIds] } },
+      select: { id: true, departmentId: true },
+    });
+
+    return new Map(rows.map((r) => [r.id, r.departmentId]));
+  }
+
+  /** Non-draft AccessRequest ids matching the given department ids. */
+  async requestIdsOfDepartments(departmentIds: readonly string[], tx?: DbTx): Promise<string[]> {
+    if (departmentIds.length === 0) return [];
+    const rows = await this.db(tx).accessRequest.findMany({
+      where: { departmentId: { in: [...departmentIds] }, state: { not: 'DRAFT' } },
+      select: { id: true },
+    });
+
+    return rows.map((r) => r.id);
+  }
+
+  /** Distinct LICENSE_LOT subject ids currently referenced by invoice tasks. */
+  async distinctLotSubjectIds(tx?: DbTx): Promise<string[]> {
+    const rows = await this.db(tx).invoiceTask.findMany({
+      where: { subjectKind: 'LICENSE_LOT' },
+      select: { subjectId: true },
+      distinct: ['subjectId'],
+    });
+
+    return rows.map((r) => r.subjectId);
+  }
+
   async countsForSubjects(
     subjects: readonly InvoiceTaskSubjectRef[] | null,
     today: BusinessDate,
@@ -122,10 +155,10 @@ export class InvoiceTaskRepo {
     if (subjects !== null && subjects.length === 0) return { open: 0, overdue: 0 };
     const db = this.db(tx);
     const scope = subjects === null ? {} : subjectWhere(subjects);
-    const [open, overdue] = await Promise.all([
-      db.invoiceTask.count({ where: { ...scope, state: 'OPEN' } }),
-      db.invoiceTask.count({ where: { ...scope, state: 'OPEN', dueOn: { lt: toDateColumn(today) } } }),
-    ]);
+    const open = await db.invoiceTask.count({ where: { ...scope, state: 'OPEN' } });
+    const overdue = await db.invoiceTask.count({
+      where: { ...scope, state: 'OPEN', dueOn: { lt: toDateColumn(today) } },
+    });
 
     return { open, overdue };
   }

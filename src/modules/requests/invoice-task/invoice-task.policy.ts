@@ -1,6 +1,6 @@
 import type { BusinessDate } from '../../../core/business-date';
 import { nthWorkingDayFrom, type NonWorkingDates } from '../../../core/working-days';
-import type { InvoicePeriodState } from './invoice-period-source.port';
+import type { InvoicePeriodState } from './invoice-period-source.types';
 import type { InvoiceTaskRow } from './invoice-task.types';
 
 export const INVOICE_TASK_DUE_WORKING_DAYS = 5;

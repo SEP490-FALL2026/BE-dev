@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { LicenseLotApi } from '../../catalog/public/license-lot.api';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { InvoiceTaskRepo } from './invoice-task.repo';
 import type { InvoiceTaskRow, InvoiceTaskSubjectRef } from './invoice-task.types';
 
 /**
@@ -15,7 +15,7 @@ import type { InvoiceTaskRow, InvoiceTaskSubjectRef } from './invoice-task.types
 @Injectable()
 export class InvoiceTaskRecipientService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly repo: InvoiceTaskRepo,
     private readonly catalog: CatalogApi,
     private readonly subscriptionPeriods: SubscriptionPeriodApi,
     private readonly lots: LicenseLotApi,
@@ -27,15 +27,14 @@ export class InvoiceTaskRecipientService {
     const out = new Map<string, string | null>();
     if (tasks.length === 0) return out;
 
-    const db = tx ?? this.prisma;
     const subIds = [...new Set(tasks.filter((t) => t.subjectKind === 'SUBSCRIPTION').map((t) => t.subjectId))];
     const lotIds = [...new Set(tasks.filter((t) => t.subjectKind === 'LICENSE_LOT').map((t) => t.subjectId))];
 
-    const [subOwners, lotMap] = await Promise.all([
-      Promise.all(subIds.map(async (id) => [id, await this.catalog.getSubscriptionResponsibleItAdmin(id, tx)] as const)),
-      lotIds.length > 0 ? this.lots.findLotsByIds(lotIds, tx) : Promise.resolve(new Map()),
-    ]);
-    const subOwnerById = new Map<string, string | null>(subOwners);
+    const subOwnerById = new Map<string, string | null>();
+    for (const id of subIds) {
+      subOwnerById.set(id, await this.catalog.getSubscriptionResponsibleItAdmin(id, tx));
+    }
+    const lotMap = lotIds.length > 0 ? await this.lots.findLotsByIds(lotIds, tx) : new Map();
 
     const requestIds = new Set<string>();
     for (const task of tasks) {
@@ -46,14 +45,8 @@ export class InvoiceTaskRecipientService {
       }
     }
 
-    const requestDeptById = new Map<string, string>();
-    if (requestIds.size > 0) {
-      const reqRows = await db.accessRequest.findMany({
-        where: { id: { in: [...requestIds] } },
-        select: { id: true, departmentId: true },
-      });
-      for (const row of reqRows) requestDeptById.set(row.id, row.departmentId);
-    }
+    const requestDeptById =
+      requestIds.size > 0 ? await this.repo.requestDepartments([...requestIds], tx) : new Map<string, string>();
 
     const usableAmong = (ids: readonly string[]) => this.identity.findUsableItAdminEmployeeIds(ids, tx);
     const deptIds = [...new Set(requestDeptById.values())];
@@ -67,10 +60,10 @@ export class InvoiceTaskRecipientService {
       }
     }
 
-    const [actingByDept, usableDirect] = await Promise.all([
-      deptIds.length > 0 ? this.organization.itAdminsActingFor(deptIds, usableAmong, tx) : Promise.resolve(new Map()),
-      directCandidates.length > 0 ? usableAmong([...new Set(directCandidates)]) : Promise.resolve(new Set<string>()),
-    ]);
+    const actingByDept =
+      deptIds.length > 0 ? await this.organization.itAdminsActingFor(deptIds, usableAmong, tx) : new Map();
+    const usableDirect =
+      directCandidates.length > 0 ? await usableAmong([...new Set(directCandidates)]) : new Set<string>();
 
     const recipientOfDepartment = (departmentId: string | undefined): string | null => {
       if (departmentId === undefined) return null;
@@ -106,12 +99,9 @@ export class InvoiceTaskRecipientService {
     const usableSelf = await usableAmong([employeeId]);
     if (!usableSelf.has(employeeId)) return [];
 
-    const db = tx ?? this.prisma;
-    const [subIds, directLotIds, actingDeptIds] = await Promise.all([
-      this.subscriptionPeriods.getResponsibleSubscriptionIds(employeeId, tx),
-      this.lots.getResponsibleLotIds(employeeId, tx),
-      this.organization.getItAdminActingScope(employeeId, usableAmong, tx),
-    ]);
+    const subIds = await this.subscriptionPeriods.getResponsibleSubscriptionIds(employeeId, tx);
+    const directLotIds = await this.lots.getResponsibleLotIds(employeeId, tx);
+    const actingDeptIds = await this.organization.getItAdminActingScope(employeeId, usableAmong, tx);
 
     const winningDeptIds: string[] = [];
     if (actingDeptIds.length > 0) {
@@ -127,21 +117,12 @@ export class InvoiceTaskRecipientService {
     const requestIds: string[] = [];
     const requestLotIds: string[] = [];
     if (winningDeptIds.length > 0) {
-      const [reqRows, lotTaskRows] = await Promise.all([
-        db.accessRequest.findMany({
-          where: { departmentId: { in: winningDeptIds }, state: { not: 'DRAFT' } },
-          select: { id: true },
-        }),
-        // Distinct lot ids that have invoice tasks keeps REQUEST-lot lookup O(1) without touching LicenseLotApi.
-        db.invoiceTask.findMany({
-          where: { subjectKind: 'LICENSE_LOT' },
-          select: { subjectId: true },
-          distinct: ['subjectId'],
-        }),
-      ]);
-      for (const row of reqRows) requestIds.push(row.id);
+      const deptRequestIds = await this.repo.requestIdsOfDepartments(winningDeptIds, tx);
+      for (const id of deptRequestIds) requestIds.push(id);
       const reqIdSet = new Set(requestIds);
-      const candidateLotIds = lotTaskRows.map((r) => r.subjectId).filter((id) => !directLotIds.includes(id));
+      // Distinct lot ids that have invoice tasks keeps REQUEST-lot lookup O(1) without touching LicenseLotApi.
+      const lotTaskIds = await this.repo.distinctLotSubjectIds(tx);
+      const candidateLotIds = lotTaskIds.filter((id) => !directLotIds.includes(id));
       if (candidateLotIds.length > 0 && reqIdSet.size > 0) {
         const lotMap = await this.lots.findLotsByIds(candidateLotIds, tx);
         for (const [lotId, lot] of lotMap) {
