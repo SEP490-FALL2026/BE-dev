@@ -1,0 +1,6 @@
+# TV-A — Quyết định khi chạy
+
+- D-1. Dùng bộ tài liệu đã fetch trên origin/dev bfb8901d vì đường dẫn worktree điều phối trong prompt không có trên máy này. Nếu điều phối có bản mới hơn, đối chiếu trước khi tiếp tục.
+- D-2. Dùng D:/Đồ án/tv-a và D:/Đồ án/NOTE MD theo bố cục workspace hiện tại. Nhánh và tên log theo prompt.
+- D-3. Theo ERRATA E-8, chờ hướng dẫn L3 cho P3006. Log tại đường dẫn được chỉ định, PROGRESS-L3.md và nhánh L3 trên origin đều chưa tìm thấy. Hướng deploy migration viết tay ở nhánh L1a bỏ qua quy trình bốn bước của TV-A.
+- D-4. Owner đã cung cấp cách L3 xử lý P3006. Chỉ thêm bảng metadata rỗng vào template1 của container tv-a, sau đó chạy lại quy trình bốn bước, giữ nguyên migration nền.
