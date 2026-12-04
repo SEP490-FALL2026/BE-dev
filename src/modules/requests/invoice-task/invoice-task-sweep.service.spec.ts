@@ -57,9 +57,9 @@ function createHarness(today: BusinessDate = '2026-12-07') {
       for (const k of keys) res.set(keyOf(k), periodStateMap.get(keyOf(k)) ?? 'UNPAID');
       return Promise.resolve(res);
     }),
-    listLotsPurchasedSince: jest.fn(() =>
+    listLotsPurchasedSince: jest.fn<Promise<InvoicePeriodLotSummary[]>, [BusinessDate, DbTx?]>(() =>
       Promise.resolve(lotList),
-    ) as jest.Mocked<InvoicePeriodSource>['listLotsPurchasedSince'],
+    ),
   };
 
   const repo = {
