@@ -21,12 +21,14 @@ import {
 } from './purchase-invoice-coverage.repo';
 import {
   coveredMonthsOf,
-  invoiceDueDate,
   lastDayOfSeats,
   liveLineIdsOn,
+  nonWorkingLookaheadEnd,
   periodCoverage,
+  periodDueDate,
   requestPaymentPeriods,
   subscriptionPaymentPeriods,
+  type PaymentCycle,
   type PaymentPeriod,
 } from './purchase-invoice-missing-periods.policy';
 import type { PurchaseInvoiceMissingPeriodWire } from './purchase-invoice.dto';
@@ -56,6 +58,8 @@ export interface UnpaidInvoicePeriod extends InvoicePeriodKey {
 /** Internal rich unpaid row carrying both HD-1 fields and MissingInvoicePeriod display fields (PR-6). */
 interface RichUnpaidPeriod extends Omit<MissingInvoicePeriod, 'dueDate'> {
   months: number;
+  billingCycle?: PaymentCycle;
+  invoicedLater?: boolean;
 }
 
 export const invoicePeriodKeyOf = (key: InvoicePeriodKey): string =>
@@ -161,7 +165,14 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
 
     return periods
       .filter((row) => today > row.dueDate)
-      .map(({ months: _months, ...period }): MissingInvoicePeriod => period)
+      .map(
+        ({
+          months: _months,
+          billingCycle: _billingCycle,
+          invoicedLater: _invoicedLater,
+          ...period
+        }): MissingInvoicePeriod => period,
+      )
       .sort(byDueDay);
   }
 
@@ -207,12 +218,22 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
       ),
     ];
     if (unpaid.length === 0) return { today, periods: [] };
+    const lateInvoiceDays = Number(await this.parameters.getValue('SEAT_PURCHASE_LATE_INVOICE_DAYS', tx));
     const earliest = unpaid.reduce((day, row) => (row.paymentDate < day ? row.paymentDate : day), today);
-    const nonWorking = await this.parameters.getNonWorkingDates(earliest, today);
+    const nonWorking = await this.parameters.getNonWorkingDates(earliest, nonWorkingLookaheadEnd(today, lateInvoiceDays));
 
     return {
       today,
-      periods: unpaid.map((row) => ({ ...row, dueDate: invoiceDueDate(row.paymentDate, nonWorking) })),
+      periods: unpaid.map((row) => ({
+        ...row,
+        dueDate: periodDueDate({
+          paymentDate: row.paymentDate,
+          billingCycle: row.billingCycle,
+          invoicedLater: row.invoicedLater,
+          lateInvoiceDays,
+          nonWorkingDates: nonWorking,
+        }),
+      })),
     };
   }
 
@@ -420,6 +441,8 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
         serviceMonth: period.serviceMonth,
         paymentDate: period.paymentDate,
         months: period.months,
+        billingCycle: schedule.billingCycle,
+        invoicedLater: schedule.invoicedLater,
       }));
   }
 

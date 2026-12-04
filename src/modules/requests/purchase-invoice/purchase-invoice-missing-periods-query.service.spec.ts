@@ -58,6 +58,7 @@ const schedule = (over: Partial<PaymentScheduleFacts> = {}): PaymentScheduleFact
   renewalDate: null,
   autoRenew: true,
   endsOn: null,
+  invoicedLater: false,
   recordedAt: new Date('2026-10-01T03:00:00Z'),
   ...over,
 });
@@ -76,6 +77,7 @@ interface World {
   coveredLots?: string[];
   months?: OpenServiceMonths;
   nonWorking?: string[];
+  lateInvoiceDays?: number;
   organization?: { timeZone: string } | null;
   scope?: string[];
 }
@@ -194,6 +196,7 @@ function serviceIn(world: World) {
   });
   const listHeldSeatsOfRequests = jest.fn().mockResolvedValue(world.seats ?? []);
   const getNonWorkingDates = jest.fn().mockResolvedValue(new Set(world.nonWorking ?? []));
+  const getValue = jest.fn().mockResolvedValue(world.lateInvoiceDays ?? 95);
   const getItAdminScope = jest.fn().mockResolvedValue(world.scope ?? ['d-1']);
   const service = new PurchaseInvoiceMissingPeriodsQueryService(
     { completedTermGrants, openServiceMonths } as unknown as PurchaseInvoiceRepo,
@@ -211,7 +214,7 @@ function serviceIn(world: World) {
         Promise.resolve(ids.map((id) => ({ id, name: `Department ${id}` }))),
     } as unknown as OrganizationReadApi,
     { findUsableItAdminEmployeeIds: jest.fn() } as unknown as IdentityAccessApi,
-    { getNonWorkingDates } as unknown as OperatingParametersApi,
+    { getNonWorkingDates, getValue } as unknown as OperatingParametersApi,
   );
 
   return {
@@ -271,13 +274,13 @@ describe('PurchaseInvoiceMissingPeriodsQueryService (PI-2, QĐ-111x, R-30)', () 
       expect(await monthsOf({ ...running, nonWorking: ['2026-11-12'], today: '2026-11-18' })).toEqual(['2026-11']);
     });
 
-    it('reads the days nobody works from the earliest payment to today, once', async () => {
+    it('reads the days nobody works from the earliest payment through the lookahead window, once (R-6)', async () => {
       const world = serviceIn(running);
 
       await world.service.pageFor(finance, all);
 
       expect(world.getNonWorkingDates).toHaveBeenCalledTimes(1);
-      expect(world.getNonWorkingDates).toHaveBeenCalledWith('2026-11-10', '2026-11-18');
+      expect(world.getNonWorkingDates).toHaveBeenCalledWith('2026-11-10', '2027-04-02');
     });
 
     it('is marked for each month that came and passed its due day, and not for the months to come', async () => {
@@ -600,6 +603,32 @@ describe('PurchaseInvoiceMissingPeriodsQueryService (PI-2, QĐ-111x, R-30)', () 
       expect(states.get('LICENSE_LOT:lot-stock:2026-10-15')).toBe('COVERED');
       expect(states.get('LICENSE_LOT:lot-req:2026-10-16')).toBe('COVERED');
       expect(states.get('LICENSE_LOT:lot-unpaid:2026-10-17')).toBe('UNPAID');
+    });
+
+    it('delays missing flag for invoicedLater monthly subscription until 5 working days after next period (AC-2.3)', async () => {
+      const figma = schedule({
+        subscriptionId: 's-figma',
+        billingCycle: 'MONTHLY',
+        startDate: '2026-01-27',
+        renewalDate: '2026-12-27',
+        invoicedLater: true,
+        recordedAt: new Date('2026-11-01T00:00:00Z'),
+      });
+      // Period 2026-11-27 -> next period 2026-12-27 (Sun) -> due 2027-01-01; with holiday 2027-01-01 -> due 2027-01-04
+      expect(
+        await monthsOf({
+          schedules: [figma],
+          nonWorking: ['2027-01-01'],
+          today: '2027-01-04',
+        }),
+      ).toEqual([]);
+      expect(
+        await monthsOf({
+          schedules: [figma],
+          nonWorking: ['2027-01-01'],
+          today: '2027-01-05',
+        }),
+      ).toEqual(['2026-11']);
     });
   });
 });
