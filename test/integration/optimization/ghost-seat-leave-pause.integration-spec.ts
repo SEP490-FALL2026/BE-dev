@@ -46,15 +46,15 @@ describe('ghost seat recommendations during long leave', () => {
       .set(w.as(department.head))
       .send(
         w.checklists.withYes('5.4', {
-          recommendationIds: [recommendationId],
+          items: [{ recommendationId }],
           choice: 'KEEP',
           reason: 'Still needs this seat',
         }),
-      )
-      .expect(409);
+      );
     expect(refused.body).toMatchObject({
       error: { code: 'GHOST_SEAT.PAUSED', details: { items: [{ recommendationId, code: 'PAUSED' }] } },
     });
+    expect(refused.status).toBe(409);
     expect((await w.ghostRows('id = $1', [recommendationId]))[0]).toMatchObject({
       state: 'PAUSED',
       pause_transfer_id: null,

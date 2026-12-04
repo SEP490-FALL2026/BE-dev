@@ -30,15 +30,8 @@ describe('overdue notices for ghost seat revocations', () => {
 
   it('notifies the responsible IT Admin once on a working day for an overdue ghost-seat reason', async () => {
     const subscription = await w.worldSubscription(10);
-    const cases = [];
-    for (let index = 0; index < 4; index += 1) {
-      const person = await w.personIn(`REVOVERDUE-${index}`, w.worldDepartment);
-      cases.push(await w.seatOf(person, subscription));
-    }
-    await w.ctx.sql.query('UPDATE license_assignments SET owning_department_id = $2 WHERE id = $1', [
-      cases[0],
-      w.seed.departmentId,
-    ]);
+    // The holders work in the seed department and their seats belong to the world's department.
+    const cases = await w.fillSeats(subscription, 4, 'REVOVERDUE');
     const overdue = await addTask(cases[0], 'GHOST_SEAT', '2026-12-03');
     const departure = await addTask(cases[1], 'GHOST_SEAT', '2026-12-03');
     await addReason(departure, 'DEPARTURE', '2026-12-02');
@@ -55,7 +48,7 @@ describe('overdue notices for ghost seat revocations', () => {
       `SELECT recipient_employee_id, params FROM in_app_notifications WHERE code = 'GHOST_SEAT_REVOCATION_OVERDUE'`,
     );
     expect(notices.rows).toMatchObject([
-      { recipient_employee_id: w.worldItAdmin.employeeId, params: { taskId: overdue, dueOn: '2026-12-03' } },
+      { recipient_employee_id: w.it1.employeeId, params: { taskId: overdue, dueOn: '2026-12-03' } },
     ]);
   });
 });
