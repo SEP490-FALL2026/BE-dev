@@ -25,6 +25,8 @@ const SECTION_KEYS = {
     'discrepancies',
     'ghostSeats',
     'grantTasks',
+    'invoiceTasksOpen',
+    'invoiceTasksOverdue',
     'licenseKeys',
     'missingInvoicePeriods',
     'offboardingHandovers',

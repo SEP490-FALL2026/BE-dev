@@ -67,9 +67,9 @@ describe('invoice tasks over PostgreSQL (integration; F-1, F-2, F-14, AC-1.2)', 
     const overdueTaskId = randomUUID();
     const futureTaskId = randomUUID();
     await h.ctx.sql.query(
-      `INSERT INTO invoice_tasks (id, organization_id, subject_kind, subject_id, payment_date, due_on, state)
-       VALUES ($1, $2, 'SUBSCRIPTION', $3, $4::date, '2020-01-10'::date, 'OPEN'),
-              ($5, $2, 'SUBSCRIPTION', $3, $6::date, '2099-12-31'::date, 'OPEN')`,
+      `INSERT INTO invoice_tasks (id, organization_id, subject_kind, subject_id, payment_date, due_on, state, created_at)
+       VALUES ($1, $2, 'SUBSCRIPTION', $3, $4::date, '2020-01-10'::date, 'OPEN', now()),
+              ($5, $2, 'SUBSCRIPTION', $3, $6::date, '2099-12-31'::date, 'OPEN', now())`,
       [overdueTaskId, h.seed.organizationId, sub, `${h.year}-06-05`, futureTaskId, `${h.year}-07-05`],
     );
 
@@ -100,13 +100,12 @@ describe('invoice tasks over PostgreSQL (integration; F-1, F-2, F-14, AC-1.2)', 
         .send({
           link: { subscriptionId: sub },
           vendorInvoiceNumber: `INV-TASK-${numbers}`,
-          issuedOn: `${h.year}-06-06`,
+          issuedOn: h.today(),
           servicePeriodMonth: `${h.year}-06`,
           quantity: 10,
-          unitPrice: { amount: '15', currency: 'USD' },
-          exchangeRate: { rate: '25000', rateDate: `${h.year}-06-06`, source: 'VCB' },
-          taxAmount: { amount: '0', currency: 'VND' },
-          paymentSource: 'COMPANY',
+          unitPriceOriginal: { amount: '15', currency: 'USD' },
+          netAmount: { amount: '3840000' },
+          paymentSource: 'COMPANY_CARD',
           documentIds: [await document(h.it1)],
         })
         .expect(201),

@@ -44,9 +44,14 @@ const invoiceTaskSubmitLinkSchema = z.strictObject({
   licenseLotId: z.uuid().optional(),
 });
 
+const serviceMonthSchema = z
+  .string()
+  .refine((value) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value), { message: 'Must be a month as YYYY-MM.' })
+  .meta({ description: 'A calendar month as YYYY-MM.' });
+
 const invoiceTaskSubmitHintSchema = z.strictObject({
   link: invoiceTaskSubmitLinkSchema,
-  servicePeriodMonth: z.string().regex(/^\d{4}-\d{2}$/),
+  servicePeriodMonth: serviceMonthSchema,
 });
 
 export const invoiceTaskItemSchema = z.strictObject({
@@ -54,7 +59,7 @@ export const invoiceTaskItemSchema = z.strictObject({
   source: subjectKindSchema,
   subject: invoiceTaskSubjectSchema,
   paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  servicePeriodMonth: z.string().regex(/^\d{4}-\d{2}$/),
+  servicePeriodMonth: serviceMonthSchema,
   dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   overdue: z.boolean(),
   state: taskStateSchema,
