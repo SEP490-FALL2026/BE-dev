@@ -1,4 +1,4 @@
-# SPEC 1.1 — Hóa đơn từng kỳ: tác vụ nộp hóa đơn (K2 · K1 · K4), sửa cờ kỳ, luật K1, ba sửa tiền, PDF chính sách, seed
+# SPEC 1.2 — Hóa đơn từng kỳ: tác vụ nộp hóa đơn (K2 · K1 · K4), sửa cờ kỳ, luật K1, ba sửa tiền, PDF chính sách, seed
 
 > **Skill Preflight (đã đọc đủ `SKILL.md` trong lượt này):** `superpowers:writing-plans` (khung PLAN: file sở hữu, interface giữa task, review focus),
 > `agent-skills:spec-driven-development` (mục tiêu, hành vi đúng, contract, ranh giới, AC đo được, câu hỏi mở), `agent-skills:planning-and-task-breakdown`
@@ -9,6 +9,8 @@
 > `coordinator-2026-12-04b/DECISIONS.md` mục *SPEC 1.0 hóa đơn kỳ — câu Owner*: Q-1 = A, **Q-2 = B**, Q-3 = sau demo, Q-4 = A, Q-5 = A, **Q-6 = A**, Q-7 = A, Q-8 = A; Owner **giữ** ba điểm
 > SPEC tự thêm (2 ô dashboard IT; Finance + Super Admin đọc mọi tác vụ; bị trả lại ⟹ mở lại, không gửi lại thông báo mở); thêm R-20.
 >
+> **1.2 (04/12 khuya)** — áp review lượt 2 (`REVIEW-SPEC-PLAN-opus.md` mục *Lượt 2*, N-1…N-8): K1 `NOT_OWED` chỉ khi Request mất hoặc `lastDay` đọc được < ngày thanh toán (N-3); cửa sổ ngày nghỉ theo tham số (N-4); seed `open` trả `false` là đã có (N-5); chữ thông báo seed (N-6); HĐ-8/N-1, N-2, N-7 ở PLAN; migration tool-vendor đổi sang `20261228*` (N-8, quyết định điều phối).
+>
 > **Gốc code:** `origin/dev` `a179d5670` (= `origin/main` `86d075778` về code). **Neo theo tên** (hàm, khóa, mục); số dòng chỉ để tham khảo.
 >
 > **Luật nguồn:** `docs/reviews/coordinator-2026-12-04b/DECISIONS.md` (P-1…P-18, SBF-11a, Verify K1/K2/K4, Đối soát thành viên/K1 1–12, Chính sách, Review tiền, câu Owner SPEC 1.0);
@@ -18,8 +20,8 @@
 | Mục | Giá trị |
 | --- | --- |
 | Phạm vi | S1–S7. **Không** thêm gì ngoài các quyết định đã dẫn. Sau demo: §9 |
-| Nhánh | 6 lane (PLAN 1.1): L1a, L1b, L2, L3, L4, L5; mỗi lane một nhánh (L1b tách từ commit T1a.1 của L1a — ngoại lệ duy nhất) |
-| Migration | Mốc theo **thứ tự merge** (R-16): L3 `20261227000100_subscription_line_prices`, L1a `20261227000200_invoice_tasks`; tool-vendor giữ `20261226*`. Model mới ở **file riêng** `prisma/models/catalog-line-prices.prisma`, `prisma/models/requests-invoice-tasks.prisma` (tiền lệ `budgets-stock.prisma`) |
+| Nhánh | 7 nhánh (PLAN 1.2): L1a, L1b, L2, L3, L4, L5A, L5B; giao cho 3 chat (A: L2 → L5A → L5B; B: L1a → L1b; C: L4 → L3); L1b tách từ commit HĐ-8 của L1a (T1a.1–T1a.3 + port) — ngoại lệ duy nhất |
+| Migration | Mốc theo **thứ tự merge** (R-16): L3 `20261227000100_subscription_line_prices`, L1a `20261227000200_invoice_tasks`; tool-vendor **đổi sang `20261228*`** (N-8, điều phối quyết — luôn sau `20261227000200`). Model mới ở **file riêng** `prisma/models/catalog-line-prices.prisma`, `prisma/models/requests-invoice-tasks.prisma` (tiền lệ `budgets-stock.prisma`) |
 | Hạn | Code 05/12, merge + seed 06/12, `seed:reset` sáng 07/12 |
 | Câu hỏi | §10 — đã chốt hết Q-1…Q-8; còn Q-9 (seed tháng 1–3) |
 
@@ -53,12 +55,12 @@
 | # | Luật | Căn cứ |
 | --- | --- | --- |
 | T-1 | Ba nguồn: **(a)** mỗi kỳ thanh toán của thuê bao **K2** (tháng/quý/năm); **(b)** mỗi kỳ tháng của Request **K1** đã cấp xong còn giữ seat (Request nhóm: **một** tác vụ mỗi Request mỗi tháng — Q-8); **(c)** mỗi **lô K4** (một lần). Thuê bao K5/K3 có kỳ: giữ cờ, **không** tác vụ | P-1; Verify; Q-8 |
-| T-2 | Mở **đúng ngày thanh toán** (K2/K1) hoặc **ngày mua lô** (K4) khi kỳ đó `UNPAID` (S2.1). Hạn = ngày làm việc thứ 5 (ngày thanh toán/ngày mua là ngày 1 nếu là ngày làm việc) — hằng số `INVOICE_DUE_WORKING_DAYS`. Ngày nghỉ đọc **đủ tới sau hạn** (R-6): cửa sổ `getNonWorkingDates(ngày thanh toán sớm nhất, addDays(addMonths(today, 3), 40))` | P-2, P-16, `QĐ-103l`, `QĐ-104k`(2) |
+| T-2 | Mở **đúng ngày thanh toán** (K2/K1) hoặc **ngày mua lô** (K4) khi kỳ đó `UNPAID` (S2.1). Hạn = ngày làm việc thứ 5 (ngày thanh toán/ngày mua là ngày 1 nếu là ngày làm việc) — hằng số `INVOICE_DUE_WORKING_DAYS`. Ngày nghỉ đọc **đủ tới sau hạn** (R-6): cửa sổ `getNonWorkingDates(ngày thanh toán sớm nhất, addDays(today, max(SEAT_PURCHASE_LATE_INVOICE_DAYS, 92) + 40))` | P-2, P-16, `QĐ-103l`, `QĐ-104k`(2) |
 | T-3 | *Hãng xuất hóa đơn sau*: tháng/quý ⟹ ngày LV thứ 5 tính từ **ngày thanh toán kỳ kế**; năm ⟹ ngày thanh toán + `SEAT_PURCHASE_LATE_INVOICE_DAYS` ngày lịch (tham số có sẵn, mặc định 95). Cùng hạn cho cờ | P-8, Q-4, `QĐ-117m`, `QĐ-115p` |
 | T-4 | Người nhận **tính lúc đọc, không lưu**: K2 = IT phụ trách thuê bao **hiện tại**; K1 = IT đang làm cho **phòng của Request**: IT phụ trách phòng nếu dùng được, không thì người làm thay tạm (`QĐ-118e`) (R-17); K4 lô `STOCK` = IT phụ trách lô; lô `REQUEST` = IT đang làm cho phòng của Request (Q-7). Đổi người phụ trách ⟹ tác vụ đi theo | P-4, `QĐ-118d`, `QĐ-118f` |
 | T-5 | Không có người nhận dùng được ⟹ tác vụ **vẫn mở**, báo **Super Admin** (eventKey theo tác vụ) | P-4 |
 | T-6 | **Đóng `INVOICED`** khi kỳ `COVERED` (S2.1 — hóa đơn **đã nộp**, đúng đối tượng, tháng thuộc kỳ; lần mua seat không tính; nhiều dòng ⟹ đủ mọi dòng còn sống). Bị trả lại ⟹ **mở lại**, hạn giữ nguyên | P-3 |
-| T-7 | **Đóng `ENDED`** khi kỳ `NOT_OWED` (S2.1): thuê bao kết thúc trước ngày thanh toán (S2.2), quyền K1 kết thúc trước ngày thanh toán, **khóa kỳ không còn trên lưới hiện hành** (IT sửa ngày/chu kỳ, thuê bao không tự gia hạn đã qua ngày kết thúc), đối tượng không còn (R-7). Kỳ đã tới ngày thanh toán của thuê bao còn chạy và còn trên lưới **giữ** tác vụ | P-5, P-9 |
+| T-7 | **Đóng `ENDED`** khi kỳ `NOT_OWED` (S2.1): thuê bao kết thúc trước ngày thanh toán (S2.2), quyền K1 có ngày cuối **đọc được** trước ngày thanh toán (seat đã thu hồi sau ngày thanh toán ⟹ kỳ vẫn phải trả, N-3), **khóa kỳ thuê bao không còn trên lưới hiện hành** (IT sửa ngày/chu kỳ, thuê bao không tự gia hạn đã qua ngày kết thúc), đối tượng không còn (R-7). Kỳ đã tới ngày thanh toán của thuê bao còn chạy và còn trên lưới **giữ** tác vụ | P-5, P-9 |
 | T-8 | **Không** đóng tay, không route ghi | P-9 |
 | T-9 | Bật lần đầu: lượt quét đầu tạo tác vụ cho mọi kỳ K2/K1 đang `UNPAID` (gồm kỳ đang bị cờ) + mọi lô K4 mua trong 12 tháng gần nhất chưa có hóa đơn | P-6, Q-1 |
 | T-10 | Thông báo: mỗi lượt quét gửi `INVOICE_TASK_OPENED` cho **người nhận hiện tại** của mọi tác vụ `OPEN` chưa quá hạn và `INVOICE_TASK_OVERDUE` cho người nhận hiện tại của mọi tác vụ `OPEN` quá hạn; khử trùng theo **người nhận + eventKey** (`notifyInApp`) ⟹ mỗi người nhận nhận mỗi loại **một lần** mỗi tác vụ; IT mới (đổi phụ trách) được báo (R-17). Bị trả lại ⟹ **không** gửi lại cho người đã nhận (Owner giữ) | P-7 |
@@ -182,7 +184,7 @@ Lỗi: `INVOICE_TASK.NOT_FOUND` (404), `VALIDATION_ERROR` (422), `AUTHORIZATION.
   *Dòng còn sống của kỳ* = dòng của thuê bao, không `REMOVED`, (`ledgerOpenedOn` null hoặc ≤ ngày thanh toán) và (`closedOn` null hoặc ≥ ngày thanh toán). Thuê bao không dòng ⟹ chỉ cần một hóa đơn kỳ.
 - **`COVERED` — Request K1:** như hôm nay. **Lô K4:** hóa đơn không bị trả có `licenseLotId` = lô, hoặc (lô `REQUEST`) hóa đơn link `REQUEST` có `requestId` = `requestId` của lô.
 - **`NOT_OWED`** (R-7): thuê bao không còn / Request không còn / lô không còn; thuê bao: `paymentDate` không thuộc lưới hiện hành (`subscriptionPaymentPeriods` với `notBefore = startDate`, `until = paymentDate`), `paymentDate < startDate`, `≥ stopsAt` (không tự gia hạn), hoặc `> endsOn` (S2.2);
-  Request K1: `paymentDate` không thuộc `requestPaymentPeriods` hiện hành (gồm `lastDayOfSeats < paymentDate`). **`UNPAID`** còn lại.
+  Request K1 (N-3): **chỉ** khi Request không còn, hoặc `lastDay` **đọc được** (seat còn giữ — `lastDayOfSeats`) và `< paymentDate`. Seat đã thu hồi/không còn giữ ⟹ không đọc được `lastDay` ⟹ **không** `NOT_OWED`, chỉ xét `COVERED`/`UNPAID` (kỳ đã tới ngày thanh toán vẫn phải trả; ca R54 nguồn đổi gói). **`UNPAID`** còn lại.
 - Repo (L2, file mới `purchase-invoice-coverage.repo.ts` — R-9): tháng + dòng của hóa đơn kỳ thuê bao không bị trả (bỏ `seatPurchaseId`), hóa đơn của lô/Request lô. `openServiceMonths` giữ chữ ký, bỏ hóa đơn lần mua seat.
 - Hạn (T-2/T-3) và ngày nghỉ (R-6) tính trong `unpaidPeriods()`; `missing()` dùng đúng các `dueDate` đó.
 
@@ -308,10 +310,11 @@ Sau `seed:reset` (ngày D0) và **lượt quét đầu của API** (≤ 5 phút 
   `LocalDemoSubscriptionApi.backdateCreatedAt(tx, { subscriptionId, today, days }) → { previous: Date; current: Date } | { refused: 'NOT_FOUND' | 'NOT_CREATED_TODAY' }`; `days ≤ 0` ⟹ ném `RangeError`.
   `DemoAccountsApi.backdateSubscription(organizationId, subscriptionId, days, attribution)` (một transaction, audit `DEMO_DATASET.SUBSCRIPTION_BACKDATED`, actor `OPERATOR`, before/after `createdAt`); `refused` ⟹ ném `DemoSubscriptionNotBackdatableError(subscriptionId, reason)` (tiền lệ `DemoPlacementNotBackdatableError`).
   **Chạy lại** (R-25): `createdAt` đã ≤ D0 − 80 ⟹ bước coi là `present`, không gọi.
+- **`open` trả `false`** (lượt quét API đã mở trước — N-5) ⟹ coi là đã có, đi tiếp nộp/trả; không `conflict`.
 - **Mở tác vụ từ seed:** `LocalDemoInvoiceTaskApi.open` (L1b, `RequestsLocalSeedFacadeModule`), nối qua `DemoRunInput.invoiceTasks` (mẫu `stockTasks` ở `seed.command.ts`/`seed-run.ts`). Seed **chỉ** mở các tác vụ nó sắp đóng/trả bằng hóa đơn; khóa `paymentDate`/`dueOn` lấy **từ API** `GET /purchase-invoices/missing-periods` (Finance) — đúng nguồn lưới + hạn của lượt quét, không tự tính.
 - **Nộp/trả hóa đơn:** qua HTTP như bước `demo.purchase-invoices` (IT phụ trách nộp, Finance `POST /:id/return`) ⟹ đóng/mở lại đi qua `afterInvoiceChanged` thật trong API (audit `CLOSED`/`REOPENED` thật).
 - **Gate:** `module-graph.gate-spec.ts` thêm `'CatalogLocalSeedFacadeModule: LocalDemoSubscriptionApi'` vào allowlist, `CatalogLocalSeedFacadeModule` vào danh sách "không mount ở API/worker" và kiểm "seed graph only"; L1b thêm `'RequestsLocalSeedFacadeModule: LocalDemoInvoiceTaskApi'`.
-- Thông báo mở/quá hạn do lượt quét API gửi (T-10); tác vụ seed mở rồi bị trả sẽ nhận `OPENED` một lần ở lượt quét đầu (người nhận chưa từng nhận) — chấp nhận.
+- Thông báo mở/quá hạn do lượt quét API gửi (T-10); Adobe P3, Canva P2 (mở lại, quá hạn) nhận `INVOICE_TASK_OVERDUE` ở lượt quét đầu (không `OPENED` vì đã quá hạn — N-6) — chấp nhận.
 
 ### S7.3 Dữ liệu (file `src/cli/seed/fixture/shared-demo-v5/invoice-period.ts`, bước `demo.invoice-period-tasks` ở `src/cli/seed/steps/demo-invoice-period.steps.ts`, đăng ký sau `demo.purchase-invoices`)
 
@@ -375,4 +378,5 @@ giá theo tháng cho số kỳ vọng · Q-9 seed tháng 1–3 · gỡ nhánh `O
 - Tool-vendor có sửa `seed-run.ts`, `seed.command.ts`, `seed-cli.module.ts`, `module-graph.gate-spec.ts`, `catalog.prisma`/`requests.prisma`, README seed không.
 - API và worker: job đăng ký ở `requests.module.ts` chạy ở tiến trình nào (theo tiền lệ `PurchaseInvoiceConfirmOverdueJob`, không đổi).
 - Lịch ngày nghỉ seed quanh D0−72…D0 (chỉ ảnh hưởng `P1`, không khóa).
+- `ledgerOpenedOn` thực tế của dòng thuê bao seed (01/01 hay D0) — kết luận R-8 đúng cho cả hai nếu không có thay đổi sổ giữa ngày 1 và ngày thanh toán.
 - Không chạy test, không chạy seed; mọi khẳng định từ đọc code.

@@ -208,3 +208,18 @@ và I-3 (`usage-evidence.repo.ts` `unmatched` đọc cả `DISMISSED`) — đún
   Gói tool-vendor = Bảo một phần + Owner một phần (chia khi có SPEC 2.1).
 - Review lượt 2 SPEC/PLAN 1.1: 0 C · 3 I · 5 M (N-1…N-8) — áp vào SPEC/PLAN 1.2 + prompt. **N-8 (điều phối quyết):** migration gói tool-vendor đổi mốc sang `20261228*`
   (sau `20261227000200` của gói hóa đơn kỳ) để thứ tự tên migration khớp thứ tự merge.
+
+## Audit dữ liệu Tool (Owner 04/12 tối, `tool-vendor-2026-12-02/v2/AUDIT-TOOL-DATA.md` — 2 C · 7 I · 7 M)
+
+Điều phối tự kiểm C-2: BE không có lệnh xóa nào cho `ai_usage_days`/trạng thái công cụ (chỉ có job xóa bằng chứng vendor 24 tháng) — đúng.
+- **C-2 trước demo (gói tool-vendor BE):** job xóa dữ liệu collector quá 6 tháng (mẫu `VendorAccountEvidenceSweeper`) + sửa câu `retention` của thông báo seed. ~3,5 giờ. Nhánh xóa khi nghỉ việc (FR-10.6) sau demo.
+- **Tool vẫn được trình bày/chạy thử cho thầy cô (không demo phần gửi lên BE) ⟹ sửa Tool phần nhẹ trước demo** (~4,3 giờ, repo `Tool-SEP`, Phú review): che email trong báo cáo HTML
+  mặc định, dọn dữ liệu của công cụ đã bỏ chọn, gỡ Claude Enterprise Analytics khỏi bản desktop, sửa tài liệu Tool sai (USER_GUIDE/README). Phần nặng (DPAPI + quyền thư mục, dừng ledger khi
+  yêu cầu dừng, gộp ledger theo ngày) + T-1/T-2/T-3 sau demo.
+- **Văn bản minh bạch trước demo:** thông báo theo dõi trong seed + BRD Phụ lục D: Tool đọc/lưu email tài khoản AI tại máy, gửi **hằng ngày 17:00**, Tool sửa cấu hình Claude/agy, điều xảy ra khi
+  dừng thu thập, bỏ tiền tố `[W8]`. ~1 giờ.
+- C-1 (T-3 Codex là số cả tài khoản) quyết cùng T-3 sau demo.
+
+## Prompt 3 chat gói hóa đơn kỳ (điều phối quyết 04/12 tối)
+
+- **CHAT-C đổi thứ tự thành L3 → L4**; thứ tự merge **L3 → L2 → L5A → L1a → L1b → L4 → L5B** (L4 độc lập, không lane nào phụ thuộc); mốc migration giữ L3 `20261227000100`, L1a `20261227000200`.
