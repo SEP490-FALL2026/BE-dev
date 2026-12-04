@@ -173,6 +173,7 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'BudgetsLocalSeedFacadeModule: LocalDemoBudgetCycleApi',
   'BudgetsLocalSeedFacadeModule: LocalDemoStockIdleTaskApi',
   'RequestsLocalSeedFacadeModule: LocalDemoSigningChallengeApi',
+  'RequestsLocalSeedFacadeModule: LocalDemoInvoiceTaskApi',
   'NotificationsLocalSeedFacadeModule: LocalDemoOutboxReaderApi',
   // The placement of the demo dataset: the start of one person's only placement moved one day back, declared only in the seed graph.
   'OrganizationLocalSeedFacadeModule: LocalDemoPlacementApi',
