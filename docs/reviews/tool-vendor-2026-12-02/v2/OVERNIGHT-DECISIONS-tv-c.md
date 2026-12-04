@@ -5,4 +5,5 @@
 - D-3. Ca `ghost-seat-g3-g4.integration-spec.ts` giữ G4 ở `PAUSED` khi người giữ nghỉ dài. Quy tắc `LEFT_TO_EXPIRE` vẫn áp khi ghế sắp hết hạn.
 - D-4. Đặt `REVOCATION_DUE_WORKING_DAYS` cuối nhóm `PROVISIONING` theo M-7 để giữ thứ tự các nhóm trong danh mục tham số.
 - D-5. Khi một tác vụ cũ được mở lại mà ngày bắt đầu thu hồi chưa được lưu, lấy hôm nay làm mốc bắt đầu tính hạn.
-- D-6. Dùng IT phụ trách phòng sở hữu ghế hiện tại cho nhắc quá hạn. Tác vụ cũ thiếu phòng sở hữu dùng người phụ trách được lưu trên tác vụ trước khi xét fallback tất cả IT Admin dùng được.
+- D-6. Nhắc người đã nhận tác vụ nếu tài khoản còn dùng được. Sau đó xét IT Admin phụ trách hoặc thay thế ở phòng làm việc hiện tại của người giữ ghế, đồng nhất với cách phân công tác vụ thu hồi. Nếu không tìm được, gửi tất cả IT Admin dùng được.
+- D-7. Luồng quyết định chờ khóa khuyến nghị khi kiểm tra nghỉ dài. Job nền vẫn bỏ qua bản ghi đang bị khóa.

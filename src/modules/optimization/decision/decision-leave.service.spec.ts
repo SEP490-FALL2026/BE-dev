@@ -34,6 +34,8 @@ function setup(records: GhostSeatRecord[]) {
   const runner = { run: (fn: (value: object) => unknown) => fn(tx) };
   const repo = {
     ofStates: jest.fn().mockResolvedValue(records),
+    findMany: jest.fn().mockResolvedValue(records),
+    lock: jest.fn((_tx: object, id: string) => records.find((row) => row.id === id)),
     lockOrSkip: jest.fn((_tx: object, id: string) => records.find((row) => row.id === id)),
   };
   const seats = { transition: jest.fn(), close: jest.fn() };
@@ -54,10 +56,28 @@ function setup(records: GhostSeatRecord[]) {
     organization as unknown as OrganizationReadApi,
     routing as unknown as DecisionRoutingService,
   );
-  return { leave, personnel, licensing, routing, seats, tx };
+  return { leave, personnel, licensing, repo, routing, seats, tx };
 }
 
 describe('DecisionLeaveService', () => {
+  it('waits for the recommendation lock when checking leave before a decision', async () => {
+    const awaiting = record('awaiting', { state: 'AWAITING_DECISION' });
+    const h = setup([awaiting]);
+    h.personnel.getLeaveIntervals.mockResolvedValue([{ employeeId: awaiting.id, startedOn: day.today, endedOn: null }]);
+    await h.leave.pauseIfOnLeave([awaiting.id], day.today, day.now);
+    expect(h.repo.lock).toHaveBeenCalledWith(h.tx, awaiting.id);
+    expect(h.repo.lockOrSkip).not.toHaveBeenCalled();
+    expect(h.seats.transition).toHaveBeenCalledWith(
+      h.tx,
+      awaiting,
+      'PAUSED',
+      { pausedAt: day.now, pausedForLeave: true },
+      'GHOST_SEAT.PAUSED',
+      { kind: 'SYSTEM' },
+      { cause: 'LONG_LEAVE' },
+    );
+  });
+
   it('pauses only undecided G3/G4 recommendations of people on leave today', async () => {
     const active = record('active');
     const ended = record('ended');

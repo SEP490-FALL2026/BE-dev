@@ -55,13 +55,19 @@ export class GhostSeatRevocationOverdueService {
     const claimers = await this.access.employeeIdsOfAccounts([
       ...new Set(tasks.flatMap((task) => task.claimedByAppUserId ?? [])),
     ]);
+    const departments = await this.organization.workDepartmentsOf(
+      [...new Set(tasks.map((task) => task.assignment.employeeId))],
+      today,
+    );
+    const acting = await this.organization.itAdminsActingFor([...new Set(departments.values())], (ids) =>
+      Promise.resolve(ids.filter((id) => usableItAdmins.has(id))),
+    );
     let told = 0;
     for (const task of tasks) {
       const applicationId = applications.get(task.assignment.planId);
       if (!applicationId || task.dueOn === null) continue;
-      const responsibleEmployeeId = task.assignment.owningDepartmentId
-        ? await this.organization.getItAdminInChargeOfDepartment(task.assignment.owningDepartmentId)
-        : task.defaultResponsibleEmployeeId;
+      const departmentId = departments.get(task.assignment.employeeId);
+      const responsibleEmployeeId = departmentId ? (acting.get(departmentId)?.defaultAssignee ?? null) : null;
       const recipients = overdueRecipientsOf({
         claimerEmployeeId: task.claimedByAppUserId ? (claimers.get(task.claimedByAppUserId) ?? null) : null,
         responsibleEmployeeId,

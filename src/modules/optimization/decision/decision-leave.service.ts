@@ -39,10 +39,15 @@ export class DecisionLeaveService {
   }
 
   async pauseIfOnLeave(ids: readonly string[], today: BusinessDate, now: Date): Promise<void> {
-    await this.pauseRecords(await this.repo.findMany(ids), today, now);
+    await this.pauseRecords(await this.repo.findMany(ids), today, now, true);
   }
 
-  private async pauseRecords(records: readonly GhostSeatRecord[], today: BusinessDate, now: Date): Promise<number> {
+  private async pauseRecords(
+    records: readonly GhostSeatRecord[],
+    today: BusinessDate,
+    now: Date,
+    waitForLock = false,
+  ): Promise<number> {
     const candidates = records.filter(canPause);
     if (candidates.length === 0) return 0;
     const leaves = await this.personnel.getLeaveIntervals(employeeIdsOf(candidates), today, today);
@@ -51,7 +56,9 @@ export class DecisionLeaveService {
     for (const candidate of candidates) {
       if (!onLeave.has(candidate.employeeId ?? '')) continue;
       const changed = await this.runner.run(async (tx) => {
-        const record = await this.repo.lockOrSkip(tx, candidate.id);
+        const record = waitForLock
+          ? await this.repo.lock(tx, candidate.id)
+          : await this.repo.lockOrSkip(tx, candidate.id);
         if (!record || !canPause(record)) return false;
         await this.seats.transition(
           tx,
