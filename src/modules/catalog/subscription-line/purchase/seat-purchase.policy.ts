@@ -137,23 +137,17 @@ export function seatPurchaseRecipients(input: {
   return input.superAdmin !== null && input.superAdmin !== input.actor ? [input.superAdmin] : [];
 }
 
-/** Resolves `recordedBy + R1` deduplicated recipients for `SEAT_PURCHASE_INVOICE_OVERDUE` (§8.2). */
+/** Resolves responsible IT Admin or usable Super Admin for `SEAT_PURCHASE_INVOICE_OVERDUE`. */
 export function overduePurchaseInvoiceRecipients(input: {
-  recorder: string;
-  recorderUsable: boolean;
   responsible: string | null;
   responsibleUsable: boolean;
   superAdmin: string | null;
 }): string[] {
-  const recipients = new Set<string>();
-  if (input.recorderUsable) recipients.add(input.recorder);
   if (input.responsible !== null && input.responsibleUsable) {
-    recipients.add(input.responsible);
-  } else if (input.superAdmin !== null) {
-    recipients.add(input.superAdmin);
+    return [input.responsible];
   }
 
-  return [...recipients];
+  return input.superAdmin !== null ? [input.superAdmin] : [];
 }
 
 export function seatPurchasePeriodCutoff(
