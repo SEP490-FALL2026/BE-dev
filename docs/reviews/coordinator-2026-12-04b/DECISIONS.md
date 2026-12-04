@@ -223,3 +223,11 @@ và I-3 (`usage-evidence.repo.ts` `unmatched` đọc cả `DISMISSED`) — đún
 ## Prompt 3 chat gói hóa đơn kỳ (điều phối quyết 04/12 tối)
 
 - **CHAT-C đổi thứ tự thành L3 → L4**; thứ tự merge **L3 → L2 → L5A → L1a → L1b → L4 → L5B** (L4 độc lập, không lane nào phụ thuộc); mốc migration giữ L3 `20261227000100`, L1a `20261227000200`.
+
+## Tool-vendor: người nhập file vendor + seed collector (Owner 04/12 khuya)
+
+- **Chỉ IT phụ trách ứng dụng/thuê bao** được tạo nguồn usage và nhập file vendor (hôm nay mọi IT Admin — `vendor-import.controller.ts:202`); người phụ trách không dùng được ⟹ Super Admin
+  đổi người (QĐ-118f); mã lỗi `NOT_RESPONSIBLE`; seed đổi người nhập cho khớp. ~1,5–2 giờ, vào SPEC 2.1.
+- **Seed collector đủ 3 công cụ:** Codex, **Claude Code**, agy — Claude Code trong allowlist từ đầu (không hồ sơ "ngoài allowlist", không gói Claude Team, không ghế ⟹ không ra G). Thay dòng
+  "bỏ Claude Code khỏi seed" ở mục Shadow IT.
+- Tool hiện ghép ngày dùng theo **máy ⟹ người đang giữ máy**, không theo email; ghép theo email tài khoản AI là T-3 (sau demo).
