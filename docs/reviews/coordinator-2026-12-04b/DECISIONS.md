@@ -242,3 +242,5 @@ Mobile giữ 3 vai (Employee, trưởng phòng, Người duyệt chi); thêm ngh
   E-4 báo lỗi SaaS không tệp (BE sửa câu mô tả "web only"), M-8 trả thay seat, M-9 báo trước biến động nhân sự BM-09.
 - **Không thêm:** E-8 gửi lại sau _Trả về_ (giữ QĐ-116ab); danh sách "không nên" của báo cáo (việc IT/Finance có tệp, hàng loạt, AI, OTP ban hành, khóa bản quyền, thiết bị/usage…).
 - **QĐ mới "mở rộng mobile"** sửa QĐ-61b, QĐ-66o, QĐ-82l(16) + BRD/Định nghĩa phạm vi — trong lượt đồng bộ tài liệu QĐ-121+.
+- **BR (Owner 04/12 khuya, không code):** Tool collector chỉ cài trên máy của người **đang dùng một trong 3 công cụ AI được theo dõi** (Codex, Claude Code, agy). Ghi vào QĐ mới + BRD §5.4.4b/
+  văn bản minh bạch trong lượt đồng bộ tài liệu; seed: máy có collector là máy của người dùng các công cụ đó.
