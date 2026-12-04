@@ -10,9 +10,9 @@ import type { InvoiceTaskRow } from '../invoice-task/invoice-task.types';
 import { InvoiceTaskQueryService } from './invoice-task-query.service';
 import { InvoiceTaskNotFoundError } from './invoice-task.errors';
 
-const IT_ACTOR = { employeeId: 'it-1', roles: ['IT_ADMIN'] } as AuthenticatedPrincipal;
-const OTHER_IT = { employeeId: 'it-2', roles: ['IT_ADMIN'] } as AuthenticatedPrincipal;
-const FINANCE_ACTOR = { employeeId: 'fin-1', roles: ['FINANCE'] } as AuthenticatedPrincipal;
+const IT_ACTOR = { employeeId: 'it-1', roles: ['IT_ADMIN'] } as unknown as AuthenticatedPrincipal;
+const OTHER_IT = { employeeId: 'it-2', roles: ['IT_ADMIN'] } as unknown as AuthenticatedPrincipal;
+const FINANCE_ACTOR = { employeeId: 'fin-1', roles: ['FINANCE'] } as unknown as AuthenticatedPrincipal;
 
 const TASK: InvoiceTaskRow = {
   id: '00000000-0000-4000-8000-000000000100',

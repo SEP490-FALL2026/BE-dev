@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { businessDateAt, fromDateColumn } from '../../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -44,9 +44,8 @@ const VARIANCE_THRESHOLD_PARAM = 'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT';
  */
 @Injectable()
 export class PurchaseInvoiceConfirmationService {
-  @Optional()
   @Inject(InvoiceTaskReconcileService)
-  invoiceTasks?: InvoiceTaskReconcileService;
+  private readonly invoiceTasks!: InvoiceTaskReconcileService;
 
   constructor(
     private readonly runner: TransactionRunner,
@@ -162,7 +161,7 @@ export class PurchaseInvoiceConfirmationService {
       const { decisionRecordId } = await this.signingVerify.recordReturnedDecision(tx, actor, row, reason, now);
       await this.trail(tx, actor, row, 'RETURNED', { reason, decisionRecordId });
       await this.tell(tx, row, 'PURCHASE_INVOICE_RETURNED');
-      await this.invoiceTasks?.afterInvoiceChanged(tx, row, actor);
+      await this.invoiceTasks.afterInvoiceChanged(tx, row, actor);
 
       return (await this.invoices.find(id, tx)) as PurchaseInvoiceRow;
     });

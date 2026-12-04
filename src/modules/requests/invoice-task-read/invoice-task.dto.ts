@@ -64,6 +64,10 @@ export const invoiceTaskItemSchema = z.strictObject({
   submitHint: invoiceTaskSubmitHintSchema,
 });
 
+export const invoiceTaskDetailSchema = invoiceTaskItemSchema.extend({
+  createdAt: z.string(),
+});
+
 const paginationSchema = z.strictObject({
   page: z.number().int().positive(),
   pageSize: z.number().int().positive(),
@@ -73,7 +77,7 @@ const paginationSchema = z.strictObject({
 
 export class InvoiceTaskListQueryDto extends createZodDto(invoiceTaskListQuerySchema) {}
 export class InvoiceTaskIdParamDto extends createZodDto(invoiceTaskIdParamSchema) {}
-export class InvoiceTaskResponseDto extends createZodDto(successEnvelopeSchema(invoiceTaskItemSchema)) {}
+export class InvoiceTaskResponseDto extends createZodDto(successEnvelopeSchema(invoiceTaskDetailSchema)) {}
 export class InvoiceTaskListResponseDto extends createZodDto(
   successEnvelopeSchema(
     z.strictObject({

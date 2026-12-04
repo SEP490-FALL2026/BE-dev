@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -32,9 +32,8 @@ const linkPersistenceFields = (link: PurchaseInvoicePlan['link']) => ({
 
 @Injectable()
 export class PurchaseInvoiceSubmissionService {
-  @Optional()
   @Inject(InvoiceTaskReconcileService)
-  invoiceTasks?: InvoiceTaskReconcileService;
+  private readonly invoiceTasks!: InvoiceTaskReconcileService;
 
   constructor(
     private readonly runner: TransactionRunner,
@@ -146,7 +145,7 @@ export class PurchaseInvoiceSubmissionService {
     }
     await this.record(tx, actor, row, plan);
     await this.tellFinance(tx, row);
-    await this.invoiceTasks?.afterInvoiceChanged(tx, row, actor);
+    await this.invoiceTasks.afterInvoiceChanged(tx, row, actor);
 
     return row;
   }

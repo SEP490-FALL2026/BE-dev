@@ -2,7 +2,7 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditApi } from '../../audit/public/audit.api';
 import type { LicenseLotApi } from '../../catalog/public/license-lot.api';
-import type { InvoicePeriodKey, InvoicePeriodSource, InvoicePeriodState } from './invoice-period-source.types';
+import type { InvoicePeriodSource, InvoicePeriodState } from './invoice-period-source.types';
 import { InvoiceTaskReconcileService, type ReconcileInvoiceRow } from './invoice-task-reconcile.service';
 import type { InvoiceTaskRepo } from './invoice-task.repo';
 import type { InvoiceTaskRow } from './invoice-task.types';
@@ -15,12 +15,13 @@ const INV_ID = '00000000-0000-4000-8000-000000000090';
 const TASK_ID = '00000000-0000-4000-8000-000000000100';
 
 const ACTOR: AuthenticatedPrincipal = {
+  subject: 'user-1',
   appUserId: 'user-1',
   employeeId: 'emp-1',
-  organizationId: ORG_ID,
+  directRoles: ['IT_ADMIN'],
   roles: ['IT_ADMIN'],
   sessionId: 'sess-1',
-} as AuthenticatedPrincipal;
+};
 
 const TX = {} as DbTx;
 
@@ -50,9 +51,18 @@ const makeInvoice = (overrides: Partial<ReconcileInvoiceRow> = {}): ReconcileInv
 
 function makeDeps() {
   const source: jest.Mocked<InvoicePeriodSource> = {
-    unpaidPeriods: jest.fn(() => Promise.resolve([])),
-    periodStates: jest.fn(() => Promise.resolve(new Map<string, InvoicePeriodState>())),
-    listLotsPurchasedSince: jest.fn(() => Promise.resolve([])),
+    unpaidPeriods: jest.fn<
+      ReturnType<InvoicePeriodSource['unpaidPeriods']>,
+      Parameters<InvoicePeriodSource['unpaidPeriods']>
+    >(() => Promise.resolve([])),
+    periodStates: jest.fn<
+      ReturnType<InvoicePeriodSource['periodStates']>,
+      Parameters<InvoicePeriodSource['periodStates']>
+    >(() => Promise.resolve(new Map<string, InvoicePeriodState>())),
+    listLotsPurchasedSince: jest.fn<
+      ReturnType<InvoicePeriodSource['listLotsPurchasedSince']>,
+      Parameters<InvoicePeriodSource['listLotsPurchasedSince']>
+    >(() => Promise.resolve([])),
   };
   const repo = {
     listOfSubjects: jest.fn(() => Promise.resolve([] as InvoiceTaskRow[])),
@@ -91,7 +101,11 @@ describe('InvoiceTaskReconcileService', () => {
         action: 'INVOICE_TASK.CLOSED',
         resourceType: 'INVOICE_TASK',
         resourceId: TASK_ID,
-        after: expect.objectContaining({ state: 'DONE', closedReason: 'INVOICED', purchaseInvoiceId: INV_ID }),
+        after: expect.objectContaining({
+          state: 'DONE',
+          closedReason: 'INVOICED',
+          purchaseInvoiceId: INV_ID,
+        }) as unknown,
       }),
     );
   });
@@ -114,7 +128,7 @@ describe('InvoiceTaskReconcileService', () => {
         action: 'INVOICE_TASK.REOPENED',
         resourceType: 'INVOICE_TASK',
         resourceId: TASK_ID,
-        after: expect.objectContaining({ state: 'OPEN', purchaseInvoiceId: INV_ID }),
+        after: expect.objectContaining({ state: 'OPEN', purchaseInvoiceId: INV_ID }) as unknown,
       }),
     );
   });
@@ -125,7 +139,7 @@ describe('InvoiceTaskReconcileService', () => {
     await service.afterInvoiceChanged(TX, makeInvoice({ seatPurchaseId: 'sp-1' }), ACTOR);
 
     expect(repo.listOfSubjects).not.toHaveBeenCalled();
-    expect(source.periodStates).not.toHaveBeenCalled();
+    expect(source.periodStates.mock.calls).toHaveLength(0);
   });
 
   it('for REQUEST invoice linked to a REQUEST lot, evaluates both REQUEST and LICENSE_LOT tasks', async () => {

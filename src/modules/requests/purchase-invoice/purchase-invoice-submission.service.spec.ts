@@ -112,14 +112,30 @@ describe('PurchaseInvoiceSubmissionService.submit (HĐ-2 invoice task reconcile)
     const service = new PurchaseInvoiceSubmissionService(
       runner,
       plans as never,
-      {} as never,
-      invoices as never,
+      {
+        requireToResubmit: jest.fn(() => Promise.resolve()),
+      } as never,
+      {
+        ...invoices,
+        lock: jest.fn(() =>
+          Promise.resolve({
+            id: 'inv-old',
+            submittedByEmployeeId: 'it-1',
+            state: 'RETURNED',
+            linkKind: 'SUBSCRIPTION',
+            subscriptionId: 'sub-1',
+            seatPurchaseId: null,
+            subscriptionLineIds: [],
+          }),
+        ),
+        resubmittedAs: jest.fn(() => Promise.resolve(new Map())),
+      } as never,
       catalog as never,
       identity as never,
       notifications as never,
       audit as never,
     );
-    service.invoiceTasks = { afterInvoiceChanged } as never;
+    Object.assign(service, { invoiceTasks: { afterInvoiceChanged } });
     const input = {
       documentIds: ['doc-1'],
       vendorInvoiceNumber: 'INV-1',
@@ -131,12 +147,23 @@ describe('PurchaseInvoiceSubmissionService.submit (HĐ-2 invoice task reconcile)
     return { service, row, input };
   }
 
-  it('calls afterInvoiceChanged once inside the transaction and propagates errors', async () => {
+  it('calls afterInvoiceChanged with tx on submit and resubmit, and propagates errors (F-2)', async () => {
     const afterInvoiceChanged = jest.fn(() => Promise.resolve());
     const { service, row, input } = buildSubmit(afterInvoiceChanged);
     await service.submit(actor, input);
     expect(afterInvoiceChanged).toHaveBeenCalledTimes(1);
     expect(afterInvoiceChanged).toHaveBeenCalledWith(tx, row, actor);
+
+    const resubmitBody = {
+      documentIds: ['doc-1'],
+      vendorInvoiceNumber: 'INV-1',
+      issuedOn: '2026-12-01',
+      quantity: 1,
+      paymentSource: 'COMPANY',
+    };
+    await service.resubmit(actor, 'inv-old', resubmitBody as never);
+    expect(afterInvoiceChanged).toHaveBeenCalledTimes(2);
+    expect(afterInvoiceChanged).toHaveBeenLastCalledWith(tx, row, actor);
 
     const failing = jest.fn(() => Promise.reject(new Error('reconcile failed')));
     const bad = buildSubmit(failing);

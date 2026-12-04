@@ -7,7 +7,6 @@ import { GrantQueueController } from './grant-queue/grant-queue.controller';
 import { GroupLinesController } from './group-line-decisions/group-lines.controller';
 import { GroupRequestsController } from './group-request-submission/group-requests.controller';
 import { InvoiceDiscrepanciesController } from './invoice-discrepancy-queue/invoice-discrepancies.controller';
-import { InvoiceTaskQueryService } from './invoice-task-read/invoice-task-query.service';
 import { InvoiceTaskController } from './invoice-task-read/invoice-task.controller';
 import { GroupLineClosureController } from './line-closure/group-line-closure.controller';
 import { NeedDecisionQueueController } from './need-decision-queue/need-decision-queue.controller';
@@ -43,7 +42,6 @@ import { TicketWithdrawalsController } from './withdraw/ticket-withdrawals.contr
  */
 @Module({
   imports: [RequestsModule, RequestsWorkFacadeModule],
-  providers: [InvoiceTaskQueryService],
   controllers: [
     // The path `access-requests/drafts` is declared before `access-requests/:id`, so that it is a route of its own and never an id.
     RequestDraftsController,

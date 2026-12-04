@@ -45,6 +45,10 @@ export interface InvoiceTaskWire {
   };
 }
 
+export interface InvoiceTaskDetailWire extends InvoiceTaskWire {
+  createdAt: string;
+}
+
 export function submitLinkOf(kind: InvoiceTaskSubjectKind, id: string): InvoiceTaskSubmitLink {
   if (kind === 'SUBSCRIPTION') return { subscriptionId: id };
   if (kind === 'REQUEST') return { requestId: id };

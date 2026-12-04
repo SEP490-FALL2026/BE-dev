@@ -14,6 +14,7 @@ import { InvoiceTaskNotFoundError } from './invoice-task.errors';
 import {
   toInvoiceTaskWire,
   type InvoiceTaskAssigneeWire,
+  type InvoiceTaskDetailWire,
   type InvoiceTaskSubjectMeta,
   type InvoiceTaskWire,
 } from './invoice-task.mapper';
@@ -59,7 +60,7 @@ export class InvoiceTaskQueryService {
     return pageOf(items, total, query.page, query.pageSize);
   }
 
-  async get(actor: AuthenticatedPrincipal, id: string): Promise<InvoiceTaskWire> {
+  async get(actor: AuthenticatedPrincipal, id: string): Promise<InvoiceTaskDetailWire> {
     const row = await this.repo.find(id);
     if (row === null) throw new InvoiceTaskNotFoundError(id);
 
@@ -70,7 +71,7 @@ export class InvoiceTaskQueryService {
 
     const today = await this.organization.businessToday();
     const [item] = await this.hydrate([row], today);
-    return item;
+    return { ...item, createdAt: row.createdAt.toISOString() };
   }
 
   private async hydrate(rows: readonly InvoiceTaskRow[], today: BusinessDate): Promise<InvoiceTaskWire[]> {
@@ -87,24 +88,29 @@ export class InvoiceTaskQueryService {
     );
   }
 
-  private async loadSubjectMeta(rows: readonly InvoiceTaskRow[]): Promise<Map<string, InvoiceTaskSubjectMeta>> {
-    const subIds = [...new Set(rows.filter((r) => r.subjectKind === 'SUBSCRIPTION').map((r) => r.subjectId))];
-    const reqIds = [...new Set(rows.filter((r) => r.subjectKind === 'REQUEST').map((r) => r.subjectId))];
-    const lotIds = [...new Set(rows.filter((r) => r.subjectKind === 'LICENSE_LOT').map((r) => r.subjectId))];
+  private async loadPlanIdsBySubject(rows: readonly InvoiceTaskRow[]): Promise<Map<string, string>> {
+    const idsOf = (kind: InvoiceTaskRow['subjectKind']) => [
+      ...new Set(rows.filter((r) => r.subjectKind === kind).map((r) => r.subjectId)),
+    ];
+    const subIds = idsOf('SUBSCRIPTION');
+    const reqIds = idsOf('REQUEST');
+    const lotIds = idsOf('LICENSE_LOT');
 
     const subFacts = subIds.length > 0 ? await this.subscriptions.getPurchaseFacts(subIds) : [];
     const reqRows = reqIds.length > 0 ? await this.requests.findByIds(reqIds) : [];
-    const lotMap = lotIds.length > 0 ? await this.lots.findLotsByIds(lotIds) : new Map();
+    const lotMap = lotIds.length > 0 ? await this.lots.findLotsByIds(lotIds) : new Map<string, { planId: string }>();
 
     const planIdByKey = new Map<string, string>();
     for (const s of subFacts) planIdByKey.set(`SUBSCRIPTION:${s.subscriptionId}`, s.planId);
     for (const r of reqRows) {
       if (r.planId !== null) planIdByKey.set(`REQUEST:${r.id}`, r.planId);
     }
-    for (const [lotId, lot] of lotMap) {
-      planIdByKey.set(`LICENSE_LOT:${lotId}`, (lot as { planId: string }).planId);
-    }
+    for (const [lotId, lot] of lotMap) planIdByKey.set(`LICENSE_LOT:${lotId}`, lot.planId);
+    return planIdByKey;
+  }
 
+  private async loadSubjectMeta(rows: readonly InvoiceTaskRow[]): Promise<Map<string, InvoiceTaskSubjectMeta>> {
+    const planIdByKey = await this.loadPlanIdsBySubject(rows);
     const planIds = [...new Set(planIdByKey.values())];
     const summaries = planIds.length > 0 ? await this.catalog.getPlanSummariesWithLogo(planIds) : [];
     const planById = new Map(summaries.map((s) => [s.planId, s]));

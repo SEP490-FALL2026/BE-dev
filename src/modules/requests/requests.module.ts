@@ -225,8 +225,10 @@ import { PurchaseInvoiceSubmissionService } from './purchase-invoice/purchase-in
 import { INVOICE_PERIOD_SOURCE } from './invoice-task/invoice-period-source.types';
 import { InvoiceTaskJob } from './invoice-task/invoice-task.job';
 import { InvoiceTaskRecipientService } from './invoice-task/invoice-task-recipient.service';
+import { InvoiceTaskReconcileService } from './invoice-task/invoice-task-reconcile.service';
 import { InvoiceTaskRepo } from './invoice-task/invoice-task.repo';
 import { InvoiceTaskSweepService } from './invoice-task/invoice-task-sweep.service';
+import { InvoiceTaskQueryService } from './invoice-task-read/invoice-task-query.service';
 
 /**
  * The requests context (C4, ADR-0015): the request for access to software, the people it is for and the steps that decide
@@ -241,6 +243,7 @@ import { InvoiceTaskSweepService } from './invoice-task/invoice-task-sweep.servi
 const HTTP_FACING_SERVICES = [
   AccessRequestQueryService,
   AccessRequestService,
+  InvoiceTaskQueryService,
   AssessmentCompletionService,
   AssessmentDecisionService,
   AssessmentDecisionsService,
@@ -481,6 +484,7 @@ const HTTP_FACING_SERVICES = [
     InvoicePeriodSourceService,
     InvoiceTaskRepo,
     InvoiceTaskRecipientService,
+    InvoiceTaskReconcileService,
     InvoiceTaskSweepService,
     InvoiceTaskJob,
     { provide: INVOICE_PERIOD_SOURCE, useExisting: InvoicePeriodSourceService },

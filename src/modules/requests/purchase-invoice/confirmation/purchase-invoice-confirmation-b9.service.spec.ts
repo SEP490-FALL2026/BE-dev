@@ -221,6 +221,7 @@ function build(
     { getValue } as unknown as OperatingParametersApi,
     signingVerify,
   );
+  Object.assign(service, { invoiceTasks: { afterInvoiceChanged: jest.fn(() => Promise.resolve()) } });
 
   return {
     service: {

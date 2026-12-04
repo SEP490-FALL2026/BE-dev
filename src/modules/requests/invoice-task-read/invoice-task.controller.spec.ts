@@ -6,7 +6,7 @@ import { InvoiceTaskController } from './invoice-task.controller';
 import { invoiceTaskListQuerySchema } from './invoice-task.dto';
 import { InvoiceTaskNotFoundError } from './invoice-task.errors';
 
-const ACTOR = { employeeId: 'it-2', roles: ['IT_ADMIN'] } as AuthenticatedPrincipal;
+const ACTOR = { employeeId: 'it-2', roles: ['IT_ADMIN'] } as unknown as AuthenticatedPrincipal;
 
 describe('InvoiceTaskController', () => {
   it('maps InvoiceTaskNotFoundError to 404 INVOICE_TASK.NOT_FOUND', async () => {
