@@ -10,8 +10,6 @@ import { UsageNegationService } from '../../../src/modules/optimization/usage-ru
 import { UsageRulesContextService } from '../../../src/modules/optimization/usage-rules/usage-rules-context.service';
 import { UsageRulesService } from '../../../src/modules/optimization/usage-rules/usage-rules.service';
 import { DecisionFollowUpService } from '../../../src/modules/optimization/decision/decision-follow-up.service';
-import { InternalRulesService } from '../../../src/modules/optimization/internal-rules/internal-rules.service';
-import { PersonnelApi } from '../../../src/modules/personnel/public/personnel.api';
 import { createDepartment } from '../../support/builders/organization.builder';
 import { seedUsageRecommendation } from '../../support/ghost-seat-usage-evidence';
 import { pretendBusinessToday } from '../../support/pretend-today';
@@ -594,51 +592,6 @@ describe('G3 / G4: the weekly pass, gates 2-7, the three states, days over the c
       state: 'CLOSED',
       close_reason: 'LEFT_TO_EXPIRE',
     });
-  });
-
-  it('keeps a leave pause during handover until a G2 replaces it', async () => {
-    const today = nextToday();
-    const w = await world(
-      today,
-      [{ last: null }, { last: null }],
-      {
-        from: addDays(today, -91),
-        to: addDays(today, -1),
-      },
-      { noSource: true },
-    );
-    const paused = await seedOn(w.people[0], 'G4', 'REVIEW');
-    const ordinary = await seedOn(w.people[1], 'G4', 'REVIEW');
-    await h.ctx.sql.query(
-      `UPDATE ghost_seat_recommendations SET state = 'PAUSED', paused_at = now(), paused_for_leave = true WHERE id = $1`,
-      [paused],
-    );
-    jest
-      .spyOn(h.ctx.app.get(PersonnelApi), 'getHandingOverCases')
-      .mockResolvedValue(
-        w.people.map((employeeId) => ({
-          employeeId,
-          caseId: randomUUID(),
-          lastWorkingDay: today,
-          handoverDueOn: null,
-        })),
-      );
-
-    expect(await service().run(new Date())).toMatchObject({ status: 'COMPLETED' });
-    expect((await rowsOf(w.people[0])).find((row) => row.id === paused)).toMatchObject({
-      state: 'PAUSED',
-      close_reason: null,
-    });
-    expect((await rowsOf(w.people[1])).find((row) => row.id === ordinary)).toMatchObject({
-      state: 'CLOSED',
-      close_reason: 'OUT_OF_SCOPE',
-    });
-
-    await h.ctx.sql.query(`UPDATE employees SET status = 'TERMINATED' WHERE id = $1`, [w.people[0]]);
-    expect(await h.ctx.app.get(InternalRulesService).runNow(new Date())).toMatchObject({ status: 'COMPLETED' });
-    const rows = await rowsOf(w.people[0]);
-    expect(rows.find((row) => row.id === paused)).toMatchObject({ state: 'CLOSED', close_reason: 'SUPERSEDED' });
-    expect(rows.some((row) => row.group === 'G2')).toBe(true);
   });
 
   it('M5-14: a fault of the rules while a report is confirmed is undone behind a savepoint; the import is kept COMPLETED', async () => {

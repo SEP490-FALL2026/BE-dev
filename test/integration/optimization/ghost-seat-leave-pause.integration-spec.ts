@@ -1,13 +1,19 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
 import { decisionDueOn } from '../../../src/modules/optimization/decision/decision-routing.policy';
+import { InternalRulesService } from '../../../src/modules/optimization/internal-rules/internal-rules.service';
+import { UsageRulesService } from '../../../src/modules/optimization/usage-rules/usage-rules.service';
 import { OrganizationReadApi } from '../../../src/modules/organization/public/organization-read.api';
+import { PersonnelApi } from '../../../src/modules/personnel/public/personnel.api';
 import { GhostSeatWorld } from '../../support/ghost-seat-world';
+import { pretendBusinessToday } from '../../support/pretend-today';
 
 const w = new GhostSeatWorld();
 
 describe('ghost seat recommendations during long leave', () => {
   beforeAll(async () => w.startWorld(), 240000);
+  afterEach(() => jest.restoreAllMocks());
   afterAll(async () => w.stop());
 
   it('refuses a decision during leave and routes the recommendation with a new deadline after return', async () => {
@@ -66,5 +72,44 @@ describe('ghost seat recommendations during long leave', () => {
       paused_at: null,
       decision_due_on: decisionDueOn(resumedOn, 5, new Set()),
     });
+  });
+
+  it('keeps a leave pause during handover until a G2 replaces it', async () => {
+    const today = '2026-09-07';
+    pretendBusinessToday(w.ctx.app, today);
+    const first = await w.seatIn('E-LVP-HANDOVER-PAUSED', w.worldDepartment);
+    const second = await w.seatIn('E-LVP-HANDOVER-OPEN', w.worldDepartment);
+    const seed = (assignmentId: string) =>
+      w.seedRecommendation({ group: 'G4', state: 'OPEN', tier: 'REVIEW', assignmentId });
+    const paused = await seed(first.assignmentId);
+    const ordinary = await seed(second.assignmentId);
+    await w.ctx.sql.query(
+      `UPDATE ghost_seat_recommendations SET state = 'PAUSED', paused_at = now(), paused_for_leave = true WHERE id = $1`,
+      [paused],
+    );
+    jest
+      .spyOn(w.ctx.app.get(PersonnelApi), 'getHandingOverCases')
+      .mockResolvedValue(
+        [first, second].map(({ employeeId }) => ({
+          employeeId,
+          caseId: randomUUID(),
+          lastWorkingDay: today,
+          handoverDueOn: null,
+        })),
+      );
+
+    const now = new Date(`${today}T04:00:00Z`);
+    expect(await w.ctx.app.get(UsageRulesService).run(now)).toMatchObject({ status: 'COMPLETED' });
+    expect((await w.ghostRows('id = $1', [paused]))[0]).toMatchObject({ state: 'PAUSED', close_reason: null });
+    expect((await w.ghostRows('id = $1', [ordinary]))[0]).toMatchObject({
+      state: 'CLOSED',
+      close_reason: 'OUT_OF_SCOPE',
+    });
+
+    await w.ctx.sql.query(`UPDATE employees SET status = 'TERMINATED' WHERE id = $1`, [first.employeeId]);
+    expect(await w.ctx.app.get(InternalRulesService).runNow(now)).toMatchObject({ status: 'COMPLETED' });
+    const rows = await w.ghostRows('employee_id = $1', [first.employeeId]);
+    expect(rows.find((row) => row.id === paused)).toMatchObject({ state: 'CLOSED', close_reason: 'SUPERSEDED' });
+    expect(rows.some((row) => row.group === 'G2')).toBe(true);
   });
 });
