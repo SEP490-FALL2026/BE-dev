@@ -33,13 +33,6 @@ export class DeviceSoftwareRemovalRequiredError extends Error {
   }
 }
 
-export class DeviceSoftwareRemovalNoteRequiredError extends Error {
-  constructor() {
-    super('A note explaining why software is not removable is required.');
-    this.name = 'DeviceSoftwareRemovalNoteRequiredError';
-  }
-}
-
 export class DeviceReturnTaskNotInChargeError extends Error {
   constructor() {
     super('Only an acting IT Admin of the return task department may complete or return this machine.');

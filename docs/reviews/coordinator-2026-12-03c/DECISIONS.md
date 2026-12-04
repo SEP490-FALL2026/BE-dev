@@ -41,3 +41,19 @@ Tiếp theo `../coordinator-2026-12-03b/DECISIONS.md`. Nghiên cứu: Docs `Rese
   (2) Finance chỉ trả lại đề xuất `BM-10` trước hạn nộp, sau khóa kỳ Finance tự chốt số; (3) Người duyệt chi chỉ _Duyệt_ / _Trả về sửa_, không _Từ chối_.
 - **Q-10 = B (mặc định điều phối, Owner giao "đề xuất nào ổn thì lấy"):** Request đã từng qua trần 20 % ở lần kiểm `SUBMISSION` không bị kiểm trần lại khi trình lại
   sau _Trả về_; Request từng bị chặn vì trần thì mỗi lần gửi/trình lại vẫn kiểm trần.
+- **F-1 I-2 = C (Owner 03/12):** giữ F-3 cho cả `K1` và sửa luôn lỗi chung lượt 01/01 giữ thừa 1 tháng `K1`: seat `K1` không có số năm sau đã lưu ⟹ đếm tháng cuốn neo theo
+  ngày bắt đầu tính tiền của seat, chỉ tháng cuốn bắt đầu trong năm mới. Không có ngày neo trong dữ liệu ⟹ dừng, làm A, báo. Prompt `PROMPT-bao-fix-r1.md` mục B2.
+
+## Rà soát ngân sách v2 (Owner 03/12 tối) — gói `budget-review-v2`
+
+- **Theo mặc định** 7 câu của 3 lane ngân sách gọn: lane 1 D-12 seed gọi `noticeDue(now)`, D-17 chỉ báo trưởng phòng hiện tại; lane 2 D-1 (tính cả mục chờ cấp), D-2, D-3
+  theo đề xuất lane; lane 3 D-8, D-9 giữ cho demo. D-6 (POL-MF4 "mặc định 10 %") sửa ở lượt đồng bộ tài liệu.
+- **R1 Bỏ rà soát tháng, chỉ còn rà soát quý** (kỳ quý tháng 3/6/9; tháng 12 thay bằng đóng năm 01/01 — mặc định điều phối, Owner không đổi). Seat-tháng, đèn, cảnh báo
+  80/100 % vẫn tính liên tục. Thông báo rà soát cho Finance + trưởng phòng theo **quý**.
+- **R2 Đề nghị của trưởng phòng chỉ là đề nghị**, Finance quyết; đề nghị **chuyển** theo hai chiều: chuyển phần dư của phòng mình sang phòng khác, hoặc xin nhận phần dư
+  (Finance chọn phòng nguồn).
+- **R3 Điều chỉnh chỉ còn *Chuyển*** (kể cả chuyển do đổi Cost Center); bỏ *Bổ sung*, *Trả lại*, *Giảm Trần năm* (giữ giá trị enum cho dữ liệu cũ). Tổng ngân sách không đổi.
+- **R4 Finance ký bằng OTP** cho **cả** ký biên bản quý **và** mỗi lần thực hiện chuyển. **Người duyệt chi bỏ hẳn quyền duyệt điều chỉnh**, chỉ xem và nhận thông báo.
+- **R5 MF-4:** sau khi Người duyệt chi duyệt phiên bản ngân sách phòng, **Finance ký ban hành bằng OTP** thì phiên bản mới thành hiện hành (đề xuất điều phối: ký được nhiều phiên
+  bản một lần OTP).
+- Gói ngân sách gọn: ghép và merge **B1, A, C** trước; **giữ B2** để làm lại theo R1–R4 trong gói v2. Owner: code xong trong đêm 03/12, nhiều chat song song.

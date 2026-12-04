@@ -4,7 +4,8 @@ export type EmailTemplate =
   | 'PASSWORD_CHANGED_NOTICE'
   | 'LOGIN_EMAIL_CHANGED_NOTICE'
   | 'PURCHASE_INVOICE_SIGNING_CODE'
-  | 'PURCHASE_INVOICE_SIGNED_RECEIPT';
+  | 'PURCHASE_INVOICE_SIGNED_RECEIPT'
+  | 'CONFIRMATION_CODE';
 export type EmailOutboxStatus = 'PENDING' | 'SENDING' | 'SENT' | 'FAILED' | 'CANCELLED';
 
 export interface EnqueueEmailInput {
@@ -105,6 +106,8 @@ export const IN_APP_NOTIFICATION_CODES = [
   'BUDGET_PROPOSAL_SUBMITTED',
   'BUDGET_PROPOSAL_RETURNED',
   'BUDGET_VERSION_DECIDED',
+  // Finance issued an approved version: the head of the department is told (budget-review-v2 R5).
+  'BUDGET_VERSION_ISSUED',
   // Not given any more (Finance has no review of a request, `QĐ-97c`): the codes stay so that a notice already in an inbox still reads.
   'REQUEST_FINANCE_REVIEW_OPENED',
   'REQUEST_RETURNED_BY_FINANCE',
@@ -139,10 +142,15 @@ export const IN_APP_NOTIFICATION_CODES = [
   // the month, the summary with the table of lights (the number of Cost Centers of each light, never a figure); Finance is warned when the line of the shared pool is above its
   // reserve (`QĐ-104i`). The year and month, the period and the counts only.
   'BUDGET_REVIEW_DUE',
+  // The fifth working day after a quarter (budget-review-v2 R1): the head of today of every Cost Center with a budget of the year is asked to review it. The Cost Center, year and month only.
+  'BUDGET_QUARTER_REVIEW_HEAD',
   'BUDGET_REVIEW_SUMMARY',
   'BUDGET_SHARED_POOL_OVER_RESERVE',
   'IDLE_SEAT_COST_RATIO_HIGH',
   'LICENSE_LOT_IDLE_COST_HIGH',
+  // The idle cost of an ended month over 10 percent opened a stock task for the IT Admin who answers (budget-lite H5), or the open task is past its due day: the task, the subject, the month, the due day and the share; never a figure of money.
+  'STOCK_IDLE_TASK_OPENED',
+  'STOCK_IDLE_TASK_OVERDUE',
   // The use of the budget of a Cost Center reached 80 or 100 percent of its base (`QĐ-111af`, RV-2): told once each time to the head of the department and Finance; the Cost Center, the year and the threshold, never a figure.
   'BUDGET_THRESHOLD_REACHED',
   // The head of a department is reminded to explain a Cost Center of a quarterly review (`QĐ-111ah`, B-7): on the due day and every Monday until they explain or Finance signs; the period, the Cost Center and the due day, never a figure.
@@ -152,6 +160,11 @@ export const IN_APP_NOTIFICATION_CODES = [
   // An adjustment of the budget in the year (`QĐ-111ag`): the spending approver is asked to decide it; Finance who made it and the head of each Cost Center it concerns are told how it was decided. The id, the year and the kind, never a figure.
   'BUDGET_ADJUSTMENT_REQUESTED',
   'BUDGET_ADJUSTMENT_DECIDED',
+  // budget-review-v2 R3: Finance transferred budget between two Cost Centers; the spending approver and both heads are told. Ids and the year, never a figure.
+  'BUDGET_ADJUSTMENT_TRANSFERRED',
+  // budget-review-v2 R2: Finance is told of a transfer a head proposes; the head who sent it is told how it was answered. Ids, the year, the direction and the answer.
+  'BUDGET_ADJUSTMENT_REQUEST_SUBMITTED',
+  'BUDGET_ADJUSTMENT_REQUEST_ANSWERED',
   // The alerts of the rights (`a03-license-inbox-alerts`, `FR-5.14`): a right about to end, a handover not confirmed, a service
   // account whose person leaves, a person who left and keeps a K1 access to the end of the paid period. Ids, codes and days only.
   // The codes of the handover and of the service account are read only (`QĐ-110g`, `QĐ-110m`): nothing writes one any more, a row of

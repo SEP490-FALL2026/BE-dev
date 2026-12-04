@@ -1,3 +1,4 @@
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { RequestsApi } from '../../../src/modules/requests/public/requests.api';
 import { GroupHarness } from '../../support/group-harness';
 import type { Person } from '../../support/request-harness';
@@ -5,6 +6,12 @@ import type { Unit } from '../../support/spend-harness';
 import { liftWithdrawalAfterDecisionRefusal } from '../../support/withdrawal-after-decision';
 
 const h = new GroupHarness();
+const cancellationFile = () =>
+  insertPendingEvidence(h.ctx.sql, {
+    organizationId: h.seed.organizationId,
+    appUserId: h.it1.appUserId,
+    purpose: 'CANCELLATION_EVIDENCE',
+  });
 const M = 1_000_000;
 /** The months of a request that names no end date: the months left of the year, the month of today counted whole (`BR-MF1-06`). */
 const monthsLeft = h.monthsOf(12);
@@ -216,13 +223,23 @@ describe('removing a person who left from a request for a group (integration, re
 
       const refused = await h.closeLineForDeparture(id, e1.employeeId, note, h.it1).expect(422);
 
-      expect(h.codeOf(refused)).toBe('ACCESS_REQUEST.EVIDENCE_REQUIRED');
+      expect(h.codeOf(refused)).toBe('EVIDENCE_FILE_REQUIRED');
+      expect(h.detailsOf(refused)).toEqual({
+        field: 'evidenceDocumentIds',
+        purpose: 'CANCELLATION_EVIDENCE',
+        maxFiles: 3,
+      });
       expect(await h.lineStates(id)).toEqual(['EXECUTING', 'EXECUTING']);
       expect(await releases(id)).toEqual([]);
       expect((await tasks(id)).map((row) => row.status).sort()).toEqual(['IN_PROGRESS', 'IN_PROGRESS']);
 
       await h
-        .closeLineForDeparture(id, e1.employeeId, { ...note, evidence: 'Took the invitation back' }, h.it1)
+        .closeLineForDeparture(
+          id,
+          e1.employeeId,
+          { ...note, evidence: 'Took the invitation back', evidenceDocumentIds: [await cancellationFile()] },
+          h.it1,
+        )
         .expect(200);
 
       expect(await h.lineStates(id)).toEqual(['CANCELLED', 'EXECUTING']);

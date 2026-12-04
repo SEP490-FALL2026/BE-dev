@@ -26,7 +26,14 @@ export type ProposalState = 'SUBMITTED' | 'WITHDRAWN' | 'RETURNED' | 'REVIEWED' 
 
 /** `EXPIRED` is written by the year-end closure only (`QĐ-91c`): the reference budget of the year, or a version that never became current. */
 export type VersionStateName =
-  'DRAFT' | 'SENT' | 'APPROVED' | 'REJECTED' | 'CHANGES_REQUESTED' | 'SUPERSEDED' | 'EXPIRED';
+  | 'DRAFT'
+  | 'SENT'
+  | 'APPROVED_AWAITING_ISSUE'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'CHANGES_REQUESTED'
+  | 'SUPERSEDED'
+  | 'EXPIRED';
 
 /** A proposal can be taken back until Finance has sent a version made from it (`US-06-10` AC-4). */
 export const canWithdraw = (state: ProposalState): boolean => state === 'SUBMITTED';
@@ -102,12 +109,15 @@ export const yearHasEnded = (year: number, today: BusinessDate): boolean => !yea
 
 /**
  * What a version becomes when its fiscal year ends (`QĐ-91c`, `QĐ-91e`): the current one stays as the reference budget of the
- * year, one that was being built or waited for a decision is closed as one that never became current; the others are left.
+ * year, one that was being built, waited for a decision or waited to be issued is closed as one that never became current; the
+ * others are left.
  */
 export function yearEndOfVersion(state: VersionStateName): { neverCurrent: boolean } | null {
   if (state === 'APPROVED') return { neverCurrent: false };
 
-  return state === 'DRAFT' || state === 'SENT' || state === 'CHANGES_REQUESTED' ? { neverCurrent: true } : null;
+  return state === 'DRAFT' || state === 'SENT' || state === 'CHANGES_REQUESTED' || state === 'APPROVED_AWAITING_ISSUE'
+    ? { neverCurrent: true }
+    : null;
 }
 
 /** A proposal that was sent or given back and not yet used for a version is closed when its year ends (`QĐ-91e`). */
@@ -137,11 +147,12 @@ export const proposalIsSucceedable = (
 /** What each decision of the spending approver on a version is recorded as, and the state the version goes to (`US-06-11`). */
 export function decisionOutcomeOf(decision: 'APPROVE' | 'RETURN'): {
   decision: 'APPROVED' | 'CHANGES_REQUESTED';
-  state: 'APPROVED' | 'CHANGES_REQUESTED';
+  state: 'APPROVED_AWAITING_ISSUE' | 'CHANGES_REQUESTED';
 } {
-  // A version returned to Finance is changed and sent again (`QĐ-111ad`): the state it has always had for that, CHANGES_REQUESTED.
+  // An approved version is the current budget only once Finance issues it (budget-review-v2 R5). A version returned to Finance is
+  // changed and sent again (`QĐ-111ad`): the state it has always had for that, CHANGES_REQUESTED.
   return decision === 'APPROVE'
-    ? { decision: 'APPROVED', state: 'APPROVED' }
+    ? { decision: 'APPROVED', state: 'APPROVED_AWAITING_ISSUE' }
     : { decision: 'CHANGES_REQUESTED', state: 'CHANGES_REQUESTED' };
 }
 
@@ -174,49 +185,21 @@ export function commitmentAttachedAfter(
   };
 }
 
-/** The reserve a version has when Finance gives none: `percent` of the base, rounded to the nearest minor unit (`QĐ-98`). */
-export const defaultReserveOf = (baseMinor: bigint, percent: number): bigint =>
-  (baseMinor * BigInt(percent) + 50n) / 100n;
-
 /**
- * A version whose reserve is not the default share of its base, and says not why (`US-06-09` AC-30, `QĐ-100h`, `QĐ-100k`, `FR-5.15`(2)).
- * The default is the one of the organization (`BUDGET_RESERVE_DEFAULT_PERCENT`, read when the version is sent), never the share the version
- * itself holds: a share Finance chose is a share that differs from the default and asks its reason. One made before the share was kept
- * (`reservePercent` null) asks nothing.
+ * The figures of a version as Finance gives them (`QĐ-111ac`, budget-lite H1): the base, filled in with what the Cost Center carries into the
+ * year when Finance gives none, and the reserve as an amount, zero when none is given (the department then has no reserve and a request over
+ * its base is blocked). No version records a share any more: `reservePercent` is kept only for the versions written before.
  */
-export const reserveReasonMissing = (
-  version: {
-    baseMinor: bigint;
-    reserveMinor: bigint;
-    reservePercent: number | null;
-    reserveReason: string | null;
-  },
-  defaultPercent: number,
-): boolean =>
-  version.reservePercent !== null &&
-  version.reserveMinor !== defaultReserveOf(version.baseMinor, defaultPercent) &&
-  !version.reserveReason;
-
-/**
- * The figures of a version as Finance gives them (`QĐ-111ac`): the base, filled in with what the Cost Center carries into the year when
- * Finance gives none; the reserve as a share Finance chooses (kept as it was given) or as an amount (the default share is kept), the default
- * share when neither is given. Whichever way, a reserve that is not the default share of the organization asks its reason when the version
- * is sent (`reserveReasonMissing`).
- */
-export function versionFiguresOf(input: {
-  baseMinor?: bigint;
-  reservePercent?: number;
-  reserveMinor?: bigint;
-  carriedOverMinor: bigint;
-  defaultPercent: number;
-}): { baseMinor: bigint; reserveMinor: bigint; reservePercent: number } {
-  const baseMinor = input.baseMinor ?? input.carriedOverMinor;
-  if (input.reserveMinor !== undefined) {
-    return { baseMinor, reserveMinor: input.reserveMinor, reservePercent: input.defaultPercent };
-  }
-  const reservePercent = input.reservePercent ?? input.defaultPercent;
-
-  return { baseMinor, reserveMinor: defaultReserveOf(baseMinor, reservePercent), reservePercent };
+export function versionFiguresOf(input: { baseMinor?: bigint; reserveMinor?: bigint; carriedOverMinor: bigint }): {
+  baseMinor: bigint;
+  reserveMinor: bigint;
+  reservePercent: null;
+} {
+  return {
+    baseMinor: input.baseMinor ?? input.carriedOverMinor,
+    reserveMinor: input.reserveMinor ?? 0n,
+    reservePercent: null,
+  };
 }
 
 /**

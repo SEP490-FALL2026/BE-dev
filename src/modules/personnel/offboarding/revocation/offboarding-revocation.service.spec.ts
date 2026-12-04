@@ -147,14 +147,14 @@ describe('OffboardingRevocationService', () => {
       true,
     );
 
-    await service.openRevocations(ACTOR, 'case-1', { accountLock: { note: 'Locked now' } });
+    await service.openRevocations(ACTOR, 'case-1', { accountLock: { evidenceDocumentIds: ['proof'] } });
 
     expect(writeAccountLock).toHaveBeenCalledWith(
       expect.anything(),
       ACTOR,
       noLockCase,
-      { note: 'Locked now' },
-      { bySubstitute: true },
+      { evidenceDocumentIds: ['proof'] },
+      { bySubstitute: true, evidenceField: 'accountLock.evidenceDocumentIds' },
     );
     expect(changed).toHaveBeenCalledWith(
       expect.anything(),

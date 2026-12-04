@@ -144,13 +144,11 @@ describe('provisioning evidence files (integration, real PostgreSQL, fake storag
     }
   });
 
-  it('case 2: files do not replace required text evidence', async () => {
+  it('case 2: a file completes the grant without text', async () => {
     const task = await grant();
     const file = await uploaded();
-    const response = await h.complete(task.id, { evidence: '', evidenceDocumentIds: [file.id] }).expect(422);
-    expect(h.codeOf(response)).toBe('PROVISIONING_TASK.EVIDENCE_REQUIRED');
-    await inProgress(task.id);
-    expect(await stateOf(file.id)).toEqual({ status: 'PENDING_ATTACH', provisioning_task_id: null });
+    await h.complete(task.id, { evidence: '', evidenceDocumentIds: [file.id] }).expect(200);
+    expect(await stateOf(file.id)).toEqual({ status: 'READY', provisioning_task_id: task.id });
   });
 
   it('case 3: refuses too many ids and duplicate ids before writing', async () => {

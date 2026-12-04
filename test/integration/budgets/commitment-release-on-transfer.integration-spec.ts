@@ -1,3 +1,4 @@
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
@@ -140,7 +141,17 @@ describe('the money held for the old rights of a transfer goes back once, the da
     await request(h.server())
       .post(`/api/v1/provisioning-tasks/${opened.taskId}/revocation-completion`)
       .set(h.as(h.it1))
-      .send({ completion: 'ACCOUNT_REMOVED', evidence: 'Removed from the workspace' })
+      .send({
+        evidenceDocumentIds: [
+          await insertPendingEvidence(h.ctx.sql, {
+            organizationId: h.seed.organizationId,
+            appUserId: h.it1.appUserId,
+            purpose: 'PROVISIONING_EVIDENCE',
+          }),
+        ],
+        completion: 'ACCOUNT_REMOVED',
+        evidence: 'Removed from the workspace',
+      })
       .expect(200);
 
     return opened.taskId;
@@ -227,7 +238,17 @@ describe('the money held for the old rights of a transfer goes back once, the da
     await request(h.server())
       .post(`/api/v1/provisioning-tasks/${opened.taskId}/revocation-completion`)
       .set(h.as(h.it1))
-      .send({ completion: 'ACCOUNT_REMOVED', evidence: 'Removed from the workspace' })
+      .send({
+        evidenceDocumentIds: [
+          await insertPendingEvidence(h.ctx.sql, {
+            organizationId: h.seed.organizationId,
+            appUserId: h.it1.appUserId,
+            purpose: 'PROVISIONING_EVIDENCE',
+          }),
+        ],
+        completion: 'ACCOUNT_REMOVED',
+        evidence: 'Removed from the workspace',
+      })
       .expect(200);
 
     const commitment = await commitmentOf(id);

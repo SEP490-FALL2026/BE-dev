@@ -11,9 +11,10 @@ import {
   BudgetProposalStateError,
   BudgetReasonRequiredError,
   BudgetVersionInFlightError,
+  BudgetVersionNotAwaitingIssueError,
   BudgetVersionNumberTakenError,
 } from './budget.errors';
-import { toBudgetApiException } from './budget.http-errors';
+import { BUDGET_ERROR_EXAMPLES, toBudgetApiException } from './budget.http-errors';
 
 /** What PostgreSQL answers through Prisma when a partial unique index stops the second of two concurrent writers. */
 const uniqueViolation = (index: string) =>
@@ -175,11 +176,12 @@ describe('toBudgetApiException: the answers of the budget lifecycle (F27, F37, F
     });
   });
 
-  it('a reserve that is not the default share and has no reason is the 422 BUDGET.RESERVE_REASON_REQUIRED', () => {
-    expect(answer(new BudgetReasonRequiredError('RESERVE')).status).toBe(HttpStatus.UNPROCESSABLE_ENTITY);
-    expect((answer(new BudgetReasonRequiredError('RESERVE')).body as { code: string }).code).toBe(
-      'BUDGET.RESERVE_REASON_REQUIRED',
+  it('a refusal of an adjustment with no reason is the 422 BUDGET.ADJUSTMENT_REASON_REQUIRED; no reserve asks one any more (budget-lite H1)', () => {
+    expect(answer(new BudgetReasonRequiredError('ADJUSTMENT')).status).toBe(HttpStatus.UNPROCESSABLE_ENTITY);
+    expect((answer(new BudgetReasonRequiredError('ADJUSTMENT')).body as { code: string }).code).toBe(
+      'BUDGET.ADJUSTMENT_REASON_REQUIRED',
     );
+    expect(Object.keys(BUDGET_ERROR_EXAMPLES)).not.toContain('RESERVE_REASON_REQUIRED');
   });
 
   it('the service refuses what the role guard refuses with the same code and message, and the history is refused as a 403 too', () => {
@@ -202,6 +204,15 @@ describe('toBudgetApiException: the answers of the budget lifecycle (F27, F37, F
     expect(notLocked.body).toMatchObject({
       code: 'BUDGET_CYCLE.NOT_LOCKED',
       details: { year: 2027 },
+    });
+  });
+});
+
+describe('toBudgetApiException: issuing a version (budget-review-v2 R5)', () => {
+  it('a version that does not wait to be issued is the 409 BUDGET_VERSION.NOT_AWAITING_ISSUE with the version and its state', () => {
+    expect(answer(new BudgetVersionNotAwaitingIssueError('v-1', 'SENT'))).toMatchObject({
+      status: HttpStatus.CONFLICT,
+      body: { code: 'BUDGET_VERSION.NOT_AWAITING_ISSUE', details: { versionId: 'v-1', state: 'SENT' } },
     });
   });
 });

@@ -174,7 +174,10 @@ describe('the table of the adjustments keeps what was asked and is decided once 
     await expect(h.ctx.sql.query(`DELETE FROM budget_adjustments WHERE id = $1`, [pending.id])).rejects.toThrow(
       /keeps what was asked/,
     );
-    await expect(h.ctx.sql.query(`TRUNCATE budget_adjustments`)).rejects.toThrow(/keeps what was asked/);
+    // The requests of the heads point at the adjustments: PostgreSQL refuses a TRUNCATE that leaves them out before any trigger, so both are named.
+    await expect(h.ctx.sql.query(`TRUNCATE budget_adjustments, budget_adjustment_requests`)).rejects.toThrow(
+      /keeps what was asked/,
+    );
   });
 
   it('accepts a version of origin ADJUSTMENT with no proposal behind it, and still refuses one of origin PROPOSAL with none (R-48)', async () => {

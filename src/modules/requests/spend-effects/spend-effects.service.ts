@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import { RenewalBoundaryService } from '../repricing/renewal-boundary.service';
 import type { BusinessDate } from '../../../core/business-date';
 import { fiscalYearOf } from '../../../core/fiscal-year';
-import { renewalStartOf, termEndOf, termRunOf } from '../../../core/term-limit';
+import { termEndOf, termRunOf } from '../../../core/term-limit';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import { BudgetsApi } from '../../budgets/public/budgets.api';
 import type { MonthSliceInput, CommitmentFlag } from '../../budgets/public/budgets.types';
-import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { accessRequestAuditEvent } from '../access-request/access-request-audit-event.mapper';
 import { AccessRequestNotPriceableError } from '../access-request/access-request.errors';
@@ -33,7 +33,7 @@ export class SpendEffectsService {
     private readonly steps: SpendStepRepo,
     private readonly checkRepo: BudgetCheckRepo,
     private readonly budgets: BudgetsApi,
-    private readonly catalog: CatalogApi,
+    private readonly boundary: RenewalBoundaryService,
     private readonly audit: AuditApi,
     private readonly decisions: SpendDecisionRepo,
     private readonly organizationReads: OrganizationReadApi,
@@ -106,7 +106,6 @@ export class SpendEffectsService {
     if (request.pricing.kind === 'RECURRING' && monthlyPriceMinor === null) {
       throw new AccessRequestNotPriceableError();
     }
-    const planPrice = request.planId !== null ? await this.catalog.getPlanPrice(request.planId, tx) : undefined;
     const seatMonthlyMinor = seatMonthlyOf({
       monthlyPriceMinor,
       costMinor: year.costMinor,
@@ -115,9 +114,7 @@ export class SpendEffectsService {
       seats,
     });
     const months =
-      seatMonthlyMinor !== null
-        ? await this.monthlySlicesForHold(tx, request, year.year, seats, planPrice?.provisioningType, now)
-        : undefined;
+      seatMonthlyMinor !== null ? await this.monthlySlicesForHold(tx, request, year.year, seats, now) : undefined;
     return { seatMonthlyMinor, months };
   }
 
@@ -130,18 +127,12 @@ export class SpendEffectsService {
     request: AccessRequestRecord,
     year: number,
     seats: number,
-    planKind: string | undefined,
     now: Date,
   ): Promise<MonthSliceInput[] | undefined> {
-    let kind = planKind;
-    if (kind === undefined && request.planId !== null) {
-      kind = (await this.catalog.getPlanRevocationInfo([request.planId], tx))[0]?.provisioningType;
-    }
-    if (kind !== 'K2') return undefined;
+    if (request.planId === null) return undefined;
     const today = await this.organizationReads.businessToday(now, tx);
-    const start = request.renewal
-      ? renewalStartOf({ previousEnd: request.renewal.previousExpectedEndDate, today })
-      : today;
+    const start = await this.boundary.firstSliceDayOf(tx, request.planId, request.renewal, today);
+    if (start === null) return undefined;
     const ends = await this.seatEndsForHold(tx, request, start, seats);
     return countMonthlySeats(start, ends, year);
   }

@@ -13,13 +13,13 @@ const h = new InvoiceHarness();
 const M = 1_000_000;
 
 /**
- * A month that was charged and is charged again (the creation of a review of the month recharges it) keeps the days and the commitments up to date, but a seat
+ * A month that was charged and is charged again (the close of its quarter recharges it) keeps the days and the commitments up to date, but a seat
  * that already has its row keeps the price that row recorded; a seat with no row yet takes the price of today (`Q-1`, the case D2 of the settlement of a month).
  * The price falls through `PATCH /subscription-lines/{id}`, the way an IT Admin changes it, and the commitment of the old seat settles the month with nothing
  * released (`MONTH_END` 0): the price that was applied is the price that was recorded.
  */
 describe('a month charged again keeps the recorded price of the seats that have a row (integration; Q-1, case D2)', () => {
-  const month = () => `${h.year}-10-01`;
+  const month = () => `${h.year}-06-01`;
   const service = () => h.ctx.app.get(SeatMonthService, { strict: false });
   let unit: Unit;
   let subscriptionId: string;
@@ -80,7 +80,7 @@ describe('a month charged again keeps the recorded price of the seats that have 
         costCenterId: unit.department.unitId,
         snapshotCheckId: check.id,
         currency: 'VND',
-        now: new Date(`${h.year}-10-15T01:00:00.000Z`),
+        now: new Date(`${h.year}-06-15T01:00:00.000Z`),
         items: [{ year: h.year, amountMinor: 500_000n }],
         seatMonthlyMinor: 500_000n,
         months: [{ month: month(), seatCount: 1 }],
@@ -121,9 +121,8 @@ describe('a month charged again keeps the recorded price of the seats that have 
 
     return employeeId;
   };
-  const seat = async (employeeId: string): Promise<string> => {
+  const seat = async (employeeId: string, validFrom = `${h.year}-03-01`): Promise<string> => {
     const id = randomUUID();
-    const validFrom = `${h.year}-03-01`;
     await h.ctx.sql.query(
       `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
          account_identifier, normalized_account_identifier, valid_from, valid_until, valid_from_basis, created_by_app_user_id, granted_on)
@@ -142,14 +141,20 @@ describe('a month charged again keeps the recorded price of the seats that have 
 
     return id;
   };
-  const rowsOf = async () =>
+  const rowsOf = async (of: string = month()) =>
     (
       await h.ctx.sql.query<{ assignment_id: string; days: number; monthly_price_minor: string; amount_minor: string }>(
         `SELECT assignment_id, days, monthly_price_minor::text, amount_minor::text
            FROM seat_month_charges WHERE subscription_id = $1 AND month = $2 ORDER BY assignment_id`,
-        [subscriptionId, month()],
+        [subscriptionId, of],
       )
     ).rows;
+  const closeQuarter = (quarterMonth: number) =>
+    request(h.server())
+      .post('/api/v1/budget-review-periods')
+      .set(h.as(h.finance))
+      .send({ year: h.year, month: quarterMonth })
+      .expect(201);
 
   beforeAll(async () => {
     await h.start();
@@ -170,27 +175,23 @@ describe('a month charged again keeps the recorded price of the seats that have 
     const commitmentId = await commitmentForSeat(oldSeat);
     await service().chargeMonth(month());
     expect(await rowsOf()).toEqual([
-      { assignment_id: oldSeat, days: 31, monthly_price_minor: '500000', amount_minor: '500000' },
+      { assignment_id: oldSeat, days: 30, monthly_price_minor: '500000', amount_minor: '500000' },
     ]);
 
     await setPrice(450_000);
     const newSeat = await seat(await holder('E-RP-NEW'));
-    await request(h.server())
-      .post('/api/v1/budget-review-periods')
-      .set(h.as(h.finance))
-      .send({ year: h.year, month: 10 })
-      .expect(201);
+    await closeQuarter(6);
 
     const rows = await rowsOf();
     expect(rows.find((row) => row.assignment_id === oldSeat)).toEqual({
       assignment_id: oldSeat,
-      days: 31,
+      days: 30,
       monthly_price_minor: '500000',
       amount_minor: '500000',
     });
     expect(rows.find((row) => row.assignment_id === newSeat)).toEqual({
       assignment_id: newSeat,
-      days: 31,
+      days: 30,
       monthly_price_minor: '450000',
       amount_minor: '450000',
     });
@@ -199,7 +200,7 @@ describe('a month charged again keeps the recorded price of the seats that have 
     // The month was charged at 500.000 and is settled at what was applied: the fall of the price releases nothing (`MONTH_END` 0).
     const settled = await h.ctx.app
       .get(CommitmentMonthSettlementService, { strict: false })
-      .settleMonth(h.seed.organizationId, month(), new Date(`${h.year}-11-15T01:00:00.000Z`));
+      .settleMonth(h.seed.organizationId, month(), new Date(`${h.year}-07-15T01:00:00.000Z`));
     const commitment = await prisma().budgetCommitment.findUniqueOrThrow({
       where: { id: commitmentId },
       select: { appliedMinor: true, releasedMinor: true },
@@ -207,5 +208,23 @@ describe('a month charged again keeps the recorded price of the seats that have 
     expect(settled.releasedMinor).toBe(0n);
     expect(commitment).toEqual({ appliedMinor: 500_000n, releasedMinor: 0n });
     expect(await prisma().budgetCommitmentRelease.count({ where: { commitmentId, reason: 'MONTH_END' } })).toBe(0);
+  });
+
+  it('AC-3 (O-1): closing the quarter of September works out July, August and September again: a seat of August recorded after August was charged is in August', async () => {
+    const august = `${h.year}-08-01`;
+    await service().chargeMonth(august);
+    const before = await rowsOf(august);
+    expect(await rowsOf(`${h.year}-07-01`)).toEqual([]);
+    // Written down after August was charged, effective in August: only the recharge of August puts it in the picture.
+    const late = await seat(await holder('E-RP-LATE'), `${h.year}-08-11`);
+
+    await closeQuarter(9);
+
+    const after = await rowsOf(august);
+    expect(before.map((row) => row.assignment_id)).not.toContain(late);
+    expect(after).toHaveLength(before.length + 1);
+    expect(after.find((row) => row.assignment_id === late)).toMatchObject({ days: 21 });
+    expect(await rowsOf(`${h.year}-07-01`)).toHaveLength(before.length);
+    expect(await rowsOf(`${h.year}-09-01`)).toHaveLength(before.length + 1);
   });
 });

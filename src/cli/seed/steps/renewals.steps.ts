@@ -1,3 +1,4 @@
+import { uploadEvidence } from './file-kit';
 import { dayOffset } from '../demo-dates';
 import { as, listAll, summarize } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
@@ -96,21 +97,28 @@ async function oneRenewal(ctx: DemoRunContext, spec: DemoRenewal) {
   const problem = adjustmentProblem(adjustment);
   if (problem) return { status: 'conflict' as const, label: `${spec.subscription}: ${problem}` };
   if (ctx.mode === 'plan') return { status: 'planned' as const, label: spec.subscription };
-  await ctx.api.call(
-    email,
-    'POST',
-    '/subscription-renewals',
-    renewalBody(
-      adjustment,
-      {
-        ...spec,
-        billingCycle: subscription.billingCycle,
-        unitPrice: subscription.unitPrice,
-        lines: subscription.lines,
-      },
-      ctx.ids.plans,
-    ),
+  const body = renewalBody(
+    adjustment,
+    {
+      ...spec,
+      billingCycle: subscription.billingCycle,
+      unitPrice: subscription.unitPrice,
+      lines: subscription.lines,
+    },
+    ctx.ids.plans,
   );
+  const documentId =
+    spec.outcome === 'VENDOR_REFUSED'
+      ? await uploadEvidence(ctx, email, 'RENEWAL_EVIDENCE', {
+          key: spec.subscription,
+          title: 'Xác nhận kết quả gia hạn',
+          detail: spec.outcomeNote,
+        })
+      : undefined;
+  await ctx.api.call(email, 'POST', '/subscription-renewals', {
+    ...body,
+    ...(documentId ? { evidenceDocumentIds: [documentId] } : {}),
+  });
   return { status: 'done' as const, label: spec.subscription };
 }
 

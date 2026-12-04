@@ -1,3 +1,4 @@
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { ApiAccount, adminToken, createActivatedAccount } from '../../support/api-accounts';
@@ -266,10 +267,22 @@ describe('the activations of the license keys (integration, real PostgreSQL)', (
       await importKeys(purchase, keysOf(1), { maxActivations: 30 }).expect(201);
       const read = dataOf<PageWire>(await listKeys(purchase).expect(200)).items[0];
 
+      const missing = await patchKey(read.id, { maxActivations: 40, expectedUpdatedAt: read.updatedAt }).expect(422);
+      expect(codeOf(missing)).toBe('EVIDENCE_FILE_REQUIRED');
+      expect(detailsOf(missing)).toEqual({
+        field: 'evidenceDocumentIds',
+        purpose: 'LICENSE_KEY_EVIDENCE',
+        maxFiles: 3,
+      });
+      const evidenceId = await insertPendingEvidence(ctx.sql, {
+        organizationId: seed.organizationId,
+        appUserId: it1.appUserId,
+        purpose: 'LICENSE_KEY_EVIDENCE',
+      });
       const raised = dataOf<{ key: KeyWire }>(
         await patchKey(read.id, {
           maxActivations: 40,
-          note: 'Vendor allowed more',
+          evidenceDocumentIds: [evidenceId],
           expectedUpdatedAt: read.updatedAt,
         }).expect(200),
       ).key;
@@ -310,7 +323,10 @@ describe('the activations of the license keys (integration, real PostgreSQL)', (
         [read.id],
       );
       expect(audit.rows).toEqual([
-        { before: { maxActivations: 30 }, after: { maxActivations: 40, note: 'Vendor allowed more' } },
+        {
+          before: { maxActivations: 30 },
+          after: { maxActivations: 40, note: null, evidenceDocumentIds: [evidenceId] },
+        },
       ]);
     });
 

@@ -1,3 +1,4 @@
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
@@ -101,7 +102,15 @@ describe('the board of wasted seats and the reclaim of a G2 (integration, real P
     await w.claim(taskId ?? '', w.worldItAdmin.account).expect(200);
     expect((await w.ghostRows('id = $1', [g2.id]))[0]).toMatchObject({ state: 'RECLAIM_DECIDED' });
     await w
-      .revoked(taskId ?? '', { completion: 'ACCOUNT_REMOVED', evidence: 'đã gỡ' }, w.worldItAdmin.account)
+      .revoked(
+        taskId ?? '',
+        {
+          completion: 'ACCOUNT_REMOVED',
+          evidence: 'đã gỡ',
+          evidenceDocumentIds: [await insertProvisioningEvidenceFor(w, w.worldItAdmin.account)],
+        },
+        w.worldItAdmin.account,
+      )
       .expect(200);
 
     expect((await w.ghostRows('id = $1', [g2.id]))[0]).toMatchObject({ state: 'CLOSED', close_reason: 'ACCEPTED' });

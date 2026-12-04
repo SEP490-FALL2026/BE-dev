@@ -247,6 +247,34 @@ export interface BaselineSubscription {
 
 export const PROVISIONING_EVIDENCE_PURPOSES = ['PROVISIONING_EVIDENCE', 'ACCESS_CUT_EVIDENCE'] as const;
 export type ProvisioningEvidencePurpose = (typeof PROVISIONING_EVIDENCE_PURPOSES)[number];
+export const EVIDENCE_OWNER_KINDS = [
+  'ACCESS_REQUEST',
+  'OFFBOARDING_CASE',
+  'SUBSCRIPTION_RENEWAL',
+  'MANAGED_DEVICE',
+  'SAAS_ISSUE',
+  'LICENSE_KEY',
+  'SUBSCRIPTION_LINE',
+] as const;
+export type EvidenceOwnerKind = (typeof EVIDENCE_OWNER_KINDS)[number];
+export interface EvidenceOwner {
+  kind: EvidenceOwnerKind;
+  id: string;
+}
+export const IT_EVIDENCE_PURPOSES = [
+  'CANCELLATION_EVIDENCE',
+  'ACCOUNT_LOCK_EVIDENCE',
+  'MAILBOX_LOCK_EVIDENCE',
+  'RENEWAL_EVIDENCE',
+  'DEVICE_EVIDENCE',
+  'SAAS_ISSUE_EVIDENCE',
+  'LICENSE_KEY_EVIDENCE',
+  'SEAT_CHANGE_EVIDENCE',
+] as const;
+export type EvidencePurpose = (typeof IT_EVIDENCE_PURPOSES)[number];
+export interface EvidenceFile extends Omit<ProvisioningEvidenceFile, 'purpose'> {
+  purpose: EvidencePurpose;
+}
 export const PROVISIONING_EVIDENCE_FILES_MAX = 3;
 export const PROVISIONING_EVIDENCE_LIST_MAX = PROVISIONING_EVIDENCE_FILES_MAX * PROVISIONING_EVIDENCE_PURPOSES.length;
 export interface ProvisioningEvidenceFile {

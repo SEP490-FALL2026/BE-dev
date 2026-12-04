@@ -51,21 +51,21 @@ flowchart BT
   ai_assist -->|2| optimization
   ai_assist -->|4| organization
   ai_assist -->|13| requests
-  budgets -->|28| audit
-  budgets -->|22| catalog
+  budgets -->|32| audit
+  budgets -->|29| catalog
   budgets -->|2| finance
-  budgets -->|6| identity_access
+  budgets -->|20| identity_access
   budgets -->|11| licensing
   budgets -->|13| notifications
-  budgets -->|4| operating_parameters
-  budgets -->|26| organization
+  budgets -->|5| operating_parameters
+  budgets -->|28| organization
   budgets -->|8| policies
-  catalog -->|37| audit
+  catalog -->|38| audit
   catalog -->|12| finance
   catalog -->|10| identity_access
   catalog -->|5| notifications
   catalog -->|4| operating_parameters
-  catalog -->|45| organization
+  catalog -->|46| organization
   dashboards -->|2| catalog
   dashboards -->|2| devices
   dashboards -->|4| identity_access
@@ -82,34 +82,34 @@ flowchart BT
   data_import -->|2| notifications
   data_import -->|11| organization
   data_import -->|5| policies
-  devices -->|26| audit
-  devices -->|8| catalog
-  devices -->|19| identity_access
+  devices -->|21| audit
+  devices -->|11| catalog
+  devices -->|20| identity_access
   devices -->|18| licensing
   devices -->|3| notifications
   devices -->|3| operating_parameters
-  devices -->|61| organization
+  devices -->|63| organization
   finance -->|4| audit
   finance -->|6| organization
-  identity_access -->|20| audit
-  identity_access -->|12| notifications
-  identity_access -->|44| organization
+  identity_access -->|22| audit
+  identity_access -->|14| notifications
+  identity_access -->|46| organization
   installation -->|6| audit
   installation -->|2| budgets
   installation -->|2| catalog
   installation -->|4| finance
-  installation -->|11| identity_access
+  installation -->|12| identity_access
   installation -->|2| notifications
   installation -->|10| organization
   installation -->|2| policies
   installation -->|2| requests
-  licensing -->|37| audit
-  licensing -->|115| catalog
+  licensing -->|39| audit
+  licensing -->|129| catalog
   licensing -->|2| finance
   licensing -->|21| identity_access
   licensing -->|13| notifications
   licensing -->|6| operating_parameters
-  licensing -->|74| organization
+  licensing -->|75| organization
   licensing -->|4| policies
   onboarding -->|2| catalog
   onboarding -->|2| data_import
@@ -132,28 +132,28 @@ flowchart BT
   organization -->|17| audit
   organization -->|12| notifications
   personnel -->|24| audit
-  personnel -->|11| catalog
+  personnel -->|14| catalog
   personnel -->|3| devices
-  personnel -->|23| identity_access
+  personnel -->|24| identity_access
   personnel -->|32| licensing
   personnel -->|6| notifications
   personnel -->|8| operating_parameters
-  personnel -->|101| organization
+  personnel -->|103| organization
   personnel -->|8| requests
   policies -->|5| audit
   policies -->|4| identity_access
   policies -->|2| notifications
   policies -->|7| organization
   requests -->|76| audit
-  requests -->|42| budgets
-  requests -->|67| catalog
+  requests -->|43| budgets
+  requests -->|71| catalog
   requests -->|2| devices
   requests -->|12| finance
-  requests -->|48| identity_access
-  requests -->|77| licensing
+  requests -->|49| identity_access
+  requests -->|79| licensing
   requests -->|18| notifications
   requests -->|18| operating_parameters
-  requests -->|121| organization
+  requests -->|122| organization
   requests -->|46| policies
   usage -->|10| audit
   usage -->|3| budgets

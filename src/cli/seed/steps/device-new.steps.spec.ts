@@ -28,6 +28,8 @@ function fakeApi() {
       };
     }
     writes.push({ email, method, path, body });
+    if (path === '/documents')
+      return { document: { id: 'device-proof' }, upload: { url: 'https://files.example/upload', headers: {} } };
     if (method === 'POST' && path === '/devices') {
       const input = body as { hostname: string; serialNumber: string };
       const id = `device-${rows.length + 1}`;
@@ -50,7 +52,13 @@ function fakeApi() {
     Promise.resolve(respond(email, method, path, body)),
   );
 
-  return { call, writes, rows, signIn: jest.fn().mockResolvedValue(undefined) };
+  return {
+    call,
+    writes,
+    rows,
+    putFile: jest.fn().mockResolvedValue(undefined),
+    signIn: jest.fn().mockResolvedValue(undefined),
+  };
 }
 
 function context(api: ReturnType<typeof fakeApi>, mode: 'apply' | 'plan' = 'apply'): DemoRunContext {
@@ -59,7 +67,7 @@ function context(api: ReturnType<typeof fakeApi>, mode: 'apply' | 'plan' = 'appl
   ids.plans.set('m365-office-2024', 'plan-office');
   ids.lots.set('m365-office-stock', 'lot-office');
 
-  return { fixture, ids, mode, demoPassword: 'x', api } as unknown as DemoRunContext;
+  return { fixture, ids, mode, today: '2026-12-03', demoPassword: 'x', api } as unknown as DemoRunContext;
 }
 
 describe('the machines bought after the baseline (W2-25)', () => {
@@ -112,7 +120,11 @@ describe('the machines bought after the baseline (W2-25)', () => {
     for (const { body } of activations) expect(body).toEqual({ planId: 'plan-office', licenseKeyId: 'key-office' });
     const order = api.writes.map(({ path }) => path);
     const broken = api.writes.findIndex(({ path }) => path.endsWith('/condition-changes'));
-    expect(api.writes[broken].body).toMatchObject({ condition: 'BROKEN' });
+    expect(api.writes[broken].body).toMatchObject({ condition: 'BROKEN', evidenceDocumentIds: ['device-proof'] });
+    expect(api.writes.find(({ path }) => path === '/documents')).toMatchObject({
+      email: api.writes[broken].email,
+      body: { purpose: 'DEVICE_EVIDENCE' },
+    });
     // The machine that breaks is the third one entered (SV-NEW-0003, held by DES2): it runs the key first, and a broken machine takes none.
     expect(api.writes[broken].path).toBe('/devices/device-3/condition-changes');
     expect(order.indexOf('/devices/device-3/activations')).toBeGreaterThan(-1);

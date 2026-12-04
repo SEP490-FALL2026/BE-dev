@@ -62,6 +62,8 @@ enum BudgetVersionState {
   // Closed when its fiscal year ended (QĐ-91c): a current version stays as the reference budget of the year; one that never
   // became current is marked `neverCurrent`.
   EXPIRED
+  // The spending approver approved it and Finance has not issued it yet (budget-review-v2 R5): not a budget in force.
+  APPROVED_AWAITING_ISSUE
 }
 
 // What a head of department asks for one Cost Center and one fiscal year (BM-10, US-06-10). A proposal is never edited
@@ -800,12 +802,40 @@ model BudgetAdjustment {
   decisionReason      String?   @map("decision_reason")
   createdVersionId    String?   @map("created_version_id") @db.Uuid
 
-  createdVersion BudgetVersion? @relation("BudgetAdjustmentVersion", fields: [createdVersionId], references: [id], onDelete: Restrict)
+  createdVersion BudgetVersion?           @relation("BudgetAdjustmentVersion", fields: [createdVersionId], references: [id], onDelete: Restrict)
+  request        BudgetAdjustmentRequest?
 
   @@index([organizationId, year, state])
   @@index([toCostCenterId, year])
   @@index([fromCostCenterId, year])
   @@map("budget_adjustments")
+}
+
+/// budget-review-v2 R2: a head proposes a transfer to Finance, either way. `direction`: GIVE (to `counterpartCostCenterId`) or ASK (no counterpart). It changes no figure:
+/// Finance makes a transfer from it (`adjustmentId`) or declines it with a reason. At most one waits for each Cost Center and year (a partial unique index of the migration).
+/// `state`: SUBMITTED, TRANSFERRED, DECLINED.
+model BudgetAdjustmentRequest {
+  id                      String    @id @default(uuid(7)) @db.Uuid
+  organizationId          String    @map("organization_id") @db.Uuid
+  year                    Int
+  costCenterId            String    @map("cost_center_id") @db.Uuid
+  direction               String
+  counterpartCostCenterId String?   @map("counterpart_cost_center_id") @db.Uuid
+  amountMinor             BigInt    @map("amount_minor")
+  currency                String    @db.Char(3)
+  reason                  String
+  state                   String    @default("SUBMITTED")
+  requestedByEmployeeId   String    @map("requested_by_employee_id") @db.Uuid
+  requestedAt             DateTime  @map("requested_at") @db.Timestamptz(3)
+  answeredByEmployeeId    String?   @map("answered_by_employee_id") @db.Uuid
+  answeredAt              DateTime? @map("answered_at") @db.Timestamptz(3)
+  declineReason           String?   @map("decline_reason")
+  adjustmentId            String?   @unique(map: "budget_adjustment_requests_adjustment_id_key") @map("adjustment_id") @db.Uuid
+
+  adjustment BudgetAdjustment? @relation(fields: [adjustmentId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, year, state])
+  @@map("budget_adjustment_requests")
 }
 
 /// RV-2 (QĐ-111af, R-5, R-28): an alert of 80 or 100 percent of the base of a budget that was told. One row for each CROSSING of a Cost Center, a year and a threshold (`episode`: 1 for the first, one more than

@@ -5,6 +5,8 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { VersionStateName } from './budget.policy';
 
 export type VersionState = VersionStateName;
+/** The states of a version that was sent: never a draft, and never `SUPERSEDED` (`budget_versions_no_superseded`). */
+type SentVersionState = Exclude<VersionState, 'DRAFT' | 'SUPERSEDED'>;
 
 /** Where a version came from (`QĐ-100h`, `QĐ-111bb`, `QĐ-111ag`). */
 export type VersionOrigin = 'PROPOSAL' | 'BASELINE_NO_HEAD' | 'BASELINE_NO_PROPOSAL' | 'ADJUSTMENT';
@@ -30,7 +32,7 @@ export interface VersionRecord {
   /** Kept for the versions written before `QĐ-97c`; no version sets a threshold now. */
   highValuePercent: number | null;
   highValueAmountMinor: bigint | null;
-  /** The share of the base the reserve defaulted to when the version was made; null before `QĐ-98`. */
+  /** The share of the base the reserve defaulted to when a version made before budget-lite H1 was made; null for every new one. */
   reservePercent: number | null;
   reserveReason: string | null;
   reason: string | null;
@@ -72,8 +74,6 @@ export interface VersionPatch {
   baseMinor?: bigint;
   baseReason?: string | null;
   reserveMinor?: bigint;
-  /** The share of the base the reserve is, when Finance chose one (`QĐ-111ac`). */
-  reservePercent?: number;
   reserveReason?: string | null;
   reason?: string | null;
 }
@@ -215,6 +215,23 @@ export class VersionRepo {
     return rows.map(toRecord);
   }
 
+  /**
+   * Locks every version of every (Cost Center, year) the named versions belong to, in one statement and in the order of their ids
+   * (`lockAllOfYear` over several pairs at once), and reads them: what the issuing of versions holds before it takes any year lock.
+   * A named version that does not exist is not among them.
+   */
+  async lockAwaitingIssue(tx: DbTx, versionIds: readonly string[]): Promise<VersionRecord[]> {
+    const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM budget_versions
+       WHERE (cost_center_id, year) IN (SELECT cost_center_id, year FROM budget_versions WHERE id = ANY(${[...versionIds]}::uuid[]))
+       ORDER BY id FOR NO KEY UPDATE`;
+    const rows = await tx.budgetVersion.findMany({
+      where: { id: { in: locked.map((row) => row.id) } },
+      orderBy: { id: 'asc' },
+    });
+
+    return rows.map(toRecord);
+  }
+
   /** Every version that was sent and waits for a decision, in the order of their ids (what a stretch of waiting for the approver tells). */
   async sentOnes(tx: DbTx): Promise<VersionRecord[]> {
     const rows = await tx.budgetVersion.findMany({ where: { state: 'SENT' }, orderBy: { id: 'asc' } });
@@ -247,24 +264,29 @@ export class VersionRepo {
   }
 
   /**
-   * The version of the Cost Center and year that is being built or waits for a decision, if any. A draft that a withdrawn or
-   * given-back proposal left behind is detached and does not count (F36).
+   * The version of the Cost Center and year that is being built, waits for a decision or waits to be issued, if any. A draft that a
+   * withdrawn or given-back proposal left behind is detached and does not count (F36).
    */
   async inFlight(costCenterId: string, year: number, tx?: DbTx): Promise<VersionRecord | null> {
     const row = await (tx ?? this.prisma).budgetVersion.findFirst({
-      where: { costCenterId, year, state: { in: ['DRAFT', 'SENT', 'CHANGES_REQUESTED'] }, detachedAt: null },
+      where: {
+        costCenterId,
+        year,
+        state: { in: ['DRAFT', 'SENT', 'CHANGES_REQUESTED', 'APPROVED_AWAITING_ISSUE'] },
+        detachedAt: null,
+      },
     });
 
     return row ? toRecord(row) : null;
   }
 
-  /** The versions built from the baseline that are still in progress (a draft, sent, or sent back to be looked at again) of this Cost Center. */
+  /** The versions built from the baseline that are still in progress (a draft, sent, sent back, or approved and not issued) of this Cost Center. */
   async baselineInProgressOf(costCenterId: string, tx?: DbTx): Promise<VersionRecord[]> {
     const rows = await (tx ?? this.prisma).budgetVersion.findMany({
       where: {
         costCenterId,
         origin: { in: ['BASELINE_NO_HEAD', 'BASELINE_NO_PROPOSAL'] },
-        state: { in: ['DRAFT', 'SENT', 'CHANGES_REQUESTED'] },
+        state: { in: ['DRAFT', 'SENT', 'CHANGES_REQUESTED', 'APPROVED_AWAITING_ISSUE'] },
         detachedAt: null,
       },
       orderBy: [{ year: 'asc' }, { number: 'asc' }],
@@ -323,7 +345,7 @@ export class VersionRepo {
       id: string;
       year: number;
       number: number;
-      state: 'SENT' | 'APPROVED' | 'REJECTED' | 'CHANGES_REQUESTED' | 'EXPIRED';
+      state: SentVersionState;
       sentAt: Date;
       baseMinor: bigint;
       reserveMinor: bigint;
@@ -365,7 +387,7 @@ export class VersionRepo {
             year: r.year,
             number: r.number,
             // A sent version: never a draft, and never SUPERSEDED (`budget_versions_no_superseded`).
-            state: r.state as 'SENT' | 'APPROVED' | 'REJECTED' | 'CHANGES_REQUESTED' | 'EXPIRED',
+            state: r.state as SentVersionState,
             sentAt: r.sentAt!,
             baseMinor: r.baseMinor,
             reserveMinor: r.reserveMinor,
@@ -402,19 +424,23 @@ export class VersionRepo {
         totalMinor: nextTotal,
         ...(nextTotal !== current.totalMinor ? { q1Minor: null, q2Minor: null, q3Minor: null, q4Minor: null } : {}),
         ...(patch.reserveReason !== undefined ? { reserveReason: patch.reserveReason } : {}),
-        ...(patch.reservePercent !== undefined ? { reservePercent: patch.reservePercent } : {}),
         ...(patch.baseReason !== undefined ? { baseReason: patch.baseReason } : {}),
       },
     });
   }
 
   /**
-   * The versions of the year the annual check counts (`QĐ-103i`): those that were sent, asked for changes or approved and were not
-   * detached, newest first. The caller keeps the newest of each Cost Center.
+   * The versions of the year the annual check counts (`QĐ-103i`): those that were sent, asked for changes, approved (issued or not) and
+   * were not detached, newest first. The caller keeps the newest of each Cost Center.
    */
   async countedInYear(organizationId: string, year: number, tx?: DbTx): Promise<VersionRecord[]> {
     const rows = await (tx ?? this.prisma).budgetVersion.findMany({
-      where: { organizationId, year, state: { in: ['SENT', 'CHANGES_REQUESTED', 'APPROVED'] }, detachedAt: null },
+      where: {
+        organizationId,
+        year,
+        state: { in: ['SENT', 'CHANGES_REQUESTED', 'APPROVED_AWAITING_ISSUE', 'APPROVED'] },
+        detachedAt: null,
+      },
       orderBy: [{ number: 'desc' }, { id: 'asc' }],
     });
 
@@ -456,7 +482,10 @@ export class VersionRepo {
   /** The Cost Centers and years before `fiscalYear` that still hold a version the closure of the year changes. */
   async endedYearsToClose(fiscalYear: number): Promise<{ costCenterId: string; year: number }[]> {
     return this.prisma.budgetVersion.findMany({
-      where: { year: { lt: fiscalYear }, state: { in: ['DRAFT', 'SENT', 'CHANGES_REQUESTED', 'APPROVED'] } },
+      where: {
+        year: { lt: fiscalYear },
+        state: { in: ['DRAFT', 'SENT', 'CHANGES_REQUESTED', 'APPROVED_AWAITING_ISSUE', 'APPROVED'] },
+      },
       distinct: ['costCenterId', 'year'],
       select: { costCenterId: true, year: true },
       orderBy: [{ year: 'asc' }, { costCenterId: 'asc' }],

@@ -3,7 +3,7 @@ import type { BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { SeatTarget } from '../../../catalog/public/catalog.types';
-import { AssignmentChainRepo } from '../../assignment/assignment-chain.repo';
+import { AssignmentChainRepo } from '../../seat-history/assignment-chain.repo';
 import { AssignmentService } from '../../assignment/assignment.service';
 import { AssignmentConflictError, ProvisioningSwitchSameSubscriptionError } from '../../public/licensing.errors';
 import { GrantRequestGateHook } from '../../public/licensing.extension-points';

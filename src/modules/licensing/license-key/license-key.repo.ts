@@ -308,9 +308,16 @@ export class LicenseKeyRepo {
       : null;
   }
 
+  findPurchaseReference(id: string, tx?: DbTx) {
+    return (tx ?? this.prisma).licenseKey.findUnique({
+      where: { id },
+      select: { subscriptionId: true, licenseLotId: true },
+    });
+  }
+
   /** The purchase of a key, read without a lock: what the caller locks first, before the key (`licenseKeyImport` order). */
   async subscriptionOf(tx: DbTx, id: string): Promise<string | null> {
-    const row = await tx.licenseKey.findUnique({ where: { id }, select: { subscriptionId: true, licenseLotId: true } });
+    const row = await this.findPurchaseReference(id, tx);
 
     return row ? purchaseIdOf(row) : null;
   }

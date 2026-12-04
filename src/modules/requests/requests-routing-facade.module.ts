@@ -6,6 +6,8 @@ import { RequesterHeadConversionService } from './step-routing/requester-head-co
 import { StepTargetService } from './step-routing/step-target.service';
 import { RepricingService } from './repricing/repricing.service';
 import { RequestTermEndsService } from './repricing/request-term-ends.service';
+import { RenewalBoundaryService } from './repricing/renewal-boundary.service';
+import { RenewalRequestRepo } from './renewal-apply/renewal-request.repo';
 import { BudgetCheckRepo } from './spend/budget-check.repo';
 import { BudgetCheckService } from './spend/budget-check.service';
 import { SpendStepRepo } from './spend/spend-step.repo';
@@ -17,6 +19,7 @@ import { IdentityAccessFacadeModule } from '../identity-access/identity-access-f
 import { FinanceModule } from '../finance/finance.module';
 import { BudgetsReadFacadeModule } from '../budgets/budgets-read-facade.module';
 import { CatalogPricingFacadeModule } from '../catalog/catalog-pricing-facade.module';
+import { LicensingSeatMonthFacadeModule } from '../licensing/licensing-seat-month-facade.module';
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
 
 /** The same routing and budget check in the API and worker; organizational listeners only mark conversions. */
@@ -29,6 +32,7 @@ import { OperatingParametersModule } from '../operating-parameters/operating-par
     FinanceModule,
     BudgetsReadFacadeModule,
     CatalogPricingFacadeModule,
+    LicensingSeatMonthFacadeModule,
     OperatingParametersModule,
   ],
   providers: [
@@ -38,6 +42,8 @@ import { OperatingParametersModule } from '../operating-parameters/operating-par
     StepTargetService,
     RequesterHeadConversionService,
     RepricingService,
+    RenewalBoundaryService,
+    RenewalRequestRepo,
     RequestTermEndsService,
     BudgetCheckRepo,
     BudgetCheckService,
@@ -51,6 +57,8 @@ import { OperatingParametersModule } from '../operating-parameters/operating-par
     StepTargetService,
     RequesterHeadConversionService,
     RepricingService,
+    RenewalBoundaryService,
+    RenewalRequestRepo,
     RequestTermEndsService,
     BudgetCheckRepo,
     BudgetCheckService,

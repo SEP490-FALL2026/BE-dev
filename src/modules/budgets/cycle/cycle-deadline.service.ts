@@ -101,13 +101,13 @@ export class CycleDeadlineService {
       await this.send(pass, pass.finance, 'BUDGET_COST_CENTER_SETUP_DUE', departmentId, { departmentId });
   }
 
-  /** The Cost Centers that already have a version of the year (a draft, sent, changes requested or approved): their department is not left without a head. */
+  /** The Cost Centers that already have a version of the year (a draft, sent, changes requested, approved or issued): their department is not left without a head. */
   private async versionedCostCenters({ tx, cycle }: Pass): Promise<Set<string>> {
     const versions = await tx.budgetVersion.findMany({
       where: {
         organizationId: cycle.organizationId,
         year: cycle.year,
-        state: { in: ['DRAFT', 'SENT', 'CHANGES_REQUESTED', 'APPROVED'] },
+        state: { in: ['DRAFT', 'SENT', 'CHANGES_REQUESTED', 'APPROVED_AWAITING_ISSUE', 'APPROVED'] },
         detachedAt: null,
       },
       select: { costCenterId: true },

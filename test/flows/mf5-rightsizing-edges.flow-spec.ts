@@ -89,12 +89,11 @@ describe('MF-5 ghi kết quả điều chỉnh: các biên của F5-02 @MF5 @D1'
       expect(await cases()).toBe(written);
     });
 
-    it('body cũ bị 422: danh sách ghế thu hồi không còn được nhận; thiếu ghi chú khi NCC từ chối; closure kèm lựa chọn khác hủy #9', async () => {
+    it('body cũ bị 422: danh sách ghế thu hồi không còn được nhận; thiếu tệp khi NCC từ chối; closure kèm lựa chọn khác hủy #9', async () => {
       const written = await cases();
 
       for (const body of [
         { choice: 'REDUCE', proposedQuantity: 1, releasedAssignmentIds: [randomUUID()] },
-        { choice: 'REDUCE', proposedQuantity: 1, outcome: 'VENDOR_REFUSED' },
         { choice: 'RENEW', closure: { dataExported: true, adminsTransferred: true } },
         { choice: 'CANCEL', outcome: 'AS_DECIDED' },
         { choice: 'CANCEL', outcome: 'AS_DECIDED', closure: { dataExported: true, adminsTransferred: false } },
@@ -106,6 +105,15 @@ describe('MF-5 ghi kết quả điều chỉnh: các biên của F5-02 @MF5 @D1'
           'VALIDATION_ERROR',
         ]);
       }
+      const { target, renewalOn, purchasedQuantity } = await adjustmentOf(figma);
+      const refused = await record({
+        choice: 'REDUCE',
+        proposedQuantity: target,
+        outcome: 'VENDOR_REFUSED',
+        nextPeriod: nextYear(renewalOn, purchasedQuantity),
+      });
+      expect([refused.status, call().codeOf(refused)]).toEqual([422, 'EVIDENCE_FILE_REQUIRED']);
+      expect(call().detailsOf(refused)).toMatchObject({ purpose: 'RENEWAL_EVIDENCE' });
       expect(await cases()).toBe(written);
     });
   });
@@ -231,6 +239,7 @@ describe('MF-5 ghi kết quả điều chỉnh: các biên của F5-02 @MF5 @D1'
       for (const task of tasks) {
         expect((await call().post('NV-ITA2', `/provisioning-tasks/${task.id}/claim`)).status).toBe(200);
         const done = await call().post('NV-ITA2', `/provisioning-tasks/${task.id}/revocation-completion`, {
+          evidenceDocumentIds: [await world.evidence('NV-ITA2', 'PROVISIONING_EVIDENCE')],
           completion: 'ACCOUNT_REMOVED',
           evidence: 'đã gỡ tài khoản',
         });

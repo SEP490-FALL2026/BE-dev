@@ -46,7 +46,7 @@ export interface StoredK1Checklist {
 
 /** What the completion of a K1 task stores from the checklist: the checklist itself, the evidence it stands on and what the listeners are told. */
 export interface K1ChecklistPlan extends StoredK1Checklist {
-  evidence: string;
+  evidence: string | null;
   facts: K1ChecklistFacts;
 }
 
@@ -176,7 +176,12 @@ function instantsOf(
  * has none, the one written beside it). A step that is missing is told before a step that is out of order.
  */
 function judgeChecklist(
-  input: { variant: K1ChecklistVariant; lastOfPerson: boolean; claim: K1ChecklistClaim | undefined; evidence: string },
+  input: {
+    variant: K1ChecklistVariant;
+    lastOfPerson: boolean;
+    claim: K1ChecklistClaim | undefined;
+    evidence: string | null;
+  },
   refuse: Refuse,
 ): K1ChecklistPlan {
   const { variant, lastOfPerson, claim } = input;
@@ -184,8 +189,7 @@ function judgeChecklist(
   if (claim === undefined) refuse('INCOMPLETE', expected);
 
   const instants = instantsOf(expected, lastOfPerson, claim, refuse);
-  const evidence = claim.evidence?.trim() || input.evidence.trim();
-  if (evidence.length === 0) refuse('INCOMPLETE', expected);
+  const evidence = claim.evidence?.trim() || input.evidence?.trim() || null;
   if (instants.some(({ time }, index) => index > 0 && time < instants[index - 1].time)) {
     refuse('OUT_OF_ORDER', expected);
   }
@@ -216,7 +220,7 @@ export function planK1Checklist(input: {
   lastOfPerson: boolean;
   claim: K1ChecklistClaim | undefined;
   /** The evidence written beside the checklist, in the body of the completion. */
-  evidence: string;
+  evidence: string | null;
 }): K1ChecklistPlan | null {
   if (input.type !== 'K1') {
     if (input.claim !== undefined) refuseRevocation('NOT_ALLOWED');
@@ -238,7 +242,7 @@ export function planK1GrantChecklist(input: {
   type: ProvisioningKind;
   claim: K1ChecklistClaim | undefined;
   /** The evidence written beside the checklist, in the body of the completion. */
-  evidence: string;
+  evidence: string | null;
 }): K1ChecklistPlan | null {
   if (input.type !== 'K1') {
     if (input.claim !== undefined) refuseGrant('NOT_ALLOWED');

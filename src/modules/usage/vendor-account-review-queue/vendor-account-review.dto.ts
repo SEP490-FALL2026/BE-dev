@@ -55,9 +55,9 @@ export const outOfProcessClosureSchema = z.strictObject({
     description:
       'Only for REVOKED, and then true: the renewal or payment with the vendor was cancelled; a proof of it is needed among documentIds.',
   }),
-  documentIds: z.array(z.uuid()).min(1).max(OUT_OF_PROCESS_DOCUMENTS_MAX).optional().meta({
+  documentIds: z.array(z.uuid()).max(OUT_OF_PROCESS_DOCUMENTS_MAX).optional().meta({
     description:
-      'The proofs of payment of the company (RECORD_SPENT) or of the cancellation of the renewal or payment (REVOKED): finished uploads of purpose PURCHASE_DOCUMENT of the person who closes. Only for those two, and then at least one.',
+      'Proofs of payment (RECORD_SPENT) or of cancellation of the renewal or payment (REVOKED). Supply at least one finished PURCHASE_DOCUMENT upload owned by the caller for either outcome. The case can hold 20 files total, including files Finance already attached.',
   }),
   amount: dongInput
     .optional()

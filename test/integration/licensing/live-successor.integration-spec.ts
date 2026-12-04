@@ -1,5 +1,5 @@
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
-import { AssignmentChainRepo } from '../../../src/modules/licensing/assignment/assignment-chain.repo';
+import { AssignmentChainRepo } from '../../../src/modules/licensing/seat-history/assignment-chain.repo';
 import { declareApplication, declarePlan, declareSubscription } from '../../support/builders/catalog.builder';
 import { Department, Person, RequestHarness } from '../../support/request-harness';
 
@@ -107,6 +107,7 @@ describe('AssignmentChainRepo.liveSuccessorOf (AC-16, integration, PostgreSQL)',
     const futureDay = '2099-01-01';
     const x = await insertSeat({ employeeId: emp.employeeId, validFrom: '2026-01-10', validUntil: futureDay });
     const nextPeriod = await insertSeat({
+      source: 'RENEWAL_CARRY',
       employeeId: emp.employeeId,
       validFrom: futureDay,
       validUntil: null,
@@ -120,6 +121,7 @@ describe('AssignmentChainRepo.liveSuccessorOf (AC-16, integration, PostgreSQL)',
     const emp = await h.staff(dept, 'LSUC-3');
     const x = await insertSeat({ employeeId: emp.employeeId, validFrom: '2026-01-10', validUntil: '2026-02-10' });
     const started = await insertSeat({
+      source: 'RENEWAL_CARRY',
       employeeId: emp.employeeId,
       validFrom: '2026-02-10',
       validUntil: null,
@@ -133,12 +135,14 @@ describe('AssignmentChainRepo.liveSuccessorOf (AC-16, integration, PostgreSQL)',
     const emp = await h.staff(dept, 'LSUC-4');
     const x = await insertSeat({ employeeId: emp.employeeId, validFrom: '2026-01-10', validUntil: '2026-02-10' });
     const mid = await insertSeat({
+      source: 'REQUEST',
       employeeId: emp.employeeId,
       validFrom: '2026-02-10',
       validUntil: '2026-03-10',
       predecessorId: x,
     });
     const tip = await insertSeat({
+      source: 'RENEWAL_CARRY',
       employeeId: emp.employeeId,
       validFrom: '2026-03-10',
       validUntil: null,
@@ -153,6 +157,7 @@ describe('AssignmentChainRepo.liveSuccessorOf (AC-16, integration, PostgreSQL)',
     const empB: Person = await h.staff(dept, 'LSUC-5B');
     const x = await insertSeat({ employeeId: empA.employeeId, validFrom: '2026-01-10', validUntil: '2026-02-10' });
     await insertSeat({
+      source: 'HANDOVER',
       employeeId: empB.employeeId,
       validFrom: '2026-02-10',
       validUntil: null,

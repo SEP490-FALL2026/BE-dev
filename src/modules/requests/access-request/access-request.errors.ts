@@ -154,11 +154,10 @@ export class AccessRequestWithdrawalRefusedError extends Error {
 }
 
 /**
- * The request is not closed because its beneficiary left: the reason says why (`US-03-04` AC-25). `EVIDENCE_REQUIRED` is the answer for
- * a task of the grant that is being worked, which is cancelled only with the evidence that the IT Admin undid the work.
+ * The request is not closed for this beneficiary. The reason says why (`US-03-04` AC-25).
  */
 export class AccessRequestCancellationRefusedError extends Error {
-  constructor(readonly reason: CancellationRefusal | 'EVIDENCE_REQUIRED') {
+  constructor(readonly reason: CancellationRefusal) {
     super(`The request cannot be closed because its beneficiary left: ${reason}.`);
     this.name = 'AccessRequestCancellationRefusedError';
   }

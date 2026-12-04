@@ -7,16 +7,16 @@ import { isSystemActor, type OperatorAuditActor, type SystemActor } from './publ
  * controlled procedure) the event is `OPERATOR` instead: no account, the ticket code as the reference, the id of the
  * ticket row as the correlation, and the context of the command added to what the event says after the change.
  */
-export function licensingAuditEvent(
+export function licensingAuditEvent<Action extends string>(
   actor: AuthenticatedPrincipal | SystemActor,
   organizationId: string,
-  action: string,
+  action: Action,
   resourceType: string,
   resourceId: string,
   before: { [key: string]: AuditValue } | null,
   after: { [key: string]: AuditValue } | null,
   operator?: OperatorAuditActor,
-): AuditEventInput {
+): AuditEventInput<Action> {
   if (operator) {
     return {
       organizationId,

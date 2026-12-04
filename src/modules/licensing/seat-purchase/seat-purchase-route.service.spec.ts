@@ -16,6 +16,7 @@ import type { ProvisioningTaskFrame } from '../provisioning/provisioning-task-fr
 import type { ProvisioningTaskRepo } from '../provisioning/provisioning-task.repo';
 import type { GrantRequestGateHook } from '../public/licensing.extension-points';
 import type { SharedPoolService } from '../shared-pool/shared-pool.service';
+import type { CatalogApi } from '../../catalog/public/catalog.api';
 import { SeatPurchaseRouteService } from './seat-purchase-route.service';
 
 const ID_1 = '11111111-1111-4111-8111-111111111111';
@@ -184,10 +185,9 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
       buyForItems,
       notifySeatsBought,
       requireActingItAdmin,
-      frame,
-      tasks,
-      sharedPool,
-      service: new SeatPurchaseRouteService(runner, seatLedger, frame, tasks, gate, sharedPool, organizationReads),
+      service: new SeatPurchaseRouteService(runner, seatLedger, frame, tasks, gate, sharedPool, organizationReads, {
+        attachRequiredEvidence: jest.fn().mockResolvedValue(['proof']),
+      } as unknown as CatalogApi),
     };
   }
 
@@ -196,6 +196,7 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
 
     const result = await service.purchase(actor, ID_1, {
       purchasedOn: '2026-11-21',
+      evidenceDocumentIds: ['proof'],
       items: [
         { requestId: REQ_1, beneficiaryEmployeeId: EMP_1, taskId: TASK_1 },
         { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 },
@@ -227,6 +228,7 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
     await expect(
       service.purchase(actor, ID_1, {
         purchasedOn: '2026-11-21',
+        evidenceDocumentIds: ['proof'],
         items: [{ requestId: REQ_1, beneficiaryEmployeeId: EMP_1 }],
       }),
     ).rejects.toBeInstanceOf(SeatPurchaseLineNotFoundError);
@@ -242,6 +244,7 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
     try {
       await service.purchase(actor, ID_1, {
         purchasedOn: '2026-11-21',
+        evidenceDocumentIds: ['proof'],
         items: [
           { requestId: REQ_1, beneficiaryEmployeeId: EMP_1, taskId: TASK_1 },
           { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 },
@@ -266,6 +269,7 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
     await expect(
       service.purchase(actor, ID_1, {
         purchasedOn: '2026-11-21',
+        evidenceDocumentIds: ['proof'],
         items: [{ requestId: REQ_1, beneficiaryEmployeeId: EMP_1 }],
       }),
     ).rejects.toBeInstanceOf(EmployeeNotStartedError);
@@ -294,6 +298,7 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
     await expect(
       service.purchase(actor, ID_1, {
         purchasedOn: '2026-11-21',
+        evidenceDocumentIds: ['proof'],
         items: [{ requestId: REQ_1, beneficiaryEmployeeId: EMP_1 }],
       }),
     ).rejects.toBeInstanceOf(SeatLedgerEffectiveInClosedMonthError);
@@ -308,6 +313,7 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
     try {
       await service.purchase(actor, ID_1, {
         purchasedOn: '2026-11-21',
+        evidenceDocumentIds: ['proof'],
         items: [
           { requestId: REQ_1, beneficiaryEmployeeId: EMP_1 },
           { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 },
@@ -329,6 +335,7 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
     try {
       await service.purchase(actor, ID_1, {
         purchasedOn: '2026-11-21',
+        evidenceDocumentIds: ['proof'],
         items: [
           { requestId: REQ_1, beneficiaryEmployeeId: EMP_1 },
           { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 },
@@ -380,6 +387,7 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
 
     const res = await service.purchase(actor, ID_1, {
       purchasedOn: '2026-11-21',
+      evidenceDocumentIds: ['proof'],
       items: [{ requestId: REQ_1, beneficiaryEmployeeId: EMP_1 }],
       tierStepSeats: 50,
     });

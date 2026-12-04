@@ -44,8 +44,7 @@ describe('subscription-renewal-lines.policy (W3-21 per-line target, shortfall, R
     today: string;
     proposed: { subscriptionLineId: string; quantity: number }[];
     holder?: string;
-    holderNote?: string;
-    note?: string;
+    expectedEvidenceRequired?: boolean;
     expectedProblem: string | null;
     expectedTarget?: number[];
     expectedShortfall?: number;
@@ -171,14 +170,14 @@ describe('subscription-renewal-lines.policy (W3-21 per-line target, shortfall, R
         { subscriptionLineId: 'line-prm', quantity: 0 },
       ],
       holder: 'line-std',
-      holderNote: 'Vendor minimum total 5 seats',
+      expectedEvidenceRequired: true,
       expectedProblem: null,
       expectedTarget: [4, 0],
       expectedShortfall: 1,
       expectedChoice: 'REDUCE',
     },
     {
-      name: '2D missing evidence: shortfall > 0 without holder/note refuses VENDOR_MINIMUM_EVIDENCE_REQUIRED',
+      name: '2D shortfall > 0 without a holder refuses VENDOR_MINIMUM_EVIDENCE_REQUIRED',
       lines: [
         makeLine({ subscriptionLineId: 'line-std', seatsToday: 10, heldPastRenewal: 4 }),
         makeLine({ subscriptionLineId: 'line-prm', planId: 'plan-prm', seatsToday: 2, heldPastRenewal: 0 }),
@@ -218,15 +217,15 @@ describe('subscription-renewal-lines.policy (W3-21 per-line target, shortfall, R
       expectedChoice: 'RENEW',
     },
     {
-      name: 'Line minimum_seats raises target above need and requires evidence note',
+      name: 'Line minimum_seats raises target above need and requires evidence files',
       lines: [makeLine({ subscriptionLineId: 'line-std', seatsToday: 5, heldPastRenewal: 2, minimumSeats: 4 })],
       minimumSeatsTotal: null,
       commitment: 'MONTHLY',
       deadline: '2027-06-01',
       today: '2027-05-28',
       proposed: [{ subscriptionLineId: 'line-std', quantity: 4 }],
-      note: '   ',
-      expectedProblem: 'VENDOR_MINIMUM_EVIDENCE_REQUIRED',
+      expectedProblem: null,
+      expectedEvidenceRequired: true,
     },
     {
       name: 'Monthly plan past deadline still checks target (R-LATE applies to 12-month commitment only)',
@@ -253,12 +252,12 @@ describe('subscription-renewal-lines.policy (W3-21 per-line target, shortfall, R
       today: tc.today,
       proposedLines: tc.proposed,
       minimumTotalHolderLineId: tc.holder,
-      minimumTotalNote: tc.holderNote,
-      note: tc.note,
     });
 
     if (tc.expectedProblem === null) {
       expect('accepted' in verdict).toBe(true);
+      if ('accepted' in verdict)
+        expect(verdict.accepted.minimumEvidenceRequired).toBe(tc.expectedEvidenceRequired ?? false);
       if ('accepted' in verdict && tc.expectedChoice) {
         expect(verdict.accepted.choice).toBe(tc.expectedChoice);
       }
@@ -319,7 +318,6 @@ describe('subscription-renewal-lines.policy (W3-21 per-line target, shortfall, R
         { subscriptionLineId: 'line-prm', quantity: 0 },
       ],
       minimumTotalHolderLineId: 'line-std',
-      minimumTotalNote: 'Vendor minimum total 5 seats',
     });
 
     expect('accepted' in verdict).toBe(true);

@@ -60,11 +60,7 @@ describe('ticket items keep the acting IT Admin grant boundary (integration, rea
       .send({ evidence: 'Invited by work email' })
       .expect(403);
     expect(bodyOf(wrongCompletion).error?.code).toBe('PROVISIONING.NOT_IN_CHARGE');
-    await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${task.id}/complete`)
-      .set(h.as(world.it1))
-      .send({ evidence: 'Invited by work email' })
-      .expect(200);
+    await h.complete(task.id, { evidence: 'Invited by work email' }, world.it1).expect(200);
     expect(await h.state(ids[0])).toBe('COMPLETED');
     expect(await h.state(ids[1])).toBe('PENDING');
     expect(await db.provisioningTask.count({ where: { requestId: ids[1] } })).toBe(0);

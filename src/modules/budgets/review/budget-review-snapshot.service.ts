@@ -14,15 +14,17 @@ import {
   BudgetReviewExistsError,
   BudgetReviewMonthNotEndedError,
   BudgetReviewNoBudgetError,
+  BudgetReviewNotQuarterError,
   BudgetReviewSeatMonthsError,
 } from './budget-review.errors';
-import { reviewKindOf, reviewedMonthHasEnded } from './budget-review.policy';
+import { isQuarterMonth, reviewKindOf, reviewedMonthHasEnded } from './budget-review.policy';
 import { BudgetReviewRepo } from './budget-review.repo';
 
 /**
- * Closes a month that has ended (`RV-1`, `QĐ-111ae`, R-2): the seat-months of the month are worked out first, so the figures of the departments hold what they
- * bore, and then the picture of every Cost Center with an effective budget of the year is written, once, with the company's own figures and the line of the
- * shared pool against its reserve (`QĐ-104i`). A month is closed once: what is recorded after is read in the next one, and the data is never locked (`R-2`).
+ * Closes a quarter that has ended, by its last month (`RV-1`, `QĐ-111ae`, R-2, budget-review-v2 R1): the seat-months of its three months are worked out first,
+ * so the figures of the departments hold what they bore, and then the picture of every Cost Center with an effective budget of the year is written, once, with
+ * the company's own figures and the line of the shared pool against its reserve (`QĐ-104i`). A quarter is closed once: what is recorded after is read in the
+ * next one, and the data is never locked (`R-2`).
  */
 @Injectable()
 export class BudgetReviewSnapshotService {
@@ -36,13 +38,14 @@ export class BudgetReviewSnapshotService {
     private readonly writer: BudgetReviewPeriodWriterService,
   ) {}
 
-  /** Throws BudgetReviewMonthNotEndedError, BudgetReviewExistsError, BudgetReviewNoBudgetError, BudgetReviewSeatMonthsError. */
+  /** Throws BudgetReviewNotQuarterError, BudgetReviewMonthNotEndedError, BudgetReviewExistsError, BudgetReviewNoBudgetError, BudgetReviewSeatMonthsError. */
   async close(
     actor: AuthenticatedPrincipal,
     body: { year: number; month: number },
     now: Date = new Date(),
   ): Promise<ReviewPeriodWire> {
     this.facts.requireFinance(actor);
+    if (!isQuarterMonth(body.month)) throw new BudgetReviewNotQuarterError(body.month);
     const organizationId = await this.facts.organizationId();
     const today = await this.facts.today(now);
     if (!reviewedMonthHasEnded(body.year, body.month, today)) {
@@ -77,14 +80,24 @@ export class BudgetReviewSnapshotService {
   }
 
   /**
-   * The seat-months of the month are charged again whatever was charged before, so a change of the seats after the month ended is in the picture
-   * (`QĐ-111ae`); a seat that already has its row keeps the price that row recorded, a seat with none takes the price of today.
+   * The seat-months of the three months of the quarter are charged again whatever was charged before, so a change of the seats after a month ended is in
+   * the picture (`QĐ-111ae`, budget-review-v2 O-1); a seat that already has its row keeps the price that row recorded, a seat with none takes the price
+   * of today. One month at a time, and every month is tried: what could not be charged is told together.
    */
   private async chargeSeatMonths(body: { year: number; month: number }, now: Date): Promise<void> {
-    try {
-      await this.seatMonths.chargeMonth(`${body.year}-${String(body.month).padStart(2, '0')}-01`, now);
-    } catch (error) {
-      throw new BudgetReviewSeatMonthsError(error, error instanceof SeatMonthChargeError ? error.subscriptionIds : []);
+    const failures: unknown[] = [];
+    for (const month of [body.month - 2, body.month - 1, body.month]) {
+      try {
+        await this.seatMonths.chargeMonth(`${body.year}-${String(month).padStart(2, '0')}-01`, now);
+      } catch (error) {
+        failures.push(error);
+      }
     }
+    if (failures.length === 0) return;
+    const subscriptionIds = failures.flatMap((error) =>
+      error instanceof SeatMonthChargeError ? error.subscriptionIds : [],
+    );
+
+    throw new BudgetReviewSeatMonthsError(failures[0], [...new Set(subscriptionIds)]);
   }
 }

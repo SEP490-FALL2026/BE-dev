@@ -13,6 +13,8 @@ import { SM1_REGISTRY_EVENTS } from './api-collection-registry-events-sm1';
 import { US1_REGISTRY_EVENTS } from './api-collection-registry-events-us1';
 import { W6_REGISTRY_EVENTS } from './api-collection-registry-events-w6';
 import { XIT_REGISTRY_EVENTS } from './api-collection-registry-events-xit';
+import { BUDGET_LITE_STOCK_REGISTRY_EVENTS } from './api-collection-registry-nested-budget-lite-stock';
+import { BRV2_REGISTRY_EVENTS } from './api-collection-registry-nested-brv2';
 
 /** The events of the nested-array registry written by the package 3 (MF1-B) of `mf1-mf4-reaudit`. */
 const W3_OWN_EVENTS: readonly RegistryEvent[] = [
@@ -44,6 +46,8 @@ export const W3_REGISTRY_EVENTS: readonly RegistryEvent[] = [
   ...K1CL_REGISTRY_EVENTS,
   ...MF3B_REGISTRY_EVENTS,
   ...XIT_REGISTRY_EVENTS,
+  ...BUDGET_LITE_STOCK_REGISTRY_EVENTS,
+  ...BRV2_REGISTRY_EVENTS,
   ...RD_REGISTRY_EVENTS,
   ...IA1_REGISTRY_EVENTS,
   ...CO1_REGISTRY_EVENTS,

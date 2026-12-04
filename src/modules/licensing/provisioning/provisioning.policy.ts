@@ -1,7 +1,6 @@
 import { isCompanyAccount } from '../public/account-identifier.policy';
 import {
   ProvisioningAccountIdentifierRequiredError,
-  ProvisioningEvidenceRequiredError,
   ProvisioningPersonalAccountError,
   ProvisioningReasonRequiredError,
   ProvisioningSubscriptionError,
@@ -156,12 +155,9 @@ export function chooseServiceIdentifier(requested: string | undefined): string {
   return identifier;
 }
 
-/** The note of what was done, trimmed. Throws ProvisioningEvidenceRequiredError when there is none (`US-07-02` AC-5). */
-export function cleanEvidence(raw: string): string {
-  const evidence = raw.trim();
-  if (evidence.length === 0) throw new ProvisioningEvidenceRequiredError();
-
-  return evidence;
+/** The optional note saved beside evidence files. */
+export function noteOrNull(raw: string | null | undefined): string | null {
+  return raw?.trim() || null;
 }
 
 /** The reason a task could not be done, trimmed. Throws ProvisioningReasonRequiredError when there is none. */

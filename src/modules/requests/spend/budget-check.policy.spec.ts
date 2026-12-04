@@ -16,6 +16,7 @@ const check = (costMinor: bigint, slice: Partial<YearSlice> = {}, priceExpired =
   checkBudget({
     slice: { year: 2026, costMinor, budget: budget(), pendingMinor: 15n, ...slice },
     priceExpired,
+    applyReserveCap: false,
   });
 
 describe('the check of the budget of a request (BR-MF1-06e..g)', () => {
@@ -131,15 +132,19 @@ describe('the check of the budget of a request (BR-MF1-06e..g)', () => {
         },
       };
 
-      const onSubmission = checkBudget({ slice, priceExpired: false });
-      const onApproval = checkBudget({ slice, priceExpired: false });
+      const onSubmission = checkBudget({ slice, priceExpired: false, applyReserveCap: false });
+      const onApproval = checkBudget({ slice, priceExpired: false, applyReserveCap: false });
 
       expect(onSubmission.years[0].remainingBaseMinor).toBe(7_500_000n);
       expect(onSubmission.years[0].remainingWithReserveMinor).toBe(7_500_000n);
       expect(onSubmission.outcome).toBe('WITHIN_BASE');
       expect(onApproval).toEqual(onSubmission);
 
-      const overByOne = checkBudget({ slice: { ...slice, costMinor: 7_500_001n }, priceExpired: false });
+      const overByOne = checkBudget({
+        slice: { ...slice, costMinor: 7_500_001n },
+        priceExpired: false,
+        applyReserveCap: false,
+      });
       expect(overByOne.outcome).toBe('BLOCKED');
       expect(overByOne.blockReasons).toEqual(['OVER_RESERVE']);
       expect(overByOne.overByMinor).toBe(1n);
@@ -162,6 +167,54 @@ describe('the check of the budget of a request (BR-MF1-06e..g)', () => {
       expect(codesOf(check(36n, {}, true))).toEqual(['STALE_COST_EVIDENCE', 'INSUFFICIENT_BUDGET']);
       expect(codesOf(check(1n))).toEqual(['BUDGET_OK']);
     });
+  });
+});
+
+describe('budget-lite H2 (Owner 03/12, Q-9 = B): on its first check a request takes at most 20 % of the reserve', () => {
+  const M = 1_000_000n;
+  /** Base 200, reserve 20 (cap 4), nothing held or waiting; money in millions unless written whole. */
+  const first = (
+    used: bigint,
+    costMinor: bigint,
+    over: Partial<{ reserve: bigint; earlier: bigint; quote: boolean; judged: boolean }> = {},
+  ) =>
+    checkBudget({
+      slice: {
+        year: 2026,
+        costMinor,
+        pendingMinor: 0n,
+        budget: budget({ baseMinor: 200n * M, reserveMinor: over.reserve ?? 20n * M, spentMinor: used, heldMinor: 0n }),
+      },
+      priceExpired: over.quote ?? false,
+      applyReserveCap: over.judged ?? true,
+      earlierTicketCostMinor: over.earlier,
+    });
+
+  const CAP = ['RESERVE_DRAW_OVER_CAP'];
+  const OVER = ['OVER_RESERVE'];
+
+  // Cases a to g of SPEC §3.2; in g the 13 of the earlier item are already in what is left of the base: 200 - 190 - 13.
+  it.each([
+    ['case a: within the base', 190n * M, 8n * M, {}, 'WITHIN_BASE', [], null],
+    ['case b: within the cap', 190n * M, 12n * M, {}, 'USES_RESERVE', [], 2n * M],
+    ['case c: over the cap', 190n * M, 15n * M, {}, 'BLOCKED', CAP, 5n * M],
+    ['case d: over the reserve, not the cap too', 190n * M, 35n * M, {}, 'BLOCKED', OVER, null],
+    ['case e: base already over', 203n * M, 2n * M, {}, 'USES_RESERVE', [], 2n * M],
+    ['case f: base already over, over the cap', 203n * M, 4_500_000n, {}, 'BLOCKED', CAP, 4_500_000n],
+    ['case g: earlier ticket items count', 203n * M, 2n * M, { earlier: 13n * M }, 'BLOCKED', CAP, 5n * M],
+    ['a check made again', 190n * M, 15n * M, { judged: false }, 'USES_RESERVE', [], null],
+    ['a reserve of nothing', 190n * M, 11n * M, { reserve: 0n }, 'BLOCKED', OVER, null],
+    ['the whole cap, odd reserve', 200n * M, 4n * M, { reserve: 20_000_003n }, 'USES_RESERVE', [], 4n * M],
+    ['one over the cap, odd reserve', 200n * M, 4_000_001n, { reserve: 20_000_003n }, 'BLOCKED', CAP, 4_000_001n],
+    ['quote and cap', 190n * M, 15n * M, { quote: true }, 'BLOCKED', ['PRICE_EXPIRED', ...CAP], 5n * M],
+    ['quote only keeps no draw', 190n * M, 12n * M, { quote: true }, 'BLOCKED', ['PRICE_EXPIRED'], null],
+    ['a cost of nothing', 250n * M, 0n, {}, 'WITHIN_BASE', [], null],
+  ] as const)('%s', (_, used, cost, over, outcome, blockReasons, reserveDrawMinor) => {
+    expect(first(used, cost, over)).toMatchObject({ outcome, blockReasons, reserveDrawMinor });
+  });
+
+  it('says how far over the base, never over the reserve, when only the cap blocks', () => {
+    expect(first(190n * M, 15n * M)).toMatchObject({ overBaseByMinor: 5n * M, overByMinor: null, route: 'BLOCKED' });
   });
 });
 

@@ -59,7 +59,10 @@ describe('the departure of a person and the revocation of their seats (e2e, D-3)
   });
 
   it('the IT Admin records the lock of the account and opens the revocation of every right', async () => {
-    const opened = h.dataOf<CaseWire>(await h.revokeRights(caseId, { accountLock: LOCK }).expect(200));
+    const evidenceDocumentIds = [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')];
+    const opened = h.dataOf<CaseWire>(
+      await h.revokeRights(caseId, { accountLock: { ...LOCK, evidenceDocumentIds } }).expect(200),
+    );
 
     expect(opened.revocations).toEqual({ created: 2, reasonAdded: 0 });
     expect(opened.checklist).toMatchObject({ accountLock: { state: 'DONE' }, revokeAccess: { state: 'IN_PROGRESS' } });
@@ -88,7 +91,8 @@ describe('the departure of a person and the revocation of their seats (e2e, D-3)
   });
 
   it('the IT Admin records the lock of the mailbox and the system closes the case (QĐ-110e)', async () => {
-    const closed = h.dataOf<CaseWire>(await h.lockMailbox(caseId, {}).expect(200));
+    const evidenceDocumentIds = [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')];
+    const closed = h.dataOf<CaseWire>(await h.lockMailbox(caseId, { evidenceDocumentIds }).expect(200));
 
     expect(closed).toMatchObject({ closed: true, blockers: {} });
     expect(await h.changeKinds(caseId)).toEqual(

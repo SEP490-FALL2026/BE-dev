@@ -2,6 +2,7 @@ import { addDays } from '../../../src/core/business-date';
 import { TransferRevocationService } from '../../../src/modules/personnel/transfer-grace/transfer-revocation.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { Barrier } from '../../support/concurrency-harness';
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import { OffboardingHarness } from '../../support/offboarding-harness';
 import type { Person } from '../../support/request-harness';
 import { handOthersToSecondItAdmin } from '../../support/second-it-admin';
@@ -155,10 +156,12 @@ describe('asking again on the same subscription in the grace of a transfer (inte
         transferId,
       ])
     ).rows[0].closed_at;
+  const evidenceForIt2 = () => insertProvisioningEvidenceFor(h, it2);
   /** The IT Admin of the new department takes the task of revocation and completes it through the route. */
   const revokedBy = async (taskId: string): Promise<void> => {
     await h.claim(taskId, it2).expect(200);
-    await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'Removed from the workspace' }, it2).expect(200);
+    const evidenceDocumentIds = [await evidenceForIt2()];
+    await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidenceDocumentIds }, it2).expect(200);
   };
 
   it('T-MF3 (R-49): asked again and granted on the same subscription, the old right ends the day of the grant, and the grace takes back only the other right', async () => {
@@ -281,7 +284,7 @@ describe('asking again on the same subscription in the grace of a transfer (inte
     ).task.id;
     // The new Canva right is in force: the IT Admin of the new department made the account and completed the grant.
     await h.claim(grantTask, it2).expect(200);
-    await h.complete(grantTask, { evidence: 'Account created' }, it2).expect(200);
+    await h.complete(grantTask, { evidenceDocumentIds: [await evidenceForIt2()] }, it2).expect(200);
     await revocation().sweep(at(addDays(graceEnds, 1)));
     const figmaTask = (await revokeTasksOf(figmaSeat))[0].id;
     // The grace is over by the real clock too, then the IT Admin of the new department completes the one task through the route.
@@ -340,7 +343,7 @@ describe('asking again on the same subscription in the grace of a transfer (inte
 
     // (c) Complete new grant & revoke Figma, then next sweep closes the transfer cleanly.
     await h.claim(grantTaskId, it2).expect(200);
-    await h.complete(grantTaskId, { evidence: 'Account regranted' }, it2).expect(200);
+    await h.complete(grantTaskId, { evidenceDocumentIds: [await evidenceForIt2()] }, it2).expect(200);
     await graceOverNow(wire.id);
     await revokedBy((await revokeTasksOf(figmaSeat))[0].id);
     await revocation().sweep(new Date());
@@ -397,6 +400,7 @@ describe('asking again on the same subscription in the grace of a transfer (inte
       await revocation().sweep(at(addDays(graceEnds, 1)));
       const revTaskId = (await revokeTasksOf(canvaSeat))[0].id;
 
+      const evidenceDocumentIds = [await evidenceForIt2()];
       const barrier = new Barrier(2);
       const grantAttempt = (async () => {
         await barrier.wait();
@@ -406,7 +410,7 @@ describe('asking again on the same subscription in the grace of a transfer (inte
         await barrier.wait();
         const claimed = await h.claim(revTaskId, it2);
         if (claimed.status === 200) {
-          return h.revoked(revTaskId, { completion: 'ACCOUNT_REMOVED', evidence: 'Removed' }, it2);
+          return h.revoked(revTaskId, { completion: 'ACCOUNT_REMOVED', evidenceDocumentIds }, it2);
         }
         return claimed;
       })();
@@ -493,7 +497,7 @@ describe('asking again on the same subscription in the grace of a transfer (inte
 
     // The grant is done: the next pass closes the transfer, and the right is the one given again.
     await h.claim(grantTask, it2).expect(200);
-    await h.complete(grantTask, { evidence: 'Account created' }, it2).expect(200);
+    await h.complete(grantTask, { evidenceDocumentIds: [await evidenceForIt2()] }, it2).expect(200);
     await revocation().sweep(new Date());
 
     expect(await closedAt(wire.id)).not.toBeNull();

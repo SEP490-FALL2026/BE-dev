@@ -48,6 +48,16 @@ export const BUDGET_TEXTS = {
       message: 'The {year} budget version of {costCenterId:name} was {decision:enum}.[ Reason: {reason}.]',
     },
   },
+  BUDGET_VERSION_ISSUED: {
+    vi: {
+      title: 'Ngân sách đã được ban hành',
+      message: 'Finance đã ban hành ngân sách năm {year} của {costCenterId:name}. Đây là ngân sách hiện hành.',
+    },
+    en: {
+      title: 'Budget issued',
+      message: 'Finance has issued the {year} budget of {costCenterId:name}. It is now the current budget.',
+    },
+  },
   BUDGET_VERSION_CLOSED_UNAPPROVED: {
     vi: {
       title: 'Phiên bản ngân sách đã bị đóng',
@@ -216,12 +226,24 @@ export const BUDGET_TEXTS = {
   },
   BUDGET_REVIEW_DUE: {
     vi: {
-      title: 'Đến hạn chốt chi phí tháng {month}/{year}',
-      message: 'Vui lòng chốt chi phí tháng {month}/{year} để có số liệu rà soát ngân sách.',
+      title: 'Đến hạn đóng kỳ rà soát {month:quarter}/{year}',
+      message: 'Vui lòng đóng kỳ rà soát {month:quarter}/{year} để có số liệu rà soát ngân sách.',
     },
     en: {
-      title: 'Month {month}/{year} close is due',
-      message: 'Please close the costs of {month}/{year} so the budget review can proceed.',
+      title: '{month:quarter}/{year} review close is due',
+      message: 'Please close the quarterly review {month:quarter}/{year} so the budget review can proceed.',
+    },
+  },
+  BUDGET_QUARTER_REVIEW_HEAD: {
+    vi: {
+      title: 'Xem ngân sách phòng sau {month:quarter}/{year}',
+      message:
+        'Đã hết {month:quarter}/{year}: vui lòng xem ngân sách của {costCenterId:name}. Cần chuyển phần dư hoặc xin thêm thì gửi đề nghị chuyển.',
+    },
+    en: {
+      title: 'Review your budget after {month:quarter}/{year}',
+      message:
+        '{month:quarter}/{year} has ended: please review the budget of {costCenterId:name}. To hand over what is left or to ask for more, send a transfer request.',
     },
   },
   BUDGET_REVIEW_SUMMARY: {
@@ -300,6 +322,37 @@ export const BUDGET_TEXTS = {
     en: {
       title: 'Budget adjustment decided',
       message: 'The {kind:enum} adjustment for {year}[ — {costCenterId:name}] was {decision:enum}.',
+    },
+  },
+  BUDGET_ADJUSTMENT_TRANSFERRED: {
+    vi: {
+      title: 'Finance đã chuyển ngân sách',
+      message:
+        'Finance đã chuyển ngân sách năm {year} từ Cost Center {fromCostCenterId:name} sang Cost Center {toCostCenterId:name}.',
+    },
+    en: {
+      title: 'Budget transferred',
+      message: 'Finance transferred budget for {year} from {fromCostCenterId:name} to {toCostCenterId:name}.',
+    },
+  },
+  BUDGET_ADJUSTMENT_REQUEST_SUBMITTED: {
+    vi: {
+      title: 'Trưởng phòng đề nghị chuyển ngân sách',
+      message: 'Cost Center {costCenterId:name} đề nghị {direction:enum} ngân sách năm {year}.',
+    },
+    en: {
+      title: 'A head proposes a budget transfer',
+      message: '{costCenterId:name} proposes to {direction:enum} budget for {year}.',
+    },
+  },
+  BUDGET_ADJUSTMENT_REQUEST_ANSWERED: {
+    vi: {
+      title: 'Đề nghị chuyển ngân sách đã được trả lời',
+      message: 'Đề nghị {direction:enum} ngân sách năm {year} của Cost Center {costCenterId:name} {answer:enum}.',
+    },
+    en: {
+      title: 'Your budget transfer proposal was answered',
+      message: 'The proposal of {costCenterId:name} to {direction:enum} budget for {year} {answer:enum}.',
     },
   },
 } satisfies Partial<Record<InAppNotificationCode, NotificationTexts>>;

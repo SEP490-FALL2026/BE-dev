@@ -129,6 +129,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   BUDGET_PROPOSAL_SUBMITTED: ['proposalId', 'costCenterId', 'year'],
   BUDGET_PROPOSAL_RETURNED: ['proposalId', 'costCenterId', 'year', 'reason'],
   BUDGET_VERSION_DECIDED: ['versionId', 'costCenterId', 'year', 'decision', 'reason'],
+  BUDGET_VERSION_ISSUED: ['versionId', 'costCenterId', 'year'],
   REQUEST_FINANCE_REVIEW_OPENED: ['requestId', 'stepKind'],
   REQUEST_RETURNED_BY_FINANCE: ['requestId', 'reason'],
   REQUEST_AWAITING_BUDGET: ['requestId', 'costCenterId', 'year'],
@@ -157,10 +158,14 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   BUDGET_NEXT_YEAR_MISSING: ['costCenterId', 'year', 'costCenterCount'],
   // The close of a month (`QĐ-111ae`, `QĐ-104i`): the year and month, and for the summary the period and how many Cost Centers have each light; never a figure.
   BUDGET_REVIEW_DUE: ['year', 'month'],
+  // The head of a department is asked to review the budget of their Cost Center after a quarter (budget-review-v2 R1); never a figure.
+  BUDGET_QUARTER_REVIEW_HEAD: ['costCenterId', 'year', 'month'],
   BUDGET_REVIEW_SUMMARY: ['periodId', 'year', 'month', 'kind', 'greenCount', 'yellowCount', 'redCount', 'underCount'],
   BUDGET_SHARED_POOL_OVER_RESERVE: ['year', 'month'],
   IDLE_SEAT_COST_RATIO_HIGH: ['subscriptionId', 'month', 'ratioPercent'],
   LICENSE_LOT_IDLE_COST_HIGH: ['lotId', 'month', 'ratioPercent'],
+  STOCK_IDLE_TASK_OPENED: ['taskId', 'subjectKind', 'subjectId', 'month', 'dueOn', 'ratioPercent'],
+  STOCK_IDLE_TASK_OVERDUE: ['taskId', 'subjectKind', 'subjectId', 'month', 'dueOn'],
   // The use of the budget of a Cost Center reached 80 or 100 percent of its base (`QĐ-111af`, RV-2): the Cost Center, the year and the threshold, never a figure.
   BUDGET_THRESHOLD_REACHED: ['costCenterId', 'year', 'threshold'],
   // The head of a department is reminded to explain a Cost Center of a quarterly review (`QĐ-111ah`, B-7): on the due day and every Monday until they explain or Finance signs.
@@ -170,6 +175,16 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   // An adjustment of the budget in the year (`QĐ-111ag`): asked of the spending approver, and decided for Finance and the head of a Cost Center it concerns; the id, the year, the kind and the decision, never a figure.
   BUDGET_ADJUSTMENT_REQUESTED: ['adjustmentId', 'year', 'kind'],
   BUDGET_ADJUSTMENT_DECIDED: ['adjustmentId', 'year', 'kind', 'decision', 'costCenterId'],
+  BUDGET_ADJUSTMENT_TRANSFERRED: ['adjustmentId', 'year', 'fromCostCenterId', 'toCostCenterId'],
+  BUDGET_ADJUSTMENT_REQUEST_SUBMITTED: ['adjustmentRequestId', 'costCenterId', 'year', 'direction'],
+  BUDGET_ADJUSTMENT_REQUEST_ANSWERED: [
+    'adjustmentRequestId',
+    'costCenterId',
+    'year',
+    'direction',
+    'answer',
+    'adjustmentId',
+  ],
   // The alerts of the rights (`a03-license-inbox-alerts`): the right, the person, the day and the role asked; never a key, an
   // account identifier, a price or the text of a note.
   LICENSE_EXPIRY_REMINDER: [

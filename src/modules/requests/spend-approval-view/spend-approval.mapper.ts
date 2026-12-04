@@ -4,7 +4,7 @@ import type { OrganizationReadApi } from '../../organization/public/organization
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import type { AssessmentRecord } from '../access-request/assessment-record.types';
 import type { TicketRef } from '../access-request/access-request.types';
-import type { BudgetCheckRepo } from '../spend/budget-check.repo';
+import type { BudgetCheckRepo, SubmissionDraw } from '../spend/budget-check.repo';
 import { codesOf, type BlockReason, type BudgetOutcome, type YearResult } from '../spend/budget-check.policy';
 import type { SpendDecisionRepo } from '../spend/spend-decision.repo';
 import type { SpendWireViewService } from '../spend/spend-wire-view.service';
@@ -29,6 +29,8 @@ export interface QueueLookups {
   /** What is left of the budget of the year after for each request, by request id (`QĐ-111al`); a request absent keeps nothing of it. */
   nextYear: Map<string, ApprovalSummaryWire['nextYearBudget']>;
   ticketRefs: ReadonlyMap<string, TicketRef>;
+  /** What the first check of each request took from the reserve, with its cap, by request id; a request absent took nothing. */
+  draws: ReadonlyMap<string, SubmissionDraw>;
 }
 
 function planOf(
@@ -86,6 +88,21 @@ function checkOf(
   };
 }
 
+/** What the first check of the row took from the reserve, with its cap, in the units of its currency. */
+function reserveDrawOfRow(draw: SubmissionDraw | undefined, units: ReadonlyMap<string, number>) {
+  return reserveDrawWire(draw ?? null, (minor) => ({
+    amount: formatAmount(minor, units.get(draw?.currency ?? '') ?? 2),
+    currency: draw?.currency ?? '',
+  }));
+}
+
+function reserveDrawWire(draw: SubmissionDraw | null, money: SnapshotFacts['money']) {
+  return {
+    reserveDraw: draw ? money(draw.drawMinor) : null,
+    reserveDrawCap: draw ? money(draw.capMinor) : null,
+  };
+}
+
 /** A row of the queue (`US-06-01` AC-1): what the request is, what it costs, the first code of its check, and who holds which step. */
 export function approvalSummaryOf(row: OpenSpendRow, lookups: QueueLookups): ApprovalSummaryWire {
   const { request } = row;
@@ -111,6 +128,7 @@ export function approvalSummaryOf(row: OpenSpendRow, lookups: QueueLookups): App
     amount: amountOf(request, lookups.units),
     ...checkOf(lookups.checks.get(row.requestId)),
     nextYearBudget: lookups.nextYear.get(row.requestId) ?? null,
+    ...reserveDrawOfRow(lookups.draws.get(row.requestId), lookups.units),
     batchId: lookups.batches.get(row.requestId) ?? null,
     ticketRef: lookups.ticketRefs.get(row.requestId) ?? null,
   };
@@ -146,6 +164,8 @@ export interface SnapshotFacts {
   blockReasons: readonly BlockReason[];
   overBaseByMinor: bigint | null;
   overByMinor: bigint | null;
+  /** What the first check of the request took from the reserve, with its cap (budget-lite H2); null when it took nothing. */
+  draw: SubmissionDraw | null;
   /** The check the decision kept; null when the snapshot is the check made at the moment of reading. */
   decisionCheckId: string | null;
   computedAt: Date;
@@ -172,6 +192,7 @@ export function budgetSnapshotOf(facts: SnapshotFacts): NonNullable<ApprovalDeta
     blockedReasons: [...facts.blockReasons],
     overBaseBy: optional(facts.overBaseByMinor),
     overBy: optional(facts.overByMinor),
+    ...reserveDrawWire(facts.draw, money),
     reserveConfirmation: facts.confirmation
       ? {
           reason: facts.confirmation.reason,

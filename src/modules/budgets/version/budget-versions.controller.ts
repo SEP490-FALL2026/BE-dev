@@ -82,7 +82,7 @@ const MONEY_EXAMPLES = [
 /**
  * The versions of a budget as Finance builds them (`US-06-09`, `QĐ-111ac`): one figure for the year from the proposal that waits or
  * from the baseline, the files that explain it, and the sending to the spending approver. Only Finance does this: the head, the IT Admin, the Super Admin and
- * the spending approver cannot, and nobody here makes a version current.
+ * the spending approver cannot, and nobody here makes a version current (`VersionIssuanceController` does).
  */
 @ApiTags('budget-versions')
 @Controller({ path: 'budget-versions', version: '1' })
@@ -106,7 +106,7 @@ export class BudgetVersionsController {
     status: HttpStatus.CREATED,
     message: 'BUDGET_VERSION.CREATED',
     description:
-      'A draft with one figure for the year and no line: the base Finance gives, or what the Cost Center carries into the year when it gives none (carriedOverNextYear), and the reserve as a share (reservePercent, the default share when nothing is given) or as an amount with its reason; the proposal itself is not changed. Saving a draft is never refused for its figures. A proposal whose latest version was refused is made again the same way: the new draft points at the refused one (rejectedPredecessorId). With source BASELINE (costCenterId and year, no proposal) the draft is built after the deadline for a department that has no proposal (a head that sent none, or a department made after the deadline), the same way; origin is BASELINE_NO_PROPOSAL and noProposalSubmitted is true.',
+      'A draft with one figure for the year and no line: the base Finance gives, or what the Cost Center carries into the year when it gives none (carriedOverNextYear), and the reserve as an amount, 0 when none is given (the department then has no reserve and a request over its base is blocked); reserveReason is an optional note; the proposal itself is not changed. Saving a draft is never refused for its figures. A proposal whose latest version was refused is made again the same way: the new draft points at the refused one (rejectedPredecessorId). With source BASELINE (costCenterId and year, no proposal) the draft is built after the deadline for a department that has no proposal (a head that sent none, or a department made after the deadline), the same way; origin is BASELINE_NO_PROPOSAL and noProposalSubmitted is true.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
@@ -132,7 +132,7 @@ export class BudgetVersionsController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The body is invalid (VALIDATION_ERROR: the reserve given both as an amount and as a share) or the year has ended (BUDGET.YEAR_ENDED).',
+        'The body is invalid (VALIDATION_ERROR, a field it does not take included) or the year has ended (BUDGET.YEAR_ENDED).',
       examples: [VALIDATION_EXAMPLE, EXAMPLES.YEAR_ENDED, ...MONEY_EXAMPLES],
     },
   )
@@ -217,7 +217,7 @@ export class BudgetVersionsController {
   @ApiSuccessResponse(VersionResponseDto, {
     message: 'BUDGET_VERSION.UPDATED',
     description:
-      'The base, and the reserve as a share (reservePercent) or as an amount with its reason, not both; the total is the base and the reserve, one amount for the whole year. A reserve that is still its share of the base follows the base. A draft is saved whatever its figures: the ceiling is checked when it is sent.',
+      'The base and the reserve, each as an amount; the total is the base and the reserve, one amount for the whole year. The reserve changes only when it is given: moving the base leaves it as it is. reserveReason is an optional note. A draft is saved whatever its figures: the ceiling is checked when it is sent.',
   })
   @ApiErrorResponses(...AUTH_ERRORS, FINANCE_ONLY, NOT_FOUND, NOT_EDITABLE, {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
@@ -243,7 +243,7 @@ export class BudgetVersionsController {
   @ApiSuccessResponse(VersionResponseDto, {
     message: 'BUDGET_VERSION.SENT',
     description:
-      'The version waits for the spending approver. It is sent with one file at least that explains it, and a reserve that is not its share of the base with its reason. The versions of the year (this one in the place of the one of its own Cost Center) must add up to no more than the annual ceiling less the shared-pool reserve of the budget cycle (BUDGET_VERSION.OVER_CEILING, details.overBy).',
+      'The version waits for the spending approver. It is sent with one file at least that explains it; no reserve asks a reason. The versions of the year (this one in the place of the one of its own Cost Center) must add up to no more than the annual ceiling less the shared-pool reserve of the budget cycle (BUDGET_VERSION.OVER_CEILING, details.overBy).',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
@@ -265,13 +265,8 @@ export class BudgetVersionsController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The version has no file that explains it (BUDGET_VERSION.ATTACHMENT_REQUIRED), a reserve that is not the default share of the organization has no reason (BUDGET.RESERVE_REASON_REQUIRED) or the year has ended (BUDGET.YEAR_ENDED).',
-      examples: [
-        VALIDATION_EXAMPLE,
-        EXAMPLES.ATTACHMENT_REQUIRED,
-        EXAMPLES.RESERVE_REASON_REQUIRED,
-        EXAMPLES.YEAR_ENDED,
-      ],
+        'The version has no file that explains it (BUDGET_VERSION.ATTACHMENT_REQUIRED) or the year has ended (BUDGET.YEAR_ENDED).',
+      examples: [VALIDATION_EXAMPLE, EXAMPLES.ATTACHMENT_REQUIRED, EXAMPLES.YEAR_ENDED],
     },
   )
   async send(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: IdParamDto) {
@@ -288,7 +283,7 @@ export class BudgetVersionsController {
   @ApiSuccessResponse(VersionResponseDto, {
     message: 'BUDGET_VERSION.DECIDED',
     description:
-      'The spending approver approves a version that was sent (it becomes the current budget of its Cost Center and year, which has no other current version, and takes the commitments that waited for a budget), or returns it to Finance with the reason that must go with it (RETURN: the version is CHANGES_REQUESTED, Finance changes it and sends it again). There is no refusal. The decision is written as a record that is never changed. No figure is changed here.',
+      'The spending approver approves a version that was sent: APPROVE leaves the version APPROVED_AWAITING_ISSUE until Finance issues it (budgetVersionIssue); until then it is not the current budget of its Cost Center and year, so a request of that year is blocked (NO_APPROVED_BUDGET) and the commitments that wait for a budget keep waiting. Or the approver returns it to Finance with the reason that must go with it (RETURN: the version is CHANGES_REQUESTED, Finance changes it and sends it again). There is no refusal. The decision is written as a record that is never changed. No figure is changed here.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,

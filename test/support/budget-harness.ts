@@ -29,7 +29,7 @@ export interface VersionWire {
   costCenter: { id: string; code: string };
   year: number;
   number: number;
-  state: 'DRAFT' | 'SENT' | 'APPROVED' | 'REJECTED' | 'CHANGES_REQUESTED' | 'EXPIRED';
+  state: 'DRAFT' | 'SENT' | 'APPROVED_AWAITING_ISSUE' | 'APPROVED' | 'REJECTED' | 'CHANGES_REQUESTED' | 'EXPIRED';
   proposalId: string | null;
   basedOnVersionId: string | null;
   rejectedPredecessorId: string | null;
@@ -39,8 +39,8 @@ export interface VersionWire {
   base: { amount: string };
   reserve: { amount: string };
   total: { amount: string };
-  /** The default share of the base the reserve has, in whole percent, and why a reserve that is not that share is what it is. */
-  reservePercent: number;
+  /** The share of the base of a version made before budget-lite H1 (null since), and the optional note on the reserve. */
+  reservePercent: number | null;
   reserveReason: string | null;
   reason: string | null;
   previousTotal: { amount: string } | null;

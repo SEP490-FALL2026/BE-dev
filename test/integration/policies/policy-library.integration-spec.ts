@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { INITIAL_CHANGE_NOTE, INITIAL_POLICIES } from '../../../src/modules/policies/initial/initial-policies.policy';
+import type { InitialPolicy } from '../../../src/modules/policies/initial/initial-policies.types';
+import { POL_MF4_VERSION_ONE } from '../../support/policy-version-one-mf4';
 import { policyContentJson } from '../../../src/modules/policies/library/library.json';
 import { PoliciesBootstrapApi } from '../../../src/modules/policies/public/policies-bootstrap.api';
 import { bodyOf } from '../../support/api-body';
@@ -20,6 +22,8 @@ const BACKFILL = readFileSync(
  * lock that makes drafts and publications follow each other, an acknowledgement said twice, the seed and the backfill that never write twice.
  */
 describe('policy library (integration, real PostgreSQL)', () => {
+  const codesOf = (content: InitialPolicy['content']) =>
+    content.steps.flatMap((step) => [step.code, ...step.checklist.map((item) => item.code)]);
   const count = async (sql: string, values: unknown[] = []): Promise<number> =>
     Number((await h.ctx.sql.query<{ n: string }>(sql, values)).rows[0]?.n);
   const policiesOfOrganization = () =>
@@ -94,18 +98,25 @@ describe('policy library (integration, real PostgreSQL)', () => {
         const row = rows.find((candidate) => candidate.code === initial.code)!;
         expect(row.title).toBe(initial.title);
         expect([...row.roles].sort()).toEqual([...initial.applicableRoles].sort());
-        // This runs the immutable pre-W5 backfill alone; later template additions are not part of version one.
-        const historicalContent = {
-          ...initial.content,
-          steps: initial.content.steps.map((step) => ({
-            ...step,
-            checklist:
-              initial.code === 'POL-MF1'
-                ? step.checklist.filter((item) => !['1.2-08', '1.7-08'].includes(item.code))
-                : step.checklist,
-          })),
-        };
+        // This runs the immutable pre-W5 backfill alone; later template additions and rewordings are not part of version one.
+        const historicalContent =
+          initial.code === 'POL-MF4'
+            ? POL_MF4_VERSION_ONE
+            : {
+                ...initial.content,
+                steps: initial.content.steps.map((step) => ({
+                  ...step,
+                  checklist:
+                    initial.code === 'POL-MF1'
+                      ? step.checklist.filter((item) => !['1.2-08', '1.7-08'].includes(item.code))
+                      : step.checklist,
+                })),
+              };
         expect(policyContentJson.decode(row.content)).toEqual(historicalContent);
+        // A rewording changes words only: the steps and the codes of their questions are those of version one.
+        expect(codesOf(historicalContent)).toEqual(
+          codesOf(initial.content).filter((code) => !['1.2-08', '1.7-08'].includes(code)),
+        );
         expect([row.change_note, row.again, row.n]).toEqual([INITIAL_CHANGE_NOTE, true, 1]);
       }
 

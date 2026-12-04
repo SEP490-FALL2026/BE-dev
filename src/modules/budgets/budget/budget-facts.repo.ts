@@ -101,14 +101,19 @@ export class BudgetFactsRepo {
   }
 
   /**
-   * What the Cost Centers of the organization hold of the year, base and reserve with the adjustments: the newest version of each that is sent, sent back or
-   * approved (the same ones the annual ceiling is checked on when a version is sent), the approved ones with what was adjusted. What is left of the ceiling is
+   * What the Cost Centers of the organization hold of the year, base and reserve with the adjustments: the newest version of each that is sent, sent back,
+   * approved and waiting to be issued, or approved (the same ones the annual ceiling is checked on when a version is sent), the approved ones with what was adjusted. What is left of the ceiling is
    * the ceiling less the reserve of the shared pool less this (`R-36`).
    */
   async allocatedOfYear(organizationId: string, year: number, tx?: DbTx): Promise<bigint> {
     const db = tx ?? this.prisma;
     const rows = await db.budgetVersion.findMany({
-      where: { organizationId, year, state: { in: ['SENT', 'CHANGES_REQUESTED', 'APPROVED'] }, detachedAt: null },
+      where: {
+        organizationId,
+        year,
+        state: { in: ['SENT', 'CHANGES_REQUESTED', 'APPROVED_AWAITING_ISSUE', 'APPROVED'] },
+        detachedAt: null,
+      },
       orderBy: [{ costCenterId: 'asc' }, { number: 'desc' }],
     });
     const newest = new Map<string, (typeof rows)[number]>();
@@ -175,6 +180,21 @@ export class BudgetFactsRepo {
     });
 
     return adjustmentDeltasOf(rows, versionIdOf);
+  }
+
+  async pricedMonthsOf(requestIds: readonly string[], year: number, tx?: DbTx): Promise<Map<string, number | null>> {
+    if (requestIds.length === 0) return new Map();
+    const rows = await (tx ?? this.prisma).budgetCommitment.findMany({
+      where: { requestId: { in: [...requestIds] }, year },
+      select: {
+        requestId: true,
+        months: { where: { shareMinor: { gt: 0n } }, orderBy: { month: 'desc' }, take: 1, select: { month: true } },
+      },
+    });
+
+    return new Map(
+      rows.map(({ requestId, months }) => [requestId, months[0] ? months[0].month.getUTCMonth() + 1 : null]),
+    );
   }
 
   /** Years strictly before `beforeYear` that still have at least one HELD commitment in the organization. */

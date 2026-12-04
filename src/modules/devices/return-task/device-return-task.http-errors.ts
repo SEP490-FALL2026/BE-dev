@@ -7,7 +7,6 @@ import {
   DeviceReturnTaskAlreadyClosedError,
   DeviceReturnTaskNotFoundError,
   DeviceReturnTaskOutcomeFieldsInvalidError,
-  DeviceReturnTaskSoftwareRemovalNoteRequiredError,
 } from './device-return-task.errors';
 
 const refuse = (status: HttpStatus, code: string, message: string): ApiException =>
@@ -20,11 +19,6 @@ const ERROR_MAPPINGS: ReadonlyArray<readonly [new () => Error, HttpStatus, strin
     DeviceReturnTaskOutcomeFieldsInvalidError,
     HttpStatus.UNPROCESSABLE_ENTITY,
     'DEVICE_RETURN_TASK.OUTCOME_FIELDS_INVALID',
-  ],
-  [
-    DeviceReturnTaskSoftwareRemovalNoteRequiredError,
-    HttpStatus.UNPROCESSABLE_ENTITY,
-    'DEVICE_RETURN_TASK.SOFTWARE_REMOVAL_NOTE_REQUIRED',
   ],
 ];
 
@@ -52,5 +46,4 @@ export const DEVICE_RETURN_TASK_ERROR_EXAMPLES = {
   NOT_FOUND: example(new DeviceReturnTaskNotFoundError()),
   ALREADY_CLOSED: example(new DeviceReturnTaskAlreadyClosedError()),
   OUTCOME_FIELDS_INVALID: example(new DeviceReturnTaskOutcomeFieldsInvalidError()),
-  SOFTWARE_REMOVAL_NOTE_REQUIRED: example(new DeviceReturnTaskSoftwareRemovalNoteRequiredError()),
 } as const;

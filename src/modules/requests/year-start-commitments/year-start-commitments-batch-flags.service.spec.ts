@@ -23,6 +23,7 @@ const candidate: YearStartCandidate = {
 const seat: GrantedSeatOfRequest = {
   requestId: 'request',
   rootAssignmentId: 'assignment',
+  rootValidFrom: '2026-11-01',
   laterAssignmentIds: [],
   assignmentId: 'assignment',
   employeeId: 'person',

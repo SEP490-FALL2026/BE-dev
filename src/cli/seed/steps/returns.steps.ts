@@ -1,3 +1,4 @@
+import { uploadEvidence } from './file-kit';
 import { as, listAll, person, summarize, tag } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoReturn } from '../fixture/demo-fixture.types';
@@ -89,7 +90,13 @@ async function completeRevocation(
   const task = revocationTaskOf(tasks, assignmentId);
   if (!task) throw new Error(`The revocation of the seat of ${spec.key} is neither queued nor in progress`);
   if (task.status === 'QUEUED') await ctx.api.call(adminEmail, 'POST', `/provisioning-tasks/${task.id}/claim`);
+  const documentId = await uploadEvidence(ctx, adminEmail, 'PROVISIONING_EVIDENCE', {
+    key: spec.key,
+    title: 'Xác nhận thu hồi quyền',
+    detail: 'Đã gỡ tài khoản khỏi workspace.',
+  });
   await ctx.api.call(adminEmail, 'POST', `/provisioning-tasks/${task.id}/revocation-completion`, {
+    evidenceDocumentIds: [documentId],
     completion: 'ACCOUNT_REMOVED',
     evidence: `${tag(ctx, spec.key)} Đã gỡ tài khoản của người dùng khỏi workspace.`,
   });

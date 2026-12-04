@@ -30,12 +30,14 @@ import { DeviceEnrollmentController } from './credential/enrollment/device-enrol
 import { CredentialEnrollmentService } from './credential/enrollment/credential-enrollment.service';
 import { DeviceSessionController } from './credential/session/device-session.controller';
 import { CredentialSessionService } from './credential/session/credential-session.service';
+import { DeviceEvidenceTrail } from './evidence/device-evidence-trail.service';
 import { InitialRecordActivationService } from './initial-record/initial-record-activation.service';
 import { InitialRecordController } from './initial-record/initial-record.controller';
 import { InitialRecordQueryService } from './initial-record/initial-record-query.service';
 import { InitialRecordService } from './initial-record/initial-record.service';
 import { ConditionService } from './lifecycle/condition.service';
 import { DeviceReceiptService } from './lifecycle/device-receipt.service';
+import { DeviceEvidenceReadListener } from './lifecycle/device-evidence-read.listener';
 import { HolderChangeService } from './lifecycle/holder-change.service';
 import { LifecycleController } from './lifecycle/lifecycle.controller';
 import { ReplacementService } from './lifecycle/replacement.service';
@@ -124,6 +126,8 @@ import { StopRequestSweepService } from './stop-request/stop-request-sweep.servi
     InitialRecordService,
     HolderChangeService,
     DeviceReceiptService,
+    DeviceEvidenceReadListener,
+    DeviceEvidenceTrail,
     ConditionService,
     RetirementService,
     ReplacementService,

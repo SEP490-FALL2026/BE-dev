@@ -5,8 +5,6 @@ import {
   carriedOverShortfall,
   versionAttachmentMissing,
   versionFiguresOf,
-  defaultReserveOf,
-  reserveReasonMissing,
   checkVersionDecision,
   commitmentAttachedAfter,
   decisionOutcomeOf,
@@ -61,9 +59,18 @@ describe('what can be done to a proposal that was sent (US-06-10 AC-4, AC-5, AC-
 
   it('a version is changed by Finance only while it is a draft or was sent back to them', () => {
     expect(
-      (['DRAFT', 'SENT', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'SUPERSEDED', 'EXPIRED'] as const).filter(
-        (state) => isEditable(state),
-      ),
+      (
+        [
+          'DRAFT',
+          'SENT',
+          'APPROVED_AWAITING_ISSUE',
+          'APPROVED',
+          'REJECTED',
+          'CHANGES_REQUESTED',
+          'SUPERSEDED',
+          'EXPIRED',
+        ] as const
+      ).filter((state) => isEditable(state)),
     ).toEqual(['DRAFT', 'CHANGES_REQUESTED']);
   });
 
@@ -83,10 +90,17 @@ describe('the year that has ended (F62, QĐ-91c)', () => {
 
   it('keeps the current version as the reference budget and closes the ones that never became current', () => {
     expect(yearEndOfVersion('APPROVED')).toEqual({ neverCurrent: false });
-    expect((['DRAFT', 'SENT', 'CHANGES_REQUESTED'] as const).map((state) => [state, yearEndOfVersion(state)])).toEqual([
+    // A version the approver approved and Finance did not issue never became current (budget-review-v2, ST-5).
+    expect(
+      (['DRAFT', 'SENT', 'CHANGES_REQUESTED', 'APPROVED_AWAITING_ISSUE'] as const).map((state) => [
+        state,
+        yearEndOfVersion(state),
+      ]),
+    ).toEqual([
       ['DRAFT', { neverCurrent: true }],
       ['SENT', { neverCurrent: true }],
       ['CHANGES_REQUESTED', { neverCurrent: true }],
+      ['APPROVED_AWAITING_ISSUE', { neverCurrent: true }],
     ]);
     expect((['REJECTED', 'SUPERSEDED', 'EXPIRED'] as const).map((state) => yearEndOfVersion(state))).toEqual([
       null,
@@ -124,7 +138,15 @@ describe('what a version waits for (US-06-11 AC-12)', () => {
 
   it('waits for nothing when somebody holds the role, or when it is not waiting for a decision', () => {
     expect(versionWaitingReason('SENT', 'approver')).toBeNull();
-    for (const state of ['DRAFT', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'SUPERSEDED', 'EXPIRED'] as const) {
+    for (const state of [
+      'DRAFT',
+      'APPROVED_AWAITING_ISSUE',
+      'APPROVED',
+      'REJECTED',
+      'CHANGES_REQUESTED',
+      'SUPERSEDED',
+      'EXPIRED',
+    ] as const) {
       expect(versionWaitingReason(state, null)).toBeNull();
     }
   });
@@ -170,7 +192,7 @@ describe('who may decide a version, and when (US-06-11 AC-7, AC-8, SoD-8)', () =
     actorEmployeeId: 'c1',
     createdByEmployeeId: 'f1',
     sentByEmployeeId: 'f1' as string | null,
-    state: 'SENT' as 'DRAFT' | 'SENT' | 'APPROVED' | 'REJECTED' | 'CHANGES_REQUESTED' | 'SUPERSEDED',
+    state: 'SENT' as VersionStateName,
   };
 
   it('is the spending approver, on a version that was sent and is not theirs', () => {
@@ -196,7 +218,7 @@ describe('who may decide a version, and when (US-06-11 AC-7, AC-8, SoD-8)', () =
     expect(checkVersionDecision({ ...facts, sentByEmployeeId: 'c1' })).toBe('OWN_VERSION');
   });
 
-  it.each(['DRAFT', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'SUPERSEDED'] as const)(
+  it.each(['DRAFT', 'APPROVED_AWAITING_ISSUE', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'SUPERSEDED'] as const)(
     'is not a version that is %s',
     (state) => {
       expect(checkVersionDecision({ ...facts, state })).toBe('NOT_SENT');
@@ -206,7 +228,8 @@ describe('who may decide a version, and when (US-06-11 AC-7, AC-8, SoD-8)', () =
 
 describe('what the decision of the spending approver on a version of a budget records (US-06-11, F63)', () => {
   it('maps each decision to what the record says and the state the version goes to: approve, or return it to Finance (QĐ-111ad)', () => {
-    expect(decisionOutcomeOf('APPROVE')).toEqual({ decision: 'APPROVED', state: 'APPROVED' });
+    // An approved version waits for Finance to issue it before it is the current budget (budget-review-v2 R5).
+    expect(decisionOutcomeOf('APPROVE')).toEqual({ decision: 'APPROVED', state: 'APPROVED_AWAITING_ISSUE' });
     expect(decisionOutcomeOf('RETURN')).toEqual({ decision: 'CHANGES_REQUESTED', state: 'CHANGES_REQUESTED' });
   });
 
@@ -242,63 +265,23 @@ describe('what the decision of the spending approver on a version of a budget re
   });
 });
 
-describe('the default reserve of a version (US-06-09 AC-30, QĐ-98)', () => {
-  it('is the share of the base rounded to the nearest minor unit', () => {
-    expect(defaultReserveOf(1_000_000n, 10)).toBe(100_000n);
-    expect(defaultReserveOf(105n, 10)).toBe(11n);
-    expect(defaultReserveOf(104n, 10)).toBe(10n);
-    expect(defaultReserveOf(500n, 0)).toBe(0n);
-  });
-
-  it('asks a reason of a version whose reserve is not the default share of the organization, and of nothing else', () => {
-    const version = { baseMinor: 1000n, reserveMinor: 100n, reservePercent: 10, reserveReason: null };
-
-    expect(reserveReasonMissing(version, 10)).toBe(false);
-    expect(reserveReasonMissing({ ...version, reserveMinor: 150n }, 10)).toBe(true);
-    expect(reserveReasonMissing({ ...version, reserveMinor: 150n, reserveReason: 'Kế hoạch mua thêm' }, 10)).toBe(
-      false,
-    );
-    expect(reserveReasonMissing({ ...version, reserveMinor: 150n, reservePercent: null }, 10)).toBe(false);
-  });
-
-  it('compares with the default share of the organization, never with the share the version itself holds: a chosen 15 % against a default of 10 % asks a reason (FIX-LB3 LBG-02)', () => {
-    const chosen = { baseMinor: 1000n, reserveMinor: 150n, reservePercent: 15, reserveReason: null };
-
-    expect(reserveReasonMissing(chosen, 10)).toBe(true);
-    expect(reserveReasonMissing({ ...chosen, reserveReason: 'Mua thêm vào mùa thu' }, 10)).toBe(false);
-    // The reserve that is the default share asks nothing, whatever share the version holds.
-    expect(reserveReasonMissing({ ...chosen, reserveMinor: 100n }, 10)).toBe(false);
-    // The default of the organization is the one that counts when it is read: a version made at 10 % is not the default once it is 12 %.
-    expect(reserveReasonMissing({ ...chosen, reserveMinor: 100n, reservePercent: 10 }, 12)).toBe(true);
-    expect(reserveReasonMissing({ ...chosen, reserveMinor: 120n, reservePercent: 12 }, 12)).toBe(false);
-  });
-});
-
 describe('the figures of a version as Finance gives them (QĐ-111ac, BG-2.5)', () => {
-  it('fills the base in with what the Cost Center carries into the year when Finance gives none', () => {
-    expect(versionFiguresOf({ carriedOverMinor: 123_000_000n, defaultPercent: 10 })).toEqual({
+  it('fills the base in with what the Cost Center carries into the year when Finance gives none, and leaves no reserve when none is typed (budget-lite H1)', () => {
+    expect(versionFiguresOf({ carriedOverMinor: 123_000_000n })).toEqual({
       baseMinor: 123_000_000n,
-      reserveMinor: 12_300_000n,
-      reservePercent: 10,
+      reserveMinor: 0n,
+      reservePercent: null,
     });
-    expect(versionFiguresOf({ baseMinor: 0n, carriedOverMinor: 123_000_000n, defaultPercent: 10 }).baseMinor).toBe(0n);
+    expect(versionFiguresOf({ baseMinor: 0n, carriedOverMinor: 123_000_000n }).baseMinor).toBe(0n);
   });
 
-  it('takes the reserve as a share Finance chooses, or as an amount kept against the default share', () => {
-    expect(
-      versionFiguresOf({ baseMinor: 1_000n, reservePercent: 15, carriedOverMinor: 0n, defaultPercent: 10 }),
-    ).toEqual({
+  it('keeps the reserve Finance types as an amount, whatever share of the base it is, and records no share', () => {
+    expect(versionFiguresOf({ baseMinor: 1_000n, reserveMinor: 30n, carriedOverMinor: 0n })).toEqual({
       baseMinor: 1_000n,
-      reserveMinor: 150n,
-      reservePercent: 15,
+      reserveMinor: 30n,
+      reservePercent: null,
     });
-    expect(versionFiguresOf({ baseMinor: 1_000n, reserveMinor: 7n, carriedOverMinor: 0n, defaultPercent: 10 })).toEqual(
-      {
-        baseMinor: 1_000n,
-        reserveMinor: 7n,
-        reservePercent: 10,
-      },
-    );
+    expect(versionFiguresOf({ baseMinor: 200_000_000n, reserveMinor: 0n, carriedOverMinor: 0n }).reserveMinor).toBe(0n);
   });
 
   describe('the red flag: the budget of the department, its base and its reserve, is below what is carried into the year (QĐ-111ac, C-09, QT §4.6)', () => {

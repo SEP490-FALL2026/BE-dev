@@ -17,7 +17,13 @@ import { DepartureClosureService } from './departure-closure.service';
 
 /** Who wrote item (1b): an IT Admin with their words, or the system when the last K1 revocation of the person ticked the lock of the mailbox. */
 export type MailboxLockWriter =
-  | { kind: 'IT_ADMIN'; principal: AuthenticatedPrincipal; note: string | null; bySubstitute?: boolean | undefined }
+  | {
+      kind: 'IT_ADMIN';
+      principal: AuthenticatedPrincipal;
+      note: string | null;
+      evidenceDocumentIds: string[];
+      bySubstitute?: boolean | undefined;
+    }
   | { kind: 'SYSTEM' };
 
 /**
@@ -40,7 +46,11 @@ export class MailboxLockService {
   ) {}
 
   /** The IT Admin writes (1b). Throws OffboardingRefusedError and PersonnelAccessRefusedError. */
-  record(actor: AuthenticatedPrincipal, id: string, input: { note?: string | undefined }): Promise<OffboardingRecord> {
+  record(
+    actor: AuthenticatedPrincipal,
+    id: string,
+    input: { note?: string; evidenceDocumentIds?: string[] },
+  ): Promise<OffboardingRecord> {
     return this.frame.runTechnical(actor, id, {}, async (tx, { held, today, bySubstitute }) => {
       // Written already (by an IT Admin or by the last K1 revocation): the answer is the case as it is, whatever it has become since.
       if (held.mailboxLockAt !== null) return held;
@@ -54,10 +64,16 @@ export class MailboxLockService {
           : 0;
       const refusal = mailboxLockRefusal({ closed, blocked, accountLocked, k1RightsOpen });
       if (refusal) throw new OffboardingRefusedError(refusal.code, refusal.details);
+      const evidenceDocumentIds = await this.frame.attachLockEvidence(tx, actor, held.id, {
+        purpose: 'MAILBOX_LOCK_EVIDENCE',
+        field: 'evidenceDocumentIds',
+        ids: input.evidenceDocumentIds,
+      });
       const written = await this.write(tx, held, {
         kind: 'IT_ADMIN',
         principal: actor,
-        note: input.note ?? null,
+        note: input.note?.trim() || null,
+        evidenceDocumentIds,
         bySubstitute,
       });
       if (!written) throw new OffboardingRefusedError('CONCURRENT_CHANGE');
@@ -119,6 +135,7 @@ export class MailboxLockService {
     const after = {
       employeeId: held.employeeId,
       by: by.kind,
+      ...(by.kind === 'IT_ADMIN' ? { evidenceDocumentIds: by.evidenceDocumentIds } : {}),
       ...(by.kind === 'IT_ADMIN' && by.bySubstitute ? { bySubstitute: true } : {}),
     };
     if (by.kind === 'IT_ADMIN')

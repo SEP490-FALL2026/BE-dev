@@ -3,12 +3,13 @@ import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { NotificationsApi } from '../../notifications/public/notifications.api';
 import { BudgetFactsService } from '../budget/budget-facts.service';
+import type { AdjustmentRequestRecord } from './budget-adjustment-request.repo';
 import type { AdjustmentRecord } from './budget-adjustment.repo';
 
 /**
- * Who hears of an adjustment of the budget in the year, in the transaction that made or decided it (`QĐ-111ag`): the spending approver is asked to decide it when Finance makes
- * it; when it is decided Finance who made it hears, and so does the head of each Cost Center it gives to or takes from, when it was approved (their budget changed). The notices
- * say the adjustment, the year, the kind and the decision, never a figure; one for each person and adjustment.
+ * Who hears of an adjustment of the budget in the year, in the transaction that made it: of a transfer, the spending approver and the heads of both Cost Centers
+ * (budget-review-v2 R3). A request of a head is told to Finance when it is sent, and the head who sent it is told how Finance answered it (R2). The notices say ids, the year
+ * and what was asked or done, never a figure; one for each person and event.
  */
 @Injectable()
 export class BudgetAdjustmentNotifierService {
@@ -17,43 +18,69 @@ export class BudgetAdjustmentNotifierService {
     private readonly facts: BudgetFactsService,
   ) {}
 
-  /** The spending approver who works is asked to decide; nobody is told when nobody holds the role (the adjustment waits for one). */
-  async requested(tx: DbTx, adjustment: AdjustmentRecord): Promise<void> {
-    const approver = await this.facts.usableSpendingApproverEmployeeId(tx);
-    if (approver === null) return;
-    await this.notifications.notifyInApp(tx, {
-      organizationId: adjustment.organizationId,
-      recipientEmployeeId: approver,
-      code: 'BUDGET_ADJUSTMENT_REQUESTED',
-      subject: { type: 'BUDGET_ADJUSTMENT', id: adjustment.id },
-      params: { adjustmentId: adjustment.id, year: adjustment.year, kind: adjustment.kind },
-      eventKey: `budgetAdjustmentRequested:${adjustment.id}`,
-    });
-  }
-
-  async decided(tx: DbTx, adjustment: AdjustmentRecord, today: BusinessDate): Promise<void> {
-    const decision = adjustment.state === 'APPROVED' ? 'APPROVE' : 'REJECT';
-    const costCenterIds = [adjustment.fromCostCenterId, adjustment.toCostCenterId].filter(
+  /** The spending approver who works, who decides nothing, and the head of each of the two Cost Centers are told of a transfer Finance made; one notice for each person. */
+  async transferred(tx: DbTx, transfer: AdjustmentRecord, today: BusinessDate): Promise<void> {
+    const costCenterIds = [transfer.fromCostCenterId, transfer.toCostCenterId].filter(
       (id): id is string => id !== null,
     );
-    const recipients = new Map<string, string | null>([[adjustment.createdByEmployeeId, costCenterIds[0] ?? null]]);
-    if (adjustment.state === 'APPROVED' && costCenterIds.length > 0) {
-      const departments = await this.facts.departmentsOf(costCenterIds, tx);
-      for (const costCenterId of costCenterIds) {
-        const departmentId = departments.get(costCenterId);
-        const head = departmentId === undefined ? null : await this.facts.currentHeadOf(departmentId, today, tx);
-        if (head !== null && !recipients.has(head)) recipients.set(head, costCenterId);
-      }
+    const departments = await this.facts.departmentsOf(costCenterIds, tx);
+    const recipients = new Set<string | null>([await this.facts.usableSpendingApproverEmployeeId(tx)]);
+    for (const costCenterId of costCenterIds) {
+      const departmentId = departments.get(costCenterId);
+      recipients.add(departmentId === undefined ? null : await this.facts.currentHeadOf(departmentId, today, tx));
     }
-    for (const [recipientEmployeeId, costCenterId] of recipients) {
+    for (const recipientEmployeeId of recipients) {
+      if (recipientEmployeeId === null) continue;
       await this.notifications.notifyInApp(tx, {
-        organizationId: adjustment.organizationId,
+        organizationId: transfer.organizationId,
         recipientEmployeeId,
-        code: 'BUDGET_ADJUSTMENT_DECIDED',
-        subject: { type: 'BUDGET_ADJUSTMENT', id: adjustment.id },
-        params: { adjustmentId: adjustment.id, year: adjustment.year, kind: adjustment.kind, decision, costCenterId },
-        eventKey: `budgetAdjustmentDecided:${adjustment.id}:${recipientEmployeeId}`,
+        code: 'BUDGET_ADJUSTMENT_TRANSFERRED',
+        subject: { type: 'BUDGET_ADJUSTMENT', id: transfer.id },
+        params: {
+          adjustmentId: transfer.id,
+          year: transfer.year,
+          fromCostCenterId: transfer.fromCostCenterId,
+          toCostCenterId: transfer.toCostCenterId,
+        },
+        eventKey: `budgetAdjustmentTransferred:${transfer.id}:${recipientEmployeeId}`,
       });
     }
   }
+
+  /** Finance who works is told of a request a head sends; nobody is told when nobody holds the role. */
+  async requestSubmitted(tx: DbTx, request: AdjustmentRequestRecord): Promise<void> {
+    const finance = await this.facts.financeEmployeeId(tx);
+    if (finance === null) return;
+    await this.notifications.notifyInApp(tx, {
+      organizationId: request.organizationId,
+      recipientEmployeeId: finance,
+      code: 'BUDGET_ADJUSTMENT_REQUEST_SUBMITTED',
+      subject: { type: 'BUDGET_ADJUSTMENT_REQUEST', id: request.id },
+      params: paramsOf(request),
+      eventKey: `budgetAdjustmentRequestSubmitted:${request.id}`,
+    });
+  }
+
+  /** The head who sent the request is told how Finance answered it. */
+  async requestAnswered(tx: DbTx, request: AdjustmentRequestRecord): Promise<void> {
+    await this.notifications.notifyInApp(tx, {
+      organizationId: request.organizationId,
+      recipientEmployeeId: request.requestedByEmployeeId,
+      code: 'BUDGET_ADJUSTMENT_REQUEST_ANSWERED',
+      subject: { type: 'BUDGET_ADJUSTMENT_REQUEST', id: request.id },
+      params: {
+        ...paramsOf(request),
+        answer: request.state,
+        ...(request.adjustmentId === null ? {} : { adjustmentId: request.adjustmentId }),
+      },
+      eventKey: `budgetAdjustmentRequestAnswered:${request.id}`,
+    });
+  }
 }
+
+const paramsOf = (request: AdjustmentRequestRecord) => ({
+  adjustmentRequestId: request.id,
+  costCenterId: request.costCenterId,
+  year: request.year,
+  direction: request.direction,
+});

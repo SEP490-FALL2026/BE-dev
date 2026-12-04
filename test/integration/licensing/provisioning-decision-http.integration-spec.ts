@@ -163,7 +163,7 @@ describe('what an IT Admin decides about a failed task, over HTTP (integration, 
       failureKind: null,
       failureReason: null,
     });
-    expect(h.codeOf(await h.complete(made.id, {}).expect(422))).toBe('PROVISIONING_TASK.EVIDENCE_REQUIRED');
+    expect(h.codeOf(await h.complete(made.id, { evidenceDocumentIds: [] }).expect(422))).toBe('EVIDENCE_FILE_REQUIRED');
     expect(wire(await h.complete(made.id, { evidence: 'đã thêm tài khoản bằng tay' }).expect(200)).status).toBe(
       'COMPLETED',
     );

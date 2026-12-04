@@ -230,7 +230,7 @@ export interface DemoCycle {
 export interface DemoBudget {
   department: string;
   /**
-   * The amount of `BM-10` and the base of the version; the reserve is the default share of it (10 %) the server works out. For a department with
+   * The amount of `BM-10` and the base of the version; the seed types the reserve as an amount, the share `reserve` names or 10 % of the base. For a department with
    * a `light` it is only the value the day does not decide: the base is counted from the day of the seed (`baseFor`, SPEC S24).
    */
   base: string;
@@ -241,27 +241,25 @@ export interface DemoBudget {
    * department, in the order the fixture sends them, gets the outcome its target names (within the base, using the reserve, blocked).
    */
   tight?: true;
-  /** Finance sets the reserve to this share of the base (default: the server's) and gives the reason, which carries the tag of the dataset. */
+  /** Finance types the reserve as this share of the base (default: the seed's 10 %) and gives the reason, which carries the tag of the dataset. A department whose version is built from the baseline types none: 0. */
   reserve?: { percent: number; reason: string };
   note?: string;
 }
 
 /**
- * An adjustment of the budget of the year (`SBF-11`), asked by Finance once the cycle is locked: the spending approver decides it. Sending is part
- * of asking (an adjustment is `PENDING`, `APPROVED` or `REJECTED`; there is no draft of one).
+ * A transfer of the budget of the year (`SBF-11`, budget-review-v2): Finance makes it at once, with the code of the mail, once the cycle is locked; it is approved as it is made.
  */
 export interface DemoBudgetAdjustment {
-  /** Tags the reason, so a rerun finds what an earlier run asked. */
+  /** Tags the reason, so a rerun finds what an earlier run made. */
   key: string;
-  kind: 'SUPPLEMENT' | 'TRANSFER';
-  /** The department whose Cost Center gives (a transfer only). */
-  from?: string;
+  kind: 'TRANSFER';
+  /** The department whose Cost Center gives. */
+  from: string;
   /** The department whose Cost Center receives. */
   to: string;
   amount: string;
   reason: string;
-  /** The spending approver approves it; absent: it waits for them (`PENDING`). */
-  decision?: 'APPROVE';
+  transferReason?: 'COST_CENTER_CHANGE';
 }
 
 /** A vendor contract with a PDF, resting on the subscriptions (K2) and the lots (K4) it names. */

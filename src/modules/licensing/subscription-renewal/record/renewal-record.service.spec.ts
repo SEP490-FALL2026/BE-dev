@@ -329,7 +329,7 @@ describe('RenewalRecordService', () => {
         ],
         1,
       );
-      await d.service.record(actor, {
+      const input = {
         subscriptionId: 'sub-1',
         lines: [
           { subscriptionLineId: 'line-std', quantity: 5 },
@@ -348,7 +348,13 @@ describe('RenewalRecordService', () => {
             { subscriptionLineId: 'line-prm', quantity: 0 },
           ],
         },
+      } as const;
+      await expect(d.service.record(actor, input)).rejects.toMatchObject({
+        code: 'EVIDENCE_FILE_REQUIRED',
+        field: 'evidenceDocumentIds',
+        purpose: 'RENEWAL_EVIDENCE',
       });
+      await d.service.record(actor, { ...input, evidenceDocumentIds: ['proof'] });
       expect(d.persistProposalTargets).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({

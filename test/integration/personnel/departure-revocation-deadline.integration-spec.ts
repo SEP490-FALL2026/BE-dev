@@ -290,7 +290,12 @@ describe('the deadline of the revocations of a departure (integration, real Post
       expect(await passAt(late1)).toBe(1);
       expect(await rightCountOn(late1)).toBe(2);
 
-      await h.revokeRights(wire.id, { assignmentIds: [seats[0]], accountLock: LOCK }).expect(200);
+      await h
+        .revokeRights(wire.id, {
+          assignmentIds: [seats[0]],
+          accountLock: { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] },
+        })
+        .expect(200);
       await completeSeat(seats[0]);
       expect(await passAt(late2)).toBe(1);
       expect(await rightCountOn(late2)).toBe(1);
@@ -345,7 +350,12 @@ describe('the deadline of the revocations of a departure (integration, real Post
       const wire = await h.recordedCase(person, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: undefined });
       const due = dueAfter(h.today());
 
-      await h.revokeRights(wire.id, { assignmentIds: seats, accountLock: LOCK }).expect(200);
+      await h
+        .revokeRights(wire.id, {
+          assignmentIds: seats,
+          accountLock: { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] },
+        })
+        .expect(200);
 
       for (const seat of seats) {
         const taskId = (await h.liveTaskOf(seat)) as string;
@@ -357,7 +367,12 @@ describe('the deadline of the revocations of a departure (integration, real Post
     it('lists only the tasks past their due day that are not over with overdue=true, and all the others with overdue=false', async () => {
       const { person, seats } = await holder();
       const wire = await h.recordedCase(person, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: undefined });
-      await h.revokeRights(wire.id, { assignmentIds: seats, accountLock: LOCK }).expect(200);
+      await h
+        .revokeRights(wire.id, {
+          assignmentIds: seats,
+          accountLock: { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] },
+        })
+        .expect(200);
       const [late, onTime] = [(await h.liveTaskOf(seats[0])) as string, (await h.liveTaskOf(seats[1])) as string];
       await h.ctx.sql.query('UPDATE provisioning_tasks SET due_on = $2::date WHERE id = $1', [late, h.day(-1)]);
       const ids = (page: { items: { id: string }[] }) => page.items.map((item) => item.id);
@@ -411,7 +426,12 @@ describe('the deadline of the revocations of a departure (integration, real Post
       for (const subscriptionId of subscriptions) seats.push(await h.seatOf(person, { subscriptionId }, code));
       const runsOn = await h.seatOf(person, { subscriptionId: k1 }, code);
       const wire = await h.recordedCase(person, { accessBlockMode: 'BLOCK_NOW', lastWorkingDay: undefined });
-      await h.revokeRights(wire.id, { assignmentIds: [...seats, runsOn], accountLock: LOCK }).expect(200);
+      await h
+        .revokeRights(wire.id, {
+          assignmentIds: [...seats, runsOn],
+          accountLock: { ...LOCK, evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] },
+        })
+        .expect(200);
       // A K1 seat whose renewal is cancelled keeps its access to the end of the paid period: its task is completed and the seat is still held.
       const task = (await h.liveTaskOf(runsOn)) as string;
       await h.claim(task).expect(200);

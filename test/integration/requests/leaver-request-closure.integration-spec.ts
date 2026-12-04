@@ -1,3 +1,4 @@
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { Client } from 'pg';
 import request from 'supertest';
 import { waitForLockWaiters } from '../../support/lock-wait';
@@ -10,6 +11,12 @@ import type { Unit } from '../../support/spend-harness';
 import { liftWithdrawalAfterDecisionRefusal } from '../../support/withdrawal-after-decision';
 
 const h = new OffboardingHarness();
+const cancellationFile = () =>
+  insertPendingEvidence(h.ctx.sql, {
+    organizationId: h.seed.organizationId,
+    appUserId: h.it1.appUserId,
+    purpose: 'CANCELLATION_EVIDENCE',
+  });
 const M = 1_000_000;
 const CHECK = '23514';
 const FINAL = '55000';
@@ -399,7 +406,12 @@ describe('the requests and grants of a person who left (integration, real Postgr
       expect((await assignmentOf(failedTask)).cancelled_at).not.toBeNull();
 
       const without = await h.cancelForDeparture(running).expect(422);
-      expect(h.codeOf(without)).toBe('ACCESS_REQUEST.EVIDENCE_REQUIRED');
+      expect(h.codeOf(without)).toBe('EVIDENCE_FILE_REQUIRED');
+      expect(h.detailsOf(without)).toEqual({
+        field: 'evidenceDocumentIds',
+        purpose: 'CANCELLATION_EVIDENCE',
+        maxFiles: 3,
+      });
       expect(await h.state(running)).toBe('EXECUTING');
       expect((await taskOf(running)).status).toBe('IN_PROGRESS');
       expect(await commitmentOf(running)).toMatchObject({ state: 'HELD', released_minor: '0' });
@@ -409,6 +421,7 @@ describe('the requests and grants of a person who left (integration, real Postgr
           .cancelForDeparture(running, {
             cause: 'BENEFICIARY_LEFT',
             evidence: 'Took the invitation back in the vendor console',
+            evidenceDocumentIds: [await cancellationFile()],
           })
           .expect(200),
       );

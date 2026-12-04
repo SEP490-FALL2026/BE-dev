@@ -178,4 +178,59 @@ describe('AnalysisFactsService', () => {
       expect(result.facts.some((item) => item.code === 'DEPT_HAS_EQUIVALENT')).toBe(true);
     });
   });
+
+  // budget-lite H2 AC-9: base 200, reserve 20 (cap 4), 190 spent; the estimate at the need step is the first check to come.
+  describe('the estimate of the budget at the need step', () => {
+    const M = 1_000_000n;
+    const estimateOf = async (amountMinor: bigint) => {
+      const row = {
+        requestId: 'req-1',
+        organizationId: 'org',
+        employeeId: 'emp-a',
+        departmentId: 'dept',
+        role: 'NEED',
+        businessReason: 'Need the tool',
+        openedAt: '2026-12-01T00:00:00Z',
+        costCenterId: 'cc',
+        budgetYear: 2026,
+        amountMinor,
+        amountCurrency: 'VND',
+        termMonths: 1,
+        sameGroupHeld: null,
+        sameGroupOpen: [],
+        similarPlans: [],
+        systemQuestionCodes: [],
+      };
+      const balance = {
+        currency: 'VND',
+        baseMinor: 200n * M,
+        reserveMinor: 20n * M,
+        spentMinor: 190n * M,
+        heldMinor: 0n,
+        runningUncommittedMinor: 0n,
+      };
+      const service = new AnalysisFactsService(
+        { factsOf: () => Promise.resolve([row]) } as unknown as RequestsDecisionFactsApi,
+        {
+          departmentEquivalentsOf: () => Promise.resolve(new Map()),
+          freeSeatsOfPlans: () => Promise.resolve(new Map()),
+        } as unknown as LicensingApi,
+        { balancesOfYear: () => Promise.resolve(new Map([['cc', balance]])) } as unknown as BudgetsReadApi,
+        { unusedSeatsAwaitingDecision: () => Promise.resolve([]) } as unknown as OptimizationDecisionFactsApi,
+        { businessToday: () => Promise.resolve('2026-12-01') } as unknown as OrganizationReadApi,
+      );
+      const [result] = await service.collect({ employeeId: 'head' } as AuthenticatedPrincipal, ['req-1']);
+
+      return result.facts.find((item) => item.code === 'BUDGET_AFTER')?.value;
+    };
+
+    it.each([
+      [8n * M, 'WITHIN_BASE'],
+      [12n * M, 'USES_RESERVE'],
+      [15n * M, 'BLOCKED'],
+      [35n * M, 'BLOCKED'],
+    ])('a cost of %s is estimated %s', async (amount, outcome) => {
+      expect(await estimateOf(amount)).toBe(outcome);
+    });
+  });
 });

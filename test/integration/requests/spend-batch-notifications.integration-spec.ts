@@ -28,11 +28,11 @@ describe('the spending approver told of the requests sent to them, over PostgreS
     await h.stop();
   });
 
-  /** 100 base and 50 reserve: a request of 120 uses the reserve, one of 10 is within the base, one of 400 is blocked. */
+  /** 100 base and 150 reserve (cap 30, budget-lite H2): a request of 120 uses the reserve, one of 10 is within the base, one of 400 is blocked. */
   const reserveUnit = async (): Promise<Unit> => {
     counter += 1;
     const unit = await h.departmentWithHead(`P-BN${counter}`);
-    await h.budgetFor(unit, { total: 100 * M, reserve: 50 * M });
+    await h.budgetFor(unit, { total: 100 * M, reserve: 150 * M });
     await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
 
     return unit;

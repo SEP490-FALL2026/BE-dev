@@ -43,6 +43,8 @@ const seat = (subscriptionId: string, heldFrom = '2026-11-01', heldUntil: string
   heldFrom,
   heldUntil,
   requestId: null,
+  previousRequestId: null,
+  renewedEnd: null,
 });
 
 const lineRecord = (extra: Partial<SubscriptionLineRecord> = {}): SubscriptionLineRecord => ({

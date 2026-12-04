@@ -17,6 +17,7 @@ import { LocalDemoBudgetCycleApi } from '../../budgets/public/local-demo-budget-
 import { FinanceApi } from '../../finance/public/finance.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { LocalDemoAccountApi } from '../../identity-access/public/local-demo-account.api';
+import { LocalDemoConfirmationChallengeApi } from '../../identity-access/public/local-demo-confirmation-challenge.api';
 import { LocalDemoOutboxReaderApi } from '../../notifications/public/local-demo-outbox-reader.api';
 import { LocalDemoPlacementApi } from '../../organization/public/local-demo-placement.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
@@ -53,6 +54,9 @@ export class DemoAccountsApi {
   @Optional() @Inject(FinanceApi) private readonly finance?: FinanceApi;
   @Optional() @Inject(LocalDemoSigningChallengeApi) private readonly signingChallenges?: LocalDemoSigningChallengeApi;
   @Optional() @Inject(LocalDemoOutboxReaderApi) private readonly outboxReader?: LocalDemoOutboxReaderApi;
+  @Optional()
+  @Inject(LocalDemoConfirmationChallengeApi)
+  private readonly confirmationChallenges?: LocalDemoConfirmationChallengeApi;
 
   async readSigningCode(challengeId: string): Promise<string> {
     if (!this.signingChallenges || !this.outboxReader) {
@@ -60,6 +64,15 @@ export class DemoAccountsApi {
     }
     const outboxId = await this.signingChallenges.findOutboxId(challengeId);
     if (!outboxId) throw new Error(`Signing challenge ${challengeId} was not found.`);
+    return this.outboxReader.readSigningCode(outboxId);
+  }
+
+  async readConfirmationCode(challengeId: string): Promise<string> {
+    if (!this.confirmationChallenges || !this.outboxReader) {
+      throw new Error('Local demo confirmation code readers are not configured.');
+    }
+    const outboxId = await this.confirmationChallenges.findOutboxId(challengeId);
+    if (!outboxId) throw new Error(`Confirmation challenge ${challengeId} was not found.`);
     return this.outboxReader.readSigningCode(outboxId);
   }
 

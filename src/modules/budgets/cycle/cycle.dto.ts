@@ -225,7 +225,7 @@ const packageDepartmentView = z.strictObject({
       base: moneyView,
       reserve: moneyView,
       total: moneyView,
-      state: z.enum(['SENT', 'CHANGES_REQUESTED', 'APPROVED']),
+      state: z.enum(['SENT', 'CHANGES_REQUESTED', 'APPROVED_AWAITING_ISSUE', 'APPROVED']),
       origin: z.enum(['PROPOSAL', 'BASELINE_NO_HEAD', 'BASELINE_NO_PROPOSAL', 'ADJUSTMENT']),
     })
     .nullable(),

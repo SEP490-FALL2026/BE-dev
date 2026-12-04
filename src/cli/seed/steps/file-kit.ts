@@ -1,3 +1,5 @@
+import type { EvidencePurpose, ProvisioningEvidencePurpose } from '../../../modules/catalog/public/catalog.types';
+import { evidencePdf, type EvidencePdfSpec } from './pdf-builders';
 import type { DemoRunContext } from '../demo-run.types';
 import type { BuiltFile } from './file-builders';
 
@@ -40,7 +42,8 @@ interface DeclaredDocument {
 export async function uploadDocument(
   ctx: DemoRunContext,
   email: string,
-  purpose: 'CONTRACT_ATTACHMENT' | 'PURCHASE_DOCUMENT' | 'SIGNATURE_RECORD',
+  purpose:
+    'CONTRACT_ATTACHMENT' | 'PURCHASE_DOCUMENT' | 'SIGNATURE_RECORD' | EvidencePurpose | ProvisioningEvidencePurpose,
   file: BuiltFile,
 ): Promise<string> {
   const declared = await ctx.api.call<DeclaredDocument>(email, 'POST', '/documents', {
@@ -53,4 +56,14 @@ export async function uploadDocument(
   await ctx.api.call(email, 'POST', `/documents/${declared.document.id}/complete`);
 
   return declared.document.id;
+}
+
+export async function uploadEvidence(
+  ctx: DemoRunContext,
+  email: string,
+  purpose: EvidencePurpose | ProvisioningEvidencePurpose,
+  spec: Pick<EvidencePdfSpec, 'key' | 'title' | 'detail'>,
+): Promise<string> {
+  const file = await evidencePdf({ ...spec, marker: ctx.fixture.marker, on: ctx.today });
+  return uploadDocument(ctx, email, purpose, file);
 }

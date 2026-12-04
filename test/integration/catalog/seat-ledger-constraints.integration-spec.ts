@@ -97,7 +97,7 @@ describe('the ledger of the seats of a line (integration, real PostgreSQL)', () 
       code: '23514',
       constraint: 'seat_changes_reason_sign_check',
     });
-    await expect(insertRow(w, line, { note: null })).rejects.toMatchObject({
+    await expect(insertRow(w, line, { note: ' ' })).rejects.toMatchObject({
       code: '23514',
       constraint: 'seat_changes_note_check',
     });
@@ -117,6 +117,7 @@ describe('the ledger of the seats of a line (integration, real PostgreSQL)', () 
       code: '23514',
       constraint: 'seat_changes_basis_request_check',
     });
+    await expect(insertRow(w, line, { note: null })).resolves.toMatchObject({ rowCount: 1 });
   });
 
   it('takes no row for a line with no ledger, and none outside the days the line serves', async () => {

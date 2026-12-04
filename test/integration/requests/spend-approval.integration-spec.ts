@@ -478,7 +478,7 @@ describe('the decision of the spending approver over PostgreSQL (US-06-01)', () 
     /** 100 base, 20 held, 40 spent, a reserve of 10: 40 left of the base and 50 with the reserve. */
     const withReserve = async () => {
       const { u } = await example({ reserve: 10 * M });
-      const id = await h.paidRequest(u, plan, { amount: 45 * M });
+      const id = await h.paidRequest(u, plan, { amount: 42 * M });
 
       return { u, id };
     };
@@ -494,7 +494,7 @@ describe('the decision of the spending approver over PostgreSQL (US-06-01)', () 
         reserve: { amount: String(10 * M) },
         remainingBase: { amount: String(40 * M) },
         remainingWithReserve: { amount: String(50 * M) },
-        overBaseBy: { amount: String(5 * M) },
+        overBaseBy: { amount: String(2 * M) },
         reserveConfirmation: { reason: 'The release cannot wait', confirmedBy: { employeeId: u.head.employeeId } },
         decisionSnapshotCheckId: null,
       });
@@ -515,7 +515,7 @@ describe('the decision of the spending approver over PostgreSQL (US-06-01)', () 
         `SELECT amount_minor FROM budget_commitments WHERE request_id = $1`,
         [id],
       );
-      expect(commitment.rows.map((row) => row.amount_minor)).toEqual([String(45 * M)]);
+      expect(commitment.rows.map((row) => row.amount_minor)).toEqual([String(42 * M)]);
     });
 
     it('BR-MF1-07c: the confirmation of the endpoint opens the step too, and the approver approves it the same way', async () => {

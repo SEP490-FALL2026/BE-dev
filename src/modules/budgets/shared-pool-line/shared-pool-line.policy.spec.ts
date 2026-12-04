@@ -5,6 +5,7 @@ import {
   isEligiblePoolPeriod,
   isPoolOverReserve,
   poolPeriodMonthCost,
+  trailingVacantDays,
   unallocatedMinorOf,
   type HeldSeatInterval,
   type PoolPeriodSpec,
@@ -283,5 +284,47 @@ describe('shared-pool-line.policy: W3-04 idle cost & pool reserve boundaries', (
         expect(res.idleCostMinor).not.toBe(notIdle);
       },
     );
+  });
+});
+
+describe('trailingVacantDays (budget-lite H4, AC-14)', () => {
+  const april = Array.from({ length: 30 }, (_, i) => addDays('2026-04-01', i));
+  const line = (bought: number, minimumSeats: number | null, held: HeldSeatInterval[]) => ({
+    purchasedOn: () => bought,
+    minimumSeats,
+    held,
+  });
+
+  it('counts the whole month when a seat is free beyond the minimum every day', () => {
+    const held = seats([
+      [7, '2026-01-01', null],
+      [1, '2026-01-01', '2026-04-16'],
+    ]);
+
+    expect(trailingVacantDays(april, [line(10, 5, held)])).toBe(30);
+  });
+
+  it('counts nothing when the free seats are inside the vendor minimum', () => {
+    expect(trailingVacantDays(april, [line(10, 10, seats([[3, '2026-01-01', null]]))])).toBe(0);
+  });
+
+  it('counts over every line: one line frees a seat from 21/04, the other is full', () => {
+    const a = line(
+      5,
+      null,
+      seats([
+        [4, '2026-01-01', null],
+        [1, '2026-01-01', '2026-04-21'],
+      ]),
+    );
+    const b = line(3, null, seats([[3, '2026-01-01', null]]));
+
+    expect(trailingVacantDays(april, [a, b])).toBe(10);
+  });
+
+  it('skips a line outside its period on a day', () => {
+    const ended = { purchasedOn: (day: string) => (day < '2026-04-21' ? 4 : null), minimumSeats: null, held: [] };
+
+    expect(trailingVacantDays(april, [ended])).toBe(0);
   });
 });

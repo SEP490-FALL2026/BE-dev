@@ -47,6 +47,7 @@ import {
   BudgetProposalStateError,
   BudgetReasonRequiredError,
   BudgetVersionInFlightError,
+  BudgetVersionNotAwaitingIssueError,
   BudgetVersionNotEditableError,
   BudgetVersionNotFoundError,
   BudgetYearEndedError,
@@ -216,6 +217,12 @@ export function toBudgetApiException(error: unknown): unknown {
   if (error instanceof BudgetVersionNotEditableError) {
     return refuse(HttpStatus.CONFLICT, 'BUDGET.VERSION_NOT_EDITABLE', error.message, { state: error.state });
   }
+  if (error instanceof BudgetVersionNotAwaitingIssueError) {
+    return refuse(HttpStatus.CONFLICT, 'BUDGET_VERSION.NOT_AWAITING_ISSUE', error.message, {
+      versionId: error.versionId,
+      state: error.state,
+    });
+  }
   if (error instanceof BudgetVersionInFlightError) {
     return refuse(
       HttpStatus.CONFLICT,
@@ -332,7 +339,6 @@ export const BUDGET_ERROR_EXAMPLES = {
   CYCLE_NOT_OPEN: example(new BudgetCycleNotOpenError(2027)),
   CYCLE_NOT_LOCKED: example(new BudgetCycleNotLockedError(2027)),
   CURRENCY_NOT_REPORTING: example(new BudgetCurrencyError('USD', 'VND')),
-  RESERVE_REASON_REQUIRED: example(new BudgetReasonRequiredError('RESERVE')),
   // Not shown yet: two writers at once answer the same code with the message given for the unique index above.
   PROPOSAL_ALREADY_OPEN: example(new BudgetProposalOpenError('<proposal-id>')),
   PROPOSAL_CANNOT_WITHDRAW: example(new BudgetProposalStateError('WITHDRAW', 'REVIEWED')),
@@ -340,6 +346,7 @@ export const BUDGET_ERROR_EXAMPLES = {
   PROPOSAL_CANNOT_RESUBMIT: example(new BudgetProposalStateError('RESUBMIT', 'SUBMITTED')),
   PROPOSAL_NOT_SUBMITTED: example(new BudgetProposalStateError('REVIEW', 'WITHDRAWN')),
   VERSION_NOT_EDITABLE: example(new BudgetVersionNotEditableError('SENT')),
+  VERSION_NOT_AWAITING_ISSUE: example(new BudgetVersionNotAwaitingIssueError('<version-id>', 'SENT')),
   VERSION_IN_FLIGHT: example(new BudgetVersionInFlightError('<version-id>')),
   CURRENT_EXISTS: example(new BudgetCurrentExistsError('<version-id>')),
   ADJUSTMENT_REASON_REQUIRED: example(new BudgetReasonRequiredError('ADJUSTMENT')),

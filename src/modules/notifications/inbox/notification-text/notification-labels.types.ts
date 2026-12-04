@@ -28,6 +28,10 @@ export const SHARED_LABELS = {
       en: 'the department has no approved budget for this year',
     },
     OVER_RESERVE: { vi: 'vượt cả quỹ dự phòng', en: 'it exceeds even the reserve' },
+    RESERVE_DRAW_OVER_CAP: {
+      vi: 'phần lấy từ dự phòng vượt 20 % dự phòng của phòng',
+      en: 'the part taken from the reserve is over 20 % of the department reserve',
+    },
     PRICE_MISSING: { vi: 'chưa có giá để kiểm', en: 'there is no price to check against' },
   },
   eventKind: {
@@ -75,6 +79,12 @@ const ADJUSTMENT_KIND: LabelTable = {
   TRANSFER: { vi: 'chuyển ngân sách giữa hai Cost Center', en: 'transfer' },
   RETURN: { vi: 'hoàn trả ngân sách', en: 'return' },
   CEILING_REDUCTION: { vi: 'giảm trần ngân sách năm', en: 'ceiling reduction' },
+};
+
+/** `BUDGET_ADJUSTMENT_REQUEST_SUBMITTED` and `_ANSWERED` name the direction of a proposal the same way. */
+const ADJUSTMENT_DIRECTION: LabelTable = {
+  GIVE: { vi: 'chuyển bớt', en: 'give' },
+  ASK: { vi: 'nhận thêm', en: 'receive' },
 };
 
 /** `REVOCATION_UPCOMING` and `REVOCATION_CANCELLED` name the source of a revocation the same way. */
@@ -273,10 +283,11 @@ export const CODE_LABELS = {
   },
   BUDGET_VERSION_DECIDED: {
     decision: {
-      APPROVED: { vi: 'phê duyệt', en: 'approved' },
+      // An approval does not make the budget current any more: Finance issues it (budget-review-v2 R5).
+      APPROVED: { vi: 'phê duyệt, chờ Finance ban hành', en: 'approved and waits for Finance to issue it' },
       REJECTED: { vi: 'từ chối', en: 'rejected' },
       CHANGES_REQUESTED: { vi: 'yêu cầu xem lại', en: 'sent back for changes' },
-      APPROVE: { vi: 'phê duyệt', en: 'approved' },
+      APPROVE: { vi: 'phê duyệt, chờ Finance ban hành', en: 'approved and waits for Finance to issue it' },
       REJECT: { vi: 'từ chối', en: 'rejected' },
     },
   },
@@ -302,6 +313,14 @@ export const CODE_LABELS = {
       REJECT: { vi: 'từ chối', en: 'rejected' },
       APPROVED: { vi: 'phê duyệt', en: 'approved' },
       REJECTED: { vi: 'từ chối', en: 'rejected' },
+    },
+  },
+  BUDGET_ADJUSTMENT_REQUEST_SUBMITTED: { direction: ADJUSTMENT_DIRECTION },
+  BUDGET_ADJUSTMENT_REQUEST_ANSWERED: {
+    direction: ADJUSTMENT_DIRECTION,
+    answer: {
+      TRANSFERRED: { vi: 'đã được Finance thực hiện chuyển', en: 'was carried out by Finance' },
+      DECLINED: { vi: 'đã bị Finance từ chối', en: 'was declined by Finance' },
     },
   },
   REVOCATION_UPCOMING: { source: REVOCATION_SOURCE },

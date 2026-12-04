@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
-import { AssignmentChainRepo } from '../assignment/assignment-chain.repo';
+import { AssignmentChainRepo } from '../seat-history/assignment-chain.repo';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type {
   HeldSoftware,

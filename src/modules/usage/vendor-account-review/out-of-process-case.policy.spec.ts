@@ -134,7 +134,8 @@ describe('how a case on a company asset is revoked (QĐ-104j, US-13-05 AC-20, AC
 
   it('wants the renewal cancelled and a proof of it, and no money', () => {
     expect(closureRefusal({ ...revoked, renewalCancelled: false })).toBe('REVOKE_EVIDENCE_MISSING');
-    expect(closureRefusal({ ...revoked, documentCount: 0 })).toBe('REVOKE_EVIDENCE_MISSING');
+    expect(closureRefusal({ ...revoked, documentCount: 0 })).toBe('DOCUMENT_MISSING');
+    expect(closureRefusal({ ...revoked, renewalCancelled: false, documentCount: 0 })).toBe('REVOKE_EVIDENCE_MISSING');
     expect(closureRefusal({ ...revoked, amountMinor: 5n })).toBe('RECORD_FIELDS_NOT_ALLOWED');
     expect(closureRefusal({ ...revoked, costCenterChosen: true })).toBe('RECORD_FIELDS_NOT_ALLOWED');
   });

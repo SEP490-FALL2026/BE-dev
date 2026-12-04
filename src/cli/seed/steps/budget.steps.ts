@@ -4,7 +4,14 @@ import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoBudget } from '../fixture/demo-fixture.types';
 import { yesChecklist } from './checklist-kit';
 import { proposalFile, versionFile } from './budget-files';
-import { baseFor, lastClosedMonth, nextYearBaselineAmount, tightBaseFor, tightPlanFor } from './budget-targets';
+import {
+  DEFAULT_RESERVE_PERCENT,
+  baseFor,
+  lastClosedMonth,
+  nextYearBaselineAmount,
+  tightBaseFor,
+  tightPlanFor,
+} from './budget-targets';
 import { subscriptionPrimaryPlan } from './catalog.steps';
 import { uploadBudgetFile } from './file-kit';
 import { financePerson, money } from './finance-kit';
@@ -102,6 +109,29 @@ async function approve(ctx: DemoRunContext, versionId: string) {
   });
 }
 
+/** Finance issues an approved version with the code of its mail (budget-review-v2 R5): it is the current budget from this moment. */
+async function issue(ctx: DemoRunContext, versionId: string) {
+  if (!ctx.accounts.readConfirmationCode) {
+    throw new Error('DemoAccountsPort.readConfirmationCode is required to issue a budget version.');
+  }
+  const finance = await as(ctx, financePerson(ctx));
+  const versionIds = [versionId];
+  const challenge = await ctx.api.call<{ challengeId: string; statement: { version: string } }>(
+    finance,
+    'POST',
+    '/budget-version-issuances/confirmation-challenges',
+    { versionIds },
+  );
+
+  return ctx.api.call(finance, 'POST', '/budget-version-issuances', {
+    versionIds,
+    challengeId: challenge.challengeId,
+    code: await ctx.accounts.readConfirmationCode(challenge.challengeId),
+    statementVersion: challenge.statement.version,
+    statementAccepted: true,
+  });
+}
+
 /**
  * A department with no head sends no `BM-10`: once the cycle is locked Finance builds its version from the baseline (the deadline job writes
  * `BASELINE_NO_HEAD`; the API gives `BASELINE_NO_PROPOSAL`, the same version in every other way, D-14).
@@ -131,13 +161,16 @@ async function prepareTurn(ctx: DemoRunContext, finance: string, plan: YearPlanE
   if (plan.stage === 'PROPOSAL_SUBMITTED') return { done: true, action: null };
   if (proposal.state !== 'SUBMITTED') return { done: false, action: null };
 
+  // The reserve is typed as an amount (budget-lite H1): the share the plan fixes (tight or lit), else the fixture's own, else the seed's.
+  const share = plan.reserve ?? ctx.fixture.budgets.find((entry) => entry.department === plan.department)?.reserve;
+  const reserve = Math.round((Number(plan.base) * (share?.percent ?? DEFAULT_RESERVE_PERCENT)) / 100);
+
   return act(ctx, 'Finance lập phiên bản', () =>
     ctx.api.call(finance, 'POST', '/budget-versions', {
       proposalId: proposal.id,
       base: money(plan.base),
-      ...(plan.reserve
-        ? { reservePercent: plan.reserve.percent, reserveReason: `${tag(ctx, 'RESERVE')} ${plan.reserve.reason}` }
-        : {}),
+      reserve: money(String(reserve)),
+      ...(share ? { reserveReason: `${tag(ctx, 'RESERVE')} ${share.reason}` } : {}),
     }),
   );
 }
@@ -154,6 +187,10 @@ async function versionTurn(
   }
   if (version.state === 'SENT' && stage === 'APPROVED') {
     return act(ctx, 'Người duyệt chi duyệt phiên bản', () => approve(ctx, version.id));
+  }
+  // A move of its own, so that a run that stopped between the decision and the issuing still gets there.
+  if (version.state === 'APPROVED_AWAITING_ISSUE' && stage === 'APPROVED') {
+    return act(ctx, 'Finance ban hành phiên bản', () => issue(ctx, version.id));
   }
   const reached = stage === 'PROPOSAL_SUBMITTED' || version.state === 'APPROVED';
 
@@ -386,7 +423,8 @@ export function budgetSteps(): DemoStep[] {
   return [
     {
       key: 'budget.year',
-      title: 'Ngân sách năm hiện hành của mọi phòng có Cost Center và trưởng phòng (BM-10 → Finance → Người duyệt chi)',
+      title:
+        'Ngân sách năm hiện hành của mọi phòng có Cost Center và trưởng phòng (BM-10 → Finance → Người duyệt chi → Finance ban hành)',
       needs: [
         'budget.cycles',
         'finance.cost-centers',

@@ -316,11 +316,29 @@ export const requestSchema = z.strictObject({
         'REFUSED',
       ]),
       /** Why the request is blocked, every reason that applies; empty unless the stage is `BLOCKED`. */
-      blockedReasons: z.array(z.enum(['PRICE_EXPIRED', 'NO_APPROVED_BUDGET', 'OVER_RESERVE', 'PRICE_MISSING'])).max(3),
+      blockedReasons: z
+        .array(
+          z
+            .enum(['PRICE_EXPIRED', 'NO_APPROVED_BUDGET', 'OVER_RESERVE', 'RESERVE_DRAW_OVER_CAP', 'PRICE_MISSING'])
+            .describe(
+              'RESERVE_DRAW_OVER_CAP: the part taken from the reserve is over 20 % of it. Judged only on the first check of a request (submission, batch; sent again after a return only if it never passed one), never on a decision or a confirmation.',
+            ),
+        )
+        .max(3),
       /** How far over the base (it waits for the reserve to be confirmed) or over the reserve (blocked for that); null otherwise. */
       overBy: moneySchema.nullable(),
       /** What the spending approver wrote when they refused the request. */
       refusalReason: z.string().nullable(),
+      reserveDraw: moneySchema
+        .nullable()
+        .describe(
+          'What the newest first check of the request that took from the reserve took (with the earlier passed items of its ticket), judged against the cap; null when none did. Given on the read of one request to the one who asked, the head, the spending approver and Finance; null to anyone else (an IT Admin never reads a figure of a budget) and in the answer of an action.',
+        ),
+      reserveDrawCap: moneySchema
+        .nullable()
+        .describe(
+          '20 % of the reserve that first check read, rounded down to the minor unit; null when reserveDraw is.',
+        ),
     })
     .nullable(),
   /** The fiscal year the cost is charged to: a provisional year from today until the spend is decided; null for internal software. */

@@ -6,6 +6,8 @@ import type { ProvisioningTaskFrame } from '../provisioning/provisioning-task-fr
 import type { ProvisioningTaskRepo } from '../provisioning/provisioning-task.repo';
 import type { GrantRequestGateHook } from '../public/licensing.extension-points';
 import type { SharedPoolService } from '../shared-pool/shared-pool.service';
+import { requireEvidenceFiles } from '../../../core/evidence/evidence-files.policy';
+import type { CatalogApi } from '../../catalog/public/catalog.api';
 import { SeatPurchaseRouteService } from './seat-purchase-route.service';
 
 const OLD_LINE = '11111111-1111-4111-8111-111111111111';
@@ -150,6 +152,18 @@ describe('SeatPurchaseRouteService line switch (replacesFromLineId, W3-19 Ca 5)'
       } as unknown as GrantRequestGateHook,
       sharedPool,
       { businessToday: jest.fn().mockResolvedValue('2026-11-21') } as unknown as OrganizationReadApi,
+      {
+        attachRequiredEvidence: jest.fn(
+          (_tx: unknown, _actor: unknown, input: { purpose: string; documentIds?: readonly string[] }) => {
+            requireEvidenceFiles(input.documentIds, {
+              field: 'evidenceDocumentIds',
+              purpose: input.purpose,
+              maxFiles: 3,
+            });
+            return Promise.resolve([...(input.documentIds ?? [])]);
+          },
+        ),
+      } as unknown as CatalogApi,
     );
 
     return { tx, service, lockPeriodsAndLines, recordVendor, buyForItems };
@@ -160,6 +174,7 @@ describe('SeatPurchaseRouteService line switch (replacesFromLineId, W3-19 Ca 5)'
 
     const res = await service.purchase(actor, NEW_LINE, {
       purchasedOn: '2026-11-21',
+      evidenceDocumentIds: ['proof'],
       items: [{ requestId: REQ_1, beneficiaryEmployeeId: EMP_1 }],
       replacesFromLineId: OLD_LINE,
     });
@@ -181,11 +196,25 @@ describe('SeatPurchaseRouteService line switch (replacesFromLineId, W3-19 Ca 5)'
     expect(res.changes.map((c) => c.delta)).toEqual([-1, 1]);
   });
 
+  it('requires order confirmation before switching a seat', async () => {
+    const { service, recordVendor, buyForItems } = build(1);
+    await expect(
+      service.purchase(actor, NEW_LINE, {
+        purchasedOn: '2026-11-21',
+        items: [{ requestId: REQ_1, beneficiaryEmployeeId: EMP_1 }],
+        replacesFromLineId: OLD_LINE,
+      }),
+    ).rejects.toMatchObject({ code: 'EVIDENCE_FILE_REQUIRED', purpose: 'SEAT_CHANGE_EVIDENCE' });
+    expect(recordVendor).not.toHaveBeenCalled();
+    expect(buyForItems).not.toHaveBeenCalled();
+  });
+
   it('refuses with SeatLedgerBelowOccupancyError when old line has no free seat', async () => {
     const { service } = build(0);
     await expect(
       service.purchase(actor, NEW_LINE, {
         purchasedOn: '2026-11-21',
+        evidenceDocumentIds: ['proof'],
         items: [{ requestId: REQ_1, beneficiaryEmployeeId: EMP_1 }],
         replacesFromLineId: OLD_LINE,
       }),

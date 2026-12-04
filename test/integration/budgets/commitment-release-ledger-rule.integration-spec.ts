@@ -1,3 +1,4 @@
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
@@ -111,7 +112,17 @@ describe('a commitment goes back once for the transfer of its right, by its own 
     await request(h.server())
       .post(`/api/v1/provisioning-tasks/${opened.taskId}/revocation-completion`)
       .set(h.as(h.it1))
-      .send({ completion: 'ACCOUNT_REMOVED', evidence: 'Removed from the workspace' })
+      .send({
+        evidenceDocumentIds: [
+          await insertPendingEvidence(h.ctx.sql, {
+            organizationId: h.seed.organizationId,
+            appUserId: h.it1.appUserId,
+            purpose: 'PROVISIONING_EVIDENCE',
+          }),
+        ],
+        completion: 'ACCOUNT_REMOVED',
+        evidence: 'Removed from the workspace',
+      })
       .expect(200);
 
     return opened.taskId;

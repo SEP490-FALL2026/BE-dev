@@ -25,7 +25,16 @@ const historyEntrySchema = z.strictObject({
     'ATTACHMENT_ADDED',
     'ATTACHMENT_REMOVED',
   ]),
-  versionState: z.enum(['DRAFT', 'SENT', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'SUPERSEDED', 'EXPIRED']),
+  versionState: z.enum([
+    'DRAFT',
+    'SENT',
+    'APPROVED_AWAITING_ISSUE',
+    'APPROVED',
+    'REJECTED',
+    'CHANGES_REQUESTED',
+    'SUPERSEDED',
+    'EXPIRED',
+  ]),
   position: z.number().int().positive().nullable(),
   lines: z
     .strictObject({

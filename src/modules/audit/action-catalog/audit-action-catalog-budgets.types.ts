@@ -6,24 +6,56 @@ export const BUDGET_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     label: 'Phê duyệt đề nghị điều chỉnh ngân sách',
     module: 'budgets',
     resourceTypes: ['BUDGET_ADJUSTMENT'],
+    // Written only by the decision of an adjustment, which is retired: kept to read the trail of before.
+    exemptFromWriterCheck: true,
   },
   {
     action: 'BUDGET_ADJUSTMENT.CREATED',
     label: 'Tạo đề nghị điều chỉnh ngân sách',
     module: 'budgets',
     resourceTypes: ['BUDGET_ADJUSTMENT'],
+    // Written when Finance asked for an adjustment the spending approver then decided: kept to read the trail of before.
+    exemptFromWriterCheck: true,
   },
   {
     action: 'BUDGET_ADJUSTMENT.PENDING',
     label: 'Đề nghị điều chỉnh ngân sách ở trạng thái chờ duyệt',
     module: 'budgets',
     resourceTypes: ['BUDGET_ADJUSTMENT'],
+    // Written only by the decision of an adjustment, which is retired: kept to read the trail of before.
+    exemptFromWriterCheck: true,
   },
   {
     action: 'BUDGET_ADJUSTMENT.REJECTED',
     label: 'Từ chối đề nghị điều chỉnh ngân sách',
     module: 'budgets',
     resourceTypes: ['BUDGET_ADJUSTMENT'],
+    // Written only by the decision of an adjustment, which is retired: kept to read the trail of before.
+    exemptFromWriterCheck: true,
+  },
+  {
+    action: 'BUDGET_ADJUSTMENT.TRANSFERRED',
+    label: 'Finance chuyển ngân sách giữa hai Cost Center (xác nhận bằng mã email)',
+    module: 'budgets',
+    resourceTypes: ['BUDGET_ADJUSTMENT'],
+  },
+  {
+    action: 'BUDGET_ADJUSTMENT_REQUEST.DECLINED',
+    label: 'Từ chối đề nghị chuyển ngân sách của trưởng phòng',
+    module: 'budgets',
+    resourceTypes: ['BUDGET_ADJUSTMENT_REQUEST'],
+  },
+  {
+    action: 'BUDGET_ADJUSTMENT_REQUEST.SUBMITTED',
+    label: 'Trưởng phòng gửi đề nghị chuyển ngân sách',
+    module: 'budgets',
+    resourceTypes: ['BUDGET_ADJUSTMENT_REQUEST'],
+  },
+  {
+    action: 'BUDGET_ADJUSTMENT_REQUEST.TRANSFERRED',
+    label: 'Chuyển ngân sách theo đề nghị của trưởng phòng',
+    module: 'budgets',
+    resourceTypes: ['BUDGET_ADJUSTMENT_REQUEST'],
   },
   {
     action: 'BUDGET_ATTACHMENT.ATTACHED',
@@ -164,6 +196,12 @@ export const BUDGET_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     resourceTypes: ['BUDGET_VERSION'],
   },
   {
+    action: 'BUDGET_VERSION.ISSUED',
+    label: 'Tài chính ban hành phiên bản ngân sách đã duyệt',
+    module: 'budgets',
+    resourceTypes: ['BUDGET_VERSION'],
+  },
+  {
     action: 'BUDGET_VERSION.CHANGES_REQUESTED',
     label: 'Trả lại phiên bản ngân sách để Tài chính chỉnh sửa',
     module: 'budgets',
@@ -210,5 +248,17 @@ export const BUDGET_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     label: 'Kết chuyển chi phí thuê bao theo tháng vào ngân sách',
     module: 'budgets',
     resourceTypes: ['SUBSCRIPTION'],
+  },
+  {
+    action: 'STOCK_IDLE_TASK.DONE',
+    label: 'Ghi kết quả việc kho chi phí trống',
+    module: 'budgets',
+    resourceTypes: ['STOCK_IDLE_TASK'],
+  },
+  {
+    action: 'STOCK_IDLE_TASK.OPENED',
+    label: 'Mở việc kho do chi phí trống vượt ngưỡng',
+    module: 'budgets',
+    resourceTypes: ['STOCK_IDLE_TASK'],
   },
 ];

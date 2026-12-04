@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { subtractWorkingDays } from '../../src/core/working-days';
 import { BlockMomentSweeper } from '../../src/modules/personnel/departure-deadline/block-moment.job';
+import { insertPendingEvidence } from './evidence-file';
 import type { ApiAccount } from './api-accounts';
 import { SeatRevocationHarness } from './seat-revocation-harness';
 import type { Department, Person } from './request-harness';
@@ -163,6 +164,14 @@ export class OffboardingHarness extends SeatRevocationHarness {
       },
     });
   };
+  evidenceForLock(purpose: 'ACCOUNT_LOCK_EVIDENCE' | 'MAILBOX_LOCK_EVIDENCE', account = this.it1) {
+    return insertPendingEvidence(this.ctx.sql, {
+      organizationId: this.seed.organizationId,
+      appUserId: account.appUserId,
+      purpose,
+    });
+  }
+
   lockAccount = (id: string, body: object, account: ApiAccount = this.it1) =>
     request(this.server()).post(`/api/v1/offboarding-cases/${id}/account-lock`).set(this.as(account)).send(body);
   /** Item (1b) of `BM-08`, the lock of the mailbox for good. */

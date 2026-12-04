@@ -9,6 +9,29 @@ import { ProvisioningEvidenceFilesService } from './provisioning-evidence-files.
 const actor = { appUserId: 'u' } as never;
 const tx = {} as never;
 describe('attach evidence through the public catalog facade', () => {
+  it('requires at least one file when the caller requires evidence', async () => {
+    const attachProvisioningEvidence = jest.fn();
+    const service = attaching({ attachProvisioningEvidence });
+    await expect(
+      service.attach(tx, actor, 'task', [], 'PROVISIONING_EVIDENCE', new Date(), { required: true }),
+    ).rejects.toMatchObject({
+      code: 'EVIDENCE_FILE_REQUIRED',
+      field: 'evidenceDocumentIds',
+      purpose: 'PROVISIONING_EVIDENCE',
+      maxFiles: 3,
+    });
+    expect(attachProvisioningEvidence).not.toHaveBeenCalled();
+  });
+
+  it('rejects too many files before trying to attach them', async () => {
+    const attachProvisioningEvidence = jest.fn();
+    const service = attaching({ attachProvisioningEvidence });
+    await expect(
+      service.attach(tx, actor, 'task', ['a', 'b', 'c', 'd'], 'PROVISIONING_EVIDENCE', new Date(), { required: true }),
+    ).rejects.toMatchObject({ problem: 'TOO_MANY' });
+    expect(attachProvisioningEvidence).not.toHaveBeenCalled();
+  });
+
   it.each([undefined, []])('does not call catalog for %j', async (ids) => {
     const attachProvisioningEvidence = jest.fn();
     const service = attaching({ attachProvisioningEvidence });

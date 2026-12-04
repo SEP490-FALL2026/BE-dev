@@ -5,14 +5,34 @@ import { issueCommands } from './saas-issues.steps';
 describe('SaaS issue scenarios', () => {
   const transition = (to: string) => ({ kind: 'TRANSITION', to });
 
-  it('reports five errors on seats the reporters hold: two new, one in progress, one waiting for the vendor, one resolved', () => {
+  it('reports nine SaaS issues on held seats with the expected states', () => {
     expect(fixture.saasIssues.map(({ key, reporter, plan, end }) => [key, reporter, plan, end])).toEqual([
       ['S01', 'NV-ENG1', 'slack-pro', 'NEW'],
       ['S02', 'NV-DES1', 'figma-professional', 'NEW'],
       ['S03', 'NV-ENG2', 'jira-standard', 'IN_PROGRESS'],
       ['S04', 'NV-FINH', 'figma-professional', 'WAITING_PROVIDER'],
       ['S05', 'NV-ENG3', 'm365-business-standard', 'RESOLVED'],
+      ['S06', 'NV-DES2', 'slack-pro', 'IN_PROGRESS'],
+      ['S07', 'NV-ENG2', 'slack-pro', 'RESOLVED'],
+      ['S08', 'NV-ENG1', 'slack-pro', 'DUPLICATE'],
+      ['S09', 'NV-DES1', 'figma-professional', 'DUPLICATE'],
     ]);
+  });
+
+  it.each([
+    ['S08', 'S01'],
+    ['S09', 'S02'],
+  ])('marks %s as a duplicate of the earlier issue %s for the same reporter and plan', (key, originalKey) => {
+    const duplicate = fixture.saasIssues.find((issue) => issue.key === key)!;
+    const originalIndex = fixture.saasIssues.findIndex((issue) => issue.key === duplicate.duplicateOf);
+    expect(originalIndex).toBeGreaterThanOrEqual(0);
+    expect(originalIndex).toBeLessThan(fixture.saasIssues.indexOf(duplicate));
+    expect(fixture.saasIssues[originalIndex]).toMatchObject({
+      key: originalKey,
+      reporter: duplicate.reporter,
+      plan: duplicate.plan,
+      end: 'NEW',
+    });
   });
 
   it('starts handling before waiting for the provider, and resumes after partial progress', () => {

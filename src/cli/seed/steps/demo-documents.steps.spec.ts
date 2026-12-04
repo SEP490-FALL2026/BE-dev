@@ -3,9 +3,25 @@ import { emptyIds, type DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 as fixture } from '../fixture/shared-demo-v5';
 import { contractBody, invoiceBody, invoiceMove } from './demo-documents.steps';
 import { readPageOf, readingDays } from './invoice-reading-kit';
-import { invoicePdf } from './pdf-builders';
+import { evidencePdf, invoicePdf } from './pdf-builders';
 
 const TODAY = '2026-12-01';
+
+it('builds a small Vietnamese evidence PDF identifying the demo step and what IT recorded', async () => {
+  const pdf = await evidencePdf({
+    marker: 'DEMO',
+    key: 'R01',
+    title: 'Xác nhận cấp quyền',
+    detail: 'Đã xác nhận quyền truy cập.',
+    on: TODAY,
+  });
+  expect(pdf.contentType).toBe('application/pdf');
+  expect(pdf.fileName).toBe('DEMO-R01.pdf');
+  expect(Buffer.from(pdf.bytes).subarray(0, 5).toString()).toBe('%PDF-');
+  expect(pdf.bytes.length).toBeLessThan(50000);
+  expect(pdf.lines.join(' ')).toContain('Đã xác nhận quyền truy cập.');
+  expect(pdf.lines.join(' ')).toContain(TODAY);
+});
 
 function context() {
   const ids = emptyIds();
@@ -33,20 +49,21 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
     expect(fixture.contracts[0].lots).toEqual(['m365-office-stock', 'm365-visio-stock']);
   });
 
-  it('has twelve invoices W8-INV-01…10 and W9-INV-11…12: CONFIRMED 4 (01, 02, 03, 09), SUBMITTED 6 (04, 05, 06, 10, 11, 12), RETURNED 2 (07, 08)', () => {
+  it('has thirteen invoices W8-INV-01…10 and W9-INV-11…13: CONFIRMED 5 (01, 02, 03, 09, 13), SUBMITTED 6 (04, 05, 06, 10, 11, 12), RETURNED 2 (07, 08)', () => {
     const by = (target: string) =>
       fixture.invoices.filter((invoice) => invoice.target === target).map(({ number }) => number);
     expect(fixture.invoices.map(({ number }) => number)).toEqual([
       ...Array.from({ length: 10 }, (_v, index) => `W8-INV-${String(index + 1).padStart(2, '0')}`),
       'W9-INV-11',
       'W9-INV-12',
+      'W9-INV-13',
     ]);
-    expect(by('CONFIRMED')).toEqual(['W8-INV-01', 'W8-INV-02', 'W8-INV-03', 'W8-INV-09']);
+    expect(by('CONFIRMED')).toEqual(['W8-INV-01', 'W8-INV-02', 'W8-INV-03', 'W8-INV-09', 'W9-INV-13']);
     expect(by('SUBMITTED')).toEqual(['W8-INV-04', 'W8-INV-05', 'W8-INV-06', 'W8-INV-10', 'W9-INV-11', 'W9-INV-12']);
     expect(by('RETURNED')).toEqual(['W8-INV-07', 'W8-INV-08']);
   });
 
-  it('has ten invoices the reader reads: eight complete, one unavailable (08), one that cannot be read (03); 09 and 10 are not read', () => {
+  it('has ten invoices the reader reads: eight complete, one unavailable (08), one that cannot be read (03); 09, 10 and 13 are not read', () => {
     const reads = fixture.invoices.filter((invoice) => invoice.reading);
     expect(reads.map(({ number, reading }) => [number, reading!.outcome])).toEqual([
       ['W8-INV-01', 'OK'],
@@ -84,17 +101,17 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
     });
     expect(invoiceBody(context(), by('W9-INV-11'), 'doc')).toMatchObject({
       link: { subscriptionId: 'subscription-zoom' },
-      nonDeductibleTax: { amount: '200000' },
+      nonDeductibleTax: { amount: '240000' },
     });
     expect(invoiceBody(context(), by('W9-INV-12'), 'doc')).toMatchObject({
       link: { subscriptionId: 'subscription-github' },
-      unitPriceOriginal: { amount: '4.00', currency: 'USD' },
+      unitPriceOriginal: { amount: '3.75', currency: 'USD' },
       exchange: {
         currency: 'USD',
         rate: '26350',
         rateDate: '2026-11-30',
         source: 'RATE_TABLE',
-        netOriginal: { amount: '18.50' },
+        netOriginal: { amount: '30.00' },
         cardFeeBp: 0,
       },
     });

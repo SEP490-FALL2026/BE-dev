@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
-import { LicensingApi } from '../../licensing/public/licensing.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { GroupLineClosureService } from '../line-closure/group-line-closure.service';
 import { soleLiveLine } from '../line-closure/group-line-closure.policy';
@@ -16,6 +15,7 @@ import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord, CancellationRefusal } from '../access-request/access-request.types';
 import { checkCancellation, checkTransferCancellation, wasTransferredFrom } from './cancellation.policy';
 import { RequestEndService } from '../request-end/request-end.service';
+import { CancellationEvidenceService } from '../request-end/cancellation-evidence.service';
 import { RequestOutcomeService } from '../outcome/request-outcome.service';
 
 /** Why the IT Admin closes the request: the person it is for left, or was transferred while it was still open. */
@@ -30,6 +30,7 @@ export interface CancellationInput {
   cause: CancellationCause;
   note?: string;
   evidence?: string;
+  evidenceDocumentIds?: string[];
 }
 
 /**
@@ -57,7 +58,7 @@ export class DepartureCancellationService {
     private readonly runner: TransactionRunner,
     private readonly repo: AccessRequestRepo,
     private readonly end: RequestEndService,
-    private readonly licensing: LicensingApi,
+    private readonly grantCancellation: CancellationEvidenceService,
     private readonly organizationReads: OrganizationReadApi,
     private readonly audit: AuditApi,
     private readonly groups: GroupLineClosureService,
@@ -77,28 +78,30 @@ export class DepartureCancellationService {
 
     return this.runner.run(async (tx) => {
       // The task of the grant is locked before the request, as the IT Admin who works the task locks them.
-      await this.licensing.lockGrantOfRequest(tx, requestId);
+      const hasCancelableGrant = await this.grantCancellation.lockGrantOfRequest(tx, requestId);
       const request = await this.repo.lockById(tx, requestId);
       if (!request) throw new AccessRequestNotFoundError();
 
       const refusal = await this.refusal(tx, request, input.cause);
       if (refusal) throw new AccessRequestCancellationRefusedError(refusal);
-      // A task of the grant that is open, in any state, is cancelled for a transfer only on the confirmation of the check with the
-      // vendor: an early answer that is the rule licensing applies to the task (`grantCancelAction`), never a weaker one.
-      if (input.cause === 'BENEFICIARY_TRANSFERRED' && request.state === 'EXECUTING' && input.evidence === undefined) {
-        throw new AccessRequestCancellationRefusedError('EVIDENCE_REQUIRED');
-      }
+      const evidenceDocumentIds = await this.grantCancellation.attach(
+        tx,
+        actor,
+        request.id,
+        hasCancelableGrant,
+        input.cause,
+        input.evidenceDocumentIds,
+      );
 
       const now = new Date();
-      const before = request.state;
-      const grant = await this.licensing.cancelGrantOfRequest(tx, actor, {
+      const grant = await this.grantCancellation.cancelGrantOfRequest(tx, actor, {
         organizationId: request.organizationId,
         requestId: request.id,
         now,
         cause: input.cause,
         ...(input.evidence === undefined ? {} : { evidence: input.evidence }),
+        ...(evidenceDocumentIds.length ? { evidenceDocumentIds } : {}),
       });
-      if (grant.status === 'EVIDENCE_REQUIRED') throw new AccessRequestCancellationRefusedError('EVIDENCE_REQUIRED');
       // The task and the request are both locked, so a task that is done or ended under an open request cannot be seen; refuse it as ended.
       if (grant.status !== 'NO_TASK' && grant.status !== 'CANCELLED') {
         throw new AccessRequestCancellationRefusedError('ALREADY_ENDED');
@@ -106,35 +109,12 @@ export class DepartureCancellationService {
 
       // Only what is not spent goes back to the budget: the part that already became an expense stays (`QĐ-83a`).
       const released = await this.end.close(tx, actor, request, 'REQUEST_CANCELLED', now);
-      const note = input.note?.trim() || null;
-      await this.repo.setCancellation(tx, request.id, {
-        cancelledAt: now,
-        cancelledByEmployeeId: actor.employeeId,
-        cause: input.cause,
-        note,
+      await this.recordClosure(tx, actor, request, input, {
+        now,
+        grant: grant.status === 'CANCELLED' ? grant : null,
+        evidenceDocumentIds,
+        released,
       });
-      await this.audit.record(
-        tx,
-        accessRequestAuditEvent(
-          actor,
-          request.organizationId,
-          'ACCESS_REQUEST.CANCELLED',
-          'ACCESS_REQUEST',
-          request.id,
-          {
-            requestId: request.id,
-            from: before,
-            to: 'CANCELLED',
-            reasonKind: input.cause,
-            cancelledByEmployeeId: actor.employeeId,
-            beneficiaryEmployeeId: request.beneficiaryEmployeeIds[0],
-            taskId: grant.status === 'CANCELLED' ? grant.taskId : null,
-            taskStatusBefore: grant.status === 'CANCELLED' ? grant.taskStatus : null,
-            commitmentsReleased: released.length,
-            releasedMinor: released.reduce((sum, item) => sum + item.releasedMinor, 0n).toString(),
-          },
-        ),
-      );
       await this.outcomes.ended(tx, request, request.beneficiaryEmployeeIds, now);
 
       const record = await this.repo.findById(request.id, tx);
@@ -142,6 +122,43 @@ export class DepartureCancellationService {
 
       return record;
     });
+  }
+
+  private async recordClosure(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    request: AccessRequestRecord,
+    input: CancellationInput,
+    closure: {
+      now: Date;
+      grant: { taskId: string; taskStatus: string } | null;
+      evidenceDocumentIds: string[];
+      released: readonly { releasedMinor: bigint }[];
+    },
+  ): Promise<void> {
+    const { now, grant, evidenceDocumentIds, released } = closure;
+    await this.repo.setCancellation(tx, request.id, {
+      cancelledAt: now,
+      cancelledByEmployeeId: actor.employeeId,
+      cause: input.cause,
+      note: input.note?.trim() || null,
+    });
+    await this.audit.record(
+      tx,
+      accessRequestAuditEvent(actor, request.organizationId, 'ACCESS_REQUEST.CANCELLED', 'ACCESS_REQUEST', request.id, {
+        requestId: request.id,
+        from: request.state,
+        to: 'CANCELLED',
+        reasonKind: input.cause,
+        cancelledByEmployeeId: actor.employeeId,
+        beneficiaryEmployeeId: request.beneficiaryEmployeeIds[0],
+        taskId: grant?.taskId ?? null,
+        taskStatusBefore: grant?.taskStatus ?? null,
+        ...(evidenceDocumentIds.length ? { evidenceDocumentIds } : {}),
+        commitmentsReleased: released.length,
+        releasedMinor: released.reduce((sum, item) => sum + item.releasedMinor, 0n).toString(),
+      }),
+    );
   }
 
   /** The first reason the request is not closed for this cause, read under the lock of the request. */

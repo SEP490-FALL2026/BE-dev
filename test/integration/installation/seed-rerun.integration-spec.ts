@@ -10,6 +10,9 @@ import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
 import type { FetchLike } from '../../../src/cli/seed/demo-api-client';
 import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
+import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
+import { UsageRulesSweeper } from '../../../src/modules/optimization/usage-rules/usage-rules.job';
+import { BudgetReviewSweeper } from '../../../src/modules/budgets/review/budget-review.job';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
 import { PgRelay } from '../../support/pg-relay';
@@ -37,8 +40,9 @@ const EXPECTED_COUNTS = {
     WAITING_CONTROLLED: 3,
     AWAITING_IT_ASSESSMENT: 2,
     IT_REJECTED: 2,
-    AWAITING_SPEND_SUBMISSION: 7,
-    AWAITING_SPEND_DECISION: 3,
+    // budget-lite H2: RC1 and RC3 blocked by the cap of the reserve stay with their head, RC2 waits for the spending approver.
+    AWAITING_SPEND_SUBMISSION: 9,
+    AWAITING_SPEND_DECISION: 4,
     AWAITING_EXECUTION: 5,
     EXECUTING: 2,
     COMPLETED: 11,
@@ -49,21 +53,25 @@ const EXPECTED_COUNTS = {
   },
   groupRequests: { COMPLETED: 1, AWAITING_SPEND_SUBMISSION: 1, AWAITING_SPEND_DECISION: 1 },
   drafts: { GRANT: 2, GROUP_GRANT: 1 },
-  tickets: { tickets: 3, items: 6 },
-  spendQueue: { NONE: 3, USES_RESERVE: 2, BLOCKED: 2 },
+  tickets: { tickets: 4, items: 8 },
+  spendQueue: { NONE: 3, USES_RESERVE: 2, BLOCKED: 4 },
+  blockedByTheReserveCap: 2,
+  // budget-lite H5: the stock tasks of the month that ended, one of the two open past its due day.
+  stockIdleTasks: { OPEN: 2, DONE: 2 },
   overrides: 5,
   revocationsOfTheLeaver: 3,
   retiredApplications: 1,
-  // SBF-11: the supplement waits for the spending approver, the transfer was approved (there is no draft of an adjustment).
-  budgetAdjustments: { PENDING: 1, APPROVED: 1 },
+  // SBF-11 (budget-review-v2): three transfers of the fixture and the two made from the requests of the heads, all approved as made; two requests of each end.
+  budgetAdjustments: { APPROVED: 5 },
+  budgetAdjustmentRequests: { SUBMITTED: 2, TRANSFERRED: 2, DECLINED: 2 },
   devices: 10,
   officeActivations: 4,
   budgetVersionsOfTheYear: { APPROVED: 4 },
   // Owner 02/12/2026 (Y4): the next year holds the BM-10 of the three heads and no version.
   nextYearBudget: { versions: 0, proposals: { SUBMITTED: 3 } },
-  personnelNotices: { PENDING_VERIFICATION: 1, RECORDED: 1, REJECTED: 1 },
+  personnelNotices: { PENDING_VERIFICATION: 2, RECORDED: 1, REJECTED: 1 },
   softwareProposals: { PENDING: 2, ACCEPTED: 2, REJECTED: 1 },
-  saasIssues: { NEW: 2, IN_PROGRESS: 1, WAITING_PROVIDER: 1, RESOLVED: 1 },
+  saasIssues: { NEW: 2, IN_PROGRESS: 2, WAITING_PROVIDER: 1, RESOLVED: 2, DUPLICATE: 2 },
   returns: { AWAITING_REVOCATION: 2, COMPLETED: 1 },
   renewals: { OUTCOME_RECORDED: 1 },
   // SEED-TABLE §6 rows S0–S3 make: the devices by state, the questions of POL-MF1, the reply of R06, the weekly cap, and the floor of the end dates.
@@ -96,11 +104,11 @@ const EXPECTED_COUNTS = {
   seatStates: { ACTIVE: 8, INACTIVE: 5, NO_DATA: 15, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 6, EXCLUDED: 22 },
   vendorAccountReview: { 'COLLECTOR_UNLISTED:OPEN': 1, 'NO_ASSIGNMENT:OPEN': 1, 'UNMATCHED_IDENTITY:OPEN': 1 },
   collectedUsageByTool: { CODEX: 2 },
-  // S4 (SEED-TABLE §3.12, §3.14) + invoice-one-touch S1 (W9-INV-11, W9-INV-12): the contracts, 12 invoices by state, what the simulated reader made of each file, the snapshots kept at confirmation.
+  // S4 (SEED-TABLE §3.12, §3.14) + invoice-one-touch S1 + pre-demo pass 1: 13 invoices; W9-INV-13 deliberately differs in quantity.
   contracts: 5,
-  purchaseInvoices: { CONFIRMED: 4, SUBMITTED: 6, RETURNED: 2 },
+  purchaseInvoices: { CONFIRMED: 5, SUBMITTED: 6, RETURNED: 2 },
   invoiceReadingsByFile: { COMPLETED: 8, FAILED: 1, NOT_READABLE: 1 },
-  invoicesWithSnapshot: 4,
+  invoicesWithSnapshot: 5,
 };
 
 /** At most this many new Requests a person is named in during the week of the seed (the cap of the system is 10, SEED-TABLE §0). */
@@ -133,7 +141,13 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     secretsStdin: true,
   });
   const run = (mode: 'plan' | 'apply', fetch?: FetchLike): Promise<DemoRunOutcome> =>
-    runSeed({ args: args(mode), secrets, accounts: demo.get(DemoAccountsApi), fetch });
+    runSeed({
+      args: args(mode),
+      secrets,
+      accounts: demo.get(DemoAccountsApi),
+      stockTasks: demo.get(LocalDemoStockIdleTaskApi),
+      fetch,
+    });
   const reportOf = (outcome: DemoRunOutcome) => {
     if ('refused' in outcome) throw new Error(`refused: ${outcome.refused}`);
     return outcome.report;
@@ -225,6 +239,13 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
            LEFT JOIN LATERAL (SELECT c.outcome FROM request_budget_checks c WHERE c.request_id = r.id ORDER BY c.number DESC LIMIT 1) o ON true
           WHERE r.state = 'AWAITING_SPEND_SUBMISSION' AND r.type <> 'GROUP_GRANT' GROUP BY 1`,
       ),
+      // The Requests blocked by nothing but the cap of the reserve (budget-lite H2): the amount itself the reserve could hold.
+      blockedByTheReserveCap: await one(
+        `SELECT count(*) AS n FROM access_requests r
+           JOIN LATERAL (SELECT c.block_reasons FROM request_budget_checks c WHERE c.request_id = r.id ORDER BY c.number DESC LIMIT 1) last ON true
+          WHERE last.block_reasons::text = '{RESERVE_DRAW_OVER_CAP}'`,
+      ),
+      stockIdleTasks: await grouped(`SELECT state::text AS k, count(*) AS n FROM stock_idle_tasks GROUP BY 1`),
       overrides: await one(
         `SELECT count(*) AS n FROM audit_events WHERE action = 'ACCESS_REQUEST.CROSS_CHECK_OVERRIDDEN'`,
       ),
@@ -235,6 +256,9 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       ),
       retiredApplications: await one('SELECT count(*) AS n FROM applications WHERE retired_at IS NOT NULL'),
       budgetAdjustments: await grouped(`SELECT state::text AS k, count(*) AS n FROM budget_adjustments GROUP BY 1`),
+      budgetAdjustmentRequests: await grouped(
+        `SELECT state::text AS k, count(*) AS n FROM budget_adjustment_requests GROUP BY 1`,
+      ),
       devices: await one('SELECT count(*) AS n FROM managed_devices'),
       officeActivations: await one('SELECT count(*) AS n FROM device_activations'),
       budgetVersionsOfTheYear: await grouped(
@@ -327,7 +351,12 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     const outboxKeyId = 'test';
     const outboxKey = Buffer.alloc(32, 0x5a).toString('base64');
     ctx = await createHttpTestApp({
-      providerOverrides: [seedStorage.override],
+      // The five-minute sweeps must not rewrite seat snapshots or open stock tasks between seed reruns; the seed still runs the real rules via API.
+      providerOverrides: [
+        seedStorage.override,
+        { token: UsageRulesSweeper, useValue: {} },
+        { token: BudgetReviewSweeper, useValue: {} },
+      ],
       // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
       env: { AI_ANALYSIS_LOOP_ENABLED: '1', OUTBOX_PAYLOAD_KEY_ID: outboxKeyId, OUTBOX_PAYLOAD_KEY: outboxKey },
     });
@@ -423,6 +452,40 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       expect(await datasetCounts()).toEqual(EXPECTED_COUNTS);
     }
   }, 600000);
+
+  it('keeps exactly one deliberate quantity-discrepancy case after signing and reruns, with the one-touch invoices matched', async () => {
+    const deliberate = await ctx.sql.query<{
+      state: string;
+      match_result: string;
+      mismatches: string[];
+      case_state: string;
+    }>(
+      `SELECT i.state::text, i.match_result::text, c.mismatches, c.state::text AS case_state
+         FROM purchase_invoices i JOIN invoice_discrepancy_cases c ON c.purchase_invoice_id = i.id
+        WHERE i.number = $1`,
+      ['W9-INV-13'],
+    );
+    expect(deliberate.rows).toEqual([
+      {
+        state: 'CONFIRMED',
+        match_result: 'PRICE_QUANTITY_EXCEPTION',
+        mismatches: ['QUANTITY', 'EXPECTED_AMOUNT'],
+        case_state: 'OPEN',
+      },
+    ]);
+    const oneTouch = await ctx.sql.query<{ number: string; match_result: string; flags: string[]; cases: number }>(
+      `SELECT i.number, i.match_result::text, i.flags,
+              (SELECT count(*)::int FROM invoice_discrepancy_cases c WHERE c.purchase_invoice_id = i.id) AS cases
+         FROM purchase_invoices i WHERE i.number IN ($1, $2) ORDER BY i.number`,
+      ['W9-INV-11', 'W9-INV-12'],
+    );
+    expect(oneTouch.rows).toHaveLength(2);
+    for (const row of oneTouch.rows) {
+      expect(row.match_result).toBe('MATCHED');
+      expect(row.flags).not.toContain('OVER_APPROVED');
+      expect(row.cases).toBe(0);
+    }
+  });
 
   it('keeps the report of a run whose lock connection broke half-way (the server already released the lock)', async () => {
     relay.delay(0);

@@ -116,12 +116,16 @@ export const NOTICE_TEXT = {
 
 /** The installation with a storage in memory, plus the calls of the register of company machines, the notice and the holder. */
 export class DevicesHarness extends DocumentHarness {
-  private assets = 0;
+  protected override readonly evidencePurposes = ['PROVISIONING_EVIDENCE', 'DEVICE_EVIDENCE'] as const;
+  private writeLifecycle(id: string, operation: string, body: object, account: ApiAccount) {
+    return request(this.server())
+      .post(`/api/v1/devices/${id}/${operation}`)
+      .set(this.as(account))
+      .send(this.evidencePool.withFiles(body, account, 'DEVICE_EVIDENCE'));
+  }
 
-  /**
-   * The enrollment route allows ten exchanges a minute from one address, and every case of a file comes from the same one: the
-   * limit of the route is lifted for the suite, the global limit having been raised already. The limit itself is read off the route.
-   */
+  private assets = 0;
+  /** Lift the enrollment throttle so the suite can make repeated calls from one address. */
   override async start(options: Parameters<DocumentHarness['start']>[0] = {}): Promise<void> {
     await super.start(options);
     await this.ctx.sql.query(`UPDATE departments SET it_admin_employee_id = $2 WHERE id = $1`, [
@@ -131,9 +135,7 @@ export class DevicesHarness extends DocumentHarness {
     const route = Object.getOwnPropertyDescriptor(DeviceEnrollmentController.prototype, 'create')?.value as object;
     Reflect.defineMetadata('THROTTLER:LIMITdefault', 100_000, route);
   }
-
   private adminHeader = () => ({ Authorization: `Bearer ${this.admin}` });
-
   createDevice = (body: object, account: ApiAccount = this.it1) =>
     request(this.server()).post('/api/v1/devices').set(this.as(account)).send(body);
   updateDevice = (id: string, body: object, account: ApiAccount = this.it1) =>
@@ -143,24 +145,25 @@ export class DevicesHarness extends DocumentHarness {
   getDevice = (id: string, account: ApiAccount = this.it1) =>
     request(this.server()).get(`/api/v1/devices/${id}`).set(this.as(account));
   changeHolder = (id: string, holderEmployeeId: string, over: object = {}, account: ApiAccount = this.it1) =>
-    request(this.server())
-      .post(`/api/v1/devices/${id}/holder-changes`)
-      .set(this.as(account))
-      .send({ holderEmployeeId, collectorInstalled: true, softwareRemoval: { outcome: 'REMOVED' }, ...over });
+    this.changeHolderRaw(
+      id,
+      { holderEmployeeId, collectorInstalled: true, softwareRemoval: { outcome: 'REMOVED' }, ...over },
+      account,
+    );
   changeHolderRaw = (id: string, body: object, account: ApiAccount = this.it1) =>
-    request(this.server()).post(`/api/v1/devices/${id}/holder-changes`).set(this.as(account)).send(body);
+    this.writeLifecycle(id, 'holder-changes', body, account);
   returnDevice = (id: string, body: object, account: ApiAccount = this.it1) =>
-    request(this.server()).post(`/api/v1/devices/${id}/returns`).set(this.as(account)).send(body);
+    this.writeLifecycle(id, 'returns', body, account);
   changeCondition = (id: string, body: object, account: ApiAccount = this.it1) =>
-    request(this.server()).post(`/api/v1/devices/${id}/condition-changes`).set(this.as(account)).send(body);
+    this.writeLifecycle(id, 'condition-changes', body, account);
   retire = (id: string, reason = 'The disk failed.', account: ApiAccount = this.it1) =>
-    request(this.server()).post(`/api/v1/devices/${id}/retirements`).set(this.as(account)).send({ reason });
+    this.writeLifecycle(id, 'retirements', { reason }, account);
   retireDevice = (id: string, body: object, account: ApiAccount = this.it1) =>
-    request(this.server()).post(`/api/v1/devices/${id}/retirements`).set(this.as(account)).send(body);
+    this.writeLifecycle(id, 'retirements', body, account);
   replaceDevice = (id: string, body: object, account: ApiAccount = this.it1) =>
-    request(this.server()).post(`/api/v1/devices/${id}/replacements`).set(this.as(account)).send(body);
+    this.writeLifecycle(id, 'replacements', body, account);
   voidDevice = (id: string, reason = 'Duplicate entry', account: ApiAccount = this.it1) =>
-    request(this.server()).post(`/api/v1/devices/${id}/voids`).set(this.as(account)).send({ reason });
+    this.writeLifecycle(id, 'voids', { reason }, account);
   activateDevice = (
     deviceId: string,
     body: { planId: string; licenseKeyId?: string },
@@ -186,7 +189,6 @@ export class DevicesHarness extends DocumentHarness {
       .post(`/api/v1/me/device-registrations/${registrationId}/acknowledgements`)
       .set(this.as(account))
       .send({ noticeVersionId });
-
   requestStop = (account: ApiAccount, registrationId: string, body: object = {}) =>
     request(this.server())
       .post(`/api/v1/me/device-registrations/${registrationId}/stop-requests`)
@@ -196,7 +198,6 @@ export class DevicesHarness extends DocumentHarness {
     request(this.server()).get(`/api/v1/device-stop-requests${query}`).set(this.as(account));
   completeStop = (id: string, account: ApiAccount = this.it1, body: object = {}) =>
     request(this.server()).post(`/api/v1/device-stop-requests/${id}/completion`).set(this.as(account)).send(body);
-
   createCode = (registrationId: string, body: object, account: ApiAccount = this.it1) =>
     request(this.server())
       .post(`/api/v1/device-registrations/${registrationId}/enrollment-codes`)
@@ -223,7 +224,6 @@ export class DevicesHarness extends DocumentHarness {
       .set(this.as(account));
   revokeCredential = (id: string, reason = 'The tool was reinstalled.', account: ApiAccount = this.it1) =>
     request(this.server()).post(`/api/v1/device-credentials/${id}/revocations`).set(this.as(account)).send({ reason });
-
   allowlistPublish = (body: object, account: ApiAccount = this.it1) =>
     request(this.server()).post('/api/v1/collector-allowlist-versions').set(this.as(account)).send(body);
   allowlistEntries = (query = '', account: ApiAccount = this.it1) =>

@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { declareApplication, declarePlan, declareSubscription } from '../../support/builders/catalog.builder';
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import { k1Checklist } from '../../support/k1-checklist';
 
@@ -102,11 +103,7 @@ describe('plan-switch K1 commitment release on revocation completion (AC-14, Pos
       .expect(201);
     const plusTaskId = h.dataOf<{ task: { id: string } }>(plusGrantRes).task.id;
     await request(h.server()).post(`/api/v1/provisioning-tasks/${plusTaskId}/claim`).set(h.as(h.it1)).expect(200);
-    await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${plusTaskId}/complete`)
-      .set(h.as(h.it1))
-      .send({ evidence: 'Granted K1 Plus', k1Checklist: k1Checklist('GRANT') })
-      .expect(200);
+    await h.complete(plusTaskId, { evidence: 'Granted K1 Plus', k1Checklist: k1Checklist('GRANT') }).expect(200);
 
     const { rows: plusSeatRows } = await h.ctx.sql.query<{ id: string }>(
       `SELECT assignment_id AS id FROM provisioning_tasks WHERE request_id = $1 AND kind = 'GRANT' LIMIT 1`,
@@ -155,11 +152,7 @@ describe('plan-switch K1 commitment release on revocation completion (AC-14, Pos
       .expect(201);
     const teamTaskId = h.dataOf<{ task: { id: string } }>(teamGrantRes).task.id;
     await request(h.server()).post(`/api/v1/provisioning-tasks/${teamTaskId}/claim`).set(h.as(h.it1)).expect(200);
-    await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${teamTaskId}/complete`)
-      .set(h.as(h.it1))
-      .send({ evidence: 'Granted Team for plan switch' })
-      .expect(200);
+    await h.complete(teamTaskId, { evidence: 'Granted Team for plan switch' }).expect(200);
 
     // 4. Complete the auto-opened PLAN_SWITCH revocation through the real route.
     const { rows: revRows } = await h.ctx.sql.query<{ id: string }>(
@@ -180,6 +173,7 @@ describe('plan-switch K1 commitment release on revocation completion (AC-14, Pos
       .send({
         completion: 'RENEWAL_CANCELLED',
         evidence: 'Cancelled K1 auto-renewal after plan switch',
+        evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, h.it1)],
         paidThroughOn,
         accessState: 'UNTIL_PAID_END',
         k1Checklist: k1Checklist('STILL_EMPLOYED'),

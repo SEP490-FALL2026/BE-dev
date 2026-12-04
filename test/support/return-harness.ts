@@ -67,7 +67,7 @@ export class ReturnHarness extends SpendHarness {
     request(this.server())
       .post(`/api/v1/provisioning-tasks/${id}/revocation-completion`)
       .set(this.as(account))
-      .send(body);
+      .send(this.evidencePool.withFiles(body, account, 'PROVISIONING_EVIDENCE'));
 
   /** The day `days` from today in the calendar of the organization. */
   inDays = (days: number): string => {

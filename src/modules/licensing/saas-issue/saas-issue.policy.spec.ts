@@ -64,14 +64,14 @@ describe('the state graph of a SaaS issue (US-07-11)', () => {
   });
 
   it.each([
-    ['a move off the graph', 'NEW', 'RESOLVED', null, null, 'INVALID_TRANSITION'],
-    ['no result to resolve (AC-2)', 'IN_PROGRESS', 'RESOLVED', null, null, 'RESOLUTION_REQUIRED'],
-    ['a result to resolve', 'IN_PROGRESS', 'RESOLVED', null, 'resent the invitation', null],
-    ['no question to wait for the reporter (AC-4)', 'IN_PROGRESS', 'WAITING_REPORTER', null, null, 'MESSAGE_REQUIRED'],
-    ['a question to wait for the reporter', 'IN_PROGRESS', 'WAITING_REPORTER', 'Which account?', null, null],
-    ['waiting for the vendor needs no text (AC-3)', 'IN_PROGRESS', 'WAITING_PROVIDER', null, null, null],
-  ] as const)('%s', (_name, from, to, message, resolution, expected) => {
-    expect(transitionProblem({ from, to, message, resolution })).toBe(expected);
+    ['a move off the graph', 'NEW', 'RESOLVED', null, 'INVALID_TRANSITION'],
+    ['resolving with no accompanying message (AC-2)', 'IN_PROGRESS', 'RESOLVED', null, null],
+    ['resolving with an accompanying message', 'IN_PROGRESS', 'RESOLVED', 'resent the invitation', null],
+    ['no question to wait for the reporter (AC-4)', 'IN_PROGRESS', 'WAITING_REPORTER', null, 'MESSAGE_REQUIRED'],
+    ['a question to wait for the reporter', 'IN_PROGRESS', 'WAITING_REPORTER', 'Which account?', null],
+    ['waiting for the vendor needs no text (AC-3)', 'IN_PROGRESS', 'WAITING_PROVIDER', null, null],
+  ] as const)('%s', (_name, from, to, message, expected) => {
+    expect(transitionProblem({ from, to, message })).toBe(expected);
   });
 });
 

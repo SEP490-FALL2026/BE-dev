@@ -519,6 +519,24 @@ enum DocumentPurpose {
   COST_STATEMENT
   PROVISIONING_EVIDENCE
   ACCESS_CUT_EVIDENCE
+  CANCELLATION_EVIDENCE
+  ACCOUNT_LOCK_EVIDENCE
+  MAILBOX_LOCK_EVIDENCE
+  RENEWAL_EVIDENCE
+  DEVICE_EVIDENCE
+  SAAS_ISSUE_EVIDENCE
+  LICENSE_KEY_EVIDENCE
+  SEAT_CHANGE_EVIDENCE
+}
+
+enum EvidenceOwnerKind {
+  ACCESS_REQUEST
+  OFFBOARDING_CASE
+  SUBSCRIPTION_RENEWAL
+  MANAGED_DEVICE
+  SAAS_ISSUE
+  LICENSE_KEY
+  SUBSCRIPTION_LINE
 }
 
 enum DocumentStatus {
@@ -602,6 +620,8 @@ model DocumentAttachment {
   // The proof of payment a case outside the process (`SBF-07a`) was closed with belongs to it (RC-2): a value, not a foreign key.
   outOfProcessCaseId  String?         @map("out_of_process_case_id") @db.Uuid
   provisioningTaskId  String?         @map("provisioning_task_id") @db.Uuid
+  evidenceOwnerKind   EvidenceOwnerKind? @map("evidence_owner_kind")
+  evidenceOwnerId     String?         @map("evidence_owner_id") @db.Uuid
   attachedAt          DateTime?       @map("attached_at") @db.Timestamptz(3)
   createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -612,6 +632,7 @@ model DocumentAttachment {
   @@index([purchaseInvoiceId])
   @@index([outOfProcessCaseId])
   @@index([provisioningTaskId])
+  @@index([evidenceOwnerKind, evidenceOwnerId, attachedAt], map: "document_attachments_evidence_owner_idx")
   @@index([uploadedByAppUserId, status])
   @@map("document_attachments")
 }

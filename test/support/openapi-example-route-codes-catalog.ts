@@ -112,6 +112,12 @@ export const ROUTE_ERROR_CODES_CATALOG: Readonly<Record<string, Partial<Record<R
     documentLink: {
       '404': ['DOCUMENT.NOT_FOUND'],
     },
+    evidenceFileLink: {
+      '404': ['EVIDENCE_FILE.NOT_FOUND'],
+    },
+    evidenceFileList: {
+      '404': ['EVIDENCE_FILE.NOT_FOUND'],
+    },
     functionalGroupCreate: {
       '409': ['FUNCTIONAL_GROUP.NAME_TAKEN'],
       '422': ['FUNCTIONAL_GROUP.NAME_INVALID'],

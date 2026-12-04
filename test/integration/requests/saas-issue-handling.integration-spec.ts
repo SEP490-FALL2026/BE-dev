@@ -1,3 +1,4 @@
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { randomUUID } from 'node:crypto';
 import type { ApiAccount } from '../../support/api-accounts';
 import type { Person } from '../../support/request-harness';
@@ -86,18 +87,45 @@ describe('handling a report of an error in a SaaS right (integration, real Postg
     expect(entries[1].body).toBe('The invitation was sent again.');
   });
 
-  it('refuses to resolve without a result and saves nothing (US-07-11 AC-2)', async () => {
-    const { issue } = await fresh();
+  it('requires evidence to resolve and allows the reporter to read a file without a resolution note (US-07-11 AC-2)', async () => {
+    const { issue, member } = await fresh();
     await moved(issue.id, { to: 'IN_PROGRESS' });
     const entriesBefore = await h.count('saas_issue_entries');
 
     for (const body of [{ to: 'RESOLVED' }, { to: 'RESOLVED', resolution: '   ' }]) {
-      refused(await h.moveIssue(issue.id, body), 422, 'SAAS_ISSUE.RESOLUTION_REQUIRED');
+      const response = await h.moveIssue(issue.id, { ...body, evidenceDocumentIds: [] });
+      refused(response, 422, 'EVIDENCE_FILE_REQUIRED');
+      expect(h.detailsOf(response)).toEqual({
+        field: 'evidenceDocumentIds',
+        purpose: 'SAAS_ISSUE_EVIDENCE',
+        maxFiles: 3,
+      });
     }
 
     expect(await h.issueRow(issue.id)).toMatchObject({ state: 'IN_PROGRESS', resolution: null, reopen_until: null });
     expect(await h.count('saas_issue_entries')).toBe(entriesBefore);
     expect(await h.issueEvents('SAAS_ISSUE.RESOLVED', issue.id)).toEqual([]);
+    const wrongPurpose = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'DEVICE_EVIDENCE',
+    });
+    const mismatched = await h.moveIssue(issue.id, { to: 'RESOLVED', evidenceDocumentIds: [wrongPurpose] });
+    refused(mismatched, 422, 'EVIDENCE_FILE_INVALID');
+    expect(h.detailsOf(mismatched)).toEqual({ problem: 'PURPOSE_MISMATCH' });
+    const documentId = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'SAAS_ISSUE_EVIDENCE',
+    });
+    expect(await moved(issue.id, { to: 'RESOLVED', evidenceDocumentIds: [documentId] })).toMatchObject({
+      state: 'RESOLVED',
+      resolution: null,
+    });
+    const response = await h.issueEvidence(issue.id, member.account).expect(200);
+    expect(h.dataOf<{ items: Array<{ id: string }> }>(response).items).toMatchObject([{ id: documentId }]);
+    const { member: anotherReporter } = await fresh();
+    await h.issueEvidence(issue.id, anotherReporter.account).expect(404);
   });
 
   it('keeps the vendor ticket as it was typed, with no sign that anything was sent (US-07-11 AC-3)', async () => {
@@ -176,9 +204,17 @@ describe('handling a report of an error in a SaaS right (integration, real Postg
     const { member, issue: p2 } = await fresh();
     const entriesBefore = await h.count('saas_issue_entries');
 
-    refused(await h.duplicateIssue(p2.id, { ofIssueId: p1.id }), 422, 'VALIDATION_ERROR');
+    refused(
+      await h.duplicateIssue(p2.id, { ofIssueId: p1.id, evidenceDocumentIds: [] }),
+      422,
+      'EVIDENCE_FILE_REQUIRED',
+    );
     refused(await h.duplicateIssue(p2.id, { reason: 'Same sign-in error' }), 422, 'VALIDATION_ERROR');
-    refused(await h.duplicateIssue(p2.id, { ofIssueId: p1.id, reason: '  ' }), 422, 'SAAS_ISSUE.REASON_REQUIRED');
+    refused(
+      await h.duplicateIssue(p2.id, { ofIssueId: p1.id, reason: '  ', evidenceDocumentIds: [] }),
+      422,
+      'EVIDENCE_FILE_REQUIRED',
+    );
     refused(
       await h.duplicateIssue(p2.id, { ofIssueId: p2.id, reason: 'Itself' }),
       422,

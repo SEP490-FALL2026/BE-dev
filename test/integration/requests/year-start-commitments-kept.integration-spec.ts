@@ -1,5 +1,6 @@
 import { YearStartCommitmentsService } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.service';
 import { GroupHarness, type Colleague } from '../../support/group-harness';
+import { k1Checklist } from '../../support/k1-checklist';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import type { Unit } from '../../support/spend-harness';
 
@@ -309,6 +310,24 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
     await passOn();
 
     expect((await rows(id)).map((row) => row.amount_minor)).toEqual([String(3 * 650_000)]);
+  });
+
+  it('commits the January rolling month of a granted K1 seat with no saved amount', async () => {
+    const u = await unit();
+    const { subscription, plan } = await planAt('K1', 600_000);
+    const id = await approvedOn(u, plan, 3, `${h.year}-11-16`);
+    const task = h.dataOf<{ task: { id: string } }>(
+      await h.grantLine({ requestId: id, subscriptionId: subscription }, h.it1).expect(201),
+    ).task;
+    await h.claim(task.id).expect(200);
+    await h.complete(task.id, { k1Checklist: k1Checklist('GRANT', 'Confirmed with the vendor') }).expect(200);
+    await h.ctx.sql.query('UPDATE access_requests SET next_year_amount_minor = NULL WHERE id = $1', [id]);
+
+    await passOn();
+
+    expect(await rows(id)).toEqual([
+      { year: h.next, amount_minor: '600000', origin: 'YEAR_START', seat_monthly_minor: '600000' },
+    ]);
   });
 
   it('non-term-limited request keeps its approval price (100.000/month -> 1.200.000) across both year 1 and year 2 even when catalog price rises to 120.000', async () => {

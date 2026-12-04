@@ -234,9 +234,9 @@ export class LicensingApi {
 
   /**
    * Locks the grant task of a request before the request itself is locked, so the order of locks is the one of the IT Admin
-   * who works the task. Nothing happens for a request that has none.
+   * who works the task. Returns whether IT can cancel the locked task for a departing beneficiary.
    */
-  lockGrantOfRequest(tx: DbTx, requestId: string, employeeId?: string): Promise<void> {
+  lockGrantOfRequest(tx: DbTx, requestId: string, employeeId?: string): Promise<boolean> {
     return this.cancellations.lockGrantOf(tx, requestId, employeeId);
   }
 

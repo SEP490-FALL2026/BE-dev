@@ -35,10 +35,21 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
     open: true,
   },
   budgets: [
-    { department: 'ENG', base: '90000000', note: '[W8] phiên bản APPROVED năm Y' },
+    {
+      department: 'ENG',
+      base: '90000000',
+      reserve: { percent: 7, reason: 'Finance chốt dự phòng theo kế hoạch gia hạn của phòng Kỹ thuật.' },
+      note: '[W8] phiên bản APPROVED năm Y; dự phòng 7 % (số lẻ)',
+    },
     { department: 'DES', base: '52000000', tight: true, note: '[W8] sát mức: dùng dự phòng, có Request bị chặn' },
     { department: 'FIN', base: '14000000', tight: true, note: '[W8] nhỏ: có Request bị chặn' },
-    { department: 'ITO', base: '25000000', light: 'GREEN', note: '[W8] từ baseline (không có trưởng phòng)' },
+    {
+      department: 'ITO',
+      base: '25000000',
+      light: 'GREEN',
+      reserve: { percent: 0, reason: 'Phòng vận hành IT không để dự phòng.' },
+      note: '[W8] từ baseline (không có trưởng phòng); phiên bản không có dự phòng',
+    },
   ],
   // Kỳ Y+1 (Owner 02/12/2026, Y4): mở khi seed, ba trưởng phòng ENG, DES, FIN đã nộp BM-10 (chờ Finance); seed rồi khóa kỳ (`lockBudgetCycle`, hạn nộp lùi về hôm qua)
   // để Finance lập phiên bản và gửi Người duyệt chi ngay trong ngày. Không phiên bản nào, không kỳ Y+2. ITO không có trưởng phòng nên không có BM-10: Finance dựng từ baseline.
@@ -48,16 +59,9 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
     // FIN asks for what its baseline seats cost for a year (`fromBaselineSeats`), so approving next year never shows a negative remaining by construction.
     { department: 'FIN', requestedAmount: '0', base: '0', stage: 'PROPOSAL_SUBMITTED', fromBaselineSeats: true },
   ],
-  // SBF-11 (SEED-TABLE §3.9, ENG and DES): the supplement waits for the spending approver; the transfer was approved. There is no draft of an adjustment
-  // any more (asking sends it), so the row "DRAFT" of the table has no state to stand for.
+  // SBF-11 (budget-review-v2): three transfers Finance made with the code of the mail. ENG has the room; FIN is tight and gives only what its room covers. No department
+  // changed its Cost Center, so none is for that reason. The two transfers made from the requests of the heads are in `budget-adjustment-requests.steps.ts`.
   budgetAdjustments: [
-    {
-      key: 'ADJ-ENG',
-      kind: 'SUPPLEMENT',
-      to: 'ENG',
-      amount: '5000000',
-      reason: 'Bổ sung cho gia hạn Jira và GitHub của phòng Kỹ thuật.',
-    },
     {
       key: 'ADJ-DES',
       kind: 'TRANSFER',
@@ -65,7 +69,22 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
       to: 'DES',
       amount: '5000000',
       reason: 'Chuyển phần Kỹ thuật chưa dùng sang phòng Thiết kế cho gói Adobe.',
-      decision: 'APPROVE',
+    },
+    {
+      key: 'ADJ-FIN',
+      kind: 'TRANSFER',
+      from: 'FIN',
+      to: 'DES',
+      amount: '200000',
+      reason: 'Chuyển phần Tài chính chưa dùng sang phòng Thiết kế cho gói Canva.',
+    },
+    {
+      key: 'ADJ-ENG',
+      kind: 'TRANSFER',
+      from: 'ENG',
+      to: 'FIN',
+      amount: '500000',
+      reason: 'Chuyển từ phòng Kỹ thuật cho công cụ đối soát của phòng Tài chính.',
     },
   ],
   budgetLines: {

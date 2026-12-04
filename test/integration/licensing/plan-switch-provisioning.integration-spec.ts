@@ -4,9 +4,10 @@ import { addWorkingDays } from '../../../src/core/working-days';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
 import { declareApplication, declarePlan, declareSubscription } from '../../support/builders/catalog.builder';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { Department, Person, RequestHarness } from '../../support/request-harness';
 
-const h = new RequestHarness();
+const h = new RequestHarness(24);
 const SYSTEM = { kind: 'SYSTEM' as const, correlationId: randomUUID() };
 const NO_COMM = { personToPersonMessaging: false, callsOrMeetings: false, mailbox: false };
 
@@ -109,8 +110,7 @@ describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () =
     return taskId;
   };
 
-  const completeGrant = (taskId: string, evidence: string) =>
-    request(h.server()).post(`/api/v1/provisioning-tasks/${taskId}/complete`).set(h.as(h.it1)).send({ evidence });
+  const completeGrant = (taskId: string, evidence: string) => h.complete(taskId, { evidence });
 
   const revocationsOf = (assignmentId: string) =>
     h.ctx.sql.query<{ id: string; status: string; due_on: string | null; sources: string[] }>(
@@ -266,15 +266,27 @@ describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () =
       expect([200, 409]).toContain(grantResult.status);
 
       const caseId = h.dataOf<{ id: string }>(departureResult).id;
+      const lockEvidenceId = await insertPendingEvidence(h.ctx.sql, {
+        organizationId: h.seed.organizationId,
+        appUserId: h.it1.appUserId,
+        purpose: 'ACCOUNT_LOCK_EVIDENCE',
+      });
       await request(h.server())
         .post(`/api/v1/offboarding-cases/${caseId}/revocations`)
         .set(h.as(h.it1))
-        .send({ accountLock: { note: `AC-17 lock ${i}` } })
+        .send({ accountLock: { note: `AC-17 lock ${i}`, evidenceDocumentIds: [lockEvidenceId] } })
         .expect(200);
 
       const revTasks = await revocationsOf(oldAssignmentId);
       expect(revTasks.rows).toHaveLength(1);
-      expect(revTasks.rows[0]?.sources).toContain('ABRUPT_DEPARTURE');
+      const [revocation] = revTasks.rows;
+      expect(['CLOSED_FAILED', 'CANCELLED']).not.toContain(revocation.status);
+      expect(revocation.sources).toContain('ABRUPT_DEPARTURE');
+      if (grantResult.status === 200) {
+        expect(revocation.sources).toContain('PLAN_SWITCH');
+      } else {
+        expect(h.codeOf(grantResult)).toBe('PROVISIONING.BENEFICIARY_DEPARTED');
+      }
     }
   }, 120000);
 });

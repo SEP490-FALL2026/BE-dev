@@ -81,11 +81,11 @@ export interface NewEntry {
 /** What a handling or a reopening changes on a report; a field left out stays as it is. */
 export interface IssuePatch {
   state: SaasIssueState;
-  resolution?: string;
+  resolution?: string | null;
   vendorTicketRef?: string;
   linkedWork?: LinkedWork;
   duplicateOfId?: string;
-  duplicateReason?: string;
+  duplicateReason?: string | null;
   resolvedAt?: Date;
   reopenUntil?: BusinessDate;
   closedAt?: Date;

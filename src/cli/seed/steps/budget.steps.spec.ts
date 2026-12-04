@@ -70,17 +70,22 @@ describe('budget.year and budget.next-year (T9b)', () => {
     return posts.find((post) => post.path === '/budget-versions')!.body;
   };
 
-  it('asks Finance for the reserve a tight department needs, with a reason that starts with the tag of the dataset; ENG asks none', async () => {
+  it('types the reserve of a version as an amount: a tight department at its own share, ENG at the share its fixture names, both with a reason that starts with the tag of the dataset (budget-lite H1)', async () => {
     const fin = await run('FIN');
     const plan = tightPlanFor(F, 'FIN', '2026-11-17')!;
 
-    expect(fin).toMatchObject({ proposalId: 'proposal-1', reservePercent: plan.reservePercent });
+    expect(fin).toMatchObject({
+      proposalId: 'proposal-1',
+      reserve: { amount: String(Math.round((plan.base * plan.reservePercent) / 100)) },
+    });
+    expect(fin).not.toHaveProperty('reservePercent');
     expect(String(fin.reserveReason).startsWith('[W8-RESERVE]')).toBe(true);
     expect(fin.base).toEqual({ amount: String(plan.base) });
     const eng = await run('ENG');
 
+    expect(eng).toMatchObject({ reserve: { amount: '6300000' } });
     expect(eng).not.toHaveProperty('reservePercent');
-    expect(eng).not.toHaveProperty('reserveReason');
+    expect(String(eng.reserveReason).startsWith('[W8-RESERVE]')).toBe(true);
   });
 
   it('submits all proposals and drafts across departments while OPEN, locks the cycle once and for good before the drafts are sent, then decides in the cycle that stays locked', async () => {
@@ -92,7 +97,7 @@ describe('budget.year and budget.next-year (T9b)', () => {
     ]);
     let cycleLocked = false;
     const only = { ...F, budgets: [budget('ENG'), budget('DES')] };
-    const call = jest.fn((...[, method, path]: [string, string, string, unknown?]): Promise<unknown> => {
+    const call = jest.fn((...[, method, path, body]: [string, string, string, unknown?]): Promise<unknown> => {
       if (path.startsWith('/budget-proposals?')) {
         return Promise.resolve({
           items: [
@@ -126,7 +131,18 @@ describe('budget.year and budget.next-year (T9b)', () => {
         events.push(`decide:${path}:${cycleLocked ? 'LOCKED' : 'OPEN'}`);
         const id = path.split('/')[2];
         const cc = id === 'ver-ENG' ? 'cc-ENG' : 'cc-DES';
-        versions.set(cc, 'APPROVED');
+        versions.set(cc, 'APPROVED_AWAITING_ISSUE');
+      }
+      // budget-review-v2 R5: Finance issues the approved version with the code of its mail.
+      if (path === '/budget-version-issuances/confirmation-challenges') {
+        const [id] = (body as { versionIds: string[] }).versionIds;
+
+        return Promise.resolve({ challengeId: `challenge-${id}`, statement: { version: 'BV-ISSUE-1' } });
+      }
+      if (method === 'POST' && path === '/budget-version-issuances') {
+        const [id] = (body as { versionIds: string[] }).versionIds;
+        events.push(`issue:${id}`);
+        versions.set(id === 'ver-ENG' ? 'cc-ENG' : 'cc-DES', 'APPROVED');
       }
 
       return Promise.resolve({});
@@ -143,7 +159,7 @@ describe('budget.year and budget.next-year (T9b)', () => {
       today: '2026-11-17',
       mode: 'apply',
       api: { call, signIn: () => Promise.resolve() },
-      accounts: { lockBudgetCycle },
+      accounts: { lockBudgetCycle, readConfirmationCode: () => Promise.resolve('042719') },
       ids: {
         costCenters: new Map([
           ['ENG', 'cc-ENG'],
@@ -162,7 +178,9 @@ describe('budget.year and budget.next-year (T9b)', () => {
       'submit:/budget-versions/ver-ENG/submission:LOCKED',
       'submit:/budget-versions/ver-DES/submission:LOCKED',
       'decide:/budget-versions/ver-ENG/decision:LOCKED',
+      'issue:ver-ENG',
       'decide:/budget-versions/ver-DES/decision:LOCKED',
+      'issue:ver-DES',
     ]);
   });
 
@@ -181,7 +199,11 @@ describe('budget.year and budget.next-year (T9b)', () => {
           return Promise.resolve({ items: [{ id: 'file-1' }], pagination: { totalPages: 1 } });
         if (path === '/budget-cycles/2026') return Promise.resolve({ year: 2026, status: cycleStatus });
         if (method === 'POST' && path.endsWith('/submission')) currentState = 'SENT';
-        if (method === 'POST' && path.endsWith('/decision')) currentState = 'APPROVED';
+        if (method === 'POST' && path.endsWith('/decision')) currentState = 'APPROVED_AWAITING_ISSUE';
+        if (path === '/budget-version-issuances/confirmation-challenges') {
+          return Promise.resolve({ challengeId: 'challenge-1', statement: { version: 'BV-ISSUE-1' } });
+        }
+        if (method === 'POST' && path === '/budget-version-issuances') currentState = 'APPROVED';
 
         return Promise.resolve({});
       });
@@ -204,7 +226,7 @@ describe('budget.year and budget.next-year (T9b)', () => {
       today: '2026-11-17',
       mode: 'apply',
       api: { call: callFor('LOCKED', 'DRAFT'), signIn: () => Promise.resolve() },
-      accounts: { lockBudgetCycle },
+      accounts: { lockBudgetCycle, readConfirmationCode: () => Promise.resolve('042719') },
       ids: { costCenters: new Map([['ENG', 'cc-ENG']]) },
       demoPassword: 'x',
     } as unknown as DemoRunContext);
@@ -340,5 +362,67 @@ describe('budget.year and budget.next-year (T9b)', () => {
     expect(outcome.status).toBe('planned');
     expect(world.posts).toEqual([]);
     expect(world.lockBudgetCycle).not.toHaveBeenCalled();
+  });
+});
+
+describe('the issuing of a version of the year (budget-review-v2 R5)', () => {
+  const yearStep = budgetSteps().find((candidate) => candidate.key === 'budget.year')!;
+  const runFrom = async (state: string) => {
+    let current = state;
+    const posts: { path: string; body?: unknown }[] = [];
+    const call = jest.fn((...[, method, path, body]: [string, string, string, unknown?]): Promise<unknown> => {
+      if (method === 'POST') posts.push({ path, body });
+      if (path.startsWith('/budget-versions?')) {
+        return Promise.resolve({
+          items: [{ id: 'ver-ENG', state: current, number: 1, costCenter: { id: 'cc-ENG' } }],
+          pagination: { totalPages: 1 },
+        });
+      }
+      if (path === '/budget-version-issuances/confirmation-challenges') {
+        return Promise.resolve({ challengeId: 'challenge-1', statement: { version: 'BV-ISSUE-1' } });
+      }
+      if (path === '/budget-version-issuances') current = 'APPROVED';
+
+      return Promise.resolve({});
+    });
+    const readConfirmationCode = jest.fn(() => Promise.resolve('042719'));
+    const outcome = await yearStep.run({
+      fixture: { ...F, budgets: [budget('ENG')] },
+      today: '2026-11-17',
+      mode: 'apply',
+      api: { call, signIn: () => Promise.resolve() },
+      accounts: { lockBudgetCycle: jest.fn(), readConfirmationCode },
+      ids: { costCenters: new Map([['ENG', 'cc-ENG']]) },
+      demoPassword: 'x',
+    } as unknown as DemoRunContext);
+
+    return { outcome, posts, readConfirmationCode };
+  };
+
+  it('issues a version that waits to be issued, with the code of its mail (a run that stopped between the decision and the issuing)', async () => {
+    const { outcome, posts, readConfirmationCode } = await runFrom('APPROVED_AWAITING_ISSUE');
+
+    expect(outcome.status).toBe('done');
+    expect(readConfirmationCode).toHaveBeenCalledWith('challenge-1');
+    expect(posts).toEqual([
+      { path: '/budget-version-issuances/confirmation-challenges', body: { versionIds: ['ver-ENG'] } },
+      {
+        path: '/budget-version-issuances',
+        body: {
+          versionIds: ['ver-ENG'],
+          challengeId: 'challenge-1',
+          code: '042719',
+          statementVersion: 'BV-ISSUE-1',
+          statementAccepted: true,
+        },
+      },
+    ]);
+  });
+
+  it('is present, writing nothing, when the version is already APPROVED', async () => {
+    const { outcome, posts } = await runFrom('APPROVED');
+
+    expect(outcome.status).toBe('present');
+    expect(posts).toEqual([]);
   });
 });

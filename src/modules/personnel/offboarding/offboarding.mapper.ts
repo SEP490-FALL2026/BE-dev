@@ -173,7 +173,7 @@ export function toDetail(
           }
         : null,
     accountLock:
-      record.accountLockAt && record.accountLockByAppUserId && record.accountLockNote !== null
+      record.accountLockAt && record.accountLockByAppUserId
         ? {
             recordedAt: record.accountLockAt.toISOString(),
             recordedByAppUserId: record.accountLockByAppUserId,

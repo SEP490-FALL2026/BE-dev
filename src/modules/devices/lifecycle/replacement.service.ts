@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { readSqlState, TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import { isUniqueViolation } from '../../../infrastructure/database/unique-violation';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { AuditApi } from '../../audit/public/audit.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { LicensingDeviceActivationApi } from '../../licensing/public/licensing-device-activation.api';
 import {
@@ -28,11 +27,11 @@ import {
   DeviceNotUsableError,
   DeviceReplacementNotInStockError,
   DeviceSameDeviceError,
-  DeviceSoftwareRemovalNoteRequiredError,
   DeviceVoidedError,
 } from './lifecycle.errors';
 import { normalizeSoftwareRemoval, requireLifecycleActor, type NormalizedSoftwareRemoval } from './lifecycle.mapper';
-import { judgeReplace, judgeSoftwareRemoval, type SoftwareRemovalInput } from './lifecycle.policy';
+import { judgeReplace, type SoftwareRemovalInput } from './lifecycle.policy';
+import { DeviceEvidenceTrail } from '../evidence/device-evidence-trail.service';
 
 type ActivationRecord = Awaited<ReturnType<LicensingDeviceActivationApi['openOfDevice']>>[number];
 
@@ -46,6 +45,7 @@ export interface DeviceReplacementInput {
   condition: DeviceCondition;
   conditionNote?: string | undefined;
   softwareRemoval: SoftwareRemovalInput;
+  evidenceDocumentIds?: string[];
   collectorInstalled: boolean;
   activations?: readonly DeviceReplacementActivationChoice[] | undefined;
 }
@@ -71,7 +71,7 @@ export class ReplacementService {
     private readonly activations: LicensingDeviceActivationApi,
     private readonly organizationReads: OrganizationReadApi,
     private readonly identity: IdentityAccessApi,
-    private readonly audit: AuditApi,
+    private readonly audit: DeviceEvidenceTrail,
     private readonly runner: TransactionRunner,
   ) {}
 
@@ -124,6 +124,7 @@ export class ReplacementService {
     toMove: readonly ActivationRecord[],
     context: { input: DeviceReplacementInput; today: string; now: Date; bySubstitute: boolean },
   ): Promise<Array<{ activationId: string; overActivationCap: boolean }>> {
+    const evidenceDocumentIds = await this.audit.attach(tx, actor, oldDeviceId, context.input.evidenceDocumentIds);
     await this.receipts.receive(tx, {
       organizationId,
       actor,
@@ -157,6 +158,7 @@ export class ReplacementService {
       bySubstitute: context.bySubstitute,
       replacementRegistrationId: replacementRegistration.id,
       validFrom: context.today,
+      evidenceDocumentIds,
     });
 
     return movedActivations;
@@ -198,10 +200,6 @@ export class ReplacementService {
     const holderDecision = judgeHolder(holder);
     if (holderDecision === 'NOT_FOUND') throw new DeviceHolderNotFoundError();
     if (holderDecision === 'NOT_WORKING') throw new DeviceHolderNotWorkingError();
-    if (judgeSoftwareRemoval({ hasCurrentHolder: true, softwareRemoval: input.softwareRemoval }) === 'NOTE_REQUIRED') {
-      throw new DeviceSoftwareRemovalNoteRequiredError();
-    }
-
     return { oldOpen: oldOpen!, removal: normalizeSoftwareRemoval(input.softwareRemoval) };
   }
 
@@ -342,6 +340,7 @@ export class ReplacementService {
       bySubstitute: boolean;
       replacementRegistrationId: string;
       validFrom: string;
+      evidenceDocumentIds: string[];
     },
   ): Promise<void> {
     await this.audit.record(
@@ -352,6 +351,7 @@ export class ReplacementService {
         holderEmployeeId,
         condition: details.input.condition,
         conditionNote: details.input.conditionNote ?? null,
+        evidenceDocumentIds: details.evidenceDocumentIds,
         softwareRemoval: details.removal,
         collectorInstalled: details.input.collectorInstalled,
         movedCount: details.movedCount,

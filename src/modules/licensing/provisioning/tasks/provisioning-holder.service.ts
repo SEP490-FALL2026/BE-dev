@@ -15,7 +15,7 @@ import {
 } from '../../public/licensing.errors';
 import type { AssignmentHolder, ServiceAccountGrant } from '../../public/licensing.types';
 import { GrantRequestGateHook } from '../../public/licensing.extension-points';
-import { AssignmentChainRepo } from '../../assignment/assignment-chain.repo';
+import { AssignmentChainRepo } from '../../seat-history/assignment-chain.repo';
 import { chooseAccount } from '../provisioning.policy';
 import { beneficiaryGrantRefusal } from './provisioning-grant.policy';
 import { ProvisioningTaskFrame } from '../provisioning-task-frame.service';

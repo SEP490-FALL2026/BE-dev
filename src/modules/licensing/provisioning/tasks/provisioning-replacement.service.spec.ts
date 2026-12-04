@@ -1,6 +1,6 @@
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { SeatTarget } from '../../../catalog/public/catalog.types';
-import type { AssignmentChainRepo } from '../../assignment/assignment-chain.repo';
+import type { AssignmentChainRepo } from '../../seat-history/assignment-chain.repo';
 import type { AssignmentService } from '../../assignment/assignment.service';
 import { AssignmentConflictError } from '../../public/licensing.errors';
 import type { GrantRequestGateHook } from '../../public/licensing.extension-points';

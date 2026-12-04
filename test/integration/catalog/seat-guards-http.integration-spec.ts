@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import request from 'supertest';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { ProvisioningHarness } from '../../support/provisioning-harness';
 
 const h = new ProvisioningHarness();
@@ -68,12 +69,22 @@ describe('the guards of the seats of a subscription over HTTP (integration, real
       )
     ).rows[0];
 
-    return request(h.server()).post(`/api/v1/subscription-lines/${line.id}/seat-corrections`).set(h.as(h.it1)).send({
-      delta,
-      effectiveOn: h.today(),
-      note: 'vendor changed the seats',
-      expectedUpdatedAt: line.updated_at.toISOString(),
-    });
+    return request(h.server())
+      .post(`/api/v1/subscription-lines/${line.id}/seat-corrections`)
+      .set(h.as(h.it1))
+      .send({
+        delta,
+        effectiveOn: h.today(),
+        note: 'vendor changed the seats',
+        evidenceDocumentIds: [
+          await insertPendingEvidence(h.ctx.sql, {
+            organizationId: h.seed.organizationId,
+            appUserId: h.it1.appUserId,
+            purpose: 'SEAT_CHANGE_EVIDENCE',
+          }),
+        ],
+        expectedUpdatedAt: line.updated_at.toISOString(),
+      });
   };
   const seatsOf = async (subscriptionId: string): Promise<number> =>
     Number(
