@@ -460,7 +460,9 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
     const owned = await h.subscription(10, 'K2');
     expect(codeOf(await submitFor(owned, it2, 403))).toBe('PURCHASE_INVOICE.NOT_RESPONSIBLE');
     const previewOf = (account: ApiAccount) =>
-      api('post', '/preview', account).send(form(randomUUID(), { link: { subscriptionId: k2 }, quantity: 10 }));
+      api('post', '/preview', account).send(
+        form(randomUUID(), { link: { subscriptionId: k2 }, servicePeriodMonth: `${h.year}-10`, quantity: 10 }),
+      );
     expect(codeOf(await previewOf(it2).expect(403))).toBe('PURCHASE_INVOICE.NOT_RESPONSIBLE');
     expect(h.dataOf<Preview>(await previewOf(h.it1).expect(200))).toMatchObject({
       label: 'RENEWAL',
