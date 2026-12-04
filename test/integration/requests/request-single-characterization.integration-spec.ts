@@ -71,7 +71,7 @@ describe('single requests on the Wave 3 baseline', () => {
     const monthlyK1 = await h.planOf(await h.subscription(10, 'K1'));
     const cases = [
       [h.form(monthlyK1), w.e1.account, 'TERM_REQUIRED'],
-      [h.form(monthlyK1, { termMonths: 10 }), w.e1.account, 'TERM_MONTHS_OUT_OF_RANGE'],
+      [h.form(monthlyK1, { termMonths: 13 }), w.e1.account, 'TERM_MONTHS_OUT_OF_RANGE'],
       [h.form(accountKey, { termMonths: 1 }), w.e1.account, 'TERM_NOT_ASKED'],
       [h.form(w.plans.miro, { termMonths: null }), intern, 'TERM_LONG_TERM_NOT_ALLOWED'],
       [h.form(w.plans.miro, { termMonths: 1 }), ended, 'TERM_CONTRACT_ENDED'],

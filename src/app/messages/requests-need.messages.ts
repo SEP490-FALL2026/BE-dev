@@ -189,10 +189,10 @@ export const REQUESTS_NEED_ERROR_MESSAGES: Readonly<Record<string, UserMessageEn
     ],
   },
   'ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE': {
-    vi: 'Số tháng sử dụng phải là số nguyên từ 1 đến 9 với gói mua theo tháng, hoặc từ 1 đến 12 với các gói khác.',
-    en: 'The time of use is a whole number of months: 1 to 9 for a monthly plan, or 1 to 12 for others.',
+    vi: 'Số tháng sử dụng phải là số nguyên từ 1 đến 12 với gói mua theo tháng, hoặc từ 1 đến 12 với các gói khác.',
+    en: 'The time of use is a whole number of months: 1 to 12 for a monthly plan, or 1 to 12 for others.',
     rawEnDefaults: [
-      'The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.',
+      'The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.',
     ],
   },
   'ACCESS_REQUEST.TERM_NOT_ASKED': {

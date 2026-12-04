@@ -1,5 +1,6 @@
 import { JsonColumnShapeError } from '../../../infrastructure/database/json-column.errors';
 import { requestPolicyJson } from './access-request.json';
+import { submitBodySchema } from './access-request.dto';
 import {
   CURRENT_POLICY_VERSION,
   RECORDED_AS,
@@ -283,10 +284,17 @@ describe('isOpenStepState', () => {
 });
 
 describe('termDetailsOf', () => {
+  it('accepts twelve whole months at the request boundary and rejects fractional months', () => {
+    const body = { planId: '00000000-0000-4000-8000-000000000001', businessReason: 'Project', termMonths: 12 };
+
+    expect(submitBodySchema.safeParse(body).success).toBe(true);
+    expect(submitBodySchema.safeParse({ ...body, termMonths: 1.5 }).success).toBe(false);
+  });
+
   it.each([
     ['TERM_CONTRACT_ENDED' as const, '2026-10-31' as const, 'K2' as const, { contractEndDate: '2026-10-31' }],
     ['K1_ANNUAL_CONTRACT_TOO_SHORT' as const, '2027-03-31' as const, 'K1' as const, { contractEndDate: '2027-03-31' }],
-    ['TERM_MONTHS_OUT_OF_RANGE' as const, null, 'K1' as const, { maxMonths: 9, provisioningType: 'K1' }],
+    ['TERM_MONTHS_OUT_OF_RANGE' as const, null, 'K1' as const, { maxMonths: 12, provisioningType: 'K1' }],
     ['TERM_MONTHS_OUT_OF_RANGE' as const, null, null, { maxMonths: 12 }],
     ['TERM_REQUIRED' as const, null, null, null],
     ['TERM_NOT_ASKED' as const, null, 'K2' as const, null],
