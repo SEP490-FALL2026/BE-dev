@@ -83,3 +83,30 @@ Hướng giảm rủi ro: 3–4 lane song song không chồng file; contract BE 
 - **#7 MF-5:** F-24 = chỉ tác vụ thu hồi nguồn `GHOST_SEAT`; F-25 = nhắc người đã nhận tác vụ ⟹ IT phụ trách ⟹ mọi IT Admin, 1 lần/tác vụ/ngày LV, không báo Super Admin.
 
 ⟹ Tool-vendor đủ điều kiện viết **SPEC 2.1** (sau khi đi xong gói hóa đơn kỳ, để tách lane/chồng file một lượt).
+
+## Đi qua luồng hóa đơn từng kỳ (Owner 04/12 chiều, `invoice-period-2026-12-04/FLOWS-WALKTHROUGH.md`) — đã chốt hết P-n
+
+Điều phối tự kiểm 3 phát hiện I nặng nhất: F-1 (`subscription-link.service.ts:166-171` — hóa đơn cả kỳ thứ hai qua được), F-2 (`purchase-invoice.repo.ts:326-352`
+không lọc lần mua seat), F-10 (`subscription-period.service.ts:128` `recordedAt = createdAt`) — đúng. Lưu ý: "thông báo hiện có" cho kỳ **không tồn tại** (F-8).
+
+| Mã | Owner chọn |
+| --- | --- |
+| P-1 | Tác vụ **chỉ thuê bao K2** (chu kỳ tháng/quý/năm); K1 giữ cờ; K4 ⟹ P-15 |
+| P-2 | Sinh **đúng ngày thanh toán**, hạn = **ngày làm việc thứ 5** (cùng mốc cờ), không tham số mới |
+| P-3 | Đóng khi có hóa đơn **đã nộp** gắn đúng thuê bao + tháng thuộc kỳ; **bị trả lại ⟹ mở lại**; hóa đơn mua thêm seat **không** đóng (sửa F-2 cho cờ); nhiều dòng ⟹ đóng khi **mọi dòng còn sống** có hóa đơn (sửa F-3 cho cờ) |
+| P-4 | Người nhận = **IT phụ trách thuê bao hiện tại** (đổi người ⟹ tác vụ đi theo, QĐ-118f); không có người dùng được ⟹ tác vụ chờ + báo Super Admin |
+| P-5 | **Sửa F-4 trước demo** (hủy ở điểm điều chỉnh ⟹ không sinh kỳ sau; kỳ đã tới ngày thanh toán giữ tác vụ); **F-5 (gói năm) sau demo** |
+| P-6 | Khi bật: tạo tác vụ (đã quá hạn) cho **mọi kỳ đang bị cờ** + kỳ mới |
+| P-7 | Thông báo **khi mở + khi quá hạn** cho IT phụ trách (lấp `SBF-19` "nhắc IT nộp") |
+| P-8 | Thuê bao _hãng xuất hóa đơn sau_ (Figma): hạn tác vụ **và cờ** = ngày thanh toán **kỳ kế** + 5 ngày LV (gói năm 95 ngày như QĐ-115p) |
+| P-9 | IT **không** đóng tay (chỉ hóa đơn hoặc thuê bao kết thúc đóng) |
+| P-10 | Seed **lùi ngày tạo** 3–4 thuê bao (tiền lệ lùi ngày xếp phòng), đủ tác vụ mở trong hạn / quá hạn / đã đóng / mở lại do bị trả, 2–3 mỗi trạng thái; file seed riêng |
+| P-11 | QĐ mới "tác vụ nộp hóa đơn mỗi kỳ" (sửa câu `QĐ-111x`) + sửa `SBF-19`/`SBF-20`/BRD cùng gói |
+| P-12 | **Chặn** hóa đơn cả kỳ thứ hai cùng thuê bao cùng tháng (`LINE_ALREADY_INVOICED`, đúng `SPEC-B3` N7) |
+| P-14 | **Cờ "ngoài thời hạn"** (không chặn) khi tháng không thuộc kỳ của bản ghi được chọn; so tên hãng sau demo |
+| P-15 | Lô K4 chưa có hóa đơn vào danh sách cờ — **sau demo** |
+| P-16 | 5 ngày LV giữ **hằng số**; QĐ mới ghi rõ (hết mâu thuẫn QĐ-111x / QĐ-115an) |
+| P-17, P-18 | Gói quý / hóa đơn nhiều tháng sau demo; hóa đơn gói năm trên dòng kho giữ theo R-51 |
+| SBF-11a | **Giữ**, chuyển sang PP-3 (cờ lệch số lượng/đơn giá khi nộp hóa đơn); bỏ nhánh chuyển sang hồ sơ ngoài quy trình `SBF-07a` |
+
+⟹ Hai gói đủ điều kiện viết SPEC: tool-vendor **SPEC 2.1 / PLAN 2.1**, hóa đơn kỳ **SPEC 1.0 / PLAN 1.0** (chung một bảng chia lane, không chồng file).
