@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { UsageImportListeners } from '../../../src/modules/usage/public/usage.extension-points';
+import type { ApiAccount } from '../../support/api-accounts';
+import { buildActivatedAccount } from '../../support/builders/account.builder';
 import { InvoiceHarness } from '../../support/invoice-harness';
 
 const h = new InvoiceHarness();
@@ -23,10 +25,16 @@ interface Difference {
 describe('the case outside the process of one account whichever source saw it over PostgreSQL (integration; FX3-03)', () => {
   let applicationId: string;
   let plan: string;
+  let reviewer: ApiAccount;
 
   beforeAll(async () => {
     await h.start();
     await h.withApprover();
+    reviewer = await buildActivatedAccount(h.ctx, h.seed, {
+      code: 'E-IT-IDENTITY-REVIEW',
+      email: 'it-identity-review@acme.vn',
+      role: 'IT_ADMIN',
+    });
     plan = await h.planOf(await h.subscription(20, 'K2'));
     applicationId = (
       await h.ctx.sql.query<{ application_id: string }>(`SELECT application_id FROM plans WHERE id = $1`, [plan])
@@ -38,7 +46,7 @@ describe('the case outside the process of one account whichever source saw it ov
   });
 
   const differences = (method: 'get' | 'post', path: string) =>
-    request(h.server())[method](`/api/v1/vendor-account-discrepancies${path}`).set(h.as(h.it1));
+    request(h.server())[method](`/api/v1/vendor-account-discrepancies${path}`).set(h.as(reviewer));
   /** A report of the vendor was confirmed: the review is made from what the report left, as the confirmation makes it. */
   const confirmed = (importId: string): Promise<void> =>
     h.ctx.app.get(TransactionRunner).run((tx) =>
