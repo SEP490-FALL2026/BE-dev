@@ -428,6 +428,35 @@ describe('invoice span evidence guards', () => {
   });
 
   it.each([
+    [['5', '5', '0'], '10', ['5', '5', '0']],
+    [['0', '0', '0'], '0', ['0', '0', '0']],
+    [['5', '5', '10'], '10', ['5', '5']],
+    [['5', '5', '10'], '20', ['5', '5', '10']],
+    [['5', '5', '10'], null, ['5', '5']],
+  ] as const)(
+    'M-1 removes only a positive aggregate matching known taxTotal: %s, %s',
+    (amounts, taxTotal, expected) => {
+      const reading = mapInvoice(
+        {
+          ...parsed,
+          sourceText: `Tax ${amounts.join(' ')} Tax total ${taxTotal ?? ''}`,
+          header: {
+            ...parsed.header,
+            taxTotal: taxTotal === null ? null : span(taxTotal),
+            taxLines: amounts.map((amount) => ({ label: span('Tax'), rate: null, amount: span(amount) })),
+          },
+          lines: [],
+        },
+        'en',
+        today,
+      );
+      expect(reading.taxLines?.map((line) => line.amount)).toEqual(
+        expected.map((value) => ({ status: 'VERIFIED', value })),
+      );
+    },
+  );
+
+  it.each([
     ['-15.00', '(15.00)', '-15'],
     ['(15.00)', '-15.00', '-15'],
     ['-30.000', '(30.000)', '-30000'],
