@@ -212,3 +212,19 @@ Tổng khuyến nghị: G1 ×10, G2 ×5 (3 của ENG4 đã quyết thu hồi, 2 
 ## 11. Không dựng được qua API (và vì sao)
 
 Chi tiết ở `docs/reviews/redesign-w8-2026-12-01/OVERNIGHT-DECISIONS-w8-seed.md`: R36 (Request Office gắn máy, `PLAN_BOUND_TO_DEVICE`); R46, R47 và `AWAITING_IT_CLOSE` của Request đơn lẻ (chỉ dòng nhóm có trạng thái này); `BASELINE_NO_HEAD` (không API nào ghi, dùng `BASELINE_NO_PROPOSAL`); nguồn usage Slack/Zoom (`COMMUNICATION_APP`); tác vụ `RETRY_SCHEDULED` (chỉ bộ kết nối); gia hạn `PROPOSED`/`DECIDED` (luật cũ); trạng thái điều chỉnh `DRAFT`; phiên bản `CHANGES_REQUESTED` lịch sử của năm hiện hành; đèn kỳ chốt (`demo.budget-reviews` cần cả năm chi tiêu); ca collector STALE; ân hạn **đã hết** của điều chuyển và tác vụ thu hồi quyền cũ của ITO1 (cần job sau ngày làm việc thứ 5). Phần chờ gói tool-vendor: xem §8.
+
+## 12. MF-5 tool-vendor — fixture mới, chờ đo S6
+
+Các số ở §8–§11 phía trên là snapshot trước gói này. Fixture mới có ba bẫy: ITA2·Jira dùng tài khoản máy, DES2·M365 nghỉ dài,
+ITA1·Figma mới cấp 40 ngày; số mua Jira/M365/Figma giữ nguyên. ChatGPT Team thêm FIN1 và DES1, tổng mua 5;
+Members và User leaderboard ghép bốn cửa sổ theo ngày cuối. Ngữ nghĩa Tokens gồm cả Chat vẫn chưa xác minh.
+
+Collector có sáu profile lịch sử: 001 ENG1, 002 ENG2, 006 ITA1, 007 ENGH, 008 DESH (STALE), 009 FIN1.
+DES1 trên 003 và DES3 trên 004 là người dùng Antigravity, nhưng máy tương ứng đang chờ xác nhận/yêu cầu dừng nên chưa gửi.
+Claude và Antigravity mỗi ứng dụng có một gói K1, không thuê bao và không ghế; vì vậy không sinh G1–G4.
+
+Facade chỉ dùng cho seed lùi cửa sổ nhận và phát hành allowlist lịch sử; bản xác nhận HTTP bất biến vẫn mang giờ chạy seed.
+Màn máy có thể cho thấy ngày bắt đầu nhận trước giờ xác nhận. Lượt STALE dở trả `conflict`; phục hồi hiện dùng reset DB demo riêng,
+không tự thay credential để che timestamp cũ. Notice hiện có khác nội dung fixture cũng trả `conflict`.
+
+Chưa xác nhận số đếm/G bằng seed thật. Xem `docs/reviews/tool-vendor-2026-12-02/v2/SEED-RUN.md` cho dự toán ngân sách và mốc chờ.
