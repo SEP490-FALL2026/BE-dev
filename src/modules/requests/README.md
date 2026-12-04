@@ -179,7 +179,7 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
     `AssessmentQueryService` (đọc), `AssessmentService` (lưu), `AssessmentCompletionService`, `AssessmentRejectionService`, qua cổng chung
     `AssessmentGate` (khóa đề xuất, kiểm acting IT Admin của phòng — ngoài ⟹ 403 `ACCESS_REQUEST.ASSESSMENT_NOT_IN_CHARGE`, không có
     hàng chung — người thẩm định, bước của IT Admin); `AssessmentTermFitService` là chỗ duy nhất xét lại số tháng của đề xuất
-    theo kiểu cấp (QĐ-111i; K4 xóa tháng, K1 ngoài 1–9 ⟹ 422 `ASSESSMENT.TERM_NOT_FIT_KIND`): hoàn tất đánh giá dùng kiểu IT kết luận, `catalog-link/` (nối plan còn chép giá tháng của báo giá đã duyệt thành giá tham chiếu của gói `K1`/`K2` chưa có giá, `QĐ-113a`, `monthlyPriceOfQuote`)
+    theo kiểu cấp (QĐ-111i; K4 xóa tháng, K1 ngoài 1–12 ⟹ 422 `ASSESSMENT.TERM_NOT_FIT_KIND`): hoàn tất đánh giá dùng kiểu IT kết luận, `catalog-link/` (nối plan còn chép giá tháng của báo giá đã duyệt thành giá tham chiếu của gói `K1`/`K2` chưa có giá, `QĐ-113a`, `monthlyPriceOfQuote`)
     dùng kiểu của gói được gắn khi khác kiểu đã kết luận; `ProposalService`,
     `need-spend.service.ts`, `internal-registration.service.ts` (đăng ký nội bộ; `internalRegistrationBasis`, `registeredShapeOf`,
     `actsForAssignee` ở `assessment.policy.ts`); `proposal-review/` — `proposals.controller.ts`. Đề xuất rút gọn (case B) cho gói của ứng dụng nội bộ (`INTERNAL`: mọi gói
@@ -220,7 +220,7 @@ cùng cần; phần ghi nằm ở `assessment/assessment.repo.ts`.
     (`renewal-apply.service.ts`, `renewal-request.repo.ts`: duyệt ⟹ mở tác vụ IT `EXTEND` (`requestExtension`), IT hoàn tất ⟹
     `AccessRequestGrantGate.reportExtended` ⟹ `apply` ghi Assignment kế tiếp, BR-MF1-08d). Không còn Request tài khoản dịch vụ (`QĐ-110m`): loại `SERVICE_ACCOUNT` chỉ còn để đọc lịch sử, Request còn mở lúc bỏ đã bị hệ thống hủy với nguyên nhân `SYSTEM_SCOPE_REMOVED`.
     Request tiếp tục chỉ gửi trong cửa sổ `RENEWAL_WINDOW_DAYS` ngày trước ngày kết thúc (422 `RENEWAL_REQUEST.WINDOW_NOT_OPEN`;
-    cửa sổ đã ghi giữ số ngày lúc mở, QĐ-108b); body `extensionMonths` (`K1` 1–9, khác 1–12) hoặc `longTerm: true` (`K2`/`K5`, không cho nhân sự có thời hạn),
+    cửa sổ đã ghi giữ số ngày lúc mở, QĐ-108b); body `extensionMonths` (`K1` 1–12, khác 1–12) hoặc `longTerm: true` (`K2`/`K5`, không cho nhân sự có thời hạn),
     luật `ACCESS_REQUEST.TERM_*` như Request mới (QĐ-111l): kỳ mới bắt đầu ngày sau ngày kết thúc cũ, cắt theo hợp đồng (R-38), tiền theo tháng bắt đầu và
     số năm sau lưu lúc duyệt chi (R-39, R-46); `renewal.newExpectedEndDate` null khi không có ngày kết thúc.
 - **Hóa đơn mua, hồ sơ lệch** (PI-1, PI-2, RC-1)

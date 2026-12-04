@@ -22,6 +22,14 @@ const DRAFT = {
  * Reading a request through `accessRequestGet`: the request when the caller may see it, else the caller's own draft,
  * else the one answer of a request that does not exist. Only a miss reaches for the draft; any other failure is not a miss.
  */
+it('documents the 12-month limit of a monthly-plan request', () => {
+  const responses = Reflect.getMetadata('swagger/apiResponse', AccessRequestsController.prototype.submit) as {
+    422: { description: string };
+  };
+
+  expect(responses[422].description).toContain('1 to 12 months for a plan bought by the month');
+});
+
 describe('AccessRequestsController.get', () => {
   const queries = { get: jest.fn() };
   const drafts = { readOwn: jest.fn() };

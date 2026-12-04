@@ -19,7 +19,7 @@ const answerOf = (error: unknown) => {
 /** `ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE` tells the client the most months the plan takes and the kind of plan (E3a, B3 row 1). */
 describe('ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE details', () => {
   it.each([
-    ['K1', 9],
+    ['K1', 12],
     ['K2', 12],
     ['K5', 12],
   ] as const)('says the most months and the kind for a plan of kind %s', (kind, maxMonths) => {
