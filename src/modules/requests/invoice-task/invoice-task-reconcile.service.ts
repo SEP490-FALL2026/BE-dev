@@ -4,11 +4,7 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import { LicenseLotApi } from '../../catalog/public/license-lot.api';
-import {
-  INVOICE_PERIOD_SOURCE,
-  type InvoicePeriodKey,
-  type InvoicePeriodSource,
-} from './invoice-period-source.types';
+import { INVOICE_PERIOD_SOURCE, type InvoicePeriodKey, type InvoicePeriodSource } from './invoice-period-source.types';
 import { nextState } from './invoice-task.policy';
 import { InvoiceTaskRepo } from './invoice-task.repo';
 import type { InvoiceTaskRow, InvoiceTaskSubjectRef } from './invoice-task.types';

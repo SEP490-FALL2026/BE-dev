@@ -62,7 +62,8 @@ export class InvoiceTaskController {
   @ApiOperation({ operationId: 'invoiceTaskGet', summary: 'Get one periodic invoice submission task' })
   @ApiSuccessResponse(InvoiceTaskResponseDto, {
     message: 'INVOICE_TASK.FETCHED',
-    description: 'Details of one periodic invoice submission task including subject metadata, current assignee, and submitHint.',
+    description:
+      'Details of one periodic invoice submission task including subject metadata, current assignee, and submitHint.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
