@@ -8,7 +8,6 @@ import type { BaselineSubscription } from '../public/catalog.types';
 import { type LivenessFacts } from './pool/subscription-pool.policy';
 import { monthlyPriceOf } from './price/subscription-price.policy';
 import { derivedMonthlyUnitPriceMinor } from './subscription.policy';
-import { listPaidTermsInDb, type PaidTermRow } from './subscription-paid-term.repo';
 import {
   findPricedCyclesInDb,
   findPricedLineOfPlan,
@@ -43,7 +42,22 @@ const WITH_PLAN = {
   },
 } as const;
 type Row = Prisma.SubscriptionGetPayload<{ include: typeof WITH_PLAN }>;
-export type { PaidTermRow };
+/** The columns the payment days of a subscription are worked out from, including line closures (F-4) and invoicedLater (F-7). */
+export type PaidTermRow = Prisma.SubscriptionGetPayload<{
+  select: {
+    id: true;
+    planId: true;
+    responsibleItAdminEmployeeId: true;
+    billingCycle: true;
+    startDate: true;
+    endDate: true;
+    renewalDate: true;
+    autoRenew: true;
+    invoicedLater: true;
+    createdAt: true;
+    lines: { select: { closedOn: true } };
+  };
+}>;
 /** A subscription that runs a period (`QĐ-111o`): not a purchase made once, not a draft, not a period a later one continues. */
 const RUNS_A_PERIOD: Prisma.SubscriptionWhereInput = { kind: 'TERM', status: 'ACTIVE', renewedBy: null };
 
@@ -516,7 +530,27 @@ export class SubscriptionRepo {
    * The subscriptions that run a period and are paid by a cycle from a start day, whose payment days an invoice follows (`PI-2`, `F-4`).
    */
   listPaidTerms(tx?: DbTx): Promise<PaidTermRow[]> {
-    return listPaidTermsInDb(tx ?? this.prisma);
+    return (tx ?? this.prisma).subscription.findMany({
+      where: {
+        ...RUNS_A_PERIOD,
+        startDate: { not: null },
+        billingCycle: { in: ['MONTHLY', 'QUARTERLY', 'ANNUAL'] },
+      },
+      select: {
+        id: true,
+        planId: true,
+        responsibleItAdminEmployeeId: true,
+        billingCycle: true,
+        startDate: true,
+        endDate: true,
+        renewalDate: true,
+        autoRenew: true,
+        invoicedLater: true,
+        createdAt: true,
+        lines: { select: { closedOn: true } },
+      },
+      orderBy: { id: 'asc' },
+    });
   }
 
   private conditionsOf(filter: SubscriptionListScope & { ids?: readonly string[] }): Prisma.SubscriptionWhereInput[] {
