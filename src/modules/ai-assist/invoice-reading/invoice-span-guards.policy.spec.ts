@@ -89,6 +89,115 @@ describe('invoice span evidence guards', () => {
     }
   });
 
+  it.each([
+    'người dùng',
+    'tháng',
+    'năm',
+    'gói',
+    'bộ',
+    'cái',
+    'tài khoản',
+    'giấy phép',
+    'Nguoi dung',
+    'TAI KHOAN',
+    'user',
+    'users',
+    'seat',
+    'seats',
+    'license',
+    'licenses',
+    'month',
+    'months',
+    'year',
+    'years',
+    'hr',
+    'hrs',
+  ])('I-2 accepts only one adjacent invoice unit phrase: %s', (unit) => {
+    for (const suffix of [`${unit} 10`, `10 ${unit}`]) {
+      const reading = mapInvoice(
+        {
+          ...parsed,
+          sourceText: `Consulting ${suffix} 150.00 1500.00`,
+          lines: [
+            {
+              ...parsed.lines[0],
+              description: span('Consulting'),
+              quantity: span('10'),
+              unitPrice: span('150.00'),
+              amount: span('1500.00'),
+              period: null,
+            },
+          ],
+        },
+        'en',
+        today,
+      );
+      expect(reading.lines[0].description).toEqual({ status: 'VERIFIED', value: 'Consulting' });
+    }
+  });
+
+  it.each([
+    [
+      '1 Microsoft 365 Business Standard Người dùng 10 300.000 3.000.000',
+      'Microsoft 365 Business Standard',
+      '10',
+      '300.000',
+      '3.000.000',
+      null,
+      false,
+    ],
+    ['Consulting Dec 2026 10 hrs 150.00 1500.00', 'Consulting', '10', '150.00', '1500.00', 'Dec 2026', false],
+    ['Consulting hrs 10 Dec 2026 150.00 1500.00', 'Consulting', '10', '150.00', '1500.00', 'Dec 2026', false],
+    ['Consulting Dec 2026 10 150.00 1500.00', 'Consulting', '10', '150.00', '1500.00', 'Dec 2026', false],
+    ['Visio Plan 2 2 400.000 800.000', 'Visio Plan', '2', '400.000', '800.000', null, true],
+    [
+      'Microsoft 365 Business Standard Người dùng 10 300.000 3.000.000',
+      'Microsoft 365 Business',
+      '10',
+      '300.000',
+      '3.000.000',
+      null,
+      true,
+    ],
+    ['Zoom Pro Annual user 10 150.00 1500.00', 'Zoom Pro', '10', '150.00', '1500.00', null, true],
+    ['Consulting Dec 2026 10 150.00 1500.00', 'Consulting', '10', '150.00', '1500.00', null, true],
+    ['Consulting Dec 2026 10 150.00 1500.00', 'Consulting', '10', '150.00', '1500.00', 'Nov 2026', true],
+    ['Consulting TBD 10 150.00 1500.00', 'Consulting', '10', '150.00', '1500.00', 'TBD', true],
+    ['Consulting user seat 10 150.00 1500.00', 'Consulting', '10', '150.00', '1500.00', null, true],
+    ['Consulting user 10 seat 150.00 1500.00', 'Consulting', '10', '150.00', '1500.00', null, true],
+    ['Consulting hrs Dec 2026 10 150.00 1500.00', 'Consulting', '10', '150.00', '1500.00', 'Dec 2026', true],
+    ...['hours', 'pro', 'plus', 'phone', 'other', '11'].map(
+      (word) => [`Consulting ${word} 10 150.00 1500.00`, 'Consulting', '10', '150.00', '1500.00', null, true] as const,
+    ),
+  ] as const)(
+    'I-2 excludes only an adjacent unit and verified same-line period: %s',
+    (sourceText, description, quantity, unitPrice, amount, period, ambiguous) => {
+      const reading = mapInvoice(
+        {
+          ...parsed,
+          sourceText,
+          lines: [
+            {
+              ...parsed.lines[0],
+              description: span(description),
+              quantity: span(quantity),
+              unitPrice: span(unitPrice),
+              amount: span(amount),
+              period: period ? span(period) : null,
+            },
+          ],
+        },
+        'en',
+        today,
+      );
+      expect(reading.lines[0].description).toEqual(
+        ambiguous
+          ? { status: 'NEEDS_CHECK', value: description, reason: 'AMBIGUOUS' }
+          : { status: 'VERIFIED', value: description },
+      );
+    },
+  );
+
   it.each(['PDF_TEXT', 'OCR'] as const)(
     'R2 preserves the full golden description before a multiplication sign for %s',
     (source) => {

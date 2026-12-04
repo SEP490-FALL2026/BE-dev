@@ -416,7 +416,30 @@ function firstLineMoney(line: Parsed['lines'][number], source: string, after: nu
   return amounts[0]?.index ?? prices[0]?.index;
 }
 
-function truncatedDescription(line: Parsed['lines'][number], sourceText: string): boolean {
+const INVOICE_UNIT_PHRASES = [
+  'người dùng',
+  'tháng',
+  'năm',
+  'gói',
+  'bộ',
+  'cái',
+  'tài khoản',
+  'giấy phép',
+  'user',
+  'users',
+  'seat',
+  'seats',
+  'license',
+  'licenses',
+  'month',
+  'months',
+  'year',
+  'years',
+  'hr',
+  'hrs',
+].map((phrase) => stripMarks(fold(phrase, true)).split(' '));
+
+function truncatedDescription(line: Parsed['lines'][number], sourceText: string, period: Field): boolean {
   if (!line.description) return false;
   const description = fold(line.description.text.trim(), true);
   if (!description) return false;
@@ -430,9 +453,26 @@ function truncatedDescription(line: Parsed['lines'][number], sourceText: string)
     if (/[\p{L}\p{N}_]/u.test(source[start - 1] ?? '') || /[\p{L}\p{N}_]/u.test(source[end] ?? '')) return true;
     const tokens = contentTokens(source.slice(end, firstMoney));
     const quantity = line.quantity ? tokens.indexOf(fold(line.quantity.text.trim(), true)) : -1;
+    const periodText = period.status === 'VERIFIED' && line.period ? fold(line.period.text.trim(), true) : '';
+    const isPeriod = (remaining: string[]) => remaining.join(' ') === periodText;
     if (quantity >= 0) {
       const multiplication = quantity === tokens.length - 2 && tokens.at(-1) === 'x';
       tokens.splice(quantity, multiplication ? 2 : 1);
+    }
+    if (tokens.length > 0) {
+      if (isPeriod(tokens)) return false;
+      if (
+        quantity >= 0 &&
+        INVOICE_UNIT_PHRASES.some((phrase) =>
+          [quantity - phrase.length, quantity].some(
+            (start) =>
+              start >= 0 &&
+              phrase.every((word, offset) => stripMarks(tokens[start + offset] ?? '') === word) &&
+              isPeriod([...tokens.slice(0, start), ...tokens.slice(start + phrase.length)]),
+          ),
+        )
+      )
+        return false;
     }
     return tokens.length > 0;
   });
@@ -449,7 +489,7 @@ function applyLineEvidence(lines: Line[], parsed: Parsed): void {
     ...parsed.lines.flatMap((line) => [line.unitPrice, line.amount]),
   ];
   for (const [index, line] of lines.entries()) {
-    if (line.description.value !== null && truncatedDescription(parsed.lines[index], parsed.sourceText)) {
+    if (line.description.value !== null && truncatedDescription(parsed.lines[index], parsed.sourceText, line.period)) {
       line.description = checkOf('AMBIGUOUS', line.description.value);
     }
     const text = parsed.lines[index].unitPrice?.text.trim();
