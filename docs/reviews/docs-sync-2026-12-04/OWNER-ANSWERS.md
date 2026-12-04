@@ -34,3 +34,26 @@
 
 - **R-1:** quyền theo vai **thu gọn**, không bỏ hẳn — Super Admin/Người duyệt chi vẫn không gửi Request; IT ghi thẳng quyền theo vai từ kho sẵn có (căn cứ theo vai + audit), bỏ cửa mua seat theo vai và giữ 5 ngày khi thôi vai. `QĐ-121b` *(sau demo)*. Thay M-3 phần "người giữ vai xin qua Request".
 - **R-4:** giữ "sửa ngày vào đã qua không tính lại chi phí/quyền" — vào `QĐ-121c`.
+
+## Điểm giai đoạn 3 (Owner 04/12)
+
+- **OQ-36:** **GH-4 thắng** — phiếu nhiều mục có hai gói trả phí `K1`/`K2` cùng ứng dụng cho cùng người thụ hưởng ⟹ chặn; ngoại lệ thật thì IT tách ứng dụng. Sửa `QĐ-116az`(1), `QĐ-126b`.
+- **OQ-37:** collector **gửi hằng ngày** (Tool demo 17:00), mỗi lô ≤ 7 ngày, gửi lại khi mất mạng; máy chủ giữ bản dựng sau cùng mỗi ngày. Sửa `QĐ-101a`.
+- **OQ-38:** AI điền sẵn toàn bộ thuế in vào **không khấu trừ** và tô kiểm; người nộp/Finance **sửa được** sang *khấu trừ* theo chứng từ. `QĐ-60a` và `QĐ-128a` khớp nhau theo câu này.
+- **Phần dưới Trần chưa phân bổ:** giữ như code — không dùng trong năm (không *Bổ sung*); phòng thiếu thì đề nghị *Chuyển* (`ASK`) từ phòng khác.
+
+## Điểm giai đoạn 4 (Owner 04/12)
+
+- **State machine:** không có mẫu của trường ⟹ vẽ **UML state machine chuẩn** (trạng thái đầu/cuối, nhãn `sự kiện [điều kiện] / hành động`, có nhánh exception), draw.io + PNG, theo phản hồi giáo viên `Requiments/REVIEW 2/review 2.txt` dòng 29-35.
+- **Ngôn ngữ trên hình:** giữ quy ước bộ hiện tại (tên chức năng/hoạt động động từ + đối tượng tiếng Anh theo `QĐ-105d`; mô tả tiếng Việt ở file `.md` kèm).
+
+## Điểm còn mở của giai đoạn 3c (Owner 04/12)
+
+- **Cắt ngân sách giữa năm:** ngoài phạm vi, ghi giới hạn — Trần năm khóa cả năm; cắt giữa năm xử lý ngoài hệ thống hoặc bằng *Chuyển* giữa phòng; Trần mới áp từ phiên bản năm sau. Không code. (Ghi vào sổ/BRD ở lượt audit cuối.)
+- **Request mới cho gói `K1` năm có sẵn:** seed mới **không** tạo gói `K1` năm; chặn Request mới cho gói `K1` năm ⟹ nợ sau demo (backlog).
+
+## Điểm giai đoạn 4–5 (Owner 04/12)
+
+- **US-15-06** (AI diễn giải báo cáo chi phí): **giữ, `DEFERRED` sau demo** (code AI hiện chỉ 3 tính năng).
+- **MF-1 L1 in A3 chữ nhỏ:** báo cáo/slide dùng **L0**; L1 để phụ lục, xem file hoặc in A2 — không vẽ lại.
+- **ERD Logical:** **giữ 1 trang** (chấp nhận hình dày).
