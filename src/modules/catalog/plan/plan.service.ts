@@ -25,6 +25,7 @@ import {
 } from './plan.errors';
 import {
   assertPlanShape,
+  assertK1MonthlyOnly,
   assertPricingModelDerived,
   assertReferenceCommitmentMonths,
   assertReferencePrice,
@@ -177,6 +178,7 @@ export class PlanService {
         assertReferencePrice(plan.provisioningType, referencePrice);
         assertReferenceCommitmentMonths(plan.provisioningType, plan.referenceCommitmentMonths);
         assertDeviceBundledShape(plan.keyBinding, referencePrice, plan.hasAdminConsole);
+        assertK1MonthlyOnly(plan.provisioningType, plan.referenceCommitmentMonths);
 
         const created = await this.plans.insert(tx, plan);
         await this.audit.record(
@@ -239,6 +241,7 @@ export class PlanService {
         assertReferencePrice(next.provisioningType, next.referencePrice);
         assertReferenceCommitmentMonths(next.provisioningType, next.referenceCommitmentMonths);
         assertDeviceBundledShape(next.keyBinding, next.referencePrice, next.hasAdminConsole);
+        assertK1MonthlyOnly(next.provisioningType, next.referenceCommitmentMonths);
         if (
           next.provisioningType !== current.provisioningType &&
           next.provisioningType !== 'K2' &&
