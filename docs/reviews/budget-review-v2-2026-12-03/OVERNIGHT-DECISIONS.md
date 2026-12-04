@@ -56,6 +56,12 @@ Quyết định coder/điều phối tự chọn khi chạy qua đêm, giữ the
 | D-L4-7 | Không thêm entry nested-array cho L4 (gate báo stale)                                                                                                    | —                      | —                   |
 | D-L4-8 | Không sửa flow đỏ có sẵn ở base                                                                                                                          | —                      | xem PROGRESS §Flows |
 
+## Sau review
+
+| Mã    | Quyết định và lý do                                                                                                                                                                                                                                        | Cách lùi           | Owner              |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------ |
+| D-R-3 | R-3 đổi thứ tự so với SPEC §3.0: kiểm chờ 60 s và 5 mã/giờ/việc **trước**, rồi mới trừ hạn mức 20 mã/giờ/tài khoản, để bấm gửi lại sớm không tự khóa Finance. Mã lỗi, hằng số, `retryAfterSeconds` giữ nguyên. OTP ký hóa đơn không đổi (lượt rà soát sau) | revert `882720513` | Owner đồng ý 04/12 |
+
 ## J — ghép (chat điều phối)
 
 | Mã    | Quyết định và lý do                                                                                                                                                       | Cách lùi                                 | Owner                    |

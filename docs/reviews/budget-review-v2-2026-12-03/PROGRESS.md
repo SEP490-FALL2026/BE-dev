@@ -8,7 +8,8 @@ Nhánh tích hợp `feat/budget-review-v2`. Gốc `c19dfbcaa`; đã merge `origi
 | L2 rà soát quý        | `feat/brv2-review` `ae3e483ff`   | `47182139518` xanh                                                                                 | `ffaa309c5`        |
 | L3 _Chuyển_ + đề nghị | `feat/brv2-transfer` `1ed0325d1` | `47185065170` xanh                                                                                 | `e68313106`        |
 | L4 ban hành MF-4      | `feat/brv2-issue` `98013aaad`    | `47188462899` xanh                                                                                 | `a8f8ba4c9`        |
-| J ghép                | tích hợp                         | xem báo cáo `logs-brv2.txt`                                                                        | —                  |
+| J ghép                | tích hợp                         | `47196061440` xanh (8/8) trên `fdf6be06c`                                                          | —                  |
+| R-3 sau review        | `feat/brv2-otp` `882720513`      | `47205322892` xanh                                                                                 | fast-forward       |
 
 ## Flows (`nightly.yml`, không nằm trong `ci.yml`)
 
