@@ -50,7 +50,7 @@ Tài liệu tóm tắt hợp đồng API và điểm cần cập nhật trên FE
     - `fromPaidThroughOn`: `string | null` (chỉ K1)
     - `outcome`: `'REVOKE_AFTER_GRANT' | 'NOTHING_TO_REVOKE' | 'NOT_REVOKED' | null` (có sau khi Request `COMPLETED`)
     - `revocationTaskId`: `string | null`
-  - **Lưu ý phạm vi danh sách (D-7, đang chờ Owner chốt):** Hiện tại `planSwitch` chỉ có trong response chi tiết (`GET /api/v1/access-requests/{id}`) và các response hành động trả về `AccessRequestView`. Các endpoint danh sách (`need-decision-queue`, `spend-approvals`, `grant-queue`, `me/access-requests`) chưa gắn `planSwitch`; FE mở chi tiết Request sẽ thấy đầy đủ khối *"Thay cho gói X (giá …/tháng; đã trả trước tới …)"* và ghi chú IT *"Cấp xong hệ thống tự mở tác vụ thu hồi gói cũ"*.
+  - **D-7 = A (Owner), danh sách: sau demo:** Hiện tại `planSwitch` chỉ có trong response chi tiết (`GET /api/v1/access-requests/{id}`) và các response hành động trả về `AccessRequestView`. Các endpoint danh sách (`need-decision-queue`, `spend-approvals`, `grant-queue`, `me/access-requests`) chưa gắn `planSwitch`; FE mở chi tiết Request sẽ thấy đầy đủ khối *"Thay cho gói X (giá …/tháng; đã trả trước tới …)"* và ghi chú IT *"Cấp xong hệ thống tự mở tác vụ thu hồi gói cũ"*.
 
 ## 3. IT Cấp / Thu hồi & Gia hạn
 

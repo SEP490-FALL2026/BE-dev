@@ -6,6 +6,7 @@
 
 - **GH-4 (Một gói trả phí `K1`/`K2` trên mỗi ứng dụng):** Một nhân viên tại một thời điểm không giữ quá một gói trả phí của cùng một ứng dụng và không mở song song nhiều Request cho các gói trả phí khác nhau của cùng một ứng dụng; không có cờ ngoại lệ (Q-1).
 - **Khai báo "thay cho" (`switchFromAssignmentId`):** Request cá nhân đổi sang gói khác cùng ứng dụng phải chỉ định quyền đang giữ làm nguồn thay thế. Request nhóm không hỗ trợ đổi gói; dòng của người đã giữ gói khác bị từ chối `HOLDS_OTHER_PLAN` (Q-4).
+- **D-6 = A (Owner):** Request tiếp tục gửi lại sau _Trả về_ vẫn kiểm GH-4 theo SPEC 2.2 §3.2.
 - **Kiểm ngân sách:** Kiểm theo toàn bộ chi phí gói mới, không áp công thức trừ ngược gói cũ (Q-2).
 - **Thu hồi quyền cũ sau khi cấp:** Khi tác vụ cấp gói mới hoàn tất, hệ thống tự động đi theo chuỗi tiến (`liveSuccessorOf`) từ quyền nguồn để mở (hoặc gắn thêm nguồn `PLAN_SWITCH` vào) tác vụ thu hồi với hạn `grantedOn + 2 ngày làm việc` (Q-3, Q-8). Nếu Request đổi gói bị hủy/từ chối/rút/thất bại trước khi cấp xong, quyền cũ không bị động tới.
 - **Đổi gói cùng thuê bao (Q-6):** Chưa hỗ trợ đổi tại chỗ trên cùng thuê bao; lệnh cấp trả `409 PROVISIONING.SWITCH_SAME_SUBSCRIPTION`.

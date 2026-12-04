@@ -48,7 +48,7 @@
 | AC-4  | Đạt (unit) | Đích không K1/K2 (vd. K4) ⟹ không dính GH-4 | `plan-switch.policy.spec.ts` |
 | AC-5  | Đạt (unit) | Khai `X` sai (6 reason) ⟹ `422 SWITCH_SOURCE_INVALID` với `reason` tương ứng | `plan-switch-facts.spec.ts`, `has-pending-grant-task.spec.ts` |
 | AC-6  | Đạt        | Cấp xong đổi gói ⟹ 1 tác vụ `REVOKE` `PLAN_SWITCH`, `due_on` = ngày cấp + 2 ngày làm việc, thông báo + Audit `REVOKE_AFTER_GRANT` | `plan-switch-revocation.service.spec.ts`, `plan-switch-provisioning.integration-spec.ts` |
-| AC-7  | Đạt        | Rút / từ chối Request đổi gói ⟹ quyền Plus còn mở, 0 tác vụ thu hồi | `plan-switch-submit.integration-spec.ts` |
+| AC-7  | Đạt        | Từ chối Request đổi gói ⟹ quyền Plus còn mở, 0 tác vụ thu hồi | `plan-switch-submit.integration-spec.ts` |
 | AC-8  | Đạt        | Quyền cũ đã có tác vụ thu hồi sống ⟹ giữ 1 tác vụ, thêm lý do `PLAN_SWITCH` | `plan-switch-revocation.service.spec.ts`, `plan-switch-provisioning.integration-spec.ts` |
 | AC-9  | Đạt (unit) | Quyền cũ đã hết trước khi cấp xong ⟹ `NOTHING_TO_REVOKE`, không mở thu hồi | `plan-switch-revocation.service.spec.ts` |
 | AC-10 | Đạt (unit) | Đổi gói mở ⟹ gia hạn `409 RENEWAL_REQUEST.SWITCH_PENDING`; gia hạn chờ ⟹ đổi gói `409 SWITCH_SOURCE_BUSY RENEWAL_OPEN` | `renewal-switch-pending.service.spec.ts`, `plan-switch.policy.spec.ts` |
