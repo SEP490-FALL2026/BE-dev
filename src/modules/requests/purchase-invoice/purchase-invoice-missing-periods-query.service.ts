@@ -240,12 +240,18 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
         states.set(mapKey, 'NOT_OWED');
         continue;
       }
+      const lines = linesBySub.get(key.subjectId) ?? [];
+      const endsOn =
+        lines.length > 0 && lines.every((line) => line.closedOn !== null)
+          ? lines.reduce<BusinessDate>((max, line) => (line.closedOn! > max ? line.closedOn! : max), lines[0].closedOn!)
+          : null;
       const periods = subscriptionPaymentPeriods({
         billingCycle: sub.billingCycle,
         startDate: sub.startDate,
         endDate: sub.endDate,
         renewalDate: sub.renewalDate,
         autoRenew: sub.autoRenew,
+        endsOn,
         notBefore: sub.startDate,
         until: key.paymentDate,
       });
@@ -257,7 +263,7 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
       const covered = periodCoverage({
         months: coveredMonthsOf(matched),
         invoices: invoicesBySub.get(key.subjectId) ?? [],
-        liveLineIds: liveLineIdsOn(linesBySub.get(key.subjectId) ?? [], key.paymentDate),
+        liveLineIds: liveLineIdsOn(lines, key.paymentDate),
       });
       states.set(mapKey, covered ? 'COVERED' : 'UNPAID');
     }

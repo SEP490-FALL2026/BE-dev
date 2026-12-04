@@ -133,6 +133,8 @@ export interface PaymentScheduleFacts {
   endDate: BusinessDate | null;
   renewalDate: BusinessDate | null;
   autoRenew: boolean;
+  /** Max `closedOn` when the subscription has >=1 line and every line is closed; null otherwise (F-4). */
+  endsOn: BusinessDate | null;
   /** The instant the subscription was recorded: a period paid before it is not one the system answers for. */
   recordedAt: Date;
 }
