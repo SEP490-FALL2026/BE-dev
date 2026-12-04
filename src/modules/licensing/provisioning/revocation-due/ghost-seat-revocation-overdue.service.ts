@@ -60,7 +60,7 @@ export class GhostSeatRevocationOverdueService {
       today,
     );
     const acting = await this.organization.itAdminsActingFor([...new Set(departments.values())], (ids) =>
-      Promise.resolve(ids.filter((id) => usableItAdmins.has(id))),
+      Promise.resolve(new Set(ids.filter((id) => usableItAdmins.has(id)))),
     );
     let told = 0;
     for (const task of tasks) {
