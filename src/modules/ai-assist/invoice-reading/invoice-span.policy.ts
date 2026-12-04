@@ -452,10 +452,11 @@ function truncatedDescription(line: Parsed['lines'][number], sourceText: string,
     const firstMoney = firstLineMoney(line, source, end);
     if (firstMoney === undefined) return false;
     if (/[\p{L}\p{N}_]/u.test(source[start - 1] ?? '') || /[\p{L}\p{N}_]/u.test(source[end] ?? '')) return true;
-    const tokens = contentTokens(source.slice(end, firstMoney));
+    const gap = source.slice(end, firstMoney);
+    const tokens = contentTokens(gap);
     const quantity = line.quantity ? tokens.indexOf(fold(line.quantity.text.trim(), true)) : -1;
     const periodText = period.status === 'VERIFIED' && line.period ? fold(line.period.text.trim(), true) : '';
-    const isPeriod = (remaining: string[]) => remaining.join(' ') === periodText;
+    const isPeriod = (remaining: string[]) => remaining.join(' ') === periodText && gap.includes(periodText);
     if (quantity >= 0) {
       const multiplication = quantity === tokens.length - 2 && tokens.at(-1) === 'x';
       tokens.splice(quantity, multiplication ? 2 : 1);

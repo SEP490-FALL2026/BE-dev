@@ -213,6 +213,33 @@ describe('invoice span evidence guards', () => {
     },
   );
 
+  it('I-2 requires the verified period to occur contiguously in the same description gap', () => {
+    const reading = mapInvoice(
+      {
+        ...parsed,
+        sourceText: 'Consulting Dec 10 hrs 2026 150.00 1500.00\nOther Dec 2026',
+        lines: [
+          {
+            ...parsed.lines[0],
+            description: span('Consulting'),
+            quantity: span('10'),
+            unitPrice: span('150.00'),
+            amount: span('1500.00'),
+            period: span('Dec 2026'),
+          },
+        ],
+      },
+      'en',
+      today,
+    );
+    expect(reading.lines[0].period).toEqual({ status: 'VERIFIED', value: '2026-12' });
+    expect(reading.lines[0].description).toEqual({
+      status: 'NEEDS_CHECK',
+      value: 'Consulting',
+      reason: 'AMBIGUOUS',
+    });
+  });
+
   it.each([
     ['VNĐ', 'Team Plan', false],
     ['đ', 'Team Plan', false],
