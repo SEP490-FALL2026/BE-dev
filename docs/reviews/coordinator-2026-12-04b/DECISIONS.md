@@ -244,3 +244,10 @@ Mobile giữ 3 vai (Employee, trưởng phòng, Người duyệt chi); thêm ngh
 - **QĐ mới "mở rộng mobile"** sửa QĐ-61b, QĐ-66o, QĐ-82l(16) + BRD/Định nghĩa phạm vi — trong lượt đồng bộ tài liệu QĐ-121+.
 - **BR (Owner 04/12 khuya, không code):** Tool collector chỉ cài trên máy của người **đang dùng một trong 3 công cụ AI được theo dõi** (Codex, Claude Code, agy). Ghi vào QĐ mới + BRD §5.4.4b/
   văn bản minh bạch trong lượt đồng bộ tài liệu; seed: máy có collector là máy của người dùng các công cụ đó.
+
+## SPEC 2.1 tool-vendor — câu Owner (04/12 khuya)
+
+- SPEC 2.1 + PLAN 2.1 (~65 giờ, đường găng ~22 giờ; lane TV-A Bảo, TV-B/TV-C/TV-S Owner (Neon), TV-T Tool (Owner/Sonnet, Phú review)).
+- **OQ-1 = A:** "đã gỡ khỏi workspace" đóng bằng kết cục có sẵn (`OUT_OF_PROCESS` tài sản công ty ⟹ `REVOKED` + tệp), FE đổi nhãn; hồ sơ vẫn hiện ở hàng Finance.
+- **OQ-2 = A:** seed có 2 hồ sơ `NO_ASSIGNMENT`: ENG1 (dùng ChatGPT không ghế) + ITA2 (IT Admin là thành viên không ghế ⟹ IT khác quyết, báo Super Admin); bỏ dòng GitHub ENG2 để giữ tổng 2.
+- **OQ-3 = A:** hạn thu hồi MF-5 là tham số `GHOST_SEAT_REVOCATION_DUE_WORKING_DAYS` (mặc định 5).
