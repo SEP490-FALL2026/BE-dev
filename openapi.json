@@ -140879,6 +140879,14 @@
                 "additionalProperties": false,
                 "nullable": true
               },
+              "spendTimingDifference": {
+                "type": "object",
+                "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                "required": ["amount", "currency"],
+                "additionalProperties": false,
+                "description": "Company spend less Cost Center spend, seat-months without a Cost Center and shared-pool lines. Positive for prepaid annual subscriptions spanning years; negative when Finance confirms a December invoice in the following year. Null when figures are unavailable or the summary has multiple currencies.",
+                "nullable": true
+              },
               "sharedPoolUnallocated": {
                 "type": "object",
                 "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -140963,6 +140971,7 @@
               "totals",
               "lastInvoiceRecordedAt",
               "companySpent",
+              "spendTimingDifference",
               "sharedPoolUnallocated",
               "sharedPoolOverReserve",
               "sharedPoolLines",
