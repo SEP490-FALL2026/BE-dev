@@ -54,7 +54,8 @@ const SOURCES: DemoUsageSource[] = [
         row('NV-FINH', 96),
         row('NV-ENG4', 4),
         row('NV-ITA2', 2),
-        row('NV-FIN1', 3),
+        row('NV-FIN1', null),
+        row('NV-ITA1', 3),
         // The identity of the Spending Approver in the report is one nobody could tie to the company: he has no row of his own.
         { identifier: 'an.nguyen@saoviet-old.example', lastActivityDaysAgo: 100 },
       ],
@@ -77,6 +78,7 @@ const SOURCES: DemoUsageSource[] = [
         row('NV-CEO', 2),
         row('NV-ITA3', 6),
         row('NV-DESH', 80),
+        row('NV-DES2', 100),
       ],
     ),
     profile: 'M365_ACTIVE_USERS',
@@ -92,6 +94,7 @@ const SOURCES: DemoUsageSource[] = [
         row('NV-ITA1', 1),
         row('NV-ENGH', 3),
         row('NV-FIN1', 66),
+        row('NV-ITA2', 100),
         never('NV-ENG5'),
         row('NV-ENG2', null),
         row('NV-DES2', null),
@@ -136,6 +139,7 @@ const SOURCES: DemoUsageSource[] = [
 ];
 
 const PERSONNEL: DemoPersonnelEvent[] = [
+  { kind: 'LONG_LEAVE', employee: 'NV-DES2', returnInDays: 30 },
   // IT Admin who leaves on the third working day from today: the handover to ITA1 is S3b2.
   { kind: 'OFFBOARDING', employee: 'NV-ITA3', lastDayInWorkingDays: 3 },
   // Notice of departure with a last working day ahead: their seats and open Requests stay until the day (SEED-TABLE §3.7).

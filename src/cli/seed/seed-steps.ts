@@ -32,6 +32,7 @@ import { RETURN_STEPS } from './steps/returns.steps';
 import { RENEWAL_STEPS } from './steps/renewals.steps';
 import { SOFTWARE_LIST_STEPS } from './steps/software-list.steps';
 import { USAGE_STEPS } from './steps/usage.steps';
+import { MACHINE_ACCOUNT_STEPS } from './steps/machine-account.steps';
 
 /** The fixtures the command knows, by id. A new version of the data is a new entry, never an edit of an applied one. */
 export const DEMO_FIXTURES: Readonly<Record<string, DemoFixture>> = { [SHARED_DEMO_V5.id]: SHARED_DEMO_V5 };
@@ -141,6 +142,7 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     ...ABRUPT_REVOCATION_STEPS,
     // Closed by the IT Admin once the departure is recorded: the person the request was for has left.
     ...requestSteps(fixture.requests.filter((request) => request.target === 'CANCELLED')),
+    ...MACHINE_ACCOUNT_STEPS,
     ...USAGE_STEPS,
     ...afterRequests(RENEWAL_STEPS, fixture),
     ...DEVICE_STEPS,
