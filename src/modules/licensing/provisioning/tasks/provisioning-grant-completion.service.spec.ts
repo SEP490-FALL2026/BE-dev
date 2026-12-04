@@ -49,7 +49,9 @@ describe('grant completion evidence order', () => {
         { task: h.task, now: frameNow, organizationId: 'org' },
         { evidence: 'done', evidenceDocumentIds: ['a'] },
       );
-      expect(h.attach).toHaveBeenCalledWith(tx, actor, 'task', ['a'], 'PROVISIONING_EVIDENCE', frameNow);
+      expect(h.attach).toHaveBeenCalledWith(tx, actor, 'task', ['a'], 'PROVISIONING_EVIDENCE', frameNow, {
+        required: true,
+      });
     }
   });
   it.each(['GRANT', 'EXTEND'])('attaches once before any completion write of %s', async (kind) => {
@@ -63,7 +65,9 @@ describe('grant completion evidence order', () => {
       ),
     ).resolves.toEqual(['a', 'b']);
     expect(h.attach).toHaveBeenCalledTimes(1);
-    expect(h.attach).toHaveBeenCalledWith(tx, actor, 'task', ['b', 'a'], 'PROVISIONING_EVIDENCE', expect.any(Date));
+    expect(h.attach).toHaveBeenCalledWith(tx, actor, 'task', ['b', 'a'], 'PROVISIONING_EVIDENCE', expect.any(Date), {
+      required: true,
+    });
     expect(h.attach.mock.invocationCallOrder[0]).toBeLessThan(h.markCompleted.mock.invocationCallOrder[0]);
     if (kind === 'GRANT')
       expect(h.attach.mock.invocationCallOrder[0]).toBeLessThan(h.provisioningTypeOf.mock.invocationCallOrder[0]);

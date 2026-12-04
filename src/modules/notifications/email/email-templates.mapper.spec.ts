@@ -155,4 +155,31 @@ describe('email templates', () => {
       ).toContain('If you did not ask for this change');
     });
   });
+
+  describe('CONFIRMATION_CODE (budget-review-v2)', () => {
+    const payload = {
+      code: '042719',
+      expiresAt: '2026-12-04T02:10:00.000Z',
+      title: 'Chuyển ngân sách',
+      lines: ['Từ ENG', 'Sang DES', 'Số tiền 40.000.000'],
+      statement: 'Tôi xác nhận chuyển khoản ngân sách này.',
+      timeZone: 'Asia/Ho_Chi_Minh',
+    };
+
+    it.each([
+      ['vi', 'Mã xác nhận SaaS-Sentry: Chuyển ngân sách', '04/12/2026 09:10', 'Không chia sẻ mã này cho bất kỳ ai.'],
+      ['en', 'SaaS-Sentry confirmation code: Chuyển ngân sách', '04/12/2026 09:10 (GMT+7)', 'Do not share this code'],
+    ])(
+      'carries the code, its expiry, the lines and the statement, with no link, in %s',
+      (locale, subject, at, warning) => {
+        const mail = renderEmail('CONFIRMATION_CODE', locale, payload, APP_URL);
+
+        expect(mail.subject).toBe(subject);
+        for (const part of ['042719', at, ...payload.lines, payload.statement, warning])
+          expect(mail.text).toContain(part);
+        expect(mail.text).not.toMatch(/https?:\/\//);
+        expect(mail.text).not.toContain('undefined');
+      },
+    );
+  });
 });

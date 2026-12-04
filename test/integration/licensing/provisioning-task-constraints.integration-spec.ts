@@ -184,19 +184,20 @@ describe('provisioning tasks (integration, PostgreSQL constraints)', () => {
       );
     });
 
-    it('completes a task only with a person, a time and a note of evidence that is not blank', async () => {
+    it('completes a task with a person and time, allowing null but refusing a blank note', async () => {
       const id = await claimed();
-      const complete = (evidence: string | null) =>
+      const noted = await claimed();
+      const complete = (taskId: string, evidence: string | null) =>
         sqlState(
           sql,
           `UPDATE provisioning_tasks SET status = 'COMPLETED', completed_by_app_user_id = $2, completed_at = now(),
              evidence = $3 WHERE id = $1`,
-          [id, person(), evidence],
+          [taskId, person(), evidence],
         );
 
-      expect(await complete(null)).toBe('23514');
-      expect(await complete('   ')).toBe('23514');
-      expect(await complete('đã mua gói, biên lai số 12')).toBeNull();
+      expect(await complete(id, '   ')).toBe('23514');
+      expect(await complete(id, null)).toBeNull();
+      expect(await complete(noted, 'đã mua gói, biên lai số 12')).toBeNull();
     });
 
     it('refuses to complete without saying who did it', async () => {

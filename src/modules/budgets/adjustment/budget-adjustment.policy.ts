@@ -1,4 +1,11 @@
-import type { AdjustmentShape, AdjustmentVerdict, CostCenterPosition, ShapeRefusal } from './budget-adjustment.types';
+import type {
+  AdjustmentRequestDirection,
+  AdjustmentShape,
+  AdjustmentVerdict,
+  CostCenterPosition,
+  RequestMismatch,
+  ShapeRefusal,
+} from './budget-adjustment.types';
 
 /**
  * The rules of an adjustment of the budget in the year (`QĐ-111ag`, `QĐ-111bh`; R-36, R-40, C-1), as pure functions of figures in dong. An adjustment adds to or
@@ -92,4 +99,18 @@ export function judgeAdjustment(input: {
   return afterMinor < input.from.forecastMinor
     ? { kind: 'BELOW_FORECAST_FLOOR', costCenterId, floorMinor: input.from.forecastMinor, afterMinor }
     : { kind: 'OK' };
+}
+
+/**
+ * Whether a transfer answers the request of a head (budget-review-v2 R2): the same year, and the Cost Center of the request on the side its direction names (it gives in a GIVE,
+ * receives in an ASK). The other side and the amount are Finance's to set. Null when it matches.
+ */
+export function requestMismatchOf(
+  request: { year: number; direction: AdjustmentRequestDirection; costCenterId: string },
+  transfer: { year: number; fromCostCenterId: string | null; toCostCenterId: string | null },
+): RequestMismatch | null {
+  if (transfer.year !== request.year) return 'year';
+  const field = request.direction === 'GIVE' ? 'fromCostCenterId' : 'toCostCenterId';
+
+  return transfer[field] === request.costCenterId ? null : field;
 }

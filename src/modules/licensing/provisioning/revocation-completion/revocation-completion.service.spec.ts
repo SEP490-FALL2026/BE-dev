@@ -1,3 +1,4 @@
+import { EvidenceFileRequiredError } from '../../../../core/evidence/evidence.errors';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { SeatLedgerApi } from '../../../catalog/public/seat-ledger.api';
 import type { TaskWorkContext, TaskWrite } from '../provisioning-task-frame.service';
@@ -118,7 +119,7 @@ describe('RevocationCompletionService (delegates acting IT Admin check via Provi
   });
 });
 
-function evidenceCompletion() {
+function evidenceCompletion(notBefore: string | null = null) {
   let written: TaskWrite;
   const tasks = { markRevocationCompleted: jest.fn(), markAccessCut: jest.fn() };
   const ending = {
@@ -142,7 +143,7 @@ function evidenceCompletion() {
     status: 'IN_PROGRESS',
     assignmentId: 'asg',
     assignment: { employeeId: 'emp', planId: 'plan' },
-    notBefore: null,
+    notBefore,
   } as TaskWorkContext['task'];
   const frame = {
     work: async (_actor: unknown, _id: string, action: { write: (ctx: TaskWorkContext) => Promise<TaskWrite> }) => {
@@ -169,6 +170,18 @@ function evidenceCompletion() {
 }
 
 describe('revocation completion evidence files', () => {
+  it('refuses an early completion before checking for files', async () => {
+    const h = evidenceCompletion('2026-12-01');
+    h.attach.mockRejectedValue(new EvidenceFileRequiredError('evidenceDocumentIds', 'PROVISIONING_EVIDENCE', 3));
+    await expect(
+      h.service.complete(ACTOR, 'task', { completion: 'ACCOUNT_REMOVED', evidence: '' }),
+    ).rejects.toMatchObject({
+      name: 'ProvisioningTaskNotBeforeError',
+    });
+    expect(h.attach).not.toHaveBeenCalled();
+    expect(h.tasks.markRevocationCompleted).not.toHaveBeenCalled();
+  });
+
   it.each(['complete', 'cut'] as const)(
     'attaches before locks on %s and includes the sorted ids in audit',
     async (route) => {
@@ -195,6 +208,7 @@ describe('revocation completion evidence files', () => {
         ['b', 'a'],
         route === 'complete' ? 'PROVISIONING_EVIDENCE' : 'ACCESS_CUT_EVIDENCE',
         new Date('2026-11-28T00:00:00Z'),
+        { required: true },
       );
       expect(h.attach.mock.invocationCallOrder[0]).toBeLessThan(h.ending.lock.mock.invocationCallOrder[0]);
       if (route === 'complete')
@@ -224,13 +238,25 @@ describe('revocation completion evidence files', () => {
     expect(h.tasks.markRevocationCompleted).not.toHaveBeenCalled();
     expect(h.tasks.markAccessCut).not.toHaveBeenCalled();
   });
-  it.each(['complete', 'cut'] as const)('keeps an empty audit array without files on %s', async (route) => {
-    const h = evidenceCompletion();
-    if (route === 'complete')
-      await h.service.complete(ACTOR, 'task', { completion: 'ACCOUNT_REMOVED', evidence: 'done' });
-    else await h.service.recordAccessCut(ACTOR, 'task', { accessCutOn: '2026-11-28', evidence: 'cut' });
-    expect(h.after()).toMatchObject({ evidenceDocumentIds: [] });
-  });
+  it.each(['complete', 'cut'] as const)(
+    'propagates the missing evidence file and writes nothing on %s',
+    async (route) => {
+      const h = evidenceCompletion();
+      h.attach.mockRejectedValue(
+        new EvidenceFileRequiredError(
+          'evidenceDocumentIds',
+          route === 'complete' ? 'PROVISIONING_EVIDENCE' : 'ACCESS_CUT_EVIDENCE',
+          3,
+        ),
+      );
+      const operation =
+        route === 'complete'
+          ? h.service.complete(ACTOR, 'task', { completion: 'ACCOUNT_REMOVED', evidence: 'done' })
+          : h.service.recordAccessCut(ACTOR, 'task', { accessCutOn: '2026-11-28', evidence: 'cut' });
+      await expect(operation).rejects.toMatchObject({ code: 'EVIDENCE_FILE_REQUIRED' });
+      expect(h.after()).toBeUndefined();
+    },
+  );
   it('still accepts an ALREADY_GONE note beside files without text evidence', async () => {
     const h = evidenceCompletion();
     h.attach.mockResolvedValue(['a']);
@@ -244,7 +270,7 @@ describe('revocation completion evidence files', () => {
       expect.anything(),
       'task',
       ACTOR.appUserId,
-      expect.objectContaining({ evidence: 'confirmed gone' }),
+      expect.objectContaining({ evidence: null, note: 'confirmed gone' }),
       expect.any(Date),
     );
     expect(h.after()).toMatchObject({ evidenceDocumentIds: ['a'] });

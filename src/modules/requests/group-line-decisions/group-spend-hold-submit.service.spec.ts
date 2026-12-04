@@ -156,6 +156,13 @@ describe('GroupSpendHold (B-5 submit-time price retention)', () => {
         lock: jest.fn(),
         judge: jest.fn().mockResolvedValue(new Map()),
       } as unknown as RequestLimitsService,
+      {
+        otherPlanFacts: jest.fn().mockResolvedValue({
+          facts: { targetType: 'K2', held: [], openOtherPlanRequest: null },
+          invalidSource: null,
+          heldSeats: [],
+        }),
+      } as never,
     );
     const writer = new GroupRequestWriter(
       { start: jest.fn() } as never,

@@ -1,4 +1,6 @@
 import { HttpStatus } from '@nestjs/common';
+import { EvidenceFileInvalidError, EvidenceFileRequiredError } from '../../../core/evidence/evidence.errors';
+import { toEvidenceApiException } from '../../../infrastructure/http/errors/evidence-errors';
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import { toUnavailableApiException } from '../../../infrastructure/http/errors/service-unavailable';
 import {
@@ -10,6 +12,10 @@ import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examp
 import { termDetailsOf } from './access-request.policy';
 import {
   AccessRequestAlreadyHoldsAccessError,
+  AccessRequestHoldsOtherPlanError,
+  AccessRequestOtherPlanRequestOpenError,
+  AccessRequestSwitchSourceBusyError,
+  AccessRequestSwitchSourceInvalidError,
   AccessRequestOpenLimitReachedError,
   AccessRequestOpenRequestExistsError,
   AccessRequestEmployeeRequiredError,
@@ -115,6 +121,34 @@ export function toAccessRequestApiException(error: unknown): unknown {
       details: { assignment: error.held },
     });
   }
+  if (error instanceof AccessRequestHoldsOtherPlanError) {
+    return new ApiException(HttpStatus.CONFLICT, {
+      code: 'ACCESS_REQUEST.HOLDS_OTHER_PLAN',
+      message: error.message,
+      details: { held: error.held },
+    });
+  }
+  if (error instanceof AccessRequestOtherPlanRequestOpenError) {
+    return new ApiException(HttpStatus.CONFLICT, {
+      code: 'ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN',
+      message: error.message,
+      details: { requestId: error.requestId, planId: error.planId },
+    });
+  }
+  if (error instanceof AccessRequestSwitchSourceInvalidError) {
+    return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, {
+      code: 'ACCESS_REQUEST.SWITCH_SOURCE_INVALID',
+      message: error.message,
+      details: { reason: error.reason },
+    });
+  }
+  if (error instanceof AccessRequestSwitchSourceBusyError) {
+    return new ApiException(HttpStatus.CONFLICT, {
+      code: 'ACCESS_REQUEST.SWITCH_SOURCE_BUSY',
+      message: error.message,
+      details: { reason: error.reason, requestId: error.requestId },
+    });
+  }
   if (error instanceof AccessRequestOpenRequestExistsError) {
     return new ApiException(HttpStatus.CONFLICT, {
       code: 'ACCESS_REQUEST.OPEN_REQUEST_EXISTS',
@@ -157,11 +191,7 @@ export function toAccessRequestApiException(error: unknown): unknown {
     });
   }
   if (error instanceof AccessRequestCancellationRefusedError) {
-    return refuse(
-      error.reason === 'EVIDENCE_REQUIRED' ? HttpStatus.UNPROCESSABLE_ENTITY : HttpStatus.CONFLICT,
-      `ACCESS_REQUEST.${error.reason}`,
-      error.message,
-    );
+    return refuse(HttpStatus.CONFLICT, `ACCESS_REQUEST.${error.reason}`, error.message);
   }
   if (error instanceof AccessRequestGroupUsesLinesError) {
     return refuse(HttpStatus.CONFLICT, 'ACCESS_REQUEST.GROUP_USES_LINES', error.message);
@@ -173,7 +203,7 @@ export function toAccessRequestApiException(error: unknown): unknown {
     return refuse(HttpStatus.CONFLICT, 'ACCESS_REQUEST.NOT_PRICEABLE', error.message);
   }
 
-  return toUnavailableApiException(error) ?? error;
+  return toEvidenceApiException(toUnavailableApiException(error) ?? error);
 }
 
 const example = (error: Error) => errorExampleOf(toAccessRequestApiException(error));
@@ -224,6 +254,14 @@ export const ACCESS_REQUEST_ERROR_EXAMPLES = {
       validUntil: null,
     }),
   ),
+  HOLDS_OTHER_PLAN: example(
+    new AccessRequestHoldsOtherPlanError([
+      { assignmentId: '<assignment-id>', planId: '<plan-id>', planName: 'ChatGPT Plus' },
+    ]),
+  ),
+  OTHER_PLAN_REQUEST_OPEN: example(new AccessRequestOtherPlanRequestOpenError('<request-id>', '<plan-id>')),
+  SWITCH_SOURCE_INVALID: example(new AccessRequestSwitchSourceInvalidError('NOT_HELD')),
+  SWITCH_SOURCE_BUSY: example(new AccessRequestSwitchSourceBusyError('RENEWAL_OPEN', '<request-id>')),
   OPEN_REQUEST_EXISTS: example(new AccessRequestOpenRequestExistsError('<request-id>')),
   OPEN_LIMIT_REACHED: example(new AccessRequestOpenLimitReachedError(10, '2026-11-16')),
   NOT_ASSIGNEE: example(new AccessRequestNotAssigneeError()),
@@ -251,7 +289,10 @@ export const ACCESS_REQUEST_ERROR_EXAMPLES = {
   GROUP_REQUEST_UNSUPPORTED: cancellation('GROUP_REQUEST_UNSUPPORTED'),
   BENEFICIARY_NOT_LEFT: cancellation('BENEFICIARY_NOT_LEFT'),
   BENEFICIARY_NOT_TRANSFERRED: cancellation('BENEFICIARY_NOT_TRANSFERRED'),
-  EVIDENCE_REQUIRED: cancellation('EVIDENCE_REQUIRED'),
+  CANCELLATION_FILES_REQUIRED: example(
+    new EvidenceFileRequiredError('evidenceDocumentIds', 'CANCELLATION_EVIDENCE', 3),
+  ),
+  CANCELLATION_FILES_INVALID: example(new EvidenceFileInvalidError('NOT_APPLICABLE')),
 } as const;
 
 /** The refused-term error examples for the routes that judge a request term (`QĐ-111i`, `INV-07`). */

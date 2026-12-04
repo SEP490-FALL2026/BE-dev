@@ -94,7 +94,8 @@ Cost Center nào cũng có phiên bản `APPROVED` của năm hiện hành (Y), 
 | Y+1                                                    | ITO         | **không có đề xuất** (phòng không trưởng phòng): Finance dựng phiên bản từ baseline khi demo | —                                                                                                            |
 
 - Dự phòng là số tiền Finance nhập (budget-lite H1): seed gửi `reserve`, không có mức mặc định của hệ thống.
-- Điều chỉnh ngân sách trong năm (SBF-11, kỳ Y đã khóa): bổ sung cho ENG 5.000.000 chờ Người duyệt chi (`PENDING`); chuyển ENG → DES 5.000.000 đã duyệt (`APPROVED`). Không còn trạng thái `DRAFT`.
+- Điều chỉnh ngân sách trong năm (SBF-11, kỳ Y đã khóa): chỉ còn _Chuyển_, Finance thực hiện bằng mã email (budget-review-v2). Năm chuyển `APPROVED`: ENG → DES 5.000.000, FIN → DES 200.000, ENG → FIN 500.000 và hai chuyển làm từ đề nghị của trưởng phòng. Đề nghị của trưởng phòng (`budget_adjustment_requests`): 2 `SUBMITTED` (một `GIVE`, một `ASK`), 2 `TRANSFERRED`, 2 `DECLINED`. Không còn điều chỉnh `PENDING`.
+- Phiên bản ngân sách năm Y đi hết MF-4: Người duyệt chi duyệt rồi Finance ban hành bằng mã email. Seed v5 không đóng kỳ rà soát nào (D-37).
 - Không có dữ liệu ngoài quy trình: không hóa đơn/biên nhận/ca ngoài quy trình, không số ngân sách nào ghi ngoài chu trình đề xuất → phiên bản → duyệt (D-44). Hai điểm ghi qua đường hợp đồng vẫn có: ngày chốt kỳ (`lockBudgetCycle`, cần để gửi phiên bản) và dấu tháng đã đóng (`seat_month_runs`, ngoại lệ đã duyệt của SPEC); cả hai không ghi tiền.
 
 ## 6. Request (MF-1): 53 đơn lẻ + 3 nhóm + 3 nháp, 4 phiếu
@@ -193,7 +194,7 @@ Tổng khuyến nghị: G1 ×10, G2 ×5 (3 của ENG4 đã quyết thu hồi, 2 
 ## 9. Thiết bị, báo lỗi SaaS, hoàn trả, gia hạn, thông báo, danh sách phần mềm, chính sách
 
 - **Thiết bị (10):** `ACTIVE` đã ký/xác nhận 2 (SV-LT-001, SV-LT-002; Office chạy bằng khóa), chờ xác nhận 1 (SV-LT-003 DES1), yêu cầu dừng `OPEN` 1 (SV-LT-004 DES3), kho 2 (LAP-26-0001, LAP-26-0002, một chạy Office), hỏng còn người giữ 1 (LAP-26-0003 DES2), chờ thu 2 (LAP-26-0004 ENG4, LAP-26-0005 ENG6; hostname SV-NEW-0004 và SV-NEW-0005), `RETIRED` 1 (SV-LT-005); 4 kích hoạt khóa Office, 3 tác vụ trả máy mở. Request K4 máy (R36) không dựng được (`PLAN_BOUND_TO_DEVICE`, D-27): khóa chạy qua kích hoạt thiết bị.
-- **Báo lỗi SaaS (8):** `NEW` 2 (S01 ENG1·Slack, S02 DES1·Figma), `IN_PROGRESS` 2 (S03 ENG2·Jira, S06 DES2·Slack), `WAITING_PROVIDER` 1 (S04 FINH·Figma), `RESOLVED` 2 (S05 ENG3·M365, S07 ENG2·Slack), `DUPLICATE` 1 (S08 ENG1·Slack, trùng S01).
+- **Báo lỗi SaaS (9):** `NEW` 2 (S01 ENG1·Slack, S02 DES1·Figma), `IN_PROGRESS` 2 (S03 ENG2·Jira, S06 DES2·Slack), `WAITING_PROVIDER` 1 (S04 FINH·Figma), `RESOLVED` 2 (S05 ENG3·M365, S07 ENG2·Slack), `DUPLICATE` 2 (S08 ENG1·Slack, trùng S01 và S09 DES1·Figma, trùng S02).
 - **Hoàn trả ghế:** chờ thu hồi 2 (T01 ENG1·Slack, T02 ENG2·Jira), hoàn tất 1 (T03 FIN2·Slack).
 - **Gia hạn SBF-20:** 1 kết quả `OUTCOME_RECORDED` (Zoom, nhà cung cấp từ chối, D-29); các thuê bao khác có điểm điều chỉnh ở D0+13, cửa sổ chưa mở.
 - **Thông báo nhân sự (BM-09, 4):** `PENDING_VERIFICATION` 2 (N01 ENG5 nghỉ dài, N04 DES2 dự kiến nghỉ việc D0+10), N02 DES4 điều chuyển `RECORDED`, N03 DES3 nghỉ việc `REJECTED`. N04 chưa được ghi nhận nên chưa tạo hồ sơ nghỉ việc hay thay đổi quyền của DES2.

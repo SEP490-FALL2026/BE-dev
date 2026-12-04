@@ -1,3 +1,4 @@
+import { insertPendingEvidence, insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { ItCoverageSweepService } from '../../../src/modules/identity-access/it-coverage/it-coverage-sweep.service';
@@ -244,7 +245,16 @@ describe('unplaced-work IT Admin designations across offboarding, revocation, re
       actingItAdmins: [expect.objectContaining({ id: itB.employeeId, bySubstitute: true })],
     });
 
-    await h.lockAccount(offboarding.id, { note: 'Locked company account' }, itB.account).expect(200);
+    await h
+      .lockAccount(
+        offboarding.id,
+        {
+          note: 'Locked company account',
+          evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE', itB.account)],
+        },
+        itB.account,
+      )
+      .expect(200);
     const lockEvents = await h.auditEventsOf('OFFBOARDING_CASE.ACCOUNT_LOCK_RECORDED', offboarding.id);
     expect(lockEvents.at(-1)?.after).toMatchObject({ bySubstitute: true });
 
@@ -296,7 +306,17 @@ describe('unplaced-work IT Admin designations across offboarding, revocation, re
     ).toContain(revTaskId);
 
     await h.claim(revTaskId, itB.account).expect(200);
-    await h.revoked(revTaskId, { completion: 'ACCOUNT_REMOVED', evidence: 'Seat removed' }, itB.account).expect(200);
+    await h
+      .revoked(
+        revTaskId,
+        {
+          completion: 'ACCOUNT_REMOVED',
+          evidence: 'Seat removed',
+          evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, itB.account)],
+        },
+        itB.account,
+      )
+      .expect(200);
     const revAudit = await h.auditEvents('ProvisioningTask', revTaskId);
     expect(revAudit.at(-1)?.after).toMatchObject({ status: 'COMPLETED', bySubstitute: true });
     expect(await designationEndCause(revDesignation.id)).toMatchObject({ end_cause: 'WORK_CLOSED' });
@@ -304,7 +324,18 @@ describe('unplaced-work IT Admin designations across offboarding, revocation, re
     // IT B completes the device return task -> audit bySubstitute: true and designation closes WORK_CLOSED.
     await completeReturnTask(
       returnTask!.id,
-      { outcome: 'RECEIVED', condition: 'USABLE', softwareRemoval: { outcome: 'REMOVED' } },
+      {
+        outcome: 'RECEIVED',
+        condition: 'USABLE',
+        softwareRemoval: { outcome: 'REMOVED' },
+        evidenceDocumentIds: [
+          await insertPendingEvidence(h.ctx.sql, {
+            organizationId: h.seed.organizationId,
+            appUserId: itB.account.appUserId,
+            purpose: 'DEVICE_EVIDENCE',
+          }),
+        ],
+      },
       itB.account,
     ).expect(201);
     const returnAudit = await h.auditEventsOf('DEVICE_RETURN_TASK.COMPLETED', returnTask!.id);
@@ -313,7 +344,15 @@ describe('unplaced-work IT Admin designations across offboarding, revocation, re
 
     // Closing the offboarding case after mailbox lock closes the OFFBOARDING_CASE designation with WORK_CLOSED.
     await h.blockPass();
-    const closedCase = h.dataOf<CaseWire>(await h.lockMailbox(offboarding.id, {}, itB.account).expect(200));
+    const closedCase = h.dataOf<CaseWire>(
+      await h
+        .lockMailbox(
+          offboarding.id,
+          { evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE', itB.account)] },
+          itB.account,
+        )
+        .expect(200),
+    );
     expect(closedCase.closed).toBe(true);
     const mailboxAudit = await h.auditEventsOf('OFFBOARDING_CASE.MAILBOX_LOCK_RECORDED', offboarding.id);
     expect(mailboxAudit.at(-1)?.after).toMatchObject({ bySubstitute: true });

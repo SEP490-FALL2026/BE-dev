@@ -170,8 +170,8 @@ describe('the order of the refusals of a recorded renewal (SBF-20 §4.4 steps 2,
 describe('what the counted seats say of the choice (SBF-20 §4.4 step 6)', () => {
   const choice = (
     extra: Partial<SeatsNeededCounts>,
-    input: { choice: 'RENEW' | 'REDUCE' | 'INCREASE' | 'CANCEL'; quantity: number | null; note?: string },
-  ) => countsRefusal(counts(extra), { note: null, ...input });
+    input: { choice: 'RENEW' | 'REDUCE' | 'INCREASE' | 'CANCEL'; quantity: number | null },
+  ) => countsRefusal(counts(extra), input);
 
   it('accepts the exact target, and a cancellation only when the three conditions hold', () => {
     expect(choice({}, { choice: 'REDUCE', quantity: 8 })).toBeNull();
@@ -223,13 +223,10 @@ describe('what the counted seats say of the choice (SBF-20 §4.4 step 6)', () =>
     });
   });
 
-  it('asks for the evidence when the target is the vendor minimum above the need (QĐ-104d(1))', () => {
+  it('checks quantities separately from evidence when the target is above the need (QĐ-104d(1))', () => {
     const minimum = { seatsNeeded: 3, vendorMinimumSeats: 5, target: 5 };
-    expect(choice(minimum, { choice: 'REDUCE', quantity: 5 })).toEqual({
-      problem: 'VENDOR_MINIMUM_EVIDENCE_REQUIRED',
-      details: { seatsNeeded: 3, vendorMinimumSeats: 5 },
-    });
-    expect(choice(minimum, { choice: 'REDUCE', quantity: 5, note: 'Contract clause 4.2' })).toBeNull();
+    expect(choice(minimum, { choice: 'REDUCE', quantity: 5 })).toBeNull();
+    expect(choice(minimum, { choice: 'REDUCE', quantity: 3 })).toMatchObject({ problem: 'QUANTITY_NOT_SEATS_NEEDED' });
   });
 });
 

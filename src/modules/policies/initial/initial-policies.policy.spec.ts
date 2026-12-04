@@ -43,6 +43,10 @@ describe('the initial set of policies (QĐ-112b, POLICY-SEED-DRAFT)', () => {
     );
   });
 
+  it('gives POL-MF4 no default share of the reserve: Finance types it as an amount (budget-lite H1)', () => {
+    expect(JSON.stringify(byCode('POL-MF4').content)).not.toContain('mặc định 10');
+  });
+
   it('asks nothing of a person in the three policies that are only read', () => {
     for (const code of ['POL-GEN', 'POL-MF2', 'POL-MF3']) expect(byCode(code).content.steps).toEqual([]);
   });

@@ -9,7 +9,7 @@ export const ROUTE_ERROR_CODES_WAVE2: Readonly<Record<string, Partial<Record<Rou
   licenseKeyUpdate: {
     '404': ['LICENSE_KEY.NOT_FOUND'],
     '409': ['LICENSE_KEY.STALE'],
-    '422': ['LICENSE_KEY.MAX_ACTIVATIONS_NOT_RAISED'],
+    '422': ['EVIDENCE_FILE_REQUIRED', 'EVIDENCE_FILE_INVALID', 'LICENSE_KEY.MAX_ACTIVATIONS_NOT_RAISED'],
   },
   // W2-27 H16: only an IT Admin answers for a subscription.
   subscriptionResponsibleItAdminChange: {

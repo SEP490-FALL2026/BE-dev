@@ -47,6 +47,7 @@ import {
   BudgetProposalStateError,
   BudgetReasonRequiredError,
   BudgetVersionInFlightError,
+  BudgetVersionNotAwaitingIssueError,
   BudgetVersionNotEditableError,
   BudgetVersionNotFoundError,
   BudgetYearEndedError,
@@ -216,6 +217,12 @@ export function toBudgetApiException(error: unknown): unknown {
   if (error instanceof BudgetVersionNotEditableError) {
     return refuse(HttpStatus.CONFLICT, 'BUDGET.VERSION_NOT_EDITABLE', error.message, { state: error.state });
   }
+  if (error instanceof BudgetVersionNotAwaitingIssueError) {
+    return refuse(HttpStatus.CONFLICT, 'BUDGET_VERSION.NOT_AWAITING_ISSUE', error.message, {
+      versionId: error.versionId,
+      state: error.state,
+    });
+  }
   if (error instanceof BudgetVersionInFlightError) {
     return refuse(
       HttpStatus.CONFLICT,
@@ -339,6 +346,7 @@ export const BUDGET_ERROR_EXAMPLES = {
   PROPOSAL_CANNOT_RESUBMIT: example(new BudgetProposalStateError('RESUBMIT', 'SUBMITTED')),
   PROPOSAL_NOT_SUBMITTED: example(new BudgetProposalStateError('REVIEW', 'WITHDRAWN')),
   VERSION_NOT_EDITABLE: example(new BudgetVersionNotEditableError('SENT')),
+  VERSION_NOT_AWAITING_ISSUE: example(new BudgetVersionNotAwaitingIssueError('<version-id>', 'SENT')),
   VERSION_IN_FLIGHT: example(new BudgetVersionInFlightError('<version-id>')),
   CURRENT_EXISTS: example(new BudgetCurrentExistsError('<version-id>')),
   ADJUSTMENT_REASON_REQUIRED: example(new BudgetReasonRequiredError('ADJUSTMENT')),

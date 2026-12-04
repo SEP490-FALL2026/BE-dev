@@ -120,6 +120,7 @@ export class RequestHarness extends ProvisioningHarness {
    */
   override async start(options: Parameters<SeatHarness['start']>[0] = {}): Promise<void> {
     await SeatHarness.prototype.start.call(this, options);
+    await this.startEvidencePool();
     await this.setParameter('REQUEST_OPEN_NEW_LIMIT', 20).expect(200);
     await this.ctx.sql.query(`
       CREATE OR REPLACE FUNCTION test_harness_exempt_from_request_limits() RETURNS trigger AS $$

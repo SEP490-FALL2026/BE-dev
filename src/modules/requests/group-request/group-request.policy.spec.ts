@@ -90,6 +90,11 @@ describe('what each person named must have (US-05-17 AC-2, AC-8, AC-12, AC-15)',
     ['a person with no work email', { workEmail: null }, 'EMAIL_REQUIRED'],
     ['a person who already holds the plan', { holdsAccess: true }, 'HAS_ACCESS'],
     ['a person with a request for the plan open', { hasOpenRequest: true }, 'HAS_OPEN_REQUEST'],
+    [
+      'a person who holds another K1/K2 plan of the same application (AC-12)',
+      { holdsOtherPlan: true },
+      'HOLDS_OTHER_PLAN',
+    ],
   ] as const)('refuses %s', (_name, change, reason) => {
     expect(check([person({ employeeId: 'x', ...change })])).toEqual([{ employeeId: 'x', reason }]);
   });

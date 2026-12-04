@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { NOT_OPEN_FOR_LEAVER } from '../access-request/access-request.types';
+import { NOT_OPEN_FOR_LEAVER, type AccessRequestState } from '../access-request/access-request.types';
 import { OPEN_LINE_STATES } from '../access-request/group-request.types';
 import type { OpenNewRequest } from './request-limits.policy';
 
@@ -87,5 +87,36 @@ export class RequestLimitsRepo {
        GROUP BY b.employee_id`;
 
     return new Map(rows.map((row) => [row.employee_id, row.sent]));
+  }
+
+  /**
+   * Open GRANT requests that name any of `assignmentIds` as `switch_from_assignment_id` (not DRAFT and not ended).
+   * Used by GH-4 (`ALREADY_BEING_SWITCHED`) and renewal requests (`RENEWAL_REQUEST.SWITCH_PENDING`).
+   */
+  async openSwitchRequestsOf(
+    tx: DbTx,
+    assignmentIds: readonly string[],
+    excludeRequestId?: string,
+  ): Promise<Map<string, string>> {
+    if (assignmentIds.length === 0) return new Map();
+    const ended: AccessRequestState[] = [...NOT_OPEN_FOR_LEAVER, 'DRAFT'];
+    const rows = await tx.accessRequest.findMany({
+      where: {
+        type: 'GRANT',
+        switchFromAssignmentId: { in: [...assignmentIds] },
+        state: { notIn: ended },
+        ...(excludeRequestId ? { id: { not: excludeRequestId } } : {}),
+      },
+      select: { id: true, switchFromAssignmentId: true },
+      orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
+    });
+    const found = new Map<string, string>();
+    for (const row of rows) {
+      if (row.switchFromAssignmentId && !found.has(row.switchFromAssignmentId)) {
+        found.set(row.switchFromAssignmentId, row.id);
+      }
+    }
+
+    return found;
   }
 }

@@ -234,9 +234,9 @@ export class LicensingApi {
 
   /**
    * Locks the grant task of a request before the request itself is locked, so the order of locks is the one of the IT Admin
-   * who works the task. Nothing happens for a request that has none.
+   * who works the task. Returns whether IT can cancel the locked task for a departing beneficiary.
    */
-  lockGrantOfRequest(tx: DbTx, requestId: string, employeeId?: string): Promise<void> {
+  lockGrantOfRequest(tx: DbTx, requestId: string, employeeId?: string): Promise<boolean> {
     return this.cancellations.lockGrantOf(tx, requestId, employeeId);
   }
 
@@ -331,5 +331,25 @@ export class LicensingApi {
 
   freeSeatsOfPlans(planIds: readonly string[], today: BusinessDate) {
     return this.sharedPool.stockOfPlans(planIds, today);
+  }
+
+  /** Whether the assignment has a GRANT task still open (not COMPLETED, CANCELLED, or CLOSED_FAILED). */
+  hasPendingGrantTask(tx: DbTx, assignmentId: string): Promise<boolean> {
+    return this.revocationView.hasPendingGrantTask(tx, assignmentId);
+  }
+
+  /** Which of these assignments currently have a live revocation task. */
+  listLiveRevocationAssignmentIds(tx: DbTx, assignmentIds: readonly string[]): Promise<Set<string>> {
+    return this.revocationView.liveRevocationAssignmentIds(tx, assignmentIds);
+  }
+
+  /** Looks up assignments by id in one statement. */
+  findAssignmentsByIds(ids: readonly string[], tx?: DbTx): Promise<AssignmentRecord[]> {
+    return this.assignments.findByIds(ids, tx);
+  }
+
+  /** Forward chain lookup for the last open (`valid_until IS NULL`) personal assignment of `employeeId` starting at `assignmentId`. */
+  liveSuccessorOf(tx: DbTx, assignmentId: string, employeeId: string): Promise<string | null> {
+    return this.revocationView.liveSuccessorOf(tx, assignmentId, employeeId);
   }
 }

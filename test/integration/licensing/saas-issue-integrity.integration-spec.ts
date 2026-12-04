@@ -72,10 +72,6 @@ describe('what the database refuses about SaaS issues (integration, real Postgre
   };
 
   it.each([
-    [
-      'a resolved report with no result',
-      { state: 'RESOLVED', resolved_at: '2026-10-22T08:00:00Z', reopen_until: '2026-10-29' },
-    ],
     ['a resolved report with no moment', { state: 'RESOLVED', resolution: 'Done', reopen_until: '2026-10-29' }],
     [
       'a resolved report with no last day to reopen',
@@ -95,6 +91,12 @@ describe('what the database refuses about SaaS issues (integration, real Postgre
     );
 
     expect(await insertIssue(resolved)).toBe('23514');
+  });
+
+  it('allows a resolved report to leave the resolution text null', async () => {
+    expect(
+      await insertIssue({ state: 'RESOLVED', resolved_at: '2026-10-22T08:00:00Z', reopen_until: '2026-10-29' }),
+    ).toBeNull();
   });
 
   it('refuses a report that is a duplicate of itself with 23514, and two reports with one code with 23505', async () => {

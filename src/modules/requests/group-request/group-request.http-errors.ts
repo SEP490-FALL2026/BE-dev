@@ -130,7 +130,6 @@ export const GROUP_REQUEST_ERROR_EXAMPLES = {
   CLOSURE_WITHDRAWAL_PENDING: example(new AccessRequestCancellationRefusedError('WITHDRAWAL_PENDING')),
   BENEFICIARY_NOT_LEFT: example(new AccessRequestCancellationRefusedError('BENEFICIARY_NOT_LEFT')),
   BENEFICIARY_NOT_TRANSFERRED: example(new AccessRequestCancellationRefusedError('BENEFICIARY_NOT_TRANSFERRED')),
-  EVIDENCE_REQUIRED: example(new AccessRequestCancellationRefusedError('EVIDENCE_REQUIRED')),
   NEED_OWN_REQUEST: example(new AccessRequestDecisionRefusedError('OWN_REQUEST')),
   NEED_NOT_THE_ASSIGNEE: example(new AccessRequestDecisionRefusedError('NOT_THE_ASSIGNEE')),
   NEED_STEP_NOT_PENDING: example(new AccessRequestDecisionRefusedError('STEP_NOT_PENDING')),

@@ -5,11 +5,16 @@ import type { SubmitBodyDto } from '../access-request/access-request.dto';
 import {
   AccessRequestAlreadyHoldsAccessError,
   AccessRequestApplicationRetiredError,
+  AccessRequestHoldsOtherPlanError,
   AccessRequestNotPriceableError,
+  AccessRequestOtherPlanRequestOpenError,
   AccessRequestPlanBoundToDeviceError,
   AccessRequestPlanNotFoundError,
+  AccessRequestSwitchSourceBusyError,
+  AccessRequestSwitchSourceInvalidError,
   AccessRequestTermRefusedError,
 } from '../access-request/access-request.errors';
+import { isSwitchableProvisioningType } from '../plan-switch/plan-switch.policy';
 import { termDetailsOf } from '../access-request/access-request.policy';
 import {
   AccessRequestService,
@@ -40,12 +45,45 @@ function mapTermRefusal(position: number, planId: string, error: AccessRequestTe
 }
 
 function mapItemError(position: number, planId: string, error: ItemRefusalError): TicketItemRefusal {
+  if (error instanceof AccessRequestHoldsOtherPlanError) return { position, planId, reason: 'HOLDS_OTHER_PLAN' };
+  if (error instanceof AccessRequestOtherPlanRequestOpenError) {
+    return { position, planId, reason: 'OTHER_PLAN_REQUEST_OPEN', openRequestId: error.requestId };
+  }
+  if (error instanceof AccessRequestSwitchSourceInvalidError) {
+    return { position, planId, reason: 'SWITCH_SOURCE_INVALID', details: { reason: error.reason } };
+  }
+  if (error instanceof AccessRequestSwitchSourceBusyError) {
+    return { position, planId, reason: 'SWITCH_SOURCE_BUSY', openRequestId: error.requestId };
+  }
   if (error instanceof AccessRequestPlanNotFoundError) return { position, planId, reason: 'PLAN_NOT_FOUND' };
   if (error instanceof AccessRequestApplicationRetiredError) return { position, planId, reason: 'APPLICATION_RETIRED' };
   if (error instanceof AccessRequestPlanBoundToDeviceError) return { position, planId, reason: 'PLAN_BOUND_TO_DEVICE' };
   if (error instanceof AccessRequestNotPriceableError) return { position, planId, reason: 'NOT_PRICEABLE' };
   if (error instanceof AccessRequestAlreadyHoldsAccessError) return { position, planId, reason: 'HAS_ACCESS' };
   return mapTermRefusal(position, planId, error);
+}
+
+function applyDuplicateApplicationRefusals(
+  entries: readonly CheckedEntry[],
+  refusals: Map<number, TicketItemRefusal>,
+): void {
+  const firstByApplication = new Map<string, number>();
+  for (const entry of entries) {
+    if (refusals.has(entry.position) || entry.facts === null) continue;
+    const { applicationId, provisioningType } = entry.facts.assessed.target;
+    if (!applicationId || !isSwitchableProvisioningType(provisioningType)) continue;
+    const firstPosition = firstByApplication.get(applicationId);
+    if (firstPosition !== undefined) {
+      refusals.set(entry.position, {
+        position: entry.position,
+        planId: entry.body.planId,
+        reason: 'DUPLICATE_APPLICATION_IN_TICKET',
+        duplicateOfPosition: firstPosition,
+      });
+    } else {
+      firstByApplication.set(applicationId, entry.position);
+    }
+  }
 }
 
 function applyDuplicateRefusals(entries: readonly CheckedEntry[], refusals: Map<number, TicketItemRefusal>): void {
@@ -165,6 +203,7 @@ export class RequestTicketPrecheckService {
     }
 
     applyDuplicateRefusals(entries, refusals);
+    applyDuplicateApplicationRefusals(entries, refusals);
     applyWeeklyLimitRefusals(entries, limits.sentThisWeek, limitSettings.weeklyLimit, limits.resetsOn, refusals);
   }
 }

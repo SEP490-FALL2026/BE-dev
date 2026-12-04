@@ -2,6 +2,24 @@ import type { AuthenticatedPrincipal } from '../../../../infrastructure/security
 import { ProvisioningCancellationService } from './provisioning-cancellation.service';
 
 describe('ProvisioningCancellationService (notify-clarity T6 I-1)', () => {
+  it.each([
+    [{ kind: 'EXTEND', status: 'IN_PROGRESS' }, true],
+    [{ kind: 'EXTEND', status: 'QUEUED' }, true],
+    [{ kind: 'EXTEND', status: 'COMPLETED' }, false],
+    [null, false],
+  ] as const)('reports whether %j can be cancelled after locking it', async (task, cancellable) => {
+    const lockGrantOfRequest = jest.fn().mockResolvedValue(task);
+    const service = new ProvisioningCancellationService(
+      { lockGrantOfRequest } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    const tx = {} as never;
+    await expect(service.lockGrantOf(tx, 'req-1')).resolves.toBe(cancellable);
+    expect(lockGrantOfRequest).toHaveBeenCalledWith(tx, 'req-1', undefined);
+  });
+
   it('records beneficiaryEmployeeId on the PROVISIONING_TASK.CANCELLED audit payload', async () => {
     const task = {
       id: 'task-1',

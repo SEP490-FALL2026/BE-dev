@@ -180,6 +180,10 @@ export class AccessRequestGrantGate implements GrantRequestGate, OnModuleInit {
     return this.settlement.hasLotCharges(lotId, tx);
   }
 
+  switchSourceOf(tx: DbTx, requestId: string): Promise<string | null> {
+    return this.repo.findSwitchSourceById(tx, requestId);
+  }
+
   async isWithdrawing(tx: DbTx, requestId: string, employeeId?: string): Promise<boolean> {
     const request = await this.repo.findById(requestId, tx);
     if (request?.type === 'GROUP_GRANT') {

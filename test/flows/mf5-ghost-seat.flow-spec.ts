@@ -125,6 +125,7 @@ describe('MF-5 trưởng phòng quyết định ghost seat: Thu hồi có ân h�
     for (const code of ['NV-ITA1', 'NV-ENGH']) await world.actors.signIn(code);
     expect((await call().post('NV-ITA1', `/provisioning-tasks/${item.revocationTaskId}/claim`)).status).toBe(200);
     const done = await call().post('NV-ITA1', `/provisioning-tasks/${item.revocationTaskId}/revocation-completion`, {
+      evidenceDocumentIds: [await world.evidence('NV-ITA1', 'PROVISIONING_EVIDENCE')],
       completion: 'ACCOUNT_REMOVED',
       evidence: 'đã gỡ tài khoản',
     });

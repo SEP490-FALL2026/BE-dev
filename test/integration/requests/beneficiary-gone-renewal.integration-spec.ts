@@ -3,6 +3,7 @@ import { TransactionRunner } from '../../../src/infrastructure/database/transact
 import type { SystemActor } from '../../../src/modules/licensing/public/licensing.types';
 import { RequestsApi } from '../../../src/modules/requests/public/requests.api';
 import type { BeneficiaryGoneInput } from '../../../src/modules/requests/public/requests.types';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { ReturnHarness } from '../../support/return-harness';
 import type { Person } from '../../support/request-harness';
 import type { Unit } from '../../support/spend-harness';
@@ -111,6 +112,34 @@ describe('a renewal approved and waiting for its extension, when the person is g
     expect(result).toEqual({ cancelled: [], needsItCheck: [{ requestId, line: false }] });
     expect(await stateOf(requestId)).toBe('AWAITING_EXECUTION');
     expect(await taskStatus(taskId)).not.toBe('CANCELLED');
+  });
+
+  it('cancels a claimed extension with evidence while the renewal still awaits execution', async () => {
+    const { member, requestId, taskId } = await approvedRenewal();
+    await h.claim(taskId).expect(200);
+    expect(await stateOf(requestId)).toBe('AWAITING_EXECUTION');
+    expect(await taskStatus(taskId)).toBe('IN_PROGRESS');
+    await h.ctx.sql.query(`UPDATE employees SET status = 'TERMINATED' WHERE id = $1`, [member.employeeId]);
+    const cancel = (body: object) =>
+      request(h.server())
+        .post(`/api/v1/access-requests/${requestId}/cancellation`)
+        .set(h.as(h.it1))
+        .send({ cause: 'BENEFICIARY_LEFT', ...body });
+    const missing = await cancel({ evidenceDocumentIds: [] }).expect(422);
+    expect(h.codeOf(missing)).toBe('EVIDENCE_FILE_REQUIRED');
+    expect(h.detailsOf(missing)).toEqual({
+      field: 'evidenceDocumentIds',
+      purpose: 'CANCELLATION_EVIDENCE',
+      maxFiles: 3,
+    });
+    const documentId = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'CANCELLATION_EVIDENCE',
+    });
+    await cancel({ evidenceDocumentIds: [documentId] }).expect(200);
+    expect(await stateOf(requestId)).toBe('CANCELLED');
+    expect(await taskStatus(taskId)).toBe('CANCELLED');
   });
 
   it('is closed by the IT Admin by hand, which cancels the extension task with the request and gives the commitment back: nothing is left alive', async () => {

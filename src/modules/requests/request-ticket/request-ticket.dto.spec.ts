@@ -110,9 +110,9 @@ describe('request-ticket.dto', () => {
   });
 
   describe('ticketItemReasonSchema (§8.3)', () => {
-    it('contains exactly 16 closed values including all 7 TermRefusal values', () => {
-      expect(ticketItemReasonSchema.options).toHaveLength(16);
-      expect(new Set(ticketItemReasonSchema.options).size).toBe(16);
+    it('contains exactly 21 closed values including all 7 TermRefusal and 5 GH-4 plan-switch values', () => {
+      expect(ticketItemReasonSchema.options).toHaveLength(21);
+      expect(new Set(ticketItemReasonSchema.options).size).toBe(21);
       for (const refusal of ALL_TERM_REFUSALS) {
         expect(ticketItemReasonSchema.options).toContain(refusal);
       }
@@ -123,9 +123,14 @@ describe('request-ticket.dto', () => {
         'NOT_PRICEABLE',
         'NOT_PAID_IN_CATALOG',
         'HAS_ACCESS',
+        'HOLDS_OTHER_PLAN',
+        'OTHER_PLAN_REQUEST_OPEN',
+        'SWITCH_SOURCE_INVALID',
+        'SWITCH_SOURCE_BUSY',
         ...ALL_TERM_REFUSALS,
         'HAS_OPEN_REQUEST',
         'DUPLICATE_IN_TICKET',
+        'DUPLICATE_APPLICATION_IN_TICKET',
         'OPEN_LIMIT_REACHED',
       ]);
     });

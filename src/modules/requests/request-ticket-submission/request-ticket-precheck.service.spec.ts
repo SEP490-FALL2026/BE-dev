@@ -53,7 +53,7 @@ const party: TicketPartyCheck = {
 
 function okCheck(
   planId: string,
-  options: { branch?: 'PAID_IN_CATALOG' | 'INTERNAL_FREE'; grace?: boolean } = {},
+  options: { branch?: 'PAID_IN_CATALOG' | 'INTERNAL_FREE'; grace?: boolean; applicationId?: string } = {},
 ): ItemCheck {
   const assessed = {
     unit: party.facts.unit,
@@ -66,7 +66,7 @@ function okCheck(
     pricing: { status: 'PRICED' },
     routing: { decision: { outcome: 'ASSIGNED', row: 1, role: 'MANAGER', assigneeEmployeeId: 'h1' } },
     term: { start: '2026-06-01', months: 6, end: '2026-11-30', cutAt: null, startedMonths: 6 },
-    target: { provisioningType: 'K2' as TermKind },
+    target: { provisioningType: 'K2' as TermKind, applicationId: options.applicationId ?? `app-${planId}` },
     heldAccess: null,
     graceHold: options.grace ? { transferId: 'tr-1', assignmentId: 'seat-old' } : null,
     termRefusal: null,

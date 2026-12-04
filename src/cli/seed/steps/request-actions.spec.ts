@@ -194,11 +194,16 @@ describe('finding the request of a scenario whose requester can no longer sign i
         });
       }
       writes.push({ method, path, body });
+      if (path === '/documents')
+        return Promise.resolve({
+          document: { id: 'grant-proof' },
+          upload: { url: 'https://files.example/upload', headers: {} },
+        });
       if (method === 'POST' && path === '/license-lots') return Promise.resolve({ id: 'lot-req-1' });
       return Promise.resolve({});
     });
     const ctx = ctxOf({
-      api: { call, signIn: jest.fn().mockResolvedValue(undefined) },
+      api: { call, putFile: jest.fn().mockResolvedValue(undefined), signIn: jest.fn().mockResolvedValue(undefined) },
       ids: {
         plans: new Map([['m365-visio-2024', 'plan-visio']]),
         lots: new Map(),
@@ -232,8 +237,15 @@ describe('finding the request of a scenario whose requester can no longer sign i
       },
       {
         method: 'POST',
+        path: '/documents',
+        body: expect.objectContaining({ purpose: 'PROVISIONING_EVIDENCE', contentType: 'application/pdf' }) as unknown,
+      },
+      { method: 'POST', path: '/documents/grant-proof/complete', body: undefined },
+      {
+        method: 'POST',
         path: '/provisioning-tasks/task-k4/complete',
         body: {
+          evidenceDocumentIds: ['grant-proof'],
           evidence: '[W8-R62] Đã cấp quyền cho người dùng.',
           licenseKeyId: 'key-req-1',
         },

@@ -98,6 +98,16 @@ export const HOLDINGS: DemoRequestScenario[] = [
     summary: 'Chờ IT cấp từ kho (tác vụ QUEUED); kho Microsoft 365 còn ghế.',
   }),
   r({
+    key: 'R54',
+    requester: 'NV-ENGH',
+    plan: 'chatgpt-plus',
+    termMonths: 3,
+    target: 'COMPLETED',
+    grant: 'PURCHASE',
+    reason: 'Tra cứu tài liệu kỹ thuật và hỗ trợ phân tích lỗi phần mềm trong ba tháng.',
+    summary: 'Gói K1 mua khi cấp cho NV-ENGH; làm quyền nguồn cho kịch bản đổi gói sang Team (R55).',
+  }),
+  r({
     key: 'G01',
     requester: 'NV-ENGH',
     beneficiaries: ['NV-ENG1', 'NV-ENG2'],
@@ -196,6 +206,18 @@ export const GRANTS_AND_ENDS: DemoRequestScenario[] = [
     grant: 'POOL',
     reason: 'Xem xét mã và quản lý nhánh cho dự án cổng thanh toán.',
     summary: 'Tác vụ cấp đang chờ IT nhận (QUEUED); trạng thái RETRY_SCHEDULED chỉ có với tác vụ của bộ kết nối.',
+  }),
+  r({
+    key: 'R55',
+    requester: 'NV-ENGH',
+    plan: 'chatgpt-team',
+    switchFrom: 'R54',
+    termMonths: null,
+    target: 'COMPLETED',
+    grant: 'POOL',
+    reason: 'Chuyển sang dùng không gian làm việc chung của nhóm kỹ thuật với khả năng chia sẻ hội thoại.',
+    summary:
+      'Đổi gói từ R54 (ChatGPT Plus → Team) và cấp từ kho; để lại một tác vụ thu hồi PLAN_SWITCH mở trên màn IT.',
   }),
   r({
     key: 'R35',
@@ -341,10 +363,12 @@ export const BEFORE_ABRUPT_DEPARTURE: DemoRequestScenario[] = [
     requester: 'NV-ENG4',
     readAs: 'NV-ENGH',
     plan: 'chatgpt-team',
+    switchFrom: 'R39',
     termMonths: null,
     target: 'PENDING',
     reason: 'Soạn tài liệu kỹ thuật và rà soát mã bằng trợ lý AI của nhóm.',
-    summary: 'Gửi trước khi ghi nghỉ đột ngột; IT Admin đóng lại sau khi người thụ hưởng nghỉ việc (xem lượt sau).',
+    summary:
+      'Đổi gói từ R39; gửi trước khi ghi nghỉ đột ngột nên IT Admin đóng lại và không mở thu hồi (xem lượt sau).',
   }),
   r({
     key: 'R50',

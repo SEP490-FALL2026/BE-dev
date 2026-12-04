@@ -1,14 +1,14 @@
-import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { FakeObjectStorage } from '../../../../test/support/fake-object-storage';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
+import { FakeObjectStorage } from '../../../../../test/support/fake-object-storage';
 import {
   DocumentAlreadyAttachedError,
   DocumentNotFoundError,
   DocumentNotReadyToAttachError,
   DocumentPurposeMismatchError,
-} from './contract.errors';
-import type { DocumentRecord } from './document.repo';
-import { ProvisioningEvidenceDocumentService } from './provisioning-evidence-document.service';
+} from '../contract.errors';
+import type { DocumentRecord } from '../document.repo';
+import { ProvisioningEvidenceDocumentService } from '../provisioning-evidence-document.service';
 
 const actor: AuthenticatedPrincipal = {
   subject: 'u',

@@ -156,6 +156,19 @@ export class ProvisioningSubscriptionError extends Error {
   }
 }
 
+/** Plan switch on the same subscription is deferred (Owner Q-6, SPEC §3.4): revoke the old plan first, then grant. */
+export class ProvisioningSwitchSameSubscriptionError extends Error {
+  constructor(
+    readonly subscriptionId: string,
+    readonly switchFromAssignmentId: string,
+  ) {
+    super(
+      'Switching seat types within the same subscription is not supported yet: revoke the old plan first, then grant.',
+    );
+    this.name = 'ProvisioningSwitchSameSubscriptionError';
+  }
+}
+
 /** The account is not an address of a company domain: a paid right is never granted to a personal account (`FR-2.9`). */
 export class ProvisioningPersonalAccountError extends Error {
   constructor() {
@@ -269,14 +282,6 @@ export class ProvisioningTaskStateError extends Error {
   }
 }
 
-/** A task is completed with a note of what was done, never without one (`US-07-02` AC-5, `OQ-D-02`). */
-export class ProvisioningEvidenceRequiredError extends Error {
-  constructor() {
-    super('The completion of a task needs the evidence of what was done.');
-    this.name = 'ProvisioningEvidenceRequiredError';
-  }
-}
-
 export class ProvisioningReasonRequiredError extends Error {
   constructor() {
     super('A task that could not be done needs the reason.');
@@ -382,7 +387,6 @@ export class ProvisioningTaskNotBeforeError extends Error {
 
 export type RevocationCompletionProblem =
   | 'COMPLETION_NOT_ALLOWED'
-  | 'NOTE_REQUIRED'
   | 'PAID_THROUGH_REQUIRED'
   | 'ACCESS_STATE_REQUIRED'
   | 'ACCESS_STATE_INVALID'

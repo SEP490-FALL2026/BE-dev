@@ -96,6 +96,8 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'CatalogModule: SeatOccupancyHook',
   // The phase of the seat baseline licensing binds, so the rule against a second K2 or K4 subscription knows whether it is closed.
   'CatalogModule: SeatBaselinePhaseHook',
+  // Each module contributes the read scope for the owners of evidence files it manages.
+  'CatalogModule: EvidenceReadAccess',
   'CatalogModule: SubscriptionPeriodApi',
   // Redesign wave 3 (W3-24): licensing reads and locks the lots of licenses of a K4 plan (a grant, a key given to a person, an activation of a machine) through this facade.
   'CatalogModule: LicenseLotApi',
@@ -160,10 +162,14 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   // source from a `*.listener.ts`, so the point the facade holds is injected by it.
   'IdentityAccessFacadeModule: PendingPolicyAcknowledgements',
   'IdentityAccessFacadeModule: RoleGrantService',
+  // budget-review-v2: the codes by email that confirm an act of Finance, one facade for the modules above (budgets).
+  'IdentityAccessConfirmationFacadeModule: ConfirmationChallengesApi',
   // H6.1: the read-only account contract of `ops:inspect`, declared only in the inspection graph.
   'IdentityAccessInspectionFacadeModule: IdentityAccessInspectionApi',
   // H6.2: the local demo account and budget cycle contracts of `ops:seed`, declared only in the seed graph.
   'IdentityAccessLocalSeedFacadeModule: LocalDemoAccountApi',
+  // budget-review-v2: where the code of a confirmation the seed asks for was queued, declared only in the seed graph.
+  'IdentityAccessLocalSeedFacadeModule: LocalDemoConfirmationChallengeApi',
   'BudgetsLocalSeedFacadeModule: LocalDemoBudgetCycleApi',
   'BudgetsLocalSeedFacadeModule: LocalDemoStockIdleTaskApi',
   'RequestsLocalSeedFacadeModule: LocalDemoSigningChallengeApi',

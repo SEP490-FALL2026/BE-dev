@@ -10,6 +10,7 @@ import {
   AccessRequestNotAwaitingRevisionError,
   AccessRequestReplyNoteRequiredError,
 } from '../access-request/access-request.errors';
+import { PlanSwitchFactsService } from '../plan-switch/plan-switch-facts.service';
 import type { AccessRequestRecord, NeedStepWithDecision } from '../access-request/access-request.types';
 import { RequestLineRepo } from '../group-request/request-line.repo';
 import { pendingHumanReturn } from '../request-reply/request-reply.policy';
@@ -31,6 +32,8 @@ const isReturned = (step: NeedStepWithDecision): boolean =>
  */
 @Injectable()
 export class RequestResubmissionService {
+  private readonly heads: RequesterHeadConversionService;
+
   constructor(
     private readonly runner: TransactionRunner,
     private readonly requests: AccessRequestRepo,
@@ -38,9 +41,11 @@ export class RequestResubmissionService {
     private readonly lines: RequestLineRepo,
     private readonly audit: AuditApi,
     private readonly targets: StepTargetService,
-    private readonly heads: RequesterHeadConversionService,
     private readonly replies: RequestReplyRepo,
-  ) {}
+    private readonly planSwitch: PlanSwitchFactsService,
+  ) {
+    this.heads = new RequesterHeadConversionService(requests, audit);
+  }
 
   async resubmit(actor: AuthenticatedPrincipal, id: string, input: { replyNote?: string } = {}) {
     return this.runner.run(async (tx) => {
@@ -49,14 +54,16 @@ export class RequestResubmissionService {
       if (request.requesterEmployeeId !== actor.employeeId) throw new AccessRequestNotRequesterError();
       if (request.state !== 'AWAITING_REQUESTER_REVISION') throw new AccessRequestNotAwaitingRevisionError();
 
+      const now = new Date();
+      await this.planSwitch.assertResubmissionGh4(tx, request, now);
       const replyId = await this.recordReply(tx, actor, request, input.replyNote);
 
       if (await this.returnedAtAssessment(tx, request.id)) {
-        await this.reopenAssessment(tx, actor, request, new Date(), replyId);
+        await this.reopenAssessment(tx, actor, request, now, replyId);
       } else if (request.routing?.mode === 'ONE_STEP') {
-        await this.spending.route(tx, actor, request, 'SUBMISSION', new Date(), replyId ? { replyId } : undefined);
+        await this.spending.route(tx, actor, request, 'SUBMISSION', now, replyId ? { replyId } : undefined);
       } else {
-        await this.reopenNeed(tx, actor, request, new Date(), replyId);
+        await this.reopenNeed(tx, actor, request, now, replyId);
       }
       const record = await this.requests.findById(id, tx);
       if (!record) throw new AccessRequestNotFoundError();

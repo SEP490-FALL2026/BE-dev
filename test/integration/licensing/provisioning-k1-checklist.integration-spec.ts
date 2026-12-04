@@ -190,8 +190,6 @@ describe('the checklist of a K1 revocation, over HTTP (integration, real Postgre
           items: sent.items.map((item) => (item.code === 'MAILBOX_LOCKED' ? { code: item.code, done: true } : item)),
         }),
       ],
-      ['no evidence', (sent) => ({ items: sent.items })],
-      ['blank evidence', (sent) => ({ ...sent, evidence: '   ' })],
     ])('refuses %s: K1_CHECKLIST_INCOMPLETE, and nothing changes', async (_label, mutate) => {
       const { assignmentId, taskId } = await taken('DEPARTURE');
       const sent = mutate(k1Checklist('DEPARTURE', 'đã khóa'));
@@ -201,6 +199,15 @@ describe('the checklist of a K1 revocation, over HTTP (integration, real Postgre
       expect(h.codeOf(refused)).toBe('REVOCATION.K1_CHECKLIST_INCOMPLETE');
       // The refusal tells the variant the server worked out and the steps it expects.
       expect(detailsOf(refused)).toEqual({ variant: 'DEPARTURE', codes: [...K1_CODES.DEPARTURE] });
+      await unchanged(assignmentId, taskId);
+    });
+
+    it.each([undefined, '   '])('needs a file with a complete checklist and text %p', async (text) => {
+      const { assignmentId, taskId } = await taken('DEPARTURE');
+      const refused = await complete(taskId, k1Checklist('DEPARTURE', text), { evidenceDocumentIds: [] }).expect(422);
+
+      expect(h.codeOf(refused)).toBe('EVIDENCE_FILE_REQUIRED');
+      expect(detailsOf(refused)).toMatchObject({ purpose: 'PROVISIONING_EVIDENCE' });
       await unchanged(assignmentId, taskId);
     });
 

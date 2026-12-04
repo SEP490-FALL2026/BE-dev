@@ -1,6 +1,7 @@
 import type { TransactionRunner, DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditApi } from '../../audit/public/audit.api';
+import { DeviceEvidenceTrail } from '../evidence/device-evidence-trail.service';
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import type { OrganizationApi } from '../../organization/public/organization.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
@@ -12,12 +13,7 @@ import type { DeviceRecord, RegistrationRecord, RegistryRepo } from '../registry
 import type { DeviceReturnTaskRepo } from '../return-task/device-return-task.repo';
 import type { ReturnTaskRecord } from '../return-task/device-return-task.types';
 import { DeviceReceiptService } from './device-receipt.service';
-import {
-  DeviceNotHeldError,
-  DeviceReturnTaskNotInChargeError,
-  DeviceSoftwareRemovalNoteRequiredError,
-  DeviceVoidedError,
-} from './lifecycle.errors';
+import { DeviceNotHeldError, DeviceReturnTaskNotInChargeError, DeviceVoidedError } from './lifecycle.errors';
 
 interface SetupOptions {
   device?: Partial<DeviceRecord> | null;
@@ -153,7 +149,7 @@ describe('DeviceReceiptService', () => {
       organization,
       organizationReads,
       identity,
-      audit,
+      new DeviceEvidenceTrail(audit, { attachEvidence: jest.fn() } as never),
       runner,
     );
 
@@ -174,7 +170,8 @@ describe('DeviceReceiptService', () => {
       {
         condition: 'IN_REPAIR',
         conditionNote: 'Fan noisy',
-        softwareRemoval: { outcome: 'NOT_REMOVABLE', note: 'OEM license stays' },
+        softwareRemoval: { outcome: 'NOT_REMOVABLE' },
+        evidenceDocumentIds: ['proof'],
       },
       now,
     );
@@ -182,7 +179,7 @@ describe('DeviceReceiptService', () => {
     expect((ending as unknown as { end: jest.Mock }).end).toHaveBeenCalledWith(
       tx,
       expect.objectContaining({ id: 'reg-1' }),
-      { at: now, cause: 'RETURNED', softwareRemoval: { outcome: 'NOT_REMOVABLE', note: 'OEM license stays' } },
+      { at: now, cause: 'RETURNED', softwareRemoval: { outcome: 'NOT_REMOVABLE', note: null } },
       expect.anything(),
     );
     expect((repo as unknown as { updateCondition: jest.Mock }).updateCondition).toHaveBeenCalledWith(
@@ -195,7 +192,8 @@ describe('DeviceReceiptService', () => {
       condition: 'IN_REPAIR',
       conditionNote: 'Fan noisy',
       endedRegistrationId: 'reg-1',
-      softwareRemoval: { outcome: 'NOT_REMOVABLE', note: 'OEM license stays' },
+      softwareRemoval: { outcome: 'NOT_REMOVABLE', note: null },
+      evidenceDocumentIds: ['proof'],
       bySubstitute: true,
     });
   });
@@ -240,7 +238,7 @@ describe('DeviceReceiptService', () => {
         { condition: 'USABLE', softwareRemoval: { outcome: 'NOT_REMOVABLE' } },
         now,
       ),
-    ).rejects.toBeInstanceOf(DeviceSoftwareRemovalNoteRequiredError);
+    ).rejects.toMatchObject({ code: 'EVIDENCE_FILE_REQUIRED', purpose: 'DEVICE_EVIDENCE' });
     await expect(
       setup({ inCharge: 'it-1' }).service.returnToStock(
         actor('it-other'),
@@ -274,7 +272,7 @@ describe('DeviceReceiptService', () => {
     await service.returnToStock(
       actor('it-sub'),
       'dev-1',
-      { condition: 'USABLE', softwareRemoval: { outcome: 'REMOVED' } },
+      { condition: 'USABLE', softwareRemoval: { outcome: 'REMOVED' }, evidenceDocumentIds: ['proof'] },
       now,
     );
 
@@ -307,7 +305,7 @@ describe('DeviceReceiptService', () => {
     await service.returnToStock(
       actor('it-des'),
       'dev-1',
-      { condition: 'USABLE', softwareRemoval: { outcome: 'REMOVED' } },
+      { condition: 'USABLE', softwareRemoval: { outcome: 'REMOVED' }, evidenceDocumentIds: ['proof'] },
       now,
     );
 

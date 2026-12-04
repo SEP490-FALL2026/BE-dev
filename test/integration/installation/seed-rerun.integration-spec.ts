@@ -45,7 +45,7 @@ const EXPECTED_COUNTS = {
     AWAITING_SPEND_DECISION: 4,
     AWAITING_EXECUTION: 5,
     EXECUTING: 2,
-    COMPLETED: 9,
+    COMPLETED: 11,
     REJECTED: 2,
     WITHDRAWN: 2,
     FAILED: 2,
@@ -61,8 +61,9 @@ const EXPECTED_COUNTS = {
   overrides: 5,
   revocationsOfTheLeaver: 3,
   retiredApplications: 1,
-  // SBF-11: the supplement waits for the spending approver, the transfer was approved (there is no draft of an adjustment).
-  budgetAdjustments: { PENDING: 1, APPROVED: 1 },
+  // SBF-11 (budget-review-v2): three transfers of the fixture and the two made from the requests of the heads, all approved as made; two requests of each end.
+  budgetAdjustments: { APPROVED: 5 },
+  budgetAdjustmentRequests: { SUBMITTED: 2, TRANSFERRED: 2, DECLINED: 2 },
   devices: 10,
   officeActivations: 4,
   budgetVersionsOfTheYear: { APPROVED: 4 },
@@ -70,7 +71,7 @@ const EXPECTED_COUNTS = {
   nextYearBudget: { versions: 0, proposals: { SUBMITTED: 3 } },
   personnelNotices: { PENDING_VERIFICATION: 2, RECORDED: 1, REJECTED: 1 },
   softwareProposals: { PENDING: 2, ACCEPTED: 2, REJECTED: 1 },
-  saasIssues: { NEW: 2, IN_PROGRESS: 2, WAITING_PROVIDER: 1, RESOLVED: 2, DUPLICATE: 1 },
+  saasIssues: { NEW: 2, IN_PROGRESS: 2, WAITING_PROVIDER: 1, RESOLVED: 2, DUPLICATE: 2 },
   returns: { AWAITING_REVOCATION: 2, COMPLETED: 1 },
   renewals: { OUTCOME_RECORDED: 1 },
   // SEED-TABLE §6 rows S0–S3 make: the devices by state, the questions of POL-MF1, the reply of R06, the weekly cap, and the floor of the end dates.
@@ -100,7 +101,7 @@ const EXPECTED_COUNTS = {
     'G4:CLOSED': 1,
     'G4:RECLAIM_DECIDED': 1,
   },
-  seatStates: { ACTIVE: 8, INACTIVE: 5, NO_DATA: 15, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 6, EXCLUDED: 20 },
+  seatStates: { ACTIVE: 8, INACTIVE: 5, NO_DATA: 15, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 6, EXCLUDED: 22 },
   vendorAccountReview: { 'COLLECTOR_UNLISTED:OPEN': 1, 'NO_ASSIGNMENT:OPEN': 1, 'UNMATCHED_IDENTITY:OPEN': 1 },
   collectedUsageByTool: { CODEX: 2 },
   // S4 (SEED-TABLE §3.12, §3.14) + invoice-one-touch S1 + pre-demo pass 1: 13 invoices; W9-INV-13 deliberately differs in quantity.
@@ -255,6 +256,9 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       ),
       retiredApplications: await one('SELECT count(*) AS n FROM applications WHERE retired_at IS NOT NULL'),
       budgetAdjustments: await grouped(`SELECT state::text AS k, count(*) AS n FROM budget_adjustments GROUP BY 1`),
+      budgetAdjustmentRequests: await grouped(
+        `SELECT state::text AS k, count(*) AS n FROM budget_adjustment_requests GROUP BY 1`,
+      ),
       devices: await one('SELECT count(*) AS n FROM managed_devices'),
       officeActivations: await one('SELECT count(*) AS n FROM device_activations'),
       budgetVersionsOfTheYear: await grouped(

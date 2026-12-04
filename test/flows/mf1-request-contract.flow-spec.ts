@@ -223,7 +223,11 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
 
       expect((await call().post('NV-ITA3', `/provisioning-tasks/${taskId}/claim`)).status).toBe(200);
       expect(
-        (await call().post('NV-ITA3', `/provisioning-tasks/${taskId}/complete`, { evidence: 'Đã cấp' })).status,
+        (
+          await call().post('NV-ITA3', `/provisioning-tasks/${taskId}/complete`, {
+            evidenceDocumentIds: [await world.evidence('NV-ITA3', 'PROVISIONING_EVIDENCE')],
+          })
+        ).status,
       ).toBe(200);
     });
   });
@@ -326,8 +330,12 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       const taskId = call().data<{ task: { id: string } }>(task).task.id;
       expect((await call().post('NV-ITA1', `/provisioning-tasks/${taskId}/claim`)).status).toBe(200);
       expect(
-        (await call().post('NV-ITA1', `/provisioning-tasks/${taskId}/complete`, { evidence: 'Đã thêm vào workspace' }))
-          .status,
+        (
+          await call().post('NV-ITA1', `/provisioning-tasks/${taskId}/complete`, {
+            evidenceDocumentIds: [await world.evidence('NV-ITA1', 'PROVISIONING_EVIDENCE')],
+            evidence: 'Đã thêm vào workspace',
+          })
+        ).status,
       ).toBe(200);
       expect(
         (await call().post('NV-ITA1', `/provisioning-tasks/${taskId}/complete`, { evidence: 'Lần hai' })).status,

@@ -1,4 +1,4 @@
-import { judgeAdjustment, shapeRefusalOf, unallocatedOf } from './budget-adjustment.policy';
+import { judgeAdjustment, requestMismatchOf, shapeRefusalOf, unallocatedOf } from './budget-adjustment.policy';
 import type { AdjustmentKind, CostCenterPosition } from './budget-adjustment.types';
 
 const M = 1_000_000n;
@@ -249,5 +249,32 @@ describe('the shape of an adjustment (C-1)', () => {
     );
     expect(shape({ amountMinor: 0n })).toBe('AMOUNT_NOT_POSITIVE');
     expect(shape({ amountMinor: -1n })).toBe('AMOUNT_NOT_POSITIVE');
+  });
+});
+
+describe('a transfer made from the request of a head answers it (budget-review-v2 R2, AC-10, Q-7 = A)', () => {
+  const give = { year: 2026, direction: 'GIVE' as const, costCenterId: A };
+  const ask = { year: 2026, direction: 'ASK' as const, costCenterId: B };
+  const transfer = (fromCostCenterId: string, toCostCenterId: string, year = 2026) => ({
+    year,
+    fromCostCenterId,
+    toCostCenterId,
+  });
+  const C = '33333333-3333-4333-8333-333333333333';
+
+  it('GIVE: the Cost Center of the request gives, whoever receives', () => {
+    expect(requestMismatchOf(give, transfer(A, B))).toBeNull();
+    expect(requestMismatchOf(give, transfer(A, C))).toBeNull();
+    expect(requestMismatchOf(give, transfer(C, A))).toBe('fromCostCenterId');
+  });
+
+  it('ASK: the Cost Center of the request receives, whoever gives', () => {
+    expect(requestMismatchOf(ask, transfer(A, B))).toBeNull();
+    expect(requestMismatchOf(ask, transfer(C, B))).toBeNull();
+    expect(requestMismatchOf(ask, transfer(B, C))).toBe('toCostCenterId');
+  });
+
+  it('names the year first when it differs', () => {
+    expect(requestMismatchOf(give, transfer(C, A, 2027))).toBe('year');
   });
 });

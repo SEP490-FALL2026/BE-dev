@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { addDays, type BusinessDate } from '../../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
-import { AuditApi } from '../../../audit/public/audit.api';
 import { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
 import { SubscriptionPeriodRefusedError } from '../../../catalog/public/subscription-period.errors';
 import type {
@@ -14,7 +13,6 @@ import type { AuditValue } from '../../../audit/public/audit.types';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import { carriedPast, seatsToCarry } from '../../assignment/assignment.policy';
 import { AssignmentService } from '../../assignment/assignment.service';
-import { licensingAuditEvent } from '../../licensing-audit-event.mapper';
 import { isSystemActor, type SystemActor } from '../../public/licensing.types';
 import { RenewalError } from '../subscription-renewal.errors';
 import { RenewalPartiesService } from '../subscription-renewal-parties.service';
@@ -27,7 +25,8 @@ import type {
   RenewalOutcomeKind,
   RenewalRecord,
 } from '../subscription-renewal.types';
-import { checkOutcome, validateOutcomeLineQuantities } from './renewal-outcome.policy';
+import { checkOutcome, requiresOutcomeEvidence, validateOutcomeLineQuantities } from './renewal-outcome.policy';
+import { RenewalOutcomeTrail } from './renewal-outcome-trail.service';
 
 const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000';
 
@@ -49,6 +48,7 @@ export interface RecordOutcomeNextPeriodInput extends Omit<
 export interface RecordOutcomeInput {
   outcome: RenewalOutcomeKind;
   note?: string;
+  evidenceDocumentIds?: string[];
   /** The new period the vendor confirmed, when there is one. */
   nextPeriod?: RecordOutcomeNextPeriodInput;
 }
@@ -121,7 +121,7 @@ export class RenewalOutcomeService {
     private readonly periods: SubscriptionPeriodApi,
     private readonly parties: RenewalPartiesService,
     private readonly organizationReads: OrganizationReadApi,
-    private readonly audit: AuditApi,
+    private readonly trail: RenewalOutcomeTrail,
     private readonly runner: TransactionRunner,
   ) {}
 
@@ -157,6 +157,15 @@ export class RenewalOutcomeService {
   ): Promise<RecordedOutcome> {
     const { record, decision, period } = found;
     await this.assertFits(tx, found, input, when.today);
+    const evidenceDocumentIds = isSystemActor(actor)
+      ? []
+      : await this.trail.attachEvidence(
+          tx,
+          actor,
+          record.id,
+          input.evidenceDocumentIds,
+          requiresOutcomeEvidence(input.outcome),
+        );
     await this.closeLinesIfCancelled(tx, decision, period, input.outcome, when.today);
     const next = input.nextPeriod
       ? await this.continueInto(tx, actor, period, input.nextPeriod, extras.endingBy)
@@ -166,7 +175,7 @@ export class RenewalOutcomeService {
       record.id,
       outcomeWriteOf(actor, input, when.now, next?.period ?? null),
     );
-    await this.trail(tx, actor, record, recorded, next?.carried ?? 0, extras.audit ?? {});
+    await this.trail.record(tx, actor, record, recorded, next?.carried ?? 0, extras.audit, evidenceDocumentIds);
 
     return { recorded, next: next?.period ?? null, carried: next?.carried ?? 0 };
   }
@@ -181,41 +190,6 @@ export class RenewalOutcomeService {
     if (decision.choice !== 'CANCEL' || outcome !== 'AS_DECIDED') return;
     const closedOn = period.endDate ?? (period.adjustment ? addDays(period.adjustment.end, -1) : today);
     await this.periods.closeExpiredLines(tx, period.subscriptionId, closedOn);
-  }
-
-  /** The audit event of the outcome: what was recorded against what was decided, the seats carried and whether it came late. */
-  private async trail(
-    tx: DbTx,
-    actor: AuthenticatedPrincipal | SystemActor,
-    before: RenewalRecord,
-    recorded: RenewalRecord,
-    carriedSeats: number,
-    extra: { [key: string]: AuditValue },
-  ): Promise<void> {
-    const outcome = recorded.outcome;
-    await this.audit.record(
-      tx,
-      licensingAuditEvent(
-        actor,
-        recorded.organizationId,
-        'SUBSCRIPTION_RENEWAL.OUTCOME_RECORDED',
-        'SubscriptionRenewal',
-        recorded.id,
-        null,
-        {
-          subscriptionId: recorded.subscriptionId,
-          outcome: outcome?.kind ?? null,
-          decidedChoice: before.decision?.choice ?? null,
-          nextSubscriptionId: outcome?.nextSubscriptionId ?? null,
-          carriedSeats,
-          vendorFollowUpOpen: outcome?.vendorFollowUpOpen ?? false,
-          realisedSavingsMinor: outcome?.realisedSavings?.amountMinor.toString() ?? null,
-          wasFlaggedLate: before.lateFlaggedAt !== null,
-          budgetCommitment: null,
-          ...extra,
-        },
-      ),
-    );
   }
 
   /** The outcome fits the decision, and a cancellation as decided finds no seat still held (`MF-4`). */

@@ -105,7 +105,7 @@ export class BudgetReviewQueryService {
   }
 
   /** Null: reads every Cost Center (Finance, the spending approver). Else the Cost Centers of the departments the manager heads in the year. */
-  private async scopeOf(actor: AuthenticatedPrincipal, year: number | undefined): Promise<string[] | null> {
+  async scopeOf(actor: AuthenticatedPrincipal, year: number | undefined): Promise<string[] | null> {
     if (actor.roles.includes('FINANCE') || actor.roles.includes('SPENDING_APPROVER')) return null;
     const units = await this.facts.headedUnitsFor(actor.employeeId, await this.facts.today(new Date()), year);
 

@@ -1,3 +1,4 @@
+import { insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
 import { graceOf } from '../../../src/modules/personnel/transfer-grace/transfer-grace.policy';
@@ -120,7 +121,17 @@ describe('the system closes the transfer of a person who moved (integration, rea
   const complete = async (assignmentId: string): Promise<void> => {
     const task = await taskOf(assignmentId);
     await h.claim(task, it2).expect(200);
-    await h.revoked(task, { completion: 'ACCOUNT_REMOVED', evidence: 'Removed from the workspace' }, it2).expect(200);
+    await h
+      .revoked(
+        task,
+        {
+          completion: 'ACCOUNT_REMOVED',
+          evidence: 'Removed from the workspace',
+          evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, it2)],
+        },
+        it2,
+      )
+      .expect(200);
   };
   const another = async (): Promise<Unit> => h.departmentWithHead(`P-GC-NEXT${(counter += 1)}`);
 
@@ -236,7 +247,15 @@ describe('the system closes the transfer of a person who moved (integration, rea
     // The person is in the new department now: the IT Admin in charge of it works the task of the right returned in the grace (QĐ-118d).
     await h.claim(task.taskId, it2).expect(200);
     await h
-      .revoked(task.taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'Removed from the workspace' }, it2)
+      .revoked(
+        task.taskId,
+        {
+          completion: 'ACCOUNT_REMOVED',
+          evidence: 'Removed from the workspace',
+          evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, it2)],
+        },
+        it2,
+      )
       .expect(200);
 
     await revocation().sweep(at(afterGrace()));

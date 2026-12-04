@@ -115,6 +115,28 @@ export const LICENSING_TEXTS = {
         'The revocation of your access to {applicationId:name} (plan {planId:name}) has been cancelled. You can keep using it as before.',
     },
   },
+  PLAN_SWITCH_OLD_PLAN_REVOKING: {
+    vi: {
+      title: 'Quyền gói cũ sẽ được thu hồi sau khi đổi gói',
+      message: 'Gói {planId:name} sẽ được thu hồi vì bạn đã được cấp gói {newPlanId:name} (hạn {dueOn:date}).',
+    },
+    en: {
+      title: 'Previous plan will be revoked after plan switch',
+      message: 'Plan {planId:name} will be revoked because you were granted {newPlanId:name} (due {dueOn:date}).',
+    },
+  },
+  PLAN_SWITCH_MANUAL_REVOKE: {
+    vi: {
+      title: 'Cần thu hồi tay gói cũ sau khi đổi gói',
+      message:
+        'Yêu cầu đổi gói đã cấp xong nhưng hệ thống không tự mở tác vụ thu hồi gói cũ của {employeeId:person}. Vui lòng kiểm tra và thu hồi tay.',
+    },
+    en: {
+      title: 'Manual revocation needed after plan switch',
+      message:
+        'The plan-switch grant completed, but the system could not open a revocation task for {employeeId:person}. Please check and revoke manually.',
+    },
+  },
   USAGE_TRACKING_NOTICE: {
     vi: {
       title: 'Việc sử dụng {applicationId:name} sẽ được theo dõi',

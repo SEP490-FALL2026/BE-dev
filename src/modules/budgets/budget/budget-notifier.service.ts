@@ -11,7 +11,7 @@ import type { VersionRecord } from './version.repo';
 interface Notice {
   organizationId: string;
   code: InAppNotificationCode;
-  subject: { type: 'BUDGET_PROPOSAL' | 'BUDGET_VERSION' | 'BUDGET_CYCLE'; id: string };
+  subject: { type: 'BUDGET_PROPOSAL' | 'BUDGET_VERSION' | 'BUDGET_CYCLE'; id: string } | null;
   params: Record<string, InAppParamValue>;
   eventKey: string;
 }
@@ -197,6 +197,20 @@ export class BudgetNotifierService {
     };
     await this.tell(tx, await this.facts.financeEmployeeId(tx), notice);
     await this.tell(tx, await this.headOfCostCenter(tx, version.costCenterId, today), notice);
+  }
+
+  /**
+   * Finance issued the version, which is now the budget of the year: the head of the department of today is told (budget-review-v2 R5).
+   * No subject: the head reads the budget of the department, not the version.
+   */
+  async versionIssued(tx: DbTx, version: VersionRecord, today: BusinessDate): Promise<void> {
+    await this.tell(tx, await this.headOfCostCenter(tx, version.costCenterId, today), {
+      organizationId: version.organizationId,
+      code: 'BUDGET_VERSION_ISSUED',
+      subject: null,
+      params: { versionId: version.id, costCenterId: version.costCenterId, year: version.year },
+      eventKey: `BUDGET_VERSION_ISSUED:${version.id}`,
+    });
   }
 
   /**

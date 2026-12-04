@@ -1,17 +1,19 @@
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
+import { confirmationChallengeSchema, confirmationFieldsShape } from '../../identity-access/public/confirmation.types';
 
 const moneyView = z.strictObject({ amount: z.string(), currency: z.string() });
 /** An amount Finance types: in the reporting currency of the organization, which the client never names. */
 const amountInput = z.strictObject({ amount: z.string().max(40) });
 const kind = z.enum(['SUPPLEMENT', 'TRANSFER', 'RETURN', 'CEILING_REDUCTION']).meta({
   description:
-    'SUPPLEMENT: a Cost Center is given money from what is not allocated under the annual ceiling. TRANSFER: money moves from one Cost Center to another. RETURN: a Cost Center gives money back to what is not allocated. CEILING_REDUCTION: the annual ceiling goes down, from what is not allocated.',
+    'Only TRANSFER (money moves from one Cost Center to another) is made; the other values are kept to read adjustments made before (SUPPLEMENT: money given from what is not allocated; RETURN: money given back; CEILING_REDUCTION: the annual ceiling lowered).',
 });
 const state = z.enum(['PENDING', 'APPROVED', 'REJECTED']);
 
-export const createAdjustmentBodySchema = z.strictObject({
+/** What a transfer says: the body that asks for its code, and, with the code, the body that makes it. */
+export const transferBodySchema = z.strictObject({
   year: z
     .number()
     .int()
@@ -19,13 +21,8 @@ export const createAdjustmentBodySchema = z.strictObject({
     .max(2999)
     .meta({ description: 'The fiscal year whose budget is adjusted, as YYYY.' }),
   kind,
-  fromCostCenterId: z.uuid().optional().meta({
-    description: 'The Cost Center that gives: required for TRANSFER and RETURN, not allowed for the other two kinds.',
-  }),
-  toCostCenterId: z.uuid().optional().meta({
-    description:
-      'The Cost Center that receives: required for SUPPLEMENT and TRANSFER, not allowed for the other two kinds.',
-  }),
+  fromCostCenterId: z.uuid().optional().meta({ description: 'The Cost Center that gives; a transfer names it.' }),
+  toCostCenterId: z.uuid().optional().meta({ description: 'The Cost Center that receives; a transfer names it.' }),
   amount: amountInput.meta({
     description: 'The amount, above nothing, in the reporting currency of the organization.',
   }),
@@ -34,7 +31,13 @@ export const createAdjustmentBodySchema = z.strictObject({
     description:
       'Only for TRANSFER: the department changed its Cost Center in the year and what is left moves to the new one; such a transfer is not held to the forecast of the end of the year, and takes at most what is left of the budget of the old Cost Center after what it used.',
   }),
+  adjustmentRequestId: z.uuid().optional().meta({
+    description:
+      "The request of a head the transfer is made from: it must still wait (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN), be of the same year, and name as its Cost Center the one that gives (GIVE) or receives (ASK) (BUDGET_ADJUSTMENT_REQUEST.MISMATCH); the other Cost Center and the amount are Finance's. Making the transfer answers the request and tells the head.",
+  }),
 });
+
+export const createAdjustmentBodySchema = transferBodySchema.extend(confirmationFieldsShape);
 
 export const adjustmentQuerySchema = z.strictObject({
   year: z.coerce.number().int().min(2000).max(2999).optional(),
@@ -80,6 +83,10 @@ const adjustmentSchema = z.strictObject({
     description:
       'The version of the budget made for the Cost Center that received money when it had none; null otherwise.',
   }),
+  adjustmentRequestId: z
+    .uuid()
+    .nullable()
+    .meta({ description: 'The request of a head the transfer answers; null for one Finance made on its own.' }),
 });
 
 const pagination = z.strictObject({
@@ -89,7 +96,9 @@ const pagination = z.strictObject({
   totalPages: z.number().int().nonnegative(),
 });
 
+export class TransferChallengeBodyDto extends createZodDto(transferBodySchema) {}
 export class CreateAdjustmentBodyDto extends createZodDto(createAdjustmentBodySchema) {}
+export class TransferChallengeResponseDto extends createZodDto(successEnvelopeSchema(confirmationChallengeSchema)) {}
 export class AdjustmentQueryDto extends createZodDto(adjustmentQuerySchema) {}
 export class AdjustmentIdParamDto extends createZodDto(adjustmentIdParamSchema) {}
 export class DecideAdjustmentBodyDto extends createZodDto(decideAdjustmentBodySchema) {}

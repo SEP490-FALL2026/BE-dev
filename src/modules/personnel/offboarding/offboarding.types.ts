@@ -128,7 +128,8 @@ export interface OffboardingListFilter {
 }
 
 export interface AccountLockInput {
-  note: string;
+  note?: string;
+  evidenceDocumentIds?: string[];
 }
 
 export interface RecordOffboardingInput {

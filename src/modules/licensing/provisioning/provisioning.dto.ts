@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
+import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evidence-files.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { WITHDRAWAL_REASON_MAX_LENGTH } from '../license-key/license-key.policy';
@@ -55,14 +56,8 @@ const k1ChecklistBodySchema = z.strictObject({
 });
 
 export const completeBodySchema = z.strictObject({
-  evidenceDocumentIds: z
-    .array(z.uuid())
-    .max(20)
-    .optional()
-    .meta({
-      description: `At most ${EVIDENCE_FILES_MAX} uploaded evidence files with purpose PROVISIONING_EVIDENCE. Optional; the evidence note remains required.`,
-    }),
-  evidence: z.string().max(EVIDENCE_MAX_LENGTH).default(''),
+  evidenceDocumentIds: evidenceDocumentIdsField('PROVISIONING_EVIDENCE', EVIDENCE_FILES_MAX),
+  evidence: z.string().max(EVIDENCE_MAX_LENGTH).default('').meta({ description: 'Optional note.' }),
   /** K4 only, and then required: the free key of the store the seat is given (`QĐ-103d`); a purchased key is imported first. */
   licenseKeyId: z.uuid().optional(),
   /** K1 grant only, and then required (422 `PROVISIONING.K1_CHECKLIST_INCOMPLETE`): the two steps done, each with the instant it was done (`QĐ-111az`). */
@@ -86,20 +81,14 @@ const COMPLETIONS = [
  * policy and answer with their own codes; a note of evidence is never a password or a key.
  */
 export const revocationCompletionBodySchema = z.strictObject({
-  evidenceDocumentIds: z
-    .array(z.uuid())
-    .max(20)
-    .optional()
-    .meta({
-      description: `At most ${EVIDENCE_FILES_MAX} uploaded evidence files with purpose PROVISIONING_EVIDENCE. Optional; text evidence rules are unchanged.`,
-    }),
+  evidenceDocumentIds: evidenceDocumentIdsField('PROVISIONING_EVIDENCE', EVIDENCE_FILES_MAX),
   completion: z.enum(COMPLETIONS),
-  evidence: z.string().max(EVIDENCE_MAX_LENGTH).default(''),
-  note: z.string().max(REVOCATION_NOTE_MAX_LENGTH).optional(),
+  evidence: z.string().max(EVIDENCE_MAX_LENGTH).default('').meta({ description: 'Optional note.' }),
+  note: z.string().max(REVOCATION_NOTE_MAX_LENGTH).optional().meta({ description: 'Optional confirmation note.' }),
   paidThroughOn: businessDate.optional(),
   accessState: z.enum(['CUT', 'UNTIL_PAID_END']).optional(),
   accessCutOn: businessDate.optional(),
-  accessEvidence: z.string().max(EVIDENCE_MAX_LENGTH).optional(),
+  accessEvidence: z.string().max(EVIDENCE_MAX_LENGTH).optional().meta({ description: 'Optional access cut note.' }),
   /** K4 only, required for K4 (422 `REVOCATION.KEY_DISPOSITION_REQUIRED`): the key goes back to the store, or is withdrawn from it at once (`WITHDRAW`, with a reason). */
   keyDisposition: z.enum(['RETURN_TO_STORE', 'WITHDRAW']).optional(),
   withdrawalReason: z.string().max(WITHDRAWAL_REASON_MAX_LENGTH).optional(),
@@ -107,15 +96,9 @@ export const revocationCompletionBodySchema = z.strictObject({
   k1Checklist: k1ChecklistBodySchema.optional(),
 });
 export const accessCutBodySchema = z.strictObject({
-  evidenceDocumentIds: z
-    .array(z.uuid())
-    .max(20)
-    .optional()
-    .meta({
-      description: `At most ${EVIDENCE_FILES_MAX} uploaded evidence files with purpose ACCESS_CUT_EVIDENCE. Optional; the evidence note remains required.`,
-    }),
+  evidenceDocumentIds: evidenceDocumentIdsField('ACCESS_CUT_EVIDENCE', EVIDENCE_FILES_MAX),
   accessCutOn: businessDate,
-  evidence: z.string().max(EVIDENCE_MAX_LENGTH).default(''),
+  evidence: z.string().max(EVIDENCE_MAX_LENGTH).default('').meta({ description: 'Optional note.' }),
 });
 
 const TASK_STATUSES = [

@@ -19,7 +19,7 @@ import {
   type RevocationSource,
 } from '../public/licensing.types';
 import type { K1ChecklistClaim } from './k1-checklist/provisioning-k1-checklist.policy';
-import { cleanEvidence } from './provisioning.policy';
+import { noteOrNull } from './provisioning.policy';
 
 /** The longest note a completion or a reason keeps; the DTO bounds the request with it. */
 export const REVOCATION_NOTE_MAX_LENGTH = 1000;
@@ -89,7 +89,7 @@ export function completionsFor(type: ProvisioningKind): RevocationCompletion[] {
 
 export interface CompletionInput {
   completion: RevocationCompletion;
-  evidence: string;
+  evidence: string | null;
   note?: string | undefined;
   paidThroughOn?: BusinessDate | undefined;
   accessState?: AccessState | undefined;
@@ -106,7 +106,7 @@ export interface CompletionInput {
 /** What is stored of a completion and the day the assignment ends because of it. */
 export interface CompletionPlan {
   completion: RevocationCompletion;
-  evidence: string;
+  evidence: string | null;
   note: string | null;
   paidThroughOn: BusinessDate | null;
   accessState: AccessState | null;
@@ -114,12 +114,6 @@ export interface CompletionPlan {
   accessEvidence: string | null;
   endOn: BusinessDate;
 }
-
-const blankToNull = (raw: string | undefined): string | null => {
-  const text = raw?.trim();
-
-  return text ? text : null;
-};
 
 function fail(problem: RevocationCompletionProblem): never {
   throw new RevocationCompletionError(problem);
@@ -146,7 +140,7 @@ export function planKeyReturn(input: CompletionInput, type: ProvisioningKind, ho
   if (!holdsKey) return null;
   const disposition = input.keyDisposition;
   if (disposition === undefined) fail('KEY_DISPOSITION_REQUIRED');
-  const withdrawalReason = blankToNull(input.withdrawalReason);
+  const withdrawalReason = noteOrNull(input.withdrawalReason);
   if (disposition === 'RETURN_TO_STORE') {
     if (withdrawalReason !== null) fail('COMPLETION_NOT_ALLOWED');
 
@@ -168,8 +162,7 @@ const earlier = (a: BusinessDate, b: BusinessDate): BusinessDate => (a < b ? a :
 /**
  * What a completion stores and when the seat ends (`US-07-05` AC-1, AC-4, AC-5, AC-8, AC-19). The way must fit the kind of
  * provisioning; K2 and K5 end the seat today, K1 at the end of the period that was paid or the day the access was cut, whichever
- * is earlier. K1 stores the state of the access always, or nothing is stored. Throws RevocationCompletionError and
- * ProvisioningEvidenceRequiredError.
+ * is earlier. K1 always stores the state of the access. Throws RevocationCompletionError.
  */
 export function planCompletion(
   input: CompletionInput,
@@ -184,17 +177,11 @@ export function planCompletion(
     input.accessEvidence !== undefined;
   if (!isRenewal && hasAccessFields) fail('COMPLETION_NOT_ALLOWED');
 
-  const note = blankToNull(input.note);
-  if (input.completion === 'ALREADY_GONE' && note === null) fail('NOTE_REQUIRED');
-  // An account that was already gone has nothing to show: the note of the IT Admin who confirmed it is the evidence.
-  const evidence =
-    input.completion === 'ALREADY_GONE' && !input.evidence.trim() ? (note ?? '') : cleanEvidence(input.evidence);
-
   const floor = endFloor(context.startsOn);
   const base = {
     completion: input.completion,
-    evidence,
-    note,
+    evidence: noteOrNull(input.evidence),
+    note: noteOrNull(input.note),
     paidThroughOn: null,
     accessState: null,
     accessCutOn: null,
@@ -211,8 +198,7 @@ export function planCompletion(
     return { ...base, paidThroughOn, accessState: 'UNTIL_PAID_END', endOn: later(paidThroughOn, floor) };
   }
 
-  const accessEvidence = blankToNull(input.accessEvidence);
-  if (input.accessCutOn === undefined || accessEvidence === null) fail('ACCESS_STATE_REQUIRED');
+  if (input.accessCutOn === undefined) fail('ACCESS_STATE_REQUIRED');
   const accessCutOn = input.accessCutOn;
   if (accessCutOn > context.today) fail('ACCESS_STATE_INVALID');
 
@@ -221,7 +207,7 @@ export function planCompletion(
     paidThroughOn,
     accessState: 'CUT',
     accessCutOn,
-    accessEvidence,
+    accessEvidence: noteOrNull(input.accessEvidence),
     endOn: later(earlier(paidThroughOn, accessCutOn), floor),
   };
 }
@@ -229,22 +215,21 @@ export function planCompletion(
 /** What cutting the access of a terminating K1 seat early stores, and the new end of the seat when it is earlier than the one it has. */
 export interface AccessCutPlan {
   accessCutOn: BusinessDate;
-  accessEvidence: string;
+  accessEvidence: string | null;
   /** The new end, or null when the seat already ends at that day or sooner: the cut is recorded and the end stays. */
   endOn: BusinessDate | null;
 }
 
 /**
  * The cut of an access that was left to run to the end of the paid period (`US-07-05` AC-19): it was cut on a day that is not
- * ahead, with the evidence, and shortens the seat only when it ends sooner than the seat does. Throws
- * RevocationCompletionError and ProvisioningEvidenceRequiredError.
+ * ahead, and shortens the seat only when it ends sooner than the seat does. Throws RevocationCompletionError.
  */
 export function planAccessCut(
   input: { accessCutOn: BusinessDate; evidence: string },
   context: { today: BusinessDate; startsOn: BusinessDate; validUntil: BusinessDate },
 ): AccessCutPlan {
   if (input.accessCutOn > context.today) fail('ACCESS_STATE_INVALID');
-  const accessEvidence = cleanEvidence(input.evidence);
+  const accessEvidence = noteOrNull(input.evidence);
   const endOn = later(input.accessCutOn, endFloor(context.startsOn));
 
   return { accessCutOn: input.accessCutOn, accessEvidence, endOn: endOn < context.validUntil ? endOn : null };

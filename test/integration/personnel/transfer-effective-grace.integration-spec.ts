@@ -1,3 +1,4 @@
+import { insertPendingEvidence } from '../../support/evidence-file';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
@@ -295,7 +296,17 @@ describe('the day a transfer takes effect (integration, real PostgreSQL)', () =>
     await request(h.server())
       .post(`/api/v1/provisioning-tasks/${opened.taskId}/revocation-completion`)
       .set(h.as(h.it1))
-      .send({ completion: 'ACCOUNT_REMOVED', evidence: 'Removed from the workspace' })
+      .send({
+        evidenceDocumentIds: [
+          await insertPendingEvidence(h.ctx.sql, {
+            organizationId: h.seed.organizationId,
+            appUserId: h.it1.appUserId,
+            purpose: 'PROVISIONING_EVIDENCE',
+          }),
+        ],
+        completion: 'ACCOUNT_REMOVED',
+        evidence: 'Removed from the workspace',
+      })
       .expect(200);
 
     const rows = await ledger(r1);

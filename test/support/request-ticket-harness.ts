@@ -171,7 +171,7 @@ async function ticketPlans(h: RequestHarness, year: number, today: string): Prom
 
   const figma = await application('Figma');
   const full = await pricedPlan(figma, 'Org — Full', '600000');
-  const dev = await pricedPlan(figma, 'Org — Dev', '400000', full.workspace);
+  const dev = await pricedPlan(await application('Figma Dev'), 'Org — Dev', '400000');
   const miro = await pricedPlan(await application('Miro'), 'Business', '500000');
   const notion = await pricedPlan(await application('Notion'), 'Plus', '300000');
   const slack = await pricedPlan(await application('Slack'), 'Pro', '250000');

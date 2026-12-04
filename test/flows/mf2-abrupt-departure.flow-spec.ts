@@ -94,6 +94,7 @@ describe('MF-2 chặn ngay với ngày cuối ở tương lai @MF2 @D1', () => {
     // MF-2/MF-3 round rewrites this — SPEC mf2-mf3-2026-11-10 MF2-B (the case it works on is the BLOCK_NOW case with a future last day) and MF2-D (due day of the revocations)
     it.skip('IT Admin khóa tài khoản rồi mở thu hồi: tác vụ nguồn ABRUPT_DEPARTURE, ghế còn nguyên #3 @B1', async () => {
       const lock = await call().post('NV-ITA1', `/offboarding-cases/${caseId}/account-lock`, {
+        evidenceDocumentIds: [await world.evidence('NV-ITA1', 'ACCOUNT_LOCK_EVIDENCE')],
         note: 'Đã khóa tài khoản công ty và các phiên',
       });
       expect(lock.status).toBe(200);
@@ -147,7 +148,12 @@ describe('MF-2 chặn ngay với ngày cuối ở tương lai @MF2 @D1', () => {
       const tasks = await world.facts.count('provisioning_tasks', "kind = 'REVOKE'");
 
       expect(
-        (await call().post('NV-ITA1', `/offboarding-cases/${id}/account-lock`, { note: 'Đã khóa tài khoản' })).status,
+        (
+          await call().post('NV-ITA1', `/offboarding-cases/${id}/account-lock`, {
+            evidenceDocumentIds: [await world.evidence('NV-ITA1', 'ACCOUNT_LOCK_EVIDENCE')],
+            note: 'Đã khóa tài khoản',
+          })
+        ).status,
       ).toBe(200);
       const revoke = await call().post('NV-ITA1', `/offboarding-cases/${id}/revocations`, {});
 

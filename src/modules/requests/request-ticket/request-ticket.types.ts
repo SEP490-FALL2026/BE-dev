@@ -1,5 +1,6 @@
 import type { BusinessDate } from '../../../core/business-date';
 import type { TermKind, TermRefusal } from '../../../core/term-limit';
+import type { SwitchSourceInvalidReason } from '../access-request/access-request.errors';
 import type { AccessRequestState } from '../access-request/access-request.types';
 import type { LatestReply, LatestReplyRow } from '../request-reply/request-reply.types';
 
@@ -48,9 +49,14 @@ export type TicketItemRefusalReason =
   | 'NOT_PRICEABLE'
   | 'NOT_PAID_IN_CATALOG'
   | 'HAS_ACCESS'
+  | 'HOLDS_OTHER_PLAN'
+  | 'OTHER_PLAN_REQUEST_OPEN'
+  | 'SWITCH_SOURCE_INVALID'
+  | 'SWITCH_SOURCE_BUSY'
   | TermRefusal
   | 'HAS_OPEN_REQUEST'
   | 'DUPLICATE_IN_TICKET'
+  | 'DUPLICATE_APPLICATION_IN_TICKET'
   | 'OPEN_LIMIT_REACHED';
 
 export interface TicketItemRefusal {
@@ -63,4 +69,5 @@ export interface TicketItemRefusal {
   contractEndDate?: BusinessDate | null;
   maxMonths?: number;
   provisioningType?: TermKind;
+  details?: { reason: SwitchSourceInvalidReason };
 }

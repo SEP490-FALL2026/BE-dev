@@ -86,6 +86,12 @@ export const REQUEST_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     resourceTypes: ['ACCESS_REQUEST'],
   },
   {
+    action: 'ACCESS_REQUEST.PLAN_SWITCH_APPLIED',
+    label: 'Xử lý thu hồi gói cũ sau khi hoàn tất cấp phát đổi gói',
+    module: 'requests',
+    resourceTypes: ['ACCESS_REQUEST'],
+  },
+  {
     action: 'ACCESS_REQUEST.GROUP_RESOLVED',
     label: 'Chốt kết quả tổng hợp yêu cầu nhóm phần mềm',
     module: 'requests',

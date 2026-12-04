@@ -87,7 +87,7 @@ export type SeatDoorInput =
   | (BaseDoorInput & {
       source: 'VENDOR_RECORD';
       delta: number;
-      note: string;
+      note: string | null;
       requestId?: string | null;
       beneficiaryEmployeeId?: string | null;
       seatPurchaseId?: string | null;
@@ -144,13 +144,17 @@ function buildGrantRow(input: Extract<SeatDoorInput, { source: 'GRANT' }>): NewS
   };
 }
 
-function assertValidVendorEntry(input: Extract<SeatDoorInput, { source: 'VENDOR_RECORD' }>): string {
+function vendorNoteOf(value: string | null): string | null {
+  const note = value?.trim() ?? null;
+  if (note === '' || (note?.length ?? 0) > MAX_LEDGER_NOTE_LENGTH) {
+    throw new SeatLedgerInvalidEntryError('VENDOR_RECORD requires a non-empty note up to 1000 characters.');
+  }
+  return note;
+}
+
+function assertValidVendorEntry(input: Extract<SeatDoorInput, { source: 'VENDOR_RECORD' }>): string | null {
   if (!Number.isInteger(input.delta) || input.delta === 0) {
     throw new SeatLedgerInvalidEntryError('VENDOR_RECORD delta must be a non-zero integer.');
-  }
-  const note = input.note.trim();
-  if (note.length === 0 || note.length > MAX_LEDGER_NOTE_LENGTH) {
-    throw new SeatLedgerInvalidEntryError('VENDOR_RECORD requires a non-empty note up to 1000 characters.');
   }
   if (input.seatPurchaseId && (input.delta < 0 || !input.requestId)) {
     throw new SeatLedgerInvalidEntryError('VENDOR_RECORD tier step requires a positive delta and requestId.');
@@ -159,7 +163,7 @@ function assertValidVendorEntry(input: Extract<SeatDoorInput, { source: 'VENDOR_
     throw new SeatLedgerInvalidEntryError('VENDOR_RECORD refund reduction requires a negative delta.');
   }
 
-  return note;
+  return vendorNoteOf(input.note);
 }
 
 function buildVendorRow(input: Extract<SeatDoorInput, { source: 'VENDOR_RECORD' }>): NewSeatChange {

@@ -52,6 +52,8 @@ export const RUNTIME_TABLE_EXCEPTIONS: Readonly<Record<string, readonly string[]
   purchase_invoice_exchange_records: ['INSERT', 'SELECT'],
   // Signing challenges are never deleted; updates only advance attempts or set one terminal timestamp.
   purchase_invoice_signing_challenges: ['INSERT', 'SELECT', 'UPDATE'],
+  // The same for the shared codes that confirm an act of Finance (budget-review-v2).
+  confirmation_challenges: ['INSERT', 'SELECT', 'UPDATE'],
 };
 
 /** Sequence privileges the runtime role holds on every sequence of `public`: drawing numbers (`nextval`) and `currval`. */

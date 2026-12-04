@@ -222,7 +222,7 @@ export class OffboardingRepo {
   }
 
   /** Writes the lock of the account once; false when it was written meanwhile. */
-  async recordAccountLock(tx: DbTx, id: string, by: { appUserId: string; note: string }): Promise<boolean> {
+  async recordAccountLock(tx: DbTx, id: string, by: { appUserId: string; note: string | null }): Promise<boolean> {
     const done = await tx.offboardingCase.updateMany({
       where: { id, state: { in: ['HANDING_OVER', 'LEFT'] }, accountLockAt: null },
       data: { accountLockAt: new Date(), accountLockByAppUserId: by.appUserId, accountLockNote: by.note },

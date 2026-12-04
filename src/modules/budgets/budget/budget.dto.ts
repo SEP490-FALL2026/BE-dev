@@ -122,7 +122,9 @@ export const proposalListQuerySchema = z.strictObject({
   ...pageQuery,
 });
 export const versionListQuerySchema = z.strictObject({
-  state: z.enum(['DRAFT', 'SENT', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'EXPIRED']).optional(),
+  state: z
+    .enum(['DRAFT', 'SENT', 'APPROVED_AWAITING_ISSUE', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'EXPIRED'])
+    .optional(),
   year: z.coerce.number().int().min(2000).max(2200).optional(),
   ...pageQuery,
 });
@@ -190,9 +192,20 @@ const proposalSummarySchema = z.strictObject({
   total: moneyView,
   submittedAt: z.iso.datetime(),
 });
-/** Where a version stands (`QĐ-97b`: a version is never replaced, so `SUPERSEDED` is not one; the database refuses it). */
-const versionState = z.enum(['DRAFT', 'SENT', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'EXPIRED']);
-const versionSchema = z.strictObject({
+/**
+ * Where a version stands (`QĐ-97b`: a version is never replaced, so `SUPERSEDED` is not one; the database refuses it).
+ * `APPROVED_AWAITING_ISSUE`: the spending approver approved it and it is not a budget in force until Finance issues it.
+ */
+const versionState = z.enum([
+  'DRAFT',
+  'SENT',
+  'APPROVED_AWAITING_ISSUE',
+  'APPROVED',
+  'REJECTED',
+  'CHANGES_REQUESTED',
+  'EXPIRED',
+]);
+export const versionSchema = z.strictObject({
   id: z.uuid(),
   costCenter: costCenterRef,
   year: z.number().int(),
@@ -384,7 +397,7 @@ export const mineVersionSummarySchema = z.strictObject({
   id: z.uuid(),
   year,
   number: z.number().int().positive(),
-  state: z.enum(['SENT', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'EXPIRED']),
+  state: z.enum(['SENT', 'APPROVED_AWAITING_ISSUE', 'APPROVED', 'REJECTED', 'CHANGES_REQUESTED', 'EXPIRED']),
   sentAt: z.iso.datetime(),
   base: moneyView.meta({
     description: 'The base Finance set in the version, in the currency of the version.',

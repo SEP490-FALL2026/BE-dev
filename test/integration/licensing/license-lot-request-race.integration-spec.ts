@@ -1,3 +1,4 @@
+import { insertPendingEvidence, insertProvisioningEvidenceFor } from '../../support/evidence-file';
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import request from 'supertest';
@@ -48,11 +49,20 @@ describe('REQUEST license-lot creation vs request cancellation race (integration
     return sent.id;
   }
 
-  const cancelRequest = (requestId: string) =>
+  const cancelRequest = async (requestId: string) =>
     request(h.server())
       .post(`/api/v1/access-requests/${requestId}/cancellation`)
       .set(h.as(h.it1))
-      .send({ cause: 'BENEFICIARY_LEFT', evidence: 'Stopped open grant on departure' });
+      .send({
+        cause: 'BENEFICIARY_LEFT',
+        evidenceDocumentIds: [
+          await insertPendingEvidence(h.ctx.sql, {
+            organizationId: h.seed.organizationId,
+            appUserId: h.it1.appUserId,
+            purpose: 'CANCELLATION_EVIDENCE',
+          }),
+        ],
+      });
 
   const createRequestLot = (requestId: string) =>
     request(h.server())
@@ -245,11 +255,8 @@ describe('REQUEST license-lot creation vs request cancellation race (integration
     return sent.id;
   }
 
-  const completeGrant = (taskId: string, licenseKeyId: string) =>
-    request(h.server())
-      .post(`/api/v1/provisioning-tasks/${taskId}/complete`)
-      .set(h.as(h.it1))
-      .send({ evidence: 'Assigned key for grant', licenseKeyId });
+  const completeGrant = (taskId: string, licenseKeyId: string, fileId: string) =>
+    h.complete(taskId, { evidenceDocumentIds: [fileId], licenseKeyId });
 
   it('H-8 / F11 barrier x20: two key completions competing for 1 excess slot on K4 REQUEST lot -> [200, 409] LICENSE_LOT.RESERVED_FOR_REQUEST', async () => {
     for (let i = 0; i < 20; i += 1) {
@@ -267,15 +274,17 @@ describe('REQUEST license-lot creation vs request cancellation race (integration
         [lotCId],
       );
       const [key1, key2] = keyRows.rows.map((r) => r.id);
+      const fileA = await insertProvisioningEvidenceFor(h, h.it1);
+      const fileB = await insertProvisioningEvidenceFor(h, h.it1);
       const barrier = new Barrier(2);
 
       const resA = (async () => {
         await barrier.wait();
-        return completeGrant(taskAId, key1);
+        return completeGrant(taskAId, key1, fileA);
       })();
       const resB = (async () => {
         await barrier.wait();
-        return completeGrant(taskBId, key2);
+        return completeGrant(taskBId, key2, fileB);
       })();
 
       const outcomes = await Promise.all([resA, resB]);
@@ -296,7 +305,7 @@ describe('REQUEST license-lot creation vs request cancellation race (integration
       `SELECT id FROM license_keys WHERE license_lot_id = $1 ORDER BY id LIMIT 1`,
       [lotCId],
     );
-    await completeGrant(taskAId, keyRows.rows[0].id).expect(200);
+    await completeGrant(taskAId, keyRows.rows[0].id, await insertProvisioningEvidenceFor(h, h.it1)).expect(200);
 
     const refused = await h.grant({ requestId: reqD, subscriptionId: lotCId });
     expect(refused.status).toBe(409);

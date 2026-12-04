@@ -16,6 +16,7 @@ import { LineAmountRepo } from '../group-request/line-amount.repo';
 import { grantDueOn, grantStartOf } from '../access-request/access-request.policy';
 import { shareToRelease } from '../spend/line-allocation.policy';
 import { avoidedCostForPoolGrant, releasesAllOnPoolGrant } from './pool-grant-release.policy';
+import { PlanSwitchRevocationService } from '../plan-switch/plan-switch-revocation.service';
 
 const firstOfMonth = (day: string): string => `${day.slice(0, 7)}-01`;
 
@@ -33,6 +34,7 @@ export class GrantSettlementService {
     private readonly orgs: OrganizationReadApi,
     private readonly requestsRepo: AccessRequestRepo,
     private readonly parameters: OperatingParametersApi,
+    private readonly planSwitchRevocation: PlanSwitchRevocationService,
   ) {}
 
   /** Computes the grant task SLA due date (`TC-1007`) using the parameter value effective at the approval moment. */
@@ -75,6 +77,21 @@ export class GrantSettlementService {
     }
     if (!skipPoolAvoidedCost && outcome === 'COMPLETED' && facts) {
       await this.recordPoolGrantAvoidedCost(tx, request, facts);
+    }
+    if (outcome === 'COMPLETED' && facts && request.switchFromAssignmentId) {
+      const beneficiaryEmployeeId = request.beneficiaryEmployeeIds[0] ?? request.requesterEmployeeId;
+      await this.planSwitchRevocation.afterGrantCompleted(
+        tx,
+        {
+          id: request.id,
+          organizationId: request.organizationId,
+          beneficiaryEmployeeId,
+          switchFromAssignmentId: request.switchFromAssignmentId,
+          newPlanId: request.planId,
+        },
+        facts.grantedOn,
+        now,
+      );
     }
   }
 

@@ -1,3 +1,4 @@
+import { insertPendingEvidence } from '../../support/evidence-file';
 import request from 'supertest';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { RevocationHarness } from '../../support/revocation-harness';
@@ -38,14 +39,25 @@ describe('the guards of a reduction of the seats of a line (integration, real Po
         [lineId],
       )
     ).rows[0].seats;
-  const reduce = (line: LineRow, refundedSeatChangeId: string, quantity: number) =>
-    request(h.server()).post(`/api/v1/subscription-lines/${line.id}/seat-reductions`).set(h.as(h.it1)).send({
-      refundedSeatChangeId,
-      quantity,
-      effectiveOn: TODAY,
-      note: 'vendor refunded the seats',
-      expectedUpdatedAt: line.updated_at.toISOString(),
-    });
+  const reduce = async (line: LineRow, refundedSeatChangeId: string, quantity: number, includeEvidence = true) =>
+    request(h.server())
+      .post(`/api/v1/subscription-lines/${line.id}/seat-reductions`)
+      .set(h.as(h.it1))
+      .send({
+        refundedSeatChangeId,
+        quantity,
+        effectiveOn: TODAY,
+        evidenceDocumentIds: includeEvidence
+          ? [
+              await insertPendingEvidence(h.ctx.sql, {
+                organizationId: h.seed.organizationId,
+                appUserId: h.it1.appUserId,
+                purpose: 'SEAT_CHANGE_EVIDENCE',
+              }),
+            ]
+          : [],
+        expectedUpdatedAt: line.updated_at.toISOString(),
+      });
   const initialChangeOf = async (lineId: string): Promise<string> =>
     (
       await h.ctx.sql.query<{ id: string }>(
@@ -72,7 +84,17 @@ describe('the guards of a reduction of the seats of a line (integration, real Po
     let line = await lineOf(subscriptionId);
     const purchase = await initialChangeOf(line.id);
 
-    expect((await reduce(line, purchase, 4)).status).toBe(201);
+    const missing = await reduce(line, purchase, 4, false);
+    expect(missing.status).toBe(422);
+    expect(h.codeOf(missing)).toBe('EVIDENCE_FILE_REQUIRED');
+    expect(h.detailsOf(missing)).toEqual({
+      field: 'evidenceDocumentIds',
+      purpose: 'SEAT_CHANGE_EVIDENCE',
+      maxFiles: 3,
+    });
+    const reduced = await reduce(line, purchase, 4);
+    expect(reduced.status).toBe(201);
+    expect(h.dataOf<{ note: string | null }>(reduced).note).toBeNull();
     line = await lineOf(subscriptionId);
     const refused = await reduce(line, purchase, 7);
 

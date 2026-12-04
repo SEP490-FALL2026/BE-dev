@@ -1,6 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { EvidenceFileRequiredError } from '../../../src/core/evidence/evidence.errors';
+import { DepartureCancellationService } from '../../../src/modules/requests/cancellation/departure-cancellation.service';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
 
@@ -66,5 +68,23 @@ describe('closing a request because its beneficiary left (e2e, no database)', ()
       .expect(422);
 
     expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('returns the shared missing-file error after accepting an empty list', async () => {
+    const cancel = jest.spyOn(app.get(DepartureCancellationService), 'cancel');
+    cancel.mockRejectedValueOnce(new EvidenceFileRequiredError('evidenceDocumentIds', 'CANCELLATION_EVIDENCE', 3));
+    try {
+      const response = await request(app.getHttpServer())
+        .post(URL)
+        .set('Authorization', bearer(principal(['IT_ADMIN'])))
+        .send({ cause: 'BENEFICIARY_LEFT', evidenceDocumentIds: [] })
+        .expect(422);
+      expect(bodyOf(response).error).toMatchObject({
+        code: 'EVIDENCE_FILE_REQUIRED',
+        details: { field: 'evidenceDocumentIds', purpose: 'CANCELLATION_EVIDENCE', maxFiles: 3 },
+      });
+    } finally {
+      cancel.mockRestore();
+    }
   });
 });

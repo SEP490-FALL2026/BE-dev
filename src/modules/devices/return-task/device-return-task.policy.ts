@@ -43,7 +43,7 @@ export function shouldClearOverdueNotice(facts: { newDueOn: BusinessDate; today:
   return facts.newDueOn >= facts.today;
 }
 
-export type ReturnTaskCompletionVerdict = 'OK' | 'OUTCOME_FIELDS_INVALID' | 'SOFTWARE_REMOVAL_NOTE_REQUIRED';
+export type ReturnTaskCompletionVerdict = 'OK' | 'OUTCOME_FIELDS_INVALID';
 
 function judgeReceivedCompletion(facts: {
   hasCondition: boolean;
@@ -55,10 +55,6 @@ function judgeReceivedCompletion(facts: {
   if (!facts.hasCondition || !facts.softwareRemoval || hasReason || facts.hasActivationDecisions) {
     return 'OUTCOME_FIELDS_INVALID';
   }
-  if (facts.softwareRemoval.outcome === 'NOT_REMOVABLE' && !(facts.softwareRemoval.note ?? '').trim()) {
-    return 'SOFTWARE_REMOVAL_NOTE_REQUIRED';
-  }
-
   return 'OK';
 }
 
@@ -72,8 +68,7 @@ export function judgeReturnTaskCompletion(facts: {
 }): ReturnTaskCompletionVerdict {
   if (facts.outcome === 'RECEIVED') return judgeReceivedCompletion(facts);
 
-  const hasReason = (facts.reason ?? '').trim().length > 0;
-  if (!hasReason || facts.hasCondition || (facts.softwareRemoval !== null && facts.softwareRemoval !== undefined)) {
+  if (facts.hasCondition || (facts.softwareRemoval !== null && facts.softwareRemoval !== undefined)) {
     return 'OUTCOME_FIELDS_INVALID';
   }
 

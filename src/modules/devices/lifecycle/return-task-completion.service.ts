@@ -2,17 +2,16 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { AuditApi } from '../../audit/public/audit.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { byUser, devicesEvent } from '../devices-audit-event.mapper';
 import type { DeviceCondition } from '../devices-custody.policy';
+import { DeviceEvidenceTrail } from '../evidence/device-evidence-trail.service';
 import { RegistryRepo, type RegistrationRecord } from '../registry/registry.repo';
 import {
   DeviceReturnTaskAlreadyClosedError,
   DeviceReturnTaskNotFoundError,
   DeviceReturnTaskOutcomeFieldsInvalidError,
-  DeviceReturnTaskSoftwareRemovalNoteRequiredError,
 } from '../return-task/device-return-task.errors';
 import { judgeReturnTaskCompletion } from '../return-task/device-return-task.policy';
 import { DeviceReturnTaskRepo } from '../return-task/device-return-task.repo';
@@ -28,8 +27,16 @@ export interface ReturnTaskCompletionInput {
   conditionNote?: string | undefined;
   softwareRemoval?: SoftwareRemovalInput | undefined;
   reason?: string | undefined;
+  evidenceDocumentIds?: string[];
   activationDecisions?:
     Array<{ activationId: string; licenseRelease: 'RETURN_TO_LOT' | 'LOST_WITH_DEVICE' }> | undefined;
+}
+
+interface CompletionFrame {
+  today: BusinessDate;
+  now: Date;
+  bySubstitute: boolean;
+  evidenceDocumentIds: string[];
 }
 
 /**
@@ -47,7 +54,7 @@ export class ReturnTaskCompletionService {
     private readonly retirements: RetirementService,
     private readonly organizationReads: OrganizationReadApi,
     private readonly identity: IdentityAccessApi,
-    private readonly audit: AuditApi,
+    private readonly audit: DeviceEvidenceTrail,
     private readonly runner: TransactionRunner,
   ) {}
 
@@ -91,12 +98,14 @@ export class ReturnTaskCompletionService {
       },
     );
 
+    const evidenceDocumentIds = await this.audit.attach(tx, actor, deviceId, input.evidenceDocumentIds);
+    const frame = { today, now, bySubstitute, evidenceDocumentIds };
     if (input.outcome === 'RECEIVED') {
-      await this.completeReceived(tx, actor, task, open, input, now, bySubstitute);
+      await this.completeReceived(tx, actor, task, open, input, frame);
       return;
     }
 
-    await this.completeNotRecovered(tx, actor, task, open, input, today, now, bySubstitute);
+    await this.completeNotRecovered(tx, actor, task, open, input, frame);
   }
 
   private async completeReceived(
@@ -105,8 +114,7 @@ export class ReturnTaskCompletionService {
     task: ReturnTaskRecord,
     open: RegistrationRecord | null,
     input: ReturnTaskCompletionInput,
-    now: Date,
-    bySubstitute: boolean,
+    { now, bySubstitute, evidenceDocumentIds }: CompletionFrame,
   ): Promise<void> {
     const removal = normalizeSoftwareRemoval(input.softwareRemoval!);
     const condition = input.condition!;
@@ -129,6 +137,7 @@ export class ReturnTaskCompletionService {
       bySubstitute,
       returnTaskId: task.id,
       recordAudit: true,
+      evidenceDocumentIds,
     });
     await this.audit.record(
       tx,
@@ -144,6 +153,7 @@ export class ReturnTaskCompletionService {
           deviceId: task.deviceId,
           condition,
           softwareRemoval: removal,
+          evidenceDocumentIds,
           ...(bySubstitute ? { bySubstitute: true } : {}),
         },
       ),
@@ -156,11 +166,9 @@ export class ReturnTaskCompletionService {
     task: ReturnTaskRecord,
     open: RegistrationRecord | null,
     input: ReturnTaskCompletionInput,
-    today: BusinessDate,
-    now: Date,
-    bySubstitute: boolean,
+    { today, now, bySubstitute, evidenceDocumentIds }: CompletionFrame,
   ): Promise<void> {
-    const reason = input.reason!.trim();
+    const reason = input.reason?.trim() || null;
     await this.returnTasks.markNotRecovered(tx, task.id, {
       outcomeNote: reason,
       handledByAppUserId: actor.appUserId,
@@ -173,7 +181,11 @@ export class ReturnTaskCompletionService {
       task.deviceId,
       { retirementKind: 'LOST', reason, activationDecisions: input.activationDecisions },
       now,
-      { preAuthorized: { open, today, bySubstitute }, returnTaskId: task.id },
+      {
+        preAuthorized: { open, today, bySubstitute },
+        returnTaskId: task.id,
+        attachedEvidenceDocumentIds: evidenceDocumentIds,
+      },
     );
     await this.audit.record(
       tx,
@@ -188,6 +200,7 @@ export class ReturnTaskCompletionService {
           outcome: 'NOT_RECOVERED',
           deviceId: task.deviceId,
           reason,
+          evidenceDocumentIds,
           ...(bySubstitute ? { bySubstitute: true } : {}),
         },
       ),
@@ -203,6 +216,5 @@ export class ReturnTaskCompletionService {
       hasActivationDecisions: (input.activationDecisions?.length ?? 0) > 0,
     });
     if (verdict === 'OUTCOME_FIELDS_INVALID') throw new DeviceReturnTaskOutcomeFieldsInvalidError();
-    if (verdict === 'SOFTWARE_REMOVAL_NOTE_REQUIRED') throw new DeviceReturnTaskSoftwareRemovalNoteRequiredError();
   }
 }

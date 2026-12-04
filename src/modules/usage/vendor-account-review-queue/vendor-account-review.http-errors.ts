@@ -1,6 +1,8 @@
 import { HttpStatus } from '@nestjs/common';
+import { EvidenceFileRequiredError } from '../../../core/evidence/evidence.errors';
 import { MoneyOutOfRangeError, MoneyScaleExceededError } from '../../../core/money/money.errors';
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
+import { toEvidenceApiException } from '../../../infrastructure/http/errors/evidence-errors';
 import { toMoneyApiException } from '../../../infrastructure/http/errors/money-errors';
 import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examples';
 import {
@@ -63,7 +65,7 @@ export function toVendorAccountApiException(error: unknown): unknown {
     });
   }
 
-  return toMoneyApiException(error);
+  return toMoneyApiException(toEvidenceApiException(error));
 }
 
 const example = (error: Error) => errorExampleOf(toVendorAccountApiException(error));
@@ -81,6 +83,7 @@ export const VENDOR_ACCOUNT_ERROR_EXAMPLES = {
   IT_ADMIN_ONLY: example(new VendorAccountReviewRefusedError('IT_ADMIN_ONLY')),
   REVOKE_NOT_ALLOWED: example(new VendorAccountReviewRefusedError('REVOKE_NOT_ALLOWED')),
   REVOKE_EVIDENCE_MISSING: example(new VendorAccountReviewRefusedError('REVOKE_EVIDENCE_MISSING')),
+  REVOKE_FILE_REQUIRED: example(new EvidenceFileRequiredError('documentIds', 'PURCHASE_DOCUMENT', 20)),
   DECISION_NOT_ALLOWED: example(new VendorAccountReviewRefusedError('DECISION_NOT_ALLOWED')),
   DOCUMENT_REQUIRED: example(new VendorAccountReviewRefusedError('DOCUMENT_REQUIRED')),
   DOCUMENT_INVALID: example(new VendorAccountReviewRefusedError('DOCUMENT_INVALID', 'NOT_FOUND')),

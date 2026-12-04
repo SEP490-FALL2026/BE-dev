@@ -109,10 +109,8 @@ export function transitionProblem(input: {
   from: SaasIssueState;
   to: SaasIssueState;
   message: string | null;
-  resolution: string | null;
 }): SaasIssueProblem | null {
   if (!canHandle(input.from, input.to)) return 'INVALID_TRANSITION';
-  if (input.to === 'RESOLVED' && !input.resolution) return 'RESOLUTION_REQUIRED';
   if (input.to === 'WAITING_REPORTER' && !input.message) return 'MESSAGE_REQUIRED';
 
   return null;

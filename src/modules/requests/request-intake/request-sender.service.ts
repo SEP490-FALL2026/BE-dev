@@ -6,6 +6,7 @@ import { RequestPartyEligibilityApi } from '../../identity-access/public/request
 import type { EmployeeRecord } from '../../organization/public/organization.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { AccessRequestNoDepartmentError } from '../access-request/access-request.errors';
+import { PlanSwitchFactsService, type OtherPlanFactsInput } from '../plan-switch/plan-switch-facts.service';
 
 /**
  * The person who sends a Request for themselves, as every route that sends one needs them in its transaction: locked `FOR SHARE` so they
@@ -18,7 +19,12 @@ export class RequestSenderService {
     private readonly spending: SpendRoutingService,
     private readonly organizationReads: OrganizationReadApi,
     private readonly requestParties: RequestPartyEligibilityApi,
+    private readonly planSwitch: PlanSwitchFactsService,
   ) {}
+
+  assertGh4(tx: DbTx, input: OtherPlanFactsInput): Promise<void> {
+    return this.planSwitch.assertGh4(tx, input);
+  }
 
   startOneStep(tx: DbTx, actor: AuthenticatedPrincipal, id: string, now: Date): Promise<void> {
     return this.spending.start(tx, actor, id, now);

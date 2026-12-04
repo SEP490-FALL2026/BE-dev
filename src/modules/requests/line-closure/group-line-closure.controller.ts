@@ -11,6 +11,7 @@ import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-
 import { RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { ACCESS_REQUEST_ERROR_EXAMPLES as EXAMPLES } from '../access-request/access-request.http-errors';
 import { AccessRequestQueryService } from '../request-view/access-request-query.service';
 import { toWire } from '../request-view/access-request.mapper';
 import { LineClosureBodyDto, LineParamsDto } from '../group-request/group-decision.dto';
@@ -68,8 +69,8 @@ export class GroupLineClosureController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The ids or the body are invalid (VALIDATION_ERROR: a closing for a transfer gives its reason), or the task of the grant is open and no evidence says the work was undone (for a transfer: that the vendor was checked and the invitation collected) (ACCESS_REQUEST.EVIDENCE_REQUIRED). Nothing is saved.',
-      examples: [VALIDATION_EXAMPLE, GROUP_REQUEST_ERROR_EXAMPLES.EVIDENCE_REQUIRED],
+        'The ids or the body are invalid, a grant cancellation needs evidence files, or the evidence files are invalid or do not apply to this line.',
+      examples: [VALIDATION_EXAMPLE, EXAMPLES.CANCELLATION_FILES_REQUIRED, EXAMPLES.CANCELLATION_FILES_INVALID],
     },
     GUARDED_SERVICE_UNAVAILABLE_RESPONSE,
   )

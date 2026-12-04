@@ -1,5 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
+import { EvidenceFileInvalidError, EvidenceFileRequiredError } from '../../../core/evidence/evidence.errors';
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
+import { toEvidenceApiException } from '../../../infrastructure/http/errors/evidence-errors';
 import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examples';
 import { toLicensingApiException } from '../licensing.http-errors';
 import { SaasIssueError, type SaasIssueProblem } from './saas-issue.errors';
@@ -18,10 +20,6 @@ const ANSWERS: Readonly<Record<SaasIssueProblem, { status: HttpStatus; message: 
   INVALID_TRANSITION: {
     status: HttpStatus.CONFLICT,
     message: 'The report cannot move from its state to the one asked for.',
-  },
-  RESOLUTION_REQUIRED: {
-    status: HttpStatus.UNPROCESSABLE_ENTITY,
-    message: 'The result is required to resolve a report.',
   },
   MESSAGE_REQUIRED: { status: HttpStatus.UNPROCESSABLE_ENTITY, message: 'A message is required.' },
   DUPLICATE_TARGET_INVALID: {
@@ -62,19 +60,20 @@ export function toSaasIssueApiException(error: unknown): unknown {
     });
   }
 
-  return toLicensingApiException(error);
+  return toEvidenceApiException(toLicensingApiException(error));
 }
 
 const example = (error: Error) => errorExampleOf(toSaasIssueApiException(error));
 
 /** The answers above as OpenAPI examples, each produced by the mapper that gives it at runtime (OPENAPI-EXAMPLE.1). */
 export const SAAS_ISSUE_ERROR_EXAMPLES = {
+  FILE_REQUIRED: example(new EvidenceFileRequiredError('evidenceDocumentIds', 'SAAS_ISSUE_EVIDENCE', 3)),
+  FILE_INVALID: example(new EvidenceFileInvalidError('PURPOSE_MISMATCH')),
   NOT_FOUND: example(new SaasIssueError('NOT_FOUND')),
   ASSIGNMENT_NOT_YOURS: example(new SaasIssueError('ASSIGNMENT_NOT_YOURS')),
   ASSIGNMENT_NOT_OPEN: example(new SaasIssueError('ASSIGNMENT_NOT_OPEN')),
   NO_IT_ADMIN: example(new SaasIssueError('NO_IT_ADMIN')),
   INVALID_TRANSITION: example(new SaasIssueError('INVALID_TRANSITION')),
-  RESOLUTION_REQUIRED: example(new SaasIssueError('RESOLUTION_REQUIRED')),
   MESSAGE_REQUIRED: example(new SaasIssueError('MESSAGE_REQUIRED')),
   DUPLICATE_TARGET_INVALID: example(new SaasIssueError('DUPLICATE_TARGET_INVALID')),
   REASON_REQUIRED: example(new SaasIssueError('REASON_REQUIRED')),

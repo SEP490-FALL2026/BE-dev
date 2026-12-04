@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
+import { EvidenceFileInvalidError } from '../../../core/evidence/evidence.errors';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { AuditApi } from '../../audit/public/audit.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { licensingAuditEvent } from '../licensing-audit-event.mapper';
@@ -18,6 +18,7 @@ import { SaasIssueFactsRepo } from './saas-issue-facts.repo';
 import { SaasIssueRepo, type IssuePatch, type SaasIssueRecord } from './saas-issue.repo';
 import { SaasIssueCalendar } from './saas-issue-calendar.service';
 import { SaasIssueNotifier } from './saas-issue-notifier.service';
+import { SaasIssueEvidenceTrail } from './evidence/saas-issue-evidence.service';
 
 export interface TransitionInput {
   to: SaasIssueState;
@@ -25,6 +26,7 @@ export interface TransitionInput {
   resolution: string | null;
   vendorTicketRef: string | null;
   linkedWork: LinkedWork | null;
+  evidenceDocumentIds?: string[];
 }
 
 const blankToNull = (text: string | null): string | null => (text && text.trim() !== '' ? text.trim() : null);
@@ -46,7 +48,7 @@ export class SaasIssueHandlingService {
     private readonly calendar: SaasIssueCalendar,
     private readonly issues: SaasIssueRepo,
     private readonly facts: SaasIssueFactsRepo,
-    private readonly audit: AuditApi,
+    private readonly audit: SaasIssueEvidenceTrail,
     private readonly notifier: SaasIssueNotifier,
   ) {}
 
@@ -60,12 +62,16 @@ export class SaasIssueHandlingService {
       const { bySubstitute, onBehalfOf } = await this.assertActingItAdmin(tx, actor, issue, today);
       const message = blankToNull(input.message);
       const resolution = blankToNull(input.resolution);
-      const refusal = transitionProblem({ from: issue.state, to: input.to, message, resolution });
+      const refusal = transitionProblem({ from: issue.state, to: input.to, message });
       if (refusal) throw new SaasIssueError(refusal);
       const taskId = input.linkedWork?.grantTaskId;
       if (taskId && !(await this.facts.grantTaskExists(taskId, tx))) {
         throw new SaasIssueError('LINKED_WORK_INVALID', 'GRANT_TASK_NOT_FOUND');
       }
+      if (input.to !== 'RESOLVED' && input.evidenceDocumentIds?.length)
+        throw new EvidenceFileInvalidError('NOT_APPLICABLE');
+      const evidenceDocumentIds =
+        input.to === 'RESOLVED' ? await this.audit.attach(tx, actor, issue.id, input.evidenceDocumentIds) : [];
 
       const now = new Date();
       const patch: IssuePatch = {
@@ -74,7 +80,7 @@ export class SaasIssueHandlingService {
           ? { vendorTicketRef: blankToNull(input.vendorTicketRef) as string }
           : {}),
         ...(input.linkedWork && Object.keys(input.linkedWork).length > 0 ? { linkedWork: input.linkedWork } : {}),
-        ...(input.to === 'RESOLVED' && resolution && reopenUntil ? { resolution, resolvedAt: now, reopenUntil } : {}),
+        ...(reopenUntil === null ? {} : { resolution, resolvedAt: now, reopenUntil }),
       };
       const updated = await this.issues.update(tx, id, patch);
       const entry = await this.issues.insertEntry(tx, {
@@ -102,6 +108,7 @@ export class SaasIssueHandlingService {
             onBehalfOf,
             ...(bySubstitute ? { bySubstitute: true } : {}),
             reporterEmployeeId: issue.reporterEmployeeId,
+            ...(evidenceDocumentIds.length ? { evidenceDocumentIds } : {}),
             vendorTicketRefGiven: patch.vendorTicketRef !== undefined,
             linkedWork: patch.linkedWork ? { ...patch.linkedWork } : null,
           },
@@ -124,6 +131,7 @@ export class SaasIssueHandlingService {
               onBehalfOf,
               ...(bySubstitute ? { bySubstitute: true } : {}),
               reopenUntil: updated.reopenUntil,
+              evidenceDocumentIds,
             },
           ),
         );
@@ -135,14 +143,13 @@ export class SaasIssueHandlingService {
     });
   }
 
-  /** Marks a report a duplicate of another, with the reason; both are required and nothing is written without them. */
+  /** Marks a report as a duplicate after attaching the proof. */
   async markDuplicate(
     actor: AuthenticatedPrincipal,
     id: string,
-    input: { ofIssueId: string; reason: string },
+    input: { ofIssueId: string; reason?: string; evidenceDocumentIds?: string[] },
   ): Promise<SaasIssueRecord> {
-    const reason = input.reason.trim();
-    if (reason === '') throw new SaasIssueError('REASON_REQUIRED');
+    const reason = blankToNull(input.reason ?? null);
 
     return this.runner.run(async (tx) => {
       const { primary: issue, other: original } = await this.lockPair(tx, id, input.ofIssueId);
@@ -152,6 +159,7 @@ export class SaasIssueHandlingService {
       const targetRefusal = duplicateTargetProblem({ issueId: id, original });
       if (targetRefusal) throw new SaasIssueError(targetRefusal);
       if (!canMove(issue.state, 'DUPLICATE')) throw new SaasIssueError('INVALID_TRANSITION');
+      const evidenceDocumentIds = await this.audit.attach(tx, actor, issue.id, input.evidenceDocumentIds);
 
       const updated = await this.issues.update(tx, id, {
         state: 'DUPLICATE',
@@ -184,6 +192,7 @@ export class SaasIssueHandlingService {
             onBehalfOf,
             ...(bySubstitute ? { bySubstitute: true } : {}),
             reporterEmployeeId: issue.reporterEmployeeId,
+            evidenceDocumentIds,
           },
         ),
       );
@@ -194,8 +203,8 @@ export class SaasIssueHandlingService {
     });
   }
 
-  private async assertActingItAdmin(
-    tx: DbTx,
+  async assertActingItAdmin(
+    tx: DbTx | undefined,
     actor: AuthenticatedPrincipal,
     issue: SaasIssueRecord,
     today: BusinessDate,

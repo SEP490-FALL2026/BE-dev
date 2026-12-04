@@ -4,6 +4,7 @@ export type OutOfProcessClosureRefusal =
   | 'RECORD_FIELDS_NOT_ALLOWED'
   | 'RECORD_FIELDS_MISSING'
   | 'DOCUMENT_REQUIRED'
+  | 'DOCUMENT_MISSING'
   | 'AMOUNT_INVALID'
   | 'NO_VENDOR'
   | 'REVOKE_NOT_ALLOWED'
@@ -75,7 +76,8 @@ function revokeRefusal(input: {
 }): OutOfProcessClosureRefusal | null {
   if (input.companyAsset !== true) return 'REVOKE_NOT_ALLOWED';
   if (input.amountMinor !== null || input.costCenterChosen) return 'RECORD_FIELDS_NOT_ALLOWED';
-  if (!input.renewalCancelled || input.documentCount === 0) return 'REVOKE_EVIDENCE_MISSING';
+  if (!input.renewalCancelled) return 'REVOKE_EVIDENCE_MISSING';
+  if (input.documentCount === 0) return 'DOCUMENT_MISSING';
 
   return null;
 }

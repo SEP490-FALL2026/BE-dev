@@ -179,9 +179,9 @@ describe('planK1Checklist', () => {
     it.each([
       ['none', null],
       ['blank', '   '],
-    ])('no evidence (%s) is incomplete, in the checklist or beside it', (_label, evidence) => {
-      expect(problemOf(() => plan(claimOf('DEPARTURE', evidence)))).toBe('K1_CHECKLIST_INCOMPLETE');
-      expect(problemOf(() => plan(claimOf('DEPARTURE', evidence), { evidence: '  ' }))).toBe('K1_CHECKLIST_INCOMPLETE');
+    ])('keeps the note null when the text is %s', (_label, evidence) => {
+      expect(plan(claimOf('DEPARTURE', evidence))?.evidence).toBeNull();
+      expect(plan(claimOf('DEPARTURE', evidence), { evidence: '  ' })?.evidence).toBeNull();
     });
 
     it("takes the evidence written beside the checklist when the checklist has none, and the checklist's own when both are written", () => {
@@ -368,7 +368,7 @@ describe('what a refused K1 checklist tells the client (review O1)', () => {
     const sent = claimOf('DEPARTURE');
     const swapped = { ...sent, items: sent.items.map((item, index) => ({ ...item, doneAt: at(5 - index) })) };
 
-    for (const claim of [undefined, { ...sent, items: [] }, claimOf('DEPARTURE', null), swapped]) {
+    for (const claim of [undefined, { ...sent, items: [] }, swapped]) {
       expect(expectedOf(() => plan(claim))).toEqual(SIX);
     }
     expect(expectedOf(() => plan(undefined, { sources: ['RETURN'] }))).toEqual(TWO);

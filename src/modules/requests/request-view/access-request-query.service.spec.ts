@@ -1,6 +1,9 @@
 import { Test } from '@nestjs/testing';
+import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { AuditApi } from '../../audit/public/audit.api';
 import { CatalogApi } from '../../catalog/public/catalog.api';
+import { LicensingApi } from '../../licensing/public/licensing.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { AccessRequestNotFoundError } from '../access-request/access-request.errors';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
@@ -86,8 +89,12 @@ describe('AccessRequestQueryService', () => {
     getEmployees: jest.fn(),
     getDepartmentBrief: jest.fn(),
     costCentersByIds: jest.fn(),
+    businessToday: jest.fn(),
   };
-  const catalog = { getPlanSummaries: jest.fn() };
+  const catalog = { getPlanSummaries: jest.fn(), findPlanSeatTargets: jest.fn(), getPlanPrice: jest.fn() };
+  const licensing = { findAssignmentsByIds: jest.fn() };
+  const audit = { pageOfResources: jest.fn() };
+  const runner = { run: jest.fn((fn: (tx: unknown) => Promise<unknown>) => fn({})) };
   const pricing = {
     vendorChargeUntilRenewalOf: jest.fn(),
     view: jest.fn(),
@@ -116,6 +123,9 @@ describe('AccessRequestQueryService', () => {
         { provide: SpendStatusService, useValue: spendStatus },
         { provide: RequestReadAccessService, useValue: readAccess },
         { provide: RequestReplyRepo, useValue: replies },
+        { provide: LicensingApi, useValue: licensing },
+        { provide: AuditApi, useValue: audit },
+        { provide: TransactionRunner, useValue: runner },
       ],
     }).compile();
 
@@ -133,6 +143,11 @@ describe('AccessRequestQueryService', () => {
     spendStatus.of.mockResolvedValue(null);
     pricing.vendorChargeUntilRenewalOf.mockResolvedValue(undefined);
     pricing.view.mockResolvedValue({ status: 'PRICED' });
+    pricing.moneyView.mockImplementation((m: { amountMinor: bigint; currency: string }) =>
+      Promise.resolve({ amountMinor: m.amountMinor.toString(), currency: m.currency }),
+    );
+    organizationReads.businessToday.mockResolvedValue('2026-12-03');
+    runner.run.mockImplementation((fn: (tx: unknown) => Promise<unknown>) => fn({}));
     costs.of.mockResolvedValue(null);
   });
 
@@ -208,5 +223,86 @@ describe('AccessRequestQueryService', () => {
 
     await expect(service.get(actor, 'req-1')).rejects.toBeInstanceOf(AccessRequestNotFoundError);
     expect(replies.latestOf).not.toHaveBeenCalled();
+  });
+
+  it('returns planSwitch with K1 fromPaidThroughOn before completion and outcome after completion', async () => {
+    repo.findById.mockResolvedValue(makeRecord({ state: 'COMPLETED', switchFromAssignmentId: 'asg-plus' }));
+    readAccess.accessOf.mockResolvedValue({ read: true, onlyLineOf: null });
+    replies.latestOf.mockResolvedValue(null);
+    licensing.findAssignmentsByIds.mockResolvedValue([
+      {
+        id: 'asg-plus',
+        planId: 'plan-plus',
+        employeeId: 'emp-1',
+        subscriptionId: 'sub-1',
+        billingAnchorOn: '2026-11-01',
+        personalCommitmentMonths: 3,
+      },
+    ]);
+    catalog.findPlanSeatTargets.mockResolvedValue([
+      { planId: 'plan-plus', planName: 'ChatGPT Plus', applicationId: 'app-1', provisioningType: 'K1' },
+    ]);
+    catalog.getPlanPrice.mockResolvedValue({
+      kind: 'RECURRING',
+      billingCycle: 'MONTHLY',
+      unitPrice: { amountMinor: 500_000n, currency: 'VND' },
+    });
+    audit.pageOfResources.mockResolvedValue({
+      rows: [
+        {
+          after: { mode: 'REVOKE_AFTER_GRANT', revocationTaskId: 'task-rev-1' },
+        },
+      ],
+      total: 1,
+    });
+
+    const result = await service.get(actor, 'req-1');
+
+    expect(result.planSwitch).toEqual({
+      fromAssignmentId: 'asg-plus',
+      fromPlan: { id: 'plan-plus', name: 'ChatGPT Plus' },
+      fromProvisioningType: 'K1',
+      fromMonthlyPrice: { amountMinor: '500000', currency: 'VND' },
+      fromPaidThroughOn: '2027-01-31',
+      outcome: 'REVOKE_AFTER_GRANT',
+      revocationTaskId: 'task-rev-1',
+    });
+  });
+
+  it('returns planSwitch with null fromPaidThroughOn for K2 and null outcome while pending', async () => {
+    repo.findById.mockResolvedValue(makeRecord({ state: 'PENDING', switchFromAssignmentId: 'asg-k2' }));
+    readAccess.accessOf.mockResolvedValue({ read: true, onlyLineOf: null });
+    replies.latestOf.mockResolvedValue(null);
+    licensing.findAssignmentsByIds.mockResolvedValue([
+      {
+        id: 'asg-k2',
+        planId: 'plan-k2',
+        employeeId: 'emp-1',
+        subscriptionId: 'sub-2',
+        billingAnchorOn: null,
+        personalCommitmentMonths: null,
+      },
+    ]);
+    catalog.findPlanSeatTargets.mockResolvedValue([
+      { planId: 'plan-k2', planName: 'Jira Standard', applicationId: 'app-2', provisioningType: 'K2' },
+    ]);
+    catalog.getPlanPrice.mockResolvedValue({
+      kind: 'RECURRING',
+      billingCycle: 'ANNUAL',
+      unitPrice: { amountMinor: 2_400_000n, currency: 'VND' },
+    });
+
+    const result = await service.get(actor, 'req-1');
+
+    expect(result.planSwitch).toEqual({
+      fromAssignmentId: 'asg-k2',
+      fromPlan: { id: 'plan-k2', name: 'Jira Standard' },
+      fromProvisioningType: 'K2',
+      fromMonthlyPrice: { amountMinor: '200000', currency: 'VND' },
+      fromPaidThroughOn: null,
+      outcome: null,
+      revocationTaskId: null,
+    });
+    expect(audit.pageOfResources).not.toHaveBeenCalled();
   });
 });

@@ -54,6 +54,7 @@ function makeView(overrides: Partial<AccessRequestView> = {}): AccessRequestView
     cancellation: null,
     serviceAccount: null,
     limitExemption: null,
+    planSwitch: null,
     renewal: null,
     needStep: {
       id: '77777777-7777-4777-8777-777777777777',

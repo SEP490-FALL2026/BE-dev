@@ -1,8 +1,15 @@
 import request from 'supertest';
 import { CatalogApi } from '../../../src/modules/catalog/public/catalog.api';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { SeatHarness } from '../../support/seat-baseline-harness';
 
 const h = new SeatHarness();
+const correctionFile = () =>
+  insertPendingEvidence(h.ctx.sql, {
+    organizationId: h.seed.organizationId,
+    appUserId: h.it1.appUserId,
+    purpose: 'SEAT_CHANGE_EVIDENCE',
+  });
 
 /**
  * A subscription has no owning department (`QĐ-113g`), over HTTP and through the catalog facade, on real PostgreSQL: a change of a
@@ -97,6 +104,7 @@ describe('a subscription has no owning department: no finance gate on a change, 
           delta: 1,
           effectiveOn: line.today,
           note: 'More seats needed',
+          evidenceDocumentIds: [await correctionFile()],
           expectedUpdatedAt: line.updated_at.toISOString(),
         })
         .expect(201);
@@ -113,6 +121,7 @@ describe('a subscription has no owning department: no finance gate on a change, 
           delta: 9,
           effectiveOn: line.today,
           note: 'Raise seats to 20',
+          evidenceDocumentIds: [await correctionFile()],
           expectedUpdatedAt: line.updated_at.toISOString(),
         })
         .expect(201);

@@ -15,6 +15,8 @@ import { OperatingParametersModule } from '../operating-parameters/operating-par
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OrganizationModule } from '../organization/organization.module';
 import { RequestFactsService } from './access-request/request-facts.service';
+import { PlanSwitchFactsService } from './plan-switch/plan-switch-facts.service';
+import { PlanSwitchRevocationService } from './plan-switch/plan-switch-revocation.service';
 import { PendingSpendListener } from './spend/pending-spend.listener';
 import { RequestsRoutingFacadeModule } from './requests-routing-facade.module';
 import { RequestsDashboardApi } from './public/requests-dashboard.api';
@@ -93,6 +95,8 @@ import { DepartmentOpenRequestsReader } from './access-request/open-request/depa
 import { FirstPlacementRequestsReader } from './access-request/open-request/first-placement-requests.listener';
 import { RequestUseRepo } from './access-request/open-request/request-use.repo';
 import { RequestEndService } from './request-end/request-end.service';
+import { CancellationEvidenceService } from './request-end/cancellation-evidence.service';
+import { RequestEvidenceReadListener } from './cancellation/request-evidence-read.listener';
 import { RequestsApi } from './public/requests.api';
 import { RequestsDecisionFactsApi } from './public/requests-decision-facts.api';
 import { DecisionFactsRepo } from './request-view/decision-facts.repo';
@@ -322,6 +326,8 @@ const HTTP_FACING_SERVICES = [
     PolicyCrossCheckService,
     DecisionFactsRepo,
     RequestFactsService,
+    PlanSwitchFactsService,
+    PlanSwitchRevocationService,
     PendingSpendListener,
     AssessmentRepo,
     AssessmentStepRepo,
@@ -350,6 +356,8 @@ const HTTP_FACING_SERVICES = [
     AccessRequestViewFactsService,
     NeedDecisionEffects,
     RequestEndService,
+    CancellationEvidenceService,
+    RequestEvidenceReadListener,
     WithdrawalPreconditions,
     WithdrawalWriter,
     // The system closes the open requests of a person who is gone (`QĐ-110d`, `QĐ-110o`); `RequestsApi` opens it to `personnel`.

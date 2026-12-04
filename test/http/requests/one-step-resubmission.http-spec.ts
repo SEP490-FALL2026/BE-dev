@@ -34,6 +34,7 @@ const view = {
   serviceAccount: null,
   renewal: null,
   limitExemption: null,
+  planSwitch: null,
   spend: {
     stage: 'RETURNED_TO_REQUESTER',
     blockedReasons: ['PRICE_MISSING'],

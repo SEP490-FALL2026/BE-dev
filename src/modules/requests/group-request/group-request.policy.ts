@@ -76,6 +76,7 @@ export type LineReason =
   | 'TERM_CONTRACT_ENDED'
   | 'HAS_ACCESS'
   | 'HAS_OPEN_REQUEST'
+  | 'HOLDS_OTHER_PLAN'
   | 'OPEN_LIMIT_REACHED';
 
 /** What is known of one person who was named, read on the day. */
@@ -91,6 +92,8 @@ export interface LineFacts {
   holdsAccess: boolean;
   /** A request for the plan is open for the person: another of their own, or a line of another group. */
   hasOpenRequest: boolean;
+  /** GH-4 (plan-switch, Owner Q-4): the person holds or has an open request for another K1/K2 plan of the same application. */
+  holdsOtherPlan?: boolean;
   /** GH-2 (`BR-MF1-01f`, `QĐ-111h`): the person was already named in as many requests for new access this calendar week as they may. */
   openLimitReached?: boolean;
   /** The sender heads the department and this is their own line: it asks for no email and no end day. */
@@ -140,6 +143,7 @@ function reasonFor(departmentId: string, person: LineFacts): LineReason | null {
   if (person.termRefusal !== null) return person.termRefusal;
   if (person.holdsAccess) return 'HAS_ACCESS';
   if (person.hasOpenRequest) return 'HAS_OPEN_REQUEST';
+  if (person.holdsOtherPlan) return 'HOLDS_OTHER_PLAN';
 
   return person.openLimitReached ? 'OPEN_LIMIT_REACHED' : null;
 }

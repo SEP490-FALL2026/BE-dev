@@ -4,6 +4,7 @@ import { addDays } from '../../../src/core/business-date';
 import { DeviceReturnTaskSweepService } from '../../../src/modules/devices/return-task/device-return-task-sweep.service';
 import { declareApplication } from '../../support/builders/catalog.builder';
 import { createDepartment, enterEmployee } from '../../support/builders/organization.builder';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { OffboardingHarness } from '../../support/offboarding-harness';
 import type { Department } from '../../support/request-harness';
 
@@ -55,6 +56,13 @@ describe('device return task list, completion, device detail, and dashboard (int
 
   const listTasks = (query = '', account = h.it1) =>
     request(h.server()).get(`/api/v1/device-return-tasks${query}`).set(h.as(account));
+
+  const deviceEvidence = (account = h.it1) =>
+    insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: account.appUserId,
+      purpose: 'DEVICE_EVIDENCE',
+    });
 
   const completeTask = (taskId: string, body: object, account = h.it1) =>
     request(h.server()).post(`/api/v1/device-return-tasks/${taskId}/completion`).set(h.as(account)).send(body);
@@ -160,7 +168,12 @@ describe('device return task list, completion, device detail, and dashboard (int
 
     const completed = await completeTask(
       waitingTask.id,
-      { outcome: 'RECEIVED', condition: 'IN_REPAIR', softwareRemoval: { outcome: 'REMOVED' } },
+      {
+        outcome: 'RECEIVED',
+        condition: 'IN_REPAIR',
+        softwareRemoval: { outcome: 'REMOVED' },
+        evidenceDocumentIds: [await deviceEvidence(subAcc)],
+      },
       subAcc,
     ).expect(201);
     expect(h.dataOf<{ task: ReturnTaskWire }>(completed).task.state).toBe('RECEIVED');
@@ -252,13 +265,20 @@ describe('device return task list, completion, device detail, and dashboard (int
     expect(h.codeOf(blockedRes)).toBe('DEVICE_RETURN_TASK.NOT_IN_CHARGE');
     await h.ctx.sql.query(`UPDATE app_users SET status = 'ACTIVE' WHERE employee_id = $1`, [h.it1.employeeId]);
 
+    const lost = {
+      outcome: 'NOT_RECOVERED',
+      activationDecisions: [{ activationId: actId, licenseRelease: 'LOST_WITH_DEVICE' }],
+    };
+    const missing = await completeTask(t1.id, { ...lost, reason: 'Lost', evidenceDocumentIds: [] }).expect(422);
+    expect(h.codeOf(missing)).toBe('EVIDENCE_FILE_REQUIRED');
+    expect(h.detailsOf(missing)).toEqual({ field: 'evidenceDocumentIds', purpose: 'DEVICE_EVIDENCE', maxFiles: 3 });
+
     // Complete t1 as NOT_RECOVERED -> RETIRED LOST.
     await completeTask(
       t1.id,
       {
-        outcome: 'NOT_RECOVERED',
-        reason: 'Unrecoverable after departure',
-        activationDecisions: [{ activationId: actId, licenseRelease: 'LOST_WITH_DEVICE' }],
+        ...lost,
+        evidenceDocumentIds: [await deviceEvidence()],
       },
       h.it1,
     ).expect(201);
@@ -271,7 +291,11 @@ describe('device return task list, completion, device detail, and dashboard (int
     await request(h.server())
       .post(`/api/v1/devices/${d2.id}/returns`)
       .set(h.as(h.it1))
-      .send({ condition: 'USABLE', softwareRemoval: { outcome: 'REMOVED' } })
+      .send({
+        condition: 'USABLE',
+        softwareRemoval: { outcome: 'REMOVED' },
+        evidenceDocumentIds: [await deviceEvidence()],
+      })
       .expect(201);
     const closedTasks = h.dataOf<{ items: ReturnTaskWire[] }>(await listTasks('?state=CLOSED', h.sa).expect(200)).items;
     expect(closedTasks.find((t) => t.id === t2.id)?.state).toBe('RECEIVED');
@@ -280,9 +304,13 @@ describe('device return task list, completion, device detail, and dashboard (int
     const emp3 = await h.worker(des, `E-RT-3-${(seq += 1)}`);
     await createAssignedDevice(emp3.employeeId);
     const case3 = await h.recordedCase(emp3, { lastWorkingDay: h.today(), accessBlockMode: 'BLOCK_NOW' });
-    await h.lockAccount(case3.id, { note: 'Locked account' }).expect(200);
+    await h
+      .lockAccount(case3.id, { evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')] })
+      .expect(200);
     await h.blockPass();
-    await h.lockMailbox(case3.id).expect(200);
+    await h
+      .lockMailbox(case3.id, { evidenceDocumentIds: [await h.evidenceForLock('MAILBOX_LOCK_EVIDENCE')] })
+      .expect(200);
     const closureRes = await h.readCase(case3.id).expect(200);
     expect(h.dataOf<{ closed: boolean }>(closureRes).closed).toBe(true);
     const open3 = h.dataOf<{ items: ReturnTaskWire[] }>(await listTasks('?state=OPEN', h.sa).expect(200)).items;

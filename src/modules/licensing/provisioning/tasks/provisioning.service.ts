@@ -8,7 +8,7 @@ import { ProvisioningTaskNotFoundError } from '../../public/licensing.errors';
 import { RevocationListeners } from '../../public/licensing.extension-points';
 import type { ProvisioningChannel, ProvisioningTaskStatus } from '../../public/licensing.types';
 import type { K1ChecklistClaim } from '../k1-checklist/provisioning-k1-checklist.policy';
-import { assertItAdmin, cleanEvidence, cleanFailureReason, nextStatus } from '../provisioning.policy';
+import { assertItAdmin, cleanFailureReason, nextStatus, noteOrNull } from '../provisioning.policy';
 import { assertNotBefore, assertNotRevocationTask } from '../revocation.policy';
 import { ProvisioningTaskFrame } from '../provisioning-task-frame.service';
 import { toRevocationFacts } from '../provisioning-task.types';
@@ -154,8 +154,8 @@ export class ProvisioningService {
   }
 
   /**
-   * Completes the task of a grant with the note of what was done; a revocation has its own completion. A K4 grant names the free key of
-   * the store its seat is given (`licenseKeyId`, `QĐ-103d`). Throws ProvisioningEvidenceRequiredError, the errors of `claim` except the
+   * Completes the task of a grant with attached evidence files; a revocation has its own completion. A K4 grant names the free key of
+   * the store its seat is given (`licenseKeyId`, `QĐ-103d`). Throws EvidenceFileRequiredError, the errors of `claim` except the
    * departed beneficiary, ProvisioningTaskStateError (`IS_REVOCATION` for a revocation), ProvisioningKeyError, LicenseKeyNotFoundError and
    * LicenseKeyStateError. A grant taken from the pool, with nothing bought for it, records the cost it avoided once (`BR-MF1-09c`). The day
    * it is completed is the day the right begins (`BR-MF1-06a`). The grant of a K1 seat is completed with the checklist of its two steps and the
@@ -172,9 +172,8 @@ export class ProvisioningService {
       evidenceDocumentIds?: readonly string[] | undefined;
     },
   ): Promise<TaskView> {
-    const evidence = input.k1Checklist === undefined ? cleanEvidence(input.evidence) : input.evidence.trim();
     const task = await this.frame.work(actor, id, {
-      beforeLock: null,
+      beforeLock: (tx, probe) => this.holders.lockPlanSwitchSource(tx, probe),
       check: (locked) => {
         assertNotRevocationTask(locked.kind);
         nextStatus(locked.status, 'COMPLETE', locked.channel);
@@ -185,7 +184,7 @@ export class ProvisioningService {
           actor,
           { task: locked, now, organizationId },
           {
-            evidence,
+            evidence: noteOrNull(input.evidence),
             licenseKeyId: input.licenseKeyId,
             k1Checklist: input.k1Checklist,
             evidenceDocumentIds: input.evidenceDocumentIds,

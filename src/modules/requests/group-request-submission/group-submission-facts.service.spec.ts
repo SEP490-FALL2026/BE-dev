@@ -66,6 +66,13 @@ describe('GroupSubmissionFactsService.judge', () => {
       requests as unknown as AccessRequestRepo,
       requestParties as unknown as RequestPartyEligibilityApi,
       limits as unknown as RequestLimitsService,
+      {
+        otherPlanFacts: jest.fn().mockResolvedValue({
+          facts: { targetType: 'K2', held: [], openOtherPlanRequest: null },
+          invalidSource: null,
+          heldSeats: [],
+        }),
+      } as never,
     );
 
     await service.judge(tx, {
@@ -112,6 +119,7 @@ describe('GroupSubmissionFactsService.judge', () => {
       { openRequestHolders: jest.fn() } as unknown as AccessRequestRepo,
       { ineligibleAmong: jest.fn() } as unknown as RequestPartyEligibilityApi,
       { judge: jest.fn() } as unknown as RequestLimitsService,
+      { otherPlanFacts: jest.fn() } as never,
     );
 
     await expect(

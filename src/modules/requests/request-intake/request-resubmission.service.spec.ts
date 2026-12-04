@@ -1,10 +1,33 @@
-import { RequesterHeadConversionService } from '../step-routing/requester-head-conversion.service';
 import { RequestResubmissionService } from './request-resubmission.service';
 import {
   AccessRequestNotAwaitingRevisionError,
   AccessRequestNotRequesterError,
   AccessRequestReplyNoteRequiredError,
 } from '../access-request/access-request.errors';
+function makeService(
+  tx: unknown,
+  deps: {
+    repo: unknown;
+    spend: unknown;
+    lines: unknown;
+    audit: unknown;
+    targets: unknown;
+    replies: unknown;
+    planSwitch: unknown;
+  },
+) {
+  return new RequestResubmissionService(
+    { run: (fn: (t: unknown) => unknown) => fn(tx) } as never,
+    deps.repo as never,
+    deps.spend as never,
+    deps.lines as never,
+    deps.audit as never,
+    deps.targets as never,
+    deps.replies as never,
+    deps.planSwitch as never,
+  );
+}
+
 describe('BR-MF1-02: requester resubmission', () => {
   const tx = {};
   const request = {
@@ -26,22 +49,15 @@ describe('BR-MF1-02: requester resubmission', () => {
   const audit = { record: jest.fn() };
   const targets = { assessmentTarget: jest.fn() };
   const replies = { returnFactsOf: jest.fn(), insert: jest.fn() };
-  const service = new RequestResubmissionService(
-    { run: (fn: (tx: unknown) => unknown) => fn(tx) } as never,
-    repo as never,
-    spend as never,
-    lines as never,
-    audit as never,
-    targets as never,
-    new RequesterHeadConversionService(repo as never, audit as never),
-    replies as never,
-  );
+  const planSwitch = { assertResubmissionGh4: jest.fn() };
+  const service = makeService(tx, { repo, spend, lines, audit, targets, replies, planSwitch });
   const actor = { employeeId: 'requester' } as never;
   beforeEach(() => {
     jest.resetAllMocks();
     repo.lockById.mockResolvedValue(request);
     repo.findById.mockResolvedValue(request);
     replies.returnFactsOf.mockResolvedValue(new Map());
+    planSwitch.assertResubmissionGh4.mockResolvedValue(undefined);
   });
   it('uses the package-3 check even when its result still blocks', async () => {
     await expect(service.resubmit(actor, 'request')).resolves.toBe(request);
@@ -92,16 +108,8 @@ describe('PL-2.2 (QĐ-111ap, R-24): the sender sends on again a request the head
   const audit = { record: jest.fn() };
   const targets = { assessmentTarget: jest.fn(), isRequesterHead: jest.fn() };
   const replies = { returnFactsOf: jest.fn(), insert: jest.fn() };
-  const service = new RequestResubmissionService(
-    { run: (fn: (tx: unknown) => unknown) => fn(tx) } as never,
-    repo as never,
-    spend as never,
-    lines as never,
-    audit as never,
-    targets as never,
-    new RequesterHeadConversionService(repo as never, audit as never),
-    replies as never,
-  );
+  const planSwitch = { assertResubmissionGh4: jest.fn() };
+  const service = makeService(tx, { repo, spend, lines, audit, targets, replies, planSwitch });
   const actor = { employeeId: 'requester' } as never;
   beforeEach(() => {
     jest.resetAllMocks();
@@ -110,6 +118,7 @@ describe('PL-2.2 (QĐ-111ap, R-24): the sender sends on again a request the head
     repo.addNeedStep.mockResolvedValue('step-2');
     targets.isRequesterHead.mockResolvedValue(false);
     replies.returnFactsOf.mockResolvedValue(new Map());
+    planSwitch.assertResubmissionGh4.mockResolvedValue(undefined);
   });
 
   it('opens a new need step for the head of the returned one and waits for the head, not for the spending approver', async () => {
@@ -332,16 +341,8 @@ describe('PL-2.4 (QĐ-111ap, R-24): the sender sends on again a proposal the IT 
   const audit = { record: jest.fn() };
   const targets = { assessmentTarget: jest.fn() };
   const replies = { returnFactsOf: jest.fn(), insert: jest.fn() };
-  const service = new RequestResubmissionService(
-    { run: (fn: (tx: unknown) => unknown) => fn(tx) } as never,
-    repo as never,
-    spend as never,
-    lines as never,
-    audit as never,
-    targets as never,
-    new RequesterHeadConversionService(repo as never, audit as never),
-    replies as never,
-  );
+  const planSwitch = { assertResubmissionGh4: jest.fn() };
+  const service = makeService(tx, { repo, spend, lines, audit, targets, replies, planSwitch });
   const actor = { employeeId: 'requester' } as never;
   beforeEach(() => {
     jest.resetAllMocks();
@@ -350,6 +351,7 @@ describe('PL-2.4 (QĐ-111ap, R-24): the sender sends on again a proposal the IT 
     repo.assessmentSentBack.mockResolvedValue(true);
     targets.assessmentTarget.mockResolvedValue('it-admin');
     replies.returnFactsOf.mockResolvedValue(new Map());
+    planSwitch.assertResubmissionGh4.mockResolvedValue(undefined);
   });
 
   it('opens a new step for the IT Admin in charge of today and waits for the assessment, not for the head or the spend step', async () => {

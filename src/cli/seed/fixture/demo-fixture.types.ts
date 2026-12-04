@@ -247,21 +247,19 @@ export interface DemoBudget {
 }
 
 /**
- * An adjustment of the budget of the year (`SBF-11`), asked by Finance once the cycle is locked: the spending approver decides it. Sending is part
- * of asking (an adjustment is `PENDING`, `APPROVED` or `REJECTED`; there is no draft of one).
+ * A transfer of the budget of the year (`SBF-11`, budget-review-v2): Finance makes it at once, with the code of the mail, once the cycle is locked; it is approved as it is made.
  */
 export interface DemoBudgetAdjustment {
-  /** Tags the reason, so a rerun finds what an earlier run asked. */
+  /** Tags the reason, so a rerun finds what an earlier run made. */
   key: string;
-  kind: 'SUPPLEMENT' | 'TRANSFER';
-  /** The department whose Cost Center gives (a transfer only). */
-  from?: string;
+  kind: 'TRANSFER';
+  /** The department whose Cost Center gives. */
+  from: string;
   /** The department whose Cost Center receives. */
   to: string;
   amount: string;
   reason: string;
-  /** The spending approver approves it; absent: it waits for them (`PENDING`). */
-  decision?: 'APPROVE';
+  transferReason?: 'COST_CENTER_CHANGE';
 }
 
 /** A vendor contract with a PDF, resting on the subscriptions (K2) and the lots (K4) it names. */
@@ -438,6 +436,8 @@ export interface DemoRequestScenario {
   replyNote?: string;
   /** The requests of one requester that are sent in one ticket (`POST /request-tickets`) share this key; each is then driven on its own. */
   ticket?: string;
+  /** The completed Request whose granted seat this Request replaces (GH-4 plan switch). */
+  switchFrom?: string;
   /** A scenario that must run in two moments (another request is decided between them) is two entries with the same `key`, the second with `phase: 2`. */
   phase?: number;
   /** A note for the developer (README, report, step title); never sent to the API. */

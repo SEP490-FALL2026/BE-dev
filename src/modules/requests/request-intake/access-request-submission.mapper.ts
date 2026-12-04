@@ -9,7 +9,7 @@ import type { TransferGraceHolding } from '../public/requests.extension-points';
 export interface SubmittedRequest {
   actor: { employeeId: string; appUserId: string };
   organizationId: string;
-  body: Pick<SubmitBodyDto, 'planId' | 'businessReason'>;
+  body: Pick<SubmitBodyDto, 'planId' | 'businessReason' | 'switchFromAssignmentId'>;
   assessed: Pick<Assessment, 'unit' | 'policy' | 'pricing' | 'routing' | 'term'>;
   now: Date;
   /** The draft the request is sent from: its row becomes the request. */
@@ -60,6 +60,7 @@ export function newRequestOf(facts: SubmittedRequest): NewAccessRequest {
     ...(facts.graceHold
       ? { limitExemption: 'TRANSFER_GRACE' as const, replacesAssignmentId: facts.graceHold.assignmentId }
       : {}),
+    ...(body.switchFromAssignmentId ? { switchFromAssignmentId: body.switchFromAssignmentId } : {}),
   };
 }
 
@@ -94,6 +95,7 @@ export function submittedAuditDetail(facts: SubmittedRequest): { [key: string]: 
           transferId: facts.graceHold.transferId,
         }
       : {}),
+    ...(body.switchFromAssignmentId ? { switchFromAssignmentId: body.switchFromAssignmentId } : {}),
   };
 }
 
