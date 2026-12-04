@@ -144,3 +144,10 @@ bằng so danh sách thành viên ở hãng với quyền đã ghi.
   Docs `Research-AI/vendors/k1-goi-ca-nhan-nam-2026-12-04.md` (Docs `758a29a`). Kèm: danh mục ghi rõ JetBrains cá nhân không làm K1 (hãng cấm công ty trả tiền).
 - **"Dùng lâu dài" của K2/K5: giữ nguyên** (form có 1–12 tháng hoặc Dùng lâu dài).
   Tài liệu giải thích: Docs `Requiments/giai-thich-thoi-gian-dung.md`.
+
+## Chính sách (Owner 04/12 tối)
+
+- **Tải chính sách dạng PDF = BE thêm `format=pdf`** cho `GET /policies/{code}/document` (hiện chỉ `md`/`html`, `policy-reading.controller.ts:102-150`): dựng bằng
+  `pdf-lib` + `@pdf-lib/fontkit` (đã có trong BE) với font tiếng Việt giấy phép mở; nội dung như bản HTML (tiêu đề, phiên bản, ngày hiệu lực, các mục, checklist từng bước);
+  cùng audit `POLICY.DOCUMENT_DOWNLOADED`; OpenAPI + mô tả FE. ~5–7 giờ. Làm trong gói trước demo (lane riêng, module `policies`).
+- Sửa chính sách: Super Admin dùng luồng có sẵn (nháp ⟹ xuất bản kèm căn cứ ban hành); không cần code mới.
