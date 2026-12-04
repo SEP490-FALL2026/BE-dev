@@ -6,6 +6,7 @@ import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examp
 import { WorkspaceNotResponsibleError, WorkspaceStaleError } from '../workspace/workspace.errors';
 import {
   PlanNameInvalidError,
+  PlanK1AnnualNotOfferedError,
   PlanNoteInvalidError,
   PlanNotFoundError,
   PlanNameTakenError,
@@ -95,6 +96,8 @@ export function toPlanApiException(error: unknown): unknown {
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.KEY_BINDING_NOT_APPLICABLE', error.message);
   if (error instanceof PlanReferenceCommitmentNotApplicableError)
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.REFERENCE_COMMITMENT_NOT_APPLICABLE', error.message);
+  if (error instanceof PlanK1AnnualNotOfferedError)
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.K1_ANNUAL_NOT_OFFERED', error.message);
   if (error instanceof PlanVendorAdminsInvalidError)
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.VENDOR_ADMINS_INVALID', error.message, {
       given: error.given,
@@ -185,4 +188,5 @@ export const PLAN_ERROR_EXAMPLES = {
   TERMS_BLOCK_TYPE_CHANGE: example(new PlanTermsBlockTypeChangeError()),
   WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE: example(new PlanWorkspaceProfileBlocksTypeChangeError()),
   IN_USE_BLOCKS_CHANGE: example(new PlanInUseBlocksChangeError('LICENSE_KEYS')),
+  K1_ANNUAL_NOT_OFFERED: example(new PlanK1AnnualNotOfferedError()),
 } as const;

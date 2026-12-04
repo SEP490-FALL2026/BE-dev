@@ -22,6 +22,7 @@ export const ROUTE_ERROR_CODES_CATALOG: Readonly<Record<string, Partial<Record<R
         'APPLICATION.VENDOR_REQUIRED',
         'APPLICATION.VENDOR_SOURCE_AMBIGUOUS',
         'PLAN.CONTROL_LEVEL_REQUIRED',
+        'PLAN.K1_ANNUAL_NOT_OFFERED',
       ],
     },
     applicationGet: {
@@ -146,6 +147,7 @@ export const ROUTE_ERROR_CODES_CATALOG: Readonly<Record<string, Partial<Record<R
         'PLAN.REFERENCE_PRICE_NOT_APPLICABLE',
         'PLAN.REFERENCE_PRICE_NOT_POSITIVE',
         'PLAN.REFERENCE_PRICE_NOT_VND',
+        'PLAN.K1_ANNUAL_NOT_OFFERED',
       ],
     },
     planGet: {
@@ -189,6 +191,7 @@ export const ROUTE_ERROR_CODES_CATALOG: Readonly<Record<string, Partial<Record<R
         'PLAN.REFERENCE_PRICE_NOT_POSITIVE',
         'PLAN.REFERENCE_PRICE_NOT_VND',
         'PLAN.UPDATE_EMPTY',
+        'PLAN.K1_ANNUAL_NOT_OFFERED',
       ],
     },
     planWorkspaceProfileSet: {

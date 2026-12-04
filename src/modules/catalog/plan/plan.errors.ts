@@ -248,3 +248,10 @@ export class PlanReferenceCommitmentNotApplicableError extends Error {
     this.name = 'PlanReferenceCommitmentNotApplicableError';
   }
 }
+
+export class PlanK1AnnualNotOfferedError extends Error {
+  constructor() {
+    super('K1 plans offer monthly commitments only.');
+    this.name = 'PlanK1AnnualNotOfferedError';
+  }
+}

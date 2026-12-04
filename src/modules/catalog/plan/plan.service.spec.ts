@@ -14,6 +14,7 @@ import {
   PlanReferencePriceNotVndError,
 } from './plan.errors';
 import { toPlanApiException } from './plan.http-errors';
+import { PlansController } from './plans.controller';
 import type { PlanRepo } from './plan.repo';
 import { PlanService } from './plan.service';
 import type { PlanWorkspaceService } from './plan-workspace.service';
@@ -145,6 +146,74 @@ describe('QĐ-113a the reference price of a plan is judged kind first, then curr
     await expect(service.update(ACTOR, 'plan', { referencePrice: { amount, currency: 'VND' } })).rejects.toBeInstanceOf(
       PlanReferencePriceNotPositiveError,
     );
+  });
+});
+
+describe('SPEC S6: new K1 plans are monthly only', () => {
+  const refusal = { status: 422, response: { code: 'PLAN.K1_ANNUAL_NOT_OFFERED' } };
+
+  it('refuses declaring K1 with a 12-month reference commitment', async () => {
+    const { service } = setup(null);
+    const result = await service
+      .declare(ACTOR, {
+        applicationId: 'app',
+        name: 'Annual',
+        provisioningType: 'K1',
+        controlLevel: 'FULL',
+        referenceCommitmentMonths: 12,
+      })
+      .catch((error: unknown) => toPlanApiException(error));
+
+    expect(result).toMatchObject(refusal);
+  });
+
+  it.each([
+    [{ provisioningType: 'K1', referenceCommitmentMonths: 1 }, { referenceCommitmentMonths: 12 }],
+    [{ provisioningType: 'K2', referenceCommitmentMonths: 12 }, { provisioningType: 'K1' }],
+    [{ provisioningType: 'K1', referenceCommitmentMonths: 12 }, { name: 'Renamed annual' }],
+  ] as const)('refuses a merged K1 annual state: %p -> %p', async (current, input) => {
+    const { service } = setup(current);
+    const result = await service.update(ACTOR, 'plan-1', input).catch((error: unknown) => toPlanApiException(error));
+
+    expect(result).toMatchObject(refusal);
+  });
+
+  it('keeps K2 annual declarations and updates available', async () => {
+    const { service } = setup({ provisioningType: 'K2', referenceCommitmentMonths: 1 });
+
+    await expect(
+      service.declare(ACTOR, {
+        applicationId: 'app',
+        name: 'Annual pool',
+        provisioningType: 'K2',
+        controlLevel: 'FULL',
+        referenceCommitmentMonths: 12,
+      }),
+    ).resolves.toMatchObject({ provisioningType: 'K2', referenceCommitmentMonths: 12 });
+    await expect(service.update(ACTOR, 'plan-1', { referenceCommitmentMonths: 12 })).resolves.toMatchObject({
+      provisioningType: 'K2',
+      referenceCommitmentMonths: 12,
+    });
+  });
+
+  it.each([1, null] as const)('lets a legacy annual K1 plan change its reference term to %p', async (months) => {
+    const { service } = setup({ provisioningType: 'K1', referenceCommitmentMonths: 12 });
+
+    await expect(service.update(ACTOR, 'plan-1', { referenceCommitmentMonths: months })).resolves.toMatchObject({
+      provisioningType: 'K1',
+      referenceCommitmentMonths: months,
+    });
+  });
+
+  it.each(['declare', 'update'] as const)('documents the 422 refusal on plan %s', (method) => {
+    const responses = Reflect.getMetadata('swagger/apiResponse', PlansController.prototype[method]) as Record<
+      string,
+      { examples: Record<string, unknown> }
+    >;
+
+    expect(responses['422'].examples['PLAN.K1_ANNUAL_NOT_OFFERED']).toMatchObject({
+      value: { error: { code: 'PLAN.K1_ANNUAL_NOT_OFFERED' } },
+    });
   });
 });
 
