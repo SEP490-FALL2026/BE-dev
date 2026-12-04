@@ -12,7 +12,11 @@ import { OrganizationReadApi } from '../../../organization/public/organization-r
 import { PurchaseInvoiceRefusedError } from '../purchase-invoice.errors';
 import type { PurchaseInvoiceRepo } from '../purchase-invoice.repo';
 import type { CeilingPart, LinkFacts, PoolExpectationFacts } from '../purchase-invoice.types';
-import { expectedPoolAmountOf, type PoolInvoiceExpectationSource } from './purchase-invoice-pool-expectation.policy';
+import {
+  billingDayOf,
+  expectedPoolAmountOf,
+  type PoolInvoiceExpectationSource,
+} from './purchase-invoice-pool-expectation.policy';
 import { pricingOf } from '../purchase-invoice-charge.policy';
 import type { SeatPricing } from '../purchase-invoice.types';
 import { servingMonthlyPriceMinor } from '../../../catalog/public/subscription-line-price.policy';
@@ -223,7 +227,13 @@ export class PurchaseInvoicePoolService {
       (l) => l.closedReason !== 'REMOVED',
     );
     const selected = subscriptionLineIds.length > 0 ? lines.filter((l) => subscriptionLineIds.includes(l.id)) : lines;
-    const billingDay = period.startDate !== null && serviceMonth < period.startDate ? period.startDate : serviceMonth;
+    const billingDay = billingDayOf({
+      anchor: period.renewalDate ?? period.endDate ?? period.startDate,
+      cycleMonths: period.cycleMonths,
+      serviceMonth,
+      startDate: period.startDate,
+      today: businessDateAt(new Date(), await this.timeZone(tx)),
+    });
     const seatsMap = await this.seatLedger.seatsOnDays(
       selected.map((l) => l.id),
       billingDay,
