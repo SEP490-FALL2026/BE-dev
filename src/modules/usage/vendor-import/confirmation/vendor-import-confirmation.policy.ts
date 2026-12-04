@@ -1,6 +1,30 @@
 import type { BusinessDate } from '../../../../core/business-date';
 import type { NewDay } from '../vendor-import.repo';
-import type { MatchMethod, NoticeMode, StoredRow } from '../vendor-import.types';
+import type { MatchMethod, NoticeMode, RosterCandidate, StoredRow } from '../vendor-import.types';
+
+type RosterProblem =
+  | { code: 'ROSTER_REQUIRED' | 'ROSTER_NOT_ALLOWED'; reason?: never }
+  | { code: 'ROSTER_INVALID'; reason: 'NOT_A_ROSTER' | 'OTHER_APPLICATION' | 'NOT_COMPLETED' | 'DATE_MISMATCH' };
+
+export function judgeRoster(input: {
+  sourceNeedsRoster: boolean;
+  rosterImportIdGiven: boolean;
+  roster: RosterCandidate | null;
+  applicationId: string;
+  coverageTo: BusinessDate;
+}): RosterProblem | null {
+  const { sourceNeedsRoster, rosterImportIdGiven, roster, applicationId, coverageTo } = input;
+  if (!sourceNeedsRoster) return rosterImportIdGiven ? { code: 'ROSTER_NOT_ALLOWED' } : null;
+  if (!rosterImportIdGiven) return { code: 'ROSTER_REQUIRED' };
+  if (!roster || roster.sourceRowMeaning !== 'MEMBER_LIST' || roster.sourceRetired) {
+    return { code: 'ROSTER_INVALID', reason: 'NOT_A_ROSTER' };
+  }
+  if (roster.applicationId !== applicationId) return { code: 'ROSTER_INVALID', reason: 'OTHER_APPLICATION' };
+  if (roster.status !== 'COMPLETED') return { code: 'ROSTER_INVALID', reason: 'NOT_COMPLETED' };
+  if (roster.coverageTo !== coverageTo) return { code: 'ROSTER_INVALID', reason: 'DATE_MISMATCH' };
+
+  return null;
+}
 
 export interface WindowOfImport {
   id: string;

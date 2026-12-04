@@ -3,6 +3,8 @@ import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/b
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import { rowMeaningOf } from '../vendor-source/vendor-source.policy';
+import { toSourceRecord } from '../vendor-source/vendor-source.repo';
 import type { UsageIdentifierType } from '../vendor-source/vendor-source.types';
 import { usageImportResultJson } from './vendor-import-result.json';
 import { usageImportRowCellsJson } from './vendor-import-row-cells.json';
@@ -19,6 +21,7 @@ import {
   type ImportResult,
   type ImportSummary,
   type NoticeMode,
+  type RosterCandidate,
   type ActivityBasis,
   type RowOutcome,
   type StoredRow,
@@ -30,6 +33,7 @@ const toRecord = (row: Row): ImportRecord => ({
   id: row.id,
   organizationId: row.organizationId,
   sourceId: row.sourceId,
+  rosterImportId: row.rosterImportId,
   format: row.format,
   status: row.status,
   coverageFrom: fromDateColumn(row.coverageFrom),
@@ -117,6 +121,7 @@ export class VendorImportRepo {
     input: {
       organizationId: string;
       sourceId: string;
+      rosterImportId?: string;
       format: ImportFormat;
       window: { from: BusinessDate; to: BusinessDate; basis: CoverageBasis };
       contentHash: string;
@@ -130,6 +135,7 @@ export class VendorImportRepo {
       data: {
         organizationId: input.organizationId,
         sourceId: input.sourceId,
+        rosterImportId: input.rosterImportId ?? null,
         format: input.format,
         coverageFrom: toDateColumn(input.window.from),
         coverageTo: toDateColumn(input.window.to),
@@ -165,6 +171,23 @@ export class VendorImportRepo {
     const row = await (tx ?? this.prisma).usageImport.findUnique({ where: { id } });
 
     return row ? toRecord(row) : null;
+  }
+
+  async rosterCandidate(id: string, tx?: DbTx): Promise<RosterCandidate | null> {
+    const row = await (tx ?? this.prisma).usageImport.findUnique({
+      where: { id },
+      select: { status: true, coverageTo: true, source: true },
+    });
+    if (!row) return null;
+    const source = toSourceRecord(row.source);
+
+    return {
+      status: row.status,
+      sourceRowMeaning: rowMeaningOf(source.reportShape, source.template, source.capabilities),
+      sourceRetired: source.retiredAt !== null,
+      applicationId: source.applicationId,
+      coverageTo: fromDateColumn(row.coverageTo),
+    };
   }
 
   /** The import, locked `FOR UPDATE` for the rest of the transaction, or null. */

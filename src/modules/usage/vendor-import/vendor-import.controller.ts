@@ -122,6 +122,9 @@ const UPLOAD_ERRORS = [
       EXAMPLES.SCHEMA_UNSUPPORTED,
       EXAMPLES.REPORT_INVALID,
       EXAMPLES.SOURCE_MISMATCH,
+      EXAMPLES.ROSTER_REQUIRED,
+      EXAMPLES.ROSTER_NOT_ALLOWED,
+      EXAMPLES.ROSTER_INVALID,
       EXAMPLES.WINDOW_REQUIRED,
       EXAMPLES.WINDOW_INVALID,
     ],
@@ -146,6 +149,9 @@ const CONFIRM_ERRORS = [
       USAGE_SOURCE_ERROR_EXAMPLES.APPLICATION_RETIRED,
       EXAMPLES.EVENT_TYPE_UNMAPPED,
       EXAMPLES.TRACKING_NOTICE_REQUIRED,
+      EXAMPLES.ROSTER_REQUIRED,
+      EXAMPLES.ROSTER_NOT_ALLOWED,
+      EXAMPLES.ROSTER_INVALID,
       USAGE_SOURCE_ERROR_EXAMPLES.COMMUNICATION_APP,
     ],
   },
@@ -155,6 +161,7 @@ export function importToWire(view: ImportView) {
   return {
     id: view.id,
     sourceId: view.sourceId,
+    rosterImportId: view.rosterImportId,
     format: view.format,
     status: view.status,
     previewVersion: view.previewVersion,
@@ -218,6 +225,7 @@ export class VendorImportController {
       properties: {
         file: { type: 'string', format: 'binary' },
         sourceId: { type: 'string', format: 'uuid' },
+        rosterImportId: { type: 'string', format: 'uuid' },
         coverageFrom: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
         coverageTo: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
       },
@@ -242,6 +250,7 @@ export class VendorImportController {
         await this.imports.upload(actor, {
           sourceId: body.sourceId,
           bytes: file.buffer,
+          ...(body.rosterImportId ? { rosterImportId: body.rosterImportId } : {}),
           ...(body.coverageFrom ? { coverageFrom: body.coverageFrom } : {}),
           ...(body.coverageTo ? { coverageTo: body.coverageTo } : {}),
         }),

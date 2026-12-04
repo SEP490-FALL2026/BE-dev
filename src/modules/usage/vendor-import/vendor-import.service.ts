@@ -31,6 +31,7 @@ export const PREVIEW_TTL_MS = 24 * 60 * 60 * 1000;
 export const toImportView = (record: ImportRecord): ImportView => ({
   id: record.id,
   sourceId: record.sourceId,
+  rosterImportId: record.rosterImportId,
   format: record.format,
   status: record.status,
   previewVersion: record.previewVersion,
@@ -83,7 +84,7 @@ export class VendorImportService {
    */
   async upload(
     actor: AuthenticatedPrincipal,
-    input: { sourceId: string; bytes: Buffer; coverageFrom?: string; coverageTo?: string },
+    input: { sourceId: string; bytes: Buffer; coverageFrom?: string; coverageTo?: string; rosterImportId?: string },
   ): Promise<ImportView> {
     const organization = await this.organizationReads.getOrganization();
     if (!organization) throw new Error('A usage report was imported before installation');
@@ -96,6 +97,12 @@ export class VendorImportService {
     const today = await this.organizationReads.businessToday();
     const { parsed, format } = this.read(input, source, application.name, today, organization.timeZone);
 
+    await this.previews.requireRoster({
+      source,
+      rosterImportId: input.rosterImportId ?? null,
+      coverageTo: parsed.window.to,
+    });
+
     const trackingNoticeRequired = !(await this.repo.hasCompletedForApplication(source.applicationId));
     const { rows, summary: judged } = await this.previews.preview({ source, parsed, today, trackingNoticeRequired });
     const contentHash = createHash('sha256').update(input.bytes).digest('hex');
@@ -105,6 +112,7 @@ export class VendorImportService {
       const createdId = await this.repo.create(tx, {
         organizationId: organization.id,
         sourceId: source.id,
+        ...(input.rosterImportId ? { rosterImportId: input.rosterImportId } : {}),
         format,
         window: parsed.window,
         contentHash,

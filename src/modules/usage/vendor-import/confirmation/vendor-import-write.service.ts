@@ -58,6 +58,11 @@ export class VendorImportWriteService {
     const problem = judgeSourceApplication(application);
     if (problem) throw new UsageSourceRefusedError(problem);
 
+    await this.previews.requireRoster(
+      { source, rosterImportId: current.rosterImportId, coverageTo: current.coverageTo },
+      tx,
+    );
+
     const stored = await this.repo.rows(tx, current.id);
     const fresh = await this.previews.rejudge(source, stored, tx);
     const changed = fresh.filter((row, index) => !sameJudgement(row, stored[index])).map((row) => row.lineNumber);

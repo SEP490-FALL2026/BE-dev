@@ -10,6 +10,7 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** The window is optional here and judged by the report: the import answers `WINDOW_REQUIRED` or `WINDOW_INVALID` with a code. */
 export const uploadUsageImportBodySchema = z.strictObject({
   sourceId: z.uuid(),
+  rosterImportId: z.uuid().optional(),
   coverageFrom: date.optional(),
   coverageTo: date.optional(),
 });
@@ -36,6 +37,7 @@ export const listUsageImportsQuerySchema = z.strictObject({
 const importSchema = z.strictObject({
   id: z.uuid(),
   sourceId: z.uuid(),
+  rosterImportId: z.uuid().nullable(),
   format: z.enum(['JSON', 'CSV']),
   status: z.enum(['PREVIEW', 'COMPLETED', 'CANCELLED']),
   previewVersion: z.number().int().positive(),

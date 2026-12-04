@@ -2,10 +2,13 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { LicensingUsageApi } from '../../../licensing/public/licensing-usage.api';
-import { detectableGroups } from '../../vendor-source/vendor-source.policy';
+import { detectableGroups, rowMeaningOf } from '../../vendor-source/vendor-source.policy';
 import type { SourceRecord } from '../../vendor-source/vendor-source.types';
+import { judgeRoster } from '../confirmation/vendor-import-confirmation.policy';
 import { VendorImportMatchService, type RowJudgement } from '../match/vendor-import-match.service';
 import type { ParsedReport } from '../parse/vendor-import-parse.types';
+import { UsageImportFileError } from '../vendor-import.errors';
+import { VendorImportRepo } from '../vendor-import.repo';
 import type { ImportSummary, ReportRow, StoredRow } from '../vendor-import.types';
 
 const toStored = (row: ReportRow, judgement: RowJudgement): StoredRow => ({
@@ -41,7 +44,28 @@ export class VendorImportPreviewService {
   constructor(
     private readonly matches: VendorImportMatchService,
     private readonly licensingUsage: LicensingUsageApi,
+    private readonly repo: VendorImportRepo,
   ) {}
+
+  async requireRoster(
+    input: { source: SourceRecord; rosterImportId: string | null; coverageTo: BusinessDate },
+    tx?: DbTx,
+  ): Promise<void> {
+    const { source, rosterImportId, coverageTo } = input;
+    const { reportShape, template, capabilities, evidenceDirection, applicationId } = source;
+    const sourceNeedsRoster =
+      rowMeaningOf(reportShape, template, capabilities) === 'ACTIVE_IN_WINDOW' &&
+      evidenceDirection === 'POSITIVE_AND_NEGATIVE';
+    const roster = sourceNeedsRoster && rosterImportId ? await this.repo.rosterCandidate(rosterImportId, tx) : null;
+    const problem = judgeRoster({
+      sourceNeedsRoster,
+      rosterImportIdGiven: rosterImportId !== null,
+      roster,
+      applicationId,
+      coverageTo,
+    });
+    if (problem) throw new UsageImportFileError(problem.code, problem.reason ? { reason: problem.reason } : {});
+  }
 
   /** The rows of a report as they will be kept, with the summary. */
   async preview(
@@ -134,7 +158,11 @@ export class VendorImportPreviewService {
         rows.filter((row) => row.outcome !== 'INVALID').map((row) => row.identifierNormalized),
       ).size,
       affectedSeats: new Set(seats.map((seat) => seat.chainRootId)).size,
-      detectableGroups: detectableGroups(source.capabilities),
+      detectableGroups: detectableGroups(
+        source.capabilities,
+        source.evidenceDirection,
+        rowMeaningOf(source.reportShape, source.template, source.capabilities),
+      ),
       activityDefinition: source.activityDefinition,
       warnings: parsed.warnings,
       unmappedEventTypes: parsed.unmappedEventTypes,

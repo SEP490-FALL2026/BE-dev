@@ -1,3 +1,4 @@
+import request from 'supertest';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { UsageHarness } from '../../support/vendor-usage-harness';
 
@@ -49,6 +50,7 @@ describe('confirmation of leaderboard activity windows', () => {
 
   it('opens a finding spanning the window only for the matched person with no overlapping seat', async () => {
     const { applicationId, subscriptionId } = await h.usageApp();
+    if (subscriptionId === null) throw new Error('Expected a subscription for the leaderboard application');
     await h.person('NOWINDOWSEAT');
     await h.seatsOn(subscriptionId, [{ code: 'WINDOWSEAT', grantedOn: '2026-06-15' }]);
     const source = await h.source(applicationId, {
@@ -73,5 +75,56 @@ describe('confirmation of leaderboard activity windows', () => {
       [completed.id],
     );
     expect(findings.rows).toEqual([{ first: '2026-06-01', last: '2026-06-30' }]);
+  });
+
+  it('requires the right roster at preview and checks its state again at confirmation', async () => {
+    const { applicationId } = await h.usageApp();
+    const members = await h.source(applicationId, {
+      template: { columns: { identifier: 'Email' } },
+      capabilities: { memberList: true, lastActivity: false, eventDetail: false },
+    });
+    const leaderboard = await h.source(applicationId, {
+      template: { columns: { identifier: 'Email', activityAmount: 'Tokens' } },
+      capabilities: { memberList: false, lastActivity: false, eventDetail: false },
+      evidenceDirection: 'POSITIVE_AND_NEGATIVE',
+    });
+    const coverage = { coverageFrom: '2026-06-01', coverageTo: '2026-06-30' };
+    const rosterBytes = h.report(['Email'], [['active@acme.vn']]);
+    const roster = (await h.confirmed(members.id, rosterBytes, coverage)).import;
+    const leaderboardBytes = h.report(['Email', 'Tokens'], [['active@acme.vn', '120']]);
+    const upload = (sourceId: string, bytes: Buffer, rosterId: string, to = coverage.coverageTo) =>
+      request(h.server())
+        .post('/api/v1/usage-imports')
+        .set(h.as(h.it1))
+        .field('sourceId', sourceId)
+        .field('rosterImportId', rosterId)
+        .field('coverageFrom', coverage.coverageFrom)
+        .field('coverageTo', to)
+        .attach('file', bytes, 'report.csv');
+
+    const missing = await h.uploadReport(leaderboard.id, leaderboardBytes, coverage).expect(422);
+    expect(h.codeOf(missing)).toBe('USAGE_IMPORT.ROSTER_REQUIRED');
+
+    const disallowed = await upload(members.id, rosterBytes, roster.id).expect(422);
+    expect(h.codeOf(disallowed)).toBe('USAGE_IMPORT.ROSTER_NOT_ALLOWED');
+
+    const dateMismatch = await upload(leaderboard.id, leaderboardBytes, roster.id, '2026-07-01').expect(422);
+    expect(h.codeOf(dateMismatch)).toBe('USAGE_IMPORT.ROSTER_INVALID');
+    expect(h.detailsOf(dateMismatch)).toEqual({ reason: 'DATE_MISMATCH' });
+
+    const accepted = await upload(leaderboard.id, leaderboardBytes, roster.id).expect(201);
+    const windowImport = h.dataOf<{ id: string; previewVersion: number; rosterImportId: string }>(accepted);
+    expect(windowImport.rosterImportId).toBe(roster.id);
+
+    await h.ctx.sql.query(
+      `UPDATE usage_imports SET status = 'CANCELLED', cancelled_at = now(), result = NULL,
+              confirm_key = NULL, confirmed_at = NULL, confirmed_by_app_user_id = NULL, notice_at = NULL, notice_mode = NULL
+        WHERE id = $1`,
+      [roster.id],
+    );
+    const cancelled = await h.confirmReport(windowImport.id, windowImport.previewVersion).expect(422);
+    expect(h.codeOf(cancelled)).toBe('USAGE_IMPORT.ROSTER_INVALID');
+    expect(h.detailsOf(cancelled)).toEqual({ reason: 'NOT_COMPLETED' });
+    expect(await h.days(windowImport.id)).toEqual([]);
   });
 });

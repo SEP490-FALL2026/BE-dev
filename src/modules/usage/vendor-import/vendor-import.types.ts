@@ -1,5 +1,5 @@
 import type { BusinessDate } from '../../../core/business-date';
-import type { DetectableGroup, UsageIdentifierType } from '../vendor-source/vendor-source.types';
+import type { DetectableGroup, RowMeaning, UsageIdentifierType } from '../vendor-source/vendor-source.types';
 
 export type ImportFormat = 'JSON' | 'CSV';
 export type ImportStatus = 'PREVIEW' | 'COMPLETED' | 'CANCELLED';
@@ -128,6 +128,7 @@ export interface ImportRecord {
   id: string;
   organizationId: string;
   sourceId: string;
+  rosterImportId: string | null;
   format: ImportFormat;
   status: ImportStatus;
   coverageFrom: BusinessDate;
@@ -151,6 +152,7 @@ export interface ImportRecord {
 export interface ImportView {
   id: string;
   sourceId: string;
+  rosterImportId: string | null;
   format: ImportFormat;
   status: ImportStatus;
   previewVersion: number;
@@ -161,6 +163,14 @@ export interface ImportView {
   expiresAt: Date;
   confirmedAt: Date | null;
   cancelledAt: Date | null;
+}
+
+export interface RosterCandidate {
+  status: string;
+  sourceRowMeaning: RowMeaning;
+  sourceRetired: boolean;
+  applicationId: string;
+  coverageTo: BusinessDate;
 }
 
 export interface IdentifierRef {
