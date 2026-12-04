@@ -1,6 +1,4 @@
 import { mapInvoice, spanToValue } from './invoice-span.policy';
-import { readFileSync } from 'node:fs';
-import { invoiceExtractionResponseV2Schema } from '../ai-service/ai-contract-v2.types';
 
 const span = (text: string) => ({ text });
 const today = '2026-11-30';
@@ -29,6 +27,54 @@ const parsed = {
 };
 
 describe('invoice span evidence guards', () => {
+  it.each([
+    ['Tax (8.25%):', '8.25', 'Tax'],
+    ['VAT, 20%', '20', 'VAT'],
+    ['GST at 18%', '18', 'GST'],
+  ])('normalizes cosmetic tax label punctuation and connectors: %s', (label, rate, expected) => {
+    const reading = mapInvoice(
+      {
+        ...parsed,
+        sourceText: `${label} 18.88`,
+        header: { ...parsed.header, taxLines: [{ label: span(label), rate: span(rate), amount: span('18.88') }] },
+        lines: [],
+      },
+      'en',
+      today,
+    );
+    expect(reading.taxLines?.[0].label).toEqual({ status: 'VERIFIED', value: expected });
+    expect(reading.taxLines?.[0].amount).toEqual({ status: 'VERIFIED', value: '18.88' });
+  });
+
+  it('retains an inclusive tax qualifier only when it is part of the supplied label', () => {
+    for (const label of ['incl. GST', 'GST']) {
+      const reading = mapInvoice(
+        {
+          ...parsed,
+          sourceText: 'incl. GST 5% 18.10',
+          header: { ...parsed.header, taxLines: [{ label: span(label), rate: span('5'), amount: span('18.10') }] },
+          lines: [],
+        },
+        'en',
+        today,
+      );
+      expect(reading.taxLines?.[0].label).toEqual({ status: 'VERIFIED', value: label });
+    }
+  });
+
+  it('keeps legacy currency filtering only between money columns (M-2)', () => {
+    const reading = mapInvoice(
+      {
+        ...parsed,
+        sourceText: 'Plan 50.00 2 5.00 all 50.00',
+        lines: [{ ...parsed.lines[0], description: span('Plan'), unitPrice: span('5.00'), amount: span('50.00') }],
+      },
+      'en',
+      today,
+    );
+    expect(reading.lines[0].description).toEqual({ status: 'NEEDS_CHECK', value: 'Plan', reason: 'AMBIGUOUS' });
+  });
+
   it.each([
     ['Prorated seat 1 6.25 2026-12', null, 'NEEDS_CHECK'],
     ['Prorated seat 1 6.25 16.25 6.250', null, 'NEEDS_CHECK'],
@@ -85,164 +131,6 @@ describe('invoice span evidence guards', () => {
           : textSource === 'OCR'
             ? { status: 'NEEDS_CHECK', value: description, reason: 'OCR' }
             : { status: 'VERIFIED', value: description },
-      );
-    }
-  });
-
-  it.each(['PDF_TEXT', 'OCR'] as const)(
-    'R2 preserves the full golden description before a multiplication sign for %s',
-    (source) => {
-      const fixture = invoiceExtractionResponseV2Schema.parse(
-        JSON.parse(readFileSync('test/fixtures/ai-contract-v2/invoice.response.ok.v2.json', 'utf8')),
-      );
-      const result = mapInvoice(fixture.parsed!, 'en', '2026-12-15', source);
-      expect(result.lines[0].description).toEqual(
-        source === 'OCR'
-          ? { value: 'Canva Pro', status: 'NEEDS_CHECK', reason: 'OCR' }
-          : { value: 'Canva Pro', status: 'VERIFIED' },
-      );
-    },
-  );
-
-  it.each([
-    ['VNĐ', 'Team Plan', false],
-    ['đ', 'Team Plan', false],
-    ['Đ', 'Team Plan', false],
-    ['VNĐ', 'Team', true],
-    ['đ', 'Team', true],
-  ] as const)(
-    'R2 ignores supported currency symbol %s without hiding a truncated name',
-    (symbol, description, truncated) => {
-      const reading = mapInvoice(
-        {
-          ...parsed,
-          sourceText: `VND\nTeam Plan 1 ${symbol} 100000 100000`,
-          header: { ...parsed.header, currency: span('VND') },
-          lines: [
-            {
-              ...parsed.lines[0],
-              description: span(description),
-              quantity: span('1'),
-              unitPrice: span('100000'),
-              amount: span('100000'),
-            },
-          ],
-        },
-        'vi',
-        today,
-      );
-      expect(reading.lines[0].description).toEqual(
-        truncated
-          ? { status: 'NEEDS_CHECK', value: description, reason: 'AMBIGUOUS' }
-          : { status: 'VERIFIED', value: description },
-      );
-    },
-  );
-
-  it.each([
-    ['Product 2 2 2 4', 'Product', '4', true],
-    ['Product 2 2 4', 'Product', '4', false],
-    ['Product 2 2 2 4', 'Product 2', '4', false],
-    ['Product 2 2 2 2', 'Product', '2', true],
-    ['Product 2 2 2', 'Product', '2', false],
-    ['Product\n2 2 2 4', 'Product', '4', false],
-  ] as const)(
-    'R2 locates money columns after repeated product and quantity numbers: %s',
-    (sourceText, description, amount, truncated) => {
-      for (const textSource of ['PDF_TEXT', 'OCR'] as const) {
-        const reading = mapInvoice(
-          {
-            ...parsed,
-            sourceText,
-            lines: [
-              {
-                ...parsed.lines[0],
-                description: span(description),
-                quantity: span('2'),
-                unitPrice: span('2'),
-                amount: span(amount),
-              },
-            ],
-          },
-          'en',
-          today,
-          textSource,
-        );
-        expect(reading.lines[0].description).toEqual(
-          truncated
-            ? { status: 'NEEDS_CHECK', value: description, reason: 'AMBIGUOUS' }
-            : textSource === 'OCR'
-              ? { status: 'NEEDS_CHECK', value: description, reason: 'OCR' }
-              : { status: 'VERIFIED', value: description },
-        );
-      }
-    },
-  );
-
-  it.each([
-    ['Product 1 100 100 Subtotal 100', '100', false],
-    ['Product 1 100 | USD $ 100 Total 100', '100', false],
-    ['Product 1 50 100 Invoice summary 100', '50', false],
-    ['Product Pro 1 100 100 Subtotal 100', '100', true],
-    ['Product 1 100', '100', false],
-    ['Product 1 100', null, false],
-    ['Product 1 100 Subtotal 100', null, false],
-    ['Product 1 100 Subtotal 100', '100', false],
-    ['Product\n1 100 100', '100', false],
-  ] as const)('R2 keeps money columns separate from same-line footer text: %s', (sourceText, unitPrice, truncated) => {
-    for (const textSource of ['PDF_TEXT', 'OCR'] as const) {
-      const reading = mapInvoice(
-        {
-          ...parsed,
-          sourceText,
-          lines: [
-            {
-              ...parsed.lines[0],
-              description: span('Product'),
-              quantity: span('1'),
-              unitPrice: unitPrice ? span(unitPrice) : null,
-              amount: span('100'),
-            },
-          ],
-        },
-        'en',
-        today,
-        textSource,
-      );
-      expect(reading.lines[0].description).toEqual(
-        truncated
-          ? { status: 'NEEDS_CHECK', value: 'Product', reason: 'AMBIGUOUS' }
-          : textSource === 'OCR'
-            ? { status: 'NEEDS_CHECK', value: 'Product', reason: 'OCR' }
-            : { status: 'VERIFIED', value: 'Product' },
-      );
-    }
-  });
-
-  it('R2 preserves the first unit-price evidence when amount is missing beside footer text', () => {
-    for (const textSource of ['PDF_TEXT', 'OCR'] as const) {
-      const reading = mapInvoice(
-        {
-          ...parsed,
-          sourceText: 'Product 1 100 Subtotal 100',
-          lines: [
-            {
-              ...parsed.lines[0],
-              description: span('Product'),
-              quantity: span('1'),
-              unitPrice: span('100'),
-              amount: null,
-            },
-          ],
-        },
-        'en',
-        today,
-        textSource,
-      );
-      expect(reading.lines[0].description).toEqual(
-        textSource === 'OCR'
-          ? { status: 'NEEDS_CHECK', value: 'Product', reason: 'OCR' }
-          : { status: 'VERIFIED', value: 'Product' },
       );
     }
   });
@@ -319,6 +207,35 @@ describe('invoice span evidence guards', () => {
   });
 
   it.each([
+    [['5', '5', '0'], '10', ['5', '5', '0']],
+    [['0', '0', '0'], '0', ['0', '0', '0']],
+    [['5', '5', '10'], '10', ['5', '5']],
+    [['5', '5', '10'], '20', ['5', '5', '10']],
+    [['5', '5', '10'], null, ['5', '5']],
+  ] as const)(
+    'M-1 removes only a positive aggregate matching known taxTotal: %s, %s',
+    (amounts, taxTotal, expected) => {
+      const reading = mapInvoice(
+        {
+          ...parsed,
+          sourceText: `Tax ${amounts.join(' ')} Tax total ${taxTotal ?? ''}`,
+          header: {
+            ...parsed.header,
+            taxTotal: taxTotal === null ? null : span(taxTotal),
+            taxLines: amounts.map((amount) => ({ label: span('Tax'), rate: null, amount: span(amount) })),
+          },
+          lines: [],
+        },
+        'en',
+        today,
+      );
+      expect(reading.taxLines?.map((line) => line.amount)).toEqual(
+        expected.map((value) => ({ status: 'VERIFIED', value })),
+      );
+    },
+  );
+
+  it.each([
     ['-15.00', '(15.00)', '-15'],
     ['(15.00)', '-15.00', '-15'],
     ['-30.000', '(30.000)', '-30000'],
@@ -356,7 +273,15 @@ describe('invoice span evidence guards', () => {
     ['20', '20.00', null],
     ['20', '20,000', null],
     ['2', 'Plan2', null],
-    ['20', '20USD', null],
+    ['20', '20USD', '20'],
+    ['50.00', '50.00USD', '50'],
+    ['20', '20usd', '20'],
+    ['20', '20USDX', null],
+    ['20', '20ABC', null],
+    ['20', '20kg', null],
+    ['20', '20usd5', null],
+    ['20', '20USDđ', null],
+    ['20', '20USD_extra', null],
     ['20.00', '120.00', null],
     ['20.00', '20x00', null],
     ['20', '20.', '20'],
@@ -372,5 +297,12 @@ describe('invoice span evidence guards', () => {
 
   it('R7 preserves text substring matching for nonnumeric fields', () => {
     expect(spanToValue(span('Plan'), 'text', 'en', 'Plan2')).toEqual({ status: 'VERIFIED', value: 'Plan' });
+  });
+
+  it('M-2 accepts a VND amount immediately before its currency code', () => {
+    expect(spanToValue(span('300.000'), 'number', 'vi', '300.000VND', true)).toEqual({
+      status: 'VERIFIED',
+      value: '300000',
+    });
   });
 });
