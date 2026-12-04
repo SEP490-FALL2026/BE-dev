@@ -12,7 +12,7 @@ describe('GhostSeatRepo pause updates', () => {
     await expect(repo.update(tx, 'recommendation', { pausedAt: null })).rejects.toBe(error);
     expect(update).toHaveBeenCalledWith({
       where: { id: 'recommendation' },
-      data: { pausedAt: null, pausedForLeave: false, updatedAt: expect.any(Date) },
+      data: { pausedAt: null, pausedForLeave: false, updatedAt: expect.any(Date) as unknown },
     });
   });
 });
