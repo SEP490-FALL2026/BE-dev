@@ -1,12 +1,23 @@
 import { Injectable } from '@nestjs/common';
+import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { LicenseLotApi } from '../../catalog/public/license-lot.api';
+import type { LicenseLotView } from '../../catalog/public/license-lot.types';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
+import type { ActingItAdminsResult } from '../../organization/department-it-substitute/department-it-substitute.policy';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { InvoiceTaskRepo } from './invoice-task.repo';
 import type { InvoiceTaskRow, InvoiceTaskSubjectRef } from './invoice-task.types';
+
+interface RecipientContext {
+  subOwnerById: Map<string, string | null>;
+  lotMap: Map<string, LicenseLotView>;
+  requestDeptById: Map<string, string>;
+  actingByDept: Map<string, ActingItAdminsResult>;
+  usableDirect: Set<string>;
+}
 
 /**
  * Resolves the current IT Admin recipient of invoice tasks (SPEC T-4 / R-17) without storing it on the task.
@@ -23,71 +34,24 @@ export class InvoiceTaskRecipientService {
     private readonly identity: IdentityAccessApi,
   ) {}
 
+  async organizationToday(now = new Date()): Promise<{ organizationId: string; today: BusinessDate } | null> {
+    const org = await this.organization.getOrganization();
+    if (org === null) return null;
+    const today = await this.organization.businessToday(now);
+    return { organizationId: org.id, today };
+  }
+
+  superAdminId(): Promise<string | null> {
+    return this.identity.findUsableSuperAdminEmployeeId();
+  }
+
   async recipientsOf(tasks: readonly InvoiceTaskRow[], tx?: DbTx): Promise<Map<string, string | null>> {
     const out = new Map<string, string | null>();
     if (tasks.length === 0) return out;
 
-    const subIds = [...new Set(tasks.filter((t) => t.subjectKind === 'SUBSCRIPTION').map((t) => t.subjectId))];
-    const lotIds = [...new Set(tasks.filter((t) => t.subjectKind === 'LICENSE_LOT').map((t) => t.subjectId))];
-
-    const subOwnerById = new Map<string, string | null>();
-    for (const id of subIds) {
-      subOwnerById.set(id, await this.catalog.getSubscriptionResponsibleItAdmin(id, tx));
-    }
-    const lotMap = lotIds.length > 0 ? await this.lots.findLotsByIds(lotIds, tx) : new Map();
-
-    const requestIds = new Set<string>();
+    const ctx = await this.loadContext(tasks, tx);
     for (const task of tasks) {
-      if (task.subjectKind === 'REQUEST') requestIds.add(task.subjectId);
-      if (task.subjectKind === 'LICENSE_LOT') {
-        const lot = lotMap.get(task.subjectId);
-        if (lot?.purpose === 'REQUEST' && lot.requestId !== null) requestIds.add(lot.requestId);
-      }
-    }
-
-    const requestDeptById =
-      requestIds.size > 0 ? await this.repo.requestDepartments([...requestIds], tx) : new Map<string, string>();
-
-    const usableAmong = (ids: readonly string[]) => this.identity.findUsableItAdminEmployeeIds(ids, tx);
-    const deptIds = [...new Set(requestDeptById.values())];
-    const directCandidates: string[] = [];
-    for (const owner of subOwnerById.values()) {
-      if (owner !== null) directCandidates.push(owner);
-    }
-    for (const lot of lotMap.values()) {
-      if (lot.purpose !== 'REQUEST' && lot.responsibleItAdminEmployeeId !== null) {
-        directCandidates.push(lot.responsibleItAdminEmployeeId);
-      }
-    }
-
-    const actingByDept =
-      deptIds.length > 0 ? await this.organization.itAdminsActingFor(deptIds, usableAmong, tx) : new Map();
-    const usableDirect =
-      directCandidates.length > 0 ? await usableAmong([...new Set(directCandidates)]) : new Set<string>();
-
-    const recipientOfDepartment = (departmentId: string | undefined): string | null => {
-      if (departmentId === undefined) return null;
-      const acting = actingByDept.get(departmentId);
-      return acting === undefined ? null : (acting.inCharge ?? acting.substitute ?? null);
-    };
-
-    for (const task of tasks) {
-      if (task.subjectKind === 'SUBSCRIPTION') {
-        const owner = subOwnerById.get(task.subjectId) ?? null;
-        out.set(task.id, owner !== null && usableDirect.has(owner) ? owner : null);
-      } else if (task.subjectKind === 'REQUEST') {
-        out.set(task.id, recipientOfDepartment(requestDeptById.get(task.subjectId)));
-      } else {
-        const lot = lotMap.get(task.subjectId);
-        if (lot === undefined) {
-          out.set(task.id, null);
-        } else if (lot.purpose === 'REQUEST' && lot.requestId !== null) {
-          out.set(task.id, recipientOfDepartment(requestDeptById.get(lot.requestId)));
-        } else {
-          const owner = lot.responsibleItAdminEmployeeId;
-          out.set(task.id, owner !== null && usableDirect.has(owner) ? owner : null);
-        }
-      }
+      out.set(task.id, this.resolveOne(task, ctx));
     }
 
     return out;
@@ -101,43 +65,131 @@ export class InvoiceTaskRecipientService {
 
     const subIds = await this.subscriptionPeriods.getResponsibleSubscriptionIds(employeeId, tx);
     const directLotIds = await this.lots.getResponsibleLotIds(employeeId, tx);
+    const winningDeptIds = await this.winningDepartmentsOf(employeeId, usableAmong, tx);
+    const requestIds = winningDeptIds.length > 0 ? await this.repo.requestIdsOfDepartments(winningDeptIds, tx) : [];
+    const requestLotIds = await this.requestLotsOf(requestIds, directLotIds, tx);
+
+    return [
+      ...subIds.map((id): InvoiceTaskSubjectRef => ({ kind: 'SUBSCRIPTION', id })),
+      ...requestIds.map((id): InvoiceTaskSubjectRef => ({ kind: 'REQUEST', id })),
+      ...directLotIds.map((id): InvoiceTaskSubjectRef => ({ kind: 'LICENSE_LOT', id })),
+      ...requestLotIds.map((id): InvoiceTaskSubjectRef => ({ kind: 'LICENSE_LOT', id })),
+    ];
+  }
+
+  private async loadContext(tasks: readonly InvoiceTaskRow[], tx?: DbTx): Promise<RecipientContext> {
+    const subIds = [...new Set(tasks.filter((t) => t.subjectKind === 'SUBSCRIPTION').map((t) => t.subjectId))];
+    const lotIds = [...new Set(tasks.filter((t) => t.subjectKind === 'LICENSE_LOT').map((t) => t.subjectId))];
+
+    const subOwnerById = new Map<string, string | null>();
+    for (const id of subIds) {
+      subOwnerById.set(id, await this.catalog.getSubscriptionResponsibleItAdmin(id, tx));
+    }
+    const lotMap = lotIds.length > 0 ? await this.lots.findLotsByIds(lotIds, tx) : new Map<string, LicenseLotView>();
+
+    const requestIds = this.collectRequestIds(tasks, lotMap);
+    const requestDeptById =
+      requestIds.length > 0 ? await this.repo.requestDepartments(requestIds, tx) : new Map<string, string>();
+
+    const usableAmong = (ids: readonly string[]) => this.identity.findUsableItAdminEmployeeIds(ids, tx);
+    const deptIds = [...new Set(requestDeptById.values())];
+    const actingByDept =
+      deptIds.length > 0
+        ? await this.organization.itAdminsActingFor(deptIds, usableAmong, tx)
+        : new Map<string, ActingItAdminsResult>();
+
+    const directCandidates = this.collectDirectCandidates(subOwnerById, lotMap);
+    const usableDirect = directCandidates.length > 0 ? await usableAmong(directCandidates) : new Set<string>();
+
+    return { subOwnerById, lotMap, requestDeptById, actingByDept, usableDirect };
+  }
+
+  private collectRequestIds(tasks: readonly InvoiceTaskRow[], lotMap: Map<string, LicenseLotView>): string[] {
+    const ids = new Set<string>();
+    for (const task of tasks) {
+      if (task.subjectKind === 'REQUEST') ids.add(task.subjectId);
+      if (task.subjectKind === 'LICENSE_LOT') {
+        const lot = lotMap.get(task.subjectId);
+        if (lot?.purpose === 'REQUEST' && lot.requestId !== null) ids.add(lot.requestId);
+      }
+    }
+    return [...ids];
+  }
+
+  private collectDirectCandidates(
+    subOwnerById: Map<string, string | null>,
+    lotMap: Map<string, LicenseLotView>,
+  ): string[] {
+    const ids = new Set<string>();
+    for (const owner of subOwnerById.values()) {
+      if (owner !== null) ids.add(owner);
+    }
+    for (const lot of lotMap.values()) {
+      if (lot.purpose !== 'REQUEST' && lot.responsibleItAdminEmployeeId !== null) {
+        ids.add(lot.responsibleItAdminEmployeeId);
+      }
+    }
+    return [...ids];
+  }
+
+  private resolveOne(task: InvoiceTaskRow, ctx: RecipientContext): string | null {
+    if (task.subjectKind === 'SUBSCRIPTION') {
+      const owner = ctx.subOwnerById.get(task.subjectId) ?? null;
+      return owner !== null && ctx.usableDirect.has(owner) ? owner : null;
+    }
+    if (task.subjectKind === 'REQUEST') {
+      return this.departmentRecipient(ctx.requestDeptById.get(task.subjectId), ctx.actingByDept);
+    }
+    const lot = ctx.lotMap.get(task.subjectId);
+    if (lot === undefined) return null;
+    if (lot.purpose === 'REQUEST' && lot.requestId !== null) {
+      return this.departmentRecipient(ctx.requestDeptById.get(lot.requestId), ctx.actingByDept);
+    }
+    const owner = lot.responsibleItAdminEmployeeId;
+    return owner !== null && ctx.usableDirect.has(owner) ? owner : null;
+  }
+
+  private departmentRecipient(
+    departmentId: string | undefined,
+    actingByDept: Map<string, ActingItAdminsResult>,
+  ): string | null {
+    if (departmentId === undefined) return null;
+    const acting = actingByDept.get(departmentId);
+    return acting === undefined ? null : (acting.inCharge ?? acting.substitute ?? null);
+  }
+
+  private async winningDepartmentsOf(
+    employeeId: string,
+    usableAmong: (ids: readonly string[]) => Promise<Set<string>>,
+    tx?: DbTx,
+  ): Promise<string[]> {
     const actingDeptIds = await this.organization.getItAdminActingScope(employeeId, usableAmong, tx);
+    if (actingDeptIds.length === 0) return [];
+    const actingByDept = await this.organization.itAdminsActingFor(actingDeptIds, usableAmong, tx);
+    return actingDeptIds.filter((deptId) => {
+      const acting = actingByDept.get(deptId);
+      return acting !== undefined && (acting.inCharge ?? acting.substitute) === employeeId;
+    });
+  }
 
-    const winningDeptIds: string[] = [];
-    if (actingDeptIds.length > 0) {
-      const actingByDept = await this.organization.itAdminsActingFor(actingDeptIds, usableAmong, tx);
-      for (const deptId of actingDeptIds) {
-        const acting = actingByDept.get(deptId);
-        if (acting !== undefined && (acting.inCharge ?? acting.substitute) === employeeId) {
-          winningDeptIds.push(deptId);
-        }
+  private async requestLotsOf(
+    requestIds: readonly string[],
+    directLotIds: readonly string[],
+    tx?: DbTx,
+  ): Promise<string[]> {
+    if (requestIds.length === 0) return [];
+    const reqIdSet = new Set(requestIds);
+    // Distinct lot ids that have invoice tasks keeps REQUEST-lot lookup O(1) without touching LicenseLotApi.
+    const lotTaskIds = await this.repo.distinctLotSubjectIds(tx);
+    const candidateLotIds = lotTaskIds.filter((id) => !directLotIds.includes(id));
+    if (candidateLotIds.length === 0) return [];
+    const lotMap = await this.lots.findLotsByIds(candidateLotIds, tx);
+    const out: string[] = [];
+    for (const [lotId, lot] of lotMap) {
+      if (lot.purpose === 'REQUEST' && lot.requestId !== null && reqIdSet.has(lot.requestId)) {
+        out.push(lotId);
       }
     }
-
-    const requestIds: string[] = [];
-    const requestLotIds: string[] = [];
-    if (winningDeptIds.length > 0) {
-      const deptRequestIds = await this.repo.requestIdsOfDepartments(winningDeptIds, tx);
-      for (const id of deptRequestIds) requestIds.push(id);
-      const reqIdSet = new Set(requestIds);
-      // Distinct lot ids that have invoice tasks keeps REQUEST-lot lookup O(1) without touching LicenseLotApi.
-      const lotTaskIds = await this.repo.distinctLotSubjectIds(tx);
-      const candidateLotIds = lotTaskIds.filter((id) => !directLotIds.includes(id));
-      if (candidateLotIds.length > 0 && reqIdSet.size > 0) {
-        const lotMap = await this.lots.findLotsByIds(candidateLotIds, tx);
-        for (const [lotId, lot] of lotMap) {
-          if (lot.purpose === 'REQUEST' && lot.requestId !== null && reqIdSet.has(lot.requestId)) {
-            requestLotIds.push(lotId);
-          }
-        }
-      }
-    }
-
-    const subjects: InvoiceTaskSubjectRef[] = [];
-    for (const id of subIds) subjects.push({ kind: 'SUBSCRIPTION', id });
-    for (const id of requestIds) subjects.push({ kind: 'REQUEST', id });
-    for (const id of directLotIds) subjects.push({ kind: 'LICENSE_LOT', id });
-    for (const id of requestLotIds) subjects.push({ kind: 'LICENSE_LOT', id });
-    return subjects;
+    return out;
   }
 }

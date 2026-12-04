@@ -119,10 +119,22 @@ describe('InvoiceTaskRecipientService', () => {
       const { service, repo, lots, organization } = makeDeps();
       lots.findLotsByIds.mockResolvedValue(
         new Map([
-          ['lot-stock-ok', { id: 'lot-stock-ok', purpose: 'STOCK', requestId: null, responsibleItAdminEmployeeId: IT_A }],
-          ['lot-stock-dead', { id: 'lot-stock-dead', purpose: 'STOCK', requestId: null, responsibleItAdminEmployeeId: IT_DEAD }],
-          ['lot-req-incharge', { id: 'lot-req-incharge', purpose: 'REQUEST', requestId: 'req-1', responsibleItAdminEmployeeId: IT_B }],
-          ['lot-req-sub', { id: 'lot-req-sub', purpose: 'REQUEST', requestId: 'req-2', responsibleItAdminEmployeeId: IT_DEAD }],
+          [
+            'lot-stock-ok',
+            { id: 'lot-stock-ok', purpose: 'STOCK', requestId: null, responsibleItAdminEmployeeId: IT_A },
+          ],
+          [
+            'lot-stock-dead',
+            { id: 'lot-stock-dead', purpose: 'STOCK', requestId: null, responsibleItAdminEmployeeId: IT_DEAD },
+          ],
+          [
+            'lot-req-incharge',
+            { id: 'lot-req-incharge', purpose: 'REQUEST', requestId: 'req-1', responsibleItAdminEmployeeId: IT_B },
+          ],
+          [
+            'lot-req-sub',
+            { id: 'lot-req-sub', purpose: 'REQUEST', requestId: 'req-2', responsibleItAdminEmployeeId: IT_DEAD },
+          ],
         ]),
       );
       repo.requestDepartments.mockResolvedValue(
@@ -165,9 +177,7 @@ describe('InvoiceTaskRecipientService', () => {
       organization.getItAdminActingScope.mockResolvedValue([DEPT_1, DEPT_2]);
       organization.itAdminsActingFor.mockResolvedValue(
         new Map([
-          // IT_B is only substitute in DEPT_1 where IT_A is usable in-charge -> IT_B does NOT win DEPT_1
           [DEPT_1, { inCharge: IT_A, substitute: IT_B, defaultAssignee: IT_B, actors: [IT_A, IT_B] }],
-          // IT_B is fallback substitute in DEPT_2 -> IT_B wins DEPT_2
           [DEPT_2, { inCharge: null, substitute: IT_B, defaultAssignee: IT_B, actors: [IT_B] }],
         ]),
       );
@@ -175,8 +185,14 @@ describe('InvoiceTaskRecipientService', () => {
       repo.distinctLotSubjectIds.mockResolvedValue(['lot-req-2', 'lot-other']);
       lots.findLotsByIds.mockResolvedValue(
         new Map([
-          ['lot-req-2', { id: 'lot-req-2', purpose: 'REQUEST', requestId: 'req-2', responsibleItAdminEmployeeId: null }],
-          ['lot-other', { id: 'lot-other', purpose: 'REQUEST', requestId: 'req-99', responsibleItAdminEmployeeId: null }],
+          [
+            'lot-req-2',
+            { id: 'lot-req-2', purpose: 'REQUEST', requestId: 'req-2', responsibleItAdminEmployeeId: null },
+          ],
+          [
+            'lot-other',
+            { id: 'lot-other', purpose: 'REQUEST', requestId: 'req-99', responsibleItAdminEmployeeId: null },
+          ],
         ]),
       );
 
