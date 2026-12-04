@@ -91550,12 +91550,12 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE": {
-                    "summary": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
+                    "summary": "The time of use must be a whole number of months from 1 to 12.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE",
-                        "message": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
+                        "message": "The time of use must be a whole number of months from 1 to 12.",
                         "details": { "maxMonths": 12, "provisioningType": "K1" },
                         "requestId": "req_example"
                       }
@@ -92266,12 +92266,12 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE": {
-                    "summary": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
+                    "summary": "The time of use must be a whole number of months from 1 to 12.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE",
-                        "message": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
+                        "message": "The time of use must be a whole number of months from 1 to 12.",
                         "details": { "maxMonths": 12, "provisioningType": "K1" },
                         "requestId": "req_example"
                       }
@@ -96172,12 +96172,12 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE": {
-                    "summary": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
+                    "summary": "The time of use must be a whole number of months from 1 to 12.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE",
-                        "message": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
+                        "message": "The time of use must be a whole number of months from 1 to 12.",
                         "details": { "maxMonths": 12, "provisioningType": "K1" },
                         "requestId": "req_example"
                       }
@@ -103462,12 +103462,12 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE": {
-                    "summary": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
+                    "summary": "The time of use must be a whole number of months from 1 to 12.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE",
-                        "message": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
+                        "message": "The time of use must be a whole number of months from 1 to 12.",
                         "details": { "maxMonths": 12, "provisioningType": "K1" },
                         "requestId": "req_example"
                       }
@@ -108964,12 +108964,12 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE": {
-                    "summary": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
+                    "summary": "The time of use must be a whole number of months from 1 to 12.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE",
-                        "message": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
+                        "message": "The time of use must be a whole number of months from 1 to 12.",
                         "details": { "maxMonths": 12, "provisioningType": "K1" },
                         "requestId": "req_example"
                       }
