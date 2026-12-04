@@ -21,3 +21,4 @@
 
 - `WAITING TV-A for seed-rerun` (D-11). CI báo `NO_ASSIGNMENT:OPEN` kỳ vọng 1, nhận 2 sau khi đã bỏ dòng GitHub ENG2. Cần Owner quyết định phần dữ liệu demo.
 - Owner đã duyệt bỏ riêng DES2 khỏi roster Jira (D-12). Chờ lượt CI xác nhận lại kết quả seed-rerun.
+- CI `47356202231` đã qua toàn bộ job kiểm tra, gồm `seed-rerun.integration-spec.ts`. `LANE TV-A DONE sha=2647a170bbdd9cf8fc213ff0e7b46508e417f2e1 ci=47356202231`.

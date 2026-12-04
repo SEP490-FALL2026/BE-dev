@@ -15,3 +15,5 @@ Integration và `pnpm check` chạy trên GitHub CI.
 - Đã push `bf42f37a` và chạy CI `47351167420` sau các sửa đổi.
 - `WAITING TV-A for seed-rerun` (D-11). CI `47344999561` shard 2 báo `NO_ASSIGNMENT:OPEN` kỳ vọng 1, nhận 2. Dòng GitHub ENG2 đã bỏ đúng E-2. Fixture Jira DES2 có ca cấp thất bại R45, cần Owner quyết định dữ liệu demo. `seed-rerun.integration-spec.ts` giữ nguyên.
 - Owner đã duyệt bỏ DES2 khỏi roster Jira, giữ kỳ vọng một hồ sơ (D-12). Phạm vi thay đổi là một dòng fixture Jira, chú thích và ca unit fixture tương ứng.
+- CI `47356202231` của `2647a170` đã xanh. Shard 2 qua 229 suite, gồm `seed-rerun.integration-spec.ts` và `chatgpt-active-window.integration-spec.ts`. Quality, HTTP contract, ba shard integration, integration chạy tuần tự và e2e-smoke đều qua.
+- `LANE TV-A DONE sha=2647a170bbdd9cf8fc213ff0e7b46508e417f2e1 ci=47356202231`
