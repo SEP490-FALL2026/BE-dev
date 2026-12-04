@@ -6,12 +6,13 @@ import { VersionCreationService } from '../../../src/modules/budgets/version/ver
 import { VersionService } from '../../../src/modules/budgets/version/version.service';
 import type { HttpTestApp } from '../http-test-app';
 import { attachedVersionFile, sendingCycleLock, uploadedProposalFile } from '../budget-files';
+import { issueVersions } from '../budget-issuance';
 import { DecisionChecklists } from '../decision-checklist';
 import { principalOf, sent } from './account.builder';
 
 /*
- * T2.2: a budget a suite only stands on — the head's proposal, the version Finance builds from it, sent, and the decision of
- * the spending approver — made by the services those four routes call, as the bearer of each token, on the bodies their
+ * T2.2: a budget a suite only stands on — the head's proposal, the version Finance builds from it, sent, the decision of the
+ * spending approver and the issuing by Finance — made by the services those routes call, as the bearer of each token, on the bodies their
  * validation pipes would have passed on (see organization.builder.ts). The suites of the budget routes call the routes. The
  * version is returned as the wire the service gives the route, JSON as it would cross HTTP. No assertion lives here.
  */
@@ -26,7 +27,7 @@ export interface ApprovedBudgetInput {
   version: Record<string, unknown>;
 }
 
-/** Proposed, built, sent and approved; the version as `POST /budget-versions` answers it. */
+/** Proposed, built, sent, approved and issued; the version as `POST /budget-versions` answers it. */
 export async function approvedBudget<T>(ctx: HttpTestApp, input: ApprovedBudgetInput): Promise<T> {
   const head = await principalOf(ctx, input.headToken);
   // BM-10 names one file at least, and a version is sent with one at least (QĐ-111ab, QĐ-111ac).
@@ -59,6 +60,8 @@ export async function approvedBudget<T>(ctx: HttpTestApp, input: ApprovedBudgetI
   await ctx.app
     .get(VersionDecisionService, { strict: false })
     .decide(decider, version.id, DecisionBodyDto.create({ decision: 'APPROVE', checklist: checklists.yes('4.7') }));
+  // An approved version is the current budget once Finance issued it (budget-review-v2 R5).
+  await issueVersions(ctx, { accessToken: input.financeToken }, [version.id]);
 
   return JSON.parse(JSON.stringify(version)) as T;
 }

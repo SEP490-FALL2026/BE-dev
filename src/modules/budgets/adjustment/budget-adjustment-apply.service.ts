@@ -12,9 +12,9 @@ import type { AdjustmentRecord } from './budget-adjustment.repo';
 import { BudgetAdjustmentJudgeService } from './budget-adjustment-judge.service';
 
 /**
- * What an approval does to the budget (`QĐ-111ag`, `R-48`), in the transaction of the decision that holds the locks of the cycle and of the year of each Cost Center. Every
- * condition is looked at again on the figures of today. A reduction of the ceiling lowers the annual ceiling of the cycle; the other kinds change nothing stored on the Cost
- * Centers, since the effective budget is the approved version with the adjustments approved for it, except that a Cost Center that receives money and has no budget of the
+ * What an approval does to the budget (`QĐ-111ag`, `R-48`), in the transaction that approves it (the transfer Finance makes, budget-review-v2 R3), which holds the locks of
+ * the cycle and of the year of each Cost Center. Every condition is looked at again on the figures of today. A reduction of the ceiling lowers the annual ceiling of the
+ * cycle; the other kinds change nothing stored on the Cost Centers, since the effective budget is the approved version with the adjustments approved for it, except that a Cost Center that receives money and has no budget of the
  * year is given the approved version of origin `ADJUSTMENT` (its id is what the adjustment keeps, so that the amount is counted once).
  */
 @Injectable()
@@ -75,7 +75,7 @@ export class BudgetAdjustmentApplyService {
     return this.thresholds.watchBase(tx, [{ costCenterId: adjustment.fromCostCenterId, year: adjustment.year }]);
   }
 
-  /** Evaluates threshold crossings on the lowered source base after the adjustment decision is recorded. */
+  /** Evaluates threshold crossings on the lowered source base after the approval is recorded. */
   async settleSourceBase(tx: DbTx, watch: BaseDropWatch | null, now: Date): Promise<void> {
     if (watch !== null) await this.thresholds.settleBase(tx, watch, now);
   }

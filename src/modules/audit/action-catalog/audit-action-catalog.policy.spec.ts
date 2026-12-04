@@ -16,11 +16,10 @@ describe('AUDIT_ACTION_CATALOG & auditActionPage', () => {
     }
   });
 
-  it('registers all 5 dynamic action families', () => {
+  it('registers all 4 dynamic action families', () => {
     expect(DYNAMIC_ACTION_FAMILIES.map((family) => family.prefix)).toEqual([
       'APP_USER.',
       'PURCHASE_INVOICE.',
-      'BUDGET_ADJUSTMENT.',
       'BUDGET_VERSION.',
       'PROVISIONING_TASK.',
     ]);

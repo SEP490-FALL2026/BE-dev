@@ -82,7 +82,7 @@ const MONEY_EXAMPLES = [
 /**
  * The versions of a budget as Finance builds them (`US-06-09`, `QĐ-111ac`): one figure for the year from the proposal that waits or
  * from the baseline, the files that explain it, and the sending to the spending approver. Only Finance does this: the head, the IT Admin, the Super Admin and
- * the spending approver cannot, and nobody here makes a version current.
+ * the spending approver cannot, and nobody here makes a version current (`VersionIssuanceController` does).
  */
 @ApiTags('budget-versions')
 @Controller({ path: 'budget-versions', version: '1' })
@@ -283,7 +283,7 @@ export class BudgetVersionsController {
   @ApiSuccessResponse(VersionResponseDto, {
     message: 'BUDGET_VERSION.DECIDED',
     description:
-      'The spending approver approves a version that was sent (it becomes the current budget of its Cost Center and year, which has no other current version, and takes the commitments that waited for a budget), or returns it to Finance with the reason that must go with it (RETURN: the version is CHANGES_REQUESTED, Finance changes it and sends it again). There is no refusal. The decision is written as a record that is never changed. No figure is changed here.',
+      'The spending approver approves a version that was sent: APPROVE leaves the version APPROVED_AWAITING_ISSUE until Finance issues it (budgetVersionIssue); until then it is not the current budget of its Cost Center and year, so a request of that year is blocked (NO_APPROVED_BUDGET) and the commitments that wait for a budget keep waiting. Or the approver returns it to Finance with the reason that must go with it (RETURN: the version is CHANGES_REQUESTED, Finance changes it and sends it again). There is no refusal. The decision is written as a record that is never changed. No figure is changed here.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,

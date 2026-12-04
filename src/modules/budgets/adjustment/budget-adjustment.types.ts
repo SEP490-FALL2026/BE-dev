@@ -15,6 +15,14 @@ export interface AdjustmentShape {
   transferReason: TransferReason | null;
 }
 
+/** Which way a head proposes a transfer (budget-review-v2 R2): GIVE moves what their Cost Center has left to another one, ASK asks to receive. */
+export type AdjustmentRequestDirection = 'GIVE' | 'ASK';
+
+export type AdjustmentRequestState = 'SUBMITTED' | 'TRANSFERRED' | 'DECLINED';
+
+/** What differs between a request and the transfer made from it. */
+export type RequestMismatch = 'year' | 'fromCostCenterId' | 'toCostCenterId';
+
 /** Why the shape of an adjustment is not one of the four kinds. */
 export type ShapeRefusal =
   | 'FROM_REQUIRED'

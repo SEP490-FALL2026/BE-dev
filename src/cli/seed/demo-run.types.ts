@@ -42,6 +42,8 @@ export interface DemoAccountsPort {
   openStockIdleTask?: (task: DemoStockIdleTask) => Promise<boolean>;
   /** Reads and decrypts the 6-digit OTP code from `email_outbox` for a signing challenge (SPEC §12). */
   readSigningCode?(challengeId: string): Promise<string>;
+  /** Reads and decrypts the 6-digit code of a confirmation challenge of `identity-access` (budget-review-v2) from `email_outbox`. */
+  readConfirmationCode?(challengeId: string): Promise<string>;
   /** Records idempotent `MANUAL` exchange rates for demo days before today via `FinanceApi.recordRates` (SPEC §12). */
   recordExchangeRates?(rows: readonly { currency: string; rateDate: string; rate: string }[]): Promise<number>;
 }

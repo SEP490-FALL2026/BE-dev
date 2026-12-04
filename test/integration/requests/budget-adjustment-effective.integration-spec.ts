@@ -1,8 +1,9 @@
-import request from 'supertest';
+import { adjustmentCalls } from '../../support/adjustment-calls';
 import { SpendHarness, Unit } from '../../support/spend-harness';
 
 const h = new SpendHarness();
 const M = 1_000_000;
+const c = adjustmentCalls(h);
 
 interface Money {
   amount: string;
@@ -31,36 +32,17 @@ interface BudgetRowWire {
 
 /**
  * The effective budget is what the budget is read as everywhere (`AD-1.3`, T-AD1, R-33, R-48): the check of a request, the table, the totals and the head's own view. A
- * Cost Center that holds nothing but an adjustment has a budget; a request of 15 tr that did not fit passes once the adjustment is approved; the version stays as it was.
+ * Cost Center that holds nothing but what was transferred to it has a budget; a request of 15 tr that did not fit passes once money is transferred in; the version stays as it was.
  */
 describe('the budget a request is checked against and the budget the views show is the effective one (integration; AD-1.3, T-AD1)', () => {
   let plan: string;
   let counter = 0;
   const unit = async (): Promise<Unit> => h.departmentWithHead(`P-AE${(counter += 1)}`);
-  /** Asked and approved while the cycle of the year is locked: an adjustment is made only then (FIX-AD1, AD1-01); the cycle is open again after, for the budgets the next case makes. */
+  /** The Cost Center that gives in every transfer: a budget far above what is moved, of this year and the next. */
+  let giver: Unit;
+  /** Transferred while the cycle of the year is locked: an adjustment is made only then (FIX-AD1, AD1-01); the cycle is open again after, for the budgets the next case makes. */
   const adjust = async (to: Unit, tr: number, year = h.year): Promise<string> =>
-    h.withLockedCycle(async () => {
-      const asked = h.dataOf<{ id: string }>(
-        await request(h.server())
-          .post('/api/v1/budget-adjustments')
-          .set(h.as(h.finance))
-          .send({
-            year,
-            kind: 'SUPPLEMENT',
-            toCostCenterId: to.department.unitId,
-            amount: h.money(tr * M),
-            reason: 'Bổ sung trong năm',
-          })
-          .expect(201),
-      );
-      await request(h.server())
-        .post(`/api/v1/budget-adjustments/${asked.id}/decision`)
-        .set(h.as(h.deciderOf()))
-        .send({ decision: 'APPROVE' })
-        .expect(200);
-
-      return asked.id;
-    }, year);
+    h.withLockedCycle(async () => (await c.made(c.transfer(giver, to, tr, { year }))).id, year);
   const checkedYear = async (u: Unit, amountTr: number, year = h.year): Promise<YearRowWire> => {
     const id = await h.paidRequest(u, plan, { amount: amountTr * M, year });
     const outcome = await h.route(id, u.head.account);
@@ -77,13 +59,16 @@ describe('the budget a request is checked against and the budget the views show 
     await h.start();
     await h.withApprover();
     plan = await h.planOf(await h.subscription(10));
+    giver = await unit();
+    await h.budgetFor(giver, { total: 500 * M });
+    await h.budgetFor(giver, { total: 500 * M, year: h.next });
   }, 240000);
 
   afterAll(async () => {
     await h.stop();
   });
 
-  it('T-AD1 R-48: a Cost Center with no version has no budget for a request of 15 tr; a supplement of 20 tr, approved, makes one, and then 15 tr passes', async () => {
+  it('T-AD1 R-48: a Cost Center with no version has no budget for a request of 15 tr; a transfer of 20 tr into it makes one, and then 15 tr passes', async () => {
     const u = await unit();
     expect(await checkedYear(u, 15)).toMatchObject({ code: 'NO_ACTIVE_BUDGET', effectiveBudget: null });
 
@@ -101,7 +86,7 @@ describe('the budget a request is checked against and the budget the views show 
     });
   });
 
-  it('a request that did not fit the version fits the effective budget: base 100 tr and 90 tr spent refuse 15 tr, a supplement of 20 tr makes it 120 tr and 15 tr passes', async () => {
+  it('a request that did not fit the version fits the effective budget: base 100 tr and 90 tr spent refuse 15 tr, a transfer of 20 tr makes it 120 tr and 15 tr passes', async () => {
     const u = await unit();
     await h.budgetFor(u, { total: 100 * M, spent: 90 * M });
     expect(await checkedYear(u, 15)).toMatchObject({ code: 'INSUFFICIENT_BUDGET', base: { amount: String(100 * M) } });
@@ -115,7 +100,7 @@ describe('the budget a request is checked against and the budget the views show 
     });
   });
 
-  it('QĐ-97c: each year reads its own effective budget: a supplement of 20 tr for this year leaves next year as it was (15 tr does not fit there), and the one for next year makes it fit', async () => {
+  it('QĐ-97c: each year reads its own effective budget: a transfer of 20 tr for this year leaves next year as it was (15 tr does not fit there), and the one for next year makes it fit', async () => {
     const u = await unit();
     await h.budgetFor(u, { total: 100 * M, spent: 90 * M });
     await h.budgetFor(u, { total: 100 * M, spent: 90 * M, year: h.next });
@@ -172,7 +157,8 @@ describe('the budget a request is checked against and the budget the views show 
     expect(BigInt(summary.effectiveBudget.base.amount) - BigInt(summary.base.amount)).toBe(
       BigInt(summary.effectiveBudget.adjustment?.amount ?? 0),
     );
-    expect(BigInt(summary.effectiveBudget.adjustment?.amount ?? 0)).toBeGreaterThanOrEqual(BigInt(20 * M));
+    // What the Cost Center received, the giver holds less of.
+    expect(BigInt((await rowOf(giver)).effectiveBudget?.adjustment?.amount ?? 0)).toBeLessThanOrEqual(BigInt(-20 * M));
   });
 
   it('a Cost Center that gave what it had left is shown with a negative adjustment and nothing left: base 100 tr, 90 tr spent, a transfer of 15 tr is 422 and one of 10 tr leaves 90 tr, all of it used', async () => {
@@ -180,27 +166,9 @@ describe('the budget a request is checked against and the budget the views show 
     const to = await unit();
     await h.budgetFor(u, { total: 100 * M, spent: 90 * M });
     await h.withLockedCycle(async () => {
-      const transfer = (tr: number) =>
-        request(h.server())
-          .post('/api/v1/budget-adjustments')
-          .set(h.as(h.finance))
-          .send({
-            year: h.year,
-            kind: 'TRANSFER',
-            fromCostCenterId: u.department.unitId,
-            toCostCenterId: to.department.unitId,
-            transferReason: 'COST_CENTER_CHANGE',
-            amount: h.money(tr * M),
-            reason: 'Phòng đổi Cost Center',
-          });
-      const over = await transfer(15).expect(422);
-      expect((over.body as { error: { code: string } }).error.code).toBe('BUDGET_ADJUSTMENT.OVER_REMAINING');
-      const asked = h.dataOf<{ id: string }>(await transfer(10).expect(201));
-      await request(h.server())
-        .post(`/api/v1/budget-adjustments/${asked.id}/decision`)
-        .set(h.as(h.deciderOf()))
-        .send({ decision: 'APPROVE' })
-        .expect(200);
+      const change = { transferReason: 'COST_CENTER_CHANGE' };
+      expect(await c.refused(c.transfer(u, to, 15, change))).toEqual([422, 'BUDGET_ADJUSTMENT.OVER_REMAINING']);
+      await c.made(c.transfer(u, to, 10, change));
     });
 
     expect(await rowOf(u)).toMatchObject({

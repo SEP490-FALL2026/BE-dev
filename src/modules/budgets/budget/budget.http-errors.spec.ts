@@ -11,6 +11,7 @@ import {
   BudgetProposalStateError,
   BudgetReasonRequiredError,
   BudgetVersionInFlightError,
+  BudgetVersionNotAwaitingIssueError,
   BudgetVersionNumberTakenError,
 } from './budget.errors';
 import { BUDGET_ERROR_EXAMPLES, toBudgetApiException } from './budget.http-errors';
@@ -203,6 +204,15 @@ describe('toBudgetApiException: the answers of the budget lifecycle (F27, F37, F
     expect(notLocked.body).toMatchObject({
       code: 'BUDGET_CYCLE.NOT_LOCKED',
       details: { year: 2027 },
+    });
+  });
+});
+
+describe('toBudgetApiException: issuing a version (budget-review-v2 R5)', () => {
+  it('a version that does not wait to be issued is the 409 BUDGET_VERSION.NOT_AWAITING_ISSUE with the version and its state', () => {
+    expect(answer(new BudgetVersionNotAwaitingIssueError('v-1', 'SENT'))).toMatchObject({
+      status: HttpStatus.CONFLICT,
+      body: { code: 'BUDGET_VERSION.NOT_AWAITING_ISSUE', details: { versionId: 'v-1', state: 'SENT' } },
     });
   });
 });

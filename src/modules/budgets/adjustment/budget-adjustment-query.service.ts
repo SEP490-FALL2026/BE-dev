@@ -66,6 +66,7 @@ export class BudgetAdjustmentQueryService {
         decidedAt: one.decidedAt?.toISOString() ?? null,
         decisionReason: one.decisionReason,
         createdVersionId: one.createdVersionId,
+        adjustmentRequestId: one.adjustmentRequestId,
       });
     }
 

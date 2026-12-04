@@ -1,8 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { addDays, type BusinessDate } from '../../../src/core/business-date';
 import { nthWorkingDayFrom } from '../../../src/core/working-days';
+import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { BudgetReviewExplanationReminderService } from '../../../src/modules/budgets/review/budget-review-explanation-reminder.service';
+import { BudgetReviewRepo } from '../../../src/modules/budgets/review/budget-review.repo';
 import { OperatingParametersApi } from '../../../src/modules/operating-parameters/public/operating-parameters.api';
+import { reviewSigningFields } from '../../support/budget-review-signing';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import type { Unit } from '../../support/spend-harness';
@@ -93,6 +97,52 @@ describe('the heads of departments explain a quarterly review and Finance signs 
         [unit.head.employeeId],
       )
     ).rows.map((row) => ({ key: row.event_key, params: row.params }));
+  /**
+   * A period of a month that is no quarter, as they were closed before only quarters were reviewed (budget-review-v2 R1): no route makes one any more, and the
+   * ones in the data are still read and signed. Its one line is the Cost Center of `unit`, yellow.
+   */
+  const monthClosedBefore = async (month: number, unit: Unit): Promise<PeriodWire> => {
+    const repo = h.ctx.app.get(BudgetReviewRepo, { strict: false });
+    const created = await h.ctx.app.get(TransactionRunner, { strict: false }).run((tx) =>
+      repo.insert(
+        tx,
+        {
+          organizationId: h.seed.organizationId,
+          year: h.year,
+          month,
+          kind: 'MONTH',
+          currency: h.reporting,
+          snapshotByEmployeeId: randomUUID(),
+          snapshotAt: new Date(),
+          companySpentMinor: 0n,
+          sharedPoolUnallocatedMinor: 0n,
+          sharedPoolReserveMinor: null,
+          annualCeilingMinor: null,
+        },
+        [
+          {
+            costCenterId: costCenterOf(unit),
+            baseMinor: 100_000_000n,
+            reserveMinor: 0n,
+            spentMinor: 90_000_000n,
+            spentAfterMonthMinor: 0n,
+            committedMinor: 0n,
+            pendingSpendMinor: 0n,
+            remainingMinor: 10_000_000n,
+            invoiceBasisMinor: 0n,
+            invoiceActualMinor: 0n,
+            variancePpm: 0n,
+            priceIncreaseMinor: 0n,
+            forecastMinor: 90_000_000n,
+            paceBasisPoints: 27_000n,
+            light: 'YELLOW',
+          },
+        ],
+      ),
+    );
+
+    return { id: created.id, kind: created.kind, state: created.state, explanationsDueOn: created.explanationsDueOn };
+  };
   /** A department with a budget of 100 tr, and an invoice of `spentTr` for February: yellow at the close of March (the pace is far over 110 percent). */
   const department = async (code: string, spentTr: number): Promise<Unit> => {
     const unit = await h.departmentWithHead(code);
@@ -270,7 +320,7 @@ describe('the heads of departments explain a quarterly review and Finance signs 
     await request(h.server())
       .post(`/api/v1/budget-review-periods/${quarter.id}/signature`)
       .set(h.as(h.finance))
-      .send({})
+      .send(await reviewSigningFields(h, quarter.id))
       .expect(200);
     const signed = await detail();
 
@@ -285,14 +335,8 @@ describe('the heads of departments explain a quarterly review and Finance signs 
     expect(await reminder().remind(addDays(signed.period.explanationsDueOn as BusinessDate, 7))).toBe(0);
   }, 120000);
 
-  it('a month has no explanations, and the database refuses to move an explanation of a period that does not wait for one', async () => {
-    const month = h.dataOf<PeriodWire>(
-      await request(h.server())
-        .post('/api/v1/budget-review-periods')
-        .set(h.as(h.finance))
-        .send({ year: h.year, month: 4 })
-        .expect(201),
-    );
+  it('a month closed before has no explanations, and the database refuses to move an explanation of a period that does not wait for one', async () => {
+    const month = await monthClosedBefore(4, silent);
     expect(month).toMatchObject({ kind: 'MONTH', state: 'SNAPSHOT', explanationsDueOn: null });
     expect((await lineOf(silent, month.id)).explanationStatus).toBe('NOT_REQUIRED');
     expect(

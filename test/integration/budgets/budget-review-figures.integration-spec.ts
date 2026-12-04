@@ -1,4 +1,6 @@
 import request from 'supertest';
+import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
+import { BudgetReviewFiguresService } from '../../../src/modules/budgets/review/budget-review-figures.service';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { SeatMonthChargeError } from '../../../src/modules/budgets/seat-month/seat-month.errors';
 import { SeatMonthService } from '../../../src/modules/budgets/seat-month/seat-month.service';
@@ -49,6 +51,23 @@ describe('The figures of the close of a month are worked out as the documents de
     h.dataOf<PeriodWire>(await closing({ year: h.year, month }).expect(201));
   const lineOf = (view: DetailWire, unit: Unit) =>
     view.items.find((line) => line.costCenter?.id === unit.department.unitId);
+  /**
+   * The line of a Cost Center as worked out as of the end of a month that is not closed any more (only quarters are, budget-review-v2 R1): the same figures,
+   * read the way `GET /budget-review-figures` reads them.
+   */
+  const lineAsOf = async (month: number, unit: Unit) => {
+    const lines = await h.ctx.app
+      .get(TransactionRunner, { strict: false })
+      .run((tx) =>
+        h.ctx.app
+          .get(BudgetReviewFiguresService, { strict: false })
+          .linesOf(tx, h.year, month, h.reporting, `${h.year + 1}-01-10`),
+      );
+
+    return lines.find((line) => line.costCenterId === unit.department.unitId);
+  };
+  /** The September review, closed by `RV1-01` and read again by `RV1-06`. */
+  let september: PeriodWire;
 
   async function vendorId(): Promise<string> {
     const sql = h.ctx.sql;
@@ -154,6 +173,13 @@ describe('The figures of the close of a month are worked out as the documents de
       units[key] = await h.departmentWithHead(code);
       versions[key] = (await h.budgetFor(units[key], { total: 300 * M, reserve: 30 * M })).id;
     }
+    // The expense of March of the case of the late invoice is there before any quarter is closed.
+    await expense(units.late, versions.late, {
+      committed: 160 * M,
+      net: 160 * M,
+      tax: 8 * M,
+      serviceMonth: `${h.year}-03-01`,
+    });
     // The request that commitments are held for is made from a template the first time: before the day moves, while a head can still be named.
     await h.fixtureRequestId();
     // The day is after the year: every month of the year has ended, and the heads of the departments (named today) are heads on it.
@@ -176,12 +202,12 @@ describe('The figures of the close of a month are worked out as the documents de
     await outsideTheProcess(unit, 40 * M, `${h.year}-04-01`);
     await h.commit(unit, versions.outside, h.year, 135 * M, 'HELD');
 
-    const line = lineOf(await detail((await close(4)).id), unit);
+    const line = await lineAsOf(4, unit);
 
     expect(line).toMatchObject({
-      spent: { amount: String(208 * M) },
-      variancePpm: 50_000,
-      forecast: { amount: '349750000' },
+      spentMinor: BigInt(208 * M),
+      variancePpm: 50_000n,
+      forecastMinor: 349_750_000n,
       light: 'RED',
     });
   });
@@ -192,7 +218,8 @@ describe('The figures of the close of a month are worked out as the documents de
     await expense(unit, versions.basis, { committed: 180 * M, net: 200 * M, tax: 0, serviceMonth: `${h.year}-02-01` });
     await h.commit(unit, versions.basis, h.year, 100 * M, 'HELD');
 
-    const line = lineOf(await detail((await close(9)).id), unit);
+    september = await close(9);
+    const line = lineOf(await detail(september.id), unit);
 
     expect(line).toMatchObject({
       spent: { amount: String(200 * M) },
@@ -226,13 +253,7 @@ describe('The figures of the close of a month are worked out as the documents de
 
   it('RV1-06: an invoice that comes late for a month already closed is a change after the picture: the picture keeps its figure, the line says how much changed since', async () => {
     const unit = units.late;
-    await expense(unit, versions.late, {
-      committed: 160 * M,
-      net: 160 * M,
-      tax: 8 * M,
-      serviceMonth: `${h.year}-03-01`,
-    });
-    const closed = await close(8);
+    const closed = september;
     const before = lineOf(await detail(closed.id), unit);
 
     await expense(unit, versions.late, { committed: 10 * M, net: 10 * M, tax: 0, serviceMonth: `${h.year}-05-01` });
@@ -248,7 +269,7 @@ describe('The figures of the close of a month are worked out as the documents de
   });
 
   it('RV1-09: a month of a year with no effective budget is not closed: 422 and nothing is written, so there is no empty period that cannot be removed', async () => {
-    const refused = await closing({ year: 2020, month: 12 }).expect(422);
+    const refused = await closing({ year: 2020, month: 9 }).expect(422);
     const list = h.dataOf<{ items: PeriodWire[] }>(
       await request(h.server())
         .get('/api/v1/budget-review-periods')
@@ -265,12 +286,12 @@ describe('The figures of the close of a month are worked out as the documents de
     const unit = units.jan;
     await expense(unit, versions.jan, { committed: 30 * M, net: 30 * M, tax: 0, serviceMonth: `${h.year}-01-01` });
 
-    const line = lineOf(await detail((await close(1)).id), unit);
+    const line = await lineAsOf(1, unit);
 
     expect(line).toMatchObject({
-      spent: { amount: String(30 * M) },
-      forecast: { amount: String(30 * M) },
-      paceBasisPoints: 12_000,
+      spentMinor: BigInt(30 * M),
+      forecastMinor: BigInt(30 * M),
+      paceBasisPoints: 12_000n,
       light: 'YELLOW',
     });
   });
@@ -279,25 +300,27 @@ describe('The figures of the close of a month are worked out as the documents de
     const unit = units.dec;
     await expense(unit, versions.dec, { committed: 60 * M, net: 60 * M, tax: 0, serviceMonth: `${h.year}-12-01` });
 
-    const line = lineOf(await detail((await close(12)).id), unit);
+    const line = await lineAsOf(12, unit);
 
     expect(line).toMatchObject({
-      spent: { amount: String(60 * M) },
-      spentAfterMonth: { amount: '0' },
-      priceIncrease: { amount: '0' },
-      forecast: { amount: String(60 * M) },
-      paceBasisPoints: 2_000,
+      spentMinor: BigInt(60 * M),
+      spentAfterMonthMinor: 0n,
+      priceIncreaseMinor: 0n,
+      forecastMinor: BigInt(60 * M),
+      paceBasisPoints: 2_000n,
       light: 'UNDER',
     });
   });
 
-  it('RV1-11: when the seat-months of the month cannot all be worked out nothing is closed: 409 and no period, and the month can be closed once they can', async () => {
+  it('RV1-11: when the seat-months of the quarter cannot all be worked out nothing is closed: 409 and no period, and the quarter can be closed once they can', async () => {
     const seatMonths = h.ctx.app.get(SeatMonthService, { strict: false });
+    // January and February of the quarter cannot be charged: both are tried and their subscriptions are told together (budget-review-v2 O-1).
     const failing = jest
       .spyOn(seatMonths, 'chargeMonth')
-      .mockRejectedValueOnce(new SeatMonthChargeError(['s-1', 's-2'], new Error('a subscription has no price')));
+      .mockRejectedValueOnce(new SeatMonthChargeError(['s-1', 's-2'], new Error('a subscription has no price')))
+      .mockRejectedValueOnce(new SeatMonthChargeError(['s-2', 's-3'], new Error('a subscription has no price')));
 
-    const refused = await closing({ year: h.year, month: 2 }).expect(409);
+    const refused = await closing({ year: h.year, month: 3 }).expect(409);
     const listed = h.dataOf<{ items: PeriodWire[] }>(
       await request(h.server())
         .get('/api/v1/budget-review-periods')
@@ -305,13 +328,18 @@ describe('The figures of the close of a month are worked out as the documents de
         .set(h.as(h.finance))
         .expect(200),
     );
+    expect(failing.mock.calls.map(([month]) => month)).toEqual([
+      `${h.year}-01-01`,
+      `${h.year}-02-01`,
+      `${h.year}-03-01`,
+    ]);
     failing.mockRestore();
 
     expect((refused.body as { error: { code: string } }).error.code).toBe('BUDGET_REVIEW.SEAT_MONTHS_NOT_READY');
     expect((refused.body as { error: { details: unknown } }).error.details).toEqual({
-      subscriptionIds: ['s-1', 's-2'],
+      subscriptionIds: ['s-1', 's-2', 's-3'],
     });
-    expect(listed.items.map((one) => one.month)).not.toContain(2);
-    await closing({ year: h.year, month: 2 }).expect(201);
+    expect(listed.items.map((one) => one.month)).not.toContain(3);
+    await closing({ year: h.year, month: 3 }).expect(201);
   });
 });

@@ -8,12 +8,15 @@ import {
   BudgetAdjustmentBelowForecastError,
   BudgetAdjustmentBudgetInPreparationError,
   BudgetAdjustmentCycleNotLockedError,
-  BudgetAdjustmentDecidedError,
+  BudgetAdjustmentDecisionRetiredError,
+  BudgetAdjustmentKindRetiredError,
   BudgetAdjustmentNoBudgetError,
-  BudgetAdjustmentNotFoundError,
   BudgetAdjustmentOverBaseError,
   BudgetAdjustmentOverRemainingError,
   BudgetAdjustmentOverUnallocatedError,
+  BudgetAdjustmentRequestMismatchError,
+  BudgetAdjustmentRequestNotFoundError,
+  BudgetAdjustmentRequestNotOpenError,
   BudgetAdjustmentShapeError,
   BudgetAdjustmentVersionInFlightError,
 } from './budget-adjustment.errors';
@@ -27,8 +30,10 @@ const refuse = (
 
 /** Maps the errors of the adjustment routes to their HTTP answers; the others are the budgets' own. */
 export function toBudgetAdjustmentApiException(error: unknown): unknown {
-  if (error instanceof BudgetAdjustmentNotFoundError) {
-    return refuse(HttpStatus.NOT_FOUND, 'BUDGET_ADJUSTMENT.NOT_FOUND', error.message);
+  if (error instanceof BudgetAdjustmentKindRetiredError) {
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET_ADJUSTMENT.KIND_RETIRED', error.message, {
+      kind: error.kind,
+    });
   }
   if (error instanceof BudgetAdjustmentShapeError) {
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET_ADJUSTMENT.INVALID_SHAPE', error.message, {
@@ -66,8 +71,8 @@ export function toBudgetAdjustmentApiException(error: unknown): unknown {
       costCenterId: error.costCenterId,
     });
   }
-  if (error instanceof BudgetAdjustmentDecidedError) {
-    return refuse(HttpStatus.CONFLICT, 'BUDGET_ADJUSTMENT.ALREADY_DECIDED', error.message);
+  if (error instanceof BudgetAdjustmentDecisionRetiredError) {
+    return refuse(HttpStatus.CONFLICT, 'BUDGET_ADJUSTMENT.DECISION_RETIRED', error.message);
   }
   if (error instanceof BudgetAdjustmentCycleNotLockedError) {
     return refuse(HttpStatus.CONFLICT, 'BUDGET_ADJUSTMENT.CYCLE_NOT_LOCKED', error.message, {
@@ -86,6 +91,18 @@ export function toBudgetAdjustmentApiException(error: unknown): unknown {
     });
   }
 
+  if (error instanceof BudgetAdjustmentRequestNotFoundError) {
+    return refuse(HttpStatus.NOT_FOUND, 'BUDGET_ADJUSTMENT_REQUEST.NOT_FOUND', error.message);
+  }
+  if (error instanceof BudgetAdjustmentRequestNotOpenError) {
+    return refuse(HttpStatus.CONFLICT, 'BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN', error.message, { state: error.state });
+  }
+  if (error instanceof BudgetAdjustmentRequestMismatchError) {
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET_ADJUSTMENT_REQUEST.MISMATCH', error.message, {
+      field: error.field,
+    });
+  }
+
   return toBudgetApiException(error);
 }
 
@@ -95,23 +112,23 @@ const COST_CENTER = 'cost-center-1';
 /** The answers above as OpenAPI examples, each produced by the mapper that gives it at runtime (OPENAPI-EXAMPLE.1). */
 export const BUDGET_ADJUSTMENT_ERROR_EXAMPLES = {
   CYCLE_NOT_OPEN: example(new BudgetCycleNotOpenError(2026)),
-  NOT_FOUND: example(new BudgetAdjustmentNotFoundError()),
+  KIND_RETIRED: example(new BudgetAdjustmentKindRetiredError('SUPPLEMENT')),
+  DECISION_RETIRED: example(new BudgetAdjustmentDecisionRetiredError()),
   INVALID_SHAPE: example(new BudgetAdjustmentShapeError('TO_REQUIRED')),
   OVER_UNALLOCATED: example(new BudgetAdjustmentOverUnallocatedError(29_000_000n, 30_000_000n)),
   BELOW_FORECAST_FLOOR: example(new BudgetAdjustmentBelowForecastError(COST_CENTER, 110_000_000n, 90_000_000n)),
   OVER_BASE: example(new BudgetAdjustmentOverBaseError(COST_CENTER, 180_000_000n)),
   OVER_REMAINING: example(new BudgetAdjustmentOverRemainingError(COST_CENTER, 88_000_000n, 110_000_000n)),
   NO_BUDGET: example(new BudgetAdjustmentNoBudgetError(COST_CENTER)),
-  ALREADY_DECIDED: example(new BudgetAdjustmentDecidedError()),
   VERSION_IN_FLIGHT: example(new BudgetAdjustmentVersionInFlightError(COST_CENTER)),
   FINANCE_SETUP_INCOMPLETE: BUDGET_ERROR_EXAMPLES.FINANCE_SETUP_INCOMPLETE,
   COST_CENTER_NOT_FOUND: BUDGET_ERROR_EXAMPLES.COST_CENTER_NOT_FOUND,
-  NOT_SPENDING_APPROVER: BUDGET_ERROR_EXAMPLES.NOT_SPENDING_APPROVER,
-  CONFLICT_OF_INTEREST: BUDGET_ERROR_EXAMPLES.CONFLICT_OF_INTEREST,
-  ADJUSTMENT_REASON_REQUIRED: BUDGET_ERROR_EXAMPLES.ADJUSTMENT_REASON_REQUIRED,
   MONEY_SCALE_EXCEEDED: example(new MoneyScaleExceededError(0, 'amount')),
   MONEY_OUT_OF_RANGE: example(new MoneyOutOfRangeError('amount')),
   YEAR_ENDED: BUDGET_ERROR_EXAMPLES.YEAR_ENDED,
   CYCLE_NOT_LOCKED: example(new BudgetAdjustmentCycleNotLockedError(2026, '2026-11-30')),
   BUDGET_IN_PREPARATION: example(new BudgetAdjustmentBudgetInPreparationError(COST_CENTER)),
+  REQUEST_NOT_FOUND: example(new BudgetAdjustmentRequestNotFoundError()),
+  REQUEST_NOT_OPEN: example(new BudgetAdjustmentRequestNotOpenError('DECLINED')),
+  REQUEST_MISMATCH: example(new BudgetAdjustmentRequestMismatchError('fromCostCenterId')),
 } as const;

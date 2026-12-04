@@ -158,6 +158,19 @@ describe('judgeSeparation', () => {
           'purchase_invoice_signing_challenges: expected INSERT, SELECT, UPDATE, has DELETE, INSERT, SELECT, UPDATE',
       },
     ]);
+    // The shared confirmation codes (budget-review-v2) are kept the same way: never deleted.
+    expect(RUNTIME_TABLE_EXCEPTIONS['confirmation_challenges']).toEqual(['INSERT', 'SELECT', 'UPDATE']);
+    const withConfirmations = (privileges: string[]): SeparationFacts => ({
+      ...healthy(),
+      tables: [...healthy().tables, { name: 'confirmation_challenges', privileges }],
+    });
+    expect(judgeSeparation(withConfirmations(['INSERT', 'SELECT', 'UPDATE']))).toEqual([]);
+    expect(judgeSeparation(withConfirmations([...DML]))).toEqual([
+      {
+        code: 'RUNTIME_TABLE_PRIVILEGES',
+        subject: 'confirmation_challenges: expected INSERT, SELECT, UPDATE, has DELETE, INSERT, SELECT, UPDATE',
+      },
+    ]);
     expect(codes(tables({ app_users: [...DML, 'TRUNCATE'] }))).toEqual(['RUNTIME_TABLE_PRIVILEGES']);
     expect(codes(tables({ app_users: ['SELECT'] }))).toEqual(['RUNTIME_TABLE_PRIVILEGES']);
   });

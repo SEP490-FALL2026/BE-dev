@@ -75,10 +75,16 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
   // Budgets: the screens that list, where the subject is not one record to read.
   BUDGET_NEXT_YEAR_MISSING: route('budgetTable'),
   BUDGET_REVIEW_DUE: route('budgetReviewPeriodList'),
+  BUDGET_QUARTER_REVIEW_HEAD: route('budgetMine'),
   BUDGET_SHARED_POOL_OVER_RESERVE: route('budgetSummary'),
   BUDGET_THRESHOLD_REACHED: route('budgetTable'),
+  // The head of the department reads the budget of their department, not the version.
+  BUDGET_VERSION_ISSUED: route('budgetMine'),
   BUDGET_ADJUSTMENT_REQUESTED: route('budgetAdjustmentList'),
   BUDGET_ADJUSTMENT_DECIDED: route('budgetAdjustmentList'),
+  BUDGET_ADJUSTMENT_TRANSFERRED: route('budgetAdjustmentList'),
+  BUDGET_ADJUSTMENT_REQUEST_SUBMITTED: route('budgetAdjustmentRequestList'),
+  BUDGET_ADJUSTMENT_REQUEST_ANSWERED: route('budgetAdjustmentRequestList'),
   // MF-5: the queue, not the one recommendation that happened to start the notice; the rights of the holder.
   GHOST_SEAT_NEW: route('ghostSeatQueueList'),
   GHOST_SEAT_WAITING_FOR_HEAD: route('departmentWarningList'),
@@ -136,6 +142,7 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
  */
 export const ROUTE_READERS: Readonly<Record<string, readonly string[]>> = {
   budgetAdjustmentList: ['FINANCE', 'SPENDING_APPROVER', 'MANAGER'],
+  budgetAdjustmentRequestList: ['FINANCE', 'MANAGER'],
   budgetCycleGet: ['FINANCE', 'SPENDING_APPROVER'],
   budgetMine: ['MANAGER'],
   budgetMineVersionList: ['MANAGER'],

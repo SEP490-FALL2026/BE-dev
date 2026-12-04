@@ -230,7 +230,7 @@ describe('the history of the edits of a version (integration, real PostgreSQL)',
 
       expect(await wireOf(version.id)).toMatchObject({ state: 'SENT', waitingReason: null });
       await h.decideVersion(version.id, { decision: 'APPROVE' }, boss.account).expect(200);
-      expect(await wireOf(version.id)).toMatchObject({ state: 'APPROVED', waitingReason: null });
+      expect(await wireOf(version.id)).toMatchObject({ state: 'APPROVED_AWAITING_ISSUE', waitingReason: null });
     });
 
     it('is decided by the spending approver, and by nobody else, when somebody else proposed the budget', async () => {

@@ -8,50 +8,72 @@ type Result = { status: StepOutcome['status']; label: string };
 interface AdjustmentRow {
   id: string;
   reason: string;
-  state: string;
 }
 
 const textOf = (ctx: DemoRunContext, spec: DemoBudgetAdjustment): string => `${tag(ctx, spec.key)} ${spec.reason}`;
 
-/** The spending approver approves an adjustment Finance asked. */
-async function approve(ctx: DemoRunContext, adjustmentId: string): Promise<void> {
-  const approver = await as(ctx, ctx.fixture.approvalRoles.SPENDING_APPROVER);
-  await ctx.api.call(approver, 'POST', `/budget-adjustments/${adjustmentId}/decision`, { decision: 'APPROVE' });
+/** What a transfer says, with the Cost Centers of the departments it names. */
+export function transferBody(
+  ctx: DemoRunContext,
+  transfer: { from: string; to: string; amount: string },
+  reason: string,
+): Record<string, unknown> {
+  const unit = (department: string) => ctx.ids.costCenters.get(department) ?? '';
+
+  return {
+    year: yearOf(ctx).year,
+    kind: 'TRANSFER',
+    fromCostCenterId: unit(transfer.from),
+    toCostCenterId: unit(transfer.to),
+    amount: money(transfer.amount),
+    reason,
+  };
 }
 
-async function oneAdjustment(
+/** Finance makes a transfer as the screen does (budget-review-v2 R3): the code of the mail asked, read from the outbox, and the transfer made with it. */
+export async function transferWithCode(
+  ctx: DemoRunContext,
+  finance: string,
+  body: Record<string, unknown>,
+): Promise<void> {
+  if (!ctx.accounts.readConfirmationCode) {
+    throw new Error('DemoAccountsPort.readConfirmationCode is required to transfer budget.');
+  }
+  const challenge = await ctx.api.call<{ challengeId: string; statement: { version: string } }>(
+    finance,
+    'POST',
+    '/budget-adjustments/confirmation-challenges',
+    body,
+  );
+  await ctx.api.call(finance, 'POST', '/budget-adjustments', {
+    ...body,
+    challengeId: challenge.challengeId,
+    code: await ctx.accounts.readConfirmationCode(challenge.challengeId),
+    statementVersion: challenge.statement.version,
+    statementAccepted: true,
+  });
+}
+
+async function oneTransfer(
   ctx: DemoRunContext,
   finance: string,
   existing: readonly AdjustmentRow[],
   spec: DemoBudgetAdjustment,
 ): Promise<Result> {
   const label = spec.key;
-  const found = existing.find((row) => row.reason.startsWith(tag(ctx, spec.key)));
-  if (found) {
-    if (spec.decision !== 'APPROVE' || found.state !== 'PENDING') return { status: 'present', label };
-    if (ctx.mode === 'plan') return { status: 'planned', label };
-    await approve(ctx, found.id);
-
-    return { status: 'done', label };
-  }
+  if (existing.some((row) => row.reason.startsWith(tag(ctx, spec.key)))) return { status: 'present', label };
   if (ctx.mode === 'plan') return { status: 'planned', label };
-  const unit = (department: string) => ctx.ids.costCenters.get(department) ?? '';
-  const created = await ctx.api.call<{ id: string }>(finance, 'POST', '/budget-adjustments', {
-    year: yearOf(ctx).year,
-    kind: spec.kind,
-    ...(spec.from ? { fromCostCenterId: unit(spec.from) } : {}),
-    toCostCenterId: unit(spec.to),
-    amount: money(spec.amount),
-    reason: textOf(ctx, spec),
+  await transferWithCode(ctx, finance, {
+    ...transferBody(ctx, spec, textOf(ctx, spec)),
+    ...(spec.transferReason ? { transferReason: spec.transferReason } : {}),
   });
-  if (spec.decision === 'APPROVE') await approve(ctx, created.id);
 
   return { status: 'done', label };
 }
 
 /**
- * SBF-11: the adjustments of the year the fixture names. An adjustment is asked only of a locked cycle, which the budget steps leave behind once
- * the versions of the year are sent, so a cycle that is not locked is a conflict (the run stopped before it), never a presence.
+ * SBF-11: the transfers of the year the fixture names. A transfer is made only of a locked cycle, which the budget steps leave behind once the versions of the year are sent,
+ * so a cycle that is not locked is a conflict (the run stopped before it), never a presence.
  */
 async function adjustments(ctx: DemoRunContext): Promise<StepOutcome> {
   const specs = ctx.fixture.budgetAdjustments;
@@ -63,10 +85,10 @@ async function adjustments(ctx: DemoRunContext): Promise<StepOutcome> {
   if (missing.length > 0 && ctx.mode === 'apply') {
     const cycle = await ctx.api.call<{ status: string }>(finance, 'GET', `/budget-cycles/${year}`);
     if (cycle.status !== 'LOCKED')
-      return { status: 'conflict', detail: `kỳ ngân sách ${year} chưa khóa nên chưa xin được điều chỉnh` };
+      return { status: 'conflict', detail: `kỳ ngân sách ${year} chưa khóa nên chưa chuyển được ngân sách` };
   }
   const results: Result[] = [];
-  for (const spec of specs) results.push(await oneAdjustment(ctx, finance, existing, spec));
+  for (const spec of specs) results.push(await oneTransfer(ctx, finance, existing, spec));
 
   return summarize(results);
 }
@@ -74,7 +96,7 @@ async function adjustments(ctx: DemoRunContext): Promise<StepOutcome> {
 export const BUDGET_ADJUSTMENT_STEPS: readonly DemoStep[] = [
   {
     key: 'demo.budget-adjustments',
-    title: 'Điều chỉnh ngân sách năm khi kỳ đã khóa: Bổ sung chờ Người duyệt chi, Chuyển đã duyệt (SBF-11)',
+    title: 'Finance chuyển ngân sách giữa hai phòng khi kỳ đã khóa, xác nhận bằng mã email (SBF-11)',
     needs: ['budget.year', 'org.approval-roles'],
     run: adjustments,
   },

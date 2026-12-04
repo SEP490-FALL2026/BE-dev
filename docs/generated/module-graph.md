@@ -51,14 +51,14 @@ flowchart BT
   ai_assist -->|2| optimization
   ai_assist -->|4| organization
   ai_assist -->|13| requests
-  budgets -->|30| audit
+  budgets -->|32| audit
   budgets -->|29| catalog
   budgets -->|2| finance
-  budgets -->|6| identity_access
+  budgets -->|20| identity_access
   budgets -->|11| licensing
   budgets -->|13| notifications
   budgets -->|5| operating_parameters
-  budgets -->|27| organization
+  budgets -->|28| organization
   budgets -->|8| policies
   catalog -->|38| audit
   catalog -->|12| finance
@@ -91,14 +91,14 @@ flowchart BT
   devices -->|63| organization
   finance -->|4| audit
   finance -->|6| organization
-  identity_access -->|20| audit
-  identity_access -->|12| notifications
-  identity_access -->|44| organization
+  identity_access -->|22| audit
+  identity_access -->|14| notifications
+  identity_access -->|46| organization
   installation -->|6| audit
   installation -->|2| budgets
   installation -->|2| catalog
   installation -->|4| finance
-  installation -->|11| identity_access
+  installation -->|12| identity_access
   installation -->|2| notifications
   installation -->|10| organization
   installation -->|2| policies

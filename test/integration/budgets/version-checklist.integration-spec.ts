@@ -49,7 +49,7 @@ describe('the checklist of the decision on a version of a budget (integration, r
 
     await h.decideVersion(version.id, { decision: 'APPROVE' }, boss.account).expect(200);
 
-    expect(await stateOf(version.id)).toBe('APPROVED');
+    expect(await stateOf(version.id)).toBe('APPROVED_AWAITING_ISSUE');
     expect(await rowsOf(version.id)).toEqual([
       expect.objectContaining({
         decision: 'APPROVE',

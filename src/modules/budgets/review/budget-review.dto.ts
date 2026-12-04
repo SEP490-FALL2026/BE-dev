@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { confirmationChallengeSchema, confirmationFieldsShape } from '../../identity-access/public/confirmation.types';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
@@ -11,9 +12,10 @@ const light = z.enum(['GREEN', 'YELLOW', 'RED', 'UNDER']).meta({
 });
 
 export const createReviewPeriodBodySchema = z.strictObject({
-  year: z.number().int().min(2000).max(2100).meta({ description: 'The fiscal year of the month to close, as YYYY.' }),
+  year: z.number().int().min(2000).max(2100).meta({ description: 'The fiscal year of the quarter to close, as YYYY.' }),
   month: z.number().int().min(1).max(12).meta({
-    description: 'The month to close, 1 to 12. It must have ended: a month is closed from the day after its last day.',
+    description:
+      'The last month of the quarter to close: 3, 6 or 9; any other month is refused (BUDGET_REVIEW.NOT_A_QUARTER_MONTH). It must have ended: a month is closed from the day after its last day.',
   }),
 });
 
@@ -44,6 +46,7 @@ export const signReviewPeriodBodySchema = z.strictObject({
     .max(2000)
     .optional()
     .meta({ description: 'What Finance writes on the minutes when it signs; optional.' }),
+  ...confirmationFieldsShape,
 });
 
 const person = z.strictObject({ employeeId: z.uuid(), employeeCode: z.string(), fullName: z.string() });
@@ -52,9 +55,10 @@ const periodSchema = z.strictObject({
   id: z.uuid(),
   year: z.number().int(),
   month: z.number().int(),
-  kind: z
-    .enum(['MONTH', 'QUARTER'])
-    .meta({ description: 'QUARTER for March, June and September, the quarterly review; MONTH for the others.' }),
+  kind: z.enum(['MONTH', 'QUARTER']).meta({
+    description:
+      'QUARTER for March, June and September, the quarterly review: every period closed now. MONTH is a period of another month closed before only quarters were reviewed; it is read and signed, and no new one is made.',
+  }),
   state: z.enum(['SNAPSHOT', 'AWAITING_EXPLANATIONS', 'SIGNED']).meta({
     description:
       'SNAPSHOT: closed on its figures. AWAITING_EXPLANATIONS: a quarter waiting for the explanations of the departments. SIGNED: signed by Finance, for good.',
@@ -174,6 +178,9 @@ export class ReviewPeriodIdParamDto extends createZodDto(reviewPeriodIdParamSche
 export class SignReviewPeriodBodyDto extends createZodDto(signReviewPeriodBodySchema) {}
 
 export class ReviewPeriodResponseDto extends createZodDto(successEnvelopeSchema(periodSchema)) {}
+export class ReviewSigningChallengeResponseDto extends createZodDto(
+  successEnvelopeSchema(confirmationChallengeSchema),
+) {}
 export class ReviewPeriodListResponseDto extends createZodDto(
   successEnvelopeSchema(z.strictObject({ items: z.array(periodSchema), pagination })),
 ) {}
