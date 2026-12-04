@@ -135,6 +135,8 @@ export interface PaymentScheduleFacts {
   autoRenew: boolean;
   /** Max `closedOn` when the subscription has >=1 line and every line is closed; null otherwise (F-4). */
   endsOn: BusinessDate | null;
+  /** Whether the vendor issues invoices after the period (F-7, T-3). */
+  invoicedLater: boolean;
   /** The instant the subscription was recorded: a period paid before it is not one the system answers for. */
   recordedAt: Date;
 }

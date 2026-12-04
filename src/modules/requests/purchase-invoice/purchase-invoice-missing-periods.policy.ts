@@ -34,6 +34,31 @@ export function invoiceDueDate(paymentDate: BusinessDate, nonWorkingDates: NonWo
   return nthWorkingDayFrom(paymentDate, INVOICE_DUE_WORKING_DAYS, nonWorkingDates);
 }
 
+/**
+ * Due date of a period accounting for `invoicedLater` (F-7, T-3):
+ * - standard: 5th working day from `paymentDate`
+ * - `invoicedLater` MONTHLY/QUARTERLY: 5th working day from next period's paymentDate (+1 or +3 months)
+ * - `invoicedLater` ANNUAL: `paymentDate + lateInvoiceDays` calendar days (`SEAT_PURCHASE_LATE_INVOICE_DAYS`).
+ */
+export function periodDueDate(input: {
+  paymentDate: BusinessDate;
+  billingCycle?: PaymentCycle;
+  invoicedLater?: boolean;
+  lateInvoiceDays: number;
+  nonWorkingDates: NonWorkingDates;
+}): BusinessDate {
+  if (!input.invoicedLater) return invoiceDueDate(input.paymentDate, input.nonWorkingDates);
+  if (input.billingCycle === 'ANNUAL') return addDays(input.paymentDate, input.lateInvoiceDays);
+  const nextPeriodDay = addMonths(input.paymentDate, input.billingCycle === 'QUARTERLY' ? 3 : 1);
+
+  return invoiceDueDate(nextPeriodDay, input.nonWorkingDates);
+}
+
+/** Upper bound for reading non-working dates so due dates falling after `today` are accurate (R-6, N-4). */
+export function nonWorkingLookaheadEnd(today: BusinessDate, lateInvoiceDays: number): BusinessDate {
+  return addDays(today, Math.max(lateInvoiceDays, 92) + 40);
+}
+
 /** Whether the due day of the payment has passed on `today`: the mark begins the day after the due day, a weekend included. */
 export function lacksInvoice(
   paymentDate: BusinessDate,
