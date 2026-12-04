@@ -4,19 +4,27 @@ import { businessDateAt, type BusinessDate } from '../../../core/business-date';
 import { addMonths } from '../../../core/fiscal-year';
 import { K1_TERM_LIMIT_MONTHS } from '../../../core/term-limit';
 import { instantAtWallClock } from '../../../core/working-days';
+import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { CatalogApi } from '../../catalog/public/catalog.api';
+import { LicenseLotApi } from '../../catalog/public/license-lot.api';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
+import type { SubscriptionLineRecord } from '../../catalog/subscription-line/subscription-line.types';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { LicensingOpenGrantsApi } from '../../licensing/public/licensing-open-grants.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { firstOfMonth, labelOfPurchaseInvoice } from './labels/purchase-invoice-labels.policy';
 import {
+  PurchaseInvoiceCoverageRepo,
+  type SubscriptionPeriodInvoiceFact,
+} from './purchase-invoice-coverage.repo';
+import {
   coveredMonthsOf,
   invoiceDueDate,
-  lacksInvoice,
   lastDayOfSeats,
+  liveLineIdsOn,
+  periodCoverage,
   requestPaymentPeriods,
   subscriptionPaymentPeriods,
   type PaymentPeriod,
@@ -26,8 +34,32 @@ import { toMissingPeriod } from './purchase-invoice.mapper';
 import { PurchaseInvoiceRepo, type OpenServiceMonths, type TermGrantFacts } from './purchase-invoice.repo';
 import type { MissingInvoicePeriod, MissingInvoiceScope } from './purchase-invoice.types';
 
-/** A payment of a right whose invoice has not been seen yet, before the due day says whether it is late. */
-type Unpaid = Omit<MissingInvoicePeriod, 'dueDate'>;
+export type InvoicePeriodKind = 'SUBSCRIPTION' | 'REQUEST' | 'LICENSE_LOT';
+
+export interface InvoicePeriodKey {
+  kind: InvoicePeriodKind;
+  subjectId: string;
+  paymentDate: BusinessDate;
+}
+
+export type InvoicePeriodState = 'COVERED' | 'UNPAID' | 'NOT_OWED';
+
+export interface UnpaidInvoicePeriod extends InvoicePeriodKey {
+  kind: 'SUBSCRIPTION' | 'REQUEST';
+  planId: string;
+  departmentId: string | null;
+  serviceMonth: BusinessDate;
+  months: number;
+  dueDate: BusinessDate;
+}
+
+/** Internal rich unpaid row carrying both HD-1 fields and MissingInvoicePeriod display fields (PR-6). */
+interface RichUnpaidPeriod extends Omit<MissingInvoicePeriod, 'dueDate'> {
+  months: number;
+}
+
+export const invoicePeriodKeyOf = (key: InvoicePeriodKey): string =>
+  `${key.kind}:${key.subjectId}:${key.paymentDate}`;
 
 /**
  * The periods of a right paid by the month or the year that have no invoice past the fifth working day after their payment day (`PI-2`, `QĐ-111x`,
@@ -40,13 +72,47 @@ type Unpaid = Omit<MissingInvoicePeriod, 'dueDate'>;
 export class PurchaseInvoiceMissingPeriodsQueryService {
   constructor(
     private readonly invoices: PurchaseInvoiceRepo,
+    private readonly coverage: PurchaseInvoiceCoverageRepo,
     private readonly catalog: CatalogApi,
     private readonly subscriptions: SubscriptionPeriodApi,
+    private readonly lots: LicenseLotApi,
     private readonly grants: LicensingOpenGrantsApi,
     private readonly organizationReads: OrganizationReadApi,
     private readonly identity: IdentityAccessApi,
     private readonly parameters: OperatingParametersApi,
   ) {}
+
+  /** All unpaid K2/K1 periods across every scope with `paymentDate <= today`, overdue or not (HD-1). */
+  async unpaidPeriods(tx?: DbTx): Promise<UnpaidInvoicePeriod[]> {
+    const { periods } = await this.collectUnpaid({ kind: 'ALL' }, tx);
+
+    return periods.map((row) => ({
+      kind: row.link.kind,
+      subjectId: row.link.kind === 'REQUEST' ? row.link.requestId : row.link.subscriptionId,
+      paymentDate: row.paymentDate,
+      planId: row.planId,
+      departmentId: row.departmentId,
+      serviceMonth: row.serviceMonth,
+      months: row.months,
+      dueDate: row.dueDate,
+    }));
+  }
+
+  /** State (`COVERED` | `UNPAID` | `NOT_OWED`) for each period key, keyed by `${kind}:${subjectId}:${paymentDate}` (HD-1). */
+  async periodStates(keys: readonly InvoicePeriodKey[], tx?: DbTx): Promise<Map<string, InvoicePeriodState>> {
+    const states = new Map<string, InvoicePeriodState>();
+    if (keys.length === 0) return states;
+
+    const subKeys = keys.filter((k) => k.kind === 'SUBSCRIPTION');
+    const reqKeys = keys.filter((k) => k.kind === 'REQUEST');
+    const lotKeys = keys.filter((k) => k.kind === 'LICENSE_LOT');
+
+    if (subKeys.length > 0) await this.evaluateSubscriptionStates(subKeys, states, tx);
+    if (reqKeys.length > 0) await this.evaluateRequestStates(reqKeys, states, tx);
+    if (lotKeys.length > 0) await this.evaluateLotStates(lotKeys, states, tx);
+
+    return states;
+  }
 
   /** One page of the periods without an invoice the caller may read, the oldest due day first. */
   async pageFor(
@@ -90,33 +156,167 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
   }
 
   private async missing(scope: MissingInvoiceScope): Promise<MissingInvoicePeriod[]> {
+    const { today, periods } = await this.collectUnpaid(scope);
+    if (today === null) return [];
+
+    return periods
+      .filter((row) => today > row.dueDate)
+      .map(({ months: _months, ...period }): MissingInvoicePeriod => period)
+      .sort(byDueDay);
+  }
+
+  private async collectUnpaid(
+    scope: MissingInvoiceScope,
+    tx?: DbTx,
+  ): Promise<{ today: BusinessDate | null; periods: Array<RichUnpaidPeriod & { dueDate: BusinessDate }> }> {
     const organization = await this.organizationReads.getOrganization();
-    if (!organization) return [];
+    if (!organization) return { today: null, periods: [] };
     const today = await this.organizationReads.businessToday();
     const departmentIds = scope.kind === 'ALL' ? null : scope.departmentIds;
-    const running = await this.runningGrants(departmentIds, today, organization.timeZone);
-    const schedules = (await this.subscriptions.listPaymentSchedules()).filter(
+    const running = await this.runningGrants(departmentIds, today, organization.timeZone, tx);
+    const allSchedules = tx
+      ? await this.subscriptions.listPaymentSchedules(tx)
+      : await this.subscriptions.listPaymentSchedules();
+    const schedules = allSchedules.filter(
       (schedule) =>
         scope.kind === 'ALL' || schedule.responsibleItAdminEmployeeId === scope.responsibleItAdminEmployeeId,
     );
-    const months = await this.invoices.openServiceMonths({
-      requestIds: running.map((grant) => grant.id),
-      subscriptionIds: schedules.map((schedule) => schedule.subscriptionId),
-    });
-    const unpaid = [
+    const requestIds = running.map((grant) => grant.id);
+    const subscriptionIds = schedules.map((schedule) => schedule.subscriptionId);
+    const months =
+      requestIds.length > 0
+        ? await this.invoices.openServiceMonths({ requestIds, subscriptionIds: [] }, tx)
+        : { byRequest: new Map<string, Set<string>>(), bySubscription: new Map<string, Set<string>>() };
+    const [subInvoices, linesBySub] =
+      subscriptionIds.length > 0
+        ? await Promise.all([
+            this.coverage.subscriptionPeriodInvoices(subscriptionIds, tx),
+            this.subscriptions.linesOfSubscriptions(subscriptionIds, tx),
+          ])
+        : [new Map<string, SubscriptionPeriodInvoiceFact[]>(), new Map<string, SubscriptionLineRecord[]>()];
+    const unpaid: RichUnpaidPeriod[] = [
       ...running.flatMap((grant) => this.unpaidOfGrant(grant, months, organization.timeZone, today)),
       ...schedules.flatMap((schedule) =>
-        this.unpaidOfSubscription(schedule, months, businessDateAt(schedule.recordedAt, organization.timeZone), today),
+        this.unpaidOfSubscription(
+          schedule,
+          subInvoices.get(schedule.subscriptionId) ?? [],
+          linesBySub.get(schedule.subscriptionId) ?? [],
+          businessDateAt(schedule.recordedAt, organization.timeZone),
+          today,
+        ),
       ),
     ];
-    if (unpaid.length === 0) return [];
+    if (unpaid.length === 0) return { today, periods: [] };
     const earliest = unpaid.reduce((day, row) => (row.paymentDate < day ? row.paymentDate : day), today);
     const nonWorking = await this.parameters.getNonWorkingDates(earliest, today);
 
-    return unpaid
-      .filter((row) => lacksInvoice(row.paymentDate, today, nonWorking))
-      .map((row): MissingInvoicePeriod => ({ ...row, dueDate: invoiceDueDate(row.paymentDate, nonWorking) }))
-      .sort(byDueDay);
+    return {
+      today,
+      periods: unpaid.map((row) => ({ ...row, dueDate: invoiceDueDate(row.paymentDate, nonWorking) })),
+    };
+  }
+
+  private async evaluateSubscriptionStates(
+    keys: readonly InvoicePeriodKey[],
+    states: Map<string, InvoicePeriodState>,
+    tx?: DbTx,
+  ): Promise<void> {
+    const subIds = [...new Set(keys.map((k) => k.subjectId))];
+    const [factsList, linesBySub, invoicesBySub] = await Promise.all([
+      this.subscriptions.getPurchaseFacts(subIds, tx),
+      this.subscriptions.linesOfSubscriptions(subIds, tx),
+      this.coverage.subscriptionPeriodInvoices(subIds, tx),
+    ]);
+    const factsById = new Map(factsList.map((f) => [f.subscriptionId, f]));
+
+    for (const key of keys) {
+      const sub = factsById.get(key.subjectId);
+      const mapKey = invoicePeriodKeyOf(key);
+      if (
+        !sub ||
+        sub.startDate === null ||
+        (sub.billingCycle !== 'MONTHLY' && sub.billingCycle !== 'QUARTERLY' && sub.billingCycle !== 'ANNUAL')
+      ) {
+        states.set(mapKey, 'NOT_OWED');
+        continue;
+      }
+      const periods = subscriptionPaymentPeriods({
+        billingCycle: sub.billingCycle,
+        startDate: sub.startDate,
+        endDate: sub.endDate,
+        renewalDate: sub.renewalDate,
+        autoRenew: sub.autoRenew,
+        notBefore: sub.startDate,
+        until: key.paymentDate,
+      });
+      const matched = periods.find((p) => p.paymentDate === key.paymentDate);
+      if (!matched) {
+        states.set(mapKey, 'NOT_OWED');
+        continue;
+      }
+      const covered = periodCoverage({
+        months: coveredMonthsOf(matched),
+        invoices: invoicesBySub.get(key.subjectId) ?? [],
+        liveLineIds: liveLineIdsOn(linesBySub.get(key.subjectId) ?? [], key.paymentDate),
+      });
+      states.set(mapKey, covered ? 'COVERED' : 'UNPAID');
+    }
+  }
+
+  private async evaluateRequestStates(
+    keys: readonly InvoicePeriodKey[],
+    states: Map<string, InvoicePeriodState>,
+    tx?: DbTx,
+  ): Promise<void> {
+    const reqIds = [...new Set(keys.map((k) => k.subjectId))];
+    const reqMap = await this.coverage.requestFactsByIds(reqIds, tx);
+    const existingIds = [...reqMap.keys()];
+    const today = existingIds.length > 0 ? await this.organizationReads.businessToday() : null;
+    const [heldSeats, months] =
+      existingIds.length > 0 && today !== null
+        ? await Promise.all([
+            this.grants.listHeldSeatsOfRequests({ grantRequestIds: existingIds, namedRoots: [] }, today),
+            this.invoices.openServiceMonths({ requestIds: existingIds, subscriptionIds: [] }, tx),
+          ])
+        : [[], { byRequest: new Map<string, Set<string>>(), bySubscription: new Map<string, Set<string>>() }];
+    const seatsOf = new Map<string, typeof heldSeats>();
+    for (const seat of heldSeats) seatsOf.set(seat.requestId, [...(seatsOf.get(seat.requestId) ?? []), seat]);
+
+    for (const key of keys) {
+      const mapKey = invoicePeriodKeyOf(key);
+      if (!reqMap.has(key.subjectId)) {
+        states.set(mapKey, 'NOT_OWED');
+        continue;
+      }
+      const held = seatsOf.get(key.subjectId);
+      if (held && held.length > 0) {
+        const lastDay = lastDayOfSeats(held);
+        if (lastDay !== null && key.paymentDate > lastDay) {
+          states.set(mapKey, 'NOT_OWED');
+          continue;
+        }
+      }
+      const invoiced = months.byRequest.get(key.subjectId) ?? new Set<string>();
+      states.set(mapKey, invoiced.has(key.paymentDate.slice(0, 7)) ? 'COVERED' : 'UNPAID');
+    }
+  }
+
+  private async evaluateLotStates(
+    keys: readonly InvoicePeriodKey[],
+    states: Map<string, InvoicePeriodState>,
+    tx?: DbTx,
+  ): Promise<void> {
+    const lotIds = [...new Set(keys.map((k) => k.subjectId))];
+    const lotMap = await this.lots.findLotsByIds(lotIds, tx);
+    const coveredLots = await this.coverage.coveredLotIds([...lotMap.values()], tx);
+    for (const key of keys) {
+      const mapKey = invoicePeriodKeyOf(key);
+      if (!lotMap.has(key.subjectId)) {
+        states.set(mapKey, 'NOT_OWED');
+        continue;
+      }
+      states.set(mapKey, coveredLots.has(key.subjectId) ? 'COVERED' : 'UNPAID');
+    }
   }
 
   /** The `K1` grants of the scope that were completed in the last months of use and whose seat is still held: the rights that are paying. */
@@ -124,12 +324,14 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
     departmentIds: readonly string[] | null,
     today: BusinessDate,
     timeZone: string,
+    tx?: DbTx,
   ): Promise<Array<TermGrantFacts & { lastDay: BusinessDate | null }>> {
-    const completed = await this.invoices.completedTermGrants({
+    const query = {
       departmentIds,
       maxTermMonths: K1_TERM_LIMIT_MONTHS,
       since: instantAtWallClock({ date: addMonths(today, -K1_TERM_LIMIT_MONTHS), msOfDay: 0 }, timeZone),
-    });
+    };
+    const completed = tx ? await this.invoices.completedTermGrants(query, tx) : await this.invoices.completedTermGrants(query);
     if (completed.length === 0) return [];
     const targets = await this.catalog.findPlanSeatTargets([...new Set(completed.map((grant) => grant.planId))]);
     const k1Plans = new Set(
@@ -156,7 +358,7 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
     months: OpenServiceMonths,
     timeZone: string,
     today: BusinessDate,
-  ): Unpaid[] {
+  ): RichUnpaidPeriod[] {
     const grantDay = businessDateAt(grant.grantCompletedAt, timeZone);
     const invoiced = months.byRequest.get(grant.id) ?? new Set<string>();
 
@@ -181,20 +383,27 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
           periodCount: label.periodCount,
           serviceMonth: period.serviceMonth,
           paymentDate: period.paymentDate,
+          months: period.months,
         };
       });
   }
 
   private unpaidOfSubscription(
     schedule: Awaited<ReturnType<SubscriptionPeriodApi['listPaymentSchedules']>>[number],
-    months: OpenServiceMonths,
+    invoices: SubscriptionPeriodInvoiceFact[],
+    lines: readonly SubscriptionLineRecord[],
     knownOn: BusinessDate,
     today: BusinessDate,
-  ): Unpaid[] {
-    const invoiced = months.bySubscription.get(schedule.subscriptionId) ?? new Set<string>();
-
+  ): RichUnpaidPeriod[] {
     return subscriptionPaymentPeriods({ ...schedule, notBefore: knownOn, until: today })
-      .filter((period) => !isInvoiced(period, invoiced))
+      .filter(
+        (period) =>
+          !periodCoverage({
+            months: coveredMonthsOf(period),
+            invoices,
+            liveLineIds: liveLineIdsOn(lines, period.paymentDate),
+          }),
+      )
       .map((period) => ({
         link: { kind: 'SUBSCRIPTION', subscriptionId: schedule.subscriptionId },
         planId: schedule.planId,
@@ -204,6 +413,7 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
         periodCount: null,
         serviceMonth: period.serviceMonth,
         paymentDate: period.paymentDate,
+        months: period.months,
       }));
   }
 

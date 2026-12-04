@@ -217,6 +217,7 @@ import { PurchaseInvoiceSigningService } from './purchase-invoice/signing/purcha
 import { PurchaseInvoiceSigningVerifyService } from './purchase-invoice/signing/purchase-invoice-verify-signing.service';
 import { PurchaseInvoiceConfirmOverdueJob } from './purchase-invoice/confirm-due/purchase-invoice-confirm-overdue.job';
 import { PurchaseInvoiceConfirmOverdueService } from './purchase-invoice/confirm-due/purchase-invoice-confirm-overdue.service';
+import { PurchaseInvoiceCoverageRepo } from './purchase-invoice/purchase-invoice-coverage.repo';
 import { PurchaseInvoiceRepo } from './purchase-invoice/purchase-invoice.repo';
 import { PurchaseInvoiceSubmissionService } from './purchase-invoice/purchase-invoice-submission.service';
 
@@ -468,6 +469,7 @@ const HTTP_FACING_SERVICES = [
     YearStartCommitmentsService,
     YearStartCommitmentsSweeper,
     ...HTTP_FACING_SERVICES,
+    PurchaseInvoiceCoverageRepo,
   ],
   exports: [
     RequestsApi,
