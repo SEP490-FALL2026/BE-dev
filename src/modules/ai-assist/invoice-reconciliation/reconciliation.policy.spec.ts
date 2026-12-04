@@ -2,7 +2,7 @@ import type { OperatingParametersApi } from '../../operating-parameters/public/o
 import type { RequestsPurchaseInvoiceReadApi } from '../../requests/public/requests-purchase-invoice-read.api';
 import type { InvoiceReadingRepo } from '../invocation/invoice-reading.repo';
 import type { ProviderModeService } from '../invocation/provider-mode.service';
-import { emptyInvoice } from '../invoice-reading/invoice-span.policy';
+import { emptyInvoice, mapInvoice } from '../invoice-reading/invoice-span.policy';
 import { InvoiceReconciliationService } from './invoice-reconciliation.service';
 import { reconciliationOf } from './reconciliation.policy';
 
@@ -76,6 +76,42 @@ describe('reconciliationOf', () => {
       fileMismatch: true,
     });
     expect(rows.find((row) => row.field === 'issuedOn')).toMatchObject({ file: null, fileMismatch: false });
+  });
+
+  it('does not reconcile a line total misread as unit price even when the invented amount occurs in TOTAL', () => {
+    const span = (text: string) => ({ text });
+    const reading = mapInvoice(
+      {
+        sourceText: 'USD\n2 x Masala chai 80.00\nTOTAL 160.00',
+        textTruncated: false,
+        pageCount: 1,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: null,
+          sellerName: null,
+          currency: span('USD'),
+          subtotal: null,
+          taxTotal: null,
+          total: span('160.00'),
+        },
+        lines: [
+          {
+            description: span('Masala chai'),
+            quantity: span('2'),
+            unitPrice: span('80.00'),
+            amount: span('160.00'),
+            period: null,
+          },
+        ],
+      },
+      'en',
+      '2026-12-15',
+    );
+    expect(reading.fields.unitPriceOriginal).toEqual({ status: 'NEEDS_CHECK', value: '80', reason: 'AMBIGUOUS' });
+    expect(reconciliationOf(source, reading.fields).find((row) => row.field === 'unitPriceOriginal')).toMatchObject({
+      file: null,
+      fileMismatch: false,
+    });
   });
 
   it('uses the lowest attached position with a completed reading, only when both switches are on', async () => {

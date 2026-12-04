@@ -4,6 +4,9 @@ import { Prisma } from '../../../generated/prisma/client';
 import { invoiceParsedV2Schema } from '../ai-service/ai-contract-v2.types';
 import { z } from 'zod';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
+import { hasExtraDescriptionTokens, isInvoiceContentToken } from './invoice-description-evidence.policy';
+import { applyMoneyRoleEvidence, numberPattern } from './invoice-money-role.policy';
+import { taxLabelOf } from './invoice-tax-label.policy';
 
 type Parsed = z.output<typeof invoiceParsedV2Schema>;
 type Kind = 'text' | 'date' | 'number' | 'currency' | 'period';
@@ -195,11 +198,6 @@ const parse = (
   }
 };
 
-function numberPattern(text: string): RegExp {
-  const escaped = fold(text, true).replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-  return new RegExp(`(?<![\\w.,])${escaped}(?![\\w]|[.,]\\d)`, 'gu');
-}
-
 export function spanToValue(
   span: { text: string } | null,
   kind: Kind,
@@ -387,20 +385,14 @@ function netAmountOf(currency: Field, subtotal: Field, checks: Check[]): Field {
 const singleLineField = (lines: Line[], pick: (line: Line) => Field): Field =>
   lines.length === 1 ? pick(lines[0]) : lines.length > 1 ? manualOf('MULTI_LINE') : missing;
 
-function taxLabelOf(label: Field, rate: Field, locale: InvoiceLocale): Field {
-  if (label.value === null || rate.value === null) return label;
-  const suffix = /(?:\s+\(?|\()\s*(\d+(?:[.,]\d+)?)\s*%?\)?$/u.exec(label.value);
-  if (!suffix || numberOf(suffix[1], locale, false) !== rate.value) return label;
-  return { ...label, value: label.value.slice(0, suffix.index).trimEnd() };
-}
-
-const contentTokens = (text: string): string[] =>
+const contentTokens = (text: string, sourceLine: string): string[] =>
   text
     .trim()
     .split(/\s+/u)
-    .filter((token) => token && !/^[\p{P}\p{S}]+$/u.test(token) && currencyOf(token, '') === null);
+    .filter((token) => isInvoiceContentToken(token, currencyOf(token, ''), sourceLine));
 
-function firstLineMoney(line: Parsed['lines'][number], source: string, after: number): number | undefined {
+function firstLineMoney(line: Parsed['lines'][number], sourceLine: string, after: number): number | undefined {
+  const source = fold(sourceLine, true);
   const matches = (span: { text: string } | null) =>
     span?.text.trim()
       ? [...source.matchAll(numberPattern(span.text.trim()))].filter((match) => match.index >= after)
@@ -409,32 +401,34 @@ function firstLineMoney(line: Parsed['lines'][number], source: string, after: nu
   const prices = matches(line.unitPrice);
   for (const amount of [...amounts].reverse()) {
     const price = prices.filter((match) => match.index + match[0].length <= amount.index).at(-1);
-    if (price && contentTokens(source.slice(price.index + price[0].length, amount.index)).length === 0)
+    if (
+      price &&
+      contentTokens(source.slice(price.index + price[0].length, amount.index), sourceLine).every(
+        (token) => currencyOf(token, '') !== null,
+      )
+    )
       return price.index;
   }
   // shortcut: one money column cannot disambiguate numeric names; upgrade with reliable column coordinates.
   return amounts[0]?.index ?? prices[0]?.index;
 }
 
-function truncatedDescription(line: Parsed['lines'][number], sourceText: string): boolean {
+function truncatedDescription(line: Parsed['lines'][number], sourceText: string, period: Field): boolean {
   if (!line.description) return false;
   const description = fold(line.description.text.trim(), true);
   if (!description) return false;
+  const quantityText = line.quantity?.text ?? null;
+  const periodText = period.status === 'VERIFIED' ? (line.period?.text ?? null) : null;
   return sourceText.split(/\r?\n/u).some((sourceLine) => {
     const source = fold(sourceLine, true);
     const start = source.indexOf(description);
     if (start < 0) return false;
     const end = start + description.length;
-    const firstMoney = firstLineMoney(line, source, end);
+    const firstMoney = firstLineMoney(line, sourceLine, end);
     if (firstMoney === undefined) return false;
     if (/[\p{L}\p{N}_]/u.test(source[start - 1] ?? '') || /[\p{L}\p{N}_]/u.test(source[end] ?? '')) return true;
-    const tokens = contentTokens(source.slice(end, firstMoney));
-    const quantity = line.quantity ? tokens.indexOf(fold(line.quantity.text.trim(), true)) : -1;
-    if (quantity >= 0) {
-      const multiplication = quantity === tokens.length - 2 && tokens.at(-1) === 'x';
-      tokens.splice(quantity, multiplication ? 2 : 1);
-    }
-    return tokens.length > 0;
+    const gap = source.slice(end, firstMoney);
+    return hasExtraDescriptionTokens(contentTokens(gap, sourceLine), quantityText, periodText, gap);
   });
 }
 
@@ -449,9 +443,10 @@ function applyLineEvidence(lines: Line[], parsed: Parsed): void {
     ...parsed.lines.flatMap((line) => [line.unitPrice, line.amount]),
   ];
   for (const [index, line] of lines.entries()) {
-    if (line.description.value !== null && truncatedDescription(parsed.lines[index], parsed.sourceText)) {
+    if (line.description.value !== null && truncatedDescription(parsed.lines[index], parsed.sourceText, line.period)) {
       line.description = checkOf('AMBIGUOUS', line.description.value);
     }
+    applyMoneyRoleEvidence(parsed.lines[index], line, parsed.sourceText);
     const text = parsed.lines[index].unitPrice?.text.trim();
     if (line.unitPrice.status !== 'VERIFIED' || !text || text !== parsed.lines[index].amount?.text.trim()) continue;
     const printed = [...fold(parsed.sourceText, true).matchAll(numberPattern(text))].length;
@@ -460,11 +455,18 @@ function applyLineEvidence(lines: Line[], parsed: Parsed): void {
   }
 }
 
-function removeAggregateTaxLine(taxLines: TaxLine[]): void {
+function removeAggregateTaxLine(taxLines: TaxLine[], taxTotal: string | null): void {
   if (taxLines.length >= 3) {
     const sum = taxSumOf(taxLines);
     const aggregate =
-      sum === null ? -1 : taxLines.findIndex((line) => new Prisma.Decimal(line.amount.value!).times(2).equals(sum));
+      sum === null
+        ? -1
+        : taxLines.findIndex((line) => {
+            const amount = new Prisma.Decimal(line.amount.value!);
+            return (
+              amount.greaterThan(0) && (taxTotal === null || amount.equals(taxTotal)) && amount.times(2).equals(sum)
+            );
+          });
     if (aggregate >= 0) taxLines.splice(aggregate, 1);
   }
 }
@@ -502,8 +504,9 @@ export function mapInvoice(
     rate: read(t.rate, 'number'),
     amount: money(t.amount, false),
   }));
-  removeAggregateTaxLine(taxLines);
-  for (const line of taxLines) line.label = taxLabelOf(line.label, line.rate, locale);
+  removeAggregateTaxLine(taxLines, amounts.tax.value);
+  for (const line of taxLines)
+    line.label = taxLabelOf(line.label, line.rate, (value) => numberOf(value, locale, false));
   const date = read(header.issuedOn, 'date');
   const checks = checksOf(lines, taxLines, amounts, date, businessDate, currency.value);
   return {

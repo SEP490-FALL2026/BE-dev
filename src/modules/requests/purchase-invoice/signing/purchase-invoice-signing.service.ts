@@ -48,18 +48,6 @@ export class PurchaseInvoiceSigningService {
   ) {}
 
   async issueChallenge(actor: AuthenticatedPrincipal, invoiceId: string): Promise<IssuedSigningChallenge> {
-    const quota = await this.rateLimiter.consume({
-      bucket: 'purchase-invoice-signing-code',
-      appUserId: actor.appUserId,
-      limit: SIGNING_CODE_HOURLY_PER_ACCOUNT_LIMIT,
-      windowMs: SIGNING_CODE_HOURLY_WINDOW_MS,
-    });
-    if (!quota.allowed) {
-      throw new PurchaseInvoiceRefusedError('SIGNING_CODE_RATE_LIMITED', undefined, {
-        retryAfterSeconds: Math.max(1, Math.ceil(quota.retryAfterMs / 1000)),
-      });
-    }
-
     const pepper = this.config.get('AUTH_THROTTLE_PEPPER', { infer: true });
     return this.runner.run(async (tx) => {
       const row = await this.invoices.lock(tx, invoiceId);
@@ -69,6 +57,17 @@ export class PurchaseInvoiceSigningService {
 
       const now = new Date();
       await this.enforceInvoiceRateLimits(tx, row.id, actor.employeeId, now);
+      const quota = await this.rateLimiter.consume({
+        bucket: 'purchase-invoice-signing-code',
+        appUserId: actor.appUserId,
+        limit: SIGNING_CODE_HOURLY_PER_ACCOUNT_LIMIT,
+        windowMs: SIGNING_CODE_HOURLY_WINDOW_MS,
+      });
+      if (!quota.allowed) {
+        throw new PurchaseInvoiceRefusedError('SIGNING_CODE_RATE_LIMITED', undefined, {
+          retryAfterSeconds: Math.max(1, Math.ceil(quota.retryAfterMs / 1000)),
+        });
+      }
       return this.createAndNotifyChallenge(tx, actor, row, pepper, now);
     });
   }

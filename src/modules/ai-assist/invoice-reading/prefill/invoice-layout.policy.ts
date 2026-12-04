@@ -214,6 +214,7 @@ function resolveTargetD2(
   if (!targetPlanName) return { mixed: true };
   const foldedTarget = fold(targetPlanName, true);
   const matches = planLines.filter((l) => {
+    if (l.description.reason === 'AMBIGUOUS') return false;
     const d = l.description.value ? fold(l.description.value, true) : '';
     return d !== '' && (d.includes(foldedTarget) || foldedTarget.includes(d));
   });

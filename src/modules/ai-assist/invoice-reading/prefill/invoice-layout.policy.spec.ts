@@ -111,6 +111,31 @@ describe('invoice-layout.policy (B4)', () => {
     expect(reqLayout.warnings).not.toContain('SEAT_PURCHASE_LIKELY');
   });
 
+  it.each(['AMBIGUOUS', 'OCR', null] as const)(
+    'M-3 target D2 excludes only ambiguous descriptions, preserving %s evidence',
+    (reason) => {
+      const visio = mkLine('Visio Plan', { qty: '2', unit: '400', amount: '800' });
+      const description = reason ? { status: 'NEEDS_CHECK' as const, value: 'Visio Plan', reason } : visio.description;
+      for (const kind of ['REQUEST', 'LICENSE_LOT'] as const) {
+        const result = layoutOf(
+          [{ ...visio, description }, mkLine('Other Plan')],
+          { kind, targetPlanName: 'Visio Plan 1' },
+          { ...baseCtx, currency: 'USD', hasTax: false },
+        );
+        expect(result.layout).toContain('D2');
+        if (reason === 'AMBIGUOUS') {
+          expect(result.quantity).toBeUndefined();
+          expect(result.unitPrice).toBeUndefined();
+          expect(result.reasons).toContain('MIXED_LINES');
+        } else {
+          expect(result.quantity).toBe(2);
+          expect(result.unitPrice).toEqual({ amount: '400', currency: 'USD', derived: false, needsCheck: false });
+          expect(result.reasons).not.toContain('MIXED_LINES');
+        }
+      }
+    },
+  );
+
   it('handles D0 (no lines) and all 17 canonical EV-01..EV-17 fixtures', () => {
     const d0 = layoutOf([], { kind: 'SUBSCRIPTION' }, { ...baseCtx, currency: 'VND', hasTax: false });
     expect(d0.layout).toEqual(['D0']);
