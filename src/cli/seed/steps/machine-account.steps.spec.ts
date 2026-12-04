@@ -47,7 +47,7 @@ describe('the TC-2 machine account flag', () => {
     );
     expect(call).toHaveBeenCalledWith('quan.ly@saoviet.example', 'POST', '/license-assignments/seat/machine-account', {
       isMachineAccount: true,
-      note: expect.any(String),
+      note: `[${SHARED_DEMO_V5.marker}] TC-2: Jira seat used by the IT automation account`,
     });
   });
 
