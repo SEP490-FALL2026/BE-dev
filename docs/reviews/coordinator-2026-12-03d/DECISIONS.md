@@ -39,6 +39,14 @@ Tiếp theo `../coordinator-2026-12-03c/DECISIONS.md`.
 - **Q-8 = A:** tín hiệu SBF-08 từ kênh tài khoản để sau demo.
 - Còn hỏi: #6 `RE_EXECUTION`, #10 tạm dừng khuyến nghị khi nghỉ dài, #11a checklist usage SBF-01 bước 5, phần MF-5 của #7, Q-3, Q-4, Phần E (Tool) và F (seed); hóa đơn từng kỳ (tác vụ IT mỗi kỳ).
 
+## AI hóa đơn lượt 2 → 3 (Owner 04/12, `pre-demo-audit-2026-12-03/REVIEW-CODE-invoice-r2-opus.md`)
+
+- **C-1 = A:** sửa guard cột tiền (đơn giá và thành tiền thành cặp trên chính dòng mô tả) trong `fix/invoice-r2` trước PR.
+- **Đo thêm = A:** gửi hóa đơn mẫu công khai "chưa rõ quyền" lên app dev để đo; loại file có dữ liệu cá nhân.
+- **Nhãn thuế = A:** chuẩn hóa dấu câu khi so; `incl. GST` là giới hạn đã biết (nhãn chỉ hiển thị).
+- **Hạ nhầm = A:** sửa I-1; `pcs.` + cột thuế suất ⟹ backlog.
+- **R3-M1 (đổi gói) ⟹ lượt 2 rà soát; seed demo làm lại gọn sau các gói hôm nay; `seed:reset` sáng 07/12 ≥ 1 giờ trước thuyết trình.**
+
 ## Việc giao
 
 - Codex: `pre-demo-audit-2026-12-03/PROMPT-codex-fix-I1.md` (Phần 1 sửa I-1 + CI; Phần 2 sau khi BE merge: chấm lại trên `dev` + deploy app demo AI từ `d3f6db1`).
