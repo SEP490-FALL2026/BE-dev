@@ -116,3 +116,4 @@ không lọc lần mua seat), F-10 (`subscription-period.service.ts:128` `record
 - Demo 07/12 chỉ để quyết **có được ra hội đồng chính thức** ⟹ cần demo đủ **happy case + vài exception case của 5 MF + vài flow phụ**. Sau đó mới kiểm nghiệp vụ đã chắc
   và kỹ chưa rồi mới ra chính thức.
 - **Điểm nhỏ để sau demo:** AI hóa đơn R3-M1 (mẫu trống), R3-M2 (`incl. GST`), R3-M3 (`pcs.`/cột thuế suất); các Minor khác cùng loại.
+- **Hai gói vẫn làm đủ trước demo** (Owner giữ quyết định sáng; điều phối khuyến nghị chỉ phần tối thiểu, Owner không chọn). Rủi ro lịch: lượt 2 + seed dồn sang 06/12.
