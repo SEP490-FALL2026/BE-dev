@@ -67,3 +67,19 @@ Hướng giảm rủi ro: 3–4 lane song song không chồng file; contract BE 
   - Cần xem lại khi đi qua gói hóa đơn: `SBF-11a` (lệch hóa đơn so với cam kết) và phần "đối soát hóa đơn" của FR-6.4 có thuộc phần bỏ không.
 - **F-21 = A:** thêm cạnh `onboarding → usage` vào `SAME_TIER` (`scripts/arch/tiers.cjs`), đọc qua facade công khai của `usage`; ghi lý do ở `docs/rules`.
 - **F-23 = A:** hạn thu hồi thường 5 ngày LV (QĐ-116q) cho tác vụ thu hồi nguồn MF-5 tính **từ ngày IT được làm** (hết ân hạn 7 ngày) — QĐ mới làm rõ.
+
+## Đi qua luồng tool-vendor — lượt 2 (Owner 04/12 chiều) — đã chốt hết điểm F-n còn hiệu lực
+
+- **#10:** F-16 = A (job hằng ngày + kiểm ngay trước khi trưởng phòng quyết, theo mẫu điều chuyển; migration nới CHECK `pause_transfer_id`);
+  F-17 = A (mở lại ⟹ vào hàng chờ với hạn mới); F-18 = giữ (bàn giao nghỉ việc vẫn đóng `OUT_OF_SCOPE`); F-19 = chấp nhận (tử số KPI-5 có thể tăng);
+  F-20 = A (demo: Super Admin xác minh N01 của ENG5 trực tiếp ⟹ Jira G3 tạm dừng; không thêm seed).
+- **Bẫy TC-2:** F-26 = A — (1) ITA2 ghế Jira cờ tài khoản máy, 100 ngày không hoạt động; (2) người ngoài ENG có ghế M365 100 ngày + đã ghi nghỉ dài;
+  (3) ghế Figma cấp D0−40 (độ phủ < 60). Lane seed chọn người (2)(3), không đụng ca G đang có, ghi README seed.
+- **ChatGPT:** F-1 = A (G4 = FIN1, FINH quyết; G3 = DES1, DESH quyết); F-3 = runbook dữ liệu thật. **Không** đưa ENG1 vào file ChatGPT (ca `NO_ASSIGNMENT` bỏ theo quyết định bỏ Shadow IT).
+- **Tool:** F-9 = A (phát hành thông báo cờ `includesAccountIdentity` ngay sau deploy 06/12; Owner + Phú xác nhận lại máy demo cùng buổi; ghi runbook deploy);
+  F-10 = giữ 17:00 + gửi bù 14 ngày; F-11 = chỉ khớp email chính xác (ghi giới hạn); F-12 = duyệt nguyên văn câu minh bạch SPEC 2.0 §8.4.
+  Seed không có Claude ⟹ kênh tài khoản trong seed chỉ có Codex (COMPANY/OTHER); Tool vẫn hỗ trợ Claude theo SPEC.
+- **#11a:** F-22 = A (`DONE` khi ≥ 1 lần nhập usage đã xác nhận hoặc ≥ 1 ngày collector; không chặn bước khác).
+- **#7 MF-5:** F-24 = chỉ tác vụ thu hồi nguồn `GHOST_SEAT`; F-25 = nhắc người đã nhận tác vụ ⟹ IT phụ trách ⟹ mọi IT Admin, 1 lần/tác vụ/ngày LV, không báo Super Admin.
+
+⟹ Tool-vendor đủ điều kiện viết **SPEC 2.1** (sau khi đi xong gói hóa đơn kỳ, để tách lane/chồng file một lượt).
