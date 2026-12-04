@@ -1,3 +1,5 @@
+> **04/12 — đọc `ERRATA-2.3.md` trước (thắng file này).** Lane này giao qua `PROMPT-TV-BAO.md` (TV-A, TV-C) hoặc `PROMPT-TV-OWNER.md` (TV-B, TV-S); dòng "Người làm" dưới bỏ qua.
+
 Người làm: ____ (Owner điền) — **chat mới TV-S** (cần Docker DB tạm cho vòng seed thật)
 
 # PROMPT TV-S — gói _tool-vendor / MF-5_: seed (bẫy TC-2, ChatGPT 4 khoảng, collector 6 máy, thông báo) (~19,5 giờ)

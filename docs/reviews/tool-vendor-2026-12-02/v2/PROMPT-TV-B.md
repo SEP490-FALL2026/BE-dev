@@ -1,3 +1,5 @@
+> **04/12 — đọc `ERRATA-2.3.md` trước (thắng file này).** Lane này giao qua `PROMPT-TV-BAO.md` (TV-A, TV-C) hoặc `PROMPT-TV-OWNER.md` (TV-B, TV-S); dòng "Người làm" dưới bỏ qua.
+
 Người làm: ____ (Owner điền) — **chat mới TV-B** (không dùng lại chat của gói hóa đơn kỳ)
 
 # PROMPT TV-B — gói _tool-vendor / MF-5_: kiểm soát tài khoản, xóa dữ liệu collector, checklist bước 5 (~11,5 giờ)

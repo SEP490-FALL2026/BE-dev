@@ -1,3 +1,5 @@
+> **04/12 — CHUYỂN SAU DEMO** (Owner; `ERRATA-2.3.md` E-0). Không giao trước demo.
+
 Người làm: ____ (Owner điền) — **chat mới TV-T**; **Phú review** trước khi merge
 
 # PROMPT TV-T — gói _tool-vendor / MF-5_: Tool collector sửa phần nhẹ về dữ liệu cá nhân (repo `Tool-SEP`, ~5 giờ)

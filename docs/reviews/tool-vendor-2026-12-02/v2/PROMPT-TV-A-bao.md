@@ -1,3 +1,5 @@
+> **04/12 — đọc `ERRATA-2.3.md` trước (thắng file này).** Lane này giao qua `PROMPT-TV-BAO.md` (TV-A, TV-C) hoặc `PROMPT-TV-OWNER.md` (TV-B, TV-S); dòng "Người làm" dưới bỏ qua.
+
 Người làm: ____ (Owner điền) — dự kiến **Bảo**
 
 # PROMPT TV-A — gói _tool-vendor / MF-5_: ChatGPT Members + Leaderboard, thành viên không ghế, người nhập file (~16 giờ)

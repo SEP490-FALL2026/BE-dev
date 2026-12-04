@@ -1,3 +1,5 @@
+> **Lưu ý (04/12):** đây là bảng áp review **cũ** (dẫn tới SPEC 2.0). Bảng R-1…R-26 của lượt 1 nằm **cuối `SPEC-2.2.md`**; sửa lượt 2 ở `ERRATA-2.3.md`.
+
 # REVIEW-APPLIED — `REVIEW-opus.md` → SPEC 2.0 / PLAN 2.0
 
 > Skill: `agent-skills:spec-driven-development`, `superpowers:verification-before-completion` (mỗi mục kiểm lại với code `origin/dev` `242759a6b` trước khi ghi "áp").

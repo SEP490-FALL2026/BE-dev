@@ -1,3 +1,5 @@
+> **04/12 — đọc `ERRATA-2.3.md` trước (thắng file này).** Lane này giao qua `PROMPT-TV-BAO.md` (TV-A, TV-C) hoặc `PROMPT-TV-OWNER.md` (TV-B, TV-S); dòng "Người làm" dưới bỏ qua.
+
 Người làm: ____ (Owner điền) — **chat mới TV-C** (không dùng lại chat của gói hóa đơn kỳ)
 
 # PROMPT TV-C — gói _tool-vendor / MF-5_: tạm dừng khi nghỉ dài (#10), hạn + nhắc thu hồi MF-5 (#7), I-3, Q-7 (~12,75 giờ)

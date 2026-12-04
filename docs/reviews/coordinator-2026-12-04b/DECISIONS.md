@@ -257,3 +257,11 @@ Mobile giữ 3 vai (Employee, trưởng phòng, Người duyệt chi); thêm ngh
 - **Người làm tool-vendor (Owner):** mở **chat mới** cho mỗi lane TV-B, TV-C, TV-S, TV-T (không dùng lại Neon 1/2 của gói hóa đơn kỳ); Bảo TV-A.
 - **R-15 (Owner):** giữ đóng `NO_ASSIGNMENT` "đã gỡ" qua đường hồ sơ ngoài quy trình có sẵn (chỉ làm bước đóng, FE nhãn "Đã gỡ khỏi workspace") **+ 2 luật chặn**: IT không tự đóng
   hồ sơ ngoài quy trình về chính mình; Super Admin xem được hồ sơ ngoài quy trình. Gỡ sạch SBF-07a sau demo (gói deprecation). OQ-3 tên tham số chung `REVOCATION_DUE_WORKING_DAYS`.
+
+## Tool-vendor lượt 2 (Owner 04/12, chat điều phối mới)
+
+- **Người làm:** hai chat thay năm — **Bảo** TV-A ⟹ TV-C, **Owner** TV-B ⟹ TV-S; mỗi lane vẫn một nhánh/PR, thứ tự merge giữ. Prompt `tool-vendor-2026-12-02/v2/PROMPT-TV-BAO.md`, `PROMPT-TV-OWNER.md`.
+- **TV-T (Tool-SEP) chuyển sau demo**; demo không nhắc các câu đang sai trong tài liệu Tool.
+- **C-1 — người được nhập file vendor:** IT phụ trách **ứng dụng HOẶC** IT phụ trách một thuê bao còn cấp ghế của ứng dụng (khớp chữ "ứng dụng/thuê bao" ở mục 04/12 khuya); seed giữ người nhập ITA1/ITA2.
+- **Claude Code trong seed:** ứng dụng `claude` có **một gói K1**, không thuê bao, không ghế (API bắt buộc gói).
+- Mọi sửa lượt 2: `tool-vendor-2026-12-02/v2/ERRATA-2.3.md` (thắng SPEC/PLAN 2.2 và prompt lane).
