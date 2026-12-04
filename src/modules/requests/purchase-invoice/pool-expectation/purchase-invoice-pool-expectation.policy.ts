@@ -1,4 +1,5 @@
 import { addDays, type BusinessDate } from '../../../../core/business-date';
+import { addMonths, firstGridOffsetFrom } from '../../../../core/fiscal-year';
 import {
   coverFraction,
   nextBillingBoundary,
@@ -9,6 +10,27 @@ import {
 export { coverFraction };
 
 export type PoolInvoiceBillingCycle = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';
+
+/** Read seats at a reached cycle payment in the service month; otherwise keep the former month/start-day rule. */
+export function billingDayOf(input: {
+  anchor: BusinessDate | null;
+  cycleMonths: number | null;
+  serviceMonth: BusinessDate;
+  startDate: BusinessDate | null;
+  today: BusinessDate;
+}): BusinessDate {
+  const { anchor, cycleMonths, serviceMonth, startDate, today } = input;
+  const fallback = startDate !== null && serviceMonth < startDate ? startDate : serviceMonth;
+  if (anchor == null || cycleMonths == null || !Number.isInteger(cycleMonths) || cycleMonths <= 0) return fallback;
+  const offset = firstGridOffsetFrom(anchor, cycleMonths, serviceMonth);
+  const paymentDate = addMonths(anchor, offset * cycleMonths);
+
+  return paymentDate.slice(0, 7) === serviceMonth.slice(0, 7) &&
+    paymentDate <= today &&
+    (startDate === null || paymentDate >= startDate)
+    ? paymentDate
+    : fallback;
+}
 
 export interface SubscriptionLineExpectationEntry {
   seats: number;
