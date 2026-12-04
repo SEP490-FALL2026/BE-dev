@@ -1,5 +1,5 @@
 import { createUserMessages } from '../../infrastructure/http/user-messages';
-import { AccessRequestTermRefusedError } from '../../modules/requests/access-request/access-request.errors';
+import { AccessRequestTermRefusedError } from '../../../test/support/request-term-error-harness';
 import { REQUESTS_NEED_ERROR_MESSAGES } from './requests-need.messages';
 
 describe('K1 term-refusal localization', () => {
