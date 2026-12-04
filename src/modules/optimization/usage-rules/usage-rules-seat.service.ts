@@ -179,19 +179,19 @@ export class UsageRulesSeatService {
 
   /**
    * A recommendation nobody decided on is closed when its seat is left out whatever the other gates say (`FR-4.9` gates 3 and 7): the right ends
-   * within a month (`LEFT_TO_EXPIRE`), or the holder is on long leave or handing over (`OUT_OF_SCOPE`: a head never decides on such a seat; the
-   * pass judges it again once the person is back). A reclaim already decided is left to its task.
+   * within a month (`LEFT_TO_EXPIRE`) or the holder is handing over (`OUT_OF_SCOPE`). A long-leave pause remains for G2 to supersede when handover starts.
    */
   private async closeLeftOut(c: SeatCase): Promise<void> {
     const reason = endsWithinMonth(c.seat.expectedEndDate, c.run.today)
       ? 'LEFT_TO_EXPIRE'
-      : c.gate?.gate === 'LEAVE_OR_HANDOVER'
+      : c.run.handingOver.has(c.seat.employeeId)
         ? 'OUT_OF_SCOPE'
         : null;
     const listed = reason ? c.run.existing.get(c.seat.chainRootId) : undefined;
     if (!reason || !listed) return;
     const existing = await this.repo.lock(c.tx, listed.id);
     if (!existing || !UNDECIDED_STATES.includes(existing.state)) return;
+    if (reason === 'OUT_OF_SCOPE' && existing.state === 'PAUSED' && existing.pausedForLeave) return;
     await this.ghostSeats.close(c.tx, existing, reason, SYSTEM, c.run.now);
     c.run.tally.closed();
   }
