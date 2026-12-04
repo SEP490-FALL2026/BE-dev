@@ -183,6 +183,7 @@ model GhostSeatRecommendation {
   // Paused while the holder is in a transfer that has taken effect and is not closed (QĐ-90c); the detection of G3/G4 belongs to g3-g4.
   pausedAt                 DateTime?                @map("paused_at") @db.Timestamptz(3)
   pauseTransferId          String?                  @map("pause_transfer_id") @db.Uuid
+  pausedForLeave           Boolean                  @default(false) @map("paused_for_leave")
   // G3/G4 (qd103-ghost-seat-g3-g4): the confidence, whether the person was ever active, the days covered without activity (not calendar days),
   // the last day of activity, the recommendation this one follows after a keep or an exemption, and the first activity after a reclaim was decided.
   confidence               GhostSeatConfidence?     @map("confidence")
