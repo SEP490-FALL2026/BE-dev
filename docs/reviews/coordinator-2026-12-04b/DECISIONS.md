@@ -168,4 +168,9 @@ bằng so danh sách thành viên ở hãng với quyền đã ghi.
 - **Q-1 = A:** khi bật, mọi lô K4 mua trong 12 tháng chưa có hóa đơn đều có tác vụ.
 - **Q-2 = B:** tải chính sách (md/html/pdf) **không** ghi audit; sửa chữ mô tả route (bỏ câu `POLICY.DOCUMENT_DOWNLOADED`).
 - **Q-7 = A:** tác vụ hóa đơn của lô K4 mua cho Request giao IT đang làm cho phòng của Request (người nộp được hóa đơn).
-- Q-3, Q-4, Q-5, Q-6, Q-8: Owner muốn xem lại từng phương án — chưa chốt.
+- **Q-3 = sau demo (ghi chú kỹ):** trước demo seat-tháng tính lại tháng cũ khi đóng quý vẫn dùng giá hiện tại như code hôm nay (chỉ lệch khi vừa sửa giá dòng vừa
+  đóng quý — kịch bản demo không có); sau demo tính theo giá của từng tháng (bảng giá theo tháng của I-1). Ghi vào backlog sau demo + tài liệu bảo vệ.
+- **Q-4 = A:** 95 ngày của gói năm *hãng xuất hóa đơn sau* lấy từ tham số có sẵn `SEAT_PURCHASE_LATE_INVOICE_DAYS`.
+- **Q-5 = A:** quyền/Request K1 năm cũ chạy tiếp như lịch sử; chỉ chặn khai gói K1 năm mới.
+- **Q-6 = A:** I-2 áp mọi chu kỳ tháng/quý/năm.
+- **Q-8 = A:** Request K1 nhóm: một tác vụ mỗi Request mỗi tháng.
