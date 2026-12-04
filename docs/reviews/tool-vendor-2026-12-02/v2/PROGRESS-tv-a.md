@@ -11,4 +11,6 @@
 - A3: đọc CSV Leaderboard thành bản ghi hoạt động theo khoảng, giữ ngày bắt đầu trong preview, kiểm tra định dạng số và bắt buộc CSV. 39 ca unit parse và codec qua. Lint các tệp A3 qua.
 - A4: ghi `window_from`, chỉ thay cửa sổ cũ được chứa trọn, xét ca không có quyền trên cả khoảng. 12 ca unit confirmation qua. Các ca integration về thay cửa sổ và ghế chồng khoảng chờ CI.
 - A5: thêm `rosterImportId`, kiểm tra ở preview và kiểm tra lại trong transaction confirm. 21 ca unit confirmation qua và lint các tệp A5 qua. Ca HTTP về thiếu roster, sai ngày và roster bị hủy chờ CI.
-- A6 đang triển khai. A7–A10 và TV-C chưa bắt đầu.
+- A2–A5 lần lượt là `09faedb0`, `64d5a61b`, `855e13ed` và `972c2017`.
+- A6: hợp đồng HĐ-1 và ca integration đã viết. Owner duyệt cập nhật hai fixture ở D-6. Typecheck và 47 ca unit liên quan đều qua. Ca integration chờ CI.
+- A7 đang triển khai. A8–A10 và TV-C chưa bắt đầu.

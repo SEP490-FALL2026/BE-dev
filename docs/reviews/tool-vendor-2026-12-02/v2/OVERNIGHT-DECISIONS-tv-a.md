@@ -4,3 +4,5 @@
 - D-2. Dùng D:/Đồ án/tv-a và D:/Đồ án/NOTE MD theo bố cục workspace hiện tại. Nhánh và tên log theo prompt.
 - D-3. Theo ERRATA E-8, chờ hướng dẫn L3 cho P3006. Log tại đường dẫn được chỉ định, PROGRESS-L3.md và nhánh L3 trên origin đều chưa tìm thấy. Hướng deploy migration viết tay ở nhánh L1a bỏ qua quy trình bốn bước của TV-A.
 - D-4. Owner đã cung cấp cách L3 xử lý P3006. Chỉ thêm bảng metadata rỗng vào template1 của container tv-a, sau đó chạy lại quy trình bốn bước, giữ nguyên migration nền.
+- D-5. A6 đổi kỳ vọng của `usage-evidence.integration-spec.ts` theo AC A6. Nguồn Members vẫn ghi nhận người xuất hiện và trả `lastAuthOnlyDate: null`. Ca có đăng nhập thật tiếp tục giữ ngày đăng nhập.
+- D-6. Owner cho phép TV-A bổ sung `rowMeaning` vào hai fixture `usage-gates.policy.spec.ts` và `usage-evidence-snapshot.policy.spec.ts` để kiểm tra hợp đồng HĐ-1.

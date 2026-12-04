@@ -51,7 +51,12 @@ describe('the evidence of the usage of an application, vendors and collector thr
         stale: true,
         coverage: { from: '2026-06-02', to: '2026-09-01' },
       });
-      expect(collectorOf(twelfth)).toMatchObject({ ageDays: 11, stale: false, canConcludeAbsence: false });
+      expect(collectorOf(twelfth)).toMatchObject({
+        rowMeaning: null,
+        ageDays: 11,
+        stale: false,
+        canConcludeAbsence: false,
+      });
       expect(collectorOf(sixteenth)).toMatchObject({ ageDays: 15, stale: true, canConcludeAbsence: false });
     });
 
@@ -96,9 +101,13 @@ describe('the evidence of the usage of an application, vendors and collector thr
 
       const [vendor] = vendorOf(await evidenceFor(applicationId, [person], TODAY));
 
-      expect(vendor).toMatchObject({ canConcludeAbsence: false, detectableGroups: ['G1', 'G2'] });
+      expect(vendor).toMatchObject({
+        rowMeaning: 'MEMBER_LIST',
+        canConcludeAbsence: false,
+        detectableGroups: ['G1', 'G2'],
+      });
       expect(vendor.employees).toMatchObject([
-        { employeeId: person, activeDates: [], appeared: true, lastAuthOnlyDate: '2026-08-31' },
+        { employeeId: person, activeDates: [], appeared: true, lastAuthOnlyDate: null },
       ]);
     });
 

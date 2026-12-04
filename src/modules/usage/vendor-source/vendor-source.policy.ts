@@ -20,13 +20,16 @@ export type TemplateProblem =
 const hasDateColumn = (template: SourceTemplate): boolean =>
   Boolean(template.columns.activeDates || template.columns.lastActivityDate || template.columns.date);
 
-const onlyListsMembers = (capabilities: SourceCapabilities): boolean =>
+type DateCapabilities = Pick<SourceCapabilities, 'lastActivity' | 'eventDetail'>;
+type ReportCapabilities = DateCapabilities & Pick<SourceCapabilities, 'memberList'>;
+
+const onlyListsMembers = (capabilities: ReportCapabilities): boolean =>
   capabilities.memberList && !capabilities.lastActivity && !capabilities.eventDetail;
 
 export function rowMeaningOf(
   shape: UsageReportShape,
   template: SourceTemplate,
-  capabilities: SourceCapabilities,
+  capabilities: ReportCapabilities,
 ): RowMeaning {
   if (shape === 'EVENT') return 'EVENT_LOG';
   if (template.columns.activityAmount) return 'ACTIVE_IN_WINDOW';
@@ -107,7 +110,7 @@ export function judgeTemplate(
 
 /** The groups the vendor can detect (`FR-4.4`): members only gives `G1` and `G2`; the last activity or the detail of events gives up to `G4`. */
 export function detectableGroups(
-  capabilities: SourceCapabilities,
+  capabilities: ReportCapabilities,
   direction?: EvidenceDirection,
   rowMeaning?: RowMeaning,
 ): DetectableGroup[] {
@@ -121,7 +124,7 @@ export function detectableGroups(
 /** Whether a day without activity may be read as a day not used: only a vendor that tells the negative and has dates to tell it by (`DA6-14`). */
 export function canConcludeAbsence(
   direction: EvidenceDirection,
-  capabilities: SourceCapabilities,
+  capabilities: DateCapabilities,
   rowMeaning?: RowMeaning,
 ): boolean {
   return (
