@@ -130,3 +130,64 @@ Sau khi áp R-1/R-3/R-4/R-12, file chung còn lại: `architecture-boundaries.ga
 - Bảng `subscriptions` có trigger chặn sửa `created_at` không (lệnh lùi ngày L5).
 - Gate bố cục `src/infrastructure/pdf/**` (`module-layout.gate-spec.ts`) — chưa mở.
 - Không chạy test, không chạy seed; số dòng code ở R-9 là ước bằng lọc dòng trống/comment, không phải số của ESLint.
+
+---
+
+## Lượt 2 — SPEC 1.1 + PLAN 1.1 (04/12 khuya)
+
+> Skill: như lượt 1 (`code-review-and-quality`, `spec-driven-development`, `planning-and-task-breakdown`, `verification-before-completion`). Gốc code vẫn `origin/dev` `a179d5670` (đã `git fetch`).
+> Chỉ đọc. Mọi `file:line` dưới đây mở trong lượt này.
+
+### V2.1 Kết luận
+
+**0 Critical mới · 3 Important mới · 5 Minor mới.** 25/25 R-n của lượt 1 đã được xử lý đúng hướng; 3 điểm còn hở là hệ quả của việc tách lane (N-1, N-2) và của R-7 phần K1 (N-3).
+
+| Lane | Giao được? |
+| --- | --- |
+| L2 | **Giao sau khi sửa N-2 + N-3** (sửa chữ SPEC/PLAN, ~10 phút) |
+| L3 | **Giao được** |
+| L4 | **Giao được** (N-7 chỉ là đường dẫn trong PLAN) |
+| L5A | **Giao được** (nếu tách `purchase-invoice-flags.service.ts` thì áp N-2) |
+| L1a | **Giao sau khi sửa N-1** (thứ tự push) |
+| L1b | **Giao sau khi sửa N-1** |
+| L5B | **Giao được** sau N-5, N-6 (chữ); chạy thật phụ thuộc L1b như PLAN |
+
+### V2.2 Kiểm các chỗ sửa trọng yếu
+
+| R | Kết quả | Căn cứ |
+| --- | --- | --- |
+| R-1 | **Đúng.** `RequestsLocalSeedFacadeModule` chỉ `imports: [DatabaseModule]` (`requests-local-seed-facade.module.ts:7-11`) — thêm `InvoiceTaskRepo` + `LocalDemoInvoiceTaskApi` không kéo controller/`NotificationsModule` vào đồ thị seed (gate `module-graph.gate-spec.ts:823-846`). `CatalogLocalSeedFacadeModule` theo đúng mẫu `OrganizationLocalSeedFacadeModule`; HĐ-9 phân dòng gate cho L1b/L5B. Khóa kỳ seed lấy từ `GET /purchase-invoices/missing-periods` — wire có `paymentDate`, `dueDate` (`purchase-invoice.mapper.ts:225-226`) ⟹ trùng khóa với lượt quét. | đã mở |
+| R-5 | **Không giòn theo ngày chạy/ngày nghỉ.** `P2` ≈ D0−38…−41, `P3` ≈ D0−69…−72 ⟹ luôn khác tháng D0 (hóa đơn W8/W9 nêu tháng D0, `demo-documents.steps.ts:159`) và hạn ≤ ~D0−30 ⟹ luôn quá hạn dù có kỳ nghỉ dài; lùi 80 ngày > 72 (có `P3`) và < ~100 (không có `P4`). R39 bị loại đúng (`documents.ts:138`). R51/R54 còn **chưa xác minh** (SPEC đã ghi, T5B.3 kiểm). | đã tính |
+| R-6 | **Đúng**, còn N-4 (cửa sổ cố định trong khi 95 ngày là tham số). | `parameter-definitions.policy.ts:318` |
+| R-7 | **Đúng cho thuê bao.** `renewalDate` không tự trôi (chỉ đổi khi sửa thuê bao — `subscription.repo.ts:168`), nên luật "khóa ra khỏi lưới" không đóng nhầm tác vụ. **K1 còn hở ⟹ N-3.** | đã mở |
+| R-8 | **Giữ được W9-INV-11/12/13.** `computeSeatsOnDays` trả `fallbackQuantity` trước `ledgerOpenedOn` và cộng mọi thay đổi `effectiveOn ≤ ngày đọc` (`seat-ledger.policy.ts:237-262`). Luật "ngày thanh toán đã tới mới đọc ngày đó": D0 = 07/12 ⟹ mốc 12/12, 27/12 ở tương lai ⟹ luật cũ; D0 = 15/12, 28/12 ⟹ đọc 04/12 / 02/12 thay vì 01/12 — cùng số khi không có thay đổi sổ giữa hai ngày (seed v5 không mua ghế lẻ, README `:208`). Phụ thuộc còn lại: `seats.ts` của tool-vendor (SPEC §11 đã ghi). | đã mở |
+| R-12 | `pricesOfMonth` **chưa có** — L3 phải thêm ở cả 3 tầng, đều thuộc L3: `SeatLedgerApi` (`seat-ledger.api.ts:133-137`, ủy quyền `SeatLedgerService`) ⟹ `SeatLedgerService` đã tiêm `SubscriptionLineRepo` (`seat-ledger.service.ts:47-48`) ⟹ `subscription-line.repo.ts`. Kích cỡ ổn (≈221/390/345 dòng code). | đã mở |
+| R-2, R-3, R-4, R-9…R-11, R-13…R-25 | Đã áp đúng như bảng cuối PLAN; không thấy lệch. | đọc SPEC/PLAN 1.1 |
+
+### V2.3 Lane, chồng file, thứ tự merge, migration
+
+So từng cặp file sở hữu của 7 lane. File chung chỉ còn những file đã ghi trình tự: `architecture-boundaries.gate-spec.ts` (L3 ⟹ L1a, HĐ-6), `module-graph.gate-spec.ts` (L1b ⟹ L5B, HĐ-9), `requests.module.ts` (L1a ⟹ L1b T1b.6), `requests/README.md` (L4 ⟹ L1a), `openapi.json` (mọi lane). Còn **một chỗ chưa ghi**: N-2.
+Thứ tự merge L4 ⟹ L3 ⟹ L2 ⟹ L5A ⟹ L1a ⟹ L1b ⟹ L5B hợp lý: HĐ-1 (L2 trước L1a), HĐ-8 (L1a trước L1b), HĐ-3 (L1b trước L5B). Mốc migration theo thứ tự merge (L3 `…000100`, L1a `…000200`), model ở file riêng, L3 không FK nên không chạm `catalog.prisma` — đúng.
+
+### V2.4 Lệch DECISIONS
+
+Không thấy lệch: Q-2 = B (S5 không audit, bỏ câu trong mô tả), Q-6 = A (S4.2 mọi chu kỳ), giữ 2 ô dashboard + Finance/Super Admin đọc + "trả lại không báo mở" (T-10, T-11, S1.5), Q-1/Q-3/Q-4/Q-5/Q-7/Q-8, Q-9 = `partial` (khớp "sửa lại toàn bộ seed sau"), R-20 ở §8 — khớp `DECISIONS.md:166-176,192-196`.
+
+### V2.5 Phát hiện mới
+
+| Mã | Mức | Mục | Phát hiện | Sửa đề xuất |
+| --- | --- | --- | --- | --- |
+| N-1 | Important | PLAN HĐ-8, T1b.1/T1b.2/T1b.4 | L1b tách nhánh từ commit T1a.1 (chỉ model, migration, repo, types), nhưng: T1b.1 `afterInvoiceChanged` cần port `InvoicePeriodSource` (file `invoice-period-source.port.ts`, tạo ở **T1a.5**) và `nextState` (**T1a.2**); T1b.2 cần `InvoiceTaskRecipientService.subjectsOf` (**T1a.3**); T1b.4 cần `InvoiceTaskRepo.countsForSubjects` — có trong SPEC S1.4 nhưng **không** có trong Produces của T1a.1. L1b không được tạo file của L1a ⟹ kẹt hoặc tạo trùng (xung đột khi rebase). | HĐ-8 = commit "T1a.1 + T1a.2 + T1a.3 + port (chỉ interface + DI token)" push trong ~4 h (đổi thứ tự: port trước T1a.4); thêm `countsForSubjects` vào Produces T1a.1. Đường găng không đổi (L1b vẫn xong trước L1a T1a.7). |
+| N-2 | Important | PLAN sở hữu L2 (và L5A) | `purchase-invoice-coverage.repo.ts` (L2, mới) là provider mới của `RequestsModule` ⟹ phải sửa `requests.module.ts` (sở hữu L1a). L2 merge trước L1a. Tương tự `purchase-invoice-flags.service.ts` (L5A, nếu tách). | Thêm `requests.module.ts` (chỉ một dòng provider, thêm cuối) vào sở hữu L2 và L5A; ghi trình tự L2 ⟹ L5A ⟹ L1a (rebase) như HĐ-6. Hoặc để coverage là hàm của `PurchaseInvoiceRepo` khi không vượt trần. |
+| N-3 | Important | SPEC S2.1 `NOT_OWED` cho Request K1, T-7 | Kỳ K1 trả **ngày cấp mỗi tháng** (`requestPaymentPeriods`), `lastDay` chỉ suy được từ seat **còn giữ** (`listHeldSeatsOfRequests`, `missing-periods-query.service.ts:140-151`). Khi seat bị thu hồi **sau** ngày thanh toán, Request rơi khỏi tập "đang chạy" và `lastDay` không đọc được ⟹ "Request không còn / không thuộc lưới hiện hành" dễ bị hiểu là `NOT_OWED` ⟹ đóng `ENDED` một kỳ **vẫn phải trả**. Seed R54 (tác vụ thu hồi `PLAN_SWITCH` đang mở) chạm đúng ca này nếu demo thực thi thu hồi. | Viết rõ: K1 `NOT_OWED` **chỉ** khi Request bị xóa/không tồn tại, hoặc `lastDay` **đọc được** và `< paymentDate`; seat không còn giữ (không đọc được `lastDay`) ⟹ chỉ xét `COVERED`/`UNPAID`. Thêm ca test vào T2.4. |
+| N-4 | Minor | SPEC T-2, PLAN Global | Cửa sổ ngày nghỉ cố định `addDays(addMonths(today, 3), 40)`, trong khi 95 ngày là **tham số** `SEAT_PURCHASE_LATE_INVOICE_DAYS` (`parameter-definitions.policy.ts:318`) ⟹ nếu Super Admin đặt > ~130 ngày, hạn gói năm *hãng xuất hóa đơn sau* thiếu ngày nghỉ. | Cửa sổ = `addDays(today, max(param, 92) + 40)`. |
+| N-5 | Minor | SPEC S7.2–S7.3, T5B.2 | Lượt quét giờ của API có thể chạy **giữa** lúc seed lùi ngày và lúc gọi `LocalDemoInvoiceTaskApi.open` ⟹ tác vụ đã có, `open` trả `false`. SPEC chưa nói bước xử lý `false` thế nào. | Ghi: `false` = đã có (do lượt quét), đi tiếp nộp/trả; không `conflict`. |
+| N-6 | Minor | SPEC S7.2 gạch cuối | Ghi "tác vụ seed mở rồi bị trả sẽ nhận `OPENED`" — Adobe `P3`, Canva `P2` đều **quá hạn** ⟹ theo T-10 nhận `INVOICE_TASK_OVERDUE`, không phải `OPENED`. | Sửa chữ cho khớp T-10. |
+| N-7 | Minor | PLAN sở hữu L4 | Đường dẫn sai: `access-requests.controller.ts` ở `src/modules/requests/request-submission/`, `request-drafts.controller.ts` ở `src/modules/requests/draft/` (grep lượt 1), không phải `access-request/`, `request-draft/`. PLAN đã dặn "theo grep" nên không chặn. | Sửa đường dẫn. |
+| N-8 | Minor | Migration với tool-vendor | Nếu `20261226*` của tool-vendor merge **sau** `20261227*` của gói này, DB dev đã deploy sẽ áp migration tên nhỏ hơn sau migration tên lớn (gate không đỏ vì `merged-migrations.txt` cuối là `20261216000000`). | Điều phối merge migration tool-vendor trước, hoặc đổi mốc tool-vendor > `20261227000200`. |
+
+### V2.6 Chưa xác minh (thêm vào §9)
+
+- Seat R51/R54 còn giữ ở D0 sau seed; `seats.ts` của tool-vendor có thay đổi sổ Zoom/GitHub/Google Workspace (ảnh hưởng hồi quy R-8).
+- Ngày `ledgerOpenedOn` thực tế của dòng thuê bao seed (01/01 hay D0) — kết luận R-8 đúng cho cả hai, miễn không có thay đổi sổ giữa ngày 1 và ngày thanh toán.
+- Không chạy test, không chạy seed.

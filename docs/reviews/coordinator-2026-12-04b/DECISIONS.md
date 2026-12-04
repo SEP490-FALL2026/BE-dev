@@ -206,3 +206,5 @@ và I-3 (`usage-evidence.repo.ts` `unmatched` đọc cả `DISMISSED`) — đún
 - Audit dữ liệu Tool (`v2/AUDIT-TOOL-DATA.md`) vẫn chạy — dùng cho câu hội đồng về dữ liệu cá nhân và cho phần Tool sau demo.
 - **Người làm (Owner 04/12 tối):** gói hóa đơn kỳ = **3 chat**: CHAT-A Neon 1 (L2 → L5A → L5B), CHAT-B Neon 2 (L1a → L1b), CHAT-C Codex (L4 → L3); mỗi lane vẫn một nhánh riêng.
   Gói tool-vendor = Bảo một phần + Owner một phần (chia khi có SPEC 2.1).
+- Review lượt 2 SPEC/PLAN 1.1: 0 C · 3 I · 5 M (N-1…N-8) — áp vào SPEC/PLAN 1.2 + prompt. **N-8 (điều phối quyết):** migration gói tool-vendor đổi mốc sang `20261228*`
+  (sau `20261227000200` của gói hóa đơn kỳ) để thứ tự tên migration khớp thứ tự merge.
