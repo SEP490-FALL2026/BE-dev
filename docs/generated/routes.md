@@ -450,6 +450,8 @@ Find a route, open its controller, then the service it calls. Module of a file =
 | GET | `/departments/{id}/access-requests` | [requests/request-history/request-history.controller.ts](../../src/modules/requests/request-history/request-history.controller.ts) → `department` | [RequestHistoryService](../../src/modules/requests/request-history/request-history.service.ts) |
 | GET | `/access-requests/{id}/events` | [requests/request-history/access-request-events.controller.ts](../../src/modules/requests/request-history/access-request-events.controller.ts) → `list` | [RequestEventsService](../../src/modules/requests/request-history/request-events.service.ts) |
 | GET | `/access-request-audit-flags` | [requests/request-history/request-audit-flags.controller.ts](../../src/modules/requests/request-history/request-audit-flags.controller.ts) → `list` | [RequestAuditFlagsService](../../src/modules/requests/request-history/request-audit-flags.service.ts) |
+| GET | `/invoice-tasks` | [requests/invoice-task-read/invoice-task.controller.ts](../../src/modules/requests/invoice-task-read/invoice-task.controller.ts) → `list` | [InvoiceTaskQueryService](../../src/modules/requests/invoice-task-read/invoice-task-query.service.ts) |
+| GET | `/invoice-tasks/{id}` | [requests/invoice-task-read/invoice-task.controller.ts](../../src/modules/requests/invoice-task-read/invoice-task.controller.ts) → `get` | [InvoiceTaskQueryService](../../src/modules/requests/invoice-task-read/invoice-task-query.service.ts) |
 | GET | `/onboarding-checklist` | [onboarding/onboarding.controller.ts](../../src/modules/onboarding/onboarding.controller.ts) → `get` | [OnboardingService](../../src/modules/onboarding/onboarding.service.ts) |
 | GET | `/policies` | [policies/reading/policy-reading.controller.ts](../../src/modules/policies/reading/policy-reading.controller.ts) → `list` | [PolicyReadingQueryService](../../src/modules/policies/reading/policy-reading-query.service.ts) |
 | GET | `/policies/{code}` | [policies/reading/policy-reading.controller.ts](../../src/modules/policies/reading/policy-reading.controller.ts) → `get` | [PolicyReadingQueryService](../../src/modules/policies/reading/policy-reading-query.service.ts) |
@@ -509,4 +511,4 @@ Find a route, open its controller, then the service it calls. Module of a file =
 | GET | `/dashboards/super-admin` | [dashboards/super-admin/super-admin-dashboard.controller.ts](../../src/modules/dashboards/super-admin/super-admin-dashboard.controller.ts) → `get` | [SuperAdminDashboardService](../../src/modules/dashboards/super-admin/super-admin-dashboard.service.ts) |
 | GET | `/reports/revocation-sla` | [dashboards/revocation-sla/revocation-sla.controller.ts](../../src/modules/dashboards/revocation-sla/revocation-sla.controller.ts) → `get` | [RevocationSlaQueryService](../../src/modules/dashboards/revocation-sla/revocation-sla-query.service.ts) |
 
-503 operations.
+505 operations.
