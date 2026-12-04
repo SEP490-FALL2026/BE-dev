@@ -95,5 +95,8 @@ Thay đoạn 2 của SPEC §5 và dòng R-16 bảng R-n:
 - Mọi lệnh Prisma/jest/seed cần DB chạy với biến đặt **ngay trên dòng lệnh**, **không mở/sửa `.env`** (LUẬT 9): vd
   `DATABASE_URL=postgresql://app:app@127.0.0.1:55441/software_license_management pnpm db:migrate:deploy` (đưa DB lên mức `origin/dev`), rồi 4 bước LUẬT 11 với cùng tiền tố.
   (`prisma.config.ts` nạp dotenv không ghi đè biến đã có; `app:app` là mặc định công khai của `compose.yaml`.)
-- Gặp **P3006** ở shadow DB ⟹ xem cách L3 đã làm (`D:/FPT/FALL2026/NOTE MD/logs-invoice-chat-C.txt` dòng 6: container riêng, chỉ sửa trên container của mình) hoặc `WAITING`.
+- Gặp **P3006** ở shadow DB (nguyên nhân: migration cũ `20261029100800_change_announcements_zone_and_yearly_counters` JOIN `"_prisma_migrations"` dòng 17, 27, 36; shadow DB tạo từ `template1` chưa có bảng này)
+  ⟹ cách L3 đã làm (`invoice-period-2026-12-04/PROGRESS-L3.md`): tạo bảng metadata **rỗng** trong `template1` của **container của mình**, không sửa migration cũ:
+  `docker compose -p <tv-a|tv-c|…> exec -T postgres psql -U app -d template1 -c 'CREATE TABLE IF NOT EXISTS "_prisma_migrations" (id VARCHAR(36) PRIMARY KEY NOT NULL, checksum VARCHAR(64) NOT NULL, finished_at TIMESTAMPTZ, migration_name VARCHAR(255) NOT NULL, logs TEXT, rolled_back_at TIMESTAMPTZ, started_at TIMESTAMPTZ NOT NULL DEFAULT now(), applied_steps_count INTEGER NOT NULL DEFAULT 0);'`
+  rồi chạy lại `--create-only`. Thư mục migration do lần lỗi tạo ra (chưa commit) thì xóa; `migration_lock.toml` bị đổi comment ⟹ `git checkout -- prisma/migrations/migration_lock.toml`. Vẫn lỗi ⟹ `WAITING` kèm nguyên văn lỗi.
 - Tắt container theo tên project của mình (`docker compose -p tv-a down`) — không đụng container của chat khác.
