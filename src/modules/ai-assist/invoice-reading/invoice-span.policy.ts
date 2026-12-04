@@ -4,6 +4,7 @@ import { Prisma } from '../../../generated/prisma/client';
 import { invoiceParsedV2Schema } from '../ai-service/ai-contract-v2.types';
 import { z } from 'zod';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
+import { hasExtraDescriptionTokens, isInvoiceContentToken } from './invoice-description-evidence.policy';
 
 type Parsed = z.output<typeof invoiceParsedV2Schema>;
 type Kind = 'text' | 'date' | 'number' | 'currency' | 'period';
@@ -399,21 +400,10 @@ const contentTokens = (text: string, sourceLine: string): string[] =>
   text
     .trim()
     .split(/\s+/u)
-    .filter(
-      (token) =>
-        token &&
-        !/^[\p{P}\p{S}]+$/u.test(token) &&
-        (currencyOf(token, '') === null ||
-          (/^[a-z]{3}$/u.test(token) &&
-            !new RegExp(`(?<![\\p{L}\\p{N}_])${token.toUpperCase()}(?![\\p{L}\\p{N}_])`, 'u').test(sourceLine))),
-    );
+    .filter((token) => isInvoiceContentToken(token, currencyOf(token, ''), sourceLine));
 
-function firstLineMoney(
-  line: Parsed['lines'][number],
-  source: string,
-  after: number,
-  sourceLine: string,
-): number | undefined {
+function firstLineMoney(line: Parsed['lines'][number], sourceLine: string, after: number): number | undefined {
+  const source = fold(sourceLine, true);
   const matches = (span: { text: string } | null) =>
     span?.text.trim()
       ? [...source.matchAll(numberPattern(span.text.trim()))].filter((match) => match.index >= after)
@@ -429,66 +419,22 @@ function firstLineMoney(
   return amounts[0]?.index ?? prices[0]?.index;
 }
 
-const INVOICE_UNIT_PHRASES = [
-  'người dùng',
-  'tháng',
-  'năm',
-  'gói',
-  'bộ',
-  'cái',
-  'tài khoản',
-  'giấy phép',
-  'user',
-  'users',
-  'seat',
-  'seats',
-  'license',
-  'licenses',
-  'month',
-  'months',
-  'year',
-  'years',
-  'hr',
-  'hrs',
-].map((phrase) => stripMarks(fold(phrase, true)).split(' '));
-
 function truncatedDescription(line: Parsed['lines'][number], sourceText: string, period: Field): boolean {
   if (!line.description) return false;
   const description = fold(line.description.text.trim(), true);
   if (!description) return false;
+  const quantityText = line.quantity?.text ?? null;
+  const periodText = period.status === 'VERIFIED' ? (line.period?.text ?? null) : null;
   return sourceText.split(/\r?\n/u).some((sourceLine) => {
     const source = fold(sourceLine, true);
     const start = source.indexOf(description);
     if (start < 0) return false;
     const end = start + description.length;
-    const firstMoney = firstLineMoney(line, source, end, sourceLine);
+    const firstMoney = firstLineMoney(line, sourceLine, end);
     if (firstMoney === undefined) return false;
     if (/[\p{L}\p{N}_]/u.test(source[start - 1] ?? '') || /[\p{L}\p{N}_]/u.test(source[end] ?? '')) return true;
     const gap = source.slice(end, firstMoney);
-    const tokens = contentTokens(gap, sourceLine);
-    const quantity = line.quantity ? tokens.indexOf(fold(line.quantity.text.trim(), true)) : -1;
-    const periodText = period.status === 'VERIFIED' && line.period ? fold(line.period.text.trim(), true) : '';
-    const isPeriod = (remaining: string[]) => remaining.join(' ') === periodText && gap.includes(periodText);
-    if (quantity >= 0) {
-      const multiplication = quantity === tokens.length - 2 && tokens.at(-1) === 'x';
-      tokens.splice(quantity, multiplication ? 2 : 1);
-    }
-    if (tokens.length > 0) {
-      if (isPeriod(tokens)) return false;
-      if (
-        quantity >= 0 &&
-        INVOICE_UNIT_PHRASES.some((phrase) =>
-          [quantity - phrase.length, quantity].some(
-            (start) =>
-              start >= 0 &&
-              phrase.every((word, offset) => stripMarks(tokens[start + offset] ?? '') === word) &&
-              isPeriod([...tokens.slice(0, start), ...tokens.slice(start + phrase.length)]),
-          ),
-        )
-      )
-        return false;
-    }
-    return tokens.length > 0;
+    return hasExtraDescriptionTokens(contentTokens(gap, sourceLine), quantityText, periodText, gap);
   });
 }
 
