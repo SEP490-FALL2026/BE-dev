@@ -164,6 +164,9 @@ export class PurchaseInvoiceSubscriptionLinkService {
   ): Promise<void> {
     const invoiced = await this.invoices.invoicedLinesForMonth(subscriptionId, serviceMonth, tx);
     if (subscriptionLineIds.length === 0) {
+      if (invoiced.wholePeriodInvoiced) {
+        throw new PurchaseInvoiceRefusedError('LINE_ALREADY_INVOICED', undefined, { lineIds: [] });
+      }
       if (invoiced.lineIds.size > 0) {
         throw new PurchaseInvoiceRefusedError('LINE_ALREADY_INVOICED', undefined, { lineIds: [...invoiced.lineIds] });
       }
