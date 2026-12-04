@@ -45,6 +45,13 @@ import { assembleRequestLinkFacts } from './purchase-invoice-lot.policy';
 
 export type { PoolExpectationFacts };
 
+function linkScopeOf(link: LinkFacts['link']) {
+  if (link.kind === 'REQUEST') return { requestId: link.requestId };
+  if (link.kind === 'LICENSE_LOT') return { licenseLotId: link.licenseLotId };
+
+  return { subscriptionId: link.subscriptionId };
+}
+
 /**
  * Reads a purchase invoice against the request or subscription it names (`PI-1`), returning planning facts without mutating state.
  */
@@ -391,13 +398,7 @@ export class PurchaseInvoicePlanService {
     tx?: DbTx,
   ): Promise<PurchaseInvoicePlan> {
     const serviceMonth = `${form.servicePeriodMonth}-01`;
-    const linkScope =
-      facts.link.kind === 'REQUEST'
-        ? { requestId: facts.link.requestId }
-        : facts.link.kind === 'LICENSE_LOT'
-          ? { licenseLotId: facts.link.licenseLotId }
-          : { subscriptionId: facts.link.subscriptionId };
-    const earlier = await this.invoices.earlierOf(linkScope, tx);
+    const earlier = await this.invoices.earlierOf(linkScopeOf(facts.link), tx);
     const period = labelOfPurchaseInvoice({
       link: facts.link.kind,
       hasSeatPurchase: facts.link.kind === 'SUBSCRIPTION' && facts.link.seatPurchaseId !== null,
@@ -433,7 +434,7 @@ export class PurchaseInvoicePlanService {
       commitment,
       unallocated,
       flags: flagsOfPurchaseInvoice({
-        outsideTerm: period.outsideTerm,
+        outsideTerm: period.outsideTerm || (facts.outsideTerm ?? false),
         overApproved: isOverApprovedInvoice({
           netMinor: money.netMinor,
           commitmentRemainingMinor: commitment?.remainingMinor ?? null,
