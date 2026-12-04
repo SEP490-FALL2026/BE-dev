@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -13,6 +13,7 @@ import { PurchaseInvoicePlanService } from './purchase-invoice-plan.service';
 import { PurchaseInvoiceRepo, type PurchaseInvoiceRow } from './purchase-invoice.repo';
 import type { PurchaseInvoicePlan } from './purchase-invoice.types';
 import { PurchaseInvoiceSubscriptionLinkService } from './subscription-link/purchase-invoice-subscription-link.service';
+import { InvoiceTaskReconcileService } from '../invoice-task/invoice-task-reconcile.service';
 
 /**
  * The IT Admin submits the invoice of a purchase and Finance is told (`PI-1`, `QĐ-111u`). The form is read against its request or subscription
@@ -31,6 +32,10 @@ const linkPersistenceFields = (link: PurchaseInvoicePlan['link']) => ({
 
 @Injectable()
 export class PurchaseInvoiceSubmissionService {
+  @Optional()
+  @Inject(InvoiceTaskReconcileService)
+  invoiceTasks?: InvoiceTaskReconcileService;
+
   constructor(
     private readonly runner: TransactionRunner,
     private readonly plans: PurchaseInvoicePlanService,
@@ -141,6 +146,7 @@ export class PurchaseInvoiceSubmissionService {
     }
     await this.record(tx, actor, row, plan);
     await this.tellFinance(tx, row);
+    await this.invoiceTasks?.afterInvoiceChanged(tx, row, actor);
 
     return row;
   }
