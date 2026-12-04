@@ -631,4 +631,78 @@ describe('PurchaseInvoiceMissingPeriodsQueryService (PI-2, QĐ-111x, R-30)', () 
       ).toEqual(['2026-11']);
     });
   });
+
+  describe('periodStates NOT_OWED rules (R-7, N-3, R54)', () => {
+    it('marks subscription keys NOT_OWED when off-grid after renewalDate change, < startDate, >= stopsAt, > endsOn, or missing', async () => {
+      const shifted = schedule({
+        subscriptionId: 's-shifted',
+        startDate: '2026-01-05',
+        renewalDate: '2026-12-15', // changed from 5th to 15th
+        autoRenew: true,
+      });
+      const nonRenewing = schedule({
+        subscriptionId: 's-stop',
+        startDate: '2026-01-05',
+        endDate: '2026-11-05',
+        renewalDate: null,
+        autoRenew: false,
+      });
+      const closedLines = schedule({
+        subscriptionId: 's-closed',
+        startDate: '2026-01-05',
+        renewalDate: '2026-12-05',
+        autoRenew: true,
+      });
+      const { service } = serviceIn({
+        schedules: [shifted, nonRenewing, closedLines],
+        subscriptionLines: {
+          's-closed': [{ id: 'l-1', ledgerOpenedOn: '2026-01-05', closedOn: '2026-10-31', closedReason: 'ENDED' }],
+        },
+        today: '2026-12-20',
+      });
+
+      const states = await service.periodStates([
+        { kind: 'SUBSCRIPTION', subjectId: 's-shifted', paymentDate: '2026-11-05' }, // off-grid
+        { kind: 'SUBSCRIPTION', subjectId: 's-shifted', paymentDate: '2026-11-15' }, // on-grid
+        { kind: 'SUBSCRIPTION', subjectId: 's-shifted', paymentDate: '2025-12-15' }, // < startDate
+        { kind: 'SUBSCRIPTION', subjectId: 's-stop', paymentDate: '2026-11-05' }, // >= stopsAt
+        { kind: 'SUBSCRIPTION', subjectId: 's-closed', paymentDate: '2026-11-05' }, // > endsOn
+        { kind: 'SUBSCRIPTION', subjectId: 's-missing', paymentDate: '2026-11-05' }, // missing
+        { kind: 'LICENSE_LOT', subjectId: 'lot-missing', paymentDate: '2026-11-05' }, // missing lot
+      ]);
+
+      expect(states.get('SUBSCRIPTION:s-shifted:2026-11-05')).toBe('NOT_OWED');
+      expect(states.get('SUBSCRIPTION:s-shifted:2026-11-15')).toBe('UNPAID');
+      expect(states.get('SUBSCRIPTION:s-shifted:2025-12-15')).toBe('NOT_OWED');
+      expect(states.get('SUBSCRIPTION:s-stop:2026-11-05')).toBe('NOT_OWED');
+      expect(states.get('SUBSCRIPTION:s-closed:2026-11-05')).toBe('NOT_OWED');
+      expect(states.get('SUBSCRIPTION:s-missing:2026-11-05')).toBe('NOT_OWED');
+      expect(states.get('LICENSE_LOT:lot-missing:2026-11-05')).toBe('NOT_OWED');
+    });
+
+    it('K1 N-3: NOT_OWED when request missing or readable lastDay < paymentDate, but UNPAID when seat already revoked (R54)', async () => {
+      const { service } = serviceIn({
+        grants: [
+          grant({ id: 'r-ended' }),
+          grant({ id: 'r-r54' }),
+        ],
+        seats: [
+          // r-ended has held seat ending 2026-12-09 (< paymentDate 2026-12-10)
+          seat('r-ended', { expectedEndDate: '2026-12-09' }),
+          // r-r54 has NO held seats (already revoked after paymentDate) -> lastDay unreadable -> NOT NOT_OWED!
+        ],
+        today: '2026-12-20',
+      });
+
+      const states = await service.periodStates([
+        { kind: 'REQUEST', subjectId: 'r-missing', paymentDate: '2026-12-10' },
+        { kind: 'REQUEST', subjectId: 'r-ended', paymentDate: '2026-12-10' },
+        { kind: 'REQUEST', subjectId: 'r-r54', paymentDate: '2026-11-10' },
+      ]);
+
+      expect(states.get('REQUEST:r-missing:2026-12-10')).toBe('NOT_OWED');
+      expect(states.get('REQUEST:r-ended:2026-12-10')).toBe('NOT_OWED');
+      expect(states.get('REQUEST:r-r54:2026-11-10')).toBe('UNPAID');
+    });
+  });
 });

@@ -255,6 +255,8 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
       const mapKey = invoicePeriodKeyOf(key);
       if (
         !sub ||
+        sub.kind !== 'TERM' ||
+        sub.status !== 'ACTIVE' ||
         sub.startDate === null ||
         (sub.billingCycle !== 'MONTHLY' && sub.billingCycle !== 'QUARTERLY' && sub.billingCycle !== 'ANNUAL')
       ) {
