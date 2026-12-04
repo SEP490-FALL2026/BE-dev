@@ -252,3 +252,8 @@ Mobile giữ 3 vai (Employee, trưởng phòng, Người duyệt chi); thêm ngh
 - **OQ-2 = A:** seed có 2 hồ sơ `NO_ASSIGNMENT`: ENG1 (dùng ChatGPT không ghế) + ITA2 (IT Admin là thành viên không ghế ⟹ IT khác quyết, báo Super Admin); bỏ dòng GitHub ENG2 để giữ tổng 2.
 - **OQ-3 = A:** hạn thu hồi MF-5 là tham số `GHOST_SEAT_REVOCATION_DUE_WORKING_DAYS` (mặc định 5).
 - **Mobile M-2 (Owner 04/12 khuya):** giữ tab "Chờ trình" + trình lại sau _Trả về_ trên mobile (vẫn từng Request một). Review mô tả mobile `948faa2`: 0 C · 5 I · 7 M — đang sửa.
+- Review SPEC 2.1 (`v2/REVIEW-SPEC-2.1-opus.md` — 1 C · 8 I · 17 M; điều phối tự kiểm R-1: `decision-transfer.service.ts` mở lại chỉ xóa `pausedAt`). **R-8 áp cả hai gói:** migration tạo bằng
+  `pnpm db:migrate:dev --create-only --name …` ⟹ đổi tên thư mục đúng mốc ⟹ `pnpm db:migrate:dev` ⟹ validate/generate (đã sửa PLAN hóa đơn kỳ 1.3a + 3 prompt).
+- **Người làm tool-vendor (Owner):** mở **chat mới** cho mỗi lane TV-B, TV-C, TV-S, TV-T (không dùng lại Neon 1/2 của gói hóa đơn kỳ); Bảo TV-A.
+- **R-15 (Owner):** giữ đóng `NO_ASSIGNMENT` "đã gỡ" qua đường hồ sơ ngoài quy trình có sẵn (chỉ làm bước đóng, FE nhãn "Đã gỡ khỏi workspace") **+ 2 luật chặn**: IT không tự đóng
+  hồ sơ ngoài quy trình về chính mình; Super Admin xem được hồ sơ ngoài quy trình. Gỡ sạch SBF-07a sau demo (gói deprecation). OQ-3 tên tham số chung `REVOCATION_DUE_WORKING_DAYS`.

@@ -1,22 +1,24 @@
-# PLAN 1.2 — Hóa đơn từng kỳ: 7 nhánh, 3 chat coder
+# PLAN 1.3 — Hóa đơn từng kỳ: 7 nhánh, 3 chat coder
 
 > **Lịch sử:** 1.0 (04/12 tối) — 5 lane. **1.1 (04/12 khuya)** — áp `REVIEW-SPEC-PLAN-opus.md` (R-1…R-25, bảng cuối file) + câu Owner (Q-2 = B, Q-6 = A, giữ 3 điểm SPEC tự thêm, R-20):
 > tách L1 ⟹ L1a/L1b (R-11), thiết kế lại seed theo `*LocalSeedFacadeModule` (R-1), gán chủ mọi file gate/test-support/mô tả (R-2, R-3, R-10), chuyển P-12/P-14 sang L5A để cân giờ.
 >
-> **1.2 (04/12 khuya)** — áp review lượt 2 (N-1…N-8, bảng cuối file) + giao **3 chat** (Owner): CHAT-A Neon 1 L2 → L5A → L5B; CHAT-B Neon 2 L1a → L1b; CHAT-C Codex L4 → L3 (prompt `PROMPT-CHAT-A-neon1.md`, `PROMPT-CHAT-B-neon2.md`, `PROMPT-CHAT-C-codex.md`).
+> **1.3a (04/12 khuya)** — cách tạo migration (từ review tool-vendor R-8): `--create-only` ⟹ đổi tên đúng mốc ⟹ áp ⟹ validate/generate (LUẬT CỨNG 11, T1a.1, T3.1).
+> **1.3 (04/12 khuya)** — áp review prompt PR-1…PR-8 (bảng cuối file); prompt 3 chat ghi SPEC/PLAN 1.3.
+> **1.2 (04/12 khuya)** — áp review lượt 2 (N-1…N-8, bảng cuối file) + giao **3 chat** (Owner): CHAT-A Neon 1 L2 → L5A → L5B; CHAT-B Neon 2 L1a → L1b; CHAT-C Codex **L3 → L4** (điều phối 04/12 khuya; prompt `PROMPT-CHAT-A-neon1.md`, `PROMPT-CHAT-B-neon2.md`, `PROMPT-CHAT-C-codex.md`).
 >
 > **Skill Preflight của người viết:** `superpowers:writing-plans`, `agent-skills:spec-driven-development`, `agent-skills:planning-and-task-breakdown`, `superpowers:verification-before-completion` (đọc đủ `SKILL.md`).
 > **Skill Preflight của coder mỗi lane (R-22, dán vào prompt):** `superpowers:executing-plans` (quy trình), `agent-skills:incremental-implementation` + `superpowers:test-driven-development` (chuyên đề),
 > skill repo `.claude/skills/be-quick-check` (mọi lane) và `.claude/skills/create-migration` (L1a, L3), kết thúc bằng `superpowers:verification-before-completion`.
 
-**Goal:** làm đủ SPEC 1.2 (`docs/reviews/invoice-period-2026-12-04/SPEC.md`) trước demo 07/12.
+**Goal:** làm đủ SPEC 1.3 (`docs/reviews/invoice-period-2026-12-04/SPEC.md`) trước demo 07/12.
 
 **Architecture:** một luật "kỳ có hóa đơn tính được" ở `requests/purchase-invoice` (L2) cho cả cờ và tác vụ; tác vụ là bảng `invoice_tasks` (L1a) do job giờ mở/đóng/mở lại và do lệnh gọi trong transaction nộp/trả
 (L1b); người nhận tính lúc đọc. Luật nộp (L5A), tiền (L3), K1/PDF (L4) độc lập. Seed (L5B) lùi ngày tạo thuê bao và mở tác vụ qua `*LocalSeedFacadeModule`, nộp/trả hóa đơn qua HTTP.
 
 **Tech Stack:** NestJS, Prisma, Zod DTO + OpenAPI, Jest; `pdf-lib 1.17.1` + `@pdf-lib/fontkit 1.1.1`; Noto Sans Regular (SIL OFL 1.1).
 
-**Spec:** `docs/reviews/invoice-period-2026-12-04/SPEC.md` (SPEC 1.2) — đọc kèm; PLAN chỉ nói ai làm file nào, interface, test.
+**Spec:** `docs/reviews/invoice-period-2026-12-04/SPEC.md` (SPEC 1.3) — đọc kèm; PLAN chỉ nói ai làm file nào, interface, test.
 
 ## Global Constraints
 
@@ -49,11 +51,11 @@
 | **L4** K1 + PDF | `feat/invoice-period-k1-pdf` | S5, S6 (gồm R-2 harness, R-10 chữ) | 10 | — | — |
 | **L5** luật nộp + seed (một coder) | **L5A** `feat/invoice-period-submit` rồi **L5B** `feat/invoice-period-seed` | L5A: S3.1, S3.2 · L5B: S7 | 3,5 + 6,5 = 10 | L5B: HĐ-3 (L1b), T5B.3 sau L1a/L1b/L2 merge | — |
 
-**Tổng: 60 giờ coder.** **Đường găng ≈ 17,5 giờ:** L2 (10 h) ⟹ merge + CI (1 h) ⟹ L1a T1a.7 (1 h) ⟹ merge + CI (1 h) ⟹ L1b T1b.6 (1 h) ⟹ merge + CI (1 h) ⟹ L5B T5B.3 (1,5 h) ⟹ CI (1 h).
+**Tổng: 60 giờ coder.** **Đường găng ≈ 23 giờ (qua CHAT-C):** L3 (11 h) ⟹ L4 (10 h) ⟹ rebase + CI + merge L4 (1 h) ⟹ L5B rebase + CI (1 h) ⟹ merge L5B. Nhánh phụ thuộc chức năng (không tính thứ tự merge của L4): L2 (10 h) ⟹ merge + CI (1 h) ⟹ L1a T1a.7 (1 h) ⟹ merge + CI (1 h) ⟹ L1b T1b.6 (1 h) ⟹ merge + CI (1 h) ⟹ L5B T5B.3 (1,5 h) ⟹ CI (1 h) ≈ 17,5 h. L5B **không** phụ thuộc chức năng vào L4: nếu L4 trễ, điều phối có thể merge L5B trước L4 (lúc đó L4 rebase sau).
 L1a T1a.1–T1a.6 (9,5 h) và L1b T1b.1–T1b.5 (7,5 h, cùng CHAT-B, bắt đầu sau L1a T1a.6) chạy song song với L2; L3, L4, L5A ngoài đường găng.
 
-**Thứ tự merge vào `dev` (điều phối/Owner làm):** L4 ⟹ L3 ⟹ L2 ⟹ L5A ⟹ L1a ⟹ L1b ⟹ L5B. Lane sau rebase lên `dev` mới, `pnpm openapi:export`, commit `openapi.json` của mình.
-Giữa L4 merge và L2 merge, Request K1 năm cũ (nếu có) lọt vào kỳ tháng — không có dữ liệu ở seed/dev, chấp nhận.
+**Thứ tự merge vào `dev` (điều phối/Owner làm — chốt 04/12 khuya):** L3 ⟹ L2 ⟹ L5A ⟹ L1a ⟹ L1b ⟹ L4 ⟹ L5B. Lane sau rebase lên `dev` mới, `pnpm openapi:export`, commit `openapi.json` của mình.
+L2 merge **trước** L4 ⟹ lúc L2 merge hằng số K1 vẫn là 9, sau L4 là 12: T2.5 loại gói K1 năm bằng `referenceCommitmentMonths = 12` nên đúng ở cả hai (HĐ-7).
 
 ## Điểm hợp đồng giữa lane
 
@@ -65,10 +67,15 @@ Giữa L4 merge và L2 merge, Request K1 năm cũ (nếu có) lọt vào kỳ th
 | HĐ-4 | L2 nội bộ | `PaymentScheduleFacts.endsOn: BusinessDate \| null`, `.invoicedLater: boolean` | — |
 | HĐ-5 | mọi lane | `openapi.json`: chỉ xuất lại sau rebase | — |
 | HĐ-6 | L3 ⟹ L1a | `test/gates/architecture-boundaries.gate-spec.ts` `PRISMA_MODEL_OWNER`: L3 thêm `SubscriptionLinePrice: 'catalog'`, L1a thêm `InvoiceTask: 'requests'` sau khi rebase | thêm dòng, không sửa dòng khác |
-| HĐ-7 | L4 ⟹ L2 | `K1_TERM_LIMIT_MONTHS` 9 ⟹ 12; T2.5 test cả 9 và 12 | — |
-| HĐ-8 | L1a ⟹ L1b | Commit "HĐ-8" = T1a.1 (model, migration, `InvoiceTaskRepo` gồm `countsForSubjects`, `invoice-task.types.ts`, **port `InvoicePeriodSource` + token** — chỉ interface) + T1a.2 (`nextState`, `isOverdue`) + T1a.3 (`InvoiceTaskRecipientService`), push trong ~4 h (N-1); L1a **export** `InvoiceTaskRepo`, `InvoiceTaskRecipientService` từ `RequestsModule` (T1a.6) để `RequestsHttpModule` dùng | L1b tách nhánh từ commit đó; khi L1a merge, L1b rebase lên `dev` |
+| HĐ-7 | L4 ↔ L2 | L4 đổi `K1_TERM_LIMIT_MONTHS` 9 ⟹ 12 nhưng merge **sau** L2 ⟹ T2.5 phải đúng với **cả** 9 (khi L2 merge) và 12 (sau L4); test cả hai | — |
+| HĐ-8 | L1a ⟹ L1b | Commit "HĐ-8" = T1a.1 (model, migration, `InvoiceTaskRepo` gồm `countsForSubjects`, `invoice-task.types.ts`, **port `InvoicePeriodSource` + token** — chỉ interface) + T1a.2 (`nextState`, `isOverdue`) + T1a.3 (`InvoiceTaskRecipientService`) + **2 mục audit `INVOICE_TASK.CLOSED`, `INVOICE_TASK.REOPENED`** cuối `audit-action-catalog-requests.types.ts` (PR-1), push trong ~4 h (N-1); L1a **export** `InvoiceTaskRepo`, `InvoiceTaskRecipientService` từ `RequestsModule` (T1a.6) để `RequestsHttpModule` dùng | L1b tách nhánh từ commit đó; khi L1a merge, L1b rebase lên `dev` |
 | HĐ-10 | L2, L5A ⟹ L1a | `src/modules/requests/requests.module.ts`: L2 (`purchase-invoice-coverage.repo.ts`) và L5A (`purchase-invoice-flags.service.ts` nếu tách) mỗi lane **một dòng provider thêm cuối** (N-2); trình tự L2 ⟹ L5A ⟹ L1a rebase giữ cả hai | thêm dòng |
 | HĐ-9 | L1b ⟹ L5B | `test/gates/module-graph.gate-spec.ts`: L1b thêm dòng `'RequestsLocalSeedFacadeModule: LocalDemoInvoiceTaskApi'`; L5B thêm `CatalogLocalSeedFacadeModule` (allowlist, danh sách "không mount ở API/worker", kiểm seed graph) | thêm dòng; L5B rebase sau L1b |
+
+**Rebase gặp xung đột (PR-3):** (1) `openapi.json` ⟹ `git checkout origin/dev -- openapi.json`, `git rebase --continue`; sau rebase `pnpm openapi:export` rồi commit `openapi.json`.
+  (2) File *thêm dòng cuối* (`requests.module.ts`, `test/gates/architecture-boundaries.gate-spec.ts`, `test/gates/module-graph.gate-spec.ts`, `src/modules/requests/README.md`, `notifications.types.ts`, `inbox.policy.ts`,
+  `notification-target.policy.ts`, `notification-texts-*.ts`, `audit-action-catalog-*.ts`, `openapi-example-manifest-redesign.ts`) ⟹ **giữ cả hai** khối dòng, không sửa dòng của bên kia.
+  (3) Xung đột khác ⟹ `git rebase --abort`, ghi `WAITING <lane> for conflict <file>` vào log và báo điều phối.
 
 **Xung đột văn bản (R-24):** hai nhánh cùng chèn cuối một danh sách (`notifications.types.ts`, `inbox.policy.ts`, `notification-target.policy.ts`, `openapi-example-manifest-redesign.ts`, gate) ⟹ người merge giải kiểu **giữ cả hai**;
 coder không tự rebase lên nhánh tool-vendor hay nhánh lane khác (trừ L1b từ commit T1a.1).
@@ -81,7 +88,7 @@ coder không tự rebase lên nhánh tool-vendor hay nhánh lane khác (trừ L1
 | L1b | `src/modules/requests/invoice-task/{invoice-task-reconcile.service,invoice-task-query.service,invoice-task.controller,invoice-task.dto,invoice-task.errors,invoice-task.http-errors,invoice-task.mapper}.ts` (+spec), `src/modules/requests/public/local-demo-invoice-task.api.ts` (+spec), `src/modules/requests/requests-local-seed-facade.module.ts`, `src/modules/requests/requests-http.module.ts`, `src/modules/requests/purchase-invoice/purchase-invoice-submission.service.ts` (+spec), `…/confirmation/purchase-invoice-confirmation.service.ts` (+spec), `src/modules/requests/public/requests-dashboard.api.ts`, `src/modules/dashboards/it-admin/*`, `src/app/messages/requests-success.messages.ts` (nếu gate `user-messages` đòi), `test/support/openapi-example-messages-invoice-task.ts`, `test/support/openapi-example-route-codes-invoice-task.ts` (mới), `test/support/openapi-example-manifest-redesign.ts` (2 dòng), `test/gates/module-graph.gate-spec.ts` (HĐ-9); **T1b.6** `requests.module.ts` (sau L1a merge) |
 | L2 | `src/modules/requests/purchase-invoice/purchase-invoice-missing-periods.policy.ts`, `…-missing-periods-query.service.ts`, `purchase-invoice.repo.ts` (chỉ `openServiceMonths`), `purchase-invoice-coverage.repo.ts` (mới), `src/modules/catalog/subscription/subscription.repo.ts`, `catalog/subscription/subscription-paid-term.repo.ts` (mới), `catalog/subscription/period/subscription-period.service.ts`, `catalog/public/subscription-period.types.ts`, `catalog/public/subscription-period.api.ts` (chú thích), `catalog/public/license-lot.api.ts`, `catalog/license-lot/license-lot.repo.ts`, `catalog/catalog.module.ts` (chỉ nếu repo mới cần provider — thêm cuối), `src/modules/requests/requests.module.ts` (**một dòng provider** — HĐ-10) — mỗi file kèm spec |
 | L3 | `prisma/models/catalog-line-prices.prisma` (mới), `prisma/migrations/20261227000100_subscription_line_prices/`, `src/modules/catalog/subscription-line/subscription-line.service.ts`, `subscription-line.repo.ts`, `catalog/subscription-line/ledger/seat-ledger.service.ts` (nếu `SeatLedgerApi` ủy quyền qua đây), `catalog/public/seat-ledger.api.ts`, `catalog/subscription-line/purchase/seat-purchase.policy.ts`, `src/modules/licensing/shared-pool/seat-purchase-invoice-due.service.ts`, `src/modules/requests/purchase-invoice/pool-expectation/purchase-invoice-pool-expectation.policy.ts` + `.service.ts`, `src/modules/budgets/shared-pool-line/shared-pool-line-facts.service.ts`, `shared-pool-line/line-month-price.ts` (mới), `src/modules/budgets/budget-view/budget-table-view.service.ts`, `src/modules/budgets/budget/budget.dto.ts`, `test/gates/architecture-boundaries.gate-spec.ts` (HĐ-6) — mỗi file kèm spec |
-| L4 | `src/core/term-limit.ts` (+spec), `src/app/messages/requests-need.messages.ts`, `src/app/messages/policies.messages.ts`, `src/modules/requests/access-request/{access-request.errors,access-request.dto}.ts`, `src/modules/requests/request-submission/access-requests.controller.ts`, `src/modules/requests/draft/request-drafts.controller.ts`, `requests/…/proposals.controller.ts`, `requests/…/renewal-request.dto.ts`, `requests/…/renewal-requests.controller.ts`, `requests/…/spend-submission.controller.ts`, `requests/…/assessment-term-fit.service.ts`, `requests/…/assessment.errors.ts` (đường dẫn đầy đủ theo grep "1 to 9" — chỉ sửa chữ), `src/modules/requests/README.md` (chỉ hai dòng 1–9; L4 merge trước, L1a thêm dòng capability khi rebase), spec assert `maxMonths: 9` (`access-request.policy.spec.ts`, `request-ticket-precheck.service.spec.ts`, `request-facts.service.spec.ts`), `test/integration/**/{access-request-new-software,proposal-case-b,request-amount-term}.integration-spec.ts`, `test/support/request-ticket-harness.ts`, `test/support/builders/catalog.builder.ts`, `src/cli/seed/fixture/demo-fixture.types.ts` (chú thích), `src/modules/catalog/plan/{plan.dto,plan.policy,plan.service,plan.errors,plan.http-errors}.ts` (+spec), `test/support/openapi-example-route-codes-catalog.ts`, `src/modules/policies/reading/*`, `src/infrastructure/pdf/**` (mới), `nest-cli.json` |
+| L4 | `src/core/term-limit.ts` (+spec), `src/app/messages/requests-need.messages.ts`, `src/app/messages/policies.messages.ts`, `src/modules/requests/access-request/{access-request.errors,access-request.dto}.ts`, `src/modules/requests/request-submission/access-requests.controller.ts`, `src/modules/requests/draft/request-drafts.controller.ts`, `requests/…/proposals.controller.ts`, `requests/…/renewal-request.dto.ts`, `requests/…/renewal-requests.controller.ts`, `requests/…/spend-submission.controller.ts`, `requests/…/assessment-term-fit.service.ts`, `requests/…/assessment.errors.ts` (đường dẫn đầy đủ theo grep "1 to 9" — chỉ sửa chữ), `src/modules/requests/README.md` (chỉ hai dòng 1–9; L4 merge **sau** L1a — rebase giữ dòng capability của L1a), spec assert `maxMonths: 9` (`access-request.policy.spec.ts`, `request-ticket-precheck.service.spec.ts`, `request-facts.service.spec.ts`), `test/integration/**/{access-request-new-software,proposal-case-b,request-amount-term}.integration-spec.ts`, `test/support/request-ticket-harness.ts`, `test/support/builders/catalog.builder.ts`, `src/cli/seed/fixture/demo-fixture.types.ts` (chú thích), `src/modules/catalog/plan/{plan.dto,plan.policy,plan.service,plan.errors,plan.http-errors}.ts` (+spec), `test/support/openapi-example-route-codes-catalog.ts`, `src/modules/policies/reading/*`, `src/infrastructure/pdf/**` (mới), `nest-cli.json` |
 | L5A | `src/modules/requests/purchase-invoice/subscription-link/purchase-invoice-subscription-link.service.ts`, `labels/purchase-invoice-labels.policy.ts`, `purchase-invoice.types.ts`, `purchase-invoice-plan.service.ts` (+ `purchase-invoice-flags.service.ts` mới nếu cần tách), `purchase-invoice.dto.ts` (mô tả cờ), `purchase-invoices.controller.ts` (mô tả 422) — mỗi file kèm spec (gồm ca "F-9" của `purchase-invoice-plan.service.spec.ts`); `src/modules/requests/requests.module.ts` (một dòng provider nếu tách `purchase-invoice-flags.service.ts` — HĐ-10) |
 | L5B | `src/modules/catalog/catalog-local-seed-facade.module.ts` (mới), `catalog/public/local-demo-subscription.api.ts` (mới), `catalog/subscription/local-demo/subscription-backdate.repo.ts` (mới), `src/modules/installation/seed/seed-cli.module.ts`, `src/modules/installation/public/demo-accounts.api.ts` (+spec), `installation/…/demo-accounts.errors.ts` (nơi có `DemoPlacementNotBackdatableError`), `src/cli/seed/{seed.command,seed-run,demo-run.types,seed-steps}.ts`, `src/cli/seed/steps/demo-invoice-period.steps.ts` (+spec, mới), `src/cli/seed/fixture/shared-demo-v5/invoice-period.ts` (mới), `src/cli/seed/fixture/shared-demo-v5/README.md` (thêm mục cuối), `test/integration/installation/seed-rerun.integration-spec.ts`, `src/modules/audit/action-catalog/audit-action-catalog-core.types.ts` (thêm cuối), `test/gates/module-graph.gate-spec.ts` (HĐ-9) |
 
@@ -90,17 +97,18 @@ coder không tự rebase lên nhánh tool-vendor hay nhánh lane khác (trừ L1
 
 ## LUẬT CỨNG (mọi lane — dán vào đầu prompt coder)
 
-1. Chỉ làm đúng SPEC 1.2 phần của lane. Phải đổi hành vi ngoài SPEC ⟹ **không** làm, ghi `D-n` vào `docs/reviews/invoice-period-2026-12-04/PROGRESS-<lane>.md`.
+1. Chỉ làm đúng SPEC 1.3 phần của lane. Phải đổi hành vi ngoài SPEC ⟹ **không** làm, ghi `D-n` vào `docs/reviews/invoice-period-2026-12-04/PROGRESS-<lane>.md`.
 2. Refactor/tách file giữ **mọi** kiểm tra cũ (quyền, khóa, mã lỗi, audit, thứ tự khóa).
 3. Mỗi file `.ts` sửa/tạo có spec cạnh file; test lỗi **assert mã lỗi**, test tiền **assert số đồng**.
-4. Không nới test, gate, manifest, `eslint-suppressions.json`, coverage; không `skip`/`only`. Spec cũ đổi kỳ vọng chỉ khi SPEC đổi luật (ghi D-n kèm tên test).
+4. Không nới test, gate, manifest, `eslint-suppressions.json`, coverage; không `skip`/`only`. Thêm mục cho model/route/mã/facade **mới** theo task (`PRISMA_MODEL_OWNER`, allowlist `module-graph`, `openapi-example-*`) là **bắt buộc**; cấm là bỏ kiểm, thêm ngoại lệ, suppress, hạ ngưỡng (PR-4). Spec cũ đổi kỳ vọng chỉ khi SPEC đổi luật (ghi D-n kèm tên test).
 5. Chỉ kiểm nhanh theo `.claude/skills/be-quick-check` (typecheck, lint, arch, rules, gates, openapi drift, jest từng file). **Không** `pnpm check`/full/integration trên máy; full CI trên GitHub **sau commit cuối**:
    `gh workflow run ci.yml --ref <nhánh>`. Không tuyên bố full suite xanh.
 6. Push **nhánh của lane**; **không** PR, **không** push `dev`/`main`, không merge lane khác (ngoại lệ: L1b tách từ commit HĐ-8 của L1a; rebase lên `origin/dev` khi điều phối báo).
 7. Commit message tiếng Anh, không ghi tên AI/attribution.
 8. Chạy không người: chỗ mơ hồ ⟹ phương án **an toàn nhất**, ghi `OVERNIGHT-DECISIONS-<lane>.md`.
-9. Không `git stash` qua worktree; mỗi lane một worktree. Tắt tiến trình theo **PID**.
+9. Không `git stash` qua worktree; mỗi lane một worktree. Tắt tiến trình theo **PID**. Được chép `.env` của repo BE chính vào worktree của lane — **không** mở/in nội dung, **không** commit (kiểm `git check-ignore .env` trước khi commit).
 10. Không sửa tay `openapi.json`, `dist/`, `src/generated/`, `pnpm-lock.yaml`; không thêm dependency.
+11. Migration **chỉ** theo 4 bước: (1) `pnpm db:migrate:dev --create-only --name <tên>`; (2) đổi tên thư mục vừa tạo thành **đúng mốc PLAN** (L3 `20261227000100_subscription_line_prices`, L1a `20261227000200_invoice_tasks`) **trước khi áp**; (3) `pnpm db:migrate:dev` để áp; (4) `pnpm prisma:validate` + `pnpm prisma:generate`. Lý do: `prisma migrate dev` đặt tên theo giờ thật (`20261204…`) đứng trước migration cuối trên dev `20261225000400` ⟹ gate thứ tự đỏ; đổi tên **sau** khi đã áp làm lệch `_prisma_migrations` của DB local. Chỉ trên DB local loopback; **cấm** `prisma migrate reset`, `prisma db push`, hay trỏ vào DB không phải Docker local của chính coder; nghi DB không phải local ⟹ dừng (thao tác dữ liệu phá hủy — PR-8).
 
 ## Checkpoint
 
@@ -108,10 +116,11 @@ coder không tự rebase lên nhánh tool-vendor hay nhánh lane khác (trừ L1
 | --- | --- | --- |
 | C-L1a0 | L1a xong T1a.1–T1a.3 + port (~4 h) | push commit HĐ-8 (L1b tách từ đây khi CHAT-B sang L1b) |
 | C-L2a | L2 xong T2.1 (~4 h) | push; điều phối đối chiếu HĐ-1 với port L1a |
-| C-merge-1 | L4, L3 xong | be-quick-check + CI xanh ⟹ merge L4, L3 |
+| C-merge-1 | L3 xong | be-quick-check + CI xanh ⟹ merge L3 |
 | C-merge-2 | L2, L5A xong | CI xanh ⟹ merge L2, L5A ⟹ báo L1a rebase |
 | C-merge-3 | L1a T1a.7 | CI xanh ⟹ merge ⟹ báo L1b rebase |
-| C-merge-4 | L1b T1b.6 | CI xanh ⟹ merge ⟹ báo L5B rebase |
+| C-merge-4 | L1b T1b.6 | CI xanh ⟹ merge ⟹ báo L4 rebase |
+| C-merge-5 | L4 rebase lên `dev` (có L3, L2, L5A, L1a, L1b) | `pnpm openapi:export`, quick check, CI xanh ⟹ merge ⟹ báo L5B rebase |
 | C-final | L5B T5B.3 | CI xanh (gồm `seed-rerun`, `module-graph`); `seed:reset` trên dev, khởi động lại API, chờ lượt quét đầu; AC-7.1 bằng `GET /invoice-tasks` (Finance); AC-4.2b so số W9 trước/sau |
 
 ---
@@ -120,7 +129,7 @@ coder không tự rebase lên nhánh tool-vendor hay nhánh lane khác (trừ L1
 
 ### Task T1a.1: Model, migration, repo, port (S, 2 h) — push cùng T1a.2–T1a.3 (C-L1a0, HĐ-8)
 
-**Files:** `prisma/models/requests-invoice-tasks.prisma`; migration (SQL SPEC S1.2, tạo bằng `pnpm db:migrate:dev --name invoice_tasks` rồi đổi thư mục đúng mốc); `invoice-task.repo.ts` (+spec), `invoice-task.types.ts`.
+**Files:** `prisma/models/requests-invoice-tasks.prisma`; migration `20261227000200_invoice_tasks` (SQL SPEC S1.2, tạo theo LUẬT CỨNG 11: `--create-only --name invoice_tasks` ⟹ đổi tên thư mục ⟹ `pnpm db:migrate:dev` ⟹ validate/generate); `invoice-task.repo.ts` (+spec), `invoice-task.types.ts`.
 
 **Produces:**
 
@@ -156,7 +165,7 @@ InvoiceTaskRepo.page(filter: { subjects: { kind; id }[] | null; state?; overdueO
 
 ### Task T1a.4: Mã thông báo + audit catalog + chủ model (S, 1,5 h)
 
-**Files:** 4 file notifications (thêm **cuối**, chữ vi/en theo giọng `STOCK_IDLE_TASK_*`), `audit-action-catalog-requests.types.ts` (cuối), `architecture-boundaries.gate-spec.ts` (`InvoiceTask: 'requests'` — HĐ-6; nếu L3 chưa merge, thêm dòng mình, người merge giải).
+**Files:** 4 file notifications (thêm **cuối**, chữ vi/en theo giọng `STOCK_IDLE_TASK_*`), `audit-action-catalog-requests.types.ts` (cuối — **chỉ** `INVOICE_TASK.OPENED`; `CLOSED`/`REOPENED` đã ở commit HĐ-8), `architecture-boundaries.gate-spec.ts` (`InvoiceTask: 'requests'` — HĐ-6; nếu L3 chưa merge, thêm dòng mình, người merge giải).
 
 - [ ] Chạy `notification-text.*.spec.ts`, `audit-action-catalog.policy.spec.ts`, `pnpm test:gates`. - [ ] commit.
 
@@ -232,7 +241,7 @@ InvoiceTaskRepo.page(filter: { subjects: { kind; id }[] | null; state?; overdueO
 **Files:** `purchase-invoice-missing-periods.policy.ts`, `…-missing-periods-query.service.ts`, `purchase-invoice.repo.ts` (`openServiceMonths` bỏ lần mua seat), `purchase-invoice-coverage.repo.ts` (mới) — kèm spec.
 **Produces:** HĐ-1 (SPEC S1.3); `periodCoverage(input: { months: string[]; invoices: { serviceMonth: string; subscriptionLineIds: string[] }[]; liveLineIds: string[] }): boolean` (thuần).
 
-- [ ] Spec bảng S2.1 (`COVERED`); `missing()` giữ mọi ca cũ (fixture thêm `endsOn: null`, `invoicedLater: false`) và = `unpaidPeriods()` lọc phạm vi + quá hạn. - [ ] **push**, commit.
+- [ ] Spec bảng S2.1 (`COVERED`); `missing()` giữ mọi ca cũ (fixture thêm `endsOn: null`, `invoicedLater: false`) và = `unpaidPeriods()` lọc phạm vi + quá hạn; giữ `MissingInvoicePeriod` như cũ, kiểu trung gian đặt trong query service, được **thêm** trường vào `UnpaidInvoicePeriod` (không bớt/đổi trường HĐ-1), **không** sửa `purchase-invoice.types.ts` (PR-6). - [ ] **push**, commit.
 
 ### Task T2.2: F-4 — `endsOn` (S, 2 h)
 
@@ -264,9 +273,9 @@ InvoiceTaskRepo.page(filter: { subjects: { kind; id }[] | null; state?; overdueO
 
 ### Task T3.1: I-1 giá dòng theo tháng (M, 5 h)
 
-**Files:** `prisma/models/catalog-line-prices.prisma`, migration `20261227000100_subscription_line_prices` (SPEC S4.1, không FK), `subscription-line.repo.ts` (`pricesOfMonth`, `recordPriceChange`), `subscription-line.service.ts`, `seat-ledger.api.ts` (`pricesOfMonth(lineIds, month, tx?): Promise<Map<string, bigint>>` — R-12), `shared-pool-line-facts.service.ts`, `shared-pool-line/line-month-price.ts`, `architecture-boundaries.gate-spec.ts` (HĐ-6) — kèm spec.
+**Files:** `prisma/models/catalog-line-prices.prisma`, migration `20261227000100_subscription_line_prices` (SPEC S4.1, không FK; tạo theo LUẬT CỨNG 11: `--create-only --name subscription_line_prices` ⟹ đổi tên thư mục ⟹ `pnpm db:migrate:dev` ⟹ validate/generate), `subscription-line.repo.ts` (`pricesOfMonth`, `recordPriceChange`), `subscription-line.service.ts`, `seat-ledger.api.ts` (`pricesOfMonth(lineIds, month, tx?): Promise<Map<string, bigint>>` — R-12), `shared-pool-line-facts.service.ts`, `shared-pool-line/line-month-price.ts`, `architecture-boundaries.gate-spec.ts` (HĐ-6) — kèm spec.
 
-- [ ] Spec số SPEC S4.1 (gồm giá 0 ⟹ **assert `VALIDATION_ERROR`**; audit `after.effectiveMonth`); sửa kỳ vọng `shared-pool-line-facts*.spec.ts` chỉ phần nạp giá. - [ ] `pnpm prisma:validate`, jest, commit.
+- [ ] Spec số SPEC S4.1 (gồm giá 0 được ghi lịch sử, CHECK `>= 0` — PR-2; audit `after.effectiveMonth`); sửa kỳ vọng `shared-pool-line-facts*.spec.ts` chỉ phần nạp giá. - [ ] `pnpm prisma:validate`, jest, commit.
 
 ### Task T3.2: I-2 (S, 2 h)
 
@@ -292,7 +301,7 @@ InvoiceTaskRepo.page(filter: { subjects: { kind; id }[] | null; state?; overdueO
 
 ### Task T4.1: K1 1–12 tháng + chữ (S, 2,5 h)
 
-- [ ] `K1_TERM_LIMIT_MONTHS = 12`; `term-limit.spec.ts` (12 ⟹ null, 13 ⟹ `TERM_MONTHS_OUT_OF_RANGE`); sửa mọi chữ "1 to 9"/"1–9" ở danh sách SPEC S6 K-3 (grep lại toàn `src`, ghi danh sách vào PROGRESS);
+- [ ] `K1_TERM_LIMIT_MONTHS = 12`; `term-limit.spec.ts` (12 ⟹ null, 13 ⟹ `TERM_MONTHS_OUT_OF_RANGE`); sửa mọi chữ "1 to 9"/"1–9" ở danh sách SPEC S6 K-3 (`git grep -n -E "1 to 9|1–9|from 1 to 9|1-9 (tháng|months)" -- src test` — PR-5, ghi danh sách vào PROGRESS);
   đổi `maxMonths: 9` ⟹ 12 ở 3 unit spec + 3 integration spec (D-n). - [ ] openapi export (nhiều operation đổi mô tả — ghi PROGRESS), commit.
 
 ### Task T4.2: Bỏ K1 năm mới + harness (S, 2 h)
@@ -334,7 +343,7 @@ InvoiceTaskRepo.page(filter: { subjects: { kind; id }[] | null; state?; overdueO
 
 **Files:** `fixture/shared-demo-v5/invoice-period.ts` (Canva, Adobe, Jira; 80 ngày; vai trò P2/P3 SPEC S7.3), `steps/demo-invoice-period.steps.ts` (+spec), `demo-run.types.ts` (`backdateSubscription`, `invoiceTasks?` — HĐ-3), `seed-run.ts`, `seed.command.ts`, `seed-steps.ts` (sau `demo.purchase-invoices`, thêm cuối).
 
-- [ ] Spec S7.4 (D0 07/12, 15/12, 28/12 ⟹ cùng tập vai trò; 15/02 ⟹ `partial`; `plan` không ghi; chạy lại ⟹ `present`). Khóa kỳ lấy từ `GET /purchase-invoices/missing-periods`, không tự tính; `open` trả `false` ⟹ đã có, đi tiếp (N-5).
+- [ ] Spec S7.4 (D0 07/12, 15/12, 28/12 ⟹ cùng tập vai trò; 15/02 ⟹ `partial`; `plan` không ghi; chạy lại ⟹ `present`). Khóa kỳ lấy từ `GET /purchase-invoices/missing-periods`, không tự tính; `createdAt` để quyết `present` đọc bằng `GET /subscriptions/:id` (wire đã có — PR-7), không thêm API; `open` trả `false` ⟹ đã có, đi tiếp (N-5).
 - [ ] Hóa đơn nộp qua HTTP (helper PDF sẵn có, chỉ import); Finance trả lại qua `POST /purchase-invoices/:id/return`. Không gọi route usage. - [ ] commit.
 
 ### Task T5B.3: Chạy thật + khóa số (S, 1,5 h) — sau L1a, L1b, L2 merge
@@ -347,9 +356,9 @@ InvoiceTaskRepo.page(filter: { subjects: { kind; id }[] | null; state?; overdueO
 
 ## Self-review (đã chạy)
 
-- **Phủ SPEC 1.2:** S1 ⟹ T1a.1–T1a.7, T1b.1–T1b.6; S2 ⟹ T2.1–T2.6; S3.1/S3.2 ⟹ T5A.1/T5A.2; S3.3 ⟹ T3.4; S4 ⟹ T3.1–T3.3; S5 ⟹ T4.3; S6 ⟹ T4.1–T4.2; S7 ⟹ T5B.1–T5B.3; §8 tài liệu: không thuộc lane code.
+- **Phủ SPEC 1.3:** S1 ⟹ T1a.1–T1a.7, T1b.1–T1b.6; S2 ⟹ T2.1–T2.6; S3.1/S3.2 ⟹ T5A.1/T5A.2; S3.3 ⟹ T3.4; S4 ⟹ T3.1–T3.3; S5 ⟹ T4.3; S6 ⟹ T4.1–T4.2; S7 ⟹ T5B.1–T5B.3; §8 tài liệu: không thuộc lane code.
 - **Chữ ký khớp:** HĐ-1 (S1.3) ở T1a.5/T2.1/T2.6; `afterInvoiceChanged(tx, row, actor)` ở HĐ-2/T1b.1; `LocalDemoInvoiceTaskApi.open` ở HĐ-3/T1b.5/T5B.2; `endsOn`/`invoicedLater` ở HĐ-4/T2.2/T2.3.
-- **File chung:** chỉ các file ghi ở HĐ-5, HĐ-6, HĐ-9, `requests.module.ts` (L1a rồi L1b T1b.6), `requests/README.md` (L4 rồi L1a, khi rebase) — đều thêm dòng/tuần tự.
+- **File chung:** chỉ các file ghi ở HĐ-5, HĐ-6, HĐ-9, `requests.module.ts` (L1a rồi L1b T1b.6), `requests/README.md` (L1a rồi L4, khi rebase) — đều thêm dòng/tuần tự.
 
 ---
 
@@ -397,3 +406,16 @@ InvoiceTaskRepo.page(filter: { subjects: { kind; id }[] | null; state?; overdueO
 | N-6 | M | **Sửa:** SPEC S7.2 — Adobe P3, Canva P2 nhận `OVERDUE` |
 | N-7 | M | **Sửa:** đường dẫn `request-submission/access-requests.controller.ts`, `draft/request-drafts.controller.ts` ở sở hữu L4 |
 | N-8 | M | **Sửa (điều phối quyết):** tool-vendor dùng `20261228*`; gói này giữ `20261227*` (Global, SPEC header) |
+
+## Đối chiếu review prompt (PR-n ⟹ đã sửa ở đâu)
+
+| PR | Mức | Xử lý |
+| --- | --- | --- |
+| PR-1 | I | **Sửa:** HĐ-8 thêm 2 mục audit `INVOICE_TASK.CLOSED`/`REOPENED`; T1a.4 chỉ `OPENED`; SPEC S1.6; prompt CHAT-B (L1b gọi literal, không helper `action: string`, `test:gates` xanh; bỏ câu "typecheck đòi") |
+| PR-2 | I | **Sửa:** SPEC S4.1 CHECK `>= 0`, giá 0 ghi lịch sử; T3.1; prompt CHAT-C |
+| PR-3 | I | **Sửa:** cách giải xung đột khi tự rebase (mục "Rebase gặp xung đột" ở PLAN + §2 cả 3 prompt); CHAT-B T1a.7 giữ dòng provider HĐ-10 |
+| PR-4 | M | **Sửa:** LUẬT CỨNG 4 (PLAN + 3 prompt) |
+| PR-5 | M | **Sửa:** T4.1 dùng `git grep -n -E` (PLAN + CHAT-C) |
+| PR-6 | M | **Sửa:** T2.1 giữ `MissingInvoicePeriod`, không sửa `purchase-invoice.types.ts` (PLAN + CHAT-A) |
+| PR-7 | M | **Sửa:** T5B.2 đọc `createdAt` qua `GET /subscriptions/:id` (PLAN + CHAT-A) |
+| PR-8 | M | **Sửa:** LUẬT CỨNG 11 (PLAN + 3 prompt); AC migration T1a.1/T3.1 chỉ `pnpm db:migrate:dev` |

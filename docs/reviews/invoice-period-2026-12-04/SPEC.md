@@ -1,4 +1,4 @@
-# SPEC 1.2 — Hóa đơn từng kỳ: tác vụ nộp hóa đơn (K2 · K1 · K4), sửa cờ kỳ, luật K1, ba sửa tiền, PDF chính sách, seed
+# SPEC 1.3 — Hóa đơn từng kỳ: tác vụ nộp hóa đơn (K2 · K1 · K4), sửa cờ kỳ, luật K1, ba sửa tiền, PDF chính sách, seed
 
 > **Skill Preflight (đã đọc đủ `SKILL.md` trong lượt này):** `superpowers:writing-plans` (khung PLAN: file sở hữu, interface giữa task, review focus),
 > `agent-skills:spec-driven-development` (mục tiêu, hành vi đúng, contract, ranh giới, AC đo được, câu hỏi mở), `agent-skills:planning-and-task-breakdown`
@@ -9,6 +9,7 @@
 > `coordinator-2026-12-04b/DECISIONS.md` mục *SPEC 1.0 hóa đơn kỳ — câu Owner*: Q-1 = A, **Q-2 = B**, Q-3 = sau demo, Q-4 = A, Q-5 = A, **Q-6 = A**, Q-7 = A, Q-8 = A; Owner **giữ** ba điểm
 > SPEC tự thêm (2 ô dashboard IT; Finance + Super Admin đọc mọi tác vụ; bị trả lại ⟹ mở lại, không gửi lại thông báo mở); thêm R-20.
 >
+> **1.3 (04/12 khuya)** — áp review prompt (`REVIEW-SPEC-PLAN-opus.md` mục *Review prompt*, PR-1…PR-8): audit `INVOICE_TASK.CLOSED`/`REOPENED` vào commit HĐ-8, gọi literal (PR-1); giá lịch sử dòng cho phép 0 như bảng dòng (PR-2, S4.1); các PR khác ở PLAN/prompt.
 > **1.2 (04/12 khuya)** — áp review lượt 2 (`REVIEW-SPEC-PLAN-opus.md` mục *Lượt 2*, N-1…N-8): K1 `NOT_OWED` chỉ khi Request mất hoặc `lastDay` đọc được < ngày thanh toán (N-3); cửa sổ ngày nghỉ theo tham số (N-4); seed `open` trả `false` là đã có (N-5); chữ thông báo seed (N-6); HĐ-8/N-1, N-2, N-7 ở PLAN; migration tool-vendor đổi sang `20261228*` (N-8, quyết định điều phối).
 >
 > **Gốc code:** `origin/dev` `a179d5670` (= `origin/main` `86d075778` về code). **Neo theo tên** (hàm, khóa, mục); số dòng chỉ để tham khảo.
@@ -20,7 +21,7 @@
 | Mục | Giá trị |
 | --- | --- |
 | Phạm vi | S1–S7. **Không** thêm gì ngoài các quyết định đã dẫn. Sau demo: §9 |
-| Nhánh | 7 nhánh (PLAN 1.2): L1a, L1b, L2, L3, L4, L5A, L5B; giao cho 3 chat (A: L2 → L5A → L5B; B: L1a → L1b; C: L4 → L3); L1b tách từ commit HĐ-8 của L1a (T1a.1–T1a.3 + port) — ngoại lệ duy nhất |
+| Nhánh | 7 nhánh (PLAN 1.3): L1a, L1b, L2, L3, L4, L5A, L5B; giao cho 3 chat (A: L2 → L5A → L5B; B: L1a → L1b; C: L3 → L4; merge L3 → L2 → L5A → L1a → L1b → L4 → L5B); L1b tách từ commit HĐ-8 của L1a (T1a.1–T1a.3 + port) — ngoại lệ duy nhất |
 | Migration | Mốc theo **thứ tự merge** (R-16): L3 `20261227000100_subscription_line_prices`, L1a `20261227000200_invoice_tasks`; tool-vendor **đổi sang `20261228*`** (N-8, điều phối quyết — luôn sau `20261227000200`). Model mới ở **file riêng** `prisma/models/catalog-line-prices.prisma`, `prisma/models/requests-invoice-tasks.prisma` (tiền lệ `budgets-stock.prisma`) |
 | Hạn | Code 05/12, merge + seed 06/12, `seed:reset` sáng 07/12 |
 | Câu hỏi | §10 — đã chốt hết Q-1…Q-8; còn Q-9 (seed tháng 1–3) |
@@ -144,7 +145,7 @@ Lỗi: `INVOICE_TASK.NOT_FOUND` (404), `VALIDATION_ERROR` (422), `AUTHORIZATION.
 - **L1a** — mã thông báo mới (thêm **cuối** `notifications.types.ts`, `inbox.policy.ts`, `notification-target.policy.ts`, `notification-texts-subscription.types.ts`):
   `INVOICE_TASK_OPENED` (`taskId, subjectKind, subjectId, paymentDate, dueOn`; eventKey `invoiceTaskOpened:<id>`), `INVOICE_TASK_OVERDUE` (cùng params; `invoiceTaskOverdue:<id>`),
   `INVOICE_TASK_UNASSIGNED` → Super Admin (`taskId, subjectKind, subjectId, dueOn`; `invoiceTaskUnassigned:<id>`). Đích `invoiceTaskGet { id: taskId }`.
-  Audit (cuối `audit-action-catalog-requests.types.ts`): `INVOICE_TASK.OPENED`, `INVOICE_TASK.CLOSED` (after `closedReason`, `purchaseInvoiceId?`), `INVOICE_TASK.REOPENED` (after `purchaseInvoiceId`); `resourceType` `INVOICE_TASK`; actor `SYSTEM` ở lượt quét.
+  Audit (cuối `audit-action-catalog-requests.types.ts`): `INVOICE_TASK.CLOSED` (after `closedReason`, `purchaseInvoiceId?`), `INVOICE_TASK.REOPENED` (after `purchaseInvoiceId`) — thêm ở **commit HĐ-8** (writer: reconcile của L1b + sweep); `INVOICE_TASK.OPENED` thêm ở T1a.4 (writer: sweep); `resourceType` `INVOICE_TASK`; actor `SYSTEM` ở lượt quét. Mọi chỗ ghi dùng **chuỗi action literal**, không helper `action: string` (gate danh mục audit — PR-1).
 - **L1b** — dashboard IT: `invoiceTasksOpen`, `invoiceTasksOverdue` (người nhận = người gọi), dẫn `invoiceTaskList`; `missingInvoicePeriods` giữ.
 
 ### S1.7 Test bắt buộc
@@ -249,10 +250,10 @@ Test: 3 ca + người ghi ≠ IT ⟹ không có trong danh sách. **AC-3.3:** l�
 
 - **Hành vi:** sửa giá dòng ⟹ giá mới áp từ **tháng đang mở** (cả tháng); các tháng trước giữ giá cũ cho *Chi phí seat Trống*. Seat-tháng phòng **như cũ** (Q-3: tính lại tháng cũ khi đóng quý vẫn dùng giá hiện tại — sau demo, §9).
 - **Dữ liệu** (migration `20261227000100_subscription_line_prices`, model `SubscriptionLinePrice` ở `prisma/models/catalog-line-prices.prisma`, **không** relation/FK để không phải sửa `catalog.prisma`):
-  `subscription_line_prices(id UUID PK, line_id UUID NOT NULL, effective_month DATE NOT NULL CHECK (EXTRACT(DAY FROM effective_month) = 1), monthly_unit_price_minor BIGINT NOT NULL CHECK (monthly_unit_price_minor > 0), created_at TIMESTAMPTZ(3) NOT NULL)`, unique `(line_id, effective_month)`. Không backfill. `PRISMA_MODEL_OWNER` thêm `SubscriptionLinePrice: 'catalog'`.
+  `subscription_line_prices(id UUID PK, line_id UUID NOT NULL, effective_month DATE NOT NULL CHECK (EXTRACT(DAY FROM effective_month) = 1), monthly_unit_price_minor BIGINT NOT NULL CHECK (monthly_unit_price_minor >= 0), created_at TIMESTAMPTZ(3) NOT NULL)`, unique `(line_id, effective_month)`. Không backfill. `PRISMA_MODEL_OWNER` thêm `SubscriptionLinePrice: 'catalog'`.
 - **Ghi:** `SubscriptionLineService.updateLineIn` khi giá đổi: dòng chưa có lịch sử ⟹ chèn `(tháng(ledgerOpenedOn ?? createdAt), giá cũ)`; upsert `(tháng hôm nay, giá mới)`. Audit `SUBSCRIPTION_LINE.UPDATED` thêm `after.effectiveMonth`. Cột giá trên dòng vẫn = giá hiện tại.
 - **Đọc** (R-12): `SeatLedgerApi.pricesOfMonth(lineIds, month, tx?) → Map<lineId, bigint>` (giá có `effective_month` lớn nhất ≤ tháng; không lịch sử ⟹ giá hiện tại); `SharedPoolLineFactsService` nạp giá theo tháng trước rồi truyền vào `PeriodCostInput`; hàm thuần chọn giá ở file mới `shared-pool-line/line-month-price.ts` (R-9).
-- **Test số:** dòng 100.000đ, 2 seat Trống tháng 11 và 12; sửa 120.000đ ngày 05/12 ⟹ tháng 11 = 200.000đ, tháng 12 = 240.000đ; sửa lần hai trong tháng 12 ⟹ 1 dòng lịch sử tháng 12; giá 0 ⟹ **assert `VALIDATION_ERROR`** (lỗi hiện có của DTO).
+- **Test số:** dòng 100.000đ, 2 seat Trống tháng 11 và 12; sửa 120.000đ ngày 05/12 ⟹ tháng 11 = 200.000đ, tháng 12 = 240.000đ; sửa lần hai trong tháng 12 ⟹ 1 dòng lịch sử tháng 12; giá 0 được ghi lịch sử như mọi giá (seat Trống tháng đó = 0đ) — khớp `subscription_lines_price_check >= 0`; giá âm giữ hành vi hiện có, không thêm test mã lỗi mới (PR-2).
 - **AC-4.1:** sau khi sửa giá, `yearFigures(Y).idleCostMinor` các tháng đã hết trước tháng sửa không đổi.
 
 ### S4.2 I-2 — số kỳ vọng lấy seat ở ngày thanh toán (Q-6 = A: mọi chu kỳ)

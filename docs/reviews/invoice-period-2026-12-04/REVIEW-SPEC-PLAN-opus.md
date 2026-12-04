@@ -191,3 +191,52 @@ Không thấy lệch: Q-2 = B (S5 không audit, bỏ câu trong mô tả), Q-6 =
 - Seat R51/R54 còn giữ ở D0 sau seed; `seats.ts` của tool-vendor có thay đổi sổ Zoom/GitHub/Google Workspace (ảnh hưởng hồi quy R-8).
 - Ngày `ledgerOpenedOn` thực tế của dòng thuê bao seed (01/01 hay D0) — kết luận R-8 đúng cho cả hai, miễn không có thay đổi sổ giữa ngày 1 và ngày thanh toán.
 - Không chạy test, không chạy seed.
+
+---
+
+## Review prompt — `PROMPT-CHAT-A-neon1.md`, `PROMPT-CHAT-B-neon2.md`, `PROMPT-CHAT-C-codex.md` (SPEC/PLAN 1.2 trên đĩa, 04/12 khuya)
+
+> Skill: như các lượt trên. Chỉ đọc. Gốc code `origin/dev` `a179d5670`.
+
+### P.1 Kết luận
+
+**0 Critical · 3 Important · 5 Minor.** Ba prompt giao được **sau khi sửa** các mục dưới (chủ yếu thêm vài câu; PR-2 sửa thêm SPEC S4.1).
+
+| Prompt | Giao? | Phải sửa trước |
+| --- | --- | --- |
+| CHAT-A (L2 → L5A → L5B) | Sau khi sửa | PR-3 (nên thêm PR-6, PR-7) |
+| CHAT-B (L1a → L1b) | Sau khi sửa | PR-1, PR-3 |
+| CHAT-C (L3 → L4) | Sau khi sửa | PR-2 (+ SPEC S4.1), PR-3 (nên thêm PR-5) |
+
+### P.2 Đã kiểm, đúng
+
+- **Đường dẫn:** repo BE `D:/FPT/FALL2026/Code/BE-dev-software-license-management` có (remote `SEP490-FALL2026/BE-dev`); `D:/FPT/FALL2026/NOTE MD/` có, `logs-*.txt` đúng tiền lệ (memory *where to write*); 4 `SKILL.md` plugin tồn tại đúng đường dẫn; `.claude/skills/{be-quick-check,create-migration}` có trên `dev`; thư mục `invoice-*` và nhánh `*invoice-period*` chưa tồn tại (không đụng). `ci.yml` có `workflow_dispatch` (`.github/workflows/ci.yml:54`) ⟹ `gh workflow run ci.yml --ref` chạy được; `.env` nằm trong `.gitignore` (`:46`) ⟹ `git check-ignore .env` sẽ trả `.env`.
+- **Lệnh worktree** chạy được trong Git Bash và PowerShell (`git -C … worktree add -b <nhánh> <dir> <gốc>`); L1b tách từ sha HĐ-8 trong cùng kho object, `git rebase --onto origin/dev <sha HĐ-8>` đúng cả khi L1a được squash-merge.
+- **LUẬT CỨNG** đủ 10 ý anh yêu cầu, chép giống nhau ở 3 prompt; 4 điều kiện dừng rõ.
+- **Thứ tự merge** L3 → L2 → L5A → L1a → L1b → L4 → L5B và mốc migration (L3 `…000100`, L1a `…000200`, tool-vendor `20261228*` cấm) **khớp** ở 3 prompt và PLAN 1.2 (`PLAN.md:24,55`). Sở hữu `requests.module.ts` (L2/L5A một dòng — HĐ-10, L1a chính, L1b T1b.6), `requests/README.md` (L1a một dòng, L4 hai dòng 1–9), hai gate (HĐ-6, HĐ-9) — khớp PLAN, không cặp prompt nào giao cùng một dòng cho hai lane.
+- **HĐ:** chữ ký HĐ-1 ở CHAT-A và port ở CHAT-B giống hệt; `HD1-READY sha=` (A, sau T2.1), `HD8 sha=` (B, sau T1a.3, gồm port + `countsForSubjects`), HĐ-3 `LocalDemoInvoiceTaskApi.open` giống nhau ở A và B; việc làm trong lúc chờ có ghi (A: rà ca D0; B: T1a.7; C: rebase thử).
+- **N-1…N-8** đã vào prompt (N-3 ca R54 ở AC T2.4; N-5 `false` = đi tiếp; N-7 đường dẫn L4 đúng ở CHAT-C T4.1).
+
+### P.3 Câu 4 — `AuditApi.record` có bắt `INVOICE_TASK.*` phải có trong danh mục khi typecheck?
+
+**Không khi typecheck, có khi `pnpm test:gates`.** `AuditApi.record(tx, event: AuditEventInput)` (`audit/public/audit.api.ts:42`) với `AuditEventInput<Action extends string = string>` (`audit/public/audit.types.ts:44-51`) ⟹ chuỗi bất kỳ qua typecheck. Nhưng gate `test/gates/audit-action-catalog.gate-spec.ts` (trong `test:gates`, bước 5 của be-quick-check) có: rule 1 "registers every written … audit action in AUDIT_ACTION_CATALOG" (`:736`), rule 2 "no stale catalog entry without a writer" (`:740`), rule 6 "accounts for every function with an `action: string` parameter" (`:720`, danh sách `AUDIT_ACTION_CALLEES` nằm **trong file gate**).
+⟹ Trên nhánh L1b (tách từ HĐ-8, chưa có mục danh mục của T1a.4) reconcile ghi `INVOICE_TASK.CLOSED/REOPENED` ⟹ `test:gates` **đỏ** ⟹ coder dễ tự thêm vào `audit-action-catalog-requests.types.ts` (file L1a) ⟹ xung đột. Câu trong CHAT-B ("nếu typecheck đòi … chờ rebase") sai tiền đề ⟹ PR-1.
+
+### P.4 Phát hiện
+
+| Mã | Mức | Prompt/mục | Phát hiện | Sửa đề xuất cụ thể |
+| --- | --- | --- | --- | --- |
+| PR-1 | Important | CHAT-B T1a.1–T1a.4, L1b "Cấm"; PLAN HĐ-8 | Như P.3: gate danh mục audit (không phải typecheck) sẽ đỏ trên nhánh L1b; thêm nữa, nếu coder viết helper kiểu `auditTask(tx, action: string, …)` thì rule 6 đòi đăng ký vào `AUDIT_ACTION_CALLEES` của file gate (không ai sở hữu). | (a) Đưa 2 mục `INVOICE_TASK.CLOSED`, `INVOICE_TASK.REOPENED` (cuối `audit-action-catalog-requests.types.ts`) vào **commit HĐ-8**; `INVOICE_TASK.OPENED` để T1a.4 (writer là sweep) ⟹ nhánh L1b không có mục "stale" và không thiếu mục. (b) Thay câu ở L1b "Cấm" bằng: "audit gọi thẳng `this.audit.record(tx, { action: 'INVOICE_TASK.CLOSED', … })` với **chuỗi literal**; **không** viết helper có tham số `action: string`; `test:gates` phải xanh trên nhánh L1b". (c) Ghi HĐ-8 mới vào PLAN. |
+| PR-2 | Important | CHAT-C T3.1 + SPEC S4.1 | SPEC/prompt đặt `CHECK (monthly_unit_price_minor > 0)` cho `subscription_line_prices` và AC "giá 0 ⟹ **assert `VALIDATION_ERROR`** (lỗi hiện có của DTO)". Sai với code: `subscription_lines_price_check` cho phép **0** (`prisma/migrations/20261203000100_w3_subscription_lines_seat_ledger/migration.sql:55` `>= 0`); DTO chỉ kiểm chuỗi ≤ 40 + mã tiền (`subscription-line.dto.ts:5-8`); `readVndMinor` ⟹ `parseDecimalAmount` nhận `"0"` (`subscription-line.service.ts:54-57`, `core/money/money.ts:21-31`). Hậu quả: sửa giá về 0 (hoặc dòng có giá cũ 0) ⟹ chèn lịch sử vi phạm CHECK ⟹ **500**; AC không làm được nếu không đổi luật (trái LUẬT CỨNG 1). Lượt 1 (R-25) của tôi gợi ý tên `VALIDATION_ERROR` mà chưa kiểm — lỗi của review. | SPEC S4.1 + T3.1: CHECK `>= 0` (khớp bảng dòng); bỏ AC "giá 0 ⟹ `VALIDATION_ERROR`", thay bằng "giá 0 được ghi lịch sử như mọi giá (seat Trống tháng đó = 0đ)"; giá âm giữ hành vi hiện có (không thêm test mã lỗi mới). |
+| PR-3 | Important | Cả 3 prompt §2/§3, mục rebase của L1a T1a.7, L1b T1b.6, L4, L5B | Prompt nói "xung đột khi merge do điều phối giải" nhưng **coder tự chạy** `git rebase origin/dev` (4 chỗ). Xung đột chắc chắn: `openapi.json` (mọi lane), `requests.module.ts` (dòng L2/L5A — HĐ-10 — với L1a; CHAT-B **không** nhắc HĐ-10), `architecture-boundaries.gate-spec.ts` (L3 vs L1a), `requests/README.md` (L1a vs L4), `module-graph.gate-spec.ts` (L1b vs L5B), các danh sách notification/audit (với tool-vendor). Không có cách giải ⟹ coder đêm dễ `--abort` mãi, hoặc chọn một bên làm mất dòng lane khác. | Thêm vào §2 cả 3 prompt: "**Rebase gặp xung đột:** (1) `openapi.json` ⟹ `git checkout origin/dev -- openapi.json`, `git rebase --continue`, sau rebase `pnpm openapi:export` rồi commit; (2) file *thêm dòng cuối* (`requests.module.ts`, hai gate, `README.md`, `notifications.types.ts`, `inbox.policy.ts`, `notification-target.policy.ts`, `notification-texts-*.ts`, `audit-action-catalog-*.ts`, `openapi-example-manifest-redesign.ts`) ⟹ **giữ cả hai** khối dòng, không sửa dòng của bên kia; (3) xung đột khác ⟹ `git rebase --abort`, ghi `WAITING <lane> for conflict <file>` và báo điều phối." CHAT-B L1a thêm một dòng: "khi rebase T1a.7, `requests.module.ts` đã có dòng provider của L2/L5A (HĐ-10) ⟹ giữ." |
+| PR-4 | Minor | LUẬT CỨNG 4 (cả 3) | "Không nới test/gate/manifest" có thể bị hiểu là cấm cả các dòng **bắt buộc** thêm vào `PRISMA_MODEL_OWNER`, allowlist `module-graph`, `openapi-example-manifest-redesign.ts`. | Thêm vế: "Thêm mục cho model/route/mã/facade **mới** theo task là bắt buộc; cấm là bỏ kiểm, thêm ngoại lệ, suppress, hạ ngưỡng." |
+| PR-5 | Minor | CHAT-C T4.1 | `grep -rn "1 to 9\|1–9\|1-9" src`: `1-9` khớp rất nhiều thứ không liên quan (regex `[1-9]`, ngày); Codex trên Windows có thể chạy PowerShell, không có `grep`. | Dùng `git grep -n -E "1 to 9|1–9|from 1 to 9|1-9 (tháng|months)" -- src test`. |
+| PR-6 | Minor | CHAT-A T2.1 | `missing()` (cờ, route `missing-periods`) cần `link`, `label`, `periodIndex`, `periodCount` của `MissingInvoicePeriod` (khai ở `purchase-invoice.types.ts` — file **cấm** với L2, thuộc L5A). Coder có thể sửa file đó hoặc thu `UnpaidInvoicePeriod` mất trường. | Ghi: "giữ `MissingInvoicePeriod` như cũ; kiểu trung gian giàu trường đặt trong `purchase-invoice-missing-periods-query.service.ts`; được **thêm** trường vào `UnpaidInvoicePeriod` (tương thích port của L1a), không bớt/đổi trường HĐ-1; không sửa `purchase-invoice.types.ts`." |
+| PR-7 | Minor | CHAT-A T5B.2 | "Chạy lại: `createdAt ≤ D0 − 80` ⟹ `present`" chưa nói đọc `createdAt` ở đâu ⟹ coder có thể thêm facade đọc mới. | Ghi: đọc bằng `GET /subscriptions/:id` (wire đã có `createdAt` — `catalog/subscription/subscription.dto.ts:275`), không thêm API. |
+| PR-8 | Minor | CHAT-B T1a.1, CHAT-C T3.1 (migration) | AC "migration áp trên DB local trống" có thể dẫn coder chạy `prisma migrate reset`/`db push` hoặc trỏ nhầm DB dùng chung (họ không được mở `.env` để kiểm). | Ghi: "chỉ `pnpm db:migrate:dev --name …` theo `create-migration` (DB local loopback); **cấm** `prisma migrate reset`, `db push`; nghi DB không phải local ⟹ dừng (thao tác dữ liệu phá hủy — LUẬT CỨNG 8)." |
+
+### P.5 Chưa xác minh
+
+- `pnpm db:migrate:dev` có chốt loopback hay không (PR-8 chỉ dựa vào chữ `docs/rules/database-business.md` "Reset local chỉ qua wrapper có chốt development/loopback").
+- Codex chat chạy shell nào (Git Bash hay PowerShell) — các lệnh `git`/`gh`/`pnpm` của prompt chạy được ở cả hai; `grep` (PR-5) thì không.
+- Không chạy lệnh nào của prompt; không chạy test.
