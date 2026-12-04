@@ -37,6 +37,7 @@ import { BudgetsLocalSeedFacadeModule } from '../../src/modules/budgets/budgets-
 import { NotificationsLocalSeedFacadeModule } from '../../src/modules/notifications/notifications-local-seed-facade.module';
 import { RequestsLocalSeedFacadeModule } from '../../src/modules/requests/requests-local-seed-facade.module';
 import { OrganizationLocalSeedFacadeModule } from '../../src/modules/organization/organization-local-seed-facade.module';
+import { CatalogLocalSeedFacadeModule } from '../../src/modules/catalog/catalog-local-seed-facade.module';
 import { IdentityAccessInspectionFacadeModule } from '../../src/modules/identity-access/identity-access-inspection-facade.module';
 import { IdentityAccessHousekeepingFacadeModule } from '../../src/modules/identity-access/identity-access-housekeeping-facade.module';
 import { DATABASE_SESSION_OPTIONS } from '../../src/infrastructure/database/read-only-session.module';
@@ -176,6 +177,7 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'NotificationsLocalSeedFacadeModule: LocalDemoOutboxReaderApi',
   // The placement of the demo dataset: the start of one person's only placement moved one day back, declared only in the seed graph.
   'OrganizationLocalSeedFacadeModule: LocalDemoPlacementApi',
+  'CatalogLocalSeedFacadeModule: LocalDemoSubscriptionApi',
   'IdentityAccessModule: Symbol(ACCESS_TOKEN_VERIFIER)', // port of src/infrastructure/security
   'InstallationModule: InstallationApi',
   // H6.2: the entry service of `pnpm ops:seed`.
@@ -662,6 +664,7 @@ describe('operational command graphs (docs/rules/operational-commands.md)', () =
           RequestsLocalSeedFacadeModule,
           NotificationsLocalSeedFacadeModule,
           OrganizationLocalSeedFacadeModule,
+          CatalogLocalSeedFacadeModule,
           IdentityAccessLocalSeedFacadeModule,
           MigrationPreflightCliModule,
           AiAssistPurgeCliModule,
@@ -811,11 +814,13 @@ describe('the local seed graph', () => {
         seedContract: modules.filter((module) => module === IdentityAccessLocalSeedFacadeModule).length,
         budgetSeedContract: modules.filter((module) => module === BudgetsLocalSeedFacadeModule).length,
         placementSeedContract: modules.filter((module) => module === OrganizationLocalSeedFacadeModule).length,
+        catalogSeedContract: modules.filter((module) => module === CatalogLocalSeedFacadeModule).length,
       }).toEqual({
         name,
         seedContract: expected,
         budgetSeedContract: expected,
         placementSeedContract: expected,
+        catalogSeedContract: expected,
       });
     }
   });
