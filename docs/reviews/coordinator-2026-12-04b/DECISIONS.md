@@ -189,3 +189,6 @@ và I-3 (`usage-evidence.repo.ts` `unmatched` đọc cả `DISMISSED`) — đún
 - **Q-V6 = A:** seed ChatGPT có ENG1 (Members + Leaderboard, không ghế) để demo `NO_ASSIGNMENT` — thay dòng "không đưa ENG1" ở mục lượt 2.
 - Còn để SPEC 2.1 xử lý theo báo cáo: I-5 (Tokens có thể chỉ đếm Codex — ghi giới hạn + runbook), I-8 (bẫy TC-2 số 3 cho người đó sự kiện `Signed in` để dừng đúng cổng độ phủ),
   I-9, M-9…M-11.
+- Review SPEC/PLAN (`invoice-period-2026-12-04/REVIEW-SPEC-PLAN-opus.md` — 1 C · 11 I · 13 M; giao sau khi sửa). Owner duyệt 3 mục SPEC tự thêm (R-19): **giữ** 2 ô dashboard IT
+  (tác vụ đang mở / quá hạn); **giữ** Finance + Super Admin đọc mọi tác vụ; **giữ** "bị trả lại ⟹ mở lại, không gửi thông báo mở". Q-2 vẫn = B (Owner chọn sau, thắng câu "cùng audit"
+  ở mục Chính sách); Q-6 = A (Owner chọn, mở rộng ngoài chữ "kỳ tháng"). Thêm R-20: danh mục ghi JetBrains cá nhân không làm K1.
