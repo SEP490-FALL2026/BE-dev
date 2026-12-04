@@ -1,50 +1,48 @@
-# SPEC 1.0 — Hóa đơn từng kỳ: tác vụ nộp hóa đơn (K2 · K1 · K4), sửa cờ kỳ, luật K1, ba sửa tiền, PDF chính sách, seed
+# SPEC 1.1 — Hóa đơn từng kỳ: tác vụ nộp hóa đơn (K2 · K1 · K4), sửa cờ kỳ, luật K1, ba sửa tiền, PDF chính sách, seed
 
 > **Skill Preflight (đã đọc đủ `SKILL.md` trong lượt này):** `superpowers:writing-plans` (khung PLAN: file sở hữu, interface giữa task, review focus),
 > `agent-skills:spec-driven-development` (mục tiêu, hành vi đúng, contract, ranh giới, AC đo được, câu hỏi mở), `agent-skills:planning-and-task-breakdown`
 > (task S/M, phụ thuộc, checkpoint, lane không trùng file), `superpowers:verification-before-completion` (mọi khẳng định code có `file:line`/tên hàm đã đọc;
 > chưa đọc ⟹ **chưa xác minh**). Chỉ đọc tĩnh: không sửa code, không chạy test/DB, không commit.
 >
-> **Gốc code:** `origin/dev` `a179d5670` (= `origin/main` `86d075778` về code). Đọc qua worktree `coord-1204` (HEAD `8ab301c18`, chỉ khác `origin/dev` ở tài liệu điều
-> phối và 14 file AI hóa đơn của #164 — không file nào trong phạm vi gói này). **Neo theo tên** (hàm, khóa, mục); số dòng chỉ để tham khảo, có thể lệch.
+> **Lịch sử:** 1.0 (04/12 tối) — bản đầu. **1.1 (04/12 khuya)** — áp `REVIEW-SPEC-PLAN-opus.md` (R-1…R-25; bảng đối chiếu ở cuối `PLAN.md`) và câu Owner ở
+> `coordinator-2026-12-04b/DECISIONS.md` mục *SPEC 1.0 hóa đơn kỳ — câu Owner*: Q-1 = A, **Q-2 = B**, Q-3 = sau demo, Q-4 = A, Q-5 = A, **Q-6 = A**, Q-7 = A, Q-8 = A; Owner **giữ** ba điểm
+> SPEC tự thêm (2 ô dashboard IT; Finance + Super Admin đọc mọi tác vụ; bị trả lại ⟹ mở lại, không gửi lại thông báo mở); thêm R-20.
 >
-> **Luật nguồn:** quyết định Owner `docs/reviews/coordinator-2026-12-04b/DECISIONS.md` các mục *Đi qua luồng hóa đơn từng kỳ* (P-1…P-18, SBF-11a), *Verify K1/K2/K4*,
-> *Đối soát thành viên giữ lại* (K1 1–12, giữ *Dùng lâu dài* K2/K5), *Chính sách*, *Review tiền K2/K1/K4*; walkthrough `FLOWS-WALKTHROUGH.md` (F-1…F-17);
-> `VERIFY-K1-K2-K4.md`; `REVIEW-MONEY-K2-K1-K4.md` (I-1…I-4, M-1); Docs `Requiments/giai-thich-thoi-gian-dung.md`, `Research-AI/vendors/k1-goi-ca-nhan-nam-2026-12-04.md`;
+> **Gốc code:** `origin/dev` `a179d5670` (= `origin/main` `86d075778` về code). **Neo theo tên** (hàm, khóa, mục); số dòng chỉ để tham khảo.
+>
+> **Luật nguồn:** `docs/reviews/coordinator-2026-12-04b/DECISIONS.md` (P-1…P-18, SBF-11a, Verify K1/K2/K4, Đối soát thành viên/K1 1–12, Chính sách, Review tiền, câu Owner SPEC 1.0);
+> `FLOWS-WALKTHROUGH.md` (F-1…F-17); `VERIFY-K1-K2-K4.md`; `REVIEW-MONEY-K2-K1-K4.md` (I-1…I-4, M-1); Docs `Requiments/giai-thich-thoi-gian-dung.md`, `Research-AI/vendors/k1-goi-ca-nhan-nam-2026-12-04.md`;
 > `QĐ-103l`, `QĐ-103w`, `QĐ-104k`(2), `QĐ-111i`, `QĐ-111x`, `QĐ-114am`, `QĐ-115an`, `QĐ-115p`, `QĐ-116av`, `QĐ-117m`, `QĐ-118d`, `QĐ-118e`, `QĐ-118f`; `SBF-19`, `SBF-20`; BRD `FR-5.1`(1).
 
 | Mục | Giá trị |
 | --- | --- |
-| Phạm vi | S1–S7 dưới đây. **Không** thêm gì ngoài các quyết định đã dẫn. F-5, P-15, P-17, so tên hãng (P-14 phần 2), I-4/M-1 (code), M-2…M-5: **sau demo** (§9) |
-| Nhánh | 5 lane, mỗi lane một nhánh từ `origin/dev` (PLAN 1.0); **không** PR, không push `dev`/`main` |
-| Migration | Mốc `20261227*` (tool-vendor giữ `20261226*`): L1 `20261227000100_invoice_tasks`, L3 `20261227000200_subscription_line_prices` |
-| Hạn | Code xong 05/12, merge + seed 06/12, `seed:reset` sáng 07/12 |
-| Câu hỏi | §10 — mỗi câu có khuyến nghị; **PLAN code theo khuyến nghị**, Owner đổi thì sửa task tương ứng |
+| Phạm vi | S1–S7. **Không** thêm gì ngoài các quyết định đã dẫn. Sau demo: §9 |
+| Nhánh | 6 lane (PLAN 1.1): L1a, L1b, L2, L3, L4, L5; mỗi lane một nhánh (L1b tách từ commit T1a.1 của L1a — ngoại lệ duy nhất) |
+| Migration | Mốc theo **thứ tự merge** (R-16): L3 `20261227000100_subscription_line_prices`, L1a `20261227000200_invoice_tasks`; tool-vendor giữ `20261226*`. Model mới ở **file riêng** `prisma/models/catalog-line-prices.prisma`, `prisma/models/requests-invoice-tasks.prisma` (tiền lệ `budgets-stock.prisma`) |
+| Hạn | Code 05/12, merge + seed 06/12, `seed:reset` sáng 07/12 |
+| Câu hỏi | §10 — đã chốt hết Q-1…Q-8; còn Q-9 (seed tháng 1–3) |
 
 ---
 
 ## 0. Hiện trạng ngắn (đã kiểm)
 
-- **Kỳ không lưu.** Kỳ thanh toán và cờ *kỳ này chưa có hóa đơn* được **tính mỗi lần đọc**: `PurchaseInvoiceMissingPeriodsQueryService.missing` (`requests/purchase-invoice/purchase-invoice-missing-periods-query.service.ts`),
-  lưới ngày `subscriptionPaymentPeriods` / `requestPaymentPeriods`, hạn `invoiceDueDate` = ngày làm việc thứ 5 (`INVOICE_DUE_WORKING_DAYS = 5`, `purchase-invoice-missing-periods.policy.ts`).
-  Thuê bao lấy từ `SubscriptionRepo.listPaidTerms` (`kind TERM, status ACTIVE, renewedBy null`, chu kỳ tháng/quý/năm), chỉ tính kỳ từ **ngày tạo bản ghi** (`scheduleOf` `recordedAt: row.createdAt`).
-- **Tháng đã có hóa đơn** = `PurchaseInvoiceRepo.openServiceMonths` (mọi hóa đơn không bị trả, **kể cả hóa đơn lần mua seat**, không xét dòng) — F-2, F-3.
-- **Không có thông báo/tác vụ** cho kỳ thiếu hóa đơn (F-8; `notifications.types.ts` chỉ có `PURCHASE_INVOICE_*`, `SEAT_PURCHASE_INVOICE_OVERDUE`).
-- **Hủy ở điểm điều chỉnh** chỉ đóng dòng (`RenewalOutcomeService.closeLinesIfCancelled` → `closeExpiredLines`), thuê bao vẫn sinh kỳ (F-4).
-- **Hóa đơn cả kỳ thứ hai** cùng tháng qua được (`PurchaseInvoiceSubscriptionLinkService.validateLineSelection`, nhánh `subscriptionLineIds.length === 0` không xét `wholePeriodInvoiced`) — F-1/P-12.
-- **Hóa đơn thuê bao không bao giờ mang cờ `OUTSIDE_TERM`** (`labelOfPurchaseInvoice`: link `SUBSCRIPTION` ⟹ `outsideTerm: false`) — F-6/P-14.
-- **Hãng xuất hóa đơn sau** (`Subscription.invoicedLater`) không dùng cho cờ kỳ, chỉ cho lần mua seat (`seatPurchaseInvoiceDue`) — F-7.
-- **K1:** `core/term-limit.ts` `K1_TERM_LIMIT_MONTHS = 9`, K1 năm = gói có `referenceCommitmentMonths = 12` (`isK1Annual`, `checkK1AnnualTerm`); `plan.dto.ts` cho 1 hoặc 12 với mọi kiểu.
-  Cờ K1 lấy Request `termMonths ≤ K1_TERM_LIMIT_MONTHS` (`PurchaseInvoiceRepo.completedTermGrants`).
-- **Nhắc hóa đơn lần mua seat** gửi người ghi lần mua + IT phụ trách thuê bao (`overduePurchaseInvoiceRecipients`, `SeatPurchaseInvoiceDueService.remindOverdue`), trong khi chỉ IT phụ trách thuê bao nộp được (`requireResponsible`) — VERIFY C-F1.
-- **Tiền:** I-1 giá dòng sửa đè, *Chi phí seat Trống* tính sống bằng giá hiện tại cho mọi tháng (`SharedPoolLineFactsService` `evaluateSingleLine` `monthlyPriceMinor: line.monthlyUnitPriceMinor`);
-  I-2 `seatsOfSelectedLines` `billingDay = serviceMonth` (ngày 1); I-3 `companySpent` (`SeatMonthRepo.yearTotals`) không nối với tổng phòng + hai dòng chưa phân bổ (`BudgetTableViewService.poolFigures`).
-- **Chính sách:** `GET /policies/{code}/document` chỉ `md`/`html` (`policy-reading.controller.ts` `document`); **không ghi audit** — `POLICY.DOCUMENT_DOWNLOADED` chỉ có trong chữ mô tả route, không có trong danh mục audit (grep). Font `NotoSans-Regular.ttf` + `OFL.txt` có sẵn ở `src/cli/seed/assets/fonts/` (`pdf-builders.ts` dùng `pdf-lib` + `@pdf-lib/fontkit`, `package.json` `pdf-lib 1.17.1`, `@pdf-lib/fontkit 1.1.1`).
-- **Mẫu tác vụ cùng dáng:** tác vụ tồn kho Trống — bảng `stock_idle_tasks` (`20261224000400_budget_lite_stock_idle_tasks`: `subject_kind`/`subject_id`, `due_on`, `state OPEN|DONE`, unique theo đối tượng),
-  `StockIdleTaskOpeningService.openFor` (`insertIfNone` ⟹ thông báo `STOCK_IDLE_TASK_OPENED` + audit `STOCK_IDLE_TASK.OPENED`, actor `SYSTEM`), `remindOverdue` (eventKey theo ngày).
-  Job theo mẫu `PurchaseInvoiceConfirmOverdueJob` (`setTimeout`, lượt đầu sau 5 phút, mỗi giờ), đăng ký ở `requests.module.ts`.
-- **Ghi lại (giữ code, gỡ sau demo):** `SBF-11a` có kết luận `OUT_OF_PROCESS_SUSPECTED` chuyển hồ sơ sang `SBF-08` (`invoice-discrepancy-closure.policy.ts` `isReferred`,
-  `invoice-discrepancy-closure.service.ts` `this.referrals.emit`). Theo quyết định *bỏ Shadow IT*: **giữ code**, seed không dùng kết luận này, gói deprecation sau demo gỡ.
+- **Kỳ không lưu.** Kỳ và cờ *kỳ này chưa có hóa đơn* tính mỗi lần đọc: `PurchaseInvoiceMissingPeriodsQueryService.missing`, lưới `subscriptionPaymentPeriods`/`requestPaymentPeriods`, hạn `invoiceDueDate`
+  (`INVOICE_DUE_WORKING_DAYS = 5`); ngày nghỉ chỉ đọc tới **hôm nay** (`getNonWorkingDates(earliest, today)`). Thuê bao lấy từ `SubscriptionRepo.listPaidTerms` (`TERM`, `ACTIVE`, `renewedBy null`), chỉ tính kỳ từ **ngày tạo bản ghi** (`scheduleOf` `recordedAt: row.createdAt`).
+- **Tháng đã có hóa đơn** = `PurchaseInvoiceRepo.openServiceMonths` (không lọc hóa đơn lần mua seat, không xét dòng) — F-2, F-3. `invoicedLinesForMonth` thì đã lọc `seatPurchaseId: null`.
+- **Không có thông báo/tác vụ** cho kỳ thiếu hóa đơn (F-8).
+- **Hủy ở điểm điều chỉnh** chỉ đóng dòng (`RenewalOutcomeService.closeLinesIfCancelled`, `closedOn = endDate ?? adjustment.end − 1`) — F-4. `closeExpiredLines` trên thuê bao không dòng là no-op.
+- **Hóa đơn cả kỳ thứ hai** cùng tháng qua được (`validateLineSelection` nhánh rỗng) — P-12. Spec cũ `purchase-invoice-plan.service.spec.ts` ca "F-9 … allows whole-period preview when `wholePeriodInvoiced` has no split lines" khóa hành vi này ⟹ đổi kỳ vọng trong L5.
+- **Hóa đơn thuê bao không bao giờ mang cờ `OUTSIDE_TERM`** (`labelOfPurchaseInvoice`) — P-14.
+- **Hãng xuất hóa đơn sau** không dùng cho cờ kỳ — F-7.
+- **K1:** `K1_TERM_LIMIT_MONTHS = 9`; K1 năm = gói `referenceCommitmentMonths = 12`. `CatalogApi.findPlanSeatTargets` **đã** trả `referenceCommitmentMonths` (`catalog/public/catalog.types.ts`; khác hàm cùng tên ở `CatalogPricingApi`). Harness tích hợp `test/support/request-ticket-harness.ts` tạo gói K1 năm qua `POST /plans` (dùng bởi 18 spec tích hợp).
+- **Nhắc hóa đơn lần mua seat** gửi người ghi + IT phụ trách thuê bao (`overduePurchaseInvoiceRecipients`), chỉ IT phụ trách nộp được.
+- **Tiền:** I-1 `SharedPoolLineFactsService.evaluateSingleLine` dùng giá dòng hiện tại cho mọi tháng; service đã tiêm `SeatLedgerApi`. I-2 `seatsOfSelectedLines` `billingDay = serviceMonth`. Sổ seat: `computeSeatsOnDays` trả `fallbackQuantity` (= `purchasedQuantity` của kỳ) cho ngày trước `ledgerOpenedOn`, và cộng **mọi thay đổi có hiệu lực ≤ ngày đọc kể cả ngày tương lai** (`ofLinesUpTo(until)`). I-3 `totals` của tóm tắt là **map theo tiền tệ**.
+- **Chính sách:** `GET /policies/{code}/document` nhận `format` = `markdown` (mặc định) | `html`; `POLICY.DOCUMENT_DOWNLOADED` chỉ là chữ trong mô tả 200 (kiểu mã message thành công), **không** có audit.
+- **Seed:** đồ thị lệnh seed là `SeedCliModule` (chỉ Database, Organization, Audit, Finance, IdentityAccessFacade + các `*LocalSeedFacadeModule`); gate `module-graph.gate-spec.ts` cấm controller và `NotificationsModule` trong đồ thị này.
+  Tiền lệ mở việc từ seed: `LocalDemoStockIdleTaskApi` (`BudgetsLocalSeedFacadeModule`, chỉ `DatabaseModule`, ghi repo, **không thông báo**). Mọi 10 thuê bao seed đều có hóa đơn W8/W9 nêu **tháng của D0** (Slack `W8-INV-07`, ChatGPT `W8-INV-08` bị trả); R39 có `W8-INV-09`.
+- **Mẫu tác vụ cùng dáng:** `stock_idle_tasks` + `StockIdleTaskOpeningService`; job theo `PurchaseInvoiceConfirmOverdueJob`; controller của `requests` đăng ký ở `requests-http.module.ts`.
+- **Ghi lại (giữ code, gỡ sau demo):** `SBF-11a` kết luận `OUT_OF_PROCESS_SUSPECTED` chuyển sang `SBF-08` (`invoice-discrepancy-closure.policy.ts` `isReferred`, `invoice-discrepancy-closure.service.ts` `referrals.emit`).
 
 ---
 
@@ -54,19 +52,19 @@
 
 | # | Luật | Căn cứ |
 | --- | --- | --- |
-| T-1 | Ba nguồn: **(a)** mỗi kỳ thanh toán của thuê bao **K2** (chu kỳ tháng/quý/năm); **(b)** mỗi kỳ tháng của Request **K1** đã cấp xong còn giữ seat; **(c)** mỗi **lô K4** (một lần, không kỳ). Thuê bao K5/K3 có kỳ: giữ cờ, **không** tác vụ | P-1; Verify K1/K4 |
-| T-2 | Tác vụ **mở đúng ngày thanh toán** (K2/K1) hoặc **ngày mua lô** (K4), khi kỳ đó chưa có hóa đơn tính được (S2.1). Hạn = **ngày làm việc thứ 5** tính ngày thanh toán/ngày mua là ngày 1 nếu là ngày làm việc — **hằng số** `INVOICE_DUE_WORKING_DAYS` | P-2, P-16, `QĐ-103l`, `QĐ-104k`(2) |
-| T-3 | Thuê bao *hãng xuất hóa đơn sau*: hạn = ngày làm việc thứ 5 tính từ **ngày thanh toán kỳ kế**; chu kỳ năm: hạn = ngày thanh toán + **95 ngày lịch** (tham số có sẵn `SEAT_PURCHASE_LATE_INVOICE_DAYS`, §10 Q-4). Cùng hạn cho cờ (S2.3) | P-8, `QĐ-117m`, `QĐ-115p` |
-| T-4 | Người nhận **tính lúc đọc, không lưu**: K2 = IT phụ trách thuê bao **hiện tại**; K1 = IT đang làm cho **phòng của Request** (phụ trách phòng hoặc người làm thay tạm, `QĐ-118e`); K4 lô `STOCK` = IT phụ trách lô; K4 lô `REQUEST` = IT đang làm cho phòng của Request (= người nộp được hóa đơn theo luật hiện hành, §10 Q-7). Đổi người phụ trách ⟹ tác vụ đi theo | P-4, `QĐ-118d`, `QĐ-118f` |
-| T-5 | Không có người nhận dùng được ⟹ tác vụ **vẫn mở**, báo **Super Admin** một lần cho mỗi tác vụ | P-4, `QĐ-118f` |
-| T-6 | **Đóng (`INVOICED`)** khi kỳ có hóa đơn **đã nộp** (chưa cần Finance ký) gắn đúng đối tượng + tháng thuộc kỳ theo luật S2.1; hóa đơn **bị trả lại** ⟹ tác vụ **mở lại** (hạn giữ nguyên). Hóa đơn lần mua seat **không** đóng. Thuê bao nhiều dòng ⟹ đóng khi **mọi dòng còn sống** của kỳ có hóa đơn | P-3 |
-| T-7 | **Đóng (`ENDED`)** chỉ khi kỳ **không còn phải trả**: thuê bao đã kết thúc trước ngày thanh toán (S2.2), quyền K1 kết thúc trước ngày thanh toán. Kỳ đã tới ngày thanh toán của thuê bao còn chạy **giữ** tác vụ | P-5, P-9 |
+| T-1 | Ba nguồn: **(a)** mỗi kỳ thanh toán của thuê bao **K2** (tháng/quý/năm); **(b)** mỗi kỳ tháng của Request **K1** đã cấp xong còn giữ seat (Request nhóm: **một** tác vụ mỗi Request mỗi tháng — Q-8); **(c)** mỗi **lô K4** (một lần). Thuê bao K5/K3 có kỳ: giữ cờ, **không** tác vụ | P-1; Verify; Q-8 |
+| T-2 | Mở **đúng ngày thanh toán** (K2/K1) hoặc **ngày mua lô** (K4) khi kỳ đó `UNPAID` (S2.1). Hạn = ngày làm việc thứ 5 (ngày thanh toán/ngày mua là ngày 1 nếu là ngày làm việc) — hằng số `INVOICE_DUE_WORKING_DAYS`. Ngày nghỉ đọc **đủ tới sau hạn** (R-6): cửa sổ `getNonWorkingDates(ngày thanh toán sớm nhất, addDays(addMonths(today, 3), 40))` | P-2, P-16, `QĐ-103l`, `QĐ-104k`(2) |
+| T-3 | *Hãng xuất hóa đơn sau*: tháng/quý ⟹ ngày LV thứ 5 tính từ **ngày thanh toán kỳ kế**; năm ⟹ ngày thanh toán + `SEAT_PURCHASE_LATE_INVOICE_DAYS` ngày lịch (tham số có sẵn, mặc định 95). Cùng hạn cho cờ | P-8, Q-4, `QĐ-117m`, `QĐ-115p` |
+| T-4 | Người nhận **tính lúc đọc, không lưu**: K2 = IT phụ trách thuê bao **hiện tại**; K1 = IT đang làm cho **phòng của Request**: IT phụ trách phòng nếu dùng được, không thì người làm thay tạm (`QĐ-118e`) (R-17); K4 lô `STOCK` = IT phụ trách lô; lô `REQUEST` = IT đang làm cho phòng của Request (Q-7). Đổi người phụ trách ⟹ tác vụ đi theo | P-4, `QĐ-118d`, `QĐ-118f` |
+| T-5 | Không có người nhận dùng được ⟹ tác vụ **vẫn mở**, báo **Super Admin** (eventKey theo tác vụ) | P-4 |
+| T-6 | **Đóng `INVOICED`** khi kỳ `COVERED` (S2.1 — hóa đơn **đã nộp**, đúng đối tượng, tháng thuộc kỳ; lần mua seat không tính; nhiều dòng ⟹ đủ mọi dòng còn sống). Bị trả lại ⟹ **mở lại**, hạn giữ nguyên | P-3 |
+| T-7 | **Đóng `ENDED`** khi kỳ `NOT_OWED` (S2.1): thuê bao kết thúc trước ngày thanh toán (S2.2), quyền K1 kết thúc trước ngày thanh toán, **khóa kỳ không còn trên lưới hiện hành** (IT sửa ngày/chu kỳ, thuê bao không tự gia hạn đã qua ngày kết thúc), đối tượng không còn (R-7). Kỳ đã tới ngày thanh toán của thuê bao còn chạy và còn trên lưới **giữ** tác vụ | P-5, P-9 |
 | T-8 | **Không** đóng tay, không route ghi | P-9 |
-| T-9 | Bật lần đầu: lượt quét đầu tạo tác vụ cho **mọi kỳ đang thiếu hóa đơn** (kể cả đã quá hạn — chính là các kỳ đang bị cờ) + kỳ mới. Lô K4: §10 Q-1 | P-6 |
-| T-10 | Thông báo **khi mở** và **khi quá hạn** (một lần mỗi tác vụ) cho người nhận; bị trả lại ⟹ không thêm thông báo mở (Finance trả lại đã báo IT bằng `PURCHASE_INVOICE_RETURNED`), nhưng quá hạn vẫn báo nếu chưa báo | P-7 |
-| T-11 | Cờ *kỳ này chưa có hóa đơn* và số đếm dashboard **giữ** (sau khi sửa S2) | quyết định 04/12 trưa |
+| T-9 | Bật lần đầu: lượt quét đầu tạo tác vụ cho mọi kỳ K2/K1 đang `UNPAID` (gồm kỳ đang bị cờ) + mọi lô K4 mua trong 12 tháng gần nhất chưa có hóa đơn | P-6, Q-1 |
+| T-10 | Thông báo: mỗi lượt quét gửi `INVOICE_TASK_OPENED` cho **người nhận hiện tại** của mọi tác vụ `OPEN` chưa quá hạn và `INVOICE_TASK_OVERDUE` cho người nhận hiện tại của mọi tác vụ `OPEN` quá hạn; khử trùng theo **người nhận + eventKey** (`notifyInApp`) ⟹ mỗi người nhận nhận mỗi loại **một lần** mỗi tác vụ; IT mới (đổi phụ trách) được báo (R-17). Bị trả lại ⟹ **không** gửi lại cho người đã nhận (Owner giữ) | P-7 |
+| T-11 | Cờ *kỳ này chưa có hóa đơn* và ô dashboard `missingInvoicePeriods` **giữ**; **thêm** 2 ô `invoiceTasksOpen`, `invoiceTasksOverdue` (Owner giữ) | quyết định 04/12; R-19 |
 
-### S1.2 Dữ liệu (L1, migration `20261227000100_invoice_tasks`, model ở `prisma/models/requests.prisma`)
+### S1.2 Dữ liệu (L1a, migration `20261227000200_invoice_tasks`, model `InvoiceTask` ở `prisma/models/requests-invoice-tasks.prisma`)
 
 ```sql
 CREATE TABLE "invoice_tasks" (
@@ -89,11 +87,11 @@ CREATE UNIQUE INDEX "invoice_tasks_subject_payment_key" ON "invoice_tasks" ("sub
 CREATE INDEX "invoice_tasks_state_due_on_idx" ON "invoice_tasks" ("state","due_on");
 ```
 
-Không lưu người nhận, tháng dịch vụ, số tháng của kỳ, tên gói (suy ra; Owner thích trường tối thiểu). Không FK sang bảng module khác (như `stock_idle_tasks`). Không `GRANT`.
+Không lưu người nhận, tháng dịch vụ, tên gói. Không FK sang bảng module khác. Không `GRANT`. `PRISMA_MODEL_OWNER` thêm `InvoiceTask: 'requests'` (R-3).
 
-### S1.3 Hợp đồng nguồn kỳ (L2 cung cấp, L1 dùng) — **điểm hợp đồng HĐ-1**
+### S1.3 Hợp đồng nguồn kỳ (L2 cấp, L1a dùng) — **HĐ-1**
 
-Thêm vào `PurchaseInvoiceMissingPeriodsQueryService` (L2 sở hữu file), không thêm provider:
+Thêm vào `PurchaseInvoiceMissingPeriodsQueryService` (không thêm provider):
 
 ```ts
 export type InvoicePeriodKind = 'SUBSCRIPTION' | 'REQUEST' | 'LICENSE_LOT';
@@ -101,150 +99,145 @@ export interface InvoicePeriodKey { kind: InvoicePeriodKind; subjectId: string; 
 export type InvoicePeriodState = 'COVERED' | 'UNPAID' | 'NOT_OWED';
 export interface UnpaidInvoicePeriod extends InvoicePeriodKey {
   kind: 'SUBSCRIPTION' | 'REQUEST'; planId: string; departmentId: string | null;
-  serviceMonth: BusinessDate; months: number; dueDate: BusinessDate; // dueDate đã áp T-3
+  serviceMonth: BusinessDate; months: number; dueDate: BusinessDate; // dueDate đã áp T-2 (cửa sổ ngày nghỉ đủ) và T-3
 }
-/** Mọi kỳ K2/K1 (mọi phạm vi) có ngày thanh toán ≤ hôm nay mà chưa có hóa đơn tính được, quá hạn hay chưa. */
+/** Mọi kỳ K2/K1 (mọi phạm vi) có ngày thanh toán ≤ hôm nay và `UNPAID`, quá hạn hay chưa. */
 unpaidPeriods(tx?: DbTx): Promise<UnpaidInvoicePeriod[]>;
-/** Trạng thái từng kỳ theo luật S2.1 (kể cả thuê bao đã bị kỳ sau nối tiếp, lô K4). Khóa map: `${kind}:${subjectId}:${paymentDate}`. */
+/** Trạng thái từng kỳ theo S2.1 (kể cả thuê bao đã bị kỳ sau nối tiếp, lô K4). Khóa map: `${kind}:${subjectId}:${paymentDate}`. */
 periodStates(keys: readonly InvoicePeriodKey[], tx?: DbTx): Promise<Map<string, InvoicePeriodState>>;
 ```
 
-`missing()` (cờ) = `unpaidPeriods()` lọc theo phạm vi người đọc và `today > dueDate` — **một** nguồn luật cho cờ và tác vụ.
+`missing()` (cờ) = `unpaidPeriods()` lọc theo phạm vi người đọc và `today > dueDate` — một nguồn luật cho cờ và tác vụ. Lô K4 cho L1a đọc qua `LicenseLotApi.listLotsPurchasedSince` (L2 thêm, S1.4).
 
-### S1.4 Dịch vụ (L1, capability mới `src/modules/requests/invoice-task/`)
+### S1.4 Dịch vụ (capability mới `src/modules/requests/invoice-task/`)
 
-| File | Vai trò |
-| --- | --- |
-| `invoice-task.repo.ts` | `insertIfNone` (`ON CONFLICT DO NOTHING` trên khóa unique ⟹ trả id hoặc null), `markDone(id, reason, at)` / `reopen(id)` có điều kiện trạng thái, `listForSubjects`, `openOrRecentDone` (DONE `INVOICED` có `payment_date ≥ hôm nay − 13 tháng`) |
-| `invoice-task.policy.ts` | thuần: `overdue(task, today)`, `nextState(task, periodState)` ⟹ `'KEEP' \| 'CLOSE_INVOICED' \| 'CLOSE_ENDED' \| 'REOPEN'` |
-| `invoice-task-recipient.service.ts` | `recipientsOf(tasks) → Map<taskId, employeeId \| null>` theo T-4 (dùng `CatalogApi.getSubscriptionResponsibleItAdmin`, `OrganizationReadApi.itAdminsActingFor`, `IdentityAccessApi.findUsableItAdminEmployeeIds`, `LicenseLotApi.findLotsByIds`, `PurchaseInvoiceRepo.requestFacts` cho phòng của Request) |
-| `invoice-task-sweep.service.ts` | `sweep(now?) → { opened, closed, reopened, told }`: (1) mở từ `unpaidPeriods()` (chỉ K2 — lọc kiểu gói qua `CatalogApi.findPlanSeatTargets`, và K1) + lô K4 từ `LicenseLotApi.listLotsPurchasedSince` (mới, L1); (2) `periodStates` cho mọi tác vụ `OPEN` và `DONE INVOICED` gần ⟹ đóng/mở lại; (3) quá hạn ⟹ thông báo. Mỗi tác vụ một transaction ngắn; lỗi một tác vụ không chặn tác vụ khác (log `describeForOperator`) |
-| `invoice-task-reconcile.service.ts` | `afterInvoiceChanged(tx, row)` — gọi trong transaction nộp/nộp lại (`PurchaseInvoiceSubmissionService.keep`) và trả lại (`PurchaseInvoiceConfirmationService.giveBack`): đánh giá lại các tác vụ của đối tượng hóa đơn (thuê bao; Request; lô của hóa đơn `LICENSE_LOT` và lô `REQUEST` của Request — `LicenseLotApi.findLotOfRequest`) |
-| `invoice-task.job.ts` | `InvoiceTaskJob` theo mẫu `PurchaseInvoiceConfirmOverdueJob` (lượt đầu sau 5 phút, mỗi giờ) |
-| `invoice-task-query.service.ts`, `invoice-task.controller.ts`, `invoice-task.dto.ts`, `invoice-task.errors.ts`, `invoice-task.http-errors.ts`, `invoice-task.mapper.ts` | route đọc (S1.5) |
-| `public/requests-invoice-task.api.ts` | `RequestsInvoiceTaskApi.sweepNow(): Promise<SweepResult>` cho seed (**HĐ-3**); `countsFor(employeeId)` cho dashboard |
+| File | Lane | Vai trò |
+| --- | --- | --- |
+| `invoice-task.repo.ts`, `invoice-task.types.ts` | L1a | `insertIfNone` (`ON CONFLICT DO NOTHING` ⟹ id hoặc null), `markDone(tx, id, reason, at)` (chỉ khi `OPEN`), `reopen(tx, id)` (chỉ khi `DONE INVOICED`), `listOfSubjects`, `listToReconcile(since)`, `page`, `countsForSubjects` |
+| `invoice-task.policy.ts` | L1a | `nextState(task, state)` ⟹ `KEEP \| CLOSE_INVOICED \| CLOSE_ENDED \| REOPEN`; `isOverdue(dueOn, today)` = `today > dueOn` |
+| `invoice-task-recipient.service.ts` | L1a | `recipientsOf(tasks, tx?) → Map<taskId, employeeId \| null>` theo T-4; `subjectsOf(employeeId)` (thuê bao mình phụ trách, phòng mình đang làm, lô mình phụ trách + lô `REQUEST` của phòng mình) cho route đọc |
+| `invoice-period-source.port.ts` (+ `.adapter.ts` sau L2 merge) | L1a | port HĐ-1 |
+| `invoice-task-sweep.service.ts` | L1a | `sweep(now?) → { opened, closed, reopened, told }`: (1) mở từ `unpaidPeriods()` (K2 lọc qua `findPlanSeatTargets`, K1) + lô từ `listLotsPurchasedSince(addMonths(today, −12))` có `periodStates` = `UNPAID`; **trong transaction mở gọi lại `periodStates([key], tx)` rồi mới `insertIfNone`** (R-18); (2) `periodStates` cho `listToReconcile(addMonths(today, −13))` ⟹ đóng/mở lại; (3) thông báo T-10, T-5. Mỗi tác vụ một transaction; lỗi một tác vụ không chặn tác vụ khác (`describeForOperator`) |
+| `invoice-task.job.ts` | L1a | mẫu `PurchaseInvoiceConfirmOverdueJob`: lượt đầu sau 5 phút, mỗi 60 phút; đăng ký ở `requests.module.ts` |
+| `invoice-task-reconcile.service.ts` | L1b | `afterInvoiceChanged(tx: DbTx, row: PurchaseInvoiceRow, actor: AuthenticatedPrincipal): Promise<void>` (R-23) — gọi trong `PurchaseInvoiceSubmissionService.keep` (sau `tellFinance`) và `PurchaseInvoiceConfirmationService.giveBack` (sau `markReturned`); đánh giá lại tác vụ của đối tượng hóa đơn (thuê bao; Request; lô của hóa đơn `LICENSE_LOT`; lô `REQUEST` của Request qua `LicenseLotApi.findLotOfRequest`); audit actor = người gọi |
+| `invoice-task-query.service.ts`, `invoice-task.controller.ts`, `.dto.ts`, `.errors.ts`, `.http-errors.ts`, `.mapper.ts` | L1b | route đọc S1.5; controller đăng ký ở **`requests-http.module.ts`** (R-4) |
+| `public/local-demo-invoice-task.api.ts` | L1b | `LocalDemoInvoiceTaskApi.open(organizationId, { subjectKind, subjectId, paymentDate, dueOn }): Promise<boolean>` — chỉ `InvoiceTaskRepo.insertIfNone`, **không** thông báo, không audit (tiền lệ `LocalDemoStockIdleTaskApi`); khai **chỉ** ở `RequestsLocalSeedFacadeModule` (R-1) |
+| `public/requests-dashboard.api.ts` | L1b | `invoiceTaskCounts(employeeId) → { open, overdue }` |
 
-Lô K4 (L1 thêm vào `catalog/public/license-lot.api.ts` + `catalog/license-lot/license-lot.repo.ts`): `listLotsPurchasedSince(since: BusinessDate, tx?) →
-{ id, planId, purpose, requestId, responsibleItAdminEmployeeId, purchasedOn }[]`; `since` = hôm nay − 12 tháng (§10 Q-1). Hạn lô = `invoiceDueDate(purchasedOn, nonWorking)`.
+Lô K4 (L2 thêm vào `catalog/public/license-lot.api.ts` + `catalog/license-lot/license-lot.repo.ts`): `listLotsPurchasedSince(since: BusinessDate, tx?) → { id, planId, purpose, requestId, responsibleItAdminEmployeeId, purchasedOn }[]`.
 
-### S1.5 Route (L1)
+### S1.5 Route (L1b)
 
 | Route | Vai trò | Hành vi |
 | --- | --- | --- |
-| `GET /v1/invoice-tasks` (`invoiceTaskList`) | `IT_ADMIN`, `FINANCE`, `SUPER_ADMIN` | IT: tác vụ mà **mình là người nhận** (T-4); Finance, Super Admin: tất cả (chỉ đọc). Lọc `state` (`OPEN`/`DONE`), `overdue` (`true`/`false`), `source` (`SUBSCRIPTION`/`REQUEST`/`LICENSE_LOT`), `page`, `pageSize ≤ 100`. Sắp: `OPEN` trước, `dueOn` tăng dần, `id` |
+| `GET /v1/invoice-tasks` (`invoiceTaskList`) | `IT_ADMIN`, `FINANCE`, `SUPER_ADMIN` | IT: tác vụ mình là người nhận (T-4); Finance, Super Admin: tất cả, chỉ đọc (Owner giữ). Lọc `state`, `overdue` (`true`/`false`), `source` (`SUBSCRIPTION`/`REQUEST`/`LICENSE_LOT`), `page`, `pageSize ≤ 100`. Sắp `OPEN` trước, `dueOn` tăng, `id` |
 | `GET /v1/invoice-tasks/{id}` (`invoiceTaskGet`) | như trên | một tác vụ; không thấy ⟹ 404 |
 
-Phần tử: `id`, `source`, `subject { kind, id, planId, planName, applicationName, logoUrl }`, `paymentDate`, `servicePeriodMonth` (`YYYY-MM` của `paymentDate`), `dueOn`, `overdue`, `state`,
-`closedReason`, `closedAt`, `assignee { employeeId, fullName } | null` (null = đang chờ Super Admin), `submitHint { link, servicePeriodMonth }` (gợi ý FE mở form nộp: `link` đúng hình dạng
-`link` của `POST /purchase-invoices`). Message `INVOICE_TASK.LISTED` / `INVOICE_TASK.FETCHED`.
-Mã lỗi: `INVOICE_TASK.NOT_FOUND` (404 — không có hoặc người gọi không được thấy), `VALIDATION_ERROR` (422), `AUTHORIZATION.FORBIDDEN` (403). OpenAPI: mô tả đủ T-2…T-10, ví dụ lỗi.
+Phần tử: `id`, `source`, `subject { kind, id, planId, planName, applicationName, logoUrl }`, `paymentDate`, `servicePeriodMonth` (`YYYY-MM`), `dueOn`, `overdue`, `state`, `closedReason`, `closedAt`,
+`assignee { employeeId, fullName } | null`, `submitHint { link, servicePeriodMonth }` (đúng hình `link` của `POST /purchase-invoices`). Message `INVOICE_TASK.LISTED` / `INVOICE_TASK.FETCHED`.
+Lỗi: `INVOICE_TASK.NOT_FOUND` (404), `VALIDATION_ERROR` (422), `AUTHORIZATION.FORBIDDEN` (403). Ví dụ OpenAPI ở `test/support/openapi-example-messages-invoice-task.ts`, `openapi-example-route-codes-invoice-task.ts` (mới) + 2 dòng `openapi-example-manifest-redesign.ts` (R-3).
 
-### S1.6 Thông báo, audit, dashboard (L1)
+### S1.6 Thông báo, audit, dashboard
 
-- Mã thông báo mới (thêm **cuối** danh sách `notifications.types.ts`, `inbox.policy.ts`, `notification-target.policy.ts`, chữ vi/en ở `notification-texts-subscription.types.ts` cuối file):
-  `INVOICE_TASK_OPENED` params `taskId, subjectKind, subjectId, paymentDate, dueOn` (eventKey `invoiceTaskOpened:<id>`); `INVOICE_TASK_OVERDUE` cùng params (eventKey `invoiceTaskOverdue:<id>`);
-  `INVOICE_TASK_UNASSIGNED` gửi Super Admin, params `taskId, subjectKind, subjectId, dueOn` (eventKey `invoiceTaskUnassigned:<id>`). Đích: `invoiceTaskGet { id: taskId }`.
-- Audit (danh mục `audit-action-catalog-requests.types.ts`, cuối): `INVOICE_TASK.OPENED`, `INVOICE_TASK.CLOSED` (after: `closedReason`, `purchaseInvoiceId` nếu do nộp), `INVOICE_TASK.REOPENED` (after: `purchaseInvoiceId` bị trả); `resourceType` `INVOICE_TASK`;
-  actor `SYSTEM` trong lượt quét, actor người nộp/Finance khi do `afterInvoiceChanged`.
-- Dashboard IT (`dashboards/it-admin/*`): hai ô `invoiceTasksOpen`, `invoiceTasksOverdue` (đếm theo người nhận = người gọi), dẫn `invoiceTaskList`. Ô `missingInvoicePeriods` giữ nguyên.
+- **L1a** — mã thông báo mới (thêm **cuối** `notifications.types.ts`, `inbox.policy.ts`, `notification-target.policy.ts`, `notification-texts-subscription.types.ts`):
+  `INVOICE_TASK_OPENED` (`taskId, subjectKind, subjectId, paymentDate, dueOn`; eventKey `invoiceTaskOpened:<id>`), `INVOICE_TASK_OVERDUE` (cùng params; `invoiceTaskOverdue:<id>`),
+  `INVOICE_TASK_UNASSIGNED` → Super Admin (`taskId, subjectKind, subjectId, dueOn`; `invoiceTaskUnassigned:<id>`). Đích `invoiceTaskGet { id: taskId }`.
+  Audit (cuối `audit-action-catalog-requests.types.ts`): `INVOICE_TASK.OPENED`, `INVOICE_TASK.CLOSED` (after `closedReason`, `purchaseInvoiceId?`), `INVOICE_TASK.REOPENED` (after `purchaseInvoiceId`); `resourceType` `INVOICE_TASK`; actor `SYSTEM` ở lượt quét.
+- **L1b** — dashboard IT: `invoiceTasksOpen`, `invoiceTasksOverdue` (người nhận = người gọi), dẫn `invoiceTaskList`; `missingInvoicePeriods` giữ.
 
-### S1.7 Test bắt buộc (spec cạnh file)
+### S1.7 Test bắt buộc
 
-- `invoice-task.policy.spec.ts`: bảng `nextState` đủ 4 kết quả; `overdue` đúng mốc (hôm nay = `dueOn` ⟹ chưa quá hạn; `dueOn + 1` ⟹ quá hạn).
-- `invoice-task-sweep.service.spec.ts`: (i) chạy hai lần không tạo trùng, không báo trùng; (ii) kỳ `UNPAID` ⟹ mở + `INVOICE_TASK_OPENED` cho đúng người nhận; (iii) không người nhận ⟹ `INVOICE_TASK_UNASSIGNED` cho Super Admin, tác vụ vẫn `OPEN`;
-  (iv) `COVERED` ⟹ `DONE INVOICED`; (v) `DONE INVOICED` + `UNPAID` ⟹ `OPEN`, **không** gửi lại `INVOICE_TASK_OPENED`; (vi) `NOT_OWED` ⟹ `DONE ENDED`; (vii) quá hạn ⟹ `INVOICE_TASK_OVERDUE` một lần;
-  (viii) thuê bao K5 có kỳ ⟹ không tác vụ; (ix) lô K4 không hóa đơn ⟹ một tác vụ hạn = ngày LV thứ 5 từ `purchasedOn`; (x) lỗi một tác vụ không chặn tác vụ sau.
-- `invoice-task-recipient.service.spec.ts`: 4 nguồn × (có người / người không dùng được / làm thay tạm phòng).
-- `invoice-task-reconcile.service.spec.ts`: nộp hóa đơn cả kỳ ⟹ đóng ngay trong cùng `tx`; trả lại ⟹ mở lại; hóa đơn lần mua seat ⟹ không đổi.
-- `invoice-task.controller`/query spec: IT chỉ thấy tác vụ mình nhận; IT khác đọc chi tiết ⟹ **assert `INVOICE_TASK.NOT_FOUND`**; Finance thấy tất cả; `pageSize 101` ⟹ `VALIDATION_ERROR`.
-- `purchase-invoice-submission.service.spec.ts`, `purchase-invoice-confirmation.service.spec.ts`: có gọi `afterInvoiceChanged(tx, row)` đúng một lần.
+- L1a `invoice-task.policy.spec.ts`: bảng `nextState` 5 ca; `isOverdue` biên (`dueOn` ⟹ false, `dueOn + 1` ⟹ true).
+- L1a `invoice-task-sweep.service.spec.ts`: (i) chạy hai lần không trùng tác vụ/thông báo; (ii) `UNPAID` ⟹ mở + `OPENED` đúng người; (iii) không người nhận ⟹ `UNASSIGNED` Super Admin, vẫn `OPEN`; (iv) `COVERED` ⟹ `DONE INVOICED`;
+  (v) `DONE INVOICED` + `UNPAID` ⟹ `OPEN`, `OPENED` không gửi lại cho cùng người; (vi) `NOT_OWED` (gồm khóa ra khỏi lưới) ⟹ `DONE ENDED`; (vii) quá hạn ⟹ `OVERDUE` một lần mỗi người nhận; (viii) đổi người phụ trách ⟹ người mới nhận `OPENED`/`OVERDUE`;
+  (ix) K5 ⟹ không tác vụ; (x) lô K4 ⟹ một tác vụ, `dueOn` = ngày LV thứ 5 từ `purchasedOn`; (xi) kỳ có hóa đơn commit giữa lúc đọc và lúc ghi ⟹ không mở (R-18, fake `periodStates` trả `COVERED` ở lần gọi trong tx); (xii) lỗi một tác vụ không chặn tác vụ sau.
+- L1a `invoice-task-recipient.service.spec.ts`: 4 nguồn × (dùng được / không dùng được / làm thay tạm); K1 phụ trách dùng được thắng người làm thay.
+- L1b `invoice-task-reconcile.service.spec.ts`: nộp cả kỳ ⟹ `DONE INVOICED` cùng `tx` + audit `CLOSED` có `purchaseInvoiceId`; trả lại ⟹ `OPEN` + audit `REOPENED`; `SEAT_PURCHASE` ⟹ không đổi; hóa đơn `REQUEST` của lô `REQUEST` ⟹ đánh giá tác vụ lô.
+- L1b controller/query: IT khác `GET /:id` ⟹ **assert `INVOICE_TASK.NOT_FOUND`**; Finance thấy tất cả; `pageSize: 101` ⟹ `VALIDATION_ERROR`; `overdue=true` chỉ `OPEN` quá hạn.
+- L1b `purchase-invoice-submission.service.spec.ts`, `purchase-invoice-confirmation.service.spec.ts`: gọi `afterInvoiceChanged(tx, row, actor)` đúng một lần; lỗi ném ra làm hỏng transaction.
+- L1b `local-demo-invoice-task.api.spec.ts`: lần hai cùng khóa ⟹ `false`.
 
-### S1.8 Tiêu chí nghiệm thu đo được
+### S1.8 Tiêu chí nghiệm thu
 
 | AC | Đo |
 | --- | --- |
-| AC-1.1 | Thuê bao K2 tháng có ngày thanh toán = hôm nay, chưa hóa đơn ⟹ sau một lượt quét có đúng **1** dòng `invoice_tasks` `OPEN`, `due_on` = ngày LV thứ 5, **1** thông báo `INVOICE_TASK_OPENED` cho IT phụ trách; lượt quét thứ hai: vẫn 1 dòng, vẫn 1 thông báo |
-| AC-1.2 | `POST /purchase-invoices` cả kỳ đúng tháng ⟹ cùng request: tác vụ `DONE INVOICED`; Finance `POST /:id/return` ⟹ tác vụ `OPEN` |
+| AC-1.1 | Thuê bao K2 tháng có ngày thanh toán = hôm nay, chưa hóa đơn ⟹ sau một lượt quét: đúng 1 dòng `OPEN`, `due_on` = ngày LV thứ 5 (tính cả ngày nghỉ sau hôm nay), 1 `INVOICE_TASK_OPENED` cho IT phụ trách; lượt 2 không đổi |
+| AC-1.2 | `POST /purchase-invoices` cả kỳ đúng tháng ⟹ cùng request: tác vụ `DONE INVOICED`; `POST /:id/return` ⟹ `OPEN` |
 | AC-1.3 | Hóa đơn `SEAT_PURCHASE` cùng tháng ⟹ tác vụ vẫn `OPEN` |
-| AC-1.4 | Thuê bao 2 dòng sống, nộp hóa đơn chọn 1 dòng ⟹ `OPEN`; nộp dòng còn lại ⟹ `DONE` |
-| AC-1.5 | Figma (*hãng xuất hóa đơn sau*, tháng) kỳ ngày D ⟹ `due_on` = ngày LV thứ 5 từ D + 1 tháng |
-| AC-1.6 | Request K1 3 tháng cấp ngày G ⟹ tác vụ kỳ G mở ngày G, người nhận = IT đang làm cho phòng |
+| AC-1.4 | Thuê bao 2 dòng sống, hóa đơn chọn 1 dòng ⟹ `OPEN`; dòng còn lại ⟹ `DONE` |
+| AC-1.5 | Figma-kiểu (tháng) kỳ ngày D ⟹ `due_on` = ngày LV thứ 5 từ D + 1 tháng |
+| AC-1.6 | Request K1 3 tháng cấp ngày G ⟹ tác vụ kỳ G mở ngày G, người nhận = IT phụ trách phòng |
 | AC-1.7 | Lô K4 mới không hóa đơn ⟹ 1 tác vụ; nộp hóa đơn gắn lô ⟹ `DONE INVOICED` |
-| AC-1.8 | Super Admin đổi IT phụ trách thuê bao ⟹ `GET /invoice-tasks` của người mới thấy tác vụ, người cũ không |
-| AC-1.9 | Không route nào đổi trạng thái tác vụ (OpenAPI chỉ có 2 `GET` dưới `/invoice-tasks`) |
+| AC-1.8 | Super Admin đổi IT phụ trách thuê bao ⟹ `GET /invoice-tasks` của người mới thấy tác vụ, người cũ không; người mới nhận `OPENED` ở lượt quét sau |
+| AC-1.9 | IT sửa `renewalDate` làm khóa cũ ra khỏi lưới ⟹ lượt quét sau tác vụ cũ `DONE ENDED`, kỳ mới có tác vụ mới |
+| AC-1.10 | OpenAPI chỉ có 2 `GET` dưới `/invoice-tasks` |
 
 ---
 
-## S2. Sửa cờ kỳ và luật nộp hóa đơn (L2, trừ I-2 ở S4)
+## S2. Sửa cờ kỳ (L2)
 
-### S2.1 Kỳ "có hóa đơn tính được" (F-2, F-3, K4) — một luật cho cờ và tác vụ
+### S2.1 Kỳ "có hóa đơn tính được" — một luật cho cờ và tác vụ
 
-Kỳ (đối tượng, ngày thanh toán, số tháng) là `COVERED` khi:
-
-- **Thuê bao:** có hóa đơn **không bị trả**, link `SUBSCRIPTION` đúng `subscriptionId`, **`seatPurchaseId` null** (F-2), tháng nêu thuộc các tháng kỳ phủ (`coveredMonthsOf`), **và**
-  (a) hóa đơn đó không chọn dòng (cả kỳ), **hoặc** (b) hợp các `subscriptionLineIds` của các hóa đơn như vậy chứa **mọi dòng còn sống của kỳ** (F-3).
-  *Dòng còn sống của kỳ* = dòng của thuê bao có `ledgerOpenedOn ≤ ngày thanh toán` (hoặc null nhưng dòng không đóng) và (`closedOn` null hoặc `closedOn ≥ ngày thanh toán`), không tính `REMOVED`.
-  Thuê bao không có dòng nào ⟹ chỉ cần một hóa đơn kỳ.
-- **Request K1:** như hôm nay (hóa đơn không bị trả của Request nêu tháng của kỳ).
-- **Lô K4:** có hóa đơn không bị trả với `licenseLotId` = lô, **hoặc** (lô `REQUEST`) hóa đơn link `REQUEST` với `requestId` = `requestId` của lô.
-
-`NOT_OWED` khi: thuê bao có `endsOn` (S2.2) < ngày thanh toán; Request K1 có ngày cuối seat (`lastDayOfSeats`) < ngày thanh toán. Còn lại `UNPAID`.
-Repo (L2): `PurchaseInvoiceRepo.openServiceMonths` bỏ hóa đơn có `seatPurchaseId`, trả thêm `subscriptionLineIds` theo tháng; thêm `openLotInvoices(lotIds, requestIds)`.
+- **`COVERED` — thuê bao:** có hóa đơn **không bị trả**, link `SUBSCRIPTION` đúng thuê bao, **`seatPurchaseId` null** (F-2), tháng nêu thuộc các tháng kỳ phủ (`coveredMonthsOf`), **và** (a) có hóa đơn không chọn dòng, **hoặc** (b) hợp `subscriptionLineIds` chứa **mọi dòng còn sống của kỳ** (F-3).
+  *Dòng còn sống của kỳ* = dòng của thuê bao, không `REMOVED`, (`ledgerOpenedOn` null hoặc ≤ ngày thanh toán) và (`closedOn` null hoặc ≥ ngày thanh toán). Thuê bao không dòng ⟹ chỉ cần một hóa đơn kỳ.
+- **`COVERED` — Request K1:** như hôm nay. **Lô K4:** hóa đơn không bị trả có `licenseLotId` = lô, hoặc (lô `REQUEST`) hóa đơn link `REQUEST` có `requestId` = `requestId` của lô.
+- **`NOT_OWED`** (R-7): thuê bao không còn / Request không còn / lô không còn; thuê bao: `paymentDate` không thuộc lưới hiện hành (`subscriptionPaymentPeriods` với `notBefore = startDate`, `until = paymentDate`), `paymentDate < startDate`, `≥ stopsAt` (không tự gia hạn), hoặc `> endsOn` (S2.2);
+  Request K1: `paymentDate` không thuộc `requestPaymentPeriods` hiện hành (gồm `lastDayOfSeats < paymentDate`). **`UNPAID`** còn lại.
+- Repo (L2, file mới `purchase-invoice-coverage.repo.ts` — R-9): tháng + dòng của hóa đơn kỳ thuê bao không bị trả (bỏ `seatPurchaseId`), hóa đơn của lô/Request lô. `openServiceMonths` giữ chữ ký, bỏ hóa đơn lần mua seat.
+- Hạn (T-2/T-3) và ngày nghỉ (R-6) tính trong `unpaidPeriods()`; `missing()` dùng đúng các `dueDate` đó.
 
 ### S2.2 F-4 — thuê bao đã kết thúc không sinh kỳ sau
 
-- `PaymentScheduleFacts` thêm `endsOn: BusinessDate | null` = khi thuê bao **có ít nhất một dòng** và **mọi dòng** đã đóng (`closedReason` `ENDED`/`REMOVED`, `closedOn` khác null) ⟹ `max(closedOn)`; còn lại null.
-  Tính ở `SubscriptionRepo.listPaidTerms` (thêm `lines: { select: { closedOn, closedReason } }`) + `scheduleOf`.
-- `subscriptionPaymentPeriods` dừng khi `paymentDate > endsOn`. Không đổi gì ở luồng gia hạn/hủy (`licensing/subscription-renewal/*` **không sửa**).
-- Áp cho cả ca hệ thống đánh dấu hết hạn (`markExpired` đóng dòng `ENDED`) — cùng kết quả mong muốn.
-- **D-1:** ngày đóng dòng khi hủy giữ như code (`period.endDate ?? adjustment.end − 1`); với gói tháng có `endDate` cuối năm, kỳ giữa ngày hủy và `endDate` vẫn tính — ghi lại, không sửa (sau demo nếu Owner muốn).
+`PaymentScheduleFacts` thêm `endsOn: BusinessDate | null` = thuê bao **có ≥ 1 dòng** và **mọi dòng** đóng (`closedOn` khác null) ⟹ `max(closedOn)`; còn lại null. Đọc ở file mới `catalog/subscription/subscription-paid-term.repo.ts` (R-9; `listPaidTerms` chuyển sang đó hoặc gọi sang).
+`subscriptionPaymentPeriods` dừng khi `paymentDate > endsOn`. Không sửa `licensing/subscription-renewal/*`.
+**Giới hạn (R-21, D-1):** thuê bao **không dòng** (K5/K3/header) hủy vẫn sinh kỳ (cờ) — không có tác vụ vì T-1 chỉ K2; ngày đóng dòng khi hủy giữ như code (`endDate ?? adjustment.end − 1`). Sau demo.
 
-### S2.3 F-7 — cờ theo kỳ kế cho *hãng xuất hóa đơn sau*
+### S2.3 F-7 — hạn theo kỳ kế
 
-`PaymentScheduleFacts` thêm `invoicedLater: boolean`; `UnpaidInvoicePeriod.dueDate` và cờ dùng T-3: tháng/quý ⟹ `invoiceDueDate(addMonths(paymentDate, months))`; năm ⟹ `addDays(paymentDate, SEAT_PURCHASE_LATE_INVOICE_DAYS)` (đọc `OperatingParametersApi`).
+`PaymentScheduleFacts.invoicedLater: boolean`; `dueDate` theo T-3 cho cả cờ và tác vụ.
 
 ### S2.4 K1 năm cũ không lọt vào kỳ tháng
 
-Sau S6 (`K1_TERM_LIMIT_MONTHS` = 12), `completedTermGrants` sẽ trả cả Request K1 năm (12 tháng). `runningGrants` **loại gói có `referenceCommitmentMonths = 12`** (đọc qua `CatalogApi`; nếu `findPlanSeatTargets` chưa có trường này thì L2 thêm vào public type — **chưa xác minh** trường hiện có).
+`runningGrants` loại gói có `referenceCommitmentMonths = 12` (trường đã có trong `CatalogApi.findPlanSeatTargets` — R-13); test cả `K1_TERM_LIMIT_MONTHS` 9 và 12 (HĐ-7).
 
-### S2.5 P-12 — chặn hóa đơn cả kỳ thứ hai cùng tháng
+### S2.5 Lô K4 cho tác vụ
 
-`validateLineSelection`: `subscriptionLineIds` rỗng **và** `invoiced.wholePeriodInvoiced` ⟹ `PurchaseInvoiceRefusedError('LINE_ALREADY_INVOICED', undefined, { lineIds: [] })` (422, đúng `SPEC-B3` N7). Hóa đơn lần mua seat và hóa đơn bị trả không tính (giữ).
-OpenAPI: mô tả lỗi 422 của `purchaseInvoiceSubmit`/`purchaseInvoicePreview`/`purchaseInvoiceResubmit` thêm câu "đã có hóa đơn cả kỳ cùng tháng".
+`LicenseLotApi.listLotsPurchasedSince` (S1.4).
 
-### S2.6 P-14 — cờ `OUTSIDE_TERM` cho hóa đơn thuê bao (không chặn)
+### S2.6 Test và AC (S2)
 
-Tháng hóa đơn `M` (ngày 1) **ngoài thời hạn** của bản ghi thuê bao được chọn khi: `M < tháng(startDate)`; **hoặc** `endExclusive ≠ null` và `M ≥ tháng(endExclusive)` (đã có kỳ sau nối tiếp / hết hạn);
-**hoặc** `autoRenew = false`, `endDate ≠ null` và `M > tháng(endDate)`; **hoặc** thuê bao có `endsOn` (S2.2) và `M > tháng(endsOn)`. Hóa đơn lần mua seat: không xét.
-Thiết kế: `LinkFacts` thêm `outsideTerm: boolean` (`purchase-invoice.types.ts`), tính ở `PurchaseInvoiceSubscriptionLinkService.factsOf` (hàm thuần mới `subscriptionMonthOutsideTerm` trong `labels/purchase-invoice-labels.policy.ts`),
-`PurchaseInvoicePlanService.read` gộp `period.outsideTerm || facts.outsideTerm` vào `flagsOfPurchaseInvoice`. Không đổi enum cờ; OpenAPI chỉ sửa mô tả cờ.
-
-### S2.7 Test và AC (S2)
-
-- `purchase-invoice-missing-periods.policy.spec.ts`: `subscriptionPaymentPeriods` dừng ở `endsOn`; dueDate T-3 tháng/quý/năm (95 ngày); bảng `COVERED/UNPAID/NOT_OWED` gồm: seat purchase không phủ; 2 dòng — 1 hóa đơn dòng ⟹ `UNPAID`, 2 ⟹ `COVERED`; dòng đóng trước ngày thanh toán không tính; lô `STOCK`, lô `REQUEST` qua hóa đơn Request.
-- `purchase-invoice-missing-periods-query.service.spec.ts`: `missing()` = `unpaidPeriods()` lọc phạm vi + quá hạn (giữ các ca cũ); K1 gói `referenceCommitmentMonths 12` không có kỳ.
-- `purchase-invoice-subscription-link.service.spec.ts`: hóa đơn cả kỳ thứ hai ⟹ **assert `reason: 'LINE_ALREADY_INVOICED'`** và `details.lineIds = []`; hóa đơn cả kỳ sau khi cái trước bị trả ⟹ qua; `outsideTerm` 5 ca của S2.6.
-- `purchase-invoice-labels.policy.spec.ts`: `subscriptionMonthOutsideTerm` bảng biên (tháng đầu, tháng của `endExclusive`, `endDate` khi tự gia hạn ⟹ không ngoài).
-- `purchase-invoice-plan.service.spec.ts`: hóa đơn thuê bao tháng ngoài ⟹ `flags` chứa `OUTSIDE_TERM`, vẫn tạo được (không ném).
-- `subscription.repo`/`subscription-period.service` spec: `endsOn` = max `closedOn` khi mọi dòng đóng; null khi còn một dòng sống hoặc không dòng.
+- `purchase-invoice-missing-periods.policy.spec.ts`: `endsOn`; T-3 tháng (mốc 27/11 ⟹ từ 27/12; mốc 31/01 ⟹ từ 28/02), quý, năm (fake 95); ngày nghỉ **sau hôm nay** đẩy `dueDate` (R-6); bảng `COVERED/UNPAID/NOT_OWED` gồm lần mua seat, 2 dòng (1 ⟹ `UNPAID`, 2 ⟹ `COVERED`), dòng đóng trước/mở sau ngày thanh toán, lô `STOCK`, lô `REQUEST`, khóa ra khỏi lưới, `≥ stopsAt`.
+- `purchase-invoice-missing-periods-query.service.spec.ts`: giữ mọi ca cũ (fixture thêm `endsOn: null`, `invoicedLater: false`); `missing()` = `unpaidPeriods()` lọc phạm vi + quá hạn; K1 gói 12 ⟹ không kỳ.
+- `subscription-paid-term.repo.spec.ts`/`subscription-period.service.spec.ts`: `endsOn` 3 ca. `license-lot.repo.spec.ts`: biên `since`.
 
 | AC | Đo |
 | --- | --- |
-| AC-2.1 | Hủy thuê bao ở điểm điều chỉnh (kết quả *đúng quyết định*) ⟹ `GET /purchase-invoices/missing-periods` không còn kỳ có ngày thanh toán sau ngày đóng dòng |
+| AC-2.1 | Hủy ở điểm điều chỉnh (*đúng quyết định*) ⟹ `GET /purchase-invoices/missing-periods` không còn kỳ sau ngày đóng dòng |
 | AC-2.2 | Hóa đơn `SEAT_PURCHASE` tháng X không làm mất kỳ tháng X khỏi danh sách cờ |
-| AC-2.3 | Figma kỳ D chưa hóa đơn: không bị cờ trước ngày LV thứ 5 từ D + 1 tháng |
-| AC-2.4 | Hóa đơn cả kỳ thứ hai cùng thuê bao cùng tháng ⟹ 422 `PURCHASE_INVOICE.LINE_ALREADY_INVOICED` |
-| AC-2.5 | Hóa đơn thuê bao nêu tháng trước `startDate` ⟹ 201, `flags` chứa `OUTSIDE_TERM` |
+| AC-2.3 | Figma-kiểu kỳ D: không bị cờ trước ngày LV thứ 5 từ D + 1 tháng |
 
 ---
 
-## S3. Hóa đơn lần mua seat K2 chỉ IT phụ trách thuê bao (L3)
+## S3. Luật nộp hóa đơn (L5 phần A — P-12, P-14) và nhắc lần mua seat (L3)
 
-- **Hành vi đúng:** chỉ IT phụ trách thuê bao nộp (đã đúng — `requireResponsible`); nhắc quá hạn `SEAT_PURCHASE_INVOICE_OVERDUE` chỉ gửi **IT phụ trách thuê bao**; không dùng được ⟹ Super Admin. **Bỏ người ghi lần mua** khỏi người nhận. Không đổi API. (Verify C, Owner chọn B.)
-- **Thiết kế:** `overduePurchaseInvoiceRecipients` (`catalog/subscription-line/purchase/seat-purchase.policy.ts`, xuất qua `catalog/public/seat-ledger.api.ts`) bỏ tham số `recorder`/`recorderUsable`;
-  `SeatPurchaseInvoiceDueService.remindOverdue` (`licensing/shared-pool/seat-purchase-invoice-due.service.ts`) bỏ người ghi khỏi `candidateEmployees`. eventKey giữ `SEAT_PURCHASE_INVOICE_OVERDUE:<purchaseId>`.
-- **Test:** `seat-purchase.policy.spec.ts` — 3 ca (IT dùng được ⟹ [IT]; không ⟹ [Super Admin]; không cả hai ⟹ []); người ghi ≠ IT ⟹ **không** có trong danh sách. `seat-purchase-invoice-due.service.spec.ts` sửa kỳ vọng tương ứng.
-- **AC-3.1:** lần mua quá hạn do IT phòng ghi ⟹ đúng 1 thông báo, gửi IT phụ trách thuê bao.
+### S3.1 P-12 — chặn hóa đơn cả kỳ thứ hai cùng tháng
+
+`validateLineSelection`: `subscriptionLineIds` rỗng **và** `invoiced.wholePeriodInvoiced` ⟹ `PurchaseInvoiceRefusedError('LINE_ALREADY_INVOICED', undefined, { lineIds: [] })` (422, đúng `SPEC-B3` N7) — áp cho preview, submit, resubmit.
+Đổi kỳ vọng spec cũ "F-9 … allows whole-period preview …" (`purchase-invoice-plan.service.spec.ts`) thành từ chối (đổi luật có chủ đích, D-n). `LINE_ALREADY_INVOICED` đã có trong `openapi-example-route-codes-purchase-invoice.ts`.
+Test: **assert `reason: 'LINE_ALREADY_INVOICED'`, `details.lineIds = []`**; hóa đơn trước bị trả ⟹ qua; có `seatPurchaseId` ⟹ không xét. **AC-3.1:** hóa đơn cả kỳ thứ hai ⟹ 422 `PURCHASE_INVOICE.LINE_ALREADY_INVOICED`.
+
+### S3.2 P-14 — cờ `OUTSIDE_TERM` cho hóa đơn thuê bao (không chặn)
+
+Tháng `M` (ngày 1) ngoài thời hạn của bản ghi được chọn khi: `M < tháng(startDate)`; hoặc `endExclusive ≠ null` và `M ≥ tháng(endExclusive)`; hoặc `autoRenew = false`, `endDate ≠ null`, `M > tháng(endDate)`. Hóa đơn lần mua seat: không xét.
+**D-2:** không xét `endsOn` (thuê bao hủy bằng đóng dòng) — tránh phụ thuộc L2; sau demo.
+Thiết kế: hàm thuần `subscriptionMonthOutsideTerm(input: { month; startDate; endDate; endExclusive; autoRenew }): boolean` ở `labels/purchase-invoice-labels.policy.ts`; `LinkFacts.outsideTerm` (`purchase-invoice.types.ts`) tính ở `PurchaseInvoiceSubscriptionLinkService.factsOf` (dữ kiện có sẵn trong `SubscriptionPurchaseFacts`);
+`PurchaseInvoicePlanService.read` gộp `period.outsideTerm || facts.outsideTerm` (nếu file vượt 500 dòng code, tách phần đọc cờ sang file mới `purchase-invoice-flags.service.ts` — R-9). Mô tả cờ trong `purchase-invoice.dto.ts`.
+Test: bảng biên 5 ca; plan service: tháng ngoài ⟹ `flags` có `OUTSIDE_TERM` và vẫn 201. **AC-3.2:** hóa đơn thuê bao tháng trước `startDate` ⟹ 201, `flags` chứa `OUTSIDE_TERM`.
+
+### S3.3 Nhắc hóa đơn lần mua seat chỉ IT phụ trách thuê bao (L3)
+
+`overduePurchaseInvoiceRecipients` bỏ `recorder`/`recorderUsable` ⟹ IT phụ trách thuê bao nếu dùng được, không thì Super Admin; `SeatPurchaseInvoiceDueService.remindOverdue` bỏ người ghi khỏi `candidateEmployees`; eventKey giữ.
+Test: 3 ca + người ghi ≠ IT ⟹ không có trong danh sách. **AC-3.3:** lần mua quá hạn do IT phòng ghi ⟹ đúng 1 thông báo, gửi IT phụ trách thuê bao.
 
 ---
 
@@ -252,49 +245,41 @@ Thiết kế: `LinkFacts` thêm `outsideTerm: boolean` (`purchase-invoice.types.
 
 ### S4.1 I-1 — giá dòng có tháng hiệu lực
 
-- **Hành vi đúng:** IT sửa giá dòng ⟹ giá mới áp từ **tháng đang mở** (tháng của hôm nay, cả tháng — đúng như seat-tháng đang làm); các tháng trước giữ giá cũ cho *Chi phí seat Trống*. Seat-tháng phòng **như cũ** (đọc giá trên dòng lúc tính).
-- **Dữ liệu (migration `20261227000200_subscription_line_prices`, `prisma/models/catalog.prisma`):**
-  `subscription_line_prices(id UUID PK, line_id UUID NOT NULL REFERENCES subscription_lines(id), effective_month DATE NOT NULL CHECK (EXTRACT(DAY FROM effective_month) = 1), monthly_unit_price_minor BIGINT NOT NULL CHECK (> 0), created_at TIMESTAMPTZ(3) NOT NULL)`, unique `(line_id, effective_month)`. Không backfill.
-- **Ghi:** `SubscriptionLineService.updateLineIn` khi giá đổi: nếu dòng chưa có lịch sử ⟹ chèn `(tháng bắt đầu của dòng = tháng(ledgerOpenedOn ?? createdAt), giá cũ)`; rồi upsert `(tháng hôm nay, giá mới)`. Audit `SUBSCRIPTION_LINE.UPDATED` thêm `effectiveMonth` vào `after`. Cột `subscription_lines.monthly_unit_price_minor` vẫn = giá hiện tại (mọi chỗ đọc khác không đổi).
-- **Đọc:** `SubscriptionLineRepo.pricesOfMonth(lineIds, month)` ⟹ giá của dòng có `effective_month` lớn nhất ≤ `month`; không có lịch sử ⟹ giá hiện tại. Xuất qua facade catalog sẵn có mà `budgets` đang dùng để đọc dòng (L3 chọn đúng facade; **chưa xác minh** tên — `SharedPoolLineFactsService` đọc dòng qua `seatLedger`/`periods`).
-  `SharedPoolLineFactsService.evaluateSingleLine` dùng giá của `input.month`.
-- **Test số** (`shared-pool-line-facts*.spec.ts`, `subscription-line.service.spec.ts`): dòng 100.000đ, 2 seat Trống tháng 11 và 12; sửa giá 120.000đ ngày 05/12 ⟹ seat Trống tháng 11 = 200.000đ (không đổi), tháng 12 = 240.000đ; sửa lần hai trong tháng 12 (130.000đ) ⟹ chỉ một dòng lịch sử tháng 12; giá ≤ 0 ⟹ lỗi validation hiện có.
-- **AC-4.1:** sau khi sửa giá, `yearFigures(Y).idleCostMinor` của các tháng đã hết trước tháng sửa **không đổi** (so trước/sau bằng test số).
+- **Hành vi:** sửa giá dòng ⟹ giá mới áp từ **tháng đang mở** (cả tháng); các tháng trước giữ giá cũ cho *Chi phí seat Trống*. Seat-tháng phòng **như cũ** (Q-3: tính lại tháng cũ khi đóng quý vẫn dùng giá hiện tại — sau demo, §9).
+- **Dữ liệu** (migration `20261227000100_subscription_line_prices`, model `SubscriptionLinePrice` ở `prisma/models/catalog-line-prices.prisma`, **không** relation/FK để không phải sửa `catalog.prisma`):
+  `subscription_line_prices(id UUID PK, line_id UUID NOT NULL, effective_month DATE NOT NULL CHECK (EXTRACT(DAY FROM effective_month) = 1), monthly_unit_price_minor BIGINT NOT NULL CHECK (monthly_unit_price_minor > 0), created_at TIMESTAMPTZ(3) NOT NULL)`, unique `(line_id, effective_month)`. Không backfill. `PRISMA_MODEL_OWNER` thêm `SubscriptionLinePrice: 'catalog'`.
+- **Ghi:** `SubscriptionLineService.updateLineIn` khi giá đổi: dòng chưa có lịch sử ⟹ chèn `(tháng(ledgerOpenedOn ?? createdAt), giá cũ)`; upsert `(tháng hôm nay, giá mới)`. Audit `SUBSCRIPTION_LINE.UPDATED` thêm `after.effectiveMonth`. Cột giá trên dòng vẫn = giá hiện tại.
+- **Đọc** (R-12): `SeatLedgerApi.pricesOfMonth(lineIds, month, tx?) → Map<lineId, bigint>` (giá có `effective_month` lớn nhất ≤ tháng; không lịch sử ⟹ giá hiện tại); `SharedPoolLineFactsService` nạp giá theo tháng trước rồi truyền vào `PeriodCostInput`; hàm thuần chọn giá ở file mới `shared-pool-line/line-month-price.ts` (R-9).
+- **Test số:** dòng 100.000đ, 2 seat Trống tháng 11 và 12; sửa 120.000đ ngày 05/12 ⟹ tháng 11 = 200.000đ, tháng 12 = 240.000đ; sửa lần hai trong tháng 12 ⟹ 1 dòng lịch sử tháng 12; giá 0 ⟹ **assert `VALIDATION_ERROR`** (lỗi hiện có của DTO).
+- **AC-4.1:** sau khi sửa giá, `yearFigures(Y).idleCostMinor` các tháng đã hết trước tháng sửa không đổi.
 
-### S4.2 I-2 — số kỳ vọng hóa đơn kỳ lấy seat ở ngày thanh toán
+### S4.2 I-2 — số kỳ vọng lấy seat ở ngày thanh toán (Q-6 = A: mọi chu kỳ)
 
-- **Hành vi đúng:** số seat của hóa đơn kỳ đọc ở **ngày thanh toán của chu kỳ nằm trong tháng dịch vụ** (`QĐ-116av` "số seat theo sổ tại ngày đầu kỳ").
-- **Thiết kế:** hàm thuần `billingDayOf({ anchor: renewalDate ?? endDate ?? startDate, cycleMonths, serviceMonth, startDate })` trong `pool-expectation/purchase-invoice-pool-expectation.policy.ts`
-  (dùng `firstGridOffsetFrom`/`addMonths` của `core/fiscal-year`): ngày lưới đầu tiên ≥ `serviceMonth` nếu cùng tháng; không có ngày lưới trong tháng (vd. tháng giữa quý) hoặc thiếu dữ kiện ⟹ `serviceMonth` (như cũ); trước `startDate` ⟹ `startDate`.
-  `seatsOfSelectedLines` dùng `billingDayOf`. Áp mọi chu kỳ (§10 Q-6).
-- **Test số:** mốc 15, sổ 10 seat ngày 01/11, mua 2 seat ngày 05/11 ⟹ hóa đơn kỳ tháng 11: số kỳ vọng dùng **12** seat; mốc ngày 1 ⟹ không đổi; quý mốc 15/01, hóa đơn tháng 02 ⟹ ngày 01/02 (như cũ).
-- **AC-4.2:** ca trên không mở hồ sơ `SBF-11a` giả (variance = 0 khi hóa đơn = 12 × giá).
+- **Hành vi:** số seat của hóa đơn kỳ đọc ở **ngày thanh toán của chu kỳ trong tháng dịch vụ** (`QĐ-116av`) **khi ngày đó đã tới (≤ hôm nay)**; ngày thanh toán còn ở tương lai, không có ngày lưới trong tháng, hoặc thiếu dữ kiện ⟹ như cũ (`serviceMonth`, kẹp ≥ `startDate`) (R-8: sổ cộng cả thay đổi tương lai đã ghi, nên không đọc ngày tương lai).
+- **Thiết kế:** `billingDayOf({ anchor: renewalDate ?? endDate ?? startDate, cycleMonths, serviceMonth, startDate, today }): BusinessDate` ở `pool-expectation/purchase-invoice-pool-expectation.policy.ts`; `today` đọc trong service; dùng ở `seatsOfSelectedLines`. **D-3:** xem trước và xác nhận ở hai ngày khác nhau quanh ngày thanh toán có thể cho số kỳ vọng khác nhau — chấp nhận.
+- **Test số:** mốc 15, 10 seat ngày 01/11, mua 2 ngày 05/11, hôm nay 20/11 ⟹ hóa đơn tháng 11 dùng **12**; cùng ca hôm nay 10/11 ⟹ dùng 10 (như cũ); quý mốc 15/01 hóa đơn tháng 02 ⟹ 01/02; mốc 31/01 hóa đơn tháng 02 ⟹ 28/02.
+  **Hồi quy seed (R-8):** fixture đúng hình seed (sổ mở 01/01, mốc = D0+20 / D0+5, không thay đổi sổ) với D0 = 07/12, 15/12, 28/12 ⟹ số kỳ vọng của hóa đơn kiểu W9-INV-11 (Zoom), W9-INV-12 (GitHub), W9-INV-13 (Google Workspace) **bằng** số theo luật cũ.
+- **AC-4.2:** ca mua giữa ngày 1 và ngày thanh toán không mở `SBF-11a` giả; AC-4.2b: sau L3 merge, `seed:reset` ⟹ số kỳ vọng/variance của W9-INV-11/12/13 trên màn hóa đơn một chạm như trước (so ảnh chụp số trước/sau).
 
 ### S4.3 I-3 — dòng đối chiếu tổng chi công ty
 
-- **Hành vi đúng:** `FR-5.1`(1): tổng các phòng + *Chưa phân bổ Cost Center* + *Chưa phân bổ — kho dùng chung* + **dòng đối chiếu** = tổng chi công ty.
-- **Thiết kế:** `BudgetSummaryWire` thêm `spendTimingDifference: MoneyView | null` = `companySpent − (totals.spent + seatMonthsWithoutCostCenter + sharedPoolLines.total)`, tính trong `BudgetTableViewService.poolFigures`/`summary` (không lưu);
-  null khi một trong các số null. Mô tả OpenAPI: "Chênh thời điểm: phần đã có hóa đơn nhưng chưa tới kỳ (trả trước), hóa đơn Finance xác nhận khác năm kỳ dịch vụ, và phần chi chưa vào phòng nào".
-  L3 phải kiểm `totals.spent` là tổng chi thực của **mọi** phòng (route tóm tắt của Finance/Người duyệt chi) — **chưa xác minh** thành phần của `spent`; nếu tóm tắt bị lọc theo phòng của người gọi thì trả null.
-- **Test số** (`budget-table-view.service.spec.ts`): company 1.000, phòng 700, không CC 50, kho 150 ⟹ 100; thiếu một số ⟹ null; đẳng thức `phòng + khôngCC + kho + chênh = company` đúng với 3 bộ số.
-- **AC-4.3:** route tóm tắt năm trả `spendTimingDifference` và đẳng thức trên đúng tới từng đồng.
-
-### S4.4 Ghi tài liệu bảo vệ I-4, M-1 (không code)
-
-Xem §8 (danh sách sửa Docs).
+- **Hành vi:** `FR-5.1`(1): tổng các phòng + *Chưa phân bổ Cost Center* + *Chưa phân bổ — kho dùng chung* + **dòng đối chiếu** = tổng chi công ty.
+- **Thiết kế:** `BudgetSummaryWire.spendTimingDifference: MoneyView | null` = `companySpent − (totals[cycleCurrency].spent + seatMonthsWithoutCostCenter + sharedPoolLines.total)` (R-15); null khi thiếu số hoặc tóm tắt có hơn một tiền tệ; **được phép âm**. Mô tả OpenAPI nêu nguồn dương (gói trả trước vắt năm) và âm (Finance xác nhận hóa đơn tháng 12 sang năm sau — variance sang năm sau).
+  L3 đọc và ghi vào PROGRESS thành phần `spent` và phạm vi phòng của route tóm tắt; tóm tắt lọc theo phòng người gọi ⟹ null.
+- **Test số (từng thành phần):** gói năm vắt năm (hóa đơn 12.000.000 năm Y, phòng chịu 7/12 năm Y) ⟹ +5.000.000; Finance xác nhận khác năm ⟹ âm đúng số variance; hai tiền tệ ⟹ null.
+- **AC-4.3:** route tóm tắt năm trả `spendTimingDifference` đúng các bộ số trên.
 
 ---
 
 ## S5. PDF chính sách (L4)
 
-- **Hành vi đúng:** `GET /v1/policies/{code}/document?format=pdf` trả PDF của bản đã xuất bản (cùng nội dung bản HTML: tiêu đề, mã, phiên bản, ngày hiệu lực, các mục, checklist từng bước); bản nháp không bao giờ trả; lỗi như `md`/`html`.
-- **Thiết kế:** `policyDocumentFormatSchema` thêm `pdf`; `renderPolicyPdf(detail): Promise<Uint8Array>` mới ở `policies/reading/policy-document-pdf.ts` (A4, lề 48pt, chữ 11pt, tiêu đề 18/14pt, ngắt dòng theo `widthOfTextAtSize`, sang trang,
-  bỏ dấu Markdown `**`, `_`, `` ` ``, link `[t](u)` ⟹ `t (u)`; số trang ở chân). Font: **Noto Sans Regular**, giấy phép **SIL Open Font License 1.1**; chép `NotoSans-Regular.ttf` + `OFL.txt` từ `src/cli/seed/assets/fonts/`
-  sang `src/infrastructure/pdf/fonts/` (kèm `README.md` nguồn như bản seed) và nạp bằng `src/infrastructure/pdf/pdf-font.ts` (`loadNotoSans(): Uint8Array`, đọc một lần); `nest-cli.json` thêm asset `infrastructure/pdf/fonts/*`.
-  Header: `Content-Type: application/pdf`, `Content-Disposition` `<code>-v<n>.pdf`. OpenAPI: thêm `application/pdf` (`format: binary`) vào response 200, mô tả `format`.
-- **Audit:** §10 Q-2 — khuyến nghị ghi `POLICY.DOCUMENT_DOWNLOADED` (resource `POLICY`, after `{ code, versionNumber, format }`) cho **cả ba** định dạng; thêm vào `audit-action-catalog-core.types.ts` (cuối).
-- **Test:** `policy-document-pdf.spec.ts`: bytes bắt đầu `%PDF-`; chính sách dài ⟹ `getPageCount() ≥ 2` (đọc lại bằng `PDFDocument.load`); chữ có dấu tiếng Việt và ký tự `ỹ`, `ữ` không ném; `policy-document.policy.spec.ts`/controller: `format=pdf` ⟹ header đúng; `format=docx` ⟹ **assert `VALIDATION_ERROR`**; bản không xuất bản ⟹ **assert `POLICY.NOT_PUBLISHED` (409) hiện có**.
-- **AC-5.1:** tải `POL-MF1` dạng PDF mở được bằng trình đọc PDF thường, hiển thị đúng tiếng Việt, đủ các mục như bản HTML (kiểm tay một lần trên môi trường dev sau deploy).
+- **Hành vi:** `GET /v1/policies/{code}/document?format=pdf` trả PDF bản đã xuất bản, nội dung như HTML (tiêu đề, mã, phiên bản, ngày hiệu lực, các mục, checklist từng bước); nháp không bao giờ trả; lỗi như `markdown`/`html`.
+- **Audit:** **không** ghi (Q-2 = B) cho mọi định dạng; **sửa chữ mô tả 200** bỏ câu `POLICY.DOCUMENT_DOWNLOADED` (R-14).
+- **Thiết kế:** `policyDocumentFormatSchema` thêm `pdf`; `renderPolicyPdf(detail): Promise<Uint8Array>` ở `policies/reading/policy-document-pdf.ts` (A4, lề 48pt, chữ 11pt, tiêu đề 18/14pt, ngắt dòng `widthOfTextAtSize`, sang trang, bỏ `**`/`_`/`` ` ``, link `[t](u)` ⟹ `t (u)`, số trang ở chân).
+  Font **Noto Sans Regular**, giấy phép **SIL Open Font License 1.1**: chép `NotoSans-Regular.ttf` + `OFL.txt` từ `src/cli/seed/assets/fonts/` sang `src/infrastructure/pdf/fonts/` (kèm `README.md` nguồn), nạp bằng `src/infrastructure/pdf/pdf-font.ts` (`loadNotoSans(): Uint8Array`, đọc một lần); `nest-cli.json` thêm asset `infrastructure/pdf/fonts/*`.
+  Header `Content-Type: application/pdf`, tên tệp `<code>-v<n>.pdf`. OpenAPI: `application/pdf` (`format: binary`) trong 200, mô tả `format`.
+- **Test:** `%PDF-`; chính sách dài ⟹ `PDFDocument.load(...).getPageCount() ≥ 2`; chữ Việt (`ỹ`, `ữ`) không ném; `format=docx` ⟹ **assert `VALIDATION_ERROR`**; chưa xuất bản ⟹ **assert `POLICY.NOT_PUBLISHED`** (409). Một lần `pnpm build` kiểm font có trong `dist/infrastructure/pdf/fonts/`.
+- **AC-5.1:** tải `POL-MF1` dạng PDF mở được, đúng tiếng Việt, đủ mục như HTML (kiểm tay trên dev sau deploy).
 
 ---
 
@@ -302,31 +287,51 @@ Xem §8 (danh sách sửa Docs).
 
 | # | Hành vi đúng | Thiết kế | Test |
 | --- | --- | --- | --- |
-| K-1 | **Bỏ K1 năm:** khai/sửa gói `K1` với `referenceCommitmentMonths = 12`, hoặc đổi gói đang có 12 sang `K1` ⟹ từ chối | `PLAN.K1_ANNUAL_NOT_OFFERED` (422) ở `PlanService` declare/update (luật thuần trong `plan.policy.ts`); DTO mô tả "K1: chỉ 1" | spec plan: 3 ca ⟹ **assert `K1_ANNUAL_NOT_OFFERED`**; K2 với 12 ⟹ qua |
-| K-2 | **Dữ liệu K1 năm cũ giữ nguyên** (gói, Request, hóa đơn chia 12 tháng chạy như cũ — `isK1Annual`, `splitK1AnnualInvoice` không sửa); seed không có | không sửa; §10 Q-5 | — |
-| K-3 | **K1 tháng 1–12 tháng** mỗi Request và mỗi lần *tiếp tục*; không *Dùng lâu dài* | `K1_TERM_LIMIT_MONTHS` 9 ⟹ **12**; chú thích `termRuleOf`; message `requests-need.messages.ts` (1 tới 12); mô tả `access-request.dto.ts`; mô tả `demo-fixture.types.ts` | `term-limit.spec.ts`: 12 ⟹ null, 13 ⟹ `TERM_MONTHS_OUT_OF_RANGE`; sửa các spec đang assert `maxMonths: 9` thành 12 (đổi luật có chủ đích, ghi D-n trong PROGRESS) |
-| K-4 | Nội dung chính sách `POL-MF1` (mục 5, 6, checklist "1–9 tháng") | **không sửa code** (`policies/initial/pol-mf1.types.ts` là nội dung khởi tạo): Super Admin sửa qua luồng nháp ⟹ xuất bản (quyết định *Chính sách*); ghi vào §8 | — |
+| K-1 | **Bỏ K1 năm mới:** khai/sửa gói `K1` có `referenceCommitmentMonths = 12`, hoặc đổi gói đang 12 sang `K1` ⟹ từ chối | `PLAN.K1_ANNUAL_NOT_OFFERED` (422), luật thuần trong `plan.policy.ts`, gọi ở `PlanService` declare/update; mô tả DTO; mã thêm vào `openapi-example-route-codes-catalog.ts` (route `planDeclare`/`planUpdate`) | 3 ca ⟹ **assert `K1_ANNUAL_NOT_OFFERED`**; K2 + 12 ⟹ qua |
+| K-2 | **K1 năm cũ chạy tiếp** (Q-5 = A): `isK1Annual`, `checkK1AnnualTerm`, `splitK1AnnualInvoice` không sửa | Harness `test/support/request-ticket-harness.ts` (và `test/support/builders/catalog.builder.ts` nếu cần) tạo gói K1 năm **bằng SQL** như `k1-annual-allocation.integration-spec.ts` (dữ liệu lịch sử) thay vì `POST /plans` (R-2) | 18 spec tích hợp qua harness xanh trên CI |
+| K-3 | **K1 tháng 1–12 tháng** mỗi Request và mỗi lần tiếp tục; không *Dùng lâu dài* | `K1_TERM_LIMIT_MONTHS` 9 ⟹ **12**; sửa **mọi** chữ "1 to 9"/"1–9" về K1 (R-10): `core/term-limit.ts` (chú thích), `app/messages/requests-need.messages.ts`, `access-request.errors.ts`, `access-request.dto.ts`, `request-drafts.controller.ts`, `proposals.controller.ts`, `renewal-request.dto.ts`, `renewal-requests.controller.ts`, `access-requests.controller.ts`, `spend-submission.controller.ts`, `assessment-term-fit.service.ts`, `assessment.errors.ts`, `requests/README.md`, `demo-fixture.types.ts` | `term-limit.spec.ts`: 12 ⟹ null, 13 ⟹ `TERM_MONTHS_OUT_OF_RANGE`; đổi `maxMonths: 9` ⟹ 12 ở `access-request.policy.spec.ts`, `request-ticket-precheck.service.spec.ts`, `request-facts.service.spec.ts` và 3 tích hợp `access-request-new-software`, `proposal-case-b`, `request-amount-term` (D-n) |
+| K-4 | Nội dung `POL-MF1` (1–9 tháng) | không sửa code; Super Admin sửa qua nháp ⟹ xuất bản (§8) | — |
 
-AC-6.1: `POST /access-requests` K1 `termMonths: 12` ⟹ 201; `13` ⟹ 422 `TERM_MONTHS_OUT_OF_RANGE` với `maxMonths: 12`. AC-6.2: `POST /plans` K1 + `referenceCommitmentMonths: 12` ⟹ 422 `PLAN.K1_ANNUAL_NOT_OFFERED`.
+AC-6.1: `POST /access-requests` K1 `termMonths: 12` ⟹ 201; 13 ⟹ 422 `TERM_MONTHS_OUT_OF_RANGE`, `maxMonths: 12`. AC-6.2: `POST /plans` K1 + 12 ⟹ 422 `PLAN.K1_ANNUAL_NOT_OFFERED`. AC-6.3: mô tả OpenAPI không còn chữ "1 to 9" cho K1 (`grep` `openapi.json`).
 
 ---
 
-## S7. Seed (L5, bước riêng, file riêng)
+## S7. Seed (L5 phần B — bước riêng, file riêng)
 
-- **Hành vi đúng:** sau `seed:reset` (ngày D0) có đủ tác vụ ở 4 trạng thái, mỗi trạng thái 2–3, ngày tương đối; có tác vụ K1 và 1 lô K4 có tác vụ; **không** tạo hồ sơ `COLLECTOR_UNLISTED`/`ACCOUNT_COUNT`; seed chạy lại không đổi số.
-- **Cơ chế lùi ngày** (tiền lệ `DemoAccountsApi.backdatePlacement`): `DemoAccountsApi.backdateSubscription(organizationId, subscriptionId, days, attribution)` ⟹ gọi `LocalDemoSubscriptionApi.backdateCreatedAt` (mới,
-  `catalog/public/local-demo-subscription.api.ts` + `catalog/subscription/local-demo/subscription-backdate.repo.ts`), chỉ cho thuê bao **tạo hôm nay**, lùi `created_at` đúng `days`; audit `DEMO_DATASET.SUBSCRIPTION_BACKDATED`
-  (actor `OPERATOR`, before/after `createdAt`); thuê bao không tạo hôm nay ⟹ từ chối, không đổi (giống `DemoPlacementNotBackdatableError`). Không đổi `startDate`, `renewalDate` (seat-tháng, điểm điều chỉnh không đổi).
-- **Bước `demo.invoice-period-tasks`** (file `src/cli/seed/steps/demo-invoice-period.steps.ts`, dữ liệu `src/cli/seed/fixture/shared-demo-v5/invoice-period.ts`, đăng ký sau `demo.purchase-invoices`):
-  1. Lùi `created_at` 45 ngày cho **Canva, Adobe, GitHub, Jira, Figma** (không đụng M365, ChatGPT, Slack, Zoom, Google Workspace — dùng ở kịch bản khác; danh sách chốt lại khi rebase lên seed tool-vendor).
-     Với ngày gia hạn D0+20 ⟹ mỗi thuê bao có 2 kỳ: D0+20−1 tháng (≈ D0−10) và D0+20−2 tháng (≈ D0−41).
-  2. Gọi `RequestsInvoiceTaskApi.sweepNow()` (HĐ-3) ⟹ tác vụ mở.
-  3. Nộp hóa đơn (IT phụ trách, qua API) cho kỳ ≈D0−41 của **Canva, Jira** ⟹ *đã đóng* (2); nộp rồi Finance trả lại kỳ ≈D0−41 của **Adobe, GitHub** ⟹ *mở lại do bị trả* (2); `sweepNow()` lần nữa.
-  4. Kết quả: *quá hạn* = kỳ ≈D0−10 của Canva, Adobe, GitHub, Jira (4) + lô `m365-office-stock` (K4); *trong hạn* = Figma kỳ ≈D0−10 (hạn theo kỳ kế, T-3) + Request K1 R39, R54 (cấp ngày D0) (3).
-  Số hóa đơn `W9-INV-<APP>-<YYYYMM>`, `servicePeriodMonth` = tháng của kỳ, `issuedOn` = D0; chạy lại tìm theo số, không tạo trùng.
-- **Test:** spec cạnh `demo-invoice-period.steps.ts` (chế độ `plan` không gọi API ghi; tính tháng của kỳ từ ngày tương đối đúng cho D0 = 07/12/2026 và D0 = 31/01/2027); `demo-accounts.api` spec: từ chối thuê bao không tạo hôm nay.
-  Cập nhật `seed-rerun.integration-spec.ts` (thêm số `invoiceTasks` theo trạng thái) — chạy trên CI.
-- **AC-7.1:** sau seed, `GET /invoice-tasks` của Finance: `OPEN` quá hạn ≥ 4, `OPEN` trong hạn ≥ 3, `DONE INVOICED` = 2, tác vụ từng bị mở lại = 2 (audit `INVOICE_TASK.REOPENED` = 2), K4 = 1; seed chạy lại không đổi các số này.
+### S7.1 Hành vi đúng
+
+Sau `seed:reset` (ngày D0) và **lượt quét đầu của API** (≤ 5 phút sau khi API khởi động lại, hoặc ≤ 60 phút nếu không khởi động lại — ghi vào runbook `seed:reset`), có tập tác vụ cố định, không phụ thuộc ngày chạy (R-5), mỗi trạng thái 2–3; không tạo hồ sơ `COLLECTOR_UNLISTED`/`ACCOUNT_COUNT`; seed chạy lại không đổi số.
+
+### S7.2 Đường kỹ thuật (R-1)
+
+- **Lùi ngày tạo thuê bao:** `CatalogLocalSeedFacadeModule` mới (`src/modules/catalog/catalog-local-seed-facade.module.ts`, `imports: [DatabaseModule]`, providers `SubscriptionBackdateRepo` + `LocalDemoSubscriptionApi`), thêm vào `SeedCliModule.imports`.
+  `LocalDemoSubscriptionApi.backdateCreatedAt(tx, { subscriptionId, today, days }) → { previous: Date; current: Date } | { refused: 'NOT_FOUND' | 'NOT_CREATED_TODAY' }`; `days ≤ 0` ⟹ ném `RangeError`.
+  `DemoAccountsApi.backdateSubscription(organizationId, subscriptionId, days, attribution)` (một transaction, audit `DEMO_DATASET.SUBSCRIPTION_BACKDATED`, actor `OPERATOR`, before/after `createdAt`); `refused` ⟹ ném `DemoSubscriptionNotBackdatableError(subscriptionId, reason)` (tiền lệ `DemoPlacementNotBackdatableError`).
+  **Chạy lại** (R-25): `createdAt` đã ≤ D0 − 80 ⟹ bước coi là `present`, không gọi.
+- **Mở tác vụ từ seed:** `LocalDemoInvoiceTaskApi.open` (L1b, `RequestsLocalSeedFacadeModule`), nối qua `DemoRunInput.invoiceTasks` (mẫu `stockTasks` ở `seed.command.ts`/`seed-run.ts`). Seed **chỉ** mở các tác vụ nó sắp đóng/trả bằng hóa đơn; khóa `paymentDate`/`dueOn` lấy **từ API** `GET /purchase-invoices/missing-periods` (Finance) — đúng nguồn lưới + hạn của lượt quét, không tự tính.
+- **Nộp/trả hóa đơn:** qua HTTP như bước `demo.purchase-invoices` (IT phụ trách nộp, Finance `POST /:id/return`) ⟹ đóng/mở lại đi qua `afterInvoiceChanged` thật trong API (audit `CLOSED`/`REOPENED` thật).
+- **Gate:** `module-graph.gate-spec.ts` thêm `'CatalogLocalSeedFacadeModule: LocalDemoSubscriptionApi'` vào allowlist, `CatalogLocalSeedFacadeModule` vào danh sách "không mount ở API/worker" và kiểm "seed graph only"; L1b thêm `'RequestsLocalSeedFacadeModule: LocalDemoInvoiceTaskApi'`.
+- Thông báo mở/quá hạn do lượt quét API gửi (T-10); tác vụ seed mở rồi bị trả sẽ nhận `OPENED` một lần ở lượt quét đầu (người nhận chưa từng nhận) — chấp nhận.
+
+### S7.3 Dữ liệu (file `src/cli/seed/fixture/shared-demo-v5/invoice-period.ts`, bước `demo.invoice-period-tasks` ở `src/cli/seed/steps/demo-invoice-period.steps.ts`, đăng ký sau `demo.purchase-invoices`)
+
+1. Lùi `created_at` **80 ngày** cho **Canva, Adobe, Jira** (không đụng M365, ChatGPT, Slack, Zoom, Google Workspace, GitHub, Figma — dùng ở kịch bản khác hoặc có hóa đơn W9 một chạm/`invoicedLater` làm số giòn).
+   Ngày gia hạn D0+20 ⟹ kỳ `P1` = D0+20−1 tháng, `P2` = D0+20−2 tháng (≈ D0−41…−38), `P3` = D0+20−3 tháng (≈ D0−72…−69); `P4` (≤ D0−99) trước ngày tạo ⟹ không có.
+   `P2`, `P3` **luôn khác tháng D0** (không bị hóa đơn W8 tháng D0 phủ) và **luôn quá hạn**; `P1` có thể cùng tháng D0 (bị W8 phủ) hoặc trong hạn/quá hạn tùy ngày ⟹ **không** khóa số.
+2. Finance đọc `GET /purchase-invoices/missing-periods` (mọi trang), lấy `P2`, `P3` của ba thuê bao (link `SUBSCRIPTION`, tháng khác tháng D0, hai kỳ cũ nhất).
+3. `LocalDemoInvoiceTaskApi.open` cho **Canva P3, Jira P3, Adobe P3, Canva P2**.
+4. IT phụ trách nộp hóa đơn `W9-INV-<APP>-<YYYYMM>` (`servicePeriodMonth` = tháng của kỳ, `issuedOn` = D0, tệp PDF bằng helper sẵn có): Canva P3, Jira P3 (giữ `SUBMITTED`) ⟹ **đã đóng**; Adobe P3, Canva P2 ⟹ Finance trả lại ⟹ **mở lại**.
+5. Lượt quét API sau đó mở: Adobe P2, Jira P2 (**quá hạn, chưa từng có hóa đơn**), lô `m365-office-stock` (K4, mua D0−40, **quá hạn**), Request K1 **R51** và **R54** (cấp D0, chưa có hóa đơn, **trong hạn**) và các `P1` (không khóa).
+
+**Tập khóa nghiệm thu (AC-7.1, khóa `subject + paymentDate`):** `DONE INVOICED` = {Canva P3, Jira P3}; `OPEN` từng mở lại (audit `INVOICE_TASK.REOPENED`) = {Adobe P3, Canva P2}; `OPEN` quá hạn chưa hóa đơn = {Adobe P2, Jira P2, lô `m365-office-stock`};
+`OPEN` trong hạn = {R51 kỳ D0, R54 kỳ D0}. Seed chạy lại ⟹ tập không đổi. Số hóa đơn thêm: 2 `SUBMITTED` + 2 `RETURNED` ⟹ cập nhật README `shared-demo-v5` (thêm mục cuối) và `seed-rerun.integration-spec.ts`.
+**Chưa xác minh:** seat của R51 (ENG6 nghỉ đột ngột, chưa thu hồi) và R54 (nguồn đổi gói R55, tác vụ thu hồi `PLAN_SWITCH` mở) còn giữ ở D0 — T5.4 kiểm bằng `GET /invoice-tasks`; thiếu ⟹ ghi D-n, báo điều phối (không tự thêm Request).
+**Giới hạn (Q-9):** thuê bao seed bắt đầu 01/01 của năm D0 (`catalog.steps.ts` `monthlyDates`) ⟹ D0 từ 01/01 tới khoảng 10/04 thì `P3`/`P2` rơi trước `startDate` ⟹ thiếu tác vụ K2; bước ghi kết quả `partial` kèm lý do, không lỗi.
+
+### S7.4 Test
+
+Spec `demo-invoice-period.steps.ts`: chọn `P2`/`P3` từ danh sách giả của API đúng với D0 = 07/12/2026, 15/12/2026, 28/12/2026 (khác tháng D0, hai kỳ cũ nhất); D0 = 15/02/2027 ⟹ `partial`; chế độ `plan` không gọi API ghi; chạy lại ⟹ `present`.
+Spec `local-demo-subscription.api`/repo: chưa tạo hôm nay ⟹ `{ refused: 'NOT_CREATED_TODAY' }`, không ghi; `days: 0` ⟹ `RangeError`. Spec `demo-accounts.api`: `refused` ⟹ **assert `DemoSubscriptionNotBackdatableError`**. `module-graph.gate-spec.ts` xanh. `seed-rerun.integration-spec.ts` (CI).
 
 ---
 
@@ -334,44 +339,40 @@ AC-6.1: `POST /access-requests` K1 `termMonths: 12` ⟹ 201; `13` ⟹ 422 `TERM_
 
 | Tài liệu | Sửa gì |
 | --- | --- |
-| Docs `Decisions/project-decisions.md` — **QĐ mới `QĐ-121a…`** (Owner 04/12, chưa GVHD) | (a) Tác vụ nộp hóa đơn mỗi kỳ K2, mỗi tháng K1, mỗi lô K4: mở ngày thanh toán/ngày mua, hạn ngày LV thứ 5 (**hằng số** — hết mâu thuẫn `QĐ-111x`/`QĐ-115an`), *hãng xuất hóa đơn sau* theo kỳ kế / 95 ngày, người nhận theo `QĐ-118d`/`118f`, chờ + báo Super Admin, đóng khi nộp, mở lại khi bị trả, không đóng tay, bật lần đầu tạo cho kỳ đang bị cờ; **sửa câu "Gói tháng không có tác vụ gia hạn" của `QĐ-111x`** (vẫn không có tác vụ *gia hạn*; có tác vụ *nộp hóa đơn*); thay `QĐ-114am` (thông báo ⟹ tác vụ + thông báo). (b) Bỏ K1 năm; K1 1–12 tháng (sửa `QĐ-111i`, `QĐ-116ad`/`QĐ-116al` thành lịch sử, `K1_TERM_LIMIT_MONTHS`). (c) Hóa đơn lần mua seat chỉ IT phụ trách thuê bao nộp và nhận nhắc. (d) Kỳ có hóa đơn: bỏ hóa đơn lần mua seat, nhiều dòng phải đủ dòng; hủy ⟹ không sinh kỳ sau; cờ `OUTSIDE_TERM` cho hóa đơn thuê bao; chặn hóa đơn cả kỳ trùng. (e) Giá dòng có tháng hiệu lực (I-1), seat ở ngày thanh toán (I-2), dòng *Chênh thời điểm* (I-3). (f) `SBF-11a` giữ, thuộc PP-3; nhánh `OUT_OF_PROCESS_SUSPECTED` ⟹ `SBF-08` giữ code tới gói deprecation |
-| BRD | `FR-1.3`(7) (K1 chỉ tháng, 1–12), `FR-2.8`, `FR-5.8` (K1 năm thành lịch sử; tác vụ kỳ), `FR-5.1`(1) (dòng đối chiếu), `FR-5.13`(4) + phụ lục bảo vệ I-4 (thuế/phí K2 ở kho, Finance thấy riêng), `FR-5.8`(2) + M-1 (credit chỉ trừ vào hóa đơn sau; credit memo riêng sau demo); bảng thông báo (3 mã mới); thuật ngữ *tác vụ nộp hóa đơn* |
-| `Diagrams/supporting-business-flows/SBF-19*.md` + `.drawio` | dòng 65 *Kỳ chưa có hóa đơn* ⟹ tác vụ + thông báo; bước nộp: người nộp hóa đơn lần mua seat; cờ `OUTSIDE_TERM` cho thuê bao; chặn hóa đơn cả kỳ trùng |
-| `SBF-20*.md` + `.drawio` | nhánh hủy ⟹ thuê bao không sinh kỳ sau; tác vụ nộp hóa đơn mỗi kỳ; lô K4 mới ⟹ tác vụ |
-| `SBF-11a` | ghi thuộc PP-3; nhánh chuyển `SBF-08` khi nghi ngoài quy trình: giữ trong code, bỏ khỏi sơ đồ khi gói *bỏ Shadow IT* sửa |
-| `Requiments/giai-thich-thoi-gian-dung.md` | bỏ chữ "Code hôm nay: 1–9" sau khi L4 merge |
-| Chính sách `POL-MF1` (nội dung, không code) | mục 5, 6 và checklist: K1 1–12 tháng, không gói năm — Super Admin sửa qua nháp ⟹ xuất bản |
-| FE `Docs/Figma UI-UX/API-Integration` | `flows/purchase-invoice.md` (tác vụ, P-12, P-14), `flows/license-lots.md` (tác vụ lô), `flows/subscription-and-stock.md` (hủy ⟹ hết kỳ), `flows/policies-checklist.md` (`format=pdf`), `flows/paid-access-request.md` (K1 1–12), `reference/purchases-reconciliation.md`, `reference/dashboards.md` (2 ô mới), `reference/budgets.md` (`spendTimingDifference`), `reference/catalog-plans-subscriptions.md` (`K1_ANNUAL_NOT_OFFERED`, giá dòng có tháng hiệu lực), `reference/policies-templates.md`, `catalog/errors.md`, `catalog/notifications.md`, `catalog/audit-actions.md`, `roles/it-admin.md`, `roles/finance.md`, `enums.md`, `changes/2026-12-0x-invoice-period.md` + `CHANGELOG.md` |
+| Docs `Decisions/project-decisions.md` — **QĐ mới `QĐ-121a…`** (Owner 04/12, chưa GVHD) | (a) Tác vụ nộp hóa đơn K2 mỗi kỳ, K1 mỗi tháng (Request nhóm một tác vụ), K4 mỗi lô: mở ngày thanh toán/mua, hạn ngày LV thứ 5 (**hằng số** — hết mâu thuẫn `QĐ-111x`/`QĐ-115an`), *hãng xuất hóa đơn sau* theo kỳ kế / `SEAT_PURCHASE_LATE_INVOICE_DAYS`, người nhận theo `QĐ-118d`/`118f`, chờ + báo Super Admin, đóng khi nộp, mở lại khi bị trả (không báo lại), đóng khi kỳ không còn phải trả, không đóng tay, bật lần đầu tạo cho kỳ đang thiếu + lô 12 tháng; Finance/Super Admin đọc; 2 ô dashboard; **sửa câu "Gói tháng không có tác vụ gia hạn" của `QĐ-111x`**; thay `QĐ-114am`. (b) Bỏ K1 năm mới, K1 năm cũ là lịch sử; K1 1–12 tháng (sửa `QĐ-111i`, `QĐ-116ad`/`QĐ-116al`). (c) Hóa đơn lần mua seat chỉ IT phụ trách thuê bao nộp và nhận nhắc. (d) Kỳ có hóa đơn: bỏ hóa đơn lần mua seat, nhiều dòng đủ dòng; hủy ⟹ không sinh kỳ sau (giới hạn thuê bao không dòng); cờ `OUTSIDE_TERM` cho thuê bao; chặn hóa đơn cả kỳ trùng. (e) I-1 (giá theo tháng; seat-tháng tính lại tháng cũ vẫn giá hiện tại tới sau demo — Q-3), I-2 (seat ở ngày thanh toán đã tới, mọi chu kỳ), I-3 (dòng *Chênh thời điểm*). (f) `SBF-11a` giữ, thuộc PP-3; nhánh `OUT_OF_PROCESS_SUSPECTED` ⟹ `SBF-08` giữ code tới gói deprecation. (g) Tải chính sách không ghi audit (Q-2 = B) |
+| BRD | `FR-1.3`(7), `FR-2.8`, `FR-5.8` (K1 năm lịch sử; tác vụ kỳ), `FR-5.1`(1) (dòng đối chiếu), `FR-5.13`(4) + phụ lục bảo vệ **I-4** (thuế/phí K2 ở kho, Finance thấy riêng), `FR-5.8`(2) + **M-1** (credit chỉ trừ vào hóa đơn sau), **Q-3** (giới hạn tính lại seat-tháng sau sửa giá); bảng thông báo (3 mã); thuật ngữ *tác vụ nộp hóa đơn* |
+| Danh mục / tài liệu K1 (R-20) | Ghi rõ **JetBrains gói cá nhân không làm K1** (hãng cấm công ty trả tiền) — Docs danh mục + `giai-thich-thoi-gian-dung.md`; seed danh mục do gói seed/tool-vendor quyết, gói này **không** code |
+| `SBF-19*` | dòng 65 *Kỳ chưa có hóa đơn* ⟹ tác vụ + thông báo; người nộp hóa đơn lần mua seat; cờ `OUTSIDE_TERM`; chặn hóa đơn cả kỳ trùng |
+| `SBF-20*` | hủy ⟹ không sinh kỳ sau; tác vụ nộp hóa đơn mỗi kỳ; lô K4 mới ⟹ tác vụ |
+| `SBF-11a` | thuộc PP-3; nhánh `SBF-08` giữ code, bỏ khỏi sơ đồ khi gói *bỏ Shadow IT* sửa |
+| `Requiments/giai-thich-thoi-gian-dung.md` | bỏ "Code hôm nay: 1–9" sau khi L4 merge; thêm JetBrains |
+| Chính sách `POL-MF1` | mục 5, 6, checklist: K1 1–12 tháng, không gói năm — Super Admin sửa qua nháp ⟹ xuất bản |
+| Runbook `seed:reset` | sau reset khởi động lại API (lượt quét đầu sau 5 phút) trước khi kiểm màn tác vụ |
+| FE `Docs/Figma UI-UX/API-Integration` | `flows/purchase-invoice.md`, `flows/license-lots.md`, `flows/subscription-and-stock.md`, `flows/policies-checklist.md` (`format=pdf`), `flows/paid-access-request.md` (K1 1–12), `reference/purchases-reconciliation.md`, `reference/dashboards.md`, `reference/budgets.md` (`spendTimingDifference`), `reference/catalog-plans-subscriptions.md`, `reference/policies-templates.md`, `catalog/errors.md`, `catalog/notifications.md`, `catalog/audit-actions.md`, `roles/it-admin.md`, `roles/finance.md`, `roles/super-admin.md`, `enums.md`, `changes/2026-12-0x-invoice-period.md` + `CHANGELOG.md` |
 
 ---
 
 ## 9. Sau demo (chỉ ghi)
 
-F-5 (gói năm gia hạn trễ: kỳ mới tính từ `startDate`, kỳ cũ giữ phần chưa hóa đơn) · P-15 (lô K4 vào danh sách cờ) · P-17 (gói quý kiểm trùng theo cả kỳ; hóa đơn nhiều tháng) · P-14 phần 2 (so tên hãng AI đọc với hãng thuê bao) ·
-I-4 (dòng thuế/phí ước tính của kho trong số liệu nền, ~2 giờ) · M-1 (credit memo, ~3–4 giờ) · M-2…M-5 · D-1 (ngày đóng dòng khi hủy gói tháng có `endDate`) · dùng giá theo tháng (I-1) cho số kỳ vọng và cho tính lại seat-tháng tháng cũ (§10 Q-3) ·
-gỡ nhánh `OUT_OF_PROCESS_SUSPECTED` ⟹ `SBF-08` (deprecation).
+F-5 (gói năm gia hạn trễ) · P-15 (lô K4 vào danh sách cờ) · P-17 (gói quý kiểm trùng theo cả kỳ; hóa đơn nhiều tháng) · P-14 phần 2 (so tên hãng) và D-2 (`endsOn` trong cờ ngoài thời hạn) ·
+I-4 (~2 giờ) · M-1 (~3–4 giờ) · M-2…M-5 · D-1/R-21 (thuê bao không dòng hủy; ngày đóng dòng khi hủy gói tháng có `endDate`) ·
+**Q-3:** seat-tháng tính lại tháng cũ (đóng quý gọi `chargeMonth`) dùng giá theo tháng của I-1 — trước demo chỉ lệch khi vừa sửa giá dòng vừa đóng quý (kịch bản demo không có); ghi vào tài liệu bảo vệ ·
+giá theo tháng cho số kỳ vọng · Q-9 seed tháng 1–3 · gỡ nhánh `OUT_OF_PROCESS_SUSPECTED` ⟹ `SBF-08`.
 
----
+## 10. Câu hỏi Owner
 
-## 10. Câu hỏi Owner (PLAN code theo khuyến nghị)
+Đã chốt (DECISIONS 04/12): Q-1 = A, Q-2 = B, Q-3 = sau demo, Q-4 = A, Q-5 = A, Q-6 = A, Q-7 = A, Q-8 = A; ba điểm SPEC tự thêm: giữ.
 
 | Mã | Câu hỏi | Phương án | Khuyến nghị |
 | --- | --- | --- | --- |
-| Q-1 | Lô K4 **có sẵn** lúc bật có tác vụ không? | A. Mọi lô mua trong 12 tháng gần nhất chưa có hóa đơn. B. Chỉ lô tạo sau ngày bật. | **A** (cửa sổ 12 tháng = cửa sổ tháng hóa đơn ±12; seed `m365-office-stock` hiện tác vụ) |
-| Q-2 | Audit tải chính sách: hôm nay **không** ghi (chỉ có chữ trong mô tả route) | A. Ghi `POLICY.DOCUMENT_DOWNLOADED` cho cả `md`/`html`/`pdf`. B. Không ghi, sửa chữ mô tả. | **A** (đúng lời Owner "cùng audit"; 1 lệnh ghi) |
-| Q-3 | Seat-tháng tính lại một tháng cũ (đóng quý gọi `chargeMonth`) sau khi sửa giá dòng | A. Giữ như cũ (giá hiện tại) — đúng lời "seat-tháng phòng như cũ". B. Dùng giá theo tháng. | **A** trước demo; B sau demo |
-| Q-4 | Gói năm *hãng xuất hóa đơn sau*: 95 ngày lấy từ đâu | A. Tham số có sẵn `SEAT_PURCHASE_LATE_INVOICE_DAYS` (mặc định 95, `QĐ-115p`). B. Hằng số 95. | **A** (một con số cho cả lần mua seat và kỳ; không tham số mới) |
-| Q-5 | Gói/Request K1 năm cũ | A. Chạy tiếp như cũ (lịch sử). B. Chặn Request mới trên gói K1 năm cũ. | **A** (không có dữ liệu ở seed/dev; ít code) |
-| Q-6 | I-2 áp cho chu kỳ nào | A. Mọi chu kỳ có ngày lưới trong tháng dịch vụ. B. Chỉ tháng. | **A** (cùng luật `QĐ-116av`; quý/năm cũng đọc sổ ngày đầu kỳ) |
-| Q-7 | Người nhận tác vụ của lô K4 mua cho Request | A. IT đang làm cho phòng của Request (người nộp được hóa đơn hôm nay). B. IT phụ trách lô. | **A** (B sẽ giao việc cho người bị từ chối nộp nếu khác người) |
-| Q-8 | Request K1 nhóm | A. Một tác vụ mỗi Request mỗi tháng (như cờ). B. Mỗi người. | **A** |
+| Q-9 | Seed chạy trong khoảng 01/01–10/04 thiếu tác vụ K2 (thuê bao seed bắt đầu 01/01) | A. Chấp nhận, bước ghi `partial` (demo 07/12 không ảnh hưởng). B. Gói seed gọn đổi `startDate` thuê bao tháng thành D0 − 120 ngày (ảnh hưởng seat-tháng năm trước — cần rà). | **A** trước demo; xét B trước bảo vệ chính thức nếu reseed đầu năm |
 
 ## 11. Chưa xác minh
 
-- Thành phần `totals.spent` của tóm tắt năm và tóm tắt có bị lọc theo phòng người gọi không (S4.3).
-- Facade catalog `budgets` dùng để đọc dòng trong `SharedPoolLineFactsService` (S4.1) và trường `referenceCommitmentMonths` trong kết quả `findPlanSeatTargets` (S2.4).
-- `ledgerOpenedOn` null với dòng đã có seat (S2.1 định nghĩa dòng còn sống) — L2 kiểm trên dữ liệu seed.
-- Seed tool-vendor có sửa `seed-run.ts`, `demo-run.types.ts`, `seed-steps.ts`, `demo-accounts.api.ts` không (S7) — kiểm khi rebase.
-- Tool-vendor có thêm migration sửa `catalog.prisma`/`requests.prisma` không (chỉ biết mốc `20261226*`).
-- Ngày nghỉ trong lịch seed quanh D0−41…D0 (số tác vụ quá hạn phụ thuộc lịch).
+- Thành phần `spent` và phạm vi phòng của route tóm tắt năm (S4.3 — L3 đọc trước khi code).
+- Seat của R51/R54 còn giữ ở D0 sau seed (S7.3).
+- Seed tool-vendor (`seats.ts`) có thêm thay đổi sổ seat cho Zoom/GitHub/Google Workspace không (ảnh hưởng hồi quy W9 của S4.2).
+- Tool-vendor có sửa `seed-run.ts`, `seed.command.ts`, `seed-cli.module.ts`, `module-graph.gate-spec.ts`, `catalog.prisma`/`requests.prisma`, README seed không.
+- API và worker: job đăng ký ở `requests.module.ts` chạy ở tiến trình nào (theo tiền lệ `PurchaseInvoiceConfirmOverdueJob`, không đổi).
+- Lịch ngày nghỉ seed quanh D0−72…D0 (chỉ ảnh hưởng `P1`, không khóa).
 - Không chạy test, không chạy seed; mọi khẳng định từ đọc code.

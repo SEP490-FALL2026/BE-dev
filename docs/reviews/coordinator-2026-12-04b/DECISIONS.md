@@ -192,3 +192,5 @@ và I-3 (`usage-evidence.repo.ts` `unmatched` đọc cả `DISMISSED`) — đún
 - Review SPEC/PLAN (`invoice-period-2026-12-04/REVIEW-SPEC-PLAN-opus.md` — 1 C · 11 I · 13 M; giao sau khi sửa). Owner duyệt 3 mục SPEC tự thêm (R-19): **giữ** 2 ô dashboard IT
   (tác vụ đang mở / quá hạn); **giữ** Finance + Super Admin đọc mọi tác vụ; **giữ** "bị trả lại ⟹ mở lại, không gửi thông báo mở". Q-2 vẫn = B (Owner chọn sau, thắng câu "cùng audit"
   ở mục Chính sách); Q-6 = A (Owner chọn, mở rộng ngoài chữ "kỳ tháng"). Thêm R-20: danh mục ghi JetBrains cá nhân không làm K1.
+- SPEC 1.1 + PLAN 1.1 (áp cả 25 R-n; 7 lane L1a/L1b/L2/L3/L4/L5A/L5B, ~60 giờ, đường găng ~17,5 giờ; merge L4→L3→L2→L5A→L1a→L1b→L5B). **Q-9:** Owner — "sửa lại toàn bộ seed sau"
+  ⟹ trước demo chấp nhận giới hạn (seed chạy 01/01–~10/04 thiếu tác vụ K2, bước seed ghi `partial` kèm lý do); đưa vào gói làm lại seed gọn.
