@@ -32,6 +32,13 @@ export class UsageImportNotFoundError extends Error {
   }
 }
 
+export class UsageImportNotResponsibleError extends Error {
+  constructor(readonly responsibleEmployeeId: string | null) {
+    super('Only an IT Admin responsible for this application or an active subscription can change its usage imports.');
+    this.name = 'UsageImportNotResponsibleError';
+  }
+}
+
 export type UsageImportStateProblem = 'CANCELLED' | 'EXPIRED' | 'NOT_PREVIEW' | 'NOT_OPEN';
 
 /** The import is no longer in a state where it can be confirmed or cancelled. */

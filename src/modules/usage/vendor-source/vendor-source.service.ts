@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
+import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import { CatalogApi } from '../../catalog/public/catalog.api';
@@ -8,6 +8,7 @@ import { usageAuditEvent } from '../usage-audit-event.mapper';
 import { UsageSourceRefusedError } from './vendor-source.errors';
 import { judgeSourceApplication, judgeTemplate, rowMeaningOf } from './vendor-source.policy';
 import { VendorSourceRepo } from './vendor-source.repo';
+import { VendorSourceResponsibilityService } from './vendor-source-responsibility.service';
 import type { NewSource, SourceRecord } from './vendor-source.types';
 
 export type SourceInput = Omit<NewSource, 'organizationId' | 'createdByAppUserId'>;
@@ -69,12 +70,14 @@ export class VendorSourceService {
     private readonly organizationReads: OrganizationReadApi,
     private readonly audit: AuditApi,
     private readonly runner: TransactionRunner,
+    private readonly responsibility: VendorSourceResponsibilityService,
   ) {}
 
   /** Throws UsageSourceRefusedError: the application, the template, the capabilities, a name that is taken. */
   async create(actor: AuthenticatedPrincipal, input: SourceInput): Promise<SourceRecord> {
     const organization = await this.requireOrganization();
     await this.requireApplication(input.applicationId);
+    await this.requireResponsible(input.applicationId, actor.employeeId);
     this.requireTemplate(input);
     if (await this.repo.nameTaken(organization.id, input.applicationId, input.name)) {
       throw new UsageSourceRefusedError('NAME_TAKEN');
@@ -109,6 +112,7 @@ export class VendorSourceService {
     return this.runner.run(async (tx) => {
       const before = await this.repo.lock(tx, id);
       if (!before) throw new UsageSourceRefusedError('NOT_FOUND');
+      await this.requireResponsible(before.applicationId, actor.employeeId, tx);
       const next = merged(before, change);
       const lockedFields = lockedFieldsOf(before, next);
       if (lockedFields.length > 0 && (await this.repo.hasCompletedImport(id, tx))) {
@@ -143,6 +147,11 @@ export class VendorSourceService {
     const [application] = await this.catalog.getCollectorApplications([applicationId]);
     const problem = judgeSourceApplication(application);
     if (problem) throw new UsageSourceRefusedError(problem);
+  }
+
+  private async requireResponsible(applicationId: string, employeeId: string, tx?: DbTx): Promise<void> {
+    const { allowed, responsibleEmployeeId } = await this.responsibility.check(applicationId, employeeId, tx);
+    if (!allowed) throw new UsageSourceRefusedError('NOT_RESPONSIBLE', { responsibleEmployeeId });
   }
 
   private requireTemplate(source: SourceInput): void {

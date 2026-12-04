@@ -4,6 +4,7 @@ import type { AuditApi } from '../../audit/public/audit.api';
 import type { CatalogApi } from '../../catalog/public/catalog.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { VendorSourceRepo } from './vendor-source.repo';
+import type { VendorSourceResponsibilityService } from './vendor-source-responsibility.service';
 import { VendorSourceService, type SourceChange } from './vendor-source.service';
 import type { SourceRecord } from './vendor-source.types';
 
@@ -50,6 +51,7 @@ function setup() {
     organizationReads as unknown as OrganizationReadApi,
     audit as unknown as AuditApi,
     runner as unknown as TransactionRunner,
+    { check: jest.fn().mockResolvedValue({ allowed: true }) } as unknown as VendorSourceResponsibilityService,
   );
 
   return { repo, service };

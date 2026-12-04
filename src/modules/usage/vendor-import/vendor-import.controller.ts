@@ -84,6 +84,14 @@ const NOT_FOUND = {
   description: 'The import does not exist (USAGE_IMPORT.NOT_FOUND).',
   examples: [EXAMPLES.NOT_FOUND],
 } as const;
+const MUTATION_ERRORS = [
+  COMMON_ERRORS[0],
+  {
+    ...COMMON_ERRORS[1],
+    examples: [FORBIDDEN_EXAMPLE, EXAMPLES.NOT_RESPONSIBLE],
+  },
+  COMMON_ERRORS[2],
+] as const;
 const INVALID_ID = {
   status: HttpStatus.UNPROCESSABLE_ENTITY,
   description: 'The identifier is not a UUID (VALIDATION_ERROR).',
@@ -97,7 +105,7 @@ const INVALID_QUERY = {
 } as const;
 
 const UPLOAD_ERRORS = [
-  ...COMMON_ERRORS,
+  ...MUTATION_ERRORS,
   ...UPLOAD_LIMIT_ERRORS,
   {
     status: HttpStatus.NOT_FOUND,
@@ -329,7 +337,7 @@ export class VendorImportController {
     description:
       'The holders of the application were told, then the days of the preview that is still current were written, once. The same key again answers the same result with replayed.',
   })
-  @ApiErrorResponses(...COMMON_ERRORS, NOT_FOUND, ...CONFIRM_ERRORS)
+  @ApiErrorResponses(...MUTATION_ERRORS, NOT_FOUND, ...CONFIRM_ERRORS)
   async confirm(
     @CurrentPrincipal() actor: AuthenticatedPrincipal,
     @Param() params: UsageImportIdParamDto,
@@ -363,7 +371,7 @@ export class VendorImportController {
     message: 'USAGE_IMPORT.CANCELLED',
     description: 'Nothing was written and nothing will be; cancelling twice is the same as once.',
   })
-  @ApiErrorResponses(...COMMON_ERRORS, NOT_FOUND, INVALID_ID, {
+  @ApiErrorResponses(...MUTATION_ERRORS, NOT_FOUND, INVALID_ID, {
     status: HttpStatus.CONFLICT,
     description: 'The import was already confirmed (USAGE_IMPORT.NOT_PREVIEW).',
     examples: [EXAMPLES.NOT_PREVIEW],

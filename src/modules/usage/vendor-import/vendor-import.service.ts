@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import type { BusinessDate } from '../../../core/business-date';
-import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
+import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import { CatalogApi } from '../../catalog/public/catalog.api';
@@ -10,11 +10,17 @@ import { usageAuditEvent } from '../usage-audit-event.mapper';
 import { UsageSourceRefusedError } from '../vendor-source/vendor-source.errors';
 import { judgeSourceApplication } from '../vendor-source/vendor-source.policy';
 import { VendorSourceRepo } from '../vendor-source/vendor-source.repo';
+import { VendorSourceResponsibilityService } from '../vendor-source/vendor-source-responsibility.service';
 import type { SourceRecord } from '../vendor-source/vendor-source.types';
 import { VendorImportPreviewService } from './preview/vendor-import-preview.service';
 import { parseReport } from './parse/vendor-import-parse.policy';
 import type { ParsedReport } from './parse/vendor-import-parse.types';
-import { UsageImportFileError, UsageImportNotFoundError, UsageImportStateError } from './vendor-import.errors';
+import {
+  UsageImportFileError,
+  UsageImportNotFoundError,
+  UsageImportNotResponsibleError,
+  UsageImportStateError,
+} from './vendor-import.errors';
 import { VendorImportRepo } from './vendor-import.repo';
 import {
   DUPLICATE_FILE_WARNING,
@@ -76,6 +82,7 @@ export class VendorImportService {
     private readonly organizationReads: OrganizationReadApi,
     private readonly audit: AuditApi,
     private readonly runner: TransactionRunner,
+    private readonly responsibility: VendorSourceResponsibilityService,
   ) {}
 
   /**
@@ -93,6 +100,7 @@ export class VendorImportService {
     const [application] = await this.catalog.getCollectorApplications([source.applicationId]);
     const problem = judgeSourceApplication(application);
     if (problem) throw new UsageSourceRefusedError(problem);
+    await this.requireResponsible(source.applicationId, actor.employeeId);
 
     const today = await this.organizationReads.businessToday();
     const { parsed, format } = this.read(input, source, application.name, today, organization.timeZone);
@@ -197,6 +205,9 @@ export class VendorImportService {
     await this.runner.run(async (tx) => {
       const current = await this.repo.lock(tx, id);
       if (!current) throw new UsageImportNotFoundError();
+      const source = await this.sources.find(current.sourceId, tx);
+      if (!source) throw new UsageImportNotFoundError();
+      await this.requireResponsible(source.applicationId, actor.employeeId, tx);
       if (current.status === 'CANCELLED') return;
       if (current.status === 'COMPLETED') throw new UsageImportStateError('NOT_PREVIEW');
       await this.repo.markCancelled(tx, id, new Date());
@@ -211,5 +222,10 @@ export class VendorImportService {
     if (!record) throw new UsageImportNotFoundError();
 
     return toImportView(record);
+  }
+
+  private async requireResponsible(applicationId: string, employeeId: string, tx?: DbTx): Promise<void> {
+    const { allowed, responsibleEmployeeId } = await this.responsibility.check(applicationId, employeeId, tx);
+    if (!allowed) throw new UsageImportNotResponsibleError(responsibleEmployeeId);
   }
 }
