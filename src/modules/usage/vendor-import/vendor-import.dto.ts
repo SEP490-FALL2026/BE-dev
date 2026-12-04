@@ -3,7 +3,7 @@ import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { importResultSchema } from './vendor-import-result.json';
 import { importSummarySchema } from './vendor-import-summary.json';
-import { MAX_DAYS_PER_ROW, MAX_ROW_ERRORS } from './vendor-import.types';
+import { ACTIVITY_BASES, MAX_DAYS_PER_ROW, MAX_ROW_ERRORS } from './vendor-import.types';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -72,7 +72,8 @@ const rowSchema = z.strictObject({
         date: z.string(),
         eventClass: z.enum(['VALUE', 'PASSIVE', 'AUTH_ONLY']).nullable(),
         eventType: z.string().optional(),
-        basis: z.enum(['ACTIVE_DATE', 'LAST_ACTIVITY']),
+        basis: z.enum(ACTIVITY_BASES),
+        windowFrom: date.optional(),
       }),
     )
     .max(MAX_DAYS_PER_ROW),
