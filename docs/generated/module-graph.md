@@ -82,7 +82,7 @@ flowchart BT
   data_import -->|2| notifications
   data_import -->|11| organization
   data_import -->|5| policies
-  devices -->|21| audit
+  devices -->|23| audit
   devices -->|11| catalog
   devices -->|20| identity_access
   devices -->|18| licensing
@@ -155,7 +155,7 @@ flowchart BT
   requests -->|18| operating_parameters
   requests -->|122| organization
   requests -->|46| policies
-  usage -->|10| audit
+  usage -->|12| audit
   usage -->|3| budgets
   usage -->|16| catalog
   usage -->|17| devices

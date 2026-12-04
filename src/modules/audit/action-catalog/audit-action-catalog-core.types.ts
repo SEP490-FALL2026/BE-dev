@@ -291,4 +291,22 @@ export const CORE_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     module: 'usage',
     resourceTypes: ['Organization'],
   },
+  {
+    action: 'DEMO_DATASET.ALLOWLIST_PUBLISHED_AS_OF',
+    label: 'Phát hành danh sách collector tại thời điểm lịch sử của dữ liệu demo',
+    module: 'usage',
+    resourceTypes: ['CollectorAllowlistVersion'],
+  },
+  {
+    action: 'DEMO_DATASET.COLLECTION_BACKDATED',
+    label: 'Lùi thời điểm bắt đầu nhận dữ liệu collector của máy demo',
+    module: 'devices',
+    resourceTypes: ['DeviceRegistration'],
+  },
+  {
+    action: 'DEMO_DATASET.LAST_ACCEPTED_SET',
+    label: 'Đặt thời điểm nhận dữ liệu cuối của collector demo',
+    module: 'devices',
+    resourceTypes: ['DeviceCredential'],
+  },
 ];
