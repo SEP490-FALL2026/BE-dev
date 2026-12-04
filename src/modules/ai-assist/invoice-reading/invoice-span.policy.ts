@@ -392,9 +392,11 @@ const singleLineField = (lines: Line[], pick: (line: Line) => Field): Field =>
 
 function taxLabelOf(label: Field, rate: Field, locale: InvoiceLocale): Field {
   if (label.value === null || rate.value === null) return label;
-  const suffix = /(?:\s+\(?|\()\s*(\d+(?:[.,]\d+)?)\s*%?\)?$/u.exec(label.value);
-  if (!suffix || numberOf(suffix[1], locale, false) !== rate.value) return label;
-  return { ...label, value: label.value.slice(0, suffix.index).trimEnd() };
+  const value = label.value.replace(/[\s:：;,]+$/u, '');
+  const suffix = /(?:\s+\(?|\()\s*(\d+(?:[.,]\d+)?)\s*%?\)?$/u.exec(value);
+  const name = suffix && numberOf(suffix[1], locale, false) === rate.value ? value.slice(0, suffix.index) : value;
+  // shortcut: normalize display punctuation only; a qualifier omitted by AI (incl.) cannot be reconstructed here.
+  return { ...label, value: name.replace(/(?:\s+(?:at|@))?[\s:：;,]*$/iu, '') };
 }
 
 const contentTokens = (text: string, sourceLine: string): string[] =>

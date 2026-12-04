@@ -27,6 +27,41 @@ const parsed = {
 };
 
 describe('invoice span evidence guards', () => {
+  it.each([
+    ['Tax (8.25%):', '8.25', 'Tax'],
+    ['VAT, 20%', '20', 'VAT'],
+    ['GST at 18%', '18', 'GST'],
+  ])('normalizes cosmetic tax label punctuation and connectors: %s', (label, rate, expected) => {
+    const reading = mapInvoice(
+      {
+        ...parsed,
+        sourceText: `${label} 18.88`,
+        header: { ...parsed.header, taxLines: [{ label: span(label), rate: span(rate), amount: span('18.88') }] },
+        lines: [],
+      },
+      'en',
+      today,
+    );
+    expect(reading.taxLines?.[0].label).toEqual({ status: 'VERIFIED', value: expected });
+    expect(reading.taxLines?.[0].amount).toEqual({ status: 'VERIFIED', value: '18.88' });
+  });
+
+  it('retains an inclusive tax qualifier only when it is part of the supplied label', () => {
+    for (const label of ['incl. GST', 'GST']) {
+      const reading = mapInvoice(
+        {
+          ...parsed,
+          sourceText: 'incl. GST 5% 18.10',
+          header: { ...parsed.header, taxLines: [{ label: span(label), rate: span('5'), amount: span('18.10') }] },
+          lines: [],
+        },
+        'en',
+        today,
+      );
+      expect(reading.taxLines?.[0].label).toEqual({ status: 'VERIFIED', value: label });
+    }
+  });
+
   it('keeps legacy currency filtering only between money columns (M-2)', () => {
     const reading = mapInvoice(
       {
