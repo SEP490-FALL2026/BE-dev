@@ -110,3 +110,9 @@ không lọc lần mua seat), F-10 (`subscription-period.service.ts:128` `record
 | SBF-11a | **Giữ**, chuyển sang PP-3 (cờ lệch số lượng/đơn giá khi nộp hóa đơn); bỏ nhánh chuyển sang hồ sơ ngoài quy trình `SBF-07a` |
 
 ⟹ Hai gói đủ điều kiện viết SPEC: tool-vendor **SPEC 2.1 / PLAN 2.1**, hóa đơn kỳ **SPEC 1.0 / PLAN 1.0** (chung một bảng chia lane, không chồng file).
+
+## Mục tiêu demo 07/12 (Owner 04/12 chiều)
+
+- Demo 07/12 chỉ để quyết **có được ra hội đồng chính thức** ⟹ cần demo đủ **happy case + vài exception case của 5 MF + vài flow phụ**. Sau đó mới kiểm nghiệp vụ đã chắc
+  và kỹ chưa rồi mới ra chính thức.
+- **Điểm nhỏ để sau demo:** AI hóa đơn R3-M1 (mẫu trống), R3-M2 (`incl. GST`), R3-M3 (`pcs.`/cột thuế suất); các Minor khác cùng loại.
