@@ -109,6 +109,8 @@ describe('PurchaseInvoiceSigningService', () => {
       extra: { retryAfterSeconds: expect.any(Number) as number },
     });
     expect(cooldown.enqueueEmail).not.toHaveBeenCalled();
+    expect(cooldown.consume).not.toHaveBeenCalled();
+    expect(cooldown.createChallenge).not.toHaveBeenCalled();
 
     const hourly = setup({
       recent: [
@@ -123,6 +125,42 @@ describe('PurchaseInvoiceSigningService', () => {
       reason: 'SIGNING_CODE_RATE_LIMITED',
       extra: { retryAfterSeconds: expect.any(Number) as number },
     });
+    expect(hourly.consume).not.toHaveBeenCalled();
+    expect(hourly.createChallenge).not.toHaveBeenCalled();
+    expect(hourly.enqueueEmail).not.toHaveBeenCalled();
+  });
+
+  it('refuses an exhausted account quota after invoice limits without creating or mailing a challenge', async () => {
+    const { service, consume, findRecentForInvoiceActor, createChallenge, enqueueEmail, supersedeOpen } = setup({
+      quotaAllowed: false,
+    });
+    await expect(service.issueChallenge(actor, 'inv-1')).rejects.toMatchObject({
+      reason: 'SIGNING_CODE_RATE_LIMITED',
+      extra: { retryAfterSeconds: 120 },
+    });
+    expect(findRecentForInvoiceActor).toHaveBeenCalledTimes(1);
+    expect(consume).toHaveBeenCalledWith({
+      bucket: 'purchase-invoice-signing-code',
+      appUserId: actor.appUserId,
+      limit: 20,
+      windowMs: 3_600_000,
+    });
+    expect(findRecentForInvoiceActor.mock.invocationCallOrder[0]).toBeLessThan(consume.mock.invocationCallOrder[0]);
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(enqueueEmail).not.toHaveBeenCalled();
+    expect(supersedeOpen).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [null, 'NOT_FOUND'],
+    [{ ...submittedInvoice, state: 'DRAFT' }, 'NOT_SUBMITTED'],
+    [{ ...submittedInvoice, submittedByEmployeeId: actor.employeeId }, 'SAME_PERSON'],
+  ])('preserves invoice refusal %s before consuming an exhausted account quota', async (invoice, reason) => {
+    const { service, consume, createChallenge, enqueueEmail } = setup({ invoice, quotaAllowed: false });
+    await expect(service.issueChallenge(actor, 'inv-1')).rejects.toMatchObject({ reason });
+    expect(consume).not.toHaveBeenCalled();
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(enqueueEmail).not.toHaveBeenCalled();
   });
 
   it('supersedes open challenges, stores full sent_to, enqueues mail with actionTokenHash=null, and never leaks raw code to DB/Audit/response', async () => {
