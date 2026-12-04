@@ -6,3 +6,5 @@
 - D-4. Owner đã cung cấp cách L3 xử lý P3006. Chỉ thêm bảng metadata rỗng vào template1 của container tv-a, sau đó chạy lại quy trình bốn bước, giữ nguyên migration nền.
 - D-5. A6 đổi kỳ vọng của `usage-evidence.integration-spec.ts` theo AC A6. Nguồn Members vẫn ghi nhận người xuất hiện và trả `lastAuthOnlyDate: null`. Ca có đăng nhập thật tiếp tục giữ ngày đăng nhập.
 - D-6. Owner cho phép TV-A bổ sung `rowMeaning` vào hai fixture `usage-gates.policy.spec.ts` và `usage-evidence-snapshot.policy.spec.ts` để kiểm tra hợp đồng HĐ-1.
+- D-7. OpenAPI được sinh bằng script của repo từ ổ `T:` tạm trỏ vào worktree để tránh lỗi phân giải module Windows. Đã gỡ ánh xạ sau khi export.
+- D-8. Ca `contract-usage-sources.integration-spec.ts` kiểm tra trường `rowMeaning` theo SPEC §14.1. Nội dung template vẫn nằm ở route chi tiết nguồn.

@@ -1,7 +1,5 @@
 import type { RowMeaning } from '../public/usage-evidence.types';
 
-export type { RowMeaning } from '../public/usage-evidence.types';
-
 export const IDENTIFIER_TYPES = ['EMAIL', 'USERNAME', 'ACCOUNT_ID'] as const;
 export type UsageIdentifierType = (typeof IDENTIFIER_TYPES)[number];
 
@@ -112,4 +110,5 @@ export interface ContractSourceView {
   applicationId: string;
   applicationName: string;
   status: SourceStatus;
+  rowMeaning: RowMeaning;
 }

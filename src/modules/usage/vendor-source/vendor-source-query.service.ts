@@ -65,6 +65,7 @@ export class VendorSourceQueryService {
         applicationId: source.applicationId,
         applicationName: names.get(source.applicationId) ?? '',
         status: sourceStatusOf(source.retiredAt),
+        rowMeaning: rowMeaningOf(source.reportShape, source.template, source.capabilities),
       })),
       total,
       query.page,

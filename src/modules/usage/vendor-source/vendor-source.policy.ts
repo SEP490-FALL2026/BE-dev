@@ -1,7 +1,7 @@
+import type { RowMeaning } from '../public/usage-evidence.types';
 import type {
   DetectableGroup,
   EvidenceDirection,
-  RowMeaning,
   SourceCapabilities,
   SourceStatus,
   SourceTemplate,

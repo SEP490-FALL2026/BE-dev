@@ -1,5 +1,6 @@
 import type { BusinessDate } from '../../../core/business-date';
-import type { DetectableGroup, RowMeaning, UsageIdentifierType } from '../vendor-source/vendor-source.types';
+import type { RowMeaning } from '../public/usage-evidence.types';
+import type { DetectableGroup, UsageIdentifierType } from '../vendor-source/vendor-source.types';
 
 export type ImportFormat = 'JSON' | 'CSV';
 export type ImportStatus = 'PREVIEW' | 'COMPLETED' | 'CANCELLED';

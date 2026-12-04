@@ -78,6 +78,7 @@ const contractSourceSchema = z.strictObject({
   name: z.string(),
   application: z.strictObject({ id: z.uuid(), name: z.string() }),
   status: z.enum(['ACTIVE', 'RETIRED']),
+  rowMeaning: z.enum(ROW_MEANINGS),
 });
 
 /** A source in a list: without its template, which only the source itself shows. */

@@ -13,4 +13,8 @@
 - A5: thêm `rosterImportId`, kiểm tra ở preview và kiểm tra lại trong transaction confirm. 21 ca unit confirmation qua và lint các tệp A5 qua. Ca HTTP về thiếu roster, sai ngày và roster bị hủy chờ CI.
 - A2–A5 lần lượt là `09faedb0`, `64d5a61b`, `855e13ed` và `972c2017`.
 - A6: hợp đồng HĐ-1 và ca integration đã viết. Owner duyệt cập nhật hai fixture ở D-6. Typecheck và 47 ca unit liên quan đều qua. Ca integration chờ CI.
-- A7 đang triển khai. A8–A10 và TV-C chưa bắt đầu.
+- Đã push mốc `HD1-READY` tại `8b2dd362`.
+- A7 ở `2adcb0e0` hiển thị cửa sổ riêng, giữ số ngày hoạt động cho dữ liệu có ngày cụ thể.
+- A8 ở `563acbb3` lưu finding thành viên và bỏ đúng dòng GitHub ENG2 theo E-2.
+- A9 ở `61541371` kiểm tra IT phụ trách ứng dụng hoặc thuê bao còn cấp ghế.
+- A10 đã sinh OpenAPI và kiểm tra diff theo các operation của SPEC 2.2. `usageNoAssignmentFindingList` giữ nguyên. CI và các ca integration chờ lượt workflow đầy đủ.

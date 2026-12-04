@@ -11,6 +11,19 @@ const DAYS_SOURCE =
  */
 export const NESTED_ARRAYS_US1: readonly NestedArrayEntry[] = [
   {
+    key: 'usageEmployeeSoftwareGet#activeWindows',
+    classification: 'bounded',
+    findings: [],
+    owner: OWNER,
+    businessMaximum: {
+      maxItems: 20,
+      source:
+        'MAX_ACTIVE_WINDOWS bounds the ranked query in usage-employee.repo.ts and maxItems in usage-employee.dto.ts.',
+    },
+    rationale: 'The latest distinct activity windows reported for the employee and software.',
+    removeWhen: 'Review when MAX_ACTIVE_WINDOWS changes or activity windows become a paged subresource.',
+  },
+  {
     key: 'usageEmployeeSoftwareGet#vendorSources',
     classification: 'bounded',
     findings: [],
