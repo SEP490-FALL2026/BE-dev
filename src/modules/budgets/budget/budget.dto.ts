@@ -384,6 +384,10 @@ const budgetSummarySchema = z.strictObject({
   lastInvoiceRecordedAt: z.iso.datetime().nullable(),
   /** What the year cost the company: every invoice of the year, those of the shared pool included, whatever they are booked to (`MG-03`). Null when the year has no cycle currency to say it in. */
   companySpent: moneyView.nullable(),
+  spendTimingDifference: moneyView.nullable().meta({
+    description:
+      'Company spend less Cost Center spend, seat-months without a Cost Center and shared-pool lines. Positive for prepaid annual subscriptions spanning years; negative when Finance confirms a December invoice in the following year. Null when figures are unavailable or the summary has multiple currencies.',
+  }),
   /** Total shared-pool line for ended months of the year; counts against the cycle pool reserve. */
   sharedPoolUnallocated: moneyView.nullable(),
   /** Whether the line of the pool is more than the pool reserve of the cycle (Finance is warned); null when the cycle sets no reserve. */
