@@ -4,6 +4,7 @@ import { LocalDemoConfirmationChallengeApi } from '../../modules/identity-access
 import { InstallationInspectionApi } from '../../modules/installation/public/installation-inspection.api';
 import { InstallationApi } from '../../modules/installation/public/installation.api';
 import { LocalDemoOutboxReaderApi } from '../../modules/notifications/public/local-demo-outbox-reader.api';
+import { LocalDemoInvoiceTaskApi } from '../../modules/requests/public/local-demo-invoice-task.api';
 import { LocalDemoSigningChallengeApi } from '../../modules/requests/public/local-demo-signing-challenge.api';
 import { INSTALLATION, INSTALLATION_OPTIONS, installationWith } from './fixture/shared-demo-v5/installation';
 import type { SeedCommandArguments } from './seed.arguments';
@@ -63,6 +64,7 @@ export const seedCommand = defineCommand({
           accounts: app.get(DemoAccountsApi),
           finance: app.get(FinanceApi),
           stockTasks: app.get(LocalDemoStockIdleTaskApi),
+          invoiceTasks: app.get(LocalDemoInvoiceTaskApi),
           signingChallenges: app.get(LocalDemoSigningChallengeApi),
           confirmationChallenges: app.get(LocalDemoConfirmationChallengeApi),
           outboxReader: app.get(LocalDemoOutboxReaderApi),

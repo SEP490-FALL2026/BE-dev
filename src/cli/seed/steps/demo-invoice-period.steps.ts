@@ -21,15 +21,34 @@ export interface MissingPeriodRow {
   dueDate: string;
 }
 
+export interface SelectedSeedSlot {
+  servicePeriodMonth: string;
+  missing: MissingPeriodRow | null;
+}
+
+function existingSeedRowsByMonth(
+  appCode: string,
+  rows: readonly InvoiceRow[],
+): Array<{ month: string; row: InvoiceRow }> {
+  const pattern = new RegExp(`^W9-INV-${appCode}-(\\d{4})(\\d{2})$`);
+  const found: Array<{ month: string; row: InvoiceRow }> = [];
+  for (const row of rows) {
+    const match = pattern.exec(row.vendorInvoiceNumber);
+    if (match) found.push({ month: `${match[1]}-${match[2]}`, row });
+  }
+  return found.sort((a, b) => a.month.localeCompare(b.month));
+}
+
 /**
- * Picks P3 (oldest) and P2 (second oldest) unpaid periods of `subscriptionId` outside D0's calendar month
- * from the API's `GET /purchase-invoices/missing-periods` list (SPEC S7.3).
+ * Picks P3 (oldest) and P2 (second oldest) periods of `subscriptionId` outside D0's calendar month (SPEC S7.3, F-10):
+ * prefers months already seeded via `W9-INV-<APP>-YYYYMM`, filling only missing roles from `GET /purchase-invoices/missing-periods`.
  */
 export function selectSeedPeriods(
   rows: readonly MissingPeriodRow[],
   subscriptionId: string,
   today: string,
-): { p3: MissingPeriodRow; p2: MissingPeriodRow } | null {
+  existingMonths: readonly string[] = [],
+): { p3: SelectedSeedSlot; p2: SelectedSeedSlot } | null {
   const currentMonth = today.slice(0, 7);
   const candidates = rows
     .filter(
@@ -39,8 +58,27 @@ export function selectSeedPeriods(
         row.servicePeriodMonth !== currentMonth,
     )
     .sort((a, b) => a.paymentDate.localeCompare(b.paymentDate));
-  if (candidates.length < 2) return null;
-  return { p3: candidates[0], p2: candidates[1] };
+  const prior = [...new Set(existingMonths.filter((m) => m !== currentMonth))].sort();
+  const findMissing = (month: string) => candidates.find((c) => c.servicePeriodMonth === month) ?? null;
+
+  let p3: SelectedSeedSlot | null = null;
+  if (prior[0]) {
+    p3 = { servicePeriodMonth: prior[0], missing: findMissing(prior[0]) };
+  } else if (candidates[0]) {
+    p3 = { servicePeriodMonth: candidates[0].servicePeriodMonth, missing: candidates[0] };
+  }
+  if (!p3) return null;
+
+  let p2: SelectedSeedSlot | null = null;
+  if (prior[1]) {
+    p2 = { servicePeriodMonth: prior[1], missing: findMissing(prior[1]) };
+  } else {
+    const next = candidates.find((c) => c.servicePeriodMonth > p3.servicePeriodMonth);
+    if (next) p2 = { servicePeriodMonth: next.servicePeriodMonth, missing: next };
+  }
+  if (!p2) return null;
+
+  return { p3, p2 };
 }
 
 function isAlreadyBackdated(createdAt: string, today: string): boolean {
@@ -48,14 +86,12 @@ function isAlreadyBackdated(createdAt: string, today: string): boolean {
 }
 
 function specInvoicesSatisfied(spec: InvoicePeriodSeedSpec, rows: readonly InvoiceRow[]): boolean {
-  const prefix = `W9-INV-${spec.appCode}-`;
-  const matching = rows.filter((row) => row.vendorInvoiceNumber.startsWith(prefix));
-  const targets: InvoicePeriodTarget[] = [spec.p3Target, ...(spec.p2Target ? [spec.p2Target] : [])];
-  const wantSubmitted = targets.filter((t) => t === 'SUBMITTED').length;
-  const wantReturned = targets.filter((t) => t === 'RETURNED').length;
-  const haveSubmitted = matching.filter((r) => r.state === 'SUBMITTED').length;
-  const haveReturned = matching.filter((r) => r.state === 'RETURNED').length;
-  return haveSubmitted >= wantSubmitted && haveReturned >= wantReturned;
+  const existing = existingSeedRowsByMonth(spec.appCode, rows);
+  if (existing.length === 0 || existing[0].row.state !== spec.p3Target) return false;
+  if (spec.p2Target) {
+    return existing.length >= 2 && existing[1].row.state === spec.p2Target;
+  }
+  return true;
 }
 
 function subscriptionFacts(ctx: DemoRunContext, subscriptionKey: string) {
@@ -75,21 +111,23 @@ async function submitAndTransitionPeriodInvoice(
   finance: string,
   spec: InvoicePeriodSeedSpec,
   subscriptionId: string,
-  period: MissingPeriodRow,
+  slot: SelectedSeedSlot,
   target: InvoicePeriodTarget,
   existingRows: InvoiceRow[],
 ): Promise<boolean> {
-  const number = invoicePeriodNumber(spec.appCode, period.servicePeriodMonth);
+  const number = invoicePeriodNumber(spec.appCode, slot.servicePeriodMonth);
   let row = existingRows.find((candidate) => candidate.vendorInvoiceNumber === number);
   if (row && row.state === target) return false;
 
-  // `openInvoiceTask` returning `false` means the API sweep already opened the task (N-5): continue without conflict.
-  await ctx.accounts.openInvoiceTask!({
-    subjectKind: 'SUBSCRIPTION',
-    subjectId: subscriptionId,
-    paymentDate: period.paymentDate,
-    dueOn: period.dueDate,
-  });
+  if (slot.missing) {
+    // `openInvoiceTask` returning `false` means the API sweep already opened the task (N-5): continue without conflict.
+    await ctx.accounts.openInvoiceTask!({
+      subjectKind: 'SUBSCRIPTION',
+      subjectId: subscriptionId,
+      paymentDate: slot.missing.paymentDate,
+      dueOn: slot.missing.dueDate,
+    });
+  }
 
   if (!row) {
     const facts = subscriptionFacts(ctx, spec.subscriptionKey);
@@ -99,7 +137,7 @@ async function submitAndTransitionPeriodInvoice(
       vendorInvoiceNumber: number,
       vendorName: facts.vendorName,
       issuedOn: ctx.today,
-      servicePeriodMonth: period.servicePeriodMonth,
+      servicePeriodMonth: slot.servicePeriodMonth,
       quantity: facts.quantity,
       unitPrice: facts.unitPrice.toString(),
       netAmount,
@@ -109,7 +147,7 @@ async function submitAndTransitionPeriodInvoice(
       link: { subscriptionId },
       vendorInvoiceNumber: number,
       issuedOn: ctx.today,
-      servicePeriodMonth: period.servicePeriodMonth,
+      servicePeriodMonth: slot.servicePeriodMonth,
       quantity: facts.quantity,
       unitPriceOriginal: { amount: facts.unitPrice.toString(), currency: 'VND' },
       netAmount: money(netAmount),
@@ -156,7 +194,8 @@ async function applySpecs(
   for (const spec of INVOICE_PERIOD_SEEDS) {
     if (specInvoicesSatisfied(spec, rows)) continue;
     const subId = subIds.get(spec.subscriptionKey)!;
-    const picked = selectSeedPeriods(missing, subId, ctx.today);
+    const priorMonths = existingSeedRowsByMonth(spec.appCode, rows).map((e) => e.month);
+    const picked = selectSeedPeriods(missing, subId, ctx.today, priorMonths);
     if (!picked) {
       partialApps.push(spec.appCode);
       continue;
@@ -174,7 +213,7 @@ async function applySpecs(
 
 async function invoicePeriodTasks(ctx: DemoRunContext): Promise<StepOutcome> {
   if (!ctx.accounts.openInvoiceTask) {
-    return { status: 'present', detail: 'invoiceTasks writer chưa nối (chờ T5B.3)' };
+    return { status: 'conflict', detail: 'lệnh seed chưa nối writer mở tác vụ hóa đơn kỳ (LocalDemoInvoiceTaskApi)' };
   }
   const finance = await as(ctx, financePerson(ctx));
   const rows = await listAll<InvoiceRow>(ctx, finance, '/purchase-invoices');

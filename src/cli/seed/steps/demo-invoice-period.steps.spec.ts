@@ -30,6 +30,7 @@ function makeContext(opts: {
   missingPeriods?: MissingPeriodRow[];
   existingInvoices?: Array<{ id: string; state: string; vendorInvoiceNumber: string }>;
   openReturnsFalse?: boolean;
+  omitOpenInvoiceTask?: boolean;
 }) {
   const ids = emptyIds();
   ids.subscriptions.set('canva', 'sub-canva');
@@ -92,7 +93,7 @@ function makeContext(opts: {
       lockBudgetCycle: jest.fn(),
       backdatePlacement: jest.fn(),
       backdateSubscription,
-      openInvoiceTask,
+      openInvoiceTask: opts.omitOpenInvoiceTask ? undefined : openInvoiceTask,
     },
   };
 
@@ -134,8 +135,43 @@ describe('demo.invoice-period-tasks (SPEC S7.4)', () => {
   ])('selects the two oldest periods outside D0 month for D0=$today', ({ today, rows, wantP3, wantP2 }) => {
     const picked = selectSeedPeriods(rows, 'sub-canva', today);
 
-    expect(picked?.p3.paymentDate).toBe(wantP3);
-    expect(picked?.p2.paymentDate).toBe(wantP2);
+    expect(picked?.p3.missing?.paymentDate).toBe(wantP3);
+    expect(picked?.p2.missing?.paymentDate).toBe(wantP2);
+  });
+
+  it('returns conflict when openInvoiceTask writer is not wired (F-9)', async () => {
+    const { ctx } = makeContext({ today: '2026-12-07', omitOpenInvoiceTask: true });
+
+    const outcome = await step.run(ctx);
+
+    expect(outcome.status).toBe('conflict');
+  });
+
+  it('resumes cleanly after run 1 stopped right after Canva P3 without shifting P2/P1 (F-10)', async () => {
+    const missingPeriods = [
+      // Canva 2026-09 is already SUBMITTED so missing-periods only contains 2026-10 (P2) and 2026-11 (P1).
+      period('sub-canva', '2026-10-27', '2026-11-03'),
+      period('sub-canva', '2026-11-27', '2026-12-04'),
+      period('sub-adobe', '2026-09-27', '2026-10-02'),
+      period('sub-adobe', '2026-10-27', '2026-11-03'),
+      period('sub-jira', '2026-09-27', '2026-10-02'),
+      period('sub-jira', '2026-10-27', '2026-11-03'),
+    ];
+    const { ctx, posts } = makeContext({
+      today: '2026-12-07',
+      createdAt: '2026-09-18T02:00:00.000Z',
+      existingInvoices: [{ id: 'inv-prior', state: 'SUBMITTED', vendorInvoiceNumber: 'W9-INV-CANVA-202609' }],
+      missingPeriods,
+    });
+
+    const outcome = await step.run(ctx);
+
+    expect(outcome.status).toBe('done');
+    const submitted = posts
+      .filter((p) => p.path === '/purchase-invoices')
+      .map((p) => (p.body as { vendorInvoiceNumber: string }).vendorInvoiceNumber);
+    expect(submitted).toEqual(['W9-INV-CANVA-202610', 'W9-INV-ADOBE-202609', 'W9-INV-JIRA-202609']);
+    expect(submitted).not.toContain('W9-INV-CANVA-202611');
   });
 
   it('backdates 3 subscriptions, opens 4 tasks, submits 4 invoices and returns Adobe P3 + Canva P2', async () => {
