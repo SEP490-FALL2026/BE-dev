@@ -1,7 +1,7 @@
 import type { PrismaService } from '../../../../infrastructure/database/prisma.service';
 import type { LicenseLotApi } from '../../../catalog/public/license-lot.api';
-import { PurchaseInvoiceCoverageRepo } from './purchase-invoice-coverage.repo';
-import { PurchaseInvoiceCoverageService } from './purchase-invoice-coverage.service';
+import { PurchaseInvoiceCoverageRepo } from './purchase-invoice-period-coverage.repo';
+import { PurchaseInvoiceCoverageService } from './purchase-invoice-period-coverage.service';
 
 const makeRepo = (findMany: jest.Mock) =>
   new PurchaseInvoiceCoverageRepo({ purchaseInvoice: { findMany } } as unknown as PrismaService);
@@ -48,9 +48,7 @@ describe('PurchaseInvoiceCoverageRepo & Service (S2.1)', () => {
   });
 
   it('lotCoverage combines LicenseLotApi lookup and repo coveredLotIds', async () => {
-    const findMany = jest
-      .fn()
-      .mockResolvedValue([{ licenseLotId: 'lot-1', linkKind: 'LICENSE_LOT', requestId: null }]);
+    const findMany = jest.fn().mockResolvedValue([{ licenseLotId: 'lot-1', linkKind: 'LICENSE_LOT', requestId: null }]);
     const findLotsByIds = jest.fn().mockResolvedValue(
       new Map([
         ['lot-1', { id: 'lot-1', purpose: 'STOCK', requestId: null }],

@@ -11,7 +11,7 @@ import type { OrganizationReadApi } from '../../../organization/public/organizat
 import type {
   PurchaseInvoiceCoverageService,
   SubscriptionPeriodInvoiceFact,
-} from '../coverage/purchase-invoice-coverage.service';
+} from '../period-coverage/purchase-invoice-period-coverage.service';
 import { PurchaseInvoiceMissingPeriodsQueryService } from '../purchase-invoice-missing-periods-query.service';
 import type { PurchaseInvoiceRepo, TermGrantFacts } from '../purchase-invoice.repo';
 

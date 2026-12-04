@@ -16,7 +16,7 @@ import { firstOfMonth, labelOfPurchaseInvoice } from './labels/purchase-invoice-
 import {
   PurchaseInvoiceCoverageService,
   type SubscriptionPeriodInvoiceFact,
-} from './coverage/purchase-invoice-coverage.service';
+} from './period-coverage/purchase-invoice-period-coverage.service';
 import {
   coveredMonthsOf,
   lastDayOfSeats,

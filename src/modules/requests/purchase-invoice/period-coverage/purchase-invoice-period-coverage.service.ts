@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { LicenseLotApi } from '../../../catalog/public/license-lot.api';
 import type { TermGrantFacts } from '../purchase-invoice.repo';
-import { PurchaseInvoiceCoverageRepo, type SubscriptionPeriodInvoiceFact } from './purchase-invoice-coverage.repo';
+import {
+  PurchaseInvoiceCoverageRepo,
+  type SubscriptionPeriodInvoiceFact,
+} from './purchase-invoice-period-coverage.repo';
 
 export type { SubscriptionPeriodInvoiceFact };
 
