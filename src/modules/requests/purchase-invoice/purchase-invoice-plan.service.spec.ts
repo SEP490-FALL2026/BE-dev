@@ -317,4 +317,78 @@ describe('PurchaseInvoicePlanService acting scope (S2-2)', () => {
     expect(order.indexOf('lockLot')).toBeLessThan(order.indexOf('activeBeneficiaryCount'));
     expect(ctx).toEqual({ licenseLotId: 'lot-1', allocationMonth: '2027-04-01', lotBeneficiaryCount: 2 });
   });
+
+  it('P-14: emits OUTSIDE_TERM flag on subscription invoice before startDate without refusing, and not on SEAT_PURCHASE (AC-3.2)', async () => {
+    const makeService = () =>
+      planOf(
+        {
+          invoicedLinesForMonth: jest.fn().mockResolvedValue({ wholePeriodInvoiced: false, lineIds: new Set() }),
+          seatPurchaseHasOpenInvoice: jest.fn().mockResolvedValue(false),
+          earlierOf: jest.fn().mockResolvedValue({ count: 0, earliestServiceMonth: null }),
+        } as never,
+        {
+          getPlanVendorId: jest.fn().mockResolvedValue('vendor-1'),
+          getSubscriptionResponsibleItAdmin: jest.fn().mockResolvedValue('it-1'),
+          getSubscriptionOriginalPrice: jest.fn().mockResolvedValue(null),
+        } as never,
+        {
+          lockPeriod: jest.fn().mockResolvedValue(null),
+          getPurchaseFacts: jest.fn().mockResolvedValue([
+            {
+              subscriptionId: 'sub-1',
+              planId: 'plan-1',
+              provisioningType: 'K2',
+              billingCycle: 'MONTHLY',
+              purchasedQuantity: 10,
+              monthlyPriceMinor: 500_000n,
+              cycleMonths: 1,
+              startDate: '2026-07-01',
+              endDate: '2027-06-30',
+              endExclusive: null,
+              renewalDate: '2027-07-01',
+              autoRenew: true,
+              invoicedLater: false,
+            },
+          ]),
+          findSeatPurchase: jest.fn().mockResolvedValue({ id: 'sp-1', subscriptionLineId: 'line-1', quantity: 2 }),
+          linesOfIds: jest.fn().mockResolvedValue([{ id: 'line-1', subscriptionId: 'sub-1' }]),
+          subscriptionSource: jest.fn().mockResolvedValue(null),
+          ceilingPartsOf: jest.fn().mockResolvedValue([]),
+          isPoolExpectedMissing: jest.fn().mockResolvedValue(false),
+        } as never,
+        {} as never,
+        {} as never,
+        {
+          getItAdminActingScope: jest.fn().mockResolvedValue([]),
+          getOrganization: jest.fn().mockResolvedValue({ id: 'org-1', timeZone: 'Asia/Ho_Chi_Minh' }),
+          businessToday: jest.fn().mockResolvedValue('2026-11-30'),
+        } as never,
+        { findUsableItAdminEmployeeIds: jest.fn().mockResolvedValue(new Set()) } as never,
+        {
+          parseMoney: jest.fn((m: { amount: string; currency: string }) =>
+            Promise.resolve({ amountMinor: BigInt(m.amount), currency: m.currency }),
+          ),
+        } as never,
+      );
+
+    const periodPlan = await makeService().plan(actor, {
+      link: { subscriptionId: 'sub-1' },
+      issuedOn: '2026-06-15',
+      servicePeriodMonth: '2026-06',
+      netAmount: { amount: '5000000' },
+      unitPriceOriginal: { amount: '500000', currency: 'VND' },
+      quantity: 10,
+    } as never);
+    const seatPlan = await makeService().plan(actor, {
+      link: { subscriptionId: 'sub-1', seatPurchaseId: 'sp-1' },
+      issuedOn: '2026-06-15',
+      servicePeriodMonth: '2026-06',
+      netAmount: { amount: '1000000' },
+      unitPriceOriginal: { amount: '500000', currency: 'VND' },
+      quantity: 2,
+    } as never);
+
+    expect(periodPlan.flags).toContain('OUTSIDE_TERM');
+    expect(seatPlan.flags).not.toContain('OUTSIDE_TERM');
+  });
 });

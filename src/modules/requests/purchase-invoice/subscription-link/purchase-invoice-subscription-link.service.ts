@@ -4,10 +4,30 @@ import type { DbTx } from '../../../../infrastructure/database/transaction-runne
 import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
+import { subscriptionMonthOutsideTerm } from '../labels/purchase-invoice-labels.policy';
 import { PurchaseInvoicePoolService } from '../pool-expectation/purchase-invoice-pool-expectation.service';
 import { PurchaseInvoiceRefusedError } from '../purchase-invoice.errors';
 import { PurchaseInvoiceRepo } from '../purchase-invoice.repo';
 import type { LinkFacts } from '../purchase-invoice.types';
+
+const outsideTermOf = (
+  period: {
+    startDate: BusinessDate | null;
+    endDate: BusinessDate | null;
+    endExclusive: BusinessDate | null;
+    autoRenew: boolean;
+  },
+  serviceMonth: BusinessDate,
+  seatPurchaseId: string | null,
+): boolean =>
+  seatPurchaseId === null &&
+  subscriptionMonthOutsideTerm({
+    month: serviceMonth,
+    startDate: period.startDate,
+    endDate: period.endDate,
+    endExclusive: period.endExclusive,
+    autoRenew: period.autoRenew,
+  });
 
 /** What decides who answers for an invoice already kept. */
 interface InvoiceLink {
@@ -65,17 +85,8 @@ export class PurchaseInvoiceSubscriptionLinkService {
       await this.validateLineSelection(subscriptionId, serviceMonth, subscriptionLineIds, tx);
     }
     const organization = await this.organizationReads.getOrganization(tx);
-    const poolSource =
-      period.provisioningType === 'K2'
-        ? await this.pool.subscriptionSource({
-            subscriptionId,
-            period,
-            serviceMonth,
-            seatPurchaseId,
-            subscriptionLineIds,
-            tx,
-          })
-        : null;
+    const subInput = { subscriptionId, period, serviceMonth, seatPurchaseId, subscriptionLineIds, tx };
+    const poolSource = period.provisioningType === 'K2' ? await this.pool.subscriptionSource(subInput) : null;
     const expectedQuantity = purchase ? purchase.quantity : period.purchasedQuantity;
 
     return {
@@ -92,17 +103,11 @@ export class PurchaseInvoiceSubscriptionLinkService {
       requestId: null,
       holderBound: false,
       poolSubscriptionId: null,
-      ceilingParts: await this.pool.ceilingPartsOf({
-        period,
-        serviceMonth,
-        seatPurchaseId,
-        subscriptionLineIds,
-        expectedQuantity,
-        tx,
-      }),
+      ceilingParts: await this.pool.ceilingPartsOf({ ...subInput, expectedQuantity }),
       poolSource,
       renewedAssignmentId: null,
       licenseLotId: null,
+      outsideTerm: outsideTermOf(period, serviceMonth, seatPurchaseId),
     };
   }
 
