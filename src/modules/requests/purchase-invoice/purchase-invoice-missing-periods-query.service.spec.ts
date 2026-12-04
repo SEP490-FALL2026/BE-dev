@@ -68,6 +68,7 @@ interface World {
   today?: string;
   grants?: TermGrantFacts[];
   kinds?: Record<string, 'K1' | 'K2'>;
+  commitments?: Record<string, 1 | 12 | null>;
   seats?: GrantedSeatOfRequest[];
   schedules?: PaymentScheduleFacts[];
   subscriptionLines?: Record<string, Partial<SubscriptionLineRecord>[]>;
@@ -113,7 +114,13 @@ function serviceIn(world: World) {
     return Promise.resolve(map);
   });
   const findPlanSeatTargets = jest.fn((planIds: readonly string[]) =>
-    Promise.resolve(planIds.map((planId) => ({ planId, provisioningType: world.kinds?.[planId] ?? 'K1' }))),
+    Promise.resolve(
+      planIds.map((planId) => ({
+        planId,
+        provisioningType: world.kinds?.[planId] ?? 'K1',
+        referenceCommitmentMonths: world.commitments?.[planId] ?? null,
+      })),
+    ),
   );
   const getPlanSummariesWithLogo = jest.fn((ids: readonly string[]) =>
     Promise.resolve(
@@ -703,6 +710,35 @@ describe('PurchaseInvoiceMissingPeriodsQueryService (PI-2, QĐ-111x, R-30)', () 
       expect(states.get('REQUEST:r-missing:2026-12-10')).toBe('NOT_OWED');
       expect(states.get('REQUEST:r-ended:2026-12-10')).toBe('NOT_OWED');
       expect(states.get('REQUEST:r-r54:2026-11-10')).toBe('UNPAID');
+    });
+  });
+
+  describe('K1 annual plan exclusion (S2.4, HD-7)', () => {
+    it('excludes K1 plans with referenceCommitmentMonths = 12 regardless of termMonths (9 or 12)', async () => {
+      for (const termMonths of [9, 12]) {
+        const { service, listHeldSeatsOfRequests } = serviceIn({
+          grants: [grant({ id: 'r-annual', planId: 'plan-k1-annual', termMonths })],
+          kinds: { 'plan-k1-annual': 'K1' },
+          commitments: { 'plan-k1-annual': 12 },
+          seats: [seat('r-annual', { expectedEndDate: null })],
+          today: '2027-11-20',
+        });
+
+        expect(await service.unpaidPeriods()).toEqual([]);
+        expect(listHeldSeatsOfRequests).not.toHaveBeenCalled();
+      }
+    });
+
+    it('keeps 12 monthly periods for a K1 monthly plan with a 12-month request', async () => {
+      const { service } = serviceIn({
+        grants: [grant({ id: 'r-monthly', planId: 'plan-k1-monthly', termMonths: 12 })],
+        kinds: { 'plan-k1-monthly': 'K1' },
+        commitments: { 'plan-k1-monthly': 1 },
+        seats: [seat('r-monthly', { expectedEndDate: null })],
+        today: '2027-11-20',
+      });
+
+      expect(await service.unpaidPeriods()).toHaveLength(12);
     });
   });
 });

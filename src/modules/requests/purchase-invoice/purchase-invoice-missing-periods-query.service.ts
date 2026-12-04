@@ -364,7 +364,9 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
     if (completed.length === 0) return [];
     const targets = await this.catalog.findPlanSeatTargets([...new Set(completed.map((grant) => grant.planId))]);
     const k1Plans = new Set(
-      targets.filter((target) => target.provisioningType === 'K1').map((target) => target.planId),
+      targets
+        .filter((target) => target.provisioningType === 'K1' && target.referenceCommitmentMonths !== 12)
+        .map((target) => target.planId),
     );
     const k1 = completed.filter((grant) => k1Plans.has(grant.planId));
     if (k1.length === 0) return [];
