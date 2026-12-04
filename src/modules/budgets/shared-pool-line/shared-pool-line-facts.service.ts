@@ -9,7 +9,7 @@ import { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-mon
 import type { PriorLineLockedTarget, SeatOfMonth } from '../../licensing/public/licensing-seat-month.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { LicenseLotCostService } from './license-lot-cost.service';
-import { lineMonthPrice } from './line-month-price';
+import { lineMonthPrice } from './line-month-price.policy';
 import {
   aggregateIdleClassifications,
   classifyIdleSeatCosts,

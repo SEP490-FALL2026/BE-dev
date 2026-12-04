@@ -1,4 +1,4 @@
-import { lineMonthPrice } from './line-month-price';
+import { lineMonthPrice } from './line-month-price.policy';
 
 describe('lineMonthPrice', () => {
   const line = { id: 'line-1', monthlyUnitPriceMinor: 120_000n };
