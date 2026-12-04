@@ -30,6 +30,7 @@ const missing: Field = { status: 'NOT_FOUND', value: null };
 const manualOf = (reason: FieldReason): Field => ({ status: 'MANUAL_ONLY', value: null, reason });
 const checkOf = (reason: FieldReason, value: string | null = null): Field => ({ status: 'NEEDS_CHECK', value, reason });
 const currencyCodes = new Set(Intl.supportedValuesOf('currency'));
+const currencyCodePattern = [...currencyCodes].map((code) => fold(code, true)).join('|');
 const currencySymbols = new Map([
   ['€', 'EUR'],
   ['$', 'USD'],
@@ -197,7 +198,7 @@ const parse = (
 
 function numberPattern(text: string): RegExp {
   const escaped = fold(text, true).replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-  return new RegExp(`(?<![\\w.,])${escaped}(?![\\w]|[.,]\\d)`, 'gu');
+  return new RegExp(`(?<![\\w.,])${escaped}(?=(?:${currencyCodePattern})(?![\\p{L}\\p{N}_])|(?![\\w]|[.,]\\d))`, 'gu');
 }
 
 export function spanToValue(

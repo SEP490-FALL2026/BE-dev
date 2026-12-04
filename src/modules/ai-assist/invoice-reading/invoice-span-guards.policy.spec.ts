@@ -494,7 +494,15 @@ describe('invoice span evidence guards', () => {
     ['20', '20.00', null],
     ['20', '20,000', null],
     ['2', 'Plan2', null],
-    ['20', '20USD', null],
+    ['20', '20USD', '20'],
+    ['50.00', '50.00USD', '50'],
+    ['20', '20usd', '20'],
+    ['20', '20USDX', null],
+    ['20', '20ABC', null],
+    ['20', '20kg', null],
+    ['20', '20usd5', null],
+    ['20', '20USDđ', null],
+    ['20', '20USD_extra', null],
     ['20.00', '120.00', null],
     ['20.00', '20x00', null],
     ['20', '20.', '20'],
@@ -510,5 +518,12 @@ describe('invoice span evidence guards', () => {
 
   it('R7 preserves text substring matching for nonnumeric fields', () => {
     expect(spanToValue(span('Plan'), 'text', 'en', 'Plan2')).toEqual({ status: 'VERIFIED', value: 'Plan' });
+  });
+
+  it('M-2 accepts a VND amount immediately before its currency code', () => {
+    expect(spanToValue(span('300.000'), 'number', 'vi', '300.000VND', true)).toEqual({
+      status: 'VERIFIED',
+      value: '300000',
+    });
   });
 });
