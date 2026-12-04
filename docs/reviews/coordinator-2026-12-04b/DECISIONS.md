@@ -251,3 +251,4 @@ Mobile giữ 3 vai (Employee, trưởng phòng, Người duyệt chi); thêm ngh
 - **OQ-1 = A:** "đã gỡ khỏi workspace" đóng bằng kết cục có sẵn (`OUT_OF_PROCESS` tài sản công ty ⟹ `REVOKED` + tệp), FE đổi nhãn; hồ sơ vẫn hiện ở hàng Finance.
 - **OQ-2 = A:** seed có 2 hồ sơ `NO_ASSIGNMENT`: ENG1 (dùng ChatGPT không ghế) + ITA2 (IT Admin là thành viên không ghế ⟹ IT khác quyết, báo Super Admin); bỏ dòng GitHub ENG2 để giữ tổng 2.
 - **OQ-3 = A:** hạn thu hồi MF-5 là tham số `GHOST_SEAT_REVOCATION_DUE_WORKING_DAYS` (mặc định 5).
+- **Mobile M-2 (Owner 04/12 khuya):** giữ tab "Chờ trình" + trình lại sau _Trả về_ trên mobile (vẫn từng Request một). Review mô tả mobile `948faa2`: 0 C · 5 I · 7 M — đang sửa.
