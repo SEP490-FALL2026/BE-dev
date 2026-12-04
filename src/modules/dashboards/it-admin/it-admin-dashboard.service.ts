@@ -29,6 +29,8 @@ export interface ItAdminDashboard {
     outOfProcessRevocationsDue: DashboardSection;
     deviceReturnTasksOpen: DashboardSection;
     deviceReturnTasksOverdue: DashboardSection;
+    invoiceTasksOpen: DashboardSection;
+    invoiceTasksOverdue: DashboardSection;
   };
 }
 
@@ -106,6 +108,8 @@ export class ItAdminDashboardService {
         outOfProcessRevocationsDue: counted(counts.outOfProcessRevocationsDue, null),
         deviceReturnTasksOpen: counted(counts.deviceReturnTasksOpen, 'deviceReturnTaskList'),
         deviceReturnTasksOverdue: counted(counts.deviceReturnTasksOverdue, 'deviceReturnTaskList'),
+        invoiceTasksOpen: counted(counts.invoiceTasksOpen, 'invoiceTaskList'),
+        invoiceTasksOverdue: counted(counts.invoiceTasksOverdue, 'invoiceTaskList'),
       },
     };
   }

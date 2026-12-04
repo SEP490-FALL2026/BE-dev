@@ -20,6 +20,8 @@ export interface ItAdminDashboardFacts {
   outOfProcessRevocationsDue: number;
   deviceReturnTasksOpen: number;
   deviceReturnTasksOverdue: number;
+  invoiceTasksOpen: number;
+  invoiceTasksOverdue: number;
 }
 
 /**
@@ -63,6 +65,7 @@ export class ItAdminDashboardFactsService {
         )
       : { open: 0, overdue: 0 };
     const missingInvoicePeriods = await this.requests.missingInvoicePeriods(input.departmentIds, input.employeeId);
+    const invoiceTasks = await this.requests.invoiceTaskCounts(input.employeeId);
 
     const outOfProcessRevocationsDue = await this.outOfProcess.revocationsDue();
 
@@ -74,6 +77,8 @@ export class ItAdminDashboardFactsService {
       outOfProcessRevocationsDue,
       deviceReturnTasksOpen: returnTasks.open,
       deviceReturnTasksOverdue: returnTasks.overdue,
+      invoiceTasksOpen: invoiceTasks.open,
+      invoiceTasksOverdue: invoiceTasks.overdue,
     };
   }
 }
