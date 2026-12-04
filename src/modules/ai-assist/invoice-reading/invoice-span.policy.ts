@@ -5,6 +5,7 @@ import { invoiceParsedV2Schema } from '../ai-service/ai-contract-v2.types';
 import { z } from 'zod';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 import { hasExtraDescriptionTokens, isInvoiceContentToken } from './invoice-description-evidence.policy';
+import { applyMoneyRoleEvidence } from './invoice-money-role.policy';
 
 type Parsed = z.output<typeof invoiceParsedV2Schema>;
 type Kind = 'text' | 'date' | 'number' | 'currency' | 'period';
@@ -452,6 +453,7 @@ function applyLineEvidence(lines: Line[], parsed: Parsed): void {
     if (line.description.value !== null && truncatedDescription(parsed.lines[index], parsed.sourceText, line.period)) {
       line.description = checkOf('AMBIGUOUS', line.description.value);
     }
+    applyMoneyRoleEvidence(parsed.lines[index], line, parsed.sourceText, numberPattern);
     const text = parsed.lines[index].unitPrice?.text.trim();
     if (line.unitPrice.status !== 'VERIFIED' || !text || text !== parsed.lines[index].amount?.text.trim()) continue;
     const printed = [...fold(parsed.sourceText, true).matchAll(numberPattern(text))].length;
