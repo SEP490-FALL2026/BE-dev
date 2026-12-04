@@ -22,7 +22,7 @@ const referralClosedAt = (closedAt: Date): InvoiceDiscrepancyReferral => ({
 
 describe('the day of the evidence of an invoice difference', () => {
   it('is the day of the organization the case was closed on, not the UTC day (01:00 in Vietnam is still yesterday in UTC)', async () => {
-    const upsertMany = jest.fn().mockResolvedValue(1);
+    const upsertMany = jest.fn().mockResolvedValue([{ id: 'd', inserted: true }]);
     const service = new VendorAccountIntakeService(
       { upsertMany } as never,
       {} as never,
@@ -38,4 +38,43 @@ describe('the day of the evidence of an invoice difference', () => {
       expect.objectContaining({ source: 'INVOICE_DIFFERENCE', evidenceOn: '2026-11-29' }),
     ]);
   });
+});
+
+it('notifies about only inserted NO_ASSIGNMENT rows and preserves the number opened', async () => {
+  const day = new Date('2026-12-03T00:00:00Z');
+  const upsertMany = jest.fn().mockResolvedValue([
+    { id: 'new', source: 'NO_ASSIGNMENT', employeeId: 'it', inserted: true },
+    { id: 'old', source: 'NO_ASSIGNMENT', employeeId: 'it', inserted: false },
+    { id: 'identity', source: 'UNMATCHED_IDENTITY', employeeId: null, inserted: true },
+  ]);
+  const aboutItAdmin = jest.fn().mockResolvedValue(1);
+  const opened = jest.fn();
+  const service = new VendorAccountIntakeService(
+    {
+      openFindingsOf: jest.fn().mockResolvedValue([
+        {
+          id: 'f',
+          organizationId: 'org',
+          applicationId: 'app',
+          employeeId: 'it',
+          firstActivityDate: day,
+          lastActivityDate: day,
+        },
+      ]),
+      openUnmatchedOf: jest.fn().mockResolvedValue([]),
+      upsertMany,
+    } as never,
+    { getCatalogEntry: jest.fn().mockResolvedValue(null) } as never,
+    {} as never,
+    { aboutItAdmin, opened } as never,
+    {} as never,
+  );
+  const tx = {} as never;
+  expect(
+    await service.fromImport(tx, { applicationId: 'app', importId: 'import', coverageTo: '2026-12-03' } as never),
+  ).toBe(2);
+  expect(aboutItAdmin).toHaveBeenCalledWith(tx, [
+    { discrepancyId: 'new', employeeId: 'it', applicationId: 'app', source: 'NO_ASSIGNMENT' },
+  ]);
+  expect(opened).toHaveBeenCalledWith(tx, expect.objectContaining({ newCount: 2 }));
 });
