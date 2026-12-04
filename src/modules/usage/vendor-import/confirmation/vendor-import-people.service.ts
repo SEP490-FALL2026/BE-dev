@@ -6,7 +6,12 @@ import { IdentityRepo } from '../../identity/identity.repo';
 import { NoAssignmentFindingRepo } from '../../identity/no-assignment-finding.repo';
 import type { SourceRecord } from '../../vendor-source/vendor-source.types';
 import type { StoredRow } from '../vendor-import.types';
-import { mappingToWrite, rangeCovered, uncoveredActivity } from './vendor-import-confirmation.policy';
+import {
+  mappingToWrite,
+  rangeCovered,
+  uncoveredActivity,
+  type ActivitySpan,
+} from './vendor-import-confirmation.policy';
 
 type JudgedRow = StoredRow & { candidates: string[] };
 
@@ -17,6 +22,15 @@ export interface PeopleOutcome {
 }
 
 const confidenceOf = (method: string): 'HIGH' | 'MEDIUM' => (method === 'ALIAS_RULE' ? 'MEDIUM' : 'HIGH');
+
+function activityIn(row: StoredRow, window: ActivitySpan): ActivitySpan[] {
+  return row.cells.days.flatMap((day) => {
+    if (day.eventClass !== 'VALUE' && day.eventClass !== 'PASSIVE') return [];
+    // A last activity before the report is a fact of the past, not activity without a seat now.
+    if (day.date < window.from || day.date > window.to) return [];
+    return [{ from: day.windowFrom ?? day.date, to: day.date }];
+  });
+}
 
 /**
  * What a confirmed report leaves about people, beside the days: the mappings a new match makes (with the identifier as the vendor wrote it), the
@@ -137,22 +151,21 @@ export class VendorImportPeopleService {
     input: { source: SourceRecord; importId: string; now: Date; window: { from: BusinessDate; to: BusinessDate } },
     rows: readonly StoredRow[],
   ): Promise<{ opened: number; closed: number }> {
-    const datesOf = new Map<string, Set<BusinessDate>>();
+    const activityOf = new Map<string, ActivitySpan[]>();
     const people = new Set<string>();
     for (const row of rows) {
       // A person found only by the rule of aliases is not sure enough to be told they used the tool without a seat (`FR-4.8`, `TC-2`).
       if (row.outcome !== 'MATCHED' || row.employeeId === null || row.matchMethod === 'ALIAS_RULE') continue;
       people.add(row.employeeId);
-      for (const day of row.cells.days) {
-        if (day.eventClass !== 'VALUE' && day.eventClass !== 'PASSIVE') continue;
-        // A last activity long before the report (before any seat was recorded) is a fact of the past, not activity without a seat now.
-        if (day.date < input.window.from || day.date > input.window.to) continue;
-        datesOf.set(row.employeeId, (datesOf.get(row.employeeId) ?? new Set()).add(day.date));
-      }
+      const activity = activityIn(row, input.window);
+      if (activity.length === 0) continue;
+      const previous = activityOf.get(row.employeeId);
+      if (previous) previous.push(...activity);
+      else activityOf.set(row.employeeId, activity);
     }
     if (people.size === 0) return { opened: 0, closed: 0 };
 
-    const opened = await this.openFindings(tx, input, datesOf);
+    const opened = await this.openFindings(tx, input, activityOf);
     const closed = await this.closeFindings(tx, input, [...people]);
 
     return { opened, closed };
@@ -161,23 +174,23 @@ export class VendorImportPeopleService {
   private async openFindings(
     tx: DbTx,
     input: { source: SourceRecord; importId: string },
-    datesOf: ReadonlyMap<string, ReadonlySet<BusinessDate>>,
+    activityOf: ReadonlyMap<string, readonly ActivitySpan[]>,
   ): Promise<number> {
-    const all = [...datesOf.values()].flatMap((dates) => [...dates]).sort();
+    const all = [...activityOf.values()].flatMap((spans) => spans.flatMap(({ from, to }) => [from, to])).sort();
     if (all.length === 0) return 0;
     const seats = await this.licensingUsage.listAssignmentIntervals(
       {
         applicationId: input.source.applicationId,
-        employeeIds: [...datesOf.keys()],
+        employeeIds: [...activityOf.keys()],
         from: all[0],
         to: all[all.length - 1],
       },
       tx,
     );
     let opened = 0;
-    for (const [employeeId, dates] of datesOf) {
+    for (const [employeeId, activity] of activityOf) {
       const gap = uncoveredActivity(
-        [...dates],
+        activity,
         seats.filter((seat) => seat.employeeId === employeeId),
       );
       if (gap === null) continue;

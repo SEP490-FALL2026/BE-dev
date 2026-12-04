@@ -9,4 +9,5 @@
 - A1: commit `126b2932`. Bộ gate chạy sau A1 qua 19 suite, 371 ca.
 - A2: nguồn Leaderboard có amount, threshold và row meaning. Thay đổi row meaning hoặc chiều bằng chứng theo quy tắc IN_USE khi nguồn đã có import xác nhận. 25 ca unit qua, typecheck và lint các tệp A2 qua. Ca HTTP integration chờ CI.
 - A3: đọc CSV Leaderboard thành bản ghi hoạt động theo khoảng, giữ ngày bắt đầu trong preview, kiểm tra định dạng số và bắt buộc CSV. 39 ca unit parse và codec qua. Lint các tệp A3 qua.
-- A4 đang triển khai. A5–A10 và TV-C chưa bắt đầu.
+- A4: ghi `window_from`, chỉ thay cửa sổ cũ được chứa trọn, xét ca không có quyền trên cả khoảng. 12 ca unit confirmation qua. Các ca integration về thay cửa sổ và ghế chồng khoảng chờ CI.
+- A5 đang triển khai. A6–A10 và TV-C chưa bắt đầu.

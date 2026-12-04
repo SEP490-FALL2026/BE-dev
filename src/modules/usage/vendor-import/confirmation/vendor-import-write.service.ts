@@ -89,7 +89,7 @@ export class VendorImportWriteService {
       identifierType: source.identifierType,
       days: daysToWrite(fresh),
     });
-    const daysSuperseded = await this.shareDays(tx, current);
+    const daysSuperseded = await this.shareDays(tx, current, source.template.columns.activityAmount !== undefined);
     const now = new Date();
     const people = await this.people.record(
       tx,
@@ -134,13 +134,25 @@ export class VendorImportWriteService {
   }
 
   /** The days two reports of the source both cover go to the one that covers later; the other keeps them marked as given up (`US-08-07` AC-3). */
-  private async shareDays(tx: DbTx, current: ImportRecord): Promise<number> {
+  private async shareDays(tx: DbTx, current: ImportRecord, windowed: boolean): Promise<number> {
     const others = await this.repo.completedOverlapping(tx, {
       sourceId: current.sourceId,
       from: current.coverageFrom,
       to: current.coverageTo,
       exceptId: current.id,
     });
+    if (windowed) {
+      let superseded = 0;
+      for (const other of others) {
+        superseded += await this.repo.supersedeWindows(tx, {
+          loserImportId: other.id,
+          winnerImportId: current.id,
+          from: current.coverageFrom,
+          to: current.coverageTo,
+        });
+      }
+      return superseded;
+    }
     const decisions = planOverlaps(
       { id: current.id, from: current.coverageFrom, to: current.coverageTo },
       others.map((other) => ({ id: other.id, from: other.coverageFrom, to: other.coverageTo })),

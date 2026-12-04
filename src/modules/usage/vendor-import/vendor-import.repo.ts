@@ -104,6 +104,7 @@ export interface NewDay {
   date: BusinessDate;
   eventClass: EventClass;
   basis: ActivityBasis;
+  windowFrom?: BusinessDate;
 }
 
 /** The one writer of `usage_imports`, `usage_import_rows` and `usage_activity_days`. */
@@ -324,11 +325,13 @@ export class VendorImportRepo {
       const chunk = input.days.slice(start, start + CHUNK_SIZE);
       written += await tx.$executeRaw`
         INSERT INTO usage_activity_days (organization_id, source_id, import_id, application_id, identifier_type, normalized_identifier,
-          activity_date, event_class, basis)
+          activity_date, event_class, basis, window_from)
         SELECT ${input.organizationId}::uuid, ${input.sourceId}::uuid, ${input.importId}::uuid, ${input.applicationId}::uuid,
-               ${input.identifierType}::"UsageIdentifierType", t.normalized, t.day::date, t.class::"UsageEventClass", t.basis::"UsageActivityBasis"
+               ${input.identifierType}::"UsageIdentifierType", t.normalized, t.day::date, t.class::"UsageEventClass",
+               t.basis::"UsageActivityBasis", t.window_from::date
           FROM unnest(${chunk.map((day) => day.identifierNormalized)}::text[], ${chunk.map((day) => day.date)}::text[],
-                      ${chunk.map((day) => day.eventClass)}::text[], ${chunk.map((day) => day.basis)}::text[]) AS t(normalized, day, class, basis)
+                      ${chunk.map((day) => day.eventClass)}::text[], ${chunk.map((day) => day.basis)}::text[],
+                      ${chunk.map((day) => day.windowFrom ?? null)}::text[]) AS t(normalized, day, class, basis, window_from)
         ON CONFLICT (import_id, identifier_type, normalized_identifier, activity_date, event_class) DO NOTHING`;
     }
 
@@ -343,6 +346,18 @@ export class VendorImportRepo {
     return tx.$executeRaw`
       UPDATE usage_activity_days SET superseded_by_import_id = ${input.winnerImportId}::uuid
        WHERE import_id = ${input.loserImportId}::uuid AND superseded_by_import_id IS NULL
+         AND basis <> 'ACTIVE_IN_WINDOW'
          AND activity_date BETWEEN ${input.from}::date AND ${input.to}::date`;
+  }
+
+  /** Replaces older activity windows only when the newly confirmed window contains them in full. */
+  async supersedeWindows(
+    tx: DbTx,
+    input: { loserImportId: string; winnerImportId: string; from: BusinessDate; to: BusinessDate },
+  ): Promise<number> {
+    return tx.$executeRaw`
+      UPDATE usage_activity_days SET superseded_by_import_id = ${input.winnerImportId}::uuid
+       WHERE import_id = ${input.loserImportId}::uuid AND superseded_by_import_id IS NULL
+         AND basis = 'ACTIVE_IN_WINDOW' AND window_from >= ${input.from}::date AND activity_date <= ${input.to}::date`;
   }
 }
