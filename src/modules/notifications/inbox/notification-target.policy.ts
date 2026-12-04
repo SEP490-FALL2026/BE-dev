@@ -122,6 +122,7 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
   OUT_OF_PROCESS_CASE_REPORTED: null, // the person and their head have no route that reads the case (`outOfProcessCaseList` is for the IT Admin)
   VENDOR_ACCOUNT_DISCREPANCY_OPENED: route('vendorAccountDiscrepancyList'),
   VENDOR_ACCOUNT_DISCREPANCY_ABOUT_IT_ADMIN: route('vendorAccountDiscrepancyList'),
+  MACHINE_ACCOUNT_FLAG_SET: null,
   DEVICE_STOP_REQUESTED: route('deviceStopRequestList'),
   DEVICE_STOP_REQUEST_OVERDUE: route('deviceStopRequestList'),
   SAAS_ISSUE_AWAITING_ASSIGNEE: route('saasIssueList'),

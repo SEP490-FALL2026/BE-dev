@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { readSqlState, TransactionRunner } from '../../../infrastructure/database/transaction-runner';
+import { readSqlState, TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { NotificationsApi } from '../../notifications/public/notifications.api';
 import { AssignmentRepo } from '../assignment/assignment.repo';
 import { toAssignmentView } from '../assignment/assignment.policy';
 import { licensingAuditEvent } from '../licensing-audit-event.mapper';
@@ -39,6 +40,7 @@ export class MachineAccountService {
     private readonly identity: IdentityAccessApi,
     private readonly organizationReads: OrganizationReadApi,
     private readonly audit: AuditApi,
+    private readonly notifications: NotificationsApi,
   ) {}
 
   /** Throws AssignmentNotFoundError, MachineAccountRefusedError and MachineAccountOverlapError. */
@@ -83,8 +85,27 @@ export class MachineAccountService {
           },
         ),
       );
+      if (outcome === 'FLAG_ON') await this.tellSuperAdmin(tx, organization.id, updated, actor.employeeId);
 
       return toAssignmentView(updated);
+    });
+  }
+
+  private async tellSuperAdmin(
+    tx: DbTx,
+    organizationId: string,
+    seat: AssignmentRecord,
+    byEmployeeId: string,
+  ): Promise<void> {
+    const recipientEmployeeId = await this.identity.findUsableSuperAdminEmployeeId(tx);
+    if (recipientEmployeeId === null) return;
+    await this.notifications.notifyInApp(tx, {
+      organizationId,
+      recipientEmployeeId,
+      code: 'MACHINE_ACCOUNT_FLAG_SET',
+      subject: null,
+      params: { assignmentId: seat.id, employeeId: seat.employeeId, planId: seat.planId, byEmployeeId },
+      eventKey: `MACHINE_ACCOUNT_FLAG_SET:${seat.id}:${new Date().toISOString()}`,
     });
   }
 }
