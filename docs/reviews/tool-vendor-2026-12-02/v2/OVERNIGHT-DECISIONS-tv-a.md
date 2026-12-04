@@ -11,3 +11,4 @@
 - D-9. Ca kiểm tra danh sách trường ở `usage-evidence.integration-spec.ts` bổ sung đúng `rowMeaning` theo HĐ-1. Các kiểm tra dữ liệu nhạy cảm vẫn áp dụng.
 - D-10. Lưu `rowMeaning` trong bản xem trước mới để từ chối xác nhận khi nguồn đã đổi cách đọc hàng. Trường lưu nội bộ tương thích bản xem trước cũ và không xuất hiện trong API import.
 - D-11. CI `47344999561`, shard 2, `seed-rerun.integration-spec.ts` dòng 433: `NO_ASSIGNMENT:OPEN` kỳ vọng 1, nhận 2. Đã đối chiếu A8 xóa GitHub ENG2 đúng E-2. Fixture Jira vẫn có DES2 trong roster nhưng yêu cầu R45 của DES2 là cấp thất bại (`CLOSED_FAILED`), trái với ví dụ ghế cấp thành công trong SPEC §4.1. Cần Owner xác minh và quyết định dữ liệu demo hoặc kỳ vọng. Giữ kiểm tra §4.1 và giữ nguyên seed-rerun.
+- D-12. Owner duyệt bỏ riêng dòng DES2 khỏi roster Jira và giữ kỳ vọng một hồ sơ. Đã cập nhật unit fixture để kiểm tra thiếu DES2 và giữ ENG2 có ô ngày trống.
