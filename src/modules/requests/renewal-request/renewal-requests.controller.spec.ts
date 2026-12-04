@@ -14,7 +14,10 @@ describe('K1 renewal months', () => {
   });
 
   it('publishes the current monthly-plan limit on renewal refusals', () => {
-    const responses = Reflect.getMetadata('swagger/apiResponse', RenewalRequestsController.prototype.submit) as {
+    const responses = Reflect.getMetadata(
+      'swagger/apiResponse',
+      Object.getOwnPropertyDescriptor(RenewalRequestsController.prototype, 'submit')?.value as object,
+    ) as {
       422: { description: string };
     };
 

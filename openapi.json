@@ -23412,6 +23412,17 @@
                         "requestId": "req_example"
                       }
                     }
+                  },
+                  "PLAN.K1_ANNUAL_NOT_OFFERED": {
+                    "summary": "K1 plans offer monthly commitments only.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PLAN.K1_ANNUAL_NOT_OFFERED",
+                        "message": "K1 plans offer monthly commitments only.",
+                        "requestId": "req_example"
+                      }
+                    }
                   }
                 }
               }
@@ -25119,7 +25130,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.APPLICATION_NOT_FOUND, APPLICATION_RETIRED, NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, DATA_LOSS_NOTE_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED or MONEY_OUT_OF_RANGE (a too large amount).",
+            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.APPLICATION_NOT_FOUND, APPLICATION_RETIRED, NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, DATA_LOSS_NOTE_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED or MONEY_OUT_OF_RANGE (a too large amount). K1 plans offer only monthly commitments (PLAN.K1_ANNUAL_NOT_OFFERED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -25310,6 +25321,17 @@
                       "error": {
                         "code": "PLAN.REFERENCE_PRICE_NOT_POSITIVE",
                         "message": "The reference price of a plan must be above zero.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PLAN.K1_ANNUAL_NOT_OFFERED": {
+                    "summary": "K1 plans offer monthly commitments only.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PLAN.K1_ANNUAL_NOT_OFFERED",
+                        "message": "K1 plans offer monthly commitments only.",
                         "requestId": "req_example"
                       }
                     }
@@ -25768,7 +25790,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_NOT_SUPPORTED (for existing legacy K3 plans), PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, DATA_LOSS_NOTE_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE (a too large amount) or UPDATE_EMPTY.",
+            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_NOT_SUPPORTED (for existing legacy K3 plans), PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, DATA_LOSS_NOTE_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE (a too large amount) or UPDATE_EMPTY. K1 plans offer only monthly commitments (PLAN.K1_ANNUAL_NOT_OFFERED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -25937,6 +25959,17 @@
                       "error": {
                         "code": "PLAN.REFERENCE_PRICE_NOT_POSITIVE",
                         "message": "The reference price of a plan must be above zero.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PLAN.K1_ANNUAL_NOT_OFFERED": {
+                    "summary": "K1 plans offer monthly commitments only.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PLAN.K1_ANNUAL_NOT_OFFERED",
+                        "message": "K1 plans offer monthly commitments only.",
                         "requestId": "req_example"
                       }
                     }
@@ -91449,7 +91482,7 @@
             }
           },
           "422": {
-            "description": "The id is invalid (VALIDATION_ERROR), the sender is the spending approver (REQUEST_PARTY.INELIGIBLE), the saved switchFromAssignmentId is invalid (ACCESS_REQUEST.SWITCH_SOURCE_INVALID, details.reason), or the time of use the draft was saved with is refused: ACCESS_REQUEST.TERM_REQUIRED (a plan bought by the month, or a contractor, freelancer or intern, with no months), TERM_MONTHS_OUT_OF_RANGE (1 to 9 for a plan bought by the month, 1 to 12 for the others), TERM_NOT_ASKED (a plan bought once takes none) TERM_LONG_TERM_NOT_ALLOWED (no end for a contractor, freelancer or intern; for a group, that person is named on their own line) or TERM_CONTRACT_ENDED (the contract of a contractor, freelancer or intern ended before today, details.contractEndDate; for a group, on their own line). A group draft with fewer than two different people is refused as GROUP_REQUEST.TOO_FEW_LINES. A person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). Nothing changes: the draft stays, to be saved again with another time of use.",
+            "description": "The id is invalid (VALIDATION_ERROR), the sender is the spending approver (REQUEST_PARTY.INELIGIBLE), the saved switchFromAssignmentId is invalid (ACCESS_REQUEST.SWITCH_SOURCE_INVALID, details.reason), or the time of use the draft was saved with is refused: ACCESS_REQUEST.TERM_REQUIRED (a plan bought by the month, or a contractor, freelancer or intern, with no months), TERM_MONTHS_OUT_OF_RANGE (1 to 12 for a plan bought by the month, 1 to 12 for the others), TERM_NOT_ASKED (a plan bought once takes none) TERM_LONG_TERM_NOT_ALLOWED (no end for a contractor, freelancer or intern; for a group, that person is named on their own line) or TERM_CONTRACT_ENDED (the contract of a contractor, freelancer or intern ended before today, details.contractEndDate; for a group, on their own line). A group draft with fewer than two different people is refused as GROUP_REQUEST.TOO_FEW_LINES. A person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). Nothing changes: the draft stays, to be saved again with another time of use.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -91517,13 +91550,13 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE": {
-                    "summary": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
+                    "summary": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE",
-                        "message": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
-                        "details": { "maxMonths": 9, "provisioningType": "K1" },
+                        "message": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
+                        "details": { "maxMonths": 12, "provisioningType": "K1" },
                         "requestId": "req_example"
                       }
                     }
@@ -92153,7 +92186,7 @@
             }
           },
           "422": {
-            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the reason and the term are required. The sender is the spending approver (REQUEST_PARTY.INELIGIBLE, with the sender in details.employeeIds). A device-bound plan cannot be requested through an access request (ACCESS_REQUEST.PLAN_BOUND_TO_DEVICE). A switchFromAssignmentId that does not point to a switchable paid right held by the sender for another plan of the same application is refused (ACCESS_REQUEST.SWITCH_SOURCE_INVALID, details.reason: NOT_HELD, NOT_SAME_APPLICATION, SAME_PLAN, TYPE_NOT_SWITCHABLE, NOT_GRANTED, or ROLE_RIGHT). A person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). The time of use follows the kind of the plan: 1 to 9 months for a plan bought by the month (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE, TERM_REQUIRED when none is given), 1 to 12 for the others, none for a plan bought once (ACCESS_REQUEST.TERM_NOT_ASKED); a contractor, a freelancer or an intern gives the months and never a right with no end (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED), and one whose contract ended before today gets no access (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Nothing is written.",
+            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the reason and the term are required. The sender is the spending approver (REQUEST_PARTY.INELIGIBLE, with the sender in details.employeeIds). A device-bound plan cannot be requested through an access request (ACCESS_REQUEST.PLAN_BOUND_TO_DEVICE). A switchFromAssignmentId that does not point to a switchable paid right held by the sender for another plan of the same application is refused (ACCESS_REQUEST.SWITCH_SOURCE_INVALID, details.reason: NOT_HELD, NOT_SAME_APPLICATION, SAME_PLAN, TYPE_NOT_SWITCHABLE, NOT_GRANTED, or ROLE_RIGHT). A person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). The time of use follows the kind of the plan: 1 to 12 months for a plan bought by the month (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE, TERM_REQUIRED when none is given), 1 to 12 for the others, none for a plan bought once (ACCESS_REQUEST.TERM_NOT_ASKED); a contractor, a freelancer or an intern gives the months and never a right with no end (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED), and one whose contract ended before today gets no access (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Nothing is written.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -92233,13 +92266,13 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE": {
-                    "summary": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
+                    "summary": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE",
-                        "message": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
-                        "details": { "maxMonths": 9, "provisioningType": "K1" },
+                        "message": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
+                        "details": { "maxMonths": 12, "provisioningType": "K1" },
                         "requestId": "req_example"
                       }
                     }
@@ -96139,13 +96172,13 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE": {
-                    "summary": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
+                    "summary": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE",
-                        "message": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
-                        "details": { "maxMonths": 9, "provisioningType": "K1" },
+                        "message": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
+                        "details": { "maxMonths": 12, "provisioningType": "K1" },
                         "requestId": "req_example"
                       }
                     }
@@ -97007,7 +97040,7 @@
             }
           },
           "422": {
-            "description": "The checklist is missing, lacks an answer or names a question the policy does not have (POLICY.CHECKLIST_INCOMPLETE), or an answer is No, which locks the completion (POLICY.CHECKLIST_HAS_NO, with the questions answered No in details.items); the assessment lacks fields, with the names in details.missing (ASSESSMENT.INCOMPLETE), the quote cannot price the request (ASSESSMENT.QUOTE_NOT_IN_FORCE, AMOUNT_TOO_LARGE, or QUOTE_PRICE_NOT_VND when the stored quote is not in dong: record it again in dong), or the time of use the person gave does not fit the kind of plan concluded (ASSESSMENT.TERM_NOT_FIT_KIND, with details.provisioningType, termMonths, maxMonths and the reason: a plan bought by the month takes 1 to 9 months; reject the request for the person to propose again with months that fit). Nothing is written and the request stays with the IT Admin. A plan bought once takes no months: completing it clears any the person gave.",
+            "description": "The checklist is missing, lacks an answer or names a question the policy does not have (POLICY.CHECKLIST_INCOMPLETE), or an answer is No, which locks the completion (POLICY.CHECKLIST_HAS_NO, with the questions answered No in details.items); the assessment lacks fields, with the names in details.missing (ASSESSMENT.INCOMPLETE), the quote cannot price the request (ASSESSMENT.QUOTE_NOT_IN_FORCE, AMOUNT_TOO_LARGE, or QUOTE_PRICE_NOT_VND when the stored quote is not in dong: record it again in dong), or the time of use the person gave does not fit the kind of plan concluded (ASSESSMENT.TERM_NOT_FIT_KIND, with details.provisioningType, termMonths, maxMonths and the reason: a plan bought by the month takes 1 to 12 months; reject the request for the person to propose again with months that fit). Nothing is written and the request stays with the IT Admin. A plan bought once takes no months: completing it clears any the person gave.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -97078,8 +97111,8 @@
                         "message": "The time of use the proposal gave does not fit a plan of kind K1: TERM_MONTHS_OUT_OF_RANGE.",
                         "details": {
                           "provisioningType": "K1",
-                          "termMonths": 12,
-                          "maxMonths": 9,
+                          "termMonths": 13,
+                          "maxMonths": 12,
                           "reason": "TERM_MONTHS_OUT_OF_RANGE"
                         },
                         "requestId": "req_example"
@@ -98174,8 +98207,8 @@
                         "message": "The time of use the proposal gave does not fit a plan of kind K1: TERM_MONTHS_OUT_OF_RANGE.",
                         "details": {
                           "provisioningType": "K1",
-                          "termMonths": 12,
-                          "maxMonths": 9,
+                          "termMonths": 13,
+                          "maxMonths": 12,
                           "reason": "TERM_MONTHS_OUT_OF_RANGE"
                         },
                         "requestId": "req_example"
@@ -100130,7 +100163,7 @@
             }
           },
           "409": {
-            "description": "The request is not back in the queue (SPEND.SUPPLEMENT_NOT_IN_QUEUE), has no price (SPEND.SUPPLEMENT_NOT_PRICED), nothing changes (SPEND.SUPPLEMENT_NO_CHANGE), the time of use is not shorter than the one the request has (SPEND.SUPPLEMENT_TERM_NOT_REDUCED), the time of use is not 1 to 12 whole months, 1 to 9 for a plan bought by the month (SPEND.SUPPLEMENT_TERM_MONTHS_OUT_OF_RANGE), or the plan is bought once and takes none (SPEND.SUPPLEMENT_TERM_NOT_ASKED), cannot be priced for it (ACCESS_REQUEST.NOT_PRICEABLE), or a person to leave out is not a line whose need is confirmed (SUPPLEMENT.LINE_NOT_DROPPABLE).",
+            "description": "The request is not back in the queue (SPEND.SUPPLEMENT_NOT_IN_QUEUE), has no price (SPEND.SUPPLEMENT_NOT_PRICED), nothing changes (SPEND.SUPPLEMENT_NO_CHANGE), the time of use is not shorter than the one the request has (SPEND.SUPPLEMENT_TERM_NOT_REDUCED), the time of use is not 1 to 12 whole months, 1 to 12 for a plan bought by the month (SPEND.SUPPLEMENT_TERM_MONTHS_OUT_OF_RANGE), or the plan is bought once and takes none (SPEND.SUPPLEMENT_TERM_NOT_ASKED), cannot be priced for it (ACCESS_REQUEST.NOT_PRICEABLE), or a person to leave out is not a line whose need is confirmed (SUPPLEMENT.LINE_NOT_DROPPABLE).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -103388,7 +103421,7 @@
             }
           },
           "422": {
-            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the seat, the reason and exactly one of the months of use to go on (extensionMonths) and a right with no end (longTerm: true) are required, and nothing else is taken (an end date is not given: the system works it out). The window of the renewal is not open yet (RENEWAL_REQUEST.WINDOW_NOT_OPEN, with details.opensOn and details.windowDays: a renewal is sent from RENEWAL_WINDOW_DAYS days before the approved end, BR-MF1-08a). The months follow the kind of the plan: 1 to 9 for a plan bought by the month (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE), 1 to 12 for the others; a right with no end is for a plan of seats or internal software only (ACCESS_REQUEST.TERM_REQUIRED for a plan bought by the month) and never for a contractor, a freelancer or an intern (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED), whose new period is cut at the end of their contract instead; a plan bought once is not renewed (ACCESS_REQUEST.TERM_NOT_ASKED); a contractor, a freelancer or an intern whose contract ends before the new period begins gets no renewal (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). The sender or the holder of the seat is the spending approver (REQUEST_PARTY.INELIGIBLE). After the end the ask is a request for new access, so GH-2 judges it too: a person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). A renewal sent in time is not counted by GH-2. Nothing is written.",
+            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the seat, the reason and exactly one of the months of use to go on (extensionMonths) and a right with no end (longTerm: true) are required, and nothing else is taken (an end date is not given: the system works it out). The window of the renewal is not open yet (RENEWAL_REQUEST.WINDOW_NOT_OPEN, with details.opensOn and details.windowDays: a renewal is sent from RENEWAL_WINDOW_DAYS days before the approved end, BR-MF1-08a). The months follow the kind of the plan: 1 to 12 for a plan bought by the month (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE), 1 to 12 for the others; a right with no end is for a plan of seats or internal software only (ACCESS_REQUEST.TERM_REQUIRED for a plan bought by the month) and never for a contractor, a freelancer or an intern (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED), whose new period is cut at the end of their contract instead; a plan bought once is not renewed (ACCESS_REQUEST.TERM_NOT_ASKED); a contractor, a freelancer or an intern whose contract ends before the new period begins gets no renewal (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). The sender or the holder of the seat is the spending approver (REQUEST_PARTY.INELIGIBLE). After the end the ask is a request for new access, so GH-2 judges it too: a person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). A renewal sent in time is not counted by GH-2. Nothing is written.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -103429,13 +103462,13 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE": {
-                    "summary": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
+                    "summary": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE",
-                        "message": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
-                        "details": { "maxMonths": 9, "provisioningType": "K1" },
+                        "message": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
+                        "details": { "maxMonths": 12, "provisioningType": "K1" },
                         "requestId": "req_example"
                       }
                     }
@@ -108931,13 +108964,13 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE": {
-                    "summary": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
+                    "summary": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE",
-                        "message": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
-                        "details": { "maxMonths": 9, "provisioningType": "K1" },
+                        "message": "The time of use is a whole number of months: from 1 to 12 for a plan bought by the month, from 1 to 12 for the others.",
+                        "details": { "maxMonths": 12, "provisioningType": "K1" },
                         "requestId": "req_example"
                       }
                     }
@@ -112538,16 +112571,17 @@
             "name": "format",
             "required": false,
             "in": "query",
-            "description": "Document format: markdown (default) or self-contained html.",
-            "schema": { "default": "markdown", "type": "string", "enum": ["markdown", "html"] }
+            "description": "Document format: markdown (default), self-contained html, or pdf.",
+            "schema": { "default": "markdown", "type": "string", "enum": ["markdown", "html", "pdf"] }
           }
         ],
         "responses": {
           "200": {
-            "description": "The published policy document rendered as UTF-8 Markdown or self-contained HTML (POLICY.DOCUMENT_DOWNLOADED). Draft versions are never returned.",
+            "description": "The published policy document rendered as UTF-8 Markdown, self-contained HTML or PDF. Draft versions are never returned.",
             "content": {
               "text/markdown": { "schema": { "type": "string" } },
-              "text/html": { "schema": { "type": "string" } }
+              "text/html": { "schema": { "type": "string" } },
+              "application/pdf": { "schema": { "type": "string", "format": "binary" } }
             }
           },
           "401": {
@@ -112712,7 +112746,7 @@
           }
         },
         "security": [{ "bearer": [] }],
-        "summary": "Download a published policy as Markdown or HTML",
+        "summary": "Download a published policy as Markdown, HTML or PDF",
         "tags": ["policies"]
       }
     },
@@ -130133,7 +130167,7 @@
                   { "type": "number", "enum": [1] },
                   { "type": "number", "enum": [12] }
                 ],
-                "description": "Default commitment term in months (1 or 12) for K1/K2 plans when creating a term subscription without specifying commitmentTermMonths."
+                "description": "Default commitment term in months: K1 permits only 1; K2 permits 1 or 12. Used when creating a term subscription without specifying commitmentTermMonths."
               }
             },
             "required": ["name", "provisioningType"],
@@ -130553,7 +130587,7 @@
               { "type": "number", "enum": [1] },
               { "type": "number", "enum": [12] }
             ],
-            "description": "Default commitment term in months (1 or 12) for K1/K2 plans when creating a term subscription without specifying commitmentTermMonths."
+            "description": "Default commitment term in months: K1 permits only 1; K2 permits 1 or 12. Used when creating a term subscription without specifying commitmentTermMonths."
           }
         },
         "required": ["applicationId", "name", "provisioningType"],
@@ -130853,7 +130887,7 @@
               { "type": "number", "enum": [1] },
               { "type": "number", "enum": [12] }
             ],
-            "description": "Default commitment term in months (1 or 12) for K1/K2 plans; null clears it.",
+            "description": "Default commitment term in months: K1 permits only 1; K2 permits 1 or 12. Null clears it.",
             "nullable": true
           }
         },
@@ -153323,7 +153357,7 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+                "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
                 "nullable": true
               },
               "switchFromAssignmentId": { "type": "string", "format": "uuid" },
@@ -153352,7 +153386,7 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+                "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
                 "nullable": true
               },
               "kind": { "type": "string", "enum": ["GROUP"] }
@@ -154151,7 +154185,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+            "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
             "nullable": true
           },
           "switchFromAssignmentId": { "type": "string", "format": "uuid" }
@@ -154855,7 +154889,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+            "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
             "nullable": true
           },
           "switchFromAssignmentId": { "type": "string", "format": "uuid" }
@@ -156091,7 +156125,7 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
-                  "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+                  "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
                   "nullable": true
                 },
                 "switchFromAssignmentId": { "type": "string", "format": "uuid" }
@@ -156643,7 +156677,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+            "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
             "nullable": true
           },
           "existingApplicationId": {
@@ -163551,7 +163585,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+            "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
             "nullable": true
           }
         },
