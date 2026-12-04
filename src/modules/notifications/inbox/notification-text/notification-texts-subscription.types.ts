@@ -359,7 +359,8 @@ export const SUBSCRIPTION_TEXTS = {
           LICENSE_LOT: 'Lô bản quyền mua ngày {paymentDate:date} chưa có hóa đơn. Nộp hóa đơn trước {dueOn:date}.',
           REQUEST: 'Kỳ thanh toán ngày {paymentDate:date} của yêu cầu chưa có hóa đơn. Nộp hóa đơn trước {dueOn:date}.',
         },
-        otherwise: 'Kỳ thanh toán ngày {paymentDate:date} của thuê bao chưa có hóa đơn. Nộp hóa đơn trước {dueOn:date}.',
+        otherwise:
+          'Kỳ thanh toán ngày {paymentDate:date} của thuê bao chưa có hóa đơn. Nộp hóa đơn trước {dueOn:date}.',
       },
     },
     en: {
@@ -384,9 +385,11 @@ export const SUBSCRIPTION_TEXTS = {
         by: 'subjectKind',
         cases: {
           LICENSE_LOT: 'Tác vụ nộp hóa đơn cho lô bản quyền mua ngày {paymentDate:date} đã quá hạn ({dueOn:date}).',
-          REQUEST: 'Tác vụ nộp hóa đơn cho kỳ thanh toán ngày {paymentDate:date} của yêu cầu đã quá hạn ({dueOn:date}).',
+          REQUEST:
+            'Tác vụ nộp hóa đơn cho kỳ thanh toán ngày {paymentDate:date} của yêu cầu đã quá hạn ({dueOn:date}).',
         },
-        otherwise: 'Tác vụ nộp hóa đơn cho kỳ thanh toán ngày {paymentDate:date} của thuê bao đã quá hạn ({dueOn:date}).',
+        otherwise:
+          'Tác vụ nộp hóa đơn cho kỳ thanh toán ngày {paymentDate:date} của thuê bao đã quá hạn ({dueOn:date}).',
       },
     },
     en: {
@@ -410,7 +413,8 @@ export const SUBSCRIPTION_TEXTS = {
       message: {
         by: 'subjectKind',
         cases: {
-          LICENSE_LOT: 'Tác vụ nộp hóa đơn cho lô bản quyền chưa có IT Admin phụ trách dùng được. Hạn nộp: {dueOn:date}.',
+          LICENSE_LOT:
+            'Tác vụ nộp hóa đơn cho lô bản quyền chưa có IT Admin phụ trách dùng được. Hạn nộp: {dueOn:date}.',
           REQUEST: 'Tác vụ nộp hóa đơn cho yêu cầu chưa có IT Admin phụ trách dùng được. Hạn nộp: {dueOn:date}.',
         },
         otherwise: 'Tác vụ nộp hóa đơn cho thuê bao chưa có IT Admin phụ trách dùng được. Hạn nộp: {dueOn:date}.',
@@ -421,10 +425,12 @@ export const SUBSCRIPTION_TEXTS = {
       message: {
         by: 'subjectKind',
         cases: {
-          LICENSE_LOT: 'An invoice submission task for a license lot has no usable IT Admin recipient. Due by {dueOn:date}.',
+          LICENSE_LOT:
+            'An invoice submission task for a license lot has no usable IT Admin recipient. Due by {dueOn:date}.',
           REQUEST: 'An invoice submission task for a request has no usable IT Admin recipient. Due by {dueOn:date}.',
         },
-        otherwise: 'An invoice submission task for a subscription has no usable IT Admin recipient. Due by {dueOn:date}.',
+        otherwise:
+          'An invoice submission task for a subscription has no usable IT Admin recipient. Due by {dueOn:date}.',
       },
     },
   },

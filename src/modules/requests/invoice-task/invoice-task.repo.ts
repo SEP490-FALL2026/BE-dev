@@ -98,10 +98,7 @@ export class InvoiceTaskRepo {
   async listToReconcile(since: BusinessDate, tx?: DbTx): Promise<InvoiceTaskRow[]> {
     const rows = await this.db(tx).invoiceTask.findMany({
       where: {
-        OR: [
-          { state: 'OPEN' },
-          { state: 'DONE', closedReason: 'INVOICED', paymentDate: { gte: toDateColumn(since) } },
-        ],
+        OR: [{ state: 'OPEN' }, { state: 'DONE', closedReason: 'INVOICED', paymentDate: { gte: toDateColumn(since) } }],
       },
       orderBy: [{ dueOn: 'asc' }, { id: 'asc' }],
     });

@@ -39,7 +39,12 @@ function makePrisma() {
 describe('InvoiceTaskRepo', () => {
   it('insertIfNone returns id on first insert and null on duplicate conflict', async () => {
     const { prisma } = makePrisma();
-    const tx = { $queryRaw: jest.fn().mockResolvedValueOnce([{ id: TASK_ID }]).mockResolvedValueOnce([]) } as unknown as DbTx;
+    const tx = {
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValueOnce([{ id: TASK_ID }])
+        .mockResolvedValueOnce([]),
+    } as unknown as DbTx;
     const repo = new InvoiceTaskRepo(prisma as unknown as PrismaService);
     const input = {
       organizationId: ORG_ID,
@@ -77,7 +82,7 @@ describe('InvoiceTaskRepo', () => {
     await expect(repo.reopen(prisma as unknown as DbTx, TASK_ID)).resolves.toBe(false);
     expect(invoiceTask.updateMany).toHaveBeenCalledWith({
       where: { id: TASK_ID, state: 'DONE', closedReason: 'INVOICED' },
-      data: { state: 'OPEN', closedReason: null, closedAt: null, updatedAt: expect.any(Date) },
+      data: { state: 'OPEN', closedReason: null, closedAt: null, updatedAt: expect.any(Date) as unknown },
     });
   });
 
