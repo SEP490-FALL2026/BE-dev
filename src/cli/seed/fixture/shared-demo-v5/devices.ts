@@ -18,14 +18,22 @@ const old = (
 });
 
 export const DEVICES: DemoDevice[] = [
-  old(1, { holder: 'NV-ENG1', signature: true, acknowledge: true, tools: ['CODEX'], laterKeyOf: 'm365-office-stock' }),
-  // Its collector also finds Claude Code, which the allowlist does not name: the usage of it is dropped and the tool is shown for review (COLLECTOR_UNLISTED).
+  old(1, {
+    holder: 'NV-ENG1',
+    signature: true,
+    acknowledge: true,
+    tools: ['CODEX', 'ANTIGRAVITY_CLI'],
+    history: 'FULL',
+    handedOverDaysAgo: 60,
+    laterKeyOf: 'm365-office-stock',
+  }),
   old(2, {
     holder: 'NV-ENG2',
     signature: true,
     acknowledge: true,
-    tools: ['CODEX'],
-    unlistedTools: ['CLAUDE_CODE'],
+    tools: ['CODEX', 'CLAUDE_CODE'],
+    history: 'FULL',
+    handedOverDaysAgo: 60,
     laterKeyOf: 'm365-office-stock',
   }),
   // Handed over with its record signed (BM-06), waiting for the holder to confirm.
@@ -33,6 +41,38 @@ export const DEVICES: DemoDevice[] = [
   // The holder asked to stop the collection: the request waits for IT.
   old(4, { holder: 'NV-DES3', signature: true, acknowledge: true, stop: 'OPEN' }),
   old(5, { holder: 'NV-ENG5', signature: false, acknowledge: false, retire: true }),
+  old(6, {
+    holder: 'NV-ITA1',
+    signature: true,
+    acknowledge: true,
+    tools: ['CODEX', 'ANTIGRAVITY_CLI'],
+    history: 'FULL',
+    handedOverDaysAgo: 60,
+  }),
+  old(7, {
+    holder: 'NV-ENGH',
+    signature: true,
+    acknowledge: true,
+    tools: ['CODEX'],
+    history: 'FULL',
+    handedOverDaysAgo: 60,
+  }),
+  old(8, {
+    holder: 'NV-DESH',
+    signature: true,
+    acknowledge: true,
+    tools: ['ANTIGRAVITY_CLI'],
+    history: 'STALE',
+    handedOverDaysAgo: 60,
+  }),
+  old(9, {
+    holder: 'NV-FIN1',
+    signature: true,
+    acknowledge: true,
+    tools: ['ANTIGRAVITY_CLI', 'CODEX'],
+    history: 'FULL',
+    handedOverDaysAgo: 60,
+  }),
 ];
 
 /**
@@ -79,13 +119,14 @@ export const DEVICES_V5: Pick<DemoFixture, 'devices' | 'newDevices' | 'monitorin
   newDevices: NEW_DEVICES,
   monitoringNotice: {
     collected:
-      '[W8] Số lượt phản hồi, tổng token theo công cụ AI và ngày; trạng thái đăng nhập, hạn mức và cửa sổ sử dụng trên máy công ty.',
+      'Số lượt phản hồi và tổng token theo công cụ AI và ngày; trạng thái đăng nhập, hạn mức và cửa sổ sử dụng trên máy công ty. Tại máy, bộ thu thập đọc và lưu 30 ngày email tài khoản AI và số dùng theo ngày để hiển thị cho bạn; email không gửi lên hệ thống. Bộ thu thập gửi mỗi ngày lúc 17:00 (tối đa 7 ngày gần nhất) và có thể sửa cấu hình của Claude Code và Antigravity để đếm lượt dùng.',
     notCollected:
-      'Không thu nội dung prompt, câu trả lời, mã nguồn, mật khẩu, token đăng nhập hoặc lịch sử duyệt web cá nhân.',
+      'Không gửi khỏi máy nội dung prompt, câu trả lời, mã nguồn, mật khẩu, token đăng nhập hoặc lịch sử duyệt web; bộ thu thập chỉ đọc tại máy để đếm.',
     purpose: 'Đối soát mức sử dụng công cụ AI do công ty cấp và hỗ trợ phân bổ chi phí; dữ liệu demo được mô phỏng.',
-    retention: 'Dữ liệu được lưu theo chính sách lưu giữ của công ty và chỉ người có quyền mới được xem.',
+    retention:
+      'Số dùng theo ngày trên hệ thống lưu 6 tháng; bằng chứng đã đưa vào một khuyến nghị lưu theo khuyến nghị đó. Chỉ IT Admin và chính bạn xem chi tiết.',
     stopRight:
-      'Người giữ máy có thể gửi yêu cầu dừng trong Thiết bị của tôi; IT Admin xử lý và xác nhận dừng thu thập.',
+      'Người giữ máy gửi yêu cầu dừng trong Thiết bị của tôi; IT Admin xác nhận dừng thì hệ thống thôi nhận dữ liệu và bộ thu thập xóa dữ liệu chờ gửi. Bản hiện tại của bộ thu thập vẫn có thể ghi tại máy tới khi gỡ; chọn xóa dữ liệu khi gỡ để xóa dữ liệu đã lưu tại máy.',
     includesToolStatus: true,
     requiresReacknowledgement: true,
   },

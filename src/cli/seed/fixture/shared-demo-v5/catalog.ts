@@ -42,6 +42,26 @@ const APPLICATIONS: DemoApplication[] = [
     k2('adobe-cc-all-apps', 'Creative Cloud for teams (All Apps)'),
   ]), // P10
   app('jira', 'Jira', 'Atlassian', 'Lập trình & kỹ thuật', [k2('jira-standard', 'Standard')]), // P11
+  app('antigravity', 'Google Antigravity', 'Google', 'Trợ lý AI', [
+    {
+      key: 'antigravity-ai-pro',
+      name: 'Google AI Pro',
+      provisioningType: 'K1',
+      controlLevel: 'PARTIAL',
+      dataLossOnRemoval: false,
+      sharingPolicy: 'NOT_ALLOWED',
+    },
+  ]),
+  app('claude', 'Claude', 'Anthropic', 'Trợ lý AI', [
+    {
+      key: 'claude-code',
+      name: 'Claude Code',
+      provisioningType: 'K1',
+      controlLevel: 'PARTIAL',
+      dataLossOnRemoval: false,
+      sharingPolicy: 'NOT_ALLOWED',
+    },
+  ]),
   app(
     'chatgpt',
     'ChatGPT',

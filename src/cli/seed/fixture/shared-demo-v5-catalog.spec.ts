@@ -13,17 +13,17 @@ const live = () => C.applications.filter((app) => !RETIRED_APPLICATIONS_V5.inclu
 const plans = () => live().flatMap((app) => app.plans);
 
 describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
-  it('has 10 applications, all SaaS the company buys (no internal software, Owner 02/12), and 13 plans, none of the kind K5', () => {
-    expect(live()).toHaveLength(10);
+  it('has 12 active SaaS applications and 15 plans, including two collector-only K1 plans', () => {
+    expect(live()).toHaveLength(12);
     expect(C.applications.every((app) => app.kind === 'SAAS')).toBe(true);
     expect(C.applications.flatMap((app) => app.plans).some((plan) => plan.provisioningType === 'K5')).toBe(false);
-    expect(plans()).toHaveLength(13);
+    expect(plans()).toHaveLength(15);
   });
 
   it('adds one application IT stopped using, outside the 10, with no subscription and no seat (SEED-TABLE §3.12)', () => {
     const retired = C.applications.filter((app) => RETIRED_APPLICATIONS_V5.includes(app.key));
     expect(retired.map((app) => app.key)).toEqual(['skype']);
-    expect(C.applications).toHaveLength(11);
+    expect(C.applications).toHaveLength(13);
     const retiredPlans = retired.flatMap((app) => app.plans.map((plan) => plan.key));
     expect(retiredPlans.length).toBeGreaterThan(0);
     for (const plan of retiredPlans) {
@@ -31,6 +31,20 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
       expect(C.lots.some((lot) => lot.plan === plan)).toBe(false);
     }
   });
+
+  it.each([
+    ['antigravity', 'Google Antigravity', 'Google', 'antigravity-ai-pro'],
+    ['claude', 'Claude', 'Anthropic', 'claude-code'],
+  ])(
+    'maps collector application %s to one K1 plan without subscriptions or seats',
+    (key, name, vendorName, planKey) => {
+      const app = C.applications.find((candidate) => candidate.key === key);
+      expect(app).toMatchObject({ name, vendorName, functionalGroup: 'Trợ lý AI' });
+      expect(app?.plans).toEqual([expect.objectContaining({ key: planKey, provisioningType: 'K1' })]);
+      expect(C.subscriptions.some((subscription) => subscription.plan === planKey)).toBe(false);
+      expect(C.lots.some((lot) => lot.plan === planKey)).toBe(false);
+    },
+  );
 
   it('has 10 K2 subscriptions (one per K2 plan) and 2 K4 lots', () => {
     expect(C.subscriptions.filter((s) => s.kind === 'TERM')).toHaveLength(10);
