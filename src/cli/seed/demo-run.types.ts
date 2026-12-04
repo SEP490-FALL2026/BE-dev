@@ -27,6 +27,18 @@ export interface StepOutcome {
   detail?: string;
 }
 
+/** Contract matching `LocalDemoInvoiceTaskApi.open` (HĐ-3, wired to the real facade in T5B.3). */
+export interface DemoInvoiceTaskInput {
+  subjectKind: 'SUBSCRIPTION' | 'REQUEST' | 'LICENSE_LOT';
+  subjectId: string;
+  paymentDate: string;
+  dueOn: string;
+}
+
+export interface DemoInvoiceTaskWriter {
+  open(organizationId: string, task: DemoInvoiceTaskInput): Promise<boolean>;
+}
+
 /** The in-process part: the demo accounts, employee lookup, and the lock of a budget cycle the versions of the dataset are sent to. */
 export interface DemoAccountsPort {
   findEmployees(codes: readonly string[]): Promise<Map<string, { id: string; status: string }>>;
@@ -36,10 +48,14 @@ export interface DemoAccountsPort {
   lockBudgetCycle(year: number, lockedDeadline: string): Promise<void>;
   /** Moves the start of the only placement of a person of the dataset `days` (1) day(s) back, so that a transfer can take effect today. */
   backdatePlacement(employeeCode: string, days: number): Promise<void>;
+  /** Moves `created_at` of a freshly seeded demo subscription back by `days` (SPEC S7.2). */
+  backdateSubscription?(subscriptionId: string, days: number): Promise<void>;
   /** Records idempotent `seat_month_runs` marks for closed months `1..upToMonth` before request spend checks. */
   markClosedSeatMonths?(year: number, upToMonth: number, subscriptionIds: readonly string[]): Promise<number>;
   /** Writes a stock idle task of the dataset (budget-lite H5): the hourly pass of the API cannot be waited for, and one task is past its due day. */
   openStockIdleTask?: (task: DemoStockIdleTask) => Promise<boolean>;
+  /** Opens an invoice submission task for a seeded period (HĐ-3); returns `false` if already opened by the API sweep. */
+  openInvoiceTask?: (task: DemoInvoiceTaskInput) => Promise<boolean>;
   /** Reads and decrypts the 6-digit OTP code from `email_outbox` for a signing challenge (SPEC §12). */
   readSigningCode?(challengeId: string): Promise<string>;
   /** Reads and decrypts the 6-digit code of a confirmation challenge of `identity-access` (budget-review-v2) from `email_outbox`. */
