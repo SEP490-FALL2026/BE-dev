@@ -124,3 +124,6 @@ không lọc lần mua seat), F-10 (`subscription-period.service.ts:128` `record
 - **K1 tháng: tác vụ nộp hóa đơn mỗi tháng** cho IT phụ trách phòng của người dùng, dùng chung cơ chế tác vụ kỳ của gói hóa đơn kỳ (mở rộng P-1). ~+1 ngày.
 - **K2 hóa đơn lần mua thêm seat = chỉ IT phụ trách thuê bao nộp**; bỏ người ghi lần mua khỏi nhắc quá hạn. IT phụ trách phòng ghi lần mua, hoàn tất tác vụ cấp kèm tệp bằng chứng (#157), không nộp hóa đơn. ~1–1,5 giờ, không đổi API.
 - Luồng tiền khi cấp từ kho (mục D): khớp BRD, không sửa.
+- **K4: tác vụ nộp hóa đơn lần mua lô làm trước demo** (mỗi lô mới một tác vụ, hạn 5 ngày LV — QĐ-103l, chung cơ chế tác vụ kỳ); 3 ca nghiệp vụ K4 khác
+  (key theo người có kỳ ⟹ K2, key theo máy có kỳ, bảo trì theo năm) **sau demo**. Owner: "cần xử lý hết trước demo".
+- **K1 thời hạn khi bỏ gói năm:** Owner chưa chốt — yêu cầu research cách các hệ thống lớn (Zylo…) tối ưu chi phí gói cá nhân năm trước khi chọn.
