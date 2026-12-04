@@ -20,3 +20,17 @@
 | M-14 | ERD có thực thể/bảng AI (`ai_invocations` = lịch sử gọi AI, `request_analyses`, `purchase_invoice_readings`); màn lịch sử AI vẫn hoãn (`QĐ-118b`). |
 | M-15 | **Conceptual 24 thực thể** như `DOCS-SYNC-PLAN.md` §3.8, **không** Contract. **Logical ~35 bảng**: 29 bảng §3.8 + `contracts`, `license_keys`, `access_request_lines` (phiếu nhiều mục), `budget_review_periods`, bảng tác vụ nộp hóa đơn kỳ (tên theo lane L1a khi đã merge, nếu chưa merge thì ghi tên theo SPEC gói hóa đơn kỳ), `policies`. Gate `check-logical-erd.py` giữ 28–35. Contract có trong code (`catalog.prisma:556`, `QĐ-111t`) nhưng chỉ là bản ghi nhẹ gắn thuê bao/lô. |
 | M-16 | Ghi QĐ ngay với nhãn **"sau demo"** cho phần đã chốt chi tiết (`121a`, `121c`, `121e`, `121f`); Tool T-1…T-3 (`131j`) **chưa** ghi tới khi code xong. |
+
+## Luật vẽ sơ đồ (Owner 04/12 — áp mọi sơ đồ giai đoạn 4, reviewer kiểm từng điểm)
+
+1. Dây (cạnh/mũi tên) rõ ràng: không cắt ngang khối, hạn chế giao nhau, đi theo đường gấp khúc gọn, nhãn dây không đè lên dây/khối khác.
+2. Khối không chồng lên nhau, không chồng lên nhãn; khoảng cách đều, căn lưới.
+3. Chữ nghĩa rõ ràng, ngắn, đúng thuật ngữ nghiệp vụ hiện hành; không chữ bị cắt/tràn khỏi khối.
+4. Không chèn ký tự lạ (emoji, ký hiệu trang trí, mã escape, `&#…;`, ký tự điều khiển, dấu ⟹ thay mũi tên thật…).
+5. Vẽ **đúng chuẩn loại sơ đồ** đang vẽ (UML activity có swimlane/nút đầu-cuối/rẽ nhánh có guard; UML state machine có trạng thái đầu/cuối, nhãn `sự kiện [điều kiện] / hành động`; use case UML có actor, ranh giới hệ thống, include/extend đúng; ERD Conceptual/Logical đúng ký pháp quan hệ và bội số; FDD dạng cây phân rã; context diagram một khối hệ thống + thực thể ngoài + luồng dữ liệu có nhãn).
+6. Mỗi sơ đồ xuất PNG và **mở xem ảnh** để kiểm 1–5 trước khi báo xong (không chỉ đọc XML).
+
+## Điểm giai đoạn 2 (Owner 04/12)
+
+- **R-1:** quyền theo vai **thu gọn**, không bỏ hẳn — Super Admin/Người duyệt chi vẫn không gửi Request; IT ghi thẳng quyền theo vai từ kho sẵn có (căn cứ theo vai + audit), bỏ cửa mua seat theo vai và giữ 5 ngày khi thôi vai. `QĐ-121b` *(sau demo)*. Thay M-3 phần "người giữ vai xin qua Request".
+- **R-4:** giữ "sửa ngày vào đã qua không tính lại chi phí/quyền" — vào `QĐ-121c`.

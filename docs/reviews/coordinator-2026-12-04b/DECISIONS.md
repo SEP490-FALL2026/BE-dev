@@ -274,6 +274,7 @@ Chi tiết + bằng chứng: `SBF-REMAINING-v2.md` (thay `../coordinator-2026-12
   #11b cột cờ máy trong file nhập ghế (`QĐ-116z`) — **giữ cờ tài khoản máy `QĐ-110m`**, bật tay; O-2 bản tóm tắt tháng cho Người duyệt chi (`FR-5.14` phần tóm tắt); trần giữ quyền 10 ngày LV
   khi Request tiếp tục chờ (phần của `QĐ-116q`). #5, #6, O-1, O-3 đã bỏ cùng Shadow IT.
 - **Sửa (M-2):** cảnh báo SLA cấp 2 ngày LV (`QĐ-94j`) **giữ** — đã code #134/#137 (bản đầu ghi nhầm "bỏ" vì tưởng code = 0).
+- **Sửa (R-1):** #1 quyền theo vai **không bỏ hẳn** mà **thu gọn** (Super Admin/Người duyệt chi không gửi Request): IT ghi thẳng từ kho sẵn có, căn cứ theo vai + audit, bỏ tự mua seat và giữ 5 ngày ⟹ `QĐ-121b`, gói flow phụ sau demo. **R-4:** giữ luật sửa ngày vào đã qua không tính lại chi phí (vào `QĐ-121c`).
 - Trả lời 16 điểm lượt đồng bộ tài liệu: `../docs-sync-2026-12-04/OWNER-ANSWERS.md`.
 - **Thu gọn:** #2 `SBF-10` — tải file dữ liệu của mình ngay + phiếu yêu cầu sửa cho Super Admin xử lý tay.
 - **Giữ (sau demo):** #4 thu máy `PC` khi điều chuyển như 03/12 (`QĐ-121` sửa `QĐ-115x`); #7 hạn + nhắc quá hạn cho nguồn hết hạn/hoàn trả/điều chuyển; #8 nhắc/thu lại lời mời chưa nhận.

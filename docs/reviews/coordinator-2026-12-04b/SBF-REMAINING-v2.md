@@ -12,7 +12,7 @@
 | 11a | `SBF-01` bước 5 checklist đọc usage thật | 0 | đang làm (TV-B) | — |
 | 7 (MF-5) | Hạn thu hồi + nhắc quá hạn nguồn `GHOST_SEAT` | 0 | đang làm (TV-C) | — |
 | 5, 6, O-1, O-3 | Ô số tài khoản ở hãng, `RE_EXECUTION`, connector, `SBF-07a` | 0 | **bỏ** (bỏ Shadow IT, DECISIONS 04/12) | gỡ code `SBF-07a` ở Prompt 4+6 |
-| 1 | Quyền theo vai `ROLE_RIGHT` (IT cấp thẳng không Request, tự mua seat, giữ 5 ngày LV) | luồng cấp 0; chỉ có mã chặn `ROLE_RIGHT` ở đổi gói (`requests/plan-switch/plan-switch-facts.service.ts:250,270`) | **bỏ** — người giữ vai xin qua Request như mọi người | Prompt 4+6 xem lại mã chặn `ROLE_RIGHT` của đổi gói |
+| 1 | Quyền theo vai `ROLE_RIGHT` (IT cấp thẳng không Request, tự mua seat, giữ 5 ngày LV) | luồng cấp 0; chỉ có mã chặn `ROLE_RIGHT` ở đổi gói (`requests/plan-switch/plan-switch-facts.service.ts:250,270`) | **thu gọn** (Owner sửa 04/12, R-1: Super Admin/Người duyệt chi không gửi được Request nên không bỏ hẳn được) — IT ghi thẳng quyền theo vai cho Super Admin/Người duyệt chi, căn cứ "theo vai" + audit, chỉ lấy từ kho sẵn có; bỏ tự mua seat và giữ 5 ngày (thôi vai ⟹ thu hồi thường) — `QĐ-121b` | code luồng ghi quyền, cỡ M |
 | 2 | `SBF-10` xuất/sửa dữ liệu cá nhân | 0 route | **thu gọn** — nhân viên tải file dữ liệu của mình ngay (đồng bộ) + gửi yêu cầu sửa dạng phiếu cho Super Admin xử lý tay; bỏ link kiểm soát, định tuyến 4 điểm `QĐ-116r`, việc đổi email cho IT | SPEC + code, cỡ M |
 | 3 | `SBF-09` báo lỗi phần mềm gắn máy (`/me/device-software/{id}/issues`) | 0 | **bỏ** — dùng phiếu báo lỗi SaaS hiện có, ghi mã máy trong mô tả | — |
 | 4 | Máy `PC` khi điều chuyển sinh việc thu máy | 0 (`device_return_tasks.offboarding_case_id` NOT NULL) | **giữ như 03/12** (`coordinator-2026-12-03b/DECISIONS.md:44-51`): chỉ `PC`; sinh ở ngày hiệu lực; IT phụ trách phòng cũ; hạn 1 ngày LV, quá hạn cảnh báo; quyền gắn máy về kho cùng máy; kết quả _Đã nhận_/_Không thu được_, không chặn đóng điều chuyển. **QĐ-121** sửa `QĐ-115x` | migration nguồn điều chuyển + code, cỡ S–M |
@@ -26,12 +26,13 @@
 
 | Việc | Cỡ |
 | --- | --- |
+| #1 quyền theo vai thu gọn | M |
 | #2 `SBF-10` thu gọn | M |
 | #4 thu máy `PC` khi điều chuyển (QĐ-121) | S–M |
 | #7 phần chung — hạn + nhắc cho 3 nguồn | S |
 | #8 lời mời chưa nhận | S–M |
 
-Trước: 11 việc + 3 điểm mở (2 L · 4 M · 3 S–M · 2 S). Sau: **4 việc** (1 M · 2 S–M · 1 S).
+Trước: 11 việc + 3 điểm mở (2 L · 4 M · 3 S–M · 2 S). Sau: **5 việc** (2 M · 2 S–M · 1 S).
 
 ## 3. Tài liệu phải sửa (đi cùng lượt đồng bộ QĐ-121+)
 

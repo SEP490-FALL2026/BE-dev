@@ -36,6 +36,7 @@ Thay đoạn 2 của SPEC §5 và dòng R-16 bảng R-n:
 - TV-A, **cùng commit A8**, bỏ **một dòng** `row('NV-ENG2', null)` ở nguồn GitHub trong `src/cli/seed/fixture/shared-demo-v5/usage.ts` (ngoại lệ duy nhất của TV-A trong `src/cli/seed/**`;
   lý do: A8 mở `NO_ASSIGNMENT` "Member on" cho ENG2 ⟹ `seed-rerun` `'NO_ASSIGNMENT:OPEN': 1` thành 2). Sửa spec fixture cạnh file nếu nó đếm dòng này.
 - PROMPT-TV-S S2: **bỏ** việc "bỏ `row('NV-ENG2', null)` ở nguồn GitHub" (TV-A đã làm). PLAN "File sở hữu" TV-A thêm dòng ngoại lệ này.
+- **Mở rộng (Owner 04/12, câu hỏi của Bảo):** cùng commit A8, TV-A bỏ thêm `row('NV-DES2', null)` ở nguồn **Jira** (`usage.ts:96`) — R45 DES2·Jira cấp thất bại nên DES2 không có tài khoản ở hãng; sửa chú thích `usage.ts:23` (chỉ ENG2 giữ ghế cấp hôm nay). `seed-rerun` giữ `'NO_ASSIGNMENT:OPEN': 1`. TV-S không làm lại dòng này.
 
 ## E-3. `seed-rerun.integration-spec.ts` — HĐ-13 mới (I-1)
 
