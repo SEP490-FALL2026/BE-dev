@@ -87,16 +87,14 @@ describe('ghost seat recommendations during long leave', () => {
       `UPDATE ghost_seat_recommendations SET state = 'PAUSED', paused_at = now(), paused_for_leave = true WHERE id = $1`,
       [paused],
     );
-    jest
-      .spyOn(w.ctx.app.get(PersonnelApi), 'getHandingOverCases')
-      .mockResolvedValue(
-        [first, second].map(({ employeeId }) => ({
-          employeeId,
-          caseId: randomUUID(),
-          lastWorkingDay: today,
-          handoverDueOn: null,
-        })),
-      );
+    jest.spyOn(w.ctx.app.get(PersonnelApi), 'getHandingOverCases').mockResolvedValue(
+      [first, second].map(({ employeeId }) => ({
+        employeeId,
+        caseId: randomUUID(),
+        lastWorkingDay: today,
+        handoverDueOn: null,
+      })),
+    );
 
     const now = new Date(`${today}T04:00:00Z`);
     expect(await w.ctx.app.get(UsageRulesService).run(now)).toMatchObject({ status: 'COMPLETED' });
