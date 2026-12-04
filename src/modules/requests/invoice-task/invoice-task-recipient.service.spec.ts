@@ -1,10 +1,10 @@
-import type { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { CatalogApi } from '../../catalog/public/catalog.api';
 import type { LicenseLotApi } from '../../catalog/public/license-lot.api';
 import type { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { InvoiceTaskRecipientService } from './invoice-task-recipient.service';
+import type { InvoiceTaskRepo } from './invoice-task.repo';
 import type { InvoiceTaskRow } from './invoice-task.types';
 
 const ORG_ID = '00000000-0000-4000-8000-000000000001';
@@ -28,9 +28,10 @@ const makeTask = (id: string, subjectKind: InvoiceTaskRow['subjectKind'], subjec
 });
 
 function makeDeps() {
-  const prisma = {
-    accessRequest: { findMany: jest.fn().mockResolvedValue([]) },
-    invoiceTask: { findMany: jest.fn().mockResolvedValue([]) },
+  const repo = {
+    requestDepartments: jest.fn().mockResolvedValue(new Map()),
+    requestIdsOfDepartments: jest.fn().mockResolvedValue([]),
+    distinctLotSubjectIds: jest.fn().mockResolvedValue([]),
   };
   const catalog = {
     getSubscriptionResponsibleItAdmin: jest.fn().mockResolvedValue(null),
@@ -53,7 +54,7 @@ function makeDeps() {
   };
 
   const service = new InvoiceTaskRecipientService(
-    prisma as unknown as PrismaService,
+    repo as unknown as InvoiceTaskRepo,
     catalog as unknown as CatalogApi,
     subscriptionPeriods as unknown as SubscriptionPeriodApi,
     lots as unknown as LicenseLotApi,
@@ -61,7 +62,7 @@ function makeDeps() {
     identity as unknown as IdentityAccessApi,
   );
 
-  return { service, prisma, catalog, subscriptionPeriods, lots, organization, identity };
+  return { service, repo, catalog, subscriptionPeriods, lots, organization, identity };
 }
 
 describe('InvoiceTaskRecipientService', () => {
@@ -85,12 +86,14 @@ describe('InvoiceTaskRecipientService', () => {
     });
 
     it('resolves K1 request: usable in-charge wins over substitute, unusable in-charge falls back to substitute', async () => {
-      const { service, prisma, organization } = makeDeps();
-      prisma.accessRequest.findMany.mockResolvedValue([
-        { id: 'req-1', departmentId: DEPT_1 },
-        { id: 'req-2', departmentId: DEPT_2 },
-        { id: 'req-3', departmentId: 'dept-none' },
-      ]);
+      const { service, repo, organization } = makeDeps();
+      repo.requestDepartments.mockResolvedValue(
+        new Map([
+          ['req-1', DEPT_1],
+          ['req-2', DEPT_2],
+          ['req-3', 'dept-none'],
+        ]),
+      );
       organization.itAdminsActingFor.mockResolvedValue(
         new Map([
           [DEPT_1, { inCharge: IT_A, substitute: IT_B, defaultAssignee: IT_B, actors: [IT_A, IT_B] }],
@@ -113,7 +116,7 @@ describe('InvoiceTaskRecipientService', () => {
     });
 
     it('resolves K4 STOCK lot (usable vs unusable) and K4 REQUEST lot (in-charge wins over substitute)', async () => {
-      const { service, prisma, lots, organization } = makeDeps();
+      const { service, repo, lots, organization } = makeDeps();
       lots.findLotsByIds.mockResolvedValue(
         new Map([
           ['lot-stock-ok', { id: 'lot-stock-ok', purpose: 'STOCK', requestId: null, responsibleItAdminEmployeeId: IT_A }],
@@ -122,10 +125,12 @@ describe('InvoiceTaskRecipientService', () => {
           ['lot-req-sub', { id: 'lot-req-sub', purpose: 'REQUEST', requestId: 'req-2', responsibleItAdminEmployeeId: IT_DEAD }],
         ]),
       );
-      prisma.accessRequest.findMany.mockResolvedValue([
-        { id: 'req-1', departmentId: DEPT_1 },
-        { id: 'req-2', departmentId: DEPT_2 },
-      ]);
+      repo.requestDepartments.mockResolvedValue(
+        new Map([
+          ['req-1', DEPT_1],
+          ['req-2', DEPT_2],
+        ]),
+      );
       organization.itAdminsActingFor.mockResolvedValue(
         new Map([
           [DEPT_1, { inCharge: IT_A, substitute: IT_B, defaultAssignee: IT_B, actors: [IT_A, IT_B] }],
@@ -154,7 +159,7 @@ describe('InvoiceTaskRecipientService', () => {
     });
 
     it('returns subscriptions, winning department requests, responsible lots, and REQUEST lots of winning departments', async () => {
-      const { service, prisma, subscriptionPeriods, lots, organization } = makeDeps();
+      const { service, repo, subscriptionPeriods, lots, organization } = makeDeps();
       subscriptionPeriods.getResponsibleSubscriptionIds.mockResolvedValue(['sub-1']);
       lots.getResponsibleLotIds.mockResolvedValue(['lot-stock-1']);
       organization.getItAdminActingScope.mockResolvedValue([DEPT_1, DEPT_2]);
@@ -166,8 +171,8 @@ describe('InvoiceTaskRecipientService', () => {
           [DEPT_2, { inCharge: null, substitute: IT_B, defaultAssignee: IT_B, actors: [IT_B] }],
         ]),
       );
-      prisma.accessRequest.findMany.mockResolvedValue([{ id: 'req-2' }]);
-      prisma.invoiceTask.findMany.mockResolvedValue([{ subjectId: 'lot-req-2' }, { subjectId: 'lot-other' }]);
+      repo.requestIdsOfDepartments.mockResolvedValue(['req-2']);
+      repo.distinctLotSubjectIds.mockResolvedValue(['lot-req-2', 'lot-other']);
       lots.findLotsByIds.mockResolvedValue(
         new Map([
           ['lot-req-2', { id: 'lot-req-2', purpose: 'REQUEST', requestId: 'req-2', responsibleItAdminEmployeeId: null }],
@@ -183,9 +188,7 @@ describe('InvoiceTaskRecipientService', () => {
         { kind: 'LICENSE_LOT', id: 'lot-stock-1' },
         { kind: 'LICENSE_LOT', id: 'lot-req-2' },
       ]);
-      expect(prisma.accessRequest.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: expect.objectContaining({ departmentId: { in: [DEPT_2] } }) }),
-      );
+      expect(repo.requestIdsOfDepartments).toHaveBeenCalledWith([DEPT_2], undefined);
     });
   });
 });
