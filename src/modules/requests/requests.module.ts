@@ -217,22 +217,16 @@ import { PurchaseInvoiceSigningService } from './purchase-invoice/signing/purcha
 import { PurchaseInvoiceSigningVerifyService } from './purchase-invoice/signing/purchase-invoice-verify-signing.service';
 import { PurchaseInvoiceConfirmOverdueJob } from './purchase-invoice/confirm-due/purchase-invoice-confirm-overdue.job';
 import { PurchaseInvoiceConfirmOverdueService } from './purchase-invoice/confirm-due/purchase-invoice-confirm-overdue.service';
+import { InvoicePeriodSourceService } from './purchase-invoice/period-coverage/invoice-period-source.service';
 import { PurchaseInvoiceCoverageRepo } from './purchase-invoice/period-coverage/purchase-invoice-period-coverage.repo';
 import { PurchaseInvoiceCoverageService } from './purchase-invoice/period-coverage/purchase-invoice-period-coverage.service';
 import { PurchaseInvoiceRepo } from './purchase-invoice/purchase-invoice.repo';
 import { PurchaseInvoiceSubmissionService } from './purchase-invoice/purchase-invoice-submission.service';
-import { INVOICE_PERIOD_SOURCE, type InvoicePeriodSource } from './invoice-task/invoice-period-source.types';
+import { INVOICE_PERIOD_SOURCE } from './invoice-task/invoice-period-source.types';
 import { InvoiceTaskJob } from './invoice-task/invoice-task.job';
 import { InvoiceTaskRecipientService } from './invoice-task/invoice-task-recipient.service';
 import { InvoiceTaskRepo } from './invoice-task/invoice-task.repo';
 import { InvoiceTaskSweepService } from './invoice-task/invoice-task-sweep.service';
-
-const UNWIRED_INVOICE_PERIOD_SOURCE: InvoicePeriodSource = {
-  unpaidPeriods: () => Promise.reject(new Error('HĐ-1 chưa nối: InvoicePeriodSource adapter awaits L2 merge (T1a.7)')),
-  periodStates: () => Promise.reject(new Error('HĐ-1 chưa nối: InvoicePeriodSource adapter awaits L2 merge (T1a.7)')),
-  listLotsPurchasedSince: () =>
-    Promise.reject(new Error('HĐ-1 chưa nối: InvoicePeriodSource adapter awaits L2 merge (T1a.7)')),
-};
 
 /**
  * The requests context (C4, ADR-0015): the request for access to software, the people it is for and the steps that decide
@@ -484,11 +478,12 @@ const HTTP_FACING_SERVICES = [
     ...HTTP_FACING_SERVICES,
     PurchaseInvoiceCoverageRepo,
     PurchaseInvoiceCoverageService,
+    InvoicePeriodSourceService,
     InvoiceTaskRepo,
     InvoiceTaskRecipientService,
     InvoiceTaskSweepService,
     InvoiceTaskJob,
-    { provide: INVOICE_PERIOD_SOURCE, useValue: UNWIRED_INVOICE_PERIOD_SOURCE },
+    { provide: INVOICE_PERIOD_SOURCE, useExisting: InvoicePeriodSourceService },
   ],
   exports: [
     RequestsApi,

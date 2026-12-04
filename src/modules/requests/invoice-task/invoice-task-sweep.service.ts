@@ -9,7 +9,7 @@ import { CatalogApi } from '../../catalog/public/catalog.api';
 import { NotificationsApi } from '../../notifications/public/notifications.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { INVOICE_PERIOD_SOURCE, type InvoicePeriodKey, type InvoicePeriodSource } from './invoice-period-source.types';
-import { invoiceTaskDueDate, isOverdue, nextState, type InvoiceTaskTransition } from './invoice-task.policy';
+import { invoiceDueDate, isOverdue, nextState, type InvoiceTaskTransition } from './invoice-task.policy';
 import { InvoiceTaskRecipientService } from './invoice-task-recipient.service';
 import { InvoiceTaskRepo } from './invoice-task.repo';
 import type { InvoiceTaskRow, InvoiceTaskSubjectKind } from './invoice-task.types';
@@ -139,7 +139,7 @@ export class InvoiceTaskSweepService {
       subjectKind: 'LICENSE_LOT',
       subjectId: lot.id,
       paymentDate: lot.purchasedOn,
-      dueOn: invoiceTaskDueDate(lot.purchasedOn, nonWorking),
+      dueOn: invoiceDueDate(lot.purchasedOn, nonWorking),
     }));
   }
 

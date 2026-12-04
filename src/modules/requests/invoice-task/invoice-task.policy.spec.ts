@@ -1,4 +1,4 @@
-import { invoiceTaskDueDate, isOverdue, nextState } from './invoice-task.policy';
+import { INVOICE_DUE_WORKING_DAYS, invoiceDueDate, isOverdue, nextState } from './invoice-task.policy';
 
 describe('invoice-task.policy', () => {
   describe('nextState', () => {
@@ -23,12 +23,11 @@ describe('invoice-task.policy', () => {
     });
   });
 
-  describe('invoiceTaskDueDate', () => {
+  describe('invoiceDueDate (QĐ-129e, F-7)', () => {
     it('returns the 5th working day from paymentDate skipping weekends and non-working dates', () => {
-      // 2026-12-07 is Mon: Mon(1), Tue(2), Wed(3), Thu(4), Fri(5) -> 2026-12-11
-      expect(invoiceTaskDueDate('2026-12-07', new Set())).toBe('2026-12-11');
-      // With Wed 2026-12-09 as holiday -> Mon(1), Tue(2), Thu(3), Fri(4), next Mon(5) = 2026-12-14
-      expect(invoiceTaskDueDate('2026-12-07', new Set(['2026-12-09']))).toBe('2026-12-14');
+      expect(INVOICE_DUE_WORKING_DAYS).toBe(5);
+      expect(invoiceDueDate('2026-12-07', new Set())).toBe('2026-12-11');
+      expect(invoiceDueDate('2026-12-07', new Set(['2026-12-09']))).toBe('2026-12-14');
     });
   });
 });

@@ -1,6 +1,9 @@
 import { addDays, type BusinessDate } from '../../../core/business-date';
 import { addMonths, firstGridOffsetFrom } from '../../../core/fiscal-year';
-import { nthWorkingDayFrom, type NonWorkingDates } from '../../../core/working-days';
+import type { NonWorkingDates } from '../../../core/working-days';
+import { INVOICE_DUE_WORKING_DAYS, invoiceDueDate } from '../invoice-task/invoice-task.policy';
+
+export { INVOICE_DUE_WORKING_DAYS, invoiceDueDate };
 
 /**
  * When a period of a right that is paid by the month or the year has no invoice (`QĐ-111x`, `R-30`, `C-2`), as pure rules. A period is paid on a
@@ -9,9 +12,6 @@ import { nthWorkingDayFrom, type NonWorkingDates } from '../../../core/working-d
  * (`SBF-19`). Past that day with no invoice that was not returned, the
  * period carries the mark _kỳ này chưa có hóa đơn_. The five days are a rule, not a setting (`C-2`).
  */
-
-/** The working days the IT Admin has after the payment day to submit the invoice of the period. */
-export const INVOICE_DUE_WORKING_DAYS = 5;
 
 /** The cycles a payment day repeats by; a plan paid in another way has no payment day to name. */
 export type PaymentCycle = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL';
@@ -29,11 +29,6 @@ export interface PaymentPeriod {
   months: number;
   /** The place of the payment in the months of use of a request (1 for the first); null for a subscription. */
   sequence: number | null;
-}
-
-/** The last day an invoice is on time: the fifth working day, the payment day being day 1 when it is a working day (`QĐ-104k`(2)). */
-export function invoiceDueDate(paymentDate: BusinessDate, nonWorkingDates: NonWorkingDates): BusinessDate {
-  return nthWorkingDayFrom(paymentDate, INVOICE_DUE_WORKING_DAYS, nonWorkingDates);
 }
 
 /**

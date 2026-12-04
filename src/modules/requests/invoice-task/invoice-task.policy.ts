@@ -3,7 +3,8 @@ import { nthWorkingDayFrom, type NonWorkingDates } from '../../../core/working-d
 import type { InvoicePeriodState } from './invoice-period-source.types';
 import type { InvoiceTaskRow } from './invoice-task.types';
 
-export const INVOICE_TASK_DUE_WORKING_DAYS = 5;
+/** The working days the IT Admin has after the payment day to submit the invoice of the period (QĐ-129e, C-2, F-7). */
+export const INVOICE_DUE_WORKING_DAYS = 5;
 
 export type InvoiceTaskTransition = 'KEEP' | 'CLOSE_INVOICED' | 'CLOSE_ENDED' | 'REOPEN';
 
@@ -25,6 +26,7 @@ export function isOverdue(dueOn: BusinessDate, today: BusinessDate): boolean {
   return today > dueOn;
 }
 
-export function invoiceTaskDueDate(paymentDate: BusinessDate, nonWorkingDates: NonWorkingDates): BusinessDate {
-  return nthWorkingDayFrom(paymentDate, INVOICE_TASK_DUE_WORKING_DAYS, nonWorkingDates);
+/** The last day an invoice is on time: the fifth working day, the payment day being day 1 when it is a working day (QĐ-104k(2), QĐ-129e). */
+export function invoiceDueDate(paymentDate: BusinessDate, nonWorkingDates: NonWorkingDates): BusinessDate {
+  return nthWorkingDayFrom(paymentDate, INVOICE_DUE_WORKING_DAYS, nonWorkingDates);
 }
