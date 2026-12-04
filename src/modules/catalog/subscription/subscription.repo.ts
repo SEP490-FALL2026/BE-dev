@@ -195,6 +195,7 @@ export class SubscriptionRepo {
         planId,
         kind,
         renewedFromId: renewedFromId ?? null,
+        createdAt: new Date(),
         ...columnsOf(state),
       },
       include: WITH_PLAN,
