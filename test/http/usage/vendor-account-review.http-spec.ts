@@ -1,6 +1,11 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { pageOf } from '../../../src/core/application/pagination';
+import { VendorAccountReviewQueryService } from '../../../src/modules/usage/vendor-account-review-queue/vendor-account-review-query.service';
+import { VendorAccountDecisionService } from '../../../src/modules/usage/vendor-account-review/vendor-account-decision.service';
+import { OutOfProcessCaseClosureService } from '../../../src/modules/usage/vendor-account-review/out-of-process-case-closure.service';
+import { VendorAccountReviewRefusedError } from '../../../src/modules/usage/vendor-account-review/vendor-account-review.errors';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
 
@@ -30,7 +35,30 @@ describe('the routes of the review of the accounts at the vendors (e2e, no datab
   const as = (roles: string[]) => bearer(principal(roles));
 
   beforeAll(async () => {
-    app = await createHttpContractApp();
+    const page = pageOf([], 0, 1, 25);
+    app = await createHttpContractApp({
+      overrides: [
+        {
+          token: VendorAccountReviewQueryService,
+          useValue: {
+            pageDiscrepancies: jest.fn().mockResolvedValue(page),
+            pageCases: jest.fn().mockResolvedValue(page),
+          },
+        },
+        {
+          token: VendorAccountDecisionService,
+          useValue: {
+            decide: jest.fn().mockRejectedValue(new VendorAccountReviewRefusedError('OWN_DISCREPANCY')),
+          },
+        },
+        {
+          token: OutOfProcessCaseClosureService,
+          useValue: {
+            close: jest.fn().mockRejectedValue(new VendorAccountReviewRefusedError('OWN_DISCREPANCY')),
+          },
+        },
+      ],
+    });
   });
 
   afterAll(async () => {
@@ -48,8 +76,8 @@ describe('the routes of the review of the accounts at the vendors (e2e, no datab
     }
   });
 
-  it('lets only the IT Admin read and decide the differences', async () => {
-    for (const roles of [['FINANCE'], ['EMPLOYEE'], ['SUPER_ADMIN'], ['SPENDING_APPROVER']]) {
+  it('keeps the differences forbidden to other readers and reviewers', async () => {
+    for (const roles of [['FINANCE'], ['EMPLOYEE'], ['SPENDING_APPROVER']]) {
       const read = await request(app.getHttpServer()).get(DISCREPANCIES).set('Authorization', as(roles)).expect(403);
       expect(bodyOf(read).error.code).toBe('AUTHORIZATION.FORBIDDEN');
       const decided = await request(app.getHttpServer())
@@ -61,8 +89,8 @@ describe('the routes of the review of the accounts at the vendors (e2e, no datab
     }
   });
 
-  it('lets only Finance and the IT Admin read and close the cases', async () => {
-    for (const roles of [['EMPLOYEE'], ['SUPER_ADMIN'], ['SPENDING_APPROVER']]) {
+  it('keeps the cases forbidden to other readers and reviewers', async () => {
+    for (const roles of [['EMPLOYEE'], ['SPENDING_APPROVER']]) {
       const read = await request(app.getHttpServer()).get(CASES).set('Authorization', as(roles)).expect(403);
       expect(bodyOf(read).error.code).toBe('AUTHORIZATION.FORBIDDEN');
       const closed = await request(app.getHttpServer())
@@ -71,6 +99,40 @@ describe('the routes of the review of the accounts at the vendors (e2e, no datab
         .send(closing())
         .expect(403);
       expect(bodyOf(closed).error.code).toBe('AUTHORIZATION.FORBIDDEN');
+    }
+  });
+
+  it('lets Super Admin read both existing lists while keeping both POST routes forbidden', async () => {
+    for (const route of [DISCREPANCIES, CASES]) {
+      await request(app.getHttpServer())
+        .get(route)
+        .set('Authorization', as(['SUPER_ADMIN']))
+        .expect(200);
+    }
+    for (const [route, body] of [
+      [`${DISCREPANCIES}/${ID}/decision`, deciding()],
+      [`${CASES}/${ID}/closure`, closing()],
+    ] as const) {
+      const response = await request(app.getHttpServer())
+        .post(route)
+        .set('Authorization', as(['SUPER_ADMIN']))
+        .send(body)
+        .expect(403);
+      expect(bodyOf(response).error.code).toBe('AUTHORIZATION.FORBIDDEN');
+    }
+  });
+
+  it('maps a self-review refusal from both commands to OWN_DISCREPANCY', async () => {
+    for (const [route, body] of [
+      [`${DISCREPANCIES}/${ID}/decision`, deciding()],
+      [`${CASES}/${ID}/closure`, closing()],
+    ] as const) {
+      const response = await request(app.getHttpServer())
+        .post(route)
+        .set('Authorization', as(['IT_ADMIN']))
+        .send(body)
+        .expect(403);
+      expect(bodyOf(response).error.code).toBe('VENDOR_ACCOUNT_REVIEW.OWN_DISCREPANCY');
     }
   });
 

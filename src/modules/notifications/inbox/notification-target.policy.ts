@@ -179,7 +179,7 @@ export const ROUTE_READERS: Readonly<Record<string, readonly string[]>> = {
   subscriptionRenewalGet: ['IT_ADMIN', 'FINANCE', 'MANAGER'], // service: the IT Admin, Finance and the head of the owning department
   unplacedWorkDesignationList: ['SUPER_ADMIN', 'IT_ADMIN'],
   usageSourceList: ['IT_ADMIN'],
-  vendorAccountDiscrepancyList: ['IT_ADMIN'],
+  vendorAccountDiscrepancyList: ['IT_ADMIN', 'SUPER_ADMIN'],
   workspaceGet: ['IT_ADMIN', 'FINANCE', 'SUPER_ADMIN'],
 };
 
