@@ -179,7 +179,7 @@ describe('PurchaseInvoicePlanService acting scope (S2-2)', () => {
     expect((caught as PurchaseInvoiceRefusedError).lineIds).toEqual(['line-standard']);
   });
 
-  it('F-9: skips lockPeriod on read-only preview (no tx) and allows whole-period preview when wholePeriodInvoiced has no split lines', async () => {
+  it('P-12: skips lockPeriod on read-only preview (no tx) and rejects whole-period preview when wholePeriodInvoiced is true (lineIds: [])', async () => {
     const lockPeriod = jest.fn();
     const service = planOf(
       {
@@ -204,31 +204,12 @@ describe('PurchaseInvoicePlanService acting scope (S2-2)', () => {
             cycleMonths: 12,
             startDate: '2026-07-01',
             endDate: '2027-06-30',
+            endExclusive: null,
             renewalDate: '2027-07-01',
+            autoRenew: true,
             invoicedLater: false,
           },
         ]),
-        linesOfSubscription: jest
-          .fn()
-          .mockResolvedValue([
-            { id: 'line-std', subscriptionId: 'sub-1', monthlyUnitPriceMinor: 500_000n, closedReason: null },
-          ]),
-        subscriptionSource: jest.fn().mockResolvedValue({
-          kind: 'LINES',
-          seatsByDay: new Map(),
-          totalSeats: 10,
-          monthlyPriceMinor: 500_000n,
-          expectedNetMinor: 5_000_000n,
-        }),
-        seatPricingOf: jest
-          .fn()
-          .mockResolvedValue({ monthlyMinor: 500_000n, cycleMonths: 12, renewalDate: '2027-07-01' }),
-        ceilingPartsOf: jest
-          .fn()
-          .mockResolvedValue([
-            { quantity: 10, pricing: { monthlyMinor: 500_000n, cycleMonths: 12, renewalDate: '2027-07-01' } },
-          ]),
-        isPoolExpectedMissing: jest.fn().mockResolvedValue(false),
       } as never,
       {} as never,
       {} as never,
@@ -238,29 +219,24 @@ describe('PurchaseInvoicePlanService acting scope (S2-2)', () => {
         businessToday: jest.fn().mockResolvedValue('2026-11-30'),
       } as never,
       { findUsableItAdminEmployeeIds: jest.fn().mockResolvedValue(new Set()) } as never,
-      {
-        parseMoney: jest.fn((m: { amount: string; currency: string }) =>
-          Promise.resolve({ amountMinor: BigInt(m.amount), currency: m.currency }),
-        ),
-      } as never,
+      {} as never,
     );
 
-    const planned = await service.plan(actor, {
-      link: { subscriptionId: 'sub-1' },
-      issuedOn: '2026-11-15',
-      servicePeriodMonth: '2026-11',
-      netAmount: { amount: '5000000' },
-      unitPriceOriginal: { amount: '500000', currency: 'VND' },
-      quantity: 10,
-    } as never);
-
-    expect(lockPeriod).not.toHaveBeenCalled();
-    expect(planned.link).toEqual({
-      kind: 'SUBSCRIPTION',
-      subscriptionId: 'sub-1',
-      seatPurchaseId: null,
-      subscriptionLineIds: [],
+    await expect(
+      service.plan(actor, {
+        link: { subscriptionId: 'sub-1' },
+        issuedOn: '2026-11-15',
+        servicePeriodMonth: '2026-11',
+        netAmount: { amount: '5000000' },
+        unitPriceOriginal: { amount: '500000', currency: 'VND' },
+        quantity: 10,
+      } as never),
+    ).rejects.toMatchObject({
+      constructor: PurchaseInvoiceRefusedError,
+      reason: 'LINE_ALREADY_INVOICED',
+      lineIds: [],
     });
+    expect(lockPeriod).not.toHaveBeenCalled();
   });
 
   it('rejects LICENSE_LOT link with LOT_ALREADY_INVOICED when invoiceActualMinor is already set (F14a)', async () => {

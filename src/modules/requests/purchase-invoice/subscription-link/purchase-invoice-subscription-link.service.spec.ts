@@ -6,27 +6,49 @@ const tx = {} as DbTx;
 
 /** Who answers for an invoice by its link (`QĐ-118d`, `QĐ-118f`, Owner 28/11/2026). */
 describe('PurchaseInvoiceSubscriptionLinkService', () => {
-  const build = (over: { responsible?: string | null; lot?: Record<string, unknown> | null } = {}) => {
+  const build = (
+    over: {
+      responsible?: string | null;
+      lot?: Record<string, unknown> | null;
+      invoiced?: { wholePeriodInvoiced: boolean; lineIds: Set<string> };
+    } = {},
+  ) => {
     const invoicedLinesForMonth = jest
       .fn()
-      .mockResolvedValue({ wholePeriodInvoiced: false, lineIds: new Set(['line-1']) });
+      .mockResolvedValue(over.invoiced ?? { wholePeriodInvoiced: false, lineIds: new Set(['line-1']) });
     const service = new PurchaseInvoiceSubscriptionLinkService(
-      { invoicedLinesForMonth } as never,
+      { invoicedLinesForMonth, seatPurchaseHasOpenInvoice: jest.fn().mockResolvedValue(false) } as never,
       {
         getPlanVendorId: jest.fn().mockResolvedValue('vendor-1'),
         getSubscriptionResponsibleItAdmin: jest.fn().mockResolvedValue(over.responsible ?? null),
+        getSubscriptionOriginalPrice: jest.fn().mockResolvedValue(null),
       } as never,
       {
         lockPeriod: jest.fn().mockResolvedValue(null),
-        getPurchaseFacts: jest.fn().mockResolvedValue([{ subscriptionId: 'sub-1', planId: 'plan-1' }]),
+        getPurchaseFacts: jest.fn().mockResolvedValue([
+          {
+            subscriptionId: 'sub-1',
+            planId: 'plan-1',
+            provisioningType: 'K2',
+            startDate: '2026-01-01',
+            endDate: null,
+            endExclusive: null,
+            autoRenew: true,
+            purchasedQuantity: 10,
+          },
+        ]),
         linesOfSubscription: jest
           .fn()
           .mockResolvedValue([
             { id: 'line-1', subscriptionId: 'sub-1', monthlyUnitPriceMinor: 500_000n, closedReason: null },
           ]),
+        findSeatPurchase: jest.fn().mockResolvedValue({ id: 'sp-1', subscriptionLineId: 'line-1', quantity: 2 }),
+        linesOfIds: jest.fn().mockResolvedValue([{ id: 'line-1', subscriptionId: 'sub-1' }]),
+        subscriptionSource: jest.fn().mockResolvedValue(null),
+        ceilingPartsOf: jest.fn().mockResolvedValue([]),
         findLot: jest.fn().mockResolvedValue(over.lot ?? null),
       } as never,
-      {} as never,
+      { getOrganization: jest.fn().mockResolvedValue({ id: 'org-1' }) } as never,
       { findUsableItAdminEmployeeIds: jest.fn() } as never,
     );
 
@@ -69,6 +91,32 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
       await expect(
         build({ responsible: 'it-1' }).service.factsOf('sub-1', 'it-1', '2026-11-01', null, [], tx),
       ).rejects.toMatchObject({ reason: 'LINE_ALREADY_INVOICED' });
+    });
+
+    it('P-12: refuses a second whole-period invoice when wholePeriodInvoiced is true with details.lineIds = []', async () => {
+      await expect(
+        build({
+          responsible: 'it-1',
+          invoiced: { wholePeriodInvoiced: true, lineIds: new Set() },
+        }).service.factsOf('sub-1', 'it-1', '2026-11-01', null, [], tx),
+      ).rejects.toMatchObject({
+        constructor: PurchaseInvoiceRefusedError,
+        reason: 'LINE_ALREADY_INVOICED',
+        lineIds: [],
+      });
+    });
+
+    it('P-12: allows whole-period invoice when prior invoice was returned (wholePeriodInvoiced false, no lines) and skips check for seatPurchaseId', async () => {
+      const clean = build({ responsible: 'it-1', invoiced: { wholePeriodInvoiced: false, lineIds: new Set() } });
+      await expect(clean.service.factsOf('sub-1', 'it-1', '2026-11-01', null, [], tx)).resolves.toMatchObject({
+        link: { kind: 'SUBSCRIPTION', subscriptionId: 'sub-1', seatPurchaseId: null, subscriptionLineIds: [] },
+      });
+
+      const seatPurchase = build({ responsible: 'it-1', invoiced: { wholePeriodInvoiced: true, lineIds: new Set() } });
+      await expect(seatPurchase.service.factsOf('sub-1', 'it-1', '2026-11-01', 'sp-1', [], tx)).resolves.toMatchObject({
+        link: { kind: 'SUBSCRIPTION', subscriptionId: 'sub-1', seatPurchaseId: 'sp-1', subscriptionLineIds: [] },
+      });
+      expect(seatPurchase.invoicedLinesForMonth).not.toHaveBeenCalled();
     });
   });
 
