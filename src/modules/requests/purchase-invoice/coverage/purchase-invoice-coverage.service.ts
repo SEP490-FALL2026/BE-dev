@@ -1,18 +1,46 @@
 import { Injectable } from '@nestjs/common';
-import { fromDateColumn } from '../../../core/business-date';
-import { PrismaService } from '../../../infrastructure/database/prisma.service';
-import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { TermGrantFacts } from './purchase-invoice.repo';
+import { fromDateColumn } from '../../../../core/business-date';
+import { PrismaService } from '../../../../infrastructure/database/prisma.service';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import { LicenseLotApi } from '../../../catalog/public/license-lot.api';
+import type { TermGrantFacts } from '../purchase-invoice.repo';
 
 export interface SubscriptionPeriodInvoiceFact {
   serviceMonth: string;
   subscriptionLineIds: string[];
 }
 
+function requestLotsByRequestId(
+  lots: readonly { id: string; purpose: string; requestId: string | null }[],
+): Map<string, string[]> {
+  const map = new Map<string, string[]>();
+  for (const lot of lots) {
+    if (lot.purpose === 'REQUEST' && lot.requestId !== null) {
+      map.set(lot.requestId, [...(map.get(lot.requestId) ?? []), lot.id]);
+    }
+  }
+
+  return map;
+}
+
 /** Reads purchase-invoice coverage facts for period state evaluation (S2.1: F-2, F-3, K4 lots). */
 @Injectable()
-export class PurchaseInvoiceCoverageRepo {
-  constructor(private readonly prisma: PrismaService) {}
+export class PurchaseInvoiceCoverageService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly lots: LicenseLotApi,
+  ) {}
+
+  /** Evaluates existence and invoice coverage for the given K4 license lot ids. */
+  async lotCoverage(
+    lotIds: readonly string[],
+    tx?: DbTx,
+  ): Promise<{ existingIds: Set<string>; coveredIds: Set<string> }> {
+    const lotMap = await this.lots.findLotsByIds(lotIds, tx);
+    const coveredIds = await this.coveredLotIds([...lotMap.values()], tx);
+
+    return { existingIds: new Set(lotMap.keys()), coveredIds };
+  }
 
   /** Non-returned period invoices (`seatPurchaseId: null`) of the given subscriptions, keyed by subscription id. */
   async subscriptionPeriodInvoices(
@@ -51,13 +79,8 @@ export class PurchaseInvoiceCoverageRepo {
     const covered = new Set<string>();
     if (lots.length === 0) return covered;
     const lotIds = lots.map((lot) => lot.id);
-    const requestLotByRequestId = new Map<string, string[]>();
-    for (const lot of lots) {
-      if (lot.purpose === 'REQUEST' && lot.requestId !== null) {
-        requestLotByRequestId.set(lot.requestId, [...(requestLotByRequestId.get(lot.requestId) ?? []), lot.id]);
-      }
-    }
-    const requestIds = [...requestLotByRequestId.keys()];
+    const byRequest = requestLotsByRequestId(lots);
+    const requestIds = [...byRequest.keys()];
     const rows = await (tx ?? this.prisma).purchaseInvoice.findMany({
       where: {
         state: { not: 'RETURNED' },
@@ -71,7 +94,7 @@ export class PurchaseInvoiceCoverageRepo {
     for (const row of rows) {
       if (row.licenseLotId !== null) covered.add(row.licenseLotId);
       if (row.linkKind === 'REQUEST' && row.requestId !== null) {
-        for (const lotId of requestLotByRequestId.get(row.requestId) ?? []) covered.add(lotId);
+        for (const lotId of byRequest.get(row.requestId) ?? []) covered.add(lotId);
       }
     }
 

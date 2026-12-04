@@ -1,5 +1,6 @@
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
+import { endsOnOfPaidTermLines } from './subscription-period.service';
 import { SubscriptionPeriodRefusedError } from '../../public/subscription-period.errors';
 import type { SubscriptionRecord } from '../subscription.types';
 import {
@@ -118,6 +119,17 @@ describe('SubscriptionPeriodService: the periods the renewal reads, the shared p
     const [facts] = await service.facts(['sub-1']);
 
     expect(facts).toMatchObject({ renewedById: 'sub-2' });
+  });
+
+  it('endsOnOfPaidTermLines returns max(closedOn) only when >=1 line and all lines are closed (F-4)', () => {
+    expect(
+      endsOnOfPaidTermLines([
+        { closedOn: new Date('2026-11-15T00:00:00Z') },
+        { closedOn: new Date('2026-11-30T00:00:00Z') },
+      ]),
+    ).toBe('2026-11-30');
+    expect(endsOnOfPaidTermLines([{ closedOn: new Date('2026-11-30T00:00:00Z') }, { closedOn: null }])).toBeNull();
+    expect(endsOnOfPaidTermLines([])).toBeNull();
   });
 
   it('lists the K2 terms that run a period for the adjustment, at most 500, none that a later period continues', async () => {

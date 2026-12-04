@@ -1,7 +1,14 @@
-import type { PrismaService } from '../../../infrastructure/database/prisma.service';
-import { PurchaseInvoiceCoverageRepo } from './purchase-invoice-coverage.repo';
+import type { PrismaService } from '../../../../infrastructure/database/prisma.service';
+import type { LicenseLotApi } from '../../../catalog/public/license-lot.api';
+import { PurchaseInvoiceCoverageService } from './purchase-invoice-coverage.service';
 
-describe('PurchaseInvoiceCoverageRepo (S2.1)', () => {
+const makeService = (findMany: jest.Mock) =>
+  new PurchaseInvoiceCoverageService(
+    { purchaseInvoice: { findMany } } as unknown as PrismaService,
+    {} as LicenseLotApi,
+  );
+
+describe('PurchaseInvoiceCoverageService (S2.1)', () => {
   it('reads non-returned subscription period invoices excluding seatPurchaseId', async () => {
     const findMany = jest.fn().mockResolvedValue([
       {
@@ -15,7 +22,7 @@ describe('PurchaseInvoiceCoverageRepo (S2.1)', () => {
         subscriptionLineIds: [],
       },
     ]);
-    const repo = new PurchaseInvoiceCoverageRepo({ purchaseInvoice: { findMany } } as unknown as PrismaService);
+    const repo = makeService(findMany);
 
     const map = await repo.subscriptionPeriodInvoices(['sub-1']);
 
@@ -39,7 +46,7 @@ describe('PurchaseInvoiceCoverageRepo (S2.1)', () => {
       { licenseLotId: 'lot-stock', linkKind: 'LICENSE_LOT', requestId: null },
       { licenseLotId: null, linkKind: 'REQUEST', requestId: 'req-1' },
     ]);
-    const repo = new PurchaseInvoiceCoverageRepo({ purchaseInvoice: { findMany } } as unknown as PrismaService);
+    const repo = makeService(findMany);
 
     const covered = await repo.coveredLotIds([
       { id: 'lot-stock', purpose: 'STOCK', requestId: null },
@@ -52,7 +59,7 @@ describe('PurchaseInvoiceCoverageRepo (S2.1)', () => {
 
   it('returns empty collections without hitting prisma when input is empty', async () => {
     const findMany = jest.fn();
-    const repo = new PurchaseInvoiceCoverageRepo({ purchaseInvoice: { findMany } } as unknown as PrismaService);
+    const repo = makeService(findMany);
 
     expect(await repo.subscriptionPeriodInvoices([])).toEqual(new Map());
     expect(await repo.coveredLotIds([])).toEqual(new Set());

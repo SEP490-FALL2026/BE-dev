@@ -110,6 +110,19 @@ function factsOf(
   };
 }
 
+/** Max `closedOn` when the subscription has >=1 line and every line is closed; null otherwise (F-4, S2.2). */
+export function endsOnOfPaidTermLines(lines: readonly { closedOn: Date | null }[]): BusinessDate | null {
+  if (lines.length === 0) return null;
+  let latest: BusinessDate | null = null;
+  for (const line of lines) {
+    if (line.closedOn === null) return null;
+    const day = fromDateColumn(line.closedOn);
+    if (latest === null || day > latest) latest = day;
+  }
+
+  return latest;
+}
+
 /** The payment schedule of a row that has what one needs (a cycle and a start day); a row that lacks one has no payment day. */
 function scheduleOf(row: PaidTermRow): PaymentScheduleFacts | null {
   if (row.startDate === null) return null;
@@ -124,7 +137,7 @@ function scheduleOf(row: PaidTermRow): PaymentScheduleFacts | null {
     endDate: row.endDate ? fromDateColumn(row.endDate) : null,
     renewalDate: row.renewalDate ? fromDateColumn(row.renewalDate) : null,
     autoRenew: row.autoRenew,
-    endsOn: row.endsOn,
+    endsOn: endsOnOfPaidTermLines(row.lines),
     invoicedLater: row.invoicedLater,
     recordedAt: row.createdAt,
   };
