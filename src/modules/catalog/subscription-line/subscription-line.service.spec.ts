@@ -122,7 +122,9 @@ function makeSut(overrides: Record<string, unknown> = {}) {
     isBound: jest.fn().mockReturnValue(true),
     get: jest.fn().mockReturnValue({ isClosed: res(false), ...(overrides.baselinePhase as object) }),
   }) as unknown as SeatBaselinePhaseHook;
-  const auditRecord = res(undefined);
+  const auditRecord = jest
+    .fn<ReturnType<AuditApi['record']>, Parameters<AuditApi['record']>>()
+    .mockResolvedValue(undefined);
   const audit = { record: auditRecord, ...(overrides.audit as object) } as unknown as AuditApi;
   const service = new SubscriptionLineService(
     lines,
