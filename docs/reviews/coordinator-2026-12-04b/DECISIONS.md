@@ -265,3 +265,14 @@ Mobile giữ 3 vai (Employee, trưởng phòng, Người duyệt chi); thêm ngh
 - **C-1 — người được nhập file vendor:** IT phụ trách **ứng dụng HOẶC** IT phụ trách một thuê bao còn cấp ghế của ứng dụng (khớp chữ "ứng dụng/thuê bao" ở mục 04/12 khuya); seed giữ người nhập ITA1/ITA2.
 - **Claude Code trong seed:** ứng dụng `claude` có **một gói K1**, không thuê bao, không ghế (API bắt buộc gói).
 - Mọi sửa lượt 2: `tool-vendor-2026-12-02/v2/ERRATA-2.3.md` (thắng SPEC/PLAN 2.2 và prompt lane).
+
+## Flow phụ chưa code — chốt giữ/bỏ (Owner 04/12, chat điều phối lượt 6)
+
+Chi tiết + bằng chứng: `SBF-REMAINING-v2.md` (thay `../coordinator-2026-12-03/SBF-REMAINING.md`).
+
+- **Bỏ:** #1 quyền theo vai cấp thẳng `ROLE_RIGHT` (người giữ vai xin qua Request); #3 báo lỗi phần mềm gắn máy (dùng phiếu SaaS hiện có); #9 chi phí phần mềm nội bộ (`QĐ-49g`);
+  #11b cột cờ máy trong file nhập ghế (`QĐ-116z`) — **giữ cờ tài khoản máy `QĐ-110m`**, bật tay; O-2 bản tóm tắt tháng cho Người duyệt chi (`FR-5.14` phần tóm tắt); trần giữ quyền 10 ngày LV
+  khi Request tiếp tục chờ (phần của `QĐ-116q`); cảnh báo SLA cấp 2 ngày LV (`QĐ-94j`). #5, #6, O-1, O-3 đã bỏ cùng Shadow IT.
+- **Thu gọn:** #2 `SBF-10` — tải file dữ liệu của mình ngay + phiếu yêu cầu sửa cho Super Admin xử lý tay.
+- **Giữ (sau demo):** #4 thu máy `PC` khi điều chuyển như 03/12 (`QĐ-121` sửa `QĐ-115x`); #7 hạn + nhắc quá hạn cho nguồn hết hạn/hoàn trả/điều chuyển; #8 nhắc/thu lại lời mời chưa nhận.
+- Gỡ code của phần đã bỏ (nếu có) ⟹ Prompt 4+6, không làm trước demo.
