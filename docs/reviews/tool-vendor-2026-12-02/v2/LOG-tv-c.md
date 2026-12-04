@@ -11,3 +11,4 @@ Worktree `D:/Đồ án/tv-c`, nhánh `feat/tv-mf5-rules` từ `origin/dev` tại
 - `WAITING TV-C for TV-A merged since 21:13 04/12/2026 ICT`. Đã xác minh GitHub chưa có PR từ `feat/tv-chatgpt-window` merge vào `dev`. C6 bắt đầu sau mốc đó.
 - Đã chạy lại 371 static gate thành công. CI `47351516672` qua integration chạy tuần tự và báo định dạng ở ca bàn giao. `5cfb31db` chỉnh định dạng; `71903667` sửa lint của matcher trong unit repo. Hai file đã qua lint và unit repo qua. CI hiện tại `47353611841`.
 - Shard 3 của CI `47351516672` phát hiện hai lỗi trong dữ liệu kiểm thử. Ca quyết định gửi `items` theo DTO công khai. Ca nhắc quá hạn dùng ghế có phòng sở hữu khác phòng làm việc ngay khi tạo, rồi kiểm tra thông báo đến IT Admin của phòng làm việc.
+- Đã khởi chạy CI `47356820879` cho bản sửa hai fixture. Shard 2 của lượt trước qua `seed-rerun` và ca chuyển từ tạm dừng điều chuyển sang nghỉ dài. Ca HTTP danh mục tham số cần thêm đúng khóa C5, ghi D-8.
