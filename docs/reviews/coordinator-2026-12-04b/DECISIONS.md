@@ -1,0 +1,44 @@
+# Quyết định điều phối 04/12/2026 (lượt 5)
+
+Tiếp theo `../coordinator-2026-12-03d/DECISIONS.md`. Quyết định của **Owner**, chưa phải xác nhận GVHD/hội đồng.
+
+## Tool-vendor / MF-5 v2 — các câu còn lại (Owner 04/12 trưa)
+
+Bối cảnh: Owner đã chọn Q-T1 = B có điều kiện (làm đủ SPEC 2.0 trước demo 07/12, hỏi đáp từng phần trước) — `coordinator-2026-12-03d/DECISIONS.md`.
+Câu hỏi gốc: `tool-vendor-2026-12-02/v2/REVIEW-READINESS-opus.md` §2, `coordinator-2026-12-03/SBF-REMAINING.md` §2.
+
+| Mã | Việc | Owner chọn | Khuyến nghị điều phối | Ước code |
+| --- | --- | --- | --- | --- |
+| #6 | `SBF-08` quyết định _Cấp lại_ / _Thu hồi lại_ ⟹ mở tác vụ `SBF-17`/`SBF-18` nguồn `RE_EXECUTION` | **Làm trước demo** | Sau demo | ~5 giờ |
+| #10 | `SBF-02` khuyến nghị chưa quyết **tạm dừng** khi người giữ nghỉ dài (thay vì đóng `OUT_OF_SCOPE`), tự mở lại khi quay lại (`US-03-03`) | **Làm trước demo** | Sau demo | ~5 giờ |
+| #11a | `SBF-01` bước 5 checklist đọc trạng thái import usage thật (bỏ `NOT_BUILT_YET`) | **Làm trước demo** | Như Owner | ~1,5 giờ |
+| #7 (MF-5) | `QĐ-116q` hạn thu hồi thường 5 ngày làm việc + nhắc quá hạn cho tác vụ thu hồi nguồn MF-5; phần hết hạn/hoàn trả/điều chuyển của #7 vẫn sau demo (gói flow phụ) | **Làm phần MF-5 trước demo** | Sau demo | ~3 giờ |
+| Q-3 | Thêm ứng dụng **Claude Team** vào danh mục + allowlist | **Thêm** | Không thêm | xem dưới |
+| Q-3a | Giữ câu chuyện Shadow IT của collector | **Kể theo dòng thời gian:** allowlist v1 (D0−31) chưa có Claude ⟹ collector ghi ENG2 dùng Claude Code ngoài allowlist (`COLLECTOR_UNLISTED`) ⟹ công ty mua Claude Team ⟹ allowlist v2 (~D0−10) thêm Claude; hồ sơ cũ đã xử lý | Như Owner | ~+2 giờ seed |
+| Q-3b | Ghế Claude Team | **2 ghế: ENG2 (dùng đều, `ACTIVE` từ collector) + ENG1 (có ghế, không dùng)** — không ghế dư G1; seed cân lại ngân sách ENG để các ca ngân sách demo không đổi | Như Owner | trong seed |
+| Q-4 | Ứng dụng agy | **"Google Antigravity" `K1`, không thuê bao, không ghế** | Như Owner | trong seed |
+| Phần E | Tool (`Tool-SEP` `feat/be-send-v2`, Phú review) | **Đủ T-1 + T-2 + T-3 như SPEC** (kèm Q-5, Q-9 = A đã chọn: phát hành thông báo cờ `includesAccountIdentity` cùng đợt deploy ⟹ mọi máy thật dừng gửi tới khi xác nhận lại) | T-1 + T-2 trước, T-3 sau demo | ~11 giờ Tool + ~6 giờ BE |
+| Phần F | Seed MF-5 | **Đủ:** (1) 3 bẫy TC-2, (2) ChatGPT Business 4 cửa sổ, (3) lịch sử collector 6 máy ~31 ngày; dữ liệu MF-5 mới giữ nguyên khi làm lại seed gọn | Như Owner | ~15 giờ |
+| Q-T3 | Đường nạp facade allowlist cho seed (`REVIEW-READINESS` B-4) | Điều phối chọn mặc định **A**: nạp ở module gốc dưới `src/cli/seed`, **không** đổi luật tầng kiến trúc (không cần Owner vì không đổi luật). Nếu dependency-cruiser chặn ⟹ hỏi Owner trước khi đổi `SAME_TIER` | — | — |
+
+Ghi chú cần kiểm khi viết SPEC 2.1:
+
+- Q-3b: ENG1 "có ghế, không dùng" ra G4 **chỉ khi** luật coi dữ liệu collector (máy đã xác nhận, công cụ trong allowlist, 0 phản hồi) là bằng chứng vắng.
+  Nếu luật hiện hành chỉ coi collector là bằng chứng dương ⟹ ghế ENG1 ra `INSUFFICIENT_EVIDENCE`/`NO_DATA`; SPEC 2.1 ghi đúng kết quả theo code và báo Owner, **không** đổi luật.
+- Q-3a: kiểm `COLLECTOR_UNLISTED` sinh từ đâu và có còn hiện khi allowlist v2 đã có Claude (hồ sơ lịch sử vs hồ sơ mở).
+- Q-3 đổi `REVIEW-READINESS` M-3/§11.6 (ca "ngoài allowlist", tài khoản Codex `OTHER` của ENG2 giữ nguyên).
+
+## Hóa đơn từng kỳ + cấu hình kho K2/K4 (Owner 04/12 trưa)
+
+- **Tác vụ IT mỗi kỳ = Làm trước demo** (khuyến nghị điều phối: sau demo). Mỗi kỳ thanh toán của thuê bao sinh một tác vụ có hạn trong hàng việc IT,
+  đóng khi nộp hóa đơn đúng thuê bao; thông báo + cờ hiện có giữ. Ước ~6–8 giờ, lane riêng song song tool-vendor (không chồng file).
+- Trước SPEC: 1 Opus rà trọn đường "kỳ ⟹ nộp hóa đơn đúng thuê bao" + cấu hình kho K2/K4, rồi SPEC/PLAN cùng lượt.
+
+## Tài liệu API (Owner 04/12 trưa)
+
+- **Gộp lượt #160 (đổi gói) vào lượt review #157/#158**: review r3 liệt kê luôn việc phải viết cho #160 (BE `39be2d8d5`), Sonnet sửa + viết một lượt, rồi review nhỏ.
+
+## Rủi ro lịch (đã báo Owner)
+
+Tổng code trước demo ≈ 54,5 giờ (SPEC 2.0) + 14,5 giờ (#6, #10, #11a, #7 MF-5) + ~2 giờ (Q-3a). Sau gói này mới tới làm lại seed gọn, lượt 2 rà soát, deploy 06/12, `seed:reset` sáng 07/12.
+Hướng giảm rủi ro: 3–4 lane song song không chồng file; contract BE (CK-1) sớm cho Tool; seed bắt đầu S0 (bẫy TC-2) ngay trên `dev`.
