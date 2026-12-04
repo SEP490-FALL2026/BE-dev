@@ -162,3 +162,10 @@ bằng so danh sách thành viên ở hãng với quyền đã ghi.
 - **I-4 + M-1:** trước demo chỉ ghi tài liệu bảo vệ (thuế/phí K2 ở kho; credit trừ vào hóa đơn sau); sau demo: dòng "thuế/phí ước tính của kho" trong gợi ý Dự phòng (~2 giờ),
   ghi credit memo (~3–4 giờ).
 - M-2…M-5, Nit: sau demo.
+
+## SPEC 1.0 hóa đơn kỳ — câu Owner (04/12 tối)
+
+- **Q-1 = A:** khi bật, mọi lô K4 mua trong 12 tháng chưa có hóa đơn đều có tác vụ.
+- **Q-2 = B:** tải chính sách (md/html/pdf) **không** ghi audit; sửa chữ mô tả route (bỏ câu `POLICY.DOCUMENT_DOWNLOADED`).
+- **Q-7 = A:** tác vụ hóa đơn của lô K4 mua cho Request giao IT đang làm cho phòng của Request (người nộp được hóa đơn).
+- Q-3, Q-4, Q-5, Q-6, Q-8: Owner muốn xem lại từng phương án — chưa chốt.
