@@ -143,3 +143,4 @@ bằng so danh sách thành viên ở hãng với quyền đã ghi.
 - **K1 tháng: 1–12 tháng mỗi Request**, dùng tiếp qua Request tiếp tục; K1 không có "Dùng lâu dài" (sửa `QĐ-111i`, hằng số `K1_TERM_LIMIT_MONTHS` 9 ⟹ 12). Căn cứ research
   Docs `Research-AI/vendors/k1-goi-ca-nhan-nam-2026-12-04.md` (Docs `758a29a`). Kèm: danh mục ghi rõ JetBrains cá nhân không làm K1 (hãng cấm công ty trả tiền).
 - **"Dùng lâu dài" của K2/K5: giữ nguyên** (form có 1–12 tháng hoặc Dùng lâu dài).
+  Tài liệu giải thích: Docs `Requiments/giai-thich-thoi-gian-dung.md`.
