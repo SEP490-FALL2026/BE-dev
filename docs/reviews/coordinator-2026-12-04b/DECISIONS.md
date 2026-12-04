@@ -204,3 +204,5 @@ và I-3 (`usage-evidence.repo.ts` `unmatched` đọc cả `DISMISSED`) — đún
 - Trước demo còn: ChatGPT Members + Leaderboard (`ACTIVE_IN_WINDOW`, ghép roster, Q-7), C-1/I-4 (cấm tự quyết + báo Super Admin), I-2 (thành viên không ghế), I-3 (định danh `DISMISSED`),
   #10, #7 (MF-5), #11a, seed (3 bẫy TC-2, ChatGPT 4 khoảng có ENG1, collector 6 máy Codex + agy, STALE).
 - Audit dữ liệu Tool (`v2/AUDIT-TOOL-DATA.md`) vẫn chạy — dùng cho câu hội đồng về dữ liệu cá nhân và cho phần Tool sau demo.
+- **Người làm (Owner 04/12 tối):** gói hóa đơn kỳ = **3 chat**: CHAT-A Neon 1 (L2 → L5A → L5B), CHAT-B Neon 2 (L1a → L1b), CHAT-C Codex (L4 → L3); mỗi lane vẫn một nhánh riêng.
+  Gói tool-vendor = Bảo một phần + Owner một phần (chia khi có SPEC 2.1).
