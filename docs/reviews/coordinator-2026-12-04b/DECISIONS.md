@@ -272,7 +272,37 @@ Chi tiết + bằng chứng: `SBF-REMAINING-v2.md` (thay `../coordinator-2026-12
 
 - **Bỏ:** #1 quyền theo vai cấp thẳng `ROLE_RIGHT` (người giữ vai xin qua Request); #3 báo lỗi phần mềm gắn máy (dùng phiếu SaaS hiện có); #9 chi phí phần mềm nội bộ (`QĐ-49g`);
   #11b cột cờ máy trong file nhập ghế (`QĐ-116z`) — **giữ cờ tài khoản máy `QĐ-110m`**, bật tay; O-2 bản tóm tắt tháng cho Người duyệt chi (`FR-5.14` phần tóm tắt); trần giữ quyền 10 ngày LV
-  khi Request tiếp tục chờ (phần của `QĐ-116q`); cảnh báo SLA cấp 2 ngày LV (`QĐ-94j`). #5, #6, O-1, O-3 đã bỏ cùng Shadow IT.
+  khi Request tiếp tục chờ (phần của `QĐ-116q`). #5, #6, O-1, O-3 đã bỏ cùng Shadow IT.
+- **Sửa (M-2):** cảnh báo SLA cấp 2 ngày LV (`QĐ-94j`) **giữ** — đã code #134/#137 (bản đầu ghi nhầm "bỏ" vì tưởng code = 0).
+- **Sửa (R-1):** #1 quyền theo vai **không bỏ hẳn** mà **thu gọn** (Super Admin/Người duyệt chi không gửi Request): IT ghi thẳng từ kho sẵn có, căn cứ theo vai + audit, bỏ tự mua seat và giữ 5 ngày ⟹ `QĐ-121b`, gói flow phụ sau demo. **R-4:** giữ luật sửa ngày vào đã qua không tính lại chi phí (vào `QĐ-121c`).
+- Trả lời 16 điểm lượt đồng bộ tài liệu: `../docs-sync-2026-12-04/OWNER-ANSWERS.md`.
 - **Thu gọn:** #2 `SBF-10` — tải file dữ liệu của mình ngay + phiếu yêu cầu sửa cho Super Admin xử lý tay.
 - **Giữ (sau demo):** #4 thu máy `PC` khi điều chuyển như 03/12 (`QĐ-121` sửa `QĐ-115x`); #7 hạn + nhắc quá hạn cho nguồn hết hạn/hoàn trả/điều chuyển; #8 nhắc/thu lại lời mời chưa nhận.
 - Gỡ code của phần đã bỏ (nếu có) ⟹ Prompt 4+6, không làm trước demo.
+
+## Gói hóa đơn kỳ — Owner chốt trong chat coder L3 (04/12, ghi lại 05/12)
+
+- **D-2:** mốc giá cũ đầu tiên của dòng thuê bao = tháng **sớm nhất** trong (bắt đầu kỳ, ngày mở sổ hoặc ngày tạo theo lịch tổ chức, tháng hiệu lực hiện tại) — cho phép sửa baseline để giữ AC-4.1 với dòng chuyển đổi từ dữ liệu cũ.
+- **D-3:** lịch sử giá dòng theo tháng **chỉ ghi khi dòng `ACTIVE`**; sửa giá ở `DRAFT` giữ hành vi cũ (ghi giá + audit, không ghi lịch sử tháng).
+- **P-14 + tự gia hạn (Owner 05/12, review R1):** thuê bao `autoRenew = true` đã qua `endDate` mà chưa có bản ghi kỳ kế ⟹ tháng sau `endDate` coi là **trong kỳ** (không gắn cờ `OUTSIDE_TERM`), khớp lưới tác vụ nộp hóa đơn. **Sửa trong lượt ghép lane** (prompt Neon).
+
+## Nợ sau demo — gói hóa đơn (gom một chỗ, 05/12; đầu vào SPEC/PLAN gói hóa đơn sau demo)
+
+| Mã | Việc | Nguồn |
+| --- | --- | --- |
+| F-5 | Gói năm gia hạn trễ (kỳ năm sinh tác vụ/cờ khi gia hạn muộn) | DECISIONS P-5 |
+| P-15 | Lô K4 chưa có hóa đơn vào danh sách cờ | P-15 |
+| P-17, P-18 | Gói quý / hóa đơn nhiều tháng | P-17 |
+| — | So tên hãng trên hóa đơn với nhà cung cấp | lượt 5 |
+| Q-3 | Seat-tháng tháng cũ tính theo giá từng tháng khi đóng quý | Q-3 |
+| I-4 + M-1 | Thuế/phí ước tính của kho; credit memo trừ vào hóa đơn sau | I-4, M-1 |
+| K4 ×3 | Key theo người có kỳ (⟹ K2), key theo máy có kỳ, bảo trì theo năm | dòng 128 |
+| K1 năm | Chặn Request mới cho gói `K1` năm có sẵn (`QĐ-129f`) | OWNER-ANSWERS giai đoạn 3c |
+| M-7 | Nhãn `decider_role` của phiên bản do Finance *Chuyển* tạo | OWNER-ANSWERS M-7 |
+| AI hóa đơn | Mẫu trống, `incl. GST`, `pcs.`/cột thuế suất | HANDOFF §6 |
+| F-8, F-13 (R2) | Các điểm Minor của review code R2 không thuộc lượt ghép (xem `invoice-period-2026-12-04/REVIEW-CODE-R2-opus.md`) | review R2 |
+| M-L3-1 | Đọc lịch sử giá dòng theo tháng gọn hơn (`DISTINCT ON`) khi lịch sử lớn | review R1 |
+| M-L2-5 | Test HĐ-7 theo hằng số `K1_TERM_LIMIT_MONTHS` (nếu lượt ghép chưa làm) | review R1 |
+| K1 12 ⟹ 1 | Gói `K1` năm cũ đang có quyền mà đổi kỳ gói 12 ⟹ 1 tháng: quyền cũ xử lý sao | review prompt ghép |
+
+- **Lượt ghép (05/12):** chấp nhận thêm `pnpm arch:docs:check` + `pnpm test:scripts` vào quick check của chat ghép (nhẹ, chính hai bước này từng làm CI L1a đỏ).
