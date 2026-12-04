@@ -231,3 +231,14 @@ và I-3 (`usage-evidence.repo.ts` `unmatched` đọc cả `DISMISSED`) — đún
 - **Seed collector đủ 3 công cụ:** Codex, **Claude Code**, agy — Claude Code trong allowlist từ đầu (không hồ sơ "ngoài allowlist", không gói Claude Team, không ghế ⟹ không ra G). Thay dòng
   "bỏ Claude Code khỏi seed" ở mục Shadow IT.
 - Tool hiện ghép ngày dùng theo **máy ⟹ người đang giữ máy**, không theo email; ghép theo email tài khoản AI là T-3 (sau demo).
+
+## Mở rộng mobile (Owner 04/12 khuya, `coordinator-2026-12-04b/MOBILE-SCOPE-ANALYSIS.md`)
+
+Mobile giữ 3 vai (Employee, trưởng phòng, Người duyệt chi); thêm nghiệp vụ web, 0 sửa BE (trừ một câu mô tả SaaS issue sau demo):
+- **Trước demo (ghi mô tả API ngay):** M-1 trưởng phòng quyết khuyến nghị MF-5 đủ (xem + bằng chứng + checklist 5.4 + Giữ/Miễn trừ/Thu hồi); M-2 nút "Trình duyệt chi" cho một
+  Request vừa duyệt nhu cầu (lô 1 Request, kèm xác nhận dự phòng); M-3 tổng quan phòng + M-4 ngân sách phòng (xem); E-1 tổng quan của tôi, E-2 xin dùng tiếp, E-3 trả lại phần mềm + trạng thái;
+  A-1 tổng quan ngân sách công ty (xem); rà soát quý (M-5 phần xem, A-2) + phiên bản ngân sách năm A-3 **chỉ bản xem** (giải trình/duyệt trên web); đổi gói #160 **giữ trên mobile**.
+- **Ghi mô tả, đánh dấu "sau demo":** E-5 đọc chính sách, E-6 phần mềm trên máy, E-7 điều chuyển/nghỉ việc của tôi, M-6 Request của phòng, M-7 thành viên phòng, A-4 lịch sử Request công ty,
+  E-4 báo lỗi SaaS không tệp (BE sửa câu mô tả "web only"), M-8 trả thay seat, M-9 báo trước biến động nhân sự BM-09.
+- **Không thêm:** E-8 gửi lại sau _Trả về_ (giữ QĐ-116ab); danh sách "không nên" của báo cáo (việc IT/Finance có tệp, hàng loạt, AI, OTP ban hành, khóa bản quyền, thiết bị/usage…).
+- **QĐ mới "mở rộng mobile"** sửa QĐ-61b, QĐ-66o, QĐ-82l(16) + BRD/Định nghĩa phạm vi — trong lượt đồng bộ tài liệu QĐ-121+.
