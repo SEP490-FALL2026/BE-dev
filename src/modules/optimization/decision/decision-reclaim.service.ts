@@ -10,6 +10,7 @@ import { OperatingParametersApi } from '../../operating-parameters/public/operat
 import type { GhostSeatRecord } from '../ghost-seat/ghost-seat.types';
 import { GhostSeatDecisionRefusedError, isSeatNotRevocable } from './decision.errors';
 import { graceNotBefore } from './decision.policy';
+import { calendarEndOf, decisionDueOn } from './decision-routing.policy';
 
 /** The role the head decides a reclaim in, kept on the reason of the task: the handover step is the head's (`QĐ-64a`). */
 export const DECISION_ROLE = 'DEPARTMENT_HEAD';
@@ -17,6 +18,7 @@ export const DECISION_ROLE = 'DEPARTMENT_HEAD';
 export const DECISION_REFERENCE_KIND = 'GHOST_SEAT_RECOMMENDATION';
 /** The parameter that says how many calendar days the holder is told before the revocation can be taken. */
 export const GRACE_DAYS_PARAMETER = 'GHOST_SEAT_REVOCATION_GRACE_DAYS';
+export const REVOCATION_DUE_WORKING_DAYS_PARAMETER = 'REVOCATION_DUE_WORKING_DAYS';
 
 /**
  * The reclaim of the seat a head decided on: the one way to take it is the gate of licensing (`SBF-18`, source `GHOST_SEAT`), asked with
@@ -56,6 +58,16 @@ export class DecisionReclaimService {
     return Number(await this.parameters.getValue(GRACE_DAYS_PARAMETER, tx));
   }
 
+  async revocationTiming(tx: DbTx, notBefore: BusinessDate, start = notBefore) {
+    const workingDays = Number(await this.parameters.getValue(REVOCATION_DUE_WORKING_DAYS_PARAMETER, tx));
+    const nonWorking = await this.parameters.getNonWorkingDates(start, calendarEndOf(start));
+    return { notBefore, dueOn: decisionDueOn(start, workingDays, nonWorking) };
+  }
+
+  async revocationTaskStatus(tx: DbTx, taskId: string): Promise<string | undefined> {
+    return (await this.seats.getRevocationTaskStatuses([taskId], tx)).get(taskId)?.status;
+  }
+
   /** Opens the revocation of the seat with the decision of the head; returns the task and the first day it can be taken. */
   async open(
     tx: DbTx,
@@ -80,7 +92,7 @@ export class DecisionReclaimService {
           referenceId: record.id,
           note: input.reason,
         },
-        timing: { notBefore },
+        timing: await this.revocationTiming(tx, notBefore),
         ...(record.returnCount === 0 ? { notice: { holder: true as const } } : {}),
       });
 

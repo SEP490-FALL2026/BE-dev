@@ -2,7 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import type { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import type { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import type { LicensingGhostSeatApi } from '../../licensing/public/licensing-ghost-seat.api';
+import type { DecisionReclaimService } from '../decision/decision-reclaim.service';
 import type { LicensingApi } from '../../licensing/public/licensing.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { ActingItAdminsResult } from '../../organization/public/organization.types';
@@ -70,6 +70,7 @@ function build(opts: {
   const licensing = { openRevocation } as unknown as LicensingApi;
   const organizationReads = {
     getOrganization: jest.fn().mockResolvedValue(opts.orgId === null ? null : { id: opts.orgId ?? ORG_ID }),
+    businessToday: jest.fn().mockResolvedValue('2026-12-04'),
   } as unknown as OrganizationReadApi;
   const queries = {
     detailOf: jest.fn().mockResolvedValue({ id: record?.id ?? 'rec-1' }),
@@ -81,11 +82,11 @@ function build(opts: {
         opts.latestDecision === undefined ? { decidedByEmployeeId: 'emp-head', reason: 'Unused' } : opts.latestDecision,
       ),
   } as unknown as GhostSeatDecisionRepo;
-  const taskStandings = {
-    getRevocationTaskStatuses: jest
-      .fn()
-      .mockResolvedValue(new Map([['task-old', { status: opts.taskStatus ?? 'CLOSED_FAILED' }]])),
-  } as unknown as LicensingGhostSeatApi;
+  const revocationTiming = jest.fn().mockResolvedValue({ notBefore: '2026-12-03', dueOn: '2026-12-10' });
+  const normalReclaims = {
+    revocationTaskStatus: jest.fn().mockResolvedValue(opts.taskStatus ?? 'CLOSED_FAILED'),
+    revocationTiming,
+  } as unknown as DecisionReclaimService;
 
   const service = new BoardReclaimService(
     runner,
@@ -95,10 +96,10 @@ function build(opts: {
     organizationReads,
     queries,
     decisions,
-    taskStandings,
+    normalReclaims,
   );
 
-  return { service, actingItAdminsFor, markReclaimDecided, relinkTask, openRevocation };
+  return { service, actingItAdminsFor, markReclaimDecided, relinkTask, openRevocation, revocationTiming };
 }
 
 describe('BoardReclaimService', () => {
@@ -130,6 +131,26 @@ describe('BoardReclaimService', () => {
     await expect(service.reclaim(actor, 'rec-1')).rejects.toBeInstanceOf(GhostSeatNotInChargeError);
     expect(openRevocation).not.toHaveBeenCalled();
     expect(relinkTask).not.toHaveBeenCalled();
+  });
+
+  it('starts the reopened deadline today if the original grace already elapsed', async () => {
+    const { service, revocationTiming, openRevocation } = build({
+      record: makeRecord({
+        group: 'G4',
+        state: 'RECLAIM_DECIDED',
+        revocationTaskId: 'task-old',
+        revocationNotBefore: '2026-12-03',
+      }),
+    });
+    await service.reclaim(actor, 'rec-1');
+    expect(revocationTiming).toHaveBeenCalledWith(TX, '2026-12-03', '2026-12-04');
+    expect(openRevocation).toHaveBeenCalledWith(
+      TX,
+      actor,
+      expect.objectContaining({
+        timing: { notBefore: '2026-12-03', dueOn: '2026-12-10' },
+      }),
+    );
   });
 
   it('allows usable in-charge IT Admin on G2 without bySubstitute', async () => {
