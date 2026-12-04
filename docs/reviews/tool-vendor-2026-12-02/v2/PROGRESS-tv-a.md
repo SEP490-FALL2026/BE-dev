@@ -18,3 +18,5 @@
 - A8 ở `563acbb3` lưu finding thành viên và bỏ đúng dòng GitHub ENG2 theo E-2.
 - A9 ở `61541371` kiểm tra IT phụ trách ứng dụng hoặc thuê bao còn cấp ghế.
 - A10 đã sinh OpenAPI và kiểm tra diff theo các operation của SPEC 2.2. `usageNoAssignmentFindingList` giữ nguyên. CI và các ca integration chờ lượt workflow đầy đủ.
+
+- `WAITING TV-A for seed-rerun` (D-11). CI báo `NO_ASSIGNMENT:OPEN` kỳ vọng 1, nhận 2 sau khi đã bỏ dòng GitHub ENG2. Cần Owner quyết định phần dữ liệu demo.
