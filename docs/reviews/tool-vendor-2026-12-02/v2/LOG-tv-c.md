@@ -7,3 +7,5 @@ Worktree `D:/Đồ án/tv-c`, nhánh `feat/tv-mf5-rules` từ `origin/dev` tại
 - C1 `52ce1c7f` đã áp migration `20261228000200_tv_ghost_seat_leave_pause` trong dự án Docker riêng. Prisma validate và generate đã qua.
 - Đã commit C2 `2baf861b`, C3 `cab87fbc`, C4 `61f7fb89`, C5 `fca19db9`, C7 `70c11941`.
 - 979 unit test trong 27 suite đã qua. `arch:check`, `rules:check` và `arch:docs:check` đã qua. OpenAPI được tạo bằng Node.js 22 trên Windows.
+- Rà soát C2 và C7 trong `e965c512`: luồng quyết định chờ khóa; nhắc quá hạn theo phòng làm việc của người giữ ghế. CI `47349779191` báo lỗi kiểu trả về và định dạng. `8928e815` chuyển ca bàn giao sang bộ test nghỉ dài, giữ file G3/G4 ở 799 dòng; test gate kích thước chạy lại qua. `0f1b5de8` sửa kiểu trả về của danh sách IT Admin và đã kích hoạt CI `47351516672`. Lượt `47351167599` thay thế bằng lượt có bản sửa build.
+- `WAITING TV-C for TV-A merged since 21:13 04/12/2026 ICT`. Đã xác minh GitHub chưa có PR từ `feat/tv-chatgpt-window` merge vào `dev`. C6 bắt đầu sau mốc đó.
