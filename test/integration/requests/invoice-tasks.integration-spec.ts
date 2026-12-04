@@ -67,9 +67,9 @@ describe('invoice tasks over PostgreSQL (integration; F-1, F-2, F-14, AC-1.2)', 
     const overdueTaskId = randomUUID();
     const futureTaskId = randomUUID();
     await h.ctx.sql.query(
-      `INSERT INTO invoice_tasks (id, organization_id, subject_kind, subject_id, payment_date, due_on, state, created_at)
-       VALUES ($1, $2, 'SUBSCRIPTION', $3, $4::date, '2020-01-10'::date, 'OPEN', now()),
-              ($5, $2, 'SUBSCRIPTION', $3, $6::date, '2099-12-31'::date, 'OPEN', now())`,
+      `INSERT INTO invoice_tasks (id, organization_id, subject_kind, subject_id, payment_date, due_on, state, created_at, updated_at)
+       VALUES ($1, $2, 'SUBSCRIPTION', $3, $4::date, '2020-01-10'::date, 'OPEN', now(), now()),
+              ($5, $2, 'SUBSCRIPTION', $3, $6::date, '2099-12-31'::date, 'OPEN', now(), now())`,
       [overdueTaskId, h.seed.organizationId, sub, `${h.year}-06-05`, futureTaskId, `${h.year}-07-05`],
     );
 
