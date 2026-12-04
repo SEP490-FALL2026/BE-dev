@@ -13,3 +13,4 @@
 - Ruling: Add the required nullable timing field to the existing HTTP fixture after CI RED — same contract as T3.3 and old assertions unchanged — verify only on CI, as local HTTP is forbidden.
 - Ruling: Use .policy.ts for the planned pure price helper — module-layout vocabulary is mandatory and cannot be relaxed — function and signature remain unchanged.
 - Ruling: Split oversized specs with an assertion-free test/support fixture, and move the existing ten-case public price-policy suite into the owning capability — preserve all cases and keep the required SeatLedgerApi spec adjacent while public stays at25 files — no production API/caller or gate changes.
+- Ruling: Regenerate the stale module graph with the repository generator after CI identified drift — this is required generated documentation, not another local full-test command — only the existing budgets→catalog import count changes29→30; preserve source, tests, tier rules and gate thresholds.
