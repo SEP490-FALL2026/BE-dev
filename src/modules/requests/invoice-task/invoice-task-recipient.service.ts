@@ -6,16 +6,18 @@ import { LicenseLotApi } from '../../catalog/public/license-lot.api';
 import type { LicenseLotView } from '../../catalog/public/license-lot.types';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
-import type { ActingItAdminsResult } from '../../organization/department-it-substitute/department-it-substitute.policy';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { InvoiceTaskRepo } from './invoice-task.repo';
 import type { InvoiceTaskRow, InvoiceTaskSubjectRef } from './invoice-task.types';
+
+type ActingItAdminsMap = Awaited<ReturnType<OrganizationReadApi['itAdminsActingFor']>>;
+type ActingItAdmins = ActingItAdminsMap extends Map<string, infer V> ? V : never;
 
 interface RecipientContext {
   subOwnerById: Map<string, string | null>;
   lotMap: Map<string, LicenseLotView>;
   requestDeptById: Map<string, string>;
-  actingByDept: Map<string, ActingItAdminsResult>;
+  actingByDept: ActingItAdminsMap;
   usableDirect: Set<string>;
 }
 
@@ -96,7 +98,7 @@ export class InvoiceTaskRecipientService {
     const actingByDept =
       deptIds.length > 0
         ? await this.organization.itAdminsActingFor(deptIds, usableAmong, tx)
-        : new Map<string, ActingItAdminsResult>();
+        : new Map<string, ActingItAdmins>();
 
     const directCandidates = this.collectDirectCandidates(subOwnerById, lotMap);
     const usableDirect = directCandidates.length > 0 ? await usableAmong(directCandidates) : new Set<string>();
@@ -149,10 +151,7 @@ export class InvoiceTaskRecipientService {
     return owner !== null && ctx.usableDirect.has(owner) ? owner : null;
   }
 
-  private departmentRecipient(
-    departmentId: string | undefined,
-    actingByDept: Map<string, ActingItAdminsResult>,
-  ): string | null {
+  private departmentRecipient(departmentId: string | undefined, actingByDept: ActingItAdminsMap): string | null {
     if (departmentId === undefined) return null;
     const acting = actingByDept.get(departmentId);
     return acting === undefined ? null : (acting.inCharge ?? acting.substitute ?? null);
