@@ -9,6 +9,7 @@ import { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-mon
 import type { PriorLineLockedTarget, SeatOfMonth } from '../../licensing/public/licensing-seat-month.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { LicenseLotCostService } from './license-lot-cost.service';
+import { lineMonthPrice } from './line-month-price';
 import {
   aggregateIdleClassifications,
   classifyIdleSeatCosts,
@@ -117,6 +118,7 @@ type PeriodCostInput = {
   windows: PoolAdjustmentWindows;
   qNext: number | null;
   seatsMap: ReadonlyMap<string, ReadonlyMap<BusinessDate, number | null>>;
+  monthPrices: ReadonlyMap<string, bigint>;
   priorTargets: readonly PriorLineLockedTarget[];
   nextLineQNextMap: ReadonlyMap<string, number>;
 };
@@ -190,7 +192,7 @@ function evaluateSingleLine(input: PeriodCostInput, line: SubscriptionLineRecord
   const linePeriod: PoolPeriodSpec = {
     subscriptionId: input.fact.subscriptionId,
     purchasedQuantity: input.fact.purchasedQuantity,
-    monthlyPriceMinor: line.monthlyUnitPriceMinor,
+    monthlyPriceMinor: lineMonthPrice(line, input.monthPrices),
     startDate: input.fact.startDate,
     endExclusive: lineEndExclusiveOf(input.fact, line),
     dailySeats,
@@ -258,6 +260,7 @@ function buildLineDetail(input: {
   windows: PoolAdjustmentWindows;
   qNext: number | null;
   seatsMap: ReadonlyMap<string, ReadonlyMap<BusinessDate, number | null>>;
+  monthPrices: ReadonlyMap<string, bigint>;
   priorTargets: readonly PriorLineLockedTarget[];
   nextLineQNextMap: ReadonlyMap<string, number>;
   today: BusinessDate;
@@ -354,7 +357,7 @@ export class SharedPoolLineFactsService {
     const qNextMap = await this.licensing.getNextPeriodQuantities(eligibleIds, tx);
     const linesMap = await this.periods.linesOfSubscriptions(eligibleIds, tx);
 
-    const { seatsMap, priorTargets, nextLineQNextMap } = await this.readLineLedgerAndTargets(
+    const { seatsMap, monthPrices, priorTargets, nextLineQNextMap } = await this.readLineLedgerAndTargets(
       eligible,
       linesMap,
       start,
@@ -377,6 +380,7 @@ export class SharedPoolLineFactsService {
         windows: windowsMap.get(fact.subscriptionId) ?? DEFAULT_WINDOWS,
         qNext: fact.nextPeriodPurchasedQuantity ?? qNextMap.get(fact.subscriptionId) ?? null,
         seatsMap,
+        monthPrices,
         priorTargets,
         nextLineQNextMap,
         today,
@@ -412,6 +416,7 @@ export class SharedPoolLineFactsService {
     tx?: DbTx,
   ): Promise<{
     seatsMap: ReadonlyMap<string, ReadonlyMap<BusinessDate, number | null>>;
+    monthPrices: ReadonlyMap<string, bigint>;
     priorTargets: PriorLineLockedTarget[];
     nextLineQNextMap: ReadonlyMap<string, number>;
   }> {
@@ -421,7 +426,7 @@ export class SharedPoolLineFactsService {
         .map((line) => ({ fact, line })),
     );
     if (activeLines.length === 0) {
-      return { seatsMap: new Map(), priorTargets: [], nextLineQNextMap: new Map() };
+      return { seatsMap: new Map(), monthPrices: new Map(), priorTargets: [], nextLineQNextMap: new Map() };
     }
 
     let minFrom = monthStart;
@@ -436,12 +441,13 @@ export class SharedPoolLineFactsService {
     }
 
     const lineIds = activeLines.map(({ line }) => line.id);
+    const monthPrices = await this.seatLedger.pricesOfMonth(lineIds, monthStart, tx);
     const seatsMap = await this.seatLedger.seatsOnDays(lineIds, minFrom, monthEnd, tx);
     const nextLineQNextMap = await this.seatLedger.nextLineQuantities(lineIds, tx);
     const priorTargets =
       priorLineIds.length > 0 ? await this.licensing.getPriorLineTargets([...new Set(priorLineIds)], tx) : [];
 
-    return { seatsMap, priorTargets, nextLineQNextMap };
+    return { seatsMap, monthPrices, priorTargets, nextLineQNextMap };
   }
 
   /**
