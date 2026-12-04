@@ -174,4 +174,6 @@ export interface SubscriptionPurchaseFacts {
   vendorMinimumSeats: number | null;
   /** Purchased quantity recorded on a direct successor subscription, if one already exists. */
   nextPeriodPurchasedQuantity: number | null;
+  /** Whether a direct successor subscription record (`renewedFromId = subscriptionId`) already exists (P-14, Owner 05/12). */
+  hasSuccessor?: boolean;
 }

@@ -11,6 +11,7 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
       responsible?: string | null;
       lot?: Record<string, unknown> | null;
       invoiced?: { wholePeriodInvoiced: boolean; lineIds: Set<string> };
+      period?: Record<string, unknown>;
     } = {},
   ) => {
     const invoicedLinesForMonth = jest
@@ -35,6 +36,7 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
             endExclusive: null,
             autoRenew: true,
             purchasedQuantity: 10,
+            ...over.period,
           },
         ]),
         linesOfSubscription: jest
@@ -117,6 +119,26 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
         link: { kind: 'SUBSCRIPTION', subscriptionId: 'sub-1', seatPurchaseId: 'sp-1', subscriptionLineIds: [] },
       });
       expect(seatPurchase.invoicedLinesForMonth).not.toHaveBeenCalled();
+    });
+
+    it('P-14: forwards hasSuccessor so autoRenew without successor stays in-term after endDate', async () => {
+      const noSucc = build({
+        responsible: 'it-1',
+        invoiced: { wholePeriodInvoiced: false, lineIds: new Set() },
+        period: { endDate: '2026-08-15', endExclusive: '2026-08-16', autoRenew: true, hasSuccessor: false },
+      });
+      await expect(noSucc.service.factsOf('sub-1', 'it-1', '2026-09-01', null, [], tx)).resolves.toMatchObject({
+        outsideTerm: false,
+      });
+
+      const withSucc = build({
+        responsible: 'it-1',
+        invoiced: { wholePeriodInvoiced: false, lineIds: new Set() },
+        period: { endDate: '2026-08-15', endExclusive: '2026-09-01', autoRenew: true, hasSuccessor: true },
+      });
+      await expect(withSucc.service.factsOf('sub-1', 'it-1', '2026-09-01', null, [], tx)).resolves.toMatchObject({
+        outsideTerm: true,
+      });
     });
   });
 

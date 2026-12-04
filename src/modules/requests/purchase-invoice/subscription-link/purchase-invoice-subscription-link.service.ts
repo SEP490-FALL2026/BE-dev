@@ -16,6 +16,7 @@ const outsideTermOf = (
     endDate: BusinessDate | null;
     endExclusive: BusinessDate | null;
     autoRenew: boolean;
+    hasSuccessor?: boolean;
   },
   serviceMonth: BusinessDate,
   seatPurchaseId: string | null,
@@ -27,6 +28,7 @@ const outsideTermOf = (
     endDate: period.endDate,
     endExclusive: period.endExclusive,
     autoRenew: period.autoRenew,
+    hasSuccessor: period.hasSuccessor === true,
   });
 
 /** What decides who answers for an invoice already kept. */
