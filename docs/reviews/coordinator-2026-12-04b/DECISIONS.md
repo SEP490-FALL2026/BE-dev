@@ -127,3 +127,16 @@ không lọc lần mua seat), F-10 (`subscription-period.service.ts:128` `record
 - **K4: tác vụ nộp hóa đơn lần mua lô làm trước demo** (mỗi lô mới một tác vụ, hạn 5 ngày LV — QĐ-103l, chung cơ chế tác vụ kỳ); 3 ca nghiệp vụ K4 khác
   (key theo người có kỳ ⟹ K2, key theo máy có kỳ, bảo trì theo năm) **sau demo**. Owner: "cần xử lý hết trước demo".
 - **K1 thời hạn khi bỏ gói năm:** Owner chưa chốt — yêu cầu research cách các hệ thống lớn (Zylo…) tối ưu chi phí gói cá nhân năm trước khi chọn.
+
+## Đối soát thành viên giữ lại làm kiểm soát nội bộ (Owner 04/12 chiều — sửa một phần quyết định "bỏ Shadow IT")
+
+Lý do: câu hội đồng "IT tự ý gán seat Trống cho mình ngoài hệ thống thì sao?" — trong hệ thống không làm được (tác vụ cấp bắt buộc Request đã duyệt — SoD-5;
+IT tự thực thi ⟹ cờ audit + báo Super Admin `IT_ADMIN_SELF_EXECUTED`, `provisioning.policy.ts:249`, `provisioning-task-frame.service.ts:218`); ngoài hệ thống chỉ phát hiện
+bằng so danh sách thành viên ở hãng với quyền đã ghi.
+
+- **GIỮ** phần `SBF-08` "thành viên trong workspace công ty mà không có quyền": hồ sơ `NO_ASSIGNMENT`, `UNMATCHED_IDENTITY` (code có sẵn, 0 code mới). Seed giữ 1–2 hồ sơ
+  `NO_ASSIGNMENT` để demo câu này (ca ENG1 · ChatGPT của tool-vendor dùng lại được).
+- **VẪN BỎ** phần Shadow IT tìm phần mềm ngoài danh mục: `COLLECTOR_UNLISTED`, ô số tài khoản ở hãng/`ACCOUNT_COUNT`, #6 `RE_EXECUTION`, Claude Team; PP-4 viết lại thành
+  "kiểm soát tài khoản trong workspace công ty" khi sửa BRD.
+- Mở khi viết SPEC tool-vendor 2.1: hồ sơ `NO_ASSIGNMENT` đóng bằng quyết định nào khi `SBF-07a` (hồ sơ ngoài quy trình) bị bỏ — code hiện có `FALSE_ALARM` / `OUT_OF_PROCESS`.
+- Giới hạn ghi rõ: K4 kích hoạt khóa ngoài hệ thống không phát hiện được (trừ đối chiếu số kích hoạt ở trang hãng).
