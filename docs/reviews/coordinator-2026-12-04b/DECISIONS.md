@@ -194,3 +194,13 @@ và I-3 (`usage-evidence.repo.ts` `unmatched` đọc cả `DISMISSED`) — đún
   ở mục Chính sách); Q-6 = A (Owner chọn, mở rộng ngoài chữ "kỳ tháng"). Thêm R-20: danh mục ghi JetBrains cá nhân không làm K1.
 - SPEC 1.1 + PLAN 1.1 (áp cả 25 R-n; 7 lane L1a/L1b/L2/L3/L4/L5A/L5B, ~60 giờ, đường găng ~17,5 giờ; merge L4→L3→L2→L5A→L1a→L1b→L5B). **Q-9:** Owner — "sửa lại toàn bộ seed sau"
   ⟹ trước demo chấp nhận giới hạn (seed chạy 01/01–~10/04 thiếu tác vụ K2, bước seed ghi `partial` kèm lý do); đưa vào gói làm lại seed gọn.
+
+## Tool-vendor: không demo Tool thật (Owner 04/12 tối)
+
+- Trước demo chỉ **BE + seed mô phỏng**: logic BE đúng với dữ liệu thật của vendor/Tool, seed gửi dữ liệu collector qua đúng route Tool đang dùng
+  (`POST /ai-usage-batches`, `POST /ai-tool-status-snapshots`). Không test bằng dữ liệu Tool thật.
+- **Sau demo** (thay Phần E = đủ T-1/T-2/T-3 và Q-9 = A cùng đợt deploy): Tool T-1 xác nhận tự gửi, T-2 gửi bù 14 ngày, T-3 theo tài khoản; BE kênh tài khoản
+  (`POST /ai-account-usage-batches`, `collector_account_days`, `vendorTenantRef`, session `notice`/`accountTenants`, B12–B16); thông báo cờ `includesAccountIdentity`; F-9, F-11, F-12, Q-5, Q-V5 đi theo.
+- Trước demo còn: ChatGPT Members + Leaderboard (`ACTIVE_IN_WINDOW`, ghép roster, Q-7), C-1/I-4 (cấm tự quyết + báo Super Admin), I-2 (thành viên không ghế), I-3 (định danh `DISMISSED`),
+  #10, #7 (MF-5), #11a, seed (3 bẫy TC-2, ChatGPT 4 khoảng có ENG1, collector 6 máy Codex + agy, STALE).
+- Audit dữ liệu Tool (`v2/AUDIT-TOOL-DATA.md`) vẫn chạy — dùng cho câu hội đồng về dữ liệu cá nhân và cho phần Tool sau demo.
