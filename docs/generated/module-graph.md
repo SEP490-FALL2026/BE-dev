@@ -96,7 +96,7 @@ flowchart BT
   identity_access -->|46| organization
   installation -->|6| audit
   installation -->|2| budgets
-  installation -->|2| catalog
+  installation -->|4| catalog
   installation -->|4| finance
   installation -->|12| identity_access
   installation -->|2| notifications

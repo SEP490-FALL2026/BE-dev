@@ -4,6 +4,7 @@ import { DatabaseModule } from '../../../infrastructure/database/database.module
 import { RuntimeDatabaseRoleModule } from '../../../infrastructure/database/runtime-role.module';
 import { AuditModule } from '../../audit/audit.module';
 import { BudgetsLocalSeedFacadeModule } from '../../budgets/budgets-local-seed-facade.module';
+import { CatalogLocalSeedFacadeModule } from '../../catalog/catalog-local-seed-facade.module';
 import { FinanceModule } from '../../finance/finance.module';
 import { IdentityAccessFacadeModule } from '../../identity-access/identity-access-facade.module';
 import { IdentityAccessLocalSeedFacadeModule } from '../../identity-access/identity-access-local-seed-facade.module';
@@ -34,6 +35,7 @@ import { DemoAccountsApi } from '../public/demo-accounts.api';
     IdentityAccessLocalSeedFacadeModule,
     RequestsLocalSeedFacadeModule,
     NotificationsLocalSeedFacadeModule,
+    CatalogLocalSeedFacadeModule,
   ],
   providers: [DemoAccountsApi],
   exports: [DemoAccountsApi],
