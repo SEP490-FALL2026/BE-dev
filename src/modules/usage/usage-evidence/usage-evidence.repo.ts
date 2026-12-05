@@ -2,11 +2,15 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { EvidenceMatchMethod } from '../public/usage-evidence.types';
+import type { EvidenceMatchMethod, RowMeaning } from '../public/usage-evidence.types';
+import { usageSourceTemplateJson } from '../vendor-source/vendor-source-template.json';
+import { rowMeaningOf } from '../vendor-source/vendor-source.policy';
+import type { UsageReportShape } from '../vendor-source/vendor-source.types';
 
 export interface VendorSourceFacts {
   id: string;
   name: string;
+  rowMeaning: RowMeaning;
   activityDefinition: string;
   strictness: 'STRICT' | 'LOOSE';
   direction: 'POSITIVE_ONLY' | 'POSITIVE_AND_NEGATIVE';
@@ -47,6 +51,8 @@ export class UsageEvidenceRepo {
       Array<{
         id: string;
         name: string;
+        report_shape: UsageReportShape;
+        template: unknown;
         activity_definition: string;
         definition_strictness: 'STRICT' | 'LOOSE';
         evidence_direction: 'POSITIVE_ONLY' | 'POSITIVE_AND_NEGATIVE';
@@ -58,7 +64,8 @@ export class UsageEvidenceRepo {
         windows: Array<{ from: string; to: string }>;
       }>
     >`
-      SELECT s.id, s.name, s.activity_definition, s.definition_strictness::text AS definition_strictness,
+      SELECT s.id, s.name, s.report_shape::text AS report_shape, s.template, s.activity_definition,
+             s.definition_strictness::text AS definition_strictness,
              s.evidence_direction::text AS evidence_direction, s.cap_member_list, s.cap_last_activity, s.cap_event_detail,
              to_char(min(i.coverage_from), 'YYYY-MM-DD') AS coverage_from, to_char(max(i.coverage_to), 'YYYY-MM-DD') AS coverage_to,
              json_agg(json_build_object('from', to_char(i.coverage_from, 'YYYY-MM-DD'), 'to', to_char(i.coverage_to, 'YYYY-MM-DD')) ORDER BY i.coverage_from, i.coverage_to) AS windows
@@ -71,6 +78,11 @@ export class UsageEvidenceRepo {
     return rows.map((row) => ({
       id: row.id,
       name: row.name,
+      rowMeaning: rowMeaningOf(row.report_shape, usageSourceTemplateJson.decode(row.template), {
+        memberList: row.cap_member_list,
+        lastActivity: row.cap_last_activity,
+        eventDetail: row.cap_event_detail,
+      }),
       activityDefinition: row.activity_definition,
       strictness: row.definition_strictness,
       direction: row.evidence_direction,

@@ -20,7 +20,7 @@ const never = (code: string) => ({ identifier: mail(code), lastActivityDaysAgo: 
  * - Microsoft 365 (`Exchange Last Activity Date`, activity and absence): every holder has a recent row except the two cases. G3 (never used): ITA2, a member
  *   with an empty date. G4 (idle for long): DESH, 79 days (Review). ENG3's seat is granted today, so it has no row and is too new to judge.
  * - Jira (`Last seen in Jira`): G3 ENG5 (the word "Never": a row the template cannot read as a date, left out of the import, so absent), G4 FIN1 65 days
- *   (Review, exempted for 90 days by the head); ENG2 and DES2 hold a seat granted today, with an empty date: too new.
+ *   (Review, exempted for 90 days by the head); ENG2 holds a seat granted today, with an empty date: too new. The grant for DES2 failed in R45.
  * - Figma (activity log, an event on each line; assumption: the log is the full log of the workspace, a person with no event in the window did nothing):
  *   G4 FINH 95 days (Action, reclaimed with 7 days of grace); FIN1·Figma (a seat 5 days old) and CEO·Figma (the file names an identity nobody could tie)
  *   give nothing.
@@ -88,14 +88,7 @@ const SOURCES: DemoUsageSource[] = [
       '[W8] Jira — xuất người dùng từ Atlassian admin',
       'NV-ITA1',
       'Xem workspace Jira ít nhất 2 giây; ngày cuối đọc từ cột Last seen in Jira.',
-      [
-        row('NV-ITA1', 1),
-        row('NV-ENGH', 3),
-        row('NV-FIN1', 66),
-        never('NV-ENG5'),
-        row('NV-ENG2', null),
-        row('NV-DES2', null),
-      ],
+      [row('NV-ITA1', 1), row('NV-ENGH', 3), row('NV-FIN1', 66), never('NV-ENG5'), row('NV-ENG2', null)],
     ),
     profile: 'JIRA_EXPORT_USERS',
   },
@@ -117,7 +110,7 @@ const SOURCES: DemoUsageSource[] = [
       '[W8] GitHub — danh sách thành viên tổ chức, xuất 10 ngày trước',
       'NV-ITA1',
       'Có tên trong tổ chức GitHub (chỉ danh sách thành viên; cấu trúc tệp suy từ mô tả của hãng).',
-      [row('NV-ENGH', null), row('NV-ENG4', null), row('NV-ITA1', null), row('NV-ENG5', null), row('NV-ENG2', null)],
+      [row('NV-ENGH', null), row('NV-ENG4', null), row('NV-ITA1', null), row('NV-ENG5', null)],
       { windowFromDaysAgo: 100, windowToDaysAgo: 10, notice: 'SYSTEM_SENT' },
     ),
     profile: 'GITHUB_MEMBERS',

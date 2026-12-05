@@ -83,6 +83,16 @@ describe('FR-4.11: what a confirmation writes', () => {
   it('writes no day for a matched row that names none', () => {
     expect(daysToWrite([row({ cells: { days: [] } })])).toEqual([]);
   });
+
+  it('keeps the beginning of the reporting window when a leaderboard row is confirmed', () => {
+    const day = {
+      date: '2026-06-30',
+      windowFrom: '2026-06-01',
+      eventClass: 'VALUE',
+      basis: 'ACTIVE_IN_WINDOW',
+    } as const;
+    expect(daysToWrite([row({ cells: { days: [day] } })])).toEqual([{ ...day, identifierNormalized: 'a@x.com' }]);
+  });
 });
 
 describe('FR-4.5: the mapping a match writes', () => {
@@ -96,6 +106,15 @@ describe('FR-4.5: the mapping a match writes', () => {
 });
 
 describe('FR-4.8 (Q-84): activity of a person with no seat', () => {
+  it('uses the entire activity window and suppresses a finding if any seat overlaps it', () => {
+    const window = { from: '2026-06-01', to: '2026-06-30' };
+    expect(uncoveredActivity([window], [])).toEqual({ first: window.from, last: window.to });
+    expect(uncoveredActivity([window], [{ from: '2026-06-05', until: '2026-06-06' }])).toBeNull();
+    expect(uncoveredActivity([window], [{ from: '2026-05-01', until: window.from }])).toEqual({
+      first: window.from,
+      last: window.to,
+    });
+  });
   it('finds the days no seat covers, and none when a seat covers them all', () => {
     expect(uncoveredActivity(['2026-08-10', '2026-08-12'], [])).toEqual({ first: '2026-08-10', last: '2026-08-12' });
     expect(uncoveredActivity(['2026-08-10', '2026-08-12'], [{ from: '2026-08-11', until: null }])).toEqual({

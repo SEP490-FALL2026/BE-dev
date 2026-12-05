@@ -48,7 +48,8 @@ import { VendorImportService } from './vendor-import.service';
 import { MAX_REPORT_BYTES, type ImportListItem, type ImportView, type StoredRow } from './vendor-import.types';
 
 /** One file and three short fields, nothing else, of no more than the size of a report (`SEC-06`). */
-const UPLOAD_LIMITS = { fileSize: MAX_REPORT_BYTES, files: 1, fields: 3, fieldSize: 64, parts: 4 };
+// Busboy reaches its part limit at the closing boundary. Allow four fields and one file.
+const UPLOAD_LIMITS = { fileSize: MAX_REPORT_BYTES, files: 1, fields: 4, fieldSize: 64, parts: 6 };
 const UPLOAD_LIMIT_ERRORS = [
   {
     status: HttpStatus.BAD_REQUEST,
@@ -84,6 +85,14 @@ const NOT_FOUND = {
   description: 'The import does not exist (USAGE_IMPORT.NOT_FOUND).',
   examples: [EXAMPLES.NOT_FOUND],
 } as const;
+const MUTATION_ERRORS = [
+  COMMON_ERRORS[0],
+  {
+    ...COMMON_ERRORS[1],
+    examples: [FORBIDDEN_EXAMPLE, EXAMPLES.NOT_RESPONSIBLE],
+  },
+  COMMON_ERRORS[2],
+] as const;
 const INVALID_ID = {
   status: HttpStatus.UNPROCESSABLE_ENTITY,
   description: 'The identifier is not a UUID (VALIDATION_ERROR).',
@@ -97,7 +106,7 @@ const INVALID_QUERY = {
 } as const;
 
 const UPLOAD_ERRORS = [
-  ...COMMON_ERRORS,
+  ...MUTATION_ERRORS,
   ...UPLOAD_LIMIT_ERRORS,
   {
     status: HttpStatus.NOT_FOUND,
@@ -122,6 +131,9 @@ const UPLOAD_ERRORS = [
       EXAMPLES.SCHEMA_UNSUPPORTED,
       EXAMPLES.REPORT_INVALID,
       EXAMPLES.SOURCE_MISMATCH,
+      EXAMPLES.ROSTER_REQUIRED,
+      EXAMPLES.ROSTER_NOT_ALLOWED,
+      EXAMPLES.ROSTER_INVALID,
       EXAMPLES.WINDOW_REQUIRED,
       EXAMPLES.WINDOW_INVALID,
     ],
@@ -146,6 +158,9 @@ const CONFIRM_ERRORS = [
       USAGE_SOURCE_ERROR_EXAMPLES.APPLICATION_RETIRED,
       EXAMPLES.EVENT_TYPE_UNMAPPED,
       EXAMPLES.TRACKING_NOTICE_REQUIRED,
+      EXAMPLES.ROSTER_REQUIRED,
+      EXAMPLES.ROSTER_NOT_ALLOWED,
+      EXAMPLES.ROSTER_INVALID,
       USAGE_SOURCE_ERROR_EXAMPLES.COMMUNICATION_APP,
     ],
   },
@@ -155,6 +170,7 @@ export function importToWire(view: ImportView) {
   return {
     id: view.id,
     sourceId: view.sourceId,
+    rosterImportId: view.rosterImportId,
     format: view.format,
     status: view.status,
     previewVersion: view.previewVersion,
@@ -218,6 +234,7 @@ export class VendorImportController {
       properties: {
         file: { type: 'string', format: 'binary' },
         sourceId: { type: 'string', format: 'uuid' },
+        rosterImportId: { type: 'string', format: 'uuid' },
         coverageFrom: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
         coverageTo: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
       },
@@ -242,6 +259,7 @@ export class VendorImportController {
         await this.imports.upload(actor, {
           sourceId: body.sourceId,
           bytes: file.buffer,
+          ...(body.rosterImportId ? { rosterImportId: body.rosterImportId } : {}),
           ...(body.coverageFrom ? { coverageFrom: body.coverageFrom } : {}),
           ...(body.coverageTo ? { coverageTo: body.coverageTo } : {}),
         }),
@@ -320,7 +338,7 @@ export class VendorImportController {
     description:
       'The holders of the application were told, then the days of the preview that is still current were written, once. The same key again answers the same result with replayed.',
   })
-  @ApiErrorResponses(...COMMON_ERRORS, NOT_FOUND, ...CONFIRM_ERRORS)
+  @ApiErrorResponses(...MUTATION_ERRORS, NOT_FOUND, ...CONFIRM_ERRORS)
   async confirm(
     @CurrentPrincipal() actor: AuthenticatedPrincipal,
     @Param() params: UsageImportIdParamDto,
@@ -354,7 +372,7 @@ export class VendorImportController {
     message: 'USAGE_IMPORT.CANCELLED',
     description: 'Nothing was written and nothing will be; cancelling twice is the same as once.',
   })
-  @ApiErrorResponses(...COMMON_ERRORS, NOT_FOUND, INVALID_ID, {
+  @ApiErrorResponses(...MUTATION_ERRORS, NOT_FOUND, INVALID_ID, {
     status: HttpStatus.CONFLICT,
     description: 'The import was already confirmed (USAGE_IMPORT.NOT_PREVIEW).',
     examples: [EXAMPLES.NOT_PREVIEW],

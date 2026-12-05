@@ -33,6 +33,14 @@ const AUTH_ERRORS = [
   },
   GUARDED_SERVICE_UNAVAILABLE_RESPONSE,
 ] as const;
+const MUTATION_ERRORS = [
+  AUTH_ERRORS[0],
+  {
+    ...AUTH_ERRORS[1],
+    examples: [FORBIDDEN_EXAMPLE, EXAMPLES.NOT_RESPONSIBLE],
+  },
+  AUTH_ERRORS[2],
+] as const;
 const NOT_FOUND = {
   status: HttpStatus.NOT_FOUND,
   description: 'The source does not exist (USAGE_SOURCE.NOT_FOUND).',
@@ -66,6 +74,7 @@ const toWire = (view: SourceView) => ({
   evidenceDirection: view.evidenceDirection,
   capabilities: view.capabilities,
   detectableGroups: view.detectableGroups,
+  rowMeaning: view.rowMeaning,
   limitation: view.limitation,
   canConcludeAbsence: view.canConcludeAbsence,
   createdAt: view.createdAt.toISOString(),
@@ -93,7 +102,7 @@ export class VendorSourceController {
     description:
       'The source with the groups it can detect and the sentence that says what it cannot tell. The activity definition is required.',
   })
-  @ApiErrorResponses(...AUTH_ERRORS, SAVE_ERRORS, {
+  @ApiErrorResponses(...MUTATION_ERRORS, SAVE_ERRORS, {
     status: HttpStatus.CONFLICT,
     description: 'The application already has a source of this name (USAGE_SOURCE.NAME_TAKEN).',
     examples: [EXAMPLES.NAME_TAKEN],
@@ -157,7 +166,7 @@ export class VendorSourceController {
     message: 'USAGE_SOURCE.UPDATED',
     description: 'The source after the change; imports already confirmed are not judged again.',
   })
-  @ApiErrorResponses(...AUTH_ERRORS, NOT_FOUND, SAVE_ERRORS, {
+  @ApiErrorResponses(...MUTATION_ERRORS, NOT_FOUND, SAVE_ERRORS, {
     status: HttpStatus.CONFLICT,
     description:
       'The name is taken (USAGE_SOURCE.NAME_TAKEN), or an import was confirmed and who the source identifies cannot change (USAGE_SOURCE.IN_USE).',

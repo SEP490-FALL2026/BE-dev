@@ -2,12 +2,14 @@ import { z } from 'zod';
 import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
-import { MAX_DETAIL_SOURCES } from './usage-employee.types';
+import { ROW_MEANINGS } from '../vendor-source/vendor-source.types';
+import { MAX_ACTIVE_WINDOWS, MAX_DETAIL_SOURCES } from './usage-employee.types';
 import { DATA_STATUSES, MAX_RANGE_DAYS } from './usage-overview.types';
 
 const days = z.number().int().nonnegative();
 const status = z.enum(DATA_STATUSES);
 const updatedAt = z.iso.datetime().nullable();
+const activeWindow = z.strictObject({ from: responseBusinessDate, to: responseBusinessDate });
 
 const rangeQuery = { from: businessDate.optional(), to: businessDate.optional() };
 
@@ -33,11 +35,13 @@ const softwareLineSchema = z.strictObject({
   activeDays: days,
   coveredDays: days,
   updatedAt,
+  lastActiveWindow: activeWindow.nullable(),
 });
 
 const vendorSourceSchema = z.strictObject({
   sourceId: z.uuid(),
   name: z.string(),
+  rowMeaning: z.enum(ROW_MEANINGS),
   status,
   activeDays: days,
   coveredDays: days,
@@ -75,6 +79,8 @@ const detailSchema = z.strictObject({
   coveredDays: days,
   updatedAt,
   vendorSources: z.array(vendorSourceSchema).max(MAX_DETAIL_SOURCES),
+  lastActiveWindow: activeWindow.nullable(),
+  activeWindows: z.array(activeWindow).max(MAX_ACTIVE_WINDOWS),
   sourcesTruncated: z.boolean(),
   collector: collectorSchema.nullable(),
 });

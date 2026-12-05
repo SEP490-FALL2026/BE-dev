@@ -36,6 +36,7 @@ export interface SeriesRow {
   tool: string | null;
   sourceName: string | null;
   activeDays: number;
+  lastActiveDate: BusinessDate | null;
   coveredDays: number;
   updatedAt: Date | null;
 }
@@ -50,6 +51,7 @@ interface RawRow {
   g_tool: string | null;
   g_name: string | null;
   active_days: number;
+  last_active_date: string | null;
   covered_days: number;
   updated_at: Date | null;
   total: bigint;
@@ -96,8 +98,8 @@ function factsOf(filter: SeriesFilter, flags: { vendorOn: Prisma.Sql; collectorO
     filter.applicationId ? Prisma.sql`AND ${Prisma.raw(column)} = ${filter.applicationId}::uuid` : Prisma.empty;
 
   return Prisma.sql`
-    v_active AS (
-      SELECT e.department_id, d.application_id, d.source_id, NULL::text AS tool, d.activity_date AS day
+    v_observed AS (
+      SELECT e.department_id, d.application_id, d.source_id, NULL::text AS tool, d.activity_date AS day, d.basis
         FROM emp e
         JOIN usage_identity_mappings m ON m.employee_id = e.employee_id AND m.ended_at IS NULL
         JOIN usage_activity_days d ON d.organization_id = m.organization_id AND d.application_id = m.application_id
@@ -115,7 +117,7 @@ function factsOf(filter: SeriesFilter, flags: { vendorOn: Prisma.Sql; collectorO
          AND u.coverage IN ('COVERED', 'PARTIAL') ${applicationCondition('u.application_id')}),
     pairs AS (
       SELECT department_id, application_id FROM entitled
-      UNION SELECT department_id, application_id FROM v_active
+      UNION SELECT department_id, application_id FROM v_observed
       UNION SELECT department_id, application_id FROM c_obs WHERE responses > 0),
     v_cov AS (
       SELECT p.department_id, s.application_id, s.id AS source_id, NULL::text AS tool,
@@ -129,7 +131,7 @@ function factsOf(filter: SeriesFilter, flags: { vendorOn: Prisma.Sql; collectorO
       SELECT o.department_id, o.application_id, o.source_id, o.tool, o.day, o.updated_at
         FROM c_obs o JOIN pairs p ON p.department_id = o.department_id AND p.application_id = o.application_id),
     active AS (
-      SELECT department_id, application_id, source_id, tool, day FROM v_active
+      SELECT department_id, application_id, source_id, tool, day FROM v_observed WHERE basis <> 'ACTIVE_IN_WINDOW'
       UNION ALL SELECT department_id, application_id, source_id, tool, day FROM c_obs WHERE responses > 0),
     covered AS (
       SELECT department_id, application_id, source_id, tool, day, updated_at FROM v_cov
@@ -166,20 +168,21 @@ function seriesSql(filter: SeriesFilter): Prisma.Sql {
     cov AS (SELECT ${columns}, day, updated_at FROM covered),
     grp AS (${groupsOf(filter.grouping, vendorOn, sourceCondition)}),
     active_in AS (
-      SELECT p.start_day, a.g_app, a.g_source, a.g_tool, a.g_dept, count(DISTINCT a.day)::int AS n
+      SELECT p.start_day, a.g_app, a.g_source, a.g_tool, a.g_dept, count(DISTINCT a.day)::int AS n, max(a.day) AS last_active_date
         FROM periods p JOIN act a ON a.day BETWEEN p.start_day AND p.end_day GROUP BY 1, 2, 3, 4, 5),
     covered_in AS (
       SELECT p.start_day, c.g_app, c.g_source, c.g_tool, c.g_dept, count(DISTINCT c.day)::int AS n, max(c.updated_at) AS updated_at
         FROM periods p JOIN cov c ON c.day BETWEEN p.start_day AND p.end_day GROUP BY 1, 2, 3, 4, 5),
     cells AS (
       SELECT p.start_day, p.end_day, p.days, g.g_app, g.g_source, g.g_tool, g.g_dept, g.g_name,
-             coalesce(a.n, 0) AS active_days, coalesce(c.n, 0) AS covered_days, c.updated_at
+             coalesce(a.n, 0) AS active_days, a.last_active_date, coalesce(c.n, 0) AS covered_days, c.updated_at
         FROM periods p
         CROSS JOIN grp g
         LEFT JOIN active_in a ON a.start_day = p.start_day AND ${SAME_GROUP('a', 'g')}
         LEFT JOIN covered_in c ON c.start_day = p.start_day AND ${SAME_GROUP('c', 'g')})
     SELECT to_char(start_day, 'YYYY-MM-DD') AS period_start, to_char(end_day, 'YYYY-MM-DD') AS period_end, days AS period_days,
-           g_dept, g_app, g_source, g_tool, g_name, active_days, covered_days, updated_at, count(*) OVER() AS total
+           g_dept, g_app, g_source, g_tool, g_name, active_days, to_char(last_active_date, 'YYYY-MM-DD') AS last_active_date,
+           covered_days, updated_at, count(*) OVER() AS total
       FROM cells
      ORDER BY start_day, g_dept NULLS FIRST, g_app NULLS FIRST, g_source NULLS FIRST, g_tool NULLS FIRST
      LIMIT ${filter.take} OFFSET ${filter.skip}`;
@@ -210,6 +213,7 @@ export class UsageOverviewRepo {
         tool: row.g_tool,
         sourceName: row.g_name,
         activeDays: row.active_days,
+        lastActiveDate: row.last_active_date,
         coveredDays: row.covered_days,
         updatedAt: row.updated_at,
       })),

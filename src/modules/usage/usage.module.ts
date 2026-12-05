@@ -49,6 +49,7 @@ import { VendorSourceController } from './vendor-source/vendor-source.controller
 import { VendorSourceQueryService } from './vendor-source/vendor-source-query.service';
 import { VendorSourceRepo } from './vendor-source/vendor-source.repo';
 import { VendorSourceService } from './vendor-source/vendor-source.service';
+import { VendorSourceResponsibilityService } from './vendor-source/vendor-source-responsibility.service';
 import { UsageEmployeeController } from './usage-overview/usage-employee.controller';
 import { UsageEmployeeRepo } from './usage-overview/usage-employee.repo';
 import { UsageEmployeeViewService } from './usage-overview/usage-employee-view.service';
@@ -163,6 +164,7 @@ import { VendorImportTemplateListener } from './vendor-import/vendor-import-temp
     UsageOverviewQueryService,
     UsageEmployeeRepo,
     UsageEmployeeViewService,
+    VendorSourceResponsibilityService,
   ],
   // The door to the usage for the rules of wasted seats, and the point they bind to hear a confirmed report.
   exports: [UsageEvidenceApi, UsageOutOfProcessApi, UsageImportListeners],

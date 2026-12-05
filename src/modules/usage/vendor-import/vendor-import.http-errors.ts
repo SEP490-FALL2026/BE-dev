@@ -9,6 +9,7 @@ import {
   UsageImportEventTypeUnmappedError,
   UsageImportFileError,
   UsageImportNotFoundError,
+  UsageImportNotResponsibleError,
   UsageImportPreviewStaleError,
   UsageImportStateError,
   UsageTrackingNoticeRequiredError,
@@ -28,6 +29,11 @@ export function toUsageImportApiException(error: unknown): unknown {
   }
   if (error instanceof UsageImportNotFoundError) {
     return refuse(HttpStatus.NOT_FOUND, 'USAGE_IMPORT.NOT_FOUND', error.message);
+  }
+  if (error instanceof UsageImportNotResponsibleError) {
+    return refuse(HttpStatus.FORBIDDEN, 'USAGE_IMPORT.NOT_RESPONSIBLE', error.message, {
+      responsibleEmployeeId: error.responsibleEmployeeId,
+    });
   }
   if (error instanceof UsageImportStateError)
     return refuse(HttpStatus.CONFLICT, `USAGE_IMPORT.${error.problem}`, error.message);
@@ -59,6 +65,7 @@ const state = (problem: UsageImportStateProblem) =>
 
 export const USAGE_IMPORT_ERROR_EXAMPLES = {
   NOT_FOUND: errorExampleOf(toUsageImportApiException(new UsageImportNotFoundError())),
+  NOT_RESPONSIBLE: errorExampleOf(toUsageImportApiException(new UsageImportNotResponsibleError(null))),
   FILE_REQUIRED: file('FILE_REQUIRED'),
   FILE_EMPTY: file('FILE_EMPTY'),
   FILE_NOT_TEXT: file('FILE_NOT_TEXT'),
@@ -68,6 +75,9 @@ export const USAGE_IMPORT_ERROR_EXAMPLES = {
   SCHEMA_UNSUPPORTED: file('SCHEMA_UNSUPPORTED', { supported: 'saas-sentry.vendor-usage-report/0.1-proposal' }),
   REPORT_INVALID: file('REPORT_INVALID', { path: 'subjects.0.activity' }),
   SOURCE_MISMATCH: file('SOURCE_MISMATCH'),
+  ROSTER_REQUIRED: file('ROSTER_REQUIRED'),
+  ROSTER_NOT_ALLOWED: file('ROSTER_NOT_ALLOWED'),
+  ROSTER_INVALID: file('ROSTER_INVALID', { reason: 'DATE_MISMATCH' }),
   WINDOW_REQUIRED: file('WINDOW_REQUIRED'),
   WINDOW_INVALID: file('WINDOW_INVALID', { reason: 'TOO_LONG', maxDays: 366 }),
   CANCELLED: state('CANCELLED'),

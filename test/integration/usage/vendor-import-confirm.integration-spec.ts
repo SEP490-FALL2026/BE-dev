@@ -319,6 +319,35 @@ describe('the confirmation of a vendor usage report over HTTP (integration, real
   });
 
   describe('FR-4.8 (Q-84): activity with no seat is a finding, never a seat', () => {
+    it('keeps one finding when a member without a seat is later seen using the application', async () => {
+      const { applicationId } = await h.usageApp();
+      const employee = await h.person('MEMBERGAP');
+      const roster = await h.source(applicationId, {
+        template: { columns: { identifier: 'Email' } },
+        capabilities: { memberList: true, lastActivity: false, eventDetail: false },
+      });
+      const report = h.report(['Email'], [['membergap@acme.vn']]);
+      const findings = async () =>
+        (
+          await h.ctx.sql.query<{ first: string; last: string; member_on: string; activity_seen: boolean }>(
+            `SELECT first_activity_date::text AS first, last_activity_date::text AS last, member_on::text, activity_seen
+           FROM usage_no_assignment_findings WHERE employee_id = $1 AND application_id = $2`,
+            [employee, applicationId],
+          )
+        ).rows;
+
+      await h.confirmed(roster.id, report, WINDOW);
+      await h.confirmed(roster.id, report, WINDOW);
+      expect(await findings()).toEqual([
+        { first: WINDOW.coverageTo, last: WINDOW.coverageTo, member_on: WINDOW.coverageTo, activity_seen: false },
+      ]);
+
+      const activity = await h.source(applicationId);
+      await h.confirmed(activity.id, aggregate([['membergap@acme.vn', '2026-08-20']]), WINDOW);
+      expect(await findings()).toEqual([
+        { first: '2026-08-20', last: '2026-08-20', member_on: WINDOW.coverageTo, activity_seen: true },
+      ]);
+    });
     it('opens a finding for a person active with no seat, makes no seat, and closes it when a later report finds a seat that covers the day', async () => {
       const { applicationId, subscriptionId } = await h.usageApp();
       await h.person('E9X');
