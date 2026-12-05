@@ -89,7 +89,7 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
   ],
   budgetLines: {
     ENG: [line('Microsoft 365', 'Business Standard', 9, 420000, 12, '[W8] nhu cầu phòng')],
-    DES: [line('Figma', 'Professional — Full seat', 6, 500000, 12, '[W8] thiết kế')],
+    DES: [line('Figma', 'Professional (Full seat)', 6, 500000, 12, '[W8] thiết kế')],
     FIN: [line('Microsoft 365', 'Business Standard', 2, 420000, 12, '[W8] kế toán')],
     ITO: [line('Jira', 'Standard', 5, 243000, 12, '[W8] vận hành IT')],
   },

@@ -4,7 +4,7 @@
 
 | Nhóm | Ca demo (`AUDIT-PLAN` mục E) | Người đăng nhập | Bản ghi bắt đầu (mã fixture) | Trạng thái sau seed | Ghi chú thao tác demo |
 | --- | --- | --- | --- | --- | --- |
-| MF-1 Happy | MF1-H-001 / H-013 (nhân viên gửi ⟹ trưởng phòng duyệt nhu cầu) | `NV-ENGH` (`cuong.le@`) | `[W8-R06]` (`NV-ENG1 · Figma Professional — Full seat`) | `PENDING` | Trưởng phòng ENG duyệt nhu cầu (kèm đối chiếu chính sách) |
+| MF-1 Happy | MF1-H-001 / H-013 (nhân viên gửi ⟹ trưởng phòng duyệt nhu cầu) | `NV-ENGH` (`cuong.le@`) | `[W8-R06]` (`NV-ENG1 · Figma Professional (Full seat)`) | `PENDING` | Trưởng phòng ENG duyệt nhu cầu (kèm đối chiếu chính sách) |
 | MF-1 Happy | MF1-H-018 (hàng chờ trình lô / kiểm ngân sách) | `NV-ENGH` (`cuong.le@`) | `[W8-R14]` (`NV-ENG1 · Jira Standard`) | `AWAITING_SPEND_SUBMISSION` | Trưởng phòng ENG trình lô sang Người duyệt chi |
 | MF-1 Happy | MF1-H-021 (Người duyệt chi duyệt chi) | `NV-CEO` (`an.nguyen@`) | `[W8-R22]` (`NV-ENG3 · Google Workspace Business Standard`) | `AWAITING_SPEND_DECISION` | CEO duyệt chi (kèm xác nhận đối chiếu X3) |
 | MF-1 Happy | MF1-H-032 / H-033 (IT cấp K2 từ kho & K1 mua mới + tệp bằng chứng) | `NV-ITA1` (`quan.ly@`) | `[W8-R24]` (K2 M365), `[W8-R25]` (K1 ChatGPT Plus) | `AWAITING_EXECUTION` | IT nhận việc, tải tệp bằng chứng và hoàn tất cấp |

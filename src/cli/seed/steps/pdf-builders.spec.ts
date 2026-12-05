@@ -39,14 +39,14 @@ describe('pdf-builders (Vietnamese VAT invoice + Unicode text layer)', () => {
       netAmount: '8125000',
       items: [
         {
-          description: 'Claude — Team — Standard',
+          description: 'Claude — Team (Standard)',
           period: '2026-11',
           quantity: 3,
           unitPrice: '625000',
           amount: '1875000',
         },
         {
-          description: 'Claude — Team — Premium',
+          description: 'Claude — Team (Premium)',
           period: '2026-11',
           quantity: 2,
           unitPrice: '3125000',
@@ -56,8 +56,8 @@ describe('pdf-builders (Vietnamese VAT invoice + Unicode text layer)', () => {
     });
 
     const text = extractPdfText(pdf.bytes);
-    expect(text).toContain('Claude — Team — Standard');
-    expect(text).toContain('Claude — Team — Premium');
+    expect(text).toContain('Claude — Team (Standard)');
+    expect(text).toContain('Claude — Team (Premium)');
     expect(text).toContain('1.875.000');
     expect(text).toContain('6.250.000');
     expect(text).toContain('8.125.000');

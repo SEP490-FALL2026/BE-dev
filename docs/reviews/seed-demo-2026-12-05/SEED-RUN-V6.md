@@ -86,14 +86,14 @@
 | Microsoft 365 | `Office Home & Business 2024` | `Office Home & Business 2024` | K4 / Mua một lần | 3.500.000 → **6.250.000** ($249,99) | https://www.microsoft.com/en-us/microsoft-365/p/office-home-business-2024/cfq7ttc0pbm7 |
 | Microsoft 365 | `Visio Standard 2024` | `Visio Standard 2024` | K4 / Mua một lần | 2.900.000 → **9.750.000** ($389,99) | https://www.microsoft.com/en-us/microsoft-365/p/visio-standard-2024/cfq7ttc0pbmb |
 | Google Workspace | `Business Standard` | `Business Standard` | K2 / Tháng | 420.000 (giữ) | https://workspace.google.com/pricing |
-| Figma | `Professional` (1 dòng) | **`Professional — Full seat`** (dòng 1) + **`Professional — Dev seat`** (dòng 2) | K2 / Tháng | 500.000 (8 Full) + **375.000** (1 Dev) | https://www.figma.com/pricing/ |
+| Figma | `Professional` (1 dòng) | **`Professional (Full seat)`** (dòng 1) + **`Professional (Dev seat)`** (dòng 2) | K2 / Tháng | 500.000 (8 Full) + **375.000** (1 Dev) | https://www.figma.com/pricing/ |
 | Canva | `Teams` | **`Business`** | K2 / Tháng | 625.000 ($25) | https://www.canva.com/pricing/ |
 | GitHub | `Team` | `Team` | K2 / Tháng | 100.000 ($4) | https://github.com/pricing |
 | Jira | `Standard` | `Standard` | K2 / Tháng | 243.000 ($9,70) | https://www.atlassian.com/software/jira/pricing |
 | ChatGPT | `Business` | `Business` | K2 / Tháng | 625.000 ($25) | https://openai.com/chatgpt/pricing/ |
 | ChatGPT | `Plus` | `Plus` | K1 / Tháng | 500.000 ($20) | https://openai.com/chatgpt/pricing/ |
-| Claude | `Team Standard` | **`Team — Standard`** | K2 / Tháng | 625.000 ($25) | https://claude.com/pricing |
-| Claude | `Team Premium` | **`Team — Premium`** | K2 / Tháng | 3.125.000 ($125) | https://claude.com/pricing |
+| Claude | `Team Standard` | **`Team (Standard)`** | K2 / Tháng | 625.000 ($25) | https://claude.com/pricing |
+| Claude | `Team Premium` | **`Team (Premium)`** | K2 / Tháng | 3.125.000 ($125) | https://claude.com/pricing |
 | Claude | `Claude Code` | **`Pro`** | K1 / Tháng | 500.000 ($20) | https://claude.com/pricing |
 | Google Antigravity | `Google AI Pro` | `Google AI Pro` | K1 / Tháng | 500.000 ($19,99) | https://one.google.com/about/google-ai-plans/ |
 

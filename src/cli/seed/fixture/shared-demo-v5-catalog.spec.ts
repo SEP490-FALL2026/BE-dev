@@ -163,7 +163,9 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
     const readme = readFileSync(join(__dirname, 'shared-demo-v5/README.md'), 'utf8');
     const rows = readme
       .split(/\r?\n/)
-      .filter((line) => line.startsWith('| ') && line.includes(' · ') && !line.includes('Ứng dụng · Gói'))
+      .filter(
+        (line) => line.startsWith('| ') && line.split('|')[1]?.includes(' · ') && !line.includes('Ứng dụng · Gói'),
+      )
       .map((line) =>
         line
           .split('|')
@@ -174,9 +176,11 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
       rows.map((cells) => [
         cells[0],
         {
-          billingPeriod: cells[2],
-          url: cells[7],
-          accessedOn: cells[8],
+          tier: cells[1],
+          seatType: cells[2],
+          billingPeriod: cells[4],
+          url: cells[9],
+          accessedOn: cells[10],
         },
       ]),
     );
@@ -213,8 +217,22 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
     }
   });
 
-  it('VD-17: keeps every multi-line K2 subscription within a single tier (<Tier> — <SeatType>) and listed in README', () => {
+  it('VD-17: keeps every multi-line K2 subscription within a single README Tier and listed in README', () => {
     const readme = readFileSync(join(__dirname, 'shared-demo-v5/README.md'), 'utf8');
+    const byLabel = new Map(
+      readme
+        .split(/\r?\n/)
+        .filter(
+          (line) => line.startsWith('| ') && line.split('|')[1]?.includes(' · ') && !line.includes('Ứng dụng · Gói'),
+        )
+        .map((line) => {
+          const cells = line
+            .split('|')
+            .slice(1, -1)
+            .map((cell) => cell.trim());
+          return [cells[0], { tier: cells[1], seatType: cells[2] }] as const;
+        }),
+    );
     const multiLine = C.subscriptions.filter((sub) => (sub.lines?.length ?? 0) >= 2);
     expect(multiLine.length).toBeGreaterThanOrEqual(2);
     for (const sub of multiLine) {
@@ -222,22 +240,42 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
       for (const line of sub.lines!) {
         const app = live().find((a) => a.plans.some((p) => p.key === line.plan))!;
         const plan = app.plans.find((p) => p.key === line.plan)!;
-        const parts = plan.name.split(' — ');
-        expect(parts).toHaveLength(2);
-        expect(parts[0].trim().length).toBeGreaterThan(0);
-        expect(parts[1].trim().length).toBeGreaterThan(0);
-        tiers.add(parts[0].trim());
-        expect(readme).toContain(`| ${app.name} · ${plan.name} |`);
+        const row = byLabel.get(`${app.name} · ${plan.name}`);
+        expect(row).toBeDefined();
+        tiers.add(row!.tier);
       }
       expect(tiers.size).toBe(1);
     }
   });
 
-  it('VD-18: uses full <Tier> — <SeatType> naming for every plan belonging to a multi-seat-type tier', () => {
-    const multiSeatApps = new Set(['claude', 'figma']);
-    for (const app of live().filter((a) => multiSeatApps.has(a.key))) {
-      for (const plan of app.plans.filter((p) => p.provisioningType === 'K2')) {
-        expect(plan.name).toMatch(/^[^—]+\s—\s[^—]+$/);
+  it('VD-18: uses <Tier> (<SeatType>) naming for every K2 plan whose tier has > 1 seat type in README', () => {
+    const readme = readFileSync(join(__dirname, 'shared-demo-v5/README.md'), 'utf8');
+    const rows = readme
+      .split(/\r?\n/)
+      .filter(
+        (line) => line.startsWith('| ') && line.split('|')[1]?.includes(' · ') && !line.includes('Ứng dụng · Gói'),
+      )
+      .map((line) =>
+        line
+          .split('|')
+          .slice(1, -1)
+          .map((cell) => cell.trim()),
+      );
+    const multiSeatTiers = new Map<string, number>();
+    for (const cells of rows) {
+      if (cells[2] !== '—') {
+        const key = `${cells[0].split(' · ')[0]}::${cells[1]}`;
+        multiSeatTiers.set(key, (multiSeatTiers.get(key) ?? 0) + 1);
+      }
+    }
+    for (const cells of rows) {
+      const [appName, expectedPlanName] = cells[0].split(' · ');
+      const tier = cells[1];
+      const seatType = cells[2];
+      if ((multiSeatTiers.get(`${appName}::${tier}`) ?? 0) > 1) {
+        expect(expectedPlanName).toBe(`${tier} (${seatType})`);
+        const app = live().find((a) => a.name === appName)!;
+        expect(app.plans.some((p) => p.name === `${tier} (${seatType})`)).toBe(true);
       }
     }
   });

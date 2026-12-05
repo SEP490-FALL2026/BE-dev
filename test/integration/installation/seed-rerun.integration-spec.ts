@@ -654,8 +654,8 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       expect(new Set(lines.map((l) => l.workspace_id)).size).toBe(1);
       expect(lines[0].price).not.toBe(lines[1].price);
       expect(hasTwoLineInvoice).toBe(true);
-      expect(pdfText).toContain('Team — Standard');
-      expect(pdfText).toContain('Team — Premium');
+      expect(pdfText).toContain('Team (Standard)');
+      expect(pdfText).toContain('Team (Premium)');
     });
 
     it('VD-13: verifies every DB plan with a subscription or assignment exists in README official pricing table with URL, access date, and billing period', async () => {

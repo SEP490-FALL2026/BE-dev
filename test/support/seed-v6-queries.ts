@@ -89,19 +89,25 @@ export async function queryVd12Ceilings(ctx: HttpTestApp, getJson: GetJson, year
   return results;
 }
 
-export async function queryVd13PricingCheck(ctx: HttpTestApp) {
+function parseReadmePricingRows() {
   const readme = readFileSync(join(__dirname, '../../src/cli/seed/fixture/shared-demo-v5/README.md'), 'utf8');
-  const rows = readme
+  return readme
     .split(/\r?\n/)
-    .filter((line) => line.startsWith('| ') && line.includes(' · ') && !line.includes('Ứng dụng · Gói'))
+    .filter((line) => line.startsWith('| ') && line.split('|')[1]?.includes(' · ') && !line.includes('Ứng dụng · Gói'))
     .map((line) =>
       line
         .split('|')
         .slice(1, -1)
         .map((cell) => cell.trim()),
     );
+}
+
+export async function queryVd13PricingCheck(ctx: HttpTestApp) {
   const byLabel = new Map(
-    rows.map((cells) => [cells[0], { billingPeriod: cells[2], url: cells[7], accessedOn: cells[8] }]),
+    parseReadmePricingRows().map((cells) => [
+      cells[0],
+      { billingPeriod: cells[4], url: cells[9], accessedOn: cells[10] },
+    ]),
   );
   const { rows: usedPlans } = await ctx.sql.query<{ app_name: string; plan_name: string }>(
     `SELECT DISTINCT a.name AS app_name, p.name AS plan_name
@@ -350,14 +356,11 @@ export async function queryVd7ClaudeTeam(ctx: HttpTestApp, seedStorage: SeedStor
 
 export async function queryVd1718TierNaming(ctx: HttpTestApp): Promise<string[]> {
   const issues: string[] = [];
-  const readme = readFileSync(join(__dirname, '../../src/cli/seed/fixture/shared-demo-v5/README.md'), 'utf8');
-  const tableRows = readme
-    .split(/\r?\n/)
-    .filter((line) => line.startsWith('| ') && line.split('|')[1]?.includes(' · ') && !line.includes('Ứng dụng · Gói'))
-    .map((line) => line.split('|')[1].trim());
+  const parsed = parseReadmePricingRows();
+  const byLabel = new Map(parsed.map((c) => [c[0], { tier: c[1], seatType: c[2] }]));
   const readmeCounts = new Map<string, number>();
-  for (const label of tableRows) {
-    const app = label.split(' · ')[0];
+  for (const c of parsed) {
+    const app = c[0].split(' · ')[0];
     readmeCounts.set(app, (readmeCounts.get(app) ?? 0) + 1);
   }
   const { rows: dbCounts } = await ctx.sql.query<{ name: string; n: number }>(
@@ -380,14 +383,14 @@ export async function queryVd1718TierNaming(ctx: HttpTestApp): Promise<string[]>
   for (const sub of multiSubs) {
     const tiers = new Set<string>();
     for (const planName of sub.plan_names) {
-      const parts = planName.split(' — ');
-      if (parts.length !== 2 || !parts[0].trim() || !parts[1].trim()) {
-        issues.push(`bad multi-line name ${sub.app_name} · ${planName}`);
-      } else {
-        tiers.add(parts[0].trim());
-      }
-      if (!tableRows.includes(`${sub.app_name} · ${planName}`)) {
+      const entry = byLabel.get(`${sub.app_name} · ${planName}`);
+      if (!entry) {
         issues.push(`missing in README: ${sub.app_name} · ${planName}`);
+      } else {
+        tiers.add(entry.tier);
+        if (entry.seatType !== '—' && planName !== `${entry.tier} (${entry.seatType})`) {
+          issues.push(`bad seat-type name: ${sub.app_name} · ${planName}`);
+        }
       }
     }
     if (tiers.size !== 1) issues.push(`mixed tiers in ${sub.app_name}: ${[...tiers].join(',')}`);

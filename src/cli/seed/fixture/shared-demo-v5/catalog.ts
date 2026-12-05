@@ -27,11 +27,11 @@ const APPLICATIONS: DemoApplication[] = [
     k2('gws-business-standard', 'Business Standard'),
   ]), // P04
   app('figma', 'Figma', 'Figma', 'Thiết kế & sáng tạo', [
-    k2('figma-professional', 'Professional — Full seat', {
+    k2('figma-professional', 'Professional (Full seat)', {
       dataLossOnRemoval: true,
       revocationNote: 'Chuyển quyền sở hữu các tệp thiết kế cá nhân sang thư mục của phòng trước khi gỡ.',
     }),
-    k2('figma-professional-dev', 'Professional — Dev seat'),
+    k2('figma-professional-dev', 'Professional (Dev seat)'),
   ]), // P05
   app('canva', 'Canva', 'Canva', 'Thiết kế & sáng tạo', [k2('canva-teams', 'Business')]), // P06
   app('github', 'GitHub', 'GitHub', 'Lập trình & kỹ thuật', [k2('github-team', 'Team')], 'HIGH'), // P07
@@ -54,8 +54,8 @@ const APPLICATIONS: DemoApplication[] = [
     'Anthropic',
     'Trợ lý AI',
     [
-      k2('claude-team-standard', 'Team — Standard'),
-      k2('claude-team-premium', 'Team — Premium'),
+      k2('claude-team-standard', 'Team (Standard)'),
+      k2('claude-team-premium', 'Team (Premium)'),
       {
         key: 'claude-code',
         name: 'Pro',
