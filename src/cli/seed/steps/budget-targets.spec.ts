@@ -288,10 +288,10 @@ describe('the rules the copy of the policy stands for', () => {
 
 describe('the budget of next year of a department (FIX-1 A, VD-2: all active K1+K2 seats at D0 + 10%)', () => {
   it.each([
-    ['ENG', 85_248_000, 93_773_000],
-    ['DES', 52_080_000, 57_288_000],
-    ['FIN', 48_576_000, 53_434_000],
-    ['ITO', 59_232_000, 65_156_000],
+    ['ENG', 81_564_000, 89_721_000],
+    ['DES', 49_512_000, 54_464_000],
+    ['FIN', 44_352_000, 48_788_000],
+    ['ITO', 54_636_000, 60_100_000],
   ])('VD-2: counts all active K1+K2 seats at D0 for %s (annual=%i, proposed=%i)', (department, annual, proposed) => {
     expect(nextYearBaselineAmount(F, department)).toBe(annual);
     expect(nextYearProposedAmount(F, department)).toBe(proposed);

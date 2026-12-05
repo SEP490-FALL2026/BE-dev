@@ -38,9 +38,9 @@ const CHATGPT_TOKENS: DemoUsageSource['rows'][] = [
  * - Figma (activity log, an event on each line; assumption: the log is the full log of the workspace, a person with no event in the window did nothing):
  *   G4 FINH 95 days (Action, reclaimed with 7 days of grace); FIN1·Figma (a seat 5 days old) and CEO·Figma (the file names an identity nobody could tie)
  *   give nothing.
- * - Adobe (a roster): who is a member, nothing of use, so only G1/G2. GitHub (a roster exported 10 days ago): the source is stale, its seats are left out of
+ * - GitHub (a roster exported 10 days ago): the source is stale, its seats are left out of
  *   the rules. ChatGPT pairs Members with Tokens Leaderboard reports for four windows; Tokens including Chat remains unverified.
- * - Canva (Teams) has no report by person: no source. Slack and Zoom take none (`USAGE_SOURCE.COMMUNICATION_APP`).
+ * - Canva (Teams) has no report by person: no source. Google Workspace and Claude Team take none.
  */
 const source = (
   key: string,

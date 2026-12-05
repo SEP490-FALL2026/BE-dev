@@ -82,14 +82,14 @@
 
 | Ứng dụng | Tên gói cũ (v6) | Tên gói mới (FIX-1) | Kiểu / Kỳ | Giá cũ → Giá mới (VND) | URL chính hãng |
 | --- | --- | --- | --- | --- | --- |
-| Microsoft 365 | `Business Standard` | `Business Standard` | K2 / Tháng | 420.000 (giữ) | https://www.microsoft.com/en-us/microsoft-365/business/compare-all-microsoft-365-business-products |
+| Microsoft 365 | `Business Standard` | `Business Standard` | K2 / Tháng | 420.000 → **313.000** ($12,50, FIX-2) | https://www.microsoft.com/en-us/microsoft-365/business/microsoft-365-business-standard |
 | Microsoft 365 | `Office Home & Business 2024` | `Office Home & Business 2024` | K4 / Mua một lần | 3.500.000 → **6.250.000** ($249,99) | https://www.microsoft.com/en-us/microsoft-365/p/office-home-business-2024/cfq7ttc0pbm7 |
-| Microsoft 365 | `Visio Standard 2024` | `Visio Standard 2024` | K4 / Mua một lần | 2.900.000 → **9.750.000** ($389,99) | https://www.microsoft.com/en-us/microsoft-365/p/visio-standard-2024/cfq7ttc0pbmb |
+| Microsoft 365 | `Visio Standard 2024` | `Visio Standard 2024` | K4 / Mua một lần | 2.900.000 → ~~9.750.000~~ → **7.750.000** ($309,99 giá US, FIX-2) | https://www.microsoft.com/en-us/microsoft-365/visio/visio-plans-and-pricing-one-time-purchase |
 | Google Workspace | `Business Standard` | `Business Standard` | K2 / Tháng | 420.000 (giữ) | https://workspace.google.com/pricing |
 | Figma | `Professional` (1 dòng) | **`Professional (Full seat)`** (dòng 1) + **`Professional (Dev seat)`** (dòng 2) | K2 / Tháng | 500.000 (8 Full) + **375.000** (1 Dev) | https://www.figma.com/pricing/ |
 | Canva | `Teams` | **`Business`** | K2 / Tháng | 625.000 ($25) | https://www.canva.com/pricing/ |
 | GitHub | `Team` | `Team` | K2 / Tháng | 100.000 ($4) | https://github.com/pricing |
-| Jira | `Standard` | `Standard` | K2 / Tháng | 243.000 ($9,70) | https://www.atlassian.com/software/jira/pricing |
+| Jira | `Standard` | `Standard` | K2 / Tháng | 243.000 → **212.000** ($8,48, FIX-2) | https://www.atlassian.com/software/jira/pricing |
 | ChatGPT | `Business` | `Business` | K2 / Tháng | 625.000 ($25) | https://openai.com/chatgpt/pricing/ |
 | ChatGPT | `Plus` | `Plus` | K1 / Tháng | 500.000 ($20) | https://openai.com/chatgpt/pricing/ |
 | Claude | `Team Standard` | **`Team (Standard)`** | K2 / Tháng | 625.000 ($25) | https://claude.com/pricing |
@@ -104,3 +104,35 @@
 - `test/integration/installation/seed-rerun.integration-spec.ts`: **18/18 tests PASS** (VD-1..VD-16) + VD-17/VD-18 bổ sung ở bản 3 (kiểm trên CI).
 - Đột biến `MUT-7`..`MUT-14`: **8/8 KILLED**.
 - Quyết định `D-v6-fix-1`: `createHttpTestApp` dùng đồng hồ hệ thống thực (không có `FlowClock` giả ngày như `FlowWorld`), nên VD-15 kiểm toàn bộ mốc đang mở ở cả spec fixture (4 ngày mẫu có cuối tuần) và SQL DB trong integration (`< D0` hoặc `≥ addWorkingDays(D0, 3)`), thay vì tiến đồng hồ chạy sweep D0+2. Cách đảo: nếu sau này `HttpTestApp` hỗ trợ `Clock`, gọi thêm sweep ở D0+2 trong `seed-rerun.integration-spec.ts`.
+
+## 5. FIX-2 (06/12/2026): giá đúng nguồn chính hãng, README, Trần và Dự phòng kho
+
+### 5.1. Ba giá sửa (tỷ giá 25.000 đ/USD, làm tròn nghìn đồng; ngày truy cập 2026-12-06)
+
+| Gói | Giá cũ (VND) | Giá mới (VND) | Nguồn | Kỳ tính tiền |
+| --- | ---: | ---: | --- | --- |
+| Microsoft 365 · Business Standard | 420.000 ($16,80, không có trên trang Microsoft) | **313.000** ($12,50/người/tháng) | https://www.microsoft.com/en-us/microsoft-365/business/microsoft-365-business-standard | giá cam kết năm theo kết quả tìm kiếm ngày 06/12/2026 (trang không trả lời khi đọc trực tiếp); thuê bao seed giữ kiểu tháng |
+| Jira · Standard | 243.000 ($9,70) | **212.000** ($8,48/người/tháng) | https://www.atlassian.com/software/jira/pricing | trang ghi $8,48 per user / month, có công tắc Monthly/Annually (không nói rõ số theo kỳ nào); thuê bao seed theo tháng |
+| Microsoft 365 · Visio Standard 2024 | 9.750.000 ($389,99, giá store vùng khác) | **7.750.000** ($309,99) | https://www.microsoft.com/en-us/microsoft-365/visio/visio-plans-and-pricing-one-time-purchase | mua một lần (một PC), khớp lô K4 |
+
+Đơn giá in trên hóa đơn đổi theo: W8-INV-01 và W9-INV-11 (M365 12 ghế) đơn giá 313.000, net 3.756.000, thuế 10 % 375.600, tổng 4.131.600; W8-INV-03 (lô Visio, 3 khóa) tính từ đơn giá lô 7.750.000. W8-INV-02 (Jira, đọc bằng euro) giữ nguyên vì là ca bộ đọc tiền tệ lạ.
+
+### 5.2. Đề xuất Y+1 (VD-2, tự tính lại từ ghế đang giữ × giá mới + 10 %)
+
+| Cost Center | Σ ghế (VND/năm) | Σ × 1,1 | Base Y+1 (`ceil` nghìn) | Dự phòng Y+1 | Base cũ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `CC-ENG` | 81.564.000 | 89.720.400 | **89.721.000** | 6.280.470 (7%) | 93.773.000 |
+| `CC-DES` | 49.512.000 | 54.463.200 | **54.464.000** | 5.446.400 (10%) | 57.288.000 |
+| `CC-FIN` | 44.352.000 | 48.787.200 | **48.788.000** | 4.878.800 (10%) | 53.434.000 |
+| `CC-ITO` | 54.636.000 | 60.099.600 | **60.100.000** | 0 (0%) | 65.156.000 |
+
+### 5.3. Trần năm và Dự phòng kho (công thức mục 1.B của FIX-1)
+
+| Năm | Tổng phân bổ phòng | Dự phòng kho (cũ → mới) | Trần (cũ → mới) | Dự phòng kho / Trần |
+| --- | ---: | ---: | ---: | --- |
+| 2026 (D0) | 134.465.200 (cũ 138.284.910) | 33.000.000 → **32.000.000** | 197.000.000 → **192.000.000** | 16,67 % (≤ 25 %) |
+| 2027 (Y+1) | 269.678.670 (cũ 287.287.310) | 29.000.000 → **27.000.000** | 364.000.000 → **342.000.000** | 7,89 % (= 8 % làm tròn xuống triệu, ≤ 10 %) |
+
+Trần D0 = làm tròn lên triệu của (134.465.200 + 32.000.000) × 1,15 = 191.434.980 → 192.000.000; Trần Y+1 = làm tròn lên triệu của (269.678.670 + 27.000.000) × 1,15 = 341.180.471 → 342.000.000.
+
+Kho D0 đã tiêu (`sharedPoolUnallocated`): bản FIX-1 đo 29.761.355 với Dự phòng kho 33.000.000 (90,19 %). Giá mới giảm phần ghế trống của M365 và Jira nên số kho đã tiêu ước giảm khoảng 1 triệu; Dự phòng kho 32.000.000 đặt để tỷ lệ vẫn quanh 90 % (khoảng 85–95 % chịu được sai số ± 2 triệu). Số thật chỉ đo được khi chạy VD-12 trên CI (không có DB test cục bộ), kết quả ghi ở log FIX-2.

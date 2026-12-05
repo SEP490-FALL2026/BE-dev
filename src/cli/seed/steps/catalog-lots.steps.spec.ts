@@ -60,7 +60,7 @@ describe('the body of a lot the dataset declares (W3-28)', () => {
       planId: 'plan-1',
       purchasedOn: '2026-10-08',
       licenseCount: 3,
-      unitPrice: { amount: '9750000', currency: 'VND' },
+      unitPrice: { amount: '7750000', currency: 'VND' },
       purpose: 'STOCK',
     });
     expect(lotBody(ctx, lot('m365-office-stock'), 'plan-2')).toMatchObject({
@@ -110,7 +110,7 @@ describe('catalog.lots', () => {
       responsible: 'NV-ITA1',
     };
     const { ctx, calls, outcome } = run(
-      { 'm365-visio-2024': [{ id: 'lot-first', licenseCount: 3, amount: '9750000.00' }] },
+      { 'm365-visio-2024': [{ id: 'lot-first', licenseCount: 3, amount: '7750000.00' }] },
       'apply',
       { ...SHARED_DEMO_V5, lots: [...SHARED_DEMO_V5.lots, second] },
     );

@@ -21,15 +21,15 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
   // trả `NO_PROFILE` với số thuế ước tính bằng 0 (Owner 03/12/2026, thay một phần `QĐ-60b`); kiểm tra ngân sách và khoản cam kết vẫn theo giá chưa thuế (`QĐ-97d`); Finance ghi dòng thuế theo chứng từ khi xác nhận hóa đơn.
   taxProfiles: [],
   cycle: {
-    annualCeiling: '190000000',
-    sharedPoolReserve: '33000000',
+    annualCeiling: '192000000',
+    sharedPoolReserve: '32000000',
     submissionOffsetDays: 0,
     decisionOffsetDays: 10,
     open: true,
   },
   nextCycle: {
-    annualCeiling: '364000000',
-    sharedPoolReserve: '29000000',
+    annualCeiling: '342000000',
+    sharedPoolReserve: '27000000',
     submissionOffsetDays: 0,
     decisionOffsetDays: 45,
     open: true,
@@ -88,9 +88,9 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
     },
   ],
   budgetLines: {
-    ENG: [line('Microsoft 365', 'Business Standard', 9, 420000, 12, '[W8] nhu cầu phòng')],
+    ENG: [line('Microsoft 365', 'Business Standard', 9, 313000, 12, '[W8] nhu cầu phòng')],
     DES: [line('Figma', 'Professional (Full seat)', 6, 500000, 12, '[W8] thiết kế')],
-    FIN: [line('Microsoft 365', 'Business Standard', 2, 420000, 12, '[W8] kế toán')],
-    ITO: [line('Jira', 'Standard', 5, 243000, 12, '[W8] vận hành IT')],
+    FIN: [line('Microsoft 365', 'Business Standard', 2, 313000, 12, '[W8] kế toán')],
+    ITO: [line('Jira', 'Standard', 5, 212000, 12, '[W8] vận hành IT')],
   },
 };

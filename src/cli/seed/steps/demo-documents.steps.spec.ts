@@ -100,12 +100,12 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
     expect(invoiceBody(context(), by('W8-INV-01'), 'doc')).toMatchObject({
       link: { subscriptionId: 'subscription-m365' },
       quantity: 12,
-      netAmount: { amount: String(12 * 420000) },
+      netAmount: { amount: String(12 * 313000) },
     });
     expect(invoiceBody(context(), by('W8-INV-03'), 'doc')).toMatchObject({
       link: { licenseLotId: 'lot-m365-visio-stock' },
       quantity: 3,
-      netAmount: { amount: String(3 * 9750000) },
+      netAmount: { amount: String(3 * 7750000) },
     });
     expect(invoiceBody(context(), by('W8-INV-09'), 'doc')).toMatchObject({
       link: { requestId: 'request-R39' },
@@ -113,7 +113,7 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
     });
     expect(invoiceBody(context(), by('W9-INV-11'), 'doc')).toMatchObject({
       link: { subscriptionId: 'subscription-m365' },
-      nonDeductibleTax: { amount: '504000' },
+      nonDeductibleTax: { amount: '375600' },
     });
     expect(invoiceBody(context(), by('W9-INV-12'), 'doc')).toMatchObject({
       link: { subscriptionId: 'subscription-github' },

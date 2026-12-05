@@ -73,10 +73,10 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
 
   it('puts the seat price of each subscription in dong (list price × 25.000 đ/USD)', () => {
     const price = (plan: string) => C.subscriptions.find((s) => s.plan === plan)!.unitPrice!.amount;
-    expect(price('m365-business-standard')).toBe('420000');
+    expect(price('m365-business-standard')).toBe('313000');
     expect(price('canva-teams')).toBe('625000');
     expect(price('github-team')).toBe('100000');
-    expect(price('jira-standard')).toBe('243000');
+    expect(price('jira-standard')).toBe('212000');
     expect(price('chatgpt-team')).toBe('625000');
     const figmaSub = C.subscriptions.find((s) => s.key === 'figma')!;
     expect(figmaSub.lines).toEqual([

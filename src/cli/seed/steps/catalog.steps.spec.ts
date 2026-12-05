@@ -110,11 +110,11 @@ describe('the body of a subscription the dataset declares', () => {
     });
   });
 
-  it('writes the price in dong for monthly (Jira 243k, QĐ-119e) and annual plans', () => {
+  it('writes the price in dong for monthly (Jira 212k, QĐ-119e) and annual plans', () => {
     const jira = subscriptionBody(ctx, subscription('jira'), 'plan-1');
     expect(jira).toMatchObject({
-      monthlyUnitPrice: { amount: '243000', currency: 'VND' },
-      unitPrice: { amount: '243000', currency: 'VND' },
+      monthlyUnitPrice: { amount: '212000', currency: 'VND' },
+      unitPrice: { amount: '212000', currency: 'VND' },
     });
     expect(jira).not.toHaveProperty('originalPrice');
     const original = subscriptionBody(ctx, subscription('github'), 'plan-1');
@@ -335,7 +335,7 @@ describe('the body of a plan the dataset declares', () => {
       referencePrice: { amount: '625000', currency: 'VND' },
     });
     expect(planBody('app-1', plan('m365-visio-2024'))).toMatchObject({
-      referencePrice: { amount: '9750000', currency: 'VND' },
+      referencePrice: { amount: '7750000', currency: 'VND' },
     });
   });
 

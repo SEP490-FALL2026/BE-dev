@@ -21,7 +21,7 @@ const APPLICATIONS: DemoApplication[] = [
   app('m365', 'Microsoft 365', 'Microsoft', 'Văn phòng & cộng tác', [
     k2('m365-business-standard', 'Business Standard'), // P01
     k4('m365-office-2024', 'Office Home & Business 2024', { keyBinding: 'DEVICE_KEY', referencePrice: '6250000' }), // P02 ($249.99)
-    k4('m365-visio-2024', 'Visio Standard 2024', { keyBinding: 'ACCOUNT', referencePrice: '9750000' }), // P03 ($389.99)
+    k4('m365-visio-2024', 'Visio Standard 2024', { keyBinding: 'ACCOUNT', referencePrice: '7750000' }), // P03 ($309.99, US store)
   ]),
   app('google-workspace', 'Google Workspace', 'Google', 'Văn phòng & cộng tác', [
     k2('gws-business-standard', 'Business Standard'),
@@ -104,7 +104,7 @@ const APPLICATIONS: DemoApplication[] = [
 export const RETIRED_APPLICATIONS_V5: readonly string[] = ['skype'];
 
 const SUBSCRIPTIONS: DemoSubscription[] = [
-  { ...monthly('m365', 'm365-business-standard', '420000', 'NV-ITA1', 3), renewalInDays: 20 },
+  { ...monthly('m365', 'm365-business-standard', '313000', 'NV-ITA1', 3), renewalInDays: 20 },
   { ...monthly('google-workspace', 'gws-business-standard', '420000', 'NV-ITA3', 5), renewalInDays: 20 },
   {
     key: 'figma',
@@ -127,7 +127,7 @@ const SUBSCRIPTIONS: DemoSubscription[] = [
     originalPrice: { amount: '4.00', currency: 'USD' },
     renewalInDays: 5,
   },
-  { ...monthly('jira', 'jira-standard', '243000', 'NV-ITA1', 3), renewalInDays: 20 },
+  { ...monthly('jira', 'jira-standard', '212000', 'NV-ITA1', 3), renewalInDays: 20 },
   { ...monthly('chatgpt', 'chatgpt-team', '625000', 'NV-ITA1', 2), renewalInDays: 20 },
   {
     key: 'claude',
@@ -158,7 +158,7 @@ const LOTS: DemoLot[] = [
     key: 'm365-visio-stock',
     plan: 'm365-visio-2024',
     licenseCount: 3,
-    unitPrice: { amount: '9750000', currency: 'VND' },
+    unitPrice: { amount: '7750000', currency: 'VND' },
     purpose: 'STOCK',
     purchasedDaysAgo: 40,
     responsible: 'NV-ITA1',

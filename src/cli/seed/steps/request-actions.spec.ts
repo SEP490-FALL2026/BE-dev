@@ -225,7 +225,7 @@ describe('finding the request of a scenario whose requester can no longer sign i
           planId: 'plan-visio',
           purchasedOn: '2026-11-17',
           licenseCount: 1,
-          unitPrice: { amount: '9750000', currency: 'VND' },
+          unitPrice: { amount: '7750000', currency: 'VND' },
           purpose: 'REQUEST',
           requestId: 'req-k4',
         },

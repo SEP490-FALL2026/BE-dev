@@ -6,9 +6,9 @@ const seat = (subscription: string, holders: string[], extra: Partial<DemoSeat> 
 /*
  * The seats the baseline files put in the shared pool before the dataset starts (SEED-TABLE §2 "Giữ", §3.10). Bought = these rows plus the
  * seats still free (`freeAfterBaseline` of the subscription); the seats the Requests grant (R31…R39, G01) come on top of these, so the column
- * "Giữ sau seed" of §2 is the rows below plus the Requests that complete, less the return that completes (FIN2·Slack).
- * Traps and cases of the optimization rules: FINH·Figma and DESH·Canva idle for long, ENG5·Jira and DESH·Adobe never used, FIN1·Figma
- * granted 5 days ago (too new to judge), FINH·Slack whose usage identity does not match.
+ * "Giữ sau seed" of §2 is the rows below plus the Requests that complete, less the returns that complete (T03 ITA3·Google Workspace, T04 ITA2·Canva).
+ * Traps and cases of the optimization rules: FINH·Figma and DESH·Canva idle for long, ENG5·Jira never used, FIN1·Figma
+ * granted 5 days ago (too new to judge), CEO·Figma whose usage identity does not match.
  */
 export const SEATS_V5: DemoSeat[] = [
   // Microsoft 365 Business Standard: bought 12, 9 baseline; DES2 is on long leave before the rules run (T2).
