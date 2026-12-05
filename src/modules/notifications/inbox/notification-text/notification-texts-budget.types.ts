@@ -335,6 +335,26 @@ export const BUDGET_TEXTS = {
       message: 'Finance transferred budget for {year} from {fromCostCenterId:name} to {toCostCenterId:name}.',
     },
   },
+  BUDGET_ADJUSTMENT_TO_POOL: {
+    vi: {
+      title: 'Finance đã chuyển ngân sách vào kho',
+      message: 'Finance đã chuyển ngân sách năm {year} từ Cost Center {costCenterId:name} sang kho dùng chung.',
+    },
+    en: {
+      title: 'Budget transferred to the shared pool',
+      message: 'Finance transferred budget for {year} from Cost Center {costCenterId:name} to the shared pool.',
+    },
+  },
+  BUDGET_ADJUSTMENT_FROM_POOL: {
+    vi: {
+      title: 'Finance đã chuyển ngân sách từ kho',
+      message: 'Finance đã chuyển ngân sách năm {year} từ kho dùng chung sang Cost Center {costCenterId:name}.',
+    },
+    en: {
+      title: 'Budget transferred from the shared pool',
+      message: 'Finance transferred budget for {year} from the shared pool to Cost Center {costCenterId:name}.',
+    },
+  },
   BUDGET_ADJUSTMENT_REQUEST_SUBMITTED: {
     vi: {
       title: 'Trưởng phòng đề nghị chuyển ngân sách',

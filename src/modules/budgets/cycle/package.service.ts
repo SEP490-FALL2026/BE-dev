@@ -1,3 +1,4 @@
+import { effectiveReserveOf } from '../budget/budget.policy';
 import { Injectable } from '@nestjs/common';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
@@ -112,7 +113,7 @@ export class PackageService {
       if (version.currency !== cycle.currency) otherCurrency += 1;
       else if (!counted.has(version.costCenterId)) counted.set(version.costCenterId, version);
     }
-    const available = cycle.annualCeilingMinor - (cycle.sharedPoolReserveMinor ?? 0n);
+    const { reserve, available } = await this.reserveFiguresOf(cycle);
 
     // The same sum as the annual check makes at the sending of a version: every counted version of the year, the approved ones with what the approved adjustments gave or took.
     const adjustments = await this.adjustmentsOfCounted(year, counted);
@@ -143,7 +144,7 @@ export class PackageService {
     return {
       year,
       annualCeiling: format(cycle.annualCeilingMinor),
-      sharedPoolReserve: cycle.sharedPoolReserveMinor === null ? null : format(cycle.sharedPoolReserveMinor),
+      sharedPoolReserve: reserve === null ? null : format(reserve),
       available: format(available),
       proposalsTotal: format(proposalsTotal),
       proposalsOverAvailable: proposalsTotal > available,
@@ -156,6 +157,14 @@ export class PackageService {
       departmentsTotal: departmentIds.length,
       departments: listed,
     };
+  }
+
+  private async reserveFiguresOf(cycle: CycleRecord) {
+    const reserve = effectiveReserveOf(
+      cycle.sharedPoolReserveMinor,
+      await this.budgetFacts.sharedPoolDeltaOfYear(cycle.organizationId, cycle.year),
+    );
+    return { reserve, available: cycle.annualCeilingMinor - (reserve ?? 0n) };
   }
 
   /** What the adjustments approved in the year gave to (positive) or took from (negative) the base of each Cost Center whose newest counted version is approved. */

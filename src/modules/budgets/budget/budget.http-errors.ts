@@ -24,6 +24,8 @@ import {
   BudgetCycleNotOpenError,
   BudgetCycleReasonRequiredError,
   BudgetCycleReserveOverCeilingError,
+  BudgetCycleReserveOverShareCapError,
+  BudgetCycleReserveOverAllocationError,
   BudgetCycleYearPastError,
   BudgetCommitmentNotFoundError,
   BudgetCommitmentRefusedError,
@@ -191,6 +193,18 @@ export function toBudgetApiException(error: unknown): unknown {
   if (error instanceof BudgetCycleReserveOverCeilingError) {
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET_CYCLE.RESERVE_OVER_CEILING', error.message);
   }
+  if (error instanceof BudgetCycleReserveOverShareCapError) {
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP', error.message, {
+      percent: error.percent,
+      capPercent: error.capPercent,
+    });
+  }
+  if (error instanceof BudgetCycleReserveOverAllocationError) {
+    return refuse(HttpStatus.CONFLICT, 'BUDGET_CYCLE.RESERVE_OVER_ALLOCATION', error.message, {
+      allocated: error.allocatedMinor.toString(),
+      available: error.availableMinor.toString(),
+    });
+  }
   if (error instanceof BudgetYearEndedError) {
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET.YEAR_ENDED', error.message, { year: error.year });
   }
@@ -336,6 +350,8 @@ export const BUDGET_ERROR_EXAMPLES = {
   CYCLE_ALREADY_OPEN: example(new BudgetCycleAlreadyOpenError(2027)),
   CYCLE_DEADLINE_PASSED: example(new BudgetCycleDeadlinePassedError()),
   CYCLE_RESERVE_OVER_CEILING: example(new BudgetCycleReserveOverCeilingError()),
+  CYCLE_RESERVE_OVER_SHARE_CAP: example(new BudgetCycleReserveOverShareCapError(26, 25)),
+  CYCLE_RESERVE_OVER_ALLOCATION: example(new BudgetCycleReserveOverAllocationError(1750000000n, 1740000000n)),
   CYCLE_NOT_OPEN: example(new BudgetCycleNotOpenError(2027)),
   CYCLE_NOT_LOCKED: example(new BudgetCycleNotLockedError(2027)),
   CURRENCY_NOT_REPORTING: example(new BudgetCurrencyError('USD', 'VND')),

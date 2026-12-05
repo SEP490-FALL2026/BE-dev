@@ -162,6 +162,8 @@ export const IN_APP_NOTIFICATION_CODES = [
   'BUDGET_ADJUSTMENT_DECIDED',
   // budget-review-v2 R3: Finance transferred budget between two Cost Centers; the spending approver and both heads are told. Ids and the year, never a figure.
   'BUDGET_ADJUSTMENT_TRANSFERRED',
+  'BUDGET_ADJUSTMENT_TO_POOL',
+  'BUDGET_ADJUSTMENT_FROM_POOL',
   // budget-review-v2 R2: Finance is told of a transfer a head proposes; the head who sent it is told how it was answered. Ids, the year, the direction and the answer.
   'BUDGET_ADJUSTMENT_REQUEST_SUBMITTED',
   'BUDGET_ADJUSTMENT_REQUEST_ANSWERED',

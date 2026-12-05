@@ -3,12 +3,12 @@ import type { AdjustmentKind, AdjustmentRequestState, RequestMismatch, ShapeRefu
 /** Only transfers are made (budget-review-v2): a supplement, a return and a reduction of the ceiling are kinds of the adjustments made before. */
 export class BudgetAdjustmentKindRetiredError extends Error {
   constructor(readonly kind: AdjustmentKind) {
-    super('Only a transfer between two Cost Centers is made: this kind of adjustment is retired.');
+    super('Only a budget transfer is made: this kind of adjustment is retired.');
     this.name = 'BudgetAdjustmentKindRetiredError';
   }
 }
 
-/** The adjustment is not one of the four kinds as they are meant (a Cost Center missing or stray, the same one twice, a reason that is not a transfer's, an amount not above nothing). */
+/** The adjustment is not one of the active or historical kinds as they are meant (a Cost Center missing or stray, the same one twice, a reason that is not a transfer's, an amount not above nothing). */
 export class BudgetAdjustmentShapeError extends Error {
   constructor(readonly refusal: ShapeRefusal) {
     super(`The adjustment is not made as its kind is meant (${refusal}).`);
@@ -63,6 +63,16 @@ export class BudgetAdjustmentOverRemainingError extends Error {
 }
 
 /** The Cost Center that gives has no budget of the year. */
+export class BudgetAdjustmentOverPoolRemainingError extends Error {
+  constructor(
+    readonly remainingMinor: bigint,
+    readonly spentMinor: bigint,
+  ) {
+    super('The transfer would leave the shared pool with less than it has already spent.');
+    this.name = 'BudgetAdjustmentOverPoolRemainingError';
+  }
+}
+
 export class BudgetAdjustmentNoBudgetError extends Error {
   constructor(readonly costCenterId: string) {
     super('The Cost Center has no budget of the year to give from.');

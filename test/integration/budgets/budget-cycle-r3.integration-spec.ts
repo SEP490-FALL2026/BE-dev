@@ -66,6 +66,18 @@ describe('the budget cycle: what the review of R3 asked for (integration, real P
     expect(dataStatements(many.statements)).toHaveLength(dataStatements(few.statements).length);
   });
 
+  it('keeps the query count of locked reserveEditable independent of the page size (budget-pool O-1)', async () => {
+    await h.ctx.sql.query(
+      'UPDATE budget_cycles SET opened_at = now(), opened_by_employee_id = $1, submission_deadline = CURRENT_DATE - 1 WHERE year >= $2',
+      [h.finance.employeeId, h.year + 40],
+    );
+    const page = (pageSize: number) =>
+      request(h.server()).get('/api/v1/budget-cycles').query({ pageSize }).set(h.as(h.finance));
+    const few = await counter.run(() => page(2).expect(200));
+    const many = await counter.run(() => page(100).expect(200));
+    expect(dataStatements(many.statements)).toHaveLength(dataStatements(few.statements).length);
+  });
+
   it('takes the cycle before the proposal when a proposal is sent again, so a writer of the cycle never waits for a proposal (F-019)', async () => {
     const u = await h.departmentWithHead('P-R3L');
     const proposal = await h.budgetProposed(u.head, u.department.unitId);

@@ -257,6 +257,11 @@ export function annualCheck(input: {
     : { kind: 'OK', totalMinor: total };
 }
 
+/** The entered reserve with approved pool transfers; null and no transfer stays absent. */
+export function effectiveReserveOf(enteredMinor: bigint | null, deltaMinor: bigint): bigint | null {
+  return enteredMinor === null && deltaMinor === 0n ? null : (enteredMinor ?? 0n) + deltaMinor;
+}
+
 /** An approved adjustment as the base of a Cost Center reads it (`AD-1`). */
 export interface AdjustmentDeltaRow {
   fromCostCenterId: string | null;

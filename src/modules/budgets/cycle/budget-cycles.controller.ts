@@ -80,12 +80,13 @@ export class BudgetCyclesController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The body is invalid (VALIDATION_ERROR), the year has passed (BUDGET.CYCLE_YEAR_PAST), the decision deadline is before the submission deadline (BUDGET.CYCLE_DEADLINES_INVALID), the shared-pool reserve exceeds the annual ceiling (BUDGET_CYCLE.RESERVE_OVER_CEILING), or the amount is refused (MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE).',
+        'The body is invalid (VALIDATION_ERROR), the year has passed (BUDGET.CYCLE_YEAR_PAST), the decision deadline is before the submission deadline (BUDGET.CYCLE_DEADLINES_INVALID), the shared-pool reserve exceeds the annual ceiling (BUDGET_CYCLE.RESERVE_OVER_CEILING), the reserve exceeds its configured percentage cap (BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP), or the amount is refused (MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE).',
       examples: [
         VALIDATION_EXAMPLE,
         EXAMPLES.CYCLE_YEAR_PAST,
         EXAMPLES.CYCLE_DEADLINES_INVALID,
         EXAMPLES.CYCLE_RESERVE_OVER_CEILING,
+        EXAMPLES.CYCLE_RESERVE_OVER_SHARE_CAP,
         EXAMPLES.MONEY_SCALE_EXCEEDED,
         EXAMPLES.MONEY_OUT_OF_RANGE,
       ],
@@ -150,7 +151,7 @@ export class BudgetCyclesController {
   @ApiSuccessResponse(CycleResponseDto, {
     message: 'BUDGET_CYCLE.UPDATED',
     description:
-      'The cycle after the change. A draft takes any change. An open cycle moves the submission deadline (to today or later; the heads are told) and changes the annual ceiling or the reserve, each with a reason; the decision deadline and the priorities move freely. From the day after the submission deadline the cycle is locked and takes no change. The figures before and after, and the reason, are recorded in the Audit Trail.',
+      'The cycle after the change. A draft takes any change. An open cycle moves the submission deadline (to today or later; the heads are told) and changes the annual ceiling or the reserve, each with a reason; the decision deadline and the priorities move freely. After the deadline only the shared-pool reserve may change, with a reason, until every active department has an approved version; ceiling, deadlines and priorities stay locked. The figures before and after, and the reason, are recorded in the Audit Trail.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
@@ -159,18 +160,19 @@ export class BudgetCyclesController {
     {
       status: HttpStatus.CONFLICT,
       description:
-        'The submission deadline has passed: the cycle is locked and never opens again (BUDGET_CYCLE.LOCKED).',
-      examples: [EXAMPLES.CYCLE_LOCKED],
+        'The cycle is locked for the requested fields or every active department is approved (BUDGET_CYCLE.LOCKED), or the reserve leaves less than allocated (BUDGET_CYCLE.RESERVE_OVER_ALLOCATION).',
+      examples: [EXAMPLES.CYCLE_LOCKED, EXAMPLES.CYCLE_RESERVE_OVER_ALLOCATION],
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The body is invalid (VALIDATION_ERROR), the year has passed (BUDGET.CYCLE_YEAR_PAST), the deadlines are out of order (BUDGET.CYCLE_DEADLINES_INVALID), the shared-pool reserve exceeds the annual ceiling (BUDGET_CYCLE.RESERVE_OVER_CEILING), an open cycle is moved to a submission deadline before today (BUDGET_CYCLE.DEADLINE_PASSED), an open cycle is changed without the reason (BUDGET.CYCLE_REASON_REQUIRED), or the amount is refused.',
+        'The body is invalid (VALIDATION_ERROR), the year has passed (BUDGET.CYCLE_YEAR_PAST), the deadlines are out of order (BUDGET.CYCLE_DEADLINES_INVALID), the shared-pool reserve exceeds the annual ceiling (BUDGET_CYCLE.RESERVE_OVER_CEILING), an open cycle is moved to a submission deadline before today (BUDGET_CYCLE.DEADLINE_PASSED), an open cycle is changed without the reason (BUDGET.CYCLE_REASON_REQUIRED), the reserve exceeds its configured percentage cap (BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP), or the amount is refused.',
       examples: [
         VALIDATION_EXAMPLE,
         EXAMPLES.CYCLE_YEAR_PAST,
         EXAMPLES.CYCLE_DEADLINES_INVALID,
         EXAMPLES.CYCLE_RESERVE_OVER_CEILING,
+        EXAMPLES.CYCLE_RESERVE_OVER_SHARE_CAP,
         EXAMPLES.CYCLE_DEADLINE_PASSED,
         EXAMPLES.CYCLE_REASON_REQUIRED,
         EXAMPLES.MONEY_SCALE_EXCEEDED,

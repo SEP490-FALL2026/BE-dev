@@ -79,6 +79,7 @@ function serviceOver(
         unallocatedMinor: 0n,
       }),
     } as unknown as SharedPoolLineFactsService,
+    { sharedPoolDeltaOfYear: () => Promise.resolve(0n) } as unknown as BudgetFactsRepo,
   );
 }
 
@@ -214,6 +215,7 @@ describe('BR-MF4-05 BudgetTableViewService.summary', () => {
           unallocatedMinor: 0n,
         }),
       } as unknown as SharedPoolLineFactsService,
+      { sharedPoolDeltaOfYear: () => Promise.resolve(0n) } as unknown as BudgetFactsRepo,
     );
 
     const { totals } = await service.summary(2027);
@@ -338,6 +340,7 @@ describe('BR-MF4-05 BudgetTableViewService.summary', () => {
           unallocatedMinor: 0n,
         }),
       } as unknown as SharedPoolLineFactsService,
+      { sharedPoolDeltaOfYear: () => Promise.resolve(0n) } as unknown as BudgetFactsRepo,
     );
 
     const table = await service.table({ year: 2027, page: 1, pageSize: 20 });

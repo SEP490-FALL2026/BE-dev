@@ -85,6 +85,8 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
   BUDGET_ADJUSTMENT_REQUESTED: route('budgetAdjustmentList'),
   BUDGET_ADJUSTMENT_DECIDED: route('budgetAdjustmentList'),
   BUDGET_ADJUSTMENT_TRANSFERRED: route('budgetAdjustmentList'),
+  BUDGET_ADJUSTMENT_TO_POOL: route('budgetAdjustmentList'),
+  BUDGET_ADJUSTMENT_FROM_POOL: route('budgetAdjustmentList'),
   BUDGET_ADJUSTMENT_REQUEST_SUBMITTED: route('budgetAdjustmentRequestList'),
   BUDGET_ADJUSTMENT_REQUEST_ANSWERED: route('budgetAdjustmentRequestList'),
   // MF-5: the queue, not the one recommendation that happened to start the notice; the rights of the holder.

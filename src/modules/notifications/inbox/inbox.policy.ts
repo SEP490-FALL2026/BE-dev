@@ -176,6 +176,8 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   BUDGET_ADJUSTMENT_REQUESTED: ['adjustmentId', 'year', 'kind'],
   BUDGET_ADJUSTMENT_DECIDED: ['adjustmentId', 'year', 'kind', 'decision', 'costCenterId'],
   BUDGET_ADJUSTMENT_TRANSFERRED: ['adjustmentId', 'year', 'fromCostCenterId', 'toCostCenterId'],
+  BUDGET_ADJUSTMENT_TO_POOL: ['adjustmentId', 'year', 'costCenterId'],
+  BUDGET_ADJUSTMENT_FROM_POOL: ['adjustmentId', 'year', 'costCenterId'],
   BUDGET_ADJUSTMENT_REQUEST_SUBMITTED: ['adjustmentRequestId', 'costCenterId', 'year', 'direction'],
   BUDGET_ADJUSTMENT_REQUEST_ANSWERED: [
     'adjustmentRequestId',

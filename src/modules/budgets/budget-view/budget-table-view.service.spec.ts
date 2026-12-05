@@ -1,3 +1,4 @@
+import type { BudgetFactsRepo } from '../budget/budget-facts.repo';
 import type { BudgetFactsService } from '../budget/budget-facts.service';
 import type { SeatMonthRepo } from '../seat-month/seat-month.repo';
 import type { SharedPoolLineFactsService } from '../shared-pool-line/shared-pool-line-facts.service';
@@ -24,6 +25,8 @@ function serviceOver({
   withoutCostCenter = 0n,
   pool = 0n,
   cycleCurrency = 'VND',
+  enteredReserve = 0n,
+  poolDelta = 0n,
 }: {
   rows?: BudgetViewFigures[];
   spent?: bigint[];
@@ -31,6 +34,8 @@ function serviceOver({
   withoutCostCenter?: bigint;
   pool?: bigint;
   cycleCurrency?: string | null;
+  enteredReserve?: bigint;
+  poolDelta?: bigint;
 } = {}) {
   return new BudgetTableViewService(
     { rows: jest.fn().mockResolvedValue(rows) } as unknown as BudgetViewRepo,
@@ -55,7 +60,7 @@ function serviceOver({
         .mockResolvedValue(
           cycleCurrency === null
             ? null
-            : { currency: cycleCurrency, annualCeilingMinor: 0n, sharedPoolReserveMinor: 0n },
+            : { currency: cycleCurrency, annualCeilingMinor: 0n, sharedPoolReserveMinor: enteredReserve },
         ),
       lastInvoice: jest.fn().mockResolvedValue(null),
     } as unknown as BudgetViewNumbersService,
@@ -75,6 +80,7 @@ function serviceOver({
         unallocatedMinor: pool,
       }),
     } as unknown as SharedPoolLineFactsService,
+    { sharedPoolDeltaOfYear: () => Promise.resolve(poolDelta) } as unknown as BudgetFactsRepo,
   );
 }
 
@@ -128,5 +134,19 @@ describe('BudgetTableViewService spendTimingDifference (SPEC S4.3)', () => {
     const summary = await serviceOver({ rows: [], spent: [] }).summary(2026);
 
     expect(summary).toHaveProperty('spendTimingDifference', null);
+  });
+});
+
+describe('effective reserve in the budget summary', () => {
+  it('VD-13: 210 million spent is over entered 200 million but under effective 230 million after a transfer', async () => {
+    const before = await serviceOver({ pool: 210_000_000n, enteredReserve: 200_000_000n }).summary(2026);
+    const after = await serviceOver({
+      pool: 210_000_000n,
+      enteredReserve: 200_000_000n,
+      poolDelta: 30_000_000n,
+    }).summary(2026);
+    expect(before.sharedPoolOverReserve).toBe(true);
+    expect(after.sharedPoolOverReserve).toBe(false);
+    expect(after.sharedPoolReserve).toEqual({ amount: '230000000', currency: 'VND' });
   });
 });

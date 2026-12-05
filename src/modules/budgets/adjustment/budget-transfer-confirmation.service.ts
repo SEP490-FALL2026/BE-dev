@@ -1,3 +1,4 @@
+import { shapeRefusalOf } from './budget-adjustment.policy';
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
@@ -10,12 +11,12 @@ import { yearHasEnded } from '../budget/budget.policy';
 import { BudgetFactsService, type CostCenterRef } from '../budget/budget-facts.service';
 import type { CycleRecord } from '../cycle/cycle.repo';
 import type { CreateAdjustmentBodyDto, TransferChallengeBodyDto } from './budget-adjustment.dto';
-import { BudgetAdjustmentKindRetiredError } from './budget-adjustment.errors';
+import { BudgetAdjustmentKindRetiredError, BudgetAdjustmentShapeError } from './budget-adjustment.errors';
 import { BudgetAdjustmentJudgeService } from './budget-adjustment-judge.service';
 import { BudgetAdjustmentRequestLinkService } from './budget-adjustment-request-link.service';
 import type { AdjustmentRequestRecord } from './budget-adjustment-request.repo';
 import type { AdjustmentShape } from './budget-adjustment.types';
-import { BUDGET_TRANSFER_PURPOSE, BUDGET_TRANSFER_STATEMENT, transferSubjectKey } from './budget-transfer.policy';
+import { BUDGET_TRANSFER_PURPOSE, transferStatementOf, transferSubjectKey } from './budget-transfer.policy';
 
 /** A transfer under the locks of the module: the cycle, the years and, when it answers a request, that request. */
 export interface LockedTransfer {
@@ -49,7 +50,8 @@ export class BudgetTransferConfirmationService {
 
     return this.runner.run(async (tx) => {
       const locked = await this.lock(tx, body, shape);
-      const [from, to] = await this.require(tx, locked, shape);
+      const centers = await this.require(tx, locked, shape);
+      const codes = new Map(centers.map((center) => [center.id, center.code]));
       const amount = money(shape.amountMinor);
 
       return this.confirmations.issue(tx, {
@@ -57,12 +59,12 @@ export class BudgetTransferConfirmationService {
         actor,
         purpose: BUDGET_TRANSFER_PURPOSE,
         subjectKey: subjectKeyOf(body, shape),
-        statement: BUDGET_TRANSFER_STATEMENT,
+        statement: transferStatementOf(shape.kind),
         mail: {
           title: 'Chuyển ngân sách',
           lines: [
-            `Từ ${from.code}`,
-            `Sang ${to.code}`,
+            `Từ ${shape.fromCostCenterId === null ? 'kho dùng chung' : codes.get(shape.fromCostCenterId)}`,
+            `Sang ${shape.toCostCenterId === null ? 'kho dùng chung' : codes.get(shape.toCostCenterId)}`,
             `Số tiền ${amount.amount} ${amount.currency}`,
             `Lý do: ${body.reason}`,
           ],
@@ -75,16 +77,22 @@ export class BudgetTransferConfirmationService {
   /** What the body says, as an adjustment. Throws BudgetNotFinanceError, BudgetAdjustmentKindRetiredError (before any money or lock) and the money errors. */
   async shapeOf(actor: AuthenticatedPrincipal, body: TransferChallengeBodyDto): Promise<AdjustmentShape> {
     this.facts.requireFinance(actor);
-    if (body.kind !== 'TRANSFER') throw new BudgetAdjustmentKindRetiredError(body.kind);
+    if (!['TRANSFER', 'TO_SHARED_POOL', 'FROM_SHARED_POOL'].includes(body.kind))
+      throw new BudgetAdjustmentKindRetiredError(body.kind);
     const amountMinor = await this.facts.money(body.amount, await this.facts.reportingCurrency(), 'amount');
 
-    return {
+    const shape: AdjustmentShape = {
       kind: body.kind,
       amountMinor,
       fromCostCenterId: body.fromCostCenterId ?? null,
       toCostCenterId: body.toCostCenterId ?? null,
       transferReason: body.transferReason ?? null,
     };
+    if (body.kind !== 'TRANSFER') {
+      const refusal = shapeRefusalOf(shape);
+      if (refusal !== null) throw new BudgetAdjustmentShapeError(refusal);
+    }
+    return shape;
   }
 
   /** Throws BudgetYearEndedError and what `BudgetAdjustmentRequestLinkService.lock` throws. */
@@ -103,7 +111,7 @@ export class BudgetTransferConfirmationService {
 
   /**
    * The Cost Centers the transfer names, found, after every condition of the figures of today. Throws BudgetCostCenterNotFoundError and every refusal of
-   * `BudgetAdjustmentJudgeService.require`, the shape among them (so both Cost Centers are named when this returns).
+   * `BudgetAdjustmentJudgeService.require`, the shape among them (so every department side is resolved when this returns).
    */
   async require(tx: DbTx, locked: LockedTransfer, shape: AdjustmentShape): Promise<CostCenterRef[]> {
     const costCenters: CostCenterRef[] = [];
@@ -128,7 +136,7 @@ export class BudgetTransferConfirmationService {
       actor,
       purpose: BUDGET_TRANSFER_PURPOSE,
       subjectKey: subjectKeyOf(body, shape),
-      currentStatementVersion: BUDGET_TRANSFER_STATEMENT.version,
+      currentStatementVersion: transferStatementOf(shape.kind).version,
       fields: body,
       now: new Date(),
     });

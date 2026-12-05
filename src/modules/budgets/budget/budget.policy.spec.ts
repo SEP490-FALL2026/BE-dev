@@ -1,6 +1,7 @@
 import type { BusinessDate } from '../../../core/business-date';
 import {
   adjustmentDeltasOf,
+  effectiveReserveOf,
   belowCarriedOver,
   carriedOverShortfall,
   versionAttachmentMissing,
@@ -27,6 +28,31 @@ import {
 } from './budget.policy';
 
 const day = (value: string): BusinessDate => value;
+
+describe('effective shared-pool reserve', () => {
+  it('VD-7: a transfer to the pool subtracts 30 million from the 600 million source base; a transfer out credits its receiver', () => {
+    const deltas = adjustmentDeltasOf(
+      [
+        { fromCostCenterId: 'ENG', toCostCenterId: null, amountMinor: 30_000_000n, createdVersionId: null },
+        { fromCostCenterId: null, toCostCenterId: 'DES', amountMinor: 120_000_000n, createdVersionId: null },
+      ],
+      new Map([
+        ['ENG', 'eng-v1'],
+        ['DES', 'des-v1'],
+      ]),
+    );
+    expect(600_000_000n + (deltas.get('ENG') ?? 0n)).toBe(570_000_000n);
+    expect(deltas.get('DES')).toBe(120_000_000n);
+  });
+  it.each([
+    [null, 0n, null],
+    [null, 30_000_000n, 30_000_000n],
+    [200_000_000n, 30_000_000n, 230_000_000n],
+    [200_000_000n, -120_000_000n, 80_000_000n],
+  ] as const)('entered %s + transfer %s = %s', (entered, delta, expected) => {
+    expect(effectiveReserveOf(entered, delta)).toBe(expected);
+  });
+});
 
 describe('which fiscal years take a proposal (US-06-10 AC-9)', () => {
   it.each([
