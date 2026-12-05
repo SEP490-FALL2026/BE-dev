@@ -130,4 +130,32 @@ describe('DecisionLeaveService', () => {
     });
     expect(h.seats.close).toHaveBeenCalledWith(h.tx, ended, 'SEAT_ENDED', { kind: 'SYSTEM' }, day.now);
   });
+
+  it('M43: does not pause G1 or G2 recommendations of people on leave while pausing G3 and G4', async () => {
+    const g1 = record('g1', { group: 'G1' });
+    const g2 = record('g2', { group: 'G2' });
+    const g3 = record('g3', { group: 'G3' });
+    const g4 = record('g4', { group: 'G4' });
+    const h = setup([g1, g2, g3, g4]);
+    h.personnel.getLeaveIntervals.mockResolvedValue([
+      { employeeId: 'g1', startedOn: day.today, endedOn: null },
+      { employeeId: 'g2', startedOn: day.today, endedOn: null },
+      { employeeId: 'g3', startedOn: day.today, endedOn: null },
+      { employeeId: 'g4', startedOn: day.today, endedOn: null },
+    ]);
+
+    expect(await h.leave.pause(day)).toBe(2);
+    expect(h.seats.transition).toHaveBeenCalledTimes(2);
+    expect(h.seats.transition.mock.calls.map((call: unknown[]) => (call[1] as GhostSeatRecord).id)).toEqual([
+      'g3',
+      'g4',
+    ]);
+
+    h.seats.transition.mockClear();
+    await h.leave.pauseIfOnLeave(['g1', 'g2', 'g3', 'g4'], day.today, day.now);
+    expect(h.seats.transition.mock.calls.map((call: unknown[]) => (call[1] as GhostSeatRecord).id)).toEqual([
+      'g3',
+      'g4',
+    ]);
+  });
 });

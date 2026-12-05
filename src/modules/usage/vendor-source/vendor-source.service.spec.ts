@@ -82,4 +82,25 @@ describe('VendorSourceService when an import was confirmed', () => {
     expect(repo.hasCompletedImport).not.toHaveBeenCalled();
     expect(repo.update).toHaveBeenCalledWith(expect.anything(), source.id, expect.objectContaining({ template }));
   });
+
+  it('M12: still lets evidenceDirection change on a non-window source after a confirmed import', async () => {
+    const { repo, service } = setup();
+    const nonWindowSource: SourceRecord = {
+      ...source,
+      name: 'Active dates report',
+      template: { columns: { identifier: 'Email', activeDates: 'Days' }, eventClasses: {} },
+      capabilities: { memberList: true, lastActivity: true, eventDetail: false, maxHistoryDays: null },
+      evidenceDirection: 'POSITIVE_ONLY',
+    };
+    repo.lock.mockResolvedValueOnce(nonWindowSource);
+    repo.update.mockResolvedValueOnce({ ...nonWindowSource, evidenceDirection: 'POSITIVE_AND_NEGATIVE' });
+
+    await service.update(actor, nonWindowSource.id, { evidenceDirection: 'POSITIVE_AND_NEGATIVE' });
+
+    expect(repo.update).toHaveBeenCalledWith(
+      expect.anything(),
+      nonWindowSource.id,
+      expect.objectContaining({ evidenceDirection: 'POSITIVE_AND_NEGATIVE' }),
+    );
+  });
 });

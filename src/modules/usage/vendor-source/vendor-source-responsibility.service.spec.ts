@@ -52,4 +52,24 @@ describe('VendorSourceResponsibilityService', () => {
     });
     expect(catalog.getSubscriptionResponsibleItAdmin).not.toHaveBeenCalled();
   });
+
+  it('M04: does not allow the owner of a granting subscription of another application', async () => {
+    const { catalog, access, service } = setup();
+    access.findUsableItAdminEmployeeIds.mockResolvedValueOnce(
+      new Set(['app-owner', 'subscription-owner', 'other-app-owner']),
+    );
+    catalog.getSubscriptionsGrantingOn.mockResolvedValueOnce([
+      { applicationId: 'other-app', subscriptionId: 'other-sub' },
+      { applicationId: 'app', subscriptionId: 'active' },
+    ]);
+    catalog.getSubscriptionResponsibleItAdmin.mockImplementation((id: string) =>
+      Promise.resolve(id === 'other-sub' ? 'other-app-owner' : 'subscription-owner'),
+    );
+
+    await expect(service.check('app', 'other-app-owner')).resolves.toEqual({
+      allowed: false,
+      responsibleEmployeeId: 'app-owner',
+    });
+    expect(catalog.getSubscriptionResponsibleItAdmin).not.toHaveBeenCalledWith('other-sub', undefined);
+  });
 });
