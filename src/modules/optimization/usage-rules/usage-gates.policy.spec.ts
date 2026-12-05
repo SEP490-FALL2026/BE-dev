@@ -122,6 +122,9 @@ describe('INV-12, TC-2: an identity that cannot be told', () => {
       status: 'UNMATCHED_IDENTITY',
     });
     expect(unmatchedGateOf({ employeeId: 'e2', appeared: false, unmatched: [] })).toBeNull();
+    expect(
+      unmatchedGateOf({ employeeId: 'e2', appeared: false, unmatched: [{ ...open, status: 'DISMISSED' }] }),
+    ).toBeNull();
   });
 
   it('a candidate of an open ambiguous identifier is not concluded on even when seen', () => {

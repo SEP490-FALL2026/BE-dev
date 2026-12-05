@@ -10,7 +10,7 @@ import { GhostSeatService } from '../ghost-seat/ghost-seat.service';
 import { PAUSABLE_STATES } from '../ghost-seat/ghost-seat-state.policy';
 import type { GhostSeatRecord } from '../ghost-seat/ghost-seat.types';
 import { DecisionRoutingService } from './decision-routing.service';
-import { isTransferOver, resumeStepOf } from './decision-routing.policy';
+import { isOnLongLeave, isTransferOver, resumeStepOf } from './decision-routing.policy';
 import type { FollowUpDay } from './decision.types';
 
 const SYSTEM = { kind: 'SYSTEM' } as const;
@@ -137,7 +137,8 @@ export class DecisionTransferService {
 
   private async resumeOne(tx: DbTx, id: string, openChains: ReadonlySet<string>, day: FollowUpDay): Promise<boolean> {
     const record = await this.repo.lockOrSkip(tx, id);
-    if (!record || record.state !== 'PAUSED' || record.employeeId === null) return false;
+    if (!record || record.state !== 'PAUSED' || record.employeeId === null || record.pauseTransferId === null)
+      return false;
     const step = resumeStepOf({
       transferOver: true,
       seatStillOpen: record.seatChainId !== null && openChains.has(record.seatChainId),
@@ -148,6 +149,7 @@ export class DecisionTransferService {
 
       return true;
     }
+    if (await this.switchToLeave(tx, record, day)) return true;
     if (step.kind === 'TO_OPEN') return this.backToOpen(tx, record);
     if (step.kind !== 'TO_QUEUE') return false;
     const placement = await this.organizationReads.getEmployeePlacement(record.employeeId, day.today, tx);
@@ -163,6 +165,14 @@ export class DecisionTransferService {
       },
     });
 
+    return true;
+  }
+
+  private async switchToLeave(tx: DbTx, record: GhostSeatRecord, day: FollowUpDay): Promise<boolean> {
+    if (record.employeeId === null) return false;
+    const leaves = await this.personnel.getLeaveIntervals([record.employeeId], day.today, day.today);
+    if (!leaves.some((leave) => isOnLongLeave(leave, day.today))) return false;
+    await this.repo.update(tx, record.id, { pauseTransferId: null, pausedForLeave: true });
     return true;
   }
 

@@ -15,6 +15,8 @@ export interface FollowUpDay {
 export interface FollowUpTally {
   paused: number;
   resumed: number;
+  pausedForLeave: number;
+  resumedFromLeave: number;
   routed: number;
   headWatched: number;
   overdueNoticed: number;

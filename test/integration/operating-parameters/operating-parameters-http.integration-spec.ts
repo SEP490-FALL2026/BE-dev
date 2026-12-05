@@ -156,6 +156,7 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         'PROVISIONING_RETRY_COUNT',
         'SAAS_ISSUE_RESPONSE_WORKING_DAYS',
         'SAAS_ISSUE_REOPEN_WORKING_DAYS',
+        'REVOCATION_DUE_WORKING_DAYS',
         'INVITATION_REMINDER_DAYS',
         'INVITATION_WITHDRAW_DAYS',
         'DOCUMENT_MAX_SIZE_MB',
@@ -200,6 +201,11 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         label: 'Thời gian ân hạn quyền cũ sau điều chuyển',
         group: 'PERSONNEL',
         groupLabel: 'Nhân sự và bàn giao',
+      });
+      expect(byKey.get('REVOCATION_DUE_WORKING_DAYS')).toMatchObject({
+        group: 'PROVISIONING',
+        value: 5,
+        unitLabel: 'ngày làm việc',
       });
       expect(byKey.get('FORECAST_ERROR_THRESHOLD_PERCENT')).toMatchObject({
         group: 'BUDGET',
@@ -638,7 +644,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       // grant-sla-overdue (TC-1007) adds GRANT_SLA_WORKING_DAYS.
       // invoice-one-touch adds PURCHASE_INVOICE_CONFIRM_WORKING_DAYS and FX_CARD_FEE_BP.
       // budget-lite H1 takes away BUDGET_RESERVE_DEFAULT_PERCENT.
-      expect(parameters.size).toBe(37);
+      // TV-C adds REVOCATION_DUE_WORKING_DAYS.
+      expect(parameters.size).toBe(38);
     });
 
     it('is 404 for a parameter that does not exist, the time zone included (AC-11)', async () => {

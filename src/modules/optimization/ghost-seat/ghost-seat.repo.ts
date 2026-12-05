@@ -33,6 +33,7 @@ export interface GhostSeatPatch {
   revocationNotBefore?: BusinessDate | null;
   pausedAt?: Date | null;
   pauseTransferId?: string | null;
+  pausedForLeave?: boolean;
   /** A `MONITOR` that is still `OPEN` is re-read by the weekly pass: its tier, evidence and numbers follow the seat (a trigger allows only that). */
   tier?: GhostSeatTier;
   evidence?: GhostSeatEvidence;
@@ -90,6 +91,7 @@ const toRecord = (row: Row): GhostSeatRecord => ({
   revocationNotBefore: row.revocationNotBefore ? fromDateColumn(row.revocationNotBefore) : null,
   pausedAt: row.pausedAt,
   pauseTransferId: row.pauseTransferId,
+  pausedForLeave: row.pausedForLeave,
   usage:
     row.confidence && row.activityStatus
       ? {
@@ -124,6 +126,7 @@ function dataOf(patch: GhostSeatPatch): Prisma.GhostSeatRecommendationUncheckedU
           : value,
     ]);
 
+  if (patch.pausedAt === null) entries.push(['pausedForLeave', false]);
   return Object.fromEntries(entries);
 }
 
