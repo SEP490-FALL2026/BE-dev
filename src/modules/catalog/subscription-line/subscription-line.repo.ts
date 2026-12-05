@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/business-date';
+import { fromDateColumn, monthBoundsOf, toDateColumn, type BusinessDate } from '../../../core/business-date';
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
@@ -81,6 +81,54 @@ const toPeriodLockRecord = (row: PeriodLockSqlRow) => ({
 @Injectable()
 export class SubscriptionLineRepo {
   constructor(private readonly prisma: PrismaService) {}
+
+  async pricesOfMonth(lineIds: readonly string[], month: BusinessDate, tx?: DbTx): Promise<Map<string, bigint>> {
+    if (lineIds.length === 0) return new Map();
+    const db = tx ?? this.prisma;
+    const lines = await db.subscriptionLine.findMany({
+      where: { id: { in: [...lineIds] } },
+      select: { id: true, monthlyUnitPriceMinor: true },
+    });
+    // shortcut: reads all eligible history, use DISTINCT ON if measured history volume makes this costly.
+    const history = await db.subscriptionLinePrice.findMany({
+      where: { lineId: { in: [...lineIds] }, effectiveMonth: { lte: toDateColumn(monthBoundsOf(month).start) } },
+      orderBy: { effectiveMonth: 'desc' },
+    });
+    const prices = new Map(lines.map((line) => [line.id, line.monthlyUnitPriceMinor]));
+    const seen = new Set<string>();
+    for (const price of history) {
+      if (!seen.has(price.lineId)) prices.set(price.lineId, price.monthlyUnitPriceMinor);
+      seen.add(price.lineId);
+    }
+
+    return prices;
+  }
+
+  /** Caller already holds the line lock, so its first baseline and monthly upsert are serialized. */
+  async recordPriceChange(
+    tx: DbTx,
+    line: SubscriptionLineRecord,
+    effectiveMonth: BusinessDate,
+    price: bigint,
+    baselineMonth: BusinessDate,
+  ): Promise<void> {
+    const history = await tx.subscriptionLinePrice.findFirst({ where: { lineId: line.id }, select: { id: true } });
+    if (!history) {
+      await tx.subscriptionLinePrice.create({
+        data: {
+          lineId: line.id,
+          effectiveMonth: toDateColumn(baselineMonth),
+          monthlyUnitPriceMinor: line.monthlyUnitPriceMinor,
+        },
+      });
+    }
+    const month = toDateColumn(effectiveMonth);
+    await tx.subscriptionLinePrice.upsert({
+      where: { lineId_effectiveMonth: { lineId: line.id, effectiveMonth: month } },
+      create: { lineId: line.id, effectiveMonth: month, monthlyUnitPriceMinor: price },
+      update: { monthlyUnitPriceMinor: price },
+    });
+  }
 
   async find(id: string, tx?: DbTx): Promise<SubscriptionLineRecord | null> {
     const row = await (tx ?? this.prisma).subscriptionLine.findUnique({ where: { id } });

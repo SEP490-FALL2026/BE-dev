@@ -38,6 +38,8 @@ export interface LinkFacts {
   poolSource: PoolInvoiceExpectationSource | null;
   renewedAssignmentId: string | null;
   licenseLotId: string | null;
+  /** Whether the service month falls outside the subscription term (P-14); omitted/false for non-subscription or SEAT_PURCHASE invoices. */
+  outsideTerm?: boolean;
 }
 
 export type PoolExpectationFacts =

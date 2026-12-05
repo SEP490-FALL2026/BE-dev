@@ -152,7 +152,10 @@ const planView = z.strictObject({
   periodIndex: z.number().int().positive().nullable(),
   periodCount: z.number().int().positive().nullable(),
   matchResult,
-  flags: z.array(flag).max(PURCHASE_INVOICE_FLAGS_MAX),
+  flags: z.array(flag).max(PURCHASE_INVOICE_FLAGS_MAX).meta({
+    description:
+      'Non-blocking warning flags: OVER_APPROVED, OUTSIDE_TERM (request month outside grant term, or subscription period month outside subscription term; never set on SEAT_PURCHASE), NO_EXPECTED_AMOUNT.',
+  }),
 });
 
 const personRef = z.strictObject({ employeeId: z.uuid() });

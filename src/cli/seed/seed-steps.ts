@@ -14,6 +14,7 @@ import { CATALOG_STEPS } from './steps/catalog.steps';
 import { CATALOG_LOT_STEPS } from './steps/catalog-lots.steps';
 import { DEMO_STEPS } from './steps/demo.steps';
 import { DEMO_DOCUMENT_STEPS } from './steps/demo-documents.steps';
+import { DEMO_INVOICE_PERIOD_STEPS } from './steps/demo-invoice-period.steps';
 import { DEVICE_INITIAL_STEPS, DEVICE_STEPS } from './steps/devices.steps';
 import { NEW_DEVICE_STEPS } from './steps/device-new.steps';
 import { COLLECTOR_STEPS } from './steps/collector.steps';
@@ -154,5 +155,6 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     // budget-lite H4, H5: the stock review and the stock tasks read what the dataset holds at the end.
     ...BUDGET_LITE_STOCK_STEPS,
     ...POLICY_ACK_STEPS,
+    ...DEMO_INVOICE_PERIOD_STEPS,
   ];
 }

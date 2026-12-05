@@ -37,10 +37,12 @@ describe('the supplementary file (US-06-14 AC-13, AC-15; US-05-04 AC-16; L2-38)'
     expect(checkSupplement({ ...facts, term: term(9, 6) })).toBe('TERM_NOT_REDUCED');
   });
 
-  it('QĐ-111i: follows the kind of the plan: a plan bought once asks no months, and K1 takes 1 to 9', () => {
+  it('QĐ-111i: follows the kind of the plan: a plan bought once asks no months, and K1 takes 1 to 12', () => {
     expect(checkSupplement({ ...facts, term: term(3, null, 'K4') })).toBe('TERM_NOT_ASKED');
     expect(checkSupplement({ ...facts, term: term(9, 12, 'K1') })).toBeNull();
-    expect(checkSupplement({ ...facts, term: term(10, 12, 'K1') })).toBe('TERM_MONTHS_OUT_OF_RANGE');
+    expect(checkSupplement({ ...facts, term: term(10, 12, 'K1') })).toBeNull();
+    expect(checkSupplement({ ...facts, term: term(12, null, 'K1') })).toBeNull();
+    expect(checkSupplement({ ...facts, term: term(13, 12, 'K1') })).toBe('TERM_MONTHS_OUT_OF_RANGE');
     expect(checkSupplement({ ...facts, term: term(12, null, 'K5') })).toBeNull();
   });
 

@@ -14,6 +14,7 @@ import { HeldSessionLock, trySessionAdvisoryLock } from '../../../infrastructure
 import { DbTx, TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { LocalDemoBudgetCycleApi } from '../../budgets/public/local-demo-budget-cycle.api';
+import { LocalDemoSubscriptionApi } from '../../catalog/public/local-demo/local-demo-subscription.api';
 import { FinanceApi } from '../../finance/public/finance.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { LocalDemoAccountApi } from '../../identity-access/public/local-demo-account.api';
@@ -28,7 +29,11 @@ import {
   DemoAccountsAttribution,
   DemoInstallationFacts,
 } from './demo-accounts.types';
-import { DemoAccountsChangedError, DemoPlacementNotBackdatableError } from './installation.errors';
+import {
+  DemoAccountsChangedError,
+  DemoPlacementNotBackdatableError,
+  DemoSubscriptionNotBackdatableError,
+} from './installation.errors';
 
 type Credential = { hash: string; hashPolicyVersion: number };
 
@@ -57,6 +62,9 @@ export class DemoAccountsApi {
   @Optional()
   @Inject(LocalDemoConfirmationChallengeApi)
   private readonly confirmationChallenges?: LocalDemoConfirmationChallengeApi;
+  @Optional()
+  @Inject(LocalDemoSubscriptionApi)
+  private readonly subscriptions?: LocalDemoSubscriptionApi;
 
   async readSigningCode(challengeId: string): Promise<string> {
     if (!this.signingChallenges || !this.outboxReader) {
@@ -348,6 +356,44 @@ export class DemoAccountsApi {
       environment: attribution.environment,
     });
     await record('ROLE.GRANTED', { role: spec.initialRole });
+  }
+
+  /**
+   * Moves `created_at` of a freshly seeded demo subscription back by `days` in one transaction and records an operator
+   * audit entry with before/after timestamps. Refuses subscriptions not created today (`DemoSubscriptionNotBackdatableError`).
+   */
+  async backdateSubscription(
+    organizationId: string,
+    subscriptionId: string,
+    days: number,
+    attribution: DemoAccountsAttribution,
+  ): Promise<void> {
+    if (!this.subscriptions) {
+      throw new Error('Local demo subscription facade is not configured.');
+    }
+    const subscriptions = this.subscriptions;
+    await this.runner.run(async (tx) => {
+      const organization = await this.organizationReads.getOrganization(tx);
+      const today = await this.organizationReads.businessToday(new Date(), tx);
+      const moved = await subscriptions.backdateCreatedAt(tx, {
+        subscriptionId,
+        today,
+        days,
+        ...(organization?.timeZone ? { timeZone: organization.timeZone } : {}),
+      });
+      if ('refused' in moved) throw new DemoSubscriptionNotBackdatableError(subscriptionId, moved.refused);
+      await this.audit.record(tx, {
+        organizationId,
+        actorKind: 'OPERATOR',
+        operatorReference: attribution.operatorReference,
+        correlationId: randomUUID(),
+        action: 'DEMO_DATASET.SUBSCRIPTION_BACKDATED',
+        resourceType: 'Subscription',
+        resourceId: subscriptionId,
+        before: { createdAt: moved.previous.toISOString() },
+        after: { createdAt: moved.current.toISOString(), days, environment: attribution.environment },
+      });
+    });
   }
 }
 

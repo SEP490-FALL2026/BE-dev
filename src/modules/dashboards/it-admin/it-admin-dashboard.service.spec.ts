@@ -63,6 +63,7 @@ function serviceWith(scope: string[]) {
   const countReturnTasks = jest.fn().mockResolvedValue({ open: 6, overdue: 2 });
   const read = jest.fn().mockResolvedValue(PROGRESS);
   const missingInvoicePeriods = jest.fn().mockResolvedValue(7);
+  const invoiceTaskCounts = jest.fn().mockResolvedValue({ open: 4, overdue: 1 });
   const revocationsDue = jest.fn().mockResolvedValue(4);
   const service = new ItAdminDashboardService(
     {
@@ -79,7 +80,7 @@ function serviceWith(scope: string[]) {
       { getSummary } as unknown as OptimizationApi,
       { openFindingCount } as unknown as UsageEvidenceApi,
       { countByCollectionState, countReturnTasks } as unknown as DevicesApi,
-      { missingInvoicePeriods } as unknown as RequestsDashboardApi,
+      { missingInvoicePeriods, invoiceTaskCounts } as unknown as RequestsDashboardApi,
       { revocationsDue } as unknown as UsageOutOfProcessApi,
     ),
   );
@@ -96,6 +97,7 @@ function serviceWith(scope: string[]) {
     countReturnTasks,
     read,
     missingInvoicePeriods,
+    invoiceTaskCounts,
     revocationsDue,
   };
 }
@@ -113,6 +115,7 @@ describe('ItAdminDashboardService', () => {
       countByCollectionState,
       countReturnTasks,
       missingInvoicePeriods,
+      invoiceTaskCounts,
     } = serviceWith(['d-des', 'd-ops']);
 
     const overview = await service.overview(actor(['IT_ADMIN']));
@@ -143,8 +146,11 @@ describe('ItAdminDashboardService', () => {
       outOfProcessRevocationsDue: { state: 'COUNTED', count: 4, sourceOperationId: null },
       deviceReturnTasksOpen: { state: 'COUNTED', count: 6, sourceOperationId: 'deviceReturnTaskList' },
       deviceReturnTasksOverdue: { state: 'COUNTED', count: 2, sourceOperationId: 'deviceReturnTaskList' },
+      invoiceTasksOpen: { state: 'COUNTED', count: 4, sourceOperationId: 'invoiceTaskList' },
+      invoiceTasksOverdue: { state: 'COUNTED', count: 1, sourceOperationId: 'invoiceTaskList' },
     });
     expect(missingInvoicePeriods).toHaveBeenCalledWith(['d-des', 'd-ops'], 'it-1');
+    expect(invoiceTaskCounts).toHaveBeenCalledWith('it-1');
     expect(countByCollectionState).toHaveBeenCalledWith('org-1', 'AWAITING_ACKNOWLEDGEMENT');
     expect(countReturnTasks).toHaveBeenCalledWith(
       { organizationId: 'org-1', actingDepartmentIds: ['d-des', 'd-ops'], excludeEmployeeId: 'it-1' },

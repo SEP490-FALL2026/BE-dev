@@ -11,8 +11,10 @@ import type { FetchLike } from '../../../src/cli/seed/demo-api-client';
 import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
+import { LocalDemoInvoiceTaskApi } from '../../../src/modules/requests/public/local-demo-invoice-task.api';
 import { UsageRulesSweeper } from '../../../src/modules/optimization/usage-rules/usage-rules.job';
 import { BudgetReviewSweeper } from '../../../src/modules/budgets/review/budget-review.job';
+import { InvoiceTaskJob } from '../../../src/modules/requests/invoice-task/invoice-task.job';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
 import { PgRelay } from '../../support/pg-relay';
@@ -104,9 +106,10 @@ const EXPECTED_COUNTS = {
   seatStates: { ACTIVE: 8, INACTIVE: 5, NO_DATA: 15, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 6, EXCLUDED: 22 },
   vendorAccountReview: { 'COLLECTOR_UNLISTED:OPEN': 1, 'NO_ASSIGNMENT:OPEN': 1, 'UNMATCHED_IDENTITY:OPEN': 1 },
   collectedUsageByTool: { CODEX: 2 },
-  // S4 (SEED-TABLE §3.12, §3.14) + invoice-one-touch S1 + pre-demo pass 1: 13 invoices; W9-INV-13 deliberately differs in quantity.
+  // S4 (SEED-TABLE §3.12, §3.14) + invoice-one-touch S1 + pre-demo pass 1 + invoice-period L5B (+2 SUBMITTED, +2 RETURNED): 17 invoices.
   contracts: 5,
-  purchaseInvoices: { CONFIRMED: 5, SUBMITTED: 6, RETURNED: 2 },
+  purchaseInvoices: { CONFIRMED: 5, SUBMITTED: 8, RETURNED: 4 },
+  invoiceTasks: { 'DONE:INVOICED': 2, 'OPEN:NONE': 2 },
   invoiceReadingsByFile: { COMPLETED: 8, FAILED: 1, NOT_READABLE: 1 },
   invoicesWithSnapshot: 5,
 };
@@ -146,6 +149,7 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       secrets,
       accounts: demo.get(DemoAccountsApi),
       stockTasks: demo.get(LocalDemoStockIdleTaskApi),
+      invoiceTasks: demo.get(LocalDemoInvoiceTaskApi),
       fetch,
     });
   const reportOf = (outcome: DemoRunOutcome) => {
@@ -311,6 +315,9 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       ),
       contracts: await one('SELECT count(*) AS n FROM contracts'),
       purchaseInvoices: await grouped(`SELECT state::text AS k, count(*) AS n FROM purchase_invoices GROUP BY 1`),
+      invoiceTasks: await grouped(
+        `SELECT state || ':' || coalesce(closed_reason, 'NONE') AS k, count(*) AS n FROM invoice_tasks GROUP BY 1`,
+      ),
       invoiceReadingsByFile: await grouped(
         `SELECT status AS k, count(DISTINCT document_id) AS n FROM purchase_invoice_readings GROUP BY 1`,
       ),
@@ -356,6 +363,7 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
         seedStorage.override,
         { token: UsageRulesSweeper, useValue: {} },
         { token: BudgetReviewSweeper, useValue: {} },
+        { token: InvoiceTaskJob, useValue: {} },
       ],
       // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
       env: { AI_ANALYSIS_LOOP_ENABLED: '1', OUTBOX_PAYLOAD_KEY_ID: outboxKeyId, OUTBOX_PAYLOAD_KEY: outboxKey },

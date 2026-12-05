@@ -1,4 +1,4 @@
-import { servingLineOf, servingMonthlyPriceMinor, type PricedLine } from './subscription-line-price.policy';
+import { servingLineOf, servingMonthlyPriceMinor, type PricedLine } from '../public/subscription-line-price.policy';
 
 const line = (over: Partial<PricedLine> = {}): PricedLine => ({
   planId: 'standard',

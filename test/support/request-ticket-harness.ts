@@ -175,10 +175,16 @@ async function ticketPlans(h: RequestHarness, year: number, today: string): Prom
   const miro = await pricedPlan(await application('Miro'), 'Business', '500000');
   const notion = await pricedPlan(await application('Notion'), 'Plus', '300000');
   const slack = await pricedPlan(await application('Slack'), 'Pro', '250000');
-  const k1Annual = await paidPlan(await application('Annual seats'), 'Annual', 'K1', {
-    referencePrice: { amount: '500000', currency: 'VND' },
-    referenceCommitmentMonths: 12,
-  });
+  // Annual K1 plans are historical data; new declarations offer monthly commitments only.
+  const { rows: annualPlans } = await h.ctx.sql.query<{ id: string }>(
+    `INSERT INTO plans
+       (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level,
+        reference_price_minor, reference_price_currency, reference_commitment_months)
+     VALUES (gen_random_uuid(), $1, $2, 'Annual', 'annual', 'K1', 'PER_SEAT', 'FULL', 500000, 'VND', 12)
+     RETURNING id`,
+    [h.seed.organizationId, await application('Annual seats')],
+  );
+  const k1Annual = annualPlans[0].id;
   const k4DeviceKey = await paidPlan(await application('Device software', 'LICENSED'), 'Device key', 'K4', {
     keyBinding: 'DEVICE_KEY',
   });

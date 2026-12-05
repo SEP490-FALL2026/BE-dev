@@ -87,6 +87,7 @@ describe('SharedPoolLineFactsService — ledger & label (1) (W3-22 & B2-R7)', ()
       businessToday: jest.fn().mockResolvedValue('2026-12-05'),
     };
     const seatLedger = {
+      pricesOfMonth: jest.fn().mockResolvedValue(new Map()),
       seatsOnDays: jest.fn().mockResolvedValue(new Map()),
       nextLineQuantities: jest.fn().mockResolvedValue(new Map()),
     };
@@ -106,6 +107,58 @@ describe('SharedPoolLineFactsService — ledger & label (1) (W3-22 & B2-R7)', ()
 
     return { service, poolRepo, periods, licensing, organizationReads, seatLedger };
   };
+
+  it.each([
+    { month: '2026-11-01', price: 100_000n, expected: 200_000n },
+    { month: '2026-12-01', price: 120_000n, expected: 240_000n },
+    { month: '2026-12-01', price: 0n, expected: 0n },
+  ])('prices two vacant seats in $month at $price as $expected', async ({ month, price, expected }) => {
+    const { service, periods, poolRepo, seatLedger } = build();
+    poolRepo.seatMonthTotalsBySubscriptionMonth.mockResolvedValue([
+      { subscriptionId: 'sub-k2', month, amountMinor: 0n, appliedMinor: 0n },
+    ]);
+    periods.getPurchaseFacts.mockResolvedValue([
+      fact({ purchasedQuantity: 2, monthlyPriceMinor: null, startDate: '2026-11-01' }),
+    ]);
+    periods.linesOfSubscriptions.mockResolvedValue(
+      new Map([['sub-k2', [lineRecord({ monthlyUnitPriceMinor: 120_000n })]]]),
+    );
+    seatLedger.pricesOfMonth.mockResolvedValue(new Map([['line-1', price]]));
+
+    const [line] = await service.reviewLinesOfMonth(month);
+
+    expect(line.vacantSeatsAtMonthEnd).toBe(2);
+    expect(line.paidMinor).toBe(expected);
+    expect(line.idleCostMinor).toBe(expected);
+    expect(seatLedger.pricesOfMonth).toHaveBeenCalledTimes(1);
+    expect(seatLedger.pricesOfMonth).toHaveBeenCalledWith(['line-1'], month, undefined);
+  });
+
+  it('keeps ended November idle cost at 200000 after the December current price changes to 120000', async () => {
+    const { service, periods, poolRepo, seatLedger } = build();
+    const currentLine = lineRecord({ monthlyUnitPriceMinor: 100_000n });
+    poolRepo.seatMonthTotalsBySubscriptionMonth.mockImplementation(({ from }: { from: string }) =>
+      Promise.resolve(
+        from === '2026-11-01' ? [{ subscriptionId: 'sub-k2', month: from, amountMinor: 0n, appliedMinor: 0n }] : [],
+      ),
+    );
+    periods.getPurchaseFacts.mockResolvedValue([
+      fact({ purchasedQuantity: 2, monthlyPriceMinor: null, startDate: '2026-11-01' }),
+    ]);
+    periods.linesOfSubscriptions.mockResolvedValue(new Map([['sub-k2', [currentLine]]]));
+    seatLedger.pricesOfMonth.mockResolvedValue(new Map([['line-1', 100_000n]]));
+
+    const before = await service.yearFigures(2026);
+    currentLine.monthlyUnitPriceMinor = 120_000n;
+    const after = await service.yearFigures(2026);
+
+    expect(before.idleCostMinor).toBe(200_000n);
+    expect(after.idleCostMinor).toBe(200_000n);
+    expect(after.unallocatedMinor).toBe(200_000n);
+    expect(seatLedger.pricesOfMonth).toHaveBeenCalledTimes(2);
+    expect(seatLedger.pricesOfMonth).toHaveBeenNthCalledWith(1, ['line-1'], '2026-11-01', undefined);
+    expect(seatLedger.pricesOfMonth).toHaveBeenNthCalledWith(2, ['line-1'], '2026-11-01', undefined);
+  });
 
   it('W3-22 KHO-22 & B2-R7: computes paid & idle from line ledger seatsOnDays and line price (kills 1.583.333)', async () => {
     const { service, periods, licensing, seatLedger } = build();

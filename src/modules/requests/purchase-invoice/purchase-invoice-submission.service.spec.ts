@@ -61,3 +61,112 @@ describe('PurchaseInvoiceSubmissionService.resubmit', () => {
     await expect(service.resubmit(actor, 'inv-1', {} as never)).rejects.toMatchObject({ reason: 'NOT_RETURNED' });
   });
 });
+
+describe('PurchaseInvoiceSubmissionService.submit (HĐ-2 invoice task reconcile)', () => {
+  function buildSubmit(afterInvoiceChanged: jest.Mock) {
+    const row = {
+      id: 'inv-new',
+      organizationId: 'org-1',
+      linkKind: 'SUBSCRIPTION',
+      subscriptionId: 'sub-1',
+      requestId: null,
+      licenseLotId: null,
+      seatPurchaseId: null,
+      serviceMonth: new Date('2026-12-01T00:00:00Z'),
+    };
+    const runner = { run: jest.fn((work: (c: DbTx) => Promise<unknown>) => work(tx)) } as unknown as TransactionRunner;
+    const plans = {
+      plan: jest.fn(() =>
+        Promise.resolve({
+          organizationId: 'org-1',
+          vendorId: 'v-1',
+          link: { kind: 'SUBSCRIPTION', subscriptionId: 'sub-1', seatPurchaseId: null, subscriptionLineIds: [] },
+          serviceMonth: new Date('2026-12-01T00:00:00Z'),
+          period: { label: 'IN_TERM', periodIndex: 1, periodCount: 1 },
+          match: { result: 'MATCH' },
+          expected: { quantity: 1, unitPrice: null },
+          flags: [],
+          chargedCostCenterId: null,
+          unallocated: null,
+        }),
+      ),
+      validateExchange: jest.fn(() => Promise.resolve(null)),
+      moneyOf: jest.fn(() =>
+        Promise.resolve({
+          unitPriceOriginal: { amountMinor: 100n, currency: 'VND' },
+          netMinor: 100n,
+          deductibleTaxMinor: 0n,
+          nonDeductibleTaxMinor: 0n,
+        }),
+      ),
+    };
+    const invoices = {
+      numberIsOpen: jest.fn(() => Promise.resolve(false)),
+      insert: jest.fn(() => Promise.resolve(row)),
+      linkDocuments: jest.fn(() => Promise.resolve()),
+    };
+    const catalog = { attachPurchaseDocuments: jest.fn(() => Promise.resolve()) };
+    const identity = { findUsableFinanceEmployeeId: jest.fn(() => Promise.resolve(null)) };
+    const notifications = { notifyInApp: jest.fn(() => Promise.resolve(true)) };
+    const audit = { record: jest.fn(() => Promise.resolve()) };
+    const service = new PurchaseInvoiceSubmissionService(
+      runner,
+      plans as never,
+      {
+        requireToResubmit: jest.fn(() => Promise.resolve()),
+      } as never,
+      {
+        ...invoices,
+        lock: jest.fn(() =>
+          Promise.resolve({
+            id: 'inv-old',
+            submittedByEmployeeId: 'it-1',
+            state: 'RETURNED',
+            linkKind: 'SUBSCRIPTION',
+            subscriptionId: 'sub-1',
+            seatPurchaseId: null,
+            subscriptionLineIds: [],
+          }),
+        ),
+        resubmittedAs: jest.fn(() => Promise.resolve(new Map())),
+      } as never,
+      catalog as never,
+      identity as never,
+      notifications as never,
+      audit as never,
+    );
+    Object.assign(service, { invoiceTasks: { afterInvoiceChanged } });
+    const input = {
+      documentIds: ['doc-1'],
+      vendorInvoiceNumber: 'INV-1',
+      issuedOn: '2026-12-01',
+      quantity: 1,
+      paymentSource: 'COMPANY',
+      link: { subscriptionId: 'sub-1' },
+    } as never;
+    return { service, row, input };
+  }
+
+  it('calls afterInvoiceChanged with tx on submit and resubmit, and propagates errors (F-2)', async () => {
+    const afterInvoiceChanged = jest.fn(() => Promise.resolve());
+    const { service, row, input } = buildSubmit(afterInvoiceChanged);
+    await service.submit(actor, input);
+    expect(afterInvoiceChanged).toHaveBeenCalledTimes(1);
+    expect(afterInvoiceChanged).toHaveBeenCalledWith(tx, row, actor);
+
+    const resubmitBody = {
+      documentIds: ['doc-1'],
+      vendorInvoiceNumber: 'INV-1',
+      issuedOn: '2026-12-01',
+      quantity: 1,
+      paymentSource: 'COMPANY',
+    };
+    await service.resubmit(actor, 'inv-old', resubmitBody as never);
+    expect(afterInvoiceChanged).toHaveBeenCalledTimes(2);
+    expect(afterInvoiceChanged).toHaveBeenLastCalledWith(tx, row, actor);
+
+    const failing = jest.fn(() => Promise.reject(new Error('reconcile failed')));
+    const bad = buildSubmit(failing);
+    await expect(bad.service.submit(actor, bad.input)).rejects.toThrow('reconcile failed');
+  });
+});

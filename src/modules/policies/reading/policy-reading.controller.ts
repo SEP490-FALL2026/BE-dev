@@ -16,6 +16,7 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { PolicyCodeParamDto } from '../library/library.dto';
 import { LIBRARY_ERROR_EXAMPLES as EXAMPLES, toLibraryApiException } from '../library/library.http-errors';
 import { renderPolicyHtml, renderPolicyMarkdown } from './policy-document.policy';
+import { renderPolicyPdf } from './policy-document-pdf.mapper';
 import {
   PolicyDetailQueryDto,
   PolicyDetailResponseDto,
@@ -104,15 +105,16 @@ export class PolicyReadingController {
   @RawResponse()
   @ApiOperation({
     operationId: 'policyDocumentGet',
-    summary: 'Download a published policy as Markdown or HTML',
+    summary: 'Download a published policy as Markdown, HTML or PDF',
   })
   @ApiResponse({
     status: HttpStatus.OK,
     description:
-      'The published policy document rendered as UTF-8 Markdown or self-contained HTML (POLICY.DOCUMENT_DOWNLOADED). Draft versions are never returned.',
+      'The published policy document rendered as UTF-8 Markdown, self-contained HTML or PDF. Draft versions are never returned.',
     content: {
       'text/markdown': { schema: { type: 'string' } },
       'text/html': { schema: { type: 'string' } },
+      'application/pdf': { schema: { type: 'string', format: 'binary' } },
     },
   })
   @ApiErrorResponses(
@@ -134,15 +136,21 @@ export class PolicyReadingController {
   ): Promise<StreamableFile> {
     try {
       const detail = await this.reading.detail(caller, params.code, query.version);
+      const isPdf = query.format === 'pdf';
       const isHtml = query.format === 'html';
-      const content = isHtml ? renderPolicyHtml(detail) : renderPolicyMarkdown(detail);
-      const extension = isHtml ? 'html' : 'md';
-      response.setHeader('Content-Type', isHtml ? 'text/html; charset=utf-8' : 'text/markdown; charset=utf-8');
+      const content = isPdf
+        ? await renderPolicyPdf(detail)
+        : Buffer.from(isHtml ? renderPolicyHtml(detail) : renderPolicyMarkdown(detail), 'utf8');
+      const extension = isPdf ? 'pdf' : isHtml ? 'html' : 'md';
+      response.setHeader(
+        'Content-Type',
+        isPdf ? 'application/pdf' : isHtml ? 'text/html; charset=utf-8' : 'text/markdown; charset=utf-8',
+      );
       response.setHeader(
         'Content-Disposition',
         attachmentDisposition(`${detail.code}-v${detail.versionNumber}.${extension}`),
       );
-      return new StreamableFile(Buffer.from(content, 'utf8'));
+      return new StreamableFile(content);
     } catch (error) {
       throw toLibraryApiException(error);
     }

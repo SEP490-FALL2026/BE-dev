@@ -15,6 +15,7 @@ import {
   assertPurchaseModeValid,
   assertStockAllowsSeatPurchase,
   isSeatPurchaseInvoiceOverdue,
+  overduePurchaseInvoiceRecipients,
   seatPurchaseExpectedAmount,
   seatPurchaseNetExpectedAmount,
   seatPurchaseRecipients,
@@ -261,6 +262,25 @@ describe('seat-purchase.policy (W3-18)', () => {
       expect(isSeatPurchaseInvoiceOverdue('2026-11-27', '2026-11-28')).toBe(true);
       expect(isSeatPurchaseInvoiceOverdue(null, '2026-11-28')).toBe(false);
     });
+
+    it.each([
+      { responsible: 'it-1', responsibleUsable: true, superAdmin: 'sa-1', expected: ['it-1'] },
+      { responsible: 'it-1', responsibleUsable: false, superAdmin: 'sa-1', expected: ['sa-1'] },
+      { responsible: null, responsibleUsable: false, superAdmin: 'sa-1', expected: ['sa-1'] },
+      { responsible: 'it-1', responsibleUsable: false, superAdmin: null, expected: [] },
+      { responsible: null, responsibleUsable: false, superAdmin: null, expected: [] },
+    ])(
+      'overdue reminder selects only responsible=$responsible usable=$responsibleUsable or fallback=$superAdmin',
+      ({ responsible, responsibleUsable, superAdmin, expected }) => {
+        expect(
+          overduePurchaseInvoiceRecipients({
+            responsible,
+            responsibleUsable,
+            superAdmin,
+          }),
+        ).toEqual(expected);
+      },
+    );
 
     it('picks R1 recipient (responsible IT admin if usable and not actor, else superAdmin if not actor)', () => {
       expect(

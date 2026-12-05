@@ -460,7 +460,9 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
     const owned = await h.subscription(10, 'K2');
     expect(codeOf(await submitFor(owned, it2, 403))).toBe('PURCHASE_INVOICE.NOT_RESPONSIBLE');
     const previewOf = (account: ApiAccount) =>
-      api('post', '/preview', account).send(form(randomUUID(), { link: { subscriptionId: k2 }, quantity: 10 }));
+      api('post', '/preview', account).send(
+        form(randomUUID(), { link: { subscriptionId: k2 }, servicePeriodMonth: `${h.year}-10`, quantity: 10 }),
+      );
     expect(codeOf(await previewOf(it2).expect(403))).toBe('PURCHASE_INVOICE.NOT_RESPONSIBLE');
     expect(h.dataOf<Preview>(await previewOf(h.it1).expect(200))).toMatchObject({
       label: 'RENEWAL',
@@ -685,5 +687,39 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
     expect(wire(await api('get', `/${a.id}`, h.finance).expect(200)).id).toBe(a.id);
     await api('get', `/${a.id}`, it2).expect(404);
     await api('get', `/${randomUUID()}`, h.finance).expect(404);
+  });
+
+  it('P-12 (AC-3.1, M-L5A-2): refuses a second whole-period subscription invoice for the same service month on preview and submit', async () => {
+    const sub = await h.subscription(10, 'K2');
+    await h.ctx.sql.query(
+      `UPDATE subscriptions SET original_unit_price_minor = 1500, original_currency = 'USD' WHERE id = $1`,
+      [sub],
+    );
+    const month = `${h.year}-07`;
+    await api('post', '', h.it1)
+      .send({
+        ...form(randomUUID(), { link: { subscriptionId: sub }, servicePeriodMonth: month, quantity: 10 }),
+        documentIds: [await document(h.it1)],
+      })
+      .expect(201);
+
+    const previewRes = await api('post', '/preview', h.it1)
+      .send(form(randomUUID(), { link: { subscriptionId: sub }, servicePeriodMonth: month, quantity: 10 }))
+      .expect(422);
+    expect((previewRes.body as { error: { code: string; details?: unknown } }).error).toMatchObject({
+      code: 'PURCHASE_INVOICE.LINE_ALREADY_INVOICED',
+      details: { lineIds: [] },
+    });
+
+    const submitRes = await api('post', '', h.it1)
+      .send({
+        ...form(randomUUID(), { link: { subscriptionId: sub }, servicePeriodMonth: month, quantity: 10 }),
+        documentIds: [await document(h.it1)],
+      })
+      .expect(422);
+    expect((submitRes.body as { error: { code: string; details?: unknown } }).error).toMatchObject({
+      code: 'PURCHASE_INVOICE.LINE_ALREADY_INVOICED',
+      details: { lineIds: [] },
+    });
   });
 });

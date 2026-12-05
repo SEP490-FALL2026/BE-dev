@@ -404,7 +404,7 @@ export interface DemoRequestScenario {
     plannedPlanName?: string;
   };
   /**
-   * The time of use the request asks for, in whole months (`QĐ-111i`, RQ-2): `K1` 1 to 9, `K2`/`K5` 1 to 12 (a person with a term must give
+   * The time of use the request asks for, in whole months (`QĐ-111i`, RQ-2): `K1` 1 to 12, `K2`/`K5` 1 to 12 (a person with a term must give
    * months), null for a right with no end (`K2`/`K5` of a staff member) and for `K4`, which asks for none. The end date follows from it.
    */
   termMonths: number | null;

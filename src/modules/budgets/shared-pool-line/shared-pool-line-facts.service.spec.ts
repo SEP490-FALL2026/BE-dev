@@ -69,6 +69,7 @@ describe('SharedPoolLineFactsService', () => {
       businessToday: jest.fn().mockResolvedValue('2026-12-05'),
     };
     const seatLedger = {
+      pricesOfMonth: jest.fn().mockResolvedValue(new Map()),
       seatsOnDays: jest.fn().mockResolvedValue(new Map()),
       nextLineQuantities: jest.fn().mockResolvedValue(new Map()),
     };

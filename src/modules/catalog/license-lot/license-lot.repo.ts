@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { fromDateColumn, toDateColumn } from '../../../core/business-date';
+import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/business-date';
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
@@ -248,5 +248,42 @@ export class LicenseLotRepo {
       data: { invoiceActualMinor: actualMinor, updatedAt: new Date() },
     });
     if (count === 0) throw new LicenseLotAlreadyInvoicedError();
+  }
+
+  /** Lots purchased on or after `since`, ordered by `(purchasedOn ASC, id ASC)` for invoice task sweep (S1.4, T2.6). */
+  async listPurchasedSince(
+    since: BusinessDate,
+    tx?: DbTx,
+  ): Promise<
+    Array<{
+      id: string;
+      planId: string;
+      purpose: string;
+      requestId: string | null;
+      responsibleItAdminEmployeeId: string | null;
+      purchasedOn: BusinessDate;
+    }>
+  > {
+    const rows = await (tx ?? this.prisma).licenseLot.findMany({
+      where: { purchasedOn: { gte: toDateColumn(since) } },
+      select: {
+        id: true,
+        planId: true,
+        purpose: true,
+        requestId: true,
+        responsibleItAdminEmployeeId: true,
+        purchasedOn: true,
+      },
+      orderBy: [{ purchasedOn: 'asc' }, { id: 'asc' }],
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      planId: row.planId,
+      purpose: row.purpose,
+      requestId: row.requestId,
+      responsibleItAdminEmployeeId: row.responsibleItAdminEmployeeId,
+      purchasedOn: fromDateColumn(row.purchasedOn),
+    }));
   }
 }

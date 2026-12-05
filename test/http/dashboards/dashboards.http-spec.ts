@@ -101,6 +101,8 @@ const ROUTES: Route[] = [
         saasIssues: COUNTED,
         ghostSeats: COUNTED,
         missingInvoicePeriods: COUNTED,
+        invoiceTasksOpen: COUNTED,
+        invoiceTasksOverdue: COUNTED,
         outOfProcessRevocationsDue: COUNTED,
         deviceReturnTasksOpen: COUNTED,
         deviceReturnTasksOverdue: COUNTED,

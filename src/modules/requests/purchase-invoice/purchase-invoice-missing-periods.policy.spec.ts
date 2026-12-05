@@ -3,6 +3,9 @@ import {
   invoiceDueDate,
   lacksInvoice,
   lastDayOfSeats,
+  liveLineIdsOn,
+  periodCoverage,
+  periodDueDate,
   requestPaymentPeriods,
   subscriptionPaymentPeriods,
 } from './purchase-invoice-missing-periods.policy';
@@ -175,6 +178,44 @@ describe('the period that has no invoice (QĐ-111x, R-30, C-2)', () => {
 
       expect(periods.map((period) => period.paymentDate)).toEqual(['2026-01-05', '2026-02-05', '2026-03-05']);
     });
+
+    it('stops after endsOn when all lines are closed (F-4, AC-2.1)', () => {
+      const periods = subscriptionPaymentPeriods({
+        ...base,
+        startDate: '2026-01-27',
+        renewalDate: '2026-12-27',
+        notBefore: '2026-10-01',
+        until: '2027-01-31',
+        endsOn: '2026-11-30',
+      });
+
+      expect(periods.map((period) => period.paymentDate)).toEqual(['2026-10-27', '2026-11-27']);
+    });
+
+    it('includes a payment falling exactly on endsOn (M14)', () => {
+      const periods = subscriptionPaymentPeriods({
+        ...base,
+        startDate: '2026-01-27',
+        renewalDate: '2026-12-27',
+        notBefore: '2026-10-01',
+        until: '2027-01-31',
+        endsOn: '2026-11-27',
+      });
+      expect(periods.map((p) => p.paymentDate)).toEqual(['2026-10-27', '2026-11-27']);
+    });
+
+    it('continues generating periods when endsOn is null', () => {
+      const periods = subscriptionPaymentPeriods({
+        ...base,
+        startDate: '2026-01-27',
+        renewalDate: '2026-12-27',
+        notBefore: '2026-10-01',
+        until: '2026-12-31',
+        endsOn: null,
+      });
+
+      expect(periods.map((period) => period.paymentDate)).toEqual(['2026-10-27', '2026-11-27', '2026-12-27']);
+    });
   });
 
   describe('the months a payment pays for', () => {
@@ -223,6 +264,136 @@ describe('the period that has no invoice (QĐ-111x, R-30, C-2)', () => {
           { expectedEndDate: null, validUntil: null },
         ]),
       ).toBeNull();
+    });
+  });
+
+  describe('periodCoverage and liveLineIdsOn (S2.1, F-2, F-3)', () => {
+    it('returns false when there are no matching invoices in the period months', () => {
+      expect(
+        periodCoverage({
+          months: ['2026-11'],
+          invoices: [{ serviceMonth: '2026-10', subscriptionLineIds: [] }],
+          liveLineIds: ['l-1'],
+        }),
+      ).toBe(false);
+    });
+
+    it('treats a whole-period invoice (empty subscriptionLineIds) as covering all live lines', () => {
+      expect(
+        periodCoverage({
+          months: ['2026-11'],
+          invoices: [{ serviceMonth: '2026-11', subscriptionLineIds: [] }],
+          liveLineIds: ['l-1', 'l-2'],
+        }),
+      ).toBe(true);
+    });
+
+    it('requires all live lines to be covered across split invoices (F-3)', () => {
+      expect(
+        periodCoverage({
+          months: ['2026-11'],
+          invoices: [{ serviceMonth: '2026-11', subscriptionLineIds: ['l-1'] }],
+          liveLineIds: ['l-1', 'l-2'],
+        }),
+      ).toBe(false);
+      expect(
+        periodCoverage({
+          months: ['2026-11'],
+          invoices: [
+            { serviceMonth: '2026-11', subscriptionLineIds: ['l-1'] },
+            { serviceMonth: '2026-11', subscriptionLineIds: ['l-2'] },
+          ],
+          liveLineIds: ['l-1', 'l-2'],
+        }),
+      ).toBe(true);
+    });
+
+    it('covers a subscription with no live lines using any matching period invoice', () => {
+      expect(
+        periodCoverage({
+          months: ['2026-11'],
+          invoices: [{ serviceMonth: '2026-11', subscriptionLineIds: ['l-1'] }],
+          liveLineIds: [],
+        }),
+      ).toBe(true);
+    });
+
+    it('filters live lines on paymentDate: excludes REMOVED, closed before, or opened after paymentDate', () => {
+      expect(
+        liveLineIdsOn(
+          [
+            { id: 'live-open', closedReason: null, ledgerOpenedOn: '2026-10-01', closedOn: null },
+            { id: 'live-null-open', closedReason: null, ledgerOpenedOn: null, closedOn: null },
+            { id: 'live-closes-on-day', closedReason: 'ENDED', ledgerOpenedOn: '2026-10-01', closedOn: '2026-11-05' },
+            { id: 'removed', closedReason: 'REMOVED', ledgerOpenedOn: '2026-10-01', closedOn: null },
+            { id: 'closed-before', closedReason: 'ENDED', ledgerOpenedOn: '2026-10-01', closedOn: '2026-11-04' },
+            { id: 'opened-after', closedReason: null, ledgerOpenedOn: '2026-11-06', closedOn: null },
+          ],
+          '2026-11-05',
+        ),
+      ).toEqual(['live-open', 'live-null-open', 'live-closes-on-day']);
+    });
+
+    it('includes a line opened on paymentDate and requires it to be covered (M17)', () => {
+      const liveIds = liveLineIdsOn(
+        [
+          { id: 'live-open', closedReason: null, ledgerOpenedOn: '2026-10-01', closedOn: null },
+          { id: 'opens-on-day', closedReason: null, ledgerOpenedOn: '2026-11-05', closedOn: null },
+        ],
+        '2026-11-05',
+      );
+      expect(liveIds).toEqual(['live-open', 'opens-on-day']);
+      expect(
+        periodCoverage({
+          months: ['2026-11'],
+          invoices: [{ serviceMonth: '2026-11', subscriptionLineIds: ['live-open'] }],
+          liveLineIds: liveIds,
+        }),
+      ).toBe(false);
+    });
+  });
+
+  describe('periodDueDate with invoicedLater (F-7, T-3, AC-2.3)', () => {
+    const due = (
+      over: Partial<Parameters<typeof periodDueDate>[0]> & {
+        paymentDate: Parameters<typeof periodDueDate>[0]['paymentDate'];
+      },
+    ) => periodDueDate({ invoicedLater: true, lateInvoiceDays: 95, nonWorkingDates: none, ...over });
+
+    it('monthly invoicedLater counts 5 working days from next month paymentDate (27/11 -> from 27/12; 31/01 -> from 28/02)', () => {
+      expect(due({ paymentDate: '2026-11-27', billingCycle: 'MONTHLY' })).toBe('2027-01-01');
+      expect(due({ paymentDate: '2027-01-31', billingCycle: 'MONTHLY' })).toBe('2027-03-05');
+    });
+
+    it('monthly invoicedLater uses grid nextPaymentDate on short months (anchor 31/01, period 28/02 -> due from 31/03)', () => {
+      const periods = subscriptionPaymentPeriods({
+        billingCycle: 'MONTHLY',
+        startDate: '2027-01-31',
+        endDate: null,
+        renewalDate: '2027-01-31',
+        autoRenew: true,
+        notBefore: '2027-01-31',
+        until: '2027-02-28',
+      });
+      const feb = periods.find((p) => p.paymentDate === '2027-02-28');
+      expect(feb?.nextPaymentDate).toBe('2027-03-31');
+      expect(due({ paymentDate: '2027-02-28', nextPaymentDate: feb?.nextPaymentDate, billingCycle: 'MONTHLY' })).toBe(
+        '2027-04-06',
+      );
+    });
+
+    it('quarterly invoicedLater counts 5 working days from paymentDate + 3 months', () => {
+      expect(due({ paymentDate: '2026-11-10', billingCycle: 'QUARTERLY' })).toBe('2027-02-16');
+    });
+
+    it('annual invoicedLater adds SEAT_PURCHASE_LATE_INVOICE_DAYS calendar days', () => {
+      expect(due({ paymentDate: '2026-11-01', billingCycle: 'ANNUAL' })).toBe('2027-02-04');
+    });
+
+    it('pushes dueDate when a non-working date falls after today (R-6)', () => {
+      expect(
+        due({ paymentDate: '2026-11-27', billingCycle: 'MONTHLY', nonWorkingDates: new Set(['2027-01-01']) }),
+      ).toBe('2027-01-04');
     });
   });
 });

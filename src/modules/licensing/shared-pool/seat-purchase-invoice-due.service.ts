@@ -13,7 +13,7 @@ import { IdentityAccessApi } from '../../identity-access/public/identity-access.
 import { NotificationsApi } from '../../notifications/public/notifications.api';
 
 /**
- * Reminds the recorder and R1 responsible party once (`SEAT_PURCHASE_INVOICE_OVERDUE:<purchaseId>`) when a seat
+ * Reminds responsible IT Admin (or usable Super Admin) once (`SEAT_PURCHASE_INVOICE_OVERDUE:<purchaseId>`) when a seat
  * purchase invoice is past due (`invoiceDueOn < today`) and still has no open non-returned purchase invoice.
  */
 @Injectable()
@@ -41,10 +41,7 @@ export class SeatPurchaseInvoiceDueService {
     const periodBySub = new Map(periodRows.map((p) => [p.subscriptionId, p]));
 
     const candidateEmployees = [
-      ...new Set([
-        ...overdue.map((p) => p.recordedByEmployeeId),
-        ...periodRows.map((p) => p.responsibleItAdminEmployeeId).filter((id): id is string => id !== null),
-      ]),
+      ...new Set(periodRows.map((p) => p.responsibleItAdminEmployeeId).filter((id): id is string => id !== null)),
     ];
     const usableItAdmins = await this.identity.findUsableItAdminEmployeeIds(candidateEmployees);
     const superAdmin = await this.identity.findUsableSuperAdminEmployeeId();
@@ -56,8 +53,6 @@ export class SeatPurchaseInvoiceDueService {
       if (!subscriptionId) continue;
       const responsible = periodBySub.get(subscriptionId)?.responsibleItAdminEmployeeId ?? null;
       const recipients = overduePurchaseInvoiceRecipients({
-        recorder: purchase.recordedByEmployeeId,
-        recorderUsable: usableItAdmins.has(purchase.recordedByEmployeeId),
         responsible,
         responsibleUsable: responsible !== null && usableItAdmins.has(responsible),
         superAdmin,

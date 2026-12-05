@@ -32,5 +32,6 @@ export function toSubscriptionPurchaseFacts(
     seatCounting: record.seatCounting,
     vendorMinimumSeats: record.vendorMinimumSeats,
     nextPeriodPurchasedQuantity: successor?.purchasedQuantity ?? null,
+    hasSuccessor: successor !== undefined,
   };
 }
