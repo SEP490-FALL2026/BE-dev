@@ -311,3 +311,4 @@ Chi tiết + bằng chứng: `SBF-REMAINING-v2.md` (thay `../coordinator-2026-12
 
 - **D-7 chặn ngay trong lượt gộp** (thay "nợ sau demo" ở dòng K1 12⟹1): gói K1 + 12 tháng cũ **còn quyền đang chạy** thì không cho sửa sang K1 + 1 tháng (trả lỗi nghiệp vụ, có mã lỗi + test assert mã). Gói K1 + 12 không còn quyền đang chạy vẫn sửa được như D-7 hiện tại. Làm trong chat Neon gộp lane, kèm unit + CI.
 - Review gộp gói hóa đơn `e82c3406e`: MERGE được (`../invoice-period-2026-12-04/REVIEW-MERGE-opus.md`); N-1/N-2 Minor sau demo.
+- **D-7 phạm vi (Owner 05/12, làm rõ):** chặn khi gói K1 + 12 đổi sang K1 với kỳ **khác 12, kể cả bỏ trống**, và gói còn quyền đang chạy. Đổi **loại** gói K1 + 12 sang K2/khác vẫn được (hành vi hiện tại) — nợ sau demo (D-9 chat Neon 1). Sổ Docs: `QĐ-129m`.
