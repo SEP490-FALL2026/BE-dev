@@ -340,14 +340,36 @@ function validatePlainMailbox(name: string, addr: string): void {
   }
 }
 
-function parseDemoMailboxOverrides(env: NodeJS.ProcessEnv): { finance?: string; itAdmin?: string } | undefined {
-  const finance = env.SEED_DEMO_FINANCE_EMAIL?.trim().toLowerCase() || undefined;
-  const itAdmin = env.SEED_DEMO_IT_EMAIL?.trim().toLowerCase() || undefined;
-  if (!finance && !itAdmin) return undefined;
-  if (finance) validatePlainMailbox('SEED_DEMO_FINANCE_EMAIL', finance);
-  if (itAdmin) validatePlainMailbox('SEED_DEMO_IT_EMAIL', itAdmin);
-  if (finance && itAdmin && finance === itAdmin) {
-    throw new Error('SEED_DEMO_FINANCE_EMAIL and SEED_DEMO_IT_EMAIL must be two distinct mailboxes.');
+export interface DemoMailboxOverrides {
+  finance?: string;
+  itAdmin?: string;
+  spendingApprover?: string;
+  superAdmin?: string;
+}
+
+export function parseDemoMailboxOverrides(env: NodeJS.ProcessEnv): DemoMailboxOverrides | undefined {
+  const entries: Array<[keyof DemoMailboxOverrides, string, string | undefined]> = [
+    ['finance', 'SEED_DEMO_FINANCE_EMAIL', env.SEED_DEMO_FINANCE_EMAIL?.trim().toLowerCase() || undefined],
+    ['itAdmin', 'SEED_DEMO_IT_EMAIL', env.SEED_DEMO_IT_EMAIL?.trim().toLowerCase() || undefined],
+    [
+      'spendingApprover',
+      'SEED_DEMO_SPENDING_APPROVER_EMAIL',
+      env.SEED_DEMO_SPENDING_APPROVER_EMAIL?.trim().toLowerCase() || undefined,
+    ],
+    ['superAdmin', 'SEED_DEMO_SUPER_ADMIN_EMAIL', env.SEED_DEMO_SUPER_ADMIN_EMAIL?.trim().toLowerCase() || undefined],
+  ];
+  const active = entries.filter((entry): entry is [keyof DemoMailboxOverrides, string, string] => Boolean(entry[2]));
+  if (active.length === 0) return undefined;
+  const seen = new Map<string, string>();
+  const result: DemoMailboxOverrides = {};
+  for (const [key, envName, addr] of active) {
+    validatePlainMailbox(envName, addr);
+    const prev = seen.get(addr);
+    if (prev) {
+      throw new Error(`${prev} and ${envName} must be distinct mailboxes.`);
+    }
+    seen.set(addr, envName);
+    result[key] = addr;
   }
-  return { finance, itAdmin };
+  return result;
 }

@@ -66,9 +66,9 @@ database that cannot even be read after that failure: compare `documents/` with 
 before deleting anything there by hand.
 Authentication also requires AUTH_ACCESS_TOKEN_SECRET and AUTH_THROTTLE_PEPPER;
 invitation and invoice-signing delivery requires HTTPS APP_PUBLIC_URL, OUTBOX_PAYLOAD_KEY (base64 of 32 bytes), OUTBOX_PAYLOAD_KEY_ID,
-SMTP_HOST, SMTP_FROM and SMTP_TLS=true, plus the provider's port/auth settings.
-On the VPS, keep Resend (`SMTP_HOST=smtp.resend.com`, sender on `@novaproj.site` with SPF/DKIM already verified; no Mailpit on VPS).
-Set `MAIL_ALLOWED_RECIPIENTS` (comma-separated exact demo mailboxes, e.g. `NV-FIN1` and `NV-ITA2`) in `.env.app` **before** running any API, worker, or CLI command — it is required whenever `SMTP_HOST` is external or authenticated, or in production, and any other recipient (including `@saoviet.example`) is cancelled as `RECIPIENT_NOT_ALLOWED` before SMTP delivery.
+SMTP_FROM, and either `MAIL_PROVIDER=resend` + `RESEND_API_KEY` (HTTPS 443, recommended on VPS where SMTP ports may be blocked) or `MAIL_PROVIDER=smtp` (default) with `SMTP_HOST` and `SMTP_TLS=true`.
+On the VPS, set `MAIL_PROVIDER=resend`, `RESEND_API_KEY` (your Resend API key), and `SMTP_FROM` on `@novaproj.site` with SPF/DKIM verified (no Mailpit on VPS).
+Outgoing mail is validated by DNS MX lookup (cached 1h in-process): any real domain with MX records is delivered; reserved domains (`.example`, `.test`, `.invalid`, `.localhost`, `.local`), non-existent domains, and domains without MX are cancelled before send as `RECIPIENT_DOMAIN_INVALID`; transient DNS failures retry via the outbox backoff. `MAIL_ALLOWED_RECIPIENTS` and `MAIL_ALLOWED_RECIPIENT_DOMAINS` are optional extra restrictions (no longer required in production); if set, non-matching recipients are cancelled as `RECIPIENT_NOT_ALLOWED`.
 Optionally set `EXCHANGE_RATE_SYNC_ENABLED` (default on in production, off in test/seed) and `EXCHANGE_RATE_JSON_URL` / `EXCHANGE_RATE_XML_URL` (defaults point to Vietcombank public endpoints).
 Always deploy `api` and `worker` from the **same image** so the worker recognizes every newly added email template.
 The license key vault requires LICENSE_KEY_VAULT_KEY (base64 of 32 bytes, never the same bytes as OUTBOX_PAYLOAD_KEY or

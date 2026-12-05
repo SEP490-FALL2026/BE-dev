@@ -93,7 +93,7 @@ export interface DemoRunContext {
   /** The password the operator chose for every demo account (stdin only). */
   demoPassword: string;
   /** Optional real mailboxes for NV-FIN1 and NV-ITA2 (SEED_DEMO_FINANCE_EMAIL / SEED_DEMO_IT_EMAIL, Q-13). */
-  demoEmails?: { finance?: string; itAdmin?: string };
+  demoEmails?: { finance?: string; itAdmin?: string; spendingApprover?: string; superAdmin?: string };
   accounts: DemoAccountsPort;
   ids: DemoIds;
   allowlistSeed?: {
