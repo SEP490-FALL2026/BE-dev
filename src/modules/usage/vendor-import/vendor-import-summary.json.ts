@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { isBusinessDate } from '../../../core/business-date';
 import { jsonColumn } from '../../../infrastructure/database/json-column';
+import { MAX_DETECTABLE_GROUPS, ROW_MEANINGS } from '../vendor-source/vendor-source.types';
 import { MAX_SUMMARY_WARNINGS, MAX_UNMAPPED_EVENT_TYPES, type ImportSummary } from './vendor-import.types';
-import { MAX_DETECTABLE_GROUPS } from '../vendor-source/vendor-source.types';
 
 const count = z.number().int().nonnegative();
 const day = z.string().refine(isBusinessDate).meta({ format: 'date', description: 'A calendar date as YYYY-MM-DD.' });
@@ -32,6 +32,6 @@ export const importSummarySchema = z.strictObject({
 export const usageImportSummaryJson = jsonColumn({
   table: 'usage_imports',
   column: 'summary',
-  schema: importSummarySchema,
+  schema: importSummarySchema.extend({ rowMeaning: z.enum(ROW_MEANINGS).optional() }),
   encode: (summary) => summary,
 });

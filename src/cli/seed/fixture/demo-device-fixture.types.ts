@@ -22,7 +22,11 @@ export interface DemoDevice {
   acknowledge: boolean;
   changeTo?: string;
   retire?: boolean;
-  tools?: ('CLAUDE_CODE' | 'CODEX')[];
+  tools?: ('CLAUDE_CODE' | 'CODEX' | 'ANTIGRAVITY_CLI')[];
+  /** The simulated collector sends 31 days (FULL) or the first 14 days only (STALE). */
+  history?: 'FULL' | 'STALE';
+  /** The past handover date of a legacy machine, counted back from the run's business day. */
+  handedOverDaysAgo?: number;
   /** Tools the collector of the machine reports that are not on the allowlist in force: the review of the accounts sees them (`COLLECTOR_UNLISTED`); their status is never sent. */
   unlistedTools?: ('CLAUDE_CODE' | 'CODEX')[];
   stop?: 'OPEN' | 'COMPLETED';

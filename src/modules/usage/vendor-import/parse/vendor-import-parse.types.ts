@@ -14,6 +14,7 @@ export interface RawReportRow {
   notAPerson: boolean;
   activeDates: string[];
   lastActivityDate: string | null;
+  activityAmount?: string;
   events: Array<{ date: string; eventType: string }>;
 }
 

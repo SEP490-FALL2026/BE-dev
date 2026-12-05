@@ -1,6 +1,6 @@
 import { addDays, isBusinessDate, type BusinessDate } from '../../../../core/business-date';
 import { UsageImportFileError } from '../vendor-import.errors';
-import { MAX_WINDOW_DAYS, type CoverageWindow, type ReportRow } from '../vendor-import.types';
+import { MAX_WINDOW_DAYS, type ActivityBasis, type CoverageWindow, type ReportRow } from '../vendor-import.types';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -75,11 +75,11 @@ export function typedWiderThanFile(
  * of a person before the window is a fact (an aggregate report says when a person was last seen, however long ago).
  */
 export function judgeDayInWindow(
-  day: { date: BusinessDate; basis: 'ACTIVE_DATE' | 'LAST_ACTIVITY' },
+  day: { date: BusinessDate; basis: ActivityBasis },
   window: CoverageWindow,
 ): 'DATE_AFTER_WINDOW' | 'DATE_BEFORE_WINDOW' | null {
   if (day.date > window.to) return 'DATE_AFTER_WINDOW';
-  if (day.date < window.from && day.basis === 'ACTIVE_DATE') return 'DATE_BEFORE_WINDOW';
+  if (day.date < window.from && day.basis !== 'LAST_ACTIVITY') return 'DATE_BEFORE_WINDOW';
 
   return null;
 }

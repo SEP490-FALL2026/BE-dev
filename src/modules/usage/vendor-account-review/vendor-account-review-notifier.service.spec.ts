@@ -132,3 +132,40 @@ describe('VendorAccountReviewNotifier.opened', () => {
     expect(noSa.notifyInApp).not.toHaveBeenCalled();
   });
 });
+
+describe('VendorAccountReviewNotifier.aboutItAdmin', () => {
+  const row = { discrepancyId: 'd-1', employeeId: 'emp-it1', applicationId: 'app-1', source: 'NO_ASSIGNMENT' as const };
+
+  it('tells the usable Super Admin once per newly opened discrepancy, including a reopened row', async () => {
+    const h = harness({ usableIds: ['emp-it1'] });
+    const notifier = new VendorAccountReviewNotifier(
+      { notifyInApp: h.notifyInApp } as never,
+      { getOrganization: jest.fn().mockResolvedValue({ id: 'org-1' }) } as never,
+      h.identity as never,
+      h.catalog as never,
+      {} as never,
+    );
+    expect(await notifier.aboutItAdmin(h.tx, [row, { ...row, discrepancyId: 'd-2' }])).toBe(2);
+    expect(h.notifyInApp.mock.calls.map((c) => c[1].eventKey)).toEqual([
+      'VENDOR_ACCOUNT_DISCREPANCY_ABOUT_IT_ADMIN:d-1',
+      'VENDOR_ACCOUNT_DISCREPANCY_ABOUT_IT_ADMIN:d-2',
+    ]);
+    expect(h.notifyInApp).toHaveBeenCalledWith(
+      h.tx,
+      expect.objectContaining({
+        recipientEmployeeId: 'emp-sa',
+        code: 'VENDOR_ACCOUNT_DISCREPANCY_ABOUT_IT_ADMIN',
+        params: row,
+      }),
+    );
+  });
+
+  it('does not notify about ordinary employees or when no Super Admin is usable', async () => {
+    const ordinary = harness({ usableIds: [] });
+    expect(await ordinary.notifier.aboutItAdmin(ordinary.tx, [row])).toBe(0);
+    expect(ordinary.notifyInApp).not.toHaveBeenCalled();
+    const unavailable = harness({ usableIds: ['emp-it1'], superAdminId: null });
+    expect(await unavailable.notifier.aboutItAdmin(unavailable.tx, [row])).toBe(0);
+    expect(unavailable.notifyInApp).not.toHaveBeenCalled();
+  });
+});

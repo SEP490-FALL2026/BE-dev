@@ -19,6 +19,7 @@ const SAME_TIER = {
   'operating-parameters': ['finance'],
   licensing: ['catalog'],
   requests: ['budgets'],
+  onboarding: ['usage'],
 };
 
 SAME_TIER.requests.push('devices');

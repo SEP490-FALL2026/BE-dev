@@ -77,6 +77,8 @@ export interface FindingRecord {
   employeeId: string;
   firstActivityDate: BusinessDate;
   lastActivityDate: BusinessDate;
+  memberOn: Date | null;
+  activitySeen: boolean;
   lastImportId: string;
   status: FindingStatus;
   closedAt: Date | null;

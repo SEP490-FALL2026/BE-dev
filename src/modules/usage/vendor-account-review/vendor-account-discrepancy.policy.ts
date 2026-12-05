@@ -11,13 +11,18 @@ export const VENDOR_ACCOUNT_EVIDENCE_MONTHS = 24;
 export function valuesOfNoAssignment(input: {
   firstActivityDate: BusinessDate;
   lastActivityDate: BusinessDate;
+  memberOn: BusinessDate | null;
+  activitySeen: boolean;
 }): DiscrepancyValues {
+  const vendorValue = !input.activitySeen
+    ? `Member on ${input.memberOn ?? input.lastActivityDate}`
+    : input.firstActivityDate === input.lastActivityDate
+      ? `Active on ${input.firstActivityDate}`
+      : `Active from ${input.firstActivityDate} to ${input.lastActivityDate}`;
+
   return {
     internalValue: 'No seat on record',
-    vendorValue:
-      input.firstActivityDate === input.lastActivityDate
-        ? `Active on ${input.firstActivityDate}`
-        : `Active from ${input.firstActivityDate} to ${input.lastActivityDate}`,
+    vendorValue,
   };
 }
 

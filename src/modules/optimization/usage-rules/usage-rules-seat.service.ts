@@ -28,8 +28,10 @@ import {
   evidenceGateOf,
   gateSkip,
   seatGateOf,
+  verdictOfSources,
   type GateSkip,
   type SeatStatus,
+  type SourceVerdict,
 } from './usage-gates.policy';
 import { UsageNegationService } from './usage-negation.service';
 import type { LeaveSpan, UsageApplicationContext, UsageRunContext } from './usage-rules.types';
@@ -123,13 +125,17 @@ export class UsageRulesSeatService {
     const existing = await this.settleExisting(c, days);
     if (c.gate) return this.record(c, c.gate, c.gate.status, null);
     if (!c.usableOn) return this.record(c, null, 'EXCLUDED', null);
-    const blocked = evidenceGateOf(c.app.verdict, {
+    const verdict =
+      c.seat.provisioningType === 'K1'
+        ? verdictOfSources(c.app.evidence.sources.filter((source) => source.rowMeaning !== 'ACTIVE_IN_WINDOW'))
+        : c.app.verdict;
+    const blocked = evidenceGateOf(verdict, {
       employeeId: c.seat.employeeId,
       appeared: person.appeared,
       unmatched: c.app.evidence.unmatchedIdentities,
     });
     if (blocked) return this.record(c, blocked, blocked.status, null);
-    const finding = this.assessSeat(c, person, days);
+    const finding = this.assessSeat(c, person, days, verdict);
     if ('skip' in finding) return this.record(c, finding.skip, finding.skip.status, null);
 
     return this.conclude(c, existing, finding);
@@ -179,19 +185,19 @@ export class UsageRulesSeatService {
 
   /**
    * A recommendation nobody decided on is closed when its seat is left out whatever the other gates say (`FR-4.9` gates 3 and 7): the right ends
-   * within a month (`LEFT_TO_EXPIRE`), or the holder is on long leave or handing over (`OUT_OF_SCOPE`: a head never decides on such a seat; the
-   * pass judges it again once the person is back). A reclaim already decided is left to its task.
+   * within a month (`LEFT_TO_EXPIRE`) or the holder is handing over (`OUT_OF_SCOPE`). A long-leave pause remains for G2 to supersede when handover starts.
    */
   private async closeLeftOut(c: SeatCase): Promise<void> {
     const reason = endsWithinMonth(c.seat.expectedEndDate, c.run.today)
       ? 'LEFT_TO_EXPIRE'
-      : c.gate?.gate === 'LEAVE_OR_HANDOVER'
+      : c.run.handingOver.has(c.seat.employeeId)
         ? 'OUT_OF_SCOPE'
         : null;
     const listed = reason ? c.run.existing.get(c.seat.chainRootId) : undefined;
     if (!reason || !listed) return;
     const existing = await this.repo.lock(c.tx, listed.id);
     if (!existing || !UNDECIDED_STATES.includes(existing.state)) return;
+    if (reason === 'OUT_OF_SCOPE' && existing.state === 'PAUSED' && existing.pausedForLeave) return;
     await this.ghostSeats.close(c.tx, existing, reason, SYSTEM, c.run.now);
     c.run.tally.closed();
   }
@@ -213,9 +219,13 @@ export class UsageRulesSeatService {
   }
 
   /** The coverage gate, then the days, the tier and the confidence; a gate that leaves the seat out comes back as `{ skip }`. */
-  private assessSeat(c: SeatCase, person: PersonEvidence, days: readonly string[]): Finding | { skip: GateSkip } {
+  private assessSeat(
+    c: SeatCase,
+    person: PersonEvidence,
+    days: readonly string[],
+    verdict: SourceVerdict,
+  ): Finding | { skip: GateSkip } {
     const usableOn = c.usableOn!;
-    const verdict = c.app.verdict;
     if (verdict.kind !== 'USABLE') throw new Error('the verdict of the sources was not usable');
     const leaveSpans = c.leaves.map((leave) => ({ from: leave.startedOn, until: leave.endedOn }));
     const ranges = coveredRanges({

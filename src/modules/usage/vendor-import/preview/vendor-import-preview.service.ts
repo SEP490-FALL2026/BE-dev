@@ -2,11 +2,14 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { LicensingUsageApi } from '../../../licensing/public/licensing-usage.api';
-import { detectableGroups } from '../../vendor-source/vendor-source.policy';
+import { detectableGroups, rowMeaningOf } from '../../vendor-source/vendor-source.policy';
 import type { SourceRecord } from '../../vendor-source/vendor-source.types';
+import { judgeRoster } from '../confirmation/vendor-import-confirmation.policy';
 import { VendorImportMatchService, type RowJudgement } from '../match/vendor-import-match.service';
 import type { ParsedReport } from '../parse/vendor-import-parse.types';
-import type { ImportSummary, ReportRow, StoredRow } from '../vendor-import.types';
+import { UsageImportFileError } from '../vendor-import.errors';
+import { VendorImportRepo } from '../vendor-import.repo';
+import type { ReportRow, StoredImportSummary, StoredRow } from '../vendor-import.types';
 
 const toStored = (row: ReportRow, judgement: RowJudgement): StoredRow => ({
   lineNumber: row.lineNumber,
@@ -41,13 +44,34 @@ export class VendorImportPreviewService {
   constructor(
     private readonly matches: VendorImportMatchService,
     private readonly licensingUsage: LicensingUsageApi,
+    private readonly repo: VendorImportRepo,
   ) {}
+
+  async requireRoster(
+    input: { source: SourceRecord; rosterImportId: string | null; coverageTo: BusinessDate },
+    tx?: DbTx,
+  ): Promise<void> {
+    const { source, rosterImportId, coverageTo } = input;
+    const { reportShape, template, capabilities, evidenceDirection, applicationId } = source;
+    const sourceNeedsRoster =
+      rowMeaningOf(reportShape, template, capabilities) === 'ACTIVE_IN_WINDOW' &&
+      evidenceDirection === 'POSITIVE_AND_NEGATIVE';
+    const roster = sourceNeedsRoster && rosterImportId ? await this.repo.rosterCandidate(rosterImportId, tx) : null;
+    const problem = judgeRoster({
+      sourceNeedsRoster,
+      rosterImportIdGiven: rosterImportId !== null,
+      roster,
+      applicationId,
+      coverageTo,
+    });
+    if (problem) throw new UsageImportFileError(problem.code, problem.reason ? { reason: problem.reason } : {});
+  }
 
   /** The rows of a report as they will be kept, with the summary. */
   async preview(
     input: { source: SourceRecord; parsed: ParsedReport; today: BusinessDate; trackingNoticeRequired: boolean },
     tx?: DbTx,
-  ): Promise<{ rows: StoredRow[]; summary: ImportSummary }> {
+  ): Promise<{ rows: StoredRow[]; summary: StoredImportSummary }> {
     const { source, parsed } = input;
     const judgements = await this.matches.judge(
       { applicationId: source.applicationId, identifierType: source.identifierType },
@@ -100,8 +124,9 @@ export class VendorImportPreviewService {
       rows: StoredRow[];
     },
     tx?: DbTx,
-  ): Promise<ImportSummary> {
+  ): Promise<StoredImportSummary> {
     const { source, parsed, rows } = input;
+    const rowMeaning = rowMeaningOf(source.reportShape, source.template, source.capabilities);
     const count = (outcome: StoredRow['outcome']) => rows.filter((row) => row.outcome === outcome).length;
     const byCode: Record<string, number> = {};
     for (const row of rows) for (const error of row.errors) byCode[error.code] = (byCode[error.code] ?? 0) + 1;
@@ -134,7 +159,8 @@ export class VendorImportPreviewService {
         rows.filter((row) => row.outcome !== 'INVALID').map((row) => row.identifierNormalized),
       ).size,
       affectedSeats: new Set(seats.map((seat) => seat.chainRootId)).size,
-      detectableGroups: detectableGroups(source.capabilities),
+      rowMeaning,
+      detectableGroups: detectableGroups(source.capabilities, source.evidenceDirection, rowMeaning),
       activityDefinition: source.activityDefinition,
       warnings: parsed.warnings,
       unmappedEventTypes: parsed.unmappedEventTypes,

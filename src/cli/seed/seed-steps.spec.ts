@@ -78,6 +78,8 @@ describe('the steps of the shared dataset', () => {
   });
 
   it('runs the rules of MF-5 after the usage is imported and the people moved, and the head decides after the rules', () => {
+    expect(keys.indexOf('machine-accounts.traps')).toBeGreaterThan(keys.indexOf('catalog.baseline-close'));
+    expect(keys.indexOf('machine-accounts.traps')).toBeLessThan(keys.indexOf('usage.sources'));
     expect(keys.indexOf('rules.first-run')).toBeGreaterThan(keys.indexOf('usage.imports'));
     expect(keys.indexOf('rules.first-run')).toBeGreaterThan(keys.indexOf('personnel.events'));
     expect(keys.indexOf('ghost.decisions')).toBeGreaterThan(keys.indexOf('rules.first-run'));

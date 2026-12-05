@@ -261,6 +261,8 @@ export const IN_APP_NOTIFICATION_CODES = [
   'OUT_OF_PROCESS_CASE_REPORTED',
   // A difference with a vendor was opened (`SBF-08`): the IT Admin in charge of the application, or the usable Super Admin fallback, is told once for each report, invoice or batch of the collector.
   'VENDOR_ACCOUNT_DISCREPANCY_OPENED',
+  'VENDOR_ACCOUNT_DISCREPANCY_ABOUT_IT_ADMIN',
+  'MACHINE_ACCOUNT_FLAG_SET',
   // A holder asked to stop the collection of a machine (`US-09-04`, E1): the acting IT Admins of the department, or the usable Super Admin fallback, are told once, and once more when the request passed its day.
   'DEVICE_STOP_REQUESTED',
   'DEVICE_STOP_REQUEST_OVERDUE',
@@ -274,6 +276,7 @@ export const IN_APP_NOTIFICATION_CODES = [
   // Unplaced-work IT Admin designations: waiting for Super Admin designation and designee notification.
   'UNPLACED_WORK_WAITING',
   'UNPLACED_WORK_DESIGNATED',
+  'GHOST_SEAT_REVOCATION_OVERDUE',
   // Periodic invoice submission tasks (K2 subscription, K1 request, K4 lot): opened, overdue, or missing a usable IT Admin recipient.
   'INVOICE_TASK_OPENED',
   'INVOICE_TASK_OVERDUE',

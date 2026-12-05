@@ -1,5 +1,6 @@
 export type UsageSourceProblem =
   | 'NOT_FOUND'
+  | 'NOT_RESPONSIBLE'
   | 'CONTRACT_NOT_FOUND'
   | 'APPLICATION_NOT_FOUND'
   | 'APPLICATION_INTERNAL'

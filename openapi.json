@@ -82928,6 +82928,18 @@
                         "requestId": "req_example"
                       }
                     }
+                  },
+                  "USAGE_SOURCE.NOT_RESPONSIBLE": {
+                    "summary": "The usage source cannot be used: NOT_RESPONSIBLE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_SOURCE.NOT_RESPONSIBLE",
+                        "message": "The usage source cannot be used: NOT_RESPONSIBLE.",
+                        "details": { "responsibleEmployeeId": null },
+                        "requestId": "req_example"
+                      }
+                    }
                   }
                 }
               }
@@ -83580,6 +83592,18 @@
                         "requestId": "req_example"
                       }
                     }
+                  },
+                  "USAGE_SOURCE.NOT_RESPONSIBLE": {
+                    "summary": "The usage source cannot be used: NOT_RESPONSIBLE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_SOURCE.NOT_RESPONSIBLE",
+                        "message": "The usage source cannot be used: NOT_RESPONSIBLE.",
+                        "details": { "responsibleEmployeeId": null },
+                        "requestId": "req_example"
+                      }
+                    }
                   }
                 }
               }
@@ -84031,6 +84055,7 @@
                 "properties": {
                   "file": { "type": "string", "format": "binary" },
                   "sourceId": { "type": "string", "format": "uuid" },
+                  "rosterImportId": { "type": "string", "format": "uuid" },
                   "coverageFrom": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
                   "coverageTo": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
                 }
@@ -84118,6 +84143,18 @@
                       "error": {
                         "code": "AUTHORIZATION.FORBIDDEN",
                         "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.NOT_RESPONSIBLE": {
+                    "summary": "Only an IT Admin responsible for this application or an active subscription can change its usage imports.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.NOT_RESPONSIBLE",
+                        "message": "Only an IT Admin responsible for this application or an active subscription can change its usage imports.",
+                        "details": { "responsibleEmployeeId": null },
                         "requestId": "req_example"
                       }
                     }
@@ -84319,6 +84356,40 @@
                       "error": {
                         "code": "USAGE_IMPORT.SOURCE_MISMATCH",
                         "message": "The usage report cannot be imported: SOURCE_MISMATCH.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.ROSTER_REQUIRED": {
+                    "summary": "The usage report cannot be imported: ROSTER_REQUIRED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.ROSTER_REQUIRED",
+                        "message": "The usage report cannot be imported: ROSTER_REQUIRED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.ROSTER_NOT_ALLOWED": {
+                    "summary": "The usage report cannot be imported: ROSTER_NOT_ALLOWED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.ROSTER_NOT_ALLOWED",
+                        "message": "The usage report cannot be imported: ROSTER_NOT_ALLOWED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.ROSTER_INVALID": {
+                    "summary": "The usage report cannot be imported: ROSTER_INVALID.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.ROSTER_INVALID",
+                        "message": "The usage report cannot be imported: ROSTER_INVALID.",
+                        "details": { "reason": "DATE_MISMATCH" },
                         "requestId": "req_example"
                       }
                     }
@@ -85065,6 +85136,18 @@
                         "requestId": "req_example"
                       }
                     }
+                  },
+                  "USAGE_IMPORT.NOT_RESPONSIBLE": {
+                    "summary": "Only an IT Admin responsible for this application or an active subscription can change its usage imports.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.NOT_RESPONSIBLE",
+                        "message": "Only an IT Admin responsible for this application or an active subscription can change its usage imports.",
+                        "details": { "responsibleEmployeeId": null },
+                        "requestId": "req_example"
+                      }
+                    }
                   }
                 }
               }
@@ -85251,6 +85334,40 @@
                       }
                     }
                   },
+                  "USAGE_IMPORT.ROSTER_REQUIRED": {
+                    "summary": "The usage report cannot be imported: ROSTER_REQUIRED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.ROSTER_REQUIRED",
+                        "message": "The usage report cannot be imported: ROSTER_REQUIRED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.ROSTER_NOT_ALLOWED": {
+                    "summary": "The usage report cannot be imported: ROSTER_NOT_ALLOWED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.ROSTER_NOT_ALLOWED",
+                        "message": "The usage report cannot be imported: ROSTER_NOT_ALLOWED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.ROSTER_INVALID": {
+                    "summary": "The usage report cannot be imported: ROSTER_INVALID.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.ROSTER_INVALID",
+                        "message": "The usage report cannot be imported: ROSTER_INVALID.",
+                        "details": { "reason": "DATE_MISMATCH" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
                   "USAGE_SOURCE.COMMUNICATION_APP": {
                     "summary": "The usage source cannot be used: COMMUNICATION_APP.",
                     "value": {
@@ -85390,6 +85507,18 @@
                       "error": {
                         "code": "AUTHORIZATION.FORBIDDEN",
                         "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.NOT_RESPONSIBLE": {
+                    "summary": "Only an IT Admin responsible for this application or an active subscription can change its usage imports.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.NOT_RESPONSIBLE",
+                        "message": "Only an IT Admin responsible for this application or an active subscription can change its usage imports.",
+                        "details": { "responsibleEmployeeId": null },
                         "requestId": "req_example"
                       }
                     }
@@ -87605,7 +87734,7 @@
             }
           },
           "403": {
-            "description": "Only the IT Admin reviews the accounts at the vendors.",
+            "description": "Only the IT Admin and Super Admin read the accounts at the vendors.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -87720,7 +87849,7 @@
         },
         "responses": {
           "201": {
-            "description": "The IT Admin decides once, with a note. OUT_OF_PROCESS opens, in the same step, the case Finance or the IT Admin closes; the other decisions only record the choice, the Request and the revocation being done where they are done today.",
+            "description": "The IT Admin decides once, with a note. OUT_OF_PROCESS opens, in the same step, the case Finance or the IT Admin closes; the other decisions only record the choice, the Request and the revocation being done where they are done today. For an account removed from the workspace, choose OUT_OF_PROCESS with companyAsset true, then close the case as REVOKED with renewalCancelled true and at least one proof file.",
             "content": {
               "application/json": {
                 "schema": {
@@ -87786,7 +87915,7 @@
             }
           },
           "403": {
-            "description": "Only the IT Admin reviews the accounts at the vendors.",
+            "description": "Only the IT Admin reviews the accounts at the vendors and cannot decide a discrepancy about themselves (VENDOR_ACCOUNT_REVIEW.OWN_DISCREPANCY).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -87798,6 +87927,17 @@
                       "error": {
                         "code": "AUTHORIZATION.FORBIDDEN",
                         "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "VENDOR_ACCOUNT_REVIEW.OWN_DISCREPANCY": {
+                    "summary": "The review of the accounts at the vendor refused: OWN_DISCREPANCY.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VENDOR_ACCOUNT_REVIEW.OWN_DISCREPANCY",
+                        "message": "The review of the accounts at the vendor refused: OWN_DISCREPANCY.",
                         "requestId": "req_example"
                       }
                     }
@@ -88064,7 +88204,7 @@
             }
           },
           "403": {
-            "description": "Only Finance and the IT Admin read and close the cases outside the process.",
+            "description": "Only Finance, the IT Admin and Super Admin read the cases outside the process.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -88177,7 +88317,7 @@
         },
         "responses": {
           "201": {
-            "description": "The case is closed once with a note. RECORD_SPENT, which only Finance sends, records the money already spent as one expense in dong with no commitment, in the same step: it needs at least one proof of payment of the company, an amount and a Cost Center or UNALLOCATED. On a case on a company asset it records the money and the case stays OPEN with the money on it, so the IT Admin can still close it as REVOKED (the money stays as recorded) or as a report; on any other case it closes the case. A case with money is no false alarm and its money is not recorded twice. With no proof the case can only be a false alarm or a report.",
+            "description": "The case is closed once with a note. RECORD_SPENT, which only Finance sends, records the money already spent as one expense in dong with no commitment, in the same step: it needs at least one proof of payment of the company, an amount and a Cost Center or UNALLOCATED. On a case on a company asset it records the money and the case stays OPEN with the money on it, so the IT Admin can still close it as REVOKED (the money stays as recorded) or as a report; on any other case it closes the case. A case with money is no false alarm and its money is not recorded twice. With no proof the case can only be a false alarm or a report. For an account removed from the workspace, close the case on a company asset as REVOKED with renewalCancelled true and at least one proof file.",
             "content": {
               "application/json": {
                 "schema": {
@@ -88243,7 +88383,7 @@
             }
           },
           "403": {
-            "description": "Only Finance and the IT Admin close the cases outside the process, and only Finance records the money already spent (OUT_OF_PROCESS_CASE.FINANCE_ONLY) and only the IT Admin closes a case as revoked (OUT_OF_PROCESS_CASE.IT_ADMIN_ONLY).",
+            "description": "Only Finance and the IT Admin close the cases outside the process, and only Finance records the money already spent (OUT_OF_PROCESS_CASE.FINANCE_ONLY) and only the IT Admin closes a case as revoked (OUT_OF_PROCESS_CASE.IT_ADMIN_ONLY). Neither can close a case about themselves (VENDOR_ACCOUNT_REVIEW.OWN_DISCREPANCY).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -88277,6 +88417,17 @@
                       "error": {
                         "code": "OUT_OF_PROCESS_CASE.IT_ADMIN_ONLY",
                         "message": "The review of the accounts at the vendor refused: IT_ADMIN_ONLY.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "VENDOR_ACCOUNT_REVIEW.OWN_DISCREPANCY": {
+                    "summary": "The review of the accounts at the vendor refused: OWN_DISCREPANCY.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VENDOR_ACCOUNT_REVIEW.OWN_DISCREPANCY",
+                        "message": "The review of the accounts at the vendor refused: OWN_DISCREPANCY.",
                         "requestId": "req_example"
                       }
                     }
@@ -112095,7 +112246,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "The six steps and where each stands, judged from the data that exists. Step 1 says what is missing and which departments lack a head, an IT Admin in charge or a Cost Center (a warning that stops nothing: Finance creates it for a department that exists); step 2 (applications) and step 3 (subscriptions) are done when the catalog holds one; step 4 (seat baseline) is blocked until steps 1 and 3 are done, then ready, and done once closed; step 5 (usage) is not built yet and says so; step 6 (device initial records) is done once at least one initial device is recorded and no open registration lacks a BM-06 signature (it never blocks closing the seat baseline).",
+            "description": "The six steps and where each stands, judged from the data that exists. Step 1 says what is missing and which departments lack a head, an IT Admin in charge or a Cost Center (a warning that stops nothing: Finance creates it for a department that exists); step 2 (applications) and step 3 (subscriptions) are done when the catalog holds one; step 4 (seat baseline) is blocked until steps 1 and 3 are done, then ready, and done once closed; step 5 (usage) is DONE once a usage import is COMPLETED or a collector day exists, otherwise INCOMPLETE with NO_USAGE_YET (it never blocks another step); step 6 (device initial records) is done once at least one initial device is recorded and no open registration lacks a BM-06 signature (it never blocks closing the seat baseline).",
             "content": {
               "application/json": {
                 "schema": {
@@ -121544,12 +121695,12 @@
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
                 "examples": {
                   "GHOST_SEAT.PAUSED": {
-                    "summary": "The recommendation is paused while its holder is in a transfer.",
+                    "summary": "The recommendation is paused while its holder is in a transfer or on long leave.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "GHOST_SEAT.PAUSED",
-                        "message": "The recommendation is paused while its holder is in a transfer.",
+                        "message": "The recommendation is paused while its holder is in a transfer or on long leave.",
                         "details": { "items": [{ "recommendationId": "recommendation-id", "code": "PAUSED" }] },
                         "requestId": "req_example"
                       }
@@ -149700,7 +149851,8 @@
                   "activeDates": { "type": "string", "minLength": 1, "maxLength": 120 },
                   "lastActivityDate": { "type": "string", "minLength": 1, "maxLength": 120 },
                   "date": { "type": "string", "minLength": 1, "maxLength": 120 },
-                  "eventType": { "type": "string", "minLength": 1, "maxLength": 120 }
+                  "eventType": { "type": "string", "minLength": 1, "maxLength": 120 },
+                  "activityAmount": { "type": "string", "minLength": 1, "maxLength": 120 }
                 },
                 "required": ["identifier"],
                 "additionalProperties": false
@@ -149710,6 +149862,7 @@
                 "type": "object",
                 "additionalProperties": { "type": "string", "enum": ["VALUE", "PASSIVE", "AUTH_ONLY", "IGNORED"] }
               },
+              "activityThreshold": { "type": "number", "minimum": 0 },
               "dateFormat": { "type": "string", "enum": ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"] }
             },
             "required": ["columns"],
@@ -149776,7 +149929,8 @@
                       "activeDates": { "type": "string", "minLength": 1, "maxLength": 120 },
                       "lastActivityDate": { "type": "string", "minLength": 1, "maxLength": 120 },
                       "date": { "type": "string", "minLength": 1, "maxLength": 120 },
-                      "eventType": { "type": "string", "minLength": 1, "maxLength": 120 }
+                      "eventType": { "type": "string", "minLength": 1, "maxLength": 120 },
+                      "activityAmount": { "type": "string", "minLength": 1, "maxLength": 120 }
                     },
                     "required": ["identifier"],
                     "additionalProperties": false
@@ -149786,6 +149940,7 @@
                     "type": "object",
                     "additionalProperties": { "type": "string", "enum": ["VALUE", "PASSIVE", "AUTH_ONLY", "IGNORED"] }
                   },
+                  "activityThreshold": { "type": "number", "minimum": 0 },
                   "dateFormat": { "type": "string", "enum": ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"] }
                 },
                 "required": ["columns"],
@@ -149817,6 +149972,10 @@
                 "type": "array",
                 "items": { "type": "string", "enum": ["G1", "G2", "G3", "G4"] }
               },
+              "rowMeaning": {
+                "type": "string",
+                "enum": ["EVENT_LOG", "LAST_ACTIVITY", "ACTIVE_DATES", "ACTIVE_IN_WINDOW", "MEMBER_LIST"]
+              },
               "limitation": { "type": "string", "nullable": true },
               "canConcludeAbsence": { "type": "boolean" },
               "createdAt": { "type": "string", "format": "date-time" },
@@ -149835,6 +149994,7 @@
               "evidenceDirection",
               "capabilities",
               "detectableGroups",
+              "rowMeaning",
               "limitation",
               "canConcludeAbsence",
               "createdAt",
@@ -149897,6 +150057,10 @@
                       "type": "array",
                       "items": { "type": "string", "enum": ["G1", "G2", "G3", "G4"] }
                     },
+                    "rowMeaning": {
+                      "type": "string",
+                      "enum": ["EVENT_LOG", "LAST_ACTIVITY", "ACTIVE_DATES", "ACTIVE_IN_WINDOW", "MEMBER_LIST"]
+                    },
                     "limitation": { "type": "string", "nullable": true },
                     "canConcludeAbsence": { "type": "boolean" },
                     "createdAt": { "type": "string", "format": "date-time" },
@@ -149914,6 +150078,7 @@
                     "evidenceDirection",
                     "capabilities",
                     "detectableGroups",
+                    "rowMeaning",
                     "limitation",
                     "canConcludeAbsence",
                     "createdAt",
@@ -149963,7 +150128,8 @@
                   "activeDates": { "type": "string", "minLength": 1, "maxLength": 120 },
                   "lastActivityDate": { "type": "string", "minLength": 1, "maxLength": 120 },
                   "date": { "type": "string", "minLength": 1, "maxLength": 120 },
-                  "eventType": { "type": "string", "minLength": 1, "maxLength": 120 }
+                  "eventType": { "type": "string", "minLength": 1, "maxLength": 120 },
+                  "activityAmount": { "type": "string", "minLength": 1, "maxLength": 120 }
                 },
                 "required": ["identifier"],
                 "additionalProperties": false
@@ -149973,6 +150139,7 @@
                 "type": "object",
                 "additionalProperties": { "type": "string", "enum": ["VALUE", "PASSIVE", "AUTH_ONLY", "IGNORED"] }
               },
+              "activityThreshold": { "type": "number", "minimum": 0 },
               "dateFormat": { "type": "string", "enum": ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"] }
             },
             "required": ["columns"],
@@ -150018,9 +150185,13 @@
                       "required": ["id", "name"],
                       "additionalProperties": false
                     },
-                    "status": { "type": "string", "enum": ["ACTIVE", "RETIRED"] }
+                    "status": { "type": "string", "enum": ["ACTIVE", "RETIRED"] },
+                    "rowMeaning": {
+                      "type": "string",
+                      "enum": ["EVENT_LOG", "LAST_ACTIVITY", "ACTIVE_DATES", "ACTIVE_IN_WINDOW", "MEMBER_LIST"]
+                    }
                   },
-                  "required": ["id", "name", "application", "status"],
+                  "required": ["id", "name", "application", "status", "rowMeaning"],
                   "additionalProperties": false
                 }
               },
@@ -150060,6 +150231,7 @@
             "properties": {
               "id": { "type": "string", "format": "uuid" },
               "sourceId": { "type": "string", "format": "uuid" },
+              "rosterImportId": { "type": "string", "format": "uuid", "nullable": true },
               "format": { "type": "string", "enum": ["JSON", "CSV"] },
               "status": { "type": "string", "enum": ["PREVIEW", "COMPLETED", "CANCELLED"] },
               "previewVersion": {
@@ -150169,6 +150341,7 @@
             "required": [
               "id",
               "sourceId",
+              "rosterImportId",
               "format",
               "status",
               "previewVersion",
@@ -150314,7 +150487,8 @@
                             "nullable": true
                           },
                           "eventType": { "type": "string" },
-                          "basis": { "type": "string", "enum": ["ACTIVE_DATE", "LAST_ACTIVITY"] }
+                          "basis": { "type": "string", "enum": ["ACTIVE_DATE", "LAST_ACTIVITY", "ACTIVE_IN_WINDOW"] },
+                          "windowFrom": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
                         },
                         "required": ["date", "eventClass", "basis"],
                         "additionalProperties": false
@@ -150392,6 +150566,7 @@
                 "properties": {
                   "id": { "type": "string", "format": "uuid" },
                   "sourceId": { "type": "string", "format": "uuid" },
+                  "rosterImportId": { "type": "string", "format": "uuid", "nullable": true },
                   "format": { "type": "string", "enum": ["JSON", "CSV"] },
                   "status": { "type": "string", "enum": ["PREVIEW", "COMPLETED", "CANCELLED"] },
                   "previewVersion": {
@@ -150509,6 +150684,7 @@
                 "required": [
                   "id",
                   "sourceId",
+                  "rosterImportId",
                   "format",
                   "status",
                   "previewVersion",
@@ -151029,9 +151205,27 @@
                     "status": { "type": "string", "enum": ["HAS_DATA", "PARTIAL", "NO_DATA"] },
                     "activeDays": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                     "coveredDays": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-                    "updatedAt": { "type": "string", "format": "date-time", "nullable": true }
+                    "updatedAt": { "type": "string", "format": "date-time", "nullable": true },
+                    "lastActiveWindow": {
+                      "type": "object",
+                      "properties": {
+                        "from": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." },
+                        "to": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." }
+                      },
+                      "required": ["from", "to"],
+                      "additionalProperties": false,
+                      "nullable": true
+                    }
                   },
-                  "required": ["application", "hasSeat", "status", "activeDays", "coveredDays", "updatedAt"],
+                  "required": [
+                    "application",
+                    "hasSeat",
+                    "status",
+                    "activeDays",
+                    "coveredDays",
+                    "updatedAt",
+                    "lastActiveWindow"
+                  ],
                   "additionalProperties": false
                 }
               },
@@ -151108,6 +151302,10 @@
                   "properties": {
                     "sourceId": { "type": "string", "format": "uuid" },
                     "name": { "type": "string" },
+                    "rowMeaning": {
+                      "type": "string",
+                      "enum": ["EVENT_LOG", "LAST_ACTIVITY", "ACTIVE_DATES", "ACTIVE_IN_WINDOW", "MEMBER_LIST"]
+                    },
                     "status": { "type": "string", "enum": ["HAS_DATA", "PARTIAL", "NO_DATA"] },
                     "activeDays": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                     "coveredDays": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
@@ -151118,7 +151316,39 @@
                     },
                     "updatedAt": { "type": "string", "format": "date-time", "nullable": true }
                   },
-                  "required": ["sourceId", "name", "status", "activeDays", "coveredDays", "activeDates", "updatedAt"],
+                  "required": [
+                    "sourceId",
+                    "name",
+                    "rowMeaning",
+                    "status",
+                    "activeDays",
+                    "coveredDays",
+                    "activeDates",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "lastActiveWindow": {
+                "type": "object",
+                "properties": {
+                  "from": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." },
+                  "to": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." }
+                },
+                "required": ["from", "to"],
+                "additionalProperties": false,
+                "nullable": true
+              },
+              "activeWindows": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "from": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." },
+                    "to": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." }
+                  },
+                  "required": ["from", "to"],
                   "additionalProperties": false
                 }
               },
@@ -151163,6 +151393,8 @@
               "coveredDays",
               "updatedAt",
               "vendorSources",
+              "lastActiveWindow",
+              "activeWindows",
               "sourcesTruncated",
               "collector"
             ],
@@ -165987,101 +166219,124 @@
               "steps": {
                 "type": "array",
                 "items": {
-                  "type": "object",
-                  "properties": {
-                    "step": { "type": "integer", "minimum": 1, "maximum": 6 },
-                    "key": { "type": "string" },
-                    "status": { "type": "string", "enum": ["DONE", "INCOMPLETE", "BLOCKED", "NOT_AVAILABLE"] },
-                    "reasons": { "type": "array", "items": { "type": "string" } },
-                    "facts": {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "activeDepartments": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-                            "activeEmployees": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-                            "departmentsWithoutCostCenter": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991
-                            },
-                            "latestImport": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "step": { "type": "number", "enum": [5] },
+                        "key": { "type": "string", "enum": ["USAGE"] },
+                        "status": { "type": "string", "enum": ["DONE", "INCOMPLETE"] },
+                        "reasons": { "type": "array", "items": { "type": "string", "enum": ["NO_USAGE_YET"] } }
+                      },
+                      "required": ["step", "key", "status", "reasons"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "step": {
+                          "anyOf": [
+                            { "type": "number", "enum": [1] },
+                            { "type": "number", "enum": [2] },
+                            { "type": "number", "enum": [3] },
+                            { "type": "number", "enum": [4] },
+                            { "type": "number", "enum": [6] }
+                          ]
+                        },
+                        "key": { "type": "string" },
+                        "status": { "type": "string", "enum": ["DONE", "INCOMPLETE", "BLOCKED"] },
+                        "reasons": { "type": "array", "items": { "type": "string" } },
+                        "facts": {
+                          "anyOf": [
+                            {
                               "type": "object",
                               "properties": {
-                                "id": { "type": "string", "format": "uuid" },
-                                "status": { "type": "string", "enum": ["PREVIEW", "COMPLETED"] },
-                                "errorRows": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                                "activeDepartments": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                                "activeEmployees": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                                "departmentsWithoutCostCenter": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "latestImport": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": { "type": "string", "format": "uuid" },
+                                    "status": { "type": "string", "enum": ["PREVIEW", "COMPLETED"] },
+                                    "errorRows": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                                  },
+                                  "required": ["id", "status", "errorRows"],
+                                  "additionalProperties": false,
+                                  "nullable": true
+                                }
                               },
-                              "required": ["id", "status", "errorRows"],
-                              "additionalProperties": false,
-                              "nullable": true
+                              "required": [
+                                "activeDepartments",
+                                "activeEmployees",
+                                "departmentsWithoutCostCenter",
+                                "latestImport"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "applications": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                              },
+                              "required": ["applications"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "plans": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                                "subscriptions": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                              },
+                              "required": ["plans", "subscriptions"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "assignments": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                                "closed": { "type": "boolean" },
+                                "closedAt": { "type": "string", "format": "date-time", "nullable": true }
+                              },
+                              "required": ["assignments", "closed", "closedAt"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "initialRecords": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                                "signaturesMissing": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                              },
+                              "required": ["initialRecords", "signaturesMissing"],
+                              "additionalProperties": false
                             }
-                          },
-                          "required": [
-                            "activeDepartments",
-                            "activeEmployees",
-                            "departmentsWithoutCostCenter",
-                            "latestImport"
-                          ],
-                          "additionalProperties": false
+                          ]
                         },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "applications": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
-                          },
-                          "required": ["applications"],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "plans": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-                            "subscriptions": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
-                          },
-                          "required": ["plans", "subscriptions"],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "assignments": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-                            "closed": { "type": "boolean" },
-                            "closedAt": { "type": "string", "format": "date-time", "nullable": true }
-                          },
-                          "required": ["assignments", "closed", "closedAt"],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "initialRecords": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-                            "signaturesMissing": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
-                          },
-                          "required": ["initialRecords", "signaturesMissing"],
-                          "additionalProperties": false
+                        "warnings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": ["MISSING_HEAD", "MISSING_IT_ADMIN", "MISSING_COST_CENTER"]
+                              },
+                              "departmentCode": { "type": "string" },
+                              "departmentName": { "type": "string" }
+                            },
+                            "required": ["code", "departmentCode", "departmentName"],
+                            "additionalProperties": false
+                          }
                         }
-                      ]
-                    },
-                    "warnings": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "code": {
-                            "type": "string",
-                            "enum": ["MISSING_HEAD", "MISSING_IT_ADMIN", "MISSING_COST_CENTER"]
-                          },
-                          "departmentCode": { "type": "string" },
-                          "departmentName": { "type": "string" }
-                        },
-                        "required": ["code", "departmentCode", "departmentName"],
-                        "additionalProperties": false
-                      }
+                      },
+                      "required": ["step", "key", "status", "reasons"],
+                      "additionalProperties": false
                     }
-                  },
-                  "required": ["step", "key", "status", "reasons"],
-                  "additionalProperties": false
+                  ]
                 }
               }
             },

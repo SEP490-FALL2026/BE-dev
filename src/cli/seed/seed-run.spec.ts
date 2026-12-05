@@ -6,6 +6,9 @@ import type { DemoRunContext } from './demo-run.types';
 import { SHARED_DEMO_V5 } from './fixture/shared-demo-v5';
 import { parseDemoMailboxOverrides, runSeed } from './seed-run';
 import type { SeedCommandArguments } from './seed.arguments';
+import * as seedSteps from './seed-steps';
+import type { LocalDemoAllowlistApi } from '../../modules/usage/public/local-demo-allowlist.api';
+import type { LocalDemoCollectorApi } from '../../modules/devices/public/local-demo-collector.api';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -58,6 +61,46 @@ const signedIn = {
 const brokenLock = () => Promise.reject(new Error('Connection terminated unexpectedly'));
 
 describe('a run of ops:seed', () => {
+  it('binds the organization into the optional allowlist writer and exposes the collector writer to steps', async () => {
+    const publishAsOf = jest.fn().mockResolvedValue('PUBLISHED');
+    const backdateCollectionStart = jest.fn().mockResolvedValue(true);
+    const setLastAccepted = jest.fn().mockResolvedValue(true);
+    const at = new Date('2026-10-01');
+    const steps = jest.spyOn(seedSteps, 'demoSteps').mockReturnValue([
+      {
+        key: 'seed-writers',
+        title: 'Writers',
+        needs: [],
+        run: async (ctx) => {
+          await ctx.allowlistSeed?.publishAsOf([], at, 'publisher-user', 'Demo');
+          await ctx.collectorSeed?.backdateCollectionStart('registration', at);
+          await ctx.collectorSeed?.setLastAccepted('credential', at);
+          return { status: 'done' };
+        },
+      },
+    ]);
+    try {
+      const outcome = await runSeed({
+        args: args('apply'),
+        secrets,
+        accounts: accounts(),
+        allowlistSeed: { publishAsOf } as unknown as LocalDemoAllowlistApi,
+        collectorSeed: { backdateCollectionStart, setLastAccepted } as unknown as LocalDemoCollectorApi,
+        fetch: api({
+          ...signedIn,
+          'GET /me': () => json(200, { success: true, data: { appUserId: 'sa-1' } }),
+          'GET /audit-events': () => json(200, { success: true, data: { items: [], pagination: { totalPages: 1 } } }),
+        }),
+      });
+      expect('report' in outcome && outcome.report.exitCode).toBe(0);
+      expect(publishAsOf).toHaveBeenCalledWith('org-1', [], at, 'publisher-user', 'Demo');
+      expect(backdateCollectionStart).toHaveBeenCalledWith('registration', at);
+      expect(setLastAccepted).toHaveBeenCalledWith('credential', at);
+    } finally {
+      steps.mockRestore();
+    }
+  });
+
   it('keeps the outcome of an apply when releasing its lock fails, and warns that the lock connection broke', async () => {
     const outcome = await runSeed({
       args: args('apply'),

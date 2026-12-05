@@ -10,6 +10,7 @@ interface ContractSourceWire {
   name: string;
   application: { id: string; name: string };
   status: string;
+  rowMeaning: string;
 }
 interface ContractSourcePage {
   items: ContractSourceWire[];
@@ -82,7 +83,8 @@ describe('the usage sources of a contract, over HTTP (integration, real PostgreS
       expect(page.items.map((item) => item.id).sort()).toEqual([adminExport, auditLog, licenceReport].sort());
       expect(page.pagination).toMatchObject({ page: 1, totalItems: 3, totalPages: 1 });
       for (const item of page.items) {
-        expect(Object.keys(item).sort()).toEqual(['application', 'id', 'name', 'status']);
+        expect(Object.keys(item).sort()).toEqual(['application', 'id', 'name', 'rowMeaning', 'status']);
+        expect(item.rowMeaning).toBe('LAST_ACTIVITY');
         expect(item.status).toBe('ACTIVE');
         expect(Object.keys(item.application).sort()).toEqual(['id', 'name']);
       }

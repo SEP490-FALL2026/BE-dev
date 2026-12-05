@@ -365,6 +365,8 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   // A case outside the process closed as a report only, and a difference with a vendor opened (`SBF-07a`, `SBF-08`): ids and the source, never the account's identifier or what it did.
   OUT_OF_PROCESS_CASE_REPORTED: ['caseId', 'applicationId', 'vendorId', 'employeeId'],
   VENDOR_ACCOUNT_DISCREPANCY_OPENED: ['applicationId', 'vendorId', 'source', 'newCount'],
+  VENDOR_ACCOUNT_DISCREPANCY_ABOUT_IT_ADMIN: ['discrepancyId', 'employeeId', 'applicationId', 'source'],
+  MACHINE_ACCOUNT_FLAG_SET: ['assignmentId', 'employeeId', 'planId', 'byEmployeeId'],
   // A holder asked to stop the collection of a machine (`US-09-04`, E1): ids, the deadline and its day in the time of the company; never what the machine collected.
   DEVICE_STOP_REQUESTED: ['stopRequestId', 'registrationId', 'deviceId', 'holderEmployeeId', 'dueAt', 'dueOn'],
   DEVICE_STOP_REQUEST_OVERDUE: ['stopRequestId', 'registrationId', 'deviceId', 'holderEmployeeId', 'dueAt', 'dueOn'],
@@ -378,6 +380,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   // Unplaced-work IT Admin designations: waiting work for Super Admin and appointed notice for designee.
   UNPLACED_WORK_WAITING: ['workKind', 'workId', 'employeeId', 'planId'],
   UNPLACED_WORK_DESIGNATED: ['designationId', 'workKind', 'workId', 'employeeId'],
+  GHOST_SEAT_REVOCATION_OVERDUE: ['taskId', 'assignmentId', 'employeeId', 'applicationId', 'dueOn'],
   // Periodic invoice submission tasks.
   INVOICE_TASK_OPENED: ['taskId', 'subjectKind', 'subjectId', 'paymentDate', 'dueOn', 'planId'],
   INVOICE_TASK_OVERDUE: ['taskId', 'subjectKind', 'subjectId', 'paymentDate', 'dueOn', 'planId'],

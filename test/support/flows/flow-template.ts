@@ -107,8 +107,10 @@ async function seedInto(database: DisposableDatabase): Promise<void> {
         SEED_PASSWORD,
         INSTALLATION_OPTIONS,
       );
-    const { SeedCliModule } = await import('../../../src/modules/installation/seed/seed-cli.module');
-    demo = await NestFactory.createApplicationContext(SeedCliModule, { logger: false });
+    const { SeedGraphModule } = await import('../../../src/cli/seed/seed-graph.module');
+    const { LocalDemoAllowlistApi } = await import('../../../src/modules/usage/public/local-demo-allowlist.api');
+    const { LocalDemoCollectorApi } = await import('../../../src/modules/devices/public/local-demo-collector.api');
+    demo = await NestFactory.createApplicationContext(SeedGraphModule, { logger: false });
     const apiUrl = `http://127.0.0.1:${((ctx.app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;
     const outcome = await runSeed({
       args: {
@@ -125,6 +127,8 @@ async function seedInto(database: DisposableDatabase): Promise<void> {
       accounts: demo.get(DemoAccountsApi),
       stockTasks: demo.get(LocalDemoStockIdleTaskApi),
       invoiceTasks: demo.get(LocalDemoInvoiceTaskApi),
+      allowlistSeed: demo.get(LocalDemoAllowlistApi),
+      collectorSeed: demo.get(LocalDemoCollectorApi),
     });
     if ('refused' in outcome) throw new Error(`The seed was refused: ${outcome.refused}`);
     const problems = outcome.report.steps.filter((step) => step.status !== 'done' && step.status !== 'present');
