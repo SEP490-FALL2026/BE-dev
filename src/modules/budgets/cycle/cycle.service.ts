@@ -1,3 +1,5 @@
+import { BudgetFactsRepo } from '../budget/budget-facts.repo';
+import { effectiveReserveOf } from '../budget/budget.policy';
 import { Injectable } from '@nestjs/common';
 import { pageOf, type Page } from '../../../core/application/pagination';
 import type { BusinessDate } from '../../../core/business-date';
@@ -92,6 +94,7 @@ export class CycleService {
     private readonly audit: AuditApi,
     private readonly runner: TransactionRunner,
     private readonly reserve: CycleReserveService,
+    private readonly budgetFacts: BudgetFactsRepo,
   ) {}
 
   /**
@@ -150,6 +153,13 @@ export class CycleService {
     }
 
     const thresholds = await this.reserve.thresholds();
+    const deltas =
+      items.length === 0
+        ? new Map<number, bigint>()
+        : await this.budgetFacts.sharedPoolDeltasOfYears(
+            items[0].organizationId,
+            items.map((item) => item.year),
+          );
     const approvedYears = await this.reserve.approvedYearsOf(
       items.filter((item) => cycleStateOf(item, today) === 'LOCKED'),
     );
@@ -161,6 +171,7 @@ export class CycleService {
           today,
           thresholds,
           approvedYears.has(item.year),
+          deltas.get(item.year) ?? 0n,
         );
         void priorities;
         return summary;
@@ -338,9 +349,11 @@ export class CycleService {
     today: BusinessDate,
     thresholds: { warnPercent: number; capPercent: number },
     allApproved: boolean,
+    poolDelta: bigint,
   ): CycleWire {
     const state: CycleState = cycleStateOf(cycle, today);
-    const available = cycle.annualCeilingMinor - (cycle.sharedPoolReserveMinor ?? 0n);
+    const effective = effectiveReserveOf(cycle.sharedPoolReserveMinor, poolDelta);
+    const available = cycle.annualCeilingMinor - (effective ?? 0n);
 
     return {
       year: cycle.year,
@@ -354,6 +367,8 @@ export class CycleService {
           reserveMinor: cycle.sharedPoolReserveMinor,
           ...thresholds,
         }) !== 'OK',
+      sharedPoolReserveEffective: effective === null ? null : format(effective).amount,
+      sharedPoolTransferred: `${poolDelta > 0n ? '+' : ''}${format(poolDelta).amount}`,
       available: format(available > 0n ? available : 0n),
       priorities: cycle.priorities,
       status: state,
@@ -369,6 +384,7 @@ export class CycleService {
       today,
       await this.reserve.thresholds(),
       (await this.reserve.approvedYearsOf(cycleStateOf(cycle, today) === 'LOCKED' ? [cycle] : [])).has(cycle.year),
+      await this.budgetFacts.sharedPoolDeltaOfYear(cycle.organizationId, cycle.year),
     );
   }
 }

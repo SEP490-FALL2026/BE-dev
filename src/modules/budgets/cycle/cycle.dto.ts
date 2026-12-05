@@ -40,6 +40,14 @@ export const cycleSchema = z.strictObject({
   decisionDeadline: responseBusinessDate,
   annualCeiling: moneyView,
   sharedPoolReserve: moneyView.nullable(),
+  sharedPoolReserveEffective: z.string().nullable().meta({
+    description:
+      'The entered reserve plus approved transfers into the pool minus approved transfers out, in the cycle currency; null when no reserve or net transfer exists.',
+  }),
+  sharedPoolTransferred: z.string().meta({
+    description:
+      'Net approved pool transfers in the cycle currency. A positive amount has a leading + (into the pool); negative is out; zero is 0. The entered sharedPoolReserve is unchanged.',
+  }),
   reserveEditable: z.boolean().meta({
     description:
       'Finance may edit the reserve today: the year has not ended, and while locked at least one active department still has no undetached approved version.',

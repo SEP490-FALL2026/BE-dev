@@ -1,3 +1,4 @@
+import { effectiveReserveOf } from '../budget/budget.policy';
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
@@ -40,7 +41,10 @@ export class BudgetAdjustmentJudgeService {
   async unallocatedOf(tx: DbTx, cycle: CycleRecord): Promise<bigint> {
     return unallocatedOf({
       annualCeilingMinor: cycle.annualCeilingMinor,
-      sharedPoolReserveMinor: cycle.sharedPoolReserveMinor,
+      sharedPoolReserveMinor: effectiveReserveOf(
+        cycle.sharedPoolReserveMinor,
+        await this.budgets.sharedPoolDeltaOfYear(cycle.organizationId, cycle.year, tx),
+      ),
       allocatedMinor: await this.budgets.allocatedOfYear(cycle.organizationId, cycle.year, tx),
     });
   }

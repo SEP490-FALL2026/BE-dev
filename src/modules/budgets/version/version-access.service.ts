@@ -11,7 +11,13 @@ import {
   BudgetVersionNotFoundError,
   BudgetYearEndedError,
 } from '../budget/budget.errors';
-import { annualCheck, isEditable, versionAttachmentMissing, yearHasEnded } from '../budget/budget.policy';
+import {
+  annualCheck,
+  effectiveReserveOf,
+  isEditable,
+  versionAttachmentMissing,
+  yearHasEnded,
+} from '../budget/budget.policy';
 import { BudgetFactsRepo } from '../budget/budget-facts.repo';
 import { BudgetFactsService } from '../budget/budget-facts.service';
 import { VersionRepo, type VersionRecord } from '../budget/version.repo';
@@ -110,7 +116,11 @@ export class VersionAccessService {
    */
   async requireWithinAnnualCeiling(tx: DbTx, cycle: CycleRecord | null, version: VersionRecord): Promise<void> {
     if (cycle === null) return;
-    const availableMinor = cycle.annualCeilingMinor - (cycle.sharedPoolReserveMinor ?? 0n);
+    const reserve = effectiveReserveOf(
+      cycle.sharedPoolReserveMinor,
+      await this.budgetFacts.sharedPoolDeltaOfYear(cycle.organizationId, cycle.year, tx),
+    );
+    const availableMinor = cycle.annualCeilingMinor - (reserve ?? 0n);
     const counted = await this.countedWithAdjustments(tx, version);
     const verdict = annualCheck({
       cycleCurrency: cycle.currency,

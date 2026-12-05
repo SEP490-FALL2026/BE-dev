@@ -1,3 +1,5 @@
+import { BudgetFactsRepo } from '../budget/budget-facts.repo';
+import { effectiveReserveOf } from '../budget/budget.policy';
 import { Injectable } from '@nestjs/common';
 import { pageOf } from '../../../core/application/pagination';
 import { BudgetFactsService, type MoneyView } from '../budget/budget-facts.service';
@@ -31,6 +33,7 @@ export class BudgetTableViewService {
     private readonly facts: BudgetFactsService,
     private readonly seatMonths: SeatMonthRepo,
     private readonly poolFacts: SharedPoolLineFactsService,
+    private readonly budgets: BudgetFactsRepo,
   ) {}
 
   async table(query: { year?: number; page: number; pageSize: number }) {
@@ -79,15 +82,21 @@ export class BudgetTableViewService {
     for (const [currency, sum] of sums) totals[currency] = await this.summaryTotal(currency, sum);
     const cycle = await this.numbers.cycle(year);
     const money = cycle ? await this.facts.formatter(cycle.currency) : null;
+    const reserve = cycle
+      ? effectiveReserveOf(
+          cycle.sharedPoolReserveMinor,
+          await this.budgets.sharedPoolDeltaOfYear(cycle.organizationId, year),
+        )
+      : null;
     const spent = spendInCycle(sums, cycle);
-    const pool = await this.poolFigures(year, cycle?.sharedPoolReserveMinor ?? null, money, spent);
+    const pool = await this.poolFigures(year, reserve, money, spent);
     return {
       year,
       totals,
       lastInvoiceRecordedAt: await this.numbers.lastInvoice(year),
       ...pool,
       annualCeiling: cycle && money ? money(cycle.annualCeilingMinor) : null,
-      sharedPoolReserve: cycle?.sharedPoolReserveMinor != null && money ? money(cycle.sharedPoolReserveMinor) : null,
+      sharedPoolReserve: reserve !== null && money ? money(reserve) : null,
     };
   }
 

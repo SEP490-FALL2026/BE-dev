@@ -1,3 +1,5 @@
+import { BudgetFactsRepo } from '../budget/budget-facts.repo';
+import { effectiveReserveOf } from '../budget/budget.policy';
 import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { NotificationsApi } from '../../notifications/public/notifications.api';
@@ -31,6 +33,7 @@ export class BudgetReviewPoolWatchService {
     private readonly cycles: CycleRepo,
     private readonly facts: BudgetFactsService,
     private readonly notifications: NotificationsApi,
+    private readonly budgets: BudgetFactsRepo,
   ) {}
 
   /** The line of the pool of `year` summed to `throughMonth` (months that have ended only), against the cycle of the year. Read outside any transaction. */
@@ -39,7 +42,10 @@ export class BudgetReviewPoolWatchService {
       this.poolFacts.yearFigures(year, throughMonth),
       this.cycles.findByYear(organizationId, year),
     ]);
-    const reserveMinor = cycle?.sharedPoolReserveMinor ?? null;
+    const reserveMinor = effectiveReserveOf(
+      cycle?.sharedPoolReserveMinor ?? null,
+      await this.budgets.sharedPoolDeltaOfYear(organizationId, year),
+    );
 
     return {
       unallocatedMinor: poolYear.unallocatedMinor,

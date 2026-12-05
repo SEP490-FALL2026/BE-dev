@@ -142328,6 +142328,15 @@
                 "additionalProperties": false,
                 "nullable": true
               },
+              "sharedPoolReserveEffective": {
+                "description": "The entered reserve plus approved transfers into the pool minus approved transfers out, in the cycle currency; null when no reserve or net transfer exists.",
+                "type": "string",
+                "nullable": true
+              },
+              "sharedPoolTransferred": {
+                "type": "string",
+                "description": "Net approved pool transfers in the cycle currency. A positive amount has a leading + (into the pool); negative is out; zero is 0. The entered sharedPoolReserve is unchanged."
+              },
               "reserveEditable": {
                 "type": "boolean",
                 "description": "Finance may edit the reserve today: the year has not ended, and while locked at least one active department still has no undetached approved version."
@@ -142358,6 +142367,8 @@
               "decisionDeadline",
               "annualCeiling",
               "sharedPoolReserve",
+              "sharedPoolReserveEffective",
+              "sharedPoolTransferred",
               "reserveEditable",
               "reserveShareWarning",
               "available",
@@ -142410,6 +142421,15 @@
                       "additionalProperties": false,
                       "nullable": true
                     },
+                    "sharedPoolReserveEffective": {
+                      "description": "The entered reserve plus approved transfers into the pool minus approved transfers out, in the cycle currency; null when no reserve or net transfer exists.",
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "sharedPoolTransferred": {
+                      "type": "string",
+                      "description": "Net approved pool transfers in the cycle currency. A positive amount has a leading + (into the pool); negative is out; zero is 0. The entered sharedPoolReserve is unchanged."
+                    },
                     "reserveEditable": {
                       "type": "boolean",
                       "description": "Finance may edit the reserve today: the year has not ended, and while locked at least one active department still has no undetached approved version."
@@ -142439,6 +142459,8 @@
                     "decisionDeadline",
                     "annualCeiling",
                     "sharedPoolReserve",
+                    "sharedPoolReserveEffective",
+                    "sharedPoolTransferred",
                     "reserveEditable",
                     "reserveShareWarning",
                     "available",
