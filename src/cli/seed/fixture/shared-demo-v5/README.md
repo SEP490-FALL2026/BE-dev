@@ -64,7 +64,7 @@ Giá quy đổi theo **tỷ giá cố định 25.000 đ/USD** từ giá niêm y�
 | Microsoft 365 · Visio Standard 2024 | K4 `ACCOUNT` | Mua một lần | $389,99/khóa | 9.750.000 | 3 | ITA1 | https://www.microsoft.com/en-us/microsoft-365/p/visio-standard-2024/cfq7ttc0pbmb | 2026-12-05 |
 | Google Workspace · Business Standard | K2 | Tháng | $16,80/ghế/tháng | 420.000 | 10 | ITA3 | https://workspace.google.com/pricing | 2026-12-05 |
 | Figma · Professional — Full seat | K2 `MEMBERS` (dòng 1) | Tháng | $20,00/ghế/tháng | 500.000 | 8 | ITA2 | https://www.figma.com/pricing/ | 2026-12-05 |
-| Figma · Professional — Dev seat | K2 `MEMBERS` (dòng 2) | Tháng | $15,00/ghế/tháng | 375.000 | 2 | ITA2 | https://www.figma.com/pricing/ | 2026-12-05 |
+| Figma · Professional — Dev seat | K2 `MEMBERS` (dòng 2) | Tháng | $15,00/ghế/tháng | 375.000 | 1 | ITA2 | https://www.figma.com/pricing/ | 2026-12-05 |
 | Canva · Business | K2 | Tháng | $25,00/ghế/tháng | 625.000 | 6 | ITA2 | https://www.canva.com/pricing/ | 2026-12-05 |
 | GitHub · Team | K2 | Tháng | $4,00/ghế/tháng | 100.000 | 8 | ITA1 | https://github.com/pricing | 2026-12-05 |
 | Jira · Standard | K2 | Tháng | $9,70/ghế/tháng | 243.000 | 8 | ITA1 | https://www.atlassian.com/software/jira/pricing | 2026-12-05 |

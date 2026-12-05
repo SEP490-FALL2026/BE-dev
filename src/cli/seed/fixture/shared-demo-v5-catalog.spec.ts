@@ -81,7 +81,7 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
     const figmaSub = C.subscriptions.find((s) => s.key === 'figma')!;
     expect(figmaSub.lines).toEqual([
       { plan: 'figma-professional', monthlyUnitPrice: { amount: '500000', currency: 'VND' }, quantity: 8 },
-      { plan: 'figma-professional-dev', monthlyUnitPrice: { amount: '375000', currency: 'VND' }, quantity: 2 },
+      { plan: 'figma-professional-dev', monthlyUnitPrice: { amount: '375000', currency: 'VND' }, quantity: 1 },
     ]);
     const claudeSub = C.subscriptions.find((s) => s.key === 'claude')!;
     expect(claudeSub.lines).toEqual([
@@ -118,7 +118,7 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
       expect([plan, baseline + s.freeAfterBaseline]).toEqual([plan, quantity]);
     }
     const figma = C.subscriptions.find((candidate) => candidate.key === 'figma')!;
-    expect(figma.lines!.reduce((sum, line) => sum + (line.quantity ?? 0), 0)).toBe(10);
+    expect(figma.lines!.reduce((sum, line) => sum + (line.quantity ?? 0), 0)).toBe(9);
     const claude = C.subscriptions.find((candidate) => candidate.key === 'claude')!;
     expect(claude.lines!.reduce((sum, line) => sum + (line.quantity ?? 0), 0)).toBe(6);
   });

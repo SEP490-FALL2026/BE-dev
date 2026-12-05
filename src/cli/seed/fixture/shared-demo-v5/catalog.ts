@@ -110,7 +110,7 @@ const SUBSCRIPTIONS: DemoSubscription[] = [
     key: 'figma',
     lines: [
       { plan: 'figma-professional', monthlyUnitPrice: { amount: '500000', currency: 'VND' }, quantity: 8 },
-      { plan: 'figma-professional-dev', monthlyUnitPrice: { amount: '375000', currency: 'VND' }, quantity: 2 },
+      { plan: 'figma-professional-dev', monthlyUnitPrice: { amount: '375000', currency: 'VND' }, quantity: 1 },
     ],
     kind: 'TERM',
     billingCycle: 'MONTHLY',

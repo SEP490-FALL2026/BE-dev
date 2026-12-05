@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { INSTALLATION, INSTALLATION_OPTIONS } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
 import type { INestApplicationContext } from '@nestjs/common';
@@ -7,12 +5,11 @@ import { NestFactory } from '@nestjs/core';
 import type { AddressInfo, Server } from 'node:net';
 import type { SeedCommandArguments } from '../../../src/cli/seed/seed.arguments';
 import { businessDateAt } from '../../../src/core/business-date';
-import { addWorkingDays } from '../../../src/core/working-days';
 import { dayOffset } from '../../../src/cli/seed/demo-dates';
 import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
 import type { FetchLike } from '../../../src/cli/seed/demo-api-client';
 import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
-import { extractPdfText, grouped } from '../../../src/cli/seed/steps/pdf-builders';
+import { grouped } from '../../../src/cli/seed/steps/pdf-builders';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
 import { LocalDemoInvoiceTaskApi } from '../../../src/modules/requests/public/local-demo-invoice-task.api';
@@ -25,6 +22,16 @@ import { DepartureClosureService } from '../../../src/modules/personnel/departur
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
 import { PgRelay } from '../../support/pg-relay';
+import {
+  queryVd2NextYear,
+  queryVd45InvoicePdfs,
+  queryVd7ClaudeTeam,
+  queryVd12Ceilings,
+  queryVd13PricingCheck,
+  queryVd14MultiLineSubs,
+  queryVd15BadMilestones,
+  queryVd16DemoMapMismatches,
+} from '../../support/seed-v6-queries';
 
 /**
  * A-04 (RA-08): `ops:seed` run again and again while its own database connections are slow, as through the SSH
@@ -106,7 +113,8 @@ const EXPECTED_COUNTS = {
   usageSources: 6,
   usageImports: { COMPLETED: 12 },
   ghostRecommendations: {
-    'G1:OPEN': 8,
+    // FIX-1 C: +1 G1 vacant-seat recommendation from Figma Professional Dev seat line (8 -> 9).
+    'G1:OPEN': 9,
     'G2:RECLAIM_DECIDED': 3,
     'G2:OPEN': 2,
     'G3:AWAITING_DECISION': 2,
@@ -565,51 +573,11 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     });
 
     it('VD-2: sets Y+1 base_minor = ceil(annual active K1+K2 seats * 1.1 / 1000) * 1000 via independent SQL for all 4 departments', async () => {
-      const today = businessDateAt(new Date(), 'Asia/Ho_Chi_Minh');
-      const { rows } = await ctx.sql.query<{
-        dept_code: string;
-        annual_minor: string;
-        base_minor: string;
-      }>(
-        `WITH active_paid AS (
-           SELECT d.code AS dept_code,
-                  COALESCE(
-                    SUM(
-                      CASE
-                        WHEN p.provisioning_type = 'K2' THEN sl.monthly_unit_price_minor * 12
-                        WHEN p.provisioning_type = 'K1' THEN p.reference_price_minor * 12
-                        ELSE 0
-                      END
-                    ),
-                    0
-                  ) AS annual_minor
-             FROM departments d
-             LEFT JOIN license_assignments la
-               ON la.owning_department_id = d.id
-              AND (la.valid_until IS NULL OR la.valid_until > $1::date)
-             LEFT JOIN plans p
-               ON p.id = la.plan_id
-              AND p.provisioning_type IN ('K1', 'K2')
-             LEFT JOIN subscription_lines sl
-               ON sl.subscription_id = la.subscription_id
-              AND sl.plan_id = la.plan_id
-            WHERE d.status = 'ACTIVE'
-            GROUP BY d.code
-         )
-         SELECT ap.dept_code, ap.annual_minor::text, v.base_minor::text
-           FROM active_paid ap
-           JOIN cost_centers cc ON cc.code = 'CC-' || ap.dept_code
-           JOIN budget_versions v ON v.cost_center_id = cc.id AND v.year = $2
-          ORDER BY ap.dept_code`,
-        [today, year + 1],
-      );
+      const rows = await queryVd2NextYear(ctx, year);
       expect(rows).toHaveLength(4);
       for (const row of rows) {
-        const annual = Number(row.annual_minor);
-        expect(annual).toBeGreaterThan(0);
-        const expectedBase = Math.ceil((annual * 1.1) / 1000) * 1000;
-        const actualBase = Number(row.base_minor);
-        expect(Math.abs(actualBase - expectedBase)).toBeLessThanOrEqual(1000);
+        expect(row.annual).toBeGreaterThan(0);
+        expect(Math.abs(row.actualBase - row.expectedBase)).toBeLessThanOrEqual(1000);
       }
     });
 
@@ -625,39 +593,14 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     });
 
     it('VD-12: keeps realistic annual ceilings (<= 1.2x allocated + sharedPoolReserve) and D0 shared pool near-exhausted [85%-95%]', async () => {
-      for (const targetYear of [year, year + 1]) {
-        const { rows: cycles } = await ctx.sql.query<{
-          annual_ceiling_minor: string;
-          shared_pool_reserve_minor: string;
-        }>(
-          `SELECT annual_ceiling_minor::text, shared_pool_reserve_minor::text
-             FROM budget_cycles
-            WHERE year = $1`,
-          [targetYear],
-        );
-        expect(cycles).toHaveLength(1);
-        const ceiling = Number(cycles[0].annual_ceiling_minor);
-        const poolReserve = Number(cycles[0].shared_pool_reserve_minor);
-
-        const { rows: alloc } = await ctx.sql.query<{ allocated_minor: string }>(
-          `SELECT COALESCE(SUM(base_minor + reserve_minor), 0)::text AS allocated_minor
-             FROM budget_versions
-            WHERE year = $1`,
-          [targetYear],
-        );
-        const allocated = Number(alloc[0].allocated_minor);
-        expect(ceiling).toBeGreaterThanOrEqual(allocated + poolReserve);
-        expect(ceiling).toBeLessThanOrEqual((allocated + poolReserve) * 1.2);
-
-        if (targetYear === year + 1) {
-          expect(poolReserve).toBeLessThanOrEqual(ceiling * 0.1);
+      for (const row of await queryVd12Ceilings(ctx, getJson, year)) {
+        expect(row.ceiling).toBeGreaterThanOrEqual(row.allocated + row.poolReserve);
+        expect(row.ceiling).toBeLessThanOrEqual((row.allocated + row.poolReserve) * 1.2);
+        if (row.year === year + 1) {
+          expect(row.poolReserve).toBeLessThanOrEqual(row.ceiling * 0.1);
         } else {
-          expect(poolReserve).toBeLessThanOrEqual(ceiling * 0.25);
-          const summary = await getJson<{ sharedPoolUnallocated: { amount: string } | null }>(
-            `/budgets/summary?year=${targetYear}`,
-          );
-          const poolSpent = Number(summary.sharedPoolUnallocated?.amount ?? 0);
-          const ratio = poolSpent / poolReserve;
+          expect(row.poolReserve).toBeLessThanOrEqual(row.ceiling * 0.25);
+          const ratio = (row.poolSpent ?? 0) / row.poolReserve;
           expect(ratio).toBeGreaterThanOrEqual(0.85);
           expect(ratio).toBeLessThanOrEqual(0.95);
         }
@@ -665,43 +608,14 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     });
 
     it('VD-4 & VD-5: renders Vietnamese VAT PDF text layer matching DB figures for CONFIRMED/SUBMITTED invoices, INV-01=12 and INV-08=5', async () => {
-      const { rows } = await ctx.sql.query<{
-        number: string;
-        state: string;
-        quantity: number;
-        net_minor: string;
-        storage_key: string;
-        app_name: string | null;
-      }>(
-        `SELECT i.number, i.state::text, i.quantity, i.net_minor::text, COALESCE(d.final_object_key, d.object_key) AS storage_key,
-                COALESCE(a_sub.name, a_lot.name, a_req.name) AS app_name
-           FROM purchase_invoices i
-           JOIN purchase_invoice_documents pid ON pid.purchase_invoice_id = i.id
-           JOIN document_attachments d ON d.id = pid.document_id
-           LEFT JOIN subscriptions s ON s.id = i.subscription_id
-           LEFT JOIN plans p_sub ON p_sub.id = s.plan_id
-           LEFT JOIN applications a_sub ON a_sub.id = p_sub.application_id
-           LEFT JOIN license_lots l ON l.id = i.license_lot_id
-           LEFT JOIN plans p_lot ON p_lot.id = l.plan_id
-           LEFT JOIN applications a_lot ON a_lot.id = p_lot.application_id
-           LEFT JOIN access_requests r ON r.id = i.request_id
-           LEFT JOIN plans p_req ON p_req.id = r.plan_id
-           LEFT JOIN applications a_req ON a_req.id = p_req.application_id
-          WHERE i.state IN ('CONFIRMED', 'SUBMITTED') OR i.number = 'W8-INV-08'
-          ORDER BY i.number`,
-      );
+      const rows = await queryVd45InvoicePdfs(ctx, seedStorage);
       expect(rows.length).toBeGreaterThanOrEqual(15);
       for (const row of rows) {
-        const stored = seedStorage.storage.objects.get(row.storage_key);
-        expect(stored?.content).toBeDefined();
-        const text = extractPdfText(stored!.content!);
-        // VD-5: Vietnamese diacritics preserved verbatim
-        expect(text).toContain('Hóa đơn giá trị gia tăng');
-        expect(text).toContain('Mã số thuế');
-        // VD-4: exact quantity label, net amount, and product name match DB
-        expect(text).toContain(`Tổng số lượng: ${row.quantity}`);
-        expect(text).toContain(grouped(row.net_minor));
-        if (row.app_name) expect(text).toContain(row.app_name);
+        expect(row.text).toContain('Hóa đơn giá trị gia tăng');
+        expect(row.text).toContain('Mã số thuế');
+        expect(row.text).toContain(`Tổng số lượng: ${row.quantity}`);
+        expect(row.text).toContain(grouped(row.net_minor));
+        if (row.app_name) expect(row.text).toContain(row.app_name);
         if (row.number === 'W8-INV-01') expect(row.quantity).toBe(12);
         if (row.number === 'W8-INV-08') expect(row.quantity).toBe(5);
       }
@@ -733,74 +647,22 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     });
 
     it('VD-7: seeds Claude Team as 1 workspace, 1 subscription, 2 lines at different prices, and a 2-line invoice', async () => {
-      const { rows: lines } = await ctx.sql.query<{
-        subscription_id: string;
-        workspace_id: string;
-        plan_name: string;
-        price: string;
-      }>(
-        `SELECT sl.subscription_id, sl.workspace_id, p.name AS plan_name, sl.monthly_unit_price_minor::text AS price
-           FROM subscription_lines sl
-           JOIN plans p ON p.id = sl.plan_id
-           JOIN applications a ON a.id = p.application_id
-          WHERE a.name = 'Claude'
-          ORDER BY sl.monthly_unit_price_minor`,
-      );
+      const { lines, hasTwoLineInvoice, pdfText } = await queryVd7ClaudeTeam(ctx, seedStorage);
       expect(lines).toHaveLength(2);
       expect(new Set(lines.map((l) => l.subscription_id)).size).toBe(1);
       expect(new Set(lines.map((l) => l.workspace_id)).size).toBe(1);
       expect(lines[0].price).not.toBe(lines[1].price);
-
-      const { rows: claudeInvs } = await ctx.sql.query<{
-        number: string;
-        line_count: number;
-        storage_key: string;
-      }>(
-        `SELECT i.number, coalesce(array_length(i.subscription_line_ids, 1), 0)::int AS line_count, COALESCE(d.final_object_key, d.object_key) AS storage_key
-           FROM purchase_invoices i
-           JOIN purchase_invoice_documents pid ON pid.purchase_invoice_id = i.id
-           JOIN document_attachments d ON d.id = pid.document_id
-          WHERE i.subscription_id = $1`,
-        [lines[0].subscription_id],
-      );
-      expect(claudeInvs.some((inv) => inv.line_count === 2)).toBe(true);
-      const twoLine = claudeInvs.find((inv) => inv.line_count === 2)!;
-      const pdfText = extractPdfText(seedStorage.storage.objects.get(twoLine.storage_key)!.content!);
+      expect(hasTwoLineInvoice).toBe(true);
       expect(pdfText).toContain('Team Standard');
       expect(pdfText).toContain('Team Premium');
     });
 
     it('VD-13: verifies every DB plan with a subscription or assignment exists in README official pricing table with URL, access date, and billing period', async () => {
-      const readme = readFileSync(
-        join(__dirname, '../../../src/cli/seed/fixture/shared-demo-v5/README.md'),
-        'utf8',
-      );
-      const rows = readme
-        .split(/\r?\n/)
-        .filter((line) => line.startsWith('| ') && line.includes(' · ') && !line.includes('Ứng dụng · Gói'))
-        .map((line) =>
-          line
-            .split('|')
-            .slice(1, -1)
-            .map((cell) => cell.trim()),
-        );
-      const byLabel = new Map(
-        rows.map((cells) => [cells[0], { billingPeriod: cells[2], url: cells[7], accessedOn: cells[8] }]),
-      );
-
-      const { rows: usedPlans } = await ctx.sql.query<{ app_name: string; plan_name: string }>(
-        `SELECT DISTINCT a.name AS app_name, p.name AS plan_name
-           FROM plans p
-           JOIN applications a ON a.id = p.application_id
-          WHERE EXISTS (SELECT 1 FROM subscription_lines sl WHERE sl.plan_id = p.id)
-             OR EXISTS (SELECT 1 FROM license_assignments la WHERE la.plan_id = p.id)
-          ORDER BY a.name, p.name`,
-      );
-      expect(usedPlans.length).toBeGreaterThanOrEqual(10);
-      for (const row of usedPlans) {
-        const label = `${row.app_name} · ${row.plan_name}`;
-        expect({ label, entry: byLabel.get(label) }).toEqual({
-          label,
+      const rows = await queryVd13PricingCheck(ctx);
+      expect(rows.length).toBeGreaterThanOrEqual(10);
+      for (const row of rows) {
+        expect(row).toEqual({
+          label: row.label,
           entry: expect.objectContaining({
             billingPeriod: expect.stringMatching(/^(Tháng|Năm|Mua một lần)$/),
             url: expect.stringMatching(/^https:\/\/[a-z0-9.-]+\//i),
@@ -811,44 +673,11 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     });
 
     it('VD-14: seeds >= 2 multi-line K2 subscriptions (Claude Team, Figma Professional) with distinct prices and multi-line VAT PDFs', async () => {
-      const { rows: multiSubs } = await ctx.sql.query<{
-        subscription_id: string;
-        app_name: string;
-        plan_names: string[];
-        prices: string[];
-      }>(
-        `SELECT sl.subscription_id,
-                a.name AS app_name,
-                array_agg(p.name ORDER BY sl.monthly_unit_price_minor) AS plan_names,
-                array_agg(sl.monthly_unit_price_minor::text ORDER BY sl.monthly_unit_price_minor) AS prices
-           FROM subscription_lines sl
-           JOIN plans p ON p.id = sl.plan_id
-           JOIN applications a ON a.id = p.application_id
-          GROUP BY sl.subscription_id, a.name
-         HAVING count(DISTINCT sl.plan_id) >= 2
-          ORDER BY a.name`,
-      );
-      expect(multiSubs.map((s) => s.app_name)).toEqual(['Claude', 'Figma']);
-      for (const sub of multiSubs) {
-        expect(new Set(sub.prices).size).toBeGreaterThanOrEqual(2);
-        const { rows: invs } = await ctx.sql.query<{
-          number: string;
-          line_count: number;
-          storage_key: string;
-        }>(
-          `SELECT i.number,
-                  coalesce(array_length(i.subscription_line_ids, 1), 0)::int AS line_count,
-                  COALESCE(d.final_object_key, d.object_key) AS storage_key
-             FROM purchase_invoices i
-             JOIN purchase_invoice_documents pid ON pid.purchase_invoice_id = i.id
-             JOIN document_attachments d ON d.id = pid.document_id
-            WHERE i.subscription_id = $1`,
-          [sub.subscription_id],
-        );
-        const multiInv = invs.find((inv) => inv.line_count >= 2);
-        expect(multiInv).toBeDefined();
-        const pdfText = extractPdfText(seedStorage.storage.objects.get(multiInv!.storage_key)!.content!);
-        for (const planName of sub.plan_names) expect(pdfText).toContain(planName);
+      const subs = await queryVd14MultiLineSubs(ctx, seedStorage);
+      expect(subs.map((s) => s.appName)).toEqual(['Claude', 'Figma']);
+      for (const sub of subs) {
+        expect(sub.distinctPrices).toBeGreaterThanOrEqual(2);
+        expect(sub.missingInPdf).toEqual([]);
       }
     });
 
@@ -938,32 +767,11 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     });
 
     it('VD-15: keeps all open DB milestones either settled (< D0) or >= D0 + 3 business days (D-v6-fix-1)', async () => {
-      const today = businessDateAt(new Date(), 'Asia/Ho_Chi_Minh');
-      const minOpen = addWorkingDays(today, 3, new Set());
-      const { rows: badMilestones } = await ctx.sql.query<{ source: string; milestone: string }>(
-        `SELECT 'budget_cycle.submission' AS source, to_char(submission_deadline, 'YYYY-MM-DD') AS milestone
-           FROM budget_cycles
-          WHERE submission_deadline >= $1::date AND submission_deadline < $2::date
-         UNION ALL
-         SELECT 'budget_cycle.decision', to_char(decision_deadline, 'YYYY-MM-DD')
-           FROM budget_cycles
-          WHERE decision_deadline >= $1::date AND decision_deadline < $2::date
-         UNION ALL
-         SELECT 'transfer.effective', to_char(effective_on, 'YYYY-MM-DD')
-           FROM department_transfers
-          WHERE status = 'PENDING' AND effective_on >= $1::date AND effective_on < $2::date
-         UNION ALL
-         SELECT 'transfer.grace_ends', to_char(grace_ends_on, 'YYYY-MM-DD')
-           FROM department_transfers
-          WHERE status = 'EFFECTIVE' AND grace_ends_on IS NOT NULL
-            AND grace_ends_on >= $1::date AND grace_ends_on < $2::date
-         UNION ALL
-         SELECT 'offboarding.last_working_day', to_char(last_working_day, 'YYYY-MM-DD')
-           FROM offboarding_cases
-          WHERE state = 'HANDING_OVER' AND last_working_day >= $1::date AND last_working_day < $2::date`,
-        [today, minOpen],
-      );
-      expect(badMilestones).toEqual([]);
+      expect(await queryVd15BadMilestones(ctx)).toEqual([]);
+    });
+
+    it('VD-16: verifies every demo starting record in DEMO-DATA-MAP.md exists in its expected state', async () => {
+      expect(await queryVd16DemoMapMismatches(ctx)).toEqual([]);
     });
   });
 });

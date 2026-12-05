@@ -48,7 +48,7 @@ describe('personnel notices', () => {
       employeeId: 'e-1',
       kind: 'DEPARTMENT_TRANSFER_OUT',
       targetDepartmentId: 'dep-fin',
-      proposedOn: '2026-11-19',
+      proposedOn: '2026-11-25',
     });
     const notice = noticeBody(ctx, spec('N03'), 'e-2');
     expect(notice).toMatchObject({ employeeId: 'e-2', kind: 'DEPARTURE', proposedOn: '2026-11-21' });
