@@ -15,3 +15,5 @@ Worktree `D:/Đồ án/tv-c`, nhánh `feat/tv-mf5-rules` từ `origin/dev` tại
 - CI `47357971928` qua quality, HTTP contract, e2e-smoke, integration chạy tuần tự và shard 1, 3. Shard 2 qua `seed-rerun` và chỉ còn một kỳ vọng cũ về tổng số tham số khi đọc dữ liệu trước đây. Cập nhật 37 thành 38 để tính tham số C5, giữ kiểm tra khóa đã bỏ.
 - CI `47453793826` của `e0f53d40` qua toàn bộ job kiểm tra. Shard 2 qua 229 suite, gồm danh mục tham số, `seed-rerun` và chuyển từ tạm dừng điều chuyển sang nghỉ dài. Shard 3 qua các ca nghỉ dài và nhắc quá hạn.
 - `WAITING TV-C for TV-A merged since 21:13 04/12/2026 ICT`. Xác minh lại lúc 07:57 ngày 05/12/2026 ICT. TV-A đã xanh ở CI `47356202231` và GitHub chưa ghi nhận PR merge vào `dev`.
+- Theo yêu cầu mới của Owner, đã tích hợp TV-A `c844214d` vào nhánh TV-C và làm C6 (D-9). Unit tái hiện K1 bị xếp `INACTIVE`, sau sửa trả `INSUFFICIENT_EVIDENCE` và giữ kết quả K2. Đã bổ sung ca integration dùng hai loại ghế trên cùng ứng dụng. Lượt CI của nhánh kết hợp để sau theo yêu cầu.
+- Đã xác minh nhánh kết hợp với typecheck, Prisma validate/generate, 27 unit test và 371 static gate. Kiểm tra kiến trúc và sinh lại OpenAPI đã qua.

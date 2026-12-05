@@ -2,6 +2,7 @@ import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
 import { UsageRulesService } from '../../../src/modules/optimization/usage-rules/usage-rules.service';
 import { UsageEvidenceApi } from '../../../src/modules/usage/public/usage-evidence.api';
+import { declarePlan } from '../../support/builders/catalog.builder';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { EVENT_SOURCE, UsageHarness } from '../../support/vendor-usage-harness';
 
@@ -62,6 +63,28 @@ describe('G3 and G4 with leaderboard activity windows', () => {
   it('uses the reported windows for absence and keeps a member list separate from a login', async () => {
     pretendBusinessToday(h.ctx.app, TODAY);
     const paired = await seatHolders(['WINDOWOUTSIDE', 'WINDOWMEMBER']);
+    const personalHolder = await h.person('WINDOWPERSONAL');
+    const personalPlan = await declarePlan(h.ctx, h.it1.accessToken, {
+      applicationId: paired.applicationId,
+      name: h.unique('Personal'),
+      provisioningType: 'K1',
+      pricingModel: 'PER_SEAT',
+      controlLevel: 'FULL',
+    });
+    await h.ctx.sql.query(
+      `INSERT INTO license_assignments (
+         id, organization_id, kind, source, plan_id, employee_id, account_identifier, normalized_account_identifier,
+         valid_from, valid_from_basis, created_by_app_user_id, personal_commitment_months, billing_anchor_on
+       ) VALUES (gen_random_uuid(), $1, 'PERSONAL', 'REQUEST', $2, $3, $4, $4, $5, 'ACTUAL', $6, 1, $5)`,
+      [
+        h.seed.organizationId,
+        personalPlan,
+        personalHolder,
+        'windowpersonal@acme.vn',
+        addDays(TODAY, -101),
+        h.it1.appUserId,
+      ],
+    );
     const members = await h.source(paired.applicationId, {
       template: { columns: { identifier: 'Email' } },
       capabilities: { memberList: true, lastActivity: false, eventDetail: false },
@@ -113,6 +136,12 @@ describe('G3 and G4 with leaderboard activity windows', () => {
     const result = await h.ctx.app.get(UsageRulesService).run(new Date());
     expect(result).toMatchObject({ status: 'COMPLETED' });
     expect(await recommendationFor(paired.people[0])).toMatchObject({ group: 'G3' });
+    expect(await recommendationFor(personalHolder)).toBeUndefined();
+    const personalState = await h.ctx.sql.query<{ status: string }>(
+      'SELECT status::text FROM ghost_seat_seat_states WHERE employee_id = $1',
+      [personalHolder],
+    );
+    expect(personalState.rows).toEqual([{ status: 'INSUFFICIENT_EVIDENCE' }]);
     const review = await recommendationFor(paired.people[1]);
     expect(review).toMatchObject({ group: 'G4', tier: 'REVIEW' });
     expect(JSON.stringify(review.evidence)).not.toContain('Contradicting signal');

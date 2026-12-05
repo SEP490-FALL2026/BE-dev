@@ -8,3 +8,4 @@
 - D-6. Nhắc người đã nhận tác vụ nếu tài khoản còn dùng được. Sau đó xét IT Admin phụ trách hoặc thay thế ở phòng làm việc hiện tại của người giữ ghế, đồng nhất với cách phân công tác vụ thu hồi. Nếu không tìm được, gửi tất cả IT Admin dùng được.
 - D-7. Luồng quyết định chờ khóa khuyến nghị khi kiểm tra nghỉ dài. Job nền vẫn bỏ qua bản ghi đang bị khóa.
 - D-8. Ca danh mục trong `operating-parameters-http.integration-spec.ts` bổ sung tham số C5 cuối nhóm `PROVISIONING` và xác nhận mặc định 5 ngày làm việc.
+- D-9. Owner yêu cầu hoàn thành C6 và push trước khi xử lý merge trên GitHub. Tích hợp `feat/tv-chatgpt-window` tại `c844214d` vào nhánh TV-C để dùng hợp đồng `EvidenceSource.rowMeaning`. Giữ lịch sử hai nhánh để push thường.
