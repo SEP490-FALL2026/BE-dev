@@ -173,6 +173,17 @@ describe('InvoiceTaskRecipientService', () => {
       await expect(service.subjectsOf(IT_DEAD)).resolves.toEqual([]);
     });
 
+    it('returns empty without querying responsibilities when employee is not a usable IT Admin even with mocked data (M32)', async () => {
+      const { service, subscriptionPeriods, lots, organization } = makeDeps();
+      subscriptionPeriods.getResponsibleSubscriptionIds.mockResolvedValue(['sub-1']);
+      lots.getResponsibleLotIds.mockResolvedValue(['lot-1']);
+      organization.getItAdminActingScope.mockResolvedValue([DEPT_1]);
+
+      await expect(service.subjectsOf(IT_DEAD)).resolves.toEqual([]);
+      expect(subscriptionPeriods.getResponsibleSubscriptionIds).not.toHaveBeenCalled();
+      expect(lots.getResponsibleLotIds).not.toHaveBeenCalled();
+    });
+
     it('returns subscriptions, winning department requests, responsible lots, and REQUEST lots of winning departments', async () => {
       const { service, repo, subscriptionPeriods, lots, organization } = makeDeps();
       subscriptionPeriods.getResponsibleSubscriptionIds.mockResolvedValue(['sub-1']);

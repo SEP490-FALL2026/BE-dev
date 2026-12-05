@@ -112,6 +112,48 @@ describe('InvoiceTaskRepo', () => {
     );
   });
 
+  it('page filters overdue=true with strict dueOn < overdueOn (today not overdue, yesterday overdue) and overdue=false with gte (M46)', async () => {
+    const { prisma, invoiceTask } = makePrisma();
+    invoiceTask.findMany.mockResolvedValue([]);
+    invoiceTask.count.mockResolvedValue(0);
+    const repo = new InvoiceTaskRepo(prisma as unknown as PrismaService);
+
+    await repo.page({ subjects: null, overdue: true, overdueOn: '2026-12-05' }, 1, 20);
+    expect(invoiceTask.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: [{ state: 'OPEN', dueOn: { lt: new Date('2026-12-05T00:00:00.000Z') } }],
+        },
+      }),
+    );
+
+    await repo.page({ subjects: null, overdue: false, overdueOn: '2026-12-05' }, 1, 20);
+    expect(invoiceTask.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: [{ OR: [{ state: { not: 'OPEN' } }, { dueOn: { gte: new Date('2026-12-05T00:00:00.000Z') } }] }],
+        },
+      }),
+    );
+  });
+
+  it('page scopes query to provided subjects in where.AND (M45)', async () => {
+    const { prisma, invoiceTask } = makePrisma();
+    invoiceTask.findMany.mockResolvedValue([]);
+    invoiceTask.count.mockResolvedValue(0);
+    const repo = new InvoiceTaskRepo(prisma as unknown as PrismaService);
+
+    await repo.page({ subjects: [{ kind: 'SUBSCRIPTION', id: SUB_ID }] }, 1, 20);
+
+    expect(invoiceTask.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: [{ OR: [{ subjectKind: 'SUBSCRIPTION', subjectId: SUB_ID }] }],
+        },
+      }),
+    );
+  });
+
   it('returns empty results without hitting DB when subjects filter is empty array', async () => {
     const { prisma, invoiceTask } = makePrisma();
     const repo = new InvoiceTaskRepo(prisma as unknown as PrismaService);

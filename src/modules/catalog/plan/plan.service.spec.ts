@@ -273,6 +273,39 @@ describe('SPEC S6: new K1 plans are monthly only', () => {
     },
   );
 
+  it('blocks a legacy annual K1 plan from changing to monthly with exactly one running grant (M57)', async () => {
+    const { service, openAssignmentsOfPlans, update } = setup(
+      { provisioningType: 'K1', referenceCommitmentMonths: 12 },
+      'SAAS',
+      1,
+    );
+
+    const err = await service.update(ACTOR, 'plan-1', { referenceCommitmentMonths: 1 }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PlanK1AnnualHasRunningGrantsError);
+    expect(toPlanApiException(err)).toMatchObject({
+      status: 409,
+      response: { code: 'PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS' },
+    });
+    expect(openAssignmentsOfPlans).toHaveBeenCalledWith(['plan-1'], '2026-12-05', 1, TX);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('allows changing a legacy annual K1 plan with running grants to K2 (D-9, M56)', async () => {
+    const { service, openAssignmentsOfPlans } = setup(
+      { provisioningType: 'K1', referenceCommitmentMonths: 12 },
+      'SAAS',
+      2,
+    );
+
+    await expect(
+      service.update(ACTOR, 'plan-1', { provisioningType: 'K2', referenceCommitmentMonths: 1 }),
+    ).resolves.toMatchObject({
+      provisioningType: 'K2',
+      referenceCommitmentMonths: 1,
+    });
+    expect(openAssignmentsOfPlans).not.toHaveBeenCalled();
+  });
+
   it('documents the 409 PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS refusal on plan update (D-7)', () => {
     const responses = Reflect.getMetadata(
       'swagger/apiResponse',

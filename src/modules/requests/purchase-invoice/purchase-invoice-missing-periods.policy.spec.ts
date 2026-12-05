@@ -192,6 +192,18 @@ describe('the period that has no invoice (QĐ-111x, R-30, C-2)', () => {
       expect(periods.map((period) => period.paymentDate)).toEqual(['2026-10-27', '2026-11-27']);
     });
 
+    it('includes a payment falling exactly on endsOn (M14)', () => {
+      const periods = subscriptionPaymentPeriods({
+        ...base,
+        startDate: '2026-01-27',
+        renewalDate: '2026-12-27',
+        notBefore: '2026-10-01',
+        until: '2027-01-31',
+        endsOn: '2026-11-27',
+      });
+      expect(periods.map((p) => p.paymentDate)).toEqual(['2026-10-27', '2026-11-27']);
+    });
+
     it('continues generating periods when endsOn is null', () => {
       const periods = subscriptionPaymentPeriods({
         ...base,
@@ -320,6 +332,24 @@ describe('the period that has no invoice (QĐ-111x, R-30, C-2)', () => {
           '2026-11-05',
         ),
       ).toEqual(['live-open', 'live-null-open', 'live-closes-on-day']);
+    });
+
+    it('includes a line opened on paymentDate and requires it to be covered (M17)', () => {
+      const liveIds = liveLineIdsOn(
+        [
+          { id: 'live-open', closedReason: null, ledgerOpenedOn: '2026-10-01', closedOn: null },
+          { id: 'opens-on-day', closedReason: null, ledgerOpenedOn: '2026-11-05', closedOn: null },
+        ],
+        '2026-11-05',
+      );
+      expect(liveIds).toEqual(['live-open', 'opens-on-day']);
+      expect(
+        periodCoverage({
+          months: ['2026-11'],
+          invoices: [{ serviceMonth: '2026-11', subscriptionLineIds: ['live-open'] }],
+          liveLineIds: liveIds,
+        }),
+      ).toBe(false);
     });
   });
 
