@@ -11,6 +11,20 @@ const mail = (code: string): string => {
 const row = (code: string, lastActivityDaysAgo: number | null) => ({ identifier: mail(code), lastActivityDaysAgo });
 /** A member the vendor writes "Never" for, in the column of the last activity. */
 const never = (code: string) => ({ identifier: mail(code), lastActivityDaysAgo: null, never: true as const });
+const amount = (code: string, activityAmount: number) => ({ ...row(code, null), activityAmount });
+const CHATGPT_WINDOWS = [
+  [120, 76],
+  [75, 46],
+  [45, 16],
+  [15, 1],
+] as const;
+const CHATGPT_MEMBERS = ['NV-ITA1', 'NV-FIN1', 'NV-ENG1', 'NV-ITA2'].map((code) => row(code, null));
+const CHATGPT_TOKENS: DemoUsageSource['rows'][] = [
+  [amount('NV-ITA1', 1000), amount('NV-FIN1', 1000), amount('NV-ITA2', 0)],
+  [amount('NV-ITA1', 1000), amount('NV-FIN1', 0), amount('NV-ITA2', 0)],
+  [amount('NV-ITA1', 1000), amount('NV-ENG1', 1000), amount('NV-ITA2', 0)],
+  [amount('NV-ITA1', 1000), amount('NV-ENG1', 1000), amount('NV-ITA2', 0)],
+];
 
 /*
  * The usage the vendors report (SEED-TABLE §3.10), as files in the formats the vendors really give (`vendor-files.ts`, research of 02/12) and as the
@@ -25,7 +39,7 @@ const never = (code: string) => ({ identifier: mail(code), lastActivityDaysAgo: 
  *   G4 FINH 95 days (Action, reclaimed with 7 days of grace); FIN1·Figma (a seat 5 days old) and CEO·Figma (the file names an identity nobody could tie)
  *   give nothing.
  * - Adobe (a roster): who is a member, nothing of use, so only G1/G2. GitHub (a roster exported 10 days ago): the source is stale, its seats are left out of
- *   the rules. ChatGPT (Members, a roster): who is in the workspace; the leaderboard of tokens needs the semantics of a later package and is not imported.
+ *   the rules. ChatGPT pairs Members with Tokens Leaderboard reports for four windows; Tokens including Chat remains unverified.
  * - Canva (Teams) has no report by person: no source. Slack and Zoom take none (`USAGE_SOURCE.COMMUNICATION_APP`).
  */
 const source = (
@@ -54,7 +68,8 @@ const SOURCES: DemoUsageSource[] = [
         row('NV-FINH', 96),
         row('NV-ENG4', 4),
         row('NV-ITA2', 2),
-        row('NV-FIN1', 3),
+        row('NV-FIN1', null),
+        row('NV-ITA1', 3),
         // The identity of the Spending Approver in the report is one nobody could tie to the company: he has no row of his own.
         { identifier: 'an.nguyen@saoviet-old.example', lastActivityDaysAgo: 100 },
       ],
@@ -77,6 +92,7 @@ const SOURCES: DemoUsageSource[] = [
         row('NV-CEO', 2),
         row('NV-ITA3', 6),
         row('NV-DESH', 80),
+        row('NV-DES2', 100),
       ],
     ),
     profile: 'M365_ACTIVE_USERS',
@@ -88,7 +104,14 @@ const SOURCES: DemoUsageSource[] = [
       '[W8] Jira — xuất người dùng từ Atlassian admin',
       'NV-ITA1',
       'Xem workspace Jira ít nhất 2 giây; ngày cuối đọc từ cột Last seen in Jira.',
-      [row('NV-ITA1', 1), row('NV-ENGH', 3), row('NV-FIN1', 66), never('NV-ENG5'), row('NV-ENG2', null)],
+      [
+        row('NV-ITA1', 1),
+        row('NV-ENGH', 3),
+        row('NV-FIN1', 66),
+        row('NV-ITA2', 100),
+        never('NV-ENG5'),
+        row('NV-ENG2', null),
+      ],
     ),
     profile: 'JIRA_EXPORT_USERS',
   },
@@ -119,16 +142,35 @@ const SOURCES: DemoUsageSource[] = [
     ...source(
       'chatgpt',
       'chatgpt',
-      '[W8] ChatGPT Business — Members (xuất CSV)',
+      'ChatGPT Business — Members (xuất CSV)',
       'NV-ITA1',
       'Có tên trong workspace ChatGPT Business (chỉ danh sách thành viên).',
-      [row('NV-ITA1', null)],
+      CHATGPT_MEMBERS,
     ),
     profile: 'CHATGPT_MEMBERS',
+    imports: CHATGPT_WINDOWS.map(([, to]) => ({ fromDaysAgo: to, toDaysAgo: to, rows: CHATGPT_MEMBERS })),
+  },
+  {
+    ...source(
+      'chatgpt-leaderboard',
+      'chatgpt',
+      'ChatGPT Business — User leaderboard (Tokens)',
+      'NV-ITA1',
+      'Tokens trong khoảng báo cáo; chưa xác minh Tokens gồm Chat hay chỉ Codex.',
+      CHATGPT_TOKENS[0],
+    ),
+    profile: 'CHATGPT_LEADERBOARD',
+    rosterOf: 'chatgpt',
+    imports: CHATGPT_WINDOWS.map(([from, to], index) => ({
+      fromDaysAgo: from,
+      toDaysAgo: to,
+      rows: CHATGPT_TOKENS[index],
+    })),
   },
 ];
 
 const PERSONNEL: DemoPersonnelEvent[] = [
+  { kind: 'LONG_LEAVE', employee: 'NV-DES2', returnInDays: 30 },
   // IT Admin who leaves on the third working day from today: the handover to ITA1 is S3b2.
   { kind: 'OFFBOARDING', employee: 'NV-ITA3', lastDayInWorkingDays: 3 },
   // Notice of departure with a last working day ahead: their seats and open Requests stay until the day (SEED-TABLE §3.7).

@@ -119,6 +119,8 @@ qua ánh xạ còn hiệu lực lúc đọc, nên sửa ánh xạ sai là đủ 
 
 ## Chưa làm
 
+Seed-only D-48: `UsageLocalSeedFacadeModule` (chỉ database + audit, do `SeedGraphModule` nạp) xuất `LocalDemoAllowlistApi.publishAsOf`; kiểm `judgeApplication` từ thông tin ứng dụng do seed đọc qua HTTP, thêm phiên bản allowlist bất biến với giờ lịch sử và audit `OPERATOR` `DEMO_DATASET.ALLOWLIST_PUBLISHED_AS_OF`. Cùng danh sách trả `PRESENT`, không ghi. Giờ phát hành mới phải sau bản trước và không vượt hiện tại; người phát hành là app-user UUID.
+
 Collector: lưu lý do `SCHEMA_VIOLATION`, tự phát hành allowlist khi catalog đổi, lô trình duyệt (`WEB_DOMAIN`). Nhà cung
 cấp: bật thu thập ứng dụng liên lạc (`US-01-08`), thông báo ngay lúc cấp quyền (cần hook ở `provisioning`), thời hạn giữ
 dòng thô, kết nối API nhà cung cấp.

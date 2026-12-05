@@ -8,7 +8,7 @@ const subscriptionOf = (application: string) =>
   F.subscriptions.find((subscription) => subscription.key === application)!;
 
 describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-TABLE §3.7, §3.8, §3.10)', () => {
-  it('reports six sources in the formats the vendors give (a communication application takes none, Canva has none), each by the IT Admin who answers for the application', () => {
+  it('reports seven sources including paired ChatGPT files, each by the usable subscription responsible IT Admin', () => {
     expect(F.usageSources.map((source) => [source.application, source.profile])).toEqual([
       ['figma', 'FIGMA_ACTIVITY_LOG'],
       ['m365', 'M365_ACTIVE_USERS'],
@@ -16,6 +16,7 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
       ['adobe', 'ADOBE_ADMIN_USERS'],
       ['github', 'GITHUB_MEMBERS'],
       ['chatgpt', 'CHATGPT_MEMBERS'],
+      ['chatgpt', 'CHATGPT_LEADERBOARD'],
     ]);
     for (const source of F.usageSources) {
       expect(F.applications.some((application) => application.key === source.application)).toBe(true);
@@ -28,7 +29,7 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
     for (const code of holders) expect(rowOf('m365', code)).toBeDefined();
     expect(rowOf('m365', 'NV-ITA2')?.lastActivityDaysAgo).toBeNull();
     expect(rowOf('m365', 'NV-DESH')?.lastActivityDaysAgo).toBe(80);
-    for (const code of holders.filter((code) => !['NV-ITA2', 'NV-DESH'].includes(code)))
+    for (const code of holders.filter((code) => !['NV-ITA2', 'NV-DESH', 'NV-DES2'].includes(code)))
       expect(rowOf('m365', code)!.lastActivityDaysAgo!).toBeLessThanOrEqual(7);
     expect(rowOf('m365', 'NV-ENG3')).toBeUndefined();
   });
@@ -150,6 +151,17 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
   it('gives ENG6 no revocation to open: nobody handles his departure (the case of "nobody has touched it")', () => {
     expect(F.abruptDeparture.employee).toBe('NV-ENG4');
     expect(F.newDevices.find((device) => device.holder === 'NV-ENG6')?.hostname).toBe('SV-NEW-0005');
+  });
+
+  it('places the machine, leave and short-coverage traps before rules without changing the importers', () => {
+    expect(rowOf('jira', 'NV-ITA2')?.lastActivityDaysAgo).toBe(100);
+    expect(rowOf('m365', 'NV-DES2')?.lastActivityDaysAgo).toBe(100);
+    expect(rowOf('figma', 'NV-ITA1')?.lastActivityDaysAgo).toBe(3);
+    expect(rowOf('figma', 'NV-FIN1')?.lastActivityDaysAgo).toBeNull();
+    expect(F.personnel).toContainEqual({ kind: 'LONG_LEAVE', employee: 'NV-DES2', returnInDays: 30 });
+    expect(
+      F.usageSources.filter((source) => source.application !== 'chatgpt').map((source) => source.importer),
+    ).toEqual(['NV-ITA2', 'NV-ITA1', 'NV-ITA1', 'NV-ITA2', 'NV-ITA1']);
   });
 
   it('sends R48, R49 and R50 of ENG4 before the departure is recorded, as the sudden departure needs them', () => {

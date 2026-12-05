@@ -162,16 +162,17 @@ của module kết thúc bằng `-directory`, `-lookup`, `-reader`, `-read` ho�
 
 Tên một `*.module.ts` nói nó thuộc graph nào, nên "khai provider ở module nào" trả lời được từ tên file, không cần module card. Gate
 `module-layout` đỏ khi một `*.module.ts` của `src/modules/` không khớp **đúng một** dòng, hoặc một module gốc lệnh của `src/cli/` không
-tên `<lệnh>-cli.module.ts`.
+tên `<lệnh>-cli.module.ts` hoặc `<lệnh>-graph.module.ts` (gốc ghép graph, như `ops:seed`).
 
-| Tên file                              | Graph                                                                                 | Nơi đặt                  |
-| ------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------ |
-| `<m>.module.ts`                       | mọi graph cần module: facade, provider, listener, extension point                     | gốc module               |
-| `<m>-http.module.ts`                  | chỉ API: controller, sweeper                                                          | gốc module               |
-| `<m>-<x>-facade.module.ts`            | tập con dùng chung với worker hoặc lệnh; `<x>` có thể bỏ trống                        | gốc module               |
-| `<cap>-cli.module.ts`                 | phần của **một** module mà chỉ một lệnh dùng (không controller, không export cho API) | `src/modules/<m>/<cap>/` |
-| `<m>-<x>-cli.module.ts`               | như dòng trên, khi phần đó không thuộc capability nào                                 | gốc module               |
-| `src/cli/<lệnh>/<lệnh>-cli.module.ts` | gốc graph của đúng một lệnh, ghép các module                                          | `src/cli/<lệnh>/`        |
+| Tên file                                | Graph                                                                                 | Nơi đặt                  |
+| --------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------ |
+| `<m>.module.ts`                         | mọi graph cần module: facade, provider, listener, extension point                     | gốc module               |
+| `<m>-http.module.ts`                    | chỉ API: controller, sweeper                                                          | gốc module               |
+| `<m>-<x>-facade.module.ts`              | tập con dùng chung với worker hoặc lệnh; `<x>` có thể bỏ trống                        | gốc module               |
+| `<cap>-cli.module.ts`                   | phần của **một** module mà chỉ một lệnh dùng (không controller, không export cho API) | `src/modules/<m>/<cap>/` |
+| `<m>-<x>-cli.module.ts`                 | như dòng trên, khi phần đó không thuộc capability nào                                 | gốc module               |
+| `src/cli/<lệnh>/<lệnh>-cli.module.ts`   | gốc graph của đúng một lệnh, ghép các module                                          | `src/cli/<lệnh>/`        |
+| `src/cli/<lệnh>/<lệnh>-graph.module.ts` | gốc ghép graph đã có của lệnh với các facade vận hành riêng                           | `src/cli/<lệnh>/`        |
 
 - Phần `<x>` của `-facade` bỏ trống thì đó là phần mọi graph cần của module: `identity-access-facade.module.ts`; có `<x>` thì là tập con
   cho một nơi dùng: `requests-work-facade.module.ts` (worker), `identity-access-inspection-facade.module.ts` (`ops:inspect`),
@@ -181,8 +182,8 @@ tên `<lệnh>-cli.module.ts`.
   dùng cùng graph này, không thêm graph mới.
 - Lớp theo tên file (`inspection-cli.module.ts` → `InspectionCliModule`). Lớp gốc của lệnh (`src/cli/<lệnh>/`) đặt tên theo lệnh; riêng
   `cost-center-direction` có cùng tên cho phần và gốc nên gốc là `CostCenterDirectionRootCliModule`.
-- Gốc graph của một lệnh thường là `src/cli/<lệnh>/<lệnh>-cli.module.ts`, nhưng `ops:inspect`, `ops:preflight` và `ops:seed`
-  dùng chính `<cap>-cli.module.ts` của module làm gốc (lệnh không ghép thêm gì), và `PROCESS_GRAPHS` ghi các lớp đó làm graph.
+- `ops:inspect` và `ops:preflight` dùng chính `<cap>-cli.module.ts` của module làm gốc. `ops:seed` ghép `SeedCliModule`
+  với các facade riêng trong `SeedGraphModule`; `PROCESS_GRAPHS` kiểm cả graph gốc và wrapper theo cùng hợp đồng extension của tiến trình seed.
 - Lệnh mới có Nest graph: thêm vào `PROCESS_GRAPHS` ([process-graphs](../../test/support/process-graphs.ts)); đổi tên graph thì đổi cả
   `GRAPH_WIRING_EXCEPTIONS` của gate `extension-wiring`.
 

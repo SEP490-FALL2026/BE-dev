@@ -1,7 +1,11 @@
 import { DemoApiError } from '../demo-api-client';
+import { instantAtWallClock } from '../../../core/working-days';
+import type { LocalDemoAllowlistEntry } from '../../../modules/usage/public/local-demo-allowlist.api';
+import { dayOffset } from '../demo-dates';
 import { as, listAll, person, summarize } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoDevice } from '../fixture/demo-fixture.types';
+import { INSTALLATION } from '../fixture/shared-demo-v5/installation';
 import { uploadDocument, uploadEvidence } from './file-kit';
 import { signaturePdf } from './pdf-builders';
 
@@ -14,6 +18,7 @@ export interface DeviceWire {
   registrationId: string | null;
   state: string;
   signatureRecorded: boolean;
+  collection?: { lastAcceptedAt: string | null };
 }
 interface Notice {
   id: string;
@@ -68,6 +73,7 @@ export function initialRecordBody(ctx: DemoRunContext, spec: DemoDevice, keyId: 
     bundledPlanIds: bundledPlanIds(ctx, spec.bundled),
     ...(keyId ? { keyActivations: [{ licenseKeyId: keyId }] } : {}),
     holderEmployeeId,
+    ...(spec.handedOverDaysAgo === undefined ? {} : { handedOverOn: dayOffset(ctx.today, -spec.handedOverDaysAgo) }),
     collectorInstalled: true,
   };
 }
@@ -76,20 +82,19 @@ export function signatureRecordBody(documentId: string, noticeVersionId: string)
   return { documentId, noticeVersionId };
 }
 
-/** The two tools the collector can read and the application of the catalog each stands for; a tool whose application the fixture does not declare is left out. */
+/** Each supported collector tool maps to its application when the fixture declares it. */
 const COLLECTOR_TOOLS = [
   { tool: 'CLAUDE_CODE', application: 'claude' },
   { tool: 'CODEX', application: 'chatgpt' },
+  { tool: 'ANTIGRAVITY_CLI', application: 'antigravity' },
 ] as const;
 
 export function allowlistBody(ctx: DemoRunContext) {
   const names = COLLECTOR_TOOLS.filter(({ application }) =>
     ctx.fixture.applications.some((candidate) => candidate.key === application),
   );
-  const only = names.length === COLLECTOR_TOOLS.length ? 'Claude Code and Codex only' : 'Codex only';
-
   return {
-    reason: `[${ctx.fixture.marker}] Simulated collector: ${only}`,
+    reason: `[${ctx.fixture.marker}] Simulated collector: ${names.map(({ tool }) => tool).join(', ')}`,
     aiTools: names.map(({ tool, application }) => ({ tool, applicationId: ctx.ids.applications.get(application) })),
   };
 }
@@ -161,8 +166,15 @@ export async function myDevices(ctx: DemoRunContext, email: string): Promise<MyD
 
 async function notice(ctx: DemoRunContext): Promise<StepOutcome> {
   try {
-    await ctx.api.call(ctx.superAdminEmail, 'GET', '/monitoring-notices/current');
-    return { status: 'present' };
+    const current = await ctx.api.call<Record<string, unknown>>(
+      ctx.superAdminEmail,
+      'GET',
+      '/monitoring-notices/current',
+    );
+    const matches = Object.entries(ctx.fixture.monitoringNotice).every(([key, value]) => current[key] === value);
+    return matches
+      ? { status: 'present' }
+      : { status: 'conflict', detail: 'The monitoring notice differs from the required fixture' };
   } catch (error) {
     if (!(error instanceof DemoApiError) || error.status !== 404) throw error;
   }
@@ -182,11 +194,50 @@ async function allowlist(ctx: DemoRunContext): Promise<StepOutcome> {
     body.aiTools.every(({ tool, applicationId }) =>
       rows.some((row) => row.key === tool && row.application.id === applicationId),
     );
-  if (matches) return { status: 'present' };
-  if (rows.length) return { status: 'conflict', detail: 'The collector allowlist differs from the fixture' };
-  if (ctx.mode === 'plan') return { status: 'planned' };
+  const historical = ctx.fixture.devices.some(({ history }) => history);
+  if (matches && !historical) return { status: 'present' };
+  if (rows.length && !matches)
+    return { status: 'conflict', detail: 'The collector allowlist differs from the fixture' };
+  if (ctx.mode === 'plan') return { status: matches ? 'present' : 'planned' };
+  if (historical) return publishHistoricalAllowlist(ctx, email, body);
   await ctx.api.call(email, 'POST', '/collector-allowlist-versions', body);
   return { status: 'done' };
+}
+
+async function publishHistoricalAllowlist(
+  ctx: DemoRunContext,
+  email: string,
+  body: ReturnType<typeof allowlistBody>,
+): Promise<StepOutcome> {
+  const publisher = ctx.ids.appUsers.get('NV-ITA1');
+  if (!ctx.allowlistSeed || !publisher)
+    return { status: 'conflict', detail: 'Historical allowlist writer or publisher absent' };
+  const entries: LocalDemoAllowlistEntry[] = [];
+  for (const { tool, applicationId } of body.aiTools) {
+    if (!applicationId) return { status: 'conflict', detail: 'Missing tool application' };
+    const application = await ctx.api.call<{
+      kind: LocalDemoAllowlistEntry['application']['kind'];
+      isCommunicationService: boolean;
+      status: string;
+    }>(email, 'GET', `/applications/${applicationId}`);
+    if (application.status !== 'APPROVED')
+      return { status: 'conflict', detail: `Collector application ${applicationId} is not APPROVED` };
+    entries.push({
+      tool,
+      applicationId,
+      application: {
+        kind: application.kind,
+        isCommunicationService: application.isCommunicationService,
+        retiredAt: null,
+      },
+    });
+  }
+  const at = instantAtWallClock(
+    { date: dayOffset(ctx.today, -31), msOfDay: 7 * 60 * 60 * 1000 },
+    INSTALLATION.timeZone,
+  );
+  const result = await ctx.allowlistSeed.publishAsOf(entries, at, publisher, body.reason);
+  return { status: result === 'PUBLISHED' ? 'done' : 'present' };
 }
 
 async function recordSignature(ctx: DemoRunContext, email: string, spec: DemoDevice, device: DeviceWire) {
@@ -308,15 +359,39 @@ async function acknowledge(ctx: DemoRunContext, spec: DemoDevice): Promise<Resul
   const email = await as(ctx, spec.holder);
   const device = (await myDevices(ctx, email)).find((row) => row.assetCode === spec.assetCode);
   if (!device) return { status: 'conflict', label: `${spec.assetCode}: not held by this account` };
-  if (['ACKNOWLEDGED', 'STOPPED'].includes(device.acknowledgementState))
-    return { status: 'present', label: spec.assetCode };
-  if (!device.canAcknowledge) return { status: 'conflict', label: `${spec.assetCode}: cannot acknowledge` };
+  if (spec.history && !ctx.collectorSeed)
+    return { status: 'conflict', label: `${spec.assetCode}: historical collector writer absent` };
+  if (device.acknowledgementState === 'STOPPED')
+    return { status: spec.history ? 'conflict' : 'present', label: `${spec.assetCode}: collection stopped` };
+  const acknowledged = device.acknowledgementState === 'ACKNOWLEDGED';
+  if (acknowledged && !spec.history) return { status: 'present', label: spec.assetCode };
+  if (!acknowledged && !device.canAcknowledge)
+    return { status: 'conflict', label: `${spec.assetCode}: cannot acknowledge` };
   if (ctx.mode === 'plan') return { status: 'planned', label: spec.assetCode };
-  const current = await ctx.api.call<Notice>(ctx.superAdminEmail, 'GET', '/monitoring-notices/current');
-  await ctx.api.call(email, 'POST', `/me/device-registrations/${device.registrationId}/acknowledgements`, {
-    noticeVersionId: current.id,
-  });
-  return { status: 'done', label: spec.assetCode };
+  return writeAcknowledgement(ctx, email, device, spec);
+}
+
+async function writeAcknowledgement(
+  ctx: DemoRunContext,
+  email: string,
+  device: MyDevice,
+  spec: DemoDevice,
+): Promise<Result> {
+  const acknowledged = device.acknowledgementState === 'ACKNOWLEDGED';
+  if (!acknowledged) {
+    const current = await ctx.api.call<Notice>(ctx.superAdminEmail, 'GET', '/monitoring-notices/current');
+    await ctx.api.call(email, 'POST', `/me/device-registrations/${device.registrationId}/acknowledgements`, {
+      noticeVersionId: current.id,
+    });
+  }
+  const changed =
+    spec.history && ctx.collectorSeed
+      ? await ctx.collectorSeed.backdateCollectionStart(
+          device.registrationId,
+          instantAtWallClock({ date: dayOffset(ctx.today, -31), msOfDay: 8 * 60 * 60 * 1000 }, INSTALLATION.timeZone),
+        )
+      : false;
+  return { status: !acknowledged || changed ? 'done' : 'present', label: spec.assetCode };
 }
 
 async function acknowledgements(ctx: DemoRunContext): Promise<StepOutcome> {
@@ -338,13 +413,13 @@ export const DEVICE_INITIAL_STEPS: readonly DemoStep[] = [
   },
   {
     key: 'devices.allowlist',
-    title: 'Hai công cụ AI được phép thu thập (IT Admin)',
+    title: 'Các công cụ AI được phép thu thập (IT Admin)',
     needs: ['devices.notice', 'catalog.applications'],
     run: allowlist,
   },
   {
     key: 'devices.initial-records',
-    title: 'Bảy máy công ty cũ nhập hiện trạng, kèm Windows đi theo máy và lượt Office đã dùng (IT Admin)',
+    title: 'Máy công ty cũ nhập hiện trạng và lượt Office đã dùng (IT Admin)',
     needs: ['devices.allowlist', 'org.it-admins', 'catalog.plans', 'assets.keys'],
     run: initialRecords,
   },
@@ -353,13 +428,13 @@ export const DEVICE_INITIAL_STEPS: readonly DemoStep[] = [
 export const DEVICE_STEPS: readonly DemoStep[] = [
   {
     key: 'devices.registry',
-    title: 'Bản ký BM-06, đổi người giữ và ngừng dùng của bảy máy công ty (IT Admin)',
+    title: 'Bản ký BM-06, đổi người giữ và ngừng dùng của máy công ty (IT Admin)',
     needs: ['devices.initial-records', 'org.it-admins'],
     run: registry,
   },
   {
     key: 'devices.acknowledgements',
-    title: 'Bốn người giữ máy xác nhận thông báo',
+    title: 'Người giữ máy xác nhận thông báo và cửa sổ collector demo',
     needs: ['devices.registry', 'devices.allowlist'],
     run: acknowledgements,
   },
