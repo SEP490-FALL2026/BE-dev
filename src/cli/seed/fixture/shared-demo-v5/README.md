@@ -219,18 +219,10 @@ Chi tiết ở `docs/reviews/redesign-w8-2026-12-01/OVERNIGHT-DECISIONS-w8-seed.
 - **Thêm 4 hóa đơn kỳ `W9-INV-<APP>-YYYYMM`** (+2 `SUBMITTED`, +2 `RETURNED`; tổng toàn bộ hóa đơn thành `CONFIRMED: 5, SUBMITTED: 8, RETURNED: 4`): Canva P3 (`SUBMITTED` ⟹ tác vụ `DONE INVOICED`), Canva P2 (`RETURNED` ⟹ tác vụ `OPEN`), Adobe P3 (`RETURNED` ⟹ tác vụ `OPEN`), Jira P3 (`SUBMITTED` ⟹ tác vụ `DONE INVOICED`).
 - **Tập tác vụ:** ngay sau `ops:seed`, 4 tác vụ khóa ở trên đã có trạng thái khớp ngay trong transaction nộp/trả; sau `seed:reset` khởi động lại API và chờ lượt quét đầu ~5 phút để job giờ bổ sung các kỳ chưa nộp còn lại (K2/K1/K4).
 
-## 13. MF-5 tool-vendor — fixture mới, chờ đo S6
+## 13. MF-5 tool-vendor — đã đo S6 (`2026-12-05`)
 
-Các số ở §8–§11 phía trên là snapshot trước gói này. Fixture mới có ba bẫy: ITA2·Jira dùng tài khoản máy, DES2·M365 nghỉ dài,
-ITA1·Figma mới cấp 40 ngày; số mua Jira/M365/Figma giữ nguyên. ChatGPT Team thêm FIN1 và DES1, tổng mua 5;
-Members và User leaderboard ghép bốn cửa sổ theo ngày cuối. Ngữ nghĩa Tokens gồm cả Chat vẫn chưa xác minh.
+Fixture bổ sung ba bẫy: `NV-ITA2·Jira` (tài khoản máy → `EXCLUDED SERVICE_ACCOUNT`), `NV-DES2·M365` (nghỉ dài → `EXCLUDED LEAVE_OR_HANDOVER`), `NV-ITA1·Figma` (mới cấp 40 ngày, chỉ đăng nhập → `INSUFFICIENT_EVIDENCE COVERAGE`); cả 3 sinh 0 khuyến nghị. Số mua Jira (8) / M365 (12) / Figma (9) giữ nguyên. ChatGPT Team thêm `NV-FIN1` và `NV-DES1` (tổng mua 5): Members (4 import) và User leaderboard (4 import) ghép bốn cửa sổ theo ngày cuối, sinh +1 G3 `ACTION` (`NV-DES1`), +1 G4 `REVIEW` (`NV-FIN1`), và đúng 2 `NO_ASSIGNMENT` (`NV-ENG1` `Active from …`, `NV-ITA2` `Member on …`). Ngữ nghĩa Tokens gồm cả Chat vẫn chưa xác minh.
 
-Collector có sáu profile lịch sử: 001 ENG1, 002 ENG2, 006 ITA1, 007 ENGH, 008 DESH (STALE), 009 FIN1.
-DES1 trên 003 và DES3 trên 004 là người dùng Antigravity, nhưng máy tương ứng đang chờ xác nhận/yêu cầu dừng nên chưa gửi.
-Claude và Antigravity mỗi ứng dụng có một gói K1, không thuê bao và không ghế; vì vậy không sinh G1–G4.
+Collector có sáu máy `ACTIVE` (`SV-LT-001` ENG1, `002` ENG2, `006` ITA1, `007` ENGH, `008` DESH `STALE` 14 ngày `lastAcceptedAt` D0−16 08:00 +07, `009` FIN1; `ANTIGRAVITY_CLI: 107`, `CLAUDE_CODE: 31`, `CODEX: 155`; bản chụp `PRIMARY:96`, `DAILY:100`, `LOGGED_OUT`). DES1 trên `SV-LT-003` và DES3 trên `SV-LT-004` là người dùng Antigravity nhưng máy đang chờ xác nhận/yêu cầu dừng nên chưa gửi. Claude và Antigravity mỗi ứng dụng có một gói K1, không thuê bao và không ghế (`applications: 12`, `plans: 15`). `COLLECTOR_UNLISTED` giảm `1 → 0`.
 
-Facade chỉ dùng cho seed lùi cửa sổ nhận và phát hành allowlist lịch sử; bản xác nhận HTTP bất biến vẫn mang giờ chạy seed.
-Màn máy có thể cho thấy ngày bắt đầu nhận trước giờ xác nhận. Lượt STALE dở trả `conflict`; phục hồi hiện dùng reset DB demo riêng,
-không tự thay credential để che timestamp cũ. Notice hiện có khác nội dung fixture cũng trả `conflict`.
-
-Chưa xác nhận số đếm/G bằng seed thật. Xem `docs/reviews/tool-vendor-2026-12-02/v2/SEED-RUN.md` cho dự toán ngân sách và mốc chờ.
+Facade chỉ dùng cho seed (`UsageLocalSeedFacadeModule`, `DevicesLocalSeedFacadeModule` nạp qua `SeedGraphModule`) ghi audit `DEMO_DATASET.COLLECTION_BACKDATED` ×6, `ALLOWLIST_PUBLISHED_AS_OF` ×1, `LAST_ACCEPTED_SET` ×1; bản xác nhận HTTP bất biến vẫn mang giờ chạy seed (R-17). Chi tiết số đo trước/sau xem `docs/reviews/tool-vendor-2026-12-02/v2/SEED-RUN.md`.
