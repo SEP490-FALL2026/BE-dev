@@ -353,7 +353,7 @@ export async function queryVd1718TierNaming(ctx: HttpTestApp): Promise<string[]>
   const readme = readFileSync(join(__dirname, '../../src/cli/seed/fixture/shared-demo-v5/README.md'), 'utf8');
   const tableRows = readme
     .split(/\r?\n/)
-    .filter((line) => line.startsWith('| ') && line.includes(' · ') && !line.includes('Ứng dụng · Gói'))
+    .filter((line) => line.startsWith('| ') && line.split('|')[1]?.includes(' · ') && !line.includes('Ứng dụng · Gói'))
     .map((line) => line.split('|')[1].trim());
   const readmeCounts = new Map<string, number>();
   for (const label of tableRows) {
