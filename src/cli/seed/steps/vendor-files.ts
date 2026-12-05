@@ -6,15 +6,22 @@ import { csvCell, USAGE_REPORT_COLUMNS } from './file-builders';
 /**
  * The usage files of the vendors (`Docs/Research-AI/vendors/nguon-usage-theo-vendor-2026-12-02.md` §3), each with the template that reads exactly its headers
  * and the capabilities the vendor can honestly give. The identities are the fake ones of the dataset (the emails of its people), never a real one. A file that
- * the template of today cannot read faithfully is not made here (ChatGPT leaderboard: "tokens in the window" needs the semantics of a later package).
+ * the template can read faithfully is made here; ChatGPT Leaderboard window semantics require the tool-vendor backend package.
  */
 export interface VendorFile {
   identifierType: 'EMAIL';
   reportShape: 'AGGREGATE' | 'EVENT';
   template: {
-    columns: { identifier: string; lastActivityDate?: string; date?: string; eventType?: string };
+    columns: {
+      identifier: string;
+      lastActivityDate?: string;
+      date?: string;
+      eventType?: string;
+      activityAmount?: string;
+    };
     eventClasses: Record<string, 'VALUE' | 'PASSIVE' | 'AUTH_ONLY' | 'IGNORED'>;
     dateFormat: 'YYYY-MM-DD';
+    activityThreshold?: number;
   };
   capabilities: { memberList: boolean; lastActivity: boolean; eventDetail: boolean };
   evidenceDirection: 'POSITIVE_ONLY' | 'POSITIVE_AND_NEGATIVE';
@@ -284,6 +291,43 @@ function chatgpt(ctx: DemoRunContext, spec: DemoUsageSource): VendorFile {
   };
 }
 
+function chatgptLeaderboard(ctx: DemoRunContext, spec: DemoUsageSource): VendorFile {
+  const rows = spec.rows.map((row, index) =>
+    [
+      index + 1,
+      `user-DEMO-${index + 1}`,
+      nameOf(ctx, row.identifier),
+      row.identifier,
+      0,
+      0,
+      'USD',
+      row.activityAmount ?? 0,
+      0,
+    ]
+      .map((value) => csvCell(String(value)))
+      .join(','),
+  );
+  return {
+    identifierType: 'EMAIL',
+    reportShape: 'AGGREGATE',
+    template: {
+      columns: { identifier: 'Email', activityAmount: 'Tokens' },
+      activityThreshold: 0,
+      eventClasses: {},
+      dateFormat: 'YYYY-MM-DD',
+    },
+    capabilities: { memberList: false, lastActivity: false, eventDetail: false },
+    evidenceDirection: 'POSITIVE_AND_NEGATIVE',
+    timeZone: 'UTC',
+    fileName: `leaderboard-users_workspace-saoviet_${dayOf(ctx, spec.windowFromDaysAgo)}-to-${dayOf(ctx, spec.windowToDaysAgo)}.csv`,
+    content: lines(
+      'Rank,User ID,Name,Email,Credits,Estimated costs,Estimated cost currency,Tokens,Lines of code',
+      rows,
+    ),
+    expectedInvalid: 0,
+  };
+}
+
 /** The file, the template and the capabilities of a source of the fixture. */
 export function vendorFileOf(ctx: DemoRunContext, spec: DemoUsageSource): VendorFile {
   switch (spec.profile ?? 'GENERIC') {
@@ -299,6 +343,8 @@ export function vendorFileOf(ctx: DemoRunContext, spec: DemoUsageSource): Vendor
       return github(ctx, spec);
     case 'CHATGPT_MEMBERS':
       return chatgpt(ctx, spec);
+    case 'CHATGPT_LEADERBOARD':
+      return chatgptLeaderboard(ctx, spec);
     case 'GENERIC':
       return generic(ctx, spec);
   }

@@ -35,6 +35,7 @@ const SUMMARY = {
   },
   lastInvoiceRecordedAt: null,
   companySpent: null,
+  spendTimingDifference: null,
   sharedPoolUnallocated: null,
   sharedPoolOverReserve: null,
   sharedPoolLines: null,

@@ -1,0 +1,49 @@
+import type { DevicesApi } from '../../devices/public/devices.api';
+import type { UsageEvidenceRepo } from './usage-evidence.repo';
+import { UsageEvidenceService } from './usage-evidence.service';
+
+describe('UsageEvidenceService.evidenceFor (M72)', () => {
+  it('M72: ignores auth-only days for MEMBER_LIST sources while keeping lastAuthOnlyDate for other sources', async () => {
+    const baseSource = {
+      coverageFrom: '2026-11-01',
+      coverageTo: '2026-12-04',
+      windows: [{ from: '2026-11-01', to: '2026-12-04' }],
+      strictness: 'LOOSE' as const,
+      activityDefinition: 'Uses app',
+      evidenceDirection: 'POSITIVE_ONLY' as const,
+      capabilities: { memberList: true, lastActivity: false, eventDetail: false, maxHistoryDays: null },
+    };
+    const repo = {
+      vendorSources: jest.fn().mockResolvedValue([
+        { ...baseSource, id: 'src-members', name: 'Members', rowMeaning: 'MEMBER_LIST' as const },
+        {
+          ...baseSource,
+          id: 'src-events',
+          name: 'Events',
+          rowMeaning: 'EVENT_LOG' as const,
+          capabilities: { memberList: false, lastActivity: false, eventDetail: true, maxHistoryDays: null },
+        },
+      ]),
+      vendorDays: jest.fn().mockResolvedValue([
+        { sourceId: 'src-members', employeeId: 'emp-1', date: '2026-12-03', eventClass: 'AUTH_ONLY', method: 'EXACT' },
+        { sourceId: 'src-events', employeeId: 'emp-1', date: '2026-12-03', eventClass: 'AUTH_ONLY', method: 'EXACT' },
+      ]),
+      mappingChanges: jest.fn().mockResolvedValue(new Map()),
+      unmatched: jest.fn().mockResolvedValue([]),
+      collectorCoverage: jest.fn().mockResolvedValue(null),
+    };
+    const service = new UsageEvidenceService(
+      repo as unknown as UsageEvidenceRepo,
+      { registrationHolders: jest.fn().mockResolvedValue([]) } as unknown as DevicesApi,
+    );
+
+    const evidence = await service.evidenceFor({ applicationId: 'app-1', employeeIds: ['emp-1'], asOf: '2026-12-04' });
+    const members = evidence.sources.find((source) => source.sourceId === 'src-members')!.employees[0];
+    const events = evidence.sources.find((source) => source.sourceId === 'src-events')!.employees[0];
+
+    expect(members.appeared).toBe(true);
+    expect(members.lastAuthOnlyDate).toBeNull();
+    expect(events.appeared).toBe(true);
+    expect(events.lastAuthOnlyDate).toBe('2026-12-03');
+  });
+});

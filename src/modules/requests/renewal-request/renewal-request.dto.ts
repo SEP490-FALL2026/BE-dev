@@ -15,7 +15,7 @@ export const renewalSubmitSchema = z
   .strictObject({
     assignmentId: z.uuid(),
     /**
-     * The months of use to go on for (`QĐ-111i`): the rule of the kind of the plan judges the number when the request is sent, 1 to 9 for
+     * The months of use to go on for (`QĐ-111i`): the rule of the kind of the plan judges the number when the request is sent, 1 to 12 for
      * a plan bought by the month and 1 to 12 for the others (422 `ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE`). Exactly one of this and
      * `longTerm`.
      */

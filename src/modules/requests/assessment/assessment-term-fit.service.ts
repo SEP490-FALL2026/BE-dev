@@ -17,7 +17,7 @@ export interface FittedTerm {
  * The one place that judges the time of use of a proposal by the kind of grant that is concluded for it (`QĐ-111i`): a proposal took the rule
  * of `K2` because the kind of plan was not known, so the kind the IT Admin concludes (`fit`) and the kind of the plan the request is linked
  * to (`fitToLinkedPlan`) both say again whether the months it gave still hold. A plan bought once (`K4`) asks no months, so those the person
- * gave are cleared (the audit says how many); any other time of use that does not fit (`K1` takes 1 to 9 months and never none, a person with a
+ * gave are cleared (the audit says how many); any other time of use that does not fit (`K1` takes 1 to 12 months and never none, a person with a
  * term takes no right with no end, a contract that ended) is refused and nothing is written.
  */
 @Injectable()

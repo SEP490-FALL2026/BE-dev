@@ -5,6 +5,7 @@ import { CostCenterDirectionRootCliModule } from '../../src/cli/cost-center-dire
 import { RecoveryCliModule } from '../../src/cli/recover/recover-cli.module';
 import { RecordSuperAdminEventCliModule } from '../../src/cli/record-super-admin-event/record-super-admin-event-cli.module';
 import { SeedCliModule } from '../../src/modules/installation/seed/seed-cli.module';
+import { SeedGraphModule } from '../../src/cli/seed/seed-graph.module';
 import { InspectionCliModule } from '../../src/modules/installation/inspect/inspection-cli.module';
 import { InstallationModule } from '../../src/modules/installation/installation.module';
 import { MigrationPreflightCliModule } from '../../src/modules/installation/migration-preflight/migration-preflight-cli.module';
@@ -31,4 +32,6 @@ export const PROCESS_GRAPHS: readonly (readonly [string, Type<unknown>])[] = [
   ['AiPurgeCliModule', AiPurgeCliModule],
   ['CostCenterDirectionRootCliModule', CostCenterDirectionRootCliModule],
   ['SeedCliModule', SeedCliModule],
+  // The same seed process with its two local projection writers; keep its existing extension-point contract.
+  ['SeedCliModule', SeedGraphModule],
 ];

@@ -320,22 +320,24 @@ function staleEntries(
     .flatMap((exception) =>
       exception.graphs.flatMap((graphName) =>
         exception.binders.map((label) => {
-          const graph = graphs.find(([name]) => name === graphName);
+          const variants = graphs.filter(([name]) => name === graphName);
           const known = binders.some((binder) => binder.label === label);
           const where = `${graphName} / ${exception.point}: ${label}`;
-          if (!graph || !known || exception.reason.trim() === '')
+          if (!variants.length || !known || exception.reason.trim() === '')
             return `${where} (unknown graph or binder, or no reason)`;
-          const users = usersOf(graph[1]);
-          // A graph in which the collector finds no point at all (an async or forwardRef module it stopped following, say) would
-          // pass every rule vacuously: the entry would excuse a graph nobody analyses.
-          if (users.size === 0) return `${where} (no extension point found in the graph: it is not analysed)`;
-          const found = [...users].find(([point]) => point.name === exception.point)?.[1] ?? [];
-          if (found.join(',') !== [...exception.users].sort().join(','))
-            return `${where} (the users of the point are now [${found.join(', ')}], the entry says [${[...exception.users].sort().join(', ')}])`;
+          for (const [, root] of variants) {
+            const users = usersOf(root);
+            // A graph in which the collector finds no point at all (an async or forwardRef module it stopped following, say) would
+            // pass every rule vacuously: the entry would excuse a graph nobody analyses.
+            if (users.size === 0) return `${where} (no extension point found in the graph: it is not analysed)`;
+            const found = [...users].find(([point]) => point.name === exception.point)?.[1] ?? [];
+            if (found.join(',') !== [...exception.users].sort().join(','))
+              return `${where} (the users of the point are now [${found.join(', ')}], the entry says [${[...exception.users].sort().join(', ')}])`;
 
-          return missingIn(graphName, graph[1], binders, []).includes(`${exception.point}: ${label}`)
-            ? null
-            : `${where} (the graph carries it now)`;
+            if (!missingIn(graphName, root, binders, []).includes(`${exception.point}: ${label}`))
+              return `${where} (the graph carries it now)`;
+          }
+          return null;
         }),
       ),
     )
@@ -403,7 +405,7 @@ describe('extension point wiring per process graph', () => {
     });
 
     expect(named.length).toBeGreaterThan(0);
-    expect(named.filter((name) => !PROCESS_GRAPHS.some(([graph]) => graph === name))).toEqual([]);
+    expect(named.filter((name) => !PROCESS_GRAPHS.some(([, root]) => root.name === name))).toEqual([]);
   });
 
   it.each(PROCESS_GRAPHS)('%s carries every binder of each extension point it uses', (graph, root) => {
@@ -578,6 +580,19 @@ describe('the wiring rule on a synthetic graph', () => {
     expect(staleEntries([{ ...exception, users: ['DemoUser', 'NewEmitter'] }], graphs, demoBinders)).toEqual([
       'WithoutBinder / DemoPoint: DemoBinder (the users of the point are now [DemoUser], the entry says [DemoUser, NewEmitter])',
     ]);
+  });
+
+  it('checks every root variant of the same logical process against the existing exception contract', () => {
+    expect(
+      staleEntries(
+        [exception],
+        [
+          ['WithoutBinder', WithoutBinder],
+          ['WithoutBinder', OnlyReads],
+        ],
+        demoBinders,
+      ),
+    ).toHaveLength(1);
   });
 
   // TG-8

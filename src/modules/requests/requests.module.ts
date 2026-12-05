@@ -217,8 +217,18 @@ import { PurchaseInvoiceSigningService } from './purchase-invoice/signing/purcha
 import { PurchaseInvoiceSigningVerifyService } from './purchase-invoice/signing/purchase-invoice-verify-signing.service';
 import { PurchaseInvoiceConfirmOverdueJob } from './purchase-invoice/confirm-due/purchase-invoice-confirm-overdue.job';
 import { PurchaseInvoiceConfirmOverdueService } from './purchase-invoice/confirm-due/purchase-invoice-confirm-overdue.service';
+import { InvoicePeriodSourceService } from './purchase-invoice/period-coverage/invoice-period-source.service';
+import { PurchaseInvoiceCoverageRepo } from './purchase-invoice/period-coverage/purchase-invoice-period-coverage.repo';
+import { PurchaseInvoiceCoverageService } from './purchase-invoice/period-coverage/purchase-invoice-period-coverage.service';
 import { PurchaseInvoiceRepo } from './purchase-invoice/purchase-invoice.repo';
 import { PurchaseInvoiceSubmissionService } from './purchase-invoice/purchase-invoice-submission.service';
+import { INVOICE_PERIOD_SOURCE } from './invoice-task/invoice-period-source.types';
+import { InvoiceTaskJob } from './invoice-task/invoice-task.job';
+import { InvoiceTaskRecipientService } from './invoice-task/invoice-task-recipient.service';
+import { InvoiceTaskReconcileService } from './invoice-task/invoice-task-reconcile.service';
+import { InvoiceTaskRepo } from './invoice-task/invoice-task.repo';
+import { InvoiceTaskSweepService } from './invoice-task/invoice-task-sweep.service';
+import { InvoiceTaskQueryService } from './invoice-task-read/invoice-task-query.service';
 
 /**
  * The requests context (C4, ADR-0015): the request for access to software, the people it is for and the steps that decide
@@ -233,6 +243,7 @@ import { PurchaseInvoiceSubmissionService } from './purchase-invoice/purchase-in
 const HTTP_FACING_SERVICES = [
   AccessRequestQueryService,
   AccessRequestService,
+  InvoiceTaskQueryService,
   AssessmentCompletionService,
   AssessmentDecisionService,
   AssessmentDecisionsService,
@@ -468,6 +479,15 @@ const HTTP_FACING_SERVICES = [
     YearStartCommitmentsService,
     YearStartCommitmentsSweeper,
     ...HTTP_FACING_SERVICES,
+    PurchaseInvoiceCoverageRepo,
+    PurchaseInvoiceCoverageService,
+    InvoicePeriodSourceService,
+    InvoiceTaskRepo,
+    InvoiceTaskRecipientService,
+    InvoiceTaskReconcileService,
+    InvoiceTaskSweepService,
+    InvoiceTaskJob,
+    { provide: INVOICE_PERIOD_SOURCE, useExisting: InvoicePeriodSourceService },
   ],
   exports: [
     RequestsApi,
@@ -479,6 +499,8 @@ const HTTP_FACING_SERVICES = [
     RequestsPurchaseInvoiceReadApi,
     RequestsDecisionFactsApi,
     ...HTTP_FACING_SERVICES,
+    InvoiceTaskRepo,
+    InvoiceTaskRecipientService,
   ],
 })
 export class RequestsModule {}

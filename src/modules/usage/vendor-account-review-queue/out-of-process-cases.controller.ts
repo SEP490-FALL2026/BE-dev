@@ -37,8 +37,8 @@ const CLOSE_ERROR_RESPONSES = [
   {
     status: HttpStatus.FORBIDDEN,
     description:
-      'Only Finance and the IT Admin close the cases outside the process, and only Finance records the money already spent (OUT_OF_PROCESS_CASE.FINANCE_ONLY) and only the IT Admin closes a case as revoked (OUT_OF_PROCESS_CASE.IT_ADMIN_ONLY).',
-    examples: [FORBIDDEN_EXAMPLE, EXAMPLES.FINANCE_ONLY, EXAMPLES.IT_ADMIN_ONLY],
+      'Only Finance and the IT Admin close the cases outside the process, and only Finance records the money already spent (OUT_OF_PROCESS_CASE.FINANCE_ONLY) and only the IT Admin closes a case as revoked (OUT_OF_PROCESS_CASE.IT_ADMIN_ONLY). Neither can close a case about themselves (VENDOR_ACCOUNT_REVIEW.OWN_DISCREPANCY).',
+    examples: [FORBIDDEN_EXAMPLE, EXAMPLES.FINANCE_ONLY, EXAMPLES.IT_ADMIN_ONLY, EXAMPLES.OWN_DISCREPANCY],
   },
   {
     status: HttpStatus.NOT_FOUND,
@@ -86,18 +86,25 @@ export class OutOfProcessCasesController {
   ) {}
 
   @Get()
-  @RequireRoles('FINANCE', 'IT_ADMIN')
+  @RequireRoles('FINANCE', 'IT_ADMIN', 'SUPER_ADMIN')
   @ApiOperation({ operationId: 'outOfProcessCaseList', summary: 'List the cases outside the process' })
   @ApiSuccessResponse(OutOfProcessListResponseDto, {
     message: 'OUT_OF_PROCESS_CASE.LISTED',
     description:
       'The newest opened first. Filter by state or outcome. Each case says in `revocation` what it asks of the IT Admin: an open case on a company asset waits at most ten working days (the day of the conclusion counting as the first) for the Request of the person to reach the step of the spending approver, and is `due` when there is none to wait for or the ceiling has passed.',
   })
-  @ApiErrorResponses(...AUTH_ERRORS, FORBIDDEN, {
-    status: HttpStatus.UNPROCESSABLE_ENTITY,
-    description: 'The query is invalid (VALIDATION_ERROR).',
-    examples: [VALIDATION_EXAMPLE],
-  })
+  @ApiErrorResponses(
+    ...AUTH_ERRORS,
+    {
+      ...FORBIDDEN,
+      description: 'Only Finance, the IT Admin and Super Admin read the cases outside the process.',
+    },
+    {
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      description: 'The query is invalid (VALIDATION_ERROR).',
+      examples: [VALIDATION_EXAMPLE],
+    },
+  )
   async list(@Query() query: OutOfProcessListQueryDto) {
     return this.queries.pageCases(query);
   }
@@ -109,7 +116,7 @@ export class OutOfProcessCasesController {
     status: HttpStatus.CREATED,
     message: 'OUT_OF_PROCESS_CASE.CLOSED',
     description:
-      'The case is closed once with a note. RECORD_SPENT, which only Finance sends, records the money already spent as one expense in dong with no commitment, in the same step: it needs at least one proof of payment of the company, an amount and a Cost Center or UNALLOCATED. On a case on a company asset it records the money and the case stays OPEN with the money on it, so the IT Admin can still close it as REVOKED (the money stays as recorded) or as a report; on any other case it closes the case. A case with money is no false alarm and its money is not recorded twice. With no proof the case can only be a false alarm or a report.',
+      'The case is closed once with a note. RECORD_SPENT, which only Finance sends, records the money already spent as one expense in dong with no commitment, in the same step: it needs at least one proof of payment of the company, an amount and a Cost Center or UNALLOCATED. On a case on a company asset it records the money and the case stays OPEN with the money on it, so the IT Admin can still close it as REVOKED (the money stays as recorded) or as a report; on any other case it closes the case. A case with money is no false alarm and its money is not recorded twice. With no proof the case can only be a false alarm or a report. For an account removed from the workspace, close the case on a company asset as REVOKED with renewalCancelled true and at least one proof file.',
   })
   @ApiErrorResponses(...AUTH_ERRORS, ...CLOSE_ERROR_RESPONSES)
   async close(

@@ -4,7 +4,10 @@ import { LocalDemoConfirmationChallengeApi } from '../../modules/identity-access
 import { InstallationInspectionApi } from '../../modules/installation/public/installation-inspection.api';
 import { InstallationApi } from '../../modules/installation/public/installation.api';
 import { LocalDemoOutboxReaderApi } from '../../modules/notifications/public/local-demo-outbox-reader.api';
+import { LocalDemoInvoiceTaskApi } from '../../modules/requests/public/local-demo-invoice-task.api';
 import { LocalDemoSigningChallengeApi } from '../../modules/requests/public/local-demo-signing-challenge.api';
+import { LocalDemoAllowlistApi } from '../../modules/usage/public/local-demo-allowlist.api';
+import { LocalDemoCollectorApi } from '../../modules/devices/public/local-demo-collector.api';
 import { INSTALLATION, INSTALLATION_OPTIONS, installationWith } from './fixture/shared-demo-v5/installation';
 import type { SeedCommandArguments } from './seed.arguments';
 import type { DemoSecrets } from './seed-secrets';
@@ -12,7 +15,7 @@ import { DemoAccountsApi } from '../../modules/installation/public/demo-accounts
 import { defineCommand, runInNestContext, writeCliFailure as fail } from '../run-command';
 import { DemoRunClock, describeDemoFailure } from './demo-failure';
 import { formatDemoReport, formatDemoReportJson } from './seed-report';
-import { runSeed } from './seed-run';
+import { parseDemoMailboxOverrides, runSeed } from './seed-run';
 import { DemoSecretsError, readDemoSecrets, seedSecretsProblem } from './seed-secrets';
 import { SEED_USAGE, SeedArgumentError, parseSeedArguments } from './seed.arguments';
 
@@ -27,11 +30,15 @@ export const seedCommand = defineCommand({
   crashed: (error) => `The demo dataset run failed: ${describeDemoFailure(error)}`,
   execute: async ({ command: args }) => {
     const clock = new DemoRunClock();
+    const demoOverrides = parseDemoMailboxOverrides(process.env);
+    const effectiveArgs: SeedCommandArguments = demoOverrides?.superAdmin
+      ? { ...args, superAdminEmail: demoOverrides.superAdmin }
+      : args;
     clock.enter('secrets');
     let secrets;
     try {
-      secrets = args.secretsStdin ? await readDemoSecrets(process.stdin) : undefined;
-      const problem = secrets ? seedSecretsProblem(secrets, args.superAdminEmail) : null;
+      secrets = effectiveArgs.secretsStdin ? await readDemoSecrets(process.stdin) : undefined;
+      const problem = secrets ? seedSecretsProblem(secrets, effectiveArgs.superAdminEmail) : null;
       if (problem) {
         process.stdout.write(`REFUSED\tSECRETS\t${problem}\n`);
         return REFUSED;
@@ -55,19 +62,22 @@ export const seedCommand = defineCommand({
     clock.enter('startup');
     return runInNestContext({
       // The graph validates the database settings only; the dataset itself goes through the HTTP API.
-      graph: () => import('../../modules/installation/seed/seed-cli.module').then((m) => m.SeedCliModule),
+      graph: () => import('./seed-graph.module').then((m) => m.SeedGraphModule),
       work: async (app) => {
         const outcome = await runSeed({
-          args,
+          args: effectiveArgs,
           secrets: passwords,
           accounts: app.get(DemoAccountsApi),
           finance: app.get(FinanceApi),
           stockTasks: app.get(LocalDemoStockIdleTaskApi),
+          invoiceTasks: app.get(LocalDemoInvoiceTaskApi),
           signingChallenges: app.get(LocalDemoSigningChallengeApi),
           confirmationChallenges: app.get(LocalDemoConfirmationChallengeApi),
           outboxReader: app.get(LocalDemoOutboxReaderApi),
           clock,
-          bootstrap: () => bootstrap(args, passwords),
+          bootstrap: () => bootstrap(effectiveArgs, passwords),
+          allowlistSeed: app.get(LocalDemoAllowlistApi),
+          collectorSeed: app.get(LocalDemoCollectorApi),
         });
         for (const warning of outcome.warnings ?? []) process.stderr.write(`warning: ${warning}\n`);
         if ('refused' in outcome) {

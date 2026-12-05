@@ -31,7 +31,7 @@ const referencePrice = z.strictObject({ amount: z.string().max(40), currency: z.
 });
 const referenceCommitmentMonths = z.union([z.literal(1), z.literal(12)]).meta({
   description:
-    'Default commitment term in months (1 or 12) for K1/K2 plans when creating a term subscription without specifying commitmentTermMonths.',
+    'Default commitment term in months: K1 permits only 1; K2 permits 1 or 12. Used when creating a term subscription without specifying commitmentTermMonths.',
 });
 
 export const declarePlanBodySchema = z.strictObject({
@@ -64,7 +64,7 @@ export const updatePlanBodySchema = z.strictObject({
     description: 'The reference price; null clears it. Moving the plan to K5, or between K1/K2 and K4, clears it too.',
   }),
   referenceCommitmentMonths: referenceCommitmentMonths.nullable().optional().meta({
-    description: 'Default commitment term in months (1 or 12) for K1/K2 plans; null clears it.',
+    description: 'Default commitment term in months: K1 permits only 1; K2 permits 1 or 12. Null clears it.',
   }),
 });
 

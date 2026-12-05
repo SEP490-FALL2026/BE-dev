@@ -7,6 +7,10 @@ import type { LicensingOpenGrantsApi } from '../../licensing/public/licensing-op
 import type { GrantedSeatOfRequest } from '../../licensing/public/licensing-open-grants.types';
 import type { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import type {
+  PurchaseInvoiceCoverageService,
+  SubscriptionPeriodInvoiceFact,
+} from './period-coverage/purchase-invoice-period-coverage.service';
 import { PurchaseInvoiceMissingPeriodsQueryService } from './purchase-invoice-missing-periods-query.service';
 import type { OpenServiceMonths, PurchaseInvoiceRepo, TermGrantFacts } from './purchase-invoice.repo';
 
@@ -18,12 +22,10 @@ const actor = (roles: string[]): AuthenticatedPrincipal => ({
   directRoles: roles,
   roles,
 });
-
 const grant = (over: Partial<TermGrantFacts> = {}): TermGrantFacts => ({
   id: 'r-1',
   planId: 'plan-k1',
   departmentId: 'd-1',
-  // 10/11/2026 at 17:00 in Ho Chi Minh City.
   grantCompletedAt: new Date('2026-11-10T10:00:00Z'),
   termMonths: 3,
   ...over,
@@ -50,10 +52,23 @@ const schedule = (over: Partial<PaymentScheduleFacts> = {}): PaymentScheduleFact
   endDate: null,
   renewalDate: null,
   autoRenew: true,
+  endsOn: null,
+  invoicedLater: false,
   recordedAt: new Date('2026-10-01T03:00:00Z'),
   ...over,
 });
 const none = (): OpenServiceMonths => ({ byRequest: new Map(), bySubscription: new Map() });
+const subInvoices = (world: World) =>
+  jest.fn((ids: readonly string[]) =>
+    Promise.resolve(
+      new Map<string, SubscriptionPeriodInvoiceFact[]>(
+        ids.map((id) => [
+          id,
+          [...(world.months?.bySubscription.get(id) ?? [])].map((m) => ({ serviceMonth: m, subscriptionLineIds: [] })),
+        ]),
+      ),
+    ),
+  );
 
 interface World {
   today?: string;
@@ -70,8 +85,14 @@ interface World {
 function serviceIn(world: World) {
   const completedTermGrants = jest.fn().mockResolvedValue(world.grants ?? []);
   const openServiceMonths = jest.fn().mockResolvedValue(world.months ?? none());
-  const findPlanSeatTargets = jest.fn((planIds: readonly string[]) =>
-    Promise.resolve(planIds.map((planId) => ({ planId, provisioningType: world.kinds?.[planId] ?? 'K1' }))),
+  const findPlanSeatTargets = jest.fn((ids: readonly string[]) =>
+    Promise.resolve(
+      ids.map((planId) => ({
+        planId,
+        provisioningType: world.kinds?.[planId] ?? 'K1',
+        referenceCommitmentMonths: null,
+      })),
+    ),
   );
   const getPlanSummariesWithLogo = jest.fn((ids: readonly string[]) =>
     Promise.resolve(
@@ -89,8 +110,12 @@ function serviceIn(world: World) {
   const getItAdminScope = jest.fn().mockResolvedValue(world.scope ?? ['d-1']);
   const service = new PurchaseInvoiceMissingPeriodsQueryService(
     { completedTermGrants, openServiceMonths } as unknown as PurchaseInvoiceRepo,
+    { subscriptionPeriodInvoices: subInvoices(world) } as unknown as PurchaseInvoiceCoverageService,
     { findPlanSeatTargets, getPlanSummariesWithLogo } as unknown as CatalogApi,
-    { listPaymentSchedules } as unknown as SubscriptionPeriodApi,
+    {
+      listPaymentSchedules,
+      linesOfSubscriptions: jest.fn().mockResolvedValue(new Map()),
+    } as unknown as SubscriptionPeriodApi,
     { listHeldSeatsOfRequests } as unknown as LicensingOpenGrantsApi,
     {
       getOrganization: () =>
@@ -101,14 +126,12 @@ function serviceIn(world: World) {
         Promise.resolve(ids.map((id) => ({ id, name: `Department ${id}` }))),
     } as unknown as OrganizationReadApi,
     { findUsableItAdminEmployeeIds: jest.fn() } as unknown as IdentityAccessApi,
-    { getNonWorkingDates } as unknown as OperatingParametersApi,
+    { getNonWorkingDates, getValue: jest.fn().mockResolvedValue(95) } as unknown as OperatingParametersApi,
   );
 
   return {
     service,
     completedTermGrants,
-    openServiceMonths,
-    findPlanSeatTargets,
     listPaymentSchedules,
     listHeldSeatsOfRequests,
     getNonWorkingDates,
@@ -130,7 +153,6 @@ describe('PurchaseInvoiceMissingPeriodsQueryService (PI-2, QĐ-111x, R-30)', () 
       expect(await monthsOf({ ...running, today: '2026-11-16' })).toEqual([]);
       expect(await monthsOf({ ...running, today: '2026-11-17' })).toEqual(['2026-11']);
     });
-
     it('gives the period what the IT Admin needs to find it: the request, the month, the days, the plan and the department', async () => {
       const { service } = serviceIn(running);
 
@@ -152,33 +174,28 @@ describe('PurchaseInvoiceMissingPeriodsQueryService (PI-2, QĐ-111x, R-30)', () 
         },
       ]);
     });
-
     it('counts the days nobody works: with 12/11 a holiday the same payment is on time on 17/11', async () => {
       expect(await monthsOf({ ...running, nonWorking: ['2026-11-12'], today: '2026-11-17' })).toEqual([]);
       expect(await monthsOf({ ...running, nonWorking: ['2026-11-12'], today: '2026-11-18' })).toEqual(['2026-11']);
     });
-
-    it('reads the days nobody works from the earliest payment to today, once', async () => {
+    it('reads the days nobody works from the earliest payment through the lookahead window, once (R-6)', async () => {
       const world = serviceIn(running);
 
       await world.service.pageFor(finance, all);
 
       expect(world.getNonWorkingDates).toHaveBeenCalledTimes(1);
-      expect(world.getNonWorkingDates).toHaveBeenCalledWith('2026-11-10', '2026-11-18');
+      expect(world.getNonWorkingDates).toHaveBeenCalledWith('2026-11-10', '2027-04-02');
     });
-
     it('is marked for each month that came and passed its due day, and not for the months to come', async () => {
       expect(await monthsOf({ ...running, today: '2026-12-17' })).toEqual(['2026-11', '2026-12']);
       expect(await monthsOf({ ...running, today: '2026-12-16' })).toEqual(['2026-11']);
     });
-
     it('is not marked for a month that has an invoice that was not returned, and is for one that has none', async () => {
       const months = none();
       months.byRequest.set('r-1', new Set(['2026-11']));
 
       expect(await monthsOf({ ...running, months, today: '2026-12-18' })).toEqual(['2026-12']);
     });
-
     it('is called a period, not a new purchase, once the request has another invoice', async () => {
       const months = none();
       months.byRequest.set('r-1', new Set(['2026-12']));
@@ -188,24 +205,20 @@ describe('PurchaseInvoiceMissingPeriodsQueryService (PI-2, QĐ-111x, R-30)', () 
 
       expect(row).toMatchObject({ servicePeriodMonth: '2026-11', label: 'PERIOD', periodIndex: 1, periodCount: 3 });
     });
-
     it('stops where the seat stops: a seat that ends on 09/12 pays no month on the 10th', async () => {
       const world = { ...running, seats: [seat('r-1', { expectedEndDate: '2026-12-09' })], today: '2026-12-30' };
 
       expect(await monthsOf(world)).toEqual(['2026-11']);
     });
-
     it('is not a right that is paying once no seat of the request is held: nothing is marked', async () => {
       expect(await monthsOf({ ...running, seats: [] })).toEqual([]);
     });
-
     it('is not asked about a plan that is not paid by the month: a request for a K2 seat has no month', async () => {
       const { service, listHeldSeatsOfRequests } = serviceIn({ ...running, kinds: { 'plan-k1': 'K2' } });
 
       expect((await service.pageFor(finance, all)).items).toEqual([]);
       expect(listHeldSeatsOfRequests).not.toHaveBeenCalled();
     });
-
     it('asks for the seats of the requests of the plans paid by the month, on the day the organization is on', async () => {
       const { service, listHeldSeatsOfRequests } = serviceIn({
         grants: [grant(), grant({ id: 'r-2', planId: 'plan-k2' })],
@@ -217,7 +230,6 @@ describe('PurchaseInvoiceMissingPeriodsQueryService (PI-2, QĐ-111x, R-30)', () 
 
       expect(listHeldSeatsOfRequests).toHaveBeenCalledWith({ grantRequestIds: ['r-1'], namedRoots: [] }, '2026-11-18');
     });
-
     it('reads the grant day in the calendar of the organization, not in UTC: 18:00 UTC on 09/11 is already 10/11 in Ho Chi Minh City', async () => {
       const world = { ...running, grants: [grant({ grantCompletedAt: new Date('2026-11-09T18:00:00Z') })] };
 
@@ -240,14 +252,12 @@ describe('PurchaseInvoiceMissingPeriodsQueryService (PI-2, QĐ-111x, R-30)', () 
       ]);
       expect(items[0]).toMatchObject({ linkKind: 'SUBSCRIPTION', requestId: null, subscriptionId: 's-1' });
     });
-
     it('is not marked for a month an invoice of the subscription names', async () => {
       const months = none();
       months.bySubscription.set('s-1', new Set(['2026-11']));
 
       expect(await monthsOf({ ...owned, months })).toEqual(['2026-10', '2026-12']);
     });
-
     it('is paid once for the months of its cycle: an invoice of any of the three months of a quarter pays the quarter', async () => {
       const quarterly = schedule({
         billingCycle: 'QUARTERLY',
@@ -273,7 +283,6 @@ describe('PurchaseInvoiceMissingPeriodsQueryService (PI-2, QĐ-111x, R-30)', () 
       expect(forFinance.items.map((row) => row.department)).toEqual([null, null, null]);
       expect(forItAdmin.items).toEqual(forFinance.items);
     });
-
     it('leave out the subscriptions another IT Admin or nobody answers for, and the count follows', async () => {
       const world: World = {
         today: '2026-12-14',
@@ -296,7 +305,6 @@ describe('PurchaseInvoiceMissingPeriodsQueryService (PI-2, QĐ-111x, R-30)', () 
         await service.countOf({ kind: 'DEPARTMENTS', departmentIds: [], responsibleItAdminEmployeeId: 'it-2' }),
       ).toBe(3);
     });
-
     it('reads no department name for a subscription period: it has no owning department', async () => {
       const mixed: World = {
         schedules: [schedule({}), schedule({ subscriptionId: 's-2' })],
@@ -334,7 +342,6 @@ describe('PurchaseInvoiceMissingPeriodsQueryService (PI-2, QĐ-111x, R-30)', () 
       expect(forFinance.completedTermGrants).toHaveBeenCalledWith(expect.objectContaining({ departmentIds: null }));
       expect(forFinance.listPaymentSchedules).toHaveBeenCalledWith();
     });
-
     it('counts the periods of the departments it is given: the total the list answers for them', async () => {
       const world = serviceIn({
         grants: [grant()],
@@ -352,7 +359,6 @@ describe('PurchaseInvoiceMissingPeriodsQueryService (PI-2, QĐ-111x, R-30)', () 
       ).toBe(4);
       expect(world.listPaymentSchedules).toHaveBeenCalledWith();
     });
-
     it('puts the oldest due day first, then the link and the month, and pages after the count', async () => {
       const world = {
         grants: [grant({ id: 'r-2', grantCompletedAt: new Date('2026-11-12T10:00:00Z') }), grant({ id: 'r-1' })],
@@ -374,7 +380,6 @@ describe('PurchaseInvoiceMissingPeriodsQueryService (PI-2, QĐ-111x, R-30)', () 
         ['r-2', '2026-11-18'],
       ]);
     });
-
     it('answers nothing before the installation, and reads no names for an empty page', async () => {
       expect(await monthsOf({ organization: null, grants: [grant()], seats: [seat('r-1')] })).toEqual([]);
       const empty = serviceIn({ today: '2026-11-16', grants: [grant()], seats: [seat('r-1')] });

@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { LicensingGhostSeatApi } from '../../licensing/public/licensing-ghost-seat.api';
 import { LicensingApi } from '../../licensing/public/licensing.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { DecisionReclaimService } from '../decision/decision-reclaim.service';
 import { GhostSeatDecisionRepo } from '../ghost-seat/ghost-seat-decision.repo';
 import { GhostSeatRepo } from '../ghost-seat/ghost-seat.repo';
 import { GhostSeatService } from '../ghost-seat/ghost-seat.service';
@@ -41,7 +41,7 @@ export class BoardReclaimService {
     private readonly organizationReads: OrganizationReadApi,
     private readonly queries: BoardQueryService,
     private readonly decisions: GhostSeatDecisionRepo,
-    private readonly taskStandings: LicensingGhostSeatApi,
+    private readonly normalReclaims: DecisionReclaimService,
   ) {}
 
   async reclaim(actor: AuthenticatedPrincipal, id: string) {
@@ -90,12 +90,15 @@ export class BoardReclaimService {
    */
   private async reopen(tx: DbTx, actor: AuthenticatedPrincipal, record: GhostSeatRecord, bySubstitute: boolean) {
     const standing = record.revocationTaskId
-      ? (await this.taskStandings.getRevocationTaskStatuses([record.revocationTaskId], tx)).get(record.revocationTaskId)
+      ? await this.normalReclaims.revocationTaskStatus(tx, record.revocationTaskId)
       : undefined;
     const decided = await this.decisions.latestReclaimOf(record.id, tx);
-    if (!decided || record.assignmentId === null || (standing && !GIVEN_UP.includes(standing.status))) {
+    if (!decided || record.assignmentId === null || (standing && !GIVEN_UP.includes(standing))) {
       throw new GhostSeatNotReclaimableError();
     }
+    const today = await this.organizationReads.businessToday(undefined, tx);
+    const notBefore = record.revocationNotBefore ?? today;
+    const start = today > notBefore ? today : notBefore;
     const opened = await this.licensing.openRevocation(tx, actor, {
       assignmentId: record.assignmentId,
       source: 'GHOST_SEAT',
@@ -106,7 +109,7 @@ export class BoardReclaimService {
         referenceId: record.id,
         note: decided.reason,
       },
-      ...(record.revocationNotBefore ? { timing: { notBefore: record.revocationNotBefore } } : {}),
+      timing: await this.normalReclaims.revocationTiming(tx, notBefore, start),
     });
     await this.ghostSeats.relinkTask(tx, record, opened.taskId, { kind: 'USER', principal: actor }, bySubstitute);
 

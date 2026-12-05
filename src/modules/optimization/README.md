@@ -112,6 +112,8 @@ chưa đăng ký `RevocationDecisionContributions` (W5 chưa có).
 
 Xem Verification trong [plan](../../../docs/workspace/items/qd103-ghost-seat-g3-g4/plan.md): giá đọc qua `CatalogApi.getPlanPrice` (không thêm `LicensingApi.getSeatPricingFacts`); thông báo `USAGE_SOURCE_STALE` mang `applicationId`, `source`, `coverageTo`, `freshnessDays` tới IT Admin đầu tiên dùng được; `EvidenceSource.windows` thêm vào `UsageEvidenceApi` để đếm khoảng hở giữa các báo cáo.
 
+G3/G4 tạm dừng khi người giữ nghỉ dài ngày. Khi người đó trở lại, hệ thống xét ghế và phòng hiện tại trước khi mở lại khuyến nghị. Hạn thu hồi sau quyết định tính theo `REVOCATION_DUE_WORKING_DAYS`.
+
 ## Chưa làm
 
 Tích hợp `UsageEvidenceApi` thực tế của G7 (khi chưa kết nối nguồn bên ngoài, các seat `G3`/`G4` đánh giá theo dữ liệu bao phủ có sẵn).

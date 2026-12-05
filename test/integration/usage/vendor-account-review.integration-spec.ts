@@ -246,14 +246,14 @@ describe('the review of the accounts at the vendors over PostgreSQL (integration
         `UPDATE subscriptions SET original_unit_price_minor = 1500, original_currency = 'USD' WHERE id = $1`,
         [pooled],
       );
-      const submit = async (): Promise<string> => {
+      const submit = async (servicePeriodMonth: string): Promise<string> => {
         numbers += 1;
         const fileId = await proof(h.it1);
         const sent = await purchases('post', '', h.it1).send({
           link: { subscriptionId: pooled },
           vendorInvoiceNumber: `RC2-${numbers}`,
           issuedOn: h.today(),
-          servicePeriodMonth: `${h.year}-11`,
+          servicePeriodMonth,
           quantity: 12,
           unitPriceOriginal: { amount: '15', currency: 'USD' },
           netAmount: { amount: '4600000' },
@@ -272,8 +272,8 @@ describe('the review of the accounts at the vendors over PostgreSQL (integration
         ).rows[0].id;
       };
 
-      const explained = await submit();
-      const suspected = await submit();
+      const explained = await submit(`${h.year}-10`);
+      const suspected = await submit(`${h.year}-11`);
       await invoiceCases(explained, {
         outcome: 'EXPLAINED',
         reason: 'Mua thêm hợp lệ',

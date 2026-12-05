@@ -1,6 +1,8 @@
 import { INestApplication } from '@nestjs/common';
+import { PDFDocument } from 'pdf-lib';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { AuditApi } from '../../../src/modules/audit/public/audit.api';
 import {
   PolicyNotFoundError,
   PolicyNotPublishedError,
@@ -54,13 +56,17 @@ const reading = {
   versions: jest.fn(),
   step: jest.fn(),
 };
+const audit = { record: jest.fn() };
 
 describe('GET /api/v1/policies/:code/document (W6-12)', () => {
   let app: INestApplication<App>;
 
   beforeAll(async () => {
     app = await createHttpContractApp({
-      overrides: [{ token: PolicyReadingQueryService, useValue: reading }],
+      overrides: [
+        { token: PolicyReadingQueryService, useValue: reading },
+        { token: AuditApi, useValue: audit },
+      ],
     });
   }, OPENAPI_DOCUMENT_BUDGET_MS);
 
@@ -130,12 +136,30 @@ describe('GET /api/v1/policies/:code/document (W6-12)', () => {
     expect(html).toContain('&lt;script&gt;bad()&lt;/script&gt; &amp; quy định chung.');
   });
 
-  it('returns 409 POLICY.NOT_PUBLISHED when no published version exists (C)', async () => {
-    reading.detail.mockRejectedValueOnce(new PolicyNotPublishedError());
+  it('downloads a readable PDF with the published version filename', async () => {
+    const response = await getDoc('/api/v1/policies/POL-MF1/document?format=pdf').expect(200);
 
-    const response = await getDoc('/api/v1/policies/POL-MF1/document').expect(409);
-    expect(errorCodeOf(response)).toBe('POLICY.NOT_PUBLISHED');
+    expect(response.headers['content-type']).toBe('application/pdf');
+    expect(response.headers['content-disposition']).toContain('attachment; filename="POL-MF1-v2.pdf"');
+    const bytes = response.body as Buffer;
+    expect(bytes.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBeGreaterThanOrEqual(1);
   });
+
+  it.each(['markdown', 'html', 'pdf'])('does not audit a %s download', async (format) => {
+    await getDoc(`/api/v1/policies/POL-MF1/document?format=${format}`).expect(200);
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it.each(['markdown', 'html', 'pdf'])(
+    'returns 409 POLICY.NOT_PUBLISHED for an unpublished %s document (C)',
+    async (format) => {
+      reading.detail.mockRejectedValueOnce(new PolicyNotPublishedError());
+
+      const response = await getDoc(`/api/v1/policies/POL-MF1/document?format=${format}`).expect(409);
+      expect(errorCodeOf(response)).toBe('POLICY.NOT_PUBLISHED');
+    },
+  );
 
   it('returns 404 POLICY.VERSION_NOT_FOUND for unknown version and POLICY.NOT_FOUND for unknown code (D)', async () => {
     reading.detail.mockRejectedValueOnce(new PolicyVersionNotFoundError());
@@ -147,8 +171,8 @@ describe('GET /api/v1/policies/:code/document (W6-12)', () => {
     expect(errorCodeOf(missingPol)).toBe('POLICY.NOT_FOUND');
   });
 
-  it('returns 422 VALIDATION_ERROR for unsupported format=pdf, bad version, or extra params (F)', async () => {
-    for (const query of ['format=pdf', 'version=abc', 'unknown=1']) {
+  it('returns 422 VALIDATION_ERROR for unsupported format=docx, bad version, or extra params (F)', async () => {
+    for (const query of ['format=docx', 'version=abc', 'unknown=1']) {
       const response = await getDoc(`/api/v1/policies/POL-MF1/document?${query}`).expect(422);
       expect(errorCodeOf(response)).toBe('VALIDATION_ERROR');
     }

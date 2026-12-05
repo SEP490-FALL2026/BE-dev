@@ -60,3 +60,14 @@ export class DemoPlacementNotBackdatableError extends Error {
     this.name = 'DemoPlacementNotBackdatableError';
   }
 }
+
+/** The demo dataset could not backdate a subscription's creation time: it does not exist or was not created today (`LocalDemoSubscriptionApi`). */
+export class DemoSubscriptionNotBackdatableError extends Error {
+  constructor(
+    readonly subscriptionId: string,
+    readonly reason: string,
+  ) {
+    super(`The subscription ${subscriptionId} was not backdated: ${reason}.`);
+    this.name = 'DemoSubscriptionNotBackdatableError';
+  }
+}

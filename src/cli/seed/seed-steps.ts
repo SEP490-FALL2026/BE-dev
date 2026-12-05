@@ -14,6 +14,7 @@ import { CATALOG_STEPS } from './steps/catalog.steps';
 import { CATALOG_LOT_STEPS } from './steps/catalog-lots.steps';
 import { DEMO_STEPS } from './steps/demo.steps';
 import { DEMO_DOCUMENT_STEPS } from './steps/demo-documents.steps';
+import { DEMO_INVOICE_PERIOD_STEPS } from './steps/demo-invoice-period.steps';
 import { DEVICE_INITIAL_STEPS, DEVICE_STEPS } from './steps/devices.steps';
 import { NEW_DEVICE_STEPS } from './steps/device-new.steps';
 import { COLLECTOR_STEPS } from './steps/collector.steps';
@@ -32,6 +33,7 @@ import { RETURN_STEPS } from './steps/returns.steps';
 import { RENEWAL_STEPS } from './steps/renewals.steps';
 import { SOFTWARE_LIST_STEPS } from './steps/software-list.steps';
 import { USAGE_STEPS } from './steps/usage.steps';
+import { MACHINE_ACCOUNT_STEPS } from './steps/machine-account.steps';
 
 /** The fixtures the command knows, by id. A new version of the data is a new entry, never an edit of an applied one. */
 export const DEMO_FIXTURES: Readonly<Record<string, DemoFixture>> = { [SHARED_DEMO_V5.id]: SHARED_DEMO_V5 };
@@ -141,6 +143,7 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     ...ABRUPT_REVOCATION_STEPS,
     // Closed by the IT Admin once the departure is recorded: the person the request was for has left.
     ...requestSteps(fixture.requests.filter((request) => request.target === 'CANCELLED')),
+    ...MACHINE_ACCOUNT_STEPS,
     ...USAGE_STEPS,
     ...afterRequests(RENEWAL_STEPS, fixture),
     ...DEVICE_STEPS,
@@ -154,5 +157,6 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     // budget-lite H4, H5: the stock review and the stock tasks read what the dataset holds at the end.
     ...BUDGET_LITE_STOCK_STEPS,
     ...POLICY_ACK_STEPS,
+    ...DEMO_INVOICE_PERIOD_STEPS,
   ];
 }

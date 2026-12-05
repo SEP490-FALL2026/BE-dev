@@ -1,0 +1,355 @@
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { addDays, type BusinessDate } from '../../../core/business-date';
+import { addMonths } from '../../../core/fiscal-year';
+import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
+import { describeForOperator, traceForOperator } from '../../../infrastructure/observability/operator-error';
+import { AuditApi } from '../../audit/public/audit.api';
+import { CatalogApi } from '../../catalog/public/catalog.api';
+import { NotificationsApi } from '../../notifications/public/notifications.api';
+import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
+import { INVOICE_PERIOD_SOURCE, type InvoicePeriodKey, type InvoicePeriodSource } from './invoice-period-source.types';
+import {
+  invoiceDueDate,
+  invoicePeriodKeyOf,
+  isOverdue,
+  nextState,
+  type InvoiceTaskTransition,
+} from './invoice-task.policy';
+import { InvoiceTaskRecipientService } from './invoice-task-recipient.service';
+import { InvoiceTaskRepo } from './invoice-task.repo';
+import type { InvoiceTaskRow, InvoiceTaskSubjectKind } from './invoice-task.types';
+
+const DEFAULT_LATE_INVOICE_DAYS = 95;
+const LOT_LOOKBACK_MONTHS = 12;
+const RECONCILE_LOOKBACK_MONTHS = 13;
+
+export interface InvoiceTaskSweepResult {
+  opened: number;
+  closed: number;
+  reopened: number;
+  told: number;
+}
+
+interface OpenCandidate {
+  subjectKind: InvoiceTaskSubjectKind;
+  subjectId: string;
+  paymentDate: BusinessDate;
+  dueOn: BusinessDate;
+}
+
+/**
+ * Periodic sweeper for invoice submission tasks (SPEC S1.4):
+ * (1) opens tasks for UNPAID K2 subscriptions, K1 requests, and K4 lots purchased within 12 months (re-checking state inside tx);
+ * (2) reconciles existing OPEN and recent DONE INVOICED tasks against current period states;
+ * (3) notifies current recipients (OPENED / OVERDUE) or Super Admin (UNASSIGNED).
+ */
+@Injectable()
+export class InvoiceTaskSweepService {
+  private readonly logger = new Logger(InvoiceTaskSweepService.name);
+
+  constructor(
+    @Inject(INVOICE_PERIOD_SOURCE) private readonly source: InvoicePeriodSource,
+    private readonly repo: InvoiceTaskRepo,
+    private readonly recipients: InvoiceTaskRecipientService,
+    private readonly catalog: CatalogApi,
+    private readonly operatingParameters: OperatingParametersApi,
+    private readonly notifications: NotificationsApi,
+    private readonly audit: AuditApi,
+    private readonly runner: TransactionRunner,
+  ) {}
+
+  async sweep(now = new Date()): Promise<InvoiceTaskSweepResult> {
+    const orgToday = await this.recipients.organizationToday(now);
+    if (orgToday === null) return { opened: 0, closed: 0, reopened: 0, told: 0 };
+
+    const { organizationId, today } = orgToday;
+    const opened = await this.openCandidates(organizationId, today, now);
+    const { closed, reopened } = await this.reconcileExisting(today, now);
+    const told = await this.notifyOpenTasks(today);
+
+    return { opened, closed, reopened, told };
+  }
+
+  private async openCandidates(organizationId: string, today: BusinessDate, now: Date): Promise<number> {
+    const candidates = [
+      ...(await this.collectUnpaidPeriodCandidates()),
+      ...(await this.collectUnpaidLotCandidates(today)),
+    ];
+
+    let opened = 0;
+    for (const candidate of candidates) {
+      try {
+        if (await this.openOne(organizationId, candidate, now)) opened += 1;
+      } catch (error) {
+        this.logger.error(
+          `Failed to open invoice task ${candidate.subjectKind}:${candidate.subjectId}:${candidate.paymentDate}: ${describeForOperator(error)}`,
+          traceForOperator(error),
+        );
+      }
+    }
+
+    return opened;
+  }
+
+  private async collectUnpaidPeriodCandidates(): Promise<OpenCandidate[]> {
+    const unpaid = await this.source.unpaidPeriods();
+    const subPlanIds = [...new Set(unpaid.filter((p) => p.kind === 'SUBSCRIPTION').map((p) => p.planId))];
+    const k2PlanIds = new Set<string>();
+    if (subPlanIds.length > 0) {
+      const targets = await this.catalog.findPlanSeatTargets(subPlanIds);
+      for (const target of targets) {
+        if (target.provisioningType === 'K2') k2PlanIds.add(target.planId);
+      }
+    }
+
+    return unpaid
+      .filter((p) => p.kind !== 'SUBSCRIPTION' || k2PlanIds.has(p.planId))
+      .map((p) => ({
+        subjectKind: p.kind,
+        subjectId: p.subjectId,
+        paymentDate: p.paymentDate,
+        dueOn: p.dueDate,
+      }));
+  }
+
+  private async collectUnpaidLotCandidates(today: BusinessDate): Promise<OpenCandidate[]> {
+    const lots = await this.source.listLotsPurchasedSince(addMonths(today, -LOT_LOOKBACK_MONTHS));
+    if (lots.length === 0) return [];
+
+    const lotKeys: InvoicePeriodKey[] = lots.map((lot) => ({
+      kind: 'LICENSE_LOT',
+      subjectId: lot.id,
+      paymentDate: lot.purchasedOn,
+    }));
+    const lotStates = await this.source.periodStates(lotKeys);
+    const unpaidLots = lots.filter(
+      (lot) =>
+        lotStates.get(invoicePeriodKeyOf({ kind: 'LICENSE_LOT', subjectId: lot.id, paymentDate: lot.purchasedOn })) ===
+        'UNPAID',
+    );
+    if (unpaidLots.length === 0) return [];
+
+    const lateParam = await this.operatingParameters.getValue('SEAT_PURCHASE_LATE_INVOICE_DAYS');
+    const lateDays = typeof lateParam === 'number' ? lateParam : DEFAULT_LATE_INVOICE_DAYS;
+    const earliest = unpaidLots.reduce(
+      (min, lot) => (lot.purchasedOn < min ? lot.purchasedOn : min),
+      unpaidLots[0].purchasedOn,
+    );
+    const horizon = addDays(today, Math.max(lateDays, 92) + 40);
+    const nonWorking = await this.operatingParameters.getNonWorkingDates(earliest, horizon);
+
+    return unpaidLots.map((lot) => ({
+      subjectKind: 'LICENSE_LOT',
+      subjectId: lot.id,
+      paymentDate: lot.purchasedOn,
+      dueOn: invoiceDueDate(lot.purchasedOn, nonWorking),
+    }));
+  }
+
+  private async openOne(organizationId: string, candidate: OpenCandidate, now: Date): Promise<boolean> {
+    const key: InvoicePeriodKey = {
+      kind: candidate.subjectKind,
+      subjectId: candidate.subjectId,
+      paymentDate: candidate.paymentDate,
+    };
+    const insertedId = await this.runner.run(async (tx) => {
+      const states = await this.source.periodStates([key], tx);
+      if (states.get(invoicePeriodKeyOf(key)) !== 'UNPAID') return null;
+      const id = await this.repo.insertIfNone(tx, {
+        organizationId,
+        subjectKind: candidate.subjectKind,
+        subjectId: candidate.subjectId,
+        paymentDate: candidate.paymentDate,
+        dueOn: candidate.dueOn,
+        createdAt: now,
+      });
+      if (id !== null) {
+        await this.audit.record(tx, {
+          organizationId,
+          actorKind: 'SYSTEM',
+          actorAppUserId: null,
+          actorRoles: [],
+          action: 'INVOICE_TASK.OPENED',
+          resourceType: 'INVOICE_TASK',
+          resourceId: id,
+          before: null,
+          after: {
+            subjectKind: candidate.subjectKind,
+            subjectId: candidate.subjectId,
+            paymentDate: candidate.paymentDate,
+            dueOn: candidate.dueOn,
+          },
+          correlationId: randomUUID(),
+          occurredAt: now,
+        });
+      }
+      return id;
+    });
+
+    return insertedId !== null;
+  }
+
+  private async reconcileExisting(today: BusinessDate, now: Date): Promise<{ closed: number; reopened: number }> {
+    const tasks = await this.repo.listToReconcile(addMonths(today, -RECONCILE_LOOKBACK_MONTHS));
+    if (tasks.length === 0) return { closed: 0, reopened: 0 };
+
+    const keys: InvoicePeriodKey[] = tasks.map((t) => ({
+      kind: t.subjectKind,
+      subjectId: t.subjectId,
+      paymentDate: t.paymentDate,
+    }));
+    const states = await this.source.periodStates(keys);
+
+    let closed = 0;
+    let reopened = 0;
+    for (const task of tasks) {
+      const periodState = states.get(
+        invoicePeriodKeyOf({ kind: task.subjectKind, subjectId: task.subjectId, paymentDate: task.paymentDate }),
+      );
+      if (periodState === undefined) continue;
+      const transition = nextState(task, periodState);
+      if (transition === 'KEEP') continue;
+
+      try {
+        const applied = await this.applyTransition(task, transition, now);
+        if (applied === 'CLOSED') closed += 1;
+        if (applied === 'REOPENED') reopened += 1;
+      } catch (error) {
+        this.logger.error(
+          `Failed to reconcile invoice task ${task.id}: ${describeForOperator(error)}`,
+          traceForOperator(error),
+        );
+      }
+    }
+
+    return { closed, reopened };
+  }
+
+  private async applyTransition(
+    task: InvoiceTaskRow,
+    transition: Exclude<InvoiceTaskTransition, 'KEEP'>,
+    now: Date,
+  ): Promise<'CLOSED' | 'REOPENED' | null> {
+    if (transition === 'REOPEN') {
+      const ok = await this.runner.run(async (tx) => {
+        const changed = await this.repo.reopen(tx, task.id);
+        if (changed) {
+          await this.audit.record(tx, {
+            organizationId: task.organizationId,
+            actorKind: 'SYSTEM',
+            actorAppUserId: null,
+            actorRoles: [],
+            action: 'INVOICE_TASK.REOPENED',
+            resourceType: 'INVOICE_TASK',
+            resourceId: task.id,
+            before: { state: 'DONE', closedReason: 'INVOICED' },
+            after: { state: 'OPEN' },
+            correlationId: randomUUID(),
+            occurredAt: now,
+          });
+        }
+        return changed;
+      });
+      return ok ? 'REOPENED' : null;
+    }
+
+    const reason = transition === 'CLOSE_INVOICED' ? 'INVOICED' : 'ENDED';
+    const ok = await this.runner.run(async (tx) => {
+      const changed = await this.repo.markDone(tx, task.id, reason, now);
+      if (changed) {
+        await this.audit.record(tx, {
+          organizationId: task.organizationId,
+          actorKind: 'SYSTEM',
+          actorAppUserId: null,
+          actorRoles: [],
+          action: 'INVOICE_TASK.CLOSED',
+          resourceType: 'INVOICE_TASK',
+          resourceId: task.id,
+          before: { state: 'OPEN' },
+          after: { state: 'DONE', closedReason: reason },
+          correlationId: randomUUID(),
+          occurredAt: now,
+        });
+      }
+      return changed;
+    });
+    return ok ? 'CLOSED' : null;
+  }
+
+  private async notifyOpenTasks(today: BusinessDate): Promise<number> {
+    const tasks = (await this.repo.listToReconcile(addMonths(today, -RECONCILE_LOOKBACK_MONTHS))).filter(
+      (t) => t.state === 'OPEN',
+    );
+    if (tasks.length === 0) return 0;
+
+    const recipientByTask = await this.recipients.recipientsOf(tasks);
+    const planIdByTask = await this.recipients.planIdsOf(tasks);
+    const needsSuperAdmin = tasks.some((t) => (recipientByTask.get(t.id) ?? null) === null);
+    const superAdminId = needsSuperAdmin ? await this.recipients.superAdminId() : null;
+
+    let told = 0;
+    for (const task of tasks) {
+      try {
+        const sent = await this.notifyOne(
+          task,
+          {
+            recipientId: recipientByTask.get(task.id) ?? null,
+            superAdminId,
+            planId: planIdByTask.get(task.id) ?? null,
+          },
+          today,
+        );
+        if (sent) told += 1;
+      } catch (error) {
+        this.logger.error(
+          `Failed to notify for invoice task ${task.id}: ${describeForOperator(error)}`,
+          traceForOperator(error),
+        );
+      }
+    }
+
+    return told;
+  }
+
+  private async notifyOne(
+    task: InvoiceTaskRow,
+    target: { recipientId: string | null; superAdminId: string | null; planId: string | null },
+    today: BusinessDate,
+  ): Promise<boolean> {
+    const baseParams = {
+      taskId: task.id,
+      subjectKind: task.subjectKind,
+      subjectId: task.subjectId,
+      dueOn: task.dueOn,
+      ...(target.planId ? { planId: target.planId } : {}),
+    };
+    if (target.recipientId === null) {
+      if (target.superAdminId === null) return false;
+      const superAdminId = target.superAdminId;
+      return this.runner.run((tx) =>
+        this.notifications.notifyInApp(tx, {
+          organizationId: task.organizationId,
+          recipientEmployeeId: superAdminId,
+          code: 'INVOICE_TASK_UNASSIGNED',
+          subject: { type: 'INVOICE_TASK', id: task.id },
+          params: baseParams,
+          eventKey: `invoiceTaskUnassigned:${task.id}`,
+        }),
+      );
+    }
+
+    const recipientId = target.recipientId;
+    const overdue = isOverdue(task.dueOn, today);
+    return this.runner.run((tx) =>
+      this.notifications.notifyInApp(tx, {
+        organizationId: task.organizationId,
+        recipientEmployeeId: recipientId,
+        code: overdue ? 'INVOICE_TASK_OVERDUE' : 'INVOICE_TASK_OPENED',
+        subject: { type: 'INVOICE_TASK', id: task.id },
+        params: { ...baseParams, paymentDate: task.paymentDate },
+        eventKey: `${overdue ? 'invoiceTaskOverdue' : 'invoiceTaskOpened'}:${task.id}`,
+      }),
+    );
+  }
+}

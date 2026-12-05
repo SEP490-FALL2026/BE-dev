@@ -35,6 +35,12 @@ không tạo item mới ở đó. Bàn giao giữa các chat điều phối nằ
 1. **Spec** — Opus viết SPEC/PLAN/prompt; một Opus khác (ngữ cảnh mới) phản biện, mở lại mọi file:line; Owner trả lời
    câu hỏi; Owner duyệt. Làn kỹ thuật của Bảo cũng có SPEC/PLAN riêng và qua đúng các bước này, **không** dùng Fable. Chỉ
    gọi Fable phản biện khi SPEC chứa luật tiền/ngân sách/quyền cực nặng.
+   SPEC **bắt buộc** có mục **Ví dụ nghiệp vụ**: bảng `đầu vào ⟹ kết quả mong đợi` cho mọi luật tiền, kỳ, quyền và
+   chuyển trạng thái (ví dụ: "gói 300 000 đ/seat-tháng, 3 seat, cấp ngày 15/03 ⟹ khoản tháng 3 = …"; "IT không phụ
+   trách ứng dụng gọi duyệt ⟹ 403 `MÃ_LỖI`"). Mỗi dòng có mã `VD-n`. Owner duyệt bảng cùng SPEC; prompt coder ghi luật
+   cứng: mỗi `VD-n` thành ít nhất một test, **không** được sửa kỳ vọng của `VD-n` để CI xanh — lệch thì dừng, báo.
+   Prompt coder kèm **danh sách đột biến bắt buộc** `MUT-n` (file tiền/kỳ, quyền, luật thu hồi: chỗ nào, đổi gì — đảo/bỏ
+   một vế điều kiện, `>`↔`>=`, lệch một tháng/ngày, bỏ một lời gọi). Danh sách do người viết SPEC đặt, không do coder.
 2. **Code từng gói** — với mỗi gói trong PLAN: code → AI tự đọc lại diff theo SPEC → **kiểm nhanh trên máy** (dưới đây)
    → commit → ghi một dòng vào `PROGRESS.md` (gói, commit, lệnh đã chạy, nợ test).
 3. **Hết gói của làn** — push nhánh làn, chạy **CI đầy đủ trên GitHub** (dưới đây). Đọc log, sửa, chạy lại job đỏ. Làn
@@ -46,6 +52,12 @@ không tạo item mới ở đó. Bàn giao giữa các chat điều phối nằ
    migration, raw SQL, phân quyền, tiền, mọi test/gate mà AI đã sửa (code Gemini luôn qua bước này). Kèm **merge audit**:
    file cả hai làn cùng đụng, tương tác giữa hai làn, migration chạy trên DB rỗng và không drift (CI job `quality` kiểm).
    Finding ghi `docs/reviews/<đợt>/REVIEW.md`, gắn làn chịu trách nhiệm.
+   Kèm **mutation có trọng điểm** (thay cho đọc từng dòng). **Coder** chạy trước khi báo xong làn: với từng `MUT-n`,
+   sửa tạm đúng chỗ, chạy **unit spec cạnh file**, khôi phục (`git checkout -- <file>`). Đột biến **sống sót** (test vẫn
+   xanh) ⟹ thêm test cho tới khi nó chết; **không** sửa code sản phẩm cho khớp test (test mới đỏ trên code thật ⟹ dừng,
+   báo). Báo bảng `MUT-n → chết/sống → test đã thêm` vào `docs/reviews/<đợt>/MUTATION.md`. **Reviewer** đọc bảng và
+   **tự chạy lại 3–5 đột biến chọn ngẫu nhiên** trong worktree tách riêng (`git worktree add --detach`) để kiểm bảng
+   trung thực. `pnpm test:mutation` chỉ có vài đột biến cố định — dùng làm mẫu cơ chế.
 6. **Sửa finding** — mỗi làn sửa finding của mình trên nhánh làn (hoặc thẳng trên nhánh gộp nếu finding nằm ở chỗ gộp),
    kiểm nhanh, commit, push; Owner merge lại vào nhánh gộp.
 7. **CI GitHub lần 2 trên nhánh gộp** — bắt buộc sau commit cuối.

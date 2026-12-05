@@ -1,0 +1,21 @@
+// Periodic invoice submission tasks of the requests context: one task per subject and payment date
+// (subscription billing period, K1 request billing period, or K4 license lot purchase). No relation
+// to other contexts: subject ids are values owned by their respective contexts.
+
+model InvoiceTask {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  subjectKind    String    @map("subject_kind")
+  subjectId      String    @map("subject_id") @db.Uuid
+  paymentDate    DateTime  @map("payment_date") @db.Date
+  dueOn          DateTime  @map("due_on") @db.Date
+  state          String    @default("OPEN")
+  closedReason   String?   @map("closed_reason")
+  closedAt       DateTime? @map("closed_at") @db.Timestamptz(3)
+  createdAt      DateTime  @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([subjectKind, subjectId, paymentDate], map: "invoice_tasks_subject_payment_key")
+  @@index([state, dueOn], map: "invoice_tasks_state_due_on_idx")
+  @@map("invoice_tasks")
+}

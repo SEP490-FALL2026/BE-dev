@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { businessDateAt, fromDateColumn } from '../../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -16,6 +16,7 @@ import {
 import { PurchaseInvoicePlanService } from '../purchase-invoice-plan.service';
 import { PurchaseInvoiceRefusedError } from '../purchase-invoice.errors';
 import { PurchaseInvoiceRepo, type PurchaseInvoiceRow } from '../purchase-invoice.repo';
+import { InvoiceTaskReconcileService } from '../../invoice-task/invoice-task-reconcile.service';
 import {
   PurchaseInvoiceSigningVerifyService,
   type PurchaseInvoiceConfirmInput,
@@ -43,6 +44,9 @@ const VARIANCE_THRESHOLD_PARAM = 'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT';
  */
 @Injectable()
 export class PurchaseInvoiceConfirmationService {
+  @Inject(InvoiceTaskReconcileService)
+  private readonly invoiceTasks!: InvoiceTaskReconcileService;
+
   constructor(
     private readonly runner: TransactionRunner,
     private readonly invoices: PurchaseInvoiceRepo,
@@ -157,6 +161,7 @@ export class PurchaseInvoiceConfirmationService {
       const { decisionRecordId } = await this.signingVerify.recordReturnedDecision(tx, actor, row, reason, now);
       await this.trail(tx, actor, row, 'RETURNED', { reason, decisionRecordId });
       await this.tell(tx, row, 'PURCHASE_INVOICE_RETURNED');
+      await this.invoiceTasks.afterInvoiceChanged(tx, row, actor);
 
       return (await this.invoices.find(id, tx)) as PurchaseInvoiceRow;
     });

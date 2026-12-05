@@ -248,3 +248,18 @@ export class PlanReferenceCommitmentNotApplicableError extends Error {
     this.name = 'PlanReferenceCommitmentNotApplicableError';
   }
 }
+
+export class PlanK1AnnualNotOfferedError extends Error {
+  constructor() {
+    super('K1 plans offer monthly commitments only.');
+    this.name = 'PlanK1AnnualNotOfferedError';
+  }
+}
+
+/** A legacy annual K1 plan cannot switch to monthly (or unset) while assignments are still running (D-7). */
+export class PlanK1AnnualHasRunningGrantsError extends Error {
+  constructor() {
+    super('This annual K1 plan still has running grants and cannot change its commitment term.');
+    this.name = 'PlanK1AnnualHasRunningGrantsError';
+  }
+}

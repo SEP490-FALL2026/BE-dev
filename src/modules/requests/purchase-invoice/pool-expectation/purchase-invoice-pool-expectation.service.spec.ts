@@ -1,7 +1,8 @@
 import type { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
 import type { SubscriptionPurchaseFacts } from '../../../catalog/public/subscription-period.types';
+import { addDays, type BusinessDate } from '../../../../core/business-date';
 import { PurchaseInvoicePoolService } from './purchase-invoice-pool-expectation.service';
-import { expectedPoolAmountOf } from './purchase-invoice-pool-expectation.policy';
+import { evaluatePoolInvoiceExpectation, expectedPoolAmountOf } from './purchase-invoice-pool-expectation.policy';
 
 type Lines = Awaited<ReturnType<SubscriptionPeriodApi['linesOfSubscriptions']>>;
 type LineOfPeriod = NonNullable<ReturnType<Lines['get']>>[number];
@@ -120,6 +121,147 @@ describe('PurchaseInvoicePoolService.seatPricingOf (the ceiling of an invoice of
 
     expect((await service.seatPricingOf(priced, 'standard')).monthlyMinor).toBe(1_000_000n);
   });
+});
+
+describe('PurchaseInvoicePoolService billing-day seats (SPEC S4.2)', () => {
+  const pricedPeriod = {
+    ...period,
+    planId: 'standard',
+    provisioningType: 'K2',
+    startDate: '2026-01-01',
+    renewalDate: '2026-11-15',
+    cycleMonths: 1,
+    purchasedQuantity: 10,
+  } as SubscriptionPurchaseFacts;
+  const ledgerLine: {
+    id: string;
+    closedReason: string | null;
+    monthlyUnitPriceMinor: bigint;
+    ledgerOpenedOn: BusinessDate;
+  } = {
+    id: 'line-1',
+    closedReason: null,
+    monthlyUnitPriceMinor: 100_000n,
+    ledgerOpenedOn: '2026-01-01',
+  };
+  const setup = (seatsOn: (day: BusinessDate) => number | null, lines = [ledgerLine]) => {
+    const seatsOnDays = jest.fn((ids: readonly string[], from: BusinessDate) =>
+      Promise.resolve(new Map(ids.map((id) => [id, new Map([[from, seatsOn(from)]])]))),
+    );
+    const service = new PurchaseInvoicePoolService(
+      undefined as never,
+      { linesOfSubscription: jest.fn().mockResolvedValue(lines), seatsOnDays } as never,
+      undefined as never,
+      { getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }) } as never,
+      undefined as never,
+    );
+
+    return { service, seatsOnDays };
+  };
+
+  afterEach(() => jest.useRealTimers());
+
+  it.each([
+    ['2026-11-20T05:00:00Z', '2026-11-15', 12, 1_200_000n],
+    ['2026-11-10T05:00:00Z', '2026-11-01', 10, 1_000_000n],
+    ['2026-11-14T17:30:00Z', '2026-11-15', 12, 1_200_000n],
+  ] as const)('reads the reached payment in organization time at %s', async (now, day, seats, expectedMinor) => {
+    jest.useFakeTimers().setSystemTime(new Date(now));
+    const { service, seatsOnDays } = setup((on) => (on < '2026-11-05' ? 10 : 12));
+    const input = {
+      subscriptionId: 'sub-1',
+      period: pricedPeriod,
+      serviceMonth: '2026-11-01',
+      seatPurchaseId: null,
+      subscriptionLineIds: [],
+    };
+
+    const source = await service.subscriptionSource(input);
+    expect(source).toMatchObject({ lines: [{ seats, monthlyPriceMinor: 100_000n }] });
+    expect(expectedPoolAmountOf(source)).toBe(expectedMinor);
+    expect(await service.ceilingPartsOf({ ...input, expectedQuantity: null })).toEqual([
+      { quantity: seats, pricing: { monthlyMinor: 100_000n, cycleMonths: 1, renewalDate: '2026-11-15' } },
+    ]);
+    expect(seatsOnDays).toHaveBeenCalledWith(['line-1'], day, day, undefined);
+  });
+
+  it('does not count a recorded future change before payment day arrives', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-11-10T05:00:00Z'));
+    const { service } = setup((on) => (on < '2026-11-12' ? 10 : 12));
+
+    const source = await service.subscriptionSource({
+      subscriptionId: 'sub-1',
+      period: pricedPeriod,
+      serviceMonth: '2026-11-01',
+      seatPurchaseId: null,
+      subscriptionLineIds: [],
+    });
+
+    expect(expectedPoolAmountOf(source)).toBe(1_000_000n);
+  });
+
+  it('keeps selected lines, excludes REMOVED lines, and keeps the purchased-quantity fallback', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-11-20T05:00:00Z'));
+    const { service, seatsOnDays } = setup(
+      () => null,
+      [ledgerLine, { ...ledgerLine, id: 'other' }, { ...ledgerLine, id: 'removed', closedReason: 'REMOVED' }],
+    );
+
+    const source = await service.subscriptionSource({
+      subscriptionId: 'sub-1',
+      period: pricedPeriod,
+      serviceMonth: '2026-11-01',
+      seatPurchaseId: null,
+      subscriptionLineIds: ['line-1', 'removed'],
+    });
+
+    expect(source).toMatchObject({ lines: [{ seats: 10, monthlyPriceMinor: 100_000n }] });
+    expect(expectedPoolAmountOf(source)).toBe(1_000_000n);
+    expect(seatsOnDays).toHaveBeenCalledWith(['line-1'], '2026-11-15', '2026-11-15', undefined);
+  });
+
+  it.each(['2026-12-07', '2026-12-15', '2026-12-28'])(
+    'keeps actual W9-INV-11/12/13 amounts and variances equal to the former month-start rule at D0 %s',
+    async (today) => {
+      jest.useFakeTimers().setSystemTime(new Date(`${today}T05:00:00Z`));
+      for (const [name, purchased, monthly, offset, expected, netMinor, nonDeductibleTaxMinor, variance] of [
+        ['Zoom', 6, 400_000n, 5, 2_400_000n, 2_400_000n, 240_000n, 240_000n],
+        // W9-INV-12: 30.00 USD at 26,350 VND/USD; W9-INV-13 deliberately invoices 11 seats rather than 10.
+        ['GitHub', 8, 100_000n, 20, 800_000n, 790_500n, 0n, -9_500n],
+        ['Google Workspace', 10, 360_000n, 20, 3_600_000n, 3_960_000n, 0n, 360_000n],
+      ] as const) {
+        const seededLine = { ...ledgerLine, monthlyUnitPriceMinor: monthly };
+        // The seed opens the ledger on 01/01 with its initial quantity and no subsequent changes.
+        const { service, seatsOnDays } = setup(
+          (on) => (on >= seededLine.ledgerOpenedOn ? purchased : null),
+          [seededLine],
+        );
+        const source = await service.subscriptionSource({
+          subscriptionId: 'sub-1',
+          period: { ...pricedPeriod, purchasedQuantity: purchased, renewalDate: addDays(today, offset) },
+          serviceMonth: '2026-12-01',
+          seatPurchaseId: null,
+          subscriptionLineIds: [],
+        });
+
+        expect({ name, expected: expectedPoolAmountOf(source) }).toEqual({ name, expected });
+        const amounts = { netMinor, nonDeductibleTaxMinor, thresholdPercent: 5, varianceMonth: '2026-12-01' };
+        const result = evaluatePoolInvoiceExpectation({ source, ...amounts });
+        const formerSeats = (await seatsOnDays([seededLine.id], '2026-12-01')).get(seededLine.id)?.get('2026-12-01');
+        const formerResult = evaluatePoolInvoiceExpectation({
+          ...amounts,
+          source: {
+            kind: 'SUBSCRIPTION_LINES',
+            billingCycle: 'MONTHLY',
+            lines: [{ seats: formerSeats ?? purchased, monthlyPriceMinor: monthly }],
+          },
+        });
+
+        expect(result).toEqual(formerResult);
+        expect(result.poolFigures).toMatchObject({ expectedMinor: expected, varianceMinor: variance });
+      }
+    },
+  );
 });
 
 describe('PurchaseInvoicePoolService.buildLicenseLotLinkFacts (who submits the invoice of a lot, QĐ-118d, Owner 28/11/2026)', () => {

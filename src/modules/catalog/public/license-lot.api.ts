@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { LicenseLotLockService } from '../license-lot/license-lot-lock.service';
 import { LicenseLotCreateService } from '../license-lot/license-lot-create.service';
+import { LicenseLotRepo } from '../license-lot/license-lot.repo';
 import { toLicenseLotApiException } from '../license-lot/license-lot.http-errors';
 import type { CreateLicenseLotInput, LicenseLotView } from './license-lot.types';
 
@@ -15,6 +17,7 @@ export class LicenseLotApi {
   constructor(
     private readonly locks: LicenseLotLockService,
     private readonly creator: LicenseLotCreateService,
+    private readonly lots: LicenseLotRepo,
   ) {}
 
   /**
@@ -69,5 +72,22 @@ export class LicenseLotApi {
   /** Records Finance's confirmed invoice amount (`A`) on the lot once; throws LicenseLotAlreadyInvoicedError if already set. */
   setInvoiceActual(tx: DbTx, lotId: string, actualMinor: bigint): Promise<void> {
     return this.locks.setInvoiceActual(tx, lotId, actualMinor);
+  }
+
+  /** Lots purchased on or after `since`, ordered by `(purchasedOn ASC, id ASC)` (HD-1, S1.4). */
+  listLotsPurchasedSince(
+    since: BusinessDate,
+    tx?: DbTx,
+  ): Promise<
+    Array<{
+      id: string;
+      planId: string;
+      purpose: string;
+      requestId: string | null;
+      responsibleItAdminEmployeeId: string | null;
+      purchasedOn: BusinessDate;
+    }>
+  > {
+    return this.lots.listPurchasedSince(since, tx);
   }
 }

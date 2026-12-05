@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { addDays, fromDateColumn, type BusinessDate } from '../../../../core/business-date';
+import { endsOnOfSubscriptionLines } from '../../../../core/subscription-line-ends';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../../audit/public/audit.api';
 import { catalogAuditEvent } from '../../catalog-audit-event.mapper';
@@ -110,6 +111,18 @@ function factsOf(
   };
 }
 
+/** Max `closedOn` when the subscription has >=1 non-REMOVED line and every non-REMOVED line is closed; null otherwise (F-4, S2.2, M-L2-3). */
+export function endsOnOfPaidTermLines(
+  lines: readonly { closedOn: Date | null; closedReason?: string | null }[],
+): BusinessDate | null {
+  return endsOnOfSubscriptionLines(
+    lines.map((line) => ({
+      closedOn: line.closedOn ? fromDateColumn(line.closedOn) : null,
+      closedReason: line.closedReason ?? null,
+    })),
+  );
+}
+
 /** The payment schedule of a row that has what one needs (a cycle and a start day); a row that lacks one has no payment day. */
 function scheduleOf(row: PaidTermRow): PaymentScheduleFacts | null {
   if (row.startDate === null) return null;
@@ -124,6 +137,8 @@ function scheduleOf(row: PaidTermRow): PaymentScheduleFacts | null {
     endDate: row.endDate ? fromDateColumn(row.endDate) : null,
     renewalDate: row.renewalDate ? fromDateColumn(row.renewalDate) : null,
     autoRenew: row.autoRenew,
+    endsOn: endsOnOfPaidTermLines(row.lines),
+    invoicedLater: row.invoicedLater,
     recordedAt: row.createdAt,
   };
 }

@@ -5,6 +5,7 @@ import { OrganizationReadApi } from '../../organization/public/organization-read
 import { UsageEmployeeRepo, type CollectorDayFacts, type SourceCoverage } from './usage-employee.repo';
 import {
   MAX_DETAIL_SOURCES,
+  type ActiveWindow,
   type CollectorDetail,
   type CountedRange,
   type EmployeeRef,
@@ -73,11 +74,16 @@ export class UsageEmployeeViewService {
     });
     const seats = new Set(entitled.map((pair) => pair.applicationId));
     const names = await this.namesOf(rows);
+    const windows = await this.employees.activeWindows([...names.keys()], employeeId, reading.range);
 
     return {
       employee,
       range,
-      items: rows.flatMap((row) => (row.applicationId ? [lineOf(row, refName(row.applicationId, names), seats)] : [])),
+      items: rows.flatMap((row) =>
+        row.applicationId
+          ? [lineOf(row, refName(row.applicationId, names), seats, windows.get(row.applicationId) ?? [])]
+          : [],
+      ),
       total,
     };
   }
@@ -105,6 +111,8 @@ export class UsageEmployeeViewService {
         activeDays: 0,
         coveredDays: 0,
         updatedAt: null,
+        lastActiveWindow: null,
+        activeWindows: [],
         vendorSources: [],
         sourcesTruncated: false,
         collector: null,
@@ -124,6 +132,7 @@ export class UsageEmployeeViewService {
     const overall = rows[0];
     const sources = await this.sourcesOf(applicationId, reading, reading.period);
     const collector = await this.collectorOf(applicationId, holders, reading, reading.period);
+    const windows = await this.employees.activeWindows([applicationId], employeeId, reading.range);
 
     return {
       ...base,
@@ -132,6 +141,7 @@ export class UsageEmployeeViewService {
       activeDays: overall?.activeDays ?? 0,
       coveredDays: overall?.coveredDays ?? 0,
       updatedAt: overall?.updatedAt ?? null,
+      ...windowDetailOf(windows.get(applicationId), overall),
       ...sources,
       collector,
     };
@@ -212,7 +222,24 @@ const countedOf = (reading: Reading): CountedRange => ({
   days: reading.period?.days ?? 0,
 });
 
-function lineOf(row: SeriesRow, application: ApplicationRef, seats: ReadonlySet<string>): SoftwareLine {
+export function lastWindowOf(windows: readonly ActiveWindow[], lastActiveDate: string | null): ActiveWindow | null {
+  let latest: ActiveWindow | null = null;
+  for (const window of windows) {
+    if (!latest || window.to > latest.to || (window.to === latest.to && window.from > latest.from)) latest = window;
+  }
+  return latest && (lastActiveDate === null || latest.to > lastActiveDate) ? latest : null;
+}
+
+function windowDetailOf(activeWindows: ActiveWindow[] = [], overall?: SeriesRow) {
+  return { activeWindows, lastActiveWindow: lastWindowOf(activeWindows, overall?.lastActiveDate ?? null) };
+}
+
+function lineOf(
+  row: SeriesRow,
+  application: ApplicationRef,
+  seats: ReadonlySet<string>,
+  windows: readonly ActiveWindow[],
+): SoftwareLine {
   return {
     application,
     hasSeat: seats.has(application.id),
@@ -220,6 +247,7 @@ function lineOf(row: SeriesRow, application: ApplicationRef, seats: ReadonlySet<
     activeDays: row.activeDays,
     coveredDays: row.coveredDays,
     updatedAt: row.updatedAt,
+    lastActiveWindow: lastWindowOf(windows, row.lastActiveDate),
   };
 }
 
@@ -233,6 +261,7 @@ function sourceDetailOf(
   return {
     sourceId: source.sourceId,
     name: source.name,
+    rowMeaning: source.rowMeaning,
     status: dataStatusOf(source.coveredDays, period.days),
     activeDays: activeDates.length,
     coveredDays: source.coveredDays,

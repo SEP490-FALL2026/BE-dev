@@ -74,6 +74,8 @@ export class OutOfProcessCaseClosureService {
       if (!locked || locked.organizationId !== organization.id)
         throw new VendorAccountReviewRefusedError('CASE_NOT_FOUND');
       if (locked.state === 'CLOSED') throw new VendorAccountReviewRefusedError('CASE_ALREADY_CLOSED');
+      const employeeId = await this.repo.employeeIdOfDiscrepancy(tx, locked.discrepancyId);
+      if (employeeId === actor.employeeId) throw new VendorAccountReviewRefusedError('OWN_DISCREPANCY');
       this.refuseOnSpend(locked, input);
       const amountMinor = await this.judge(tx, locked, input);
       if (input.outcome === 'RECORD_SPENT') {

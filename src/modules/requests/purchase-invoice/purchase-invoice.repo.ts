@@ -332,6 +332,7 @@ export class PurchaseInvoiceRepo {
     const rows = await (tx ?? this.prisma).purchaseInvoice.findMany({
       where: {
         state: { not: 'RETURNED' },
+        seatPurchaseId: null,
         OR: [
           ...(links.requestIds.length > 0 ? [{ requestId: { in: [...links.requestIds] } }] : []),
           ...(links.subscriptionIds.length > 0 ? [{ subscriptionId: { in: [...links.subscriptionIds] } }] : []),

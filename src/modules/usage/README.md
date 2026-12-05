@@ -11,6 +11,8 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
 
 ## Public API
 
+- `UsageSetupApi.hasUsage` — checklist khởi tạo: có import `COMPLETED` hoặc dòng collector `ai_usage_days`.
+
 - `UsageEvidenceApi` ([public/usage-evidence.api.ts](public/usage-evidence.api.ts), kiểu ở `usage-evidence.types.ts`) — bằng chứng usage của một
   ứng dụng cho các rule lãng phí ghế, đọc qua **một** cửa:
   - `evidenceFor({ applicationId, employeeIds, asOf })` — nguồn nhà cung cấp (mọi nguồn có lần nhập `COMPLETED`: cửa sổ bao phủ hợp
@@ -40,12 +42,15 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
 
 ## Capability (không vòng; `usage-evidence` là L0)
 
+- `collector-retention/` — xóa collector quá 6 tháng theo múi giờ tổ chức, tối đa 5.000 dòng/lệnh; cửa sổ xóa cascade, audit `SYSTEM COLLECTOR_DATA.PURGED` khi có xóa; job mỗi giờ, lượt đầu sau 5 phút. Ngưỡng phát hiện trên khoảng 180 ngày có thể mất ngày dùng cuối từ collector; nên dùng ngưỡng ≤ 180.
+
 - `allowlist/`, `intake-gate/`, `ai-usage/`, `tool-status/` — phía collector (xem bên dưới).
 - `vendor-source/` — khai nguồn (`usageSource*`): kiểm mẫu ↔ dạng báo cáo ↔ năng lực (`TEMPLATE_CAPABILITY_MISMATCH`), chặn ứng dụng nội bộ và
   ứng dụng liên lạc (`US-08-02` AC-3), trả nhóm phát hiện được (`FR-4.4`) và câu giới hạn (`US-08-01` AC-2). Sửa nguồn chỉ áp cho lần nhập sau.
   `vendor-source-contract.controller.ts` (`usageSourceListOfContract`, `GET /contracts/{id}/usage-sources`, IT Admin và Finance, `US-04-13` AC-15): nguồn của
   các ứng dụng của hợp đồng đó (đọc ứng dụng qua `CatalogContractApi`, tên ứng dụng qua `CatalogApi`), mỗi nguồn chỉ `id`, `name`, `application`, `status`
   (`ACTIVE`, hoặc `RETIRED` khi nguồn đã ngừng); Finance không đọc route nguồn nào khác (`QĐ-101i`).
+  `rowMeaning` phân biệt dữ liệu theo ngày, cửa sổ Leaderboard và roster Members. Nguồn Leaderboard dùng để kết luận vắng hoạt động cần roster đã xác nhận cùng ngày.
 - `identity/` — hàng đợi chưa khớp (lọc `importId`: định danh mà dòng của lần import đó không khớp hoặc khớp hai người, kể cả lần đầu/lần cuối gặp; gán hoặc bỏ qua vẫn qua route theo id của mục), ánh xạ (`Resolve` = ánh xạ `MANUAL` kèm chuỗi gốc; `Dismiss` ở lại hàng đợi; `MappingEnd` sửa ánh xạ sai) và
   phát hiện sai lệch.
 - `vendor-import/` — lịch sử `GET /usage-imports` (lọc nguồn, ứng dụng, trạng thái; `duplicateOfImportId`) và cảnh báo `DUPLICATE_FILE` khi xem trước đúng tệp (`content_hash`) mà một lần import đã xác nhận của cùng nguồn đang giữ (cảnh báo, không chặn); `parse/` (CSV theo mẫu / JSON `saas-sentry.vendor-usage-report/0.1-proposal`, cửa sổ bao phủ, phân loại sự kiện),
@@ -114,6 +119,8 @@ qua ánh xạ còn hiệu lực lúc đọc, nên sửa ánh xạ sai là đủ 
 
 ## Chưa làm
 
-Collector: lưu lý do `SCHEMA_VIOLATION`, tự phát hành allowlist khi catalog đổi, xóa theo thời hạn lưu, lô trình duyệt (`WEB_DOMAIN`). Nhà cung
+Seed-only D-48: `UsageLocalSeedFacadeModule` (chỉ database + audit, do `SeedGraphModule` nạp) xuất `LocalDemoAllowlistApi.publishAsOf`; kiểm `judgeApplication` từ thông tin ứng dụng do seed đọc qua HTTP, thêm phiên bản allowlist bất biến với giờ lịch sử và audit `OPERATOR` `DEMO_DATASET.ALLOWLIST_PUBLISHED_AS_OF`. Cùng danh sách trả `PRESENT`, không ghi. Giờ phát hành mới phải sau bản trước và không vượt hiện tại; người phát hành là app-user UUID.
+
+Collector: lưu lý do `SCHEMA_VIOLATION`, tự phát hành allowlist khi catalog đổi, lô trình duyệt (`WEB_DOMAIN`). Nhà cung
 cấp: bật thu thập ứng dụng liên lạc (`US-01-08`), thông báo ngay lúc cấp quyền (cần hook ở `provisioning`), thời hạn giữ
 dòng thô, kết nối API nhà cung cấp.

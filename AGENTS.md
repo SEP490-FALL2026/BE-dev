@@ -69,6 +69,9 @@ Scope: this backend repository. Work from its root with the pnpm version in `pac
 - Source/config: `pnpm check` (rules, format, lint, types, unit, gates, architecture, build). HTTP changes also run
   `pnpm test:http` and `pnpm openapi:export`; database or cross-module changes run `pnpm test:integration` for the
   touched modules with the isolated database setup in the [test guide](test/README.md).
+- Business examples (`VD-n` rows of the SPEC "Ví dụ nghiệp vụ" table) are fixed expectations: each becomes at least one
+  test, and you never edit a `VD-n` expectation (or any count in `seed-rerun`) just to turn CI green — trace the cause,
+  and if the code is right but the example looks wrong, stop and report.
 - Before handoff, self-review the final diff against the assigned spec/plan and AC; update affected operational
   documentation or runbooks. Report actual commands/results and unverified boundaries. Never silently skip a failed
   gate.

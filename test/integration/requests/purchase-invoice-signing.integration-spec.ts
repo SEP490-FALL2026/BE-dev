@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { addMonths } from '../../../src/core/fiscal-year';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import { issueSigningChallenge, signPurchaseInvoice } from '../../support/purchase-invoice-signing';
 
@@ -25,14 +26,16 @@ describe('Purchase invoice OTP signing concurrency and append-only guards (integ
        VALUES ($1, $2, $3, 'PURCHASE_DOCUMENT', 'inv.pdf', 'application/pdf', 1024, 'PENDING_ATTACH', $4, $5)`,
       [docId, h.seed.organizationId, h.it1.appUserId, `documents/pd/${docId}.pdf`, `documents/pd/${docId}.pdf`],
     );
+    const next = ++seq;
+    const servicePeriodMonth = addMonths(`${h.today().slice(0, 7)}-01`, -(next - 1)).slice(0, 7);
     const res = await request(h.server())
       .post('/api/v1/purchase-invoices')
       .set(h.as(h.it1))
       .send({
         link: { subscriptionId },
-        vendorInvoiceNumber: `SIGN-INT-${++seq}`,
+        vendorInvoiceNumber: `SIGN-INT-${next}`,
         issuedOn: h.today(),
-        servicePeriodMonth: h.today().slice(0, 7),
+        servicePeriodMonth,
         quantity: 10,
         unitPriceOriginal: { amount: '100000', currency: 'VND' },
         netAmount: { amount: '1000000' },

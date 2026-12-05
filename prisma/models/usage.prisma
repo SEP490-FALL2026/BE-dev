@@ -219,6 +219,7 @@ enum UsageEventClass {
 enum UsageActivityBasis {
   ACTIVE_DATE
   LAST_ACTIVITY
+  ACTIVE_IN_WINDOW
 }
 
 enum UsageMatchMethod {
@@ -283,6 +284,7 @@ model UsageImport {
   id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   organizationId       String             @map("organization_id") @db.Uuid
   sourceId             String             @map("source_id") @db.Uuid
+  rosterImportId       String?            @map("roster_import_id") @db.Uuid
   format               UsageImportFormat
   status               UsageImportStatus  @default(PREVIEW)
   coverageFrom         DateTime           @map("coverage_from") @db.Date
@@ -302,9 +304,11 @@ model UsageImport {
   confirmedAt          DateTime?          @map("confirmed_at") @db.Timestamptz(3)
   cancelledAt          DateTime?          @map("cancelled_at") @db.Timestamptz(3)
 
-  source UsageSource        @relation(fields: [sourceId], references: [id], onDelete: Restrict)
-  rows   UsageImportRow[]
-  days   UsageActivityDay[]
+  source          UsageSource        @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  rosterImport    UsageImport?       @relation("UsageImportRoster", fields: [rosterImportId], references: [id], onDelete: Restrict)
+  rosteredImports UsageImport[]      @relation("UsageImportRoster")
+  rows            UsageImportRow[]
+  days            UsageActivityDay[]
 
   @@index([sourceId, status])
   @@map("usage_imports")
@@ -338,6 +342,7 @@ model UsageActivityDay {
   identifierType       UsageIdentifierType @map("identifier_type")
   normalizedIdentifier String              @map("normalized_identifier")
   activityDate         DateTime            @map("activity_date") @db.Date
+  windowFrom           DateTime?           @map("window_from") @db.Date
   eventClass           UsageEventClass     @map("event_class")
   basis                UsageActivityBasis
   supersededByImportId String?             @map("superseded_by_import_id") @db.Uuid
@@ -402,6 +407,8 @@ model UsageNoAssignmentFinding {
   employeeId        String             @map("employee_id") @db.Uuid
   firstActivityDate DateTime           @map("first_activity_date") @db.Date
   lastActivityDate  DateTime           @map("last_activity_date") @db.Date
+  memberOn          DateTime?          @map("member_on") @db.Date
+  activitySeen      Boolean            @default(true) @map("activity_seen")
   lastImportId      String             @map("last_import_id") @db.Uuid
   status            UsageFindingStatus @default(OPEN)
   closedAt          DateTime?          @map("closed_at") @db.Timestamptz(3)

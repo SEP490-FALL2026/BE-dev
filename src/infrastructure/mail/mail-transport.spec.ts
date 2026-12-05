@@ -2,7 +2,7 @@ import type { ConfigService } from '@nestjs/config';
 import type { AddressInfo } from 'node:net';
 import { SMTPServer } from 'smtp-server';
 import type { EnvironmentVariables } from '../config/env-schema';
-import { MailSendError, SmtpMailTransport } from './mail-transport';
+import { MailSendError, ResendMailTransport, SmtpMailTransport } from './mail-transport';
 
 type Mode = 'ok' | 'transient' | 'permanent';
 
@@ -150,5 +150,82 @@ describe('SmtpMailTransport (installed nodemailer, in-process SMTP)', () => {
     // A refused connection is nodemailer's socket error (same before and after 10.1.4): retried later, never permanent.
     expect({ code: failure.code, permanent: failure.permanent }).toEqual({ code: 'ESOCKET', permanent: false });
     expect(failure.message).not.toMatch(/user@acme|SECRET-BODY|127\.0\.0\.1/);
+  });
+});
+
+describe('ResendMailTransport (VD-13..VD-16)', () => {
+  const originalFetch = global.fetch;
+
+  const failureOf = async (work: Promise<void>): Promise<MailSendError> => {
+    try {
+      await work;
+    } catch (error) {
+      expect(error).toBeInstanceOf(MailSendError);
+      return error as MailSendError;
+    }
+    throw new Error('Expected ResendMailTransport.send to reject');
+  };
+
+  const makeTransport = () =>
+    new ResendMailTransport({
+      get: (key: keyof EnvironmentVariables) =>
+        ({ RESEND_API_KEY: 're_test_secret_key', SMTP_FROM: 'no-reply@novaproj.site' })[key as string],
+    } as unknown as ConfigService<EnvironmentVariables, true>);
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    jest.restoreAllMocks();
+  });
+
+  it('VD-13: sends POST https://api.resend.com/emails with Bearer auth and JSON body', async () => {
+    const mockFetch = jest.fn().mockResolvedValue(new Response(JSON.stringify({ id: 're_msg_123' }), { status: 200 }));
+    global.fetch = mockFetch as typeof fetch;
+
+    await expect(
+      makeTransport().send({ to: 'thay.a@fpt.edu.vn', subject: 'Invite', text: 'Activation link' }),
+    ).resolves.toBeUndefined();
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://api.resend.com/emails');
+    expect(init.method).toBe('POST');
+    expect(init.headers).toEqual({
+      Authorization: 'Bearer re_test_secret_key',
+      'Content-Type': 'application/json',
+    });
+    expect(JSON.parse(init.body as string)).toEqual({
+      from: 'no-reply@novaproj.site',
+      to: ['thay.a@fpt.edu.vn'],
+      subject: 'Invite',
+      text: 'Activation link',
+    });
+  });
+
+  it.each([400, 401, 403, 404, 422])('VD-14: maps Resend HTTP %i to permanent MailSendError', async (status) => {
+    global.fetch = jest.fn().mockResolvedValue(new Response('bad request', { status })) as typeof fetch;
+
+    const failure = await failureOf(makeTransport().send({ to: 'a@gmail.com', subject: 'S', text: 'SECRET-BODY' }));
+    expect({ code: failure.code, permanent: failure.permanent }).toEqual({ code: `RESEND_${status}`, permanent: true });
+    expect(failure.message).not.toMatch(/re_test_secret_key|SECRET-BODY/);
+  });
+
+  it.each([429, 500, 503])('VD-15: maps Resend HTTP %i to transient MailSendError', async (status) => {
+    global.fetch = jest.fn().mockResolvedValue(new Response('retry', { status })) as typeof fetch;
+
+    const failure = await failureOf(makeTransport().send({ to: 'a@gmail.com', subject: 'S', text: 'T' }));
+    expect({ code: failure.code, permanent: failure.permanent }).toEqual({
+      code: `RESEND_${status}`,
+      permanent: false,
+    });
+  });
+
+  it('VD-16: maps fetch network/abort errors to transient RESEND_NETWORK', async () => {
+    global.fetch = jest.fn().mockRejectedValue(new DOMException('Aborted', 'AbortError')) as typeof fetch;
+
+    const failure = await failureOf(makeTransport().send({ to: 'a@gmail.com', subject: 'S', text: 'T' }));
+    expect({ code: failure.code, permanent: failure.permanent }).toEqual({
+      code: 'RESEND_NETWORK',
+      permanent: false,
+    });
   });
 });

@@ -66,7 +66,11 @@ const build = (seats: SeatOfMonth[]) => {
       getOrganization: jest.fn().mockResolvedValue({ id: 'org-1' }),
       businessToday: jest.fn().mockResolvedValue('2026-05-04'),
     } as unknown as OrganizationReadApi,
-    { seatsOnDays: jest.fn(), nextLineQuantities: jest.fn() } as unknown as SeatLedgerApi,
+    {
+      pricesOfMonth: jest.fn().mockResolvedValue(new Map()),
+      seatsOnDays: jest.fn(),
+      nextLineQuantities: jest.fn(),
+    } as unknown as SeatLedgerApi,
     {} as unknown as LicenseLotCostService,
   );
 

@@ -4,6 +4,7 @@ import {
   flagsOfPurchaseInvoice,
   labelOfPurchaseInvoice,
   monthsBetween,
+  subscriptionMonthOutsideTerm,
   type PurchaseInvoiceLabelInput,
 } from './purchase-invoice-labels.policy';
 
@@ -156,6 +157,58 @@ describe('purchase invoice label and period (QĐ-111w, R-50; T-PI)', () => {
         'NO_EXPECTED_AMOUNT',
       ]);
       expect(flagsOfPurchaseInvoice({ outsideTerm: false, overApproved: false })).toEqual([]);
+    });
+  });
+
+  describe('subscriptionMonthOutsideTerm (P-14, S3.2, Owner 05/12)', () => {
+    const base = {
+      startDate: '2026-03-15',
+      endDate: '2026-08-15',
+      endExclusive: null as string | null,
+      autoRenew: false,
+      hasSuccessor: false,
+    };
+
+    it('flags a month before startDate as outside term, and keeps the start month inside', () => {
+      expect(subscriptionMonthOutsideTerm({ ...base, month: '2026-02-01' })).toBe(true);
+      expect(subscriptionMonthOutsideTerm({ ...base, month: '2026-03-01' })).toBe(false);
+    });
+
+    it('treats month after endDate as in-term when autoRenew=true and no successor, and outside when successor exists', () => {
+      expect(
+        subscriptionMonthOutsideTerm({
+          ...base,
+          autoRenew: true,
+          hasSuccessor: false,
+          endExclusive: '2026-08-16',
+          month: '2026-09-01',
+        }),
+      ).toBe(false);
+      expect(
+        subscriptionMonthOutsideTerm({
+          ...base,
+          autoRenew: true,
+          hasSuccessor: true,
+          endExclusive: '2026-09-01',
+          month: '2026-08-01',
+        }),
+      ).toBe(false);
+      expect(
+        subscriptionMonthOutsideTerm({
+          ...base,
+          autoRenew: true,
+          hasSuccessor: true,
+          endExclusive: '2026-09-01',
+          month: '2026-09-01',
+        }),
+      ).toBe(true);
+    });
+
+    it('flags a month on/after endExclusive or after endDate when autoRenew is false', () => {
+      expect(subscriptionMonthOutsideTerm({ ...base, endExclusive: '2026-07-01', month: '2026-06-01' })).toBe(false);
+      expect(subscriptionMonthOutsideTerm({ ...base, endExclusive: '2026-07-01', month: '2026-07-01' })).toBe(true);
+      expect(subscriptionMonthOutsideTerm({ ...base, autoRenew: false, month: '2026-08-01' })).toBe(false);
+      expect(subscriptionMonthOutsideTerm({ ...base, autoRenew: false, month: '2026-09-01' })).toBe(true);
     });
   });
 });

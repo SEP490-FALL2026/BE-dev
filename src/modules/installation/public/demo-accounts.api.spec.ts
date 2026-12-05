@@ -9,7 +9,11 @@ import type { LocalDemoPlacementApi } from '../../organization/public/local-demo
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { DemoAccountsApi } from './demo-accounts.api';
 import type { DemoAccountSpec } from './demo-accounts.types';
-import { DemoAccountsChangedError, DemoPlacementNotBackdatableError } from './installation.errors';
+import {
+  DemoAccountsChangedError,
+  DemoPlacementNotBackdatableError,
+  DemoSubscriptionNotBackdatableError,
+} from './installation.errors';
 
 const specs: DemoAccountSpec[] = Array.from({ length: 14 }, (_, index) => ({
   employeeCode: `DS1-${index}`,
@@ -42,6 +46,7 @@ function world(missing: string[] = [], accountState: 'present' | 'absent' = 'pre
   const organizationReads = {
     getEmployeesByCodes,
     businessToday: () => Promise.resolve('2026-12-02'),
+    getOrganization: () => Promise.resolve({ id: 'org-1', timeZone: 'Asia/Ho_Chi_Minh' }),
   } as unknown as OrganizationReadApi;
   const accounts = {
     describeDemoAccount: (_tx: DbTx, input: { employeeId: string }) => {
@@ -75,6 +80,12 @@ function world(missing: string[] = [], accountState: 'present' | 'absent' = 'pre
     {} as ConfigService<DatabaseEnvironmentVariables, true>,
   );
 
+  const backdateCreatedAt = jest.fn().mockResolvedValue({
+    previous: new Date('2026-12-02T08:00:00.000Z'),
+    current: new Date('2026-09-13T08:00:00.000Z'),
+  });
+  Object.assign(api, { subscriptions: { backdateCreatedAt } });
+
   return {
     api,
     perTransaction,
@@ -83,6 +94,7 @@ function world(missing: string[] = [], accountState: 'present' | 'absent' = 'pre
     markClosedSeatMonths,
     record,
     backdateFirstPlacement,
+    backdateCreatedAt,
   };
 }
 
@@ -272,5 +284,46 @@ describe('DemoAccountsApi.backdatePlacement', () => {
       DemoPlacementNotBackdatableError,
     );
     expect(backdateFirstPlacement).not.toHaveBeenCalled();
+  });
+});
+
+describe('DemoAccountsApi.backdateSubscription', () => {
+  const attribution = { operatorReference: 'DEMO_DATASET:shared-demo-v5:op', environment: 'LOCAL_TEST' } as const;
+
+  it('moves subscription createdAt back in one transaction and records operator audit', async () => {
+    const { api, backdateCreatedAt, record, perTransaction } = world();
+
+    await api.backdateSubscription('org-1', 'sub-canva', 80, attribution);
+
+    expect(perTransaction).toHaveLength(1);
+    expect(backdateCreatedAt).toHaveBeenCalledWith(expect.anything(), {
+      subscriptionId: 'sub-canva',
+      today: '2026-12-02',
+      days: 80,
+      timeZone: 'Asia/Ho_Chi_Minh',
+    });
+    expect(record).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        organizationId: 'org-1',
+        actorKind: 'OPERATOR',
+        operatorReference: 'DEMO_DATASET:shared-demo-v5:op',
+        action: 'DEMO_DATASET.SUBSCRIPTION_BACKDATED',
+        resourceType: 'Subscription',
+        resourceId: 'sub-canva',
+        before: { createdAt: '2026-12-02T08:00:00.000Z' },
+        after: { createdAt: '2026-09-13T08:00:00.000Z', days: 80, environment: 'LOCAL_TEST' },
+      }),
+    );
+  });
+
+  it('throws DemoSubscriptionNotBackdatableError and records no audit when refused', async () => {
+    const { api, backdateCreatedAt, record } = world();
+    backdateCreatedAt.mockResolvedValue({ refused: 'NOT_CREATED_TODAY' });
+
+    await expect(api.backdateSubscription('org-1', 'sub-canva', 80, attribution)).rejects.toThrow(
+      DemoSubscriptionNotBackdatableError,
+    );
+    expect(record).not.toHaveBeenCalled();
   });
 });

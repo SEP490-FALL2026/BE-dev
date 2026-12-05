@@ -9,6 +9,7 @@ import { UsageRulesThresholdService } from '../../../src/modules/optimization/us
 import { UsageNegationService } from '../../../src/modules/optimization/usage-rules/usage-negation.service';
 import { UsageRulesContextService } from '../../../src/modules/optimization/usage-rules/usage-rules-context.service';
 import { UsageRulesService } from '../../../src/modules/optimization/usage-rules/usage-rules.service';
+import { DecisionFollowUpService } from '../../../src/modules/optimization/decision/decision-follow-up.service';
 import { createDepartment } from '../../support/builders/organization.builder';
 import { seedUsageRecommendation } from '../../support/ghost-seat-usage-evidence';
 import { pretendBusinessToday } from '../../support/pretend-today';
@@ -555,7 +556,7 @@ describe('G3 / G4: the weekly pass, gates 2-7, the three states, days over the c
     expect(run).toMatchObject({ status: 'COMPLETED' });
   });
 
-  it('M5-12, FR-4.9 gates 3 and 7: an undecided G4 of a holder now on long leave closes OUT_OF_SCOPE; one whose right ends within a month closes LEFT_TO_EXPIRE even while on leave', async () => {
+  it('keeps a long-leave recommendation paused and closes a right that ends within a month', async () => {
     const today = nextToday();
     const w = await world(
       today,
@@ -577,12 +578,13 @@ describe('G3 / G4: the weekly pass, gates 2-7, the three states, days over the c
       addDays(today, 20),
     ]);
 
+    await h.ctx.app.get(DecisionFollowUpService).routeNow(new Date());
     const run = await service().run(new Date());
 
     expect((await rowsOf(w.people[0]))[0]).toMatchObject({
       id: onLeave,
-      state: 'CLOSED',
-      close_reason: 'OUT_OF_SCOPE',
+      state: 'PAUSED',
+      close_reason: null,
     });
     expect(await skipOf(run!.id, w.people[0])).toMatchObject({ gate: 'LEAVE_OR_HANDOVER' });
     expect((await rowsOf(w.people[1]))[0]).toMatchObject({

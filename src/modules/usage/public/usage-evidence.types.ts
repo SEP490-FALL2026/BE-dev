@@ -10,6 +10,7 @@ export interface EvidenceRequest {
 }
 
 export type EvidenceSourceKind = 'VENDOR' | 'COLLECTOR';
+export type RowMeaning = 'EVENT_LOG' | 'LAST_ACTIVITY' | 'ACTIVE_DATES' | 'ACTIVE_IN_WINDOW' | 'MEMBER_LIST';
 export type EvidenceMatchMethod = 'EXACT_EMAIL' | 'ACCOUNT_IDENTIFIER' | 'ALIAS_RULE' | 'MANUAL';
 
 /**
@@ -33,6 +34,8 @@ export interface EmployeeEvidence {
 /** A source of usage of the application and what it can say; its age is counted to the day of the request. */
 export interface EvidenceSource {
   kind: EvidenceSourceKind;
+  /** What one vendor report row represents. Null for the collector. */
+  rowMeaning: RowMeaning | null;
   /** The source of the vendor; null for the collector. */
   sourceId: string | null;
   name: string;
