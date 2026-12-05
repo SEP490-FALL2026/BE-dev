@@ -165,7 +165,7 @@ flowchart BT
   usage -->|8| licensing
   usage -->|3| notifications
   usage -->|2| operating_parameters
-  usage -->|21| organization
+  usage -->|22| organization
   usage -->|4| policies
   usage -->|4| requests
 ```
