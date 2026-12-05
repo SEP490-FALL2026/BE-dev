@@ -13,7 +13,7 @@ import type {
  * shared pool, and a Cost Center is never taken below what it will spend.
  */
 
-/** Whether the four kinds are made as they are meant: which Cost Center each one names, and that only a transfer has a reason and every amount is above nothing. */
+/** Whether the active and historical kinds are made as they are meant: which Cost Center each one names, and that only a transfer has a reason and every amount is above nothing. */
 export function shapeRefusalOf(shape: AdjustmentShape): ShapeRefusal | null {
   if (shape.amountMinor <= 0n) return 'AMOUNT_NOT_POSITIVE';
   const gives = ['TRANSFER', 'RETURN', 'TO_SHARED_POOL'].includes(shape.kind);

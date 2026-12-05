@@ -8,7 +8,7 @@ export class BudgetAdjustmentKindRetiredError extends Error {
   }
 }
 
-/** The adjustment is not one of the four kinds as they are meant (a Cost Center missing or stray, the same one twice, a reason that is not a transfer's, an amount not above nothing). */
+/** The adjustment is not one of the active or historical kinds as they are meant (a Cost Center missing or stray, the same one twice, a reason that is not a transfer's, an amount not above nothing). */
 export class BudgetAdjustmentShapeError extends Error {
   constructor(readonly refusal: ShapeRefusal) {
     super(`The adjustment is not made as its kind is meant (${refusal}).`);

@@ -111,7 +111,7 @@ export class BudgetTransferConfirmationService {
 
   /**
    * The Cost Centers the transfer names, found, after every condition of the figures of today. Throws BudgetCostCenterNotFoundError and every refusal of
-   * `BudgetAdjustmentJudgeService.require`, the shape among them (so both Cost Centers are named when this returns).
+   * `BudgetAdjustmentJudgeService.require`, the shape among them (so every department side is resolved when this returns).
    */
   async require(tx: DbTx, locked: LockedTransfer, shape: AdjustmentShape): Promise<CostCenterRef[]> {
     const costCenters: CostCenterRef[] = [];

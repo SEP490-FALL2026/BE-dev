@@ -79,8 +79,11 @@ export function reserveShareOf(input: {
   const share = input.reserveMinor * 100n;
   if (share > input.annualCeilingMinor * BigInt(input.capPercent)) return 'OVER_CAP';
 
-  return share > input.annualCeilingMinor * BigInt(input.warnPercent) ? 'WARN' : 'OK';
+  return reserveShareWarningOf(input.annualCeilingMinor, input.reserveMinor, input.warnPercent) ? 'WARN' : 'OK';
 }
+
+export const reserveShareWarningOf = (ceiling: bigint, reserve: bigint | null, warnPercent: number): boolean =>
+  reserve !== null && reserve * 100n > ceiling * BigInt(warnPercent);
 
 /** What an update asks: each field is present only when the call gave it; amounts are already in minor units. */
 export interface CycleUpdate {
@@ -160,11 +163,6 @@ function openRefusal(
   return needsReason && !reason ? { kind: 'REASON_REQUIRED' } : null;
 }
 
-/**
- * What a change of a cycle may be, by its state (`QĐ-111z`, `R-14`, `US-06-15` AC-21). A locked cycle changes only the reserve with a reason until every department has an undetached approval. A draft takes any, with no reason. An open one may move the submission deadline to
- * today or later, and change the annual ceiling or the reserve, each with a reason that is kept; the decision deadline and the priorities
- * move freely. A change that changes nothing is `NOTHING`: no write and no record.
- */
 function lockedRefusal(
   update: CycleUpdate,
   allDepartmentsApproved: boolean,
@@ -181,6 +179,11 @@ function lockedRefusal(
   return !update.reason ? { kind: 'REASON_REQUIRED' } : null;
 }
 
+/**
+ * What a change of a cycle may be, by its state (`QĐ-111z`, `R-14`, `US-06-15` AC-21). A locked cycle changes only the reserve with a reason until every department has an undetached approval. A draft takes any, with no reason. An open one may move the submission deadline to
+ * today or later, and change the annual ceiling or the reserve, each with a reason that is kept; the decision deadline and the priorities
+ * move freely. A change that changes nothing is `NOTHING`: no write and no record.
+ */
 export function planCycleChange(
   state: CycleState,
   update: CycleUpdate,

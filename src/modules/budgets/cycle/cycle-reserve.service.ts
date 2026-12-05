@@ -43,13 +43,15 @@ export class CycleReserveService {
     tx: DbTx,
     cycle: CycleRecord,
     update: CycleUpdate,
-    plan: Extract<CycleChangePlan, { kind: 'CHANGE' }>,
+    plan: Extract<CycleChangePlan, { kind: 'CHANGE' | 'NOTHING' }>,
     state: CycleState,
   ): Promise<void> {
     const ceiling = update.annualCeilingMinor ?? cycle.annualCeilingMinor;
     const reserve = update.sharedPoolReserveMinor ?? cycle.sharedPoolReserveMinor;
-    if (plan.reserveChanged || plan.ceilingChanged) await this.checkShare(ceiling, reserve, tx);
-    if (!plan.reserveChanged || state === 'DRAFT') return;
+    if (update.sharedPoolReserveMinor !== undefined || (plan.kind === 'CHANGE' && plan.ceilingChanged)) {
+      await this.checkShare(ceiling, reserve, tx);
+    }
+    if (plan.kind === 'NOTHING' || !plan.reserveChanged || state === 'DRAFT') return;
     const delta = await this.budgets.sharedPoolDeltaOfYear(cycle.organizationId, cycle.year, tx);
     const available = ceiling - (effectiveReserveOf(reserve, delta) ?? 0n);
     const allocated = await this.budgets.allocatedOfYear(cycle.organizationId, cycle.year, tx);

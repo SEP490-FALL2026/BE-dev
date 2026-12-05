@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { BudgetFactsRepo } from '../../../src/modules/budgets/budget/budget-facts.repo';
 import { SharedPoolLineFactsService } from '../../../src/modules/budgets/shared-pool-line/shared-pool-line-facts.service';
+import { BudgetReviewPoolWatchService } from '../../../src/modules/budgets/review/budget-review-pool-watch.service';
 import { adjustmentCalls } from '../../support/adjustment-calls';
 import { attachedVersionFile } from '../../support/budget-files';
 import { InvoiceHarness } from '../../support/invoice-harness';
@@ -100,6 +101,9 @@ describe('Finance transfers between a department and the pool over HTTP and emai
       h.dataOf<{ sharedPoolOverReserve: boolean }>(await h.summary(h.finance, { year: h.year }).expect(200))
         .sharedPoolOverReserve,
     ).toBe(false);
+    expect(
+      await h.ctx.app.get(BudgetReviewPoolWatchService).figuresOf(h.seed.organizationId, h.year, 12),
+    ).toMatchObject({ reserveMinor: 230_000_000n, overReserve: false });
   });
   it('VD-8: keeps the forecast floor for the source of TO_SHARED_POOL', async () => {
     expect(

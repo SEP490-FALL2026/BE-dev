@@ -149,6 +149,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         'K2_INVOICE_VARIANCE_THRESHOLD_PERCENT',
         'PURCHASE_INVOICE_CONFIRM_WORKING_DAYS',
         'FX_CARD_FEE_BP',
+        'SHARED_POOL_RESERVE_WARN_PERCENT',
+        'SHARED_POOL_RESERVE_CAP_PERCENT',
         'PERSONNEL_NOTICE_REVIEW_WORKING_DAYS',
         'DEPARTURE_REVOCATION_WORKING_DAYS',
         'TRANSFER_GRACE_WORKING_DAYS',
@@ -212,6 +214,20 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
         groupLabel: 'Ngân sách và chi phí',
         unit: 'percent',
         unitLabel: '%',
+      });
+      expect(byKey.get('SHARED_POOL_RESERVE_WARN_PERCENT')).toMatchObject({
+        group: 'BUDGET',
+        unit: 'percent',
+        value: 10,
+        default: 10,
+        constraints: { kind: 'int', min: 1, max: 50 },
+      });
+      expect(byKey.get('SHARED_POOL_RESERVE_CAP_PERCENT')).toMatchObject({
+        group: 'BUDGET',
+        unit: 'percent',
+        value: 25,
+        default: 25,
+        constraints: { kind: 'int', min: 5, max: 100 },
       });
       expect(byKey.get('DETECTION_THRESHOLD_DAYS')).toMatchObject({
         label: 'Ngưỡng ngày không dùng của ghế',
@@ -645,7 +661,8 @@ describe('the operating parameters and the non-working dates over HTTP (integrat
       // invoice-one-touch adds PURCHASE_INVOICE_CONFIRM_WORKING_DAYS and FX_CARD_FEE_BP.
       // budget-lite H1 takes away BUDGET_RESERVE_DEFAULT_PERCENT.
       // TV-C adds REVOCATION_DUE_WORKING_DAYS.
-      expect(parameters.size).toBe(38);
+      // budget-pool O-3 adds the shared-pool reserve warning and cap percentages.
+      expect(parameters.size).toBe(40);
     });
 
     it('is 404 for a parameter that does not exist, the time zone included (AC-11)', async () => {

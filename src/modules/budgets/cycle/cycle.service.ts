@@ -35,7 +35,7 @@ import {
   judgeDelete,
   judgeOpening,
   planCycleChange,
-  reserveShareOf,
+  reserveShareWarningOf,
   type CycleChangePlan,
   type CycleState,
   type CycleUpdate,
@@ -226,9 +226,9 @@ export class CycleService {
     const state = cycleStateOf(cycle, today);
     const allDepartmentsApproved = state === 'LOCKED' ? await this.reserve.allDepartmentsApproved(cycle, tx) : false;
     const plan = planCycleChange(state, update, cycle, today, { allDepartmentsApproved });
-    if (plan.kind === 'NOTHING') return cycle;
-    if (plan.kind !== 'CHANGE') throw this.refusal(plan, year);
+    if (plan.kind !== 'CHANGE' && plan.kind !== 'NOTHING') throw this.refusal(plan, year);
     await this.reserve.requireChange(tx, cycle, update, plan, state);
+    if (plan.kind === 'NOTHING') return cycle;
     await this.cycles.update(tx, cycle.id, changeOf(update));
     const after = (await this.cycles.findByYear(organizationId, year, tx)) as CycleRecord;
     await this.audit.record(
@@ -361,12 +361,11 @@ export class CycleService {
       decisionDeadline: cycle.decisionDeadline,
       annualCeiling: format(cycle.annualCeilingMinor),
       sharedPoolReserve: cycle.sharedPoolReserveMinor === null ? null : format(cycle.sharedPoolReserveMinor),
-      reserveShareWarning:
-        reserveShareOf({
-          annualCeilingMinor: cycle.annualCeilingMinor,
-          reserveMinor: cycle.sharedPoolReserveMinor,
-          ...thresholds,
-        }) !== 'OK',
+      reserveShareWarning: reserveShareWarningOf(
+        cycle.annualCeilingMinor,
+        cycle.sharedPoolReserveMinor,
+        thresholds.warnPercent,
+      ),
       sharedPoolReserveEffective: effective === null ? null : format(effective).amount,
       sharedPoolTransferred: `${poolDelta > 0n ? '+' : ''}${format(poolDelta).amount}`,
       available: format(available > 0n ? available : 0n),

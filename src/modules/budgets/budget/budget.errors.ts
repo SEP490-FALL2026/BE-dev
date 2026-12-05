@@ -291,7 +291,6 @@ export class BudgetCycleReserveOverCeilingError extends Error {
   }
 }
 
-/** Finance sends a version only once the budget cycle of the year has locked after its submission deadline. */
 export class BudgetCycleReserveOverShareCapError extends Error {
   constructor(
     readonly percent: number,
@@ -312,6 +311,7 @@ export class BudgetCycleReserveOverAllocationError extends Error {
   }
 }
 
+/** Finance sends a version only once the budget cycle of the year has locked after its submission deadline. */
 export class BudgetCycleNotLockedError extends Error {
   constructor(readonly year: number) {
     super(`The budget cycle of ${year} is still open and has not locked yet.`);

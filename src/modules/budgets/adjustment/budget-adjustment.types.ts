@@ -1,4 +1,4 @@
-/** The four kinds of an adjustment of the budget in the year, one record and one flow (`QĐ-111ag`, C-1). */
+/** The active transfer and historical adjustment kinds of the budget in the year, one record and one flow (`QĐ-111ag`, C-1). */
 export type AdjustmentKind =
   'SUPPLEMENT' | 'TRANSFER' | 'RETURN' | 'CEILING_REDUCTION' | 'TO_SHARED_POOL' | 'FROM_SHARED_POOL';
 
@@ -24,7 +24,7 @@ export type AdjustmentRequestState = 'SUBMITTED' | 'TRANSFERRED' | 'DECLINED';
 /** What differs between a request and the transfer made from it. */
 export type RequestMismatch = 'year' | 'fromCostCenterId' | 'toCostCenterId';
 
-/** Why the shape of an adjustment is not one of the four kinds. */
+/** Why the shape of an adjustment is not one of the active or historical kinds. */
 export type ShapeRefusal =
   | 'FROM_REQUIRED'
   | 'FROM_NOT_ALLOWED'

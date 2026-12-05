@@ -142367,14 +142367,14 @@
               },
               "reserveShareWarning": {
                 "type": "boolean",
-                "description": "The entered reserve is strictly above the configured warning percentage of the annual ceiling; saving is still allowed."
+                "description": "The entered reserve is strictly above the configured warning percentage of the annual ceiling. This flag alone does not reject saving; the separate cap can reject it."
               },
               "available": {
                 "type": "object",
                 "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                 "required": ["amount", "currency"],
                 "additionalProperties": false,
-                "description": "The annual ceiling less the shared-pool reserve: what the budgets of the departments may add up to (checked when a version is sent); below nothing is shown as zero."
+                "description": "The annual ceiling less sharedPoolReserveEffective: what the budgets of the departments may add up to (checked when a version is sent); below nothing is shown as zero."
               },
               "priorities": { "type": "string", "nullable": true },
               "status": { "type": "string", "enum": ["DRAFT", "OPEN", "LOCKED"] },
@@ -142460,14 +142460,14 @@
                     },
                     "reserveShareWarning": {
                       "type": "boolean",
-                      "description": "The entered reserve is strictly above the configured warning percentage of the annual ceiling; saving is still allowed."
+                      "description": "The entered reserve is strictly above the configured warning percentage of the annual ceiling. This flag alone does not reject saving; the separate cap can reject it."
                     },
                     "available": {
                       "type": "object",
                       "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                       "required": ["amount", "currency"],
                       "additionalProperties": false,
-                      "description": "The annual ceiling less the shared-pool reserve: what the budgets of the departments may add up to (checked when a version is sent); below nothing is shown as zero."
+                      "description": "The annual ceiling less sharedPoolReserveEffective: what the budgets of the departments may add up to (checked when a version is sent); below nothing is shown as zero."
                     },
                     "status": { "type": "string", "enum": ["DRAFT", "OPEN", "LOCKED"] },
                     "openedAt": {
@@ -142546,7 +142546,7 @@
             "additionalProperties": false
           },
           "reason": {
-            "description": "Needed once the cycle is open, when the submission deadline moves or the annual ceiling or the reserve changes; kept with the figures before and after.",
+            "description": "Needed for reserve edits after lock, and while open when the submission deadline moves or the annual ceiling or reserve changes; kept with the figures before and after.",
             "type": "string",
             "minLength": 1,
             "maxLength": 1000
@@ -142876,7 +142876,7 @@
                 "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                 "required": ["amount", "currency"],
                 "additionalProperties": false,
-                "description": "The annual ceiling less the shared-pool reserve: what the versions may add up to."
+                "description": "The annual ceiling less the effective shared-pool reserve: what the versions may add up to."
               },
               "proposalsTotal": {
                 "type": "object",
@@ -145281,7 +145281,7 @@
             "enum": ["COST_CENTER_CHANGE"]
           },
           "adjustmentRequestId": {
-            "description": "The request of a head the transfer is made from: it must still wait (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN), be of the same year, and name as its Cost Center the one that gives (GIVE) or receives (ASK) (BUDGET_ADJUSTMENT_REQUEST.MISMATCH); the other Cost Center and the amount are Finance's. Making the transfer answers the request and tells the head.",
+            "description": "Only TRANSFER may name this field; TO_SHARED_POOL and FROM_SHARED_POOL reject it with VALIDATION_ERROR. The request of a head the transfer is made from: it must still wait (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN), be of the same year, and name as its Cost Center the one that gives (GIVE) or receives (ASK) (BUDGET_ADJUSTMENT_REQUEST.MISMATCH); the other Cost Center and the amount are Finance's. Making the transfer answers the request and tells the head.",
             "type": "string",
             "format": "uuid"
           },
@@ -145461,7 +145461,7 @@
             "enum": ["COST_CENTER_CHANGE"]
           },
           "adjustmentRequestId": {
-            "description": "The request of a head the transfer is made from: it must still wait (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN), be of the same year, and name as its Cost Center the one that gives (GIVE) or receives (ASK) (BUDGET_ADJUSTMENT_REQUEST.MISMATCH); the other Cost Center and the amount are Finance's. Making the transfer answers the request and tells the head.",
+            "description": "Only TRANSFER may name this field; TO_SHARED_POOL and FROM_SHARED_POOL reject it with VALIDATION_ERROR. The request of a head the transfer is made from: it must still wait (BUDGET_ADJUSTMENT_REQUEST.NOT_OPEN), be of the same year, and name as its Cost Center the one that gives (GIVE) or receives (ASK) (BUDGET_ADJUSTMENT_REQUEST.MISMATCH); the other Cost Center and the amount are Finance's. Making the transfer answers the request and tells the head.",
             "type": "string",
             "format": "uuid"
           }

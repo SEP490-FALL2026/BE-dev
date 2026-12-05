@@ -5,6 +5,8 @@ import type { RouteErrorStatus } from './openapi-example-manifest';
  * (`g0-g6-final-business-baseline-remediation`, Tasks 4.4 to 4.10, 27/10/2026), through each handler to the mapper of
  * budget.http-errors.ts: see openapi-example-manifest.ts. `BUDGET.VERSION_NUMBER_TAKEN` is mapped but not listed: the year lock
  * lets two writers of a Cost Center and year take the number one after the other, so no route can answer it.
+ * Budget-pool SPEC 1.0: CycleReserveService throws share-cap (create/update) and allocation (update) errors;
+ * BudgetAdjustmentJudgeService maps FROM_SHARED_POOL remaining through the adjustment HTTP mapper.
  */
 export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<RouteErrorStatus, readonly string[]>>>> =
   {
@@ -54,6 +56,7 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
         'BUDGET.CYCLE_DEADLINES_INVALID',
         'BUDGET.CYCLE_YEAR_PAST',
         'BUDGET_CYCLE.RESERVE_OVER_CEILING',
+        'BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP',
         'MONEY_OUT_OF_RANGE',
         'MONEY_SCALE_EXCEEDED',
       ],
@@ -81,6 +84,7 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
         'BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR',
         'BUDGET_ADJUSTMENT.OVER_BASE',
         'BUDGET_ADJUSTMENT.OVER_REMAINING',
+        'BUDGET_ADJUSTMENT.OVER_POOL_REMAINING',
         'BUDGET_ADJUSTMENT.NO_BUDGET',
         'BUDGET_ADJUSTMENT_REQUEST.MISMATCH',
         'CONFIRMATION.STATEMENT_NOT_ACCEPTED',
@@ -127,13 +131,14 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
     },
     budgetCycleUpdate: {
       '404': ['BUDGET.CYCLE_NOT_FOUND'],
-      '409': ['BUDGET_CYCLE.LOCKED'],
+      '409': ['BUDGET_CYCLE.LOCKED', 'BUDGET_CYCLE.RESERVE_OVER_ALLOCATION'],
       '422': [
         'BUDGET.CYCLE_DEADLINES_INVALID',
         'BUDGET.CYCLE_REASON_REQUIRED',
         'BUDGET.CYCLE_YEAR_PAST',
         'BUDGET_CYCLE.DEADLINE_PASSED',
         'BUDGET_CYCLE.RESERVE_OVER_CEILING',
+        'BUDGET_CYCLE.RESERVE_OVER_SHARE_CAP',
         'MONEY_OUT_OF_RANGE',
         'MONEY_SCALE_EXCEEDED',
       ],
