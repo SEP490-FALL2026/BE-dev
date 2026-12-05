@@ -80,8 +80,9 @@ export class RequestCostViewService {
       };
     }
     const nextMonths = nextMonthsOf(pricing);
-    const startedMonths = nextMonths === null || currentMonths === null ? null : currentMonths + nextMonths;
-    const cut = startedMonths !== null && startedMonths < request.termMonths;
+    const totalMonths = nextMonths === null || currentMonths === null ? null : currentMonths + nextMonths;
+    const startedMonths = totalMonths === null ? null : Math.min(totalMonths, request.termMonths);
+    const cut = totalMonths !== null && totalMonths < request.termMonths;
 
     return {
       currentMonths,
