@@ -5,7 +5,7 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { AuditApi } from '../../audit/public/audit.api';
 import { LicenseLotApi } from '../../catalog/public/license-lot.api';
 import { INVOICE_PERIOD_SOURCE, type InvoicePeriodKey, type InvoicePeriodSource } from './invoice-period-source.types';
-import { nextState } from './invoice-task.policy';
+import { invoicePeriodKeyOf, nextState } from './invoice-task.policy';
 import { InvoiceTaskRepo } from './invoice-task.repo';
 import type { InvoiceTaskRow, InvoiceTaskSubjectRef } from './invoice-task.types';
 
@@ -18,8 +18,6 @@ export interface ReconcileInvoiceRow {
   licenseLotId: string | null;
   seatPurchaseId: string | null;
 }
-
-const periodKeyOf = (key: InvoicePeriodKey): string => `${key.kind}:${key.subjectId}:${key.paymentDate}`;
 
 /**
  * Reconciles invoice tasks in the same transaction when a purchase invoice is submitted or returned (SPEC S1.4, HĐ-2).
@@ -55,7 +53,7 @@ export class InvoiceTaskReconcileService {
 
     for (const task of tasks) {
       const periodState = states.get(
-        periodKeyOf({ kind: task.subjectKind, subjectId: task.subjectId, paymentDate: task.paymentDate }),
+        invoicePeriodKeyOf({ kind: task.subjectKind, subjectId: task.subjectId, paymentDate: task.paymentDate }),
       );
       if (periodState === undefined) continue;
       await this.applyOne(tx, task, periodState, row.id, actor, now);

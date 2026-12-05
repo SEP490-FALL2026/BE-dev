@@ -9,7 +9,13 @@ import { CatalogApi } from '../../catalog/public/catalog.api';
 import { NotificationsApi } from '../../notifications/public/notifications.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { INVOICE_PERIOD_SOURCE, type InvoicePeriodKey, type InvoicePeriodSource } from './invoice-period-source.types';
-import { invoiceDueDate, isOverdue, nextState, type InvoiceTaskTransition } from './invoice-task.policy';
+import {
+  invoiceDueDate,
+  invoicePeriodKeyOf,
+  isOverdue,
+  nextState,
+  type InvoiceTaskTransition,
+} from './invoice-task.policy';
 import { InvoiceTaskRecipientService } from './invoice-task-recipient.service';
 import { InvoiceTaskRepo } from './invoice-task.repo';
 import type { InvoiceTaskRow, InvoiceTaskSubjectKind } from './invoice-task.types';
@@ -31,8 +37,6 @@ interface OpenCandidate {
   paymentDate: BusinessDate;
   dueOn: BusinessDate;
 }
-
-const periodKeyOf = (key: InvoicePeriodKey): string => `${key.kind}:${key.subjectId}:${key.paymentDate}`;
 
 /**
  * Periodic sweeper for invoice submission tasks (SPEC S1.4):
@@ -121,7 +125,7 @@ export class InvoiceTaskSweepService {
     const lotStates = await this.source.periodStates(lotKeys);
     const unpaidLots = lots.filter(
       (lot) =>
-        lotStates.get(periodKeyOf({ kind: 'LICENSE_LOT', subjectId: lot.id, paymentDate: lot.purchasedOn })) ===
+        lotStates.get(invoicePeriodKeyOf({ kind: 'LICENSE_LOT', subjectId: lot.id, paymentDate: lot.purchasedOn })) ===
         'UNPAID',
     );
     if (unpaidLots.length === 0) return [];
@@ -151,7 +155,7 @@ export class InvoiceTaskSweepService {
     };
     const insertedId = await this.runner.run(async (tx) => {
       const states = await this.source.periodStates([key], tx);
-      if (states.get(periodKeyOf(key)) !== 'UNPAID') return null;
+      if (states.get(invoicePeriodKeyOf(key)) !== 'UNPAID') return null;
       const id = await this.repo.insertIfNone(tx, {
         organizationId,
         subjectKind: candidate.subjectKind,
@@ -201,7 +205,7 @@ export class InvoiceTaskSweepService {
     let reopened = 0;
     for (const task of tasks) {
       const periodState = states.get(
-        periodKeyOf({ kind: task.subjectKind, subjectId: task.subjectId, paymentDate: task.paymentDate }),
+        invoicePeriodKeyOf({ kind: task.subjectKind, subjectId: task.subjectId, paymentDate: task.paymentDate }),
       );
       if (periodState === undefined) continue;
       const transition = nextState(task, periodState);

@@ -9,10 +9,8 @@ import type {
   InvoicePeriodState,
   UnpaidInvoicePeriod,
 } from '../../invoice-task/invoice-period-source.types';
-import {
-  invoicePeriodKeyOf,
-  PurchaseInvoiceMissingPeriodsQueryService,
-} from '../purchase-invoice-missing-periods-query.service';
+import { invoicePeriodKeyOf } from '../../invoice-task/invoice-task.policy';
+import { PurchaseInvoiceMissingPeriodsQueryService } from '../purchase-invoice-missing-periods-query.service';
 
 /** Bridges `InvoicePeriodSource` (L1a) to `PurchaseInvoiceMissingPeriodsQueryService` (L2) and `LicenseLotApi` (T1a.7, F-4). */
 @Injectable()

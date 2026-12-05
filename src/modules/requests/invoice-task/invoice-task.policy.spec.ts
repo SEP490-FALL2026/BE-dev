@@ -1,4 +1,10 @@
-import { INVOICE_DUE_WORKING_DAYS, invoiceDueDate, isOverdue, nextState } from './invoice-task.policy';
+import {
+  INVOICE_DUE_WORKING_DAYS,
+  invoiceDueDate,
+  invoicePeriodKeyOf,
+  isOverdue,
+  nextState,
+} from './invoice-task.policy';
 
 describe('invoice-task.policy', () => {
   describe('nextState', () => {
@@ -28,6 +34,25 @@ describe('invoice-task.policy', () => {
       expect(INVOICE_DUE_WORKING_DAYS).toBe(5);
       expect(invoiceDueDate('2026-12-07', new Set())).toBe('2026-12-11');
       expect(invoiceDueDate('2026-12-07', new Set(['2026-12-09']))).toBe('2026-12-14');
+    });
+  });
+
+  describe('invoicePeriodKeyOf (N-2)', () => {
+    it.each([
+      [
+        { kind: 'SUBSCRIPTION' as const, subjectId: 'sub-1', paymentDate: '2026-01-05' as const },
+        'SUBSCRIPTION:sub-1:2026-01-05',
+      ],
+      [
+        { kind: 'REQUEST' as const, subjectId: 'req-9', paymentDate: '2026-09-01' as const },
+        'REQUEST:req-9:2026-09-01',
+      ],
+      [
+        { kind: 'LICENSE_LOT' as const, subjectId: 'lot-2', paymentDate: '2027-12-31' as const },
+        'LICENSE_LOT:lot-2:2027-12-31',
+      ],
+    ])('formats %j as %s preserving zero-padded month/day and year', (key, expected) => {
+      expect(invoicePeriodKeyOf(key)).toBe(expected);
     });
   });
 });

@@ -1,6 +1,6 @@
 import type { BusinessDate } from '../../../core/business-date';
 import { nthWorkingDayFrom, type NonWorkingDates } from '../../../core/working-days';
-import type { InvoicePeriodState } from './invoice-period-source.types';
+import type { InvoicePeriodKey, InvoicePeriodState } from './invoice-period-source.types';
 import type { InvoiceTaskRow } from './invoice-task.types';
 
 /** The working days the IT Admin has after the payment day to submit the invoice of the period (QĐ-129e, C-2, F-7). */
@@ -29,4 +29,9 @@ export function isOverdue(dueOn: BusinessDate, today: BusinessDate): boolean {
 /** The last day an invoice is on time: the fifth working day, the payment day being day 1 when it is a working day (QĐ-104k(2), QĐ-129e). */
 export function invoiceDueDate(paymentDate: BusinessDate, nonWorkingDates: NonWorkingDates): BusinessDate {
   return nthWorkingDayFrom(paymentDate, INVOICE_DUE_WORKING_DAYS, nonWorkingDates);
+}
+
+/** Canonical map key for a billing period across invoice-task (L0) and purchase-invoice (L3) (N-2). */
+export function invoicePeriodKeyOf(key: InvoicePeriodKey): string {
+  return `${key.kind}:${key.subjectId}:${key.paymentDate}`;
 }

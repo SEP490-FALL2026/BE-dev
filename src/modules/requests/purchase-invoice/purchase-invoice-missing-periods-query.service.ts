@@ -13,6 +13,7 @@ import { IdentityAccessApi } from '../../identity-access/public/identity-access.
 import { LicensingOpenGrantsApi } from '../../licensing/public/licensing-open-grants.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { invoicePeriodKeyOf } from '../invoice-task/invoice-task.policy';
 import { firstOfMonth, labelOfPurchaseInvoice } from './labels/purchase-invoice-labels.policy';
 import {
   PurchaseInvoiceCoverageService,
@@ -65,8 +66,6 @@ interface RichUnpaidPeriod extends Omit<MissingInvoicePeriod, 'dueDate'> {
   billingCycle?: PaymentCycle;
   invoicedLater?: boolean;
 }
-
-export const invoicePeriodKeyOf = (key: InvoicePeriodKey): string => `${key.kind}:${key.subjectId}:${key.paymentDate}`;
 
 type SubFacts = Awaited<ReturnType<SubscriptionPeriodApi['getPurchaseFacts']>>[number];
 
