@@ -241,4 +241,22 @@ export const REQUEST_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     module: 'requests',
     resourceTypes: ['ACCESS_REQUEST'],
   },
+  {
+    action: 'INVOICE_TASK.CLOSED',
+    label: 'Đóng tác vụ nộp hóa đơn kỳ',
+    module: 'requests',
+    resourceTypes: ['INVOICE_TASK'],
+  },
+  {
+    action: 'INVOICE_TASK.REOPENED',
+    label: 'Mở lại tác vụ nộp hóa đơn kỳ',
+    module: 'requests',
+    resourceTypes: ['INVOICE_TASK'],
+  },
+  {
+    action: 'INVOICE_TASK.OPENED',
+    label: 'Mở tác vụ nộp hóa đơn kỳ',
+    module: 'requests',
+    resourceTypes: ['INVOICE_TASK'],
+  },
 ];

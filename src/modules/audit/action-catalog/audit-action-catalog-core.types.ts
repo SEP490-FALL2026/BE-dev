@@ -315,4 +315,10 @@ export const CORE_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     module: 'devices',
     resourceTypes: ['DeviceCredential'],
   },
+  {
+    action: 'DEMO_DATASET.SUBSCRIPTION_BACKDATED',
+    label: 'Lùi ngày tạo thuê bao mẫu trong bộ dữ liệu demo',
+    module: 'installation',
+    resourceTypes: ['Subscription'],
+  },
 ];

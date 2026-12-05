@@ -17,7 +17,7 @@ import { exitCodeOf, runDemoSteps } from './seed-runner';
 import type { DemoReport } from './seed-report';
 import type { DemoSecrets } from './seed-secrets';
 import { DEMO_FIXTURES, demoSteps } from './seed-steps';
-import { emptyIds, DemoRunContext } from './demo-run.types';
+import { emptyIds, type DemoInvoiceTaskInput, type DemoInvoiceTaskWriter, type DemoRunContext } from './demo-run.types';
 import type { DemoFixture } from './fixture/demo-fixture.types';
 import type {
   LocalDemoAllowlistApi,
@@ -38,6 +38,8 @@ export interface DemoRunInput {
   finance?: FinanceApi;
   /** Opens the stock idle tasks of the dataset; absent in a run that has no such writer. */
   stockTasks?: LocalDemoStockIdleTaskApi;
+  /** Opens invoice submission tasks of the dataset (HĐ-3); wired in T5B.3 once L1b merges. */
+  invoiceTasks?: DemoInvoiceTaskWriter;
   signingChallenges?: LocalDemoSigningChallengeApi;
   confirmationChallenges?: LocalDemoConfirmationChallengeApi;
   outboxReader?: LocalDemoOutboxReaderApi;
@@ -264,6 +266,11 @@ const allowlistWriter = (writer: LocalDemoAllowlistApi, organizationId: string) 
     writer.publishAsOf(organizationId, entries, publishedAt, byAppUserId, reason),
 });
 
+const invoiceTaskWriter =
+  (writer: DemoInvoiceTaskWriter, organizationId: string) =>
+  (task: DemoInvoiceTaskInput): Promise<boolean> =>
+    writer.open(organizationId, task);
+
 function context(
   input: DemoRunInput,
   fixture: DemoFixture,
@@ -295,9 +302,12 @@ function context(
         input.accounts.lockBudgetCycle(facts.organizationId, year, lockedDeadline, attribution),
       backdatePlacement: (employeeCode, days) =>
         input.accounts.backdatePlacement(facts.organizationId, employeeCode, days, attribution),
+      backdateSubscription: (subscriptionId, days) =>
+        input.accounts.backdateSubscription(facts.organizationId, subscriptionId, days, attribution),
       markClosedSeatMonths: (year, upToMonth, subscriptionIds) =>
         input.accounts.markClosedSeatMonths(facts.organizationId, year, upToMonth, subscriptionIds),
       ...(input.stockTasks ? { openStockIdleTask: stockTaskWriter(input.stockTasks, facts.organizationId) } : {}),
+      ...(input.invoiceTasks ? { openInvoiceTask: invoiceTaskWriter(input.invoiceTasks, facts.organizationId) } : {}),
       readSigningCode: async (challengeId) => {
         if (input.signingChallenges && input.outboxReader) {
           const outboxId = await input.signingChallenges.findOutboxId(challengeId);

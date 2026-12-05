@@ -381,6 +381,10 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   UNPLACED_WORK_WAITING: ['workKind', 'workId', 'employeeId', 'planId'],
   UNPLACED_WORK_DESIGNATED: ['designationId', 'workKind', 'workId', 'employeeId'],
   GHOST_SEAT_REVOCATION_OVERDUE: ['taskId', 'assignmentId', 'employeeId', 'applicationId', 'dueOn'],
+  // Periodic invoice submission tasks.
+  INVOICE_TASK_OPENED: ['taskId', 'subjectKind', 'subjectId', 'paymentDate', 'dueOn', 'planId'],
+  INVOICE_TASK_OVERDUE: ['taskId', 'subjectKind', 'subjectId', 'paymentDate', 'dueOn', 'planId'],
+  INVOICE_TASK_UNASSIGNED: ['taskId', 'subjectKind', 'subjectId', 'dueOn', 'planId'],
 };
 
 /** Whether the code is one of the closed table. */

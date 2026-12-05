@@ -51,6 +51,10 @@ const itAdminDashboardSchema = z.strictObject({
     deviceReturnTasksOverdue: section(
       'Overdue open offboarding device return tasks where the caller is an acting IT Admin.',
     ),
+    invoiceTasksOpen: section('Open periodic invoice submission tasks where the caller is the current recipient.'),
+    invoiceTasksOverdue: section(
+      'Overdue open periodic invoice submission tasks where the caller is the current recipient.',
+    ),
   }),
 });
 

@@ -133,6 +133,10 @@ export interface PaymentScheduleFacts {
   endDate: BusinessDate | null;
   renewalDate: BusinessDate | null;
   autoRenew: boolean;
+  /** Max `closedOn` when the subscription has >=1 line and every line is closed; null otherwise (F-4). */
+  endsOn: BusinessDate | null;
+  /** Whether the vendor issues invoices after the period (F-7, T-3). */
+  invoicedLater: boolean;
   /** The instant the subscription was recorded: a period paid before it is not one the system answers for. */
   recordedAt: Date;
 }
@@ -170,4 +174,6 @@ export interface SubscriptionPurchaseFacts {
   vendorMinimumSeats: number | null;
   /** Purchased quantity recorded on a direct successor subscription, if one already exists. */
   nextPeriodPurchasedQuantity: number | null;
+  /** Whether a direct successor subscription record (`renewedFromId = subscriptionId`) already exists (P-14, Owner 05/12). */
+  hasSuccessor?: boolean;
 }

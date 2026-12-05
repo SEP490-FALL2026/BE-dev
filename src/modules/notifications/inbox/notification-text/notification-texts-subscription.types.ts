@@ -350,4 +350,94 @@ export const SUBSCRIPTION_TEXTS = {
         '{employeeId:name} on workspace {workspaceId:name} is no longer a working IT Admin; {workingAdminCount} working admin(s) remain.',
     },
   },
+  INVOICE_TASK_OPENED: {
+    vi: {
+      title: 'Cần nộp hóa đơn kỳ mới',
+      message: {
+        by: 'subjectKind',
+        cases: {
+          LICENSE_LOT:
+            'Lô bản quyền mua ngày {paymentDate:date} chưa có hóa đơn. Nộp hóa đơn trước {dueOn:date}.[ Gói {planId:name}.]',
+          REQUEST:
+            'Kỳ thanh toán ngày {paymentDate:date} của yêu cầu chưa có hóa đơn. Nộp hóa đơn trước {dueOn:date}.[ Gói {planId:name}.]',
+        },
+        otherwise:
+          'Kỳ thanh toán ngày {paymentDate:date} của thuê bao chưa có hóa đơn. Nộp hóa đơn trước {dueOn:date}.[ Gói {planId:name}.]',
+      },
+    },
+    en: {
+      title: 'Invoice submission task opened',
+      message: {
+        by: 'subjectKind',
+        cases: {
+          LICENSE_LOT:
+            'The license lot purchased on {paymentDate:date} has no invoice yet. Submit the invoice by {dueOn:date}.[ Plan: {planId:name}.]',
+          REQUEST:
+            'The billing period on {paymentDate:date} for this request has no invoice yet. Submit the invoice by {dueOn:date}.[ Plan: {planId:name}.]',
+        },
+        otherwise:
+          'The billing period on {paymentDate:date} for this subscription has no invoice yet. Submit the invoice by {dueOn:date}.[ Plan: {planId:name}.]',
+      },
+    },
+  },
+  INVOICE_TASK_OVERDUE: {
+    vi: {
+      title: 'Quá hạn nộp hóa đơn kỳ',
+      message: {
+        by: 'subjectKind',
+        cases: {
+          LICENSE_LOT:
+            'Tác vụ nộp hóa đơn cho lô bản quyền mua ngày {paymentDate:date} đã quá hạn ({dueOn:date}).[ Gói {planId:name}.]',
+          REQUEST:
+            'Tác vụ nộp hóa đơn cho kỳ thanh toán ngày {paymentDate:date} của yêu cầu đã quá hạn ({dueOn:date}).[ Gói {planId:name}.]',
+        },
+        otherwise:
+          'Tác vụ nộp hóa đơn cho kỳ thanh toán ngày {paymentDate:date} của thuê bao đã quá hạn ({dueOn:date}).[ Gói {planId:name}.]',
+      },
+    },
+    en: {
+      title: 'Invoice submission task overdue',
+      message: {
+        by: 'subjectKind',
+        cases: {
+          LICENSE_LOT:
+            'The invoice submission task for the license lot purchased on {paymentDate:date} is past its due day ({dueOn:date}).[ Plan: {planId:name}.]',
+          REQUEST:
+            'The invoice submission task for the billing period on {paymentDate:date} of this request is past its due day ({dueOn:date}).[ Plan: {planId:name}.]',
+        },
+        otherwise:
+          'The invoice submission task for the billing period on {paymentDate:date} of this subscription is past its due day ({dueOn:date}).[ Plan: {planId:name}.]',
+      },
+    },
+  },
+  INVOICE_TASK_UNASSIGNED: {
+    vi: {
+      title: 'Tác vụ nộp hóa đơn chưa có người phụ trách',
+      message: {
+        by: 'subjectKind',
+        cases: {
+          LICENSE_LOT:
+            'Tác vụ nộp hóa đơn cho lô bản quyền chưa có IT Admin phụ trách dùng được. Hạn nộp: {dueOn:date}.[ Gói {planId:name}.]',
+          REQUEST:
+            'Tác vụ nộp hóa đơn cho yêu cầu chưa có IT Admin phụ trách dùng được. Hạn nộp: {dueOn:date}.[ Gói {planId:name}.]',
+        },
+        otherwise:
+          'Tác vụ nộp hóa đơn cho thuê bao chưa có IT Admin phụ trách dùng được. Hạn nộp: {dueOn:date}.[ Gói {planId:name}.]',
+      },
+    },
+    en: {
+      title: 'Unassigned invoice submission task',
+      message: {
+        by: 'subjectKind',
+        cases: {
+          LICENSE_LOT:
+            'An invoice submission task for a license lot has no usable IT Admin recipient. Due by {dueOn:date}.[ Plan: {planId:name}.]',
+          REQUEST:
+            'An invoice submission task for a request has no usable IT Admin recipient. Due by {dueOn:date}.[ Plan: {planId:name}.]',
+        },
+        otherwise:
+          'An invoice submission task for a subscription has no usable IT Admin recipient. Due by {dueOn:date}.[ Plan: {planId:name}.]',
+      },
+    },
+  },
 } satisfies Partial<Record<InAppNotificationCode, NotificationTexts>>;

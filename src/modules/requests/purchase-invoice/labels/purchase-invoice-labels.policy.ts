@@ -74,6 +74,32 @@ export function labelOfPurchaseInvoice(input: PurchaseInvoiceLabelInput): Purcha
   };
 }
 
+/**
+ * Whether a subscription service month falls outside its term boundaries (P-14, S3.2, Owner 05/12):
+ * when `autoRenew` is true and no successor period exists yet, months after `endDate` stay in-term.
+ */
+export function subscriptionMonthOutsideTerm(input: {
+  month: BusinessDate;
+  startDate: BusinessDate | null;
+  endDate: BusinessDate | null;
+  endExclusive: BusinessDate | null;
+  autoRenew: boolean;
+  hasSuccessor: boolean;
+}): boolean {
+  const month = firstOfMonth(input.month);
+  if (input.startDate !== null && month < firstOfMonth(input.startDate)) return true;
+  if (
+    (!input.autoRenew || input.hasSuccessor) &&
+    input.endExclusive !== null &&
+    month >= firstOfMonth(input.endExclusive)
+  ) {
+    return true;
+  }
+  if (!input.autoRenew && input.endDate !== null && month > firstOfMonth(input.endDate)) return true;
+
+  return false;
+}
+
 /** The marks of an invoice, in a fixed order. */
 export function flagsOfPurchaseInvoice(input: {
   outsideTerm: boolean;

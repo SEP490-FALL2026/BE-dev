@@ -23412,6 +23412,17 @@
                         "requestId": "req_example"
                       }
                     }
+                  },
+                  "PLAN.K1_ANNUAL_NOT_OFFERED": {
+                    "summary": "K1 plans offer monthly commitments only.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PLAN.K1_ANNUAL_NOT_OFFERED",
+                        "message": "K1 plans offer monthly commitments only.",
+                        "requestId": "req_example"
+                      }
+                    }
                   }
                 }
               }
@@ -25119,7 +25130,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.APPLICATION_NOT_FOUND, APPLICATION_RETIRED, NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, DATA_LOSS_NOTE_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED or MONEY_OUT_OF_RANGE (a too large amount).",
+            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.APPLICATION_NOT_FOUND, APPLICATION_RETIRED, NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, DATA_LOSS_NOTE_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED or MONEY_OUT_OF_RANGE (a too large amount). K1 plans offer only monthly commitments (PLAN.K1_ANNUAL_NOT_OFFERED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -25310,6 +25321,17 @@
                       "error": {
                         "code": "PLAN.REFERENCE_PRICE_NOT_POSITIVE",
                         "message": "The reference price of a plan must be above zero.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PLAN.K1_ANNUAL_NOT_OFFERED": {
+                    "summary": "K1 plans offer monthly commitments only.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PLAN.K1_ANNUAL_NOT_OFFERED",
+                        "message": "K1 plans offer monthly commitments only.",
                         "requestId": "req_example"
                       }
                     }
@@ -25670,7 +25692,7 @@
             }
           },
           "409": {
-            "description": "The application already has a plan of this name (PLAN.NAME_TAKEN) or the plan still has a workspace profile or a numeric install limit the new kind cannot keep (PLAN.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE, PLAN.TERMS_BLOCK_TYPE_CHANGE), or a subscription or license key of the plan would no longer fit the new pricing model or kind (PLAN.IN_USE_BLOCKS_CHANGE, `details.reason`: ACTIVE_SUBSCRIPTION_WITHOUT_QUANTITY, LICENSE_KEYS, LICENSE_LOTS, PERPETUAL_SUBSCRIPTIONS (a perpetual purchase of an application that is not licensed hangs on the K4 plan), TERM_SUBSCRIPTIONS (a subscription over a term hangs on a plan that would become K4, which is bought once), CONTRACT_LINKS (a subscription of the plan rests on a contract, which only a plan of a shared stock, K2 or K4, has), KEY_BINDING_PURCHASES (a perpetual purchase hangs on the plan, so its keyBinding cannot change), KEY_BINDING_ASSIGNMENTS (a person holds a seat of the plan), DEVICE_ACTIVATIONS (a machine holds an activation of the plan) or SUBSCRIPTIONS).",
+            "description": "The application already has a plan of this name (PLAN.NAME_TAKEN) or the plan still has a workspace profile or a numeric install limit the new kind cannot keep (PLAN.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE, PLAN.TERMS_BLOCK_TYPE_CHANGE), or a subscription or license key of the plan would no longer fit the new pricing model or kind (PLAN.IN_USE_BLOCKS_CHANGE, `details.reason`: ACTIVE_SUBSCRIPTION_WITHOUT_QUANTITY, LICENSE_KEYS, LICENSE_LOTS, PERPETUAL_SUBSCRIPTIONS (a perpetual purchase of an application that is not licensed hangs on the K4 plan), TERM_SUBSCRIPTIONS (a subscription over a term hangs on a plan that would become K4, which is bought once), CONTRACT_LINKS (a subscription of the plan rests on a contract, which only a plan of a shared stock, K2 or K4, has), KEY_BINDING_PURCHASES (a perpetual purchase hangs on the plan, so its keyBinding cannot change), KEY_BINDING_ASSIGNMENTS (a person holds a seat of the plan), DEVICE_ACTIVATIONS (a machine holds an activation of the plan) or SUBSCRIPTIONS). A legacy annual K1 plan with running grants cannot switch to a monthly or unset commitment term (PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -25717,6 +25739,17 @@
                         "code": "PLAN.IN_USE_BLOCKS_CHANGE",
                         "message": "A subscription or license key of the plan would no longer fit the pricing model or kind.",
                         "details": { "reason": "LICENSE_KEYS" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS": {
+                    "summary": "This annual K1 plan still has running grants and cannot change its commitment term.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS",
+                        "message": "This annual K1 plan still has running grants and cannot change its commitment term.",
                         "requestId": "req_example"
                       }
                     }
@@ -25768,7 +25801,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_NOT_SUPPORTED (for existing legacy K3 plans), PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, DATA_LOSS_NOTE_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE (a too large amount) or UPDATE_EMPTY.",
+            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_NOT_SUPPORTED (for existing legacy K3 plans), PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, DATA_LOSS_NOTE_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE (a too large amount) or UPDATE_EMPTY. K1 plans offer only monthly commitments (PLAN.K1_ANNUAL_NOT_OFFERED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -25937,6 +25970,17 @@
                       "error": {
                         "code": "PLAN.REFERENCE_PRICE_NOT_POSITIVE",
                         "message": "The reference price of a plan must be above zero.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PLAN.K1_ANNUAL_NOT_OFFERED": {
+                    "summary": "K1 plans offer monthly commitments only.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PLAN.K1_ANNUAL_NOT_OFFERED",
+                        "message": "K1 plans offer monthly commitments only.",
                         "requestId": "req_example"
                       }
                     }
@@ -91600,7 +91644,7 @@
             }
           },
           "422": {
-            "description": "The id is invalid (VALIDATION_ERROR), the sender is the spending approver (REQUEST_PARTY.INELIGIBLE), the saved switchFromAssignmentId is invalid (ACCESS_REQUEST.SWITCH_SOURCE_INVALID, details.reason), or the time of use the draft was saved with is refused: ACCESS_REQUEST.TERM_REQUIRED (a plan bought by the month, or a contractor, freelancer or intern, with no months), TERM_MONTHS_OUT_OF_RANGE (1 to 9 for a plan bought by the month, 1 to 12 for the others), TERM_NOT_ASKED (a plan bought once takes none) TERM_LONG_TERM_NOT_ALLOWED (no end for a contractor, freelancer or intern; for a group, that person is named on their own line) or TERM_CONTRACT_ENDED (the contract of a contractor, freelancer or intern ended before today, details.contractEndDate; for a group, on their own line). A group draft with fewer than two different people is refused as GROUP_REQUEST.TOO_FEW_LINES. A person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). Nothing changes: the draft stays, to be saved again with another time of use.",
+            "description": "The id is invalid (VALIDATION_ERROR), the sender is the spending approver (REQUEST_PARTY.INELIGIBLE), the saved switchFromAssignmentId is invalid (ACCESS_REQUEST.SWITCH_SOURCE_INVALID, details.reason), or the time of use the draft was saved with is refused: ACCESS_REQUEST.TERM_REQUIRED (a plan bought by the month, or a contractor, freelancer or intern, with no months), TERM_MONTHS_OUT_OF_RANGE (1 to 12 for a plan bought by the month, 1 to 12 for the others), TERM_NOT_ASKED (a plan bought once takes none) TERM_LONG_TERM_NOT_ALLOWED (no end for a contractor, freelancer or intern; for a group, that person is named on their own line) or TERM_CONTRACT_ENDED (the contract of a contractor, freelancer or intern ended before today, details.contractEndDate; for a group, on their own line). A group draft with fewer than two different people is refused as GROUP_REQUEST.TOO_FEW_LINES. A person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). Nothing changes: the draft stays, to be saved again with another time of use.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -91668,13 +91712,13 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE": {
-                    "summary": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
+                    "summary": "The time of use must be a whole number of months from 1 to 12.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE",
-                        "message": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
-                        "details": { "maxMonths": 9, "provisioningType": "K1" },
+                        "message": "The time of use must be a whole number of months from 1 to 12.",
+                        "details": { "maxMonths": 12, "provisioningType": "K1" },
                         "requestId": "req_example"
                       }
                     }
@@ -92304,7 +92348,7 @@
             }
           },
           "422": {
-            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the reason and the term are required. The sender is the spending approver (REQUEST_PARTY.INELIGIBLE, with the sender in details.employeeIds). A device-bound plan cannot be requested through an access request (ACCESS_REQUEST.PLAN_BOUND_TO_DEVICE). A switchFromAssignmentId that does not point to a switchable paid right held by the sender for another plan of the same application is refused (ACCESS_REQUEST.SWITCH_SOURCE_INVALID, details.reason: NOT_HELD, NOT_SAME_APPLICATION, SAME_PLAN, TYPE_NOT_SWITCHABLE, NOT_GRANTED, or ROLE_RIGHT). A person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). The time of use follows the kind of the plan: 1 to 9 months for a plan bought by the month (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE, TERM_REQUIRED when none is given), 1 to 12 for the others, none for a plan bought once (ACCESS_REQUEST.TERM_NOT_ASKED); a contractor, a freelancer or an intern gives the months and never a right with no end (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED), and one whose contract ended before today gets no access (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Nothing is written.",
+            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the reason and the term are required. The sender is the spending approver (REQUEST_PARTY.INELIGIBLE, with the sender in details.employeeIds). A device-bound plan cannot be requested through an access request (ACCESS_REQUEST.PLAN_BOUND_TO_DEVICE). A switchFromAssignmentId that does not point to a switchable paid right held by the sender for another plan of the same application is refused (ACCESS_REQUEST.SWITCH_SOURCE_INVALID, details.reason: NOT_HELD, NOT_SAME_APPLICATION, SAME_PLAN, TYPE_NOT_SWITCHABLE, NOT_GRANTED, or ROLE_RIGHT). A person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). The time of use follows the kind of the plan: 1 to 12 months for a plan bought by the month (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE, TERM_REQUIRED when none is given), 1 to 12 for the others, none for a plan bought once (ACCESS_REQUEST.TERM_NOT_ASKED); a contractor, a freelancer or an intern gives the months and never a right with no end (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED), and one whose contract ended before today gets no access (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). Nothing is written.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -92384,13 +92428,13 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE": {
-                    "summary": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
+                    "summary": "The time of use must be a whole number of months from 1 to 12.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE",
-                        "message": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
-                        "details": { "maxMonths": 9, "provisioningType": "K1" },
+                        "message": "The time of use must be a whole number of months from 1 to 12.",
+                        "details": { "maxMonths": 12, "provisioningType": "K1" },
                         "requestId": "req_example"
                       }
                     }
@@ -96290,13 +96334,13 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE": {
-                    "summary": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
+                    "summary": "The time of use must be a whole number of months from 1 to 12.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE",
-                        "message": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
-                        "details": { "maxMonths": 9, "provisioningType": "K1" },
+                        "message": "The time of use must be a whole number of months from 1 to 12.",
+                        "details": { "maxMonths": 12, "provisioningType": "K1" },
                         "requestId": "req_example"
                       }
                     }
@@ -97158,7 +97202,7 @@
             }
           },
           "422": {
-            "description": "The checklist is missing, lacks an answer or names a question the policy does not have (POLICY.CHECKLIST_INCOMPLETE), or an answer is No, which locks the completion (POLICY.CHECKLIST_HAS_NO, with the questions answered No in details.items); the assessment lacks fields, with the names in details.missing (ASSESSMENT.INCOMPLETE), the quote cannot price the request (ASSESSMENT.QUOTE_NOT_IN_FORCE, AMOUNT_TOO_LARGE, or QUOTE_PRICE_NOT_VND when the stored quote is not in dong: record it again in dong), or the time of use the person gave does not fit the kind of plan concluded (ASSESSMENT.TERM_NOT_FIT_KIND, with details.provisioningType, termMonths, maxMonths and the reason: a plan bought by the month takes 1 to 9 months; reject the request for the person to propose again with months that fit). Nothing is written and the request stays with the IT Admin. A plan bought once takes no months: completing it clears any the person gave.",
+            "description": "The checklist is missing, lacks an answer or names a question the policy does not have (POLICY.CHECKLIST_INCOMPLETE), or an answer is No, which locks the completion (POLICY.CHECKLIST_HAS_NO, with the questions answered No in details.items); the assessment lacks fields, with the names in details.missing (ASSESSMENT.INCOMPLETE), the quote cannot price the request (ASSESSMENT.QUOTE_NOT_IN_FORCE, AMOUNT_TOO_LARGE, or QUOTE_PRICE_NOT_VND when the stored quote is not in dong: record it again in dong), or the time of use the person gave does not fit the kind of plan concluded (ASSESSMENT.TERM_NOT_FIT_KIND, with details.provisioningType, termMonths, maxMonths and the reason: a plan bought by the month takes 1 to 12 months; reject the request for the person to propose again with months that fit). Nothing is written and the request stays with the IT Admin. A plan bought once takes no months: completing it clears any the person gave.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -97229,8 +97273,8 @@
                         "message": "The time of use the proposal gave does not fit a plan of kind K1: TERM_MONTHS_OUT_OF_RANGE.",
                         "details": {
                           "provisioningType": "K1",
-                          "termMonths": 12,
-                          "maxMonths": 9,
+                          "termMonths": 13,
+                          "maxMonths": 12,
                           "reason": "TERM_MONTHS_OUT_OF_RANGE"
                         },
                         "requestId": "req_example"
@@ -98325,8 +98369,8 @@
                         "message": "The time of use the proposal gave does not fit a plan of kind K1: TERM_MONTHS_OUT_OF_RANGE.",
                         "details": {
                           "provisioningType": "K1",
-                          "termMonths": 12,
-                          "maxMonths": 9,
+                          "termMonths": 13,
+                          "maxMonths": 12,
                           "reason": "TERM_MONTHS_OUT_OF_RANGE"
                         },
                         "requestId": "req_example"
@@ -100281,7 +100325,7 @@
             }
           },
           "409": {
-            "description": "The request is not back in the queue (SPEND.SUPPLEMENT_NOT_IN_QUEUE), has no price (SPEND.SUPPLEMENT_NOT_PRICED), nothing changes (SPEND.SUPPLEMENT_NO_CHANGE), the time of use is not shorter than the one the request has (SPEND.SUPPLEMENT_TERM_NOT_REDUCED), the time of use is not 1 to 12 whole months, 1 to 9 for a plan bought by the month (SPEND.SUPPLEMENT_TERM_MONTHS_OUT_OF_RANGE), or the plan is bought once and takes none (SPEND.SUPPLEMENT_TERM_NOT_ASKED), cannot be priced for it (ACCESS_REQUEST.NOT_PRICEABLE), or a person to leave out is not a line whose need is confirmed (SUPPLEMENT.LINE_NOT_DROPPABLE).",
+            "description": "The request is not back in the queue (SPEND.SUPPLEMENT_NOT_IN_QUEUE), has no price (SPEND.SUPPLEMENT_NOT_PRICED), nothing changes (SPEND.SUPPLEMENT_NO_CHANGE), the time of use is not shorter than the one the request has (SPEND.SUPPLEMENT_TERM_NOT_REDUCED), the time of use is not 1 to 12 whole months, 1 to 12 for a plan bought by the month (SPEND.SUPPLEMENT_TERM_MONTHS_OUT_OF_RANGE), or the plan is bought once and takes none (SPEND.SUPPLEMENT_TERM_NOT_ASKED), cannot be priced for it (ACCESS_REQUEST.NOT_PRICEABLE), or a person to leave out is not a line whose need is confirmed (SUPPLEMENT.LINE_NOT_DROPPABLE).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -103539,7 +103583,7 @@
             }
           },
           "422": {
-            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the seat, the reason and exactly one of the months of use to go on (extensionMonths) and a right with no end (longTerm: true) are required, and nothing else is taken (an end date is not given: the system works it out). The window of the renewal is not open yet (RENEWAL_REQUEST.WINDOW_NOT_OPEN, with details.opensOn and details.windowDays: a renewal is sent from RENEWAL_WINDOW_DAYS days before the approved end, BR-MF1-08a). The months follow the kind of the plan: 1 to 9 for a plan bought by the month (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE), 1 to 12 for the others; a right with no end is for a plan of seats or internal software only (ACCESS_REQUEST.TERM_REQUIRED for a plan bought by the month) and never for a contractor, a freelancer or an intern (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED), whose new period is cut at the end of their contract instead; a plan bought once is not renewed (ACCESS_REQUEST.TERM_NOT_ASKED); a contractor, a freelancer or an intern whose contract ends before the new period begins gets no renewal (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). The sender or the holder of the seat is the spending approver (REQUEST_PARTY.INELIGIBLE). After the end the ask is a request for new access, so GH-2 judges it too: a person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). A renewal sent in time is not counted by GH-2. Nothing is written.",
+            "description": "The form is incomplete or invalid (VALIDATION_ERROR): the seat, the reason and exactly one of the months of use to go on (extensionMonths) and a right with no end (longTerm: true) are required, and nothing else is taken (an end date is not given: the system works it out). The window of the renewal is not open yet (RENEWAL_REQUEST.WINDOW_NOT_OPEN, with details.opensOn and details.windowDays: a renewal is sent from RENEWAL_WINDOW_DAYS days before the approved end, BR-MF1-08a). The months follow the kind of the plan: 1 to 12 for a plan bought by the month (ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE), 1 to 12 for the others; a right with no end is for a plan of seats or internal software only (ACCESS_REQUEST.TERM_REQUIRED for a plan bought by the month) and never for a contractor, a freelancer or an intern (ACCESS_REQUEST.TERM_LONG_TERM_NOT_ALLOWED), whose new period is cut at the end of their contract instead; a plan bought once is not renewed (ACCESS_REQUEST.TERM_NOT_ASKED); a contractor, a freelancer or an intern whose contract ends before the new period begins gets no renewal (ACCESS_REQUEST.TERM_CONTRACT_ENDED, details.contractEndDate). The sender or the holder of the seat is the spending approver (REQUEST_PARTY.INELIGIBLE). After the end the ask is a request for new access, so GH-2 judges it too: a person who was already named in as many requests for new access this calendar week (Monday to Sunday, organization time zone; a request withdrawn or refused still counts) as the weekly limit allows is refused until the next Monday (ACCESS_REQUEST.OPEN_LIMIT_REACHED, details.limit and details.resetsOn; GH-2, BR-MF1-01f). A renewal sent in time is not counted by GH-2. Nothing is written.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -103580,13 +103624,13 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE": {
-                    "summary": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
+                    "summary": "The time of use must be a whole number of months from 1 to 12.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE",
-                        "message": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
-                        "details": { "maxMonths": 9, "provisioningType": "K1" },
+                        "message": "The time of use must be a whole number of months from 1 to 12.",
+                        "details": { "maxMonths": 12, "provisioningType": "K1" },
                         "requestId": "req_example"
                       }
                     }
@@ -103967,7 +104011,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR).",
+            "description": "The form is invalid (VALIDATION_ERROR), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or the whole period / selected lines are already invoiced for that service month (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -104428,7 +104472,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
+            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or the whole period / selected lines are already invoiced for that service month (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -105138,7 +105182,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or already invoiced (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
+            "description": "The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED), the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a seat purchase invoice is required (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), selected subscription lines are invalid or the whole period / selected lines are already invoiced for that service month (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -109082,13 +109126,13 @@
                     }
                   },
                   "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE": {
-                    "summary": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
+                    "summary": "The time of use must be a whole number of months from 1 to 12.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "ACCESS_REQUEST.TERM_MONTHS_OUT_OF_RANGE",
-                        "message": "The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.",
-                        "details": { "maxMonths": 9, "provisioningType": "K1" },
+                        "message": "The time of use must be a whole number of months from 1 to 12.",
+                        "details": { "maxMonths": 12, "provisioningType": "K1" },
                         "requestId": "req_example"
                       }
                     }
@@ -111821,6 +111865,381 @@
         "tags": ["access-requests"]
       }
     },
+    "/api/v1/invoice-tasks": {
+      "get": {
+        "operationId": "invoiceTaskList",
+        "parameters": [
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "description": "Filter by task state (OPEN or DONE).",
+            "schema": { "type": "string", "enum": ["OPEN", "DONE"] }
+          },
+          {
+            "name": "overdue",
+            "required": false,
+            "in": "query",
+            "description": "When true, returns only OPEN tasks past their due date.",
+            "schema": { "type": "string", "enum": ["true", "false"] }
+          },
+          {
+            "name": "source",
+            "required": false,
+            "in": "query",
+            "description": "Filter by task source (SUBSCRIPTION, REQUEST, or LICENSE_LOT).",
+            "schema": { "type": "string", "enum": ["SUBSCRIPTION", "REQUEST", "LICENSE_LOT"] }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "1-based page number.",
+            "schema": {
+              "maximum": 9007199254740991,
+              "exclusiveMinimum": true,
+              "default": 1,
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Items per page (max 100).",
+            "schema": { "maximum": 100, "exclusiveMinimum": true, "default": 20, "type": "integer", "minimum": 0 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of periodic invoice submission tasks ordered OPEN first, then by due date and id. IT Admins see only tasks they currently answer for; Finance and Super Admin see all tasks read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/InvoiceTaskListResponseDto" },
+                    { "properties": { "message": { "example": "INVOICE_TASK.LISTED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only IT Admins, Finance, and Super Admin can read invoice tasks (AUTHORIZATION.FORBIDDEN).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The query is invalid (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "List periodic invoice submission tasks",
+        "tags": ["invoice-tasks"]
+      }
+    },
+    "/api/v1/invoice-tasks/{id}": {
+      "get": {
+        "operationId": "invoiceTaskGet",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Invoice task id.",
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Details of one periodic invoice submission task including subject metadata, current assignee, and submitHint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/InvoiceTaskResponseDto" },
+                    { "properties": { "message": { "example": "INVOICE_TASK.FETCHED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only IT Admins, Finance, and Super Admin can read invoice tasks (AUTHORIZATION.FORBIDDEN).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No visible invoice task has this id (INVOICE_TASK.NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "INVOICE_TASK.NOT_FOUND": {
+                    "summary": "Invoice submission task was not found.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVOICE_TASK.NOT_FOUND",
+                        "message": "Invoice submission task was not found.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The id is invalid (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Get one periodic invoice submission task",
+        "tags": ["invoice-tasks"]
+      }
+    },
     "/api/v1/onboarding-checklist": {
       "get": {
         "operationId": "onboardingChecklistGet",
@@ -112314,16 +112733,17 @@
             "name": "format",
             "required": false,
             "in": "query",
-            "description": "Document format: markdown (default) or self-contained html.",
-            "schema": { "default": "markdown", "type": "string", "enum": ["markdown", "html"] }
+            "description": "Document format: markdown (default), self-contained html, or pdf.",
+            "schema": { "default": "markdown", "type": "string", "enum": ["markdown", "html", "pdf"] }
           }
         ],
         "responses": {
           "200": {
-            "description": "The published policy document rendered as UTF-8 Markdown or self-contained HTML (POLICY.DOCUMENT_DOWNLOADED). Draft versions are never returned.",
+            "description": "The published policy document rendered as UTF-8 Markdown, self-contained HTML or PDF. Draft versions are never returned.",
             "content": {
               "text/markdown": { "schema": { "type": "string" } },
-              "text/html": { "schema": { "type": "string" } }
+              "text/html": { "schema": { "type": "string" } },
+              "application/pdf": { "schema": { "type": "string", "format": "binary" } }
             }
           },
           "401": {
@@ -112488,7 +112908,7 @@
           }
         },
         "security": [{ "bearer": [] }],
-        "summary": "Download a published policy as Markdown or HTML",
+        "summary": "Download a published policy as Markdown, HTML or PDF",
         "tags": ["policies"]
       }
     },
@@ -129909,7 +130329,7 @@
                   { "type": "number", "enum": [1] },
                   { "type": "number", "enum": [12] }
                 ],
-                "description": "Default commitment term in months (1 or 12) for K1/K2 plans when creating a term subscription without specifying commitmentTermMonths."
+                "description": "Default commitment term in months: K1 permits only 1; K2 permits 1 or 12. Used when creating a term subscription without specifying commitmentTermMonths."
               }
             },
             "required": ["name", "provisioningType"],
@@ -130329,7 +130749,7 @@
               { "type": "number", "enum": [1] },
               { "type": "number", "enum": [12] }
             ],
-            "description": "Default commitment term in months (1 or 12) for K1/K2 plans when creating a term subscription without specifying commitmentTermMonths."
+            "description": "Default commitment term in months: K1 permits only 1; K2 permits 1 or 12. Used when creating a term subscription without specifying commitmentTermMonths."
           }
         },
         "required": ["applicationId", "name", "provisioningType"],
@@ -130629,7 +131049,7 @@
               { "type": "number", "enum": [1] },
               { "type": "number", "enum": [12] }
             ],
-            "description": "Default commitment term in months (1 or 12) for K1/K2 plans; null clears it.",
+            "description": "Default commitment term in months: K1 permits only 1; K2 permits 1 or 12. Null clears it.",
             "nullable": true
           }
         },
@@ -141030,6 +141450,14 @@
                 "additionalProperties": false,
                 "nullable": true
               },
+              "spendTimingDifference": {
+                "type": "object",
+                "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                "required": ["amount", "currency"],
+                "additionalProperties": false,
+                "description": "Company spend less Cost Center spend, seat-months without a Cost Center and shared-pool lines. Positive for prepaid annual subscriptions spanning years; negative when Finance confirms a December invoice in the following year. Null when figures are unavailable or the summary has multiple currencies.",
+                "nullable": true
+              },
               "sharedPoolUnallocated": {
                 "type": "object",
                 "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -141114,6 +141542,7 @@
               "totals",
               "lastInvoiceRecordedAt",
               "companySpent",
+              "spendTimingDifference",
               "sharedPoolUnallocated",
               "sharedPoolOverReserve",
               "sharedPoolLines",
@@ -153171,7 +153600,7 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+                "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
                 "nullable": true
               },
               "switchFromAssignmentId": { "type": "string", "format": "uuid" },
@@ -153200,7 +153629,7 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+                "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
                 "nullable": true
               },
               "kind": { "type": "string", "enum": ["GROUP"] }
@@ -153999,7 +154428,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+            "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
             "nullable": true
           },
           "switchFromAssignmentId": { "type": "string", "format": "uuid" }
@@ -154703,7 +155132,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+            "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
             "nullable": true
           },
           "switchFromAssignmentId": { "type": "string", "format": "uuid" }
@@ -155939,7 +156368,7 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
-                  "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+                  "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
                   "nullable": true
                 },
                 "switchFromAssignmentId": { "type": "string", "format": "uuid" }
@@ -156491,7 +156920,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+            "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
             "nullable": true
           },
           "existingApplicationId": {
@@ -161718,7 +162147,8 @@
               "flags": {
                 "maxItems": 3,
                 "type": "array",
-                "items": { "type": "string", "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT"] }
+                "items": { "type": "string", "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT"] },
+                "description": "Non-blocking warning flags: OVER_APPROVED, OUTSIDE_TERM (request month outside grant term, or subscription period month outside subscription term; never set on SEAT_PURCHASE), NO_EXPECTED_AMOUNT."
               },
               "chargedCostCenter": {
                 "type": "object",
@@ -161926,7 +162356,8 @@
               "flags": {
                 "maxItems": 3,
                 "type": "array",
-                "items": { "type": "string", "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT"] }
+                "items": { "type": "string", "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT"] },
+                "description": "Non-blocking warning flags: OVER_APPROVED, OUTSIDE_TERM (request month outside grant term, or subscription period month outside subscription term; never set on SEAT_PURCHASE), NO_EXPECTED_AMOUNT."
               },
               "id": { "type": "string", "format": "uuid" },
               "state": { "type": "string", "enum": ["SUBMITTED", "CONFIRMED", "RETURNED"] },
@@ -162279,7 +162710,8 @@
                     "flags": {
                       "maxItems": 3,
                       "type": "array",
-                      "items": { "type": "string", "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT"] }
+                      "items": { "type": "string", "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT"] },
+                      "description": "Non-blocking warning flags: OVER_APPROVED, OUTSIDE_TERM (request month outside grant term, or subscription period month outside subscription term; never set on SEAT_PURCHASE), NO_EXPECTED_AMOUNT."
                     },
                     "id": { "type": "string", "format": "uuid" },
                     "state": { "type": "string", "enum": ["SUBMITTED", "CONFIRMED", "RETURNED"] },
@@ -163396,7 +163828,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The time of use in whole months: required for a plan bought by the month (1 to 9); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
+            "description": "The time of use in whole months: required for a plan bought by the month (1 to 12); 1 to 12, or null for a right with no end, for a plan of seats or internal software (not for a contractor, a freelancer or an intern); none for a plan bought once.",
             "nullable": true
           }
         },
@@ -165580,6 +166012,194 @@
               }
             },
             "required": ["items", "pagination"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "InvoiceTaskListResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "source": { "type": "string", "enum": ["SUBSCRIPTION", "REQUEST", "LICENSE_LOT"] },
+                    "subject": {
+                      "type": "object",
+                      "properties": {
+                        "kind": { "type": "string", "enum": ["SUBSCRIPTION", "REQUEST", "LICENSE_LOT"] },
+                        "id": { "type": "string", "format": "uuid" },
+                        "planId": { "type": "string", "format": "uuid", "nullable": true },
+                        "planName": { "type": "string", "nullable": true },
+                        "applicationName": { "type": "string", "nullable": true },
+                        "logoUrl": { "type": "string", "nullable": true }
+                      },
+                      "required": ["kind", "id", "planId", "planName", "applicationName", "logoUrl"],
+                      "additionalProperties": false
+                    },
+                    "paymentDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+                    "servicePeriodMonth": { "type": "string", "description": "A calendar month as YYYY-MM." },
+                    "dueOn": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+                    "overdue": { "type": "boolean" },
+                    "state": { "type": "string", "enum": ["OPEN", "DONE"] },
+                    "closedReason": { "type": "string", "enum": ["INVOICED", "ENDED", null], "nullable": true },
+                    "closedAt": { "type": "string", "nullable": true },
+                    "assignee": {
+                      "type": "object",
+                      "properties": {
+                        "employeeId": { "type": "string", "format": "uuid" },
+                        "fullName": { "type": "string" }
+                      },
+                      "required": ["employeeId", "fullName"],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "submitHint": {
+                      "type": "object",
+                      "properties": {
+                        "link": {
+                          "type": "object",
+                          "properties": {
+                            "subscriptionId": { "type": "string", "format": "uuid" },
+                            "requestId": { "type": "string", "format": "uuid" },
+                            "licenseLotId": { "type": "string", "format": "uuid" }
+                          },
+                          "additionalProperties": false
+                        },
+                        "servicePeriodMonth": { "type": "string", "description": "A calendar month as YYYY-MM." }
+                      },
+                      "required": ["link", "servicePeriodMonth"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "source",
+                    "subject",
+                    "paymentDate",
+                    "servicePeriodMonth",
+                    "dueOn",
+                    "overdue",
+                    "state",
+                    "closedReason",
+                    "closedAt",
+                    "assignee",
+                    "submitHint"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "pagination": {
+                "type": "object",
+                "properties": {
+                  "page": { "type": "integer", "exclusiveMinimum": true, "maximum": 9007199254740991, "minimum": 0 },
+                  "pageSize": {
+                    "type": "integer",
+                    "exclusiveMinimum": true,
+                    "maximum": 9007199254740991,
+                    "minimum": 0
+                  },
+                  "totalItems": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "totalPages": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                },
+                "required": ["page", "pageSize", "totalItems", "totalPages"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["items", "pagination"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "InvoiceTaskResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "source": { "type": "string", "enum": ["SUBSCRIPTION", "REQUEST", "LICENSE_LOT"] },
+              "subject": {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "enum": ["SUBSCRIPTION", "REQUEST", "LICENSE_LOT"] },
+                  "id": { "type": "string", "format": "uuid" },
+                  "planId": { "type": "string", "format": "uuid", "nullable": true },
+                  "planName": { "type": "string", "nullable": true },
+                  "applicationName": { "type": "string", "nullable": true },
+                  "logoUrl": { "type": "string", "nullable": true }
+                },
+                "required": ["kind", "id", "planId", "planName", "applicationName", "logoUrl"],
+                "additionalProperties": false
+              },
+              "paymentDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+              "servicePeriodMonth": { "type": "string", "description": "A calendar month as YYYY-MM." },
+              "dueOn": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+              "overdue": { "type": "boolean" },
+              "state": { "type": "string", "enum": ["OPEN", "DONE"] },
+              "closedReason": { "type": "string", "enum": ["INVOICED", "ENDED", null], "nullable": true },
+              "closedAt": { "type": "string", "nullable": true },
+              "assignee": {
+                "type": "object",
+                "properties": {
+                  "employeeId": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" }
+                },
+                "required": ["employeeId", "fullName"],
+                "additionalProperties": false,
+                "nullable": true
+              },
+              "submitHint": {
+                "type": "object",
+                "properties": {
+                  "link": {
+                    "type": "object",
+                    "properties": {
+                      "subscriptionId": { "type": "string", "format": "uuid" },
+                      "requestId": { "type": "string", "format": "uuid" },
+                      "licenseLotId": { "type": "string", "format": "uuid" }
+                    },
+                    "additionalProperties": false
+                  },
+                  "servicePeriodMonth": { "type": "string", "description": "A calendar month as YYYY-MM." }
+                },
+                "required": ["link", "servicePeriodMonth"],
+                "additionalProperties": false
+              },
+              "createdAt": { "type": "string" }
+            },
+            "required": [
+              "id",
+              "source",
+              "subject",
+              "paymentDate",
+              "servicePeriodMonth",
+              "dueOn",
+              "overdue",
+              "state",
+              "closedReason",
+              "closedAt",
+              "assignee",
+              "submitHint",
+              "createdAt"
+            ],
             "additionalProperties": false,
             "nullable": true
           }
@@ -170423,6 +171043,68 @@
                     "required": ["state", "count", "sourceOperationId", "reason"],
                     "additionalProperties": false,
                     "description": "Overdue open offboarding device return tasks where the caller is an acting IT Admin."
+                  },
+                  "invoiceTasksOpen": {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": ["COUNTED", "AT_SOURCE", "NOT_AVAILABLE"],
+                        "description": "COUNTED: count is how many, in the scope of the caller. AT_SOURCE: the rows are listed by sourceOperationId in the same scope and are not counted here. NOT_AVAILABLE: the data has no source yet; reason says why. A section that is not counted is never shown as zero."
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Set only when state is COUNTED.",
+                        "nullable": true
+                      },
+                      "sourceOperationId": {
+                        "description": "The operation that lists the rows of the section; null when there is none yet.",
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "reason": {
+                        "type": "string",
+                        "enum": ["FINANCE_FIGURES_NOT_DELIVERED", "USAGE_DATA_NOT_DELIVERED", "NO_DATA_SOURCE", null],
+                        "description": "Set only when state is NOT_AVAILABLE: the source of the data that is not delivered yet.",
+                        "nullable": true
+                      }
+                    },
+                    "required": ["state", "count", "sourceOperationId", "reason"],
+                    "additionalProperties": false,
+                    "description": "Open periodic invoice submission tasks where the caller is the current recipient."
+                  },
+                  "invoiceTasksOverdue": {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": ["COUNTED", "AT_SOURCE", "NOT_AVAILABLE"],
+                        "description": "COUNTED: count is how many, in the scope of the caller. AT_SOURCE: the rows are listed by sourceOperationId in the same scope and are not counted here. NOT_AVAILABLE: the data has no source yet; reason says why. A section that is not counted is never shown as zero."
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Set only when state is COUNTED.",
+                        "nullable": true
+                      },
+                      "sourceOperationId": {
+                        "description": "The operation that lists the rows of the section; null when there is none yet.",
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "reason": {
+                        "type": "string",
+                        "enum": ["FINANCE_FIGURES_NOT_DELIVERED", "USAGE_DATA_NOT_DELIVERED", "NO_DATA_SOURCE", null],
+                        "description": "Set only when state is NOT_AVAILABLE: the source of the data that is not delivered yet.",
+                        "nullable": true
+                      }
+                    },
+                    "required": ["state", "count", "sourceOperationId", "reason"],
+                    "additionalProperties": false,
+                    "description": "Overdue open periodic invoice submission tasks where the caller is the current recipient."
                   }
                 },
                 "required": [
@@ -170444,7 +171126,9 @@
                   "outOfProcessRevocationsDue",
                   "ghostSeats",
                   "deviceReturnTasksOpen",
-                  "deviceReturnTasksOverdue"
+                  "deviceReturnTasksOverdue",
+                  "invoiceTasksOpen",
+                  "invoiceTasksOverdue"
                 ],
                 "additionalProperties": false
               }

@@ -227,6 +227,7 @@ function build(
       confirm: (actor: AuthenticatedPrincipal, id: string, body: PurchaseInvoiceConfirmInput = VALID_CONFIRM_BODY) =>
         service.confirm(actor, id, body, reconciliation),
       giveBack: (actor: AuthenticatedPrincipal, id: string, reason: string) => service.giveBack(actor, id, reason),
+      raw: service,
     },
     recordPurchaseInvoice,
     openDiscrepancy,
@@ -360,5 +361,18 @@ describe('PurchaseInvoiceConfirmationService (W3-05)', () => {
       inReview: false,
     });
     expect(openDiscrepancy).not.toHaveBeenCalled();
+  });
+
+  it('calls afterInvoiceChanged once on giveBack with tx and propagates reconcile errors (F-2)', async () => {
+    const row = makeRow();
+    const { service } = build({ row });
+    const afterInvoiceChanged = jest.fn(() => Promise.resolve());
+    Object.assign(service.raw, { invoiceTasks: { afterInvoiceChanged } });
+    await service.giveBack(ACTOR, 'pi-1', 'Wrong amount');
+    expect(afterInvoiceChanged).toHaveBeenCalledTimes(1);
+    expect(afterInvoiceChanged).toHaveBeenCalledWith(expect.any(Object), row, ACTOR);
+
+    afterInvoiceChanged.mockRejectedValueOnce(new Error('reconcile failed'));
+    await expect(service.giveBack(ACTOR, 'pi-1', 'Wrong amount')).rejects.toThrow('reconcile failed');
   });
 });

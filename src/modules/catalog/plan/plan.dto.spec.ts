@@ -51,4 +51,22 @@ describe('plan.dto provisioningType input vs output (W6-15)', () => {
   it.each(['K1', 'K2', 'K3', 'K4', 'K5'] as const)('keeps %s on planSchema response DTO (legacy read)', (kind) => {
     expect(planSchema.safeParse({ ...BASE_OUTPUT_PLAN, provisioningType: kind }).success).toBe(true);
   });
+
+  it('keeps historical annual K1 plans readable', () => {
+    expect(
+      planSchema.safeParse({ ...BASE_OUTPUT_PLAN, provisioningType: 'K1', referenceCommitmentMonths: 12 }).success,
+    ).toBe(true);
+  });
+
+  it('leaves the K1 annual refusal to the policy so callers receive its domain code', () => {
+    expect(
+      declarePlanBodySchema.safeParse({
+        applicationId: APP_ID,
+        name: 'Annual',
+        provisioningType: 'K1',
+        referenceCommitmentMonths: 12,
+      }).success,
+    ).toBe(true);
+    expect(updatePlanBodySchema.safeParse({ referenceCommitmentMonths: 12 }).success).toBe(true);
+  });
 });

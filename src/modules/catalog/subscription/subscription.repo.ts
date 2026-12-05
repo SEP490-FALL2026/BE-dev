@@ -42,7 +42,7 @@ const WITH_PLAN = {
   },
 } as const;
 type Row = Prisma.SubscriptionGetPayload<{ include: typeof WITH_PLAN }>;
-/** The columns the payment days of a subscription are worked out from. */
+/** The columns the payment days of a subscription are worked out from, including line closures (F-4) and invoicedLater (F-7). */
 export type PaidTermRow = Prisma.SubscriptionGetPayload<{
   select: {
     id: true;
@@ -53,7 +53,9 @@ export type PaidTermRow = Prisma.SubscriptionGetPayload<{
     endDate: true;
     renewalDate: true;
     autoRenew: true;
+    invoicedLater: true;
     createdAt: true;
+    lines: { select: { closedOn: true; closedReason: true } };
   };
 }>;
 /** A subscription that runs a period (`QĐ-111o`): not a purchase made once, not a draft, not a period a later one continues. */
@@ -193,6 +195,7 @@ export class SubscriptionRepo {
         planId,
         kind,
         renewedFromId: renewedFromId ?? null,
+        createdAt: new Date(),
         ...columnsOf(state),
       },
       include: WITH_PLAN,
@@ -525,10 +528,9 @@ export class SubscriptionRepo {
   }
 
   /**
-   * The subscriptions that run a period and are paid by a cycle from a start day, whose payment days an invoice follows (`PI-2`). Only the columns the payment days are worked out from, one
-   * statement, by id.
+   * The subscriptions that run a period and are paid by a cycle from a start day, whose payment days an invoice follows (`PI-2`, `F-4`).
    */
-  async listPaidTerms(tx?: DbTx): Promise<PaidTermRow[]> {
+  listPaidTerms(tx?: DbTx): Promise<PaidTermRow[]> {
     return (tx ?? this.prisma).subscription.findMany({
       where: {
         ...RUNS_A_PERIOD,
@@ -544,7 +546,9 @@ export class SubscriptionRepo {
         endDate: true,
         renewalDate: true,
         autoRenew: true,
+        invoicedLater: true,
         createdAt: true,
+        lines: { select: { closedOn: true, closedReason: true } },
       },
       orderBy: { id: 'asc' },
     });

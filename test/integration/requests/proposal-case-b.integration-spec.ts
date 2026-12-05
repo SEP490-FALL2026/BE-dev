@@ -731,19 +731,21 @@ describe('requests: case B against the catalog (integration, real PostgreSQL)', 
       const linkedEventOf = async (id: string) =>
         (await h.auditEvents('ACCESS_REQUEST', id)).find((event) => event.action === 'ACCESS_REQUEST.CATALOG_LINKED');
 
-      it('refuses a plan bought by the month (K1) for more than 9 months when the assessment concluded seats (K2): 422 ASSESSMENT.TERM_NOT_FIT_KIND, nothing written', async () => {
+      it('refuses a plan bought by the month (K1) for more than 12 months when the assessment concluded seats (K2): 422 ASSESSMENT.TERM_NOT_FIT_KIND, nothing written', async () => {
         const proposed = await decidedAs('K2', 12);
+        // A legacy stored term may exceed the limit that current request submission enforces.
+        await h.ctx.sql.query(`UPDATE access_requests SET term_months = 13 WHERE id = $1`, [proposed.id]);
 
         const refused = await link(proposed.id, { planId: plus }).expect(422);
 
         expect(h.codeOf(refused)).toBe('ASSESSMENT.TERM_NOT_FIT_KIND');
         expect(h.detailsOf(refused)).toEqual({
           provisioningType: 'K1',
-          termMonths: 12,
-          maxMonths: 9,
+          termMonths: 13,
+          maxMonths: 12,
           reason: 'TERM_MONTHS_OUT_OF_RANGE',
         });
-        expect(await termOf(proposed.id)).toEqual({ term_months: 12, plan_id: null });
+        expect(await termOf(proposed.id)).toEqual({ term_months: 13, plan_id: null });
         expect(await linkedEventOf(proposed.id)).toBeUndefined();
       });
 

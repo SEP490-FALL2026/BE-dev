@@ -2,6 +2,7 @@ import { DONG } from '../../../core/money/money';
 import { normalizeDisplayName } from '../../../core/display-name';
 import {
   PlanControlLevelRequiredError,
+  PlanK1AnnualNotOfferedError,
   PlanDataLossNoteRequiredError,
   PlanNameInvalidError,
   PlanNoteInvalidError,
@@ -208,6 +209,10 @@ export function assertReferenceCommitmentMonths(
 ): void {
   if (months === null) return;
   if (type !== 'K1' && type !== 'K2') throw new PlanReferenceCommitmentNotApplicableError();
+}
+
+export function assertK1MonthlyOnly(type: ProvisioningType, months: ReferenceCommitmentMonths | null): void {
+  if (type === 'K1' && months === 12) throw new PlanK1AnnualNotOfferedError();
 }
 
 /** Keeps the reference commitment term between K1 and K2, and clears it when moving to any other kind. */

@@ -256,7 +256,7 @@ describe('the end of the time of use and the renewal of the right (T-RQ3, integr
     on('2026-10-05');
     const before = [await h.requestRows(), await h.count('access_request_renewals')];
 
-    const tooLong = await h.renew(months(assignmentId, 10), unit.member.account).expect(422);
+    const tooLong = await h.renew(months(assignmentId, 13), unit.member.account).expect(422);
     const noEnd = await h
       .renew({ assignmentId, longTerm: true, businessReason: REASON }, unit.member.account)
       .expect(422);

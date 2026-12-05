@@ -420,9 +420,10 @@ describe('requests over HTTP: software that is not in the catalog (integration, 
           )
         ).rows[0].term_months;
 
-      it('refuses to complete a plan bought by the month (K1) for more than 9 months: 422 ASSESSMENT.TERM_NOT_FIT_KIND, nothing written', async () => {
-        // The proposal did not know the kind of plan, so it took 12 months (the rule of K2).
+      it('refuses to complete a plan bought by the month (K1) for more than 12 months: 422 ASSESSMENT.TERM_NOT_FIT_KIND, nothing written', async () => {
+        // Simulate a legacy stored term beyond the current limit; normal proposal submission refuses 13 months.
         const proposed = await awaiting({ termMonths: 12 });
+        await h.ctx.sql.query(`UPDATE access_requests SET term_months = 13 WHERE id = $1`, [proposed.id]);
         await save(proposed.id, h.assessmentBody({ provisioningType: 'K1' })).expect(200);
 
         const refused = await complete(proposed.id).expect(422);
@@ -430,23 +431,23 @@ describe('requests over HTTP: software that is not in the catalog (integration, 
         expect(h.codeOf(refused)).toBe('ASSESSMENT.TERM_NOT_FIT_KIND');
         expect(h.detailsOf(refused)).toEqual({
           provisioningType: 'K1',
-          termMonths: 12,
-          maxMonths: 9,
+          termMonths: 13,
+          maxMonths: 12,
           reason: 'TERM_MONTHS_OUT_OF_RANGE',
         });
         expect(await stateOf(proposed.id)).toBe('AWAITING_IT_ASSESSMENT');
-        expect(await termOf(proposed.id)).toBe(12);
+        expect(await termOf(proposed.id)).toBe(13);
         expect((await h.assessmentWire(proposed.id, itInCharge.account)).status).toBe('DRAFT');
       });
 
-      it('refuses a plan bought by the month (K1) when the proposal gave no months, and takes 9 months, the most it has', async () => {
+      it('refuses a plan bought by the month (K1) when the proposal gave no months, and takes 12 months, the most it has', async () => {
         const none = await awaiting();
-        const nine = await awaiting({ termMonths: 9 });
+        const twelve = await awaiting({ termMonths: 12 });
         await save(none.id, h.assessmentBody({ provisioningType: 'K1' })).expect(200);
-        await save(nine.id, h.assessmentBody({ provisioningType: 'K1' })).expect(200);
+        await save(twelve.id, h.assessmentBody({ provisioningType: 'K1' })).expect(200);
 
         const refused = await complete(none.id).expect(422);
-        const taken = await complete(nine.id).expect(200);
+        const taken = await complete(twelve.id).expect(200);
 
         expect(h.codeOf(refused)).toBe('ASSESSMENT.TERM_NOT_FIT_KIND');
         expect(h.detailsOf(refused)).toMatchObject({
@@ -455,7 +456,7 @@ describe('requests over HTTP: software that is not in the catalog (integration, 
           reason: 'TERM_REQUIRED',
         });
         expect(h.dataOf<{ request: AccessRequestWire }>(taken).request.state).toBe('AWAITING_SPEND_SUBMISSION');
-        expect(await termOf(nine.id)).toBe(9);
+        expect(await termOf(twelve.id)).toBe(12);
       });
 
       it('a plan bought once (K4) asks no months: completing it clears them from the request, and the audit trail says so', async () => {

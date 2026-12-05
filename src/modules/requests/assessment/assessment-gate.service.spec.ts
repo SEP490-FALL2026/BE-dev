@@ -8,6 +8,7 @@ import { AssessmentCompletionService } from './assessment-completion.service';
 import { AssessmentRefusedError } from './assessment.errors';
 import { ASSESSMENT_ERROR_EXAMPLES, toAssessmentApiException } from './assessment.http-errors';
 import { AssessmentGate } from './assessment-gate.service';
+import { AssessmentTermFitService } from './assessment-term-fit.service';
 import { AssessmentRejectionService } from './assessment-rejection.service';
 import { AssessmentService } from './assessment.service';
 import { InternalRegistrationService } from './internal-registration.service';
@@ -298,6 +299,13 @@ describe('assessment commands pass tx to requireAssessor and record bySubstitute
 });
 
 describe('assessment HTTP error mapping', () => {
+  it('publishes the 13-month refusal with the current K1 maximum', () => {
+    expect(ASSESSMENT_ERROR_EXAMPLES.TERM_NOT_FIT_KIND).toMatchObject({
+      code: 'ASSESSMENT.TERM_NOT_FIT_KIND',
+      details: { provisioningType: 'K1', termMonths: 13, maxMonths: 12, reason: 'TERM_MONTHS_OUT_OF_RANGE' },
+    });
+  });
+
   it('maps ASSESSMENT_NOT_IN_CHARGE to 403 ACCESS_REQUEST.ASSESSMENT_NOT_IN_CHARGE', () => {
     const mapped = toAssessmentApiException(new AssessmentRefusedError('ASSESSMENT_NOT_IN_CHARGE'));
 
@@ -316,4 +324,37 @@ describe('assessment HTTP error mapping', () => {
       message: 'Only the acting IT Admin of the requester’s department may assess this request.',
     });
   });
+});
+
+describe('assessment K1 term fitting', () => {
+  const now = new Date('2026-12-04T05:00:00Z');
+  const setTermMonths = jest.fn();
+  const fitter = new AssessmentTermFitService(
+    { setTermMonths } as never,
+    { findAssessment: jest.fn().mockResolvedValue({ provisioningType: 'K2' }) } as never,
+    {
+      getEmployee: jest.fn().mockResolvedValue({ employmentType: 'STAFF', contractEndDate: null }),
+      businessToday: jest.fn().mockResolvedValue('2026-12-04'),
+    } as never,
+  );
+
+  it.each(['fit', 'fitToLinkedPlan'] as const)(
+    '%s accepts 12 months and refuses 13 with the code and limit',
+    async (method) => {
+      const request = proposalRequest({ termMonths: 12 });
+      await expect(fitter[method](tx, request, 'K1', now)).resolves.toEqual({ request, termMonthsCleared: null });
+
+      const error: unknown = await fitter[method](tx, proposalRequest({ termMonths: 13 }), 'K1', now).catch(
+        (caught: unknown) => caught,
+      );
+      const mapped = toAssessmentApiException(error) as ApiException;
+
+      expect(mapped.getStatus()).toBe(422);
+      expect(mapped.getResponse()).toMatchObject({
+        code: 'ASSESSMENT.TERM_NOT_FIT_KIND',
+        details: { provisioningType: 'K1', termMonths: 13, maxMonths: 12, reason: 'TERM_MONTHS_OUT_OF_RANGE' },
+      });
+      expect(setTermMonths).not.toHaveBeenCalled();
+    },
+  );
 });

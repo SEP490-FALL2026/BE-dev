@@ -27,7 +27,7 @@ export const policyDetailQuerySchema = z.strictObject({
     .meta({ description: 'A published version number; the version in force when omitted.' }),
 });
 
-export const policyDocumentFormatSchema = z.enum(['markdown', 'html']);
+export const policyDocumentFormatSchema = z.enum(['markdown', 'html', 'pdf']);
 
 export const policyDocumentQuerySchema = z.strictObject({
   version: z.coerce
@@ -38,7 +38,7 @@ export const policyDocumentQuerySchema = z.strictObject({
     .meta({ description: 'A published version number; the version in force when omitted.' }),
   format: policyDocumentFormatSchema
     .default('markdown')
-    .meta({ description: 'Document format: markdown (default) or self-contained html.' }),
+    .meta({ description: 'Document format: markdown (default), self-contained html, or pdf.' }),
 });
 export const policyStepParamSchema = z.strictObject({
   code: z

@@ -42,3 +42,20 @@ describe('PurchaseInvoiceRepo.numberIsOpen', () => {
     expect(calls[0].sql).not.toContain('\\s');
   });
 });
+
+describe('PurchaseInvoiceRepo.openServiceMonths (F-2)', () => {
+  it('excludes SEAT_PURCHASE invoices by filtering seatPurchaseId: null', async () => {
+    const findMany = jest
+      .fn()
+      .mockResolvedValue([
+        { requestId: null, subscriptionId: 'sub-1', serviceMonth: new Date('2026-11-01T00:00:00Z') },
+      ]);
+    const repo = new PurchaseInvoiceRepo({ purchaseInvoice: { findMany } } as unknown as PrismaService);
+
+    const res = await repo.openServiceMonths({ requestIds: [], subscriptionIds: ['sub-1'] });
+
+    const callArg = (findMany.mock.calls[0] as [{ where: Record<string, unknown> }])[0];
+    expect(callArg.where).toMatchObject({ state: { not: 'RETURNED' }, seatPurchaseId: null });
+    expect(res.bySubscription.get('sub-1')).toEqual(new Set(['2026-11']));
+  });
+});

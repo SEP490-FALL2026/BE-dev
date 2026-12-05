@@ -213,7 +213,13 @@ Tổng khuyến nghị: G1 ×10, G2 ×5 (3 của ENG4 đã quyết thu hồi, 2 
 
 Chi tiết ở `docs/reviews/redesign-w8-2026-12-01/OVERNIGHT-DECISIONS-w8-seed.md`: R36 (Request Office gắn máy, `PLAN_BOUND_TO_DEVICE`); R46, R47 và `AWAITING_IT_CLOSE` của Request đơn lẻ (chỉ dòng nhóm có trạng thái này); `BASELINE_NO_HEAD` (không API nào ghi, dùng `BASELINE_NO_PROPOSAL`); nguồn usage Slack/Zoom (`COMMUNICATION_APP`); tác vụ `RETRY_SCHEDULED` (chỉ bộ kết nối); gia hạn `PROPOSED`/`DECIDED` (luật cũ); trạng thái điều chỉnh `DRAFT`; phiên bản `CHANGES_REQUESTED` lịch sử của năm hiện hành; đèn kỳ chốt (`demo.budget-reviews` cần cả năm chi tiêu); ca collector STALE; ân hạn **đã hết** của điều chuyển và tác vụ thu hồi quyền cũ của ITO1 (cần job sau ngày làm việc thứ 5). Phần chờ gói tool-vendor: xem §8.
 
-## 12. MF-5 tool-vendor — fixture mới, chờ đo S6
+## 12. Tác vụ nộp hóa đơn từng kỳ (gói hóa đơn kỳ, T5B.3)
+
+- **Lùi ngày tạo thuê bao 80 ngày** (Canva, Adobe, Jira) qua `CatalogLocalSeedFacadeModule` (`audit DEMO_DATASET.SUBSCRIPTION_BACKDATED` actor `OPERATOR`) để mở sẵn các kỳ P3/P2 trước tháng D0; **không** tạo gói `K1` năm mới.
+- **Thêm 4 hóa đơn kỳ `W9-INV-<APP>-YYYYMM`** (+2 `SUBMITTED`, +2 `RETURNED`; tổng toàn bộ hóa đơn thành `CONFIRMED: 5, SUBMITTED: 8, RETURNED: 4`): Canva P3 (`SUBMITTED` ⟹ tác vụ `DONE INVOICED`), Canva P2 (`RETURNED` ⟹ tác vụ `OPEN`), Adobe P3 (`RETURNED` ⟹ tác vụ `OPEN`), Jira P3 (`SUBMITTED` ⟹ tác vụ `DONE INVOICED`).
+- **Tập tác vụ:** ngay sau `ops:seed`, 4 tác vụ khóa ở trên đã có trạng thái khớp ngay trong transaction nộp/trả; sau `seed:reset` khởi động lại API và chờ lượt quét đầu ~5 phút để job giờ bổ sung các kỳ chưa nộp còn lại (K2/K1/K4).
+
+## 13. MF-5 tool-vendor — fixture mới, chờ đo S6
 
 Các số ở §8–§11 phía trên là snapshot trước gói này. Fixture mới có ba bẫy: ITA2·Jira dùng tài khoản máy, DES2·M365 nghỉ dài,
 ITA1·Figma mới cấp 40 ngày; số mua Jira/M365/Figma giữ nguyên. ChatGPT Team thêm FIN1 và DES1, tổng mua 5;

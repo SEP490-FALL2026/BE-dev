@@ -181,6 +181,10 @@ export class SeatLedgerApi {
     return this.ledger.seatsOnDays(lineIds, from, until, tx);
   }
 
+  pricesOfMonth(lineIds: readonly string[], month: BusinessDate, tx?: DbTx): Promise<Map<string, bigint>> {
+    return this.ledger.pricesOfMonth(lineIds, month, tx);
+  }
+
   findWithPurchaseContext(lineId: string, tx?: DbTx) {
     return this.ledger.findWithPurchaseContext(lineId, tx);
   }

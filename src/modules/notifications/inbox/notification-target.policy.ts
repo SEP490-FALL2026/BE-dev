@@ -138,6 +138,10 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
   // The stock tasks of idle cost (budget-lite H5): the list, which names the subjects.
   STOCK_IDLE_TASK_OPENED: route('stockIdleTaskList'),
   STOCK_IDLE_TASK_OVERDUE: route('stockIdleTaskList'),
+  // Periodic invoice submission tasks (L1a/L1b, F-5).
+  INVOICE_TASK_OPENED: route('invoiceTaskGet', { id: 'taskId' }),
+  INVOICE_TASK_OVERDUE: route('invoiceTaskGet', { id: 'taskId' }),
+  INVOICE_TASK_UNASSIGNED: route('invoiceTaskGet', { id: 'taskId' }),
 };
 
 /**
@@ -168,6 +172,7 @@ export const ROUTE_READERS: Readonly<Record<string, readonly string[]>> = {
   ghostSeatExemptionList: ['MANAGER', 'IT_ADMIN'],
   ghostSeatQueueList: ['MANAGER'],
   ghostSeatRecommendationGet: ['IT_ADMIN', 'MANAGER'],
+  invoiceTaskGet: ['IT_ADMIN', 'FINANCE', 'SUPER_ADMIN'],
   licenseLotGet: ['IT_ADMIN', 'FINANCE', 'SUPER_ADMIN'],
   longLeaveGet: ['SUPER_ADMIN', 'IT_ADMIN'],
   offboardingCaseGet: ['SUPER_ADMIN', 'IT_ADMIN'],

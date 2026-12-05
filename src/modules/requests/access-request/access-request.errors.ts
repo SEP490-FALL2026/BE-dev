@@ -107,8 +107,7 @@ export class AccessRequestNotPriceableError extends Error {
 
 const TERM_MESSAGES: Readonly<Record<TermRefusal, string>> = {
   TERM_REQUIRED: 'Give the time of use in months.',
-  TERM_MONTHS_OUT_OF_RANGE:
-    'The time of use is a whole number of months: from 1 to 9 for a plan bought by the month, from 1 to 12 for the others.',
+  TERM_MONTHS_OUT_OF_RANGE: 'The time of use must be a whole number of months from 1 to 12.',
   TERM_NOT_ASKED: 'This plan is bought once: it takes no time of use.',
   TERM_LONG_TERM_NOT_ALLOWED:
     'A contractor, a freelancer or an intern gets access for a term: give the months, not a right with no end.',

@@ -247,7 +247,7 @@ describe('RequestFactsService.assess', () => {
       expect((await service.assess(tx, input({ termMonths: null }))).termRefusal).toBeNull();
     });
 
-    it('QĐ-111i: the months follow the kind of the plan: K1 asks for 1 to 9, K4 asks none', async () => {
+    it('QĐ-111i: the months follow the kind of the plan: K1 asks for 1 to 12, K4 asks none', async () => {
       const kind = (provisioningType: string) =>
         catalog.findPlanSeatTargets.mockResolvedValue([
           { planId: 'p-1', applicationKind: 'SAAS', applicationStatus: 'ACTIVE', provisioningType },
@@ -255,8 +255,8 @@ describe('RequestFactsService.assess', () => {
       given(COST_CENTER, 'SAAS');
       kind('K1');
       expect((await service.assess(tx, input())).termRefusal).toBe('TERM_REQUIRED');
-      expect((await service.assess(tx, input({ termMonths: 10 }))).termRefusal).toBe('TERM_MONTHS_OUT_OF_RANGE');
-      expect((await service.assess(tx, input({ termMonths: 9 }))).termRefusal).toBeNull();
+      expect((await service.assess(tx, input({ termMonths: 13 }))).termRefusal).toBe('TERM_MONTHS_OUT_OF_RANGE');
+      expect((await service.assess(tx, input({ termMonths: 12 }))).termRefusal).toBeNull();
       kind('K4');
       expect((await service.assess(tx, input({ termMonths: 3 }))).termRefusal).toBe('TERM_NOT_ASKED');
       expect((await service.assess(tx, input({ termMonths: null }))).termRefusal).toBeNull();
@@ -327,10 +327,10 @@ describe('RequestFactsService.assess', () => {
       expect(assessed.pricing).toMatchObject({ amountMonths: 2, nextYearAmount: null, expectedEndDate: '2026-12-31' });
     });
 
-    it('refuses what the kind of the plan does not take: K1 over 9 months, K2 over 12, a right with no end for K1 or for a person with a term', async () => {
+    it('refuses what the kind of the plan does not take: K1 over 12 months, K2 over 12, a right with no end for K1 or for a person with a term', async () => {
       plan('K1');
-      expect((await service.assess(tx, renewing({ termMonths: 10 }))).termRefusal).toBe('TERM_MONTHS_OUT_OF_RANGE');
-      expect((await service.assess(tx, renewing({ termMonths: 9 }))).termRefusal).toBeNull();
+      expect((await service.assess(tx, renewing({ termMonths: 13 }))).termRefusal).toBe('TERM_MONTHS_OUT_OF_RANGE');
+      expect((await service.assess(tx, renewing({ termMonths: 12 }))).termRefusal).toBeNull();
       expect((await service.assess(tx, renewing({ termMonths: null }))).termRefusal).toBe('TERM_REQUIRED');
       plan('K2');
       expect((await service.assess(tx, renewing({ termMonths: 13 }))).termRefusal).toBe('TERM_MONTHS_OUT_OF_RANGE');

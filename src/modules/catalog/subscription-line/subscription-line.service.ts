@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { monthBoundsOf, type BusinessDate } from '../../../core/business-date';
 import { DONG, parseDecimalAmount } from '../../../core/money/money';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
@@ -32,6 +33,7 @@ import {
 } from './subscription-line.errors';
 import { toSubscriptionLineDetail, type SubscriptionLineDetailView } from './subscription-line.mapper';
 import { SubscriptionLineRepo } from './subscription-line.repo';
+import type { SubscriptionLineRecord } from './subscription-line.types';
 
 type PeriodLockRecord = NonNullable<Awaited<ReturnType<SubscriptionLineRepo['lockPeriod']>>>;
 
@@ -308,6 +310,7 @@ export class SubscriptionLineService {
       throw new SubscriptionLineStaleError(current.updatedAt);
     }
 
+    const effectiveMonth = await this.recordChangedPrice(tx, current, period, monthlyUnitPriceMinor);
     const saved = await this.lines.update(tx, lineId, {
       ...(monthlyUnitPriceMinor !== undefined ? { monthlyUnitPriceMinor } : {}),
       ...(input.minimumSeats !== undefined ? { minimumSeats: input.minimumSeats } : {}),
@@ -321,10 +324,31 @@ export class SubscriptionLineService {
         'SUBSCRIPTION_LINE',
         lineId,
         { monthlyUnitPriceMinor: current.monthlyUnitPriceMinor.toString(), minimumSeats: current.minimumSeats },
-        { monthlyUnitPriceMinor: saved.monthlyUnitPriceMinor.toString(), minimumSeats: saved.minimumSeats },
+        {
+          monthlyUnitPriceMinor: saved.monthlyUnitPriceMinor.toString(),
+          minimumSeats: saved.minimumSeats,
+          ...(effectiveMonth === null ? {} : { effectiveMonth }),
+        },
       ),
     );
 
     return saved;
+  }
+
+  private async recordChangedPrice(
+    tx: DbTx,
+    current: SubscriptionLineRecord,
+    period: PeriodLockRecord,
+    price: bigint | undefined,
+  ): Promise<BusinessDate | null> {
+    if (period.status !== 'ACTIVE' || price === undefined || price === current.monthlyUnitPriceMinor) return null;
+    const effectiveMonth = monthBoundsOf(await this.seatLedger.businessToday(new Date(), tx)).start;
+    const openedOn = current.ledgerOpenedOn ?? (await this.seatLedger.businessToday(current.createdAt, tx));
+    const baselineMonth = [period.startDate ?? openedOn, openedOn, effectiveMonth]
+      .map((date) => monthBoundsOf(date).start)
+      .sort()[0];
+    await this.lines.recordPriceChange(tx, current, effectiveMonth, price, baselineMonth);
+
+    return effectiveMonth;
   }
 }
