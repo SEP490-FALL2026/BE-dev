@@ -148,6 +148,30 @@ function runningUncommittedOf(fixture: Basis, today: Day, department: string): n
   );
 }
 
+function paidPlanMonthlyOf(fixture: Basis, planKey: string): number {
+  const plan = planOf(fixture, planKey);
+  if (plan?.provisioningType !== 'K1' && plan?.provisioningType !== 'K2') return 0;
+  if (plan.provisioningType === 'K2') {
+    const sub = fixture.subscriptions.find((candidate) => subscriptionHasPlan(candidate, plan.key));
+    if (sub) return monthlyPriceOf(sub, plan.key);
+  }
+  return Number(plan.referencePrice ?? 0);
+}
+
+function requestActiveMonthlyFor(fixture: Basis, department: string, request: DemoRequestScenario): number {
+  const allocates = request.target === 'COMPLETED' || (request.target === 'EXECUTING' && request.grant === 'POOL');
+  if (!allocates || !request.plan) return 0;
+  const unitMonthly = paidPlanMonthlyOf(fixture, request.plan);
+  if (unitMonthly <= 0) return 0;
+  const rejected = new Set(request.rejectedLines ?? []);
+  const beneficiaries = (request.beneficiaries ?? [request.requester]).filter((code) => !rejected.has(code));
+  const matches = beneficiaries.filter(
+    (code) => fixture.people.find((person) => person.code === code)?.department === department,
+  ).length;
+
+  return unitMonthly * matches;
+}
+
 /**
  * Annual cost of all active paid K1/K2 seats a department owns at D0 (FIX-1 A, VD-2):
  * baseline K2 seats (excluding completed returns) plus active K1/K2 seats granted via seed Requests
@@ -164,26 +188,7 @@ export function nextYearBaselineAmount(fixture: Basis, department: string): numb
     if (info) monthly += monthlyPriceOf(info.subscription, info.planKey);
   }
   for (const request of fixture.requests) {
-    const allocatesSeat = request.target === 'COMPLETED' || (request.target === 'EXECUTING' && request.grant === 'POOL');
-    if (!allocatesSeat || !request.plan) continue;
-    const plan = planOf(fixture, request.plan);
-    if (!plan || (plan.provisioningType !== 'K1' && plan.provisioningType !== 'K2')) continue;
-    const unitMonthly =
-      plan.provisioningType === 'K2'
-        ? (() => {
-            const sub = fixture.subscriptions.find((candidate) => subscriptionHasPlan(candidate, plan.key));
-            return sub ? monthlyPriceOf(sub, plan.key) : Number(plan.referencePrice ?? 0);
-          })()
-        : Number(plan.referencePrice ?? 0);
-    if (unitMonthly <= 0) continue;
-    const beneficiaries = (request.beneficiaries ?? [request.requester]).filter(
-      (code) => !request.rejectedLines?.includes(code),
-    );
-    for (const code of beneficiaries) {
-      if (fixture.people.find((person) => person.code === code)?.department === department) {
-        monthly += unitMonthly;
-      }
-    }
+    monthly += requestActiveMonthlyFor(fixture, department, request);
   }
 
   return monthly * 12;

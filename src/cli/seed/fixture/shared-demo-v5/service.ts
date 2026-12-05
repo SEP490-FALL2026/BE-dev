@@ -85,7 +85,7 @@ export const SERVICE_V5: Pick<DemoFixture, 'saasIssues' | 'returns' | 'renewals'
       key: 'T01',
       holder: 'NV-ENG1',
       subscription: 'claude',
-      reason: 'Chuyển sang nhóm dự án khác, tạm không còn cần ghế Claude Team Standard này.',
+      reason: 'Chuyển sang nhóm dự án khác, tạm không còn cần ghế Claude Team — Standard này.',
       complete: false,
     },
     {

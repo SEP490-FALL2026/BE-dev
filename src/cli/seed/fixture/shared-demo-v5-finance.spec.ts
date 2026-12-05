@@ -1,11 +1,6 @@
 import { SHARED_DEMO_V5 } from './shared-demo-v5';
 import { SHARED_DEMO_V5_FINANCE as F } from './shared-demo-v5/finance';
-import {
-  baseFor,
-  DEFAULT_RESERVE_PERCENT,
-  nextYearProposedAmount,
-  tightPlanFor,
-} from '../steps/budget-targets';
+import { baseFor, DEFAULT_RESERVE_PERCENT, nextYearProposedAmount, tightPlanFor } from '../steps/budget-targets';
 
 describe('shared dataset v5: the budget (SEED-TABLE §2, §3.9)', () => {
   it('VD-12: sets realistic annualCeiling and sharedPoolReserve for D0 and Y+1 (1.15x rounded up to million)', () => {

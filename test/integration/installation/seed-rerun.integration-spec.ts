@@ -31,6 +31,7 @@ import {
   queryVd14MultiLineSubs,
   queryVd15BadMilestones,
   queryVd16DemoMapMismatches,
+  queryVd1718TierNaming,
 } from '../../support/seed-v6-queries';
 
 /**
@@ -653,22 +654,18 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       expect(new Set(lines.map((l) => l.workspace_id)).size).toBe(1);
       expect(lines[0].price).not.toBe(lines[1].price);
       expect(hasTwoLineInvoice).toBe(true);
-      expect(pdfText).toContain('Team Standard');
-      expect(pdfText).toContain('Team Premium');
+      expect(pdfText).toContain('Team — Standard');
+      expect(pdfText).toContain('Team — Premium');
     });
 
     it('VD-13: verifies every DB plan with a subscription or assignment exists in README official pricing table with URL, access date, and billing period', async () => {
       const rows = await queryVd13PricingCheck(ctx);
       expect(rows.length).toBeGreaterThanOrEqual(10);
       for (const row of rows) {
-        expect(row).toEqual({
-          label: row.label,
-          entry: expect.objectContaining({
-            billingPeriod: expect.stringMatching(/^(Tháng|Năm|Mua một lần)$/),
-            url: expect.stringMatching(/^https:\/\/[a-z0-9.-]+\//i),
-            accessedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-          }),
-        });
+        expect(row.entry).toBeDefined();
+        expect(row.entry!.billingPeriod).toMatch(/^(Tháng|Năm|Mua một lần)$/);
+        expect(row.entry!.url).toMatch(/^https:\/\/[a-z0-9.-]+\//i);
+        expect(row.entry!.accessedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       }
     });
 
@@ -772,6 +769,10 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
 
     it('VD-16: verifies every demo starting record in DEMO-DATA-MAP.md exists in its expected state', async () => {
       expect(await queryVd16DemoMapMismatches(ctx)).toEqual([]);
+    });
+
+    it('VD-17 & VD-18: enforces <Tier> — <SeatType> naming within each multi-line K2 tier and exact DB/README plan counts', async () => {
+      expect(await queryVd1718TierNaming(ctx)).toEqual([]);
     });
   });
 });

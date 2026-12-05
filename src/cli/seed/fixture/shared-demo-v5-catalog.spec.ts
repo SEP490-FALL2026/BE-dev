@@ -184,14 +184,10 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
       for (const plan of app.plans) {
         const label = `${app.name} · ${plan.name}`;
         const entry = byLabel.get(label);
-        expect({ label, entry }).toEqual({
-          label,
-          entry: expect.objectContaining({
-            billingPeriod: expect.stringMatching(/^(Tháng|Năm|Mua một lần)$/),
-            url: expect.stringMatching(/^https:\/\/[a-z0-9.-]+\//i),
-            accessedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-          }),
-        });
+        expect(entry).toBeDefined();
+        expect(entry!.billingPeriod).toMatch(/^(Tháng|Năm|Mua một lần)$/);
+        expect(entry!.url).toMatch(/^https:\/\/[a-z0-9.-]+\//i);
+        expect(entry!.accessedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
         const sub = C.subscriptions.find(
           (candidate) => candidate.plan === plan.key || candidate.lines?.some((line) => line.plan === plan.key),
         );
@@ -214,6 +210,35 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
       expect(planKeys.size).toBeGreaterThanOrEqual(2);
       expect(prices.size).toBeGreaterThanOrEqual(2);
       expect(DOCUMENTS_V5.invoices.some((invoice) => invoice.subscription === sub.key)).toBe(true);
+    }
+  });
+
+  it('VD-17: keeps every multi-line K2 subscription within a single tier (<Tier> — <SeatType>) and listed in README', () => {
+    const readme = readFileSync(join(__dirname, 'shared-demo-v5/README.md'), 'utf8');
+    const multiLine = C.subscriptions.filter((sub) => (sub.lines?.length ?? 0) >= 2);
+    expect(multiLine.length).toBeGreaterThanOrEqual(2);
+    for (const sub of multiLine) {
+      const tiers = new Set<string>();
+      for (const line of sub.lines!) {
+        const app = live().find((a) => a.plans.some((p) => p.key === line.plan))!;
+        const plan = app.plans.find((p) => p.key === line.plan)!;
+        const parts = plan.name.split(' — ');
+        expect(parts).toHaveLength(2);
+        expect(parts[0].trim().length).toBeGreaterThan(0);
+        expect(parts[1].trim().length).toBeGreaterThan(0);
+        tiers.add(parts[0].trim());
+        expect(readme).toContain(`| ${app.name} · ${plan.name} |`);
+      }
+      expect(tiers.size).toBe(1);
+    }
+  });
+
+  it('VD-18: uses full <Tier> — <SeatType> naming for every plan belonging to a multi-seat-type tier', () => {
+    const multiSeatApps = new Set(['claude', 'figma']);
+    for (const app of live().filter((a) => multiSeatApps.has(a.key))) {
+      for (const plan of app.plans.filter((p) => p.provisioningType === 'K2')) {
+        expect(plan.name).toMatch(/^[^—]+\s—\s[^—]+$/);
+      }
     }
   });
 });

@@ -347,3 +347,50 @@ export async function queryVd7ClaudeTeam(ctx: HttpTestApp, seedStorage: SeedStor
   const pdfText = twoLine ? extractPdfText(seedStorage.storage.objects.get(twoLine.storage_key)!.content!) : '';
   return { lines, hasTwoLineInvoice: Boolean(twoLine), pdfText };
 }
+
+export async function queryVd1718TierNaming(ctx: HttpTestApp): Promise<string[]> {
+  const issues: string[] = [];
+  const readme = readFileSync(join(__dirname, '../../src/cli/seed/fixture/shared-demo-v5/README.md'), 'utf8');
+  const tableRows = readme
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith('| ') && line.includes(' · ') && !line.includes('Ứng dụng · Gói'))
+    .map((line) => line.split('|')[1].trim());
+  const readmeCounts = new Map<string, number>();
+  for (const label of tableRows) {
+    const app = label.split(' · ')[0];
+    readmeCounts.set(app, (readmeCounts.get(app) ?? 0) + 1);
+  }
+  const { rows: dbCounts } = await ctx.sql.query<{ name: string; n: number }>(
+    `SELECT a.name, count(p.id)::int AS n FROM applications a JOIN plans p ON p.application_id = a.id
+      WHERE a.retired_at IS NULL GROUP BY a.name`,
+  );
+  for (const row of dbCounts) {
+    if (readmeCounts.get(row.name) !== row.n) {
+      issues.push(`plan count mismatch for ${row.name}: DB=${row.n} README=${readmeCounts.get(row.name) ?? 0}`);
+    }
+  }
+  const { rows: multiSubs } = await ctx.sql.query<{ app_name: string; plan_names: string[] }>(
+    `SELECT a.name AS app_name, array_agg(p.name ORDER BY p.name) AS plan_names
+       FROM subscription_lines sl
+       JOIN plans p ON p.id = sl.plan_id
+       JOIN applications a ON a.id = p.application_id
+      GROUP BY sl.subscription_id, a.name
+     HAVING count(DISTINCT sl.plan_id) >= 2`,
+  );
+  for (const sub of multiSubs) {
+    const tiers = new Set<string>();
+    for (const planName of sub.plan_names) {
+      const parts = planName.split(' — ');
+      if (parts.length !== 2 || !parts[0].trim() || !parts[1].trim()) {
+        issues.push(`bad multi-line name ${sub.app_name} · ${planName}`);
+      } else {
+        tiers.add(parts[0].trim());
+      }
+      if (!tableRows.includes(`${sub.app_name} · ${planName}`)) {
+        issues.push(`missing in README: ${sub.app_name} · ${planName}`);
+      }
+    }
+    if (tiers.size !== 1) issues.push(`mixed tiers in ${sub.app_name}: ${[...tiers].join(',')}`);
+  }
+  return issues;
+}

@@ -54,8 +54,8 @@ const APPLICATIONS: DemoApplication[] = [
     'Anthropic',
     'Trợ lý AI',
     [
-      k2('claude-team-standard', 'Team Standard'),
-      k2('claude-team-premium', 'Team Premium'),
+      k2('claude-team-standard', 'Team — Standard'),
+      k2('claude-team-premium', 'Team — Premium'),
       {
         key: 'claude-code',
         name: 'Pro',

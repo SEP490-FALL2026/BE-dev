@@ -57,3 +57,50 @@
 | MF-5 bẫy T1 (Jira), T2 (M365), T3 (Figma) | 0 khuyến nghị | **0 khuyến nghị** | Giữ nguyên 100% (VD-9) |
 | Collector (`ai_usage_days`) | `ANTIGRAVITY_CLI: 107, CLAUDE_CODE: 31, CODEX: 155` | **`ANTIGRAVITY_CLI: 107, CLAUDE_CODE: 31, CODEX: 155`** | Giữ nguyên 100% (VD-9) |
 | Nguồn usage / imports | `7 / 13` (có Adobe) | **`6 / 12`** (bỏ Adobe theo mục 1.4) | `D-v6-11` |
+
+---
+
+## 4. Cập nhật FIX-1 (06/12/2026 — mục A, B, C, D, E, F)
+
+### 4.1. Đề xuất Y+1 (2027) theo toàn bộ ghế K1+K2 đang trả tiền tại D0 + 10% (VD-2)
+
+| Cost Center | Σ ghế K2 (VND/năm) | Σ ghế K1 (VND/năm) | Tổng Σ ghế (VND/năm) | Σ × 1,1 | Base Y+1 (`ceil` nghìn) | Dự phòng Y+1 | Trạng thái 2027 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `CC-ENG` | 67.248.000 | 18.000.000 | 85.248.000 | 93.772.800 | **93.773.000** | 6.564.110 (7%) | `SENT` |
+| `CC-DES` | 52.080.000 | 0 | 52.080.000 | 57.288.000 | **57.288.000** | 5.728.800 (10%) | `SENT` |
+| `CC-FIN` | 48.576.000 | 0 | 48.576.000 | 53.433.600 | **53.434.000** | 5.343.400 (10%) | `DRAFT` |
+| `CC-ITO` | 59.232.000 | 0 | 59.232.000 | 65.155.200 | **65.156.000** | 0 (0%) | `CHANGES_REQUESTED` |
+
+### 4.2. Trần năm thực tế & Dự phòng kho hai năm (VD-12, đo trên local DB ngày 06/12/2026)
+
+| Năm | Tổng phân bổ phòng (`base + reserve`) | Dự phòng kho | Trần năm (`ceil` triệu × 1,15) | Dự phòng kho / Trần | Kho đã tiêu (`sharedPoolUnallocated`) | Tỷ lệ tiêu kho |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **2026 (D0)** | 138.284.910 | **33.000.000** | **197.000.000** | 16,75% (≤ 25%) | **29.761.355** | **90,19%** (∈ [85%; 95%]) |
+| **2027 (Y+1)** | 287.287.310 | **29.000.000** | **364.000.000** | 7,97% (≤ 10%) | — | — |
+
+### 4.3. Bảng tên gói & giá đối chiếu chính hãng (mục C & F — truy cập `2026-12-05`)
+
+| Ứng dụng | Tên gói cũ (v6) | Tên gói mới (FIX-1) | Kiểu / Kỳ | Giá cũ → Giá mới (VND) | URL chính hãng |
+| --- | --- | --- | --- | --- | --- |
+| Microsoft 365 | `Business Standard` | `Business Standard` | K2 / Tháng | 420.000 (giữ) | https://www.microsoft.com/en-us/microsoft-365/business/compare-all-microsoft-365-business-products |
+| Microsoft 365 | `Office Home & Business 2024` | `Office Home & Business 2024` | K4 / Mua một lần | 3.500.000 → **6.250.000** ($249,99) | https://www.microsoft.com/en-us/microsoft-365/p/office-home-business-2024/cfq7ttc0pbm7 |
+| Microsoft 365 | `Visio Standard 2024` | `Visio Standard 2024` | K4 / Mua một lần | 2.900.000 → **9.750.000** ($389,99) | https://www.microsoft.com/en-us/microsoft-365/p/visio-standard-2024/cfq7ttc0pbmb |
+| Google Workspace | `Business Standard` | `Business Standard` | K2 / Tháng | 420.000 (giữ) | https://workspace.google.com/pricing |
+| Figma | `Professional` (1 dòng) | **`Professional — Full seat`** (dòng 1) + **`Professional — Dev seat`** (dòng 2) | K2 / Tháng | 500.000 (8 Full) + **375.000** (1 Dev) | https://www.figma.com/pricing/ |
+| Canva | `Teams` | **`Business`** | K2 / Tháng | 625.000 ($25) | https://www.canva.com/pricing/ |
+| GitHub | `Team` | `Team` | K2 / Tháng | 100.000 ($4) | https://github.com/pricing |
+| Jira | `Standard` | `Standard` | K2 / Tháng | 243.000 ($9,70) | https://www.atlassian.com/software/jira/pricing |
+| ChatGPT | `Business` | `Business` | K2 / Tháng | 625.000 ($25) | https://openai.com/chatgpt/pricing/ |
+| ChatGPT | `Plus` | `Plus` | K1 / Tháng | 500.000 ($20) | https://openai.com/chatgpt/pricing/ |
+| Claude | `Team Standard` | **`Team — Standard`** | K2 / Tháng | 625.000 ($25) | https://claude.com/pricing |
+| Claude | `Team Premium` | **`Team — Premium`** | K2 / Tháng | 3.125.000 ($125) | https://claude.com/pricing |
+| Claude | `Claude Code` | **`Pro`** | K1 / Tháng | 500.000 ($20) | https://claude.com/pricing |
+| Google Antigravity | `Google AI Pro` | `Google AI Pro` | K1 / Tháng | 500.000 ($19,99) | https://one.google.com/about/google-ai-plans/ |
+
+### 4.4. Kiểm thử & số đo thật (FIX-1)
+
+- `pnpm jest src/cli/seed --no-color`: **70/70 suites, 680/680 tests PASS** (đã sửa ghi nhận cũ 670 → số thật 680 sau khi thêm VD-12..VD-18).
+- `pnpm seed:local -- --fixture shared-demo-v5` trên DB rỗng: **exit 0**; `pnpm seed:local -- --continue`: **exit 2** (`Tổng: ĐÃ CÓ 125 — mã thoát 2`).
+- `test/integration/installation/seed-rerun.integration-spec.ts`: **18/18 tests PASS** (VD-1..VD-16) + VD-17/VD-18 bổ sung ở bản 3 (kiểm trên CI).
+- Đột biến `MUT-7`..`MUT-14`: **8/8 KILLED**.
+- Quyết định `D-v6-fix-1`: `createHttpTestApp` dùng đồng hồ hệ thống thực (không có `FlowClock` giả ngày như `FlowWorld`), nên VD-15 kiểm toàn bộ mốc đang mở ở cả spec fixture (4 ngày mẫu có cuối tuần) và SQL DB trong integration (`< D0` hoặc `≥ addWorkingDays(D0, 3)`), thay vì tiến đồng hồ chạy sweep D0+2. Cách đảo: nếu sau này `HttpTestApp` hỗ trợ `Clock`, gọi thêm sweep ở D0+2 trong `seed-rerun.integration-spec.ts`.
