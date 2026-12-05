@@ -8,9 +8,19 @@ export const EMAIL_CANCELLATION_CODES = {
 export type EmailCancellationCode = (typeof EMAIL_CANCELLATION_CODES)[keyof typeof EMAIL_CANCELLATION_CODES];
 
 const RESERVED_EMAIL_DOMAIN = /\.(example|test|invalid|localhost|local)$/i;
+const LOCAL_SMTP_HOSTS = new Set(['localhost', '127.0.0.1', '::1', 'mailpit']);
 
 export function isReservedEmailDomain(domain: string): boolean {
   return RESERVED_EMAIL_DOMAIN.test(domain);
+}
+
+export function isLocalSmtpHost(host: string): boolean {
+  const normalized = host
+    .trim()
+    .toLowerCase()
+    .replace(/\.+$/, '')
+    .replace(/^\[([0-9a-f:]+)\]$/, '$1');
+  return LOCAL_SMTP_HOSTS.has(normalized);
 }
 
 /**

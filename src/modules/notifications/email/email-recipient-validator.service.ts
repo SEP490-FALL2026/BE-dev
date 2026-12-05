@@ -6,6 +6,7 @@ import { MailDomainMxResolver } from '../../../infrastructure/mail/mail-domain-m
 import {
   EMAIL_CANCELLATION_CODES,
   type EmailCancellationCode,
+  isLocalSmtpHost,
   isReservedEmailDomain,
   matchesExplicitAllowlist,
 } from './email-recipient.policy';
@@ -43,7 +44,19 @@ export class EmailRecipientValidatorService {
     if (!matchesExplicitAllowlist(address, domain, recipients, domains)) {
       return { ok: false, cancelCode: EMAIL_CANCELLATION_CODES.RECIPIENT_NOT_ALLOWED };
     }
+    if (this.isLocalDevSmtp()) return { ok: true };
 
+    return this.checkMx(domain);
+  }
+
+  private isLocalDevSmtp(): boolean {
+    const nodeEnv = this.config.get('NODE_ENV', { infer: true });
+    const mailProvider = this.config.get('MAIL_PROVIDER', { infer: true }) ?? 'smtp';
+    const smtpHost = this.config.get('SMTP_HOST', { infer: true }) ?? '';
+    return nodeEnv !== 'production' && mailProvider === 'smtp' && isLocalSmtpHost(smtpHost);
+  }
+
+  private async checkMx(domain: string): Promise<RecipientValidationResult> {
     const now = Date.now();
     const cached = this.cache.get(domain);
     if (cached && cached.expiresAt > now) {

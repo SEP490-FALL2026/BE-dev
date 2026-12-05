@@ -183,6 +183,17 @@ describe('EmailDispatcher.deliverOne', () => {
     expect(mxResolver.lookup).toHaveBeenCalledWith('fpt.edu.vn');
   });
 
+  it('skips DNS MX lookup for non-production local SMTP (Mailpit/in-process test server) while still blocking reserved domains', async () => {
+    const { dispatcher, mxResolver, transport } = fixture(
+      { ...email, recipient: 'h7.runtime@acme.vn' },
+      { NODE_ENV: 'test', MAIL_PROVIDER: 'smtp', SMTP_HOST: '127.0.0.1', MAIL_ALLOWED_RECIPIENTS: '' },
+      'INVALID',
+    );
+    await expect(dispatcher.deliverOne(email.id, () => Promise.resolve(true))).resolves.toEqual({ outcome: 'SENT' });
+    expect(mxResolver.lookup).not.toHaveBeenCalled();
+    expect(transport.send).toHaveBeenCalledTimes(1);
+  });
+
   it('reports a lost cancellation lease without sending', async () => {
     const { dispatcher, repo, transport } = fixture({ ...email, recipient: 'other@acme.vn' });
     repo.markCancelled.mockResolvedValue(false);

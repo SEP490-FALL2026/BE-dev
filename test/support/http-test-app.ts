@@ -6,7 +6,6 @@ import { configureApplication } from '../../src/app/configure-application';
 import { FunctionalGroupRepo } from '../../src/modules/catalog/functional-group/functional-group.repo';
 import { PoliciesBootstrapApi } from '../../src/modules/policies/public/policies-bootstrap.api';
 import { TransactionRunner } from '../../src/infrastructure/database/transaction-runner';
-import { MailDomainMxResolver } from '../../src/infrastructure/mail/mail-domain-mx.resolver';
 import { IdentityAccessApi } from '../../src/modules/identity-access/public/identity-access.api';
 import { OrganizationApi } from '../../src/modules/organization/public/organization.api';
 import { PasswordHasher } from '../../src/modules/identity-access/credentials/password-hasher.service';
@@ -78,7 +77,6 @@ export async function createHttpTestApp(
     });
     const hasher = options.passwordHasher ?? defaultPasswordHasher();
     if (hasher === 'fast') builder = builder.overrideProvider(PasswordHasher).useValue(new FastPasswordHasher());
-    builder = builder.overrideProvider(MailDomainMxResolver).useValue({ lookup: () => Promise.resolve('VALID') });
     for (const override of options.providerOverrides ?? []) {
       builder = builder.overrideProvider(override.token).useValue(override.useValue);
     }
