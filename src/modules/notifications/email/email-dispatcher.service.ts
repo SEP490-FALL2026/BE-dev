@@ -1,11 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
-import { InvalidEmailError, normalizeEmail } from '../../../core/email';
 import { EnvironmentVariables } from '../../../infrastructure/config/env-schema';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import { MailSendError, MailTransport } from '../../../infrastructure/mail/mail-transport';
 import { describeForOperator, traceForOperator } from '../../../infrastructure/observability/operator-error';
+import { EmailRecipientValidatorService } from './email-recipient-validator.service';
 import { renderEmail } from './email-templates.mapper';
 import { PayloadDecryptionError, UnknownEmailTemplateError } from '../notifications.errors';
 import { EMAIL_ATTEMPTS_EXHAUSTED, MAX_EMAIL_ATTEMPTS, NotificationsRepo } from '../notifications.repo';
@@ -38,6 +38,7 @@ export class EmailDispatcher {
     private readonly transport: MailTransport,
     private readonly cipher: PayloadCipher,
     private readonly config: ConfigService<EnvironmentVariables, true>,
+    private readonly recipientValidator: EmailRecipientValidatorService,
   ) {}
 
   /** Returns how many rows this call took (whether or not they were delivered). */
@@ -84,10 +85,14 @@ export class EmailDispatcher {
   }
 
   private async deliver(email: ClaimedEmail, leaseId: string, isUsable: TokenUsability): Promise<DeliveryResult> {
-    if (!this.recipientAllowed(email.recipient)) {
-      return (await this.repo.markCancelled(email.id, leaseId, 'RECIPIENT_NOT_ALLOWED'))
-        ? { outcome: 'CANCELLED', failureCode: 'RECIPIENT_NOT_ALLOWED' }
-        : { outcome: 'LEASE_LOST_BEFORE_SEND' };
+    const check = await this.recipientValidator.validate(email.recipient);
+    if (!check.ok) {
+      if ('cancelCode' in check) {
+        return (await this.repo.markCancelled(email.id, leaseId, check.cancelCode))
+          ? { outcome: 'CANCELLED', failureCode: check.cancelCode }
+          : { outcome: 'LEASE_LOST_BEFORE_SEND' };
+      }
+      return this.recordSendFailure(email, leaseId, new MailSendError(check.transientCode, false));
     }
 
     let payload: Record<string, unknown>;
@@ -143,22 +148,6 @@ export class EmailDispatcher {
     return (await this.repo.markFailed(id, leaseId, failureCode))
       ? { outcome: 'FAILED', failureCode }
       : { outcome: 'LEASE_LOST_BEFORE_SEND' };
-  }
-
-  private recipientAllowed(recipient: string): boolean {
-    try {
-      const address = normalizeEmail(recipient);
-      const domain = address.split('@')[1];
-      if (/\.(example|test|invalid|localhost)$/.test(domain)) return false;
-      const recipients = this.config.get('MAIL_ALLOWED_RECIPIENTS', { infer: true }) ?? '';
-      if (recipients) return recipients.split(',').map(normalizeEmail).includes(address);
-      if (this.config.get('NODE_ENV', { infer: true }) === 'production') return false;
-      const domains = this.config.get('MAIL_ALLOWED_RECIPIENT_DOMAINS', { infer: true }) ?? '';
-      return !domains || domains.split(',').some((allowed) => allowed.trim().toLowerCase() === domain);
-    } catch (error) {
-      if (!(error instanceof InvalidEmailError)) throw error;
-      return false;
-    }
   }
 
   private async recordSendFailure(email: ClaimedEmail, leaseId: string, error: unknown): Promise<DeliveryResult> {

@@ -1,10 +1,12 @@
 import { ConfigService } from '@nestjs/config';
 import type { EnvironmentVariables } from '../../../infrastructure/config/env-schema';
 import type { DbTx, TransactionRunner } from '../../../infrastructure/database/transaction-runner';
+import type { MxLookupResult } from '../../../infrastructure/mail/mail-domain-mx.resolver';
 import { MailSendError } from '../../../infrastructure/mail/mail-transport';
 import type { NotificationsRepo } from '../notifications.repo';
 import type { ClaimedEmail } from '../public/notifications.types';
 import { EmailDispatcher } from './email-dispatcher.service';
+import { EmailRecipientValidatorService } from './email-recipient-validator.service';
 import type { PayloadCipher } from './payload-cipher.service';
 
 const email: ClaimedEmail = {
@@ -18,7 +20,11 @@ const email: ClaimedEmail = {
   payloadKeyId: 'fixture',
 };
 
-function fixture(claimed: ClaimedEmail | 'EXHAUSTED' | null, environment: Record<string, string> = {}) {
+function fixture(
+  claimed: ClaimedEmail | 'EXHAUSTED' | null,
+  environment: Record<string, string> = {},
+  mxResult: MxLookupResult | ((domain: string) => Promise<MxLookupResult>) = 'VALID',
+) {
   const repo = {
     claimById: jest.fn().mockResolvedValue(claimed),
     markCancelled: jest.fn().mockResolvedValue(true),
@@ -37,70 +43,144 @@ function fixture(claimed: ClaimedEmail | 'EXHAUSTED' | null, environment: Record
     MAIL_ALLOWED_RECIPIENT_DOMAINS: '',
     ...environment,
   });
+  const mxResolver = {
+    lookup: jest.fn((domain: string) =>
+      typeof mxResult === 'function' ? mxResult(domain) : Promise.resolve(mxResult),
+    ),
+  };
+  const recipientValidator = new EmailRecipientValidatorService(config, mxResolver);
   const dispatcher = new EmailDispatcher(
     repo as unknown as NotificationsRepo,
     runner as TransactionRunner,
     transport,
     cipher as unknown as PayloadCipher,
     config,
+    recipientValidator,
   );
-  return { dispatcher, repo, transport };
+  return { dispatcher, repo, transport, mxResolver };
 }
 
 describe('EmailDispatcher.deliverOne', () => {
-  it.each(['saoviet.example', 'mail.test', 'mail.invalid', 'mail.localhost'])(
-    'cancels reserved-domain mail to %s even when explicitly allowlisted',
+  it.each(['saoviet.example', 'abc.test', 'abc.invalid', 'mail.localhost', 'pc.local'])(
+    'VD-3/VD-4: cancels reserved-domain mail to %s as RECIPIENT_DOMAIN_INVALID without calling DNS',
     async (domain) => {
-      const recipient = `finance@${domain}`;
-      const { dispatcher, repo, transport } = fixture(
+      const recipient = `nv.des1@${domain}`;
+      const { dispatcher, repo, transport, mxResolver } = fixture(
         { ...email, recipient, payloadKeyId: null },
         { MAIL_ALLOWED_RECIPIENTS: recipient },
       );
       await expect(dispatcher.deliverOne(email.id, () => Promise.resolve(true))).resolves.toEqual({
         outcome: 'CANCELLED',
-        failureCode: 'RECIPIENT_NOT_ALLOWED',
+        failureCode: 'RECIPIENT_DOMAIN_INVALID',
       });
-      expect(repo.markCancelled).toHaveBeenCalledWith(email.id, expect.any(String), 'RECIPIENT_NOT_ALLOWED');
+      expect(repo.markCancelled).toHaveBeenCalledWith(email.id, expect.any(String), 'RECIPIENT_DOMAIN_INVALID');
+      expect(mxResolver.lookup).not.toHaveBeenCalled();
       expect(transport.send).not.toHaveBeenCalled();
     },
   );
 
   it.each([
-    ['another address on the same domain', 'other@acme.vn', {}, 'CANCELLED'],
-    ['normalized address', ' Fixture+demo@ACME.vn ', {}, 'SENT'],
-    ['normalized allowlist', 'fixture@acme.vn', { MAIL_ALLOWED_RECIPIENTS: ' FIXTURE+demo@ACME.vn ' }, 'SENT'],
+    ['another address on the same domain (VD-8)', 'other@acme.vn', {}, 'CANCELLED', 'RECIPIENT_NOT_ALLOWED'],
+    ['normalized address', ' Fixture+demo@ACME.vn ', {}, 'SENT', undefined],
+    [
+      'normalized allowlist',
+      'fixture@acme.vn',
+      { MAIL_ALLOWED_RECIPIENTS: ' FIXTURE+demo@ACME.vn ' },
+      'SENT',
+      undefined,
+    ],
     [
       'domain cannot widen an address list',
       'other@acme.vn',
       { MAIL_ALLOWED_RECIPIENT_DOMAINS: 'acme.vn' },
       'CANCELLED',
+      'RECIPIENT_NOT_ALLOWED',
     ],
     [
       'exact domain in development',
       'other@acme.vn',
       { MAIL_ALLOWED_RECIPIENTS: '', MAIL_ALLOWED_RECIPIENT_DOMAINS: 'ACME.vn' },
       'SENT',
+      undefined,
     ],
     [
       'subdomain is not implicitly allowed',
       'other@sub.acme.vn',
       { MAIL_ALLOWED_RECIPIENTS: '', MAIL_ALLOWED_RECIPIENT_DOMAINS: 'acme.vn' },
       'CANCELLED',
+      'RECIPIENT_NOT_ALLOWED',
     ],
     [
-      'domain does not apply in production',
+      'explicit domain allowlist applies in production too when set',
       'other@acme.vn',
       { NODE_ENV: 'production', MAIL_ALLOWED_RECIPIENTS: '', MAIL_ALLOWED_RECIPIENT_DOMAINS: 'acme.vn' },
-      'CANCELLED',
+      'SENT',
+      undefined,
     ],
-    ['local development without a list', 'other@acme.vn', { MAIL_ALLOWED_RECIPIENTS: '' }, 'SENT'],
-    ['invalid recipient', 'not-an-email', {}, 'CANCELLED'],
-  ] as const)('%s', async (_name, recipient, environment, outcome) => {
+    [
+      'VD-1: real domain fpt.edu.vn with MX and no allowlist',
+      'thay.a@fpt.edu.vn',
+      { NODE_ENV: 'production', MAIL_ALLOWED_RECIPIENTS: '' },
+      'SENT',
+      undefined,
+    ],
+    [
+      'VD-2: real domain gmail.com with MX and no allowlist',
+      'ai.do@gmail.com',
+      { NODE_ENV: 'production', MAIL_ALLOWED_RECIPIENTS: '' },
+      'SENT',
+      undefined,
+    ],
+    ['invalid recipient syntax', 'not-an-email', {}, 'CANCELLED', 'RECIPIENT_DOMAIN_INVALID'],
+  ] as const)('%s', async (_name, recipient, environment, outcome, failureCode) => {
     const { dispatcher, transport } = fixture({ ...email, recipient }, environment);
     await expect(dispatcher.deliverOne(email.id, () => Promise.resolve(true))).resolves.toEqual(
-      outcome === 'CANCELLED' ? { outcome, failureCode: 'RECIPIENT_NOT_ALLOWED' } : { outcome },
+      outcome === 'CANCELLED' ? { outcome, failureCode } : { outcome },
     );
     expect(transport.send).toHaveBeenCalledTimes(outcome === 'SENT' ? 1 : 0);
+  });
+
+  it('VD-5/VD-6: cancels NXDOMAIN or empty-MX domain as RECIPIENT_DOMAIN_INVALID', async () => {
+    for (const recipient of ['x@khong-ton-tai-123.vn', 'x@co-web-khong-mail.vn']) {
+      const { dispatcher, repo, transport } = fixture(
+        { ...email, recipient },
+        { NODE_ENV: 'production', MAIL_ALLOWED_RECIPIENTS: '' },
+        'INVALID',
+      );
+      await expect(dispatcher.deliverOne(email.id, () => Promise.resolve(true))).resolves.toEqual({
+        outcome: 'CANCELLED',
+        failureCode: 'RECIPIENT_DOMAIN_INVALID',
+      });
+      expect(repo.markCancelled).toHaveBeenCalledWith(email.id, expect.any(String), 'RECIPIENT_DOMAIN_INVALID');
+      expect(transport.send).not.toHaveBeenCalled();
+    }
+  });
+
+  it('VD-7: transient DNS error does not cancel and reschedules via outbox backoff', async () => {
+    const { dispatcher, repo, transport } = fixture(
+      { ...email, recipient: 'x@gmail.com', attempts: 1 },
+      { NODE_ENV: 'production', MAIL_ALLOWED_RECIPIENTS: '' },
+      'TRANSIENT_ERROR',
+    );
+    await expect(dispatcher.deliverOne(email.id, () => Promise.resolve(true))).resolves.toEqual({
+      outcome: 'RESCHEDULED',
+      failureCode: 'DNS_MX_TEMP_ERROR',
+    });
+    expect(repo.markCancelled).not.toHaveBeenCalled();
+    expect(repo.reschedule).toHaveBeenCalledWith(email.id, expect.any(String), 'DNS_MX_TEMP_ERROR', expect.any(Date));
+    expect(transport.send).not.toHaveBeenCalled();
+  });
+
+  it('VD-10: caches MX lookup per domain for 1 hour so two emails call resolver once', async () => {
+    const { dispatcher, mxResolver } = fixture(
+      { ...email, recipient: 'a@fpt.edu.vn' },
+      { NODE_ENV: 'production', MAIL_ALLOWED_RECIPIENTS: '' },
+      'VALID',
+    );
+    await expect(dispatcher.deliverOne(email.id, () => Promise.resolve(true))).resolves.toEqual({ outcome: 'SENT' });
+    await expect(dispatcher.deliverOne(email.id, () => Promise.resolve(true))).resolves.toEqual({ outcome: 'SENT' });
+    expect(mxResolver.lookup).toHaveBeenCalledTimes(1);
+    expect(mxResolver.lookup).toHaveBeenCalledWith('fpt.edu.vn');
   });
 
   it('reports a lost cancellation lease without sending', async () => {

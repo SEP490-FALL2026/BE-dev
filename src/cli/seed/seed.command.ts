@@ -13,7 +13,7 @@ import { DemoAccountsApi } from '../../modules/installation/public/demo-accounts
 import { defineCommand, runInNestContext, writeCliFailure as fail } from '../run-command';
 import { DemoRunClock, describeDemoFailure } from './demo-failure';
 import { formatDemoReport, formatDemoReportJson } from './seed-report';
-import { runSeed } from './seed-run';
+import { parseDemoMailboxOverrides, runSeed } from './seed-run';
 import { DemoSecretsError, readDemoSecrets, seedSecretsProblem } from './seed-secrets';
 import { SEED_USAGE, SeedArgumentError, parseSeedArguments } from './seed.arguments';
 
@@ -28,11 +28,15 @@ export const seedCommand = defineCommand({
   crashed: (error) => `The demo dataset run failed: ${describeDemoFailure(error)}`,
   execute: async ({ command: args }) => {
     const clock = new DemoRunClock();
+    const demoOverrides = parseDemoMailboxOverrides(process.env);
+    const effectiveArgs: SeedCommandArguments = demoOverrides?.superAdmin
+      ? { ...args, superAdminEmail: demoOverrides.superAdmin }
+      : args;
     clock.enter('secrets');
     let secrets;
     try {
-      secrets = args.secretsStdin ? await readDemoSecrets(process.stdin) : undefined;
-      const problem = secrets ? seedSecretsProblem(secrets, args.superAdminEmail) : null;
+      secrets = effectiveArgs.secretsStdin ? await readDemoSecrets(process.stdin) : undefined;
+      const problem = secrets ? seedSecretsProblem(secrets, effectiveArgs.superAdminEmail) : null;
       if (problem) {
         process.stdout.write(`REFUSED\tSECRETS\t${problem}\n`);
         return REFUSED;
@@ -59,7 +63,7 @@ export const seedCommand = defineCommand({
       graph: () => import('../../modules/installation/seed/seed-cli.module').then((m) => m.SeedCliModule),
       work: async (app) => {
         const outcome = await runSeed({
-          args,
+          args: effectiveArgs,
           secrets: passwords,
           accounts: app.get(DemoAccountsApi),
           finance: app.get(FinanceApi),
@@ -69,7 +73,7 @@ export const seedCommand = defineCommand({
           confirmationChallenges: app.get(LocalDemoConfirmationChallengeApi),
           outboxReader: app.get(LocalDemoOutboxReaderApi),
           clock,
-          bootstrap: () => bootstrap(args, passwords),
+          bootstrap: () => bootstrap(effectiveArgs, passwords),
         });
         for (const warning of outcome.warnings ?? []) process.stderr.write(`warning: ${warning}\n`);
         if ('refused' in outcome) {

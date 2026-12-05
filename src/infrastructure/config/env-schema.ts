@@ -68,6 +68,8 @@ export interface EnvironmentVariables
   AI_ANALYSIS_LOOP_ENABLED: '0' | '1' | 'true' | 'false';
   /** `id:base64` pairs separated by commas: vault keys that may still open license keys sealed before a rotation. */
   LICENSE_KEY_VAULT_PREVIOUS_KEYS: string;
+  MAIL_PROVIDER: 'smtp' | 'resend';
+  RESEND_API_KEY: string;
   SMTP_HOST: string;
   SMTP_PORT: number;
   SMTP_USER: string;
@@ -127,10 +129,22 @@ const environmentKeysSchema = Joi.object({
   LICENSE_KEY_VAULT_KEY_ID: secretKeys.LICENSE_KEY_VAULT_KEY_ID,
   LICENSE_KEY_FINGERPRINT_PEPPER: secretKeys.LICENSE_KEY_FINGERPRINT_PEPPER,
   LICENSE_KEY_VAULT_PREVIOUS_KEYS: Joi.string().allow('').default(''),
-  SMTP_HOST: Joi.string().when('NODE_ENV', {
-    is: 'production',
-    then: Joi.required(),
-    otherwise: Joi.string().default('localhost'),
+  MAIL_PROVIDER: Joi.string().valid('smtp', 'resend').default('smtp'),
+  RESEND_API_KEY: Joi.string()
+    .trim()
+    .when('MAIL_PROVIDER', {
+      is: 'resend',
+      then: Joi.string().trim().min(1).required(),
+      otherwise: Joi.string().trim().allow('').default(''),
+    }),
+  SMTP_HOST: Joi.string().when('MAIL_PROVIDER', {
+    is: 'resend',
+    then: Joi.string().allow('').default(''),
+    otherwise: Joi.string().when('NODE_ENV', {
+      is: 'production',
+      then: Joi.required(),
+      otherwise: Joi.string().default('localhost'),
+    }),
   }),
   SMTP_PORT: Joi.number().port().default(1025),
   SMTP_USER: Joi.string().allow('').default(''),
@@ -141,13 +155,7 @@ const environmentKeysSchema = Joi.object({
     otherwise: Joi.string().default('no-reply@localhost'),
   }),
   SMTP_TLS: Joi.boolean().default(false),
-  MAIL_ALLOWED_RECIPIENTS: Joi.string()
-    .trim()
-    .when('NODE_ENV', {
-      is: 'production',
-      then: Joi.string().trim().min(1).required(),
-      otherwise: Joi.string().trim().allow('').default(''),
-    }),
+  MAIL_ALLOWED_RECIPIENTS: Joi.string().trim().allow('').default(''),
   MAIL_ALLOWED_RECIPIENT_DOMAINS: Joi.string().trim().allow('').default(''),
   EXCHANGE_RATE_SYNC_ENABLED: Joi.boolean().when('NODE_ENV', {
     is: 'production',
@@ -163,34 +171,11 @@ const environmentKeysSchema = Joi.object({
 }).unknown(true);
 const environmentSchema = withRedisHostValidation(environmentKeysSchema);
 
-const LOCAL_SMTP_HOSTS = new Set(['localhost', '127.0.0.1', '::1', 'mailpit']);
 const DOMAIN_SHAPE = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i;
 
 function assertMailAllowlist(
-  result: Pick<
-    EnvironmentVariables,
-    | 'NODE_ENV'
-    | 'SMTP_HOST'
-    | 'SMTP_USER'
-    | 'SMTP_PASSWORD'
-    | 'MAIL_ALLOWED_RECIPIENTS'
-    | 'MAIL_ALLOWED_RECIPIENT_DOMAINS'
-  >,
+  result: Pick<EnvironmentVariables, 'MAIL_ALLOWED_RECIPIENTS' | 'MAIL_ALLOWED_RECIPIENT_DOMAINS'>,
 ): void {
-  const smtpHost = result.SMTP_HOST.trim()
-    .toLowerCase()
-    .replace(/\.+$/, '')
-    .replace(/^\[([0-9a-f:]+)\]$/, '$1');
-  const requiresAllowlist =
-    result.NODE_ENV === 'production' ||
-    !LOCAL_SMTP_HOSTS.has(smtpHost) ||
-    Boolean(result.SMTP_USER) ||
-    Boolean(result.SMTP_PASSWORD);
-  if (requiresAllowlist && !result.MAIL_ALLOWED_RECIPIENTS) {
-    throw new EnvironmentValidationError(
-      'Environment validation failed: MAIL_ALLOWED_RECIPIENTS is required for production, external or authenticated SMTP',
-    );
-  }
   try {
     if (result.MAIL_ALLOWED_RECIPIENTS) result.MAIL_ALLOWED_RECIPIENTS.split(',').forEach(normalizeEmail);
   } catch (error) {
@@ -238,7 +223,7 @@ export function validateEnvironment(input: Record<string, unknown>): Environment
   if (result.NODE_ENV === 'production') {
     assertNoDatabaseAdministrationCredentials(input);
 
-    if (!result.SMTP_TLS) {
+    if (result.MAIL_PROVIDER === 'smtp' && !result.SMTP_TLS) {
       throw new EnvironmentValidationError(
         'Environment validation failed: SMTP_TLS must be true in production (the mail carries a bearer activation link)',
       );

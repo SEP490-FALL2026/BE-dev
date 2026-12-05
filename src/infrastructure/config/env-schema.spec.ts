@@ -42,51 +42,49 @@ describe('validateEnvironment', () => {
     TRUST_PROXY_HOPS: '1',
   };
 
-  it.each(['development', 'test', 'production'])('requires exact recipients for external SMTP in %s', (NODE_ENV) => {
-    expect(() =>
-      validateEnvironment({
-        ...productionInfrastructure,
-        NODE_ENV,
-        SMTP_HOST: 'smtp.resend.com',
-        MAIL_ALLOWED_RECIPIENTS: undefined,
-        MAIL_ALLOWED_RECIPIENT_DOMAINS: 'acme.vn',
-      }),
-    ).toThrow('MAIL_ALLOWED_RECIPIENTS');
-  });
-
-  it.each(['localhost', 'LOCALHOST.', '127.0.0.1', '::1', '[::1]', 'mailpit', 'MAILPIT.'])(
-    'accepts unauthenticated local SMTP %s without an allowlist',
-    (SMTP_HOST) => {
-      expect(() => validateEnvironment({ ...OWN_SECRETS, SMTP_HOST })).not.toThrow();
+  it.each(['development', 'test', 'production'])(
+    'VD-9: accepts external/authenticated SMTP in %s without MAIL_ALLOWED_RECIPIENTS (MX validation replaces allowlist)',
+    (NODE_ENV) => {
+      expect(() =>
+        validateEnvironment({
+          ...productionInfrastructure,
+          NODE_ENV,
+          SMTP_HOST: 'smtp.resend.com',
+          SMTP_USER: 'resend',
+          SMTP_PASSWORD: 'relay-password',
+          MAIL_ALLOWED_RECIPIENTS: undefined,
+        }),
+      ).not.toThrow();
     },
   );
 
-  it.each(['127.0.0.2', 'localhost.evil.com', 'mailpit.evil.com', '[localhost]'])(
-    'requires exact recipients for nonlocal SMTP variant %s',
-    (SMTP_HOST) => {
-      expect(() => validateEnvironment({ ...OWN_SECRETS, SMTP_HOST })).toThrow('MAIL_ALLOWED_RECIPIENTS');
-    },
-  );
-
-  it.each([{ SMTP_USER: 'relay-user' }, { SMTP_PASSWORD: 'relay-password' }])(
-    'requires exact recipients for authenticated local SMTP (%j)',
-    (credentials) => {
-      expect(() => validateEnvironment({ ...OWN_SECRETS, SMTP_HOST: 'localhost', ...credentials })).toThrow(
-        'MAIL_ALLOWED_RECIPIENTS',
-      );
-    },
-  );
-
-  it('requires exact recipients in production even with a local host and domain list', () => {
+  it('VD-17: requires RESEND_API_KEY when MAIL_PROVIDER=resend and does not require SMTP_HOST or SMTP_TLS', () => {
     expect(() =>
       validateEnvironment({
         ...productionInfrastructure,
         NODE_ENV: 'production',
-        SMTP_HOST: 'localhost',
-        MAIL_ALLOWED_RECIPIENTS: '',
-        MAIL_ALLOWED_RECIPIENT_DOMAINS: 'acme.vn',
+        MAIL_PROVIDER: 'resend',
+        RESEND_API_KEY: '',
+        SMTP_HOST: undefined,
+        SMTP_TLS: 'false',
       }),
-    ).toThrow('MAIL_ALLOWED_RECIPIENTS');
+    ).toThrow('RESEND_API_KEY');
+
+    expect(() =>
+      validateEnvironment({
+        ...productionInfrastructure,
+        NODE_ENV: 'production',
+        MAIL_PROVIDER: 'resend',
+        RESEND_API_KEY: 're_prod_key_placeholder',
+        SMTP_HOST: undefined,
+        SMTP_TLS: 'false',
+        MAIL_ALLOWED_RECIPIENTS: undefined,
+      }),
+    ).not.toThrow();
+  });
+
+  it('VD-18: defaults MAIL_PROVIDER to smtp when unset', () => {
+    expect(validateEnvironment(OWN_SECRETS).MAIL_PROVIDER).toBe('smtp');
   });
 
   it.each(['not-an-address', 'finance@acme.vn,,it@acme.vn', ',', '*'])(

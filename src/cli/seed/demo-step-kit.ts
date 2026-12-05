@@ -42,6 +42,7 @@ export function person(ctx: DemoRunContext, code: string): DemoPerson {
 export function emailOf(ctx: DemoRunContext, code: string): string {
   if (code === 'NV-FIN1' && ctx.demoEmails?.finance) return ctx.demoEmails.finance;
   if (code === 'NV-ITA2' && ctx.demoEmails?.itAdmin) return ctx.demoEmails.itAdmin;
+  if (code === 'NV-CEO' && ctx.demoEmails?.spendingApprover) return ctx.demoEmails.spendingApprover;
   return `${person(ctx, code).email}@${ctx.fixture.emailDomain}`;
 }
 
