@@ -1,6 +1,6 @@
 # OVERNIGHT-DECISIONS-L2
 
-1. **Ruling (T2.2 repo split):** Kept paid-term selection (`lines`, `invoicedLater`) in `src/modules/catalog/subscription/subscription.repo.ts` (`listPaidTerms`) and derived `endsOn` in `src/modules/catalog/subscription/period/subscription-period.service.ts` via shared `endsOnOfSubscriptionLines` (`catalog/public/subscription-line-price.policy.ts`), rather than creating a separate `subscription-paid-term.repo.ts`.
+1. **Ruling (T2.2 repo split):** Kept paid-term selection (`lines`, `invoicedLater`) in `src/modules/catalog/subscription/subscription.repo.ts` (`listPaidTerms`) and derived `endsOn` in `src/modules/catalog/subscription/period/subscription-period.service.ts` via shared `endsOnOfSubscriptionLines` (`src/core/subscription-line-ends.ts`, see D-1 in `OVERNIGHT-DECISIONS-MERGE.md`), rather than creating a separate `subscription-paid-term.repo.ts`.
    - **Why:** Avoids adding a constructor parameter to `SubscriptionPeriodService` (which would break `test/support/subscription-period-service-harness.ts`, outside L2's owned files) and avoids modifying `catalog.module.ts`.
    - **Reversal:** Extract into a dedicated `@Injectable()` repo in `CatalogModule` if `subscription.repo.ts` grows.
 2. **Ruling (T2.1 `periodStates` on renewed subscriptions):** Used existing `SubscriptionPeriodApi.getPurchaseFacts` + `linesOfSubscriptions` inside `periodStates` so subscriptions that already have a successor (`renewedBy !== null`) are still evaluated accurately (SPEC S1.3) without adding a new API method.
