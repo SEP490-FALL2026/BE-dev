@@ -81,7 +81,7 @@ Giá quy đổi theo **tỷ giá cố định 25.000 đ/USD** từ giá niêm y�
 
 ## 5. Ngân sách
 
-Cost Center nào cũng có phiên bản `APPROVED` của năm hiện hành (Y), trần năm 6,0 tỷ, dự phòng kho 300 triệu:
+Cost Center nào cũng có phiên bản `APPROVED` của năm hiện hành (Y), trần năm 190 triệu, dự phòng kho 33 triệu (kho "sắp hết" ~90 %); kỳ Y+1 trần 364 triệu, dự phòng kho 29 triệu (~8 % Trần):
 
 | Năm                                                    | Cost Center | Đề xuất / phiên bản                                                                          | Số liệu (đo 01/12/2026)                                                                                      |
 | ------------------------------------------------------ | ----------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |

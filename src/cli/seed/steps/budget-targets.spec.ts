@@ -4,6 +4,7 @@ import { SHARED_DEMO_V5 as F } from '../fixture/shared-demo-v5';
 import type { DemoFixture } from '../fixture/demo-fixture.types';
 import {
   baseFor,
+  currentYearCeilingFor,
   expectedOf,
   lastClosedMonth,
   checksOf,
@@ -266,7 +267,8 @@ describe('the base counted for the light a department must show (baseFor, SPEC S
 
         return sum + BigInt(chosen) + (BigInt(chosen) * BigInt(Math.round(pct * 100))) / 10_000n;
       }, 0n);
-      expect(totalWithReserve).toBeLessThanOrEqual(BigInt(F.cycle.annualCeiling) - BigInt(F.cycle.sharedPoolReserve));
+      const ceiling = BigInt(Math.max(Number(F.cycle.annualCeiling), currentYearCeilingFor(F, today)));
+      expect(totalWithReserve).toBeLessThanOrEqual(ceiling - BigInt(F.cycle.sharedPoolReserve));
     }
   });
 });

@@ -1,9 +1,37 @@
+import { SHARED_DEMO_V5 } from './shared-demo-v5';
 import { SHARED_DEMO_V5_FINANCE as F } from './shared-demo-v5/finance';
+import {
+  baseFor,
+  DEFAULT_RESERVE_PERCENT,
+  nextYearProposedAmount,
+  tightPlanFor,
+} from '../steps/budget-targets';
 
 describe('shared dataset v5: the budget (SEED-TABLE §2, §3.9)', () => {
-  it('has the annual ceiling 6,0 tỷ and the warehouse reserve 300 triệu on the cycle of the year', () => {
-    expect(F.cycle.annualCeiling).toBe('6000000000');
-    expect(F.cycle.sharedPoolReserve).toBe('300000000');
+  it('VD-12: sets realistic annualCeiling and sharedPoolReserve for D0 and Y+1 (1.15x rounded up to million)', () => {
+    const today = '2026-12-05';
+    const allocatedD0 = F.budgets.reduce((sum, entry) => {
+      const tight = tightPlanFor(SHARED_DEMO_V5, entry.department, today);
+      const base = tight?.base ?? baseFor(SHARED_DEMO_V5, entry.department, today)?.base ?? Number(entry.base);
+      const pct = tight?.reservePercent ?? entry.reserve?.percent ?? DEFAULT_RESERVE_PERCENT;
+      return sum + base + Math.round((base * pct) / 100);
+    }, 0);
+    const d0Ceiling = Number(F.cycle.annualCeiling);
+    const d0Reserve = Number(F.cycle.sharedPoolReserve);
+    expect(d0Ceiling).toBeGreaterThanOrEqual(allocatedD0 + d0Reserve);
+    expect(d0Ceiling).toBeLessThanOrEqual((allocatedD0 + d0Reserve) * 1.2);
+    expect(d0Reserve).toBeLessThanOrEqual(d0Ceiling * 0.25);
+
+    const allocatedY1 = F.nextYear.reduce((sum, entry) => {
+      const base = nextYearProposedAmount(SHARED_DEMO_V5, entry.department);
+      const pct = F.budgets.find((b) => b.department === entry.department)?.reserve?.percent ?? DEFAULT_RESERVE_PERCENT;
+      return sum + base + Math.round((base * pct) / 100);
+    }, 0);
+    const y1Ceiling = Number(F.nextCycle.annualCeiling);
+    const y1Reserve = Number(F.nextCycle.sharedPoolReserve);
+    expect(y1Ceiling).toBeGreaterThanOrEqual(allocatedY1 + y1Reserve);
+    expect(y1Ceiling).toBeLessThanOrEqual((allocatedY1 + y1Reserve) * 1.2);
+    expect(y1Reserve).toBeLessThanOrEqual(y1Ceiling * 0.1);
   });
 
   it('gives one approved budget of the year per cost centre, with the amounts of SEED-TABLE §2', () => {

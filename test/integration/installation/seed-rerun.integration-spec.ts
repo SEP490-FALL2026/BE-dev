@@ -623,6 +623,46 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       expect(Math.abs(diff)).toBeLessThanOrEqual(spent * 0.05);
     });
 
+    it('VD-12: keeps realistic annual ceilings (<= 1.2x allocated + sharedPoolReserve) and D0 shared pool near-exhausted [85%-95%]', async () => {
+      for (const targetYear of [year, year + 1]) {
+        const { rows: cycles } = await ctx.sql.query<{
+          annual_ceiling_minor: string;
+          shared_pool_reserve_minor: string;
+        }>(
+          `SELECT annual_ceiling_minor::text, shared_pool_reserve_minor::text
+             FROM budget_cycles
+            WHERE year = $1`,
+          [targetYear],
+        );
+        expect(cycles).toHaveLength(1);
+        const ceiling = Number(cycles[0].annual_ceiling_minor);
+        const poolReserve = Number(cycles[0].shared_pool_reserve_minor);
+
+        const { rows: alloc } = await ctx.sql.query<{ allocated_minor: string }>(
+          `SELECT COALESCE(SUM(base_minor + reserve_minor), 0)::text AS allocated_minor
+             FROM budget_versions
+            WHERE year = $1`,
+          [targetYear],
+        );
+        const allocated = Number(alloc[0].allocated_minor);
+        expect(ceiling).toBeGreaterThanOrEqual(allocated + poolReserve);
+        expect(ceiling).toBeLessThanOrEqual((allocated + poolReserve) * 1.2);
+
+        if (targetYear === year + 1) {
+          expect(poolReserve).toBeLessThanOrEqual(ceiling * 0.1);
+        } else {
+          expect(poolReserve).toBeLessThanOrEqual(ceiling * 0.25);
+          const summary = await getJson<{ sharedPoolUnallocated: { amount: string } | null }>(
+            `/budgets/summary?year=${targetYear}`,
+          );
+          const poolSpent = Number(summary.sharedPoolUnallocated?.amount ?? 0);
+          const ratio = poolSpent / poolReserve;
+          expect(ratio).toBeGreaterThanOrEqual(0.85);
+          expect(ratio).toBeLessThanOrEqual(0.95);
+        }
+      }
+    });
+
     it('VD-4 & VD-5: renders Vietnamese VAT PDF text layer matching DB figures for CONFIRMED/SUBMITTED invoices, INV-01=12 and INV-08=5', async () => {
       const { rows } = await ctx.sql.query<{
         number: string;

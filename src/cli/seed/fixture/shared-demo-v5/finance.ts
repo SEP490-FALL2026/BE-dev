@@ -21,15 +21,15 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
   // trả `NO_PROFILE` với số thuế ước tính bằng 0 (Owner 03/12/2026, thay một phần `QĐ-60b`); kiểm tra ngân sách và khoản cam kết vẫn theo giá chưa thuế (`QĐ-97d`); Finance ghi dòng thuế theo chứng từ khi xác nhận hóa đơn.
   taxProfiles: [],
   cycle: {
-    annualCeiling: '6000000000',
-    sharedPoolReserve: '300000000',
+    annualCeiling: '190000000',
+    sharedPoolReserve: '33000000',
     submissionOffsetDays: 0,
     decisionOffsetDays: 10,
     open: true,
   },
   nextCycle: {
-    annualCeiling: '800000000',
-    sharedPoolReserve: '80000000',
+    annualCeiling: '364000000',
+    sharedPoolReserve: '29000000',
     submissionOffsetDays: 0,
     decisionOffsetDays: 45,
     open: true,
