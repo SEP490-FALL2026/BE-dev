@@ -1,10 +1,15 @@
 import { as, listAll, summarize, tag } from '../demo-step-kit';
-import { dayOffset } from '../demo-dates';
+import { addMonths, dayOffset } from '../demo-dates';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
-import type { DemoContract, DemoInvoice } from '../fixture/demo-fixture.types';
-import { subscriptionMonthlyPriceOf, subscriptionPrimaryPlan } from './catalog.steps';
+import type { DemoContract, DemoInvoice, DemoSubscription } from '../fixture/demo-fixture.types';
+import {
+  purchasedQuantityOf,
+  subscriptionMonthlyPriceOf,
+  subscriptionPrimaryPlan,
+  subscriptionStartDate,
+} from './catalog.steps';
 import { readPageOf } from './invoice-reading-kit';
-import { contractPdf, invoicePdf } from './pdf-builders';
+import { contractPdf, invoicePdf, type InvoiceLineItem } from './pdf-builders';
 import { uploadDocument } from './file-kit';
 import { financePerson, money } from './finance-kit';
 
@@ -30,9 +35,6 @@ const planOf = (ctx: DemoRunContext, planKey: string) =>
   ctx.fixture.applications.flatMap((application) => application.plans).find((plan) => plan.key === planKey);
 const vendorNameOf = (ctx: DemoRunContext, applicationKey: string) =>
   ctx.fixture.applications.find((application) => application.key === applicationKey)?.vendorName ?? applicationKey;
-const vendorOfPlan = (ctx: DemoRunContext, planKey: string) =>
-  ctx.fixture.applications.find((application) => application.plans.some((plan) => plan.key === planKey))?.vendorName ??
-  planKey;
 
 export function contractBody(ctx: DemoRunContext, spec: DemoContract) {
   return {
@@ -144,27 +146,57 @@ function responsibleOfInvoice(ctx: DemoRunContext, spec: DemoInvoice): string {
   return itAdmin;
 }
 
-function invoiceLink(ctx: DemoRunContext, spec: DemoInvoice) {
+function invoiceLink(ctx: DemoRunContext, spec: DemoInvoice, subscriptionLineIds?: readonly string[]) {
   if (spec.lot) return { licenseLotId: ctx.ids.lots.get(spec.lot) };
   if (spec.request) return { requestId: ctx.ids.requests.get(spec.request) };
 
-  return { subscriptionId: ctx.ids.subscriptions.get(spec.subscription!) };
+  return {
+    subscriptionId: ctx.ids.subscriptions.get(spec.subscription!),
+    ...(subscriptionLineIds && subscriptionLineIds.length > 0 ? { subscriptionLineIds: [...subscriptionLineIds] } : {}),
+  };
 }
 
-/**
- * Every invoice is for the month of the seed. An invoice of a request for a month before its grant carries the flag `OUTSIDE_TERM` (the plan of
- * the request starts the month it was granted), and the people of the dataset are placed from the day of the seed (D-9), so a past month has
- * no service to bill.
- */
-const invoiceMonth = (ctx: DemoRunContext): string => ctx.today.slice(0, 7);
+/** Calendar month (`YYYY-MM`) of an invoice, shifted by `serviceMonthOffset` from D0's month. */
+const invoiceMonth = (ctx: DemoRunContext, offset = 0): string =>
+  offset === 0 ? ctx.today.slice(0, 7) : addMonths(`${ctx.today.slice(0, 7)}-01`, offset).slice(0, 7);
+
+/** Total net amount and per-line PDF items for a multi-line subscription (e.g. Claude Team Standard + Premium). */
+function multiLineBreakdown(
+  ctx: DemoRunContext,
+  sub: DemoSubscription,
+  period: string,
+): { quantity: number; netAmount: bigint; unitPrice: bigint; items: InvoiceLineItem[] } | null {
+  if (!sub.lines || sub.lines.length < 2) return null;
+  const app = ctx.fixture.applications.find((a) => a.plans.some((p) => p.key === sub.lines![0].plan));
+  let quantity = 0;
+  let netAmount = 0n;
+  const items: InvoiceLineItem[] = sub.lines.map((line) => {
+    const qty = line.quantity ?? 1;
+    const price = BigInt(line.monthlyUnitPrice.amount);
+    const amount = price * BigInt(qty);
+    const planName = app?.plans.find((p) => p.key === line.plan)?.name ?? line.plan;
+    quantity += qty;
+    netAmount += amount;
+    return {
+      description: `${app?.name ?? sub.key} — ${planName}`,
+      period,
+      quantity: qty,
+      unitPrice: price.toString(),
+      amount: amount.toString(),
+    };
+  });
+
+  return { quantity, netAmount, unitPrice: BigInt(sub.lines[0].monthlyUnitPrice.amount), items };
+}
 
 function invoiceFields(ctx: DemoRunContext, spec: DemoInvoice, documentId: string) {
+  const period = invoiceMonth(ctx, spec.serviceMonthOffset ?? 0);
   if (spec.exchange) {
     const netVnd = Math.round(Number(spec.exchange.netOriginalAmount) * Number(spec.exchange.rate));
     return {
       vendorInvoiceNumber: spec.number,
       issuedOn: ctx.today,
-      servicePeriodMonth: invoiceMonth(ctx),
+      servicePeriodMonth: period,
       quantity: spec.quantity,
       unitPriceOriginal: { amount: spec.exchange.unitPriceAmount, currency: spec.exchange.currency },
       netAmount: money(String(netVnd)),
@@ -181,46 +213,61 @@ function invoiceFields(ctx: DemoRunContext, spec: DemoInvoice, documentId: strin
       documentIds: [documentId],
     };
   }
-  const price = unitPriceOfInvoice(ctx, spec);
+  const sub = spec.subscription ? subscriptionOf(ctx, spec.subscription) : undefined;
+  const multi = sub ? multiLineBreakdown(ctx, sub, period) : null;
+  const price = multi ? multi.unitPrice : unitPriceOfInvoice(ctx, spec);
+  const net = multi ? multi.netAmount : price * BigInt(spec.quantity);
 
   return {
     vendorInvoiceNumber: spec.number,
     issuedOn: ctx.today,
-    servicePeriodMonth: invoiceMonth(ctx),
-    quantity: spec.quantity,
+    servicePeriodMonth: period,
+    quantity: multi ? multi.quantity : spec.quantity,
     unitPriceOriginal: { amount: price.toString(), currency: 'VND' },
-    netAmount: money((price * BigInt(spec.quantity)).toString()),
+    netAmount: money(net.toString()),
     ...(spec.nonDeductibleTaxAmount ? { nonDeductibleTax: money(spec.nonDeductibleTaxAmount) } : {}),
     paymentSource: 'COMPANY_CARD',
     documentIds: [documentId],
   };
 }
 
-export function invoiceBody(ctx: DemoRunContext, spec: DemoInvoice, documentId: string) {
-  return { link: invoiceLink(ctx, spec), ...invoiceFields(ctx, spec, documentId) };
+export function invoiceBody(
+  ctx: DemoRunContext,
+  spec: DemoInvoice,
+  documentId: string,
+  subscriptionLineIds?: readonly string[],
+) {
+  return { link: invoiceLink(ctx, spec, subscriptionLineIds), ...invoiceFields(ctx, spec, documentId) };
 }
 
-/** The PDF of the invoice: the figures IT enters, or the page the simulated reader reads, with the marker of what it finds. */
+/** The PDF of the invoice: a full Vietnamese VAT invoice from the fictitious reseller matching DB figures. */
 async function invoiceDocument(ctx: DemoRunContext, admin: string, spec: DemoInvoice): Promise<string> {
   const fields = invoiceFields(ctx, spec, '');
   const planKey = planKeyOfInvoice(ctx, spec);
-  const vendorName = vendorOfPlan(ctx, planKey);
+  const app = ctx.fixture.applications.find((a) => a.plans.some((p) => p.key === planKey));
+  const plan = planOf(ctx, planKey);
+  const vendorName = app?.vendorName ?? planKey;
+  const productName = app && plan ? `${app.name} — ${plan.name}` : vendorName;
+  const sub = spec.subscription ? subscriptionOf(ctx, spec.subscription) : undefined;
+  const multi = sub ? multiLineBreakdown(ctx, sub, fields.servicePeriodMonth) : null;
   const page = spec.reading
     ? readPageOf(spec.reading, {
         number: spec.number,
         vendor: vendorName,
-        plan: planOf(ctx, planKey)?.name ?? planKey,
+        plan: plan?.name ?? planKey,
         today: ctx.today,
       })
     : null;
   const pdf = await invoicePdf({
     vendorInvoiceNumber: spec.number,
     vendorName,
+    productName,
     issuedOn: fields.issuedOn,
     servicePeriodMonth: fields.servicePeriodMonth,
-    quantity: spec.quantity,
+    quantity: fields.quantity,
     unitPrice: fields.unitPriceOriginal.amount,
     netAmount: fields.netAmount.amount,
+    ...(multi ? { items: multi.items } : {}),
     ...(page ? { marker: page.marker, pageRows: page.rows } : {}),
   });
 
@@ -268,6 +315,80 @@ async function readInvoice(
   throw new Error(`The reading of ${spec.number} ended ${status}, not ${expected}`);
 }
 
+async function subscriptionLineIdsOf(
+  ctx: DemoRunContext,
+  admin: string,
+  subKey: string,
+): Promise<string[] | undefined> {
+  const sub = subscriptionOf(ctx, subKey);
+  if (!sub.lines || sub.lines.length < 2) return undefined;
+  const subId = ctx.ids.subscriptions.get(subKey);
+  if (!subId) return undefined;
+  const detail = await ctx.api.call<{ lines?: Array<{ id: string }> }>(admin, 'GET', `/subscriptions/${subId}`);
+  const ids = detail.lines?.map((l) => l.id) ?? [];
+
+  return ids.length > 0 ? ids : undefined;
+}
+
+async function confirmInvoice(ctx: DemoRunContext, finance: string, invoiceId: string): Promise<void> {
+  const challenge = await ctx.api.call<{ challengeId: string; statement: { version: string } }>(
+    finance,
+    'POST',
+    `/purchase-invoices/${invoiceId}/confirmation-challenges`,
+  );
+  if (!ctx.accounts.readSigningCode) {
+    throw new Error('DemoAccountsPort.readSigningCode is required to sign purchase invoices.');
+  }
+  const code = await ctx.accounts.readSigningCode(challenge.challengeId);
+  await ctx.api.call(finance, 'POST', `/purchase-invoices/${invoiceId}/confirmation`, {
+    challengeId: challenge.challengeId,
+    code,
+    statementAccepted: true,
+    statementVersion: challenge.statement.version,
+  });
+}
+
+async function closeDiscrepancyIfNeeded(
+  ctx: DemoRunContext,
+  finance: string,
+  invoiceId: string,
+  spec: NonNullable<DemoInvoice['closeDiscrepancy']>,
+): Promise<void> {
+  const cases = await listAll<{ id: string; purchaseInvoice?: { id: string }; state: string }>(
+    ctx,
+    finance,
+    '/invoice-discrepancies?state=OPEN',
+  );
+  const found = cases.find((c) => c.purchaseInvoice?.id === invoiceId);
+  if (!found) return;
+  await ctx.api.call(finance, 'POST', `/invoice-discrepancies/${found.id}/closure`, {
+    outcome: spec.outcome,
+    reason: spec.reason,
+    differenceAmount: money('0'),
+  });
+}
+
+async function createInvoiceRow(
+  ctx: DemoRunContext,
+  admin: string,
+  spec: DemoInvoice,
+  rows: InvoiceRow[],
+): Promise<InvoiceRow> {
+  const existing = rows.find((candidate) => candidate.vendorInvoiceNumber === spec.number);
+  if (existing) return existing;
+  const documentId = await invoiceDocument(ctx, admin, spec);
+  await readInvoice(ctx, admin, spec, documentId);
+  const lineIds = spec.subscription ? await subscriptionLineIdsOf(ctx, admin, spec.subscription) : undefined;
+  const created = await ctx.api.call<InvoiceRow>(
+    admin,
+    'POST',
+    '/purchase-invoices',
+    invoiceBody(ctx, spec, documentId, lineIds),
+  );
+  rows.push(created);
+  return created;
+}
+
 async function oneInvoice(
   ctx: DemoRunContext,
   finance: string,
@@ -276,34 +397,20 @@ async function oneInvoice(
 ): Promise<Result> {
   const label = `${spec.number} → ${spec.target}`;
   const move = invoiceMove(spec, rows);
-  if (move === 'present' || move === 'conflict') return { status: move, label };
+  if (move === 'present' || move === 'conflict') {
+    const existing =
+      move === 'present' && spec.closeDiscrepancy ? rows.find((c) => c.vendorInvoiceNumber === spec.number) : undefined;
+    if (existing && spec.closeDiscrepancy)
+      await closeDiscrepancyIfNeeded(ctx, finance, existing.id, spec.closeDiscrepancy);
+    return { status: move, label };
+  }
   if (ctx.mode === 'plan') return { status: 'planned', label };
   const admin = await as(ctx, responsibleOfInvoice(ctx, spec));
-  let row = rows.find((candidate) => candidate.vendorInvoiceNumber === spec.number);
-  if (!row) {
-    const documentId = await invoiceDocument(ctx, admin, spec);
-    await readInvoice(ctx, admin, spec, documentId);
-    row = await ctx.api.call<InvoiceRow>(admin, 'POST', '/purchase-invoices', invoiceBody(ctx, spec, documentId));
-    rows.push(row);
-  }
+  const row = await createInvoiceRow(ctx, admin, spec, rows);
   if (spec.target === 'CONFIRMED') {
-    const challenge = await ctx.api.call<{ challengeId: string; statement: { version: string } }>(
-      finance,
-      'POST',
-      `/purchase-invoices/${row.id}/confirmation-challenges`,
-    );
-    if (!ctx.accounts.readSigningCode) {
-      throw new Error('DemoAccountsPort.readSigningCode is required to sign purchase invoices.');
-    }
-    const code = await ctx.accounts.readSigningCode(challenge.challengeId);
-    await ctx.api.call(finance, 'POST', `/purchase-invoices/${row.id}/confirmation`, {
-      challengeId: challenge.challengeId,
-      code,
-      statementAccepted: true,
-      statementVersion: challenge.statement.version,
-    });
-  }
-  if (spec.target === 'RETURNED' && row.state === 'SUBMITTED') {
+    await confirmInvoice(ctx, finance, row.id);
+    if (spec.closeDiscrepancy) await closeDiscrepancyIfNeeded(ctx, finance, row.id, spec.closeDiscrepancy);
+  } else if (spec.target === 'RETURNED' && row.state === 'SUBMITTED') {
     await ctx.api.call(finance, 'POST', `/purchase-invoices/${row.id}/return`, {
       reason: `${tag(ctx, spec.number)} Hóa đơn thiếu mã số thuế của nhà cung cấp; nộp lại bản đúng.`,
     });
@@ -311,16 +418,44 @@ async function oneInvoice(
   return { status: 'done', label };
 }
 
+/**
+ * Builds historical CONFIRMED monthly invoices so company spend matches ended shared-pool unallocated cost
+ * within <= 5% (VD-3), while leaving P3/P2 open for `demo.invoice-period-tasks` (GitHub, Jira) and staying well under the 20-OTP/hr cap.
+ */
+function historicalInvoiceSpecs(ctx: DemoRunContext): DemoInvoice[] {
+  const currentMonth = ctx.today.slice(0, 7);
+  const specs: DemoInvoice[] = [];
+  const targets: ReadonlyArray<{ subKey: string; offset: number }> = [
+    { subKey: 'github', offset: -1 },
+    { subKey: 'chatgpt', offset: -2 },
+  ];
+  for (const { subKey, offset } of targets) {
+    const sub = ctx.fixture.subscriptions.find((candidate) => candidate.key === subKey);
+    if (!sub || sub.billingCycle !== 'MONTHLY') continue;
+    const month = invoiceMonth(ctx, offset);
+    if (month < subscriptionStartDate(ctx, sub).slice(0, 7) || month >= currentMonth) continue;
+    specs.push({
+      number: `W10-HIST-${sub.key.toUpperCase()}-${month.replace('-', '')}`,
+      subscription: sub.key,
+      quantity: purchasedQuantityOf(ctx, sub),
+      serviceMonthOffset: offset,
+      target: 'CONFIRMED',
+    });
+  }
+  return specs;
+}
+
 async function invoices(ctx: DemoRunContext): Promise<StepOutcome> {
   const finance = await as(ctx, financePerson(ctx));
   const rows = await listAll<InvoiceRow>(ctx, finance, '/purchase-invoices');
   const results: Result[] = [];
-  for (const spec of ctx.fixture.invoices) results.push(await oneInvoice(ctx, finance, spec, rows));
+  const allSpecs = [...ctx.fixture.invoices, ...historicalInvoiceSpecs(ctx)];
+  for (const spec of allSpecs) results.push(await oneInvoice(ctx, finance, spec, rows));
   return summarize(results);
 }
 
 const DEMO_MANUAL_RATES: readonly { currency: string; rate: string }[] = [
-  { currency: 'USD', rate: '26350' },
+  { currency: 'USD', rate: '25000' },
   { currency: 'EUR', rate: '28100' },
   { currency: 'AUD', rate: '17200' },
   { currency: 'JPY', rate: '175' },

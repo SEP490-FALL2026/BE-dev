@@ -161,6 +161,13 @@ export function nextYearBaselineAmount(fixture: Basis, department: string): numb
   return monthly * 12;
 }
 
+/** Baseline seats annual cost plus a reserve buffer (default 10%), rounded up to whole thousands of dong (VD-2). */
+export function nextYearProposedAmount(fixture: Basis, department: string, bufferPercent = 10): number {
+  const base = nextYearBaselineAmount(fixture, department);
+
+  return roundUpTo(Math.round((base * (100 + bufferPercent)) / 100), 1_000);
+}
+
 /** The states of a request that hold its cost for the year, and those that wait for the decision on it. */
 const HELD_TARGETS: ReadonlySet<string> = new Set(['COMPLETED', 'AWAITING_EXECUTION', 'EXECUTING']);
 const WAITING_TARGETS: ReadonlySet<string> = new Set([
@@ -534,11 +541,11 @@ function satisfies(checks: readonly Check[], room: number, reserve: number): boo
   return true;
 }
 
-/** The sizes of the room (base left after the seats) worth trying: from the smallest the checks need to what all of them add up to, in steps of 5.000 dong. */
+/** The sizes of the room (base left after the seats) worth trying, largest first so remaining reserve stays wide enough for cap-blocked checks (H2). */
 function candidateRooms(checks: readonly Check[]): number[] {
   const total = checks.reduce((sum, check) => sum + Math.max(0, check.cost), 0);
   const rooms: number[] = [];
-  for (let room = MIN_BASE; room <= total + 1_000_000; room += 5_000) rooms.push(room);
+  for (let room = Math.floor((total + 1_000_000) / 5_000) * 5_000; room >= MIN_BASE; room -= 5_000) rooms.push(room);
 
   return rooms;
 }

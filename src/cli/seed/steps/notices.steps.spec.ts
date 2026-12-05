@@ -7,12 +7,14 @@ const ctx = { fixture, today: '2026-11-18' } as unknown as DemoRunContext;
 const spec = (key: string) => fixture.notices.find((notice) => notice.key === key)!;
 
 describe('personnel notices', () => {
-  it('sends two notices that wait, one linked to the transfer already recorded, and one rejected', () => {
+  it('sends two notices that wait, two linked to recorded events, and two rejected', () => {
     expect(fixture.notices.map(({ key, sender, employee, handling }) => [key, sender, employee, handling])).toEqual([
       ['N01', 'NV-ENGH', 'NV-ENG5', undefined],
       ['N02', 'NV-DESH', 'NV-DES4', 'LINK'],
       ['N03', 'NV-DESH', 'NV-DES3', 'REJECT'],
       ['N04', 'NV-DESH', 'NV-DES2', undefined],
+      ['N05', 'NV-FINH', 'NV-FIN2', 'LINK'],
+      ['N06', 'NV-ENGH', 'NV-ENG2', 'REJECT'],
     ]);
   });
   it('leaves the extra departure notice pending with a date relative to the seed day', () => {

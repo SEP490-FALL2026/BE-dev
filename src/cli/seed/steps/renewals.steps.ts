@@ -49,9 +49,11 @@ export function renewalBody(
   adjustment: Adjustment,
   spec: DemoRenewal & Pick<DemoSubscription, 'billingCycle' | 'unitPrice' | 'lines'>,
   planIds?: ReadonlyMap<string, string>,
+  nextStartDate?: string,
 ) {
   const problem = adjustmentProblem(adjustment);
   if (problem) throw new Error(problem);
+  const start = nextStartDate ?? adjustment.renewalOn;
   return {
     subscriptionId: adjustment.subscriptionId,
     choice: adjustment.suggestedChoice,
@@ -70,9 +72,9 @@ export function renewalBody(
               monthlyUnitPrice: lineMonthlyPrice(line, spec, planIds),
             })),
             billingCycle: 'ANNUAL',
-            startDate: adjustment.renewalOn,
-            endDate: dayOffset(adjustment.renewalOn, 364),
-            renewalDate: dayOffset(adjustment.renewalOn, 365),
+            startDate: start,
+            endDate: dayOffset(start, 364),
+            renewalDate: dayOffset(start, 365),
             autoRenew: true,
             allowsMidTermReduction: false,
           },
@@ -131,7 +133,7 @@ async function renewals(ctx: DemoRunContext): Promise<StepOutcome> {
 export const RENEWAL_STEPS: readonly DemoStep[] = [
   {
     key: 'renewals.adjustments',
-    title: 'SBF-20: kết quả điều chỉnh Adobe và Zoom đã ghi',
+    title: 'SBF-20: kết quả điều chỉnh gia hạn thuê bao đã ghi (GitHub, Canva)',
     needs: ['catalog.baseline-close', 'ghost.decisions'],
     run: renewals,
   },

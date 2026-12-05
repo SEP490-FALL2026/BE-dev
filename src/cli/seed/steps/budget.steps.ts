@@ -8,7 +8,7 @@ import {
   DEFAULT_RESERVE_PERCENT,
   baseFor,
   lastClosedMonth,
-  nextYearBaselineAmount,
+  nextYearProposedAmount,
   tightBaseFor,
   tightPlanFor,
 } from './budget-targets';
@@ -33,8 +33,8 @@ interface YearPlanEntry {
   base: string;
   note?: string;
   reserve?: { percent: number; reason: string };
-  /** The year of the department ends at an approved version, or (the next year) at the proposal that waits for Finance. */
-  stage: 'APPROVED' | 'PROPOSAL_SUBMITTED';
+  /** Target state for the department's year budget. */
+  stage: 'APPROVED' | 'PROPOSAL_SUBMITTED' | 'DRAFT' | 'SENT' | 'CHANGES_REQUESTED';
   doneDetail: string;
   labelSuffix?: string;
 }
@@ -109,6 +109,17 @@ async function approve(ctx: DemoRunContext, versionId: string) {
   });
 }
 
+/** The spending approver returns a sent version so Finance revises it (`CHANGES_REQUESTED`). */
+async function returnVersion(ctx: DemoRunContext, versionId: string, label: string) {
+  const approver = await as(ctx, ctx.fixture.approvalRoles.SPENDING_APPROVER);
+
+  return ctx.api.call(approver, 'POST', `/budget-versions/${versionId}/decision`, {
+    decision: 'RETURN',
+    reason: `${tag(ctx, label)} Đề nghị bổ sung chi tiết phân bổ dự phòng 10% trước khi phê duyệt.`,
+    checklist: await yesChecklist(ctx, approver, '4.7'),
+  });
+}
+
 /** Finance issues an approved version with the code of its mail (budget-review-v2 R5): it is the current budget from this moment. */
 async function issue(ctx: DemoRunContext, versionId: string) {
   if (!ctx.accounts.readConfirmationCode) {
@@ -139,7 +150,8 @@ async function issue(ctx: DemoRunContext, versionId: string) {
 async function baselineTurn(ctx: DemoRunContext, finance: string, plan: YearPlanEntry, year: number): Promise<Move> {
   const costCenterId = ctx.ids.costCenters.get(plan.department) ?? '';
   const version = await latestVersion(ctx, finance, costCenterId, year);
-  if (version) return versionTurn(ctx, { finance, label: `${plan.department}-${year}` }, version, plan.stage);
+  if (version)
+    return versionTurn(ctx, { finance, label: `${plan.department}-${year}`, plan, year }, version, plan.stage);
 
   return act(ctx, 'Finance lập phiên bản từ baseline', () =>
     ctx.api.call(finance, 'POST', '/budget-versions', {
@@ -175,18 +187,36 @@ async function prepareTurn(ctx: DemoRunContext, finance: string, plan: YearPlanE
   );
 }
 
-/** The next move of a version that exists, towards `stage`. */
-async function versionTurn(
+async function changesRequestedTurn(
   ctx: DemoRunContext,
   by: { finance: string; label: string },
   version: Row,
-  stage: YearPlanEntry['stage'],
 ): Promise<Move> {
   if (version.state === 'DRAFT') {
     return act(ctx, 'Finance gửi phiên bản', () => sendVersion(ctx, by.finance, version.id, by.label));
   }
-  if (version.state === 'SENT' && stage === 'APPROVED') {
-    return act(ctx, 'Người duyệt chi duyệt phiên bản', () => approve(ctx, version.id));
+  if (version.state === 'SENT') {
+    return act(ctx, 'Người duyệt chi trả về phiên bản', () => returnVersion(ctx, version.id, by.label));
+  }
+  return { done: version.state === 'CHANGES_REQUESTED', action: null };
+}
+
+/** The next move of a version that exists, towards `stage`. */
+async function versionTurn(
+  ctx: DemoRunContext,
+  by: { finance: string; label: string; plan: YearPlanEntry; year: number },
+  version: Row,
+  stage: YearPlanEntry['stage'],
+): Promise<Move> {
+  if (stage === 'DRAFT') return { done: version.state === 'DRAFT', action: null };
+  if (stage === 'CHANGES_REQUESTED') return changesRequestedTurn(ctx, by, version);
+  if (version.state === 'DRAFT') {
+    return act(ctx, 'Finance gửi phiên bản', () => sendVersion(ctx, by.finance, version.id, by.label));
+  }
+  if (version.state === 'SENT') {
+    return stage === 'SENT'
+      ? { done: true, action: null }
+      : act(ctx, 'Người duyệt chi duyệt phiên bản', () => approve(ctx, version.id));
   }
   // A move of its own, so that a run that stopped between the decision and the issuing still gets there.
   if (version.state === 'APPROVED_AWAITING_ISSUE' && stage === 'APPROVED') {
@@ -194,7 +224,7 @@ async function versionTurn(
   }
   const reached = stage === 'PROPOSAL_SUBMITTED' || version.state === 'APPROVED';
 
-  return reached ? { done: true, action: null } : { done: false, action: null };
+  return { done: reached, action: null };
 }
 
 /** Advances an entry once phase 1/2 have handled proposal, draft creation, and locked-window version submission. */
@@ -202,7 +232,7 @@ async function turn(ctx: DemoRunContext, finance: string, plan: YearPlanEntry, y
   const costCenterId = ctx.ids.costCenters.get(plan.department) ?? '';
   const version = await latestVersion(ctx, finance, costCenterId, year);
   const label = `${plan.department}-${year}`;
-  if (version) return versionTurn(ctx, { finance, label }, version, plan.stage);
+  if (version) return versionTurn(ctx, { finance, label, plan, year }, version, plan.stage);
 
   return prepareTurn(ctx, finance, plan, year);
 }
@@ -233,7 +263,7 @@ async function collectDrafts(
   const versions = await listAll<Row>(ctx, finance, `/budget-versions?year=${year}`);
   const drafts: { entry: YearPlanEntry; versionId: string }[] = [];
   for (const entry of entries) {
-    if (STOPS_AT_PROPOSAL.has(entry.stage)) continue;
+    if (STOPS_AT_DRAFT.has(entry.stage)) continue;
     const ccId = ctx.ids.costCenters.get(entry.department) ?? '';
     const latest = versions
       .filter((row) => row.costCenter.id === ccId)
@@ -282,6 +312,7 @@ async function headlessResult(
 }
 
 const STOPS_AT_PROPOSAL: ReadonlySet<YearPlanEntry['stage']> = new Set(['PROPOSAL_SUBMITTED']);
+const STOPS_AT_DRAFT: ReadonlySet<YearPlanEntry['stage']> = new Set(['PROPOSAL_SUBMITTED', 'DRAFT']);
 
 async function runYearPlans(ctx: DemoRunContext, year: number, entries: readonly YearPlanEntry[]): Promise<Result[]> {
   const finance = await as(ctx, financePerson(ctx));
@@ -397,9 +428,9 @@ async function currentYear(ctx: DemoRunContext): Promise<StepOutcome> {
 async function nextYear(ctx: DemoRunContext): Promise<StepOutcome> {
   const year = yearOf(ctx).year + 1;
   const entries: YearPlanEntry[] = ctx.fixture.nextYear.map((plan) => {
-    // A department that asks for what its baseline seats cost for a year: the amount of `BM-10` and the base of the version are that sum.
+    // Every department computes Y+1 from its baseline seats + reserve buffer (default 10%), never hardcoded (VD-2).
     const amount = plan.fromBaselineSeats
-      ? String(nextYearBaselineAmount(ctx.fixture, plan.department))
+      ? String(nextYearProposedAmount(ctx.fixture, plan.department, plan.reserveBufferPercent ?? 10))
       : plan.requestedAmount;
 
     return { ...plan, amount, base: plan.fromBaselineSeats ? amount : plan.base, doneDetail: plan.stage };

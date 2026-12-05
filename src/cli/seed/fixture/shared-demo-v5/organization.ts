@@ -48,39 +48,54 @@ const person = (
   email: string,
   department: string | null,
   account: DemoPerson['account'],
+  jobTitle: string,
+  hireDaysAgo: number,
   employmentType: DemoPerson['employmentType'] = 'STAFF',
-): DemoPerson => ({ code, fullName, email, department, employmentType, account });
+): DemoPerson => ({ code, fullName, email, department, employmentType, account, jobTitle, hireDaysAgo });
 
 const PEOPLE: DemoPerson[] = [
   // Finance, spending approval and the Finance person (FIN).
-  person('NV-CEO', 'Nguyễn Văn An', 'an.nguyen', 'FIN', 'EMPLOYEE'),
-  person('NV-FINH', 'Phan Thị Ngọc', 'ngoc.phan', 'FIN', 'MANAGER'),
-  person('NV-FIN1', 'Trịnh Văn Phúc', 'phuc.trinh', 'FIN', 'FINANCE'),
-  person('NV-FIN2', 'Dương Thị Thảo', 'thao.duong', 'FIN', 'EMPLOYEE'),
+  person('NV-CEO', 'Nguyễn Văn An', 'an.nguyen', 'FIN', 'EMPLOYEE', 'Giám đốc điều hành', 1095),
+  person('NV-FINH', 'Phan Thị Ngọc', 'ngoc.phan', 'FIN', 'MANAGER', 'Trưởng phòng Tài chính - Kế toán', 980),
+  person('NV-FIN1', 'Trịnh Văn Phúc', 'phuc.trinh', 'FIN', 'FINANCE', 'Chuyên viên Tài chính', 760),
+  person('NV-FIN2', 'Dương Thị Thảo', 'thao.duong', 'FIN', 'EMPLOYEE', 'Kế toán tổng hợp', 540),
   // Engineering: the group of requests and the abrupt leaving (ENG4 has seats and open requests).
-  person('NV-ENGH', 'Lê Minh Cường', 'cuong.le', 'ENG', 'MANAGER'),
-  person('NV-ENG1', 'Phạm Thu Dung', 'dung.pham', 'ENG', 'EMPLOYEE'),
-  person('NV-ENG2', 'Hoàng Văn Em', 'em.hoang', 'ENG', 'EMPLOYEE'),
-  person('NV-ENG3', 'Vũ Thị Giang', 'giang.vu', 'ENG', 'EMPLOYEE'),
-  person('NV-ENG4', 'Lương Hoàng Phi', 'phi.luong', 'ENG', 'EMPLOYEE'),
-  { ...person('NV-ENG5', 'Phạm Anh Tuấn', 'tuan.pham', 'ENG', 'EMPLOYEE'), lockedInDemo: true },
+  person('NV-ENGH', 'Lê Minh Cường', 'cuong.le', 'ENG', 'MANAGER', 'Trưởng phòng Kỹ thuật', 1020),
+  person('NV-ENG1', 'Phạm Thu Dung', 'dung.pham', 'ENG', 'EMPLOYEE', 'Kỹ sư phần mềm cao cấp', 820),
+  person('NV-ENG2', 'Hoàng Văn Em', 'em.hoang', 'ENG', 'EMPLOYEE', 'Kỹ sư Backend', 690),
+  person('NV-ENG3', 'Vũ Thị Giang', 'giang.vu', 'ENG', 'EMPLOYEE', 'Kỹ sư Kiểm thử tự động', 485),
+  person('NV-ENG4', 'Lương Hoàng Phi', 'phi.luong', 'ENG', 'EMPLOYEE', 'Kỹ sư DevOps', 610),
+  {
+    ...person('NV-ENG5', 'Phạm Anh Tuấn', 'tuan.pham', 'ENG', 'EMPLOYEE', 'Kỹ sư Frontend', 430),
+    lockedInDemo: true,
+  },
   // Leaves suddenly (BLOCK_NOW) the day of the seed and nobody has handled it: rights K2 (Google Workspace) and K1 (ChatGPT Plus, R51), a machine, an open Request (R52).
-  person('NV-ENG6', 'Đặng Minh Hải', 'hai.dang', 'ENG', 'EMPLOYEE'),
+  person('NV-ENG6', 'Đặng Minh Hải', 'hai.dang', 'ENG', 'EMPLOYEE', 'Kỹ sư dữ liệu', 310),
   // Design: budget tight, usage data for MF-5.
-  person('NV-DESH', 'Bùi Ngọc Khánh', 'khanh.bui', 'DES', 'MANAGER'),
-  person('NV-DES1', 'Đỗ Thị Lan', 'lan.do', 'DES', 'EMPLOYEE'),
-  person('NV-DES2', 'Ngô Văn Mạnh', 'manh.ngo', 'DES', 'EMPLOYEE'),
-  person('NV-DES3', 'Trương Thị Hoa', 'hoa.truong', 'DES', 'EMPLOYEE'),
+  person('NV-DESH', 'Bùi Ngọc Khánh', 'khanh.bui', 'DES', 'MANAGER', 'Trưởng phòng Thiết kế', 910),
+  person('NV-DES1', 'Đỗ Thị Lan', 'lan.do', 'DES', 'EMPLOYEE', 'Chuyên viên Thiết kế UI/UX', 725),
+  person('NV-DES2', 'Ngô Văn Mạnh', 'manh.ngo', 'DES', 'EMPLOYEE', 'Chuyên viên Thiết kế đồ họa', 575),
+  person('NV-DES3', 'Trương Thị Hoa', 'hoa.truong', 'DES', 'EMPLOYEE', 'Chuyên viên Thiết kế sản phẩm', 395),
   // Transfer DES -> FIN effective tomorrow (MF-3), no Request open; the account is not activated yet (SEED-TABLE §1, §3.8).
   // NV-DES4 has no account (the invitation is the one in accountStates.invited), so the email is never used as a login.
-  { ...person('NV-DES4', 'Nguyễn Anh Khôi', 'khoi.nguyen', 'DES', null) },
-  // Transfer ITO -> ENG effective today (MF-3): the start of his placement is moved a day back so that today is after it (`placedDaysAgo`); he keeps a Slack and a
-  // Canva seat (the first is in the software list of ENG, the second is not) and has a Request open in ITO (R53), closed by the system when the transfer takes effect.
-  { ...person('NV-ITO1', 'Hồ Thị Yến', 'yen.ho', 'ITO', 'EMPLOYEE'), placedDaysAgo: 1 },
+  { ...person('NV-DES4', 'Nguyễn Anh Khôi', 'khoi.nguyen', 'DES', null, 'Chuyên viên Phân tích thiết kế', 240) },
+  // Transfer ITO -> ENG effective today (MF-3): the start of his placement is moved a day back so that today is after it (`placedDaysAgo`); he keeps a
+  // Canva seat outside the software list of ENG and has a Request open in ITO (R53), closed by the system when the transfer takes effect.
+  {
+    ...person('NV-ITO1', 'Hồ Thị Yến', 'yen.ho', 'ITO', 'EMPLOYEE', 'Chuyên viên Hỗ trợ kỹ thuật', 350),
+    placedDaysAgo: 1,
+  },
   // IT Admins: ITA1 for ENG, ITA2 for DES and FIN, ITA3 for ITO (leaving; handover in S3b2).
-  person('NV-ITA1', 'Lý Minh Quân', 'quan.ly', 'ITO', 'IT_ADMIN'),
-  person('NV-ITA2', 'Mai Thị Rạng', 'rang.mai', 'ITO', 'IT_ADMIN'),
-  person('NV-ITA3', 'Kim Văn Tú', 'tu.kim', 'ITO', 'IT_ADMIN'),
+  person('NV-ITA1', 'Lý Minh Quân', 'quan.ly', 'ITO', 'IT_ADMIN', 'Quản trị hệ thống cao cấp', 880),
+  person('NV-ITA2', 'Mai Thị Rạng', 'rang.mai', 'ITO', 'IT_ADMIN', 'Quản trị hệ thống & bản quyền', 640),
+  person('NV-ITA3', 'Kim Văn Tú', 'tu.kim', 'ITO', 'IT_ADMIN', 'Quản trị hạ tầng IT', 515),
+  // Additional staff for >= 2 EFFECTIVE transfers and >= 2 closed MF-2 departures (VD-8).
+  {
+    ...person('NV-ITO2', 'Trần Quang Huy', 'huy.tran', 'ITO', 'EMPLOYEE', 'Chuyên viên Hỗ trợ hạ tầng', 280),
+    placedDaysAgo: 1,
+  },
+  person('NV-ENG7', 'Võ Minh Khoa', 'khoa.vo', 'ENG', 'EMPLOYEE', 'Kỹ sư Hệ thống', 460),
+  person('NV-DES5', 'Lê Thị Thu Hà', 'ha.le', 'DES', 'EMPLOYEE', 'Chuyên viên Đồ họa 2D', 370),
 ];
 
 export const ORGANIZATION_V5: Pick<

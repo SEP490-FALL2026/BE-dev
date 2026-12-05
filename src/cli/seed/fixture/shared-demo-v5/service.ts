@@ -9,8 +9,8 @@ export const SERVICE_V5: Pick<DemoFixture, 'saasIssues' | 'returns' | 'renewals'
     {
       key: 'S01',
       reporter: 'NV-ENG1',
-      plan: 'slack-pro',
-      description: 'Không đăng nhập được Slack sau khi được cấp ghế: báo lời mời hết hạn.',
+      plan: 'claude-team-standard',
+      description: 'Không đăng nhập được workspace Claude Team sau khi được cấp ghế: báo lời mời hết hạn.',
       end: 'NEW',
     },
     {
@@ -45,22 +45,22 @@ export const SERVICE_V5: Pick<DemoFixture, 'saasIssues' | 'returns' | 'renewals'
     {
       key: 'S06',
       reporter: 'NV-DES2',
-      plan: 'slack-pro',
-      description: 'Không tải được lịch sử kênh Slack của dự án, IT đang kiểm tra quyền truy cập.',
+      plan: 'm365-business-standard',
+      description: 'Không đồng bộ được lịch Microsoft 365 trên máy tính, IT đang kiểm tra quyền truy cập.',
       end: 'IN_PROGRESS',
     },
     {
       key: 'S07',
       reporter: 'NV-ENG2',
-      plan: 'slack-pro',
-      description: 'Không nhận được thông báo ở kênh Slack của dự án, IT đã cấp lại lời mời và kiểm tra truy cập.',
+      plan: 'claude-team-standard',
+      description: 'Không thấy dự án dùng chung trong Claude Team, IT đã cấp lại lời mời và kiểm tra truy cập.',
       end: 'RESOLVED',
     },
     {
       key: 'S08',
       reporter: 'NV-ENG1',
-      plan: 'slack-pro',
-      description: 'Báo lại sự cố lời mời Slack hết hạn, trùng với phiếu đã gửi trước đó.',
+      plan: 'claude-team-standard',
+      description: 'Báo lại sự cố lời mời Claude Team hết hạn, trùng với phiếu đã gửi trước đó.',
       end: 'DUPLICATE',
       duplicateOf: 'S01',
     },
@@ -72,14 +72,20 @@ export const SERVICE_V5: Pick<DemoFixture, 'saasIssues' | 'returns' | 'renewals'
       end: 'DUPLICATE',
       duplicateOf: 'S02',
     },
+    {
+      key: 'S10',
+      reporter: 'NV-ENGH',
+      plan: 'github-team',
+      description: 'Chờ nhà cung cấp GitHub xử lý giới hạn bảo mật SAML cho kho mã nguồn mới.',
+      end: 'WAITING_PROVIDER',
+    },
   ],
-  // FIN2 returns his baseline Slack seat and IT has taken it away; ENG1 and ENG2 return the seats the Requests granted and IT has not yet.
   returns: [
     {
       key: 'T01',
       holder: 'NV-ENG1',
-      subscription: 'slack',
-      reason: 'Chuyển sang dùng kênh của dự án khác, không còn cần ghế Slack này.',
+      subscription: 'claude',
+      reason: 'Chuyển sang nhóm dự án khác, tạm không còn cần ghế Claude Team Standard này.',
       complete: false,
     },
     {
@@ -91,20 +97,35 @@ export const SERVICE_V5: Pick<DemoFixture, 'saasIssues' | 'returns' | 'renewals'
     },
     {
       key: 'T03',
-      holder: 'NV-FIN2',
-      subscription: 'slack',
-      reason: 'Sắp nghỉ việc, trả lại ghế Slack đang giữ.',
+      holder: 'NV-ITA3',
+      subscription: 'google-workspace',
+      reason: 'Chuyển sang dùng thống nhất Microsoft 365, hoàn trả ghế Google Workspace.',
+      complete: true,
+    },
+    {
+      key: 'T04',
+      holder: 'NV-ITA2',
+      subscription: 'canva',
+      reason: 'Hoàn tất bàn giao tài khoản thiết kế mẫu, trả lại ghế Canva cho kho.',
       complete: true,
     },
   ],
   renewals: [
     {
-      subscription: 'zoom',
+      subscription: 'github',
+      by: 'NV-ITA1',
+      outcome: 'VENDOR_REFUSED',
+      nextPeriod: false,
+      outcomeNote:
+        '[W8-SBF20-GITHUB] Nhà cung cấp chưa chấp thuận giảm ghế giữa kỳ cho kỳ thanh toán kế tiếp; IT trao đổi tiếp và báo Finance.',
+    },
+    {
+      subscription: 'canva',
       by: 'NV-ITA2',
       outcome: 'VENDOR_REFUSED',
       nextPeriod: false,
       outcomeNote:
-        '[W8-SBF20-ZOOM] Nhà cung cấp chưa chấp thuận gói theo tháng của kỳ tiếp theo; IT làm việc tiếp và báo Finance.',
+        '[W8-SBF20-CANVA] Nhà cung cấp yêu cầu giữ nguyên số ghế tối thiểu cho kỳ tiếp theo; IT đang trao đổi lại.',
     },
   ],
 };

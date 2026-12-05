@@ -49,32 +49,8 @@ const LIGHTS: DemoFixture = {
 };
 
 it('reads per-line monthly prices from lines[] when estimating requests on multi-line subscriptions (W3-28)', () => {
-  const plan = 'zoom-workplace-pro';
-  const withLines = {
-    ...F,
-    subscriptions: F.subscriptions.map((subscription) =>
-      subscription.plan === plan
-        ? {
-            ...subscription,
-            plan: undefined,
-            lines: [
-              { plan, monthlyUnitPrice: { amount: '500000', currency: 'VND' as const }, quantity: 1 },
-              { plan: 'zoom-premium', monthlyUnitPrice: { amount: '2500000', currency: 'VND' as const }, quantity: 1 },
-            ],
-          }
-        : subscription,
-    ),
-    applications: F.applications.map((application) =>
-      application.key === 'zoom'
-        ? {
-            ...application,
-            plans: [...application.plans, { ...application.plans[0], key: 'zoom-premium', name: 'Premium' }],
-          }
-        : application,
-    ),
-  };
   const request = (planKey: string) => ({
-    ...withLines,
+    ...F,
     requests: [
       {
         key: 'RM',
@@ -88,9 +64,9 @@ it('reads per-line monthly prices from lines[] when estimating requests on multi
     ],
   });
 
-  expect(expectedOf(request(plan), 'ITO', '2026-11-01').committed).toBe(500_000);
-  expect(expectedOf(request(plan), 'ITO', '2026-11-17').committed).toBe(1_000_000);
-  expect(expectedOf(request('zoom-premium'), 'ITO', '2026-11-01').committed).toBe(2_500_000);
+  expect(expectedOf(request('claude-team-standard'), 'ITO', '2026-11-01').committed).toBe(625_000);
+  expect(expectedOf(request('claude-team-standard'), 'ITO', '2026-11-17').committed).toBe(1_250_000);
+  expect(expectedOf(request('claude-team-premium'), 'ITO', '2026-11-01').committed).toBe(3_125_000);
 });
 
 const DAYS = ['2026-11-17', '2026-10-01', '2026-12-31'];
@@ -203,7 +179,7 @@ describe('the base counted for the light a department must show (baseFor, SPEC S
           key: 'RG',
           requester: 'NV-DESH',
           beneficiaries: ['NV-DES1', 'NV-DES2'],
-          plan: 'adobe-cc-all-apps',
+          plan: 'figma-professional',
           termMonths: 1,
           target: 'AWAITING_EXECUTION' as const,
           ...(rejectedLines ? { rejectedLines } : {}),
@@ -212,7 +188,7 @@ describe('the base counted for the light a department must show (baseFor, SPEC S
         },
       ],
     });
-    const price = 1_500_000;
+    const price = 500_000;
 
     expect(expectedOf(group(), 'DES', '2026-11-01').committed).toBe(price * 2);
     expect(expectedOf(group(['NV-DES2']), 'DES', '2026-11-01').committed).toBe(price);
@@ -322,9 +298,9 @@ describe('the budget of next year of a department that asks for its baseline sea
     expect(yearOfSeats(department)).toBeGreaterThan(0);
   });
 
-  it('is what the head of Finance asks for the next year, FIN only (the others keep the amount of the fixture, ITO sends none: it has no head)', () => {
+  it('computes Y+1 from baseline seats for all four departments (ENG, DES, FIN, ITO)', () => {
     const counted = F.nextYear.filter((entry) => entry.fromBaselineSeats).map((entry) => entry.department);
-    expect(counted).toEqual(['FIN']);
+    expect(counted).toEqual(['ENG', 'DES', 'FIN', 'ITO']);
   });
 
   it('is more than the price of the seats the department holds for the months left of the current year', () => {
@@ -355,11 +331,13 @@ describe('the days before the grant that go back, and the outcomes of the tight 
     }
   });
 
-  it('gives back the share of the days before the grant, rounded half up for each seat: 68.549 for DES on 02/12 (what the real seed measured)', () => {
-    // Figma 375.000, Canva 250.000, Adobe 1.500.000 a month, one day of 31.
-    expect(DES_COMPLETED.map((key) => releasedOnGrant(F, '2026-12-02', request(key)))).toEqual([12_097, 8_065, 48_387]);
+  it('gives back the share of the days before the grant, rounded half up for each seat: 52.419 for DES on 02/12', () => {
+    // Figma 500.000, Canva 625.000, Figma 500.000 a month, one day of 31.
+    expect(DES_COMPLETED.map((key) => releasedOnGrant(F, '2026-12-02', request(key)))).toEqual([
+      16_129, 20_161, 16_129,
+    ]);
     // The 31st: thirty days of 31.
-    expect(releasedOnGrant(F, '2026-12-31', request('R38'))).toBe(1_451_613);
+    expect(releasedOnGrant(F, '2026-12-31', request('R38'))).toBe(483_871);
   });
 
   it('gives back nothing for a request that is not granted yet, a plan that is not K2, or a refused line', () => {

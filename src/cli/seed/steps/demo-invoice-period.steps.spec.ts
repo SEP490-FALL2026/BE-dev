@@ -33,8 +33,7 @@ function makeContext(opts: {
   omitOpenInvoiceTask?: boolean;
 }) {
   const ids = emptyIds();
-  ids.subscriptions.set('canva', 'sub-canva');
-  ids.subscriptions.set('adobe', 'sub-adobe');
+  ids.subscriptions.set('github', 'sub-github');
   ids.subscriptions.set('jira', 'sub-jira');
 
   const createdAt = opts.createdAt ?? `${opts.today}T02:00:00.000Z`;
@@ -147,20 +146,18 @@ describe('demo.invoice-period-tasks (SPEC S7.4)', () => {
     expect(outcome.status).toBe('conflict');
   });
 
-  it('resumes cleanly after run 1 stopped right after Canva P3 without shifting P2/P1 (F-10)', async () => {
+  it('resumes cleanly after run 1 stopped right after GitHub P3 without shifting P2/P1 (F-10)', async () => {
     const missingPeriods = [
-      // Canva 2026-09 is already SUBMITTED so missing-periods only contains 2026-10 (P2) and 2026-11 (P1).
-      period('sub-canva', '2026-10-27', '2026-11-03'),
-      period('sub-canva', '2026-11-27', '2026-12-04'),
-      period('sub-adobe', '2026-09-27', '2026-10-02'),
-      period('sub-adobe', '2026-10-27', '2026-11-03'),
+      // GitHub 2026-09 is already SUBMITTED so missing-periods only contains 2026-10 (P2) and 2026-11 (P1).
+      period('sub-github', '2026-10-27', '2026-11-03'),
+      period('sub-github', '2026-11-27', '2026-12-04'),
       period('sub-jira', '2026-09-27', '2026-10-02'),
       period('sub-jira', '2026-10-27', '2026-11-03'),
     ];
     const { ctx, posts } = makeContext({
       today: '2026-12-07',
       createdAt: '2026-09-18T02:00:00.000Z',
-      existingInvoices: [{ id: 'inv-prior', state: 'SUBMITTED', vendorInvoiceNumber: 'W9-INV-CANVA-202609' }],
+      existingInvoices: [{ id: 'inv-prior', state: 'SUBMITTED', vendorInvoiceNumber: 'W9-INV-GITHUB-202609' }],
       missingPeriods,
     });
 
@@ -170,16 +167,14 @@ describe('demo.invoice-period-tasks (SPEC S7.4)', () => {
     const submitted = posts
       .filter((p) => p.path === '/purchase-invoices')
       .map((p) => (p.body as { vendorInvoiceNumber: string }).vendorInvoiceNumber);
-    expect(submitted).toEqual(['W9-INV-CANVA-202610', 'W9-INV-ADOBE-202609', 'W9-INV-JIRA-202609']);
-    expect(submitted).not.toContain('W9-INV-CANVA-202611');
+    expect(submitted).toEqual(['W9-INV-GITHUB-202610', 'W9-INV-JIRA-202609']);
+    expect(submitted).not.toContain('W9-INV-GITHUB-202611');
   });
 
-  it('backdates 3 subscriptions, opens 4 tasks, submits 4 invoices and returns Adobe P3 + Canva P2', async () => {
+  it('backdates 2 subscriptions, opens 3 tasks, submits 3 invoices and returns GitHub P2', async () => {
     const missingPeriods = [
-      period('sub-canva', '2026-09-27', '2026-10-02'),
-      period('sub-canva', '2026-10-27', '2026-11-03'),
-      period('sub-adobe', '2026-09-27', '2026-10-02'),
-      period('sub-adobe', '2026-10-27', '2026-11-03'),
+      period('sub-github', '2026-09-27', '2026-10-02'),
+      period('sub-github', '2026-10-27', '2026-11-03'),
       period('sub-jira', '2026-09-27', '2026-10-02'),
       period('sub-jira', '2026-10-27', '2026-11-03'),
     ];
@@ -191,28 +186,21 @@ describe('demo.invoice-period-tasks (SPEC S7.4)', () => {
     const outcome = await step.run(ctx);
 
     expect(outcome.status).toBe('done');
-    expect(backdateSubscription).toHaveBeenCalledTimes(3);
-    expect(backdateSubscription).toHaveBeenCalledWith('sub-canva', 80);
-    expect(backdateSubscription).toHaveBeenCalledWith('sub-adobe', 80);
+    expect(backdateSubscription).toHaveBeenCalledTimes(2);
+    expect(backdateSubscription).toHaveBeenCalledWith('sub-github', 80);
     expect(backdateSubscription).toHaveBeenCalledWith('sub-jira', 80);
-    expect(openInvoiceTask).toHaveBeenCalledTimes(4);
+    expect(openInvoiceTask).toHaveBeenCalledTimes(3);
     expect(openInvoiceTask).toHaveBeenCalledWith({
       subjectKind: 'SUBSCRIPTION',
-      subjectId: 'sub-canva',
+      subjectId: 'sub-github',
       paymentDate: '2026-09-27',
       dueOn: '2026-10-02',
     });
     expect(openInvoiceTask).toHaveBeenCalledWith({
       subjectKind: 'SUBSCRIPTION',
-      subjectId: 'sub-canva',
+      subjectId: 'sub-github',
       paymentDate: '2026-10-27',
       dueOn: '2026-11-03',
-    });
-    expect(openInvoiceTask).toHaveBeenCalledWith({
-      subjectKind: 'SUBSCRIPTION',
-      subjectId: 'sub-adobe',
-      paymentDate: '2026-09-27',
-      dueOn: '2026-10-02',
     });
     expect(openInvoiceTask).toHaveBeenCalledWith({
       subjectKind: 'SUBSCRIPTION',
@@ -223,22 +211,15 @@ describe('demo.invoice-period-tasks (SPEC S7.4)', () => {
     const submitted = posts
       .filter((p) => p.path === '/purchase-invoices')
       .map((p) => (p.body as { vendorInvoiceNumber: string }).vendorInvoiceNumber);
-    expect(submitted).toEqual([
-      'W9-INV-CANVA-202609',
-      'W9-INV-CANVA-202610',
-      'W9-INV-ADOBE-202609',
-      'W9-INV-JIRA-202609',
-    ]);
+    expect(submitted).toEqual(['W9-INV-GITHUB-202609', 'W9-INV-GITHUB-202610', 'W9-INV-JIRA-202609']);
     const returned = posts.filter((p) => p.path.endsWith('/return'));
-    expect(returned).toHaveLength(2);
+    expect(returned).toHaveLength(1);
   });
 
   it('continues without conflict when openInvoiceTask returns false (already opened by API sweep, N-5)', async () => {
     const missingPeriods = [
-      period('sub-canva', '2026-09-27', '2026-10-02'),
-      period('sub-canva', '2026-10-27', '2026-11-03'),
-      period('sub-adobe', '2026-09-27', '2026-10-02'),
-      period('sub-adobe', '2026-10-27', '2026-11-03'),
+      period('sub-github', '2026-09-27', '2026-10-02'),
+      period('sub-github', '2026-10-27', '2026-11-03'),
       period('sub-jira', '2026-09-27', '2026-10-02'),
       period('sub-jira', '2026-10-27', '2026-11-03'),
     ];
@@ -251,11 +232,11 @@ describe('demo.invoice-period-tasks (SPEC S7.4)', () => {
     const outcome = await step.run(ctx);
 
     expect(outcome.status).toBe('done');
-    expect(posts.filter((p) => p.path === '/purchase-invoices')).toHaveLength(4);
+    expect(posts.filter((p) => p.path === '/purchase-invoices')).toHaveLength(3);
   });
 
   it('returns partial detail without error when D0=2027-02-15 has fewer than 2 periods before D0 month (Q-9)', async () => {
-    const missingPeriods = [period('sub-canva', '2027-01-07', '2027-01-14')];
+    const missingPeriods = [period('sub-github', '2027-01-07', '2027-01-14')];
     const { ctx } = makeContext({
       today: '2027-02-15',
       missingPeriods,
@@ -281,15 +262,14 @@ describe('demo.invoice-period-tasks (SPEC S7.4)', () => {
     expect(posts).toHaveLength(0);
   });
 
-  it('returns present and makes zero writes on rerun when already backdated and 4 invoices exist', async () => {
+  it('returns present and makes zero writes on rerun when already backdated and 3 invoices exist', async () => {
     const { ctx, posts, backdateSubscription, openInvoiceTask } = makeContext({
       today: '2026-12-07',
       createdAt: '2026-09-18T02:00:00.000Z',
       existingInvoices: [
-        { id: 'i1', state: 'SUBMITTED', vendorInvoiceNumber: 'W9-INV-CANVA-202609' },
-        { id: 'i2', state: 'RETURNED', vendorInvoiceNumber: 'W9-INV-CANVA-202610' },
-        { id: 'i3', state: 'RETURNED', vendorInvoiceNumber: 'W9-INV-ADOBE-202609' },
-        { id: 'i4', state: 'SUBMITTED', vendorInvoiceNumber: 'W9-INV-JIRA-202609' },
+        { id: 'i1', state: 'SUBMITTED', vendorInvoiceNumber: 'W9-INV-GITHUB-202609' },
+        { id: 'i2', state: 'RETURNED', vendorInvoiceNumber: 'W9-INV-GITHUB-202610' },
+        { id: 'i3', state: 'SUBMITTED', vendorInvoiceNumber: 'W9-INV-JIRA-202609' },
       ],
     });
 

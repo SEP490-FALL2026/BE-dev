@@ -35,7 +35,6 @@ describe('the key stores of the lots of K4 licenses (W2-25, W3-24)', () => {
     expect(body('m365-office-stock')).toMatchObject({ maxActivations: 30 });
     expect(body('m365-office-stock')).not.toHaveProperty('initialActivationsUsed');
     expect((body('m365-office-stock').keys as string[]).length).toBe(8);
-    // The Visio store stays empty on purpose: its Request waits for IT to enter the keys.
     expect(calls.some((entry) => entry.path.includes('lot-m365-visio-stock'))).toBe(false);
     expect(calls.every((entry) => entry.method === 'POST' && !('subscriptionId' in (entry.body as object)))).toBe(true);
   });

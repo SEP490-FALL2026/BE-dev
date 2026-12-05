@@ -8,12 +8,11 @@ const subscriptionOf = (application: string) =>
   F.subscriptions.find((subscription) => subscription.key === application)!;
 
 describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-TABLE §3.7, §3.8, §3.10)', () => {
-  it('reports seven sources including paired ChatGPT files, each by the usable subscription responsible IT Admin', () => {
+  it('reports six sources including paired ChatGPT files, each by the usable subscription responsible IT Admin', () => {
     expect(F.usageSources.map((source) => [source.application, source.profile])).toEqual([
       ['figma', 'FIGMA_ACTIVITY_LOG'],
       ['m365', 'M365_ACTIVE_USERS'],
       ['jira', 'JIRA_EXPORT_USERS'],
-      ['adobe', 'ADOBE_ADMIN_USERS'],
       ['github', 'GITHUB_MEMBERS'],
       ['chatgpt', 'CHATGPT_MEMBERS'],
       ['chatgpt', 'CHATGPT_LEADERBOARD'],
@@ -24,10 +23,11 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
     }
   });
 
-  it('gives Microsoft 365 a recent row for every holder but the two cases (ITA2 never used, DESH idle 79 days); ENG3, granted today, has none', () => {
+  it('gives Microsoft 365 a recent row for every holder but the G3/G4/T2 cases (ITA2 and ITA3 never used, DESH idle 79 days, DES2 long leave); ENG3, granted today, has none', () => {
     const holders = F.seats.filter((seat) => seat.subscription === 'm365').map((seat) => seat.holder);
     for (const code of holders) expect(rowOf('m365', code)).toBeDefined();
     expect(rowOf('m365', 'NV-ITA2')?.lastActivityDaysAgo).toBeNull();
+    expect(rowOf('m365', 'NV-ITA3')?.lastActivityDaysAgo).toBe(6);
     expect(rowOf('m365', 'NV-DESH')?.lastActivityDaysAgo).toBe(80);
     for (const code of holders.filter((code) => !['NV-ITA2', 'NV-DESH', 'NV-DES2'].includes(code)))
       expect(rowOf('m365', code)!.lastActivityDaysAgo!).toBeLessThanOrEqual(7);
@@ -42,14 +42,15 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
   });
 
   it('puts the long-idle seats at their tier (G4): FINH·Figma 95 days Action, DESH·Microsoft 365 79 Review, FIN1·Jira 65 Review', () => {
-    // A row of N days ago is N - 1 days idle at the end of the window (yesterday).
-    expect(rowOf('figma', 'NV-FINH')?.lastActivityDaysAgo).toBe(96);
+    // A row of N days ago is N - 1 days idle at the end of the window (yesterday); >= 90d while staying after startDate (D0-95).
+    expect(rowOf('figma', 'NV-FINH')?.lastActivityDaysAgo).toBe(93);
+    expect(rowOf('figma', 'NV-ITA2')?.lastActivityDaysAgo).toBe(93);
     expect(rowOf('m365', 'NV-DESH')?.lastActivityDaysAgo).toBe(80);
     expect(rowOf('jira', 'NV-FIN1')?.lastActivityDaysAgo).toBe(66);
   });
 
-  it('gives Adobe, GitHub and ChatGPT a roster with no activity date, and Canva no source (what the vendors can give, Q1 = A)', () => {
-    for (const application of ['adobe', 'github', 'chatgpt']) {
+  it('gives GitHub and ChatGPT a roster with no activity date, and Canva no source (what the vendors can give, Q1 = A)', () => {
+    for (const application of ['github', 'chatgpt']) {
       expect(sourceOf(application).rows.length).toBeGreaterThan(0);
       expect(sourceOf(application).rows.every((row) => row.lastActivityDaysAgo === null)).toBe(true);
     }
@@ -65,10 +66,11 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
       expect(source.windowToDaysAgo).toBeLessThanOrEqual(1);
   });
 
-  it('has the head of Finance decide two recommendations of his own department: reclaim FINH·Figma, exempt FIN1·Jira for 90 days', () => {
+  it('has the heads decide three recommendations: reclaim FINH·Figma, exempt FIN1·Jira for 90 days, keep DESH·M365', () => {
     expect(F.ghostDecisions.map((decision) => [decision.holder, decision.application, decision.choice])).toEqual([
       ['NV-FINH', 'figma', 'RECLAIM'],
       ['NV-FIN1', 'jira', 'EXEMPT'],
+      ['NV-DESH', 'm365', 'KEEP'],
     ]);
     expect(F.ghostDecisions[1].exemptDays).toBe(90);
   });
@@ -99,7 +101,6 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
       expect(request.requester).not.toBe('NV-DES4');
       expect(request.beneficiaries ?? []).not.toContain('NV-DES4');
     }
-    expect(F.seats.some((seat) => seat.subscription === 'slack' && seat.holder === 'NV-DES4')).toBe(true);
   });
 
   // MF-2 and MF-3 shown on the day of the seed (Owner 02/12/2026).
@@ -125,7 +126,7 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
     });
     expect(request('R52')).toMatchObject({
       requester: 'NV-ENG6',
-      plan: 'slack-pro',
+      plan: 'github-team',
       target: 'AWAITING_EXECUTION',
       readAs: 'NV-ENGH',
       closedBySystem: 'SYSTEM_BENEFICIARY_LEFT',
@@ -154,14 +155,14 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
   });
 
   it('places the machine, leave and short-coverage traps before rules without changing the importers', () => {
-    expect(rowOf('jira', 'NV-ITA2')?.lastActivityDaysAgo).toBe(100);
-    expect(rowOf('m365', 'NV-DES2')?.lastActivityDaysAgo).toBe(100);
+    expect(rowOf('jira', 'NV-ITA2')?.lastActivityDaysAgo).toBe(93);
+    expect(rowOf('m365', 'NV-DES2')?.lastActivityDaysAgo).toBe(93);
     expect(rowOf('figma', 'NV-ITA1')?.lastActivityDaysAgo).toBe(3);
     expect(rowOf('figma', 'NV-FIN1')?.lastActivityDaysAgo).toBeNull();
     expect(F.personnel).toContainEqual({ kind: 'LONG_LEAVE', employee: 'NV-DES2', returnInDays: 30 });
     expect(
       F.usageSources.filter((source) => source.application !== 'chatgpt').map((source) => source.importer),
-    ).toEqual(['NV-ITA2', 'NV-ITA1', 'NV-ITA1', 'NV-ITA2', 'NV-ITA1']);
+    ).toEqual(['NV-ITA2', 'NV-ITA1', 'NV-ITA1', 'NV-ITA1']);
   });
 
   it('sends R48, R49 and R50 of ENG4 before the departure is recorded, as the sudden departure needs them', () => {

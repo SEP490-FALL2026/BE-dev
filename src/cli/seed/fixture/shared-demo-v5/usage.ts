@@ -65,9 +65,9 @@ const SOURCES: DemoUsageSource[] = [
       'NV-ITA2',
       'Xem hoặc sửa tệp thiết kế trong nhật ký hoạt động. Giả định: nhật ký là nhật ký đầy đủ của workspace trong cửa sổ, người không có sự kiện nào trong cửa sổ là không hoạt động; đăng nhập không tính là hoạt động.',
       [
-        row('NV-FINH', 96),
+        row('NV-FINH', 93),
         row('NV-ENG4', 4),
-        row('NV-ITA2', 2),
+        row('NV-ITA2', 93),
         row('NV-FIN1', null),
         row('NV-ITA1', 3),
         // The identity of the Spending Approver in the report is one nobody could tie to the company: he has no row of his own.
@@ -92,7 +92,7 @@ const SOURCES: DemoUsageSource[] = [
         row('NV-CEO', 2),
         row('NV-ITA3', 6),
         row('NV-DESH', 80),
-        row('NV-DES2', 100),
+        row('NV-DES2', 93),
       ],
     ),
     profile: 'M365_ACTIVE_USERS',
@@ -108,23 +108,12 @@ const SOURCES: DemoUsageSource[] = [
         row('NV-ITA1', 1),
         row('NV-ENGH', 3),
         row('NV-FIN1', 66),
-        row('NV-ITA2', 100),
+        row('NV-ITA2', 93),
         never('NV-ENG5'),
         row('NV-ENG2', null),
       ],
     ),
     profile: 'JIRA_EXPORT_USERS',
-  },
-  {
-    ...source(
-      'adobe',
-      'adobe',
-      '[W8] Adobe — danh sách người dùng (Admin Console)',
-      'NV-ITA2',
-      'Có tên trong Admin Console (chỉ danh sách thành viên).',
-      [row('NV-ITA2', null), row('NV-DESH', null), row('NV-DES3', null)],
-    ),
-    profile: 'ADOBE_ADMIN_USERS',
   },
   {
     ...source(
@@ -183,6 +172,12 @@ const PERSONNEL: DemoPersonnelEvent[] = [
   { kind: 'TRANSFER', employee: 'NV-ITO1', toDepartment: 'ENG', effectiveInDays: 0 },
   // Transfer DES -> FIN effective tomorrow, the earliest day a person placed today can move (SEED-TABLE §3.8); he has no open Request.
   { kind: 'TRANSFER', employee: 'NV-DES4', toDepartment: 'FIN', effectiveInDays: 1 },
+  // Second PENDING transfer (ENG -> DES in 5 days) and second EFFECTIVE transfer (ITO -> ENG today) for VD-8.
+  { kind: 'TRANSFER', employee: 'NV-ENG3', toDepartment: 'DES', effectiveInDays: 5 },
+  { kind: 'TRANSFER', employee: 'NV-ITO2', toDepartment: 'ENG', effectiveInDays: 0 },
+  // Two closed MF-2 departures (BLOCK_NOW + account-lock + mailbox-lock -> closedAt set by system) for VD-8.
+  { kind: 'OFFBOARDING', employee: 'NV-ENG7', closeAfterBlock: true },
+  { kind: 'OFFBOARDING', employee: 'NV-DES5', closeAfterBlock: true },
 ];
 
 export const USAGE_V5: Pick<DemoFixture, 'usageSources' | 'ghostDecisions' | 'personnel' | 'abruptDeparture'> = {
@@ -202,6 +197,12 @@ export const USAGE_V5: Pick<DemoFixture, 'usageSources' | 'ghostDecisions' | 'pe
       choice: 'EXEMPT',
       reason: 'Theo dõi công việc đối soát theo mùa, sẽ dùng lại khi chốt quyết toán cuối năm.',
       exemptDays: 90,
+    },
+    {
+      holder: 'NV-DESH',
+      application: 'm365',
+      choice: 'KEEP',
+      reason: 'Trưởng phòng Thiết kế vẫn cần hộp thư công ty cho công việc phê duyệt định kỳ.',
     },
   ],
   personnel: PERSONNEL,

@@ -68,7 +68,8 @@ export function employeeBodyOf(ctx: DemoRunContext, person: DemoPerson): Record<
     fullName: person.fullName,
     workEmail: emailOf(ctx, person.code),
     employmentType: person.employmentType,
-    hireDate: dayOffset(ctx.today, -HIRE_DAYS_AGO),
+    hireDate: dayOffset(ctx.today, -(person.hireDaysAgo ?? HIRE_DAYS_AGO)),
+    ...(person.jobTitle ? { jobTitle: person.jobTitle } : {}),
     ...(person.department === null ? {} : { departmentCode: person.department }),
     ...(person.contractEndInDays === undefined
       ? {}

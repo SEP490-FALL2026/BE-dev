@@ -53,30 +53,30 @@ Email = `<phần đầu>@saoviet.example`. Một vai mỗi tài khoản. Email g
 | NV-ITA2 | Mai Thị Rạng      | `rang.mai@`                                | IT_ADMIN                            | ITO             | IT phụ trách DES, FIN; thuê bao Figma, Canva, Adobe, Zoom; thẩm định phần mềm mới                                                                                                                                                                                               |
 | NV-ITA3 | Kim Văn Tú        | `tu.kim@`                                  | IT_ADMIN                            | ITO             | IT phụ trách ITO; **nghỉ việc ngày làm việc thứ 3**; chủ Google Workspace; bàn giao IT                                                                                                                                                                                          |
 
-## 4. Danh mục: 10 ứng dụng SaaS, 13 gói, 10 thuê bao, 2 lô, 1 ứng dụng đã ngừng
+## 4. Danh mục: 8 ứng dụng có thuê bao (cộng 1 công cụ bộ thu thập, 1 ứng dụng đã ngừng), 14 gói hoạt động, 8 thuê bao, 2 lô kho
 
-Giá VND/ghế/tháng, làm tròn từ giá niêm yết công khai (không phải báo giá). Thuê bao đều **theo tháng**, bắt đầu 01/01 năm hiện hành, kết thúc không sớm hơn `max(30/12, D0+45)` (đo: 15/01/2027), ngày thanh toán D0+20 (Zoom D0+5, là thuê bao duy nhất đã tới điểm điều chỉnh để ghi kết quả SBF-20). "Giữ" là số ghế đã cấp lúc seed xong (ghế nền + Request đã cấp), đo 01/12/2026.
+Giá quy đổi theo **tỷ giá cố định 25.000 đ/USD** từ giá niêm yết công khai (kỳ tháng, làm tròn nghìn đồng; mục không tra được nguồn chính hãng ghi "giá tham khảo"). Đã **bỏ hoàn toàn Slack, Zoom, Adobe**; thêm **Claude Team** (1 workspace, 1 thuê bao **2 dòng Standard / Premium** khác giá; vẫn giữ `Claude Code` K1 cho bộ thu thập). Thuê bao tháng bắt đầu từ đầu tháng quanh `D0 − 95` (vd `2026-09-01` khi `D0 = 2026-12-05`, kẹp tối thiểu `01/01`), kết thúc không sớm hơn `max(30/12, D0+45)`.
 
-| Ứng dụng · Gói                              | Mã  | Kiểu                           | Giá                             | Mua | Giữ                  | IT phụ trách | Nhóm chức năng       |
-| ------------------------------------------- | --- | ------------------------------ | ------------------------------- | --- | -------------------- | ------------ | -------------------- |
-| Microsoft 365 · Business Standard           | P01 | K2                             | 320.000                         | 12  | 9                    | ITA1         | Văn phòng & cộng tác |
-| Microsoft 365 · Office Home & Business 2024 | P02 | K4 `DEVICE_KEY`                | lô STOCK 8 × 3.500.000          | 8   | 4 khóa chạy trên máy | ITA1         | Văn phòng            |
-| Microsoft 365 · Visio Standard 2024         | P03 | K4 `ACCOUNT`                   | lô STOCK 3 × 2.900.000          | 3   | 0 (kho khóa trống)   | ITA1         | Văn phòng            |
-| Google Workspace · Business Standard        | P04 | K2                             | 360.000                         | 10  | 7                    | ITA3         | Văn phòng            |
-| Slack · Pro                                 | P05 | K2                             | 220.000                         | 10  | 8                    | ITA1         | Liên lạc             |
-| Zoom · Workplace Pro                        | P06 | K2                             | 400.000                         | 6   | 6 (**kho hết ghế**)  | ITA2         | Liên lạc             |
-| Figma · Professional                        | P07 | K2 `MEMBERS`, xuất hóa đơn sau | 375.000                         | 8   | 6                    | ITA2         | Thiết kế & sáng tạo  |
-| Canva · Teams                               | P08 | K2                             | 250.000                         | 6   | 5                    | ITA2         | Thiết kế & sáng tạo  |
-| GitHub · Team                               | P09 | K2                             | 100.000                         | 8   | 5                    | ITA1         | Lập trình & kỹ thuật |
-| Adobe · Creative Cloud for teams (All Apps) | P10 | K2                             | 1.500.000                       | 4   | 3                    | ITA2         | Thiết kế & sáng tạo  |
-| Jira · Standard                             | P11 | K2                             | 190.000                         | 8   | 6                    | ITA1         | Lập trình & kỹ thuật |
-| ChatGPT · Team                              | P12 | K2                             | 625.000                         | 3   | 1                    | ITA1         | Trợ lý AI            |
-| ChatGPT · Plus                              | P13 | K1 (cá nhân, không thuê bao)   | tham chiếu 500.000, xin 3 tháng | —   | 2 (ENG4, ENG6)       | —            | Trợ lý AI            |
+| Ứng dụng · Gói | Kiểu | Giá niêm yết (USD/tháng) | Giá seed (VND/ghế/tháng) | Mua | IT phụ trách | Nguồn giá |
+| --- | --- | --- | ---: | ---: | --- | --- |
+| Microsoft 365 · Business Standard | K2 | $16,80 (tháng) | 420.000 | 12 | ITA1 | https://www.microsoft.com/en-us/microsoft-365/business/compare-all-microsoft-365-business-products |
+| Microsoft 365 · Office Home & Business 2024 | K4 `DEVICE_KEY` | — | 3.500.000 (lô 8) | 8 | ITA1 | giá tham khảo |
+| Microsoft 365 · Visio Standard 2024 | K4 `ACCOUNT` | — | 2.900.000 (lô 3) | 3 | ITA1 | giá tham khảo |
+| Google Workspace · Business Standard | K2 | $16,80 (tháng) | 420.000 | 10 | ITA3 | https://workspace.google.com/pricing |
+| Figma · Professional (Full seat) | K2 `MEMBERS` | $20,00 (tháng) | 500.000 | 8 | ITA2 | https://www.figma.com/pricing/ |
+| Canva · Teams / Business | K2 | $25,00 (tháng) | 625.000 | 6 | ITA2 | https://www.canva.com/pricing/ |
+| GitHub · Team | K2 | $4,00 (tháng) | 100.000 | 8 | ITA1 | https://github.com/pricing |
+| Jira · Standard | K2 | $9,70 (tháng) | 243.000 | 8 | ITA1 | https://www.atlassian.com/software/jira/pricing |
+| ChatGPT · Business | K2 | $25,00 (tháng) | 625.000 | 5 | ITA1 | https://openai.com/chatgpt/pricing/ |
+| ChatGPT · Plus | K1 | $20,00 (tháng) | 500.000 | — | — | https://openai.com/chatgpt/pricing/ |
+| Claude · Team Standard | K2 (dòng 1) | $25,00 (tháng) | 625.000 | 4 | ITA1 | https://www.anthropic.com/pricing |
+| Claude · Team Premium | K2 (dòng 2) | $125,00 (tháng) | 3.125.000 | 2 | ITA1 | https://www.anthropic.com/pricing |
+| Claude · Claude Code | K1 (bộ thu thập) | $20,00 (tháng) | 500.000 | — | — | giá tham khảo |
+| Google Antigravity · Google AI Pro | K1 (bộ thu thập) | $19,99 (tháng) | 500.000 | — | — | giá tham khảo |
 
-- **Ứng dụng đã ngừng dùng** (ngoài 10): Skype for Business (một gói K2, không thuê bao, không ghế), IT đã `retire` (`catalog.retirement`).
-- **Không seed phần mềm nội bộ** (Owner 02/12): đã bỏ Cổng Nhân sự Nội bộ (P14, K5); R27, R28, R50 chuyển sang gói SaaS (D-47).
-- Ghế nền theo thuê bao (`seats.ts`): M365 8, GWS 5, Slack 5, Zoom 6, Figma 5, Canva 3, GitHub 4, Adobe 2, Jira 4, ChatGPT 1. Mọi ghế nền cấp lùi 130 ngày (lùi 5 ngày cho FIN1·Figma, bẫy "ghế mới").
-- Hồ sơ admin ở nhà cung cấp (hai IT Admin) có cho mọi gói K2; Zoom cố ý **không có email công ty chủ workspace** (cờ `ownerAccountEmailMissing`).
+- **Hóa đơn GTGT giả định:** Mọi PDF hóa đơn do nhà phân phối giả định **Công ty TNHH Giải pháp Phần mềm Nova Việt (Nhà phân phối giả định — dữ liệu demo)** (MST `0109998881`, ký hiệu `1C26TNV`) phát hành cho **Công ty Cổ phần Công nghệ Sao Việt** (MST `0108887772`), nhúng font `NotoSans-Regular.ttf` (SIL OFL 1.1) có đầy đủ lớp chữ tiếng Việt đúng dấu (`Hóa đơn giá trị gia tăng`, `Mã số thuế`), thuế GTGT 10%, số lượng và tổng tiền khớp DB; hóa đơn `W8-INV-05` của Claude Team có đủ 2 dòng `Team Standard` và `Team Premium`.
+- **Ứng dụng đã ngừng dùng:** Skype for Business (1 gói K2, 0 thuê bao, 0 ghế), IT đã `retire` (`catalog.retirement`).
+- **Số đo chi tiết v6:** Xem `docs/reviews/seed-demo-2026-12-05/SEED-RUN-V6.md`.
 
 ## 5. Ngân sách
 

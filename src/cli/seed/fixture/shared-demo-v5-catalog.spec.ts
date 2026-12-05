@@ -13,17 +13,17 @@ const live = () => C.applications.filter((app) => !RETIRED_APPLICATIONS_V5.inclu
 const plans = () => live().flatMap((app) => app.plans);
 
 describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
-  it('has 12 active SaaS applications and 15 plans, including two collector-only K1 plans', () => {
-    expect(live()).toHaveLength(12);
+  it('has 9 active SaaS applications and 14 plans, including one collector-only K1 app and Claude K2+K1', () => {
+    expect(live()).toHaveLength(9);
     expect(C.applications.every((app) => app.kind === 'SAAS')).toBe(true);
     expect(C.applications.flatMap((app) => app.plans).some((plan) => plan.provisioningType === 'K5')).toBe(false);
-    expect(plans()).toHaveLength(15);
+    expect(plans()).toHaveLength(14);
   });
 
-  it('adds one application IT stopped using, outside the 10, with no subscription and no seat (SEED-TABLE §3.12)', () => {
+  it('adds one application IT stopped using, outside the 9, with no subscription and no seat (SEED-TABLE §3.12)', () => {
     const retired = C.applications.filter((app) => RETIRED_APPLICATIONS_V5.includes(app.key));
     expect(retired.map((app) => app.key)).toEqual(['skype']);
-    expect(C.applications).toHaveLength(13);
+    expect(C.applications).toHaveLength(10);
     const retiredPlans = retired.flatMap((app) => app.plans.map((plan) => plan.key));
     expect(retiredPlans.length).toBeGreaterThan(0);
     for (const plan of retiredPlans) {
@@ -32,23 +32,35 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
     }
   });
 
-  it.each([
-    ['antigravity', 'Google Antigravity', 'Google', 'antigravity-ai-pro'],
-    ['claude', 'Claude', 'Anthropic', 'claude-code'],
-  ])(
-    'maps collector application %s to one K1 plan without subscriptions or seats',
-    (key, name, vendorName, planKey) => {
-      const app = C.applications.find((candidate) => candidate.key === key);
-      expect(app).toMatchObject({ name, vendorName, functionalGroup: 'Trợ lý AI' });
-      expect(app?.plans).toEqual([expect.objectContaining({ key: planKey, provisioningType: 'K1' })]);
-      expect(C.subscriptions.some((subscription) => subscription.plan === planKey)).toBe(false);
-      expect(C.lots.some((lot) => lot.plan === planKey)).toBe(false);
-    },
-  );
+  it('maps collector-only application antigravity to one K1 plan without subscriptions or seats, and claude to 2 K2 plans + 1 K1 plan', () => {
+    const antigravity = C.applications.find((candidate) => candidate.key === 'antigravity');
+    expect(antigravity).toMatchObject({
+      name: 'Google Antigravity',
+      vendorName: 'Google',
+      functionalGroup: 'Trợ lý AI',
+    });
+    expect(antigravity?.plans).toEqual([
+      expect.objectContaining({ key: 'antigravity-ai-pro', provisioningType: 'K1' }),
+    ]);
+    expect(C.subscriptions.some((subscription) => subscription.plan === 'antigravity-ai-pro')).toBe(false);
+    expect(C.lots.some((lot) => lot.plan === 'antigravity-ai-pro')).toBe(false);
 
-  it('has 10 K2 subscriptions (one per K2 plan) and 2 K4 lots', () => {
-    expect(C.subscriptions.filter((s) => s.kind === 'TERM')).toHaveLength(10);
-    expect(plans().filter((p) => p.provisioningType === 'K2')).toHaveLength(10);
+    const claude = C.applications.find((candidate) => candidate.key === 'claude');
+    expect(claude).toMatchObject({ name: 'Claude', vendorName: 'Anthropic', functionalGroup: 'Trợ lý AI' });
+    expect(claude?.plans.map((p) => [p.key, p.provisioningType])).toEqual([
+      ['claude-team-standard', 'K2'],
+      ['claude-team-premium', 'K2'],
+      ['claude-code', 'K1'],
+    ]);
+    expect(
+      C.subscriptions.some((s) => s.plan === 'claude-code' || s.lines?.some((line) => line.plan === 'claude-code')),
+    ).toBe(false);
+    expect(C.lots.some((lot) => lot.plan === 'claude-code')).toBe(false);
+  });
+
+  it('has 8 K2 subscriptions (including 2-line Claude) covering 9 K2 plans, and 2 K4 lots', () => {
+    expect(C.subscriptions.filter((s) => s.kind === 'TERM')).toHaveLength(8);
+    expect(plans().filter((p) => p.provisioningType === 'K2')).toHaveLength(9);
     expect(C.lots).toHaveLength(2);
   });
 
@@ -56,11 +68,19 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
     for (const app of C.applications) expect(app.functionalGroup).toEqual(expect.any(String));
   });
 
-  it('puts the seat price of each subscription in dong (SEED-TABLE §2, rounded from list price)', () => {
+  it('puts the seat price of each subscription in dong (list price × 25.000 đ/USD)', () => {
     const price = (plan: string) => C.subscriptions.find((s) => s.plan === plan)!.unitPrice!.amount;
-    expect(price('m365-business-standard')).toBe('320000');
-    expect(price('zoom-workplace-pro')).toBe('400000');
-    expect(price('adobe-cc-all-apps')).toBe('1500000');
+    expect(price('m365-business-standard')).toBe('420000');
+    expect(price('figma-professional')).toBe('500000');
+    expect(price('canva-teams')).toBe('625000');
+    expect(price('github-team')).toBe('100000');
+    expect(price('jira-standard')).toBe('243000');
+    expect(price('chatgpt-team')).toBe('625000');
+    const claudeSub = C.subscriptions.find((s) => s.key === 'claude')!;
+    expect(claudeSub.lines).toEqual([
+      { plan: 'claude-team-standard', monthlyUnitPrice: { amount: '625000', currency: 'VND' }, quantity: 4 },
+      { plan: 'claude-team-premium', monthlyUnitPrice: { amount: '3125000', currency: 'VND' }, quantity: 2 },
+    ]);
   });
 
   it('gives each functional group one of the seven standard names (QĐ-111d)', () => {
@@ -80,12 +100,9 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
     const bought: Record<string, number> = {
       'm365-business-standard': 12,
       'gws-business-standard': 10,
-      'slack-pro': 10,
-      'zoom-workplace-pro': 6,
       'figma-professional': 8,
       'canva-teams': 6,
       'github-team': 8,
-      'adobe-cc-all-apps': 4,
       'jira-standard': 8,
       'chatgpt-team': 5,
     };
@@ -94,6 +111,8 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
       const baseline = SHARED_DEMO_V5_SEATS.filter((seat) => seat.subscription === s.key).length;
       expect([plan, baseline + s.freeAfterBaseline]).toEqual([plan, quantity]);
     }
+    const claude = C.subscriptions.find((candidate) => candidate.key === 'claude')!;
+    expect(claude.lines!.reduce((sum, line) => sum + (line.quantity ?? 0), 0)).toBe(6);
   });
 
   describe.each(['2026-11-30', '2026-12-01', '2026-12-15', '2027-03-10'])('with the seed run on %s', (today) => {
@@ -121,9 +140,9 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
     });
 
     it('opens no point of adjustment yet on a subscription that has none to record: the point is 7 days before the payment day (Q-S6 A)', () => {
-      // Only the subscription whose result the dataset records (SBF-20) is at its point; every other one is still before it.
+      // Only the subscriptions whose result the dataset records (SBF-20) are at their point; every other one is still before it.
       const recorded = new Set(SHARED_DEMO_V5_SERVICE.renewals.map((renewal) => renewal.subscription));
-      expect([...recorded]).toEqual(['zoom']);
+      expect([...recorded]).toEqual(['github', 'canva']);
       for (const s of C.subscriptions.filter((candidate) => !recorded.has(candidate.key))) {
         const payment = (subscriptionTerms(ctx, s) as { renewalDate?: string }).renewalDate;
         if (payment === undefined) continue;

@@ -15,20 +15,28 @@ describe('shared dataset v5: the budget (SEED-TABLE §2, §3.9)', () => {
     expect(base('ITO')).toBe('25000000');
   });
 
-  // Owner 02/12/2026 (Y4): the next year stops at the proposals the heads sent; Finance builds the versions in the demo, in a cycle the seed has locked.
-  it('opens the cycle of the next year (Y+1) with the BM-10 of the three heads waiting for Finance, and no version, no cycle of Y+2', () => {
+  // Kỳ Y+1: mọi phòng tính từ ghế đang giữ (`fromBaselineSeats`); dựng đủ DRAFT (2), SENT (2), CHANGES_REQUESTED (2) (VD-8).
+  it('opens the cycle of the next year (Y+1) with all four departments from baseline seats (2 CHANGES_REQUESTED_THEN_SENT, 2 DRAFT) and no cycle of Y+2', () => {
     expect(F.nextCycle.open).toBe(true);
     expect(F.nextYear.map((n) => [n.department, n.stage])).toEqual([
-      ['ENG', 'PROPOSAL_SUBMITTED'],
-      ['DES', 'PROPOSAL_SUBMITTED'],
-      ['FIN', 'PROPOSAL_SUBMITTED'],
+      ['ENG', 'SENT'],
+      ['DES', 'SENT'],
+      ['FIN', 'DRAFT'],
+      ['ITO', 'CHANGES_REQUESTED'],
     ]);
     expect(F).not.toHaveProperty('afterNextCycle');
-    for (const entry of F.nextYear) expect(entry).not.toHaveProperty('afterNext');
+    for (const entry of F.nextYear) {
+      expect(entry.fromBaselineSeats).toBe(true);
+      expect(entry).not.toHaveProperty('afterNext');
+    }
   });
 
-  it('leaves ITO out of the next year: the department has no head, so Finance builds its version from the baseline once the cycle is locked (D-14)', () => {
-    expect(F.nextYear.find((n) => n.department === 'ITO')).toBeUndefined();
+  it('builds ITO next year as CHANGES_REQUESTED from baseline seats (no head) and keeps current year ITO light GREEN', () => {
+    expect(F.nextYear.find((n) => n.department === 'ITO')).toMatchObject({
+      department: 'ITO',
+      stage: 'CHANGES_REQUESTED',
+      fromBaselineSeats: true,
+    });
     expect(F.budgets.find((b) => b.department === 'ITO')?.light).toBe('GREEN');
   });
 

@@ -20,8 +20,9 @@ const HEADER = SEAT_BASELINE_COLUMNS.join(',');
 export function grantedOnOf(ctx: Pick<DemoRunContext, 'fixture' | 'today'>, seat: DemoSeat): string {
   const wanted = dayOffset(ctx.today, -(seat.grantedDaysAgo ?? DEFAULT_GRANTED_DAYS_AGO));
   const subscription = ctx.fixture.subscriptions.find((candidate) => candidate.key === seat.subscription);
+  const holder = ctx.fixture.people.find((person) => person.code === seat.holder);
   const floors = [
-    dayOffset(ctx.today, -HIRE_DAYS_AGO),
+    dayOffset(ctx.today, -(holder?.hireDaysAgo ?? HIRE_DAYS_AGO)),
     ...(subscription ? [subscriptionStartDate(ctx, subscription)] : []),
   ];
 
